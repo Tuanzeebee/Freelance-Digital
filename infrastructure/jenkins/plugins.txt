@@ -1,0 +1,48 @@
+# Plugins pre-installed on the Jenkins controller. One per line, "<id>:latest".
+# Reference: https://plugins.jenkins.io
+#
+# Core pipeline + Git + Blue Ocean
+workflow-aggregator:latest
+pipeline-stage-view:latest
+pipeline-utility-steps:latest
+pipeline-graph-view:latest
+blueocean:latest
+git:latest
+github:latest
+github-branch-source:latest
+
+# Multi-branch + parallel
+pipeline-multibranch-defaults:latest
+basic-branch-build-strategies:latest
+
+# Credentials
+credentials:latest
+credentials-binding:latest
+plain-credentials:latest
+ssh-credentials:latest
+
+# Docker
+docker-workflow:latest
+docker-plugin:latest
+docker-compose-build-step:latest
+
+# Notifications & quality of life
+ansicolor:latest
+timestamper:latest
+build-timeout:latest
+ws-cleanup:latest
+build-discarder:latest
+matrix-auth:latest
+role-strategy:latest
+
+# Slack / email notifications (enable the one you use)
+slack:latest
+email-ext:latest
+
+# Configuration-as-Code (JCasC)
+configuration-as-code:latest
+
+# Optional but useful
+junit:latest
+htmlpublisher:latest
+warnings-ng:latest

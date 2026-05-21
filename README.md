@@ -66,9 +66,23 @@ make contracts   # compile + test smart contracts
 
 ## CI / CD
 
+### GitHub Actions (primary)
 - `.github/workflows/ci.yml` — lint, typecheck, build for every service on PRs
 - `.github/workflows/cd-staging.yml` — auto-deploy `main` to staging
 - `.github/workflows/cd-production.yml` — manual-approval deploy on release
+
+### Jenkins (self-hosted, optional)
+- `Jenkinsfile` — declarative pipeline mirroring the workflows above, with
+  build/test/deploy stages that run every toolchain inside ephemeral Docker
+  containers (no language SDKs required on the agent).
+- `infrastructure/jenkins/` — controller + agent compose stack.
+- See [`docs/jenkins-setup.md`](./docs/jenkins-setup.md) for setup,
+  plugins, and credentials.
+
+```bash
+make jenkins-up    # Start Jenkins controller + agent on :8080
+make health        # Health-check every service via /health
+```
 
 ## License
 
