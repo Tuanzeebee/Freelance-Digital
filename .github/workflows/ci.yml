@@ -14,12 +14,15 @@ jobs:
       run:
         working-directory: apps/web
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: "20"
-          cache: "npm"
-          cache-dependency-path: apps/web/package.json
+          # setup-node v5 auto-enables npm caching when the root package.json
+          # has a `packageManager` field, but no lockfile is committed in this
+          # monorepo (npm workspaces, generated on each install). Opt out
+          # rather than fail with "Dependencies lock file is not found".
+          package-manager-cache: false
       - run: npm install --no-audit --no-fund
       - run: npm run lint
       - run: npm run typecheck
@@ -31,7 +34,7 @@ jobs:
       run:
         working-directory: apps/mobile
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: "3.22.x"
@@ -55,10 +58,14 @@ jobs:
       run:
         working-directory: services/${{ matrix.service }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
         with:
           go-version: "1.22"
+          # setup-go runs before defaults.run.working-directory applies, so we
+          # have to point the cache resolver at the per-service go.sum to
+          # silence "Dependencies file is not found" warnings.
+          cache-dependency-path: services/${{ matrix.service }}/go.sum
       - run: go mod tidy
       - run: go vet ./...
       - run: go build ./...
@@ -70,10 +77,12 @@ jobs:
       run:
         working-directory: services/ai-service
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: services/ai-service/requirements.txt
       - run: pip install -r requirements.txt
       - run: python -c "import main; print('ok')"
 
@@ -84,9 +93,11 @@ jobs:
       run:
         working-directory: contracts
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: "20"
+          # See note in the `web` job above: no lockfile is committed.
+          package-manager-cache: false
       - run: npm install --no-audit --no-fund
       - run: npx hardhat compile

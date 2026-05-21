@@ -46,6 +46,10 @@ make ai          # ai-service on :8084
 make contracts   # compile + test smart contracts
 ```
 
+For the full clone → pull → daily-dev workflow (including what to run after
+`git pull`, dependency changes, schema migrations, and pre-push checks), see
+[`docs/onboarding.md`](./docs/onboarding.md).
+
 ## Ports
 
 | Service              | Port  |
