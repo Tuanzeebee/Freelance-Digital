@@ -1,0 +1,51 @@
+{
+  "mcpServers": {
+    "github": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@anthropic/mcp-github"],
+      "env": {
+        "GITHUB_TOKEN": "${GITHUB_TOKEN}"
+      },
+      "description": "Quản lý PRs, Issues, Reviews cho monorepo"
+    },
+
+    "postgres": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@anthropic/mcp-postgres"],
+      "env": {
+        "DATABASE_URL": "${DATABASE_URL}"
+      },
+      "description": "Query trực tiếp PostgreSQL — xem schema, debug data"
+    },
+
+    "filesystem": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@anthropic/mcp-filesystem"],
+      "env": {
+        "ALLOWED_PATHS": "./services,./apps,./contracts,./infrastructure"
+      },
+      "description": "Scoped file access — chỉ trong project, không ra ngoài"
+    },
+
+    "playwright": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@anthropic/mcp-playwright"],
+      "description": "E2E testing tự động — test UI flow thật"
+    },
+
+    "blockchain": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@anthropic/mcp-ethereum"],
+      "env": {
+        "RPC_URL": "${POLYGON_AMOY_RPC}",
+        "CONTRACT_ADDRESS": "${CONTRACT_ADDRESS}"
+      },
+      "description": "Tương tác trực tiếp với smart contract trên testnet"
+    }
+  }
+}
