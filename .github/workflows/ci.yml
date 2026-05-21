@@ -18,8 +18,11 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "20"
-          cache: "npm"
-          cache-dependency-path: apps/web/package.json
+          # setup-node v5 auto-enables npm caching when the root package.json
+          # has a `packageManager` field, but no lockfile is committed in this
+          # monorepo (npm workspaces, generated on each install). Opt out
+          # rather than fail with "Dependencies lock file is not found".
+          package-manager-cache: false
       - run: npm install --no-audit --no-fund
       - run: npm run lint
       - run: npm run typecheck
@@ -94,5 +97,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "20"
+          # See note in the `web` job above: no lockfile is committed.
+          package-manager-cache: false
       - run: npm install --no-audit --no-fund
       - run: npx hardhat compile
