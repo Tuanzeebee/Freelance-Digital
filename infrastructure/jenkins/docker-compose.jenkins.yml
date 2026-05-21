@@ -1,0 +1,66 @@
+version: "3.9"
+
+# Self-hosted Jenkins for Freelance Digital.
+#
+# Run from repo root:
+#   docker compose -f infrastructure/jenkins/docker-compose.jenkins.yml up -d
+#
+# Then open http://localhost:8080 and follow docs/jenkins-setup.md.
+#
+# Why this layout:
+# - The controller stays minimal — it never builds anything itself.
+# - All builds run on a dedicated agent container that has the Docker CLI and
+#   the host's docker socket mounted. The agent therefore can run
+#   `docker build` and `docker compose` on the host's daemon without DinD.
+# - On Windows you should run this stack inside Docker Desktop's Linux VM —
+#   that gives you a real /var/run/docker.sock and avoids PATH problems.
+
+services:
+  jenkins:
+    image: jenkins/jenkins:2.452.3-lts-jdk21
+    container_name: freelance-jenkins
+    restart: unless-stopped
+    user: root  # Required so the controller can read /var/run/docker.sock; see note in README.
+    environment:
+      JAVA_OPTS: >-
+        -Djenkins.install.runSetupWizard=false
+        -Dhudson.model.DirectoryBrowserSupport.CSP=
+      JENKINS_OPTS: --httpPort=8080
+      # Pre-install plugins listed in plugins.txt at first boot.
+      CASC_JENKINS_CONFIG: /var/jenkins_home/casc.yaml
+    ports:
+      - "8080:8080"   # UI
+      - "50000:50000" # Agent JNLP port
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./plugins.txt:/usr/share/jenkins/ref/plugins.txt:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsSL", "http://localhost:8080/login"]
+      interval: 30s
+      timeout: 5s
+      retries: 10
+
+  agent:
+    build:
+      context: .
+      dockerfile: Dockerfile.agent
+    container_name: freelance-jenkins-agent
+    restart: unless-stopped
+    depends_on:
+      jenkins:
+        condition: service_healthy
+    environment:
+      # Configure these via `Manage Jenkins -> Nodes -> New Node -> Permanent Agent`
+      # then paste the generated secret here, or use JCasC.
+      JENKINS_URL: http://jenkins:8080
+      JENKINS_AGENT_NAME: docker-agent
+      JENKINS_AGENT_WORKDIR: /home/jenkins/agent
+      # JENKINS_SECRET must be set externally (e.g. via .env file) — never commit it.
+    volumes:
+      - agent_workdir:/home/jenkins/agent
+      - /var/run/docker.sock:/var/run/docker.sock
+
+volumes:
+  jenkins_home:
+  agent_workdir:

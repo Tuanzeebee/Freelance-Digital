@@ -2,7 +2,9 @@ SHELL := /bin/bash
 
 .PHONY: help up down logs ps build clean web mobile contracts \
 	gateway user asset blockchain ai notification \
-	lint test fmt
+	lint test fmt health \
+	jenkins-up jenkins-down jenkins-logs \
+	deploy-staging deploy-production
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
@@ -63,3 +65,23 @@ typecheck: ## Typecheck everything via turbo
 
 test: ## Test everything via turbo
 	npx turbo run test
+
+# ---------- Health & deploy ----------
+health: ## Health-check every service (uses scripts/health-check.sh)
+	bash scripts/health-check.sh
+
+deploy-staging: ## docker compose up the freelance-staging project (needs .env.staging)
+	docker compose -p freelance-staging --env-file .env.staging up -d --build --remove-orphans
+
+deploy-production: ## docker compose up the freelance-prod project (needs .env.production)
+	docker compose -p freelance-prod --env-file .env.production up -d --build --remove-orphans
+
+# ---------- Jenkins (self-hosted) ----------
+jenkins-up: ## Start self-hosted Jenkins controller + agent
+	docker compose -f infrastructure/jenkins/docker-compose.jenkins.yml up -d
+
+jenkins-down: ## Stop Jenkins
+	docker compose -f infrastructure/jenkins/docker-compose.jenkins.yml down
+
+jenkins-logs: ## Tail Jenkins controller logs
+	docker compose -f infrastructure/jenkins/docker-compose.jenkins.yml logs -f jenkins
