@@ -2,7 +2,7 @@ SHELL := /bin/bash
 
 .PHONY: help up down logs ps build clean web mobile contracts \
 	gateway user asset blockchain ai notification \
-	lint test fmt health \
+	lint test fmt health migrate-up migrate-down \
 	jenkins-up jenkins-down jenkins-logs \
 	deploy-staging deploy-production
 
@@ -69,6 +69,25 @@ test: ## Test everything via turbo
 # ---------- Health & deploy ----------
 health: ## Health-check every service (uses scripts/health-check.sh)
 	bash scripts/health-check.sh
+
+# ---------- Database migrations ----------
+# Migrations are run with golang-migrate (see CLAUDE.md). Each Go service that
+# owns its own schema keeps its migration files under services/<name>/migrations.
+# These targets iterate every services/*/migrations directory that actually
+# exists and applies / rolls back through `migrate` against $DATABASE_URL.
+migrate-up: ## Apply all up migrations across every service
+	@for dir in services/*/migrations; do \
+	  [ -d "$$dir" ] || continue; \
+	  echo "==> migrate up: $$dir"; \
+	  migrate -path "$$dir" -database "$${DATABASE_URL:-postgres://freelance:freelance@localhost:5432/freelance?sslmode=disable}" up; \
+	done
+
+migrate-down: ## Roll back the most recent migration in every service
+	@for dir in services/*/migrations; do \
+	  [ -d "$$dir" ] || continue; \
+	  echo "==> migrate down: $$dir"; \
+	  migrate -path "$$dir" -database "$${DATABASE_URL:-postgres://freelance:freelance@localhost:5432/freelance?sslmode=disable}" down 1; \
+	done
 
 deploy-staging: ## docker compose up the freelance-staging project (needs .env.staging)
 	docker compose -p freelance-staging --env-file .env.staging up -d --build --remove-orphans
