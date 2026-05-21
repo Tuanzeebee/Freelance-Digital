@@ -1,0 +1,14 @@
+{
+  "title": "Freelance Digital - Overview",
+  "uid": "freelance-overview",
+  "schemaVersion": 38,
+  "version": 1,
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Up services",
+      "targets": [{ "expr": "count(up == 1)" }],
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 }
+    }
+  ]
+}

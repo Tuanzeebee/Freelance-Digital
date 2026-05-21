@@ -1,0 +1,7 @@
+Freelance Digital deployed.
+
+Access the web app at:
+  http://{{ .Values.ingress.host }}/
+
+API gateway:
+  http://{{ .Values.ingress.host }}/api

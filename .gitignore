@@ -1,0 +1,47 @@
+node_modules/
+.turbo/
+.env
+.env.local
+.env.*.local
+*.log
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+
+# Go
+bin/
+*.test
+*.out
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Flutter
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+
+# Hardhat
+contracts/artifacts/
+contracts/cache/
+
+# Terraform
+*.tfstate
+*.tfstate.*
+.terraform/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db

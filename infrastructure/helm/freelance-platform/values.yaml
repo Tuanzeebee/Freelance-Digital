@@ -1,0 +1,31 @@
+global:
+  imageRegistry: ghcr.io/tuanzeebee/freelance-digital
+  imageTag: latest
+  env: staging
+
+services:
+  web:
+    port: 3000
+    replicas: 2
+  apiGateway:
+    port: 8080
+    replicas: 2
+  userService:
+    port: 8081
+    replicas: 2
+  assetService:
+    port: 8082
+    replicas: 2
+  blockchainService:
+    port: 8083
+    replicas: 1
+  aiService:
+    port: 8084
+    replicas: 1
+  notificationService:
+    port: 8085
+    replicas: 1
+
+ingress:
+  enabled: true
+  host: app.freelance-digital.local
