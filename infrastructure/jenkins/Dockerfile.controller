@@ -1,0 +1,24 @@
+# Jenkins controller image with plugins pre-installed.
+#
+# The official jenkins/jenkins image does NOT auto-install plugins from a
+# file mounted at runtime — `jenkins-plugin-cli` only runs at image-build
+# time. This image bakes `plugins.txt` in so that the controller comes up
+# with everything the pipeline expects already wired in.
+
+FROM jenkins/jenkins:2.504.3-lts-jdk21
+
+USER root
+
+# Disable the setup wizard so we land directly on the dashboard.
+ENV JAVA_OPTS="-Djenkins.install.runSetupWizard=false"
+
+COPY plugins.txt /usr/share/jenkins/ref/plugins.txt
+# Force jenkins-plugin-cli to download from the primary archive instead of
+# selecting a random regional mirror — some corporate networks (and CI
+# sandboxes) block the mirrors, making the install hang forever on retries.
+ENV JENKINS_UC=https://updates.jenkins.io
+ENV JENKINS_UC_DOWNLOAD=https://updates.jenkins.io/download
+RUN jenkins-plugin-cli \
+      --plugin-file /usr/share/jenkins/ref/plugins.txt
+
+USER jenkins

@@ -75,8 +75,12 @@ compose file but it needs a JNLP secret:
 
 ## 3. Install required plugins
 
-Already pre-installed via [`plugins.txt`](../infrastructure/jenkins/plugins.txt).
-For reference, the pipeline depends on:
+The controller image bakes in the plugins listed in
+[`plugins.txt`](../infrastructure/jenkins/plugins.txt) at build time (via
+`jenkins-plugin-cli` in `Dockerfile.controller`). The list is intentionally
+minimal — it covers everything the pipeline in `/Jenkinsfile` actually
+uses. Suggested extras (install via *Manage Jenkins → Plugins* if you want
+them) are listed below for reference. The pipeline depends on:
 
 | Plugin id | Why we need it |
 | --- | --- |
@@ -184,6 +188,8 @@ deploy stages.
 
 | Symptom | Fix |
 | --- | --- |
+| Controller image build hangs at `jenkins-plugin-cli` with `mirror.<x>.com:443 Network is unreachable` | Your network blocks the Jenkins mirror that `updates.jenkins.io` happens to redirect you to. Pick a different mirror by setting `JENKINS_UC_DOWNLOAD` in `Dockerfile.controller` to a reachable archive (e.g. `https://archives.jenkins.io/plugins`), **or** delete the `jenkins-plugin-cli` `RUN` step in `Dockerfile.controller` and install plugins from the Jenkins *Manage Plugins* UI after first boot. |
+| `apt-get install … docker-ce-cli=5:…-* : has no installation candidate` while building the agent | A pinned Docker CLI version is no longer published for the agent base image's Debian release. The repo ships with the pin removed and the base image pinned to `bookworm-jdk21`; if you hit this on a fork, mirror those changes in `Dockerfile.agent`. |
 | `docker: command not found` in a stage | The agent doesn't have the Docker CLI. Rebuild `Dockerfile.agent` or install Docker on the host. |
 | `permission denied while trying to connect to the Docker daemon socket` | The agent user isn't in the `docker` group, or the socket has a different gid than the image expects. Add `--group-add` for the agent's docker gid. |
 | Pipeline hangs at `Approve production deploy` | The `input` step is waiting for a user to click *Deploy* in the UI; defaults to 30 min before timing out. |
@@ -200,8 +206,9 @@ deploy stages.
 ├── scripts/health-check.sh                  ← Used by `make health`.
 ├── infrastructure/jenkins/
 │   ├── docker-compose.jenkins.yml           ← Controller + agent.
+│   ├── Dockerfile.controller                ← Controller image (LTS + plugins baked in).
 │   ├── Dockerfile.agent                     ← Agent image (jdk21 + docker CLI).
-│   ├── plugins.txt                          ← Plugins installed at boot.
+│   ├── plugins.txt                          ← Plugin list baked into the controller image.
 │   └── README.md
 └── docs/jenkins-setup.md                    ← This document.
 ```

@@ -1,48 +1,35 @@
-# Plugins pre-installed on the Jenkins controller. One per line, "<id>:latest".
-# Reference: https://plugins.jenkins.io
+# Plugins pre-installed on the Jenkins controller. One per line.
+# `:latest` resolves to the latest compatible with the Jenkins LTS version
+# pinned in Dockerfile.controller. To pin a specific version, replace
+# `:latest` with `:<version>`.
 #
-# Core pipeline + Git + Blue Ocean
+# This list is intentionally minimal — it covers everything the pipeline
+# in /Jenkinsfile actually USES. Add more plugins via Manage Jenkins ->
+# Plugins after first boot if you want Blue Ocean, Slack notifications,
+# JCasC, role-based auth, etc. — see docs/jenkins-setup.md for the full
+# recommendation list.
+
+# --- Pipeline runtime (REQUIRED) ---
 workflow-aggregator:latest
 pipeline-stage-view:latest
-pipeline-utility-steps:latest
-pipeline-graph-view:latest
-blueocean:latest
+pipeline-multibranch-defaults:latest
+
+# --- Source control (REQUIRED for multibranch) ---
 git:latest
 github:latest
 github-branch-source:latest
 
-# Multi-branch + parallel
-pipeline-multibranch-defaults:latest
-basic-branch-build-strategies:latest
+# --- Pipeline UX referenced in the Jenkinsfile `options { ... }` block ---
+ansicolor:latest
+timestamper:latest
+build-timeout:latest
+ws-cleanup:latest
 
-# Credentials
+# --- Credentials (REQUIRED for withCredentials steps) ---
 credentials:latest
 credentials-binding:latest
 plain-credentials:latest
 ssh-credentials:latest
 
-# Docker
+# --- Docker (REQUIRED if you want to use docker.image(...) helpers later) ---
 docker-workflow:latest
-docker-plugin:latest
-docker-compose-build-step:latest
-
-# Notifications & quality of life
-ansicolor:latest
-timestamper:latest
-build-timeout:latest
-ws-cleanup:latest
-build-discarder:latest
-matrix-auth:latest
-role-strategy:latest
-
-# Slack / email notifications (enable the one you use)
-slack:latest
-email-ext:latest
-
-# Configuration-as-Code (JCasC)
-configuration-as-code:latest
-
-# Optional but useful
-junit:latest
-htmlpublisher:latest
-warnings-ng:latest

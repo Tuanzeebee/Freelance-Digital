@@ -17,7 +17,10 @@ version: "3.9"
 
 services:
   jenkins:
-    image: jenkins/jenkins:2.452.3-lts-jdk21
+    build:
+      context: .
+      dockerfile: Dockerfile.controller
+    image: freelance-jenkins-controller:local
     container_name: freelance-jenkins
     restart: unless-stopped
     user: root  # Required so the controller can read /var/run/docker.sock; see note in README.
@@ -26,7 +29,6 @@ services:
         -Djenkins.install.runSetupWizard=false
         -Dhudson.model.DirectoryBrowserSupport.CSP=
       JENKINS_OPTS: --httpPort=8080
-      # Pre-install plugins listed in plugins.txt at first boot.
       CASC_JENKINS_CONFIG: /var/jenkins_home/casc.yaml
     ports:
       - "8080:8080"   # UI
@@ -34,7 +36,6 @@ services:
     volumes:
       - jenkins_home:/var/jenkins_home
       - /var/run/docker.sock:/var/run/docker.sock
-      - ./plugins.txt:/usr/share/jenkins/ref/plugins.txt:ro
     healthcheck:
       test: ["CMD", "curl", "-fsSL", "http://localhost:8080/login"]
       interval: 30s
