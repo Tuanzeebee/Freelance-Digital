@@ -1,0 +1,87 @@
+version: "3.9"
+
+# All-in-one local development stack: app services + backing infrastructure.
+# Run from repo root: `docker compose up --build`
+
+services:
+  # ---------- Backing infra ----------
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: freelance
+      POSTGRES_PASSWORD: freelance
+      POSTGRES_DB: freelance
+    ports: ["5432:5432"]
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    ports: ["5672:5672", "15672:15672"]
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  # ---------- Application services ----------
+  web:
+    build: ./apps/web
+    ports: ["3000:3000"]
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8080
+    depends_on: [api-gateway]
+
+  api-gateway:
+    build: ./services/api-gateway
+    ports: ["8080:8080"]
+    depends_on: [user-service, asset-service, blockchain-service, ai-service, notification-service]
+
+  user-service:
+    build: ./services/user-service
+    ports: ["8081:8081"]
+    depends_on: [postgres]
+
+  asset-service:
+    build: ./services/asset-service
+    ports: ["8082:8082"]
+    depends_on: [postgres, rabbitmq]
+
+  blockchain-service:
+    build: ./services/blockchain-service
+    ports: ["8083:8083"]
+
+  ai-service:
+    build: ./services/ai-service
+    ports: ["8084:8084"]
+
+  notification-service:
+    build: ./services/notification-service
+    ports: ["8085:8085"]
+    depends_on: [rabbitmq]
+
+  # ---------- Observability ----------
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports: ["9090:9090"]
+
+  grafana:
+    image: grafana/grafana:latest
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+    ports: ["3001:3000"]
+    depends_on: [prometheus]
+
+  loki:
+    image: grafana/loki:latest
+    command: -config.file=/etc/loki/config.yml
+    volumes:
+      - ./monitoring/loki/loki-config.yml:/etc/loki/config.yml:ro
+    ports: ["3100:3100"]
+
+volumes:
+  postgres-data:

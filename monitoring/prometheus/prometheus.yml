@@ -1,0 +1,23 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: "api-gateway"
+    static_configs:
+      - targets: ["api-gateway:8080"]
+  - job_name: "user-service"
+    static_configs:
+      - targets: ["user-service:8081"]
+  - job_name: "asset-service"
+    static_configs:
+      - targets: ["asset-service:8082"]
+  - job_name: "blockchain-service"
+    static_configs:
+      - targets: ["blockchain-service:8083"]
+  - job_name: "ai-service"
+    static_configs:
+      - targets: ["ai-service:8084"]
+  - job_name: "notification-service"
+    static_configs:
+      - targets: ["notification-service:8085"]
