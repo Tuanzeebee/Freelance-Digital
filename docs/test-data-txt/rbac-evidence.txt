@@ -1,0 +1,138 @@
+=== Test 1.1: Register alice ===
+{"success":true,"data":{"account":{"id":"bb749658-1380-4e5c-87b1-2675b84d2e5a","username":"alice","email":"alice@example.com","display_name":"Alice","is_active":false,"is_banned":false,"on_chain_banned":false,"violation_count":0,"stake_amount":"","created_at":"2026-05-26T11:30:47.274842714Z","updated_at":"2026-05-26T11:30:47.274842714Z"},"access_token":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhY2NvdW50X2lkIjoiYmI3NDk2NTgtMTM4MC00ZTVjLTg3YjEtMjY3NWI4NGQyZTVhIiwidXNlcm5hbWUiOiJhbGljZSIsInJvbGVzIjpbIkZSRUVMQU5DRVIiXSwicGVybWlzc2lvbnMiOlsiQVNTRVRfQ1JFQVRFX09XTiIsIkFTU0VUX0RFTElTVF9PV04iLCJBU1NFVF9WSUVXX0FMTCIsIkRJU1BVVEVfUkVQT1JUX09XTiIsIkVTQ1JPV19DT05GSVJNX09XTiJdLCJpc3MiOiJmcmVlbGFuY2UtZGlnaXRhbC91c2VyLXNlcnZpY2UiLCJzdWIiOiJiYjc0OTY1OC0xMzgwLTRlNWMtODdiMS0yNjc1Yjg0ZDJlNWEiLCJleHAiOjE3Nzk3OTU5NDcsIm5iZiI6MTc3OTc5NTA0NywiaWF0IjoxNzc5Nzk1MDQ3LCJqdGkiOiI2MjM4MmVlOC04MTc1LTRiY2UtODQzNC02NzQ3ZTMzMmM5ZmUifQ.4VXutOInmbcnczE_7rkoiV9EYoTL6-hmV0mmz9-P0pg","access_expires_at":"2026-05-26T11:45:47.280989274Z","refresh_token":"iSjMWuQEH4uv7JlfnJ8h9VLn75N2-oCVks0xVBHZKWr0lS7_U6_hAxSbkRGTbH7K","refresh_expires_at":"2026-06-02T11:30:47.281074834Z"},"meta":{"timestamp":"2026-05-26T11:30:47.282469556Z","request_id":"f67d551f-54b1-4777-9222-ec059fe46f72"}}
+HTTP 201
+=== Test 1.2: GET /me with bearer ===
+{"success":true,"data":{"account":{"id":"bb749658-1380-4e5c-87b1-2675b84d2e5a","username":"alice","email":"alice@example.com","display_name":"Alice","is_active":true,"is_banned":false,"on_chain_banned":false,"violation_count":0,"stake_amount":"0","created_at":"2026-05-26T11:30:47.274842Z","updated_at":"2026-05-26T11:30:47.274842Z"},"permissions":["ASSET_CREATE_OWN","ASSET_DELIST_OWN","ASSET_VIEW_ALL","DISPUTE_REPORT_OWN","ESCROW_CONFIRM_OWN"],"roles":[{"id":2,"code":"FREELANCER","name":"Freelancer","description":"Bán asset, nhận job","is_system":true,"is_active":true,"created_at":"2026-05-26T11:28:49.845863Z"}]},"meta":{"timestamp":"2026-05-26T11:31:00.071001468Z","request_id":"679501b1-6939-4bd6-bf1a-d3d8f178db3a"}}
+HTTP 200
+=== Test 1.3: GET /me with NO bearer ===
+{"error":{"code":"UNAUTHORIZED","message":"missing Authorization bearer token"},"success":false}
+HTTP 401
+
+=== Test 1.4: Login alice (correct password) ===
+{"success":true,"data":{"account":{"id":"bb749658-1380-4e5c-87b1-2675b84d2e5a","username":"alice","email":"alice@example.com","display_name":"Alice","is_active":true,"is_banned":false,"on_chain_banned":false,"violation_count":0,"stake_amount":"0","created_at":"2026-05-26T11:30:47.274842Z","updated_at":"2026-05-26T11:30:47.274842Z"},"access_token":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhY2NvdW50X2lkIjoiYmI3NDk2NTgtMTM4MC00ZTVjLTg3YjEtMjY3NWI4NGQyZTVhIiwidXNlcm5hbWUiOiJhbGljZSIsInJvbGVzIjpbIkZSRUVMQU5DRVIiXSwicGVybWlzc2lvbnMiOlsiQVNTRVRfQ1JFQVRFX09XTiIsIkFTU0VUX0RFTElTVF9PV04iLCJBU1NFVF9WSUVXX0FMTCIsIkRJU1BVVEVfUkVQT1JUX09XTiIsIkVTQ1JPV19DT05GSVJNX09XTiJdLCJpc3MiOiJmcmVlbGFuY2UtZGlnaXRhbC91c2VyLXNlcnZpY2UiLCJzdWIiOiJiYjc0OTY1OC0xMzgwLTRlNWMtODdiMS0yNjc1Yjg0ZDJlNWEiLCJleHAiOjE3Nzk3OTU5NzgsIm5iZiI6MTc3OTc5NTA3OCwiaWF0IjoxNzc5Nzk1MDc4LCJqdGkiOiI4NGE0MjhhYy1mY2I2LTQ3YmItOWI2ZS00YjczMjYwOWE2NTcifQ.TMeQPFfRUlARIt6_jYcVuTHWDmUxXH8fR1fazPfXGRg","access_expires_at":"2026-05-26T11:46:18.771904022Z","refresh_token":"JVmPGv9kBpYER5Mc6ARV1CAylDDw0V0-MrYHmqQPpse-e23nYBH8X132IBe30IXc","refresh_expires_at":"2026-06-02T11:31:18.771945623Z"},"meta":{"timestamp":"2026-05-26T11:31:18.772351714Z","request_id":"b284d099-fc02-4c49-97a3-432bf5f7cd9c"}}
+HTTP 200
+=== Test 1.5: Login alice (WRONG password) ===
+{"success":false,"error":{"code":"INVALID_CREDENTIALS","message":"invalid credentials"},"meta":{"timestamp":"2026-05-26T11:31:18.840799565Z","request_id":"6830cb62-9590-4f38-bd98-d0148ad1e70b"}}
+HTTP 401
+=== Test 1.6: Refresh with token from 1.4 ===
+{"success":true,"data":{"account":{"id":"bb749658-1380-4e5c-87b1-2675b84d2e5a","username":"alice","email":"alice@example.com","display_name":"Alice","is_active":true,"is_banned":false,"on_chain_banned":false,"violation_count":0,"stake_amount":"0","created_at":"2026-05-26T11:30:47.274842Z","updated_at":"2026-05-26T11:31:18.769513Z","last_login_at":"2026-05-26T11:31:18.769095Z"},"access_token":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhY2NvdW50X2lkIjoiYmI3NDk2NTgtMTM4MC00ZTVjLTg3YjEtMjY3NWI4NGQyZTVhIiwidXNlcm5hbWUiOiJhbGljZSIsInJvbGVzIjpbIkZSRUVMQU5DRVIiXSwicGVybWlzc2lvbnMiOlsiQVNTRVRfQ1JFQVRFX09XTiIsIkFTU0VUX0RFTElTVF9PV04iLCJBU1NFVF9WSUVXX0FMTCIsIkRJU1BVVEVfUkVQT1JUX09XTiIsIkVTQ1JPV19DT05GSVJNX09XTiJdLCJpc3MiOiJmcmVlbGFuY2UtZGlnaXRhbC91c2VyLXNlcnZpY2UiLCJzdWIiOiJiYjc0OTY1OC0xMzgwLTRlNWMtODdiMS0yNjc1Yjg0ZDJlNWEiLCJleHAiOjE3Nzk3OTU5NzgsIm5iZiI6MTc3OTc5NTA3OCwiaWF0IjoxNzc5Nzk1MDc4LCJqdGkiOiI1ZTMwOWJmMC0xZDM2LTQwN2QtODkxNC1iMzA2NjNiYWRhNWUifQ.7CPMPR0o3xZ7xjqEeh1jAotKOHIxAHFCCf2bE5L-BHQ","access_expires_at":"2026-05-26T11:46:18.848813297Z","refresh_token":"adPixdbI6-0g9YDtWZElNcivRWAOMep0-y__5PuYPXgclQua4WRjaLaKuG9tMdyi","refresh_expires_at":"2026-06-02T11:31:18.848840126Z"},"meta":{"timestamp":"2026-05-26T11:31:18.849239709Z","request_id":"159df3e7-761c-4b28-af82-c391d4e0fc10"}}
+HTTP 200
+=== Test 1.7: Re-use OLD (revoked) refresh token ===
+{"success":false,"error":{"code":"INVALID_TOKEN","message":"invalid or expired token"},"meta":{"timestamp":"2026-05-26T11:31:18.859490008Z","request_id":"287ed1c0-dc83-4c2c-99b4-467916625e02"}}
+HTTP 401
+=== Test 1.8: Logout with new refresh token ===
+{"success":true,"data":{"revoked":true},"meta":{"timestamp":"2026-05-26T11:31:18.866664592Z","request_id":"9920bbfb-c857-4c25-984f-62cec8b61153"}}
+HTTP 200
+
+=== Re-login alice for Test 2 (need fresh access since she just logged out) ===
+FREELANCER JWT obtained: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ...
+=== Test 2.1: alice (FREELANCER only) hits GET /admin/rbac/roles ===
+{"error":{"code":"FORBIDDEN","message":"no role grants this permission"},"success":false}
+HTTP 403
+=== Test 2.2: most recent audit_logs row ===
+ id |              account_id              |    action    | resource_type |    status    |         error_message          
+----+--------------------------------------+--------------+---------------+--------------+--------------------------------
+  1 | bb749658-1380-4e5c-87b1-2675b84d2e5a | ADMIN_ACCESS | permission    | UNAUTHORIZED | no role grants this permission
+(1 row)
+
+
+=== Test 2.3: SQL bootstrap ADMIN role on alice ===
+INSERT 0 1
+--- Decoded admin JWT payload ---
+{
+    "account_id": "bb749658-1380-4e5c-87b1-2675b84d2e5a",
+    "username": "alice",
+    "roles": [
+        "FREELANCER",
+        "ADMIN"
+    ],
+    "permissions": [
+        "ADMIN_BAN_USER_ALL",
+        "ADMIN_VIEW_ALL",
+        "ASSET_CREATE_OWN",
+        "ASSET_DELIST_ALL",
+        "ASSET_DELIST_OWN",
+        "ASSET_VIEW_ALL",
+        "DISPUTE_REPORT_OWN",
+        "DISPUTE_RESOLVE_ALL",
+        "DISPUTE_SLASH_ALL",
+        "ESCROW_CONFIRM_OWN"
+    ],
+    "iss": "freelance-digital/user-service",
+    "sub": "bb749658-1380-4e5c-87b1-2675b84d2e5a",
+    "exp": 1779796003,
+    "nbf": 1779795103,
+    "iat": 1779795103,
+    "jti": "088a8042-f5de-4ead-b01f-45118d2186a0"
+}
+=== Test 2.4: alice (now ADMIN) hits GET /admin/rbac/roles ===
+{"success":true,"data":[{"id":1,"code":"GUEST","name":"Khách","description":"Chỉ xem, chưa đăng nhập","is_system":true,"is_active":true,"created_at":"2026-05-26T11:28:49.845863Z"},{"id":2,"code":"FREELANCER","name":"Freelancer","description":"Bán asset, nhận job","is_system":true,"is_active":true,"created_at":"2026-05-26T11:28:49.845863Z"},{"id":3,"code":"CLIENT","name":"Client","description":"Mua asset, đăng job","is_system":true,"is_active":true,"created_at":"2026-05-26T11:28:49.845863Z"},{"id":4,"code":"BOTH","name":"Freelancer+Client","description":"Vừa mua vừa bán","is_system":true,"is_active":true,"created_at":"2026-05-26T11:28:49.845863Z"},{"id":5,"code":"MODERATOR","name":"Moderator","description":"Xử lý dispute, không có quyền admin","is_system":true,"is_active":true,"created_at":"2026-05-26T11:28:49.845863Z"},{"id":6,"code":"ADMIN","name":"Admin","description":"Toàn quyền hệ thống","is_system":true,"is_active":true,"created_at":"2026-05-26T11:28:49.845863Z"},{"id":7,"code":"SUPER_ADMIN","name":"Super Admin","description":"Kể cả cấu hình system","is_system":true,"is_active":true,"created_at":"2026-05-26T11:28:49.845863Z"}],"meta":{"timestamp":"2026-05-26T11:31:44.057925952Z","request_id":"e8f094d1-bfdd-4868-b173-0f3ddb32e95b"}}
+HTTP 200
+=== Test 2.5: latest audit_logs row ===
+ id |              account_id              |    action    | resource_type |    status    |         error_message          
+----+--------------------------------------+--------------+---------------+--------------+--------------------------------
+  2 | bb749658-1380-4e5c-87b1-2675b84d2e5a | ADMIN_ACCESS | permission    | SUCCESS      | 
+  1 | bb749658-1380-4e5c-87b1-2675b84d2e5a | ADMIN_ACCESS | permission    | UNAUTHORIZED | no role grants this permission
+(2 rows)
+
+
+=== Test 2.6: Set on_chain_banned=true, retry admin call ===
+UPDATE 1
+Admin JWT (post-ban) acquired
+{"error":{"code":"UNAUTHORIZED","message":"missing Authorization bearer token"},"success":false}
+HTTP 401
+
+--- audit_logs after on-chain ban attempt ---
+ id |              account_id              |    action    |    status    |         error_message          
+----+--------------------------------------+--------------+--------------+--------------------------------
+  2 | bb749658-1380-4e5c-87b1-2675b84d2e5a | ADMIN_ACCESS | SUCCESS      | 
+  1 | bb749658-1380-4e5c-87b1-2675b84d2e5a | ADMIN_ACCESS | UNAUTHORIZED | no role grants this permission
+(2 rows)
+
+
+=== Test 2.6 (redo): re-ban + reuse existing admin JWT (from 2.4) ===
+UPDATE 1
+{"error":{"code":"FORBIDDEN","message":"account banned (on-chain or DB)"},"success":false}
+HTTP 403
+--- For reference: login attempt while on_chain_banned=true ---
+{"success":false,"error":{"code":"ACCOUNT_BANNED","message":"account banned"},"meta":{"timestamp":"2026-05-26T11:32:17.66664728Z","request_id":"65917a2f-7b2d-4a58-9268-160af8dc4d9a"}}
+HTTP 403
+
+--- audit_logs after on-chain ban attempt ---
+ id |              account_id              |    action    |    status    |          error_message          
+----+--------------------------------------+--------------+--------------+---------------------------------
+  3 | bb749658-1380-4e5c-87b1-2675b84d2e5a | ADMIN_ACCESS | UNAUTHORIZED | account banned (on-chain or DB)
+  2 | bb749658-1380-4e5c-87b1-2675b84d2e5a | ADMIN_ACCESS | SUCCESS      | 
+  1 | bb749658-1380-4e5c-87b1-2675b84d2e5a | ADMIN_ACCESS | UNAUTHORIZED | no role grants this permission
+(3 rows)
+
+UPDATE 1
+
+=== Test 3 (OWN-scope direct usecase call) ===
+panic: uuid: Parse(): invalid UUID length: 0
+
+goroutine 1 [running]:
+github.com/google/uuid.MustParse({0x7ffd3a50611c, 0x0})
+	/home/ubuntu/go/pkg/mod/github.com/google/uuid@v1.6.0/uuid.go:169 +0x99
+main.main()
+	/home/ubuntu/repos/Freelance-Digital/services/user-service/own_scope_test_tmp/main.go:33 +0x20c
+exit status 2
+=== Test 3 results ===
+[3.1 ASSET_CREATE_OWN, caller=alice, owner=alice] PASS — Allowed=true Reason="" (expected true)
+[3.2 ASSET_CREATE_OWN, caller=alice, owner=mallory] ERR: scope violation (OWN-scope resource owned by another account)
+[3.3 ASSET_VIEW_ALL,  caller=alice, owner=mallory] PASS — Allowed=true Reason="" (expected true)
+--- Final audit_logs snapshot ---
+ id |              account_id              |    action    | resource_type |    status    |          error_message          |          created_at           
+----+--------------------------------------+--------------+---------------+--------------+---------------------------------+-------------------------------
+  1 | bb749658-1380-4e5c-87b1-2675b84d2e5a | ADMIN_ACCESS | permission    | UNAUTHORIZED | no role grants this permission  | 2026-05-26 11:31:32.345898+00
+  2 | bb749658-1380-4e5c-87b1-2675b84d2e5a | ADMIN_ACCESS | permission    | SUCCESS      |                                 | 2026-05-26 11:31:44.058024+00
+  3 | bb749658-1380-4e5c-87b1-2675b84d2e5a | ADMIN_ACCESS | permission    | UNAUTHORIZED | account banned (on-chain or DB) | 2026-05-26 11:32:17.605575+00
+(3 rows)
+
+--- Aggregate by status ---
+    action    |    status    | count 
+--------------+--------------+-------
+ ADMIN_ACCESS | SUCCESS      |     1
+ ADMIN_ACCESS | UNAUTHORIZED |     2
+(2 rows)
+
