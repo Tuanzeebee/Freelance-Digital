@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'core/app.dart';
+import 'app.dart';
 
 void main() {
-  runApp(const FreelanceDigitalApp());
+  runApp(const FdaSmartApp());
 }
