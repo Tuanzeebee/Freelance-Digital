@@ -37,10 +37,11 @@ jobs:
       - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.22.x"
+          flutter-version: "3.27.x"
           channel: stable
       - run: flutter pub get
-      - run: flutter analyze --no-fatal-infos --no-fatal-warnings || true
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test
 
   go-services:
     name: Go services
