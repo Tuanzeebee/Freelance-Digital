@@ -38,9 +38,9 @@ class HeroCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  _line('AI kết nối đúng người'),
-                  _line('Smart Contract bảo vệ'),
-                  _line('NFT xác thực quyền sở hữu'),
+                  _line(context, 'AI kết nối đúng người'),
+                  _line(context, 'Smart Contract bảo vệ'),
+                  _line(context, 'NFT xác thực quyền sở hữu'),
                   SizedBox(height: context.sy(16)),
                   _ExploreButton(onPressed: onExplorePressed),
                 ],
@@ -54,7 +54,7 @@ class HeroCard extends StatelessWidget {
     );
   }
 
-  Widget _line(String text) {
+  Widget _line(BuildContext context, String text) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: Text(
