@@ -9,6 +9,7 @@ import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
 import '../../../shared/widgets/mock_status_bar.dart';
 import '../../../shared/widgets/secondary_button.dart';
+import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/verified_badge.dart';
 import 'widgets/nft_banner.dart';
 import 'widgets/nft_info_row.dart';

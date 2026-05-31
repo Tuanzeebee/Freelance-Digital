@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../../../core/config/theme/app_colors.dart';
 import '../../../../core/config/theme/app_gradients.dart';
 import '../../../../core/config/theme/app_shadows.dart';
 
@@ -30,10 +29,13 @@ class NftHexagon extends StatelessWidget {
             ),
           ),
           // Hexagon body with gradient fill + thin violet stroke.
-          CustomPaint(size: Size(size, size), painter: _HexagonPainter()),
+          CustomPaint(
+            size: Size(size, size),
+            painter: const _HexagonPainter(),
+          ),
           CustomPaint(
             size: Size(size * 0.70, size * 0.70),
-            painter: _HexagonPainter(strokeOnly: true),
+            painter: const _HexagonPainter(strokeOnly: true),
           ),
           // Inner "NFT" label.
           const Text(
