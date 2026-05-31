@@ -4,6 +4,7 @@ import '../../../../core/config/theme/app_colors.dart';
 import '../../../../core/config/theme/app_radius.dart';
 import '../../../../core/config/theme/app_shadows.dart';
 import '../../../../core/config/theme/app_typography.dart';
+import '../../../../core/utils/design_scale.dart';
 import '../../../../shared/widgets/section_header.dart';
 
 /// A single freelancer pill card shown in the "Freelancer nổi bật" row.
@@ -24,8 +25,11 @@ class FreelancerPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 168,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      width: context.sx(108),
+      padding: EdgeInsets.symmetric(
+        horizontal: context.sx(7),
+        vertical: context.sy(7),
+      ),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -36,10 +40,10 @@ class FreelancerPill extends StatelessWidget {
         children: <Widget>[
           StatusAvatar(
             initials: initials,
-            size: 36,
+            size: context.ss(34),
             statusColor: statusColor,
           ),
-          const SizedBox(width: 10),
+          SizedBox(width: context.sx(7)),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -49,7 +53,8 @@ class FreelancerPill extends StatelessWidget {
                   name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTypography.labelLG.copyWith(fontSize: 12.5),
+                  style:
+                      AppTypography.labelLG.copyWith(fontSize: context.ss(11)),
                 ),
                 const SizedBox(height: 2),
                 Row(

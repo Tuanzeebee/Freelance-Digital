@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/config/theme/app_colors.dart';
 import '../../../../core/config/theme/app_gradients.dart';
 import '../../../../core/config/theme/app_typography.dart';
+import '../../../../core/utils/design_scale.dart';
 
 /// Vertical timeline showing NFT ownership history (mint → handoff → transfer).
 class OwnershipTimeline extends StatelessWidget {
@@ -40,8 +41,8 @@ class _TimelineRow extends StatelessWidget {
           Column(
             children: <Widget>[
               Container(
-                width: 22,
-                height: 22,
+                width: context.ss(22),
+                height: context.ss(22),
                 decoration: BoxDecoration(
                   gradient: event.isCurrent ? null : AppGradients.primary,
                   color: event.isCurrent ? AppColors.primary : null,
@@ -58,15 +59,15 @@ class _TimelineRow extends StatelessWidget {
                 Expanded(
                   child: Container(
                     width: 2,
-                    color: AppColors.border,
+                    color: AppColors.primary.withValues(alpha: 0.35),
                   ),
                 ),
             ],
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: context.sx(12)),
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(bottom: isLast ? 0 : 18),
+              padding: EdgeInsets.only(bottom: isLast ? 0 : context.sy(18)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
@@ -76,7 +77,8 @@ class _TimelineRow extends StatelessWidget {
                       Expanded(
                         child: Text(
                           event.title,
-                          style: AppTypography.labelLG.copyWith(fontSize: 13),
+                          style: AppTypography.labelLG
+                              .copyWith(fontSize: context.ss(13)),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -84,6 +86,7 @@ class _TimelineRow extends StatelessWidget {
                         event.timestamp,
                         style: AppTypography.bodySM.copyWith(
                           color: AppColors.textHint,
+                          fontSize: context.ss(11),
                         ),
                       ),
                     ],
@@ -91,7 +94,7 @@ class _TimelineRow extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     event.actor,
-                    style: AppTypography.bodyMD.copyWith(fontSize: 12),
+                    style: AppTypography.bodyMD.copyWith(fontSize: context.ss(12)),
                   ),
                 ],
               ),

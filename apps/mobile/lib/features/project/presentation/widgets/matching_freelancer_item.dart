@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/config/theme/app_colors.dart';
 import '../../../../core/config/theme/app_typography.dart';
+import '../../../../core/utils/design_scale.dart';
 import '../../../../shared/widgets/section_header.dart';
 import '../../../../shared/widgets/skill_chip.dart';
 
@@ -38,28 +39,28 @@ class MatchingFreelancerItem extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: EdgeInsets.symmetric(vertical: context.sy(10)),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
             SizedBox(
-              width: 22,
+              width: context.sx(22),
               child: Text(
                 '$rank',
                 textAlign: TextAlign.center,
                 style: AppTypography.headingSM.copyWith(
                   color: AppColors.textSecondary,
-                  fontSize: 14,
+                  fontSize: context.ss(14),
                 ),
               ),
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: context.sx(7)),
             StatusAvatar(
               initials: initials,
-              size: 40,
+              size: context.ss(40),
               statusColor: statusColor,
             ),
-            const SizedBox(width: 12),
+            SizedBox(width: context.sx(10)),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -69,9 +70,10 @@ class MatchingFreelancerItem extends StatelessWidget {
                     name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTypography.headingSM,
+                    style: AppTypography.headingSM
+                        .copyWith(fontSize: context.ss(12.5)),
                   ),
-                  const SizedBox(height: 4),
+                  SizedBox(height: context.sy(2)),
                   Wrap(
                     spacing: 6,
                     runSpacing: 4,
@@ -112,7 +114,12 @@ class MatchingFreelancerItem extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(priceLabel, style: AppTypography.price),
+                Text(priceLabel,
+                    style: AppTypography.labelMD.copyWith(
+                      color: AppColors.textSecondary,
+                      fontSize: context.ss(12),
+                      fontWeight: FontWeight.w500,
+                    )),
               ],
             ),
             const Icon(

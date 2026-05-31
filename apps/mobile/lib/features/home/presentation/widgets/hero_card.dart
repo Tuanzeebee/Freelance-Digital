@@ -4,6 +4,7 @@ import '../../../../core/config/theme/app_colors.dart';
 import '../../../../core/config/theme/app_gradients.dart';
 import '../../../../core/config/theme/app_radius.dart';
 import '../../../../core/config/theme/app_typography.dart';
+import '../../../../core/utils/design_scale.dart';
 
 /// Dark gradient hero card at the top of the home screen. Shows the 3-line
 /// value proposition, a primary CTA pill, and a small AI/blockchain
@@ -16,13 +17,18 @@ class HeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 18, 14, 18),
+      padding: EdgeInsets.fromLTRB(
+        context.sx(20),
+        context.sy(28),
+        context.sx(9),
+        context.sy(18),
+      ),
       decoration: BoxDecoration(
         gradient: AppGradients.heroDark,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Expanded(
             child: Column(
@@ -32,13 +38,13 @@ class HeroCard extends StatelessWidget {
                 _line('AI kết nối đúng người'),
                 _line('Smart Contract bảo vệ'),
                 _line('NFT xác thực quyền sở hữu'),
-                const SizedBox(height: 14),
+                SizedBox(height: context.sy(16)),
                 _ExploreButton(onPressed: onExplorePressed),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          const _HeroIllustration(size: 96),
+          SizedBox(width: context.sx(6)),
+          _HeroIllustration(size: context.ss(130)),
         ],
       ),
     );
@@ -51,9 +57,9 @@ class HeroCard extends StatelessWidget {
         text,
         style: AppTypography.headingSM.copyWith(
           color: Colors.white,
-          fontSize: 14,
+          fontSize: 16,
           fontWeight: FontWeight.w700,
-          height: 1.4,
+          height: 1.42,
         ),
       ),
     );
@@ -73,7 +79,8 @@ class _ExploreButton extends StatelessWidget {
         onTap: onPressed,
         borderRadius: AppRadius.button,
         child: Ink(
-          height: 34,
+          height: 40,
+          width: 124,
           padding: const EdgeInsets.symmetric(horizontal: 16),
           decoration: BoxDecoration(
             gradient: AppGradients.primary,

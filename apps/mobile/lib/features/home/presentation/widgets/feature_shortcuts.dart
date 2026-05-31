@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/config/theme/app_colors.dart';
 import '../../../../core/config/theme/app_radius.dart';
 import '../../../../core/config/theme/app_typography.dart';
+import '../../../../core/utils/design_scale.dart';
 
 /// 5-item horizontal feature shortcut row used right under the hero card on
 /// the home screen.
@@ -57,14 +58,14 @@ class _FeatureTile extends StatelessWidget {
           height: 48,
           decoration: BoxDecoration(
             color: AppColors.surfaceSecondary,
-            borderRadius: BorderRadius.circular(AppRadius.md),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
             border: Border.all(
-              color: AppColors.primary.withValues(alpha: 0.08),
+              color: AppColors.borderSoft,
             ),
           ),
           child: Icon(feature.icon, size: 22, color: AppColors.primary),
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: context.sy(7)),
         SizedBox(
           height: 32,
           child: Text(
@@ -74,7 +75,7 @@ class _FeatureTile extends StatelessWidget {
             style: AppTypography.bodySM.copyWith(
               color: AppColors.textPrimary,
               height: 1.25,
-              fontSize: 11,
+              fontSize: context.ss(10),
               fontWeight: FontWeight.w500,
             ),
           ),

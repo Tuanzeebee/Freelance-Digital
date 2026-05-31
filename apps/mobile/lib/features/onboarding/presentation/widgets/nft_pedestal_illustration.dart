@@ -20,6 +20,7 @@ class NftPedestalIllustration extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: <Widget>[
+          Positioned.fill(child: CustomPaint(painter: _BlockchainLinesPainter())),
           // Floor glow.
           Positioned(
             bottom: size * 0.04,
@@ -47,8 +48,8 @@ class NftPedestalIllustration extends StatelessWidget {
 
           // Shield satellite (left).
           Positioned(
-            left: 0,
-            top: size * 0.42,
+            left: size * 0.06,
+            top: size * 0.32,
             child: _SatelliteIcon(
               icon: Icons.shield_outlined,
               size: size * 0.18,
@@ -57,8 +58,8 @@ class NftPedestalIllustration extends StatelessWidget {
 
           // Code satellite (right).
           Positioned(
-            right: 0,
-            top: size * 0.36,
+            right: size * 0.06,
+            top: size * 0.27,
             child: _SatelliteIcon(
               icon: Icons.code_rounded,
               size: size * 0.18,
@@ -71,11 +72,23 @@ class NftPedestalIllustration extends StatelessWidget {
             bottom: size * 0.18,
             child: _CubeIcon(size: size * 0.16),
           ),
+          Positioned(
+            left: size * 0.10,
+            bottom: size * 0.17,
+            child: _CubeIcon(size: size * 0.13),
+          ),
 
           // Central NFT card.
           Positioned(
-            top: size * 0.18,
-            child: _NftCard(width: size * 0.46, height: size * 0.5),
+            top: size * 0.08,
+            child: Transform(
+              transform: Matrix4.identity()
+                ..setEntry(3, 2, 0.001)
+                ..rotateX(-0.08)
+                ..rotateY(-0.08),
+              alignment: Alignment.center,
+              child: _NftCard(width: size * 0.39, height: size * 0.50),
+            ),
           ),
         ],
       ),
@@ -96,14 +109,18 @@ class _NftCard extends StatelessWidget {
       height: height,
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: <Color>[Color(0xFF3D2E8C), Color(0xFF1F1A55)],
+          colors: <Color>[
+            Color(0xAA8B5CF6),
+            Color(0x663B5BFF),
+            Color(0x4420106B),
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: AppColors.secondary.withValues(alpha: 0.55),
-          width: 1.2,
+          color: Colors.white.withValues(alpha: 0.42),
+          width: 1.4,
         ),
         boxShadow: <BoxShadow>[
           BoxShadow(
@@ -124,7 +141,7 @@ class _NftCard extends StatelessWidget {
                 'NFT',
                 style: TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 11,
+                  fontSize: 25,
                   fontWeight: FontWeight.w700,
                   color: Colors.white,
                   letterSpacing: 1,
@@ -135,14 +152,17 @@ class _NftCard extends StatelessWidget {
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
-                  gradient: AppGradients.primary,
+                  color: Colors.white.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.18),
+                  ),
                 ),
                 child: Center(
                   child: Icon(
                     Icons.image_outlined,
                     color: Colors.white.withValues(alpha: 0.85),
-                    size: width * 0.32,
+                    size: width * 0.52,
                   ),
                 ),
               ),
@@ -151,13 +171,17 @@ class _NftCard extends StatelessWidget {
             Align(
               alignment: Alignment.bottomRight,
               child: Container(
-                width: 22,
-                height: 22,
-                decoration: const BoxDecoration(
-                  color: AppColors.success,
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  gradient: AppGradients.primary,
                   shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.5),
+                    width: 1.2,
+                  ),
                 ),
-                child: const Icon(Icons.check, color: Colors.white, size: 14),
+                child: const Icon(Icons.check, color: Colors.white, size: 25),
               ),
             ),
           ],
@@ -165,6 +189,34 @@ class _NftCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _BlockchainLinesPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint line = Paint()
+      ..color = AppColors.primary.withValues(alpha: 0.25)
+      ..strokeWidth = 1;
+    final Paint dot = Paint()..color = AppColors.electricPurple;
+    final List<Offset> points = <Offset>[
+      Offset(size.width * 0.12, size.height * 0.58),
+      Offset(size.width * 0.30, size.height * 0.46),
+      Offset(size.width * 0.50, size.height * 0.57),
+      Offset(size.width * 0.70, size.height * 0.43),
+      Offset(size.width * 0.88, size.height * 0.55),
+      Offset(size.width * 0.78, size.height * 0.78),
+      Offset(size.width * 0.52, size.height * 0.84),
+      Offset(size.width * 0.24, size.height * 0.76),
+    ];
+    for (int i = 0; i < points.length; i++) {
+      canvas.drawCircle(points[i], i.isEven ? 2.2 : 1.5, dot);
+      if (i < points.length - 1) canvas.drawLine(points[i], points[i + 1], line);
+    }
+    canvas.drawLine(points.last, points.first, line);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _Pedestal extends StatelessWidget {

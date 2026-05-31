@@ -4,6 +4,7 @@ import '../../../../core/config/theme/app_colors.dart';
 import '../../../../core/config/theme/app_gradients.dart';
 import '../../../../core/config/theme/app_shadows.dart';
 import '../../../../core/config/theme/app_typography.dart';
+import '../../../../core/utils/design_scale.dart';
 
 /// 5-slot bottom navigation bar with a centered gradient FAB.
 ///
@@ -25,7 +26,7 @@ class HomeBottomNav extends StatelessWidget {
     return SafeArea(
       top: false,
       child: SizedBox(
-        height: 80,
+        height: context.sy(78),
         child: Stack(
           clipBehavior: Clip.none,
           alignment: Alignment.topCenter,
@@ -78,7 +79,7 @@ class HomeBottomNav extends StatelessWidget {
 
             // Central gradient FAB.
             Positioned(
-              top: -22,
+              top: context.sy(-18),
               child: GestureDetector(
                 onTap: onFabTap,
                 child: Container(
