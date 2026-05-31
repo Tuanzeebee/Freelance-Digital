@@ -96,9 +96,9 @@ class NftOwnershipScreen extends StatelessWidget {
             ),
             Positioned(
               left: context.sx(20),
-              top: context.sy(560),
+              top: context.sy(560).clamp(0, 560),
               width: context.sx(353),
-              height: context.sy(224).clamp(0, 224),
+              height: 224,
               child: const _TimelineCard(events: _events),
             ),
             Positioned(

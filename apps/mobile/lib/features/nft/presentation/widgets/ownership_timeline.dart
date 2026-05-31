@@ -67,7 +67,7 @@ class _TimelineRow extends StatelessWidget {
           SizedBox(width: context.sx(12)),
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(bottom: isLast ? 0 : context.sy(18)),
+              padding: EdgeInsets.only(bottom: isLast ? 0 : context.sy(10)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[

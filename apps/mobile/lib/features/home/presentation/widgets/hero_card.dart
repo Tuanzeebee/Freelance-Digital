@@ -16,36 +16,40 @@ class HeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        context.sx(20),
-        context.sy(28),
-        context.sx(9),
-        context.sy(18),
-      ),
-      decoration: BoxDecoration(
-        gradient: AppGradients.heroDark,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                _line('AI kết nối đúng người'),
-                _line('Smart Contract bảo vệ'),
-                _line('NFT xác thực quyền sở hữu'),
-                SizedBox(height: context.sy(16)),
-                _ExploreButton(onPressed: onExplorePressed),
-              ],
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: Container(
+        padding: EdgeInsets.fromLTRB(
+          context.sx(20),
+          context.sy(28),
+          context.sx(9),
+          context.sy(18),
+        ),
+        decoration: BoxDecoration(
+          gradient: AppGradients.heroDark,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            SizedBox(
+              width: context.sx(195),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  _line('AI kết nối đúng người'),
+                  _line('Smart Contract bảo vệ'),
+                  _line('NFT xác thực quyền sở hữu'),
+                  SizedBox(height: context.sy(16)),
+                  _ExploreButton(onPressed: onExplorePressed),
+                ],
+              ),
             ),
-          ),
-          SizedBox(width: context.sx(6)),
-          _HeroIllustration(size: context.ss(130)),
-        ],
+            SizedBox(width: context.sx(6)),
+            _HeroIllustration(size: context.ss(130)),
+          ],
+        ),
       ),
     );
   }
@@ -57,7 +61,7 @@ class HeroCard extends StatelessWidget {
         text,
         style: AppTypography.headingSM.copyWith(
           color: Colors.white,
-          fontSize: 16,
+          fontSize: context.ss(16),
           fontWeight: FontWeight.w700,
           height: 1.42,
         ),
@@ -79,8 +83,8 @@ class _ExploreButton extends StatelessWidget {
         onTap: onPressed,
         borderRadius: AppRadius.button,
         child: Ink(
-          height: 40,
-          width: 124,
+          height: context.sy(40),
+          width: context.sx(124),
           padding: const EdgeInsets.symmetric(horizontal: 16),
           decoration: BoxDecoration(
             gradient: AppGradients.primary,
@@ -92,7 +96,7 @@ class _ExploreButton extends StatelessWidget {
               style: AppTypography.labelMD.copyWith(
                 color: Colors.white,
                 fontWeight: FontWeight.w700,
-                fontSize: 12.5,
+                fontSize: context.ss(12.5),
               ),
             ),
           ),
