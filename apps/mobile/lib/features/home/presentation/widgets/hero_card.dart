@@ -19,21 +19,17 @@ class HeroCard extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.md),
       child: Container(
-        padding: EdgeInsets.fromLTRB(
-          context.sx(20),
-          context.sy(28),
-          context.sx(9),
-          context.sy(18),
-        ),
         decoration: BoxDecoration(
           gradient: AppGradients.heroDark,
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Stack(
+          clipBehavior: Clip.hardEdge,
           children: <Widget>[
-            SizedBox(
-              width: context.sx(195),
+            Positioned(
+              left: context.sx(20),
+              top: context.sy(26),
+              width: context.sx(214),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -46,8 +42,11 @@ class HeroCard extends StatelessWidget {
                 ],
               ),
             ),
-            SizedBox(width: context.sx(6)),
-            _HeroIllustration(size: context.ss(130)),
+            Positioned(
+              right: context.sx(8),
+              top: context.sy(20),
+              child: _HeroIllustration(size: context.ss(130)),
+            ),
           ],
         ),
       ),
@@ -61,9 +60,9 @@ class HeroCard extends StatelessWidget {
         text,
         style: AppTypography.headingSM.copyWith(
           color: Colors.white,
-          fontSize: context.ss(16),
+          fontSize: context.ss(15),
           fontWeight: FontWeight.w700,
-          height: 1.42,
+          height: 1.32,
         ),
       ),
     );

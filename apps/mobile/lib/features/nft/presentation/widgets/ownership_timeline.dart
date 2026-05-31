@@ -67,7 +67,7 @@ class _TimelineRow extends StatelessWidget {
           SizedBox(width: context.sx(12)),
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(bottom: isLast ? 0 : context.sy(10)),
+              padding: EdgeInsets.only(bottom: isLast ? 0 : context.sy(6)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
@@ -77,8 +77,10 @@ class _TimelineRow extends StatelessWidget {
                       Expanded(
                         child: Text(
                           event.title,
-                          style: AppTypography.labelLG
-                              .copyWith(fontSize: context.ss(13)),
+                          style: AppTypography.labelLG.copyWith(
+                            fontSize: context.ss(12),
+                            height: 1.1,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -86,15 +88,19 @@ class _TimelineRow extends StatelessWidget {
                         event.timestamp,
                         style: AppTypography.bodySM.copyWith(
                           color: AppColors.textHint,
-                          fontSize: context.ss(11),
+                          fontSize: context.ss(10),
+                          height: 1.1,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 2),
                   Text(
                     event.actor,
-                    style: AppTypography.bodyMD.copyWith(fontSize: context.ss(12)),
+                    style: AppTypography.bodyMD.copyWith(
+                      fontSize: context.ss(11),
+                      height: 1.1,
+                    ),
                   ),
                 ],
               ),

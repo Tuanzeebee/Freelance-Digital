@@ -28,7 +28,7 @@ class FreelancerPill extends StatelessWidget {
       width: context.sx(108),
       padding: EdgeInsets.symmetric(
         horizontal: context.sx(7),
-        vertical: context.sy(7),
+        vertical: context.sy(6),
       ),
       decoration: BoxDecoration(
         color: AppColors.surface,
@@ -40,7 +40,7 @@ class FreelancerPill extends StatelessWidget {
         children: <Widget>[
           StatusAvatar(
             initials: initials,
-            size: context.ss(34),
+            size: context.ss(32),
             statusColor: statusColor,
           ),
           SizedBox(width: context.sx(7)),
@@ -53,15 +53,17 @@ class FreelancerPill extends StatelessWidget {
                   name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style:
-                      AppTypography.labelLG.copyWith(fontSize: context.ss(11)),
+                  style: AppTypography.labelLG.copyWith(
+                    fontSize: context.ss(10),
+                    height: 1,
+                  ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 1),
                 Row(
                   children: <Widget>[
-                    const Icon(
+                    Icon(
                       Icons.star_rounded,
-                      size: 14,
+                      size: context.ss(12),
                       color: AppColors.warning,
                     ),
                     const SizedBox(width: 3),
@@ -69,6 +71,8 @@ class FreelancerPill extends StatelessWidget {
                       rating.toStringAsFixed(1),
                       style: AppTypography.labelMD.copyWith(
                         color: AppColors.textPrimary,
+                        fontSize: context.ss(10),
+                        height: 1,
                       ),
                     ),
                   ],

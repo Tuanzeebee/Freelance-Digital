@@ -237,23 +237,26 @@ class _TimelineCard extends StatelessWidget {
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: context.sx(16),
-        vertical: context.sy(14),
+        vertical: 14,
       ),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            'Lịch sử chuyển nhượng',
-            style: AppTypography.headingMD.copyWith(fontSize: context.ss(14)),
-          ),
-          SizedBox(height: context.sy(16)),
-          OwnershipTimeline(events: events),
-        ],
+      child: SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              'Lịch sử chuyển nhượng',
+              style: AppTypography.headingMD.copyWith(fontSize: context.ss(14)),
+            ),
+            const SizedBox(height: 12),
+            OwnershipTimeline(events: events),
+          ],
+        ),
       ),
     );
   }
