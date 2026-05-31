@@ -94,14 +94,14 @@ class _HomeScreenState extends State<HomeScreen> {
           children: <Widget>[
             Positioned(
               left: context.sx(20),
-              top: context.sy(70),
+              top: context.sy(54),
               child: Icon(Icons.menu_rounded,
                   size: context.ss(25), color: AppColors.textPrimary),
             ),
             Positioned(
               left: 0,
               right: 0,
-              top: context.sy(66),
+              top: context.sy(50),
               child: Center(
                 child: FdaSmartWordmark(
                   markSize: context.ss(30),
@@ -114,12 +114,12 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             Positioned(
               right: context.sx(19),
-              top: context.sy(65),
+              top: context.sy(49),
               child: const NotificationBell(hasUnread: true),
             ),
             Positioned(
               left: context.sx(20),
-              top: context.sy(122),
+              top: context.sy(106),
               width: context.sx(353),
               height: context.sy(171),
               child: HeroCard(
@@ -128,7 +128,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             Positioned(
               left: context.sx(12),
-              top: context.sy(323),
+              top: context.sy(307),
               width: context.sx(369),
               height: context.sy(93),
               child: const FeatureShortcuts(),
@@ -136,7 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Positioned(
               left: context.sx(20),
               right: context.sx(20),
-              top: context.sy(445),
+              top: context.sy(429),
               child: SectionHeader(
                 title: 'Dự án nổi bật',
                 onActionTap: () => context.go(RouteNames.projectDetail),
@@ -144,7 +144,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             Positioned(
               left: context.sx(20),
-              top: context.sy(481),
+              top: context.sy(465),
               width: context.sx(353),
               height: context.sy(182),
               child: Row(
@@ -169,12 +169,12 @@ class _HomeScreenState extends State<HomeScreen> {
             Positioned(
               left: context.sx(20),
               right: context.sx(20),
-              top: context.sy(689),
+              top: context.sy(673),
               child: const SectionHeader(title: 'Freelancer nổi bật'),
             ),
             Positioned(
               left: context.sx(20),
-              top: context.sy(730),
+              top: context.sy(714),
               width: context.sx(353),
               height: context.sy(50),
               child: Row(
