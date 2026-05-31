@@ -4,6 +4,7 @@ import '../../../../core/config/theme/app_colors.dart';
 import '../../../../core/config/theme/app_radius.dart';
 import '../../../../core/config/theme/app_shadows.dart';
 import '../../../../core/config/theme/app_typography.dart';
+import '../../../../core/utils/design_scale.dart';
 
 /// Project card used in the horizontal "Dự án nổi bật" row.
 ///
@@ -33,10 +34,10 @@ class ProjectCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 168,
+      width: context.sx(112),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         boxShadow: AppShadows.card,
         border: Border.all(color: AppColors.border.withValues(alpha: 0.6)),
       ),
@@ -51,7 +52,12 @@ class ProjectCard extends StatelessWidget {
           ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+              padding: EdgeInsets.fromLTRB(
+                context.sx(10),
+                context.sy(8),
+                context.sx(8),
+                context.sy(8),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
@@ -61,21 +67,23 @@ class ProjectCard extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.headingSM.copyWith(
-                        fontSize: 13,
-                        height: 1.3,
+                        fontSize: context.ss(12),
+                        height: 1.22,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Text(priceLabel, style: AppTypography.price),
-                  const SizedBox(height: 4),
+                  SizedBox(height: context.sy(5)),
+                  Text(priceLabel,
+                      style: AppTypography.priceSmall
+                          .copyWith(fontSize: context.ss(12))),
+                  SizedBox(height: context.sy(3)),
                   Text(
                     'AI gợi ý $aiCount freelancer',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTypography.bodySM.copyWith(
                       color: AppColors.textHint,
-                      fontSize: 11,
+                      fontSize: context.ss(10),
                     ),
                   ),
                 ],
@@ -102,7 +110,7 @@ class _Thumbnail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 108,
+      height: context.sy(82),
       child: Stack(
         children: <Widget>[
           Positioned.fill(
@@ -117,7 +125,7 @@ class _Thumbnail extends StatelessWidget {
               child: Center(
                 child: Icon(
                   icon,
-                  size: 44,
+                  size: context.ss(35),
                   color: Colors.white.withValues(alpha: 0.85),
                 ),
               ),

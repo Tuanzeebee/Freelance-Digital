@@ -10,28 +10,47 @@ class AppGradients {
 
   /// Primary button / FAB / link accent gradient (blue → violet).
   static const LinearGradient primary = LinearGradient(
-    colors: <Color>[AppColors.gradientStart, AppColors.gradientEnd],
+    colors: <Color>[
+      AppColors.primaryBlue,
+      AppColors.primaryPurple,
+      AppColors.magenta,
+    ],
+    stops: <double>[0, 0.45, 1],
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
   );
 
   /// Hero card on home screen (dark navy → deep violet, top-left → bottom-right).
   static const LinearGradient heroDark = LinearGradient(
-    colors: <Color>[AppColors.gradientDarkStart, AppColors.gradientDarkEnd],
+    colors: <Color>[
+      AppColors.gradientDarkStart,
+      AppColors.gradientDarkMid,
+      AppColors.gradientDarkEnd,
+    ],
+    stops: <double>[0, 0.45, 1],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   /// Onboarding screen background (vertical dark navy → very deep purple).
   static const LinearGradient onboarding = LinearGradient(
-    colors: <Color>[Color(0xFF070B2D), Color(0xFF1A0A3D)],
+    colors: <Color>[
+      AppColors.darkBgStart,
+      AppColors.darkBgMid,
+      AppColors.darkBgEnd,
+    ],
+    stops: <double>[0, 0.45, 1],
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
   );
 
   /// NFT banner on NFT Ownership screen.
   static const LinearGradient nftBanner = LinearGradient(
-    colors: <Color>[Color(0xFF1A1F5E), Color(0xFF3B2080)],
+    colors: <Color>[
+      AppColors.gradientDarkStart,
+      AppColors.gradientDarkMid,
+      AppColors.gradientDarkEnd,
+    ],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/config/theme/app_colors.dart';
 import '../../../../core/config/theme/app_gradients.dart';
-import '../../../../core/config/theme/app_radius.dart';
 import 'nft_hexagon.dart';
 
 /// Full-width dark gradient banner used at the top of the NFT Ownership
@@ -18,7 +17,7 @@ class NftBanner extends StatelessWidget {
       height: height,
       decoration: BoxDecoration(
         gradient: AppGradients.nftBanner,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: const Stack(
         children: <Widget>[

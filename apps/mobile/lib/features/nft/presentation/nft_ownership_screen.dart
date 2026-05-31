@@ -3,11 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/theme/app_colors.dart';
-import '../../../core/config/theme/app_radius.dart';
-import '../../../core/config/theme/app_shadows.dart';
-import '../../../core/config/theme/app_spacing.dart';
+import '../../../core/utils/design_scale.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
+import '../../../shared/widgets/mock_status_bar.dart';
 import '../../../shared/widgets/secondary_button.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/verified_badge.dart';
@@ -47,110 +46,117 @@ class NftOwnershipScreen extends StatelessWidget {
       ),
       child: Scaffold(
         backgroundColor: AppColors.surface,
-        appBar: AppBar(
-          backgroundColor: AppColors.surface,
-          surfaceTintColor: AppColors.surface,
-          elevation: 0,
-          centerTitle: true,
-          leading: IconButton(
-            onPressed: () => context.canPop()
-                ? context.pop()
-                : context.go(RouteNames.home),
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-          ),
-          title: const Text('NFT Ownership'),
-          actions: <Widget>[
-            IconButton(
-              onPressed: () {},
-              icon: const Icon(Icons.help_outline_rounded, size: 22),
+        body: Stack(
+          children: <Widget>[
+            const MockStatusBar(light: false),
+            Positioned(
+              left: 0,
+              right: 0,
+              top: context.sy(44),
+              height: context.sy(52),
+              child: Stack(
+                children: <Widget>[
+                  Positioned(
+                    left: context.sx(20),
+                    top: context.sy(14),
+                    child: GestureDetector(
+                      onTap: () => context.canPop()
+                          ? context.pop()
+                          : context.go(RouteNames.home),
+                      child: Icon(Icons.arrow_back_ios_new_rounded,
+                          size: context.ss(22)),
+                    ),
+                  ),
+                  Center(
+                    child: Text('NFT Ownership',
+                        style: AppTypography.headingLG.copyWith(
+                          fontSize: context.ss(18),
+                        )),
+                  ),
+                  Positioned(
+                    right: context.sx(20),
+                    top: context.sy(12),
+                    child: Icon(Icons.help_outline_rounded, size: context.ss(24)),
+                  ),
+                ],
+              ),
+            ),
+            Positioned(
+              left: context.sx(20),
+              top: context.sy(126),
+              width: context.sx(353),
+              height: context.sy(171),
+              child: const NftBanner(height: 171),
+            ),
+            Positioned(
+              left: context.sx(20),
+              right: context.sx(20),
+              top: context.sy(319),
+              child: const _InfoBlock(),
+            ),
+            Positioned(
+              left: context.sx(20),
+              top: context.sy(560).clamp(0, 560),
+              width: context.sx(353),
+              height: 224,
+              child: const _TimelineCard(events: _events),
+            ),
+            Positioned(
+              left: context.sx(20),
+              right: context.sx(20),
+              top: context.sy(805),
+              child: SecondaryButton(
+                label: 'Xem trên Explorer',
+                height: context.sy(50),
+                trailingIcon: Icons.open_in_new_rounded,
+                labelColor: AppColors.primary,
+                borderColor: AppColors.primary,
+                onPressed: () {},
+              ),
             ),
           ],
-        ),
-        body: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.screenH,
-              AppSpacing.sm,
-              AppSpacing.screenH,
-              AppSpacing.xl,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                const NftBanner(height: 200),
-                const SizedBox(height: AppSpacing.lg),
-                const _InfoCard(),
-                const SizedBox(height: AppSpacing.lg),
-                const _TimelineCard(events: _events),
-                const SizedBox(height: AppSpacing.xl),
-                SecondaryButton(
-                  label: 'Xem trên Explorer',
-                  trailingIcon: Icons.open_in_new_rounded,
-                  labelColor: AppColors.primary,
-                  borderColor: AppColors.primary.withValues(alpha: 0.6),
-                  onPressed: () {},
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );
   }
 }
 
-class _InfoCard extends StatelessWidget {
-  const _InfoCard();
+class _InfoBlock extends StatelessWidget {
+  const _InfoBlock();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        boxShadow: AppShadows.card,
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
-      ),
-      child: Column(
-        children: <Widget>[
-          NftInfoRow.text(
-            label: 'Tên tài sản',
-            value: 'E-commerce Website Design',
-          ),
-          _divider(),
-          NftInfoRow.mono(
-            label: 'Token ID',
-            value: '#FDAS-240521-001',
-          ),
-          _divider(),
-          NftInfoRow.blockchain(
-            label: 'Blockchain',
-            chain: 'Polygon',
-          ),
-          _divider(),
-          NftInfoRow.mono(
-            label: 'Chuỗi khối',
-            value: '0x7a3...9f2b',
-          ),
-          _divider(),
-          NftInfoRow.text(
-            label: 'Ngày mint',
-            value: '21/05/2024 14:32',
-          ),
-          _divider(),
-          const _OwnerRow(),
-        ],
-      ),
+    return Column(
+      children: <Widget>[
+        NftInfoRow.text(
+          label: 'Tên tài sản',
+          value: 'E-commerce Website Design',
+        ),
+        SizedBox(height: context.sy(12)),
+        NftInfoRow.mono(
+          label: 'Token ID',
+          value: '#FDAS-240521-001',
+        ),
+        SizedBox(height: context.sy(12)),
+        NftInfoRow.blockchain(
+          label: 'Blockchain',
+          chain: 'Polygon',
+        ),
+        SizedBox(height: context.sy(12)),
+        NftInfoRow.mono(
+          label: 'Chuỗi khối',
+          value: '0x7a3...9f2b',
+        ),
+        SizedBox(height: context.sy(12)),
+        NftInfoRow.text(
+          label: 'Ngày mint',
+          value: '21/05/2024 14:32',
+        ),
+        SizedBox(height: context.sy(12)),
+        const _OwnerRow(),
+      ],
     );
   }
-
-  Widget _divider() => const Divider(
-        height: 1,
-        thickness: 1,
-        color: AppColors.divider,
-      );
 }
 
 class _OwnerRow extends StatelessWidget {
@@ -158,26 +164,24 @@ class _OwnerRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          'Chủ sở hữu hiện tại',
+          style: AppTypography.bodyMD.copyWith(fontSize: 13),
+        ),
+        const SizedBox(height: 8),
+        Row(
         children: <Widget>[
-          Text(
-            'Chủ sở hữu hiện tại',
-            style: AppTypography.bodyMD.copyWith(fontSize: 13),
+          const StatusAvatar(
+            initials: 'TH',
+            size: 32,
+            statusColor: AppColors.success,
           ),
-          const SizedBox(height: 8),
-          Row(
-            children: <Widget>[
-              const StatusAvatar(
-                initials: 'TH',
-                size: 32,
-                statusColor: AppColors.success,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
@@ -214,12 +218,11 @@ class _OwnerRow extends StatelessWidget {
                       ],
                     ),
                   ],
-                ),
-              ),
-            ],
+            ),
           ),
         ],
       ),
+      ],
     );
   }
 }
@@ -232,23 +235,28 @@ class _TimelineCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.symmetric(
+        horizontal: context.sx(16),
+        vertical: 14,
+      ),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        boxShadow: AppShadows.card,
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          const Text(
-            'Lịch sử chuyển nhượng',
-            style: AppTypography.headingMD,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          OwnershipTimeline(events: events),
-        ],
+      child: SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              'Lịch sử chuyển nhượng',
+              style: AppTypography.headingMD.copyWith(fontSize: context.ss(14)),
+            ),
+            const SizedBox(height: 12),
+            OwnershipTimeline(events: events),
+          ],
+        ),
       ),
     );
   }

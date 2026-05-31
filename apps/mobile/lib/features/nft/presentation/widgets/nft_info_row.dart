@@ -78,7 +78,7 @@ class NftInfoRow extends StatelessWidget {
             width: 18,
             height: 18,
             decoration: const BoxDecoration(
-              color: Color(0xFF8247E5), // Polygon brand violet.
+              color: AppColors.violet,
               shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
@@ -103,21 +103,19 @@ class NftInfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: <Widget>[
-          Expanded(
-            child: Text(
-              label,
-              style: AppTypography.bodyMD.copyWith(fontSize: 13),
-            ),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: <Widget>[
+        SizedBox(
+          width: 120,
+          child: Text(
+            label,
+            style: AppTypography.bodyMD.copyWith(fontSize: 13),
           ),
-          const SizedBox(width: 12),
-          Flexible(child: value),
-        ],
-      ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(child: value),
+      ],
     );
   }
 }

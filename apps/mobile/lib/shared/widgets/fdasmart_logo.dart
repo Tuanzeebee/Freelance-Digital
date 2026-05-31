@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../core/config/theme/app_colors.dart';
-import '../../core/config/theme/app_gradients.dart';
 import '../../core/config/theme/app_shadows.dart';
 import '../../core/config/theme/app_typography.dart';
 
@@ -20,57 +19,76 @@ class FdaSmartLogoMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        gradient: AppGradients.primary,
-        borderRadius: BorderRadius.circular(size * 0.22),
-        boxShadow: withGlow ? AppShadows.nftGlow : null,
-      ),
-      child: CustomPaint(
-        painter: _FMarkPainter(),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          boxShadow: withGlow ? AppShadows.nftGlow : null,
+        ),
+        child: CustomPaint(
+          painter: _CubeFMarkPainter(),
+        ),
       ),
     );
   }
 }
 
-class _FMarkPainter extends CustomPainter {
+class _CubeFMarkPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final Paint paint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.fill;
-
     final double w = size.width;
     final double h = size.height;
-    final double thickness = h * 0.16;
-    final double padding = w * 0.22;
+    final Paint paint = Paint()
+      ..shader = const LinearGradient(
+        colors: <Color>[
+          AppColors.magenta,
+          AppColors.electricPurple,
+          Color(0xFF40A4FF),
+        ],
+        begin: Alignment.bottomLeft,
+        end: Alignment.topRight,
+      ).createShader(Offset.zero & size)
+      ..style = PaintingStyle.fill;
+    final Paint glow = Paint()
+      ..color = AppColors.electricPurple.withValues(alpha: 0.16)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10);
 
-    // Vertical stem of the "F".
-    final Rect stem = Rect.fromLTWH(padding, padding, thickness, h - padding * 2);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(stem, Radius.circular(thickness * 0.4)),
-      paint,
-    );
+    final Path top = Path()
+      ..moveTo(w * 0.18, h * 0.29)
+      ..lineTo(w * 0.50, h * 0.08)
+      ..lineTo(w * 0.86, h * 0.29)
+      ..lineTo(w * 0.86, h * 0.43)
+      ..lineTo(w * 0.50, h * 0.24)
+      ..lineTo(w * 0.32, h * 0.36)
+      ..lineTo(w * 0.32, h * 0.47)
+      ..lineTo(w * 0.58, h * 0.60)
+      ..lineTo(w * 0.40, h * 0.72)
+      ..lineTo(w * 0.18, h * 0.60)
+      ..close();
+    final Path bottom = Path()
+      ..moveTo(w * 0.42, h * 0.72)
+      ..lineTo(w * 0.86, h * 0.48)
+      ..lineTo(w * 0.86, h * 0.63)
+      ..lineTo(w * 0.58, h * 0.80)
+      ..lineTo(w * 0.58, h * 0.92)
+      ..lineTo(w * 0.42, h * 0.84)
+      ..close();
+    canvas.drawPath(top.shift(Offset(0, h * 0.015)), glow);
+    canvas.drawPath(bottom.shift(Offset(0, h * 0.015)), glow);
+    canvas.drawPath(top, paint);
+    canvas.drawPath(bottom, paint);
 
-    // Top horizontal bar.
-    final Rect top = Rect.fromLTWH(padding, padding, w - padding * 2, thickness);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(top, Radius.circular(thickness * 0.4)),
-      paint,
-    );
-
-    // Middle bar (shorter).
-    final Rect mid = Rect.fromLTWH(
-      padding,
-      h * 0.45,
-      (w - padding * 2) * 0.7,
-      thickness,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(mid, Radius.circular(thickness * 0.4)),
-      paint,
+    final Paint shine = Paint()
+      ..color = Colors.white.withValues(alpha: 0.22)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.035
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(w * 0.48, h * 0.11),
+      Offset(w * 0.78, h * 0.29),
+      shine,
     );
   }
 
@@ -158,22 +176,11 @@ class FdaSmartHeroIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        gradient: AppGradients.primary,
-        borderRadius: BorderRadius.circular(size * 0.24),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: AppColors.secondary.withValues(alpha: 0.55),
-            blurRadius: 32,
-            spreadRadius: 4,
-          ),
-        ],
-      ),
       child: CustomPaint(
-        painter: _FMarkPainter(),
+        painter: _CubeFMarkPainter(),
       ),
     );
   }

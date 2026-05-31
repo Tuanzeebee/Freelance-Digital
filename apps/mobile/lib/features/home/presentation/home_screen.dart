@@ -3,14 +3,16 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/theme/app_colors.dart';
-import '../../../core/config/theme/app_spacing.dart';
+import '../../../core/config/theme/app_typography.dart';
+import '../../../core/utils/design_scale.dart';
+import '../../../shared/widgets/fdasmart_logo.dart';
 import '../../../core/router/route_names.dart';
+import '../../../shared/widgets/mock_status_bar.dart';
 import '../../../shared/widgets/section_header.dart';
 import 'widgets/bottom_nav_bar.dart';
 import 'widgets/feature_shortcuts.dart';
 import 'widgets/featured_freelancers.dart';
 import 'widgets/hero_card.dart';
-import 'widgets/home_app_bar.dart';
 import 'widgets/project_card.dart';
 
 /// Screen 2 — Home Dashboard.
@@ -89,49 +91,69 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       child: Scaffold(
         backgroundColor: AppColors.surface,
-        appBar: const HomeAppBar(),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.only(bottom: 100),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.screenH,
-                ),
-                child: HeroCard(
-                  onExplorePressed: () =>
-                      context.go(RouteNames.projectDetail),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
-                child: FeatureShortcuts(),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
-                child: SectionHeader(
-                  title: 'Dự án nổi bật',
-                  onActionTap: () => context.go(RouteNames.projectDetail),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              SizedBox(
-                height: 244,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.screenH,
+        body: Stack(
+          children: <Widget>[
+            const MockStatusBar(light: false),
+            Positioned(
+              left: context.sx(20),
+              top: context.sy(70),
+              child: Icon(Icons.menu_rounded,
+                  size: context.ss(25), color: AppColors.textPrimary),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              top: context.sy(66),
+              child: Center(
+                child: FdaSmartWordmark(
+                  markSize: context.ss(30),
+                  textStyle: AppTypography.headingLG.copyWith(
+                    fontSize: context.ss(20),
+                    fontWeight: FontWeight.w800,
                   ),
-                  itemCount: _projects.length,
-                  separatorBuilder: (_, __) =>
-                      const SizedBox(width: AppSpacing.md),
-                  itemBuilder: (BuildContext context, int i) {
-                    final _ProjectVm p = _projects[i];
-                    return GestureDetector(
+                ),
+              ),
+            ),
+            Positioned(
+              right: context.sx(19),
+              top: context.sy(65),
+              child: const NotificationBell(hasUnread: true),
+            ),
+            Positioned(
+              left: context.sx(20),
+              top: context.sy(122),
+              width: context.sx(353),
+              height: context.sy(171),
+              child: HeroCard(
+                onExplorePressed: () => context.go(RouteNames.projectDetail),
+              ),
+            ),
+            Positioned(
+              left: context.sx(12),
+              top: context.sy(323),
+              width: context.sx(369),
+              height: context.sy(93),
+              child: const FeatureShortcuts(),
+            ),
+            Positioned(
+              left: context.sx(20),
+              right: context.sx(20),
+              top: context.sy(445),
+              child: SectionHeader(
+                title: 'Dự án nổi bật',
+                onActionTap: () => context.go(RouteNames.projectDetail),
+              ),
+            ),
+            Positioned(
+              left: context.sx(20),
+              top: context.sy(481),
+              width: context.sx(353),
+              height: context.sy(182),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: <Widget>[
+                  for (final _ProjectVm p in _projects)
+                    GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () => context.go(RouteNames.projectDetail),
                       child: ProjectCard(
@@ -142,40 +164,35 @@ class _HomeScreenState extends State<HomeScreen> {
                         thumbnailColors: p.colors,
                         bookmarked: p.bookmarked,
                       ),
-                    );
-                  },
-                ),
+                    ),
+                ],
               ),
-              const SizedBox(height: AppSpacing.xl),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
-                child: SectionHeader(title: 'Freelancer nổi bật'),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              SizedBox(
-                height: 72,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.screenH,
-                  ),
-                  itemCount: _freelancers.length,
-                  separatorBuilder: (_, __) =>
-                      const SizedBox(width: AppSpacing.md),
-                  itemBuilder: (BuildContext context, int i) {
-                    final _FreelancerVm f = _freelancers[i];
-                    return FreelancerPill(
+            ),
+            Positioned(
+              left: context.sx(20),
+              right: context.sx(20),
+              top: context.sy(689),
+              child: const SectionHeader(title: 'Freelancer nổi bật'),
+            ),
+            Positioned(
+              left: context.sx(20),
+              top: context.sy(730),
+              width: context.sx(353),
+              height: context.sy(50),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: <Widget>[
+                  for (final _FreelancerVm f in _freelancers)
+                    FreelancerPill(
                       name: f.name,
                       rating: f.rating,
                       initials: f.initials,
                       statusColor: f.statusColor,
-                    );
-                  },
-                ),
+                    ),
+                ],
               ),
-              const SizedBox(height: AppSpacing.lg),
-            ],
-          ),
+            ),
+          ],
         ),
         bottomNavigationBar: HomeBottomNav(
           currentIndex: _navIndex,

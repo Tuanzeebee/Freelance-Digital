@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../../../core/config/theme/app_colors.dart';
 import '../../../../core/config/theme/app_gradients.dart';
 import '../../../../core/config/theme/app_shadows.dart';
 
@@ -32,7 +31,11 @@ class NftHexagon extends StatelessWidget {
           // Hexagon body with gradient fill + thin violet stroke.
           CustomPaint(
             size: Size(size, size),
-            painter: _HexagonPainter(),
+            painter: const _HexagonPainter(),
+          ),
+          CustomPaint(
+            size: Size(size * 0.70, size * 0.70),
+            painter: const _HexagonPainter(strokeOnly: true),
           ),
           // Inner "NFT" label.
           const Text(
@@ -52,21 +55,27 @@ class NftHexagon extends StatelessWidget {
 }
 
 class _HexagonPainter extends CustomPainter {
+  const _HexagonPainter({this.strokeOnly = false});
+
+  final bool strokeOnly;
+
   @override
   void paint(Canvas canvas, Size size) {
     final Path path = _hexagonPath(size);
 
-    final Paint fill = Paint()
-      ..shader = AppGradients.primary.createShader(
-        Rect.fromLTWH(0, 0, size.width, size.height),
-      )
-      ..style = PaintingStyle.fill;
-    canvas.drawPath(path, fill);
+    if (!strokeOnly) {
+      final Paint fill = Paint()
+        ..shader = AppGradients.primary.createShader(
+          Rect.fromLTWH(0, 0, size.width, size.height),
+        )
+        ..style = PaintingStyle.fill;
+      canvas.drawPath(path, fill);
+    }
 
     final Paint stroke = Paint()
-      ..color = AppColors.secondary.withValues(alpha: 0.6)
+      ..color = Colors.white.withValues(alpha: strokeOnly ? 0.55 : 0.35)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
+      ..strokeWidth = strokeOnly ? 2 : 1.5;
     canvas.drawPath(path, stroke);
   }
 
