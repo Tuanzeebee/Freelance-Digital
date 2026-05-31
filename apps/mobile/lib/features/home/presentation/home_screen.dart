@@ -7,7 +7,6 @@ import '../../../core/config/theme/app_typography.dart';
 import '../../../core/utils/design_scale.dart';
 import '../../../shared/widgets/fdasmart_logo.dart';
 import '../../../core/router/route_names.dart';
-import '../../../shared/widgets/mock_status_bar.dart';
 import '../../../shared/widgets/section_header.dart';
 import 'widgets/bottom_nav_bar.dart';
 import 'widgets/feature_shortcuts.dart';
@@ -93,7 +92,6 @@ class _HomeScreenState extends State<HomeScreen> {
         backgroundColor: AppColors.surface,
         body: Stack(
           children: <Widget>[
-            const MockStatusBar(light: false),
             Positioned(
               left: context.sx(20),
               top: context.sy(70),

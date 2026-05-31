@@ -8,7 +8,6 @@ import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/utils/design_scale.dart';
 import '../../../shared/widgets/fdasmart_logo.dart';
-import '../../../shared/widgets/mock_status_bar.dart';
 import '../../../shared/widgets/primary_button.dart';
 import 'widgets/nft_pedestal_illustration.dart';
 import 'widgets/pagination_dots.dart';
@@ -36,7 +35,6 @@ class OnboardingScreen extends StatelessWidget {
           decoration: const BoxDecoration(gradient: AppGradients.onboarding),
           child: Stack(
             children: <Widget>[
-              const MockStatusBar(light: true),
               Positioned(
                 left: 0,
                 right: 0,
@@ -98,7 +96,7 @@ class OnboardingScreen extends StatelessWidget {
               Positioned(
                 left: context.sx(32),
                 right: context.sx(32),
-                top: context.sy(754),
+                top: context.sy(728),
                 child: PrimaryButton(
                   label: 'Bắt đầu ngay',
                   height: context.sy(56),
@@ -109,7 +107,7 @@ class OnboardingScreen extends StatelessWidget {
               Positioned(
                 left: 0,
                 right: 0,
-                top: context.sy(835),
+                top: context.sy(805),
                 child: GestureDetector(
                   onTap: () => context.go(RouteNames.home),
                   child: Text(
