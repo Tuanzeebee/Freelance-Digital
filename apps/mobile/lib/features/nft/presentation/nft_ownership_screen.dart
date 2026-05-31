@@ -6,7 +6,6 @@ import '../../../core/config/theme/app_colors.dart';
 import '../../../core/utils/design_scale.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
-import '../../../shared/widgets/mock_status_bar.dart';
 import '../../../shared/widgets/secondary_button.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/verified_badge.dart';
@@ -48,7 +47,6 @@ class NftOwnershipScreen extends StatelessWidget {
         backgroundColor: AppColors.surface,
         body: Stack(
           children: <Widget>[
-            const MockStatusBar(light: false),
             Positioned(
               left: 0,
               right: 0,
@@ -96,9 +94,9 @@ class NftOwnershipScreen extends StatelessWidget {
             ),
             Positioned(
               left: context.sx(20),
-              top: context.sy(560).clamp(0, 560),
+              top: context.sy(610),
               width: context.sx(353),
-              height: 224,
+              height: context.sy(178),
               child: const _TimelineCard(events: _events),
             ),
             Positioned(

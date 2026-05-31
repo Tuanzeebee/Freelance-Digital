@@ -6,7 +6,6 @@ import '../../../core/config/theme/app_colors.dart';
 import '../../../core/utils/design_scale.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
-import '../../../shared/widgets/mock_status_bar.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/secondary_button.dart';
 import '../../../shared/widgets/section_header.dart';
@@ -59,7 +58,6 @@ class ProjectDetailScreen extends StatelessWidget {
         backgroundColor: AppColors.surface,
         body: Stack(
           children: <Widget>[
-            const MockStatusBar(light: false),
             Positioned(
               left: 0,
               right: 0,
