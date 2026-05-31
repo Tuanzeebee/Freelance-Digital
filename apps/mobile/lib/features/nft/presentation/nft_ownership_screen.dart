@@ -50,7 +50,7 @@ class NftOwnershipScreen extends StatelessWidget {
             Positioned(
               left: 0,
               right: 0,
-              top: context.sy(44),
+              top: context.sy(24),
               height: context.sy(52),
               child: Stack(
                 children: <Widget>[
@@ -81,7 +81,7 @@ class NftOwnershipScreen extends StatelessWidget {
             ),
             Positioned(
               left: context.sx(20),
-              top: context.sy(126),
+              top: context.sy(106),
               width: context.sx(353),
               height: context.sy(171),
               child: const NftBanner(height: 171),
@@ -89,12 +89,12 @@ class NftOwnershipScreen extends StatelessWidget {
             Positioned(
               left: context.sx(20),
               right: context.sx(20),
-              top: context.sy(319),
+              top: context.sy(299),
               child: const _InfoBlock(),
             ),
             Positioned(
               left: context.sx(20),
-              top: context.sy(610),
+              top: context.sy(590),
               width: context.sx(353),
               height: context.sy(178),
               child: const _TimelineCard(events: _events),
@@ -102,7 +102,7 @@ class NftOwnershipScreen extends StatelessWidget {
             Positioned(
               left: context.sx(20),
               right: context.sx(20),
-              top: context.sy(805),
+              top: context.sy(785),
               child: SecondaryButton(
                 label: 'Xem trên Explorer',
                 height: context.sy(50),

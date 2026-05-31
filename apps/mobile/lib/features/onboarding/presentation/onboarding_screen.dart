@@ -38,20 +38,20 @@ class OnboardingScreen extends StatelessWidget {
               Positioned(
                 left: 0,
                 right: 0,
-                top: context.sy(106),
+                top: context.sy(86),
                 child: Center(child: FdaSmartHeroIcon(size: context.ss(94))),
               ),
               Positioned(
                 left: 0,
                 right: 0,
-                top: context.sy(223),
+                top: context.sy(203),
                 child: Center(
                     child: FdaSmartDisplayWordmark(fontSize: context.ss(44))),
               ),
               Positioned(
                 left: context.sx(32),
                 right: context.sx(32),
-                top: context.sy(284),
+                top: context.sy(264),
                 child: Text(
                   'Freelance Digital Assets\nSmart & Secure',
                   textAlign: TextAlign.center,
@@ -66,7 +66,7 @@ class OnboardingScreen extends StatelessWidget {
               Positioned(
                 left: context.sx(42),
                 right: context.sx(42),
-                top: context.sy(348),
+                top: context.sy(328),
                 child: Text(
                   'Nền tảng freelance phi tập trung ứng dụng\n'
                   'AI, Smart Contract và NFT để bảo vệ giá trị\n'
@@ -82,21 +82,21 @@ class OnboardingScreen extends StatelessWidget {
               Positioned(
                 left: context.sx(31),
                 right: context.sx(31),
-                top: context.sy(432),
+                top: context.sy(412),
                 height: context.sy(250),
                 child: NftPedestalIllustration(size: context.sx(331)),
               ),
               Positioned(
                 left: 0,
                 right: 0,
-                top: context.sy(690),
+                top: context.sy(670),
                 child: const Center(
                     child: PaginationDots(count: 4, activeIndex: 0)),
               ),
               Positioned(
                 left: context.sx(32),
                 right: context.sx(32),
-                top: context.sy(728),
+                top: context.sy(708),
                 child: PrimaryButton(
                   label: 'Bắt đầu ngay',
                   height: context.sy(56),
@@ -107,7 +107,7 @@ class OnboardingScreen extends StatelessWidget {
               Positioned(
                 left: 0,
                 right: 0,
-                top: context.sy(805),
+                top: context.sy(785),
                 child: GestureDetector(
                   onTap: () => context.go(RouteNames.home),
                   child: Text(

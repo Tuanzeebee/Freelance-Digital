@@ -61,7 +61,7 @@ class ProjectDetailScreen extends StatelessWidget {
             Positioned(
               left: 0,
               right: 0,
-              top: context.sy(44),
+              top: context.sy(24),
               height: context.sy(52),
               child: Stack(
                 children: <Widget>[
@@ -93,7 +93,7 @@ class ProjectDetailScreen extends StatelessWidget {
             Positioned(
               left: context.sx(20),
               right: context.sx(20),
-              top: context.sy(127),
+              top: context.sy(107),
               bottom: context.sy(118),
               child: SingleChildScrollView(
                 physics: const NeverScrollableScrollPhysics(),
@@ -180,7 +180,7 @@ class ProjectDetailScreen extends StatelessWidget {
             Positioned(
               left: context.sx(20),
               right: context.sx(20),
-              top: context.sy(745),
+              top: context.sy(725),
               child: PrimaryButton(
                 label: 'Tiếp tục với Smart Contract',
                 height: context.sy(56),
@@ -190,7 +190,7 @@ class ProjectDetailScreen extends StatelessWidget {
             Positioned(
               left: context.sx(20),
               right: context.sx(20),
-              top: context.sy(810),
+              top: context.sy(790),
               child: SecondaryButton(
                 label: 'Lưu dự án',
                 height: context.sy(48),
