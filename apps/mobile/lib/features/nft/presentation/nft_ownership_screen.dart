@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/theme/app_colors.dart';
-import '../../../core/config/theme/app_radius.dart';
 import '../../../core/utils/design_scale.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
@@ -99,7 +98,7 @@ class NftOwnershipScreen extends StatelessWidget {
               left: context.sx(20),
               top: context.sy(560),
               width: context.sx(353),
-              height: context.sy(224),
+              height: context.sy(224).clamp(0, 224),
               child: const _TimelineCard(events: _events),
             ),
             Positioned(

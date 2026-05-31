@@ -9,5 +9,10 @@ extension DesignScale on BuildContext {
   double sy(double value) =>
       value * MediaQuery.sizeOf(this).height / designHeight;
 
-  double ss(double value) => value * (sx(1) + sy(1)) / 2;
+  double ss(double value) {
+    final Size size = MediaQuery.sizeOf(this);
+    final double scaleX = size.width / designWidth;
+    final double scaleY = size.height / designHeight;
+    return value * (scaleX < scaleY ? scaleX : scaleY);
+  }
 }
