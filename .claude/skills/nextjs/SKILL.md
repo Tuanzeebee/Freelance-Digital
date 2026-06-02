@@ -1,9 +1,18 @@
+---
+name: nextjs
+description: Work on the Next.js 14 web app in apps/web, including App Router, TailwindCSS, shadcn/ui, Web3, and runtime route testing.
+---
 # SKILL: Next.js 14 — Freelance Platform Web
 
 ## Khi nào dùng skill này?
 - Viết hoặc sửa code trong `apps/web/`
 - Tạo page, component, layout mới
 - Tích hợp Web3 (wallet, smart contract)
+- Test runtime route/navigation changes in the web UI
+
+## Devin Secrets Needed
+- Static visual pages and route/navigation tests: none.
+- Auth, wallet, API, or preview deployments may require the relevant repo/org secrets when those flows are under test; do not hardcode them in the skill.
 
 ## Stack
 - Next.js 14 App Router | TypeScript | TailwindCSS | shadcn/ui
@@ -64,7 +73,7 @@ async function ExplorePage({ searchParams }) {
 'use client'
 export function BuyButton({ tokenId, price }) {
     const { createEscrow } = useEscrow()
-    return <button onClick={() => createEscrow(tokenId, price)}>Mua</button>
+    return <button onClick={() => createEscrow(tokenId)}>Mua</button>
 }
 ```
 
@@ -200,6 +209,22 @@ const AssetViewer = dynamic(() => import('@/components/asset/AssetViewer'), {
     <AssetGrid />
 </Suspense>
 ```
+
+---
+
+## Runtime route testing
+
+Use this when verifying App Router page/route changes through the browser.
+
+1. Start the web app from the repo root:
+   ```bash
+   npm run dev --workspace @freelance-digital/web -- --hostname 0.0.0.0
+   ```
+2. Keep `next dev` and `next build` separate. If `npm run build --workspace @freelance-digital/web` was run while `next dev` was still active, restart `next dev` before visual testing; mixed `.next` artifacts can briefly show stale chunk/CSS behavior.
+3. Before recording visual tests, maximize Chrome and reset zoom to 100% (`Ctrl+0`) so screenshots are legible and CSS appears at the expected scale.
+4. For route-split PRs, test with UI clicks, not just direct URLs. Assert both URL path and route-specific text so the test would fail if the implementation still rendered a single composite page.
+5. In narrow/mobile viewport tests, top navigation might collapse or move offscreen. Use visible routed CTAs/cards that exercise the same `next/link` destinations, then scroll enough to verify route-specific markers.
+6. Check the browser console after the flow. Next.js Fast Refresh and React DevTools info logs are expected in local dev; error overlays or console errors are not.
 
 ---
 
