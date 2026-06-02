@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import {
   Archive,
@@ -31,6 +32,7 @@ type IconCard = {
   icon: LucideIcon;
   title: string;
   text?: string;
+  href?: string;
 };
 
 type MatchProfile = {
@@ -40,7 +42,13 @@ type MatchProfile = {
   avatar: string;
 };
 
-const navItems = ["Trang chủ", "Dự án", "Freelancer", "Tài sản số", "Bảng điều khiển"];
+const navItems = [
+  { label: "Trang chủ", href: "/" },
+  { label: "Dự án", href: "/home" },
+  { label: "Freelancer", href: "/ai-matching" },
+  { label: "Tài sản số", href: "/nft-ownership" },
+  { label: "Bảng điều khiển", href: "/showcase" }
+];
 
 const categories: IconCard[] = [
   { icon: PenTool, title: "Thiết kế đồ họa" },
@@ -77,37 +85,42 @@ function FDALogo({ dark = false }: { dark?: boolean }) {
   );
 }
 
-function TopNav({ dark = false, compact = false }: { dark?: boolean; compact?: boolean }) {
+function TopNav({ dark = false, compact = false, currentPath = "/" }: { dark?: boolean; compact?: boolean; currentPath?: string }) {
   return (
     <div className="flex items-center justify-between">
       <FDALogo dark={dark} />
       {!compact && (
         <nav className="hidden items-center gap-8 text-[11px] font-semibold lg:flex">
-          {navItems.map((item, index) => (
-            <span
-              className={
-                dark
-                  ? index === 0
-                    ? "border-b-2 border-primary pb-2 text-white"
-                    : "text-white/70"
-                  : index === 0
-                    ? "text-text-primary"
-                    : "text-text-secondary"
-              }
-              key={item}
-            >
-              {item}
-            </span>
-          ))}
+          {navItems.map((item) => {
+            const active = item.href === currentPath;
+
+            return (
+              <Link
+                className={
+                  dark
+                    ? active
+                      ? "border-b-2 border-primary pb-2 text-white"
+                      : "text-white/70"
+                    : active
+                      ? "text-text-primary"
+                      : "text-text-secondary"
+                }
+                href={item.href}
+                key={item.href}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
       )}
       <div className="flex items-center gap-4">
         {!dark && compact ? (
           <button className="rounded-pill border border-border px-3 py-2 text-[11px] font-semibold text-text-primary">VN⌄</button>
         ) : (
-          <button className="rounded-lg bg-gradient-primary px-5 py-3 text-[11px] font-bold text-white shadow-button">
+          <Link className="rounded-lg bg-gradient-primary px-5 py-3 text-[11px] font-bold text-white shadow-button" href="/ai-matching">
             Đăng dự án
-          </button>
+          </Link>
         )}
         {!compact && (
           <>
@@ -120,21 +133,29 @@ function TopNav({ dark = false, compact = false }: { dark?: boolean; compact?: b
   );
 }
 
-function PrimaryButton({ children }: { children: string }) {
-  return <button className="rounded-md bg-gradient-primary px-8 py-4 text-[13px] font-bold text-white shadow-button">{children}</button>;
+function PrimaryButton({ children, href }: { children: string; href?: string }) {
+  const className = "rounded-md bg-gradient-primary px-8 py-4 text-[13px] font-bold text-white shadow-button";
+
+  return href ? (
+    <Link className={className} href={href}>
+      {children}
+    </Link>
+  ) : (
+    <button className={className}>{children}</button>
+  );
 }
 
-function SecondaryButton({ children, dark = false }: { children: string; dark?: boolean }) {
-  return (
-    <button
-      className={
-        dark
-          ? "rounded-md border border-white/35 px-8 py-4 text-[13px] font-bold text-white/95 transition-colors hover:bg-white/10"
-          : "rounded-md border border-primary/45 bg-white px-8 py-4 text-[13px] font-bold text-primary transition-colors hover:bg-primary/5"
-      }
-    >
+function SecondaryButton({ children, dark = false, href }: { children: string; dark?: boolean; href?: string }) {
+  const className = dark
+    ? "rounded-md border border-white/35 px-8 py-4 text-[13px] font-bold text-white/95 transition-colors hover:bg-white/10"
+    : "rounded-md border border-primary/45 bg-white px-8 py-4 text-[13px] font-bold text-primary transition-colors hover:bg-primary/5";
+
+  return href ? (
+    <Link className={className} href={href}>
       {children}
-    </button>
+    </Link>
+  ) : (
+    <button className={className}>{children}</button>
   );
 }
 
@@ -178,17 +199,17 @@ function Web3Scene({ dark = false, orbit = false }: { dark?: boolean; orbit?: bo
   );
 }
 
-function LightLanding() {
+export function LightLanding() {
   const featureItems: IconCard[] = [
-    { icon: Bot, title: "AI Matching", text: "Kết nối đúng người đúng dự án" },
-    { icon: Shield, title: "Smart Contract", text: "Thanh toán an toàn, minh bạch" },
-    { icon: FileBadge, title: "NFT Ownership", text: "Bản quyền số vĩnh viễn" }
+    { icon: Bot, title: "AI Matching", text: "Kết nối đúng người đúng dự án", href: "/ai-matching" },
+    { icon: Shield, title: "Smart Contract", text: "Thanh toán an toàn, minh bạch", href: "/home" },
+    { icon: FileBadge, title: "NFT Ownership", text: "Bản quyền số vĩnh viễn", href: "/nft-ownership" }
   ];
 
   return (
     <section className="screen-card light-landing">
       <div className="absolute left-[6.6%] top-[6.2%] right-[6%] z-20">
-        <TopNav compact />
+        <TopNav compact currentPath="/" />
       </div>
       <div className="absolute left-[6.6%] top-[21%] z-20 max-w-[330px]">
         <h1 className="text-[30px] font-extrabold leading-[1.18] tracking-[-1.2px] text-text-primary">
@@ -202,19 +223,19 @@ function LightLanding() {
           Ứng dụng Smart Contract, AI Matching và NFT Ownership trong thị trường tài sản số
         </p>
         <div className="mt-7 flex gap-5">
-          <PrimaryButton>Bắt đầu ngay</PrimaryButton>
-          <SecondaryButton>Tìm hiểu thêm</SecondaryButton>
+          <PrimaryButton href="/home">Bắt đầu ngay</PrimaryButton>
+          <SecondaryButton href="/ai-matching">Tìm hiểu thêm</SecondaryButton>
         </div>
       </div>
       <div className="absolute bottom-[14.6%] left-[6.3%] z-20 grid w-[42%] grid-cols-3 gap-10">
         {featureItems.map((item) => (
-          <div key={item.title} className="space-y-3">
+          <Link href={item.href ?? "/"} key={item.title} className="block space-y-3 transition-transform hover:-translate-y-1">
             <div className="feature-outline-icon">
               <item.icon className="h-6 w-6" />
             </div>
             <h3 className="text-[11px] font-extrabold text-text-primary">{item.title}</h3>
             <p className="text-[10px] leading-[1.55] text-text-secondary">{item.text}</p>
-          </div>
+          </Link>
         ))}
       </div>
       <div className="absolute right-[4%] top-[7%] h-[78%] w-[54%]">
@@ -244,11 +265,11 @@ function StatCard({ icon: Icon, value, label }: { icon: LucideIcon; value: strin
   );
 }
 
-function DarkLanding() {
+export function DarkLanding() {
   return (
     <section className="screen-card dark-landing">
       <div className="absolute left-[4.7%] right-[3.7%] top-[6%] z-20">
-        <TopNav dark />
+        <TopNav dark currentPath="/home" />
       </div>
       <div className="absolute left-[4.8%] top-[21%] z-20 max-w-[375px]">
         <h2 className="text-[28px] font-extrabold leading-[1.2] tracking-[-0.8px] text-white">
@@ -262,24 +283,24 @@ function DarkLanding() {
           NFT xác lập bản quyền — Minh bạch và vĩnh viễn
         </p>
         <div className="mt-8 flex gap-4">
-          <PrimaryButton>Đăng dự án ngay</PrimaryButton>
-          <SecondaryButton dark>Khám phá freelancer</SecondaryButton>
+          <PrimaryButton href="/ai-matching">Đăng dự án ngay</PrimaryButton>
+          <SecondaryButton dark href="/ai-matching">Khám phá freelancer</SecondaryButton>
         </div>
       </div>
       <div className="absolute right-[6.5%] top-[10%] h-[46%] w-[46%]">
         <Web3Scene dark orbit />
-        <div className="orbit-label label-ai">
+        <Link className="orbit-label label-ai" href="/ai-matching">
           <Bot className="h-7 w-7" />
           <span>AI Matching</span>
-        </div>
-        <div className="orbit-label label-contract">
+        </Link>
+        <Link className="orbit-label label-contract" href="/home">
           <Shield className="h-7 w-7" />
           <span>Smart Contract</span>
-        </div>
-        <div className="orbit-label label-nft">
+        </Link>
+        <Link className="orbit-label label-nft" href="/nft-ownership">
           <FileBadge className="h-7 w-7" />
           <span>NFT Ownership</span>
-        </div>
+        </Link>
       </div>
       <div className="absolute bottom-[14%] left-[4.8%] right-[5%] grid grid-cols-4 gap-4">
         <StatCard icon={Users} value="12,458+" label="Freelancer đang hoạt động" />
@@ -294,10 +315,10 @@ function DarkLanding() {
         </div>
         <div className="grid grid-cols-7 gap-3">
           {categories.map((item) => (
-            <div className="category-card" key={item.title}>
+            <Link className="category-card" href="/ai-matching" key={item.title}>
               <item.icon className="h-8 w-8" />
               <span>{item.title}</span>
-            </div>
+            </Link>
           ))}
           <div className="flex items-center justify-center">
             <div className="flex h-10 w-10 items-center justify-center rounded-full border border-border text-primary">
@@ -341,9 +362,9 @@ function RequestCard() {
         <span className="rounded-md bg-primary/10 px-3 py-2 text-[9px] font-bold text-primary">Thiết kế UI/UX</span>
         <span className="rounded-md bg-primary/10 px-3 py-2 text-[9px] font-bold text-primary">Figma</span>
       </div>
-      <button className="mt-5 w-full rounded-md bg-gradient-primary py-4 text-[12px] font-extrabold text-white shadow-button">
+      <Link className="mt-5 flex w-full justify-center rounded-md bg-gradient-primary py-4 text-[12px] font-extrabold text-white shadow-button" href="/nft-ownership">
         Tìm freelancer
-      </button>
+      </Link>
     </div>
   );
 }
@@ -377,7 +398,7 @@ function MatchListCard() {
   );
 }
 
-function AIMatchingPage() {
+export function AIMatchingPage() {
   const lines: IconCard[] = [
     { icon: Zap, title: "Phân tích đa chiều", text: "Kỹ năng, kinh nghiệm, portfolio, đánh giá" },
     { icon: Users, title: "Gợi ý tức thì", text: "Top freelancer phù hợp trong vài giây" },
@@ -393,7 +414,7 @@ function AIMatchingPage() {
   return (
     <section className="screen-card feature-page">
       <div className="absolute left-[4.8%] right-[4.8%] top-[5.5%] z-20">
-        <TopNav />
+        <TopNav currentPath="/ai-matching" />
       </div>
       <div className="absolute left-[4.8%] top-[17%] z-20 text-[10px] text-text-secondary">
         Trang chủ <span className="mx-2">›</span> Dịch vụ <span className="mx-2">›</span>{" "}
@@ -411,9 +432,9 @@ function AIMatchingPage() {
             <FeatureLine key={item.title} {...item} />
           ))}
         </div>
-        <button className="mt-7 rounded-md bg-gradient-primary px-8 py-4 text-[12px] font-bold text-white shadow-button">
+        <Link className="mt-7 inline-flex rounded-md bg-gradient-primary px-8 py-4 text-[12px] font-bold text-white shadow-button" href="/nft-ownership">
           Trải nghiệm ngay
-        </button>
+        </Link>
       </div>
       <div className="absolute right-[11.8%] top-[24%] z-20 flex items-start gap-4">
         <RequestCard />
@@ -495,7 +516,7 @@ function NFTCard() {
   );
 }
 
-function NFTOwnershipPage() {
+export function NFTOwnershipPage() {
   const lines: IconCard[] = [
     { icon: Upload, title: "Mint NFT dễ dàng", text: "Chỉ 1 click để tạo NFT cho tài sản" },
     { icon: Lock, title: "Sở hữu minh bạch", text: "Lịch sử chuyển nhượng on-chain" },
@@ -505,7 +526,7 @@ function NFTOwnershipPage() {
   return (
     <section className="screen-card feature-page nft-page">
       <div className="absolute left-[4.8%] right-[4.8%] top-[5.5%] z-20">
-        <TopNav />
+        <TopNav currentPath="/nft-ownership" />
       </div>
       <div className="absolute left-[4.8%] top-[17%] z-20 text-[10px] text-text-secondary">
         Trang chủ <span className="mx-2">›</span> Dịch vụ <span className="mx-2">›</span>{" "}
@@ -522,9 +543,9 @@ function NFTOwnershipPage() {
             <FeatureLine key={item.title} {...item} />
           ))}
         </div>
-        <button className="mt-8 rounded-md bg-gradient-primary px-8 py-4 text-[12px] font-bold text-white shadow-button">
+        <Link className="mt-8 inline-flex rounded-md bg-gradient-primary px-8 py-4 text-[12px] font-bold text-white shadow-button" href="/">
           Tìm hiểu thêm
-        </button>
+        </Link>
       </div>
       <div className="absolute right-[4.5%] top-[20%] z-20 w-[47%]">
         <NFTCard />
