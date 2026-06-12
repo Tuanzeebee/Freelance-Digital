@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       image_tag:
-        description: "Git SHA (đã test trên staging) để promote lên production"
+        description: "Git SHA (from staging) to promote to production"
         required: true
         type: string
   release:
@@ -16,18 +16,18 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}/fdasmart
 
 jobs:
-  # ─────────────────────────────────────────────────────────────
-  # Promote images: re-tag từ staging/sha → production
-  # ─────────────────────────────────────────────────────────────
+  # ─────────────────────────────────────────────
+  # Promote images: staging → production
+  # ─────────────────────────────────────────────
   promote-images:
     name: Promote images — ${{ matrix.component }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
+
     strategy:
       fail-fast: false
       matrix:
@@ -40,10 +40,19 @@ jobs:
           - ai-service
           - web
 
-    steps:
-      - uses: actions/checkout@v4
+    outputs:
+      image_sha: ${{ steps.resolve.outputs.sha }}
 
-      - name: Login GHCR
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 🔑 FIX: GHCR repository MUST be lowercase
+      - name: Normalize repository owner
+        run: |
+          echo "OWNER_LC=${GITHUB_REPOSITORY_OWNER,,}" >> $GITHUB_ENV
+
+      - name: Login to GHCR
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
@@ -51,7 +60,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Resolve image tag
-        id: tag
+        id: resolve
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "sha=${{ inputs.image_tag }}" >> $GITHUB_OUTPUT
@@ -59,43 +68,45 @@ jobs:
             echo "sha=${{ github.sha }}" >> $GITHUB_OUTPUT
           fi
 
-      - name: Promote image to production
+      - name: Promote staging image → production
         run: |
-          SOURCE=${{ env.IMAGE_PREFIX }}-${{ matrix.component }}:${{ steps.tag.outputs.sha }}
-          TARGET_PROD=${{ env.IMAGE_PREFIX }}-${{ matrix.component }}:production
-          TARGET_VER=${{ env.IMAGE_PREFIX }}-${{ matrix.component }}:${{ github.ref_name }}
+          SOURCE=ghcr.io/${{ env.OWNER_LC }}/fdasmart-${{ matrix.component }}:${{ steps.resolve.outputs.sha }}
+          TARGET_PROD=ghcr.io/${{ env.OWNER_LC }}/fdasmart-${{ matrix.component }}:production
+          TARGET_VER=ghcr.io/${{ env.OWNER_LC }}/fdasmart-${{ matrix.component }}:${{ github.ref_name }}
 
-          echo "Pull $SOURCE"
           docker pull $SOURCE
-
-          echo "Tag & push production"
-          docker tag $SOURCE $TARGET_PROD
+          docker tag  $SOURCE $TARGET_PROD
+          docker tag  $SOURCE $TARGET_VER
           docker push $TARGET_PROD
-
-          echo "Tag & push versioned release"
-          docker tag $SOURCE $TARGET_VER
           docker push $TARGET_VER
 
-  # ─────────────────────────────────────────────────────────────
-  # Deploy production (sau khi tất cả images đã promote)
-  # ─────────────────────────────────────────────────────────────
+  # ─────────────────────────────────────────────
+  # Deploy to Production (Helm)
+  # ─────────────────────────────────────────────
   deploy-production:
     name: Deploy to production
-    needs: promote-images
     runs-on: ubuntu-latest
+    needs: promote-images
+
     environment:
       name: production
       url: https://fdasmart.io
+
     permissions:
       contents: read
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Setup kubectl
+      - name: Normalize repository owner
+        run: |
+          echo "OWNER_LC=${GITHUB_REPOSITORY_OWNER,,}" >> $GITHUB_ENV
+
+      - name: Set up kubectl
         uses: azure/setup-kubectl@v4
 
-      - name: Setup Helm
+      - name: Set up Helm
         uses: azure/setup-helm@v4
 
       - name: Install jq
@@ -113,13 +124,13 @@ jobs:
             --max 1 -o json | jq -r '.[0].revision // "0"')
           echo "revision=$REVISION" >> $GITHUB_OUTPUT
 
-      - name: Deploy via Helm
+      - name: Deploy via Helm (production)
         run: |
           helm upgrade --install fdasmart-production ./deploy/helm/fdasmart \
             --namespace production \
             --create-namespace \
-            --set global.imageTag=production \
-            --set global.registry=${{ env.IMAGE_PREFIX }} \
+            --set global.registry=ghcr.io/${{ env.OWNER_LC }} \
+            --set global.imageTag=${{ needs.promote-images.outputs.image_sha }} \
             --values ./deploy/helm/fdasmart/values-production.yaml \
             --wait \
             --timeout 10m \
@@ -140,16 +151,15 @@ jobs:
           echo "Health check failed"
           exit 1
 
-      - name: Rollback if smoke test fails
+      - name: Rollback on failure
         if: failure()
         run: |
-          echo "Rolling back to revision ${{ steps.rollback.outputs.revision }}"
           helm rollback fdasmart-production \
             ${{ steps.rollback.outputs.revision }} \
             -n production \
             --wait
 
-      - name: Tag git with production marker
+      - name: Tag git release as deployed
         if: success()
         run: |
           git tag "deployed/production/${{ github.ref_name }}"
