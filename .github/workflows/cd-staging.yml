@@ -1,93 +1,36 @@
-name: CD - Staging
+deploy-staging:
+  name: Deploy to staging
+  runs-on: ubuntu-latest
+  needs: build-push
+  environment: staging
+  steps:
+    - uses: actions/checkout@v4
 
-on:
-  push:
-    branches: ["main"]
+    - name: Set up kubectl
+      uses: azure/setup-kubectl@v4
 
-concurrency:
-  group: cd-staging
-  cancel-in-progress: true
+    - name: Set up Helm
+      uses: azure/setup-helm@v4
 
-env:
-  REGISTRY: ghcr.io
-  IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}/fdasmart
+    - name: Configure kubeconfig
+      run: |
+        mkdir -p ~/.kube
+        echo "${{ secrets.STAGING_KUBECONFIG }}" | base64 -d > ~/.kube/config
 
-jobs:
-  # ─── Build & push mỗi service thành một image riêng ───────────────
-  build-push:
-    name: Build & push — ${{ matrix.component }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - component: api-gateway
-            context: services/api-gateway
-          - component: user-service
-            context: services/user-service
-          - component: asset-service
-            context: services/asset-service
-          - component: blockchain-service
-            context: services/blockchain-service
-          - component: notification-service
-            context: services/notification-service
-          - component: ai-service
-            context: services/ai-service
-          - component: web
-            context: apps/web
-    steps:
-      - uses: actions/checkout@v4
+    - name: Wait for images to be available
+      run: sleep 20
 
-      - uses: docker/setup-buildx-action@v3
+    - name: Deploy via Helm
+      run: |
+        helm upgrade --install fdasmart-staging ./deploy/helm/fdasmart \
+          --namespace staging \
+          --create-namespace \
+          --set global.imageTag=${{ github.sha }} \
+          --set global.registry=${{ env.IMAGE_PREFIX }} \
+          --values ./deploy/helm/fdasmart/values-staging.yaml \
+          --wait \
+          --timeout 5m
 
-      - uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - uses: docker/build-push-action@v6
-        with:
-          context: ${{ matrix.context }}
-          push: true
-          # Tag bằng sha ngắn để biết staging đang chạy commit nào
-          tags: |
-            ${{ env.IMAGE_PREFIX }}-${{ matrix.component }}:staging
-            ${{ env.IMAGE_PREFIX }}-${{ matrix.component }}:${{ github.sha }}
-          cache-from: type=gha,scope=${{ matrix.component }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
-
-  # ─── Deploy lên staging cluster sau khi tất cả images đã push ─────
-  deploy-staging:
-    name: Deploy to staging
-    runs-on: ubuntu-latest
-    needs: build-push           # chỉ chạy khi tất cả build thành công
-    environment: staging        # cho phép set secrets + required reviewers riêng
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up kubectl
-        uses: azure/setup-kubectl@v4
-
-      - name: Configure kubeconfig
-        run: |
-          mkdir -p ~/.kube
-          echo "${{ secrets.STAGING_KUBECONFIG }}" | base64 -d > ~/.kube/config
-
-      - name: Deploy via Helm
-        run: |
-          helm upgrade --install fdasmart-staging ./deploy/helm/fdasmart \
-            --namespace staging \
-            --create-namespace \
-            --set global.imageTag=${{ github.sha }} \
-            --set global.registry=${{ env.IMAGE_PREFIX }} \
-            --values ./deploy/helm/fdasmart/values-staging.yaml \
-            --wait \
-            --timeout 5m
-
-      - name: Verify rollout
-        run: |
-          kubectl rollout status deployment -n staging --timeout=3m
+    - name: Verify rollout
+      run: |
+        kubectl rollout status deployment --all -n staging --timeout=3m
