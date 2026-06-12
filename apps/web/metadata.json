@@ -1,0 +1,6 @@
+{
+  "name": "FDASmart",
+  "description": "Smart Contract, AI Matching and NFT Ownership platform for decentralized freelance digital assets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
