@@ -2,29 +2,140 @@ name: CD - Production
 
 on:
   workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Git SHA or staging-tested tag to promote to production"
+        required: true
+        type: string
   release:
     types: [published]
 
+concurrency:
+  group: cd-production
+  cancel-in-progress: false   # production: KHÔNG cancel, để tránh deploy dở dang
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}/fdasmart
+
 jobs:
-  deploy:
-    name: Deploy to production (manual approval)
+  # ─── Re-tag staging images thành production, không build lại ──────
+  promote-images:
+    name: Promote images — ${{ matrix.component }}
     runs-on: ubuntu-latest
-    environment:
-      name: production
     permissions:
       contents: read
       packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        component:
+          - api-gateway
+          - user-service
+          - asset-service
+          - blockchain-service
+          - notification-service
+          - ai-service
+          - web
     steps:
-      - uses: actions/checkout@v5
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
+      - uses: actions/checkout@v4
+
+      - uses: docker/login-action@v3
         with:
-          registry: ghcr.io
+          registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build & push production images
+
+      - name: Resolve image tag
+        id: tag
         run: |
-          echo "TODO: build production-tagged images"
+          # Nếu trigger từ workflow_dispatch thì dùng tag nhập vào
+          # Nếu trigger từ release thì dùng SHA của commit release
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "sha=${{ inputs.image_tag }}" >> $GITHUB_OUTPUT
+          else
+            echo "sha=${{ github.sha }}" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Pull staging image & re-tag as production
+        run: |
+          SOURCE=${{ env.IMAGE_PREFIX }}-${{ matrix.component }}:${{ steps.tag.outputs.sha }}
+          TARGET_PROD=${{ env.IMAGE_PREFIX }}-${{ matrix.component }}:production
+          TARGET_VER=${{ env.IMAGE_PREFIX }}-${{ matrix.component }}:${{ github.ref_name }}
+
+          docker pull $SOURCE
+          docker tag  $SOURCE $TARGET_PROD
+          docker tag  $SOURCE $TARGET_VER
+          docker push $TARGET_PROD
+          docker push $TARGET_VER
+
+  # ─── Deploy lên production sau khi tất cả images đã promote ───────
+  deploy-production:
+    name: Deploy to production
+    runs-on: ubuntu-latest
+    needs: promote-images
+    environment:
+      name: production          # requires manual approval trong GitHub settings
+      url: https://fdasmart.io  # link hiện trên GitHub UI sau deploy
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-kubectl@v4
+
+      - name: Configure kubeconfig
+        run: |
+          mkdir -p ~/.kube
+          echo "${{ secrets.PROD_KUBECONFIG }}" | base64 -d > ~/.kube/config
+
+      - name: Snapshot rollback point trước khi deploy
+        id: rollback
+        run: |
+          # Lưu lại revision hiện tại để rollback nếu cần
+          REVISION=$(helm history fdasmart-production -n production \
+            --max 1 -o json | jq -r '.[0].revision // "0"')
+          echo "revision=$REVISION" >> $GITHUB_OUTPUT
+
       - name: Deploy via Helm
         run: |
-          echo "TODO: helm upgrade --install freelance-platform infrastructure/helm/freelance-platform"
+          helm upgrade --install fdasmart-production ./deploy/helm/fdasmart \
+            --namespace production \
+            --create-namespace \
+            --set global.imageTag=${{ steps.tag.outputs.sha }} \
+            --set global.registry=${{ env.IMAGE_PREFIX }} \
+            --values ./deploy/helm/fdasmart/values-production.yaml \
+            --wait \
+            --timeout 10m \       # production timeout dài hơn staging
+            --atomic               # tự rollback nếu deploy fail
+
+      - name: Smoke test
+        run: |
+          # Đợi endpoint health check trả về 200
+          for i in {1..10}; do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+              https://api.fdasmart.io/health)
+            if [ "$STATUS" = "200" ]; then
+              echo "✅ Health check passed"
+              exit 0
+            fi
+            echo "Attempt $i: got $STATUS, retrying in 15s..."
+            sleep 15
+          done
+          echo "❌ Health check failed after 10 attempts"
+          exit 1
+
+      - name: Rollback nếu smoke test fail
+        if: failure()
+        run: |
+          echo "Rolling back to revision ${{ steps.rollback.outputs.revision }}"
+          helm rollback fdasmart-production \
+            ${{ steps.rollback.outputs.revision }} \
+            -n production \
+            --wait
+
+      - name: Tag Git release với production marker
+        if: success()
+        run: |
+          git tag "deployed/production/${{ github.ref_name }}"
+          git push origin "deployed/production/${{ github.ref_name }}"

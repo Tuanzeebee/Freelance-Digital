@@ -1,36 +1,67 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# FDASmart (Next.js App Router Version)
 
-## Getting Started
+This folder contains the fully migrated **Next.js 14+ / 15+ App Router** modular version of your **FDASmart** on-chain decentralized freelancing platform landing page.
 
-First, run the development server:
+It operates strictly on modern corporate React standards, isolating UI elements, dynamic carousels, tickers, and styles cleanly to ensure maximum performance and maintainability.
+
+---
+
+## 📂 Codebase Structure
+
+The folder is divided cleanly into modular layouts and atomic components:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+/nextjs-app
+├── app/
+│   ├── components/                # Modular client-side components
+│   │   ├── ClientLayout.tsx       # Primary state and section manager
+│   │   ├── LogoSVG.tsx            # Custom brand SVG assets & partner icons
+│   │   ├── NFT3DShowcase.tsx      # Interactive 3D on-chain showcase
+│   │   ├── StatTicker.tsx         # Infinity-scrolling marquee metrics
+│   │   └── TestimonialCarousel.tsx # Dynamic autoplay testimonials
+│   ├── globals.css                # Style variables & browser custom classes
+│   ├── layout.tsx                 # App Router top-level HTML layout
+│   └── page.tsx                   # Main server-side router page entry
+├── next.config.mjs                # Undergoing Next.js config parameters
+├── package.json                   # Dependencies lists (next, motion, lucide-react, tails, etc.)
+├── postcss.config.js              # CSS preprocessing configuration
+├── tailwind.config.js             # Theme & color matching variables configuration
+└── tsconfig.json                  # TypeScript compiler settings configuration
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+---
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 🛠️ Step-by-Step Local Setup
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+To run this Next.js application locally on your computer:
 
-## Learn More
+### 1. Prerequisite
+Make sure you have [Node.js](https://nodejs.org/) (v18 or higher) installed on your system.
 
-To learn more about Next.js, take a look at the following resources:
+### 2. Install Dependencies
+Open your terminal inside the `/nextjs-app` directory and execute:
+```bash
+npm install
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### 3. Run Development Server
+Boot up the local hot-rebuilding server:
+```bash
+npm run dev
+```
+Open [http://localhost:3000](http://localhost:3000) inside your web browser to view the fully integrated live App!
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### 4. Build for Production
+To optimize and compile the app for cloud deployment (e.g., Vercel, Netlify, Cloud Run):
+```bash
+npm run build
+npm run start
+```
 
-## Deploy on Vercel
+---
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## 🎨 Layout and Architectural Benefits of this Migration
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Modular Separation**: The previous monolithic `App.tsx` has been decomposed into high-quality files under `app/components/` separating metadata, SVG assets, stats tickers, sliders, and page states.
+- **Improved Performance**: Next.js App Router pre-renders structural shells instantly server-side, reducing layout shifts and boosting SEO metrics.
+- **Interactive States preserved**: Full compatibility with Framer Motion, local theme toggles, translations, and custom styled scroll elements.
