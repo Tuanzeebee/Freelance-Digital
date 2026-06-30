@@ -19,7 +19,7 @@ class NftHexagon extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: <Widget>[
-          // Outer violet glow (rendered as a circular shadow source).
+          // Outer cobalt blue glow (rendered as a circular shadow source).
           Container(
             width: size * 0.92,
             height: size * 0.92,
@@ -28,7 +28,7 @@ class NftHexagon extends StatelessWidget {
               boxShadow: AppShadows.nftGlow,
             ),
           ),
-          // Hexagon body with gradient fill + thin violet stroke.
+          // Hexagon body with gradient fill + thin blue stroke.
           CustomPaint(
             size: Size(size, size),
             painter: const _HexagonPainter(),

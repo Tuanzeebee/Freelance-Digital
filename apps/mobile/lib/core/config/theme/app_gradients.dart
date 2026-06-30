@@ -8,19 +8,19 @@ import 'app_colors.dart';
 class AppGradients {
   AppGradients._();
 
-  /// Primary button / FAB / link accent gradient (blue → violet).
+  /// Primary button / FAB / link accent gradient (cobalt blue → cyan).
   static const LinearGradient primary = LinearGradient(
     colors: <Color>[
-      AppColors.primaryBlue,
-      AppColors.primaryPurple,
-      AppColors.magenta,
+      AppColors.brandCobalt,
+      AppColors.brandCobaltLight,
+      AppColors.brandCobaltCyan,
     ],
     stops: <double>[0, 0.45, 1],
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
   );
 
-  /// Hero card on home screen (dark navy → deep violet, top-left → bottom-right).
+  /// Hero card on home screen (dark navy → deep blue, top-left → bottom-right).
   static const LinearGradient heroDark = LinearGradient(
     colors: <Color>[
       AppColors.gradientDarkStart,
@@ -32,7 +32,7 @@ class AppGradients {
     end: Alignment.bottomRight,
   );
 
-  /// Onboarding screen background (vertical dark navy → very deep purple).
+  /// Onboarding screen background (vertical dark navy → very deep navy).
   static const LinearGradient onboarding = LinearGradient(
     colors: <Color>[
       AppColors.darkBgStart,

@@ -78,7 +78,7 @@ class NftInfoRow extends StatelessWidget {
             width: 18,
             height: 18,
             decoration: const BoxDecoration(
-              color: AppColors.violet,
+              color: AppColors.brandCobaltDeep,
               shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
