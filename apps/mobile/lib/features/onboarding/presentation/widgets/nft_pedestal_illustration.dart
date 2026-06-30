@@ -4,7 +4,7 @@ import '../../../../core/config/theme/app_colors.dart';
 import '../../../../core/config/theme/app_gradients.dart';
 
 /// Decorative 3D-ish illustration used on the onboarding screen:
-/// an NFT card glowing on a violet pedestal, flanked by a shield, a `</>`
+/// an NFT card glowing on a blue pedestal, flanked by a shield, a `</>`
 /// code badge and a cube — all rendered with pure Flutter primitives so the
 /// mockup builds without external assets.
 class NftPedestalIllustration extends StatelessWidget {
@@ -108,11 +108,11 @@ class _NftCard extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           colors: <Color>[
-            Color(0xAA8B5CF6),
-            Color(0x663B5BFF),
-            Color(0x4420106B),
+            AppColors.brandCobalt.withValues(alpha: 0.66),
+            AppColors.brandCobaltLight.withValues(alpha: 0.40),
+            AppColors.gradientDarkEnd.withValues(alpha: 0.27),
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -197,7 +197,7 @@ class _BlockchainLinesPainter extends CustomPainter {
     final Paint line = Paint()
       ..color = AppColors.primary.withValues(alpha: 0.25)
       ..strokeWidth = 1;
-    final Paint dot = Paint()..color = AppColors.electricPurple;
+    final Paint dot = Paint()..color = AppColors.brandCobaltVibrant;
     final List<Offset> points = <Offset>[
       Offset(size.width * 0.12, size.height * 0.58),
       Offset(size.width * 0.30, size.height * 0.46),
@@ -234,7 +234,7 @@ class _Pedestal extends StatelessWidget {
           height: size * 0.22,
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: <Color>[Color(0xFF5A3FC0), Color(0xFF2D1B69)],
+              colors: <Color>[Color(0xFF1D4ED8), Color(0xFF0A2540)],
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
             ),
@@ -314,7 +314,7 @@ class _CubeIcon extends StatelessWidget {
         height: size,
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: <Color>[Color(0xFF6E4DFF), Color(0xFF3B5BFF)],
+            colors: <Color>[Color(0xFF3575FF), Color(0xFF0052FF)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),

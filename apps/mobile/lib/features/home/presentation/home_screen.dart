@@ -39,7 +39,7 @@ class _HomeScreenState extends State<HomeScreen> {
       price: '500 USDC',
       aiCount: 12,
       icon: Icons.web_rounded,
-      colors: <Color>[Color(0xFF5A3FC0), Color(0xFFB14CFF)],
+      colors: <Color>[Color(0xFF0052FF), Color(0xFF38BDF8)],
       bookmarked: true,
     ),
     _ProjectVm(
@@ -55,7 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
       price: '1,200 USDC',
       aiCount: 6,
       icon: Icons.view_in_ar_outlined,
-      colors: <Color>[Color(0xFF1A1F5E), Color(0xFF6E4DFF)],
+      colors: <Color>[Color(0xFF0A2540), Color(0xFF3B82F6)],
       bookmarked: false,
     ),
   ];

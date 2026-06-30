@@ -31,10 +31,10 @@ class AppShadows {
     ),
   ];
 
-  /// Violet glow under NFT hexagon.
+  /// Cobalt blue glow under NFT hexagon.
   static final List<BoxShadow> nftGlow = <BoxShadow>[
     BoxShadow(
-      color: const Color(0xFF8A4DFF).withValues(alpha: 0.50),
+      color: const Color(0xFF0052FF).withValues(alpha: 0.50),
       blurRadius: 30,
       spreadRadius: 5,
     ),

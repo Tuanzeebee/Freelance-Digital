@@ -12,22 +12,22 @@ class AppColors {
   static const Color darkBgMid = Color(0xFF07113A);
   static const Color darkBgEnd = Color(0xFF030712);
 
-  static const Color primaryBlue = Color(0xFF4F46E5);
-  static const Color primaryPurple = Color(0xFF6D5DFF);
-  static const Color electricPurple = Color(0xFF8B5CF6);
-  static const Color magenta = Color(0xFFD946EF);
-  static const Color violet = Color(0xFF7C3AED);
+  static const Color brandCobalt = Color(0xFF0052FF);
+  static const Color brandCobaltLight = Color(0xFF3B82F6);
+  static const Color brandCobaltVibrant = Color(0xFF60A5FA);
+  static const Color brandCobaltCyan = Color(0xFF38BDF8);
+  static const Color brandCobaltDeep = Color(0xFF1D4ED8);
 
-  static const Color primary = primaryBlue;
-  static const Color secondary = primaryPurple;
+  static const Color primary = brandCobalt;
+  static const Color secondary = brandCobaltLight;
 
   // ── Gradient stops ─────────────────────────────────
-  static const Color gradientStart = primaryBlue;
-  static const Color gradientEnd = magenta;
+  static const Color gradientStart = brandCobalt;
+  static const Color gradientEnd = brandCobaltCyan;
 
-  static const Color gradientDarkStart = Color(0xFF090B2F);
-  static const Color gradientDarkMid = Color(0xFF10145A);
-  static const Color gradientDarkEnd = Color(0xFF20106B);
+  static const Color gradientDarkStart = Color(0xFF0A2540);
+  static const Color gradientDarkMid = Color(0xFF0F172A);
+  static const Color gradientDarkEnd = Color(0xFF1E293B);
 
   // ── Background / Surface ───────────────────────────
   static const Color backgroundDark = darkBgStart;

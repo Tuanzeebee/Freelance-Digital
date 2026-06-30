@@ -4,8 +4,8 @@ import '../../core/config/theme/app_colors.dart';
 import '../../core/config/theme/app_shadows.dart';
 import '../../core/config/theme/app_typography.dart';
 
-/// Pure-Flutter rendering of the FDASmart logomark — a stylised 3D "F" tile
-/// with a violet→blue gradient. Used both inside the app bar (small) and on
+/// Pure-Flutter rendering of the FDASmart enterprise hexagon logo
+/// with a blue-to-cobalt gradient. Used both inside the app bar (small) and on
 /// the onboarding screen (large).
 class FdaSmartLogoMark extends StatelessWidget {
   const FdaSmartLogoMark({
@@ -28,68 +28,95 @@ class FdaSmartLogoMark extends StatelessWidget {
           boxShadow: withGlow ? AppShadows.nftGlow : null,
         ),
         child: CustomPaint(
-          painter: _CubeFMarkPainter(),
+          painter: _LogoMarkPainter(),
         ),
       ),
     );
   }
 }
 
-class _CubeFMarkPainter extends CustomPainter {
+class _LogoMarkPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final double w = size.width;
-    final double h = size.height;
-    final Paint paint = Paint()
-      ..shader = const LinearGradient(
-        colors: <Color>[
-          AppColors.magenta,
-          AppColors.electricPurple,
-          Color(0xFF40A4FF),
-        ],
-        begin: Alignment.bottomLeft,
-        end: Alignment.topRight,
-      ).createShader(Offset.zero & size)
-      ..style = PaintingStyle.fill;
-    final Paint glow = Paint()
-      ..color = AppColors.electricPurple.withValues(alpha: 0.16)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10);
+    final double sx = size.width / 256.0;
+    final double sy = size.height / 256.0;
 
-    final Path top = Path()
-      ..moveTo(w * 0.18, h * 0.29)
-      ..lineTo(w * 0.50, h * 0.08)
-      ..lineTo(w * 0.86, h * 0.29)
-      ..lineTo(w * 0.86, h * 0.43)
-      ..lineTo(w * 0.50, h * 0.24)
-      ..lineTo(w * 0.32, h * 0.36)
-      ..lineTo(w * 0.32, h * 0.47)
-      ..lineTo(w * 0.58, h * 0.60)
-      ..lineTo(w * 0.40, h * 0.72)
-      ..lineTo(w * 0.18, h * 0.60)
-      ..close();
-    final Path bottom = Path()
-      ..moveTo(w * 0.42, h * 0.72)
-      ..lineTo(w * 0.86, h * 0.48)
-      ..lineTo(w * 0.86, h * 0.63)
-      ..lineTo(w * 0.58, h * 0.80)
-      ..lineTo(w * 0.58, h * 0.92)
-      ..lineTo(w * 0.42, h * 0.84)
-      ..close();
-    canvas.drawPath(top.shift(Offset(0, h * 0.015)), glow);
-    canvas.drawPath(bottom.shift(Offset(0, h * 0.015)), glow);
-    canvas.drawPath(top, paint);
-    canvas.drawPath(bottom, paint);
+    final Shader gradientShader = const LinearGradient(
+      colors: <Color>[
+        Color(0xFF0052FF),
+        Color(0xFF0035A0),
+      ],
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+    ).createShader(Offset.zero & size);
 
-    final Paint shine = Paint()
-      ..color = Colors.white.withValues(alpha: 0.22)
+    // 1. Outer Hexagon
+    final Path outerHex = Path()
+      ..moveTo(128 * sx, 20 * sy)
+      ..lineTo(232 * sx, 80 * sy)
+      ..lineTo(232 * sx, 176 * sy)
+      ..lineTo(128 * sx, 236 * sy)
+      ..lineTo(24 * sx, 176 * sy)
+      ..lineTo(24 * sx, 80 * sy)
+      ..close();
+
+    final Paint outerHexFillPaint = Paint()
+      ..shader = gradientShader
+      ..style = PaintingStyle.fill
+      ..color = const Color(0xFFFFFFFF).withValues(alpha: 0.08);
+
+    final Paint outerHexStrokePaint = Paint()
+      ..shader = gradientShader
       ..style = PaintingStyle.stroke
-      ..strokeWidth = w * 0.035
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(
-      Offset(w * 0.48, h * 0.11),
-      Offset(w * 0.78, h * 0.29),
-      shine,
-    );
+      ..strokeWidth = 16 * sx
+      ..strokeJoin = StrokeJoin.round;
+
+    canvas.drawPath(outerHex, outerHexFillPaint);
+    canvas.drawPath(outerHex, outerHexStrokePaint);
+
+    // 2. Face 1 (Top right)
+    final Path face1 = Path()
+      ..moveTo(128 * sx, 80 * sy)
+      ..lineTo(196 * sx, 112 * sy)
+      ..lineTo(196 * sx, 160 * sy)
+      ..lineTo(128 * sx, 128 * sy)
+      ..close();
+
+    final Paint face1Paint = Paint()
+      ..shader = gradientShader
+      ..style = PaintingStyle.fill;
+
+    canvas.drawPath(face1, face1Paint);
+
+    // 3. Draw Face 2 (Left)
+    final Path face2 = Path()
+      ..moveTo(60 * sx, 112 * sy)
+      ..lineTo(128 * sx, 144 * sy)
+      ..lineTo(128 * sx, 192 * sy)
+      ..lineTo(60 * sx, 160 * sy)
+      ..close();
+
+    final Paint face2Paint = Paint()
+      ..shader = gradientShader
+      ..style = PaintingStyle.fill
+      ..color = const Color(0xFFFFFFFF).withValues(alpha: 0.9);
+
+    canvas.drawPath(face2, face2Paint);
+
+    // 4. Draw Face 3 (Bottom)
+    final Path face3 = Path()
+      ..moveTo(128 * sx, 144 * sy)
+      ..lineTo(196 * sx, 176 * sy)
+      ..lineTo(128 * sx, 208 * sy)
+      ..lineTo(60 * sx, 176 * sy)
+      ..close();
+
+    final Paint face3Paint = Paint()
+      ..shader = gradientShader
+      ..style = PaintingStyle.fill
+      ..color = const Color(0xFFFFFFFF).withValues(alpha: 0.8);
+
+    canvas.drawPath(face3, face3Paint);
   }
 
   @override
@@ -97,7 +124,7 @@ class _CubeFMarkPainter extends CustomPainter {
 }
 
 /// Inline "FDASmart" word-mark composed of the gradient mark + bicolour text:
-/// `FDA` in the primary text colour and `Smart` in the violet accent.
+/// `FDA` in the primary text colour and `Smart` in the blue accent.
 class FdaSmartWordmark extends StatelessWidget {
   const FdaSmartWordmark({
     super.key,
@@ -138,7 +165,7 @@ class FdaSmartWordmark extends StatelessWidget {
 }
 
 /// Large "FDASmart" wordmark used on the onboarding screen. `FDA` is rendered
-/// in white and `Smart` in the violet accent on the same baseline.
+/// in white and `Smart` in the blue accent on the same baseline.
 class FdaSmartDisplayWordmark extends StatelessWidget {
   const FdaSmartDisplayWordmark({super.key, this.fontSize = 40});
 
@@ -180,7 +207,7 @@ class FdaSmartHeroIcon extends StatelessWidget {
       width: size,
       height: size,
       child: CustomPaint(
-        painter: _CubeFMarkPainter(),
+        painter: _LogoMarkPainter(),
       ),
     );
   }
