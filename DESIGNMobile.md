@@ -133,7 +133,7 @@ class AppGradients {
 ✅ Primary button       → gradient primary (blue→violet)
 ✅ Active nav tab       → primary #3B5BFF
 ✅ Link text            → primary #3B5BFF
-✅ Blockchain info      → primary #3B5BFF (Token ID, Polygon)
+✅ Blockchain info      → primary #3B5BFF (Token ID, Avalanche)
 ✅ Budget/Price (USDC)  → primary #3B5BFF font weight 700
 ✅ Match score          → matchHigh / matchMid / matchLow
 ✅ Verified badge       → success #19C37D
@@ -237,7 +237,7 @@ class AppTypography {
   );
 
   // ── Price / Amount ────────────────────────────────────
-  // USDC, MATIC amounts
+  // USDC, AVAX amounts
   static const price = TextStyle(
     fontSize: 16,
     fontWeight: FontWeight.w700,
@@ -283,7 +283,7 @@ bodyMD        → Mô tả phụ, metadata text
 bodySM        → Note, caption nhỏ
 labelLG       → Button text, tab label active
 labelMD       → Badge text, chip text, tab label inactive
-price         → Số tiền USDC/MATIC (luôn màu primary #3B5BFF)
+price         → Số tiền USDC/AVAX (luôn màu primary #3B5BFF)
 mono          → Token ID, wallet address, tx hash
 ```
 
@@ -577,7 +577,7 @@ Card (white, shadow, radius 16) [
     value: (labelLG, textPrimary)
     Đặc biệt:
       - Token ID: value dùng TextStyle mono + copy icon
-      - Blockchain: Row[ PolygonIcon(16px), Text(primary color) ]
+      - Blockchain: Row[ AvalancheIcon(16px), Text(primary color) ]
       - Chuỗi khối: mono + copy icon
       - Chủ sở hữu: Row[ Avatar(28px), Name, VerifiedBadge ]
 ]
@@ -825,7 +825,7 @@ Info Card (white, shadow, radius 16):
   InfoRows với dividers:
     Tên tài sản    | bodyMD → value: labelLG
     Token ID       | bodyMD → value: mono + CopyIcon(16, primary)
-    Blockchain     | bodyMD → value: Row[PolygonIcon, Text(primary)]
+    Blockchain     | bodyMD → value: Row[AvalancheIcon, Text(primary)]
     Chuỗi khối     | bodyMD → value: mono + CopyIcon
     Ngày mint      | bodyMD → value: labelLG
     Chủ sở hữu     | bodyMD → value: Row[Avatar(28), Name, VerifiedBadge]
@@ -880,7 +880,7 @@ const iconMap = {
   'escrow'      : Icons.lock_outline,
   'dispute'     : Icons.balance_outlined,
   'portfolio'   : Icons.account_balance_wallet_outlined,
-  'polygon'     : // Custom SVG asset
+  'avalanche'     : // Custom SVG asset
 }
 ```
 
@@ -934,7 +934,7 @@ lib/
 │   │   ├── ai_chip_illustration.png      ← Home hero card
 │   │   └── nft_hexagon.png               ← Screen 4 banner
 │   ├── icons/
-│   │   ├── polygon_logo.svg
+│   │   ├── avalanche_logo.svg
 │   │   ├── fdasmart_logo.svg
 │   │   └── ...
 │   └── animations/

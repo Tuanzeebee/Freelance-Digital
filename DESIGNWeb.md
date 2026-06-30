@@ -596,7 +596,7 @@ Web-specific breakpoints:
     <div className="mt-6 pt-4 border-t border-divider">
       <button className="btn-secondary w-full flex items-center justify-center gap-2">
         <ExternalLinkIcon className="w-4 h-4" />
-        Xem trên Polygon Explorer
+        Xém trên Avalanche Explorer
       </button>
     </div>
   </div>
@@ -620,7 +620,7 @@ Web-specific breakpoints:
     <p className="mono-text-sm truncate">{txHash}</p>
   </div>
 
-  <a href={polygonscanUrl} target="_blank"
+  <a href={snowtraceUrl} target="_blank"
      className="text-primary hover:underline flex-shrink-0">
     <ExternalLinkIcon className="w-4 h-4" />
   </a>

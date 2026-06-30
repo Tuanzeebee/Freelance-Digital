@@ -86,9 +86,10 @@ export function BuyButton({ tokenId, price }) {
 ```typescript
 // lib/wagmi.ts
 export const wagmiConfig = createConfig({
-    chains: [process.env.NODE_ENV === 'production' ? polygon : polygonAmoy],
+    chains: [process.env.NODE_ENV === 'production' ? avalanche : avalancheFuji],
     connectors: [injected(), walletConnect({ projectId: WC_PROJECT_ID })],
-    transports: { [polygonAmoy.id]: http(POLYGON_AMOY_RPC) },
+    transports: { [avalancheFuji.id]: http(AVALANCHE_FUJI_RPC) },
+})
 })
 
 // hooks/useEscrow.ts — gọi smart contract
@@ -123,8 +124,8 @@ export function TransactionStatus({ hash }: { hash?: `0x${string}` }) {
             {isSuccess && (
                 <>
                     <CheckCircle className="text-green-500" /> Thành công!
-                    <a href={`https://amoy.polygonscan.com/tx/${hash}`} target="_blank">
-                        Polygonscan ↗
+                    <a href={`https://testnet.snowtrace.io/tx/${hash}`} target="_blank">
+                        Snowtrace ↗
                     </a>
                 </>
             )}
@@ -246,7 +247,8 @@ Use this when verifying App Router page/route changes through the browser.
 ```bash
 NEXT_PUBLIC_API_URL=http://localhost:8080
 NEXT_PUBLIC_CONTRACT_ADDRESS=0x...
-NEXT_PUBLIC_POLYGON_AMOY_RPC=https://rpc-amoy.polygon.technology
+NEXT_PUBLIC_AVALANCHE_FUJI_RPC=https://api.avax-test.network/ext/bc/C/rpc
+NEXT_PUBLIC_AVALANCHE_MAINNET_RPC=https://api.avax.network/ext/bc/C/rpc
 NEXT_PUBLIC_WC_PROJECT_ID=...
 NEXT_PUBLIC_WS_URL=ws://localhost:8085
 BACKEND_URL=http://api-gateway:8080   # Internal Docker

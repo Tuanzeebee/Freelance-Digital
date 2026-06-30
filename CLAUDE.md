@@ -35,7 +35,7 @@
 - **File Storage:** IPFS via Pinata SDK
 
 ### Blockchain
-- **Network:** Polygon Amoy Testnet → Polygon Mainnet
+- **Network:** Avalanche Fuji Testnet → Avalanche Mainnet
 - **Language:** Solidity ^0.8.20
 - **Framework:** Hardhat + OpenZeppelin
 - **Tools:** Slither (audit), Foundry (advanced testing)
@@ -235,7 +235,7 @@ refactor(ai-service): optimize matching pipeline
 | Asset | Tài sản số được đăng ký trên platform |
 | Escrow | Smart contract giữ tiền trung gian |
 | Slash | Phạt kinh tế bằng cách trừ stake |
-| Stake | Số MATIC seller phải lock để đăng Asset |
+| Stake | Số AVAX seller phải lock để đăng Asset |
 | Mint | Tạo NFT đại diện cho Asset |
 | Matching | AI ghép cặp Job ↔ Freelancer |
 | Similarity | AI phát hiện trùng lặp nội dung |

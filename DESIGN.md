@@ -101,7 +101,7 @@ Tạo **một ảnh mockup tỷ lệ 1:1** cho ứng dụng **FDASmart** — n�
 - Info table/card:
   - Tên tài sản: **E-commerce Website Design**
   - Token ID: **#FDAS-240521-001**
-  - Blockchain: **Polygon**
+  - Blockchain: **Avalanche**
   - Chuỗi khối: **0x7a3...9f2b**
   - Ngày mint: **21/05/2024 14:32**
   - Chủ sở hữu hiện tại: **Trần Hoàng**

@@ -83,7 +83,7 @@ void main() {
     expect(find.text('NFT Ownership'), findsOneWidget);
     expect(find.text('Tên tài sản'), findsOneWidget);
     expect(find.text('Token ID'), findsOneWidget);
-    expect(find.text('Polygon'), findsOneWidget);
+    expect(find.text('Avalanche'), findsOneWidget);
     expect(find.text('Lịch sử chuyển nhượng'), findsOneWidget);
     expect(find.text('Xem trên Explorer'), findsOneWidget);
   });

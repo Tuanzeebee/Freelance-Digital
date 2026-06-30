@@ -281,7 +281,7 @@ CREATE TABLE IF NOT EXISTS wallet_blockchain_state (
     wallet_address      VARCHAR(42) PRIMARY KEY REFERENCES account_wallets(wallet_address),
     on_chain_banned     BOOLEAN DEFAULT FALSE,
     violation_count     INTEGER DEFAULT 0,
-    total_stake_matic   NUMERIC(36,18) DEFAULT 0,
+    total_stake_avax    NUMERIC(36,18) DEFAULT 0,
     total_assets_owned  INTEGER DEFAULT 0,
     last_synced_block   BIGINT DEFAULT 0,
     last_synced_at      TIMESTAMPTZ

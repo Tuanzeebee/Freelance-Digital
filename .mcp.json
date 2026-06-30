@@ -42,7 +42,7 @@
       "command": "npx",
       "args": ["-y", "@anthropic/mcp-ethereum"],
       "env": {
-        "RPC_URL": "${POLYGON_AMOY_RPC}",
+        "RPC_URL": "${AVALANCHE_FUJI_RPC}",
         "CONTRACT_ADDRESS": "${CONTRACT_ADDRESS}"
       },
       "description": "Tương tác trực tiếp với smart contract trên testnet"

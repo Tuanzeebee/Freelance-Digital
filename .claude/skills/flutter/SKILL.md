@@ -32,7 +32,7 @@
 | json_annotation | 4.x | JSON serialization |
 | hive | 2.x | Local database |
 | connectivity_plus | 6.x | Network status |
-| url_launcher | 6.x | Mở Polygonscan link |
+| url_launcher | 6.x | Mở Snowtrace link |
 | share_plus | 9.x | Share NFT/transaction |
 | crypto | 3.x | SHA-256 hash file |
 
@@ -657,11 +657,11 @@ class WalletService {
   Future<String?> connectWallet() async {
     if (_web3App == null) await initialize();
 
-    // Tạo session với Polygon chain
+    // Tạo session với Avalanche chain
     final connectResponse = await _web3App!.connect(
       requiredNamespaces: {
         'eip155': const RequiredNamespace(
-          chains: ['eip155:80002'], // Polygon Amoy testnet
+          chains: ['eip155:43113'], // Avalanche Fuji testnet
           methods: [
             'eth_sendTransaction',
             'eth_signTransaction',
@@ -682,7 +682,7 @@ class WalletService {
 
     if (accounts.isEmpty) return null;
 
-    // Extract địa chỉ ví: "eip155:80002:0x..." → "0x..."
+    // Extract địa chỉ ví: "eip155:43113:0x..." → "0x..."
     _connectedAddress = accounts.first.split(':').last;
 
     // Lưu session an toàn
@@ -699,7 +699,7 @@ class WalletService {
 
     final signature = await _web3App!.request(
       topic: _getCurrentTopic(),
-      chainId: 'eip155:80002',
+      chainId: 'eip155:43113',
       request: SessionRequestParams(
         method: 'personal_sign',
         params: [message, _connectedAddress],
@@ -751,7 +751,7 @@ class ContractService {
   late final DeployedContract _contract;
 
   ContractService(this._walletService) {
-    _client = Web3Client(AppConfig.polygonRpcUrl, http.Client());
+    _client = Web3Client(AppConfig.avalancheRpcUrl, http.Client());
     _contract = DeployedContract(
       ContractAbi.fromJson(contractAbiJson, 'AssetRegistry'),
       EthereumAddress.fromHex(AppConfig.contractAddress),
@@ -811,7 +811,7 @@ class ContractService {
     return await _sendTransaction(
       functionName: 'registerAsset',
       params: [hexToBytes(fileHash), price, metadataUri, BigInt.from(assetType.index)],
-      value: EtherAmount.fromInt(EtherUnit.ether, 10), // 10 MATIC stake
+      value: EtherAmount.fromInt(EtherUnit.ether, 10), // 10 AVAX stake
     );
   }
 
@@ -1085,13 +1085,13 @@ class TransactionStatusWidget extends StatelessWidget {
               ],
             ),
           ),
-          // Link Polygonscan
+          // Link Snowtrace
           IconButton(
             icon: const Icon(Icons.open_in_new, size: 16),
             onPressed: () => launchUrl(
-              Uri.parse('https://amoy.polygonscan.com/tx/$txHash'),
+              Uri.parse('https://testnet.snowtrace.io/tx/$txHash'),
             ),
-            tooltip: 'Xem trên Polygonscan',
+            tooltip: 'Xem trên Snowtrace',
           ),
         ],
       ),
@@ -1225,7 +1225,7 @@ class AppColors {
 - [ ] Image dùng `cached_network_image` (KHÔNG dùng Image.network)
 - [ ] Test widget cho các shared widgets quan trọng
 - [ ] Android minSdkVersion >= 21, iOS deployment target >= 12.0
-- [ ] Polygonscan link dùng `url_launcher` để mở browser
+- [ ] Snowtrace link dùng `url_launcher` để mở browser
 
 ---
 
@@ -1247,16 +1247,16 @@ class AppConfig {
 
   static String get contractAddress => switch (env) {
     Environment.dev || Environment.staging =>
-      '0x...', // Polygon Amoy testnet
+      '0x...', // Avalanche Fuji testnet
     Environment.production =>
-      '0x...', // Polygon Mainnet
+      '0x...', // Avalanche Mainnet
   };
 
-  static String get polygonRpcUrl => switch (env) {
+  static String get avalancheRpcUrl => switch (env) {
     Environment.dev || Environment.staging =>
-      'https://rpc-amoy.polygon.technology',
+      'https://api.avax-test.network/ext/bc/C/rpc',
     Environment.production =>
-      'https://polygon-rpc.com',
+      'https://api.avax.network/ext/bc/C/rpc',
   };
 
   static const walletConnectProjectId = 'YOUR_PROJECT_ID';
@@ -1288,4 +1288,5 @@ COPY --from=builder /app/build/app/outputs/flutter-apk/app-release.apk /output/
 - GoRouter docs: https://pub.dev/packages/go_router
 - WalletConnect Flutter: https://docs.walletconnect.com/advanced/multichain/rpc-reference/ethereum-rpc
 - web3dart: https://pub.dev/packages/web3dart
-- Polygon Amoy Explorer: https://amoy.polygonscan.com
+- Avalanche Fuji Explorer: https://testnet.snowtrace.io
+- Avalanche Mainnet Explorer: https://snowtrace.io

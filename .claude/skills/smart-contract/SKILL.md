@@ -13,7 +13,7 @@
 - Framework: Hardhat 2.x
 - Libraries: OpenZeppelin 5.x
 - Audit: Slither
-- Network: Polygon Amoy (testnet), Polygon Mainnet
+- Network: Avalanche Fuji (testnet), Avalanche Mainnet
 
 ---
 
@@ -125,10 +125,10 @@ npx hardhat test --config hardhat.config.cjs
 npx slither contracts/ --exclude-informational
 
 # 4. Deploy testnet
-npx hardhat run scripts/deploy.cjs --network amoy
+npx hardhat run scripts/deploy.cjs --network fuji
 
-# 5. Verify trên Polygonscan
-npx hardhat verify --network amoy CONTRACT_ADDRESS
+# 5. Verify trên Snowtrace
+npx hardhat verify --network fuji CONTRACT_ADDRESS
 
 # 6. Lưu địa chỉ vào .env và CLAUDE.md
 ```
@@ -150,4 +150,4 @@ npx hardhat verify --network amoy CONTRACT_ADDRESS
 - `/contracts/contracts/AssetRegistry.sol` — Contract chính
 - `/contracts/test/AssetRegistry.test.cjs` — Test suite
 - OpenZeppelin docs: https://docs.openzeppelin.com/contracts/5.x
-- Polygon Amoy faucet: https://faucet.polygon.technology
+- Avalanche Fuji faucet: https://faucet.avax-test.network

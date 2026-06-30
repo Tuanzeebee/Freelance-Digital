@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 /// @title AssetRegistry
 /// @notice Registers digital freelance assets on-chain with provenance metadata.
+/// @dev Deployed on Avalanche network (Fuji testnet: 43113, Mainnet: 43114)
 contract AssetRegistry {
     struct Asset {
         address owner;
