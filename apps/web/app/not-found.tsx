@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   ArrowLeft, 
@@ -24,6 +25,7 @@ export default function NotFound() {
   useEffect(() => {
     const savedTheme = localStorage.getItem('theme');
     if (savedTheme === 'dark' || savedTheme === 'light') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setTheme(savedTheme);
     }
     
@@ -85,7 +87,7 @@ export default function NotFound() {
 
       {/* Top Header Row */}
       <header className="relative z-30 w-full max-w-[1280px] mx-auto px-6 sm:px-8 py-5 flex items-center justify-between select-none">
-        <a 
+        <Link 
           href="/" 
           className="flex items-center gap-3.5 group transition-all duration-200"
         >
@@ -93,7 +95,7 @@ export default function NotFound() {
           <span className="text-2xl font-black bg-gradient-to-r from-text-primary via-brand-cobalt to-[#0042D0] bg-clip-text text-transparent tracking-tight font-heading">
             FDASmart
           </span>
-        </a>
+        </Link>
 
         {/* Right Switchers */}
         <div className="flex items-center gap-4">

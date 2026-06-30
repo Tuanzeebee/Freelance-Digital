@@ -4,10 +4,6 @@
    RAW DESIGN TOKENS
 ================================ */
 :root {
-  /* Typography */
-  --font-heading: 'Plus Jakarta Sans', sans-serif;
-  --font-body: 'Inter', sans-serif;
-
   /* Brand */
   --brand-navy: #0A2540;
   --brand-cobalt: #0052FF;
@@ -68,6 +64,7 @@
 @theme {
   --font-heading: var(--font-heading);
   --font-body: var(--font-body);
+  --font-mono: var(--font-jetbrains-mono);
 
   --color-brand-navy: var(--brand-navy);
   --color-brand-cobalt: var(--brand-cobalt);

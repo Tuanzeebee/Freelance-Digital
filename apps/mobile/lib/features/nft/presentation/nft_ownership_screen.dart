@@ -138,7 +138,7 @@ class _InfoBlock extends StatelessWidget {
         SizedBox(height: context.sy(12)),
         NftInfoRow.blockchain(
           label: 'Blockchain',
-          chain: 'Polygon',
+          chain: 'Avalanche',
         ),
         SizedBox(height: context.sy(12)),
         NftInfoRow.mono(
