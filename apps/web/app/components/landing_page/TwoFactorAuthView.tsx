@@ -6,11 +6,8 @@ import {
   ShieldCheck, 
   Download, 
   Smartphone, 
-  QrCode, 
   Info, 
-  CheckCircle2, 
   ArrowRight,
-  RefreshCw,
   KeyRound,
   Check
 } from 'lucide-react';

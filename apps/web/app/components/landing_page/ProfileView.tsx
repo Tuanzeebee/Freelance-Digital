@@ -14,14 +14,10 @@ import {
   MapPin, 
   Globe, 
   CheckCircle2, 
-  Edit2, 
-  TrendingUp, 
-  ArrowUpRight, 
+  Edit2,  
   Check, 
   Sparkles,
-  ChevronRight,
   ShieldCheck,
-  Plus
 } from 'lucide-react';
 
 interface ProfileViewProps {
@@ -30,8 +26,7 @@ interface ProfileViewProps {
   theme: 'light' | 'dark';
 }
 
-export default function ProfileView({ lang, onBack, theme }: ProfileViewProps) {
-  const [activeSidebar, setActiveSidebar] = useState('overview');
+export default function ProfileView({ lang }: ProfileViewProps) {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   
   // Profile editable state

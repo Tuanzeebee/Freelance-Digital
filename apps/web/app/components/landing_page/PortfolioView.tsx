@@ -1,19 +1,12 @@
 "use client";
 
 import React, { useState } from 'react';
-import { motion } from 'motion/react';
 import { 
   CheckCircle2, 
   ExternalLink, 
   Star, 
   ArrowUpRight, 
   ChevronDown, 
-  Search,
-  Filter,
-  Grid,
-  Sparkles,
-  Zap,
-  Globe,
   Award
 } from 'lucide-react';
 
@@ -21,8 +14,6 @@ interface PortfolioViewProps {
   lang: 'VN' | 'EN';
   theme?: 'light' | 'dark';
 }
-
-type SortBy = 'newest' | 'value';
 
 export default function PortfolioView({ lang = 'VN', theme = 'light' }: PortfolioViewProps) {
   const [activeTab, setActiveTab] = useState<'all' | 'completed' | 'nfts' | 'ratings'>('all');
@@ -254,7 +245,7 @@ export default function PortfolioView({ lang = 'VN', theme = 'light' }: Portfoli
           <div className="relative">
             <select
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortBy)}
+              onChange={(e) => setSortBy(e.target.value as 'newest' | 'value')}
               className="appearance-none pl-3.5 pr-8 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121824] text-xs font-black text-slate-700 dark:text-slate-300 outline-none cursor-pointer focus:border-[#0052FF]/35"
             >
               <option value="newest">{t.sortBy.newest}</option>

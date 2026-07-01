@@ -2,8 +2,7 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { 
-  Plus, 
+import {  
   X, 
   Sparkles, 
   CheckCircle, 
@@ -11,10 +10,7 @@ import {
   Target, 
   Palette, 
   ChevronDown, 
-  Info,
-  DollarSign,
   Briefcase,
-  AlertCircle
 } from 'lucide-react';
 
 interface ClientPostJobViewProps {
@@ -31,7 +27,7 @@ interface ProjectData {
   skills: string[];
 }
 
-export default function ClientPostJobView({ lang, onContinueToMatching, theme }: ClientPostJobViewProps) {
+export default function ClientPostJobView({ lang, onContinueToMatching }: ClientPostJobViewProps) {
   const isVN = lang === 'VN';
 
   // Form states

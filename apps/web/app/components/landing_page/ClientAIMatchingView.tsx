@@ -3,22 +3,14 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
-  Sparkles, 
-  ChevronRight, 
-  CheckCircle2, 
+  Sparkles,  
   Star, 
   Heart, 
   Info, 
-  Search, 
-  SlidersHorizontal,
   ChevronDown,
-  ArrowRight,
   ShieldCheck,
   UserCheck,
-  BookOpen,
-  DollarSign,
   X,
-  FileText
 } from 'lucide-react';
 
 interface ClientAIMatchingViewProps {
@@ -49,7 +41,7 @@ interface FreelancerProfile {
   bio: string;
 }
 
-export default function ClientAIMatchingView({ lang, projectData, onEditJob, theme }: ClientAIMatchingViewProps) {
+export default function ClientAIMatchingView({ lang, projectData, onEditJob }: ClientAIMatchingViewProps) {
   const isVN = lang === 'VN';
 
   // Fallback defaults matching mockup exactly

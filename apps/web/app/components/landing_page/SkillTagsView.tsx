@@ -6,10 +6,8 @@ import {
   Plus, 
   X, 
   Sparkles, 
-  Settings2, 
   Sliders, 
   Check, 
-  ChevronRight,
   Bookmark,
   Award
 } from 'lucide-react';
@@ -25,8 +23,6 @@ interface SkillCategory {
   labelEN: string;
   skills: string[];
 }
-
-type ProficiencyLevel = 1 | 2 | 3;
 
 export default function SkillTagsView({ lang = 'VN', theme = 'light' }: SkillTagsViewProps) {
   // Skill states with full add/delete capabilities
@@ -72,7 +68,7 @@ export default function SkillTagsView({ lang = 'VN', theme = 'light' }: SkillTag
   ]);
 
   const [selectedProficiencySkill, setSelectedProficiencySkill] = useState("React");
-  const [proficiencyLevel, setProficiencyLevel] = useState<ProficiencyLevel>(3); // 1: Novice, 2: Intermediate, 3: Advanced
+  const [proficiencyLevel, setProficiencyLevel] = useState<1 | 2 | 3>(3); // 1: Novice, 2: Intermediate, 3: Advanced
 
   const [newSkillInput, setNewSkillInput] = useState("");
   const [activeCategoryForAdd, setActiveCategoryForAdd] = useState<string | null>(null);
@@ -351,7 +347,7 @@ export default function SkillTagsView({ lang = 'VN', theme = 'light' }: SkillTag
                   min={1}
                   max={3}
                   value={proficiencyLevel}
-                  onChange={(e) => setProficiencyLevel(Number(e.target.value) as ProficiencyLevel)}
+                  onChange={(e) => setProficiencyLevel(Number(e.target.value) as 1 | 2 | 3)}
                   className="w-full accent-brand-cobalt h-1 bg-slate-200 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer"
                 />
               </div>

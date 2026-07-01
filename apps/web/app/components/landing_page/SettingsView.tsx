@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from 'react';
-import { motion } from 'motion/react';
 import { ShieldCheck, Tags, UserCheck } from 'lucide-react';
 import TwoFactorAuthView from './TwoFactorAuthView';
 import SkillTagsView from './SkillTagsView';

@@ -4,17 +4,10 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   ShieldCheck, 
-  Lock, 
   FileText, 
-  CheckCircle, 
   Coins, 
-  ArrowRight, 
   CheckCircle2, 
-  Sparkles, 
   Database, 
-  ChevronRight, 
-  HelpCircle,
-  TrendingUp,
   Wallet
 } from 'lucide-react';
 
@@ -24,8 +17,7 @@ interface EscrowViewProps {
   theme: 'light' | 'dark';
 }
 
-export default function EscrowView({ lang, onStartProject, theme }: EscrowViewProps) {
-  const [activeMenu, setActiveMenu] = useState('projects');
+export default function EscrowView({ lang }: EscrowViewProps) {
   const [selectedCycleStep, setSelectedCycleStep] = useState(1);
   const [isEscrowModalOpen, setIsEscrowModalOpen] = useState(false);
   const [isSubmittingEscrow, setIsSubmittingEscrow] = useState(false);

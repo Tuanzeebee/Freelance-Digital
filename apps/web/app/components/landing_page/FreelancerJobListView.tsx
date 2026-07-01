@@ -1,18 +1,14 @@
 "use client";
 
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion } from 'motion/react';
 import { 
   Search, 
   ChevronDown, 
   SlidersHorizontal, 
   Bookmark, 
   ShieldCheck, 
-  Clock, 
-  DollarSign, 
-  Briefcase,
   Layers,
-  MapPin,
   CheckCircle,
   Cpu,
   Globe,
@@ -41,10 +37,9 @@ interface JobListing {
   clientName: string;
 }
 
-type SortBy = 'newest' | 'value';
 type JobTab = 'all' | 'design' | 'dev' | 'writing' | 'marketing' | 'music';
 
-export default function FreelancerJobListView({ lang, onSelectJob, theme }: FreelancerJobListViewProps) {
+export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJobListViewProps) {
   const isVN = lang === 'VN';
 
   // Filters state

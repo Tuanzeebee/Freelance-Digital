@@ -9,7 +9,6 @@ import {
   Phone, 
   Video, 
   Info, 
-  ThumbsUp,
   Briefcase,
   Link,
   ChevronDown,
