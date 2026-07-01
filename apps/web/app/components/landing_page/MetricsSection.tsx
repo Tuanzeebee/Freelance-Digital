@@ -50,7 +50,8 @@ export default function MetricsSection({ lang }: MetricsSectionProps) {
       initial="hidden" 
       whileInView="visible" 
       viewport={{ once: true, margin: '-80px' }}
-      className="py-20 bg-bg-primary select-none text-left"
+      className="py-20 bg-bg-primary select-none text-left scroll-mt-24"
+      id="dashboard"
     >
       <div className="max-w-[1280px] mx-auto px-6 sm:px-8">
         <motion.div variants={fadeUp} className="max-w-[560px] mb-14">

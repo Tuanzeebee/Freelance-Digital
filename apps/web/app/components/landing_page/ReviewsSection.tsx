@@ -35,7 +35,8 @@ export default function ReviewsSection({ lang }: ReviewsSectionProps) {
       initial="hidden" 
       whileInView="visible" 
       viewport={{ once: true, margin: '-80px' }}
-      className="py-20 bg-bg-secondary select-none border-t border-b border-border-primary"
+      className="py-20 bg-bg-secondary select-none border-t border-b border-border-primary scroll-mt-24"
+      id="pricing"
     >
       <div className="max-w-[1280px] mx-auto px-6 sm:px-8">
         <motion.div variants={fadeUp} className="text-center max-w-2xl mx-auto mb-14">

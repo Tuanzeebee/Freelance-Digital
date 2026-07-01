@@ -35,7 +35,8 @@ export default function ShowcaseSection({ lang }: ShowcaseSectionProps) {
       initial="hidden" 
       whileInView="visible" 
       viewport={{ once: true, margin: '-80px' }}
-      className="py-20 bg-bg-secondary select-none border-t border-border-primary overflow-visible animate-fadeIn"
+      className="py-20 bg-bg-secondary select-none border-t border-border-primary overflow-visible animate-fadeIn scroll-mt-24"
+      id="products"
     >
       <div className="max-w-[1280px] mx-auto px-6 sm:px-8 overflow-visible">
         <motion.div variants={fadeUp} className="text-center max-w-2xl mx-auto mb-10">
