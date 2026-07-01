@@ -1,0 +1,419 @@
+"use client";
+
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { 
+  ShieldCheck, 
+  Download, 
+  Smartphone, 
+  QrCode, 
+  Info, 
+  CheckCircle2, 
+  ArrowRight,
+  RefreshCw,
+  KeyRound,
+  Check
+} from 'lucide-react';
+
+interface TwoFactorAuthViewProps {
+  lang: 'VN' | 'EN';
+  theme?: 'light' | 'dark';
+}
+
+export default function TwoFactorAuthView({ lang = 'VN', theme = 'light' }: TwoFactorAuthViewProps) {
+  const [step, setStep] = useState<1 | 2 | 3>(1); // 1: QR & Install, 2: Enter Code, 3: Success
+  const [totpCode, setTotpCode] = useState<string[]>(['', '', '', '', '', '']);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const t = {
+    VN: {
+      title: "Xác thực 2 lớp (2FA)",
+      desc: "Tăng cường bảo mật cho tài khoản của bạn bằng xác thực 2 lớp.",
+      step1: "Cài đặt ứng dụng",
+      step2: "Quét mã QR",
+      step3: "Xác minh & Kích hoạt",
+      stepIntro: "Bước 1: Cài đặt ứng dụng Authenticator",
+      stepIntroDesc: "Tải xuống và cài đặt một trong các ứng dụng xác thực TOTP bên dưới.",
+      stepQr: "Bước 2: Quét mã QR",
+      stepQrDesc: "Mở ứng dụng và quét mã QR bên dưới để thêm tài khoản FDASmart.",
+      totpNotice: "TOTP (Time-based One-Time Password) là một phương thức xác thực an toàn dựa trên thời gian thực.",
+      cannotScan: "Không quét được mã?",
+      continue: "Tiếp tục",
+      enterCodeTitle: "Nhập mã xác thực",
+      enterCodeDesc: "Vui lòng nhập mã 6 chữ số từ ứng dụng Authenticator của bạn để hoàn tất.",
+      verifyBtn: "Xác minh & Kích hoạt",
+      errorInvalid: "Mã xác thực không đúng. Thử lại với mã '123456'.",
+      successTitle: "Đã kích hoạt 2FA thành công!",
+      successDesc: "Tài khoản của bạn hiện đã được bảo vệ tối đa với lớp xác thực 2FA thời gian thực.",
+      backBtn: "Quay lại"
+    },
+    EN: {
+      title: "2-Factor Authentication (2FA)",
+      desc: "Strengthen your account security by activating two-factor authentication.",
+      step1: "Install App",
+      step2: "Scan QR Code",
+      step3: "Verify & Activate",
+      stepIntro: "Step 1: Install Authenticator App",
+      stepIntroDesc: "Download and install one of the supported TOTP authenticator apps below.",
+      stepQr: "Step 2: Scan QR Code",
+      stepQrDesc: "Open your app and scan the QR code below to bind FDASmart account.",
+      totpNotice: "TOTP (Time-based One-Time Password) is a secure, time-based dynamic verification protocol.",
+      cannotScan: "Cannot scan the code?",
+      continue: "Continue",
+      enterCodeTitle: "Enter Verification Code",
+      enterCodeDesc: "Please input the 6-digit code shown in your Authenticator app.",
+      verifyBtn: "Verify & Enable",
+      errorInvalid: "Incorrect TOTP code. Try using '123456'.",
+      successTitle: "2FA Enabled Successfully!",
+      successDesc: "Your FDASmart account is now cryptographically fortified with real-time TOTP.",
+      backBtn: "Back"
+    }
+  }[lang];
+
+  const apps = [
+    {
+      name: "Google Authenticator",
+      platform: "Android / iOS",
+      color: "bg-blue-50 dark:bg-blue-950/20 text-blue-600 border-blue-100 dark:border-blue-900/35",
+      logo: (
+        <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center shadow-sm shrink-0 border border-slate-100">
+          <svg className="w-5 h-5" viewBox="0 0 24 24">
+            <path fill="#EA4335" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+          </svg>
+        </div>
+      )
+    },
+    {
+      name: "Microsoft Authenticator",
+      platform: "Android / iOS",
+      color: "bg-teal-50 dark:bg-teal-950/20 text-teal-600 border-teal-100 dark:border-teal-900/35",
+      logo: (
+        <div className="w-8 h-8 rounded-lg bg-[#00A4EF] flex items-center justify-center shadow-sm shrink-0">
+          <ShieldCheck className="w-5 h-5 text-white" />
+        </div>
+      )
+    },
+    {
+      name: "Authy",
+      platform: "Android / iOS",
+      color: "bg-rose-50 dark:bg-rose-950/20 text-rose-600 border-rose-100 dark:border-rose-900/35",
+      logo: (
+        <div className="w-8 h-8 rounded-lg bg-[#E3120B] flex items-center justify-center shadow-sm shrink-0">
+          <Smartphone className="w-5 h-5 text-white" />
+        </div>
+      )
+    }
+  ];
+
+  const handleInputChange = (value: string, index: number) => {
+    if (isNaN(Number(value))) return;
+    const newCode = [...totpCode];
+    newCode[index] = value;
+    setTotpCode(newCode);
+
+    // Auto-focus next input
+    if (value !== '' && index < 5) {
+      const nextInput = document.getElementById(`totp-${index + 1}`);
+      nextInput?.focus();
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, index: number) => {
+    if (e.key === 'Backspace' && totpCode[index] === '' && index > 0) {
+      const prevInput = document.getElementById(`totp-${index - 1}`);
+      prevInput?.focus();
+    }
+  };
+
+  const verifyCode = () => {
+    const fullCode = totpCode.join('');
+    if (fullCode === '123456') {
+      setErrorMsg('');
+      setStep(3);
+    } else {
+      setErrorMsg(t.errorInvalid);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* ---------------- TITLE HEADER ---------------- */}
+      <div className="text-left flex items-start sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl sm:text-3xl font-black font-heading text-slate-900 dark:text-white tracking-tight">
+              {t.title}
+            </h1>
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+          </div>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-1">
+            {t.desc}
+          </p>
+        </div>
+      </div>
+
+      {/* ---------------- STEP TIMELINE STATUS BAR ---------------- */}
+      <div className="bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 p-4 rounded-2xl flex items-center justify-between max-w-3xl mx-auto shadow-[0_2px_12px_rgba(0,0,0,0.01)]">
+        {/* Step 1 indicator */}
+        <div className="flex items-center gap-2">
+          <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black ${
+            step >= 1 ? 'bg-brand-cobalt text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
+          }`}>1</span>
+          <span className={`text-[11px] font-black hidden sm:inline ${
+            step >= 1 ? 'text-slate-800 dark:text-slate-200' : 'text-slate-400'
+          }`}>{t.step1}</span>
+        </div>
+
+        <div className="flex-1 h-0.5 mx-4 bg-slate-100 dark:bg-slate-800 relative">
+          <div className={`absolute top-0 left-0 h-full bg-brand-cobalt transition-all duration-300 ${
+            step === 1 ? 'w-1/3' : step === 2 ? 'w-2/3' : 'w-full'
+          }`} />
+        </div>
+
+        {/* Step 2 indicator */}
+        <div className="flex items-center gap-2">
+          <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black ${
+            step >= 2 ? 'bg-brand-cobalt text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
+          }`}>2</span>
+          <span className={`text-[11px] font-black hidden sm:inline ${
+            step >= 2 ? 'text-slate-800 dark:text-slate-200' : 'text-slate-400'
+          }`}>{t.step2}</span>
+        </div>
+
+        <div className="flex-1 h-0.5 mx-4 bg-slate-100 dark:bg-slate-800" />
+
+        {/* Step 3 indicator */}
+        <div className="flex items-center gap-2">
+          <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black ${
+            step >= 3 ? 'bg-brand-cobalt text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
+          }`}>3</span>
+          <span className={`text-[11px] font-black hidden sm:inline ${
+            step >= 3 ? 'text-slate-800 dark:text-slate-200' : 'text-slate-400'
+          }`}>{t.step3}</span>
+        </div>
+      </div>
+
+      {/* ---------------- MAIN CONTENT ---------------- */}
+      <AnimatePresence mode="wait">
+        {step === 1 && (
+          <motion.div
+            key="step-setup"
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -15 }}
+            className="grid grid-cols-1 lg:grid-cols-12 gap-6"
+          >
+            {/* Step 1: Apps Download */}
+            <div className="lg:col-span-6 bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800/80 rounded-3xl p-5 sm:p-6 flex flex-col justify-between shadow-[0_2px_12px_rgba(0,0,0,0.01)] text-left">
+              <div>
+                <h3 className="text-sm font-black text-slate-900 dark:text-white font-sans flex items-center gap-2">
+                  <span className="w-1.5 h-3 bg-[#0052FF] rounded-full" />
+                  {t.stepIntro}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-bold mt-1.5 mb-6">
+                  {t.stepIntroDesc}
+                </p>
+
+                {/* App list */}
+                <div className="space-y-3">
+                  {apps.map((app) => (
+                    <div 
+                      key={app.name}
+                      className="p-3.5 rounded-2xl border border-slate-100 dark:border-slate-800/60 bg-slate-50/50 dark:bg-[#161D2E]/40 flex items-center justify-between group hover:border-[#0052FF]/20 dark:hover:border-blue-900/50 transition-all duration-200"
+                    >
+                      <div className="flex items-center gap-3">
+                        {app.logo}
+                        <div className="text-left">
+                          <p className="text-xs font-black text-slate-800 dark:text-slate-100 font-sans">{app.name}</p>
+                          <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 mt-0.5">{app.platform}</p>
+                        </div>
+                      </div>
+                      <button className="p-2 bg-white dark:bg-[#20293A] text-slate-500 dark:text-slate-300 border border-slate-200 dark:border-slate-700/80 rounded-xl group-hover:text-[#0052FF] dark:group-hover:text-blue-400 group-hover:border-[#0052FF]/20 hover:scale-105 active:scale-95 transition-all cursor-pointer">
+                        <Download className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Info notice at bottom of app downloads column */}
+              <div className="p-4 rounded-2xl bg-[#0052FF]/5 dark:bg-blue-950/10 border border-[#0052FF]/10 dark:border-blue-900/30 flex gap-3 text-left mt-8">
+                <Info className="w-4.5 h-4.5 text-[#0052FF] dark:text-blue-400 shrink-0 mt-0.5" />
+                <p className="text-[10.5px] font-bold text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {t.totpNotice}
+                </p>
+              </div>
+            </div>
+
+            {/* Step 2: QR Scan */}
+            <div className="lg:col-span-6 bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800/80 rounded-3xl p-5 sm:p-6 flex flex-col justify-between shadow-[0_2px_12px_rgba(0,0,0,0.01)] text-center">
+              <div>
+                <h3 className="text-sm font-black text-slate-900 dark:text-white font-sans flex items-center justify-center gap-2">
+                  <span className="w-1.5 h-3 bg-[#0052FF] rounded-full" />
+                  {t.stepQr}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-bold mt-1.5 mb-6">
+                  {t.stepQrDesc}
+                </p>
+
+                {/* QR Code Container with nice visual design */}
+                <div className="relative w-48 h-48 mx-auto bg-slate-50 dark:bg-[#161D2E] p-4.5 rounded-2.5xl border border-slate-200 dark:border-slate-800 shadow-inner flex items-center justify-center group">
+                  {/* Subtle decorative target corners */}
+                  <div className="absolute top-3 left-3 w-4 h-4 border-t-2 border-l-2 border-[#0052FF] rounded-tl-md" />
+                  <div className="absolute top-3 right-3 w-4 h-4 border-t-2 border-r-2 border-[#0052FF] rounded-tr-md" />
+                  <div className="absolute bottom-3 left-3 w-4 h-4 border-b-2 border-l-2 border-[#0052FF] rounded-bl-md" />
+                  <div className="absolute bottom-3 right-3 w-4 h-4 border-b-2 border-r-2 border-[#0052FF] rounded-br-md" />
+
+                  {/* QR Core Mock Graphic - rendered cleanly using vectors/SVG */}
+                  <div className="relative w-full h-full flex items-center justify-center bg-white dark:bg-white rounded-xl p-2.5">
+                    <svg className="w-full h-full text-slate-900" viewBox="0 0 100 100" fill="currentColor">
+                      {/* Quiet Zone Markers */}
+                      <rect x="0" y="0" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="8"/>
+                      <rect x="8" y="8" width="12" height="12"/>
+                      
+                      <rect x="72" y="0" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="8"/>
+                      <rect x="80" y="8" width="12" height="12"/>
+                      
+                      <rect x="0" y="72" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="8"/>
+                      <rect x="8" y="80" width="12" height="12"/>
+
+                      {/* Random sharp pixel groups representing key bits */}
+                      <rect x="36" y="4" width="8" height="8"/>
+                      <rect x="48" y="12" width="12" height="8"/>
+                      <rect x="36" y="24" width="8" height="4"/>
+                      <rect x="60" y="24" width="8" height="8"/>
+
+                      <rect x="4" y="36" width="8" height="12"/>
+                      <rect x="16" y="48" width="16" height="8"/>
+                      <rect x="4" y="60" width="12" height="8"/>
+
+                      <rect x="36" y="36" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="4"/>
+                      <rect x="48" y="48" width="4" height="4"/>
+
+                      <rect x="72" y="36" width="12" height="8"/>
+                      <rect x="88" y="48" width="8" height="12"/>
+                      <rect x="76" y="60" width="12" height="8"/>
+
+                      <rect x="36" y="76" width="16" height="12"/>
+                      <rect x="56" y="84" width="12" height="8"/>
+                      <rect x="76" y="76" width="16" height="16"/>
+                    </svg>
+                    
+                    {/* FDASmart center key badge embedded beautifully */}
+                    <div className="absolute w-10 h-10 rounded-xl bg-brand-cobalt flex items-center justify-center text-white shadow-md border-2 border-white">
+                      <ShieldCheck className="w-5 h-5" />
+                    </div>
+                  </div>
+                </div>
+
+                <button className="text-[11px] font-black text-[#0052FF] dark:text-blue-400 hover:underline mt-4 cursor-pointer block mx-auto">
+                  {t.cannotScan}
+                </button>
+              </div>
+
+              {/* Tiếp tục button */}
+              <button 
+                onClick={() => setStep(2)}
+                className="w-full mt-8 py-3 bg-brand-cobalt hover:bg-[#0042D0] text-white font-black rounded-2xl text-xs tracking-wider transition-all shadow-md shadow-[#0052FF]/15 cursor-pointer flex items-center justify-center gap-2"
+              >
+                <span>{t.continue}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </motion.div>
+        )}
+
+        {step === 2 && (
+          <motion.div
+            key="step-enter-code"
+            initial={{ opacity: 0, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.98 }}
+            className="max-w-md mx-auto bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-md text-center"
+          >
+            <div className="w-12 h-12 rounded-2xl bg-brand-cobalt/10 text-brand-cobalt flex items-center justify-center mx-auto mb-4">
+              <KeyRound className="w-6 h-6" />
+            </div>
+
+            <h3 className="text-base font-black text-slate-900 dark:text-white font-sans">
+              {t.enterCodeTitle}
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 font-bold mt-1">
+              {t.enterCodeDesc}
+            </p>
+
+            {/* Code Inputs Group */}
+            <div className="flex items-center justify-center gap-2.5 my-6">
+              {totpCode.map((digit, idx) => (
+                <input
+                  key={idx}
+                  id={`totp-${idx}`}
+                  type="text"
+                  maxLength={1}
+                  value={digit}
+                  onChange={(e) => handleInputChange(e.target.value, idx)}
+                  onKeyDown={(e) => handleKeyDown(e, idx)}
+                  className="w-11 h-13 text-center text-lg font-black font-heading rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#1C2534] text-slate-900 dark:text-white outline-none focus:border-[#0052FF] focus:bg-white dark:focus:bg-[#121824] transition-all"
+                />
+              ))}
+            </div>
+
+            {/* Error Message */}
+            {errorMsg && (
+              <p className="text-[11px] font-bold text-rose-500 mb-4 bg-rose-50 dark:bg-rose-950/20 py-1.5 px-3 rounded-lg border border-rose-100 dark:border-rose-900/30">
+                {errorMsg}
+              </p>
+            )}
+
+            {/* Action buttons */}
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => setStep(1)}
+                className="flex-1 py-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-black rounded-xl transition-all cursor-pointer"
+              >
+                {t.backBtn}
+              </button>
+              <button
+                onClick={verifyCode}
+                className="flex-[2] py-3 bg-brand-cobalt hover:bg-[#0042D0] text-white text-xs font-black rounded-xl transition-all shadow-md shadow-[#0052FF]/10 cursor-pointer"
+              >
+                {t.verifyBtn}
+              </button>
+            </div>
+          </motion.div>
+        )}
+
+        {step === 3 && (
+          <motion.div
+            key="step-success"
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            className="max-w-md mx-auto bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 rounded-3xl p-8 shadow-md text-center"
+          >
+            <div className="w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto mb-4.5 scale-110">
+              <Check className="w-8 h-8 stroke-[3]" />
+            </div>
+
+            <h3 className="text-lg font-black text-slate-900 dark:text-white font-sans">
+              {t.successTitle}
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 font-bold leading-relaxed mt-2.5">
+              {t.successDesc}
+            </p>
+
+            <button
+              onClick={() => {
+                setTotpCode(['', '', '', '', '', '']);
+                setStep(1);
+              }}
+              className="w-full mt-8 py-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-black rounded-xl transition-all cursor-pointer"
+            >
+              Reset Setup
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

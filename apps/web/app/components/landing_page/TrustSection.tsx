@@ -51,7 +51,8 @@ export default function TrustSection({ lang }: TrustSectionProps) {
       initial="hidden" 
       whileInView="visible" 
       viewport={{ once: true, margin: '-80px' }}
-      className="bg-[#0A2540] text-white py-14 border-t border-white/5 select-none text-left"
+      className="bg-[#0A2540] text-white py-14 border-t border-white/5 select-none text-left scroll-mt-24"
+      id="escrow"
     >
       <div className="max-w-[1280px] mx-auto px-6 sm:px-8">
         <motion.div variants={fadeUp} className="text-center mb-10">

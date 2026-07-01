@@ -47,7 +47,7 @@ export default function HeroSection({ lang }: HeroSectionProps) {
   }, []);
 
   return (
-    <main className="relative w-full min-h-[calc(100vh-120px)] flex flex-col justify-center overflow-hidden z-10">
+    <main id="aimatching" className="relative w-full min-h-[calc(100vh-120px)] flex flex-col justify-center overflow-hidden z-10 scroll-mt-24">
       <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none -z-10 bg-bg-primary transition-colors duration-300">
         {mounted && (
           <video
