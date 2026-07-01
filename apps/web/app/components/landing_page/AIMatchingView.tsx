@@ -3,18 +3,13 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
-  Sparkles, 
-  Search, 
-  SlidersHorizontal, 
-  CheckCircle2, 
-  ArrowRight, 
+  Sparkles,  
+  CheckCircle2,  
   Brain, 
   Clock, 
   Check, 
   Star,
   RefreshCw,
-  Send,
-  Bookmark
 } from 'lucide-react';
 
 interface AIMatchingViewProps {

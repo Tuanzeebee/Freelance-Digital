@@ -19,13 +19,13 @@ import {
 interface FreelancerApplyJobViewProps {
   lang: 'VN' | 'EN';
   jobData?: {
-    id: number;
+    id?: number;
     title: string;
-    desc: string;
-    skills: string[];
+    desc?: string;
+    skills?: string[];
     budget: string;
-    duration: string;
-    clientName: string;
+    duration?: string;
+    clientName?: string;
   };
   onBack: () => void;
   onSubmitSuccess: () => void;

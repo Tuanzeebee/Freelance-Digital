@@ -13,60 +13,48 @@ import ClientPostJobView from './ClientPostJobView';
 import ClientAIMatchingView from './ClientAIMatchingView';
 import FreelancerJobListView from './FreelancerJobListView';
 import FreelancerApplyJobView from './FreelancerApplyJobView';
-import { 
-  LayoutGrid, 
+import ClientManageJobs from './ClientManageJobs';
+import ClientAISuggest from './ClientAISuggest';
+import FreelancerRecommendations from './FreelancerRecommendations';
+import ClientCloseJob from './ClientCloseJob';
+
+// Asset Hub NFT Marketplace views
+import UploadAssetView from './UploadAssetView';
+import AssetMarketplaceView, { Asset } from './AssetMarketplaceView';
+import AssetDetailsView from './AssetDetailsView';
+import AssetSearchView from './AssetSearchView';
+
+// Image Mockup Screens
+import AssetUpdateView from './AssetUpdateView';
+import AssetUnlistView from './AssetUnlistView';
+import AssetPreviewWatermarkView from './AssetPreviewWatermarkView';
+import VerifyNFTOwnershipView from './VerifyNFTOwnershipView';
+import AssetAnalyticsView from './AssetAnalyticsView';
+import AssetDuplicateForkView from './AssetDuplicateForkView';
+import ForgotPasswordView from './ForgotPasswordView';
+import MultiWalletView from './MultiWalletView';
+
+import {  
   FolderGit, 
   MessageSquare, 
   Wallet, 
   Award, 
-  ShoppingBag, 
-  Heart, 
+  ShoppingBag,  
   Settings, 
   ChevronDown, 
   TrendingUp, 
-  Plus, 
-  Minus, 
-  ArrowRightLeft, 
-  ArrowUpRight, 
-  ArrowDownLeft, 
-  Search, 
-  Filter, 
-  MoreVertical, 
   Eye, 
-  CheckCircle, 
   Clock, 
-  HelpCircle, 
-  ArrowLeft, 
-  Check, 
-  Send, 
-  Paperclip, 
-  Smile, 
-  Phone, 
-  Video, 
-  Info, 
-  ThumbsUp, 
-  Copy, 
-  ExternalLink,
   ShieldCheck,
   Zap,
-  Globe,
-  Share2,
   User,
   PlusCircle,
-  Cpu,
   Brain,
   List,
   FileCheck,
-  UserCheck,
-  Briefcase,
-  Star
+  Star,
+  Trash2
 } from 'lucide-react';
-
-interface DashboardViewProps {
-  lang: 'VN' | 'EN';
-  onBack?: () => void;
-  theme: 'light' | 'dark';
-}
 
 interface ProjectData {
   title: string;
@@ -76,17 +64,31 @@ interface ProjectData {
   skills: string[];
 }
 
-interface JobData {
-  id: number;
+interface ApplyJobData {
+  id?: number;
   title: string;
-  desc: string;
-  skills: string[];
+  desc?: string;
+  skills?: string[];
   budget: string;
-  duration: string;
-  clientName: string;
+  duration?: string;
+  clientName?: string;
   category?: string;
-  featured?: boolean;
-  iconBg?: string;
+}
+
+interface CloseJobData {
+  id: string;
+  title: string;
+  category: string;
+  postedDate: string;
+  deadline: string;
+  budget: string;
+  applicants: number;
+}
+
+interface DashboardViewProps {
+  lang: 'VN' | 'EN';
+  onBack?: () => void;
+  theme: 'light' | 'dark';
 }
 
 export default function DashboardView({ lang, onBack, theme }: DashboardViewProps) {
@@ -99,7 +101,11 @@ export default function DashboardView({ lang, onBack, theme }: DashboardViewProp
   // Dynamic project creation details
   const [createdProjectData, setCreatedProjectData] = useState<ProjectData | null>(null);
   // Selected job for apply proposal
-  const [selectedJobData, setSelectedJobData] = useState<JobData | null>(null);
+  const [selectedJobData, setSelectedJobData] = useState<ApplyJobData | null>(null);
+  // Selected job to close/delete
+  const [selectedCloseJob, setSelectedCloseJob] = useState<CloseJobData | null>(null);
+  // AI suggest pricing job title
+  const [aiSuggestJobTitle, setAiSuggestJobTitle] = useState<string>("Thiết kế Landing Page SaaS");
 
   // Projects sub-tabs state (to show both bottom panels from mockup)
   const [projectSubTab, setProjectSubTab] = useState<'in-progress' | 'completed'>('in-progress');
@@ -112,6 +118,129 @@ export default function DashboardView({ lang, onBack, theme }: DashboardViewProp
     { id: 2, sender: 'me', text: lang === 'VN' ? 'Chào Huy, mình vừa cập nhật phiên bản mới theo yêu cầu nhé.' : 'Hi Huy, I have just updated the new version as requested.', time: '10:29 AM', read: true },
     { id: 3, sender: 'huy', text: lang === 'VN' ? 'Tuyệt vời! Đúng những gì mình cần. Cảm ơn bạn!' : 'Excellent! Exactly what I need. Thank you!', time: '10:30 AM', liked: true }
   ]);
+
+  // Asset Hub / NFT Marketplace State Registry
+  const [marketAssets, setMarketAssets] = useState<Asset[]>([
+    {
+      id: 'defi-dashboard',
+      title: 'DeFi Dashboard dApp',
+      description: 'DeFi Dashboard dApp được xây dựng với React, TailwindCSS và Web3.js theo quy trình tối ưu, mang lại giao diện mượt mà để quản lý danh mục đầu tư tài sản số real-time.',
+      category: 'Code',
+      price: 1.25,
+      tags: ['DeFi', 'React', 'Web3', 'Dashboard'],
+      type: 'code',
+      author: '0x7A3...8F2c',
+      authorAddress: '0x7A3...8F2c',
+      likes: 128,
+      views: 512,
+      isVerified: true
+    },
+    {
+      id: 'lofi-beat',
+      title: 'Lo-Fi Chill Beat #32',
+      description: 'Beat nhạc lofi thư giãn thích hợp cho các video giới thiệu, lập trình, hoặc nhạc nền website/dApp.',
+      category: 'Music / Audio',
+      price: 0.45,
+      tags: ['Music', 'Lo-Fi', 'Audio', 'Chill'],
+      type: 'music',
+      author: 'BeatMaker.vn',
+      authorAddress: 'BeatMaker.vn',
+      likes: 96,
+      views: 240,
+      isVerified: true,
+      musicDuration: '02:45',
+      isPlayable: true
+    },
+    {
+      id: 'finance-kit',
+      title: 'Finance Mobile UI Kit',
+      description: 'Bộ giao diện di động cho ứng dụng tài chính cá nhân và crypto, thiết kế chi tiết trên Figma.',
+      category: 'Design',
+      price: 0.85,
+      tags: ['Design', 'Figma', 'UI Kit', 'Finance'],
+      type: 'design',
+      author: 'UIDesignPro',
+      authorAddress: 'UIDesignPro',
+      likes: 73,
+      views: 189,
+      isVerified: true
+    },
+    {
+      id: 'scifi-robot',
+      title: 'Sci-Fi Robot Model',
+      description: 'Mô hình robot viễn tưởng chi tiết cao, tối ưu hóa cho các dự án game Unity/Unreal Engine.',
+      category: '3D / Video',
+      price: 1.60,
+      tags: ['3D', 'Sci-Fi', 'Robot', 'Model'],
+      type: 'video',
+      author: '3DWizard',
+      authorAddress: '3DWizard',
+      likes: 55,
+      views: 122,
+      isVerified: true
+    },
+    {
+      id: 'cinematic-orchestra',
+      title: 'Cinematic Orchestra',
+      description: 'Bản hòa tấu thính phòng hoành tráng phù hợp cho các tựa game RPG hoặc video giới thiệu dự án blockchain.',
+      category: 'Music / Audio',
+      price: 0.50,
+      tags: ['Music', 'Orchestra', 'Cinematic'],
+      type: 'music',
+      author: 'OrchestraMaster',
+      authorAddress: 'OrchestraMaster',
+      likes: 42,
+      views: 98,
+      isVerified: true,
+      musicDuration: '03:15',
+      isPlayable: true
+    },
+    {
+      id: 'nft-mint-contract',
+      title: 'NFT Minting Smart Contract',
+      description: 'Hợp đồng thông minh Solidity chuẩn ERC-721A tối ưu hóa gas, hỗ trợ whitelist và reveal.',
+      category: 'Code',
+      price: 0.20,
+      tags: ['Code', 'Solidity', 'NFT', 'ERC-721A'],
+      type: 'code',
+      author: 'SolidityCoder',
+      authorAddress: 'SolidityCoder',
+      likes: 115,
+      views: 310,
+      isVerified: true
+    },
+    {
+      id: 'landing-template',
+      title: 'Landing Page Template',
+      description: 'Mẫu trang đích giới thiệu sản phẩm SaaS hiện đại, tối ưu SEO và responsive hoàn hảo.',
+      category: 'Design',
+      price: 0.35,
+      tags: ['Design', 'Landing', 'HTML', 'Tailwind'],
+      type: 'design',
+      author: 'SaaSLab',
+      authorAddress: 'SaaSLab',
+      likes: 64,
+      views: 145,
+      isVerified: true
+    },
+    {
+      id: 'business-plan',
+      title: 'Business Plan Template',
+      description: 'Mẫu kế hoạch kinh doanh và gọi vốn chi tiết dành cho các startup công nghệ Web3.',
+      category: 'Document',
+      price: 0.15,
+      tags: ['Document', 'Business', 'Startup', 'Pitch'],
+      type: 'document',
+      author: 'BizPlanner',
+      authorAddress: 'BizPlanner',
+      likes: 29,
+      views: 85,
+      isVerified: true
+    }
+  ]);
+
+  const [selectedAssetId, setSelectedAssetId] = useState<string>('defi-dashboard');
+  const [assetSearchQuery, setAssetSearchQuery] = useState<string>('');
 
   const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();
@@ -355,7 +484,10 @@ export default function DashboardView({ lang, onBack, theme }: DashboardViewProp
         <nav className="flex-1 px-4 py-4 space-y-1">
           {/* CLIENT SIDEBAR ITEMS */}
           {userRole === 'client' && [
-            { id: 'post-job', label: lang === 'VN' ? "Đăng Job" : "Post Job", icon: PlusCircle },
+            { id: 'post-job', label: lang === 'VN' ? "Đăng Job mới" : "Post Job", icon: PlusCircle },
+            { id: 'manage-jobs', label: lang === 'VN' ? "Quản lý Job" : "Manage Jobs", icon: List },
+            { id: 'ai-suggest', label: lang === 'VN' ? "AI Suggest giá" : "AI Price Suggest", icon: Brain },
+            { id: 'close-job', label: lang === 'VN' ? "Đóng / Xóa Job" : "Close / Delete Job", icon: Trash2 },
             { id: 'ai-matching', label: lang === 'VN' ? "AI Matching Engine" : "AI Match Engine", icon: Brain },
             { id: 'projects', label: lang === 'VN' ? "Dự án của tôi" : "My Projects", icon: FolderGit },
             { id: 'messages', label: lang === 'VN' ? "Tin nhắn" : "Messages", icon: MessageSquare, badge: "2" },
@@ -394,6 +526,7 @@ export default function DashboardView({ lang, onBack, theme }: DashboardViewProp
 
           {/* FREELANCER SIDEBAR ITEMS */}
           {userRole === 'freelancer' && [
+            { id: 'job-recommendations', label: lang === 'VN' ? "Job Recommendations" : "Job Recommend", icon: Star },
             { id: 'job-list', label: lang === 'VN' ? "Danh sách Job" : "Job Board", icon: List },
             { id: 'projects', label: lang === 'VN' ? "Dự án của tôi" : "My Projects", icon: FolderGit },
             { id: 'messages', label: lang === 'VN' ? "Tin nhắn" : "Messages", icon: MessageSquare, badge: "2" },
@@ -431,13 +564,78 @@ export default function DashboardView({ lang, onBack, theme }: DashboardViewProp
               </button>
             );
           })}
+
+          {/* SHARED NFT ASSET HUB SECTION CATEGORY */}
+          <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800/60">
+            <p className="px-4 text-[9px] font-black tracking-widest text-text-muted uppercase mb-2">
+              {lang === 'VN' ? "CHỢ NFT ASSETS" : "NFT ASSET PORTAL"}
+            </p>
+            {[
+              { id: 'asset-marketplace', label: lang === 'VN' ? "Marketplace (Danh sách)" : "Asset Marketplace", icon: ShoppingBag },
+              { id: 'asset-update', label: lang === 'VN' ? "Cập nhật Asset (Freelancer)" : "Update Asset (Freelancer)", icon: FileCheck },
+              { id: 'asset-unlist', label: lang === 'VN' ? "Hủy niêm yết Asset (Freelancer)" : "Unlist Asset (Freelancer)", icon: Trash2 },
+              { id: 'asset-preview-watermark', label: lang === 'VN' ? "Preview Asset (Watermark)" : "Preview Asset (Watermark)", icon: Eye },
+              { id: 'asset-verify-ownership', label: lang === 'VN' ? "Verify NFT Ownership" : "Verify NFT Ownership", icon: ShieldCheck },
+              { id: 'asset-analytics', label: lang === 'VN' ? "Asset Analytics (Freelancer)" : "Asset Analytics (Freelancer)", icon: TrendingUp },
+              { id: 'asset-duplicate-fork', label: lang === 'VN' ? "Duplicate/Fork Asset (v2)" : "Duplicate/Fork Asset (v2)", icon: PlusCircle },
+              { id: 'forgot-password', label: lang === 'VN' ? "Quên mật khẩu" : "Forgot Password", icon: Clock },
+              { id: 'multi-wallet', label: lang === 'VN' ? "Kết nối thêm ví (Multi-wallet)" : "Multi-wallet Connection", icon: Wallet }
+            ].map((item) => {
+              const isActive = activeSidebar === item.id;
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => {
+                    setActiveSidebar(item.id);
+                  }}
+                  className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-xs font-black transition-all duration-200 cursor-pointer ${
+                    isActive 
+                      ? 'bg-brand-cobalt text-white shadow-sm' 
+                      : 'text-text-muted hover:text-text-primary hover:bg-bg-secondary/60'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <Icon className={`w-4 h-4 transition-colors ${isActive ? 'text-white' : 'text-text-muted'}`} />
+                    <span>{item.label}</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </nav>
 
         {/* User profile section matching mockup at the bottom of sidebar */}
         <div className="p-4 border-t border-border-primary/40">
           <div className="flex items-center justify-between p-2 rounded-xl bg-bg-secondary/40 border border-border-primary/20 text-left">
             <div className="flex items-center gap-2.5">
-              {userRole === 'client' ? (
+              {['asset-preview-watermark', 'asset-verify-ownership'].includes(activeSidebar) ? (
+                <>
+                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-slate-400 to-slate-600 text-white font-black text-xs flex items-center justify-center shrink-0 border border-white/10">
+                    K
+                  </div>
+                  <div className="text-left">
+                    <p className="text-xs font-black text-text-primary leading-tight font-heading">
+                      {lang === 'VN' ? "Khách" : "Guest"}
+                    </p>
+                    <p className="text-[9px] font-bold text-text-muted">
+                      {lang === 'VN' ? "Khách vãng lai" : "Guest / Client"}
+                    </p>
+                  </div>
+                </>
+              ) : ['asset-update', 'asset-unlist', 'asset-upload', 'portfolio', 'profile'].includes(activeSidebar) || userRole === 'freelancer' ? (
+                <>
+                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-teal-500 to-emerald-500 text-white font-black text-xs flex items-center justify-center shrink-0 border border-white/10">
+                    MA
+                  </div>
+                  <div className="text-left">
+                    <p className="text-xs font-black text-text-primary leading-tight font-heading">Nguyễn Minh Anh</p>
+                    <p className="text-[9px] font-bold text-text-muted">
+                      {lang === 'VN' ? "Freelancer" : "Freelancer"}
+                    </p>
+                  </div>
+                </>
+              ) : (
                 <>
                   <div className="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-500 to-blue-500 text-white font-black text-xs flex items-center justify-center shrink-0 border border-white/10">
                     TH
@@ -445,16 +643,6 @@ export default function DashboardView({ lang, onBack, theme }: DashboardViewProp
                   <div className="text-left">
                     <p className="text-xs font-black text-text-primary leading-tight font-heading">Trần Quang Huy</p>
                     <p className="text-[9px] font-bold text-text-muted">Client / Recruiter</p>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-teal-500 to-emerald-500 text-white font-black text-xs flex items-center justify-center shrink-0 border border-white/10">
-                    MA
-                  </div>
-                  <div className="text-left">
-                    <p className="text-xs font-black text-text-primary leading-tight font-heading">Nguyễn Minh Anh</p>
-                    <p className="text-[9px] font-bold text-text-muted">Freelancer / Designer</p>
                   </div>
                 </>
               )}
@@ -528,9 +716,98 @@ export default function DashboardView({ lang, onBack, theme }: DashboardViewProp
                   lang={lang} 
                   theme={theme} 
                   onContinueToMatching={(projectData) => {
-                    setCreatedProjectData(projectData ?? null);
-                    setActiveSidebar('ai-matching');
+                    setCreatedProjectData(projectData || null);
+                    if (projectData?.title) {
+                      setAiSuggestJobTitle(projectData.title);
+                    }
+                    setActiveSidebar('ai-suggest');
                   }}
+                />
+              </motion.div>
+            )}
+
+            {/* SCREEN 1B: MANAGE JOBS VIEW (CLIENT) */}
+            {activeSidebar === 'manage-jobs' && (
+              <motion.div
+                key="manage-jobs-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35, ease: "easeInOut" }}
+              >
+                <ClientManageJobs 
+                  lang={lang} 
+                  theme={theme} 
+                  onNavigateToPostJob={() => setActiveSidebar('post-job')}
+                  onNavigateToCloseJob={(job) => {
+                    setSelectedCloseJob(job);
+                    setActiveSidebar('close-job');
+                  }}
+                  onNavigateToAISuggest={(jobTitle) => {
+                    setAiSuggestJobTitle(jobTitle);
+                    setActiveSidebar('ai-suggest');
+                  }}
+                />
+              </motion.div>
+            )}
+
+            {/* SCREEN 1C: AI SUGGEST PRICE VIEW (CLIENT) */}
+            {activeSidebar === 'ai-suggest' && (
+              <motion.div
+                key="ai-suggest-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35, ease: "easeInOut" }}
+              >
+                <ClientAISuggest 
+                  lang={lang} 
+                  theme={theme} 
+                  jobTitle={aiSuggestJobTitle}
+                  onBack={() => setActiveSidebar('manage-jobs')}
+                  onNext={() => setActiveSidebar('ai-matching')}
+                />
+              </motion.div>
+            )}
+
+            {/* SCREEN 1D: CLOSE/DELETE JOB VIEW (CLIENT) */}
+            {activeSidebar === 'close-job' && (
+              <motion.div
+                key="close-job-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35, ease: "easeInOut" }}
+              >
+                <ClientCloseJob 
+                  lang={lang} 
+                  theme={theme} 
+                  selectedJob={selectedCloseJob || undefined}
+                  onBack={() => setActiveSidebar('manage-jobs')}
+                  onConfirmSuccess={(actionType, reason) => {
+                    setActiveSidebar('manage-jobs');
+                  }}
+                />
+              </motion.div>
+            )}
+
+            {/* SCREEN 1E: JOB RECOMMENDATIONS VIEW (FREELANCER) */}
+            {activeSidebar === 'job-recommendations' && (
+              <motion.div
+                key="job-recommendations-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35, ease: "easeInOut" }}
+              >
+                <FreelancerRecommendations 
+                  lang={lang} 
+                  theme={theme} 
+                  onSelectJob={(jobTitle, budget) => {
+                    setSelectedJobData({ title: jobTitle, budget: budget, category: 'Web Design / UI/UX', skills: ['UI/UX Design', 'Figma'] });
+                    setActiveSidebar('apply-job');
+                  }}
+                  onViewAllJobs={() => setActiveSidebar('job-list')}
                 />
               </motion.div>
             )}
@@ -547,7 +824,7 @@ export default function DashboardView({ lang, onBack, theme }: DashboardViewProp
                 <ClientAIMatchingView 
                   lang={lang} 
                   theme={theme} 
-                  projectData={createdProjectData ?? undefined}
+                  projectData={createdProjectData || undefined}
                   onEditJob={() => setActiveSidebar('post-job')}
                 />
               </motion.div>
@@ -585,8 +862,10 @@ export default function DashboardView({ lang, onBack, theme }: DashboardViewProp
                 <FreelancerApplyJobView 
                   lang={lang} 
                   theme={theme}
-                  jobData={selectedJobData ?? undefined}
-                  onBack={() => setActiveSidebar('job-list')}
+                  jobData={selectedJobData || undefined}
+                  onBack={() => {
+                    setActiveSidebar('job-list');
+                  }}
                   onSubmitSuccess={() => {
                     setActiveSidebar('job-list');
                   }}
@@ -736,8 +1015,248 @@ export default function DashboardView({ lang, onBack, theme }: DashboardViewProp
               </motion.div>
             )}
 
+            {/* ASSET MARKETPLACE VIEW */}
+            {activeSidebar === 'asset-marketplace' && (
+              <motion.div
+                key="asset-marketplace-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35 }}
+              >
+                <AssetMarketplaceView 
+                  lang={lang} 
+                  theme={theme} 
+                  assets={marketAssets}
+                  onSelectAsset={(id) => {
+                    setSelectedAssetId(id);
+                    setActiveSidebar('asset-details');
+                  }}
+                  onNavigateToSearch={(q) => {
+                    setAssetSearchQuery(q);
+                    setActiveSidebar('asset-search');
+                  }}
+                  onNavigateToUpload={() => {
+                    setActiveSidebar('asset-upload');
+                  }}
+                />
+              </motion.div>
+            )}
+
+            {/* ASSET UPLOAD VIEW */}
+            {activeSidebar === 'asset-upload' && (
+              <motion.div
+                key="asset-upload-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35 }}
+              >
+                <UploadAssetView 
+                  lang={lang} 
+                  theme={theme} 
+                  onNavigateToMarketplace={() => setActiveSidebar('asset-marketplace')}
+                  onAddAsset={(newAsset) => {
+                    setMarketAssets([newAsset, ...marketAssets]);
+                  }}
+                />
+              </motion.div>
+            )}
+
+            {/* ASSET DETAILS VIEW */}
+            {activeSidebar === 'asset-details' && (
+              <motion.div
+                key="asset-details-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35 }}
+              >
+                {(() => {
+                  const targetAsset = marketAssets.find(a => a.id === selectedAssetId) || marketAssets[0];
+                  return (
+                    <AssetDetailsView 
+                      lang={lang} 
+                      theme={theme} 
+                      asset={targetAsset}
+                      onBack={() => setActiveSidebar('asset-marketplace')}
+                      onPurchaseSuccess={(item) => {
+                        // simulate buy action
+                        setMarketAssets(marketAssets.map(a => a.id === item.id ? { ...a, likes: a.likes + 1 } : a));
+                      }}
+                    />
+                  );
+                })()}
+              </motion.div>
+            )}
+
+            {/* ASSET SEARCH VIEW */}
+            {activeSidebar === 'asset-search' && (
+              <motion.div
+                key="asset-search-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35 }}
+              >
+                <AssetSearchView 
+                  lang={lang} 
+                  theme={theme} 
+                  initialQuery={assetSearchQuery}
+                  assets={marketAssets}
+                  onSelectAsset={(id) => {
+                    setSelectedAssetId(id);
+                    setActiveSidebar('asset-details');
+                  }}
+                />
+              </motion.div>
+            )}
+
+            {/* ASSET UPDATE VIEW */}
+            {activeSidebar === 'asset-update' && (
+              <motion.div
+                key="asset-update-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35 }}
+              >
+                <AssetUpdateView 
+                  lang={lang} 
+                  theme={theme} 
+                  onBack={() => setActiveSidebar('asset-marketplace')}
+                />
+              </motion.div>
+            )}
+
+            {/* ASSET UNLIST VIEW */}
+            {activeSidebar === 'asset-unlist' && (
+              <motion.div
+                key="asset-unlist-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35 }}
+              >
+                <AssetUnlistView 
+                  lang={lang} 
+                  theme={theme} 
+                  onBack={() => setActiveSidebar('asset-marketplace')}
+                  onUnlistSuccess={() => setActiveSidebar('asset-marketplace')}
+                />
+              </motion.div>
+            )}
+
+            {/* ASSET PREVIEW WATERMARK VIEW */}
+            {activeSidebar === 'asset-preview-watermark' && (
+              <motion.div
+                key="asset-preview-watermark-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35 }}
+              >
+                <AssetPreviewWatermarkView 
+                  lang={lang} 
+                  theme={theme} 
+                  onBack={() => setActiveSidebar('asset-marketplace')}
+                  onPurchaseSuccess={(item) => {
+                    // Purchase simulates fine
+                  }}
+                />
+              </motion.div>
+            )}
+
+            {/* VERIFY NFT OWNERSHIP VIEW */}
+            {activeSidebar === 'asset-verify-ownership' && (
+              <motion.div
+                key="asset-verify-ownership-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35 }}
+              >
+                <VerifyNFTOwnershipView 
+                  lang={lang} 
+                  theme={theme} 
+                  onBack={() => setActiveSidebar('asset-marketplace')}
+                />
+              </motion.div>
+            )}
+
+            {/* ASSET ANALYTICS VIEW */}
+            {activeSidebar === 'asset-analytics' && (
+              <motion.div
+                key="asset-analytics-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35 }}
+              >
+                <AssetAnalyticsView 
+                  lang={lang} 
+                  theme={theme} 
+                  onBack={() => setActiveSidebar('asset-marketplace')}
+                />
+              </motion.div>
+            )}
+
+            {/* DUPLICATE/FORK ASSET VIEW */}
+            {activeSidebar === 'asset-duplicate-fork' && (
+              <motion.div
+                key="asset-duplicate-fork-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35 }}
+              >
+                <AssetDuplicateForkView 
+                  lang={lang} 
+                  theme={theme} 
+                  onBack={() => setActiveSidebar('asset-marketplace')}
+                  onForkSuccess={(newItem) => {
+                    setActiveSidebar('asset-marketplace');
+                  }}
+                />
+              </motion.div>
+            )}
+
+            {/* FORGOT PASSWORD VIEW */}
+            {activeSidebar === 'forgot-password' && (
+              <motion.div
+                key="forgot-password-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35 }}
+              >
+                <ForgotPasswordView 
+                  lang={lang} 
+                  theme={theme} 
+                  onBack={() => setActiveSidebar('asset-marketplace')}
+                />
+              </motion.div>
+            )}
+
+            {/* MULTI WALLET VIEW */}
+            {activeSidebar === 'multi-wallet' && (
+              <motion.div
+                key="multi-wallet-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35 }}
+              >
+                <MultiWalletView 
+                  lang={lang} 
+                  theme={theme} 
+                  onBack={() => setActiveSidebar('asset-marketplace')}
+                />
+              </motion.div>
+            )}
+
             {/* FALLBACK GENERAL SUBVIEWS FOR PLACEHOLDER TABS */}
-            {(!['wallet', 'messages', 'projects', 'profile', 'portfolio', 'settings', 'post-job', 'ai-matching', 'job-list', 'apply-job'].includes(activeSidebar)) && (
+            {(!['wallet', 'messages', 'projects', 'profile', 'portfolio', 'settings', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'forgot-password', 'multi-wallet'].includes(activeSidebar)) && (
               <motion.div
                 key="fallback-placeholder"
                 initial={{ opacity: 0, scale: 0.98 }}

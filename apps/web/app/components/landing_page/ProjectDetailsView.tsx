@@ -4,8 +4,6 @@ import React, { useState } from 'react';
 import { 
   ArrowLeft, 
   ShieldCheck, 
-  CheckCircle, 
-  Clock 
 } from 'lucide-react';
 
 interface ProjectDetailsViewProps {

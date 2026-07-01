@@ -6,6 +6,8 @@ import { CheckCircle2, ArrowRight } from 'lucide-react';
 
 interface HeroSectionProps {
   lang: 'VN' | 'EN';
+  onGetStarted?: () => void;
+  onLearnMore?: () => void;
 }
 
 const staggerContainer: Variants = {
@@ -31,7 +33,7 @@ const staggerItem: Variants = {
   },
 };
 
-export default function HeroSection({ lang }: HeroSectionProps) {
+export default function HeroSection({ lang, onGetStarted, onLearnMore }: HeroSectionProps) {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -135,6 +137,12 @@ export default function HeroSection({ lang }: HeroSectionProps) {
             <a
               id="btn-main-primary"
               href="#register"
+              onClick={(e) => {
+                if (onGetStarted) {
+                  e.preventDefault();
+                  onGetStarted();
+                }
+              }}
               className="px-8 py-4 bg-brand-cobalt hover:bg-[#0042D0] text-white font-bold rounded-xl shadow-[0_10px_20px_rgba(0,82,255,0.15)] hover:shadow-[0_12px_24px_rgba(0,82,255,0.22)] transition-all duration-200 text-center text-sm tracking-wide flex items-center justify-center gap-2 group cursor-pointer"
             >
               <span>{lang === 'EN' ? 'Get started' : 'Bắt đầu ngay'}</span>
@@ -144,6 +152,12 @@ export default function HeroSection({ lang }: HeroSectionProps) {
             <a
               id="btn-main-secondary"
               href="#solutions"
+              onClick={(e) => {
+                if (onLearnMore) {
+                  e.preventDefault();
+                  onLearnMore();
+                }
+              }}
               className="px-8 py-4 bg-bg-card hover:bg-bg-secondary border border-border-primary hover:border-brand-cobalt/20 text-text-primary font-bold rounded-xl transition-all duration-200 text-center text-sm tracking-wide flex items-center justify-center cursor-pointer"
             >
               {lang === 'EN' ? 'Learn more' : 'Tìm hiểu thêm'}
