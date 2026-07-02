@@ -25,7 +25,7 @@ interface KycVerificationViewProps {
 
 type KycStep = 1 | 2 | 3 | 4;
 
-export default function KycVerificationView({ lang = 'VN', theme = 'light' }: KycVerificationViewProps) {
+export default function KycVerificationView({ lang = 'VN' }: KycVerificationViewProps) {
   const [activeStep, setActiveStep] = useState<KycStep>(1);
   
   // Step 1 Form state (prepopulated with Nguyễn Minh Anh as in the mockup)

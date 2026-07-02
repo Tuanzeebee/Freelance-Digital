@@ -17,6 +17,8 @@ import ClientManageJobs from './ClientManageJobs';
 import ClientAISuggest from './ClientAISuggest';
 import FreelancerRecommendations from './FreelancerRecommendations';
 import ClientCloseJob from './ClientCloseJob';
+import EscrowView from './EscrowView';
+import DisputeView from './DisputeView';
 
 // Asset Hub NFT Marketplace views
 import UploadAssetView from './UploadAssetView';
@@ -34,16 +36,16 @@ import AssetDuplicateForkView from './AssetDuplicateForkView';
 import ForgotPasswordView from './ForgotPasswordView';
 import MultiWalletView from './MultiWalletView';
 
-import {  
+import { 
   FolderGit, 
   MessageSquare, 
   Wallet, 
   Award, 
-  ShoppingBag,  
+  ShoppingBag, 
   Settings, 
   ChevronDown, 
-  TrendingUp, 
-  Eye, 
+  TrendingUp,  
+  Eye,  
   Clock, 
   ShieldCheck,
   Zap,
@@ -53,7 +55,8 @@ import {
   List,
   FileCheck,
   Star,
-  Trash2
+  Trash2,
+  ShieldAlert
 } from 'lucide-react';
 
 interface ProjectData {
@@ -91,7 +94,7 @@ interface DashboardViewProps {
   theme: 'light' | 'dark';
 }
 
-export default function DashboardView({ lang, onBack, theme }: DashboardViewProps) {
+export default function DashboardView({ lang, theme }: DashboardViewProps) {
   // Dual-role selection: 'client' or 'freelancer' matching mockup roles
   const [userRole, setUserRole] = useState<'client' | 'freelancer'>('client');
   
@@ -109,16 +112,7 @@ export default function DashboardView({ lang, onBack, theme }: DashboardViewProp
 
   // Projects sub-tabs state (to show both bottom panels from mockup)
   const [projectSubTab, setProjectSubTab] = useState<'in-progress' | 'completed'>('in-progress');
-  const [projectActiveTab, setProjectActiveTab] = useState<'summary' | 'requirements' | 'progress' | 'payment' | 'chat' | 'files'>('summary');
   
-  // Chat active chat messaging mock
-  const [chatInput, setChatInput] = useState('');
-  const [chatMessages, setChatMessages] = useState([
-    { id: 1, sender: 'huy', text: lang === 'VN' ? 'Chào Anh, mình đã xem qua bản thiết kế.' : 'Hi Anh, I have reviewed the design.', time: '10:28 AM' },
-    { id: 2, sender: 'me', text: lang === 'VN' ? 'Chào Huy, mình vừa cập nhật phiên bản mới theo yêu cầu nhé.' : 'Hi Huy, I have just updated the new version as requested.', time: '10:29 AM', read: true },
-    { id: 3, sender: 'huy', text: lang === 'VN' ? 'Tuyệt vời! Đúng những gì mình cần. Cảm ơn bạn!' : 'Excellent! Exactly what I need. Thank you!', time: '10:30 AM', liked: true }
-  ]);
-
   // Asset Hub / NFT Marketplace State Registry
   const [marketAssets, setMarketAssets] = useState<Asset[]>([
     {
@@ -242,22 +236,7 @@ export default function DashboardView({ lang, onBack, theme }: DashboardViewProp
   const [selectedAssetId, setSelectedAssetId] = useState<string>('defi-dashboard');
   const [assetSearchQuery, setAssetSearchQuery] = useState<string>('');
 
-  const handleSendMessage = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!chatInput.trim()) return;
-    
-    setChatMessages([
-      ...chatMessages,
-      {
-        id: chatMessages.length + 1,
-        sender: 'me',
-        text: chatInput,
-        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        read: true
-      }
-    ]);
-    setChatInput('');
-  };
+
 
   // Translations matching Vietnamese exactly from mockup and high quality English equivalents
   const t = {
@@ -492,6 +471,8 @@ export default function DashboardView({ lang, onBack, theme }: DashboardViewProp
             { id: 'projects', label: lang === 'VN' ? "Dự án của tôi" : "My Projects", icon: FolderGit },
             { id: 'messages', label: lang === 'VN' ? "Tin nhắn" : "Messages", icon: MessageSquare, badge: "2" },
             { id: 'wallet', label: lang === 'VN' ? "Ví & Thanh toán" : "Recruiter Wallet", icon: Wallet },
+            { id: 'transactions', label: lang === 'VN' ? "Lịch sử giao dịch" : "Transaction History", icon: Clock },
+            { id: 'disputes', label: lang === 'VN' ? "Tranh chấp & Bản quyền" : "Disputes & Copyright", icon: ShieldAlert },
             { id: 'settings', label: lang === 'VN' ? "Cài đặt" : "Settings", icon: Settings }
           ].map((item) => {
             const isActive = activeSidebar === item.id;
@@ -533,6 +514,8 @@ export default function DashboardView({ lang, onBack, theme }: DashboardViewProp
             { id: 'profile', label: lang === 'VN' ? "Hồ sơ của tôi" : "My Profile", icon: User },
             { id: 'portfolio', label: lang === 'VN' ? "Portfolio" : "Portfolio", icon: Award },
             { id: 'wallet', label: lang === 'VN' ? "Thu nhập & Ví" : "Earnings & Wallet", icon: Wallet },
+            { id: 'transactions', label: lang === 'VN' ? "Lịch sử giao dịch" : "Transaction History", icon: Clock },
+            { id: 'disputes', label: lang === 'VN' ? "Tranh chấp & Bản quyền" : "Disputes & Copyright", icon: ShieldAlert },
             { id: 'settings', label: lang === 'VN' ? "Cài đặt" : "Settings", icon: Settings }
           ].map((item) => {
             const isActive = activeSidebar === item.id || (item.id === 'job-list' && activeSidebar === 'apply-job');
@@ -686,6 +669,7 @@ export default function DashboardView({ lang, onBack, theme }: DashboardViewProp
                 <button onClick={() => setActiveSidebar('ai-matching')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'ai-matching' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>AI Match</button>
                 <button onClick={() => setActiveSidebar('projects')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'projects' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Projects</button>
                 <button onClick={() => setActiveSidebar('wallet')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'wallet' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Wallet</button>
+                <button onClick={() => setActiveSidebar('transactions')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'transactions' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Tx History</button>
               </>
             ) : (
               <>
@@ -693,6 +677,7 @@ export default function DashboardView({ lang, onBack, theme }: DashboardViewProp
                 <button onClick={() => setActiveSidebar('projects')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'projects' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Projects</button>
                 <button onClick={() => setActiveSidebar('profile')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'profile' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Profile</button>
                 <button onClick={() => setActiveSidebar('wallet')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'wallet' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Earnings</button>
+                <button onClick={() => setActiveSidebar('transactions')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'transactions' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Tx History</button>
               </>
             )}
           </div>
@@ -784,7 +769,7 @@ export default function DashboardView({ lang, onBack, theme }: DashboardViewProp
                   theme={theme} 
                   selectedJob={selectedCloseJob || undefined}
                   onBack={() => setActiveSidebar('manage-jobs')}
-                  onConfirmSuccess={(actionType, reason) => {
+                  onConfirmSuccess={() => {
                     setActiveSidebar('manage-jobs');
                   }}
                 />
@@ -883,6 +868,32 @@ export default function DashboardView({ lang, onBack, theme }: DashboardViewProp
                 transition={{ duration: 0.35, ease: "easeInOut" }}
               >
                 <MyWalletView lang={lang} theme={theme} />
+              </motion.div>
+            )}
+
+            {/* TRANSACTIONS VIEW */}
+            {activeSidebar === 'transactions' && (
+              <motion.div
+                key="transactions-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35 }}
+              >
+                <EscrowView lang={lang} theme={theme} defaultTab="history" />
+              </motion.div>
+            )}
+
+            {/* DISPUTES & COPYRIGHT VIEW */}
+            {activeSidebar === 'disputes' && (
+              <motion.div
+                key="disputes-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35 }}
+              >
+                <DisputeView lang={lang} theme={theme} />
               </motion.div>
             )}
 
@@ -1160,7 +1171,7 @@ export default function DashboardView({ lang, onBack, theme }: DashboardViewProp
                   lang={lang} 
                   theme={theme} 
                   onBack={() => setActiveSidebar('asset-marketplace')}
-                  onPurchaseSuccess={(item) => {
+                  onPurchaseSuccess={() => {
                     // Purchase simulates fine
                   }}
                 />
@@ -1214,7 +1225,7 @@ export default function DashboardView({ lang, onBack, theme }: DashboardViewProp
                   lang={lang} 
                   theme={theme} 
                   onBack={() => setActiveSidebar('asset-marketplace')}
-                  onForkSuccess={(newItem) => {
+                  onForkSuccess={() => {
                     setActiveSidebar('asset-marketplace');
                   }}
                 />
@@ -1256,7 +1267,7 @@ export default function DashboardView({ lang, onBack, theme }: DashboardViewProp
             )}
 
             {/* FALLBACK GENERAL SUBVIEWS FOR PLACEHOLDER TABS */}
-            {(!['wallet', 'messages', 'projects', 'profile', 'portfolio', 'settings', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'forgot-password', 'multi-wallet'].includes(activeSidebar)) && (
+            {(!['wallet', 'messages', 'projects', 'profile', 'portfolio', 'settings', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'forgot-password', 'multi-wallet', 'transactions', 'disputes'].includes(activeSidebar)) && (
               <motion.div
                 key="fallback-placeholder"
                 initial={{ opacity: 0, scale: 0.98 }}

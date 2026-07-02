@@ -20,7 +20,7 @@ interface MyWalletViewProps {
   theme?: 'light' | 'dark';
 }
 
-export default function MyWalletView({ lang = 'VN', theme = 'light' }: MyWalletViewProps) {
+export default function MyWalletView({ lang = 'VN' }: MyWalletViewProps) {
   const t = {
     VN: {
       title: "Ví của tôi",

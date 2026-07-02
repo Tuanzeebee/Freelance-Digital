@@ -15,7 +15,7 @@ interface PortfolioViewProps {
   theme?: 'light' | 'dark';
 }
 
-export default function PortfolioView({ lang = 'VN', theme = 'light' }: PortfolioViewProps) {
+export default function PortfolioView({ lang = 'VN' }: PortfolioViewProps) {
   const [activeTab, setActiveTab] = useState<'all' | 'completed' | 'nfts' | 'ratings'>('all');
   const [sortBy, setSortBy] = useState<'newest' | 'value'>('newest');
 

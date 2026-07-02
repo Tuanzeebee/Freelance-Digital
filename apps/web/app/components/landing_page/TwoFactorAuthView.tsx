@@ -17,7 +17,7 @@ interface TwoFactorAuthViewProps {
   theme?: 'light' | 'dark';
 }
 
-export default function TwoFactorAuthView({ lang = 'VN', theme = 'light' }: TwoFactorAuthViewProps) {
+export default function TwoFactorAuthView({ lang = 'VN' }: TwoFactorAuthViewProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1); // 1: QR & Install, 2: Enter Code, 3: Success
   const [totpCode, setTotpCode] = useState<string[]>(['', '', '', '', '', '']);
   const [errorMsg, setErrorMsg] = useState('');

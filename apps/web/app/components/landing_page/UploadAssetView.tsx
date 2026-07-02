@@ -39,7 +39,7 @@ interface UploadAssetViewProps {
   onAddAsset?: (newAsset: NewAsset) => void;
 }
 
-export default function UploadAssetView({ lang, theme, onNavigateToMarketplace, onAddAsset }: UploadAssetViewProps) {
+export default function UploadAssetView({ lang, onNavigateToMarketplace, onAddAsset }: UploadAssetViewProps) {
   const isVN = lang === 'VN';
   const [selectedType, setSelectedType] = useState<'design' | 'other' | 'code' | 'video' | 'music' | 'document'>('code');
   const [dragActive, setDragActive] = useState(false);

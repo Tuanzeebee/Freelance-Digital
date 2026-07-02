@@ -16,7 +16,6 @@ interface TransactionSuccessViewProps {
 
 export default function TransactionSuccessView({ 
   lang = 'VN', 
-  theme = 'light',
   onViewNFTs,
   onBackToProject
 }: TransactionSuccessViewProps) {

@@ -14,7 +14,7 @@ interface ProjectDetailsViewProps {
 
 type ProjectTab = 'summary' | 'requirements' | 'progress' | 'payment' | 'chat' | 'files';
 
-export default function ProjectDetailsView({ lang = 'VN', theme = 'light', onBackToWallet }: ProjectDetailsViewProps) {
+export default function ProjectDetailsView({ lang = 'VN', onBackToWallet }: ProjectDetailsViewProps) {
   const [projectActiveTab, setProjectActiveTab] = useState<ProjectTab>('summary');
 
   const t = {

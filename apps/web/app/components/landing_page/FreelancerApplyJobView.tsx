@@ -32,7 +32,7 @@ interface FreelancerApplyJobViewProps {
   theme: 'light' | 'dark';
 }
 
-export default function FreelancerApplyJobView({ lang, jobData, onBack, onSubmitSuccess, theme }: FreelancerApplyJobViewProps) {
+export default function FreelancerApplyJobView({ lang, jobData, onBack, onSubmitSuccess }: FreelancerApplyJobViewProps) {
   const isVN = lang === 'VN';
 
   // Fallbacks exactly matching image mockup

@@ -28,7 +28,6 @@ interface ClientCloseJobProps {
 
 export default function ClientCloseJob({ 
   lang, 
-  theme, 
   selectedJob = {
     id: '1',
     title: "Thiết kế Landing Page SaaS",
