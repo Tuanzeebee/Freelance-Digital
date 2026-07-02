@@ -74,7 +74,6 @@ export default function MultiWalletView({ lang, onBack }: MultiWalletViewProps) 
     setTimeout(() => {
       // Create a randomly generated mock wallet address
       const randomHex = Math.floor(Math.random() * 10000000).toString(16).toUpperCase();
-      const mockAddress = `0x${randomHex}...7F2B`;
       
       const newWallet: WalletItem = {
         address: `0x${randomHex}9206124578a1c8930c2c2f10b8F2c7F2B`,

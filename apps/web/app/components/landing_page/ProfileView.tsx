@@ -2,22 +2,16 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { 
-  LayoutGrid, 
-  FolderGit, 
-  Image as ImageIcon, 
-  ShoppingBag, 
-  Star, 
-  Wallet, 
-  Bell, 
-  Settings, 
-  MapPin, 
-  Globe, 
-  CheckCircle2, 
-  Edit2,  
-  Check, 
+import {
+  Image as ImageIcon,
+  Star,
+  MapPin,
+  Globe,
+  CheckCircle2,
+  Edit2,
+  Check,
   Sparkles,
-  ShieldCheck,
+  ShieldCheck
 } from 'lucide-react';
 
 interface ProfileViewProps {
@@ -28,14 +22,14 @@ interface ProfileViewProps {
 
 export default function ProfileView({ lang }: ProfileViewProps) {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  
+
   // Profile editable state
   const [profile, setProfile] = useState({
     name: 'Nguyễn Minh Anh',
     handle: '@minhanh.dev',
     location: lang === 'VN' ? 'Hà Nội, Việt Nam' : 'Hanoi, Vietnam',
-    bio: lang === 'VN' 
-      ? 'UI/UX Designer & Frontend Developer với hơn 3 năm kinh nghiệm. Đam mê tạo ra trải nghiệm số tinh tế và hiệu quả.' 
+    bio: lang === 'VN'
+      ? 'UI/UX Designer & Frontend Developer với hơn 3 năm kinh nghiệm. Đam mê tạo ra trải nghiệm số tinh tế và hiệu quả.'
       : 'UI/UX Designer & Frontend Developer with over 3 years of experience. Passionate about creating elegant and efficient digital experiences.'
   });
 
@@ -117,18 +111,6 @@ export default function ProfileView({ lang }: ProfileViewProps) {
     }
   }[lang];
 
-  // Sidebar items
-  const sidebarItems = [
-    { id: 'overview', label: t.overview, icon: LayoutGrid },
-    { id: 'projects', label: t.myProjects, icon: FolderGit },
-    { id: 'nft', label: t.nftAssets, icon: ImageIcon },
-    { id: 'orders', label: t.orders, icon: ShoppingBag },
-    { id: 'reviews', label: t.reviews, icon: Star },
-    { id: 'wallet', label: t.walletPayment, icon: Wallet },
-    { id: 'notifications', label: t.notifications, icon: Bell, badge: 2 },
-    { id: 'settings', label: t.settings, icon: Settings }
-  ];
-
   // Stats cards data
   const stats = [
     { label: t.rating, value: "4.9 ★", desc: lang === 'VN' ? "Đánh giá" : "Rating", color: "from-amber-500/10 to-amber-600/5 text-amber-500" },
@@ -145,20 +127,20 @@ export default function ProfileView({ lang }: ProfileViewProps) {
   return (
     <div className="w-full min-h-[90dvh] bg-bg-primary text-text-primary flex flex-col font-sans transition-colors duration-300">
       <div className="max-w-[1280px] w-full mx-auto px-4 sm:px-6 md:px-8 py-6 flex-1 flex flex-col gap-8">
-        
+
         {/* Right Content Column - matches mock style perfectly */}
         <div className="flex-1 flex flex-col gap-6 select-none">
-          
+
           {/* Main profile identity card */}
           <section className="bg-bg-card border border-border-primary rounded-[2.5rem] p-6 sm:p-8 shadow-[0_20px_40px_-15px_rgba(0,0,0,0.02)] relative overflow-hidden flex flex-col sm:flex-row items-center sm:items-start justify-between gap-6">
             <div className="absolute -top-12 -right-12 w-32 h-32 bg-brand-cobalt/4 rounded-full blur-2xl pointer-events-none" />
-            
+
             <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 text-center sm:text-left">
               {/* Profile Avatar with status circle */}
               <div className="relative">
                 <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full border-4 border-bg-secondary overflow-hidden shadow-md flex items-center justify-center bg-brand-cobalt/5">
-                  <img 
-                    src="https://api.dicebear.com/7.x/adventurer/svg?seed=minhanh&backgroundColor=b6e3f4" 
+                  <img
+                    src="https://api.dicebear.com/7.x/adventurer/svg?seed=minhanh&backgroundColor=b6e3f4"
                     alt="Nguyen Minh Anh Avatar"
                     className="w-full h-full object-cover scale-105"
                     referrerPolicy="no-referrer"
@@ -211,7 +193,7 @@ export default function ProfileView({ lang }: ProfileViewProps) {
           {/* Stats Cards Grid - 4.9, 27, 2.45, 12 */}
           <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {stats.map((stat, i) => (
-              <div 
+              <div
                 key={i}
                 className="bg-bg-card border border-border-primary rounded-3xl p-5 shadow-[0_12px_24px_rgba(0,0,0,0.01)] flex flex-col justify-between group hover:border-brand-cobalt/20 transition-all duration-200"
               >
@@ -236,7 +218,7 @@ export default function ProfileView({ lang }: ProfileViewProps) {
             </h2>
             <div className="flex flex-wrap gap-2.5">
               {skills.map((skill, i) => (
-                <span 
+                <span
                   key={i}
                   className="px-4 py-2 rounded-xl bg-bg-secondary border border-border-primary text-text-primary text-xs font-bold transition-all duration-200 hover:border-brand-cobalt/30 select-none cursor-default"
                 >
@@ -248,7 +230,7 @@ export default function ProfileView({ lang }: ProfileViewProps) {
 
           {/* Bottom Dual Column Layout (Portfolio & Recent Activities) */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            
+
             {/* Portfolio on-chain card with sparkline chart */}
             <div className="bg-bg-card border border-border-primary rounded-3xl p-6 shadow-[0_12px_24px_rgba(0,0,0,0.01)] flex flex-col justify-between">
               <div>
@@ -282,18 +264,18 @@ export default function ProfileView({ lang }: ProfileViewProps) {
                     <line x1="0" y1="10" x2="100" y2="10" stroke="rgba(0,82,255,0.04)" strokeWidth="0.5" />
                     <line x1="0" y1="20" x2="100" y2="20" stroke="rgba(0,82,255,0.04)" strokeWidth="0.5" />
                     <line x1="0" y1="30" x2="100" y2="30" stroke="rgba(0,82,255,0.04)" strokeWidth="0.5" />
-                    
+
                     {/* Area path */}
-                    <path 
-                      d="M 0 35 Q 15 32 30 20 T 60 15 T 85 10 T 100 8 L 100 40 L 0 40 Z" 
-                      fill="url(#chartGrad)" 
+                    <path
+                      d="M 0 35 Q 15 32 30 20 T 60 15 T 85 10 T 100 8 L 100 40 L 0 40 Z"
+                      fill="url(#chartGrad)"
                     />
                     {/* Sparkline curve */}
-                    <path 
-                      d="M 0 35 Q 15 32 30 20 T 60 15 T 85 10 T 100 8" 
-                      fill="none" 
-                      stroke="#0052FF" 
-                      strokeWidth="2" 
+                    <path
+                      d="M 0 35 Q 15 32 30 20 T 60 15 T 85 10 T 100 8"
+                      fill="none"
+                      stroke="#0052FF"
+                      strokeWidth="2"
                       strokeLinecap="round"
                     />
                     {/* Interactive dot */}
@@ -386,7 +368,7 @@ export default function ProfileView({ lang }: ProfileViewProps) {
         {isEditModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
             {/* Overlay */}
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -395,7 +377,7 @@ export default function ProfileView({ lang }: ProfileViewProps) {
             />
 
             {/* Modal Body */}
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 15 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 15 }}
@@ -408,10 +390,10 @@ export default function ProfileView({ lang }: ProfileViewProps) {
               <form onSubmit={handleEditSubmit} className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-text-muted mb-1">{t.editName}</label>
-                  <input 
-                    type="text" 
-                    value={editForm.name} 
-                    onChange={e => setEditForm({...editForm, name: e.target.value})}
+                  <input
+                    type="text"
+                    value={editForm.name}
+                    onChange={e => setEditForm({ ...editForm, name: e.target.value })}
                     className="w-full px-4 py-2.5 rounded-xl border border-border-primary bg-bg-secondary text-xs font-bold text-text-primary focus:outline-none focus:border-brand-cobalt/50"
                     required
                   />
@@ -419,10 +401,10 @@ export default function ProfileView({ lang }: ProfileViewProps) {
 
                 <div>
                   <label className="block text-xs font-bold text-text-muted mb-1">{t.editHandle}</label>
-                  <input 
-                    type="text" 
-                    value={editForm.handle} 
-                    onChange={e => setEditForm({...editForm, handle: e.target.value})}
+                  <input
+                    type="text"
+                    value={editForm.handle}
+                    onChange={e => setEditForm({ ...editForm, handle: e.target.value })}
                     className="w-full px-4 py-2.5 rounded-xl border border-border-primary bg-bg-secondary text-xs font-bold text-text-primary focus:outline-none focus:border-brand-cobalt/50"
                     required
                   />
@@ -430,10 +412,10 @@ export default function ProfileView({ lang }: ProfileViewProps) {
 
                 <div>
                   <label className="block text-xs font-bold text-text-muted mb-1">{t.editLocation}</label>
-                  <input 
-                    type="text" 
-                    value={editForm.location} 
-                    onChange={e => setEditForm({...editForm, location: e.target.value})}
+                  <input
+                    type="text"
+                    value={editForm.location}
+                    onChange={e => setEditForm({ ...editForm, location: e.target.value })}
                     className="w-full px-4 py-2.5 rounded-xl border border-border-primary bg-bg-secondary text-xs font-bold text-text-primary focus:outline-none focus:border-brand-cobalt/50"
                     required
                   />
@@ -441,24 +423,24 @@ export default function ProfileView({ lang }: ProfileViewProps) {
 
                 <div>
                   <label className="block text-xs font-bold text-text-muted mb-1">{t.editBio}</label>
-                  <textarea 
-                    value={editForm.bio} 
-                    onChange={e => setEditForm({...editForm, bio: e.target.value})}
+                  <textarea
+                    value={editForm.bio}
+                    onChange={e => setEditForm({ ...editForm, bio: e.target.value })}
                     className="w-full px-4 py-2.5 rounded-xl border border-border-primary bg-bg-secondary text-xs font-bold text-text-primary focus:outline-none focus:border-brand-cobalt/50 h-24 resize-none"
                     required
                   />
                 </div>
 
                 <div className="flex gap-3 justify-end pt-2">
-                  <button 
-                    type="button" 
+                  <button
+                    type="button"
                     onClick={() => setIsEditModalOpen(false)}
                     className="px-4 py-2.5 rounded-xl bg-bg-secondary text-xs font-bold text-text-primary hover:bg-border-primary/20 cursor-pointer"
                   >
                     {t.cancel}
                   </button>
-                  <button 
-                    type="submit" 
+                  <button
+                    type="submit"
                     className="px-4 py-2.5 rounded-xl bg-brand-cobalt text-xs font-bold text-white hover:bg-brand-cobalt/90 cursor-pointer shadow-md shadow-brand-cobalt/10"
                   >
                     {t.saveChanges}

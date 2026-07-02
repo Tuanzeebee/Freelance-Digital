@@ -24,7 +24,7 @@ interface SkillCategory {
   skills: string[];
 }
 
-export default function SkillTagsView({ lang = 'VN', theme = 'light' }: SkillTagsViewProps) {
+export default function SkillTagsView({ lang = 'VN' }: SkillTagsViewProps) {
   // Skill states with full add/delete capabilities
   const [categories, setCategories] = useState<SkillCategory[]>([
     {

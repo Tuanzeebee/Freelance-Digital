@@ -17,7 +17,7 @@ interface AssetAnalyticsViewProps {
   onBack?: () => void;
 }
 
-export default function AssetAnalyticsView({ lang, theme, onBack }: AssetAnalyticsViewProps) {
+export default function AssetAnalyticsView({ lang, onBack }: AssetAnalyticsViewProps) {
   const isVN = lang === 'VN';
   const [selectedRange, setSelectedRange] = useState('30_days');
 

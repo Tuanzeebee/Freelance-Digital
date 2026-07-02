@@ -18,8 +18,7 @@ interface AIMatchingViewProps {
   theme: 'light' | 'dark';
 }
 
-export default function AIMatchingView({ lang, onPostProject, theme }: AIMatchingViewProps) {
-  const [activeMenu, setActiveMenu] = useState('aimatching');
+export default function AIMatchingView({ lang }: AIMatchingViewProps) {
   
   // Custom interactive search / text area prompt
   const [promptInput, setPromptInput] = useState(

@@ -32,7 +32,6 @@ export default function ClientLayout() {
   
   // SPA view state
   const [currentView, setCurrentView] = useState<'landing' | 'login' | 'register' | 'products' | 'pricing' | 'aimatching' | 'escrow' | 'profile' | 'docs' | 'dashboard'>('landing');
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
 
   // Web3 Trust Loading States
   const [isLoading, setIsLoading] = useState(true);
@@ -189,7 +188,6 @@ export default function ClientLayout() {
             <HeroSection 
               lang={lang} 
               onGetStarted={() => {
-                setAuthMode('register');
                 setCurrentView('register');
               }}
               onLearnMore={() => scrollToSection('solutions')}
@@ -258,8 +256,7 @@ export default function ClientLayout() {
           navigateWithLoading(
             mode === 'login' ? 'login' : 'register', 
             mode === 'login' ? 'Đang thiết lập cổng đăng nhập an toàn...' : 'Đang khởi tạo biểu mẫu đăng ký thành viên...',
-            mode === 'login' ? 'Establishing secure login tunnel...' : 'Initializing membership registration form...',
-            () => setAuthMode(mode)
+            mode === 'login' ? 'Establishing secure login tunnel...' : 'Initializing membership registration form...'
           );
         }}
       />

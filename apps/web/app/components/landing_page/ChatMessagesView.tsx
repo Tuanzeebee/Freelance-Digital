@@ -31,7 +31,7 @@ interface MessageItem {
   liked?: boolean;
 }
 
-export default function ChatMessagesView({ lang = 'VN', theme = 'light' }: ChatMessagesViewProps) {
+export default function ChatMessagesView({ lang = 'VN' }: ChatMessagesViewProps) {
   const [chatInput, setChatInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [chatMessages, setChatMessages] = useState<MessageItem[]>([

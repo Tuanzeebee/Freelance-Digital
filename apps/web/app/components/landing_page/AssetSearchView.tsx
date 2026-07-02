@@ -6,11 +6,11 @@ import {
   X, 
   SlidersHorizontal, 
   ChevronDown, 
-  Eye,  
+  Eye, 
   Trash2, 
   CheckSquare, 
   Square, 
-  Save,
+  Save
 } from 'lucide-react';
 import { Asset } from './AssetMarketplaceView';
 
@@ -32,7 +32,6 @@ export default function AssetSearchView({
   const [query, setQuery] = useState(initialQuery);
   const [activeTags, setActiveTags] = useState<string[]>(['DeFi', 'React', 'dApp']);
   const [selectedSubTab, setSelectedSubTab] = useState('all');
-  const [sortBy, setSortBy] = useState('popular');
   
   // Checkbox filters
   const [categoryFilters, setCategoryFilters] = useState<Record<string, boolean>>({
@@ -344,7 +343,7 @@ export default function AssetSearchView({
                 {item.type === 'code' && <div className="font-mono text-[7px] text-emerald-400 leading-none">Mapping balance_of;</div>}
                 {item.type === 'music' && <div className="w-full flex gap-0.5 items-end h-6"><div className="w-0.5 h-3 bg-white" /><div className="w-0.5 h-5 bg-white" /><div className="w-0.5 h-2 bg-white" /><div className="w-0.5 h-4 bg-white" /></div>}
                 {item.type === 'design' && <div className="w-full h-8 rounded bg-white/10 border border-white/10" />}
-                <span className="text-[8px] font-black text-white/40 uppercase tracking-wider">{item.categoryFilters || 'PRO'}</span>
+                <span className="text-[8px] font-black text-white/40 uppercase tracking-wider">{item.type || 'PRO'}</span>
               </div>
 
               {/* Mid column descriptive details */}
