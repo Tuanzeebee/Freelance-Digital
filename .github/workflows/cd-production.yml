@@ -84,7 +84,8 @@ jobs:
   # Deploy to Production (Helm)
   # ─────────────────────────────────────────────
   deploy-production:
-    name: Deploy to production
+    name: Deploy to production (skipped — no cluster)
+    if: false  # Skip until K8s cluster is provisioned
     runs-on: ubuntu-latest
     needs: promote-images
 
