@@ -13,33 +13,96 @@ env:
 
 jobs:
   # ─────────────────────────────────────────────
-  # Build & Push Docker Images (Staging)
+  # Detect which components changed
+  # ─────────────────────────────────────────────
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+      has_changes: ${{ steps.set-matrix.outputs.has_changes }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            api-gateway:
+              - 'services/api-gateway/**'
+            user-service:
+              - 'services/user-service/**'
+            asset-service:
+              - 'services/asset-service/**'
+            blockchain-service:
+              - 'services/blockchain-service/**'
+            notification-service:
+              - 'services/notification-service/**'
+            ai-service:
+              - 'services/ai-service/**'
+            web:
+              - 'apps/web/**'
+
+      - name: Build dynamic matrix
+        id: set-matrix
+        run: |
+          MATRIX="["
+          FIRST=true
+
+          add_entry() {
+            local comp=$1 ctx=$2
+            if [ "$FIRST" = true ]; then FIRST=false; else MATRIX+=","; fi
+            MATRIX+="{\"component\":\"$comp\",\"context\":\"$ctx\"}"
+          }
+
+          if [ "${{ steps.filter.outputs.api-gateway }}" = "true" ]; then
+            add_entry "api-gateway" "services/api-gateway"
+          fi
+          if [ "${{ steps.filter.outputs.user-service }}" = "true" ]; then
+            add_entry "user-service" "services/user-service"
+          fi
+          if [ "${{ steps.filter.outputs.asset-service }}" = "true" ]; then
+            add_entry "asset-service" "services/asset-service"
+          fi
+          if [ "${{ steps.filter.outputs.blockchain-service }}" = "true" ]; then
+            add_entry "blockchain-service" "services/blockchain-service"
+          fi
+          if [ "${{ steps.filter.outputs.notification-service }}" = "true" ]; then
+            add_entry "notification-service" "services/notification-service"
+          fi
+          if [ "${{ steps.filter.outputs.ai-service }}" = "true" ]; then
+            add_entry "ai-service" "services/ai-service"
+          fi
+          if [ "${{ steps.filter.outputs.web }}" = "true" ]; then
+            add_entry "web" "apps/web"
+          fi
+
+          MATRIX+="]"
+          echo "matrix={\"include\":$MATRIX}" >> $GITHUB_OUTPUT
+
+          if [ "$MATRIX" = "[]" ]; then
+            echo "has_changes=false" >> $GITHUB_OUTPUT
+          else
+            echo "has_changes=true" >> $GITHUB_OUTPUT
+          fi
+
+  # ─────────────────────────────────────────────
+  # Build & Push Docker Images (only changed)
   # ─────────────────────────────────────────────
   build-push:
     name: Build & push — ${{ matrix.component }}
     runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.has_changes == 'true'
     permissions:
       contents: read
       packages: write
 
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - component: api-gateway
-            context: services/api-gateway
-          - component: user-service
-            context: services/user-service
-          - component: asset-service
-            context: services/asset-service
-          - component: blockchain-service
-            context: services/blockchain-service
-          - component: notification-service
-            context: services/notification-service
-          - component: ai-service
-            context: services/ai-service
-          - component: web
-            context: apps/web
+      matrix: ${{ fromJson(needs.changes.outputs.matrix) }}
 
     steps:
       - name: Checkout source
@@ -75,7 +138,8 @@ jobs:
   # Deploy to Staging (Helm)
   # ─────────────────────────────────────────────
   deploy-staging:
-    name: Deploy to staging
+    name: Deploy to staging (skipped — no cluster)
+    if: false  # Skip until K8s cluster is provisioned
     runs-on: ubuntu-latest
     needs: build-push
     environment: staging
