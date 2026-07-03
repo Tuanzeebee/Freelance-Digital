@@ -72,7 +72,12 @@
       "Bash(git -C /d/Cap2BlockChain/Freelance-Digital ls-files services/ai-service/app/matching/data)",
       "Bash(git -C /d/Cap2BlockChain/Freelance-Digital rm -r --cached \"services/ai-service/app/matching/data\")",
       "Bash(git -C /d/Cap2BlockChain/Freelance-Digital status --short)",
-      "Bash(git -C /d/Cap2BlockChain/Freelance-Digital check-ignore -v services/ai-service/app/matching/data/merged_clean.csv)"
+      "Bash(git -C /d/Cap2BlockChain/Freelance-Digital check-ignore -v services/ai-service/app/matching/data/merged_clean.csv)",
+      "Bash(git commit -m 'feat\\(add\\):add Module 1 AI matching for system *)",
+      "Bash(git rev-list *)",
+      "Bash(git cat-file *)",
+      "Bash(awk '$1==\"blob\"{print $2, $3}')",
+      "Bash(git push *)"
     ],
     "deny": [
       "Bash(rm -rf /)",
