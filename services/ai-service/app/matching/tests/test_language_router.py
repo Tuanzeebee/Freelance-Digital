@@ -1,0 +1,43 @@
+"""Unit tests for language_router.detect_language (muc 6 step 2)."""
+
+from __future__ import annotations
+
+import itertools
+
+from app.matching.services.language_router import detect_language
+
+# Handcrafted Vietnamese domain phrases. merged_clean.csv has no Vietnamese rows
+# (it is an English Upwork dump), so the "vi" side must be authored by hand.
+VIETNAMESE_QUERIES = [
+    "Tôi cần một lập trình viên React giỏi",
+    "Cần thiết kế logo cho thương hiệu thời trang",
+    "Tìm freelancer viết nội dung marketing tiếng Việt",
+    "Xây dựng ứng dụng di động bằng Flutter",
+]
+
+
+def test_real_english_titles_detected_as_en(real_profiles):
+    """Real EN titles pulled from merged_clean.csv must all route to BM25 ("en")."""
+    titles = [p["title"] for p in itertools.islice(real_profiles, 30) if p["title"].strip()]
+    assert titles, "fixture yielded no usable titles"
+    for title in titles:
+        assert detect_language(title) == "en", title
+
+
+def test_vietnamese_queries_detected_as_vi():
+    for query in VIETNAMESE_QUERIES:
+        assert detect_language(query) == "vi", query
+
+
+def test_mixed_language_with_vietnamese_diacritic_is_vi():
+    # "cần" carries the diacritic ầ -> Vietnamese, even though the rest is English.
+    assert detect_language("React developer cần gấp") == "vi"
+
+
+def test_empty_and_whitespace_default_to_en():
+    assert detect_language("") == "en"
+    assert detect_language("   ") == "en"
+
+
+def test_pure_english_sentence_is_en():
+    assert detect_language("Looking for a senior Python engineer") == "en"

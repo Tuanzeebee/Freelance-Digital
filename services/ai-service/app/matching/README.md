@@ -1,0 +1,87 @@
+# AI Matching — BM25 core + MT vi→en (SBERT chỉ là fallback)
+
+> Chi tiết spec & căn cứ benchmark: [AI_MATCHING_MODULE.md](./AI_MATCHING_MODULE.md).
+> **Negative result có giá trị**: thiết kế gốc đề xuất SBERT dense retrieval làm lõi,
+> nhưng benchmark thật (105k job Upwork, qrels theo skill-overlap) đo được BM25 thắng
+> SBERT (NDCG@10 **0.210 vs 0.127**). Đừng mặc định "deep model = tốt hơn" — phải đo.
+
+## Flow
+
+```
+Query EN → BM25 ──────────────────────────┐
+Query VI → MT vi→en → BM25 ───────────────┼→ Re-rank (skill Jaccard 0.40 +
+           └ MT lỗi → SBERT đa ngôn ngữ ──┘   retrieval 0.40 + rating 0.12 +
+             (fallback DUY NHẤT khi MT chết)   completion 0.08) → top-5 + lý do
+```
+
+Response luôn kèm `retrieval_method`: `bm25` | `bm25_translated` | `sbert_fallback`.
+
+## Chạy local
+
+```bash
+cd services/ai-service
+pip install -r requirements.txt
+# Path VI cần thêm (nặng, chỉ cài khi cần): transformers / sentence-transformers /
+# faiss-cpu — xem block comment trong requirements.txt.
+uvicorn main:app --reload --port 8084
+```
+
+## Build BM25 index lần đầu
+
+Index đọc từ pickle lúc service start (`BM25_INDEX_PATH`, mặc định
+`models/bm25_index.pkl`). Build offline bằng script:
+
+```bash
+# từ services/ai-service/
+python scripts/build_index.py                # mặc định: data/freelancers.csv
+# chưa có freelancers.csv thật? dùng data job làm profile tạm:
+python scripts/build_index.py --source app/matching/data/merged_clean.csv --limit 20000
+```
+
+## Test 2 path bằng curl
+
+Query EN (path `bm25`):
+
+```bash
+curl -X POST http://localhost:8084/api/v1/matching/match \
+  -H 'Content-Type: application/json' \
+  -d '{"title": "React developer for e-commerce dashboard",
+       "required_skills": ["react", "typescript"], "top_k": 5}'
+```
+
+Query VI (path `bm25_translated`; nếu MT lỗi/chưa cài transformers thì tự chuyển
+`sbert_fallback` — xem field `retrieval_method` trong response):
+
+```bash
+curl -X POST http://localhost:8084/api/v1/matching/match \
+  -H 'Content-Type: application/json' \
+  -d '{"title": "Cần lập trình viên React cho dashboard thương mại điện tử",
+       "required_skills": ["react"], "top_k": 5}'
+```
+
+Đăng ký freelancer mới (rebuild BM25 index — muc 5.3):
+
+```bash
+curl -X POST http://localhost:8084/api/v1/matching/freelancer/register \
+  -H 'Content-Type: application/json' \
+  -d '{"id": "fl-001", "title": "Solidity Auditor",
+       "skills": ["solidity", "security"], "rating": 4.8, "completion_rate": 0.97}'
+```
+
+Health của riêng module: `GET /api/v1/matching/health` → `{bm25_index_size, sbert_loaded}`.
+
+## Test & evaluate
+
+```bash
+pytest -q                                   # từ services/ai-service/
+python -m app.matching.evaluation.evaluate  # cần data/matching_pairs.csv (phase sau)
+
+# Benchmark khoa học (BM25 vs SBERT-ANN vs Hybrid): NDCG@10/MRR/P@K + Wilcoxon
+# + latency + scale test 1M vectors. Kết quả đo thật cho báo cáo:
+python -m app.matching.evaluation.benchmark --corpus-size 20000 --num-queries 150
+```
+
+Kết quả benchmark gần nhất (số đo thật, kèm bảng LaTeX/IEEE):
+[evaluation/results/benchmark_results.md](./evaluation/results/benchmark_results.md).
+SBERT fallback dùng FAISS **HNSW ANN** khi corpus > 10k docs — đo được ~1.2ms P50 @ 1M
+vectors (recall@10 97.5%), tổng pipeline dense ≈ 39.5ms < 50ms target.

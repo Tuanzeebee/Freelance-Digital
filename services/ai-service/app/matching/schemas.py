@@ -1,0 +1,57 @@
+"""Pydantic schemas for the matching API (AI_MATCHING_MODULE.md muc 5.6 / step 7)."""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+RetrievalMethod = Literal["bm25", "bm25_translated", "sbert_fallback"]
+
+
+class MatchRequest(BaseModel):
+    title: str
+    description: str = ""
+    required_skills: list[str] = Field(default_factory=list)
+    # Present in the job-posting contract (muc 2) but not used in ranking yet.
+    budget: float | None = None
+    experience_level: str | None = None
+    top_k: int = Field(5, ge=1, le=50)
+
+
+class MatchedFreelancer(BaseModel):
+    id: str
+    title: str = ""
+    skills: list[str] = Field(default_factory=list)
+    final_score: float
+    retrieval_score: float  # raw BM25 or SBERT score, depending on path
+    skill_match_score: float
+    explanation: dict[str, Any]
+
+
+class MatchResponse(BaseModel):
+    # Which path served the query — logged/returned to measure real path usage
+    # and debug routing (muc 5.6).
+    retrieval_method: RetrievalMethod
+    matches: list[MatchedFreelancer]
+
+
+class FreelancerProfile(BaseModel):
+    id: str
+    title: str
+    skills: list[str] = Field(default_factory=list)
+    bio: str = ""
+    specializations: str = ""
+    rating: float = Field(0.0, ge=0, le=5)
+    completion_rate: float = Field(0.0, ge=0, le=1)
+
+
+class RegisterResponse(BaseModel):
+    id: str
+    bm25_index_size: int
+    sbert_indexed: bool
+
+
+class MatchingHealth(BaseModel):
+    bm25_index_size: int
+    sbert_loaded: bool

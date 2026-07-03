@@ -4,3 +4,8 @@ __pycache__/
 venv/
 .env
 *.egg-info
+# generated index artifacts (build offline — see app/matching/README.md)
+*.pkl
+
+# raw datasets — không đẩy lên GitHub
+app/matching/data/

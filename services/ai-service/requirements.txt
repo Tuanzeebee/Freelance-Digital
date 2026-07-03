@@ -1,7 +1,30 @@
 fastapi==0.111.0
 uvicorn[standard]==0.30.1
 pydantic==2.8.2
+
+# AI Matching module — retrieval core (lightweight, in-process).
+rank-bm25==0.2.2
+# Range (not exact pin) so it resolves on both the py3.12 image and newer local
+# interpreters e.g. py3.14 (numpy 1.26.x has no 3.14 wheel and crashes on import).
+numpy>=1.26,<3
+
+# Tests
+pytest==8.2.2
+httpx==0.27.0  # fastapi TestClient
+
+# Matching SBERT-ANN fallback + evaluation/benchmark
+sentence-transformers>=3.0
+faiss-cpu>=1.8
+scikit-learn>=1.5   # evaluate.py ndcg_score + scipy wilcoxon
+
 # Heavier ML deps installed lazily / in production image:
-# sentence-transformers==3.0.1
+# pandas==2.2.2                 # matching evaluate.py data loading
+# langdetect==1.0.9             # matching language_router optional fallback
 # xgboost==2.1.0
 # imagehash==4.3.1
+# MT vi->en path (Helsinki-NLP/opus-mt-vi-en) — v4/v5 transformers đều chạy
+# (translator.py gọi AutoModelForSeq2SeqLM trực tiếp, không dùng pipeline API)
+transformers>=4.42,<6
+torch
+sentencepiece
+sacremoses

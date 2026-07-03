@@ -2,7 +2,7 @@
 
 Python + FastAPI. Provides three ML capabilities:
 
-- **matching/** — semantic search via Sentence-BERT embeddings
+- **matching/** — BM25 retrieval core + MT vi→en; SBERT multilingual chỉ là fallback (see [app/matching/README.md](app/matching/README.md))
 - **similarity/** — AST diff (code) + perceptual hash (images)
 - **pricing/** — XGBoost regression for price suggestions
 
