@@ -8,9 +8,13 @@ rank-bm25==0.2.2
 # interpreters e.g. py3.14 (numpy 1.26.x has no 3.14 wheel and crashes on import).
 numpy>=1.26,<3
 
+# Similarity module3 engine (winnowing/MinHash-LSH index) + RabbitMQ consumer
+datasketch>=1.6
+aio-pika>=9.4,<10
+
 # Tests
 pytest==8.2.2
-httpx==0.27.0  # fastapi TestClient
+httpx==0.27.0  # fastapi TestClient + bundle fetch in detection consumer
 
 # Matching SBERT-ANN fallback + evaluation/benchmark
 sentence-transformers>=3.0
