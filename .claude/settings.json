@@ -77,7 +77,11 @@
       "Bash(git rev-list *)",
       "Bash(git cat-file *)",
       "Bash(awk '$1==\"blob\"{print $2, $3}')",
-      "Bash(git push *)"
+      "Bash(git push *)",
+      "Bash(py -3.11 -m venv .venv)",
+      "Bash(.venv/Scripts/python -m pip install --upgrade pip -q)",
+      "Bash(.venv/Scripts/python --version)",
+      "Bash(.venv/Scripts/python -m pip install -r requirements.txt -q)"
     ],
     "deny": [
       "Bash(rm -rf /)",

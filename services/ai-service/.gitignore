@@ -9,3 +9,5 @@ venv/
 
 # raw datasets — không đẩy lên GitHub
 app/matching/data/
+app/similarity/module3_code/data/
+app/similarity/module3_code/CodeNet_subset/

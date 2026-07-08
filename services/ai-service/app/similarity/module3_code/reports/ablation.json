@@ -1,0 +1,18 @@
+{
+  "generated_at": "2026-07-06T06:46:59.910056+00:00",
+  "seed": 42,
+  "sample_size": 50,
+  "warning": "SELF-GENERATED pairs — quarantined from main metrics (§0.1). High scores show front-end invariance to these transforms, not detection quality.",
+  "mean_score_after_transform": {
+    "rename_identifiers": 1.0,
+    "change_literals": 0.9992,
+    "strip_comments": 1.0,
+    "inject_comments": 1.0
+  },
+  "min_score_after_transform": {
+    "rename_identifiers": 1.0,
+    "change_literals": 0.9914,
+    "strip_comments": 1.0,
+    "inject_comments": 1.0
+  }
+}
