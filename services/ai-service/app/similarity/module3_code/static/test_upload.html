@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module 3 — Test Similarity Check</title>
+<style>
+  :root {
+    --bg: #fcfcfb; --panel: #ffffff; --ink: #0b0b0b; --ink2: #52514e;
+    --line: #e8e7e3; --accent: #2a78d6; --ok: #1baf7a; --warn: #eda100; --bad: #d4333f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141414; --panel: #1d1d1d; --ink: #f2f1ee; --ink2: #a5a29c; --line: #33322f; }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, "Segoe UI", sans-serif; padding: 24px; }
+  .wrap { max-width: 920px; margin: 0 auto; display: grid; gap: 16px; }
+  h1 { font-size: 20px; }
+  h1 small { color: var(--ink2); font-weight: 400; font-size: 13px; display: block; margin-top: 2px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+  .drop { border: 2px dashed var(--line); border-radius: 10px; padding: 28px; text-align: center; color: var(--ink2); cursor: pointer; transition: border-color .15s, background .15s; }
+  .drop.hover { border-color: var(--accent); background: rgba(42,120,214,.06); }
+  .drop b { color: var(--ink); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  select, button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; cursor: pointer; }
+  button.primary:disabled { opacity: .5; cursor: not-allowed; }
+  textarea { width: 100%; min-height: 120px; margin-top: 12px; font: 13px/1.5 ui-monospace, Consolas, monospace; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 10px; resize: vertical; }
+  .muted { color: var(--ink2); font-size: 13px; }
+  .filechip { background: rgba(42,120,214,.1); border: 1px solid var(--accent); color: var(--accent); padding: 4px 10px; border-radius: 999px; font-size: 13px; }
+  .verdict { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+  .scorebig { font-size: 42px; font-weight: 700; letter-spacing: -1px; }
+  .badge { padding: 6px 14px; border-radius: 999px; font-weight: 600; font-size: 14px; }
+  .badge.suspect { background: rgba(212,51,63,.12); color: var(--bad); border: 1px solid var(--bad); }
+  .badge.clean { background: rgba(27,175,122,.12); color: var(--ok); border: 1px solid var(--ok); }
+  .meter { height: 10px; border-radius: 999px; background: var(--line); overflow: hidden; margin: 10px 0 4px; }
+  .meter i { display: block; height: 100%; border-radius: 999px; transition: width .3s; background: var(--accent); }
+  .kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; font-size: 14px; margin-top: 12px; }
+  .kv dt { color: var(--ink2); }
+  .kv dd { word-break: break-all; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 8px; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--ink2); font-weight: 600; position: sticky; top: 0; background: var(--panel); }
+  .spanwrap, .zipwrap { max-height: 380px; overflow: auto; }
+  details { margin-top: 12px; } summary { cursor: pointer; color: var(--ink2); font-size: 13px; }
+  pre { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-size: 12px; overflow: auto; max-height: 300px; }
+  .err { color: var(--bad); font-weight: 600; }
+  .note { font-size: 12.5px; color: var(--ink2); border-left: 3px solid var(--warn); padding: 6px 12px; margin-top: 12px; }
+  .spin { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: r .7s linear infinite; vertical-align: -3px; margin-right: 8px; }
+  @keyframes r { to { transform: rotate(360deg); } }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 4px; }
+  .stat { border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font-size: 13px; }
+  .stat b { font-size: 17px; display: block; }
+  .stat.badv b { color: var(--bad); } .stat.okv b { color: var(--ok); }
+  tr.filerow { cursor: pointer; }
+  tr.filerow:hover td { background: rgba(42,120,214,.05); }
+  tr.detail td { background: var(--bg); font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .scorepill { font-weight: 600; }
+  .s-hi { color: var(--bad); } .s-mid { color: var(--warn); } .s-lo { color: var(--ok); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Module 3 — Source Code Similarity Check
+    <small>Upload <b>1 file .zip cả project</b> (tối đa 100MB, thư mục lồng nhau OK) hoặc 1 file code đơn / dán code ·
+    <span id="idxinfo">đang kiểm tra server…</span></small>
+  </h1>
+
+  <div class="card">
+    <div class="drop" id="drop">
+      <b>Kéo thả file .zip (hoặc file code đơn) vào đây</b> — hoặc bấm để chọn<br>
+      <span class="muted">.zip ≤ 100MB · file đơn ≤ 10MB: java, c, c++, c#, python, js, go, ruby, rust, kotlin, php, scala, haskell, ocaml, d · tự bỏ qua node_modules, build, ảnh, binary…</span>
+      <input type="file" id="file" hidden accept=".zip,.java,.c,.h,.cpp,.cc,.cxx,.hpp,.py,.js,.go,.rb,.cs,.rs,.hs,.kt,.kts,.php,.d,.scala,.ml,.mli">
+    </div>
+    <div class="row">
+      <span id="chip" class="filechip" hidden></span>
+      <label class="muted" id="langwrap">Ngôn ngữ:
+        <select id="lang">
+          <option value="">tự nhận từ đuôi file</option>
+          <option>java</option><option>c</option><option>cpp</option>
+          <option>csharp</option><option>python</option><option>javascript</option>
+          <option>go</option><option>ruby</option><option>rust</option>
+          <option>kotlin</option><option>php</option><option>scala</option>
+          <option>haskell</option><option>ocaml</option><option>d</option>
+        </select>
+      </label>
+      <button class="primary" id="run" disabled>Kiểm tra</button>
+      <span class="muted" id="status"></span>
+    </div>
+    <div class="meter" id="progwrap" hidden><i id="prog" style="width:0%"></i></div>
+    <textarea id="paste" placeholder="…hoặc dán code trực tiếp vào đây (khi đó cần chọn ngôn ngữ ở trên)"></textarea>
+  </div>
+
+  <!-- kết quả file đơn -->
+  <div class="card" id="result" hidden>
+    <div class="verdict">
+      <div><div class="scorebig" id="score">–</div><div class="muted">similarity score</div></div>
+      <div style="flex:1;min-width:220px">
+        <span class="badge" id="badge"></span>
+        <div class="meter"><i id="bar"></i></div>
+        <div class="muted" id="thresholdnote"></div>
+      </div>
+    </div>
+    <dl class="kv" id="kv"></dl>
+    <div id="spansec">
+      <h3 style="font-size:14px;margin-top:16px">Đoạn khớp (dòng file bạn ↔ dòng file trong kho)</h3>
+      <div class="spanwrap"><table id="spantable"></table></div>
+    </div>
+    <details><summary>Response JSON đầy đủ</summary><pre id="raw"></pre></details>
+    <div class="note" id="notesingle"></div>
+  </div>
+
+  <!-- kết quả ZIP -->
+  <div class="card" id="zipresult" hidden>
+    <h3 style="font-size:16px">Kết quả quét ZIP</h3>
+    <div class="chips" id="zipchips"></div>
+    <div class="muted" id="zipskip"></div>
+    <div class="zipwrap">
+      <table id="ziptable"></table>
+    </div>
+    <details><summary>Response JSON đầy đủ</summary><pre id="zipraw"></pre></details>
+    <div class="note" id="notezip"></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const NOTE = '⚠ <b>is_suspect chỉ là CỜ NGHI NGỜ</b>, không phải kết luận vi phạm. Hai người giải cùng một bài có thể rất giống nhau. Quyết định vi phạm thuộc tầng trên (bằng chứng on-chain + dispute/jury) — API này không bao giờ trả <code>is_violation</code>.';
+$('notesingle').innerHTML = NOTE; $('notezip').innerHTML = NOTE;
+const drop = $('drop'), fileInput = $('file'), runBtn = $('run');
+let pickedFile = null;
+const isZip = f => f && (f.name.toLowerCase().endsWith('.zip') || f.type === 'application/zip');
+
+fetch('/health').then(r => r.json()).then(b => {
+  $('idxinfo').textContent = b.data.index_loaded
+    ? `kho: ${b.data.indexed_docs.toLocaleString('vi')} files · ${b.data.supported_langs.join(', ')}`
+    : 'server chạy nhưng CHƯA có index — chạy src.pipeline.index_build';
+}).catch(() => { $('idxinfo').innerHTML = '<span class="err">không kết nối được server</span>'; });
+
+drop.onclick = () => fileInput.click();
+['dragover','dragenter'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('hover'); }));
+['dragleave','drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('hover'); }));
+drop.addEventListener('drop', ev => {
+  const fs = ev.dataTransfer.files;
+  if (fs.length > 1 && [...fs].some(isZip)) { alert('Chỉ cho phép upload 01 file ZIP mỗi lần.'); return; }
+  if (fs[0]) setFile(fs[0]);
+});
+fileInput.onchange = () => { if (fileInput.files[0]) setFile(fileInput.files[0]); };
+$('paste').oninput = update;
+
+function setFile(f) {
+  const cap = isZip(f) ? 100 * 1024 * 1024 : 10 * 1024 * 1024;
+  if (f.size > cap) { alert(`File vượt giới hạn ${cap / 1024 / 1024}MB`); return; }
+  pickedFile = f;
+  $('chip').hidden = false;
+  $('chip').textContent = `${isZip(f) ? '📦 ' : ''}${f.name} · ${(f.size/1024).toFixed(1)} KB`;
+  $('paste').value = '';
+  $('langwrap').style.display = isZip(f) ? 'none' : '';
+  update();
+}
+function update() {
+  if ($('paste').value.trim()) { pickedFile = null; $('chip').hidden = true; $('langwrap').style.display = ''; }
+  runBtn.disabled = !(pickedFile || $('paste').value.trim());
+}
+const setProg = pct => { $('progwrap').hidden = false; $('prog').style.width = pct + '%'; };
+const hideProg = () => { $('progwrap').hidden = true; $('prog').style.width = '0%'; };
+
+runBtn.onclick = async () => {
+  runBtn.disabled = true;
+  $('result').hidden = true; $('zipresult').hidden = true;
+  const t0 = performance.now();
+  try {
+    if (pickedFile && isZip(pickedFile)) await runZip(t0);
+    else await runSingle(t0);
+  } catch (e) {
+    $('status').innerHTML = `<span class="err">${e.message}</span>`;
+  } finally { runBtn.disabled = false; hideProg(); }
+};
+
+async function runSingle(t0) {
+  $('status').innerHTML = '<span class="spin"></span>đang phân tích…';
+  let resp;
+  if (pickedFile) {
+    const fd = new FormData();
+    fd.append('file', pickedFile);
+    if ($('lang').value) fd.append('lang', $('lang').value);
+    resp = await fetch('/check', { method: 'POST', body: fd });
+  } else {
+    if (!$('lang').value) throw new Error('Dán code trực tiếp thì phải chọn ngôn ngữ.');
+    resp = await fetch('/check', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: $('paste').value, lang: $('lang').value }) });
+  }
+  const body = await resp.json();
+  if (!body.success) throw new Error(body.error || `HTTP ${resp.status}`);
+  renderSingle(body.data, (performance.now() - t0) / 1000);
+  $('status').textContent = `xong sau ${((performance.now()-t0)/1000).toFixed(2)}s`;
+}
+
+async function runZip(t0) {
+  $('status').innerHTML = '<span class="spin"></span>đang upload ZIP…';
+  const fd = new FormData();
+  fd.append('file', pickedFile);
+  const resp = await fetch('/check/zip', { method: 'POST', body: fd });
+  const body = await resp.json();
+  if (!body.success) throw new Error(body.error || `HTTP ${resp.status}`);
+  const poll = body.data.poll;
+  while (true) {
+    await new Promise(r => setTimeout(r, 700));
+    const st = await (await fetch(poll)).json();
+    if (!st.success) throw new Error(st.error);
+    const d = st.data, p = d.progress;
+    if (d.status === 'failed') throw new Error('Job lỗi: ' + d.error);
+    if (d.status === 'done') {
+      renderZip(d.result, (performance.now() - t0) / 1000);
+      $('status').textContent = `xong sau ${((performance.now()-t0)/1000).toFixed(1)}s`;
+      return;
+    }
+    if (p.total > 0) {
+      setProg(Math.round(100 * p.done / p.total));
+      $('status').innerHTML = `<span class="spin"></span>đang quét file ${p.done}/${p.total}…`;
+    } else {
+      $('status').innerHTML = '<span class="spin"></span>đang giải nén & lọc file…';
+    }
+  }
+}
+
+const scoreClass = (s, t) => s >= t ? 's-hi' : (s >= t * 0.7 ? 's-mid' : 's-lo');
+const SKIP_LABEL = { skipped_dir: 'thư mục junk (node_modules, build…)', not_source_ext: 'không phải source code',
+  binary: 'file nhị phân', minified: 'file minified', empty: 'file rỗng', too_large_member: 'file quá 10MB',
+  over_file_limit: 'vượt giới hạn 2000 file', unsafe_path: 'đường dẫn không an toàn', symlink: 'symlink',
+  encrypted: 'mã hóa', unreadable: 'không đọc được', job_budget_exhausted: 'hết budget thời gian job' };
+
+function renderZip(res, secs) {
+  const s = res.summary;
+  $('zipchips').innerHTML = `
+    <div class="stat"><b>${s.files_scanned}</b>file đã quét</div>
+    <div class="stat"><b>${s.files_skipped}</b>file bỏ qua</div>
+    <div class="stat ${s.suspects ? 'badv' : 'okv'}"><b>${s.suspects}</b>file nghi ngờ</div>
+    <div class="stat"><b>${Math.round(s.max_score*100)}%</b>score cao nhất</div>
+    <div class="stat"><b>${(s.elapsed_ms/1000).toFixed(1)}s</b>thời gian engine${s.partial ? ' (partial)' : ''}</div>`;
+  $('zipskip').textContent = Object.keys(res.skipped).length
+    ? 'Bỏ qua: ' + Object.entries(res.skipped).map(([k,v]) => `${v} × ${SKIP_LABEL[k] || k}`).join(' · ') : '';
+  const thr = 0.445;
+  const tb = $('ziptable');
+  tb.innerHTML = '<tr><th></th><th>File trong ZIP</th><th>Lang</th><th>Score</th><th>Khớp với (kho)</th></tr>' +
+    res.files.map((f, i) => {
+      const lv = (f.level || '').replace('_', ' ');
+      const badge = f.is_suspect ? `<span class="badge suspect" style="font-size:11px;padding:2px 8px">⚑ ${lv}</span>`
+                                 : `<span class="badge clean" style="font-size:11px;padding:2px 8px">✓ ${lv}</span>`;
+      const spans = (f.matched_spans || []).slice(0, 20).map(sp => `dòng ${sp.a[0]}–${sp.a[1]} ↔ ${sp.b[0]}–${sp.b[1]}`).join(' · ');
+      const detail = f.is_suspect ? `<tr class="detail" id="det${i}" hidden><td></td><td colspan="4">↳ khớp: ${f.matched_source ? f.matched_source.path : '—'}<br>↳ đoạn khớp: ${spans || '—'}</td></tr>` : '';
+      return `<tr class="filerow" onclick="const d=document.getElementById('det${i}'); if(d) d.hidden=!d.hidden">
+        <td>${badge}</td><td>${f.path}</td><td>${f.lang}</td>
+        <td class="scorepill ${scoreClass(f.score, thr)}">${Math.round(f.score*100)}%</td>
+        <td class="muted">${f.matched_source ? f.matched_source.path.split('/').slice(-2).join('/') : '—'}</td></tr>` + detail;
+    }).join('');
+  $('zipraw').textContent = JSON.stringify(res, null, 2);
+  $('zipresult').hidden = false;
+}
+
+function renderSingle(d, secs) {
+  const pct = Math.round(d.score * 100);
+  $('score').textContent = pct + '%';
+  const badge = $('badge');
+  const LEVEL_VI = { safe: 'Safe', low: 'Low', medium: 'Medium', high: 'High', very_high: 'Very High' };
+  badge.className = 'badge ' + (d.is_suspect ? 'suspect' : 'clean');
+  badge.textContent = (d.is_suspect ? '⚑ NGHI NGỜ' : '✓ Không cờ') + ' · mức: ' + (LEVEL_VI[d.level] || d.level);
+  const bar = $('bar');
+  bar.style.width = pct + '%';
+  bar.style.background = d.is_suspect ? 'var(--bad)' : (d.score > d.meta.decision_threshold * 0.7 ? 'var(--warn)' : 'var(--ok)');
+  $('thresholdnote').textContent = `ngưỡng quyết định: ${(d.meta.decision_threshold*100).toFixed(1)}% (tune trên validation)`;
+  const m = d.meta;
+  $('kv').innerHTML = [
+    ['File khớp nhất', d.matched_source ? `${d.matched_source.path} (${d.matched_source.dataset})` : '— không có ứng viên nào'],
+    ['Tier', d.tier === 3 ? '3 — AST + token + winnow' : '2 — token + winnow'],
+    ['Thành phần điểm', m.scores ? `winnow ${m.scores.winnow} · token ${m.scores.token} · ast ${m.scores.ast ?? '—'}` : '—'],
+    ['Stage 1 → 2', `${m.stage1_candidates} ứng viên → verify ${m.verified_full}, prune ${m.pruned_by_bound}${m.budget_exhausted ? ' · hết budget' : ''}`],
+    ['Chế độ', `${m.window_mode ? 'window (file lớn)' : 'toàn file'} · front-end ${m.frontend_tier}`],
+    ['Thời gian engine', `${m.elapsed_ms} ms (round-trip ${secs.toFixed(2)}s)`],
+  ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+  const tb = $('spantable');
+  if (d.matched_spans.length) {
+    $('spansec').hidden = false;
+    tb.innerHTML = '<tr><th>#</th><th>File của bạn (dòng)</th><th>File trong kho (dòng)</th></tr>' +
+      d.matched_spans.map((s, i) => `<tr><td>${i+1}</td><td>${s.a[0]}–${s.a[1]}</td><td>${s.b[0]}–${s.b[1]}</td></tr>`).join('');
+  } else { $('spansec').hidden = true; }
+  $('raw').textContent = JSON.stringify(d, null, 2);
+  $('result').hidden = false;
+}
+</script>
+</body>
+</html>

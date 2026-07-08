@@ -1,0 +1,15 @@
+# Module 3 — Source Code Similarity (Python 3.11, Windows native)
+# Pinned after successful install; see README for setup commands.
+tree-sitter==0.23.2
+tree-sitter-language-pack==0.7.2
+datasketch==1.6.5
+fastapi==0.115.12
+uvicorn[standard]==0.34.2
+pydantic==2.11.4
+numpy==1.26.4
+pandas==2.2.3
+matplotlib==3.10.3
+pytest==8.3.5
+httpx==0.28.1
+python-multipart==0.0.20
+jupyter==1.1.1
