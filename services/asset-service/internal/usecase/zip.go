@@ -1,0 +1,113 @@
+package usecase
+
+import (
+	"archive/zip"
+	"bytes"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"sort"
+	"strings"
+)
+
+// ErrInvalidZip wraps every validation failure of an uploaded bundle so the
+// handler can map the whole family to 400.
+var ErrInvalidZip = errors.New("invalid zip bundle")
+
+// ZipLimits guards against zip bombs. Defaults mirror module3's zip_scan.py
+// so the HTTP gate and the detection engine reject the same bundles.
+type ZipLimits struct {
+	MaxDeclaredBytes int64 // total uncompressed size declared by the archive
+	MaxMemberBytes   int64 // uncompressed size per member
+	MaxFiles         int   // number of file entries
+}
+
+// ZipInfo is what InspectZip learned about a valid bundle.
+type ZipInfo struct {
+	// ContentHash is the canonical SHA-256 (hex) of the bundle: entries sorted
+	// by name, hashing name + length + content only — zip metadata such as
+	// timestamps, ordering, and compression level do not affect it.
+	ContentHash string
+	FileCount   int
+	SizeBytes   int64 // total uncompressed bytes actually read
+}
+
+var zipMagic = []byte{'P', 'K', 0x03, 0x04}
+
+// InspectZip validates data as a zip bundle against limits and computes its
+// canonical content hash in one pass over the entries.
+func InspectZip(data []byte, limits ZipLimits) (*ZipInfo, error) {
+	// Sniff the real magic bytes — never trust the Content-Type header.
+	if len(data) < len(zipMagic) || !bytes.Equal(data[:len(zipMagic)], zipMagic) {
+		return nil, fmt.Errorf("InspectZip: %w: not a zip file", ErrInvalidZip)
+	}
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return nil, fmt.Errorf("InspectZip: %w: %v", ErrInvalidZip, err)
+	}
+
+	var files []*zip.File
+	var declared int64
+	for _, f := range zr.File {
+		if f.FileInfo().IsDir() {
+			continue
+		}
+		if strings.Contains(f.Name, "..") {
+			return nil, fmt.Errorf("InspectZip: %w: path traversal in %q", ErrInvalidZip, f.Name)
+		}
+		if int64(f.UncompressedSize64) > limits.MaxMemberBytes {
+			return nil, fmt.Errorf("InspectZip: %w: member %q exceeds %d bytes", ErrInvalidZip, f.Name, limits.MaxMemberBytes)
+		}
+		declared += int64(f.UncompressedSize64)
+		files = append(files, f)
+	}
+	if len(files) == 0 {
+		return nil, fmt.Errorf("InspectZip: %w: no file entries", ErrInvalidZip)
+	}
+	if len(files) > limits.MaxFiles {
+		return nil, fmt.Errorf("InspectZip: %w: %d files exceeds limit %d", ErrInvalidZip, len(files), limits.MaxFiles)
+	}
+	if declared > limits.MaxDeclaredBytes {
+		return nil, fmt.Errorf("InspectZip: %w: declared size %d exceeds %d", ErrInvalidZip, declared, limits.MaxDeclaredBytes)
+	}
+
+	sort.Slice(files, func(i, j int) bool { return files[i].Name < files[j].Name })
+
+	h := sha256.New()
+	var total int64
+	for _, f := range files {
+		rc, err := f.Open()
+		if err != nil {
+			return nil, fmt.Errorf("InspectZip: %w: open %q: %v", ErrInvalidZip, f.Name, err)
+		}
+		// Headers can lie about UncompressedSize64 — cap the actual read too.
+		content, err := io.ReadAll(io.LimitReader(rc, limits.MaxMemberBytes+1))
+		rc.Close()
+		if err != nil {
+			return nil, fmt.Errorf("InspectZip: %w: read %q: %v", ErrInvalidZip, f.Name, err)
+		}
+		if int64(len(content)) > limits.MaxMemberBytes {
+			return nil, fmt.Errorf("InspectZip: %w: member %q inflates beyond %d bytes", ErrInvalidZip, f.Name, limits.MaxMemberBytes)
+		}
+		total += int64(len(content))
+		if total > limits.MaxDeclaredBytes {
+			return nil, fmt.Errorf("InspectZip: %w: bundle inflates beyond %d bytes", ErrInvalidZip, limits.MaxDeclaredBytes)
+		}
+
+		h.Write([]byte(f.Name))
+		h.Write([]byte{0})
+		var lenBuf [8]byte
+		binary.BigEndian.PutUint64(lenBuf[:], uint64(len(content)))
+		h.Write(lenBuf[:])
+		h.Write(content)
+	}
+
+	return &ZipInfo{
+		ContentHash: hex.EncodeToString(h.Sum(nil)),
+		FileCount:   len(files),
+		SizeBytes:   total,
+	}, nil
+}
