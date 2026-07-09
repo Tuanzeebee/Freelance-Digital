@@ -48,6 +48,7 @@ def test_clean_bundle_passes():
     assert out["verdict"] == policy.PASS
     assert out["level"] == "safe"
     assert out["asset_id"] == "a-1"
+    assert out["cid"] == "QmX"  # passthrough for blockchain-service
     assert out["error"] is None
     assert out["summary"]["files_scanned"] == 0
 

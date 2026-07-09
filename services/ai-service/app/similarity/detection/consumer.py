@@ -70,6 +70,7 @@ def handle_asset_uploaded(
         "asset_id": event.get("asset_id"),
         "owner_id": event.get("owner_id"),
         "content_hash": event.get("content_hash"),
+        "cid": event.get("cid", ""),  # passthrough for blockchain-service register
     }
     if not base["asset_id"] or not base["owner_id"]:
         return {**base, "verdict": "ERROR", "error": "event missing asset_id/owner_id"}
