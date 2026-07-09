@@ -1,0 +1,7 @@
+# Ruff config cho ai-service.
+# module3_code là research drop (notebooks + pipeline scripts của Module 3
+# similarity) — không áp style-lint của service code lên nó để tránh CI fail
+# vì các idiom nghiên cứu (import trong notebook, semicolon, tên biến ngắn).
+extend-exclude = [
+    "app/similarity/module3_code",
+]
