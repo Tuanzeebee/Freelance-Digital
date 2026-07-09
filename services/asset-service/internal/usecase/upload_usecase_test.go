@@ -16,7 +16,9 @@ import (
 // --- fakes ------------------------------------------------------------------
 
 type fakeAssetRepo struct {
-	byHash map[string]*entity.Asset
+	byHash        map[string]*entity.Asset
+	lastDetection *detectionUpdate
+	lastRegistry  *registryUpdate
 }
 
 func newFakeAssetRepo() *fakeAssetRepo {
@@ -49,6 +51,37 @@ func (f *fakeAssetRepo) GetByContentHash(_ context.Context, hash string) (*entit
 		return a, nil
 	}
 	return nil, repository.ErrNotFound
+}
+
+type detectionUpdate struct {
+	Status, Verdict, Level string
+	Report                 []byte
+}
+
+type registryUpdate struct {
+	Status, TxHash, OnchainID string
+}
+
+func (f *fakeAssetRepo) UpdateDetection(_ context.Context, id uuid.UUID, status, verdict, level string, report []byte) error {
+	for _, a := range f.byHash {
+		if a.ID == id {
+			a.Status = status
+			f.lastDetection = &detectionUpdate{status, verdict, level, report}
+			return nil
+		}
+	}
+	return repository.ErrNotFound
+}
+
+func (f *fakeAssetRepo) UpdateRegistered(_ context.Context, id uuid.UUID, status, txHash, onchainID string) error {
+	for _, a := range f.byHash {
+		if a.ID == id {
+			a.Status = status
+			f.lastRegistry = &registryUpdate{status, txHash, onchainID}
+			return nil
+		}
+	}
+	return repository.ErrNotFound
 }
 
 type fakeIPFS struct {

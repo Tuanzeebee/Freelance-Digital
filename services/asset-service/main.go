@@ -55,6 +55,18 @@ func main() {
 		MaxMemberBytes:   cfg.MaxMemberBytes,
 		MaxFiles:         cfg.MaxFiles,
 	})
+	statusUC := usecase.NewStatusUsecase(assetRepo)
+
+	// State machine consumer: detection + registry outcomes → Postgres.
+	go func() {
+		err := publisher.ConsumeStatusEvents(ctx, map[string]queue.Handler{
+			usecase.TopicDetectionCompleted: statusUC.ApplyDetection,
+			usecase.TopicRegistryConfirmed:  statusUC.ApplyRegistry,
+		})
+		if err != nil {
+			log.Fatalf("status consumer: %v", err)
+		}
+	}()
 
 	// --- HTTP
 	app := fiber.New(fiber.Config{
