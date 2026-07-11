@@ -4,6 +4,16 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
+// Optional release keystore. If android/key.properties exists we sign release
+// with it; otherwise release falls back to the debug key so the APK is still
+// installable on a real device for testing. NEVER commit key.properties / *.jks.
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file("key.properties")
+def hasReleaseKeystore = keystorePropertiesFile.exists()
+if (hasReleaseKeystore) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
 android {
     namespace = "com.freelancedigital.mobile"
     compileSdk = flutter.compileSdkVersion
@@ -20,10 +30,28 @@ android {
 
     defaultConfig {
         applicationId = "com.freelancedigital.mobile"
-        minSdk = 29
+        // Android 12 (API 31) up to the latest stable target from the Flutter SDK.
+        minSdk = 31
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            release {
+                storeFile = file(keystoreProperties["storeFile"])
+                storePassword = keystoreProperties["storePassword"]
+                keyAlias = keystoreProperties["keyAlias"]
+                keyPassword = keystoreProperties["keyPassword"]
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig = hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
+        }
     }
 }
 

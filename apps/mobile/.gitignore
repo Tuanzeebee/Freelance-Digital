@@ -9,6 +9,11 @@ ios/Pods/
 .android/
 android/.gradle/
 android/local.properties
+
+# Release signing — NEVER commit these
+android/key.properties
+**/*.jks
+**/*.keystore
 ios/Flutter/Flutter.framework
 ios/Flutter/Flutter.podspec
 ios/Flutter/Generated.xcconfig
