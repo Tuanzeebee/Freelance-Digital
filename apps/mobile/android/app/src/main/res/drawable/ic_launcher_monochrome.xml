@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monochrome layer for Android 13+ themed icons. The system tints this,
+     so everything is a single flat silhouette. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.28"
+        android:scaleY="0.28"
+        android:translateX="18"
+        android:translateY="18">
+        <path
+            android:pathData="M128,20 L232,80 L232,176 L128,236 L24,176 L24,80 Z"
+            android:strokeColor="#000000"
+            android:strokeWidth="14"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M128,80 L196,112 L196,160 L128,128 Z"
+            android:fillColor="#000000" />
+        <path
+            android:pathData="M60,112 L128,144 L128,192 L60,160 Z"
+            android:fillColor="#000000" />
+        <path
+            android:pathData="M128,144 L196,176 L128,208 L60,176 Z"
+            android:fillColor="#000000" />
+    </group>
+</vector>
