@@ -1,0 +1,14 @@
+{
+  "benchmark_source": "fiverr_offers",
+  "n_clean_labels": 6075,
+  "variance_r2_log_category": 0.0592,
+  "variance_r2_log_subcategory": 0.265,
+  "residual_variance_after_subcategory_pct": 73.5,
+  "probe_medae_vnd": 404300,
+  "median_category_medae_vnd": 462020,
+  "median_subcategory_medae_vnd": 346580,
+  "probe_delta_vs_subcategory_pct": -16.65,
+  "probe_delta_vs_category_pct": 12.49,
+  "price_quantization_top10_pct": 74.6,
+  "cross_upwork_dup_titles": 200
+}
