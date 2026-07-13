@@ -1,0 +1,161 @@
+{
+  "evaluated_at": "2026-07-12T07:07:41.359313+00:00",
+  "protocol": "benchmark chính CHỈ fiverr_offers; metric quyết định MedAE + within-subcategory lift >=10%; gate Spearman + coverage [45,55]% (v3.1 §A1)",
+  "benchmark_source": "fiverr_offers",
+  "n_train": 4252,
+  "n_val": 911,
+  "n_test": 912,
+  "main_table": {
+    "median_category": {
+      "medae_vnd": 462020.0,
+      "spearman": 0.21692710630324769,
+      "mae_vnd": 918124.7149122807,
+      "rmse_vnd": 1757204.9943063988,
+      "mape_pct": 127.02184659888806,
+      "r2": -0.06985088822969132,
+      "within_subcategory_medae_lift_pct": -61.43268092007824
+    },
+    "median_subcategory": {
+      "medae_vnd": 346579.9999999999,
+      "spearman": 0.5643824036436459,
+      "mae_vnd": 788335.822368421,
+      "rmse_vnd": 1564418.1022312117,
+      "mape_pct": 100.63584481356746,
+      "r2": 0.15202302719956218,
+      "within_subcategory_medae_lift_pct": 0.0
+    },
+    "knn_comps": {
+      "medae_vnd": 346840.0000000003,
+      "spearman": 0.4545897738448987,
+      "mae_vnd": 863491.8742641822,
+      "rmse_vnd": 1685561.9557159066,
+      "mape_pct": 109.40577459241368,
+      "r2": 0.015608546552668523,
+      "within_subcategory_medae_lift_pct": -33.20083569602299
+    },
+    "linear_log": {
+      "medae_vnd": 425210.72721292847,
+      "spearman": 0.2765940740857397,
+      "mae_vnd": 908679.5396787196,
+      "rmse_vnd": 1743254.7684998866,
+      "mape_pct": 127.71389909421438,
+      "r2": -0.05293149746019554,
+      "within_subcategory_medae_lift_pct": -60.874676787709205
+    },
+    "xgboost_v2_features": {
+      "medae_vnd": 438508.53125,
+      "spearman": 0.3228198693948832,
+      "mae_vnd": 906881.098341557,
+      "rmse_vnd": 1731881.1920807387,
+      "mape_pct": 134.16528408782332,
+      "r2": -0.0392369639139627,
+      "within_subcategory_medae_lift_pct": -70.52974769724221
+    },
+    "xgboost_v3_features": {
+      "medae_vnd": 315593.09374999994,
+      "spearman": 0.5622112313189355,
+      "mae_vnd": 794373.1409505209,
+      "rmse_vnd": 1564462.4095017305,
+      "mape_pct": 103.24199870556139,
+      "r2": 0.1519749939057483,
+      "within_subcategory_medae_lift_pct": -9.461959885504237
+    }
+  },
+  "coverage_p25_p75": {
+    "median_subcategory": {
+      "before": 0.6064,
+      "after": 0.6064,
+      "tails": {
+        "scale_lo": 1.0,
+        "scale_hi": 1.0,
+        "target_coverage": 0.5
+      }
+    },
+    "knn_comps": {
+      "before": 0.4879,
+      "after": 0.5154,
+      "tails": {
+        "scale_lo": 1.0,
+        "scale_hi": 1.1555757886067919,
+        "target_coverage": 0.5
+      }
+    },
+    "xgboost_v3_features": {
+      "before": 0.5482,
+      "after": 0.5033,
+      "tails": {
+        "scale_lo": 0.9999767884854165,
+        "scale_hi": 1.0004010456097137,
+        "target_coverage": 0.5
+      }
+    }
+  },
+  "ablation_groups_medae": {
+    "subcategory_only (v3)": {
+      "medae_vnd": 315593.09374999994,
+      "n_features": 1
+    },
+    "+U1 comps": {
+      "medae_vnd": 338185.25000000006,
+      "n_features": 6
+    },
+    "+U2 text/effort": {
+      "medae_vnd": 348699.84375,
+      "n_features": 11
+    },
+    "+U1+U2+category (full)": {
+      "medae_vnd": 340904.71875,
+      "n_features": 16
+    }
+  },
+  "xgb_v3_features_used": [
+    "subcategory"
+  ],
+  "xgb_v3_shap_top": [
+    [
+      "subcategory",
+      0.5903472900390625
+    ]
+  ],
+  "decision_rule_verdicts": {
+    "xgboost_v3_features": {
+      "medae_gain_vs_subcategory_pct": 8.94,
+      "lift_pct": -9.46,
+      "spearman_ge_baseline": false,
+      "coverage_after_in_gate": true,
+      "wins": false
+    },
+    "knn_comps": {
+      "medae_gain_vs_subcategory_pct": -0.08,
+      "lift_pct": -33.2,
+      "spearman_ge_baseline": false,
+      "coverage_after_in_gate": true,
+      "wins": false
+    }
+  },
+  "recommended_serving_model": "median_subcategory_baseline",
+  "secondary_tables": {
+    "note": "pooled 4 nguồn — chỉ tham chiếu, KHÔNG ra luật (thang giá khác nhau)",
+    "n_test_after_cross_upwork_dedup": 5076,
+    "n_cross_upwork_dups_removed": 279,
+    "pooled_median_category_medae_vnd": 1300000.0,
+    "per_source_median_category_medae_vnd": {
+      "fiverr_gigs": {
+        "n": 203,
+        "medae_vnd": 403990.4761904762
+      },
+      "fiverr_offers": {
+        "n": 912,
+        "medae_vnd": 462020.0
+      },
+      "upwork_2024": {
+        "n": 2839,
+        "medae_vnd": 2080000.0
+      },
+      "upwork_hashiromer": {
+        "n": 1122,
+        "medae_vnd": 2080000.0
+      }
+    }
+  }
+}

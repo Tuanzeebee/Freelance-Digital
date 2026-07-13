@@ -22,10 +22,18 @@ faiss-cpu>=1.8
 scikit-learn>=1.5   # evaluate.py ndcg_score + scipy wilcoxon
 
 # Heavier ML deps installed lazily / in production image:
-# pandas==2.2.2                 # matching evaluate.py data loading
 # langdetect==1.0.9             # matching language_router optional fallback
-# xgboost==2.1.0
 # imagehash==4.3.1
+
+# Pricing module (app/pricing) — XGBoost quantile regression + data pipeline
+pandas>=2.2
+xgboost>=2.1
+shap>=0.46
+joblib>=1.4
+pyarrow>=17          # parquet cho data/splits
+matplotlib>=3.9      # notebooks/benchmark figures
+# dev-only cho notebook evidence (jupyter nbconvert --execute):
+# nbconvert, nbclient, ipykernel
 # MT vi->en path (Helsinki-NLP/opus-mt-vi-en) — v4/v5 transformers đều chạy
 # (translator.py gọi AutoModelForSeq2SeqLM trực tiếp, không dùng pipeline API)
 transformers>=4.42,<6

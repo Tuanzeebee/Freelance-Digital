@@ -11,3 +11,8 @@ venv/
 app/matching/data/
 app/similarity/module3_code/data/
 app/similarity/module3_code/CodeNet_subset/
+
+# pricing module — data + model artifacts (tái tạo bằng src/data + src/models)
+app/pricing/data/
+app/pricing/models/
+app/pricing/notebooks/.ipynb_checkpoints/

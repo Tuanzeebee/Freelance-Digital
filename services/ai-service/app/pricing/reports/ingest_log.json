@@ -1,0 +1,107 @@
+{
+  "exchange_rate": 26000,
+  "exchange_rate_date": "2026-07-11",
+  "price_min_usd": 1.0,
+  "price_upper_quantile": 0.99,
+  "sources": {
+    "contracts": {
+      "raw": 1292791,
+      "dropped_hourly": 586738,
+      "pct_hourly": 45.39,
+      "dropped_unknown_type": 121296,
+      "dropped_price_nonpositive_or_nan": 0,
+      "dropped_below_min_usd": 7,
+      "p99_threshold_usd": 8100.0,
+      "dropped_outlier_above_p99": 5834,
+      "dropped_duplicates": 388,
+      "kept": 578528
+    },
+    "fiverr_gigs": {
+      "raw": 1259,
+      "dropped_hourly": 0,
+      "pct_hourly": 0.0,
+      "dropped_unknown_type": 0,
+      "dropped_price_nonpositive_or_nan": 0,
+      "dropped_below_min_usd": 0,
+      "p99_threshold_usd": 886.93,
+      "dropped_outlier_above_p99": 13,
+      "dropped_duplicates": 39,
+      "kept": 1207
+    },
+    "fiverr_offers": {
+      "raw": 6183,
+      "dropped_hourly": 0,
+      "pct_hourly": 0.0,
+      "dropped_unknown_type": 0,
+      "dropped_price_nonpositive_or_nan": 30,
+      "dropped_below_min_usd": 0,
+      "p99_threshold_usd": 444.39,
+      "dropped_outlier_above_p99": 55,
+      "dropped_duplicates": 23,
+      "kept": 6075
+    },
+    "upwork_2024": {
+      "raw": 53058,
+      "dropped_hourly": 22956,
+      "pct_hourly": 43.27,
+      "dropped_unknown_type": 8229,
+      "dropped_price_nonpositive_or_nan": 0,
+      "dropped_below_min_usd": 0,
+      "p99_threshold_usd": 9000.0,
+      "dropped_outlier_above_p99": 218,
+      "dropped_duplicates": 1250,
+      "kept": 20405
+    },
+    "upwork_hashiromer": {
+      "raw": 19981,
+      "dropped_hourly": 11536,
+      "pct_hourly": 57.73,
+      "dropped_unknown_type": 0,
+      "dropped_price_nonpositive_or_nan": 0,
+      "dropped_below_min_usd": 0,
+      "p99_threshold_usd": 10000.0,
+      "dropped_outlier_above_p99": 65,
+      "dropped_duplicates": 300,
+      "kept": 8080
+    }
+  },
+  "total_clean_labels": 614295,
+  "meets_min_threshold": true,
+  "effort_labels": {
+    "rows": 571629,
+    "with_duration": 13980,
+    "with_hours": 557649
+  },
+  "splits": {
+    "train": {
+      "rows": 433126,
+      "per_source": {
+        "contracts": 408097,
+        "upwork_2024": 14284,
+        "upwork_hashiromer": 5683,
+        "fiverr_offers": 4252,
+        "fiverr_gigs": 810
+      }
+    },
+    "val": {
+      "rows": 92470,
+      "per_source": {
+        "contracts": 87087,
+        "upwork_2024": 3061,
+        "upwork_hashiromer": 1217,
+        "fiverr_offers": 911,
+        "fiverr_gigs": 194
+      }
+    },
+    "test": {
+      "rows": 88699,
+      "per_source": {
+        "contracts": 83344,
+        "upwork_2024": 3060,
+        "upwork_hashiromer": 1180,
+        "fiverr_offers": 912,
+        "fiverr_gigs": 203
+      }
+    }
+  }
+}

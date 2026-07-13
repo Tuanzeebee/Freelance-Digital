@@ -1,0 +1,83 @@
+{
+  "evaluated_at": "2026-07-11T07:48:51.874408+00:00",
+  "protocol": "test-only, thang VND, split group-aware, luật MAE -10% chốt trước",
+  "n_test": 5355,
+  "label_sources": [
+    "fiverr_gigs",
+    "fiverr_offers",
+    "upwork_2024",
+    "upwork_hashiromer"
+  ],
+  "test_metrics": {
+    "median_category": {
+      "mae_vnd": 7498196.677248677,
+      "rmse_vnd": 22371309.63055998,
+      "mape_pct": 229.0770343272655,
+      "r2": -0.05511769390000287
+    },
+    "linear_log": {
+      "mae_vnd": 7375356.927244994,
+      "rmse_vnd": 22229846.482774816,
+      "mape_pct": 226.52442493147694,
+      "r2": -0.041815982452538814
+    },
+    "xgboost_point": {
+      "mae_vnd": 7345623.67393235,
+      "rmse_vnd": 22059635.415562883,
+      "mape_pct": 243.94863724036165,
+      "r2": -0.025922960501109316
+    }
+  },
+  "artifact_include_title_tfidf": true,
+  "ablation_similar_price": {
+    "with_similar": {
+      "mae_vnd": 7345623.67393235,
+      "rmse_vnd": 22059635.415562883,
+      "mape_pct": 243.94863724036165,
+      "r2": -0.025922960501109316
+    },
+    "without_similar": {
+      "mae_vnd": 7214264.709647054,
+      "rmse_vnd": 21786887.06203983,
+      "mape_pct": 221.60210616388238,
+      "r2": -0.0007104912914812633
+    }
+  },
+  "ablation_title_tfidf": {
+    "with_title": {
+      "mae_vnd": 7345623.67393235,
+      "rmse_vnd": 22059635.415562883,
+      "mape_pct": 243.94863724036165,
+      "r2": -0.025922960501109316
+    },
+    "without_title": {
+      "mae_vnd": 7407280.641106999,
+      "rmse_vnd": 22202898.35644398,
+      "mape_pct": 247.9141703199574,
+      "r2": -0.03929163107827005
+    }
+  },
+  "coverage_p25_p75": 0.3815126050420168,
+  "mae_reduction_vs_median_pct": 2.03,
+  "mae_improvement_required_pct": 10.0,
+  "beats_baseline": false,
+  "r2_leakage_flag": false,
+  "per_source_test": {
+    "fiverr_gigs": {
+      "n": 203,
+      "xgboost_mae_vnd": 920603.1651859019
+    },
+    "fiverr_offers": {
+      "n": 912,
+      "xgboost_mae_vnd": 901883.973341557
+    },
+    "upwork_2024": {
+      "n": 3060,
+      "xgboost_mae_vnd": 8684265.837357026
+    },
+    "upwork_hashiromer": {
+      "n": 1180,
+      "xgboost_mae_vnd": 9959797.190995762
+    }
+  }
+}
