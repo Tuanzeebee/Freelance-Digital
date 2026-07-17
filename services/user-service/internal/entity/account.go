@@ -6,6 +6,17 @@ import (
 	"github.com/google/uuid"
 )
 
+// Account status machine (01_AUTH_WALLET.md §2.1 + D2). `guest` is not a
+// status — guests simply have no JWT.
+const (
+	StatusPendingVerification = "pending_verification"
+	StatusPendingProfile      = "pending_profile" // wallet-only account, email not yet provided (D2)
+	StatusActive              = "active"
+	StatusSuspended           = "suspended"
+	StatusBanned              = "banned"
+	StatusDeleted             = "deleted"
+)
+
 // Account is the canonical user record. Mirrors the `accounts` table.
 type Account struct {
 	ID            uuid.UUID  `json:"id"`
@@ -24,10 +35,18 @@ type Account struct {
 	OnChainBanned bool       `json:"on_chain_banned"`
 	ViolationCnt  int        `json:"violation_count"`
 	StakeAmount   string     `json:"stake_amount"`
-	CreatedAt     time.Time  `json:"created_at"`
-	UpdatedAt     time.Time  `json:"updated_at"`
-	LastLoginAt   *time.Time `json:"last_login_at,omitempty"`
-	DeletedAt     *time.Time `json:"deleted_at,omitempty"`
+
+	Status           string     `json:"status"`
+	EmailVerifiedAt  *time.Time `json:"email_verified_at,omitempty"`
+	TOTPEnabled      bool       `json:"totp_enabled"`
+	FailedLoginCount int        `json:"-"`
+	LockedUntil      *time.Time `json:"-"`
+	TokenVersion     int        `json:"-"`
+
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	LastLoginAt *time.Time `json:"last_login_at,omitempty"`
+	DeletedAt   *time.Time `json:"deleted_at,omitempty"`
 }
 
 // AccountWallet is one of many wallets owned by an account.
@@ -36,6 +55,8 @@ type AccountWallet struct {
 	AccountID     uuid.UUID  `json:"account_id"`
 	WalletAddress string     `json:"wallet_address"`
 	WalletType    string     `json:"wallet_type"`
+	ChainID       int64      `json:"chain_id"`
+	Label         string     `json:"label,omitempty"`
 	IsPrimary     bool       `json:"is_primary"`
 	VerifiedAt    *time.Time `json:"verified_at,omitempty"`
 	CreatedAt     time.Time  `json:"created_at"`

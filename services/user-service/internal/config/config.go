@@ -4,49 +4,127 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
 // Config holds runtime configuration for user-service. All fields are loaded
 // from environment variables with sensible local-dev defaults.
 type Config struct {
-	Port           string
-	DatabaseURL    string
-	JWTSecret      string
-	JWTAccessTTL   time.Duration
-	JWTRefreshTTL  time.Duration
-	BcryptCost     int
+	Port        string
+	AppEnv      string
+	DatabaseURL string
+	RedisURL    string
+	RabbitMQURL string // empty disables the outbox publisher worker
+
+	// JWT (RS256 — spec §3.1). Empty private key => ephemeral dev keypair.
+	JWTPrivateKeyPEM         string // raw PEM or base64(PEM)
+	JWTPublicKeyPEMSecondary string // previous public key kept valid during rotation
+	JWTIssuer                string
+	JWTAudience              string
+	JWTAccessTTL             time.Duration
+	JWTRefreshTTL            time.Duration
+
+	// Outbound email (D6: SMTP for Mailhog/local relay; empty host => noop).
+	SMTPHost string
+	SMTPPort string
+	SMTPFrom string
+	SMTPUser string
+	SMTPPass string
+
+	// AppURL is the web app base used in password-reset links.
+	AppURL string
+	// CORSOrigins is the comma-separated CORS allowlist (§6.6 — never "*").
+	CORSOrigins string
+	// DefaultRole granted on registration (spec §15: CLIENT).
+	DefaultRole string
+
+	// SIWE (spec §5): domain shown in the message, app URI, chain allowlist
+	// (D5: Fuji 43113 dev, Avalanche mainnet 43114 prod).
+	SIWEDomain   string
+	SIWEURI      string
+	SIWEChainIDs []int64
+
+	// TOTPEncKey seals TOTP secrets with AES-256-GCM (§6.5): 32 bytes, base64.
+	TOTPEncKey string
+
+	// Google OAuth (auth-4). Empty client ID disables the /auth/oauth/*
+	// endpoints (503 OAUTH_NOT_CONFIGURED).
+	GoogleClientID     string
+	GoogleClientSecret string
+	OAuthRedirectURL   string
+
 	AuditQueueSize int
+
+	// RateLimitEnabled disables the per-IP/per-key limiters when false — ONLY
+	// for local dev and staging k6 load tests (single-IP traffic would 429
+	// instantly). Refused in production.
+	RateLimitEnabled bool
 }
 
 // Load reads configuration from the environment and returns it, or an error
 // describing the first missing required value.
 func Load() (*Config, error) {
 	cfg := &Config{
-		Port:           getEnv("PORT", "8081"),
-		DatabaseURL:    getEnv("DATABASE_URL", "postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable"),
-		JWTSecret:      os.Getenv("JWT_SECRET"),
-		JWTAccessTTL:   getEnvDuration("JWT_ACCESS_TTL", 15*time.Minute),
-		JWTRefreshTTL:  getEnvDuration("JWT_REFRESH_TTL", 7*24*time.Hour),
-		BcryptCost:     getEnvInt("BCRYPT_COST", 12),
-		AuditQueueSize: getEnvInt("AUDIT_QUEUE_SIZE", 1024),
-	}
+		Port:        getEnv("PORT", "8081"),
+		AppEnv:      getEnv("APP_ENV", "development"),
+		DatabaseURL: getEnv("DATABASE_URL", "postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable"),
+		RedisURL:    getEnv("REDIS_URL", "redis://redis:6379/0"),
+		RabbitMQURL: os.Getenv("RABBITMQ_URL"),
 
-	if cfg.JWTSecret == "" {
-		// Fall back to a non-empty deterministic value ONLY in non-prod so the
-		// service still boots locally; production deployments must set
-		// JWT_SECRET explicitly (the deploy scripts validate this).
-		if getEnv("APP_ENV", "development") == "development" {
-			cfg.JWTSecret = "dev-secret-do-not-use-in-prod-please-replace"
-		} else {
-			return nil, fmt.Errorf("config.Load: JWT_SECRET is required outside development")
-		}
+		JWTPrivateKeyPEM:         os.Getenv("JWT_PRIVATE_KEY_PEM"),
+		JWTPublicKeyPEMSecondary: os.Getenv("JWT_PUBLIC_KEY_PEM_SECONDARY"),
+		JWTIssuer:                getEnv("JWT_ISSUER", "freelance-digital/user-service"),
+		JWTAudience:              getEnv("JWT_AUDIENCE", "fdasmart-api"),
+		JWTAccessTTL:             getEnvDuration("JWT_ACCESS_TTL", 15*time.Minute),
+		JWTRefreshTTL:            getEnvDuration("JWT_REFRESH_TTL", 7*24*time.Hour),
+
+		SMTPHost: os.Getenv("SMTP_HOST"),
+		SMTPPort: getEnv("SMTP_PORT", "1025"),
+		SMTPFrom: getEnv("SMTP_FROM", "no-reply@fdasmart.local"),
+		SMTPUser: os.Getenv("SMTP_USER"),
+		SMTPPass: os.Getenv("SMTP_PASS"),
+
+		AppURL:      getEnv("APP_URL", "http://localhost:3000"),
+		CORSOrigins: getEnv("CORS_ORIGINS", "http://localhost:3000"),
+		DefaultRole: getEnv("DEFAULT_ROLE", "CLIENT"),
+
+		SIWEDomain:   getEnv("SIWE_DOMAIN", "localhost:3000"),
+		SIWEURI:      getEnv("SIWE_URI", "http://localhost:3000"),
+		SIWEChainIDs: getEnvInt64s("SIWE_CHAIN_IDS", []int64{43113, 43114}),
+
+		TOTPEncKey: os.Getenv("TOTP_ENC_KEY"),
+
+		GoogleClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
+		GoogleClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
+		OAuthRedirectURL:   getEnv("OAUTH_REDIRECT_URL", "http://localhost:8081/api/v1/auth/oauth/google/callback"),
+
+		AuditQueueSize: getEnvInt("AUDIT_QUEUE_SIZE", 1024),
+
+		RateLimitEnabled: getEnv("RATE_LIMIT_ENABLED", "true") != "false",
 	}
 
 	if cfg.DatabaseURL == "" {
 		return nil, fmt.Errorf("config.Load: DATABASE_URL is required")
 	}
-
+	if cfg.RedisURL == "" {
+		return nil, fmt.Errorf("config.Load: REDIS_URL is required")
+	}
+	// RS256 keys are mandatory outside development — an ephemeral keypair
+	// would silently invalidate every session on restart.
+	if cfg.JWTPrivateKeyPEM == "" && cfg.AppEnv != "development" {
+		return nil, fmt.Errorf("config.Load: JWT_PRIVATE_KEY_PEM is required outside development")
+	}
+	// Same reasoning: an ephemeral TOTP key would brick every enrolled 2FA
+	// secret on restart.
+	if cfg.TOTPEncKey == "" && cfg.AppEnv != "development" {
+		return nil, fmt.Errorf("config.Load: TOTP_ENC_KEY is required outside development")
+	}
+	// §6 rule 5: every public endpoint stays rate-limited in production.
+	// Dev and staging may disable it for k6 load tests (single-IP traffic).
+	if !cfg.RateLimitEnabled && cfg.AppEnv == "production" {
+		return nil, fmt.Errorf("config.Load: RATE_LIMIT_ENABLED=false is not allowed in production")
+	}
 	return cfg, nil
 }
 
@@ -73,4 +151,24 @@ func getEnvDuration(key string, fallback time.Duration) time.Duration {
 		}
 	}
 	return fallback
+}
+
+// getEnvInt64s parses a comma-separated list of int64s, e.g. "43113,43114".
+func getEnvInt64s(key string, fallback []int64) []int64 {
+	v := os.Getenv(key)
+	if v == "" {
+		return fallback
+	}
+	var out []int64
+	for _, part := range strings.Split(v, ",") {
+		n, err := strconv.ParseInt(strings.TrimSpace(part), 10, 64)
+		if err != nil {
+			return fallback
+		}
+		out = append(out, n)
+	}
+	if len(out) == 0 {
+		return fallback
+	}
+	return out
 }

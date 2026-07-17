@@ -1,0 +1,54 @@
+replicaCount: 2
+
+image:
+  repository: ghcr.io/tuanzeebee/freelance-digital/user-service
+  tag: latest
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8081
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+# Non-secret configuration (secret values come from `existingSecret`).
+env:
+  APP_ENV: production
+  PORT: "8081"
+  JWT_ISSUER: freelance-digital/user-service
+  JWT_AUDIENCE: fdasmart-api
+  JWT_ACCESS_TTL: 15m
+  JWT_REFRESH_TTL: 168h
+  DEFAULT_ROLE: CLIENT
+  APP_URL: https://app.freelance-digital.example
+  CORS_ORIGINS: https://app.freelance-digital.example
+  SIWE_DOMAIN: app.freelance-digital.example
+  SIWE_URI: https://app.freelance-digital.example
+  SIWE_CHAIN_IDS: "43114"
+  SMTP_HOST: ""
+  SMTP_PORT: "587"
+  SMTP_FROM: no-reply@freelance-digital.example
+  OAUTH_REDIRECT_URL: https://api.freelance-digital.example/api/v1/auth/oauth/google/callback
+  AUDIT_QUEUE_SIZE: "1024"
+
+# Kubernetes Secret holding DATABASE_URL, REDIS_URL, RABBITMQ_URL,
+# JWT_PRIVATE_KEY_PEM, TOTP_ENC_KEY, SMTP_USER, SMTP_PASS,
+# GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET. Create it out-of-band (Vault /
+# sealed-secrets) — NEVER commit real values (CLAUDE.md security rule 1).
+existingSecret: user-service-secrets
+
+probes:
+  liveness:
+    path: /health
+    initialDelaySeconds: 3
+    periodSeconds: 10
+  readiness:
+    path: /health
+    initialDelaySeconds: 3
+    periodSeconds: 5

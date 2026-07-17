@@ -1,15 +1,13 @@
 # syntax=docker/dockerfile:1.7
-FROM golang:1.22-alpine AS builder
+FROM golang:1.26-alpine AS builder
 WORKDIR /src
-COPY go.mod go.sum* ./
-RUN go mod download || true
+COPY go.mod go.sum ./
+RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 GOOS=linux go build -o /out/app ./
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/app ./
 
-FROM alpine:3.20
-RUN adduser -D -u 10001 app
-WORKDIR /app
-COPY --from=builder /out/app /app/app
-USER app
+# distroless static: no shell, no libc, runs as nonroot (DoD §13: small image).
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=builder /out/app /app
 EXPOSE 8081
-ENTRYPOINT ["/app/app"]
+ENTRYPOINT ["/app"]

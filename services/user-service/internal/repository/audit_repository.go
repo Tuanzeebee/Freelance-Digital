@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/entity"
 )
 
@@ -16,11 +14,11 @@ type AuditRepository interface {
 }
 
 type pgAuditRepository struct {
-	pool *pgxpool.Pool
+	pool Querier
 }
 
 // NewAuditRepository returns a Postgres-backed AuditRepository.
-func NewAuditRepository(pool *pgxpool.Pool) AuditRepository {
+func NewAuditRepository(pool Querier) AuditRepository {
 	return &pgAuditRepository{pool: pool}
 }
 

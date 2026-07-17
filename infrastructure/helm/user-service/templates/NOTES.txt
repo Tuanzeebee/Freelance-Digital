@@ -1,0 +1,16 @@
+user-service deployed.
+
+1. Create the secret BEFORE first rollout (never commit values):
+   kubectl create secret generic {{ .Values.existingSecret }} \
+     --from-literal=DATABASE_URL=... \
+     --from-literal=REDIS_URL=... \
+     --from-literal=RABBITMQ_URL=... \
+     --from-literal=JWT_PRIVATE_KEY_PEM="$(openssl genrsa 2048 | base64 -w0)" \
+     --from-literal=TOTP_ENC_KEY="$(openssl rand -base64 32)" \
+     --from-literal=GOOGLE_CLIENT_ID=... \
+     --from-literal=GOOGLE_CLIENT_SECRET=...
+
+2. Run migrations (golang-migrate) against DATABASE_URL before switching traffic.
+
+3. Other services verify tokens offline via:
+   http://{{ include "user-service.fullname" . }}:{{ .Values.service.port }}/.well-known/jwks.json

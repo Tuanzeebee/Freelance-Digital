@@ -7,7 +7,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/entity"
 )
@@ -28,11 +27,11 @@ type RBACRepository interface {
 }
 
 type pgRBACRepository struct {
-	pool *pgxpool.Pool
+	pool Querier
 }
 
 // NewRBACRepository returns a Postgres-backed RBACRepository.
-func NewRBACRepository(pool *pgxpool.Pool) RBACRepository {
+func NewRBACRepository(pool Querier) RBACRepository {
 	return &pgRBACRepository{pool: pool}
 }
 
