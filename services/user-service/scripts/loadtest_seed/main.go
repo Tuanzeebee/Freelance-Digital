@@ -27,7 +27,7 @@ func main() {
 
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
-		dsn = "postgres://freelance:freelance@localhost:15432/freelance?sslmode=disable"
+		dsn = "postgres://freelance:freelance@localhost:15432/freelance?sslmode=disable" // #nosec G101 -- local compose dev credentials, seed tool only
 	}
 
 	hash, err := appcrypto.HashPassword(*password)

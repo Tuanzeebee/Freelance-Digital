@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"errors"
+	"log"
 	"os"
 
 	"github.com/gofiber/fiber/v2"
@@ -9,15 +10,16 @@ import (
 	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
 )
 
-// JWT returns a Fiber middleware that verifies RS256 access tokens issued by
-// user-service, using its public keys from /.well-known/jwks.json (offline —
-// no per-request call to user-service). It does NOT perform a DB-backed
-// permission check — that is the responsibility of downstream services that
-// own the protected resource.
+// Auth builds the two JWT middlewares used by the proxy routing table. Both
+// verify RS256 access tokens offline via user-service's JWKS (no per-request
+// call), then forward the caller identity to upstream services as X-User-*
+// headers signed with INTERNAL_HMAC_SECRET (Module 02 D6) so services can
+// verify the headers weren't forged.
 //
-// On success it forwards the claims to upstream services via X-User-* headers
-// and stashes them on c.Locals (see goauth.ClaimsFromContext).
-func JWT() fiber.Handler {
+//   - require: no/invalid token → 401.
+//   - optional: no token → passes through as guest (identity headers already
+//     stripped globally); an invalid token is still rejected.
+func Auth() (require fiber.Handler, optional fiber.Handler) {
 	jwksURL := os.Getenv("JWKS_URL")
 	if jwksURL == "" {
 		jwksURL = "http://user-service:8081/.well-known/jwks.json"
@@ -27,7 +29,17 @@ func JWT() fiber.Handler {
 		Issuer:   os.Getenv("JWT_ISSUER"),   // default in goauth
 		Audience: os.Getenv("JWT_AUDIENCE"), // default in goauth
 	})
-	return goauth.Middleware(verifier, goauth.MiddlewareOptions{ForwardHeaders: true})
+
+	secret := os.Getenv("INTERNAL_HMAC_SECRET")
+	if secret == "" {
+		secret = "dev-internal-secret"
+		log.Println("WARNING: INTERNAL_HMAC_SECRET not set — using the dev default (never in production)")
+	}
+	signer := goauth.NewHeaderSigner(secret)
+
+	require = goauth.Middleware(verifier, goauth.MiddlewareOptions{ForwardHeaders: true, Signer: signer})
+	optional = goauth.Middleware(verifier, goauth.MiddlewareOptions{ForwardHeaders: true, Signer: signer, Optional: true})
+	return require, optional
 }
 
 // ErrUnauthenticated is exported for downstream callers needing a sentinel.

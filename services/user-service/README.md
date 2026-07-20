@@ -1,4 +1,4 @@
-# user-service — Auth & Wallet (Module 01)
+# user-service — Auth & Wallet (Module 01) + Profile & Portfolio (Module 02)
 
 Go 1.25 + Fiber v2. Đăng nhập email (argon2id), ví SIWE (EIP-4361), 2FA TOTP,
 Google OAuth (PKCE), JWT **RS256** + JWKS, refresh token opaque **rotation +
@@ -112,17 +112,96 @@ session) và kiểm tra audit log `refresh.reuse_detected`.
 4. Email đã tồn tại → theo thiết kế anti-enumeration, hệ thống gửi **mail
    cảnh báo** thay vì OTP và vẫn trả 202 — đây không phải bug.
 
+---
+
+# Module 02 — Profile & Portfolio
+
+Spec: `02_PROFILE_PORTFOLIO.md`. Profile sống CÙNG service này (quyết định
+CP0-D0): row `profiles` được tạo **cùng transaction** với `accounts` nên không
+bao giờ có account thiếu profile.
+
+## Kiến trúc nhanh
+
+```
+client ─→ api-gateway (verify JWT, ký HMAC X-User-*) ─→ user-service
+                                                          ├─ profiles/skills/reviews/... (Postgres, schema public)
+                                                          ├─ Redis: cache public profile (TTL 60s) + rate limit
+                                                          ├─ /data/media  (avatar, serve qua /media)
+                                                          ├─ /data/kyc-docs (AES-256-GCM, KHÔNG bao giờ public)
+                                                          └─ RabbitMQ: outbox publish + consumer queue user-service.profile
+```
+
+- **D6**: route profile KHÔNG verify JWT — tin header `X-User-*` đã được
+  gateway ký HMAC (`INTERNAL_HMAC_SECRET`). Gọi thẳng service không chữ ký → 401.
+- **/internal/***: surface service-to-service (`X-Internal-Token`), gateway chặn
+  từ ngoài: `profile-skills` (M04), `rating-summary` (M03/M05),
+  `public-profiles` (M08/M06), `kyc/pending|review|:id/image` (M11).
+- **Consume**: `escrow.completed`, `moderation.review_hidden`, `asset.listed`,
+  `asset.delisted`, `nft.transferred`, `kyc.ocr_completed`, `admin.kyc_reviewed`
+  — tất cả idempotent (dedupe bằng natural key), poison message drop sau 1 redelivery.
+- **Publish** (outbox): `profile.updated`, `profile.skills_updated`,
+  `profile.review_created`, `profile.kyc_submitted`.
+
+## Env Module 02
+
+| Env | Default | Ghi chú |
+|---|---|---|
+| `INTERNAL_HMAC_SECRET` | dev-internal-secret | PHẢI đặt ở production (refuse default), khớp gateway |
+| `MEDIA_DIR` / `MEDIA_BASE_URL` | ./data/media / :8081/media | avatar store + URL public |
+| `KYC_DIR` | ./data/kyc-docs | private, KHÔNG nằm sau /media |
+| `KYC_ENC_KEY` | (ephemeral dev) | 32B base64; PHẢI đặt ngoài dev — mất key = mất ảnh đang chờ duyệt |
+| `KYC_CONF_THRESHOLD` / `KYC_MAX_PER_DAY` | 0.85 / 3 | ngưỡng OCR, quota submit |
+| `REVIEW_WINDOW` | 336h | D3: cửa sổ review sau escrow.completed |
+| `NFT_FALLBACK_ENABLED` | false | §6.1 cron Glacier — XOÁ khi M13 indexer chạy, không chạy song song |
+
+## Load test Module 02
+
+```bash
+docker run --rm --network freelance-digital_default \
+  -v ./services/user-service/scripts/k6:/scripts \
+  grafana/k6 run -e BASE_URL=http://api-gateway:8080 -e USERNAME=<public-username> \
+  /scripts/profile_load.js     # threshold: p95 < 50ms cho profile + skills (cached)
+```
+
+## Runbook Module 02 — 3 sự cố thường gặp
+
+### 4. Profile route trả 401 hàng loạt (qua gateway vẫn 401)
+`INTERNAL_HMAC_SECRET` của gateway và user-service lệch nhau (hoặc một bên
+vừa đổi secret, bên kia chưa restart). Đối chiếu env 2 container; log gateway
+không có gì (nó ký được), log user-service cũng không log chi tiết chữ ký —
+xác nhận bằng cách gọi thẳng service với chữ ký tự tính. Đồng bộ secret →
+restart cả hai.
+
+### 5. Review gate "mở mãi không thấy" sau khi escrow xong
+`review_eligibility` trống dù escrow completed. Thứ tự chẩn đoán:
+1. RabbitMQ sống? Queue `user-service.profile` có consumer?
+   `docker compose exec rabbitmq rabbitmqctl list_queues name consumers messages`
+2. Log user-service có `consumer: DROP escrow.completed after redelivery` →
+   payload M05 thiếu field bắt buộc `{escrow_id, buyer_id, seller_id}` — sửa
+   phía publisher, KHÔNG nới validation (contract spec §12).
+3. Event đến trước khi service boot? Queue durable — message chờ sẵn, chỉ cần
+   consumer nối lại là xử lý (idempotent, replay vô hại).
+
+### 6. KYC: admin không mở được ảnh (404) hoặc decrypt lỗi
+1. 404 sau khi đã duyệt là **đúng thiết kế** (retention 0 — ảnh bị xoá, chỉ còn
+   `doc_hashes`).
+2. Decrypt lỗi trên submission đang chờ: `KYC_ENC_KEY` đã đổi/restart với key
+   ephemeral (log boot có `WARNING: KYC_ENC_KEY not set`). Ảnh cũ không cứu
+   được — yêu cầu user submit lại (quota 3/24h tính theo DB).
+3. Mọi lần đọc ảnh có audit: `SELECT * FROM audit_logs WHERE action='kyc.image_read'`.
+
 ## Cấu trúc
 
 ```
-api/openapi.yaml        # contract (test giữ khớp implementation)
-migrations/             # golang-migrate, 0001→0004
+api/openapi.yaml        # contract (test giữ khớp implementation 2 chiều)
+migrations/             # golang-migrate, 0001→0006
 internal/
-  config/ crypto/ db/ email/ entity/ event/ handler/
-  middleware/ oauth/ redisx/ repository/ token/ usecase/
+  config/ crypto/ db/ email/ entity/ event/ handler/ imaging/
+  middleware/ nftsync/ oauth/ redisx/ repository/ storage/ token/ usecase/
 scripts/                # auth_demo.sh, wallet_demo, twofa_demo,
-                        # loadtest_seed, k6/auth_load.js
+                        # loadtest_seed, k6/auth_load.js, k6/profile_load.js
 ```
 
-Deploy k3s: Helm chart tại `infrastructure/helm/user-service`
+Deploy k3s: Helm chart tại `infrastructure/helm/user-service` (PVC media + kyc;
+secret cần thêm `INTERNAL_HMAC_SECRET`, `KYC_ENC_KEY`)
 (liveness/readiness `/health`, secret ngoài git — xem NOTES.txt của chart).

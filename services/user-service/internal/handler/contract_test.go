@@ -50,6 +50,8 @@ func registeredRoutes() map[string]bool {
 	NewAuthHandler(nil, nil, "").Register(api, stub, noRL)
 	NewMeHandler(nil, nil, nil).Register(api, stub)
 	NewRBACHandler(nil).Register(api, stub, stub)
+	NewProfileHandler(nil, nil, nil, nil).Register(api, stub, stub, stub)
+	app.Get("/media/*", stub) // mirrors main.go's Static("/media", ...) route shape
 
 	routes := map[string]bool{}
 	for _, r := range app.GetRoutes(true) {

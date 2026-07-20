@@ -1,7 +1,9 @@
 package goauth
 
 import (
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 )
@@ -17,10 +19,19 @@ const (
 // MiddlewareOptions tweaks Middleware behaviour.
 type MiddlewareOptions struct {
 	// ForwardHeaders makes the middleware set X-User-ID / X-Username /
-	// X-User-Roles on the (proxied) request — the api-gateway pattern.
-	// Downstream services may trust these ONLY when the gateway is the sole
-	// ingress; otherwise they should verify the Authorization header themselves.
+	// X-User-Roles / X-User-Wallet on the (proxied) request — the api-gateway
+	// pattern. Pair it with Signer so downstream services can verify the
+	// headers instead of blindly trusting the network (D6).
 	ForwardHeaders bool
+	// Signer adds X-Internal-Timestamp + X-Internal-Signature over the
+	// forwarded identity headers (requires ForwardHeaders).
+	Signer *HeaderSigner
+	// Optional lets requests without a bearer token through as guests
+	// (public endpoints behind the same route). A present-but-invalid token
+	// is still rejected.
+	Optional bool
+	// Now overrides the signing clock (tests).
+	Now func() time.Time
 }
 
 // Middleware returns a Fiber handler that rejects requests without a valid
@@ -31,9 +42,15 @@ func Middleware(v *Verifier, opts ...MiddlewareOptions) fiber.Handler {
 	if len(opts) > 0 {
 		opt = opts[0]
 	}
+	if opt.Now == nil {
+		opt.Now = time.Now
+	}
 	return func(c *fiber.Ctx) error {
 		raw := bearerToken(c)
 		if raw == "" {
+			if opt.Optional {
+				return c.Next() // guest — StripIdentityHeaders keeps headers clean
+			}
 			return unauthorized(c, "missing bearer token")
 		}
 		claims, err := v.Verify(c.Context(), raw)
@@ -46,10 +63,21 @@ func Middleware(v *Verifier, opts ...MiddlewareOptions) fiber.Handler {
 		c.Locals(LocalRoles, claims.Roles)
 		c.Locals(LocalPermissions, claims.Permissions)
 		if opt.ForwardHeaders {
-			c.Request().Header.Set("X-User-ID", claims.AccountID.String())
-			c.Request().Header.Set("X-Username", claims.Username)
-			if len(claims.Roles) > 0 {
-				c.Request().Header.Set("X-User-Roles", strings.Join(claims.Roles, ","))
+			id := claims.AccountID.String()
+			rolesCSV := strings.Join(claims.Roles, ",")
+			c.Request().Header.Set(HeaderUserID, id)
+			c.Request().Header.Set(HeaderUsername, claims.Username)
+			if rolesCSV != "" {
+				c.Request().Header.Set(HeaderUserRoles, rolesCSV)
+			}
+			if claims.Wallet != "" {
+				c.Request().Header.Set(HeaderUserWallet, claims.Wallet)
+			}
+			if opt.Signer != nil {
+				ts := opt.Now()
+				c.Request().Header.Set(HeaderInternalTimestamp, strconv.FormatInt(ts.Unix(), 10))
+				c.Request().Header.Set(HeaderInternalSignature,
+					opt.Signer.Sign(id, claims.Username, rolesCSV, claims.Wallet, ts))
 			}
 		}
 		return c.Next()

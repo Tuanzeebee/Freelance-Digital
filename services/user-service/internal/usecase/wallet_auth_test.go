@@ -105,6 +105,19 @@ func (f *fakeWalletRepo) ListByAccount(_ context.Context, accountID uuid.UUID) (
 	return out, nil
 }
 
+func (f *fakeWalletRepo) ListAll(_ context.Context, limit, offset int) ([]entity.AccountWallet, error) {
+	var out []entity.AccountWallet
+	for i, id := range f.order {
+		if i < offset || len(out) >= limit {
+			continue
+		}
+		if w, ok := f.wallets[id]; ok {
+			out = append(out, *w)
+		}
+	}
+	return out, nil
+}
+
 func (f *fakeWalletRepo) CountByAccount(_ context.Context, accountID uuid.UUID) (int, error) {
 	n := 0
 	for _, w := range f.wallets {

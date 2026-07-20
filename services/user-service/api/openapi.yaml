@@ -24,6 +24,7 @@ tags:
   - {name: oauth}
   - {name: profile}
   - {name: admin-rbac}
+  - {name: module02-profile}
 
 paths:
   /health:
@@ -32,6 +33,13 @@ paths:
       summary: Liveness probe
       responses:
         "200": {description: Service is up}
+  /media/*:
+    get:
+      tags: [system]
+      summary: Public media (avatar variants) — disk-backed static route in dev
+      responses:
+        "200": {description: Media object}
+        "404": {description: Unknown key}
   /.well-known/jwks.json:
     get:
       tags: [system]
@@ -454,6 +462,212 @@ paths:
         - {name: roleCode, in: path, required: true, schema: {type: string}}
       responses:
         "200": {description: Revoked}
+
+  # ---- Module 02 — Profile & Portfolio (02_PROFILE_PORTFOLIO.md §3) ----
+  # Phase 1: contract registered, every endpoint answers 501 until its phase
+  # ships. Auth'd routes trust gateway-signed X-User-* headers (D6), not a
+  # locally verified JWT — call them through the api-gateway.
+
+  /api/v1/profiles/me:
+    get:
+      tags: [module02-profile]
+      summary: Own profile, private fields included (profile-1) — Phase 2
+      security: [{bearerAuth: []}]
+      responses:
+        "200": {description: Full own profile}
+        "501": {description: Not implemented yet (Phase 2)}
+    patch:
+      tags: [module02-profile]
+      summary: Partial profile update, validated by role (profile-2) — Phase 2
+      security: [{bearerAuth: []}]
+      responses:
+        "200": {description: Updated profile}
+        "501": {description: Not implemented yet (Phase 2)}
+  /api/v1/profiles/me/avatar:
+    post:
+      tags: [module02-profile]
+      summary: Avatar upload — multipart, magic-byte check, EXIF strip (profile-2) — Phase 2
+      security: [{bearerAuth: []}]
+      responses:
+        "200": {description: Storage key of the resized avatar set}
+        "501": {description: Not implemented yet (Phase 2)}
+  /api/v1/profiles/me/skills:
+    put:
+      tags: [module02-profile]
+      summary: Replace own skill set from the catalog — freelancer only, max 20 (profile-5)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [skills]
+              properties:
+                skills:
+                  type: array
+                  maxItems: 20
+                  items:
+                    type: object
+                    required: [skill_id]
+                    properties:
+                      skill_id: {type: string, format: uuid}
+                      level: {type: string, enum: [beginner, intermediate, expert]}
+                      years: {type: integer, minimum: 0, maximum: 50}
+      responses:
+        "200": {description: Full replaced skill set}
+        "400": {description: SKILL_UNKNOWN / SKILL_LIMIT_EXCEEDED / VALIDATION_ERROR}
+        "403": {description: FREELANCER_ONLY}
+  /api/v1/profiles/me/review-eligibility:
+    get:
+      tags: [module02-profile]
+      summary: Escrows the caller may still review (profile-7) — Phase 4
+      security: [{bearerAuth: []}]
+      responses:
+        "200": {description: Eligibility list}
+        "501": {description: Not implemented yet (Phase 4)}
+  /api/v1/profiles/me/kyc:
+    get:
+      tags: [module02-profile]
+      summary: Own latest KYC submission — id number masked to last 4 digits (profile-6)
+      security: [{bearerAuth: []}]
+      responses:
+        "200": {description: Current KYC submission state (redacted)}
+        "404": {description: No submission yet}
+    post:
+      tags: [module02-profile]
+      summary: Submit KYC documents — encrypted private bucket, async OCR (profile-6)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [doc_type, front]
+              properties:
+                doc_type: {type: string, enum: [cccd, cmnd, passport]}
+                front: {type: string, format: binary}
+                back: {type: string, format: binary}
+                selfie: {type: string, format: binary}
+      responses:
+        "202": {description: Submission accepted, OCR runs async}
+        "400": {description: IMAGE_INVALID / KYC_BAD_DOC_TYPE}
+        "429": {description: KYC_RATE_LIMITED (3 / 24h)}
+  /api/v1/internal/kyc/pending:
+    get:
+      tags: [module02-profile]
+      summary: KYC submissions awaiting admin decision (M11 queue; X-Internal-Token, gateway-blocked)
+      responses:
+        "200": {description: Redacted pending submissions}
+  /api/v1/internal/kyc/review:
+    post:
+      tags: [module02-profile]
+      summary: Finalize a KYC decision — status + badge in one tx, originals deleted (M11)
+      responses:
+        "200": {description: Final status}
+        "404": {description: Unknown or already finalized}
+  /api/v1/internal/kyc/{id}/image:
+    get:
+      tags: [module02-profile]
+      summary: Decrypt one document image for an admin — every read is audited (M11)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: side, in: query, schema: {type: string, enum: [front, back, selfie]}}
+      responses:
+        "200": {description: JPEG bytes, Cache-Control no-store}
+        "404": {description: Absent side or already deleted after review}
+  /api/v1/profiles/{username}:
+    get:
+      tags: [module02-profile]
+      summary: Public profile view honoring visibility (profile-4) — Phase 2
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: Public fields only}
+        "404": {description: Unknown or private profile}
+        "501": {description: Not implemented yet (Phase 2)}
+  /api/v1/profiles/{username}/portfolio:
+    get:
+      tags: [module02-profile]
+      summary: On-chain portfolio from the materialized table, never RPC (profile-3) — Phase 5
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: Paginated portfolio items}
+        "501": {description: Not implemented yet (Phase 5)}
+  /api/v1/profiles/{username}/reviews:
+    get:
+      tags: [module02-profile]
+      summary: Public reviews, hidden ones excluded (profile-7) — Phase 4
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: Paginated reviews}
+        "501": {description: Not implemented yet (Phase 4)}
+  /api/v1/skills:
+    get:
+      tags: [module02-profile]
+      summary: Standard skill catalog (profile-5) — Cache-Control 1h
+      responses:
+        "200": {description: Active skills, ordered by category}
+  /api/v1/internal/public-profiles:
+    get:
+      tags: [module02-profile]
+      summary: Display identities (username/avatar/badge) for notification & dispute rendering (X-Internal-Token; gateway-blocked)
+      parameters:
+        - {name: account_ids, in: query, required: true, schema: {type: string}, description: comma-separated account uuids (max 500)}
+      responses:
+        "200": {description: Known profiles; unknown ids skipped}
+        "401": {description: Missing/invalid service token}
+  /api/v1/internal/rating-summary:
+    get:
+      tags: [module02-profile]
+      summary: Rating rollups of many accounts for asset/escrow cards (X-Internal-Token; blocked at the gateway)
+      parameters:
+        - {name: account_ids, in: query, required: true, schema: {type: string}, description: comma-separated account uuids (max 500)}
+      responses:
+        "200": {description: rating_avg / rating_count per account}
+        "401": {description: Missing/invalid service token}
+  /api/v1/internal/profile-skills:
+    get:
+      tags: [module02-profile]
+      summary: Skills of many profiles for ai-service matching (X-Internal-Token; blocked at the gateway)
+      parameters:
+        - {name: profile_ids, in: query, required: true, schema: {type: string}, description: comma-separated account uuids (max 500)}
+      responses:
+        "200": {description: Map profile_id → skills}
+        "401": {description: Missing/invalid service token}
+  /api/v1/username-available:
+    get:
+      tags: [module02-profile]
+      summary: Username availability check (profile-2) — Phase 2
+      parameters:
+        - {name: u, in: query, required: true, schema: {type: string}}
+      responses:
+        "200": {description: Availability flag}
+        "501": {description: Not implemented yet (Phase 2)}
+  /api/v1/reviews:
+    post:
+      tags: [module02-profile]
+      summary: Create a review — gated by review_eligibility only (profile-7, §4.4)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [escrow_id, rating]
+              properties:
+                escrow_id: {type: string, format: uuid}
+                rating: {type: integer, minimum: 1, maximum: 5}
+                comment: {type: string, maxLength: 2000}
+      responses:
+        "201": {description: Review created, rating rolled up in the same tx}
+        "403": {description: REVIEW_NOT_ELIGIBLE}
+        "409": {description: REVIEW_ALREADY_SUBMITTED}
+        "410": {description: REVIEW_WINDOW_CLOSED}
 
 components:
   securitySchemes:

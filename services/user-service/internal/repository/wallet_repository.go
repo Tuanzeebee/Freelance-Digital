@@ -26,6 +26,9 @@ type WalletRepository interface {
 	GetByID(ctx context.Context, id uuid.UUID) (*entity.AccountWallet, error)
 	GetByAddress(ctx context.Context, address string) (*entity.AccountWallet, error)
 	ListByAccount(ctx context.Context, accountID uuid.UUID) ([]entity.AccountWallet, error)
+	// ListAll pages every linked wallet — used only by the §6.1 NFT sync
+	// fallback until the M13 indexer ships.
+	ListAll(ctx context.Context, limit, offset int) ([]entity.AccountWallet, error)
 	CountByAccount(ctx context.Context, accountID uuid.UUID) (int, error)
 	Delete(ctx context.Context, id uuid.UUID) error
 	SetPrimary(ctx context.Context, accountID, walletID uuid.UUID) error
@@ -113,6 +116,24 @@ func (r *pgWalletRepository) ListByAccount(ctx context.Context, accountID uuid.U
 		w, err := scanWallet(rows)
 		if err != nil {
 			return nil, fmt.Errorf("pgWalletRepository.ListByAccount scan: %w", err)
+		}
+		out = append(out, *w)
+	}
+	return out, rows.Err()
+}
+
+func (r *pgWalletRepository) ListAll(ctx context.Context, limit, offset int) ([]entity.AccountWallet, error) {
+	rows, err := r.db.Query(ctx,
+		`SELECT `+walletColumns+` FROM account_wallets ORDER BY created_at LIMIT $1 OFFSET $2`, limit, offset)
+	if err != nil {
+		return nil, fmt.Errorf("pgWalletRepository.ListAll: %w", err)
+	}
+	defer rows.Close()
+	var out []entity.AccountWallet
+	for rows.Next() {
+		w, err := scanWallet(rows)
+		if err != nil {
+			return nil, fmt.Errorf("pgWalletRepository.ListAll scan: %w", err)
 		}
 		out = append(out, *w)
 	}

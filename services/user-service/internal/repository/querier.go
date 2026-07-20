@@ -27,7 +27,12 @@ type Repos struct {
 	Outbox   OutboxRepository
 	Wallets  WalletRepository
 	TOTP     TOTPRepository
-	OAuth    OAuthRepository
+	OAuth     OAuthRepository
+	Profiles  ProfileRepository
+	Skills    SkillRepository
+	Reviews   ReviewRepository
+	Portfolio PortfolioRepository
+	KYC       KYCRepository
 }
 
 // NewRepos binds every repository to the given Querier.
@@ -39,7 +44,12 @@ func NewRepos(q Querier) Repos {
 		Outbox:   NewOutboxRepository(q),
 		Wallets:  NewWalletRepository(q),
 		TOTP:     NewTOTPRepository(q),
-		OAuth:    NewOAuthRepository(q),
+		OAuth:     NewOAuthRepository(q),
+		Profiles:  NewProfileRepository(q),
+		Skills:    NewSkillRepository(q),
+		Reviews:   NewReviewRepository(q),
+		Portfolio: NewPortfolioRepository(q),
+		KYC:       NewKYCRepository(q),
 	}
 }
 

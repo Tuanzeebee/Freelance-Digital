@@ -140,6 +140,9 @@ func (u *AuthUsecase) registerOAuthAccount(ctx context.Context, identity *oauth.
 		if err := r.Accounts.Create(ctx, acct); err != nil {
 			return fmt.Errorf("create account: %w", err)
 		}
+		if err := r.Profiles.Create(ctx, bootstrapProfile(acct)); err != nil {
+			return fmt.Errorf("create profile: %w", err)
+		}
 		if u.defaultRole != "" {
 			role, err := r.RBAC.GetRoleByCode(ctx, u.defaultRole)
 			if err == nil && role != nil {

@@ -82,6 +82,7 @@ func (fx *authFixture) withOAuth() *fakeOAuthProvider {
 	fx.uc.tx = fakeTx{repos: repository.Repos{
 		Accounts: fx.accounts, RBAC: fx.rbac, Refresh: fx.refresh,
 		Outbox: fx.outbox, Wallets: fx.wallets, TOTP: fx.totp, OAuth: repo,
+		Profiles: fx.profiles,
 	}}
 	return provider
 }

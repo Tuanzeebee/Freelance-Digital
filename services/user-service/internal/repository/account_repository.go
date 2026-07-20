@@ -26,6 +26,11 @@ type AccountRepository interface {
 	SetBanned(ctx context.Context, id uuid.UUID, banned bool, reason string, until *time.Time) error
 
 	MarkEmailVerified(ctx context.Context, id uuid.UUID, at time.Time) error
+	// SyncProfileMirror keeps the legacy accounts.{username,display_name,bio,
+	// avatar_url} columns in step with the Module 02 profiles row (source of
+	// truth) so pre-M02 readers like /auth/me never go stale. Called in the
+	// same transaction as the profile update.
+	SyncProfileMirror(ctx context.Context, id uuid.UUID, username, displayName, bio, avatarURL string) error
 	UpdatePasswordHash(ctx context.Context, id uuid.UUID, hash string) error
 	SetFailedLogin(ctx context.Context, id uuid.UUID, count int, lockedUntil *time.Time) error
 	SetPrimaryWallet(ctx context.Context, id uuid.UUID, address string) error
@@ -195,6 +200,22 @@ func (r *pgAccountRepository) MarkEmailVerified(ctx context.Context, id uuid.UUI
 		at, entity.StatusActive, id, entity.StatusPendingVerification)
 	if err != nil {
 		return fmt.Errorf("pgAccountRepository.MarkEmailVerified: %w", err)
+	}
+	return nil
+}
+
+func (r *pgAccountRepository) SyncProfileMirror(ctx context.Context, id uuid.UUID, username, displayName, bio, avatarURL string) error {
+	_, err := r.db.Exec(ctx, `
+		UPDATE accounts SET
+			username     = NULLIF($1, ''),
+			display_name = NULLIF($2, ''),
+			bio          = NULLIF($3, ''),
+			avatar_url   = NULLIF($4, ''),
+			updated_at   = NOW()
+		WHERE id = $5`,
+		username, displayName, bio, avatarURL, id)
+	if err != nil {
+		return fmt.Errorf("pgAccountRepository.SyncProfileMirror: %w", err)
 	}
 	return nil
 }

@@ -50,10 +50,17 @@ services:
     environment:
       # RS256/JWKS verification of user-service access tokens (packages/go-auth).
       JWKS_URL: http://user-service:8081/.well-known/jwks.json
+      USER_SERVICE_URL: http://user-service:8081
+      # D6: gateway signs forwarded X-User-* identity headers with this secret.
+      INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
     depends_on: [user-service, asset-service, blockchain-service, ai-service, notification-service]
 
   user-service:
-    build: ./services/user-service
+    build:
+      # Repo-root context: user-service imports packages/go-auth (D6 identity
+      # middleware) via a go.mod replace directive — same pattern as the gateway.
+      context: .
+      dockerfile: services/user-service/Dockerfile
     ports: ["8081:8081"]
     environment:
       DATABASE_URL: postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable
@@ -77,7 +84,17 @@ services:
       OAUTH_REDIRECT_URL: ${OAUTH_REDIRECT_URL:-http://localhost:8081/api/v1/auth/oauth/google/callback}
       AUDIT_QUEUE_SIZE: "1024"
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
+      MEDIA_DIR: /data/media
+      # Avatars are served through the gateway so clients only see one origin.
+      MEDIA_BASE_URL: http://localhost:8080/media
+      # KYC: private encrypted store — separate volume, never behind /media.
+      KYC_DIR: /data/kyc-docs
+      KYC_ENC_KEY: ${KYC_ENC_KEY:-}
       APP_ENV: development
+    volumes:
+      - media-data:/data/media
+      - kyc-data:/data/kyc-docs
     depends_on:
       postgres:
         condition: service_healthy
@@ -132,3 +149,5 @@ services:
 
 volumes:
   postgres-data:
+  media-data:
+  kyc-data:

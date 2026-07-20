@@ -48,6 +48,34 @@ type Config struct {
 	// TOTPEncKey seals TOTP secrets with AES-256-GCM (§6.5): 32 bytes, base64.
 	TOTPEncKey string
 
+	// InternalHMACSecret verifies the gateway-signed X-User-* identity headers
+	// on Module 02 profile routes (CP0 decision D6a). Must match the gateway's
+	// INTERNAL_HMAC_SECRET.
+	InternalHMACSecret string
+
+	// Media storage (02 spec §6.3). Disk-backed for dev; served under /media.
+	MediaDir     string
+	MediaBaseURL string
+
+	// ReviewWindow is 02 spec D3: how long after escrow.completed a review
+	// may still be created (default 14 days).
+	ReviewWindow time.Duration
+
+	// KYC (02 spec §6.4). Documents live in a separate PRIVATE dir, encrypted
+	// with AES-256-GCM under KYCEncKey (32 bytes, base64) — never served by
+	// the /media static route.
+	KYCDir           string
+	KYCEncKey        string
+	KYCConfThreshold float64
+	KYCMaxPerDay     int
+
+	// NFT sync fallback (02 spec §6.1) — TEMPORARY until the M13 indexer.
+	// Disabled by default; never enable alongside the indexer.
+	NFTFallbackEnabled  bool
+	NFTFallbackInterval time.Duration
+	NFTFallbackChainID  int64
+	GlacierBaseURL      string
+
 	// Google OAuth (auth-4). Empty client ID disables the /auth/oauth/*
 	// endpoints (503 OAUTH_NOT_CONFIGURED).
 	GoogleClientID     string
@@ -95,6 +123,23 @@ func Load() (*Config, error) {
 
 		TOTPEncKey: os.Getenv("TOTP_ENC_KEY"),
 
+		InternalHMACSecret: getEnv("INTERNAL_HMAC_SECRET", "dev-internal-secret"),
+
+		MediaDir:     getEnv("MEDIA_DIR", "./data/media"),
+		MediaBaseURL: getEnv("MEDIA_BASE_URL", "http://localhost:8081/media"),
+
+		ReviewWindow: getEnvDuration("REVIEW_WINDOW", 14*24*time.Hour),
+
+		KYCDir:           getEnv("KYC_DIR", "./data/kyc-docs"),
+		KYCEncKey:        os.Getenv("KYC_ENC_KEY"),
+		KYCConfThreshold: getEnvFloat("KYC_CONF_THRESHOLD", 0.85),
+		KYCMaxPerDay:     getEnvInt("KYC_MAX_PER_DAY", 3),
+
+		NFTFallbackEnabled:  getEnv("NFT_FALLBACK_ENABLED", "false") == "true",
+		NFTFallbackInterval: getEnvDuration("NFT_FALLBACK_INTERVAL", 5*time.Minute),
+		NFTFallbackChainID:  int64(getEnvInt("NFT_FALLBACK_CHAIN_ID", 43113)),
+		GlacierBaseURL:      getEnv("GLACIER_BASE_URL", "https://glacier-api.avax.network"),
+
 		GoogleClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
 		GoogleClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
 		OAuthRedirectURL:   getEnv("OAUTH_REDIRECT_URL", "http://localhost:8081/api/v1/auth/oauth/google/callback"),
@@ -120,6 +165,14 @@ func Load() (*Config, error) {
 	if cfg.TOTPEncKey == "" && cfg.AppEnv != "development" {
 		return nil, fmt.Errorf("config.Load: TOTP_ENC_KEY is required outside development")
 	}
+	// An ephemeral KYC key would brick every stored document on restart.
+	if cfg.KYCEncKey == "" && cfg.AppEnv != "development" {
+		return nil, fmt.Errorf("config.Load: KYC_ENC_KEY is required outside development")
+	}
+	// The dev default would let anyone forge identity headers in production.
+	if cfg.InternalHMACSecret == "dev-internal-secret" && cfg.AppEnv == "production" {
+		return nil, fmt.Errorf("config.Load: INTERNAL_HMAC_SECRET must be set in production")
+	}
 	// §6 rule 5: every public endpoint stays rate-limited in production.
 	// Dev and staging may disable it for k6 load tests (single-IP traffic).
 	if !cfg.RateLimitEnabled && cfg.AppEnv == "production" {
@@ -139,6 +192,15 @@ func getEnvInt(key string, fallback int) int {
 	if v := os.Getenv(key); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			return n
+		}
+	}
+	return fallback
+}
+
+func getEnvFloat(key string, fallback float64) float64 {
+	if v := os.Getenv(key); v != "" {
+		if f, err := strconv.ParseFloat(v, 64); err == nil {
+			return f
 		}
 	}
 	return fallback

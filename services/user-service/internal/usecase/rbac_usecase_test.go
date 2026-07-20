@@ -96,6 +96,13 @@ func (f *fakeAccountRepo) MarkEmailVerified(_ context.Context, id uuid.UUID, at 
 	return nil
 }
 
+func (f *fakeAccountRepo) SyncProfileMirror(_ context.Context, id uuid.UUID, username, displayName, bio, avatarURL string) error {
+	if a, ok := f.accounts[id]; ok {
+		a.Username, a.DisplayName, a.Bio, a.AvatarURL = username, displayName, bio, avatarURL
+	}
+	return nil
+}
+
 func (f *fakeAccountRepo) UpdatePasswordHash(_ context.Context, id uuid.UUID, hash string) error {
 	if a, ok := f.accounts[id]; ok {
 		a.PasswordHash = hash

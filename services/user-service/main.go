@@ -13,6 +13,8 @@ import (
 	recoverer "github.com/gofiber/fiber/v2/middleware/recover"
 	"github.com/gofiber/fiber/v2/middleware/requestid"
 
+	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
+
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/config"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/crypto"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/db"
@@ -20,9 +22,11 @@ import (
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/event"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/handler"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/middleware"
+	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/nftsync"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/oauth"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/redisx"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/repository"
+	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/storage"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/token"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/usecase"
 )
@@ -136,20 +140,87 @@ func main() {
 	})
 	rbacUC := usecase.NewRBACUsecase(accountRepo, rbacRepo)
 
+	// Module 02: profile storage + usecase
+	mediaStore, err := storage.NewDisk(cfg.MediaDir, cfg.MediaBaseURL)
+	if err != nil {
+		log.Fatalf("media storage: %v", err)
+	}
+	profileRepo := repository.NewProfileRepository(pool)
+	profileUC := usecase.NewProfileUsecase(usecase.ProfileDeps{
+		Profiles: profileRepo,
+		Skills:   repository.NewSkillRepository(pool),
+		Tx:       txRunner,
+		Store:    mediaStore,
+		Cache:    codes, // §1: Redis cache for guest public-profile views
+		CacheTTL: time.Minute,
+	})
+	reviewUC := usecase.NewReviewUsecase(usecase.ReviewDeps{
+		Reviews:  repository.NewReviewRepository(pool),
+		Profiles: profileRepo,
+		Tx:       txRunner,
+		Window:   cfg.ReviewWindow,
+	})
+	portfolioUC := usecase.NewPortfolioUsecase(usecase.PortfolioDeps{
+		Portfolio: repository.NewPortfolioRepository(pool),
+		Profiles:  profileRepo,
+		Wallets:   walletRepo,
+		Tx:        txRunner,
+	})
+
+	// Module 02 §6.4: KYC documents — separate PRIVATE store, encrypted at rest.
+	kycKey := cfg.KYCEncKey
+	if kycKey == "" {
+		kycKey, err = crypto.GenerateAEADKey()
+		if err != nil {
+			log.Fatalf("kyc key: %v", err)
+		}
+		log.Println("WARNING: KYC_ENC_KEY not set — using an ephemeral key (dev only, stored KYC docs unreadable after restart)")
+	}
+	kycCipher, err := crypto.NewAEAD(kycKey)
+	if err != nil {
+		log.Fatalf("kyc cipher: %v", err)
+	}
+	kycStore, err := storage.NewDisk(cfg.KYCDir, "") // no public URL — never served
+	if err != nil {
+		log.Fatalf("kyc storage: %v", err)
+	}
+	kycUC := usecase.NewKYCUsecase(usecase.KYCDeps{
+		KYC:           repository.NewKYCRepository(pool),
+		Profiles:      profileRepo,
+		Tx:            txRunner,
+		Store:         kycStore,
+		Cipher:        kycCipher,
+		Audit:         auditWriter,
+		ConfThreshold: cfg.KYCConfThreshold,
+		MaxPerDay:     cfg.KYCMaxPerDay,
+	})
+
 	// --- Transactional outbox worker (spec §9)
 	if cfg.RabbitMQURL != "" {
 		publisher := event.NewPublisher(cfg.RabbitMQURL)
 		defer publisher.Close()
 		worker := event.NewWorker(outboxRepo, publisher, time.Second)
 		go worker.Run(ctx)
+
+		// Module 02 §5: consume cross-service events (idempotent handlers).
+		consumer := event.NewConsumer(cfg.RabbitMQURL, "user-service.profile")
+		consumer.Handle("escrow.completed", reviewUC.HandleEscrowCompleted)
+		consumer.Handle("moderation.review_hidden", reviewUC.HandleReviewHidden)
+		consumer.Handle("asset.listed", portfolioUC.HandleAssetListed)
+		consumer.Handle("asset.delisted", portfolioUC.HandleAssetDelisted)
+		consumer.Handle("nft.transferred", portfolioUC.HandleNFTTransferred)
+		consumer.Handle("kyc.ocr_completed", kycUC.HandleOCRCompleted)
+		consumer.Handle("admin.kyc_reviewed", kycUC.HandleAdminReviewed)
+		go consumer.Run(ctx)
 	} else {
-		log.Println("WARNING: RABBITMQ_URL not set — outbox events accumulate unpublished")
+		log.Println("WARNING: RABBITMQ_URL not set — outbox events accumulate unpublished, review gate never opens")
 	}
 
 	// --- HTTP
 	app := fiber.New(fiber.Config{
 		AppName:               "user-service",
 		DisableStartupMessage: true,
+		BodyLimit:             8 << 20, // avatar/KYC multipart: 5MB file + form overhead
 	})
 	app.Use(requestid.New())
 	app.Use(recoverer.New()) // a panicking handler must never kill the process
@@ -194,6 +265,39 @@ func main() {
 	handler.NewAuthHandler(authUC, rlBackend, cfg.AppURL).Register(api, requireAuth, rl)
 	handler.NewMeHandler(accountRepo, rbacUC, walletRepo).Register(api, requireAuth)
 	handler.NewRBACHandler(rbacUC).Register(api, requireAuth, requireAdmin)
+
+	// Module 02: profile routes trust the gateway-verified identity (D6 HMAC
+	// headers), NOT a locally re-verified JWT — direct calls must come signed.
+	requireIdentity := goauth.InternalAuth(cfg.InternalHMACSecret)
+	optionalIdentity := goauth.InternalAuth(cfg.InternalHMACSecret, goauth.InternalAuthOptions{Optional: true})
+	requireService := goauth.ServiceAuth(cfg.InternalHMACSecret)
+	handler.NewProfileHandler(profileUC, reviewUC, portfolioUC, kycUC).Register(api, requireIdentity, optionalIdentity, requireService)
+
+	// §6.1 TEMPORARY cron fallback for portfolio NFTs. TODO(M13): delete when
+	// the indexer publishes nft.transferred — never run both.
+	if cfg.NFTFallbackEnabled {
+		syncer := nftsync.NewSyncer(nftsync.Deps{
+			Fetch: &nftsync.GlacierFetcher{BaseURL: cfg.GlacierBaseURL},
+			ListWallets: func(ctx context.Context, limit, offset int) ([]nftsync.Wallet, error) {
+				rows, err := walletRepo.ListAll(ctx, limit, offset)
+				if err != nil {
+					return nil, err
+				}
+				out := make([]nftsync.Wallet, len(rows))
+				for i, w := range rows {
+					chain := w.ChainID
+					if chain == 0 {
+						chain = cfg.NFTFallbackChainID
+					}
+					out[i] = nftsync.Wallet{AccountID: w.AccountID, Address: w.WalletAddress, ChainID: chain}
+				}
+				return out, nil
+			},
+			Upsert: portfolioUC.UpsertOwnedNFT,
+		}, cfg.NFTFallbackInterval)
+		go syncer.Run(ctx)
+	}
+	app.Static("/media", cfg.MediaDir) // public media (avatars); KYC docs never land here
 
 	// --- Run with graceful shutdown
 	go func() {

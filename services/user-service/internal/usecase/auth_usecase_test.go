@@ -219,6 +219,7 @@ type authFixture struct {
 	outbox   *fakeOutboxRepo
 	wallets  *fakeWalletRepo
 	totp     *fakeTOTPRepo
+	profiles *fakeProfileRepo
 	codes    *fakeCodeStore
 	mail     *fakeSender
 	audit    *fakeAudit
@@ -233,6 +234,7 @@ func newAuthFixture(t *testing.T) *authFixture {
 	outbox := &fakeOutboxRepo{}
 	wallets := newFakeWalletRepo()
 	totpRepo := newFakeTOTPRepo()
+	profiles := newFakeProfileRepo()
 	codes := newFakeCodeStore()
 	mail := &fakeSender{}
 	audit := &fakeAudit{}
@@ -257,6 +259,7 @@ func newAuthFixture(t *testing.T) *authFixture {
 		TOTP:     totpRepo,
 		Tx: fakeTx{repos: repository.Repos{
 			Accounts: accts, RBAC: rbac, Refresh: refresh, Outbox: outbox, Wallets: wallets, TOTP: totpRepo,
+			Profiles: profiles,
 		}},
 		Tokens:       tokens,
 		Codes:        codes,
@@ -272,7 +275,8 @@ func newAuthFixture(t *testing.T) *authFixture {
 	})
 	return &authFixture{
 		uc: uc, accounts: accts, rbac: rbac, refresh: refresh,
-		outbox: outbox, wallets: wallets, totp: totpRepo, codes: codes, mail: mail, audit: audit, tokens: tokens,
+		outbox: outbox, wallets: wallets, totp: totpRepo, profiles: profiles,
+		codes: codes, mail: mail, audit: audit, tokens: tokens,
 	}
 }
 

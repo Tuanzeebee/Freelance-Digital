@@ -1,0 +1,33 @@
+# Module 02 media + KYC volumes. ReadWriteOnce pins writes to one node —
+# with replicaCount > 1 on multi-node clusters switch the storage backend to
+# S3/MinIO instead of scaling this chart (Disk storage is the dev/single-node
+# path).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "user-service.fullname" . }}-media
+  labels:
+    {{- include "user-service.labels" . | nindent 4 }}
+spec:
+  accessModes: ["ReadWriteOnce"]
+  {{- with .Values.persistence.media.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.persistence.media.size }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "user-service.fullname" . }}-kyc
+  labels:
+    {{- include "user-service.labels" . | nindent 4 }}
+spec:
+  accessModes: ["ReadWriteOnce"]
+  {{- with .Values.persistence.kyc.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.persistence.kyc.size }}

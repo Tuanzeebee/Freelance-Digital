@@ -50,3 +50,15 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
+          volumeMounts:
+            - name: media
+              mountPath: /data/media
+            - name: kyc-docs
+              mountPath: /data/kyc-docs
+      volumes:
+        - name: media
+          persistentVolumeClaim:
+            claimName: {{ include "user-service.fullname" . }}-media
+        - name: kyc-docs
+          persistentVolumeClaim:
+            claimName: {{ include "user-service.fullname" . }}-kyc

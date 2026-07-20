@@ -252,6 +252,9 @@ func (u *AuthUsecase) Register(ctx context.Context, in RegisterInput) error {
 		if err := r.Accounts.Create(ctx, acct); err != nil {
 			return fmt.Errorf("create account: %w", err)
 		}
+		if err := r.Profiles.Create(ctx, bootstrapProfile(acct)); err != nil {
+			return fmt.Errorf("create profile: %w", err)
+		}
 		if u.defaultRole != "" {
 			role, err := r.RBAC.GetRoleByCode(ctx, u.defaultRole)
 			if err == nil && role != nil {
@@ -339,6 +342,11 @@ func (u *AuthUsecase) VerifyEmail(ctx context.Context, emailAddr, otp string) er
 
 	err = u.tx.WithinTx(ctx, func(r repository.Repos) error {
 		if err := r.Accounts.MarkEmailVerified(ctx, acct.ID, u.now()); err != nil {
+			return err
+		}
+		// Module 02: profiles.email_verified is denormalized for the badge —
+		// same transaction so the two flags can never disagree.
+		if err := r.Profiles.SetEmailVerified(ctx, acct.ID, true); err != nil {
 			return err
 		}
 		return r.Outbox.Insert(ctx, "auth.account.verified", map[string]any{

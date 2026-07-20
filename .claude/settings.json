@@ -81,7 +81,20 @@
       "Bash(py -3.11 -m venv .venv)",
       "Bash(.venv/Scripts/python -m pip install --upgrade pip -q)",
       "Bash(.venv/Scripts/python --version)",
-      "Bash(.venv/Scripts/python -m pip install -r requirements.txt -q)"
+      "Bash(.venv/Scripts/python -m pip install -r requirements.txt -q)",
+      "Bash(docker network *)",
+      "Bash(netstat -ano)",
+      "Bash(tasklist //FI \"PID eq 7272\" //FO CSV)",
+      "Bash(docker compose *)",
+      "Bash(docker run *)",
+      "Bash(MSYS_NO_PATHCONV=1 docker run --rm -v \"d:/Cap2BlockChain/Freelance-Digital/services/user-service/migrations:/migrations\" --network freelance-digital_default migrate/migrate -path=/migrations -database \"postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable\" up)",
+      "Bash(docker exec *)",
+      "Bash(PGPASSWORD=freelance psql -h localhost -p 5432 -U freelance -d freelance -tc \"select count\\(*\\) from schema_migrations\")",
+      "Read(//c/Program Files/PostgreSQL//**)",
+      "Read(//c/Program Files/PostgreSQL/**)",
+      "Bash(PGPASSWORD=freelance \"/c/Program Files/PostgreSQL/18/bin/psql.exe\" -h localhost -p 5432 -U freelance -d freelance -tc \"select count\\(*\\) from accounts\")",
+      "Bash(PGPASSWORD=freelance \"/c/Program Files/PostgreSQL/18/bin/psql.exe\" -h 127.0.0.1 -p 5432 -U freelance -d freelance -tc \"select count\\(*\\) from accounts\")",
+      "Bash(PGPASSWORD=freelance \"/c/Program Files/PostgreSQL/18/bin/psql.exe\" -h 127.0.0.1 -p 5433 -U freelance -d freelance -tc \"select count\\(*\\) from information_schema.tables where table_schema='public'\")"
     ],
     "deny": [
       "Bash(rm -rf /)",
