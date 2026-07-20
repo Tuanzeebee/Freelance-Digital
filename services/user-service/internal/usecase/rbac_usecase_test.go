@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -78,6 +79,55 @@ func (f *fakeAccountRepo) SetBanned(_ context.Context, id uuid.UUID, banned bool
 		a.IsBanned = banned
 		a.BanReason = reason
 		a.BanUntil = until
+		if banned {
+			a.Status = entity.StatusBanned
+		} else {
+			a.Status = entity.StatusActive
+		}
+	}
+	return nil
+}
+
+func (f *fakeAccountRepo) MarkEmailVerified(_ context.Context, id uuid.UUID, at time.Time) error {
+	if a, ok := f.accounts[id]; ok && a.Status == entity.StatusPendingVerification {
+		a.EmailVerifiedAt = &at
+		a.Status = entity.StatusActive
+	}
+	return nil
+}
+
+func (f *fakeAccountRepo) SyncProfileMirror(_ context.Context, id uuid.UUID, username, displayName, bio, avatarURL string) error {
+	if a, ok := f.accounts[id]; ok {
+		a.Username, a.DisplayName, a.Bio, a.AvatarURL = username, displayName, bio, avatarURL
+	}
+	return nil
+}
+
+func (f *fakeAccountRepo) UpdatePasswordHash(_ context.Context, id uuid.UUID, hash string) error {
+	if a, ok := f.accounts[id]; ok {
+		a.PasswordHash = hash
+	}
+	return nil
+}
+
+func (f *fakeAccountRepo) SetFailedLogin(_ context.Context, id uuid.UUID, count int, lockedUntil *time.Time) error {
+	if a, ok := f.accounts[id]; ok {
+		a.FailedLoginCount = count
+		a.LockedUntil = lockedUntil
+	}
+	return nil
+}
+
+func (f *fakeAccountRepo) SetPrimaryWallet(_ context.Context, id uuid.UUID, address string) error {
+	if a, ok := f.accounts[id]; ok {
+		a.PrimaryWallet = strings.ToLower(address)
+	}
+	return nil
+}
+
+func (f *fakeAccountRepo) SetTOTPEnabled(_ context.Context, id uuid.UUID, enabled bool) error {
+	if a, ok := f.accounts[id]; ok {
+		a.TOTPEnabled = enabled
 	}
 	return nil
 }
@@ -96,6 +146,7 @@ func newFakeRBACRepo() *fakeRBACRepo {
 		roles: []entity.Role{
 			{ID: 1, Code: "FREELANCER", Name: "Freelancer"},
 			{ID: 2, Code: "ADMIN", Name: "Admin"},
+			{ID: 3, Code: "CLIENT", Name: "Client"},
 		},
 		permissions: []entity.Permission{
 			{ID: 1, Code: "ASSET_CREATE_OWN", Scope: entity.ScopeOwn, FunctionID: 1},
@@ -105,6 +156,7 @@ func newFakeRBACRepo() *fakeRBACRepo {
 		rolePerms: map[string][]string{
 			"FREELANCER": {"ASSET_CREATE_OWN", "ASSET_VIEW_ALL"},
 			"ADMIN":      {"ASSET_CREATE_OWN", "ASSET_VIEW_ALL", "ADMIN_VIEW_ALL"},
+			"CLIENT":     {"ASSET_VIEW_ALL"},
 		},
 		accountRoles: map[uuid.UUID][]string{},
 	}

@@ -1,6 +1,8 @@
 package middleware
 
 import (
+	"time"
+
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 )
@@ -11,6 +13,8 @@ const (
 	ctxKeyUsername    = "rbac.username"
 	ctxKeyRoles       = "rbac.roles"
 	ctxKeyPermissions = "rbac.permissions"
+	ctxKeyJTI         = "auth.jti"
+	ctxKeyTokenExpiry = "auth.token_expiry" // #nosec G101 -- locals key name, not a credential
 )
 
 // AccountIDFromContext returns the account UUID for the current request, if
@@ -42,4 +46,21 @@ func PermissionsFromContext(c *fiber.Ctx) []string {
 		return v
 	}
 	return nil
+}
+
+// JTIFromContext returns the access token's jti — needed by logout to
+// denylist the token for its remaining lifetime.
+func JTIFromContext(c *fiber.Ctx) string {
+	if v, ok := c.Locals(ctxKeyJTI).(string); ok {
+		return v
+	}
+	return ""
+}
+
+// TokenExpiryFromContext returns the access token's expiry time.
+func TokenExpiryFromContext(c *fiber.Ctx) time.Time {
+	if v, ok := c.Locals(ctxKeyTokenExpiry).(time.Time); ok {
+		return v
+	}
+	return time.Time{}
 }

@@ -19,7 +19,9 @@ func main() {
 
 	middleware.Register(app)
 	health.Register(app)
-	proxy.Register(app)
+
+	requireAuth, optionalAuth := middleware.Auth()
+	proxy.Register(app, proxy.Config{RequireAuth: requireAuth, OptionalAuth: optionalAuth})
 
 	port := os.Getenv("PORT")
 	if port == "" {

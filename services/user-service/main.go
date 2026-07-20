@@ -9,12 +9,25 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/middleware/cors"
+	recoverer "github.com/gofiber/fiber/v2/middleware/recover"
+	"github.com/gofiber/fiber/v2/middleware/requestid"
+
+	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/config"
+	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/crypto"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/db"
+	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/email"
+	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/event"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/handler"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/middleware"
+	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/nftsync"
+	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/oauth"
+	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/redisx"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/repository"
+	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/storage"
+	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/token"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/usecase"
 )
 
@@ -33,14 +46,69 @@ func main() {
 	}
 	defer pool.Close()
 
+	rdb, err := redisx.New(ctx, cfg.RedisURL)
+	if err != nil {
+		log.Fatalf("redis: %v", err)
+	}
+	defer rdb.Close()
+	codes := redisx.NewCodeStore(rdb)
+	limiter := redisx.NewRateLimiter(rdb)
+
 	// --- Repositories
 	accountRepo := repository.NewAccountRepository(pool)
 	rbacRepo := repository.NewRBACRepository(pool)
 	refreshRepo := repository.NewRefreshTokenRepository(pool)
 	auditRepo := repository.NewAuditRepository(pool)
+	outboxRepo := repository.NewOutboxRepository(pool)
+	walletRepo := repository.NewWalletRepository(pool)
+	totpRepo := repository.NewTOTPRepository(pool)
+	oauthRepo := repository.NewOAuthRepository(pool)
+	txRunner := repository.NewTx(pool)
 
 	// --- Domain services
-	tokens := usecase.NewTokenService(cfg.JWTSecret, cfg.JWTAccessTTL)
+	var extraPub []string
+	if cfg.JWTPublicKeyPEMSecondary != "" {
+		extraPub = append(extraPub, cfg.JWTPublicKeyPEMSecondary)
+	}
+	tokens, generatedKey, err := token.NewService(token.Config{
+		PrivateKeyPEM:      cfg.JWTPrivateKeyPEM,
+		ExtraPublicKeyPEMs: extraPub,
+		Issuer:             cfg.JWTIssuer,
+		Audience:           cfg.JWTAudience,
+		AccessTTL:          cfg.JWTAccessTTL,
+	})
+	if err != nil {
+		log.Fatalf("token service: %v", err)
+	}
+	if generatedKey {
+		log.Println("WARNING: JWT_PRIVATE_KEY_PEM not set — using an ephemeral RSA keypair (dev only, sessions die on restart)")
+	}
+
+	var mail email.Sender = email.NoopSender{}
+	if cfg.SMTPHost != "" {
+		mail = email.NewSMTPSender(cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPFrom, cfg.SMTPUser, cfg.SMTPPass)
+	} else {
+		log.Println("WARNING: SMTP_HOST not set — OTP/reset emails are dropped (noop sender)")
+	}
+
+	totpKey := cfg.TOTPEncKey
+	if totpKey == "" {
+		totpKey, err = crypto.GenerateAEADKey()
+		if err != nil {
+			log.Fatalf("totp key: %v", err)
+		}
+		log.Println("WARNING: TOTP_ENC_KEY not set — using an ephemeral key (dev only, enrolled 2FA secrets die on restart)")
+	}
+	totpCipher, err := crypto.NewAEAD(totpKey)
+	if err != nil {
+		log.Fatalf("totp cipher: %v", err)
+	}
+
+	googleOAuth := oauth.NewGoogleProvider(cfg.GoogleClientID, cfg.GoogleClientSecret, cfg.OAuthRedirectURL)
+	if !googleOAuth.Configured() {
+		log.Println("WARNING: GOOGLE_CLIENT_ID/SECRET not set — /auth/oauth/google returns 503")
+	}
+
 	auditWriter := usecase.NewAuditWriter(auditRepo, cfg.AuditQueueSize)
 	defer func() {
 		shutdownCtx, c := context.WithTimeout(context.Background(), 5*time.Second)
@@ -48,30 +116,188 @@ func main() {
 		auditWriter.Stop(shutdownCtx)
 	}()
 
-	authUC := usecase.NewAuthUsecase(accountRepo, refreshRepo, rbacRepo, tokens, cfg.BcryptCost, cfg.JWTRefreshTTL, "FREELANCER")
+	authUC := usecase.NewAuthUsecase(usecase.AuthDeps{
+		Accounts:      accountRepo,
+		Refresh:       refreshRepo,
+		RBAC:          rbacRepo,
+		Outbox:        outboxRepo,
+		Wallets:       walletRepo,
+		TOTP:          totpRepo,
+		OAuth:         oauthRepo,
+		Tx:            txRunner,
+		Tokens:        tokens,
+		Codes:         codes,
+		Mail:          mail,
+		Audit:         auditWriter,
+		TOTPCipher:    totpCipher,
+		OAuthProvider: googleOAuth,
+		RefreshTTL:    cfg.JWTRefreshTTL,
+		DefaultRole:   cfg.DefaultRole,
+		AppURL:        cfg.AppURL,
+		SIWEDomain:    cfg.SIWEDomain,
+		SIWEURI:       cfg.SIWEURI,
+		SIWEChainIDs:  cfg.SIWEChainIDs,
+	})
 	rbacUC := usecase.NewRBACUsecase(accountRepo, rbacRepo)
+
+	// Module 02: profile storage + usecase
+	mediaStore, err := storage.NewDisk(cfg.MediaDir, cfg.MediaBaseURL)
+	if err != nil {
+		log.Fatalf("media storage: %v", err)
+	}
+	profileRepo := repository.NewProfileRepository(pool)
+	profileUC := usecase.NewProfileUsecase(usecase.ProfileDeps{
+		Profiles: profileRepo,
+		Skills:   repository.NewSkillRepository(pool),
+		Tx:       txRunner,
+		Store:    mediaStore,
+		Cache:    codes, // §1: Redis cache for guest public-profile views
+		CacheTTL: time.Minute,
+	})
+	reviewUC := usecase.NewReviewUsecase(usecase.ReviewDeps{
+		Reviews:  repository.NewReviewRepository(pool),
+		Profiles: profileRepo,
+		Tx:       txRunner,
+		Window:   cfg.ReviewWindow,
+	})
+	portfolioUC := usecase.NewPortfolioUsecase(usecase.PortfolioDeps{
+		Portfolio: repository.NewPortfolioRepository(pool),
+		Profiles:  profileRepo,
+		Wallets:   walletRepo,
+		Tx:        txRunner,
+	})
+
+	// Module 02 §6.4: KYC documents — separate PRIVATE store, encrypted at rest.
+	kycKey := cfg.KYCEncKey
+	if kycKey == "" {
+		kycKey, err = crypto.GenerateAEADKey()
+		if err != nil {
+			log.Fatalf("kyc key: %v", err)
+		}
+		log.Println("WARNING: KYC_ENC_KEY not set — using an ephemeral key (dev only, stored KYC docs unreadable after restart)")
+	}
+	kycCipher, err := crypto.NewAEAD(kycKey)
+	if err != nil {
+		log.Fatalf("kyc cipher: %v", err)
+	}
+	kycStore, err := storage.NewDisk(cfg.KYCDir, "") // no public URL — never served
+	if err != nil {
+		log.Fatalf("kyc storage: %v", err)
+	}
+	kycUC := usecase.NewKYCUsecase(usecase.KYCDeps{
+		KYC:           repository.NewKYCRepository(pool),
+		Profiles:      profileRepo,
+		Tx:            txRunner,
+		Store:         kycStore,
+		Cipher:        kycCipher,
+		Audit:         auditWriter,
+		ConfThreshold: cfg.KYCConfThreshold,
+		MaxPerDay:     cfg.KYCMaxPerDay,
+	})
+
+	// --- Transactional outbox worker (spec §9)
+	if cfg.RabbitMQURL != "" {
+		publisher := event.NewPublisher(cfg.RabbitMQURL)
+		defer publisher.Close()
+		worker := event.NewWorker(outboxRepo, publisher, time.Second)
+		go worker.Run(ctx)
+
+		// Module 02 §5: consume cross-service events (idempotent handlers).
+		consumer := event.NewConsumer(cfg.RabbitMQURL, "user-service.profile")
+		consumer.Handle("escrow.completed", reviewUC.HandleEscrowCompleted)
+		consumer.Handle("moderation.review_hidden", reviewUC.HandleReviewHidden)
+		consumer.Handle("asset.listed", portfolioUC.HandleAssetListed)
+		consumer.Handle("asset.delisted", portfolioUC.HandleAssetDelisted)
+		consumer.Handle("nft.transferred", portfolioUC.HandleNFTTransferred)
+		consumer.Handle("kyc.ocr_completed", kycUC.HandleOCRCompleted)
+		consumer.Handle("admin.kyc_reviewed", kycUC.HandleAdminReviewed)
+		go consumer.Run(ctx)
+	} else {
+		log.Println("WARNING: RABBITMQ_URL not set — outbox events accumulate unpublished, review gate never opens")
+	}
 
 	// --- HTTP
 	app := fiber.New(fiber.Config{
 		AppName:               "user-service",
 		DisableStartupMessage: true,
+		BodyLimit:             8 << 20, // avatar/KYC multipart: 5MB file + form overhead
 	})
+	app.Use(requestid.New())
+	app.Use(recoverer.New()) // a panicking handler must never kill the process
+	app.Use(cors.New(cors.Config{
+		AllowOrigins:     cfg.CORSOrigins, // §6.6: explicit allowlist, never "*"
+		AllowCredentials: true,
+		AllowHeaders:     "Origin, Content-Type, Accept, Authorization, X-Client-Type",
+	}))
 	app.Get("/health", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"status": "ok", "service": "user-service"})
+	})
+	// Offline JWT verification for every other service (spec §1 rule 2).
+	app.Get("/.well-known/jwks.json", func(c *fiber.Ctx) error {
+		doc, err := tokens.JWKS()
+		if err != nil {
+			return c.SendStatus(fiber.StatusInternalServerError)
+		}
+		c.Set(fiber.HeaderCacheControl, "public, max-age=600")
+		c.Type("json")
+		return c.Send(doc)
 	})
 
 	api := app.Group("/api/v1")
 
-	requireAuth := middleware.JWT(tokens)
+	requireAuth := middleware.JWT(tokens, authUC)
 	requireAdmin := middleware.RequirePermission("ADMIN_VIEW_ALL", middleware.RequirePermissionOptions{
 		RBAC:   rbacUC,
 		Audit:  auditWriter,
 		Action: "ADMIN_ACCESS",
 	})
+	var rlBackend middleware.Limiter
+	if cfg.RateLimitEnabled {
+		rlBackend = limiter
+	} else {
+		log.Println("WARNING: RATE_LIMIT_ENABLED=false — public endpoints are UNTHROTTLED (dev/load-test only)")
+	}
+	rl := func(l handler.RouteLimit) fiber.Handler {
+		return middleware.RateLimit(rlBackend, l.Scope, l.Limit, l.Window)
+	}
 
-	handler.NewAuthHandler(authUC).Register(api)
-	handler.NewMeHandler(accountRepo, rbacUC).Register(api, requireAuth)
+	// rlBackend (not limiter) so the per-key handler limits honor the knob too.
+	handler.NewAuthHandler(authUC, rlBackend, cfg.AppURL).Register(api, requireAuth, rl)
+	handler.NewMeHandler(accountRepo, rbacUC, walletRepo).Register(api, requireAuth)
 	handler.NewRBACHandler(rbacUC).Register(api, requireAuth, requireAdmin)
+
+	// Module 02: profile routes trust the gateway-verified identity (D6 HMAC
+	// headers), NOT a locally re-verified JWT — direct calls must come signed.
+	requireIdentity := goauth.InternalAuth(cfg.InternalHMACSecret)
+	optionalIdentity := goauth.InternalAuth(cfg.InternalHMACSecret, goauth.InternalAuthOptions{Optional: true})
+	requireService := goauth.ServiceAuth(cfg.InternalHMACSecret)
+	handler.NewProfileHandler(profileUC, reviewUC, portfolioUC, kycUC).Register(api, requireIdentity, optionalIdentity, requireService)
+
+	// §6.1 TEMPORARY cron fallback for portfolio NFTs. TODO(M13): delete when
+	// the indexer publishes nft.transferred — never run both.
+	if cfg.NFTFallbackEnabled {
+		syncer := nftsync.NewSyncer(nftsync.Deps{
+			Fetch: &nftsync.GlacierFetcher{BaseURL: cfg.GlacierBaseURL},
+			ListWallets: func(ctx context.Context, limit, offset int) ([]nftsync.Wallet, error) {
+				rows, err := walletRepo.ListAll(ctx, limit, offset)
+				if err != nil {
+					return nil, err
+				}
+				out := make([]nftsync.Wallet, len(rows))
+				for i, w := range rows {
+					chain := w.ChainID
+					if chain == 0 {
+						chain = cfg.NFTFallbackChainID
+					}
+					out[i] = nftsync.Wallet{AccountID: w.AccountID, Address: w.WalletAddress, ChainID: chain}
+				}
+				return out, nil
+			},
+			Upsert: portfolioUC.UpsertOwnedNFT,
+		}, cfg.NFTFallbackInterval)
+		go syncer.Run(ctx)
+	}
+	app.Static("/media", cfg.MediaDir) // public media (avatars); KYC docs never land here
 
 	// --- Run with graceful shutdown
 	go func() {

@@ -8,39 +8,50 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/entity"
 )
 
-// RefreshTokenRepository persists refresh-token hashes.
+// RefreshTokenRepository persists refresh-token hashes and their rotation
+// families (spec §2.3/§3.2).
 type RefreshTokenRepository interface {
 	Create(ctx context.Context, t *entity.RefreshToken) error
 	GetByHash(ctx context.Context, tokenHash string) (*entity.RefreshToken, error)
+	MarkUsed(ctx context.Context, id uuid.UUID, at time.Time) error
 	Revoke(ctx context.Context, id uuid.UUID) error
+	RevokeFamily(ctx context.Context, familyID uuid.UUID) error
 	RevokeAllForAccount(ctx context.Context, accountID uuid.UUID) error
 }
 
 type pgRefreshTokenRepository struct {
-	pool *pgxpool.Pool
+	db Querier
 }
 
 // NewRefreshTokenRepository returns a Postgres-backed RefreshTokenRepository.
-func NewRefreshTokenRepository(pool *pgxpool.Pool) RefreshTokenRepository {
-	return &pgRefreshTokenRepository{pool: pool}
+func NewRefreshTokenRepository(db Querier) RefreshTokenRepository {
+	return &pgRefreshTokenRepository{db: db}
 }
 
 func (r *pgRefreshTokenRepository) Create(ctx context.Context, t *entity.RefreshToken) error {
 	if t.ID == uuid.Nil {
 		t.ID = uuid.New()
 	}
+	if t.FamilyID == uuid.Nil {
+		t.FamilyID = t.ID
+	}
+	if t.TokenVersion == 0 {
+		t.TokenVersion = 1
+	}
 	if t.CreatedAt.IsZero() {
 		t.CreatedAt = time.Now().UTC()
 	}
-	_, err := r.pool.Exec(ctx, `
-		INSERT INTO refresh_tokens (id, account_id, token_hash, device_info, ip_address, expires_at, created_at)
-		VALUES ($1, $2, $3, $4, NULLIF($5,'')::inet, $6, $7)`,
-		t.ID, t.AccountID, t.TokenHash, t.DeviceInfo, t.IPAddress, t.ExpiresAt, t.CreatedAt)
+	_, err := r.db.Exec(ctx, `
+		INSERT INTO refresh_tokens (
+			id, account_id, token_hash, family_id, prev_id, token_version,
+			device_info, ip_address, user_agent, expires_at, created_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8,'')::inet, NULLIF($9,''), $10, $11)`,
+		t.ID, t.AccountID, t.TokenHash, t.FamilyID, t.PrevID, t.TokenVersion,
+		t.DeviceInfo, t.IPAddress, t.UserAgent, t.ExpiresAt, t.CreatedAt)
 	if err != nil {
 		return fmt.Errorf("pgRefreshTokenRepository.Create: %w", err)
 	}
@@ -49,13 +60,15 @@ func (r *pgRefreshTokenRepository) Create(ctx context.Context, t *entity.Refresh
 
 func (r *pgRefreshTokenRepository) GetByHash(ctx context.Context, tokenHash string) (*entity.RefreshToken, error) {
 	var t entity.RefreshToken
-	var ip *string
+	var ip, userAgent *string
 	var device []byte
-	err := r.pool.QueryRow(ctx, `
-		SELECT id, account_id, token_hash, device_info, ip_address::text, expires_at, revoked_at, created_at
+	err := r.db.QueryRow(ctx, `
+		SELECT id, account_id, token_hash, family_id, prev_id, token_version,
+		       device_info, ip_address::text, user_agent, expires_at, used_at, revoked_at, created_at
 		FROM refresh_tokens
 		WHERE token_hash = $1`, tokenHash).
-		Scan(&t.ID, &t.AccountID, &t.TokenHash, &device, &ip, &t.ExpiresAt, &t.RevokedAt, &t.CreatedAt)
+		Scan(&t.ID, &t.AccountID, &t.TokenHash, &t.FamilyID, &t.PrevID, &t.TokenVersion,
+			&device, &ip, &userAgent, &t.ExpiresAt, &t.UsedAt, &t.RevokedAt, &t.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -64,11 +77,21 @@ func (r *pgRefreshTokenRepository) GetByHash(ctx context.Context, tokenHash stri
 	}
 	t.DeviceInfo = device
 	t.IPAddress = strPtr(ip)
+	t.UserAgent = strPtr(userAgent)
 	return &t, nil
 }
 
+func (r *pgRefreshTokenRepository) MarkUsed(ctx context.Context, id uuid.UUID, at time.Time) error {
+	_, err := r.db.Exec(ctx,
+		`UPDATE refresh_tokens SET used_at = $1 WHERE id = $2 AND used_at IS NULL`, at, id)
+	if err != nil {
+		return fmt.Errorf("pgRefreshTokenRepository.MarkUsed: %w", err)
+	}
+	return nil
+}
+
 func (r *pgRefreshTokenRepository) Revoke(ctx context.Context, id uuid.UUID) error {
-	_, err := r.pool.Exec(ctx,
+	_, err := r.db.Exec(ctx,
 		`UPDATE refresh_tokens SET revoked_at = NOW() WHERE id = $1 AND revoked_at IS NULL`, id)
 	if err != nil {
 		return fmt.Errorf("pgRefreshTokenRepository.Revoke: %w", err)
@@ -76,8 +99,18 @@ func (r *pgRefreshTokenRepository) Revoke(ctx context.Context, id uuid.UUID) err
 	return nil
 }
 
+func (r *pgRefreshTokenRepository) RevokeFamily(ctx context.Context, familyID uuid.UUID) error {
+	_, err := r.db.Exec(ctx,
+		`UPDATE refresh_tokens SET revoked_at = NOW()
+		 WHERE family_id = $1 AND revoked_at IS NULL`, familyID)
+	if err != nil {
+		return fmt.Errorf("pgRefreshTokenRepository.RevokeFamily: %w", err)
+	}
+	return nil
+}
+
 func (r *pgRefreshTokenRepository) RevokeAllForAccount(ctx context.Context, accountID uuid.UUID) error {
-	_, err := r.pool.Exec(ctx,
+	_, err := r.db.Exec(ctx,
 		`UPDATE refresh_tokens SET revoked_at = NOW()
 		 WHERE account_id = $1 AND revoked_at IS NULL`, accountID)
 	if err != nil {

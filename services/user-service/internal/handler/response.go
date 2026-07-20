@@ -57,6 +57,16 @@ func Created(c *fiber.Ctx, data any) error {
 	})
 }
 
+// Accepted responds 202 — used by async flows (register, resend-otp,
+// forgot-password) whose outcome is intentionally opaque to the caller.
+func Accepted(c *fiber.Ctx, data any) error {
+	return c.Status(fiber.StatusAccepted).JSON(Envelope{
+		Success: true,
+		Data:    data,
+		Meta:    MetaBlock{Timestamp: time.Now().UTC(), RequestID: requestID(c)},
+	})
+}
+
 // Fail responds with the given HTTP status + error envelope.
 func Fail(c *fiber.Ctx, status int, code, message string) error {
 	return c.Status(status).JSON(Envelope{

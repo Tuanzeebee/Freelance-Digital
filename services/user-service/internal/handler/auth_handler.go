@@ -2,112 +2,357 @@ package handler
 
 import (
 	"errors"
+	"strings"
+	"time"
 
+	"github.com/go-playground/validator/v10"
 	"github.com/gofiber/fiber/v2"
 
+	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/middleware"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/usecase"
 )
 
-// AuthHandler exposes /auth/* endpoints.
+var validate = validator.New()
+
+const refreshCookieName = "refresh_token"
+
+// AuthHandler exposes /auth/* endpoints (01_AUTH_WALLET.md §4).
 type AuthHandler struct {
-	uc *usecase.AuthUsecase
+	uc      *usecase.AuthUsecase
+	limiter middleware.Limiter // per-key (email) limits; per-IP limits are route middleware
+	appURL  string             // web app base — OAuth callback redirects land here
 }
 
-// NewAuthHandler constructs an AuthHandler.
-func NewAuthHandler(uc *usecase.AuthUsecase) *AuthHandler {
-	return &AuthHandler{uc: uc}
+// NewAuthHandler constructs an AuthHandler. limiter may be nil (tests).
+func NewAuthHandler(uc *usecase.AuthUsecase, limiter middleware.Limiter, appURL string) *AuthHandler {
+	return &AuthHandler{uc: uc, limiter: limiter, appURL: strings.TrimRight(appURL, "/")}
 }
 
-// Register wires /auth/* under the given group.
-func (h *AuthHandler) Register(r fiber.Router) {
+// RateLimits per spec §7, applied per client IP by route middleware.
+type RouteLimit struct {
+	Scope  string
+	Limit  int
+	Window time.Duration
+}
+
+// Register wires /auth/* under the given group. requireAuth guards the
+// endpoints that need an access token. limits builds the per-IP rate-limit
+// middleware for a scope.
+func (h *AuthHandler) Register(r fiber.Router, requireAuth fiber.Handler, rl func(RouteLimit) fiber.Handler) {
 	g := r.Group("/auth")
-	g.Post("/register", h.register)
-	g.Post("/login", h.login)
-	g.Post("/refresh", h.refresh)
-	g.Post("/logout", h.logout)
+	g.Post("/register", rl(RouteLimit{"register", 5, time.Hour}), h.register)
+	g.Post("/verify-email", rl(RouteLimit{"verify-email", 10, time.Hour}), h.verifyEmail)
+	g.Post("/resend-otp", rl(RouteLimit{"resend-otp", 10, time.Hour}), h.resendOTP)
+	g.Post("/login", rl(RouteLimit{"login", 20, 15 * time.Minute}), h.login)
+	g.Post("/refresh", rl(RouteLimit{"refresh", 60, 15 * time.Minute}), h.refresh)
+	g.Post("/logout", requireAuth, h.logout)
+	g.Post("/logout-all", requireAuth, h.logoutAll)
+	g.Post("/forgot-password", rl(RouteLimit{"forgot-password", 5, time.Hour}), h.forgotPassword)
+	g.Post("/reset-password", rl(RouteLimit{"reset-password", 10, time.Hour}), h.resetPassword)
+	h.registerWalletRoutes(g, requireAuth, rl)
+	h.registerMFARoutes(g, requireAuth, rl)
+	h.registerOAuthRoutes(g, rl)
 }
+
+// ---- requests ----
 
 type registerRequest struct {
-	Username    string `json:"username"`
-	Email       string `json:"email"`
-	Password    string `json:"password"`
-	DisplayName string `json:"display_name"`
+	Email       string `json:"email" validate:"required,email"`
+	Password    string `json:"password" validate:"required"`
+	Username    string `json:"username" validate:"omitempty,min=3,max=50,alphanum"`
+	DisplayName string `json:"display_name" validate:"omitempty,max=100"`
 }
 
-func (h *AuthHandler) register(c *fiber.Ctx) error {
-	var req registerRequest
-	if err := c.BodyParser(&req); err != nil {
-		return Fail(c, fiber.StatusBadRequest, "INVALID_BODY", "malformed JSON")
-	}
-	out, err := h.uc.Register(c.Context(), usecase.RegisterInput{
-		Username:    req.Username,
-		Email:       req.Email,
-		Password:    req.Password,
-		DisplayName: req.DisplayName,
-	})
-	if err != nil {
-		return mapAuthError(c, err)
-	}
-	return Created(c, out)
+type verifyEmailRequest struct {
+	Email string `json:"email" validate:"required,email"`
+	OTP   string `json:"otp" validate:"required,len=6,numeric"`
+}
+
+type emailOnlyRequest struct {
+	Email string `json:"email" validate:"required,email"`
 }
 
 type loginRequest struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
-}
-
-func (h *AuthHandler) login(c *fiber.Ctx) error {
-	var req loginRequest
-	if err := c.BodyParser(&req); err != nil {
-		return Fail(c, fiber.StatusBadRequest, "INVALID_BODY", "malformed JSON")
-	}
-	out, err := h.uc.LoginWithPassword(c.Context(), req.Email, req.Password)
-	if err != nil {
-		return mapAuthError(c, err)
-	}
-	return OK(c, out)
+	Email    string `json:"email" validate:"required,email"`
+	Password string `json:"password" validate:"required"`
 }
 
 type refreshRequest struct {
 	RefreshToken string `json:"refresh_token"`
 }
 
-func (h *AuthHandler) refresh(c *fiber.Ctx) error {
-	var req refreshRequest
-	if err := c.BodyParser(&req); err != nil || req.RefreshToken == "" {
-		return Fail(c, fiber.StatusBadRequest, "INVALID_BODY", "refresh_token required")
+type resetPasswordRequest struct {
+	Token       string `json:"token" validate:"required"`
+	NewPassword string `json:"new_password" validate:"required"`
+}
+
+func parseBody(c *fiber.Ctx, dst any) error {
+	if err := c.BodyParser(dst); err != nil {
+		return Fail(c, fiber.StatusBadRequest, "INVALID_BODY", "malformed JSON")
 	}
-	out, err := h.uc.Refresh(c.Context(), req.RefreshToken)
+	if err := validate.Struct(dst); err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", err.Error())
+	}
+	return nil
+}
+
+// sessionMeta pulls request context for session records / audits.
+func sessionMeta(c *fiber.Ctx) usecase.SessionMeta {
+	return usecase.SessionMeta{IP: c.IP(), UserAgent: string(c.Request().Header.UserAgent())}
+}
+
+// allowKey enforces a per-key (email/account) rate limit inside the handler,
+// complementing the per-IP route middleware (spec §7 right-hand column).
+func (h *AuthHandler) allowKey(c *fiber.Ctx, key string, limit int, window time.Duration) bool {
+	if h.limiter == nil {
+		return true
+	}
+	allowed, _, err := h.limiter.Allow(c.Context(), key, limit, window)
+	if err != nil {
+		return true // fail open, consistent with middleware.RateLimit
+	}
+	return allowed
+}
+
+// ---- handlers ----
+
+func (h *AuthHandler) register(c *fiber.Ctx) error {
+	var req registerRequest
+	if err := parseBody(c, &req); err != nil {
+		return err
+	}
+	if err := h.uc.Register(c.Context(), usecase.RegisterInput{
+		Email:       req.Email,
+		Password:    req.Password,
+		Username:    req.Username,
+		DisplayName: req.DisplayName,
+	}); err != nil {
+		return mapAuthError(c, err)
+	}
+	// 202 whether or not the email was already taken (§6.2 anti-enumeration).
+	return Accepted(c, fiber.Map{"message": "verification code sent if the email is available"})
+}
+
+func (h *AuthHandler) verifyEmail(c *fiber.Ctx) error {
+	var req verifyEmailRequest
+	if err := parseBody(c, &req); err != nil {
+		return err
+	}
+	if err := h.uc.VerifyEmail(c.Context(), req.Email, req.OTP); err != nil {
+		return mapAuthError(c, err)
+	}
+	return OK(c, fiber.Map{"verified": true})
+}
+
+func (h *AuthHandler) resendOTP(c *fiber.Ctx) error {
+	var req emailOnlyRequest
+	if err := parseBody(c, &req); err != nil {
+		return err
+	}
+	if !h.allowKey(c, "resend-otp:email:"+req.Email, 3, time.Hour) {
+		return tooMany(c)
+	}
+	if err := h.uc.ResendOTP(c.Context(), req.Email); err != nil {
+		return mapAuthError(c, err)
+	}
+	return Accepted(c, fiber.Map{"message": "verification code sent if the email is registered"})
+}
+
+func (h *AuthHandler) login(c *fiber.Ctx) error {
+	var req loginRequest
+	if err := parseBody(c, &req); err != nil {
+		return err
+	}
+	if !h.allowKey(c, "login:email:"+req.Email, 5, 15*time.Minute) {
+		return tooMany(c)
+	}
+	out, err := h.uc.Login(c.Context(), req.Email, req.Password, sessionMeta(c))
 	if err != nil {
 		return mapAuthError(c, err)
+	}
+	if out.MFARequired {
+		// §4: no access token yet — exchange the mfa_token at /auth/mfa/verify.
+		return OK(c, fiber.Map{"mfa_required": true, "mfa_token": out.MFAToken})
+	}
+	return h.deliverAuth(c, out)
+}
+
+func (h *AuthHandler) refresh(c *fiber.Ctx) error {
+	raw := h.refreshTokenFrom(c)
+	if raw == "" {
+		return Fail(c, fiber.StatusBadRequest, "INVALID_BODY", "refresh_token required (body or cookie)")
+	}
+	out, err := h.uc.Refresh(c.Context(), raw, sessionMeta(c))
+	if err != nil {
+		return mapAuthError(c, err)
+	}
+	return h.deliverAuth(c, out)
+}
+
+func (h *AuthHandler) logout(c *fiber.Ctx) error {
+	raw := h.refreshTokenFrom(c) // optional — jti denylisting still happens
+	err := h.uc.Logout(c.Context(), raw, middleware.JTIFromContext(c), middleware.TokenExpiryFromContext(c))
+	if err != nil {
+		return Fail(c, fiber.StatusInternalServerError, "INTERNAL", "logout failed")
+	}
+	h.clearRefreshCookie(c)
+	return OK(c, fiber.Map{"revoked": true})
+}
+
+func (h *AuthHandler) logoutAll(c *fiber.Ctx) error {
+	accountID, ok := middleware.AccountIDFromContext(c)
+	if !ok {
+		return Fail(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "missing account context")
+	}
+	err := h.uc.LogoutAll(c.Context(), accountID, middleware.JTIFromContext(c), middleware.TokenExpiryFromContext(c))
+	if err != nil {
+		return Fail(c, fiber.StatusInternalServerError, "INTERNAL", "logout failed")
+	}
+	h.clearRefreshCookie(c)
+	return OK(c, fiber.Map{"revoked_all": true})
+}
+
+func (h *AuthHandler) forgotPassword(c *fiber.Ctx) error {
+	var req emailOnlyRequest
+	if err := parseBody(c, &req); err != nil {
+		return err
+	}
+	if !h.allowKey(c, "forgot-password:email:"+req.Email, 3, time.Hour) {
+		return tooMany(c)
+	}
+	if err := h.uc.ForgotPassword(c.Context(), req.Email); err != nil {
+		// §6.2: identical response no matter what happened internally.
+		return Accepted(c, fiber.Map{"message": "reset link sent if the email is registered"})
+	}
+	return Accepted(c, fiber.Map{"message": "reset link sent if the email is registered"})
+}
+
+func (h *AuthHandler) resetPassword(c *fiber.Ctx) error {
+	var req resetPasswordRequest
+	if err := parseBody(c, &req); err != nil {
+		return err
+	}
+	if err := h.uc.ResetPassword(c.Context(), req.Token, req.NewPassword); err != nil {
+		return mapAuthError(c, err)
+	}
+	return OK(c, fiber.Map{"reset": true})
+}
+
+// ---- D1 hybrid refresh transport ----
+
+// isWebClient implements decision D1: browsers send X-Client-Type: web and get
+// the refresh token as an httpOnly cookie; mobile (or absent header) gets it
+// in the response body.
+func isWebClient(c *fiber.Ctx) bool {
+	return c.Get("X-Client-Type") == "web"
+}
+
+func (h *AuthHandler) deliverAuth(c *fiber.Ctx, out *usecase.AuthOutput) error {
+	if isWebClient(c) {
+		c.Cookie(&fiber.Cookie{
+			Name:     refreshCookieName,
+			Value:    out.RefreshToken,
+			Expires:  out.RefreshExpiresAt,
+			HTTPOnly: true,
+			Secure:   true,
+			SameSite: fiber.CookieSameSiteStrictMode,
+			Path:     "/api/v1/auth",
+		})
+		return OK(c, fiber.Map{
+			"account":            out.Account,
+			"access_token":       out.AccessToken,
+			"access_expires_at":  out.AccessExpiresAt,
+			"refresh_expires_at": out.RefreshExpiresAt,
+		})
 	}
 	return OK(c, out)
 }
 
-func (h *AuthHandler) logout(c *fiber.Ctx) error {
+func (h *AuthHandler) refreshTokenFrom(c *fiber.Ctx) string {
 	var req refreshRequest
-	if err := c.BodyParser(&req); err != nil || req.RefreshToken == "" {
-		return Fail(c, fiber.StatusBadRequest, "INVALID_BODY", "refresh_token required")
+	if err := c.BodyParser(&req); err == nil && req.RefreshToken != "" {
+		return req.RefreshToken
 	}
-	if err := h.uc.Logout(c.Context(), req.RefreshToken); err != nil {
-		return Fail(c, fiber.StatusInternalServerError, "INTERNAL", err.Error())
-	}
-	return OK(c, fiber.Map{"revoked": true})
+	return c.Cookies(refreshCookieName)
 }
 
+func (h *AuthHandler) clearRefreshCookie(c *fiber.Ctx) {
+	c.Cookie(&fiber.Cookie{
+		Name:     refreshCookieName,
+		Value:    "",
+		Expires:  time.Now().Add(-time.Hour),
+		HTTPOnly: true,
+		Secure:   true,
+		SameSite: fiber.CookieSameSiteStrictMode,
+		Path:     "/api/v1/auth",
+	})
+}
+
+func tooMany(c *fiber.Ctx) error {
+	c.Set(fiber.HeaderRetryAfter, "900")
+	return Fail(c, fiber.StatusTooManyRequests, "RATE_LIMITED", "too many requests")
+}
+
+// mapAuthError translates usecase errors to the §8 error codes.
 func mapAuthError(c *fiber.Ctx, err error) error {
 	switch {
 	case errors.Is(err, usecase.ErrInvalidCredentials):
-		return Fail(c, fiber.StatusUnauthorized, "INVALID_CREDENTIALS", err.Error())
-	case errors.Is(err, usecase.ErrInvalidToken):
-		return Fail(c, fiber.StatusUnauthorized, "INVALID_TOKEN", err.Error())
+		return Fail(c, fiber.StatusUnauthorized, "INVALID_CREDENTIALS", "email hoặc mật khẩu không đúng")
+	case errors.Is(err, usecase.ErrWeakPassword):
+		return Fail(c, fiber.StatusBadRequest, "WEAK_PASSWORD", "mật khẩu tối thiểu 10 ký tự và không nằm trong danh sách phổ biến")
+	case errors.Is(err, usecase.ErrEmailNotVerified):
+		return Fail(c, fiber.StatusForbidden, "EMAIL_NOT_VERIFIED", "email chưa được xác thực")
+	case errors.Is(err, usecase.ErrAccountLocked):
+		return Fail(c, fiber.StatusLocked, "ACCOUNT_LOCKED", "tài khoản tạm khoá do đăng nhập sai nhiều lần")
+	case errors.Is(err, usecase.ErrAccountSuspended):
+		return Fail(c, fiber.StatusForbidden, "ACCOUNT_SUSPENDED", "tài khoản đang bị đình chỉ")
 	case errors.Is(err, usecase.ErrAccountBanned):
-		return Fail(c, fiber.StatusForbidden, "ACCOUNT_BANNED", err.Error())
+		return Fail(c, fiber.StatusForbidden, "ACCOUNT_BANNED", "tài khoản đã bị cấm")
+	case errors.Is(err, usecase.ErrMFATokenInvalid):
+		return Fail(c, fiber.StatusUnauthorized, "MFA_TOKEN_INVALID", "mfa_token không hợp lệ hoặc đã hết hạn — đăng nhập lại")
+	case errors.Is(err, usecase.ErrMFACodeInvalid):
+		return Fail(c, fiber.StatusUnauthorized, "MFA_INVALID_CODE", "mã 2FA không đúng")
+	case errors.Is(err, usecase.ErrTOTPAlreadyEnabled):
+		return Fail(c, fiber.StatusConflict, "TOTP_ALREADY_ENABLED", "2FA đã được bật trên tài khoản này")
+	case errors.Is(err, usecase.ErrTOTPNotSetup):
+		return Fail(c, fiber.StatusBadRequest, "TOTP_NOT_SETUP", "2FA chưa được thiết lập")
+	case errors.Is(err, usecase.ErrOAuthNotConfigured):
+		return Fail(c, fiber.StatusServiceUnavailable, "OAUTH_NOT_CONFIGURED", "đăng nhập Google chưa được cấu hình trên môi trường này")
+	case errors.Is(err, usecase.ErrOAuthEmailUnverified):
+		return Fail(c, fiber.StatusForbidden, "OAUTH_EMAIL_UNVERIFIED", "email Google chưa được xác thực — không thể liên kết (D3)")
+	case errors.Is(err, usecase.ErrOAuthExchangeFailed):
+		return Fail(c, fiber.StatusUnauthorized, "OAUTH_EXCHANGE_FAILED", "trao đổi mã OAuth thất bại — thử đăng nhập lại")
+	case errors.Is(err, usecase.ErrOTPInvalid):
+		return Fail(c, fiber.StatusUnauthorized, "OTP_INVALID", "mã xác thực không đúng hoặc đã hết hạn")
+	case errors.Is(err, usecase.ErrTokenReused):
+		return Fail(c, fiber.StatusUnauthorized, "TOKEN_REUSED", "refresh token đã bị dùng lại — toàn bộ phiên bị thu hồi")
+	case errors.Is(err, usecase.ErrInvalidToken):
+		return Fail(c, fiber.StatusUnauthorized, "TOKEN_INVALID", "token không hợp lệ hoặc đã hết hạn")
+	case errors.Is(err, usecase.ErrSIWEDomainMismatch):
+		return Fail(c, fiber.StatusBadRequest, "SIWE_DOMAIN_MISMATCH", "domain trong message không khớp")
+	case errors.Is(err, usecase.ErrSIWEChainUnsupported):
+		return Fail(c, fiber.StatusBadRequest, "SIWE_CHAIN_UNSUPPORTED", "chain không được hỗ trợ (Fuji 43113 / Avalanche 43114)")
+	case errors.Is(err, usecase.ErrSIWEExpired):
+		return Fail(c, fiber.StatusUnauthorized, "SIWE_EXPIRED", "message đã hết hạn — xin nonce mới")
+	case errors.Is(err, usecase.ErrSIWENonceInvalid):
+		return Fail(c, fiber.StatusUnauthorized, "SIWE_NONCE_INVALID", "nonce không hợp lệ hoặc đã dùng")
+	case errors.Is(err, usecase.ErrSIWEBadSignature):
+		return Fail(c, fiber.StatusUnauthorized, "SIWE_BAD_SIGNATURE", "chữ ký không khớp với địa chỉ ví")
+	case errors.Is(err, usecase.ErrSIWEBindingMismatch):
+		return Fail(c, fiber.StatusBadRequest, "SIWE_BINDING_MISMATCH", "message không được ràng buộc đúng tài khoản (Resources)")
+	case errors.Is(err, usecase.ErrSIWEBadMessage):
+		return Fail(c, fiber.StatusBadRequest, "SIWE_BAD_MESSAGE", "message SIWE không hợp lệ")
+	case errors.Is(err, usecase.ErrWalletAlreadyLinked):
+		return Fail(c, fiber.StatusConflict, "WALLET_ALREADY_LINKED", "ví đã được liên kết với một tài khoản")
+	case errors.Is(err, usecase.ErrWalletLastCredential):
+		return Fail(c, fiber.StatusBadRequest, "WALLET_LAST_CREDENTIAL", "không thể xoá ví cuối cùng của tài khoản không có mật khẩu")
+	case errors.Is(err, usecase.ErrWalletNotFound):
+		return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "không tìm thấy ví")
 	case errors.Is(err, usecase.ErrEmailTaken):
-		return Fail(c, fiber.StatusConflict, "EMAIL_TAKEN", err.Error())
+		return Fail(c, fiber.StatusConflict, "EMAIL_TAKEN", "email đã được đăng ký")
 	case errors.Is(err, usecase.ErrUsernameTaken):
-		return Fail(c, fiber.StatusConflict, "USERNAME_TAKEN", err.Error())
+		return Fail(c, fiber.StatusConflict, "USERNAME_TAKEN", "username đã được sử dụng")
 	default:
-		return Fail(c, fiber.StatusInternalServerError, "INTERNAL", err.Error())
+		return Fail(c, fiber.StatusInternalServerError, "INTERNAL", "internal error")
 	}
 }

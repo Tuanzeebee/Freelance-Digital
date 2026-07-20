@@ -2,83 +2,44 @@ package middleware
 
 import (
 	"errors"
-	"fmt"
+	"log"
 	"os"
-	"strings"
 
 	"github.com/gofiber/fiber/v2"
-	"github.com/golang-jwt/jwt/v5"
-	"github.com/google/uuid"
+
+	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
 )
 
-// JWTClaims mirrors user-service's AccessClaims. We re-declare here instead of
-// importing across module boundaries so the gateway stays its own go module.
-type JWTClaims struct {
-	AccountID   uuid.UUID `json:"account_id"`
-	Username    string    `json:"username"`
-	Roles       []string  `json:"roles"`
-	Permissions []string  `json:"permissions"`
-	jwt.RegisteredClaims
-}
-
-// JWT returns a Fiber middleware that verifies HS256 access tokens issued by
-// user-service. It does NOT perform a DB-backed permission check — that is
-// the responsibility of downstream services that own the protected resource.
+// Auth builds the two JWT middlewares used by the proxy routing table. Both
+// verify RS256 access tokens offline via user-service's JWKS (no per-request
+// call), then forward the caller identity to upstream services as X-User-*
+// headers signed with INTERNAL_HMAC_SECRET (Module 02 D6) so services can
+// verify the headers weren't forged.
 //
-// On success it forwards the claims to upstream services via X-User-* headers
-// and stashes them on c.Locals for any gateway-local logic.
-func JWT() fiber.Handler {
-	secret := os.Getenv("JWT_SECRET")
-	if secret == "" {
-		secret = "dev-secret-do-not-use-in-prod-please-replace"
+//   - require: no/invalid token → 401.
+//   - optional: no token → passes through as guest (identity headers already
+//     stripped globally); an invalid token is still rejected.
+func Auth() (require fiber.Handler, optional fiber.Handler) {
+	jwksURL := os.Getenv("JWKS_URL")
+	if jwksURL == "" {
+		jwksURL = "http://user-service:8081/.well-known/jwks.json"
 	}
-	key := []byte(secret)
-	return func(c *fiber.Ctx) error {
-		raw := bearer(c)
-		if raw == "" {
-			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-				"success": false,
-				"error":   fiber.Map{"code": "UNAUTHORIZED", "message": "missing bearer token"},
-			})
-		}
-		claims := &JWTClaims{}
-		tok, err := jwt.ParseWithClaims(raw, claims, func(t *jwt.Token) (any, error) {
-			if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
-				return nil, fmt.Errorf("unexpected alg: %v", t.Header["alg"])
-			}
-			return key, nil
-		})
-		if err != nil || !tok.Valid {
-			msg := "invalid token"
-			if err != nil {
-				msg = err.Error()
-			}
-			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-				"success": false,
-				"error":   fiber.Map{"code": "UNAUTHORIZED", "message": msg},
-			})
-		}
-		// Forward claims to upstream services. They MAY trust X-User-ID only
-		// when the gateway is the sole ingress; otherwise downstreams should
-		// re-verify the Authorization header themselves.
-		c.Request().Header.Set("X-User-ID", claims.AccountID.String())
-		c.Request().Header.Set("X-Username", claims.Username)
-		if len(claims.Roles) > 0 {
-			c.Request().Header.Set("X-User-Roles", strings.Join(claims.Roles, ","))
-		}
-		c.Locals("account_id", claims.AccountID)
-		c.Locals("roles", claims.Roles)
-		c.Locals("permissions", claims.Permissions)
-		return c.Next()
-	}
-}
+	verifier := goauth.NewVerifier(goauth.Config{
+		JWKSURL:  jwksURL,
+		Issuer:   os.Getenv("JWT_ISSUER"),   // default in goauth
+		Audience: os.Getenv("JWT_AUDIENCE"), // default in goauth
+	})
 
-func bearer(c *fiber.Ctx) string {
-	h := c.Get(fiber.HeaderAuthorization)
-	if !strings.HasPrefix(h, "Bearer ") {
-		return ""
+	secret := os.Getenv("INTERNAL_HMAC_SECRET")
+	if secret == "" {
+		secret = "dev-internal-secret"
+		log.Println("WARNING: INTERNAL_HMAC_SECRET not set — using the dev default (never in production)")
 	}
-	return strings.TrimSpace(h[len("Bearer "):])
+	signer := goauth.NewHeaderSigner(secret)
+
+	require = goauth.Middleware(verifier, goauth.MiddlewareOptions{ForwardHeaders: true, Signer: signer})
+	optional = goauth.Middleware(verifier, goauth.MiddlewareOptions{ForwardHeaders: true, Signer: signer, Optional: true})
+	return require, optional
 }
 
 // ErrUnauthenticated is exported for downstream callers needing a sentinel.

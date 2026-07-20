@@ -38,10 +38,10 @@ var SelfOwner ResourceOwnerExtractor = func(c *fiber.Ctx) (uuid.UUID, error) {
 
 // RequirePermissionOptions wires the dependencies the RBAC middleware needs.
 type RequirePermissionOptions struct {
-	RBAC    *usecase.RBACUsecase
-	Audit   *usecase.AuditWriter
-	Owner   ResourceOwnerExtractor // optional; if nil the OWN-scope check is skipped
-	Action  string                 // audit action label, e.g. "ASSET_CREATE"
+	RBAC   *usecase.RBACUsecase
+	Audit  *usecase.AuditWriter
+	Owner  ResourceOwnerExtractor // optional; if nil the OWN-scope check is skipped
+	Action string                 // audit action label, e.g. "ASSET_CREATE"
 }
 
 // RequirePermission returns a Fiber middleware that enforces the three-layer

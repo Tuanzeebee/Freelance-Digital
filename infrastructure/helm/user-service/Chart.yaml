@@ -1,0 +1,8 @@
+apiVersion: v2
+name: user-service
+description: >
+  Auth & Wallet service (Module 01) — email/argon2id, SIWE, TOTP 2FA,
+  Google OAuth, RS256 JWT + JWKS, refresh rotation with reuse detection.
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

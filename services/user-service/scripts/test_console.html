@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>user-service — Auth Test Console</title>
+<style>
+  :root {
+    --bg: #0f1420; --panel: #171e2e; --panel2: #1e2740; --text: #e6eaf2;
+    --muted: #8b93a7; --accent: #5b8def; --ok: #3fb970; --err: #e5534b;
+    --warn: #d9a03f; --border: #2a3450; --mono: ui-monospace, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.5 system-ui, "Segoe UI", sans-serif; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 20px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 0 0 10px; color: var(--accent); }
+  .sub { color: var(--muted); margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+  .card.full { grid-column: 1 / -1; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 3px; }
+  input, select { width: 100%; padding: 7px 9px; border-radius: 6px; border: 1px solid var(--border);
+          background: var(--panel2); color: var(--text); font-family: var(--mono); font-size: 13px; }
+  button { margin: 6px 6px 0 0; padding: 7px 12px; border-radius: 6px; border: 1px solid var(--border);
+           background: var(--panel2); color: var(--text); cursor: pointer; font-size: 13px; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger { border-color: var(--err); color: var(--err); }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .hint code, .setup code { font-family: var(--mono); background: var(--panel2); padding: 1px 5px; border-radius: 4px; }
+  .setup { background: #20293e; border: 1px solid var(--border); border-radius: 10px;
+           padding: 12px 14px; margin-bottom: 16px; font-size: 13px; }
+  .setup b { color: var(--warn); }
+  #session { font-family: var(--mono); font-size: 12px; word-break: break-all;
+             background: var(--panel2); border-radius: 6px; padding: 10px; margin-top: 8px; }
+  #session .k { color: var(--muted); }
+  #log { font-family: var(--mono); font-size: 12px; background: #0b0f18; border: 1px solid var(--border);
+         border-radius: 8px; padding: 10px; height: 300px; overflow: auto; white-space: pre-wrap; }
+  .log-ok { color: var(--ok); } .log-err { color: var(--err); } .log-info { color: var(--accent); }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 11px;
+           border: 1px solid var(--border); color: var(--muted); margin-left: 6px; }
+  .badge.on { border-color: var(--ok); color: var(--ok); }
+  img#qr { margin-top: 8px; background: #fff; padding: 6px; border-radius: 6px; max-width: 180px; display: none; }
+  #recovery { display: none; font-family: var(--mono); font-size: 12px; background: var(--panel2);
+              border-radius: 6px; padding: 8px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🔐 user-service — Auth Test Console</h1>
+  <div class="sub">Module 01 · email/OTP · login · 2FA · refresh rotation · SIWE wallet · Google OAuth</div>
+
+  <div class="setup">
+    <b>Cách chạy (bắt buộc serve ở port 3000 — CORS + SIWE domain đã cấu hình cho localhost:3000):</b><br>
+    1. Stack đang chạy: <code>docker compose up -d postgres redis rabbitmq mailhog user-service</code><br>
+    2. Serve trang này: <code>cd services/user-service/scripts &amp;&amp; python -m http.server 3000</code>
+       (hoặc <code>npx serve -l 3000 .</code>)<br>
+    3. Mở <code>http://localhost:3000/test_console.html</code> ·
+       OTP xem tại Mailhog <a href="http://localhost:8025" target="_blank" style="color:var(--accent)">localhost:8025</a>
+  </div>
+
+  <div class="grid">
+
+    <div class="card full">
+      <h2>⚙️ Cấu hình &amp; phiên hiện tại</h2>
+      <div class="row">
+        <div>
+          <label>API base</label>
+          <input id="base" value="http://localhost:8081/api/v1">
+        </div>
+        <div>
+          <label>Chế độ refresh token (D1)</label>
+          <select id="mode">
+            <option value="mobile" selected>mobile — token trong body (dễ quan sát)</option>
+            <option value="web">web — httpOnly cookie (X-Client-Type: web)</option>
+          </select>
+        </div>
+      </div>
+      <button onclick="ping()">Health</button>
+      <button onclick="jwks()">JWKS</button>
+      <button onclick="me()">GET /me</button>
+      <button class="danger" onclick="clearSession()">Xoá phiên (local)</button>
+      <div id="session">chưa đăng nhập</div>
+    </div>
+
+    <div class="card">
+      <h2>1️⃣ Đăng ký + OTP</h2>
+      <label>Email</label><input id="reg-email" placeholder="ban@example.com">
+      <label>Password (≥10 ký tự, không nằm trong top-10k phổ biến)</label>
+      <input id="reg-pass" value="Test-Passw0rd!2026">
+      <button class="primary" onclick="register()">Register (→202)</button>
+      <button onclick="resendOTP()">Resend OTP</button>
+      <label>OTP 6 số (lấy từ Mailhog)</label>
+      <div class="row">
+        <input id="otp" placeholder="123456" maxlength="6">
+        <button class="primary" onclick="verifyEmail()">Verify email</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2️⃣ Login email + 2FA</h2>
+      <label>Email</label><input id="login-email" placeholder="(để trống = dùng email ở bước 1)">
+      <label>Password</label><input id="login-pass" placeholder="(để trống = dùng password ở bước 1)">
+      <button class="primary" onclick="login()">Login</button>
+      <div id="mfa-box" style="display:none">
+        <label>Mã TOTP / recovery code (mfa_token đã giữ sẵn)</label>
+        <div class="row">
+          <input id="mfa-code" placeholder="6 số hoặc recovery">
+          <button class="primary" onclick="mfaVerify()">MFA verify</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3️⃣ Phiên: refresh / logout</h2>
+      <button class="primary" onclick="refresh()">Refresh (rotation)</button>
+      <button onclick="refreshReuse()">Test reuse-detection (dùng lại token cũ → TOKEN_REUSED)</button>
+      <button class="danger" onclick="logout()">Logout</button>
+      <button class="danger" onclick="logoutAll()">Logout ALL</button>
+      <div class="hint">Mỗi refresh cấp token mới và vô hiệu token cũ. Nút reuse gửi lại token vừa bị thay
+        → server phải trả 401 TOKEN_REUSED và revoke cả family.</div>
+    </div>
+
+    <div class="card">
+      <h2>4️⃣ 2FA / TOTP <span id="totp-badge" class="badge">chưa rõ</span></h2>
+      <button class="primary" onclick="totpSetup()">Setup (QR)</button>
+      <img id="qr" alt="TOTP QR">
+      <label>Mã 6 số từ Google Authenticator</label>
+      <div class="row">
+        <input id="totp-code" placeholder="123456" maxlength="6">
+        <button class="primary" onclick="totpConfirm()">Confirm</button>
+        <button class="danger" onclick="totpDisable()">Disable</button>
+      </div>
+      <div id="recovery"></div>
+    </div>
+
+    <div class="card">
+      <h2>5️⃣ Ví — SIWE (MetaMask)</h2>
+      <button class="primary" onclick="walletConnect()">Connect MetaMask</button>
+      <div class="hint" id="wallet-info">chưa kết nối · cần mạng Fuji (43113) hoặc Avalanche (43114)</div>
+      <button class="primary" onclick="walletLogin()">Login bằng ví (nonce → sign → verify)</button>
+      <button onclick="walletLink()">Link ví vào account hiện tại</button>
+      <button onclick="walletList()">Danh sách ví</button>
+      <label>Unlink theo wallet id (lấy từ danh sách)</label>
+      <div class="row">
+        <input id="wallet-id" placeholder="uuid">
+        <button class="danger" onclick="walletUnlink()">Unlink</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>6️⃣ Google OAuth</h2>
+      <button class="primary" onclick="oauthGoogle()">Đăng nhập với Google</button>
+      <div class="hint">Cần <code>GOOGLE_CLIENT_ID/SECRET</code> trong env (chưa set → 503).
+        Sau consent, Google redirect về <code>{APP_URL}/oauth/callback?status=ok</code> kèm refresh cookie
+        → quay lại trang này, chọn chế độ <b>web</b> rồi bấm <b>Refresh</b> để lấy access token.</div>
+    </div>
+
+    <div class="card full">
+      <h2>📜 Log <button style="float:right" onclick="document.getElementById('log').textContent=''">Clear</button></h2>
+      <div id="log"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+"use strict";
+// ---- state ----
+const S = { access: null, refresh: null, mfaToken: null, prevRefresh: null, email: null, pass: null, wallet: null, chainId: null };
+
+const $ = id => document.getElementById(id);
+const base = () => $("base").value.replace(/\/+$/, "");
+const isWeb = () => $("mode").value === "web";
+
+function log(msg, cls) {
+  const el = $("log");
+  const t = new Date().toLocaleTimeString();
+  const line = document.createElement("div");
+  if (cls) line.className = cls;
+  line.textContent = `[${t}] ${msg}`;
+  el.prepend(line);
+}
+
+function renderSession() {
+  let html = "";
+  if (S.access) {
+    let claims = {};
+    try { claims = JSON.parse(atob(S.access.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))); } catch {}
+    html += `<div><span class="k">account:</span> ${claims.account_id || "?"} · <span class="k">amr:</span> ${(claims.amr||[]).join(",")} · <span class="k">roles:</span> ${(claims.roles||[]).join(",")} · <span class="k">exp:</span> ${claims.exp ? new Date(claims.exp*1000).toLocaleTimeString() : "?"}</div>`;
+    html += `<div><span class="k">access:</span> ${S.access.slice(0,42)}…</div>`;
+  } else html += "<div>chưa có access token</div>";
+  html += `<div><span class="k">refresh:</span> ${isWeb() ? "(httpOnly cookie — browser giữ)" : (S.refresh ? S.refresh.slice(0,28)+"…" : "—")}</div>`;
+  if (S.mfaToken) html += `<div><span class="k">mfa_token:</span> ${S.mfaToken.slice(0,28)}… (chờ MFA verify)</div>`;
+  $("session").innerHTML = html;
+}
+
+function clearSession() { S.access = S.refresh = S.mfaToken = S.prevRefresh = null; renderSession(); log("đã xoá phiên local (server không bị gọi)", "log-info"); }
+
+// ---- http helper: in đủ status + body vào log ----
+async function api(method, path, body, { auth = false, raw = false } = {}) {
+  const headers = { "Content-Type": "application/json" };
+  if (isWeb()) headers["X-Client-Type"] = "web";
+  if (auth && S.access) headers["Authorization"] = "Bearer " + S.access;
+  const res = await fetch(base() + path, {
+    method, headers,
+    credentials: isWeb() ? "include" : "omit",
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  let data = null;
+  try { data = await res.json(); } catch {}
+  const ok = res.ok;
+  log(`${method} ${path} → ${res.status}` + (data && data.error ? ` ${data.error.code}: ${data.error.message}` : ""), ok ? "log-ok" : "log-err");
+  if (data && !raw) log(JSON.stringify(data.data ?? data).slice(0, 600));
+  return { status: res.status, data };
+}
+
+function takeTokens(d) {
+  if (!d) return;
+  if (d.access_token) S.access = d.access_token;
+  if (d.refresh_token) { S.prevRefresh = S.refresh; S.refresh = d.refresh_token; }
+  renderSession();
+}
+
+// ---- system ----
+async function ping() {
+  const res = await fetch(base().replace(/\/api\/v1$/, "") + "/health");
+  log(`GET /health → ${res.status} ${await res.text()}`, res.ok ? "log-ok" : "log-err");
+}
+async function jwks() {
+  const res = await fetch(base().replace(/\/api\/v1$/, "") + "/.well-known/jwks.json");
+  const j = await res.json();
+  log(`JWKS: ${j.keys.length} key — kid: ${j.keys.map(k => k.kid).join(", ")}`, "log-ok");
+}
+async function me() { await api("GET", "/me", undefined, { auth: true }); }
+
+// ---- email auth ----
+async function register() {
+  S.email = $("reg-email").value.trim(); S.pass = $("reg-pass").value;
+  if (!S.email) return log("nhập email trước", "log-err");
+  const { status } = await api("POST", "/auth/register", { email: S.email, password: S.pass });
+  if (status === 202) log("→ mở Mailhog http://localhost:8025 lấy OTP", "log-info");
+}
+async function resendOTP() {
+  const email = $("reg-email").value.trim() || S.email;
+  await api("POST", "/auth/resend-otp", { email });
+}
+async function verifyEmail() {
+  const email = $("reg-email").value.trim() || S.email;
+  await api("POST", "/auth/verify-email", { email, otp: $("otp").value.trim() });
+}
+async function login() {
+  const email = $("login-email").value.trim() || S.email;
+  const pass = $("login-pass").value || S.pass;
+  if (!email || !pass) return log("nhập email + password (hoặc làm bước 1 trước)", "log-err");
+  S.email = email; S.pass = pass;
+  const { data } = await api("POST", "/auth/login", { email, password: pass });
+  const d = data && data.data;
+  if (d && d.mfa_required) {
+    S.mfaToken = d.mfa_token; $("mfa-box").style.display = "block";
+    $("totp-badge").textContent = "đang bật"; $("totp-badge").className = "badge on";
+    log("2FA đang bật → nhập mã TOTP rồi bấm MFA verify", "log-info");
+  } else takeTokens(d);
+  renderSession();
+}
+async function mfaVerify() {
+  const { data } = await api("POST", "/auth/mfa/verify", { mfa_token: S.mfaToken, code: $("mfa-code").value.trim() });
+  const d = data && data.data;
+  if (d && d.access_token) { S.mfaToken = null; $("mfa-box").style.display = "none"; takeTokens(d); }
+}
+
+// ---- session ----
+function refreshBody() { return isWeb() ? {} : { refresh_token: S.refresh }; }
+async function refresh() {
+  if (!isWeb() && !S.refresh) return log("chưa có refresh token — login trước (hoặc chuyển chế độ web nếu vừa OAuth)", "log-err");
+  const { data } = await api("POST", "/auth/refresh", refreshBody());
+  takeTokens(data && data.data);
+}
+async function refreshReuse() {
+  if (isWeb()) return log("test reuse chỉ chạy ở chế độ mobile (cần thấy token cũ)", "log-err");
+  if (!S.prevRefresh) return log("bấm Refresh ít nhất 1 lần trước để có token cũ", "log-err");
+  log("gửi lại refresh token ĐÃ dùng — kỳ vọng 401 TOKEN_REUSED + revoke cả family", "log-info");
+  await api("POST", "/auth/refresh", { refresh_token: S.prevRefresh });
+}
+async function logout() {
+  await api("POST", "/auth/logout", refreshBody(), { auth: true });
+  clearSession();
+}
+async function logoutAll() {
+  await api("POST", "/auth/logout-all", undefined, { auth: true });
+  clearSession();
+}
+
+// ---- 2FA ----
+async function totpSetup() {
+  const { data } = await api("POST", "/auth/2fa/setup", undefined, { auth: true, raw: true });
+  const d = data && data.data;
+  if (d && d.qr_png_base64) {
+    $("qr").src = "data:image/png;base64," + d.qr_png_base64; $("qr").style.display = "block";
+    log("Quét QR bằng Google Authenticator rồi nhập mã để Confirm", "log-info");
+    log("otpauth: " + (d.otpauth_url || ""));
+  } else if (d) log(JSON.stringify(d).slice(0, 400));
+}
+async function totpConfirm() {
+  const { data, status } = await api("POST", "/auth/2fa/confirm", { code: $("totp-code").value.trim() }, { auth: true, raw: true });
+  const d = data && data.data;
+  if (status === 200 && d && d.recovery_codes) {
+    $("recovery").style.display = "block";
+    $("recovery").textContent = "RECOVERY CODES (hiện 1 lần — lưu lại!):\n" + d.recovery_codes.join("  ");
+    $("totp-badge").textContent = "đang bật"; $("totp-badge").className = "badge on";
+  }
+}
+async function totpDisable() {
+  const { status } = await api("DELETE", "/auth/2fa", { code: $("totp-code").value.trim() }, { auth: true });
+  if (status === 200) { $("totp-badge").textContent = "đã tắt"; $("totp-badge").className = "badge"; $("qr").style.display = "none"; $("recovery").style.display = "none"; }
+}
+
+// ---- wallet / SIWE ----
+async function walletConnect() {
+  if (!window.ethereum) return log("không thấy MetaMask (window.ethereum)", "log-err");
+  const [addr] = await window.ethereum.request({ method: "eth_requestAccounts" });
+  const chainHex = await window.ethereum.request({ method: "eth_chainId" });
+  S.wallet = addr; S.chainId = parseInt(chainHex, 16);
+  $("wallet-info").textContent = `${addr} · chain ${S.chainId}` + ([43113,43114].includes(S.chainId) ? " ✓" : " ⚠️ đổi sang Fuji 43113");
+  log(`MetaMask: ${addr} chain=${S.chainId}`, "log-ok");
+}
+async function signAndSend(noncePath, verifyPath, extra = {}, opts = {}) {
+  if (!S.wallet) return log("bấm Connect MetaMask trước", "log-err");
+  const { data, status } = await api("POST", noncePath, { address: S.wallet, chain_id: S.chainId }, opts);
+  const d = data && data.data;
+  if (status !== 200 || !d || !d.message) return;
+  log("MetaMask sẽ hiện popup ký message SIWE…", "log-info");
+  const signature = await window.ethereum.request({ method: "personal_sign", params: [d.message, S.wallet] });
+  const res = await api("POST", verifyPath, { message: d.message, signature, ...extra }, opts);
+  return res;
+}
+async function walletLogin() {
+  const res = await signAndSend("/auth/wallet/nonce", "/auth/wallet/verify");
+  if (res) takeTokens(res.data && res.data.data);
+}
+async function walletLink() {
+  if (!S.access) return log("cần đăng nhập trước khi link ví", "log-err");
+  await signAndSend("/auth/wallets/nonce", "/auth/wallets", { label: "test-console" }, { auth: true });
+}
+async function walletList() { await api("GET", "/auth/wallets", undefined, { auth: true }); }
+async function walletUnlink() {
+  const id = $("wallet-id").value.trim();
+  if (!id) return log("nhập wallet id", "log-err");
+  await api("DELETE", "/auth/wallets/" + id, undefined, { auth: true });
+}
+
+// ---- oauth ----
+function oauthGoogle() {
+  log("chuyển hướng sang Google… (quay lại trang này sau khi xong, chọn chế độ web rồi bấm Refresh)", "log-info");
+  window.location.href = base() + "/auth/oauth/google";
+}
+
+renderSession();
+</script>
+</body>
+</html>

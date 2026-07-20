@@ -28,6 +28,10 @@ services:
     image: redis:7-alpine
     ports: ["6379:6379"]
 
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    ports: ["1025:1025", "8025:8025"] # SMTP / web UI
+
   # ---------- Application services ----------
   web:
     build: ./apps/web
@@ -37,26 +41,69 @@ services:
     depends_on: [api-gateway]
 
   api-gateway:
-    build: ./services/api-gateway
+    build:
+      # Repo-root context: the gateway imports packages/go-auth via a
+      # go.mod replace directive.
+      context: .
+      dockerfile: services/api-gateway/Dockerfile
     ports: ["8080:8080"]
     environment:
-      JWT_SECRET: ${JWT_SECRET:-dev-secret-do-not-use-in-prod-please-replace}
+      # RS256/JWKS verification of user-service access tokens (packages/go-auth).
+      JWKS_URL: http://user-service:8081/.well-known/jwks.json
+      USER_SERVICE_URL: http://user-service:8081
+      # D6: gateway signs forwarded X-User-* identity headers with this secret.
+      INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
     depends_on: [user-service, asset-service, blockchain-service, ai-service, notification-service]
 
   user-service:
-    build: ./services/user-service
+    build:
+      # Repo-root context: user-service imports packages/go-auth (D6 identity
+      # middleware) via a go.mod replace directive — same pattern as the gateway.
+      context: .
+      dockerfile: services/user-service/Dockerfile
     ports: ["8081:8081"]
     environment:
       DATABASE_URL: postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable
-      JWT_SECRET: ${JWT_SECRET:-dev-secret-do-not-use-in-prod-please-replace}
+      REDIS_URL: redis://redis:6379/0
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      # RS256 signing key (PEM or base64(PEM)); empty => ephemeral dev keypair.
+      JWT_PRIVATE_KEY_PEM: ${JWT_PRIVATE_KEY_PEM:-}
       JWT_ACCESS_TTL: 15m
       JWT_REFRESH_TTL: 168h
-      BCRYPT_COST: "12"
+      SMTP_HOST: mailhog
+      SMTP_PORT: "1025"
+      SMTP_FROM: no-reply@fdasmart.local
+      APP_URL: http://localhost:3000
+      DEFAULT_ROLE: CLIENT
+      SIWE_DOMAIN: localhost:3000
+      SIWE_URI: http://localhost:3000
+      SIWE_CHAIN_IDS: "43113,43114"
+      TOTP_ENC_KEY: ${TOTP_ENC_KEY:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      OAUTH_REDIRECT_URL: ${OAUTH_REDIRECT_URL:-http://localhost:8081/api/v1/auth/oauth/google/callback}
       AUDIT_QUEUE_SIZE: "1024"
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
+      MEDIA_DIR: /data/media
+      # Avatars are served through the gateway so clients only see one origin.
+      MEDIA_BASE_URL: http://localhost:8080/media
+      # KYC: private encrypted store — separate volume, never behind /media.
+      KYC_DIR: /data/kyc-docs
+      KYC_ENC_KEY: ${KYC_ENC_KEY:-}
       APP_ENV: development
+    volumes:
+      - media-data:/data/media
+      - kyc-data:/data/kyc-docs
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_started
+      mailhog:
+        condition: service_started
 
   asset-service:
     build: ./services/asset-service
@@ -102,3 +149,5 @@ services:
 
 volumes:
   postgres-data:
+  media-data:
+  kyc-data:

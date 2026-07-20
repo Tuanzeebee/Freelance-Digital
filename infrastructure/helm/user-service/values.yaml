@@ -1,0 +1,76 @@
+replicaCount: 2
+
+image:
+  repository: ghcr.io/tuanzeebee/freelance-digital/user-service
+  tag: latest
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8081
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+# Non-secret configuration (secret values come from `existingSecret`).
+env:
+  APP_ENV: production
+  PORT: "8081"
+  JWT_ISSUER: freelance-digital/user-service
+  JWT_AUDIENCE: fdasmart-api
+  JWT_ACCESS_TTL: 15m
+  JWT_REFRESH_TTL: 168h
+  DEFAULT_ROLE: CLIENT
+  APP_URL: https://app.freelance-digital.example
+  CORS_ORIGINS: https://app.freelance-digital.example
+  SIWE_DOMAIN: app.freelance-digital.example
+  SIWE_URI: https://app.freelance-digital.example
+  SIWE_CHAIN_IDS: "43114"
+  SMTP_HOST: ""
+  SMTP_PORT: "587"
+  SMTP_FROM: no-reply@freelance-digital.example
+  OAUTH_REDIRECT_URL: https://api.freelance-digital.example/api/v1/auth/oauth/google/callback
+  AUDIT_QUEUE_SIZE: "1024"
+  # Module 02
+  REVIEW_WINDOW: 336h
+  MEDIA_DIR: /data/media
+  MEDIA_BASE_URL: https://api.freelance-digital.example/media
+  KYC_DIR: /data/kyc-docs
+  KYC_CONF_THRESHOLD: "0.85"
+  KYC_MAX_PER_DAY: "3"
+  # §6.1 cron fallback — leave OFF once the M13 indexer publishes nft.transferred
+  NFT_FALLBACK_ENABLED: "false"
+  GLACIER_BASE_URL: https://glacier-api.avax.network
+
+# Kubernetes Secret holding DATABASE_URL, REDIS_URL, RABBITMQ_URL,
+# JWT_PRIVATE_KEY_PEM, TOTP_ENC_KEY, SMTP_USER, SMTP_PASS,
+# GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, INTERNAL_HMAC_SECRET (shared with
+# api-gateway), KYC_ENC_KEY. Create it out-of-band (Vault / sealed-secrets)
+# — NEVER commit real values (CLAUDE.md security rule 1).
+existingSecret: user-service-secrets
+
+# Module 02 media/KYC persistence (Disk storage backend until an S3/MinIO
+# implementation replaces it). KYC documents are AES-256-GCM encrypted at the
+# application layer before touching the volume.
+persistence:
+  media:
+    size: 5Gi
+    storageClass: ""
+  kyc:
+    size: 1Gi
+    storageClass: ""
+
+probes:
+  liveness:
+    path: /health
+    initialDelaySeconds: 3
+    periodSeconds: 10
+  readiness:
+    path: /health
+    initialDelaySeconds: 3
+    periodSeconds: 5

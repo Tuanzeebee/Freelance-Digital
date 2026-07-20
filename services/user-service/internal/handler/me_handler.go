@@ -8,15 +8,17 @@ import (
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/usecase"
 )
 
-// MeHandler exposes /me — current account profile + roles + permissions.
+// MeHandler exposes /me — current account profile + roles + permissions +
+// linked wallets (spec §4).
 type MeHandler struct {
 	accounts repository.AccountRepository
 	rbac     *usecase.RBACUsecase
+	wallets  repository.WalletRepository
 }
 
 // NewMeHandler constructs a MeHandler.
-func NewMeHandler(accounts repository.AccountRepository, rbac *usecase.RBACUsecase) *MeHandler {
-	return &MeHandler{accounts: accounts, rbac: rbac}
+func NewMeHandler(accounts repository.AccountRepository, rbac *usecase.RBACUsecase, wallets repository.WalletRepository) *MeHandler {
+	return &MeHandler{accounts: accounts, rbac: rbac, wallets: wallets}
 }
 
 // Register wires /me. requireAuth must be supplied so the route is JWT-guarded.
@@ -41,9 +43,14 @@ func (h *MeHandler) me(c *fiber.Ctx) error {
 	if err != nil {
 		return Fail(c, fiber.StatusInternalServerError, "INTERNAL", err.Error())
 	}
+	wallets, err := h.wallets.ListByAccount(c.Context(), id)
+	if err != nil {
+		return Fail(c, fiber.StatusInternalServerError, "INTERNAL", err.Error())
+	}
 	return OK(c, fiber.Map{
 		"account":     acct,
 		"roles":       roles,
 		"permissions": perms,
+		"wallets":     wallets,
 	})
 }

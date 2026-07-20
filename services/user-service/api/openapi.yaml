@@ -1,0 +1,717 @@
+openapi: 3.0.3
+info:
+  title: user-service — Auth & Wallet (Module 01)
+  description: |
+    Authentication for the Freelance Digital Assets platform: email+password
+    (argon2id), SIWE wallet login (EIP-4361), TOTP 2FA, Google OAuth (PKCE),
+    RS256 access tokens (verify offline via /.well-known/jwks.json) and opaque
+    rotating refresh tokens with reuse detection.
+
+    Every JSON endpoint answers with the platform envelope
+    `{success, data, error, meta}`. Refresh-token transport is hybrid (D1):
+    clients sending `X-Client-Type: web` get/set an httpOnly cookie, all other
+    clients carry `refresh_token` in the JSON body.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8081
+    description: local dev
+tags:
+  - {name: system}
+  - {name: email-auth}
+  - {name: session}
+  - {name: wallet}
+  - {name: mfa}
+  - {name: oauth}
+  - {name: profile}
+  - {name: admin-rbac}
+  - {name: module02-profile}
+
+paths:
+  /health:
+    get:
+      tags: [system]
+      summary: Liveness probe
+      responses:
+        "200": {description: Service is up}
+  /media/*:
+    get:
+      tags: [system]
+      summary: Public media (avatar variants) — disk-backed static route in dev
+      responses:
+        "200": {description: Media object}
+        "404": {description: Unknown key}
+  /.well-known/jwks.json:
+    get:
+      tags: [system]
+      summary: RS256 public keys for offline access-token verification
+      responses:
+        "200":
+          description: JSON Web Key Set (Cache-Control 600s)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  keys:
+                    type: array
+                    items: {type: object}
+
+  /api/v1/auth/register:
+    post:
+      tags: [email-auth]
+      summary: Register with email+password (OTP mail sent; anti-enumeration)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: {type: string, format: email}
+                password: {type: string, minLength: 10}
+                username: {type: string}
+                display_name: {type: string}
+      responses:
+        "202": {description: Always accepted — check the mailbox (existing email gets a warning mail instead)}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /api/v1/auth/verify-email:
+    post:
+      tags: [email-auth]
+      summary: Confirm the 6-digit OTP; activates the account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, otp]
+              properties:
+                email: {type: string, format: email}
+                otp: {type: string, pattern: "^[0-9]{6}$"}
+      responses:
+        "200": {description: Email verified, account active}
+        "400": {description: OTP_INVALID / OTP_EXPIRED}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /api/v1/auth/resend-otp:
+    post:
+      tags: [email-auth]
+      summary: Re-send the verification OTP
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: {type: string, format: email}
+      responses:
+        "202": {description: Always accepted (anti-enumeration)}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /api/v1/auth/login:
+    post:
+      tags: [email-auth]
+      summary: Email+password login (lockout after 10 failures / 15m)
+      parameters:
+        - {$ref: "#/components/parameters/ClientType"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: {type: string, format: email}
+                password: {type: string}
+      responses:
+        "200":
+          description: >
+            Tokens — or, when 2FA is enabled, `{mfa_required: true, mfa_token}`
+            (finish at /auth/mfa/verify).
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AuthEnvelope"}
+        "401": {description: INVALID_CREDENTIALS}
+        "403": {description: EMAIL_NOT_VERIFIED / ACCOUNT_BANNED / ACCOUNT_SUSPENDED}
+        "423": {description: ACCOUNT_LOCKED}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /api/v1/auth/refresh:
+    post:
+      tags: [session]
+      summary: Rotate the refresh token (family rotation + reuse detection)
+      parameters:
+        - {$ref: "#/components/parameters/ClientType"}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refresh_token: {type: string, description: "Mobile/API clients only; web clients use the httpOnly cookie"}
+      responses:
+        "200":
+          description: New access + refresh pair
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AuthEnvelope"}
+        "401": {description: REFRESH_INVALID / TOKEN_REUSED (whole family revoked)}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /api/v1/auth/logout:
+    post:
+      tags: [session]
+      summary: Revoke current refresh token + denylist the access jti
+      security: [{bearerAuth: []}]
+      responses:
+        "200": {description: Logged out}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+  /api/v1/auth/logout-all:
+    post:
+      tags: [session]
+      summary: Revoke every session of the account
+      security: [{bearerAuth: []}]
+      responses:
+        "200": {description: All sessions revoked}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+  /api/v1/auth/forgot-password:
+    post:
+      tags: [email-auth]
+      summary: Send a single-use reset link (always 202)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: {type: string, format: email}
+      responses:
+        "202": {description: Always accepted (anti-enumeration)}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /api/v1/auth/reset-password:
+    post:
+      tags: [email-auth]
+      summary: Consume the reset token (GETDEL) and set a new password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token: {type: string}
+                password: {type: string, minLength: 10}
+      responses:
+        "200": {description: Password changed; every refresh token revoked}
+        "400": {description: RESET_INVALID / WEAK_PASSWORD}
+        "429": {$ref: "#/components/responses/RateLimited"}
+
+  /api/v1/auth/wallet/nonce:
+    post:
+      tags: [wallet]
+      summary: Issue a SIWE nonce for wallet login (Redis GETDEL, single-use)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [address, chain_id]
+              properties:
+                address: {type: string, description: "0x… EIP-55 or lowercase"}
+                chain_id: {type: integer, enum: [43113, 43114]}
+      responses:
+        "200": {description: "`{nonce, message}` — sign `message` with personal_sign"}
+        "400": {description: WALLET_ADDRESS_INVALID / SIWE_CHAIN_MISMATCH}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /api/v1/auth/wallet/verify:
+    post:
+      tags: [wallet]
+      summary: Verify the SIWE signature; unknown wallet auto-registers (D2 pending_profile)
+      parameters:
+        - {$ref: "#/components/parameters/ClientType"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message, signature]
+              properties:
+                message: {type: string, description: EIP-4361 message}
+                signature: {type: string, description: 65-byte hex}
+      responses:
+        "200":
+          description: Tokens (amr contains "wallet")
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AuthEnvelope"}
+        "401": {description: SIWE_NONCE_INVALID / SIWE_SIGNATURE_INVALID / SIWE_EXPIRED}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /api/v1/auth/wallets:
+    get:
+      tags: [wallet]
+      summary: List wallets linked to the current account
+      security: [{bearerAuth: []}]
+      responses:
+        "200": {description: Wallet list}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+    post:
+      tags: [wallet]
+      summary: Link a wallet (SIWE message must carry the link-nonce + account binding)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message, signature]
+              properties:
+                message: {type: string}
+                signature: {type: string}
+                label: {type: string}
+      responses:
+        "201": {description: Wallet linked}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "409": {description: WALLET_ALREADY_LINKED}
+  /api/v1/auth/wallets/nonce:
+    post:
+      tags: [wallet]
+      summary: Issue a link-nonce bound to the current account
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [address, chain_id]
+              properties:
+                address: {type: string}
+                chain_id: {type: integer}
+      responses:
+        "200": {description: "`{nonce, message}` with Resources binding fdasmart:link-wallet:{account_id}"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+  /api/v1/auth/wallets/{id}:
+    delete:
+      tags: [wallet]
+      summary: Unlink a wallet (refused when it is the account's last credential)
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Unlinked (another wallet promoted to primary when needed)}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {description: WALLET_NOT_FOUND}
+        "409": {description: WALLET_LAST_CREDENTIAL}
+
+  /api/v1/auth/mfa/verify:
+    post:
+      tags: [mfa]
+      summary: Finish an MFA-gated login with a TOTP or recovery code
+      parameters:
+        - {$ref: "#/components/parameters/ClientType"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mfa_token, code]
+              properties:
+                mfa_token: {type: string, description: Opaque token from /auth/login (TTL 5m)}
+                code: {type: string, description: "6-digit TOTP or 10-char recovery code"}
+      responses:
+        "200":
+          description: Tokens (amr = ["pwd","totp"])
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AuthEnvelope"}
+        "401": {description: MFA_TOKEN_INVALID / MFA_INVALID_CODE}
+        "423": {description: ACCOUNT_LOCKED (5 wrong codes / 15m)}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /api/v1/auth/2fa/setup:
+    post:
+      tags: [mfa]
+      summary: Begin TOTP enrollment — returns otpauth URL + QR (base64 PNG)
+      security: [{bearerAuth: []}]
+      responses:
+        "200": {description: "`{secret, otpauth_url, qr_png_base64}` (pending until confirmed)"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "409": {description: TOTP_ALREADY_ENABLED}
+  /api/v1/auth/2fa/confirm:
+    post:
+      tags: [mfa]
+      summary: Confirm enrollment with a fresh code; returns 10 recovery codes (shown once)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: {type: string, pattern: "^[0-9]{6}$"}
+      responses:
+        "200": {description: "`{recovery_codes: [...]}` — store them now"}
+        "400": {description: TOTP_CODE_INVALID}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+  /api/v1/auth/2fa:
+    delete:
+      tags: [mfa]
+      summary: Disable 2FA (step-up — requires a current TOTP/recovery code)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: {type: string}
+      responses:
+        "200": {description: 2FA disabled, recovery codes purged}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+
+  /api/v1/auth/oauth/google:
+    get:
+      tags: [oauth]
+      summary: Start Google OAuth (Authorization Code + PKCE S256)
+      responses:
+        "302": {description: Redirect to accounts.google.com; state+verifier in httpOnly SameSite=Lax cookies}
+        "503": {description: OAUTH_NOT_CONFIGURED}
+  /api/v1/auth/oauth/google/callback:
+    get:
+      tags: [oauth]
+      summary: Google redirect target — D3 linking rules, then redirect to the web app
+      parameters:
+        - {name: code, in: query, schema: {type: string}}
+        - {name: state, in: query, schema: {type: string}}
+        - {name: error, in: query, schema: {type: string}}
+      responses:
+        "302": {description: "Redirect {APP_URL}/oauth/callback?status=ok|error (web refresh cookie set on ok)"}
+        "400": {description: OAUTH_STATE_MISMATCH}
+        "403": {description: OAUTH_EMAIL_UNVERIFIED / account not loginable}
+
+  /api/v1/me:
+    get:
+      tags: [profile]
+      summary: Current account profile, roles, permissions and wallets
+      security: [{bearerAuth: []}]
+      responses:
+        "200": {description: Profile}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+
+  /api/v1/admin/rbac/roles:
+    get:
+      tags: [admin-rbac]
+      summary: List roles (ADMIN_VIEW_ALL)
+      security: [{bearerAuth: []}]
+      responses:
+        "200": {description: Roles}
+        "403": {description: FORBIDDEN}
+  /api/v1/admin/rbac/permissions:
+    get:
+      tags: [admin-rbac]
+      summary: List permissions (ADMIN_VIEW_ALL)
+      security: [{bearerAuth: []}]
+      responses:
+        "200": {description: Permissions}
+        "403": {description: FORBIDDEN}
+  /api/v1/admin/rbac/accounts/{accountID}/roles:
+    get:
+      tags: [admin-rbac]
+      summary: Roles of an account
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: accountID, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Roles}
+  /api/v1/admin/rbac/accounts/{accountID}/permissions:
+    get:
+      tags: [admin-rbac]
+      summary: Effective permissions of an account
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: accountID, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Permissions}
+  /api/v1/admin/rbac/accounts/{accountID}/roles/{roleCode}:
+    post:
+      tags: [admin-rbac]
+      summary: Assign a role
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: accountID, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: roleCode, in: path, required: true, schema: {type: string}}
+      responses:
+        "201": {description: Assigned}
+    delete:
+      tags: [admin-rbac]
+      summary: Revoke a role
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: accountID, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: roleCode, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: Revoked}
+
+  # ---- Module 02 — Profile & Portfolio (02_PROFILE_PORTFOLIO.md §3) ----
+  # Phase 1: contract registered, every endpoint answers 501 until its phase
+  # ships. Auth'd routes trust gateway-signed X-User-* headers (D6), not a
+  # locally verified JWT — call them through the api-gateway.
+
+  /api/v1/profiles/me:
+    get:
+      tags: [module02-profile]
+      summary: Own profile, private fields included (profile-1) — Phase 2
+      security: [{bearerAuth: []}]
+      responses:
+        "200": {description: Full own profile}
+        "501": {description: Not implemented yet (Phase 2)}
+    patch:
+      tags: [module02-profile]
+      summary: Partial profile update, validated by role (profile-2) — Phase 2
+      security: [{bearerAuth: []}]
+      responses:
+        "200": {description: Updated profile}
+        "501": {description: Not implemented yet (Phase 2)}
+  /api/v1/profiles/me/avatar:
+    post:
+      tags: [module02-profile]
+      summary: Avatar upload — multipart, magic-byte check, EXIF strip (profile-2) — Phase 2
+      security: [{bearerAuth: []}]
+      responses:
+        "200": {description: Storage key of the resized avatar set}
+        "501": {description: Not implemented yet (Phase 2)}
+  /api/v1/profiles/me/skills:
+    put:
+      tags: [module02-profile]
+      summary: Replace own skill set from the catalog — freelancer only, max 20 (profile-5)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [skills]
+              properties:
+                skills:
+                  type: array
+                  maxItems: 20
+                  items:
+                    type: object
+                    required: [skill_id]
+                    properties:
+                      skill_id: {type: string, format: uuid}
+                      level: {type: string, enum: [beginner, intermediate, expert]}
+                      years: {type: integer, minimum: 0, maximum: 50}
+      responses:
+        "200": {description: Full replaced skill set}
+        "400": {description: SKILL_UNKNOWN / SKILL_LIMIT_EXCEEDED / VALIDATION_ERROR}
+        "403": {description: FREELANCER_ONLY}
+  /api/v1/profiles/me/review-eligibility:
+    get:
+      tags: [module02-profile]
+      summary: Escrows the caller may still review (profile-7) — Phase 4
+      security: [{bearerAuth: []}]
+      responses:
+        "200": {description: Eligibility list}
+        "501": {description: Not implemented yet (Phase 4)}
+  /api/v1/profiles/me/kyc:
+    get:
+      tags: [module02-profile]
+      summary: Own latest KYC submission — id number masked to last 4 digits (profile-6)
+      security: [{bearerAuth: []}]
+      responses:
+        "200": {description: Current KYC submission state (redacted)}
+        "404": {description: No submission yet}
+    post:
+      tags: [module02-profile]
+      summary: Submit KYC documents — encrypted private bucket, async OCR (profile-6)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [doc_type, front]
+              properties:
+                doc_type: {type: string, enum: [cccd, cmnd, passport]}
+                front: {type: string, format: binary}
+                back: {type: string, format: binary}
+                selfie: {type: string, format: binary}
+      responses:
+        "202": {description: Submission accepted, OCR runs async}
+        "400": {description: IMAGE_INVALID / KYC_BAD_DOC_TYPE}
+        "429": {description: KYC_RATE_LIMITED (3 / 24h)}
+  /api/v1/internal/kyc/pending:
+    get:
+      tags: [module02-profile]
+      summary: KYC submissions awaiting admin decision (M11 queue; X-Internal-Token, gateway-blocked)
+      responses:
+        "200": {description: Redacted pending submissions}
+  /api/v1/internal/kyc/review:
+    post:
+      tags: [module02-profile]
+      summary: Finalize a KYC decision — status + badge in one tx, originals deleted (M11)
+      responses:
+        "200": {description: Final status}
+        "404": {description: Unknown or already finalized}
+  /api/v1/internal/kyc/{id}/image:
+    get:
+      tags: [module02-profile]
+      summary: Decrypt one document image for an admin — every read is audited (M11)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: side, in: query, schema: {type: string, enum: [front, back, selfie]}}
+      responses:
+        "200": {description: JPEG bytes, Cache-Control no-store}
+        "404": {description: Absent side or already deleted after review}
+  /api/v1/profiles/{username}:
+    get:
+      tags: [module02-profile]
+      summary: Public profile view honoring visibility (profile-4) — Phase 2
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: Public fields only}
+        "404": {description: Unknown or private profile}
+        "501": {description: Not implemented yet (Phase 2)}
+  /api/v1/profiles/{username}/portfolio:
+    get:
+      tags: [module02-profile]
+      summary: On-chain portfolio from the materialized table, never RPC (profile-3) — Phase 5
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: Paginated portfolio items}
+        "501": {description: Not implemented yet (Phase 5)}
+  /api/v1/profiles/{username}/reviews:
+    get:
+      tags: [module02-profile]
+      summary: Public reviews, hidden ones excluded (profile-7) — Phase 4
+      parameters:
+        - {name: username, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: Paginated reviews}
+        "501": {description: Not implemented yet (Phase 4)}
+  /api/v1/skills:
+    get:
+      tags: [module02-profile]
+      summary: Standard skill catalog (profile-5) — Cache-Control 1h
+      responses:
+        "200": {description: Active skills, ordered by category}
+  /api/v1/internal/public-profiles:
+    get:
+      tags: [module02-profile]
+      summary: Display identities (username/avatar/badge) for notification & dispute rendering (X-Internal-Token; gateway-blocked)
+      parameters:
+        - {name: account_ids, in: query, required: true, schema: {type: string}, description: comma-separated account uuids (max 500)}
+      responses:
+        "200": {description: Known profiles; unknown ids skipped}
+        "401": {description: Missing/invalid service token}
+  /api/v1/internal/rating-summary:
+    get:
+      tags: [module02-profile]
+      summary: Rating rollups of many accounts for asset/escrow cards (X-Internal-Token; blocked at the gateway)
+      parameters:
+        - {name: account_ids, in: query, required: true, schema: {type: string}, description: comma-separated account uuids (max 500)}
+      responses:
+        "200": {description: rating_avg / rating_count per account}
+        "401": {description: Missing/invalid service token}
+  /api/v1/internal/profile-skills:
+    get:
+      tags: [module02-profile]
+      summary: Skills of many profiles for ai-service matching (X-Internal-Token; blocked at the gateway)
+      parameters:
+        - {name: profile_ids, in: query, required: true, schema: {type: string}, description: comma-separated account uuids (max 500)}
+      responses:
+        "200": {description: Map profile_id → skills}
+        "401": {description: Missing/invalid service token}
+  /api/v1/username-available:
+    get:
+      tags: [module02-profile]
+      summary: Username availability check (profile-2) — Phase 2
+      parameters:
+        - {name: u, in: query, required: true, schema: {type: string}}
+      responses:
+        "200": {description: Availability flag}
+        "501": {description: Not implemented yet (Phase 2)}
+  /api/v1/reviews:
+    post:
+      tags: [module02-profile]
+      summary: Create a review — gated by review_eligibility only (profile-7, §4.4)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [escrow_id, rating]
+              properties:
+                escrow_id: {type: string, format: uuid}
+                rating: {type: integer, minimum: 1, maximum: 5}
+                comment: {type: string, maxLength: 2000}
+      responses:
+        "201": {description: Review created, rating rolled up in the same tx}
+        "403": {description: REVIEW_NOT_ELIGIBLE}
+        "409": {description: REVIEW_ALREADY_SUBMITTED}
+        "410": {description: REVIEW_WINDOW_CLOSED}
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    ClientType:
+      name: X-Client-Type
+      in: header
+      schema: {type: string, enum: [web]}
+      description: >
+        D1 hybrid transport — send "web" to receive the refresh token as an
+        httpOnly cookie instead of in the response body.
+  responses:
+    BadRequest:
+      description: Validation error (envelope error.code explains)
+    Unauthorized:
+      description: Missing/invalid bearer token
+    RateLimited:
+      description: Too many requests (Retry-After header set)
+  schemas:
+    AuthEnvelope:
+      type: object
+      description: Platform envelope with token payload in data
+      properties:
+        success: {type: boolean}
+        data:
+          type: object
+          properties:
+            access_token: {type: string, description: RS256 JWT, TTL 15m}
+            refresh_token: {type: string, description: Absent for web clients (cookie)}
+            expires_at: {type: string, format: date-time}
+            mfa_required: {type: boolean}
+            mfa_token: {type: string}
+        error:
+          type: object
+          nullable: true
+          properties:
+            code: {type: string}
+            message: {type: string}
+        meta:
+          type: object
+          properties:
+            timestamp: {type: string, format: date-time}
+            request_id: {type: string, format: uuid}
