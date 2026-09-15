@@ -1,0 +1,176 @@
+{
+  "env": {
+    "MAX_THINKING_TOKENS": "10000",
+    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "60",
+    "GO_ENV": "development",
+    "GOPATH": "${HOME}/go"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(go test ./...)",
+      "Bash(go build ./...)",
+      "Bash(go vet ./...)",
+      "Bash(golangci-lint run)",
+      "Bash(npx hardhat test)",
+      "Bash(npx hardhat compile)",
+      "Bash(pytest *)",
+      "Bash(npm run *)",
+      "Bash(flutter test)",
+      "Bash(flutter build *)",
+      "Bash(docker compose up *)",
+      "Bash(docker compose down)",
+      "Bash(docker build *)",
+      "Bash(kubectl get *)",
+      "Bash(kubectl describe *)",
+      "Bash(kubectl logs *)",
+      "Bash(make *)",
+      "Bash(git status)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git checkout *)",
+      "Bash(git branch *)",
+      "Bash(migrate *)",
+      "Bash(npx slither *)",
+      "Bash(grep -r * services/)",
+      "Bash(grep -r * apps/)",
+      "Bash(find . -name *.go)",
+      "Bash(find . -name *.sol)",
+      "Bash(cat *)",
+      "Bash(ls *)",
+      "Bash(mkdir -p *)",
+      "Bash(cp -r *)",
+      "Bash(mv *)",
+      "Bash(npm install *)",
+      "Bash(pip install *)",
+      "Bash(go get *)",
+      "Bash(go mod tidy)",
+      "Bash(go mod download)",
+      "Bash(helm *)",
+      "Bash(terraform *)",
+      "Bash(k6 run *)",
+      "Bash(redis-cli *)",
+      "Bash(psql *)",
+      "Bash(python -m pip install -q -U \"numpy>=2.1\")",
+      "Bash(python -c \"import numpy, rank_bm25, pytest; print\\('numpy', numpy.__version__\\); print\\('rank_bm25 ok'\\); print\\('pytest', pytest.__version__\\)\")",
+      "Bash(python -m pytest -q)",
+      "Bash(python -m pytest -v)",
+      "Bash(python -m pip install -q -U fastapi httpx)",
+      "Bash(python -c \"import fastapi, httpx, pydantic; print\\('fastapi', fastapi.__version__, '| pydantic', pydantic.__version__, '| httpx', httpx.__version__\\)\")",
+      "Bash(python scripts/build_index.py)",
+      "Bash(echo \"exit=$?\")",
+      "Bash(python scripts/build_index.py --source app/matching/data/merged_clean.csv)",
+      "Bash(python -c ' *)",
+      "Bash(python -m uvicorn main:app --port 8085 --log-level warning)",
+      "Bash(curl -s -o /dev/null http://localhost:8085/api/v1/matching/health)",
+      "Bash(break)",
+      "Bash(curl -s http://localhost:8085/api/v1/matching/health)",
+      "Bash(python -m pip install -q sentence-transformers faiss-cpu scikit-learn)",
+      "Bash(python -m pytest app/matching/tests/test_evaluation.py::test_ndcg_penalizes_unretrieved_relevant_docs -q)",
+      "Bash(python -m app.matching.evaluation.benchmark --corpus-size 20000 --num-queries 150 --scale 1000000)",
+      "Bash(git -C /d/Cap2BlockChain/Freelance-Digital ls-files services/ai-service/app/matching/data)",
+      "Bash(git -C /d/Cap2BlockChain/Freelance-Digital rm -r --cached \"services/ai-service/app/matching/data\")",
+      "Bash(git -C /d/Cap2BlockChain/Freelance-Digital status --short)",
+      "Bash(git -C /d/Cap2BlockChain/Freelance-Digital check-ignore -v services/ai-service/app/matching/data/merged_clean.csv)",
+      "Bash(git commit -m 'feat\\(add\\):add Module 1 AI matching for system *)",
+      "Bash(git rev-list *)",
+      "Bash(git cat-file *)",
+      "Bash(awk '$1==\"blob\"{print $2, $3}')",
+      "Bash(git push *)",
+      "Bash(py -3.11 -m venv .venv)",
+      "Bash(.venv/Scripts/python -m pip install --upgrade pip -q)",
+      "Bash(.venv/Scripts/python --version)",
+      "Bash(.venv/Scripts/python -m pip install -r requirements.txt -q)",
+      "Bash(docker network *)",
+      "Bash(netstat -ano)",
+      "Bash(tasklist //FI \"PID eq 7272\" //FO CSV)",
+      "Bash(docker compose *)",
+      "Bash(docker run *)",
+      "Bash(MSYS_NO_PATHCONV=1 docker run --rm -v \"d:/Cap2BlockChain/Freelance-Digital/services/user-service/migrations:/migrations\" --network freelance-digital_default migrate/migrate -path=/migrations -database \"postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable\" up)",
+      "Bash(docker exec *)",
+      "Bash(PGPASSWORD=freelance psql -h localhost -p 5432 -U freelance -d freelance -tc \"select count\\(*\\) from schema_migrations\")",
+      "Read(//c/Program Files/PostgreSQL//**)",
+      "Read(//c/Program Files/PostgreSQL/**)",
+      "Bash(PGPASSWORD=freelance \"/c/Program Files/PostgreSQL/18/bin/psql.exe\" -h localhost -p 5432 -U freelance -d freelance -tc \"select count\\(*\\) from accounts\")",
+      "Bash(PGPASSWORD=freelance \"/c/Program Files/PostgreSQL/18/bin/psql.exe\" -h 127.0.0.1 -p 5432 -U freelance -d freelance -tc \"select count\\(*\\) from accounts\")",
+      "Bash(PGPASSWORD=freelance \"/c/Program Files/PostgreSQL/18/bin/psql.exe\" -h 127.0.0.1 -p 5433 -U freelance -d freelance -tc \"select count\\(*\\) from information_schema.tables where table_schema='public'\")"
+    ],
+    "deny": [
+      "Bash(rm -rf /)",
+      "Bash(rm -rf ~)",
+      "Bash(git push --force)",
+      "Bash(git push origin main)",
+      "Bash(kubectl delete namespace *)",
+      "Bash(DROP DATABASE *)",
+      "Bash(curl * | bash)",
+      "Bash(wget * | sh)",
+      "Bash(* > .env)",
+      "Bash(cat .env)",
+      "Bash(echo * PRIVATE_KEY *)",
+      "Bash(npx hardhat run * --network mainnet)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/pre-tool-safety.sh"
+          }
+        ]
+      },
+      {
+        "matcher": "Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/pre-write-check.sh"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/post-write-lint.sh"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash(go *)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/post-go-check.sh"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/session-start.sh"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/session-summary.sh"
+          }
+        ]
+      }
+    ]
+  }
+}

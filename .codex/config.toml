@@ -1,0 +1,41 @@
+[shell_environment_policy]
+inherit = "core"
+
+[shell_environment_policy.set]
+MAX_THINKING_TOKENS = "10000"
+CLAUDE_AUTOCOMPACT_PCT_OVERRIDE = "60"
+GO_ENV = "development"
+GOPATH = "${HOME}/go"
+
+[mcp_servers.filesystem]
+command = "npx"
+args = [
+    "-y",
+    "@anthropic/mcp-filesystem",
+]
+
+[mcp_servers.filesystem.env]
+ALLOWED_PATHS = "./services,./apps,./contracts,./infrastructure"
+
+[mcp_servers.github]
+command = "npx"
+args = [
+    "-y",
+    "@anthropic/mcp-github",
+]
+env_vars = ["GITHUB_TOKEN"]
+
+[mcp_servers.playwright]
+command = "npx"
+args = [
+    "-y",
+    "@anthropic/mcp-playwright",
+]
+
+[mcp_servers.postgres]
+command = "npx"
+args = [
+    "-y",
+    "@anthropic/mcp-postgres",
+]
+env_vars = ["DATABASE_URL"]
