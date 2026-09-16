@@ -1,0 +1,586 @@
+"use client";
+
+import React, { useState, useEffect } from 'react';
+import { motion, useScroll, useSpring, AnimatePresence } from 'motion/react';
+
+import Header from './Header';
+import HeroSection from '../landing/HeroSection';
+import StatTicker from '../landing/StatTicker';
+import PartnersSection from '../landing/PartnersSection';
+import HowItWorksSection from '../landing/HowItWorksSection';
+import ShowcaseSection from '../landing/ShowcaseSection';
+import TrustSection from '../landing/TrustSection';
+import ReviewsSection from '../landing/ReviewsSection';
+import MetricsSection from '../landing/MetricsSection';
+import Footer from '../landing/Footer';
+
+// Sub-views for SPA routing
+import AuthView from '../auth/AuthView';
+import AIMatchingView from '../presentation/AIMatchingView';
+import DashboardView from '../workspace/DashboardView';
+import ProductPage from '../landing/ProductPage';
+import DocsView from '../landing/DocsView';
+import PricingPage from '../landing/PricingPage';
+import LoadingPage from './LoadingPage';
+import OnboardingPageView, { OnboardingData } from '../auth/OnboardingPageView';
+import { AuthUserData } from '../auth/AuthView';
+import FloatingScrollButton from './FloatingScrollButton';
+import DashboardHeader from '../workspace/DashboardHeader';
+
+export default function ClientLayout() {
+  const [lang, setLang] = useState<'VN' | 'EN'>('VN');
+  const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      const saved = localStorage.getItem('theme');
+      if (saved === 'dark' || saved === 'light') {
+        if (typeof document !== 'undefined' && saved === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+        return saved;
+      }
+    } catch {
+      // ignore
+    }
+    return 'light';
+  });
+
+  const handleToggleTheme = () => {
+    setTheme(prev => (prev === 'light' ? 'dark' : 'light'));
+  };
+  
+  // User session state
+  const [currentUser, setCurrentUser] = useState<{ email: string; fullName: string; walletAddress?: string; role?: string } | null>(() => {
+    try {
+      const saved = localStorage.getItem('prova_auth_user');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  // Real-time synchronization of authentication state across windows, tabs and components
+  useEffect(() => {
+    const syncUser = (event: Event) => {
+      try {
+        if (event instanceof CustomEvent && event.detail !== undefined) {
+          setCurrentUser(event.detail);
+          return;
+        }
+        const saved = localStorage.getItem('prova_auth_user');
+        setCurrentUser(saved ? JSON.parse(saved) : null);
+      } catch {
+        setCurrentUser(null);
+      }
+    };
+
+    window.addEventListener('storage', syncUser);
+    window.addEventListener('prova_auth_change', syncUser);
+    return () => {
+      window.removeEventListener('storage', syncUser);
+      window.removeEventListener('prova_auth_change', syncUser);
+    };
+  }, []);
+
+  // SPA view state - includes dedicated 'onboarding' page
+  const [currentView, setCurrentView] = useState<'landing' | 'login' | 'register' | 'products' | 'pricing' | 'aimatching' | 'escrow' | 'profile' | 'docs' | 'dashboard' | 'admin' | 'onboarding'>('landing');
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+
+  const [onboardingInitialRole, setOnboardingInitialRole] = useState<'client' | 'freelancer' | 'admin'>('freelancer');
+  const [onboardingInitialTab, setOnboardingInitialTab] = useState<string>('job-recommendations');
+
+  // Web3 Trust Loading States
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadingMessages, setLoadingMessages] = useState<{ VN: string; EN: string }>({
+    VN: 'Đang chuẩn bị nội dung và kiểm tra bảo mật...',
+    EN: 'Preparing content and checking security...'
+  });
+
+  const loadingContext = lang === 'VN' ? loadingMessages.VN : loadingMessages.EN;
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIsLoading(false);
+    }, 2400); // Elegant initial check sequence
+    return () => clearTimeout(timer);
+  }, []);
+
+  // Unified function to change views with a realistic Web3-themed loading delay
+  const navigateWithLoading = (
+    targetView: typeof currentView, 
+    msgVN: string, 
+    msgEN: string,
+    actionBeforeChange?: () => void
+  ) => {
+    setLoadingMessages({ VN: msgVN, EN: msgEN });
+    setIsLoading(true);
+    
+    setTimeout(() => {
+      if (actionBeforeChange) {
+        actionBeforeChange();
+      }
+      setCurrentView(targetView);
+      setIsLoading(false);
+    }, 1800); // Perfect duration to appreciate the high trust indicators
+  };
+
+  // Handles authentication callback - triggers mandatory onboarding ONLY for first-time login or new accounts
+  const handleAuthSuccess = (userData: AuthUserData) => {
+    setIsAuthModalOpen(false);
+    const userPayload = {
+      email: userData.email,
+      fullName: userData.fullName,
+      walletAddress: userData.walletAddress,
+      role: userData.role || 'freelancer'
+    };
+
+    // 1. Immediately store session permanently
+    localStorage.setItem('prova_auth_user', JSON.stringify(userPayload));
+    if (userData.walletAddress) {
+      localStorage.setItem('logged_wallet', userData.walletAddress);
+    }
+
+    // 2. Immediately update state so the Header recognizes it ON THE SPOT!
+    setCurrentUser(userPayload);
+
+    // 3. Dispatch global sync event so Header updates instantly
+    window.dispatchEvent(new Event('storage'));
+    window.dispatchEvent(new CustomEvent('prova_auth_change', { detail: userPayload }));
+
+    if (userData.needsOnboarding) {
+      // First-time login or newly registered account: route directly to dedicated Onboarding page!
+      navigateWithLoading(
+        'onboarding',
+        lang === 'VN' 
+          ? 'Xác thực thành công! Đang chuyển đến trang khảo sát Onboarding bắt buộc...' 
+          : 'Authenticated! Routing to your dedicated Onboarding survey page...',
+        lang === 'VN' 
+          ? 'Xác thực thành công! Đang chuyển đến trang khảo sát Onboarding bắt buộc...' 
+          : 'Authenticated! Routing to your dedicated Onboarding survey page...'
+      );
+    } else {
+      // Returning user who already completed the onboarding survey previously
+      if (userData.role === 'admin') {
+        setOnboardingInitialRole('admin');
+        setOnboardingInitialTab('verify');
+        navigateWithLoading(
+          'admin',
+          lang === 'VN' ? 'Đăng nhập thành công! Đang tải không gian Quản trị viên...' : 'Login successful! Loading Admin workspace...',
+          lang === 'VN' ? 'Đăng nhập thành công! Đang tải không gian Quản trị viên...' : 'Login successful! Loading Admin workspace...'
+        );
+      } else if (userData.role === 'client') {
+        setOnboardingInitialRole('client');
+        setOnboardingInitialTab('post-job');
+        navigateWithLoading(
+          'dashboard',
+          lang === 'VN' ? 'Đăng nhập thành công! Đang tải bảng điều khiển Khách hàng...' : 'Login successful! Loading Client workspace...',
+          lang === 'VN' ? 'Đăng nhập thành công! Đang tải bảng điều khiển Khách hàng...' : 'Login successful! Loading Client workspace...'
+        );
+      } else {
+        setOnboardingInitialRole('freelancer');
+        setOnboardingInitialTab('job-recommendations');
+        navigateWithLoading(
+          'dashboard',
+          lang === 'VN' ? 'Đăng nhập thành công! Đang tải bảng điều khiển Freelancer...' : 'Login successful! Loading Freelancer workspace...',
+          lang === 'VN' ? 'Đăng nhập thành công! Đang tải bảng điều khiển Freelancer...' : 'Login successful! Loading Freelancer workspace...'
+        );
+      }
+    }
+  };
+
+  const handleLogout = () => {
+    // Clear user session, but preserve connected wallets and provider map!
+    localStorage.removeItem('prova_auth_user');
+    // NOTE: Keep connected_wallets and wallet_provider_map intact so the user does NOT lose their linked wallets!
+    setCurrentUser(null);
+    window.dispatchEvent(new Event('storage'));
+    window.dispatchEvent(new CustomEvent('prova_auth_change', { detail: null }));
+
+    navigateWithLoading(
+      'landing',
+      lang === 'VN' ? 'Đang đăng xuất an toàn (Bảo lưu ví)...' : 'Signing out securely (Wallets retained)...',
+      lang === 'VN' ? 'Đang đăng xuất an toàn (Bảo lưu ví)...' : 'Signing out securely (Wallets retained)...'
+    );
+  };
+
+  const handleOnboardingComplete = (data: OnboardingData) => {
+    // Record permanent completion flag
+    localStorage.setItem('prova_onboarding_completed', 'true');
+    localStorage.setItem('prova_user_preferences', JSON.stringify(data));
+
+    if (data.role === 'client') {
+      setOnboardingInitialRole('client');
+      setOnboardingInitialTab('post-job');
+      navigateWithLoading(
+        'dashboard',
+        'Hoàn thành khảo sát! Đang định hình không gian Khách hàng & Hợp đồng Smart Escrow...',
+        'Survey completed! Configuring Client workspace & Smart Escrow...'
+      );
+    } else if (data.role === 'enterprise') {
+      setOnboardingInitialRole('client');
+      setOnboardingInitialTab('manage-jobs');
+      navigateWithLoading(
+        'dashboard',
+        'Hoàn thành khảo sát! Đang khởi tạo không gian Doanh nghiệp & Quản lý tuyển dụng dự án...',
+        'Survey completed! Initializing Enterprise workspace & Talent management suite...'
+      );
+    } else if (data.role === 'creator') {
+      setOnboardingInitialRole('freelancer');
+      setOnboardingInitialTab('asset-hub');
+      navigateWithLoading(
+        'dashboard',
+        'Hoàn thành khảo sát! Đang thiết lập Studio Nhà sáng tạo NFT & Tác quyền số...',
+        'Survey completed! Setting up NFT Creator Studio & Digital Copyright protection...'
+      );
+    } else {
+      // freelancer
+      setOnboardingInitialRole('freelancer');
+      setOnboardingInitialTab('job-recommendations');
+      navigateWithLoading(
+        'dashboard',
+        'Hoàn thành khảo sát! Đang kích hoạt hồ sơ Freelancer & Thuật toán AI gợi ý việc làm...',
+        'Survey completed! Activating Freelancer profile & AI job matching algorithms...'
+      );
+    }
+  };
+
+  useEffect(() => {
+    // Only access localstorage on client side to avoid hydration errors
+    const saved = localStorage.getItem('theme');
+    if (saved === 'dark' || saved === 'light') {
+      let active = true;
+      window.requestAnimationFrame(() => {
+        if (active) {
+          setTheme(saved);
+        }
+      });
+      return () => {
+        active = false;
+      };
+    }
+  }, []);
+
+  // Reset scroll position on view transitions
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [currentView]);
+
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, {
+    stiffness: 100,
+    damping: 30,
+    restDelta: 0.001
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    localStorage.setItem('theme', theme);
+  }, [theme]);
+
+  // Helper helper to handle section scroll
+  const scrollToSection = (id: string) => {
+    setCurrentView('landing');
+    setTimeout(() => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 150);
+  };
+
+  // Render content based on current view
+  const renderContent = () => {
+    switch (currentView) {
+      case 'login':
+      case 'register':
+      case 'landing':
+      default:
+        return (
+          <>
+            {/* Main Interactive Hero View */}
+            <HeroSection 
+              lang={lang} 
+              onGetStarted={() => {
+                setAuthMode('login');
+                setIsAuthModalOpen(true);
+              }}
+              onLearnMore={() => scrollToSection('solutions')}
+            />
+
+            {/* Infinite Scrolling Stats Bar */}
+            <StatTicker />
+
+            {/* Security Infrastructure & Partners */}
+            <PartnersSection lang={lang} />
+
+            {/* Operational 4 Steps Guide */}
+            <HowItWorksSection lang={lang} />
+
+            {/* Interactive 3D NFT Showcase Section */}
+            <ShowcaseSection lang={lang} />
+
+            {/* Compact Trust Stack */}
+            <TrustSection lang={lang} />
+
+            {/* Client Reviews Section */}
+            <ReviewsSection lang={lang} />
+
+            {/* High Performance Metrics Grid */}
+            <MetricsSection lang={lang} />
+          </>
+        );
+      case 'aimatching':
+        return (
+          <AIMatchingView 
+            lang={lang} 
+            theme={theme}
+            onPostProject={() => setCurrentView('dashboard')}
+          />
+        );
+      case 'escrow':
+        return (
+          <DashboardView 
+            lang={lang} 
+            setLang={setLang}
+            theme={theme}
+            setTheme={setTheme}
+            toggleTheme={handleToggleTheme}
+            initialActiveSidebar="escrow"
+            onBack={() => setCurrentView('landing')}
+          />
+        );
+      case 'products':
+        return (
+          <ProductPage 
+            lang={lang} 
+            setLang={setLang}
+            theme={theme}
+            setTheme={setTheme}
+            onBack={() => setCurrentView('landing')}
+          />
+        );
+      case 'pricing':
+        return (
+          <PricingPage 
+            lang={lang} 
+            setLang={setLang}
+            theme={theme}
+            setTheme={setTheme}
+            currentUser={currentUser}
+            onBack={() => setCurrentView('landing')}
+            onSelectPlan={() => {
+              if (!currentUser) {
+                setAuthMode('login');
+                setIsAuthModalOpen(true);
+              } else {
+                setCurrentView('dashboard');
+              }
+            }}
+          />
+        );
+      case 'docs':
+        return (
+          <DocsView 
+            lang={lang} 
+            setLang={setLang}
+            theme={theme}
+            setTheme={setTheme}
+            onBack={() => setCurrentView('landing')}
+          />
+        );
+      case 'onboarding':
+        return (
+          <OnboardingPageView 
+            lang={lang} 
+            setLang={setLang}
+            theme={theme}
+            setTheme={setTheme}
+            currentUser={currentUser}
+            onComplete={handleOnboardingComplete}
+            onLogout={handleLogout}
+          />
+        );
+      case 'dashboard':
+        return (
+          <DashboardView 
+            lang={lang} 
+            setLang={setLang}
+            theme={theme}
+            setTheme={setTheme}
+            currentUser={currentUser}
+            onLogout={handleLogout}
+            toggleTheme={handleToggleTheme}
+            initialUserRole={onboardingInitialRole}
+            initialActiveSidebar={onboardingInitialTab}
+            onBack={() => setCurrentView('landing')}
+          />
+        );
+      case 'admin':
+        if (currentUser?.role !== 'admin') {
+          return (
+            <DashboardView 
+              lang={lang} 
+              setLang={setLang}
+              theme={theme}
+              setTheme={setTheme}
+              currentUser={currentUser}
+              onLogout={handleLogout}
+              toggleTheme={handleToggleTheme}
+              initialUserRole={onboardingInitialRole || currentUser?.role || 'freelancer'}
+              onBack={() => setCurrentView('landing')}
+            />
+          );
+        }
+        return (
+          <DashboardView 
+            lang={lang} 
+            setLang={setLang}
+            theme={theme}
+            setTheme={setTheme}
+            currentUser={currentUser}
+            onLogout={handleLogout}
+            toggleTheme={handleToggleTheme}
+            initialActiveSidebar="verify"
+            initialUserRole="admin"
+            onBack={() => setCurrentView('landing')}
+          />
+        );
+    }
+  };
+
+  return (
+    <div 
+      id="prova-root"
+      className={`relative w-full min-h-screen bg-bg-primary text-text-primary overflow-x-hidden flex flex-col transition-colors duration-350 ${theme === 'dark' ? 'dark' : ''}`}
+    >
+      {/* Animated Top Progress Bar */}
+      <motion.div
+        id="scroll-progress-bar"
+        className="fixed top-0 left-0 right-0 h-[3px] bg-brand-cobalt origin-left z-[100] pointer-events-none"
+        style={{ scaleX }}
+      />
+
+      {/* Conditional Header: Dedicated DashboardHeader when in dashboard/admin workspace, standard corporate Header elsewhere */}
+      {currentView === 'dashboard' || currentView === 'admin' ? (
+        <DashboardHeader
+          lang={lang}
+          setLang={setLang}
+          theme={theme}
+          setTheme={setTheme}
+          currentUser={currentUser}
+          userRole={currentView === 'admin' ? 'admin' : (onboardingInitialRole || 'client')}
+          onHomeClick={() => navigateWithLoading('landing', 'Đang quay lại trang chủ an toàn...', 'Routing safely back to homepage...')}
+          onLogout={handleLogout}
+        />
+      ) : (
+        currentView !== 'onboarding' && currentView !== 'docs' && (
+          <Header
+            lang={lang}
+            setLang={setLang}
+            isLangMenuOpen={isLangMenuOpen}
+            setIsLangMenuOpen={setIsLangMenuOpen}
+            theme={theme}
+            setTheme={setTheme}
+            isMobileMenuOpen={isMobileMenuOpen}
+            setIsMobileMenuOpen={setIsMobileMenuOpen}
+            currentView={currentView}
+            currentUser={currentUser}
+            onLogout={handleLogout}
+            onHomeClick={() => navigateWithLoading('landing', 'Đang quay lại trang chủ an toàn...', 'Routing safely back to homepage...')}
+            onAIMatchingClick={() => navigateWithLoading('aimatching', 'Đang khởi tạo hệ thống ghép cặp AI...', 'Initializing secure AI matchmaking metrics...')}
+            onEscrowClick={() => navigateWithLoading('escrow', 'Đang thiết lập cổng giao dịch ký quỹ bảo chứng...', 'Establishing decentralized smart escrow gateway...')}
+            onDashboardClick={() => {
+              const isDone = localStorage.getItem('prova_onboarding_completed') === 'true';
+              if (!isDone && currentUser) {
+                navigateWithLoading('onboarding', 'Vui lòng hoàn thành khảo sát để mở khóa Bảng điều khiển...', 'Please complete mandatory survey to unlock Dashboard...');
+              } else {
+                navigateWithLoading('dashboard', 'Đang đồng bộ dữ liệu hoạt động...', 'Synchronizing secure performance and balance metrics...');
+              }
+            }}
+            onAdminClick={() => {
+              if (currentUser?.role === 'admin') {
+                navigateWithLoading('admin', 'Đang kết nối trung tâm kiểm duyệt admin...', 'Connecting secure admin audit center...');
+              } else {
+                navigateWithLoading('dashboard', 'Tài khoản không có quyền truy cập trang Quản trị.', 'Account does not have admin privileges.');
+              }
+            }}
+            onProductsClick={() => navigateWithLoading('products', 'Đang tải danh mục sản phẩm và giải pháp...', 'Loading technology products and solutions portfolio...')}
+            onDocsClick={() => navigateWithLoading('docs', 'Đang truy xuất tài liệu kỹ thuật...', 'Compiling secure documentation and developer guides...')}
+            onProfileClick={() => {
+              const isDone = localStorage.getItem('prova_onboarding_completed') === 'true';
+              if (!isDone && currentUser) {
+                navigateWithLoading('onboarding', 'Vui lòng hoàn thành khảo sát để mở khóa Bảng điều khiển...', 'Please complete mandatory survey to unlock Dashboard...');
+              } else {
+                navigateWithLoading('dashboard', 'Đang truy cập tài liệu hồ sơ của bạn...', 'Accessing secure client profile metrics...');
+              }
+            }}
+            onPricingClick={() => navigateWithLoading('pricing', 'Đang tải bảng giá và các gói dịch vụ...', 'Loading pricing plans and escrow tiers...')}
+            onAuthClick={(mode) => {
+              setAuthMode(mode);
+              setIsAuthModalOpen(true);
+            }}
+          />
+        )
+      )}
+
+      {/* Main Content Area */}
+      <main className={`flex-grow ${currentView === 'onboarding' ? 'h-[100dvh] max-h-[100dvh] overflow-hidden' : ''}`}>
+        {renderContent()}
+      </main>
+
+      {/* Centered Focused Login Modal with Blurred Backdrop */}
+      <AnimatePresence>
+        {(isAuthModalOpen || currentView === 'login' || currentView === 'register') && (
+          <AuthView 
+            lang={lang} 
+            defaultMode={authMode} 
+            isModal={true}
+            onBack={() => {
+              setIsAuthModalOpen(false);
+              if (currentView === 'login' || currentView === 'register') {
+                setCurrentView('landing');
+              }
+            }} 
+            onAuthSuccess={(userData) => {
+              setIsAuthModalOpen(false);
+              handleAuthSuccess(userData);
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Dynamic Web3 Trust-Assured Loading Page overlay */}
+      <AnimatePresence>
+        {isLoading && (
+          <motion.div
+            initial={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.4 }}
+            className="fixed inset-0 z-[9999]"
+          >
+            <LoadingPage 
+              lang={lang} 
+              contextMessage={loadingContext}
+              onComplete={() => setIsLoading(false)}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Corporate Technical Footer - hidden on workspace dashboards and onboarding */}
+      {currentView !== 'onboarding' && currentView !== 'dashboard' && currentView !== 'admin' && (
+        <Footer lang={lang} />
+      )}
+
+      {/* Landing Page Floating Scroll Navigation Button */}
+      {currentView === 'landing' && <FloatingScrollButton lang={lang} />}
+    </div>
+  );
+}
