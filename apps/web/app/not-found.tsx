@@ -15,7 +15,7 @@ import {
   ShieldAlert,
   ArrowUpRight
 } from 'lucide-react';
-import { LogoSVG } from './components/landing_page/LogoSVG';
+import { LogoSVG } from './components/shared/LogoSVG';
 
 export default function NotFound() {
   const [lang, setLang] = useState<'VN' | 'EN'>('VN');

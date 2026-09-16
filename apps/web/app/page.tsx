@@ -1,4 +1,4 @@
-import ClientLayout from './components/landing_page/ClientLayout';
+import ClientLayout from './components/shared/ClientLayout';
 
 export const dynamic = 'force-static';
 export const revalidate = false;
