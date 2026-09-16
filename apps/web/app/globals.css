@@ -1,14 +1,18 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
 @import "tailwindcss";
+
+/* Tailwind v4: dark: variant mặc định nghe prefers-color-scheme của OS.
+   Khai báo custom variant để dark: ăn theo class .dark trên <html>,
+   do app toggle theme thủ công qua localStorage. */
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* ===============================
    RAW DESIGN TOKENS
 ================================ */
 :root {
-  /* Fonts */
-  --font-heading: "Outfit", "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-body: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-jetbrains-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color-scheme: light;
+  /* Font stacks do next/font cung cấp qua --font-body /
+     --font-jetbrains-mono trên <html> (xem app/layout.tsx).
+     KHÔNG định nghĩa lại ở đây để tránh đè biến của next/font. */
 
   /* Brand */
   --brand-navy: #0A2540;
@@ -39,6 +43,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --brand-navy: #F1F5F9;
   --brand-cobalt: #3B82F6;
   --brand-text: #E2E8F0;
@@ -69,10 +74,10 @@
 ================================ */
 @theme {
   --font-sans: var(--font-body);
-  --font-heading: var(--font-heading);
-  --font-body: var(--font-body);
+  /* Toàn app một family duy nhất: Plus Jakarta Sans (có Vietnamese, max 800).
+     Tham chiếu sang --font-body (khác tên) nên không circular. */
+  --font-heading: var(--font-body);
   --font-mono: var(--font-jetbrains-mono);
-
   --color-brand-navy: var(--brand-navy);
   --color-brand-cobalt: var(--brand-cobalt);
   --color-brand-text: var(--brand-text);
@@ -93,6 +98,13 @@
   --color-lang-btn: var(--lang-btn-bg);
 }
 
+/* Giữ utility font-body (dùng ở HeroSection, ReviewsSection).
+   Dùng @utility thay vì --font-body trong @theme để tránh
+   self-reference circular với biến runtime của next/font. */
+@utility font-body {
+  font-family: var(--font-body);
+}
+
 /* ===============================
    BASE STYLES
 ================================ */
@@ -100,6 +112,22 @@ body {
   background-color: var(--bg-primary);
   color: var(--text-primary);
   font-family: var(--font-body);
+  /* Font-smoothing kiểu Studio: hết răng cưa trên Chrome Windows,
+     kerning/ligature đầy đủ, không vỡ dấu tiếng Việt. */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  -webkit-text-size-adjust: 100%;
+  font-synthesis-weight: none;
+}
+
+/* Heading cân chữ, không để 1 từ rớt dòng đơn độc (kiểu Studio) */
+h1, h2, h3, h4 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
 }
 
 /* ===============================

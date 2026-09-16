@@ -267,7 +267,7 @@ export default function MyProjectsManagementView({
               <CheckCircle2 className="w-5 h-5 text-white" />
             </div>
             <div className="flex-1 text-xs">
-              <p className="font-black text-sm">
+              <p className="font-extrabold text-sm">
                 {isVN ? 'Đăng bán tài sản thành công!' : 'Asset Published Successfully!'}
               </p>
               <p className="text-white/80 mt-0.5">
@@ -296,13 +296,13 @@ export default function MyProjectsManagementView({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-border-primary/60 pb-6">
         <div>
           <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="text-2xl sm:text-3xl font-black font-heading text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
+            <h1 className="text-2xl sm:text-3xl font-extrabold font-heading text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
               <div className="w-10 h-10 rounded-2xl bg-brand-cobalt/10 text-brand-cobalt flex items-center justify-center">
                 <FolderGit className="w-5 h-5" />
               </div>
               <span>{isVN ? 'Quản lý Dự án của tôi' : 'My Projects Management'}</span>
             </h1>
-            <span className="px-3 py-1 rounded-full text-[10px] font-black bg-blue-500/10 text-brand-cobalt border border-blue-500/20 uppercase tracking-wider">
+            <span className="px-3 py-1 rounded-full text-[10px] font-extrabold bg-blue-500/10 text-brand-cobalt border border-blue-500/20 uppercase tracking-wider">
               {isVN ? 'Quản lý & Đăng bán' : 'Manage & Monetize'}
             </span>
           </div>
@@ -318,7 +318,7 @@ export default function MyProjectsManagementView({
           <button
             id="btn-sell-asset-m04-header"
             onClick={() => handleOpenSellModal()}
-            className="px-5 py-3 rounded-2xl bg-gradient-to-r from-brand-cobalt to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white font-black text-xs shadow-lg shadow-brand-cobalt/25 hover:shadow-brand-cobalt/40 transition-all flex items-center gap-2 cursor-pointer active:scale-95"
+            className="px-5 py-3 rounded-2xl bg-gradient-to-r from-brand-cobalt to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white font-extrabold text-xs shadow-lg shadow-brand-cobalt/25 hover:shadow-brand-cobalt/40 transition-all flex items-center gap-2 cursor-pointer active:scale-95"
             title={isVN ? 'Mở form Module M04 đăng bán tài sản' : 'Open Module M04 asset selling form'}
           >
             <Tag className="w-4 h-4 text-white" />
@@ -332,28 +332,28 @@ export default function MyProjectsManagementView({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#121824] border border-border-primary/60 shadow-sm">
           <div className="flex items-center justify-between text-text-muted mb-2">
-            <span className="text-[11px] font-black uppercase tracking-wider">{isVN ? 'Tổng dự án' : 'Total Projects'}</span>
+            <span className="text-[11px] font-extrabold uppercase tracking-wider">{isVN ? 'Tổng dự án' : 'Total Projects'}</span>
             <FolderGit className="w-4 h-4 text-brand-cobalt" />
           </div>
-          <p className="text-2xl font-black text-slate-900 dark:text-white">4</p>
+          <p className="text-2xl font-extrabold text-slate-900 dark:text-white">4</p>
           <p className="text-[10px] text-text-muted mt-1">{isVN ? '2 đang chạy · 2 đã nghiệm thu' : '2 active · 2 completed'}</p>
         </div>
 
         <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#121824] border border-border-primary/60 shadow-sm">
           <div className="flex items-center justify-between text-text-muted mb-2">
-            <span className="text-[11px] font-black uppercase tracking-wider">{isVN ? 'Đang thực hiện' : 'In Progress'}</span>
+            <span className="text-[11px] font-extrabold uppercase tracking-wider">{isVN ? 'Đang thực hiện' : 'In Progress'}</span>
             <Clock className="w-4 h-4 text-amber-500" />
           </div>
-          <p className="text-2xl font-black text-amber-500">2</p>
+          <p className="text-2xl font-extrabold text-amber-500">2</p>
           <p className="text-[10px] text-text-muted mt-1">{isVN ? 'Đang giải ngân theo tiến độ' : 'Milestone payout active'}</p>
         </div>
 
         <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#121824] border border-border-primary/60 shadow-sm">
           <div className="flex items-center justify-between text-text-muted mb-2">
-            <span className="text-[11px] font-black uppercase tracking-wider">{isVN ? 'Đã hoàn thành' : 'Completed'}</span>
+            <span className="text-[11px] font-extrabold uppercase tracking-wider">{isVN ? 'Đã hoàn thành' : 'Completed'}</span>
             <CheckCircle2 className="w-4 h-4 text-emerald-500" />
           </div>
-          <p className="text-2xl font-black text-emerald-500">2</p>
+          <p className="text-2xl font-extrabold text-emerald-500">2</p>
           <p className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-1 font-bold">
             {isVN ? 'Sẵn sàng đăng bán NFT' : 'Ready to monetize'}
           </p>
@@ -361,10 +361,10 @@ export default function MyProjectsManagementView({
 
         <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#121824] border border-border-primary/60 shadow-sm">
           <div className="flex items-center justify-between text-text-muted mb-2">
-            <span className="text-[11px] font-black uppercase tracking-wider">{isVN ? 'Giá trị Ký quỹ Escrow' : 'Total Escrow'}</span>
+            <span className="text-[11px] font-extrabold uppercase tracking-wider">{isVN ? 'Giá trị Ký quỹ Escrow' : 'Total Escrow'}</span>
             <ShieldCheck className="w-4 h-4 text-brand-cobalt" />
           </div>
-          <p className="text-2xl font-black text-slate-900 dark:text-white">3,680 <span className="text-xs font-mono font-bold text-brand-cobalt">USDC</span></p>
+          <p className="text-2xl font-bold text-slate-900 dark:text-white">3,680 <span className="text-xs font-mono font-bold text-brand-cobalt">USDC</span></p>
           <p className="text-[10px] text-text-muted mt-1">{isVN ? 'Bảo đảm trên Arbitrum L2' : 'Secured on Arbitrum L2'}</p>
         </div>
       </div>
@@ -382,7 +382,7 @@ export default function MyProjectsManagementView({
             <button
               key={tab.id}
               onClick={() => setFilterTab(tab.id as typeof filterTab)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition-all cursor-pointer flex items-center gap-1.5 ${
                 filterTab === tab.id
                   ? 'bg-white dark:bg-[#161F2E] text-brand-cobalt shadow-sm border border-slate-200/50 dark:border-slate-700/50'
                   : 'text-text-muted hover:text-text-primary'
@@ -425,7 +425,7 @@ export default function MyProjectsManagementView({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2.5 flex-wrap">
-                      <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight">
+                      <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
                         {isVN ? project.titleVN : project.titleEN}
                       </h3>
                       <span className="font-mono text-[10px] font-bold text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
@@ -440,12 +440,12 @@ export default function MyProjectsManagementView({
                   {/* Badges */}
                   <div className="flex items-center gap-2 shrink-0">
                     {isCompleted ? (
-                      <span className="px-3 py-1 rounded-full text-[10px] font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1.5 uppercase tracking-wide">
+                      <span className="px-3 py-1 rounded-full text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1.5 uppercase tracking-wide">
                         <CheckCircle2 className="w-3 h-3" />
                         <span>{isVN ? 'Đã nghiệm thu' : 'Completed'}</span>
                       </span>
                     ) : (
-                      <span className="px-3 py-1 rounded-full text-[10px] font-black bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center gap-1.5 uppercase tracking-wide">
+                      <span className="px-3 py-1 rounded-full text-[10px] font-extrabold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center gap-1.5 uppercase tracking-wide">
                         <Clock className="w-3 h-3" />
                         <span>{isVN ? 'Đang thực hiện' : 'In Progress'}</span>
                       </span>
@@ -468,7 +468,7 @@ export default function MyProjectsManagementView({
                       className="w-8 h-8 rounded-full border border-slate-200 dark:border-slate-700 object-cover"
                     />
                     <div className="min-w-0">
-                      <p className="text-[9px] font-black text-text-muted uppercase tracking-wider">{isVN ? 'Khách hàng' : 'Client'}</p>
+                      <p className="text-[9px] font-extrabold text-text-muted uppercase tracking-wider">{isVN ? 'Khách hàng' : 'Client'}</p>
                       <p className="text-xs font-bold text-slate-900 dark:text-white truncate flex items-center gap-1">
                         {project.clientName}
                         {project.clientVerified && <span className="text-brand-cobalt text-[10px]">✓</span>}
@@ -477,21 +477,21 @@ export default function MyProjectsManagementView({
                   </div>
 
                   <div>
-                    <p className="text-[9px] font-black text-text-muted uppercase tracking-wider">{isVN ? 'Ngân sách Escrow' : 'Escrow Budget'}</p>
-                    <p className="text-xs font-black text-slate-900 dark:text-white font-mono">
+                    <p className="text-[9px] font-extrabold text-text-muted uppercase tracking-wider">{isVN ? 'Ngân sách Escrow' : 'Escrow Budget'}</p>
+                    <p className="text-xs font-bold text-slate-900 dark:text-white font-mono">
                       {project.budget} {project.currency}
                     </p>
                   </div>
 
                   <div>
-                    <p className="text-[9px] font-black text-text-muted uppercase tracking-wider">{isVN ? 'Hạn hoàn thành' : 'Deadline'}</p>
+                    <p className="text-[9px] font-extrabold text-text-muted uppercase tracking-wider">{isVN ? 'Hạn hoàn thành' : 'Deadline'}</p>
                     <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
                       {project.deadline}
                     </p>
                   </div>
 
                   <div>
-                    <div className="flex items-center justify-between text-[9px] font-black text-text-muted uppercase tracking-wider mb-1">
+                    <div className="flex items-center justify-between text-[9px] font-extrabold text-text-muted uppercase tracking-wider mb-1">
                       <span>{isVN ? 'Tiến độ' : 'Progress'}</span>
                       <span className="text-brand-cobalt font-mono">{project.progress}%</span>
                     </div>
@@ -533,7 +533,7 @@ export default function MyProjectsManagementView({
                       <button
                         id={`btn-sell-project-${project.id}`}
                         onClick={() => handleOpenSellModal(project)}
-                        className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-black shadow-md shadow-emerald-500/20 transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+                        className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-extrabold shadow-md shadow-emerald-500/20 transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
                         title={isVN ? 'Đăng bán dự án này lên chợ NFT (Module M04)' : 'Sell this completed project on NFT Marketplace'}
                       >
                         <Tag className="w-3.5 h-3.5 text-white" />
@@ -591,13 +591,13 @@ export default function MyProjectsManagementView({
               <div className="px-6 py-5 border-b border-border-primary/60 flex items-center justify-between bg-slate-50/70 dark:bg-slate-900/60 shrink-0">
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="px-2.5 py-0.5 rounded-md text-[10px] font-black bg-brand-cobalt text-white">
+                    <span className="px-2.5 py-0.5 rounded-md text-[10px] font-extrabold bg-brand-cobalt text-white">
                       Module: M04
                     </span>
                     <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
                       {isVN ? 'Ưu tiên: Core' : 'Priority: Core'}
                     </span>
-                    <h2 className="text-lg font-black text-slate-900 dark:text-white">
+                    <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
                       {isVN ? 'Đăng bán tài sản (Điểm khởi đầu hàng hóa)' : 'Sell Asset (Platform Initial Gateway)'}
                     </h2>
                   </div>
@@ -622,7 +622,7 @@ export default function MyProjectsManagementView({
                 
                 {/* 1. TÊN SẢN PHẨM */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-black text-slate-800 dark:text-slate-200 flex items-center justify-between">
+                  <label className="text-xs font-extrabold text-slate-800 dark:text-slate-200 flex items-center justify-between">
                     <span>{isVN ? '1. Tên sản phẩm / Tài sản *' : '1. Product Title *'}</span>
                     <span className="text-[10px] font-normal text-text-muted">{isVN ? 'Bắt buộc' : 'Required'}</span>
                   </label>
@@ -639,7 +639,7 @@ export default function MyProjectsManagementView({
                 {/* 2. MÔ TẢ */}
                 <div className="space-y-1.5">
                   <div className="flex justify-between items-center">
-                    <label className="text-xs font-black text-slate-800 dark:text-slate-200">
+                    <label className="text-xs font-extrabold text-slate-800 dark:text-slate-200">
                       {isVN ? '2. Mô tả sản phẩm *' : '2. Product Description *'}
                     </label>
                     <span className="text-[10px] font-mono text-text-muted">
@@ -661,7 +661,7 @@ export default function MyProjectsManagementView({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Danh mục */}
                   <div className="space-y-1.5">
-                    <label className="text-xs font-black text-slate-800 dark:text-slate-200">
+                    <label className="text-xs font-extrabold text-slate-800 dark:text-slate-200">
                       {isVN ? '3. Danh mục sản phẩm *' : '3. Product Category *'}
                     </label>
                     <select
@@ -680,7 +680,7 @@ export default function MyProjectsManagementView({
 
                   {/* Giá bán */}
                   <div className="space-y-1.5">
-                    <label className="text-xs font-black text-slate-800 dark:text-slate-200 flex items-center justify-between">
+                    <label className="text-xs font-extrabold text-slate-800 dark:text-slate-200 flex items-center justify-between">
                       <span>{isVN ? '4. Giá bán (ETH) *' : '4. Price (ETH) *'}</span>
                       <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">
                         ≈ ${(parseFloat(sellFormPrice || '0') * 1968).toLocaleString()} USD
@@ -701,7 +701,7 @@ export default function MyProjectsManagementView({
 
                 {/* 5. LOẠI GIẤY PHÉP SỬ DỤNG (M04 SPECIAL CORE REQUIREMENT) */}
                 <div className="space-y-2">
-                  <label className="text-xs font-black text-slate-800 dark:text-slate-200 flex items-center justify-between">
+                  <label className="text-xs font-extrabold text-slate-800 dark:text-slate-200 flex items-center justify-between">
                     <span>{isVN ? '5. Loại giấy phép sử dụng (License Type) *' : '5. License Type *'}</span>
                     <span className="text-[10px] text-brand-cobalt font-bold">
                       {isVN ? 'Quy định bản quyền on-chain' : 'On-chain copyright spec'}
@@ -755,7 +755,7 @@ export default function MyProjectsManagementView({
                           }`}
                         >
                           <div className="flex items-center justify-between mb-1">
-                            <span className="text-xs font-black text-slate-900 dark:text-white">
+                            <span className="text-xs font-extrabold text-slate-900 dark:text-white">
                               {isVN ? lic.titleVN : lic.titleEN}
                             </span>
                             <span className={`px-2 py-0.5 rounded text-[9px] font-bold ${
@@ -775,7 +775,7 @@ export default function MyProjectsManagementView({
 
                 {/* 6. TẢI TỆP LÊN (FILE UPLOAD) */}
                 <div className="space-y-2">
-                  <label className="text-xs font-black text-slate-800 dark:text-slate-200">
+                  <label className="text-xs font-extrabold text-slate-800 dark:text-slate-200">
                     {isVN ? '6. Tải tệp sản phẩm lên (Source Code, Deliverable File) *' : '6. Upload Product Deliverable File *'}
                   </label>
 
@@ -797,7 +797,7 @@ export default function MyProjectsManagementView({
                         <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 mx-auto flex items-center justify-center">
                           <Check className="w-5 h-5" />
                         </div>
-                        <p className="text-xs font-black text-slate-900 dark:text-white">
+                        <p className="text-xs font-extrabold text-slate-900 dark:text-white">
                           {sellFormFile.name}
                         </p>
                         <p className="text-[10px] text-text-muted font-mono">
@@ -836,7 +836,7 @@ export default function MyProjectsManagementView({
 
                 {/* 7. TAGS GỢI Ý */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-black text-slate-800 dark:text-slate-200">
+                  <label className="text-xs font-extrabold text-slate-800 dark:text-slate-200">
                     {isVN ? 'Tags & Từ khóa nhận diện' : 'Tags & Keywords'}
                   </label>
                   <div className="flex flex-wrap gap-1.5 mb-2">
@@ -899,7 +899,7 @@ export default function MyProjectsManagementView({
                     id="btn-confirm-publish-m04"
                     type="submit"
                     disabled={isPublishing || !sellFormTitle.trim()}
-                    className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-brand-cobalt to-indigo-600 hover:from-blue-600 hover:to-indigo-700 disabled:opacity-50 text-white font-black text-xs shadow-lg shadow-brand-cobalt/25 transition-all flex items-center gap-2 cursor-pointer active:scale-95"
+                    className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-brand-cobalt to-indigo-600 hover:from-blue-600 hover:to-indigo-700 disabled:opacity-50 text-white font-extrabold text-xs shadow-lg shadow-brand-cobalt/25 transition-all flex items-center gap-2 cursor-pointer active:scale-95"
                   >
                     {isPublishing ? (
                       <>

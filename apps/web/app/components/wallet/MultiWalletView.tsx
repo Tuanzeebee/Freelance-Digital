@@ -338,7 +338,7 @@ export default function MultiWalletView({ lang = 'VN', onBack, isEmbedded = fals
                   <Wallet className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-text-primary font-heading">
+                  <h3 className="text-base font-extrabold text-text-primary font-heading">
                     {isVN ? "Kết nối thương hiệu ví Web3" : "Connect Web3 Wallet Brand"}
                   </h3>
                   <p className="text-[11px] text-text-muted mt-0.5">
@@ -363,7 +363,7 @@ export default function MultiWalletView({ lang = 'VN', onBack, isEmbedded = fals
                   </div>
                 </div>
                 <div className="space-y-1">
-                  <p className="text-sm font-black text-text-primary">
+                  <p className="text-sm font-extrabold text-text-primary">
                     {isVN ? `Đang đồng bộ chữ ký ${connectingWallet}...` : `Connecting with ${connectingWallet}...`}
                   </p>
                   <p className="text-xs text-text-muted max-w-xs leading-relaxed">
@@ -415,7 +415,7 @@ export default function MultiWalletView({ lang = 'VN', onBack, isEmbedded = fals
 
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <p className="text-xs font-black text-text-primary group-hover:text-brand-cobalt">
+                            <p className="text-xs font-extrabold text-text-primary group-hover:text-brand-cobalt">
                               {p.label}
                             </p>
                             <span className="px-2 py-0.5 rounded-md text-[9px] font-bold bg-brand-cobalt/10 text-brand-cobalt border border-brand-cobalt/20">
@@ -450,10 +450,10 @@ export default function MultiWalletView({ lang = 'VN', onBack, isEmbedded = fals
             </button>
           )}
           <div>
-            <span className="text-xs font-black text-brand-cobalt uppercase tracking-widest">
+            <span className="text-xs font-extrabold text-brand-cobalt uppercase tracking-widest">
               {isVN ? "Quản lý ví liên kết" : "On-chain Wallet Manager"}
             </span>
-            <h1 className="text-2xl md:text-3xl font-black text-text-primary tracking-tight leading-none mt-1 font-heading">
+            <h1 className="text-2xl md:text-3xl font-extrabold text-text-primary tracking-tight leading-none mt-1 font-heading">
               {isVN ? "Kết nối thêm ví (Multi-wallet)" : "Multi-wallet Manager"}
             </h1>
             <p className="text-xs text-text-muted mt-1.5">
@@ -468,7 +468,7 @@ export default function MultiWalletView({ lang = 'VN', onBack, isEmbedded = fals
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 mb-3 border-b border-border-primary/50">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-brand-cobalt" />
-            <span className="text-xs font-black text-text-primary uppercase tracking-wider">
+            <span className="text-xs font-extrabold text-text-primary uppercase tracking-wider">
               {isVN ? "Các thương hiệu ví Web3 được hỗ trợ" : "Supported Web3 Wallet Providers"}
             </span>
           </div>
@@ -523,12 +523,12 @@ export default function MultiWalletView({ lang = 'VN', onBack, isEmbedded = fals
           <div className="bg-bg-card border border-border-primary rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
             
             <div className="flex items-center justify-between pb-3 border-b border-border-primary/60">
-              <h3 className="text-xs font-black text-text-primary uppercase tracking-widest flex items-center gap-1.5">
+              <h3 className="text-xs font-extrabold text-text-primary uppercase tracking-widest flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-emerald-500" />
                 <span>{isVN ? "Ví chính (Primary Wallet)" : "Primary Payout Wallet"}</span>
               </h3>
               
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                 <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
                 {isVN ? "Đang sử dụng" : "Active"}
               </span>
@@ -546,11 +546,11 @@ export default function MultiWalletView({ lang = 'VN', onBack, isEmbedded = fals
                   </div>
                   <div>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-black text-text-primary">{primaryWallet.providerName}</span>
+                      <span className="text-xs font-extrabold text-text-primary">{primaryWallet.providerName}</span>
                     </div>
                     <span className="text-[10px] font-mono font-bold uppercase text-text-muted block mt-0.5">{isVN ? "Địa chỉ ví nhận tiền" : "Payout Address"}</span>
                     <div className="flex items-center gap-1.5 mt-0.5">
-                      <span className="text-xs font-mono font-black text-brand-cobalt">
+                      <span className="text-xs font-mono font-bold text-brand-cobalt">
                         {`${primaryWallet.address.slice(0, 8)}...${primaryWallet.address.slice(-6)}`}
                       </span>
                       <button 
@@ -564,7 +564,7 @@ export default function MultiWalletView({ lang = 'VN', onBack, isEmbedded = fals
                   </div>
                 </div>
 
-                <span className="px-2.5 py-1 text-[9px] font-black uppercase tracking-wider bg-brand-cobalt/10 text-brand-cobalt border border-brand-cobalt/20 rounded-lg">
+                <span className="px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wider bg-brand-cobalt/10 text-brand-cobalt border border-brand-cobalt/20 rounded-lg">
                   {isVN ? "Ví mặc định" : "Default"}
                 </span>
               </div>
@@ -586,7 +586,7 @@ export default function MultiWalletView({ lang = 'VN', onBack, isEmbedded = fals
 
                 <div className="flex justify-between items-center pt-2 border-t border-border-primary/60">
                   <span className="text-text-muted font-bold">{isVN ? "Số dư khả dụng" : "Available Balance"}</span>
-                  <span className="font-mono text-base font-black text-brand-cobalt flex items-center gap-1">
+                  <span className="font-mono text-base font-bold text-brand-cobalt flex items-center gap-1">
                     {primaryWallet.balance} <span className="text-xs font-bold text-text-muted">{primaryWallet.token}</span>
                   </span>
                 </div>
@@ -611,7 +611,7 @@ export default function MultiWalletView({ lang = 'VN', onBack, isEmbedded = fals
           
           <div className="flex items-center justify-between pb-3 border-b border-border-primary/60">
             <div>
-              <h3 className="text-xs font-black text-text-primary uppercase tracking-widest">
+              <h3 className="text-xs font-extrabold text-text-primary uppercase tracking-widest">
                 {isVN ? "Danh sách ví phụ đã liên kết" : "Connected Secondary Wallets"}
               </h3>
               <p className="text-[10.5px] text-text-muted mt-0.5">
@@ -619,7 +619,7 @@ export default function MultiWalletView({ lang = 'VN', onBack, isEmbedded = fals
               </p>
             </div>
             
-            <span className="text-[11px] font-mono font-black px-2.5 py-1 rounded-xl bg-bg-secondary text-text-muted border border-border-primary/50">
+            <span className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-xl bg-bg-secondary text-text-muted border border-border-primary/50">
               {secondaryWallets.length} {isVN ? "Ví" : "Wallets"}
             </span>
           </div>
@@ -642,7 +642,7 @@ export default function MultiWalletView({ lang = 'VN', onBack, isEmbedded = fals
                     
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-black text-text-primary">{wallet.providerName}</span>
+                        <span className="text-xs font-extrabold text-text-primary">{wallet.providerName}</span>
                       </div>
 
                       <div className="flex items-center gap-1.5 mt-0.5">
@@ -673,8 +673,8 @@ export default function MultiWalletView({ lang = 'VN', onBack, isEmbedded = fals
                   {/* Right side stats & options */}
                   <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto shrink-0">
                     <div className="text-left sm:text-right">
-                      <p className="text-[9px] text-text-muted uppercase font-black tracking-wider leading-none">{isVN ? "Số dư" : "Balance"}</p>
-                      <p className="text-xs font-black text-text-primary font-mono mt-1">
+                      <p className="text-[9px] text-text-muted uppercase font-extrabold tracking-wider leading-none">{isVN ? "Số dư" : "Balance"}</p>
+                      <p className="text-xs font-bold text-text-primary font-mono mt-1">
                         {wallet.balance} <span className="text-[10px] text-text-muted">{wallet.token}</span>
                       </p>
                     </div>
@@ -708,7 +708,7 @@ export default function MultiWalletView({ lang = 'VN', onBack, isEmbedded = fals
           {/* Dotted border action trigger */}
           <button 
             onClick={() => setShowConnectModal(true)}
-            className="w-full py-3.5 border-2 border-dashed border-border-primary hover:border-brand-cobalt/50 rounded-2xl text-xs font-black text-text-muted hover:text-brand-cobalt hover:bg-brand-cobalt/5 transition-all flex items-center justify-center gap-2 cursor-pointer mt-4"
+            className="w-full py-3.5 border-2 border-dashed border-border-primary hover:border-brand-cobalt/50 rounded-2xl text-xs font-extrabold text-text-muted hover:text-brand-cobalt hover:bg-brand-cobalt/5 transition-all flex items-center justify-center gap-2 cursor-pointer mt-4"
           >
             <Plus className="w-4 h-4 shrink-0" />
             <span>{isVN ? "+ Thêm ví liên kết mới" : "+ Link Another Wallet Address"}</span>

@@ -485,8 +485,10 @@ export default function DashboardView({
     );
   }
 
+  // Class .dark chỉ nằm trên <html> (do ClientLayout + inline script quản lý).
+  // Không add thêm ở wrapper này để mọi variant dark: ăn theo một nguồn duy nhất.
   return (
-    <div className={`flex w-full min-h-screen bg-[#F4F6F9] dark:bg-[#0D111A] text-text-primary transition-colors duration-350 ${theme === 'dark' ? 'dark' : ''}`}>
+    <div className="flex w-full min-h-screen bg-[#F4F6F9] dark:bg-[#0D111A] text-text-primary transition-colors duration-350">
       
       {/* ---------------- SIDBAR CONTAINER (Matching exact mock branding and font) ---------------- */}
       <aside className="w-64 hidden lg:flex flex-col bg-white dark:bg-[#121824] border-r border-border-primary/60 transition-colors duration-300">
@@ -498,7 +500,7 @@ export default function DashboardView({
                 setUserRole('client');
                 setActiveSidebar('post-job');
               }}
-              className={`flex-1 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer text-center ${
+              className={`flex-1 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer text-center ${
                 userRole === 'client' 
                   ? 'bg-blue-600 text-white shadow-sm' 
                   : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
@@ -511,7 +513,7 @@ export default function DashboardView({
                 setUserRole('freelancer');
                 setActiveSidebar('job-list');
               }}
-              className={`flex-1 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer text-center ${
+              className={`flex-1 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer text-center ${
                 userRole === 'freelancer' 
                   ? 'bg-blue-600 text-white shadow-sm' 
                   : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
@@ -552,7 +554,7 @@ export default function DashboardView({
                     setProjectSubTab('in-progress');
                   }
                 }}
-                className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-xs font-black transition-all duration-200 cursor-pointer ${
+                className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all duration-200 cursor-pointer ${
                   isActive 
                     ? 'bg-brand-cobalt text-white shadow-sm' 
                     : 'text-text-muted hover:text-text-primary hover:bg-bg-secondary/60'
@@ -563,7 +565,7 @@ export default function DashboardView({
                   <span>{item.label}</span>
                 </div>
                 {item.badge && (
-                  <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-brand-cobalt text-white border border-white/10">
+                  <span className="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-brand-cobalt text-white border border-white/10">
                     {item.badge}
                   </span>
                 )}
@@ -599,7 +601,7 @@ export default function DashboardView({
                     setProjectSubTab('in-progress');
                   }
                 }}
-                className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-xs font-black transition-all duration-200 cursor-pointer ${
+                className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all duration-200 cursor-pointer ${
                   isActive 
                     ? 'bg-brand-cobalt text-white shadow-sm' 
                     : 'text-text-muted hover:text-text-primary hover:bg-bg-secondary/60'
@@ -610,7 +612,7 @@ export default function DashboardView({
                   <span>{item.label}</span>
                 </div>
                 {item.badge && (
-                  <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-brand-cobalt text-white border border-white/10">
+                  <span className="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-brand-cobalt text-white border border-white/10">
                     {item.badge}
                   </span>
                 )}
@@ -620,7 +622,7 @@ export default function DashboardView({
 
           {/* SHARED NFT ASSET HUB SECTION CATEGORY */}
           <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800/60">
-            <p className="px-4 text-[9px] font-black tracking-widest text-text-muted uppercase mb-2">
+            <p className="px-4 text-[9px] font-extrabold tracking-widest text-text-muted uppercase mb-2">
               {lang === 'VN' ? "CHỢ NFT ASSETS" : "NFT ASSET PORTAL"}
             </p>
             {[
@@ -642,7 +644,7 @@ export default function DashboardView({
                   onClick={() => {
                     setActiveSidebar(item.id);
                   }}
-                  className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-xs font-black transition-all duration-200 cursor-pointer ${
+                  className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all duration-200 cursor-pointer ${
                     isActive 
                       ? 'bg-brand-cobalt text-white shadow-sm' 
                       : 'text-text-muted hover:text-text-primary hover:bg-bg-secondary/60'
@@ -705,11 +707,11 @@ export default function DashboardView({
             <div className="flex items-center gap-2.5">
               {['asset-preview-watermark', 'asset-verify-ownership'].includes(activeSidebar) ? (
                 <>
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-slate-400 to-slate-600 text-white font-black text-xs flex items-center justify-center shrink-0 border border-white/10">
+                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-slate-400 to-slate-600 text-white font-extrabold text-xs flex items-center justify-center shrink-0 border border-white/10">
                     K
                   </div>
                   <div className="text-left">
-                    <p className="text-xs font-black text-text-primary leading-tight font-heading">
+                    <p className="text-xs font-extrabold text-text-primary leading-tight font-heading">
                       {lang === 'VN' ? "Khách" : "Guest"}
                     </p>
                     <p className="text-[9px] font-bold text-text-muted">
@@ -719,11 +721,11 @@ export default function DashboardView({
                 </>
               ) : ['asset-update', 'asset-unlist', 'asset-upload', 'portfolio', 'profile'].includes(activeSidebar) || userRole === 'freelancer' ? (
                 <>
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-teal-500 to-emerald-500 text-white font-black text-xs flex items-center justify-center shrink-0 border border-white/10">
+                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-teal-500 to-emerald-500 text-white font-extrabold text-xs flex items-center justify-center shrink-0 border border-white/10">
                     MA
                   </div>
                   <div className="text-left">
-                    <p className="text-xs font-black text-text-primary leading-tight font-heading">Nguyễn Minh Anh</p>
+                    <p className="text-xs font-extrabold text-text-primary leading-tight font-heading">Nguyễn Minh Anh</p>
                     <p className="text-[9px] font-bold text-text-muted">
                       {lang === 'VN' ? "Freelancer" : "Freelancer"}
                     </p>
@@ -731,11 +733,11 @@ export default function DashboardView({
                 </>
               ) : (
                 <>
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-500 to-blue-500 text-white font-black text-xs flex items-center justify-center shrink-0 border border-white/10">
+                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-500 to-blue-500 text-white font-extrabold text-xs flex items-center justify-center shrink-0 border border-white/10">
                     TH
                   </div>
                   <div className="text-left">
-                    <p className="text-xs font-black text-text-primary leading-tight font-heading">Trần Quang Huy</p>
+                    <p className="text-xs font-extrabold text-text-primary leading-tight font-heading">Trần Quang Huy</p>
                     <p className="text-[9px] font-bold text-text-muted">Client / Recruiter</p>
                   </div>
                 </>
@@ -756,7 +758,7 @@ export default function DashboardView({
                 setUserRole('client');
                 setActiveSidebar('post-job');
               }}
-              className={`flex-1 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer text-center ${
+              className={`flex-1 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer text-center ${
                 userRole === 'client' 
                   ? 'bg-blue-600 text-white shadow-xs' 
                   : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
@@ -769,7 +771,7 @@ export default function DashboardView({
                 setUserRole('freelancer');
                 setActiveSidebar('job-list');
               }}
-              className={`flex-1 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer text-center ${
+              className={`flex-1 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer text-center ${
                 userRole === 'freelancer' 
                   ? 'bg-blue-600 text-white shadow-xs' 
                   : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
@@ -783,21 +785,21 @@ export default function DashboardView({
           <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5">
             {userRole === 'client' ? (
               <>
-                <button onClick={() => setActiveSidebar('post-job')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'post-job' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Post Job</button>
-                <button onClick={() => setActiveSidebar('ai-matching')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'ai-matching' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>AI Match</button>
-                <button onClick={() => setActiveSidebar('projects')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'projects' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Projects</button>
-                <button onClick={() => setActiveSidebar('contracts')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'contracts' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Contracts</button>
-                <button onClick={() => setActiveSidebar('wallet')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'wallet' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Wallet</button>
-                <button onClick={() => setActiveSidebar('transactions')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'transactions' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Tx History</button>
+                <button onClick={() => setActiveSidebar('post-job')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'post-job' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Post Job</button>
+                <button onClick={() => setActiveSidebar('ai-matching')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'ai-matching' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>AI Match</button>
+                <button onClick={() => setActiveSidebar('projects')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'projects' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Projects</button>
+                <button onClick={() => setActiveSidebar('contracts')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'contracts' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Contracts</button>
+                <button onClick={() => setActiveSidebar('wallet')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'wallet' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Wallet</button>
+                <button onClick={() => setActiveSidebar('transactions')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'transactions' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Tx History</button>
               </>
             ) : (
               <>
-                <button onClick={() => setActiveSidebar('job-list')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'job-list' || activeSidebar === 'apply-job' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Job Board</button>
-                <button onClick={() => setActiveSidebar('projects')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'projects' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Projects</button>
-                <button onClick={() => setActiveSidebar('contracts')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'contracts' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Contracts</button>
-                <button onClick={() => setActiveSidebar('profile')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'profile' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Profile</button>
-                <button onClick={() => setActiveSidebar('wallet')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'wallet' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Earnings</button>
-                <button onClick={() => setActiveSidebar('transactions')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'transactions' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Tx History</button>
+                <button onClick={() => setActiveSidebar('job-list')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'job-list' || activeSidebar === 'apply-job' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Job Board</button>
+                <button onClick={() => setActiveSidebar('projects')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'projects' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Projects</button>
+                <button onClick={() => setActiveSidebar('contracts')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'contracts' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Contracts</button>
+                <button onClick={() => setActiveSidebar('profile')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'profile' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Profile</button>
+                <button onClick={() => setActiveSidebar('wallet')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'wallet' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Earnings</button>
+                <button onClick={() => setActiveSidebar('transactions')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'transactions' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Tx History</button>
               </>
             )}
           </div>
@@ -810,19 +812,19 @@ export default function DashboardView({
             <div className="flex items-center gap-2 text-xs font-bold text-text-muted">
               <span>{lang === 'VN' ? 'Bảng điều khiển' : 'Dashboard'}</span>
               <span>/</span>
-              <span className="text-text-primary font-black uppercase tracking-wide">
+              <span className="text-text-primary font-extrabold uppercase tracking-wide">
                 {activeSidebar}
               </span>
             </div>
 
-            <span className="px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-brand-cobalt/10 text-brand-cobalt border border-brand-cobalt/20">
+            <span className="px-2.5 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-brand-cobalt/10 text-brand-cobalt border border-brand-cobalt/20">
               {userRole}
             </span>
           </div>
 
           {/* Right Controls: Network Badge */}
           <div className="flex items-center gap-3">
-            <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[10px] font-black">
+            <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[10px] font-extrabold">
               <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
               <span>Arbitrum L2</span>
             </div>
@@ -1458,7 +1460,7 @@ export default function DashboardView({
                   <Zap className="w-7 h-7" />
                 </div>
                 <div className="space-y-1">
-                  <h2 className="text-xl font-black font-heading text-text-primary uppercase tracking-wider">
+                  <h2 className="text-xl font-extrabold font-heading text-text-primary uppercase tracking-wider">
                     {(t.sidebar as Record<string, string>)[activeSidebar] || "Feature"}
                   </h2>
                   <p className="text-xs text-text-muted max-w-sm font-semibold leading-relaxed">
@@ -1469,7 +1471,7 @@ export default function DashboardView({
                 </div>
                 <button 
                   onClick={() => setActiveSidebar(userRole === 'client' ? 'post-job' : 'job-list')}
-                  className="px-5 py-2.5 bg-brand-cobalt text-white hover:bg-[#0042D0] text-xs font-black rounded-xl shadow-md shadow-[#0052FF]/10 transition-transform active:scale-95 cursor-pointer"
+                  className="px-5 py-2.5 bg-brand-cobalt text-white hover:bg-[#0042D0] text-xs font-extrabold rounded-xl shadow-md shadow-[#0052FF]/10 transition-transform active:scale-95 cursor-pointer"
                 >
                   {lang === 'VN' ? 'Về Bảng điều khiển' : 'Go to Dashboard'}
                 </button>

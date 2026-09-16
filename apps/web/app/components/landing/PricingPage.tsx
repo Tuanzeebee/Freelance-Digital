@@ -155,7 +155,7 @@ export default function PricingPage({
             <span>{lang === 'EN' ? 'Non-Custodial Web3 Escrow' : 'Ký quỹ Smart Contract phi tập trung'}</span>
           </div>
 
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-text-primary font-heading leading-tight">
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-text-primary font-heading leading-tight">
             {lang === 'EN' ? (
               <>Transparent Web3 Pricing, <br className="hidden sm:inline" />Zero Hidden Platform Fees</>
             ) : (
@@ -193,7 +193,7 @@ export default function PricingPage({
                 }`}
               >
                 <span>{lang === 'EN' ? 'Annual Billing' : 'Thanh toán Năm'}</span>
-                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                   -20%
                 </span>
               </button>
@@ -251,7 +251,7 @@ export default function PricingPage({
               >
                 {/* Highlight Badge */}
                 {plan.highlighted && (
-                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-brand-cobalt text-white text-[11px] font-black uppercase tracking-wider shadow-md">
+                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-brand-cobalt text-white text-[11px] font-extrabold uppercase tracking-wider shadow-md">
                     {plan.badge}
                   </div>
                 )}
@@ -278,7 +278,7 @@ export default function PricingPage({
                   {/* Price Block */}
                   <div className="mb-6 p-4 rounded-2xl bg-bg-secondary/60 border border-border-primary/60">
                     <div className="flex items-baseline gap-1">
-                      <span className="text-3xl sm:text-4xl font-black text-text-primary tracking-tight font-mono">
+                      <span className="text-3xl sm:text-4xl font-bold text-text-primary tracking-tight font-mono">
                         {priceFormatted}
                       </span>
                       {periodLabel && (

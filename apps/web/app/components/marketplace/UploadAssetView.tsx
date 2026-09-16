@@ -136,7 +136,7 @@ export default function UploadAssetView({ lang, onNavigateToMarketplace, onAddAs
       {/* HEADER STATEMENT (Matching Mockup Left-Top panel) */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/60 dark:border-slate-800/60 pb-6">
         <div>
-          <h1 className="text-3xl font-black font-heading tracking-tight text-slate-900 dark:text-white">
+          <h1 className="text-3xl font-extrabold font-heading tracking-tight text-slate-900 dark:text-white">
             {isVN ? 'Upload & Đăng ký Asset' : 'Upload & Register Asset'}
           </h1>
           <p className="text-sm font-semibold text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
@@ -145,7 +145,7 @@ export default function UploadAssetView({ lang, onNavigateToMarketplace, onAddAs
               : 'Upload your digital asset and establish secure copyright registration on blockchain'}
           </p>
         </div>
-        <div className="flex items-center gap-1.5 px-4 py-2 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 rounded-2xl text-xs font-black border border-blue-100/60 dark:border-blue-900/10">
+        <div className="flex items-center gap-1.5 px-4 py-2 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 rounded-2xl text-xs font-extrabold border border-blue-100/60 dark:border-blue-900/10">
           <Sparkles className="w-4 h-4 text-blue-500" />
           <span>Freelancer Panel: Nguyễn Minh Anh</span>
         </div>
@@ -160,7 +160,7 @@ export default function UploadAssetView({ lang, onNavigateToMarketplace, onAddAs
           { step: 4, label: isVN ? 'Xác nhận' : 'Confirmation', active: false }
         ].map((item, idx) => (
           <div key={item.step} className="flex items-center gap-3">
-            <div className={`w-8 h-8 rounded-full font-black text-xs flex items-center justify-center shrink-0 ${
+            <div className={`w-8 h-8 rounded-full font-extrabold text-xs flex items-center justify-center shrink-0 ${
               item.active 
                 ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20' 
                 : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500'
@@ -168,7 +168,7 @@ export default function UploadAssetView({ lang, onNavigateToMarketplace, onAddAs
               {item.step}
             </div>
             <div className="text-left">
-              <p className={`text-xs font-black ${item.active ? 'text-slate-900 dark:text-white' : 'text-slate-400 dark:text-slate-500'}`}>
+              <p className={`text-xs font-extrabold ${item.active ? 'text-slate-900 dark:text-white' : 'text-slate-400 dark:text-slate-500'}`}>
                 {item.label}
               </p>
             </div>
@@ -185,7 +185,7 @@ export default function UploadAssetView({ lang, onNavigateToMarketplace, onAddAs
           
           {/* LOẠI ASSET (Matching grid options with specific icons/gradient states) */}
           <div className="bg-white dark:bg-[#121824] p-6 sm:p-8 rounded-3xl border border-slate-100 dark:border-slate-800/40 shadow-sm space-y-6">
-            <h2 className="text-base font-black font-heading tracking-tight text-slate-900 dark:text-white">
+            <h2 className="text-base font-extrabold font-heading tracking-tight text-slate-900 dark:text-white">
               {isVN ? 'Loại Asset' : 'Asset Type'}
             </h2>
             
@@ -208,7 +208,7 @@ export default function UploadAssetView({ lang, onNavigateToMarketplace, onAddAs
                       <Icon className={`w-5 h-5 ${isSelected ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500'}`} />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-black text-slate-900 dark:text-white leading-tight">
+                      <p className="text-xs font-extrabold text-slate-900 dark:text-white leading-tight">
                         {type.label}
                       </p>
                       <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 mt-0.5 truncate leading-tight">
@@ -228,7 +228,7 @@ export default function UploadAssetView({ lang, onNavigateToMarketplace, onAddAs
 
           {/* FILE UPLOAD ZONE (Perfect responsive drag indicator) */}
           <div className="bg-white dark:bg-[#121824] p-6 sm:p-8 rounded-3xl border border-slate-100 dark:border-slate-800/40 shadow-sm space-y-6">
-            <h2 className="text-base font-black font-heading tracking-tight text-slate-900 dark:text-white">
+            <h2 className="text-base font-extrabold font-heading tracking-tight text-slate-900 dark:text-white">
               {isVN ? 'File Asset' : 'Asset File Upload'}
             </h2>
             
@@ -261,7 +261,7 @@ export default function UploadAssetView({ lang, onNavigateToMarketplace, onAddAs
 
               {selectedFile ? (
                 <div className="space-y-2">
-                  <p className="text-xs font-black text-slate-900 dark:text-white">
+                  <p className="text-xs font-extrabold text-slate-900 dark:text-white">
                     {selectedFile.name}
                   </p>
                   <p className="text-[10px] font-bold text-slate-400">
@@ -270,7 +270,7 @@ export default function UploadAssetView({ lang, onNavigateToMarketplace, onAddAs
                   <button 
                     type="button" 
                     onClick={() => setSelectedFile(null)}
-                    className="mt-2 text-[10px] font-black text-rose-500 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                    className="mt-2 text-[10px] font-extrabold text-rose-500 hover:underline inline-flex items-center gap-1 cursor-pointer"
                   >
                     <X className="w-3 h-3" /> {isVN ? 'Xóa file' : 'Remove file'}
                   </button>
@@ -282,7 +282,7 @@ export default function UploadAssetView({ lang, onNavigateToMarketplace, onAddAs
                   </p>
                   <label 
                     htmlFor="asset-file-picker"
-                    className="inline-flex px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl shadow-md shadow-blue-500/10 cursor-pointer transition-transform active:scale-95"
+                    className="inline-flex px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold rounded-xl shadow-md shadow-blue-500/10 cursor-pointer transition-transform active:scale-95"
                   >
                     {isVN ? 'Chọn file' : 'Browse File'}
                   </label>
@@ -300,7 +300,7 @@ export default function UploadAssetView({ lang, onNavigateToMarketplace, onAddAs
         {/* COLUMN 2: ASSET DETAILS META FORM (5 cols out of 12) */}
         <div className="lg:col-span-5 space-y-8">
           <div className="bg-white dark:bg-[#121824] p-6 sm:p-8 rounded-3xl border border-slate-100 dark:border-slate-800/40 shadow-sm space-y-6">
-            <h2 className="text-base font-black font-heading tracking-tight text-slate-900 dark:text-white">
+            <h2 className="text-base font-extrabold font-heading tracking-tight text-slate-900 dark:text-white">
               {isVN ? 'Thông tin chi tiết' : 'Asset Information'}
             </h2>
 
@@ -308,7 +308,7 @@ export default function UploadAssetView({ lang, onNavigateToMarketplace, onAddAs
               
               {/* ASSET TITLE */}
               <div className="space-y-2">
-                <label className="text-xs font-black text-slate-700 dark:text-slate-300">
+                <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300">
                   {isVN ? 'Tiêu đề Asset *' : 'Asset Title *'}
                 </label>
                 <input 
@@ -324,7 +324,7 @@ export default function UploadAssetView({ lang, onNavigateToMarketplace, onAddAs
               {/* ASSET DESCRIPTION */}
               <div className="space-y-2">
                 <div className="flex justify-between items-center">
-                  <label className="text-xs font-black text-slate-700 dark:text-slate-300">
+                  <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300">
                     {isVN ? 'Mô tả Asset *' : 'Asset Description *'}
                   </label>
                   <span className="text-[10px] font-bold text-slate-400">
@@ -344,7 +344,7 @@ export default function UploadAssetView({ lang, onNavigateToMarketplace, onAddAs
 
               {/* ASSET CATEGORY SELECT */}
               <div className="space-y-2">
-                <label className="text-xs font-black text-slate-700 dark:text-slate-300">
+                <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300">
                   {isVN ? 'Danh mục' : 'Category'}
                 </label>
                 <select 
@@ -364,7 +364,7 @@ export default function UploadAssetView({ lang, onNavigateToMarketplace, onAddAs
 
               {/* PRICE SETTING FIELD (Adding for robustness to represent the value) */}
               <div className="space-y-2">
-                <label className="text-xs font-black text-slate-700 dark:text-slate-300 flex items-center justify-between">
+                <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 flex items-center justify-between">
                   <span>{isVN ? 'Mức giá đề xuất (ETH) *' : 'Suggested Pricing (ETH) *'}</span>
                   <span className="text-[10px] font-bold text-slate-400">≈ ${(parseFloat(price || '0') * 1968).toLocaleString()} USD</span>
                 </label>
@@ -381,7 +381,7 @@ export default function UploadAssetView({ lang, onNavigateToMarketplace, onAddAs
 
               {/* LOẠI GIẤY PHÉP SỬ DỤNG (Module M04) */}
               <div className="space-y-2">
-                <label className="text-xs font-black text-slate-700 dark:text-slate-300 flex items-center justify-between">
+                <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 flex items-center justify-between">
                   <span>{isVN ? 'Loại giấy phép sử dụng (License Type) *' : 'License Type *'}</span>
                   <span className="text-[10px] text-blue-600 dark:text-blue-400 font-bold">M04 · Core</span>
                 </label>
@@ -402,7 +402,7 @@ export default function UploadAssetView({ lang, onNavigateToMarketplace, onAddAs
                           : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300'
                       }`}
                     >
-                      <p className="text-[11px] font-black leading-tight">{lic.nameVN}</p>
+                      <p className="text-[11px] font-extrabold leading-tight">{lic.nameVN}</p>
                       <p className="text-[9px] text-slate-400 mt-0.5 leading-tight">{lic.descVN}</p>
                     </button>
                   ))}
@@ -411,7 +411,7 @@ export default function UploadAssetView({ lang, onNavigateToMarketplace, onAddAs
 
               {/* ASSET TAGS */}
               <div className="space-y-2">
-                <label className="text-xs font-black text-slate-700 dark:text-slate-300">
+                <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300">
                   {isVN ? 'Tags' : 'Tags'}
                 </label>
                 <div className="relative">
@@ -439,7 +439,7 @@ export default function UploadAssetView({ lang, onNavigateToMarketplace, onAddAs
                     {tags.map((tag) => (
                       <span 
                         key={tag} 
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-black bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                       >
                         {tag}
                         <X 
@@ -459,14 +459,14 @@ export default function UploadAssetView({ lang, onNavigateToMarketplace, onAddAs
               <button
                 type="button"
                 onClick={onNavigateToMarketplace}
-                className="flex-1 py-3 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-900 text-xs font-black rounded-xl cursor-pointer transition-colors"
+                className="flex-1 py-3 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-900 text-xs font-extrabold rounded-xl cursor-pointer transition-colors"
               >
                 {isVN ? 'Hủy' : 'Cancel'}
               </button>
               <button
                 type="submit"
                 disabled={!title}
-                className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-black rounded-xl cursor-pointer transition-all inline-flex items-center justify-center gap-1.5 shadow-md shadow-blue-500/10"
+                className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-extrabold rounded-xl cursor-pointer transition-all inline-flex items-center justify-center gap-1.5 shadow-md shadow-blue-500/10"
               >
                 <span>{isVN ? 'Tiếp tục' : 'Continue'}</span>
                 <ArrowRight className="w-4 h-4" />

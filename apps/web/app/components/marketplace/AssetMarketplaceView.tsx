@@ -147,7 +147,7 @@ export default function AssetMarketplaceView({
             </div>
 
             <div className="flex items-center justify-between z-10">
-              <span className="px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-400 text-[8px] font-black uppercase tracking-wider">Audio Beat</span>
+              <span className="px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-400 text-[8px] font-extrabold uppercase tracking-wider">Audio Beat</span>
               {item.musicDuration && (
                 <span className="px-2 py-0.5 rounded-full bg-black/40 text-white/80 font-mono text-[9px] font-bold">
                   {item.musicDuration}
@@ -194,7 +194,7 @@ export default function AssetMarketplaceView({
             </div>
             
             <div className="z-10">
-              <span className="px-2 py-0.5 rounded-full bg-indigo-500/10 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 text-[8px] font-black uppercase tracking-wider">UI/UX Kit</span>
+              <span className="px-2 py-0.5 rounded-full bg-indigo-500/10 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 text-[8px] font-extrabold uppercase tracking-wider">UI/UX Kit</span>
             </div>
             <div />
           </div>
@@ -211,7 +211,7 @@ export default function AssetMarketplaceView({
             </div>
 
             <div className="flex justify-between items-center z-10">
-              <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400 text-[8px] font-black uppercase tracking-wider">3D Model</span>
+              <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400 text-[8px] font-extrabold uppercase tracking-wider">3D Model</span>
               <span className="text-[8px] font-mono text-cyan-400 uppercase tracking-widest bg-cyan-950/40 px-2 py-0.5 rounded-full">obj / fbx</span>
             </div>
             <div />
@@ -231,7 +231,7 @@ export default function AssetMarketplaceView({
             </div>
 
             <div>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[8px] font-black uppercase tracking-wider">Business PDF</span>
+              <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[8px] font-extrabold uppercase tracking-wider">Business PDF</span>
             </div>
             <div />
           </div>
@@ -241,7 +241,7 @@ export default function AssetMarketplaceView({
         return (
           <div className="relative w-full h-40 rounded-t-2xl bg-gradient-to-tr from-amber-500/10 to-orange-500/10 flex flex-col justify-between p-4 border-b border-slate-200/40 dark:border-slate-800/60 select-none">
             <div className="flex justify-between items-center z-10">
-              <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-500 text-[8px] font-black uppercase tracking-wider">Other Asset</span>
+              <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-500 text-[8px] font-extrabold uppercase tracking-wider">Other Asset</span>
             </div>
             <div className="mx-auto"><Sparkles className="w-8 h-8 text-amber-500/60" /></div>
             <div />
@@ -256,7 +256,7 @@ export default function AssetMarketplaceView({
       {/* BRAND & TOP CONTROLLER BAR (Matches Top Right Panel) */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-slate-200/60 dark:border-slate-800/60">
         <div>
-          <h1 className="text-3xl font-black font-heading tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+          <h1 className="text-3xl font-extrabold font-heading tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
             Marketplace
             <span className="text-[10px] py-1 px-2.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider">
               Prova Smart Contracts
@@ -298,7 +298,7 @@ export default function AssetMarketplaceView({
           {/* WALLET BUTTON */}
           <button 
             onClick={() => setIsWalletConnected(!isWalletConnected)}
-            className={`px-5 py-2.5 text-xs font-black rounded-xl transition-all inline-flex items-center gap-2 cursor-pointer shadow-md shadow-blue-500/10 ${
+            className={`px-5 py-2.5 text-xs font-extrabold rounded-xl transition-all inline-flex items-center gap-2 cursor-pointer shadow-md shadow-blue-500/10 ${
               isWalletConnected 
                 ? 'bg-emerald-600 text-white hover:bg-emerald-700' 
                 : 'bg-blue-600 text-white hover:bg-blue-700'
@@ -325,7 +325,7 @@ export default function AssetMarketplaceView({
             <button
               key={cat.id}
               onClick={() => setActiveCategory(cat.id)}
-              className={`px-4.5 py-2 rounded-xl text-xs font-black whitespace-nowrap cursor-pointer transition-all ${
+              className={`px-4.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all ${
                 activeCategory === cat.id 
                   ? 'bg-blue-600 text-white shadow-sm' 
                   : 'bg-white dark:bg-[#121824] text-slate-500 dark:text-slate-400 border border-slate-200/60 dark:border-slate-800 hover:text-slate-900 dark:hover:text-white'
@@ -339,7 +339,7 @@ export default function AssetMarketplaceView({
         {/* Mới nhất dropdown on right */}
         <div className="flex items-center gap-2 self-end">
           <span className="text-[10px] font-bold text-slate-400">{isVN ? 'Sắp xếp:' : 'Sort:'}</span>
-          <button className="px-3.5 py-2 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800 rounded-xl text-xs font-black inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
+          <button className="px-3.5 py-2 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
             <span>{isVN ? 'Mới nhất' : 'Newest'}</span>
             <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
           </button>
@@ -354,7 +354,7 @@ export default function AssetMarketplaceView({
           </p>
           <button 
             onClick={onNavigateToUpload}
-            className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-black"
+            className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-extrabold"
           >
             {isVN ? 'Upload Asset đầu tiên!' : 'Upload your first Asset!'}
           </button>
@@ -377,7 +377,7 @@ export default function AssetMarketplaceView({
                   <div className="space-y-1">
                     {/* Category Label and Author Address */}
                     <div className="flex items-center justify-between text-[10px] font-bold">
-                      <span className="text-blue-600 dark:text-blue-400 uppercase tracking-widest font-black">
+                      <span className="text-blue-600 dark:text-blue-400 uppercase tracking-widest font-extrabold">
                         {item.category.split(' ')[0]}
                       </span>
                       <span className="text-slate-400 dark:text-slate-500 flex items-center gap-1 font-mono">
@@ -387,7 +387,7 @@ export default function AssetMarketplaceView({
                     </div>
 
                     {/* Asset Name Title */}
-                    <h3 className="text-xs font-black text-slate-900 dark:text-white leading-tight group-hover:text-blue-600 transition-colors">
+                    <h3 className="text-xs font-extrabold text-slate-900 dark:text-white leading-tight group-hover:text-blue-600 transition-colors">
                       {item.title}
                     </h3>
                   </div>
@@ -395,7 +395,7 @@ export default function AssetMarketplaceView({
                   {/* Pricing Conversion & Likes Info */}
                   <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800/40 mt-auto">
                     <div>
-                      <p className="text-xs font-black text-slate-900 dark:text-white">
+                      <p className="text-xs font-extrabold text-slate-900 dark:text-white">
                         {item.price} ETH
                       </p>
                       <p className="text-[9px] font-bold text-slate-400">
@@ -407,7 +407,7 @@ export default function AssetMarketplaceView({
                     <button 
                       type="button"
                       onClick={(e) => handleLike(item.id, e)}
-                      className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-black transition-colors cursor-pointer ${
+                      className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold transition-colors cursor-pointer ${
                         isLiked 
                           ? 'bg-rose-50 dark:bg-rose-950/20 text-rose-500' 
                           : 'bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:bg-slate-100'
@@ -428,9 +428,9 @@ export default function AssetMarketplaceView({
       {/* Guest switcher watermark matching exact watermark at bottom left in marketplace mockup panel */}
       <div className="flex items-center justify-between p-4 bg-slate-100/60 dark:bg-slate-900/40 rounded-2xl border border-slate-200/40 dark:border-slate-800/60 text-slate-500">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-full bg-slate-300 dark:bg-slate-800 text-xs font-black flex items-center justify-center text-slate-600 dark:text-slate-400">K</div>
+          <div className="w-8 h-8 rounded-full bg-slate-300 dark:bg-slate-800 text-xs font-extrabold flex items-center justify-center text-slate-600 dark:text-slate-400">K</div>
           <div className="text-left">
-            <p className="text-[10px] font-black leading-none text-slate-700 dark:text-slate-300">Khách</p>
+            <p className="text-[10px] font-extrabold leading-none text-slate-700 dark:text-slate-300">Khách</p>
             <p className="text-[8px] font-semibold leading-tight text-slate-400 mt-0.5">Guest Access</p>
           </div>
         </div>

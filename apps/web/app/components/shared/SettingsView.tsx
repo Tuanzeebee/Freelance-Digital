@@ -103,7 +103,7 @@ export default function SettingsView({ lang = 'VN', theme = 'light', setTheme, o
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div>
-            <h4 className="text-xs font-black text-text-primary flex items-center gap-2">
+            <h4 className="text-xs font-extrabold text-text-primary flex items-center gap-2">
               <span>{t.securityNoticeTitle}</span>
               <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">
                 ✓ Live on Profile
@@ -133,7 +133,7 @@ export default function SettingsView({ lang = 'VN', theme = 'light', setTheme, o
         <button
           id="btn-settings-tab-appearance"
           onClick={() => setActiveTab('appearance')}
-          className={`flex-1 min-w-[130px] py-2.5 px-3.5 rounded-xl text-xs font-black tracking-tight whitespace-nowrap flex items-center justify-center gap-1.5 transition-all duration-200 cursor-pointer ${
+          className={`flex-1 min-w-[130px] py-2.5 px-3.5 rounded-xl text-xs font-extrabold tracking-tight whitespace-nowrap flex items-center justify-center gap-1.5 transition-all duration-200 cursor-pointer ${
             activeTab === 'appearance'
               ? 'bg-brand-cobalt text-white shadow-sm shadow-[#0052FF]/10'
               : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/40'
@@ -146,7 +146,7 @@ export default function SettingsView({ lang = 'VN', theme = 'light', setTheme, o
         {/* Tab Notifications */}
         <button
           onClick={() => setActiveTab('notifications')}
-          className={`flex-1 min-w-[130px] py-2.5 px-3.5 rounded-xl text-xs font-black tracking-tight whitespace-nowrap flex items-center justify-center gap-1.5 transition-all duration-200 cursor-pointer ${
+          className={`flex-1 min-w-[130px] py-2.5 px-3.5 rounded-xl text-xs font-extrabold tracking-tight whitespace-nowrap flex items-center justify-center gap-1.5 transition-all duration-200 cursor-pointer ${
             activeTab === 'notifications'
               ? 'bg-brand-cobalt text-white shadow-sm shadow-[#0052FF]/10'
               : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/40'
@@ -192,7 +192,7 @@ export default function SettingsView({ lang = 'VN', theme = 'light', setTheme, o
                 }`}
               >
                 {theme === 'light' && (
-                  <span className="absolute top-4 right-4 inline-flex items-center gap-1 text-[10px] font-black text-brand-cobalt bg-brand-cobalt/10 px-2 py-0.5 rounded-full">
+                  <span className="absolute top-4 right-4 inline-flex items-center gap-1 text-[10px] font-extrabold text-brand-cobalt bg-brand-cobalt/10 px-2 py-0.5 rounded-full">
                     <CheckCircle2 className="w-3 h-3" />
                     {t.activeBadge}
                   </span>
@@ -229,7 +229,7 @@ export default function SettingsView({ lang = 'VN', theme = 'light', setTheme, o
                 }`}
               >
                 {theme === 'dark' && (
-                  <span className="absolute top-4 right-4 inline-flex items-center gap-1 text-[10px] font-black text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded-full">
+                  <span className="absolute top-4 right-4 inline-flex items-center gap-1 text-[10px] font-extrabold text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded-full">
                     <CheckCircle2 className="w-3 h-3" />
                     {t.activeBadge}
                   </span>

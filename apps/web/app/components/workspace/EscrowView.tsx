@@ -231,7 +231,7 @@ export default function EscrowView({
                 <Bell className="w-5 h-5 text-white animate-bounce" />
               </div>
               <div className="flex-1">
-                <p className="text-xs font-black uppercase tracking-wider">{notification.text}</p>
+                <p className="text-xs font-extrabold uppercase tracking-wider">{notification.text}</p>
                 {notification.subText && <p className="text-[11px] opacity-90 mt-0.5">{notification.subText}</p>}
               </div>
               <button 
@@ -254,7 +254,7 @@ export default function EscrowView({
                 <Sparkles className="w-4 h-4 animate-pulse" />
               </div>
               <div>
-                <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white leading-tight">
+                <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-900 dark:text-white leading-tight">
                   {lang === 'VN' ? "QUY TRÌNH DEFI ESCROW & BLOCKCHAIN SMART CONTRACT" : "DEFI ESCROW & BLOCKCHAIN SMART CONTRACT FLOWS"}
                 </h2>
                 <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
@@ -327,7 +327,7 @@ export default function EscrowView({
               <div className="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
                 <ShieldCheck className="w-5 h-5 stroke-[2]" />
               </div>
-              <span className="text-lg font-black tracking-tight text-slate-900 dark:text-white font-heading">
+              <span className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white font-heading">
                 Prova
               </span>
             </div>
@@ -370,7 +370,7 @@ export default function EscrowView({
                       <span>{item.label}</span>
                     </div>
                     {item.badge && (
-                      <span className="px-1.5 py-0.5 rounded-md text-[8px] font-black uppercase tracking-wider bg-blue-600 text-white">
+                      <span className="px-1.5 py-0.5 rounded-md text-[8px] font-extrabold uppercase tracking-wider bg-blue-600 text-white">
                         {item.badge}
                       </span>
                     )}
@@ -382,7 +382,7 @@ export default function EscrowView({
             {/* User profile box in sidebar bottom */}
             <div className="p-4 border-t border-slate-100 dark:border-slate-800/40">
               <div className="flex items-center gap-2.5 p-2 rounded-xl bg-slate-50 dark:bg-slate-900/30 border border-slate-100 dark:border-slate-800 text-left">
-                <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-500 to-indigo-600 text-white font-black text-xs flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-500 to-indigo-600 text-white font-extrabold text-xs flex items-center justify-center shrink-0">
                   {activeTab === 'withdraw' ? 'NH' : 'MA'}
                 </div>
                 <div className="text-left overflow-hidden">
@@ -407,7 +407,7 @@ export default function EscrowView({
             {hideHeaderAndSidebar && (
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800/60">
                 <div>
-                  <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white leading-tight">
+                  <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-900 dark:text-white leading-tight">
                     {lang === 'VN' ? "QUY TRÌNH DEFI ESCROW & BLOCKCHAIN" : "DEFI ESCROW & BLOCKCHAIN FLOWS"}
                   </h2>
                   <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mt-1">
@@ -476,8 +476,8 @@ export default function EscrowView({
                 <div className="border-b border-slate-200 dark:border-slate-800/60 pb-5">
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
-                      <span className="text-[9px] font-black tracking-widest text-blue-600 uppercase">CLIENT</span>
-                      <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight font-heading mt-0.5">
+                      <span className="text-[9px] font-extrabold tracking-widest text-blue-600 uppercase">CLIENT</span>
+                      <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight font-heading mt-0.5">
                         Transaction Status Realtime
                       </h1>
                       <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold mt-1">
@@ -489,7 +489,7 @@ export default function EscrowView({
                     <button 
                       onClick={runRealtimeFlowSimulation}
                       disabled={isSimulatingStatus}
-                      className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all shadow-md shadow-blue-500/10 cursor-pointer flex items-center gap-2 shrink-0 active:scale-95"
+                      className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white text-xs font-extrabold uppercase tracking-wider rounded-xl transition-all shadow-md shadow-blue-500/10 cursor-pointer flex items-center gap-2 shrink-0 active:scale-95"
                     >
                       {isSimulatingStatus ? (
                         <>
@@ -529,10 +529,10 @@ export default function EscrowView({
                               {isDone ? (
                                 <Check className="w-5 h-5 stroke-[3]" />
                               ) : (
-                                <span className="text-xs font-black">{item.step}</span>
+                                <span className="text-xs font-extrabold">{item.step}</span>
                               )}
                             </div>
-                            <span className="text-[10px] font-black text-slate-900 dark:text-slate-200 mt-2 block">{item.label}</span>
+                            <span className="text-[10px] font-extrabold text-slate-900 dark:text-slate-200 mt-2 block">{item.label}</span>
                             <span className="text-[8px] font-semibold text-slate-400 block mt-0.5">{item.sub}</span>
                           </div>
                           {idx < 4 && (
@@ -551,25 +551,25 @@ export default function EscrowView({
                   
                   {/* Left Block: Chi tiết giao dịch */}
                   <div className="lg:col-span-4 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-[2rem] p-6 shadow-sm">
-                    <h3 className="text-[11px] font-black text-slate-400 dark:text-slate-500 tracking-wider uppercase mb-4">
+                    <h3 className="text-[11px] font-extrabold text-slate-400 dark:text-slate-500 tracking-wider uppercase mb-4">
                       Chi tiết giao dịch
                     </h3>
 
                     <div className="space-y-4">
                       <div>
                         <span className="text-[10px] font-semibold text-slate-400 uppercase">ID Escrow</span>
-                        <p className="text-sm font-black text-slate-900 dark:text-white mt-0.5">#ESC-2025-000123</p>
+                        <p className="text-sm font-extrabold text-slate-900 dark:text-white mt-0.5">#ESC-2025-000123</p>
                       </div>
 
                       <div>
                         <span className="text-[10px] font-semibold text-slate-400 uppercase">Asset</span>
                         <div className="flex items-center gap-3 mt-1.5 p-3 rounded-2xl bg-[#0F1324] text-white">
                           <div className="w-11 h-11 rounded-lg bg-indigo-600 flex items-center justify-center text-white shrink-0 shadow-inner">
-                            <span className="text-sm font-black">🎵</span>
+                            <span className="text-sm font-extrabold">🎵</span>
                           </div>
                           <div className="overflow-hidden">
-                            <h4 className="text-xs font-black truncate">Lo-Fi Chill Beat #32</h4>
-                            <span className="text-[8px] font-black uppercase text-pink-400 bg-pink-500/10 border border-pink-500/20 px-1.5 py-0.5 rounded-md mt-1 inline-block">Music</span>
+                            <h4 className="text-xs font-extrabold truncate">Lo-Fi Chill Beat #32</h4>
+                            <span className="text-[8px] font-extrabold uppercase text-pink-400 bg-pink-500/10 border border-pink-500/20 px-1.5 py-0.5 rounded-md mt-1 inline-block">Music</span>
                           </div>
                         </div>
                       </div>
@@ -577,7 +577,7 @@ export default function EscrowView({
                       <div className="pt-2">
                         <span className="text-[10px] font-semibold text-slate-400 uppercase">Seller</span>
                         <div className="flex items-center gap-2 mt-2">
-                          <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center font-black text-xs text-slate-700">
+                          <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center font-extrabold text-xs text-slate-700">
                             NH
                           </div>
                           <div>
@@ -594,7 +594,7 @@ export default function EscrowView({
 
                   {/* Center Block: Trạng thái giao dịch */}
                   <div className="lg:col-span-4 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-[2rem] p-6 shadow-sm">
-                    <h3 className="text-[11px] font-black text-slate-400 dark:text-slate-500 tracking-wider uppercase mb-5">
+                    <h3 className="text-[11px] font-extrabold text-slate-400 dark:text-slate-500 tracking-wider uppercase mb-5">
                       Trạng thái giao dịch
                     </h3>
 
@@ -608,7 +608,7 @@ export default function EscrowView({
                         }`} />
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className={`text-xs font-black ${statusStep >= 1 ? 'text-slate-950 dark:text-white' : 'text-slate-400'}`}>Giao dịch đã được tạo</span>
+                            <span className={`text-xs font-extrabold ${statusStep >= 1 ? 'text-slate-950 dark:text-white' : 'text-slate-400'}`}>Giao dịch đã được tạo</span>
                             {statusStep >= 1 && <span className="text-[8px] text-emerald-500 font-bold bg-emerald-500/10 px-1.5 py-0.2 rounded">✓ Done</span>}
                           </div>
                           <span className="text-[9px] font-semibold text-slate-400 block">20/05/2025 14:25:30</span>
@@ -626,8 +626,8 @@ export default function EscrowView({
                         }`} />
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className={`text-xs font-black ${statusStep >= 2 ? 'text-slate-950 dark:text-white' : 'text-slate-400'}`}>Đang chờ xác nhận trên blockchain</span>
-                            {statusStep === 2 && <span className="text-[8px] text-blue-500 font-black animate-pulse">Detecting...</span>}
+                            <span className={`text-xs font-extrabold ${statusStep >= 2 ? 'text-slate-950 dark:text-white' : 'text-slate-400'}`}>Đang chờ xác nhận trên blockchain</span>
+                            {statusStep === 2 && <span className="text-[8px] text-blue-500 font-extrabold animate-pulse">Detecting...</span>}
                           </div>
                           <span className="text-[9px] font-semibold text-slate-400 block">20/05/2025 14:25:31</span>
                         </div>
@@ -643,7 +643,7 @@ export default function EscrowView({
                             : 'bg-slate-300'
                         }`} />
                         <div>
-                          <span className={`text-xs font-black block ${statusStep >= 3 ? 'text-slate-950 dark:text-white' : 'text-slate-400'}`}>Escrow đã được lock</span>
+                          <span className={`text-xs font-extrabold block ${statusStep >= 3 ? 'text-slate-950 dark:text-white' : 'text-slate-400'}`}>Escrow đã được lock</span>
                           <span className="text-[9px] font-semibold text-slate-400 block">{statusStep >= 3 ? "20/05/2025 14:25:40" : "Đang chờ"}</span>
                         </div>
                       </div>
@@ -658,7 +658,7 @@ export default function EscrowView({
                             : 'bg-slate-300'
                         }`} />
                         <div>
-                          <span className={`text-xs font-black block ${statusStep >= 4 ? 'text-slate-950 dark:text-white' : 'text-slate-400'}`}>Đã giao hàng</span>
+                          <span className={`text-xs font-extrabold block ${statusStep >= 4 ? 'text-slate-950 dark:text-white' : 'text-slate-400'}`}>Đã giao hàng</span>
                           <span className="text-[9px] font-semibold text-slate-400 block">{statusStep >= 4 ? "20/05/2025 14:27:15" : "Đang chờ"}</span>
                         </div>
                       </div>
@@ -669,7 +669,7 @@ export default function EscrowView({
                           statusStep >= 5 ? 'bg-emerald-500' : 'bg-slate-300'
                         }`} />
                         <div>
-                          <span className={`text-xs font-black block ${statusStep >= 5 ? 'text-slate-950 dark:text-white' : 'text-slate-400'}`}>Đã xác nhận hoàn tất</span>
+                          <span className={`text-xs font-extrabold block ${statusStep >= 5 ? 'text-slate-950 dark:text-white' : 'text-slate-400'}`}>Đã xác nhận hoàn tất</span>
                           <span className="text-[9px] font-semibold text-slate-400 block">{statusStep >= 5 ? "20/05/2025 14:30:00" : "Đang chờ"}</span>
                         </div>
                       </div>
@@ -680,10 +680,10 @@ export default function EscrowView({
                     <div className="mt-6 p-4 bg-blue-50/50 dark:bg-blue-950/20 rounded-2xl border border-blue-100/60 dark:border-blue-900/40">
                       <div className="flex gap-2.5">
                         <div className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0">
-                          <span className="text-[10px] font-black">ℹ</span>
+                          <span className="text-[10px] font-extrabold">ℹ</span>
                         </div>
                         <div>
-                          <h4 className="text-xs font-black text-slate-900 dark:text-blue-300">
+                          <h4 className="text-xs font-extrabold text-slate-900 dark:text-blue-300">
                             {statusStep < 3 ? "Đang chờ xác nhận" : "Xác nhận thành công!"}
                           </h4>
                           <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold mt-1 leading-snug">
@@ -721,7 +721,7 @@ export default function EscrowView({
 
                   {/* Right Block: Thông tin giao dịch */}
                   <div className="lg:col-span-4 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-[2rem] p-6 shadow-sm">
-                    <h3 className="text-[11px] font-black text-slate-400 dark:text-slate-500 tracking-wider uppercase mb-5">
+                    <h3 className="text-[11px] font-extrabold text-slate-400 dark:text-slate-500 tracking-wider uppercase mb-5">
                       Thông tin giao dịch
                     </h3>
 
@@ -729,7 +729,7 @@ export default function EscrowView({
                       <div>
                         <span className="text-[10px] font-semibold text-slate-400 block">Số tiền</span>
                         <div className="flex items-baseline gap-2 mt-1">
-                          <span className="text-xl font-black text-slate-950 dark:text-white">0.45 ETH</span>
+                          <span className="text-xl font-extrabold text-slate-950 dark:text-white">0.45 ETH</span>
                           <span className="text-xs text-slate-400 font-bold">~ $860</span>
                         </div>
                       </div>
@@ -759,7 +759,7 @@ export default function EscrowView({
                           href="https://testnet.snowtrace.io/" 
                           target="_blank" 
                           rel="noreferrer"
-                          className="text-[9px] font-black text-blue-600 hover:underline mt-1.5 inline-flex items-center gap-1"
+                          className="text-[9px] font-extrabold text-blue-600 hover:underline mt-1.5 inline-flex items-center gap-1"
                         >
                           <span>Xem trên Avalanche Explorer</span>
                           <ArrowUpRight className="w-2.5 h-2.5" />
@@ -788,8 +788,8 @@ export default function EscrowView({
                 
                 {/* Heading info */}
                 <div className="border-b border-slate-200 dark:border-slate-800/60 pb-5">
-                  <span className="text-[9px] font-black tracking-widest text-blue-600 uppercase">FREELANCER & CLIENT</span>
-                  <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight font-heading mt-0.5">
+                  <span className="text-[9px] font-extrabold tracking-widest text-blue-600 uppercase">FREELANCER & CLIENT</span>
+                  <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight font-heading mt-0.5">
                     Lịch sử giao dịch
                   </h1>
                   <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold mt-1">
@@ -853,7 +853,7 @@ export default function EscrowView({
                       });
                       setTimeout(() => setNotification(null), 3000);
                     }}
-                    className="flex items-center gap-2 px-4 py-2.5 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 text-xs font-black text-slate-800 dark:text-slate-200 rounded-xl cursor-pointer shrink-0 transition-all active:scale-95"
+                    className="flex items-center gap-2 px-4 py-2.5 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 text-xs font-extrabold text-slate-800 dark:text-slate-200 rounded-xl cursor-pointer shrink-0 transition-all active:scale-95"
                   >
                     <FileDown className="w-3.5 h-3.5 text-slate-500" />
                     <span>Xuất CSV</span>
@@ -866,14 +866,14 @@ export default function EscrowView({
                     <table className="w-full text-left border-collapse">
                       <thead>
                         <tr className="bg-slate-50/50 dark:bg-slate-900/50 border-b border-slate-100 dark:border-slate-800/80">
-                          <th className="p-4 text-[10px] font-black text-slate-400 uppercase tracking-wider">ID Escrow</th>
-                          <th className="p-4 text-[10px] font-black text-slate-400 uppercase tracking-wider">Asset</th>
-                          <th className="p-4 text-[10px] font-black text-slate-400 uppercase tracking-wider">Vai trò</th>
-                          <th className="p-4 text-[10px] font-black text-slate-400 uppercase tracking-wider">Số tiền</th>
-                          <th className="p-4 text-[10px] font-black text-slate-400 uppercase tracking-wider">Trạng thái</th>
-                          <th className="p-4 text-[10px] font-black text-slate-400 uppercase tracking-wider">Tx Hash</th>
-                          <th className="p-4 text-[10px] font-black text-slate-400 uppercase tracking-wider text-center">Block Explorer</th>
-                          <th className="p-4 text-[10px] font-black text-slate-400 uppercase tracking-wider">Thời gian</th>
+                          <th className="p-4 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">ID Escrow</th>
+                          <th className="p-4 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Asset</th>
+                          <th className="p-4 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Vai trò</th>
+                          <th className="p-4 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Số tiền</th>
+                          <th className="p-4 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Trạng thái</th>
+                          <th className="p-4 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Tx Hash</th>
+                          <th className="p-4 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider text-center">Block Explorer</th>
+                          <th className="p-4 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Thời gian</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -886,23 +886,23 @@ export default function EscrowView({
                         ) : (
                           txList.map((tx) => (
                             <tr key={tx.id} className="hover:bg-slate-50/40 dark:hover:bg-slate-900/20 text-xs transition-colors">
-                              <td className="p-4 font-mono font-black text-slate-900 dark:text-white">{tx.id}</td>
+                              <td className="p-4 font-mono font-bold text-slate-900 dark:text-white">{tx.id}</td>
                               <td className="p-4 font-bold text-slate-800 dark:text-slate-200">
                                 <div className="flex items-center gap-2">
-                                  <span className="text-[10px] font-black uppercase text-pink-400 bg-pink-500/10 px-1.5 py-0.2 rounded shrink-0">
+                                  <span className="text-[10px] font-extrabold uppercase text-pink-400 bg-pink-500/10 px-1.5 py-0.2 rounded shrink-0">
                                     {tx.type}
                                   </span>
                                   <span className="truncate max-w-[150px]">{tx.asset}</span>
                                 </div>
                               </td>
-                              <td className="p-4 font-black">
+                              <td className="p-4 font-extrabold">
                                 <span className={tx.role === 'Seller' ? 'text-violet-500' : 'text-blue-500'}>
                                   {tx.role}
                                 </span>
                               </td>
-                              <td className="p-4 font-black font-mono text-slate-900 dark:text-white">{tx.amount}</td>
+                              <td className="p-4 font-bold font-mono text-slate-900 dark:text-white">{tx.amount}</td>
                               <td className="p-4">
-                                <span className={`px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider inline-block ${
+                                <span className={`px-2.5 py-1 rounded-full text-[9px] font-extrabold uppercase tracking-wider inline-block ${
                                   tx.status === 'Hoàn tất' 
                                     ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20' 
                                     : tx.status === 'Đã giao hàng' 
@@ -943,7 +943,7 @@ export default function EscrowView({
                     
                     <div className="flex items-center gap-1 text-[11px] font-bold">
                       <button className="px-2 py-1 text-slate-400 hover:text-slate-600">‹</button>
-                      <button className="px-2 py-1.5 rounded-lg bg-blue-600 text-white font-black">1</button>
+                      <button className="px-2 py-1.5 rounded-lg bg-blue-600 text-white font-extrabold">1</button>
                       <button className="px-2 py-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">2</button>
                       <button className="px-2 py-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">3</button>
                       <span className="text-slate-400 px-1">...</span>
@@ -964,8 +964,8 @@ export default function EscrowView({
                 
                 {/* Heading details */}
                 <div className="border-b border-slate-200 dark:border-slate-800/60 pb-5">
-                  <span className="text-[9px] font-black tracking-widest text-blue-600 uppercase">CLIENT</span>
-                  <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight font-heading mt-0.5">
+                  <span className="text-[9px] font-extrabold tracking-widest text-blue-600 uppercase">CLIENT</span>
+                  <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight font-heading mt-0.5">
                     Download file sau khi mua
                   </h1>
                   <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold mt-1">
@@ -978,14 +978,14 @@ export default function EscrowView({
                   
                   {/* Left Column: Purchase Info */}
                   <div className="lg:col-span-5 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-[2rem] p-6 shadow-sm space-y-4">
-                    <h3 className="text-[11px] font-black text-slate-400 dark:text-slate-500 tracking-wider uppercase">
+                    <h3 className="text-[11px] font-extrabold text-slate-400 dark:text-slate-500 tracking-wider uppercase">
                       Thông tin giao dịch
                     </h3>
 
                     <div className="space-y-3.5">
                       <div>
                         <span className="text-[10px] font-semibold text-slate-400 uppercase">ID Escrow</span>
-                        <p className="text-xs font-black text-slate-900 dark:text-white">#ESC-2025-000123</p>
+                        <p className="text-xs font-extrabold text-slate-900 dark:text-white">#ESC-2025-000123</p>
                       </div>
 
                       <div>
@@ -995,8 +995,8 @@ export default function EscrowView({
                             🎵
                           </div>
                           <div>
-                            <h4 className="text-xs font-black text-slate-900 dark:text-white">Lo-Fi Chill Beat #32</h4>
-                            <span className="text-[8px] font-black uppercase text-pink-500 block mt-0.5">Music</span>
+                            <h4 className="text-xs font-extrabold text-slate-900 dark:text-white">Lo-Fi Chill Beat #32</h4>
+                            <span className="text-[8px] font-extrabold uppercase text-pink-500 block mt-0.5">Music</span>
                           </div>
                         </div>
                       </div>
@@ -1004,7 +1004,7 @@ export default function EscrowView({
                       <div>
                         <span className="text-[10px] font-semibold text-slate-400 uppercase">Seller</span>
                         <div className="flex items-center gap-2 mt-1.5">
-                          <div className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center font-black text-[10px]">
+                          <div className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center font-extrabold text-[10px]">
                             NH
                           </div>
                           <span className="text-xs font-bold text-slate-900 dark:text-slate-100">Nguyễn Hoàng ✓</span>
@@ -1013,7 +1013,7 @@ export default function EscrowView({
 
                       <div>
                         <span className="text-[10px] font-semibold text-slate-400 uppercase">Số tiền đã trả</span>
-                        <p className="text-sm font-black text-slate-900 dark:text-white">0.45 ETH (~ $860)</p>
+                        <p className="text-sm font-extrabold text-slate-900 dark:text-white">0.45 ETH (~ $860)</p>
                       </div>
 
                       <div>
@@ -1031,7 +1031,7 @@ export default function EscrowView({
                       <div className="flex items-center gap-2.5">
                         <Check className="w-5 h-5 text-emerald-500 shrink-0" />
                         <div>
-                          <h4 className="text-xs font-black uppercase">Giao dịch đã hoàn tất!</h4>
+                          <h4 className="text-xs font-extrabold uppercase">Giao dịch đã hoàn tất!</h4>
                           <p className="text-[11px] font-bold text-emerald-600/80 mt-0.5">
                             Bạn có thể tải file về. Link tải sẽ hết hạn sau:
                           </p>
@@ -1041,38 +1041,38 @@ export default function EscrowView({
                       {/* Realtime Countdown UI */}
                       <div className="flex justify-center gap-6 mt-4 py-2 bg-white/50 dark:bg-white/5 rounded-xl border border-emerald-500/10">
                         <div className="text-center">
-                          <span className="text-2xl font-black block font-mono">
+                          <span className="text-2xl font-bold block font-mono">
                             {String(countdown.hours).padStart(2, '0')}
                           </span>
-                          <span className="text-[8px] uppercase font-black tracking-widest text-emerald-500/80 block mt-0.5">Giờ</span>
+                          <span className="text-[8px] uppercase font-extrabold tracking-widest text-emerald-500/80 block mt-0.5">Giờ</span>
                         </div>
-                        <span className="text-2xl font-black text-emerald-500/80 animate-pulse">:</span>
+                        <span className="text-2xl font-extrabold text-emerald-500/80 animate-pulse">:</span>
                         <div className="text-center">
-                          <span className="text-2xl font-black block font-mono">
+                          <span className="text-2xl font-bold block font-mono">
                             {String(countdown.minutes).padStart(2, '0')}
                           </span>
-                          <span className="text-[8px] uppercase font-black tracking-widest text-emerald-500/80 block mt-0.5">Phút</span>
+                          <span className="text-[8px] uppercase font-extrabold tracking-widest text-emerald-500/80 block mt-0.5">Phút</span>
                         </div>
-                        <span className="text-2xl font-black text-emerald-500/80 animate-pulse">:</span>
+                        <span className="text-2xl font-extrabold text-emerald-500/80 animate-pulse">:</span>
                         <div className="text-center">
-                          <span className="text-2xl font-black block font-mono">
+                          <span className="text-2xl font-bold block font-mono">
                             {String(countdown.seconds).padStart(2, '0')}
                           </span>
-                          <span className="text-[8px] uppercase font-black tracking-widest text-emerald-500/80 block mt-0.5">Giây</span>
+                          <span className="text-[8px] uppercase font-extrabold tracking-widest text-emerald-500/80 block mt-0.5">Giây</span>
                         </div>
                       </div>
                     </div>
 
                     {/* File Box Area */}
                     <div>
-                      <h4 className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2.5">File của bạn</h4>
+                      <h4 className="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider mb-2.5">File của bạn</h4>
                       <div className="p-4 bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl flex items-center justify-between">
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-xl bg-blue-600/10 text-blue-600 flex items-center justify-center text-lg">
                             📦
                           </div>
                           <div>
-                            <h5 className="text-xs font-black text-slate-900 dark:text-white">lofi-chill-beat-32-master.zip</h5>
+                            <h5 className="text-xs font-extrabold text-slate-900 dark:text-white">lofi-chill-beat-32-master.zip</h5>
                             <span className="text-[9px] font-bold text-slate-400 block mt-0.5">24.6 MB</span>
                           </div>
                         </div>
@@ -1116,7 +1116,7 @@ export default function EscrowView({
                               });
                               setTimeout(() => setNotification(null), 3000);
                             }}
-                            className="text-[9px] font-black text-blue-600 hover:underline cursor-pointer"
+                            className="text-[9px] font-extrabold text-blue-600 hover:underline cursor-pointer"
                           >
                             Làm mới Token chữ ký
                           </button>
@@ -1134,7 +1134,7 @@ export default function EscrowView({
                       {/* Big CTA Download button */}
                       <button 
                         onClick={handleDownloadFile}
-                        className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black uppercase tracking-wider rounded-2xl transition-all shadow-md shadow-blue-500/15 cursor-pointer text-center block active:scale-95"
+                        className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold uppercase tracking-wider rounded-2xl transition-all shadow-md shadow-blue-500/15 cursor-pointer text-center block active:scale-95"
                       >
                         Tải file về ngay
                       </button>
@@ -1155,8 +1155,8 @@ export default function EscrowView({
                 
                 {/* Heading detail */}
                 <div className="border-b border-slate-200 dark:border-slate-800/60 pb-5">
-                  <span className="text-[9px] font-black tracking-widest text-blue-600 uppercase">FREELANCER</span>
-                  <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight font-heading mt-0.5">
+                  <span className="text-[9px] font-extrabold tracking-widest text-blue-600 uppercase">FREELANCER</span>
+                  <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight font-heading mt-0.5">
                     Withdraw Stake (Rút stake)
                   </h1>
                   <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold mt-1">
@@ -1169,7 +1169,7 @@ export default function EscrowView({
                   
                   {/* Left Column: Asset status information */}
                   <div className="lg:col-span-5 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-[2rem] p-6 shadow-sm space-y-4">
-                    <h3 className="text-[11px] font-black text-slate-400 dark:text-slate-500 tracking-wider uppercase">
+                    <h3 className="text-[11px] font-extrabold text-slate-400 dark:text-slate-500 tracking-wider uppercase">
                       Thông tin asset
                     </h3>
 
@@ -1177,13 +1177,13 @@ export default function EscrowView({
                       <div className="aspect-video w-full rounded-xl bg-gradient-to-tr from-violet-900 to-slate-950 flex flex-col justify-between p-4 relative overflow-hidden shadow-inner">
                         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,_var(--tw-gradient-stops))] from-indigo-500/20 via-transparent to-transparent opacity-60" />
                         <div className="flex justify-between items-start z-10">
-                          <span className="px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-wider bg-violet-500/20 text-violet-400 border border-violet-500/30">
+                          <span className="px-2 py-0.5 rounded-full text-[8px] font-extrabold uppercase tracking-wider bg-violet-500/20 text-violet-400 border border-violet-500/30">
                             Design
                           </span>
                           <span className="text-[9px] font-bold text-slate-400">#AST-2025-000456</span>
                         </div>
                         <div className="z-10">
-                          <h4 className="text-sm font-black text-white">DeFi Dashboard UI Kit</h4>
+                          <h4 className="text-sm font-extrabold text-white">DeFi Dashboard UI Kit</h4>
                           <p className="text-[9px] text-slate-400 mt-0.5">Premium React Web App Assets</p>
                         </div>
                       </div>
@@ -1200,7 +1200,7 @@ export default function EscrowView({
 
                       <div>
                         <span className="text-[10px] font-semibold text-slate-400 uppercase block">ID Asset</span>
-                        <p className="text-xs font-black text-slate-900 dark:text-white">#AST-2025-000456</p>
+                        <p className="text-xs font-extrabold text-slate-900 dark:text-white">#AST-2025-000456</p>
                       </div>
 
                       <div>
@@ -1220,7 +1220,7 @@ export default function EscrowView({
                   {/* Right Column: Withdraw Action Block */}
                   <div className="lg:col-span-7 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-[2rem] p-6 shadow-sm space-y-6">
                     
-                    <h3 className="text-[11px] font-black text-slate-400 dark:text-slate-500 tracking-wider uppercase">
+                    <h3 className="text-[11px] font-extrabold text-slate-400 dark:text-slate-500 tracking-wider uppercase">
                       Thông tin stake
                     </h3>
 
@@ -1229,7 +1229,7 @@ export default function EscrowView({
                       <div>
                         <span className="text-[10px] font-semibold text-slate-400 block">Số stake</span>
                         <div className="flex items-baseline gap-2 mt-1">
-                          <span className="text-2xl font-black text-slate-950 dark:text-white">1.25 ETH</span>
+                          <span className="text-2xl font-extrabold text-slate-950 dark:text-white">1.25 ETH</span>
                           <span className="text-xs text-slate-400 font-bold">~ $2,450</span>
                         </div>
                       </div>
@@ -1240,7 +1240,7 @@ export default function EscrowView({
                           <span className="text-[10px] font-mono font-bold text-slate-600 dark:text-slate-400 truncate flex-1">
                             0x7a3b9c2d1e0f3a4b5c6d7e8f9a0b1c2d3e4f52c
                           </span>
-                          <span className="px-2 py-0.5 rounded-md text-[8px] font-black bg-purple-600 text-white shrink-0">
+                          <span className="px-2 py-0.5 rounded-md text-[8px] font-extrabold bg-purple-600 text-white shrink-0">
                             Avalanche Fuji
                           </span>
                         </div>
@@ -1255,7 +1255,7 @@ export default function EscrowView({
                         </div>
                         <div>
                           <span className="text-[10px] font-semibold text-slate-400 block">Bạn sẽ nhận được</span>
-                          <p className="text-xs font-black text-slate-900 dark:text-white mt-1">
+                          <p className="text-xs font-extrabold text-slate-900 dark:text-white mt-1">
                             1.2479 ETH <span className="text-slate-400 text-[10px] font-semibold">~ $2,447.55</span>
                           </p>
                         </div>
@@ -1283,7 +1283,7 @@ export default function EscrowView({
                         <button 
                           disabled={isWithdrawn}
                           onClick={handleWithdrawStake}
-                          className="w-full py-3 bg-purple-600 hover:bg-purple-700 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-black uppercase tracking-wider rounded-2xl transition-all shadow-md shadow-purple-500/15 cursor-pointer text-center block active:scale-95"
+                          className="w-full py-3 bg-purple-600 hover:bg-purple-700 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-extrabold uppercase tracking-wider rounded-2xl transition-all shadow-md shadow-purple-500/15 cursor-pointer text-center block active:scale-95"
                         >
                           {isWithdrawn ? "Đã rút stake thành công" : "Rút stake về ví"}
                         </button>
@@ -1292,7 +1292,7 @@ export default function EscrowView({
                       {withdrawState === 'signing' && (
                         <div className="p-4 bg-purple-50 dark:bg-purple-950/20 rounded-2xl border border-purple-100 text-center space-y-2">
                           <RefreshCw className="w-6 h-6 text-purple-600 animate-spin mx-auto" />
-                          <h4 className="text-xs font-black uppercase text-purple-700 dark:text-purple-400">Đang chờ ký chữ ký ví</h4>
+                          <h4 className="text-xs font-extrabold uppercase text-purple-700 dark:text-purple-400">Đang chờ ký chữ ký ví</h4>
                           <p className="text-[10px] text-slate-400">Vui lòng ký xác nhận yêu cầu rút stake trên ví Web3 (Metamask) của bạn...</p>
                         </div>
                       )}
@@ -1300,7 +1300,7 @@ export default function EscrowView({
                       {withdrawState === 'mining' && (
                         <div className="p-4 bg-purple-50 dark:bg-purple-950/20 rounded-2xl border border-purple-100 text-center space-y-2">
                           <RefreshCw className="w-6 h-6 text-purple-600 animate-spin mx-auto" />
-                          <h4 className="text-xs font-black uppercase text-purple-700 dark:text-purple-400">Broadcasting withdrawStake()</h4>
+                          <h4 className="text-xs font-extrabold uppercase text-purple-700 dark:text-purple-400">Broadcasting withdrawStake()</h4>
                           <p className="text-[10px] text-slate-500">Đang nén khối và chờ xác thực trạng thái Avalanche Fuji Smart Contract...</p>
                           <div className="text-[9px] font-mono font-bold bg-white dark:bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-100 dark:border-slate-800 truncate">
                             TX: {withdrawTxHash}
@@ -1311,7 +1311,7 @@ export default function EscrowView({
                       {withdrawState === 'success' && (
                         <div className="p-4 bg-emerald-500/10 rounded-2xl border border-emerald-500/20 text-center space-y-2.5">
                           <div className="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center text-sm mx-auto shadow-sm">✓</div>
-                          <h4 className="text-xs font-black uppercase text-emerald-600">Stake rút thành công!</h4>
+                          <h4 className="text-xs font-extrabold uppercase text-emerald-600">Stake rút thành công!</h4>
                           <p className="text-[10px] text-slate-500">Số dư stake đã được cộng vào số dư ví Avalanche Fuji chính của bạn.</p>
                           <div className="text-[9px] font-mono font-bold bg-white/50 dark:bg-slate-900/50 px-3 py-1.5 rounded-lg border border-emerald-500/10 truncate">
                             TX: {withdrawTxHash}

@@ -18,8 +18,8 @@ export default function DeFiDashboardMockup({ watermarked = false }: DeFiDashboa
                 key={i} 
                 className="flex flex-col items-center justify-center border border-dashed border-white/40 p-4 rounded-xl"
               >
-                <span className="text-xl font-black tracking-widest text-white">Prova</span>
-                <span className="text-xs font-black text-white tracking-widest mt-0.5">PREVIEW ONLY</span>
+                <span className="text-xl font-extrabold tracking-widest text-white">Prova</span>
+                <span className="text-xs font-extrabold text-white tracking-widest mt-0.5">PREVIEW ONLY</span>
               </div>
             ))}
           </div>
@@ -39,7 +39,7 @@ export default function DeFiDashboardMockup({ watermarked = false }: DeFiDashboa
           <div className="w-6 h-6 rounded-lg bg-indigo-600 flex items-center justify-center">
             <ShieldCheck className="w-4 h-4 text-white" />
           </div>
-          <span className="text-xs font-black tracking-wide text-white">DeFi Dashboard dApp</span>
+          <span className="text-xs font-extrabold tracking-wide text-white">DeFi Dashboard dApp</span>
           <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">v1.2</span>
         </div>
         <div className="flex items-center gap-1.5 text-[10px] text-slate-400 font-mono">
@@ -59,7 +59,7 @@ export default function DeFiDashboardMockup({ watermarked = false }: DeFiDashboa
               <HelpCircle className="w-3.5 h-3.5 text-slate-500" />
             </div>
             <div className="mt-2.5">
-              <span className="text-2xl font-black text-white font-mono tracking-tight">$24,532.80</span>
+              <span className="text-2xl font-bold text-white font-mono tracking-tight">$24,532.80</span>
               <div className="flex items-center gap-1 text-emerald-400 text-xs font-bold mt-1">
                 <ArrowUpRight className="w-3.5 h-3.5" />
                 <span>+12.5% (24H)</span>
@@ -95,7 +95,7 @@ export default function DeFiDashboardMockup({ watermarked = false }: DeFiDashboa
           <div className="flex items-center justify-between">
             <div>
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Portfolio Value</span>
-              <span className="text-sm font-black text-white font-mono mt-0.5 block">$24,532.80</span>
+              <span className="text-sm font-bold text-white font-mono mt-0.5 block">$24,532.80</span>
             </div>
             <div className="flex gap-1 text-[9px] font-bold">
               {['1W', '1M', '3M', '1Y', 'ALL'].map((t, i) => (
@@ -158,19 +158,19 @@ export default function DeFiDashboardMockup({ watermarked = false }: DeFiDashboa
       <div className="bg-[#0F1422] border-t border-slate-800/60 p-4 grid grid-cols-4 gap-2 text-center text-xs">
         <div>
           <span className="text-[9px] text-slate-500 block uppercase font-bold">Total Assets</span>
-          <span className="font-mono font-black text-slate-200 mt-0.5 block">$24,532.80</span>
+          <span className="font-mono font-bold text-slate-200 mt-0.5 block">$24,532.80</span>
         </div>
         <div>
           <span className="text-[9px] text-slate-500 block uppercase font-bold">Total Profit</span>
-          <span className="font-mono font-black text-emerald-400 mt-0.5 block">+$2,532.80</span>
+          <span className="font-mono font-bold text-emerald-400 mt-0.5 block">+$2,532.80</span>
         </div>
         <div>
           <span className="text-[9px] text-slate-500 block uppercase font-bold">24H Change</span>
-          <span className="font-mono font-black text-emerald-400 mt-0.5 block">+12.5%</span>
+          <span className="font-mono font-bold text-emerald-400 mt-0.5 block">+12.5%</span>
         </div>
         <div>
           <span className="text-[9px] text-slate-500 block uppercase font-bold">All Time High</span>
-          <span className="font-mono font-black text-indigo-400 mt-0.5 block">$28,450.00</span>
+          <span className="font-mono font-bold text-indigo-400 mt-0.5 block">$28,450.00</span>
         </div>
       </div>
     </div>

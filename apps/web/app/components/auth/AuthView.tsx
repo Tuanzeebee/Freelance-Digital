@@ -1136,7 +1136,7 @@ I authorize Prova to verify my digital signature to secure on-chain peer-to-peer
                   <span className="text-xs uppercase font-bold tracking-wider text-text-muted font-mono">
                     {lang === 'VN' ? 'Tài Khoản Đang Hoạt Động' : 'Active Account Session'}
                   </span>
-                  <h3 className="text-lg font-black text-text-primary">
+                  <h3 className="text-lg font-extrabold text-text-primary">
                     {lang === 'VN' ? 'Đã Kết Nối Ví Chủ' : 'Primary Identity Active'}
                   </h3>
                 </div>
@@ -1246,7 +1246,7 @@ I authorize Prova to verify my digital signature to secure on-chain peer-to-peer
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Prova Web3 Escrow</span>
               </div>
-              <h2 className="text-2xl sm:text-3xl font-black text-text-primary tracking-tight font-heading">
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight font-heading">
                 {lang === 'VN' ? 'Đăng Nhập' : 'Sign In'}
               </h2>
               <p className="text-xs sm:text-sm text-text-muted mt-0.5 leading-relaxed">
@@ -1270,7 +1270,7 @@ I authorize Prova to verify my digital signature to secure on-chain peer-to-peer
                 onClick={() => { setAuthType('wallet'); setSimulatedError(null); }}
                 className={`flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                   authType === 'wallet'
-                    ? 'bg-bg-card text-brand-cobalt shadow-xs font-black'
+                    ? 'bg-bg-card text-brand-cobalt shadow-xs font-extrabold'
                     : 'text-text-muted hover:text-text-primary'
                 }`}
               >
@@ -1281,7 +1281,7 @@ I authorize Prova to verify my digital signature to secure on-chain peer-to-peer
                 onClick={() => { setAuthType('email'); setSimulatedError(null); }}
                 className={`flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                   authType === 'email'
-                    ? 'bg-bg-card text-brand-cobalt shadow-xs font-black'
+                    ? 'bg-bg-card text-brand-cobalt shadow-xs font-extrabold'
                     : 'text-text-muted hover:text-text-primary'
                 }`}
               >
@@ -1413,7 +1413,7 @@ I authorize Prova to verify my digital signature to secure on-chain peer-to-peer
                                       <div className="text-xs sm:text-sm font-bold text-text-primary flex items-center gap-1.5 truncate">
                                         <span className="truncate">{prov.name}</span>
                                         {prov.popular && (
-                                          <span className="text-[9px] bg-brand-cobalt/10 text-brand-cobalt px-1.5 py-0.5 rounded font-black uppercase shrink-0">Hot</span>
+                                          <span className="text-[9px] bg-brand-cobalt/10 text-brand-cobalt px-1.5 py-0.5 rounded font-extrabold uppercase shrink-0">Hot</span>
                                         )}
                                       </div>
                                       <div className="text-[11px] text-text-muted truncate flex items-center gap-1.5 mt-0.5">
@@ -1636,7 +1636,7 @@ I authorize Prova to verify my digital signature to secure on-chain peer-to-peer
                               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping shrink-0" />
                               <span>
                                 {lang === 'VN' ? 'Hộp thư mô phỏng: Mã của bạn là ' : 'Mailbox simulation: Your code is '}
-                                <strong className="font-mono font-black text-sm tracking-wider underline">{sentOtpCode}</strong>
+                                <strong className="font-mono font-bold text-sm tracking-wider underline">{sentOtpCode}</strong>
                               </span>
                             </div>
                             <span className="text-[11px] font-bold bg-emerald-500/20 px-2.5 py-1 rounded-md font-mono shrink-0">
@@ -1661,7 +1661,7 @@ I authorize Prova to verify my digital signature to secure on-chain peer-to-peer
                                 value={digit}
                                 onChange={(e) => handleOtpDigitChange(idx, e.target.value)}
                                 onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                                className="w-11 h-14 sm:w-14 sm:h-16 text-center text-xl sm:text-2xl font-black font-mono rounded-2xl bg-bg-secondary border-2 border-border-primary focus:border-brand-cobalt focus:bg-bg-card focus:outline-none transition-all shadow-xs"
+                                className="w-11 h-14 sm:w-14 sm:h-16 text-center text-xl sm:text-2xl font-bold font-mono rounded-2xl bg-bg-secondary border-2 border-border-primary focus:border-brand-cobalt focus:bg-bg-card focus:outline-none transition-all shadow-xs"
                               />
                             ))}
                           </div>

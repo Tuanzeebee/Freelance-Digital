@@ -106,7 +106,7 @@ export default function AssetUpdateView({ lang, onBack, onSave }: AssetUpdateVie
           <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
             {isVN ? "Quản lý Assets" : "Assets Management"}
           </span>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white leading-tight font-heading mt-0.5">
+          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white leading-tight font-heading mt-0.5">
             {isVN ? "Cập nhật thông tin Asset" : "Update Asset Information"}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -129,7 +129,7 @@ export default function AssetUpdateView({ lang, onBack, onSave }: AssetUpdateVie
             <div className="relative aspect-video rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 group">
               <DeFiDashboardMockup />
               <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center backdrop-blur-xs">
-                <span className="text-xs font-black bg-white text-slate-900 px-4 py-2 rounded-xl shadow-lg cursor-pointer hover:scale-105 active:scale-95 transition-transform">
+                <span className="text-xs font-extrabold bg-white text-slate-900 px-4 py-2 rounded-xl shadow-lg cursor-pointer hover:scale-105 active:scale-95 transition-transform">
                   {isVN ? "Xem full preview" : "View full preview"}
                 </span>
               </div>
@@ -137,7 +137,7 @@ export default function AssetUpdateView({ lang, onBack, onSave }: AssetUpdateVie
             
             {/* Change File Trigger */}
             <div className="flex justify-center">
-              <button className="px-4 py-2 text-xs font-black border border-slate-200 dark:border-slate-800 hover:border-indigo-500 dark:hover:border-indigo-500 rounded-xl text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20 transition-all cursor-pointer">
+              <button className="px-4 py-2 text-xs font-extrabold border border-slate-200 dark:border-slate-800 hover:border-indigo-500 dark:hover:border-indigo-500 rounded-xl text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20 transition-all cursor-pointer">
                 {isVN ? "Thay đổi file" : "Replace file"}
               </button>
             </div>
@@ -190,10 +190,10 @@ export default function AssetUpdateView({ lang, onBack, onSave }: AssetUpdateVie
                 <DeFiDashboardMockup />
               </div>
               <div className="flex-1 space-y-1">
-                <p className="text-xs font-black text-slate-800 dark:text-slate-100">thumbnail_cover.png</p>
+                <p className="text-xs font-extrabold text-slate-800 dark:text-slate-100">thumbnail_cover.png</p>
                 <p className="text-[10px] text-slate-400 font-mono">1.25 MB • Ready</p>
               </div>
-              <button className="px-3 py-1.5 text-[10px] font-black border border-slate-200 dark:border-slate-800 hover:border-indigo-500 rounded-lg text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20 transition-all cursor-pointer">
+              <button className="px-3 py-1.5 text-[10px] font-extrabold border border-slate-200 dark:border-slate-800 hover:border-indigo-500 rounded-lg text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20 transition-all cursor-pointer">
                 {isVN ? "Thay đổi" : "Replace"}
               </button>
             </div>
@@ -265,7 +265,7 @@ export default function AssetUpdateView({ lang, onBack, onSave }: AssetUpdateVie
                 type="text"
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
-                className="flex-1 min-w-0 px-4 py-3 bg-transparent border-0 text-xs text-slate-800 dark:text-slate-100 font-black font-mono focus:outline-none focus:ring-0"
+                className="flex-1 min-w-0 px-4 py-3 bg-transparent border-0 text-xs text-slate-800 dark:text-slate-100 font-bold font-mono focus:outline-none focus:ring-0"
               />
               
               {/* USD converter visual */}
@@ -274,7 +274,7 @@ export default function AssetUpdateView({ lang, onBack, onSave }: AssetUpdateVie
               </div>
 
               {/* Currency Dropdown selector */}
-              <select className="px-3 py-1 text-xs font-black text-slate-800 dark:text-slate-200 bg-transparent border-0 focus:ring-0 rounded-r-xl shrink-0 cursor-pointer">
+              <select className="px-3 py-1 text-xs font-extrabold text-slate-800 dark:text-slate-200 bg-transparent border-0 focus:ring-0 rounded-r-xl shrink-0 cursor-pointer">
                 <option value="ETH">ETH</option>
                 <option value="USDC">USDC</option>
                 <option value="USDT">USDT</option>
@@ -296,7 +296,7 @@ export default function AssetUpdateView({ lang, onBack, onSave }: AssetUpdateVie
                 type="text"
                 value={royalty}
                 onChange={(e) => setRoyalty(e.target.value)}
-                className="flex-1 min-w-0 px-4 py-3 bg-transparent border-0 text-xs text-slate-800 dark:text-slate-100 font-black font-mono focus:outline-none focus:ring-0"
+                className="flex-1 min-w-0 px-4 py-3 bg-transparent border-0 text-xs text-slate-800 dark:text-slate-100 font-bold font-mono focus:outline-none focus:ring-0"
               />
               <span className="px-4 text-xs font-bold text-slate-400 shrink-0 border-l border-slate-150 dark:border-slate-800">
                 %
@@ -315,7 +315,7 @@ export default function AssetUpdateView({ lang, onBack, onSave }: AssetUpdateVie
             <select
               value={copies}
               onChange={(e) => setCopies(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-xs text-slate-800 dark:text-slate-100 font-black font-mono transition-all cursor-pointer"
+              className="w-full px-4 py-3 rounded-xl bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-xs text-slate-800 dark:text-slate-100 font-bold font-mono transition-all cursor-pointer"
             >
               <option value="1">1</option>
               <option value="5">5</option>
@@ -337,7 +337,7 @@ export default function AssetUpdateView({ lang, onBack, onSave }: AssetUpdateVie
               {tags.map((tag) => (
                 <span 
                   key={tag} 
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/60 transition-all hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/20 dark:hover:text-red-400 group cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/60 transition-all hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/20 dark:hover:text-red-400 group cursor-pointer"
                   onClick={() => handleRemoveTag(tag)}
                   title={isVN ? "Click để xoá tag" : "Click to remove"}
                 >
@@ -367,7 +367,7 @@ export default function AssetUpdateView({ lang, onBack, onSave }: AssetUpdateVie
                 <button
                   type="button"
                   onClick={() => setIsAddingTag(true)}
-                  className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-black border border-dashed border-slate-200 dark:border-slate-800 hover:border-indigo-500 text-slate-500 dark:text-slate-400 hover:text-indigo-600 transition-all cursor-pointer"
+                  className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-extrabold border border-dashed border-slate-200 dark:border-slate-800 hover:border-indigo-500 text-slate-500 dark:text-slate-400 hover:text-indigo-600 transition-all cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>{isVN ? "+ Thêm tag" : "+ Add tag"}</span>
@@ -381,14 +381,14 @@ export default function AssetUpdateView({ lang, onBack, onSave }: AssetUpdateVie
             <button 
               type="button"
               onClick={onBack}
-              className="px-6 py-3 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-900 font-black text-xs transition-all cursor-pointer"
+              className="px-6 py-3 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-900 font-extrabold text-xs transition-all cursor-pointer"
             >
               {isVN ? "Hủy" : "Cancel"}
             </button>
             <button 
               type="button"
               onClick={handleUpdate}
-              className="px-7 py-3 rounded-xl bg-brand-cobalt hover:bg-blue-600 active:scale-98 text-white font-black text-xs shadow-md shadow-[#0052FF]/15 transition-all cursor-pointer"
+              className="px-7 py-3 rounded-xl bg-brand-cobalt hover:bg-blue-600 active:scale-98 text-white font-extrabold text-xs shadow-md shadow-[#0052FF]/15 transition-all cursor-pointer"
             >
               {isVN ? "Cập nhật Asset" : "Update Asset"}
             </button>

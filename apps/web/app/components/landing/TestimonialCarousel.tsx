@@ -178,7 +178,7 @@ export default function TestimonialCarousel({ lang }: { lang: 'VN' | 'EN' }) {
                 </div>
 
                 <div className="mt-2">
-                  <div className="text-3xl sm:text-4xl font-black text-text-primary tracking-tight font-mono bg-gradient-to-r from-[#0052FF] to-blue-500 bg-clip-text text-transparent">
+                  <div className="text-3xl sm:text-4xl font-bold text-text-primary tracking-tight font-mono bg-gradient-to-r from-[#0052FF] to-blue-500 bg-clip-text text-transparent">
                     {currentItem.metric}
                   </div>
                   <div className="text-[11px] font-semibold text-text-muted mt-1 uppercase tracking-wider leading-snug">
@@ -208,11 +208,11 @@ export default function TestimonialCarousel({ lang }: { lang: 'VN' | 'EN' }) {
                 </p>
 
                 <div className="flex items-center gap-3.5 mt-2">
-                  <div className={`w-10 h-10 rounded-full bg-gradient-to-br ${currentItem.avatarBg} flex items-center justify-center text-white font-black text-xs font-mono shadow-md shadow-blue-500/10 shrink-0`}>
+                  <div className={`w-10 h-10 rounded-full bg-gradient-to-br ${currentItem.avatarBg} flex items-center justify-center text-white font-bold text-xs font-mono shadow-md shadow-blue-500/10 shrink-0`}>
                     {currentItem.avatarText}
                   </div>
                   <div className="flex flex-col text-left">
-                    <span className="text-xs sm:text-sm font-black text-text-primary">
+                    <span className="text-xs sm:text-sm font-extrabold text-text-primary">
                       {currentItem.name}
                     </span>
                     <span className="text-[11px] text-text-muted font-medium mt-0.5">

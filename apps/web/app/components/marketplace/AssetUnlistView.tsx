@@ -61,7 +61,7 @@ export default function AssetUnlistView({ lang, onBack, onUnlistSuccess }: Asset
           <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
             {isVN ? "Quản lý Assets" : "Assets Management"}
           </span>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white leading-tight font-heading mt-0.5">
+          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white leading-tight font-heading mt-0.5">
             {isVN ? "Hủy niêm yết Asset" : "Unlist Asset Marketplace"}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -84,7 +84,7 @@ export default function AssetUnlistView({ lang, onBack, onUnlistSuccess }: Asset
 
             {/* Asset Status Badge */}
             <div className="flex items-center justify-between pt-1">
-              <span className={`px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider ${
+              <span className={`px-2.5 py-1 rounded-full text-[9px] font-extrabold uppercase tracking-wider ${
                 isUnlisted 
                   ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700'
                   : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
@@ -99,15 +99,15 @@ export default function AssetUnlistView({ lang, onBack, onUnlistSuccess }: Asset
 
             {/* Title & Info */}
             <div className="space-y-1.5">
-              <h3 className="text-lg font-black text-slate-800 dark:text-white leading-snug">
+              <h3 className="text-lg font-extrabold text-slate-800 dark:text-white leading-snug">
                 DeFi Dashboard dApp
               </h3>
               
               <div className="flex flex-wrap gap-1.5">
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400">
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400">
                   Code
                 </span>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400">
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400">
                   Web3 / DeFi
                 </span>
               </div>
@@ -115,7 +115,7 @@ export default function AssetUnlistView({ lang, onBack, onUnlistSuccess }: Asset
 
             {/* Price Detail */}
             <div className="flex items-baseline gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/60">
-              <span className="text-xl font-black text-slate-800 dark:text-slate-100 font-mono">
+              <span className="text-xl font-bold text-slate-800 dark:text-slate-100 font-mono">
                 1.25 ETH
               </span>
               <span className="text-xs font-bold text-slate-400 font-mono">
@@ -147,7 +147,7 @@ export default function AssetUnlistView({ lang, onBack, onUnlistSuccess }: Asset
               <AlertTriangle className="w-5 h-5" />
             </div>
             <div className="space-y-1">
-              <h4 className="text-xs font-black text-red-800 dark:text-red-400 uppercase tracking-wider">
+              <h4 className="text-xs font-extrabold text-red-800 dark:text-red-400 uppercase tracking-wider">
                 {isVN ? "Bạn có chắc chắn muốn hủy niêm yết asset này?" : "Are you sure you want to delist this asset?"}
               </h4>
               <p className="text-xs text-red-700/80 dark:text-red-350/80 leading-relaxed">
@@ -199,7 +199,7 @@ export default function AssetUnlistView({ lang, onBack, onUnlistSuccess }: Asset
           <div className="bg-blue-50/50 dark:bg-blue-950/10 border border-blue-100 dark:border-blue-900/30 rounded-2xl p-5 space-y-3.5">
             <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
               <Info className="w-4 h-4 shrink-0" />
-              <h4 className="text-xs font-black uppercase tracking-wider">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider">
                 {isVN ? "Thông tin quan trọng" : "Important Information"}
               </h4>
             </div>
@@ -226,7 +226,7 @@ export default function AssetUnlistView({ lang, onBack, onUnlistSuccess }: Asset
             <button 
               type="button"
               onClick={onBack}
-              className="px-6 py-3 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-900 font-black text-xs transition-all cursor-pointer"
+              className="px-6 py-3 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-900 font-extrabold text-xs transition-all cursor-pointer"
             >
               {isVN ? "Hủy bỏ" : "Cancel"}
             </button>
@@ -234,7 +234,7 @@ export default function AssetUnlistView({ lang, onBack, onUnlistSuccess }: Asset
               type="button"
               onClick={handleConfirmUnlist}
               disabled={isUnlisted}
-              className={`px-7 py-3 rounded-xl font-black text-xs transition-all flex items-center gap-2 cursor-pointer ${
+              className={`px-7 py-3 rounded-xl font-extrabold text-xs transition-all flex items-center gap-2 cursor-pointer ${
                 isUnlisted 
                   ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed border border-slate-300 dark:border-slate-750'
                   : 'bg-red-600 hover:bg-red-700 active:scale-98 text-white shadow-md shadow-red-600/15'

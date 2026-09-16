@@ -43,7 +43,7 @@ export default function ShowcaseSection({ lang }: ShowcaseSectionProps) {
           <span className="text-xs font-bold text-[#0052FF] uppercase tracking-wider">
             {lang === 'VN' ? 'Chứng chỉ On-Chain Thực tế' : 'Real-time On-chain Proof of Work'}
           </span>
-          <h2 className="text-2xl sm:text-3xl font-black text-text-primary tracking-tight mt-2 font-heading">
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight mt-2 font-heading">
             {lang === 'VN' 
               ? 'Minh họa tài sản số được mint dạng ERC-721' 
               : 'Interactive NFT Deliverables Showcase'}

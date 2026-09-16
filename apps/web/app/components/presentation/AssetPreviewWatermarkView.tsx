@@ -81,7 +81,7 @@ export default function AssetPreviewWatermarkView({ lang, price = 1.25, onBack, 
           <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
             {isVN ? "Giao diện khách hàng / Khách" : "Client Portal / Guest View"}
           </span>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white leading-tight font-heading mt-0.5">
+          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white leading-tight font-heading mt-0.5">
             {isVN ? "Preview Asset (Watermarked)" : "Preview Asset (Watermarked)"}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -98,7 +98,7 @@ export default function AssetPreviewWatermarkView({ lang, price = 1.25, onBack, 
         {/* Stage Header */}
         <div className="flex items-center justify-between px-6 py-4 bg-slate-900/40 border-b border-slate-900/60 text-slate-300 z-10">
           <div>
-            <h3 className="text-sm font-black text-white flex items-center gap-2">
+            <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
               <span>DeFi Dashboard dApp</span>
               <span className="px-1.5 py-0.5 text-[8px] font-bold bg-slate-800 text-slate-400 rounded tracking-wider border border-slate-700">
                 SLIDE {currentSlide}
@@ -161,7 +161,7 @@ export default function AssetPreviewWatermarkView({ lang, price = 1.25, onBack, 
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
                     {currentSlide === 2 ? "Transaction Logs & Smart Contracts" : currentSlide === 3 ? "Wallet Connection & Security Ledger" : "Asset Configuration View"}
                   </h4>
-                  <p className="text-lg font-black text-white mt-1">
+                  <p className="text-lg font-extrabold text-white mt-1">
                     {currentSlide === 2 ? "ERC-721 Token Standard Protocol" : currentSlide === 3 ? "Multi-Sig Wallet Integrations" : "Dynamic UI Kit & Color Tokens"}
                   </p>
                 </div>
@@ -226,7 +226,7 @@ export default function AssetPreviewWatermarkView({ lang, price = 1.25, onBack, 
 
         <button
           onClick={handleBuyNow}
-          className="w-full sm:w-auto px-6 py-3.5 bg-[#0052FF] hover:bg-blue-600 active:scale-98 text-white font-black text-xs rounded-xl shadow-md shadow-[#0052FF]/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
+          className="w-full sm:w-auto px-6 py-3.5 bg-[#0052FF] hover:bg-blue-600 active:scale-98 text-white font-extrabold text-xs rounded-xl shadow-md shadow-[#0052FF]/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
         >
           <ShoppingCart className="w-4 h-4 shrink-0" />
           <span>{isVN ? `Mua ngay ${price} ETH` : `Buy Now ${price} ETH`}</span>

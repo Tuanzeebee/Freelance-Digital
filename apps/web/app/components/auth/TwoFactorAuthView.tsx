@@ -140,7 +140,7 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
         <div className="text-left flex items-start sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2.5">
-              <h1 className="text-2xl sm:text-3xl font-black font-heading text-slate-900 dark:text-white tracking-tight">
+              <h1 className="text-2xl sm:text-3xl font-extrabold font-heading text-slate-900 dark:text-white tracking-tight">
                 {t.title}
               </h1>
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -156,10 +156,10 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
       <div className="bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 p-4 rounded-2xl flex items-center justify-between max-w-3xl mx-auto shadow-[0_2px_12px_rgba(0,0,0,0.01)]">
         {/* Step 1 indicator */}
         <div className="flex items-center gap-2">
-          <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black ${
+          <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-extrabold ${
             step >= 1 ? 'bg-brand-cobalt text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
           }`}>1</span>
-          <span className={`text-[11px] font-black hidden sm:inline ${
+          <span className={`text-[11px] font-extrabold hidden sm:inline ${
             step >= 1 ? 'text-slate-800 dark:text-slate-200' : 'text-slate-400'
           }`}>{t.step1}</span>
         </div>
@@ -172,10 +172,10 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
 
         {/* Step 2 indicator */}
         <div className="flex items-center gap-2">
-          <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black ${
+          <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-extrabold ${
             step >= 2 ? 'bg-brand-cobalt text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
           }`}>2</span>
-          <span className={`text-[11px] font-black hidden sm:inline ${
+          <span className={`text-[11px] font-extrabold hidden sm:inline ${
             step >= 2 ? 'text-slate-800 dark:text-slate-200' : 'text-slate-400'
           }`}>{t.step2}</span>
         </div>
@@ -184,10 +184,10 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
 
         {/* Step 3 indicator */}
         <div className="flex items-center gap-2">
-          <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black ${
+          <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-extrabold ${
             step >= 3 ? 'bg-brand-cobalt text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
           }`}>3</span>
-          <span className={`text-[11px] font-black hidden sm:inline ${
+          <span className={`text-[11px] font-extrabold hidden sm:inline ${
             step >= 3 ? 'text-slate-800 dark:text-slate-200' : 'text-slate-400'
           }`}>{t.step3}</span>
         </div>
@@ -206,7 +206,7 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
             {/* Step 1: Apps Download */}
             <div className="lg:col-span-6 bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800/80 rounded-3xl p-5 sm:p-6 flex flex-col justify-between shadow-[0_2px_12px_rgba(0,0,0,0.01)] text-left">
               <div>
-                <h3 className="text-sm font-black text-slate-900 dark:text-white font-sans flex items-center gap-2">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white font-sans flex items-center gap-2">
                   <span className="w-1.5 h-3 bg-[#0052FF] rounded-full" />
                   {t.stepIntro}
                 </h3>
@@ -224,7 +224,7 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
                       <div className="flex items-center gap-3">
                         {app.logo}
                         <div className="text-left">
-                          <p className="text-xs font-black text-slate-800 dark:text-slate-100 font-sans">{app.name}</p>
+                          <p className="text-xs font-extrabold text-slate-800 dark:text-slate-100 font-sans">{app.name}</p>
                           <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 mt-0.5">{app.platform}</p>
                         </div>
                       </div>
@@ -248,7 +248,7 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
             {/* Step 2: QR Scan */}
             <div className="lg:col-span-6 bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800/80 rounded-3xl p-5 sm:p-6 flex flex-col justify-between shadow-[0_2px_12px_rgba(0,0,0,0.01)] text-center">
               <div>
-                <h3 className="text-sm font-black text-slate-900 dark:text-white font-sans flex items-center justify-center gap-2">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white font-sans flex items-center justify-center gap-2">
                   <span className="w-1.5 h-3 bg-[#0052FF] rounded-full" />
                   {t.stepQr}
                 </h3>
@@ -306,7 +306,7 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
                   </div>
                 </div>
 
-                <button className="text-[11px] font-black text-[#0052FF] dark:text-blue-400 hover:underline mt-4 cursor-pointer block mx-auto">
+                <button className="text-[11px] font-extrabold text-[#0052FF] dark:text-blue-400 hover:underline mt-4 cursor-pointer block mx-auto">
                   {t.cannotScan}
                 </button>
               </div>
@@ -314,7 +314,7 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
               {/* Tiếp tục button */}
               <button 
                 onClick={() => setStep(2)}
-                className="w-full mt-8 py-3 bg-brand-cobalt hover:bg-[#0042D0] text-white font-black rounded-2xl text-xs tracking-wider transition-all shadow-md shadow-[#0052FF]/15 cursor-pointer flex items-center justify-center gap-2"
+                className="w-full mt-8 py-3 bg-brand-cobalt hover:bg-[#0042D0] text-white font-extrabold rounded-2xl text-xs tracking-wider transition-all shadow-md shadow-[#0052FF]/15 cursor-pointer flex items-center justify-center gap-2"
               >
                 <span>{t.continue}</span>
                 <ArrowRight className="w-4 h-4" />
@@ -335,7 +335,7 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
               <KeyRound className="w-6 h-6" />
             </div>
 
-            <h3 className="text-base font-black text-slate-900 dark:text-white font-sans">
+            <h3 className="text-base font-extrabold text-slate-900 dark:text-white font-sans">
               {t.enterCodeTitle}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 font-bold mt-1">
@@ -353,7 +353,7 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
                   value={digit}
                   onChange={(e) => handleInputChange(e.target.value, idx)}
                   onKeyDown={(e) => handleKeyDown(e, idx)}
-                  className="w-11 h-13 text-center text-lg font-black font-heading rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#1C2534] text-slate-900 dark:text-white outline-none focus:border-[#0052FF] focus:bg-white dark:focus:bg-[#121824] transition-all"
+                  className="w-11 h-13 text-center text-lg font-extrabold font-heading rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#1C2534] text-slate-900 dark:text-white outline-none focus:border-[#0052FF] focus:bg-white dark:focus:bg-[#121824] transition-all"
                 />
               ))}
             </div>
@@ -369,13 +369,13 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
             <div className="flex items-center gap-3">
               <button
                 onClick={() => setStep(1)}
-                className="flex-1 py-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-black rounded-xl transition-all cursor-pointer"
+                className="flex-1 py-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-extrabold rounded-xl transition-all cursor-pointer"
               >
                 {t.backBtn}
               </button>
               <button
                 onClick={verifyCode}
-                className="flex-[2] py-3 bg-brand-cobalt hover:bg-[#0042D0] text-white text-xs font-black rounded-xl transition-all shadow-md shadow-[#0052FF]/10 cursor-pointer"
+                className="flex-[2] py-3 bg-brand-cobalt hover:bg-[#0042D0] text-white text-xs font-extrabold rounded-xl transition-all shadow-md shadow-[#0052FF]/10 cursor-pointer"
               >
                 {t.verifyBtn}
               </button>
@@ -395,7 +395,7 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
               <Check className="w-8 h-8 stroke-[3]" />
             </div>
 
-            <h3 className="text-lg font-black text-slate-900 dark:text-white font-sans">
+            <h3 className="text-lg font-extrabold text-slate-900 dark:text-white font-sans">
               {t.successTitle}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 font-bold leading-relaxed mt-2.5">
@@ -407,7 +407,7 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
                 setTotpCode(['', '', '', '', '', '']);
                 setStep(1);
               }}
-              className="w-full mt-8 py-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-black rounded-xl transition-all cursor-pointer"
+              className="w-full mt-8 py-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-extrabold rounded-xl transition-all cursor-pointer"
             >
               Reset Setup
             </button>

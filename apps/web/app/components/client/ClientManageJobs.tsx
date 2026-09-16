@@ -156,7 +156,7 @@ export default function ClientManageJobs({
       {/* Page Header Area */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black font-heading tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+          <h1 className="text-2xl font-extrabold font-heading tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
             <span>{isVN ? 'Quản lý Job đã đăng (Client)' : 'Manage Posted Jobs (Client)'}</span>
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 font-bold mt-1">
@@ -187,7 +187,7 @@ export default function ClientManageJobs({
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`px-4 py-2 rounded-xl text-xs font-black whitespace-nowrap transition-all ${
+              className={`px-4 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all ${
                 activeTab === tab.id 
                   ? 'bg-slate-100 dark:bg-slate-800 text-[#0052FF] dark:text-blue-400' 
                   : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
@@ -245,7 +245,7 @@ export default function ClientManageJobs({
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-black text-slate-950 dark:text-white group-hover:text-[#0052FF] transition-colors leading-snug">
+                    <h3 className="text-sm font-extrabold text-slate-950 dark:text-white group-hover:text-[#0052FF] transition-colors leading-snug">
                       {job.title}
                     </h3>
                     <button
@@ -260,7 +260,7 @@ export default function ClientManageJobs({
                     {job.tags.map((tag) => (
                       <span 
                         key={tag}
-                        className="px-2.5 py-0.5 bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 text-[10px] font-black rounded-md"
+                        className="px-2.5 py-0.5 bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 text-[10px] font-extrabold rounded-md"
                       >
                         {tag}
                       </span>
@@ -282,7 +282,7 @@ export default function ClientManageJobs({
                 {/* Applicants Counter */}
                 <div className="text-left md:text-right">
                   <p className="text-[11px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-wider">{isVN ? 'Ngân sách' : 'Budget'}</p>
-                  <p className="text-xs font-black text-slate-900 dark:text-white mt-0.5">{job.budget}</p>
+                  <p className="text-xs font-extrabold text-slate-900 dark:text-white mt-0.5">{job.budget}</p>
                   <p className="text-[10px] text-[#0052FF] dark:text-blue-400 font-extrabold mt-0.5">
                     {isVN ? `${job.applicants} ứng tuyển` : `${job.applicants} applicants`}
                   </p>
@@ -309,7 +309,7 @@ export default function ClientManageJobs({
         ) : (
           <div className="bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 rounded-2xl p-12 text-center">
             <Briefcase className="w-12 h-12 text-slate-300 dark:text-slate-700 mx-auto mb-3" />
-            <p className="text-sm font-black text-slate-900 dark:text-white">
+            <p className="text-sm font-extrabold text-slate-900 dark:text-white">
               {isVN ? 'Không tìm thấy Job nào' : 'No jobs found'}
             </p>
             <p className="text-xs text-slate-400 mt-1">

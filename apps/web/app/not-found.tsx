@@ -92,7 +92,7 @@ export default function NotFound() {
           className="flex items-center gap-3.5 group transition-all duration-200"
         >
           <LogoSVG className="w-8 h-8 group-hover:scale-105 transition-transform duration-300" />
-          <span className="text-2xl font-black bg-gradient-to-r from-text-primary via-brand-cobalt to-[#0042D0] bg-clip-text text-transparent tracking-tight font-heading">
+          <span className="text-2xl font-extrabold bg-gradient-to-r from-text-primary via-brand-cobalt to-[#0042D0] bg-clip-text text-transparent tracking-tight font-heading">
             FDASmart
           </span>
         </Link>
@@ -165,11 +165,11 @@ export default function NotFound() {
           </div>
 
           {/* Hero Numbers styled cleanly */}
-          <h1 className="text-7xl md:text-9xl font-black text-brand-cobalt dark:text-blue-500 tracking-tighter leading-none font-heading">
+          <h1 className="text-7xl md:text-9xl font-extrabold text-brand-cobalt dark:text-blue-500 tracking-tighter leading-none font-heading">
             404
           </h1>
 
-          <h2 className="text-3xl sm:text-5xl font-black text-text-primary tracking-tight leading-tight font-heading">
+          <h2 className="text-3xl sm:text-5xl font-extrabold text-text-primary tracking-tight leading-tight font-heading">
             {activeContent.title}
           </h2>
 
@@ -246,7 +246,7 @@ export default function NotFound() {
               </div>
 
               {/* Exquisite human copy details */}
-              <h3 className="text-lg font-black text-text-primary tracking-tight font-heading">
+              <h3 className="text-lg font-extrabold text-text-primary tracking-tight font-heading">
                 {activeContent.cardTitle}
               </h3>
               
@@ -255,7 +255,7 @@ export default function NotFound() {
               </p>
 
               {/* Extra visual security lock seal */}
-              <div className="mt-8 flex items-center gap-1.5 text-[10px] font-black uppercase text-emerald-600 dark:text-emerald-400 tracking-wider">
+              <div className="mt-8 flex items-center gap-1.5 text-[10px] font-extrabold uppercase text-emerald-600 dark:text-emerald-400 tracking-wider">
                 <svg className="w-3.5 h-3.5 text-emerald-500" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                   <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" fill="currentColor" fillOpacity="0.1" stroke="currentColor" strokeWidth="2.5" />
                   <path d="M9 11L11 13L15 9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />

@@ -90,10 +90,10 @@ export default function AssetAnalyticsView({ lang, onBack }: AssetAnalyticsViewP
             </button>
           )}
           <div>
-            <span className="text-xs font-black text-indigo-500 uppercase tracking-widest">
+            <span className="text-xs font-extrabold text-indigo-500 uppercase tracking-widest">
               {isVN ? "Phân tích doanh số" : "Seller Metrics"}
             </span>
-            <h1 className="text-2xl md:text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-none mt-1">
+            <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-none mt-1">
               {t.title}
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -104,7 +104,7 @@ export default function AssetAnalyticsView({ lang, onBack }: AssetAnalyticsViewP
 
         {/* Calendar Dropdown Selector */}
         <div className="relative group self-start md:self-auto">
-          <button className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-black text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all cursor-pointer">
+          <button className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-extrabold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all cursor-pointer">
             <Calendar className="w-4 h-4 text-indigo-500 shrink-0" />
             <span>{selectedRange === '30_days' ? t.range30 : selectedRange === '7_days' ? t.range7 : t.range90}</span>
             <ChevronDown className="w-3 h-3 text-slate-400" />
@@ -138,12 +138,12 @@ export default function AssetAnalyticsView({ lang, onBack }: AssetAnalyticsViewP
         
         {/* Card 1: Total Revenue */}
         <div className="bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 md:p-5 shadow-sm hover:shadow-md transition-all">
-          <p className="text-[10px] font-black uppercase text-slate-400 tracking-wider">
+          <p className="text-[10px] font-extrabold uppercase text-slate-400 tracking-wider">
             {t.revenue}
           </p>
           <div className="mt-2.5 flex items-baseline gap-1">
-            <span className="text-xl md:text-2xl font-black text-slate-900 dark:text-white">12.45</span>
-            <span className="text-sm font-black text-slate-900 dark:text-white font-mono">ETH</span>
+            <span className="text-xl md:text-2xl font-extrabold text-slate-900 dark:text-white">12.45</span>
+            <span className="text-sm font-bold text-slate-900 dark:text-white font-mono">ETH</span>
           </div>
           <p className="text-xs text-slate-400 font-mono mt-0.5">≈ $24,850.45</p>
           <div className="mt-3 inline-flex items-center gap-1 bg-emerald-500/10 dark:bg-emerald-500/5 px-2 py-1 rounded-lg text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
@@ -154,11 +154,11 @@ export default function AssetAnalyticsView({ lang, onBack }: AssetAnalyticsViewP
 
         {/* Card 2: Total Sales */}
         <div className="bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 md:p-5 shadow-sm hover:shadow-md transition-all">
-          <p className="text-[10px] font-black uppercase text-slate-400 tracking-wider">
+          <p className="text-[10px] font-extrabold uppercase text-slate-400 tracking-wider">
             {t.sales}
           </p>
           <div className="mt-2.5 flex items-baseline">
-            <span className="text-xl md:text-2xl font-black text-slate-900 dark:text-white">24</span>
+            <span className="text-xl md:text-2xl font-extrabold text-slate-900 dark:text-white">24</span>
           </div>
           <p className="text-xs text-slate-450 font-mono mt-0.5">&nbsp;</p>
           <div className="mt-3 inline-flex items-center gap-1 bg-emerald-500/10 dark:bg-emerald-500/5 px-2 py-1 rounded-lg text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
@@ -169,11 +169,11 @@ export default function AssetAnalyticsView({ lang, onBack }: AssetAnalyticsViewP
 
         {/* Card 3: Total Views */}
         <div className="bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 md:p-5 shadow-sm hover:shadow-md transition-all">
-          <p className="text-[10px] font-black uppercase text-slate-400 tracking-wider">
+          <p className="text-[10px] font-extrabold uppercase text-slate-400 tracking-wider">
             {t.views}
           </p>
           <div className="mt-2.5 flex items-baseline">
-            <span className="text-xl md:text-2xl font-black text-slate-900 dark:text-white">1,284</span>
+            <span className="text-xl md:text-2xl font-extrabold text-slate-900 dark:text-white">1,284</span>
           </div>
           <p className="text-xs text-slate-450 font-mono mt-0.5">&nbsp;</p>
           <div className="mt-3 inline-flex items-center gap-1 bg-emerald-500/10 dark:bg-emerald-500/5 px-2 py-1 rounded-lg text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
@@ -184,11 +184,11 @@ export default function AssetAnalyticsView({ lang, onBack }: AssetAnalyticsViewP
 
         {/* Card 4: Favorites */}
         <div className="bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 md:p-5 shadow-sm hover:shadow-md transition-all">
-          <p className="text-[10px] font-black uppercase text-slate-400 tracking-wider">
+          <p className="text-[10px] font-extrabold uppercase text-slate-400 tracking-wider">
             {t.likes}
           </p>
           <div className="mt-2.5 flex items-baseline">
-            <span className="text-xl md:text-2xl font-black text-slate-900 dark:text-white">312</span>
+            <span className="text-xl md:text-2xl font-extrabold text-slate-900 dark:text-white">312</span>
           </div>
           <p className="text-xs text-slate-450 font-mono mt-0.5">&nbsp;</p>
           <div className="mt-3 inline-flex items-center gap-1 bg-emerald-500/10 dark:bg-emerald-500/5 px-2 py-1 rounded-lg text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
@@ -205,7 +205,7 @@ export default function AssetAnalyticsView({ lang, onBack }: AssetAnalyticsViewP
         {/* Left Card: Doanh thu Chart Line Graph (8 cols) */}
         <div className="lg:col-span-8 bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 rounded-3xl p-5 md:p-6 shadow-sm relative overflow-hidden flex flex-col justify-between">
           <div className="flex items-center justify-between mb-4 border-b border-slate-100 dark:border-slate-800/60 pb-3">
-            <h3 className="text-sm font-black text-slate-800 dark:text-white uppercase tracking-wider">
+            <h3 className="text-sm font-extrabold text-slate-800 dark:text-white uppercase tracking-wider">
               {t.revenueChart}
             </h3>
             
@@ -301,7 +301,7 @@ export default function AssetAnalyticsView({ lang, onBack }: AssetAnalyticsViewP
         {/* Right Card: Phân bố doanh thu Doughnut Chart (4 cols) */}
         <div className="lg:col-span-4 bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-sm flex flex-col justify-between">
           <div>
-            <h3 className="text-sm font-black text-slate-800 dark:text-white uppercase tracking-wider border-b border-slate-100 dark:border-slate-800/60 pb-3">
+            <h3 className="text-sm font-extrabold text-slate-800 dark:text-white uppercase tracking-wider border-b border-slate-100 dark:border-slate-800/60 pb-3">
               {t.distribution}
             </h3>
           </div>
@@ -330,7 +330,7 @@ export default function AssetAnalyticsView({ lang, onBack }: AssetAnalyticsViewP
 
             {/* Inner text inside doughnut circle */}
             <div className="absolute flex flex-col items-center">
-              <span className="text-base font-black text-slate-800 dark:text-white">12.45</span>
+              <span className="text-base font-extrabold text-slate-800 dark:text-white">12.45</span>
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest font-mono">ETH</span>
             </div>
           </div>
@@ -344,7 +344,7 @@ export default function AssetAnalyticsView({ lang, onBack }: AssetAnalyticsViewP
                 <span className="w-2.5 h-2.5 rounded-full bg-[#4F46E5] shrink-0" />
                 <span className="font-bold text-slate-700 dark:text-slate-300">Code</span>
               </div>
-              <span className="font-mono font-extrabold text-slate-500">40%</span>
+              <span className="font-mono font-bold text-slate-500">40%</span>
             </div>
 
             {/* Design category row */}
@@ -353,7 +353,7 @@ export default function AssetAnalyticsView({ lang, onBack }: AssetAnalyticsViewP
                 <span className="w-2.5 h-2.5 rounded-full bg-[#0052FF] shrink-0" />
                 <span className="font-bold text-slate-700 dark:text-slate-300">Design</span>
               </div>
-              <span className="font-mono font-extrabold text-slate-500">25%</span>
+              <span className="font-mono font-bold text-slate-500">25%</span>
             </div>
 
             {/* Music/Audio category row */}
@@ -362,7 +362,7 @@ export default function AssetAnalyticsView({ lang, onBack }: AssetAnalyticsViewP
                 <span className="w-2.5 h-2.5 rounded-full bg-[#10B981] shrink-0" />
                 <span className="font-bold text-slate-700 dark:text-slate-300">Music / Audio</span>
               </div>
-              <span className="font-mono font-extrabold text-slate-500">20%</span>
+              <span className="font-mono font-bold text-slate-500">20%</span>
             </div>
 
             {/* 3D/Video category row */}
@@ -371,7 +371,7 @@ export default function AssetAnalyticsView({ lang, onBack }: AssetAnalyticsViewP
                 <span className="w-2.5 h-2.5 rounded-full bg-[#EC4899] shrink-0" />
                 <span className="font-bold text-slate-700 dark:text-slate-300">3D / Video</span>
               </div>
-              <span className="font-mono font-extrabold text-slate-500">10%</span>
+              <span className="font-mono font-bold text-slate-500">10%</span>
             </div>
 
             {/* Khác category row */}
@@ -380,7 +380,7 @@ export default function AssetAnalyticsView({ lang, onBack }: AssetAnalyticsViewP
                 <span className="w-2.5 h-2.5 rounded-full bg-[#94A3B8] shrink-0" />
                 <span className="font-bold text-slate-700 dark:text-slate-300">{isVN ? "Khác" : "Others"}</span>
               </div>
-              <span className="font-mono font-extrabold text-slate-500">5%</span>
+              <span className="font-mono font-bold text-slate-500">5%</span>
             </div>
 
           </div>
@@ -392,7 +392,7 @@ export default function AssetAnalyticsView({ lang, onBack }: AssetAnalyticsViewP
       {/* Top Performing Asset list bar container */}
       <div className="bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-sm">
         <div className="flex justify-between items-center mb-4 pb-2 border-b border-slate-100 dark:border-slate-800/60">
-          <h3 className="text-sm font-black text-slate-800 dark:text-white uppercase tracking-wider">
+          <h3 className="text-sm font-extrabold text-slate-800 dark:text-white uppercase tracking-wider">
             {t.topPerformance}
           </h3>
           <button className="text-xs font-bold text-indigo-500 hover:underline cursor-pointer">
@@ -408,15 +408,15 @@ export default function AssetAnalyticsView({ lang, onBack }: AssetAnalyticsViewP
               className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-3.5 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-900/40 border border-slate-100 dark:border-slate-850 transition-all gap-4"
             >
               <div className="flex items-center gap-3">
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-black text-xs shrink-0 ${asset.bg}`}>
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-extrabold text-xs shrink-0 ${asset.bg}`}>
                   {asset.type === 'Code' ? <FileCode className="w-5 h-5" /> : asset.type === 'Music' ? <Music className="w-5 h-5" /> : <Palette className="w-5 h-5" />}
                 </div>
                 <div>
-                  <h4 className="text-sm font-black text-slate-800 dark:text-white leading-tight">
+                  <h4 className="text-sm font-extrabold text-slate-800 dark:text-white leading-tight">
                     {asset.title}
                   </h4>
                   <div className="flex items-center gap-2 mt-1">
-                    <span className="text-[9px] font-black tracking-widest uppercase bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 px-2 py-0.5 rounded-md border border-slate-200/50 dark:border-slate-700/50">
+                    <span className="text-[9px] font-extrabold tracking-widest uppercase bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 px-2 py-0.5 rounded-md border border-slate-200/50 dark:border-slate-700/50">
                       {asset.type}
                     </span>
                   </div>
@@ -426,22 +426,22 @@ export default function AssetAnalyticsView({ lang, onBack }: AssetAnalyticsViewP
               {/* Stats column indicators */}
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs w-full sm:w-auto justify-between sm:justify-end">
                 <div className="text-left sm:text-right min-w-[70px]">
-                  <p className="text-[9px] text-slate-400 uppercase font-black tracking-wider leading-none">Doanh thu</p>
-                  <p className="text-xs font-black text-slate-900 dark:text-white font-mono mt-1">{asset.revenue}</p>
+                  <p className="text-[9px] text-slate-400 uppercase font-extrabold tracking-wider leading-none">Doanh thu</p>
+                  <p className="text-xs font-bold text-slate-900 dark:text-white font-mono mt-1">{asset.revenue}</p>
                 </div>
 
                 <div className="text-left sm:text-right min-w-[50px]">
-                  <p className="text-[9px] text-slate-400 uppercase font-black tracking-wider leading-none">{t.salesUnit}</p>
-                  <p className="text-xs font-extrabold text-slate-800 dark:text-slate-300 font-mono mt-1">{asset.sales}</p>
+                  <p className="text-[9px] text-slate-400 uppercase font-extrabold tracking-wider leading-none">{t.salesUnit}</p>
+                  <p className="text-xs font-bold text-slate-800 dark:text-slate-300 font-mono mt-1">{asset.sales}</p>
                 </div>
 
                 <div className="text-left sm:text-right min-w-[50px]">
-                  <p className="text-[9px] text-slate-400 uppercase font-black tracking-wider leading-none">{t.viewsUnit}</p>
+                  <p className="text-[9px] text-slate-400 uppercase font-extrabold tracking-wider leading-none">{t.viewsUnit}</p>
                   <p className="text-xs font-bold text-slate-700 dark:text-slate-400 font-mono mt-1">{asset.views}</p>
                 </div>
 
                 <div className="text-left sm:text-right min-w-[50px]">
-                  <p className="text-[9px] text-slate-400 uppercase font-black tracking-wider leading-none">{t.likesUnit}</p>
+                  <p className="text-[9px] text-slate-400 uppercase font-extrabold tracking-wider leading-none">{t.likesUnit}</p>
                   <p className="text-xs font-bold text-slate-700 dark:text-slate-400 font-mono mt-1">{asset.likes}</p>
                 </div>
               </div>

@@ -59,7 +59,7 @@ export function NFTCertificateUI() {
       className="bg-white/95 border border-[#0A2540]/10 p-5 rounded-2xl shadow-[0_12px_40px_rgba(10,37,64,0.06)] w-full max-w-[310px] relative overflow-hidden backdrop-blur-sm font-sans"
     >
       <div className="absolute top-3 right-3">
-        <div className="flex items-center gap-1 text-[9px] font-extrabold tracking-widest text-[#0052FF] bg-[#0052FF]/10 px-2 py-0.5 rounded uppercase font-mono">
+        <div className="flex items-center gap-1 text-[9px] font-bold tracking-widest text-[#0052FF] bg-[#0052FF]/10 px-2 py-0.5 rounded uppercase font-mono">
           ERC-721 Secure
         </div>
       </div>
@@ -123,7 +123,7 @@ export function AIMatchingUI() {
       {/* Target specs */}
       <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 flex flex-col gap-2.5">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-full bg-[#0052FF]/10 flex items-center justify-center text-[#0052FF] font-black text-xs font-mono">
+          <div className="w-8 h-8 rounded-full bg-[#0052FF]/10 flex items-center justify-center text-[#0052FF] font-bold text-xs font-mono">
             FD
           </div>
           <div className="flex flex-col">
@@ -165,7 +165,7 @@ export function BlockchainVerifiedNodeUI() {
       <div className="absolute top-0 right-0 w-12 h-12 bg-white/5 rounded-full blur-md" />
       <div className="flex items-center gap-2 mb-2">
         <ShieldCheck className="w-4.5 h-4.5 text-[#0052FF] fill-white" />
-        <span className="text-[10px] font-mono tracking-widest text-[#0052FF] font-extrabold uppercase">Audit Node Status</span>
+        <span className="text-[10px] font-mono tracking-widest text-[#0052FF] font-bold uppercase">Audit Node Status</span>
       </div>
       <div className="text-[11px] text-white/80 font-mono tracking-tight flex flex-col gap-1">
         <div className="flex items-center justify-between">

@@ -98,10 +98,10 @@ export default function LoadingPage({
 
         {/* Headline block */}
         <div className="space-y-3">
-          <span className="text-[10px] font-mono font-black uppercase tracking-widest text-[#0052FF] bg-[#0052FF]/8 px-3 py-1 rounded-full">
+          <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-[#0052FF] bg-[#0052FF]/8 px-3 py-1 rounded-full">
             {isVN ? "GIAO DỊCH BẢO MẬT" : "CRYPTOGRAPHIC PROTOCOL SECURED"}
           </span>
-          <h2 className="text-xl sm:text-2xl font-black text-text-primary tracking-tight font-heading">
+          <h2 className="text-xl sm:text-2xl font-extrabold text-text-primary tracking-tight font-heading">
             {isVN ? "Đang xử lý yêu cầu của bạn" : "Processing your secure request"}
           </h2>
           <p className="text-xs text-text-muted font-medium max-w-xs mx-auto">
@@ -132,7 +132,7 @@ export default function LoadingPage({
             <span className="flex items-center gap-1.5 uppercase font-mono tracking-wider text-[10px]">
               <Lock className="w-3 h-3 text-emerald-500" /> Secure Loading State
             </span>
-            <span className="font-mono text-text-primary font-extrabold">{progress}%</span>
+            <span className="font-mono text-text-primary font-bold">{progress}%</span>
           </div>
           <div className="h-2 bg-border-primary rounded-full overflow-hidden p-[2px]">
             <motion.div 

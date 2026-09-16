@@ -91,7 +91,7 @@ export default function AssetDuplicateForkView({ lang, onBack, onForkSuccess }: 
               <div className="absolute inset-0 rounded-full border-4 border-indigo-500 border-t-transparent animate-spin" />
             </div>
             <div>
-              <p className="font-black text-slate-800 dark:text-white">
+              <p className="font-extrabold text-slate-800 dark:text-white">
                 {isVN ? "Đang tiến hành Fork..." : "Forking Asset..."}
               </p>
               <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">
@@ -113,7 +113,7 @@ export default function AssetDuplicateForkView({ lang, onBack, onForkSuccess }: 
               <CheckCircle className="w-10 h-10" />
             </div>
             <div>
-              <p className="font-black text-slate-800 dark:text-white text-lg">
+              <p className="font-extrabold text-slate-800 dark:text-white text-lg">
                 {isVN ? "Fork thành công!" : "Asset Forked successfully!"}
               </p>
               <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">
@@ -138,10 +138,10 @@ export default function AssetDuplicateForkView({ lang, onBack, onForkSuccess }: 
           </button>
         )}
         <div>
-          <span className="text-xs font-black text-indigo-500 uppercase tracking-widest">
+          <span className="text-xs font-extrabold text-indigo-500 uppercase tracking-widest">
             {isVN ? "Nhân bản tài sản" : "Developer Mode"}
           </span>
-          <h1 className="text-2xl md:text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-none mt-1">
+          <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-none mt-1">
             {isVN ? "Duplicate / Fork Asset (v2 của project)" : "Duplicate / Fork Asset (v2)"}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -159,7 +159,7 @@ export default function AssetDuplicateForkView({ lang, onBack, onForkSuccess }: 
         {/* Left Column (40% width): Parent Asset Details */}
         <div className="lg:col-span-5 space-y-4">
           <div className="bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-sm space-y-4">
-            <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 dark:border-slate-800/60 pb-3">
+            <h3 className="text-xs font-extrabold text-slate-400 uppercase tracking-widest border-b border-slate-100 dark:border-slate-800/60 pb-3">
               {isVN ? "Thông tin asset gốc" : "Original Parent Asset"}
             </h3>
 
@@ -177,10 +177,10 @@ export default function AssetDuplicateForkView({ lang, onBack, onForkSuccess }: 
             {/* Asset Details */}
             <div className="space-y-3 pt-1">
               <div className="flex items-center justify-between">
-                <h4 className="text-base font-black text-slate-800 dark:text-white">
+                <h4 className="text-base font-extrabold text-slate-800 dark:text-white">
                   DeFi Dashboard dApp
                 </h4>
-                <span className="px-2 py-0.5 text-[9px] font-black tracking-wider uppercase bg-indigo-500/10 text-indigo-500 rounded border border-indigo-500/15">
+                <span className="px-2 py-0.5 text-[9px] font-extrabold tracking-wider uppercase bg-indigo-500/10 text-indigo-500 rounded border border-indigo-500/15">
                   Code
                 </span>
               </div>
@@ -237,7 +237,7 @@ export default function AssetDuplicateForkView({ lang, onBack, onForkSuccess }: 
 
         {/* Right Column (60% width): Fork Setup Form */}
         <div className="lg:col-span-7 bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 rounded-3xl p-5 md:p-6 shadow-sm">
-          <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 dark:border-slate-800/60 pb-3 mb-5">
+          <h3 className="text-xs font-extrabold text-slate-400 uppercase tracking-widest border-b border-slate-100 dark:border-slate-800/60 pb-3 mb-5">
             {isVN ? "Thông tin asset mới" : "New Fork Configuration"}
           </h3>
 
@@ -245,7 +245,7 @@ export default function AssetDuplicateForkView({ lang, onBack, onForkSuccess }: 
             
             {/* New Title Field */}
             <div className="space-y-1.5 text-left">
-              <label className="text-xs font-black text-slate-700 dark:text-slate-300">
+              <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300">
                 {isVN ? "Tên asset mới" : "New Asset Title"} <span className="text-rose-500">*</span>
               </label>
               <input 
@@ -260,7 +260,7 @@ export default function AssetDuplicateForkView({ lang, onBack, onForkSuccess }: 
             {/* Description Area */}
             <div className="space-y-1.5 text-left">
               <div className="flex justify-between items-center">
-                <label className="text-xs font-black text-slate-700 dark:text-slate-300">
+                <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300">
                   {isVN ? "Mô tả" : "Description"}
                 </label>
                 <span className="text-[10px] text-slate-400 font-mono font-bold">
@@ -277,7 +277,7 @@ export default function AssetDuplicateForkView({ lang, onBack, onForkSuccess }: 
 
             {/* Category Select Dropdown */}
             <div className="space-y-1.5 text-left">
-              <label className="text-xs font-black text-slate-700 dark:text-slate-300">
+              <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300">
                 {isVN ? "Danh mục" : "Category"}
               </label>
               <select 
@@ -294,7 +294,7 @@ export default function AssetDuplicateForkView({ lang, onBack, onForkSuccess }: 
 
             {/* Tags flow layout */}
             <div className="space-y-1.5 text-left">
-              <label className="text-xs font-black text-slate-700 dark:text-slate-300 block">
+              <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 block">
                 Tags
               </label>
               <div className="flex flex-wrap items-center gap-1.5 p-2 bg-[#F8FAFC] dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 rounded-2xl">
@@ -302,7 +302,7 @@ export default function AssetDuplicateForkView({ lang, onBack, onForkSuccess }: 
                 {tags.map((tag, idx) => (
                   <span 
                     key={idx}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/40 rounded-xl"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/40 rounded-xl"
                   >
                     <span>{tag}</span>
                     <button 
@@ -335,7 +335,7 @@ export default function AssetDuplicateForkView({ lang, onBack, onForkSuccess }: 
                 ) : (
                   <button 
                     onClick={() => setShowTagInput(true)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-black text-slate-500 hover:text-indigo-500 transition-colors border border-dashed border-slate-300 dark:border-slate-700 rounded-xl cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-extrabold text-slate-500 hover:text-indigo-500 transition-colors border border-dashed border-slate-300 dark:border-slate-700 rounded-xl cursor-pointer"
                   >
                     <Plus className="w-3 h-3" />
                     <span>{isVN ? "Thêm tag" : "Add Tag"}</span>
@@ -348,7 +348,7 @@ export default function AssetDuplicateForkView({ lang, onBack, onForkSuccess }: 
             {/* Private Mode Toggle */}
             <div className="flex items-center justify-between p-3 bg-[#F8FAFC] dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 rounded-2xl mt-2 text-left">
               <div>
-                <span className="text-xs font-black text-slate-700 dark:text-slate-300 block">
+                <span className="text-xs font-extrabold text-slate-700 dark:text-slate-300 block">
                   {isVN ? "Tạo phiên bản riêng tư (chỉ mình bạn)" : "Create Private Fork Option"}
                 </span>
                 <span className="text-[10px] text-slate-400 block mt-0.5 font-bold">
@@ -372,14 +372,14 @@ export default function AssetDuplicateForkView({ lang, onBack, onForkSuccess }: 
             {onBack && (
               <button 
                 onClick={onBack}
-                className="px-5 py-2.5 bg-white dark:bg-[#1C2534] hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-black rounded-xl text-slate-750 dark:text-slate-250 transition-all cursor-pointer"
+                className="px-5 py-2.5 bg-white dark:bg-[#1C2534] hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-extrabold rounded-xl text-slate-750 dark:text-slate-250 transition-all cursor-pointer"
               >
                 {isVN ? "Hủy" : "Cancel"}
               </button>
             )}
             <button 
               onClick={triggerFork}
-              className="px-5 py-2.5 bg-[#0052FF] hover:bg-blue-600 active:scale-98 text-white font-black text-xs rounded-xl shadow-md shadow-[#0052FF]/10 transition-all cursor-pointer"
+              className="px-5 py-2.5 bg-[#0052FF] hover:bg-blue-600 active:scale-98 text-white font-extrabold text-xs rounded-xl shadow-md shadow-[#0052FF]/10 transition-all cursor-pointer"
             >
               {isVN ? "Tạo bản mới" : "Create Fork Version"}
             </button>

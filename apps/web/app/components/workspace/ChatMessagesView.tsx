@@ -243,14 +243,14 @@ export default function ChatMessagesView({ lang = 'VN' }: ChatMessagesViewProps)
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="text-left">
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
             {t.title}
           </h1>
         </div>
 
         {/* Filter tabs */}
         <div className="flex items-center gap-2 bg-white dark:bg-[#121824] p-1 rounded-xl border border-slate-200 dark:border-slate-800 self-start sm:self-auto shadow-sm">
-          <button className="px-3.5 py-1.5 rounded-lg text-xs font-black bg-[#0052FF] text-white shadow-sm cursor-pointer">
+          <button className="px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-[#0052FF] text-white shadow-sm cursor-pointer">
             {t.inbox}
           </button>
           <button className="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 cursor-pointer">
@@ -305,7 +305,7 @@ export default function ChatMessagesView({ lang = 'VN' }: ChatMessagesViewProps)
                 
                 <div className="flex-1 min-w-0 text-left">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-black text-slate-800 dark:text-slate-100 truncate font-sans">{contact.name}</h3>
+                    <h3 className="text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate font-sans">{contact.name}</h3>
                     <span className="text-[9px] font-bold text-slate-400 dark:text-slate-500 shrink-0">{contact.time}</span>
                   </div>
                   <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 truncate mt-1 leading-normal">
@@ -314,7 +314,7 @@ export default function ChatMessagesView({ lang = 'VN' }: ChatMessagesViewProps)
                 </div>
 
                 {contact.unread && (
-                  <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-[#0052FF] text-white shrink-0 mt-1 font-mono">
+                  <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-[#0052FF] text-white shrink-0 mt-1 font-mono">
                     {contact.unread}
                   </span>
                 )}
@@ -338,7 +338,7 @@ export default function ChatMessagesView({ lang = 'VN' }: ChatMessagesViewProps)
                 <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white dark:border-[#121824]" />
               </div>
               <div className="text-left">
-                <h3 className="text-sm font-black text-slate-800 dark:text-slate-100 font-sans">Trần Quang Huy</h3>
+                <h3 className="text-sm font-extrabold text-slate-800 dark:text-slate-100 font-sans">Trần Quang Huy</h3>
                 <span className="text-[10px] font-bold text-emerald-500">{t.online}</span>
               </div>
             </div>
@@ -367,7 +367,7 @@ export default function ChatMessagesView({ lang = 'VN' }: ChatMessagesViewProps)
                   <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
                     {t.linkedProject}
                   </span>
-                  <span className={`text-[9px] font-black px-1.5 py-0.5 rounded-md uppercase tracking-wider ${
+                  <span className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-md uppercase tracking-wider ${
                     (projects.find(p => p.id === selectedProjectId) || projects[0]).role === 'client' 
                       ? 'bg-blue-500/15 text-[#0052FF] dark:text-blue-400' 
                       : 'bg-purple-500/15 text-purple-600 dark:text-purple-400'
@@ -377,7 +377,7 @@ export default function ChatMessagesView({ lang = 'VN' }: ChatMessagesViewProps)
                 </div>
                 
                 <div className="flex items-center gap-1.5 mt-0.5">
-                  <h4 className="text-xs font-black text-slate-800 dark:text-slate-200 truncate max-w-[180px] sm:max-w-xs md:max-w-md">
+                  <h4 className="text-xs font-extrabold text-slate-800 dark:text-slate-200 truncate max-w-[180px] sm:max-w-xs md:max-w-md">
                     {(projects.find(p => p.id === selectedProjectId) || projects[0]).title}
                   </h4>
                 </div>
@@ -387,7 +387,7 @@ export default function ChatMessagesView({ lang = 'VN' }: ChatMessagesViewProps)
             <div className="flex items-center gap-2">
               <div className="text-right hidden sm:block mr-2">
                 <span className="text-[9px] font-bold text-slate-400 block leading-none mb-0.5">{t.budget}</span>
-                <span className="text-xs font-black text-slate-800 dark:text-slate-100">{(projects.find(p => p.id === selectedProjectId) || projects[0]).budget}</span>
+                <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">{(projects.find(p => p.id === selectedProjectId) || projects[0]).budget}</span>
               </div>
               <span className={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${(projects.find(p => p.id === selectedProjectId) || projects[0]).statusColor}`}>
                 {(projects.find(p => p.id === selectedProjectId) || projects[0]).status}
@@ -435,7 +435,7 @@ export default function ChatMessagesView({ lang = 'VN' }: ChatMessagesViewProps)
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <span className="text-xs font-black text-slate-800 dark:text-slate-100 line-clamp-1">
+                          <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100 line-clamp-1">
                             {proj.title}
                           </span>
                           <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
@@ -507,7 +507,7 @@ export default function ChatMessagesView({ lang = 'VN' }: ChatMessagesViewProps)
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                             />
                             <div className="absolute inset-0 bg-black/5 group-hover:bg-black/0 transition-colors" />
-                            <div className="absolute top-1.5 right-1.5 bg-black/60 backdrop-blur-md rounded px-1 py-0.5 text-[7px] font-black text-white flex items-center gap-0.5 uppercase tracking-wider">
+                            <div className="absolute top-1.5 right-1.5 bg-black/60 backdrop-blur-md rounded px-1 py-0.5 text-[7px] font-extrabold text-white flex items-center gap-0.5 uppercase tracking-wider">
                               <Link className="w-2 h-2 text-blue-400" />
                               <span>Preview</span>
                             </div>
@@ -520,7 +520,7 @@ export default function ChatMessagesView({ lang = 'VN' }: ChatMessagesViewProps)
                               <span>{preview.domain}</span>
                             </div>
                             
-                            <h4 className="text-[11px] font-black text-slate-800 dark:text-slate-100 mt-1 line-clamp-1 group-hover:text-[#0052FF] dark:group-hover:text-blue-400 transition-colors leading-snug">
+                            <h4 className="text-[11px] font-extrabold text-slate-800 dark:text-slate-100 mt-1 line-clamp-1 group-hover:text-[#0052FF] dark:group-hover:text-blue-400 transition-colors leading-snug">
                               {preview.title}
                             </h4>
                             
@@ -534,7 +534,7 @@ export default function ChatMessagesView({ lang = 'VN' }: ChatMessagesViewProps)
                                 <span className="text-slate-400">
                                   {lang === 'VN' ? "Ngân sách:" : "Budget:"} <strong className="text-slate-700 dark:text-slate-200">{preview.budget}</strong>
                                 </span>
-                                <span className="text-[#0052FF] dark:text-blue-400 flex items-center gap-0.5 font-black text-[8.5px] uppercase tracking-wider group-hover:underline">
+                                <span className="text-[#0052FF] dark:text-blue-400 flex items-center gap-0.5 font-extrabold text-[8.5px] uppercase tracking-wider group-hover:underline">
                                   <span>{lang === 'VN' ? "Xem dự án" : "View Project"}</span>
                                   <ExternalLink className="w-2 h-2" />
                                 </span>

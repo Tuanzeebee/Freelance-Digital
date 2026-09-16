@@ -40,7 +40,7 @@ export default function VerifyNFTOwnershipView({ lang, onBack }: VerifyNFTOwners
           <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
             {isVN ? "Xác minh Tài sản" : "Asset On-chain Validator"}
           </span>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white leading-tight font-heading mt-0.5">
+          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white leading-tight font-heading mt-0.5">
             {isVN ? "Verify NFT Ownership" : "Verify NFT Ownership"}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -82,24 +82,24 @@ export default function VerifyNFTOwnershipView({ lang, onBack }: VerifyNFTOwners
               {/* Central NFT Emblem */}
               <div className="absolute z-10 flex flex-col items-center justify-center space-y-1">
                 <div className="w-14 h-14 rounded-full bg-indigo-600/10 flex items-center justify-center border border-indigo-500/20 shadow-inner group-hover:scale-110 transition-transform duration-300">
-                  <span className="text-xl font-black tracking-widest text-indigo-600 dark:text-indigo-400 font-mono">NFT</span>
+                  <span className="text-xl font-bold tracking-widest text-indigo-600 dark:text-indigo-400 font-mono">NFT</span>
                 </div>
-                <span className="text-[9px] font-black tracking-widest text-slate-400 uppercase mt-2">Verified Secure</span>
+                <span className="text-[9px] font-extrabold tracking-widest text-slate-400 uppercase mt-2">Verified Secure</span>
               </div>
             </div>
 
             {/* Title & metadata */}
             <div className="space-y-2 w-full">
-              <h3 className="text-lg font-black text-slate-800 dark:text-white">
+              <h3 className="text-lg font-extrabold text-slate-800 dark:text-white">
                 DeFi Dashboard dApp
               </h3>
               <p className="text-xs text-slate-400 font-mono">ID: #PROVA-2025-000123</p>
               
               <div className="flex gap-1.5 justify-center">
-                <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/40">
+                <span className="px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/40">
                   Code
                 </span>
-                <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/40">
+                <span className="px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/40">
                   Web3 / DeFi
                 </span>
               </div>
@@ -111,7 +111,7 @@ export default function VerifyNFTOwnershipView({ lang, onBack }: VerifyNFTOwners
               {/* Owner Address */}
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">
+                  <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">
                     {isVN ? "Chủ sở hữu (Owner)" : "Current Owner"}
                   </span>
                   <span className="text-xs font-mono font-bold text-slate-700 dark:text-slate-350">
@@ -129,7 +129,7 @@ export default function VerifyNFTOwnershipView({ lang, onBack }: VerifyNFTOwners
               {/* Creator Address */}
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">
+                  <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">
                     {isVN ? "Tác giả (Creator)" : "Original Creator"}
                   </span>
                   <span className="text-xs font-mono font-bold text-slate-700 dark:text-slate-350">
@@ -199,7 +199,7 @@ export default function VerifyNFTOwnershipView({ lang, onBack }: VerifyNFTOwners
                 </div>
                 <div>
                   <span className="text-[10px] font-bold text-slate-400 block uppercase">Token ID</span>
-                  <span className="text-xs font-mono font-black text-slate-800 dark:text-slate-100 mt-0.5 block">
+                  <span className="text-xs font-mono font-bold text-slate-800 dark:text-slate-100 mt-0.5 block">
                     12345
                   </span>
                 </div>
@@ -212,7 +212,7 @@ export default function VerifyNFTOwnershipView({ lang, onBack }: VerifyNFTOwners
                 </div>
                 <div>
                   <span className="text-[10px] font-bold text-slate-400 block uppercase">Token Standard</span>
-                  <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100 mt-0.5 block font-mono">
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-100 mt-0.5 block font-mono">
                     ERC-721
                   </span>
                 </div>
@@ -259,7 +259,7 @@ export default function VerifyNFTOwnershipView({ lang, onBack }: VerifyNFTOwners
               <Check className="w-3.5 h-3.5 stroke-[4]" />
             </div>
             <div className="space-y-0.5">
-              <h4 className="text-xs font-black text-emerald-800 dark:text-emerald-400">
+              <h4 className="text-xs font-extrabold text-emerald-800 dark:text-emerald-400">
                 {isVN ? "Xác minh thành công" : "Verification Successful"}
               </h4>
               <p className="text-xs text-slate-600 dark:text-slate-400 leading-normal">

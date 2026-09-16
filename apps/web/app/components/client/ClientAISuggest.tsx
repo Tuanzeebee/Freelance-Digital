@@ -32,7 +32,7 @@ export default function ClientAISuggest({
       <div className="flex items-center justify-between">
         <button 
           onClick={onBack}
-          className="flex items-center gap-2 text-xs font-black text-slate-600 dark:text-slate-300 hover:text-[#0052FF]"
+          className="flex items-center gap-2 text-xs font-extrabold text-slate-600 dark:text-slate-300 hover:text-[#0052FF]"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>{isVN ? "AI Suggest giá cho Job (Client)" : "AI Job Pricing Suggester"}</span>
@@ -60,10 +60,10 @@ export default function ClientAISuggest({
 
           {/* Step 2 */}
           <div className="flex flex-col items-center z-10">
-            <div className="w-8 h-8 rounded-full bg-[#0052FF] text-white flex items-center justify-center text-xs font-black ring-4 ring-blue-50 dark:ring-blue-950/50">
+            <div className="w-8 h-8 rounded-full bg-[#0052FF] text-white flex items-center justify-center text-xs font-extrabold ring-4 ring-blue-50 dark:ring-blue-950/50">
               2
             </div>
-            <span className="text-[10px] font-black text-[#0052FF] dark:text-blue-400 mt-1">{isVN ? "AI Suggest giá" : "AI Price Suggest"}</span>
+            <span className="text-[10px] font-extrabold text-[#0052FF] dark:text-blue-400 mt-1">{isVN ? "AI Suggest giá" : "AI Price Suggest"}</span>
           </div>
 
           {/* Step 3 */}
@@ -88,8 +88,8 @@ export default function ClientAISuggest({
                 <Briefcase className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-xs font-black text-slate-400 uppercase tracking-wider">{isVN ? "Tóm tắt Job" : "Job Summary"}</h3>
-                <h2 className="text-lg font-black text-slate-900 dark:text-white font-heading mt-0.5">{jobTitle}</h2>
+                <h3 className="text-xs font-extrabold text-slate-400 uppercase tracking-wider">{isVN ? "Tóm tắt Job" : "Job Summary"}</h3>
+                <h2 className="text-lg font-extrabold text-slate-900 dark:text-white font-heading mt-0.5">{jobTitle}</h2>
               </div>
             </div>
 
@@ -103,29 +103,29 @@ export default function ClientAISuggest({
             <div className="grid grid-cols-2 gap-4 text-xs">
               <div className="bg-slate-50 dark:bg-slate-900/30 p-3 rounded-xl border border-slate-100 dark:border-slate-800/40">
                 <span className="text-slate-400 font-bold block">{isVN ? "Danh mục" : "Category"}</span>
-                <span className="font-black text-slate-900 dark:text-white mt-1 block">Web Design</span>
+                <span className="font-extrabold text-slate-900 dark:text-white mt-1 block">Web Design</span>
               </div>
               <div className="bg-slate-50 dark:bg-slate-900/30 p-3 rounded-xl border border-slate-100 dark:border-slate-800/40">
                 <span className="text-slate-400 font-bold block">{isVN ? "Độ phức tạp" : "Complexity"}</span>
-                <span className="font-black text-slate-900 dark:text-white mt-1 block">{isVN ? "Trung bình" : "Medium"}</span>
+                <span className="font-extrabold text-slate-900 dark:text-white mt-1 block">{isVN ? "Trung bình" : "Medium"}</span>
               </div>
               <div className="bg-slate-50 dark:bg-slate-900/30 p-3 rounded-xl border border-slate-100 dark:border-slate-800/40">
                 <span className="text-slate-400 font-bold block">{isVN ? "Thời gian dự kiến" : "Estimated Duration"}</span>
-                <span className="font-black text-slate-900 dark:text-white mt-1 block">{isVN ? "5 – 7 ngày" : "5 – 7 days"}</span>
+                <span className="font-extrabold text-slate-900 dark:text-white mt-1 block">{isVN ? "5 – 7 ngày" : "5 – 7 days"}</span>
               </div>
               <div className="bg-slate-50 dark:bg-slate-900/30 p-3 rounded-xl border border-slate-100 dark:border-slate-800/40">
                 <span className="text-slate-400 font-bold block">{isVN ? "Nguồn dữ liệu" : "Data Pool"}</span>
-                <span className="font-black text-emerald-500 mt-1 block">1,248 Jobs Analyzed</span>
+                <span className="font-extrabold text-emerald-500 mt-1 block">1,248 Jobs Analyzed</span>
               </div>
             </div>
 
             <div className="space-y-2">
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">{isVN ? "Kỹ năng yêu cầu" : "Required Skills"}</span>
+              <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">{isVN ? "Kỹ năng yêu cầu" : "Required Skills"}</span>
               <div className="flex flex-wrap gap-1.5">
                 {['UI/UX Design', 'Figma', 'Web Design', 'Responsive Design'].map((skill) => (
                   <span 
                     key={skill}
-                    className="px-2.5 py-1 bg-blue-50 dark:bg-blue-900/20 text-[#0052FF] dark:text-blue-400 text-[10px] font-black rounded-lg border border-blue-100/30 dark:border-blue-900/10"
+                    className="px-2.5 py-1 bg-blue-50 dark:bg-blue-900/20 text-[#0052FF] dark:text-blue-400 text-[10px] font-extrabold rounded-lg border border-blue-100/30 dark:border-blue-900/10"
                   >
                     {skill}
                   </span>
@@ -136,7 +136,7 @@ export default function ClientAISuggest({
 
           <button 
             onClick={onBack}
-            className="w-full py-3 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-black text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all mt-6"
+            className="w-full py-3 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-extrabold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all mt-6"
           >
             {isVN ? "Chỉnh sửa thông tin" : "Edit details"}
           </button>
@@ -151,7 +151,7 @@ export default function ClientAISuggest({
                 <Sparkles className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-black text-slate-950 dark:text-white font-heading">{isVN ? "AI Suggest giá" : "AI Price Suggestion"}</h3>
+                <h3 className="text-sm font-extrabold text-slate-950 dark:text-white font-heading">{isVN ? "AI Suggest giá" : "AI Price Suggestion"}</h3>
                 <p className="text-[10px] text-slate-400 dark:text-slate-500 font-bold mt-0.5">
                   {isVN ? "Dựa trên phân tích 1,248 job tương tự" : "Based on 1,248 similar platform jobs"}
                 </p>
@@ -165,7 +165,7 @@ export default function ClientAISuggest({
               <span className="text-[10px] text-slate-400 dark:text-slate-500 font-extrabold uppercase tracking-wider block">
                 {isVN ? "Khoảng giá tối ưu gợi ý" : "Suggested Optimal Range"}
               </span>
-              <p className="text-2xl font-black text-slate-900 dark:text-white font-heading tracking-tight mt-1">
+              <p className="text-2xl font-extrabold text-slate-900 dark:text-white font-heading tracking-tight mt-1">
                 2,200 – 2,800 <span className="text-xs text-slate-500 font-extrabold uppercase">USDC</span>
               </p>
             </div>
@@ -175,9 +175,9 @@ export default function ClientAISuggest({
                 <span className="text-[10px] text-slate-400 dark:text-slate-500 font-extrabold uppercase tracking-wider block">
                   {isVN ? "Giá đề xuất tối ưu" : "Optimal Suggested Rate"}
                 </span>
-                <p className="text-2xl font-black text-[#0052FF] dark:text-blue-400 font-heading tracking-tight mt-0.5 flex items-baseline gap-1">
+                <p className="text-2xl font-extrabold text-[#0052FF] dark:text-blue-400 font-heading tracking-tight mt-0.5 flex items-baseline gap-1">
                   2,500 <span className="text-xs uppercase font-extrabold">USDC</span>
-                  <span className="px-2 py-0.5 bg-emerald-100 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 text-[9px] font-black rounded-md ml-1 inline-block align-middle">
+                  <span className="px-2 py-0.5 bg-emerald-100 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 text-[9px] font-extrabold rounded-md ml-1 inline-block align-middle">
                     {isVN ? "Khuyến nghị" : "Recommended"}
                   </span>
                 </p>
@@ -197,7 +197,7 @@ export default function ClientAISuggest({
 
           {/* Breakdown List exactly like Mockup */}
           <div className="space-y-3.5">
-            <h4 className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest">
+            <h4 className="text-[10px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-widest">
               {isVN ? "Phân tích chi tiết" : "Detailed Breakdown Analysis"}
             </h4>
 
@@ -240,7 +240,7 @@ export default function ClientAISuggest({
       <div className="flex items-center justify-between max-w-5xl mx-auto pt-4 border-t border-slate-200/50 dark:border-slate-800/50">
         <button 
           onClick={onBack}
-          className="px-6 py-3 bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-black text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-all"
+          className="px-6 py-3 bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-extrabold text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-all"
         >
           {isVN ? "Quay lại" : "Back"}
         </button>

@@ -62,7 +62,7 @@ export default function AssetDetailsView({ lang, asset, onBack, onPurchaseSucces
       
       {/* BREADCRUMB HEADER (Matches exactly Bottom Left screen breadcrumbs) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/60 dark:border-slate-800/60 pb-5">
-        <div className="flex items-center gap-2 text-xs font-black">
+        <div className="flex items-center gap-2 text-xs font-extrabold">
           <button 
             type="button" 
             onClick={onBack}
@@ -78,7 +78,7 @@ export default function AssetDetailsView({ lang, asset, onBack, onPurchaseSucces
         </div>
 
         {/* Share Action */}
-        <button className="px-3.5 py-1.5 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800 rounded-xl text-xs font-black inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-400 hover:text-blue-600 transition-colors cursor-pointer">
+        <button className="px-3.5 py-1.5 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-400 hover:text-blue-600 transition-colors cursor-pointer">
           <Share2 className="w-3.5 h-3.5" />
           <span>{isVN ? 'Chia sẻ' : 'Share'}</span>
         </button>
@@ -100,7 +100,7 @@ export default function AssetDetailsView({ lang, asset, onBack, onPurchaseSucces
             <div className="flex items-center justify-between z-10 border-b border-white/5 pb-3">
               <div className="flex items-center gap-3">
                 <div className="w-6 h-6 rounded-lg bg-blue-600 flex items-center justify-center text-white"><Cpu className="w-4 h-4" /></div>
-                <span className="text-xs font-black font-heading text-white tracking-wider uppercase">DeFi Smart dApp</span>
+                <span className="text-xs font-extrabold font-heading text-white tracking-wider uppercase">DeFi Smart dApp</span>
               </div>
               <div className="flex items-center gap-1.5 text-[9px] font-mono text-slate-400 bg-white/5 px-2.5 py-1 rounded-full">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -126,17 +126,17 @@ export default function AssetDetailsView({ lang, asset, onBack, onPurchaseSucces
                 <div className="grid grid-cols-3 gap-3">
                   <div className="p-3 rounded-xl bg-white/5 border border-white/5">
                     <p className="text-[8px] font-bold text-slate-400 uppercase">Total Portfolio</p>
-                    <p className="text-xs font-black text-white mt-1">$124,580</p>
+                    <p className="text-xs font-extrabold text-white mt-1">$124,580</p>
                     <p className="text-[7px] text-emerald-400 mt-0.5 font-bold">▲ +12.4%</p>
                   </div>
                   <div className="p-3 rounded-xl bg-white/5 border border-white/5">
                     <p className="text-[8px] font-bold text-slate-400 uppercase">Staking Yield</p>
-                    <p className="text-xs font-black text-cyan-400 mt-1">4.25 ETH</p>
+                    <p className="text-xs font-extrabold text-cyan-400 mt-1">4.25 ETH</p>
                     <p className="text-[7px] text-slate-400 mt-0.5">APR: 18.2%</p>
                   </div>
                   <div className="p-3 rounded-xl bg-white/5 border border-white/5">
                     <p className="text-[8px] font-bold text-slate-400 uppercase">Network Fee</p>
-                    <p className="text-xs font-black text-rose-400 mt-1">0.001 ETH</p>
+                    <p className="text-xs font-extrabold text-rose-400 mt-1">0.001 ETH</p>
                     <p className="text-[7px] text-slate-400 mt-0.5">Gas: 15 Gwei</p>
                   </div>
                 </div>
@@ -201,7 +201,7 @@ export default function AssetDetailsView({ lang, asset, onBack, onPurchaseSucces
             
             {/* The final "+6" Thumbnail box as shown in mockup */}
             <div className="aspect-[4/3] rounded-xl border border-slate-200/40 dark:border-slate-800 bg-slate-900/80 flex items-center justify-center relative select-none">
-              <span className="text-xs font-black text-white">+6</span>
+              <span className="text-xs font-extrabold text-white">+6</span>
             </div>
           </div>
 
@@ -212,7 +212,7 @@ export default function AssetDetailsView({ lang, asset, onBack, onPurchaseSucces
                 <ShieldCheck className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider leading-none">
+                <h3 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider leading-none">
                   NFT Ownership
                 </h3>
                 <p className="text-[10px] font-bold text-slate-400 mt-1">
@@ -226,26 +226,26 @@ export default function AssetDetailsView({ lang, asset, onBack, onPurchaseSucces
               <div>
                 <p className="text-[10px] font-bold text-slate-400">{isVN ? 'Token ID' : 'Token ID'}</p>
                 <div className="flex items-center gap-1 mt-1">
-                  <span className="text-xs font-black text-slate-800 dark:text-slate-200 font-mono">#PROVA-000123</span>
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200 font-mono">#PROVA-000123</span>
                   <button type="button" onClick={copyTokenId} className="text-slate-400 hover:text-blue-600">
                     <Copy className="w-3 h-3" />
                   </button>
                 </div>
-                {copiedToken && <span className="text-[8px] font-black text-emerald-500">Copied!</span>}
+                {copiedToken && <span className="text-[8px] font-extrabold text-emerald-500">Copied!</span>}
               </div>
               <div>
                 <p className="text-[10px] font-bold text-slate-400">{isVN ? 'Blockchain' : 'Blockchain'}</p>
-                <p className="text-xs font-black text-slate-800 dark:text-slate-200 mt-1 flex items-center gap-1 font-mono">
+                <p className="text-xs font-bold text-slate-800 dark:text-slate-200 mt-1 flex items-center gap-1 font-mono">
                   Ethereum
                 </p>
               </div>
               <div>
                 <p className="text-[10px] font-bold text-slate-400">{isVN ? 'Chuẩn' : 'Token Standard'}</p>
-                <p className="text-xs font-black text-slate-800 dark:text-slate-200 mt-1 font-mono">ERC-721</p>
+                <p className="text-xs font-bold text-slate-800 dark:text-slate-200 mt-1 font-mono">ERC-721</p>
               </div>
               <div>
                 <p className="text-[10px] font-bold text-slate-400">{isVN ? 'Owner' : 'Owner Address'}</p>
-                <p className="text-xs font-black text-slate-800 dark:text-slate-200 mt-1 font-mono truncate max-w-[80px]">
+                <p className="text-xs font-bold text-slate-800 dark:text-slate-200 mt-1 font-mono truncate max-w-[80px]">
                   {asset.authorAddress}
                 </p>
               </div>
@@ -265,7 +265,7 @@ export default function AssetDetailsView({ lang, asset, onBack, onPurchaseSucces
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`px-3.5 py-1.5 rounded-lg text-[11px] font-black whitespace-nowrap cursor-pointer transition-colors ${
+                  className={`px-3.5 py-1.5 rounded-lg text-[11px] font-extrabold whitespace-nowrap cursor-pointer transition-colors ${
                     activeTab === tab.id 
                       ? 'bg-blue-50 dark:bg-blue-950/20 text-blue-600 dark:text-blue-400' 
                       : 'text-slate-400 hover:text-slate-700'
@@ -284,7 +284,7 @@ export default function AssetDetailsView({ lang, asset, onBack, onPurchaseSucces
                   
                   {/* Tính năng nổi bật header matches mockup exactly */}
                   <div className="space-y-2 mt-4 pt-4 border-t border-slate-100 dark:border-slate-800/50">
-                    <h4 className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider">
+                    <h4 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
                       {isVN ? 'Tính năng nổi bật:' : 'Core Key Highlights:'}
                     </h4>
                     <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-semibold text-slate-500">
@@ -354,7 +354,7 @@ export default function AssetDetailsView({ lang, asset, onBack, onPurchaseSucces
                       </div>
                       <div className="flex items-center gap-1 my-1 text-amber-500">
                         <Star className="w-3 h-3 fill-amber-500" />
-                        <span className="text-[10px] font-black">{rev.rating}</span>
+                        <span className="text-[10px] font-extrabold">{rev.rating}</span>
                       </div>
                       <p className="text-[11px] text-slate-500 font-semibold">{rev.comment}</p>
                     </div>
@@ -372,31 +372,31 @@ export default function AssetDetailsView({ lang, asset, onBack, onPurchaseSucces
             {/* Title, tags and rating details header */}
             <div className="space-y-3 text-left">
               <div className="flex items-center gap-2">
-                <span className="px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider bg-blue-500/10 text-blue-600 dark:text-blue-400">
+                <span className="px-2.5 py-1 rounded-lg text-[9px] font-extrabold uppercase tracking-wider bg-blue-500/10 text-blue-600 dark:text-blue-400">
                   {asset.type.toUpperCase()}
                 </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[9px] font-extrabold uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                   ✓ {isVN ? 'Đã xác minh' : 'Verified'}
                 </span>
               </div>
 
-              <h2 className="text-2xl font-black font-heading tracking-tight text-slate-900 dark:text-white leading-tight">
+              <h2 className="text-2xl font-extrabold font-heading tracking-tight text-slate-900 dark:text-white leading-tight">
                 {asset.title}
               </h2>
 
               {/* Creator details row */}
               <div className="flex items-center gap-3 pt-2">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-black text-[10px] flex items-center justify-center border border-white/10 shrink-0">
+                <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-extrabold text-[10px] flex items-center justify-center border border-white/10 shrink-0">
                   MA
                 </div>
                 <div>
                   <div className="flex items-center gap-1">
-                    <span className="text-xs font-black text-slate-800 dark:text-slate-200 font-mono">{asset.authorAddress}</span>
-                    <span className="w-3 h-3 rounded-full bg-blue-500 text-white flex items-center justify-center text-[7px] font-black">✓</span>
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 font-mono">{asset.authorAddress}</span>
+                    <span className="w-3 h-3 rounded-full bg-blue-500 text-white flex items-center justify-center text-[7px] font-extrabold">✓</span>
                   </div>
                   <div className="flex items-center gap-1 mt-0.5">
                     <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
-                    <span className="text-[10px] font-black text-slate-700 dark:text-slate-300">4.9</span>
+                    <span className="text-[10px] font-extrabold text-slate-700 dark:text-slate-300">4.9</span>
                     <span className="text-[10px] font-bold text-slate-400">(28 {isVN ? 'đánh giá' : 'reviews'})</span>
                   </div>
                 </div>
@@ -414,7 +414,7 @@ export default function AssetDetailsView({ lang, asset, onBack, onPurchaseSucces
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 text-left space-y-1">
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{isVN ? 'Giá bán' : 'On-Chain Price'}</span>
               <div className="flex items-baseline gap-2">
-                <span className="text-2xl font-black font-heading text-slate-900 dark:text-white">{asset.price} ETH</span>
+                <span className="text-2xl font-extrabold font-heading text-slate-900 dark:text-white">{asset.price} ETH</span>
                 <span className="text-xs font-bold text-slate-400">≈ ${(asset.price * 1968).toLocaleString([], { maximumFractionDigits: 0 })} USD</span>
               </div>
             </div>
@@ -427,7 +427,7 @@ export default function AssetDetailsView({ lang, asset, onBack, onPurchaseSucces
                     initial={{ opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0 }}
-                    className="p-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 rounded-xl text-center text-xs font-black"
+                    className="p-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 rounded-xl text-center text-xs font-extrabold"
                   >
                     🎉 {isVN ? 'Yêu cầu thanh toán hoàn thành!' : 'Purchase completed successfully!'}
                   </motion.div>
@@ -435,7 +435,7 @@ export default function AssetDetailsView({ lang, asset, onBack, onPurchaseSucces
                   <button
                     type="button"
                     onClick={handlePurchase}
-                    className="w-full py-3.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl cursor-pointer transition-transform active:scale-98 shadow-lg shadow-blue-500/15"
+                    className="w-full py-3.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold rounded-xl cursor-pointer transition-transform active:scale-98 shadow-lg shadow-blue-500/15"
                   >
                     {isVN ? 'Mua ngay' : 'Purchase Now'}
                   </button>
@@ -446,7 +446,7 @@ export default function AssetDetailsView({ lang, asset, onBack, onPurchaseSucces
                 <button
                   type="button"
                   onClick={() => alert(isVN ? 'Đã thêm vào giỏ hàng!' : 'Added to shopping cart!')}
-                  className="py-3 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900 text-xs font-black rounded-xl cursor-pointer flex items-center justify-center gap-1.5 transition-colors"
+                  className="py-3 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900 text-xs font-extrabold rounded-xl cursor-pointer flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <ShoppingCart className="w-4 h-4" />
                   <span>{isVN ? 'Thêm giỏ hàng' : 'Add to Cart'}</span>
@@ -454,7 +454,7 @@ export default function AssetDetailsView({ lang, asset, onBack, onPurchaseSucces
                 <button
                   type="button"
                   onClick={() => setIsOfferModalOpen(true)}
-                  className="py-3 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900 text-xs font-black rounded-xl cursor-pointer flex items-center justify-center gap-1.5 transition-colors"
+                  className="py-3 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900 text-xs font-extrabold rounded-xl cursor-pointer flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <Tag className="w-4 h-4" />
                   <span>{isVN ? 'Đề xuất giá' : 'Make Offer'}</span>
@@ -465,7 +465,7 @@ export default function AssetDetailsView({ lang, asset, onBack, onPurchaseSucces
             {/* SECURITY ESCROW BADGING MATCHING MOCKUP */}
             <div className="flex items-center gap-2.5 justify-center py-2 text-slate-400">
               <ShieldCheck className="w-4.5 h-4.5 text-blue-600 shrink-0" />
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
                 {isVN ? 'Thanh toán an toàn với Smart Contract Escrow' : 'Secured via Decoupled Smart Escrow'}
               </span>
             </div>
@@ -473,7 +473,7 @@ export default function AssetDetailsView({ lang, asset, onBack, onPurchaseSucces
             {/* WHAT YOU GET LISTING CHECKBOXS */}
             <div className="p-5 rounded-2xl border border-slate-100 dark:border-slate-800/60 bg-slate-50/50 dark:bg-slate-900/30 text-left space-y-3">
               <div>
-                <h4 className="text-[11px] font-black text-slate-900 dark:text-white uppercase tracking-wider">
+                <h4 className="text-[11px] font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
                   {isVN ? 'Bạn sẽ nhận được' : 'What You Will Receive'}
                 </h4>
                 <p className="text-[9px] font-bold text-slate-400 mt-0.5">
@@ -504,14 +504,14 @@ export default function AssetDetailsView({ lang, asset, onBack, onPurchaseSucces
       {isOfferModalOpen && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-[9999] flex items-center justify-center p-4">
           <div className="bg-white dark:bg-[#121824] rounded-3xl p-6 max-w-sm w-full border border-slate-100 dark:border-slate-800 shadow-xl space-y-4">
-            <h3 className="text-base font-black text-slate-900 dark:text-white text-left">
+            <h3 className="text-base font-extrabold text-slate-900 dark:text-white text-left">
               {isVN ? 'Đề xuất giá của bạn' : 'Propose New Price Offer'}
             </h3>
             <p className="text-xs text-slate-400 text-left leading-relaxed">
               {isVN ? 'Bản quyền và token ID sẽ được giải ngân theo mức giá bạn thỏa thuận nếu được đồng ý.' : 'Your customized smart contract proposal will be forwarded to the copyright owner.'}
             </p>
             <div className="space-y-1 text-left">
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Offer Price (ETH)</label>
+              <label className="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest">Offer Price (ETH)</label>
               <input 
                 type="number"
                 step="0.01"
@@ -523,7 +523,7 @@ export default function AssetDetailsView({ lang, asset, onBack, onPurchaseSucces
             <div className="flex gap-3">
               <button 
                 onClick={() => setIsOfferModalOpen(false)}
-                className="flex-1 py-2.5 border border-slate-200 text-xs font-black rounded-xl cursor-pointer"
+                className="flex-1 py-2.5 border border-slate-200 text-xs font-extrabold rounded-xl cursor-pointer"
               >
                 {isVN ? 'Hủy' : 'Cancel'}
               </button>
@@ -532,7 +532,7 @@ export default function AssetDetailsView({ lang, asset, onBack, onPurchaseSucces
                   setIsOfferModalOpen(false);
                   alert(isVN ? 'Đề xuất giá đã được lưu lại trên blockchain!' : 'Offer proposal submitted successfully!');
                 }}
-                className="flex-1 py-2.5 bg-blue-600 text-white text-xs font-black rounded-xl cursor-pointer"
+                className="flex-1 py-2.5 bg-blue-600 text-white text-xs font-extrabold rounded-xl cursor-pointer"
               >
                 {isVN ? 'Gửi đề xuất' : 'Submit Offer'}
               </button>
@@ -544,9 +544,9 @@ export default function AssetDetailsView({ lang, asset, onBack, onPurchaseSucces
       {/* Guest switcher watermark matching exact watermark at bottom left in details panel */}
       <div className="flex items-center justify-between p-4 bg-slate-100/60 dark:bg-slate-900/40 rounded-2xl border border-slate-200/40 dark:border-slate-800/60 text-slate-500">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-full bg-slate-300 dark:bg-slate-800 text-xs font-black flex items-center justify-center text-slate-600 dark:text-slate-400">K</div>
+          <div className="w-8 h-8 rounded-full bg-slate-300 dark:bg-slate-800 text-xs font-extrabold flex items-center justify-center text-slate-600 dark:text-slate-400">K</div>
           <div className="text-left">
-            <p className="text-[10px] font-black leading-none text-slate-700 dark:text-slate-300">Khách</p>
+            <p className="text-[10px] font-extrabold leading-none text-slate-700 dark:text-slate-300">Khách</p>
             <p className="text-[8px] font-semibold leading-tight text-slate-400 mt-0.5">Guest Access</p>
           </div>
         </div>
