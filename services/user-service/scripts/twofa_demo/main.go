@@ -57,7 +57,7 @@ func main() {
 	setup := post("/auth/2fa/setup", map[string]any{}, access, 200)
 	otpauthURL := setup["otpauth_url"].(string)
 	qr := setup["qr_png_base64"].(string)
-	must(strings.HasPrefix(otpauthURL, "otpauth://totp/FDASmart"), "bad otpauth url: %s", otpauthURL)
+	must(strings.HasPrefix(otpauthURL, "otpauth://totp/Prova"), "bad otpauth url: %s", otpauthURL)
 	must(len(qr) > 1000, "QR PNG suspiciously small (%d bytes b64)", len(qr))
 	secret := secretFrom(otpauthURL)
 	fmt.Println("   otpauth OK, QR", len(qr), "bytes base64, secret extracted")

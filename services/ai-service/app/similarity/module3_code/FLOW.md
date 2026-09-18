@@ -102,7 +102,7 @@ lập trong `src/` — xem lệnh trong `README.md`.
         │  hash+timestamp on-chain (AssetRegistry.sol) + dispute/jury     │
         └─────────────────────────────────────────────────────────────────┘
 
-  Luồng hệ thống FDASmart:
+  Luồng hệ thống Prova:
   upload → api-gateway → ai-service (gọi /check) → is_suspect?
         → mở tranh chấp → oracle on-chain + human/jury → slash (KHÔNG tự động)
 ```

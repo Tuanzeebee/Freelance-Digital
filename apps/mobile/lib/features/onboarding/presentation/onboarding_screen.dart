@@ -7,7 +7,7 @@ import '../../../core/config/theme/app_gradients.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/utils/design_scale.dart';
-import '../../../shared/widgets/fdasmart_logo.dart';
+import '../../../shared/widgets/prova_logo.dart';
 import '../../../shared/widgets/primary_button.dart';
 import 'widgets/nft_pedestal_illustration.dart';
 import 'widgets/pagination_dots.dart';
@@ -15,7 +15,7 @@ import 'widgets/pagination_dots.dart';
 /// Screen 1 — Welcome / Onboarding.
 ///
 /// Layout (top → bottom):
-///   1. FDASmart logo + word-mark (large, centered)
+///   1. Prova logo + word-mark (large, centered)
 ///   2. Tagline + Vietnamese description
 ///   3. 3D NFT pedestal illustration
 ///   4. Pagination dots
@@ -39,14 +39,14 @@ class OnboardingScreen extends StatelessWidget {
                 left: 0,
                 right: 0,
                 top: context.sy(86),
-                child: Center(child: FdaSmartHeroIcon(size: context.ss(94))),
+                child: Center(child: ProvaHeroIcon(size: context.ss(94))),
               ),
               Positioned(
                 left: 0,
                 right: 0,
                 top: context.sy(203),
                 child: Center(
-                    child: FdaSmartDisplayWordmark(fontSize: context.ss(44))),
+                    child: ProvaDisplayWordmark(fontSize: context.ss(44))),
               ),
               Positioned(
                 left: context.sx(32),

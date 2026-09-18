@@ -1,4 +1,4 @@
-# PROVA/FDASmart — Phân nhóm NÊN LÀM / KHÔNG NÊN LÀM
+# PROVA — Phân nhóm NÊN LÀM / KHÔNG NÊN LÀM
 ### Quyết định phạm vi cho luận văn (không phải cho sản phẩm trưởng thành)
 
 ---

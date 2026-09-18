@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/config/theme/app_colors.dart';
-import '../../../../shared/widgets/fdasmart_logo.dart';
+import '../../../../shared/widgets/prova_logo.dart';
 
-/// App bar for the home screen: hamburger + centered FDASmart word-mark +
+/// App bar for the home screen: hamburger + centered Prova word-mark +
 /// notification bell with an unread dot.
 class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   const HomeAppBar({
@@ -37,7 +37,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
           color: AppColors.textPrimary,
         ),
       ),
-      title: const FdaSmartWordmark(markSize: 22),
+      title: const ProvaWordmark(markSize: 22),
       actions: <Widget>[
         Padding(
           padding: const EdgeInsets.only(right: 12),

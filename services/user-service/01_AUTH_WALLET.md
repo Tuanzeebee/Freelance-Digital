@@ -1,4 +1,4 @@
-# FDASmart — Backend Spec: Module 01 — Authentication & Wallet
+# Prova — Backend Spec: Module 01 — Authentication & Wallet
 
 > **Đối tượng đọc:** Claude Code (implementer) + Tuan (reviewer)
 > **Service:** `services/auth-service` (Go 1.22 + Fiber v2)
@@ -257,7 +257,7 @@ Message server sinh ra:
 api.fdasmart.io wants you to sign in with your Ethereum account:
 0xAbC...123
 
-Sign in to FDASmart. This request will not trigger a blockchain transaction or cost any gas.
+Sign in to Prova. This request will not trigger a blockchain transaction or cost any gas.
 
 URI: https://fdasmart.io
 Version: 1
@@ -494,7 +494,7 @@ Bắt buộc pass 24 case:
 - (b) Có — thêm Redis denylist `account_id`, mọi service check mỗi request → thêm 1 Redis call/request cho toàn hệ thống.
 - 👉 **Đề xuất: (a)** cho v1. Ghi vào backlog. Với marketplace có tiền/escrow, 15 phút không đủ nguy hiểm vì mọi thao tác on-chain đều cần chữ ký ví.
 
-**D5. Chain nào?** Feature-list ghi *"Stake 10 MATIC"* và *"Polygonscan link"* (asset-1, asset-3) nhưng stack FDASmart đã chốt **Avalanche C-Chain**. Cần chốt vì `account_wallets.chain_id` và SIWE `Chain ID` phụ thuộc.
+**D5. Chain nào?** Feature-list ghi *"Stake 10 MATIC"* và *"Polygonscan link"* (asset-1, asset-3) nhưng stack Prova đã chốt **Avalanche C-Chain**. Cần chốt vì `account_wallets.chain_id` và SIWE `Chain ID` phụ thuộc.
 - 👉 **Đề xuất: Avalanche** — dev/staging Fuji `43113`, prod `43114`. Nếu đồng ý, tôi sẽ note lại để sửa feature-list ở các module sau (MATIC → AVAX, Polygonscan → Snowtrace).
 
 **D6. Email provider cho OTP / reset link?**

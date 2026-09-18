@@ -3,7 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 
-/// Text styles for FDASmart.
+/// Text styles for Prova.
 ///
 /// Mirrors `DESIGNMobile.md` § 3 (Typography). Always reference these constants
 /// from widgets — never hard-code TextStyle.

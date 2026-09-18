@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Color palette for FDASmart.
+/// Color palette for Prova.
 ///
 /// Tokens are sourced from `DESIGNMobile.md` (single source of truth).
 /// Do NOT add new colors here without updating the design doc first.

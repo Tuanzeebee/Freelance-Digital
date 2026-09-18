@@ -17,7 +17,7 @@ MIN_REAL_TX_PER_ASSET_TYPE = 300
 # §6 Checkpoint A / §12.5 — dưới ngưỡng này KHÔNG được train, phải báo Tuấn.
 MIN_CLEAN_LABELS = 5_000
 
-# Schema FDASmart (chỉ dùng cho synthetic + marketplace_mode).
+# Schema Prova (chỉ dùng cho synthetic + marketplace_mode).
 ASSET_TYPES = ["SOURCE_CODE", "DESIGN", "MUSIC", "MODEL_3D"]
 
 # Checkpoint A (Tuấn duyệt 2026-07-11): label chính = 4 nguồn giá niêm yết (đủ category,
@@ -25,7 +25,7 @@ ASSET_TYPES = ["SOURCE_CODE", "DESIGN", "MUSIC", "MODEL_3D"]
 # nguồn đối chiếu trong benchmark (§3.1), KHÔNG vào training bootstrap.
 LABEL_SOURCES = ["fiverr_gigs", "fiverr_offers", "upwork_2024", "upwork_hashiromer"]
 
-# Serving bootstrap: ánh xạ asset_type FDASmart → phân khúc proxy gần nhất trong data
+# Serving bootstrap: ánh xạ asset_type Prova → phân khúc proxy gần nhất trong data
 # train (source, category). Đây là quyết định sản phẩm, chỉnh được; category phải tồn tại
 # trong train — train.py sẽ ghi thống kê nhóm vào metadata để service kiểm tra.
 PROXY_ANCHORS = {

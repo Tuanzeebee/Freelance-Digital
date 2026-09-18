@@ -21,7 +21,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'FDASmart - Decentralized Freelance Digital Assets',
+  title: 'Prova - Decentralized Freelance Digital Assets',
   description: 'Smart Contract, AI Matching and NFT Ownership platform for decentralized freelance digital assets.',
 };
 

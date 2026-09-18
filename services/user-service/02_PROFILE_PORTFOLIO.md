@@ -1,4 +1,4 @@
-# FDASmart — Backend Spec: Module 02 — Profile & Portfolio
+# Prova — Backend Spec: Module 02 — Profile & Portfolio
 
 > **Đối tượng đọc:** Claude Code (implementer) + Tuan (reviewer)
 > **Service:** `services/profile-service` (Go 1.22 + Fiber v2)

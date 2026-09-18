@@ -1,6 +1,6 @@
-# FDASmart (Next.js App Router Version)
+# Prova (Next.js App Router Version)
 
-This folder contains the fully migrated **Next.js 14+ / 15+ App Router** modular version of your **FDASmart** on-chain decentralized freelancing platform landing page.
+This folder contains the fully migrated **Next.js 14+ / 15+ App Router** modular version of your **Prova** on-chain decentralized freelancing platform landing page.
 
 It operates strictly on modern corporate React standards, isolating UI elements, dynamic carousels, tickers, and styles cleanly to ensure maximum performance and maintainability.
 

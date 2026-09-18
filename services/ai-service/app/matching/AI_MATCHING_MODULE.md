@@ -1,6 +1,6 @@
 # AI Matching Module — Implementation Spec cho Claude Code
 
-> File này dùng để Claude Code hiểu rõ bài toán, kiến trúc, và implement `ai-service` (FastAPI) cho AI Matching của FDASmart.
+> File này dùng để Claude Code hiểu rõ bài toán, kiến trúc, và implement `ai-service` (FastAPI) cho AI Matching của Prova.
 > **Phạm vi**: pipeline retrieval + re-ranking cho matching job ↔ freelancer. **KHÔNG** implement phần sinh dữ liệu bằng LLM (làm sau).
 > **Nguồn căn cứ**: kết hợp (1) tài liệu kiến trúc semantic search do user cung cấp, và (2) kết quả benchmark thực nghiệm thật trong Notion "Capstone — Nền tảng Freelance Digital Assets phi tập trung" (mục 5.A). **(2) override (1) ở phần chọn thuật toán lõi** — đọc kỹ mục 1 trước khi code.
 
@@ -32,7 +32,7 @@ Query tiếng Việt  → Machine Translation (vi→en) → BM25 + skill re-rank
 
 **KHÔNG implement FAISS dense-vector-only pipeline làm lõi chính.** Đây là thay đổi so với bản kiến trúc gốc.
 
-**Giới hạn cần biết** (để không hiểu sai kết luận): qrels benchmark định nghĩa relevance theo skill-overlap, nên kết quả "đo thiếu" phần lợi thế ngữ nghĩa thật sự của SBERT (đồng nghĩa, khái niệm mờ, câu mô tả tự nhiên không liệt kê skill rõ ràng). Kết luận đúng là "SBERT không được biện minh làm lõi **dưới định nghĩa relevance theo skill-overlap này**" — không phải "SBERT vô dụng tuyệt đối". Vẫn phải build đúng theo kiến trúc đã chốt ở trên vì đó là kết quả đo được, có thể tinh chỉnh sau khi có dữ liệu thật của FDASmart.
+**Giới hạn cần biết** (để không hiểu sai kết luận): qrels benchmark định nghĩa relevance theo skill-overlap, nên kết quả "đo thiếu" phần lợi thế ngữ nghĩa thật sự của SBERT (đồng nghĩa, khái niệm mờ, câu mô tả tự nhiên không liệt kê skill rõ ràng). Kết luận đúng là "SBERT không được biện minh làm lõi **dưới định nghĩa relevance theo skill-overlap này**" — không phải "SBERT vô dụng tuyệt đối". Vẫn phải build đúng theo kiến trúc đã chốt ở trên vì đó là kết quả đo được, có thể tinh chỉnh sau khi có dữ liệu thật của Prova.
 
 ---
 
@@ -149,7 +149,7 @@ Class `MatchingReRanker` — trọng số **ưu tiên skill overlap cao hơn** s
 - Implement đúng 3 metric đã dùng trong benchmark: **NDCG@10** (`sklearn.metrics.ndcg_score`), **MRR**, **P@5** (Precision@5) — viết hàm MRR/P@K thủ công vì sklearn không có sẵn.
 - Cấu trúc test set giống Notion: mỗi query có `qrels` (job_id → freelancer_id → relevance grade 0/1/2 theo skill overlap).
 - Script chạy được ngay khi có `data/matching_pairs.csv` (chưa cần tạo data giả — để phase sinh dữ liệu LLM sau làm).
-- Nên so sánh cả 2 path (BM25 thuần vs BM25-translated) khi có đủ query tiếng Việt, để verify lại kết luận Notion trên data thật của FDASmart (vì benchmark gốc dùng Upwork data tổng hợp, chưa chắc đúng 100% với domain FDASmart).
+- Nên so sánh cả 2 path (BM25 thuần vs BM25-translated) khi có đủ query tiếng Việt, để verify lại kết luận Notion trên data thật của Prova (vì benchmark gốc dùng Upwork data tổng hợp, chưa chắc đúng 100% với domain Prova).
 
 ---
 

@@ -2,7 +2,7 @@
 
 > Tài liệu thiết kế (2026-07-06). Neo vào: engine Module 3 đã đo thật
 > (winnowing blake2b + MinHash-LSH + inverted index + verify 2 tầng, 10MB≈9,4s
-> đơn nhân), kiến trúc FDASmart (RabbitMQ/Redis/PostgreSQL/MongoDB/IPFS/k3s),
+> đơn nhân), kiến trúc Prova (RabbitMQ/Redis/PostgreSQL/MongoDB/IPFS/k3s),
 > và hợp đồng §13 (`is_suspect` ≠ `is_violation`; phán quyết = on-chain
 > hash+timestamp + dispute/jury).
 

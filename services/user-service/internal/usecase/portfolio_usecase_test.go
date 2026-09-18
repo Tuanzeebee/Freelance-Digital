@@ -52,7 +52,7 @@ func nftEvent(t *testing.T, from, to string) []byte {
 	body, err := json.Marshal(NFTTransferredEvent{
 		FromAddress: from, ToAddress: to,
 		NFTContract: "0xAbCd000000000000000000000000000000000001", TokenID: "7",
-		ChainID: 43113, TxHash: "0xdead", OccurredAt: time.Now().UTC(), Title: "FDA Asset #7",
+		ChainID: 43113, TxHash: "0xdead", OccurredAt: time.Now().UTC(), Title: "Prova Asset #7",
 	})
 	if err != nil {
 		t.Fatalf("marshal: %v", err)

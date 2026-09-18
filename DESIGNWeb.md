@@ -1,4 +1,4 @@
-# DESIGN.md — FDASmart Web App (Next.js)
+# DESIGN.md — Prova Web App (Next.js)
 
 > File này là **nguồn sự thật duy nhất** về UI/UX cho web Next.js.
 > Claude PHẢI đọc file này trước khi viết bất kỳ component nào.
@@ -10,7 +10,7 @@
 ## 1. BRAND IDENTITY
 
 ```
-Tên app:     FDASmart
+Tên app:     Prova
 Tagline:     Freelance Digital Assets Smart & Secure
 Version:     Web App (Desktop-first, responsive mobile)
 Cảm giác:   Hiện đại · Chuyên nghiệp · Web3 · Tối giản · Châu Á
@@ -347,8 +347,8 @@ Web-specific breakpoints:
 <header className="h-16 bg-surface border-b border-border sticky top-0 z-50 flex items-center px-6">
   {/* Logo */}
   <div className="flex items-center gap-2 mr-8">
-    <FDASmartIcon className="w-8 h-8" />
-    <span className="text-heading-sm text-primary font-extrabold">FDASmart</span>
+    <ProvaIcon className="w-8 h-8" />
+    <span className="text-heading-sm text-primary font-extrabold">Prova</span>
   </div>
 
   {/* Nav links — desktop */}
@@ -814,7 +814,7 @@ a.link:hover { @apply underline; }
 ## 11. shadcn/ui OVERRIDES
 
 ```tsx
-// tailwind.config.ts — shadcn/ui mapping sang FDASmart colors
+// tailwind.config.ts — shadcn/ui mapping sang Prova colors
 
 // Trong globals.css:
 @layer base {

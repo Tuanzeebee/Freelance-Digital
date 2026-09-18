@@ -1,4 +1,4 @@
-"""Sinh 2.000 record synthetic theo schema FDASmart (§3.2) — CHỈ demo/smoke-test.
+"""Sinh 2.000 record synthetic theo schema Prova (§3.2) — CHỈ demo/smoke-test.
 
 ⚠️ CẤM dùng trong bảng metric chính (§0.3): giá sinh từ công thức bên dưới nên model
 học lại được nó — R² cao trên synthetic là đánh giá vòng tròn, vô nghĩa.

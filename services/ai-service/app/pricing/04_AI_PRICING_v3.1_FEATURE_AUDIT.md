@@ -1,4 +1,4 @@
-# Module 2 — AI Pricing (FDASmart) — **v3.1**
+# Module 2 — AI Pricing (Prova) — **v3.1**
 ## Delta spec: FEATURE UTILITY AUDIT + sửa 3 lỗi nội bộ của v3
 ### Đọc SAU `02_AI_PRICING_v2.md` và `03_AI_PRICING_v3_UPGRADE.md`. Mọi luật v2 + v3 vẫn hiệu lực trừ chỗ v3.1 ghi đè.
 
@@ -174,4 +174,4 @@ Báo cáo mỗi checkpoint theo format: đã tạo gì / số liệu chính / qu
 ---
 
 ### Ghi chú cuối
-Feature Utility Audit là thứ lẽ ra phải có **trước** v2. Nó biến câu hỏi mơ hồ *"model có thông minh không"* thành câu hỏi trả lời được bằng số: *"feature nào tạo ra giá trị gia tăng ngoài phân khúc, và bao nhiêu phần trăm."* Kể cả khi kết luận cuối là "không feature nào thắng subcategory-median" — đó vẫn là kết quả khoa học bảo vệ được, và nó chỉ đúng hướng đi tiếp: **chờ data giao dịch thật của FDASmart (marketplace_mode)**, nơi `evidence_*` từ artifact thật mới thực sự tham chiến.
+Feature Utility Audit là thứ lẽ ra phải có **trước** v2. Nó biến câu hỏi mơ hồ *"model có thông minh không"* thành câu hỏi trả lời được bằng số: *"feature nào tạo ra giá trị gia tăng ngoài phân khúc, và bao nhiêu phần trăm."* Kể cả khi kết luận cuối là "không feature nào thắng subcategory-median" — đó vẫn là kết quả khoa học bảo vệ được, và nó chỉ đúng hướng đi tiếp: **chờ data giao dịch thật của Prova (marketplace_mode)**, nơi `evidence_*` từ artifact thật mới thực sự tham chiến.

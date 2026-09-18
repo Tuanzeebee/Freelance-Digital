@@ -2,7 +2,7 @@
 
 Deliberately dependency-free: a ThreadPoolExecutor plus a dict of Job records
 with TTL eviction. Good for a standalone module service. At platform scale the
-same contract maps 1:1 onto the FDASmart architecture: publish the job to
+same contract maps 1:1 onto the Prova architecture: publish the job to
 RabbitMQ, keep status/result in Redis (TTL), notify via notification-service —
 without changing the HTTP surface (POST -> job_id, GET -> status/result).
 """

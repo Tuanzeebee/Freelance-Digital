@@ -1,4 +1,4 @@
-// Package goauth lets any FDASmart service verify user-service access tokens
+// Package goauth lets any Prova service verify user-service access tokens
 // OFFLINE (01_AUTH_WALLET.md §1 rule 2, §13 DoD): it fetches the RS256 public
 // keys from user-service's /.well-known/jwks.json, caches them by kid, and
 // validates iss/aud/exp locally — no per-request call to user-service.

@@ -4,11 +4,11 @@ import '../../core/config/theme/app_colors.dart';
 import '../../core/config/theme/app_shadows.dart';
 import '../../core/config/theme/app_typography.dart';
 
-/// Pure-Flutter rendering of the FDASmart enterprise hexagon logo
+/// Pure-Flutter rendering of the Prova enterprise hexagon logo
 /// with a blue-to-cobalt gradient. Used both inside the app bar (small) and on
 /// the onboarding screen (large).
-class FdaSmartLogoMark extends StatelessWidget {
-  const FdaSmartLogoMark({
+class ProvaLogoMark extends StatelessWidget {
+  const ProvaLogoMark({
     super.key,
     this.size = 28,
     this.withGlow = false,
@@ -123,21 +123,21 @@ class _LogoMarkPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// Inline "FDASmart" word-mark composed of the gradient mark + bicolour text:
-/// `FDA` in the primary text colour and `Smart` in the blue accent.
-class FdaSmartWordmark extends StatelessWidget {
-  const FdaSmartWordmark({
+/// Inline "Prova" word-mark composed of the gradient mark + bicolour text:
+/// `Pro` in the primary text colour and `va` in the blue accent.
+class ProvaWordmark extends StatelessWidget {
+  const ProvaWordmark({
     super.key,
     this.markSize = 22,
     this.textStyle,
-    this.fdaColor = AppColors.textPrimary,
-    this.smartColor = AppColors.secondary,
+    this.proColor = AppColors.textPrimary,
+    this.vaColor = AppColors.secondary,
   });
 
   final double markSize;
   final TextStyle? textStyle;
-  final Color fdaColor;
-  final Color smartColor;
+  final Color proColor;
+  final Color vaColor;
 
   @override
   Widget build(BuildContext context) {
@@ -149,13 +149,13 @@ class FdaSmartWordmark extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        FdaSmartLogoMark(size: markSize),
+        ProvaLogoMark(size: markSize),
         const SizedBox(width: 8),
         RichText(
           text: TextSpan(
             children: <TextSpan>[
-              TextSpan(text: 'FDA', style: baseStyle.copyWith(color: fdaColor)),
-              TextSpan(text: 'Smart', style: baseStyle.copyWith(color: smartColor)),
+              TextSpan(text: 'Pro', style: baseStyle.copyWith(color: proColor)),
+              TextSpan(text: 'va', style: baseStyle.copyWith(color: vaColor)),
             ],
           ),
         ),
@@ -164,10 +164,10 @@ class FdaSmartWordmark extends StatelessWidget {
   }
 }
 
-/// Large "FDASmart" wordmark used on the onboarding screen. `FDA` is rendered
-/// in white and `Smart` in the blue accent on the same baseline.
-class FdaSmartDisplayWordmark extends StatelessWidget {
-  const FdaSmartDisplayWordmark({super.key, this.fontSize = 40});
+/// Large "Prova" wordmark used on the onboarding screen. `Pro` is rendered
+/// in white and `va` in the blue accent on the same baseline.
+class ProvaDisplayWordmark extends StatelessWidget {
+  const ProvaDisplayWordmark({super.key, this.fontSize = 40});
 
   final double fontSize;
 
@@ -181,11 +181,11 @@ class FdaSmartDisplayWordmark extends StatelessWidget {
       text: TextSpan(
         children: <TextSpan>[
           TextSpan(
-            text: 'FDA',
+            text: 'Pro',
             style: style.copyWith(color: Colors.white),
           ),
           TextSpan(
-            text: 'Smart',
+            text: 'va',
             style: style.copyWith(color: AppColors.secondary),
           ),
         ],
@@ -196,8 +196,8 @@ class FdaSmartDisplayWordmark extends StatelessWidget {
 
 /// 3D-ish hero icon used at the very top of the onboarding screen.
 /// Pure-Flutter (no asset image) so the mockup builds anywhere.
-class FdaSmartHeroIcon extends StatelessWidget {
-  const FdaSmartHeroIcon({super.key, this.size = 88});
+class ProvaHeroIcon extends StatelessWidget {
+  const ProvaHeroIcon({super.key, this.size = 88});
 
   final double size;
 

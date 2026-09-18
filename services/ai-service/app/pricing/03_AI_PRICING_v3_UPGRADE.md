@@ -1,4 +1,4 @@
-# Module 2 — AI Pricing (FDASmart) — **v3 UPGRADE: thoát khỏi "median theo category"**
+# Module 2 — AI Pricing (Prova) — **v3 UPGRADE: thoát khỏi "median theo category"**
 ## Delta spec cho Claude Code — đọc SAU `02_AI_PRICING_v2.md` (mọi luật v2 vẫn hiệu lực)
 
 > **Bối cảnh:** Sau khi chạy hết Phase A–D của v2, kết quả benchmark: **median_category_baseline thắng XGBoost** (không đạt luật MAE giảm ≥10%). Theo luật §6.D của v2, hệ thống đang serve baseline — kết quả HỢP LỆ nhưng chưa "thông minh": giá gợi ý gần như chỉ phụ thuộc category.
@@ -67,7 +67,7 @@ Bốn nguyên nhân giả thuyết, mỗi cái PHẢI được xác nhận/bác 
 - `src/features/comps.py`: encode `title + description` bằng **TF-IDF → TruncatedSVD(256)** (mặc định, offline, tái lập được; sentence-transformers local là tuỳ chọn nếu có sẵn model offline — CẤM gọi embedding API online cho số benchmark).
 - Index k-NN (cosine) fit **CHỈ trên train**. Feature cho mỗi record: `comps_median_price`, `comps_p25`, `comps_p75`, `comps_mean_distance`, `n_comps_close` (số comps có similarity > ngưỡng).
 - **No-leakage:** record thuộc val/test chỉ được query vào index train; trong train dùng leave-one-out (loại chính nó). Thêm `tests/test_comps_no_leakage.py`.
-- Cold-start FDASmart: ít comps gần → `n_comps_close` thấp → hạ confidence + nới range (khớp logic §8 v2).
+- Cold-start Prova: ít comps gần → `n_comps_close` thấp → hạ confidence + nới range (khớp logic §8 v2).
 - **Giá trị kép:** đây chính là hạ tầng "similar assets" thật cho marketplace sau này, tái dùng tư duy embedding của Module 3 — điểm cộng khi bảo vệ.
 
 ### U2 — Feature độ phức tạp / effort suy từ text (user không phải nhập gì)
@@ -125,7 +125,7 @@ Cách nối vào model:
 - **Luật chọn model (chốt trước khi nhìn số):**
   1. XGBoost v3 được serve nếu MAE < median_subcategory ≥10% **và** ≤ MAE của kNN-comps.
   2. Nếu kNN-comps thắng XGBoost → **serve kNN-comps**: đơn giản, giải thích tự nhiên ("dựa trên 10 asset giống nhất, giá trung vị X, khoảng P25–P75"), vẫn là AI dựa trên độ tương đồng nội dung — hoàn toàn chấp nhận được với hội đồng.
-  3. Không gì thắng median_subcategory ≥10% → serve median_subcategory + range, README ghi giới hạn: *trong data proxy Fiverr/Upwork, tín hiệu ngoài phân khúc là yếu; kỳ vọng cải thiện khi có data giao dịch thật của FDASmart (marketplace_mode)*. Đây vẫn là kết luận khoa học hợp lệ.
+  3. Không gì thắng median_subcategory ≥10% → serve median_subcategory + range, README ghi giới hạn: *trong data proxy Fiverr/Upwork, tín hiệu ngoài phân khúc là yếu; kỳ vọng cải thiện khi có data giao dịch thật của Prova (marketplace_mode)*. Đây vẫn là kết luận khoa học hợp lệ.
 - `top_factors` (SHAP) phải cho thấy feature phức tạp/effort/comps xuất hiện — nếu SHAP toàn category thì thừa nhận model chưa vượt phân khúc.
 
 > 🔴 **CHECKPOINT E1** — DỪNG, Tuấn duyệt bảng + chọn model serve theo luật trên.
@@ -211,4 +211,4 @@ Karpathy: không thêm gì ngoài spec; feature nào SHAP≈0 thì đề xuất 
 ---
 
 ### Ghi chú cuối (trung thực)
-v3 không hứa "XGBoost chắc chắn thắng". v3 bảo đảm 3 điều: (1) mọi tín hiệu phức tạp/effort/quy mô có trong data đều được khai thác mà user không phải gõ thêm; (2) biết TRƯỚC (GATE E0) tín hiệu có tồn tại không, đỡ tốn công vô ích; (3) dù kết cục là kNN-comps hay subcategory-median thắng, hệ thống serve đều giải thích được và số liệu bảo vệ được trước hội đồng. Khi FDASmart có giao dịch thật, toàn bộ khung này retrain sang marketplace_mode — lúc đó các feature `file_size_kb`, `keyword_complexity_score` mới thực sự tham chiến.
+v3 không hứa "XGBoost chắc chắn thắng". v3 bảo đảm 3 điều: (1) mọi tín hiệu phức tạp/effort/quy mô có trong data đều được khai thác mà user không phải gõ thêm; (2) biết TRƯỚC (GATE E0) tín hiệu có tồn tại không, đỡ tốn công vô ích; (3) dù kết cục là kNN-comps hay subcategory-median thắng, hệ thống serve đều giải thích được và số liệu bảo vệ được trước hội đồng. Khi Prova có giao dịch thật, toàn bộ khung này retrain sang marketplace_mode — lúc đó các feature `file_size_kb`, `keyword_complexity_score` mới thực sự tham chiến.

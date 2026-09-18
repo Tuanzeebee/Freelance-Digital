@@ -1,4 +1,4 @@
-# FDASmart — ÁNH XẠ MẶT HÀNG → BÀI TOÁN AI
+# Prova — ÁNH XẠ MẶT HÀNG → BÀI TOÁN AI
 ### Phân tích: mỗi loại tài sản số cần bài toán riêng nào, ngoài Matching / Pricing / Detection (code–ảnh–nhạc) đã có
 
 ---
@@ -7,7 +7,7 @@
 
 **Phát hiện quan trọng nhất khi đọc lại báo cáo:**
 
-> 3 module hiện có của FDASmart (Matching, Pricing, Detection cho code/ảnh/nhạc) **đều chỉ trả lời một câu hỏi duy nhất: "Cái này có phải bản sao không?"**
+> 3 module hiện có của Prova (Matching, Pricing, Detection cho code/ảnh/nhạc) **đều chỉ trả lời một câu hỏi duy nhất: "Cái này có phải bản sao không?"**
 >
 > Trong khi đó, **7/10 nhóm scam** đã liệt kê ở báo cáo tổng hợp lại thuộc về **ba câu hỏi khác hoàn toàn chưa có ai trả lời**:
 > - **"Cái này có an toàn không?"** (malware, backdoor, credential stealer, pickle RCE)

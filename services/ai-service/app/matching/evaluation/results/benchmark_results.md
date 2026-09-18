@@ -77,7 +77,7 @@ encode (~82ms) chứ không phải ANN search; nếu cần P99 < 50ms thì tối
    - **Kiểu query khác**: đây dùng full job posting (title + description, văn bản dài) làm
      query — bài toán gần *document-to-document similarity*, thế mạnh của paraphrase model;
      Notion dùng query tổng hợp ngắn dạng keyword — thế mạnh của BM25.
-   - **Model khác**: `paraphrase-multilingual-MiniLM-L12-v2` (fallback của FDASmart) vs
+   - **Model khác**: `paraphrase-multilingual-MiniLM-L12-v2` (fallback của Prova) vs
      `multi-qa-MiniLM-L6-cos-v1` (Notion) — paraphrase-* được train cho symmetric
      similarity, hợp bài doc-doc hơn multi-qa (asymmetric QA).
    - Corpus 20k vs 105k; qrels dày (701 relevant/query).
@@ -92,7 +92,7 @@ encode (~82ms) chứ không phải ANN search; nếu cần P99 < 50ms thì tối
    cost tỉ lệ với số token query, vòng lặp Python). Hướng xử lý nếu cần: dedupe token
    query, truncate, hoặc chuyển Elasticsearch khi scale (đã note trong spec 5.3).
 5. **Giới hạn (Limitations)**: relevance định nghĩa bằng skill-overlap (proxy, không phải
-   human judgment); corpus & query cùng nguồn Upwork (domain shift với data FDASmart thật);
+   human judgment); corpus & query cùng nguồn Upwork (domain shift với data Prova thật);
    chưa đánh giá query tiếng Việt end-to-end (chờ test set VI); recall ANN đo trên vectors
    tổng hợp.
 

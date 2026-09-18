@@ -1,4 +1,4 @@
-# DESIGN.md — FDASmart Mobile App (Flutter)
+# DESIGN.md — Prova Mobile App (Flutter)
 
 > File này là **nguồn sự thật duy nhất** về UI/UX cho app Flutter.
 > Claude PHẢI đọc file này trước khi viết bất kỳ Widget nào.
@@ -9,7 +9,7 @@
 ## 1. BRAND IDENTITY
 
 ```
-Tên app:     FDASmart
+Tên app:     Prova
 Tagline:     Freelance Digital Assets Smart & Secure
 Lĩnh vực:   Web3 · AI · Smart Contract · NFT
 Cảm giác:   Hiện đại · Tin cậy · Công nghệ cao · Tối giản
@@ -273,7 +273,7 @@ class AppTypography {
 ### Typography Usage Rules
 
 ```
-displayLarge  → Logo "FDASmart" trên onboarding, chỉ màn onboarding
+displayLarge  → Logo "Prova" trên onboarding, chỉ màn onboarding
 headingXL     → Project title ("Thiết kế Website...")
 headingLG     → Screen title trong AppBar
 headingMD     → Section header ("Dự án nổi bật", "AI Matching")
@@ -632,8 +632,8 @@ AppBar(
   backgroundColor: AppColors.surface,
   leading: IconButton(icon: Icon(Icons.menu)),
   title: Row([
-    FDASmartLogo(height: 28),
-    Text('FDASmart', style: headingMD.copyWith(color: primary))
+    ProvaWordmark(height: 28),
+    Text('Prova', style: headingMD.copyWith(color: primary))
   ]),
   centerTitle: true,
   actions: [NotificationBell(hasDot: true)],
@@ -694,8 +694,8 @@ Status bar: light (white icons)
 All text: white
 
 Logo area (top 30%):
-  - FDASmart logo icon: 80x80px, gradient primary, 3D-style, centered
-  - "FDASmart" text: displayLarge, white, center
+  - Prova logo icon: 80x80px, gradient primary, 3D-style, centered
+  - "Prova" text: displayLarge, white, center
   - Tagline: bodyLG, textOnDarkSub, center, padding horizontal 32
 
 Illustration (middle 35%):
@@ -935,7 +935,7 @@ lib/
 │   │   └── nft_hexagon.png               ← Screen 4 banner
 │   ├── icons/
 │   │   ├── avalanche_logo.svg
-│   │   ├── fdasmart_logo.svg
+│   │   ├── prova_logo.svg
 │   │   └── ...
 │   └── animations/
 │       ├── loading_blockchain.json       ← Lottie

@@ -1,4 +1,4 @@
-# FDASmart — BÁO CÁO TỔNG HỢP
+# Prova — BÁO CÁO TỔNG HỢP
 ### Nghiên cứu thị trường tài sản số, định vị chống scam & kiến trúc module AI
 *Tổng hợp từ Báo cáo Phần 1 (thị trường) và Phần 2 (chống scam + kỹ thuật AI)*
 
@@ -48,7 +48,7 @@
 | Creative Market | 12–50% | |
 | Etsy (digital) | ~10–15% tổng | |
 | Unity Asset Store | 30% | Fab (Epic) chỉ 12% → áp lực giảm phí |
-| **Cơ hội FDASmart** | **Mục tiêu take rate < 10%** | Phí thấp là điều kiện gia nhập, **không phải** USP |
+| **Cơ hội Prova** | **Mục tiêu take rate < 10%** | Phí thấp là điều kiện gia nhập, **không phải** USP |
 
 ---
 
@@ -67,7 +67,7 @@
 | **Scam crypto** | ~17 tỷ USD (2025); giá trị/lượt scam **+253%**; scam có AI **sinh lời gấp 4,5 lần**; impersonation **+1.400%** | Chainalysis 2026 Crypto Crime Report |
 | Malware supply chain | **454.648** package độc hại mới (2025), >99% trên npm | Sonatype |
 
-### 2.2. Phân loại 10 nhóm scam & khả năng xử lý của FDASmart
+### 2.2. Phân loại 10 nhóm scam & khả năng xử lý của Prova
 
 | # | Loại scam | Stake/Slash | Escrow | NFT Provenance | **Cần module AI?** |
 |---|---|:---:|:---:|:---:|:---:|
@@ -118,7 +118,7 @@
 
 ### 4.1. Nhóm tài sản truyền thống
 
-| Loại tài sản | Quy mô/tăng trưởng | Cầu | Cung | Cạnh tranh | Tăng trưởng | Phù hợp FDASmart |
+| Loại tài sản | Quy mô/tăng trưởng | Cầu | Cung | Cạnh tranh | Tăng trưởng | Phù hợp Prova |
 |---|---|:---:|:---:|:---:|:---:|:---:|
 | **Source code/component** | Outsourcing IT ~744 tỷ USD | Cao | Cao (mạnh ở VN) | TB | Cao | **★★★★★** |
 | **Template (web/design)** | Envato payout >1,3 tỷ USD, ~42.000 author | Cao | Cao | Cao | Cao | **★★★★★** |
@@ -374,9 +374,9 @@
 
 - **Số liệu quy mô thị trường** từ các hãng nghiên cứu thương mại có methodology proprietary; cùng một thị trường có thể chênh **2–3 lần** (creator economy 149–254 tỷ USD; e-learning CAGR 7,6%–20%). → Đọc như **khoảng ước lượng**, luôn trích rõ tên hãng. Số liệu đáng tin nhất là do chính công ty công bố (Envato payout >1,3 tỷ USD; Sketchfab >5 triệu model; CGTrader >2 triệu model).
 - **Thiệt hại scam VN chênh lệch lớn** giữa nguồn (NCA ~744 triệu USD survey-based vs A05 ~172 triệu USD case-based) do underreporting → trích rõ nguồn và phương pháp trong luận văn.
-- **Hiệu năng model trên dataset công khai** (BERT ~91–96% fake review; CLIP AUC ~0,945; PhoBERT 86,89% ViSpamReviews) là kết quả nghiên cứu; hiệu năng **thực tế trên dữ liệu FDASmart sẽ thấp hơn** và cần fine-tune + đánh giá lại.
+- **Hiệu năng model trên dataset công khai** (BERT ~91–96% fake review; CLIP AUC ~0,945; PhoBERT 86,89% ViSpamReviews) là kết quả nghiên cứu; hiệu năng **thực tế trên dữ liệu Prova sẽ thấp hơn** và cần fine-tune + đánh giá lại.
 - **Ước tính chi phí $15–20/tháng** giả định lưu lượng nhỏ giai đoạn capstone; fine-tune PhoBERT/CLIP có thể cần **thuê GPU theo giờ**, tách khỏi budget vận hành.
-- **Envato phí 50%** là chính sách công bố, mới có hiệu lực 01/7/2026 → cần theo dõi phản ứng di cư tác giả (đây là cửa sổ cơ hội cho FDASmart).
+- **Envato phí 50%** là chính sách công bố, mới có hiệu lực 01/7/2026 → cần theo dõi phản ứng di cư tác giả (đây là cửa sổ cơ hội cho Prova).
 - **Khung pháp lý tài sản mã hóa VN** đang ở giai đoạn thí điểm 5 năm (2025–2030), còn nhiều điểm sẽ được cụ thể hóa bằng nghị định/thông tư dưới luật.
 - **zkML bị loại** dựa trên đánh giá công nghệ tại 2026; có thể thay đổi khi EZKL/Modulus Labs trưởng thành (hiện chỉ khả thi cho model ≤18 triệu tham số).
 - Một số con số là **nguồn thứ cấp/tracker bên thứ ba** (Unity asset count 13k–122k; IEEE survey "GNN phát hiện nhiều hơn ~40% fraud ring") → cần kiểm chứng nguồn gốc trước khi đưa vào luận văn.
