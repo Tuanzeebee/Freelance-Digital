@@ -35,7 +35,9 @@ services:
     # Dependents wait for AMQP to accept connections, not just container start
     # (asset-service exits on a refused dial).
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      # Plain TCP accept on 5672: rabbitmq-diagnostics boots an Erlang CLI
+      # that alone can exceed the 10s timeout on a loaded dev machine.
+      test: ["CMD-SHELL", "nc -z localhost 5672"]
       interval: 10s
       timeout: 10s
       start_period: 30s
