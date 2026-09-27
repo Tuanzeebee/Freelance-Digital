@@ -1,7 +1,7 @@
 # Graph Report - Freelance-Digital  (2026-09-28)
 
 ## Corpus Check
-- 581 files · ~675,452 words
+- 581 files · ~675,781 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 62 file(s) not represented in the graph (top: (none) 20, .xml 10, .ipynb 8)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `45a13168`
+- Built from commit: `9ec5aec9`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -1180,7 +1180,7 @@ Nodes (7): github.com/pquerna/otp/totp.ValidateOpts, generateRecoveryCodes(), Au
 
 ### Community 199 - "3. Playbooks"
 Cohesion: 0.12
-Nodes (16): 1. Moving parts, 2. Metrics & alerts, 3. Playbooks, 4. Secrets & keys, 5. Accepted security findings (Phase 7 scan, 2026-09-27), ai-service down → assets `FAILED`, Analytics / popularity stale, asset-service / asset-worker — Runbook (+8 more)
+Nodes (16): 1. Moving parts, 2. Metrics & alerts, 3. Playbooks, 4. Secrets & keys, 5. Security scans, ai-service down → assets `FAILED`, Analytics / popularity stale, asset-service / asset-worker — Runbook (+8 more)
 
 ### Community 200 - "15. Kế hoạch đánh giá và test scenarios"
 Cohesion: 0.22

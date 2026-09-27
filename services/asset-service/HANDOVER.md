@@ -1,0 +1,194 @@
+# Module 03 — Asset Management: Handover
+
+> **Trạng thái:** HOÀN TẤT — CP0 → CP7 đã duyệt (2026-09-27 → 2026-09-28).
+> **Đọc file này trước** khi sửa bất cứ gì liên quan tới tài sản số (upload, kiểm định, đăng ký on-chain, marketplace, download, analytics) — cho người lẫn AI.
+> Chi tiết thiết kế: [03_ASSET_MANAGEMENT.md](03_ASSET_MANAGEMENT.md) (spec v2) · Vận hành: [RUNBOOK.md](RUNBOOK.md) · API: [api/openapi.yaml](api/openapi.yaml) · Quyết định: [ADR-003](../../docs/decisions/003-asset-management-v2.md) · E2E: [test/e2e/](test/e2e/README.md)
+
+---
+
+## 1. Module này làm gì (30 giây)
+
+Seller đăng **gói .zip** (source code / template web / mobile app / workflow) → hệ thống quét virus, kiểm tra zip, AI so trùng lặp → **seller tự ký `register()` bằng ví của mình** lên `AssetRegistry` (Avalanche Fuji) → niêm yết giá **VND + AVAX** → buyer xem preview (cây thư mục + README), mua (khi có payment-service) và tải file gốc **đã mã hoá** qua link ngắn hạn.
+
+Nguyên tắc không được phá (DoD — grep để kiểm):
+1. `REGISTERED` **chỉ** đạt qua `registry.confirmed` đã verify receipt — writer duy nhất `StatusUsecase.ApplyRegistry`.
+2. Backend **không bao giờ gửi tx thay seller** (blockchain-service chỉ *ký* attestation EIP-712).
+3. File gốc chỉ ra ngoài qua `GET /downloads/:token` có kiểm quyền; bucket MinIO private; `asset-originals` 100% ciphertext (AES-256-GCM envelope).
+4. Identity chỉ từ header `X-User-*` do gateway ký HMAC (`goauth.InternalAuth`) — không đọc `c.Get("X-User-ID")` trần.
+5. Không bundle nào bỏ qua ClamAV; hạ tầng lỗi ⇒ retry/requeue, **không bao giờ** tự PASS.
+
+---
+
+## 2. Luồng chính
+
+```
+Seller ─POST /assets (metadata)──────▶ DRAFT + presigned multipart (MinIO asset-staging, part 16MB, 1h)
+Browser ─PUT parts (đọc header ETag)─▶ MinIO
+Seller ─POST /assets/:id/upload-complete─▶ PENDING + job asset.process
+asset-worker: size/sha256 → zip guards + canonical hash + preview → dup check → ClamAV
+            → DETECTING + asset.uploaded{bundle_url presigned 15'} ──▶ ai-service
+ai-service ─detection.completed{verdict}─▶ asset-service:
+            PASS/REGISTER_FLAGGED→PASSED · PENDING_REVIEW/NEW_VERSION→HOLD (NEW_VERSION có parent → PASSED)
+            REJECT/SELF_DUPLICATE→REJECTED · ERROR→FAILED (sweep retry sau 15')
+            + job asset.finalize: PASSED/HOLD → mã hoá vào asset-originals; rejected → xoá staging
+PASSED → registry.attestation_requested ─▶ blockchain-service ký EIP-712 → registry.attestation_issued
+Seller ─GET /:id/register-params (200 | 202 đang ký)─▶ ví seller gửi register(...) ─▶ AssetRegistry
+Seller ─POST /:id/register-tx {tx_hash}─▶ REGISTERING → registry.tx_submitted
+blockchain-service: poll receipt (≤30'), verify to==registry + log AssetRegistered(assetId, seller, contentHash)
+            → registry.confirmed (ok | TX_REVERTED/WRONG_CONTRACT/NOT_THIS_ASSET/TX_TIMEOUT → về PASSED)
+REGISTERED → PATCH giá (If-Match ETag) → POST /:id/list → LISTED + outbox asset.listed (fdasmart.events)
+asset-worker: outbox relay → RabbitMQ; search-sync → Meilisearch (chỉ LISTED)
+payment.completed (tương lai, payment-service) → entitlements → POST /:id/download → token 5' / 3 lượt
+```
+
+**State machine** (`internal/usecase/state.go`, CAS + ghi `asset_status_history`):
+`DRAFT→{PENDING,ABANDONED}` · `PENDING→{DETECTING,UPLOAD_FAILED,REJECTED}` · `DETECTING→{PASSED,HOLD,REJECTED,FAILED}` · `FAILED→DETECTING` · `HOLD→{PASSED,REJECTED}` · `PASSED→{REGISTERING,ABANDONED}` · `REGISTERING→{REGISTERED,PASSED}`.
+`sale_status` (`DRAFT/LISTED/PAUSED`) tách riêng; chỉ `REGISTERED` mới `LISTED`. `version` = **phiên bản nội dung** (ADR-002), **không** phải optimistic lock — ETag = `updated_at` (µs).
+
+---
+
+## 3. Sửa gì thì mở file nào
+
+### Backend `services/asset-service` (Go, 2 binary cùng image)
+| Việc | File |
+|---|---|
+| Route, rate limit, mapping lỗi → HTTP | `internal/handler/asset_handler.go`, `market_handler.go`, `commerce_handler.go`, `response.go` |
+| Tạo draft, validate metadata, upload-complete, xoá | `internal/usecase/upload_usecase.go` |
+| Pipeline worker (process / finalize / sweep / retry FAILED) | `internal/usecase/worker_usecase.go`, `cmd/asset-worker/main.go` |
+| Zip guards, canonical hash, preview README | `internal/usecase/zip.go` |
+| Verdict AI → trạng thái, registry.confirmed | `internal/usecase/status_usecase.go` |
+| register-params / register-tx / attestation | `internal/usecase/register_usecase.go` |
+| PATCH/ETag, list/unlist, browse, search, categories, search-sync, reindex | `internal/usecase/market_usecase.go` |
+| Ownership, entitlement, download token, track, analytics, rollup, moderation | `internal/usecase/commerce_usecase.go` |
+| Bảng cạnh trạng thái | `internal/usecase/state.go` |
+| SQL (sqlc) | `internal/repository/queries/*.sql` → regen `internal/repository/sqlcdb` (xem README "Code generation") |
+| Repository | `internal/repository/{asset,market,commerce,outbox}_repository.go` |
+| RabbitMQ (publisher, consumer, DLQ, reconnect, relay) | `internal/queue/{rabbitmq,consumer,publisher,relay}.go` |
+| MinIO / ClamAV / Meilisearch / Redis | `internal/storage/minio.go`, `internal/scan/clamd.go`, `internal/search/meili.go`, `internal/redisx/` |
+| Mã hoá envelope | `internal/crypto/envelope.go` |
+| Metrics Prometheus (stdlib) | `internal/metrics/metrics.go`, `internal/handler/metrics.go` |
+| Env/config (fail-closed ở production) | `internal/config/config.go` |
+| Migrations | `migrations/0001…0005` (golang-migrate, bảng version `asset_service_schema_migrations`) |
+
+### Service khác đã sửa vì module này
+| Service | Thay đổi |
+|---|---|
+| `services/blockchain-service` | Viết lại: chỉ **ký** attestation (`internal/registrar`, `internal/wallet`), verify receipt, `ConsumeForever` reconnect; test trên simulated chain với bytecode thật `internal/contract/testdata/AssetRegistry.bin` |
+| `services/api-gateway` | Route `/api/v1/assets*`, `/me/assets*`, `/categories`, `/downloads/*`, `/moderation/*` → asset-service (`internal/proxy/proxy.go`); ghi đè `X-Forwarded-For`; không chạy ở production nếu thiếu `INTERNAL_HMAC_SECRET` |
+| `services/ai-service` | `app/similarity/detection/consumer.py` dùng `bundle_url` trong event |
+| `services/user-service` | `PUT /api/v1/me/role` — user tự chọn persona `CLIENT/FREELANCER/BOTH` (atomic CTE, 10/giờ); ADMIN/MODERATOR chỉ admin gán |
+| `contracts/` | **Không đổi** — dùng đường `register(..., attestation)` EIP-712 sẵn có |
+
+### Frontend `apps/web`
+| Việc | File |
+|---|---|
+| HTTP client (envelope, token trong memory, refresh 1 lần khi 401, `X-Client-Type: web`) | `lib/api.ts` |
+| Session: login/OTP/MFA/SIWE, link ví, `ensureWalletSession`, `selectRole` | `lib/session.ts` |
+| Hook react-query + upload multipart + sha256 | `lib/assets.ts` |
+| Tiền tệ (VND `Intl`, wei↔AVAX bằng viem, không float) | `lib/format.ts` |
+| wagmi (Fuji, injected) + ABI | `lib/wagmi.ts`, `lib/registry.ts`, `app/providers.tsx` |
+| Proxy `/api/v1/*` → gateway (same-origin, không CORS) | `next.config.mjs` (`API_PROXY_URL`) |
+| UI chung (Button, ErrorBox, WalletGate, RegisterOnChain, PreviewPanel…) | `app/components/marketplace/ui.tsx` |
+| Màn hình | `marketplace/{AssetMarketplace,AssetSearch,AssetDetails,UploadAsset,AssetUpdate,AssetUnlist(=Tài sản của tôi),VerifyNFTOwnership,AssetAnalytics,AssetDuplicateFork(=Phiên bản mới)}View.tsx`, `presentation/AssetPreviewWatermarkView.tsx` |
+| Auth thật / ví | `auth/AuthView.tsx`, `wallet/MultiWalletView.tsx`, `shared/ClientLayout.tsx` (restoreSession, logout, onboarding → persona) |
+| Điều hướng Asset Hub | `workspace/DashboardView.tsx` (mục seller chỉ hiện khi FREELANCER/BOTH) |
+
+### Hạ tầng
+`docker-compose.yml` (minio, minio-init, meilisearch, clamav, asset-worker — profile `worker`; blockchain-service — profile `chain`), `infrastructure/docker/clamav/clamd.conf` (giới hạn 600M), `infrastructure/k8s/{deployments/asset-service,asset-worker,asset-infra}.yaml`, `configmaps/asset-config.yaml`, `secrets/app-secrets.example.yaml` (`asset-secrets`), `monitoring/prometheus/prometheus.yml` (asset-worker :9090, RabbitMQ :15692).
+
+---
+
+## 4. API & sự kiện (tóm tắt — nguồn chuẩn là openapi.yaml)
+
+**HTTP** (qua gateway `/api/v1`): `GET /assets` (browse, cursor) · `GET /assets/search` · `GET /categories` · `POST /assets` · `GET|PATCH|DELETE /assets/:id` · `POST /assets/:id/upload-complete` · `GET /assets/:id/register-params` · `POST /assets/:id/register-tx` · `POST /assets/:id/{list,unlist}` · `GET /assets/:id/ownership` · `POST /assets/:id/download` · `GET /downloads/:token` · `POST /assets/:id/track` · `GET /me/assets` · `GET /me/assets/analytics` · `GET /moderation/assets` · `POST /moderation/assets/:id/decision` · (user-service) `PUT /me/role`.
+
+**RabbitMQ**
+| Exchange | Routing key | Producer → Consumer |
+|---|---|---|
+| `asset.events` | `asset.process`, `asset.finalize` | asset-service → asset-worker (queue `asset-worker.jobs`) |
+| `asset.events` | `asset.uploaded` | asset-worker → ai-service |
+| `asset.events` | `detection.completed` | ai-service → asset-service (`asset-service.status`) |
+| `asset.events` | `registry.attestation_requested`, `registry.tx_submitted` | asset-service → blockchain-service (`blockchain-service.registrar`) |
+| `asset.events` | `registry.attestation_issued`, `registry.confirmed` | blockchain-service → asset-service |
+| `fdasmart.events` | `asset.listed/delisted/price_changed/updated` | asset-service (outbox) → user-service, search-sync (`asset-worker.search`), payment-service (tương lai) |
+| `fdasmart.events` | `payment.completed` | payment-service (tương lai) → asset-service (entitlements) |
+
+Lỗi xử lý 2 lần → `asset-service.dlq` (header `x-original-*`, `x-error`). Mọi handler idempotent (CAS + `processed_events`).
+
+---
+
+## 5. Kiểm tra sau khi sửa
+
+```bash
+# Unit (Windows: AppControl chặn *.test.exe → chạy trong container)
+MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W):/src" -v gomodcache:/go/pkg/mod \
+  -w /src/services/asset-service -e GOTOOLCHAIN=local golang:1.26-alpine go test ./...
+# tương tự cho blockchain-service, api-gateway, user-service
+
+# Frontend
+cd apps/web && npm test && npm run typecheck && npm run lint && npx next build
+
+# E2E (stack cô lập, port lệch) — xem test/e2e/README.md
+```
+Số liệu lần cuối (2026-09-28, Go 1.26.8): unit pass cả 5 service Go; coverage usecase 83.9% / crypto 82.4% / metrics 94.4%; E2E **124/124** (P3 34, P4 16, P5 31 — p95 list 3.7 ms, search 5.5 ms, P6 28, P7 15) + persona 10/10; vitest 21/21; `gosec` không HIGH; `govulncheck` 0.
+
+Sau khi sửa code: `graphify update .`; cập nhật `openapi.yaml` nếu đổi API; ghi quyết định kiến trúc vào ADR-003 (phụ lục) hoặc ADR mới.
+
+---
+
+## 6. Bẫy đã gặp (đừng giẫm lại)
+
+| Triệu chứng | Nguyên nhân / cách xử lý |
+|---|---|
+| Migration asset bị bỏ qua | Các service dùng chung DB: mỗi service phải có bảng version riêng `x-migrations-table=<svc>_schema_migrations` (Makefile đã làm) |
+| `42P08 inconsistent types deduced for parameter` | Trong sqlc query cần ép kiểu tường minh (`@to_status::text`) |
+| Image `minio/minio`, `minio/mc` không pull được | Dùng `pgsty/minio`, `pgsty/mc` (đã pin) |
+| ClamAV báo lỗi với bundle > 100MB | Tăng `StreamMaxLength/MaxScanSize/MaxFileSize` = 600M (`clamd.conf`, ConfigMap `clamd-config`) |
+| Browser upload lỗi "Storage did not expose ETag" | MinIO phải cho phép origin web (`MINIO_API_CORS_ALLOW_ORIGIN`) — MinIO mặc định đã expose `Etag` (đã kiểm) |
+| asset-service chết khi RabbitMQ restart | Đã sửa: redial trong `channel()` + `ConsumeForever` (asset-service, asset-worker, blockchain-service) |
+| Simulated chain báo lỗi PUSH0 khi deploy | Đặt GasLimit cố định khi deploy trong test |
+| Shutdown giữa chừng bị tính là verify thất bại | ctx cancel ⇒ trả lỗi, không publish thất bại |
+| Header zip khai size ≥ 2^63 lọt qua giới hạn | Đã sửa: so sánh bằng `uint64` (`zip.go`), có test |
+| Asset `FAILED` kẹt mãi | Đã sửa: sweep đưa `FAILED→DETECTING` sau 15' (chưa có trần số lần — `ponytail:` note) |
+| Ingress k8s trả `/` cho mọi API | Đã bỏ `rewrite-target: /` |
+| RabbitMQ container "unhealthy" trên máy yếu | Healthcheck dùng `nc -z localhost 5672` (CLI diagnostics quá chậm) |
+| Docker Desktop treo khi build | Build **tuần tự** từng image; tăng RAM Docker Desktop |
+| Coverage `go test -cover` nhiều package ra số thấp bất thường | Đo từng package (`-coverprofile`) — package không có test làm lệch |
+| Stack dev của user chiếm port mặc định | E2E dùng project `p3e2e` + `test/e2e/compose.e2e.yml` (port 28xxx/29xxx) — **không** đụng stack `freelance-digital` |
+| Seller mới không upload được (403) | Tài khoản mặc định là CLIENT → FE nút "Trở thành người bán" gọi `PUT /me/role` rồi refresh token |
+| Go 1.22 không vá được lỗ hổng | Toolchain chuẩn = **Go 1.26.x** (`golang:1.26-alpine`, CI `setup-go 1.26`); `go` directive nâng 1.25.0 chỉ ở module cần (ADR-003 phụ lục) |
+
+Quirk máy dev Windows: `export GOPATH="$USERPROFILE/go"` trước lệnh `go`; `MSYS_NO_PATHCONV=1` cho `docker run -v`; `core.autocrlf=true` nên `gofmt -l` báo sai do CRLF — kiểm bằng `tr -d '\r' < f | gofmt -l`.
+
+---
+
+## 7. Việc còn mở / nợ kỹ thuật
+
+| Mục | Ghi chú |
+|---|---|
+| payment-service chưa có | Nút "Mua" đang tắt; asset-service đã sẵn consumer `payment.completed` → `entitlements` (payload ở spec §15) |
+| Demo Fuji thật | Cần `ASSET_REGISTRY_ADDRESS` + `REGISTRAR_PRIVATE_KEY` có `REGISTRAR_ROLE` (Vault); luồng MetaMask chưa chạy tay trên Fuji |
+| Moderation | Chỉ có HTTP (`/moderation/*`), chưa có moderation-service / UI admin |
+| Xoay vòng `ASSET_KEK` | Chưa tự động (phải re-wrap `dek_encrypted`); mất KEK = mất toàn bộ file gốc |
+| File gốc của asset bị REJECTED | Vẫn giữ (đã mã hoá); chưa có chính sách purge |
+| Retry FAILED không có trần | `ponytail:` trong `worker_usecase.go` |
+| Metrics tự viết (stdlib) | Đổi sang `prometheus/client_golang` nếu cần gauge/process metrics (`ponytail:` trong `metrics.go`) |
+| Storage adapter | Chưa có unit test, chỉ E2E |
+| Google OAuth trên web | Backend có, web chưa có trang `/oauth/callback` |
+| Dispute / DISPUTED / REVOKED | Chờ Module Dispute + chain listener `AssetStatusChanged` |
+
+---
+
+## 8. Lịch sử phase
+
+| Phase | Nội dung | Kết quả |
+|---|---|---|
+| 0 | Spec v2 + ADR-003 (EIP-712 non-custodial, giá VND+AVAX, chỉ ZIP, MinIO/Meili/ClamAV/sqlc) | duyệt |
+| 1 | go-auth InternalAuth, gateway route, bảng migration riêng, compose infra | duyệt |
+| 2 | Migration 0003, sqlc, state machine CAS + history, outbox, DLQ | duyệt |
+| 3 | Presigned multipart, asset-worker, ClamAV, preview, envelope encryption | E2E 34/34 |
+| 4 | blockchain-service ký attestation + verify receipt; register-params / register-tx | E2E 16/16 (Anvil) |
+| 5 | PATCH/ETag, list/unlist, browse/search, Redis cache + rate limit, Meilisearch | E2E 31/31, p95 < 10 ms |
+| 6 | Ownership, entitlement + download, tracking/analytics, moderation, phiên bản mới | E2E 28/28 |
+| F | Frontend nối API thật (auth, ví, upload 4 bước, marketplace…) | vitest 21/21, build sạch |
+| 7 | gosec/govulncheck, Go 1.26, metrics, retry FAILED, reconnect, k8s, runbook, `PUT /me/role` | E2E 15/15 + hồi quy 124/124 |

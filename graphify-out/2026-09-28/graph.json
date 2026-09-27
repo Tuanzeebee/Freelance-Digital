@@ -4017,7 +4017,7 @@
       "file_type": "code",
       "norm_label": "match()",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L69"
+      "source_location": "L72"
     },
     {
       "id": "services_ai_service_app_matching_router_matching_health",
@@ -4029,7 +4029,7 @@
       "file_type": "code",
       "norm_label": "matching_health()",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L125"
+      "source_location": "L128"
     },
     {
       "id": "services_ai_service_app_matching_router_register_freelancer",
@@ -4041,7 +4041,7 @@
       "file_type": "code",
       "norm_label": "register_freelancer()",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L108"
+      "source_location": "L111"
     },
     {
       "id": "services_ai_service_app_matching_services_sbert_fallback_sbertfallbackindex_add_one",
@@ -6165,7 +6165,7 @@
       "file_type": "code",
       "norm_label": "health()",
       "source_file": "services/ai-service/main.py",
-      "source_location": "L40"
+      "source_location": "L38"
     },
     {
       "id": "services_ai_service_main_lifespan",
@@ -8137,7 +8137,7 @@
       "file_type": "code",
       "norm_label": "_load_bm25_index()",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L47"
+      "source_location": "L48"
     },
     {
       "id": "services_ai_service_app_matching_services_bm25_index_freelancerbm25index_add_one",
@@ -8761,7 +8761,7 @@
       "file_type": "code",
       "norm_label": "_fake_description()",
       "source_file": "services/ai-service/app/pricing/src/data/make_synthetic.py",
-      "source_location": "L36"
+      "source_location": "L39"
     },
     {
       "id": "services_ai_service_app_pricing_src_data_make_synthetic_main",
@@ -8773,7 +8773,7 @@
       "file_type": "code",
       "norm_label": "main()",
       "source_file": "services/ai-service/app/pricing/src/data/make_synthetic.py",
-      "source_location": "L86"
+      "source_location": "L89"
     },
     {
       "id": "services_ai_service_app_pricing_src_data_make_synthetic_make_synthetic",
@@ -8785,7 +8785,7 @@
       "file_type": "code",
       "norm_label": "make_synthetic()",
       "source_file": "services/ai-service/app/pricing/src/data/make_synthetic.py",
-      "source_location": "L48"
+      "source_location": "L51"
     },
     {
       "id": "services_ai_service_app_pricing_src_features_build_features_build_feature_pipeline",
@@ -8857,7 +8857,7 @@
       "file_type": "code",
       "norm_label": "evaluate()",
       "source_file": "services/ai-service/app/pricing/src/models/evaluate.py",
-      "source_location": "L30"
+      "source_location": "L35"
     },
     {
       "id": "services_ai_service_app_pricing_src_models_evaluate_evaluate_train_variant",
@@ -8869,7 +8869,7 @@
       "file_type": "code",
       "norm_label": "_train_variant()",
       "source_file": "services/ai-service/app/pricing/src/models/evaluate.py",
-      "source_location": "L51"
+      "source_location": "L56"
     },
     {
       "id": "services_ai_service_app_pricing_src_models_evaluate_main",
@@ -8881,7 +8881,7 @@
       "file_type": "code",
       "norm_label": "main()",
       "source_file": "services/ai-service/app/pricing/src/models/evaluate.py",
-      "source_location": "L126"
+      "source_location": "L131"
     },
     {
       "id": "services_ai_service_app_pricing_src_models_train_dataset_hash",
@@ -31130,14 +31130,14 @@
       "source_location": "L104"
     },
     {
-      "id": "services_asset_service_runbook_5_accepted_security_findings_phase_7_scan_2026_09_27",
-      "label": "5. Accepted security findings (Phase 7 scan, 2026-09-27)",
+      "id": "services_asset_service_runbook_5_security_scans",
+      "label": "5. Security scans",
       "_origin": "ast",
       "community": 199,
       "community_name": "3. Playbooks",
       "file_type": "document",
       "node_kind": "heading",
-      "norm_label": "5. accepted security findings (phase 7 scan, 2026-09-27)",
+      "norm_label": "5. security scans",
       "source_file": "services/asset-service/RUNBOOK.md",
       "source_location": "L112"
     },
@@ -52307,7 +52307,7 @@
       "node_kind": "heading",
       "norm_label": "he qua",
       "source_file": "docs/decisions/2026-09-28-docker-dev-profiles-and-build-cache.md",
-      "source_location": "L31"
+      "source_location": "L36"
     },
     {
       "id": "docs_decisions_2026_09_28_docker_dev_profiles_and_build_cache_quy\u1ebft_\u0111\u1ecbnh",
@@ -57221,7 +57221,7 @@
       "source_location": ""
     },
     {
-      "id": "services_ai_service_app_matching_router_rationale_48",
+      "id": "services_ai_service_app_matching_router_rationale_49",
       "label": "Restore the persisted index on startup so a restart doesn't lose data (muc 7).\u2026",
       "_origin": "ast",
       "community": 44,
@@ -57229,7 +57229,7 @@
       "file_type": "rationale",
       "norm_label": "restore the persisted index on startup so a restart doesn't lose data (muc 7)....",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L48"
+      "source_location": "L49"
     },
     {
       "id": "services_ai_service_app_matching_services_bm25_index_rationale_106",
@@ -63675,7 +63675,7 @@
       "source_location": "L1"
     },
     {
-      "id": "services_ai_service_app_pricing_src_data_make_synthetic_rationale_37",
+      "id": "services_ai_service_app_pricing_src_data_make_synthetic_rationale_40",
       "label": "M\u00f4 t\u1ea3 gi\u1ea3: tr\u1ed9n filler + t\u1eeb kho\u00e1 k\u1ef9 thu\u1eadt c\u1ee7a asset_type v\u1edbi m\u1eadt \u0111\u1ed9 ng\u1eabu nhi\u00ean.",
       "_origin": "ast",
       "community": 63,
@@ -63683,7 +63683,7 @@
       "file_type": "rationale",
       "norm_label": "mo ta gia: tron filler + tu khoa ky thuat cua asset_type voi mat \u0111o ngau nhien.",
       "source_file": "services/ai-service/app/pricing/src/data/make_synthetic.py",
-      "source_location": "L37"
+      "source_location": "L40"
     },
     {
       "id": "services_ai_service_app_pricing_src_features_build_features_rationale_1",
@@ -78996,7 +78996,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L55",
+      "source_location": "L56",
       "weight": 1.0
     },
     {
@@ -79008,7 +79008,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L58",
+      "source_location": "L61",
       "weight": 1.0
     },
     {
@@ -79020,7 +79020,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L74",
+      "source_location": "L77",
       "weight": 1.0
     },
     {
@@ -79032,7 +79032,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L90",
+      "source_location": "L93",
       "weight": 1.0
     },
     {
@@ -79044,7 +79044,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L126",
+      "source_location": "L129",
       "weight": 1.0
     },
     {
@@ -79056,7 +79056,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L119",
+      "source_location": "L122",
       "weight": 1.0
     },
     {
@@ -80280,7 +80280,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "services/ai-service/app/pricing/src/data/make_synthetic.py",
-      "source_location": "L87",
+      "source_location": "L90",
       "weight": 1.0
     },
     {
@@ -80292,7 +80292,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "services/ai-service/app/pricing/src/data/make_synthetic.py",
-      "source_location": "L51",
+      "source_location": "L54",
       "weight": 1.0
     },
     {
@@ -80304,7 +80304,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "services/ai-service/app/pricing/src/data/make_synthetic.py",
-      "source_location": "L53",
+      "source_location": "L56",
       "weight": 1.0
     },
     {
@@ -80700,7 +80700,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "services/ai-service/app/pricing/src/models/evaluate.py",
-      "source_location": "L31",
+      "source_location": "L36",
       "weight": 1.0
     },
     {
@@ -80712,7 +80712,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "services/ai-service/app/pricing/src/models/evaluate.py",
-      "source_location": "L37",
+      "source_location": "L42",
       "weight": 1.0
     },
     {
@@ -80724,7 +80724,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "services/ai-service/app/pricing/src/models/evaluate.py",
-      "source_location": "L41",
+      "source_location": "L46",
       "weight": 1.0
     },
     {
@@ -80736,7 +80736,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "services/ai-service/app/pricing/src/models/evaluate.py",
-      "source_location": "L42",
+      "source_location": "L47",
       "weight": 1.0
     },
     {
@@ -80748,7 +80748,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "services/ai-service/app/pricing/src/models/evaluate.py",
-      "source_location": "L45",
+      "source_location": "L50",
       "weight": 1.0
     },
     {
@@ -80760,7 +80760,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "services/ai-service/app/pricing/src/models/evaluate.py",
-      "source_location": "L52",
+      "source_location": "L57",
       "weight": 1.0
     },
     {
@@ -80772,7 +80772,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "services/ai-service/app/pricing/src/models/evaluate.py",
-      "source_location": "L52",
+      "source_location": "L57",
       "weight": 1.0
     },
     {
@@ -80784,7 +80784,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "services/ai-service/app/pricing/src/models/evaluate.py",
-      "source_location": "L56",
+      "source_location": "L61",
       "weight": 1.0
     },
     {
@@ -80796,7 +80796,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "services/ai-service/app/pricing/src/models/evaluate.py",
-      "source_location": "L127",
+      "source_location": "L132",
       "weight": 1.0
     },
     {
@@ -95928,7 +95928,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "services/ai-service/app/pricing/src/models/evaluate.py",
-      "source_location": "L51",
+      "source_location": "L56",
       "weight": 1.0
     },
     {
@@ -96108,7 +96108,7 @@
       "confidence_score": 1.0,
       "context": "decorator",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L68",
+      "source_location": "L71",
       "weight": 1.0
     },
     {
@@ -96120,7 +96120,7 @@
       "confidence_score": 1.0,
       "context": "decorator",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L124",
+      "source_location": "L127",
       "weight": 1.0
     },
     {
@@ -96132,7 +96132,7 @@
       "confidence_score": 1.0,
       "context": "decorator",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L107",
+      "source_location": "L110",
       "weight": 1.0
     },
     {
@@ -96888,7 +96888,7 @@
       "confidence_score": 1.0,
       "context": "decorator",
       "source_file": "services/ai-service/main.py",
-      "source_location": "L39",
+      "source_location": "L37",
       "weight": 1.0
     },
     {
@@ -107151,7 +107151,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L19",
+      "source_location": "L20",
       "weight": 1.0
     },
     {
@@ -107163,7 +107163,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L19",
+      "source_location": "L20",
       "weight": 1.0
     },
     {
@@ -107175,7 +107175,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L19",
+      "source_location": "L20",
       "weight": 1.0
     },
     {
@@ -107187,7 +107187,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L19",
+      "source_location": "L20",
       "weight": 1.0
     },
     {
@@ -107199,7 +107199,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L19",
+      "source_location": "L20",
       "weight": 1.0
     },
     {
@@ -107211,7 +107211,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L19",
+      "source_location": "L20",
       "weight": 1.0
     },
     {
@@ -107223,7 +107223,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L27",
+      "source_location": "L28",
       "weight": 1.0
     },
     {
@@ -107235,7 +107235,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L28",
+      "source_location": "L29",
       "weight": 1.0
     },
     {
@@ -107247,7 +107247,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L29",
+      "source_location": "L30",
       "weight": 1.0
     },
     {
@@ -107259,7 +107259,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L30",
+      "source_location": "L31",
       "weight": 1.0
     },
     {
@@ -107271,7 +107271,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L31",
+      "source_location": "L32",
       "weight": 1.0
     },
     {
@@ -107283,7 +107283,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L31",
+      "source_location": "L32",
       "weight": 1.0
     },
     {
@@ -112876,7 +112876,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L19",
+      "source_location": "L20",
       "weight": 1.0
     },
     {
@@ -112888,7 +112888,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L27",
+      "source_location": "L28",
       "weight": 1.0
     },
     {
@@ -112900,7 +112900,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L28",
+      "source_location": "L29",
       "weight": 1.0
     },
     {
@@ -112912,7 +112912,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L29",
+      "source_location": "L30",
       "weight": 1.0
     },
     {
@@ -112924,7 +112924,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L30",
+      "source_location": "L31",
       "weight": 1.0
     },
     {
@@ -112936,7 +112936,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L31",
+      "source_location": "L32",
       "weight": 1.0
     },
     {
@@ -136312,7 +136312,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "services/ai-service/app/pricing/src/data/make_synthetic.py",
-      "source_location": "L48",
+      "source_location": "L51",
       "weight": 1.0
     },
     {
@@ -157314,7 +157314,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/decisions/2026-09-28-docker-dev-profiles-and-build-cache.md",
-      "source_location": "L31",
+      "source_location": "L36",
       "weight": 1.0
     },
     {
@@ -166576,7 +166576,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L108",
+      "source_location": "L111",
       "weight": 1.0
     },
     {
@@ -166587,7 +166587,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L125",
+      "source_location": "L128",
       "weight": 1.0
     },
     {
@@ -166598,7 +166598,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L47",
+      "source_location": "L48",
       "weight": 1.0
     },
     {
@@ -166609,7 +166609,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L69",
+      "source_location": "L72",
       "weight": 1.0
     },
     {
@@ -168369,7 +168369,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "services/ai-service/app/pricing/src/data/make_synthetic.py",
-      "source_location": "L36",
+      "source_location": "L39",
       "weight": 1.0
     },
     {
@@ -168380,7 +168380,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "services/ai-service/app/pricing/src/data/make_synthetic.py",
-      "source_location": "L48",
+      "source_location": "L51",
       "weight": 1.0
     },
     {
@@ -168391,7 +168391,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "services/ai-service/app/pricing/src/data/make_synthetic.py",
-      "source_location": "L86",
+      "source_location": "L89",
       "weight": 1.0
     },
     {
@@ -168754,7 +168754,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "services/ai-service/app/pricing/src/models/evaluate.py",
-      "source_location": "L126",
+      "source_location": "L131",
       "weight": 1.0
     },
     {
@@ -168765,7 +168765,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "services/ai-service/app/pricing/src/models/evaluate.py",
-      "source_location": "L30",
+      "source_location": "L35",
       "weight": 1.0
     },
     {
@@ -173011,7 +173011,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "services/ai-service/main.py",
-      "source_location": "L40",
+      "source_location": "L38",
       "weight": 1.0
     },
     {
@@ -178406,7 +178406,7 @@
     },
     {
       "source": "services_asset_service_runbook_asset_service_asset_worker_runbook",
-      "target": "services_asset_service_runbook_5_accepted_security_findings_phase_7_scan_2026_09_27",
+      "target": "services_asset_service_runbook_5_security_scans",
       "relation": "contains",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -201699,14 +201699,14 @@
       "weight": 1.0
     },
     {
-      "source": "services_ai_service_app_matching_router_rationale_48",
+      "source": "services_ai_service_app_matching_router_rationale_49",
       "target": "services_ai_service_app_matching_router_load_bm25_index",
       "relation": "rationale_for",
       "_origin": "ast",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L48",
+      "source_location": "L49",
       "weight": 1.0
     },
     {
@@ -202348,14 +202348,14 @@
       "weight": 1.0
     },
     {
-      "source": "services_ai_service_app_pricing_src_data_make_synthetic_rationale_37",
+      "source": "services_ai_service_app_pricing_src_data_make_synthetic_rationale_40",
       "target": "services_ai_service_app_pricing_src_data_make_synthetic_fake_description",
       "relation": "rationale_for",
       "_origin": "ast",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "services/ai-service/app/pricing/src/data/make_synthetic.py",
-      "source_location": "L37",
+      "source_location": "L40",
       "weight": 1.0
     },
     {
@@ -212238,7 +212238,7 @@
       "confidence_score": 0.95,
       "context": "parameter_type",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L69",
+      "source_location": "L72",
       "weight": 0.8
     },
     {
@@ -212250,7 +212250,7 @@
       "confidence_score": 0.95,
       "context": "parameter_type",
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L108",
+      "source_location": "L111",
       "weight": 0.8
     },
     {
@@ -212297,7 +212297,7 @@
       "confidence": "INFERRED",
       "confidence_score": 0.95,
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L82",
+      "source_location": "L85",
       "weight": 0.8
     },
     {
@@ -212308,7 +212308,7 @@
       "confidence": "INFERRED",
       "confidence_score": 0.95,
       "source_file": "services/ai-service/app/matching/router.py",
-      "source_location": "L93",
+      "source_location": "L96",
       "weight": 0.8
     },
     {
@@ -212522,5 +212522,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "45a131688987fc106e4b4c5a32927c158066b365"
+  "built_at_commit": "9ec5aec91deeee5f498cb17472f9874e84685f66"
 }

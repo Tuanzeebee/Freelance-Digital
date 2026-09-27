@@ -14,5 +14,5 @@ Env: `RPC_URL`, `ASSET_REGISTRY_ADDRESS`, `REGISTRAR_PRIVATE_KEY` (must hold `RE
 Tests deploy the real hardhat artifact (`internal/contract/testdata/AssetRegistry.bin` — re-copy from `contracts/artifacts` after contract changes, together with `AssetRegistry.abi.json`) on go-ethereum's simulated chain, so the EIP-712 digest is checked against what the contract actually recovers:
 
 ```bash
-MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W):/src" -v gomodcache:/go/pkg/mod   -w /src/services/blockchain-service -e GOTOOLCHAIN=local golang:1.22-alpine go test ./...
+MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W):/src" -v gomodcache:/go/pkg/mod   -w /src/services/blockchain-service -e GOTOOLCHAIN=local golang:1.26-alpine go test ./...
 ```

@@ -1554,9 +1554,9 @@
     "semantic_hash": ""
   },
   "services/asset-service/go.mod": {
-    "mtime": 1790518941.860409,
-    "seen": 1790519669.0058136,
-    "ast_hash": "1344e3b86699556ba8d64fde5966c182",
+    "mtime": 1790541202.1810613,
+    "seen": 1790542727.1369238,
+    "ast_hash": "0c05da5ab27a09f38f2177d37d77250c",
     "semantic_hash": ""
   },
   "services/asset-service/internal/config/config.go": {
@@ -1656,9 +1656,9 @@
     "semantic_hash": ""
   },
   "services/blockchain-service/go.mod": {
-    "mtime": 1790518953.3674924,
-    "seen": 1790519669.0098557,
-    "ast_hash": "ec062438832202ad93da2304066c9e6e",
+    "mtime": 1790541268.5037324,
+    "seen": 1790542727.1441605,
+    "ast_hash": "59244c4aac1c1b0d477b8897162ee449",
     "semantic_hash": ""
   },
   "services/blockchain-service/internal/config/config.go": {
@@ -1758,9 +1758,9 @@
     "semantic_hash": ""
   },
   "services/user-service/go.mod": {
-    "mtime": 1784388529.5977354,
-    "seen": 1789574552.3104622,
-    "ast_hash": "cb00454a0c067733b93bcf4859581198",
+    "mtime": 1790541552.5992217,
+    "seen": 1790542727.1451979,
+    "ast_hash": "2b01af878bbfb10047c7a942173622e2",
     "semantic_hash": ""
   },
   "services/user-service/internal/config/config.go": {
@@ -2400,9 +2400,9 @@
     "semantic_hash": ""
   },
   ".agents/skills/infra/SKILL.md": {
-    "mtime": 1789457102.7563906,
-    "seen": 1789574552.3104622,
-    "ast_hash": "b5c426f61a8097f77748b84ef1650974",
+    "mtime": 1790541649.6833022,
+    "seen": 1790542727.163875,
+    "ast_hash": "b7390ba8e366b9fda0473900d72f9234",
     "semantic_hash": ""
   },
   ".agents/skills/karpathy-guidelines/SKILL.md": {
@@ -2538,9 +2538,9 @@
     "semantic_hash": ""
   },
   ".claude/skills/infra/SKILL.md": {
-    "mtime": 1782228766.5156248,
-    "seen": 1789574552.3104622,
-    "ast_hash": "b5c426f61a8097f77748b84ef1650974",
+    "mtime": 1790541649.6809344,
+    "seen": 1790542727.165906,
+    "ast_hash": "b7390ba8e366b9fda0473900d72f9234",
     "semantic_hash": ""
   },
   ".claude/skills/karpathy-guidelines/SKILL.md": {
@@ -2628,21 +2628,21 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1790539810.8843586,
-    "seen": 1790540491.9825115,
-    "ast_hash": "db08c88b64483ce2c1f816611b027b76",
+    "mtime": 1790541649.6679325,
+    "seen": 1790542727.167423,
+    "ast_hash": "bfa2760ef9bf054782895e796a48025f",
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1789484363.2389553,
-    "seen": 1789574552.3104622,
-    "ast_hash": "723279fa044e62639e5b3149e883319b",
+    "mtime": 1790541649.666931,
+    "seen": 1790542727.167423,
+    "ast_hash": "1df1ac46e3c2ac1327f39058412f3131",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1789484370.6953218,
-    "seen": 1789574552.3104622,
-    "ast_hash": "87933598e8a918f13bd3dc588dcc4079",
+    "mtime": 1790541649.666931,
+    "seen": 1790542727.167423,
+    "ast_hash": "c24ad18d7b45b56552a9e82ab16bfbcb",
     "semantic_hash": ""
   },
   "DESIGN.md": {
@@ -2712,9 +2712,9 @@
     "semantic_hash": ""
   },
   "docker-compose.yml": {
-    "mtime": 1790539543.15897,
-    "seen": 1790540491.983637,
-    "ast_hash": "7ee414613024ef9b87ab8184e89da9b4",
+    "mtime": 1790542098.0488565,
+    "seen": 1790542727.167423,
+    "ast_hash": "7acd9925ef29d04c30594c4b5162beab",
     "semantic_hash": ""
   },
   "docs/FLOWCHART.md": {
@@ -3168,15 +3168,15 @@
     "semantic_hash": ""
   },
   "services/asset-service/README.md": {
-    "mtime": 1790519461.1413524,
-    "seen": 1790519669.0349913,
-    "ast_hash": "f02ded4dbd9f91ae9a0ef5123985bde1",
+    "mtime": 1790543537.3410056,
+    "seen": 1790543557.3591554,
+    "ast_hash": "ed1fc12ef2020a2c995174333cffcf3b",
     "semantic_hash": ""
   },
   "services/blockchain-service/README.md": {
-    "mtime": 1790519533.576242,
-    "seen": 1790519669.0359888,
-    "ast_hash": "b3ae1c701ccfdc1be52502abe261e0f2",
+    "mtime": 1790541649.6833022,
+    "seen": 1790542727.177979,
+    "ast_hash": "5bc37c3bdb7e6eae7a101205887cf159",
     "semantic_hash": ""
   },
   "services/notification-service/README.md": {
@@ -3342,15 +3342,15 @@
     "semantic_hash": ""
   },
   "docs/decisions/003-asset-management-v2.md": {
-    "mtime": 1790519526.1661036,
-    "seen": 1790519669.02799,
-    "ast_hash": "1c66152e138a2e4073beaea08603b99c",
+    "mtime": 1790541649.7029235,
+    "seen": 1790542727.1684475,
+    "ast_hash": "d3a63cc5f4d6c0fab1539af3334ef573",
     "semantic_hash": ""
   },
   "services/asset-service/03_ASSET_MANAGEMENT.md": {
-    "mtime": 1790519513.2585168,
-    "seen": 1790519669.0349913,
-    "ast_hash": "ce77a19fa5ad5671da90913bf8119498",
+    "mtime": 1790542706.8357944,
+    "seen": 1790542727.177979,
+    "ast_hash": "58d983bd22d9c00b4db4b0cf7bf9f98f",
     "semantic_hash": ""
   },
   "services/api-gateway/internal/proxy/proxy_test.go": {
@@ -3702,21 +3702,75 @@
     "semantic_hash": ""
   },
   "services/asset-service/RUNBOOK.md": {
-    "mtime": 1790519454.207841,
-    "seen": 1790519669.0349913,
-    "ast_hash": "9afeda5a86922a5e778c6507596012a7",
+    "mtime": 1790541649.7029235,
+    "seen": 1790542727.177979,
+    "ast_hash": "238a10b3c5911160ab06500ff7a99fc9",
     "semantic_hash": ""
   },
   "docs/decisions/2026-09-28-docker-dev-profiles-and-build-cache.md": {
-    "mtime": 1790540471.7678263,
-    "seen": 1790540491.9846509,
-    "ast_hash": "16b288288981bb40c8bd87c70b260719",
+    "mtime": 1790540499.7406797,
+    "seen": 1790542727.1684475,
+    "ast_hash": "3d732117f64b16dc8929fb9bdf056650",
     "semantic_hash": ""
   },
   "services/ai-service/requirements-dev.txt": {
     "mtime": 1790531945.5448327,
     "seen": 1790532174.4659488,
     "ast_hash": "443caeb887f3a085277624c5bb424906",
+    "semantic_hash": ""
+  },
+  "services/asset-service/test/e2e/e2e_p3.py": {
+    "mtime": 1790543427.6829534,
+    "seen": 1790543557.3007667,
+    "ast_hash": "600998fa5a3248c6ab66603ff44b0b7e",
+    "semantic_hash": ""
+  },
+  "services/asset-service/test/e2e/e2e_p4.py": {
+    "mtime": 1790543427.6829534,
+    "seen": 1790543557.3007667,
+    "ast_hash": "12db13337f6a3efa805c27c0ff7599d9",
+    "semantic_hash": ""
+  },
+  "services/asset-service/test/e2e/e2e_p5.py": {
+    "mtime": 1790543427.6839526,
+    "seen": 1790543557.3007667,
+    "ast_hash": "a93489ed32f8833d39b13e1dcb4d97e0",
+    "semantic_hash": ""
+  },
+  "services/asset-service/test/e2e/e2e_p6.py": {
+    "mtime": 1790543427.6839526,
+    "seen": 1790543557.3007667,
+    "ast_hash": "04479f814bed1a702347f1b158a7d2ea",
+    "semantic_hash": ""
+  },
+  "services/asset-service/test/e2e/e2e_p7.py": {
+    "mtime": 1790543427.6839526,
+    "seen": 1790543557.3007667,
+    "ast_hash": "797b6c4517d72e1151bd81cfe72bbc3b",
+    "semantic_hash": ""
+  },
+  "services/asset-service/test/e2e/e2e_persona.py": {
+    "mtime": 1790543427.6839526,
+    "seen": 1790543557.3007667,
+    "ast_hash": "bdd9cf28135465a1c7e8318fdf06e010",
+    "semantic_hash": ""
+  },
+  "services/asset-service/HANDOVER.md": {
+    "mtime": 1790543525.3843365,
+    "seen": 1790543557.3591554,
+    "ast_hash": "b136e3bc059cfad27c1e9c5f0da6286c",
+    "semantic_hash": ""
+  },
+  "services/asset-service/test/e2e/README.md": {
+    "mtime": 1790543456.572027,
+    "seen": 1790543557.3591554,
+    "ast_hash": "abee15593810d8a2283f96145a10e413",
+    "semantic_hash": ""
+  },
+  "services/asset-service/test/e2e/compose.e2e.yml": {
+    "mtime": 1790543427.6369019,
+    "seen": 1790543557.3591554,
+    "ast_hash": "c5195bdefb393b461457f70dd6f459ff",
     "semantic_hash": ""
   }
 }

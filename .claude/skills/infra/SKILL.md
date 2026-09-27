@@ -13,7 +13,7 @@
 
 ```dockerfile
 # LUÔN dùng multi-stage build cho Go
-FROM golang:1.22-alpine AS builder
+FROM golang:1.26-alpine AS builder
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download          # Cache layer riêng
@@ -28,7 +28,7 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s CMD wget -qO- http://localhost:8080/health
 ENTRYPOINT ["./service"]
 
-# KHÔNG: FROM golang:1.22 (image to 1GB+)
+# KHÔNG: FROM golang:1.26 (bản không -alpine, image 1GB+)
 # KHÔNG: USER root trong production
 ```
 

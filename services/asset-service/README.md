@@ -2,6 +2,7 @@
 
 Module 03 Asset Management — upload, verification pipeline, on-chain registration (non-custodial, EIP-712), listing and marketplace reads.
 
+- **Start here:** [HANDOVER.md](HANDOVER.md) — what was built, where to fix what, invariants, known traps, open items
 - Spec: [03_ASSET_MANAGEMENT.md](03_ASSET_MANAGEMENT.md) (v2) · decisions: [ADR-003](../../docs/decisions/003-asset-management-v2.md)
 - API contract: [api/openapi.yaml](api/openapi.yaml)
 - Port 8082, reached only through the API Gateway (`/api/v1/assets*`, `/me/assets*`, `/categories`, `/downloads/*`).
@@ -57,7 +58,7 @@ On the Windows dev machine Application Control blocks locally built test binarie
 
 ```bash
 MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W):/src" -v gomodcache:/go/pkg/mod \
-  -w /src/services/asset-service -e GOTOOLCHAIN=local golang:1.22-alpine go test ./...
+  -w /src/services/asset-service -e GOTOOLCHAIN=local golang:1.26-alpine go test ./...
 ```
 
 Integration tests (repository, outbox, schema constraints) need a migrated Postgres and are skipped otherwise:
