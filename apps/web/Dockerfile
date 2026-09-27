@@ -1,20 +1,29 @@
 # syntax=docker/dockerfile:1.7
+# Build context = repo root: installs from the workspace lockfile (npm ci) so the
+# image gets the same dependency versions as local dev. Context filter:
+# apps/web/Dockerfile.dockerignore.
 FROM node:20-alpine AS deps
 WORKDIR /app
-COPY package.json ./
-RUN npm install --no-audit --no-fund
+COPY package.json package-lock.json ./
+COPY apps/web/package.json apps/web/
+COPY contracts/package.json contracts/
+RUN --mount=type=cache,target=/root/.npm npm ci -w apps/web --no-audit --no-fund
 
-FROM node:20-alpine AS builder
-WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
-COPY . .
-RUN npm run build
+FROM deps AS builder
+# next.config.mjs rewrites /api/v1/* to this at BUILD time (baked into the
+# routes manifest); `localhost` would point at the web container itself.
+ARG API_PROXY_URL=http://api-gateway:8080
+ENV API_PROXY_URL=$API_PROXY_URL
+COPY apps/web/ apps/web/
+WORKDIR /app/apps/web
+RUN --mount=type=cache,target=/app/apps/web/.next/cache npm run build
 
 FROM node:20-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
-COPY --from=builder /app/.next/standalone ./
-COPY --from=builder /app/.next/static ./.next/static
-COPY --from=builder /app/public ./public
+# outputFileTracingRoot = repo root, so standalone mirrors the monorepo layout.
+COPY --from=builder /app/apps/web/.next/standalone ./
+COPY --from=builder /app/apps/web/.next/static ./apps/web/.next/static
+COPY --from=builder /app/apps/web/public ./apps/web/public
 EXPOSE 3000
-CMD ["node", "server.js"]
+CMD ["node", "apps/web/server.js"]

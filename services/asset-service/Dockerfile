@@ -1,15 +1,17 @@
 # syntax=docker/dockerfile:1.7
 # Build context = repo root (go.mod replaces ../../packages/go-auth — same
 # pattern as api-gateway / user-service).
-FROM golang:1.22-alpine AS builder
+FROM golang:1.26-alpine AS builder
 ENV GOTOOLCHAIN=local
 WORKDIR /src
 COPY packages/go-auth/ packages/go-auth/
 COPY services/asset-service/go.mod services/asset-service/go.sum services/asset-service/
 WORKDIR /src/services/asset-service
-RUN go mod download
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY services/asset-service/ ./
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/app ./  && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/asset-worker ./cmd/asset-worker
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/app ./ \
+    && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/asset-worker ./cmd/asset-worker
 
 # One image, two entrypoints: /app (HTTP API) and /asset-worker (pipeline).
 FROM gcr.io/distroless/static-debian12:nonroot

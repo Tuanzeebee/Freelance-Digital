@@ -1,7 +1,8 @@
 version: "3.9"
 
-# Local development stack for all backing services.
-# Run `docker compose -f infrastructure/docker/docker-compose.yml up -d` from the repo root.
+# DEPRECATED — superseded by the root docker-compose.yml (`make up`). Kept only
+# for its named volumes; running it alongside the root stack collides on ports
+# 5432/5672/6379/8080. Safe to delete once no one depends on it.
 
 services:
   postgres:

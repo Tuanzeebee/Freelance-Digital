@@ -1,10 +1,11 @@
 # syntax=docker/dockerfile:1.7
-FROM golang:1.22-alpine AS builder
+FROM golang:1.26-alpine AS builder
 WORKDIR /src
 COPY go.mod go.sum* ./
-RUN go mod download || true
+RUN --mount=type=cache,target=/go/pkg/mod go mod download || true
 COPY . .
-RUN CGO_ENABLED=0 GOOS=linux go build -o /out/app ./
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=linux go build -o /out/app ./
 
 FROM alpine:3.20
 RUN adduser -D -u 10001 app

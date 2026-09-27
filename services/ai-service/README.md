@@ -9,6 +9,6 @@ Python + FastAPI. Provides three ML capabilities:
 ## Local
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements.txt -r requirements-dev.txt  # dev adds pytest/shap/matplotlib
 uvicorn main:app --reload --port 8084
 ```

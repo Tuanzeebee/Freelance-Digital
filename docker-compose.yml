@@ -1,7 +1,15 @@
-version: "3.9"
-
-# All-in-one local development stack: app services + backing infrastructure.
-# Run from repo root: `docker compose up --build`
+# All-in-one stack: app services + backing infrastructure.
+#
+# Profiles keep dev RAM low — plain `docker compose up` (= `make up`) starts only
+# the core: postgres, redis, rabbitmq, mailhog, minio, meilisearch,
+# user-service, asset-service, api-gateway. Opt-in groups:
+#   worker  clamav + asset-worker (upload scan/seal pipeline, ~1-2GB RAM)
+#   ai      ai-service
+#   chain   blockchain-service + notification-service
+#   obs     prometheus + grafana + loki
+#   web     Next.js production build (for dev prefer `make web` on the host)
+#   full    everything — staging/production/Jenkins set COMPOSE_PROFILES=full
+# e.g. `docker compose --profile worker --profile ai up -d`
 
 services:
   # ---------- Backing infra ----------
@@ -23,6 +31,7 @@ services:
   rabbitmq:
     image: rabbitmq:3.13-management-alpine
     ports: ["5672:5672", "15672:15672"]
+    mem_limit: 1g
 
   redis:
     image: redis:7-alpine
@@ -34,10 +43,12 @@ services:
 
   # ---------- Application services ----------
   web:
-    build: ./apps/web
+    profiles: ["web", "full"]
+    build:
+      # Repo-root context: npm ci from the workspace package-lock.json.
+      context: .
+      dockerfile: apps/web/Dockerfile
     ports: ["3000:3000"]
-    environment:
-      NEXT_PUBLIC_API_URL: http://localhost:8080
     depends_on: [api-gateway]
 
   api-gateway:
@@ -54,7 +65,8 @@ services:
       ASSET_SERVICE_URL: http://asset-service:8082
       # D6: gateway signs forwarded X-User-* identity headers with this secret.
       INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
-    depends_on: [user-service, asset-service, blockchain-service, ai-service, notification-service]
+    # Proxies only user-service + asset-service (internal/proxy/proxy.go).
+    depends_on: [user-service, asset-service]
 
   user-service:
     build:
@@ -142,6 +154,7 @@ services:
 
   asset-worker:
     # Same image as asset-service: upload verification, sealing, outbox relay, sweep.
+    profiles: ["worker", "full"]
     build:
       context: .
       dockerfile: services/asset-service/Dockerfile
@@ -201,12 +214,16 @@ services:
       MEILI_ENV: development
       MEILI_NO_ANALYTICS: "true"
     ports: ["7700:7700"]
+    mem_limit: 1g
     volumes:
       - meili-data:/meili_data
 
   clamav:
-    # ~1GB RAM once signatures load; first start downloads definitions.
+    # ~1.2GB RAM once signatures load, ~2x briefly during a signature reload;
+    # first start downloads definitions.
+    profiles: ["worker", "full"]
     image: clamav/clamav:1.4
+    mem_limit: 3g
     ports: ["3310:3310"]
     volumes:
       - clamav-data:/var/lib/clamav
@@ -214,6 +231,7 @@ services:
       - ./infrastructure/docker/clamav/clamd.conf:/etc/clamav/clamd.conf:ro
 
   blockchain-service:
+    profiles: ["chain", "full"]
     build: ./services/blockchain-service
     ports: ["8083:8083"]
     environment:
@@ -228,23 +246,31 @@ services:
         condition: service_started
 
   ai-service:
+    profiles: ["ai", "full"]
     build: ./services/ai-service
     ports: ["8084:8084"]
+    # SBERT / MT models load lazily on first fallback request.
+    mem_limit: 3g
 
   notification-service:
+    profiles: ["chain", "full"]
     build: ./services/notification-service
     ports: ["8085:8085"]
     depends_on: [rabbitmq]
 
   # ---------- Observability ----------
   prometheus:
+    profiles: ["obs", "full"]
     image: prom/prometheus:latest
+    mem_limit: 512m
     volumes:
       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     ports: ["9090:9090"]
 
   grafana:
+    profiles: ["obs", "full"]
     image: grafana/grafana:latest
+    mem_limit: 512m
     environment:
       GF_SECURITY_ADMIN_PASSWORD: admin
     volumes:
@@ -254,7 +280,9 @@ services:
     depends_on: [prometheus]
 
   loki:
+    profiles: ["obs", "full"]
     image: grafana/loki:latest
+    mem_limit: 512m
     command: -config.file=/etc/loki/config.yml
     volumes:
       - ./monitoring/loki/loki-config.yml:/etc/loki/config.yml:ro

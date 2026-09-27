@@ -1,3 +1,6 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   eslint: {
@@ -6,6 +9,11 @@ const nextConfig = {
   },
   reactStrictMode: true,
   output: "standalone",
+  experimental: {
+    // npm workspaces hoist deps to the repo-root node_modules; trace from there
+    // so .next/standalone includes them (apps/web/Dockerfile relies on this).
+    outputFileTracingRoot: path.join(path.dirname(fileURLToPath(import.meta.url)), "../../"),
+  },
   // Same-origin API: the browser calls /api/v1/* on the web origin and Next
   // proxies to the gateway, so no CORS and the httpOnly refresh cookie
   // (SameSite=Strict, Path=/api/v1/auth) just works.

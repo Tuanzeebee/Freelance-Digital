@@ -52,19 +52,19 @@ jobs:
           FIRST=true
 
           add_entry() {
-            local comp=$1 ctx=$2
+            local comp=$1 ctx=$2 file=${3:-$2/Dockerfile}
             if [ "$FIRST" = true ]; then FIRST=false; else MATRIX+=","; fi
-            MATRIX+="{\"component\":\"$comp\",\"context\":\"$ctx\"}"
+            MATRIX+="{\"component\":\"$comp\",\"context\":\"$ctx\",\"file\":\"$file\"}"
           }
 
           if [ "${{ steps.filter.outputs.api-gateway }}" = "true" ]; then
-            add_entry "api-gateway" "services/api-gateway"
+            add_entry "api-gateway" "." "services/api-gateway/Dockerfile"
           fi
           if [ "${{ steps.filter.outputs.user-service }}" = "true" ]; then
-            add_entry "user-service" "services/user-service"
+            add_entry "user-service" "." "services/user-service/Dockerfile"
           fi
           if [ "${{ steps.filter.outputs.asset-service }}" = "true" ]; then
-            add_entry "asset-service" "services/asset-service"
+            add_entry "asset-service" "." "services/asset-service/Dockerfile"
           fi
           if [ "${{ steps.filter.outputs.blockchain-service }}" = "true" ]; then
             add_entry "blockchain-service" "services/blockchain-service"
@@ -76,7 +76,7 @@ jobs:
             add_entry "ai-service" "services/ai-service"
           fi
           if [ "${{ steps.filter.outputs.web }}" = "true" ]; then
-            add_entry "web" "apps/web"
+            add_entry "web" "." "apps/web/Dockerfile"
           fi
 
           MATRIX+="]"
@@ -127,6 +127,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
           push: true
           tags: |
             ghcr.io/${{ env.OWNER_LC }}/fdasmart-${{ matrix.component }}:staging

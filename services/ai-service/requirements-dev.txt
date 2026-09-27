@@ -1,0 +1,5 @@
+# Local dev / notebooks only — not installed in the Docker image.
+# pip install -r requirements.txt -r requirements-dev.txt
+pytest==8.2.2
+shap>=0.46
+matplotlib>=3.9      # notebooks/benchmark figures
