@@ -3,9 +3,12 @@ package usecase
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 var testLimits = ZipLimits{
@@ -100,9 +103,67 @@ func TestInspectZip_MemberTooBig_Fails(t *testing.T) {
 	}
 }
 
+// A forged zip64 header claiming ≥ 2^63 bytes must not wrap negative and slip
+// past the per-member limit (gosec G115).
+func TestInspectZip_HugeDeclaredSize_Fails(t *testing.T) {
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	w, err := zw.CreateRaw(&zip.FileHeader{
+		Name: "bomb.bin", Method: zip.Store, CRC32: 0,
+		CompressedSize64: 1, UncompressedSize64: 1 << 63,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write([]byte("A")); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := InspectZip(buf.Bytes(), testLimits); !errors.Is(err, ErrInvalidZip) {
+		t.Fatalf("expected ErrInvalidZip; got %v", err)
+	}
+}
+
 func TestInspectZip_PathTraversal_Fails(t *testing.T) {
 	data := makeZip(t, [][2]string{{"../../etc/passwd", "root"}}, time.Time{})
 	if _, err := InspectZip(data, testLimits); !errors.Is(err, ErrInvalidZip) {
 		t.Fatalf("expected ErrInvalidZip; got %v", err)
+	}
+}
+
+func TestInspectZip_Preview_TreeReadmeLanguagesNoSource(t *testing.T) {
+	data := makeZip(t, [][2]string{
+		{"src/main.go", "package main // SECRET_SOURCE"},
+		{"docs/README.md", "deep readme"},
+		{"README.md", "# Top readme"},
+		{"Makefile", "all:"},
+	}, time.Time{})
+	info, err := InspectZip(data, testLimits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := info.Preview
+	if len(p.Tree) != 4 || p.Readme == nil || p.Readme.Path != "README.md" || p.Readme.Text != "# Top readme" {
+		t.Fatalf("unexpected preview: %+v", p)
+	}
+	if p.Languages["go"] != 1 || p.Languages["md"] != 2 || p.Languages["(none)"] != 1 {
+		t.Fatalf("languages: %v", p.Languages)
+	}
+	raw, _ := json.Marshal(p)
+	if strings.Contains(string(raw), "SECRET_SOURCE") {
+		t.Fatal("preview must never contain source code")
+	}
+}
+
+func TestReadmeText_TruncatesOnRuneBoundaryAndRejectsBinary(t *testing.T) {
+	long := strings.Repeat("é", MaxReadmeBytes) // 2 bytes per rune
+	text, ok := readmeText([]byte(long))
+	if !ok || len(text) > MaxReadmeBytes || !utf8.ValidString(text) {
+		t.Fatalf("bad truncation: ok=%v len=%d", ok, len(text))
+	}
+	if _, ok := readmeText([]byte{0x89, 'P', 'N', 'G', 0}); ok {
+		t.Fatal("binary README must be rejected")
 	}
 }

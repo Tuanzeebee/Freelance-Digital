@@ -1,0 +1,324 @@
+package repository
+
+import (
+	"context"
+	"errors"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/entity"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/repository/sqlcdb"
+)
+
+// Integration tests run against a real, already-migrated Postgres:
+//
+//	TEST_DATABASE_URL=postgres://... go test ./internal/repository/
+//
+// They are skipped when the variable is unset (plain `go test ./...`).
+func testPool(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL not set")
+	}
+	pool, err := pgxpool.New(context.Background(), url)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	t.Cleanup(pool.Close)
+	return pool
+}
+
+func newAsset(status string) *entity.Asset {
+	return &entity.Asset{
+		ID: uuid.New(), OwnerID: uuid.New(), ContentHash: uuid.NewString()[:32] + uuid.NewString()[:32],
+		Title: "it", Status: status, Tags: []string{"react", "next"},
+	}
+}
+
+func pendingOutbox(t *testing.T, pool *pgxpool.Pool, key string) int {
+	t.Helper()
+	var n int
+	if err := pool.QueryRow(context.Background(),
+		`SELECT count(*) FROM asset_outbox WHERE published_at IS NULL AND payload->>'k' = $1`, key).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestRepository_CreateAndGet_RoundTripsAllFields(t *testing.T) {
+	pool := testPool(t)
+	repo := NewAssetRepository(pool)
+	ctx := context.Background()
+	a := newAsset(entity.StatusDetecting)
+	a.AssetType, a.Category, a.SellerWallet = "template_web", "landing-page", "0xabc"
+
+	if err := repo.Create(ctx, a, "user"); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	got, err := repo.GetByID(ctx, a.ID)
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	if got.Status != entity.StatusDetecting || got.AssetType != "template_web" || got.License != "personal" ||
+		got.SaleStatus != entity.SaleDraft || len(got.Tags) != 2 || got.PriceAVAXWei != nil || got.SellerWallet != "0xabc" {
+		t.Fatalf("round trip mismatch: %+v", got)
+	}
+	byHash, err := repo.GetByContentHash(ctx, a.ContentHash)
+	if err != nil || byHash.ID != a.ID {
+		t.Fatalf("by hash: %v %+v", err, byHash)
+	}
+	if _, err := repo.GetByID(ctx, uuid.New()); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("want ErrNotFound, got %v", err)
+	}
+}
+
+func TestRepository_Create_RollsBackAssetWhenOutboxFails(t *testing.T) {
+	pool := testPool(t)
+	repo := NewAssetRepository(pool)
+	a := newAsset(entity.StatusDetecting)
+
+	// A channel cannot be marshalled: the outbox insert fails inside the tx.
+	err := repo.Create(context.Background(), a, "user", OutboxEvent{Exchange: "x", RoutingKey: "y", Payload: make(chan int)})
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if _, err := repo.GetByID(context.Background(), a.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("asset must not exist after rollback; got %v", err)
+	}
+}
+
+func TestRepository_Transition_CompareAndSetWithHistoryAndOutbox(t *testing.T) {
+	pool := testPool(t)
+	repo := NewAssetRepository(pool)
+	ctx := context.Background()
+	a := newAsset(entity.StatusDetecting)
+	if err := repo.Create(ctx, a, "user"); err != nil {
+		t.Fatal(err)
+	}
+	key := uuid.NewString()
+	verdict := "PASS"
+
+	err := repo.Transition(ctx, Transition{
+		ID: a.ID, From: entity.StatusDetecting, To: entity.StatusPassed, Cause: "ai",
+		DetectionVerdict: &verdict, DetectionReport: []byte(`{"verdict":"PASS"}`),
+		Events: []OutboxEvent{{Exchange: ExchangeAssetEvents, RoutingKey: "t", Payload: map[string]string{"k": key}}},
+	})
+	if err != nil {
+		t.Fatalf("transition: %v", err)
+	}
+	// Same move again: the asset is no longer DETECTING.
+	err = repo.Transition(ctx, Transition{ID: a.ID, From: entity.StatusDetecting, To: entity.StatusPassed, Cause: "ai",
+		Events: []OutboxEvent{{Exchange: ExchangeAssetEvents, RoutingKey: "t", Payload: map[string]string{"k": key}}}})
+	if !errors.Is(err, ErrStaleState) {
+		t.Fatalf("second transition: want ErrStaleState, got %v", err)
+	}
+
+	got, _ := repo.GetByID(ctx, a.ID)
+	if got.Status != entity.StatusPassed || got.DetectionVerdict != "PASS" {
+		t.Fatalf("not applied: %+v", got)
+	}
+	hist, err := sqlcdb.New(pool).ListStatusHistory(ctx, a.ID)
+	if err != nil || len(hist) != 2 || hist[1].ToStatus != entity.StatusPassed || *hist[1].FromStatus != entity.StatusDetecting {
+		t.Fatalf("history: %v %+v", err, hist)
+	}
+	if n := pendingOutbox(t, pool, key); n != 1 {
+		t.Fatalf("exactly one outbox row expected (stale transition rolled back); got %d", n)
+	}
+}
+
+func TestRepository_Transition_ConcurrentMovesOnlyOneWins(t *testing.T) {
+	pool := testPool(t)
+	repo := NewAssetRepository(pool)
+	ctx := context.Background()
+	a := newAsset(entity.StatusDetecting)
+	if err := repo.Create(ctx, a, "user"); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	results := make(chan error, 10)
+	for i := 0; i < 10; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			results <- repo.Transition(ctx, Transition{ID: a.ID, From: entity.StatusDetecting, To: entity.StatusPassed, Cause: "ai"})
+		}()
+	}
+	wg.Wait()
+	close(results)
+	wins := 0
+	for err := range results {
+		switch {
+		case err == nil:
+			wins++
+		case !errors.Is(err, ErrStaleState):
+			t.Errorf("unexpected error: %v", err)
+		}
+	}
+	if wins != 1 {
+		t.Fatalf("exactly one concurrent transition must win; got %d", wins)
+	}
+}
+
+func TestOutbox_PublishPending_StopsAtFirstFailureAndKeepsPrefix(t *testing.T) {
+	pool := testPool(t)
+	repo := NewAssetRepository(pool)
+	outbox := NewOutboxRepository(pool)
+	ctx := context.Background()
+	// Drain leftovers from other tests so this run sees only its own rows.
+	if _, err := outbox.PublishPending(ctx, 1000, func(uuid.UUID, string, string, []byte) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	keys := []string{uuid.NewString(), uuid.NewString(), uuid.NewString()}
+	for _, k := range keys {
+		if err := repo.Create(ctx, newAsset(entity.StatusDetecting), "user",
+			OutboxEvent{Exchange: ExchangePlatformEvents, RoutingKey: "t", Payload: map[string]string{"k": k}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	calls := 0
+	n, err := outbox.PublishPending(ctx, 100, func(_ uuid.UUID, ex, _ string, _ []byte) error {
+		calls++
+		if ex != ExchangePlatformEvents {
+			t.Errorf("exchange not carried: %s", ex)
+		}
+		if calls == 2 {
+			return errors.New("broker down")
+		}
+		return nil
+	})
+	if err == nil || n != 1 {
+		t.Fatalf("want 1 published + error; got %d, %v", n, err)
+	}
+	if pendingOutbox(t, pool, keys[0]) != 0 || pendingOutbox(t, pool, keys[1]) != 1 || pendingOutbox(t, pool, keys[2]) != 1 {
+		t.Fatal("only the prefix before the failure may be marked published")
+	}
+
+	n, err = outbox.PublishPending(ctx, 100, func(uuid.UUID, string, string, []byte) error { return nil })
+	if err != nil || n != 2 {
+		t.Fatalf("retry must publish the remaining 2; got %d, %v", n, err)
+	}
+}
+
+func TestSchema_ListedRequiresRegisteredAndBothPrices(t *testing.T) {
+	pool := testPool(t)
+	repo := NewAssetRepository(pool)
+	ctx := context.Background()
+	a := newAsset(entity.StatusPassed)
+	if err := repo.Create(ctx, a, "user"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE assets SET sale_status='LISTED', price_vnd=1000, price_avax_wei=1 WHERE id=$1`, a.ID); err == nil {
+		t.Fatal("PASSED asset must not be LISTED")
+	}
+	if _, err := pool.Exec(ctx, `UPDATE assets SET status='REGISTERED', sale_status='LISTED', price_vnd=1000 WHERE id=$1`, a.ID); err == nil {
+		t.Fatal("LISTED needs both prices")
+	}
+	if _, err := pool.Exec(ctx, `UPDATE assets SET status='REGISTERED', sale_status='LISTED', price_vnd=1000,
+		price_avax_wei=12345678901234567890123 WHERE id=$1`, a.ID); err != nil {
+		t.Fatalf("valid listing rejected: %v", err)
+	}
+	got, _ := repo.GetByID(ctx, a.ID)
+	if got.PriceAVAXWei == nil || *got.PriceAVAXWei != "12345678901234567890123" {
+		t.Fatalf("wei must round-trip exactly as a decimal string; got %v", got.PriceAVAXWei)
+	}
+}
+
+func TestMarketQueries_SaleStatusETagAndKeysetPages(t *testing.T) {
+	pool := testPool(t)
+	repo := NewAssetRepository(pool)
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, `DELETE FROM asset_status_history; DELETE FROM asset_outbox; DELETE FROM assets`); err != nil {
+		t.Fatal(err)
+	}
+
+	// 30 registered assets with tied prices, then listed through the real query.
+	owner := uuid.New()
+	for i := 0; i < 30; i++ {
+		a := newAsset(entity.StatusRegistered)
+		a.OwnerID, a.Category, a.AssetType = owner, []string{"web-app", "ui-kit"}[i%2], "template_web"
+		if err := repo.Create(ctx, a, "seed"); err != nil {
+			t.Fatal(err)
+		}
+		got, _ := repo.GetByID(ctx, a.ID)
+		vnd, wei := int64(1000*(i%4+1)), "123456789012345678901234567890"
+		if err := repo.UpdateMetadata(ctx, a.ID, owner, got.UpdatedAt.Add(time.Microsecond), MetadataPatch{PriceVND: &vnd}); !errors.Is(err, ErrStaleState) {
+			t.Fatalf("wrong ETag must be stale, got %v", err)
+		}
+		if err := repo.UpdateMetadata(ctx, a.ID, owner, got.UpdatedAt, MetadataPatch{PriceVND: &vnd, PriceAVAXWei: &wei, Tags: []string{"x"}}); err != nil {
+			t.Fatalf("UpdateMetadata: %v", err)
+		}
+		if err := repo.SetSaleStatus(ctx, a.ID, owner, entity.SaleDraft, entity.SaleListed,
+			OutboxEvent{Exchange: ExchangePlatformEvents, RoutingKey: "asset.listed", Payload: map[string]string{"k": "it-listed"}}); err != nil {
+			t.Fatalf("SetSaleStatus: %v", err)
+		}
+	}
+	if err := repo.SetSaleStatus(ctx, uuid.New(), owner, entity.SaleDraft, entity.SaleListed); !errors.Is(err, ErrStaleState) {
+		t.Fatalf("unknown asset must be stale, got %v", err)
+	}
+	if n := pendingOutbox(t, pool, "it-listed"); n != 30 {
+		t.Fatalf("want 30 listed events in the outbox, got %d", n)
+	}
+
+	for _, sort := range []string{SortNewest, SortPriceAsc, SortPriceDesc} {
+		seen := map[uuid.UUID]bool{}
+		q := ListQuery{Sort: sort, Limit: 7}
+		for {
+			rows, err := repo.ListListed(ctx, q)
+			if err != nil {
+				t.Fatalf("%s: %v", sort, err)
+			}
+			for _, r := range rows {
+				if seen[r.ID] {
+					t.Fatalf("%s: duplicate", sort)
+				}
+				seen[r.ID] = true
+			}
+			if len(rows) < int(q.Limit) {
+				break
+			}
+			last := rows[len(rows)-1]
+			q.AfterListedAt, q.AfterPrice, q.AfterID = last.ListedAt, last.PriceVND, last.ID
+		}
+		if len(seen) != 30 {
+			t.Fatalf("%s: paged %d of 30", sort, len(seen))
+		}
+	}
+	cat := "ui-kit"
+	if rows, _ := repo.ListListed(ctx, ListQuery{Sort: SortNewest, Category: &cat, Limit: 48}); len(rows) != 15 {
+		t.Fatalf("category filter: %d", len(rows))
+	}
+	if rows, _ := repo.ListOwner(ctx, owner, nil, nil, uuid.Nil, 48); len(rows) != 30 {
+		t.Fatalf("ListOwner: %d", len(rows))
+	}
+	if rows, _ := repo.ListAllListed(ctx, uuid.Nil, 500); len(rows) != 30 || *rows[0].PriceAVAXWei != "123456789012345678901234567890" {
+		t.Fatalf("ListAllListed: %d", len(rows))
+	}
+	if cats, err := repo.ListCategories(ctx); err != nil || len(cats) != 10 {
+		t.Fatalf("ListCategories: %d %v", len(cats), err)
+	}
+
+	// Unlist, and attestation only sticks to PASSED assets of the same wallet.
+	one, _ := repo.ListAllListed(ctx, uuid.Nil, 1)
+	if err := repo.SetSaleStatus(ctx, one[0].ID, owner, entity.SaleListed, entity.SalePaused); err != nil {
+		t.Fatal(err)
+	}
+	p := newAsset(entity.StatusPassed)
+	p.SellerWallet = "0xabcdef0123456789abcdef0123456789abcdef01"
+	if err := repo.Create(ctx, p, "seed"); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := repo.SetAttestation(ctx, p.ID, "0xABCDEF0123456789abcdef0123456789ABCDEF01", []byte(`{"a":1}`)); err != nil || !ok {
+		t.Fatalf("SetAttestation (case-insensitive wallet): %v %v", ok, err)
+	}
+	if ok, _ := repo.SetAttestation(ctx, p.ID, "0x"+strings.Repeat("1", 40), []byte(`{}`)); ok {
+		t.Fatal("attestation for another wallet must not stick")
+	}
+}

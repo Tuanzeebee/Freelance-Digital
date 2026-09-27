@@ -1,43 +1,69 @@
-// Package registrar is the usecase layer: detection.completed verdicts in,
-// on-chain registrations + registry.confirmed payloads out (ADR-001 Pha 2).
+// Package registrar is the usecase layer of non-custodial registration (spec
+// v2 §6): sign EIP-712 attestations the seller submits from their own wallet,
+// then verify the seller-reported tx before asset-service marks REGISTERED.
 package registrar
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"log"
 	"math/big"
+	"regexp"
 	"strings"
 	"time"
 
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/common/hexutil"
+	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/google/uuid"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/blockchain-service/internal/contract"
 )
 
-// Verdicts that proceed to on-chain registration (ADR-002 §2.2a): PASS and
-// REGISTER_FLAGGED both register; everything else stays off-chain.
-var registrable = map[string]bool{"PASS": true, "REGISTER_FLAGGED": true}
+// AttestationRequested is published by asset-service when an asset reaches
+// PASSED (or its attestation is about to expire).
+type AttestationRequested struct {
+	AssetID      string `json:"asset_id"`
+	OwnerID      string `json:"owner_id"`
+	SellerWallet string `json:"seller_wallet"`
+	ContentHash  string `json:"content_hash"`
+}
 
-// DetectionResult is the detection.completed payload subset this service needs.
-type DetectionResult struct {
-	AssetID     string `json:"asset_id"`
-	OwnerID     string `json:"owner_id"`
-	ContentHash string `json:"content_hash"`
-	CID         string `json:"cid"`
-	Verdict     string `json:"verdict"`
-	// OwnerWallet is the user's linked wallet. Empty in the current MVP →
-	// the asset registers under the platform custodial address and transfers
-	// on-chain once wallet linking ships; Postgres keeps the true owner.
-	OwnerWallet string `json:"owner_wallet"`
+// AttestationIssued carries everything the seller's wallet needs for register().
+type AttestationIssued struct {
+	EventID         string `json:"event_id"`
+	AssetID         string `json:"asset_id"`
+	ChainID         int64  `json:"chain_id"`
+	Contract        string `json:"contract"`
+	AssetIDOnchain  string `json:"asset_id_onchain"`
+	Owner           string `json:"owner"`
+	ContentHash     string `json:"content_hash"`
+	FingerprintRoot string `json:"fingerprint_root"`
+	CID             string `json:"cid"`
+	Salt            string `json:"salt"`
+	Nonce           string `json:"nonce"` // decimal uint256
+	Deadline        int64  `json:"deadline"`
+	Signature       string `json:"signature"`
+}
+
+// TxSubmitted is the seller-reported register() tx — an untrusted hint.
+type TxSubmitted struct {
+	AssetID      string `json:"asset_id"`
+	OwnerID      string `json:"owner_id"`
+	SellerWallet string `json:"seller_wallet"`
+	ContentHash  string `json:"content_hash"`
+	TxHash       string `json:"tx_hash"`
 }
 
 // Confirmation is the registry.confirmed payload for asset-service.
 type Confirmation struct {
+	EventID        string `json:"event_id"`
 	AssetID        string `json:"asset_id"`
 	OwnerID        string `json:"owner_id"`
 	ContentHash    string `json:"content_hash"`
-	Verdict        string `json:"verdict"`
 	OnChainAssetID string `json:"onchain_asset_id"`
 	OnChainOwner   string `json:"onchain_owner"`
 	TxHash         string `json:"tx_hash"`
@@ -45,94 +71,155 @@ type Confirmation struct {
 	Error          string `json:"error,omitempty"`
 }
 
-// Chain is the seam to the bound contract (real impl: contract.Registry via
-// ChainAdapter in main; tests inject a fake).
+// ErrInvalidRequest marks a malformed event; redelivery cannot fix it.
+var ErrInvalidRequest = errors.New("invalid request")
+
+// Signer signs EIP-712 digests with the registrar key (wallet.Wallet).
+type Signer interface {
+	SignHash(digest [32]byte) ([]byte, error)
+}
+
+// Chain is the read side of the registry (contract.Registry).
 type Chain interface {
-	Register(ctx context.Context, p contract.RegisterParams) (txHash string, block uint64, assetID [32]byte, err error)
+	Address() common.Address
+	Mined(ctx context.Context, hash common.Hash) (*types.Receipt, *types.Transaction, error)
+	Registered(receipt *types.Receipt, assetID [32]byte, owner common.Address, contentHash [32]byte) bool
 }
 
-// Registrar registers PASS-family assets on-chain with retry + receipt verify.
+// Registrar issues attestations and verifies registrations.
 type Registrar struct {
-	chain     Chain
-	custodial common.Address
-	retries   int
-	backoff   time.Duration
+	chain   Chain
+	signer  Signer
+	chainID *big.Int
+
+	AttestationTTL time.Duration // spec: 30 minutes
+	TxTimeout      time.Duration // how long a reported tx may stay unmined
+	PollInterval   time.Duration
+	now            func() time.Time
 }
 
-// New builds a Registrar. custodial is the platform wallet used when the user
-// has no linked wallet yet.
-func New(chain Chain, custodial common.Address) *Registrar {
-	return &Registrar{chain: chain, custodial: custodial, retries: 3, backoff: time.Second}
+// New builds a Registrar for chainID.
+func New(chain Chain, signer Signer, chainID *big.Int) *Registrar {
+	return &Registrar{
+		chain: chain, signer: signer, chainID: chainID,
+		AttestationTTL: 30 * time.Minute, TxTimeout: 30 * time.Minute, PollInterval: 3 * time.Second,
+		now: time.Now,
+	}
 }
 
-// Handle processes one detection result. Returns (nil, false, nil) when the
-// verdict does not lead to registration; (confirmation, true, nil) on success;
-// a confirmation carrying Error plus the error itself when the chain failed.
-func (r *Registrar) Handle(ctx context.Context, res DetectionResult) (*Confirmation, bool, error) {
-	if !registrable[res.Verdict] {
-		return nil, false, nil
+var (
+	contentHashRe = regexp.MustCompile(`^(0x)?[0-9a-fA-F]{64}$`)
+	txHashRe      = regexp.MustCompile(`^0x[0-9a-fA-F]{64}$`)
+)
+
+func parseCommon(wallet, contentHash string) (common.Address, [32]byte, error) {
+	var h [32]byte
+	if !common.IsHexAddress(wallet) || common.HexToAddress(wallet) == (common.Address{}) {
+		return common.Address{}, h, fmt.Errorf("%w: seller_wallet %q", ErrInvalidRequest, wallet)
 	}
-	if res.AssetID == "" || len(res.ContentHash) != 64 {
-		return nil, false, fmt.Errorf("registrar.Handle: malformed result (asset_id=%q)", res.AssetID)
+	if !contentHashRe.MatchString(contentHash) {
+		return common.Address{}, h, fmt.Errorf("%w: content_hash", ErrInvalidRequest)
 	}
-	var contentHash [32]byte
-	raw, err := hex.DecodeString(res.ContentHash)
+	raw, _ := hex.DecodeString(strings.TrimPrefix(contentHash, "0x"))
+	copy(h[:], raw)
+	return common.HexToAddress(wallet), h, nil
+}
+
+// Issue signs a RegisterAttestation binding the asset to the seller's wallet:
+// the resulting register() call can only ever make the seller the owner, no
+// matter who submits it.
+func (r *Registrar) Issue(req AttestationRequested) (*AttestationIssued, error) {
+	if _, err := uuid.Parse(req.AssetID); err != nil {
+		return nil, fmt.Errorf("registrar.Issue: %w: asset_id", ErrInvalidRequest)
+	}
+	owner, contentHash, err := parseCommon(req.SellerWallet, req.ContentHash)
 	if err != nil {
-		return nil, false, fmt.Errorf("registrar.Handle: content_hash not hex: %w", err)
+		return nil, fmt.Errorf("registrar.Issue: %w", err)
 	}
-	copy(contentHash[:], raw)
-
-	owner := r.custodial
-	if res.OwnerWallet != "" && common.IsHexAddress(res.OwnerWallet) {
-		owner = common.HexToAddress(res.OwnerWallet)
+	nonceBytes := make([]byte, 32)
+	if _, err := rand.Read(nonceBytes); err != nil {
+		return nil, fmt.Errorf("registrar.Issue: nonce: %w", err)
 	}
-
-	params := contract.RegisterParams{
-		Owner:       owner,
-		ContentHash: contentHash,
+	deadline := r.now().Add(r.AttestationTTL).Unix()
+	a := contract.Attestation{
+		AssetID: contract.AssetID(contentHash, owner), Owner: owner, ContentHash: contentHash,
 		// FingerprintRoot stays zero until module3 exports a Merkle root of
-		// the winnowing fingerprint set (ADR-001 §2.3, engine work pending).
-		CID:      res.CID,
-		Nonce:    big.NewInt(0),
-		Deadline: big.NewInt(0),
+		// the winnowing fingerprint set; CID empty: originals are private.
+		Nonce: new(big.Int).SetBytes(nonceBytes), Deadline: big.NewInt(deadline),
+	}
+	sig, err := r.signer.SignHash(contract.Digest(r.chainID, r.chain.Address(), a))
+	if err != nil {
+		return nil, fmt.Errorf("registrar.Issue: %w", err)
+	}
+	return &AttestationIssued{
+		EventID: uuid.NewString(), AssetID: req.AssetID, ChainID: r.chainID.Int64(),
+		Contract: r.chain.Address().Hex(), AssetIDOnchain: hexutil.Encode(a.AssetID[:]),
+		Owner: owner.Hex(), ContentHash: hexutil.Encode(contentHash[:]),
+		FingerprintRoot: hexutil.Encode(a.FingerprintRoot[:]), CID: a.CID, Salt: hexutil.Encode(a.Salt[:]),
+		Nonce: a.Nonce.String(), Deadline: deadline, Signature: hexutil.Encode(sig),
+	}, nil
+}
+
+// Verify waits for the reported tx and checks it really registered THIS
+// asset for THIS seller on OUR contract (project rule: verify the receipt
+// before the DB changes). It always returns a confirmation; Error is set when
+// the asset must go back to PASSED. A malformed request returns an error.
+func (r *Registrar) Verify(ctx context.Context, req TxSubmitted) (*Confirmation, error) {
+	owner, contentHash, err := parseCommon(req.SellerWallet, req.ContentHash)
+	if err != nil {
+		return nil, fmt.Errorf("registrar.Verify: %w", err)
+	}
+	if !txHashRe.MatchString(req.TxHash) {
+		return nil, fmt.Errorf("registrar.Verify: %w: tx_hash", ErrInvalidRequest)
+	}
+	assetID := contract.AssetID(contentHash, owner)
+	conf := &Confirmation{
+		EventID: uuid.NewString(), AssetID: req.AssetID, OwnerID: req.OwnerID,
+		ContentHash: strings.TrimPrefix(strings.ToLower(req.ContentHash), "0x"),
+		OnChainAssetID: hexutil.Encode(assetID[:]), OnChainOwner: owner.Hex(), TxHash: strings.ToLower(req.TxHash),
 	}
 
-	var txHash string
-	var block uint64
-	var assetID [32]byte
-	backoff := r.backoff
-	for attempt := 1; ; attempt++ {
-		txHash, block, assetID, err = r.chain.Register(ctx, params)
+	receipt, tx, err := r.waitMined(ctx, common.HexToHash(req.TxHash))
+	if ctx.Err() != nil {
+		// Shutting down is not a failed registration: redeliver later.
+		return nil, fmt.Errorf("registrar.Verify: %w", ctx.Err())
+	}
+	if err != nil {
+		conf.Error = err.Error()
+		return conf, nil
+	}
+	conf.BlockNumber = receipt.BlockNumber.Uint64()
+	switch {
+	case receipt.Status != types.ReceiptStatusSuccessful:
+		conf.Error = "TX_REVERTED"
+	case tx.To() == nil || *tx.To() != r.chain.Address():
+		conf.Error = "WRONG_CONTRACT"
+	case !r.chain.Registered(receipt, assetID, owner, contentHash):
+		conf.Error = "NOT_THIS_ASSET: tx did not register this asset for the seller's wallet"
+	}
+	return conf, nil
+}
+
+// waitMined polls until the tx is mined or TxTimeout passes. RPC errors are
+// retried on the same cadence (transient node failures must not fail a
+// registration that did happen).
+func (r *Registrar) waitMined(ctx context.Context, hash common.Hash) (*types.Receipt, *types.Transaction, error) {
+	deadline := r.now().Add(r.TxTimeout)
+	for {
+		receipt, tx, err := r.chain.Mined(ctx, hash)
 		if err == nil {
-			break
+			return receipt, tx, nil
 		}
-		// Reverts are deterministic — retrying re-burns gas for the same
-		// result. Submit/network/timeout errors are worth retrying.
-		if attempt >= r.retries || strings.Contains(err.Error(), "reverted") {
-			conf := r.confirmation(res, assetID, owner, txHash, block)
-			conf.Error = err.Error()
-			return conf, true, fmt.Errorf("registrar.Handle: %w", err)
+		if !errors.Is(err, contract.ErrPending) {
+			log.Printf("registrar: receipt %s: %v (retrying)", hash, err)
+		}
+		if r.now().After(deadline) {
+			return nil, nil, fmt.Errorf("TX_TIMEOUT: not mined within %s", r.TxTimeout)
 		}
 		select {
 		case <-ctx.Done():
-			return nil, false, fmt.Errorf("registrar.Handle: %w", ctx.Err())
-		case <-time.After(backoff):
+			return nil, nil, ctx.Err()
+		case <-time.After(r.PollInterval):
 		}
-		backoff *= 2
-	}
-
-	return r.confirmation(res, assetID, owner, txHash, block), true, nil
-}
-
-func (r *Registrar) confirmation(res DetectionResult, assetID [32]byte, owner common.Address, txHash string, block uint64) *Confirmation {
-	return &Confirmation{
-		AssetID:        res.AssetID,
-		OwnerID:        res.OwnerID,
-		ContentHash:    res.ContentHash,
-		Verdict:        res.Verdict,
-		OnChainAssetID: "0x" + hex.EncodeToString(assetID[:]),
-		OnChainOwner:   owner.Hex(),
-		TxHash:         txHash,
-		BlockNumber:    block,
 	}
 }

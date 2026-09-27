@@ -8,6 +8,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/entity"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/metrics"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/queue"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/repository"
 )
 
@@ -22,6 +24,7 @@ type DetectionCompleted struct {
 	AssetID string `json:"asset_id"`
 	Verdict string `json:"verdict"`
 	Level   string `json:"level"`
+	Error   string `json:"error"`
 }
 
 // RegistryConfirmed is the payload subset published by blockchain-service.
@@ -32,16 +35,15 @@ type RegistryConfirmed struct {
 	Error          string `json:"error"`
 }
 
-// StatusForVerdict maps an ai-service verdict onto the asset state machine
-// (ADR-001 §2.5 states, ADR-002 §2.2a verdicts). Unknown verdicts return ""
-// so the caller can reject rather than corrupt the state machine.
+// StatusForVerdict maps an ai-service verdict (policy.py, 7 values) onto the
+// state machine. Unknown verdicts return "" so the caller rejects them.
 func StatusForVerdict(verdict string) string {
 	switch verdict {
 	case "PASS", "REGISTER_FLAGGED":
-		return entity.StatusPassed // blockchain-service takes it from here
+		return entity.StatusPassed
 	case "PENDING_REVIEW", "NEW_VERSION":
-		return entity.StatusHold // needs owner/jury action before registering
-	case "REJECT":
+		return entity.StatusHold // needs owner/moderator action before registering
+	case "REJECT", "SELF_DUPLICATE":
 		return entity.StatusRejected
 	case "ERROR":
 		return entity.StatusFailed
@@ -60,43 +62,92 @@ func NewStatusUsecase(assets repository.AssetRepository) *StatusUsecase {
 	return &StatusUsecase{assets: assets}
 }
 
-// ApplyDetection records a detection.completed event. The raw payload is kept
-// as the detection report (evidence spans, project matches, summary).
+func parseEvent(payload []byte, v any, assetID func() string) (uuid.UUID, error) {
+	if err := json.Unmarshal(payload, v); err != nil {
+		return uuid.Nil, fmt.Errorf("%w: %w", queue.ErrPermanent, err)
+	}
+	id, err := uuid.Parse(assetID())
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("%w: bad asset_id %q: %w", queue.ErrPermanent, assetID(), err)
+	}
+	return id, nil
+}
+
+// ApplyDetection moves DETECTING → PASSED/HOLD/REJECTED/FAILED. The raw
+// payload is kept as the detection report (evidence spans, matches, summary).
 func (u *StatusUsecase) ApplyDetection(ctx context.Context, payload []byte) error {
 	var evt DetectionCompleted
-	if err := json.Unmarshal(payload, &evt); err != nil {
+	id, err := parseEvent(payload, &evt, func() string { return evt.AssetID })
+	if err != nil {
 		return fmt.Errorf("StatusUsecase.ApplyDetection: %w", err)
 	}
-	id, err := uuid.Parse(evt.AssetID)
-	if err != nil {
-		return fmt.Errorf("StatusUsecase.ApplyDetection: bad asset_id %q: %w", evt.AssetID, err)
+	to := StatusForVerdict(evt.Verdict)
+	if evt.Verdict == "NEW_VERSION" {
+		// Similar to the seller's own earlier work: fine when they declared it
+		// as a new version (parent_asset_id), a human decides otherwise.
+		if a, err := u.assets.GetByID(ctx, id); err == nil && a.ParentAssetID != nil {
+			to = entity.StatusPassed
+		}
 	}
-	status := StatusForVerdict(evt.Verdict)
-	if status == "" {
-		return fmt.Errorf("StatusUsecase.ApplyDetection: unknown verdict %q", evt.Verdict)
+	if to == "" {
+		metrics.Verdicts.Inc("unknown") // never an untrusted string as a label
+		return fmt.Errorf("StatusUsecase.ApplyDetection: %w: unknown verdict %q", queue.ErrPermanent, evt.Verdict)
 	}
-	if err := u.assets.UpdateDetection(ctx, id, status, evt.Verdict, evt.Level, payload); err != nil {
+	metrics.Verdicts.Inc(evt.Verdict)
+	t := repository.Transition{
+		Cause: "ai", Detail: evt.Verdict,
+		DetectionVerdict: &evt.Verdict, DetectionReport: payload,
+	}
+	if evt.Level != "" {
+		t.DetectionLevel = &evt.Level
+	}
+	if evt.Error != "" {
+		t.StatusReason = &evt.Error
+	}
+	if to != entity.StatusFailed {
+		// Seal accepted bundles / drop rejected ones. FAILED keeps staging so
+		// detection can be retried.
+		t.Events = []repository.OutboxEvent{jobEvent(TopicAssetFinalize, id)}
+	}
+	if to == entity.StatusPassed {
+		// Ready to register: ask blockchain-service for an attestation now so
+		// register-params is usually answered without waiting.
+		if a, err := u.assets.GetByID(ctx, id); err == nil {
+			t.Events = append(t.Events, attestationRequest(a))
+		}
+	}
+	if _, err := move(ctx, u.assets, id, to, t); err != nil {
 		return fmt.Errorf("StatusUsecase.ApplyDetection: %w", err)
 	}
 	return nil
 }
 
-// ApplyRegistry records a registry.confirmed event: REGISTERED on success,
-// FAILED when blockchain-service reported a chain error.
+// ApplyRegistry moves REGISTERING → REGISTERED on a verified receipt, or back
+// to PASSED (retryable) when blockchain-service reports an error.
 func (u *StatusUsecase) ApplyRegistry(ctx context.Context, payload []byte) error {
 	var evt RegistryConfirmed
-	if err := json.Unmarshal(payload, &evt); err != nil {
+	id, err := parseEvent(payload, &evt, func() string { return evt.AssetID })
+	if err != nil {
 		return fmt.Errorf("StatusUsecase.ApplyRegistry: %w", err)
 	}
-	id, err := uuid.Parse(evt.AssetID)
-	if err != nil {
-		return fmt.Errorf("StatusUsecase.ApplyRegistry: bad asset_id %q: %w", evt.AssetID, err)
-	}
-	status := entity.StatusRegistered
 	if evt.Error != "" {
-		status = entity.StatusFailed
+		reason := "REGISTRATION_FAILED: " + evt.Error
+		_, err := move(ctx, u.assets, id, entity.StatusPassed, repository.Transition{
+			Cause: "chain", Detail: evt.Error, StatusReason: &reason,
+		})
+		if err != nil {
+			return fmt.Errorf("StatusUsecase.ApplyRegistry: %w", err)
+		}
+		return nil
 	}
-	if err := u.assets.UpdateRegistered(ctx, id, status, evt.TxHash, evt.OnChainAssetID); err != nil {
+	t := repository.Transition{Cause: "chain", Detail: evt.TxHash, SetRegisteredAt: true}
+	if evt.TxHash != "" {
+		t.TxHash = &evt.TxHash
+	}
+	if evt.OnChainAssetID != "" {
+		t.OnchainAssetID = &evt.OnChainAssetID
+	}
+	if _, err := move(ctx, u.assets, id, entity.StatusRegistered, t); err != nil {
 		return fmt.Errorf("StatusUsecase.ApplyRegistry: %w", err)
 	}
 	return nil

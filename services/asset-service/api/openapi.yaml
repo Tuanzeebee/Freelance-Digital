@@ -1,0 +1,594 @@
+openapi: 3.0.3
+info:
+  title: Prova asset-service
+  version: "2.0.0"
+  description: |
+    Module 03 Asset Management v2 (spec: services/asset-service/03_ASSET_MANAGEMENT.md, ADR-003).
+    All routes are reached through the API Gateway under /api/v1. Identity comes only from
+    gateway-signed X-User-* headers (packages/go-auth InternalAuth); clients send a Bearer token
+    to the gateway. `x-phase` marks the delivery phase of each operation.
+
+    Rate limits (Redis sliding window, per account when signed in, else per client IP stamped by
+    the gateway in X-Forwarded-For): reads 120/min, search 60/min, writes 60/min, create 20/hour,
+    register-params 30/min. Exceeding one returns 429 RATE_LIMITED with Retry-After.
+    GET /assets/{id} returns `ETag` to the owner; PATCH requires it in `If-Match`.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: API Gateway (local)
+security:
+  - bearer: []
+
+paths:
+  /assets:
+    get:
+      x-phase: 5
+      security: [{}, { bearer: [] }]
+      summary: Marketplace list (LISTED only)
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 48, default: 24 } }
+        - { name: sort, in: query, schema: { type: string, enum: [newest, price_asc, price_desc, popular], default: newest }, description: "popular = 30-day weighted activity (views + 5×preview + 10×buy click + 50×sale), recomputed hourly" }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: asset_type, in: query, schema: { $ref: "#/components/schemas/AssetType" } }
+      responses:
+        "200": { $ref: "#/components/responses/AssetPage" }
+    post:
+      x-phase: 3
+      summary: Create a DRAFT and get presigned multipart upload URLs
+      description: Requires FREELANCER/BOTH role and a wallet claim (SIWE); 400 WALLET_REQUIRED otherwise.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateAssetRequest" }
+      responses:
+        "201":
+          description: Draft created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          asset: { $ref: "#/components/schemas/Asset" }
+                          upload: { $ref: "#/components/schemas/UploadPlan" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /assets/search:
+    get:
+      x-phase: 5
+      security: [{}, { bearer: [] }]
+      summary: Full-text search (Meilisearch)
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 200 } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: asset_type, in: query, schema: { $ref: "#/components/schemas/AssetType" } }
+        - { name: min_vnd, in: query, schema: { type: integer, format: int64 } }
+        - { name: max_vnd, in: query, schema: { type: integer, format: int64 } }
+        - { name: sort, in: query, schema: { type: string, enum: [relevance, newest, price_asc, price_desc, popular] } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 1 } }
+      responses:
+        "200":
+          description: One page of hits (24 per page), public fields only
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          hits: { type: array, items: { $ref: "#/components/schemas/PublicAsset" } }
+                          page: { type: integer }
+                          total_pages: { type: integer }
+                          total_hits: { type: integer }
+        "503": { $ref: "#/components/responses/Error" }
+
+  /categories:
+    get:
+      x-phase: 5
+      security: [{}, { bearer: [] }]
+      summary: Category tree
+      responses:
+        "200":
+          description: Categories
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data: { type: array, items: { $ref: "#/components/schemas/Category" } }
+
+  /assets/{id}:
+    parameters: [{ $ref: "#/components/parameters/AssetID" }]
+    get:
+      x-phase: 1
+      security: [{}, { bearer: [] }]
+      summary: Asset detail — public sees LISTED only (404 otherwise); owner sees every field
+      responses:
+        "200": { $ref: "#/components/responses/Asset" }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      x-phase: 5
+      summary: Update metadata and prices (If-Match = ETag from GET)
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateAssetRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/Asset" }
+        "400": { $ref: "#/components/responses/Error" }
+        "412": { $ref: "#/components/responses/Error" }
+        "428": { $ref: "#/components/responses/Error" }
+    delete:
+      x-phase: 3
+      summary: Cancel an asset before REGISTERING
+      responses:
+        "204": { description: Deleted }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /assets/{id}/upload-complete:
+    parameters: [{ $ref: "#/components/parameters/AssetID" }]
+    post:
+      x-phase: 3
+      summary: Finish the multipart upload and start verification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [parts]
+              properties:
+                parts:
+                  type: array
+                  items:
+                    type: object
+                    required: [n, etag]
+                    properties:
+                      n: { type: integer, minimum: 1 }
+                      etag: { type: string }
+      responses:
+        "202": { $ref: "#/components/responses/Asset" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /assets/{id}/register-params:
+    parameters: [{ $ref: "#/components/parameters/AssetID" }]
+    get:
+      x-phase: 4
+      summary: Arguments + EIP-712 attestation for AssetRegistry.register(), signed by the seller's own wallet
+      responses:
+        "200":
+          description: Ready to sign
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data: { $ref: "#/components/schemas/RegisterParams" }
+        "202": { description: Attestation being issued; retry after `data.retry_after` seconds }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /assets/{id}/register-tx:
+    parameters: [{ $ref: "#/components/parameters/AssetID" }]
+    post:
+      x-phase: 4
+      summary: Report the register() tx hash (untrusted hint; blockchain-service verifies the receipt)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tx_hash]
+              properties:
+                tx_hash: { type: string, pattern: "^0x[0-9a-fA-F]{64}$" }
+      responses:
+        "202": { $ref: "#/components/responses/Asset" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /assets/{id}/list:
+    parameters: [{ $ref: "#/components/parameters/AssetID" }]
+    post:
+      x-phase: 5
+      summary: Put a REGISTERED asset with both prices on sale
+      responses:
+        "200": { $ref: "#/components/responses/Asset" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /assets/{id}/unlist:
+    parameters: [{ $ref: "#/components/parameters/AssetID" }]
+    post:
+      x-phase: 5
+      summary: LISTED → PAUSED (off-chain)
+      responses:
+        "200": { $ref: "#/components/responses/Asset" }
+
+  /assets/{id}/ownership:
+    parameters: [{ $ref: "#/components/parameters/AssetID" }]
+    get:
+      x-phase: 6
+      security: [{}, { bearer: [] }]
+      summary: On-chain provenance projection (DB only; verify on-chain from the client)
+      responses:
+        "200":
+          description: Ownership projection
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data: { $ref: "#/components/schemas/Ownership" }
+
+  /assets/{id}/download:
+    parameters: [{ $ref: "#/components/parameters/AssetID" }]
+    post:
+      x-phase: 6
+      summary: Issue a short-lived download token (owner or entitled buyer)
+      responses:
+        "200":
+          description: Token issued
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          url: { type: string, description: "/api/v1/downloads/{token}" }
+                          expires_at: { type: string, format: date-time, description: 5 minutes }
+                          max_uses: { type: integer, example: 3 }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: Original still being processed (not sealed yet) }
+
+  /downloads/{token}:
+    get:
+      x-phase: 6
+      security: []
+      summary: Stream the decrypted bundle
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: ZIP bundle
+          content:
+            application/zip: { schema: { type: string, format: binary } }
+        "410": { description: "DOWNLOAD_EXPIRED — token expired, used 3 times, or unknown" }
+
+  /assets/{id}/track:
+    parameters: [{ $ref: "#/components/parameters/AssetID" }]
+    post:
+      x-phase: 6
+      security: [{}, { bearer: [] }]
+      summary: Record a view / click
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event]
+              properties:
+                event: { type: string, enum: [view, preview_click, buy_click] }
+      responses:
+        "204": { description: "Recorded (also for unknown/unlisted assets and the owner's own views — no oracle)" }
+
+  /me/assets:
+    get:
+      x-phase: 5
+      summary: The caller's assets, every status
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, maximum: 48 } }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/Status" } }
+      responses:
+        "200": { $ref: "#/components/responses/AssetPage" }
+
+  /me/assets/analytics:
+    get:
+      x-phase: 6
+      summary: Seller analytics
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: asset_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Daily stats
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data: { type: array, items: { $ref: "#/components/schemas/DailyStats" } }
+
+  /moderation/assets:
+    get:
+      x-phase: 6
+      summary: HOLD queue with detection evidence, oldest first (MODERATOR/ADMIN)
+      responses:
+        "200": { description: "[{asset, detection_report}] (≤100)" }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /moderation/assets/{id}/decision:
+    parameters: [{ $ref: "#/components/parameters/AssetID" }]
+    post:
+      x-phase: 6
+      summary: Moderator decision for a HOLD asset (MODERATOR/ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [approve, reject] }
+                reason: { type: string, maxLength: 1000 }
+      responses:
+        "200": { $ref: "#/components/responses/Asset" }
+        "403": { $ref: "#/components/responses/Error" }
+
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+
+  parameters:
+    AssetID:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    Asset:
+      description: One asset
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Envelope"
+              - properties:
+                  data: { $ref: "#/components/schemas/Asset" }
+    AssetPage:
+      description: A page of assets
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Envelope"
+              - properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        description: PublicAsset for /assets, full Asset for /me/assets
+                        items: { $ref: "#/components/schemas/Asset" }
+                      next_cursor: { type: string, description: opaque keyset cursor; absent on the last page }
+    Error:
+      description: Error envelope
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Envelope" }
+
+  schemas:
+    Envelope:
+      type: object
+      required: [success, meta]
+      properties:
+        success: { type: boolean }
+        data: {}
+        error:
+          type: object
+          nullable: true
+          properties:
+            code:
+              type: string
+              enum: [UNAUTHORIZED, FORBIDDEN, WALLET_REQUIRED, VALIDATION_ERROR, NOT_FOUND,
+                     ASSET_ALREADY_EXISTS, INVALID_STATE, ASSET_NOT_REGISTERED, PRICE_REQUIRED,
+                     PRECONDITION_FAILED, PRECONDITION_REQUIRED, UPLOAD_INCOMPLETE, RATE_LIMITED,
+                     SEARCH_UNAVAILABLE, DOWNLOAD_EXPIRED, MISSING_FILE, UNREADABLE_FILE, INVALID_BUNDLE, INVALID_ID, INTERNAL]
+            message: { type: string }
+            details: {}
+        meta:
+          type: object
+          properties:
+            timestamp: { type: string, format: date-time }
+            request_id: { type: string }
+
+    AssetType:
+      type: string
+      enum: [source_code, template_web, mobile_app, workflow]
+
+    Status:
+      type: string
+      enum: [DRAFT, PENDING, DETECTING, PASSED, HOLD, REJECTED, FAILED, UPLOAD_FAILED,
+             REGISTERING, REGISTERED, ABANDONED]
+
+    Asset:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        owner_id: { type: string, format: uuid }
+        seller_wallet: { type: string, nullable: true }
+        title: { type: string }
+        description: { type: string }
+        category: { type: string }
+        asset_type: { $ref: "#/components/schemas/AssetType" }
+        tags: { type: array, items: { type: string } }
+        license: { type: string, enum: [personal, commercial, extended] }
+        price_vnd: { type: integer, format: int64, nullable: true }
+        price_avax_wei: { type: string, nullable: true, description: decimal string, never a float }
+        sale_status: { type: string, enum: [DRAFT, LISTED, PAUSED] }
+        status: { $ref: "#/components/schemas/Status" }
+        status_reason: { type: string, nullable: true, description: owner only }
+        content_hash: { type: string, nullable: true }
+        detection_level: { type: string, nullable: true }
+        preview: { $ref: "#/components/schemas/Preview" }
+        size_bytes: { type: integer, format: int64 }
+        file_count: { type: integer }
+        version: { type: integer, description: content version (ADR-002), not a lock }
+        parent_asset_id: { type: string, format: uuid, nullable: true }
+        onchain_asset_id: { type: string, nullable: true }
+        tx_hash: { type: string, nullable: true }
+        registered_at: { type: string, format: date-time, nullable: true }
+        listed_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time, description: also the ETag for PATCH }
+
+    PublicAsset:
+      description: What anyone may see of a LISTED asset (no status internals, reports, keys or attestation)
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string }
+        category: { type: string }
+        asset_type: { $ref: "#/components/schemas/AssetType" }
+        tags: { type: array, items: { type: string } }
+        license: { type: string }
+        price_vnd: { type: integer, format: int64 }
+        price_avax_wei: { type: string }
+        preview: { $ref: "#/components/schemas/Preview" }
+        file_count: { type: integer }
+        size_bytes: { type: integer, format: int64 }
+        detection_level: { type: string }
+        seller_id: { type: string, format: uuid }
+        seller_wallet: { type: string }
+        onchain_asset_id: { type: string }
+        registered_at: { type: string, format: date-time }
+        listed_at: { type: string, format: date-time }
+        version: { type: integer }
+        parent_asset_id: { type: string, format: uuid, nullable: true }
+
+    Preview:
+      type: object
+      nullable: true
+      properties:
+        tree:
+          type: array
+          items:
+            type: object
+            properties:
+              path: { type: string }
+              size: { type: integer, format: int64 }
+        readme:
+          type: object
+          nullable: true
+          properties:
+            path: { type: string }
+            text: { type: string, maxLength: 20480 }
+        languages: { type: object, additionalProperties: { type: integer } }
+
+    CreateAssetRequest:
+      type: object
+      required: [title, category, asset_type, file_name, file_size]
+      properties:
+        title: { type: string, minLength: 5, maxLength: 120 }
+        description: { type: string, maxLength: 5000 }
+        category: { type: string }
+        asset_type: { $ref: "#/components/schemas/AssetType" }
+        tags: { type: array, maxItems: 10, items: { type: string, maxLength: 32 } }
+        license: { type: string, enum: [personal, commercial, extended], default: personal }
+        file_name: { type: string, pattern: "(?i)\\.zip$" }
+        file_size: { type: integer, format: int64, minimum: 1, maximum: 524288000 }
+        sha256: { type: string, pattern: "^[0-9a-f]{64}$", description: optional upload checksum }
+        parent_asset_id: { type: string, format: uuid, description: new version of an asset you own }
+
+    UploadPlan:
+      type: object
+      properties:
+        part_size: { type: integer }
+        expires_at: { type: string, format: date-time }
+        parts:
+          type: array
+          items:
+            type: object
+            properties:
+              n: { type: integer }
+              url: { type: string }
+
+    UpdateAssetRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        title: { type: string, minLength: 5, maxLength: 120 }
+        description: { type: string, maxLength: 5000 }
+        category: { type: string }
+        tags: { type: array, maxItems: 10, items: { type: string, maxLength: 32 } }
+        license: { type: string, enum: [personal, commercial, extended] }
+        price_vnd: { type: integer, format: int64, minimum: 1 }
+        price_avax_wei: { type: string, pattern: "^[1-9][0-9]{0,77}$" }
+
+    RegisterParams:
+      type: object
+      properties:
+        chain_id: { type: integer, example: 43113 }
+        contract: { type: string }
+        function: { type: string, example: register }
+        expected_signer: { type: string }
+        explorer_base: { type: string }
+        expires_at: { type: string, format: date-time, description: attestation deadline — call register() before it }
+        args:
+          type: object
+          properties:
+            assetId: { type: string }
+            owner: { type: string }
+            contentHash: { type: string }
+            fingerprintRoot: { type: string }
+            cid: { type: string }
+            salt: { type: string }
+            nonce: { type: string }
+            deadline: { type: string }
+            attestation: { type: string }
+
+    Ownership:
+      type: object
+      properties:
+        registered: { type: boolean }
+        chain_id: { type: integer }
+        contract: { type: string }
+        onchain_asset_id: { type: string, nullable: true }
+        content_hash: { type: string, nullable: true }
+        owner_wallet: { type: string, nullable: true }
+        tx_hash: { type: string, nullable: true }
+        registered_at: { type: string, format: date-time, nullable: true }
+        explorer_tx_url: { type: string, nullable: true }
+        explorer_address_url: { type: string, nullable: true }
+
+    Category:
+      type: object
+      properties:
+        slug: { type: string }
+        name_vi: { type: string }
+        name_en: { type: string }
+        parent_slug: { type: string, nullable: true }
+
+    DailyStats:
+      type: object
+      properties:
+        asset_id: { type: string, format: uuid }
+        day: { type: string, format: date }
+        views: { type: integer }
+        unique_viewers: { type: integer }
+        preview_clicks: { type: integer }
+        buy_clicks: { type: integer }
+        sales: { type: integer }
+        revenue_vnd: { type: integer, format: int64 }
+        revenue_wei: { type: string }

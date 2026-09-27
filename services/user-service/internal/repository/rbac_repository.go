@@ -24,6 +24,9 @@ type RBACRepository interface {
 
 	AssignRole(ctx context.Context, accountID uuid.UUID, roleID int, assignedBy *uuid.UUID) error
 	RevokeRole(ctx context.Context, accountID uuid.UUID, roleID int) error
+	// ReplaceRole grants roleID and revokes revokeRoleIDs (except roleID) in
+	// one atomic statement.
+	ReplaceRole(ctx context.Context, accountID uuid.UUID, roleID int, revokeRoleIDs []int, assignedBy *uuid.UUID) error
 }
 
 type pgRBACRepository struct {
@@ -201,6 +204,25 @@ func (r *pgRBACRepository) RevokeRole(ctx context.Context, accountID uuid.UUID, 
 		accountID, roleID)
 	if err != nil {
 		return fmt.Errorf("pgRBACRepository.RevokeRole: %w", err)
+	}
+	return nil
+}
+
+func (r *pgRBACRepository) ReplaceRole(ctx context.Context, accountID uuid.UUID, roleID int, revokeRoleIDs []int, assignedBy *uuid.UUID) error {
+	// Data-modifying CTE: the grant and the revokes commit or fail together.
+	_, err := r.pool.Exec(ctx, `
+		WITH granted AS (
+			INSERT INTO account_roles (account_id, role_id, assigned_by, is_active)
+			VALUES ($1, $2, $3, TRUE)
+			ON CONFLICT (account_id, role_id) DO UPDATE
+			SET is_active = TRUE, assigned_at = NOW(), assigned_by = EXCLUDED.assigned_by
+			RETURNING role_id
+		)
+		UPDATE account_roles SET is_active = FALSE
+		WHERE account_id = $1 AND role_id = ANY($4::int[]) AND role_id <> $2 AND is_active`,
+		accountID, roleID, assignedBy, revokeRoleIDs)
+	if err != nil {
+		return fmt.Errorf("pgRBACRepository.ReplaceRole: %w", err)
 	}
 	return nil
 }

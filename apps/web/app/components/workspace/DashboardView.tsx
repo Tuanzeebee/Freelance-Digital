@@ -23,7 +23,8 @@ import ContractsManagementView from './ContractsManagementView';
 
 // Asset Hub NFT Marketplace views
 import UploadAssetView from '../marketplace/UploadAssetView';
-import AssetMarketplaceView, { Asset } from '../marketplace/AssetMarketplaceView';
+import AssetMarketplaceView from '../marketplace/AssetMarketplaceView';
+import { canSell, useSession } from '@/lib/session';
 import AssetDetailsView from '../marketplace/AssetDetailsView';
 import AssetSearchView from '../marketplace/AssetSearchView';
 
@@ -68,7 +69,6 @@ import {
   Sun,
   Moon,
   FileSpreadsheet,
-  Lock,
   DollarSign
 } from 'lucide-react';
 
@@ -174,127 +174,10 @@ export default function DashboardView({
   // Projects sub-tabs state (to show both bottom panels from mockup)
   const [, setProjectSubTab] = useState<'in-progress' | 'completed'>('in-progress');
 
-  // Asset Hub / NFT Marketplace State Registry
-  const [marketAssets, setMarketAssets] = useState<Asset[]>([
-    {
-      id: 'defi-dashboard',
-      title: 'DeFi Dashboard dApp',
-      description: 'DeFi Dashboard dApp được xây dựng với React, TailwindCSS và Web3.js theo quy trình tối ưu, mang lại giao diện mượt mà để quản lý danh mục đầu tư tài sản số real-time.',
-      category: 'Code',
-      price: 1.25,
-      tags: ['DeFi', 'React', 'Web3', 'Dashboard'],
-      type: 'code',
-      author: '0x7A3...8F2c',
-      authorAddress: '0x7A3...8F2c',
-      likes: 128,
-      views: 512,
-      isVerified: true
-    },
-    {
-      id: 'lofi-beat',
-      title: 'Lo-Fi Chill Beat #32',
-      description: 'Beat nhạc lofi thư giãn thích hợp cho các video giới thiệu, lập trình, hoặc nhạc nền website/dApp.',
-      category: 'Music / Audio',
-      price: 0.45,
-      tags: ['Music', 'Lo-Fi', 'Audio', 'Chill'],
-      type: 'music',
-      author: 'BeatMaker.vn',
-      authorAddress: 'BeatMaker.vn',
-      likes: 96,
-      views: 240,
-      isVerified: true,
-      musicDuration: '02:45',
-      isPlayable: true
-    },
-    {
-      id: 'finance-kit',
-      title: 'Finance Mobile UI Kit',
-      description: 'Bộ giao diện di động cho ứng dụng tài chính cá nhân và crypto, thiết kế chi tiết trên Figma.',
-      category: 'Design',
-      price: 0.85,
-      tags: ['Design', 'Figma', 'UI Kit', 'Finance'],
-      type: 'design',
-      author: 'UIDesignPro',
-      authorAddress: 'UIDesignPro',
-      likes: 73,
-      views: 189,
-      isVerified: true
-    },
-    {
-      id: 'scifi-robot',
-      title: 'Sci-Fi Robot Model',
-      description: 'Mô hình robot viễn tưởng chi tiết cao, tối ưu hóa cho các dự án game Unity/Unreal Engine.',
-      category: '3D / Video',
-      price: 1.60,
-      tags: ['3D', 'Sci-Fi', 'Robot', 'Model'],
-      type: 'video',
-      author: '3DWizard',
-      authorAddress: '3DWizard',
-      likes: 55,
-      views: 122,
-      isVerified: true
-    },
-    {
-      id: 'cinematic-orchestra',
-      title: 'Cinematic Orchestra',
-      description: 'Bản hòa tấu thính phòng hoành tráng phù hợp cho các tựa game RPG hoặc video giới thiệu dự án blockchain.',
-      category: 'Music / Audio',
-      price: 0.50,
-      tags: ['Music', 'Orchestra', 'Cinematic'],
-      type: 'music',
-      author: 'OrchestraMaster',
-      authorAddress: 'OrchestraMaster',
-      likes: 42,
-      views: 98,
-      isVerified: true,
-      musicDuration: '03:15',
-      isPlayable: true
-    },
-    {
-      id: 'nft-mint-contract',
-      title: 'NFT Minting Smart Contract',
-      description: 'Hợp đồng thông minh Solidity chuẩn ERC-721A tối ưu hóa gas, hỗ trợ whitelist và reveal.',
-      category: 'Code',
-      price: 0.20,
-      tags: ['Code', 'Solidity', 'NFT', 'ERC-721A'],
-      type: 'code',
-      author: 'SolidityCoder',
-      authorAddress: 'SolidityCoder',
-      likes: 115,
-      views: 310,
-      isVerified: true
-    },
-    {
-      id: 'landing-template',
-      title: 'Landing Page Template',
-      description: 'Mẫu trang đích giới thiệu sản phẩm SaaS hiện đại, tối ưu SEO và responsive hoàn hảo.',
-      category: 'Design',
-      price: 0.35,
-      tags: ['Design', 'Landing', 'HTML', 'Tailwind'],
-      type: 'design',
-      author: 'SaaSLab',
-      authorAddress: 'SaaSLab',
-      likes: 64,
-      views: 145,
-      isVerified: true
-    },
-    {
-      id: 'business-plan',
-      title: 'Business Plan Template',
-      description: 'Mẫu kế hoạch kinh doanh và gọi vốn chi tiết dành cho các startup công nghệ Web3.',
-      category: 'Document',
-      price: 0.15,
-      tags: ['Document', 'Business', 'Startup', 'Pitch'],
-      type: 'document',
-      author: 'BizPlanner',
-      authorAddress: 'BizPlanner',
-      likes: 29,
-      views: 85,
-      isVerified: true
-    }
-  ]);
-
-  const [selectedAssetId, setSelectedAssetId] = useState<string>('defi-dashboard');
+  // Asset Hub (asset-service): views load their own data; only the selection lives here.
+  const session = useSession();
+  const seller = canSell(session);
+  const [selectedAssetId, setSelectedAssetId] = useState<string>('');
   const [assetSearchQuery, setAssetSearchQuery] = useState<string>('');
 
   // Translations matching Vietnamese exactly from mockup and high quality English equivalents
@@ -582,7 +465,6 @@ export default function DashboardView({
             { id: 'messages', label: lang === 'VN' ? "Tin nhắn" : "Messages", icon: MessageSquare, badge: "2" },
             { id: 'profile', label: lang === 'VN' ? "Hồ sơ của tôi" : "My Profile", icon: User },
             { id: 'portfolio', label: lang === 'VN' ? "Portfolio" : "Portfolio", icon: Award },
-            { id: 'stake-overview', label: lang === 'VN' ? "Stake Overview" : "Stake Overview", icon: Lock },
             { id: 'wallet', label: lang === 'VN' ? "Thu nhập & Ví" : "Earnings & Wallet", icon: Wallet },
             { id: 'financial-report', label: lang === 'VN' ? "Export Báo cáo tài chính" : "Financial Report", icon: FileSpreadsheet },
             { id: 'escrow', label: lang === 'VN' ? "Giao dịch bảo chứng" : "Escrow Security", icon: ShieldCheck },
@@ -623,16 +505,19 @@ export default function DashboardView({
           {/* SHARED NFT ASSET HUB SECTION CATEGORY */}
           <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800/60">
             <p className="px-4 text-[9px] font-extrabold tracking-widest text-text-muted uppercase mb-2">
-              {lang === 'VN' ? "CHỢ NFT ASSETS" : "NFT ASSET PORTAL"}
+              {lang === 'VN' ? "CHỢ TÀI SẢN SỐ" : "ASSET MARKETPLACE"}
             </p>
             {[
-              { id: 'asset-marketplace', label: lang === 'VN' ? "Marketplace (Danh sách)" : "Asset Marketplace", icon: ShoppingBag },
-              { id: 'asset-update', label: lang === 'VN' ? "Cập nhật Asset (Freelancer)" : "Update Asset (Freelancer)", icon: FileCheck },
-              { id: 'asset-unlist', label: lang === 'VN' ? "Hủy niêm yết Asset (Freelancer)" : "Unlist Asset (Freelancer)", icon: Trash2 },
-              { id: 'asset-preview-watermark', label: lang === 'VN' ? "Preview Asset (Watermark)" : "Preview Asset (Watermark)", icon: Eye },
-              { id: 'asset-verify-ownership', label: lang === 'VN' ? "Verify NFT Ownership" : "Verify NFT Ownership", icon: ShieldCheck },
-              { id: 'asset-analytics', label: lang === 'VN' ? "Asset Analytics (Freelancer)" : "Asset Analytics (Freelancer)", icon: TrendingUp },
-              { id: 'asset-duplicate-fork', label: lang === 'VN' ? "Duplicate/Fork Asset (v2)" : "Duplicate/Fork Asset (v2)", icon: PlusCircle },
+              { id: 'asset-marketplace', label: lang === 'VN' ? "Marketplace" : "Marketplace", icon: ShoppingBag },
+              ...(seller ? [
+                { id: 'asset-unlist', label: lang === 'VN' ? "Tài sản của tôi" : "My assets", icon: FolderGit },
+                { id: 'asset-upload', label: lang === 'VN' ? "Đăng bán tài sản" : "Sell an asset", icon: PlusCircle },
+                { id: 'asset-update', label: lang === 'VN' ? "Sửa thông tin & giá" : "Edit details & price", icon: FileCheck },
+                { id: 'asset-preview-watermark', label: lang === 'VN' ? "Xem trước như người mua" : "Buyer preview", icon: Eye },
+                { id: 'asset-analytics', label: lang === 'VN' ? "Thống kê tài sản" : "Asset analytics", icon: TrendingUp },
+                { id: 'asset-duplicate-fork', label: lang === 'VN' ? "Phiên bản mới" : "New version", icon: PlusCircle },
+              ] : []),
+              { id: 'asset-verify-ownership', label: lang === 'VN' ? "Xác minh sở hữu" : "Verify ownership", icon: ShieldCheck },
               { id: 'user-management', label: lang === 'VN' ? "Quản lý User (Admin)" : "User Management (Admin)", icon: UserCheck },
               { id: 'forgot-password', label: lang === 'VN' ? "Quên mật khẩu" : "Forgot Password", icon: Clock }
             ].map((item) => {
@@ -1103,9 +988,7 @@ export default function DashboardView({
                   lang={lang}
                   theme={theme}
                   onNavigateToMarketplace={() => setActiveSidebar('asset-marketplace')}
-                  onAddAsset={(newAsset) => {
-                    setMarketAssets([newAsset, ...marketAssets]);
-                  }}
+                  onSellAsset={() => setActiveSidebar('asset-upload')}
                   onNavigateToEscrow={() => setActiveSidebar('escrow')}
                   onNavigateToWallet={() => setActiveSidebar('wallet')}
                 />
@@ -1156,7 +1039,7 @@ export default function DashboardView({
               </motion.div>
             )}
 
-            {/* ASSET MARKETPLACE VIEW */}
+            {/* ASSET HUB (asset-service) */}
             {activeSidebar === 'asset-marketplace' && (
               <motion.div
                 key="asset-marketplace-screen"
@@ -1165,26 +1048,17 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <AssetMarketplaceView 
-                  lang={lang} 
-                  theme={theme} 
-                  assets={marketAssets}
-                  onSelectAsset={(id) => {
-                    setSelectedAssetId(id);
-                    setActiveSidebar('asset-details');
-                  }}
-                  onNavigateToSearch={(q) => {
-                    setAssetSearchQuery(q);
-                    setActiveSidebar('asset-search');
-                  }}
-                  onNavigateToUpload={() => {
-                    setActiveSidebar('asset-upload');
-                  }}
+                <AssetMarketplaceView
+                  lang={lang}
+                  theme={theme}
+                  canSell={seller}
+                  onSelectAsset={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-details'); }}
+                  onNavigateToSearch={(q) => { setAssetSearchQuery(q); setActiveSidebar('asset-search'); }}
+                  onNavigateToUpload={() => setActiveSidebar('asset-upload')}
                 />
               </motion.div>
             )}
 
-            {/* ASSET UPLOAD VIEW */}
             {activeSidebar === 'asset-upload' && (
               <motion.div
                 key="asset-upload-screen"
@@ -1193,18 +1067,15 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <UploadAssetView 
-                  lang={lang} 
-                  theme={theme} 
+                <UploadAssetView
+                  lang={lang}
+                  theme={theme}
                   onNavigateToMarketplace={() => setActiveSidebar('asset-marketplace')}
-                  onAddAsset={(newAsset) => {
-                    setMarketAssets([newAsset, ...marketAssets]);
-                  }}
+                  onOpenAsset={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-details'); }}
                 />
               </motion.div>
             )}
 
-            {/* ASSET DETAILS VIEW */}
             {activeSidebar === 'asset-details' && (
               <motion.div
                 key="asset-details-screen"
@@ -1213,25 +1084,18 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                {(() => {
-                  const targetAsset = marketAssets.find(a => a.id === selectedAssetId) || marketAssets[0];
-                  return (
-                    <AssetDetailsView 
-                      lang={lang} 
-                      theme={theme} 
-                      asset={targetAsset}
-                      onBack={() => setActiveSidebar('asset-marketplace')}
-                      onPurchaseSuccess={(item) => {
-                        // simulate buy action
-                        setMarketAssets(marketAssets.map(a => a.id === item.id ? { ...a, likes: a.likes + 1 } : a));
-                      }}
-                    />
-                  );
-                })()}
+                <AssetDetailsView
+                  key={selectedAssetId}
+                  lang={lang}
+                  theme={theme}
+                  assetId={selectedAssetId}
+                  onBack={() => setActiveSidebar('asset-marketplace')}
+                  onEdit={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-update'); }}
+                  onNewVersion={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-duplicate-fork'); }}
+                />
               </motion.div>
             )}
 
-            {/* ASSET SEARCH VIEW */}
             {activeSidebar === 'asset-search' && (
               <motion.div
                 key="asset-search-screen"
@@ -1240,20 +1104,15 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <AssetSearchView 
-                  lang={lang} 
-                  theme={theme} 
+                <AssetSearchView
+                  lang={lang}
+                  theme={theme}
                   initialQuery={assetSearchQuery}
-                  assets={marketAssets}
-                  onSelectAsset={(id) => {
-                    setSelectedAssetId(id);
-                    setActiveSidebar('asset-details');
-                  }}
+                  onSelectAsset={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-details'); }}
                 />
               </motion.div>
             )}
 
-            {/* ASSET UPDATE VIEW */}
             {activeSidebar === 'asset-update' && (
               <motion.div
                 key="asset-update-screen"
@@ -1262,15 +1121,15 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <AssetUpdateView 
-                  lang={lang} 
-                  theme={theme} 
-                  onBack={() => setActiveSidebar('asset-marketplace')}
+                <AssetUpdateView
+                  lang={lang}
+                  theme={theme}
+                  assetId={selectedAssetId || undefined}
+                  onBack={() => setActiveSidebar('asset-unlist')}
                 />
               </motion.div>
             )}
 
-            {/* ASSET UNLIST VIEW */}
             {activeSidebar === 'asset-unlist' && (
               <motion.div
                 key="asset-unlist-screen"
@@ -1279,16 +1138,16 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <AssetUnlistView 
-                  lang={lang} 
-                  theme={theme} 
-                  onBack={() => setActiveSidebar('asset-marketplace')}
-                  onUnlistSuccess={() => setActiveSidebar('asset-marketplace')}
+                <AssetUnlistView
+                  lang={lang}
+                  theme={theme}
+                  onOpenAsset={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-details'); }}
+                  onEdit={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-update'); }}
+                  onUpload={() => setActiveSidebar('asset-upload')}
                 />
               </motion.div>
             )}
 
-            {/* ASSET PREVIEW WATERMARK VIEW */}
             {activeSidebar === 'asset-preview-watermark' && (
               <motion.div
                 key="asset-preview-watermark-screen"
@@ -1297,15 +1156,15 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <AssetPreviewWatermarkView 
-                  lang={lang} 
-                  theme={theme} 
-                  onBack={() => setActiveSidebar('asset-marketplace')}
+                <AssetPreviewWatermarkView
+                  lang={lang}
+                  theme={theme}
+                  assetId={selectedAssetId || undefined}
+                  onBack={() => setActiveSidebar('asset-unlist')}
                 />
               </motion.div>
             )}
 
-            {/* VERIFY NFT OWNERSHIP VIEW */}
             {activeSidebar === 'asset-verify-ownership' && (
               <motion.div
                 key="asset-verify-ownership-screen"
@@ -1314,15 +1173,15 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <VerifyNFTOwnershipView 
-                  lang={lang} 
-                  theme={theme} 
+                <VerifyNFTOwnershipView
+                  lang={lang}
+                  theme={theme}
+                  assetId={selectedAssetId || undefined}
                   onBack={() => setActiveSidebar('asset-marketplace')}
                 />
               </motion.div>
             )}
 
-            {/* ASSET ANALYTICS VIEW */}
             {activeSidebar === 'asset-analytics' && (
               <motion.div
                 key="asset-analytics-screen"
@@ -1331,15 +1190,14 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <AssetAnalyticsView 
-                  lang={lang} 
-                  theme={theme} 
-                  onBack={() => setActiveSidebar('asset-marketplace')}
+                <AssetAnalyticsView
+                  lang={lang}
+                  theme={theme}
+                  onBack={() => setActiveSidebar('asset-unlist')}
                 />
               </motion.div>
             )}
 
-            {/* DUPLICATE/FORK ASSET VIEW */}
             {activeSidebar === 'asset-duplicate-fork' && (
               <motion.div
                 key="asset-duplicate-fork-screen"
@@ -1348,13 +1206,12 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <AssetDuplicateForkView 
-                  lang={lang} 
-                  theme={theme} 
-                  onBack={() => setActiveSidebar('asset-marketplace')}
-                  onForkSuccess={() => {
-                    setActiveSidebar('asset-marketplace');
-                  }}
+                <AssetDuplicateForkView
+                  lang={lang}
+                  theme={theme}
+                  assetId={selectedAssetId || undefined}
+                  onBack={() => setActiveSidebar('asset-unlist')}
+                  onOpenAsset={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-details'); }}
                 />
               </motion.div>
             )}

@@ -98,6 +98,7 @@ export default function Header({
   // chỉ đọc localStorage sau mount.
   const [mounted, setMounted] = React.useState(false);
   React.useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
   }, []);
 
@@ -136,6 +137,7 @@ export default function Header({
     try {
       const saved = localStorage.getItem('prova_auth_user');
       if (saved) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setEventUser(JSON.parse(saved));
       }
     } catch {

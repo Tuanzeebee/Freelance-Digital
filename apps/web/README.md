@@ -65,3 +65,17 @@ npm run start
 - **Modular Separation**: The previous monolithic `App.tsx` has been decomposed into high-quality files under `app/components/` separating metadata, SVG assets, stats tickers, sliders, and page states.
 - **Improved Performance**: Next.js App Router pre-renders structural shells instantly server-side, reducing layout shifts and boosting SEO metrics.
 - **Interactive States preserved**: Full compatibility with Framer Motion, local theme toggles, translations, and custom styled scroll elements.
+
+---
+
+## 🔌 Backend & Web3 configuration
+
+| Env | Default | Purpose |
+|---|---|---|
+| `API_PROXY_URL` | `http://localhost:8080` | API gateway; `/api/v1/*` is proxied same-origin by `next.config.mjs` rewrites |
+| `NEXT_PUBLIC_API_BASE` | `''` | Only set if the API is served from another origin (then the gateway needs CORS) |
+| `NEXT_PUBLIC_FUJI_RPC` | public Fuji RPC | Avalanche Fuji RPC (or a local Anvil started with `--chain-id 43113`) |
+
+- Auth: access token in memory only; the refresh token is an httpOnly cookie (`X-Client-Type: web`).
+- Uploads go straight to MinIO with presigned URLs — MinIO must allow the web origin (`MINIO_API_CORS_ALLOW_ORIGIN`) and expose `ETag`.
+- Tests: `npm test` (vitest), `npm run typecheck`, `npm run lint`.

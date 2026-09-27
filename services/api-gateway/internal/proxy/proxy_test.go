@@ -1,0 +1,97 @@
+package proxy
+
+import (
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/gofiber/fiber/v2"
+)
+
+// upstream echoes its name so the test can see which service got the call.
+func upstream(name string) *httptest.Server {
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, name)
+	}))
+}
+
+// requireAuth rejects requests without an Authorization header, like the
+// real JWT middleware; optionalAuth always passes.
+func requireAuth(c *fiber.Ctx) error {
+	if c.Get("Authorization") == "" {
+		return c.SendStatus(fiber.StatusUnauthorized)
+	}
+	return c.Next()
+}
+
+func optionalAuth(c *fiber.Ctx) error { return c.Next() }
+
+func TestRegister_RoutesAssetPathsToAssetService(t *testing.T) {
+	user, asset := upstream("user"), upstream("asset")
+	defer user.Close()
+	defer asset.Close()
+
+	app := fiber.New()
+	Register(app, Config{
+		UserServiceURL: user.URL, AssetServiceURL: asset.URL,
+		RequireAuth: requireAuth, OptionalAuth: optionalAuth,
+	})
+
+	cases := []struct {
+		method, path string
+		authed       bool
+		wantStatus   int
+		wantBody     string
+	}{
+		{"GET", "/api/v1/assets", false, 200, "asset"},
+		{"GET", "/api/v1/assets/search?q=react", false, 200, "asset"},
+		{"GET", "/api/v1/assets/123", false, 200, "asset"},
+		{"GET", "/api/v1/categories", false, 200, "asset"},
+		{"POST", "/api/v1/assets/123/track", false, 200, "asset"},
+		{"POST", "/api/v1/assets", false, 401, ""},
+		{"POST", "/api/v1/assets", true, 200, "asset"},
+		{"PATCH", "/api/v1/assets/123", false, 401, ""},
+		{"PATCH", "/api/v1/assets/123", true, 200, "asset"},
+		{"GET", "/api/v1/me/assets", false, 401, ""},
+		{"GET", "/api/v1/me/assets", true, 200, "asset"},
+		{"GET", "/api/v1/downloads/tok", false, 200, "asset"},
+		{"GET", "/api/v1/me", true, 200, "user"},
+		{"GET", "/api/v1/wallets", true, 200, "user"},
+	}
+	for _, tc := range cases {
+		req := httptest.NewRequest(tc.method, tc.path, nil)
+		if tc.authed {
+			req.Header.Set("Authorization", "Bearer x")
+		}
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatalf("%s %s: %v", tc.method, tc.path, err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != tc.wantStatus || (tc.wantBody != "" && string(body) != tc.wantBody) {
+			t.Errorf("%s %s authed=%v: got %d %q, want %d %q",
+				tc.method, tc.path, tc.authed, resp.StatusCode, body, tc.wantStatus, tc.wantBody)
+		}
+	}
+}
+
+func TestForward_OverwritesClientForwardedFor(t *testing.T) {
+	echo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, r.Header.Get("X-Forwarded-For"))
+	}))
+	defer echo.Close()
+	app := fiber.New()
+	app.Get("/x", forward(echo.URL))
+
+	req := httptest.NewRequest("GET", "/x", nil)
+	req.Header.Set("X-Forwarded-For", "6.6.6.6") // spoof attempt
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	if string(body) == "6.6.6.6" || string(body) == "" {
+		t.Fatalf("X-Forwarded-For must be the gateway-observed client IP, got %q", body)
+	}
+}

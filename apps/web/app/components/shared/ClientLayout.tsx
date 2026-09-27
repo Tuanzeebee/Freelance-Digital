@@ -24,6 +24,7 @@ import PricingPage from '../landing/PricingPage';
 import LoadingPage from './LoadingPage';
 import OnboardingPageView, { OnboardingData } from '../auth/OnboardingPageView';
 import { AuthUserData } from '../auth/AuthView';
+import { getSession, logout, restoreSession, selectRole } from '@/lib/session';
 import FloatingScrollButton from './FloatingScrollButton';
 import DashboardHeader from '../workspace/DashboardHeader';
 
@@ -42,6 +43,12 @@ export default function ClientLayout() {
   
   // User session state — init null để khớp server, sync sau mount.
   const [currentUser, setCurrentUser] = useState<{ email: string; fullName: string; walletAddress?: string; role?: string } | null>(null);
+
+  // The real session lives in memory; a reload rebuilds it from the httpOnly
+  // refresh cookie (and clears a stale display profile if that fails).
+  useEffect(() => {
+    void restoreSession();
+  }, []);
 
   // Real-time synchronization of authentication state across windows, tabs and components
   useEffect(() => {
@@ -121,9 +128,6 @@ export default function ClientLayout() {
 
     // 1. Immediately store session permanently
     localStorage.setItem('prova_auth_user', JSON.stringify(userPayload));
-    if (userData.walletAddress) {
-      localStorage.setItem('logged_wallet', userData.walletAddress);
-    }
 
     // 2. Immediately update state so the Header recognizes it ON THE SPOT!
     setCurrentUser(userPayload);
@@ -174,7 +178,8 @@ export default function ClientLayout() {
   };
 
   const handleLogout = () => {
-    // Clear user session, but preserve connected wallets and provider map!
+    // Revokes the refresh cookie server-side and clears the in-memory token.
+    void logout();
     localStorage.removeItem('prova_auth_user');
     // NOTE: Keep connected_wallets and wallet_provider_map intact so the user does NOT lose their linked wallets!
     setCurrentUser(null);
@@ -189,6 +194,11 @@ export default function ClientLayout() {
   };
 
   const handleOnboardingComplete = (data: OnboardingData) => {
+    // Persist the marketplace persona server-side (roles gate selling).
+    // Freelancers/creators sell and buy → BOTH. Failure keeps the current role.
+    if (getSession()) {
+      void selectRole(data.role === 'client' || data.role === 'enterprise' ? 'CLIENT' : 'BOTH').catch(() => undefined);
+    }
     // Record permanent completion flag
     localStorage.setItem('prova_onboarding_completed', 'true');
     localStorage.setItem('prova_user_preferences', JSON.stringify(data));

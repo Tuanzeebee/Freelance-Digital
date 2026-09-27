@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+
+import { formatAVAX, formatVND, parseAVAX, parseVND, shortAddress } from './format';
+import { partRanges } from './assets';
+
+describe('format', () => {
+  it('formats VND without decimals', () => {
+    expect(formatVND(250000).replace(/\s/g, ' ')).toMatch(/250\.000/);
+    expect(formatVND(null)).toBe('—');
+  });
+
+  it('formats wei exactly, never through floats', () => {
+    expect(formatAVAX('1250000000000000000')).toBe('1.25 AVAX');
+    expect(formatAVAX('123456789012345678901234567890')).toBe('123456789012.3456 AVAX');
+    expect(formatAVAX('1')).toBe('0 AVAX');
+  });
+
+  it('parses AVAX input to a wei string', () => {
+    expect(parseAVAX('1.25')).toBe('1250000000000000000');
+    expect(parseAVAX('0,5')).toBe('500000000000000000');
+    expect(parseAVAX('0.000000000000000001')).toBe('1');
+    for (const bad of ['0', '-1', 'abc', '1.0000000000000000001', '1e3', '']) expect(parseAVAX(bad)).toBeNull();
+  });
+
+  it('parses VND input', () => {
+    expect(parseVND('250.000')).toBe(250000);
+    expect(parseVND('199000 ₫')).toBe(199000);
+    for (const bad of ['0', '1.5e3', '-5', '']) expect(parseVND(bad)).toBeNull();
+  });
+
+  it('shortens addresses', () => {
+    expect(shortAddress('0x70997970C51812dc3A010C7d01b50e0d17dc79C8')).toBe('0x7099…79C8');
+  });
+});
+
+describe('partRanges', () => {
+  it('splits into 16MB parts covering every byte once', () => {
+    const size = 40 * 1024 * 1024 + 7;
+    const parts = partRanges(size, 16 << 20);
+    expect(parts.map((p) => p.n)).toEqual([1, 2, 3]);
+    expect(parts[0].start).toBe(0);
+    expect(parts[2].end).toBe(size);
+    parts.slice(1).forEach((p, i) => expect(p.start).toBe(parts[i].end));
+  });
+
+  it('single small file is one part', () => {
+    expect(partRanges(5, 16 << 20)).toEqual([{ n: 1, start: 0, end: 5 }]);
+  });
+});

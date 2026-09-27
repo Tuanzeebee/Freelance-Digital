@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
+import Providers from './providers';
 
 // Nguồn font duy nhất của app (self-host qua next/font, không load CDN trong CSS).
 // Toàn app dùng Plus Jakarta Sans (heading + body, hỗ trợ Vietnamese, max 800
@@ -48,7 +49,7 @@ export default function RootLayout({
             __html: `(function(){try{var t=localStorage.getItem('theme');if(t==='dark'){document.documentElement.classList.add('dark');}}catch(e){}})();`,
           }}
         />
-        {children}
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

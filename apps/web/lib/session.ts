@@ -1,0 +1,205 @@
+'use client';
+// Real session against user-service (auth-1..auth-8). The access token stays
+// in memory (lib/api); a reload restores the session from the httpOnly
+// refresh cookie. Only a display profile is mirrored to localStorage for the
+// legacy SPA header (never a token).
+import { useSyncExternalStore } from 'react';
+
+import { api, ApiError, AuthPayload, onSessionExpired, refreshSession, setAccessToken, tokenClaims } from './api';
+
+export interface Session {
+  accountId: string;
+  email: string;
+  displayName: string;
+  roles: string[];
+  /** Wallet claim of the current access token (set after SIWE login). */
+  wallet?: string;
+  /** Every wallet linked to the account. */
+  wallets: string[];
+}
+
+type Listener = () => void;
+let current: Session | null = null;
+let restored = false;
+const listeners = new Set<Listener>();
+
+function emit(next: Session | null) {
+  current = next;
+  if (typeof window !== 'undefined') {
+    try {
+      if (next) {
+        localStorage.setItem('prova_auth_user', JSON.stringify(legacyProfile(next)));
+      } else {
+        localStorage.removeItem('prova_auth_user');
+      }
+    } catch {
+      // storage blocked: the in-memory session still works
+    }
+    window.dispatchEvent(new CustomEvent('prova_auth_change', { detail: next ? legacyProfile(next) : null }));
+  }
+  listeners.forEach((l) => l());
+}
+
+/** Shape the existing Header/ClientLayout read. */
+export function legacyProfile(s: Session) {
+  return {
+    email: s.email,
+    fullName: s.displayName,
+    walletAddress: s.wallet ?? s.wallets[0],
+    role: s.roles.includes('ADMIN') ? 'admin' : canSell(s) ? 'freelancer' : 'client',
+  };
+}
+
+export function getSession() {
+  return current;
+}
+
+export function useSession(): Session | null {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => current,
+    () => null,
+  );
+}
+
+export function canSell(s: Session | null) {
+  return !!s && s.roles.some((r) => r === 'FREELANCER' || r === 'BOTH');
+}
+
+export function isModerator(s: Session | null) {
+  return !!s && s.roles.some((r) => r === 'MODERATOR' || r === 'ADMIN');
+}
+
+interface MeResponse {
+  account: { id: string; email: string; username?: string; display_name?: string };
+  roles: { code: string }[] | string[];
+  wallets: { wallet_address: string }[] | null;
+}
+
+export async function loadMe(): Promise<Session> {
+  const me = await api<MeResponse>('/me');
+  const claims = tokenClaims();
+  const s: Session = {
+    accountId: me.account.id,
+    email: me.account.email,
+    displayName: me.account.display_name || me.account.username || me.account.email.split('@')[0],
+    roles: (me.roles ?? []).map((r) => (typeof r === 'string' ? r : r.code)),
+    wallet: claims?.wallet,
+    wallets: (me.wallets ?? []).map((w) => w.wallet_address.toLowerCase()),
+  };
+  emit(s);
+  return s;
+}
+
+async function accept(p: AuthPayload): Promise<Session> {
+  setAccessToken(p.access_token);
+  return loadMe();
+}
+
+onSessionExpired(() => emit(null));
+
+/** Restores the session from the refresh cookie once per page load. */
+export async function restoreSession(): Promise<Session | null> {
+  if (restored) return current;
+  restored = true;
+  if (!(await refreshSession())) {
+    emit(null);
+    return null;
+  }
+  try {
+    return await loadMe();
+  } catch {
+    emit(null);
+    return null;
+  }
+}
+
+export type LoginResult = { session: Session } | { mfaToken: string };
+
+export async function login(email: string, password: string): Promise<LoginResult> {
+  const out = await api<AuthPayload & { mfa_required?: boolean; mfa_token?: string }>('/auth/login', {
+    body: { email: email.trim(), password },
+    noRefresh: true,
+  });
+  if (out.mfa_required && out.mfa_token) return { mfaToken: out.mfa_token };
+  return { session: await accept(out) };
+}
+
+export async function verifyMfa(mfaToken: string, code: string): Promise<Session> {
+  return accept(await api<AuthPayload>('/auth/mfa/verify', { body: { mfa_token: mfaToken, code }, noRefresh: true }));
+}
+
+export async function register(email: string, password: string, displayName?: string): Promise<void> {
+  await api('/auth/register', {
+    body: { email: email.trim(), password, display_name: displayName?.trim() || undefined },
+    noRefresh: true,
+  });
+}
+
+export async function verifyEmail(email: string, otp: string): Promise<void> {
+  await api('/auth/verify-email', { body: { email: email.trim(), otp }, noRefresh: true });
+}
+
+export async function resendOtp(email: string): Promise<void> {
+  await api('/auth/resend-otp', { body: { email: email.trim() }, noRefresh: true });
+}
+
+export type SignMessage = (message: string) => Promise<`0x${string}`>;
+
+/** SIWE login: the backend builds the EIP-4361 message, the wallet signs it. */
+export async function siweLogin(address: string, chainId: number, sign: SignMessage): Promise<Session> {
+  const { message } = await api<{ message: string }>('/auth/wallet/nonce', { body: { address, chainId }, noRefresh: true });
+  const signature = await sign(message);
+  return accept(await api<AuthPayload>('/auth/wallet/verify', { body: { message, signature }, noRefresh: true }));
+}
+
+/** Links a wallet to the signed-in account (proof of control by signature). */
+export async function linkWallet(address: string, chainId: number, sign: SignMessage): Promise<void> {
+  const { message } = await api<{ message: string }>('/auth/wallets/nonce', { body: { address, chainId } });
+  const signature = await sign(message);
+  await api('/auth/wallets', { body: { message, signature } });
+  await loadMe();
+}
+
+/**
+ * Makes the access token carry `wallet` (asset-service needs it to create or
+ * register assets): link it to this account if needed, then re-authenticate
+ * with SIWE so the gateway can sign X-User-Wallet.
+ */
+export async function ensureWalletSession(address: string, chainId: number, sign: SignMessage): Promise<Session> {
+  const s = current;
+  if (!s) throw new ApiError(401, 'UNAUTHORIZED', 'Not signed in');
+  const addr = address.toLowerCase();
+  if (s.wallet?.toLowerCase() === addr) return s;
+  if (!s.wallets.includes(addr)) await linkWallet(address, chainId, sign);
+  const next = await siweLogin(address, chainId, sign);
+  if (next.accountId !== s.accountId) {
+    // Backstop (linking rejects wallets owned elsewhere): never stay signed
+    // in as a different user.
+    await logout();
+    throw new ApiError(409, 'WALLET_OTHER_ACCOUNT', 'This wallet is linked to a different account.');
+  }
+  return next;
+}
+
+export type Persona = 'CLIENT' | 'FREELANCER' | 'BOTH';
+
+/** Picks the marketplace persona, then re-issues the access token (it carries roles). */
+export async function selectRole(role: Persona): Promise<Session> {
+  await api('/me/role', { method: 'PUT', body: { role } });
+  if (!(await refreshSession())) throw new ApiError(401, 'UNAUTHORIZED', 'Session expired');
+  return loadMe();
+}
+
+export async function logout(): Promise<void> {
+  try {
+    await api('/auth/logout', { method: 'POST', noRefresh: true });
+  } catch {
+    // already expired: clearing locally is enough
+  }
+  setAccessToken(null);
+  emit(null);
+}

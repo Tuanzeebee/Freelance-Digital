@@ -2,8 +2,8 @@ package usecase
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -11,265 +11,196 @@ import (
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/repository"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/storage"
 )
 
-// --- fakes ------------------------------------------------------------------
+const testWallet = "0xAbCdEf0123456789aBcDeF0123456789AbCdEf01"
 
-type fakeAssetRepo struct {
-	byHash        map[string]*entity.Asset
-	lastDetection *detectionUpdate
-	lastRegistry  *registryUpdate
-}
+var testBuckets = Buckets{Staging: "asset-staging", Originals: "asset-originals"}
 
-func newFakeAssetRepo() *fakeAssetRepo {
-	return &fakeAssetRepo{byHash: map[string]*entity.Asset{}}
-}
-
-func (f *fakeAssetRepo) Create(_ context.Context, a *entity.Asset) error {
-	if _, ok := f.byHash[a.ContentHash]; ok {
-		return errors.New("unique violation: content_hash")
-	}
-	if a.CreatedAt.IsZero() {
-		a.CreatedAt = time.Now().UTC()
-	}
-	cp := *a
-	f.byHash[a.ContentHash] = &cp
-	return nil
-}
-
-func (f *fakeAssetRepo) GetByID(_ context.Context, id uuid.UUID) (*entity.Asset, error) {
-	for _, a := range f.byHash {
-		if a.ID == id {
-			return a, nil
-		}
-	}
-	return nil, repository.ErrNotFound
-}
-
-func (f *fakeAssetRepo) GetByContentHash(_ context.Context, hash string) (*entity.Asset, error) {
-	if a, ok := f.byHash[hash]; ok {
-		return a, nil
-	}
-	return nil, repository.ErrNotFound
-}
-
-type detectionUpdate struct {
-	Status, Verdict, Level string
-	Report                 []byte
-}
-
-type registryUpdate struct {
-	Status, TxHash, OnchainID string
-}
-
-func (f *fakeAssetRepo) UpdateDetection(_ context.Context, id uuid.UUID, status, verdict, level string, report []byte) error {
-	for _, a := range f.byHash {
-		if a.ID == id {
-			a.Status = status
-			f.lastDetection = &detectionUpdate{status, verdict, level, report}
-			return nil
-		}
-	}
-	return repository.ErrNotFound
-}
-
-func (f *fakeAssetRepo) UpdateRegistered(_ context.Context, id uuid.UUID, status, txHash, onchainID string) error {
-	for _, a := range f.byHash {
-		if a.ID == id {
-			a.Status = status
-			f.lastRegistry = &registryUpdate{status, txHash, onchainID}
-			return nil
-		}
-	}
-	return repository.ErrNotFound
-}
-
-type fakeIPFS struct {
-	cid  string
-	err  error
-	adds int
-}
-
-func (f *fakeIPFS) Add(context.Context, []byte) (string, error) {
-	f.adds++
-	return f.cid, f.err
-}
-
-type fakePublisher struct {
-	published []struct {
-		Topic   string
-		Payload []byte
-	}
-	err error
-}
-
-func (f *fakePublisher) Publish(_ context.Context, topic string, payload []byte) error {
-	if f.err != nil {
-		return f.err
-	}
-	f.published = append(f.published, struct {
-		Topic   string
-		Payload []byte
-	}{topic, payload})
-	return nil
-}
-
-func newUploadFixture(t *testing.T) (*UploadUsecase, *fakeAssetRepo, *fakeIPFS, *fakePublisher) {
+func newUploadFixture(t *testing.T) (*UploadUsecase, *fakeAssetRepo, *fakeStore) {
 	t.Helper()
-	repo := newFakeAssetRepo()
-	ipfsC := &fakeIPFS{cid: "QmTestCID"}
-	pub := &fakePublisher{}
-	uc := NewUploadUsecase(repo, ipfsC, pub, testLimits)
-	return uc, repo, ipfsC, pub
+	repo, store := newFakeAssetRepo(), newFakeStore()
+	return NewUploadUsecase(repo, store, testBuckets, 500<<20), repo, store
 }
 
-func zipFixture(t *testing.T) []byte {
+func validInput(owner uuid.UUID, size int64) CreateInput {
+	return CreateInput{
+		OwnerID: owner, Wallet: testWallet, Title: "  Landing page kit ", Category: "web-template",
+		AssetType: "template_web", Tags: []string{" React ", "tailwind"}, FileName: "kit.ZIP", FileSize: size,
+	}
+}
+
+// uploadBundle runs create → client upload → complete and returns the asset id.
+func uploadBundle(t *testing.T, uc *UploadUsecase, store *fakeStore, in CreateInput, data []byte) uuid.UUID {
 	t.Helper()
-	return makeZip(t, [][2]string{{"main.go", "package main"}}, time.Time{})
+	a, plan, err := uc.CreateDraft(context.Background(), in)
+	if err != nil {
+		t.Fatalf("CreateDraft: %v", err)
+	}
+	store.pending[a.ID.String()+"/bundle.zip"] = data
+	parts := make([]storage.Part, len(plan.Parts))
+	for i := range parts {
+		parts[i] = storage.Part{Number: i + 1, ETag: "etag"}
+	}
+	if _, err := uc.CompleteUpload(context.Background(), in.OwnerID, a.ID, parts); err != nil {
+		t.Fatalf("CompleteUpload: %v", err)
+	}
+	return a.ID
 }
 
-// --- tests ------------------------------------------------------------------
+func TestCreateDraft_Valid_DraftWithPresignedParts(t *testing.T) {
+	uc, repo, _ := newUploadFixture(t)
+	a, plan, err := uc.CreateDraft(context.Background(), validInput(uuid.New(), 40<<20))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Status != entity.StatusDraft || a.Title != "Landing page kit" || a.License != "personal" ||
+		a.SellerWallet != strings.ToLower(testWallet) || a.Tags[0] != "react" {
+		t.Fatalf("unexpected asset %+v", a)
+	}
+	if len(plan.Parts) != 3 || plan.PartSize != 16<<20 || plan.Parts[2].N != 3 {
+		t.Fatalf("40MB must be 3 parts of 16MB, got %+v", plan)
+	}
+	if s := repo.sessions[a.ID]; s == nil || s.DeclaredSize != 40<<20 || s.ObjectKey != a.ID.String()+"/bundle.zip" {
+		t.Fatalf("upload session not stored: %+v", s)
+	}
+}
 
-func TestUpload_NewAsset_CreatesPendingAndPublishes(t *testing.T) {
-	uc, repo, ipfsC, pub := newUploadFixture(t)
+func TestCreateDraft_InvalidInput_ValidationErrorNothingStored(t *testing.T) {
+	cases := map[string]func(*CreateInput){
+		"short title":     func(in *CreateInput) { in.Title = "abc" },
+		"bad type":        func(in *CreateInput) { in.AssetType = "video" },
+		"unknown cat":     func(in *CreateInput) { in.Category = "nope" },
+		"not zip":         func(in *CreateInput) { in.FileName = "kit.rar" },
+		"empty file":      func(in *CreateInput) { in.FileSize = 0 },
+		"too big":         func(in *CreateInput) { in.FileSize = 501 << 20 },
+		"bad sha":         func(in *CreateInput) { in.SHA256 = "XYZ" },
+		"bad license":     func(in *CreateInput) { in.License = "gpl" },
+		"too many tags":   func(in *CreateInput) { in.Tags = strings.Split("a,b,c,d,e,f,g,h,i,j,k", ",") },
+		"long tag":        func(in *CreateInput) { in.Tags = []string{strings.Repeat("x", 33)} },
+		"long desc":       func(in *CreateInput) { in.Description = strings.Repeat("x", 5001) },
+		"title too long":  func(in *CreateInput) { in.Title = strings.Repeat("x", 121) },
+		"blank tag":       func(in *CreateInput) { in.Tags = []string{"  "} },
+		"sha uppercase":   func(in *CreateInput) { in.SHA256 = strings.Repeat("A", 64) },
+		"zip in the name": func(in *CreateInput) { in.FileName = "kit.zip.exe" },
+	}
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			uc, repo, _ := newUploadFixture(t)
+			in := validInput(uuid.New(), 1024)
+			mutate(&in)
+			_, _, err := uc.CreateDraft(context.Background(), in)
+			var ve *ValidationError
+			if !errors.As(err, &ve) {
+				t.Fatalf("want ValidationError, got %v", err)
+			}
+			if len(repo.byID) != 0 {
+				t.Fatal("nothing may be stored on validation failure")
+			}
+		})
+	}
+}
+
+func TestCreateDraft_NoWallet_WalletRequired(t *testing.T) {
+	uc, _, _ := newUploadFixture(t)
+	in := validInput(uuid.New(), 1024)
+	in.Wallet = ""
+	if _, _, err := uc.CreateDraft(context.Background(), in); !errors.Is(err, ErrWalletRequired) {
+		t.Fatalf("want ErrWalletRequired, got %v", err)
+	}
+}
+
+func TestCreateDraft_NewVersionOfOwnAsset_LinksParent(t *testing.T) {
+	uc, repo, _ := newUploadFixture(t)
 	owner := uuid.New()
-
-	out, err := uc.Upload(context.Background(), UploadInput{OwnerID: owner, Title: "demo", Data: zipFixture(t)})
+	parent := &entity.Asset{ID: uuid.New(), OwnerID: owner, Status: entity.StatusRegistered, Version: 2, ContentHash: "h1"}
+	repo.byID[parent.ID] = parent
+	in := validInput(owner, 1024)
+	in.ParentAssetID = &parent.ID
+	a, _, err := uc.CreateDraft(context.Background(), in)
 	if err != nil {
-		t.Fatalf("unexpected err: %v", err)
+		t.Fatal(err)
 	}
-	if out.Duplicate {
-		t.Fatal("fresh upload must not be flagged duplicate")
-	}
-	a := out.Asset
-	if a.Status != entity.StatusPending || a.OwnerID != owner || a.CID != "QmTestCID" || a.Version != 1 {
-		t.Fatalf("unexpected asset: %+v", a)
-	}
-	if len(repo.byHash) != 1 {
-		t.Fatalf("expected one row; got %d", len(repo.byHash))
-	}
-	if ipfsC.adds != 1 {
-		t.Fatalf("expected one IPFS add; got %d", ipfsC.adds)
-	}
-	if len(pub.published) != 1 || pub.published[0].Topic != TopicAssetUploaded {
-		t.Fatalf("expected one %s event; got %+v", TopicAssetUploaded, pub.published)
-	}
-	var evt map[string]any
-	if err := json.Unmarshal(pub.published[0].Payload, &evt); err != nil {
-		t.Fatalf("event payload not JSON: %v", err)
-	}
-	if evt["asset_id"] != a.ID.String() || evt["content_hash"] != a.ContentHash {
-		t.Fatalf("event payload mismatch: %v", evt)
+	if a.Version != 3 || a.ParentHash != "h1" || *a.ParentAssetID != parent.ID {
+		t.Fatalf("parent not linked: %+v", a)
 	}
 }
 
-func TestUpload_SameOwnerReupload_IsIdempotentAndRepublishes(t *testing.T) {
-	uc, repo, ipfsC, pub := newUploadFixture(t)
+func TestCompleteUpload_Valid_PendingWithProcessJob(t *testing.T) {
+	uc, repo, store := newUploadFixture(t)
 	owner := uuid.New()
-	data := zipFixture(t)
+	id := uploadBundle(t, uc, store, validInput(owner, 5), []byte("hello"))
 
-	first, err := uc.Upload(context.Background(), UploadInput{OwnerID: owner, Data: data})
-	if err != nil {
-		t.Fatalf("first upload: %v", err)
+	a := repo.byID[id]
+	if a.Status != entity.StatusPending || a.StagingKey != id.String()+"/bundle.zip" {
+		t.Fatalf("want PENDING with staging key, got %s %q", a.Status, a.StagingKey)
+	}
+	if len(repo.outbox) != 1 || repo.outbox[0].RoutingKey != TopicAssetProcess {
+		t.Fatalf("want one asset.process job, got %+v", repo.outbox)
 	}
 
-	second, err := uc.Upload(context.Background(), UploadInput{OwnerID: owner, Data: data})
-	if err != nil {
-		t.Fatalf("second upload: %v", err)
-	}
-	if !second.Duplicate {
-		t.Fatal("self re-upload must be flagged duplicate (idempotent)")
-	}
-	if second.Asset.ID != first.Asset.ID {
-		t.Fatalf("must return the existing asset; got %s vs %s", second.Asset.ID, first.Asset.ID)
-	}
-	if len(repo.byHash) != 1 {
-		t.Fatalf("no new row expected; got %d", len(repo.byHash))
-	}
-	if ipfsC.adds != 1 {
-		t.Fatalf("no second IPFS pin expected; got %d adds", ipfsC.adds)
-	}
-	// Asset is still PENDING → the event is republished to unstick detection.
-	if len(pub.published) != 2 {
-		t.Fatalf("expected republish for PENDING duplicate; got %d events", len(pub.published))
+	// Repeating the call is idempotent.
+	again, err := uc.CompleteUpload(context.Background(), owner, id, []storage.Part{{Number: 1, ETag: "etag"}})
+	if err != nil || again.Status != entity.StatusPending || len(repo.outbox) != 1 {
+		t.Fatalf("repeat must be a no-op: %v %+v", err, repo.outbox)
 	}
 }
 
-func TestUpload_SameOwnerReupload_NonPending_DoesNotRepublish(t *testing.T) {
-	uc, repo, _, pub := newUploadFixture(t)
+func TestCompleteUpload_BadParts_UploadIncomplete(t *testing.T) {
+	uc, repo, _ := newUploadFixture(t)
 	owner := uuid.New()
-	data := zipFixture(t)
-
-	if _, err := uc.Upload(context.Background(), UploadInput{OwnerID: owner, Data: data}); err != nil {
-		t.Fatalf("first upload: %v", err)
-	}
-	for _, a := range repo.byHash {
-		a.Status = entity.StatusRegistered
-	}
-
-	out, err := uc.Upload(context.Background(), UploadInput{OwnerID: owner, Data: data})
+	a, _, err := uc.CreateDraft(context.Background(), validInput(owner, 20<<20)) // 2 parts
 	if err != nil {
-		t.Fatalf("second upload: %v", err)
+		t.Fatal(err)
 	}
-	if !out.Duplicate {
-		t.Fatal("expected idempotent duplicate")
+	for name, parts := range map[string][]storage.Part{
+		"missing part":   {{Number: 1, ETag: "e"}},
+		"out of order":   {{Number: 2, ETag: "e"}, {Number: 1, ETag: "e"}},
+		"empty etag":     {{Number: 1, ETag: "e"}, {Number: 2, ETag: ""}},
+		"never uploaded": {{Number: 1, ETag: "e"}, {Number: 2, ETag: "e"}}, // store has no bytes
+	} {
+		if _, err := uc.CompleteUpload(context.Background(), owner, a.ID, parts); !errors.Is(err, ErrUploadIncomplete) {
+			t.Fatalf("%s: want ErrUploadIncomplete, got %v", name, err)
+		}
 	}
-	if len(pub.published) != 1 {
-		t.Fatalf("REGISTERED duplicate must not republish; got %d events", len(pub.published))
-	}
-}
-
-func TestUpload_OtherOwnerDuplicate_ReturnsEvidence(t *testing.T) {
-	uc, _, _, pub := newUploadFixture(t)
-	data := zipFixture(t)
-
-	first, err := uc.Upload(context.Background(), UploadInput{OwnerID: uuid.New(), Data: data})
-	if err != nil {
-		t.Fatalf("first upload: %v", err)
-	}
-
-	_, err = uc.Upload(context.Background(), UploadInput{OwnerID: uuid.New(), Data: data})
-	var dup *DuplicateError
-	if !errors.As(err, &dup) {
-		t.Fatalf("expected DuplicateError; got %v", err)
-	}
-	if dup.ExistingAssetID != first.Asset.ID {
-		t.Fatalf("evidence must point at existing asset %s; got %s", first.Asset.ID, dup.ExistingAssetID)
-	}
-	if len(pub.published) != 1 {
-		t.Fatalf("rejected upload must not publish; got %d events", len(pub.published))
+	if repo.byID[a.ID].Status != entity.StatusDraft {
+		t.Fatal("asset must stay DRAFT")
 	}
 }
 
-func TestUpload_InvalidZip_NoSideEffects(t *testing.T) {
-	uc, repo, ipfsC, pub := newUploadFixture(t)
-
-	_, err := uc.Upload(context.Background(), UploadInput{OwnerID: uuid.New(), Data: []byte("not a zip")})
-	if !errors.Is(err, ErrInvalidZip) {
-		t.Fatalf("expected ErrInvalidZip; got %v", err)
+func TestCompleteUpload_OtherOwnerOrExpired_Rejected(t *testing.T) {
+	uc, repo, _ := newUploadFixture(t)
+	owner := uuid.New()
+	a, _, _ := uc.CreateDraft(context.Background(), validInput(owner, 5))
+	parts := []storage.Part{{Number: 1, ETag: "e"}}
+	if _, err := uc.CompleteUpload(context.Background(), uuid.New(), a.ID, parts); !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("other owner: want ErrNotFound, got %v", err)
 	}
-	if len(repo.byHash) != 0 || ipfsC.adds != 0 || len(pub.published) != 0 {
-		t.Fatal("invalid bundle must not touch repo, IPFS, or queue")
-	}
-}
-
-func TestUpload_PublishFails_SurfacesError(t *testing.T) {
-	uc, repo, _, pub := newUploadFixture(t)
-	pub.err = errors.New("broker down")
-
-	_, err := uc.Upload(context.Background(), UploadInput{OwnerID: uuid.New(), Data: zipFixture(t)})
-	if err == nil {
-		t.Fatal("expected error when publish fails")
-	}
-	// The row exists (client retry hits the idempotent branch and republishes).
-	if len(repo.byHash) != 1 {
-		t.Fatalf("expected row to remain; got %d", len(repo.byHash))
+	repo.sessions[a.ID].ExpiresAt = time.Now().Add(-time.Minute)
+	if _, err := uc.CompleteUpload(context.Background(), owner, a.ID, parts); !errors.Is(err, ErrInvalidState) {
+		t.Fatalf("expired: want ErrInvalidState, got %v", err)
 	}
 }
 
-func TestUpload_MissingOwner_Fails(t *testing.T) {
-	uc, _, _, _ := newUploadFixture(t)
-	if _, err := uc.Upload(context.Background(), UploadInput{Data: zipFixture(t)}); err == nil {
-		t.Fatal("expected error for missing owner")
+func TestDelete_Draft_AbortsUploadAndHides(t *testing.T) {
+	uc, repo, store := newUploadFixture(t)
+	owner := uuid.New()
+	a, _, _ := uc.CreateDraft(context.Background(), validInput(owner, 5))
+	if err := uc.Delete(context.Background(), owner, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := repo.byID[a.ID]; ok || len(store.aborted) != 1 {
+		t.Fatalf("draft must be soft-deleted and its upload aborted (aborted=%v)", store.aborted)
+	}
+}
+
+func TestDelete_Registered_InvalidState(t *testing.T) {
+	uc, repo, _ := newUploadFixture(t)
+	owner := uuid.New()
+	a := &entity.Asset{ID: uuid.New(), OwnerID: owner, Status: entity.StatusRegistered}
+	repo.byID[a.ID] = a
+	if err := uc.Delete(context.Background(), owner, a.ID); !errors.Is(err, ErrInvalidState) {
+		t.Fatalf("want ErrInvalidState, got %v", err)
 	}
 }

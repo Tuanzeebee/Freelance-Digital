@@ -1,0 +1,63 @@
+# asset-worker: same image as asset-service, entrypoint /asset-worker.
+# Bundle pipeline (asset.process/finalize), outbox relay, search-sync, sweep,
+# hourly analytics rollup. Safe to scale: status changes are CAS-guarded and
+# every consumer dedupes events.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: asset-worker
+  namespace: freelance
+  labels:
+    app: asset-worker
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: asset-worker
+  template:
+    metadata:
+      labels:
+        app: asset-worker
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: "/metrics"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+      # Let an in-flight bundle scan finish before the pod is killed.
+      terminationGracePeriodSeconds: 120
+      containers:
+        - name: asset-worker
+          image: ghcr.io/tuanzeebee/freelance-digital/asset-service:latest
+          imagePullPolicy: IfNotPresent
+          command: ["/asset-worker"]
+          ports:
+            - name: metrics
+              containerPort: 9090
+          envFrom:
+            - configMapRef:
+                name: app-config
+            - configMapRef:
+                name: asset-config
+            - secretRef:
+                name: asset-secrets
+          readinessProbe:
+            tcpSocket:
+              port: 9090
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /metrics
+              port: 9090
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "256Mi"
+            limits:
+              cpu: "1"
+              # Bundles stream from MinIO; zip inspection holds at most MAX_MEMBER_BYTES.
+              memory: "1Gi"

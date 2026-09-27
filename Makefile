@@ -75,18 +75,24 @@ health: ## Health-check every service (uses scripts/health-check.sh)
 # owns its own schema keeps its migration files under services/<name>/migrations.
 # These targets iterate every services/*/migrations directory that actually
 # exists and applies / rolls back through `migrate` against $DATABASE_URL.
+# All services share one database, so each keeps its own version table
+# (<service>_schema_migrations). With the default shared schema_migrations the
+# version numbers of different services collide and migrations are silently
+# skipped. $DATABASE_URL must already carry a '?' query string.
 migrate-up: ## Apply all up migrations across every service
 	@for dir in services/*/migrations; do \
 	  [ -d "$$dir" ] || continue; \
-	  echo "==> migrate up: $$dir"; \
-	  migrate -path "$$dir" -database "$${DATABASE_URL:-postgres://freelance:freelance@localhost:5432/freelance?sslmode=disable}" up; \
+	  table=$$(basename $$(dirname "$$dir") | tr - _)_schema_migrations; \
+	  echo "==> migrate up: $$dir ($$table)"; \
+	  migrate -path "$$dir" -database "$${DATABASE_URL:-postgres://freelance:freelance@localhost:5432/freelance?sslmode=disable}&x-migrations-table=$$table" up || exit 1; \
 	done
 
 migrate-down: ## Roll back the most recent migration in every service
 	@for dir in services/*/migrations; do \
 	  [ -d "$$dir" ] || continue; \
-	  echo "==> migrate down: $$dir"; \
-	  migrate -path "$$dir" -database "$${DATABASE_URL:-postgres://freelance:freelance@localhost:5432/freelance?sslmode=disable}" down 1; \
+	  table=$$(basename $$(dirname "$$dir") | tr - _)_schema_migrations; \
+	  echo "==> migrate down: $$dir ($$table)"; \
+	  migrate -path "$$dir" -database "$${DATABASE_URL:-postgres://freelance:freelance@localhost:5432/freelance?sslmode=disable}&x-migrations-table=$$table" down 1 || exit 1; \
 	done
 
 deploy-staging: ## docker compose up the freelance-staging project (needs .env.staging)

@@ -35,16 +35,19 @@ DEFAULT_BUNDLE_URL = "https://gateway.pinata.cloud/ipfs/{cid}"
 
 
 def fetch_bundle(event: dict, url_template: str | None = None, timeout: float = 60.0) -> bytes:
-    """Download the uploaded bundle. cid is preferred; content_hash allows a
-    local fetch backend when IPFS pinning is disabled in dev."""
-    template = url_template or os.getenv("BUNDLE_URL_TEMPLATE", DEFAULT_BUNDLE_URL)
-    cid = event.get("cid") or ""
-    content_hash = event.get("content_hash") or ""
-    if "{cid}" in template and not cid:
-        raise ValueError("event has no cid — bundle not pinned to IPFS")
-    if "{content_hash}" in template and not content_hash:
-        raise ValueError("event has no content_hash")
-    url = template.format(cid=cid, content_hash=content_hash)
+    """Download the uploaded bundle. asset-service v2 sends a short-lived
+    presigned ``bundle_url`` (private MinIO staging object) — use it as-is.
+    Older events fall back to the cid/content_hash URL template."""
+    url = event.get("bundle_url") or ""
+    if not url:
+        template = url_template or os.getenv("BUNDLE_URL_TEMPLATE", DEFAULT_BUNDLE_URL)
+        cid = event.get("cid") or ""
+        content_hash = event.get("content_hash") or ""
+        if "{cid}" in template and not cid:
+            raise ValueError("event has no cid — bundle not pinned to IPFS")
+        if "{content_hash}" in template and not content_hash:
+            raise ValueError("event has no content_hash")
+        url = template.format(cid=cid, content_hash=content_hash)
     resp = httpx.get(url, timeout=timeout, follow_redirects=True)
     resp.raise_for_status()
     return resp.content

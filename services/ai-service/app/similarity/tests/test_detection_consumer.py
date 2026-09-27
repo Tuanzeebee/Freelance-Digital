@@ -155,3 +155,25 @@ def test_fetch_bundle_supports_content_hash_template(monkeypatch):
     )
     assert data == b"data"
     assert seen["url"] == "http://local:9/abc"
+
+
+def test_fetch_bundle_prefers_presigned_bundle_url(monkeypatch):
+    seen = {}
+
+    class Resp:
+        content = b"zip"
+
+        def raise_for_status(self):
+            pass
+
+    def fake_get(url, **kw):
+        seen["url"] = url
+        return Resp()
+
+    import httpx
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+    presigned = "http://minio:9000/asset-staging/a/bundle.zip?X-Amz-Signature=s"
+    data = fetch_bundle({"bundle_url": presigned, "cid": ""}, url_template="http://gw/{cid}")
+    assert data == b"zip"
+    assert seen["url"] == presigned

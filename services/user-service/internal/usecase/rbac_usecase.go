@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -19,7 +20,13 @@ var (
 	ErrAccountNotFound    = errors.New("account not found")
 	ErrForbidden          = errors.New("forbidden")
 	ErrScopeViolation     = errors.New("scope violation (OWN-scope resource owned by another account)")
+	ErrRoleNotSelectable  = errors.New("role cannot be self-selected")
 )
+
+// PersonaRoles are the marketplace roles a user may pick for themselves
+// (onboarding / "become a seller"). Exactly one is active at a time;
+// privileged roles (ADMIN, MODERATOR, ...) are only granted by admins.
+var PersonaRoles = []string{"CLIENT", "FREELANCER", "BOTH"}
 
 // PermissionDecision is the result of CheckPermission. Failure reasons are
 // surfaced via Reason so handlers / middleware can attach them to audit logs.
@@ -77,6 +84,40 @@ func (u *RBACUsecase) AssignRole(ctx context.Context, accountID uuid.UUID, roleC
 	}
 	if err := u.rbac.AssignRole(ctx, accountID, role.ID, assignedBy); err != nil {
 		return fmt.Errorf("RBACUsecase.AssignRole: %w", err)
+	}
+	return nil
+}
+
+// SelectPersona makes code the account's only active persona role; any other
+// role the account holds is untouched.
+func (u *RBACUsecase) SelectPersona(ctx context.Context, accountID uuid.UUID, code string) error {
+	code = strings.ToUpper(strings.TrimSpace(code))
+	if !slices.Contains(PersonaRoles, code) {
+		return ErrRoleNotSelectable
+	}
+	var target *entity.Role
+	var others []int
+	for _, c := range PersonaRoles {
+		role, err := u.rbac.GetRoleByCode(ctx, c)
+		if errors.Is(err, repository.ErrNotFound) {
+			return fmt.Errorf("RBACUsecase.SelectPersona: role %s not seeded: %w", c, ErrRoleNotFound)
+		}
+		if err != nil {
+			return fmt.Errorf("RBACUsecase.SelectPersona: %w", err)
+		}
+		if c == code {
+			target = role
+		} else {
+			others = append(others, role.ID)
+		}
+	}
+	if _, err := u.accounts.GetByID(ctx, accountID); errors.Is(err, repository.ErrNotFound) {
+		return ErrAccountNotFound
+	} else if err != nil {
+		return fmt.Errorf("RBACUsecase.SelectPersona: %w", err)
+	}
+	if err := u.rbac.ReplaceRole(ctx, accountID, target.ID, others, &accountID); err != nil {
+		return fmt.Errorf("RBACUsecase.SelectPersona: %w", err)
 	}
 	return nil
 }

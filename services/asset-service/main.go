@@ -10,12 +10,16 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
+	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
+
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/config"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/db"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/handler"
-	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/ipfs"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/queue"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/redisx"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/repository"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/search"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/storage"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/usecase"
 )
 
@@ -40,45 +44,59 @@ func main() {
 	}
 	defer publisher.Close()
 
-	var ipfsClient ipfs.Client
-	if cfg.PinataJWT != "" {
-		ipfsClient = ipfs.NewPinata(cfg.PinataJWT)
-	} else {
-		log.Println("PINATA_JWT not set — IPFS pinning disabled, assets stored without CID")
-		ipfsClient = ipfs.NewNoop()
+	store, err := storage.New(storage.Config{
+		Endpoint: cfg.MinIOEndpoint, PublicEndpoint: cfg.MinIOPublicEndpoint,
+		AccessKey: cfg.MinIOAccessKey, SecretKey: cfg.MinIOSecretKey, UseSSL: cfg.MinIOUseSSL,
+	})
+	if err != nil {
+		log.Fatalf("storage: %v", err)
 	}
 
 	// --- Repositories & usecases
 	assetRepo := repository.NewAssetRepository(pool)
-	uploadUC := usecase.NewUploadUsecase(assetRepo, ipfsClient, publisher, usecase.ZipLimits{
-		MaxDeclaredBytes: cfg.MaxDeclaredBytes,
-		MaxMemberBytes:   cfg.MaxMemberBytes,
-		MaxFiles:         cfg.MaxFiles,
-	})
+	uploadUC := usecase.NewUploadUsecase(assetRepo, store,
+		usecase.Buckets{Staging: cfg.BucketStaging, Originals: cfg.BucketOriginals}, cfg.MaxUploadBytes)
 	statusUC := usecase.NewStatusUsecase(assetRepo)
+	registrationUC := usecase.NewRegistrationUsecase(assetRepo, cfg.ExplorerBase)
 
-	// State machine consumer: detection + registry outcomes → Postgres.
-	go func() {
-		err := publisher.ConsumeStatusEvents(ctx, map[string]queue.Handler{
-			usecase.TopicDetectionCompleted: statusUC.ApplyDetection,
-			usecase.TopicRegistryConfirmed:  statusUC.ApplyRegistry,
-		})
-		if err != nil {
-			log.Fatalf("status consumer: %v", err)
-		}
-	}()
+	rdb, err := redisx.New(ctx, cfg.RedisURL)
+	if err != nil {
+		log.Fatalf("redis: %v", err)
+	}
+	defer rdb.Close()
+	marketUC := usecase.NewMarketUsecase(assetRepo, search.New(cfg.MeiliURL, cfg.MeiliKey),
+		redisx.NewListCache(rdb, 60*time.Second))
+	buckets := usecase.Buckets{Staging: cfg.BucketStaging, Originals: cfg.BucketOriginals}
+	commerceUC := usecase.NewCommerceUsecase(assetRepo, store, buckets, cfg.KEK,
+		redisx.NewDownloadTokens(rdb), redisx.NewTracker(rdb), cfg.ExplorerBase)
+
+	// State machine consumer: detection + registry outcomes → Postgres. The
+	// outbox relay runs in asset-worker.
+	go publisher.ConsumeForever(ctx, queue.StatusQueue, []queue.Binding{
+		{Exchange: queue.ExchangeAssetEvents, RoutingKey: usecase.TopicDetectionCompleted, Handle: statusUC.ApplyDetection},
+		{Exchange: queue.ExchangeAssetEvents, RoutingKey: usecase.TopicRegistryConfirmed, Handle: statusUC.ApplyRegistry},
+		{Exchange: queue.ExchangeAssetEvents, RoutingKey: usecase.TopicAttestationIssued, Handle: registrationUC.ApplyAttestation},
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicPaymentCompleted, Handle: commerceUC.GrantFromPayment},
+	})
 
 	// --- HTTP
 	app := fiber.New(fiber.Config{
 		AppName:               "asset-service",
 		DisableStartupMessage: true,
-		BodyLimit:             int(cfg.MaxUploadBytes),
+		BodyLimit:             64 << 10, // JSON only: bundles go straight to MinIO
 	})
 	app.Get("/health", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"status": "ok", "service": "asset-service"})
 	})
+	app.Get("/metrics", handler.MetricsEndpoint)
+	app.Use(handler.Metrics)
 
-	handler.NewAssetHandler(uploadUC, assetRepo).Register(app)
+	requireIdentity := goauth.InternalAuth(cfg.InternalHMACSecret)
+	optionalIdentity := goauth.InternalAuth(cfg.InternalHMACSecret, goauth.InternalAuthOptions{Optional: true})
+	handler.NewAssetHandler(handler.Usecases{
+		Uploads: uploadUC, Registration: registrationUC, Market: marketUC,
+		Commerce: commerceUC, Moderation: usecase.NewModerationUsecase(assetRepo),
+	}, redisx.NewRateLimiter(rdb)).Register(app, requireIdentity, optionalIdentity)
 
 	// --- Run with graceful shutdown
 	go func() {
