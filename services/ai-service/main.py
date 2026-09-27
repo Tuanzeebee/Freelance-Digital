@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import os
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 
@@ -27,10 +27,8 @@ async def lifespan(app: FastAPI):
     yield
     if task is not None:
         task.cancel()
-        try:
+        with suppress(asyncio.CancelledError, Exception):
             await task
-        except (asyncio.CancelledError, Exception):  # noqa: BLE001
-            pass
 
 
 app = FastAPI(title="ai-service", version="0.1.0", lifespan=lifespan)

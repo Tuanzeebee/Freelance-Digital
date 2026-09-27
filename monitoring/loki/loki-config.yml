@@ -10,6 +10,10 @@ common:
       store: inmemory
   replication_factor: 1
   path_prefix: /tmp/loki
+  storage:
+    filesystem:
+      chunks_directory: /tmp/loki/chunks
+      rules_directory: /tmp/loki/rules
 
 schema_config:
   configs:
@@ -22,9 +26,6 @@ schema_config:
         period: 24h
 
 storage_config:
-  filesystem:
-    chunks_directory: /tmp/loki/chunks
-    rules_directory: /tmp/loki/rules
   tsdb_shipper:
     active_index_directory: /tmp/loki/tsdb-index
     cache_location: /tmp/loki/tsdb-cache

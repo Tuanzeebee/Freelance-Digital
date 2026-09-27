@@ -32,6 +32,14 @@ services:
     image: rabbitmq:3.13-management-alpine
     ports: ["5672:5672", "15672:15672"]
     mem_limit: 1g
+    # Dependents wait for AMQP to accept connections, not just container start
+    # (asset-service exits on a refused dial).
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      start_period: 30s
+      retries: 10
 
   redis:
     image: redis:7-alpine
@@ -114,7 +122,7 @@ services:
       redis:
         condition: service_started
       rabbitmq:
-        condition: service_started
+        condition: service_healthy
       mailhog:
         condition: service_started
 
@@ -144,7 +152,7 @@ services:
       postgres:
         condition: service_healthy
       rabbitmq:
-        condition: service_started
+        condition: service_healthy
       redis:
         condition: service_started
       meilisearch:
@@ -166,7 +174,7 @@ services:
       postgres:
         condition: service_healthy
       rabbitmq:
-        condition: service_started
+        condition: service_healthy
       minio-init:
         condition: service_completed_successfully
       clamav:
@@ -243,7 +251,7 @@ services:
       REGISTRAR_PRIVATE_KEY: ${REGISTRAR_PRIVATE_KEY:-}
     depends_on:
       rabbitmq:
-        condition: service_started
+        condition: service_healthy
 
   ai-service:
     profiles: ["ai", "full"]
@@ -256,12 +264,14 @@ services:
     profiles: ["chain", "full"]
     build: ./services/notification-service
     ports: ["8085:8085"]
-    depends_on: [rabbitmq]
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
 
   # ---------- Observability ----------
   prometheus:
     profiles: ["obs", "full"]
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.15.0
     mem_limit: 512m
     volumes:
       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
@@ -269,8 +279,9 @@ services:
 
   grafana:
     profiles: ["obs", "full"]
-    image: grafana/grafana:latest
-    mem_limit: 512m
+    image: grafana/grafana:13.2.2
+    # ~380MB right after start on v13; 1g leaves headroom for dashboards.
+    mem_limit: 1g
     environment:
       GF_SECURITY_ADMIN_PASSWORD: admin
     volumes:
@@ -281,7 +292,7 @@ services:
 
   loki:
     profiles: ["obs", "full"]
-    image: grafana/loki:latest
+    image: grafana/loki:3.7.8
     mem_limit: 512m
     command: -config.file=/etc/loki/config.yml
     volumes:

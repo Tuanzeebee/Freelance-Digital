@@ -116,7 +116,7 @@ class FreelancerBM25Index:
             pickle.dump(payload, f)
 
     @classmethod
-    def load(cls, path: str | Path) -> "FreelancerBM25Index":
+    def load(cls, path: str | Path) -> FreelancerBM25Index:
         with Path(path).open("rb") as f:
             payload = pickle.load(f)
         index = cls(k1=payload["k1"], b=payload["b"])

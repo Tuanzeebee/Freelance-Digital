@@ -26,7 +26,7 @@ from pathlib import Path
 _SERVICE_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_SERVICE_ROOT))
 
-from app.matching.services.bm25_index import FreelancerBM25Index  # noqa: E402
+from app.matching.services.bm25_index import FreelancerBM25Index
 
 _DEFAULT_SOURCE = _SERVICE_ROOT / "app" / "matching" / "data" / "freelancers.csv"
 _DEFAULT_OUT = _SERVICE_ROOT / "models" / "bm25_index.pkl"

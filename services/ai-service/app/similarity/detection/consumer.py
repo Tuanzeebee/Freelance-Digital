@@ -84,7 +84,7 @@ def handle_asset_uploaded(
         matches = aggregate(
             scan.files, scan.query_rare_fps, scan.doc_rare_fps, project_of, engine.level_of
         )
-    except Exception as exc:  # noqa: BLE001 — every failure must become an event
+    except Exception as exc:  # every failure must become an event
         log.exception("detection failed for asset %s", base["asset_id"])
         return {**base, "verdict": "ERROR", "error": f"{type(exc).__name__}: {exc}"}
 
@@ -128,7 +128,7 @@ async def run_consumer(rabbit_url: str) -> None:
     loop = asyncio.get_running_loop()
     try:
         engine = await loop.run_in_executor(None, get_engine)
-    except Exception:  # noqa: BLE001
+    except Exception:
         log.exception("similarity index unavailable — detection consumer disabled")
         return
 

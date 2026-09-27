@@ -179,8 +179,8 @@ def fuse_hybrid(bm25_run: dict, sbert_run: dict, alpha: float = HYBRID_ALPHA) ->
         return {d: ((s - lo) / span if span > 0 else 1.0) for d, s in pairs}
 
     fused = {}
-    for qid in bm25_run:
-        b, s = norm(bm25_run[qid]), norm(sbert_run.get(qid, []))
+    for qid, bm25_hits in bm25_run.items():
+        b, s = norm(bm25_hits), norm(sbert_run.get(qid, []))
         pool = set(b) | set(s)
         scored = {d: alpha * b.get(d, 0.0) + (1 - alpha) * s.get(d, 0.0) for d in pool}
         fused[qid] = sorted(scored, key=scored.get, reverse=True)
@@ -348,9 +348,9 @@ def main() -> int:
         significance[f"BM25 vs {name}"] = {"wilcoxon_stat": float(stat), "wilcoxon_p": float(p)}
 
     latencies = {
-        "BM25 (corpus=%d)" % len(corpus): latency_stats(bm25_lat),
+        f"BM25 (corpus={len(corpus)})": latency_stats(bm25_lat),
         "SBERT encode (query)": latency_stats(sbert_enc_lat),
-        "SBERT ANN search (corpus=%d)" % len(corpus): latency_stats(sbert_search_lat),
+        f"SBERT ANN search (corpus={len(corpus)})": latency_stats(sbert_search_lat),
     }
 
     scale = None

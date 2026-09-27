@@ -175,7 +175,11 @@ jobs:
       - name: Run Ruff
         uses: astral-sh/ruff-action@v3
         with:
-          args: check .
+          # Pinned: an unpinned "latest" (0.16) widened the default rule set and
+          # broke CI overnight. `uses:` steps ignore defaults.run.working-directory.
+          version: "0.16.9"
+          src: services/ai-service
+          args: check
 
       - run: python -m py_compile main.py
 

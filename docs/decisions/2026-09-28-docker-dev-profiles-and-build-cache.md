@@ -27,6 +27,11 @@ gửi cả dataset gitignored (CodeNet, pricing data) vào build context.
 - cd-staging: api-gateway / user-service / asset-service build với context repo root
   (Dockerfile của chúng vốn yêu cầu vậy — trước đây build sai context).
 - `make clean` không còn xóa volume; xóa volume phải gọi `make clean-volumes`.
+- rabbitmq healthcheck `check_port_connectivity` + dependents `service_healthy`
+  (`ping` pass trước khi listener 5672 mở → asset-service exit 1 lúc khởi động).
+- Pin observability: prometheus v3.15.0, grafana 13.2.2 (mem 1g), loki 3.7.8;
+  sửa `monitoring/loki/loki-config.yml` (chunks/rules_directory thuộc `common.storage`).
+- CI ruff pin 0.16.9, `src: services/ai-service`; notebooks pricing loại khỏi lint.
 
 ## Hệ quả
 - `make health` báo lỗi cho service chưa bật profile — dùng `make up-full` trước.
