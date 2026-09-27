@@ -1,0 +1,99 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { api, ApiError, errorMessage, getAccessToken, onSessionExpired, request, setAccessToken, tokenClaims } from './api';
+
+const ok = (data: unknown, status = 200, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify({ success: true, data, meta: {} }), { status, headers });
+const fail = (status: number, code: string, message = 'nope') =>
+  new Response(JSON.stringify({ success: false, error: { code, message }, meta: {} }), { status });
+
+const jwt = (payload: object) => `h.${btoa(JSON.stringify(payload)).replace(/=+$/, '')}.s`;
+
+describe('api', () => {
+  const fetchMock = vi.fn();
+  beforeEach(() => {
+    vi.stubGlobal('fetch', fetchMock);
+    setAccessToken(null);
+  });
+  afterEach(() => {
+    fetchMock.mockReset();
+    onSessionExpired(null);
+  });
+
+  it('unwraps the envelope and sends web client + bearer headers', async () => {
+    setAccessToken('tok');
+    fetchMock.mockResolvedValueOnce(ok({ id: 1 }));
+    expect(await api('/assets/1')).toEqual({ id: 1 });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/v1/assets/1');
+    expect(init.headers['X-Client-Type']).toBe('web');
+    expect(init.headers.Authorization).toBe('Bearer tok');
+    expect(init.credentials).toBe('same-origin');
+  });
+
+  it('turns error envelopes into ApiError with code', async () => {
+    fetchMock.mockResolvedValueOnce(fail(409, 'PRICE_REQUIRED', 'set prices'));
+    await expect(api('/assets/1/list', { method: 'POST' })).rejects.toMatchObject({ status: 409, code: 'PRICE_REQUIRED' });
+  });
+
+  it('maps non-JSON gateway errors', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('<html>502</html>', { status: 502 }));
+    await expect(api('/x')).rejects.toMatchObject({ status: 502, code: 'SERVER_ERROR' });
+  });
+
+  it('refreshes once on 401 and retries with the new token', async () => {
+    setAccessToken('old');
+    fetchMock
+      .mockResolvedValueOnce(fail(401, 'UNAUTHORIZED'))
+      .mockResolvedValueOnce(ok({ access_token: 'new' }))
+      .mockResolvedValueOnce(ok({ fine: true }));
+    expect(await api('/me')).toEqual({ fine: true });
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/v1/auth/refresh');
+    expect(fetchMock.mock.calls[2][1].headers.Authorization).toBe('Bearer new');
+    expect(getAccessToken()).toBe('new');
+  });
+
+  it('shares one refresh between concurrent 401s', async () => {
+    setAccessToken('old');
+    let refreshes = 0;
+    fetchMock.mockImplementation(async (url: string, init: RequestInit) => {
+      if (url.endsWith('/auth/refresh')) {
+        refreshes++;
+        await new Promise((r) => setTimeout(r, 10));
+        return ok({ access_token: 'new' });
+      }
+      const auth = (init.headers as Record<string, string>).Authorization;
+      return auth === 'Bearer new' ? ok('ok') : fail(401, 'UNAUTHORIZED');
+    });
+    await Promise.all([api('/a'), api('/b'), api('/c')]);
+    expect(refreshes).toBe(1);
+  });
+
+  it('ends the session when refresh fails', async () => {
+    const ended = vi.fn();
+    onSessionExpired(ended);
+    setAccessToken('old');
+    fetchMock.mockResolvedValueOnce(fail(401, 'UNAUTHORIZED')).mockResolvedValueOnce(fail(401, 'INVALID_REFRESH'));
+    await expect(api('/me')).rejects.toBeInstanceOf(ApiError);
+    expect(ended).toHaveBeenCalled();
+    expect(getAccessToken()).toBeNull();
+  });
+
+  it('exposes status and headers (202 / ETag)', async () => {
+    fetchMock.mockResolvedValueOnce(ok({ retry_after: 3 }, 202, { ETag: '"123"' }));
+    const res = await request('/assets/1/register-params');
+    expect(res.status).toBe(202);
+    expect(res.headers.get('ETag')).toBe('"123"');
+  });
+
+  it('decodes token claims for UI gating only', () => {
+    const t = jwt({ sub: 'acc', roles: ['FREELANCER'], wallet: '0xabc', exp: 1 });
+    expect(tokenClaims(t)).toEqual({ sub: 'acc', roles: ['FREELANCER'], wallet: '0xabc', exp: 1 });
+    expect(tokenClaims('garbage')).toBeNull();
+  });
+
+  it('localizes known error codes', () => {
+    expect(errorMessage(new ApiError(400, 'WALLET_REQUIRED', 'x'), 'VN')).toMatch(/ví/);
+    expect(errorMessage(new ApiError(400, 'WALLET_REQUIRED', 'raw'), 'EN')).toBe('raw');
+  });
+});

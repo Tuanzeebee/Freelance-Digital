@@ -1,0 +1,147 @@
+// Command asset-worker runs the asset pipeline off the request path (spec v2
+// §2): bundle verification, sealing originals, the outbox relay and cleanup.
+package main
+
+import (
+	"context"
+	"errors"
+	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/config"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/db"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/metrics"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/queue"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/redisx"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/repository"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/scan"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/search"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/storage"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/usecase"
+)
+
+func main() {
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatalf("config: %v", err)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	pool, err := db.New(ctx, cfg.DatabaseURL)
+	if err != nil {
+		log.Fatalf("db: %v", err)
+	}
+	defer pool.Close()
+
+	rabbit, err := queue.NewRabbitPublisher(cfg.RabbitURL)
+	if err != nil {
+		log.Fatalf("rabbitmq: %v", err)
+	}
+	defer rabbit.Close()
+
+	store, err := storage.New(storage.Config{
+		Endpoint: cfg.MinIOEndpoint, PublicEndpoint: cfg.MinIOPublicEndpoint,
+		AccessKey: cfg.MinIOAccessKey, SecretKey: cfg.MinIOSecretKey, UseSSL: cfg.MinIOUseSSL,
+	})
+	if err != nil {
+		log.Fatalf("storage: %v", err)
+	}
+
+	assets := repository.NewAssetRepository(pool)
+	worker := usecase.NewWorkerUsecase(assets, store, &scan.Clamd{Addr: cfg.ClamdAddr},
+		usecase.Buckets{Staging: cfg.BucketStaging, Originals: cfg.BucketOriginals},
+		usecase.ZipLimits{MaxDeclaredBytes: cfg.MaxDeclaredBytes, MaxMemberBytes: cfg.MaxMemberBytes, MaxFiles: cfg.MaxFiles},
+		cfg.KEK)
+
+	index := search.New(cfg.MeiliURL, cfg.MeiliKey)
+	searchSync := usecase.NewSearchSync(assets, index)
+	if len(os.Args) > 1 && os.Args[1] == "reindex" {
+		n, err := searchSync.Reindex(ctx)
+		if err != nil {
+			log.Fatalf("reindex: %v", err)
+		}
+		log.Printf("reindexed %d listed assets", n)
+		return
+	}
+	if err := index.Setup(ctx); err != nil {
+		log.Printf("search setup (search-sync will retry per event): %v", err)
+	}
+
+	// Transactional outbox → RabbitMQ (at-least-once; consumers dedupe).
+	go queue.RunOutboxRelay(ctx, repository.NewOutboxRepository(pool), rabbit, time.Second)
+
+	go func() {
+		t := time.NewTicker(10 * time.Minute)
+		defer t.Stop()
+		for {
+			if err := worker.Sweep(ctx, time.Now()); err != nil {
+				log.Printf("sweep: %v", err)
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			}
+		}
+	}()
+
+	rdb, err := redisx.New(ctx, cfg.RedisURL)
+	if err != nil {
+		log.Fatalf("redis: %v", err)
+	}
+	defer rdb.Close()
+	tracker := redisx.NewTracker(rdb)
+	if len(os.Args) > 1 && os.Args[1] == "rollup" {
+		if err := usecase.Rollup(ctx, assets, tracker, searchSync, time.Now()); err != nil {
+			log.Fatalf("rollup: %v", err)
+		}
+		log.Println("rollup done")
+		return
+	}
+	go func() { // analytics rollup + popularity, hourly
+		t := time.NewTicker(time.Hour)
+		defer t.Stop()
+		for {
+			if err := usecase.Rollup(ctx, assets, tracker, searchSync, time.Now()); err != nil {
+				log.Printf("rollup: %v", err)
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			}
+		}
+	}()
+
+	// search-sync has its own queue so a long bundle scan never delays an
+	// unlist from leaving the index (< 5 s). The DB is the source of truth;
+	// events only say "look again".
+	go func() {
+		var bindings []queue.Binding
+		for _, key := range []string{usecase.TopicAssetListed, usecase.TopicAssetDelisted, usecase.TopicAssetPriceChanged, usecase.TopicAssetUpdated} {
+			bindings = append(bindings, queue.Binding{Exchange: queue.ExchangePlatformEvents, RoutingKey: key, Handle: searchSync.Handle})
+		}
+		rabbit.ConsumeForever(ctx, queue.SearchQueue, bindings)
+	}()
+
+	// Prometheus scrape endpoint (the worker has no other HTTP surface).
+	metricsSrv := &http.Server{Addr: ":" + cfg.WorkerMetricsPort, Handler: metrics.Handler(), ReadHeaderTimeout: 5 * time.Second}
+	go func() {
+		if err := metricsSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Printf("metrics server: %v", err)
+		}
+	}()
+	defer metricsSrv.Close()
+
+	log.Println("asset-worker started")
+	rabbit.ConsumeForever(ctx, queue.JobsQueue, []queue.Binding{
+		{Exchange: queue.ExchangeAssetEvents, RoutingKey: usecase.TopicAssetProcess, Handle: worker.Process},
+		{Exchange: queue.ExchangeAssetEvents, RoutingKey: usecase.TopicAssetFinalize, Handle: worker.Finalize},
+	})
+	log.Println("asset-worker stopped")
+}

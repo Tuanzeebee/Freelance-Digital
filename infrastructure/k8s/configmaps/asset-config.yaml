@@ -1,0 +1,40 @@
+# Non-secret settings shared by asset-service and asset-worker (Module 03).
+# Secrets (MinIO/Meili keys, ASSET_KEK, INTERNAL_HMAC_SECRET) live in
+# asset-secrets — injected from Vault/external-secrets, never committed.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: asset-config
+  namespace: freelance
+data:
+  APP_ENV: "production"
+  MINIO_ENDPOINT: "minio:9000"
+  # Host the browser uses for presigned part uploads/downloads (TLS via ingress).
+  MINIO_PUBLIC_ENDPOINT: "s3.freelance-digital.local"
+  MINIO_USE_SSL: "false"
+  MINIO_BUCKET_STAGING: "asset-staging"
+  MINIO_BUCKET_ORIGINALS: "asset-originals"
+  MEILI_URL: "http://meilisearch:7700"
+  CLAMD_ADDR: "clamav:3310"
+  EXPLORER_BASE: "https://testnet.snowtrace.io"
+  MAX_UPLOAD_BYTES: "524288000"
+  MAX_DECLARED_BYTES: "524288000"
+  MAX_MEMBER_BYTES: "10485760"
+  MAX_FILES: "2000"
+  WORKER_METRICS_PORT: "9090"
+---
+# clamd limits must cover MAX_UPLOAD_BYTES (default stream limit is 100MB).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: clamd-config
+  namespace: freelance
+data:
+  clamd.conf: |
+    LogTime yes
+    LocalSocket /tmp/clamd.sock
+    TCPSocket 3310
+    User clamav
+    StreamMaxLength 600M
+    MaxScanSize 600M
+    MaxFileSize 600M

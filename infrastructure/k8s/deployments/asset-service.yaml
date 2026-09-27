@@ -14,7 +14,14 @@ spec:
     metadata:
       labels:
         app: asset-service
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8082"
+        prometheus.io/path: "/metrics"
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
       containers:
         - name: asset-service
           image: ghcr.io/tuanzeebee/freelance-digital/asset-service:latest
@@ -26,6 +33,10 @@ spec:
                 name: app-config
             - secretRef:
                 name: app-secrets
+            - configMapRef:
+                name: asset-config
+            - secretRef:
+                name: asset-secrets
           readinessProbe:
             httpGet:
               path: /health

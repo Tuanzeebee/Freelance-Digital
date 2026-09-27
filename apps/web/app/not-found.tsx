@@ -55,7 +55,7 @@ export default function NotFound() {
     VN: {
       badge: "Mã Lỗi 404 - Ngoài Phạm Vi Khối",
       title: "Ký Quỹ Chưa Được Thiết Lập",
-      desc: "Trang bạn đang tìm kiếm không tồn tại trên hệ thống hoặc đã được di chuyển sang một phân vùng bảo mật khác. Giao dịch truy cập này đã được thu hồi an toàn bởi bộ lọc thông minh của FDASmart.",
+      desc: "Trang bạn đang tìm kiếm không tồn tại trên hệ thống hoặc đã được di chuyển sang một phân vùng bảo mật khác. Giao dịch truy cập này đã được thu hồi an toàn bởi bộ lọc thông minh của Prova.",
       btnHome: "Quay về trang chủ",
       btnProducts: "Khám phá Việc làm & Sản phẩm",
       btnDocs: "Xem Tài liệu Hướng dẫn",
@@ -66,7 +66,7 @@ export default function NotFound() {
     EN: {
       badge: "Error 404 - Block Out of Range",
       title: "Escrow State Unresolved",
-      desc: "The page you are looking for does not exist on our servers or has been migrated to a different secure partition. This query has been safely reverted by FDASmart smart filters.",
+      desc: "The page you are looking for does not exist on our servers or has been migrated to a different secure partition. This query has been safely reverted by Prova smart filters.",
       btnHome: "Go Back Home",
       btnProducts: "Explore Jobs & Assets",
       btnDocs: "Read Platform Docs",
@@ -92,8 +92,8 @@ export default function NotFound() {
           className="flex items-center gap-3.5 group transition-all duration-200"
         >
           <LogoSVG className="w-8 h-8 group-hover:scale-105 transition-transform duration-300" />
-          <span className="text-2xl font-black bg-gradient-to-r from-text-primary via-brand-cobalt to-[#0042D0] bg-clip-text text-transparent tracking-tight font-heading">
-            FDASmart
+          <span className="text-2xl font-extrabold bg-gradient-to-r from-text-primary via-brand-cobalt to-[#0042D0] bg-clip-text text-transparent tracking-tight font-heading">
+            Prova
           </span>
         </Link>
 
@@ -165,11 +165,11 @@ export default function NotFound() {
           </div>
 
           {/* Hero Numbers styled cleanly */}
-          <h1 className="text-7xl md:text-9xl font-black text-brand-cobalt dark:text-blue-500 tracking-tighter leading-none font-heading">
+          <h1 className="text-7xl md:text-9xl font-extrabold text-brand-cobalt dark:text-blue-500 tracking-tighter leading-none font-heading">
             404
           </h1>
 
-          <h2 className="text-3xl sm:text-5xl font-black text-text-primary tracking-tight leading-tight font-heading">
+          <h2 className="text-3xl sm:text-5xl font-extrabold text-text-primary tracking-tight leading-tight font-heading">
             {activeContent.title}
           </h2>
 
@@ -246,7 +246,7 @@ export default function NotFound() {
               </div>
 
               {/* Exquisite human copy details */}
-              <h3 className="text-lg font-black text-text-primary tracking-tight font-heading">
+              <h3 className="text-lg font-extrabold text-text-primary tracking-tight font-heading">
                 {activeContent.cardTitle}
               </h3>
               
@@ -255,7 +255,7 @@ export default function NotFound() {
               </p>
 
               {/* Extra visual security lock seal */}
-              <div className="mt-8 flex items-center gap-1.5 text-[10px] font-black uppercase text-emerald-600 dark:text-emerald-400 tracking-wider">
+              <div className="mt-8 flex items-center gap-1.5 text-[10px] font-extrabold uppercase text-emerald-600 dark:text-emerald-400 tracking-wider">
                 <svg className="w-3.5 h-3.5 text-emerald-500" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                   <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" fill="currentColor" fillOpacity="0.1" stroke="currentColor" strokeWidth="2.5" />
                   <path d="M9 11L11 13L15 9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -271,7 +271,7 @@ export default function NotFound() {
 
       {/* Footer copyright */}
       <footer className="w-full text-center py-6 text-[11px] text-text-muted border-t border-border-primary/40 select-none">
-        <p>© {new Date().getFullYear()} FDASmart. All rights reserved.</p>
+        <p>© {new Date().getFullYear()} Prova. All rights reserved.</p>
       </footer>
 
     </div>

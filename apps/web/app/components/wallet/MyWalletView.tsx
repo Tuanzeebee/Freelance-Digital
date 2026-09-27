@@ -65,7 +65,7 @@ export default function MyWalletView({ lang = 'VN' }: MyWalletViewProps) {
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="text-left">
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
             {t.title}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 font-bold mt-1">
@@ -75,15 +75,15 @@ export default function MyWalletView({ lang = 'VN' }: MyWalletViewProps) {
 
         {/* Actions buttons */}
         <div className="flex items-center gap-2.5 self-start sm:self-auto">
-          <button className="flex items-center gap-1.5 px-4.5 py-2.5 rounded-xl bg-white dark:bg-[#1C2534] hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-black shadow-sm text-slate-700 dark:text-slate-200 transition-all active:scale-95 cursor-pointer">
+          <button className="flex items-center gap-1.5 px-4.5 py-2.5 rounded-xl bg-white dark:bg-[#1C2534] hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-extrabold shadow-sm text-slate-700 dark:text-slate-200 transition-all active:scale-95 cursor-pointer">
             <ArrowDownLeft className="w-3.5 h-3.5 text-emerald-500" />
             <span>{t.deposit}</span>
           </button>
-          <button className="flex items-center gap-1.5 px-4.5 py-2.5 rounded-xl bg-white dark:bg-[#1C2534] hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-black shadow-sm text-slate-700 dark:text-slate-200 transition-all active:scale-95 cursor-pointer">
+          <button className="flex items-center gap-1.5 px-4.5 py-2.5 rounded-xl bg-white dark:bg-[#1C2534] hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-extrabold shadow-sm text-slate-700 dark:text-slate-200 transition-all active:scale-95 cursor-pointer">
             <ArrowUpRight className="w-3.5 h-3.5 text-rose-500" />
             <span>{t.withdraw}</span>
           </button>
-          <button className="flex items-center gap-1.5 px-4.5 py-2.5 rounded-xl bg-[#0052FF] text-white hover:bg-[#0042D0] text-xs font-black shadow-md shadow-[#0052FF]/10 transition-all active:scale-95 cursor-pointer">
+          <button className="flex items-center gap-1.5 px-4.5 py-2.5 rounded-xl bg-[#0052FF] text-white hover:bg-[#0042D0] text-xs font-extrabold shadow-md shadow-[#0052FF]/10 transition-all active:scale-95 cursor-pointer">
             <ArrowRightLeft className="w-3.5 h-3.5" />
             <span>{t.transfer}</span>
           </button>
@@ -103,7 +103,7 @@ export default function MyWalletView({ lang = 'VN' }: MyWalletViewProps) {
               <span className="text-xs font-bold text-white/80">{t.estAsset}</span>
               <Eye className="w-4 h-4 text-white/70 hover:text-white cursor-pointer" />
             </div>
-            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/10 text-[10px] font-black cursor-pointer">
+            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/10 text-[10px] font-extrabold cursor-pointer">
               <span>{t.days7}</span>
               <ChevronDown className="w-3 h-3" />
             </div>
@@ -111,8 +111,8 @@ export default function MyWalletView({ lang = 'VN' }: MyWalletViewProps) {
 
           {/* Middle Row (Large balance indicator) */}
           <div className="my-3 z-10 text-left">
-            <span className="text-3xl sm:text-4xl font-black tracking-tight font-sans">2,458.75</span>
-            <span className="text-lg font-black tracking-wide ml-1.5 text-white/90">USD</span>
+            <span className="text-3xl sm:text-4xl font-extrabold tracking-tight font-sans">2,458.75</span>
+            <span className="text-lg font-extrabold tracking-wide ml-1.5 text-white/90">USD</span>
             <p className="text-xs font-bold text-white/80 mt-1 font-mono">≈ 0.0789 ETH</p>
           </div>
 
@@ -153,7 +153,7 @@ export default function MyWalletView({ lang = 'VN' }: MyWalletViewProps) {
             </div>
             <div className="text-left">
               <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500">{t.bal}</p>
-              <p className="text-sm font-black text-slate-800 dark:text-white mt-0.5">1,245.50 <span className="text-[10px] text-slate-400 dark:text-slate-500">USD</span></p>
+              <p className="text-sm font-extrabold text-slate-800 dark:text-white mt-0.5">1,245.50 <span className="text-[10px] text-slate-400 dark:text-slate-500">USD</span></p>
               <p className="text-[9px] font-bold text-slate-400 dark:text-slate-500 leading-tight font-mono">0.0398 ETH</p>
             </div>
           </div>
@@ -164,7 +164,7 @@ export default function MyWalletView({ lang = 'VN' }: MyWalletViewProps) {
             </div>
             <div className="text-left">
               <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500">{t.escrow}</p>
-              <p className="text-sm font-black text-slate-800 dark:text-white mt-0.5">1,120.00 <span className="text-[10px] text-slate-400 dark:text-slate-500">USD</span></p>
+              <p className="text-sm font-extrabold text-slate-800 dark:text-white mt-0.5">1,120.00 <span className="text-[10px] text-slate-400 dark:text-slate-500">USD</span></p>
               <p className="text-[9px] font-bold text-slate-400 dark:text-slate-500 leading-tight font-mono">0.0357 ETH</p>
             </div>
           </div>
@@ -175,7 +175,7 @@ export default function MyWalletView({ lang = 'VN' }: MyWalletViewProps) {
             </div>
             <div className="text-left">
               <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500">{t.pending}</p>
-              <p className="text-sm font-black text-slate-800 dark:text-white mt-0.5">93.25 <span className="text-[10px] text-slate-400 dark:text-slate-500">USD</span></p>
+              <p className="text-sm font-extrabold text-slate-800 dark:text-white mt-0.5">93.25 <span className="text-[10px] text-slate-400 dark:text-slate-500">USD</span></p>
               <p className="text-[9px] font-bold text-slate-400 dark:text-slate-500 leading-tight font-mono">0.0034 ETH</p>
             </div>
           </div>
@@ -186,7 +186,7 @@ export default function MyWalletView({ lang = 'VN' }: MyWalletViewProps) {
             </div>
             <div className="text-left">
               <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500">{t.received}</p>
-              <p className="text-sm font-black text-slate-800 dark:text-white mt-0.5">2,340.20 <span className="text-[10px] text-slate-400 dark:text-slate-500">USD</span></p>
+              <p className="text-sm font-extrabold text-slate-800 dark:text-white mt-0.5">2,340.20 <span className="text-[10px] text-slate-400 dark:text-slate-500">USD</span></p>
               <p className="text-[9px] font-bold text-slate-400 dark:text-slate-500 leading-tight font-mono">0.0745 ETH</p>
             </div>
           </div>
@@ -196,7 +196,7 @@ export default function MyWalletView({ lang = 'VN' }: MyWalletViewProps) {
       {/* Asset Table exactly mimicking bottom panel */}
       <div className="rounded-3xl bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
         <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <h2 className="text-sm font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
+          <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-100">
             {t.assetHeader}
           </h2>
           <button className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg cursor-pointer">
@@ -207,7 +207,7 @@ export default function MyWalletView({ lang = 'VN' }: MyWalletViewProps) {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#10141F] text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider">
+              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#10141F] text-[10px] font-extrabold uppercase text-slate-400 dark:text-slate-500 tracking-wider">
                 <th className="py-4 px-6">{t.assetCol}</th>
                 <th className="py-4 px-6 text-right">{t.balCol}</th>
                 <th className="py-4 px-6 text-right">{t.priceCol}</th>
@@ -219,17 +219,17 @@ export default function MyWalletView({ lang = 'VN' }: MyWalletViewProps) {
               {/* ETH */}
               <tr className="hover:bg-slate-50/50 dark:hover:bg-[#161D2E] transition-colors">
                 <td className="py-4 px-6 flex items-center gap-3">
-                  <div className="w-7 h-7 rounded-full bg-[#ECF0FF] dark:bg-[#20293A] flex items-center justify-center text-[#0052FF] font-black text-xs">
+                  <div className="w-7 h-7 rounded-full bg-[#ECF0FF] dark:bg-[#20293A] flex items-center justify-center text-[#0052FF] font-extrabold text-xs">
                     Ξ
                   </div>
                   <div>
-                    <p className="font-black text-slate-900 dark:text-white">Ethereum</p>
+                    <p className="font-extrabold text-slate-900 dark:text-white">Ethereum</p>
                     <p className="text-[10px] text-slate-400 dark:text-slate-500 font-bold">ETH</p>
                   </div>
                 </td>
-                <td className="py-4 px-6 text-right font-mono font-black">0.0789</td>
+                <td className="py-4 px-6 text-right font-mono font-bold">0.0789</td>
                 <td className="py-4 px-6 text-right font-mono text-slate-400 dark:text-slate-500">3,105.25</td>
-                <td className="py-4 px-6 text-right font-mono font-black text-[#0052FF] dark:text-[#3B82F6]">245.89</td>
+                <td className="py-4 px-6 text-right font-mono font-bold text-[#0052FF] dark:text-[#3B82F6]">245.89</td>
                 <td className="py-4 px-6 text-center">
                   <button className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
                     <MoreVertical className="w-4 h-4" />
@@ -240,17 +240,17 @@ export default function MyWalletView({ lang = 'VN' }: MyWalletViewProps) {
               {/* USDC */}
               <tr className="hover:bg-slate-50/50 dark:hover:bg-[#161D2E] transition-colors">
                 <td className="py-4 px-6 flex items-center gap-3">
-                  <div className="w-7 h-7 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center font-black text-xs">
+                  <div className="w-7 h-7 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center font-extrabold text-xs">
                     $
                   </div>
                   <div>
-                    <p className="font-black text-slate-900 dark:text-white">USD Coin</p>
+                    <p className="font-extrabold text-slate-900 dark:text-white">USD Coin</p>
                     <p className="text-[10px] text-slate-400 dark:text-slate-500 font-bold">USDC</p>
                   </div>
                 </td>
-                <td className="py-4 px-6 text-right font-mono font-black">1,245.50</td>
+                <td className="py-4 px-6 text-right font-mono font-bold">1,245.50</td>
                 <td className="py-4 px-6 text-right font-mono text-slate-400 dark:text-slate-500">1.00</td>
-                <td className="py-4 px-6 text-right font-mono font-black text-[#0052FF] dark:text-[#3B82F6]">1,245.50</td>
+                <td className="py-4 px-6 text-right font-mono font-bold text-[#0052FF] dark:text-[#3B82F6]">1,245.50</td>
                 <td className="py-4 px-6 text-center">
                   <button className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
                     <MoreVertical className="w-4 h-4" />
@@ -261,17 +261,17 @@ export default function MyWalletView({ lang = 'VN' }: MyWalletViewProps) {
               {/* PROVA */}
               <tr className="hover:bg-slate-50/50 dark:hover:bg-[#161D2E] transition-colors">
                 <td className="py-4 px-6 flex items-center gap-3">
-                  <div className="w-7 h-7 rounded-full bg-blue-500/10 text-blue-500 flex items-center justify-center font-black text-xs">
+                  <div className="w-7 h-7 rounded-full bg-blue-500/10 text-blue-500 flex items-center justify-center font-extrabold text-xs">
                     P
                   </div>
                   <div>
-                    <p className="font-black text-slate-900 dark:text-white">PROVA Token</p>
+                    <p className="font-extrabold text-slate-900 dark:text-white">PROVA Token</p>
                     <p className="text-[10px] text-slate-400 dark:text-slate-500 font-bold">PROVA</p>
                   </div>
                 </td>
-                <td className="py-4 px-6 text-right font-mono font-black">3,250.00</td>
+                <td className="py-4 px-6 text-right font-mono font-bold">3,250.00</td>
                 <td className="py-4 px-6 text-right font-mono text-slate-400 dark:text-slate-500">0.297</td>
-                <td className="py-4 px-6 text-right font-mono font-black text-[#0052FF] dark:text-[#3B82F6]">965.25</td>
+                <td className="py-4 px-6 text-right font-mono font-bold text-[#0052FF] dark:text-[#3B82F6]">965.25</td>
                 <td className="py-4 px-6 text-center">
                   <button className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
                     <MoreVertical className="w-4 h-4" />

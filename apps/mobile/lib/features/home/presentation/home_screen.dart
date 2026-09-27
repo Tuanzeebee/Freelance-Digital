@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/utils/design_scale.dart';
-import '../../../shared/widgets/fdasmart_logo.dart';
+import '../../../shared/widgets/prova_logo.dart';
 import '../../../core/router/route_names.dart';
 import '../../../shared/widgets/section_header.dart';
 import 'widgets/bottom_nav_bar.dart';
@@ -103,7 +103,7 @@ class _HomeScreenState extends State<HomeScreen> {
               right: 0,
               top: context.sy(50),
               child: Center(
-                child: FdaSmartWordmark(
+                child: ProvaWordmark(
                   markSize: context.ss(30),
                   textStyle: AppTypography.headingLG.copyWith(
                     fontSize: context.ss(20),

@@ -79,7 +79,7 @@ export default function ClientCloseJob({
             initial={{ opacity: 0, y: -20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -20, scale: 0.95 }}
-            className="fixed top-6 right-6 z-[110] bg-emerald-600 text-white px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-3 border border-emerald-500/30 text-xs font-black"
+            className="fixed top-6 right-6 z-[110] bg-emerald-600 text-white px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-3 border border-emerald-500/30 text-xs font-extrabold"
           >
             <CheckCircle2 className="w-5 h-5" />
             <span>
@@ -96,7 +96,7 @@ export default function ClientCloseJob({
       <div className="flex items-center justify-between pb-4 border-b border-slate-200/50 dark:border-slate-800/50">
         <button 
           onClick={onBack}
-          className="flex items-center gap-2 text-xs font-black text-slate-600 dark:text-slate-300 hover:text-red-500"
+          className="flex items-center gap-2 text-xs font-extrabold text-slate-600 dark:text-slate-300 hover:text-red-500"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>{isVN ? "Đóng / Xóa Job (Client)" : "Close / Delete Job Listing"}</span>
@@ -115,7 +115,7 @@ export default function ClientCloseJob({
                 <Briefcase className="w-6 h-6" />
               </div>
               <div>
-                <h2 className="text-base font-black text-slate-900 dark:text-white font-heading">{selectedJob.title}</h2>
+                <h2 className="text-base font-extrabold text-slate-900 dark:text-white font-heading">{selectedJob.title}</h2>
                 <p className="text-[11px] font-bold text-slate-400 dark:text-slate-500 mt-0.5">{selectedJob.category}</p>
               </div>
             </div>
@@ -123,7 +123,7 @@ export default function ClientCloseJob({
             {/* Status tag */}
             <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-900/30 px-4 py-3 rounded-xl border border-slate-100 dark:border-slate-800/40">
               <span className="text-xs font-bold text-slate-500">{isVN ? "Trạng thái tuyển dụng" : "Recruitment Status"}</span>
-              <span className="px-2.5 py-0.5 bg-emerald-50 dark:bg-emerald-950/35 text-emerald-500 text-[10px] font-black rounded-md">
+              <span className="px-2.5 py-0.5 bg-emerald-50 dark:bg-emerald-950/35 text-emerald-500 text-[10px] font-extrabold rounded-md">
                 {isVN ? "Đang tuyển" : "Active Recruiting"}
               </span>
             </div>
@@ -131,15 +131,15 @@ export default function ClientCloseJob({
             {/* Basic Info list */}
             <div className="grid grid-cols-3 gap-3 text-xs py-1">
               <div className="space-y-1">
-                <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">{isVN ? "ĐĂNG NGÀY" : "POSTED ON"}</span>
+                <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">{isVN ? "ĐĂNG NGÀY" : "POSTED ON"}</span>
                 <span className="font-extrabold text-slate-800 dark:text-slate-200">{selectedJob.postedDate}</span>
               </div>
               <div className="space-y-1">
-                <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">{isVN ? "HẠN NỘP" : "DEADLINE"}</span>
+                <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">{isVN ? "HẠN NỘP" : "DEADLINE"}</span>
                 <span className="font-extrabold text-slate-800 dark:text-slate-200">{selectedJob.deadline}</span>
               </div>
               <div className="space-y-1">
-                <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">{isVN ? "NGÂN SÁCH" : "BUDGET"}</span>
+                <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">{isVN ? "NGÂN SÁCH" : "BUDGET"}</span>
                 <span className="font-extrabold text-slate-850 dark:text-slate-100">{selectedJob.budget}</span>
               </div>
             </div>
@@ -149,15 +149,15 @@ export default function ClientCloseJob({
             {/* Stats section exactly matching mockup 4 */}
             <div className="grid grid-cols-3 gap-4 text-center">
               <div className="bg-slate-50 dark:bg-slate-900/20 p-3.5 rounded-xl border border-slate-100 dark:border-slate-800/40">
-                <span className="text-xs font-black text-slate-900 dark:text-white block">3</span>
+                <span className="text-xs font-extrabold text-slate-900 dark:text-white block">3</span>
                 <span className="text-[10px] text-slate-400 font-bold block mt-0.5">{isVN ? "Ứng tuyển" : "Applicants"}</span>
               </div>
               <div className="bg-slate-50 dark:bg-slate-900/20 p-3.5 rounded-xl border border-slate-100 dark:border-slate-800/40">
-                <span className="text-xs font-black text-slate-900 dark:text-white block">45</span>
+                <span className="text-xs font-extrabold text-slate-900 dark:text-white block">45</span>
                 <span className="text-[10px] text-slate-400 font-bold block mt-0.5">{isVN ? "Đã xem" : "Views"}</span>
               </div>
               <div className="bg-slate-50 dark:bg-slate-900/20 p-3.5 rounded-xl border border-slate-100 dark:border-slate-800/40">
-                <span className="text-xs font-black text-slate-900 dark:text-white block">12</span>
+                <span className="text-xs font-extrabold text-slate-900 dark:text-white block">12</span>
                 <span className="text-[10px] text-slate-400 font-bold block mt-0.5">{isVN ? "Đã lưu" : "Saves"}</span>
               </div>
             </div>
@@ -165,7 +165,7 @@ export default function ClientCloseJob({
 
           <button 
             type="button"
-            className="w-full py-3 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl text-xs font-black text-[#0052FF] transition-all"
+            className="w-full py-3 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl text-xs font-extrabold text-[#0052FF] transition-all"
           >
             {isVN ? "Xem chi tiết Job" : "View Job Details"}
           </button>
@@ -173,7 +173,7 @@ export default function ClientCloseJob({
 
         {/* Right Column: Close Delete Options Form exactly matching mockup 4 */}
         <div className="bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800 rounded-3xl p-6 md:p-8 space-y-6 shadow-sm">
-          <h3 className="text-base font-black text-slate-950 dark:text-white font-heading">
+          <h3 className="text-base font-extrabold text-slate-950 dark:text-white font-heading">
             {isVN ? "Đóng hoặc Xóa Job" : "Close or Delete Job Listing"}
           </h3>
 
@@ -210,7 +210,7 @@ export default function ClientCloseJob({
                 className="w-4 h-4 text-blue-600 focus:ring-blue-500 mt-0.5"
               />
               <div>
-                <span className="text-xs font-black text-slate-900 dark:text-white block">{isVN ? "Đóng Job" : "Close Job Listing"}</span>
+                <span className="text-xs font-extrabold text-slate-900 dark:text-white block">{isVN ? "Đóng Job" : "Close Job Listing"}</span>
                 <span className="text-[11px] text-slate-400 dark:text-slate-500 font-semibold leading-relaxed block mt-1">
                   {isVN 
                     ? "Job sẽ được chuyển sang mục 'Đã đóng'. Freelancer sẽ không thể ứng tuyển nữa." 
@@ -237,7 +237,7 @@ export default function ClientCloseJob({
                 className="w-4 h-4 text-red-600 focus:ring-red-500 mt-0.5"
               />
               <div>
-                <span className="text-xs font-black text-slate-900 dark:text-white block">{isVN ? "Xóa Job" : "Delete Job Listing"}</span>
+                <span className="text-xs font-extrabold text-slate-900 dark:text-white block">{isVN ? "Xóa Job" : "Delete Job Listing"}</span>
                 <span className="text-[11px] text-slate-400 dark:text-slate-500 font-semibold leading-relaxed block mt-1">
                   {isVN 
                     ? "Job sẽ bị xóa vĩnh viễn khỏi hệ thống." 
@@ -251,7 +251,7 @@ export default function ClientCloseJob({
 
           {/* Reason Selection Dropdown */}
           <div className="space-y-2">
-            <label className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest block">
+            <label className="text-[10px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-widest block">
               {isVN ? "Lý do (tùy chọn)" : "Reason for action (Optional)"}
             </label>
             <select
@@ -272,14 +272,14 @@ export default function ClientCloseJob({
             <button
               type="button"
               onClick={onBack}
-              className="flex-1 py-3 text-xs font-black text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-800 transition-all text-center"
+              className="flex-1 py-3 text-xs font-extrabold text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-800 transition-all text-center"
             >
               {isVN ? "Hủy" : "Cancel"}
             </button>
             <button
               type="button"
               onClick={handleSubmit}
-              className="flex-1 py-3 text-xs font-black text-white bg-red-600 hover:bg-red-700 rounded-xl transition-all shadow-md shadow-red-600/10 hover:shadow-red-600/20 active:scale-98 text-center"
+              className="flex-1 py-3 text-xs font-extrabold text-white bg-red-600 hover:bg-red-700 rounded-xl transition-all shadow-md shadow-red-600/10 hover:shadow-red-600/20 active:scale-98 text-center"
             >
               {isVN ? "Xác nhận" : "Confirm Action"}
             </button>

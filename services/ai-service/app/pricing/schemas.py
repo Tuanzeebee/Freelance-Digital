@@ -28,7 +28,7 @@ class SuggestPriceRequest(BaseModel):
     seller_rating: float | None = Field(None, ge=0, le=5)
     seller_reviews_count: int | None = Field(None, ge=0)
     similar_assets_avg_price_vnd: float | None = Field(
-        None, gt=0, description="giá TB asset tương tự trong catalog FDASmart (nếu có)"
+        None, gt=0, description="giá TB asset tương tự trong catalog Prova (nếu có)"
     )
     # U2c — nút lời khai công việc (chỉ dịch điểm gợi ý trong [P25,P75], §6B.3)
     declared_scope: DeclaredScope | None = None

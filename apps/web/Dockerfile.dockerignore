@@ -1,0 +1,10 @@
+# Context filter for apps/web/Dockerfile (build context = repo root); BuildKit
+# uses this instead of the root .dockerignore.
+*
+!package.json
+!package-lock.json
+!apps/web/
+!contracts/package.json
+**/node_modules
+apps/web/.next
+**/*.md

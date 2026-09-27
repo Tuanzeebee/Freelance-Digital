@@ -40,6 +40,9 @@ pipeline {
     COMPOSE_PROJECT_NAME  = "freelance-ci-${env.BUILD_NUMBER}"
     DOCKER_BUILDKIT       = '1'
     COMPOSE_DOCKER_CLI_BUILD = '1'
+    // docker-compose.yml puts optional services behind profiles; CI and
+    // deploys always want the whole stack.
+    COMPOSE_PROFILES      = 'full'
     // Node / Go / Python pinned to the same versions used in GitHub Actions.
     NODE_IMAGE            = 'node:20-alpine'
     GO_IMAGE              = 'golang:1.22-alpine'

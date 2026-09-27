@@ -1,15 +1,20 @@
 # syntax=docker/dockerfile:1.7
-FROM golang:1.22-alpine AS builder
+# Build context = repo root (go.mod replaces ../../packages/go-auth — same
+# pattern as api-gateway / user-service).
+FROM golang:1.26-alpine AS builder
+ENV GOTOOLCHAIN=local
 WORKDIR /src
-COPY go.mod go.sum* ./
-RUN go mod download || true
-COPY . .
-RUN CGO_ENABLED=0 GOOS=linux go build -o /out/app ./
+COPY packages/go-auth/ packages/go-auth/
+COPY services/asset-service/go.mod services/asset-service/go.sum services/asset-service/
+WORKDIR /src/services/asset-service
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+COPY services/asset-service/ ./
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/app ./ \
+    && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/asset-worker ./cmd/asset-worker
 
-FROM alpine:3.20
-RUN adduser -D -u 10001 app
-WORKDIR /app
-COPY --from=builder /out/app /app/app
-USER app
+# One image, two entrypoints: /app (HTTP API) and /asset-worker (pipeline).
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=builder /out/app /out/asset-worker /
 EXPOSE 8082
-ENTRYPOINT ["/app/app"]
+ENTRYPOINT ["/app"]

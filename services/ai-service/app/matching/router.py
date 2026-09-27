@@ -11,6 +11,7 @@ changing this. Mounted at /api/v1/matching (repo convention; the spec's
 
 from __future__ import annotations
 
+import logging
 import os
 from pathlib import Path
 
@@ -54,7 +55,9 @@ def _load_bm25_index() -> FreelancerBM25Index:
         try:
             return FreelancerBM25Index.load(_INDEX_PATH)
         except Exception:
-            pass
+            logging.getLogger(__name__).warning(
+                "BM25 index %s unreadable — starting empty", _INDEX_PATH, exc_info=True
+            )
     return FreelancerBM25Index()
 
 

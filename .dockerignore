@@ -1,5 +1,5 @@
-# Repo-root build context is used by services/user-service and
-# services/api-gateway (both COPY only packages/go-auth + their own dir, via
+# Repo-root build context is used by services/user-service,
+# services/api-gateway and services/asset-service (both COPY only packages/go-auth + their own dir, via
 # go.mod replace). Whitelist exactly that — without this the daemon ships the
 # whole repo (>2GB with apps/web node_modules, .git, mobile builds) on every
 # build.
@@ -7,5 +7,6 @@
 !packages/
 !services/user-service/
 !services/api-gateway/
+!services/asset-service/
 **/node_modules
 **/*.test.exe

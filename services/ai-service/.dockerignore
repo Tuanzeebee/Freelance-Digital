@@ -1,0 +1,20 @@
+# Raw datasets stay on disk but out of the build context. Runtime artifacts
+# that MUST ship: models/bm25_index.pkl, app/pricing/models/,
+# app/similarity/module3_code/data/index/.
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+**/.venv
+**/venv
+**/.env
+**/tests
+**/notebooks
+**/.ipynb_checkpoints
+scripts
+app/matching/data
+app/matching/evaluation/results
+app/pricing/data
+app/similarity/module3_code/CodeNet_subset
+app/similarity/module3_code/data/*
+!app/similarity/module3_code/data/index

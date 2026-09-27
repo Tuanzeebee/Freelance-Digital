@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: help up down logs ps build clean web mobile contracts \
+.PHONY: help up up-full down logs ps build clean clean-volumes web mobile contracts \
 	gateway user asset blockchain ai notification \
 	lint test fmt health migrate-up migrate-down \
 	jenkins-up jenkins-down jenkins-logs \
@@ -10,23 +10,29 @@ help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
 
 # ---------- Docker compose (local all-in-one) ----------
-up: ## Start all services locally
+up: ## Start core services only (see profiles in docker-compose.yml)
 	docker compose up -d --build
 
+up-full: ## Start every service (all compose profiles)
+	docker compose --profile full up -d --build
+
 down: ## Stop all services
-	docker compose down
+	docker compose --profile full down
 
 logs: ## Tail logs from all services
-	docker compose logs -f --tail=200
+	docker compose --profile full logs -f --tail=200
 
 ps: ## Show container status
-	docker compose ps
+	docker compose --profile full ps
 
 build: ## Build all docker images
-	docker compose build
+	docker compose --profile full build
 
-clean: ## Stop and remove containers + volumes
-	docker compose down -v
+clean: ## Stop and remove containers (keeps DB/MinIO/KYC volumes)
+	docker compose --profile full down --remove-orphans
+
+clean-volumes: ## DESTRUCTIVE: also delete postgres/minio/kyc/meili/clamav volumes
+	docker compose --profile full down -v --remove-orphans
 
 # ---------- Per-service shortcuts ----------
 web: ## Run the Next.js web app
@@ -75,25 +81,31 @@ health: ## Health-check every service (uses scripts/health-check.sh)
 # owns its own schema keeps its migration files under services/<name>/migrations.
 # These targets iterate every services/*/migrations directory that actually
 # exists and applies / rolls back through `migrate` against $DATABASE_URL.
+# All services share one database, so each keeps its own version table
+# (<service>_schema_migrations). With the default shared schema_migrations the
+# version numbers of different services collide and migrations are silently
+# skipped. $DATABASE_URL must already carry a '?' query string.
 migrate-up: ## Apply all up migrations across every service
 	@for dir in services/*/migrations; do \
 	  [ -d "$$dir" ] || continue; \
-	  echo "==> migrate up: $$dir"; \
-	  migrate -path "$$dir" -database "$${DATABASE_URL:-postgres://freelance:freelance@localhost:5432/freelance?sslmode=disable}" up; \
+	  table=$$(basename $$(dirname "$$dir") | tr - _)_schema_migrations; \
+	  echo "==> migrate up: $$dir ($$table)"; \
+	  migrate -path "$$dir" -database "$${DATABASE_URL:-postgres://freelance:freelance@localhost:5432/freelance?sslmode=disable}&x-migrations-table=$$table" up || exit 1; \
 	done
 
 migrate-down: ## Roll back the most recent migration in every service
 	@for dir in services/*/migrations; do \
 	  [ -d "$$dir" ] || continue; \
-	  echo "==> migrate down: $$dir"; \
-	  migrate -path "$$dir" -database "$${DATABASE_URL:-postgres://freelance:freelance@localhost:5432/freelance?sslmode=disable}" down 1; \
+	  table=$$(basename $$(dirname "$$dir") | tr - _)_schema_migrations; \
+	  echo "==> migrate down: $$dir ($$table)"; \
+	  migrate -path "$$dir" -database "$${DATABASE_URL:-postgres://freelance:freelance@localhost:5432/freelance?sslmode=disable}&x-migrations-table=$$table" down 1 || exit 1; \
 	done
 
 deploy-staging: ## docker compose up the freelance-staging project (needs .env.staging)
-	docker compose -p freelance-staging --env-file .env.staging up -d --build --remove-orphans
+	docker compose --profile full -p freelance-staging --env-file .env.staging up -d --build --remove-orphans
 
 deploy-production: ## docker compose up the freelance-prod project (needs .env.production)
-	docker compose -p freelance-prod --env-file .env.production up -d --build --remove-orphans
+	docker compose --profile full -p freelance-prod --env-file .env.production up -d --build --remove-orphans
 
 # ---------- Jenkins (self-hosted) ----------
 jenkins-up: ## Start self-hosted Jenkins controller + agent

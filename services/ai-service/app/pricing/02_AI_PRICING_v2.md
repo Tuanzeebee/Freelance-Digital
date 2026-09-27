@@ -1,4 +1,4 @@
-# Module 2 — AI Pricing (FDASmart) — **v2**
+# Module 2 — AI Pricing (Prova) — **v2**
 ## Task spec cho Claude Code — XGBoost Regression gợi ý giá asset
 
 > **Vai trò (Claude Code):** ML engineer senior về tabular regression + pricing. KHÔNG code cho "chạy được", code cho **đúng phương pháp, số đo trung thực, bảo vệ được trước hội đồng**. Đọc `§0 TỰ PHÂN TÍCH LỖI` trước và cam kết không lặp lại.
@@ -85,7 +85,7 @@ Tải: `kaggle datasets download -d <slug>` (cần `~/.kaggle/kaggle.json`). **N
 > ⚠️ `kaggle.com` không nằm trong allowed domain sandbox Anthropic → bước download chạy trên **máy WSL của Tuấn**, không trong container Claude.ai.
 
 ### 3.2 Synthetic (2.000 records — CHỈ demo/smoke-test)
-- `src/data/make_synthetic.py` sinh 2.000 record theo schema FDASmart (`asset_type ∈ {SOURCE_CODE, DESIGN, MUSIC, MODEL_3D}`, `file_size_kb`, `description_length`, `seller_rating`, `seller_total_sales`, `keyword_complexity_score`...).
+- `src/data/make_synthetic.py` sinh 2.000 record theo schema Prova (`asset_type ∈ {SOURCE_CODE, DESIGN, MUSIC, MODEL_3D}`, `file_size_kb`, `description_length`, `seller_rating`, `seller_total_sales`, `keyword_complexity_score`...).
 - Giá sinh từ quy luật + noise, **ghi rõ seed + công thức trong docstring**.
 - ⚠️ CẤM dùng trong bảng metric chính. Chỉ xuất hiện ở notebook demo + test.
 
@@ -101,11 +101,11 @@ Tải: `kaggle datasets download -d <slug>` (cần `~/.kaggle/kaggle.json`). **N
 | seller_rating | ✅ | ✅ | ✅ |
 | seller_reviews_count / total_sales | ✅ | ✅ | ✅ |
 | similar_assets_avg_price (LOO) | ⚠️ suy ra được | ✅ | ✅ |
-| file_size_kb | ❌ chỉ FDASmart | ❌ | ✅ |
-| keyword_complexity_score | ❌ chỉ FDASmart | ❌ | ✅ |
+| file_size_kb | ❌ chỉ Prova | ❌ | ✅ |
+| keyword_complexity_score | ❌ chỉ Prova | ❌ | ✅ |
 
 - **`bootstrap_mode`**: chỉ feature tồn tại trong data thật → **train được ngay** trên Fiverr/Upwork proxy. Đây là model phục vụ **lúc launch**.
-- **`marketplace_mode`**: đủ schema FDASmart (thêm `file_size_kb`, `keyword_complexity_score`) → chỉ train được **sau** khi FDASmart tích luỹ giao dịch thật. v2 chỉ **chuẩn bị khung**, chưa train marketplace bằng data thật (chưa có).
+- **`marketplace_mode`**: đủ schema Prova (thêm `file_size_kb`, `keyword_complexity_score`) → chỉ train được **sau** khi Prova tích luỹ giao dịch thật. v2 chỉ **chuẩn bị khung**, chưa train marketplace bằng data thật (chưa có).
 
 ### 4.2 Chiến lược launch (honest — 3 tầng)
 ```
@@ -113,7 +113,7 @@ Tầng 0  rule_based   : catalog TRỐNG (chưa đủ N asset cùng loại)
                        → giá = median-category × hệ số đơn giản, range rộng, confidence="low".
 Tầng 1  bootstrap    : có model train trên Fiverr proxy (bootstrap_mode)
                        → phục vụ ngày launch, confidence tối đa "medium" (vì là proxy).
-Tầng 2  marketplace  : sau khi có ≥ N giao dịch thật trên FDASmart → retrain marketplace_mode
+Tầng 2  marketplace  : sau khi có ≥ N giao dịch thật trên Prova → retrain marketplace_mode
                        → confidence có thể "high".
 ```
 > Đây là điểm trung thực cốt lõi: **không để một model train trên 2.000 synthetic hay proxy Fiverr quyết giá thật với vẻ chắc chắn.** Service phải khai báo `pricing_source` + `mode` + `confidence` để UI/hội đồng thấy rõ giá đến từ đâu.
@@ -300,4 +300,4 @@ Karpathy: không thêm gì ngoài spec, không sửa module khác, mỗi phase p
 ---
 
 ### Ghi chú cuối
-Bản chất trung thực của module: ngày launch FDASmart **không có** giá asset thật, nên model chỉ có thể chạy ở tầng **bootstrap (proxy Fiverr)** với confidence tối đa "medium", hoặc **rule_based** khi catalog trống. XGBoost + quantile ở đây là **khung sẵn sàng**, không phải nguồn chân lý về giá. Khi FDASmart tích luỹ đủ giao dịch thật → retrain `marketplace_mode` trên chính data nội bộ mới là lúc con số đáng tin.
+Bản chất trung thực của module: ngày launch Prova **không có** giá asset thật, nên model chỉ có thể chạy ở tầng **bootstrap (proxy Fiverr)** với confidence tối đa "medium", hoặc **rule_based** khi catalog trống. XGBoost + quantile ở đây là **khung sẵn sàng**, không phải nguồn chân lý về giá. Khi Prova tích luỹ đủ giao dịch thật → retrain `marketplace_mode` trên chính data nội bộ mới là lúc con số đáng tin.

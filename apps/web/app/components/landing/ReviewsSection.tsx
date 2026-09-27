@@ -43,7 +43,7 @@ export default function ReviewsSection({ lang }: ReviewsSectionProps) {
           <span className="text-xs font-bold text-[#0052FF] uppercase tracking-wider font-body">
             {lang === 'VN' ? 'Đánh giá từ cộng đồng' : 'Community Reviews'}
           </span>
-          <h2 className="text-2xl sm:text-3xl font-black text-text-primary tracking-tight mt-2 font-heading">
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight mt-2 font-heading">
             {lang === 'VN' 
               ? 'Nhận xét từ các đối tác & lập trình viên hàng đầu' 
               : 'Highly trusted by premium tech leaders & builders'}

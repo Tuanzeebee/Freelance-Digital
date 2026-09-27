@@ -1,6 +1,6 @@
 # Module 2 — AI Pricing
 
-Gợi ý **khoảng giá** (P25/P50/P75, VND) cho digital asset trên FDASmart.
+Gợi ý **khoảng giá** (P25/P50/P75, VND) cho digital asset trên Prova.
 Spec: [02_AI_PRICING_v2.md](02_AI_PRICING_v2.md) → [03_AI_PRICING_v3_UPGRADE.md](03_AI_PRICING_v3_UPGRADE.md)
 → [04_AI_PRICING_v3.1_FEATURE_AUDIT.md](04_AI_PRICING_v3.1_FEATURE_AUDIT.md).
 Trạng thái: **v3 hoàn tất — ✅ GATE E2 đã duyệt (2026-07-12): serve
@@ -37,7 +37,7 @@ do giá lượng tử hoá — lệch hướng an toàn, khai báo thay vì ép 
 2. **Text proxy chỉ là title ngắn.** Fiverr không có description → kết luận "text không
    vượt phân khúc" chỉ đúng cho data proxy này. Hạ tầng U1 comps/U2 effort/parser đã có
    sẵn (`src/features/`, `src/models/effort_model.py`) — tham chiến lại ở
-   `marketplace_mode` khi có mô tả + artifact + giá chốt thật của FDASmart.
+   `marketplace_mode` khi có mô tả + artifact + giá chốt thật của Prova.
 3. **Mismatch guard §6B ở bootstrap là bản giới hạn:** thống kê evidence lấy từ synthetic
    (placeholder) vì chưa có artifact thật; guard đầy đủ chỉ có ý nghĩa ở marketplace_mode.
    Hệ số license/bundle là quy tắc công khai trong `config.py` (chưa có data học).
@@ -46,7 +46,7 @@ do giá lượng tử hoá — lệch hướng an toàn, khai báo thay vì ép 
    Nhãn effort thật (`duration`/`hours`) CHỈ là target của effort model, cấm làm feature
    giá (v3.1 §C — corr(hours, total_paid)=0,61 ≈ giá viết cách khác).
 6. Chiến lược launch 3 tầng (§4.2): `rule_based` (catalog trống) → `bootstrap` (proxy)
-   → `marketplace` (retrain khi FDASmart có ≥ 300 giao dịch thật/asset_type; CHỈ học từ
+   → `marketplace` (retrain khi Prova có ≥ 300 giao dịch thật/asset_type; CHỈ học từ
    giá chốt thành công, cấm học listing price — §6B.5).
 
 ## Chạy end-to-end

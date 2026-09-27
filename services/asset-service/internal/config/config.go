@@ -1,6 +1,9 @@
 package config
 
 import (
+	"encoding/base64"
+	"fmt"
+	"log"
 	"os"
 	"strconv"
 )
@@ -8,34 +11,108 @@ import (
 // Config holds runtime configuration for asset-service. All fields are loaded
 // from environment variables with sensible local-dev defaults.
 type Config struct {
-	Port        string
-	DatabaseURL string
-	RabbitURL   string
-	// PinataJWT authenticates against Pinata's pinning API. Empty means IPFS
-	// pinning is disabled (local dev) — uploads proceed with an empty CID.
-	PinataJWT string
+	Port string
+	// WorkerMetricsPort serves asset-worker's /metrics.
+	WorkerMetricsPort string
+	DatabaseURL       string
+	RabbitURL         string
+
+	// Object storage (MinIO/S3). PublicEndpoint is the host browsers use for
+	// presigned part uploads; Endpoint is the in-cluster host.
+	MinIOEndpoint       string
+	MinIOPublicEndpoint string
+	MinIOAccessKey      string
+	MinIOSecretKey      string
+	MinIOUseSSL         bool
+	BucketStaging       string
+	BucketOriginals     string
+
+	// KEK wraps each asset's data key (envelope encryption, spec v2 §7.2).
+	KEK       []byte
+	ClamdAddr string
+
+	// ExplorerBase is returned to clients for tx links (Snowtrace).
+	ExplorerBase string
+
+	RedisURL string
+	MeiliURL string
+	MeiliKey string
 
 	// Zip guard limits — defaults mirror module3's zip_scan.py so both gates
 	// reject the same bundles.
-	MaxUploadBytes   int64 // raw zip size accepted over HTTP
+	MaxUploadBytes   int64 // raw zip size a seller may declare
 	MaxDeclaredBytes int64 // total uncompressed size declared by the archive
 	MaxMemberBytes   int64 // uncompressed size per archive member
 	MaxFiles         int   // number of file entries per archive
+
+	// InternalHMACSecret verifies the gateway-signed X-User-* identity
+	// headers (packages/go-auth). Must match the gateway's value.
+	InternalHMACSecret string
+	AppEnv             string
 }
 
 // Load reads configuration from the environment and returns it.
 func Load() (*Config, error) {
 	cfg := &Config{
-		Port:             getEnv("PORT", "8082"),
-		DatabaseURL:      getEnv("DATABASE_URL", "postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable"),
-		RabbitURL:        getEnv("RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/"),
-		PinataJWT:        os.Getenv("PINATA_JWT"),
-		MaxUploadBytes:   getEnvInt64("MAX_UPLOAD_BYTES", 100<<20),   // 100MB
-		MaxDeclaredBytes: getEnvInt64("MAX_DECLARED_BYTES", 500<<20), // 500MB
-		MaxMemberBytes:   getEnvInt64("MAX_MEMBER_BYTES", 10<<20),    // 10MB
-		MaxFiles:         getEnvInt("MAX_FILES", 2000),
+		Port:                getEnv("PORT", "8082"),
+		WorkerMetricsPort:   getEnv("WORKER_METRICS_PORT", "9090"),
+		DatabaseURL:         getEnv("DATABASE_URL", "postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable"),
+		RabbitURL:           getEnv("RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/"),
+		MinIOEndpoint:       getEnv("MINIO_ENDPOINT", "minio:9000"),
+		MinIOPublicEndpoint: getEnv("MINIO_PUBLIC_ENDPOINT", "localhost:9000"),
+		MinIOAccessKey:      getEnv("MINIO_ACCESS_KEY", "prova"),
+		MinIOSecretKey:      getEnv("MINIO_SECRET_KEY", "prova-dev-secret"),
+		MinIOUseSSL:         os.Getenv("MINIO_USE_SSL") == "true",
+		BucketStaging:       getEnv("MINIO_BUCKET_STAGING", "asset-staging"),
+		BucketOriginals:     getEnv("MINIO_BUCKET_ORIGINALS", "asset-originals"),
+		ClamdAddr:           getEnv("CLAMD_ADDR", "clamav:3310"),
+		ExplorerBase:        getEnv("EXPLORER_BASE", "https://testnet.snowtrace.io"),
+		RedisURL:            getEnv("REDIS_URL", "redis://redis:6379/1"),
+		MeiliURL:            getEnv("MEILI_URL", "http://meilisearch:7700"),
+		MeiliKey:            getEnv("MEILI_MASTER_KEY", "prova-dev-meili-key"),
+		MaxUploadBytes:      getEnvInt64("MAX_UPLOAD_BYTES", 500<<20),   // 500MB
+		MaxDeclaredBytes:    getEnvInt64("MAX_DECLARED_BYTES", 500<<20), // 500MB
+		MaxMemberBytes:      getEnvInt64("MAX_MEMBER_BYTES", 10<<20),    // 10MB
+		MaxFiles:            getEnvInt("MAX_FILES", 2000),
+
+		InternalHMACSecret: getEnv("INTERNAL_HMAC_SECRET", "dev-internal-secret"),
+		AppEnv:             getEnv("APP_ENV", "development"),
 	}
+	if cfg.InternalHMACSecret == "dev-internal-secret" && cfg.AppEnv == "production" {
+		return nil, fmt.Errorf("config.Load: INTERNAL_HMAC_SECRET must be set in production")
+	}
+	if cfg.MeiliKey == "prova-dev-meili-key" && cfg.AppEnv == "production" {
+		return nil, fmt.Errorf("config.Load: MEILI_MASTER_KEY must be set in production")
+	}
+	if cfg.MinIOSecretKey == "prova-dev-secret" && cfg.AppEnv == "production" {
+		return nil, fmt.Errorf("config.Load: MINIO_SECRET_KEY must be set in production")
+	}
+	kek, err := loadKEK(cfg.AppEnv)
+	if err != nil {
+		return nil, err
+	}
+	cfg.KEK = kek
 	return cfg, nil
+}
+
+// devKEK is a fixed, public development key: originals sealed with it are
+// NOT protected. Production must inject ASSET_KEK (Vault).
+var devKEK = []byte("prova-dev-kek-not-for-production")
+
+func loadKEK(env string) ([]byte, error) {
+	v := os.Getenv("ASSET_KEK")
+	if v == "" {
+		if env == "production" {
+			return nil, fmt.Errorf("config.Load: ASSET_KEK must be set in production")
+		}
+		log.Println("WARNING: ASSET_KEK not set — using the public development key")
+		return devKEK, nil
+	}
+	kek, err := base64.StdEncoding.DecodeString(v)
+	if err != nil || len(kek) != 32 {
+		return nil, fmt.Errorf("config.Load: ASSET_KEK must be base64 of 32 bytes")
+	}
+	return kek, nil
 }
 
 func getEnv(key, fallback string) string {

@@ -4,4 +4,10 @@
 # vì các idiom nghiên cứu (import trong notebook, semicolon, tên biến ngắn).
 extend-exclude = [
     "app/similarity/module3_code",
+    # Executed evidence notebooks (nbconvert) — không lint lại cell đã chạy.
+    "app/pricing/notebooks",
 ]
+
+[lint.per-file-ignores]
+# CLI scripts put the service root on sys.path before importing `app`.
+"scripts/*" = ["E402"]

@@ -185,7 +185,7 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
       {/* ---------------- TITLE HEADER ---------------- */}
       {!isEmbedded && (
         <div className="text-left">
-          <h1 className="text-2xl sm:text-3xl font-black font-heading text-slate-900 dark:text-white tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold font-heading text-slate-900 dark:text-white tracking-tight">
             {t.title}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-1">
@@ -202,7 +202,7 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
           return (
             <React.Fragment key={stepNum}>
               <div className="flex items-center gap-2">
-                <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black transition-colors ${
+                <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-extrabold transition-colors ${
                   isActive 
                     ? 'bg-brand-cobalt text-white' 
                     : isPassed 
@@ -211,7 +211,7 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
                 }`}>
                   {isPassed ? <Check className="w-3.5 h-3.5 stroke-[2.5]" /> : stepNum}
                 </span>
-                <span className={`text-[11px] font-black hidden sm:inline ${
+                <span className={`text-[11px] font-extrabold hidden sm:inline ${
                   isActive 
                     ? 'text-slate-800 dark:text-slate-200' 
                     : isPassed 
@@ -249,7 +249,7 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
                 exit={{ opacity: 0, x: 15 }}
                 className="space-y-4"
               >
-                <h3 className="text-sm font-black text-slate-900 dark:text-white font-sans flex items-center gap-2 mb-4">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white font-sans flex items-center gap-2 mb-4">
                   <span className="w-1.5 h-3 bg-[#0052FF] rounded-full" />
                   {t.step1}
                 </h3>
@@ -257,7 +257,7 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
                 {/* Input Fields */}
                 <div className="space-y-3.5">
                   <div className="text-left">
-                    <label className="text-[10.5px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-1.5">
+                    <label className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-1.5">
                       {t.formLabelName}
                     </label>
                     <input 
@@ -270,7 +270,7 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="text-left relative">
-                      <label className="text-[10.5px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-1.5">
+                      <label className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-1.5">
                         {t.formLabelDob}
                       </label>
                       <div className="relative">
@@ -285,7 +285,7 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
                     </div>
 
                     <div className="text-left">
-                      <label className="text-[10.5px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-1.5">
+                      <label className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-1.5">
                         {t.formLabelNationality}
                       </label>
                       <select 
@@ -301,7 +301,7 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
                   </div>
 
                   <div className="text-left">
-                    <label className="text-[10.5px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-1.5">
+                    <label className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-1.5">
                       {t.formLabelPhone}
                     </label>
                     <div className="relative">
@@ -316,7 +316,7 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
                   </div>
 
                   <div className="text-left">
-                    <label className="text-[10.5px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-1.5">
+                    <label className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-1.5">
                       {t.formLabelAddress}
                     </label>
                     <div className="relative">
@@ -342,7 +342,7 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
                 exit={{ opacity: 0, x: 15 }}
                 className="space-y-4"
               >
-                <h3 className="text-sm font-black text-slate-900 dark:text-white font-sans flex items-center gap-2 mb-2">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white font-sans flex items-center gap-2 mb-2">
                   <span className="w-1.5 h-3 bg-[#0052FF] rounded-full" />
                   {t.step2Title}
                 </h3>
@@ -354,7 +354,7 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
                 <div className="grid grid-cols-2 gap-3 mb-5">
                   <button 
                     onClick={() => setDocType('id')}
-                    className={`p-3.5 rounded-2xl border text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                    className={`p-3.5 rounded-2xl border text-xs font-extrabold flex items-center justify-center gap-2 transition-all cursor-pointer ${
                       docType === 'id' 
                         ? 'bg-brand-cobalt text-white border-brand-cobalt shadow-sm' 
                         : 'bg-slate-50 dark:bg-slate-800/40 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300'
@@ -365,7 +365,7 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
                   </button>
                   <button 
                     onClick={() => setDocType('passport')}
-                    className={`p-3.5 rounded-2xl border text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                    className={`p-3.5 rounded-2xl border text-xs font-extrabold flex items-center justify-center gap-2 transition-all cursor-pointer ${
                       docType === 'passport' 
                         ? 'bg-brand-cobalt text-white border-brand-cobalt shadow-sm' 
                         : 'bg-slate-50 dark:bg-slate-800/40 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300'
@@ -388,14 +388,14 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
                   {isUploading ? (
                     <div className="space-y-3">
                       <div className="w-10 h-10 rounded-full border-2 border-[#0052FF]/20 border-t-[#0052FF] animate-spin mx-auto" />
-                      <p className="text-xs font-black text-slate-600 dark:text-slate-300">{t.uploading}</p>
+                      <p className="text-xs font-extrabold text-slate-600 dark:text-slate-300">{t.uploading}</p>
                     </div>
                   ) : uploadedFileUrl ? (
                     <div className="space-y-3">
                       <div className="w-20 h-28 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-white mx-auto relative shadow-md">
                         <img src={uploadedFileUrl} alt="Preview" className="w-full h-full object-cover" />
                       </div>
-                      <p className="text-xs font-black text-emerald-500 flex items-center justify-center gap-1.5">
+                      <p className="text-xs font-extrabold text-emerald-500 flex items-center justify-center gap-1.5">
                         <Check className="w-4 h-4 stroke-[3]" />
                         <span>{t.uploadSuccess} ({uploadedFile?.name})</span>
                       </p>
@@ -406,7 +406,7 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
                         <Upload className="w-6 h-6" />
                       </div>
                       <div>
-                        <p className="text-xs font-black text-slate-800 dark:text-slate-100 font-sans">{t.uploadTitle}</p>
+                        <p className="text-xs font-extrabold text-slate-800 dark:text-slate-100 font-sans">{t.uploadTitle}</p>
                         <p className="text-[10px] font-bold text-slate-400 mt-1">{t.uploadSubtitle}</p>
                       </div>
                     </div>
@@ -424,7 +424,7 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
                 exit={{ opacity: 0, x: 15 }}
                 className="space-y-4"
               >
-                <h3 className="text-sm font-black text-slate-900 dark:text-white font-sans flex items-center gap-2 mb-2">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white font-sans flex items-center gap-2 mb-2">
                   <span className="w-1.5 h-3 bg-[#0052FF] rounded-full" />
                   {t.step3Title}
                 </h3>
@@ -458,7 +458,7 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
                       {!isCameraActive && (
                         <button 
                           onClick={startCamera}
-                          className="px-3.5 py-1.5 bg-brand-cobalt text-white text-[10px] font-black rounded-lg hover:bg-[#0042D0] cursor-pointer"
+                          className="px-3.5 py-1.5 bg-brand-cobalt text-white text-[10px] font-extrabold rounded-lg hover:bg-[#0042D0] cursor-pointer"
                         >
                           {t.cameraBtn}
                         </button>
@@ -473,9 +473,9 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
                 {/* Scanning & Success States details */}
                 <div className="text-center pt-2">
                   {isScanning ? (
-                    <p className="text-xs font-black text-[#0052FF] dark:text-blue-400 animate-pulse">{t.scanning}</p>
+                    <p className="text-xs font-extrabold text-[#0052FF] dark:text-blue-400 animate-pulse">{t.scanning}</p>
                   ) : scanComplete ? (
-                    <p className="text-xs font-black text-emerald-500 flex items-center justify-center gap-1.5">
+                    <p className="text-xs font-extrabold text-emerald-500 flex items-center justify-center gap-1.5">
                       <Check className="w-4 h-4 stroke-[3]" />
                       <span>{t.scanSuccess}</span>
                     </p>
@@ -483,7 +483,7 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
                     isCameraActive && (
                       <button 
                         onClick={handleScanFace}
-                        className="px-6 py-2.5 bg-brand-cobalt hover:bg-[#0042D0] text-white text-xs font-black rounded-xl cursor-pointer shadow-sm"
+                        className="px-6 py-2.5 bg-brand-cobalt hover:bg-[#0042D0] text-white text-xs font-extrabold rounded-xl cursor-pointer shadow-sm"
                       >
                         Start Scan
                       </button>
@@ -506,7 +506,7 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
                   <ShieldCheck className="w-8 h-8 stroke-[2.5]" />
                 </div>
 
-                <h3 className="text-base font-black text-slate-900 dark:text-white font-sans">
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white font-sans">
                   {t.step4Title}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 font-bold max-w-md mx-auto leading-relaxed">
@@ -523,7 +523,7 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
                 onClick={() => {
                   setActiveStep(prev => (prev - 1) as KycStep);
                 }}
-                className="px-5 py-2.5 bg-slate-50 dark:bg-slate-800/40 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-800 dark:hover:text-slate-100 text-xs font-black rounded-xl transition-all cursor-pointer"
+                className="px-5 py-2.5 bg-slate-50 dark:bg-slate-800/40 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-800 dark:hover:text-slate-100 text-xs font-extrabold rounded-xl transition-all cursor-pointer"
               >
                 {t.back}
               </button>
@@ -534,7 +534,7 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
                 onClick={() => {
                   setActiveStep(prev => (prev + 1) as KycStep);
                 }}
-                className="px-6 py-2.5 bg-brand-cobalt hover:bg-[#0042D0] text-white text-xs font-black rounded-xl transition-all shadow-md shadow-[#0052FF]/10 cursor-pointer flex items-center gap-1"
+                className="px-6 py-2.5 bg-brand-cobalt hover:bg-[#0042D0] text-white text-xs font-extrabold rounded-xl transition-all shadow-md shadow-[#0052FF]/10 cursor-pointer flex items-center gap-1"
               >
                 <span>{t.continue}</span>
                 <ChevronRight className="w-4 h-4" />
@@ -542,7 +542,7 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
             ) : (
               <button 
                 onClick={() => setActiveStep(1)}
-                className="w-full py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-black rounded-xl transition-all cursor-pointer"
+                className="w-full py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-extrabold rounded-xl transition-all cursor-pointer"
               >
                 Reset Verification
               </button>
@@ -554,7 +554,7 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
         <div className="lg:col-span-4 bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800/80 rounded-3xl p-5 sm:p-6 shadow-[0_2px_12px_rgba(0,0,0,0.01)] flex flex-col justify-between text-left">
           
           <div>
-            <h3 className="text-sm font-black text-slate-900 dark:text-white font-sans flex items-center gap-2 mb-5">
+            <h3 className="text-sm font-extrabold text-slate-900 dark:text-white font-sans flex items-center gap-2 mb-5">
               <AlertCircle className="w-4.5 h-4.5 text-brand-cobalt" />
               {t.whyKycTitle}
             </h3>
@@ -567,7 +567,7 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
                   <UserCheck className="w-4.5 h-4.5" />
                 </div>
                 <div className="text-left">
-                  <h4 className="text-xs font-black text-slate-800 dark:text-slate-100 leading-normal">{t.whyKyc1Title}</h4>
+                  <h4 className="text-xs font-extrabold text-slate-800 dark:text-slate-100 leading-normal">{t.whyKyc1Title}</h4>
                   <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 leading-normal mt-0.5">{t.whyKyc1Desc}</p>
                 </div>
               </div>
@@ -578,7 +578,7 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
                   <TrendingUp className="w-4.5 h-4.5" />
                 </div>
                 <div className="text-left">
-                  <h4 className="text-xs font-black text-slate-800 dark:text-slate-100 leading-normal">{t.whyKyc2Title}</h4>
+                  <h4 className="text-xs font-extrabold text-slate-800 dark:text-slate-100 leading-normal">{t.whyKyc2Title}</h4>
                   <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 leading-normal mt-0.5">{t.whyKyc2Desc}</p>
                 </div>
               </div>
@@ -589,7 +589,7 @@ export default function KycVerificationView({ lang = 'VN', isEmbedded = false }:
                   <ShieldCheck className="w-4.5 h-4.5" />
                 </div>
                 <div className="text-left">
-                  <h4 className="text-xs font-black text-slate-800 dark:text-slate-100 leading-normal">{t.whyKyc3Title}</h4>
+                  <h4 className="text-xs font-extrabold text-slate-800 dark:text-slate-100 leading-normal">{t.whyKyc3Title}</h4>
                   <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 leading-normal mt-0.5">{t.whyKyc3Desc}</p>
                 </div>
               </div>

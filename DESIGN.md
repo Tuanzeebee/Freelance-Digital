@@ -1,7 +1,7 @@
-# DESIGN.md — FDASmart Mobile Mockup
+# DESIGN.md — Prova Mobile Mockup
 
 ## Mục tiêu hình ảnh
-Tạo **một ảnh mockup tỷ lệ 1:1** cho ứng dụng **FDASmart** — nền tảng Freelance Digital Assets phi tập trung dùng **AI Matching, Smart Contract Escrow và NFT Ownership**. Ảnh chỉ hiển thị **4 màn hình mobile đặt cạnh nhau**, không thêm caption, không thêm khung trình bày, không thêm text ngoài UI.
+Tạo **một ảnh mockup tỷ lệ 1:1** cho ứng dụng **Prova** — nền tảng Freelance Digital Assets phi tập trung dùng **AI Matching, Smart Contract Escrow và NFT Ownership**. Ảnh chỉ hiển thị **4 màn hình mobile đặt cạnh nhau**, không thêm caption, không thêm khung trình bày, không thêm text ngoài UI.
 
 ## Canvas
 - Tỷ lệ: **1:1**
@@ -11,7 +11,7 @@ Tạo **một ảnh mockup tỷ lệ 1:1** cho ứng dụng **FDASmart** — n�
 - Không dùng ảnh chụp thật; dùng illustration 3D/isometric, icon vector, card UI
 
 ## Brand
-- Tên app: **FDASmart**
+- Tên app: **Prova**
 - Lĩnh vực: Freelance Digital Assets, Web3, AI, Smart Contract, NFT Ownership
 - Cảm giác thương hiệu: hiện đại chuẩn châu Á, công nghệ cao, tin cậy, cao cấp, tối giản
 - Logo: biểu tượng hình khối chữ F dạng 3D gradient xanh tím
@@ -47,8 +47,8 @@ Tạo **một ảnh mockup tỷ lệ 1:1** cho ứng dụng **FDASmart** — n�
 
 ### Screen 1 — Welcome / Onboarding
 - Nền dark navy gradient
-- Logo FDASmart lớn ở phía trên
-- Text chính: **FDASmart**
+- Logo Prova lớn ở phía trên
+- Text chính: **Prova**
 - Subtitle: **Freelance Digital Assets Smart & Secure**
 - Mô tả ngắn: **Nền tảng freelance phi tập trung ứng dụng AI, Smart Contract và NFT để bảo vệ giá trị tài sản số.**
 - Illustration trung tâm: NFT card phát sáng trên pedestal 3D, xung quanh có shield, code icon, cube blockchain
@@ -57,7 +57,7 @@ Tạo **một ảnh mockup tỷ lệ 1:1** cho ứng dụng **FDASmart** — n�
 - Link phụ: **Đăng nhập**
 
 ### Screen 2 — Home Dashboard
-- Header: hamburger icon, logo FDASmart, notification bell
+- Header: hamburger icon, logo Prova, notification bell
 - Hero card dark gradient:
   - Text: **AI kết nối đúng người**
   - Text: **Smart Contract bảo vệ**

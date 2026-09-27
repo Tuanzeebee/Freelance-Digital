@@ -1,4 +1,4 @@
-"""Sinh 2.000 record synthetic theo schema FDASmart (§3.2) — CHỈ demo/smoke-test.
+"""Sinh 2.000 record synthetic theo schema Prova (§3.2) — CHỈ demo/smoke-test.
 
 ⚠️ CẤM dùng trong bảng metric chính (§0.3): giá sinh từ công thức bên dưới nên model
 học lại được nó — R² cao trên synthetic là đánh giá vòng tròn, vô nghĩa.
@@ -19,7 +19,10 @@ import numpy as np
 import pandas as pd
 
 from app.pricing import config
-from app.pricing.src.features.build_features import TECH_KEYWORDS, keyword_complexity_score
+from app.pricing.src.features.build_features import (
+    TECH_KEYWORDS,
+    keyword_complexity_score,
+)
 
 N_RECORDS = 2_000
 
@@ -30,7 +33,7 @@ BASE_PRICE_VND = {
     "MODEL_3D": 1_800_000,
 }
 
-_FILLER = "asset chất lượng cao giao ngay hỗ trợ chỉnh sửa bàn giao đầy đủ".split()
+_FILLER = ["asset", "chất", "lượng", "cao", "giao", "ngay", "hỗ", "trợ", "chỉnh", "sửa", "bàn", "giao", "đầy", "đủ"]
 
 
 def _fake_description(rng: np.random.Generator, asset_type: str) -> str:

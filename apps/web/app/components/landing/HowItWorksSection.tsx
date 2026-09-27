@@ -59,7 +59,7 @@ export default function HowItWorksSection({ lang }: HowItWorksSectionProps) {
           <span className="text-xs font-bold text-[#0052FF] uppercase tracking-wider">
             {lang === 'EN' ? 'Operational Flow' : 'Cách hoạt động'}
           </span>
-          <h2 className="text-2xl sm:text-3xl font-black text-text-primary tracking-tight mt-2 max-w-lg font-heading">
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight mt-2 max-w-lg font-heading">
             {lang === 'EN' ? 'Trade digital products, completed in 4 steps' : 'Giao dịch tài sản số, hoàn chỉnh trong 4 bước'}
           </h2>
         </motion.div>
@@ -78,7 +78,7 @@ export default function HowItWorksSection({ lang }: HowItWorksSectionProps) {
                 <div className="w-10 h-10 rounded-xl bg-[#0052FF]/10 flex items-center justify-center text-[#0052FF]">
                   {step.icon}
                 </div>
-                <span className="text-3xl font-black text-border-primary font-mono select-none">{step.num}</span>
+                <span className="text-3xl font-bold text-border-primary font-mono select-none">{step.num}</span>
               </div>
               <h3 className="text-sm font-bold text-text-primary mb-2">{step.title}</h3>
               <p className="text-xs text-text-muted leading-relaxed">{step.desc}</p>

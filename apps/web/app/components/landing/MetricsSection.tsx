@@ -58,7 +58,7 @@ export default function MetricsSection({ lang }: MetricsSectionProps) {
           <span className="text-xs font-bold text-[#0052FF] uppercase tracking-wider">
             {lang === 'EN' ? 'Infrastructure & High-speed Performance' : 'Hạ tầng & Hiệu suất'}
           </span>
-          <h2 className="text-2xl sm:text-3xl font-black text-text-primary tracking-tight mt-2 font-heading">
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight mt-2 font-heading">
             {lang === 'EN' 
               ? 'Trusted completely by elite remote squads and global agencies' 
               : 'Được tin cậy bởi hàng nghìn freelancer và doanh nghiệp công nghệ'}
@@ -68,7 +68,7 @@ export default function MetricsSection({ lang }: MetricsSectionProps) {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 md:gap-12">
           {metrics.map(([val, label]) => (
             <motion.div key={label} variants={fadeUp} className="flex flex-col border-l-2 border-[#0052FF] pl-5">
-              <span className="text-3xl sm:text-4xl font-extrabold tracking-tight text-text-primary font-mono">{val}</span>
+              <span className="text-3xl sm:text-4xl font-bold tracking-tight text-text-primary font-mono">{val}</span>
               <span className="text-xs sm:text-sm font-semibold text-text-muted mt-2 uppercase tracking-wide">{label}</span>
             </motion.div>
           ))}

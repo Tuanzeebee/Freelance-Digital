@@ -256,7 +256,7 @@ export default function StakeOverviewView({
       {/* ----------------- HEADER ----------------- */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-black font-heading text-slate-900 dark:text-white tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold font-heading text-slate-900 dark:text-white tracking-tight">
             Stake Overview
           </h1>
           <p className="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 mt-1">
@@ -267,7 +267,7 @@ export default function StakeOverviewView({
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 border border-blue-200 dark:border-blue-800 font-mono">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 border border-blue-200 dark:border-blue-800 font-mono">
             <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
             APY Pool: 8.7% - 14.0%
           </span>
@@ -283,7 +283,7 @@ export default function StakeOverviewView({
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
               {isVN ? 'Tổng stake đang lock' : 'Total locked stake'}
             </span>
-            <h3 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono mt-2 tracking-tight">
+            <h3 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white font-mono mt-2 tracking-tight">
               {totalLockedEth.toFixed(2)} ETH
             </h3>
             <p className="text-xs font-bold text-slate-400 dark:text-slate-500 mt-1 font-mono">
@@ -301,7 +301,7 @@ export default function StakeOverviewView({
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
               {isVN ? 'Đang hoạt động' : 'Active staking'}
             </span>
-            <h3 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono mt-2 tracking-tight">
+            <h3 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white font-mono mt-2 tracking-tight">
               {activeAssetsCount} assets
             </h3>
             <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1">
@@ -320,7 +320,7 @@ export default function StakeOverviewView({
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
               {isVN ? 'Đã hoàn tất' : 'Completed stakes'}
             </span>
-            <h3 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono mt-2 tracking-tight">
+            <h3 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white font-mono mt-2 tracking-tight">
               {completedAssetsCount} assets
             </h3>
             <p className="text-xs font-bold text-slate-400 dark:text-slate-500 mt-1">
@@ -342,7 +342,7 @@ export default function StakeOverviewView({
           <div>
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white">
+                <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-900 dark:text-white">
                   {isVN ? 'Chi tiết theo từng asset' : 'Per-Asset Breakdown'}
                 </h2>
                 <p className="text-xs font-semibold text-slate-400 mt-0.5">
@@ -355,7 +355,7 @@ export default function StakeOverviewView({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-100 dark:border-slate-800 text-[11px] font-black uppercase tracking-wider text-slate-400">
+                  <tr className="border-b border-slate-100 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
                     <th className="py-3 px-3">{isVN ? 'Asset' : 'Asset'}</th>
                     <th className="py-3 px-3">{isVN ? 'Loại' : 'Type'}</th>
                     <th className="py-3 px-3">{isVN ? 'Stake amount' : 'Stake amount'}</th>
@@ -407,12 +407,12 @@ export default function StakeOverviewView({
                         {/* Trạng thái */}
                         <td className="py-3.5 px-3 whitespace-nowrap">
                           {asset.status === 'locked' ? (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                               {isVN ? asset.statusTextVN : asset.statusTextEN}
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 border border-blue-200 dark:border-blue-800">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 border border-blue-200 dark:border-blue-800">
                               <Check className="w-3 h-3 text-blue-500" />
                               {isVN ? asset.statusTextVN : asset.statusTextEN}
                             </span>
@@ -426,7 +426,7 @@ export default function StakeOverviewView({
                               setSelectedAssetForUnstake(asset);
                               setUnstakeAmount(asset.stakeAmount.toString());
                             }}
-                            className="px-3 py-1.5 rounded-xl border border-blue-600 dark:border-blue-500 text-blue-600 dark:text-blue-400 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-500 dark:hover:text-white text-xs font-black transition-all cursor-pointer shadow-xs active:scale-95"
+                            className="px-3 py-1.5 rounded-xl border border-blue-600 dark:border-blue-500 text-blue-600 dark:text-blue-400 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-500 dark:hover:text-white text-xs font-extrabold transition-all cursor-pointer shadow-xs active:scale-95"
                           >
                             {isVN ? 'Rút stake' : 'Unstake'}
                           </button>
@@ -451,7 +451,7 @@ export default function StakeOverviewView({
         {/* Right 1/3: Lịch sử stake */}
         <div className="bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-6 shadow-xs flex flex-col justify-between">
           <div>
-            <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white mb-1">
+            <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-900 dark:text-white mb-1">
               {isVN ? 'Lịch sử stake' : 'Staking History'}
             </h2>
             <p className="text-xs font-semibold text-slate-400 mb-5">
@@ -482,7 +482,7 @@ export default function StakeOverviewView({
                     </div>
 
                     <div className="text-right">
-                      <span className={`font-mono font-black text-xs ${item.textColor}`}>
+                      <span className={`font-mono font-bold text-xs ${item.textColor}`}>
                         {item.amount}
                       </span>
                     </div>
@@ -495,7 +495,7 @@ export default function StakeOverviewView({
           <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 text-center">
             <button
               onClick={onNavigateToWallet}
-              className="w-full py-2.5 bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-black rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2"
+              className="w-full py-2.5 bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-extrabold rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2"
             >
               <Coins className="w-3.5 h-3.5 text-amber-500" />
               <span>{isVN ? 'Quản lý Ví Staking' : 'Manage Staking Wallet'}</span>
@@ -527,7 +527,7 @@ export default function StakeOverviewView({
                   <RotateCcw className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-slate-900 dark:text-white font-heading">
+                  <h3 className="text-base font-extrabold text-slate-900 dark:text-white font-heading">
                     {isVN ? 'Rút Stake về Ví Web3' : 'Unstake to Web3 Wallet'}
                   </h3>
                   <p className="text-xs font-semibold text-slate-400">{selectedAssetForUnstake.name}</p>
@@ -567,7 +567,7 @@ export default function StakeOverviewView({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                    <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                       {isVN ? 'Số lượng rút (ETH)' : 'Unstake Amount (ETH)'}
                     </label>
                     <div className="relative">
@@ -583,7 +583,7 @@ export default function StakeOverviewView({
                       <button
                         type="button"
                         onClick={() => setUnstakeAmount(selectedAssetForUnstake.stakeAmount.toString())}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 px-2.5 py-1 text-[10px] font-black uppercase rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400 cursor-pointer"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 px-2.5 py-1 text-[10px] font-extrabold uppercase rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400 cursor-pointer"
                       >
                         MAX
                       </button>
@@ -603,7 +603,7 @@ export default function StakeOverviewView({
                     <button
                       type="button"
                       onClick={() => setSelectedAssetForUnstake(null)}
-                      className="flex-1 py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-black rounded-xl hover:bg-slate-200 transition-colors cursor-pointer"
+                      className="flex-1 py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-extrabold rounded-xl hover:bg-slate-200 transition-colors cursor-pointer"
                     >
                       {isVN ? 'Hủy' : 'Cancel'}
                     </button>
@@ -611,7 +611,7 @@ export default function StakeOverviewView({
                       type="button"
                       disabled={isUnstakingInProgress || !unstakeAmount || parseFloat(unstakeAmount) <= 0}
                       onClick={handleConfirmUnstake}
-                      className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-black rounded-xl shadow-md shadow-blue-500/10 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-extrabold rounded-xl shadow-md shadow-blue-500/10 transition-all flex items-center justify-center gap-2 cursor-pointer"
                     >
                       {isUnstakingInProgress ? (
                         <>

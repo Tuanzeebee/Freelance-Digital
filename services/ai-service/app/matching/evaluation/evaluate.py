@@ -11,7 +11,7 @@ phase produces. Expected columns:
 (one row per query-freelancer judgment; queries repeat across rows).
 
 When Vietnamese queries exist, run both paths (BM25 pure vs BM25-translated) to
-re-verify the Notion conclusion on FDASmart's own data — the original benchmark
+re-verify the Notion conclusion on Prova's own data — the original benchmark
 used generic Upwork data.
 """
 

@@ -3,21 +3,23 @@ package usecase
 import (
 	"context"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"testing"
 
 	"github.com/google/uuid"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/entity"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/queue"
 )
 
-func TestStatusForVerdict_MapsFullPolicyTable(t *testing.T) {
+func TestStatusForVerdict_MapsAllSevenPolicyVerdicts(t *testing.T) {
 	cases := map[string]string{
 		"PASS":             entity.StatusPassed,
 		"REGISTER_FLAGGED": entity.StatusPassed,
 		"PENDING_REVIEW":   entity.StatusHold,
 		"NEW_VERSION":      entity.StatusHold,
 		"REJECT":           entity.StatusRejected,
+		"SELF_DUPLICATE":   entity.StatusRejected,
 		"ERROR":            entity.StatusFailed,
 		"GARBAGE":          "",
 		"":                 "",
@@ -29,84 +31,123 @@ func TestStatusForVerdict_MapsFullPolicyTable(t *testing.T) {
 	}
 }
 
-func statusFixture(t *testing.T) (*StatusUsecase, *fakeAssetRepo, *entity.Asset) {
+func statusFixture(t *testing.T, status string) (*StatusUsecase, *fakeAssetRepo, uuid.UUID) {
 	t.Helper()
 	repo := newFakeAssetRepo()
-	asset := &entity.Asset{ID: uuid.New(), OwnerID: uuid.New(), ContentHash: "h", Status: entity.StatusPending}
-	repo.byHash["h"] = asset
-	return NewStatusUsecase(repo), repo, asset
+	id := uuid.New()
+	repo.byID[id] = &entity.Asset{ID: id, OwnerID: uuid.New(), ContentHash: "h", Status: status}
+	return NewStatusUsecase(repo), repo, id
 }
 
-func TestApplyDetection_HoldVerdict_UpdatesStatusAndKeepsReport(t *testing.T) {
-	uc, repo, asset := statusFixture(t)
-	payload, _ := json.Marshal(map[string]any{
-		"asset_id": asset.ID.String(),
-		"verdict":  "PENDING_REVIEW",
-		"level":    "very_high",
+func event(t *testing.T, fields map[string]any) []byte {
+	t.Helper()
+	b, err := json.Marshal(fields)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func TestApplyDetection_HoldVerdict_MovesToHoldAndKeepsReport(t *testing.T) {
+	uc, repo, id := statusFixture(t, entity.StatusDetecting)
+	payload := event(t, map[string]any{
+		"asset_id": id.String(), "verdict": "PENDING_REVIEW", "level": "very_high",
 		"evidence": []map[string]any{{"path": "a.py"}},
 	})
 
 	if err := uc.ApplyDetection(context.Background(), payload); err != nil {
 		t.Fatalf("unexpected err: %v", err)
 	}
-	if asset.Status != entity.StatusHold {
-		t.Fatalf("expected HOLD; got %s", asset.Status)
+	a := repo.byID[id]
+	if a.Status != entity.StatusHold || a.DetectionVerdict != "PENDING_REVIEW" || a.DetectionLevel != "very_high" {
+		t.Fatalf("detection not recorded: %+v", a)
 	}
-	if repo.lastDetection.Verdict != "PENDING_REVIEW" || repo.lastDetection.Level != "very_high" {
-		t.Fatalf("detection fields not recorded: %+v", repo.lastDetection)
-	}
-	if string(repo.lastDetection.Report) != string(payload) {
+	if string(a.DetectionReport) != string(payload) {
 		t.Fatal("full payload must be kept as the detection report")
+	}
+	h := repo.history[len(repo.history)-1]
+	if h.From != entity.StatusDetecting || h.To != entity.StatusHold || h.Cause != "ai" {
+		t.Fatalf("history row wrong: %+v", h)
 	}
 }
 
-func TestApplyDetection_RejectsUnknownVerdictAndBadPayload(t *testing.T) {
-	uc, repo, asset := statusFixture(t)
+func TestApplyDetection_DuplicateEvent_IsPermanentNoOp(t *testing.T) {
+	uc, repo, id := statusFixture(t, entity.StatusDetecting)
+	payload := event(t, map[string]any{"asset_id": id.String(), "verdict": "PASS"})
 
-	payload, _ := json.Marshal(map[string]any{"asset_id": asset.ID.String(), "verdict": "WAT"})
-	if err := uc.ApplyDetection(context.Background(), payload); err == nil {
-		t.Fatal("unknown verdict must error")
+	if err := uc.ApplyDetection(context.Background(), payload); err != nil {
+		t.Fatalf("first delivery: %v", err)
 	}
-	if err := uc.ApplyDetection(context.Background(), []byte("not json")); err == nil {
-		t.Fatal("malformed payload must error")
+	err := uc.ApplyDetection(context.Background(), payload)
+	if !errors.Is(err, queue.ErrPermanent) || !errors.Is(err, ErrInvalidTransition) {
+		t.Fatalf("redelivery must be a permanent invalid transition; got %v", err)
 	}
-	payload, _ = json.Marshal(map[string]any{"asset_id": "not-a-uuid", "verdict": "PASS"})
-	if err := uc.ApplyDetection(context.Background(), payload); err == nil {
-		t.Fatal("bad asset_id must error")
+	if repo.status(id) != entity.StatusPassed || len(repo.history) != 1 {
+		t.Fatalf("state must not change twice: %s, %d history rows", repo.status(id), len(repo.history))
 	}
-	if repo.lastDetection != nil || asset.Status != entity.StatusPending {
+}
+
+func TestApplyDetection_BadEvents_ArePermanentAndTouchNothing(t *testing.T) {
+	uc, repo, id := statusFixture(t, entity.StatusDetecting)
+	bad := [][]byte{
+		event(t, map[string]any{"asset_id": id.String(), "verdict": "WAT"}),
+		[]byte("not json"),
+		event(t, map[string]any{"asset_id": "not-a-uuid", "verdict": "PASS"}),
+		event(t, map[string]any{"asset_id": uuid.NewString(), "verdict": "PASS"}), // unknown asset
+	}
+	for i, payload := range bad {
+		if err := uc.ApplyDetection(context.Background(), payload); !errors.Is(err, queue.ErrPermanent) {
+			t.Errorf("case %d: want permanent error, got %v", i, err)
+		}
+	}
+	if repo.status(id) != entity.StatusDetecting || len(repo.history) != 0 {
 		t.Fatal("state must be untouched on rejected events")
 	}
 }
 
-func TestApplyRegistry_SuccessAndFailure(t *testing.T) {
-	uc, repo, asset := statusFixture(t)
-
-	ok, _ := json.Marshal(map[string]any{
-		"asset_id": asset.ID.String(), "tx_hash": "0xabc", "onchain_asset_id": "0xdef",
-	})
-	if err := uc.ApplyRegistry(context.Background(), ok); err != nil {
-		t.Fatalf("unexpected err: %v", err)
+func TestApplyDetection_FromWrongState_Rejected(t *testing.T) {
+	uc, repo, id := statusFixture(t, entity.StatusRegistered)
+	err := uc.ApplyDetection(context.Background(), event(t, map[string]any{"asset_id": id.String(), "verdict": "REJECT"}))
+	if !errors.Is(err, ErrInvalidTransition) {
+		t.Fatalf("REGISTERED must not be reopened by a late detection; got %v", err)
 	}
-	if asset.Status != entity.StatusRegistered || repo.lastRegistry.TxHash != "0xabc" {
-		t.Fatalf("expected REGISTERED with tx: %s %+v", asset.Status, repo.lastRegistry)
-	}
-
-	failed, _ := json.Marshal(map[string]any{
-		"asset_id": asset.ID.String(), "tx_hash": "0xdead", "error": "tx reverted",
-	})
-	if err := uc.ApplyRegistry(context.Background(), failed); err != nil {
-		t.Fatalf("unexpected err: %v", err)
-	}
-	if asset.Status != entity.StatusFailed {
-		t.Fatalf("chain error must map to FAILED; got %s", asset.Status)
+	if repo.status(id) != entity.StatusRegistered {
+		t.Fatal("status changed")
 	}
 }
 
-func TestApplyDetection_UnknownAsset_Errors(t *testing.T) {
-	uc, _, _ := statusFixture(t)
-	payload := fmt.Appendf(nil, `{"asset_id":%q,"verdict":"PASS"}`, uuid.NewString())
-	if err := uc.ApplyDetection(context.Background(), payload); err == nil {
-		t.Fatal("unknown asset must error")
+func TestApplyRegistry_FromRegistering_Registers(t *testing.T) {
+	uc, repo, id := statusFixture(t, entity.StatusRegistering)
+	ok := event(t, map[string]any{"asset_id": id.String(), "tx_hash": "0xabc", "onchain_asset_id": "0xdef"})
+
+	if err := uc.ApplyRegistry(context.Background(), ok); err != nil {
+		t.Fatalf("unexpected err: %v", err)
+	}
+	a := repo.byID[id]
+	if a.Status != entity.StatusRegistered || a.TxHash != "0xabc" || a.OnchainAssetID != "0xdef" {
+		t.Fatalf("expected REGISTERED with tx: %+v", a)
+	}
+}
+
+func TestApplyRegistry_ConfirmationWithoutSubmittedTx_Dropped(t *testing.T) {
+	// Only a seller-reported, verified tx (REGISTERING) may register: a stray
+	// confirmation for a PASSED asset is permanent no-op.
+	uc, repo, id := statusFixture(t, entity.StatusPassed)
+	err := uc.ApplyRegistry(context.Background(), event(t, map[string]any{"asset_id": id.String(), "tx_hash": "0x1"}))
+	if !errors.Is(err, queue.ErrPermanent) || repo.status(id) != entity.StatusPassed {
+		t.Fatalf("want permanent drop and PASSED, got %v %s", err, repo.status(id))
+	}
+}
+
+func TestApplyRegistry_ChainError_ReturnsToPassedWithReason(t *testing.T) {
+	uc, repo, id := statusFixture(t, entity.StatusRegistering)
+	failed := event(t, map[string]any{"asset_id": id.String(), "error": "tx reverted"})
+
+	if err := uc.ApplyRegistry(context.Background(), failed); err != nil {
+		t.Fatalf("unexpected err: %v", err)
+	}
+	a := repo.byID[id]
+	if a.Status != entity.StatusPassed || a.StatusReason == "" {
+		t.Fatalf("chain error must return to PASSED with a reason: %+v", a)
 	}
 }

@@ -1,7 +1,7 @@
 """Feature engineering — 2 chế độ schema (§4) + LOO encoder không rò rỉ (§0.2).
 
 - `bootstrap_mode`: feature tồn tại trong data thật → train ngay trên proxy Fiverr/Upwork.
-- `marketplace_mode`: + `file_size_kb`, `keyword_complexity_score` (chỉ FDASmart/synthetic;
+- `marketplace_mode`: + `file_size_kb`, `keyword_complexity_score` (chỉ Prova/synthetic;
   v2 chuẩn bị khung, CHƯA train bằng data thật).
 
 Mọi thống kê (median imputation, OHE vocab, similar-price) fit CHỈ trên train qua
@@ -170,7 +170,7 @@ def build_feature_pipeline(
     → TruncatedSVD 64 chiều — text là tín hiệu duy nhất phân biệt giá TRONG một category.
     `include_subcategory=True` (U3 v3, verdict KEEP duy nhất của FUA E0.5): OHE
     subcategory — nguồn thiếu (chỉ fiverr_offers có) → "__na__", không crash.
-    Serve: FDASmart truyền description làm title; thiếu text → vector 0 (không crash).
+    Serve: Prova truyền description làm title; thiếu text → vector 0 (không crash).
     """
     if mode not in ("bootstrap", "marketplace"):
         raise ValueError(f"mode không hợp lệ: {mode}")

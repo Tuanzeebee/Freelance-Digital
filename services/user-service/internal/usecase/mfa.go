@@ -38,7 +38,7 @@ const (
 	mfaTokenTTL       = 5 * time.Minute // spec §4: mfa_token TTL 5p
 	mfaMaxAttempts    = 5               // spec §7: 5 / 15p per account → lock 15p
 	mfaAttemptsWindow = 15 * time.Minute
-	totpIssuer        = "FDASmart"
+	totpIssuer        = "Prova"
 	totpPeriod        = 30
 	recoveryCodeCount = 10
 	recoveryCodeLen   = 10 // 10 chars base32 (§6.5)

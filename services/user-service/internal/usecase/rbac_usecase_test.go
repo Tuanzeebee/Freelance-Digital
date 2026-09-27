@@ -147,6 +147,7 @@ func newFakeRBACRepo() *fakeRBACRepo {
 			{ID: 1, Code: "FREELANCER", Name: "Freelancer"},
 			{ID: 2, Code: "ADMIN", Name: "Admin"},
 			{ID: 3, Code: "CLIENT", Name: "Client"},
+			{ID: 4, Code: "BOTH", Name: "Freelancer+Client"},
 		},
 		permissions: []entity.Permission{
 			{ID: 1, Code: "ASSET_CREATE_OWN", Scope: entity.ScopeOwn, FunctionID: 1},
@@ -257,6 +258,15 @@ func (f *fakeRBACRepo) RevokeRole(_ context.Context, accountID uuid.UUID, roleID
 		}
 	}
 	return nil
+}
+
+func (f *fakeRBACRepo) ReplaceRole(ctx context.Context, accountID uuid.UUID, roleID int, revoke []int, by *uuid.UUID) error {
+	for _, id := range revoke {
+		if id != roleID {
+			_ = f.RevokeRole(ctx, accountID, id)
+		}
+	}
+	return f.AssignRole(ctx, accountID, roleID, by)
 }
 
 // ---- Tests ----
@@ -449,5 +459,45 @@ func TestAccountPermissions_DedupesAcrossRoles(t *testing.T) {
 	}
 	if seen["ASSET_VIEW_ALL"] != 1 {
 		t.Fatalf("want 1 occurrence of ASSET_VIEW_ALL; got %d (perms=%v)", seen["ASSET_VIEW_ALL"], perms)
+	}
+}
+
+func TestSelectPersona_SwitchesPersona_KeepsPrivilegedRoles(t *testing.T) {
+	uc, accts, rbac := newRBACFixture(t)
+	id := uuid.New()
+	accts.accounts[id] = &entity.Account{ID: id, Username: "carol", IsActive: true}
+	rbac.accountRoles[id] = []string{"CLIENT", "ADMIN"}
+
+	if err := uc.SelectPersona(context.Background(), id, " both "); err != nil {
+		t.Fatalf("SelectPersona: %v", err)
+	}
+	got := map[string]bool{}
+	for _, c := range rbac.accountRoles[id] {
+		got[c] = true
+	}
+	if !got["BOTH"] || got["CLIENT"] || !got["ADMIN"] || len(got) != 2 {
+		t.Fatalf("want BOTH+ADMIN (CLIENT revoked), got %v", rbac.accountRoles[id])
+	}
+}
+
+func TestSelectPersona_PrivilegedOrUnknownRole_Rejected(t *testing.T) {
+	uc, accts, rbac := newRBACFixture(t)
+	id := uuid.New()
+	accts.accounts[id] = &entity.Account{ID: id, Username: "mallory", IsActive: true}
+	rbac.accountRoles[id] = []string{"CLIENT"}
+	for _, code := range []string{"ADMIN", "MODERATOR", "", "client; DROP"} {
+		if err := uc.SelectPersona(context.Background(), id, code); !errors.Is(err, ErrRoleNotSelectable) {
+			t.Fatalf("%q: want ErrRoleNotSelectable, got %v", code, err)
+		}
+	}
+	if len(rbac.accountRoles[id]) != 1 || rbac.accountRoles[id][0] != "CLIENT" {
+		t.Fatalf("roles must be unchanged, got %v", rbac.accountRoles[id])
+	}
+}
+
+func TestSelectPersona_UnknownAccount_NotFound(t *testing.T) {
+	uc, _, _ := newRBACFixture(t)
+	if err := uc.SelectPersona(context.Background(), uuid.New(), "FREELANCER"); !errors.Is(err, ErrAccountNotFound) {
+		t.Fatalf("want ErrAccountNotFound, got %v", err)
 	}
 }

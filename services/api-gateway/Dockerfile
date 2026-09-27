@@ -3,10 +3,13 @@
 FROM golang:1.26-alpine AS builder
 WORKDIR /src
 COPY packages/go-auth/ packages/go-auth/
-COPY services/api-gateway/ services/api-gateway/
+# go.mod/go.sum first so a code-only change reuses the module download layer.
+COPY services/api-gateway/go.mod services/api-gateway/go.sum services/api-gateway/
 WORKDIR /src/services/api-gateway
-RUN go mod download
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/app ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+COPY services/api-gateway/ ./
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/app ./
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=builder /out/app /app

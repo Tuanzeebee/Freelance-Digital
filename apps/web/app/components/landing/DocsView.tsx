@@ -913,7 +913,7 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
             >
               <LogoSVG className="w-8 h-8 group-hover:scale-105 transition-transform duration-300 drop-shadow-sm" />
               <div className="flex items-center gap-2">
-                <span className="text-xl sm:text-2xl font-black bg-gradient-to-r from-text-primary via-brand-cobalt to-[#0042D0] bg-clip-text text-transparent tracking-tight font-heading">
+                <span className="text-xl sm:text-2xl font-extrabold bg-gradient-to-r from-text-primary via-brand-cobalt to-[#0042D0] bg-clip-text text-transparent tracking-tight font-heading">
                   Prova
                 </span>
                 <span className="text-[11px] font-bold bg-brand-cobalt/10 text-brand-cobalt border border-brand-cobalt/25 px-2 py-0.5 rounded-md font-mono tracking-wider">
@@ -974,7 +974,7 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
                   transition={{ duration: 0.16, ease: 'easeOut' }}
                   className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-[#121824] border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.35)] overflow-hidden z-50 p-2"
                 >
-                  <div className="px-3 py-1.5 flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-text-muted border-b border-border-primary/50 pb-2 mb-1">
+                  <div className="px-3 py-1.5 flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-text-muted border-b border-border-primary/50 pb-2 mb-1">
                     <span>
                       {searchQuery.trim()
                         ? (lang === 'VN' ? `Kết quả tìm kiếm (${filteredArticles.length})` : `Search Results (${filteredArticles.length})`)
@@ -1220,7 +1220,7 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
               transition={{ duration: 0.16, ease: 'easeOut' }}
               className="mt-2 bg-white dark:bg-[#121824] border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.35)] overflow-hidden p-2 relative z-50"
             >
-              <div className="px-3 py-1.5 flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-text-muted border-b border-border-primary/50 pb-2 mb-1">
+              <div className="px-3 py-1.5 flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-text-muted border-b border-border-primary/50 pb-2 mb-1">
                 <span>
                   {searchQuery.trim()
                     ? (lang === 'VN' ? `Kết quả tìm kiếm (${filteredArticles.length})` : `Search Results (${filteredArticles.length})`)
@@ -1288,7 +1288,7 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
             
             {/* Sidebar Title */}
             <div>
-              <span className="text-[10px] uppercase font-black tracking-widest text-text-muted/70 block mb-2">Navigation Tree</span>
+              <span className="text-[10px] uppercase font-extrabold tracking-widest text-text-muted/70 block mb-2">Navigation Tree</span>
               <div className="h-px bg-border-primary/50 w-full" />
             </div>
 
@@ -1336,7 +1336,7 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
                                 }}
                                 className={`w-full text-left py-2 px-3 text-xs rounded-lg transition-all cursor-pointer flex items-center justify-between ${
                                   isCurrent 
-                                    ? 'bg-brand-cobalt/10 text-brand-cobalt font-black' 
+                                    ? 'bg-brand-cobalt/10 text-brand-cobalt font-extrabold' 
                                     : 'text-text-muted hover:text-text-primary'
                                 }`}
                               >
@@ -1373,7 +1373,7 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
                   <div className="flex justify-between items-center mb-6 pb-4 border-b border-border-primary/60">
                     <div className="flex items-center gap-2.5">
                       <LogoSVG className="w-6 h-6" />
-                      <span className="text-sm font-black text-text-primary tracking-tight">Prova <span className="text-[10px] text-brand-cobalt bg-brand-cobalt/10 px-1.5 py-0.5 rounded border border-brand-cobalt/20 font-mono">DOCS</span></span>
+                      <span className="text-sm font-bold text-text-primary tracking-tight">Prova <span className="text-[10px] text-brand-cobalt bg-brand-cobalt/10 px-1.5 py-0.5 rounded border border-brand-cobalt/20 font-mono">DOCS</span></span>
                     </div>
                     <button 
                       onClick={() => setMobileSidebarOpen(false)} 
@@ -1451,7 +1451,7 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
               </span>
               <button 
                 onClick={() => setSearchQuery('')}
-                className="text-[10px] font-black underline hover:text-brand-cobalt cursor-pointer"
+                className="text-[10px] font-extrabold underline hover:text-brand-cobalt cursor-pointer"
               >
                 Clear Search
               </button>
@@ -1462,7 +1462,7 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
           <div className="prose dark:prose-invert max-w-none">
             
             {/* Card Category Header */}
-            <div className="flex items-center gap-2 text-brand-cobalt dark:text-blue-400 text-xs font-black tracking-widest uppercase mb-3.5 select-none">
+            <div className="flex items-center gap-2 text-brand-cobalt dark:text-blue-400 text-xs font-extrabold tracking-widest uppercase mb-3.5 select-none">
               <BookOpen className="w-4 h-4" />
               <span>
                 {lang === 'VN' 
@@ -1472,7 +1472,7 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
             </div>
 
             {/* Main title */}
-            <h1 className="text-2xl sm:text-3xl font-black text-text-primary tracking-tight mb-3" style={{ fontFamily: 'var(--font-heading)' }}>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight mb-3" style={{ fontFamily: 'var(--font-heading)' }}>
               {lang === 'VN' ? activeArticle.titleVN : activeArticle.titleEN}
             </h1>
 
@@ -1595,7 +1595,7 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
         {/* ── RIGHT SIDEBAR: TABLE OF CONTENTS (On this page) ────────────────── */}
         <aside className="w-[200px] shrink-0 p-5 hidden lg:block sticky top-[69px] h-[calc(100vh-69px)] select-none text-left">
           <div className="space-y-4">
-            <span className="text-[10.5px] uppercase font-black tracking-widest text-[#0052FF] block">On this page</span>
+            <span className="text-[10.5px] uppercase font-extrabold tracking-widest text-[#0052FF] block">On this page</span>
             <div className="h-0.5 bg-brand-cobalt/10 w-full" />
             <div className="space-y-3.5">
               {activeArticle.content.map((block, idx) => (

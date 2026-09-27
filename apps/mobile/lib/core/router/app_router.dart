@@ -6,7 +6,7 @@ import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/project/presentation/project_detail_screen.dart';
 import 'route_names.dart';
 
-/// Top-level `GoRouter` for the FDASmart mobile app.
+/// Top-level `GoRouter` for the Prova mobile app.
 ///
 /// Routes are intentionally flat (no shell route yet) — the bottom navigation
 /// on the home screen is local state for this mockup pass.

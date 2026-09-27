@@ -1,7 +1,15 @@
-version: "3.9"
-
-# All-in-one local development stack: app services + backing infrastructure.
-# Run from repo root: `docker compose up --build`
+# All-in-one stack: app services + backing infrastructure.
+#
+# Profiles keep dev RAM low — plain `docker compose up` (= `make up`) starts only
+# the core: postgres, redis, rabbitmq, mailhog, minio, meilisearch,
+# user-service, asset-service, api-gateway. Opt-in groups:
+#   worker  clamav + asset-worker (upload scan/seal pipeline, ~1-2GB RAM)
+#   ai      ai-service
+#   chain   blockchain-service + notification-service
+#   obs     prometheus + grafana + loki
+#   web     Next.js production build (for dev prefer `make web` on the host)
+#   full    everything — staging/production/Jenkins set COMPOSE_PROFILES=full
+# e.g. `docker compose --profile worker --profile ai up -d`
 
 services:
   # ---------- Backing infra ----------
@@ -23,6 +31,15 @@ services:
   rabbitmq:
     image: rabbitmq:3.13-management-alpine
     ports: ["5672:5672", "15672:15672"]
+    mem_limit: 1g
+    # Dependents wait for AMQP to accept connections, not just container start
+    # (asset-service exits on a refused dial).
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      start_period: 30s
+      retries: 10
 
   redis:
     image: redis:7-alpine
@@ -34,10 +51,12 @@ services:
 
   # ---------- Application services ----------
   web:
-    build: ./apps/web
+    profiles: ["web", "full"]
+    build:
+      # Repo-root context: npm ci from the workspace package-lock.json.
+      context: .
+      dockerfile: apps/web/Dockerfile
     ports: ["3000:3000"]
-    environment:
-      NEXT_PUBLIC_API_URL: http://localhost:8080
     depends_on: [api-gateway]
 
   api-gateway:
@@ -51,9 +70,11 @@ services:
       # RS256/JWKS verification of user-service access tokens (packages/go-auth).
       JWKS_URL: http://user-service:8081/.well-known/jwks.json
       USER_SERVICE_URL: http://user-service:8081
+      ASSET_SERVICE_URL: http://asset-service:8082
       # D6: gateway signs forwarded X-User-* identity headers with this secret.
       INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
-    depends_on: [user-service, asset-service, blockchain-service, ai-service, notification-service]
+    # Proxies only user-service + asset-service (internal/proxy/proxy.go).
+    depends_on: [user-service, asset-service]
 
   user-service:
     build:
@@ -101,37 +122,166 @@ services:
       redis:
         condition: service_started
       rabbitmq:
-        condition: service_started
+        condition: service_healthy
       mailhog:
         condition: service_started
 
   asset-service:
-    build: ./services/asset-service
+    build:
+      # Repo-root context: imports packages/go-auth via go.mod replace.
+      context: .
+      dockerfile: services/asset-service/Dockerfile
     ports: ["8082:8082"]
-    depends_on: [postgres, rabbitmq]
+    environment: &asset-env
+      DATABASE_URL: postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      REDIS_URL: redis://redis:6379/1
+      INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
+      APP_ENV: development
+      MINIO_ENDPOINT: minio:9000
+      MINIO_PUBLIC_ENDPOINT: localhost:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-prova}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-prova-dev-secret}
+      MINIO_BUCKET_STAGING: asset-staging
+      MINIO_BUCKET_ORIGINALS: asset-originals
+      MEILI_URL: http://meilisearch:7700
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:-prova-dev-meili-key}
+      CLAMD_ADDR: clamav:3310
+      ASSET_KEK: ${ASSET_KEK:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      meilisearch:
+        condition: service_started
+      minio-init:
+        condition: service_completed_successfully
+
+  asset-worker:
+    # Same image as asset-service: upload verification, sealing, outbox relay, sweep.
+    profiles: ["worker", "full"]
+    build:
+      context: .
+      dockerfile: services/asset-service/Dockerfile
+    entrypoint: ["/asset-worker"]
+    environment: *asset-env
+    depends_on:
+      meilisearch:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+      clamav:
+        condition: service_started
+
+  # ---------- Module 03 asset infra ----------
+  minio:
+    # Upstream stopped publishing minio/minio images (2025); pgsty/minio is the
+    # maintained AGPL community build of the same server.
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-prova}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-prova-dev-secret}
+      # Browsers PUT upload parts directly: allow the web origin.
+      MINIO_API_CORS_ALLOW_ORIGIN: http://localhost:3000
+    ports: ["9000:9000", "9001:9001"] # S3 API / console
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  minio-init:
+    # Creates the private buckets once; staging objects expire after 1 day.
+    image: pgsty/mc:RELEASE.2026-09-16T00-00-00Z
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 $${MINIO_ROOT_USER:-prova} $${MINIO_ROOT_PASSWORD:-prova-dev-secret} &&
+      mc mb --ignore-existing local/asset-staging local/asset-originals &&
+      mc anonymous set none local/asset-staging &&
+      mc anonymous set none local/asset-originals &&
+      mc ilm rule add --expire-days 1 local/asset-staging || true
+      "
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.14
+    environment:
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:-prova-dev-meili-key}
+      MEILI_ENV: development
+      MEILI_NO_ANALYTICS: "true"
+    ports: ["7700:7700"]
+    mem_limit: 1g
+    volumes:
+      - meili-data:/meili_data
+
+  clamav:
+    # ~1.2GB RAM once signatures load, ~2x briefly during a signature reload;
+    # first start downloads definitions.
+    profiles: ["worker", "full"]
+    image: clamav/clamav:1.4
+    mem_limit: 3g
+    ports: ["3310:3310"]
+    volumes:
+      - clamav-data:/var/lib/clamav
+      # Raises stream/scan limits to the 500MB upload cap (default 100MB).
+      - ./infrastructure/docker/clamav/clamd.conf:/etc/clamav/clamd.conf:ro
 
   blockchain-service:
+    profiles: ["chain", "full"]
     build: ./services/blockchain-service
     ports: ["8083:8083"]
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      RPC_URL: ${FUJI_RPC_URL:-https://api.avax-test.network/ext/bc/C/rpc}
+      ASSET_REGISTRY_ADDRESS: ${ASSET_REGISTRY_ADDRESS:-}
+      # Signs EIP-712 attestations only — never sends transactions. Must hold
+      # REGISTRAR_ROLE on the registry. Empty disables the registrar pipeline.
+      REGISTRAR_PRIVATE_KEY: ${REGISTRAR_PRIVATE_KEY:-}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
 
   ai-service:
+    profiles: ["ai", "full"]
     build: ./services/ai-service
     ports: ["8084:8084"]
+    # SBERT / MT models load lazily on first fallback request.
+    mem_limit: 3g
 
   notification-service:
+    profiles: ["chain", "full"]
     build: ./services/notification-service
     ports: ["8085:8085"]
-    depends_on: [rabbitmq]
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
 
   # ---------- Observability ----------
   prometheus:
-    image: prom/prometheus:latest
+    profiles: ["obs", "full"]
+    image: prom/prometheus:v3.15.0
+    mem_limit: 512m
     volumes:
       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     ports: ["9090:9090"]
 
   grafana:
-    image: grafana/grafana:latest
+    profiles: ["obs", "full"]
+    image: grafana/grafana:13.2.2
+    # ~380MB right after start on v13; 1g leaves headroom for dashboards.
+    mem_limit: 1g
     environment:
       GF_SECURITY_ADMIN_PASSWORD: admin
     volumes:
@@ -141,7 +291,9 @@ services:
     depends_on: [prometheus]
 
   loki:
-    image: grafana/loki:latest
+    profiles: ["obs", "full"]
+    image: grafana/loki:3.7.8
+    mem_limit: 512m
     command: -config.file=/etc/loki/config.yml
     volumes:
       - ./monitoring/loki/loki-config.yml:/etc/loki/config.yml:ro
@@ -151,3 +303,6 @@ volumes:
   postgres-data:
   media-data:
   kyc-data:
+  minio-data:
+  meili-data:
+  clamav-data:

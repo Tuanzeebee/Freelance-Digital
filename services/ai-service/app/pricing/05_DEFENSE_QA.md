@@ -127,7 +127,7 @@ mịn vì không gì thắng ≥10%, thay vì ép một model 'AI' kém hơn ra 
 ### Nhóm A — Data
 
 **A1. Data lấy ở đâu? Có phải giá asset Web3 thật không?**
-Không — và đây là khai báo trung thực số 1. FDASmart chưa launch nên chưa có giao dịch
+Không — và đây là khai báo trung thực số 1. Prova chưa launch nên chưa có giao dịch
 thật; label là **proxy** từ 5 dataset Kaggle giá dịch vụ freelance (Fiverr/Upwork,
 614.295 record sạch). Vì vậy confidence API bị trần `medium`, giá chỉ là gợi ý tham
 khảo, và kiến trúc 3 tầng có sẵn đường retrain `marketplace_mode` khi có data thật.
@@ -283,7 +283,7 @@ là 3 lần predict trên 1 hàng — vài ms. Không có network call nào tron
 **D5. Module này nối với phần còn lại của platform thế nào?**
 Nằm trong `ai-service` (FastAPI) cùng Module 3, mount `/api/v1/pricing`; asset-service
 gọi qua API Gateway khi seller đăng asset. `/test-ui` demo end-to-end: upload code →
-detection (Module 3) → preset điền thông tin → suggest-price. `asset_type` FDASmart
+detection (Module 3) → preset điền thông tin → suggest-price. `asset_type` Prova
 map sang phân khúc proxy qua `PROXY_ANCHORS` (config).
 
 ### Nhóm E — Hướng phát triển

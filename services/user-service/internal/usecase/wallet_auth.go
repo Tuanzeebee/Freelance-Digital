@@ -39,7 +39,7 @@ var (
 
 const (
 	nonceTTL      = 5 * time.Minute // spec §2.7: auth:nonce TTL 300s
-	siweStatement = "Sign in to FDASmart. This request will not trigger a blockchain transaction or cost any gas."
+	siweStatement = "Sign in to Prova. This request will not trigger a blockchain transaction or cost any gas."
 	// linkResourcePrefix binds a link-message to one account (spec §5.3) so a
 	// login nonce can never be replayed to link a wallet elsewhere.
 	linkResourcePrefix = "fdasmart:link-wallet:"

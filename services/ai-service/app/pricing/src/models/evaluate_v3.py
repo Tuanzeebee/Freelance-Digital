@@ -49,11 +49,11 @@ IMPROVEMENT_REQUIRED_PCT = 10.0  # §A1
 COVERAGE_GATE = (0.45, 0.55)  # §A1
 
 # XGBoost cho biến thể feature-set v3 (categorical native, tham số khớp FUA E0.5)
-XGB_V3_PARAMS = dict(
-    n_estimators=400, learning_rate=0.05, max_depth=6, subsample=0.9,
-    colsample_bytree=0.9, min_child_weight=5, random_state=config.SEED,
-    tree_method="hist", enable_categorical=True, verbosity=0,
-)
+XGB_V3_PARAMS = {
+    "n_estimators": 400, "learning_rate": 0.05, "max_depth": 6, "subsample": 0.9,
+    "colsample_bytree": 0.9, "min_child_weight": 5, "random_state": config.SEED,
+    "tree_method": "hist", "enable_categorical": True, "verbosity": 0,
+}
 
 
 def medae(y: np.ndarray, p: np.ndarray) -> float:

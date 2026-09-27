@@ -336,7 +336,7 @@ export default function SkillTagsView({
       {/* ---------------- TITLE HEADER WITH SAVE BUTTON ---------------- */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-border-primary/60 text-left">
         <div>
-          <h2 className="text-lg sm:text-xl font-black text-text-primary font-heading tracking-tight">
+          <h2 className="text-lg sm:text-xl font-extrabold text-text-primary font-heading tracking-tight">
             {t.title}
           </h2>
           <p className="text-xs text-text-muted mt-0.5">
@@ -380,7 +380,7 @@ export default function SkillTagsView({
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
-            className="p-4 bg-emerald-500 text-white font-black text-xs rounded-2xl flex items-center gap-2.5 shadow-md justify-center"
+            className="p-4 bg-emerald-500 text-white font-extrabold text-xs rounded-2xl flex items-center gap-2.5 shadow-md justify-center"
           >
             <Check className="w-4 h-4 stroke-[3]" />
             <span>{t.savedAlert}</span>
@@ -400,7 +400,7 @@ export default function SkillTagsView({
                   <Layers className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-text-primary font-heading">
+                  <h3 className="text-base font-extrabold text-text-primary font-heading">
                     {t.catalogModalTitle}
                   </h3>
                   <p className="text-xs text-text-muted mt-0.5">
@@ -484,7 +484,7 @@ export default function SkillTagsView({
                         }`}
                       >
                         <div className="min-w-0 pr-2">
-                          <p className="text-xs font-black text-text-primary truncate">
+                          <p className="text-xs font-extrabold text-text-primary truncate">
                             {item.skill}
                           </p>
                           <span className="text-[10px] font-bold text-text-muted">
@@ -493,14 +493,14 @@ export default function SkillTagsView({
                         </div>
 
                         {item.isAlreadyAdded ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+                          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
                             <Check className="w-3 h-3 stroke-[3]" />
                             <span>{t.addedBadge}</span>
                           </span>
                         ) : (
                           <button
                             onClick={() => addSkillFromCatalog(item.catId, item.skill)}
-                            className="px-3 py-1.5 rounded-xl bg-brand-cobalt hover:bg-brand-cobalt/90 text-white text-xs font-black shrink-0 transition-all flex items-center gap-1 cursor-pointer shadow-xs active:scale-95"
+                            className="px-3 py-1.5 rounded-xl bg-brand-cobalt hover:bg-brand-cobalt/90 text-white text-xs font-extrabold shrink-0 transition-all flex items-center gap-1 cursor-pointer shadow-xs active:scale-95"
                           >
                             <Plus className="w-3 h-3" />
                             <span>{t.addBtn}</span>
@@ -538,7 +538,7 @@ export default function SkillTagsView({
         <div className="lg:col-span-7 bg-bg-card border border-border-primary rounded-3xl p-5 sm:p-6 shadow-[0_2px_12px_rgba(0,0,0,0.01)] text-left">
           
           <div className="flex items-center justify-between mb-6 pb-2 border-b border-border-primary/60">
-            <h3 className="text-sm font-black text-text-primary font-sans flex items-center gap-2">
+            <h3 className="text-sm font-extrabold text-text-primary font-sans flex items-center gap-2">
               <Bookmark className="w-4.5 h-4.5 text-brand-cobalt" />
               {t.yourSkills}
             </h3>
@@ -559,7 +559,7 @@ export default function SkillTagsView({
                   className="pb-5 border-b border-border-primary/60 last:border-0 last:pb-0 text-left relative"
                 >
                   <div className="flex items-center justify-between mb-2.5">
-                    <h4 className="text-[11px] font-black uppercase tracking-wider text-text-muted">
+                    <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-text-muted">
                       {isVN ? category.labelVN : category.labelEN}
                     </h4>
 
@@ -658,7 +658,7 @@ export default function SkillTagsView({
               setCatalogActiveTab('all');
               setIsCatalogModalOpen(true);
             }}
-            className="w-full mt-6 py-3.5 border-2 border-dashed border-border-primary hover:border-brand-cobalt/60 text-brand-cobalt bg-brand-cobalt/[0.02] hover:bg-brand-cobalt/5 rounded-2xl text-xs font-black tracking-wide transition-all duration-200 cursor-pointer flex items-center justify-center gap-2"
+            className="w-full mt-6 py-3.5 border-2 border-dashed border-border-primary hover:border-brand-cobalt/60 text-brand-cobalt bg-brand-cobalt/[0.02] hover:bg-brand-cobalt/5 rounded-2xl text-xs font-extrabold tracking-wide transition-all duration-200 cursor-pointer flex items-center justify-center gap-2"
           >
             <Layers className="w-4 h-4" />
             <span>{t.openComboboxBtn}</span>
@@ -670,7 +670,7 @@ export default function SkillTagsView({
           
           {/* Suggestion Card with Unselected Skills */}
           <div className="bg-bg-card border border-border-primary rounded-3xl p-5 sm:p-6 shadow-[0_2px_12px_rgba(0,0,0,0.01)] text-left">
-            <h3 className="text-sm font-black text-text-primary font-sans flex items-center gap-2">
+            <h3 className="text-sm font-extrabold text-text-primary font-sans flex items-center gap-2">
               <Sparkles className="w-4.5 h-4.5 text-amber-500" />
               {t.suggestedTitle}
             </h3>
@@ -691,7 +691,7 @@ export default function SkillTagsView({
                     className="flex items-center justify-between p-3 rounded-2xl border border-border-primary/60 bg-bg-secondary/50"
                   >
                     <div>
-                      <span className="text-xs font-black text-text-primary font-sans block">{item.name}</span>
+                      <span className="text-xs font-extrabold text-text-primary font-sans block">{item.name}</span>
                       <span className="text-[10px] text-text-muted font-bold">
                         {isVN ? MASTER_SKILL_CATALOG[item.category]?.labelVN : MASTER_SKILL_CATALOG[item.category]?.labelEN}
                       </span>
@@ -712,7 +712,7 @@ export default function SkillTagsView({
 
           {/* Proficiency Card */}
           <div className="bg-bg-card border border-border-primary rounded-3xl p-5 sm:p-6 shadow-[0_2px_12px_rgba(0,0,0,0.01)] text-left">
-            <h3 className="text-sm font-black text-text-primary font-sans flex items-center gap-2">
+            <h3 className="text-sm font-extrabold text-text-primary font-sans flex items-center gap-2">
               <Sliders className="w-4.5 h-4.5 text-emerald-500" />
               {t.proficiencyTitle}
             </h3>
@@ -722,13 +722,13 @@ export default function SkillTagsView({
 
             {/* Selector */}
             <div className="mb-6 text-left">
-              <label className="text-[10px] font-black uppercase tracking-wider text-text-muted block mb-2">
+              <label className="text-[10px] font-extrabold uppercase tracking-wider text-text-muted block mb-2">
                 {isVN ? "Chọn kỹ năng cần thẩm định" : "Benchmark Skill"}
               </label>
               <select 
                 value={selectedProficiencySkill}
                 onChange={(e) => setSelectedProficiencySkill(e.target.value)}
-                className="w-full p-3 rounded-xl border border-border-primary bg-bg-secondary text-xs font-black text-text-primary outline-none focus:border-brand-cobalt"
+                className="w-full p-3 rounded-xl border border-border-primary bg-bg-secondary text-xs font-extrabold text-text-primary outline-none focus:border-brand-cobalt"
               >
                 {allSelectedSkills.map(skill => (
                   <option key={skill} value={skill}>{skill}</option>
@@ -738,7 +738,7 @@ export default function SkillTagsView({
 
             {/* Slider with labels */}
             <div className="space-y-4">
-              <div className="flex items-center justify-between font-mono text-[10px] font-black text-text-muted">
+              <div className="flex items-center justify-between font-mono text-[10px] font-bold text-text-muted">
                 <span className={proficiencyLevel === 1 ? 'text-brand-cobalt font-bold' : ''}>{t.level1}</span>
                 <span className={proficiencyLevel === 2 ? 'text-brand-cobalt font-bold' : ''}>{t.level2}</span>
                 <span className={proficiencyLevel === 3 ? 'text-brand-cobalt font-bold' : ''}>{t.level3}</span>
@@ -758,7 +758,7 @@ export default function SkillTagsView({
 
               {/* Description box of level */}
               <div className="p-3.5 rounded-2xl bg-bg-secondary/60 border border-border-primary text-left">
-                <p className="text-xs font-black text-text-primary flex items-center gap-1.5 font-sans">
+                <p className="text-xs font-extrabold text-text-primary flex items-center gap-1.5 font-sans">
                   <Award className="w-4 h-4 text-brand-cobalt" />
                   {selectedProficiencySkill} - {proficiencyLevel === 1 ? t.level1 : proficiencyLevel === 2 ? t.level2 : t.level3}
                 </p>

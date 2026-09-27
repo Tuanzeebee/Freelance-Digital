@@ -12,9 +12,8 @@ numpy>=1.26,<3
 datasketch>=1.6
 aio-pika>=9.4,<10
 
-# Tests
-pytest==8.2.2
 httpx==0.27.0  # fastapi TestClient + bundle fetch in detection consumer
+# Tests / notebook-only deps: requirements-dev.txt
 
 # Matching SBERT-ANN fallback + evaluation/benchmark
 sentence-transformers>=3.0
@@ -27,11 +26,9 @@ scikit-learn>=1.5   # evaluate.py ndcg_score + scipy wilcoxon
 
 # Pricing module (app/pricing) — XGBoost quantile regression + data pipeline
 pandas>=2.2
-xgboost>=2.1
-shap>=0.46
+xgboost-cpu>=2.1    # same `import xgboost`, without the 345MB nvidia-nccl dep
 joblib>=1.4
 pyarrow>=17          # parquet cho data/splits
-matplotlib>=3.9      # notebooks/benchmark figures
 # dev-only cho notebook evidence (jupyter nbconvert --execute):
 # nbconvert, nbclient, ipykernel
 # MT vi->en path (Helsinki-NLP/opus-mt-vi-en) — v4/v5 transformers đều chạy

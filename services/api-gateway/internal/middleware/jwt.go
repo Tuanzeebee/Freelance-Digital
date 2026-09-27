@@ -32,7 +32,12 @@ func Auth() (require fiber.Handler, optional fiber.Handler) {
 
 	secret := os.Getenv("INTERNAL_HMAC_SECRET")
 	if secret == "" {
-		secret = "dev-internal-secret"
+		// Services verify with the same secret; a guessable default in
+		// production would let anyone forge identity headers.
+		if os.Getenv("APP_ENV") == "production" {
+			log.Fatal("INTERNAL_HMAC_SECRET must be set in production")
+		}
+		secret = "dev-internal-secret" // #nosec G101 -- dev-only fallback, refused in production
 		log.Println("WARNING: INTERNAL_HMAC_SECRET not set — using the dev default (never in production)")
 	}
 	signer := goauth.NewHeaderSigner(secret)

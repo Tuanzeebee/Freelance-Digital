@@ -42,7 +42,7 @@ tune trên validation như mọi tham số khác (§6).
 IR-Plag chứa ~65 biến thể của CÙNG một bài trong kho, nên fingerprint của
 chính nội dung đạo văn cũng có DF cao → suppression giết cả bằng chứng thật
 (recall sụp 0.89→0.50 ở cutoff 20). Đây là **artifact của corpus benchmark**,
-không phải của production: kho asset đăng ký trên FDASmart chủ yếu là tác phẩm
+không phải của production: kho asset đăng ký trên Prova chủ yếu là tác phẩm
 unique, khi đó DF cao ≈ boilerplate thật. Cơ chế nằm sẵn trong engine
 (`config.boilerplate_cutoff()` đọc từ report) và sẽ tự bật khi re-tune trên
 corpus production. Khuyến nghị production: build DF map trên kho ĐÃ khử

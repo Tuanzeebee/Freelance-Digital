@@ -19,27 +19,6 @@ import (
 	"github.com/Tuanzeebee/Freelance-Digital/services/blockchain-service/internal/wallet"
 )
 
-// chainAdapter implements registrar.Chain over the bound contract + wallet.
-type chainAdapter struct {
-	registry *contract.Registry
-	wallet   *wallet.Wallet
-}
-
-func (c *chainAdapter) Register(ctx context.Context, p contract.RegisterParams) (string, uint64, [32]byte, error) {
-	opts, err := c.wallet.TransactOpts()
-	if err != nil {
-		return "", 0, [32]byte{}, err
-	}
-	receipt, assetID, err := c.registry.Register(ctx, opts, p)
-	if err != nil {
-		if receipt != nil {
-			return receipt.TxHash.Hex(), receipt.BlockNumber.Uint64(), assetID, err
-		}
-		return "", 0, assetID, err
-	}
-	return receipt.TxHash.Hex(), receipt.BlockNumber.Uint64(), assetID, nil
-}
-
 func main() {
 	cfg, err := config.Load()
 	if err != nil {
@@ -51,6 +30,7 @@ func main() {
 
 	// The registrar pipeline needs chain + broker config; without it the
 	// service still serves /health so the compose stack stays green.
+	done := make(chan struct{})
 	if cfg.ContractAddress != "" && cfg.RegistrarPrivateKey != "" {
 		client, err := ethclient.DialContext(ctx, cfg.RPCURL)
 		if err != nil {
@@ -60,7 +40,7 @@ func main() {
 		if err != nil {
 			log.Fatalf("chain id: %v", err)
 		}
-		w, err := wallet.New(cfg.RegistrarPrivateKey, chainID)
+		w, err := wallet.New(cfg.RegistrarPrivateKey)
 		if err != nil {
 			log.Fatalf("wallet: %v", err)
 		}
@@ -74,14 +54,15 @@ func main() {
 		}
 		defer broker.Close()
 
-		reg := registrar.New(&chainAdapter{registry: registry, wallet: w}, w.Address())
+		reg := registrar.New(registry, w, chainID)
 		go func() {
-			if err := broker.ConsumeDetections(ctx, reg); err != nil {
-				log.Fatalf("consumer: %v", err)
-			}
+			defer close(done)
+			broker.ConsumeForever(ctx, reg)
 		}()
-		log.Printf("registrar %s watching %s (chain %s)", w.Address(), cfg.ContractAddress, chainID)
+		// The key only signs attestations; it never sends transactions.
+		log.Printf("attestation signer %s for %s (chain %s)", w.Address(), cfg.ContractAddress, chainID)
 	} else {
+		close(done)
 		log.Println("ASSET_REGISTRY_ADDRESS / REGISTRAR_PRIVATE_KEY not set — registrar pipeline disabled")
 	}
 
@@ -104,5 +85,10 @@ func main() {
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
 	<-sig
 	log.Println("shutting down...")
+	cancel()
+	select { // let in-flight verifications requeue cleanly
+	case <-done:
+	case <-time.After(10 * time.Second):
+	}
 	_ = app.ShutdownWithTimeout(10 * time.Second)
 }

@@ -1,0 +1,176 @@
+// API client for the gateway (`/api/v1`, proxied same-origin by next.config
+// rewrites). Speaks the backend envelope {success, data, error, meta}.
+//
+// Tokens: the access token lives only in memory (never localStorage); the
+// refresh token is an httpOnly cookie set by user-service for
+// `X-Client-Type: web` clients (decision D1). A 401 triggers one shared
+// refresh and a single retry.
+
+export const API_BASE = `${process.env.NEXT_PUBLIC_API_BASE ?? ''}/api/v1`;
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    message: string,
+    public readonly details?: unknown,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+interface Envelope<T> {
+  success: boolean;
+  data?: T;
+  error?: { code: string; message: string; details?: unknown } | null;
+}
+
+let accessToken: string | null = null;
+let refreshing: Promise<boolean> | null = null;
+let onSessionEnd: (() => void) | null = null;
+
+export function setAccessToken(token: string | null) {
+  accessToken = token;
+}
+
+export function getAccessToken() {
+  return accessToken;
+}
+
+/** Called when a refresh fails: the session is over (logged out elsewhere, expired). */
+export function onSessionExpired(fn: (() => void) | null) {
+  onSessionEnd = fn;
+}
+
+export interface TokenClaims {
+  sub: string;
+  roles: string[];
+  wallet?: string;
+  exp: number;
+}
+
+/** Decodes the access token payload for UI decisions only — the backend
+ * verifies every request; nothing here is trusted for authorization. */
+export function tokenClaims(token = accessToken): TokenClaims | null {
+  if (!token) return null;
+  try {
+    const b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const json = JSON.parse(atob(b64.padEnd(Math.ceil(b64.length / 4) * 4, '=')));
+    return { sub: json.sub, roles: json.roles ?? [], wallet: json.wallet || undefined, exp: json.exp };
+  } catch {
+    return null;
+  }
+}
+
+export interface RequestOptions {
+  method?: string;
+  body?: unknown;
+  headers?: Record<string, string>;
+  signal?: AbortSignal;
+  /** Skip the 401 → refresh → retry dance (used by the auth calls themselves). */
+  noRefresh?: boolean;
+}
+
+async function send(path: string, opts: RequestOptions): Promise<Response> {
+  const headers: Record<string, string> = { 'X-Client-Type': 'web', ...opts.headers };
+  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  return fetch(API_BASE + path, {
+    method: opts.method ?? (opts.body !== undefined ? 'POST' : 'GET'),
+    headers,
+    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    credentials: 'same-origin',
+    signal: opts.signal,
+  });
+}
+
+export interface ApiResponse<T> {
+  status: number;
+  data: T;
+  headers: Headers;
+}
+
+async function parse<T>(res: Response): Promise<ApiResponse<T>> {
+  if (res.status === 204) return { status: 204, data: undefined as T, headers: res.headers };
+  let env: Envelope<T> | null = null;
+  try {
+    env = (await res.json()) as Envelope<T>;
+  } catch {
+    // gateway HTML error page, empty body, network proxy…
+  }
+  if (!res.ok || !env || env.success === false) {
+    const err = env?.error;
+    throw new ApiError(
+      res.status,
+      err?.code ?? (res.status >= 500 ? 'SERVER_ERROR' : 'HTTP_' + res.status),
+      err?.message ?? res.statusText ?? 'Request failed',
+      err?.details,
+    );
+  }
+  return { status: res.status, data: env.data as T, headers: res.headers };
+}
+
+export interface AuthPayload {
+  access_token: string;
+  account?: { id: string; email: string; username?: string; display_name?: string };
+}
+
+/** Exchanges the refresh cookie for a new access token (single-flight). */
+export function refreshSession(): Promise<boolean> {
+  refreshing ??= (async () => {
+    try {
+      const res = await fetch(`${API_BASE}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'X-Client-Type': 'web' },
+        credentials: 'same-origin',
+      });
+      const { data } = await parse<AuthPayload>(res);
+      accessToken = data.access_token;
+      return true;
+    } catch {
+      accessToken = null;
+      return false;
+    } finally {
+      refreshing = null;
+    }
+  })();
+  return refreshing;
+}
+
+/** Full response: status/headers matter for 200 vs 202 and ETags. */
+export async function request<T>(path: string, opts: RequestOptions = {}): Promise<ApiResponse<T>> {
+  let res = await send(path, opts);
+  if (res.status === 401 && !opts.noRefresh) {
+    if (await refreshSession()) {
+      res = await send(path, opts);
+    } else {
+      onSessionEnd?.();
+    }
+  }
+  return parse<T>(res);
+}
+
+export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+  return (await request<T>(path, opts)).data;
+}
+
+/** A human message for an error, in the UI language. */
+export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
+  if (err instanceof ApiError) {
+    const vn: Record<string, string> = {
+      UNAUTHORIZED: 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.',
+      FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
+      NOT_FOUND: 'Không tìm thấy dữ liệu.',
+      RATE_LIMITED: 'Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.',
+      WALLET_REQUIRED: 'Cần đăng nhập bằng ví đã liên kết để thực hiện thao tác này.',
+      SEARCH_UNAVAILABLE: 'Tìm kiếm tạm thời gián đoạn, hãy dùng danh sách Marketplace.',
+      PRECONDITION_FAILED: 'Tài sản vừa được thay đổi ở nơi khác, hãy tải lại rồi sửa tiếp.',
+      DOWNLOAD_EXPIRED: 'Link tải đã hết hạn hoặc hết lượt, hãy tạo link mới.',
+      SERVER_ERROR: 'Máy chủ đang gặp sự cố, vui lòng thử lại.',
+    };
+    return (lang === 'VN' && vn[err.code]) || err.message;
+  }
+  if (err instanceof Error) return err.message;
+  return lang === 'VN' ? 'Đã có lỗi xảy ra.' : 'Something went wrong.';
+}

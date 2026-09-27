@@ -263,7 +263,7 @@ func main() {
 
 	// rlBackend (not limiter) so the per-key handler limits honor the knob too.
 	handler.NewAuthHandler(authUC, rlBackend, cfg.AppURL).Register(api, requireAuth, rl)
-	handler.NewMeHandler(accountRepo, rbacUC, walletRepo).Register(api, requireAuth)
+	handler.NewMeHandler(accountRepo, rbacUC, walletRepo).Register(api, requireAuth, rl)
 	handler.NewRBACHandler(rbacUC).Register(api, requireAuth, requireAdmin)
 
 	// Module 02: profile routes trust the gateway-verified identity (D6 HMAC

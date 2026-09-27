@@ -1,0 +1,380 @@
+'use client';
+// Types + TanStack Query hooks for asset-service (services/asset-service/api/openapi.yaml).
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { api, request } from './api';
+
+export type AssetType = 'source_code' | 'template_web' | 'mobile_app' | 'workflow';
+export type License = 'personal' | 'commercial' | 'extended';
+export type AssetStatus =
+  | 'DRAFT' | 'PENDING' | 'DETECTING' | 'PASSED' | 'HOLD' | 'REJECTED' | 'FAILED'
+  | 'UPLOAD_FAILED' | 'REGISTERING' | 'REGISTERED' | 'ABANDONED';
+export type SaleStatus = 'DRAFT' | 'LISTED' | 'PAUSED';
+
+export interface Preview {
+  tree: { path: string; size: number }[];
+  readme?: { path: string; text: string } | null;
+  languages: Record<string, number>;
+}
+
+/** What anyone sees of a LISTED asset. */
+export interface PublicAsset {
+  id: string;
+  title: string;
+  description?: string;
+  category: string;
+  asset_type: AssetType;
+  tags: string[];
+  license: License;
+  price_vnd: number | null;
+  price_avax_wei: string | null;
+  preview?: Preview | null;
+  file_count: number;
+  size_bytes: number;
+  detection_level?: string;
+  seller_id: string;
+  seller_wallet?: string;
+  onchain_asset_id?: string;
+  registered_at?: string;
+  listed_at?: string;
+  version: number;
+  parent_asset_id?: string | null;
+}
+
+/** The owner's full view. */
+export interface Asset extends Omit<PublicAsset, 'seller_id'> {
+  owner_id: string;
+  status: AssetStatus;
+  status_reason?: string;
+  sale_status: SaleStatus;
+  content_hash?: string;
+  detection_verdict?: string;
+  tx_hash?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export const isFull = (a: Asset | PublicAsset | undefined): a is Asset => !!a && 'status' in a;
+
+export interface Category {
+  slug: string;
+  name_vi: string;
+  name_en: string;
+}
+
+export interface Page<T> {
+  items: T[];
+  next_cursor?: string;
+}
+
+export interface SearchResult {
+  hits: PublicAsset[];
+  page: number;
+  total_pages: number;
+  total_hits: number;
+}
+
+export interface UploadPlan {
+  part_size: number;
+  parts: { n: number; url: string }[];
+  expires_at: string;
+}
+
+export interface RegisterParams {
+  chain_id: number;
+  contract: `0x${string}`;
+  function: 'register';
+  expected_signer: string;
+  explorer_base: string;
+  expires_at: string;
+  args: {
+    assetId: `0x${string}`;
+    owner: `0x${string}`;
+    contentHash: `0x${string}`;
+    fingerprintRoot: `0x${string}`;
+    cid: string;
+    salt: `0x${string}`;
+    nonce: string;
+    deadline: string;
+    attestation: `0x${string}`;
+  };
+}
+
+export interface Ownership {
+  registered: boolean;
+  chain_id?: number;
+  contract?: `0x${string}`;
+  onchain_asset_id?: `0x${string}`;
+  content_hash?: `0x${string}`;
+  owner_wallet?: string;
+  tx_hash?: string;
+  registered_at?: string;
+  explorer_tx_url?: string;
+  explorer_address_url?: string;
+}
+
+export interface DailyStats {
+  asset_id: string;
+  day: string;
+  views: number;
+  unique_viewers: number;
+  preview_clicks: number;
+  buy_clicks: number;
+  sales: number;
+  revenue_vnd: number;
+  revenue_wei: string;
+}
+
+export const assetKeys = {
+  all: ['assets'] as const,
+  categories: ['assets', 'categories'] as const,
+  browse: (f: BrowseFilters) => ['assets', 'browse', f] as const,
+  search: (f: SearchFilters) => ['assets', 'search', f] as const,
+  detail: (id: string) => ['assets', 'detail', id] as const,
+  mine: (status?: string) => ['assets', 'mine', status ?? ''] as const,
+  ownership: (id: string) => ['assets', 'ownership', id] as const,
+  analytics: (from: string, to: string, id?: string) => ['assets', 'analytics', from, to, id ?? ''] as const,
+};
+
+const qs = (o: Record<string, string | number | undefined | null>) => {
+  const p = new URLSearchParams();
+  Object.entries(o).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== '') p.set(k, String(v));
+  });
+  const s = p.toString();
+  return s ? `?${s}` : '';
+};
+
+export function useCategories() {
+  return useQuery({
+    queryKey: assetKeys.categories,
+    queryFn: () => api<Category[]>('/categories'),
+    staleTime: 5 * 60_000,
+  });
+}
+
+export interface BrowseFilters {
+  sort?: 'newest' | 'price_asc' | 'price_desc' | 'popular';
+  category?: string;
+  asset_type?: AssetType | '';
+}
+
+export function useBrowse(f: BrowseFilters) {
+  return useInfiniteQuery({
+    queryKey: assetKeys.browse(f),
+    queryFn: ({ pageParam }) => api<Page<PublicAsset>>(`/assets${qs({ ...f, limit: 24, cursor: pageParam })}`),
+    initialPageParam: '',
+    getNextPageParam: (last) => last.next_cursor || undefined,
+    staleTime: 30_000,
+  });
+}
+
+export interface SearchFilters extends Omit<BrowseFilters, 'sort'> {
+  q?: string;
+  min_vnd?: number;
+  max_vnd?: number;
+  page?: number;
+  sort?: 'newest' | 'price_asc' | 'price_desc' | 'popular' | 'relevance';
+}
+
+export function useSearch(f: SearchFilters, enabled = true) {
+  return useQuery({
+    queryKey: assetKeys.search(f),
+    queryFn: () => api<SearchResult>(`/assets/search${qs({ ...f })}`),
+    placeholderData: keepPreviousData,
+    enabled,
+    retry: false, // 503 SEARCH_UNAVAILABLE is shown, not retried
+  });
+}
+
+const PROCESSING: AssetStatus[] = ['DRAFT', 'PENDING', 'DETECTING', 'REGISTERING'];
+
+/** Detail + ETag. Polls while the pipeline is working on the asset. */
+export function useAsset(id: string | undefined) {
+  return useQuery({
+    queryKey: assetKeys.detail(id ?? ''),
+    enabled: !!id,
+    queryFn: async () => {
+      const res = await request<Asset | PublicAsset>(`/assets/${id}`);
+      return { asset: res.data, etag: res.headers.get('ETag') ?? undefined };
+    },
+    refetchInterval: (q) => {
+      const a = q.state.data?.asset;
+      return isFull(a) && PROCESSING.includes(a.status) && a.status !== 'DRAFT' ? 3000 : false;
+    },
+  });
+}
+
+export function useMyAssets(status?: AssetStatus) {
+  return useInfiniteQuery({
+    queryKey: assetKeys.mine(status),
+    queryFn: ({ pageParam }) => api<Page<Asset>>(`/me/assets${qs({ status, limit: 48, cursor: pageParam })}`),
+    initialPageParam: '',
+    getNextPageParam: (last) => last.next_cursor || undefined,
+  });
+}
+
+export function useOwnership(id: string | undefined) {
+  return useQuery({
+    queryKey: assetKeys.ownership(id ?? ''),
+    enabled: !!id,
+    queryFn: () => api<Ownership>(`/assets/${id}/ownership`),
+  });
+}
+
+export function useAnalytics(from: string, to: string, assetId?: string) {
+  return useQuery({
+    queryKey: assetKeys.analytics(from, to, assetId),
+    queryFn: () => api<DailyStats[]>(`/me/assets/analytics${qs({ from, to, asset_id: assetId })}`),
+  });
+}
+
+export interface CreateAssetInput {
+  title: string;
+  description?: string;
+  category: string;
+  asset_type: AssetType;
+  tags: string[];
+  license: License;
+  file_name: string;
+  file_size: number;
+  sha256?: string;
+  parent_asset_id?: string;
+}
+
+export interface AssetPatch {
+  title?: string;
+  description?: string;
+  category?: string;
+  tags?: string[];
+  license?: License;
+  price_vnd?: number;
+  price_avax_wei?: string;
+}
+
+/** Every write invalidates the asset caches it can affect. */
+export function useAssetMutations() {
+  const qc = useQueryClient();
+  const done = () => qc.invalidateQueries({ queryKey: assetKeys.all });
+  return {
+    create: useMutation({
+      mutationFn: (input: CreateAssetInput) => api<{ asset: Asset; upload: UploadPlan }>('/assets', { body: input }),
+      onSuccess: done,
+    }),
+    completeUpload: useMutation({
+      mutationFn: (v: { id: string; parts: { n: number; etag: string }[] }) =>
+        api<Asset>(`/assets/${v.id}/upload-complete`, { body: { parts: v.parts } }),
+      onSuccess: done,
+    }),
+    remove: useMutation({
+      mutationFn: (id: string) => api<void>(`/assets/${id}`, { method: 'DELETE' }),
+      onSuccess: done,
+    }),
+    update: useMutation({
+      mutationFn: (v: { id: string; etag: string; patch: AssetPatch }) =>
+        api<Asset>(`/assets/${v.id}`, { method: 'PATCH', body: v.patch, headers: { 'If-Match': v.etag } }),
+      onSuccess: done,
+    }),
+    list: useMutation({ mutationFn: (id: string) => api<Asset>(`/assets/${id}/list`, { method: 'POST' }), onSuccess: done }),
+    unlist: useMutation({ mutationFn: (id: string) => api<Asset>(`/assets/${id}/unlist`, { method: 'POST' }), onSuccess: done }),
+    submitTx: useMutation({
+      mutationFn: (v: { id: string; txHash: string }) => api<Asset>(`/assets/${v.id}/register-tx`, { body: { tx_hash: v.txHash } }),
+      onSuccess: done,
+    }),
+    download: useMutation({
+      mutationFn: (id: string) => api<{ url: string; expires_at: string; max_uses: number }>(`/assets/${id}/download`, { method: 'POST' }),
+    }),
+  };
+}
+
+/** register-params: 200 = ready, 202 = attestation being signed → poll. */
+export async function fetchRegisterParams(id: string, signal?: AbortSignal): Promise<RegisterParams> {
+  for (let i = 0; i < 20; i++) {
+    const res = await request<RegisterParams | { retry_after: number }>(`/assets/${id}/register-params`, { signal });
+    if (res.status === 200) return res.data as RegisterParams;
+    const wait = ((res.data as { retry_after?: number })?.retry_after ?? 3) * 1000;
+    await new Promise((r) => setTimeout(r, wait));
+  }
+  throw new Error('Attestation is taking too long, please retry.');
+}
+
+/** Fire-and-forget marketplace analytics (never blocks or surfaces errors). */
+export function track(id: string, event: 'view' | 'preview_click' | 'buy_click') {
+  api(`/assets/${id}/track`, { body: { event } }).catch(() => undefined);
+}
+
+// ---- multipart upload straight to MinIO -----------------------------------
+
+/** Byte ranges of each part, in order (1-based part numbers). */
+export function partRanges(size: number, partSize: number) {
+  const out: { n: number; start: number; end: number }[] = [];
+  for (let n = 1, start = 0; start < size; n++, start += partSize) {
+    out.push({ n, start, end: Math.min(start + partSize, size) });
+  }
+  return out;
+}
+
+function putPart(url: string, blob: Blob, onProgress: (loaded: number) => void, signal?: AbortSignal): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', url);
+    xhr.upload.onprogress = (e) => onProgress(e.loaded);
+    xhr.onload = () => {
+      const etag = xhr.getResponseHeader('ETag');
+      if (xhr.status >= 200 && xhr.status < 300 && etag) resolve(etag.replace(/"/g, ''));
+      else reject(new Error(etag ? `Upload failed (${xhr.status})` : 'Storage did not expose ETag (CORS)'));
+    };
+    xhr.onerror = () => reject(new Error('Network error while uploading'));
+    xhr.onabort = () => reject(new DOMException('Upload cancelled', 'AbortError'));
+    signal?.addEventListener('abort', () => xhr.abort(), { once: true });
+    xhr.send(blob);
+  });
+}
+
+/**
+ * Uploads `file` using the presigned plan: 3 parts in flight, each retried up
+ * to 3 times. Returns the part list for upload-complete.
+ */
+export async function uploadParts(
+  file: Blob,
+  plan: UploadPlan,
+  onProgress: (fraction: number) => void,
+  signal?: AbortSignal,
+): Promise<{ n: number; etag: string }[]> {
+  const ranges = partRanges(file.size, plan.part_size);
+  const loaded = new Array<number>(ranges.length).fill(0);
+  const report = () => onProgress(Math.min(1, loaded.reduce((a, b) => a + b, 0) / file.size));
+  const results: { n: number; etag: string }[] = [];
+  let next = 0;
+
+  async function worker() {
+    while (next < ranges.length) {
+      const r = ranges[next++];
+      const url = plan.parts.find((p) => p.n === r.n)?.url;
+      if (!url) throw new Error(`No upload URL for part ${r.n}`);
+      for (let attempt = 1; ; attempt++) {
+        try {
+          const etag = await putPart(url, file.slice(r.start, r.end), (l) => {
+            loaded[r.n - 1] = l;
+            report();
+          }, signal);
+          results.push({ n: r.n, etag });
+          break;
+        } catch (e) {
+          if (signal?.aborted || attempt >= 3) throw e;
+          loaded[r.n - 1] = 0;
+          await new Promise((res) => setTimeout(res, 1000 * attempt));
+        }
+      }
+    }
+  }
+  await Promise.all([worker(), worker(), worker()]);
+  return results.sort((a, b) => a.n - b.n);
+}
+
+/** Optional upload checksum; skipped for very large files (memory). */
+export async function sha256Hex(file: Blob, maxBytes = 100 << 20): Promise<string | undefined> {
+  if (file.size > maxBytes || typeof crypto === 'undefined' || !crypto.subtle) return undefined;
+  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}

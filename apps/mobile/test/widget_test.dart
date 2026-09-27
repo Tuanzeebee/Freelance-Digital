@@ -21,7 +21,7 @@ Widget _harness(Widget screen) {
 void main() {
   testWidgets('Onboarding renders title, description, CTAs',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const FdaSmartApp());
+    await tester.pumpWidget(const ProvaApp());
     await tester.pumpAndSettle(const Duration(seconds: 1));
 
     expect(find.text('Bắt đầu ngay'), findsOneWidget);

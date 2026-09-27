@@ -374,7 +374,7 @@ export default function PricingSection({ lang, setCurrentView }: PricingSectionP
         
         {/* ── HEADER ── */}
         <motion.div variants={fadeUp} className="text-center max-w-3xl mx-auto mb-16">
-          <span className="inline-flex items-center gap-1.5 text-xs font-black text-brand-cobalt uppercase tracking-widest bg-brand-cobalt/6 px-3.5 py-1.5 rounded-full mb-4">
+          <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-brand-cobalt uppercase tracking-widest bg-brand-cobalt/6 px-3.5 py-1.5 rounded-full mb-4">
             <Sparkles className="w-3.5 h-3.5" />
             Pricing Plans &amp; Sandbox
           </span>
@@ -412,7 +412,7 @@ export default function PricingSection({ lang, setCurrentView }: PricingSectionP
                 }`}
               >
                 <span>{lang === 'VN' ? 'Gói hàng năm' : 'Annually'}</span>
-                <span className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[9px] px-1.5 py-0.5 rounded font-black uppercase">
+                <span className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[9px] px-1.5 py-0.5 rounded font-extrabold uppercase">
                   -20%
                 </span>
               </button>
@@ -472,7 +472,7 @@ export default function PricingSection({ lang, setCurrentView }: PricingSectionP
             </div>
 
             <div className="mb-6 flex items-baseline gap-1 bg-bg-secondary p-4 rounded-2xl border border-border-secondary">
-              <span className="text-2xl sm:text-3xl font-black text-text-primary font-mono">{text.planFreePrice}</span>
+              <span className="text-2xl sm:text-3xl font-bold text-text-primary font-mono">{text.planFreePrice}</span>
               <span className="text-xs text-text-muted">/ {text.feeText}</span>
             </div>
 
@@ -522,7 +522,7 @@ export default function PricingSection({ lang, setCurrentView }: PricingSectionP
 
             <div className="mb-6 flex flex-col justify-center bg-[#0052FF]/5 p-4 rounded-2xl border border-[#0052FF]/10">
               <div className="flex items-baseline gap-1">
-                <span className="text-2xl sm:text-3xl font-black text-brand-cobalt font-mono">{priceBuyer}</span>
+                <span className="text-2xl sm:text-3xl font-bold text-brand-cobalt font-mono">{priceBuyer}</span>
                 <span className="text-xs text-brand-cobalt">/ {lang === 'VN' ? 'tháng' : 'month'}</span>
               </div>
               <span className="text-[9.5px] font-bold text-[#0052FF]/85 mt-1 font-mono uppercase">
@@ -564,7 +564,7 @@ export default function PricingSection({ lang, setCurrentView }: PricingSectionP
           >
             {/* Pulsing Popular Badge */}
             <div className="absolute top-4 right-4">
-              <span className="flex items-center gap-1 text-[9px] font-black tracking-widest text-white bg-brand-cobalt px-3 py-1 rounded-full uppercase animate-pulse">
+              <span className="flex items-center gap-1 text-[9px] font-extrabold tracking-widest text-white bg-brand-cobalt px-3 py-1 rounded-full uppercase animate-pulse">
                 <Zap className="w-2.5 h-2.5 fill-current" />
                 {text.popularText}
               </span>
@@ -584,7 +584,7 @@ export default function PricingSection({ lang, setCurrentView }: PricingSectionP
 
             <div className="mb-6 flex flex-col justify-center bg-gradient-to-r from-brand-cobalt/[0.08] to-purple-500/[0.08] p-4 rounded-2xl border border-brand-cobalt/20">
               <div className="flex items-baseline gap-1">
-                <span className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-brand-cobalt to-purple-600 font-mono">{pricePro}</span>
+                <span className="text-2xl sm:text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-brand-cobalt to-purple-600 font-mono">{pricePro}</span>
                 <span className="text-xs text-text-muted">/ {lang === 'VN' ? 'tháng' : 'month'}</span>
               </div>
               <span className="text-[9.5px] font-bold text-purple-600 mt-1 font-mono uppercase">
@@ -635,7 +635,7 @@ export default function PricingSection({ lang, setCurrentView }: PricingSectionP
                 </span>
                 <span className="text-[11px] font-mono font-bold text-[#0052FF] uppercase tracking-wider">On-Chain Interaction Gateway</span>
               </div>
-              <h3 className="text-lg sm:text-xl font-black text-text-primary tracking-tight">
+              <h3 className="text-lg sm:text-xl font-extrabold text-text-primary tracking-tight">
                 {text.sandboxTitle}
               </h3>
               <p className="text-xs text-text-muted mt-1 leading-relaxed">
@@ -654,7 +654,7 @@ export default function PricingSection({ lang, setCurrentView }: PricingSectionP
                     <span className="text-[10.5px] font-mono font-bold text-emerald-600 dark:text-emerald-400">
                       {activeWallet.slice(0, 10)}...{activeWallet.slice(-6)}
                     </span>
-                    <span className="text-[8px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 px-1 rounded uppercase font-black tracking-wide">
+                    <span className="text-[8px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 px-1 rounded uppercase font-extrabold tracking-wide">
                       {actualWallet ? "REAL" : "SANDBOX"}
                     </span>
                   </div>
@@ -710,7 +710,7 @@ export default function PricingSection({ lang, setCurrentView }: PricingSectionP
                       <span className="text-xs font-bold text-text-primary">
                         {lang === 'VN' ? assetsMeta[key].nameVN : assetsMeta[key].nameEN}
                       </span>
-                      <div className="flex justify-between items-center mt-1 text-[11px] font-mono text-[#0052FF] font-black">
+                      <div className="flex justify-between items-center mt-1 text-[11px] font-mono text-[#0052FF] font-bold">
                         <span>{assetsMeta[key].price} USDC</span>
                         <span className="text-[9.5px] text-text-muted font-normal">by @{assetsMeta[key].creator}</span>
                       </div>
@@ -926,8 +926,8 @@ export default function PricingSection({ lang, setCurrentView }: PricingSectionP
           <div className="absolute top-[-50px] right-[-50px] w-64 h-64 rounded-full bg-[#0052FF]/10 blur-[80px]" />
           
           <div className="max-w-2xl text-left mb-10">
-            <span className="text-[10px] font-mono font-black text-[#0052FF] tracking-widest uppercase bg-white/5 px-3 py-1 rounded-full">Web3 Core Principles</span>
-            <h3 className="text-xl sm:text-2xl font-black text-white mt-3" style={{ fontFamily: 'var(--font-heading)' }}>
+            <span className="text-[10px] font-mono font-bold text-[#0052FF] tracking-widest uppercase bg-white/5 px-3 py-1 rounded-full">Web3 Core Principles</span>
+            <h3 className="text-xl sm:text-2xl font-extrabold text-white mt-3" style={{ fontFamily: 'var(--font-heading)' }}>
               {text.trustTitle}
             </h3>
             <p className="text-xs text-white/75 mt-1.5 leading-relaxed">
@@ -987,7 +987,7 @@ export default function PricingSection({ lang, setCurrentView }: PricingSectionP
           className="max-w-3xl mx-auto text-left mb-16"
         >
           <div className="text-center mb-10">
-            <h3 className="text-xl sm:text-2xl font-black text-text-primary tracking-tight" style={{ fontFamily: 'var(--font-heading)' }}>
+            <h3 className="text-xl sm:text-2xl font-extrabold text-text-primary tracking-tight" style={{ fontFamily: 'var(--font-heading)' }}>
               {text.faqTitle}
             </h3>
             <p className="text-xs text-text-muted mt-2">

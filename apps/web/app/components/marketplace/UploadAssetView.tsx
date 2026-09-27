@@ -1,483 +1,335 @@
-"use client";
+'use client';
 
-import React, { useState } from 'react';
-import { 
-  Code, 
-  Music, 
-  Palette, 
-  Video, 
-  FileText, 
-  HelpCircle, 
-  UploadCloud, 
-  Plus, 
-  X, 
-  ChevronRight,
-  Sparkles,
-  ArrowRight
-} from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { CheckCircle2, FileArchive, Loader2, UploadCloud } from 'lucide-react';
 
-interface NewAsset {
-  id: string;
+import { api, request } from '@/lib/api';
+import {
+  Asset, AssetType, License, isFull, sha256Hex, uploadParts, useAsset, useAssetMutations, useCategories,
+} from '@/lib/assets';
+import { formatBytes, parseAVAX, parseVND } from '@/lib/format';
+import { canSell, selectRole, useSession } from '@/lib/session';
+
+import {
+  Button, Empty, ErrorBox, Lang, RegisterOnChain, StatusBadge, WalletGate, assetTypeLabel, card, input, label, t,
+} from './ui';
+
+interface UploadAssetViewProps {
+  lang: Lang;
+  theme?: 'light' | 'dark';
+  /** Set when publishing a new version of one of the seller's own assets. */
+  parentAssetId?: string;
+  onNavigateToMarketplace: () => void;
+  onOpenAsset?: (assetId: string) => void;
+}
+
+const TYPES: AssetType[] = ['source_code', 'template_web', 'mobile_app', 'workflow'];
+const MAX_BYTES = 500 << 20;
+const FAILED = ['REJECTED', 'UPLOAD_FAILED', 'FAILED', 'ABANDONED'];
+
+interface Form {
   title: string;
   description: string;
   category: string;
-  price: number;
-  tags: string[];
-  type: 'design' | 'other' | 'code' | 'video' | 'music' | 'document';
-  author: string;
-  authorAddress: string;
-  likes: number;
-  views: number;
-  isVerified: boolean;
-  isNew: boolean;
-  license?: string;
+  asset_type: AssetType;
+  license: License;
+  tags: string;
+  price_vnd: string;
+  price_avax: string;
 }
 
-interface UploadAssetViewProps {
-  lang: 'VN' | 'EN';
-  theme: 'light' | 'dark';
-  onNavigateToMarketplace: () => void;
-  onAddAsset?: (newAsset: NewAsset) => void;
+function validate(lang: Lang, f: Form, file: File | null): string | null {
+  const title = f.title.trim();
+  if (title.length < 5 || title.length > 120) return t(lang, 'Tiêu đề cần 5–120 ký tự.', 'Title must be 5–120 characters.');
+  if (f.description.length > 5000) return t(lang, 'Mô tả tối đa 5000 ký tự.', 'Description is at most 5000 characters.');
+  if (!f.category) return t(lang, 'Hãy chọn danh mục.', 'Choose a category.');
+  const tags = splitTags(f.tags);
+  if (tags.length > 10 || tags.some((x) => x.length > 32)) return t(lang, 'Tối đa 10 tag, mỗi tag ≤ 32 ký tự.', 'Up to 10 tags, 32 characters each.');
+  if (!parseVND(f.price_vnd)) return t(lang, 'Giá VND không hợp lệ.', 'Invalid VND price.');
+  if (!parseAVAX(f.price_avax)) return t(lang, 'Giá AVAX không hợp lệ.', 'Invalid AVAX price.');
+  if (!file) return t(lang, 'Hãy chọn file .zip.', 'Choose a .zip file.');
+  if (!file.name.toLowerCase().endsWith('.zip')) return t(lang, 'Chỉ nhận file .zip.', 'Only .zip files are accepted.');
+  if (file.size === 0 || file.size > MAX_BYTES) return t(lang, 'File phải nhỏ hơn 500 MB.', 'File must be under 500 MB.');
+  return null;
 }
 
-export default function UploadAssetView({ lang, onNavigateToMarketplace, onAddAsset }: UploadAssetViewProps) {
-  const isVN = lang === 'VN';
-  const [selectedType, setSelectedType] = useState<'design' | 'other' | 'code' | 'video' | 'music' | 'document'>('code');
-  const [dragActive, setDragActive] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  
-  // Form values
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [category, setCategory] = useState('');
-  const [price, setPrice] = useState('1.25');
-  const [licenseType, setLicenseType] = useState<'commercial' | 'personal' | 'exclusive' | 'open-source'>('commercial');
-  const [tags, setTags] = useState<string[]>(['DeFi', 'React', 'dApp']);
-  const [tagInput, setTagInput] = useState('');
+const splitTags = (s: string) => s.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
 
-  const assetTypes: { id: 'design' | 'other' | 'code' | 'video' | 'music' | 'document'; label: string; desc: string; icon: React.ComponentType<{ className?: string }>; color: string; }[] = [
-    { id: 'code', label: isVN ? 'Code' : 'Code', desc: isVN ? 'Source code, Script, dApp...' : 'Source code, Script, dApp...', icon: Code, color: 'from-blue-500/10 to-indigo-500/10 hover:border-blue-500' },
-    { id: 'music', label: isVN ? 'Music / Audio' : 'Music / Audio', desc: isVN ? 'Bài hát, Beat, Soundtrack...' : 'Songs, Beats, Soundtracks...', icon: Music, color: 'from-pink-500/10 to-rose-500/10 hover:border-pink-500' },
-    { id: 'design', label: isVN ? 'Design' : 'Design', desc: isVN ? 'UI/UX, Graphic, Illustration...' : 'UI/UX, Graphics, Illustrations...', icon: Palette, color: 'from-amber-500/10 to-orange-500/10 hover:border-amber-500' },
-    { id: 'video', label: isVN ? '3D / Video' : '3D / Video', desc: isVN ? '3D Model, Animation, Video...' : '3D Models, Animations, Videos...', icon: Video, color: 'from-violet-500/10 to-purple-500/10 hover:border-violet-500' },
-    { id: 'document', label: isVN ? 'Document' : 'Document', desc: isVN ? 'Ebook, Template, v.v...' : 'Ebooks, Templates, docs...', icon: FileText, color: 'from-emerald-500/10 to-teal-500/10 hover:border-emerald-500' },
-    { id: 'other', label: isVN ? 'Khác' : 'Other', desc: isVN ? 'Loại tài sản khác' : 'Other dynamic assets', icon: HelpCircle, color: 'from-slate-500/10 to-slate-600/10 hover:border-slate-500' }
-  ];
+function Steps({ lang, at }: { lang: Lang; at: number }) {
+  const names = [t(lang, 'Thông tin', 'Details'), t(lang, 'Tải lên', 'Upload'), t(lang, 'Kiểm định', 'Verification'), t(lang, 'Đăng ký on-chain', 'On-chain')];
+  return (
+    <ol className="grid grid-cols-4 gap-2">
+      {names.map((n, i) => (
+        <li key={n} className={`text-[10px] font-extrabold uppercase tracking-wider pt-2 border-t-2 ${i <= at ? 'border-blue-600 text-blue-600' : 'border-slate-200 dark:border-slate-800 text-slate-400'}`}>
+          {i + 1}. {n}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
-  const handleDrag = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.type === "dragenter" || e.type === "dragover") {
-      setDragActive(true);
-    } else if (e.type === "dragleave") {
-      setDragActive(false);
-    }
-  };
+/** Self-service seller persona (PUT /me/role): CLIENT becomes BOTH so buying still works. */
+function BecomeSeller({ lang, keepBuying }: { lang: Lang; keepBuying: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>(null);
+  return (
+    <div className={`${card} max-w-xl mx-auto p-6 space-y-4 text-center`}>
+      <p className="text-sm font-extrabold text-slate-900 dark:text-white">{t(lang, 'Bắt đầu bán tài sản số', 'Start selling digital assets')}</p>
+      <p className="text-xs text-slate-500">
+        {t(lang, 'Bật vai trò người bán cho tài khoản của bạn. Bạn vẫn mua được tài sản như trước.', 'Enable the seller role on your account. You can still buy assets as before.')}
+      </p>
+      {!!err && <ErrorBox lang={lang} error={err} />}
+      <Button
+        loading={busy}
+        onClick={async () => {
+          setBusy(true);
+          setErr(null);
+          try {
+            await selectRole(keepBuying ? 'BOTH' : 'FREELANCER');
+          } catch (e) {
+            setErr(e);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {t(lang, 'Trở thành người bán', 'Become a seller')}
+      </Button>
+    </div>
+  );
+}
 
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragActive(false);
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      setSelectedFile(e.dataTransfer.files[0]);
-    }
-  };
-
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setSelectedFile(e.target.files[0]);
-    }
-  };
-
-  const handleAddTag = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && tagInput.trim()) {
-      if (!tags.includes(tagInput.trim())) {
-        setTags([...tags, tagInput.trim()]);
-      }
-      setTagInput('');
-    }
-  };
-
-  const removeTag = (tagToRemove: string) => {
-    setTags(tags.filter(t => t !== tagToRemove));
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title) return;
-
-    // Trigger adding mock asset to our registry if listener exists
-    if (onAddAsset) {
-      onAddAsset({
-        id: 'user-asset-' + Date.now(),
-        title: title,
-        description: description || (isVN ? 'Asset số chất lượng cao được đăng ký bản quyền blockchain.' : 'High-quality digital asset registered with copyright on blockchain.'),
-        category: category || (selectedType === 'code' ? 'Code' : selectedType === 'music' ? 'Music' : selectedType === 'design' ? 'Design' : 'Other'),
-        price: parseFloat(price) || 1.25,
-        tags: tags,
-        type: selectedType,
-        author: 'Nguyễn Minh Anh',
-        authorAddress: '0x7A3...8F2c',
-        likes: 0,
-        views: 1,
-        isVerified: true,
-        isNew: true,
-        license: licenseType
-      });
-    }
-
-    // Direct navigate to marketplace to let user find it!
-    onNavigateToMarketplace();
-  };
+/** Steps 3–4: watch the pipeline, then register on-chain and list. */
+function Progress({ lang, assetId, onOpenAsset, onReset }: { lang: Lang; assetId: string; onOpenAsset?: (id: string) => void; onReset: () => void }) {
+  const q = useAsset(assetId);
+  const { list } = useAssetMutations();
+  const a = q.data?.asset;
+  if (q.error) return <ErrorBox lang={lang} error={q.error} onRetry={() => q.refetch()} />;
+  if (!isFull(a)) return <div className={`${card} h-32 animate-pulse`} />;
+  const asset: Asset = a;
 
   return (
-    <div className="space-y-8 max-w-6xl mx-auto pb-12">
-      
-      {/* HEADER STATEMENT (Matching Mockup Left-Top panel) */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/60 dark:border-slate-800/60 pb-6">
+    <div className="space-y-5">
+      <Steps lang={lang} at={asset.status === 'PASSED' || asset.status === 'REGISTERING' || asset.status === 'REGISTERED' ? 3 : 2} />
+      <div className={`${card} p-6 space-y-3`}>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">{asset.title}</h2>
+          <StatusBadge lang={lang} status={asset.status} />
+        </div>
+        {['PENDING', 'DETECTING', 'REGISTERING'].includes(asset.status) && (
+          <p className="text-xs text-slate-500 flex items-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+            {asset.status === 'REGISTERING'
+              ? t(lang, 'Đang chờ giao dịch được xác nhận trên chain…', 'Waiting for the transaction to be confirmed…')
+              : t(lang, 'Quét virus, kiểm tra cấu trúc và so trùng lặp bằng AI — thường mất 1–3 phút.', 'Virus scan, structure checks and AI duplicate detection — usually 1–3 minutes.')}
+          </p>
+        )}
+        {asset.status === 'HOLD' && (
+          <p className="text-xs text-orange-600">{t(lang, 'AI thấy nội dung gần giống tài sản khác; kiểm duyệt viên sẽ xem xét trong 24h.', 'AI found close matches; a moderator will review within 24h.')}</p>
+        )}
+        {FAILED.includes(asset.status) && (
+          <div className="space-y-3">
+            {asset.status_reason && <p className="text-xs text-rose-600 font-semibold break-words">{asset.status_reason}</p>}
+            <Button variant="secondary" onClick={onReset}>{t(lang, 'Tải tài sản khác', 'Upload another asset')}</Button>
+          </div>
+        )}
+        {asset.status === 'REGISTERED' && (
+          <div className="space-y-3">
+            <p className="text-xs text-emerald-600 font-semibold flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4" /> {t(lang, 'Đã đăng ký quyền sở hữu on-chain.', 'Ownership registered on-chain.')}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {asset.sale_status !== 'LISTED' ? (
+                <Button loading={list.isPending} onClick={() => list.mutate(asset.id)}>{t(lang, 'Niêm yết lên Marketplace', 'List on marketplace')}</Button>
+              ) : (
+                <span className="text-xs font-extrabold text-emerald-600">{t(lang, 'Đang bán trên Marketplace', 'Listed on marketplace')}</span>
+              )}
+              {onOpenAsset && <Button variant="secondary" onClick={() => onOpenAsset(asset.id)}>{t(lang, 'Xem chi tiết', 'View details')}</Button>}
+            </div>
+            {list.error && <ErrorBox lang={lang} error={list.error} />}
+          </div>
+        )}
+      </div>
+      {asset.status === 'PASSED' && <RegisterOnChain lang={lang} asset={asset} onSubmitted={() => q.refetch()} />}
+    </div>
+  );
+}
+
+export default function UploadAssetView({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsset }: UploadAssetViewProps) {
+  const session = useSession();
+  const categories = useCategories();
+  const parent = useAsset(parentAssetId);
+  const { create, completeUpload, remove } = useAssetMutations();
+  const [form, setForm] = useState<Form>({
+    title: '', description: '', category: '', asset_type: 'source_code', license: 'commercial', tags: '', price_vnd: '', price_avax: '',
+  });
+  const [file, setFile] = useState<File | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [phase, setPhase] = useState<'form' | 'hashing' | 'uploading'>('form');
+  const [progress, setProgress] = useState(0);
+  const [assetId, setAssetId] = useState<string>();
+  const draftRef = useRef<string | undefined>(undefined);
+  const abort = useRef<AbortController | undefined>(undefined);
+
+  // New version: start from the parent's metadata (adjust-state-during-render, once per parent).
+  const p = parent.data?.asset;
+  const [prefilled, setPrefilled] = useState<string>();
+  if (p && prefilled !== p.id) {
+    setPrefilled(p.id);
+    setForm((f) => ({
+      ...f,
+      title: p.title, description: p.description ?? '', category: p.category, asset_type: p.asset_type, license: p.license,
+      tags: p.tags.join(', '),
+    }));
+  }
+
+  useEffect(() => () => abort.current?.abort(), []);
+
+  if (!session) return <Empty>{t(lang, 'Hãy đăng nhập để đăng bán tài sản.', 'Sign in to sell assets.')}</Empty>;
+  if (!canSell(session)) return <BecomeSeller lang={lang} keepBuying={session.roles.includes('CLIENT')} />;
+  if (assetId) {
+    return (
+      <div className="max-w-3xl mx-auto">
+        <Progress lang={lang} assetId={assetId} onOpenAsset={onOpenAsset} onReset={() => { setAssetId(undefined); setFile(null); setPhase('form'); }} />
+      </div>
+    );
+  }
+
+  const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+    setForm({ ...form, [k]: e.target.value });
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const invalid = validate(lang, form, file);
+    if (invalid || !file) return setError(new Error(invalid ?? ''));
+    setError(null);
+    abort.current = new AbortController();
+    try {
+      setPhase('hashing');
+      const sha256 = await sha256Hex(file);
+      const { asset, upload } = await create.mutateAsync({
+        title: form.title.trim(),
+        description: form.description.trim() || undefined,
+        category: form.category,
+        asset_type: form.asset_type,
+        license: form.license,
+        tags: splitTags(form.tags),
+        file_name: file.name,
+        file_size: file.size,
+        sha256,
+        parent_asset_id: parentAssetId,
+      });
+      draftRef.current = asset.id;
+      // Prices are metadata (PATCH, needs the ETag); set them now so listing is one click later.
+      const { headers } = await request(`/assets/${asset.id}`);
+      await api(`/assets/${asset.id}`, {
+        method: 'PATCH',
+        headers: { 'If-Match': headers.get('ETag') ?? '' },
+        body: { price_vnd: parseVND(form.price_vnd), price_avax_wei: parseAVAX(form.price_avax) },
+      });
+      setPhase('uploading');
+      const parts = await uploadParts(file, upload, setProgress, abort.current.signal);
+      await completeUpload.mutateAsync({ id: asset.id, parts });
+      draftRef.current = undefined;
+      setAssetId(asset.id);
+    } catch (err) {
+      setError(err);
+      setPhase('form');
+      // Leave no half-created draft behind (the sweep would abandon it after 24h anyway).
+      if (draftRef.current) remove.mutate(draftRef.current);
+      draftRef.current = undefined;
+    }
+  }
+
+  const busy = phase !== 'form';
+
+  return (
+    <WalletGate lang={lang}>
+      <form onSubmit={submit} className="max-w-3xl mx-auto space-y-5" noValidate>
         <div>
-          <h1 className="text-3xl font-black font-heading tracking-tight text-slate-900 dark:text-white">
-            {isVN ? 'Upload & Đăng ký Asset' : 'Upload & Register Asset'}
+          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+            {parentAssetId ? t(lang, 'Đăng phiên bản mới', 'Publish a new version') : t(lang, 'Đăng bán tài sản số', 'Sell a digital asset')}
           </h1>
-          <p className="text-sm font-semibold text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-            {isVN 
-              ? 'Upload tài sản số của bản và đăng ký bản quyền trên blockchain' 
-              : 'Upload your digital asset and establish secure copyright registration on blockchain'}
+          <p className="text-xs text-slate-500 mt-1">
+            {t(lang, 'Gói .zip được mã hoá khi lưu trữ; người mua chỉ thấy cấu trúc thư mục và README.', 'Bundles are encrypted at rest; buyers only see the file tree and README.')}
           </p>
         </div>
-        <div className="flex items-center gap-1.5 px-4 py-2 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 rounded-2xl text-xs font-black border border-blue-100/60 dark:border-blue-900/10">
-          <Sparkles className="w-4 h-4 text-blue-500" />
-          <span>Freelancer Panel: Nguyễn Minh Anh</span>
+        <Steps lang={lang} at={phase === 'form' ? 0 : 1} />
+
+        {parentAssetId && p && (
+          <p className="text-xs text-slate-500">{t(lang, 'Phiên bản mới của', 'New version of')} <b className="text-slate-900 dark:text-white">{p.title}</b> (v{p.version})</p>
+        )}
+
+        <fieldset disabled={busy} className={`${card} p-6 grid sm:grid-cols-2 gap-4`}>
+          <label className="sm:col-span-2">
+            <span className={label}>{t(lang, 'Tiêu đề', 'Title')} *</span>
+            <input className={input} value={form.title} onChange={set('title')} maxLength={120} required />
+          </label>
+          <label className="sm:col-span-2">
+            <span className={label}>{t(lang, 'Mô tả', 'Description')}</span>
+            <textarea className={`${input} min-h-28`} value={form.description} onChange={set('description')} maxLength={5000} />
+          </label>
+          <label>
+            <span className={label}>{t(lang, 'Loại tài sản', 'Asset type')} *</span>
+            <select className={input} value={form.asset_type} onChange={set('asset_type')}>
+              {TYPES.map((ty) => <option key={ty} value={ty}>{assetTypeLabel(lang, ty)}</option>)}
+            </select>
+          </label>
+          <label>
+            <span className={label}>{t(lang, 'Danh mục', 'Category')} *</span>
+            <select className={input} value={form.category} onChange={set('category')} required>
+              <option value="" disabled>{t(lang, '— Chọn —', '— Choose —')}</option>
+              {categories.data?.map((c) => <option key={c.slug} value={c.slug}>{lang === 'VN' ? c.name_vi : c.name_en}</option>)}
+            </select>
+          </label>
+          <label>
+            <span className={label}>{t(lang, 'Giấy phép', 'License')}</span>
+            <select className={input} value={form.license} onChange={set('license')}>
+              <option value="personal">{t(lang, 'Cá nhân', 'Personal')}</option>
+              <option value="commercial">{t(lang, 'Thương mại', 'Commercial')}</option>
+              <option value="extended">{t(lang, 'Mở rộng', 'Extended')}</option>
+            </select>
+          </label>
+          <label>
+            <span className={label}>{t(lang, 'Tag (phân cách bằng dấu phẩy)', 'Tags (comma separated)')}</span>
+            <input className={input} value={form.tags} onChange={set('tags')} placeholder="react, nextjs, dashboard" />
+          </label>
+          <label>
+            <span className={label}>{t(lang, 'Giá (VND)', 'Price (VND)')} *</span>
+            <input className={input} inputMode="numeric" value={form.price_vnd} onChange={set('price_vnd')} placeholder="250000" />
+          </label>
+          <label>
+            <span className={label}>{t(lang, 'Giá (AVAX)', 'Price (AVAX)')} *</span>
+            <input className={input} inputMode="decimal" value={form.price_avax} onChange={set('price_avax')} placeholder="0.5" />
+          </label>
+          <label className="sm:col-span-2 flex flex-col items-center justify-center gap-2 p-8 rounded-xl border-2 border-dashed border-slate-200 dark:border-slate-800 hover:border-blue-600 cursor-pointer text-center">
+            {file ? <FileArchive className="w-8 h-8 text-blue-600" /> : <UploadCloud className="w-8 h-8 text-slate-400" />}
+            <span className="text-xs font-extrabold text-slate-900 dark:text-white">
+              {file ? `${file.name} · ${formatBytes(file.size)}` : t(lang, 'Chọn file .zip (tối đa 500 MB)', 'Choose a .zip file (max 500 MB)')}
+            </span>
+            <input type="file" accept=".zip,application/zip" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          </label>
+        </fieldset>
+
+        {phase !== 'form' && (
+          <div className={`${card} p-4 space-y-2`}>
+            <div className="flex justify-between text-xs font-bold text-slate-600 dark:text-slate-300">
+              <span>{phase === 'hashing' ? t(lang, 'Đang tính SHA-256…', 'Computing SHA-256…') : t(lang, 'Đang tải lên…', 'Uploading…')}</span>
+              <span>{Math.round(progress * 100)}%</span>
+            </div>
+            <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+              <div className="h-full bg-blue-600 transition-all" style={{ width: `${progress * 100}%` }} />
+            </div>
+            <Button type="button" variant="secondary" onClick={() => abort.current?.abort()}>{t(lang, 'Huỷ', 'Cancel')}</Button>
+          </div>
+        )}
+        {!!error && <ErrorBox lang={lang} error={error} />}
+
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onNavigateToMarketplace} disabled={busy}>{t(lang, 'Quay lại', 'Back')}</Button>
+          <Button type="submit" loading={busy}>{t(lang, 'Tải lên & kiểm định', 'Upload & verify')}</Button>
         </div>
-      </div>
-
-      {/* HORIZONTAL STEPS CHOREOGRAPHY (Exact matches labels) */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-white dark:bg-[#121824] p-5 rounded-3xl border border-slate-100 dark:border-slate-800/40 shadow-[0_8px_30px_rgb(0,0,0,0.02)]">
-        {[
-          { step: 1, label: isVN ? 'Upload & Thông tin' : 'Upload & Information', active: true },
-          { step: 2, label: isVN ? 'Quyền sở hữu' : 'Ownership Rights', active: false },
-          { step: 3, label: isVN ? 'Thiết lập bán' : 'Pricing & Sales', active: false },
-          { step: 4, label: isVN ? 'Xác nhận' : 'Confirmation', active: false }
-        ].map((item, idx) => (
-          <div key={item.step} className="flex items-center gap-3">
-            <div className={`w-8 h-8 rounded-full font-black text-xs flex items-center justify-center shrink-0 ${
-              item.active 
-                ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20' 
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500'
-            }`}>
-              {item.step}
-            </div>
-            <div className="text-left">
-              <p className={`text-xs font-black ${item.active ? 'text-slate-900 dark:text-white' : 'text-slate-400 dark:text-slate-500'}`}>
-                {item.label}
-              </p>
-            </div>
-            {idx < 3 && <ChevronRight className="w-4 h-4 text-slate-300 dark:text-slate-700 hidden md:block ml-auto" />}
-          </div>
-        ))}
-      </div>
-
-      {/* CORE SPLIT SCREEN GRID FORM */}
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        
-        {/* COLUMN 1: LOẠI ASSET & FILE UPLOAD (6 cols out of 12) */}
-        <div className="lg:col-span-7 space-y-8">
-          
-          {/* LOẠI ASSET (Matching grid options with specific icons/gradient states) */}
-          <div className="bg-white dark:bg-[#121824] p-6 sm:p-8 rounded-3xl border border-slate-100 dark:border-slate-800/40 shadow-sm space-y-6">
-            <h2 className="text-base font-black font-heading tracking-tight text-slate-900 dark:text-white">
-              {isVN ? 'Loại Asset' : 'Asset Type'}
-            </h2>
-            
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {assetTypes.map((type) => {
-                const Icon = type.icon;
-                const isSelected = selectedType === type.id;
-                return (
-                  <button
-                    type="button"
-                    key={type.id}
-                    onClick={() => setSelectedType(type.id)}
-                    className={`p-4 rounded-2xl border text-left transition-all relative flex flex-row items-center gap-4 cursor-pointer ${
-                      isSelected 
-                        ? 'border-blue-600 bg-blue-50/20 dark:bg-blue-950/20 shadow-sm' 
-                        : 'border-slate-200/70 dark:border-slate-800/60 bg-transparent hover:bg-slate-50/50 dark:hover:bg-slate-900/30'
-                    }`}
-                  >
-                    <div className={`w-11 h-11 rounded-xl bg-gradient-to-tr ${type.color} flex items-center justify-center shrink-0`}>
-                      <Icon className={`w-5 h-5 ${isSelected ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500'}`} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-black text-slate-900 dark:text-white leading-tight">
-                        {type.label}
-                      </p>
-                      <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 mt-0.5 truncate leading-tight">
-                        {type.desc}
-                      </p>
-                    </div>
-                    {isSelected && (
-                      <div className="absolute top-3 right-3 w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center text-[8px] font-bold">
-                        ✓
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* FILE UPLOAD ZONE (Perfect responsive drag indicator) */}
-          <div className="bg-white dark:bg-[#121824] p-6 sm:p-8 rounded-3xl border border-slate-100 dark:border-slate-800/40 shadow-sm space-y-6">
-            <h2 className="text-base font-black font-heading tracking-tight text-slate-900 dark:text-white">
-              {isVN ? 'File Asset' : 'Asset File Upload'}
-            </h2>
-            
-            <div 
-              onDragEnter={handleDrag}
-              onDragOver={handleDrag}
-              onDragLeave={handleDrag}
-              onDrop={handleDrop}
-              className={`border-2 border-dashed rounded-3xl p-8 text-center transition-all flex flex-col items-center justify-center min-h-[220px] ${
-                dragActive 
-                  ? 'border-blue-600 bg-blue-50/10' 
-                  : selectedFile 
-                    ? 'border-emerald-500/60 bg-emerald-50/10' 
-                    : 'border-slate-200 dark:border-slate-800/80 hover:border-blue-500'
-              }`}
-            >
-              <input 
-                type="file" 
-                id="asset-file-picker" 
-                className="hidden" 
-                onChange={handleFileSelect}
-                accept=".zip,.rar,.mp3,.wav,.mp4,.png,.pdf,.json,.sol"
-              />
-              
-              <div className={`w-14 h-14 rounded-full flex items-center justify-center mb-4 ${
-                selectedFile ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
-              }`}>
-                <UploadCloud className="w-7 h-7" />
-              </div>
-
-              {selectedFile ? (
-                <div className="space-y-2">
-                  <p className="text-xs font-black text-slate-900 dark:text-white">
-                    {selectedFile.name}
-                  </p>
-                  <p className="text-[10px] font-bold text-slate-400">
-                    {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
-                  </p>
-                  <button 
-                    type="button" 
-                    onClick={() => setSelectedFile(null)}
-                    className="mt-2 text-[10px] font-black text-rose-500 hover:underline inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <X className="w-3 h-3" /> {isVN ? 'Xóa file' : 'Remove file'}
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
-                    {isVN ? 'Kéo & thả file vào đây hoặc' : 'Drag & drop your files here or'}
-                  </p>
-                  <label 
-                    htmlFor="asset-file-picker"
-                    className="inline-flex px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl shadow-md shadow-blue-500/10 cursor-pointer transition-transform active:scale-95"
-                  >
-                    {isVN ? 'Chọn file' : 'Browse File'}
-                  </label>
-                  <p className="text-[10px] font-bold text-slate-400 leading-tight">
-                    {isVN 
-                      ? 'Hỗ trợ: .zip, .rar, .mp3, .wav, .mp4, .png, .pdf, .json, .sol, v.v... (Tối đa 2GB)' 
-                      : 'Supports: .zip, .rar, .mp3, .wav, .mp4, .png, .pdf, .json, .sol, etc (Max 2GB)'}
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* COLUMN 2: ASSET DETAILS META FORM (5 cols out of 12) */}
-        <div className="lg:col-span-5 space-y-8">
-          <div className="bg-white dark:bg-[#121824] p-6 sm:p-8 rounded-3xl border border-slate-100 dark:border-slate-800/40 shadow-sm space-y-6">
-            <h2 className="text-base font-black font-heading tracking-tight text-slate-900 dark:text-white">
-              {isVN ? 'Thông tin chi tiết' : 'Asset Information'}
-            </h2>
-
-            <div className="space-y-5">
-              
-              {/* ASSET TITLE */}
-              <div className="space-y-2">
-                <label className="text-xs font-black text-slate-700 dark:text-slate-300">
-                  {isVN ? 'Tiêu đề Asset *' : 'Asset Title *'}
-                </label>
-                <input 
-                  type="text"
-                  required
-                  placeholder={isVN ? 'Nhập tiêu đề asset của bạn' : 'Enter your asset title'}
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="w-full px-4 py-3 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:border-blue-600 focus:outline-none transition-colors"
-                />
-              </div>
-
-              {/* ASSET DESCRIPTION */}
-              <div className="space-y-2">
-                <div className="flex justify-between items-center">
-                  <label className="text-xs font-black text-slate-700 dark:text-slate-300">
-                    {isVN ? 'Mô tả Asset *' : 'Asset Description *'}
-                  </label>
-                  <span className="text-[10px] font-bold text-slate-400">
-                    {description.length}/1000
-                  </span>
-                </div>
-                <textarea 
-                  required
-                  rows={4}
-                  placeholder={isVN ? 'Mô tả chi tiết về asset, tính năng, công dụng...' : 'Detail features, technology stack, licensing benefits...'}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  maxLength={1000}
-                  className="w-full px-4 py-3 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:border-blue-600 focus:outline-none transition-colors resize-none"
-                />
-              </div>
-
-              {/* ASSET CATEGORY SELECT */}
-              <div className="space-y-2">
-                <label className="text-xs font-black text-slate-700 dark:text-slate-300">
-                  {isVN ? 'Danh mục' : 'Category'}
-                </label>
-                <select 
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full px-4 py-3 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:border-blue-600 focus:outline-none transition-colors cursor-pointer"
-                >
-                  <option value="">{isVN ? 'Chọn danh mục' : 'Select category'}</option>
-                  <option value="DeFi dApp">DeFi Application</option>
-                  <option value="Lo-Fi Chill Beat">Music & Chill Beats</option>
-                  <option value="Finance UI Kit">UI/UX Kits & Figma</option>
-                  <option value="3D Sci-Fi Models">3D Models</option>
-                  <option value="Smart Contracts">Blockchain Solidity Contracts</option>
-                  <option value="SaaS Templates">Website & Landing Templates</option>
-                </select>
-              </div>
-
-              {/* PRICE SETTING FIELD (Adding for robustness to represent the value) */}
-              <div className="space-y-2">
-                <label className="text-xs font-black text-slate-700 dark:text-slate-300 flex items-center justify-between">
-                  <span>{isVN ? 'Mức giá đề xuất (ETH) *' : 'Suggested Pricing (ETH) *'}</span>
-                  <span className="text-[10px] font-bold text-slate-400">≈ ${(parseFloat(price || '0') * 1968).toLocaleString()} USD</span>
-                </label>
-                <input 
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  placeholder="1.25"
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
-                  className="w-full px-4 py-3 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:border-blue-600 focus:outline-none transition-colors"
-                />
-              </div>
-
-              {/* LOẠI GIẤY PHÉP SỬ DỤNG (Module M04) */}
-              <div className="space-y-2">
-                <label className="text-xs font-black text-slate-700 dark:text-slate-300 flex items-center justify-between">
-                  <span>{isVN ? 'Loại giấy phép sử dụng (License Type) *' : 'License Type *'}</span>
-                  <span className="text-[10px] text-blue-600 dark:text-blue-400 font-bold">M04 · Core</span>
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {[
-                    { id: 'commercial', nameVN: 'Thương mại (Commercial)', descVN: 'Dùng cho dự án kinh doanh kiếm tiền' },
-                    { id: 'personal', nameVN: 'Cá nhân (Personal)', descVN: 'Phi thương mại, học tập, nghiên cứu' },
-                    { id: 'exclusive', nameVN: 'Độc quyền (Exclusive NFT)', descVN: 'Chuyển nhượng 100% quyền sở hữu' },
-                    { id: 'open-source', nameVN: 'Mã nguồn mở (Open Source)', descVN: 'MIT / Apache 2.0 tự do phát triển' }
-                  ].map((lic) => (
-                    <button
-                      type="button"
-                      key={lic.id}
-                      onClick={() => setLicenseType(lic.id as typeof licenseType)}
-                      className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                        licenseType === lic.id
-                          ? 'border-blue-600 bg-blue-50/20 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400 font-bold shadow-xs'
-                          : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300'
-                      }`}
-                    >
-                      <p className="text-[11px] font-black leading-tight">{lic.nameVN}</p>
-                      <p className="text-[9px] text-slate-400 mt-0.5 leading-tight">{lic.descVN}</p>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* ASSET TAGS */}
-              <div className="space-y-2">
-                <label className="text-xs font-black text-slate-700 dark:text-slate-300">
-                  {isVN ? 'Tags' : 'Tags'}
-                </label>
-                <div className="relative">
-                  <input 
-                    type="text"
-                    placeholder={isVN ? 'Thêm tag và nhấn Enter' : 'Add tag and press Enter'}
-                    value={tagInput}
-                    onChange={(e) => setTagInput(e.target.value)}
-                    onKeyDown={handleAddTag}
-                    className="w-full px-4 py-3 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:border-blue-600 focus:outline-none transition-colors"
-                  />
-                  <div className="absolute right-3 top-2.5 flex items-center justify-center text-slate-400">
-                    <Plus className="w-4 h-4 cursor-pointer hover:text-blue-600" onClick={() => {
-                      if (tagInput.trim() && !tags.includes(tagInput.trim())) {
-                        setTags([...tags, tagInput.trim()]);
-                        setTagInput('');
-                      }
-                    }} />
-                  </div>
-                </div>
-
-                {/* Display list of entered tags */}
-                {tags.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 mt-3">
-                    {tags.map((tag) => (
-                      <span 
-                        key={tag} 
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-black bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
-                      >
-                        {tag}
-                        <X 
-                          className="w-2.5 h-2.5 cursor-pointer hover:text-rose-500 text-slate-400" 
-                          onClick={() => removeTag(tag)}
-                        />
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-            </div>
-
-            {/* BUTTONS ROW (Matching mockup layout) */}
-            <div className="flex items-center justify-between gap-4 pt-4 border-t border-slate-100 dark:border-slate-800/40">
-              <button
-                type="button"
-                onClick={onNavigateToMarketplace}
-                className="flex-1 py-3 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-900 text-xs font-black rounded-xl cursor-pointer transition-colors"
-              >
-                {isVN ? 'Hủy' : 'Cancel'}
-              </button>
-              <button
-                type="submit"
-                disabled={!title}
-                className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-black rounded-xl cursor-pointer transition-all inline-flex items-center justify-center gap-1.5 shadow-md shadow-blue-500/10"
-              >
-                <span>{isVN ? 'Tiếp tục' : 'Continue'}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-
-          </div>
-        </div>
-
       </form>
-
-    </div>
+    </WalletGate>
   );
 }

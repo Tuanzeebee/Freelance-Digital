@@ -334,7 +334,7 @@ export default function OnboardingPageView({
               <LogoSVG className="w-5 h-5" />
             </div>
             <div className="hidden sm:block">
-              <div className="text-sm font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5 leading-none">
+              <div className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5 leading-none">
                 <span>Prova</span>
                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
                   ONBOARDING
@@ -445,7 +445,7 @@ export default function OnboardingPageView({
                   <div className="w-6 h-6 rounded-lg bg-blue-600 flex items-center justify-center text-white shadow-sm">
                     <Sparkles className="w-3.5 h-3.5" />
                   </div>
-                  <span className="text-[11px] font-black tracking-wider text-blue-400">PROVA GENESIS PASS</span>
+                  <span className="text-[11px] font-extrabold tracking-wider text-blue-400">PROVA GENESIS PASS</span>
                 </div>
                 <span className="text-[10px] font-mono bg-white/10 px-2 py-0.5 rounded border border-white/10 font-bold">
                   {genesisId}
@@ -528,7 +528,7 @@ export default function OnboardingPageView({
                             : 'text-slate-400 dark:text-slate-500 opacity-50'
                         }`}
                       >
-                        <div className={`w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-black ${
+                        <div className={`w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-extrabold ${
                           isDone 
                             ? 'bg-emerald-500 text-white' 
                             : isCurrent 
@@ -571,10 +571,10 @@ export default function OnboardingPageView({
                       className="h-full flex flex-col justify-between"
                     >
                       <div className="mb-2 sm:mb-3">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-[#0052FF] dark:text-blue-400">
+                        <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#0052FF] dark:text-blue-400">
                           {lang === 'VN' ? 'BƯỚC 1/6 • XÁC ĐỊNH VAI TRÒ' : 'STEP 1/6 • DEFINE YOUR ROLE'}
                         </span>
-                        <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight mt-0.5">
+                        <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-0.5">
                           {lang === 'VN' ? 'Bạn tham gia Prova với tư cách nào?' : 'What brings you to Prova today?'}
                         </h2>
                         <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -645,10 +645,10 @@ export default function OnboardingPageView({
                       className="h-full flex flex-col justify-between"
                     >
                       <div className="mb-2 sm:mb-3">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-[#0052FF] dark:text-blue-400">
+                        <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#0052FF] dark:text-blue-400">
                           {lang === 'VN' ? 'BƯỚC 2/6 • KÊNH TIẾP CẬN' : 'STEP 2/6 • DISCOVERY SOURCE'}
                         </span>
-                        <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight mt-0.5">
+                        <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-0.5">
                           {lang === 'VN' ? 'Bạn biết đến Prova qua kênh nào?' : 'How did you hear about Prova?'}
                         </h2>
                         <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -710,14 +710,14 @@ export default function OnboardingPageView({
                     >
                       <div className="mb-2 sm:mb-3">
                         <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-black uppercase tracking-widest text-[#0052FF] dark:text-blue-400">
+                          <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#0052FF] dark:text-blue-400">
                             {lang === 'VN' ? 'BƯỚC 3/6 • LĨNH VỰC HOẠT ĐỘNG' : 'STEP 3/6 • SPECIALTY DOMAINS'}
                           </span>
                           <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
                             {selectedDomains.length} {lang === 'VN' ? 'đã chọn (có thể chọn nhiều)' : 'selected'}
                           </span>
                         </div>
-                        <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight mt-0.5">
+                        <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-0.5">
                           {lang === 'VN' ? 'Lĩnh vực hoặc kỹ năng bạn quan tâm?' : 'Select your primary skill domains'}
                         </h2>
                         <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -778,10 +778,10 @@ export default function OnboardingPageView({
                       className="h-full flex flex-col justify-between"
                     >
                       <div className="mb-2 sm:mb-3">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-[#0052FF] dark:text-blue-400">
+                        <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#0052FF] dark:text-blue-400">
                           {lang === 'VN' ? 'BƯỚC 4/6 • MỤC TIÊU TRỌNG TÂM' : 'STEP 4/6 • PRIMARY OBJECTIVE'}
                         </span>
-                        <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight mt-0.5">
+                        <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-0.5">
                           {lang === 'VN' ? 'Giá trị lớn nhất bạn tìm kiếm tại Prova?' : 'What core utility matters most to you?'}
                         </h2>
                         <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -847,10 +847,10 @@ export default function OnboardingPageView({
                       className="h-full flex flex-col justify-between"
                     >
                       <div className="mb-2 sm:mb-3">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-[#0052FF] dark:text-blue-400">
+                        <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#0052FF] dark:text-blue-400">
                           {lang === 'VN' ? 'BƯỚC 5/6 • CỔNG THANH TOÁN & KÝ QUỸ' : 'STEP 5/6 • PAYMENT & ESCROW'}
                         </span>
-                        <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight mt-0.5">
+                        <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-0.5">
                           {lang === 'VN' ? 'Phương thức nạp rút & nhận thù lao ưa thích?' : 'Preferred settlement channel'}
                         </h2>
                         <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -920,10 +920,10 @@ export default function OnboardingPageView({
                       </div>
 
                       <div>
-                        <span className="text-[10px] font-black uppercase tracking-widest text-[#0052FF] dark:text-blue-400">
+                        <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#0052FF] dark:text-blue-400">
                           {lang === 'VN' ? 'KHẢO SÁT HOÀN TẤT • SẴN SÀNG KÍCH HOẠT' : 'SURVEY COMPLETE • READY TO LAUNCH'}
                         </span>
-                        <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight mt-0.5">
+                        <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-0.5">
                           {lang === 'VN' ? 'Chào mừng bạn đến với Prova!' : 'Welcome to Your Prova Workspace!'}
                         </h2>
                         <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto mt-1">

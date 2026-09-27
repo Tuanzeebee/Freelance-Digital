@@ -157,7 +157,7 @@ def load_upwork_2024() -> pd.DataFrame:
     u = pd.read_csv(_raw_path("upwork_2024"))
     desc = u["description"].astype(str)
     price_type = np.select(
-        [u["is_hourly"] == True, u["is_hourly"] == False],  # noqa: E712 — cột có NaN
+        [u["is_hourly"].eq(True), u["is_hourly"].eq(False)],
         ["hourly", "fixed"],
         default="unknown",
     )

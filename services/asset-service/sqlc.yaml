@@ -1,0 +1,36 @@
+# sqlc reads the golang-migrate files directly (ADR-003 Q5); down files are ignored.
+# Regenerate: MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W):/src" -w /src sqlc/sqlc:1.27.0 generate
+version: "2"
+sql:
+  - engine: postgresql
+    schema: migrations
+    queries: internal/repository/queries
+    gen:
+      go:
+        package: sqlcdb
+        out: internal/repository/sqlcdb
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        overrides:
+          - db_type: uuid
+            go_type: github.com/google/uuid.UUID
+          - db_type: uuid
+            nullable: true
+            go_type:
+              import: github.com/google/uuid
+              type: UUID
+              pointer: true
+          - db_type: timestamptz
+            go_type: time.Time
+          - db_type: timestamptz
+            nullable: true
+            go_type:
+              type: time.Time
+              pointer: true
+          - db_type: date
+            go_type: time.Time
+          # The ::text cast in the view hides nullability from sqlc.
+          - column: asset_rows.price_avax_wei
+            go_type:
+              type: string
+              pointer: true

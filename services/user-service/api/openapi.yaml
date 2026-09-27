@@ -408,6 +408,25 @@ paths:
       responses:
         "200": {description: Profile}
         "401": {$ref: "#/components/responses/Unauthorized"}
+  /api/v1/me/role:
+    put:
+      tags: [profile]
+      summary: Pick the marketplace persona (CLIENT | FREELANCER | BOTH); refresh the access token afterwards
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: {type: string, enum: [CLIENT, FREELANCER, BOTH]}
+      responses:
+        "200": {description: "Active roles after the change"}
+        "400": {description: "ROLE_NOT_SELECTABLE (ADMIN, MODERATOR... are admin-granted only)"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "429": {description: RATE_LIMITED}
 
   /api/v1/admin/rbac/roles:
     get:

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Adaptive icon foreground: FDASmart hexagon shard mark (from web LogoSVG.tsx),
+<!-- Adaptive icon foreground: Prova hexagon shard mark (from web LogoSVG.tsx),
      rendered white and scaled into the 72dp safe zone of the 108dp canvas.
      Group maps the original 256x256 artwork: p -> p*0.28 + 18. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"

@@ -71,7 +71,7 @@ export default function TransactionSuccessView({
         </div>
 
         <div className="space-y-2">
-          <h2 className="text-2xl sm:text-3xl font-black font-sans text-slate-900 dark:text-white tracking-tight">
+          <h2 className="text-2xl sm:text-3xl font-extrabold font-sans text-slate-900 dark:text-white tracking-tight">
             {t.statusCompleted}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 font-bold">
@@ -83,7 +83,7 @@ export default function TransactionSuccessView({
         <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 text-xs font-bold text-left bg-slate-50/20 dark:bg-[#10141F]/30">
           <div className="p-4 flex items-center justify-between">
             <span className="text-slate-400 dark:text-slate-500">{t.completedGrid.project}</span>
-            <span className="text-slate-800 dark:text-white font-black truncate max-w-[200px]">{t.title}</span>
+            <span className="text-slate-800 dark:text-white font-extrabold truncate max-w-[200px]">{t.title}</span>
           </div>
           <div className="p-4 flex items-center justify-between">
             <span className="text-slate-400 dark:text-slate-500">{t.completedGrid.client}</span>
@@ -94,17 +94,17 @@ export default function TransactionSuccessView({
                 referrerPolicy="no-referrer"
                 className="w-5.5 h-5.5 rounded-full border border-slate-200 dark:border-slate-700 object-cover"
               />
-              <span className="text-slate-800 dark:text-white font-black">Trần Quang Huy</span>
+              <span className="text-slate-800 dark:text-white font-extrabold">Trần Quang Huy</span>
               <span className="text-[#0052FF]">✓</span>
             </div>
           </div>
           <div className="p-4 flex items-center justify-between">
             <span className="text-slate-400 dark:text-slate-500">{t.completedGrid.amount}</span>
-            <span className="text-emerald-500 font-black">600 USDC</span>
+            <span className="text-emerald-500 font-extrabold">600 USDC</span>
           </div>
           <div className="p-4 flex items-center justify-between">
             <span className="text-slate-400 dark:text-slate-500">{t.completedGrid.time}</span>
-            <span className="text-slate-800 dark:text-white font-black">18/05/2025 - 14:30</span>
+            <span className="text-slate-800 dark:text-white font-extrabold">18/05/2025 - 14:30</span>
           </div>
           <div className="p-4 flex items-center justify-between">
             <span className="text-slate-400 dark:text-slate-500">{t.completedGrid.tx}</span>
@@ -120,7 +120,7 @@ export default function TransactionSuccessView({
             <a 
               href="#" 
               onClick={(e) => e.preventDefault()}
-              className="text-[#0052FF] hover:underline flex items-center gap-1 font-black cursor-pointer"
+              className="text-[#0052FF] hover:underline flex items-center gap-1 font-extrabold cursor-pointer"
             >
               <span>{t.completedGrid.etherscan}</span>
               <ExternalLink className="w-3.5 h-3.5" />
@@ -132,13 +132,13 @@ export default function TransactionSuccessView({
         <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
           <button 
             onClick={onViewNFTs}
-            className="w-full sm:flex-1 py-3 px-5 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 font-black hover:bg-slate-50 dark:hover:bg-slate-800 text-xs transition-all active:scale-95 cursor-pointer shadow-sm"
+            className="w-full sm:flex-1 py-3 px-5 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 font-extrabold hover:bg-slate-50 dark:hover:bg-slate-800 text-xs transition-all active:scale-95 cursor-pointer shadow-sm"
           >
             {t.viewMyNFT}
           </button>
           <button 
             onClick={onBackToProject}
-            className="w-full sm:flex-1 py-3 px-5 rounded-xl bg-[#0052FF] hover:bg-[#0042D0] text-white font-black text-xs shadow-md shadow-[#0052FF]/10 transition-all active:scale-95 cursor-pointer"
+            className="w-full sm:flex-1 py-3 px-5 rounded-xl bg-[#0052FF] hover:bg-[#0042D0] text-white font-extrabold text-xs shadow-md shadow-[#0052FF]/10 transition-all active:scale-95 cursor-pointer"
           >
             {t.backToProject}
           </button>
@@ -150,7 +150,7 @@ export default function TransactionSuccessView({
         {/* Decorative grids */}
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.06),transparent_65%)] pointer-events-none" />
         
-        <div className="flex items-center justify-between z-10 text-white/50 text-[10px] font-black uppercase tracking-wider">
+        <div className="flex items-center justify-between z-10 text-white/50 text-[10px] font-extrabold uppercase tracking-wider">
           <span>{t.nftOwnership}</span>
           <span className="p-1 px-2.5 bg-white/10 rounded-full text-white text-[9px] flex items-center gap-1">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -190,7 +190,7 @@ export default function TransactionSuccessView({
 
         {/* Metadata labels */}
         <div className="space-y-2 text-center z-10">
-          <h3 className="text-base font-black tracking-tight text-white/95">
+          <h3 className="text-base font-extrabold tracking-tight text-white/95">
             {t.nftMinted}
           </h3>
           <p className="text-xs text-white/60 leading-relaxed font-bold max-w-[250px] mx-auto">
@@ -201,7 +201,7 @@ export default function TransactionSuccessView({
         {/* Embedded view token CTA */}
         <button 
           onClick={onViewNFTs}
-          className="w-full mt-4 py-3 bg-white/10 hover:bg-white/20 text-white font-black rounded-xl text-xs tracking-wider transition-all z-10 cursor-pointer border border-white/10"
+          className="w-full mt-4 py-3 bg-white/10 hover:bg-white/20 text-white font-extrabold rounded-xl text-xs tracking-wider transition-all z-10 cursor-pointer border border-white/10"
         >
           {t.viewMyNFT}
         </button>

@@ -132,7 +132,7 @@ export default function FreelancerRecommendations({
       {/* Upper Title Area */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black font-heading tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+          <h1 className="text-2xl font-extrabold font-heading tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
             <Sparkles className="w-6 h-6 text-[#0052FF]" />
             <span>{isVN ? 'Job Recommendations cho Freelancer' : 'Job Recommendations for Freelancer'}</span>
           </h1>
@@ -146,7 +146,7 @@ export default function FreelancerRecommendations({
 
         <button 
           onClick={onViewAllJobs}
-          className="flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-xl text-xs font-black text-[#0052FF] dark:text-blue-400 transition-all cursor-pointer"
+          className="flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-xl text-xs font-extrabold text-[#0052FF] dark:text-blue-400 transition-all cursor-pointer"
         >
           <span>{isVN ? 'Tất cả Job' : 'All Jobs'}</span>
           <ArrowRight className="w-4 h-4" />
@@ -179,7 +179,7 @@ export default function FreelancerRecommendations({
 
                   {/* Absolute Top Rating badge and Save icon */}
                   <div className="absolute top-2 left-2 right-2 flex justify-between items-center z-10">
-                    <div className="px-2.5 py-1 bg-white/95 dark:bg-[#121824]/95 rounded-lg flex items-center gap-1 shadow-sm text-[10px] font-black text-slate-800 dark:text-white">
+                    <div className="px-2.5 py-1 bg-white/95 dark:bg-[#121824]/95 rounded-lg flex items-center gap-1 shadow-sm text-[10px] font-extrabold text-slate-800 dark:text-white">
                       {getMatchBadgeIcon(job.matchType)}
                       <span>{isVN ? `Độ phù hợp: ${job.matchScore}%` : `Match: ${job.matchScore}%`}</span>
                     </div>
@@ -198,7 +198,7 @@ export default function FreelancerRecommendations({
                   {job.tags.map((tag) => (
                     <span 
                       key={tag}
-                      className="px-2 py-0.5 bg-blue-50/70 dark:bg-blue-900/15 text-[#0052FF] dark:text-blue-400 text-[9px] font-black rounded"
+                      className="px-2 py-0.5 bg-blue-50/70 dark:bg-blue-900/15 text-[#0052FF] dark:text-blue-400 text-[9px] font-extrabold rounded"
                     >
                       {tag}
                     </span>
@@ -206,12 +206,12 @@ export default function FreelancerRecommendations({
                 </div>
 
                 {/* Heading details */}
-                <h3 className="text-xs font-black text-slate-950 dark:text-white tracking-tight leading-snug group-hover:text-[#0052FF] transition-all min-h-[32px] line-clamp-2">
+                <h3 className="text-xs font-extrabold text-slate-950 dark:text-white tracking-tight leading-snug group-hover:text-[#0052FF] transition-all min-h-[32px] line-clamp-2">
                   {job.title}
                 </h3>
 
                 <div className="flex items-center gap-1.5 mt-2 text-[10px] text-slate-400 font-bold">
-                  <div className="w-4 h-4 rounded-full bg-blue-100 flex items-center justify-center font-black text-[8px] text-[#0052FF]">
+                  <div className="w-4 h-4 rounded-full bg-blue-100 flex items-center justify-center font-extrabold text-[8px] text-[#0052FF]">
                     C
                   </div>
                   <span className="text-slate-800 dark:text-slate-200 font-extrabold">{job.clientName}</span>
@@ -225,11 +225,11 @@ export default function FreelancerRecommendations({
                 <div className="grid grid-cols-2 gap-2 text-[10px] text-slate-400 font-bold pb-2">
                   <div>
                     <span className="block uppercase tracking-wider text-[8px] text-slate-400">{isVN ? "NGÂN SÁCH" : "BUDGET"}</span>
-                    <span className="text-slate-950 dark:text-white font-black mt-0.5 block">{job.budget}</span>
+                    <span className="text-slate-950 dark:text-white font-extrabold mt-0.5 block">{job.budget}</span>
                   </div>
                   <div>
                     <span className="block uppercase tracking-wider text-[8px] text-slate-400">{isVN ? "HẠN NỘP" : "DEADLINE"}</span>
-                    <span className="text-slate-950 dark:text-white font-black mt-0.5 block">{job.deadline}</span>
+                    <span className="text-slate-950 dark:text-white font-extrabold mt-0.5 block">{job.deadline}</span>
                   </div>
                   <div className="col-span-2 pt-1 flex items-center gap-3 border-t border-slate-100 dark:border-slate-800/40 mt-1">
                     <span className="flex items-center gap-1">
@@ -246,7 +246,7 @@ export default function FreelancerRecommendations({
               {/* Action Trigger Button */}
               <button 
                 onClick={() => onSelectJob(job.title, job.budget)}
-                className="w-full mt-4 py-2.5 bg-slate-50 hover:bg-slate-100 dark:bg-slate-900/40 dark:hover:bg-slate-800 border border-slate-200/50 dark:border-slate-800 rounded-xl text-[11px] font-black text-[#0052FF] dark:text-blue-400 transition-all text-center"
+                className="w-full mt-4 py-2.5 bg-slate-50 hover:bg-slate-100 dark:bg-slate-900/40 dark:hover:bg-slate-800 border border-slate-200/50 dark:border-slate-800 rounded-xl text-[11px] font-extrabold text-[#0052FF] dark:text-blue-400 transition-all text-center"
               >
                 {isVN ? 'Xem chi tiết' : 'View Details'}
               </button>
@@ -260,7 +260,7 @@ export default function FreelancerRecommendations({
       <div className="pt-4 flex justify-center">
         <button 
           onClick={onViewAllJobs}
-          className="flex items-center gap-1.5 px-6 py-2.5 bg-white dark:bg-[#121824] border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-black hover:bg-slate-50 transition-all shadow-sm"
+          className="flex items-center gap-1.5 px-6 py-2.5 bg-white dark:bg-[#121824] border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-extrabold hover:bg-slate-50 transition-all shadow-sm"
         >
           <span>{isVN ? "Xem thêm job phù hợp" : "Load more matched jobs"}</span>
           <ChevronDown className="w-4 h-4 text-slate-400" />

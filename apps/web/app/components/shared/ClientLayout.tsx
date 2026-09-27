@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, useScroll, useSpring, AnimatePresence } from 'motion/react';
 
 import Header from './Header';
@@ -24,6 +24,7 @@ import PricingPage from '../landing/PricingPage';
 import LoadingPage from './LoadingPage';
 import OnboardingPageView, { OnboardingData } from '../auth/OnboardingPageView';
 import { AuthUserData } from '../auth/AuthView';
+import { getSession, logout, restoreSession, selectRole } from '@/lib/session';
 import FloatingScrollButton from './FloatingScrollButton';
 import DashboardHeader from '../workspace/DashboardHeader';
 
@@ -31,34 +32,23 @@ export default function ClientLayout() {
   const [lang, setLang] = useState<'VN' | 'EN'>('VN');
   const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    try {
-      const saved = localStorage.getItem('theme');
-      if (saved === 'dark' || saved === 'light') {
-        if (typeof document !== 'undefined' && saved === 'dark') {
-          document.documentElement.classList.add('dark');
-        }
-        return saved;
-      }
-    } catch {
-      // ignore
-    }
-    return 'light';
-  });
+  // Hydration-safe: init cứng giá trị mặc định để lần render đầu ở client
+  // khớp 100% với server. Giá trị thật từ localStorage chỉ đọc trong
+  // useEffect mount (sau hydration) nên không gây mismatch.
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
 
   const handleToggleTheme = () => {
     setTheme(prev => (prev === 'light' ? 'dark' : 'light'));
   };
   
-  // User session state
-  const [currentUser, setCurrentUser] = useState<{ email: string; fullName: string; walletAddress?: string; role?: string } | null>(() => {
-    try {
-      const saved = localStorage.getItem('prova_auth_user');
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
+  // User session state — init null để khớp server, sync sau mount.
+  const [currentUser, setCurrentUser] = useState<{ email: string; fullName: string; walletAddress?: string; role?: string } | null>(null);
+
+  // The real session lives in memory; a reload rebuilds it from the httpOnly
+  // refresh cookie (and clears a stale display profile if that fails).
+  useEffect(() => {
+    void restoreSession();
+  }, []);
 
   // Real-time synchronization of authentication state across windows, tabs and components
   useEffect(() => {
@@ -138,9 +128,6 @@ export default function ClientLayout() {
 
     // 1. Immediately store session permanently
     localStorage.setItem('prova_auth_user', JSON.stringify(userPayload));
-    if (userData.walletAddress) {
-      localStorage.setItem('logged_wallet', userData.walletAddress);
-    }
 
     // 2. Immediately update state so the Header recognizes it ON THE SPOT!
     setCurrentUser(userPayload);
@@ -191,7 +178,8 @@ export default function ClientLayout() {
   };
 
   const handleLogout = () => {
-    // Clear user session, but preserve connected wallets and provider map!
+    // Revokes the refresh cookie server-side and clears the in-memory token.
+    void logout();
     localStorage.removeItem('prova_auth_user');
     // NOTE: Keep connected_wallets and wallet_provider_map intact so the user does NOT lose their linked wallets!
     setCurrentUser(null);
@@ -206,6 +194,11 @@ export default function ClientLayout() {
   };
 
   const handleOnboardingComplete = (data: OnboardingData) => {
+    // Persist the marketplace persona server-side (roles gate selling).
+    // Freelancers/creators sell and buy → BOTH. Failure keeps the current role.
+    if (getSession()) {
+      void selectRole(data.role === 'client' || data.role === 'enterprise' ? 'CLIENT' : 'BOTH').catch(() => undefined);
+    }
     // Record permanent completion flag
     localStorage.setItem('prova_onboarding_completed', 'true');
     localStorage.setItem('prova_user_preferences', JSON.stringify(data));
@@ -246,22 +239,6 @@ export default function ClientLayout() {
     }
   };
 
-  useEffect(() => {
-    // Only access localstorage on client side to avoid hydration errors
-    const saved = localStorage.getItem('theme');
-    if (saved === 'dark' || saved === 'light') {
-      let active = true;
-      window.requestAnimationFrame(() => {
-        if (active) {
-          setTheme(saved);
-        }
-      });
-      return () => {
-        active = false;
-      };
-    }
-  }, []);
-
   // Reset scroll position on view transitions
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -274,14 +251,47 @@ export default function ClientLayout() {
     restDelta: 0.001
   });
 
+  // Mount-sync: đọc localStorage 1 lần sau hydration (theme + session).
+  // Chạy sau lần render đầu nên không gây hydration mismatch.
   useEffect(() => {
+    try {
+      const savedTheme = localStorage.getItem('theme');
+      if (savedTheme === 'dark' || savedTheme === 'light') {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setTheme(savedTheme);
+      }
+    } catch {
+      // ignore
+    }
+    try {
+      const savedUser = localStorage.getItem('prova_auth_user');
+      if (savedUser) {
+        setCurrentUser(JSON.parse(savedUser));
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  // Bỏ qua lần sync đầu: inline script trong layout.tsx đã set .dark
+  // trên <html> trước first paint — chạm lại sẽ gây nháy theme.
+  const skipFirstThemeSync = useRef(true);
+  useEffect(() => {
+    if (skipFirstThemeSync.current) {
+      skipFirstThemeSync.current = false;
+      return;
+    }
     const root = document.documentElement;
     if (theme === 'dark') {
       root.classList.add('dark');
     } else {
       root.classList.remove('dark');
     }
-    localStorage.setItem('theme', theme);
+    try {
+      localStorage.setItem('theme', theme);
+    } catch {
+      // ignore (SSR / private mode)
+    }
   }, [theme]);
 
   // Helper helper to handle section scroll
@@ -456,9 +466,9 @@ export default function ClientLayout() {
   };
 
   return (
-    <div 
+    <div
       id="prova-root"
-      className={`relative w-full min-h-screen bg-bg-primary text-text-primary overflow-x-hidden flex flex-col transition-colors duration-350 ${theme === 'dark' ? 'dark' : ''}`}
+      className="relative w-full min-h-screen bg-bg-primary text-text-primary overflow-x-hidden flex flex-col transition-colors duration-350"
     >
       {/* Animated Top Progress Bar */}
       <motion.div

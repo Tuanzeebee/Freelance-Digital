@@ -37,7 +37,7 @@ def detect_language(text: str) -> Literal["vi", "en"]:
     Heuristic and intentionally simple. Limitation: Vietnamese written WITHOUT
     diacritics (e.g. "toi can lap trinh vien") looks like English and will be
     classified ``"en"``. That is acceptable for now; a ``langdetect`` fallback can
-    be layered on later (muc 5.1) if the miss rate matters on real FDASmart data.
+    be layered on later (muc 5.1) if the miss rate matters on real Prova data.
 
     Empty/whitespace-only input defaults to ``"en"``.
     """

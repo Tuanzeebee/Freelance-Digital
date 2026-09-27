@@ -23,7 +23,8 @@ import ContractsManagementView from './ContractsManagementView';
 
 // Asset Hub NFT Marketplace views
 import UploadAssetView from '../marketplace/UploadAssetView';
-import AssetMarketplaceView, { Asset } from '../marketplace/AssetMarketplaceView';
+import AssetMarketplaceView from '../marketplace/AssetMarketplaceView';
+import { canSell, useSession } from '@/lib/session';
 import AssetDetailsView from '../marketplace/AssetDetailsView';
 import AssetSearchView from '../marketplace/AssetSearchView';
 
@@ -68,7 +69,6 @@ import {
   Sun,
   Moon,
   FileSpreadsheet,
-  Lock,
   DollarSign
 } from 'lucide-react';
 
@@ -174,127 +174,10 @@ export default function DashboardView({
   // Projects sub-tabs state (to show both bottom panels from mockup)
   const [, setProjectSubTab] = useState<'in-progress' | 'completed'>('in-progress');
 
-  // Asset Hub / NFT Marketplace State Registry
-  const [marketAssets, setMarketAssets] = useState<Asset[]>([
-    {
-      id: 'defi-dashboard',
-      title: 'DeFi Dashboard dApp',
-      description: 'DeFi Dashboard dApp được xây dựng với React, TailwindCSS và Web3.js theo quy trình tối ưu, mang lại giao diện mượt mà để quản lý danh mục đầu tư tài sản số real-time.',
-      category: 'Code',
-      price: 1.25,
-      tags: ['DeFi', 'React', 'Web3', 'Dashboard'],
-      type: 'code',
-      author: '0x7A3...8F2c',
-      authorAddress: '0x7A3...8F2c',
-      likes: 128,
-      views: 512,
-      isVerified: true
-    },
-    {
-      id: 'lofi-beat',
-      title: 'Lo-Fi Chill Beat #32',
-      description: 'Beat nhạc lofi thư giãn thích hợp cho các video giới thiệu, lập trình, hoặc nhạc nền website/dApp.',
-      category: 'Music / Audio',
-      price: 0.45,
-      tags: ['Music', 'Lo-Fi', 'Audio', 'Chill'],
-      type: 'music',
-      author: 'BeatMaker.vn',
-      authorAddress: 'BeatMaker.vn',
-      likes: 96,
-      views: 240,
-      isVerified: true,
-      musicDuration: '02:45',
-      isPlayable: true
-    },
-    {
-      id: 'finance-kit',
-      title: 'Finance Mobile UI Kit',
-      description: 'Bộ giao diện di động cho ứng dụng tài chính cá nhân và crypto, thiết kế chi tiết trên Figma.',
-      category: 'Design',
-      price: 0.85,
-      tags: ['Design', 'Figma', 'UI Kit', 'Finance'],
-      type: 'design',
-      author: 'UIDesignPro',
-      authorAddress: 'UIDesignPro',
-      likes: 73,
-      views: 189,
-      isVerified: true
-    },
-    {
-      id: 'scifi-robot',
-      title: 'Sci-Fi Robot Model',
-      description: 'Mô hình robot viễn tưởng chi tiết cao, tối ưu hóa cho các dự án game Unity/Unreal Engine.',
-      category: '3D / Video',
-      price: 1.60,
-      tags: ['3D', 'Sci-Fi', 'Robot', 'Model'],
-      type: 'video',
-      author: '3DWizard',
-      authorAddress: '3DWizard',
-      likes: 55,
-      views: 122,
-      isVerified: true
-    },
-    {
-      id: 'cinematic-orchestra',
-      title: 'Cinematic Orchestra',
-      description: 'Bản hòa tấu thính phòng hoành tráng phù hợp cho các tựa game RPG hoặc video giới thiệu dự án blockchain.',
-      category: 'Music / Audio',
-      price: 0.50,
-      tags: ['Music', 'Orchestra', 'Cinematic'],
-      type: 'music',
-      author: 'OrchestraMaster',
-      authorAddress: 'OrchestraMaster',
-      likes: 42,
-      views: 98,
-      isVerified: true,
-      musicDuration: '03:15',
-      isPlayable: true
-    },
-    {
-      id: 'nft-mint-contract',
-      title: 'NFT Minting Smart Contract',
-      description: 'Hợp đồng thông minh Solidity chuẩn ERC-721A tối ưu hóa gas, hỗ trợ whitelist và reveal.',
-      category: 'Code',
-      price: 0.20,
-      tags: ['Code', 'Solidity', 'NFT', 'ERC-721A'],
-      type: 'code',
-      author: 'SolidityCoder',
-      authorAddress: 'SolidityCoder',
-      likes: 115,
-      views: 310,
-      isVerified: true
-    },
-    {
-      id: 'landing-template',
-      title: 'Landing Page Template',
-      description: 'Mẫu trang đích giới thiệu sản phẩm SaaS hiện đại, tối ưu SEO và responsive hoàn hảo.',
-      category: 'Design',
-      price: 0.35,
-      tags: ['Design', 'Landing', 'HTML', 'Tailwind'],
-      type: 'design',
-      author: 'SaaSLab',
-      authorAddress: 'SaaSLab',
-      likes: 64,
-      views: 145,
-      isVerified: true
-    },
-    {
-      id: 'business-plan',
-      title: 'Business Plan Template',
-      description: 'Mẫu kế hoạch kinh doanh và gọi vốn chi tiết dành cho các startup công nghệ Web3.',
-      category: 'Document',
-      price: 0.15,
-      tags: ['Document', 'Business', 'Startup', 'Pitch'],
-      type: 'document',
-      author: 'BizPlanner',
-      authorAddress: 'BizPlanner',
-      likes: 29,
-      views: 85,
-      isVerified: true
-    }
-  ]);
-
-  const [selectedAssetId, setSelectedAssetId] = useState<string>('defi-dashboard');
+  // Asset Hub (asset-service): views load their own data; only the selection lives here.
+  const session = useSession();
+  const seller = canSell(session);
+  const [selectedAssetId, setSelectedAssetId] = useState<string>('');
   const [assetSearchQuery, setAssetSearchQuery] = useState<string>('');
 
   // Translations matching Vietnamese exactly from mockup and high quality English equivalents
@@ -485,8 +368,10 @@ export default function DashboardView({
     );
   }
 
+  // Class .dark chỉ nằm trên <html> (do ClientLayout + inline script quản lý).
+  // Không add thêm ở wrapper này để mọi variant dark: ăn theo một nguồn duy nhất.
   return (
-    <div className={`flex w-full min-h-screen bg-[#F4F6F9] dark:bg-[#0D111A] text-text-primary transition-colors duration-350 ${theme === 'dark' ? 'dark' : ''}`}>
+    <div className="flex w-full min-h-screen bg-[#F4F6F9] dark:bg-[#0D111A] text-text-primary transition-colors duration-350">
       
       {/* ---------------- SIDBAR CONTAINER (Matching exact mock branding and font) ---------------- */}
       <aside className="w-64 hidden lg:flex flex-col bg-white dark:bg-[#121824] border-r border-border-primary/60 transition-colors duration-300">
@@ -498,7 +383,7 @@ export default function DashboardView({
                 setUserRole('client');
                 setActiveSidebar('post-job');
               }}
-              className={`flex-1 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer text-center ${
+              className={`flex-1 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer text-center ${
                 userRole === 'client' 
                   ? 'bg-blue-600 text-white shadow-sm' 
                   : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
@@ -511,7 +396,7 @@ export default function DashboardView({
                 setUserRole('freelancer');
                 setActiveSidebar('job-list');
               }}
-              className={`flex-1 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer text-center ${
+              className={`flex-1 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer text-center ${
                 userRole === 'freelancer' 
                   ? 'bg-blue-600 text-white shadow-sm' 
                   : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
@@ -552,7 +437,7 @@ export default function DashboardView({
                     setProjectSubTab('in-progress');
                   }
                 }}
-                className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-xs font-black transition-all duration-200 cursor-pointer ${
+                className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all duration-200 cursor-pointer ${
                   isActive 
                     ? 'bg-brand-cobalt text-white shadow-sm' 
                     : 'text-text-muted hover:text-text-primary hover:bg-bg-secondary/60'
@@ -563,7 +448,7 @@ export default function DashboardView({
                   <span>{item.label}</span>
                 </div>
                 {item.badge && (
-                  <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-brand-cobalt text-white border border-white/10">
+                  <span className="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-brand-cobalt text-white border border-white/10">
                     {item.badge}
                   </span>
                 )}
@@ -580,7 +465,6 @@ export default function DashboardView({
             { id: 'messages', label: lang === 'VN' ? "Tin nhắn" : "Messages", icon: MessageSquare, badge: "2" },
             { id: 'profile', label: lang === 'VN' ? "Hồ sơ của tôi" : "My Profile", icon: User },
             { id: 'portfolio', label: lang === 'VN' ? "Portfolio" : "Portfolio", icon: Award },
-            { id: 'stake-overview', label: lang === 'VN' ? "Stake Overview" : "Stake Overview", icon: Lock },
             { id: 'wallet', label: lang === 'VN' ? "Thu nhập & Ví" : "Earnings & Wallet", icon: Wallet },
             { id: 'financial-report', label: lang === 'VN' ? "Export Báo cáo tài chính" : "Financial Report", icon: FileSpreadsheet },
             { id: 'escrow', label: lang === 'VN' ? "Giao dịch bảo chứng" : "Escrow Security", icon: ShieldCheck },
@@ -599,7 +483,7 @@ export default function DashboardView({
                     setProjectSubTab('in-progress');
                   }
                 }}
-                className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-xs font-black transition-all duration-200 cursor-pointer ${
+                className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all duration-200 cursor-pointer ${
                   isActive 
                     ? 'bg-brand-cobalt text-white shadow-sm' 
                     : 'text-text-muted hover:text-text-primary hover:bg-bg-secondary/60'
@@ -610,7 +494,7 @@ export default function DashboardView({
                   <span>{item.label}</span>
                 </div>
                 {item.badge && (
-                  <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-brand-cobalt text-white border border-white/10">
+                  <span className="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-brand-cobalt text-white border border-white/10">
                     {item.badge}
                   </span>
                 )}
@@ -620,17 +504,20 @@ export default function DashboardView({
 
           {/* SHARED NFT ASSET HUB SECTION CATEGORY */}
           <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800/60">
-            <p className="px-4 text-[9px] font-black tracking-widest text-text-muted uppercase mb-2">
-              {lang === 'VN' ? "CHỢ NFT ASSETS" : "NFT ASSET PORTAL"}
+            <p className="px-4 text-[9px] font-extrabold tracking-widest text-text-muted uppercase mb-2">
+              {lang === 'VN' ? "CHỢ TÀI SẢN SỐ" : "ASSET MARKETPLACE"}
             </p>
             {[
-              { id: 'asset-marketplace', label: lang === 'VN' ? "Marketplace (Danh sách)" : "Asset Marketplace", icon: ShoppingBag },
-              { id: 'asset-update', label: lang === 'VN' ? "Cập nhật Asset (Freelancer)" : "Update Asset (Freelancer)", icon: FileCheck },
-              { id: 'asset-unlist', label: lang === 'VN' ? "Hủy niêm yết Asset (Freelancer)" : "Unlist Asset (Freelancer)", icon: Trash2 },
-              { id: 'asset-preview-watermark', label: lang === 'VN' ? "Preview Asset (Watermark)" : "Preview Asset (Watermark)", icon: Eye },
-              { id: 'asset-verify-ownership', label: lang === 'VN' ? "Verify NFT Ownership" : "Verify NFT Ownership", icon: ShieldCheck },
-              { id: 'asset-analytics', label: lang === 'VN' ? "Asset Analytics (Freelancer)" : "Asset Analytics (Freelancer)", icon: TrendingUp },
-              { id: 'asset-duplicate-fork', label: lang === 'VN' ? "Duplicate/Fork Asset (v2)" : "Duplicate/Fork Asset (v2)", icon: PlusCircle },
+              { id: 'asset-marketplace', label: lang === 'VN' ? "Marketplace" : "Marketplace", icon: ShoppingBag },
+              ...(seller ? [
+                { id: 'asset-unlist', label: lang === 'VN' ? "Tài sản của tôi" : "My assets", icon: FolderGit },
+                { id: 'asset-upload', label: lang === 'VN' ? "Đăng bán tài sản" : "Sell an asset", icon: PlusCircle },
+                { id: 'asset-update', label: lang === 'VN' ? "Sửa thông tin & giá" : "Edit details & price", icon: FileCheck },
+                { id: 'asset-preview-watermark', label: lang === 'VN' ? "Xem trước như người mua" : "Buyer preview", icon: Eye },
+                { id: 'asset-analytics', label: lang === 'VN' ? "Thống kê tài sản" : "Asset analytics", icon: TrendingUp },
+                { id: 'asset-duplicate-fork', label: lang === 'VN' ? "Phiên bản mới" : "New version", icon: PlusCircle },
+              ] : []),
+              { id: 'asset-verify-ownership', label: lang === 'VN' ? "Xác minh sở hữu" : "Verify ownership", icon: ShieldCheck },
               { id: 'user-management', label: lang === 'VN' ? "Quản lý User (Admin)" : "User Management (Admin)", icon: UserCheck },
               { id: 'forgot-password', label: lang === 'VN' ? "Quên mật khẩu" : "Forgot Password", icon: Clock }
             ].map((item) => {
@@ -642,7 +529,7 @@ export default function DashboardView({
                   onClick={() => {
                     setActiveSidebar(item.id);
                   }}
-                  className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-xs font-black transition-all duration-200 cursor-pointer ${
+                  className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all duration-200 cursor-pointer ${
                     isActive 
                       ? 'bg-brand-cobalt text-white shadow-sm' 
                       : 'text-text-muted hover:text-text-primary hover:bg-bg-secondary/60'
@@ -705,11 +592,11 @@ export default function DashboardView({
             <div className="flex items-center gap-2.5">
               {['asset-preview-watermark', 'asset-verify-ownership'].includes(activeSidebar) ? (
                 <>
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-slate-400 to-slate-600 text-white font-black text-xs flex items-center justify-center shrink-0 border border-white/10">
+                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-slate-400 to-slate-600 text-white font-extrabold text-xs flex items-center justify-center shrink-0 border border-white/10">
                     K
                   </div>
                   <div className="text-left">
-                    <p className="text-xs font-black text-text-primary leading-tight font-heading">
+                    <p className="text-xs font-extrabold text-text-primary leading-tight font-heading">
                       {lang === 'VN' ? "Khách" : "Guest"}
                     </p>
                     <p className="text-[9px] font-bold text-text-muted">
@@ -719,11 +606,11 @@ export default function DashboardView({
                 </>
               ) : ['asset-update', 'asset-unlist', 'asset-upload', 'portfolio', 'profile'].includes(activeSidebar) || userRole === 'freelancer' ? (
                 <>
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-teal-500 to-emerald-500 text-white font-black text-xs flex items-center justify-center shrink-0 border border-white/10">
+                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-teal-500 to-emerald-500 text-white font-extrabold text-xs flex items-center justify-center shrink-0 border border-white/10">
                     MA
                   </div>
                   <div className="text-left">
-                    <p className="text-xs font-black text-text-primary leading-tight font-heading">Nguyễn Minh Anh</p>
+                    <p className="text-xs font-extrabold text-text-primary leading-tight font-heading">Nguyễn Minh Anh</p>
                     <p className="text-[9px] font-bold text-text-muted">
                       {lang === 'VN' ? "Freelancer" : "Freelancer"}
                     </p>
@@ -731,11 +618,11 @@ export default function DashboardView({
                 </>
               ) : (
                 <>
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-500 to-blue-500 text-white font-black text-xs flex items-center justify-center shrink-0 border border-white/10">
+                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-500 to-blue-500 text-white font-extrabold text-xs flex items-center justify-center shrink-0 border border-white/10">
                     TH
                   </div>
                   <div className="text-left">
-                    <p className="text-xs font-black text-text-primary leading-tight font-heading">Trần Quang Huy</p>
+                    <p className="text-xs font-extrabold text-text-primary leading-tight font-heading">Trần Quang Huy</p>
                     <p className="text-[9px] font-bold text-text-muted">Client / Recruiter</p>
                   </div>
                 </>
@@ -756,7 +643,7 @@ export default function DashboardView({
                 setUserRole('client');
                 setActiveSidebar('post-job');
               }}
-              className={`flex-1 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer text-center ${
+              className={`flex-1 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer text-center ${
                 userRole === 'client' 
                   ? 'bg-blue-600 text-white shadow-xs' 
                   : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
@@ -769,7 +656,7 @@ export default function DashboardView({
                 setUserRole('freelancer');
                 setActiveSidebar('job-list');
               }}
-              className={`flex-1 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer text-center ${
+              className={`flex-1 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer text-center ${
                 userRole === 'freelancer' 
                   ? 'bg-blue-600 text-white shadow-xs' 
                   : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
@@ -783,21 +670,21 @@ export default function DashboardView({
           <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5">
             {userRole === 'client' ? (
               <>
-                <button onClick={() => setActiveSidebar('post-job')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'post-job' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Post Job</button>
-                <button onClick={() => setActiveSidebar('ai-matching')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'ai-matching' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>AI Match</button>
-                <button onClick={() => setActiveSidebar('projects')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'projects' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Projects</button>
-                <button onClick={() => setActiveSidebar('contracts')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'contracts' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Contracts</button>
-                <button onClick={() => setActiveSidebar('wallet')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'wallet' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Wallet</button>
-                <button onClick={() => setActiveSidebar('transactions')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'transactions' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Tx History</button>
+                <button onClick={() => setActiveSidebar('post-job')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'post-job' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Post Job</button>
+                <button onClick={() => setActiveSidebar('ai-matching')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'ai-matching' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>AI Match</button>
+                <button onClick={() => setActiveSidebar('projects')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'projects' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Projects</button>
+                <button onClick={() => setActiveSidebar('contracts')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'contracts' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Contracts</button>
+                <button onClick={() => setActiveSidebar('wallet')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'wallet' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Wallet</button>
+                <button onClick={() => setActiveSidebar('transactions')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'transactions' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Tx History</button>
               </>
             ) : (
               <>
-                <button onClick={() => setActiveSidebar('job-list')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'job-list' || activeSidebar === 'apply-job' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Job Board</button>
-                <button onClick={() => setActiveSidebar('projects')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'projects' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Projects</button>
-                <button onClick={() => setActiveSidebar('contracts')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'contracts' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Contracts</button>
-                <button onClick={() => setActiveSidebar('profile')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'profile' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Profile</button>
-                <button onClick={() => setActiveSidebar('wallet')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'wallet' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Earnings</button>
-                <button onClick={() => setActiveSidebar('transactions')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap ${activeSidebar === 'transactions' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Tx History</button>
+                <button onClick={() => setActiveSidebar('job-list')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'job-list' || activeSidebar === 'apply-job' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Job Board</button>
+                <button onClick={() => setActiveSidebar('projects')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'projects' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Projects</button>
+                <button onClick={() => setActiveSidebar('contracts')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'contracts' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Contracts</button>
+                <button onClick={() => setActiveSidebar('profile')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'profile' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Profile</button>
+                <button onClick={() => setActiveSidebar('wallet')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'wallet' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Earnings</button>
+                <button onClick={() => setActiveSidebar('transactions')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'transactions' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Tx History</button>
               </>
             )}
           </div>
@@ -810,19 +697,19 @@ export default function DashboardView({
             <div className="flex items-center gap-2 text-xs font-bold text-text-muted">
               <span>{lang === 'VN' ? 'Bảng điều khiển' : 'Dashboard'}</span>
               <span>/</span>
-              <span className="text-text-primary font-black uppercase tracking-wide">
+              <span className="text-text-primary font-extrabold uppercase tracking-wide">
                 {activeSidebar}
               </span>
             </div>
 
-            <span className="px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-brand-cobalt/10 text-brand-cobalt border border-brand-cobalt/20">
+            <span className="px-2.5 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-brand-cobalt/10 text-brand-cobalt border border-brand-cobalt/20">
               {userRole}
             </span>
           </div>
 
           {/* Right Controls: Network Badge */}
           <div className="flex items-center gap-3">
-            <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[10px] font-black">
+            <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[10px] font-extrabold">
               <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
               <span>Arbitrum L2</span>
             </div>
@@ -1101,9 +988,7 @@ export default function DashboardView({
                   lang={lang}
                   theme={theme}
                   onNavigateToMarketplace={() => setActiveSidebar('asset-marketplace')}
-                  onAddAsset={(newAsset) => {
-                    setMarketAssets([newAsset, ...marketAssets]);
-                  }}
+                  onSellAsset={() => setActiveSidebar('asset-upload')}
                   onNavigateToEscrow={() => setActiveSidebar('escrow')}
                   onNavigateToWallet={() => setActiveSidebar('wallet')}
                 />
@@ -1154,7 +1039,7 @@ export default function DashboardView({
               </motion.div>
             )}
 
-            {/* ASSET MARKETPLACE VIEW */}
+            {/* ASSET HUB (asset-service) */}
             {activeSidebar === 'asset-marketplace' && (
               <motion.div
                 key="asset-marketplace-screen"
@@ -1163,26 +1048,17 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <AssetMarketplaceView 
-                  lang={lang} 
-                  theme={theme} 
-                  assets={marketAssets}
-                  onSelectAsset={(id) => {
-                    setSelectedAssetId(id);
-                    setActiveSidebar('asset-details');
-                  }}
-                  onNavigateToSearch={(q) => {
-                    setAssetSearchQuery(q);
-                    setActiveSidebar('asset-search');
-                  }}
-                  onNavigateToUpload={() => {
-                    setActiveSidebar('asset-upload');
-                  }}
+                <AssetMarketplaceView
+                  lang={lang}
+                  theme={theme}
+                  canSell={seller}
+                  onSelectAsset={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-details'); }}
+                  onNavigateToSearch={(q) => { setAssetSearchQuery(q); setActiveSidebar('asset-search'); }}
+                  onNavigateToUpload={() => setActiveSidebar('asset-upload')}
                 />
               </motion.div>
             )}
 
-            {/* ASSET UPLOAD VIEW */}
             {activeSidebar === 'asset-upload' && (
               <motion.div
                 key="asset-upload-screen"
@@ -1191,18 +1067,15 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <UploadAssetView 
-                  lang={lang} 
-                  theme={theme} 
+                <UploadAssetView
+                  lang={lang}
+                  theme={theme}
                   onNavigateToMarketplace={() => setActiveSidebar('asset-marketplace')}
-                  onAddAsset={(newAsset) => {
-                    setMarketAssets([newAsset, ...marketAssets]);
-                  }}
+                  onOpenAsset={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-details'); }}
                 />
               </motion.div>
             )}
 
-            {/* ASSET DETAILS VIEW */}
             {activeSidebar === 'asset-details' && (
               <motion.div
                 key="asset-details-screen"
@@ -1211,25 +1084,18 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                {(() => {
-                  const targetAsset = marketAssets.find(a => a.id === selectedAssetId) || marketAssets[0];
-                  return (
-                    <AssetDetailsView 
-                      lang={lang} 
-                      theme={theme} 
-                      asset={targetAsset}
-                      onBack={() => setActiveSidebar('asset-marketplace')}
-                      onPurchaseSuccess={(item) => {
-                        // simulate buy action
-                        setMarketAssets(marketAssets.map(a => a.id === item.id ? { ...a, likes: a.likes + 1 } : a));
-                      }}
-                    />
-                  );
-                })()}
+                <AssetDetailsView
+                  key={selectedAssetId}
+                  lang={lang}
+                  theme={theme}
+                  assetId={selectedAssetId}
+                  onBack={() => setActiveSidebar('asset-marketplace')}
+                  onEdit={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-update'); }}
+                  onNewVersion={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-duplicate-fork'); }}
+                />
               </motion.div>
             )}
 
-            {/* ASSET SEARCH VIEW */}
             {activeSidebar === 'asset-search' && (
               <motion.div
                 key="asset-search-screen"
@@ -1238,20 +1104,15 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <AssetSearchView 
-                  lang={lang} 
-                  theme={theme} 
+                <AssetSearchView
+                  lang={lang}
+                  theme={theme}
                   initialQuery={assetSearchQuery}
-                  assets={marketAssets}
-                  onSelectAsset={(id) => {
-                    setSelectedAssetId(id);
-                    setActiveSidebar('asset-details');
-                  }}
+                  onSelectAsset={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-details'); }}
                 />
               </motion.div>
             )}
 
-            {/* ASSET UPDATE VIEW */}
             {activeSidebar === 'asset-update' && (
               <motion.div
                 key="asset-update-screen"
@@ -1260,15 +1121,15 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <AssetUpdateView 
-                  lang={lang} 
-                  theme={theme} 
-                  onBack={() => setActiveSidebar('asset-marketplace')}
+                <AssetUpdateView
+                  lang={lang}
+                  theme={theme}
+                  assetId={selectedAssetId || undefined}
+                  onBack={() => setActiveSidebar('asset-unlist')}
                 />
               </motion.div>
             )}
 
-            {/* ASSET UNLIST VIEW */}
             {activeSidebar === 'asset-unlist' && (
               <motion.div
                 key="asset-unlist-screen"
@@ -1277,16 +1138,16 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <AssetUnlistView 
-                  lang={lang} 
-                  theme={theme} 
-                  onBack={() => setActiveSidebar('asset-marketplace')}
-                  onUnlistSuccess={() => setActiveSidebar('asset-marketplace')}
+                <AssetUnlistView
+                  lang={lang}
+                  theme={theme}
+                  onOpenAsset={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-details'); }}
+                  onEdit={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-update'); }}
+                  onUpload={() => setActiveSidebar('asset-upload')}
                 />
               </motion.div>
             )}
 
-            {/* ASSET PREVIEW WATERMARK VIEW */}
             {activeSidebar === 'asset-preview-watermark' && (
               <motion.div
                 key="asset-preview-watermark-screen"
@@ -1295,15 +1156,15 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <AssetPreviewWatermarkView 
-                  lang={lang} 
-                  theme={theme} 
-                  onBack={() => setActiveSidebar('asset-marketplace')}
+                <AssetPreviewWatermarkView
+                  lang={lang}
+                  theme={theme}
+                  assetId={selectedAssetId || undefined}
+                  onBack={() => setActiveSidebar('asset-unlist')}
                 />
               </motion.div>
             )}
 
-            {/* VERIFY NFT OWNERSHIP VIEW */}
             {activeSidebar === 'asset-verify-ownership' && (
               <motion.div
                 key="asset-verify-ownership-screen"
@@ -1312,15 +1173,15 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <VerifyNFTOwnershipView 
-                  lang={lang} 
-                  theme={theme} 
+                <VerifyNFTOwnershipView
+                  lang={lang}
+                  theme={theme}
+                  assetId={selectedAssetId || undefined}
                   onBack={() => setActiveSidebar('asset-marketplace')}
                 />
               </motion.div>
             )}
 
-            {/* ASSET ANALYTICS VIEW */}
             {activeSidebar === 'asset-analytics' && (
               <motion.div
                 key="asset-analytics-screen"
@@ -1329,15 +1190,14 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <AssetAnalyticsView 
-                  lang={lang} 
-                  theme={theme} 
-                  onBack={() => setActiveSidebar('asset-marketplace')}
+                <AssetAnalyticsView
+                  lang={lang}
+                  theme={theme}
+                  onBack={() => setActiveSidebar('asset-unlist')}
                 />
               </motion.div>
             )}
 
-            {/* DUPLICATE/FORK ASSET VIEW */}
             {activeSidebar === 'asset-duplicate-fork' && (
               <motion.div
                 key="asset-duplicate-fork-screen"
@@ -1346,13 +1206,12 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <AssetDuplicateForkView 
-                  lang={lang} 
-                  theme={theme} 
-                  onBack={() => setActiveSidebar('asset-marketplace')}
-                  onForkSuccess={() => {
-                    setActiveSidebar('asset-marketplace');
-                  }}
+                <AssetDuplicateForkView
+                  lang={lang}
+                  theme={theme}
+                  assetId={selectedAssetId || undefined}
+                  onBack={() => setActiveSidebar('asset-unlist')}
+                  onOpenAsset={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-details'); }}
                 />
               </motion.div>
             )}
@@ -1458,7 +1317,7 @@ export default function DashboardView({
                   <Zap className="w-7 h-7" />
                 </div>
                 <div className="space-y-1">
-                  <h2 className="text-xl font-black font-heading text-text-primary uppercase tracking-wider">
+                  <h2 className="text-xl font-extrabold font-heading text-text-primary uppercase tracking-wider">
                     {(t.sidebar as Record<string, string>)[activeSidebar] || "Feature"}
                   </h2>
                   <p className="text-xs text-text-muted max-w-sm font-semibold leading-relaxed">
@@ -1469,7 +1328,7 @@ export default function DashboardView({
                 </div>
                 <button 
                   onClick={() => setActiveSidebar(userRole === 'client' ? 'post-job' : 'job-list')}
-                  className="px-5 py-2.5 bg-brand-cobalt text-white hover:bg-[#0042D0] text-xs font-black rounded-xl shadow-md shadow-[#0052FF]/10 transition-transform active:scale-95 cursor-pointer"
+                  className="px-5 py-2.5 bg-brand-cobalt text-white hover:bg-[#0042D0] text-xs font-extrabold rounded-xl shadow-md shadow-[#0052FF]/10 transition-transform active:scale-95 cursor-pointer"
                 >
                   {lang === 'VN' ? 'Về Bảng điều khiển' : 'Go to Dashboard'}
                 </button>

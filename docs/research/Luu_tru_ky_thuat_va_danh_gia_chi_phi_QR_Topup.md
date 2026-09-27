@@ -729,7 +729,7 @@ Tuần 7:    ████████              Admin + Production
 - [5] ZaloPay Developer — https://developer.zalopay.vn
 - [6].docs/research/Giải pháp tích hợp nạp tiền qua mã QR — Tài liệu nghiên cứu gốc
 - [7] docs/research/Kien_truc_He_thong_Feature_Module.md — Kiến trúc 35 module
-- [8] docs/research/FDASmart_Bao_cao_tong_hop.md — Báo cáo tổng hợp thị trường
+- [8] docs/research/Prova_Bao_cao_tong_hop.md — Báo cáo tổng hợp thị trường
 
 ---
 

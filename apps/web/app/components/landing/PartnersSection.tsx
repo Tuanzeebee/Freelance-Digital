@@ -56,7 +56,7 @@ export default function PartnersSection({ lang }: PartnersSectionProps) {
             className="group flex items-center justify-center gap-4 px-12 h-22 rounded-2xl bg-bg-card border border-border-primary hover:border-brand-cobalt/35 hover:shadow-[0_12px_24px_rgba(0,82,255,0.06)] transition-all duration-300 shrink-0 w-fit cursor-pointer"
           >
             <AvalancheIcon className="w-6.5 h-6.5 text-text-primary/70 group-hover:text-[#E84142] transition-colors duration-300" />
-            <span className="text-[16px] font-black text-text-primary group-hover:text-brand-cobalt tracking-tight transition-colors duration-300">Avalanche</span>
+            <span className="text-[16px] font-extrabold text-text-primary group-hover:text-brand-cobalt tracking-tight transition-colors duration-300">Avalanche</span>
           </motion.div>
 
           <motion.div
@@ -66,7 +66,7 @@ export default function PartnersSection({ lang }: PartnersSectionProps) {
             className="group flex items-center justify-center gap-4 px-12 h-22 rounded-2xl bg-bg-card border border-border-primary hover:border-brand-cobalt/35 hover:shadow-[0_12px_24px_rgba(0,82,255,0.06)] transition-all duration-300 shrink-0 w-fit cursor-pointer"
           >
             <ChainlinkIcon className="w-6.5 h-6.5 text-text-primary/70 group-hover:text-[#375BD2] transition-colors duration-300" />
-            <span className="text-[16px] font-black text-text-primary group-hover:text-brand-cobalt tracking-tight transition-colors duration-300">Chainlink</span>
+            <span className="text-[16px] font-extrabold text-text-primary group-hover:text-brand-cobalt tracking-tight transition-colors duration-300">Chainlink</span>
           </motion.div>
 
           <motion.div
@@ -76,7 +76,7 @@ export default function PartnersSection({ lang }: PartnersSectionProps) {
             className="group flex items-center justify-center gap-4 px-12 h-22 rounded-2xl bg-bg-card border border-border-primary hover:border-brand-cobalt/35 hover:shadow-[0_12px_24px_rgba(0,82,255,0.06)] transition-all duration-300 shrink-0 w-fit cursor-pointer"
           >
             <IPFSIcon className="w-6 h-6 text-text-primary/70 group-hover:text-[#65C2CB] transition-colors duration-300" />
-            <span className="text-[16px] font-black text-text-primary group-hover:text-brand-cobalt tracking-tight transition-colors duration-300">IPFS DATA</span>
+            <span className="text-[16px] font-extrabold text-text-primary group-hover:text-brand-cobalt tracking-tight transition-colors duration-300">IPFS DATA</span>
           </motion.div>
 
           <motion.div
@@ -86,7 +86,7 @@ export default function PartnersSection({ lang }: PartnersSectionProps) {
             className="group flex items-center justify-center gap-4 px-12 h-22 rounded-2xl bg-bg-card border border-border-primary hover:border-brand-cobalt/35 hover:shadow-[0_12px_24px_rgba(0,82,255,0.06)] transition-all duration-300 shrink-0 w-fit cursor-pointer"
           >
             <OpenZeppelinIcon className="w-6.5 h-6.5 text-text-primary/70 group-hover:text-[#4E5EE4] transition-colors duration-300" />
-            <span className="text-[16px] font-black text-text-primary group-hover:text-brand-cobalt tracking-tight transition-colors duration-300">OpenZeppelin</span>
+            <span className="text-[16px] font-extrabold text-text-primary group-hover:text-brand-cobalt tracking-tight transition-colors duration-300">OpenZeppelin</span>
           </motion.div>
         </div>
       </div>

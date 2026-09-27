@@ -35,16 +35,19 @@ DEFAULT_BUNDLE_URL = "https://gateway.pinata.cloud/ipfs/{cid}"
 
 
 def fetch_bundle(event: dict, url_template: str | None = None, timeout: float = 60.0) -> bytes:
-    """Download the uploaded bundle. cid is preferred; content_hash allows a
-    local fetch backend when IPFS pinning is disabled in dev."""
-    template = url_template or os.getenv("BUNDLE_URL_TEMPLATE", DEFAULT_BUNDLE_URL)
-    cid = event.get("cid") or ""
-    content_hash = event.get("content_hash") or ""
-    if "{cid}" in template and not cid:
-        raise ValueError("event has no cid — bundle not pinned to IPFS")
-    if "{content_hash}" in template and not content_hash:
-        raise ValueError("event has no content_hash")
-    url = template.format(cid=cid, content_hash=content_hash)
+    """Download the uploaded bundle. asset-service v2 sends a short-lived
+    presigned ``bundle_url`` (private MinIO staging object) — use it as-is.
+    Older events fall back to the cid/content_hash URL template."""
+    url = event.get("bundle_url") or ""
+    if not url:
+        template = url_template or os.getenv("BUNDLE_URL_TEMPLATE", DEFAULT_BUNDLE_URL)
+        cid = event.get("cid") or ""
+        content_hash = event.get("content_hash") or ""
+        if "{cid}" in template and not cid:
+            raise ValueError("event has no cid — bundle not pinned to IPFS")
+        if "{content_hash}" in template and not content_hash:
+            raise ValueError("event has no content_hash")
+        url = template.format(cid=cid, content_hash=content_hash)
     resp = httpx.get(url, timeout=timeout, follow_redirects=True)
     resp.raise_for_status()
     return resp.content
@@ -81,7 +84,7 @@ def handle_asset_uploaded(
         matches = aggregate(
             scan.files, scan.query_rare_fps, scan.doc_rare_fps, project_of, engine.level_of
         )
-    except Exception as exc:  # noqa: BLE001 — every failure must become an event
+    except Exception as exc:  # every failure must become an event
         log.exception("detection failed for asset %s", base["asset_id"])
         return {**base, "verdict": "ERROR", "error": f"{type(exc).__name__}: {exc}"}
 
@@ -125,7 +128,7 @@ async def run_consumer(rabbit_url: str) -> None:
     loop = asyncio.get_running_loop()
     try:
         engine = await loop.run_in_executor(None, get_engine)
-    except Exception:  # noqa: BLE001
+    except Exception:
         log.exception("similarity index unavailable — detection consumer disabled")
         return
 

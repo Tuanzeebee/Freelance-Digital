@@ -189,11 +189,11 @@ export default function NFT3DShowcase({ lang }: { lang: 'VN' | 'EN' }) {
                       {item.avatarText}
                     </div>
                     <div className="flex flex-col text-left">
-                      <span className="text-xs font-black leading-none">{item.ownerName}</span>
+                      <span className="text-xs font-extrabold leading-none">{item.ownerName}</span>
                       <span className="text-[9px] text-white/50 leading-none mt-1">{shortenHex(item.owner)}</span>
                     </div>
                   </div>
-                  <span className="text-[10px] font-mono tracking-wider font-extrabold text-[#00D4B2] bg-[#00D4B2]/10 px-2 py-0.5 rounded border border-[#00D4B2]/15">
+                  <span className="text-[10px] font-mono tracking-wider font-bold text-[#00D4B2] bg-[#00D4B2]/10 px-2 py-0.5 rounded border border-[#00D4B2]/15">
                     {item.tokenId}
                   </span>
                 </div>
@@ -202,7 +202,7 @@ export default function NFT3DShowcase({ lang }: { lang: 'VN' | 'EN' }) {
                   {item.visualType === 'code' && (
                     <div className="w-full h-full flex flex-col justify-between text-left">
                       <div className="flex items-center justify-between">
-                        <span className="text-[9px] font-mono tracking-wider text-[#00D4B2] font-black uppercase">STATUS: SECURE</span>
+                        <span className="text-[9px] font-mono tracking-wider text-[#00D4B2] font-bold uppercase">STATUS: SECURE</span>
                         <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                       </div>
                       
@@ -232,7 +232,7 @@ export default function NFT3DShowcase({ lang }: { lang: 'VN' | 'EN' }) {
                   {item.visualType === 'design' && (
                     <div className="w-full h-full flex flex-col justify-between text-left">
                       <div className="flex items-center justify-between">
-                        <span className="text-[9px] font-mono tracking-wider text-blue-400 font-black uppercase">STATUS: COMPLETED</span>
+                        <span className="text-[9px] font-mono tracking-wider text-blue-400 font-bold uppercase">STATUS: COMPLETED</span>
                         <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                       </div>
                       
@@ -262,7 +262,7 @@ export default function NFT3DShowcase({ lang }: { lang: 'VN' | 'EN' }) {
                   {item.visualType === 'audio' && (
                     <div className="w-full h-full flex flex-col justify-between text-left">
                       <div className="flex items-center justify-between">
-                        <span className="text-[9px] font-mono tracking-wider text-purple-400 font-black uppercase">STATUS: LICENSED</span>
+                        <span className="text-[9px] font-mono tracking-wider text-purple-400 font-bold uppercase">STATUS: LICENSED</span>
                         <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                       </div>
                       
@@ -292,7 +292,7 @@ export default function NFT3DShowcase({ lang }: { lang: 'VN' | 'EN' }) {
                   {item.visualType === 'contract' && (
                     <div className="w-full h-full flex flex-col justify-between text-left">
                       <div className="flex items-center justify-between">
-                        <span className="text-[9px] font-mono tracking-wider text-amber-500 font-black uppercase">STATUS: ESCROWED</span>
+                        <span className="text-[9px] font-mono tracking-wider text-amber-500 font-bold uppercase">STATUS: ESCROWED</span>
                         <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                       </div>
                       
@@ -301,7 +301,7 @@ export default function NFT3DShowcase({ lang }: { lang: 'VN' | 'EN' }) {
                         <span className="text-[10px] uppercase font-bold tracking-wider text-white mt-1">
                           {lang === 'VN' ? 'KÝ QUỸ THÀNH CÔNG' : 'SECURED SETTLEMENT'}
                         </span>
-                        <span className="text-[8px] font-mono text-emerald-400 font-black mt-0.5">
+                        <span className="text-[8px] font-mono text-emerald-400 font-bold mt-0.5">
                           Value: $15,000 USDC
                         </span>
                       </div>
@@ -324,7 +324,7 @@ export default function NFT3DShowcase({ lang }: { lang: 'VN' | 'EN' }) {
                   <span className="text-[10px] uppercase tracking-wider text-white/50 font-mono font-medium leading-none">
                     {item.type}
                   </span>
-                  <span className="text-sm font-black tracking-tight leading-snug line-clamp-1 mt-1">
+                  <span className="text-sm font-extrabold tracking-tight leading-snug line-clamp-1 mt-1">
                     {item.title}
                   </span>
                 </div>
@@ -344,7 +344,7 @@ export default function NFT3DShowcase({ lang }: { lang: 'VN' | 'EN' }) {
                     <div className="flex items-center justify-between border-b border-white/15 pb-2.5">
                       <div className="flex items-center gap-1.5">
                         <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                        <span className="text-[10px] font-extrabold tracking-widest text-[#00D4B2] uppercase font-mono">
+                        <span className="text-[10px] font-bold tracking-widest text-[#00D4B2] uppercase font-mono">
                           {lang === 'VN' ? 'Xác Minh On-Chain' : 'On-Chain Verified'}
                         </span>
                       </div>
@@ -356,7 +356,7 @@ export default function NFT3DShowcase({ lang }: { lang: 'VN' | 'EN' }) {
                         <span className="text-[8px] text-white/40 font-mono tracking-wider uppercase font-bold">
                           {lang === 'VN' ? 'Tên Tài Sản Bàn Giao' : 'Deliverable Name'}
                         </span>
-                        <span className="text-xs font-black text-white line-clamp-1 mt-0.5">{item.title}</span>
+                        <span className="text-xs font-extrabold text-white line-clamp-1 mt-0.5">{item.title}</span>
                       </div>
 
                       <div className="flex items-center justify-between bg-white/[0.03] p-2 rounded-xl border border-white/10">

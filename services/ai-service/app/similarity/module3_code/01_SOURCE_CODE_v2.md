@@ -3,7 +3,7 @@
 
 > **Vai trò của bạn (Claude Code):** kỹ sư senior về *program analysis + information retrieval*.Code không chỉ cho "chạy được" mà còn phải. Code cho **đúng phương pháp, bảo vệ được trước hội đồng, số đo trung thực và tái lập được (reproducible)**.
 >
-> **v2 thay đổi gì so với v1:** giữ nguyên toàn bộ phương pháp luận (v1 đã đúng). Chỉ **lấp các lỗ đặc tả thực thi** khiến bạn phải tự đoán: tham số cụ thể (§9), seeding/reproducibility (§9), thuật toán `matched_spans` (§10), recipe dựng nhóm `coincidental` (§11), setup tree-sitter + môi trường (§12), và **hợp đồng tích hợp vào monorepo FDASmart** (§13). Khôi phục §5 (kiến trúc index) bị rơi ở v1.
+> **v2 thay đổi gì so với v1:** giữ nguyên toàn bộ phương pháp luận (v1 đã đúng). Chỉ **lấp các lỗ đặc tả thực thi** khiến bạn phải tự đoán: tham số cụ thể (§9), seeding/reproducibility (§9), thuật toán `matched_spans` (§10), recipe dựng nhóm `coincidental` (§11), setup tree-sitter + môi trường (§12), và **hợp đồng tích hợp vào monorepo Prova** (§13). Khôi phục §5 (kiến trúc index) bị rơi ở v1.
 >
 > **Kỷ luật thực thi (bắt buộc):** dừng ở mỗi **Acceptance gate** (A/B/C/D), chạy `pytest` của phase đó, báo cáo kết quả rồi mới sang phase sau. KHÔNG sinh toàn bộ file một lượt.
 
@@ -244,9 +244,9 @@ Output "vi phạm" phải có bằng chứng đọc được, không chỉ một
 - Ghi lệnh cài + lệnh chạy end-to-end vào README.
 - Nếu grammar tree-sitter của ngôn ngữ nào chưa nạp được → **degrade sang token regex**, log `tier` thấp hơn, KHÔNG crash.
 
-## 13. HỢP ĐỒNG TÍCH HỢP FDASmart (khai báo ranh giới ngay, wiring sau)
+## 13. HỢP ĐỒNG TÍCH HỢP Prova (khai báo ranh giới ngay, wiring sau)
 
-Module 3 nằm trong monorepo Turborepo của FDASmart, cạnh `ai-service` (Python FastAPI) và `blockchain-service` (Go). **Task này chỉ cần dựng đúng contract `/check`; nối dây để sau — nhưng phải giữ đúng ranh giới:**
+Module 3 nằm trong monorepo Turborepo của Prova, cạnh `ai-service` (Python FastAPI) và `blockchain-service` (Go). **Task này chỉ cần dựng đúng contract `/check`; nối dây để sau — nhưng phải giữ đúng ranh giới:**
 
 - Module 3 (`POST /check`) chỉ trả **`is_suspect` + score + matched_source + matched_spans + tier**. **KHÔNG bao giờ** trả `is_violation`.
 - Quyết định **vi phạm** là việc của tầng trên: bằng chứng nguồn "ai đăng ký trước" = **hash + timestamp on-chain** trong `AssetRegistry.sol` (Stake/Slash/Escrow), KHÔNG do Module 3 tính. Module 3 chỉ cung cấp *cờ nghi ngờ + bằng chứng đoạn khớp*.

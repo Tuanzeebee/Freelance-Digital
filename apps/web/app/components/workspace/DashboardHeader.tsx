@@ -456,7 +456,7 @@ export default function DashboardHeader({
                   transition={{ duration: 0.16, ease: 'easeOut' }}
                   className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-[#121824] border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.35)] overflow-hidden z-50 p-2"
                 >
-                  <div className="px-3 py-1.5 flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800/80 pb-2 mb-1">
+                  <div className="px-3 py-1.5 flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800/80 pb-2 mb-1">
                     <span>{lang === 'VN' ? 'Điều hướng & Thao tác nhanh' : 'Quick Navigation & Actions'}</span>
                     <span className="font-mono text-[9px] lowercase font-normal">ESC to close</span>
                   </div>
@@ -549,7 +549,7 @@ export default function DashboardHeader({
           <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
             <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             <span className="hidden xl:inline text-[11px] font-mono font-semibold">0x7A3...8F2c</span>
-            <span className="px-1.5 py-0.2 rounded text-[9px] font-black uppercase bg-emerald-500/20">L2 Sync</span>
+            <span className="px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase bg-emerald-500/20">L2 Sync</span>
           </div>
 
           {/* Direct Return to Home Button */}
@@ -591,7 +591,7 @@ export default function DashboardHeader({
                   >
                     <div className="px-4 py-3 border-b border-border-primary/60 flex items-center justify-between bg-slate-50/70 dark:bg-slate-900/40">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-black uppercase tracking-wider text-text-primary font-heading">
+                        <span className="text-xs font-extrabold uppercase tracking-wider text-text-primary font-heading">
                           {lang === 'VN' ? 'Thông báo hệ thống' : 'Notifications'}
                         </span>
                         {unreadNotiCount > 0 && (
@@ -649,7 +649,7 @@ export default function DashboardHeader({
             >
               <ShoppingCart className="w-4 h-4 text-text-primary group-hover:text-brand-cobalt transition-colors" />
               {cartItems.length > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-brand-cobalt text-white text-[9px] font-black flex items-center justify-center shadow-xs ring-2 ring-white dark:ring-[#121824]">
+                <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-brand-cobalt text-white text-[9px] font-extrabold flex items-center justify-center shadow-xs ring-2 ring-white dark:ring-[#121824]">
                   {cartItems.length}
                 </span>
               )}
@@ -672,7 +672,7 @@ export default function DashboardHeader({
                         <div className="w-6 h-6 rounded-lg bg-brand-cobalt/10 text-brand-cobalt flex items-center justify-center">
                           <ShoppingCart className="w-3.5 h-3.5" />
                         </div>
-                        <span className="text-xs font-black uppercase tracking-wider text-text-primary font-heading">
+                        <span className="text-xs font-extrabold uppercase tracking-wider text-text-primary font-heading">
                           {lang === 'VN' ? 'Giỏ hàng tài sản số' : 'Digital Assets Cart'}
                         </span>
                         {cartItems.length > 0 && (
@@ -718,7 +718,7 @@ export default function DashboardHeader({
                                 </div>
                               </div>
                               <div className="text-right shrink-0">
-                                <p className="text-xs font-mono font-black text-brand-cobalt">
+                                <p className="text-xs font-mono font-bold text-brand-cobalt">
                                   {item.price} ETH
                                 </p>
                                 <button
@@ -739,7 +739,7 @@ export default function DashboardHeader({
                           <div className="flex items-center justify-between text-xs font-bold">
                             <span className="text-text-muted">{lang === 'VN' ? 'Tổng thanh toán:' : 'Total Amount:'}</span>
                             <div className="text-right">
-                              <span className="text-sm font-black font-mono text-brand-cobalt">
+                              <span className="text-sm font-bold font-mono text-brand-cobalt">
                                 {cartItems.reduce((sum, item) => sum + item.price, 0).toFixed(2)} ETH
                               </span>
                               <p className="text-[10px] font-mono text-text-muted">
@@ -763,7 +763,7 @@ export default function DashboardHeader({
                             <button
                               type="button"
                               onClick={handleOpenCheckoutModal}
-                              className="px-3 py-2 rounded-xl bg-gradient-to-r from-brand-cobalt to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white text-xs font-black shadow-md shadow-brand-cobalt/25 transition-all text-center cursor-pointer flex items-center justify-center gap-1.5 active:scale-95"
+                              className="px-3 py-2 rounded-xl bg-gradient-to-r from-brand-cobalt to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white text-xs font-extrabold shadow-md shadow-brand-cobalt/25 transition-all text-center cursor-pointer flex items-center justify-center gap-1.5 active:scale-95"
                             >
                               <ShieldCheck className="w-3.5 h-3.5 text-blue-200" />
                               <span>{lang === 'VN' ? 'Thanh toán Escrow' : 'Escrow Checkout'}</span>
@@ -863,7 +863,7 @@ export default function DashboardHeader({
               onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
               className="flex items-center gap-2 p-1.5 sm:px-3 sm:py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-blue-500/10 border border-border-primary/60 hover:border-brand-cobalt/30 transition-all cursor-pointer active:scale-95"
             >
-              <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-brand-cobalt to-[#0042D0] text-white flex items-center justify-center text-xs font-black shadow-sm">
+              <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-brand-cobalt to-[#0042D0] text-white flex items-center justify-center text-xs font-extrabold shadow-sm">
                 {getUserInitial()}
               </div>
               <div className="hidden md:flex flex-col text-left">
@@ -890,10 +890,10 @@ export default function DashboardHeader({
                   >
                     {/* User Info Header */}
                     <div className="p-3 bg-slate-50 dark:bg-slate-900/50 rounded-xl mb-2">
-                      <p className="text-xs font-black text-text-primary truncate">{getUserDisplayName()}</p>
+                      <p className="text-xs font-extrabold text-text-primary truncate">{getUserDisplayName()}</p>
                       <p className="text-[11px] text-text-muted truncate mt-0.5">{getUserEmail()}</p>
                       <div className="mt-2 flex items-center gap-1.5">
-                        <span className="px-2 py-0.5 rounded text-[9px] font-black uppercase bg-brand-cobalt text-white">
+                        <span className="px-2 py-0.5 rounded text-[9px] font-extrabold uppercase bg-brand-cobalt text-white">
                           {userRole}
                         </span>
                         <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
@@ -905,7 +905,7 @@ export default function DashboardHeader({
                     {/* Switch Roles quick selector */}
                     {setUserRole && (
                       <div className="px-2 py-1.5">
-                        <p className="text-[10px] font-black uppercase text-text-muted tracking-wider mb-1.5">
+                        <p className="text-[10px] font-extrabold uppercase text-text-muted tracking-wider mb-1.5">
                           {lang === 'VN' ? 'Đổi vai trò làm việc' : 'Switch Workspace'}
                         </p>
                         <div className="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-slate-900/60 p-1 rounded-xl">
@@ -915,7 +915,7 @@ export default function DashboardHeader({
                               if (setActiveSidebar) setActiveSidebar('post-job');
                               setIsProfileMenuOpen(false);
                             }}
-                            className={`py-1 rounded-lg text-[9px] font-black uppercase transition-all cursor-pointer ${userRole === 'client' ? 'bg-blue-600 text-white shadow-xs' : 'text-text-muted hover:text-text-primary'}`}
+                            className={`py-1 rounded-lg text-[9px] font-extrabold uppercase transition-all cursor-pointer ${userRole === 'client' ? 'bg-blue-600 text-white shadow-xs' : 'text-text-muted hover:text-text-primary'}`}
                           >
                             Client
                           </button>
@@ -925,7 +925,7 @@ export default function DashboardHeader({
                               if (setActiveSidebar) setActiveSidebar('job-recommendations');
                               setIsProfileMenuOpen(false);
                             }}
-                            className={`py-1 rounded-lg text-[9px] font-black uppercase transition-all cursor-pointer ${userRole === 'freelancer' ? 'bg-blue-600 text-white shadow-xs' : 'text-text-muted hover:text-text-primary'}`}
+                            className={`py-1 rounded-lg text-[9px] font-extrabold uppercase transition-all cursor-pointer ${userRole === 'freelancer' ? 'bg-blue-600 text-white shadow-xs' : 'text-text-muted hover:text-text-primary'}`}
                           >
                             Free
                           </button>
@@ -1062,7 +1062,7 @@ export default function DashboardHeader({
 
             {/* Mobile Suggestions list */}
             <div className="mt-2 bg-white dark:bg-[#121824] rounded-xl border border-slate-200 dark:border-slate-800 p-2 max-h-60 overflow-y-auto space-y-1 shadow-xl">
-              <div className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-slate-400">
+              <div className="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
                 {lang === 'VN' ? 'Gợi ý nhanh' : 'Quick Actions'}
               </div>
               {filteredSuggestions.length > 0 ? (
@@ -1130,7 +1130,7 @@ export default function DashboardHeader({
                 <Trash2 className="w-6 h-6" />
               </div>
               <div className="flex-1 min-w-0">
-                <h3 className="text-base font-black font-heading text-text-primary">
+                <h3 className="text-base font-extrabold font-heading text-text-primary">
                   {deleteModal.isAll 
                     ? (lang === 'VN' ? 'Xóa tất cả sản phẩm khỏi giỏ hàng?' : 'Clear all items from cart?')
                     : (lang === 'VN' ? 'Xác nhận xóa tài sản số?' : 'Remove asset from cart?')}
@@ -1227,7 +1227,7 @@ export default function DashboardHeader({
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black font-heading text-text-primary">
+                  <h3 className="text-base font-extrabold font-heading text-text-primary">
                     {lang === 'VN' ? 'Xác nhận Thanh toán & Ký quỹ Escrow' : 'Confirm Escrow Checkout'}
                   </h3>
                   <div className="flex items-center gap-2 mt-0.5">
@@ -1250,7 +1250,7 @@ export default function DashboardHeader({
             {/* Scrollable Order Items List */}
             <div className="flex-1 overflow-y-auto py-4 space-y-4 pr-1">
               <div className="space-y-2">
-                <span className="text-[11px] font-black uppercase tracking-wider text-text-muted font-heading">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-text-muted font-heading">
                   {lang === 'VN' ? 'Danh sách tài sản số mua' : 'Purchased Digital Assets'} ({cartItems.length})
                 </span>
                 <div className="space-y-2">
@@ -1274,7 +1274,7 @@ export default function DashboardHeader({
                         </div>
                       </div>
                       <div className="text-right shrink-0">
-                        <p className="text-xs font-mono font-black text-brand-cobalt">{item.price} ETH</p>
+                        <p className="text-xs font-mono font-bold text-brand-cobalt">{item.price} ETH</p>
                         <p className="text-[10px] font-mono text-text-muted">≈ ${(item.price * 1968).toFixed(0)}</p>
                       </div>
                     </div>
@@ -1284,7 +1284,7 @@ export default function DashboardHeader({
 
               {/* Escrow Smart Contract Guarantee */}
               <div className="p-3.5 rounded-2xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-500/20 text-xs space-y-1.5">
-                <div className="flex items-center gap-1.5 text-blue-600 dark:text-blue-400 font-black">
+                <div className="flex items-center gap-1.5 text-blue-600 dark:text-blue-400 font-extrabold">
                   <Lock className="w-3.5 h-3.5" />
                   <span>{lang === 'VN' ? 'Cam kết bảo vệ quyền lợi Escrow 100%' : '100% Escrow Protection'}</span>
                 </div>
@@ -1312,9 +1312,9 @@ export default function DashboardHeader({
                   <span className="font-mono font-bold text-text-primary">~0.0001 ETH (~$0.02)</span>
                 </div>
                 <div className="pt-2 border-t border-border-primary/60 flex items-center justify-between">
-                  <span className="text-xs font-black text-text-primary">{lang === 'VN' ? 'Tổng thanh toán Escrow' : 'Total Escrow Payment'}</span>
+                  <span className="text-xs font-extrabold text-text-primary">{lang === 'VN' ? 'Tổng thanh toán Escrow' : 'Total Escrow Payment'}</span>
                   <div className="text-right">
-                    <span className="text-base font-black font-mono text-brand-cobalt">
+                    <span className="text-base font-bold font-mono text-brand-cobalt">
                       {cartItems.reduce((sum, item) => sum + item.price, 0).toFixed(2)} ETH
                     </span>
                     <p className="text-[10px] font-mono text-text-muted">
@@ -1343,7 +1343,7 @@ export default function DashboardHeader({
                   type="button"
                   disabled={isProcessingCheckout}
                   onClick={handleConfirmEscrowPayment}
-                  className="flex-1 sm:flex-initial px-5 py-2.5 rounded-xl bg-gradient-to-r from-brand-cobalt to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white text-xs font-black shadow-lg shadow-brand-cobalt/25 transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-95 disabled:opacity-60"
+                  className="flex-1 sm:flex-initial px-5 py-2.5 rounded-xl bg-gradient-to-r from-brand-cobalt to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white text-xs font-extrabold shadow-lg shadow-brand-cobalt/25 transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-95 disabled:opacity-60"
                 >
                   {isProcessingCheckout ? (
                     <>
@@ -1390,7 +1390,7 @@ export default function DashboardHeader({
             </div>
 
             <div className="space-y-1.5">
-              <h3 className="text-xl font-black font-heading text-text-primary">
+              <h3 className="text-xl font-extrabold font-heading text-text-primary">
                 {lang === 'VN' ? 'Thanh toán Escrow Thành công! 🎉' : 'Escrow Payment Confirmed! 🎉'}
               </h3>
               <p className="text-xs text-text-muted max-w-sm mx-auto leading-relaxed">
@@ -1403,7 +1403,7 @@ export default function DashboardHeader({
             {/* Transaction Receipt Badge */}
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-border-primary/60 text-left space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-black uppercase tracking-wider text-text-muted font-heading">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-text-muted font-heading">
                   {lang === 'VN' ? 'Mã biên nhận On-Chain' : 'On-Chain Receipt'}
                 </span>
                 <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
@@ -1419,7 +1419,7 @@ export default function DashboardHeader({
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-text-muted">{lang === 'VN' ? 'Tổng giá trị ký quỹ:' : 'Total Escrow Amount:'}</span>
-                  <span className="font-mono font-black text-text-primary">
+                  <span className="font-mono font-bold text-text-primary">
                     {checkoutSuccessModal.totalEth.toFixed(2)} ETH (≈ ${checkoutSuccessModal.totalUsd.toLocaleString()} USD)
                   </span>
                 </div>
@@ -1428,7 +1428,7 @@ export default function DashboardHeader({
 
             {/* Unlocked Deliverables List */}
             <div className="space-y-2 text-left max-h-40 overflow-y-auto pr-1">
-              <span className="text-[11px] font-black uppercase tracking-wider text-text-muted font-heading">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-text-muted font-heading">
                 {lang === 'VN' ? 'Tài nguyên đã mở khóa' : 'Unlocked Deliverables'} ({checkoutSuccessModal.items.length})
               </span>
               {checkoutSuccessModal.items.map((item) => (
@@ -1468,7 +1468,7 @@ export default function DashboardHeader({
               <button
                 type="button"
                 onClick={() => setCheckoutSuccessModal(null)}
-                className="px-4 py-2.5 rounded-xl bg-brand-cobalt hover:bg-blue-600 text-white text-xs font-black shadow-md shadow-brand-cobalt/25 transition-all cursor-pointer"
+                className="px-4 py-2.5 rounded-xl bg-brand-cobalt hover:bg-blue-600 text-white text-xs font-extrabold shadow-md shadow-brand-cobalt/25 transition-all cursor-pointer"
               >
                 {lang === 'VN' ? 'Hoàn tất & Đóng' : 'Done & Close'}
               </button>

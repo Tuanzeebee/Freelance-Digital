@@ -25,17 +25,17 @@ from app.pricing.src.models.baselines import MedianCategoryBaseline, make_linear
 
 QUANTILES = [0.25, 0.50, 0.75]
 
-XGB_PARAMS = dict(
-    n_estimators=2000,
-    learning_rate=0.05,
-    max_depth=6,
-    min_child_weight=5,
-    subsample=0.8,
-    colsample_bytree=0.8,
-    tree_method="hist",
-    random_state=config.SEED,
-    early_stopping_rounds=100,
-)
+XGB_PARAMS = {
+    "n_estimators": 2000,
+    "learning_rate": 0.05,
+    "max_depth": 6,
+    "min_child_weight": 5,
+    "subsample": 0.8,
+    "colsample_bytree": 0.8,
+    "tree_method": "hist",
+    "random_state": config.SEED,
+    "early_stopping_rounds": 100,
+}
 
 
 def load_split(name: str) -> pd.DataFrame:

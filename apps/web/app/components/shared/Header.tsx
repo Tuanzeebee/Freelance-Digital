@@ -94,8 +94,16 @@ export default function Header({
 }: HeaderProps) {
   const [activeSection, setActiveSection] = React.useState('');
 
+  // Hydration-safe: mounted=false ở lần render đầu (khớp server),
+  // chỉ đọc localStorage sau mount.
+  const [mounted, setMounted] = React.useState(false);
+  React.useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMounted(true);
+  }, []);
+
   // Real-time reactive user state to guarantee immediate header synchronization
-  const [eventUser, setEventUser] = React.useState<{ email: string; fullName: string; walletAddress?: string; role?: string } | null | undefined>(undefined);
+  const [eventUser, setEventUser] = React.useState<{ email: string; fullName: string; walletAddress?: string; role?: string } | null>(null);
 
   React.useEffect(() => {
     const handleAuthEvent = (e: Event) => {
@@ -123,20 +131,27 @@ export default function Header({
 
     window.addEventListener('prova_auth_change', handleAuthEvent);
     window.addEventListener('storage', handleStorage);
+
+    // Mount-sync: nạp session đã lưu (cho trường hợp prop currentUser về trễ).
+    // Chạy sau hydration nên không gây mismatch với server.
+    try {
+      const saved = localStorage.getItem('prova_auth_user');
+      if (saved) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setEventUser(JSON.parse(saved));
+      }
+    } catch {
+      // ignore
+    }
     return () => {
       window.removeEventListener('prova_auth_change', handleAuthEvent);
       window.removeEventListener('storage', handleStorage);
     };
   }, []);
 
-  const effectiveUser = eventUser !== undefined ? eventUser : (currentUser || (() => {
-    try {
-      const saved = typeof window !== 'undefined' ? localStorage.getItem('prova_auth_user') : null;
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  })());
+  // effectiveUser = null cho tới khi mounted → nav bản logged-out khớp server.
+  // KHÔNG đọc localStorage trong render (từng là nguyên nhân hydration error).
+  const effectiveUser = mounted ? (eventUser ?? currentUser ?? null) : null;
 
   React.useEffect(() => {
     const sections = ['service', 'solutions', 'pricing', 'docs'];
@@ -395,7 +410,7 @@ export default function Header({
                 title={effectiveUser.email}
               >
                 <div className="relative shrink-0">
-                  <div className="w-6 h-6 rounded-full bg-brand-cobalt text-white flex items-center justify-center text-[10px] font-black shadow-xs">
+                  <div className="w-6 h-6 rounded-full bg-brand-cobalt text-white flex items-center justify-center text-[10px] font-extrabold shadow-xs">
                     {effectiveUser.fullName ? effectiveUser.fullName.charAt(0).toUpperCase() : 'W'}
                   </div>
                   <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 border border-bg-card" />
@@ -489,7 +504,7 @@ export default function Header({
                   <div className="flex items-center gap-3">
                     <LogoSVG className="w-7 h-7" />
                     <span 
-                      className="text-xl font-black bg-gradient-to-r from-text-primary to-brand-cobalt bg-clip-text text-transparent tracking-tight font-heading"
+                      className="text-xl font-extrabold bg-gradient-to-r from-text-primary to-brand-cobalt bg-clip-text text-transparent tracking-tight font-heading"
                     >
                       Prova
                     </span>
@@ -634,13 +649,13 @@ export default function Header({
                   <div className="space-y-2">
                     <div className="flex items-center gap-3 p-3 rounded-2xl bg-bg-secondary border border-border-primary">
                       <div className="relative shrink-0">
-                        <div className="w-9 h-9 rounded-full bg-brand-cobalt text-white flex items-center justify-center text-xs font-black shadow-xs">
+                        <div className="w-9 h-9 rounded-full bg-brand-cobalt text-white flex items-center justify-center text-xs font-extrabold shadow-xs">
                           {effectiveUser.fullName ? effectiveUser.fullName.charAt(0).toUpperCase() : 'W'}
                         </div>
                         <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-bg-card" />
                       </div>
                       <div className="overflow-hidden">
-                        <div className="text-xs font-black text-text-primary truncate">{effectiveUser.fullName}</div>
+                        <div className="text-xs font-extrabold text-text-primary truncate">{effectiveUser.fullName}</div>
                         <div className="text-[10px] text-text-muted truncate">{effectiveUser.email}</div>
                         {effectiveUser.walletAddress && (
                           <div className="text-[9px] font-mono text-emerald-600 dark:text-emerald-400 truncate mt-0.5">

@@ -94,9 +94,9 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
             <Shield className="w-5 h-5 stroke-[2.5]" />
           </div>
           <div>
-            <h2 className="text-sm font-black uppercase tracking-wider text-text-primary flex items-center gap-2">
+            <h2 className="text-sm font-extrabold uppercase tracking-wider text-text-primary flex items-center gap-2">
               <span>{lang === 'VN' ? 'Vùng Kiểm duyệt & Admin Smart Contracts' : 'Moderator & Admin Smart Contract Suite'}</span>
-              <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400">ADMIN</span>
+              <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400">ADMIN</span>
             </h2>
             <p className="text-[10px] text-text-muted mt-0.5">
               {lang === 'VN' 
@@ -110,7 +110,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
         <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-slate-900/60 p-1 rounded-xl">
           <button
             onClick={() => { setActiveFlow('verify'); resetTxReceipt(); }}
-            className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer ${
               activeFlow === 'verify' 
                 ? 'bg-blue-600 text-white shadow-sm' 
                 : 'text-text-muted hover:text-text-primary'
@@ -120,7 +120,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
           </button>
           <button
             onClick={() => { setActiveFlow('slash'); resetTxReceipt(); }}
-            className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer ${
               activeFlow === 'slash' 
                 ? 'bg-red-600 text-white shadow-sm' 
                 : 'text-text-muted hover:text-text-primary'
@@ -130,7 +130,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
           </button>
           <button
             onClick={() => { setActiveFlow('reject'); resetTxReceipt(); }}
-            className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer ${
               activeFlow === 'reject' 
                 ? 'bg-emerald-600 text-white shadow-sm' 
                 : 'text-text-muted hover:text-text-primary'
@@ -140,7 +140,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
           </button>
           <button
             onClick={() => { setActiveFlow('dispute'); resetTxReceipt(); }}
-            className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer ${
               activeFlow === 'dispute' 
                 ? 'bg-purple-600 text-white shadow-sm' 
                 : 'text-text-muted hover:text-text-primary'
@@ -150,7 +150,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
           </button>
           <button
             onClick={() => { setActiveFlow('users'); resetTxReceipt(); }}
-            className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer ${
               activeFlow === 'users' 
                 ? 'bg-blue-600 text-white shadow-sm' 
                 : 'text-text-muted hover:text-text-primary'
@@ -167,7 +167,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
         {/* SIDEBAR NAVIGATION RAIL (Exactly as in Mockup) */}
         <aside className="lg:col-span-2 bg-white dark:bg-[#121824] border-r border-border-primary/40 px-4 py-6 flex flex-col justify-between">
           <div className="space-y-6">
-            <div className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-3 flex items-center justify-between">
+            <div className="text-[10px] font-extrabold uppercase text-slate-400 tracking-widest px-3 flex items-center justify-between">
               <span>ADMIN WORKSPACE</span>
             </div>
 
@@ -175,7 +175,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
               <div className="px-3">
                 <button
                   onClick={onBack}
-                  className="w-full flex items-center justify-center gap-1.5 py-2 px-3 text-[10px] font-black uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-text-muted hover:text-text-primary rounded-xl cursor-pointer transition-all border border-border-primary/20"
+                  className="w-full flex items-center justify-center gap-1.5 py-2 px-3 text-[10px] font-extrabold uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-text-muted hover:text-text-primary rounded-xl cursor-pointer transition-all border border-border-primary/20"
                 >
                   <ArrowLeft className="w-3 h-3" />
                   <span>{lang === 'VN' ? 'Về Client Mode' : 'Client Mode'}</span>
@@ -212,7 +212,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                         resetTxReceipt();
                       }
                     }}
-                    className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer text-left ${
+                    className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer text-left ${
                       item.disabled ? 'opacity-40 cursor-not-allowed' : ''
                     } ${
                       isItemActive 
@@ -225,7 +225,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                       <span>{item.label}</span>
                     </div>
                     {item.badge && (
-                      <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black ${
+                      <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${
                         isItemActive ? 'bg-white text-blue-600' : 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-400'
                       }`}>
                         {item.badge}
@@ -240,13 +240,13 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
           {/* Admin Avatar Footer (as in mockup) */}
           <div className="pt-4 border-t border-border-primary/40 flex items-center gap-3">
             <div className="relative">
-              <div className="w-10 h-10 rounded-full bg-blue-600 text-white font-black text-xs flex items-center justify-center border-2 border-white dark:border-slate-800 shadow-sm">
+              <div className="w-10 h-10 rounded-full bg-blue-600 text-white font-extrabold text-xs flex items-center justify-center border-2 border-white dark:border-slate-800 shadow-sm">
                 AD
               </div>
               <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-green-500 border-2 border-white dark:border-slate-800"></span>
             </div>
             <div className="min-w-0">
-              <h4 className="text-xs font-black text-text-primary truncate">Admin Prova</h4>
+              <h4 className="text-xs font-extrabold text-text-primary truncate">Admin Prova</h4>
               <p className="text-[10px] text-text-muted truncate">Administrator</p>
             </div>
           </div>
@@ -267,7 +267,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                 <div className="flex items-center gap-3">
                   <RefreshCw className="w-5 h-5 animate-spin" />
                   <div>
-                    <h5 className="text-xs font-black uppercase tracking-wider">{lang === 'VN' ? 'ĐANG GỬI GIAO DỊCH SMART CONTRACT' : 'BROADCASTING SMART CONTRACT TRANSACTION'}</h5>
+                    <h5 className="text-xs font-extrabold uppercase tracking-wider">{lang === 'VN' ? 'ĐANG GỬI GIAO DỊCH SMART CONTRACT' : 'BROADCASTING SMART CONTRACT TRANSACTION'}</h5>
                     <p className="text-[10px] opacity-85 mt-0.5">{lang === 'VN' ? 'Đang gửi mã băm lên Avalanche Fuji Testnet...' : 'Broadcasting payload to Avalanche Fuji Testnet network...'}</p>
                   </div>
                 </div>
@@ -285,7 +285,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                   <div className="flex items-center gap-3">
                     <CheckCircle className="w-6 h-6 shrink-0" />
                     <div>
-                      <h5 className="text-xs font-black uppercase tracking-wider">{lang === 'VN' ? 'GIAO DỊCH ĐÃ ĐƯỢC XÁC MINH ON-CHAIN!' : 'TRANSACTION CONFIRMED ON-CHAIN!'}</h5>
+                      <h5 className="text-xs font-extrabold uppercase tracking-wider">{lang === 'VN' ? 'GIAO DỊCH ĐÃ ĐƯỢC XÁC MINH ON-CHAIN!' : 'TRANSACTION CONFIRMED ON-CHAIN!'}</h5>
                       <p className="text-[10px] opacity-85 mt-0.5">
                         {lang === 'VN' ? `Hàm ${txSuccessReceipt.method} thực thi thành công.` : `Function ${txSuccessReceipt.method} executed successfully.`}
                       </p>
@@ -293,7 +293,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                   </div>
                   <button 
                     onClick={resetTxReceipt}
-                    className="text-[10px] font-black uppercase tracking-wider bg-white/20 hover:bg-white/30 px-3 py-1 rounded-lg"
+                    className="text-[10px] font-extrabold uppercase tracking-wider bg-white/20 hover:bg-white/30 px-3 py-1 rounded-lg"
                   >
                     {lang === 'VN' ? 'Đóng' : 'Dismiss'}
                   </button>
@@ -302,7 +302,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-white/20 text-[10px] font-mono">
                   <div>
                     <span className="opacity-70 block">TX HASH</span>
-                    <span className="font-black flex items-center gap-1 mt-0.5 truncate">
+                    <span className="font-extrabold flex items-center gap-1 mt-0.5 truncate">
                       {txSuccessReceipt.txHash.slice(0, 16)}...
                       <button onClick={() => handleCopy(txSuccessReceipt.txHash)} className="hover:text-amber-300">
                         <Copy className="w-3 h-3" />
@@ -311,11 +311,11 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                   </div>
                   <div>
                     <span className="opacity-70 block">BLOCK CONFIRMED</span>
-                    <span className="font-black block mt-0.5">{txSuccessReceipt.blockNumber}</span>
+                    <span className="font-extrabold block mt-0.5">{txSuccessReceipt.blockNumber}</span>
                   </div>
                   <div>
                     <span className="opacity-70 block">GAS LIMIT CONSUMED</span>
-                    <span className="font-black block mt-0.5">{txSuccessReceipt.gasUsed} gwei</span>
+                    <span className="font-extrabold block mt-0.5">{txSuccessReceipt.gasUsed} gwei</span>
                   </div>
                 </div>
               </motion.div>
@@ -335,7 +335,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                 {/* Title header block */}
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-[#121824] p-6 rounded-[2rem] border border-border-primary/40">
                   <div>
-                    <h1 className="text-2xl font-black text-text-primary tracking-tight font-heading">
+                    <h1 className="text-2xl font-extrabold text-text-primary tracking-tight font-heading">
                       AI Verify Vi phạm (Admin)
                     </h1>
                     <p className="text-xs text-text-muted mt-1">
@@ -346,10 +346,10 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                   <div className="flex items-center gap-3">
                     <div className="text-left md:text-right">
                       <span className="text-[10px] font-bold text-text-muted uppercase font-mono">ID Report: </span>
-                      <span className="text-xs font-black text-text-primary">#VR-2025-00089</span>
+                      <span className="text-xs font-extrabold text-text-primary">#VR-2025-00089</span>
                       <span className="text-[10px] text-text-muted font-mono block mt-0.5">{lang === 'VN' ? 'Tạo lúc' : 'Created at'}: 20/05/2025 14:25</span>
                     </div>
-                    <span className="px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200/50 dark:bg-amber-950/40 dark:text-amber-400">
+                    <span className="px-3 py-1.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200/50 dark:bg-amber-950/40 dark:text-amber-400">
                       {lang === 'VN' ? 'Đang phân tích' : 'Analyzing'}
                     </span>
                   </div>
@@ -360,7 +360,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                   
                   {/* Left Column: Thông tin báo cáo */}
                   <div className="lg:col-span-4 bg-white dark:bg-[#121824] border border-border-primary/40 p-6 rounded-[2rem] space-y-5">
-                    <h3 className="text-xs font-black text-text-primary uppercase tracking-wider border-b border-border-primary/40 pb-3 flex items-center gap-2">
+                    <h3 className="text-xs font-extrabold text-text-primary uppercase tracking-wider border-b border-border-primary/40 pb-3 flex items-center gap-2">
                       <ShieldAlert className="w-4 h-4 text-amber-500" />
                       {lang === 'VN' ? 'Thông tin báo cáo' : 'Report Details'}
                     </h3>
@@ -368,14 +368,14 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                     <div className="space-y-4">
                       {/* Asset */}
                       <div className="space-y-1.5">
-                        <span className="text-[10px] font-black text-text-muted uppercase font-mono">{lang === 'VN' ? 'Asset bị báo cáo' : 'Reported Asset'}</span>
+                        <span className="text-[10px] font-bold text-text-muted uppercase font-mono">{lang === 'VN' ? 'Asset bị báo cáo' : 'Reported Asset'}</span>
                         <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-900/60 p-3 rounded-xl border border-border-primary/40">
-                          <div className="w-10 h-10 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center font-black">
+                          <div className="w-10 h-10 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center font-extrabold">
                             🎵
                           </div>
                           <div>
-                            <h4 className="text-xs font-black text-text-primary">Lo-Fi Chill Beat #32</h4>
-                            <span className="inline-block px-2 py-0.5 rounded-full text-[9px] font-black bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400 mt-1">
+                            <h4 className="text-xs font-extrabold text-text-primary">Lo-Fi Chill Beat #32</h4>
+                            <span className="inline-block px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400 mt-1">
                               Music
                             </span>
                           </div>
@@ -384,37 +384,37 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
 
                       {/* Seller */}
                       <div className="pt-2 border-t border-border-primary/20">
-                        <span className="text-[10px] font-black text-text-muted uppercase font-mono">Seller</span>
+                        <span className="text-[10px] font-bold text-text-muted uppercase font-mono">Seller</span>
                         <div className="flex items-center gap-2.5 mt-1.5">
                           <div className="w-7 h-7 rounded-full bg-slate-200 text-slate-800 font-bold text-xs flex items-center justify-center">
                             NH
                           </div>
-                          <span className="text-xs font-black text-text-primary">Nguyễn Hoàng</span>
+                          <span className="text-xs font-extrabold text-text-primary">Nguyễn Hoàng</span>
                           <span className="text-blue-500 text-xs">✓</span>
                         </div>
                       </div>
 
                       {/* Reporter */}
                       <div className="pt-2 border-t border-border-primary/20">
-                        <span className="text-[10px] font-black text-text-muted uppercase font-mono">Reporter</span>
+                        <span className="text-[10px] font-bold text-text-muted uppercase font-mono">Reporter</span>
                         <div className="flex items-center gap-2.5 mt-1.5">
                           <div className="w-7 h-7 rounded-full bg-slate-200 text-slate-800 font-bold text-xs flex items-center justify-center">
                             VN
                           </div>
-                          <span className="text-xs font-black text-text-primary">Trần Văn Nam</span>
+                          <span className="text-xs font-extrabold text-text-primary">Trần Văn Nam</span>
                         </div>
                       </div>
 
                       {/* Date */}
                       <div className="pt-2 border-t border-border-primary/20 space-y-1">
-                        <span className="text-[10px] font-black text-text-muted uppercase font-mono">{lang === 'VN' ? 'Ngày tạo báo cáo' : 'Report Date'}</span>
-                        <p className="text-xs font-black text-text-primary">20/05/2025 14:20</p>
+                        <span className="text-[10px] font-bold text-text-muted uppercase font-mono">{lang === 'VN' ? 'Ngày tạo báo cáo' : 'Report Date'}</span>
+                        <p className="text-xs font-extrabold text-text-primary">20/05/2025 14:20</p>
                       </div>
 
                       {/* Status badge */}
                       <div className="pt-2 border-t border-border-primary/20 space-y-1">
-                        <span className="text-[10px] font-black text-text-muted uppercase font-mono">{lang === 'VN' ? 'Trạng thái' : 'Status'}</span>
-                        <div className="flex items-center gap-1.5 text-xs font-black text-amber-500">
+                        <span className="text-[10px] font-bold text-text-muted uppercase font-mono">{lang === 'VN' ? 'Trạng thái' : 'Status'}</span>
+                        <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-500">
                           <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
                           <span>{lang === 'VN' ? 'Đang phân tích' : 'Analyzing'}</span>
                         </div>
@@ -424,7 +424,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
 
                   {/* Middle Column: Tài liệu bằng chứng */}
                   <div className="lg:col-span-4 bg-white dark:bg-[#121824] border border-border-primary/40 p-6 rounded-[2rem] space-y-5">
-                    <h3 className="text-xs font-black text-text-primary uppercase tracking-wider border-b border-border-primary/40 pb-3 flex items-center gap-2">
+                    <h3 className="text-xs font-extrabold text-text-primary uppercase tracking-wider border-b border-border-primary/40 pb-3 flex items-center gap-2">
                       <FileText className="w-4 h-4 text-blue-500" />
                       {lang === 'VN' ? 'Tài liệu bằng chứng' : 'Evidence Documents'}
                     </h3>
@@ -443,7 +443,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                           <div className="flex items-center gap-2.5 min-w-0">
                             <span className="text-base">📁</span>
                             <div className="truncate">
-                              <p className="text-xs font-black text-text-primary truncate">{file.name}</p>
+                              <p className="text-xs font-extrabold text-text-primary truncate">{file.name}</p>
                               <span className="text-[9px] text-text-muted font-mono">{file.size}</span>
                             </div>
                           </div>
@@ -460,7 +460,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                     {/* Description of reporter */}
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-black text-text-muted uppercase font-mono">{lang === 'VN' ? 'Mô tả của reporter' : 'Reporter Description'}</span>
+                        <span className="text-[10px] font-bold text-text-muted uppercase font-mono">{lang === 'VN' ? 'Mô tả của reporter' : 'Reporter Description'}</span>
                         <span className="text-[9px] text-text-muted font-mono">52/500</span>
                       </div>
                       <div className="p-3 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-border-primary/40 min-h-[90px] text-xs font-bold leading-relaxed text-text-primary">
@@ -472,7 +472,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                   {/* Right Column: Kết quả AI Similarity */}
                   <div className="lg:col-span-4 bg-white dark:bg-[#121824] border border-border-primary/40 p-6 rounded-[2rem] flex flex-col justify-between gap-6">
                     <div>
-                      <h3 className="text-xs font-black text-text-primary uppercase tracking-wider border-b border-border-primary/40 pb-3 flex items-center gap-2">
+                      <h3 className="text-xs font-extrabold text-text-primary uppercase tracking-wider border-b border-border-primary/40 pb-3 flex items-center gap-2">
                         <Brain className="w-4 h-4 text-purple-500" />
                         {lang === 'VN' ? 'Kết quả AI Similarity' : 'AI Similarity Verdict'}
                       </h3>
@@ -500,7 +500,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                             />
                           </svg>
                           <div className="text-center z-10">
-                            <span className="text-2xl font-black text-text-primary font-heading">92%</span>
+                            <span className="text-2xl font-extrabold text-text-primary font-heading">92%</span>
                             <span className="text-[9px] text-text-muted block font-mono uppercase tracking-wider mt-0.5">Similarity</span>
                           </div>
                         </div>
@@ -508,7 +508,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
 
                       {/* AI Conclusion light green box */}
                       <div className="bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/30 rounded-2xl p-3 text-center">
-                        <p className="text-xs font-black text-emerald-700 dark:text-emerald-400">
+                        <p className="text-xs font-extrabold text-emerald-700 dark:text-emerald-400">
                           {lang === 'VN' ? 'Kết luận AI: Có dấu hiệu vi phạm bản quyền' : 'AI Conclusion: Clear evidence of copyright infringement'}
                         </p>
                       </div>
@@ -516,7 +516,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
 
                     {/* Propose suggestions */}
                     <div className="bg-slate-50 dark:bg-slate-900/40 border border-border-primary/40 rounded-2xl p-4 space-y-2 text-xs">
-                      <span className="text-[10px] font-black text-text-muted uppercase tracking-wider block font-mono">{lang === 'VN' ? 'Đề xuất của AI' : 'AI Proposal Actions'}</span>
+                      <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider block font-mono">{lang === 'VN' ? 'Đề xuất của AI' : 'AI Proposal Actions'}</span>
                       <ul className="space-y-1.5 font-bold text-text-primary">
                         <li className="flex items-center gap-1.5 text-red-600 dark:text-red-400">
                           <Check className="w-3.5 h-3.5" />
@@ -543,13 +543,13 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                 {/* Detail analysis progress bars & Admin review button */}
                 <div className="bg-white dark:bg-[#121824] border border-border-primary/40 p-6 rounded-[2rem] flex flex-col md:flex-row items-center justify-between gap-6">
                   <div className="flex-1 w-full space-y-4">
-                    <h3 className="text-xs font-black text-text-primary uppercase tracking-wider font-heading">{lang === 'VN' ? 'Phân tích chi tiết' : 'Detailed Fingerprint Analysis'}</h3>
+                    <h3 className="text-xs font-extrabold text-text-primary uppercase tracking-wider font-heading">{lang === 'VN' ? 'Phân tích chi tiết' : 'Detailed Fingerprint Analysis'}</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3 text-xs">
                       {/* Audio Fingerprint */}
                       <div className="space-y-1">
                         <div className="flex justify-between items-center text-[11px] font-bold">
                           <span className="text-text-muted">{lang === 'VN' ? 'Âm thanh (Audio Fingerprint)' : 'Audio Fingerprint'}</span>
-                          <span className="font-black">95%</span>
+                          <span className="font-extrabold">95%</span>
                         </div>
                         <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                           <div className="h-full bg-blue-600 rounded-full" style={{ width: '95%' }}></div>
@@ -560,7 +560,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                       <div className="space-y-1">
                         <div className="flex justify-between items-center text-[11px] font-bold">
                           <span className="text-text-muted">{lang === 'VN' ? 'Nhịp điệu (Rhythm Pattern)' : 'Rhythm Pattern'}</span>
-                          <span className="font-black">89%</span>
+                          <span className="font-extrabold">89%</span>
                         </div>
                         <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                           <div className="h-full bg-blue-600 rounded-full" style={{ width: '89%' }}></div>
@@ -571,7 +571,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                       <div className="space-y-1">
                         <div className="flex justify-between items-center text-[11px] font-bold">
                           <span className="text-text-muted">{lang === 'VN' ? 'Cấu trúc (Structure)' : 'Structural Architecture'}</span>
-                          <span className="font-black">91%</span>
+                          <span className="font-extrabold">91%</span>
                         </div>
                         <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                           <div className="h-full bg-blue-600 rounded-full" style={{ width: '91%' }}></div>
@@ -582,7 +582,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                       <div className="space-y-1">
                         <div className="flex justify-between items-center text-[11px] font-bold">
                           <span className="text-text-muted">{lang === 'VN' ? 'Tổng thể (Overall Similarity)' : 'Overall Similarity Metric'}</span>
-                          <span className="font-black text-blue-600 dark:text-blue-400">92%</span>
+                          <span className="font-extrabold text-blue-600 dark:text-blue-400">92%</span>
                         </div>
                         <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                           <div className="h-full bg-blue-600 rounded-full" style={{ width: '92%' }}></div>
@@ -595,7 +595,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                   <div className="shrink-0 w-full md:w-auto text-right">
                     <button
                       onClick={() => { setActiveFlow('slash'); }}
-                      className="w-full md:w-auto px-6 py-3 bg-[#4F46E5] text-white hover:bg-[#4338CA] text-xs font-black uppercase tracking-widest rounded-xl transition-all shadow-md shadow-[#4F46E5]/10 flex items-center justify-center gap-2 cursor-pointer group"
+                      className="w-full md:w-auto px-6 py-3 bg-[#4F46E5] text-white hover:bg-[#4338CA] text-xs font-extrabold uppercase tracking-widest rounded-xl transition-all shadow-md shadow-[#4F46E5]/10 flex items-center justify-center gap-2 cursor-pointer group"
                     >
                       <span>{lang === 'VN' ? 'Chuyển đến Admin Review' : 'Transition to Admin Review'}</span>
                       <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
@@ -618,7 +618,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                 {/* Header block with 3 stage Stepper */}
                 <div className="bg-white dark:bg-[#121824] p-6 rounded-[2rem] border border-border-primary/40 flex flex-col md:flex-row items-center justify-between gap-6">
                   <div>
-                    <h1 className="text-2xl font-black text-text-primary tracking-tight font-heading">
+                    <h1 className="text-2xl font-extrabold text-text-primary tracking-tight font-heading">
                       Slash Seller (Admin)
                     </h1>
                     <p className="text-xs text-text-muted mt-1">
@@ -628,17 +628,17 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
 
                   {/* Interactive Stepper component */}
                   <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-900 p-2 rounded-xl border border-border-primary/40">
-                    <div className="flex items-center gap-1 text-[10px] font-black uppercase font-mono text-blue-600">
+                    <div className="flex items-center gap-1 text-[10px] font-bold uppercase font-mono text-blue-600">
                       <span className="w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center text-[8px]">1</span>
                       <span>{lang === 'VN' ? 'Xác nhận' : 'Confirm'}</span>
                     </div>
                     <span className="text-text-muted text-[10px]">→</span>
-                    <div className="flex items-center gap-1 text-[10px] font-black uppercase font-mono text-text-muted">
+                    <div className="flex items-center gap-1 text-[10px] font-bold uppercase font-mono text-text-muted">
                       <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-800 text-text-muted flex items-center justify-center text-[8px]">2</span>
                       <span>{lang === 'VN' ? 'Thực thi' : 'Execute'}</span>
                     </div>
                     <span className="text-text-muted text-[10px]">→</span>
-                    <div className="flex items-center gap-1 text-[10px] font-black uppercase font-mono text-text-muted">
+                    <div className="flex items-center gap-1 text-[10px] font-bold uppercase font-mono text-text-muted">
                       <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-800 text-text-muted flex items-center justify-center text-[8px]">3</span>
                       <span>{lang === 'VN' ? 'Hoàn tất' : 'Complete'}</span>
                     </div>
@@ -650,52 +650,52 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                   
                   {/* Column 1: Thông tin vi phạm */}
                   <div className="lg:col-span-4 bg-white dark:bg-[#121824] border border-border-primary/40 p-6 rounded-[2rem] space-y-4">
-                    <h3 className="text-xs font-black text-text-primary uppercase tracking-wider border-b border-border-primary/40 pb-3">
+                    <h3 className="text-xs font-extrabold text-text-primary uppercase tracking-wider border-b border-border-primary/40 pb-3">
                       {lang === 'VN' ? 'Thông tin vi phạm' : 'Violation Record'}
                     </h3>
 
                     <div className="space-y-4">
                       <div>
-                        <span className="text-[10px] font-black text-text-muted uppercase font-mono">ID Report</span>
+                        <span className="text-[10px] font-bold text-text-muted uppercase font-mono">ID Report</span>
                         <div className="flex items-center gap-2 mt-1">
-                          <span className="text-xs font-black text-text-primary">#VR-2025-00089</span>
-                          <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-100">
+                          <span className="text-xs font-extrabold text-text-primary">#VR-2025-00089</span>
+                          <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-100">
                             {lang === 'VN' ? 'Đã xác minh' : 'Verified'}
                           </span>
                         </div>
                       </div>
 
                       <div className="pt-2 border-t border-border-primary/20">
-                        <span className="text-[10px] font-black text-text-muted uppercase font-mono">{lang === 'VN' ? 'Sản phẩm vi phạm' : 'Violated Product'}</span>
+                        <span className="text-[10px] font-bold text-text-muted uppercase font-mono">{lang === 'VN' ? 'Sản phẩm vi phạm' : 'Violated Product'}</span>
                         <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-900/60 p-3 rounded-xl border border-border-primary/40 mt-1">
                           <div className="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center">
                             🎵
                           </div>
                           <div>
-                            <h4 className="text-xs font-black text-text-primary">Lo-Fi Chill Beat #32</h4>
+                            <h4 className="text-xs font-extrabold text-text-primary">Lo-Fi Chill Beat #32</h4>
                             <span className="text-[9px] text-text-muted">Music category</span>
                           </div>
                         </div>
                       </div>
 
                       <div className="pt-2 border-t border-border-primary/20">
-                        <span className="text-[10px] font-black text-text-muted uppercase font-mono">Seller</span>
-                        <p className="text-xs font-black text-text-primary mt-1">Nguyễn Hoàng ✓</p>
+                        <span className="text-[10px] font-bold text-text-muted uppercase font-mono">Seller</span>
+                        <p className="text-xs font-extrabold text-text-primary mt-1">Nguyễn Hoàng ✓</p>
                       </div>
 
                       <div className="pt-2 border-t border-border-primary/20">
-                        <span className="text-[10px] font-black text-text-muted uppercase font-mono">Reporter</span>
-                        <p className="text-xs font-black text-text-primary mt-1">Trần Văn Nam</p>
+                        <span className="text-[10px] font-bold text-text-muted uppercase font-mono">Reporter</span>
+                        <p className="text-xs font-extrabold text-text-primary mt-1">Trần Văn Nam</p>
                       </div>
 
                       <div className="pt-2 border-t border-border-primary/20">
-                        <span className="text-[10px] font-black text-text-muted uppercase font-mono">Similarity Score</span>
-                        <p className="text-sm font-black text-red-600 dark:text-red-400 mt-1">92% ({lang === 'VN' ? 'Rất cao' : 'Critical'})</p>
+                        <span className="text-[10px] font-bold text-text-muted uppercase font-mono">Similarity Score</span>
+                        <p className="text-sm font-extrabold text-red-600 dark:text-red-400 mt-1">92% ({lang === 'VN' ? 'Rất cao' : 'Critical'})</p>
                       </div>
 
                       <div className="pt-2 border-t border-border-primary/20">
-                        <span className="text-[10px] font-black text-text-muted uppercase font-mono">{lang === 'VN' ? 'Ngày báo cáo' : 'Report Logged Date'}</span>
-                        <p className="text-xs font-black text-text-primary mt-1">20/05/2025 14:20</p>
+                        <span className="text-[10px] font-bold text-text-muted uppercase font-mono">{lang === 'VN' ? 'Ngày báo cáo' : 'Report Logged Date'}</span>
+                        <p className="text-xs font-extrabold text-text-primary mt-1">20/05/2025 14:20</p>
                       </div>
                     </div>
                   </div>
@@ -703,7 +703,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                   {/* Column 2: Hình phạt sẽ áp dụng */}
                   <div className="lg:col-span-4 bg-white dark:bg-[#121824] border border-border-primary/40 p-6 rounded-[2rem] flex flex-col justify-between gap-6">
                     <div className="space-y-4">
-                      <h3 className="text-xs font-black text-text-primary uppercase tracking-wider border-b border-border-primary/40 pb-3">
+                      <h3 className="text-xs font-extrabold text-text-primary uppercase tracking-wider border-b border-border-primary/40 pb-3">
                         {lang === 'VN' ? 'Hình phạt sẽ áp dụng' : 'Smart Penalties Queue'}
                       </h3>
 
@@ -714,7 +714,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                             <Flame className="w-4 h-4" />
                           </div>
                           <div>
-                            <h4 className="text-xs font-black text-red-700 dark:text-red-400">Burn NFT</h4>
+                            <h4 className="text-xs font-extrabold text-red-700 dark:text-red-400">Burn NFT</h4>
                             <p className="text-[10px] text-text-muted mt-0.5">{lang === 'VN' ? 'Đốt NFT của asset vĩnh viễn' : 'Irreversibly burn violation product NFT'}</p>
                           </div>
                         </div>
@@ -725,7 +725,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                             <Gavel className="w-4 h-4" />
                           </div>
                           <div>
-                            <h4 className="text-xs font-black text-amber-700 dark:text-amber-400">Slash Stake</h4>
+                            <h4 className="text-xs font-extrabold text-amber-700 dark:text-amber-400">Slash Stake</h4>
                             <p className="text-[10px] text-text-muted mt-0.5">{lang === 'VN' ? 'Cắt 1.25 ETH từ stake của seller' : 'Deduct 1.25 ETH from seller deposit'}</p>
                           </div>
                         </div>
@@ -736,7 +736,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                             <Award className="w-4 h-4" />
                           </div>
                           <div>
-                            <h4 className="text-xs font-black text-emerald-700 dark:text-emerald-400">{lang === 'VN' ? 'Thưởng Reporter' : 'Reporter Reward'}</h4>
+                            <h4 className="text-xs font-extrabold text-emerald-700 dark:text-emerald-400">{lang === 'VN' ? 'Thưởng Reporter' : 'Reporter Reward'}</h4>
                             <p className="text-[10px] text-text-muted mt-0.5">{lang === 'VN' ? 'Chuyển 0.125 ETH (10%) cho reporter' : 'Reward reporter with 0.125 ETH (10%)'}</p>
                           </div>
                         </div>
@@ -745,7 +745,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
 
                     {/* Giao dịch Smart Contract block */}
                     <div className="bg-slate-50 dark:bg-slate-900 p-4 rounded-2xl border border-border-primary/40 space-y-2">
-                      <span className="text-[10px] font-black text-text-muted uppercase tracking-wider block font-mono">Giao dịch Smart Contract</span>
+                      <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider block font-mono">Giao dịch Smart Contract</span>
                       <div className="space-y-1.5 font-mono text-[10px]">
                         <div>
                           <span className="text-text-muted block uppercase">{lang === 'VN' ? 'Hàm sẽ thực thi:' : 'EVM ABI Call:'}</span>
@@ -762,29 +762,29 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                   {/* Column 3: Tóm tắt hình phạt */}
                   <div className="lg:col-span-4 bg-white dark:bg-[#121824] border border-border-primary/40 p-6 rounded-[2rem] flex flex-col justify-between gap-6">
                     <div className="space-y-5">
-                      <h3 className="text-xs font-black text-text-primary uppercase tracking-wider border-b border-border-primary/40 pb-3">
+                      <h3 className="text-xs font-extrabold text-text-primary uppercase tracking-wider border-b border-border-primary/40 pb-3">
                         {lang === 'VN' ? 'Tóm tắt hình phạt' : 'Penalization Invoice'}
                       </h3>
 
                       <div className="space-y-4">
                         {/* Stake slashed */}
                         <div>
-                          <span className="text-[10px] font-black text-text-muted uppercase font-mono">{lang === 'VN' ? 'Tổng stake bị slash' : 'Total Stake Slashed'}</span>
-                          <p className="text-2xl font-black text-red-600 dark:text-red-400 mt-1">1.25 ETH</p>
+                          <span className="text-[10px] font-bold text-text-muted uppercase font-mono">{lang === 'VN' ? 'Tổng stake bị slash' : 'Total Stake Slashed'}</span>
+                          <p className="text-2xl font-extrabold text-red-600 dark:text-red-400 mt-1">1.25 ETH</p>
                           <span className="text-[10px] text-text-muted">~ $2,450 USD</span>
                         </div>
 
                         {/* Reward reporter */}
                         <div className="pt-2 border-t border-border-primary/20">
-                          <span className="text-[10px] font-black text-text-muted uppercase font-mono">{lang === 'VN' ? 'Thưởng reporter (10%)' : 'Reporter Reward (10%)'}</span>
-                          <p className="text-sm font-black text-emerald-600 dark:text-emerald-400 mt-1">0.125 ETH</p>
+                          <span className="text-[10px] font-bold text-text-muted uppercase font-mono">{lang === 'VN' ? 'Thưởng reporter (10%)' : 'Reporter Reward (10%)'}</span>
+                          <p className="text-sm font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">0.125 ETH</p>
                           <span className="text-[10px] text-text-muted">~ $245 USD</span>
                         </div>
 
                         {/* NFT */}
                         <div className="pt-2 border-t border-border-primary/20">
-                          <span className="text-[10px] font-black text-text-muted uppercase font-mono">NFT Status</span>
-                          <p className="text-xs font-black text-red-600 dark:text-red-400 mt-1">{lang === 'VN' ? 'Burn vĩnh viễn' : 'Permanently Burned'}</p>
+                          <span className="text-[10px] font-bold text-text-muted uppercase font-mono">NFT Status</span>
+                          <p className="text-xs font-extrabold text-red-600 dark:text-red-400 mt-1">{lang === 'VN' ? 'Burn vĩnh viễn' : 'Permanently Burned'}</p>
                         </div>
                       </div>
                     </div>
@@ -794,7 +794,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                       <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200/50 text-amber-800 dark:text-amber-400 rounded-xl p-3.5 flex gap-2.5 items-start text-[11px] font-bold">
                         <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
                         <div>
-                          <p className="font-black text-amber-700 dark:text-amber-300">{lang === 'VN' ? 'Lưu ý quan trọng' : 'Disclaimer Action'}</p>
+                          <p className="font-extrabold text-amber-700 dark:text-amber-300">{lang === 'VN' ? 'Lưu ý quan trọng' : 'Disclaimer Action'}</p>
                           <p className="text-[10px] opacity-90 mt-0.5">{lang === 'VN' ? 'Hành động này không thể hoàn tác.' : 'Slashing execution can NOT be rolled back on mainnet.'}</p>
                         </div>
                       </div>
@@ -802,7 +802,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                       <div className="flex gap-2 justify-end">
                         <button
                           onClick={() => { setActiveFlow('verify'); resetTxReceipt(); }}
-                          className="px-4 py-2.5 rounded-xl border border-border-primary hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-black text-text-muted transition-colors cursor-pointer"
+                          className="px-4 py-2.5 rounded-xl border border-border-primary hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-extrabold text-text-muted transition-colors cursor-pointer"
                         >
                           {lang === 'VN' ? 'Hủy bỏ' : 'Cancel'}
                         </button>
@@ -813,7 +813,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                               setActiveFlow('dispute');
                             });
                           }}
-                          className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-black rounded-xl shadow-md transition-colors cursor-pointer"
+                          className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold rounded-xl shadow-md transition-colors cursor-pointer"
                         >
                           {lang === 'VN' ? 'Xác nhận Slash Seller' : 'Confirm & Slash Seller'}
                         </button>
@@ -837,7 +837,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                 {/* Header block with 3 stage Stepper */}
                 <div className="bg-white dark:bg-[#121824] p-6 rounded-[2rem] border border-border-primary/40 flex flex-col md:flex-row items-center justify-between gap-6">
                   <div>
-                    <h1 className="text-2xl font-black text-text-primary tracking-tight font-heading">
+                    <h1 className="text-2xl font-extrabold text-text-primary tracking-tight font-heading">
                       Reject Report (Unfreeze) (Moderator, Admin)
                     </h1>
                     <p className="text-xs text-text-muted mt-1">
@@ -847,17 +847,17 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
 
                   {/* Stepper block */}
                   <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-900 p-2 rounded-xl border border-border-primary/40">
-                    <div className="flex items-center gap-1 text-[10px] font-black uppercase font-mono text-emerald-600">
+                    <div className="flex items-center gap-1 text-[10px] font-bold uppercase font-mono text-emerald-600">
                       <span className="w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[8px]">1</span>
                       <span>{lang === 'VN' ? 'Xem xét' : 'Review'}</span>
                     </div>
                     <span className="text-text-muted text-[10px]">→</span>
-                    <div className="flex items-center gap-1 text-[10px] font-black uppercase font-mono text-text-muted">
+                    <div className="flex items-center gap-1 text-[10px] font-bold uppercase font-mono text-text-muted">
                       <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-800 text-text-muted flex items-center justify-center text-[8px]">2</span>
                       <span>{lang === 'VN' ? 'Hủy vi phạm' : 'Decline'}</span>
                     </div>
                     <span className="text-text-muted text-[10px]">→</span>
-                    <div className="flex items-center gap-1 text-[10px] font-black uppercase font-mono text-text-muted">
+                    <div className="flex items-center gap-1 text-[10px] font-bold uppercase font-mono text-text-muted">
                       <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-800 text-text-muted flex items-center justify-center text-[8px]">3</span>
                       <span>{lang === 'VN' ? 'Hoàn tất' : 'Done'}</span>
                     </div>
@@ -869,52 +869,52 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                   
                   {/* Column 1: Thông tin báo cáo */}
                   <div className="lg:col-span-4 bg-white dark:bg-[#121824] border border-border-primary/40 p-6 rounded-[2rem] space-y-4">
-                    <h3 className="text-xs font-black text-text-primary uppercase tracking-wider border-b border-border-primary/40 pb-3">
+                    <h3 className="text-xs font-extrabold text-text-primary uppercase tracking-wider border-b border-border-primary/40 pb-3">
                       {lang === 'VN' ? 'Thông tin báo cáo' : 'Report Context'}
                     </h3>
 
                     <div className="space-y-4">
                       <div>
-                        <span className="text-[10px] font-black text-text-muted uppercase font-mono">ID Report</span>
+                        <span className="text-[10px] font-bold text-text-muted uppercase font-mono">ID Report</span>
                         <div className="flex items-center gap-2 mt-1">
-                          <span className="text-xs font-black text-text-primary">#VR-2025-00089</span>
-                          <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200/50">
+                          <span className="text-xs font-extrabold text-text-primary">#VR-2025-00089</span>
+                          <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200/50">
                             {lang === 'VN' ? 'Không hợp lệ' : 'Invalid Report'}
                           </span>
                         </div>
                       </div>
 
                       <div className="pt-2 border-t border-border-primary/20">
-                        <span className="text-[10px] font-black text-text-muted uppercase font-mono">{lang === 'VN' ? 'Asset đang bị khóa' : 'Locked Product'}</span>
+                        <span className="text-[10px] font-bold text-text-muted uppercase font-mono">{lang === 'VN' ? 'Asset đang bị khóa' : 'Locked Product'}</span>
                         <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-900/60 p-3 rounded-xl border border-border-primary/40 mt-1">
                           <div className="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center">
                             🎵
                           </div>
                           <div>
-                            <h4 className="text-xs font-black text-text-primary">Lo-Fi Chill Beat #32</h4>
+                            <h4 className="text-xs font-extrabold text-text-primary">Lo-Fi Chill Beat #32</h4>
                             <span className="text-[9px] text-text-muted">Music category</span>
                           </div>
                         </div>
                       </div>
 
                       <div className="pt-2 border-t border-border-primary/20">
-                        <span className="text-[10px] font-black text-text-muted uppercase font-mono">Seller</span>
-                        <p className="text-xs font-black text-text-primary mt-1">Nguyễn Hoàng ✓</p>
+                        <span className="text-[10px] font-bold text-text-muted uppercase font-mono">Seller</span>
+                        <p className="text-xs font-extrabold text-text-primary mt-1">Nguyễn Hoàng ✓</p>
                       </div>
 
                       <div className="pt-2 border-t border-border-primary/20">
-                        <span className="text-[10px] font-black text-text-muted uppercase font-mono">Reporter</span>
-                        <p className="text-xs font-black text-text-primary mt-1">Trần Văn Nam</p>
+                        <span className="text-[10px] font-bold text-text-muted uppercase font-mono">Reporter</span>
+                        <p className="text-xs font-extrabold text-text-primary mt-1">Trần Văn Nam</p>
                       </div>
 
                       <div className="pt-2 border-t border-border-primary/20">
-                        <span className="text-[10px] font-black text-text-muted uppercase font-mono">{lang === 'VN' ? 'Ngày báo cáo' : 'Report Date'}</span>
-                        <p className="text-xs font-black text-text-primary mt-1">20/05/2025 14:20</p>
+                        <span className="text-[10px] font-bold text-text-muted uppercase font-mono">{lang === 'VN' ? 'Ngày báo cáo' : 'Report Date'}</span>
+                        <p className="text-xs font-extrabold text-text-primary mt-1">20/05/2025 14:20</p>
                       </div>
 
                       <div className="pt-2 border-t border-border-primary/20">
-                        <span className="text-[10px] font-black text-text-muted uppercase font-mono">{lang === 'VN' ? 'Trạng thái hiện tại' : 'Current Registry Status'}</span>
-                        <p className="text-xs font-black text-red-600 dark:text-red-400 mt-1 flex items-center gap-1.5">
+                        <span className="text-[10px] font-bold text-text-muted uppercase font-mono">{lang === 'VN' ? 'Trạng thái hiện tại' : 'Current Registry Status'}</span>
+                        <p className="text-xs font-extrabold text-red-600 dark:text-red-400 mt-1 flex items-center gap-1.5">
                           <span className="w-2 h-2 rounded-full bg-red-600"></span>
                           <span>{reportedStatus === 'frozen' ? (lang === 'VN' ? 'Asset đã bị khóa' : 'Asset is Locked') : (lang === 'VN' ? 'Asset đã mở khóa' : 'Asset Unlocked')}</span>
                         </p>
@@ -924,13 +924,13 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
 
                   {/* Column 2: Lý do reject & Hành động */}
                   <div className="lg:col-span-4 bg-white dark:bg-[#121824] border border-border-primary/40 p-6 rounded-[2rem] space-y-4">
-                    <h3 className="text-xs font-black text-text-primary uppercase tracking-wider border-b border-border-primary/40 pb-3">
+                    <h3 className="text-xs font-extrabold text-text-primary uppercase tracking-wider border-b border-border-primary/40 pb-3">
                       {lang === 'VN' ? 'Lý do reject' : 'Rejection Verdict Reason'}
                     </h3>
 
                     {/* Reason Selector Dropdown */}
                     <div className="space-y-1">
-                      <label className="text-[10px] font-black text-text-muted uppercase font-mono block">{lang === 'VN' ? 'Chọn lý do' : 'Dropdown Reason'}</label>
+                      <label className="text-[10px] font-bold text-text-muted uppercase font-mono block">{lang === 'VN' ? 'Chọn lý do' : 'Dropdown Reason'}</label>
                       <select 
                         value={rejectReason}
                         onChange={(e) => setRejectReason(e.target.value)}
@@ -944,7 +944,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
 
                     {/* Notes Character counter */}
                     <div className="space-y-1 pt-1">
-                      <div className="flex justify-between items-center text-[10px] font-black text-text-muted uppercase font-mono">
+                      <div className="flex justify-between items-center text-[10px] font-bold text-text-muted uppercase font-mono">
                         <span>{lang === 'VN' ? 'Ghi chú (Không bắt buộc)' : 'Staff Notes (Optional)'}</span>
                         <span>{rejectNotes.length}/500</span>
                       </div>
@@ -959,7 +959,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
 
                     {/* Hành động sẽ thực hiện */}
                     <div className="pt-3 border-t border-border-primary/20 space-y-2.5">
-                      <span className="text-[10px] font-black text-text-muted uppercase tracking-wider block font-mono">{lang === 'VN' ? 'Hành động sẽ thực hiện' : 'Post-Trigger Actions'}</span>
+                      <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider block font-mono">{lang === 'VN' ? 'Hành động sẽ thực hiện' : 'Post-Trigger Actions'}</span>
                       <ul className="space-y-2 text-xs font-bold">
                         <li className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
                           <span className="w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center text-[10px]">✓</span>
@@ -976,13 +976,13 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                   {/* Column 3: Smart Contract & Preview */}
                   <div className="lg:col-span-4 bg-white dark:bg-[#121824] border border-border-primary/40 p-6 rounded-[2rem] flex flex-col justify-between gap-6">
                     <div className="space-y-5">
-                      <h3 className="text-xs font-black text-text-primary uppercase tracking-wider border-b border-border-primary/40 pb-3">
+                      <h3 className="text-xs font-extrabold text-text-primary uppercase tracking-wider border-b border-border-primary/40 pb-3">
                         {lang === 'VN' ? 'Smart Contract & Thông báo' : 'Smart Contract Parameters'}
                       </h3>
 
                       {/* Smart Contract Block */}
                       <div className="bg-slate-50 dark:bg-slate-900 p-4 rounded-2xl border border-border-primary/40 space-y-2 text-xs">
-                        <span className="text-[10px] font-black text-text-muted uppercase tracking-wider block font-mono">Smart Contract Call</span>
+                        <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider block font-mono">Smart Contract Call</span>
                         <div className="space-y-1.5 font-mono text-[10px]">
                           <div>
                             <span className="text-text-muted block uppercase">{lang === 'VN' ? 'Hàm thực thi:' : 'EVM Method:'}</span>
@@ -997,7 +997,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
 
                       {/* Thông báo cho reporter preview */}
                       <div className="space-y-1.5">
-                        <span className="text-[10px] font-black text-text-muted uppercase font-mono block">{lang === 'VN' ? 'Thông báo cho reporter' : 'Reporter Message Preview'}</span>
+                        <span className="text-[10px] font-bold text-text-muted uppercase font-mono block">{lang === 'VN' ? 'Thông báo cho reporter' : 'Reporter Message Preview'}</span>
                         <div className="bg-slate-50 dark:bg-slate-900 p-3.5 rounded-xl border border-border-primary/40 text-xs font-bold text-text-muted leading-relaxed">
                           {lang === 'VN' 
                             ? 'Báo cáo của bạn đã được xem xét và không đủ căn cứ xác minh vi phạm. Cảm ơn bạn đã đóng góp cho cộng đồng.' 
@@ -1010,7 +1010,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                     <div className="flex gap-2 justify-end">
                       <button
                         onClick={() => { setActiveFlow('verify'); resetTxReceipt(); }}
-                        className="px-4 py-2.5 rounded-xl border border-border-primary hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-black text-text-muted transition-colors cursor-pointer"
+                        className="px-4 py-2.5 rounded-xl border border-border-primary hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-extrabold text-text-muted transition-colors cursor-pointer"
                       >
                         {lang === 'VN' ? 'Hủy bỏ' : 'Cancel'}
                       </button>
@@ -1021,7 +1021,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                             setActiveFlow('dispute');
                           });
                         }}
-                        className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl shadow-md transition-colors cursor-pointer"
+                        className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded-xl shadow-md transition-colors cursor-pointer"
                       >
                         {lang === 'VN' ? 'Xác nhận Reject & Unfreeze' : 'Confirm & Reject violation'}
                       </button>
@@ -1043,7 +1043,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
               >
                 {/* Title block */}
                 <div className="bg-white dark:bg-[#121824] p-6 rounded-[2rem] border border-border-primary/40">
-                  <h1 className="text-2xl font-black text-text-primary tracking-tight font-heading">
+                  <h1 className="text-2xl font-extrabold text-text-primary tracking-tight font-heading">
                     Dispute History & Timeline
                   </h1>
                   <p className="text-xs text-text-muted mt-1">
@@ -1056,36 +1056,36 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                   
                   {/* Column 1: Thông tin tổng quan */}
                   <div className="lg:col-span-3 bg-white dark:bg-[#121824] border border-border-primary/40 p-6 rounded-[2rem] space-y-4">
-                    <h3 className="text-xs font-black text-text-primary uppercase tracking-wider border-b border-border-primary/40 pb-3">
+                    <h3 className="text-xs font-extrabold text-text-primary uppercase tracking-wider border-b border-border-primary/40 pb-3">
                       {lang === 'VN' ? 'Thông tin tổng quan' : 'Dispute Ledger Context'}
                     </h3>
 
                     <div className="space-y-4">
                       <div>
-                        <span className="text-[10px] font-black text-text-muted uppercase font-mono">ID Dispute</span>
+                        <span className="text-[10px] font-bold text-text-muted uppercase font-mono">ID Dispute</span>
                         <div className="flex items-center gap-2 mt-1">
-                          <span className="text-xs font-black text-text-primary">#DSP-2025-00045</span>
-                          <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-100">
+                          <span className="text-xs font-extrabold text-text-primary">#DSP-2025-00045</span>
+                          <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-100">
                             {lang === 'VN' ? 'Đã giải quyết' : 'Resolved'}
                           </span>
                         </div>
                       </div>
 
                       <div className="pt-2 border-t border-border-primary/20">
-                        <span className="text-[10px] font-black text-text-muted uppercase font-mono">Asset</span>
+                        <span className="text-[10px] font-bold text-text-muted uppercase font-mono">Asset</span>
                         <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-900/60 p-3 rounded-xl border border-border-primary/40 mt-1">
                           <div className="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center">
                             🎵
                           </div>
                           <div>
-                            <h4 className="text-xs font-black text-text-primary">Lo-Fi Chill Beat #32</h4>
+                            <h4 className="text-xs font-extrabold text-text-primary">Lo-Fi Chill Beat #32</h4>
                             <span className="text-[9px] text-text-muted">Music category</span>
                           </div>
                         </div>
                       </div>
 
                       <div className="pt-2 border-t border-border-primary/20 space-y-2">
-                        <span className="text-[10px] font-black text-text-muted uppercase font-mono">{lang === 'VN' ? 'Bên liên quan' : 'Involved Parties'}</span>
+                        <span className="text-[10px] font-bold text-text-muted uppercase font-mono">{lang === 'VN' ? 'Bên liên quan' : 'Involved Parties'}</span>
                         <div className="space-y-2 text-xs font-bold">
                           <div className="flex items-center gap-2">
                             <div className="w-6 h-6 rounded-full bg-slate-100 text-slate-700 font-bold flex items-center justify-center text-[10px]">MA</div>
@@ -1101,25 +1101,25 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                       </div>
 
                       <div className="pt-2 border-t border-border-primary/20">
-                        <span className="text-[10px] font-black text-text-muted uppercase font-mono">{lang === 'VN' ? 'Phân loại' : 'Dispute Class'}</span>
-                        <p className="text-xs font-black text-text-primary mt-1">{lang === 'VN' ? 'Tranh chấp thanh toán' : 'Payment Escrow Dispute'}</p>
+                        <span className="text-[10px] font-bold text-text-muted uppercase font-mono">{lang === 'VN' ? 'Phân loại' : 'Dispute Class'}</span>
+                        <p className="text-xs font-extrabold text-text-primary mt-1">{lang === 'VN' ? 'Tranh chấp thanh toán' : 'Payment Escrow Dispute'}</p>
                       </div>
 
                       <div className="pt-2 border-t border-border-primary/20">
-                        <span className="text-[10px] font-black text-text-muted uppercase font-mono">{lang === 'VN' ? 'Ngày tạo' : 'Initiation Date'}</span>
-                        <p className="text-xs font-black text-text-primary mt-1">18/05/2025 16:40</p>
+                        <span className="text-[10px] font-bold text-text-muted uppercase font-mono">{lang === 'VN' ? 'Ngày tạo' : 'Initiation Date'}</span>
+                        <p className="text-xs font-extrabold text-text-primary mt-1">18/05/2025 16:40</p>
                       </div>
 
                       <div className="pt-2 border-t border-border-primary/20">
-                        <span className="text-[10px] font-black text-text-muted uppercase font-mono">{lang === 'VN' ? 'Ngày resolved' : 'Execution Date'}</span>
-                        <p className="text-xs font-black text-text-primary mt-1">20/05/2025 15:25</p>
+                        <span className="text-[10px] font-bold text-text-muted uppercase font-mono">{lang === 'VN' ? 'Ngày resolved' : 'Execution Date'}</span>
+                        <p className="text-xs font-extrabold text-text-primary mt-1">20/05/2025 15:25</p>
                       </div>
                     </div>
                   </div>
 
                   {/* Column 2: Timeline tiến trình */}
                   <div className="lg:col-span-5 bg-white dark:bg-[#121824] border border-border-primary/40 p-6 rounded-[2rem] space-y-4">
-                    <h3 className="text-xs font-black text-text-primary uppercase tracking-wider border-b border-border-primary/40 pb-3">
+                    <h3 className="text-xs font-extrabold text-text-primary uppercase tracking-wider border-b border-border-primary/40 pb-3">
                       {lang === 'VN' ? 'Timeline tiến trình' : 'On-Chain Execution Timeline'}
                     </h3>
 
@@ -1131,7 +1131,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                         <span className="absolute -left-[30px] top-1.5 w-4 h-4 rounded-full bg-blue-500 border-2 border-white dark:border-slate-800 z-10"></span>
                         <div className="space-y-1">
                           <div className="flex items-center justify-between text-[11px] font-bold">
-                            <h4 className="text-text-primary font-black uppercase tracking-wider">Reported</h4>
+                            <h4 className="text-text-primary font-extrabold uppercase tracking-wider">Reported</h4>
                             <span className="text-text-muted font-mono">18/05/2025 16:40</span>
                           </div>
                           <p className="text-xs text-text-muted leading-relaxed font-semibold">
@@ -1148,7 +1148,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                         <span className="absolute -left-[30px] top-1.5 w-4 h-4 rounded-full bg-blue-500 border-2 border-white dark:border-slate-800 z-10"></span>
                         <div className="space-y-1.5">
                           <div className="flex items-center justify-between text-[11px] font-bold">
-                            <h4 className="text-text-primary font-black uppercase tracking-wider">AI Analyzed</h4>
+                            <h4 className="text-text-primary font-extrabold uppercase tracking-wider">AI Analyzed</h4>
                             <span className="text-text-muted font-mono">19/05/2025 10:30</span>
                           </div>
                           <p className="text-xs text-text-muted leading-relaxed font-semibold">
@@ -1158,7 +1158,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                             <span className="inline-flex items-center gap-1 font-mono text-[9px] text-blue-500 hover:underline">
                               Tx: 0x91c2...3d45 <ExternalLink className="w-2.5 h-2.5" />
                             </span>
-                            <span className="px-1.5 py-0.5 rounded text-[8px] font-black bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-100">
+                            <span className="px-1.5 py-0.5 rounded text-[8px] font-extrabold bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-100">
                               Confidence: 92%
                             </span>
                           </div>
@@ -1170,7 +1170,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                         <span className="absolute -left-[30px] top-1.5 w-4 h-4 rounded-full bg-blue-500 border-2 border-white dark:border-slate-800 z-10"></span>
                         <div className="space-y-1">
                           <div className="flex items-center justify-between text-[11px] font-bold">
-                            <h4 className="text-text-primary font-black uppercase tracking-wider">Admin Review</h4>
+                            <h4 className="text-text-primary font-extrabold uppercase tracking-wider">Admin Review</h4>
                             <span className="text-text-muted font-mono">19/05/2025 17:05</span>
                           </div>
                           <p className="text-xs text-text-muted leading-relaxed font-semibold">
@@ -1187,7 +1187,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                         <span className="absolute -left-[30px] top-1.5 w-4 h-4 rounded-full bg-blue-500 border-2 border-white dark:border-slate-800 z-10"></span>
                         <div className="space-y-1">
                           <div className="flex items-center justify-between text-[11px] font-bold">
-                            <h4 className="text-text-primary font-black uppercase tracking-wider">Resolved</h4>
+                            <h4 className="text-text-primary font-extrabold uppercase tracking-wider">Resolved</h4>
                             <span className="text-text-muted font-mono">20/05/2025 10:35</span>
                           </div>
                           <p className="text-xs text-text-muted leading-relaxed font-semibold">
@@ -1204,7 +1204,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                         <span className="absolute -left-[30px] top-1.5 w-4 h-4 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-800 z-10"></span>
                         <div className="space-y-1">
                           <div className="flex items-center justify-between text-[11px] font-bold">
-                            <h4 className="text-emerald-600 dark:text-emerald-400 font-black uppercase tracking-wider">On-chain Executed</h4>
+                            <h4 className="text-emerald-600 dark:text-emerald-400 font-extrabold uppercase tracking-wider">On-chain Executed</h4>
                             <span className="text-text-muted font-mono">20/05/2025 15:25</span>
                           </div>
                           <p className="text-xs text-text-muted leading-relaxed font-semibold">
@@ -1222,31 +1222,31 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                   {/* Column 3: Bằng chứng on-chain & Kết quả */}
                   <div className="lg:col-span-4 bg-white dark:bg-[#121824] border border-border-primary/40 p-6 rounded-[2rem] flex flex-col justify-between gap-6">
                     <div className="space-y-5">
-                      <h3 className="text-xs font-black text-text-primary uppercase tracking-wider border-b border-border-primary/40 pb-3">
+                      <h3 className="text-xs font-extrabold text-text-primary uppercase tracking-wider border-b border-border-primary/40 pb-3">
                         {lang === 'VN' ? 'Bằng chứng on-chain' : 'On-Chain Proof Records'}
                       </h3>
 
                       {/* Proof parameters list */}
                       <div className="space-y-3.5 text-xs">
                         <div>
-                          <span className="text-[10px] font-black text-text-muted uppercase font-mono block">Escrow Tx</span>
-                          <span className="font-mono text-xs font-black text-blue-600 dark:text-blue-400 break-all flex items-center gap-1 mt-0.5">
+                          <span className="text-[10px] font-bold text-text-muted uppercase font-mono block">Escrow Tx</span>
+                          <span className="font-mono text-xs font-bold text-blue-600 dark:text-blue-400 break-all flex items-center gap-1 mt-0.5">
                             0x5ac27a5f30cb00123...7e8d1
                             <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                           </span>
                         </div>
 
                         <div className="pt-2 border-t border-border-primary/20">
-                          <span className="text-[10px] font-black text-text-muted uppercase font-mono block">Resolve Tx</span>
-                          <span className="font-mono text-xs font-black text-blue-600 dark:text-blue-400 break-all flex items-center gap-1 mt-0.5">
+                          <span className="text-[10px] font-bold text-text-muted uppercase font-mono block">Resolve Tx</span>
+                          <span className="font-mono text-xs font-bold text-blue-600 dark:text-blue-400 break-all flex items-center gap-1 mt-0.5">
                             0xee1290bbfa739ff91c0...9f01
                             <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                           </span>
                         </div>
 
                         <div className="pt-2 border-t border-border-primary/20">
-                          <span className="text-[10px] font-black text-text-muted uppercase font-mono block">Block Number</span>
-                          <span className="font-black text-text-primary block mt-0.5">56789012</span>
+                          <span className="text-[10px] font-bold text-text-muted uppercase font-mono block">Block Number</span>
+                          <span className="font-extrabold text-text-primary block mt-0.5">56789012</span>
                         </div>
 
                         <div className="pt-2.5">
@@ -1254,7 +1254,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                             href="https://subnets.avax.network/fuji" 
                             target="_blank" 
                             rel="noopener noreferrer"
-                            className="w-full py-2.5 rounded-xl border border-border-primary flex items-center justify-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-text-primary bg-slate-50 dark:bg-slate-900 hover:border-blue-500 transition-colors"
+                            className="w-full py-2.5 rounded-xl border border-border-primary flex items-center justify-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-text-primary bg-slate-50 dark:bg-slate-900 hover:border-blue-500 transition-colors"
                           >
                             <span>{lang === 'VN' ? 'Xem trên AvalancheScan' : 'View on AvalancheScan'}</span>
                             <ExternalLink className="w-3.5 h-3.5" />
@@ -1265,10 +1265,10 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
 
                     {/* Kết quả cuối cùng green card */}
                     <div className="bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/30 rounded-2xl p-5 space-y-3">
-                      <span className="text-[10px] font-black text-emerald-800 dark:text-emerald-400 uppercase tracking-widest block font-mono">{lang === 'VN' ? 'Kết quả cuối cùng' : 'Final Resolution Verdict'}</span>
+                      <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-400 uppercase tracking-widest block font-mono">{lang === 'VN' ? 'Kết quả cuối cùng' : 'Final Resolution Verdict'}</span>
                       
                       <div className="space-y-1">
-                        <h4 className="text-sm font-black text-emerald-800 dark:text-emerald-400 flex items-center gap-1.5">
+                        <h4 className="text-sm font-extrabold text-emerald-800 dark:text-emerald-400 flex items-center gap-1.5">
                           <CheckCircle className="w-4 h-4" />
                           <span>Favor Buyer</span>
                         </h4>
@@ -1279,7 +1279,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
 
                       <div className="pt-2 border-t border-emerald-200/50 dark:border-emerald-900/30">
                         <span className="text-[10px] text-text-muted block uppercase font-mono">Refunded Amount</span>
-                        <p className="text-xl font-black text-emerald-700 dark:text-emerald-400 mt-0.5">0.45 ETH</p>
+                        <p className="text-xl font-extrabold text-emerald-700 dark:text-emerald-400 mt-0.5">0.45 ETH</p>
                         <span className="text-[10px] text-text-muted font-mono block">~ $860 USD</span>
                       </div>
                     </div>

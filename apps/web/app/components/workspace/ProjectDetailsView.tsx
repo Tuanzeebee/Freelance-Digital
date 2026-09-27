@@ -87,10 +87,10 @@ export default function ProjectDetailsView({ lang = 'VN', onBackToWallet }: Proj
       <div className="p-6 rounded-3xl bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="text-left space-y-3 flex-1">
           <div className="flex items-center gap-3.5 flex-wrap">
-            <h2 className="text-xl sm:text-2xl font-black font-sans text-slate-900 dark:text-white tracking-tight leading-snug">
+            <h2 className="text-xl sm:text-2xl font-extrabold font-sans text-slate-900 dark:text-white tracking-tight leading-snug">
               {t.title}
             </h2>
-            <span className="px-3 py-1 rounded-full text-[10px] font-black bg-emerald-500/10 border border-emerald-500/15 text-emerald-600 dark:text-emerald-400 uppercase tracking-wide">
+            <span className="px-3 py-1 rounded-full text-[10px] font-extrabold bg-emerald-500/10 border border-emerald-500/15 text-emerald-600 dark:text-emerald-400 uppercase tracking-wide">
               {t.statusInProgress}
             </span>
           </div>
@@ -105,8 +105,8 @@ export default function ProjectDetailsView({ lang = 'VN', onBackToWallet }: Proj
                 className="w-8 h-8 rounded-full border border-slate-200 dark:border-slate-700 object-cover"
               />
               <div className="text-left">
-                <p className="text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider">{t.client}</p>
-                <p className="text-xs font-black text-slate-800 dark:text-white font-sans flex items-center gap-1">
+                <p className="text-[9px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-wider">{t.client}</p>
+                <p className="text-xs font-extrabold text-slate-800 dark:text-white font-sans flex items-center gap-1">
                   Trần Quang Huy
                   <span className="text-[#0052FF]">✓</span>
                 </p>
@@ -114,18 +114,18 @@ export default function ProjectDetailsView({ lang = 'VN', onBackToWallet }: Proj
             </div>
 
             <div className="text-left">
-              <p className="text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider">{t.budget}</p>
-              <p className="text-xs font-black text-slate-800 dark:text-white">600 USDC</p>
+              <p className="text-[9px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-wider">{t.budget}</p>
+              <p className="text-xs font-extrabold text-slate-800 dark:text-white">600 USDC</p>
             </div>
 
             <div className="text-left">
-              <p className="text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider">{t.deadline}</p>
-              <p className="text-xs font-black text-slate-800 dark:text-white">20/05/2025</p>
+              <p className="text-[9px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-wider">{t.deadline}</p>
+              <p className="text-xs font-extrabold text-slate-800 dark:text-white">20/05/2025</p>
             </div>
 
             <div className="text-left">
-              <p className="text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider">{t.id}</p>
-              <p className="text-xs font-mono font-black text-slate-800 dark:text-white">#PROVA-2025-0487</p>
+              <p className="text-[9px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-wider">{t.id}</p>
+              <p className="text-xs font-mono font-bold text-slate-800 dark:text-white">#PROVA-2025-0487</p>
             </div>
           </div>
         </div>
@@ -146,7 +146,7 @@ export default function ProjectDetailsView({ lang = 'VN', onBackToWallet }: Proj
             <button
               key={tab.id}
               onClick={() => setProjectActiveTab(tab.id)}
-              className={`text-xs font-black tracking-wide whitespace-nowrap pb-3 cursor-pointer transition-all relative ${
+              className={`text-xs font-extrabold tracking-wide whitespace-nowrap pb-3 cursor-pointer transition-all relative ${
                 isActive ? 'text-[#0052FF] border-b-2 border-[#0052FF]' : 'text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
               }`}
             >
@@ -163,7 +163,7 @@ export default function ProjectDetailsView({ lang = 'VN', onBackToWallet }: Proj
           
           {/* Project description card */}
           <div className="p-6 rounded-3xl bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 shadow-sm text-left space-y-4">
-            <h3 className="text-sm font-black uppercase tracking-wider text-slate-800 dark:text-white">
+            <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-800 dark:text-white">
               {t.descTitle}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-bold">
@@ -175,7 +175,7 @@ export default function ProjectDetailsView({ lang = 'VN', onBackToWallet }: Proj
               {["UI/UX Design", "Figma", "Responsive", "Landing Page"].map((tag, i) => (
                 <span 
                   key={i}
-                  className="px-3 py-1 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-black text-slate-700 dark:text-slate-200"
+                  className="px-3 py-1 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-extrabold text-slate-700 dark:text-slate-200"
                 >
                   {tag}
                 </span>
@@ -186,10 +186,10 @@ export default function ProjectDetailsView({ lang = 'VN', onBackToWallet }: Proj
           {/* Progress bar box matching layout precisely */}
           <div className="p-6 rounded-3xl bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 shadow-sm text-left space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black uppercase tracking-wider text-slate-800 dark:text-white">
+              <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-800 dark:text-white">
                 {t.progressTitle}
               </h3>
-              <span className="text-sm font-black text-[#0052FF] font-mono">65%</span>
+              <span className="text-sm font-bold text-[#0052FF] font-mono">65%</span>
             </div>
             
             {/* Bar container */}
@@ -204,26 +204,26 @@ export default function ProjectDetailsView({ lang = 'VN', onBackToWallet }: Proj
           
           {/* Payment information */}
           <div className="p-6 rounded-3xl bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 shadow-sm text-left space-y-4">
-            <h3 className="text-sm font-black uppercase tracking-wider text-slate-800 dark:text-white">
+            <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-800 dark:text-white">
               {t.paymentInfo}
             </h3>
             
             <div className="space-y-3 text-xs font-bold">
               <div className="flex justify-between items-center pb-2.5 border-b border-slate-100 dark:border-slate-800">
                 <span className="text-slate-400 dark:text-slate-500">{t.totalBudget}</span>
-                <span className="text-slate-800 dark:text-slate-200 font-black">600 USDC</span>
+                <span className="text-slate-800 dark:text-slate-200 font-extrabold">600 USDC</span>
               </div>
               <div className="flex justify-between items-center pb-2.5 border-b border-slate-100 dark:border-slate-800">
                 <span className="text-slate-400 dark:text-slate-500">{t.escrowAmt}</span>
-                <span className="text-emerald-500 font-black">600 USDC</span>
+                <span className="text-emerald-500 font-extrabold">600 USDC</span>
               </div>
               <div className="flex justify-between items-center pb-2.5 border-b border-slate-100 dark:border-slate-800">
                 <span className="text-slate-400 dark:text-slate-500">{t.releasedAmt}</span>
-                <span className="text-slate-800 dark:text-slate-200 font-black">0 USDC</span>
+                <span className="text-slate-800 dark:text-slate-200 font-extrabold">0 USDC</span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-slate-400 dark:text-slate-500">{t.remainingAmt}</span>
-                <span className="text-[#0052FF] font-black">600 USDC</span>
+                <span className="text-[#0052FF] font-extrabold">600 USDC</span>
               </div>
             </div>
           </div>
@@ -234,11 +234,11 @@ export default function ProjectDetailsView({ lang = 'VN', onBackToWallet }: Proj
               <ShieldCheck className="w-4.5 h-4.5" />
             </div>
             <div className="space-y-1">
-              <h4 className="text-xs font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                 {t.escrowBoxTitle}
               </h4>
               <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 leading-relaxed">
-                <strong className="text-emerald-600 dark:text-emerald-400 font-black">600 USDC</strong> {t.escrowBoxDesc.replace("600 USDC", "").trim()}
+                <strong className="text-emerald-600 dark:text-emerald-400 font-extrabold">600 USDC</strong> {t.escrowBoxDesc.replace("600 USDC", "").trim()}
               </p>
             </div>
           </div>

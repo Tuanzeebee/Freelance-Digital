@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'app_colors.dart';
 import 'app_typography.dart';
 
-/// Root theme for the FDASmart app. Mirrors `DESIGNMobile.md` § 14.
+/// Root theme for the Prova app. Mirrors `DESIGNMobile.md` § 14.
 class AppTheme {
   AppTheme._();
 

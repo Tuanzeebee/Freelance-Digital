@@ -602,10 +602,10 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
           </div>
           <div>
             <div className="flex items-center gap-2.5">
-              <h1 className="text-xl md:text-2xl font-black font-heading tracking-tight text-slate-900 dark:text-white">
+              <h1 className="text-xl md:text-2xl font-extrabold font-heading tracking-tight text-slate-900 dark:text-white">
                 {t.title}
               </h1>
-              <span className="px-2.5 py-0.5 rounded-md text-xs font-black uppercase tracking-wider bg-blue-600/10 text-blue-600 dark:text-blue-400">
+              <span className="px-2.5 py-0.5 rounded-md text-xs font-extrabold uppercase tracking-wider bg-blue-600/10 text-blue-600 dark:text-blue-400">
                 Step {activeStep}/5
               </span>
             </div>
@@ -621,7 +621,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
             <DollarSign className="w-3 h-3" />
           </div>
           <span className="text-xs font-bold text-slate-400 uppercase">Ví khả dụng:</span>
-          <span className="text-sm font-black text-slate-900 dark:text-white">3,250 USDC</span>
+          <span className="text-sm font-extrabold text-slate-900 dark:text-white">3,250 USDC</span>
         </div>
       </div>
 
@@ -647,14 +647,14 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                 }}
                 className={`flex items-center justify-center gap-2 py-2 px-2.5 rounded-xl transition-all cursor-pointer ${
                   isActive 
-                    ? 'bg-blue-600 text-white shadow-xs font-black' 
+                    ? 'bg-blue-600 text-white shadow-xs font-extrabold' 
                     : isCompleted
                       ? 'bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100/60 font-bold'
                       : 'bg-slate-50 dark:bg-slate-900/40 text-slate-400 dark:text-slate-500 opacity-60 cursor-not-allowed font-medium'
                 }`}
               >
                 <div 
-                  className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-black shrink-0 ${
+                  className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 ${
                     isActive 
                       ? 'bg-white/20 text-white' 
                       : isCompleted
@@ -691,7 +691,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
               <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/60">
                 <div className="flex items-center gap-2.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-blue-600" />
-                  <h2 className="text-base font-black font-heading text-slate-900 dark:text-white">
+                  <h2 className="text-base font-extrabold font-heading text-slate-900 dark:text-white">
                     {t.step1Title}
                   </h2>
                 </div>
@@ -701,7 +701,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
               <div className="space-y-4">
                 {/* Job Title */}
                 <div className="space-y-1.5 text-left">
-                  <label className="text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                  <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
                     {t.jobTitleLabel} <span className="text-rose-500">*</span>
                   </label>
                   <input 
@@ -716,7 +716,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                 {/* Category & Level */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-left">
                   <div className="space-y-1.5">
-                    <label className="text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                    <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
                       {t.categoryLabel}
                     </label>
                     <div className="relative">
@@ -736,7 +736,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                    <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
                       {t.levelLabel}
                     </label>
                     <div className="relative">
@@ -756,7 +756,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
 
                 {/* Project Type */}
                 <div className="space-y-1.5 text-left">
-                  <label className="text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                  <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
                     {t.projectTypeLabel}
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -776,7 +776,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                         className="text-blue-600 focus:ring-blue-500 w-4 h-4" 
                       />
                       <div>
-                        <p className="text-xs md:text-sm font-black text-slate-900 dark:text-white">{t.typeOnce}</p>
+                        <p className="text-xs md:text-sm font-extrabold text-slate-900 dark:text-white">{t.typeOnce}</p>
                         <p className="text-xs text-slate-400">Theo mốc nghiệm thu</p>
                       </div>
                     </div>
@@ -797,7 +797,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                         className="text-blue-600 focus:ring-blue-500 w-4 h-4" 
                       />
                       <div>
-                        <p className="text-xs md:text-sm font-black text-slate-900 dark:text-white">{t.typeLong}</p>
+                        <p className="text-xs md:text-sm font-extrabold text-slate-900 dark:text-white">{t.typeLong}</p>
                         <p className="text-xs text-slate-400">Retainer theo tháng/tuần</p>
                       </div>
                     </div>
@@ -807,11 +807,11 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                 {/* ================= SKILLS COMBOBOX SECTION ================= */}
                 <div className="space-y-1.5 text-left relative" ref={skillsComboboxRef}>
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                    <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
                       {t.skillsLabel} <span className="text-rose-500">*</span>
                     </label>
                     <span className="text-xs font-bold text-slate-400">
-                      {t.selectedSkillsCount}: <strong className="text-blue-600 dark:text-blue-400 font-black">{skills.length}</strong>
+                      {t.selectedSkillsCount}: <strong className="text-blue-600 dark:text-blue-400 font-extrabold">{skills.length}</strong>
                     </span>
                   </div>
 
@@ -907,7 +907,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                               key={cat.id}
                               type="button"
                               onClick={() => setSelectedSkillCategory(cat.id as typeof selectedSkillCategory)}
-                              className={`px-3 py-1 rounded-lg text-xs font-black shrink-0 transition-all cursor-pointer ${
+                              className={`px-3 py-1 rounded-lg text-xs font-extrabold shrink-0 transition-all cursor-pointer ${
                                 selectedSkillCategory === cat.id
                                   ? 'bg-blue-600 text-white shadow-2xs'
                                   : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
@@ -928,7 +928,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                               <Plus className="w-4 h-4" />
                               <span>{isVN ? `Thêm kỹ năng mới: "${newSkill.trim()}"` : `Add custom skill: "${newSkill.trim()}"`}</span>
                             </div>
-                            <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-blue-600 text-white">
+                            <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-blue-600 text-white">
                               Enter ↵
                             </span>
                           </div>
@@ -945,7 +945,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                                 onClick={() => toggleSkill(item.name)}
                                 className={`flex items-center justify-between p-2.5 rounded-xl text-left text-xs font-bold transition-all cursor-pointer border ${
                                   isSelected 
-                                    ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-400 dark:border-blue-800 text-blue-600 dark:text-blue-400 font-black' 
+                                    ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-400 dark:border-blue-800 text-blue-600 dark:text-blue-400 font-extrabold' 
                                     : 'bg-slate-50 dark:bg-slate-900/30 border-slate-100 dark:border-slate-800/80 text-slate-700 dark:text-slate-300 hover:border-blue-300 hover:bg-white dark:hover:bg-[#1a2333]'
                                 }`}
                               >
@@ -1015,14 +1015,14 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                 <button 
                   type="button"
                   onClick={() => triggerToast(t.draftSuccess)}
-                  className="px-4 py-2.5 text-xs md:text-sm font-black text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all"
+                  className="px-4 py-2.5 text-xs md:text-sm font-extrabold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all"
                 >
                   {t.btnSaveDraft}
                 </button>
                 <button 
                   type="button"
                   onClick={handleNextStep}
-                  className="px-7 py-3 bg-blue-600 hover:bg-blue-700 text-white text-xs md:text-sm font-black rounded-xl shadow-md shadow-blue-600/10 cursor-pointer hover:shadow-blue-600/20 active:scale-98 transition-all flex items-center gap-2"
+                  className="px-7 py-3 bg-blue-600 hover:bg-blue-700 text-white text-xs md:text-sm font-extrabold rounded-xl shadow-md shadow-blue-600/10 cursor-pointer hover:shadow-blue-600/20 active:scale-98 transition-all flex items-center gap-2"
                 >
                   <span>{t.btnContinue}</span>
                   <ArrowRight className="w-4 h-4" />
@@ -1038,7 +1038,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                     <Sparkles className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-black font-heading text-slate-900 dark:text-white">
+                    <h3 className="text-sm font-extrabold font-heading text-slate-900 dark:text-white">
                       Trợ lý AI Prova
                     </h3>
                     <p className="text-[10px] text-slate-400 font-bold uppercase">Smart Posting Helper</p>
@@ -1085,7 +1085,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
               <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/60">
                 <div className="flex items-center gap-2.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-indigo-600" />
-                  <h2 className="text-base font-black font-heading text-slate-900 dark:text-white">
+                  <h2 className="text-base font-extrabold font-heading text-slate-900 dark:text-white">
                     {t.step2Title}
                   </h2>
                 </div>
@@ -1095,14 +1095,14 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
               {/* Description */}
               <div className="space-y-1.5">
                 <div className="flex justify-between items-center">
-                  <label className="text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                  <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
                     {t.descLabel} <span className="text-rose-500">*</span>
                   </label>
                   <button
                     type="button"
                     onClick={handleAIOptimize}
                     disabled={isOptimizing}
-                    className="inline-flex items-center gap-1.5 text-xs font-black text-blue-600 dark:text-blue-400 hover:underline cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 text-xs font-extrabold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer disabled:opacity-50"
                   >
                     <Sparkles className={`w-3.5 h-3.5 ${isOptimizing ? 'animate-spin' : ''}`} />
                     <span>{isOptimizing ? t.aiOptimizing : t.aiOptimizeBtn}</span>
@@ -1120,11 +1120,11 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
               {/* ================= DELIVERABLES COMBOBOX SECTION ================= */}
               <div className="space-y-1.5 relative" ref={deliverablesComboboxRef}>
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                  <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
                     {t.deliverablesLabel} <span className="text-rose-500">*</span>
                   </label>
                   <span className="text-xs font-bold text-slate-400">
-                    {t.deliverablesCount}: <strong className="text-indigo-600 dark:text-indigo-400 font-black">{deliverables.length}</strong>
+                    {t.deliverablesCount}: <strong className="text-indigo-600 dark:text-indigo-400 font-extrabold">{deliverables.length}</strong>
                   </span>
                 </div>
 
@@ -1219,7 +1219,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                             key={cat.id}
                             type="button"
                             onClick={() => setSelectedDeliverableCategory(cat.id as typeof selectedDeliverableCategory)}
-                            className={`px-3 py-1 rounded-lg text-xs font-black shrink-0 transition-all cursor-pointer ${
+                            className={`px-3 py-1 rounded-lg text-xs font-extrabold shrink-0 transition-all cursor-pointer ${
                               selectedDeliverableCategory === cat.id
                                 ? 'bg-indigo-600 text-white shadow-2xs'
                                 : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
@@ -1240,7 +1240,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                             <Plus className="w-4 h-4" />
                             <span>{isVN ? `Thêm sản phẩm bàn giao mới: "${newDeliverable.trim()}"` : `Add custom deliverable: "${newDeliverable.trim()}"`}</span>
                           </div>
-                          <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-indigo-600 text-white">
+                          <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-indigo-600 text-white">
                             Enter ↵
                           </span>
                         </div>
@@ -1257,7 +1257,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                               onClick={() => toggleDeliverable(item.name)}
                               className={`w-full flex items-center justify-between p-2.5 rounded-xl text-left text-xs md:text-sm font-bold transition-all cursor-pointer border ${
                                 isSelected 
-                                  ? 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-400 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-black' 
+                                  ? 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-400 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-extrabold' 
                                   : 'bg-slate-50 dark:bg-slate-900/30 border-slate-100 dark:border-slate-800/80 text-slate-700 dark:text-slate-300 hover:border-indigo-300 hover:bg-white dark:hover:bg-[#1a2333]'
                               }`}
                             >
@@ -1306,7 +1306,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
 
               {/* Target Audience */}
               <div className="space-y-1.5">
-                <label className="text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
                   {t.targetAudienceLabel}
                 </label>
                 <input 
@@ -1320,7 +1320,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
               {/* ================= FILE UPLOAD ZONE (DRAG & DROP + CLICK) ================= */}
               <div className="space-y-2 pt-1">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                  <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
                     {t.attachmentsLabel}
                   </label>
                   <span className="text-xs font-bold text-slate-400">
@@ -1410,7 +1410,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                 <button 
                   type="button"
                   onClick={handlePrevStep}
-                  className="px-4 py-2.5 text-xs md:text-sm font-black text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all flex items-center gap-1.5"
+                  className="px-4 py-2.5 text-xs md:text-sm font-extrabold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all flex items-center gap-1.5"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>{t.btnBack}</span>
@@ -1419,14 +1419,14 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                   <button 
                     type="button"
                     onClick={() => triggerToast(t.draftSuccess)}
-                    className="px-4 py-2.5 text-xs md:text-sm font-black text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all"
+                    className="px-4 py-2.5 text-xs md:text-sm font-extrabold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all"
                   >
                     {t.btnSaveDraft}
                   </button>
                   <button 
                     type="button"
                     onClick={handleNextStep}
-                    className="px-7 py-3 bg-blue-600 hover:bg-blue-700 text-white text-xs md:text-sm font-black rounded-xl shadow-md shadow-blue-600/10 cursor-pointer hover:shadow-blue-600/20 active:scale-98 transition-all flex items-center gap-2"
+                    className="px-7 py-3 bg-blue-600 hover:bg-blue-700 text-white text-xs md:text-sm font-extrabold rounded-xl shadow-md shadow-blue-600/10 cursor-pointer hover:shadow-blue-600/20 active:scale-98 transition-all flex items-center gap-2"
                   >
                     <span>{t.btnContinue}</span>
                     <ArrowRight className="w-4 h-4" />
@@ -1438,7 +1438,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
             {/* Right Guide */}
             <div className="space-y-3.5 text-left">
               <div className="bg-white dark:bg-[#121824] border border-slate-200/70 dark:border-slate-800/80 rounded-2xl p-5 space-y-3 shadow-2xs">
-                <h4 className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
+                <h4 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
                   <Lightbulb className="w-4 h-4 text-amber-500" />
                   <span>Mẹo viết yêu cầu rõ ràng</span>
                 </h4>
@@ -1467,7 +1467,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
               <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/60">
                 <div className="flex items-center gap-2.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
-                  <h2 className="text-base font-black font-heading text-slate-900 dark:text-white">
+                  <h2 className="text-base font-extrabold font-heading text-slate-900 dark:text-white">
                     {t.step3Title}
                   </h2>
                 </div>
@@ -1477,7 +1477,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
               {/* Pricing Type & Currency */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                  <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
                     {t.pricingTypeLabel}
                   </label>
                   <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
@@ -1486,7 +1486,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                         key={curr}
                         type="button"
                         onClick={() => setCurrency(curr)}
-                        className={`px-3 py-1 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                        className={`px-3 py-1 rounded-lg text-xs font-extrabold transition-all cursor-pointer ${
                           currency === curr ? 'bg-blue-600 text-white shadow-2xs' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
                         }`}
                       >
@@ -1505,7 +1505,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                         : 'border-slate-200 dark:border-slate-800 hover:border-slate-300'
                     }`}
                   >
-                    <p className="text-xs md:text-sm font-black text-slate-900 dark:text-white">{t.rangePricing}</p>
+                    <p className="text-xs md:text-sm font-extrabold text-slate-900 dark:text-white">{t.rangePricing}</p>
                     <p className="text-xs text-slate-400 mt-0.5">Freelancer chào giá linh hoạt trong khoảng</p>
                   </div>
 
@@ -1517,7 +1517,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                         : 'border-slate-200 dark:border-slate-800 hover:border-slate-300'
                     }`}
                   >
-                    <p className="text-xs md:text-sm font-black text-slate-900 dark:text-white">{t.fixedPricing}</p>
+                    <p className="text-xs md:text-sm font-extrabold text-slate-900 dark:text-white">{t.fixedPricing}</p>
                     <p className="text-xs text-slate-400 mt-0.5">Ngân sách cố định chính xác cho dự án</p>
                   </div>
                 </div>
@@ -1532,7 +1532,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                           type="number"
                           value={budgetMin}
                           onChange={(e) => setBudgetMin(e.target.value)}
-                          className="w-full pl-3.5 pr-14 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-sm font-black text-slate-900 dark:text-white outline-none focus:border-blue-500"
+                          className="w-full pl-3.5 pr-14 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-sm font-extrabold text-slate-900 dark:text-white outline-none focus:border-blue-500"
                         />
                         <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">{currency}</span>
                       </div>
@@ -1545,7 +1545,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                           type="number"
                           value={budgetMax}
                           onChange={(e) => setBudgetMax(e.target.value)}
-                          className="w-full pl-3.5 pr-14 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-sm font-black text-slate-900 dark:text-white outline-none focus:border-blue-500"
+                          className="w-full pl-3.5 pr-14 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-sm font-extrabold text-slate-900 dark:text-white outline-none focus:border-blue-500"
                         />
                         <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">{currency}</span>
                       </div>
@@ -1559,7 +1559,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                         type="number"
                         value={fixedBudget}
                         onChange={(e) => setFixedBudget(e.target.value)}
-                        className="w-full pl-3.5 pr-14 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-sm font-black text-slate-900 dark:text-white outline-none focus:border-blue-500"
+                        className="w-full pl-3.5 pr-14 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-sm font-extrabold text-slate-900 dark:text-white outline-none focus:border-blue-500"
                       />
                       <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">{currency}</span>
                     </div>
@@ -1570,7 +1570,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
               {/* Timeline & Duration */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-1">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                  <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
                     {t.durationLabel}
                   </label>
                   <div className="relative">
@@ -1578,14 +1578,14 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                       type="number"
                       value={durationDays}
                       onChange={(e) => setDurationDays(e.target.value)}
-                      className="w-full pl-3.5 pr-14 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-sm font-black text-slate-900 dark:text-white outline-none focus:border-blue-500"
+                      className="w-full pl-3.5 pr-14 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-sm font-extrabold text-slate-900 dark:text-white outline-none focus:border-blue-500"
                     />
                     <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">{t.days}</span>
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                  <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
                     {t.deadlineLabel}
                   </label>
                   <div className="relative">
@@ -1601,7 +1601,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
 
               {/* Milestones count */}
               <div className="space-y-1.5 pt-1">
-                <label className="text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
                   {t.milestonesLabel}
                 </label>
                 <div className="grid grid-cols-3 gap-2.5">
@@ -1615,11 +1615,11 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                       onClick={() => setEscrowMilestones(m.id as typeof escrowMilestones)}
                       className={`p-2.5 rounded-xl border text-center cursor-pointer transition-all ${
                         escrowMilestones === m.id 
-                          ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 font-black ring-1 ring-blue-500/20' 
+                          ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 font-extrabold ring-1 ring-blue-500/20' 
                           : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 font-bold'
                       }`}
                     >
-                      <p className="text-xs md:text-sm font-black leading-tight">{m.title}</p>
+                      <p className="text-xs md:text-sm font-extrabold leading-tight">{m.title}</p>
                       <p className="text-[10px] text-slate-400 font-normal mt-0.5">{m.desc}</p>
                     </div>
                   ))}
@@ -1630,7 +1630,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
               <div className="p-3 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-900/30 flex items-start gap-2.5">
                 <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                 <div className="text-xs">
-                  <p className="font-black text-emerald-800 dark:text-emerald-300 text-xs md:text-sm">{t.escrowGuarantee}</p>
+                  <p className="font-extrabold text-emerald-800 dark:text-emerald-300 text-xs md:text-sm">{t.escrowGuarantee}</p>
                   <p className="text-emerald-700/80 dark:text-emerald-400/80 text-xs font-medium leading-relaxed mt-0.5">
                     {t.escrowDesc}
                   </p>
@@ -1642,7 +1642,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                 <button 
                   type="button"
                   onClick={handlePrevStep}
-                  className="px-4 py-2.5 text-xs md:text-sm font-black text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all flex items-center gap-1.5"
+                  className="px-4 py-2.5 text-xs md:text-sm font-extrabold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all flex items-center gap-1.5"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>{t.btnBack}</span>
@@ -1651,14 +1651,14 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                   <button 
                     type="button"
                     onClick={() => triggerToast(t.draftSuccess)}
-                    className="px-4 py-2.5 text-xs md:text-sm font-black text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all"
+                    className="px-4 py-2.5 text-xs md:text-sm font-extrabold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all"
                   >
                     {t.btnSaveDraft}
                   </button>
                   <button 
                     type="button"
                     onClick={handleNextStep}
-                    className="px-7 py-3 bg-blue-600 hover:bg-blue-700 text-white text-xs md:text-sm font-black rounded-xl shadow-md shadow-blue-600/10 cursor-pointer hover:shadow-blue-600/20 active:scale-98 transition-all flex items-center gap-2"
+                    className="px-7 py-3 bg-blue-600 hover:bg-blue-700 text-white text-xs md:text-sm font-extrabold rounded-xl shadow-md shadow-blue-600/10 cursor-pointer hover:shadow-blue-600/20 active:scale-98 transition-all flex items-center gap-2"
                   >
                     <span>{t.btnContinue} (Khảo sát AI)</span>
                     <ArrowRight className="w-4 h-4" />
@@ -1670,7 +1670,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
             {/* Right Cost Summary Info */}
             <div className="space-y-3.5 text-left">
               <div className="bg-white dark:bg-[#121824] border border-slate-200/70 dark:border-slate-800/80 rounded-2xl p-5 space-y-3.5 shadow-2xs">
-                <h4 className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider">
+                <h4 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
                   Tóm tắt Ký quỹ (Escrow)
                 </h4>
                 <div className="space-y-2.5 text-xs md:text-sm">
@@ -1688,7 +1688,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                     <span>Gas fee Arbitrum</span>
                     <span className="font-bold text-slate-900 dark:text-white">~0.05 USDC</span>
                   </div>
-                  <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex justify-between font-black text-slate-900 dark:text-white text-sm">
+                  <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex justify-between font-extrabold text-slate-900 dark:text-white text-sm">
                     <span>Tổng ký quỹ cần nạp</span>
                     <span className="text-blue-600 dark:text-blue-400">
                       {pricingType === 'range' ? budgetMax : fixedBudget} {currency}
@@ -1713,11 +1713,11 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
             {/* Top Analysis Banner */}
             <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 rounded-2xl p-4 md:p-5 text-white shadow-md relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-3.5">
               <div className="space-y-1.5">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-xs font-black">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-xs font-extrabold">
                   <Brain className="w-4 h-4 text-cyan-300" />
                   <span>AI Valuation Engine v3.2</span>
                 </div>
-                <h2 className="text-lg md:text-xl font-black font-heading tracking-tight">
+                <h2 className="text-lg md:text-xl font-extrabold font-heading tracking-tight">
                   {t.step4Title}
                 </h2>
                 <p className="text-xs md:text-sm text-white/80 font-medium">
@@ -1728,12 +1728,12 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
               <div className="flex items-center gap-3.5 bg-white/10 backdrop-blur-md px-4 py-2.5 rounded-xl border border-white/20 self-start md:self-auto">
                 <div className="text-center px-2">
                   <p className="text-[10px] text-white/70 font-bold uppercase">{t.aiComplexity}</p>
-                  <p className="text-lg font-black text-amber-300">82 / 100</p>
+                  <p className="text-lg font-extrabold text-amber-300">82 / 100</p>
                 </div>
                 <div className="w-px h-7 bg-white/20" />
                 <div className="text-center px-2">
                   <p className="text-[10px] text-white/70 font-bold uppercase">{t.aiConfidence}</p>
-                  <p className="text-lg font-black text-emerald-300">96.8%</p>
+                  <p className="text-lg font-extrabold text-emerald-300">96.8%</p>
                 </div>
               </div>
             </div>
@@ -1751,10 +1751,10 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
               >
                 <div className="space-y-2">
                   <div className="flex justify-between items-center">
-                    <span className="text-xs font-black text-slate-400 uppercase tracking-wider">{t.tierEconomy}</span>
+                    <span className="text-xs font-extrabold text-slate-400 uppercase tracking-wider">{t.tierEconomy}</span>
                     {aiPriceTier === 'economy' && <CheckCircle2 className="w-4 h-4 text-blue-600" />}
                   </div>
-                  <div className="text-2xl font-black font-heading text-slate-900 dark:text-white">
+                  <div className="text-2xl font-extrabold font-heading text-slate-900 dark:text-white">
                     300 - 420 <span className="text-sm font-bold text-slate-400">{currency}</span>
                   </div>
                   <p className="text-xs text-slate-500 font-medium leading-relaxed">
@@ -1777,13 +1777,13 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
               >
                 <div className="space-y-2">
                   <div className="flex justify-between items-center">
-                    <span className="text-xs font-black text-blue-600 dark:text-blue-400 uppercase tracking-wider flex items-center gap-1">
+                    <span className="text-xs font-extrabold text-blue-600 dark:text-blue-400 uppercase tracking-wider flex items-center gap-1">
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>{t.tierRecommended}</span>
                     </span>
                     {aiPriceTier === 'recommended' && <CheckCircle2 className="w-4 h-4 text-blue-600" />}
                   </div>
-                  <div className="text-2xl font-black font-heading text-slate-900 dark:text-white">
+                  <div className="text-2xl font-extrabold font-heading text-slate-900 dark:text-white">
                     450 - 650 <span className="text-sm font-bold text-slate-400">{currency}</span>
                   </div>
                   <p className="text-xs text-slate-500 font-medium leading-relaxed">
@@ -1806,10 +1806,10 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
               >
                 <div className="space-y-2">
                   <div className="flex justify-between items-center">
-                    <span className="text-xs font-black text-slate-400 uppercase tracking-wider">{t.tierPremium}</span>
+                    <span className="text-xs font-extrabold text-slate-400 uppercase tracking-wider">{t.tierPremium}</span>
                     {aiPriceTier === 'premium' && <CheckCircle2 className="w-4 h-4 text-blue-600" />}
                   </div>
-                  <div className="text-2xl font-black font-heading text-slate-900 dark:text-white">
+                  <div className="text-2xl font-extrabold font-heading text-slate-900 dark:text-white">
                     750 - 1,200 <span className="text-sm font-bold text-slate-400">{currency}</span>
                   </div>
                   <p className="text-xs text-slate-500 font-medium leading-relaxed">
@@ -1829,11 +1829,11 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Sliders className="w-4 h-4 text-blue-600" />
-                    <h3 className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider">
+                    <h3 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
                       Tinh chỉnh ngân sách thực tế
                     </h3>
                   </div>
-                  <span className="text-base font-black text-blue-600 dark:text-blue-400">
+                  <span className="text-base font-extrabold text-blue-600 dark:text-blue-400">
                     {sliderPrice} {currency}
                   </span>
                 </div>
@@ -1863,7 +1863,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                 <button
                   type="button"
                   onClick={handleApplyAISuggestion}
-                  className={`w-full py-3 rounded-xl text-xs md:text-sm font-black flex items-center justify-center gap-2 transition-all cursor-pointer shadow-2xs ${
+                  className={`w-full py-3 rounded-xl text-xs md:text-sm font-extrabold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-2xs ${
                     appliedAISuggestion 
                       ? 'bg-emerald-600 text-white' 
                       : 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 hover:bg-blue-100'
@@ -1876,7 +1876,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
 
               {/* Factors */}
               <div className="bg-white dark:bg-[#121824] border border-slate-200/70 dark:border-slate-800 rounded-2xl p-4 space-y-3 shadow-2xs">
-                <h3 className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider">
+                <h3 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
                   {t.aiFactorsTitle}
                 </h3>
                 <div className="space-y-2">
@@ -1888,7 +1888,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                   ].map((factor, idx) => (
                     <div key={idx} className="flex items-center justify-between text-xs md:text-sm font-bold">
                       <span className="text-slate-600 dark:text-slate-300">{factor.name}</span>
-                      <span className={`font-black ${factor.color}`}>{factor.impact}</span>
+                      <span className={`font-extrabold ${factor.color}`}>{factor.impact}</span>
                     </div>
                   ))}
                 </div>
@@ -1900,7 +1900,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
               <button 
                 type="button"
                 onClick={handlePrevStep}
-                className="px-4 py-2.5 text-xs md:text-sm font-black text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all flex items-center gap-1.5"
+                className="px-4 py-2.5 text-xs md:text-sm font-extrabold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all flex items-center gap-1.5"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>{t.btnBack}</span>
@@ -1909,14 +1909,14 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                 <button 
                   type="button"
                   onClick={() => triggerToast(t.draftSuccess)}
-                  className="px-4 py-2.5 text-xs md:text-sm font-black text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all"
+                  className="px-4 py-2.5 text-xs md:text-sm font-extrabold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all"
                 >
                   {t.btnSaveDraft}
                 </button>
                 <button 
                   type="button"
                   onClick={handleNextStep}
-                  className="px-7 py-3 bg-blue-600 hover:bg-blue-700 text-white text-xs md:text-sm font-black rounded-xl shadow-md shadow-blue-600/10 cursor-pointer hover:shadow-blue-600/20 active:scale-98 transition-all flex items-center gap-2"
+                  className="px-7 py-3 bg-blue-600 hover:bg-blue-700 text-white text-xs md:text-sm font-extrabold rounded-xl shadow-md shadow-blue-600/10 cursor-pointer hover:shadow-blue-600/20 active:scale-98 transition-all flex items-center gap-2"
                 >
                   <span>{t.btnContinue} (Sang bước Xem trước)</span>
                   <ArrowRight className="w-4 h-4" />
@@ -1941,25 +1941,25 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
               <div className="flex flex-col md:flex-row md:items-start justify-between gap-3.5 pb-3.5 border-b border-slate-100 dark:border-slate-800">
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="px-3 py-1 rounded-full text-xs font-black uppercase bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800">
+                    <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800">
                       {category}
                     </span>
-                    <span className="px-3 py-1 rounded-full text-xs font-black uppercase bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                    <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
                       Escrow Protected
                     </span>
                     <span className="text-xs font-bold text-slate-400">• {projectType === 'once' ? t.typeOnce : t.typeLong}</span>
                   </div>
-                  <h3 className="text-lg md:text-xl font-black font-heading text-slate-900 dark:text-white leading-snug">
+                  <h3 className="text-lg md:text-xl font-extrabold font-heading text-slate-900 dark:text-white leading-snug">
                     {jobTitle}
                   </h3>
                   <p className="text-xs md:text-sm font-bold text-slate-500">
-                    Đăng bởi <span className="text-slate-900 dark:text-white font-black">Trần Quang Huy (Client)</span> • Cấp độ: <span className="text-blue-600 dark:text-blue-400">{level}</span>
+                    Đăng bởi <span className="text-slate-900 dark:text-white font-extrabold">Trần Quang Huy (Client)</span> • Cấp độ: <span className="text-blue-600 dark:text-blue-400">{level}</span>
                   </p>
                 </div>
 
                 <div className="bg-slate-50 dark:bg-slate-900/60 p-3.5 rounded-xl border border-slate-200/70 dark:border-slate-800 shrink-0 text-left md:text-right">
                   <p className="text-xs font-bold text-slate-400 uppercase">Ngân sách dự án</p>
-                  <p className="text-lg font-black text-blue-600 dark:text-blue-400 font-heading">
+                  <p className="text-lg font-extrabold text-blue-600 dark:text-blue-400 font-heading">
                     {pricingType === 'range' ? `${budgetMin} - ${budgetMax}` : fixedBudget} {currency}
                   </p>
                   <p className="text-xs font-bold text-slate-500 mt-0.5">Thời hạn: {durationDays} {t.days}</p>
@@ -1968,7 +1968,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
 
               {/* Description */}
               <div className="space-y-1.5">
-                <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider">Mô tả công việc</h4>
+                <h4 className="text-xs font-extrabold text-slate-400 uppercase tracking-wider">Mô tả công việc</h4>
                 <p className="text-xs md:text-sm text-slate-700 dark:text-slate-300 font-medium leading-relaxed">
                   {description}
                 </p>
@@ -1976,7 +1976,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
 
               {/* Skills */}
               <div className="space-y-1.5">
-                <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider">Kỹ năng yêu cầu</h4>
+                <h4 className="text-xs font-extrabold text-slate-400 uppercase tracking-wider">Kỹ năng yêu cầu</h4>
                 <div className="flex flex-wrap gap-2">
                   {skills.map((skill) => (
                     <span 
@@ -1991,7 +1991,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
 
               {/* Deliverables */}
               <div className="space-y-1.5">
-                <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider">Sản phẩm bàn giao</h4>
+                <h4 className="text-xs font-extrabold text-slate-400 uppercase tracking-wider">Sản phẩm bàn giao</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {deliverables.map((item, idx) => (
                     <div key={idx} className="flex items-center gap-2 text-xs md:text-sm font-bold text-slate-700 dark:text-slate-300">
@@ -2005,7 +2005,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
               {/* Attachments preview */}
               {attachments.length > 0 && (
                 <div className="space-y-1.5 pt-1">
-                  <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider">Tài liệu đính kèm ({attachments.length})</h4>
+                  <h4 className="text-xs font-extrabold text-slate-400 uppercase tracking-wider">Tài liệu đính kèm ({attachments.length})</h4>
                   <div className="flex flex-wrap gap-2">
                     {attachments.map((file) => (
                       <span key={file.id} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300">
@@ -2037,7 +2037,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
               <button 
                 type="button"
                 onClick={handlePrevStep}
-                className="px-4 py-2.5 text-xs md:text-sm font-black text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all flex items-center gap-1.5"
+                className="px-4 py-2.5 text-xs md:text-sm font-extrabold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all flex items-center gap-1.5"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>{t.btnBack}</span>
@@ -2046,7 +2046,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                 <button 
                   type="button"
                   onClick={() => triggerToast(t.draftSuccess)}
-                  className="px-4 py-2.5 text-xs md:text-sm font-black text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all"
+                  className="px-4 py-2.5 text-xs md:text-sm font-extrabold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all"
                 >
                   {t.btnSaveDraft}
                 </button>
@@ -2054,7 +2054,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                   type="button"
                   onClick={handlePublishJob}
                   disabled={isSubmitting}
-                  className="px-7 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs md:text-sm font-black rounded-xl shadow-lg shadow-blue-600/20 cursor-pointer hover:shadow-blue-600/30 active:scale-98 transition-all flex items-center gap-2 disabled:opacity-75"
+                  className="px-7 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs md:text-sm font-extrabold rounded-xl shadow-lg shadow-blue-600/20 cursor-pointer hover:shadow-blue-600/30 active:scale-98 transition-all flex items-center gap-2 disabled:opacity-75"
                 >
                   <Zap className={`w-4 h-4 ${isSubmitting ? 'animate-bounce' : ''}`} />
                   <span>{isSubmitting ? "Đang phát hành..." : t.btnPublish}</span>

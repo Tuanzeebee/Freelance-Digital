@@ -379,7 +379,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
             <Scale className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-sm font-black text-text-primary uppercase tracking-wider">
+            <h2 className="text-sm font-extrabold text-text-primary uppercase tracking-wider">
               {lang === 'VN' ? "Hệ thống Tranh chấp & Bản quyền" : "Dispute & Copyright Engine"}
             </h2>
             <p className="text-[10px] text-text-muted">
@@ -400,7 +400,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
               <button
                 key={tab.id}
                 onClick={() => setCurrentFlow(tab.id as typeof currentFlow)}
-                className={`px-4 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                className={`px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
                   isActive 
                     ? 'bg-brand-cobalt text-white shadow-sm' 
                     : `text-text-muted bg-bg-secondary ${tab.color}`
@@ -428,11 +428,11 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
               {/* Header inside mockup */}
               <div className="px-8 py-6 border-b border-slate-100 dark:border-slate-800/50 flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-brand-cobalt text-white font-black text-sm flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-2xl bg-brand-cobalt text-white font-extrabold text-sm flex items-center justify-center">
                     FD
                   </div>
                   <div>
-                    <h1 className="text-xl font-black text-text-primary tracking-tight font-heading">
+                    <h1 className="text-xl font-extrabold text-text-primary tracking-tight font-heading">
                       {lang === 'VN' ? "Tạo tranh chấp (Raise Dispute)" : "Raise Dispute"}
                     </h1>
                     <p className="text-[11px] text-text-muted">
@@ -460,7 +460,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                     const isActive = s.step === raiseStep;
                     return (
                       <div key={s.step} className="flex flex-col items-center z-10">
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-xs transition-all ${
+                        <div className={`w-8 h-8 rounded-full flex items-center justify-center font-extrabold text-xs transition-all ${
                           isPassed 
                             ? 'bg-emerald-500 text-white' 
                             : isActive 
@@ -484,14 +484,14 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                 {/* Column 1: Thông tin giao dịch (4 Cols) */}
                 <div className="lg:col-span-3 space-y-6">
                   <div className="p-5 rounded-[2rem] bg-slate-50 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-800/40">
-                    <h3 className="text-xs font-black text-text-primary mb-4 tracking-wider uppercase">
+                    <h3 className="text-xs font-extrabold text-text-primary mb-4 tracking-wider uppercase">
                       {lang === 'VN' ? "Thông tin giao dịch" : "Escrow Information"}
                     </h3>
 
                     <div className="space-y-4">
                       <div>
                         <label className="text-[10px] text-text-muted block uppercase font-mono">ID ESCROW</label>
-                        <p className="text-xs font-black text-text-primary mt-0.5">{selectedEscrowId}</p>
+                        <p className="text-xs font-extrabold text-text-primary mt-0.5">{selectedEscrowId}</p>
                       </div>
 
                       <div className="pt-2 border-t border-slate-100 dark:border-slate-800/40">
@@ -501,8 +501,8 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                             <Music className="w-5 h-5" />
                           </div>
                           <div>
-                            <p className="text-xs font-black text-text-primary">Lo-Fi Chill Beat #32</p>
-                            <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400">
+                            <p className="text-xs font-extrabold text-text-primary">Lo-Fi Chill Beat #32</p>
+                            <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400">
                               Music
                             </span>
                           </div>
@@ -515,20 +515,20 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                           <div className="w-6 h-6 rounded-full bg-slate-200 text-slate-800 font-bold text-[10px] flex items-center justify-center">
                             NH
                           </div>
-                          <span className="text-xs font-black text-text-primary">Nguyễn Hoàng</span>
+                          <span className="text-xs font-extrabold text-text-primary">Nguyễn Hoàng</span>
                           <span className="text-emerald-500 text-xs">✓</span>
                         </div>
                       </div>
 
                       <div className="pt-2 border-t border-slate-100 dark:border-slate-800/40">
                         <label className="text-[10px] text-text-muted block uppercase font-mono">SỐ TIỀN</label>
-                        <p className="text-sm font-black text-brand-cobalt mt-0.5">0.45 ETH</p>
+                        <p className="text-sm font-extrabold text-brand-cobalt mt-0.5">0.45 ETH</p>
                         <span className="text-[10px] text-text-muted block">~ $860</span>
                       </div>
 
                       <div className="pt-2 border-t border-slate-100 dark:border-slate-800/40">
                         <label className="text-[10px] text-text-muted block uppercase font-mono mb-1">TRẠNG THÁI HIỆN TẠI</label>
-                        <span className="inline-flex px-2.5 py-1 rounded-lg text-[10px] font-black bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
+                        <span className="inline-flex px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
                           {lang === 'VN' ? "Đã giao hàng - Chờ xác nhận" : "Delivered - Pending Approval"}
                         </span>
                       </div>
@@ -539,7 +539,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                 {/* Column 2: Upload bằng chứng (5 Cols) */}
                 <div className="lg:col-span-5 space-y-6">
                   <div className="p-6 rounded-[2rem] bg-white dark:bg-[#0c1017] border border-slate-100 dark:border-slate-800/60">
-                    <h3 className="text-xs font-black text-text-primary mb-1 tracking-wider uppercase">
+                    <h3 className="text-xs font-extrabold text-text-primary mb-1 tracking-wider uppercase">
                       {lang === 'VN' ? "Upload bằng chứng" : "Upload Evidence"}
                     </h3>
                     <p className="text-[10px] text-text-muted mb-4">
@@ -552,10 +552,10 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                       className="border-2 border-dashed border-slate-200 dark:border-slate-800 hover:border-brand-cobalt dark:hover:border-brand-cobalt rounded-2xl p-6 text-center cursor-pointer transition-all bg-slate-50/50 dark:bg-slate-900/20 group"
                     >
                       <UploadCloud className="w-8 h-8 text-text-muted group-hover:text-brand-cobalt mx-auto mb-2 transition-colors" />
-                      <p className="text-xs font-black text-text-primary">
+                      <p className="text-xs font-extrabold text-text-primary">
                         {lang === 'VN' ? "Kéo & thả file vào đây" : "Drag & drop files here"}
                       </p>
-                      <button className="mt-2.5 px-4 py-1.5 rounded-xl bg-brand-cobalt text-white text-[10px] font-black cursor-pointer shadow-sm hover:opacity-90">
+                      <button className="mt-2.5 px-4 py-1.5 rounded-xl bg-brand-cobalt text-white text-[10px] font-extrabold cursor-pointer shadow-sm hover:opacity-90">
                         {lang === 'VN' ? "Chọn file" : "Select File"}
                       </button>
                       <p className="text-[9px] text-text-muted mt-3">
@@ -565,7 +565,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
 
                     {/* Uploaded evidence list */}
                     <div className="mt-6 space-y-2">
-                      <p className="text-[10px] font-black text-text-muted block uppercase font-heading">
+                      <p className="text-[10px] font-extrabold text-text-muted block uppercase font-heading">
                         {lang === 'VN' ? "Danh sách bằng chứng đã upload" : "Uploaded Evidence Files"}
                       </p>
                       
@@ -581,7 +581,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                             <div className="flex items-center gap-2.5 min-w-0">
                               <FileText className="w-4 h-4 text-brand-cobalt shrink-0" />
                               <div className="truncate">
-                                <p className="text-xs font-black text-text-primary truncate">{f.name}</p>
+                                <p className="text-xs font-extrabold text-text-primary truncate">{f.name}</p>
                                 <span className="text-[9px] text-text-muted">{f.size}</span>
                               </div>
                             </div>
@@ -604,14 +604,14 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                     
                     {/* Reason Select dropdown */}
                     <div className="space-y-1.5">
-                      <label className="text-[10px] font-black text-text-primary uppercase tracking-wider block">
+                      <label className="text-[10px] font-extrabold text-text-primary uppercase tracking-wider block">
                         {lang === 'VN' ? "Lý do tranh chấp" : "Reason for dispute"}
                       </label>
                       <div className="relative">
                         <select 
                           value={disputeReason}
                           onChange={(e) => setDisputeReason(e.target.value)}
-                          className="w-full pl-3 pr-8 py-2 text-xs font-black bg-bg-secondary border border-border-primary rounded-xl focus:outline-none focus:border-brand-cobalt appearance-none cursor-pointer"
+                          className="w-full pl-3 pr-8 py-2 text-xs font-extrabold bg-bg-secondary border border-border-primary rounded-xl focus:outline-none focus:border-brand-cobalt appearance-none cursor-pointer"
                         >
                           <option value="Sản phẩm không đúng mô tả">{lang === 'VN' ? "Sản phẩm không đúng mô tả" : "Item not as described"}</option>
                           <option value="Không nhận được file bàn giao">{lang === 'VN' ? "Không nhận được file bàn giao" : "No file delivered"}</option>
@@ -625,7 +625,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                     {/* Detailed description */}
                     <div className="space-y-1.5">
                       <div className="flex justify-between items-center">
-                        <label className="text-[10px] font-black text-text-primary uppercase tracking-wider">
+                        <label className="text-[10px] font-extrabold text-text-primary uppercase tracking-wider">
                           {lang === 'VN' ? "Mô tả chi tiết" : "Detailed Description"}
                         </label>
                         <span className="text-[9px] text-text-muted font-mono">{disputeDescription.length}/1000</span>
@@ -640,7 +640,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
 
                     {/* Post dispute note alert card */}
                     <div className="p-4 rounded-2xl bg-amber-50/50 dark:bg-amber-950/10 border border-amber-100 dark:border-amber-900/30 text-[10px] space-y-1.5">
-                      <p className="font-black text-amber-700 dark:text-amber-400">
+                      <p className="font-extrabold text-amber-700 dark:text-amber-400">
                         {lang === 'VN' ? "Sau khi tạo tranh chấp" : "Post-dispute Procedure"}
                       </p>
                       <ul className="space-y-1 list-disc list-inside text-text-muted">
@@ -659,14 +659,14 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
               <div className="px-8 py-5 bg-slate-50 dark:bg-slate-900/20 flex items-center justify-between">
                 <button 
                   onClick={() => showToast(lang === 'VN' ? "Hành động quay lại" : "Back Action", "Quay lại màn hình danh sách Escrow", 'info')}
-                  className="px-6 py-2.5 rounded-xl text-xs font-black text-text-muted bg-white dark:bg-[#121824] border border-border-primary hover:text-text-primary cursor-pointer transition-colors"
+                  className="px-6 py-2.5 rounded-xl text-xs font-extrabold text-text-muted bg-white dark:bg-[#121824] border border-border-primary hover:text-text-primary cursor-pointer transition-colors"
                 >
                   {lang === 'VN' ? "Quay lại" : "Back"}
                 </button>
 
                 <button 
                   onClick={handleRaiseDispute}
-                  className="px-8 py-2.5 rounded-xl text-xs font-black bg-brand-cobalt text-white cursor-pointer hover:opacity-90 transition-opacity flex items-center gap-2 shadow-sm"
+                  className="px-8 py-2.5 rounded-xl text-xs font-extrabold bg-brand-cobalt text-white cursor-pointer hover:opacity-90 transition-opacity flex items-center gap-2 shadow-sm"
                 >
                   <Send className="w-3.5 h-3.5" />
                   {lang === 'VN' ? "Gửi tranh chấp" : "Raise Dispute"}
@@ -682,11 +682,11 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
               {/* Internal Header mockup */}
               <div className="px-8 py-6 border-b border-slate-100 dark:border-slate-800/50 flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-black">
+                  <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-extrabold">
                     AI
                   </div>
                   <div>
-                    <h1 className="text-xl font-black text-text-primary tracking-tight font-heading">
+                    <h1 className="text-xl font-extrabold text-text-primary tracking-tight font-heading">
                       AI Auto-Analyze Dispute
                     </h1>
                     <p className="text-[11px] text-text-muted">
@@ -699,18 +699,18 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                   <div className="text-left md:text-right">
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] text-text-muted font-mono uppercase">ID Dispute:</span>
-                      <span className="text-xs font-black text-text-primary">#DSP-2025-00045</span>
+                      <span className="text-xs font-extrabold text-text-primary">#DSP-2025-00045</span>
                     </div>
                     <span className="text-[9px] text-text-muted font-mono block mt-0.5">Tạo lúc: 20/05/2025 14:25</span>
                   </div>
                   
                   {isAiAnalyzing ? (
-                    <span className="px-3 py-1.5 rounded-full text-[10px] font-black bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400 flex items-center gap-1.5 animate-pulse">
+                    <span className="px-3 py-1.5 rounded-full text-[10px] font-extrabold bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400 flex items-center gap-1.5 animate-pulse">
                       <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                       {lang === 'VN' ? "Đang phân tích..." : "Analyzing..."}
                     </span>
                   ) : (
-                    <span className="px-3 py-1.5 rounded-full text-[10px] font-black bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400">
+                    <span className="px-3 py-1.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400">
                       {disputes[0].status === 'Đã giải quyết (Auto)' ? (lang === 'VN' ? "Đã giải quyết (Auto)" : "Auto Resolved") : (lang === 'VN' ? "Đang phân tích" : "Analyzing")}
                     </span>
                   )}
@@ -723,13 +723,13 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                 {/* Column 1: Thông tin tranh chấp */}
                 <div className="lg:col-span-3 space-y-6">
                   <div className="p-5 rounded-[2rem] bg-slate-50 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-800/40 space-y-4">
-                    <h3 className="text-xs font-black text-text-primary tracking-wider uppercase">
+                    <h3 className="text-xs font-extrabold text-text-primary tracking-wider uppercase">
                       {lang === 'VN' ? "Thông tin tranh chấp" : "Dispute Details"}
                     </h3>
 
                     <div>
                       <label className="text-[10px] text-text-muted block uppercase font-mono">ID ESCROW</label>
-                      <p className="text-xs font-black text-text-primary mt-0.5">#ESC-2025-000123</p>
+                      <p className="text-xs font-extrabold text-text-primary mt-0.5">#ESC-2025-000123</p>
                     </div>
 
                     <div className="pt-2 border-t border-slate-100 dark:border-slate-800/40">
@@ -739,8 +739,8 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                           <Music className="w-5 h-5" />
                         </div>
                         <div>
-                          <p className="text-xs font-black text-text-primary">Lo-Fi Chill Beat #32</p>
-                          <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400">
+                          <p className="text-xs font-extrabold text-text-primary">Lo-Fi Chill Beat #32</p>
+                          <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400">
                             Music
                           </span>
                         </div>
@@ -753,7 +753,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                         <div className="w-6 h-6 rounded-full bg-slate-200 text-slate-800 font-bold text-[10px] flex items-center justify-center">
                           MA
                         </div>
-                        <span className="text-xs font-black text-text-primary">Minh Anh</span>
+                        <span className="text-xs font-extrabold text-text-primary">Minh Anh</span>
                         <span className="text-blue-500 text-xs">✓</span>
                       </div>
                     </div>
@@ -764,20 +764,20 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                         <div className="w-6 h-6 rounded-full bg-slate-200 text-slate-800 font-bold text-[10px] flex items-center justify-center">
                           NH
                         </div>
-                        <span className="text-xs font-black text-text-primary">Nguyễn Hoàng</span>
+                        <span className="text-xs font-extrabold text-text-primary">Nguyễn Hoàng</span>
                         <span className="text-emerald-500 text-xs">✓</span>
                       </div>
                     </div>
 
                     <div className="pt-2 border-t border-slate-100 dark:border-slate-800/40">
                       <label className="text-[10px] text-text-muted block uppercase font-mono">SỐ TIỀN</label>
-                      <p className="text-sm font-black text-brand-cobalt mt-0.5">0.45 ETH</p>
+                      <p className="text-sm font-extrabold text-brand-cobalt mt-0.5">0.45 ETH</p>
                       <span className="text-[10px] text-text-muted block">~ $860</span>
                     </div>
 
                     <div className="pt-2 border-t border-slate-100 dark:border-slate-800/40">
                       <label className="text-[10px] text-text-muted block uppercase font-mono">NGÀY TẠO TRANH CHẤP</label>
-                      <p className="text-xs font-black text-text-primary mt-0.5">20/05/2025 14:25</p>
+                      <p className="text-xs font-extrabold text-text-primary mt-0.5">20/05/2025 14:25</p>
                     </div>
                   </div>
                 </div>
@@ -785,7 +785,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                 {/* Column 2: Tiến trình AI Phân tích */}
                 <div className="lg:col-span-5 space-y-6">
                   <div className="p-6 rounded-[2rem] bg-white dark:bg-[#0c1017] border border-slate-100 dark:border-slate-800/60 space-y-6">
-                    <h3 className="text-xs font-black text-text-primary tracking-wider uppercase">
+                    <h3 className="text-xs font-extrabold text-text-primary tracking-wider uppercase">
                       {lang === 'VN' ? "Tiến trình AI phân tích" : "AI Analysis Progress"}
                     </h3>
 
@@ -811,7 +811,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                               {isDone ? <Check className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
                             </div>
                             <div className="flex-1">
-                              <p className={`text-xs font-black ${isDone ? 'text-text-primary' : isActive ? 'text-blue-600' : 'text-text-muted'}`}>
+                              <p className={`text-xs font-extrabold ${isDone ? 'text-text-primary' : isActive ? 'text-blue-600' : 'text-text-muted'}`}>
                                 {item.label}
                               </p>
                               {isActive && (
@@ -837,7 +837,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
 
                     {/* Dynamic Status Display Card */}
                     <div className="p-4 rounded-2xl bg-blue-50/50 dark:bg-blue-950/10 border border-blue-100 dark:border-blue-900/30 text-[11px] space-y-2">
-                      <p className="font-black text-blue-700 dark:text-blue-400">
+                      <p className="font-extrabold text-blue-700 dark:text-blue-400">
                         {lang === 'VN' ? "AI đang phân tích..." : "AI Engine Analyzing..."}
                       </p>
                       <p className="text-text-muted leading-relaxed text-[10px]">
@@ -848,7 +848,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                       
                       {/* Percent progress bar */}
                       <div className="pt-2">
-                        <div className="flex justify-between items-center mb-1 text-[9px] font-black text-blue-600 font-mono">
+                        <div className="flex justify-between items-center mb-1 text-[9px] font-bold text-blue-600 font-mono">
                           <span>PROGRESS</span>
                           <span>{isAiAnalyzing ? `${aiProgress}%` : disputes[0].status === 'Đã giải quyết (Auto)' ? '100%' : '65%'}</span>
                         </div>
@@ -872,7 +872,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                           showToast("Simulation Engine", "AI analysis kicked off manually", "info");
                         }}
                         disabled={isAiAnalyzing}
-                        className="w-full py-2 rounded-xl text-[10px] font-black bg-indigo-50 hover:bg-indigo-100 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400 cursor-pointer disabled:opacity-50 transition-colors"
+                        className="w-full py-2 rounded-xl text-[10px] font-extrabold bg-indigo-50 hover:bg-indigo-100 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400 cursor-pointer disabled:opacity-50 transition-colors"
                       >
                         {lang === 'VN' ? "⚡ Khởi chạy lại phân tích AI" : "⚡ Trigger AI Analysis Simulator"}
                       </button>
@@ -884,7 +884,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                 {/* Column 3: Kết quả phân tích (AI) */}
                 <div className="lg:col-span-4 space-y-6">
                   <div className="p-6 rounded-[2rem] bg-white dark:bg-[#0c1017] border border-slate-100 dark:border-slate-800/60 space-y-6">
-                    <h3 className="text-xs font-black text-text-primary tracking-wider uppercase">
+                    <h3 className="text-xs font-extrabold text-text-primary tracking-wider uppercase">
                       {lang === 'VN' ? "Kết quả phân tích (AI)" : "AI Analysis Results"}
                     </h3>
 
@@ -909,11 +909,11 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                             d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
                           />
                         </svg>
-                        <div className="absolute font-black text-lg text-text-primary">92%</div>
+                        <div className="absolute font-extrabold text-lg text-text-primary">92%</div>
                       </div>
 
                       <div>
-                        <p className="text-xs font-black text-text-primary">
+                        <p className="text-xs font-extrabold text-text-primary">
                           {lang === 'VN' ? "Độ tin cậy" : "Confidence Score"}
                         </p>
                         <span className="text-[10px] text-indigo-500 font-bold block">
@@ -924,11 +924,11 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
 
                     {/* AI Recommendation banner */}
                     <div className="space-y-2">
-                      <p className="text-[10px] font-black text-text-muted uppercase tracking-wider block">
+                      <p className="text-[10px] font-extrabold text-text-muted uppercase tracking-wider block">
                         {lang === 'VN' ? "Khuyến nghị của AI" : "AI Recommendation"}
                       </p>
                       
-                      <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/30 text-[11px] font-black text-emerald-700 dark:text-emerald-400 flex items-start gap-2">
+                      <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/30 text-[11px] font-extrabold text-emerald-700 dark:text-emerald-400 flex items-start gap-2">
                         <Check className="w-4 h-4 shrink-0 mt-0.5" />
                         <div>
                           <span>{lang === 'VN' ? "Nghiêng về Buyer" : "Favor Buyer"}</span>
@@ -941,7 +941,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
 
                     {/* Lý do chính list */}
                     <div className="space-y-2">
-                      <p className="text-[10px] font-black text-text-muted uppercase tracking-wider block">
+                      <p className="text-[10px] font-extrabold text-text-muted uppercase tracking-wider block">
                         {lang === 'VN' ? "Lý do chính" : "Primary Finding Factors"}
                       </p>
                       
@@ -965,7 +965,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                     {/* Highlights auto-resolve policy */}
                     <div className="p-4 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/10 border border-indigo-100 dark:border-indigo-900/30 text-[10px] flex items-center gap-2 text-indigo-700 dark:text-indigo-400">
                       <Sparkles className="w-4 h-4 shrink-0" />
-                      <span className="font-black">
+                      <span className="font-extrabold">
                         AI sẽ tự động giải quyết vì độ tin cậy &gt;= 85%
                       </span>
                     </div>
@@ -981,7 +981,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                   <Brain className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-black text-indigo-900 dark:text-indigo-400">
+                  <h4 className="text-xs font-extrabold text-indigo-900 dark:text-indigo-400">
                     {lang === 'VN' ? "AI sẽ tự động giải quyết tranh chấp này vì độ tin cậy >= 85%" : "Auto-Resolve Protocol Initiated (Confidence Score >= 85%)"}
                   </h4>
                   <p className="text-[10px] text-text-muted mt-1 leading-relaxed">
@@ -1001,11 +1001,11 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
               {/* Internal Header mockup */}
               <div className="px-8 py-6 border-b border-slate-100 dark:border-slate-800/50 flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-purple-600 text-white flex items-center justify-center font-black">
+                  <div className="w-10 h-10 rounded-2xl bg-purple-600 text-white flex items-center justify-center font-extrabold">
                     AD
                   </div>
                   <div>
-                    <h1 className="text-xl font-black text-text-primary tracking-tight font-heading">
+                    <h1 className="text-xl font-extrabold text-text-primary tracking-tight font-heading">
                       Admin Resolve Dispute
                     </h1>
                     <p className="text-[11px] text-text-muted">
@@ -1018,12 +1018,12 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                   <div className="text-left md:text-right">
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] text-text-muted font-mono uppercase">ID Dispute:</span>
-                      <span className="text-xs font-black text-text-primary">#DSP-2025-00045</span>
+                      <span className="text-xs font-extrabold text-text-primary">#DSP-2025-00045</span>
                     </div>
                     <span className="text-[9px] text-text-muted font-mono block mt-0.5">Tạo lúc: 20/05/2025 14:25</span>
                   </div>
                   
-                  <span className="px-3 py-1.5 rounded-full text-[10px] font-black bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400">
+                  <span className="px-3 py-1.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400">
                     {resolvedStatus ? (lang === 'VN' ? `Đã xử lý (Nghiêng về ${resolvedStatus})` : `Resolved (Favor ${resolvedStatus})`) : (lang === 'VN' ? "Chờ xử lý" : "Pending Action")}
                   </span>
                 </div>
@@ -1039,7 +1039,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                 ].map((subTab, idx) => (
                   <button
                     key={subTab.id}
-                    className={`px-4 py-3 text-xs font-black border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+                    className={`px-4 py-3 text-xs font-extrabold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
                       idx === 0 
                         ? 'border-brand-cobalt text-brand-cobalt' 
                         : 'border-transparent text-text-muted hover:text-text-primary'
@@ -1056,13 +1056,13 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                 {/* Column 1: Thông tin tranh chấp (similar to flow 2) */}
                 <div className="lg:col-span-3 space-y-6">
                   <div className="p-5 rounded-[2rem] bg-slate-50 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-800/40 space-y-4">
-                    <h3 className="text-xs font-black text-text-primary tracking-wider uppercase">
+                    <h3 className="text-xs font-extrabold text-text-primary tracking-wider uppercase">
                       {lang === 'VN' ? "Thông tin tranh chấp" : "Dispute Details"}
                     </h3>
 
                     <div>
                       <label className="text-[10px] text-text-muted block uppercase font-mono">ID ESCROW</label>
-                      <p className="text-xs font-black text-text-primary mt-0.5">#ESC-2025-000123</p>
+                      <p className="text-xs font-extrabold text-text-primary mt-0.5">#ESC-2025-000123</p>
                     </div>
 
                     <div className="pt-2 border-t border-slate-100 dark:border-slate-800/40">
@@ -1072,8 +1072,8 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                           <Music className="w-5 h-5" />
                         </div>
                         <div>
-                          <p className="text-xs font-black text-text-primary">Lo-Fi Chill Beat #32</p>
-                          <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400">
+                          <p className="text-xs font-extrabold text-text-primary">Lo-Fi Chill Beat #32</p>
+                          <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400">
                             Music
                           </span>
                         </div>
@@ -1086,7 +1086,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                         <div className="w-6 h-6 rounded-full bg-slate-200 text-slate-800 font-bold text-[10px] flex items-center justify-center">
                           MA
                         </div>
-                        <span className="text-xs font-black text-text-primary">Minh Anh</span>
+                        <span className="text-xs font-extrabold text-text-primary">Minh Anh</span>
                         <span className="text-blue-500 text-xs">✓</span>
                       </div>
                     </div>
@@ -1097,19 +1097,19 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                         <div className="w-6 h-6 rounded-full bg-slate-200 text-slate-800 font-bold text-[10px] flex items-center justify-center">
                           NH
                         </div>
-                        <span className="text-xs font-black text-text-primary">Nguyễn Hoàng</span>
+                        <span className="text-xs font-extrabold text-text-primary">Nguyễn Hoàng</span>
                         <span className="text-emerald-500 text-xs">✓</span>
                       </div>
                     </div>
 
                     <div className="pt-2 border-t border-slate-100 dark:border-slate-800/40">
                       <label className="text-[10px] text-text-muted block uppercase font-mono">SỐ TIỀN</label>
-                      <p className="text-sm font-black text-brand-cobalt mt-0.5">0.45 ETH</p>
+                      <p className="text-sm font-extrabold text-brand-cobalt mt-0.5">0.45 ETH</p>
                     </div>
 
                     <div className="pt-2 border-t border-slate-100 dark:border-slate-800/40">
                       <label className="text-[10px] text-text-muted block uppercase font-mono">TRẠNG THÁI</label>
-                      <span className="inline-flex px-2 py-0.5 rounded-md text-[9px] font-black bg-amber-50 text-amber-600 dark:bg-amber-950/30 dark:text-amber-400">
+                      <span className="inline-flex px-2 py-0.5 rounded-md text-[9px] font-extrabold bg-amber-50 text-amber-600 dark:bg-amber-950/30 dark:text-amber-400">
                         Chờ xử lý
                       </span>
                     </div>
@@ -1121,13 +1121,13 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                   <div className="p-6 rounded-[2rem] bg-white dark:bg-[#0c1017] border border-slate-100 dark:border-slate-800/60 space-y-5">
                     
                     <div className="flex items-center justify-between">
-                      <h3 className="text-xs font-black text-text-primary tracking-wider uppercase">
+                      <h3 className="text-xs font-extrabold text-text-primary tracking-wider uppercase">
                         AI Recommendation
                       </h3>
                       
                       <div className="flex items-center gap-1">
                         <span className="text-[10px] text-text-muted font-mono">Độ tin cậy:</span>
-                        <span className="px-2 py-0.5 rounded-md text-[9px] font-black bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-400">
+                        <span className="px-2 py-0.5 rounded-md text-[9px] font-extrabold bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-400">
                           92% (High)
                         </span>
                       </div>
@@ -1135,7 +1135,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
 
                     {/* Recommendation Badge Banner */}
                     <div className="p-4 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/10 border border-emerald-100 dark:border-emerald-900/30">
-                      <div className="flex items-center gap-2 text-xs font-black text-emerald-700 dark:text-emerald-400">
+                      <div className="flex items-center gap-2 text-xs font-extrabold text-emerald-700 dark:text-emerald-400">
                         <Brain className="w-4 h-4" />
                         <span>Khuyến nghị của AI: Nghiêng về Buyer</span>
                       </div>
@@ -1143,7 +1143,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
 
                     {/* AI Reasoning Points */}
                     <div className="space-y-2 text-[10px]">
-                      <p className="font-black text-text-muted uppercase tracking-wider block">Lý do chính</p>
+                      <p className="font-extrabold text-text-muted uppercase tracking-wider block">Lý do chính</p>
                       
                       <div className="space-y-2">
                         <div className="flex items-center justify-between text-text-primary">
@@ -1172,7 +1172,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
 
                     {/* Tóm tắt AI text */}
                     <div className="pt-3 border-t border-slate-100 dark:border-slate-800/40 text-[10px] space-y-1">
-                      <p className="font-black text-text-muted uppercase tracking-wider block">Tóm tắt AI</p>
+                      <p className="font-extrabold text-text-muted uppercase tracking-wider block">Tóm tắt AI</p>
                       <p className="text-text-primary leading-relaxed">
                         Dựa trên phân tích bằng chứng và lịch sử, AI khuyến nghị nghiêng về phía Buyer. Người bán không cung cấp đầy đủ file như mô tả ban đầu.
                       </p>
@@ -1180,7 +1180,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
 
                     {/* Warning text */}
                     <div className="p-4 rounded-xl bg-amber-50/40 dark:bg-amber-950/10 border border-amber-100/60 dark:border-amber-900/30 text-[10px] space-y-1">
-                      <p className="font-black text-amber-700 dark:text-amber-400">Lưu ý quan trọng</p>
+                      <p className="font-extrabold text-amber-700 dark:text-amber-400">Lưu ý quan trọng</p>
                       <p className="text-text-muted">
                         Quyết định của bạn sẽ được thực thi trên smart contract và không thể hoàn tác.
                       </p>
@@ -1192,19 +1192,19 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                 {/* Column 3: Hành động của Admin */}
                 <div className="lg:col-span-4 space-y-6">
                   <div className="p-6 rounded-[2rem] bg-white dark:bg-[#0c1017] border border-slate-100 dark:border-slate-800/60 space-y-5">
-                    <h3 className="text-xs font-black text-text-primary tracking-wider uppercase">
+                    <h3 className="text-xs font-extrabold text-text-primary tracking-wider uppercase">
                       Hành động của Admin
                     </h3>
 
                     {/* Decision Button Cards */}
                     <div className="space-y-3">
-                      <label className="text-[10px] font-black text-text-muted uppercase block tracking-wider">Quyết định</label>
+                      <label className="text-[10px] font-extrabold text-text-muted uppercase block tracking-wider">Quyết định</label>
                       
                       <button 
                         onClick={() => handleAdminResolve('Buyer')}
                         className="w-full text-left p-4 rounded-xl bg-emerald-50 hover:bg-emerald-100/80 dark:bg-emerald-950/10 dark:hover:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/30 cursor-pointer transition-all group"
                       >
-                        <p className="text-xs font-black text-emerald-700 dark:text-emerald-400">Nghiêng về Buyer</p>
+                        <p className="text-xs font-extrabold text-emerald-700 dark:text-emerald-400">Nghiêng về Buyer</p>
                         <span className="text-[9px] text-text-muted block mt-0.5">Hoàn tiền cho buyer</span>
                       </button>
 
@@ -1212,7 +1212,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                         onClick={() => handleAdminResolve('Seller')}
                         className="w-full text-left p-4 rounded-xl bg-red-50 hover:bg-red-100/80 dark:bg-red-950/10 dark:hover:bg-red-950/20 border border-red-200 dark:border-red-900/30 cursor-pointer transition-all group"
                       >
-                        <p className="text-xs font-black text-red-700 dark:text-red-400">Nghiêng về Seller</p>
+                        <p className="text-xs font-extrabold text-red-700 dark:text-red-400">Nghiêng về Seller</p>
                         <span className="text-[9px] text-text-muted block mt-0.5">Gửi tiền cho seller</span>
                       </button>
                     </div>
@@ -1220,7 +1220,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                     {/* Notes field */}
                     <div className="space-y-1.5">
                       <div className="flex justify-between items-center text-[10px]">
-                        <span className="font-black text-text-muted uppercase tracking-wider">Ghi chú (không bắt buộc)</span>
+                        <span className="font-extrabold text-text-muted uppercase tracking-wider">Ghi chú (không bắt buộc)</span>
                         <span className="font-mono text-text-muted">{adminNotes.length}/500</span>
                       </div>
                       <textarea
@@ -1235,7 +1235,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                     {/* Confirm action button */}
                     <button 
                       onClick={() => handleAdminResolve('Buyer')}
-                      className="w-full py-2.5 rounded-xl text-xs font-black bg-brand-cobalt hover:opacity-90 text-white cursor-pointer shadow-sm transition-opacity"
+                      className="w-full py-2.5 rounded-xl text-xs font-extrabold bg-brand-cobalt hover:opacity-90 text-white cursor-pointer shadow-sm transition-opacity"
                     >
                       Xác nhận &amp; Giải quyết
                     </button>
@@ -1254,11 +1254,11 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
               {/* Internal Header mockup */}
               <div className="px-8 py-6 border-b border-slate-100 dark:border-slate-800/50 flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-red-600 text-white flex items-center justify-center font-black">
+                  <div className="w-10 h-10 rounded-2xl bg-red-600 text-white flex items-center justify-center font-extrabold">
                     RP
                   </div>
                   <div>
-                    <h1 className="text-xl font-black text-text-primary tracking-tight font-heading">
+                    <h1 className="text-xl font-extrabold text-text-primary tracking-tight font-heading">
                       Report Vi phạm Bản quyền
                     </h1>
                     <p className="text-[11px] text-text-muted">
@@ -1285,7 +1285,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                     const isActive = s.step === reportStep;
                     return (
                       <div key={s.step} className="flex flex-col items-center z-10">
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-xs transition-all ${
+                        <div className={`w-8 h-8 rounded-full flex items-center justify-center font-extrabold text-xs transition-all ${
                           isPassed 
                             ? 'bg-emerald-500 text-white' 
                             : isActive 
@@ -1309,7 +1309,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                 {/* Column 1: Thông tin asset bị báo cáo */}
                 <div className="lg:col-span-3 space-y-6">
                   <div className="p-5 rounded-[2rem] bg-slate-50 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-800/40">
-                    <h3 className="text-xs font-black text-text-primary mb-4 tracking-wider uppercase">
+                    <h3 className="text-xs font-extrabold text-text-primary mb-4 tracking-wider uppercase">
                       Thông tin asset bị báo cáo
                     </h3>
 
@@ -1320,7 +1320,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                         {/* Cover Image mock card */}
                         <div className="relative rounded-2xl overflow-hidden aspect-video bg-gradient-to-br from-indigo-900 to-purple-950 p-4 border border-white/5 flex flex-col justify-between">
                           <div className="flex justify-between items-start">
-                            <span className="px-2 py-0.5 rounded bg-white/20 text-white text-[8px] font-black uppercase">Design</span>
+                            <span className="px-2 py-0.5 rounded bg-white/20 text-white text-[8px] font-extrabold uppercase">Design</span>
                             <span className="text-white text-[8px] font-mono">AST-2025</span>
                           </div>
                           
@@ -1339,14 +1339,14 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                               className="absolute inset-0 bg-red-950/90 backdrop-blur-xs flex flex-col items-center justify-center text-center p-3"
                             >
                               <Lock className="w-8 h-8 text-red-500 mb-1 animate-bounce" />
-                              <span className="text-[10px] font-black text-red-400 tracking-wider uppercase">FREEZED</span>
+                              <span className="text-[10px] font-extrabold text-red-400 tracking-wider uppercase">FREEZED</span>
                               <span className="text-[8px] text-red-300">On-Chain Asset Blocked</span>
                             </motion.div>
                           )}
                         </div>
 
                         <div>
-                          <p className="text-xs font-black text-text-primary">DeFi Dashboard UI Kit</p>
+                          <p className="text-xs font-extrabold text-text-primary">DeFi Dashboard UI Kit</p>
                           <span className="text-[9px] text-text-muted">Design category</span>
                         </div>
                       </div>
@@ -1357,26 +1357,26 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                           <div className="w-5 h-5 rounded-full bg-indigo-100 text-indigo-800 font-bold text-[9px] flex items-center justify-center">
                             TV
                           </div>
-                          <span className="text-xs font-black text-text-primary">Trần Văn Nam</span>
+                          <span className="text-xs font-extrabold text-text-primary">Trần Văn Nam</span>
                           <span className="text-indigo-500 text-xs">✓</span>
                         </div>
                       </div>
 
                       <div className="pt-2 border-t border-slate-100 dark:border-slate-800/40">
                         <label className="text-[10px] text-text-muted block uppercase font-mono">ID ASSET</label>
-                        <p className="text-xs font-black text-text-primary mt-0.5">#AST-2025-000456</p>
+                        <p className="text-xs font-extrabold text-text-primary mt-0.5">#AST-2025-000456</p>
                       </div>
 
                       <div className="pt-2 border-t border-slate-100 dark:border-slate-800/40">
                         <label className="text-[10px] text-text-muted block uppercase font-mono">BLOCKCHAIN STATUS</label>
                         <div className="mt-1">
                           {reportedAssets[0].status === 'Frozen' ? (
-                            <span className="px-2.5 py-1 rounded-lg text-[9px] font-black bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400 flex items-center gap-1 w-fit">
+                            <span className="px-2.5 py-1 rounded-lg text-[9px] font-extrabold bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400 flex items-center gap-1 w-fit">
                               <FolderLock className="w-3.5 h-3.5" />
                               FROZEN (TẠM KHÓA)
                             </span>
                           ) : (
-                            <span className="px-2.5 py-1 rounded-lg text-[9px] font-black bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400 flex items-center gap-1 w-fit">
+                            <span className="px-2.5 py-1 rounded-lg text-[9px] font-extrabold bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400 flex items-center gap-1 w-fit">
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               ACTIVE
                             </span>
@@ -1393,7 +1393,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                   <div className="p-6 rounded-[2rem] bg-white dark:bg-[#0c1017] border border-slate-100 dark:border-slate-800/60 space-y-5">
                     
                     <div>
-                      <h3 className="text-xs font-black text-text-primary mb-1 tracking-wider uppercase">
+                      <h3 className="text-xs font-extrabold text-text-primary mb-1 tracking-wider uppercase">
                         Upload bằng chứng
                       </h3>
                       <p className="text-[10px] text-text-muted">
@@ -1407,8 +1407,8 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                       className="border-2 border-dashed border-slate-200 dark:border-slate-800 hover:border-brand-cobalt dark:hover:border-brand-cobalt rounded-2xl p-5 text-center cursor-pointer transition-all bg-slate-50/50 dark:bg-slate-900/20 group"
                     >
                       <UploadCloud className="w-7 h-7 text-text-muted group-hover:text-brand-cobalt mx-auto mb-1.5 transition-colors" />
-                      <p className="text-xs font-black text-text-primary">Kéo &amp; thả file vào đây</p>
-                      <button className="mt-2 px-3 py-1.5 rounded-xl bg-brand-cobalt text-white text-[9px] font-black cursor-pointer shadow-sm">
+                      <p className="text-xs font-extrabold text-text-primary">Kéo &amp; thả file vào đây</p>
+                      <button className="mt-2 px-3 py-1.5 rounded-xl bg-brand-cobalt text-white text-[9px] font-extrabold cursor-pointer shadow-sm">
                         Chọn file
                       </button>
                       <p className="text-[9px] text-text-muted mt-2">
@@ -1418,7 +1418,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
 
                     {/* Link proof input block */}
                     <div className="space-y-1.5">
-                      <label className="text-[10px] font-black text-text-primary uppercase tracking-wider block">
+                      <label className="text-[10px] font-extrabold text-text-primary uppercase tracking-wider block">
                         Hoặc thêm link bằng chứng
                       </label>
                       <div className="relative">
@@ -1426,7 +1426,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                           type="text"
                           value={violationProofUrl}
                           onChange={(e) => setViolationProofUrl(e.target.value)}
-                          className="w-full pl-3 pr-8 py-2 text-xs font-black bg-bg-secondary border border-border-primary rounded-xl focus:outline-none focus:border-brand-cobalt"
+                          className="w-full pl-3 pr-8 py-2 text-xs font-extrabold bg-bg-secondary border border-border-primary rounded-xl focus:outline-none focus:border-brand-cobalt"
                           placeholder="https://example.com/proof"
                         />
                         <ExternalLink className="w-3.5 h-3.5 text-text-muted absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1435,7 +1435,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
 
                     {/* File list */}
                     <div className="space-y-2">
-                      <p className="text-[10px] font-black text-text-muted uppercase tracking-wider block">Danh sách bằng chứng đã upload</p>
+                      <p className="text-[10px] font-extrabold text-text-muted uppercase tracking-wider block">Danh sách bằng chứng đã upload</p>
                       
                       <div className="space-y-2">
                         {reportFiles.map((f) => (
@@ -1446,7 +1446,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                             <div className="flex items-center gap-2 truncate">
                               <ImageIcon className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
                               <div className="truncate">
-                                <p className="text-xs font-black text-text-primary truncate">{f.name}</p>
+                                <p className="text-xs font-extrabold text-text-primary truncate">{f.name}</p>
                                 <span className="text-[9px] text-text-muted font-mono">{f.size}</span>
                               </div>
                             </div>
@@ -1471,14 +1471,14 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                     
                     {/* Violation type dropdown */}
                     <div className="space-y-1.5">
-                      <label className="text-[10px] font-black text-text-primary uppercase block tracking-wider">
+                      <label className="text-[10px] font-extrabold text-text-primary uppercase block tracking-wider">
                         Loại vi phạm
                       </label>
                       <div className="relative">
                         <select 
                           value={violationType}
                           onChange={(e) => setViolationType(e.target.value)}
-                          className="w-full pl-3 pr-8 py-2 text-xs font-black bg-bg-secondary border border-border-primary rounded-xl focus:outline-none focus:border-brand-cobalt appearance-none cursor-pointer"
+                          className="w-full pl-3 pr-8 py-2 text-xs font-extrabold bg-bg-secondary border border-border-primary rounded-xl focus:outline-none focus:border-brand-cobalt appearance-none cursor-pointer"
                         >
                           <option value="Sao chép nội dung">Sao chép nội dung</option>
                           <option value="Mạo danh thương hiệu">Mạo danh thương hiệu</option>
@@ -1492,7 +1492,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                     {/* Detailed violation description */}
                     <div className="space-y-1.5">
                       <div className="flex justify-between items-center text-[10px]">
-                        <span className="font-black text-text-muted uppercase tracking-wider">Mô tả chi tiết</span>
+                        <span className="font-extrabold text-text-muted uppercase tracking-wider">Mô tả chi tiết</span>
                         <span className="font-mono text-text-muted">{violationDescription.length}/1000</span>
                       </div>
                       <textarea
@@ -1505,7 +1505,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
 
                     {/* Alert bullet list */}
                     <div className="p-4 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/10 border border-indigo-100 dark:border-indigo-900/30 text-[10px] space-y-2">
-                      <p className="font-black text-indigo-700 dark:text-indigo-400"> Sau khi gửi báo cáo</p>
+                      <p className="font-extrabold text-indigo-700 dark:text-indigo-400"> Sau khi gửi báo cáo</p>
                       <ul className="space-y-1 text-text-muted list-disc list-inside">
                         <li>Báo cáo sẽ được gửi đến admin</li>
                         <li className="font-bold text-red-600 dark:text-red-400">Asset sẽ bị tạm khóa trong quá trình xét duyệt</li>
@@ -1522,14 +1522,14 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
               <div className="px-8 py-5 bg-slate-50 dark:bg-slate-900/20 flex items-center justify-between">
                 <button 
                   onClick={() => showToast("Cancel Action", "Hủy bỏ gửi báo cáo vi phạm", "info")}
-                  className="px-6 py-2.5 rounded-xl text-xs font-black text-text-muted bg-white dark:bg-[#121824] border border-border-primary hover:text-text-primary cursor-pointer transition-colors"
+                  className="px-6 py-2.5 rounded-xl text-xs font-extrabold text-text-muted bg-white dark:bg-[#121824] border border-border-primary hover:text-text-primary cursor-pointer transition-colors"
                 >
                   Hủy bỏ
                 </button>
 
                 <button 
                   onClick={handleReportViolation}
-                  className="px-8 py-2.5 rounded-xl text-xs font-black bg-red-600 hover:opacity-90 text-white cursor-pointer transition-opacity shadow-sm flex items-center gap-1.5"
+                  className="px-8 py-2.5 rounded-xl text-xs font-extrabold bg-red-600 hover:opacity-90 text-white cursor-pointer transition-opacity shadow-sm flex items-center gap-1.5"
                 >
                   <Lock className="w-3.5 h-3.5" />
                   Gửi báo cáo
@@ -1547,14 +1547,14 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
         {/* Web Notifications Center (5 Cols) */}
         <div className="lg:col-span-5 bg-white dark:bg-[#0c1017] rounded-[2.5rem] border border-slate-100 dark:border-slate-800/80 p-6 space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-black text-text-primary tracking-wider uppercase flex items-center gap-2">
+            <h3 className="text-xs font-extrabold text-text-primary tracking-wider uppercase flex items-center gap-2">
               <Shield className="w-4 h-4 text-brand-cobalt" />
               {lang === 'VN' ? "Thông báo trên Website" : "Platform Alert Stream"}
             </h3>
             
             <button 
               onClick={() => setWebNotifications([])}
-              className="text-[9px] font-black text-text-muted hover:text-red-500 cursor-pointer"
+              className="text-[9px] font-extrabold text-text-muted hover:text-red-500 cursor-pointer"
             >
               Clear
             </button>
@@ -1582,7 +1582,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                     }`}
                   >
                     <div className="flex justify-between items-start">
-                      <span className="font-black">{notif.text}</span>
+                      <span className="font-extrabold">{notif.text}</span>
                       <span className="text-[8px] opacity-60 font-mono shrink-0">{notif.time}</span>
                     </div>
                     <p className="opacity-80 text-[9px] leading-relaxed">{notif.subText}</p>
@@ -1621,7 +1621,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
                       <CornerDownRight className="w-3.5 h-3.5" />
                       {log.method}
                     </span>
-                    <span className={`px-1.5 py-0.5 rounded text-[8px] font-black ${log.status === 'success' ? 'bg-emerald-950 text-emerald-400' : 'bg-amber-950 text-amber-400'}`}>
+                    <span className={`px-1.5 py-0.5 rounded text-[8px] font-extrabold ${log.status === 'success' ? 'bg-emerald-950 text-emerald-400' : 'bg-amber-950 text-amber-400'}`}>
                       {log.status.toUpperCase()}
                     </span>
                   </div>
@@ -1652,7 +1652,7 @@ export default function DisputeView({ lang }: { lang: 'VN' | 'EN'; theme: 'light
               {toast.type === 'success' ? <Check className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
             </div>
             <div>
-              <p className="text-xs font-black text-white">{toast.title}</p>
+              <p className="text-xs font-extrabold text-white">{toast.title}</p>
               <p className="text-[10px] text-slate-300 mt-0.5 leading-relaxed">{toast.message}</p>
             </div>
           </motion.div>

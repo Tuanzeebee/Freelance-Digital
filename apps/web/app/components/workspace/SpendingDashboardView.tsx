@@ -182,7 +182,7 @@ export default function SpendingDashboardView({
       {/* ----------------- TOP HEADER ----------------- */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-black font-heading text-slate-900 dark:text-white tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold font-heading text-slate-900 dark:text-white tracking-tight">
             Spending Dashboard
           </h1>
           <p className="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 mt-1">
@@ -258,7 +258,7 @@ export default function SpendingDashboardView({
             </div>
           </div>
           <div className="mt-3">
-            <h3 className="text-2xl font-black text-slate-900 dark:text-white font-mono tracking-tight">
+            <h3 className="text-2xl font-bold text-slate-900 dark:text-white font-mono tracking-tight">
               12.458 ETH
             </h3>
             <p className="text-xs font-bold text-slate-400 dark:text-slate-500 mt-1 font-mono">
@@ -281,7 +281,7 @@ export default function SpendingDashboardView({
             </div>
           </div>
           <div className="mt-3">
-            <h3 className="text-2xl font-black text-slate-900 dark:text-white font-mono tracking-tight">
+            <h3 className="text-2xl font-bold text-slate-900 dark:text-white font-mono tracking-tight">
               3.25 ETH
             </h3>
             <p className="text-xs font-bold text-slate-400 dark:text-slate-500 mt-1 font-mono">
@@ -301,7 +301,7 @@ export default function SpendingDashboardView({
             </div>
           </div>
           <div className="mt-3">
-            <h3 className="text-2xl font-black text-slate-900 dark:text-white font-mono tracking-tight">
+            <h3 className="text-2xl font-bold text-slate-900 dark:text-white font-mono tracking-tight">
               8.73 ETH
             </h3>
             <p className="text-xs font-bold text-slate-400 dark:text-slate-500 mt-1 font-mono">
@@ -324,7 +324,7 @@ export default function SpendingDashboardView({
             </div>
           </div>
           <div className="mt-3">
-            <h3 className="text-2xl font-black text-slate-900 dark:text-white font-mono tracking-tight">
+            <h3 className="text-2xl font-bold text-slate-900 dark:text-white font-mono tracking-tight">
               24
             </h3>
             <p className="text-xs font-bold text-slate-400 dark:text-slate-500 mt-1">
@@ -342,7 +342,7 @@ export default function SpendingDashboardView({
         <div className="lg:col-span-2 bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-6 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white">
+              <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-900 dark:text-white">
                 {isVN ? 'Chi tiêu theo thời gian' : 'Spending over time'}
               </h2>
               <p className="text-xs font-semibold text-slate-400 mt-0.5">
@@ -439,7 +439,7 @@ export default function SpendingDashboardView({
                 }}
               >
                 <div className="bg-slate-900 text-white dark:bg-black border border-slate-700 px-3 py-1.5 rounded-xl shadow-xl text-center">
-                  <p className="text-xs font-black font-mono text-purple-400">
+                  <p className="text-xs font-bold font-mono text-purple-400">
                     {timeSeriesData[activeChartPoint].eth} ETH
                   </p>
                   <p className="text-[10px] font-bold text-slate-300">
@@ -456,7 +456,7 @@ export default function SpendingDashboardView({
               <span 
                 key={i} 
                 onClick={() => setActiveChartPoint(i)}
-                className={`cursor-pointer hover:text-purple-600 transition-colors ${activeChartPoint === i ? 'text-purple-600 dark:text-purple-400 font-black' : ''}`}
+                className={`cursor-pointer hover:text-purple-600 transition-colors ${activeChartPoint === i ? 'text-purple-600 dark:text-purple-400 font-extrabold' : ''}`}
               >
                 {d.date}
               </span>
@@ -467,7 +467,7 @@ export default function SpendingDashboardView({
         {/* Right Chart: Phân bố chi tiêu (1/3 width Donut) */}
         <div className="bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-6 shadow-xs flex flex-col justify-between">
           <div>
-            <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white">
+            <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-900 dark:text-white">
               {isVN ? 'Phân bố chi tiêu' : 'Spending breakdown'}
             </h2>
             <p className="text-xs font-semibold text-slate-400 mt-0.5">
@@ -511,7 +511,7 @@ export default function SpendingDashboardView({
 
             {/* Donut Center Label */}
             <div className="absolute text-center pointer-events-none">
-              <p className="text-sm sm:text-base font-black text-slate-900 dark:text-white font-mono leading-none">
+              <p className="text-sm sm:text-base font-bold text-slate-900 dark:text-white font-mono leading-none">
                 12.45 ETH
               </p>
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-1">
@@ -537,7 +537,7 @@ export default function SpendingDashboardView({
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-slate-400 text-[11px] font-mono">{item.eth}</span>
-                  <span className="text-slate-900 dark:text-white font-black font-mono">{item.percent}%</span>
+                  <span className="text-slate-900 dark:text-white font-bold font-mono">{item.percent}%</span>
                 </div>
               </div>
             ))}
@@ -551,7 +551,7 @@ export default function SpendingDashboardView({
       <div className="bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-6 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
           <div>
-            <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white">
+            <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-900 dark:text-white">
               {isVN ? 'Giao dịch gần đây' : 'Recent Transactions'}
             </h2>
             <p className="text-xs font-semibold text-slate-400 mt-0.5">
@@ -563,19 +563,19 @@ export default function SpendingDashboardView({
             <div className="flex bg-slate-100 dark:bg-slate-800/70 p-1 rounded-xl text-xs font-bold text-slate-500">
               <button 
                 onClick={() => setTxFilter('all')}
-                className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${txFilter === 'all' ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-xs font-black' : 'hover:text-slate-800 dark:hover:text-slate-200'}`}
+                className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${txFilter === 'all' ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-xs font-extrabold' : 'hover:text-slate-800 dark:hover:text-slate-200'}`}
               >
                 {isVN ? 'Tất cả' : 'All'}
               </button>
               <button 
                 onClick={() => setTxFilter('buy_asset')}
-                className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${txFilter === 'buy_asset' ? 'bg-white dark:bg-slate-900 text-purple-600 shadow-xs font-black' : 'hover:text-slate-800 dark:hover:text-slate-200'}`}
+                className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${txFilter === 'buy_asset' ? 'bg-white dark:bg-slate-900 text-purple-600 shadow-xs font-extrabold' : 'hover:text-slate-800 dark:hover:text-slate-200'}`}
               >
                 {isVN ? 'Mua Asset' : 'Assets'}
               </button>
               <button 
                 onClick={() => setTxFilter('escrow_deposit')}
-                className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${txFilter === 'escrow_deposit' ? 'bg-white dark:bg-slate-900 text-amber-600 shadow-xs font-black' : 'hover:text-slate-800 dark:hover:text-slate-200'}`}
+                className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${txFilter === 'escrow_deposit' ? 'bg-white dark:bg-slate-900 text-amber-600 shadow-xs font-extrabold' : 'hover:text-slate-800 dark:hover:text-slate-200'}`}
               >
                 {isVN ? 'Ký quỹ Escrow' : 'Escrow'}
               </button>
@@ -594,7 +594,7 @@ export default function SpendingDashboardView({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-100 dark:border-slate-800 text-[11px] font-black uppercase tracking-wider text-slate-400">
+              <tr className="border-b border-slate-100 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
                 <th className="py-3 px-4">{isVN ? 'Loại' : 'Type'}</th>
                 <th className="py-3 px-4">{isVN ? 'Mô tả' : 'Description'}</th>
                 <th className="py-3 px-4">{isVN ? 'Thời gian' : 'Date / Time'}</th>
@@ -612,7 +612,7 @@ export default function SpendingDashboardView({
                 >
                   {/* Type */}
                   <td className="py-3.5 px-4 whitespace-nowrap">
-                    <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-black ${tx.typeBadgeColor}`}>
+                    <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-extrabold ${tx.typeBadgeColor}`}>
                       {tx.typeName}
                     </span>
                   </td>
@@ -637,7 +637,7 @@ export default function SpendingDashboardView({
                   {/* Amount */}
                   <td className="py-3.5 px-4 whitespace-nowrap">
                     <div className="flex flex-col">
-                      <span className="font-black text-rose-600 dark:text-rose-400 font-mono">
+                      <span className="font-bold text-rose-600 dark:text-rose-400 font-mono">
                         {tx.amountEth}
                       </span>
                       <span className="text-[10px] text-slate-400 font-mono">
@@ -649,12 +649,12 @@ export default function SpendingDashboardView({
                   {/* Status */}
                   <td className="py-3.5 px-4 whitespace-nowrap">
                     {tx.status === 'completed' ? (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                         {tx.statusText}
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
                         <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
                         {tx.statusText}
                       </span>
@@ -696,7 +696,7 @@ export default function SpendingDashboardView({
                   <CreditCard className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-slate-900 dark:text-white font-heading">
+                  <h3 className="text-base font-extrabold text-slate-900 dark:text-white font-heading">
                     {isVN ? 'Biên lai giao dịch On-Chain' : 'On-Chain Transaction Receipt'}
                   </h3>
                   <p className="text-xs font-mono text-slate-400">{selectedTx.txHash}</p>
@@ -714,7 +714,7 @@ export default function SpendingDashboardView({
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-slate-400">{isVN ? 'Số tiền thanh toán' : 'Paid Amount'}:</span>
-                  <span className="font-black text-rose-600 dark:text-rose-400 font-mono text-sm">{selectedTx.amountEth}</span>
+                  <span className="font-bold text-rose-600 dark:text-rose-400 font-mono text-sm">{selectedTx.amountEth}</span>
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-slate-400">{isVN ? 'Thời gian' : 'Time'}:</span>
@@ -726,7 +726,7 @@ export default function SpendingDashboardView({
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-slate-400">{isVN ? 'Trạng thái' : 'Status'}:</span>
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">
                     VERIFIED & FINALIZED
                   </span>
                 </div>
@@ -735,7 +735,7 @@ export default function SpendingDashboardView({
               <div className="mt-6 flex justify-end">
                 <button
                   onClick={() => setSelectedTx(null)}
-                  className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl transition-all shadow-md shadow-blue-500/10 cursor-pointer"
+                  className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold rounded-xl transition-all shadow-md shadow-blue-500/10 cursor-pointer"
                 >
                   {isVN ? 'Đóng biên lai' : 'Close Receipt'}
                 </button>

@@ -21,7 +21,12 @@ from xgboost import XGBRegressor
 from app.pricing import config
 from app.pricing.src.features.build_features import build_feature_pipeline
 from app.pricing.src.models.baselines import MedianCategoryBaseline, make_linear_log
-from app.pricing.src.models.train import XGB_PARAMS, load_artifacts, load_split, metrics_vnd
+from app.pricing.src.models.train import (
+    XGB_PARAMS,
+    load_artifacts,
+    load_split,
+    metrics_vnd,
+)
 
 MAE_IMPROVEMENT_REQUIRED = 0.10  # §6.D — luật chốt trước, không chỉnh sau khi thấy số
 R2_LEAKAGE_THRESHOLD = 0.95  # §7.5

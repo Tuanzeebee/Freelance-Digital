@@ -213,8 +213,8 @@ func (u *AuthUsecase) Register(ctx context.Context, in RegisterInput) error {
 
 	if existing, err := u.accounts.GetByEmail(ctx, emailAddr); err == nil && existing != nil {
 		// §6.2: identical 202 either way; notify the real owner.
-		if mailErr := u.mail.Send(ctx, emailAddr, "Đăng ký FDASmart",
-			"Ai đó vừa thử đăng ký tài khoản FDASmart bằng email của bạn. Nếu là bạn, hãy đăng nhập hoặc dùng Quên mật khẩu."); mailErr != nil {
+		if mailErr := u.mail.Send(ctx, emailAddr, "Đăng ký Prova",
+			"Ai đó vừa thử đăng ký tài khoản Prova bằng email của bạn. Nếu là bạn, hãy đăng nhập hoặc dùng Quên mật khẩu."); mailErr != nil {
 			log.Printf("auth: register warning mail failed: %v", mailErr)
 		}
 		return nil
@@ -292,7 +292,7 @@ func (u *AuthUsecase) sendOTP(ctx context.Context, acct *entity.Account) error {
 	if err := u.codes.Del(ctx, otpAttemptsKey(acct.ID)); err != nil {
 		return fmt.Errorf("sendOTP: reset attempts: %w", err)
 	}
-	if err := u.mail.Send(ctx, acct.Email, "Mã xác thực FDASmart",
+	if err := u.mail.Send(ctx, acct.Email, "Mã xác thực Prova",
 		"Mã xác thực email của bạn là: "+code+"\nMã hết hạn sau 10 phút."); err != nil {
 		return fmt.Errorf("sendOTP: mail: %w", err)
 	}
@@ -612,7 +612,7 @@ func (u *AuthUsecase) ForgotPassword(ctx context.Context, emailAddr string) erro
 	}
 
 	link := u.appURL + "/reset-password?token=" + raw
-	if err := u.mail.Send(ctx, acct.Email, "Đặt lại mật khẩu FDASmart",
+	if err := u.mail.Send(ctx, acct.Email, "Đặt lại mật khẩu Prova",
 		"Nhấn vào liên kết sau để đặt lại mật khẩu (hết hạn sau 15 phút):\n"+link+
 			"\n\nNếu không phải bạn yêu cầu, hãy bỏ qua email này."); err != nil {
 		return fmt.Errorf("AuthUsecase.ForgotPassword: mail: %w", err)

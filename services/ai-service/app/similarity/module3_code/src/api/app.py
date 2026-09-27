@@ -1,6 +1,6 @@
 """Module 3 API — POST /check, GET /health (spec Phase C, §13).
 
-Integration contract (§13, FDASmart monorepo):
+Integration contract (§13, Prova monorepo):
   - /check returns ONLY: is_suspect + score + matched_source + matched_spans
     + tier (plus request metadata). It NEVER returns `is_violation` —
     violation is decided upstream (on-chain hash+timestamp evidence in

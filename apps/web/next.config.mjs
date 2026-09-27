@@ -1,3 +1,6 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   eslint: {
@@ -5,7 +8,26 @@ const nextConfig = {
     ignoreDuringBuilds: true,
   },
   reactStrictMode: true,
-  output: "standalone"
+  output: "standalone",
+  experimental: {
+    // npm workspaces hoist deps to the repo-root node_modules; trace from there
+    // so .next/standalone includes them (apps/web/Dockerfile relies on this).
+    outputFileTracingRoot: path.join(path.dirname(fileURLToPath(import.meta.url)), "../../"),
+  },
+  // Same-origin API: the browser calls /api/v1/* on the web origin and Next
+  // proxies to the gateway, so no CORS and the httpOnly refresh cookie
+  // (SameSite=Strict, Path=/api/v1/auth) just works.
+  async rewrites() {
+    const gateway = process.env.API_PROXY_URL || "http://localhost:8080";
+    return [{ source: "/api/v1/:path*", destination: `${gateway}/api/v1/:path*` }];
+  },
+  // wagmi connectors pull optional Node/React Native deps we never use
+  // (https://wagmi.sh/react/guides/ssr).
+  webpack: (config) => {
+    config.externals.push("pino-pretty", "lokijs", "encoding");
+    config.resolve.fallback = { ...config.resolve.fallback, "@react-native-async-storage/async-storage": false };
+    return config;
+  },
 };
 
 export default nextConfig;

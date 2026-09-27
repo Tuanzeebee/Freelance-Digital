@@ -107,7 +107,7 @@ max_score) + per-file score, file nghi ngờ kèm matched_source + spans (cap 20
 Ở scale production: cùng contract này map sang RabbitMQ (job) + Redis (status,
 TTL) + notification-service (WebSocket notify) — không đổi HTTP surface.
 
-## Tích hợp FDASmart (§13)
+## Tích hợp Prova (§13)
 
 Module độc lập, không chứa logic blockchain. `ai-service` sẽ mount router hoặc
 gọi nội bộ `/check` ở bước tích hợp sau. Rate limit đặt tại api-gateway.

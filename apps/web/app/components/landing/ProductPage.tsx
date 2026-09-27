@@ -624,7 +624,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
               <span>{lang === 'VN' ? 'HỆ THỐNG GIAO DỊCH BẢO CHỨNG AN TOÀN' : '100% SECURE SMART ESCROW'}</span>
             </div>
             
-            <h1 className="text-3xl sm:text-5xl font-black text-text-primary tracking-tight leading-[1.12]" style={{ fontFamily: 'var(--font-heading)' }}>
+            <h1 className="text-3xl sm:text-5xl font-extrabold text-text-primary tracking-tight leading-[1.12]" style={{ fontFamily: 'var(--font-heading)' }}>
               {lang === 'VN' 
                 ? 'Tìm Kiếm Tài Sản Số &' 
                 : 'Explore Digital Assets &'}
@@ -646,7 +646,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
               <div className="flex items-start gap-4 p-4.5 rounded-2xl bg-bg-card border border-border-primary shadow-sm hover:shadow-md transition-shadow">
                 <TrustShieldGoldSVG className="w-11 h-11 shrink-0" />
                 <div>
-                  <span className="text-text-primary text-xs font-black block uppercase tracking-tight">
+                  <span className="text-text-primary text-xs font-extrabold block uppercase tracking-tight">
                     {lang === 'VN' ? '100% Hợp Đồng Ký Quỹ' : 'Escrow Secured'}
                   </span>
                   <p className="text-[11px] text-text-muted mt-1 leading-relaxed">
@@ -660,7 +660,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
               <div className="flex items-start gap-4 p-4.5 rounded-2xl bg-bg-card border border-border-primary shadow-sm hover:shadow-md transition-shadow">
                 <CopyrightKeySVG className="w-11 h-11 shrink-0" />
                 <div>
-                  <span className="text-text-primary text-xs font-black block uppercase tracking-tight">
+                  <span className="text-text-primary text-xs font-extrabold block uppercase tracking-tight">
                     {lang === 'VN' ? 'NFT Bảo Hộ Bản Quyền' : 'Copyright NFT Transferred'}
                   </span>
                   <p className="text-[11px] text-text-muted mt-1 leading-relaxed">
@@ -674,7 +674,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
               <div className="flex items-start gap-4 p-4.5 rounded-2xl bg-bg-card border border-border-primary shadow-sm hover:shadow-md transition-shadow">
                 <AuditCertifiedSVG className="w-11 h-11 shrink-0" />
                 <div>
-                  <span className="text-text-primary text-xs font-black block uppercase tracking-tight">
+                  <span className="text-text-primary text-xs font-extrabold block uppercase tracking-tight">
                     {lang === 'VN' ? 'Đã Kiểm Toán CertiK' : 'CertiK Audited & Verified'}
                   </span>
                   <p className="text-[11px] text-text-muted mt-1 leading-relaxed">
@@ -721,8 +721,8 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
                     <Grid className="w-6 h-6" />
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase font-black tracking-widest text-[#0052FF] block mb-0.5">DIGITAL ASSET MARKETPLACE</span>
-                    <h3 className="text-base font-black text-text-primary tracking-tight">
+                    <span className="text-[10px] uppercase font-extrabold tracking-widest text-[#0052FF] block mb-0.5">DIGITAL ASSET MARKETPLACE</span>
+                    <h3 className="text-base font-extrabold text-text-primary tracking-tight">
                       {lang === 'VN' ? 'Xem Danh Sách Asset' : 'Browse Digital Assets'}
                     </h3>
                     <span className="text-xs text-text-muted block mt-0.5">
@@ -760,8 +760,8 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
                     <Briefcase className="w-6 h-6" />
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase font-black tracking-widest text-purple-600 block mb-0.5">FREELANCE PROJECTS & TASKS</span>
-                    <h3 className="text-base font-black text-text-primary tracking-tight">
+                    <span className="text-[10px] uppercase font-extrabold tracking-widest text-purple-600 block mb-0.5">FREELANCE PROJECTS & TASKS</span>
+                    <h3 className="text-base font-extrabold text-text-primary tracking-tight">
                       {lang === 'VN' ? 'Danh Sách Việc Làm Freelance' : 'Browse Freelance Jobs'}
                     </h3>
                     <span className="text-xs text-text-muted block mt-0.5">
@@ -819,7 +819,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
                 /* Asset Specific Filters */
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-border-primary/60 select-none">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] text-text-muted font-black uppercase tracking-wider block">{lang === 'VN' ? 'Hạng Mục' : 'Category'}</label>
+                    <label className="text-[10px] text-text-muted font-extrabold uppercase tracking-wider block">{lang === 'VN' ? 'Hạng Mục' : 'Category'}</label>
                     <select
                       value={selectedCategory}
                       onChange={(e) => setSelectedCategory(e.target.value)}
@@ -833,7 +833,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-[10px] text-text-muted font-black uppercase tracking-wider block">{lang === 'VN' ? 'Khoảng Giá' : 'Price range'}</label>
+                    <label className="text-[10px] text-text-muted font-extrabold uppercase tracking-wider block">{lang === 'VN' ? 'Khoảng Giá' : 'Price range'}</label>
                     <select
                       value={selectedPriceRange}
                       onChange={(e) => setSelectedPriceRange(e.target.value)}
@@ -847,7 +847,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-[10px] text-text-muted font-black uppercase tracking-wider block">{lang === 'VN' ? 'Đánh Giá Sao' : 'Rating threshold'}</label>
+                    <label className="text-[10px] text-text-muted font-extrabold uppercase tracking-wider block">{lang === 'VN' ? 'Đánh Giá Sao' : 'Rating threshold'}</label>
                     <select
                       value={selectedRating}
                       onChange={(e) => setSelectedRating(e.target.value)}
@@ -861,7 +861,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
                   </div>
 
                   <div className="space-y-1.5 flex flex-col justify-end">
-                    <div className="text-[9px] text-[#0052FF] font-black uppercase tracking-wide leading-relaxed block pl-1">
+                    <div className="text-[9px] text-[#0052FF] font-extrabold uppercase tracking-wide leading-relaxed block pl-1">
                       {lang === 'VN' ? '✓ NFT PHÊ DUYỆT' : '✓ NFT VERIFIED'}
                     </div>
                     <OnChainEscrowBadgeSVG label={lang === 'VN' ? 'Ký Quỹ On-Chain' : 'On-Chain Escrow'} />
@@ -871,7 +871,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
                 /* Job Marketplace Specific Filters */
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-border-primary/60 select-none">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] text-text-muted font-black uppercase tracking-wider block">{lang === 'VN' ? 'Yêu Cầu Kỹ Năng' : 'Required Skills'}</label>
+                    <label className="text-[10px] text-text-muted font-extrabold uppercase tracking-wider block">{lang === 'VN' ? 'Yêu Cầu Kỹ Năng' : 'Required Skills'}</label>
                     <select
                       value={selectedSkill}
                       onChange={(e) => setSelectedSkill(e.target.value)}
@@ -886,7 +886,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-[10px] text-text-muted font-black uppercase tracking-wider block">{lang === 'VN' ? 'Ngân Sách' : 'Budget range'}</label>
+                    <label className="text-[10px] text-text-muted font-extrabold uppercase tracking-wider block">{lang === 'VN' ? 'Ngân Sách' : 'Budget range'}</label>
                     <select
                       value={selectedBudgetRange}
                       onChange={(e) => setSelectedBudgetRange(e.target.value)}
@@ -900,7 +900,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-[10px] text-text-muted font-black uppercase tracking-wider block">{lang === 'VN' ? 'Loại Đối Tác' : 'Buyer profile'}</label>
+                    <label className="text-[10px] text-text-muted font-extrabold uppercase tracking-wider block">{lang === 'VN' ? 'Loại Đối Tác' : 'Buyer profile'}</label>
                     <select
                       value={selectedBuyerType}
                       onChange={(e) => setSelectedBuyerType(e.target.value)}
@@ -1037,7 +1037,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
 
                             {/* AI Match Score or Recommended icon overlay */}
                             {asset.aiRecommended && (
-                              <div className="absolute top-2.5 right-2.5 bg-purple-650/90 backdrop-blur-md text-white px-2.5 py-1.5 rounded-xl text-[10.5px] font-black flex items-center gap-1.5 shadow-md select-none border border-purple-500/20">
+                              <div className="absolute top-2.5 right-2.5 bg-purple-650/90 backdrop-blur-md text-white px-2.5 py-1.5 rounded-xl text-[10.5px] font-extrabold flex items-center gap-1.5 shadow-md select-none border border-purple-500/20">
                                 <CyberSparkleSVG className="w-3.5 h-3.5 shrink-0" />
                                 <span>{asset.matchScore}% AI Match</span>
                               </div>
@@ -1057,7 +1057,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
 
                           {/* Technical attributes description */}
                           <div className="flex-1 px-1 mb-4">
-                            <h4 className="text-sm font-black text-text-primary tracking-tight leading-tight group-hover:text-brand-cobalt transition-colors duration-200">
+                            <h4 className="text-sm font-extrabold text-text-primary tracking-tight leading-tight group-hover:text-brand-cobalt transition-colors duration-200">
                               {lang === 'VN' ? asset.titleVN : asset.title}
                             </h4>
                             <p className="text-[11.5px] text-text-muted mt-2 leading-relaxed line-clamp-2">
@@ -1076,7 +1076,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
                             </div>
                             
                             <div className="text-right">
-                              <span className="text-[9px] uppercase font-black text-emerald-500 tracking-wider block leading-none">On-Chain Token</span>
+                              <span className="text-[9px] uppercase font-extrabold text-emerald-500 tracking-wider block leading-none">On-Chain Token</span>
                               <span className="text-[10px] font-mono text-text-muted block mt-1">{asset.nftId}</span>
                             </div>
                           </div>
@@ -1156,7 +1156,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
                             
                             {/* Tags layer */}
                             <div className="flex flex-wrap items-center gap-2 select-none">
-                              <span className="bg-purple-600/10 text-purple-600 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg">
+                              <span className="bg-purple-600/10 text-purple-600 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-lg">
                                 {lang === 'VN' ? job.buyerTypeVN : job.buyerType}
                               </span>
                               <span className="bg-emerald-500/8 text-emerald-600 dark:text-emerald-400 border border-emerald-500/15 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-xl flex items-center gap-1.5 shadow-sm">
@@ -1165,7 +1165,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
                                 </svg>
                                 <span>{lang === 'VN' ? 'Đã Ký Quỹ Đảm Bảo' : 'Escrow Collateral Locked'}</span>
                               </span>
-                              <div className="bg-purple-600/95 text-white border border-purple-500/20 text-[10.5px] font-black px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 ml-auto md:ml-0 shadow-md">
+                              <div className="bg-purple-600/95 text-white border border-purple-500/20 text-[10.5px] font-extrabold px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 ml-auto md:ml-0 shadow-md">
                                 <CyberSparkleSVG className="w-3.5 h-3.5 shrink-0" />
                                 <span>{job.aiMatchScore}% AI Match</span>
                               </div>
@@ -1173,7 +1173,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
 
                             {/* Title & Client details */}
                             <div>
-                              <h4 className="text-base font-black text-text-primary tracking-tight leading-snug group-hover:text-purple-600 transition-colors duration-200">
+                              <h4 className="text-base font-extrabold text-text-primary tracking-tight leading-snug group-hover:text-purple-600 transition-colors duration-200">
                                 {lang === 'VN' ? job.titleVN : job.title}
                               </h4>
                               <div className="flex items-center gap-3 text-[11.5px] text-text-muted mt-1 font-semibold">
@@ -1207,7 +1207,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
                             
                             <div className="md:text-center">
                               <span className="text-[10px] text-text-muted font-bold block">{lang === 'VN' ? 'NGÂN SÁCH ĐỀ ĐĂNG' : 'PROJECT BUDGET'}</span>
-                              <span className="text-base font-black text-text-primary mt-1 block">${job.budgetUSD}</span>
+                              <span className="text-base font-extrabold text-text-primary mt-1 block">${job.budgetUSD}</span>
                               <span className="text-[11px] font-mono text-purple-600 font-bold block mt-0.5">({job.budgetCrypto})</span>
                               <span className="text-[10px] text-text-muted block mt-1">
                                 {lang === 'VN' ? `Kỳ hạn: ${job.durationVN}` : `Duration: ${job.duration}`}
@@ -1271,7 +1271,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
               <div className="flex justify-between items-start pb-4 border-b border-border-primary mb-5">
                 <div className="flex items-center gap-2">
                   <LogoSVG className="w-6 h-6 text-brand-cobalt" />
-                  <h3 className="text-base font-black tracking-tight text-text-primary uppercase" style={{ fontFamily: 'var(--font-heading)' }}>
+                  <h3 className="text-base font-extrabold tracking-tight text-text-primary uppercase" style={{ fontFamily: 'var(--font-heading)' }}>
                     {lang === 'VN' ? 'Ký Quỹ Smart Contract' : 'Escrow Contract Order'}
                   </h3>
                 </div>
@@ -1290,7 +1290,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
                 <div className="flex items-start gap-4">
                   <img src={selectedEscrowProduct.image} alt={selectedEscrowProduct.title} className="w-14 h-14 rounded-xl object-cover shrink-0" referrerPolicy="no-referrer" />
                   <div>
-                    <span className="text-[9px] uppercase font-black tracking-widest text-[#0052FF] block leading-none">{selectedEscrowProduct.categoryVN}</span>
+                    <span className="text-[9px] uppercase font-extrabold tracking-widest text-[#0052FF] block leading-none">{selectedEscrowProduct.categoryVN}</span>
                     <h4 className="text-xs font-bold text-text-primary mt-1.5 leading-snug">
                       {lang === 'VN' ? selectedEscrowProduct.titleVN : selectedEscrowProduct.title}
                     </h4>
@@ -1303,7 +1303,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
                 <div className="flex justify-between items-baseline pt-1">
                   <span className="text-xs text-text-muted">{lang === 'VN' ? 'Tổng số tiền ký quỹ' : 'Escrow Total Locked'}</span>
                   <div className="text-right">
-                    <span className="text-sm font-black text-text-primary block">${selectedEscrowProduct.priceUSD}</span>
+                    <span className="text-sm font-extrabold text-text-primary block">${selectedEscrowProduct.priceUSD}</span>
                     <span className="text-[11px] font-mono font-bold text-brand-cobalt block">{selectedEscrowProduct.priceAVAX} AVAX</span>
                   </div>
                 </div>
@@ -1319,7 +1319,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
                     : (paymentStep > 1 ? 'bg-emerald-500/5 border-emerald-500/15 text-emerald-500' : 'bg-bg-primary/50 border-border-primary/40 text-text-muted')
                 }`}>
                   <div className="flex items-center gap-3">
-                    <div className="w-6 h-6 rounded-md bg-current/10 flex items-center justify-center font-mono text-[10px] font-black">1</div>
+                    <div className="w-6 h-6 rounded-md bg-current/10 flex items-center justify-center font-mono text-[10px] font-bold">1</div>
                     <div>
                       <span className="text-xs font-bold block leading-none">{lang === 'VN' ? 'Thiết lập Ký Quỹ Đa ký' : 'Init Escrow Agreement'}</span>
                       <span className="text-[9.5px] opacity-75 mt-1 block">{lang === 'VN' ? 'Khởi tạo ví rào trên chuỗi Avalanche' : 'Bind secure multisig terms'}</span>
@@ -1335,7 +1335,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
                     : (paymentStep > 2 ? 'bg-emerald-500/5 border-emerald-500/15 text-emerald-500' : 'bg-bg-primary/50 border-border-primary/40 text-text-muted')
                 }`}>
                   <div className="flex items-center gap-3">
-                    <div className="w-6 h-6 rounded-md bg-current/10 flex items-center justify-center font-mono text-[10px] font-black">2</div>
+                    <div className="w-6 h-6 rounded-md bg-current/10 flex items-center justify-center font-mono text-[10px] font-bold">2</div>
                     <div>
                       <span className="text-xs font-bold block leading-none">{lang === 'VN' ? 'Khóa Đặt cọc quỹ (AVAX)' : 'Lock Collateral (Gas Included)'}</span>
                       <span className="text-[9.5px] opacity-75 mt-1 block">{lang === 'VN' ? 'Ví Web3 chuyển lệnh khóa tài sản bảo đảm' : 'Transfer tokens securely into multi-sig lock'}</span>
@@ -1351,7 +1351,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
                     : (paymentStep > 3 ? 'bg-emerald-500/5 border-emerald-500/15 text-emerald-500' : 'bg-bg-primary/50 border-border-primary/40 text-text-muted')
                 }`}>
                   <div className="flex items-center gap-3">
-                    <div className="w-6 h-6 rounded-md bg-current/10 flex items-center justify-center font-mono text-[10px] font-black">3</div>
+                    <div className="w-6 h-6 rounded-md bg-current/10 flex items-center justify-center font-mono text-[10px] font-bold">3</div>
                     <div>
                       <span className="text-xs font-bold block leading-none">{lang === 'VN' ? 'Tạo Token Fingerprint ERC-721' : 'Tokenizer Content Fingerprint'}</span>
                       <span className="text-[9.5px] opacity-75 mt-1 block">{lang === 'VN' ? 'Mint và liên kết IPFS Asset vào tài sản' : 'Bind digital copyright NFT index for transfer'}</span>
@@ -1367,7 +1367,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
                     : 'bg-bg-primary/50 border-border-primary/40 text-text-muted'
                 }`}>
                   <div className="flex items-center gap-3">
-                    <div className="w-6 h-6 rounded-md bg-current/10 flex items-center justify-center font-mono text-[10px] font-black">4</div>
+                    <div className="w-6 h-6 rounded-md bg-current/10 flex items-center justify-center font-mono text-[10px] font-bold">4</div>
                     <div>
                       <span className="text-xs font-bold block leading-none">{lang === 'VN' ? 'Thanh toán Hoàn Tất • Có thể Tải Về' : 'Escrow Secured Successfully • Instant Access'}</span>
                       <span className="text-[9.5px] opacity-75 mt-1 block">{lang === 'VN' ? 'Đã cấp chứng chỉ quyền sở hữu vĩnh viễn' : 'IPFS download link unlocked on-chain'}</span>
@@ -1452,7 +1452,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
               <div className="flex justify-between items-start pb-4 border-b border-border-primary mb-5">
                 <div className="flex items-center gap-2">
                   <CyberSparkleSVG className="w-5 h-5 animate-pulse" />
-                  <h3 className="text-base font-black tracking-tight text-text-primary uppercase" style={{ fontFamily: 'var(--font-heading)' }}>
+                  <h3 className="text-base font-extrabold tracking-tight text-text-primary uppercase" style={{ fontFamily: 'var(--font-heading)' }}>
                     {lang === 'VN' ? 'ĐĂNG KÝ NHẬN VIỆC LÀM / DỰ ÁN (AI MATCHED)' : 'Submit Freelancer Pitch'}
                   </h3>
                 </div>
@@ -1468,7 +1468,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
 
               {/* Job summary info */}
               <div className="bg-bg-secondary rounded-2xl p-4 mb-4 border border-border-primary select-none text-left">
-                <span className="text-[10px] font-black uppercase text-purple-600 block leading-none">{selectedEscrowJob.buyerName}</span>
+                <span className="text-[10px] font-extrabold uppercase text-purple-600 block leading-none">{selectedEscrowJob.buyerName}</span>
                 <h4 className="text-xs font-bold text-text-primary mt-1.5 leading-snug">
                   {lang === 'VN' ? selectedEscrowJob.titleVN : selectedEscrowJob.title}
                 </h4>
@@ -1481,7 +1481,7 @@ export default function ProductPage({ lang, onBack }: ProductPageProps) {
 
               {/* Submit cover letter text component */}
               <div className="space-y-2 mb-5">
-                <label className="text-[10px] text-text-muted uppercase font-black tracking-widest block text-left">
+                <label className="text-[10px] text-text-muted uppercase font-extrabold tracking-widest block text-left">
                   {lang === 'VN' ? 'Đề xuất giá & Thư ứng lý thuyết' : 'Your Freelance Pitch & Delivery Plan'}
                 </label>
                 <textarea

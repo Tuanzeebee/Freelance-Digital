@@ -183,12 +183,12 @@ export default function AIMatchingView({ lang }: AIMatchingViewProps) {
           {/* Left Input Section - 7 Columns */}
           <div className="lg:col-span-5 flex flex-col justify-between gap-6">
             <div className="flex flex-col gap-4">
-              <span className="text-[10.5px] font-black text-brand-cobalt uppercase tracking-widest flex items-center gap-1.5">
+              <span className="text-[10.5px] font-extrabold text-brand-cobalt uppercase tracking-widest flex items-center gap-1.5">
                 <Brain className="w-4 h-4" />
                 {t.aiMatching}
               </span>
               
-              <h2 className="text-3xl sm:text-4xl font-black text-text-primary leading-tight font-heading tracking-tight">
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-text-primary leading-tight font-heading tracking-tight">
                 {t.title}
               </h2>
               
@@ -259,7 +259,7 @@ export default function AIMatchingView({ lang }: AIMatchingViewProps) {
             <button
               onClick={handleAIMatch}
               disabled={isAnalyzing}
-              className="w-full py-4 rounded-2xl bg-brand-cobalt hover:bg-[#0042D0] text-white text-xs font-black tracking-wider transition-all duration-200 active:scale-95 shadow-lg shadow-brand-cobalt/15 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full py-4 rounded-2xl bg-brand-cobalt hover:bg-[#0042D0] text-white text-xs font-extrabold tracking-wider transition-all duration-200 active:scale-95 shadow-lg shadow-brand-cobalt/15 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <Sparkles className="w-4.5 h-4.5" />
               <span>{t.findFreelancerBtn}</span>
@@ -269,7 +269,7 @@ export default function AIMatchingView({ lang }: AIMatchingViewProps) {
           {/* Right Freelancers recommendation List - 5 Columns */}
           <div className="lg:col-span-7 flex flex-col gap-4">
             <div className="flex items-center justify-between px-2">
-              <h3 className="text-sm font-black text-text-primary uppercase tracking-wider">
+              <h3 className="text-sm font-extrabold text-text-primary uppercase tracking-wider">
                 {t.topFreelancer}
               </h3>
               <button className="text-xs font-bold text-brand-cobalt hover:underline cursor-pointer">
@@ -301,7 +301,7 @@ export default function AIMatchingView({ lang }: AIMatchingViewProps) {
 
                     <div className="flex flex-col gap-1.5">
                       <div className="flex items-center justify-center sm:justify-start gap-1.5">
-                        <h4 className="text-sm font-black text-text-primary font-heading tracking-tight">
+                        <h4 className="text-sm font-extrabold text-text-primary font-heading tracking-tight">
                           {f.name}
                         </h4>
                         <CheckCircle2 className="w-4 h-4 text-blue-500 fill-blue-500/10" />
@@ -361,7 +361,7 @@ export default function AIMatchingView({ lang }: AIMatchingViewProps) {
               <Brain className="w-5 h-5 text-brand-cobalt" />
             </div>
             <div>
-              <h4 className="text-sm font-black text-text-primary tracking-tight font-heading">
+              <h4 className="text-sm font-extrabold text-text-primary tracking-tight font-heading">
                 {t.benefit1Title}
               </h4>
               <p className="text-xs text-text-muted mt-2 leading-relaxed font-semibold">
@@ -375,7 +375,7 @@ export default function AIMatchingView({ lang }: AIMatchingViewProps) {
               <Check className="w-5 h-5 text-blue-500" />
             </div>
             <div>
-              <h4 className="text-sm font-black text-text-primary tracking-tight font-heading">
+              <h4 className="text-sm font-extrabold text-text-primary tracking-tight font-heading">
                 {t.benefit2Title}
               </h4>
               <p className="text-xs text-text-muted mt-2 leading-relaxed font-semibold">
@@ -389,7 +389,7 @@ export default function AIMatchingView({ lang }: AIMatchingViewProps) {
               <Clock className="w-5 h-5 text-emerald-500" />
             </div>
             <div>
-              <h4 className="text-sm font-black text-text-primary tracking-tight font-heading">
+              <h4 className="text-sm font-extrabold text-text-primary tracking-tight font-heading">
                 {t.benefit3Title}
               </h4>
               <p className="text-xs text-text-muted mt-2 leading-relaxed font-semibold">

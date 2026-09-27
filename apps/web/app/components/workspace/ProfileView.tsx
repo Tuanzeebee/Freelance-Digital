@@ -427,7 +427,7 @@ export default function ProfileView({
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
-            className="fixed top-20 right-6 z-50 bg-emerald-600 text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-xs font-black"
+            className="fixed top-20 right-6 z-50 bg-emerald-600 text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-xs font-extrabold"
           >
             <CheckCircle2 className="w-4 h-4" />
             <span>{t.saveSuccess}</span>
@@ -440,7 +440,7 @@ export default function ProfileView({
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
-            className="fixed top-20 right-6 z-50 bg-brand-cobalt text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-xs font-black"
+            className="fixed top-20 right-6 z-50 bg-brand-cobalt text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-xs font-extrabold"
           >
             <CheckCircle2 className="w-4 h-4 text-emerald-300" />
             <span>{lang === 'VN' ? `Đã gửi lời mời hợp tác thành công tới ${profile.name}!` : `Collaboration invite sent to ${profile.name}!`}</span>
@@ -464,7 +464,7 @@ export default function ProfileView({
                 </button>
               )}
 
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-black">
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-extrabold">
                 <Sparkles className="w-4 h-4 text-emerald-500 animate-pulse" />
                 <span>{profile.matchScore}% {lang === 'VN' ? 'Phù hợp với yêu cầu dự án' : 'AI Match Score'}</span>
               </div>
@@ -486,7 +486,7 @@ export default function ProfileView({
 
               <button
                 onClick={() => setInviteModalOpen(true)}
-                className="px-5 py-2.5 rounded-xl bg-brand-cobalt hover:bg-brand-cobalt/90 text-white text-xs font-black shadow-md shadow-brand-cobalt/20 flex items-center gap-2 transition-all active:scale-95 cursor-pointer"
+                className="px-5 py-2.5 rounded-xl bg-brand-cobalt hover:bg-brand-cobalt/90 text-white text-xs font-extrabold shadow-md shadow-brand-cobalt/20 flex items-center gap-2 transition-all active:scale-95 cursor-pointer"
               >
                 <Send className="w-4 h-4" />
                 <span>{lang === 'VN' ? 'Mời hợp tác ngay' : 'Invite to Project'}</span>
@@ -514,7 +514,7 @@ export default function ProfileView({
                   />
                 </div>
                 <div 
-                  className="absolute -bottom-1 -right-1 px-2 py-0.5 bg-emerald-500 border-2 border-bg-card rounded-full text-[9px] font-black text-white shadow-sm flex items-center gap-1"
+                  className="absolute -bottom-1 -right-1 px-2 py-0.5 bg-emerald-500 border-2 border-bg-card rounded-full text-[9px] font-extrabold text-white shadow-sm flex items-center gap-1"
                   title="Online & Verified on Avalanche"
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
@@ -525,17 +525,17 @@ export default function ProfileView({
               {/* Text Info */}
               <div className="flex flex-col gap-2 flex-1 min-w-0">
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
-                  <h1 className="text-2xl sm:text-3xl font-black text-text-primary tracking-tight font-heading flex items-center gap-2">
+                  <h1 className="text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight font-heading flex items-center gap-2">
                     <span>{profile.name}</span>
                     <CheckCircle2 className="w-5.5 h-5.5 text-blue-500 fill-blue-500/10 shrink-0" />
                   </h1>
 
-                  <span className="px-3 py-1 rounded-full bg-brand-cobalt/10 text-brand-cobalt text-[11px] font-black border border-brand-cobalt/20">
+                  <span className="px-3 py-1 rounded-full bg-brand-cobalt/10 text-brand-cobalt text-[11px] font-extrabold border border-brand-cobalt/20">
                     {t.reputationLevel}
                   </span>
 
                   {isClientViewing && (
-                    <span className="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[11px] font-black border border-emerald-500/20 font-mono">
+                    <span className="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold border border-emerald-500/20 font-mono">
                       {profile.hourlyRate} USDC/h
                     </span>
                   )}
@@ -595,7 +595,7 @@ export default function ProfileView({
               {isClientViewing ? (
                 <button
                   onClick={() => setInviteModalOpen(true)}
-                  className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-brand-cobalt hover:bg-brand-cobalt/90 text-white font-black text-xs shadow-lg shadow-brand-cobalt/25 cursor-pointer transition-all active:scale-95"
+                  className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-brand-cobalt hover:bg-brand-cobalt/90 text-white font-extrabold text-xs shadow-lg shadow-brand-cobalt/25 cursor-pointer transition-all active:scale-95"
                 >
                   <Send className="w-4 h-4" />
                   <span>{lang === 'VN' ? 'Mời vào dự án' : 'Hire / Invite'}</span>
@@ -645,7 +645,7 @@ export default function ProfileView({
           {/* Tab 1: Overview */}
           <button
             onClick={() => setActiveTab('overview')}
-            className={`flex-1 min-w-[120px] py-2.5 px-3.5 rounded-xl text-xs font-black tracking-tight flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+            className={`flex-1 min-w-[120px] py-2.5 px-3.5 rounded-xl text-xs font-extrabold tracking-tight flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
               activeTab === 'overview'
                 ? 'bg-brand-cobalt text-white shadow-md shadow-brand-cobalt/15'
                 : 'text-text-muted hover:text-text-primary hover:bg-bg-secondary'
@@ -658,7 +658,7 @@ export default function ProfileView({
           {/* Tab 2: Portfolio On-Chain (Highlight for User!) */}
           <button
             onClick={() => setActiveTab('portfolio')}
-            className={`flex-1 min-w-[130px] py-2.5 px-3.5 rounded-xl text-xs font-black tracking-tight flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+            className={`flex-1 min-w-[130px] py-2.5 px-3.5 rounded-xl text-xs font-extrabold tracking-tight flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
               activeTab === 'portfolio'
                 ? 'bg-brand-cobalt text-white shadow-md shadow-brand-cobalt/15'
                 : 'text-text-muted hover:text-text-primary hover:bg-bg-secondary'
@@ -675,7 +675,7 @@ export default function ProfileView({
           {!isClientViewing && (
             <button
               onClick={() => setActiveTab('edit')}
-              className={`flex-1 min-w-[120px] py-2.5 px-3.5 rounded-xl text-xs font-black tracking-tight flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              className={`flex-1 min-w-[120px] py-2.5 px-3.5 rounded-xl text-xs font-extrabold tracking-tight flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                 activeTab === 'edit'
                   ? 'bg-brand-cobalt text-white shadow-md shadow-brand-cobalt/15'
                   : 'text-text-muted hover:text-text-primary hover:bg-bg-secondary'
@@ -689,7 +689,7 @@ export default function ProfileView({
           {/* Tab 4: Wallets */}
           <button
             onClick={() => setActiveTab('wallets')}
-            className={`flex-1 min-w-[120px] py-2.5 px-3.5 rounded-xl text-xs font-black tracking-tight flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+            className={`flex-1 min-w-[120px] py-2.5 px-3.5 rounded-xl text-xs font-extrabold tracking-tight flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
               activeTab === 'wallets'
                 ? 'bg-brand-cobalt text-white shadow-md shadow-brand-cobalt/15'
                 : 'text-text-muted hover:text-text-primary hover:bg-bg-secondary'
@@ -702,7 +702,7 @@ export default function ProfileView({
           {/* Tab 5: Skills */}
           <button
             onClick={() => setActiveTab('skills')}
-            className={`flex-1 min-w-[120px] py-2.5 px-3.5 rounded-xl text-xs font-black tracking-tight flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+            className={`flex-1 min-w-[120px] py-2.5 px-3.5 rounded-xl text-xs font-extrabold tracking-tight flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
               activeTab === 'skills'
                 ? 'bg-brand-cobalt text-white shadow-md shadow-brand-cobalt/15'
                 : 'text-text-muted hover:text-text-primary hover:bg-bg-secondary'
@@ -715,7 +715,7 @@ export default function ProfileView({
           {/* Tab 6: Security */}
           <button
             onClick={() => setActiveTab('security')}
-            className={`flex-1 min-w-[120px] py-2.5 px-3.5 rounded-xl text-xs font-black tracking-tight flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+            className={`flex-1 min-w-[120px] py-2.5 px-3.5 rounded-xl text-xs font-extrabold tracking-tight flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
               activeTab === 'security'
                 ? 'bg-brand-cobalt text-white shadow-md shadow-brand-cobalt/15'
                 : 'text-text-muted hover:text-text-primary hover:bg-bg-secondary'
@@ -728,7 +728,7 @@ export default function ProfileView({
           {/* Tab 7: KYC */}
           <button
             onClick={() => setActiveTab('kyc')}
-            className={`flex-1 min-w-[120px] py-2.5 px-3.5 rounded-xl text-xs font-black tracking-tight flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+            className={`flex-1 min-w-[120px] py-2.5 px-3.5 rounded-xl text-xs font-extrabold tracking-tight flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
               activeTab === 'kyc'
                 ? 'bg-brand-cobalt text-white shadow-md shadow-brand-cobalt/15'
                 : 'text-text-muted hover:text-text-primary hover:bg-bg-secondary'
@@ -764,7 +764,7 @@ export default function ProfileView({
                   </div>
                 </div>
                 <div className="flex-1 min-w-0 text-left">
-                  <div className="text-xs font-black text-text-primary flex items-center gap-1.5">
+                  <div className="text-xs font-extrabold text-text-primary flex items-center gap-1.5">
                     <span>{lang === 'VN' ? "4 Ví Web3" : "4 Web3 Wallets"}</span>
                     <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                   </div>
@@ -784,7 +784,7 @@ export default function ProfileView({
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div className="flex-1 min-w-0 text-left">
-                  <div className="text-xs font-black text-text-primary flex items-center gap-1.5">
+                  <div className="text-xs font-extrabold text-text-primary flex items-center gap-1.5">
                     <span>{t.twoFactorBadge}</span>
                     <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                   </div>
@@ -804,7 +804,7 @@ export default function ProfileView({
                   <UserCheck className="w-5 h-5" />
                 </div>
                 <div className="flex-1 min-w-0 text-left">
-                  <div className="text-xs font-black text-text-primary flex items-center gap-1.5">
+                  <div className="text-xs font-extrabold text-text-primary flex items-center gap-1.5">
                     <span>{t.verifiedBadge}</span>
                     <CheckCircle2 className="w-3.5 h-3.5 text-blue-500" />
                   </div>
@@ -824,7 +824,7 @@ export default function ProfileView({
                   <Tags className="w-5 h-5" />
                 </div>
                 <div className="flex-1 min-w-0 text-left">
-                  <div className="text-xs font-black text-text-primary flex items-center gap-1.5">
+                  <div className="text-xs font-extrabold text-text-primary flex items-center gap-1.5">
                     <span>{skills.length} Skill Tags</span>
                   </div>
                   <p className="text-[11px] text-text-muted truncate">Verified Work Categories</p>
@@ -847,7 +847,7 @@ export default function ProfileView({
                   </span>
                   <div className="w-2.5 h-2.5 rounded-full bg-gradient-to-br from-amber-500/10 to-amber-600/5 text-amber-500" />
                 </div>
-                <div className="text-2xl sm:text-3xl font-black text-text-primary tracking-tight font-heading font-mono">
+                <div className="text-2xl sm:text-3xl font-bold text-text-primary tracking-tight font-heading font-mono">
                   {profile.rating} ★
                 </div>
               </div>
@@ -859,7 +859,7 @@ export default function ProfileView({
                   </span>
                   <div className="w-2.5 h-2.5 rounded-full bg-gradient-to-br from-blue-500/10 to-blue-600/5 text-blue-500" />
                 </div>
-                <div className="text-2xl sm:text-3xl font-black text-text-primary tracking-tight font-heading font-mono">
+                <div className="text-2xl sm:text-3xl font-bold text-text-primary tracking-tight font-heading font-mono">
                   {profile.completedProjects}
                 </div>
               </div>
@@ -871,7 +871,7 @@ export default function ProfileView({
                   </span>
                   <div className="w-2.5 h-2.5 rounded-full bg-gradient-to-br from-purple-500/10 to-purple-600/5 text-purple-500" />
                 </div>
-                <div className="text-2xl sm:text-3xl font-black text-text-primary tracking-tight font-heading font-mono">
+                <div className="text-2xl sm:text-3xl font-bold text-text-primary tracking-tight font-heading font-mono">
                   {profile.earnedAvax}
                 </div>
               </div>
@@ -883,7 +883,7 @@ export default function ProfileView({
                   </span>
                   <div className="w-2.5 h-2.5 rounded-full bg-gradient-to-br from-emerald-500/10 to-emerald-600/5 text-emerald-500" />
                 </div>
-                <div className="text-2xl sm:text-3xl font-black text-text-primary tracking-tight font-heading font-mono">
+                <div className="text-2xl sm:text-3xl font-bold text-text-primary tracking-tight font-heading font-mono">
                   {profile.nftsOwned}
                 </div>
               </div>
@@ -892,7 +892,7 @@ export default function ProfileView({
             {/* Featured Skills Grid */}
             <section className="bg-bg-card border border-border-primary rounded-3xl p-6 shadow-[0_12px_24px_rgba(0,0,0,0.01)] text-left">
               <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                <h2 className="text-sm font-black text-text-primary uppercase tracking-wider flex items-center gap-2">
+                <h2 className="text-sm font-extrabold text-text-primary uppercase tracking-wider flex items-center gap-2">
                   <Sparkles className="w-4.5 h-4.5 text-brand-cobalt" />
                   <span>{t.featuredSkills}</span>
                 </h2>
@@ -936,7 +936,7 @@ export default function ProfileView({
               <div className="bg-bg-card border border-border-primary rounded-3xl p-6 shadow-[0_12px_24px_rgba(0,0,0,0.01)] flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-sm font-black text-text-primary uppercase tracking-wider flex items-center gap-2">
+                    <h3 className="text-sm font-extrabold text-text-primary uppercase tracking-wider flex items-center gap-2">
                       <Award className="w-4 h-4 text-brand-cobalt" />
                       <span>{t.portfolioOnChain}</span>
                     </h3>
@@ -948,7 +948,7 @@ export default function ProfileView({
                   <div className="my-4">
                     <div className="text-xs font-bold text-text-muted mb-1">{t.reputationScore}</div>
                     <div className="flex items-baseline gap-2">
-                      <span className="text-4xl font-black text-brand-cobalt tracking-tighter font-mono">{profile.reputationScore}</span>
+                      <span className="text-4xl font-bold text-brand-cobalt tracking-tighter font-mono">{profile.reputationScore}</span>
                       <span className="text-base font-bold text-text-muted">/100</span>
                     </div>
                   </div>
@@ -992,7 +992,7 @@ export default function ProfileView({
               <div className="bg-bg-card border border-border-primary rounded-3xl p-6 shadow-[0_12px_24px_rgba(0,0,0,0.01)] flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-sm font-black text-text-primary uppercase tracking-wider">
+                    <h3 className="text-sm font-extrabold text-text-primary uppercase tracking-wider">
                       {t.recentActivities}
                     </h3>
                     <Clock className="w-4 h-4 text-text-muted" />
@@ -1072,10 +1072,10 @@ export default function ProfileView({
             <div className="bg-bg-card border border-border-primary rounded-3xl p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6">
               <div>
                 <div className="flex items-center gap-2.5">
-                  <h2 className="text-xl sm:text-2xl font-black text-text-primary tracking-tight font-heading">
+                  <h2 className="text-xl sm:text-2xl font-extrabold text-text-primary tracking-tight font-heading">
                     {lang === 'VN' ? 'Portfolio on-chain & Chứng nhận NFT' : 'On-Chain Portfolio & NFT Certifications'}
                   </h2>
-                  <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-black border border-emerald-500/20">
+                  <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-extrabold border border-emerald-500/20">
                     {portfolioProjectsList.length} {lang === 'VN' ? 'Dự án' : 'Projects'}
                   </span>
                 </div>
@@ -1089,7 +1089,7 @@ export default function ProfileView({
               {isClientViewing && (
                 <button
                   onClick={() => setInviteModalOpen(true)}
-                  className="px-6 py-3 rounded-2xl bg-brand-cobalt hover:bg-brand-cobalt/90 text-white text-xs font-black shadow-md shadow-brand-cobalt/20 flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer shrink-0"
+                  className="px-6 py-3 rounded-2xl bg-brand-cobalt hover:bg-brand-cobalt/90 text-white text-xs font-extrabold shadow-md shadow-brand-cobalt/20 flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer shrink-0"
                 >
                   <Send className="w-4 h-4" />
                   <span>{lang === 'VN' ? 'Mời hợp tác với chuyên gia này' : 'Hire / Invite Specialist'}</span>
@@ -1102,7 +1102,7 @@ export default function ProfileView({
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
                 <button
                   onClick={() => setPortfolioCategoryTab('all')}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-black tracking-tight whitespace-nowrap cursor-pointer transition-all ${
+                  className={`px-3.5 py-2 rounded-xl text-xs font-extrabold tracking-tight whitespace-nowrap cursor-pointer transition-all ${
                     portfolioCategoryTab === 'all'
                       ? 'bg-brand-cobalt text-white shadow-sm shadow-brand-cobalt/10'
                       : 'text-text-muted hover:text-text-primary hover:bg-bg-secondary'
@@ -1112,7 +1112,7 @@ export default function ProfileView({
                 </button>
                 <button
                   onClick={() => setPortfolioCategoryTab('completed')}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-black tracking-tight whitespace-nowrap cursor-pointer transition-all ${
+                  className={`px-3.5 py-2 rounded-xl text-xs font-extrabold tracking-tight whitespace-nowrap cursor-pointer transition-all ${
                     portfolioCategoryTab === 'completed'
                       ? 'bg-brand-cobalt text-white shadow-sm shadow-brand-cobalt/10'
                       : 'text-text-muted hover:text-text-primary hover:bg-bg-secondary'
@@ -1122,7 +1122,7 @@ export default function ProfileView({
                 </button>
                 <button
                   onClick={() => setPortfolioCategoryTab('nfts')}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-black tracking-tight whitespace-nowrap cursor-pointer transition-all ${
+                  className={`px-3.5 py-2 rounded-xl text-xs font-extrabold tracking-tight whitespace-nowrap cursor-pointer transition-all ${
                     portfolioCategoryTab === 'nfts'
                       ? 'bg-brand-cobalt text-white shadow-sm shadow-brand-cobalt/10'
                       : 'text-text-muted hover:text-text-primary hover:bg-bg-secondary'
@@ -1137,7 +1137,7 @@ export default function ProfileView({
                   <select
                     value={portfolioSortBy}
                     onChange={(e) => setPortfolioSortBy(e.target.value as 'newest' | 'value')}
-                    className="appearance-none pl-3.5 pr-8 py-2 rounded-xl border border-border-primary bg-bg-card text-xs font-black text-text-primary outline-none cursor-pointer focus:border-brand-cobalt/35"
+                    className="appearance-none pl-3.5 pr-8 py-2 rounded-xl border border-border-primary bg-bg-card text-xs font-extrabold text-text-primary outline-none cursor-pointer focus:border-brand-cobalt/35"
                   >
                     <option value="newest">{lang === 'VN' ? 'Mới nhất' : 'Newest'}</option>
                     <option value="value">{lang === 'VN' ? 'Giá trị cao nhất' : 'Highest Value'}</option>
@@ -1164,7 +1164,7 @@ export default function ProfileView({
 
                     <div className="min-w-0 text-left">
                       <div className="flex items-center gap-2">
-                        <h3 className="text-sm sm:text-base font-black text-text-primary group-hover:text-brand-cobalt transition-colors">
+                        <h3 className="text-sm sm:text-base font-extrabold text-text-primary group-hover:text-brand-cobalt transition-colors">
                           {p.title}
                         </h3>
                       </div>
@@ -1196,7 +1196,7 @@ export default function ProfileView({
                   {/* Date & Value Column */}
                   <div className="flex md:flex-col items-center md:items-end justify-between md:justify-center shrink-0 border-t md:border-t-0 md:border-l border-border-primary/60 pt-3 md:pt-0 md:pl-5">
                     <div className="text-left md:text-right">
-                      <span className="text-sm sm:text-base font-black text-text-primary font-mono">{p.value}</span>
+                      <span className="text-sm sm:text-base font-bold text-text-primary font-mono">{p.value}</span>
                       <p className="text-[10px] font-medium text-text-muted mt-0.5 flex items-center md:justify-end gap-1">
                         <Clock className="w-3 h-3 text-text-muted" />
                         <span>{p.date}</span>
@@ -1245,7 +1245,7 @@ export default function ProfileView({
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 mb-6 border-b border-border-primary/60">
               <div>
-                <h2 className="text-lg sm:text-xl font-black text-text-primary font-heading">
+                <h2 className="text-lg sm:text-xl font-extrabold text-text-primary font-heading">
                   {t.editProfileTab}
                 </h2>
                 <p className="text-xs text-text-muted mt-0.5">
@@ -1382,7 +1382,7 @@ export default function ProfileView({
 
               {/* Social & Web3 Links */}
               <div className="pt-4 border-t border-border-primary/60">
-                <h3 className="text-xs font-black uppercase tracking-wider text-text-primary mb-4">
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-text-primary mb-4">
                   {lang === 'VN' ? 'Liên kết mạng xã hội & Ví Web3' : 'Social Profiles & Web3 Wallets'}
                 </h3>
 
@@ -1538,7 +1538,7 @@ export default function ProfileView({
                     {editModalTab === 'kyc' && <UserCheck className="w-5 h-5" />}
                   </div>
                   <div>
-                    <h3 className="text-lg font-black text-text-primary font-heading">
+                    <h3 className="text-lg font-extrabold text-text-primary font-heading">
                       {t.editProfile}
                     </h3>
                     <p className="text-xs text-text-muted">
@@ -1563,7 +1563,7 @@ export default function ProfileView({
                 <button
                   type="button"
                   onClick={() => setEditModalTab('basic')}
-                  className={`flex-1 min-w-[85px] py-2 px-2.5 rounded-xl text-xs font-black tracking-tight flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  className={`flex-1 min-w-[85px] py-2 px-2.5 rounded-xl text-xs font-extrabold tracking-tight flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                     editModalTab === 'basic'
                       ? 'bg-brand-cobalt text-white shadow-sm'
                       : 'text-text-muted hover:text-text-primary hover:bg-bg-card/60'
@@ -1576,7 +1576,7 @@ export default function ProfileView({
                 <button
                   type="button"
                   onClick={() => setEditModalTab('wallets')}
-                  className={`flex-1 min-w-[85px] py-2 px-2.5 rounded-xl text-xs font-black tracking-tight flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  className={`flex-1 min-w-[85px] py-2 px-2.5 rounded-xl text-xs font-extrabold tracking-tight flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                     editModalTab === 'wallets'
                       ? 'bg-brand-cobalt text-white shadow-sm'
                       : 'text-text-muted hover:text-text-primary hover:bg-bg-card/60'
@@ -1589,7 +1589,7 @@ export default function ProfileView({
                 <button
                   type="button"
                   onClick={() => setEditModalTab('skills')}
-                  className={`flex-1 min-w-[85px] py-2 px-2.5 rounded-xl text-xs font-black tracking-tight flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  className={`flex-1 min-w-[85px] py-2 px-2.5 rounded-xl text-xs font-extrabold tracking-tight flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                     editModalTab === 'skills'
                       ? 'bg-brand-cobalt text-white shadow-sm'
                       : 'text-text-muted hover:text-text-primary hover:bg-bg-card/60'
@@ -1602,7 +1602,7 @@ export default function ProfileView({
                 <button
                   type="button"
                   onClick={() => setEditModalTab('security')}
-                  className={`flex-1 min-w-[85px] py-2 px-2.5 rounded-xl text-xs font-black tracking-tight flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  className={`flex-1 min-w-[85px] py-2 px-2.5 rounded-xl text-xs font-extrabold tracking-tight flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                     editModalTab === 'security'
                       ? 'bg-brand-cobalt text-white shadow-sm'
                       : 'text-text-muted hover:text-text-primary hover:bg-bg-card/60'
@@ -1615,7 +1615,7 @@ export default function ProfileView({
                 <button
                   type="button"
                   onClick={() => setEditModalTab('kyc')}
-                  className={`flex-1 min-w-[85px] py-2 px-2.5 rounded-xl text-xs font-black tracking-tight flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  className={`flex-1 min-w-[85px] py-2 px-2.5 rounded-xl text-xs font-extrabold tracking-tight flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                     editModalTab === 'kyc'
                       ? 'bg-brand-cobalt text-white shadow-sm'
                       : 'text-text-muted hover:text-text-primary hover:bg-bg-card/60'
@@ -1781,7 +1781,7 @@ export default function ProfileView({
                   <img src={profile.avatarUrl} alt={profile.name} className="w-full h-full object-cover" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-text-primary">
+                  <h3 className="text-base font-extrabold text-text-primary">
                     {lang === 'VN' ? `Mời hợp tác: ${profile.name}` : `Invite ${profile.name}`}
                   </h3>
                   <p className="text-xs font-semibold text-text-muted">{profile.role}</p>
@@ -1790,7 +1790,7 @@ export default function ProfileView({
 
               <div className="space-y-4">
                 <div>
-                  <label className="block text-xs font-black uppercase tracking-wider text-text-muted mb-1.5">
+                  <label className="block text-xs font-extrabold uppercase tracking-wider text-text-muted mb-1.5">
                     {lang === 'VN' ? "Dự án đề xuất" : "Select Job / Project"}
                   </label>
                   <input
@@ -1802,7 +1802,7 @@ export default function ProfileView({
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-black uppercase tracking-wider text-text-muted mb-1.5">
+                    <label className="block text-xs font-extrabold uppercase tracking-wider text-text-muted mb-1.5">
                       {lang === 'VN' ? "Ngân sách Escrow" : "Escrow Budget"}
                     </label>
                     <input
@@ -1812,7 +1812,7 @@ export default function ProfileView({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-black uppercase tracking-wider text-text-muted mb-1.5">
+                    <label className="block text-xs font-extrabold uppercase tracking-wider text-text-muted mb-1.5">
                       {lang === 'VN' ? "Hạn bàn giao" : "Deadline"}
                     </label>
                     <input
@@ -1824,7 +1824,7 @@ export default function ProfileView({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-black uppercase tracking-wider text-text-muted mb-1.5">
+                  <label className="block text-xs font-extrabold uppercase tracking-wider text-text-muted mb-1.5">
                     {lang === 'VN' ? "Lời nhắn cho Freelancer" : "Custom Message"}
                   </label>
                   <textarea
@@ -1859,7 +1859,7 @@ export default function ProfileView({
                 <button
                   type="button"
                   onClick={handleSendInvite}
-                  className="px-6 py-2.5 rounded-xl bg-brand-cobalt hover:bg-brand-cobalt/90 text-xs font-black text-white cursor-pointer shadow-lg shadow-brand-cobalt/20 transition-all active:scale-95 flex items-center gap-2"
+                  className="px-6 py-2.5 rounded-xl bg-brand-cobalt hover:bg-brand-cobalt/90 text-xs font-extrabold text-white cursor-pointer shadow-lg shadow-brand-cobalt/20 transition-all active:scale-95 flex items-center gap-2"
                 >
                   <Send className="w-3.5 h-3.5" />
                   <span>{lang === 'VN' ? "Gửi lời mời ngay" : "Send Invitation"}</span>
@@ -1892,7 +1892,7 @@ export default function ProfileView({
                   <ShieldCheck className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-text-primary">
+                  <h3 className="text-base font-extrabold text-text-primary">
                     {lang === 'VN' ? "Chứng nhận On-Chain NFT" : "On-Chain NFT Verification"}
                   </h3>
                   <p className="text-xs font-mono text-emerald-600 dark:text-emerald-400 font-bold">{selectedOnChainTx}</p>
@@ -1917,7 +1917,7 @@ export default function ProfileView({
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-text-muted">Status:</span>
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-black">
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-extrabold">
                     VERIFIED & FINALIZED
                   </span>
                 </div>
@@ -1926,7 +1926,7 @@ export default function ProfileView({
               <div className="flex justify-end pt-2">
                 <button
                   onClick={() => setSelectedOnChainTx(null)}
-                  className="w-full py-3 rounded-xl bg-brand-cobalt text-xs font-black text-white hover:bg-brand-cobalt/90 transition-all cursor-pointer"
+                  className="w-full py-3 rounded-xl bg-brand-cobalt text-xs font-extrabold text-white hover:bg-brand-cobalt/90 transition-all cursor-pointer"
                 >
                   {lang === 'VN' ? "Đóng trình duyệt" : "Close"}
                 </button>
