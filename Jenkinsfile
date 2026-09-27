@@ -45,7 +45,7 @@ pipeline {
     COMPOSE_PROFILES      = 'full'
     // Node / Go / Python pinned to the same versions used in GitHub Actions.
     NODE_IMAGE            = 'node:20-alpine'
-    GO_IMAGE              = 'golang:1.22-alpine'
+    GO_IMAGE              = 'golang:1.26-alpine'
     PY_IMAGE              = 'python:3.12-slim'
   }
 

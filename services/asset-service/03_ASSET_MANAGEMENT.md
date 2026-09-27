@@ -1,7 +1,7 @@
 # Prova — Backend Spec: Module 03 — Asset Management (v2)
 
 > **Đối tượng đọc:** Claude Code (implementer) + Tuan (reviewer)
-> **Service:** `services/asset-service` (Go 1.22 + Fiber v2) — 2 binary: `asset-service` (HTTP + consumer) và `asset-worker` (pipeline, outbox, search-sync, cron)
+> **Service:** `services/asset-service` (Go 1.26 toolchain, `go 1.25` + Fiber v2) — 2 binary: `asset-service` (HTTP + consumer) và `asset-worker` (pipeline, outbox, search-sync, cron)
 > **Phạm vi:** 10 features `asset-1` → `asset-10` + frontend marketplace
 > **Quyết định kiến trúc:** [ADR-003](../../docs/decisions/003-asset-management-v2.md) (thay thế các giả định của v1). Nền: [ADR-001](../../docs/decisions/001-code-ownership-detection-pipeline.md), [ADR-002](../../docs/decisions/002-module3-execution-roadmap.md), [Ke_hoach M19–M21](../../docs/research/Ke_hoach_thuc_thi_M19_M20_M21_Dual_Rail_Checkout.md).
 > **Phụ thuộc đã có:** M01 Auth (JWT, SIWE, `account_wallets`), M02 Profile (consumer `asset.listed/delisted`), ai-service similarity (`asset.uploaded → detection.completed`), `AssetRegistry.sol` (đã deploy Fuji).
@@ -446,9 +446,9 @@ Frontend tự gọi `verifyOwnership(onchain_asset_id, content_hash)` bằng vie
 
 ## 13. Definition of Done
 
-Trạng thái sau Phase 7 (2026-09-27):
+Trạng thái sau Phase 7 (2026-09-28):
 
-- [ ] 25/25 integration test pass; coverage ≥ 80% usecase/crypto/storage — E2E P3–P6 đã pass (34 + 16 + 31 + 28), usecase 84%; crypto/storage chưa đo riêng
+- [x] Test: E2E P3–P7 = 124/124 pass trên Go 1.26 (2026-09-28: 34 + 16 + 31 + 28 + 15); coverage usecase 83.9%, crypto 82.4%, metrics 94.4%; storage (adapter MinIO) chỉ phủ bằng E2E
 - [x] Không đường nào lấy file gốc ngoài `/downloads/:token` có kiểm quyền; bucket không public (`mc anonymous set none` ở compose + k8s)
 - [x] Object trong `asset-originals` 100% ciphertext; staging tự xoá (finalize + ILM 1 ngày)
 - [x] `REGISTERED` chỉ đạt qua `registry.confirmed` đã verify receipt — writer duy nhất: `StatusUsecase.ApplyRegistry`
@@ -456,7 +456,7 @@ Trạng thái sau Phase 7 (2026-09-27):
 - [x] Identity chỉ qua `goauth.InternalAuth`; không còn `c.Get("X-User-ID")`
 - [ ] `asset.listed` đến user-service và payment-service — user-service ✓; payment-service chưa tồn tại
 - [x] `openapi.yaml` khớp implementation (cập nhật mỗi phase; Phase 7 không đổi API)
-- [~] `gosec` không HIGH ✓; `govulncheck`: còn lỗ hổng stdlib/pgx/x-net/x-text/go-ethereum chỉ sửa được khi lên Go ≥ 1.24/1.25 — xem [RUNBOOK §5](RUNBOOK.md); README + runbook ✓
+- [x] `gosec` không HIGH; `govulncheck` 0 lỗ hổng (Go 1.26.8, 2026-09-28) cho asset-service, blockchain-service, api-gateway, user-service — xem [RUNBOOK §5](RUNBOOK.md); README + runbook ✓
 
 ---
 

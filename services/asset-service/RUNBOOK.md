@@ -109,14 +109,17 @@ rabbitmq_queue_messages_ready{queue=~"asset-worker.jobs|asset-service.status|blo
 | `INTERNAL_HMAC_SECRET` | must equal the gateway's; mismatch ⇒ every authenticated call 401 |
 | `MINIO_SECRET_KEY`, `MEILI_MASTER_KEY` | dev defaults are rejected when `APP_ENV=production` |
 
-## 5. Accepted security findings (Phase 7 scan, 2026-09-27)
+## 5. Security scans
 
-`gosec`: no HIGH left (integer narrowing saturated, zip64 size check in uint64, gateway refuses the dev HMAC secret in production).
-`govulncheck`, remaining after upgrading amqp091-go 1.13.0, fiber 2.52.12, gorilla/websocket 1.5.3:
+Last run 2026-09-28 (Phase 7), toolchain `golang:1.26-alpine` (go1.26.8):
 
-| Finding | Why not fixed now | Exposure |
-|---|---|---|
-| Go stdlib (net/http, crypto/tls, net/url, encoding/asn1) | fixed only in Go ≥ 1.25; project is pinned to Go 1.22 (CLAUDE.md) | upgrade the toolchain — decision pending |
-| pgx v5.5.5 GO-2026-5004 (placeholder confusion with dollar-quoted strings) | fix needs Go 1.25 | not exploitable: no query uses `$$` literals (sqlc, parameterised) |
-| x/net 0.28 (IDNA punycode), x/text 0.21 (infinite loop) | fixes need Go 1.25 | indirect; no user-controlled IDNA/text transforms on hot paths |
-| go-ethereum 1.14.13 (p2p message DoS ×3) | fix needs Go 1.24 | blockchain-service is an RPC client, runs no p2p node |
+- `gosec`: no HIGH (integer narrowing saturated, zip64 size check in uint64, gateway refuses the dev HMAC secret in production).
+- `govulncheck`: **0 vulnerabilities** in asset-service, blockchain-service, api-gateway, user-service after moving the Go modules that needed it to `go 1.25` and upgrading amqp091-go 1.13.0, fiber 2.52.12, gorilla/websocket 1.5.3, pgx 5.9.2, x/net 0.55, x/text 0.39, go-ethereum 1.17.6, x/image 0.45.
+- Stdlib fixes arrive with the base image: rebuild images when a new Go 1.26.x patch ships (`docker pull golang:1.26-alpine`).
+
+Re-run:
+
+```bash
+MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W):/src" -v gomodcache:/go/pkg/mod -w /src/services/asset-service \
+  golang:1.26-alpine sh -c 'go install golang.org/x/vuln/cmd/govulncheck@latest && govulncheck ./...'
+```
