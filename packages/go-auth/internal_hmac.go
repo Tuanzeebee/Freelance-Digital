@@ -26,6 +26,11 @@ const (
 	HeaderUserWallet        = "X-User-Wallet"
 	HeaderInternalTimestamp = "X-Internal-Timestamp"
 	HeaderInternalSignature = "X-Internal-Signature"
+	// HeaderUserAMR carries the access token's amr claim (comma-joined, e.g.
+	// "pwd,otp") under its own MAC, so services built before it existed keep
+	// verifying the identity MAC unchanged and simply ignore it.
+	HeaderUserAMR          = "X-User-AMR"
+	HeaderUserAMRSignature = "X-User-AMR-Signature"
 )
 
 // LocalIdentity is the Locals key under which InternalAuth stashes the
@@ -42,6 +47,20 @@ type Identity struct {
 	Username  string
 	Roles     []string
 	Wallet    string
+	// AMR is how the access token was obtained ("pwd", "otp", "wallet", …).
+	// user-service puts "otp" only in the token issued by an MFA login (a
+	// refresh re-issues "pwd"), so it proves 2FA within the access-token TTL.
+	AMR []string
+}
+
+// HasAMR reports whether the token was obtained with the given method.
+func (i *Identity) HasAMR(method string) bool {
+	for _, m := range i.AMR {
+		if m == method {
+			return true
+		}
+	}
+	return false
 }
 
 // HeaderSigner produces and checks the X-Internal-Signature MAC.
@@ -62,6 +81,19 @@ func NewHeaderSigner(secret string) *HeaderSigner {
 // hex wallet address, digits).
 func (s *HeaderSigner) Sign(accountID, username, rolesCSV, wallet string, ts time.Time) string {
 	return base64.RawURLEncoding.EncodeToString(s.mac(accountID, username, rolesCSV, wallet, strconv.FormatInt(ts.Unix(), 10)))
+}
+
+// SignAMR returns the base64url MAC binding an amr list to the account and
+// the same timestamp as the identity MAC. The "amr" prefix keeps the two
+// MACs from ever being interchangeable.
+func (s *HeaderSigner) SignAMR(accountID, amrCSV string, ts time.Time) string {
+	return base64.RawURLEncoding.EncodeToString(s.amrMAC(accountID, amrCSV, strconv.FormatInt(ts.Unix(), 10)))
+}
+
+func (s *HeaderSigner) amrMAC(accountID, amrCSV, unixTS string) []byte {
+	m := hmac.New(sha256.New, s.secret)
+	m.Write([]byte("amr\n" + accountID + "\n" + amrCSV + "\n" + unixTS))
+	return m.Sum(nil)
 }
 
 func (s *HeaderSigner) mac(accountID, username, rolesCSV, wallet, unixTS string) []byte {
@@ -134,6 +166,13 @@ func InternalAuth(secret string, opts ...InternalAuthOptions) fiber.Handler {
 		if rolesCSV != "" {
 			ident.Roles = strings.Split(rolesCSV, ",")
 		}
+		if amr := c.Get(HeaderUserAMR); amr != "" {
+			got, err := base64.RawURLEncoding.DecodeString(c.Get(HeaderUserAMRSignature))
+			if err != nil || !hmac.Equal(got, signer.amrMAC(id, amr, c.Get(HeaderInternalTimestamp))) {
+				return unauthorized(c, "invalid amr signature")
+			}
+			ident.AMR = strings.Split(amr, ",")
+		}
 		c.Locals(LocalIdentity, ident)
 		c.Locals(LocalAccountID, accountID)
 		c.Locals(LocalRoles, ident.Roles)
@@ -171,7 +210,7 @@ func ServiceAuth(secret string) fiber.Handler {
 // X-User-*/X-Internal-* values past an unauthenticated (public) route.
 func StripIdentityHeaders() fiber.Handler {
 	headers := []string{
-		HeaderUserID, HeaderUsername, HeaderUserRoles, HeaderUserWallet,
+		HeaderUserID, HeaderUsername, HeaderUserRoles, HeaderUserWallet, HeaderUserAMR, HeaderUserAMRSignature,
 		HeaderInternalTimestamp, HeaderInternalSignature, HeaderServiceToken,
 	}
 	return func(c *fiber.Ctx) error {

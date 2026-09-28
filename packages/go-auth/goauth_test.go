@@ -13,6 +13,8 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -185,6 +187,63 @@ func TestVerify_RefreshesOnRotatedKid(t *testing.T) {
 	}
 	if fetches.Load() < 2 {
 		t.Fatalf("expected a refetch on unknown kid, got %d fetches", fetches.Load())
+	}
+}
+
+// Gateway Middleware signs amr; a service's InternalAuth accepts it only
+// untampered and bound to the same account.
+func TestAMR_GatewayToService_SignedAndBound(t *testing.T) {
+	key := newTestKey(t)
+	var fetches atomic.Int32
+	srv := jwksServer(t, &fetches, key)
+	defer srv.Close()
+	signer := NewHeaderSigner(testSecret)
+
+	var forwarded http.Header
+	gw := fiber.New()
+	gw.Get("/x", Middleware(NewVerifier(Config{JWKSURL: srv.URL}), MiddlewareOptions{ForwardHeaders: true, Signer: signer}),
+		func(c *fiber.Ctx) error {
+			forwarded = http.Header{}
+			c.Request().Header.VisitAll(func(k, v []byte) { forwarded.Set(string(k), string(v)) })
+			return nil
+		})
+	req := httptest.NewRequest("GET", "/x", nil)
+	req.Header.Set("Authorization", "Bearer "+signToken(t, key, func(c *AccessClaims) { c.AMR = []string{"pwd", "otp"} }))
+	if resp, err := gw.Test(req); err != nil || resp.StatusCode != 200 {
+		t.Fatalf("gateway: %v %d", err, resp.StatusCode)
+	}
+
+	svc := fiber.New()
+	svc.Get("/echo", InternalAuth(testSecret), func(c *fiber.Ctx) error {
+		ident, _ := IdentityFromContext(c)
+		return c.SendString(strings.Join(ident.AMR, ",") + "|" + strconv.FormatBool(ident.HasAMR("otp")))
+	})
+	call := func(mutate func(http.Header)) (int, string) {
+		h := forwarded.Clone()
+		if mutate != nil {
+			mutate(h)
+		}
+		r := httptest.NewRequest("GET", "/echo", nil)
+		r.Header = h
+		resp, err := svc.Test(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(b)
+	}
+	if st, body := call(nil); st != 200 || body != "pwd,otp|true" {
+		t.Fatalf("signed amr: %d %q", st, body)
+	}
+	if st, _ := call(func(h http.Header) { h.Set(HeaderUserAMR, "pwd,otp,hwk") }); st != 401 {
+		t.Fatalf("tampered amr: %d", st)
+	}
+	other := signer.SignAMR(uuid.NewString(), "pwd,otp", time.Now())
+	if st, _ := call(func(h http.Header) { h.Set(HeaderUserAMRSignature, other) }); st != 401 {
+		t.Fatalf("amr signed for another account: %d", st)
+	}
+	if st, body := call(func(h http.Header) { h.Del(HeaderUserAMR); h.Del(HeaderUserAMRSignature) }); st != 200 || body != "|false" {
+		t.Fatalf("no amr: %d %q", st, body)
 	}
 }
 
