@@ -1,15 +1,15 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import {
-  Check, Download, Edit3, ExternalLink, FileArchive, GitBranch, KeyRound, Link2, Pause, Play, ShieldCheck, ShoppingCart,
+  Check, Download, Edit3, ExternalLink, FileArchive, GitBranch, KeyRound, Link2, Pause, Play, ShieldCheck,
 } from 'lucide-react';
 
 import { isFull, track, useAsset, useAssetMutations, useCategories } from '@/lib/assets';
 import { formatBytes, formatDate, shortAddress } from '@/lib/format';
-import { useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
 
+import { CheckoutPanel, DownloadButton } from './CheckoutPanel';
 import { OwnershipCard } from './VerifyNFTOwnershipView';
 import {
   BackLink, Button, Chip, ErrorBox, Lang, PipelineTrack, PreviewPanel, Price, ReasonCard, RegisterOnChain, Shimmer, StatusBadge, WalletAvatar,
@@ -28,29 +28,6 @@ interface AssetDetailsViewProps {
   onOpenAsset?: (assetId: string) => void;
 }
 
-/** Starts a download via a short-lived token (owner or buyer with an entitlement). */
-export function DownloadButton({ lang, assetId }: { lang: Lang; assetId: string }) {
-  const { download } = useAssetMutations();
-  return (
-    <div className="space-y-2">
-      <Button
-        variant="secondary"
-        className="w-full"
-        loading={download.isPending}
-        onClick={() =>
-          download.mutate(assetId, {
-            // Same-origin path; the token is single-use-ish (3 uses / 5 min).
-            onSuccess: (link) => window.location.assign((process.env.NEXT_PUBLIC_API_BASE ?? '') + link.url),
-          })
-        }
-      >
-        <Download className="w-4 h-4" strokeWidth={2} /> {t(lang, 'Tải xuống', 'Download')}
-      </Button>
-      {download.error && <ErrorBox lang={lang} error={download.error} />}
-    </div>
-  );
-}
-
 function DetailsSkeleton() {
   return (
     <div className="max-w-7xl mx-auto grid lg:grid-cols-[1fr_380px] gap-8" aria-busy="true">
@@ -67,11 +44,9 @@ function DetailsSkeleton() {
 }
 
 export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewVersion, onOpenAsset }: AssetDetailsViewProps) {
-  const session = useSession();
   const q = useAsset(assetId);
   const categories = useCategories();
   const { list, unlist } = useAssetMutations();
-  const [buyNote, setBuyNote] = useState(false);
 
   useEffect(() => {
     track(assetId, 'view'); // server ignores owners and dedupes per viewer
@@ -163,26 +138,12 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
               )}
             </div>
 
-            {!owner && (
-              <div className="space-y-2">
-                <Button
-                  size="lg"
-                  className="w-full"
-                  onClick={() => {
-                    track(a.id, 'buy_click');
-                    setBuyNote(true);
-                  }}
-                >
-                  <ShoppingCart className="w-4 h-4" strokeWidth={2} /> {t(lang, 'Mua giấy phép', 'Buy license')}
-                </Button>
-                {buyNote && (
-                  <p className="text-xs text-slate-500 leading-relaxed">
-                    {t(lang, 'Thanh toán (VNPay / AVAX escrow) đang được hoàn thiện — sẽ mở trong bản phát hành tới.', 'Checkout (VNPay / AVAX escrow) is being finalised — it opens in the next release.')}
-                  </p>
-                )}
-              </div>
+            {/* Buyers download through their paid order; the owner always can. */}
+            {owner ? (
+              owner.status === 'REGISTERED' && <DownloadButton lang={lang} assetId={a.id} />
+            ) : (
+              <CheckoutPanel lang={lang} assetId={a.id} priceVnd={a.price_vnd} priceWei={a.price_avax_wei} />
             )}
-            {session && (owner ? owner.status === 'REGISTERED' : true) && <DownloadButton lang={lang} assetId={a.id} />}
 
             <div className="pt-5 border-t border-slate-100 dark:border-white/[0.06] space-y-3">
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">{t(lang, 'Bạn nhận được', 'What you get')}</p>

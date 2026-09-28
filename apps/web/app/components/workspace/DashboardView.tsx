@@ -26,6 +26,7 @@ import UploadAssetView from '../marketplace/UploadAssetView';
 import AssetMarketplaceView from '../marketplace/AssetMarketplaceView';
 import { canSell, useSession } from '@/lib/session';
 import AssetDetailsView from '../marketplace/AssetDetailsView';
+import MyOrdersView from '../marketplace/MyOrdersView';
 import AssetSearchView from '../marketplace/AssetSearchView';
 
 // Image Mockup Screens
@@ -509,6 +510,7 @@ export default function DashboardView({
             </p>
             {[
               { id: 'asset-marketplace', label: lang === 'VN' ? "Marketplace" : "Marketplace", icon: ShoppingBag },
+              { id: 'asset-orders', label: lang === 'VN' ? "Đơn hàng của tôi" : "My orders", icon: FileText },
               ...(seller ? [
                 { id: 'asset-unlist', label: lang === 'VN' ? "Tài sản của tôi" : "My assets", icon: FolderGit },
                 { id: 'asset-upload', label: lang === 'VN' ? "Đăng bán tài sản" : "Sell an asset", icon: PlusCircle },
@@ -1131,6 +1133,18 @@ export default function DashboardView({
               </motion.div>
             )}
 
+            {activeSidebar === 'asset-orders' && (
+              <motion.div
+                key="asset-orders-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35 }}
+              >
+                <MyOrdersView lang={lang} onOpenAsset={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-details'); }} />
+              </motion.div>
+            )}
+
             {activeSidebar === 'asset-unlist' && (
               <motion.div
                 key="asset-unlist-screen"
@@ -1306,7 +1320,7 @@ export default function DashboardView({
             )}
 
             {/* FALLBACK GENERAL SUBVIEWS FOR PLACEHOLDER TABS */}
-            {(!['wallet', 'messages', 'projects', 'profile', 'portfolio', 'settings', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'forgot-password', 'transactions', 'disputes', 'escrow', 'spending', 'stake-overview', 'financial-report', 'user-management'].includes(activeSidebar)) && (
+            {(!['wallet', 'messages', 'projects', 'profile', 'portfolio', 'settings', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-orders', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'forgot-password', 'transactions', 'disputes', 'escrow', 'spending', 'stake-overview', 'financial-report', 'user-management'].includes(activeSidebar)) && (
               <motion.div
                 key="fallback-placeholder"
                 initial={{ opacity: 0, scale: 0.98 }}

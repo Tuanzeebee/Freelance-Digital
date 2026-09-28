@@ -1,0 +1,202 @@
+// Checkout on escrow-service (Module 05, ADR-004): one order = one asset =
+// one rail. FIAT_QR needs no wallet; ONCHAIN_WALLET is paid from the buyer's
+// own wallet. The server snapshots every amount — the client never sends one.
+'use client';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { api } from './api';
+import { assetKeys } from './assets';
+
+export type OrderStatus =
+  | 'AWAITING_PAYMENT' | 'CLAIM_WINDOW' | 'DISPUTED' | 'COMPLETED'
+  | 'REFUND_PENDING' | 'REFUNDED' | 'EXPIRED' | 'CANCELLED';
+export type Rail = 'FIAT_QR' | 'ONCHAIN_WALLET';
+export type PaymentMethod = 'vietqr' | 'avalanche_fuji_native';
+
+export interface QRPayment {
+  provider: string;
+  qr_url: string;
+  bank_bin: string;
+  account_no: string;
+  account_name: string;
+  amount_vnd: number;
+  content: string;
+  expires_at: string;
+}
+
+/** Passed unchanged to wagmi sendTransaction. */
+export interface WalletPayment {
+  method: 'avalanche_fuji_native';
+  chain_id: number;
+  from: string;
+  to: `0x${string}`;
+  amount_wei: string;
+  data: `0x${string}`;
+  expires_at: string;
+}
+
+export interface ChainSubmission {
+  tx_hash: `0x${string}`;
+  status: 'PENDING' | 'CONFIRMED' | 'REJECTED';
+  reason?: string;
+  created_at: string;
+}
+
+export interface Order {
+  order_id: string;
+  order_code: string;
+  status: OrderStatus;
+  payment_rail: Rail;
+  asset_id: string;
+  asset_version: number;
+  buyer_id: string;
+  seller_id: string;
+  currency: 'VND' | 'AVAX_WEI';
+  amount: string;
+  amount_vnd: number | null;
+  amount_wei: string | null;
+  verification_level: string;
+  claim_window_days: number;
+  payment_expires_at: string;
+  funded_at: string | null;
+  claim_window_ends_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+  payment?: QRPayment | WalletPayment;
+  chain_submission?: ChainSubmission;
+}
+
+export interface OrderListItem {
+  order: Order;
+  asset_title: string;
+}
+
+export const isQRPayment = (p: Order['payment']): p is QRPayment => !!p && 'qr_url' in p;
+export const isWalletPayment = (p: Order['payment']): p is WalletPayment => !!p && 'amount_wei' in p && 'data' in p;
+
+/** Orders that end the buyer's journey for this asset. */
+export const TERMINAL: OrderStatus[] = ['COMPLETED', 'REFUNDED', 'EXPIRED', 'CANCELLED'];
+/** Orders a buyer can start over from (buy again). */
+const RESTARTABLE: OrderStatus[] = ['EXPIRED', 'CANCELLED', 'REFUNDED'];
+
+/**
+ * The order the checkout panel should show for an asset: the newest one that
+ * still matters (the server allows one open or paid order per asset). null
+ * means "offer a fresh checkout".
+ */
+export function currentOrder(items: OrderListItem[] | undefined): Order | null {
+  return items?.find((i) => !RESTARTABLE.includes(i.order.status))?.order ?? null;
+}
+
+/** Poll fast while money is in flight, slower after a minute, never when settled. */
+export function pollInterval(o: Order | undefined, now = Date.now()): number | false {
+  if (!o) return false;
+  const moving = o.status === 'AWAITING_PAYMENT' || o.chain_submission?.status === 'PENDING';
+  if (!moving) return o.status === 'CLAIM_WINDOW' || o.status === 'DISPUTED' || o.status === 'REFUND_PENDING' ? 30_000 : false;
+  return now - new Date(o.created_at).getTime() < 60_000 ? 2_000 : 5_000;
+}
+
+/** Milliseconds left until iso (never negative). */
+export function msLeft(iso: string | null | undefined, now = Date.now()): number {
+  if (!iso) return 0;
+  return Math.max(0, new Date(iso).getTime() - now);
+}
+
+/** 754_000 → "12:34"; ≥ 1 h → "1:02:03". */
+export function formatCountdown(ms: number): string {
+  const s = Math.floor(ms / 1000);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = String(s % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+}
+
+/** Timeline step of an order: 0 pay · 1 paid (download) · 2 settled. */
+export function orderStep(s: OrderStatus): 0 | 1 | 2 {
+  if (s === 'AWAITING_PAYMENT' || s === 'EXPIRED' || s === 'CANCELLED') return 0;
+  if (s === 'CLAIM_WINDOW' || s === 'DISPUTED') return 1;
+  return 2;
+}
+
+export type Tone = 'neutral' | 'progress' | 'info' | 'warn' | 'danger' | 'success';
+
+export function orderStatusLabel(lang: 'VN' | 'EN', s: OrderStatus): { text: string; tone: Tone } {
+  const vn = lang === 'VN';
+  const labels: Record<OrderStatus, { text: string; tone: Tone }> = {
+    AWAITING_PAYMENT: { text: vn ? 'Chờ thanh toán' : 'Awaiting payment', tone: 'progress' },
+    CLAIM_WINDOW: { text: vn ? 'Đã thanh toán · đang bảo chứng' : 'Paid · in escrow', tone: 'info' },
+    DISPUTED: { text: vn ? 'Đang khiếu nại' : 'Disputed', tone: 'warn' },
+    COMPLETED: { text: vn ? 'Hoàn tất' : 'Completed', tone: 'success' },
+    REFUND_PENDING: { text: vn ? 'Đang hoàn tiền' : 'Refund pending', tone: 'warn' },
+    REFUNDED: { text: vn ? 'Đã hoàn tiền' : 'Refunded', tone: 'neutral' },
+    EXPIRED: { text: vn ? 'Hết hạn thanh toán' : 'Payment expired', tone: 'neutral' },
+    CANCELLED: { text: vn ? 'Đã huỷ' : 'Cancelled', tone: 'neutral' },
+  };
+  return labels[s];
+}
+
+export const orderKeys = {
+  all: ['orders'] as const,
+  mine: (role: 'buyer' | 'seller', assetId?: string) => ['orders', 'mine', role, assetId ?? ''] as const,
+  detail: (id: string) => ['orders', 'detail', id] as const,
+};
+
+export function useMyOrders(role: 'buyer' | 'seller', assetId?: string, enabled = true) {
+  return useQuery({
+    queryKey: orderKeys.mine(role, assetId),
+    enabled,
+    queryFn: () =>
+      api<{ items: OrderListItem[] }>(`/me/orders?role=${role}${assetId ? `&asset_id=${assetId}` : ''}`).then((r) => r.items),
+  });
+}
+
+/** Order detail; polls while payment is in flight (no faster than every 2 s). */
+export function useOrder(id: string | undefined) {
+  return useQuery({
+    queryKey: orderKeys.detail(id ?? ''),
+    enabled: !!id,
+    queryFn: () => api<Order>(`/orders/${id}`),
+    refetchInterval: (q) => pollInterval(q.state.data),
+  });
+}
+
+export function useOrderMutations() {
+  const qc = useQueryClient();
+  const done = (o?: Order) => {
+    if (o) qc.setQueryData(orderKeys.detail(o.order_id), o);
+    void qc.invalidateQueries({ queryKey: orderKeys.all });
+  };
+  return {
+    create: useMutation({
+      mutationFn: (v: { assetId: string; method: PaymentMethod }) =>
+        api<Order>('/orders', { body: { asset_id: v.assetId, payment_method: v.method } }),
+      onSuccess: done,
+    }),
+    cancel: useMutation({ mutationFn: (id: string) => api<Order>(`/orders/${id}/cancel`, { method: 'POST' }), onSuccess: done }),
+    submitTx: useMutation({
+      mutationFn: (v: { id: string; chainId: number; txHash: string }) =>
+        api<ChainSubmission>(`/orders/${v.id}/chain-submission`, { body: { chain_id: v.chainId, tx_hash: v.txHash } }),
+      onSuccess: () => done(),
+    }),
+    confirm: useMutation({
+      mutationFn: (id: string) => api<Order>(`/orders/${id}/confirm`, { method: 'POST' }),
+      onSuccess: (o) => {
+        done(o);
+        void qc.invalidateQueries({ queryKey: assetKeys.all });
+      },
+    }),
+    dispute: useMutation({
+      mutationFn: (v: { id: string; reason: string }) => api<Order>(`/orders/${v.id}/dispute`, { body: { reason: v.reason } }),
+      onSuccess: done,
+    }),
+    /** Dev/demo only (the route does not exist in production). */
+    simulate: useMutation({
+      mutationFn: (id: string) => api<unknown>('/dev/simulate-payment', { body: { order_id: id } }),
+      onSuccess: () => done(),
+    }),
+  };
+}
+
+/** Show the "simulate payment" demo button (never in production builds). */
+export const DEV_PAYMENTS = process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_DEV_PAYMENTS === 'true';

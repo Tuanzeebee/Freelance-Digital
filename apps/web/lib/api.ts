@@ -168,9 +168,29 @@ export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
       PRECONDITION_FAILED: 'Tài sản vừa được thay đổi ở nơi khác, hãy tải lại rồi sửa tiếp.',
       DOWNLOAD_EXPIRED: 'Link tải đã hết hạn hoặc hết lượt, hãy tạo link mới.',
       SERVER_ERROR: 'Máy chủ đang gặp sự cố, vui lòng thử lại.',
+      // escrow-service checkout
+      SELF_PURCHASE: 'Bạn không thể mua tài sản của chính mình.',
+      RAIL_UNAVAILABLE: 'Tài sản này chưa hỗ trợ phương thức thanh toán đã chọn.',
+      OFFER_UNAVAILABLE: 'Tài sản hiện không còn được bán.',
+      ALREADY_PURCHASED: 'Bạn đã mua tài sản này rồi.',
+      ORDER_OPEN: 'Bạn còn một đơn chưa thanh toán bằng phương thức khác — hãy thanh toán hoặc huỷ đơn đó trước.',
+      TX_ALREADY_USED: 'Giao dịch này đã được dùng cho một đơn khác.',
+      WRONG_CHAIN: 'Giao dịch không nằm trên mạng Avalanche Fuji.',
+      CLAIM_WINDOW_CLOSED: 'Đã hết thời hạn khiếu nại cho đơn này.',
+      INVALID_STATE: 'Đơn hàng đã chuyển sang trạng thái khác, hãy tải lại.',
     };
     return (lang === 'VN' && vn[err.code]) || err.message;
   }
-  if (err instanceof Error) return err.message;
+  if (isWalletRejection(err)) return lang === 'VN' ? 'Bạn đã từ chối trong ví.' : 'You rejected the request in your wallet.';
+  // viem errors carry a one-line shortMessage; message has the whole stack of details.
+  if (err instanceof Error) return (err as Error & { shortMessage?: string }).shortMessage ?? err.message;
   return lang === 'VN' ? 'Đã có lỗi xảy ra.' : 'Something went wrong.';
+}
+
+/** The user pressed "Reject" in the wallet (EIP-1193 4001, viem UserRejectedRequestError). */
+export function isWalletRejection(err: unknown): boolean {
+  for (let e = err as { code?: number; name?: string; cause?: unknown } | undefined; e; e = e.cause as typeof e) {
+    if (e.code === 4001 || e.name === 'UserRejectedRequestError') return true;
+  }
+  return false;
 }
