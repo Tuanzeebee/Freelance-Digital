@@ -1,0 +1,60 @@
+# escrow-worker: same image as escrow-service, entrypoint /escrow-worker.
+# Outbox relay, payment expiry, claim-window auto-complete, holdback release,
+# anchoring batches, ops gauges on :9090/metrics. Safe to scale: jobs use
+# SKIP LOCKED / row locks / an advisory lock for batching, and are idempotent.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: escrow-worker
+  namespace: freelance
+  labels:
+    app: escrow-worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: escrow-worker
+  template:
+    metadata:
+      labels:
+        app: escrow-worker
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: "/metrics"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+      containers:
+        - name: escrow-worker
+          image: ghcr.io/tuanzeebee/freelance-digital/escrow-service:latest
+          imagePullPolicy: IfNotPresent
+          command: ["/escrow-worker"]
+          ports:
+            - name: metrics
+              containerPort: 9090
+          envFrom:
+            - configMapRef:
+                name: app-config
+            - configMapRef:
+                name: escrow-config
+            - secretRef:
+                name: escrow-secrets
+          readinessProbe:
+            tcpSocket:
+              port: 9090
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /metrics
+              port: 9090
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"

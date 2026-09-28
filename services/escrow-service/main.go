@@ -1,0 +1,111 @@
+package main
+
+import (
+	"context"
+	"log"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/gofiber/fiber/v2"
+
+	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
+
+	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/config"
+	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/db"
+	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/handler"
+	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/provider"
+	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/queue"
+	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/redisx"
+	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/repository"
+	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/usecase"
+)
+
+func main() {
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatalf("config: %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	pool, err := db.New(ctx, cfg.DatabaseURL)
+	if err != nil {
+		log.Fatalf("db: %v", err)
+	}
+	defer pool.Close()
+
+	rabbit, err := queue.NewRabbitPublisher(cfg.RabbitURL)
+	if err != nil {
+		log.Fatalf("rabbitmq: %v", err)
+	}
+	defer rabbit.Close()
+
+	rdb, err := redisx.New(ctx, cfg.RedisURL)
+	if err != nil {
+		log.Fatalf("redis: %v", err)
+	}
+	defer rdb.Close()
+
+	store := repository.NewStore(pool)
+	sandbox := provider.NewSandbox(cfg.SandboxSecret, cfg.VietQRBankBIN, cfg.VietQRAccountNo, cfg.VietQRAccountName)
+	offers := usecase.NewOfferUsecase(store)
+	orders := usecase.NewOrderUsecase(store, sandbox, usecase.OrderSettings{
+		FeeBps: cfg.FeeBps, QRTTL: cfg.QRTTL, WalletTTL: cfg.WalletTTL, ChainID: cfg.ChainID, Treasury: cfg.Treasury})
+	funding := usecase.NewFundingUsecase(store, cfg.DataKey, cfg.ChainID, cfg.Treasury)
+	settle := usecase.NewSettleUsecase(store, cfg.ReserveBps)
+	anchors := usecase.NewAnchorUsecase(store, cfg.AnchorRetryAfter, cfg.ExplorerURL)
+
+	// Offer projection: prices are snapshotted from here, never fetched from
+	// asset-service (ADR-004 P2). The outbox relay runs in escrow-worker.
+	go rabbit.ConsumeForever(ctx, queue.CatalogQueue, []queue.Binding{
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAssetListed, Handle: offers.ApplyListed},
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAssetPriceChanged, Handle: offers.ApplyListed},
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAssetDelisted, Handle: offers.ApplyDelisted},
+	})
+	// Wallet rail outcomes from blockchain-service (ADR-004 P13).
+	go rabbit.ConsumeForever(ctx, queue.PaymentsQueue, []queue.Binding{
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicChainConfirmed, Handle: funding.ApplyChainConfirmed},
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicChainRejected, Handle: funding.ApplyChainRejected},
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAnchorConfirmed, Handle: anchors.ApplyConfirmed},
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAnchorFailed, Handle: anchors.ApplyFailed},
+	})
+
+	app := fiber.New(fiber.Config{
+		AppName:               "escrow-service",
+		DisableStartupMessage: true,
+		BodyLimit:             64 << 10,
+	})
+	app.Get("/health", func(c *fiber.Ctx) error {
+		wallet := "disabled"
+		if cfg.Treasury != "" {
+			wallet = "enabled"
+		}
+		return c.JSON(fiber.Map{"status": "ok", "service": "escrow-service", "rail_qr": "sandbox", "rail_wallet": wallet})
+	})
+	app.Get("/metrics", handler.MetricsEndpoint)
+	app.Use(handler.Metrics)
+	(&handler.Handler{
+		Orders: orders, Funding: funding, Settle: settle, Payouts: usecase.NewPayoutUsecase(store, cfg.DataKey), Anchors: anchors,
+		Sandbox: sandbox, Limiter: redisx.NewRateLimiter(rdb),
+		DevRoute: cfg.DevRoutes(), ChainID: cfg.ChainID, Treasury: cfg.Treasury,
+	}).Register(app, goauth.InternalAuth(cfg.InternalHMACSecret))
+	if cfg.Treasury == "" {
+		log.Println("PAYMENT_TREASURY_ADDRESS not set — wallet rail disabled (QR only)")
+	}
+
+	go func() {
+		log.Printf("escrow-service listening on :%s", cfg.Port)
+		if err := app.Listen(":" + cfg.Port); err != nil {
+			log.Fatalf("listen: %v", err)
+		}
+	}()
+
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
+	<-sig
+	log.Println("shutting down...")
+	_ = app.ShutdownWithTimeout(10 * time.Second)
+}

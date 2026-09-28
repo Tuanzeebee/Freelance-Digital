@@ -1,0 +1,34 @@
+{
+  "title": "Freelance Digital - Escrow",
+  "uid": "freelance-escrow",
+  "schemaVersion": 38,
+  "version": 1,
+  "refresh": "30s",
+  "panels": [
+    { "type": "stat", "title": "Unmatched payments (admin queue)", "targets": [{ "expr": "max(escrow_unmatched_payments)" }],
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 5 } },
+    { "type": "stat", "title": "Anchor lag (alert > 1h)", "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [{ "expr": "max(escrow_anchor_lag_seconds)" }], "gridPos": { "x": 6, "y": 0, "w": 6, "h": 5 } },
+    { "type": "stat", "title": "Anchor batches FAILED", "targets": [{ "expr": "max(escrow_anchor_batches_failed)" }],
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 5 } },
+    { "type": "stat", "title": "Outbox backlog", "targets": [{ "expr": "max(escrow_outbox_backlog)" }],
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 5 } },
+    { "type": "timeseries", "title": "Manual money-out queues", "targets": [
+        { "expr": "max(escrow_payouts_scheduled)", "legendFormat": "payouts scheduled" },
+        { "expr": "max(escrow_refunds_requested)", "legendFormat": "refunds requested" }],
+      "gridPos": { "x": 0, "y": 5, "w": 12, "h": 8 } },
+    { "type": "timeseries", "title": "Oldest waiting money-out", "fieldConfig": { "defaults": { "unit": "s" } }, "targets": [
+        { "expr": "max(escrow_payout_oldest_scheduled_seconds)", "legendFormat": "payout" },
+        { "expr": "max(escrow_refund_oldest_requested_seconds)", "legendFormat": "refund" }],
+      "gridPos": { "x": 12, "y": 5, "w": 12, "h": 8 } },
+    { "type": "timeseries", "title": "Stuck worker jobs (should stay 0)", "targets": [
+        { "expr": "max(escrow_holdbacks_overdue)", "legendFormat": "holdbacks overdue" },
+        { "expr": "max(escrow_claim_windows_overdue)", "legendFormat": "claim windows overdue" },
+        { "expr": "sum by (job) (rate(escrow_worker_job_runs_total{result=\"error\"}[5m]))", "legendFormat": "{{job}} errors/s" }],
+      "gridPos": { "x": 0, "y": 13, "w": 12, "h": 8 } },
+    { "type": "timeseries", "title": "Webhook + chain outcomes", "targets": [
+        { "expr": "sum by (status) (rate(http_requests_total{job=\"escrow-service\",route=\"/api/v1/payments/webhook/:provider\"}[5m]))", "legendFormat": "webhook {{status}}" },
+        { "expr": "sum by (routing_key, result) (rate(escrow_queue_messages_total[5m]))", "legendFormat": "{{routing_key}} {{result}}" }],
+      "gridPos": { "x": 12, "y": 13, "w": 12, "h": 8 } }
+  ]
+}

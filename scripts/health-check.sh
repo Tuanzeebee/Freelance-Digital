@@ -25,6 +25,7 @@ SERVICES=(
   "blockchain-service:8083"
   "ai-service:8084"
   "notification-service:8085"
+  "escrow-service:8086"
 )
 
 fail=0

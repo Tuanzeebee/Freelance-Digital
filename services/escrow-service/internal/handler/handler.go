@@ -1,0 +1,519 @@
+package handler
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"log"
+	"strconv"
+	"time"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
+
+	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
+
+	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/entity"
+	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/provider"
+	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/usecase"
+)
+
+// Limiter is the rate limiter (redisx.RateLimiter); nil disables it (tests).
+type Limiter interface {
+	Allow(ctx context.Context, key string, limit int, window time.Duration) (bool, time.Duration, error)
+}
+
+// Handler serves the escrow endpoints (spec §9, ADR-004).
+type Handler struct {
+	Orders   *usecase.OrderUsecase
+	Funding  *usecase.FundingUsecase
+	Settle   *usecase.SettleUsecase
+	Payouts  *usecase.PayoutUsecase
+	Anchors  *usecase.AnchorUsecase
+	Sandbox  *provider.Sandbox
+	Limiter  Limiter
+	DevRoute bool   // serve /dev/simulate-payment (never in production)
+	ChainID  int64  // wallet rail chain (43113)
+	Treasury string // wallet rail destination, for simulated confirmations
+}
+
+// Register attaches routes. requireIdentity is goauth.InternalAuth: identity
+// comes only from gateway-signed X-User-* headers.
+func (h *Handler) Register(app *fiber.App, requireIdentity fiber.Handler) {
+	read := h.rateLimit("read", 120, time.Minute)
+	write := h.rateLimit("write", 30, time.Minute)
+
+	api := app.Group("/api/v1")
+	// Public: authenticated by the provider signature, limited per IP.
+	api.Post("/payments/webhook/:provider", h.rateLimit("webhook", 600, time.Minute), h.webhook)
+	// Public: hashes only, so anyone holding an order id can verify its history.
+	api.Get("/orders/:id/proof", h.rateLimit("proof", 60, time.Minute), h.orderProof)
+
+	api.Post("/orders", requireIdentity, h.rateLimit("create", 10, time.Minute), h.createOrder)
+	api.Get("/orders/:id", requireIdentity, read, h.getOrder)
+	api.Get("/me/orders", requireIdentity, read, h.myOrders)
+	api.Get("/orders/:id/timeline", requireIdentity, read, h.orderTimeline)
+	api.Get("/me/escrow-summary", requireIdentity, read, h.escrowSummary)
+	api.Post("/orders/:id/cancel", requireIdentity, write, h.cancelOrder)
+	api.Post("/orders/:id/chain-submission", requireIdentity, write, h.chainSubmission)
+	api.Post("/orders/:id/confirm", requireIdentity, write, h.confirmOrder)
+	api.Post("/orders/:id/dispute", requireIdentity, write, h.disputeOrder)
+	api.Post("/admin/orders/:id/resolve", requireIdentity, write, h.resolveOrder)
+	api.Get("/admin/payments/unmatched", requireIdentity, read, h.unmatched)
+	h.registerPayouts(api, requireIdentity, read, write)
+	if h.DevRoute {
+		api.Post("/dev/simulate-payment", requireIdentity, write, h.simulatePayment)
+	}
+}
+
+func (h *Handler) rateLimit(scope string, limit int, window time.Duration) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		if h.Limiter == nil {
+			return c.Next()
+		}
+		key := "ip:" + c.IP() // gateway overwrites X-Forwarded-For with the client IP
+		if ident, ok := goauth.IdentityFromContext(c); ok {
+			key = "acct:" + ident.AccountID.String()
+		}
+		ok, retry, err := h.Limiter.Allow(c.Context(), scope+":"+key, limit, window)
+		if err != nil {
+			log.Printf("ratelimit %s failing open: %v", scope, err)
+			return c.Next()
+		}
+		if !ok {
+			c.Set(fiber.HeaderRetryAfter, strconv.Itoa(int(retry/time.Second)+1))
+			return Fail(c, fiber.StatusTooManyRequests, "RATE_LIMITED", "too many requests")
+		}
+		return c.Next()
+	}
+}
+
+func viewer(c *fiber.Ctx) (usecase.Viewer, bool) {
+	ident, ok := goauth.IdentityFromContext(c)
+	if !ok {
+		return usecase.Viewer{}, false
+	}
+	v := usecase.Viewer{AccountID: ident.AccountID, Wallet: ident.Wallet, StepUp: ident.HasAMR("otp")}
+	for _, r := range ident.Roles {
+		if r == "ADMIN" {
+			v.Admin = true
+		}
+	}
+	return v, true
+}
+
+// fail maps usecase errors onto the envelope; unknown errors are logged and
+// hidden behind 500.
+func fail(c *fiber.Ctx, op string, err error) error {
+	var open *usecase.OrderOpenError
+	switch {
+	case errors.As(err, &open):
+		return FailWithDetails(c, fiber.StatusConflict, "ORDER_OPEN",
+			"you have an unpaid order for this asset with another payment method; pay or cancel it first",
+			fiber.Map{"order_id": open.OrderID})
+	case errors.Is(err, usecase.ErrValidation):
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", err.Error())
+	case errors.Is(err, usecase.ErrSelfPurchase):
+		return Fail(c, fiber.StatusBadRequest, "SELF_PURCHASE", "you cannot buy your own asset")
+	case errors.Is(err, usecase.ErrRailUnavailable):
+		return Fail(c, fiber.StatusBadRequest, "RAIL_UNAVAILABLE", "this payment method is not available for this asset")
+	case errors.Is(err, usecase.ErrWalletRequired):
+		return Fail(c, fiber.StatusForbidden, "WALLET_REQUIRED", "connect and verify a wallet (SIWE) to pay with a wallet, or pay by QR")
+	case errors.Is(err, usecase.ErrOfferUnavailable):
+		return Fail(c, fiber.StatusConflict, "OFFER_UNAVAILABLE", "this asset is not for sale right now")
+	case errors.Is(err, usecase.ErrAlreadyPurchased):
+		return Fail(c, fiber.StatusConflict, "ALREADY_PURCHASED", "you already bought this asset")
+	case errors.Is(err, usecase.ErrTxAlreadyUsed):
+		return Fail(c, fiber.StatusConflict, "TX_ALREADY_USED", "this transaction was already reported for another order")
+	case errors.Is(err, usecase.ErrClaimWindowClosed):
+		return Fail(c, fiber.StatusConflict, "CLAIM_WINDOW_CLOSED", "the claim window has closed; the order completes automatically")
+	case errors.Is(err, usecase.ErrForbidden):
+		return Fail(c, fiber.StatusForbidden, "FORBIDDEN", "not allowed")
+	case errors.Is(err, usecase.ErrInvalidState), errors.Is(err, usecase.ErrInvalidTransition):
+		return Fail(c, fiber.StatusConflict, "INVALID_STATE", "the order is not in a state that allows this")
+	case errors.Is(err, usecase.ErrStepUpRequired):
+		return Fail(c, fiber.StatusForbidden, "STEP_UP_REQUIRED", "sign in again with your password and 2FA code, then retry within 15 minutes")
+	case errors.Is(err, usecase.ErrPayoutAccountMissing):
+		return Fail(c, fiber.StatusConflict, "PAYOUT_ACCOUNT_MISSING", "the seller has not added a payout account for this currency")
+	case errors.Is(err, usecase.ErrRefundExceedsPayment):
+		return Fail(c, fiber.StatusConflict, "REFUND_EXCEEDS_PAYMENT", "refunds cannot exceed what the buyer paid")
+	case errors.Is(err, usecase.ErrNotFound):
+		return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "not found")
+	default:
+		log.Printf("%s: %v", op, err)
+		return Fail(c, fiber.StatusInternalServerError, "INTERNAL", op+" failed")
+	}
+}
+
+// --- orders
+
+type orderJSON struct {
+	OrderID           string          `json:"order_id"`
+	OrderCode         string          `json:"order_code"`
+	Status            entity.Status   `json:"status"`
+	PaymentRail       entity.Rail     `json:"payment_rail"`
+	AssetID           string          `json:"asset_id"`
+	AssetVersion      int             `json:"asset_version"`
+	BuyerID           string          `json:"buyer_id"`
+	SellerID          string          `json:"seller_id"`
+	Currency          entity.Currency `json:"currency"`
+	Amount            string          `json:"amount"` // decimal string: wei does not fit a JS number
+	AmountVND         *int64          `json:"amount_vnd"`
+	AmountWei         *string         `json:"amount_wei"`
+	VerificationLevel string          `json:"verification_level"`
+	ClaimWindowDays   int             `json:"claim_window_days"`
+	PaymentExpiresAt  time.Time       `json:"payment_expires_at"`
+	FundedAt          *time.Time      `json:"funded_at"`
+	ClaimWindowEndsAt *time.Time      `json:"claim_window_ends_at"`
+	CompletedAt       *time.Time      `json:"completed_at"`
+	CreatedAt         time.Time       `json:"created_at"`
+	Payment           any             `json:"payment,omitempty"`
+	ChainSubmission   *chainJSON      `json:"chain_submission,omitempty"`
+}
+
+// chainJSON is a reported wallet tx and its verification status.
+type chainJSON struct {
+	TxHash    string    `json:"tx_hash"`
+	Status    string    `json:"status"` // PENDING | CONFIRMED | REJECTED
+	Reason    string    `json:"reason,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+func toChainJSON(cs *entity.ChainSubmission) *chainJSON {
+	if cs == nil {
+		return nil
+	}
+	return &chainJSON{TxHash: cs.TxHash, Status: cs.Status, Reason: cs.Reason, CreatedAt: cs.CreatedAt}
+}
+
+func toJSON(v *usecase.OrderView) orderJSON {
+	o := v.Order
+	j := orderJSON{OrderID: o.ID.String(), OrderCode: o.OrderCode, Status: o.Status, PaymentRail: o.Rail,
+		AssetID: o.AssetID.String(), AssetVersion: o.AssetVersion, BuyerID: o.BuyerID.String(), SellerID: o.SellerID.String(),
+		Currency: o.Currency, Amount: o.Amount.String(), VerificationLevel: o.VerificationLevel,
+		ClaimWindowDays: o.ClaimWindowDays, PaymentExpiresAt: o.PaymentExpiresAt, FundedAt: o.FundedAt,
+		ClaimWindowEndsAt: o.ClaimWindowEndsAt, CompletedAt: o.CompletedAt, CreatedAt: o.CreatedAt,
+		ChainSubmission: toChainJSON(v.ChainSubmission)}
+	if o.Currency == entity.CurrencyVND {
+		vnd := o.Amount.Int64()
+		j.AmountVND = &vnd
+	} else {
+		wei := o.Amount.String()
+		j.AmountWei = &wei
+	}
+	switch {
+	case v.QR != nil:
+		j.Payment = struct {
+			provider.QR
+			ExpiresAt time.Time `json:"expires_at"`
+		}{*v.QR, o.PaymentExpiresAt}
+	case v.Wallet != nil:
+		j.Payment = v.Wallet
+	}
+	return j
+}
+
+func (h *Handler) createOrder(c *fiber.Ctx) error {
+	buyer, _ := viewer(c)
+	var req struct {
+		AssetID       string `json:"asset_id"`
+		PaymentMethod string `json:"payment_method"`
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
+	}
+	assetID, err := uuid.Parse(req.AssetID)
+	if err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "asset_id must be a UUID")
+	}
+	o, created, err := h.Orders.Create(c.Context(), buyer, assetID, req.PaymentMethod)
+	if err != nil {
+		return fail(c, "create order", err)
+	}
+	v, err := h.Orders.View(c.Context(), buyer, o)
+	if err != nil {
+		return fail(c, "create order", err)
+	}
+	if created {
+		return success(c, fiber.StatusCreated, toJSON(v))
+	}
+	return OK(c, toJSON(v)) // the identical open order, returned again
+}
+
+func (h *Handler) getOrder(c *fiber.Ctx) error {
+	who, _ := viewer(c)
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "order not found")
+	}
+	v, err := h.Orders.Get(c.Context(), who, id)
+	if err != nil {
+		return fail(c, "get order", err)
+	}
+	return OK(c, toJSON(v))
+}
+
+// orderProof: GET /orders/:id/proof (public). Verify with scripts/verify_proof.py.
+func (h *Handler) orderProof(c *fiber.Ctx) error {
+	return withID(c, func(id uuid.UUID) error {
+		p, err := h.Anchors.Proof(c.Context(), id)
+		if err != nil {
+			return fail(c, "order proof", err)
+		}
+		return OK(c, p)
+	})
+}
+
+func (h *Handler) orderTimeline(c *fiber.Ctx) error {
+	who, _ := viewer(c)
+	return withID(c, func(id uuid.UUID) error {
+		t, err := h.Orders.Timeline(c.Context(), who, id)
+		if err != nil {
+			return fail(c, "order timeline", err)
+		}
+		return OK(c, t)
+	})
+}
+
+func (h *Handler) escrowSummary(c *fiber.Ctx) error {
+	who, _ := viewer(c)
+	s, err := h.Orders.Summary(c.Context(), who)
+	if err != nil {
+		return fail(c, "escrow summary", err)
+	}
+	return OK(c, s)
+}
+
+// myOrders: ?role=buyer|seller (default buyer) &asset_id=<uuid> &status=<STATUS>. Newest 50,
+// without payment instructions (GET /orders/:id has those).
+func (h *Handler) myOrders(c *fiber.Ctx) error {
+	who, _ := viewer(c)
+	role := c.Query("role", "buyer")
+	if role != "buyer" && role != "seller" {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "role must be buyer or seller")
+	}
+	var assetID *uuid.UUID
+	if s := c.Query("asset_id"); s != "" {
+		id, err := uuid.Parse(s)
+		if err != nil {
+			return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "asset_id must be a UUID")
+		}
+		assetID = &id
+	}
+	items, err := h.Orders.Mine(c.Context(), who, role == "seller", assetID, entity.Status(c.Query("status")))
+	if err != nil {
+		return fail(c, "list orders", err)
+	}
+	out := make([]fiber.Map, 0, len(items))
+	for _, it := range items {
+		j := toJSON(&usecase.OrderView{Order: it.Order})
+		out = append(out, fiber.Map{"order": j, "asset_title": it.Title})
+	}
+	return OK(c, fiber.Map{"items": out})
+}
+
+func (h *Handler) cancelOrder(c *fiber.Ctx) error {
+	buyer, _ := viewer(c)
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "order not found")
+	}
+	o, err := h.Orders.Cancel(c.Context(), buyer, id)
+	if err != nil {
+		return fail(c, "cancel order", err)
+	}
+	v, err := h.Orders.View(c.Context(), buyer, o)
+	if err != nil {
+		return fail(c, "cancel order", err)
+	}
+	return OK(c, toJSON(v))
+}
+
+func (h *Handler) chainSubmission(c *fiber.Ctx) error {
+	buyer, _ := viewer(c)
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "order not found")
+	}
+	var req struct {
+		ChainID int64  `json:"chain_id"`
+		TxHash  string `json:"tx_hash"`
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
+	}
+	if req.ChainID != h.ChainID {
+		return Fail(c, fiber.StatusBadRequest, "WRONG_CHAIN", "switch your wallet to Avalanche Fuji (43113)")
+	}
+	cs, err := h.Orders.SubmitChainTx(c.Context(), buyer, id, req.TxHash)
+	if err != nil {
+		return fail(c, "chain submission", err)
+	}
+	// 202: the hash is only a hint until blockchain-service confirms it.
+	return Accepted(c, toChainJSON(cs))
+}
+
+// --- settlement
+
+// orderAction parses :id, runs a settle usecase and answers with the order.
+func (h *Handler) orderAction(c *fiber.Ctx, op string, run func(usecase.Viewer, uuid.UUID) (*entity.Order, error)) error {
+	who, _ := viewer(c)
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "order not found")
+	}
+	o, err := run(who, id)
+	if err != nil {
+		return fail(c, op, err)
+	}
+	v, err := h.Orders.View(c.Context(), who, o)
+	if err != nil {
+		return fail(c, op, err)
+	}
+	return OK(c, toJSON(v))
+}
+
+func (h *Handler) confirmOrder(c *fiber.Ctx) error {
+	return h.orderAction(c, "confirm order", func(who usecase.Viewer, id uuid.UUID) (*entity.Order, error) {
+		return h.Settle.Confirm(c.Context(), who, id)
+	})
+}
+
+func (h *Handler) disputeOrder(c *fiber.Ctx) error {
+	var req struct {
+		Reason string `json:"reason"`
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
+	}
+	return h.orderAction(c, "dispute order", func(who usecase.Viewer, id uuid.UUID) (*entity.Order, error) {
+		return h.Settle.Dispute(c.Context(), who, id, req.Reason)
+	})
+}
+
+// resolveOrder is the admin seam M06 Dispute will call (ADR-004 P12).
+func (h *Handler) resolveOrder(c *fiber.Ctx) error {
+	var req struct {
+		Outcome string `json:"outcome"`
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
+	}
+	return h.orderAction(c, "resolve dispute", func(who usecase.Viewer, id uuid.UUID) (*entity.Order, error) {
+		return h.Settle.Resolve(c.Context(), who, id, req.Outcome)
+	})
+}
+
+// --- payments
+
+func (h *Handler) webhook(c *fiber.Ctx) error {
+	if c.Params("provider") != provider.SandboxName {
+		return Fail(c, fiber.StatusNotFound, "UNKNOWN_PROVIDER", "unknown payment provider")
+	}
+	in, err := h.Sandbox.Parse(c.Body(), c.Get(provider.SignatureHeader))
+	if errors.Is(err, provider.ErrBadSignature) {
+		log.Printf("AUDIT webhook %s rejected: bad signature from %s", provider.SandboxName, c.IP())
+		return Fail(c, fiber.StatusUnauthorized, "BAD_SIGNATURE", "invalid webhook signature")
+	}
+	if err != nil {
+		return Fail(c, fiber.StatusBadRequest, "BAD_PAYLOAD", "invalid webhook payload")
+	}
+	return h.fund(c, in)
+}
+
+func (h *Handler) fund(c *fiber.Ctx, in entity.IncomingPayment) error {
+	res, err := h.Funding.Fund(c.Context(), in)
+	if err != nil {
+		// 5xx makes the provider retry; Fund is idempotent per txn id.
+		log.Printf("fund %s/%s: %v", in.Provider, in.TxnID, err)
+		return Fail(c, fiber.StatusInternalServerError, "INTERNAL", "payment could not be recorded, retry")
+	}
+	return OK(c, fiber.Map{"match_status": res.Match, "order_id": res.OrderID, "duplicate": res.Duplicate})
+}
+
+func (h *Handler) unmatched(c *fiber.Ctx) error {
+	if who, _ := viewer(c); !who.Admin {
+		return Fail(c, fiber.StatusForbidden, "FORBIDDEN", "admin only")
+	}
+	ps, err := h.Funding.Unmatched(c.Context())
+	if err != nil {
+		return fail(c, "unmatched payments", err)
+	}
+	out := make([]fiber.Map, 0, len(ps))
+	for _, p := range ps {
+		out = append(out, fiber.Map{"payment_id": p.ID, "provider": p.Provider, "provider_txn_id": p.TxnID,
+			"payment_rail": p.Rail, "currency": p.Currency, "amount": p.Amount.String(), "content": p.Content,
+			"payer_wallet": p.PayerWallet, "received_at": p.ReceivedAt})
+	}
+	return OK(c, out)
+}
+
+// simulatePayment (dev/demo only) produces the same signed input a real
+// provider or the chain verifier would, then runs the real pipeline:
+// FIAT_QR → signed sandbox webhook; ONCHAIN_WALLET → payment.chain_confirmed.
+func (h *Handler) simulatePayment(c *fiber.Ctx) error {
+	buyer, _ := viewer(c)
+	var req struct {
+		OrderID string `json:"order_id"`
+		Amount  string `json:"amount"`  // override to test mismatches; default = order amount
+		Content string `json:"content"` // FIAT_QR transfer content; default = order code
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
+	}
+	id, err := uuid.Parse(req.OrderID)
+	if err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "order_id must be a UUID")
+	}
+	v, err := h.Orders.Get(c.Context(), buyer, id)
+	if err != nil {
+		return fail(c, "simulate payment", err)
+	}
+	o := v.Order
+	if o.BuyerID != buyer.AccountID {
+		return Fail(c, fiber.StatusForbidden, "FORBIDDEN", "only the buyer can simulate paying")
+	}
+	amount := o.Amount.String()
+	if req.Amount != "" {
+		if _, err := usecase.ParseAmount(req.Amount); err != nil {
+			return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "amount must be a positive integer string")
+		}
+		amount = req.Amount
+	}
+	now := time.Now().UTC()
+	if o.Rail == entity.RailOnchainWallet {
+		txHash := "0x" + randHex(32)
+		payload, _ := json.Marshal(map[string]any{
+			"event_id": uuid.NewString(), "schema_version": 1, "order_id": o.ID, "chain_id": o.ChainID,
+			"tx_hash": txHash, "from": o.PayerWallet, "to": h.Treasury, "amount_wei": amount,
+			"data": "0x" + hex.EncodeToString(o.ChainRef), "block_number": 1, "confirmations": 3, "at": now,
+		})
+		if err := h.Funding.ApplyChainConfirmed(c.Context(), payload); err != nil {
+			return fail(c, "simulate payment", err)
+		}
+		return OK(c, fiber.Map{"simulated": "payment.chain_confirmed", "tx_hash": txHash})
+	}
+	vnd, err := strconv.ParseInt(amount, 10, 64)
+	if err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "amount too large for VND")
+	}
+	content := req.Content
+	if content == "" {
+		content = "CT " + o.OrderCode + " thanh toan"
+	}
+	body, _ := json.Marshal(provider.Webhook{TxnID: "SIM" + randHex(8), Amount: vnd, Content: content,
+		AccountNo: "0123456789", AccountName: "NGUYEN VAN SANDBOX", ReceivedAt: now})
+	in, err := h.Sandbox.Parse(body, h.Sandbox.Sign(body)) // same verification path as the real webhook
+	if err != nil {
+		return fail(c, "simulate payment", err)
+	}
+	return h.fund(c, in)
+}
+
+func randHex(n int) string {
+	b := make([]byte, n)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}

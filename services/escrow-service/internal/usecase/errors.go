@@ -1,0 +1,33 @@
+package usecase
+
+import (
+	"errors"
+
+	"github.com/google/uuid"
+)
+
+// Errors the HTTP handler maps onto status codes.
+var (
+	ErrValidation       = errors.New("validation failed")
+	ErrOfferUnavailable = errors.New("asset is not listed for sale")
+	ErrSelfPurchase     = errors.New("buyer cannot purchase their own asset")
+	ErrRailUnavailable  = errors.New("this payment method is not available for the asset")
+	ErrWalletRequired   = errors.New("a linked, verified wallet is required for wallet payment")
+	ErrAlreadyPurchased = errors.New("buyer already purchased this asset")
+	ErrNotFound         = errors.New("order not found")
+	ErrForbidden        = errors.New("not allowed for this order")
+	ErrInvalidState     = errors.New("order is not in a state that allows this operation")
+	ErrTxAlreadyUsed    = errors.New("transaction hash already reported for another order")
+	// Phase 5 — money out
+	ErrStepUpRequired       = errors.New("sign in again with your 2FA code to change payout accounts")
+	ErrPayoutAccountMissing = errors.New("the seller has no payout account for this currency yet")
+	ErrRefundExceedsPayment = errors.New("refunds would exceed what the buyer paid")
+)
+
+// OrderOpenError: the buyer has an open order for the asset on another rail.
+// They cancel it or pay it; a rail is never switched on an existing order.
+type OrderOpenError struct {
+	OrderID uuid.UUID
+}
+
+func (e *OrderOpenError) Error() string { return "an open order on another payment method exists" }

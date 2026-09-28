@@ -1,0 +1,195 @@
+# Module 05 — Escrow & Transactions: Handover
+
+> **Trạng thái:** HOÀN TẤT — CP0 → CP7 đã duyệt (2026-09-28 → 2026-09-29).
+> **Đọc file này trước** khi sửa bất cứ gì liên quan tới mua bán, thanh toán, hoàn tiền, trả tiền seller hay proof, dù người sửa là người hay AI.
+> Tài liệu liên quan:
+> - Spec: [05_ESCROW_TRANSACTIONS.md](../asset-service/05_ESCROW_TRANSACTIONS.md). Phần nào xung đột thì ADR thắng.
+> - Quyết định: [ADR-004](../../docs/decisions/004-escrow-dual-rail.md).
+> - Vận hành: [RUNBOOK.md](RUNBOOK.md).
+> - API: [api/openapi.yaml](api/openapi.yaml).
+> - E2E: [asset-service/test/e2e](../asset-service/test/e2e/README.md) (`e2e_escrow.py`).
+
+---
+
+## 1. Module này làm gì (30 giây)
+
+Buyer mua một asset và **chọn đúng một trong hai cách trả** (mỗi đơn chỉ một rail, không đổi giữa chừng):
+- **Chuyển khoản QR (`FIAT_QR`):** không cần ví. Ảnh VietQR có sẵn số tiền và mã đơn; ngân hàng/provider gọi webhook có chữ ký.
+- **Ví Web3 (`ONCHAIN_WALLET`):** AVAX trên Fuji, gửi từ ví của chính buyer tới địa chỉ treasury, kèm mã tham chiếu 32 byte trong `data`. blockchain-service verify receipt.
+
+Sau khi tiền vào, cả hai rail đi chung một state machine:
+- Đơn chuyển sang `CLAIM_WINDOW`, buyer tải được file ngay.
+- Buyer xác nhận, hoặc hết window (tuỳ mức kiểm định) → `COMPLETED`: lên lịch payout cho seller và giữ lại holdback.
+- Nếu khiếu nại trong window → admin phân xử → hoàn tiền về đúng nguồn, hoặc trả seller.
+
+Mọi thay đổi trạng thái được hash-chain và anchor Merkle root lên chain; ai cũng tự verify được bằng script độc lập.
+
+**Nguyên tắc không được phá (grep để kiểm):**
+1. **Không service nào giữ private key treasury.** Tiền ra luôn do admin chuyển tay rồi ghi mã giao dịch (`mark-executed`). Key duy nhất trong hệ thống là anchor key, và key này chỉ dùng để trả gas.
+2. Chỉ **webhook có chữ ký** hoặc **receipt đã verify** mới fund được đơn. Tx hash buyer gửi lên chỉ là gợi ý (`TestChainSubmission_TxHash_NeverMarksPaidAndBindsOneOrder`).
+3. Giá, seller và địa chỉ nhận **luôn lấy từ snapshot phía server** (offer projection), không bao giờ lấy từ client.
+4. Tiền là `NUMERIC(78,0)` cộng `currency`, trong Go dùng `*big.Int`. Không dùng float.
+5. `order_events` và `ledger_entries` là append-only. Ledger cân theo `(txn_group, currency)` nhờ trigger deferred. Refund không vượt payment (trigger).
+6. Identity chỉ lấy từ header `X-User-*` do gateway ký HMAC. Step-up 2FA lấy từ `X-User-AMR` (ký riêng).
+7. Lỗi anchor không bao giờ chặn luồng tiền.
+
+---
+
+## 2. Luồng chính
+
+```
+asset.listed/price_changed/delisted ──▶ offers (projection, bỏ qua event cũ hơn)
+POST /orders {asset_id, payment_method}
+  ├─ vietqr ──▶ QR img.vietqr.io + order_code (checksum) ──▶ webhook có chữ ký ─┐
+  └─ ví ──▶ {to=treasury, value, data=ref32} ──▶ chain-submission (202) ──▶      │
+           blockchain-service verify (confirmations) ──▶ payment.chain_confirmed ┤
+                                                                                  ▼
+             Fund(): match (matched / amount_mismatch / wrong_sender / late / duplicate / unmatched)
+             ──▶ CLAIM_WINDOW + ledger + payment.completed (asset-service cấp quyền tải)
+CLAIM_WINDOW ─confirm | auto-complete─▶ COMPLETED + payout main + holdback + escrow.completed (review mở)
+             ─dispute─▶ DISPUTED ─admin resolve─▶ COMPLETED | REFUND_PENDING ─mark-executed─▶ REFUNDED
+                                                                   (escrow.refunded → thu hồi quyền tải)
+holdback-release (5') ──▶ payout holdback     clawback: holdback trước, reserve sau
+escrow-worker mỗi ANCHOR_INTERVAL ──▶ Merkle root ──▶ anchor.requested ──▶ blockchain-service
+  gửi self-transfer data=root ──▶ anchor.confirmed ──▶ GET /orders/:id/proof (public) ──▶ verify_proof.py
+```
+
+---
+
+## 3. Sửa gì thì mở file nào
+
+### Backend `services/escrow-service` (Go, 2 binary chung một image)
+| Việc | File |
+|---|---|
+| State machine (bảng cạnh) | `internal/usecase/state.go` |
+| Tạo đơn, QR/ví, lấy lại thông tin trả, huỷ, hết hạn, `/me/orders` | `internal/usecase/order_usecase.go`, `ordercode.go` |
+| Nhận tiền và match (cả 2 rail), tiền muộn | `internal/usecase/funding_usecase.go` |
+| Chia tiền (phí/holdback/reserve) | `internal/usecase/money.go` |
+| Confirm, auto-complete, dispute, resolve | `internal/usecase/settle_usecase.go` |
+| Tài khoản nhận tiền, payout/refund thủ công, holdback, clawback | `internal/usecase/payout_usecase.go` |
+| Hash chain, Merkle, anchoring, proof | `hashchain.go`, `merkle.go`, `anchor_usecase.go` |
+| Timeline, escrow-summary | `internal/usecase/read_usecase.go` |
+| Offer projection | `internal/usecase/offer_usecase.go` |
+| SQL (pgx viết tay, parameterized) | `internal/repository/*.go` |
+| HTTP + mapping lỗi | `internal/handler/handler.go`, `payout_handler.go` |
+| Provider sandbox (chữ ký webhook, URL QR) | `internal/provider/sandbox.go` |
+| Niêm phong STK (AES-256-GCM) | `internal/crypto/seal.go` |
+| Metrics | `internal/metrics`, `internal/handler/metrics.go`; gauge DB nằm trong `cmd/escrow-worker/main.go` |
+| Worker jobs | `cmd/escrow-worker/main.go` |
+| Schema | `migrations/0001…0005` (0005 = view `research_dataset`) |
+| Script verify độc lập | `scripts/verify_proof.py` (chỉ dùng stdlib) |
+
+### Service khác đã sửa vì module này
+- **blockchain-service:**
+  - `internal/payment` (verifier rail ví);
+  - `internal/anchor` (gửi anchor);
+  - `internal/rpcretry` (quy tắc retry 3 lần);
+  - queue route theo routing key;
+  - RPC client timeout 15 s (`main.go`).
+- **api-gateway** `internal/proxy/proxy.go`: route escrow; webhook và `GET /orders/:id/proof` là public.
+- **packages/go-auth:** `X-User-AMR` và chữ ký riêng (step-up).
+- **asset-service** (module đã đóng, chỉ sửa đúng phạm vi):
+  - consumer `payment.completed` (có từ trước);
+  - `escrow.refunded` → `entitlements.revoked_at` (migration 0006).
+- **user-service:** consume `escrow.completed` → mở quyền review (contract đã có sẵn).
+
+### Frontend `apps/web`
+- `lib/orders.ts`: hook và helper.
+- `marketplace/CheckoutPanel.tsx`: chọn rail, QR, ví, sau khi trả; chứa luôn `DownloadButton`.
+- `marketplace/MyOrdersView.tsx`: tab "Đơn hàng của tôi".
+- Chưa có UI cho: tài khoản nhận tiền, hàng đợi admin, timeline, summary (mới có API).
+
+### Hạ tầng
+- `docker-compose.yml`: escrow-service :8086, escrow-worker; `ANCHOR_PRIVATE_KEY` của blockchain-service để trống, tức anchoring tắt.
+- k8s: `infrastructure/k8s/{deployments,services,configmaps}/escrow-*`; secret mẫu `escrow-secrets` và `blockchain-secrets`.
+- Prometheus: job `escrow-service` và `escrow-worker`. Grafana: dashboard `escrow.json`.
+
+---
+
+## 4. API & sự kiện (tóm tắt; nguồn chuẩn là openapi.yaml)
+
+**API:**
+- Public: `POST /payments/webhook/:provider` (xác thực bằng chữ ký), `GET /orders/:id/proof` (chỉ trả hash).
+- Buyer/seller: `POST /orders`, `GET /orders/:id`, `GET /orders/:id/timeline`, `POST /orders/:id/{cancel,chain-submission,confirm,dispute}`, `GET /me/orders?role=&asset_id=&status=`, `GET /me/escrow-summary`, `GET|POST|DELETE /me/payout-accounts` (POST cần step-up).
+- Admin: `GET /admin/payments/unmatched`, `POST /admin/orders/:id/{resolve,clawback}`, `GET /admin/{payouts,refunds}[?status=]`, `GET /admin/{payouts,refunds}/:id/instructions` (có audit), `POST /admin/{payouts,refunds}/:id/mark-executed`.
+- Dev (tắt ở production): `POST /dev/simulate-payment`.
+
+**Publish** (`fdasmart.events`, qua outbox):
+- `escrow.created`, `escrow.funded`, `escrow.cancelled`, `escrow.expired`, `escrow.completed`, `escrow.disputed`, `escrow.refunded{revokes_purchase}`, `escrow.payout_paid`;
+- `payment.completed` (contract Ke_hoach §10.3, asset-service consume);
+- `payment.chain_submitted`, `anchor.requested`.
+
+**Consume:**
+- `asset.listed`, `asset.price_changed`, `asset.delisted` (queue `escrow-service.catalog`);
+- `payment.chain_confirmed`, `payment.chain_rejected`, `anchor.confirmed`, `anchor.failed` (queue `escrow-service.payments`).
+
+**Dataset nghiên cứu:** view `escrow.research_dataset`. Mỗi đơn đã trả tiền là một dòng, gồm: `order_ref` (hash), rail, mức kiểm định, số ngày window, bucket số tiền, tháng, trạng thái cuối, có dispute không, kết quả dispute, số giờ tới dispute, số giờ tới lúc hoàn tất, ai hoàn tất (buyer hay hết window), tiền muộn, số lỗi thanh toán, clawback. **Không có id nào.**
+
+---
+
+## 5. Kiểm tra sau khi sửa
+
+```bash
+# Unit + integration (Windows: AppControl chặn *.test.exe → chạy trong container; DB test là postgres dùng một lần)
+docker network create escrow-it; docker run -d --name escrow-it-pg --network escrow-it -e POSTGRES_PASSWORD=pg -e POSTGRES_DB=t postgres:16-alpine
+MSYS_NO_PATHCONV=1 docker run --rm --network escrow-it -v "$(pwd -W)/services/escrow-service/migrations:/m" migrate/migrate:v4.17.1 \
+  -path /m -database "postgres://postgres:pg@escrow-it-pg:5432/t?sslmode=disable&x-migrations-table=escrow_service_schema_migrations" up
+MSYS_NO_PATHCONV=1 docker run --rm --network escrow-it -v "$(pwd -W):/src" -v gomodcache:/go/pkg/mod -w /src/services/escrow-service \
+  -e GOTOOLCHAIN=local -e TEST_DATABASE_URL="postgres://postgres:pg@escrow-it-pg:5432/t?sslmode=disable" golang:1.26-alpine go test -p 1 -cover ./...
+# E2E (stack cô lập p3e2e, port lệch) — xem asset-service/test/e2e/README.md, chạy python e2e_escrow.py
+```
+
+Số liệu lần cuối (2026-09-29, Go 1.26.8):
+- Coverage: usecase 85.9%, metrics 95.3%, crypto 88.9%, provider 100%.
+- E2E `e2e_escrow.py`: **80/80**.
+- `govulncheck`: 0. `gosec`: không có HIGH/MEDIUM.
+
+---
+
+## 6. Bẫy đã gặp (đừng giẫm lại)
+
+- **Kênh AMQP dùng chung giữa các consumer** gây lỗi 503 "unexpected command received" và message kẹt unacked. escrow và blockchain đã chuyển sang mỗi consumer một channel. asset-service vẫn còn lỗi này; lúc stack khởi động thấy log 503 rồi tự nối lại.
+- **Contract `payment.completed`:** sai kiểu (UUID, `payment_rail`, `amount_vnd` là số nguyên / `amount_wei` là chuỗi, `paid_at` RFC3339) thì asset-service **drop im lặng**. Xem `commerce_usecase.go`.
+- **RPC không có timeout:** socket keep-alive chết làm consumer treo vô hạn thay vì fail. Đã sửa bằng `http.Client{Timeout: 15s}`. Đừng quay lại dùng `ethclient.Dial` trần.
+- **Reset Anvil nhưng giữ DB** làm tx hash lặp lại (cùng key, nonce, data), dẫn tới `TX_ALREADY_USED` / `KeyError: chain_submission`. Test phải dùng data ngẫu nhiên.
+- **Docker Desktop mất port publish** sau `network disconnect/connect`. Vì vậy script verify trong E2E chạy bên trong network `p3e2e_default`.
+- **E2E đặt `ANCHOR_INTERVAL=1h`:** mỗi tx anchor tạo một block Anvil (automine), sẽ cộng thêm confirmation cho các check thanh toán. Muốn chạy một lượt anchor thì restart `p3e2e-escrow-worker-1` (mọi job chạy một lần lúc khởi động).
+- **Sau khi `TRUNCATE assets` trên DB E2E** phải `FLUSHALL` Redis p3e2e; nếu không, rollup của asset-worker fail vì FK.
+- **Chạy thử checkout trên trình duyệt:** Next dev phải chạy ở :3000 (SIWE domain); mỗi buyer dùng một account Anvil riêng (ví chỉ link được với một account); đăng ký tài khoản bị rate limit theo IP.
+- **Fiber handler:** `Fail()` trả `nil` sau khi đã ghi response. Muốn dừng sớm thì `return Fail(...)`, đừng dùng lại error của nó. `withID(c, fn)` đã xử lý chuyện này.
+- **Python sửa file CRLF** (vd `apps/web/lib/api.ts`, `proxy.go`) phải giữ nguyên `\r\n`.
+
+---
+
+## 7. Việc còn mở / nợ kỹ thuật
+
+| Việc | Ghi chú |
+|---|---|
+| Provider thật (SePay/Casso/PayOS…) + reconcile sao kê (spec test 12) | chờ D1/D2 (pháp lý). Tách `PaymentProvider` khi viết implementation thứ hai (ADR-004 P10) |
+| Không có API xử lý payment `unmatched` | hiện admin hoàn tay qua ngân hàng (RUNBOOK) |
+| UI cho tài khoản nhận tiền / hàng đợi admin / timeline / summary | API đã có |
+| `asset.frozen` / `asset.slashed` → tự mở dispute (D7) | chưa làm; chưa có producer |
+| Dispute chia tỉ lệ, tích hợp M06 | seam: `POST /admin/orders/:id/resolve` |
+| Holdback theo `seller_tier` (D5b) | policy hiện chỉ theo `verification_level` |
+| Load test webhook (500/phút có trùng lặp, spec Phase 8) | chưa chạy; idempotency đã có test concurrency |
+| Alert rules Prometheus | mới có dashboard; PromQL gợi ý ở RUNBOOK §2 |
+| Helm chart | repo đang dùng manifest k8s thuần như các module khác |
+| Phân trang `/me/orders` | trả 50 đơn mới nhất (`ponytail:` trong code) |
+| Xoay vòng `ESCROW_DATA_KEY` | chưa hỗ trợ |
+| Anchor lag: anti-join toàn bảng mỗi lần scrape | `ponytail:`; thêm watermark khi `order_events` lên hàng triệu dòng |
+| Job flow (spec Phase 4) | bỏ theo quyết định U2 |
+
+---
+
+## 8. Lịch sử phase
+
+| Phase | Nội dung | Kiểm chứng |
+|---|---|---|
+| 0 | ADR-004 dual-rail, đối chiếu spec 05 với Ke_hoach | CP0 |
+| 1 | Skeleton, schema, state machine, big.Int split, order code, hash chain, ledger, outbox, projection | unit + integration, CP1 |
+| 2 | Tạo đơn trên 2 rail, webhook sandbox, chain-submission, verifier blockchain-service, hết hạn, tiền muộn | E2E 31/31, CP2 |
+| 3 | Confirm, auto-complete, dispute/resolve, `escrow.completed` → review | E2E 45/45, CP3 |
+| 4 | Frontend checkout 2 luồng, `/me/orders`, sửa kênh AMQP | Chrome thật, CP4 |
+| 5 | Payout/refund thủ công, tài khoản nhận tiền + step-up, holdback, clawback, thu hồi quyền tải | E2E 62/62, CP5 |
+| 6 | Anchoring Merkle → tx, `/proof` public, `verify_proof.py`, sửa timeout RPC | E2E 72/72, CP6 |
+| 7 | Timeline, escrow-summary, filter status, `research_dataset` (test 26), metrics + dashboard, k8s, gosec/govulncheck, RUNBOOK, HANDOVER | E2E 80/80, CP7 |

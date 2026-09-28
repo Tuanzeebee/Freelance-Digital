@@ -26,6 +26,9 @@ spec:
                 name: app-config
             - secretRef:
                 name: app-secrets
+            - secretRef:
+                name: blockchain-secrets
+                optional: true
           readinessProbe:
             httpGet:
               path: /health
