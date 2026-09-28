@@ -99,11 +99,30 @@ function BecomeSeller({ lang, keepBuying }: { lang: Lang; keepBuying: boolean })
   );
 }
 
+const SLOW_AFTER_MS = 5 * 60_000;
+
+/** Wall clock that re-renders every `ms` (keeps Date.now() out of render). */
+function useNow(ms: number) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(id);
+  }, [ms]);
+  return now;
+}
+
+const formatElapsed = (ms: number) => {
+  const s = Math.floor(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
 /** Steps 3–4: watch the pipeline, then register on-chain and list. */
 function Progress({ lang, assetId, onOpenAsset, onReset }: { lang: Lang; assetId: string; onOpenAsset?: (id: string) => void; onReset: () => void }) {
   const q = useAsset(assetId);
   const { list } = useAssetMutations();
   const a = q.data?.asset;
+  const now = useNow(1000);
+  const waited = isFull(a) ? Math.max(0, now - new Date(a.updated_at).getTime()) : 0;
   if (q.error) return <ErrorBox lang={lang} error={q.error} onRetry={() => q.refetch()} />;
   if (!isFull(a)) return <div className={`${card} h-32 animate-pulse`} />;
   const asset: Asset = a;
@@ -121,7 +140,17 @@ function Progress({ lang, assetId, onOpenAsset, onReset }: { lang: Lang; assetId
             <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
             {asset.status === 'REGISTERING'
               ? t(lang, 'Đang chờ giao dịch được xác nhận trên chain…', 'Waiting for the transaction to be confirmed…')
-              : t(lang, 'Quét virus, kiểm tra cấu trúc và so trùng lặp bằng AI — thường mất 1–3 phút.', 'Virus scan, structure checks and AI duplicate detection — usually 1–3 minutes.')}
+              : t(lang, 'Quét virus, kiểm tra cấu trúc và so trùng lặp bằng AI — vài giây với gói nhỏ, gói lớn có thể 1–2 phút.', 'Virus scan, structure checks and AI duplicate detection — seconds for small bundles, up to 1–2 minutes for large ones.')}
+            <span className="ml-auto font-mono tabular-nums">{formatElapsed(waited)}</span>
+          </p>
+        )}
+        {['PENDING', 'DETECTING'].includes(asset.status) && waited > SLOW_AFTER_MS && (
+          <p className="text-xs text-amber-600">
+            {t(
+              lang,
+              'Đang lâu hơn bình thường (hệ thống kiểm định bận hoặc vừa khởi động lại). Hệ thống sẽ tự gửi lại yêu cầu — bạn có thể rời trang và theo dõi trong "Tài sản của tôi".',
+              'Taking longer than usual (the verification pipeline is busy or restarting). It will be retried automatically — you can leave and follow it in "My assets".',
+            )}
           </p>
         )}
         {asset.status === 'HOLD' && (
