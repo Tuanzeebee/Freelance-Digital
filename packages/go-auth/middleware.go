@@ -78,6 +78,11 @@ func Middleware(v *Verifier, opts ...MiddlewareOptions) fiber.Handler {
 				c.Request().Header.Set(HeaderInternalTimestamp, strconv.FormatInt(ts.Unix(), 10))
 				c.Request().Header.Set(HeaderInternalSignature,
 					opt.Signer.Sign(id, claims.Username, rolesCSV, claims.Wallet, ts))
+				if len(claims.AMR) > 0 { // step-up checks downstream (e.g. payout accounts)
+					amr := strings.Join(claims.AMR, ",")
+					c.Request().Header.Set(HeaderUserAMR, amr)
+					c.Request().Header.Set(HeaderUserAMRSignature, opt.Signer.SignAMR(id, amr, ts))
+				}
 			}
 		}
 		return c.Next()

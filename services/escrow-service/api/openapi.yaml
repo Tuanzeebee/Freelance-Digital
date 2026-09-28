@@ -1,0 +1,541 @@
+openapi: 3.0.3
+info:
+  title: Prova escrow-service
+  version: "1.1.0"
+  description: |
+    Module 05 Escrow & Transactions — dual-rail checkout (spec services/asset-service/05_ESCROW_TRANSACTIONS.md,
+    ADR-004). One order = one asset = exactly one rail:
+      * FIAT_QR (`payment_method: vietqr`) — bank transfer by VietQR, no wallet needed.
+      * ONCHAIN_WALLET (`payment_method: avalanche_fuji_native`) — native AVAX on Fuji sent from the buyer's
+        own wallet to the platform treasury with the order reference as tx data.
+    Amounts, seller and destination always come from the server-side offer snapshot, never from the client.
+    Money is a decimal string (`amount`, `amount_wei`) because wei does not fit a JS number; `amount_vnd` is an
+    integer. Identity comes only from gateway-signed X-User-* headers (packages/go-auth InternalAuth).
+
+    Rate limits (Redis sliding window, per account when signed in, else per client IP): create order 10/min,
+    reads 120/min, writes 30/min, webhook 600/min per IP, proof 60/min per IP. 429 RATE_LIMITED with Retry-After.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: API Gateway (local)
+security:
+  - bearer: []
+
+paths:
+  /orders:
+    post:
+      x-phase: 2
+      summary: Create an order (or get the identical open one back)
+      description: |
+        201 for a new order, 200 when the buyer's open order for this asset on the same rail is returned.
+        The wallet rail needs a primary wallet in the access token (link + SIWE first).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [asset_id, payment_method]
+              properties:
+                asset_id: { type: string, format: uuid }
+                payment_method: { type: string, enum: [vietqr, avalanche_fuji_native] }
+      responses:
+        "201": { $ref: "#/components/responses/Order" }
+        "200": { $ref: "#/components/responses/Order" }
+        "400": { description: "VALIDATION_ERROR | SELF_PURCHASE | RAIL_UNAVAILABLE (no price for this rail, or wallet rail disabled)" }
+        "403": { description: "WALLET_REQUIRED — pay by QR, or connect and verify a wallet" }
+        "409": { description: "OFFER_UNAVAILABLE | ALREADY_PURCHASED | ORDER_OPEN (open order on the other rail; details.order_id)" }
+  /orders/{id}:
+    get:
+      x-phase: 2
+      summary: Order status (buyer, seller or admin; others get 404). Poll no faster than every 2 s.
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "200": { $ref: "#/components/responses/Order" }
+        "404": { description: NOT_FOUND }
+  /me/orders:
+    get:
+      x-phase: 4
+      summary: The caller's orders, newest first (max 50), without payment instructions
+      parameters:
+        - { name: role, in: query, schema: { type: string, enum: [buyer, seller], default: buyer } }
+        - { name: asset_id, in: query, schema: { type: string, format: uuid }, description: only orders for this asset }
+        - name: status
+          in: query
+          description: only orders in this status (Phase 7)
+          schema: { type: string, enum: [AWAITING_PAYMENT, CLAIM_WINDOW, DISPUTED, COMPLETED, REFUND_PENDING, REFUNDED, EXPIRED, CANCELLED] }
+      responses:
+        "200":
+          description: Envelope with `{items}`
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        order: { $ref: "#/components/schemas/Order" }
+                        asset_title: { type: string, description: from the offer projection; empty if unknown }
+        "400": { description: VALIDATION_ERROR }
+  /orders/{id}/timeline:
+    get:
+      x-phase: 7
+      summary: State changes and money movements of an order (buyer, seller or admin; others 404)
+      description: |
+        `events` are the hash-chained state changes (`anchor_tx` once the event's batch is on chain — see
+        /orders/{id}/proof). `money` lists payments (`detail` = match status), refunds (`detail` = reason),
+        payouts (`payout_main`, `payout_holdback`) and the holdback (`at` = release_at). No account numbers,
+        wallets or bank references.
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "200":
+          description: Envelope with `{order_id, status, events[], money[]}`
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  order_id: { type: string, format: uuid }
+                  status: { type: string }
+                  events:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        seq: { type: integer }
+                        from_status: { type: string }
+                        to_status: { type: string }
+                        actor: { type: string }
+                        at: { type: string, format: date-time }
+                        anchor_tx: { type: string }
+                  money:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        kind: { type: string, enum: [payment, refund, payout_main, payout_holdback, holdback] }
+                        detail: { type: string }
+                        status: { type: string }
+                        currency: { type: string, enum: [VND, AVAX_WEI] }
+                        amount: { type: string }
+                        at: { type: string, format: date-time }
+        "404": { description: NOT_FOUND }
+  /me/escrow-summary:
+    get:
+      x-phase: 7
+      summary: The caller's escrow position per currency, as buyer and as seller
+      description: |
+        Buyer: counts by state, `in_escrow` (paid, not yet released), `completed_amount`, `refunded`.
+        Seller: counts, `in_escrow` (seller_net still in claim window / dispute), `holdback_held`,
+        `payout_scheduled`, `paid_out`. Amounts are decimal strings in the row's currency. Empty lists when none.
+      responses:
+        "200": { description: "Envelope with `{as_buyer: [...], as_seller: [...]}`" }
+  /orders/{id}/cancel:
+    post:
+      x-phase: 2
+      summary: Buyer abandons an unpaid order
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "200": { $ref: "#/components/responses/Order" }
+        "409": { description: INVALID_STATE }
+  /orders/{id}/chain-submission:
+    post:
+      x-phase: 2
+      summary: Report the wallet tx hash (untrusted hint)
+      description: |
+        Never marks the order paid. blockchain-service verifies chain, destination, reference, receipt and
+        confirmations; the order moves to CLAIM_WINDOW only after `payment.chain_confirmed`. Accepted while
+        AWAITING_PAYMENT or EXPIRED (a late tx is handled as a late payment). Same hash again is idempotent.
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [chain_id, tx_hash]
+              properties:
+                chain_id: { type: integer, example: 43113 }
+                tx_hash: { type: string, pattern: "^0x[0-9a-fA-F]{64}$" }
+      responses:
+        "202":
+          description: Recorded, verification pending
+          content: { application/json: { schema: { $ref: "#/components/schemas/ChainSubmission" } } }
+        "400": { description: "VALIDATION_ERROR | WRONG_CHAIN" }
+        "409": { description: "INVALID_STATE (not a wallet order / not payable) | TX_ALREADY_USED" }
+  /orders/{id}/confirm:
+    post:
+      x-phase: 3
+      summary: Buyer confirms receipt → COMPLETED (publishes escrow.completed; opens the review gate)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "200": { $ref: "#/components/responses/Order" }
+        "404": { description: NOT_FOUND (not your order) }
+        "409": { description: INVALID_STATE (not in CLAIM_WINDOW) }
+  /orders/{id}/dispute:
+    post:
+      x-phase: 3
+      summary: Buyer disputes while the claim window is open → DISPUTED (auto-complete stops)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 10, maxLength: 2000 }
+      responses:
+        "200": { $ref: "#/components/responses/Order" }
+        "400": { description: VALIDATION_ERROR }
+        "409": { description: "INVALID_STATE | CLAIM_WINDOW_CLOSED" }
+  /admin/orders/{id}/resolve:
+    post:
+      x-phase: 3
+      summary: Admin decides a dispute (seam for M06) — favor_seller → COMPLETED, favor_buyer → REFUND_PENDING
+      description: favor_buyer queues a full manual refund to the funding payment (bank account or sending wallet).
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [outcome]
+              properties:
+                outcome: { type: string, enum: [favor_buyer, favor_seller] }
+      responses:
+        "200": { $ref: "#/components/responses/Order" }
+        "403": { description: FORBIDDEN (ADMIN only) }
+        "409": { description: INVALID_STATE (not DISPUTED) }
+  /me/payout-accounts:
+    get:
+      x-phase: 5
+      summary: The seller's active payout accounts (BANK for VND orders, EVM for AVAX orders)
+      description: Bank account numbers are stored AES-256-GCM sealed and only the last 4 digits are ever returned.
+      responses:
+        "200":
+          description: Envelope with `{items: [PayoutAccount]}`
+    post:
+      x-phase: 5
+      summary: Set (replace) the payout account of a kind — needs a fresh 2FA login
+      description: |
+        Step-up: the access token must come from a password + TOTP login (amr contains "otp"); a refreshed
+        token does not qualify, so the window is the access-token TTL (15 min). The gateway forwards amr as
+        X-User-AMR under its own HMAC. The previous account of the same kind is soft-deleted. 10/hour.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind]
+              properties:
+                kind: { type: string, enum: [BANK, EVM] }
+                bank_bin: { type: string, pattern: "^[0-9]{6}$", description: BANK — NAPAS BIN }
+                account_number: { type: string, description: "BANK — 6–19 digits (spaces ignored)" }
+                account_name: { type: string, description: BANK — uppercase without accents }
+                wallet_address: { type: string, description: EVM — 0x address }
+      responses:
+        "201": { description: "PayoutAccount (account_number_last4 only)" }
+        "400": { description: VALIDATION_ERROR }
+        "403": { description: STEP_UP_REQUIRED }
+  /me/payout-accounts/{id}:
+    delete:
+      x-phase: 5
+      summary: Remove a payout account (payouts then wait for a new one)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "200": { description: "{deleted: true}" }
+        "404": { description: NOT_FOUND }
+  /admin/payouts:
+    get:
+      x-phase: 5
+      summary: Payout queue (ADMIN). `account` is null while the seller has no account for the currency.
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [SCHEDULED, PAID], default: SCHEDULED } }
+      responses:
+        "200": { description: "Envelope with `{items: [Payout + account]}` (amount as decimal string)" }
+        "403": { description: FORBIDDEN }
+  /admin/payouts/{id}/instructions:
+    get:
+      x-phase: 5
+      summary: Decrypted destination of a SCHEDULED payout (ADMIN; every read is written to pii_access_log)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "200": { description: "Payout + destination {kind, bank_bin, account_number, account_name, wallet_address}" }
+        "409": { description: "PAYOUT_ACCOUNT_MISSING | INVALID_STATE (already paid)" }
+  /admin/payouts/{id}/mark-executed:
+    post:
+      x-phase: 5
+      summary: Record a payout the admin sent by hand (bank transfer / treasury wallet) — once
+      description: Ledger seller_payable → bank_clearing (VND) or chain_clearing (AVAX); publishes escrow.payout_paid.
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [executed_ref]
+              properties:
+                executed_ref: { type: string, maxLength: 128, description: bank transaction id or tx hash }
+      responses:
+        "200": { description: Payout (PAID) }
+        "400": { description: VALIDATION_ERROR }
+        "409": { description: "INVALID_STATE (already paid) | PAYOUT_ACCOUNT_MISSING" }
+  /admin/refunds:
+    get:
+      x-phase: 5
+      summary: Refund queue (ADMIN)
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [REQUESTED, REFUNDED, FAILED], default: REQUESTED } }
+      responses:
+        "200": { description: "Envelope with `{items: [Refund]}`" }
+  /admin/refunds/{id}/instructions:
+    get:
+      x-phase: 5
+      summary: Where a REQUESTED refund must go — always the payer of the source payment (ADMIN; audited)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "200": { description: "Refund + destination {payer_account, payer_name (FIAT_QR), payer_wallet (ONCHAIN_WALLET), source_txn}" }
+  /admin/refunds/{id}/mark-executed:
+    post:
+      x-phase: 5
+      summary: Record a refund the admin sent back — once
+      description: |
+        Ledger buyer_refundable → clearing. A dispute refund moves its order REFUND_PENDING → REFUNDED.
+        Publishes escrow.refunded {order_id, buyer_id, asset_id, amount, currency, reason, revokes_purchase};
+        revokes_purchase is true for dispute_buyer and for a clawback once the whole payment is back —
+        asset-service then revokes the download right.
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [executed_ref], properties: { executed_ref: { type: string, maxLength: 128 } } }
+      responses:
+        "200": { description: Refund (REFUNDED) }
+        "409": { description: INVALID_STATE }
+  /admin/orders/{id}/clawback:
+    post:
+      x-phase: 5
+      summary: Refund part or all of a COMPLETED order after the fact (late claim upheld, bank recall)
+      description: Funded from the held holdback first, then the reserve fund; queued as a refund to the source payment.
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [amount], properties: { amount: { type: string, description: decimal, order currency } } }
+      responses:
+        "200": { description: "{order_id, amount, from_holdback, from_reserve}" }
+        "409": { description: "INVALID_STATE (not COMPLETED) | REFUND_EXCEEDS_PAYMENT" }
+  /orders/{id}/proof:
+    get:
+      x-phase: 6
+      security: [{}]
+      summary: Public, independently checkable history of an order (hashes only, spec §8)
+      description: |
+        Every order event is hash-chained: event_hash = sha256(prev_event_hash || canonical_json), where
+        canonical_json is compact JSON with keys in this order: order_id, seq, from_status, to_status, actor,
+        evidence_hash, created_at (exactly the strings returned here). Every event hash is a leaf of a Merkle
+        tree (leaf = sha256(0x00 || event_hash), node = sha256(0x01 || left || right), an odd last node is
+        promoted) whose root is written on chain as the data of a 0-value self-transfer from the platform's
+        anchor address. `anchor` is null until the event is batched (every ANCHOR_INTERVAL, 10 min by default).
+        Verify without trusting the platform: services/escrow-service/scripts/verify_proof.py.
+        No buyer, seller, amount or payment data is returned.
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "200":
+          description: Envelope with the proof
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: "#/components/schemas/Proof" }
+        "404": { description: NOT_FOUND }
+        "429": { description: RATE_LIMITED }
+  /payments/webhook/{provider}:
+    post:
+      x-phase: 2
+      security: [{}]
+      summary: Bank-transfer notification (public; authenticated by provider signature)
+      description: |
+        `sandbox` only until D1/D2. Signature: header X-Sandbox-Signature = hex(HMAC-SHA256(secret, raw body)).
+        Idempotent per (provider, txn_id). 5xx means "retry".
+      parameters:
+        - { name: provider, in: path, required: true, schema: { type: string, enum: [sandbox] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [txn_id, amount, received_at]
+              properties:
+                txn_id: { type: string, maxLength: 128 }
+                amount: { type: integer, description: VND }
+                content: { type: string, description: transfer content as delivered by the bank }
+                account_no: { type: string, description: payer account (stored sealed, for refunds) }
+                account_name: { type: string }
+                received_at: { type: string, format: date-time }
+      responses:
+        "200":
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  match_status: { type: string, enum: [matched, amount_mismatch, late_accepted, late_after_expiry, duplicate_for_order, unmatched] }
+                  order_id: { type: string, format: uuid, nullable: true }
+                  duplicate: { type: boolean }
+        "401": { description: BAD_SIGNATURE }
+        "400": { description: BAD_PAYLOAD }
+        "404": { description: UNKNOWN_PROVIDER }
+  /admin/payments/unmatched:
+    get:
+      x-phase: 2
+      summary: Payments no order claimed (ADMIN role)
+      responses:
+        "200": { description: List of payments (amount as decimal string) }
+        "403": { description: FORBIDDEN }
+  /dev/simulate-payment:
+    post:
+      x-phase: 2
+      summary: Dev/demo only (never in production) — run the real pipeline for the caller's order
+      description: |
+        FIAT_QR: builds and signs a sandbox webhook. ONCHAIN_WALLET: synthesizes a payment.chain_confirmed.
+        `amount` / `content` overrides let demos show mismatches.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [order_id]
+              properties:
+                order_id: { type: string, format: uuid }
+                amount: { type: string, description: decimal override (VND or wei) }
+                content: { type: string, description: FIAT_QR transfer content override }
+      responses:
+        "200": { description: Result of the simulated payment }
+
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Order:
+      description: Envelope with an Order
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success: { type: boolean }
+              data: { $ref: "#/components/schemas/Order" }
+              error: { nullable: true }
+              meta: { type: object, properties: { timestamp: { type: string }, request_id: { type: string } } }
+  schemas:
+    Order:
+      type: object
+      properties:
+        order_id: { type: string, format: uuid }
+        order_code: { type: string, example: FDA7K2Q9MX, description: "transfer content for FIAT_QR" }
+        status: { type: string, enum: [AWAITING_PAYMENT, CLAIM_WINDOW, DISPUTED, COMPLETED, REFUND_PENDING, REFUNDED, EXPIRED, CANCELLED] }
+        payment_rail: { type: string, enum: [FIAT_QR, ONCHAIN_WALLET] }
+        asset_id: { type: string, format: uuid }
+        asset_version: { type: integer }
+        buyer_id: { type: string, format: uuid }
+        seller_id: { type: string, format: uuid }
+        currency: { type: string, enum: [VND, AVAX_WEI] }
+        amount: { type: string }
+        amount_vnd: { type: integer, nullable: true }
+        amount_wei: { type: string, nullable: true }
+        verification_level: { type: string }
+        claim_window_days: { type: integer }
+        payment_expires_at: { type: string, format: date-time }
+        funded_at: { type: string, format: date-time, nullable: true }
+        claim_window_ends_at: { type: string, format: date-time, nullable: true }
+        completed_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        payment:
+          description: Only for the buyer while AWAITING_PAYMENT
+          oneOf:
+            - $ref: "#/components/schemas/QRPayment"
+            - $ref: "#/components/schemas/WalletPayment"
+        chain_submission: { $ref: "#/components/schemas/ChainSubmission" }
+    QRPayment:
+      type: object
+      properties:
+        provider: { type: string, example: sandbox }
+        qr_url: { type: string, description: "VietQR Quick Link image (img.vietqr.io)" }
+        bank_bin: { type: string }
+        account_no: { type: string }
+        account_name: { type: string }
+        amount_vnd: { type: integer }
+        content: { type: string, description: must appear in the transfer content }
+        expires_at: { type: string, format: date-time }
+    WalletPayment:
+      type: object
+      description: Pass these unchanged to wagmi sendTransaction({ to, value: BigInt(amount_wei), data, chainId })
+      properties:
+        method: { type: string, example: avalanche_fuji_native }
+        chain_id: { type: integer, example: 43113 }
+        from: { type: string, description: the buyer's linked wallet that must send it }
+        to: { type: string, description: platform treasury }
+        amount_wei: { type: string }
+        data: { type: string, description: 32-byte order reference }
+        expires_at: { type: string, format: date-time }
+    ChainSubmission:
+      type: object
+      properties:
+        tx_hash: { type: string }
+        status: { type: string, enum: [PENDING, CONFIRMED, REJECTED] }
+        reason: { type: string, description: "REJECTED: WRONG_CHAIN | WRONG_DESTINATION | WRONG_REFERENCE | TX_REVERTED | TX_TIMEOUT; CONFIRMED: match status" }
+        created_at: { type: string, format: date-time }
+    Proof:
+      type: object
+      properties:
+        order_id: { type: string, format: uuid }
+        scheme: { type: string }
+        events:
+          type: array
+          items:
+            type: object
+            properties:
+              seq: { type: integer }
+              from_status: { type: string, description: empty for the first event }
+              to_status: { type: string }
+              actor: { type: string, enum: [buyer, seller, system, provider_webhook, chain_verifier, admin] }
+              evidence_hash: { type: string, description: hex, empty when none }
+              created_at: { type: string, description: RFC3339 with nanoseconds, exactly as hashed }
+              event_hash: { type: string, description: hex }
+              anchor:
+                nullable: true
+                type: object
+                properties:
+                  batch_id: { type: string, format: uuid }
+                  status: { type: string, enum: [PENDING, ANCHORED, FAILED] }
+                  merkle_root: { type: string, description: hex }
+                  leaf_index: { type: integer }
+                  leaf_count: { type: integer }
+                  proof:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        hash: { type: string }
+                        side: { type: string, enum: [left, right], description: where the sibling sits }
+                  chain_id: { type: integer, description: set once ANCHORED }
+                  tx_hash: { type: string }
+                  block_number: { type: integer }
+                  anchored_by: { type: string, description: the anchor address that sent the tx }
+                  explorer_url: { type: string }

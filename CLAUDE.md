@@ -257,6 +257,17 @@ make logs service=api-gateway # Xem logs
 
 ---
 
+## 📦 Module đã hoàn tất — đọc HANDOVER trước khi sửa
+
+| Module | Handover (đọc trước) | Quyết định |
+|--------|----------------------|------------|
+| 03 Asset Management | `services/asset-service/HANDOVER.md` | `docs/decisions/003-asset-management-v2.md` |
+| 05 Escrow & Transactions (thanh toán QR + ví) | `services/escrow-service/HANDOVER.md` | `docs/decisions/004-escrow-dual-rail.md` |
+
+Mỗi HANDOVER có: nguyên tắc không được phá, bản đồ "sửa gì mở file nào", bẫy đã gặp, việc còn mở.
+
+---
+
 ## 📝 Khi Claude làm task, PHẢI:
 
 1. Đọc CLAUDE.md này trước (đã làm rồi ✓)

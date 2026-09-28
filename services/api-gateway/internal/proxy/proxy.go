@@ -9,10 +9,11 @@ import (
 
 // Config carries the routing dependencies built in main.
 type Config struct {
-	UserServiceURL  string
-	AssetServiceURL string
-	RequireAuth     fiber.Handler // 401 without a valid access token
-	OptionalAuth    fiber.Handler // guest allowed; invalid token still 401
+	UserServiceURL   string
+	AssetServiceURL  string
+	EscrowServiceURL string
+	RequireAuth      fiber.Handler // 401 without a valid access token
+	OptionalAuth     fiber.Handler // guest allowed; invalid token still 401
 }
 
 // Register wires the /api/v1 routing table. Identity headers are stripped
@@ -26,6 +27,10 @@ type Config struct {
 //   - GET /assets*, /categories        optional (marketplace browse, guest ok)
 //   - other /assets*, /me/assets*,
 //     /downloads/*                     asset-service; auth decided below
+//   - /orders*, /me/orders*, /admin/{payments,refunds,payouts,orders}/*,
+//     /dev/*                           escrow-service, require access token
+//   - POST /payments/webhook/:provider escrow-service, public (provider-signed)
+//   - GET /orders/:id/proof            escrow-service, public (hashes only)
 //   - /profiles/me*, /reviews, rest    require access token
 func Register(app *fiber.App, cfg Config) {
 	if cfg.UserServiceURL == "" {
@@ -34,8 +39,12 @@ func Register(app *fiber.App, cfg Config) {
 	if cfg.AssetServiceURL == "" {
 		cfg.AssetServiceURL = envOr("ASSET_SERVICE_URL", "http://asset-service:8082")
 	}
+	if cfg.EscrowServiceURL == "" {
+		cfg.EscrowServiceURL = envOr("ESCROW_SERVICE_URL", "http://escrow-service:8086")
+	}
 	user := forward(cfg.UserServiceURL)
 	asset := forward(cfg.AssetServiceURL)
+	escrow := forward(cfg.EscrowServiceURL)
 
 	// public media (avatar variants)
 	app.Get("/media/*", user)
@@ -72,6 +81,17 @@ func Register(app *fiber.App, cfg Config) {
 	api.All("/me/assets/*", cfg.RequireAuth, asset)
 	api.Get("/downloads/:token", asset)
 	api.All("/moderation/assets/*", cfg.RequireAuth, asset)
+
+	// -- escrow-service (Module 05, ADR-004): orders and both payment rails.
+	// The provider webhook has no JWT: escrow-service verifies the provider
+	// signature itself. Admin paths are role-checked inside escrow-service.
+	api.Post("/payments/webhook/:provider", escrow)
+	api.Get("/orders/:id/proof", escrow) // anyone can verify an order's anchored history
+	for _, p := range []string{"/orders", "/orders/*", "/me/orders", "/me/orders/*", "/me/escrow-summary",
+		"/me/payout-accounts", "/me/payout-accounts/*", "/admin/payments/*", "/admin/refunds", "/admin/refunds/*",
+		"/admin/payouts", "/admin/payouts/*", "/admin/orders/*", "/dev/*"} {
+		api.All(p, cfg.RequireAuth, escrow)
+	}
 
 	// -- everything else on user-service (me, wallets, rbac, reviews) --
 	api.All("/*", cfg.RequireAuth, user)

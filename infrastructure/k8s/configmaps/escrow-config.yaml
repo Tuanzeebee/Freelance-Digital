@@ -1,0 +1,23 @@
+# Non-secret settings shared by escrow-service and escrow-worker (Module 05, ADR-004).
+# Money policy values are research parameters (ADR-004 P11): change here, not in code.
+# escrow-secrets — injected from Vault/external-secrets, never committed.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: escrow-config
+  namespace: freelance
+data:
+  APP_ENV: "production"
+  PORT: "8086"
+  PLATFORM_FEE_BPS: "800"
+  RESERVE_BPS: "100"
+  QR_TTL: "15m"
+  WALLET_TTL: "30m"
+  PAYMENT_CHAIN_ID: "43113"               # Fuji; 43114 on mainnet
+  PAYMENT_TREASURY_ADDRESS: ""            # public address; empty disables the wallet rail
+  VIETQR_BANK_BIN: "970422"
+  VIETQR_ACCOUNT_NAME: "FDASMART"
+  ANCHOR_INTERVAL: "10m"
+  ANCHOR_RETRY_AFTER: "15m"
+  EXPLORER_URL: "https://testnet.snowtrace.io"
+  WORKER_METRICS_PORT: "9090"

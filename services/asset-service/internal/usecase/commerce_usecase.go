@@ -171,6 +171,41 @@ func (u *CommerceUsecase) GrantFromPayment(ctx context.Context, payload []byte) 
 	return nil
 }
 
+// TopicEscrowRefunded is published by escrow-service when a refund was sent.
+const TopicEscrowRefunded = "escrow.refunded"
+
+// escrowRefunded is the escrow-service contract (subset). escrow-service
+// decides whether the refund undoes the purchase (dispute won by the buyer,
+// full clawback); a mismatch refund of a wrong transfer does not.
+type escrowRefunded struct {
+	OrderID         string `json:"order_id"`
+	RevokesPurchase bool   `json:"revokes_purchase"`
+}
+
+// RevokeFromRefund ends the download right of a refunded order. Delivered on
+// the same queue as payment.completed, after it (outbox order).
+func (u *CommerceUsecase) RevokeFromRefund(ctx context.Context, payload []byte) error {
+	var evt escrowRefunded
+	if err := json.Unmarshal(payload, &evt); err != nil {
+		return fmt.Errorf("CommerceUsecase.RevokeFromRefund: %w: %w", queue.ErrPermanent, err)
+	}
+	orderID, err := uuid.Parse(evt.OrderID)
+	if err != nil {
+		return fmt.Errorf("CommerceUsecase.RevokeFromRefund: %w: %w", queue.ErrPermanent, err)
+	}
+	if !evt.RevokesPurchase {
+		return nil
+	}
+	revoked, err := u.assets.RevokeEntitlement(ctx, orderID)
+	if err != nil {
+		return fmt.Errorf("CommerceUsecase.RevokeFromRefund: %w", err)
+	}
+	if !revoked {
+		log.Printf("escrow.refunded order %s: no active entitlement to revoke", orderID)
+	}
+	return nil
+}
+
 // DownloadLink is a short-lived link to the decrypted original.
 type DownloadLink struct {
 	URL       string    `json:"url"`

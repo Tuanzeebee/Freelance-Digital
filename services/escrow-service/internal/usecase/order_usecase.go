@@ -1,0 +1,373 @@
+package usecase
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"math/big"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/entity"
+	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/provider"
+	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/repository"
+)
+
+// OrderSettings are the money/rail parameters from config.
+type OrderSettings struct {
+	FeeBps    int64
+	QRTTL     time.Duration
+	WalletTTL time.Duration
+	ChainID   int64
+	Treasury  string // empty disables the wallet rail
+}
+
+// OrderUsecase creates orders on either rail and serves the buyer's side of
+// the payment step (ADR-004).
+type OrderUsecase struct {
+	store *repository.Store
+	qr    *provider.Sandbox
+	cfg   OrderSettings
+	now   func() time.Time
+}
+
+// NewOrderUsecase returns an OrderUsecase.
+func NewOrderUsecase(store *repository.Store, qr *provider.Sandbox, cfg OrderSettings) *OrderUsecase {
+	return &OrderUsecase{store: store, qr: qr, cfg: cfg, now: time.Now}
+}
+
+// Viewer is the authenticated caller (from gateway-signed identity headers).
+type Viewer struct {
+	AccountID uuid.UUID
+	Wallet    string // primary wallet from the access token; "" when none
+	Admin     bool
+	// StepUp: the access token came from a password + TOTP login in the last
+	// access-token TTL (amr contains "otp"; a refresh drops it).
+	StepUp bool
+}
+
+var (
+	addressRe = regexp.MustCompile(`^0x[0-9a-fA-F]{40}$`)
+	txHashRe  = regexp.MustCompile(`^0x[0-9a-fA-F]{64}$`)
+)
+
+// Create opens an order for one asset on the chosen rail. The amount, seller
+// and destination come only from the server-side offer snapshot. Returns
+// created=false when the buyer's identical open order is returned instead.
+func (u *OrderUsecase) Create(ctx context.Context, buyer Viewer, assetID uuid.UUID, method string) (*entity.Order, bool, error) {
+	rail, err := u.railFor(method, buyer)
+	if err != nil {
+		return nil, false, err
+	}
+	offer, err := u.store.GetOffer(ctx, assetID)
+	if errors.Is(err, repository.ErrNotFound) || (err == nil && !offer.Listed) {
+		return nil, false, ErrOfferUnavailable
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("OrderUsecase.Create: %w", err)
+	}
+	if offer.SellerID == buyer.AccountID {
+		return nil, false, ErrSelfPurchase
+	}
+	amount := offer.PriceVND
+	if rail == entity.RailOnchainWallet {
+		amount = offer.PriceAVAXWei
+	}
+	if amount == nil {
+		return nil, false, ErrRailUnavailable
+	}
+
+	for attempt := 0; ; attempt++ {
+		if o, created, err := u.existing(ctx, buyer.AccountID, assetID, rail); err != nil || o != nil {
+			return o, created, err
+		}
+		o, err := u.newOrder(ctx, buyer, offer, rail, amount)
+		if err != nil {
+			return nil, false, err
+		}
+		err = u.store.InTx(ctx, func(tx *repository.Tx) error {
+			if err := tx.InsertOrderChecked(ctx, o); err != nil {
+				return err
+			}
+			if err := appendEvent(ctx, tx, o.ID, "", entity.StatusAwaitingPayment, entity.ActorBuyer, nil, o.CreatedAt); err != nil {
+				return err
+			}
+			return enqueue(ctx, tx, TopicEscrowCreated, newOrderEvent(o, o.CreatedAt))
+		})
+		switch {
+		case err == nil:
+			return o, true, nil
+		case attempt < 3 && (errors.Is(err, repository.ErrOpenOrderExists) || errors.Is(err, repository.ErrOrderCodeTaken)):
+			continue // lost a race to a concurrent create, or a code collision: re-check and retry
+		default:
+			return nil, false, fmt.Errorf("OrderUsecase.Create: %w", err)
+		}
+	}
+}
+
+func (u *OrderUsecase) railFor(method string, buyer Viewer) (entity.Rail, error) {
+	switch method {
+	case MethodVietQR:
+		return entity.RailFiatQR, nil
+	case MethodFujiNative:
+		if u.cfg.Treasury == "" {
+			return "", ErrRailUnavailable
+		}
+		if !addressRe.MatchString(buyer.Wallet) {
+			return "", ErrWalletRequired
+		}
+		return entity.RailOnchainWallet, nil
+	default:
+		return "", fmt.Errorf("%w: payment_method must be %q or %q", ErrValidation, MethodVietQR, MethodFujiNative)
+	}
+}
+
+// existing returns the buyer's open order when it is on the same rail, and
+// refuses a second purchase or a rail switch (ADR-004 P9).
+func (u *OrderUsecase) existing(ctx context.Context, buyerID, assetID uuid.UUID, rail entity.Rail) (*entity.Order, bool, error) {
+	open, err := u.store.OpenOrder(ctx, buyerID, assetID)
+	switch {
+	case err == nil && open.Rail == rail:
+		return open, false, nil
+	case err == nil:
+		return nil, false, &OrderOpenError{OrderID: open.ID}
+	case !errors.Is(err, repository.ErrNotFound):
+		return nil, false, fmt.Errorf("OrderUsecase.existing: %w", err)
+	}
+	bought, err := u.store.HasPurchase(ctx, buyerID, assetID)
+	if err != nil {
+		return nil, false, fmt.Errorf("OrderUsecase.existing: %w", err)
+	}
+	if bought {
+		return nil, false, ErrAlreadyPurchased
+	}
+	return nil, false, nil
+}
+
+func (u *OrderUsecase) newOrder(ctx context.Context, buyer Viewer, offer *entity.Offer, rail entity.Rail, amount *big.Int) (*entity.Order, error) {
+	policy, err := u.store.Policy(ctx, offer.VerificationLevel)
+	if errors.Is(err, repository.ErrNotFound) {
+		policy, err = u.store.Policy(ctx, "none")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("OrderUsecase.newOrder: %w", err)
+	}
+	split, err := SplitAmount(amount, u.cfg.FeeBps, policy.HoldbackBps)
+	if err != nil {
+		return nil, fmt.Errorf("OrderUsecase.newOrder: %w", err)
+	}
+	code, err := NewOrderCode()
+	if err != nil {
+		return nil, fmt.Errorf("OrderUsecase.newOrder: %w", err)
+	}
+	now := u.now().UTC().Truncate(time.Microsecond)
+	o := &entity.Order{
+		ID: uuid.New(), OrderCode: code, BuyerID: buyer.AccountID, SellerID: offer.SellerID,
+		AssetID: offer.AssetID, AssetVersion: offer.AssetVersion, Rail: rail, Currency: entity.CurrencyVND,
+		Amount: new(big.Int).Set(amount), PlatformFee: split.Fee, HoldbackAmount: split.Holdback, SellerNet: split.SellerNet,
+		VerificationLevel: policy.VerificationLevel, ClaimWindowDays: policy.ClaimWindowDays, HoldbackDays: policy.HoldbackDays,
+		Status: entity.StatusAwaitingPayment, PaymentExpiresAt: now.Add(u.cfg.QRTTL), CreatedAt: now, UpdatedAt: now,
+	}
+	if rail == entity.RailOnchainWallet {
+		o.Currency, o.PaymentExpiresAt = entity.CurrencyAVAXWei, now.Add(u.cfg.WalletTTL)
+		o.PayerWallet, o.ChainID, o.Destination = strings.ToLower(buyer.Wallet), u.cfg.ChainID, strings.ToLower(u.cfg.Treasury)
+		o.ChainRef = make([]byte, 32)
+		if _, err := rand.Read(o.ChainRef); err != nil {
+			return nil, fmt.Errorf("OrderUsecase.newOrder: %w", err)
+		}
+	}
+	return o, nil
+}
+
+// OrderView is an order plus what its viewer needs to pay or follow it.
+type OrderView struct {
+	Order           *entity.Order
+	QR              *provider.QR            // FIAT_QR, while payable
+	Wallet          *WalletPayment          // ONCHAIN_WALLET, while payable
+	ChainSubmission *entity.ChainSubmission // latest reported tx
+}
+
+// WalletPayment is exactly what the browser passes to sendTransaction.
+type WalletPayment struct {
+	Method    string    `json:"method"`
+	ChainID   int64     `json:"chain_id"`
+	From      string    `json:"from"`
+	To        string    `json:"to"`
+	AmountWei string    `json:"amount_wei"`
+	Data      string    `json:"data"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// Get returns an order to its buyer, seller or an admin. Anyone else gets
+// ErrNotFound so order ids cannot be probed.
+func (u *OrderUsecase) Get(ctx context.Context, viewer Viewer, id uuid.UUID) (*OrderView, error) {
+	o, err := u.store.GetOrder(ctx, id)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("OrderUsecase.Get: %w", err)
+	}
+	if viewer.AccountID != o.BuyerID && viewer.AccountID != o.SellerID && !viewer.Admin {
+		return nil, ErrNotFound
+	}
+	return u.View(ctx, viewer, o)
+}
+
+// View builds what a viewer sees of an order: payment instructions only for
+// its buyer while it is payable.
+func (u *OrderUsecase) View(ctx context.Context, viewer Viewer, o *entity.Order) (*OrderView, error) {
+	v := &OrderView{Order: o}
+	if viewer.AccountID == o.BuyerID && o.Status == entity.StatusAwaitingPayment {
+		if o.Rail == entity.RailFiatQR {
+			qr := u.qr.QRFor(o.OrderCode, o.Amount.Int64())
+			v.QR = &qr
+		} else {
+			v.Wallet = &WalletPayment{Method: MethodFujiNative, ChainID: o.ChainID, From: o.PayerWallet, To: o.Destination,
+				AmountWei: o.Amount.String(), Data: refHex(o.ChainRef), ExpiresAt: o.PaymentExpiresAt}
+		}
+	}
+	if o.Rail == entity.RailOnchainWallet {
+		cs, err := u.store.LatestChainSubmission(ctx, o.ID)
+		if err != nil {
+			return nil, fmt.Errorf("OrderUsecase.view: %w", err)
+		}
+		v.ChainSubmission = cs
+	}
+	return v, nil
+}
+
+// Cancel lets the buyer abandon an unpaid order (spec §9).
+func (u *OrderUsecase) Cancel(ctx context.Context, buyer Viewer, id uuid.UUID) (*entity.Order, error) {
+	var out *entity.Order
+	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
+		o, err := u.lockOwn(ctx, tx, buyer, id)
+		if err != nil {
+			return err
+		}
+		if o.Status != entity.StatusAwaitingPayment {
+			return ErrInvalidState
+		}
+		now := u.now()
+		if err := transition(ctx, tx, o, entity.StatusCancelled, entity.ActorBuyer, nil, now); err != nil {
+			return err
+		}
+		out = o
+		return enqueue(ctx, tx, TopicEscrowCancelled, newOrderEvent(o, now))
+	})
+	if err != nil {
+		return nil, fmt.Errorf("OrderUsecase.Cancel: %w", err)
+	}
+	return out, nil
+}
+
+// SubmitChainTx records the buyer's tx hash as an untrusted hint and asks
+// blockchain-service to verify it. It never marks the order paid.
+func (u *OrderUsecase) SubmitChainTx(ctx context.Context, buyer Viewer, id uuid.UUID, txHash string) (*entity.ChainSubmission, error) {
+	if !txHashRe.MatchString(txHash) {
+		return nil, fmt.Errorf("%w: tx_hash must be 0x + 64 hex characters", ErrValidation)
+	}
+	txHash = strings.ToLower(txHash)
+	var out *entity.ChainSubmission
+	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
+		o, err := u.lockOwn(ctx, tx, buyer, id)
+		if err != nil {
+			return err
+		}
+		// EXPIRED stays accepted: a tx sent just before expiry is still money
+		// on the way, handled as a late payment (P7).
+		if o.Rail != entity.RailOnchainWallet ||
+			(o.Status != entity.StatusAwaitingPayment && o.Status != entity.StatusExpired) {
+			return ErrInvalidState
+		}
+		cs := entity.ChainSubmission{TxHash: txHash, OrderID: o.ID, EventID: uuid.New(), Status: "PENDING", CreatedAt: u.now()}
+		owner, inserted, err := tx.InsertChainSubmission(ctx, cs)
+		if err != nil {
+			return err
+		}
+		if owner != o.ID {
+			return ErrTxAlreadyUsed
+		}
+		out = &cs
+		if !inserted {
+			return nil // same hash reported again: already being verified
+		}
+		return enqueue(ctx, tx, TopicChainSubmitted, chainSubmitted{
+			EventID: cs.EventID.String(), SchemaVersion: eventSchemaVersion, OrderID: o.ID.String(), ChainID: o.ChainID,
+			TxHash: txHash, ExpectedFrom: o.PayerWallet, ExpectedTo: o.Destination, ExpectedAmountWei: o.Amount.String(),
+			ExpectedData: refHex(o.ChainRef), ExpiresAt: o.PaymentExpiresAt})
+	})
+	if err != nil {
+		return nil, fmt.Errorf("OrderUsecase.SubmitChainTx: %w", err)
+	}
+	return out, nil
+}
+
+// lockOwn locks an order the caller bought; other callers get ErrNotFound.
+func (u *OrderUsecase) lockOwn(ctx context.Context, tx *repository.Tx, buyer Viewer, id uuid.UUID) (*entity.Order, error) {
+	o, err := tx.LockOrder(ctx, id)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if o.BuyerID != buyer.AccountID {
+		return nil, ErrNotFound
+	}
+	return o, nil
+}
+
+// ExpireDue moves unpaid orders past their payment window to EXPIRED
+// (escrow-worker). A payment racing the expiry is serialized by the row
+// lock: whichever commits first wins, and a late payment follows P7.
+func (u *OrderUsecase) ExpireDue(ctx context.Context) (int, error) {
+	now := u.now()
+	ids, err := u.store.DueAwaiting(ctx, now, 100)
+	if err != nil {
+		return 0, fmt.Errorf("OrderUsecase.ExpireDue: %w", err)
+	}
+	n := 0
+	for _, id := range ids {
+		expired := false
+		err := u.store.InTx(ctx, func(tx *repository.Tx) error {
+			o, err := tx.LockOrder(ctx, id)
+			if err != nil {
+				return err
+			}
+			if o.Status != entity.StatusAwaitingPayment || !o.PaymentExpiresAt.Before(now) {
+				return nil // paid or cancelled meanwhile
+			}
+			if err := transition(ctx, tx, o, entity.StatusExpired, entity.ActorSystem, nil, now); err != nil {
+				return err
+			}
+			expired = true
+			return enqueue(ctx, tx, TopicEscrowExpired, newOrderEvent(o, now))
+		})
+		if err != nil {
+			return n, fmt.Errorf("OrderUsecase.ExpireDue %s: %w", id, err)
+		}
+		if expired {
+			n++
+		}
+	}
+	return n, nil
+}
+
+// Mine lists the caller's newest orders as buyer (or seller), optionally for
+// one asset — the checkout panel uses it to resume an order after a reload.
+func (u *OrderUsecase) Mine(ctx context.Context, viewer Viewer, asSeller bool, assetID *uuid.UUID, status entity.Status) ([]repository.OrderListItem, error) {
+	if status != "" && !knownStatus[status] {
+		return nil, fmt.Errorf("%w: unknown status %q", ErrValidation, status)
+	}
+	// ponytail: newest 50, no cursor; add keyset paging (created_at, id) when a user has more.
+	items, err := u.store.ListOrders(ctx, viewer.AccountID, asSeller, assetID, string(status), 50)
+	if err != nil {
+		return nil, fmt.Errorf("OrderUsecase.Mine: %w", err)
+	}
+	return items, nil
+}

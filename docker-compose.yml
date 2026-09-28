@@ -79,10 +79,11 @@ services:
       JWKS_URL: http://user-service:8081/.well-known/jwks.json
       USER_SERVICE_URL: http://user-service:8081
       ASSET_SERVICE_URL: http://asset-service:8082
+      ESCROW_SERVICE_URL: http://escrow-service:8086
       # D6: gateway signs forwarded X-User-* identity headers with this secret.
       INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
-    # Proxies only user-service + asset-service (internal/proxy/proxy.go).
-    depends_on: [user-service, asset-service]
+    # Proxies user-service, asset-service, escrow-service (internal/proxy/proxy.go).
+    depends_on: [user-service, asset-service, escrow-service]
 
   user-service:
     build:
@@ -188,6 +189,49 @@ services:
       clamav:
         condition: service_started
 
+  # ---------- Module 05 escrow (orders, QR + wallet payments, ADR-004) ----------
+  escrow-service:
+    build:
+      # Repo-root context: imports packages/go-auth via go.mod replace.
+      context: .
+      dockerfile: services/escrow-service/Dockerfile
+    ports: ["8086:8086"]
+    environment: &escrow-env
+      DATABASE_URL: postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      REDIS_URL: redis://redis:6379/2
+      INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
+      APP_ENV: development
+      # FIAT_QR (sandbox provider until D1/D2): platform receiving account shown in the QR.
+      VIETQR_BANK_BIN: ${VIETQR_BANK_BIN:-970422}
+      VIETQR_ACCOUNT_NO: ${VIETQR_ACCOUNT_NO:-0000000000}
+      VIETQR_ACCOUNT_NAME: ${VIETQR_ACCOUNT_NAME:-FDASMART SANDBOX}
+      SANDBOX_WEBHOOK_SECRET: ${SANDBOX_WEBHOOK_SECRET:-dev-sandbox-webhook-secret}
+      ESCROW_DATA_KEY: ${ESCROW_DATA_KEY:-}
+      # ONCHAIN_WALLET: public Fuji treasury address (no key anywhere). Empty = QR only.
+      PAYMENT_TREASURY_ADDRESS: ${PAYMENT_TREASURY_ADDRESS:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  escrow-worker:
+    # Same image: outbox relay (payment.completed / escrow.* must reach
+    # asset-service and user-service), so it runs in the default profile.
+    build:
+      context: .
+      dockerfile: services/escrow-service/Dockerfile
+    entrypoint: ["/escrow-worker"]
+    environment: *escrow-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
   # ---------- Module 03 asset infra ----------
   minio:
     # Upstream stopped publishing minio/minio images (2025); pgsty/minio is the
@@ -257,6 +301,12 @@ services:
       # Signs EIP-712 attestations only — never sends transactions. Must hold
       # REGISTRAR_ROLE on the registry. Empty disables the registrar pipeline.
       REGISTRAR_PRIVATE_KEY: ${REGISTRAR_PRIVATE_KEY:-}
+      # Wallet-rail payment verifier (ADR-004): public address only.
+      PAYMENT_TREASURY_ADDRESS: ${PAYMENT_TREASURY_ADDRESS:-}
+      # Escrow evidence anchoring (spec §8): a dedicated low-balance key that
+      # only pays gas for 0-value self-transfers carrying a Merkle root. Never
+      # the treasury or registrar key; Vault in production. Empty disables it.
+      ANCHOR_PRIVATE_KEY: ${ANCHOR_PRIVATE_KEY:-}
     depends_on:
       rabbitmq:
         condition: service_healthy

@@ -1,0 +1,79 @@
+'use client';
+// "Đơn hàng của tôi": the buyer's purchases and the seller's sales, straight
+// from escrow-service (GET /me/orders). Paying, confirming and disputing live
+// on the asset page's checkout panel — a row opens it.
+import React, { useState } from 'react';
+import { ChevronRight, QrCode, Receipt, Wallet } from 'lucide-react';
+
+import { formatAVAX, formatDate, formatVND } from '@/lib/format';
+import { orderStatusLabel, useMyOrders } from '@/lib/orders';
+
+import { Chip, EmptyState, ErrorBox, Lang, PageHeader, Segmented, Shimmer, card, heading, t } from './ui';
+
+export default function MyOrdersView({ lang, onOpenAsset }: { lang: Lang; onOpenAsset: (assetId: string) => void }) {
+  const [role, setRole] = useState<'buyer' | 'seller'>('buyer');
+  const q = useMyOrders(role);
+
+  return (
+    <div className="max-w-5xl mx-auto space-y-6 pb-16">
+      <PageHeader
+        kicker={t(lang, 'Giao dịch bảo chứng', 'Escrow')}
+        title={t(lang, 'Đơn hàng của tôi', 'My orders')}
+        subtitle={t(lang, 'Tiền được giữ trung gian đến khi người mua xác nhận hoặc hết hạn khiếu nại.', 'Funds are held in escrow until the buyer confirms or the claim window ends.')}
+      />
+      <Segmented
+        id="my-orders-role"
+        ariaLabel={t(lang, 'Vai trò', 'Role')}
+        value={role}
+        onChange={setRole}
+        options={[
+          { value: 'buyer', label: t(lang, 'Đã mua', 'Purchases') },
+          { value: 'seller', label: t(lang, 'Đã bán', 'Sales') },
+        ]}
+      />
+
+      {q.isLoading ? (
+        <div className="space-y-2">{[0, 1, 2].map((i) => <Shimmer key={i} className="h-16" />)}</div>
+      ) : q.error ? (
+        <ErrorBox lang={lang} error={q.error} onRetry={() => q.refetch()} />
+      ) : !q.data?.length ? (
+        <EmptyState
+          icon={Receipt}
+          title={role === 'buyer' ? t(lang, 'Chưa có đơn mua nào', 'No purchases yet') : t(lang, 'Chưa có đơn bán nào', 'No sales yet')}
+          body={t(lang, 'Đơn hàng xuất hiện ở đây ngay khi được tạo.', 'Orders show up here as soon as they are created.')}
+        />
+      ) : (
+        <ul className={`${card} divide-y divide-slate-100 dark:divide-white/[0.06] overflow-hidden`}>
+          {q.data.map(({ order: o, asset_title }) => {
+            const s = orderStatusLabel(lang, o.status);
+            const Rail = o.payment_rail === 'FIAT_QR' ? QrCode : Wallet;
+            return (
+              <li key={o.order_id}>
+                <button
+                  type="button"
+                  onClick={() => onOpenAsset(o.asset_id)}
+                  className="w-full grid grid-cols-[auto_1fr_auto_auto] items-center gap-4 px-5 py-4 text-left hover:bg-slate-50 dark:hover:bg-white/[0.02] cursor-pointer"
+                >
+                  <Rail className="w-5 h-5 text-slate-400" strokeWidth={1.75} aria-label={o.payment_rail} />
+                  <span className="min-w-0">
+                    <span className={`block truncate text-[14px] font-semibold ${heading}`}>{asset_title || o.asset_id}</span>
+                    <span className="block text-xs text-slate-500">
+                      <span className="font-mono">{o.order_code}</span> · {formatDate(o.created_at, lang)}
+                    </span>
+                  </span>
+                  <span className="text-right">
+                    <span className={`block text-[13px] font-semibold tabular-nums ${heading}`}>
+                      {o.currency === 'VND' ? formatVND(o.amount_vnd) : formatAVAX(o.amount_wei)}
+                    </span>
+                    <Chip tone={s.tone}>{s.text}</Chip>
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-slate-300" strokeWidth={2} />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

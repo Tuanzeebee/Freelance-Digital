@@ -11,6 +11,7 @@ Black-box scripts (Python stdlib only) against a real, **isolated** compose stac
 | `e2e_p5.py` | marketplace: PATCH+ETag, list/unlist, keyset paging over 10k seeded assets, Meilisearch, p95 < 150 ms | 31/31 |
 | `e2e_p6.py` | ownership projection, entitlement + download tokens, tracking/analytics, moderation, new version, outbox across a RabbitMQ restart | 28/28 |
 | `e2e_p7.py` | metrics, FAILED → DETECTING retry, all consumers survive a RabbitMQ restart, gateway refuses the dev HMAC secret in production | 15/15 |
+| `e2e_escrow.py` | Module 05 dual-rail checkout: offer projection, QR order + signed sandbox webhook (mismatch, redelivery, unmatched), wallet order with a real Anvil tx verified by blockchain-service (confirmations, wrong reference, reused hash), entitlement → download, confirm → user-service review gate, dispute → admin favor_buyer refund, worker auto-complete, expiry, ledger balance; Phase 5: payout accounts with 2FA step-up (signed `X-User-AMR`), sealed account number + audited admin instructions, payout mark-executed once, AVAX refund sent from the treasury (Anvil #9) → order REFUNDED → `escrow.refunded` → asset-service revokes the download, clawback holdback-then-reserve + cap, worker holdback release; Phase 6: public `/orders/:id/proof` (hashes only), worker batch → Merkle root anchored on Anvil (anchor key = Anvil #8), `escrow-service/scripts/verify_proof.py` VERIFIED, event edited in the DB → verification FAILS, RPC down (anvil disconnected) → orders still paid + batch FAILED → reconnect → retried and ANCHORED; Phase 7: timeline (events + anchor tx + money), escrow-summary, `/me/orders?status=`, `research_dataset` variables and no identifiers (spec test 26), escrow-service `/metrics` + escrow-worker DB gauges on 29091 | 80/80 |
 | `e2e_persona.py` | user-service `PUT /me/role` through the gateway (register → OTP → login → persona → refresh) | 10/10 |
 
 Scripts chain on each other (`e2e_p7` → `e2e_p4` → `e2e_p3` helpers): always run **from this directory**.
@@ -26,8 +27,9 @@ F="-p p3e2e -f docker-compose.yml -f $E2E/compose.e2e.yml"
 
 # 1. infra (build services ONE AT A TIME on small machines — parallel builds hung Docker Desktop)
 docker compose $F up -d postgres rabbitmq redis mailhog minio minio-init meilisearch clamav
-for s in asset-service blockchain-service user-service api-gateway; do docker compose $F build $s; done
+for s in asset-service blockchain-service user-service api-gateway escrow-service; do docker compose $F build $s; done
 docker tag p3e2e-asset-service:latest p3e2e-asset-worker:latest   # same image
+docker tag p3e2e-escrow-service:latest p3e2e-escrow-worker:latest # same image
 
 # 2. migrations (per-service version table, same as `make migrate-up`)
 for dir in services/*/migrations; do svc=$(basename $(dirname $dir)); \
@@ -36,17 +38,17 @@ for dir in services/*/migrations; do svc=$(basename $(dirname $dir)); \
 
 # 3. local chain + AssetRegistry (deployer = Anvil #0 = admin + REGISTRAR_ROLE -> 0x5FbDB2315678afecb367f032d93F642f64180aa3)
 docker run -d --name anvil --network p3e2e_default -p 8545:8545 --entrypoint anvil ghcr.io/foundry-rs/foundry:latest --host 0.0.0.0 --chain-id 43113
-BIN=0x$(tr -d '\r\n ' < services/blockchain-service/internal/contract/testdata/AssetRegistry.bin)
+BIN=$(tr -d '\r\n ' < services/blockchain-service/internal/contract/testdata/AssetRegistry.bin)   # file already starts with 0x
 MSYS_NO_PATHCONV=1 docker run --rm --network p3e2e_default --entrypoint cast ghcr.io/foundry-rs/foundry:latest send \
   --rpc-url http://anvil:8545 --private-key 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80 \
   --create "$BIN" "constructor(address)" 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
 
 # 4. services
-docker compose $F up -d --no-build user-service asset-service asset-worker blockchain-service api-gateway
+docker compose $F up -d --no-build user-service asset-service asset-worker blockchain-service api-gateway escrow-service escrow-worker
 
 # 5. tests
 cd $E2E
-python e2e_p3.py && python e2e_p4.py && python e2e_p6.py && python e2e_p7.py && python e2e_persona.py
+python e2e_p3.py && python e2e_p4.py && python e2e_p6.py && python e2e_p7.py && python e2e_persona.py && python e2e_escrow.py
 # p5 needs a clean asset table + 10k seed + reindex first:
 docker exec p3e2e-postgres-1 psql -U freelance -c "TRUNCATE assets CASCADE"
 docker exec -i p3e2e-postgres-1 psql -U freelance -q < seed.sql
@@ -57,5 +59,12 @@ python e2e_p5.py
 docker compose $F stop && docker stop anvil
 ```
 
-Ports: gateway 28080, asset-service 28082, worker metrics 29090, MinIO 29000, RabbitMQ 25672 / UI 25673, Postgres 55432.
+Ports: gateway 28080, asset-service 28082, escrow-service 28086, worker metrics 29090 (asset) / 29091 (escrow), MinIO 29000, RabbitMQ 25672 / UI 25673, Postgres 55432.
 If a test fails on "already exists"/duplicate data from an earlier run, `TRUNCATE assets CASCADE` (test DB only) and rerun.
+After a truncate also clear Redis (`docker exec p3e2e-redis-1 redis-cli FLUSHALL`): stale traffic counters of deleted assets make the
+asset-worker rollup fail its whole batch on the `asset_stats_daily` FK (p6 analytics checks then fail).
+`e2e_escrow.py` Phase 6: `ANCHOR_INTERVAL` is 1h in this stack (each anchor tx mines an Anvil block and would add confirmations to
+the payment checks), so the script triggers anchoring rounds by restarting `p3e2e-escrow-worker-1`. The verifier runs in
+`python:3.11-alpine` on `p3e2e_default`: the RPC-down step disconnects/reconnects `anvil`, after which Docker Desktop stops
+forwarding host port 8545 (`docker rm -f anvil`, start it again and redeploy the registry if you need `localhost:8545`).
+Resetting Anvil while keeping the DB replays deterministic tx hashes; the script uses random tx data where that matters.

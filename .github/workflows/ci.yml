@@ -28,6 +28,7 @@ jobs:
       api-gateway: ${{ steps.filter.outputs.api-gateway }}
       user-service: ${{ steps.filter.outputs.user-service }}
       asset-service: ${{ steps.filter.outputs.asset-service }}
+      escrow-service: ${{ steps.filter.outputs.escrow-service }}
       blockchain-service: ${{ steps.filter.outputs.blockchain-service }}
       notification-service: ${{ steps.filter.outputs.notification-service }}
       ai-service: ${{ steps.filter.outputs.ai-service }}
@@ -48,6 +49,7 @@ jobs:
               - 'services/api-gateway/**'
               - 'services/user-service/**'
               - 'services/asset-service/**'
+              - 'services/escrow-service/**'
               - 'services/blockchain-service/**'
               - 'services/notification-service/**'
               - '.github/workflows/ci.yml'
@@ -57,6 +59,8 @@ jobs:
               - 'services/user-service/**'
             asset-service:
               - 'services/asset-service/**'
+            escrow-service:
+              - 'services/escrow-service/**'
             blockchain-service:
               - 'services/blockchain-service/**'
             notification-service:
@@ -130,6 +134,8 @@ jobs:
             changed: user-service
           - service: asset-service
             changed: asset-service
+          - service: escrow-service
+            changed: escrow-service
           - service: blockchain-service
             changed: blockchain-service
           - service: notification-service

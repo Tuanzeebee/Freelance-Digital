@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { api, ApiError, errorMessage, getAccessToken, onSessionExpired, request, setAccessToken, tokenClaims } from './api';
+import { api, ApiError, errorMessage, getAccessToken, isWalletRejection, onSessionExpired, request, setAccessToken, tokenClaims } from './api';
 
 const ok = (data: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify({ success: true, data, meta: {} }), { status, headers });
@@ -95,5 +95,15 @@ describe('api', () => {
   it('localizes known error codes', () => {
     expect(errorMessage(new ApiError(400, 'WALLET_REQUIRED', 'x'), 'VN')).toMatch(/ví/);
     expect(errorMessage(new ApiError(400, 'WALLET_REQUIRED', 'raw'), 'EN')).toBe('raw');
+    expect(errorMessage(new ApiError(409, 'ALREADY_PURCHASED', 'x'), 'VN')).toMatch(/đã mua/);
+  });
+
+  it('recognizes wallet rejections, even wrapped', () => {
+    const wrapped = Object.assign(new Error('Request failed'), { cause: { code: 4001 } });
+    expect(isWalletRejection(wrapped)).toBe(true);
+    expect(isWalletRejection(Object.assign(new Error('x'), { name: 'UserRejectedRequestError' }))).toBe(true);
+    expect(isWalletRejection(new Error('insufficient funds'))).toBe(false);
+    expect(errorMessage(wrapped, 'VN')).toMatch(/từ chối/);
+    expect(errorMessage(Object.assign(new Error('long details'), { shortMessage: 'short' }))).toBe('short');
   });
 });

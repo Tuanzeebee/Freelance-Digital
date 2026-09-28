@@ -67,7 +67,7 @@ func (q *Queries) GrantEntitlement(ctx context.Context, arg GrantEntitlementPara
 }
 
 const hasEntitlement = `-- name: HasEntitlement :one
-SELECT EXISTS (SELECT 1 FROM entitlements WHERE asset_id = $1 AND account_id = $2)
+SELECT EXISTS (SELECT 1 FROM entitlements WHERE asset_id = $1 AND account_id = $2 AND revoked_at IS NULL)
 `
 
 type HasEntitlementParams struct {
@@ -199,6 +199,19 @@ func (q *Queries) RefreshPopularity(ctx context.Context) ([]uuid.UUID, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const revokeEntitlement = `-- name: RevokeEntitlement :execrows
+UPDATE entitlements SET revoked_at = NOW() WHERE order_id = $1 AND revoked_at IS NULL
+`
+
+// A redelivered escrow.refunded is a no-op.
+func (q *Queries) RevokeEntitlement(ctx context.Context, orderID uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeEntitlement, orderID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const upsertTrafficStats = `-- name: UpsertTrafficStats :exec
