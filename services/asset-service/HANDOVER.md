@@ -68,7 +68,7 @@ payment.completed (tương lai, payment-service) → entitlements → POST /:id/
 | Mã hoá envelope | `internal/crypto/envelope.go` |
 | Metrics Prometheus (stdlib) | `internal/metrics/metrics.go`, `internal/handler/metrics.go` |
 | Env/config (fail-closed ở production) | `internal/config/config.go` |
-| Migrations | `migrations/0001…0005` (golang-migrate, bảng version `asset_service_schema_migrations`) |
+| Migrations | `migrations/0001…0006` (golang-migrate, bảng version `asset_service_schema_migrations`; 0006 = `entitlements.revoked_at`, Module 05) |
 
 ### Service khác đã sửa vì module này
 | Service | Thay đổi |
@@ -111,7 +111,8 @@ payment.completed (tương lai, payment-service) → entitlements → POST /:id/
 | `asset.events` | `registry.attestation_requested`, `registry.tx_submitted` | asset-service → blockchain-service (`blockchain-service.registrar`) |
 | `asset.events` | `registry.attestation_issued`, `registry.confirmed` | blockchain-service → asset-service |
 | `fdasmart.events` | `asset.listed/delisted/price_changed/updated` | asset-service (outbox) → user-service, search-sync (`asset-worker.search`), payment-service (tương lai) |
-| `fdasmart.events` | `payment.completed` | payment-service (tương lai) → asset-service (entitlements) |
+| `fdasmart.events` | `payment.completed` | escrow-service (Module 05) → asset-service (entitlements) |
+| `fdasmart.events` | `escrow.refunded` | escrow-service → asset-service: `revokes_purchase=true` ⇒ `entitlements.revoked_at` (migration 0006), download 403 |
 
 Lỗi xử lý 2 lần → `asset-service.dlq` (header `x-original-*`, `x-error`). Mọi handler idempotent (CAS + `processed_events`).
 
@@ -167,7 +168,8 @@ Quirk máy dev Windows: `export GOPATH="$USERPROFILE/go"` trước lệnh `go`; 
 
 | Mục | Ghi chú |
 |---|---|
-| payment-service chưa có | Nút "Mua" đang tắt; asset-service đã sẵn consumer `payment.completed` → `entitlements` (payload ở spec §15) |
+| Thanh toán | Đã có: `services/escrow-service` (Module 05, ADR-004) phát `payment.completed` / `escrow.refunded`; checkout 2 luồng ở `marketplace/CheckoutPanel.tsx` |
+| Consumer dùng chung channel | `internal/queue` của asset-service vẫn cho mọi consumer dùng chung một channel (escrow/blockchain đã tách, ADR-004 phụ lục Phase 4) — broker khởi động chậm có thể để lại consumer "zombie" giữ message unack; restart asset-worker để gỡ |
 | Demo Fuji thật | Cần `ASSET_REGISTRY_ADDRESS` + `REGISTRAR_PRIVATE_KEY` có `REGISTRAR_ROLE` (Vault); luồng MetaMask chưa chạy tay trên Fuji |
 | Moderation | Chỉ có HTTP (`/moderation/*`), chưa có moderation-service / UI admin |
 | Xoay vòng `ASSET_KEK` | Chưa tự động (phải re-wrap `dek_encrypted`); mất KEK = mất toàn bộ file gốc |

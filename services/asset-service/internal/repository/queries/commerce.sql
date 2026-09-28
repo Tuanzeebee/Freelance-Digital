@@ -13,7 +13,11 @@ ON CONFLICT (asset_id, day) DO UPDATE SET
     revenue_wei = asset_stats_daily.revenue_wei + EXCLUDED.revenue_wei;
 
 -- name: HasEntitlement :one
-SELECT EXISTS (SELECT 1 FROM entitlements WHERE asset_id = @asset_id AND account_id = @account_id);
+SELECT EXISTS (SELECT 1 FROM entitlements WHERE asset_id = @asset_id AND account_id = @account_id AND revoked_at IS NULL);
+
+-- name: RevokeEntitlement :execrows
+-- A redelivered escrow.refunded is a no-op.
+UPDATE entitlements SET revoked_at = NOW() WHERE order_id = @order_id AND revoked_at IS NULL;
 
 -- name: InsertDownloadAudit :exec
 INSERT INTO asset_download_audit (asset_id, account_id, reason, ip)

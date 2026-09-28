@@ -24,6 +24,7 @@ import (
 // compare-and-set transitions, history and outbox written together.
 type fakeAssetRepo struct {
 	grants   map[uuid.UUID]repository.Grant // by order id
+	revoked  map[uuid.UUID]bool             // by order id
 	audits   []string
 	traffic  map[string]repository.DailyTraffic // asset|day
 	byID     map[uuid.UUID]*entity.Asset
@@ -398,12 +399,23 @@ func (f *fakeAssetRepo) GrantEntitlement(_ context.Context, g repository.Grant) 
 }
 
 func (f *fakeAssetRepo) HasEntitlement(_ context.Context, assetID, accountID uuid.UUID) (bool, error) {
-	for _, g := range f.grants {
-		if g.AssetID == assetID && g.AccountID == accountID {
+	for order, g := range f.grants {
+		if g.AssetID == assetID && g.AccountID == accountID && !f.revoked[order] {
 			return true, nil
 		}
 	}
 	return false, nil
+}
+
+func (f *fakeAssetRepo) RevokeEntitlement(_ context.Context, orderID uuid.UUID) (bool, error) {
+	if _, ok := f.grants[orderID]; !ok || f.revoked[orderID] {
+		return false, nil
+	}
+	if f.revoked == nil {
+		f.revoked = map[uuid.UUID]bool{}
+	}
+	f.revoked[orderID] = true
+	return true, nil
 }
 
 func (f *fakeAssetRepo) AuditDownload(_ context.Context, assetID, accountID uuid.UUID, reason string, _ *netip.Addr) error {

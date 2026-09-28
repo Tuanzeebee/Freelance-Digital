@@ -113,6 +113,9 @@ type AssetRepository interface {
 	// when that order was already granted.
 	GrantEntitlement(ctx context.Context, g Grant) (bool, error)
 	HasEntitlement(ctx context.Context, assetID, accountID uuid.UUID) (bool, error)
+	// RevokeEntitlement ends an order's download right; false when there was
+	// no active one (unknown order or already revoked).
+	RevokeEntitlement(ctx context.Context, orderID uuid.UUID) (bool, error)
 	AuditDownload(ctx context.Context, assetID, accountID uuid.UUID, reason string, ip *netip.Addr) error
 	UpsertTraffic(ctx context.Context, rows []DailyTraffic) error
 	// RefreshPopularity recomputes the 30-day score; returns changed ids.

@@ -56,6 +56,14 @@ func (r *pgAssetRepository) HasEntitlement(ctx context.Context, assetID, account
 	return ok, nil
 }
 
+func (r *pgAssetRepository) RevokeEntitlement(ctx context.Context, orderID uuid.UUID) (bool, error) {
+	n, err := r.q.RevokeEntitlement(ctx, orderID)
+	if err != nil {
+		return false, fmt.Errorf("pgAssetRepository.RevokeEntitlement: %w", err)
+	}
+	return n > 0, nil
+}
+
 func (r *pgAssetRepository) AuditDownload(ctx context.Context, assetID, accountID uuid.UUID, reason string, ip *netip.Addr) error {
 	if err := r.q.InsertDownloadAudit(ctx, sqlcdb.InsertDownloadAuditParams{
 		AssetID: assetID, AccountID: accountID, Reason: reason, Ip: ip}); err != nil {

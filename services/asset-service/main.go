@@ -77,6 +77,7 @@ func main() {
 		{Exchange: queue.ExchangeAssetEvents, RoutingKey: usecase.TopicRegistryConfirmed, Handle: statusUC.ApplyRegistry},
 		{Exchange: queue.ExchangeAssetEvents, RoutingKey: usecase.TopicAttestationIssued, Handle: registrationUC.ApplyAttestation},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicPaymentCompleted, Handle: commerceUC.GrantFromPayment},
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicEscrowRefunded, Handle: commerceUC.RevokeFromRefund},
 	})
 
 	// --- HTTP

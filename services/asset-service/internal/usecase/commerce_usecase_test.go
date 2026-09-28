@@ -106,6 +106,35 @@ func TestGrantFromPayment_BothRailsOnceEach(t *testing.T) {
 	}
 }
 
+func TestRevokeFromRefund_OnlyWhenPurchaseUndone_Once(t *testing.T) {
+	c, _, a, _ := sealedListed(t)
+	ctx := context.Background()
+	buyer, order := uuid.New(), uuid.New()
+	if err := c.GrantFromPayment(ctx, payment(t, a, buyer, order, "FIAT_QR")); err != nil {
+		t.Fatal(err)
+	}
+	refunded := func(revokes bool) []byte {
+		return event(t, map[string]any{"order_id": order.String(), "reason": "amount_mismatch", "revokes_purchase": revokes})
+	}
+	if err := c.RevokeFromRefund(ctx, refunded(false)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.IssueDownload(ctx, buyer, a.ID); err != nil {
+		t.Fatalf("a refund that does not undo the purchase keeps the right: %v", err)
+	}
+	for i := 0; i < 2; i++ { // redelivery is a no-op
+		if err := c.RevokeFromRefund(ctx, refunded(true)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := c.IssueDownload(ctx, buyer, a.ID); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("revoked buyer: want 403, got %v", err)
+	}
+	if err := c.RevokeFromRefund(ctx, event(t, map[string]any{"order_id": "x", "revokes_purchase": true})); !errors.Is(err, queue.ErrPermanent) {
+		t.Fatalf("bad order id: want permanent, got %v", err)
+	}
+}
+
 func TestDownload_AccessRulesTokenUsesAndDecryption(t *testing.T) {
 	c, _, a, data := sealedListed(t)
 	ctx := context.Background()

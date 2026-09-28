@@ -147,6 +147,7 @@ type Entitlement struct {
 	OrderID      uuid.UUID
 	AssetVersion int32
 	GrantedAt    time.Time
+	RevokedAt    *time.Time
 }
 
 type ProcessedEvent struct {
