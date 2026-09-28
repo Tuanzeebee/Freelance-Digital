@@ -35,4 +35,6 @@ gửi cả dataset gitignored (CodeNet, pricing data) vào build context.
 
 ## Hệ quả
 - `make health` báo lỗi cho service chưa bật profile — dùng `make up-full` trước.
-- Upload asset cần `--profile worker` (clamav + asset-worker).
+- Upload asset cần `--profile worker --profile ai` (asset-worker + clamav + ai-service) — `make up-assets`.
+  Bổ sung 2026-09-28: ai-service phải có `RABBITMQ_URL` (trước đó compose thiếu → consumer detection tắt
+  im lặng, asset kẹt DETECTING); rabbitmq có volume + `hostname` cố định để không mất queue khi recreate.

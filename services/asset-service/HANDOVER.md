@@ -155,6 +155,7 @@ Sau khi sửa code: `graphify update .`; cập nhật `openapi.yaml` nếu đổ
 | Docker Desktop treo khi build | Build **tuần tự** từng image; tăng RAM Docker Desktop |
 | Coverage `go test -cover` nhiều package ra số thấp bất thường | Đo từng package (`-coverprofile`) — package không có test làm lệch |
 | Stack dev của user chiếm port mặc định | E2E dùng project `p3e2e` + `test/e2e/compose.e2e.yml` (port 28xxx/29xxx) — **không** đụng stack `freelance-digital` |
+| Upload "quét mãi không xong" (kẹt PENDING/DETECTING) | 3 nguyên nhân đã gặp 2026-09-28: (1) dev stack chạy `make up` không có profile `worker`/`ai` → dùng `make up-assets`; (2) compose thiếu `RABBITMQ_URL` cho ai-service → consumer detection tắt im lặng (đã thêm); (3) broker tạo lại không có queue → message bị drop là unroutable (publisher nay tự khai báo `asset-worker.jobs`, rabbitmq có volume, sweep gửi lại việc cho PENDING > 10' / DETECTING > 30'). Pipeline thật: gói nhỏ PENDING→PASSED ≈ 3 s |
 | Seller mới không upload được (403) | Tài khoản mặc định là CLIENT → FE nút "Trở thành người bán" gọi `PUT /me/role` rồi refresh token |
 | Go 1.22 không vá được lỗ hổng | Toolchain chuẩn = **Go 1.26.x** (`golang:1.26-alpine`, CI `setup-go 1.26`); `go` directive nâng 1.25.0 chỉ ở module cần (ADR-003 phụ lục) |
 

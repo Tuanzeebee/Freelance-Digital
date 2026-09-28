@@ -83,6 +83,13 @@ rabbitmq_queue_messages_ready{queue=~"asset-worker.jobs|asset-service.status|blo
 - A message that failed twice lands here with headers `x-original-exchange`, `x-original-routing-key`, `x-error`.
 - Fix the cause, then re-publish from the RabbitMQ UI (Queues → `asset-service.dlq` → Get messages → publish to the original exchange/routing key), or move with the shovel plugin. Replays are safe (idempotent).
 
+### Uploads stuck in `PENDING` / `DETECTING`
+- Normal timing: small bundle PENDING→DETECTING ≈ 1 s, →PASSED ≈ 3 s (dev, 2026-09-28); large bundles scale with ClamAV/AI time.
+- Check the pipeline is running: `asset-worker`, `clamav`, `ai-service` (dev: `make up-assets`), and that ai-service logs `detection consumer bound` (needs `RABBITMQ_URL`).
+- Check queues have consumers: `rabbitmqctl list_queues name messages_ready consumers` → `asset-worker.jobs`, `ai-service.detection`, `asset-service.status`.
+- Lost messages self-heal: the sweep (every 10 min) re-sends `asset.process` for PENDING > 10 min and `asset.uploaded` for DETECTING > 30 min. To force it now, restart asset-worker (the sweep runs at start).
+- An exchange with `publish_in` > `publish_out` in the RabbitMQ UI means messages were dropped as unroutable (a queue/binding was missing when they were published).
+
 ### ai-service down → assets `FAILED`
 - `detection.completed` with verdict `ERROR` moves the asset to `FAILED`; its bundle stays in staging.
 - asset-worker's sweep (every 10 min) re-queues detection for `FAILED` assets older than 15 min (`FAILED → DETECTING`, fresh `bundle_url`). No action needed once ai-service is healthy.

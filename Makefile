@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: help up up-full down logs ps build clean clean-volumes web mobile contracts \
+.PHONY: help up up-assets up-full down logs ps build clean clean-volumes web mobile contracts \
 	gateway user asset blockchain ai notification \
 	lint test fmt health migrate-up migrate-down \
 	jenkins-up jenkins-down jenkins-logs \
@@ -12,6 +12,9 @@ help: ## Show this help
 # ---------- Docker compose (local all-in-one) ----------
 up: ## Start core services only (see profiles in docker-compose.yml)
 	docker compose up -d --build
+
+up-assets: ## Core + asset pipeline (asset-worker, ClamAV, ai-service): needed for uploads
+	docker compose --profile worker --profile ai up -d --build
 
 up-full: ## Start every service (all compose profiles)
 	docker compose --profile full up -d --build

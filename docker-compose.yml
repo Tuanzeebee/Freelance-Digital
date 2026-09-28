@@ -30,6 +30,12 @@ services:
 
   rabbitmq:
     image: rabbitmq:3.13-management-alpine
+    # Fixed node name + volume: durable queues and persistent messages survive
+    # `docker compose up` recreating the container (without them every recreate
+    # starts an empty broker and in-flight jobs are lost).
+    hostname: rabbitmq
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
     ports: ["5672:5672", "15672:15672"]
     mem_limit: 1g
     # Dependents wait for AMQP to accept connections, not just container start
@@ -259,6 +265,13 @@ services:
     profiles: ["ai", "full"]
     build: ./services/ai-service
     ports: ["8084:8084"]
+    environment:
+      # Without it the detection consumer (asset.uploaded → detection.completed)
+      # is silently disabled and every upload waits in DETECTING forever.
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
     # SBERT / MT models load lazily on first fallback request.
     mem_limit: 3g
 
@@ -303,6 +316,7 @@ services:
 
 volumes:
   postgres-data:
+  rabbitmq-data:
   media-data:
   kyc-data:
   minio-data:
