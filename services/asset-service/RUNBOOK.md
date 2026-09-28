@@ -96,7 +96,7 @@ rabbitmq_queue_messages_ready{queue=~"asset-worker.jobs|asset-service.status|blo
 
 ### Attestation expired / `register-params` keeps returning 202
 - Attestations live 30 min. When fewer than 2 min remain, `register-params` returns 202 and asks blockchain-service to sign again; the FE polls.
-- 202 forever ⇒ blockchain-service is not consuming: check its pod/logs and the `blockchain-service.registrar` backlog; check `REGISTRAR_PRIVATE_KEY` has `REGISTRAR_ROLE` on the contract.
+- 202 forever ⇒ first `curl blockchain-service:8083/health`: `"registrar":"disabled"` means `ASSET_REGISTRY_ADDRESS` / `REGISTRAR_PRIVATE_KEY` are unset (e.g. a bare `go run ./`), so nothing signs. Otherwise blockchain-service is not consuming: check its pod/logs and the `blockchain-service.registrar` backlog; check `REGISTRAR_PRIVATE_KEY` has `REGISTRAR_ROLE` on the contract.
 
 ### Stuck in `REGISTERING`
 - blockchain-service polls for the receipt (every 3s, up to 30 min) and publishes `registry.confirmed` with `TX_REVERTED` / `WRONG_CONTRACT` / `NOT_THIS_ASSET` / `TX_TIMEOUT` on failure → the asset returns to `PASSED` and the seller can retry.

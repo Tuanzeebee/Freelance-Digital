@@ -31,6 +31,7 @@ func main() {
 	// The registrar pipeline needs chain + broker config; without it the
 	// service still serves /health so the compose stack stays green.
 	done := make(chan struct{})
+	registrarState := "disabled"
 	if cfg.ContractAddress != "" && cfg.RegistrarPrivateKey != "" {
 		client, err := ethclient.DialContext(ctx, cfg.RPCURL)
 		if err != nil {
@@ -59,6 +60,7 @@ func main() {
 			defer close(done)
 			broker.ConsumeForever(ctx, reg)
 		}()
+		registrarState = "enabled"
 		// The key only signs attestations; it never sends transactions.
 		log.Printf("attestation signer %s for %s (chain %s)", w.Address(), cfg.ContractAddress, chainID)
 	} else {
@@ -71,7 +73,9 @@ func main() {
 		DisableStartupMessage: true,
 	})
 	app.Get("/health", func(c *fiber.Ctx) error {
-		return c.JSON(fiber.Map{"status": "ok", "service": "blockchain-service"})
+		// registrar=disabled means attestations are never signed (uploads wait at
+		// register-params forever) even though the service itself is up.
+		return c.JSON(fiber.Map{"status": "ok", "service": "blockchain-service", "registrar": registrarState})
 	})
 
 	go func() {
