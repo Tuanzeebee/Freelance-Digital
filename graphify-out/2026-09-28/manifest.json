@@ -3168,9 +3168,9 @@
     "semantic_hash": ""
   },
   "services/asset-service/README.md": {
-    "mtime": 1790541649.6833022,
-    "seen": 1790542727.177979,
-    "ast_hash": "7aa2297fc00e455d409cef344565f380",
+    "mtime": 1790543537.3410056,
+    "seen": 1790543557.3591554,
+    "ast_hash": "ed1fc12ef2020a2c995174333cffcf3b",
     "semantic_hash": ""
   },
   "services/blockchain-service/README.md": {
@@ -3717,6 +3717,60 @@
     "mtime": 1790531945.5448327,
     "seen": 1790532174.4659488,
     "ast_hash": "443caeb887f3a085277624c5bb424906",
+    "semantic_hash": ""
+  },
+  "services/asset-service/test/e2e/e2e_p3.py": {
+    "mtime": 1790543427.6829534,
+    "seen": 1790543557.3007667,
+    "ast_hash": "600998fa5a3248c6ab66603ff44b0b7e",
+    "semantic_hash": ""
+  },
+  "services/asset-service/test/e2e/e2e_p4.py": {
+    "mtime": 1790543427.6829534,
+    "seen": 1790543557.3007667,
+    "ast_hash": "12db13337f6a3efa805c27c0ff7599d9",
+    "semantic_hash": ""
+  },
+  "services/asset-service/test/e2e/e2e_p5.py": {
+    "mtime": 1790543427.6839526,
+    "seen": 1790543557.3007667,
+    "ast_hash": "a93489ed32f8833d39b13e1dcb4d97e0",
+    "semantic_hash": ""
+  },
+  "services/asset-service/test/e2e/e2e_p6.py": {
+    "mtime": 1790543427.6839526,
+    "seen": 1790543557.3007667,
+    "ast_hash": "04479f814bed1a702347f1b158a7d2ea",
+    "semantic_hash": ""
+  },
+  "services/asset-service/test/e2e/e2e_p7.py": {
+    "mtime": 1790543427.6839526,
+    "seen": 1790543557.3007667,
+    "ast_hash": "797b6c4517d72e1151bd81cfe72bbc3b",
+    "semantic_hash": ""
+  },
+  "services/asset-service/test/e2e/e2e_persona.py": {
+    "mtime": 1790543427.6839526,
+    "seen": 1790543557.3007667,
+    "ast_hash": "bdd9cf28135465a1c7e8318fdf06e010",
+    "semantic_hash": ""
+  },
+  "services/asset-service/HANDOVER.md": {
+    "mtime": 1790543525.3843365,
+    "seen": 1790543557.3591554,
+    "ast_hash": "b136e3bc059cfad27c1e9c5f0da6286c",
+    "semantic_hash": ""
+  },
+  "services/asset-service/test/e2e/README.md": {
+    "mtime": 1790543456.572027,
+    "seen": 1790543557.3591554,
+    "ast_hash": "abee15593810d8a2283f96145a10e413",
+    "semantic_hash": ""
+  },
+  "services/asset-service/test/e2e/compose.e2e.yml": {
+    "mtime": 1790543427.6369019,
+    "seen": 1790543557.3591554,
+    "ast_hash": "c5195bdefb393b461457f70dd6f459ff",
     "semantic_hash": ""
   }
 }

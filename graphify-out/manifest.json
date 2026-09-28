@@ -516,9 +516,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/marketplace/UploadAssetView.tsx": {
-    "mtime": 1790520333.7618532,
-    "seen": 1790532174.4033127,
-    "ast_hash": "9dba704f760ecf11b1a3fa851f5ce0b7",
+    "mtime": 1790574321.734671,
+    "seen": 1790574474.9472828,
+    "ast_hash": "d83b2f0de08da89a0d1637cdcccb3a17",
     "semantic_hash": ""
   },
   "apps/web/app/components/marketplace/VerifyNFTOwnershipView.tsx": {
@@ -1590,9 +1590,9 @@
     "semantic_hash": ""
   },
   "services/asset-service/internal/queue/consumer.go": {
-    "mtime": 1790519145.5956082,
-    "seen": 1790519669.006905,
-    "ast_hash": "c29dee2e4fbddcae7c35b9f94363ff57",
+    "mtime": 1790573449.6226609,
+    "seen": 1790574474.9629896,
+    "ast_hash": "986821677bc0c988104bd04865b67795",
     "semantic_hash": ""
   },
   "services/asset-service/internal/queue/publisher.go": {
@@ -1602,9 +1602,9 @@
     "semantic_hash": ""
   },
   "services/asset-service/internal/queue/rabbitmq.go": {
-    "mtime": 1790515383.6129475,
-    "seen": 1790515601.4121048,
-    "ast_hash": "c272b2a6f2a1a36b2dd4c6e1fee7d252",
+    "mtime": 1790573449.6642158,
+    "seen": 1790574474.9639869,
+    "ast_hash": "24d803ba990776184c980ba0555a45b1",
     "semantic_hash": ""
   },
   "services/asset-service/internal/repository/asset_repository.go": {
@@ -2712,9 +2712,9 @@
     "semantic_hash": ""
   },
   "docker-compose.yml": {
-    "mtime": 1790542098.0488565,
-    "seen": 1790542727.167423,
-    "ast_hash": "7acd9925ef29d04c30594c4b5162beab",
+    "mtime": 1790574203.3733633,
+    "seen": 1790574474.9826233,
+    "ast_hash": "f5c5bfd94987cf15e1b2c3f4d4186da3",
     "semantic_hash": ""
   },
   "docs/FLOWCHART.md": {
@@ -3486,15 +3486,15 @@
     "semantic_hash": ""
   },
   "services/asset-service/internal/usecase/worker_usecase.go": {
-    "mtime": 1790519378.3134594,
-    "seen": 1790519669.0098557,
-    "ast_hash": "0758ea92ced2f6db90db59d0eda45730",
+    "mtime": 1790573458.688655,
+    "seen": 1790574474.9659994,
+    "ast_hash": "852ff084c1af3b44dddf9cb92b515bd3",
     "semantic_hash": ""
   },
   "services/asset-service/internal/usecase/worker_usecase_test.go": {
-    "mtime": 1790520622.5047069,
-    "seen": 1790532174.4315376,
-    "ast_hash": "242bb368c155335bdb0c090c097f6cf6",
+    "mtime": 1790573537.5769308,
+    "seen": 1790574474.9659994,
+    "ast_hash": "7dec94dce934697b49a0e5163bce5d0f",
     "semantic_hash": ""
   },
   "services/asset-service/internal/usecase/register_usecase.go": {
@@ -3702,15 +3702,15 @@
     "semantic_hash": ""
   },
   "services/asset-service/RUNBOOK.md": {
-    "mtime": 1790541649.7029235,
-    "seen": 1790542727.177979,
-    "ast_hash": "238a10b3c5911160ab06500ff7a99fc9",
+    "mtime": 1790574321.7468686,
+    "seen": 1790574474.9926596,
+    "ast_hash": "b0349c38ab4e837e3bc1cc76f8511072",
     "semantic_hash": ""
   },
   "docs/decisions/2026-09-28-docker-dev-profiles-and-build-cache.md": {
-    "mtime": 1790540499.7406797,
-    "seen": 1790542727.1684475,
-    "ast_hash": "3d732117f64b16dc8929fb9bdf056650",
+    "mtime": 1790574321.74486,
+    "seen": 1790574474.9826233,
+    "ast_hash": "df6f6c4423911b72d6a1d23c15a3a9ec",
     "semantic_hash": ""
   },
   "services/ai-service/requirements-dev.txt": {
@@ -3756,9 +3756,9 @@
     "semantic_hash": ""
   },
   "services/asset-service/HANDOVER.md": {
-    "mtime": 1790543525.3843365,
-    "seen": 1790543557.3591554,
-    "ast_hash": "b136e3bc059cfad27c1e9c5f0da6286c",
+    "mtime": 1790574321.7459323,
+    "seen": 1790574474.9916599,
+    "ast_hash": "115d72861b17e6246d478cac98a3241d",
     "semantic_hash": ""
   },
   "services/asset-service/test/e2e/README.md": {
