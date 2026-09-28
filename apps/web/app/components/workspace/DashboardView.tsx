@@ -1092,6 +1092,7 @@ export default function DashboardView({
                   onBack={() => setActiveSidebar('asset-marketplace')}
                   onEdit={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-update'); }}
                   onNewVersion={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-duplicate-fork'); }}
+                  onOpenAsset={(id) => setSelectedAssetId(id)}
                 />
               </motion.div>
             )}

@@ -9,7 +9,7 @@ import { Asset, AssetPatch, License, PublicAsset, isFull, useAsset, useAssetMuta
 import { formatDate, parseAVAX, parseVND, shortAddress } from '@/lib/format';
 
 import {
-  AssetCard, BackLink, Button, CopyValue, ErrorBox, Field, Lang, MyAssetPicker, PageHeader, Shimmer, card, heading, input, licenseDetail,
+  AssetCard, BackLink, Button, CopyValue, ErrorBox, Field, Lang, MyAssetPicker, PageHeader, PriceFields, Shimmer, card, heading, input, licenseDetail,
   licenseText, t,
 } from './ui';
 
@@ -116,20 +116,7 @@ function EditForm({ lang, asset, etag, onReload }: { lang: Lang; asset: Asset; e
 
         <section className={`${card} p-6 md:p-7 space-y-5`}>
           <h2 className={`text-base font-bold ${heading}`}>{t(lang, 'Giá & giấy phép', 'Price & license')}</h2>
-          <div className="grid sm:grid-cols-2 gap-4">
-            <Field label={t(lang, 'Giá (VND)', 'Price (VND)')}>
-              <div className="relative">
-                <input className={`${input} pr-10 tabular-nums`} inputMode="numeric" value={f.price_vnd} onChange={set('price_vnd')} />
-                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">₫</span>
-              </div>
-            </Field>
-            <Field label={t(lang, 'Giá (AVAX)', 'Price (AVAX)')}>
-              <div className="relative">
-                <input className={`${input} pr-16 tabular-nums`} inputMode="decimal" value={f.price_avax} onChange={set('price_avax')} />
-                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">AVAX</span>
-              </div>
-            </Field>
-          </div>
+          <PriceFields lang={lang} vnd={f.price_vnd} avax={f.price_avax} onChange={(p) => setF({ ...f, price_vnd: p.vnd, price_avax: p.avax })} />
           <Field label={t(lang, 'Giấy phép', 'License')} hint={licenseDetail(lang, f.license)}>
             <select className={input} value={f.license} onChange={set('license')}>
               {LICENSES.map((l) => <option key={l} value={l}>{licenseText(lang, l)}</option>)}

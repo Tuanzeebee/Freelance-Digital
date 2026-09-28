@@ -7,7 +7,7 @@ import { Asset, AssetStatus, useAssetMutations, useMyAssets } from '@/lib/assets
 import { formatBytes, formatDate } from '@/lib/format';
 
 import {
-  BackLink, Button, Chip, EmptyState, ErrorBox, Lang, PageHeader, PipelineTrack, Price, Segmented, Shimmer, Stagger, StatusBadge,
+  BackLink, Button, Chip, EmptyState, ErrorBox, Lang, PageHeader, PipelineTrack, Price, ReasonCard, Segmented, Shimmer, Stagger, StatusBadge,
   TypeIcon, card, heading, t,
 } from './ui';
 
@@ -29,10 +29,6 @@ function hint(lang: Lang, a: Asset): { text: string; tone: string } | null {
   switch (a.status) {
     case 'PASSED':
       return { text: t(lang, 'Đã qua kiểm định — ký giao dịch để đăng ký quyền sở hữu.', 'Verified — sign the transaction to register ownership.'), tone: 'text-brand-cobalt' };
-    case 'HOLD':
-      return { text: t(lang, 'AI thấy nội dung gần giống; kiểm duyệt viên sẽ xem trong 24h.', 'Close matches found; a moderator reviews within 24h.'), tone: 'text-orange-600' };
-    case 'REJECTED': case 'FAILED': case 'UPLOAD_FAILED':
-      return { text: a.status_reason || t(lang, 'Không đạt kiểm định.', 'Did not pass verification.'), tone: 'text-rose-600' };
     case 'REGISTERED':
       return a.sale_status === 'LISTED' ? null : { text: t(lang, 'Sẵn sàng niêm yết lên Marketplace.', 'Ready to list on the marketplace.'), tone: 'text-slate-500' };
     default:
@@ -102,6 +98,7 @@ function Row({ lang, a, onOpenAsset, onEdit }: { lang: Lang; a: Asset; onOpenAss
           </div>
         </div>
       </div>
+      <div className="mt-4 empty:hidden"><ReasonCard lang={lang} asset={a} onOpenAsset={onOpenAsset} compact /></div>
       {err && <div className="mt-4"><ErrorBox lang={lang} error={err} /></div>}
     </article>
   );

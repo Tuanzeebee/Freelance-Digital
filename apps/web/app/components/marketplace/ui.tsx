@@ -7,7 +7,7 @@ import { motion } from 'motion/react';
 import {
   AlertCircle, AlertTriangle, ArrowLeft, Check, CheckCircle2, Code2, Copy, ExternalLink, FileText,
   Fingerprint, Folder, Link2, Loader2, Lock, RefreshCw, ScanLine, ShieldCheck, Smartphone, UploadCloud, Wallet,
-  Workflow, XCircle, LayoutTemplate,
+  Workflow, XCircle, LayoutTemplate, Unlink, Info,
 } from 'lucide-react';
 import { useAccount, useConnect, useSignMessage, useSwitchChain, useWaitForTransactionReceipt, useWriteContract } from 'wagmi';
 
@@ -15,7 +15,8 @@ import { errorMessage } from '@/lib/api';
 import {
   Asset, AssetStatus, AssetType, fetchRegisterParams, Preview, PublicAsset, RegisterParams, track, useAssetMutations, useMyAssets,
 } from '@/lib/assets';
-import { formatAVAX, formatBytes, formatVND, shortAddress } from '@/lib/format';
+import { avaxToVndInput, formatAVAX, formatBytes, formatVND, shortAddress, vndToAvaxInput } from '@/lib/format';
+import { useAvaxVndRate } from '@/lib/rate';
 import { assetRegistryAbi } from '@/lib/registry';
 import { ensureWalletSession, useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
@@ -325,6 +326,305 @@ export function Price({ vnd, wei, size = 'sm' }: { vnd: number | null; wei: stri
     <div className="leading-tight">
       <div className={`${size === 'lg' ? 'text-[2rem] tracking-tight' : 'text-[15px]'} font-extrabold tabular-nums ${heading}`}>{formatVND(vnd)}</div>
       <div className={`${size === 'lg' ? 'text-sm mt-1' : 'text-xs'} font-medium font-mono tabular-nums text-slate-500`}>{formatAVAX(wei)}</div>
+    </div>
+  );
+}
+
+/**
+ * VND + AVAX inputs that fill each other from the live rate while "linked";
+ * unlinking lets the seller set each price independently. The rate only
+ * suggests — whatever is in the two fields is what gets saved.
+ */
+export function PriceFields({
+  lang, vnd, avax, onChange, defaultLinked = true, required,
+}: {
+  lang: Lang; vnd: string; avax: string; onChange: (p: { vnd: string; avax: string }) => void; defaultLinked?: boolean; required?: boolean;
+}) {
+  const rate = useAvaxVndRate();
+  const [linked, setLinked] = useState(defaultLinked);
+  const r = rate.data?.vndPerAvax;
+  const auto = linked && !!r;
+  const star = required ? <span className="text-rose-500"> *</span> : null;
+
+  return (
+    <div className="space-y-2">
+      <div className="grid sm:grid-cols-[1fr_auto_1fr] gap-2 sm:gap-3 items-end">
+        <Field label={<>{t(lang, 'Giá (VND)', 'Price (VND)')}{star}</>}>
+          <div className="relative">
+            <input
+              className={`${input} pr-10 tabular-nums`}
+              inputMode="numeric"
+              value={vnd}
+              placeholder="349.000"
+              onChange={(e) => {
+                const v = e.target.value;
+                onChange({ vnd: v, avax: auto ? vndToAvaxInput(v, r!) || (v.trim() ? avax : '') : avax });
+              }}
+            />
+            <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">₫</span>
+          </div>
+        </Field>
+        <button
+          type="button"
+          onClick={() => setLinked(!linked)}
+          disabled={!r}
+          aria-pressed={auto}
+          title={auto ? t(lang, 'Đang tự quy đổi — bấm để nhập riêng từng giá', 'Auto-converting — click to set each price yourself') : t(lang, 'Bấm để tự quy đổi theo tỷ giá', 'Click to auto-convert at the live rate')}
+          className={`justify-self-center mb-0.5 w-10 h-10 rounded-xl grid place-items-center border transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
+            auto ? 'border-brand-cobalt/40 bg-blue-50 dark:bg-brand-cobalt/10 text-brand-cobalt' : 'border-slate-200 dark:border-white/[0.08] text-slate-400 hover:text-slate-600'
+          }`}
+        >
+          {auto ? <Link2 className="w-4 h-4" strokeWidth={2} /> : <Unlink className="w-4 h-4" strokeWidth={2} />}
+        </button>
+        <Field label={<>{t(lang, 'Giá (AVAX)', 'Price (AVAX)')}{star}</>}>
+          <div className="relative">
+            <input
+              className={`${input} pr-16 tabular-nums`}
+              inputMode="decimal"
+              value={avax}
+              placeholder="0.58"
+              onChange={(e) => {
+                const v = e.target.value;
+                onChange({ avax: v, vnd: auto ? avaxToVndInput(v, r!) || (v.trim() ? vnd : '') : vnd });
+              }}
+            />
+            <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">AVAX</span>
+          </div>
+        </Field>
+      </div>
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+        {rate.isLoading ? (
+          <span>{t(lang, 'Đang lấy tỷ giá…', 'Fetching rate…')}</span>
+        ) : r ? (
+          <>
+            <span className="tabular-nums">
+              1 AVAX ≈ <b className={heading}>{formatVND(r)}</b> · {rate.data!.source} ·{' '}
+              {new Date(rate.data!.at).toLocaleTimeString(lang === 'VN' ? 'vi-VN' : 'en-US', { hour: '2-digit', minute: '2-digit' })}
+            </span>
+            <span className="text-slate-300 dark:text-slate-600">|</span>
+            <span>
+              {auto
+                ? t(lang, 'Nhập một ô, ô kia tự quy đổi. Bấm biểu tượng liên kết để chỉnh riêng.', 'Type in one field, the other converts. Click the link icon to set them separately.')
+                : t(lang, 'Đang nhập riêng từng giá.', 'Prices are set independently.')}
+            </span>
+          </>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
+            <Info className="w-3.5 h-3.5" strokeWidth={2} />
+            {t(lang, 'Không lấy được tỷ giá — hãy nhập cả hai giá.', 'Could not load the rate — enter both prices.')}
+            <button type="button" onClick={() => rate.refetch()} className="font-semibold underline cursor-pointer">{t(lang, 'Thử lại', 'Retry')}</button>
+          </span>
+        )}
+      </p>
+    </div>
+  );
+}
+
+/* ---------- rejection reasons ---------- */
+
+export interface ReasonInfo {
+  tone: 'danger' | 'warn' | 'info';
+  title: string;
+  /** Why the system decided this. */
+  why: string;
+  /** What it means for the seller / buyers. */
+  meaning?: string;
+  /** What to do next. */
+  next: string;
+  /** Asset the decision points to (e.g. the original of a duplicate). */
+  refId?: string;
+  code: string;
+}
+
+const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+/**
+ * Turns the machine reason the pipeline stores (status_reason "CODE: detail",
+ * or the AI verdict) into plain language. Returns null when there is nothing
+ * to explain.
+ */
+export function explainReason(
+  lang: Lang, a: { status: AssetStatus; status_reason?: string; detection_verdict?: string },
+): ReasonInfo | null {
+  if (a.status === 'REGISTERED') return null; // an earlier failed attempt is history, not a problem
+  const raw = a.status_reason ?? '';
+  const sep = raw.indexOf(':');
+  const code = (sep >= 0 ? raw.slice(0, sep) : raw).trim() || (['REJECTED', 'HOLD', 'FAILED'].includes(a.status) ? a.detection_verdict ?? '' : '');
+  const detail = sep >= 0 ? raw.slice(sep + 1).trim() : '';
+  const refId = detail.match(UUID_RE)?.[0];
+  const hashNote = t(
+    lang,
+    'Hệ thống so mã băm SHA-256 của tên và nội dung từng file trong gói — nén lại, đổi tên file .zip hay đổi ngày giờ đều không làm mã băm khác đi.',
+    'We compare a SHA-256 hash of every file name and content in the bundle — re-zipping, renaming the .zip or changing timestamps does not change it.',
+  );
+
+  switch (code) {
+    case 'DUPLICATE_SELF':
+      return {
+        tone: 'warn', code, refId,
+        title: t(lang, 'Trùng lặp với tài sản khác của chính bạn', 'Identical to another of your own assets'),
+        why: t(lang, `Gói này giống hệt 100% một tài sản bạn đã tải lên trước đó. ${hashNote}`, `This bundle is 100% identical to an asset you uploaded before. ${hashNote}`),
+        meaning: t(
+          lang,
+          'Mỗi nội dung chỉ được đăng ký sở hữu một lần, vì bản ghi on-chain gắn với mã băm này. Nếu cho đăng hai lần, cùng một mã nguồn sẽ có hai bản ghi sở hữu và người mua không biết bản nào là bản chính.',
+          'Each piece of content can be registered once, because the on-chain record is bound to this hash. Two uploads would give the same code two ownership records and buyers couldn’t tell which one is authoritative.',
+        ),
+        next: t(
+          lang,
+          'Muốn bán tiếp bản cũ: mở tài sản gốc và tiếp tục từ đó (đăng ký on-chain / niêm yết). Đã sửa code: kiểm tra bạn nén đúng thư mục mới, rồi dùng “Đăng phiên bản mới” từ tài sản gốc. Bản bị từ chối này có thể xoá.',
+          'To keep selling the old one, open the original and continue there (register / list). If you changed the code, make sure you zipped the updated folder, then use “Publish new version” from the original. You can delete this rejected copy.',
+        ),
+      };
+    case 'DUPLICATE_EXACT':
+      return {
+        tone: 'danger', code, refId,
+        title: t(lang, 'Trùng lặp với tài sản của người bán khác', 'Identical to another seller’s asset'),
+        why: t(lang, `Gói này giống hệt 100% một tài sản đã được người khác đăng ký. ${hashNote}`, `This bundle is 100% identical to an asset already registered by someone else. ${hashNote}`),
+        meaning: t(lang, 'Nền tảng không cho bán lại tác phẩm đã có chủ sở hữu, để bảo vệ tác giả gốc và người mua.', 'Reselling work that already has an owner is not allowed, to protect the original author and buyers.'),
+        next: t(lang, 'Nếu bạn là tác giả thật, hãy liên hệ hỗ trợ để mở tranh chấp kèm bằng chứng (repo, lịch sử commit).', 'If you are the real author, contact support to open a dispute with evidence (repo, commit history).'),
+      };
+    case 'SELF_DUPLICATE':
+      return {
+        tone: 'warn', code, refId,
+        title: t(lang, 'AI thấy gần giống tài sản cũ của bạn', 'AI found it nearly identical to your earlier asset'),
+        why: t(lang, 'Nội dung không giống hệt từng byte nhưng phần lớn file trùng với một tài sản bạn đã đăng, nên được xem là cùng một sản phẩm.', 'The bytes differ, but most files match an asset you already published, so it counts as the same product.'),
+        meaning: t(lang, 'Đăng lại gần như nguyên bản làm kho bị trùng và gây nhầm cho người mua.', 'Re-listing near-copies clutters the catalogue and confuses buyers.'),
+        next: t(lang, 'Nếu đây là bản cập nhật, hãy dùng “Đăng phiên bản mới” từ tài sản gốc — AI sẽ chấp nhận là phiên bản mới.', 'If this is an update, use “Publish new version” from the original — the AI will accept it as a new version.'),
+      };
+    case 'REJECT':
+      return {
+        tone: 'danger', code,
+        title: t(lang, 'AI phát hiện nội dung sao chép', 'AI detected copied content'),
+        why: t(lang, 'Phần lớn mã nguồn khớp với tài sản của người khác trong kho.', 'Most of the source matches assets from other sellers.'),
+        next: t(lang, 'Nếu bạn cho rằng AI nhầm (ví dụ dùng chung thư viện/boilerplate), liên hệ hỗ trợ để kiểm duyệt viên xem lại.', 'If you think this is a false positive (shared libraries/boilerplate), contact support for a human review.'),
+      };
+    case 'PENDING_REVIEW':
+      return {
+        tone: 'info', code,
+        title: t(lang, 'Đang chờ kiểm duyệt viên', 'Waiting for a moderator'),
+        why: t(lang, 'AI thấy một phần nội dung giống tài sản khác nhưng chưa đủ chắc để kết luận.', 'The AI found partial overlap with other assets but is not confident enough to decide.'),
+        next: t(lang, 'Bạn không cần làm gì — kết quả sẽ có trong vòng 24 giờ.', 'Nothing to do — you will get a decision within 24 hours.'),
+      };
+    case 'NEW_VERSION':
+      return {
+        tone: 'info', code,
+        title: t(lang, 'Giống một tài sản cũ của bạn', 'Similar to one of your earlier assets'),
+        why: t(lang, 'AI thấy đây giống một bản cập nhật, nhưng bạn không đăng nó dưới dạng “phiên bản mới”.', 'The AI sees an update, but it was not uploaded as a “new version”.'),
+        next: t(lang, 'Kiểm duyệt viên sẽ quyết định. Lần sau hãy dùng “Đăng phiên bản mới” để được duyệt tự động.', 'A moderator will decide. Next time use “Publish new version” to be approved automatically.'),
+      };
+    case 'MALWARE':
+      return {
+        tone: 'danger', code,
+        title: t(lang, 'Phát hiện mã độc', 'Malware detected'),
+        why: t(lang, `ClamAV nhận diện chữ ký: ${detail || 'không rõ'}.`, `ClamAV matched the signature: ${detail || 'unknown'}.`),
+        next: t(lang, 'Quét lại máy và gói của bạn, xoá file nhiễm rồi tải lên lại. File nhiễm đã bị xoá khỏi hệ thống.', 'Scan your machine and bundle, remove the infected file and upload again. The infected file has been deleted.'),
+      };
+    case 'CHECKSUM_MISMATCH':
+    case 'SIZE_MISMATCH':
+    case 'MISSING_OBJECT':
+      return {
+        tone: 'danger', code,
+        title: t(lang, 'File tải lên không toàn vẹn', 'The upload arrived incomplete'),
+        why: t(lang, 'File máy chủ nhận được khác với file trên máy bạn (mạng bị ngắt hoặc tải chưa xong).', 'The file we received differs from the one on your device (network drop or unfinished upload).'),
+        next: t(lang, 'Tải lên lại với kết nối ổn định.', 'Upload again on a stable connection.'),
+      };
+    case 'INVALID_BUNDLE':
+      return {
+        tone: 'danger', code,
+        title: t(lang, 'Gói .zip không hợp lệ', 'Invalid .zip bundle'),
+        why: detail || t(lang, 'Gói hỏng, rỗng hoặc chứa đường dẫn/kích thước không an toàn.', 'The bundle is corrupt, empty, or has unsafe paths/sizes.'),
+        next: t(lang, 'Nén lại thư mục dự án thành .zip chuẩn (không mật khẩu, không file lồng quá lớn) rồi tải lên lại.', 'Re-zip the project folder as a standard .zip (no password, no oversized nested files) and upload again.'),
+      };
+    case 'SCAN_LIMIT':
+      return {
+        tone: 'danger', code,
+        title: t(lang, 'Gói vượt giới hạn quét', 'Bundle exceeds the scan limit'),
+        why: t(lang, 'Trình quét mã độc không thể kiểm tra hết gói vì quá lớn.', 'The malware scanner could not inspect the whole bundle because it is too large.'),
+        next: t(lang, 'Bỏ node_modules, build output, file media lớn rồi tải lên lại.', 'Remove node_modules, build output and large media, then upload again.'),
+      };
+    case 'TIMEOUT':
+      return {
+        tone: 'warn', code,
+        title: t(lang, 'Đã hết thời gian', 'Timed out'),
+        why: t(lang, 'Tải lên không hoàn tất trong 24 giờ nên bản nháp đã bị huỷ.', 'The upload was not completed within 24 hours, so the draft was discarded.'),
+        next: t(lang, 'Tạo lại tài sản và tải file lên.', 'Create the asset again and upload the file.'),
+      };
+    case 'MODERATION_REJECTED':
+      return {
+        tone: 'danger', code,
+        title: t(lang, 'Kiểm duyệt viên từ chối', 'Rejected by a moderator'),
+        why: detail || t(lang, 'Không có ghi chú.', 'No note given.'),
+        next: t(lang, 'Liên hệ hỗ trợ nếu bạn muốn khiếu nại quyết định.', 'Contact support to appeal.'),
+      };
+    case 'REGISTRATION_FAILED':
+      return {
+        tone: 'warn', code,
+        title: t(lang, 'Đăng ký on-chain chưa thành công', 'On-chain registration did not go through'),
+        why: detail || t(lang, 'Giao dịch bị revert hoặc không xác minh được.', 'The transaction reverted or could not be verified.'),
+        next: t(lang, 'Kiểm tra ví còn AVAX Fuji làm gas rồi bấm đăng ký lại.', 'Make sure your wallet has Fuji AVAX for gas, then register again.'),
+      };
+    case 'ERROR':
+      return {
+        tone: 'warn', code,
+        title: t(lang, 'Lỗi hệ thống kiểm định', 'Verification system error'),
+        why: t(lang, 'Dịch vụ AI gặp lỗi khi xử lý gói — không phải do file của bạn.', 'The AI service failed while processing — not a problem with your file.'),
+        next: t(lang, 'Hệ thống tự thử lại sau ít phút.', 'It will be retried automatically in a few minutes.'),
+      };
+    default:
+      return raw
+        ? { tone: 'warn', code: code || 'UNKNOWN', title: t(lang, 'Không đạt kiểm định', 'Did not pass verification'), why: raw, next: t(lang, 'Liên hệ hỗ trợ kèm mã tài sản nếu cần giải thích thêm.', 'Contact support with the asset ID for details.') }
+        : null;
+  }
+}
+
+const reasonTone = {
+  danger: 'border-rose-200/80 dark:border-rose-500/20 bg-rose-50/60 dark:bg-rose-500/[0.05]',
+  warn: 'border-amber-200/80 dark:border-amber-500/20 bg-amber-50/60 dark:bg-amber-500/[0.05]',
+  info: 'border-blue-200/80 dark:border-brand-cobalt/20 bg-blue-50/60 dark:bg-brand-cobalt/[0.05]',
+};
+const reasonIcon = { danger: 'text-rose-600', warn: 'text-amber-600', info: 'text-brand-cobalt' };
+
+/** Plain-language explanation of why an asset stopped; `compact` for list rows. */
+export function ReasonCard({
+  lang, asset, onOpenAsset, compact,
+}: {
+  lang: Lang; asset: { status: AssetStatus; status_reason?: string; detection_verdict?: string }; onOpenAsset?: (id: string) => void; compact?: boolean;
+}) {
+  const [open, setOpen] = useState(!compact);
+  const r = explainReason(lang, asset);
+  if (!r) return null;
+  const openRef = r.refId && onOpenAsset && (
+    <Button type="button" size="sm" variant="secondary" onClick={() => onOpenAsset(r.refId!)}>
+      {t(lang, 'Mở tài sản gốc', 'Open the original')}
+    </Button>
+  );
+  return (
+    <div className={`rounded-2xl border ${reasonTone[r.tone]} ${compact ? 'px-4 py-3' : 'p-5'} space-y-3`} role="note">
+      <div className="flex items-start gap-3">
+        <AlertTriangle className={`w-4 h-4 mt-0.5 shrink-0 ${reasonIcon[r.tone]}`} strokeWidth={2} />
+        <div className="flex-1 min-w-0 space-y-1">
+          <p className={`text-[13px] font-bold ${heading}`}>{r.title}</p>
+          {!open && (
+            <button type="button" onClick={() => setOpen(true)} className="text-xs font-semibold text-brand-cobalt hover:underline cursor-pointer">
+              {t(lang, 'Vì sao? Xem giải thích', 'Why? See explanation')}
+            </button>
+          )}
+        </div>
+      </div>
+      {open && (
+        <dl className="space-y-2.5 pl-7 text-[13px] leading-relaxed">
+          <div><dt className="text-xs font-semibold text-slate-500">{t(lang, 'Vì sao', 'Why')}</dt><dd className="text-slate-700 dark:text-slate-300 break-words">{r.why}</dd></div>
+          {r.meaning && <div><dt className="text-xs font-semibold text-slate-500">{t(lang, 'Ý nghĩa', 'What it means')}</dt><dd className="text-slate-700 dark:text-slate-300">{r.meaning}</dd></div>}
+          <div><dt className="text-xs font-semibold text-slate-500">{t(lang, 'Bạn nên làm gì', 'What to do')}</dt><dd className="text-slate-700 dark:text-slate-300">{r.next}</dd></div>
+          {r.refId && (
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <span className="text-xs text-slate-500">{t(lang, 'Tài sản gốc', 'Original asset')}: <CopyValue lang={lang} value={r.refId} display={r.refId.slice(0, 8)} /></span>
+              {openRef}
+            </div>
+          )}
+          <p className="text-[11px] font-mono text-slate-400">{t(lang, 'Mã lý do', 'Reason code')}: {r.code}</p>
+        </dl>
+      )}
     </div>
   );
 }
@@ -745,7 +1045,7 @@ export function RegisterOnChain({ lang, asset, onSubmitted }: { lang: Lang; asse
               </li>
             ))}
           </ol>
-          {asset.status_reason?.startsWith('REGISTRATION_FAILED') && <ErrorBox lang={lang} error={new Error(asset.status_reason)} />}
+          <ReasonCard lang={lang} asset={asset} />
           {!!err && <ErrorBox lang={lang} error={err} />}
           <TxStatus lang={lang} hash={hash} explorer={params?.explorer_base ?? 'https://testnet.snowtrace.io'} />
         </div>

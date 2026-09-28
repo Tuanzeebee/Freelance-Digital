@@ -12,7 +12,7 @@ import { CHAIN } from '@/lib/wagmi';
 
 import { OwnershipCard } from './VerifyNFTOwnershipView';
 import {
-  BackLink, Button, Chip, ErrorBox, Lang, PipelineTrack, PreviewPanel, Price, RegisterOnChain, Shimmer, StatusBadge, WalletAvatar,
+  BackLink, Button, Chip, ErrorBox, Lang, PipelineTrack, PreviewPanel, Price, ReasonCard, RegisterOnChain, Shimmer, StatusBadge, WalletAvatar,
   TypeIcon, assetTypeLabel, card, heading, licenseDetail, licenseText, t, trustChecks,
 } from './ui';
 
@@ -24,6 +24,8 @@ interface AssetDetailsViewProps {
   /** Owner actions (edit price/metadata, publish a new version). */
   onEdit?: (assetId: string) => void;
   onNewVersion?: (assetId: string) => void;
+  /** Jump to another asset (e.g. the original a duplicate points to). */
+  onOpenAsset?: (assetId: string) => void;
 }
 
 /** Starts a download via a short-lived token (owner or buyer with an entitlement). */
@@ -64,7 +66,7 @@ function DetailsSkeleton() {
   );
 }
 
-export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewVersion }: AssetDetailsViewProps) {
+export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewVersion, onOpenAsset }: AssetDetailsViewProps) {
   const session = useSession();
   const q = useAsset(assetId);
   const categories = useCategories();
@@ -116,9 +118,7 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
                 {a.tags.map((tag) => <span key={tag} className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-white/[0.05] text-xs font-medium text-slate-500">#{tag}</span>)}
               </div>
             )}
-            {owner?.status_reason && (
-              <p className="text-[13px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 rounded-xl px-4 py-3">{owner.status_reason}</p>
-            )}
+            {owner && owner.status !== 'PASSED' && <ReasonCard lang={lang} asset={owner} onOpenAsset={onOpenAsset} />}
           </header>
 
           {owner ? (

@@ -9,9 +9,12 @@ import {
 } from '@/lib/assets';
 import { formatBytes, parseAVAX, parseVND } from '@/lib/format';
 import { canSell, selectRole, useSession } from '@/lib/session';
+import type { AssistInput } from '@/lib/assist';
+
+import { AIDescriptionField, CategoryCombobox, MAX_TAGS, PriceRecommendationPanel, TagCombobox, normalizeTag } from './AssetAssist';
 
 import {
-  BackLink, Button, EmptyState, ErrorBox, Field, Lang, PageHeader, PipelineTrack, RegisterOnChain, Shimmer, StatusBadge, WalletGate,
+  BackLink, Button, EmptyState, ErrorBox, Field, Lang, PageHeader, PipelineTrack, PriceFields, ReasonCard, RegisterOnChain, Shimmer, StatusBadge, WalletGate,
   assetTypeIcon, assetTypeLabel, card, heading, input, licenseDetail, licenseText, t, trustChecks,
 } from './ui';
 
@@ -35,9 +38,18 @@ interface Form {
   category: string;
   asset_type: AssetType;
   license: License;
-  tags: string;
+  tags: string[];
+  /** Typed category that isn't in the server list: saved as "other" + a tag. */
+  customCategory: string;
   price_vnd: string;
   price_avax: string;
+}
+
+/** Tags actually sent: the chosen ones plus a custom category name, max 10. */
+function finalTags(f: Pick<Form, 'tags' | 'customCategory'>): string[] {
+  const extra = f.customCategory ? normalizeTag(f.customCategory) : '';
+  const all = extra && !f.tags.includes(extra) ? [...f.tags, extra] : f.tags;
+  return all.slice(0, MAX_TAGS);
 }
 
 function validate(lang: Lang, f: Form, file: File | null): string | null {
@@ -45,8 +57,8 @@ function validate(lang: Lang, f: Form, file: File | null): string | null {
   if (title.length < 5 || title.length > 120) return t(lang, 'Tiêu đề cần 5–120 ký tự.', 'Title must be 5–120 characters.');
   if (f.description.length > 5000) return t(lang, 'Mô tả tối đa 5000 ký tự.', 'Description is at most 5000 characters.');
   if (!f.category) return t(lang, 'Hãy chọn danh mục.', 'Choose a category.');
-  const tags = splitTags(f.tags);
-  if (tags.length > 10 || tags.some((x) => x.length > 32)) return t(lang, 'Tối đa 10 tag, mỗi tag ≤ 32 ký tự.', 'Up to 10 tags, 32 characters each.');
+  const tags = finalTags(f);
+  if (tags.length > MAX_TAGS || tags.some((x) => !x || x.length > 32)) return t(lang, 'Tối đa 10 tag, mỗi tag ≤ 32 ký tự.', 'Up to 10 tags, 32 characters each.');
   if (!parseVND(f.price_vnd)) return t(lang, 'Giá VND không hợp lệ.', 'Invalid VND price.');
   if (!parseAVAX(f.price_avax)) return t(lang, 'Giá AVAX không hợp lệ.', 'Invalid AVAX price.');
   if (!file) return t(lang, 'Hãy chọn file .zip.', 'Choose a .zip file.');
@@ -54,8 +66,6 @@ function validate(lang: Lang, f: Form, file: File | null): string | null {
   if (file.size === 0 || file.size > MAX_BYTES) return t(lang, 'File phải nhỏ hơn 500 MB.', 'File must be under 500 MB.');
   return null;
 }
-
-const splitTags = (s: string) => s.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
 
 function Steps({ lang, at }: { lang: Lang; at: number }) {
   const names = [t(lang, 'Thông tin', 'Details'), t(lang, 'Tải lên', 'Upload'), t(lang, 'Kiểm định', 'Verification'), t(lang, 'Đăng ký on-chain', 'On-chain')];
@@ -225,14 +235,10 @@ function Progress({ lang, assetId, onOpenAsset, onReset }: { lang: Lang; assetId
             )}
           </p>
         )}
-        {asset.status === 'HOLD' && (
-          <p className="text-[13px] text-orange-700 dark:text-orange-300 bg-orange-50 dark:bg-orange-500/10 rounded-2xl px-4 py-3">
-            {t(lang, 'AI thấy nội dung gần giống tài sản khác; kiểm duyệt viên sẽ xem xét trong 24h.', 'AI found close matches; a moderator will review within 24h.')}
-          </p>
-        )}
+        {asset.status === 'HOLD' && <ReasonCard lang={lang} asset={asset} onOpenAsset={onOpenAsset} />}
         {FAILED.includes(asset.status) && (
           <div className="space-y-3">
-            {asset.status_reason && <ErrorBox lang={lang} error={new Error(asset.status_reason)} />}
+            <ReasonCard lang={lang} asset={asset} onOpenAsset={onOpenAsset} />
             <Button variant="secondary" onClick={onReset}>{t(lang, 'Tải tài sản khác', 'Upload another asset')}</Button>
           </div>
         )}
@@ -264,7 +270,7 @@ export default function UploadAssetView({ lang, parentAssetId, onNavigateToMarke
   const parent = useAsset(parentAssetId);
   const { create, completeUpload, remove } = useAssetMutations();
   const [form, setForm] = useState<Form>({
-    title: '', description: '', category: '', asset_type: 'source_code', license: 'commercial', tags: '', price_vnd: '', price_avax: '',
+    title: '', description: '', category: '', asset_type: 'source_code', license: 'commercial', tags: [], customCategory: '', price_vnd: '', price_avax: '',
   });
   const [file, setFile] = useState<File | null>(null);
   const [drag, setDrag] = useState(false);
@@ -283,7 +289,7 @@ export default function UploadAssetView({ lang, parentAssetId, onNavigateToMarke
     setForm((f) => ({
       ...f,
       title: p.title, description: p.description ?? '', category: p.category, asset_type: p.asset_type, license: p.license,
-      tags: p.tags.join(', '),
+      tags: p.tags,
     }));
   }
 
@@ -317,7 +323,7 @@ export default function UploadAssetView({ lang, parentAssetId, onNavigateToMarke
         category: form.category,
         asset_type: form.asset_type,
         license: form.license,
-        tags: splitTags(form.tags),
+        tags: finalTags(form),
         file_name: file.name,
         file_size: file.size,
         sha256,
@@ -346,6 +352,12 @@ export default function UploadAssetView({ lang, parentAssetId, onNavigateToMarke
   }
 
   const busy = phase !== 'form';
+  const cat = categories.data?.find((c) => c.slug === form.category);
+  const assist: AssistInput = {
+    lang, title: form.title, asset_type: form.asset_type, category: form.category,
+    categoryName: form.customCategory || (cat ? (lang === 'VN' ? cat.name_vi : cat.name_en) : undefined),
+    tags: finalTags(form), description: form.description, license: form.license, fileSize: file?.size,
+  };
   const after = [
     { title: t(lang, 'Quét & kiểm tra cấu trúc', 'Scan & structure check'), body: t(lang, 'ClamAV + chặn zip-bomb, đường dẫn độc hại.', 'ClamAV plus zip-bomb and path-traversal guards.') },
     { title: t(lang, 'AI kiểm tra trùng lặp', 'AI originality check'), body: t(lang, 'Nội dung gần giống sẽ được kiểm duyệt viên xem.', 'Close matches go to a human moderator.') },
@@ -373,9 +385,7 @@ export default function UploadAssetView({ lang, parentAssetId, onNavigateToMarke
               <Field label={<>{t(lang, 'Tiêu đề', 'Title')} <span className="text-rose-500">*</span></>} hint={`${form.title.trim().length}/120`}>
                 <input className={input} value={form.title} onChange={set('title')} maxLength={120} required placeholder={t(lang, 'VD: Bộ dashboard quản trị kho hàng Next.js 14', 'e.g. Inventory admin dashboard in Next.js 14')} />
               </Field>
-              <Field label={t(lang, 'Mô tả', 'Description')} hint={t(lang, 'Nêu công nghệ, tính năng chính và yêu cầu cài đặt.', 'Mention the stack, key features and setup requirements.')}>
-                <textarea className={`${input} min-h-32 leading-relaxed`} value={form.description} onChange={set('description')} maxLength={5000} />
-              </Field>
+              <AIDescriptionField lang={lang} assist={assist} value={form.description} onChange={(v) => setForm((f) => ({ ...f, description: v }))} />
               <div className="space-y-1.5">
                 <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">{t(lang, 'Loại tài sản', 'Asset type')} <span className="text-rose-500">*</span></span>
                 <Tiles
@@ -386,34 +396,27 @@ export default function UploadAssetView({ lang, parentAssetId, onNavigateToMarke
                   options={TYPES.map((ty) => ({ value: ty, title: assetTypeLabel(lang, ty), icon: assetTypeIcon(ty) }))}
                 />
               </div>
-              <div className="grid sm:grid-cols-2 gap-4">
-                <Field label={<>{t(lang, 'Danh mục', 'Category')} <span className="text-rose-500">*</span></>}>
-                  <select className={input} value={form.category} onChange={set('category')} required>
-                    <option value="" disabled>{t(lang, '— Chọn —', '— Choose —')}</option>
-                    {categories.data?.map((c) => <option key={c.slug} value={c.slug}>{lang === 'VN' ? c.name_vi : c.name_en}</option>)}
-                  </select>
-                </Field>
-                <Field label={t(lang, 'Tag', 'Tags')} hint={t(lang, 'Phân cách bằng dấu phẩy, tối đa 10.', 'Comma separated, up to 10.')}>
-                  <input className={input} value={form.tags} onChange={set('tags')} placeholder="react, nextjs, dashboard" />
-                </Field>
+              <div className="grid sm:grid-cols-[1fr_1.4fr] gap-4 items-start">
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">{t(lang, 'Danh mục', 'Category')} <span className="text-rose-500">*</span></span>
+                  <CategoryCombobox
+                    lang={lang}
+                    categories={categories.data ?? []}
+                    value={form.category}
+                    custom={form.customCategory}
+                    onChange={({ slug, custom }) => setForm((f) => ({ ...f, category: slug, customCategory: custom }))}
+                  />
+                  <span className="text-xs text-slate-500">{t(lang, 'Không có trong danh sách? Gõ tên và nhấn Enter.', 'Not listed? Type a name and press Enter.')}</span>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">Tags</span>
+                  <TagCombobox lang={lang} assist={assist} value={form.tags} onChange={(tags) => setForm((f) => ({ ...f, tags }))} />
+                  <span className="text-xs text-slate-500">{t(lang, 'Chọn từ gợi ý hoặc tự nhập; giúp người mua tìm thấy tài sản.', 'Pick suggestions or type your own; helps buyers find you.')}</span>
+                </div>
               </div>
             </Section>
 
             <Section n={2} title={t(lang, 'Giá & giấy phép', 'Price & license')}>
-              <div className="grid sm:grid-cols-2 gap-4">
-                <Field label={<>{t(lang, 'Giá (VND)', 'Price (VND)')} <span className="text-rose-500">*</span></>} hint={t(lang, 'Thanh toán qua VNPay.', 'Paid via VNPay.')}>
-                  <div className="relative">
-                    <input className={`${input} pr-10 tabular-nums`} inputMode="numeric" value={form.price_vnd} onChange={set('price_vnd')} placeholder="349000" />
-                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">₫</span>
-                  </div>
-                </Field>
-                <Field label={<>{t(lang, 'Giá (AVAX)', 'Price (AVAX)')} <span className="text-rose-500">*</span></>} hint={t(lang, 'Thanh toán qua escrow on-chain.', 'Paid via on-chain escrow.')}>
-                  <div className="relative">
-                    <input className={`${input} pr-16 tabular-nums`} inputMode="decimal" value={form.price_avax} onChange={set('price_avax')} placeholder="0.42" />
-                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">AVAX</span>
-                  </div>
-                </Field>
-              </div>
               <div className="space-y-1.5">
                 <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">{t(lang, 'Giấy phép cho người mua', 'Buyer license')}</span>
                 <Tiles
@@ -424,6 +427,21 @@ export default function UploadAssetView({ lang, parentAssetId, onNavigateToMarke
                   options={LICENSES.map((l) => ({ value: l, title: licenseText(lang, l), body: licenseDetail(lang, l) }))}
                 />
               </div>
+              <PriceFields
+                lang={lang}
+                required
+                vnd={form.price_vnd}
+                avax={form.price_avax}
+                onChange={(p) => setForm((f) => ({ ...f, price_vnd: p.vnd, price_avax: p.avax }))}
+              />
+              <PriceRecommendationPanel
+                lang={lang}
+                assist={assist}
+                onApply={(p) => setForm((f) => ({ ...f, price_vnd: p.vnd, price_avax: p.avax || f.price_avax }))}
+              />
+              <p className="text-xs text-slate-500">
+                {t(lang, 'Người mua trả bằng VNPay (giá VND) hoặc escrow on-chain (giá AVAX).', 'Buyers pay via VNPay (VND price) or on-chain escrow (AVAX price).')}
+              </p>
             </Section>
 
             <Section n={3} title={t(lang, 'Gói mã nguồn', 'Source bundle')}>
