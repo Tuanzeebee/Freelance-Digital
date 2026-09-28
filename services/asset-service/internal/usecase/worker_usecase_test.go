@@ -292,6 +292,47 @@ func TestSweep_Failed_RequeuesDetectionAfterDelay(t *testing.T) {
 	}
 }
 
+func TestSweep_LostJobs_ResentForStuckPendingAndDetecting(t *testing.T) {
+	p := newPipeline(t)
+	owner := uuid.New()
+	stuckPending := uploadBundle(t, p.uploads, p.store, validInput(owner, 5), []byte("hello"))
+	freshPending := uploadBundle(t, p.uploads, p.store, validInput(owner, 5), []byte("world"))
+	stuckDetecting, _ := p.upload(t, uuid.New(), bundle(t), nil)
+	freshDetecting, _ := p.upload(t, uuid.New(), makeZip(t, [][2]string{{"z.go", "package z"}}, time.Time{}), nil)
+
+	now := time.Now()
+	p.repo.byID[stuckPending].UpdatedAt = now.Add(-20 * time.Minute)
+	p.repo.byID[freshPending].UpdatedAt = now
+	p.repo.byID[stuckDetecting].UpdatedAt = now.Add(-time.Hour)
+	p.repo.byID[freshDetecting].UpdatedAt = now
+	n := len(p.repo.outbox)
+
+	if err := p.worker.Sweep(context.Background(), now); err != nil {
+		t.Fatal(err)
+	}
+	sent := map[string]string{} // asset id -> routing key
+	for _, e := range p.repo.outbox[n:] {
+		var payload struct {
+			AssetID string `json:"asset_id"`
+		}
+		raw, _ := json.Marshal(e.Payload) // job and upload events use different map types
+		_ = json.Unmarshal(raw, &payload)
+		sent[payload.AssetID] = e.RoutingKey
+	}
+	if len(sent) != 2 || sent[stuckPending.String()] != TopicAssetProcess || sent[stuckDetecting.String()] != TopicAssetUploaded {
+		t.Fatalf("want asset.process for the stuck PENDING and asset.uploaded for the stuck DETECTING only, got %v", sent)
+	}
+	if p.repo.status(stuckPending) != entity.StatusPending || p.repo.status(stuckDetecting) != entity.StatusDetecting {
+		t.Fatal("re-sending work must not change status")
+	}
+}
+
+func TestJobRoutingKeys_MatchTopics(t *testing.T) {
+	if len(queue.JobRoutingKeys) != 2 || queue.JobRoutingKeys[0] != TopicAssetProcess || queue.JobRoutingKeys[1] != TopicAssetFinalize {
+		t.Fatalf("queue.JobRoutingKeys %v out of sync with usecase topics", queue.JobRoutingKeys)
+	}
+}
+
 func TestProcess_TransientFailure_RetriedInProcess(t *testing.T) {
 	p := newPipeline(t)
 	p.worker.Backoff = []time.Duration{time.Millisecond, time.Millisecond}

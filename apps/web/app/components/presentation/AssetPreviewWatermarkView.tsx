@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { Check, EyeOff } from 'lucide-react';
 
-import { useAsset } from '@/lib/assets';
+import { PublicAsset, isFull, useAsset } from '@/lib/assets';
 
-import { ErrorBox, Lang, MyAssetPicker, PreviewPanel, card, t } from '../marketplace/ui';
+import {
+  AssetCard, BackLink, ErrorBox, Lang, MyAssetPicker, PageHeader, PreviewPanel, Shimmer, card, heading, t,
+} from '../marketplace/ui';
 
 interface AssetPreviewWatermarkViewProps {
   lang: Lang;
@@ -18,16 +20,63 @@ interface AssetPreviewWatermarkViewProps {
 export default function AssetPreviewWatermarkView({ lang, assetId, onBack }: AssetPreviewWatermarkViewProps) {
   const [id, setId] = useState(assetId ?? '');
   const q = useAsset(id || undefined);
+  const a = q.data?.asset;
+  const asCard: PublicAsset | null = a ? { ...a, seller_id: isFull(a) ? a.owner_id : a.seller_id } : null;
+
+  const visible = [
+    t(lang, 'Cây thư mục và dung lượng từng file', 'File tree and per-file sizes'),
+    t(lang, 'README (dạng văn bản thuần)', 'README (plain text)'),
+    t(lang, 'Tỷ lệ ngôn ngữ lập trình', 'Language breakdown'),
+    t(lang, 'Tiêu đề, mô tả, giá, giấy phép', 'Title, description, price, license'),
+  ];
+  const hidden = [
+    t(lang, 'Nội dung mã nguồn', 'Source file contents'),
+    t(lang, 'Gói .zip gốc (mã hoá AES-256-GCM)', 'Original .zip (AES-256-GCM encrypted)'),
+    t(lang, 'Liên kết tải — chỉ cấp sau khi mua', 'Download link — issued only after purchase'),
+  ];
+
   return (
-    <div className="max-w-5xl mx-auto space-y-5">
-      <button onClick={onBack} className="inline-flex items-center gap-1 text-xs font-extrabold text-slate-500 hover:text-blue-600 cursor-pointer">
-        <ArrowLeft className="w-4 h-4" /> {t(lang, 'Quay lại', 'Back')}
-      </button>
-      <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">{t(lang, 'Xem trước như người mua', 'Preview as a buyer')}</h1>
-      <MyAssetPicker lang={lang} value={id} onChange={setId} />
-      {q.isLoading && id && <div className={`${card} h-64 animate-pulse`} />}
+    <div className="max-w-6xl mx-auto space-y-8 pb-16">
+      <PageHeader
+        back={<BackLink onClick={onBack}>{t(lang, 'Quay lại', 'Back')}</BackLink>}
+        kicker={t(lang, 'Góc nhìn người mua', 'Buyer’s view')}
+        title={t(lang, 'Xem trước như người mua', 'Preview as a buyer')}
+        subtitle={t(lang, 'Kiểm tra chính xác những gì người mua thấy trước khi thanh toán — và những gì được bảo vệ.', 'See exactly what buyers see before paying — and what stays protected.')}
+      />
+      <div className="max-w-md">
+        <MyAssetPicker lang={lang} value={id} onChange={setId} />
+      </div>
+
+      {q.isLoading && id && <Shimmer className="h-96 rounded-[1.25rem]" />}
       {q.error && <ErrorBox lang={lang} error={q.error} onRetry={() => q.refetch()} />}
-      {q.data && <PreviewPanel lang={lang} preview={q.data.asset.preview} />}
+      {a && asCard && (
+        <div className="grid lg:grid-cols-[1fr_340px] gap-6 items-start">
+          <PreviewPanel lang={lang} preview={a.preview} assetId={a.id} />
+          <aside className="space-y-4 lg:sticky lg:top-4">
+            <div className="pointer-events-none">
+              <AssetCard lang={lang} asset={asCard} onOpen={() => undefined} />
+            </div>
+            <div className={`${card} p-5 space-y-4`}>
+              <div className="space-y-2.5">
+                <p className={`text-sm font-bold ${heading}`}>{t(lang, 'Người mua thấy', 'Buyers can see')}</p>
+                {visible.map((v) => (
+                  <p key={v} className="flex gap-2 text-[13px] text-slate-600 dark:text-slate-300">
+                    <Check className="w-4 h-4 mt-0.5 text-emerald-600 shrink-0" strokeWidth={2} /> {v}
+                  </p>
+                ))}
+              </div>
+              <div className="space-y-2.5 pt-4 border-t border-slate-100 dark:border-white/[0.06]">
+                <p className={`text-sm font-bold ${heading}`}>{t(lang, 'Được bảo vệ', 'Protected')}</p>
+                {hidden.map((v) => (
+                  <p key={v} className="flex gap-2 text-[13px] text-slate-600 dark:text-slate-300">
+                    <EyeOff className="w-4 h-4 mt-0.5 text-slate-400 shrink-0" strokeWidth={2} /> {v}
+                  </p>
+                ))}
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
     </div>
   );
 }

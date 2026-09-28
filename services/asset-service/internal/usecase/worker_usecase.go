@@ -296,13 +296,20 @@ func (w *WorkerUsecase) seal(ctx context.Context, a *entity.Asset) error {
 	return w.store.Delete(ctx, w.buckets.Staging, a.StagingKey)
 }
 
-// failedRetryAfter spaces out automatic detection retries (FAILED = ai-service
-// errored; its bundle stays in staging for exactly this).
-const failedRetryAfter = 15 * time.Minute
+// Self-healing delays. A message can be lost outside our control (broker
+// recreated without its queues, a consumer's queue not declared yet, ai-service
+// down for long): the sweep re-sends the work. Handlers are idempotent
+// (status checks + CAS), so a duplicate is harmless.
+const (
+	failedRetryAfter     = 15 * time.Minute // FAILED = ai-service errored; bundle kept in staging
+	pendingResendAfter   = 10 * time.Minute // asset.process normally starts within seconds
+	detectingResendAfter = 30 * time.Minute // detection normally answers within minutes
+)
 
 // Sweep times out stuck uploads (spec v2 §3.2): DRAFT > 24h → ABANDONED
-// (multipart aborted), PENDING > 24h → UPLOAD_FAILED TIMEOUT; and re-queues
-// detection for FAILED assets (FAILED → DETECTING).
+// (multipart aborted), PENDING > 24h → UPLOAD_FAILED TIMEOUT; re-sends lost
+// work (PENDING > 10 min → asset.process, DETECTING > 30 min → asset.uploaded)
+// and re-queues detection for FAILED assets (FAILED → DETECTING).
 func (w *WorkerUsecase) Sweep(ctx context.Context, now time.Time) error {
 	cutoff := now.Add(-24 * time.Hour)
 	drafts, err := w.assets.ListStale(ctx, entity.StatusDraft, cutoff, 100)
@@ -326,6 +333,26 @@ func (w *WorkerUsecase) Sweep(ctx context.Context, now time.Time) error {
 	for _, a := range pending {
 		logErr("sweep pending", w.reject(ctx, a, entity.StatusUploadFailed, "TIMEOUT"))
 	}
+	// ponytail: re-sends every sweep tick while still stuck (no attempt cap);
+	// cheap because the handlers skip assets that already moved on.
+	pending, err = w.assets.ListStale(ctx, entity.StatusPending, now.Add(-pendingResendAfter), 100)
+	if err != nil {
+		return fmt.Errorf("WorkerUsecase.Sweep: %w", err)
+	}
+	for _, a := range pending {
+		logErr("sweep resend asset.process", w.assets.Enqueue(ctx, jobEvent(TopicAssetProcess, a.ID)))
+	}
+	detecting, err := w.assets.ListStale(ctx, entity.StatusDetecting, now.Add(-detectingResendAfter), 100)
+	if err != nil {
+		return fmt.Errorf("WorkerUsecase.Sweep: %w", err)
+	}
+	for _, a := range detecting {
+		evt, err := w.detectionRequest(ctx, a)
+		if err == nil {
+			err = w.assets.Enqueue(ctx, evt)
+		}
+		logErr("sweep resend asset.uploaded", err)
+	}
 	// ponytail: retries every failedRetryAfter while ai-service keeps erroring
 	// (no attempt cap); add one if a bundle can fail detection forever.
 	failed, err := w.assets.ListStale(ctx, entity.StatusFailed, now.Add(-failedRetryAfter), 100)
@@ -339,17 +366,26 @@ func (w *WorkerUsecase) Sweep(ctx context.Context, now time.Time) error {
 }
 
 func (w *WorkerUsecase) retryDetection(ctx context.Context, a *entity.Asset) error {
+	evt, err := w.detectionRequest(ctx, a)
+	if err != nil {
+		return err
+	}
+	_, err = move(ctx, w.assets, a.ID, entity.StatusDetecting, repository.Transition{
+		Cause: "cron", Detail: "retry detection", Events: []repository.OutboxEvent{evt},
+	})
+	return err
+}
+
+// detectionRequest is a fresh asset.uploaded (new presigned bundle URL) for a
+// bundle still in staging.
+func (w *WorkerUsecase) detectionRequest(ctx context.Context, a *entity.Asset) (repository.OutboxEvent, error) {
 	s, err := w.assets.GetUploadSession(ctx, a.ID)
 	if err != nil {
-		return fmt.Errorf("retryDetection %s: %w", a.ID, err)
+		return repository.OutboxEvent{}, fmt.Errorf("detectionRequest %s: %w", a.ID, err)
 	}
 	bundleURL, err := w.store.PresignGetInternal(ctx, w.buckets.Staging, s.ObjectKey, bundleURLTTL)
 	if err != nil {
-		return fmt.Errorf("retryDetection %s: %w", a.ID, err)
+		return repository.OutboxEvent{}, fmt.Errorf("detectionRequest %s: %w", a.ID, err)
 	}
-	_, err = move(ctx, w.assets, a.ID, entity.StatusDetecting, repository.Transition{
-		Cause: "cron", Detail: "retry detection",
-		Events: []repository.OutboxEvent{uploadedEvent(a, a.ContentHash, bundleURL)},
-	})
-	return err
+	return uploadedEvent(a, a.ContentHash, bundleURL), nil
 }
