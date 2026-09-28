@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ArrowLeft, CheckCircle2, ExternalLink, Loader2, ShieldCheck, XCircle } from 'lucide-react';
+import { CircleHelp, ExternalLink, Loader2, SearchCheck, ShieldAlert, ShieldCheck, ShieldQuestion } from 'lucide-react';
 import { useReadContract } from 'wagmi';
 
 import { useOwnership } from '@/lib/assets';
@@ -9,10 +9,22 @@ import { formatDate, shortAddress } from '@/lib/format';
 import { assetRegistryAbi } from '@/lib/registry';
 import { CHAIN } from '@/lib/wagmi';
 
-import { Button, Empty, ErrorBox, Lang, card, input, t } from './ui';
+import {
+  BackLink, Button, CopyValue, EmptyState, ErrorBox, Lang, PageHeader, Shimmer, WalletAvatar, card, heading, input, t,
+} from './ui';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ZERO = '0x0000000000000000000000000000000000000000';
+
+type Verdict = 'checking' | 'match' | 'mismatch' | 'rpc' | 'unsupported';
+
+const verdictStyle: Record<Verdict, { band: string; icon: React.ElementType; iconCls: string }> = {
+  checking: { band: 'bg-slate-50 dark:bg-white/[0.03]', icon: Loader2, iconCls: 'text-brand-cobalt animate-spin' },
+  match: { band: 'bg-emerald-50/80 dark:bg-emerald-500/[0.07]', icon: ShieldCheck, iconCls: 'text-emerald-600' },
+  mismatch: { band: 'bg-rose-50/80 dark:bg-rose-500/[0.07]', icon: ShieldAlert, iconCls: 'text-rose-600' },
+  rpc: { band: 'bg-amber-50/80 dark:bg-amber-500/[0.07]', icon: ShieldQuestion, iconCls: 'text-amber-600' },
+  unsupported: { band: 'bg-slate-50 dark:bg-white/[0.03]', icon: ShieldQuestion, iconCls: 'text-slate-500' },
+};
 
 /**
  * DB projection + an independent read of AssetRegistry.verifyOwnership()
@@ -30,56 +42,96 @@ export function OwnershipCard({ lang, assetId }: { lang: Lang; assetId: string }
     query: { enabled: !!o?.registered && o.chain_id === CHAIN.id && !!o.contract },
   });
 
-  if (own.isLoading) return <div className={`${card} h-40 animate-pulse`} />;
+  if (own.isLoading) return <Shimmer className="h-72 rounded-[1.25rem]" />;
   if (own.error) return <ErrorBox lang={lang} error={own.error} onRetry={() => own.refetch()} />;
-  if (!o?.registered) return <Empty>{t(lang, 'Tài sản chưa được đăng ký on-chain.', 'This asset is not registered on-chain yet.')}</Empty>;
+  if (!o?.registered) {
+    return (
+      <EmptyState
+        icon={ShieldQuestion}
+        title={t(lang, 'Tài sản chưa được đăng ký on-chain', 'Not registered on-chain yet')}
+        body={t(lang, 'Quyền sở hữu chỉ kiểm chứng được sau khi người bán hoàn tất bước đăng ký.', 'Ownership becomes verifiable once the seller completes registration.')}
+      />
+    );
+  }
 
   const [chainOwner, since] = onchain.data ?? [];
   const match = !!chainOwner && chainOwner !== ZERO && chainOwner.toLowerCase() === o.owner_wallet?.toLowerCase();
-  const row = (k: string, v: React.ReactNode) => (
-    <div className="flex justify-between gap-4 py-2 border-b border-slate-100 dark:border-slate-800 last:border-0">
-      <span className="text-slate-500">{k}</span>
-      <span className="font-mono text-slate-900 dark:text-white text-right break-all">{v}</span>
-    </div>
-  );
+  const verdict: Verdict =
+    o.chain_id !== CHAIN.id ? 'unsupported' : onchain.isLoading ? 'checking' : onchain.error ? 'rpc' : match ? 'match' : 'mismatch';
+  const v = verdictStyle[verdict];
+  const title = {
+    checking: t(lang, 'Đang đọc hợp đồng AssetRegistry…', 'Reading AssetRegistry…'),
+    match: t(lang, 'Blockchain xác nhận quyền sở hữu', 'Ownership confirmed on-chain'),
+    mismatch: t(lang, 'Blockchain KHÔNG khớp', 'Chain does NOT match'),
+    rpc: t(lang, 'Không đọc được blockchain', 'Could not reach the chain'),
+    unsupported: t(lang, `Chuỗi ${o.chain_id} chưa hỗ trợ đối chiếu`, `Chain ${o.chain_id} not supported`),
+  }[verdict];
+  const body = {
+    checking: t(lang, 'Trình duyệt của bạn đang truy vấn trực tiếp mạng Avalanche.', 'Your browser is querying Avalanche directly.'),
+    match: t(lang, 'Ví bên dưới sở hữu đúng nội dung có mã băm này.', 'The wallet below owns exactly the content with this hash.'),
+    mismatch: t(lang, 'Tài sản có thể đang tranh chấp, bị thu hồi hoặc nội dung đã khác.', 'The asset may be disputed, revoked, or the content differs.'),
+    rpc: t(lang, 'Nút RPC công khai không phản hồi. Hãy thử lại sau ít phút.', 'The public RPC node did not respond. Try again shortly.'),
+    unsupported: t(lang, 'Dữ liệu dưới đây là bản ghi của nền tảng.', 'The data below is the platform record.'),
+  }[verdict];
+
+  const rows: { k: string; v: React.ReactNode }[] = [
+    { k: 'Asset ID', v: o.onchain_asset_id && <CopyValue lang={lang} value={o.onchain_asset_id} display={shortAddress(o.onchain_asset_id)} /> },
+    { k: 'Content hash (SHA-256)', v: o.content_hash && <CopyValue lang={lang} value={o.content_hash} display={shortAddress(o.content_hash)} /> },
+    { k: t(lang, 'Hợp đồng', 'Contract'), v: o.contract && <CopyValue lang={lang} value={o.contract} display={shortAddress(o.contract)} /> },
+    {
+      k: t(lang, 'Đăng ký lúc', 'Registered'),
+      v: <span className={`text-[13px] ${heading}`}>{since ? formatDate(new Date(Number(since) * 1000).toISOString(), lang) : formatDate(o.registered_at, lang)}</span>,
+    },
+    { k: t(lang, 'Mạng', 'Network'), v: <span className={`text-[13px] ${heading}`}>{o.chain_id === CHAIN.id ? CHAIN.name : `Chain ${o.chain_id}`}</span> },
+  ];
 
   return (
-    <div className={`${card} p-6 space-y-4`}>
-      <h3 className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-        <ShieldCheck className="w-4 h-4 text-blue-600" /> {t(lang, 'Quyền sở hữu on-chain', 'On-chain ownership')}
-      </h3>
-      <div className="text-[11px]">
-        {row(t(lang, 'Chủ sở hữu', 'Owner'), o.explorer_address_url ? (
-          <a className="text-blue-600 hover:underline" href={o.explorer_address_url} target="_blank" rel="noreferrer">{shortAddress(o.owner_wallet)}</a>
-        ) : shortAddress(o.owner_wallet))}
-        {row('Asset ID', shortAddress(o.onchain_asset_id))}
-        {row('Content hash', shortAddress(o.content_hash))}
-        {row(t(lang, 'Hợp đồng', 'Contract'), shortAddress(o.contract))}
-        {row(t(lang, 'Đăng ký lúc', 'Registered'), formatDate(o.registered_at, lang))}
+    <section className={`${card} overflow-hidden`} aria-live="polite">
+      <div className={`px-6 py-5 flex items-start gap-4 border-b border-slate-100 dark:border-white/[0.06] ${v.band}`}>
+        <span className="w-11 h-11 rounded-2xl grid place-items-center bg-white dark:bg-white/[0.05] shadow-sm shrink-0">
+          <v.icon className={`w-5 h-5 ${v.iconCls}`} strokeWidth={2} />
+        </span>
+        <div className="flex-1 min-w-0">
+          <p className={`text-base font-bold ${heading}`}>{title}</p>
+          <p className="text-[13px] text-slate-600 dark:text-slate-400">{body}</p>
+        </div>
+        {verdict === 'rpc' && <Button size="sm" variant="secondary" onClick={() => onchain.refetch()}>{t(lang, 'Thử lại', 'Retry')}</Button>}
       </div>
 
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 text-xs font-semibold flex items-center gap-2">
-        {o.chain_id !== CHAIN.id ? (
-          <span className="text-slate-500">{t(lang, `Chuỗi ${o.chain_id} chưa được hỗ trợ để đối chiếu.`, `Chain ${o.chain_id} is not supported for verification.`)}</span>
-        ) : onchain.isLoading ? (
-          <><Loader2 className="w-4 h-4 animate-spin text-blue-600" /> {t(lang, 'Đang đọc hợp đồng AssetRegistry…', 'Reading AssetRegistry…')}</>
-        ) : onchain.error ? (
-          <><XCircle className="w-4 h-4 text-rose-600" /> {t(lang, 'Không đọc được blockchain (RPC).', 'Could not reach the chain (RPC).')}
-            <button onClick={() => onchain.refetch()} className="ml-auto text-blue-600 hover:underline cursor-pointer">{t(lang, 'Thử lại', 'Retry')}</button></>
-        ) : match ? (
-          <><CheckCircle2 className="w-4 h-4 text-emerald-600" /> {t(lang, 'Blockchain xác nhận: ví này sở hữu đúng nội dung này', 'Chain confirms this wallet owns this exact content')}
-            {since ? <span className="text-slate-500">· {formatDate(new Date(Number(since) * 1000).toISOString(), lang)}</span> : null}</>
-        ) : (
-          <><XCircle className="w-4 h-4 text-rose-600" /> {t(lang, 'Blockchain KHÔNG khớp (tranh chấp/thu hồi hoặc sai nội dung)', 'Chain does NOT match (disputed/revoked or different content)')}</>
+      <div className="px-6 py-5 flex items-center gap-3 border-b border-slate-100 dark:border-white/[0.06]">
+        <WalletAvatar address={o.owner_wallet} size={40} />
+        <div className="min-w-0">
+          <p className="text-xs text-slate-500">{t(lang, 'Ví chủ sở hữu', 'Owner wallet')}</p>
+          <p className={`font-mono text-sm font-semibold break-all ${heading}`}>{o.owner_wallet}</p>
+        </div>
+      </div>
+
+      <dl className="grid sm:grid-cols-2 gap-x-8 gap-y-4 px-6 py-5">
+        {rows.map((r) => (
+          <div key={r.k} className="space-y-1 min-w-0">
+            <dt className="text-xs text-slate-500">{r.k}</dt>
+            <dd>{r.v ?? '—'}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="px-6 py-4 flex flex-wrap items-center gap-x-5 gap-y-2 bg-slate-50/70 dark:bg-white/[0.02] border-t border-slate-100 dark:border-white/[0.06]">
+        <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 mr-auto">
+          <CircleHelp className="w-3.5 h-3.5" strokeWidth={2} />
+          {t(lang, 'Kết quả đọc thẳng từ hợp đồng, không phụ thuộc máy chủ của chúng tôi.', 'Read straight from the contract, independent of our servers.')}
+        </span>
+        {o.explorer_tx_url && (
+          <a href={o.explorer_tx_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand-cobalt hover:underline">
+            {t(lang, 'Giao dịch', 'Transaction')} <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        )}
+        {o.explorer_address_url && (
+          <a href={o.explorer_address_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand-cobalt hover:underline">
+            {t(lang, 'Ví chủ sở hữu', 'Owner wallet')} <ExternalLink className="w-3.5 h-3.5" />
+          </a>
         )}
       </div>
-
-      {o.explorer_tx_url && (
-        <a href={o.explorer_tx_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-extrabold text-blue-600 hover:underline">
-          {t(lang, 'Xem giao dịch trên Snowtrace', 'View transaction on Snowtrace')} <ExternalLink className="w-3 h-3" />
-        </a>
-      )}
-    </div>
+    </section>
   );
 }
 
@@ -95,28 +147,59 @@ export default function VerifyNFTOwnershipView({ lang, assetId, onBack }: Verify
   const [id, setId] = useState(assetId && UUID.test(assetId) ? assetId : '');
   const bad = draft !== '' && !UUID.test(draft.trim());
 
+  const how = [
+    t(lang, 'Lấy mã băm nội dung và ví chủ sở hữu từ bản ghi của nền tảng.', 'Take the content hash and owner wallet from the platform record.'),
+    t(lang, 'Trình duyệt gọi verifyOwnership() trên AssetRegistry qua RPC công khai.', 'Your browser calls verifyOwnership() on AssetRegistry via public RPC.'),
+    t(lang, 'So khớp hai kết quả — lệch nhau là cảnh báo ngay.', 'Compare both answers — any difference is flagged.'),
+  ];
+
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
-      <button onClick={onBack} className="inline-flex items-center gap-1 text-xs font-extrabold text-slate-500 hover:text-blue-600 cursor-pointer">
-        <ArrowLeft className="w-4 h-4" /> {t(lang, 'Quay lại', 'Back')}
-      </button>
-      <div>
-        <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">{t(lang, 'Xác minh quyền sở hữu', 'Verify ownership')}</h1>
-        <p className="text-xs text-slate-500 mt-1">
-          {t(lang, 'Đối chiếu dữ liệu nền tảng với hợp đồng AssetRegistry trên Avalanche.', 'Cross-check platform data against the AssetRegistry contract on Avalanche.')}
-        </p>
+    <div className="max-w-5xl mx-auto space-y-8 pb-16">
+      <PageHeader
+        back={<BackLink onClick={onBack}>{t(lang, 'Quay lại', 'Back')}</BackLink>}
+        kicker={t(lang, 'Kiểm chứng độc lập', 'Independent check')}
+        title={t(lang, 'Xác minh quyền sở hữu', 'Verify ownership')}
+        subtitle={t(lang, 'Đối chiếu bản ghi của nền tảng với hợp đồng AssetRegistry trên Avalanche — không cần tin chúng tôi.', 'Cross-check our record against the AssetRegistry contract on Avalanche — no need to trust us.')}
+      />
+
+      <div className="grid md:grid-cols-[1.4fr_1fr] gap-6 items-start">
+        <form
+          className={`${card} p-6 space-y-3`}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!bad) setId(draft.trim());
+          }}
+        >
+          <label htmlFor="verify-id" className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">{t(lang, 'Mã tài sản', 'Asset ID')}</label>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              id="verify-id"
+              className={`${input} font-mono ${bad ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/10' : ''}`}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder="3f6c1a2e-8b4d-4c1f-9a7e-2d5b8c0e4f91"
+              aria-invalid={bad}
+              aria-describedby="verify-hint"
+            />
+            <Button type="submit" variant="dark" disabled={bad || !draft} className="h-11">
+              <SearchCheck className="w-4 h-4" strokeWidth={2} /> {t(lang, 'Xác minh', 'Verify')}
+            </Button>
+          </div>
+          <p id="verify-hint" className={`text-xs ${bad ? 'text-rose-600 font-medium' : 'text-slate-500'}`}>
+            {bad ? t(lang, 'Mã tài sản phải là UUID hợp lệ.', 'The asset ID must be a valid UUID.') : t(lang, 'Mã UUID nằm ở trang chi tiết tài sản.', 'The UUID is on the asset details page.')}
+          </p>
+        </form>
+
+        <ol className="space-y-4 md:pt-2">
+          {how.map((h, i) => (
+            <li key={h} className="grid grid-cols-[auto_1fr] gap-3 text-[13px] text-slate-600 dark:text-slate-400 leading-relaxed">
+              <span className="w-6 h-6 rounded-full grid place-items-center text-[11px] font-bold bg-slate-100 dark:bg-white/[0.06] text-slate-500">{i + 1}</span>
+              {h}
+            </li>
+          ))}
+        </ol>
       </div>
-      <form
-        className={`${card} p-4 flex gap-2`}
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!bad) setId(draft.trim());
-        }}
-      >
-        <input className={input} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={t(lang, 'Mã tài sản (UUID)', 'Asset ID (UUID)')} aria-invalid={bad} />
-        <Button type="submit" disabled={bad || !draft}>{t(lang, 'Xác minh', 'Verify')}</Button>
-      </form>
-      {bad && <p className="text-xs text-rose-600 font-semibold">{t(lang, 'Mã tài sản không hợp lệ.', 'Invalid asset ID.')}</p>}
+
       {id && <OwnershipCard key={id} lang={lang} assetId={id} />}
     </div>
   );

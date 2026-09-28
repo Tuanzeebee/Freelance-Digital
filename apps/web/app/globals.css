@@ -145,3 +145,7 @@ p {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--text-muted);
 }
+/* Skeleton shimmer (marketplace/ui.tsx Shimmer) */
+@keyframes shimmer {
+  100% { transform: translateX(100%); }
+}
