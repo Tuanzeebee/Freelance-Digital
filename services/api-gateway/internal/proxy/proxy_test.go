@@ -95,3 +95,64 @@ func TestForward_OverwritesClientForwardedFor(t *testing.T) {
 		t.Fatalf("X-Forwarded-For must be the gateway-observed client IP, got %q", body)
 	}
 }
+
+func TestRegister_RoutesEscrowPathsToEscrowService(t *testing.T) {
+	user, asset, escrow := upstream("user"), upstream("asset"), upstream("escrow")
+	defer user.Close()
+	defer asset.Close()
+	defer escrow.Close()
+
+	app := fiber.New()
+	Register(app, Config{
+		UserServiceURL: user.URL, AssetServiceURL: asset.URL, EscrowServiceURL: escrow.URL,
+		RequireAuth: requireAuth, OptionalAuth: optionalAuth,
+	})
+
+	cases := []struct {
+		method, path string
+		authed       bool
+		wantStatus   int
+		wantBody     string
+	}{
+		// provider webhook: no JWT, the provider signature is checked downstream
+		{"POST", "/api/v1/payments/webhook/sandbox", false, 200, "escrow"},
+		{"GET", "/api/v1/orders/123/proof", false, 200, "escrow"},
+		{"POST", "/api/v1/orders/123/proof", false, 401, ""},
+		{"POST", "/api/v1/orders", false, 401, ""},
+		{"POST", "/api/v1/orders", true, 200, "escrow"},
+		{"GET", "/api/v1/orders/123", true, 200, "escrow"},
+		{"POST", "/api/v1/orders/123/chain-submission", true, 200, "escrow"},
+		{"GET", "/api/v1/me/orders", true, 200, "escrow"},
+		{"GET", "/api/v1/me/escrow-summary", true, 200, "escrow"},
+		{"POST", "/api/v1/me/payout-accounts", true, 200, "escrow"},
+		{"GET", "/api/v1/admin/payments/unmatched", true, 200, "escrow"},
+		{"POST", "/api/v1/admin/refunds/1/mark-executed", true, 200, "escrow"},
+		{"GET", "/api/v1/admin/refunds", true, 200, "escrow"},
+		{"GET", "/api/v1/admin/payouts", true, 200, "escrow"},
+		{"GET", "/api/v1/admin/payouts/1/instructions", true, 200, "escrow"},
+		{"DELETE", "/api/v1/me/payout-accounts/1", true, 200, "escrow"},
+		{"POST", "/api/v1/admin/orders/1/clawback", true, 200, "escrow"},
+		{"POST", "/api/v1/admin/orders/1/resolve", true, 200, "escrow"},
+		{"POST", "/api/v1/dev/simulate-payment", false, 401, ""},
+		{"POST", "/api/v1/dev/simulate-payment", true, 200, "escrow"},
+		// neighbours stay where they were
+		{"GET", "/api/v1/admin/rbac/roles", true, 200, "user"},
+		{"GET", "/api/v1/me/assets", true, 200, "asset"},
+		{"GET", "/api/v1/me", true, 200, "user"},
+	}
+	for _, tc := range cases {
+		req := httptest.NewRequest(tc.method, tc.path, nil)
+		if tc.authed {
+			req.Header.Set("Authorization", "Bearer x")
+		}
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatalf("%s %s: %v", tc.method, tc.path, err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != tc.wantStatus || (tc.wantBody != "" && string(body) != tc.wantBody) {
+			t.Errorf("%s %s authed=%v: got %d %q, want %d %q",
+				tc.method, tc.path, tc.authed, resp.StatusCode, body, tc.wantStatus, tc.wantBody)
+		}
+	}
+}
