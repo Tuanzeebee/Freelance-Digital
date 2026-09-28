@@ -1,6 +1,10 @@
-// Package queue connects the registrar to the asset.events topic exchange:
-// registry.attestation_requested / registry.tx_submitted in,
-// registry.attestation_issued / registry.confirmed out.
+// Package queue connects blockchain-service to RabbitMQ:
+//   - registrar on asset.events: registry.attestation_requested /
+//     registry.tx_submitted in, registry.attestation_issued / registry.confirmed out;
+//   - payment verifier on fdasmart.events: payment.chain_submitted in,
+//     payment.chain_confirmed / payment.chain_rejected out (ADR-004 P13);
+//   - anchorer on fdasmart.events: anchor.requested in, anchor.confirmed /
+//     anchor.failed out (ADR-004 Phase 6).
 package queue
 
 import (
@@ -14,17 +18,22 @@ import (
 
 	amqp "github.com/rabbitmq/amqp091-go"
 
+	"github.com/Tuanzeebee/Freelance-Digital/services/blockchain-service/internal/anchor"
+	"github.com/Tuanzeebee/Freelance-Digital/services/blockchain-service/internal/payment"
 	"github.com/Tuanzeebee/Freelance-Digital/services/blockchain-service/internal/registrar"
 )
 
 const (
 	ExchangeAssetEvents          = "asset.events"
+	ExchangePlatformEvents       = "fdasmart.events"
 	TopicAttestationRequested    = "registry.attestation_requested"
 	TopicAttestationIssued       = "registry.attestation_issued"
 	TopicTxSubmitted             = "registry.tx_submitted"
 	TopicRegistryConfirmed       = "registry.confirmed"
 	topicDetectionCompleteLegacy = "detection.completed"
-	queueName                    = "blockchain-service.registrar"
+	registrarQueue               = "blockchain-service.registrar"
+	paymentsQueue                = "blockchain-service.payments"
+	anchorsQueue                 = "blockchain-service.anchors"
 	// prefetch bounds concurrent tx verifications (each may wait for mining).
 	prefetch = 16
 )
@@ -38,7 +47,7 @@ type Broker struct {
 	ch *amqp.Channel
 }
 
-// NewBroker dials RabbitMQ and declares the asset.events exchange.
+// NewBroker dials RabbitMQ and declares both exchanges.
 func NewBroker(url string) (*Broker, error) {
 	conn, err := amqp.Dial(url)
 	if err != nil {
@@ -70,15 +79,33 @@ func (b *Broker) channel() (*amqp.Channel, error) {
 	if err != nil {
 		return nil, fmt.Errorf("queue.Broker: open channel: %w", err)
 	}
-	if err := ch.ExchangeDeclare(ExchangeAssetEvents, "topic", true, false, false, false, nil); err != nil {
-		_ = ch.Close()
-		return nil, fmt.Errorf("queue.Broker: declare exchange: %w", err)
+	for _, ex := range []string{ExchangeAssetEvents, ExchangePlatformEvents} {
+		if err := ch.ExchangeDeclare(ex, "topic", true, false, false, false, nil); err != nil {
+			_ = ch.Close()
+			return nil, fmt.Errorf("queue.Broker: declare exchange %s: %w", ex, err)
+		}
 	}
 	b.ch = ch
 	return ch, nil
 }
 
-func (b *Broker) publish(ctx context.Context, topic, messageID string, v any) error {
+// consumerChannel opens a channel owned by a single consumer (registrar and
+// payments run concurrently): sharing one channel races on the broker (503
+// "unexpected command") and can strand an unacked delivery.
+func (b *Broker) consumerChannel() (*amqp.Channel, error) {
+	if _, err := b.channel(); err != nil { // redials and declares the exchanges
+		return nil, err
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	ch, err := b.conn.Channel()
+	if err != nil {
+		return nil, fmt.Errorf("queue.Broker: open consumer channel: %w", err)
+	}
+	return ch, nil
+}
+
+func (b *Broker) publish(ctx context.Context, exchange, topic, messageID string, v any) error {
 	payload, err := json.Marshal(v)
 	if err != nil {
 		return fmt.Errorf("queue.Broker.publish: %w", err)
@@ -87,7 +114,7 @@ func (b *Broker) publish(ctx context.Context, topic, messageID string, v any) er
 	if err != nil {
 		return err
 	}
-	err = ch.PublishWithContext(ctx, ExchangeAssetEvents, topic, false, false, amqp.Publishing{
+	err = ch.PublishWithContext(ctx, exchange, topic, false, false, amqp.Publishing{
 		ContentType:  "application/json",
 		DeliveryMode: amqp.Persistent,
 		MessageId:    messageID,
@@ -99,20 +126,59 @@ func (b *Broker) publish(ctx context.Context, topic, messageID string, v any) er
 	return nil
 }
 
-// ConsumeForever keeps the registrar consumer alive across broker restarts
-// (redial + rebind with capped backoff) until ctx is cancelled.
+// route is one consumer: a durable queue bound to keys on one exchange.
+type route struct {
+	name     string
+	exchange string
+	queue    string
+	keys     []string
+	unbind   []string // stale bindings to drop from a pre-existing durable queue
+	handle   func(ctx context.Context, msg amqp.Delivery) error
+}
+
+// ConsumeForever keeps the registrar consumer alive across broker restarts.
 func (b *Broker) ConsumeForever(ctx context.Context, reg *registrar.Registrar) {
+	b.consumeForever(ctx, route{
+		name: "registrar", exchange: ExchangeAssetEvents, queue: registrarQueue,
+		keys: []string{TopicAttestationRequested, TopicTxSubmitted},
+		// The custodial flow registered straight from detection.completed; the
+		// durable queue may still carry that binding.
+		unbind: []string{topicDetectionCompleteLegacy},
+		handle: func(ctx context.Context, msg amqp.Delivery) error { return b.handleRegistrar(ctx, reg, msg) },
+	})
+}
+
+// ConsumePaymentsForever keeps the wallet-rail payment verifier alive.
+func (b *Broker) ConsumePaymentsForever(ctx context.Context, v *payment.Verifier) {
+	b.consumeForever(ctx, route{
+		name: "payments", exchange: ExchangePlatformEvents, queue: paymentsQueue,
+		keys:   []string{payment.TopicChainSubmitted},
+		handle: func(ctx context.Context, msg amqp.Delivery) error { return b.handlePayment(ctx, v, msg) },
+	})
+}
+
+// ConsumeAnchorsForever keeps the evidence anchorer alive.
+func (b *Broker) ConsumeAnchorsForever(ctx context.Context, a *anchor.Anchorer) {
+	b.consumeForever(ctx, route{
+		name: "anchors", exchange: ExchangePlatformEvents, queue: anchorsQueue,
+		keys:   []string{anchor.TopicRequested},
+		handle: func(ctx context.Context, msg amqp.Delivery) error { return b.handleAnchor(ctx, a, msg) },
+	})
+}
+
+// consumeForever redials + rebinds with capped backoff until ctx is cancelled.
+func (b *Broker) consumeForever(ctx context.Context, r route) {
 	backoff := time.Second
 	for {
 		started := time.Now()
-		err := b.Consume(ctx, reg)
+		err := b.consume(ctx, r)
 		if ctx.Err() != nil {
 			return
 		}
 		if time.Since(started) > time.Minute {
 			backoff = time.Second // it was healthy for a while: retry fast
 		}
-		log.Printf("registrar consumer stopped, reconnecting in %s: %v", backoff, err)
+		log.Printf("%s consumer stopped, reconnecting in %s: %v", r.name, backoff, err)
 		select {
 		case <-ctx.Done():
 			return
@@ -122,36 +188,37 @@ func (b *Broker) ConsumeForever(ctx context.Context, reg *registrar.Registrar) {
 	}
 }
 
-// Consume binds the registrar queue and serves requests until ctx is
+// consume binds the route's queue and serves messages until ctx is
 // cancelled. Messages are handled concurrently (up to prefetch) because a
 // verification can wait minutes for the tx to be mined.
-func (b *Broker) Consume(ctx context.Context, reg *registrar.Registrar) error {
-	ch, err := b.channel()
+func (b *Broker) consume(ctx context.Context, r route) error {
+	ch, err := b.consumerChannel()
 	if err != nil {
 		return err
 	}
+	defer ch.Close()
 	if err := ch.Qos(prefetch, 0, false); err != nil {
-		return fmt.Errorf("queue.Consume: qos: %w", err)
+		return fmt.Errorf("queue.consume: qos: %w", err)
 	}
-	q, err := ch.QueueDeclare(queueName, true, false, false, false, nil)
+	q, err := ch.QueueDeclare(r.queue, true, false, false, false, nil)
 	if err != nil {
-		return fmt.Errorf("queue.Consume: declare queue: %w", err)
+		return fmt.Errorf("queue.consume: declare queue: %w", err)
 	}
-	// The custodial flow registered straight from detection.completed; the
-	// durable queue may still carry that binding.
-	if err := ch.QueueUnbind(q.Name, topicDetectionCompleteLegacy, ExchangeAssetEvents, nil); err != nil {
-		return fmt.Errorf("queue.Consume: unbind legacy: %w", err)
+	for _, key := range r.unbind {
+		if err := ch.QueueUnbind(q.Name, key, r.exchange, nil); err != nil {
+			return fmt.Errorf("queue.consume: unbind %s: %w", key, err)
+		}
 	}
-	for _, key := range []string{TopicAttestationRequested, TopicTxSubmitted} {
-		if err := ch.QueueBind(q.Name, key, ExchangeAssetEvents, false, nil); err != nil {
-			return fmt.Errorf("queue.Consume: bind %s: %w", key, err)
+	for _, key := range r.keys {
+		if err := ch.QueueBind(q.Name, key, r.exchange, false, nil); err != nil {
+			return fmt.Errorf("queue.consume: bind %s: %w", key, err)
 		}
 	}
 	msgs, err := ch.Consume(q.Name, "", false, false, false, false, nil)
 	if err != nil {
-		return fmt.Errorf("queue.Consume: consume: %w", err)
+		return fmt.Errorf("queue.consume: consume: %w", err)
 	}
-	log.Printf("registrar consumer bound to %s/{%s,%s}", ExchangeAssetEvents, TopicAttestationRequested, TopicTxSubmitted)
+	log.Printf("%s consumer bound to %s/%v", r.name, r.exchange, r.keys)
 
 	// Graceful shutdown waits for in-flight handlers; a dead channel does not
 	// (their acks are lost anyway and the broker redelivers — handlers are
@@ -164,23 +231,26 @@ func (b *Broker) Consume(ctx context.Context, reg *registrar.Registrar) error {
 			return nil
 		case msg, ok := <-msgs:
 			if !ok {
-				return fmt.Errorf("queue.Consume: channel closed")
+				return fmt.Errorf("queue.consume: channel closed")
 			}
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				b.settle(msg, b.handle(ctx, reg, msg))
+				b.settle(msg, r.handle(ctx, msg))
 			}()
 		}
 	}
 }
 
 // settle acks processed or permanently bad messages and requeues the rest.
+// Handlers only return a retryable error on shutdown or broker failure:
+// every verification ends in a published outcome.
 func (b *Broker) settle(msg amqp.Delivery, err error) {
 	switch {
 	case err == nil:
 		_ = msg.Ack(false)
-	case errors.Is(err, registrar.ErrInvalidRequest):
+	case errors.Is(err, registrar.ErrInvalidRequest), errors.Is(err, payment.ErrInvalidRequest),
+		errors.Is(err, anchor.ErrInvalidRequest):
 		log.Printf("dropping %s: %v", msg.RoutingKey, err)
 		_ = msg.Ack(false)
 	default:
@@ -189,7 +259,7 @@ func (b *Broker) settle(msg amqp.Delivery, err error) {
 	}
 }
 
-func (b *Broker) handle(ctx context.Context, reg *registrar.Registrar, msg amqp.Delivery) error {
+func (b *Broker) handleRegistrar(ctx context.Context, reg *registrar.Registrar, msg amqp.Delivery) error {
 	switch msg.RoutingKey {
 	case TopicAttestationRequested:
 		var req registrar.AttestationRequested
@@ -201,7 +271,7 @@ func (b *Broker) handle(ctx context.Context, reg *registrar.Registrar, msg amqp.
 			return err
 		}
 		log.Printf("attestation issued for asset %s (owner %s, deadline %d)", issued.AssetID, issued.Owner, issued.Deadline)
-		return b.publish(ctx, TopicAttestationIssued, issued.EventID, issued)
+		return b.publish(ctx, ExchangeAssetEvents, TopicAttestationIssued, issued.EventID, issued)
 	case TopicTxSubmitted:
 		var req registrar.TxSubmitted
 		if err := json.Unmarshal(msg.Body, &req); err != nil {
@@ -214,10 +284,47 @@ func (b *Broker) handle(ctx context.Context, reg *registrar.Registrar, msg amqp.
 		log.Printf("asset %s tx %s → %s (block %d, err=%q)", conf.AssetID, conf.TxHash, TopicRegistryConfirmed, conf.BlockNumber, conf.Error)
 		// Background ctx: a verified outcome must be published even while
 		// shutting down.
-		return b.publish(context.Background(), TopicRegistryConfirmed, conf.EventID, conf)
+		return b.publish(context.Background(), ExchangeAssetEvents, TopicRegistryConfirmed, conf.EventID, conf)
 	default:
 		return fmt.Errorf("%w: unexpected routing key %s", registrar.ErrInvalidRequest, msg.RoutingKey)
 	}
+}
+
+func (b *Broker) handlePayment(ctx context.Context, v *payment.Verifier, msg amqp.Delivery) error {
+	var s payment.Submitted
+	if err := json.Unmarshal(msg.Body, &s); err != nil {
+		return fmt.Errorf("%w: %v", payment.ErrInvalidRequest, err)
+	}
+	out, confirmed, err := v.Verify(ctx, s)
+	if err != nil {
+		return err
+	}
+	topic := payment.TopicChainRejected
+	if confirmed {
+		topic = payment.TopicChainConfirmed
+	}
+	log.Printf("order %s tx %s → %s (block %d, reason=%q)", out.OrderID, out.TxHash, topic, out.BlockNumber, out.Reason)
+	// One outcome per submission: dedupe key is the submission's event id.
+	return b.publish(context.Background(), ExchangePlatformEvents, topic, "outcome:"+s.EventID, out)
+}
+
+func (b *Broker) handleAnchor(ctx context.Context, a *anchor.Anchorer, msg amqp.Delivery) error {
+	var req anchor.Requested
+	if err := json.Unmarshal(msg.Body, &req); err != nil {
+		return fmt.Errorf("%w: %v", anchor.ErrInvalidRequest, err)
+	}
+	res, err := a.Anchor(ctx, req)
+	if err != nil {
+		return err
+	}
+	topic := anchor.TopicConfirmed
+	if res.Reason != "" {
+		topic = anchor.TopicFailed
+	}
+	log.Printf("anchor batch %s root %s → %s (tx %s, reason=%q)", res.BatchID, res.MerkleRoot, topic, res.TxHash, res.Reason)
+	// A redelivered request after a sent tx anchors the same root twice:
+	// harmless (escrow keeps the first confirmation), costs only gas.
+	return b.publish(context.Background(), ExchangePlatformEvents, topic, "anchor:"+req.EventID, res)
 }
 
 // Close shuts down the channel and connection.
