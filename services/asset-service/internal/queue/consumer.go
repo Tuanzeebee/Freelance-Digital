@@ -24,6 +24,13 @@ const (
 	deadLetterQueue = "asset-service.dlq"
 )
 
+// JobRoutingKeys are the asset.events keys served by JobsQueue (mirrors
+// usecase.TopicAssetProcess / TopicAssetFinalize; a usecase test pins them).
+// Every connection declares the queue and these bindings — including the
+// publishing side — so a job can never be published while its queue is
+// missing (fresh broker, first start): unroutable messages are dropped.
+var JobRoutingKeys = []string{"asset.process", "asset.finalize"}
+
 // Handler processes one event payload for a routing key.
 type Handler func(ctx context.Context, payload []byte) error
 
