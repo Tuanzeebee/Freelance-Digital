@@ -8,7 +8,9 @@ user-service deployed.
      --from-literal=JWT_PRIVATE_KEY_PEM="$(openssl genrsa 2048 | base64 -w0)" \
      --from-literal=TOTP_ENC_KEY="$(openssl rand -base64 32)" \
      --from-literal=GOOGLE_CLIENT_ID=... \
-     --from-literal=GOOGLE_CLIENT_SECRET=...
+     --from-literal=GOOGLE_CLIENT_SECRET=... \
+     --from-literal=GITHUB_CLIENT_ID=... \
+     --from-literal=GITHUB_CLIENT_SECRET=...
 
 2. Run migrations (golang-migrate) against DATABASE_URL before switching traffic.
 

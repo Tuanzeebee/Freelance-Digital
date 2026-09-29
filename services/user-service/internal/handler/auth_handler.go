@@ -49,6 +49,8 @@ func (h *AuthHandler) Register(r fiber.Router, requireAuth fiber.Handler, rl fun
 	g.Post("/logout-all", requireAuth, h.logoutAll)
 	g.Post("/forgot-password", rl(RouteLimit{"forgot-password", 5, time.Hour}), h.forgotPassword)
 	g.Post("/reset-password", rl(RouteLimit{"reset-password", 10, time.Hour}), h.resetPassword)
+	g.Post("/email/start", rl(RouteLimit{"email-start", 10, time.Hour}), h.emailStart)
+	g.Post("/email/verify", rl(RouteLimit{"email-verify", 20, 15 * time.Minute}), h.emailVerify)
 	h.registerWalletRoutes(g, requireAuth, rl)
 	h.registerMFARoutes(g, requireAuth, rl)
 	h.registerOAuthRoutes(g, rl)
@@ -172,6 +174,38 @@ func (h *AuthHandler) login(c *fiber.Ctx) error {
 	}
 	if out.MFARequired {
 		// §4: no access token yet — exchange the mfa_token at /auth/mfa/verify.
+		return OK(c, fiber.Map{"mfa_required": true, "mfa_token": out.MFAToken})
+	}
+	return h.deliverAuth(c, out)
+}
+
+// emailStart mails a passwordless login code (ADR-005). Always 202 so the
+// response never reveals whether the email has an account.
+func (h *AuthHandler) emailStart(c *fiber.Ctx) error {
+	var req emailOnlyRequest
+	if err := parseBody(c, &req); err != nil {
+		return err
+	}
+	if !h.allowKey(c, "email-start:email:"+strings.ToLower(req.Email), 3, 15*time.Minute) {
+		return tooMany(c)
+	}
+	if err := h.uc.EmailStart(c.Context(), req.Email); err != nil {
+		return Fail(c, fiber.StatusInternalServerError, "INTERNAL", "không gửi được mã — thử lại sau")
+	}
+	return Accepted(c, fiber.Map{"message": "login code sent"})
+}
+
+// emailVerify redeems the code: session, or mfa_token when TOTP is on.
+func (h *AuthHandler) emailVerify(c *fiber.Ctx) error {
+	var req verifyEmailRequest
+	if err := parseBody(c, &req); err != nil {
+		return err
+	}
+	out, err := h.uc.EmailVerify(c.Context(), req.Email, req.OTP, sessionMeta(c))
+	if err != nil {
+		return mapAuthError(c, err)
+	}
+	if out.MFARequired {
 		return OK(c, fiber.Map{"mfa_required": true, "mfa_token": out.MFAToken})
 	}
 	return h.deliverAuth(c, out)
@@ -317,9 +351,9 @@ func mapAuthError(c *fiber.Ctx, err error) error {
 	case errors.Is(err, usecase.ErrTOTPNotSetup):
 		return Fail(c, fiber.StatusBadRequest, "TOTP_NOT_SETUP", "2FA chưa được thiết lập")
 	case errors.Is(err, usecase.ErrOAuthNotConfigured):
-		return Fail(c, fiber.StatusServiceUnavailable, "OAUTH_NOT_CONFIGURED", "đăng nhập Google chưa được cấu hình trên môi trường này")
+		return Fail(c, fiber.StatusServiceUnavailable, "OAUTH_NOT_CONFIGURED", "nhà cung cấp đăng nhập này chưa được cấu hình trên môi trường này")
 	case errors.Is(err, usecase.ErrOAuthEmailUnverified):
-		return Fail(c, fiber.StatusForbidden, "OAUTH_EMAIL_UNVERIFIED", "email Google chưa được xác thực — không thể liên kết (D3)")
+		return Fail(c, fiber.StatusForbidden, "OAUTH_EMAIL_UNVERIFIED", "email chưa được nhà cung cấp xác thực — không thể liên kết (D3)")
 	case errors.Is(err, usecase.ErrOAuthExchangeFailed):
 		return Fail(c, fiber.StatusUnauthorized, "OAUTH_EXCHANGE_FAILED", "trao đổi mã OAuth thất bại — thử đăng nhập lại")
 	case errors.Is(err, usecase.ErrOTPInvalid):

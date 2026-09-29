@@ -23,7 +23,7 @@ import DocsView from '../landing/DocsView';
 import PricingPage from '../landing/PricingPage';
 import LoadingPage from './LoadingPage';
 import OnboardingPageView, { OnboardingData } from '../auth/OnboardingPageView';
-import { AuthUserData } from '../auth/AuthView';
+import { AuthUserData, toAuthUserData } from '../auth/AuthView';
 import { getSession, logout, restoreSession, selectRole } from '@/lib/session';
 import FloatingScrollButton from './FloatingScrollButton';
 import DashboardHeader from '../workspace/DashboardHeader';
@@ -43,12 +43,6 @@ export default function ClientLayout() {
   
   // User session state — init null để khớp server, sync sau mount.
   const [currentUser, setCurrentUser] = useState<{ email: string; fullName: string; walletAddress?: string; role?: string } | null>(null);
-
-  // The real session lives in memory; a reload rebuilds it from the httpOnly
-  // refresh cookie (and clears a stale display profile if that fails).
-  useEffect(() => {
-    void restoreSession();
-  }, []);
 
   // Real-time synchronization of authentication state across windows, tabs and components
   useEffect(() => {
@@ -75,7 +69,6 @@ export default function ClientLayout() {
 
   // SPA view state - includes dedicated 'onboarding' page
   const [currentView, setCurrentView] = useState<'landing' | 'login' | 'register' | 'products' | 'pricing' | 'aimatching' | 'escrow' | 'profile' | 'docs' | 'dashboard' | 'admin' | 'onboarding'>('landing');
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
   const [onboardingInitialRole, setOnboardingInitialRole] = useState<'client' | 'freelancer' | 'admin'>('freelancer');
@@ -176,6 +169,18 @@ export default function ClientLayout() {
       }
     }
   };
+
+  // The real session lives in memory; a reload rebuilds it from the httpOnly
+  // refresh cookie (and clears a stale display profile if that fails).
+  useEffect(() => {
+    void restoreSession().then((s) => {
+      // Back from /oauth/callback: route the fresh session like a modal sign-in.
+      if (new URLSearchParams(window.location.search).get('oauth') !== 'ok') return;
+      window.history.replaceState(null, '', window.location.pathname);
+      if (s) handleAuthSuccess(toAuthUserData(s));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleLogout = () => {
     // Revokes the refresh cookie server-side and clears the in-memory token.
@@ -318,7 +323,6 @@ export default function ClientLayout() {
             <HeroSection 
               lang={lang} 
               onGetStarted={() => {
-                setAuthMode('login');
                 setIsAuthModalOpen(true);
               }}
               onLearnMore={() => scrollToSection('solutions')}
@@ -387,7 +391,6 @@ export default function ClientLayout() {
             onBack={() => setCurrentView('landing')}
             onSelectPlan={() => {
               if (!currentUser) {
-                setAuthMode('login');
                 setIsAuthModalOpen(true);
               } else {
                 setCurrentView('dashboard');
@@ -532,10 +535,7 @@ export default function ClientLayout() {
               }
             }}
             onPricingClick={() => navigateWithLoading('pricing', 'Đang tải bảng giá và các gói dịch vụ...', 'Loading pricing plans and escrow tiers...')}
-            onAuthClick={(mode) => {
-              setAuthMode(mode);
-              setIsAuthModalOpen(true);
-            }}
+            onAuthClick={() => setIsAuthModalOpen(true)}
           />
         )
       )}
@@ -550,7 +550,6 @@ export default function ClientLayout() {
         {(isAuthModalOpen || currentView === 'login' || currentView === 'register') && (
           <AuthView 
             lang={lang} 
-            defaultMode={authMode} 
             isModal={true}
             onBack={() => {
               setIsAuthModalOpen(false);

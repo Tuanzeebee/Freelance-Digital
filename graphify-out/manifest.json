@@ -312,9 +312,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/auth/AuthView.tsx": {
-    "mtime": 1790516792.7958064,
-    "seen": 1790518169.9654477,
-    "ast_hash": "04a755b3574c39d75b8c2db56b5595d5",
+    "mtime": 1790673035.3619645,
+    "seen": 1790673219.1554458,
+    "ast_hash": "b0066712646ef21ffad5dbe99a8cccb7",
     "semantic_hash": ""
   },
   "apps/web/app/components/auth/ForgotPasswordView.tsx": {
@@ -558,9 +558,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/ClientLayout.tsx": {
-    "mtime": 1790520333.7618532,
-    "seen": 1790532174.4033127,
-    "ast_hash": "6b07674e9e3a488acc07db5bb93de2ef",
+    "mtime": 1790673045.1747239,
+    "seen": 1790673219.1594465,
+    "ast_hash": "889888a90c3d1e7441e5fef272479c05",
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/FloatingScrollButton.tsx": {
@@ -1764,9 +1764,9 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/config/config.go": {
-    "mtime": 1784453405.0267887,
-    "seen": 1789574552.3104622,
-    "ast_hash": "36507f9ec360e605c65d6443e9f30ebc",
+    "mtime": 1790673024.9464078,
+    "seen": 1790673219.1853135,
+    "ast_hash": "45619cfcadd61f26b3ecc59f5903a463",
     "semantic_hash": ""
   },
   "services/user-service/internal/crypto/aesgcm.go": {
@@ -1878,9 +1878,9 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/handler/auth_handler.go": {
-    "mtime": 1784126610.5656686,
-    "seen": 1789574552.3104622,
-    "ast_hash": "9d092526fc4b4ae1d7ffc17231e633f5",
+    "mtime": 1790673024.9464078,
+    "seen": 1790673219.1863158,
+    "ast_hash": "b387129b4c4104e59066bcd7faa025a6",
     "semantic_hash": ""
   },
   "services/user-service/internal/handler/contract_test.go": {
@@ -1902,9 +1902,9 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/handler/oauth_handler.go": {
-    "mtime": 1784126750.610645,
-    "seen": 1789574552.3104622,
-    "ast_hash": "34714d9c9aebef1b53ed5d7a05610591",
+    "mtime": 1790673024.9480045,
+    "seen": 1790673219.1873088,
+    "ast_hash": "ebd2aea6fd35150f6c44697279e5a2fa",
     "semantic_hash": ""
   },
   "services/user-service/internal/handler/profile_handler.go": {
@@ -2112,9 +2112,9 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/auth_usecase.go": {
-    "mtime": 1789584613.9535465,
-    "seen": 1790497158.5427196,
-    "ast_hash": "b862c5805a00626922af126f50925cd7",
+    "mtime": 1790673024.9480045,
+    "seen": 1790673219.190354,
+    "ast_hash": "8eeb30f7350f603ecfb9316257d7156a",
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/auth_usecase_errpaths_test.go": {
@@ -2166,15 +2166,15 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/oauth_auth.go": {
-    "mtime": 1784308836.0711975,
-    "seen": 1789574552.3104622,
-    "ast_hash": "87349b132d3558dd343ea85a9b5ed691",
+    "mtime": 1790673024.9480045,
+    "seen": 1790673219.1924093,
+    "ast_hash": "e5df4458fe0071682a2ca7111f4b8cf7",
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/oauth_auth_test.go": {
-    "mtime": 1784308881.8497646,
-    "seen": 1789574552.3104622,
-    "ast_hash": "7dfc5411357601bd7e76d1c970a0b8dd",
+    "mtime": 1790673024.9480045,
+    "seen": 1790673219.1924093,
+    "ast_hash": "dfe1a051588b7c049bdceb5d68dcf498",
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/phase7_gaps_test.go": {
@@ -2274,9 +2274,9 @@
     "semantic_hash": ""
   },
   "services/user-service/main.go": {
-    "mtime": 1790520237.296922,
-    "seen": 1790532174.4454212,
-    "ast_hash": "ce562e1ba9dfd82c7557760537ce6e0c",
+    "mtime": 1790673024.949548,
+    "seen": 1790673219.195435,
+    "ast_hash": "919f510497e5c2a00984346e216b1902",
     "semantic_hash": ""
   },
   "services/user-service/scripts/auth_demo.sh": {
@@ -2640,9 +2640,9 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1790541649.666931,
-    "seen": 1790542727.167423,
-    "ast_hash": "c24ad18d7b45b56552a9e82ab16bfbcb",
+    "mtime": 1790622894.1379552,
+    "seen": 1790673219.2013652,
+    "ast_hash": "d05f54a0418de744690dbaf7eb00b99a",
     "semantic_hash": ""
   },
   "DESIGN.md": {
@@ -2712,9 +2712,9 @@
     "semantic_hash": ""
   },
   "docker-compose.yml": {
-    "mtime": 1790619273.8130896,
-    "seen": 1790620325.4978514,
-    "ast_hash": "f8670d2101967b56a4289b525ead68d4",
+    "mtime": 1790673024.9464078,
+    "seen": 1790673219.2040524,
+    "ast_hash": "5c92471bb5e4849f2b7b27e91adeee52",
     "semantic_hash": ""
   },
   "docs/FLOWCHART.md": {
@@ -2874,9 +2874,9 @@
     "semantic_hash": ""
   },
   "infrastructure/helm/user-service/templates/NOTES.txt": {
-    "mtime": 1784130492.1425054,
-    "seen": 1789574552.3104622,
-    "ast_hash": "0ad12cb89ec880c8e3087d97461a9715",
+    "mtime": 1790673102.5381992,
+    "seen": 1790673219.2076654,
+    "ast_hash": "cc44dc38daa9e177e713137312abc78e",
     "semantic_hash": ""
   },
   "infrastructure/helm/user-service/templates/deployment.yaml": {
@@ -2898,9 +2898,9 @@
     "semantic_hash": ""
   },
   "infrastructure/helm/user-service/values.yaml": {
-    "mtime": 1784486434.310071,
-    "seen": 1789574552.3104622,
-    "ast_hash": "32ea8aef6574522e617f767c0d99ec48",
+    "mtime": 1790673093.088828,
+    "seen": 1790673219.208137,
+    "ast_hash": "ad7a11c8aefb51776ea565caa93e017e",
     "semantic_hash": ""
   },
   "infrastructure/jenkins/README.md": {
@@ -3210,9 +3210,9 @@
     "semantic_hash": ""
   },
   "services/user-service/api/openapi.yaml": {
-    "mtime": 1790520237.2979083,
-    "seen": 1790532174.4669495,
-    "ast_hash": "5025fa21d4a0d9d29ddf405ed814d58a",
+    "mtime": 1790673024.9464078,
+    "seen": 1790673219.2138493,
+    "ast_hash": "961410fd44061ffab6dd18818b312c12",
     "semantic_hash": ""
   },
   "services/user-service/scripts/k6/staging/k6-job.yaml": {
@@ -3648,9 +3648,9 @@
     "semantic_hash": ""
   },
   "apps/web/lib/session.ts": {
-    "mtime": 1790520318.3513339,
-    "seen": 1790532174.4079514,
-    "ast_hash": "54d7ddcbff286b917bdb7751a34a8426",
+    "mtime": 1790673024.9453492,
+    "seen": 1790673219.162561,
+    "ast_hash": "61ede8e766a85320d553609f9a150bfd",
     "semantic_hash": ""
   },
   "apps/web/lib/wagmi.ts": {
@@ -4254,15 +4254,63 @@
     "semantic_hash": ""
   },
   "services/escrow-service/HANDOVER.md": {
-    "mtime": 1790622095.8014143,
-    "seen": 1790622342.201532,
-    "ast_hash": "ddc6355598062ac64bbf2f1f65c6de4c",
+    "mtime": 1790622894.0959291,
+    "seen": 1790673219.2122505,
+    "ast_hash": "a993e74f5e981e223b4340bd3c94dd31",
     "semantic_hash": ""
   },
   "services/escrow-service/RUNBOOK.md": {
     "mtime": 1790622024.0500448,
     "seen": 1790622342.201532,
     "ast_hash": "a85332858e608d493866a29700223531",
+    "semantic_hash": ""
+  },
+  "apps/web/app/oauth/callback/page.tsx": {
+    "mtime": 1790673045.2001219,
+    "seen": 1790673219.16156,
+    "ast_hash": "66ae3db6800915768f61de1d7797714f",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/wallets.test.ts": {
+    "mtime": 1790672790.8195662,
+    "seen": 1790673219.162561,
+    "ast_hash": "2d2364cb6c84a4b0df78c84c8033098d",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/wallets.ts": {
+    "mtime": 1790672790.7981932,
+    "seen": 1790673219.162561,
+    "ast_hash": "d478ad6b329b1f3949458bf2a2162a73",
+    "semantic_hash": ""
+  },
+  "services/user-service/internal/oauth/github.go": {
+    "mtime": 1790672516.905805,
+    "seen": 1790673219.188411,
+    "ast_hash": "95ea91b6f8580ea465ae274c831e67b7",
+    "semantic_hash": ""
+  },
+  "services/user-service/internal/oauth/github_test.go": {
+    "mtime": 1790672518.2243059,
+    "seen": 1790673219.188411,
+    "ast_hash": "73a33f7be8f4a458b498dab62af2a752",
+    "semantic_hash": ""
+  },
+  "services/user-service/internal/usecase/email_auth.go": {
+    "mtime": 1790672614.9730296,
+    "seen": 1790673219.1913536,
+    "ast_hash": "4e22e6c6daa0aa4a1731510cf68aba1d",
+    "semantic_hash": ""
+  },
+  "services/user-service/internal/usecase/email_auth_test.go": {
+    "mtime": 1790672592.0853672,
+    "seen": 1790673219.1913536,
+    "ast_hash": "85a52553751dcb34c30dac37577fc4d8",
+    "semantic_hash": ""
+  },
+  "docs/decisions/005-passwordless-auth.md": {
+    "mtime": 1790673081.0804458,
+    "seen": 1790673219.2040524,
+    "ast_hash": "7fff9880381dc8eaa75bdeefde7acf5e",
     "semantic_hash": ""
   }
 }

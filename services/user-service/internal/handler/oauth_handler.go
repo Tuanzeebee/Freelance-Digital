@@ -1,14 +1,18 @@
 package handler
 
-// Google OAuth endpoints (01_AUTH_WALLET.md §4, auth-4). The browser is
-// redirected to Google's consent screen; state + PKCE verifier travel in
-// short-lived httpOnly cookies (SameSite=Lax — the callback arrives as a
-// top-level cross-site navigation, Strict would drop them).
+// OAuth endpoints (01_AUTH_WALLET.md §4, auth-4; ADR-005). :provider is
+// google or github. The browser is redirected to the provider's consent
+// screen; state + PKCE verifier travel in short-lived httpOnly cookies
+// (SameSite=Lax — the callback arrives as a top-level cross-site navigation,
+// Strict would drop them).
 
 import (
+	"errors"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+
+	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/usecase"
 )
 
 const (
@@ -18,27 +22,27 @@ const (
 )
 
 func (h *AuthHandler) registerOAuthRoutes(g fiber.Router, rl func(RouteLimit) fiber.Handler) {
-	g.Get("/oauth/google", rl(RouteLimit{"oauth-start", 20, 15 * time.Minute}), h.oauthGoogleStart)
-	g.Get("/oauth/google/callback", rl(RouteLimit{"oauth-callback", 20, 15 * time.Minute}), h.oauthGoogleCallback)
+	g.Get("/oauth/:provider", rl(RouteLimit{"oauth-start", 20, 15 * time.Minute}), h.oauthStart)
+	g.Get("/oauth/:provider/callback", rl(RouteLimit{"oauth-callback", 20, 15 * time.Minute}), h.oauthCallback)
 }
 
-func (h *AuthHandler) oauthGoogleStart(c *fiber.Ctx) error {
-	authURL, state, verifier, err := h.uc.OAuthGoogleStart(c.Context())
+func (h *AuthHandler) oauthStart(c *fiber.Ctx) error {
+	authURL, state, verifier, err := h.uc.OAuthStart(c.Context(), c.Params("provider"))
 	if err != nil {
-		return mapAuthError(c, err)
+		return h.oauthRedirectError(c, oauthErrorCode(err))
 	}
 	h.setOAuthCookie(c, oauthStateCookie, state)
 	h.setOAuthCookie(c, oauthVerifierCookie, verifier)
 	return c.Redirect(authURL, fiber.StatusFound)
 }
 
-func (h *AuthHandler) oauthGoogleCallback(c *fiber.Ctx) error {
+func (h *AuthHandler) oauthCallback(c *fiber.Ctx) error {
 	defer func() {
 		h.clearOAuthCookie(c, oauthStateCookie)
 		h.clearOAuthCookie(c, oauthVerifierCookie)
 	}()
 
-	// User denied consent or Google reported an error.
+	// User denied consent or the provider reported an error.
 	if errParam := c.Query("error"); errParam != "" {
 		return h.oauthRedirectError(c, "OAUTH_DENIED")
 	}
@@ -47,16 +51,17 @@ func (h *AuthHandler) oauthGoogleCallback(c *fiber.Ctx) error {
 	cookieState := c.Cookies(oauthStateCookie)
 	verifier := c.Cookies(oauthVerifierCookie)
 	if state == "" || cookieState == "" || state != cookieState || verifier == "" {
-		return Fail(c, fiber.StatusBadRequest, "OAUTH_STATE_MISMATCH", "state không khớp — thử đăng nhập lại")
+		return h.oauthRedirectError(c, "OAUTH_STATE_MISMATCH")
 	}
 	code := c.Query("code")
 	if code == "" {
-		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "missing code")
+		return h.oauthRedirectError(c, "OAUTH_DENIED")
 	}
 
-	out, err := h.uc.OAuthGoogleCallback(c.Context(), code, verifier, sessionMeta(c))
+	out, err := h.uc.OAuthCallback(c.Context(), c.Params("provider"), code, verifier, sessionMeta(c))
 	if err != nil {
-		return mapAuthError(c, err)
+		// A browser navigation: land on the app with a code, never raw JSON.
+		return h.oauthRedirectError(c, oauthErrorCode(err))
 	}
 
 	// The callback is a top-level browser navigation: deliver the refresh
@@ -72,6 +77,21 @@ func (h *AuthHandler) oauthGoogleCallback(c *fiber.Ctx) error {
 		Path:     "/api/v1/auth",
 	})
 	return c.Redirect(h.appURL+"/oauth/callback?status=ok", fiber.StatusFound)
+}
+
+func oauthErrorCode(err error) string {
+	switch {
+	case errors.Is(err, usecase.ErrOAuthEmailUnverified):
+		return "OAUTH_EMAIL_UNVERIFIED"
+	case errors.Is(err, usecase.ErrOAuthNotConfigured):
+		return "OAUTH_NOT_CONFIGURED"
+	case errors.Is(err, usecase.ErrAccountBanned):
+		return "ACCOUNT_BANNED"
+	case errors.Is(err, usecase.ErrAccountSuspended), errors.Is(err, usecase.ErrAccountLocked):
+		return "ACCOUNT_SUSPENDED"
+	default:
+		return "OAUTH_FAILED"
+	}
 }
 
 func (h *AuthHandler) oauthRedirectError(c *fiber.Ctx, code string) error {

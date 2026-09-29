@@ -82,6 +82,11 @@ type Config struct {
 	GoogleClientSecret string
 	OAuthRedirectURL   string
 
+	// GitHub OAuth (ADR-005). Empty client ID disables /auth/oauth/github.
+	GitHubClientID     string
+	GitHubClientSecret string
+	GitHubRedirectURL  string
+
 	AuditQueueSize int
 
 	// RateLimitEnabled disables the per-IP/per-key limiters when false — ONLY
@@ -143,6 +148,10 @@ func Load() (*Config, error) {
 		GoogleClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
 		GoogleClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
 		OAuthRedirectURL:   getEnv("OAUTH_REDIRECT_URL", "http://localhost:8081/api/v1/auth/oauth/google/callback"),
+
+		GitHubClientID:     os.Getenv("GITHUB_CLIENT_ID"),
+		GitHubClientSecret: os.Getenv("GITHUB_CLIENT_SECRET"),
+		GitHubRedirectURL:  getEnv("GITHUB_REDIRECT_URL", "http://localhost:8081/api/v1/auth/oauth/github/callback"),
 
 		AuditQueueSize: getEnvInt("AUDIT_QUEUE_SIZE", 1024),
 

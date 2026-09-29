@@ -100,9 +100,10 @@ type AuthDeps struct {
 	Mail       email.Sender
 	Audit      AuditSink
 	TOTPCipher *appcrypto.AEAD // seals TOTP secrets (TOTP_ENC_KEY, §6.5)
-	// OAuthProvider exchanges Google authorization codes (auth-4). Nil or
-	// unconfigured disables the /auth/oauth/* endpoints gracefully.
-	OAuthProvider oauth.Provider
+	// OAuthProviders exchanges authorization codes, keyed by provider name
+	// ("google", "github"). Missing or unconfigured entries make
+	// /auth/oauth/:provider answer OAUTH_NOT_CONFIGURED.
+	OAuthProviders map[string]oauth.Provider
 	RefreshTTL    time.Duration
 	DefaultRole   string // role granted on registration; spec §15: CLIENT
 	AppURL        string // base URL used in password-reset links
@@ -130,7 +131,7 @@ type AuthUsecase struct {
 	mail          email.Sender
 	audit         AuditSink
 	totpCipher    *appcrypto.AEAD
-	oauthProvider oauth.Provider
+	oauthProviders map[string]oauth.Provider
 	refreshTTL    time.Duration
 	defaultRole   string
 	appURL        string
@@ -161,7 +162,7 @@ func NewAuthUsecase(d AuthDeps) *AuthUsecase {
 		mail:          d.Mail,
 		audit:         d.Audit,
 		totpCipher:    d.TOTPCipher,
-		oauthProvider: d.OAuthProvider,
+		oauthProviders: d.OAuthProviders,
 		refreshTTL:    d.RefreshTTL,
 		defaultRole:   d.DefaultRole,
 		appURL:        strings.TrimRight(d.AppURL, "/"),

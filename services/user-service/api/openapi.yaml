@@ -110,6 +110,47 @@ paths:
       responses:
         "202": {description: Always accepted (anti-enumeration)}
         "429": {$ref: "#/components/responses/RateLimited"}
+  /api/v1/auth/email/start:
+    post:
+      tags: [email-auth]
+      summary: Passwordless login — mail a 6-digit code (ADR-005, no signup step)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: {type: string, format: email}
+      responses:
+        "202": {description: Always accepted (anti-enumeration)}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /api/v1/auth/email/verify:
+    post:
+      tags: [email-auth]
+      summary: Redeem the code — logs in, creating the account on first use (5 attempts per code)
+      parameters:
+        - {$ref: "#/components/parameters/ClientType"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, otp]
+              properties:
+                email: {type: string, format: email}
+                otp: {type: string, pattern: "^[0-9]{6}$"}
+      responses:
+        "200":
+          description: Tokens — or `{mfa_required: true, mfa_token}` when 2FA is enabled.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AuthEnvelope"}
+        "401": {description: OTP_INVALID}
+        "403": {description: ACCOUNT_BANNED / ACCOUNT_SUSPENDED}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /api/v1/auth/login:
     post:
       tags: [email-auth]
@@ -380,25 +421,31 @@ paths:
         "200": {description: 2FA disabled, recovery codes purged}
         "401": {$ref: "#/components/responses/Unauthorized"}
 
-  /api/v1/auth/oauth/google:
+  /api/v1/auth/oauth/{provider}:
     get:
       tags: [oauth]
-      summary: Start Google OAuth (Authorization Code + PKCE S256)
-      responses:
-        "302": {description: Redirect to accounts.google.com; state+verifier in httpOnly SameSite=Lax cookies}
-        "503": {description: OAUTH_NOT_CONFIGURED}
-  /api/v1/auth/oauth/google/callback:
-    get:
-      tags: [oauth]
-      summary: Google redirect target — D3 linking rules, then redirect to the web app
+      summary: Start OAuth (Authorization Code + PKCE S256) — provider google | github
       parameters:
+        - {name: provider, in: path, required: true, schema: {type: string, enum: [google, github]}}
+      responses:
+        "302":
+          description: >
+            Redirect to the provider consent screen (state+verifier in httpOnly SameSite=Lax cookies);
+            unknown provider or missing credentials → {APP_URL}/oauth/callback?status=error&code=OAUTH_NOT_CONFIGURED
+  /api/v1/auth/oauth/{provider}/callback:
+    get:
+      tags: [oauth]
+      summary: Provider redirect target — D3 linking rules, then redirect to the web app
+      parameters:
+        - {name: provider, in: path, required: true, schema: {type: string, enum: [google, github]}}
         - {name: code, in: query, schema: {type: string}}
         - {name: state, in: query, schema: {type: string}}
         - {name: error, in: query, schema: {type: string}}
       responses:
-        "302": {description: "Redirect {APP_URL}/oauth/callback?status=ok|error (web refresh cookie set on ok)"}
-        "400": {description: OAUTH_STATE_MISMATCH}
-        "403": {description: OAUTH_EMAIL_UNVERIFIED / account not loginable}
+        "302":
+          description: >
+            Redirect {APP_URL}/oauth/callback?status=ok (web refresh cookie set) or
+            ?status=error&code=OAUTH_DENIED|OAUTH_STATE_MISMATCH|OAUTH_EMAIL_UNVERIFIED|OAUTH_NOT_CONFIGURED|ACCOUNT_BANNED|ACCOUNT_SUSPENDED|OAUTH_FAILED
 
   /api/v1/me:
     get:
