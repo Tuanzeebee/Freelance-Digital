@@ -1,0 +1,223 @@
+package usecase
+
+import (
+	"context"
+	"crypto/sha256"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/entity"
+	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/repository"
+)
+
+// queueStatuses are the statuses staff may list (default IN_REVIEW).
+var queueStatuses = map[string]bool{
+	string(entity.StatusInReview): true, string(entity.StatusAwaitingApproval): true,
+	string(entity.StatusAnalyzing): true, string(entity.StatusAppealWindow): true,
+}
+
+// Queue lists cases waiting on staff, oldest deadline first. Cases the
+// viewer is a party to are left out: they could not claim them anyway.
+func (u *CaseUsecase) Queue(ctx context.Context, v Viewer, status, kind string) ([]*entity.Case, error) {
+	if !v.Moderator && !v.Admin {
+		return nil, ErrForbidden
+	}
+	if status == "" {
+		status = string(entity.StatusInReview)
+	}
+	if !queueStatuses[status] {
+		return nil, fmt.Errorf("%w: status must be IN_REVIEW, AWAITING_APPROVAL, ANALYZING or APPEAL_WINDOW", ErrValidation)
+	}
+	if kind != "" && kind != string(entity.KindOrderDispute) && kind != string(entity.KindSystemDispute) &&
+		kind != string(entity.KindViolation) {
+		return nil, fmt.Errorf("%w: unknown kind", ErrValidation)
+	}
+	// ponytail: first 100 by deadline, no paging; add a cursor when the backlog outgrows it.
+	cs, err := u.store.Queue(ctx, v.AccountID, []string{status}, kind, 100)
+	if err != nil {
+		return nil, fmt.Errorf("CaseUsecase.Queue: %w", err)
+	}
+	return cs, nil
+}
+
+// Claim locks a case in review for one staff member. A claim lapses after
+// ClaimTTL without a decision, so an idle moderator never blocks the queue.
+// Staff who are a party to the case cannot claim it (§10).
+func (u *CaseUsecase) Claim(ctx context.Context, v Viewer, caseNo string) (*entity.Case, error) {
+	return u.onCase(ctx, v, caseNo, func(tx *repository.Tx, c *entity.Case, role string, now time.Time) error {
+		if !isStaff(role) {
+			return ErrForbidden
+		}
+		if c.Status != entity.StatusInReview {
+			return ErrInvalidState
+		}
+		if c.AssignedTo != nil && *c.AssignedTo != v.AccountID && c.AssignedAt.Add(u.cfg.ClaimTTL).After(now) {
+			return ErrClaimed
+		}
+		id := v.AccountID
+		c.AssignedTo, c.AssignedAt, c.UpdatedAt = &id, &now, now
+		if err := tx.SaveCase(ctx, c); err != nil {
+			return err
+		}
+		return appendEvent(ctx, tx, c.ID, c.Status, c.Status, Change{Action: "claimed", Actor: actorOf(role),
+			ActorID: &id, Summary: "A moderator took the case"}, now)
+	})
+}
+
+// needsFourEyes: amounts above the moderator limit, and every non-VND case
+// (no FX snapshot yet, ADR-006), need an admin plus a second approver (D9).
+func (u *CaseUsecase) needsFourEyes(c *entity.Case) bool {
+	return c.Amount != nil && (c.Currency != "VND" || c.Amount.Cmp(u.cfg.ModeratorMaxVND) > 0)
+}
+
+func cleanRationale(s string) (string, error) {
+	s = strings.TrimSpace(s)
+	if n := len([]rune(s)); n < 50 || n > 5000 {
+		return "", fmt.Errorf("%w: rationale must be 50–5000 characters: both parties read it", ErrValidation)
+	}
+	return s, nil
+}
+
+// Decide rules on a claimed dispute. Within the moderator limit it takes
+// effect at once (into the appeal window); above it an admin's ruling waits
+// for a second admin. Money never moves here: only CLOSED publishes
+// dispute.resolved (D6).
+func (u *CaseUsecase) Decide(ctx context.Context, v Viewer, caseNo, outcome, rationale string) (*entity.Case, error) {
+	if outcome != outcomeFavorBuyer && outcome != outcomeFavorSeller {
+		return nil, fmt.Errorf("%w: outcome must be favor_buyer or favor_seller", ErrValidation)
+	}
+	rationale, err := cleanRationale(rationale)
+	if err != nil {
+		return nil, err
+	}
+	return u.onCase(ctx, v, caseNo, func(tx *repository.Tx, c *entity.Case, role string, now time.Time) error {
+		if !isStaff(role) {
+			return ErrForbidden
+		}
+		if c.Status != entity.StatusInReview || c.Kind == entity.KindViolation {
+			return ErrInvalidState
+		}
+		if c.AssignedTo == nil || *c.AssignedTo != v.AccountID {
+			return ErrNotClaimed
+		}
+		id := v.AccountID
+		if !u.needsFourEyes(c) {
+			via := role
+			if v.SuperAdmin {
+				via = "superadmin"
+			}
+			return u.decide(ctx, tx, c, &entity.Decision{DecidedBy: &id, DecidedVia: via, Outcome: outcome,
+				Rationale: rationale}, actorOf(role), now)
+		}
+		if role != roleAdmin {
+			return ErrForbidden // above the moderator limit (§10)
+		}
+		c.ProposedOutcome, c.ProposedRationale, c.ProposedBy, c.ProposedAt = outcome, rationale, &id, &now
+		return transition(ctx, tx, c, entity.StatusAwaitingApproval, Change{Action: "decision_proposed",
+			Actor: entity.ActorAdmin, ActorID: &id, Payload: digest(struct{ Outcome, Rationale string }{outcome, rationale}),
+			Summary: "Decision proposed, waiting for a second approver"}, now)
+	})
+}
+
+// decide records the ruling and opens the appeal window (dispute.decided).
+func (u *CaseUsecase) decide(ctx context.Context, tx *repository.Tx, c *entity.Case, d *entity.Decision,
+	actor entity.Actor, now time.Time) error {
+	policy, err := tx.CurrentPolicy(ctx, now)
+	if err != nil {
+		return err
+	}
+	d.ID, d.CaseID, d.Stage, d.PolicyVersion, d.CreatedAt = uuid.New(), c.ID, stageInitial, policy, now
+	if d.DecidedBy != nil { // a person decided: record the AI–human agreement (spec §1.4)
+		if err := withAIAgreement(ctx, tx, d); err != nil {
+			return err
+		}
+	}
+	if err := tx.InsertDecision(ctx, d); err != nil {
+		return err
+	}
+	due := now.Add(u.cfg.AppealWindow)
+	c.SLADueAt = &due
+	c.ProposedOutcome, c.ProposedRationale, c.ProposedBy, c.ProposedAt = "", "", nil, nil
+	c.BuyerAcceptedAt, c.SellerAcceptedAt = nil, nil
+	who := d.DecidedBy
+	if d.SecondApprover != nil {
+		who = d.SecondApprover
+	}
+	if err := transition(ctx, tx, c, entity.StatusAppealWindow, Change{Action: "decided", Actor: actor, ActorID: who,
+		Payload: decisionDigest(d), Summary: "Decision issued: " + d.Outcome}, now); err != nil {
+		return err
+	}
+	msg := newCaseMessage(c, now)
+	msg.Outcome, msg.DecidedVia = d.Outcome, d.DecidedVia
+	return enqueue(ctx, tx, TopicDisputeDecided, msg)
+}
+
+// Approve is the second admin's call on a proposed ruling (D9). Approving
+// issues it with both names; rejecting sends the case back to review with a
+// staff-only note (stored as staff_only text evidence, never shown to the parties).
+func (u *CaseUsecase) Approve(ctx context.Context, v Viewer, caseNo string, approve bool, note string) (*entity.Case, error) {
+	note = strings.TrimSpace(note)
+	if !approve && (len([]rune(note)) < 10 || len([]rune(note)) > 2000) {
+		return nil, fmt.Errorf("%w: a rejection needs a 10–2000 character note", ErrValidation)
+	}
+	return u.onCase(ctx, v, caseNo, func(tx *repository.Tx, c *entity.Case, role string, now time.Time) error {
+		if role != roleAdmin {
+			return ErrForbidden
+		}
+		if c.Status != entity.StatusAwaitingApproval {
+			return ErrInvalidState
+		}
+		if c.ProposedBy == nil || *c.ProposedBy == v.AccountID {
+			return ErrForbidden // four-eyes means two different people
+		}
+		id := v.AccountID
+		if approve {
+			return u.decide(ctx, tx, c, &entity.Decision{DecidedBy: c.ProposedBy, DecidedVia: roleAdmin,
+				Outcome: c.ProposedOutcome, Rationale: c.ProposedRationale, SecondApprover: &id}, entity.ActorAdmin, now)
+		}
+		sum := sha256.Sum256([]byte(note))
+		ev := &entity.Evidence{ID: uuid.New(), CaseID: c.ID, SubmittedBy: &id, Party: roleModerator, Kind: "text",
+			Text: note, ContentHash: sum[:], ScanStatus: "clean", Visibility: "staff_only",
+			VisibilityReason: "internal four-eyes review note", CreatedAt: now}
+		if err := tx.InsertEvidence(ctx, ev); err != nil {
+			return err
+		}
+		c.ProposedOutcome, c.ProposedRationale, c.ProposedBy, c.ProposedAt = "", "", nil, nil
+		c.AssignedTo, c.AssignedAt = nil, nil
+		return transition(ctx, tx, c, entity.StatusInReview, Change{Action: "decision_rejected", Actor: entity.ActorAdmin,
+			ActorID: &id, Payload: sum[:], Summary: "Second approver sent the decision back for review"}, now)
+	})
+}
+
+// AcceptDecision is a party accepting the ruling; once both have, the case
+// closes (and money moves) without waiting for the window (D6).
+func (u *CaseUsecase) AcceptDecision(ctx context.Context, v Viewer, caseNo string) (*entity.Case, error) {
+	return u.onCase(ctx, v, caseNo, func(tx *repository.Tx, c *entity.Case, role string, now time.Time) error {
+		if role != roleBuyer && role != roleSeller {
+			return ErrForbidden
+		}
+		if c.Status != entity.StatusAppealWindow {
+			return ErrInvalidState
+		}
+		if role == roleBuyer && c.BuyerAcceptedAt == nil {
+			c.BuyerAcceptedAt = &now
+		} else if role == roleSeller && c.SellerAcceptedAt == nil {
+			c.SellerAcceptedAt = &now
+		} else {
+			return nil // already accepted
+		}
+		id := v.AccountID
+		if c.BuyerAcceptedAt != nil && c.SellerAcceptedAt != nil {
+			return u.close(ctx, tx, c, actorOf(role), &id, "Both parties accepted the decision", now)
+		}
+		c.UpdatedAt = now
+		if err := tx.SaveCase(ctx, c); err != nil {
+			return err
+		}
+		return appendEvent(ctx, tx, c.ID, c.Status, c.Status, Change{Action: "decision_accepted", Actor: actorOf(role),
+			ActorID: &id, Summary: strings.ToUpper(role[:1]) + role[1:] + " accepted the decision"}, now)
+	})
+}

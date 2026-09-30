@@ -1,0 +1,102 @@
+package main
+
+import (
+	"context"
+	"log"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/gofiber/fiber/v2"
+
+	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
+
+	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/config"
+	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/db"
+	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/handler"
+	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/queue"
+	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/redisx"
+	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/repository"
+	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/scan"
+	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/storage"
+	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/usecase"
+)
+
+func main() {
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatalf("config: %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	pool, err := db.New(ctx, cfg.DatabaseURL)
+	if err != nil {
+		log.Fatalf("db: %v", err)
+	}
+	defer pool.Close()
+
+	rabbit, err := queue.NewRabbitPublisher(cfg.RabbitURL)
+	if err != nil {
+		log.Fatalf("rabbitmq: %v", err)
+	}
+	defer rabbit.Close()
+
+	rdb, err := redisx.New(ctx, cfg.RedisURL)
+	if err != nil {
+		log.Fatalf("redis: %v", err)
+	}
+	defer rdb.Close()
+
+	blob, err := storage.New(storage.Config{Endpoint: cfg.MinIOEndpoint, PublicEndpoint: cfg.MinIOPublicEndpoint,
+		AccessKey: cfg.MinIOAccessKey, SecretKey: cfg.MinIOSecretKey, UseSSL: cfg.MinIOUseSSL})
+	if err != nil {
+		log.Fatalf("minio: %v", err)
+	}
+
+	store := repository.NewStore(pool)
+	cases := usecase.NewCaseUsecase(store, usecase.CaseSettings{ResponseWindow: cfg.ResponseWindow,
+		AnalysisTimeout: cfg.AnalysisTimeout, ReviewSLA: cfg.ReviewSLA, AppealWindow: cfg.AppealWindow,
+		ClaimTTL: cfg.ClaimTTL, ModeratorMaxVND: cfg.ModeratorMaxVND})
+	evidence := usecase.NewEvidenceUsecase(store, blob, &scan.Clamd{Addr: cfg.ClamdAddr, Timeout: 2 * time.Minute},
+		usecase.EvidenceSettings{StagingBucket: cfg.StagingBucket, EvidenceBucket: cfg.EvidenceBucket,
+			MaxBytes: cfg.EvidenceMaxBytes, MaxFiles: cfg.EvidenceMaxFiles, UploadTTL: cfg.UploadTTL, DataKey: cfg.DataKey})
+
+	// Cases are opened only from escrow.disputed (ADR-006 Q2). The outbox
+	// relay and deadline escalation run in dispute-worker.
+	go rabbit.ConsumeForever(ctx, queue.EscrowQueue, []queue.Binding{
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicEscrowDisputed, Handle: cases.OpenFromEscrow},
+	})
+	// Machine checks: rules over asset-worker's re-check may decide for the
+	// buyer; AI recommendations are only stored (D1).
+	go rabbit.ConsumeForever(ctx, queue.AnalysisQueue, []queue.Binding{
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicIntegrityChecked, Handle: cases.ApplyIntegrity},
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAIAnalyzed, Handle: cases.ApplyAIAnalysis},
+	})
+
+	app := fiber.New(fiber.Config{
+		AppName:               "dispute-service",
+		DisableStartupMessage: true,
+		BodyLimit:             64 << 10, // evidence files go to MinIO, never through here
+	})
+	app.Get("/health", func(c *fiber.Ctx) error {
+		return c.JSON(fiber.Map{"status": "ok", "service": "dispute-service"})
+	})
+	(&handler.Handler{Cases: cases, Evidence: evidence, Limiter: redisx.NewRateLimiter(rdb)}).
+		Register(app, goauth.InternalAuth(cfg.InternalHMACSecret))
+
+	go func() {
+		log.Printf("dispute-service listening on :%s", cfg.Port)
+		if err := app.Listen(":" + cfg.Port); err != nil {
+			log.Fatalf("listen: %v", err)
+		}
+	}()
+
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
+	<-sig
+	log.Println("shutting down...")
+	_ = app.ShutdownWithTimeout(10 * time.Second)
+}
