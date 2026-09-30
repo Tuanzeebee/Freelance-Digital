@@ -1,0 +1,407 @@
+"""Module 06 E2E — disputes across real services (ADR-006) on the p3e2e stack.
+Phase 2 (dispute-1):
+escrow order paid by signed sandbox webhook → buyer disputes through escrow →
+escrow.disputed over RabbitMQ → dispute-service opens the case → evidence via
+presigned MinIO PUT, real ClamAV scan (EICAR), sealed storage, audited view →
+seller accepts refund → dispute.resolved → escrow REFUND_PENDING (actor dispute_service);
+withdraw → escrow back to CLAIM_WINDOW; fix offer accepted → escrow COMPLETED.
+Phase 3 (dispute-3): contested case → analysis timeout → staff queue → claim →
+moderator ruling (escrow untouched during the appeal window) → window ends →
+escrow refunds; above the moderator limit: admin + second admin (four-eyes),
+both parties accept → escrow completes; staff 60s evidence link, audited.
+Phase 4 (dispute-2): real sealed original → dispute.analysis_requested → asset-worker
+re-check (decrypt, zip, canonical hash, ClamAV) → intact: IN_REVIEW with the rules'
+"insufficient"; AI 0.99 favor_seller never moves the case, the human's disagreement is
+measured; original tampered in MinIO → R1 decides for the buyer → window → refund.
+Stdlib only. The offer is seeded straight into escrow's projection (the asset
+pipeline is covered by e2e_p3..p7). Run from this directory (see README.md)."""
+import base64, hashlib, hmac, io, json, subprocess, time, urllib.error, urllib.request, uuid, zipfile
+
+ESCROW = "http://localhost:28086/api/v1"
+DISPUTE = "http://localhost:28087/api/v1"
+SECRET = b"dev-internal-secret"
+SANDBOX_SECRET = b"dev-sandbox-webhook-secret"
+PRICE_VND = 250000
+results = []
+
+
+def check(name, ok, info=""):
+    results.append((name, ok))
+    print(("PASS " if ok else "FAIL ") + name + ("" if ok else f"  -> {info}"))
+
+
+def headers(account, roles="CLIENT", wallet=""):
+    ts = str(int(time.time()))
+    mac = hmac.new(SECRET, f"{account}\n\n{roles}\n{wallet}\n{ts}".encode(), hashlib.sha256).digest()
+    return {"X-User-ID": account, "X-User-Roles": roles, "X-User-Wallet": wallet, "X-Internal-Timestamp": ts,
+            "X-Internal-Signature": base64.urlsafe_b64encode(mac).rstrip(b"=").decode(),
+            "Content-Type": "application/json"}
+
+
+def req(method, url, body=None, hdrs=None, raw=False):
+    data = body if raw else (json.dumps(body).encode() if body is not None else None)
+    r = urllib.request.Request(url, data=data, method=method, headers=hdrs or {})
+    try:
+        with urllib.request.urlopen(r) as resp:
+            return resp.status, resp.read(), resp.headers
+    except urllib.error.HTTPError as e:
+        return e.code, e.read(), e.headers
+
+
+def call(base, method, path, body, account, roles="CLIENT"):
+    st, b, _ = req(method, base + path, body, headers(account, roles))
+    try:
+        return st, json.loads(b)
+    except ValueError:
+        return st, {}
+
+
+def psql(sql):
+    return subprocess.run(["docker", "exec", "p3e2e-postgres-1", "psql", "-U", "freelance", "-tAc", sql],
+                          capture_output=True, text=True).stdout.strip()
+
+
+def until(fn, timeout=40, step=1):
+    end = time.time() + timeout
+    while time.time() < end:
+        v = fn()
+        if v:
+            return v
+        time.sleep(step)
+    return fn()
+
+
+def webhook(amount, content):
+    body = json.dumps({"txn_id": "D" + uuid.uuid4().hex[:10], "amount": amount, "content": content,
+                       "account_no": "0123456789", "account_name": "NGUYEN VAN A",
+                       "received_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}).encode()
+    sig = hmac.new(SANDBOX_SECRET, body, hashlib.sha256).hexdigest()
+    return req("POST", ESCROW + "/payments/webhook/sandbox", body,
+               {"Content-Type": "application/json", "X-Sandbox-Signature": sig}, raw=True)[0]
+
+
+seller = str(uuid.uuid4())
+BIG_VND = 3000000  # above the 2.000.000 VND moderator limit
+
+
+def offer(price, a=None, owner=None):
+    a = a or str(uuid.uuid4())
+    psql(f"""INSERT INTO escrow.offers (asset_id, seller_id, asset_version, title, price_vnd, price_avax_wei,
+        verification_level, listed, occurred_at) VALUES ('{a}', '{owner or seller}', 1, 'E2E dispute', {price},
+        1000000000000000, 'none', true, now())""")
+    return a
+
+
+asset, big_asset = offer(PRICE_VND), offer(BIG_VND)
+
+
+def paid_order(a=None, price=PRICE_VND):
+    """A fresh buyer's QR order, paid → CLAIM_WINDOW."""
+    buyer = str(uuid.uuid4())
+    st, b = call(ESCROW, "POST", "/orders", {"asset_id": a or asset, "payment_method": "vietqr"}, buyer)
+    o = b["data"]
+    webhook(price, o["order_code"])
+    return buyer, o["order_id"]
+
+
+def order_status(buyer, oid):
+    return call(ESCROW, "GET", f"/orders/{oid}", None, buyer)[1].get("data", {}).get("status")
+
+
+def case_of(buyer, oid):
+    st, b = call(DISPUTE, "GET", f"/me/cases?order_id={oid}", None, buyer)
+    cs = b.get("data", {}).get("cases", []) if st == 200 else []
+    return cs[0] if cs else None
+
+
+def dispute(buyer, oid, category="not_working"):
+    st, b = call(ESCROW, "POST", f"/orders/{oid}/dispute",
+                 {"reason": "The archive does not build: the src/ folder is missing", "category": category}, buyer)
+    return st, b, until(lambda: case_of(buyer, oid), 30)
+
+
+# ---------------- open through escrow ----------------
+buyer, oid = paid_order()
+check("order paid -> CLAIM_WINDOW", order_status(buyer, oid) == "CLAIM_WINDOW")
+st, b = call(ESCROW, "POST", f"/orders/{oid}/dispute", {"reason": "broken", "category": "vibes"}, buyer)
+check("escrow rejects an unknown category (400), nothing opened", st == 400 and case_of(buyer, oid) is None, b)
+st, b = call(ESCROW, "POST", f"/orders/{oid}/dispute", {"reason": "not mine to dispute here"}, seller)
+check("seller cannot dispute the order (404)", st == 404, b)
+st, b, case = dispute(buyer, oid)
+check("buyer disputes in the window -> escrow DISPUTED", st == 200 and b["data"]["status"] == "DISPUTED", b)
+check("escrow.disputed -> dispute-service opened the case AWAITING_SELLER", case is not None
+      and case["status"] == "AWAITING_SELLER" and case["category"] == "not_working"
+      and case["amount"] == str(PRICE_VND) and case["currency"] == "VND" and bool(case.get("deadline_at")), case)
+no = case["case_no"]
+st, b = call(ESCROW, "POST", f"/orders/{oid}/dispute", {"reason": "second dispute on the same order"}, buyer)
+check("second dispute on the order -> 409 at escrow", st == 409, b)
+st, b = call(DISPUTE, "GET", f"/cases/{no}", None, seller)
+check("seller sees the case with the buyer's reason", st == 200 and b["data"]["your_role"] == "seller"
+      and "src/ folder is missing" in b["data"]["messages"][0]["body"], b)
+st, _ = call(DISPUTE, "GET", f"/cases/{no}", None, str(uuid.uuid4()))
+check("stranger -> 404", st == 404)
+
+# ---------------- evidence: presigned PUT, real ClamAV, sealed, audited ----------------
+log = b"npm ERR! Missing script: \"build\"\n" + uuid.uuid4().hex.encode()
+st, b = call(DISPUTE, "POST", f"/cases/{no}/evidence", {"kind": "file", "filename": "build.log",
+             "size": len(log), "sha256": hashlib.sha256(log).hexdigest()}, buyer)
+ev = b.get("data", {})
+check("evidence file -> 201 pending + presigned URL on MinIO", st == 201 and ev["evidence"]["scan_status"] == "pending"
+      and ev["upload_url"].startswith("http://localhost:29000/dispute-staging/"), b)
+put_st = req("PUT", ev["upload_url"], log, {"Content-Type": "application/octet-stream"}, raw=True)[0]
+check("browser-style PUT to the presigned URL", put_st == 200, put_st)
+eid = ev["evidence"]["id"]
+st, b = until(lambda: (lambda r: r if r[0] != 503 else None)(call(DISPUTE, "POST", f"/cases/{no}/evidence/{eid}/complete",
+              None, buyer)), 120, 5) or (0, {})
+check("complete -> hash verified, ClamAV clean, sealed", st == 200 and b["data"]["scan_status"] == "clean"
+      and b["data"]["mime_type"].startswith("text/plain"), b)
+key = psql(f"SELECT storage_key FROM dispute.evidence WHERE id='{eid}'")
+stored = subprocess.run(["docker", "exec", "p3e2e-minio-1", "sh", "-c",
+                         f"cat /data/dispute-evidence/{key}/xl.meta 2>/dev/null || true"], capture_output=True).stdout
+check("MinIO holds ciphertext only", key != "" and len(stored) > len(log) and log not in stored, len(stored))
+st, body, h = req("GET", f"{DISPUTE}/cases/{no}/evidence/{eid}/content", None, headers(seller))
+check("seller downloads the buyer's evidence (D5) as an attachment", st == 200 and body == log
+      and "attachment" in h.get("Content-Disposition", "") and h.get("X-Content-Type-Options") == "nosniff", (st, h))
+check("the view is audited", psql(f"SELECT count(*) FROM dispute.evidence_access WHERE evidence_id='{eid}' AND role='seller'") == "1")
+eicar = b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+st, b = call(DISPUTE, "POST", f"/cases/{no}/evidence", {"kind": "file", "filename": "setup.com",
+             "size": len(eicar), "sha256": hashlib.sha256(eicar).hexdigest()}, seller)
+bad = b["data"]
+req("PUT", bad["upload_url"], eicar, {"Content-Type": "application/octet-stream"}, raw=True)
+st, b = call(DISPUTE, "POST", f"/cases/{no}/evidence/{bad['evidence']['id']}/complete", None, seller)
+check("EICAR -> infected by real ClamAV, never served", st == 200 and b["data"]["scan_status"] == "infected"
+      and req("GET", f"{DISPUTE}/cases/{no}/evidence/{bad['evidence']['id']}/content", None, headers(buyer))[0] == 404, b)
+
+# ---------------- agreement: seller refunds -> escrow refunds ----------------
+st, b = call(DISPUTE, "POST", f"/cases/{no}/seller-response", {"action": "accept_refund"}, seller)
+check("seller accepts a refund -> case CLOSED", st == 200 and b["data"]["status"] == "CLOSED", b)
+check("dispute.resolved -> escrow REFUND_PENDING", until(lambda: order_status(buyer, oid) == "REFUND_PENDING", 30) is True,
+      order_status(buyer, oid))
+check("escrow recorded the move as dispute_service, one refund",
+      psql(f"SELECT count(*) FROM escrow.order_events WHERE order_id='{oid}' AND actor='dispute_service'") == "1"
+      and psql(f"SELECT count(*) FROM escrow.refunds WHERE order_id='{oid}' AND reason='dispute_buyer'") == "1")
+
+# ---------------- withdraw -> window reopens ----------------
+buyer2, oid2 = paid_order()
+_, _, case2 = dispute(buyer2, oid2, "other")
+st, b = call(DISPUTE, "POST", f"/cases/{case2['case_no']}/withdraw", None, buyer2)
+check("buyer withdraws -> case WITHDRAWN", st == 200 and b["data"]["status"] == "WITHDRAWN", b)
+check("dispute.withdrawn -> escrow back to CLAIM_WINDOW", until(lambda: order_status(buyer2, oid2) == "CLAIM_WINDOW", 30) is True)
+
+# ---------------- fix offer accepted -> escrow completes ----------------
+buyer3, oid3 = paid_order()
+_, _, case3 = dispute(buyer3, oid3)
+due = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 3 * 86400))
+st, b = call(DISPUTE, "POST", f"/cases/{case3['case_no']}/seller-response",
+             {"action": "offer", "message": "I will ship the missing src/ folder", "fix_due_at": due}, seller)
+check("seller offers a fix -> NEGOTIATING", st == 200 and b["data"]["status"] == "NEGOTIATING", b)
+st, b = call(DISPUTE, "POST", f"/cases/{case3['case_no']}/offer-response", {"decision": "accept"}, seller)
+check("seller cannot accept their own offer (403)", st == 403, b)
+st, b = call(DISPUTE, "POST", f"/cases/{case3['case_no']}/offer-response", {"decision": "accept", "message": "OK"}, buyer3)
+check("buyer accepts -> case CLOSED", st == 200 and b["data"]["status"] == "CLOSED", b)
+check("dispute.resolved favor_seller -> escrow COMPLETED", until(lambda: order_status(buyer3, oid3) == "COMPLETED", 30) is True)
+
+# ---------------- Phase 3: staff review -> appeal window -> money ----------------
+RATIONALE = "The build log the buyer attached shows src/ is missing from the archive; the listing promises full source."
+mod, mod2 = str(uuid.uuid4()), str(uuid.uuid4())
+
+
+def staff(method, path, body, account, roles="MODERATOR"):
+    return call(DISPUTE, method, path, body, account, roles)
+
+
+def case_status(buyer, no):
+    return call(DISPUTE, "GET", f"/cases/{no}", None, buyer)[1].get("data", {}).get("case", {}).get("status")
+
+
+def contested(a=None, price=PRICE_VND):
+    b, o = paid_order(a, price)
+    _, _, c = dispute(b, o)
+    call(DISPUTE, "POST", f"/cases/{c['case_no']}/seller-response",
+         {"action": "contest", "message": "It builds with Node 20, as the page says"}, seller)
+    return b, o, c["case_no"]
+
+
+buyer4, oid4, no4 = contested()
+check("asset-worker: no such asset -> nothing to check -> IN_REVIEW at once", until(lambda: case_status(buyer4, no4) == "IN_REVIEW", 40) is True,
+      case_status(buyer4, no4))
+st, b = staff("GET", "/staff/queue", None, mod)
+check("moderator queue lists the case", st == 200 and any(c["case_no"] == no4 for c in b["data"]["cases"]), b)
+st, _ = call(DISPUTE, "GET", "/staff/queue", None, buyer4)
+check("non-staff queue -> 403", st == 403)
+st, b = staff("POST", f"/staff/cases/{no4}/claim", None, seller)
+check("spec 10: moderator who is the seller cannot claim (403)", st == 403, b)
+st, b = staff("POST", f"/staff/cases/{no4}/decide", {"outcome": "favor_buyer", "rationale": RATIONALE}, mod)
+check("deciding without a claim -> 409 NOT_CLAIMED", st == 409 and b["error"]["code"] == "NOT_CLAIMED", b)
+st, b = staff("POST", f"/staff/cases/{no4}/claim", None, mod)
+check("moderator claims", st == 200 and b["data"]["assigned_to"] == mod, b)
+st, b = staff("POST", f"/staff/cases/{no4}/claim", None, mod2)
+check("another moderator -> 409 CLAIMED", st == 409 and b["error"]["code"] == "CLAIMED", b)
+st, b = staff("POST", f"/staff/cases/{no4}/decide", {"outcome": "favor_buyer", "rationale": "because"}, mod)
+check("spec 12: rationale under 50 chars -> 400", st == 400, b)
+st, b = staff("POST", f"/staff/cases/{no4}/decide", {"outcome": "favor_buyer", "rationale": RATIONALE}, mod)
+check("moderator rules favor_buyer -> APPEAL_WINDOW", st == 200 and b["data"]["status"] == "APPEAL_WINDOW", b)
+st, b = call(DISPUTE, "GET", f"/cases/{no4}", None, seller)
+dv = b["data"]["decisions"]
+check("parties read outcome + rationale, not who decided", len(dv) == 1 and dv[0]["rationale"] == RATIONALE
+      and "decided_by" not in dv[0], dv)
+time.sleep(3)
+check("spec 14: escrow still DISPUTED during the appeal window (dispute.decided moves no money)",
+      order_status(buyer4, oid4) == "DISPUTED" and psql(
+          f"SELECT count(*) FROM dispute.outbox WHERE routing_key='dispute.decided' AND payload->>'case_no'='{no4}'") == "1")
+check("spec 13: window ends -> CLOSED", until(lambda: case_status(buyer4, no4) == "CLOSED", 60) is True, case_status(buyer4, no4))
+check("dispute.resolved -> escrow refunds the buyer", until(lambda: order_status(buyer4, oid4) == "REFUND_PENDING", 30) is True,
+      order_status(buyer4, oid4))
+check("dispute.resolved published exactly once",
+      psql(f"SELECT count(*) FROM dispute.outbox WHERE routing_key='dispute.resolved' AND payload->>'case_no'='{no4}'") == "1")
+
+# staff evidence link (60s, audited) on the Phase 2 case
+st, b = staff("GET", f"/staff/cases/{no}/evidence/{eid}/url", None, mod)
+link = b.get("data", {}).get("url", "")
+st2, body, h = req("GET", "http://localhost:28087" + link, None, {})
+check("staff 60s link opens the evidence without a session", st == 200 and st2 == 200 and body == log, (st, st2))
+check("link use audited to the moderator", psql(
+    f"SELECT count(*) FROM dispute.evidence_access WHERE evidence_id='{eid}' AND account_id='{mod}' AND role='moderator'") == "1")
+st, _ = call(DISPUTE, "GET", f"/staff/cases/{no}/evidence/{eid}/url", None, buyer)
+check("parties get no staff link (403)", st == 403)
+st2, _, _ = req("GET", "http://localhost:28087" + link[:-4] + ("AAAA" if not link.endswith("AAAA") else "BBBB"), None, {})
+check("edited link -> 404", st2 == 404)
+
+# above the moderator limit: admin + second admin, then both parties accept
+admin1, admin2 = str(uuid.uuid4()), str(uuid.uuid4())
+buyer5, oid5, no5 = contested(big_asset, BIG_VND)
+until(lambda: case_status(buyer5, no5) == "IN_REVIEW", 40)
+staff("POST", f"/staff/cases/{no5}/claim", None, mod)
+st, b = staff("POST", f"/staff/cases/{no5}/decide", {"outcome": "favor_seller", "rationale": RATIONALE}, mod)
+check("spec 11: moderator above 2.000.000 VND -> 403", st == 403, b)
+psql(f"UPDATE dispute.cases SET assigned_at = now() - interval '3 hours' WHERE case_no = '{no5}'")  # let the claim lapse
+staff("POST", f"/staff/cases/{no5}/claim", None, admin1, "ADMIN")
+st, b = staff("POST", f"/staff/cases/{no5}/decide", {"outcome": "favor_seller", "rationale": RATIONALE}, admin1, "ADMIN")
+check("admin ruling waits for a second approver", st == 200 and b["data"]["status"] == "AWAITING_APPROVAL", b)
+st, b = staff("POST", f"/staff/cases/{no5}/approve", {"decision": "approve"}, admin1, "ADMIN")
+check("self-approval -> 403", st == 403, b)
+st, b = staff("POST", f"/staff/cases/{no5}/approve", {"decision": "approve"}, admin2, "ADMIN")
+check("second admin approves -> APPEAL_WINDOW", st == 200 and b["data"]["status"] == "APPEAL_WINDOW", b)
+check("decision carries both admins", psql(f"""SELECT count(*) FROM dispute.decisions d JOIN dispute.cases c ON c.id = d.case_id
+      WHERE c.case_no = '{no5}' AND d.decided_by = '{admin1}' AND d.second_approver = '{admin2}'""") == "1")
+call(DISPUTE, "POST", f"/cases/{no5}/accept-decision", None, buyer5)
+st, b = call(DISPUTE, "POST", f"/cases/{no5}/accept-decision", None, seller)
+check("both parties accept -> CLOSED without waiting", st == 200 and b["data"]["status"] == "CLOSED", b)
+check("favor_seller -> escrow COMPLETED", until(lambda: order_status(buyer5, oid5) == "COMPLETED", 30) is True,
+      order_status(buyer5, oid5))
+
+# ---------------- Phase 4: deterministic branch over the real sealed original ----------------
+ASSETS = "http://localhost:28082/api/v1/assets"
+MQ = "http://localhost:25673/api"
+MQ_AUTH = {"Authorization": "Basic " + base64.b64encode(b"guest:guest").decode(), "Content-Type": "application/json"}
+SELLER_WALLET = "0x" + "ab" * 20
+TOPIC_ANALYSIS_REQUESTED = "dispute.analysis_requested"
+
+
+def publish(exchange, key, payload):
+    req("POST", f"{MQ}/exchanges/%2F/{exchange}/publish", {"properties": {}, "routing_key": key,
+        "payload": json.dumps(payload), "payload_encoding": "string"}, MQ_AUTH)
+
+
+def sealed_asset(owner):
+    """Upload a real zip, let detection PASS, wait until asset-worker sealed the original."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("README.md", "# Dispute kit")
+        z.writestr("src/app.ts", f"export const id = '{uuid.uuid4()}'")
+    data = buf.getvalue()
+    h = headers(owner, "FREELANCER", SELLER_WALLET)
+    st, b, _ = req("POST", ASSETS, {"title": "Dispute kit", "category": "ui-kit", "asset_type": "template_web",
+                                    "file_name": "kit.zip", "file_size": len(data)}, h)
+    d = json.loads(b)["data"]
+    aid = d["asset"]["id"]
+    _, _, ph = req("PUT", d["upload"]["parts"][0]["url"], data, {}, raw=True)
+    req("POST", f"{ASSETS}/{aid}/upload-complete", {"parts": [{"n": 1, "etag": ph["ETag"].strip('"')}]}, h)
+    until(lambda: psql(f"SELECT status FROM assets WHERE id='{aid}'") == "DETECTING", 60)
+    publish("asset.events", "detection.completed", {"asset_id": aid, "verdict": "PASS"})
+    until(lambda: psql(f"SELECT original_key IS NOT NULL FROM assets WHERE id='{aid}'") == "t", 60)
+    return aid
+
+
+def analyses(no, account):
+    return call(DISPUTE, "GET", f"/cases/{no}", None, account, "MODERATOR")[1].get("data", {}).get("analyses", [])
+
+
+owner6 = str(uuid.uuid4())
+a6 = sealed_asset(owner6)
+check("setup: real bundle uploaded, PASS, sealed by asset-worker",
+      psql(f"SELECT original_key IS NOT NULL FROM assets WHERE id='{a6}'") == "t")
+offer(PRICE_VND, a6, owner6)
+b6, o6 = paid_order(a6)
+_, _, c6 = dispute(b6, o6)
+no6 = c6["case_no"]
+t0 = time.time()
+call(DISPUTE, "POST", f"/cases/{no6}/seller-response", {"action": "contest", "message": "Builds fine with Node 20"}, owner6)
+check("intact original: asset-worker re-check -> IN_REVIEW well before the 60s timeout",
+      until(lambda: case_status(b6, no6) == "IN_REVIEW", 50) is True and time.time() - t0 < 50, case_status(b6, no6))
+an = analyses(no6, mod)
+f = an[0]["findings"] if an else {}
+check("rules saw decrypt ok, archive ok, same canonical hash, clean scan -> insufficient",
+      len(an) == 1 and an[0]["source"] == "deterministic_rules" and an[0]["recommendation"] == "insufficient"
+      and f.get("decrypt_ok") and f.get("archive_ok") and f.get("hash_matches") and f.get("scan_ok") and not f.get("malware"), an)
+case6_id = psql(f"SELECT id FROM dispute.cases WHERE case_no='{no6}'")
+publish("fdasmart.events", "ai.dispute_analyzed", {"event_id": str(uuid.uuid4()), "case_id": case6_id,
+        "model_version": "stub-0", "recommendation": "favor_seller", "confidence": 0.99, "findings": {"summary": "looks fine"}})
+check("spec 9: AI 0.99 favor_seller is stored for staff", until(lambda: len(analyses(no6, mod)) == 2, 20) is True)
+time.sleep(2)
+check("spec 9: ... and never moves the case", case_status(b6, no6) == "IN_REVIEW")
+staff("POST", f"/staff/cases/{no6}/claim", None, mod)
+st, b = staff("POST", f"/staff/cases/{no6}/decide", {"outcome": "favor_buyer", "rationale": RATIONALE}, mod)
+check("moderator overrules the AI; disagreement recorded (spec 28 metric input)", st == 200 and psql(
+    f"SELECT ai_agreed FROM dispute.decisions WHERE case_id='{case6_id}'") == "f", b)
+
+owner7 = str(uuid.uuid4())
+a7 = sealed_asset(owner7)
+key7 = psql(f"SELECT original_key FROM assets WHERE id='{a7}'")
+subprocess.run(["docker", "exec", "p3e2e-minio-1", "mc", "alias", "set", "e", "http://localhost:9000", "prova", "prova-dev-secret"],
+               capture_output=True)
+tamper = subprocess.run(["docker", "exec", "-i", "p3e2e-minio-1", "mc", "pipe", f"e/asset-originals/{key7}"],
+                        input=b"PRV1" + uuid.uuid4().bytes * 64, capture_output=True)
+check("setup: sealed original overwritten in MinIO (simulated tampering)", tamper.returncode == 0, tamper.stderr[:200])
+offer(PRICE_VND, a7, owner7)
+b7, o7 = paid_order(a7)
+_, _, c7 = dispute(b7, o7, "corrupted_file")
+no7 = c7["case_no"]
+call(DISPUTE, "POST", f"/cases/{no7}/seller-response", {"action": "contest", "message": "Works on my machine"}, owner7)
+check("spec 8: tampered original -> R1 decides for the buyer -> APPEAL_WINDOW",
+      until(lambda: case_status(b7, no7) == "APPEAL_WINDOW", 50) is True, case_status(b7, no7))
+check("rule decision: no person, rule id + version", psql(f"""SELECT decided_via || '|' || rule_id || '|' || outcome
+      FROM dispute.decisions d JOIN dispute.cases c ON c.id = d.case_id WHERE c.case_no = '{no7}' AND d.decided_by IS NULL""")
+      == "deterministic_rule|R1_HASH_MISMATCH@v1|favor_buyer")
+st, b = call(DISPUTE, "GET", f"/cases/{no7}", None, owner7)
+check("the seller reads the automatic rationale", "R1_HASH_MISMATCH" in b["data"]["decisions"][0]["rationale"], b)
+check("escrow waits out the appeal window, then refunds", order_status(b7, o7) == "DISPUTED"
+      and until(lambda: order_status(b7, o7) == "REFUND_PENDING", 60) is True, order_status(b7, o7))
+
+admin = str(uuid.uuid4())
+st, b = staff("GET", "/staff/metrics", None, admin, "ADMIN")
+m = b.get("data", {})
+check("admin metrics: AI agreement measured, rule decisions counted", st == 200 and m["ai_comparable"] >= 1
+      and m["decisions_by_via"].get("deterministic_rule", 0) >= 1 and isinstance(m.get("backlog"), dict), b)
+st, _ = staff("GET", "/staff/metrics", None, mod)
+check("moderators get no metrics (403)", st == 403)
+
+# ---------------- plumbing ----------------
+check("dispute outbox fully relayed", until(lambda: psql("SELECT count(*) FROM dispute.outbox WHERE published_at IS NULL") == "0", 20) is True)
+st, b, _ = req("GET", "http://localhost:25673/api/queues/%2F/dispute-service.dlq", None,
+               {"Authorization": "Basic " + base64.b64encode(b"guest:guest").decode()})
+check("nothing dead-lettered in dispute-service", st == 404 or json.loads(b).get("messages", 0) == 0, b[:200])
+st, b, _ = req("GET", "http://localhost:25673/api/queues/%2F/escrow-service.dlq", None,
+               {"Authorization": "Basic " + base64.b64encode(b"guest:guest").decode()})
+check("nothing dead-lettered in escrow-service", st == 404 or json.loads(b).get("messages", 0) == 0, b[:200])
+# Only the integrity re-check counts: the Phase 2/3 fixtures sell asset ids asset-service
+# never saw, so their payment.completed grants dead-letter there by design of the fixture.
+st, b, _ = req("POST", f"{MQ}/queues/%2F/asset-service.dlq/get", {"count": 1000, "ackmode": "ack_requeue_true",
+               "encoding": "auto", "truncate": 10}, MQ_AUTH)
+dead = [m for m in (json.loads(b) if st == 200 else []) if m["properties"].get("headers", {})
+        .get("x-original-routing-key") == TOPIC_ANALYSIS_REQUESTED]
+check("no integrity re-check dead-lettered in asset-service", st in (200, 404) and not dead, dead[:1])
+
+passed = sum(1 for _, ok in results if ok)
+print(f"\n{passed}/{len(results)} passed")
+raise SystemExit(0 if passed == len(results) else 1)

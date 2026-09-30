@@ -52,3 +52,13 @@ services:
       # itself by restarting the worker (every job runs once at start).
       ANCHOR_INTERVAL: 1h
       ANCHOR_RETRY_AFTER: 15s
+  dispute-service:
+    ports: !override ["28087:8087"]
+    environment: &dispute-e2e
+      # presigned evidence PUTs from the test host go to this stack's MinIO
+      MINIO_PUBLIC_ENDPOINT: localhost:29000
+      # short appeal window so the E2E sees APPEAL_WINDOW -> CLOSED -> money
+      ANALYSIS_TIMEOUT: 60s # the asset-worker re-check, not the timeout, must move cases
+      APPEAL_WINDOW: 20s
+  dispute-worker:
+    environment: *dispute-e2e
