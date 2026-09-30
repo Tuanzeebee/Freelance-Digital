@@ -383,17 +383,19 @@ func (h *Handler) confirmOrder(c *fiber.Ctx) error {
 
 func (h *Handler) disputeOrder(c *fiber.Ctx) error {
 	var req struct {
-		Reason string `json:"reason"`
+		Reason   string `json:"reason"`
+		Category string `json:"category"` // optional, spec 06 §5.1
 	}
 	if err := c.BodyParser(&req); err != nil {
 		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
 	}
 	return h.orderAction(c, "dispute order", func(who usecase.Viewer, id uuid.UUID) (*entity.Order, error) {
-		return h.Settle.Dispute(c.Context(), who, id, req.Reason)
+		return h.Settle.Dispute(c.Context(), who, id, req.Reason, req.Category)
 	})
 }
 
-// resolveOrder is the admin seam M06 Dispute will call (ADR-004 P12).
+// resolveOrder is the break-glass admin seam (ADR-004 P12); M06 decisions
+// normally arrive as dispute.resolved (ADR-006 Q3).
 func (h *Handler) resolveOrder(c *fiber.Ctx) error {
 	var req struct {
 		Outcome string `json:"outcome"`

@@ -48,6 +48,7 @@ const (
 	ActorProviderWebhook Actor = "provider_webhook"
 	ActorChainVerifier   Actor = "chain_verifier"
 	ActorAdmin           Actor = "admin"
+	ActorDisputeService  Actor = "dispute_service" // M06 decisions (ADR-006 Q3)
 )
 
 // Order is one purchase of one asset, with its money snapshot.

@@ -178,6 +178,10 @@ paths:
     post:
       x-phase: 3
       summary: Buyer disputes while the claim window is open → DISPUTED (auto-complete stops)
+      description: >-
+        Publishes escrow.disputed (with reason and category); dispute-service (M06, ADR-006) opens the
+        case from it — find it with GET /me/cases?order_id= on dispute-service. Money then moves only on
+        dispute.resolved (favor_buyer | favor_seller); dispute.withdrawn reopens the (not extended) window.
       parameters: [{ $ref: "#/components/parameters/id" }]
       requestBody:
         required: true
@@ -188,6 +192,10 @@ paths:
               required: [reason]
               properties:
                 reason: { type: string, minLength: 10, maxLength: 2000 }
+                category:
+                  type: string
+                  default: other
+                  enum: [not_as_described, not_working, missing_files, corrupted_file, malware, license_issue, other]
       responses:
         "200": { $ref: "#/components/responses/Order" }
         "400": { description: VALIDATION_ERROR }
@@ -195,7 +203,7 @@ paths:
   /admin/orders/{id}/resolve:
     post:
       x-phase: 3
-      summary: Admin decides a dispute (seam for M06) — favor_seller → COMPLETED, favor_buyer → REFUND_PENDING
+      summary: Break-glass admin decision (normal path is dispute.resolved from M06) — favor_seller → COMPLETED, favor_buyer → REFUND_PENDING
       description: favor_buyer queues a full manual refund to the funding payment (bank account or sending wallet).
       parameters: [{ $ref: "#/components/parameters/id" }]
       requestBody:

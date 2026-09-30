@@ -20,8 +20,10 @@ var edges = map[entity.Status][]entity.Status{
 	entity.StatusAwaitingPayment: {entity.StatusClaimWindow, entity.StatusExpired, entity.StatusCancelled},
 	entity.StatusExpired:         {entity.StatusClaimWindow}, // late payment accepted (P7)
 	entity.StatusClaimWindow:     {entity.StatusCompleted, entity.StatusDisputed},
-	entity.StatusDisputed:        {entity.StatusCompleted, entity.StatusRefundPending},
-	entity.StatusRefundPending:   {entity.StatusRefunded},
+	// → CLAIM_WINDOW: buyer withdrew the dispute in M06 (ADR-006 Q6); the
+	// window is not extended, so an expired one auto-completes next tick.
+	entity.StatusDisputed:      {entity.StatusCompleted, entity.StatusRefundPending, entity.StatusClaimWindow},
+	entity.StatusRefundPending: {entity.StatusRefunded},
 }
 
 // knownStatus is every status an order can be in (list filters).

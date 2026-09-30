@@ -94,7 +94,7 @@ func TestResearchDataset_VariablesWithoutIdentifiers(t *testing.T) {
 	ctx := context.Background()
 	done, _ := e.completed()
 	disp, s := e.funded()
-	if _, err := s.Dispute(ctx, Viewer{AccountID: disp.BuyerID}, disp.ID, "The archive does not build at all"); err != nil {
+	if _, err := s.Dispute(ctx, Viewer{AccountID: disp.BuyerID}, disp.ID, "The archive does not build at all", ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Resolve(ctx, admin, disp.ID, "favor_buyer"); err != nil {

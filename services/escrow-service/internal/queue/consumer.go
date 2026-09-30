@@ -16,6 +16,7 @@ import (
 const (
 	CatalogQueue  = "escrow-service.catalog"
 	PaymentsQueue = "escrow-service.payments"
+	DisputesQueue = "escrow-service.disputes" // dispute-service decisions (ADR-006)
 	// deadLetterQueue parks messages that still fail after one redelivery.
 	deadLetterQueue = "escrow-service.dlq"
 )

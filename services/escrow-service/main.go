@@ -72,6 +72,11 @@ func main() {
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAnchorConfirmed, Handle: anchors.ApplyConfirmed},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAnchorFailed, Handle: anchors.ApplyFailed},
 	})
+	// Dispute decisions from dispute-service (ADR-006 Q3/Q6).
+	go rabbit.ConsumeForever(ctx, queue.DisputesQueue, []queue.Binding{
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicDisputeResolved, Handle: settle.ApplyDisputeResolved},
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicDisputeWithdrawn, Handle: settle.ApplyDisputeWithdrawn},
+	})
 
 	app := fiber.New(fiber.Config{
 		AppName:               "escrow-service",

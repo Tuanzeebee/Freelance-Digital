@@ -378,7 +378,7 @@ func TestMarkRefundExecuted_EndsDisputeAndSaysWhetherPurchaseIsUndone(t *testing
 	e := newEnv(t)
 	ctx := context.Background()
 	o, s := e.funded()
-	_, _ = s.Dispute(ctx, Viewer{AccountID: o.BuyerID}, o.ID, "Archive is empty, nothing to use")
+	_, _ = s.Dispute(ctx, Viewer{AccountID: o.BuyerID}, o.ID, "Archive is empty, nothing to use", "")
 	if _, err := s.Resolve(ctx, admin, o.ID, OutcomeFavorBuyer); err != nil {
 		t.Fatal(err)
 	}
