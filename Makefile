@@ -59,6 +59,9 @@ asset: ## Run asset-service locally
 escrow: ## Run escrow-service locally (orders, QR + wallet payments)
 	cd services/escrow-service && go run ./
 
+dispute: ## Run dispute-service locally (Module 06, ADR-006)
+	cd services/dispute-service && go run ./
+
 blockchain: ## Run blockchain-service locally
 	cd services/blockchain-service && go run ./
 
