@@ -18,6 +18,8 @@ const (
 	StatusQueue = "asset-service.status"
 	JobsQueue   = "asset-worker.jobs"
 	SearchQueue = "asset-worker.search"
+	// IntegrityQueue: dispute-service asks for a re-check of a sealed original (ADR-006 Q11).
+	IntegrityQueue = "asset-worker.integrity"
 	// deadLetterQueue parks messages that still fail after one redelivery.
 	// Published explicitly (not via x-dead-letter-exchange) so the existing
 	// durable status queue keeps its arguments and redeclares cleanly.

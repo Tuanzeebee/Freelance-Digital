@@ -129,6 +129,12 @@ func main() {
 		rabbit.ConsumeForever(ctx, queue.SearchQueue, bindings)
 	}()
 
+	// Dispute re-checks (Module 06, ADR-006 Q11) on their own queue: a slow
+	// re-scan never delays uploads or search-sync.
+	go rabbit.ConsumeForever(ctx, queue.IntegrityQueue, []queue.Binding{
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicDisputeAnalysisRequested, Handle: worker.CheckIntegrity},
+	})
+
 	// Prometheus scrape endpoint (the worker has no other HTTP surface).
 	metricsSrv := &http.Server{Addr: ":" + cfg.WorkerMetricsPort, Handler: metrics.Handler(), ReadHeaderTimeout: 5 * time.Second}
 	go func() {
