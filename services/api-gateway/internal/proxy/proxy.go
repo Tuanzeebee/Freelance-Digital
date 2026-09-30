@@ -9,11 +9,12 @@ import (
 
 // Config carries the routing dependencies built in main.
 type Config struct {
-	UserServiceURL   string
-	AssetServiceURL  string
-	EscrowServiceURL string
-	RequireAuth      fiber.Handler // 401 without a valid access token
-	OptionalAuth     fiber.Handler // guest allowed; invalid token still 401
+	UserServiceURL    string
+	AssetServiceURL   string
+	EscrowServiceURL  string
+	DisputeServiceURL string
+	RequireAuth       fiber.Handler // 401 without a valid access token
+	OptionalAuth      fiber.Handler // guest allowed; invalid token still 401
 }
 
 // Register wires the /api/v1 routing table. Identity headers are stripped
@@ -31,6 +32,8 @@ type Config struct {
 //     /dev/*                           escrow-service, require access token
 //   - POST /payments/webhook/:provider escrow-service, public (provider-signed)
 //   - GET /orders/:id/proof            escrow-service, public (hashes only)
+//   - /cases*, /me/cases, /staff/*     dispute-service, require access token
+//   - GET /evidence-links/:token       dispute-service, public (signed 60s token)
 //   - /profiles/me*, /reviews, rest    require access token
 func Register(app *fiber.App, cfg Config) {
 	if cfg.UserServiceURL == "" {
@@ -42,9 +45,13 @@ func Register(app *fiber.App, cfg Config) {
 	if cfg.EscrowServiceURL == "" {
 		cfg.EscrowServiceURL = envOr("ESCROW_SERVICE_URL", "http://escrow-service:8086")
 	}
+	if cfg.DisputeServiceURL == "" {
+		cfg.DisputeServiceURL = envOr("DISPUTE_SERVICE_URL", "http://dispute-service:8087")
+	}
 	user := forward(cfg.UserServiceURL)
 	asset := forward(cfg.AssetServiceURL)
 	escrow := forward(cfg.EscrowServiceURL)
+	dispute := forward(cfg.DisputeServiceURL)
 
 	// public media (avatar variants)
 	app.Get("/media/*", user)
@@ -92,6 +99,14 @@ func Register(app *fiber.App, cfg Config) {
 		"/admin/payouts", "/admin/payouts/*", "/admin/orders/*", "/dev/*"} {
 		api.All(p, cfg.RequireAuth, escrow)
 	}
+
+	// -- dispute-service (Module 06, ADR-006): cases are opened through
+	// escrow's POST /orders/:id/dispute; roles are checked inside the service.
+	for _, p := range []string{"/cases", "/cases/*", "/me/cases", "/me/cases/*", "/staff/*"} {
+		api.All(p, cfg.RequireAuth, dispute)
+	}
+	// 60s signed staff evidence links: the token is the credential (audited).
+	api.Get("/evidence-links/:token", dispute)
 
 	// -- everything else on user-service (me, wallets, rbac, reviews) --
 	api.All("/*", cfg.RequireAuth, user)
