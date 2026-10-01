@@ -24,6 +24,9 @@ type OrderSettings struct {
 	WalletTTL time.Duration
 	ChainID   int64
 	Treasury  string // empty disables the wallet rail
+	// RiskHoldbackBps is the holdback kept on a seller with an enforced
+	// violation (seller_risk tier > 0, M05 D5b) when the policy keeps less.
+	RiskHoldbackBps int64
 }
 
 // OrderUsecase creates orders on either rail and serves the buyer's side of
@@ -155,6 +158,13 @@ func (u *OrderUsecase) newOrder(ctx context.Context, buyer Viewer, offer *entity
 	}
 	if err != nil {
 		return nil, fmt.Errorf("OrderUsecase.newOrder: %w", err)
+	}
+	tier, err := u.store.SellerRiskTier(ctx, offer.SellerID)
+	if err != nil {
+		return nil, fmt.Errorf("OrderUsecase.newOrder: %w", err)
+	}
+	if tier > 0 && policy.HoldbackBps < u.cfg.RiskHoldbackBps {
+		policy.HoldbackBps = u.cfg.RiskHoldbackBps
 	}
 	split, err := SplitAmount(amount, u.cfg.FeeBps, policy.HoldbackBps)
 	if err != nil {

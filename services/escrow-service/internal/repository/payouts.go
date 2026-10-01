@@ -264,8 +264,11 @@ func (t *Tx) SaveHoldback(ctx context.Context, h *entity.Holdback, releasedPayou
 
 // DueHoldbacks returns orders whose holdback may be released now.
 func (s *Store) DueHoldbacks(ctx context.Context, now time.Time, limit int) ([]uuid.UUID, error) {
-	rows, err := s.pool.Query(ctx, `SELECT order_id FROM escrow.holdbacks
-		WHERE status = 'HELD' AND release_at <= $1 ORDER BY release_at LIMIT $2`, now, limit)
+	rows, err := s.pool.Query(ctx, `SELECT order_id FROM escrow.holdbacks h
+		WHERE status = 'HELD' AND release_at <= $1
+		  AND NOT EXISTS (SELECT 1 FROM escrow.violation_actions v
+		                  WHERE v.order_id = h.order_id AND v.action = 'clawback_pending')
+		ORDER BY release_at LIMIT $2`, now, limit)
 	if err != nil {
 		return nil, fmt.Errorf("Store.DueHoldbacks: %w", err)
 	}

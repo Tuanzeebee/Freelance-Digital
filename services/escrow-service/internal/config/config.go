@@ -27,8 +27,11 @@ type Config struct {
 	// Money policy (ADR-004 P11) — research parameters, never hardcoded.
 	FeeBps     int64 // platform fee, basis points of the order amount
 	ReserveBps int64 // reserve fund, basis points of the platform fee
-	QRTTL      time.Duration
-	WalletTTL  time.Duration
+	// RiskHoldbackBps: holdback on orders from a seller with an enforced
+	// violation (ADR-006 Phase 6, M05 D5b).
+	RiskHoldbackBps int64
+	QRTTL           time.Duration
+	WalletTTL       time.Duration
 
 	// FIAT_QR: the platform's receiving account, rendered as a VietQR Quick
 	// Link image. SandboxSecret signs sandbox webhooks (and /dev/simulate-payment).
@@ -81,6 +84,12 @@ func Load() (*Config, error) {
 	}
 	if cfg.ReserveBps, err = bps("RESERVE_BPS", 100); err != nil {
 		return nil, err
+	}
+	if cfg.RiskHoldbackBps, err = bps("RISK_HOLDBACK_BPS", 3000); err != nil {
+		return nil, err
+	}
+	if cfg.FeeBps+cfg.RiskHoldbackBps > 10000 {
+		return nil, fmt.Errorf("config: PLATFORM_FEE_BPS + RISK_HOLDBACK_BPS must not exceed 10000")
 	}
 	if cfg.ChainID, err = strconv.ParseInt(getEnv("PAYMENT_CHAIN_ID", "43113"), 10, 64); err != nil {
 		return nil, fmt.Errorf("config.Load: PAYMENT_CHAIN_ID: %w", err)

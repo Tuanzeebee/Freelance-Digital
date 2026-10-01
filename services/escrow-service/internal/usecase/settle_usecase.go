@@ -108,8 +108,9 @@ func (u *SettleUsecase) Dispute(ctx context.Context, buyer Viewer, id uuid.UUID,
 // wrote, so dispute-service opens the case without calling back (ADR-006 Q2).
 type escrowDisputed struct {
 	orderEvent
-	Reason   string `json:"reason"`
-	Category string `json:"category"`
+	Reason       string `json:"reason"`
+	Category     string `json:"category"`
+	ParentCaseID string `json:"parent_case_id,omitempty"` // violation case behind a system dispute (R7)
 }
 
 // Resolve applies an admin decision on a DISPUTED order. Since M06 this is

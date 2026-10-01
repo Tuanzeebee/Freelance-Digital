@@ -291,6 +291,9 @@ func (u *PayoutUsecase) ReleaseDueHoldbacks(ctx context.Context) (int, error) {
 			if h.Status != "HELD" || h.ReleaseAt.After(now) || h.Amount.Sign() == 0 {
 				return nil
 			}
+			if pinned, err := tx.HoldbackPinned(ctx, orderID); err != nil || pinned {
+				return err // an enforced violation holds it until its appeal window ends
+			}
 			p := &entity.Payout{ID: uuid.New(), OrderID: o.ID, Kind: entity.PayoutHoldback, SellerID: o.SellerID,
 				Currency: h.Currency, Amount: h.Amount, CreatedAt: now}
 			if err := tx.InsertPayout(ctx, p); err != nil {
@@ -333,7 +336,7 @@ func (u *PayoutUsecase) Clawback(ctx context.Context, admin Viewer, orderID uuid
 	if amount == nil || amount.Sign() <= 0 {
 		return nil, fmt.Errorf("%w: amount must be positive", ErrValidation)
 	}
-	res := &ClawbackResult{FromHoldback: new(big.Int)}
+	var res *ClawbackResult
 	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
 		o, err := tx.LockOrder(ctx, orderID)
 		if errors.Is(err, repository.ErrNotFound) {
@@ -349,46 +352,58 @@ func (u *PayoutUsecase) Clawback(ctx context.Context, admin Viewer, orderID uuid
 		if err != nil {
 			return err
 		}
-		h, err := tx.LockHoldback(ctx, o.ID)
-		if err != nil && !errors.Is(err, repository.ErrNotFound) {
-			return err
-		}
-		// ponytail: a holdback already RELEASED is not reclaimed from its
-		// (maybe unpaid) payout; the reserve covers it. Cancel unpaid holdback
-		// payouts here if that gets common.
-		if h != nil && h.Status == "HELD" {
-			res.FromHoldback.Set(amount)
-			if res.FromHoldback.Cmp(h.Amount) > 0 {
-				res.FromHoldback.Set(h.Amount)
-			}
-			h.Amount.Sub(h.Amount, res.FromHoldback)
-			h.ClawedAmount.Add(h.ClawedAmount, res.FromHoldback)
-			if h.Amount.Sign() == 0 {
-				h.Status = "CLAWED_BACK"
-			}
-			if err := tx.SaveHoldback(ctx, h, nil); err != nil {
-				return err
-			}
-		}
-		res.FromReserve = new(big.Int).Sub(amount, res.FromHoldback)
-		entries, err := ledgerTxn(&o.ID, o.Currency,
-			debit(entity.AccountHoldbackLiability, res.FromHoldback),
-			debit(entity.AccountReserveFund, res.FromReserve),
-			credit(entity.AccountBuyerRefundable, amount))
-		if err != nil {
-			return err
-		}
-		if err := tx.PostLedger(ctx, entries); err != nil {
-			return err
-		}
-		err = tx.InsertRefund(ctx, &o.ID, paymentID, o.Currency, amount, "clawback")
-		if errors.Is(err, repository.ErrRefundExceedsPayment) {
-			return ErrRefundExceedsPayment
-		}
+		res, err = clawback(ctx, tx, o, paymentID, amount)
 		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("PayoutUsecase.Clawback: %w", err)
+	}
+	return res, nil
+}
+
+// clawback refunds amount of a locked COMPLETED order: from its held
+// holdback first, the reserve fund for the rest. Shared by the admin seam and
+// violation enforcement (ADR-006 Phase 6).
+func clawback(ctx context.Context, tx *repository.Tx, o *entity.Order, paymentID uuid.UUID, amount *big.Int) (*ClawbackResult, error) {
+	res := &ClawbackResult{FromHoldback: new(big.Int)}
+	h, err := tx.LockHoldback(ctx, o.ID)
+	if err != nil && !errors.Is(err, repository.ErrNotFound) {
+		return nil, err
+	}
+	// ponytail: a holdback already RELEASED is not reclaimed from its
+	// (maybe unpaid) payout; the reserve covers it. Cancel unpaid holdback
+	// payouts here if that gets common.
+	if h != nil && h.Status == "HELD" {
+		res.FromHoldback.Set(amount)
+		if res.FromHoldback.Cmp(h.Amount) > 0 {
+			res.FromHoldback.Set(h.Amount)
+		}
+		h.Amount.Sub(h.Amount, res.FromHoldback)
+		h.ClawedAmount.Add(h.ClawedAmount, res.FromHoldback)
+		if h.Amount.Sign() == 0 {
+			h.Status = "CLAWED_BACK"
+		}
+		if err := tx.SaveHoldback(ctx, h, nil); err != nil {
+			return nil, err
+		}
+	}
+	res.FromReserve = new(big.Int).Sub(amount, res.FromHoldback)
+	entries, err := ledgerTxn(&o.ID, o.Currency,
+		debit(entity.AccountHoldbackLiability, res.FromHoldback),
+		debit(entity.AccountReserveFund, res.FromReserve),
+		credit(entity.AccountBuyerRefundable, amount))
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.PostLedger(ctx, entries); err != nil {
+		return nil, err
+	}
+	err = tx.InsertRefund(ctx, &o.ID, paymentID, o.Currency, amount, "clawback")
+	if errors.Is(err, repository.ErrRefundExceedsPayment) {
+		return nil, ErrRefundExceedsPayment
+	}
+	if err != nil {
+		return nil, err
 	}
 	return res, nil
 }

@@ -123,6 +123,7 @@ escrow-worker mỗi ANCHOR_INTERVAL ──▶ Merkle root ──▶ anchor.reque
 - `asset.listed`, `asset.price_changed`, `asset.delisted` (queue `escrow-service.catalog`);
 - `payment.chain_confirmed`, `payment.chain_rejected`, `anchor.confirmed`, `anchor.failed` (queue `escrow-service.payments`);
 - `dispute.resolved`, `dispute.withdrawn` từ dispute-service (queue `escrow-service.disputes`, ADR-006 Q3/Q6). `escrow.disputed` mang thêm `reason`, `category` để dispute-service mở case.
+- `violation.enforced`, `seller.risk_tier_raised` (cùng queue, ADR-006 Phase 6, `internal/usecase/violation_usecase.go`): asset bị gỡ vì vi phạm → đơn CLAIM_WINDOW thành DISPUTED + `escrow.disputed` kèm `parent_case_id` (dispute-service quyết R7 favor_buyer, tiền đi đường `dispute.resolved`); đơn COMPLETED còn holdback HELD → **ghim** (`clawback_pending`, `ReleaseDueHoldbacks` bỏ qua); `violation.closed` (hết appeal window) mới clawback (`clawback()` dùng chung với seam admin). `escrow.violation_actions` chặn làm hai lần. Seller có tier > 0 (`escrow.seller_risk`, migration 0007) → đơn mới giữ holdback `RISK_HOLDBACK_BPS` (3000).
 
 **Dataset nghiên cứu:** view `escrow.research_dataset`. Mỗi đơn đã trả tiền là một dòng, gồm: `order_ref` (hash), rail, mức kiểm định, số ngày window, bucket số tiền, tháng, trạng thái cuối, có dispute không, kết quả dispute, số giờ tới dispute, số giờ tới lúc hoàn tất, ai hoàn tất (buyer hay hết window), tiền muộn, số lỗi thanh toán, clawback. **Không có id nào.**
 
