@@ -199,3 +199,13 @@ WHERE id = @id AND sale_status = 'PAUSED' AND status = 'REGISTERED'
 
 -- name: IsFrozen :one
 SELECT EXISTS (SELECT 1 FROM asset_freezes WHERE asset_id = @asset_id);
+
+-- name: RemoveForViolation :execrows
+-- Module 06 enforcement: soft delete that KEEPS content_hash (UNIQUE), so the
+-- removed bundle cannot be uploaded again.
+UPDATE assets SET deleted_at = NOW(), updated_at = NOW(),
+  sale_status = CASE WHEN sale_status = 'LISTED' THEN 'PAUSED' ELSE sale_status END
+WHERE id = @id AND deleted_at IS NULL;
+
+-- name: DeleteAssetFreezes :exec
+DELETE FROM asset_freezes WHERE asset_id = @asset_id;

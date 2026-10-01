@@ -101,3 +101,34 @@ func TestViolationFreeze_BadEvents_Permanent(t *testing.T) {
 		}
 	}
 }
+
+// spec test 21 (asset side): enforcement removes the asset for good — off
+// the marketplace, freeze dropped, a redelivery is a no-op.
+func TestViolationEnforced_RemovesAssetOnce(t *testing.T) {
+	m, repo, cache := marketFixture(t)
+	ctx := context.Background()
+	a := listedAsset(t, m, repo)
+	frozen := listedAsset(t, m, repo)
+	if err := m.ApplyViolationFrozen(ctx, freezeEvent(frozen.ID, uuid.New())); err != nil {
+		t.Fatal(err)
+	}
+	repo.outbox = nil
+	ver := cache.ver
+	for range 2 {
+		if err := m.ApplyViolationEnforced(ctx, freezeEvent(a.ID, uuid.New())); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, ok := repo.byID[a.ID]; ok || len(repo.outbox) != 1 || repo.outbox[0].RoutingKey != TopicAssetDelisted || cache.ver == ver {
+		t.Fatalf("listed asset: removed once with asset.delisted: %+v", repo.outbox)
+	}
+	if err := m.ApplyViolationEnforced(ctx, freezeEvent(frozen.ID, uuid.New())); err != nil || len(repo.outbox) != 1 {
+		t.Fatalf("a frozen asset is already off sale: %v %+v", err, repo.outbox)
+	}
+	if f, _ := repo.IsFrozen(ctx, frozen.ID); f {
+		t.Fatal("the freeze goes with the asset")
+	}
+	if err := m.ApplyViolationEnforced(ctx, []byte(`{`)); !errors.Is(err, queue.ErrPermanent) {
+		t.Fatalf("bad payload: %v", err)
+	}
+}

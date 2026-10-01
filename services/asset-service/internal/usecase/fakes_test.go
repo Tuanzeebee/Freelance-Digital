@@ -361,6 +361,19 @@ func (f *fakeAssetRepo) Unfreeze(_ context.Context, assetID, caseID uuid.UUID, l
 	return true, nil
 }
 
+func (f *fakeAssetRepo) RemoveForViolation(_ context.Context, assetID uuid.UUID, delisted repository.OutboxEvent) (bool, error) {
+	a, ok := f.byID[assetID]
+	if !ok {
+		return false, nil
+	}
+	delete(f.byID, assetID) // GetByID filters deleted rows
+	delete(f.freezes, assetID)
+	if a.SaleStatus == entity.SaleListed {
+		f.outbox = append(f.outbox, delisted)
+	}
+	return true, nil
+}
+
 func (f *fakeAssetRepo) IsFrozen(_ context.Context, assetID uuid.UUID) (bool, error) {
 	_, ok := f.freezes[assetID]
 	return ok, nil

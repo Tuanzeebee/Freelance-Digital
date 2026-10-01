@@ -41,6 +41,15 @@ func (q *Queries) CompleteUploadSession(ctx context.Context, assetID uuid.UUID) 
 	return err
 }
 
+const deleteAssetFreezes = `-- name: DeleteAssetFreezes :exec
+DELETE FROM asset_freezes WHERE asset_id = $1
+`
+
+func (q *Queries) DeleteAssetFreezes(ctx context.Context, assetID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteAssetFreezes, assetID)
+	return err
+}
+
 const deleteFreeze = `-- name: DeleteFreeze :many
 DELETE FROM asset_freezes WHERE asset_id = $1 AND case_id = $2 RETURNING was_listed
 `
@@ -1050,6 +1059,22 @@ WHERE id = $1 AND sale_status = 'PAUSED' AND status = 'REGISTERED'
 
 func (q *Queries) RelistUnfrozen(ctx context.Context, id uuid.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, relistUnfrozen, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const removeForViolation = `-- name: RemoveForViolation :execrows
+UPDATE assets SET deleted_at = NOW(), updated_at = NOW(),
+  sale_status = CASE WHEN sale_status = 'LISTED' THEN 'PAUSED' ELSE sale_status END
+WHERE id = $1 AND deleted_at IS NULL
+`
+
+// Module 06 enforcement: soft delete that KEEPS content_hash (UNIQUE), so the
+// removed bundle cannot be uploaded again.
+func (q *Queries) RemoveForViolation(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, removeForViolation, id)
 	if err != nil {
 		return 0, err
 	}

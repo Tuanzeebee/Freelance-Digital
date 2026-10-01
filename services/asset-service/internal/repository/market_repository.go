@@ -132,6 +132,34 @@ func (r *pgAssetRepository) Unfreeze(ctx context.Context, assetID, caseID uuid.U
 	return relisted, nil
 }
 
+func (r *pgAssetRepository) RemoveForViolation(ctx context.Context, assetID uuid.UUID, delisted OutboxEvent) (bool, error) {
+	removed := false
+	err := r.inTx(ctx, func(q *sqlcdb.Queries) error {
+		sale, err := q.LockSaleStatus(ctx, assetID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil // already removed
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := q.RemoveForViolation(ctx, assetID); err != nil {
+			return err
+		}
+		if err := q.DeleteAssetFreezes(ctx, assetID); err != nil {
+			return err
+		}
+		removed = true
+		if sale != entity.SaleListed {
+			return nil
+		}
+		return insertEvents(ctx, q, []OutboxEvent{delisted})
+	})
+	if err != nil {
+		return false, fmt.Errorf("pgAssetRepository.RemoveForViolation: %w", err)
+	}
+	return removed, nil
+}
+
 func (r *pgAssetRepository) IsFrozen(ctx context.Context, assetID uuid.UUID) (bool, error) {
 	frozen, err := r.q.IsFrozen(ctx, assetID)
 	if err != nil {

@@ -21,6 +21,9 @@ import (
 const (
 	TopicViolationFrozen   = "violation.frozen"
 	TopicViolationUnfrozen = "violation.unfrozen"
+	// TopicViolationEnforced: a confirmed violation was enforced (ADR-006
+	// Phase 6) — the asset leaves the platform for good.
+	TopicViolationEnforced = "violation.enforced"
 )
 
 // ErrFrozen: the asset is off sale while a violation report is reviewed (409).
@@ -96,5 +99,30 @@ func (u *MarketUsecase) ApplyViolationUnfrozen(ctx context.Context, payload []by
 	if relisted {
 		u.invalidate(ctx)
 	}
+	return nil
+}
+
+// ApplyViolationEnforced removes the asset (soft delete, content hash kept so
+// the bundle cannot come back) and lifts its freeze. Idempotent: an asset
+// already removed is a no-op. Orders and refunds are escrow's (it consumes the
+// same event); the on-chain record stays as the history of what was removed.
+func (u *MarketUsecase) ApplyViolationEnforced(ctx context.Context, payload []byte) error {
+	const op = "MarketUsecase.ApplyViolationEnforced"
+	assetID, caseID, err := parseFreeze(op, payload)
+	if err != nil {
+		return err
+	}
+	a, err := u.assets.GetByID(ctx, assetID)
+	if errors.Is(err, repository.ErrNotFound) {
+		log.Printf("violation.enforced asset %s case %s: already removed", assetID, caseID)
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	if _, err := u.assets.RemoveForViolation(ctx, assetID, platformEvent(TopicAssetDelisted, u.delistedPayload(a))); err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	u.invalidate(ctx)
 	return nil
 }

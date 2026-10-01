@@ -112,6 +112,10 @@ type AssetRepository interface {
 	// taken it off sale; true when it went back on sale.
 	Unfreeze(ctx context.Context, assetID, caseID uuid.UUID, listed OutboxEvent) (bool, error)
 	IsFrozen(ctx context.Context, assetID uuid.UUID) (bool, error)
+	// RemoveForViolation soft-deletes an asset for an enforced violation
+	// (Module 06), keeping its content hash and dropping its freeze; the
+	// event is written only if it was listed. False: already removed.
+	RemoveForViolation(ctx context.Context, assetID uuid.UUID, delisted OutboxEvent) (bool, error)
 	ListListed(ctx context.Context, q ListQuery) ([]*entity.Asset, error)
 	ListOwner(ctx context.Context, ownerID uuid.UUID, status *string, afterCreated *time.Time, afterID uuid.UUID, limit int32) ([]*entity.Asset, error)
 	ListAllListed(ctx context.Context, afterID uuid.UUID, limit int32) ([]*entity.Asset, error)

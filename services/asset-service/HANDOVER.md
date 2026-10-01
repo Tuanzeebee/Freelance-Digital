@@ -114,6 +114,7 @@ payment.completed (tương lai, payment-service) → entitlements → POST /:id/
 | `fdasmart.events` | `payment.completed` | escrow-service (Module 05) → asset-service (entitlements) |
 | `fdasmart.events` | `escrow.refunded` | escrow-service → asset-service: `revokes_purchase=true` ⇒ `entitlements.revoked_at` (migration 0006), download 403 |
 | `fdasmart.events` | `violation.frozen`, `violation.unfrozen` | dispute-service (Module 06) → asset-service (`asset-service.status`, `freeze_usecase.go`): freeze = PAUSED + `asset.delisted` nếu đang LISTED; seller không relist được (409 `ASSET_FROZEN`); gỡ freeze relist nếu freeze đã gỡ nó (bảng `asset_freezes`, migration 0007, ADR-006 Phase 5) |
+| `fdasmart.events` | `violation.enforced` | dispute-service (Module 06) → asset-service (`freeze_usecase.go` `ApplyViolationEnforced`): gỡ asset = soft delete **giữ `content_hash`** (không upload lại được gói đó), PAUSED, xoá freeze, `asset.delisted` chỉ khi đang LISTED; idempotent (ADR-006 Phase 6) |
 | `fdasmart.events` | `dispute.analysis_requested` → `asset.integrity_checked` | dispute-service (Module 06) → asset-worker (`asset-worker.integrity`, `integrity_usecase.go`): giải mã bản gốc, ZIP, canonical hash, ClamAV → trả facts. Lỗi KEK/ClamAV ⇒ retry, không bao giờ thành finding (ADR-006 Phase 4) |
 
 Lỗi xử lý 2 lần → `asset-service.dlq` (header `x-original-*`, `x-error`). Mọi handler idempotent (CAS + `processed_events`).

@@ -373,3 +373,54 @@ func TestFreezeQueries_PauseBlockRelist(t *testing.T) {
 		t.Fatalf("unknown asset: %v %v", ok, err)
 	}
 }
+
+// Module 06 Phase 6: removal for an enforced violation — soft delete that keeps
+// the content hash, drops the freeze, writes asset.delisted only if listed, once.
+func TestRemoveForViolation_SoftDeleteKeepsHashOnce(t *testing.T) {
+	pool := testPool(t)
+	repo := NewAssetRepository(pool)
+	ctx := context.Background()
+	a := newAsset(entity.StatusRegistered)
+	if err := repo.Create(ctx, a, "seed"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE assets SET sale_status='LISTED', price_vnd=1000, price_avax_wei=1 WHERE id=$1`, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	ev := OutboxEvent{Exchange: ExchangePlatformEvents, RoutingKey: "asset.delisted", Payload: map[string]string{"k": "removed-" + a.ID.String()}}
+	if ok, err := repo.Freeze(ctx, a.ID, uuid.New(), OutboxEvent{Exchange: ExchangePlatformEvents, RoutingKey: "asset.delisted",
+		Payload: map[string]string{"k": "frozen-" + a.ID.String()}}); err != nil || !ok {
+		t.Fatalf("freeze: %v %v", ok, err)
+	}
+	for i, want := range []bool{true, false} {
+		if ok, err := repo.RemoveForViolation(ctx, a.ID, ev); err != nil || ok != want {
+			t.Fatalf("remove #%d: %v %v", i, ok, err)
+		}
+	}
+	if _, err := repo.GetByID(ctx, a.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("removed asset still visible: %v", err)
+	}
+	var hash *string
+	var sale string
+	if err := pool.QueryRow(ctx, `SELECT content_hash, sale_status FROM assets WHERE id = $1`, a.ID).Scan(&hash, &sale); err != nil {
+		t.Fatal(err)
+	}
+	if hash == nil || *hash != a.ContentHash || sale != entity.SalePaused {
+		t.Fatalf("hash must be kept, sale paused: %v %s", hash, sale)
+	}
+	if frozen, _ := repo.IsFrozen(ctx, a.ID); frozen || pendingOutbox(t, pool, "removed-"+a.ID.String()) != 0 {
+		t.Fatal("frozen asset was already delisted: no second event, no freeze row")
+	}
+
+	b := newAsset(entity.StatusRegistered)
+	if err := repo.Create(ctx, b, "seed"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE assets SET sale_status='LISTED', price_vnd=1000, price_avax_wei=1 WHERE id=$1`, b.ID); err != nil {
+		t.Fatal(err)
+	}
+	ev.Payload = map[string]string{"k": "removed-" + b.ID.String()}
+	if ok, err := repo.RemoveForViolation(ctx, b.ID, ev); err != nil || !ok || pendingOutbox(t, pool, "removed-"+b.ID.String()) != 1 {
+		t.Fatalf("listed asset: one asset.delisted: %v %v", ok, err)
+	}
+}
