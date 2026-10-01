@@ -39,6 +39,8 @@ type env struct {
 	evidence *EvidenceUsecase
 	blob     *fakeBlob
 	scanner  *fakeScanner
+	reports  *ReportUsecase
+	mailer   *fakeMailer
 }
 
 func newEnv(t *testing.T) *env {
@@ -53,11 +55,14 @@ func newEnv(t *testing.T) *env {
 	}
 	t.Cleanup(pool.Close)
 	store := repository.NewStore(pool)
-	blob, sc := &fakeBlob{objs: map[string][]byte{}}, &fakeScanner{}
-	return &env{t: t, pool: pool, store: store, blob: blob, scanner: sc,
-		cases: NewCaseUsecase(store, CaseSettings{ResponseWindow: 72 * time.Hour, AnalysisTimeout: 30 * time.Minute,
-			ReviewSLA: 48 * time.Hour, AppealWindow: 7 * 24 * time.Hour, ClaimTTL: 2 * time.Hour,
-			ModeratorMaxVND: big.NewInt(2_000_000)}),
+	blob, sc, mailer := &fakeBlob{objs: map[string][]byte{}}, &fakeScanner{}, &fakeMailer{}
+	cases := NewCaseUsecase(store, CaseSettings{ResponseWindow: 72 * time.Hour, AnalysisTimeout: 30 * time.Minute,
+		ReviewSLA: 48 * time.Hour, AppealWindow: 7 * 24 * time.Hour, ClaimTTL: 2 * time.Hour,
+		ModeratorMaxVND: big.NewInt(2_000_000), FreezeMax: 7 * 24 * time.Hour, InfoWindow: 5 * 24 * time.Hour,
+		StrikeTTL: 365 * 24 * time.Hour})
+	return &env{t: t, pool: pool, store: store, blob: blob, scanner: sc, cases: cases, mailer: mailer,
+		reports: NewReportUsecase(cases, mailer, nil, ReportSettings{DataKey: bytes.Repeat([]byte{9}, 32),
+			VerifyTTL: 24 * time.Hour, PerDay: 3, PublicWebURL: "https://web.test/"}),
 		evidence: NewEvidenceUsecase(store, blob, sc, EvidenceSettings{StagingBucket: "stg", EvidenceBucket: "evd",
 			MaxBytes: 1 << 20, MaxFiles: 2, UploadTTL: 15 * time.Minute, DataKey: bytes.Repeat([]byte{9}, 32)})}
 }

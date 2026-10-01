@@ -14,6 +14,7 @@ import (
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/config"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/db"
+	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/email"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/handler"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/queue"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/redisx"
@@ -59,10 +60,21 @@ func main() {
 	store := repository.NewStore(pool)
 	cases := usecase.NewCaseUsecase(store, usecase.CaseSettings{ResponseWindow: cfg.ResponseWindow,
 		AnalysisTimeout: cfg.AnalysisTimeout, ReviewSLA: cfg.ReviewSLA, AppealWindow: cfg.AppealWindow,
-		ClaimTTL: cfg.ClaimTTL, ModeratorMaxVND: cfg.ModeratorMaxVND})
+		ClaimTTL: cfg.ClaimTTL, ModeratorMaxVND: cfg.ModeratorMaxVND, FreezeMax: cfg.FreezeMax,
+		InfoWindow: cfg.InfoWindow, StrikeTTL: cfg.StrikeTTL})
 	evidence := usecase.NewEvidenceUsecase(store, blob, &scan.Clamd{Addr: cfg.ClamdAddr, Timeout: 2 * time.Minute},
 		usecase.EvidenceSettings{StagingBucket: cfg.StagingBucket, EvidenceBucket: cfg.EvidenceBucket,
 			MaxBytes: cfg.EvidenceMaxBytes, MaxFiles: cfg.EvidenceMaxFiles, UploadTTL: cfg.UploadTTL, DataKey: cfg.DataKey})
+
+	var mailer usecase.Mailer = email.NoopSender{}
+	if cfg.SMTPHost != "" {
+		mailer = &email.SMTPSender{Host: cfg.SMTPHost, Port: cfg.SMTPPort, From: cfg.SMTPFrom, User: cfg.SMTPUser, Pass: cfg.SMTPPass}
+	} else {
+		log.Println("WARNING: SMTP_HOST not set — guest report confirmation emails are dropped")
+	}
+	limiter := redisx.NewRateLimiter(rdb)
+	reports := usecase.NewReportUsecase(cases, mailer, limiter, usecase.ReportSettings{DataKey: cfg.DataKey,
+		VerifyTTL: cfg.ReportVerifyTTL, PerDay: cfg.ReportsPerDay, PublicWebURL: cfg.PublicWebURL})
 
 	// Cases are opened only from escrow.disputed (ADR-006 Q2). The outbox
 	// relay and deadline escalation run in dispute-worker.
@@ -74,6 +86,13 @@ func main() {
 	go rabbit.ConsumeForever(ctx, queue.AnalysisQueue, []queue.Binding{
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicIntegrityChecked, Handle: cases.ApplyIntegrity},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAIAnalyzed, Handle: cases.ApplyAIAnalysis},
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAIViolationChecked, Handle: cases.ApplyViolationCheck},
+	})
+	// Reports need the asset's seller and the reporter's KYC status.
+	go rabbit.ConsumeForever(ctx, queue.ProjectionQueue, []queue.Binding{
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAssetListed, Handle: cases.ApplyAssetListing},
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAssetDelisted, Handle: cases.ApplyAssetListing},
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicKYCReviewed, Handle: cases.ApplyKYCReviewed},
 	})
 
 	app := fiber.New(fiber.Config{
@@ -84,8 +103,9 @@ func main() {
 	app.Get("/health", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"status": "ok", "service": "dispute-service"})
 	})
-	(&handler.Handler{Cases: cases, Evidence: evidence, Limiter: redisx.NewRateLimiter(rdb)}).
-		Register(app, goauth.InternalAuth(cfg.InternalHMACSecret))
+	(&handler.Handler{Cases: cases, Evidence: evidence, Reports: reports, Limiter: limiter}).
+		Register(app, goauth.InternalAuth(cfg.InternalHMACSecret),
+			goauth.InternalAuth(cfg.InternalHMACSecret, goauth.InternalAuthOptions{Optional: true}))
 
 	go func() {
 		log.Printf("dispute-service listening on :%s", cfg.Port)

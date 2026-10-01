@@ -59,7 +59,8 @@ func isUnique(err error) bool {
 const caseColumns = `id, case_no, kind, status, order_id, asset_id, opener_id, buyer_id, seller_id, category,
 	coalesce(currency,''), amount::text, assigned_to, assigned_at, sla_due_at, seller_silent, parent_case_id,
 	policy_version, created_at, updated_at, coalesce(proposed_outcome,''), coalesce(proposed_rationale,''),
-	proposed_by, proposed_at, buyer_accepted_at, seller_accepted_at`
+	proposed_by, proposed_at, buyer_accepted_at, seller_accepted_at, frozen_at, frozen_until,
+	coalesce(freeze_reason,''), escalated_at, coalesce(awaiting_party,'')`
 
 func scanCase(row pgx.Row) (*entity.Case, error) {
 	var c entity.Case
@@ -67,7 +68,8 @@ func scanCase(row pgx.Row) (*entity.Case, error) {
 	err := row.Scan(&c.ID, &c.CaseNo, &c.Kind, &c.Status, &c.OrderID, &c.AssetID, &c.OpenerID, &c.BuyerID, &c.SellerID,
 		&c.Category, &c.Currency, &amount, &c.AssignedTo, &c.AssignedAt, &c.SLADueAt, &c.SellerSilent, &c.ParentCaseID,
 		&c.PolicyVersion, &c.CreatedAt, &c.UpdatedAt, &c.ProposedOutcome, &c.ProposedRationale,
-		&c.ProposedBy, &c.ProposedAt, &c.BuyerAcceptedAt, &c.SellerAcceptedAt)
+		&c.ProposedBy, &c.ProposedAt, &c.BuyerAcceptedAt, &c.SellerAcceptedAt, &c.FrozenAt, &c.FrozenUntil,
+		&c.FreezeReason, &c.EscalatedAt, &c.AwaitingParty)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -147,10 +149,13 @@ func (t *Tx) SaveCase(ctx context.Context, c *entity.Case) error {
 	tag, err := t.tx.Exec(ctx, `
 		UPDATE dispute.cases SET status = $2, assigned_to = $3, assigned_at = $4, sla_due_at = $5,
 			seller_silent = $6, updated_at = $7, proposed_outcome = nullif($8,''), proposed_rationale = nullif($9,''),
-			proposed_by = $10, proposed_at = $11, buyer_accepted_at = $12, seller_accepted_at = $13
+			proposed_by = $10, proposed_at = $11, buyer_accepted_at = $12, seller_accepted_at = $13,
+			frozen_at = $14, frozen_until = $15, freeze_reason = nullif($16,''), escalated_at = $17,
+			awaiting_party = nullif($18,'')
 		WHERE id = $1`,
 		c.ID, c.Status, c.AssignedTo, c.AssignedAt, c.SLADueAt, c.SellerSilent, c.UpdatedAt, c.ProposedOutcome,
-		c.ProposedRationale, c.ProposedBy, c.ProposedAt, c.BuyerAcceptedAt, c.SellerAcceptedAt)
+		c.ProposedRationale, c.ProposedBy, c.ProposedAt, c.BuyerAcceptedAt, c.SellerAcceptedAt, c.FrozenAt,
+		c.FrozenUntil, c.FreezeReason, c.EscalatedAt, c.AwaitingParty)
 	if err != nil {
 		return fmt.Errorf("Tx.SaveCase: %w", err)
 	}
@@ -169,11 +174,12 @@ func (s *Store) CaseByNo(ctx context.Context, caseNo string) (*entity.Case, erro
 	return c, nil
 }
 
-// MyCases lists the newest cases an account is buyer, seller or opener of,
-// optionally for one order.
+// MyCases lists the newest cases an account is buyer, seller, opener or a
+// reporter of, optionally for one order.
 func (s *Store) MyCases(ctx context.Context, accountID uuid.UUID, orderID *uuid.UUID, limit int) ([]*entity.Case, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+caseColumns+` FROM dispute.cases
-		WHERE (buyer_id = $1 OR seller_id = $1 OR opener_id = $1) AND ($2::uuid IS NULL OR order_id = $2)
+		WHERE (buyer_id = $1 OR seller_id = $1 OR opener_id = $1 OR EXISTS (SELECT 1 FROM dispute.violation_reports r
+				WHERE r.case_id = cases.id AND r.reporter_id = $1)) AND ($2::uuid IS NULL OR order_id = $2)
 		ORDER BY created_at DESC LIMIT $3`, accountID, orderID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("Store.MyCases: %w", err)
@@ -200,11 +206,12 @@ func (s *Store) DueCases(ctx context.Context, statuses []string, now time.Time, 
 }
 
 // Queue lists cases for staff in the given statuses (and kind, if set),
-// oldest deadline first, leaving out cases the viewer is a party to.
+// oldest deadline first, leaving out cases the viewer is a party or reporter of.
 func (s *Store) Queue(ctx context.Context, viewer uuid.UUID, statuses []string, kind string, limit int) ([]*entity.Case, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+caseColumns+` FROM dispute.cases
 		WHERE status = ANY($1) AND ($2 = '' OR kind = $2)
 			AND seller_id <> $3 AND buyer_id IS DISTINCT FROM $3 AND opener_id IS DISTINCT FROM $3
+			AND NOT EXISTS (SELECT 1 FROM dispute.violation_reports r WHERE r.case_id = cases.id AND r.reporter_id = $3)
 		ORDER BY sla_due_at NULLS LAST, created_at LIMIT $4`, statuses, kind, viewer, limit)
 	if err != nil {
 		return nil, fmt.Errorf("Store.Queue: %w", err)

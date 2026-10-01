@@ -82,6 +82,36 @@ type Case struct {
 	// Both parties accepting the decision close the appeal window early (D6).
 	BuyerAcceptedAt  *time.Time
 	SellerAcceptedAt *time.Time
+	// Violation only: freeze flag beside the status (D2). FrozenUntil set =
+	// frozen now; FrozenAt set = was frozen once (never re-frozen).
+	FrozenAt     *time.Time
+	FrozenUntil  *time.Time
+	FreezeReason string
+	EscalatedAt  *time.Time // freeze ran out unhandled: an admin must look
+	// AwaitingParty is who AWAITING_INFO waits for: reporter | seller.
+	AwaitingParty string
+}
+
+// Report is one violation report (table dispute.violation_reports). A
+// guest's email is kept only sealed and as a keyed hash; CaseID is nil until
+// the guest confirmed the email link.
+type Report struct {
+	ID              uuid.UUID
+	CaseID          *uuid.UUID
+	AssetID         uuid.UUID
+	ReporterID      *uuid.UUID
+	EmailHash       []byte
+	EmailSealed     []byte
+	EmailVerifiedAt *time.Time
+	IPHash          []byte
+	VerifyTokenHash []byte
+	VerifyExpiresAt *time.Time
+	ClaimType       string
+	IsRightsHolder  bool
+	OriginalURL     string
+	Statement       string
+	BadFaithAt      *time.Time
+	CreatedAt       time.Time
 }
 
 // CaseEvent is one hash-chained, append-only timeline entry.

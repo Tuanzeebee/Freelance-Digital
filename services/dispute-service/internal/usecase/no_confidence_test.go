@@ -9,25 +9,32 @@ import (
 	"testing"
 )
 
-// spec test 27 / D1: no code path lets an AI confidence move a case. Every
-// function of this package that reads a Confidence field must not reach —
-// directly or through any chain of calls in the package — a function that
-// writes cases.status. The rules package must not know confidence at all.
+// probabilistic names an AI score: a confidence, or a similarity (Phase 5
+// freeze policy). Neither may ever move a case.
+func probabilistic(name string) bool {
+	l := strings.ToLower(name)
+	return strings.Contains(l, "confidence") || strings.Contains(l, "similarity")
+}
+
+// spec test 27 / D1: no code path lets an AI score move a case. Every
+// function of this package that touches a confidence or similarity must not
+// reach — directly or through any chain of calls in the package — a function
+// that writes cases.status. The rules package must not know confidence at all.
 func TestNoCodePath_ConfidenceDrivesTransition(t *testing.T) {
 	funcs := parsePkg(t, ".")
 	calls, readsConf := map[string][]string{}, map[string]bool{}
 	// Any reference counts as an edge, not only calls: a method value handed
-	// to a callback (`job := u.AdvanceDue`) is a path too. Over-approximating
-	// is the safe side here.
+	// to a callback (`job := u.AdvanceDue`) is a path too. Any mention of a
+	// score counts as reading it. Over-approximating is the safe side here.
 	for name, body := range funcs {
 		ast.Inspect(body, func(n ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.SelectorExpr:
-				if x.Sel.Name == "Confidence" {
-					readsConf[name] = true
-				}
 				calls[name] = append(calls[name], x.Sel.Name)
 			case *ast.Ident:
+				if probabilistic(x.Name) {
+					readsConf[name] = true
+				}
 				calls[name] = append(calls[name], x.Name)
 			}
 			return true
@@ -45,17 +52,20 @@ func TestNoCodePath_ConfidenceDrivesTransition(t *testing.T) {
 			}
 		}
 	}
-	for _, must := range []string{"decide", "close", "toAnalysis", "closeByAgreement", "AdvanceDue", "ApplyIntegrity"} {
+	for _, must := range []string{"decide", "close", "toAnalysis", "closeByAgreement", "AdvanceDue", "ApplyIntegrity",
+		"DecideViolation", "RequestInfo", "backToReview", "violationChecked", "PostMessage"} {
 		if !moves[must] {
 			t.Fatalf("call graph lost %s: the check would be vacuous", must)
 		}
 	}
-	if !readsConf["ApplyAIAnalysis"] {
-		t.Fatal("ApplyAIAnalysis no longer reads Confidence: the check would be vacuous")
+	for _, must := range []string{"ApplyAIAnalysis", "ApplyViolationCheck", "maybeFreeze", "FreezeReason"} {
+		if !readsConf[must] {
+			t.Fatalf("%s no longer reads an AI score: the check would be vacuous", must)
+		}
 	}
 	for name := range readsConf {
 		if moves[name] {
-			t.Errorf("%s reads an AI confidence and can change a case's status (D1)", name)
+			t.Errorf("%s reads an AI score and can change a case's status (D1)", name)
 		}
 	}
 	for name, body := range parsePkg(t, "../rules") {

@@ -45,6 +45,23 @@ type Config struct {
 	EvidenceMaxFiles    int
 	UploadTTL           time.Duration
 	DataKey             []byte
+
+	// Violation reports ([GIẢ ĐỊNH], spec §7): freeze cap (7 days), info
+	// request window (5 days), strike lifetime (12 months), guest link
+	// lifetime (24h), reports per reporter / client IP per day (3).
+	FreezeMax       time.Duration
+	InfoWindow      time.Duration
+	StrikeTTL       time.Duration
+	ReportVerifyTTL time.Duration
+	ReportsPerDay   int
+	PublicWebURL    string // the web page guests land on from the email link
+
+	// Outbound mail (guest report confirmation). Empty host: noop sender (dev only).
+	SMTPHost string
+	SMTPPort string
+	SMTPFrom string
+	SMTPUser string
+	SMTPPass string
 }
 
 // Load reads configuration from the environment. Production refuses dev
@@ -65,13 +82,21 @@ func Load() (*Config, error) {
 		StagingBucket:       getEnv("EVIDENCE_STAGING_BUCKET", "dispute-staging"),
 		EvidenceBucket:      getEnv("EVIDENCE_BUCKET", "dispute-evidence"),
 		ClamdAddr:           getEnv("CLAMD_ADDR", "clamav:3310"),
+		PublicWebURL:        getEnv("PUBLIC_WEB_URL", "http://localhost:3000"),
+		SMTPHost:            os.Getenv("SMTP_HOST"),
+		SMTPPort:            getEnv("SMTP_PORT", "1025"),
+		SMTPFrom:            getEnv("SMTP_FROM", "no-reply@fdasmart.local"),
+		SMTPUser:            os.Getenv("SMTP_USER"),
+		SMTPPass:            os.Getenv("SMTP_PASS"),
 	}
 	var err error
 	for _, d := range []struct {
 		dst           *time.Duration
 		key, fallback string
 	}{{&cfg.ResponseWindow, "RESPONSE_WINDOW", "72h"}, {&cfg.AnalysisTimeout, "ANALYSIS_TIMEOUT", "30m"},
-		{&cfg.ReviewSLA, "REVIEW_SLA", "48h"}, {&cfg.AppealWindow, "APPEAL_WINDOW", "168h"}, {&cfg.ClaimTTL, "CLAIM_TTL", "2h"}} {
+		{&cfg.ReviewSLA, "REVIEW_SLA", "48h"}, {&cfg.AppealWindow, "APPEAL_WINDOW", "168h"}, {&cfg.ClaimTTL, "CLAIM_TTL", "2h"},
+		{&cfg.FreezeMax, "FREEZE_MAX", "168h"}, {&cfg.InfoWindow, "INFO_WINDOW", "120h"}, {&cfg.StrikeTTL, "STRIKE_TTL", "8760h"},
+		{&cfg.ReportVerifyTTL, "REPORT_VERIFY_TTL", "24h"}} {
 		if *d.dst, err = duration(d.key, d.fallback); err != nil {
 			return nil, err
 		}
@@ -89,12 +114,18 @@ func Load() (*Config, error) {
 	if cfg.EvidenceMaxFiles, err = strconv.Atoi(getEnv("EVIDENCE_MAX_FILES", "10")); err != nil || cfg.EvidenceMaxFiles <= 0 {
 		return nil, fmt.Errorf("config.Load: EVIDENCE_MAX_FILES must be a positive integer")
 	}
+	if cfg.ReportsPerDay, err = strconv.Atoi(getEnv("REPORTS_PER_DAY", "3")); err != nil || cfg.ReportsPerDay <= 0 {
+		return nil, fmt.Errorf("config.Load: REPORTS_PER_DAY must be a positive integer")
+	}
 	prod := cfg.AppEnv == "production"
 	if prod && cfg.InternalHMACSecret == "dev-internal-secret" {
 		return nil, fmt.Errorf("config.Load: INTERNAL_HMAC_SECRET must be set in production")
 	}
 	if prod && cfg.MinIOSecretKey == "prova-dev-secret" {
 		return nil, fmt.Errorf("config.Load: MINIO_SECRET_KEY must be set in production")
+	}
+	if prod && cfg.SMTPHost == "" {
+		return nil, fmt.Errorf("config.Load: SMTP_HOST must be set in production (guest report confirmations)")
 	}
 	if cfg.DataKey, err = loadDataKey(prod); err != nil {
 		return nil, err

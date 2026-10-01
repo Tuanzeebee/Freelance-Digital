@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -28,14 +29,16 @@ type Limiter interface {
 type Handler struct {
 	Cases    *usecase.CaseUsecase
 	Evidence *usecase.EvidenceUsecase
+	Reports  *usecase.ReportUsecase
 	Limiter  Limiter
 }
 
 var caseNoRe = regexp.MustCompile(`^(DSP|VIO)-\d{4}-\d{6,}$`)
 
 // Register attaches routes. requireIdentity is goauth.InternalAuth: identity
-// comes only from gateway-signed X-User-* headers.
-func (h *Handler) Register(app *fiber.App, requireIdentity fiber.Handler) {
+// comes only from gateway-signed X-User-* headers; optionalIdentity lets
+// guests through (reports).
+func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fiber.Handler) {
 	read := h.rateLimit("read", 120, time.Minute)
 	write := h.rateLimit("write", 30, time.Minute)
 	upload := h.rateLimit("evidence", 20, time.Minute)
@@ -52,12 +55,17 @@ func (h *Handler) Register(app *fiber.App, requireIdentity fiber.Handler) {
 	api.Get("/cases/:case_no/evidence/:id/content", requireIdentity, read, h.evidenceContent)
 	api.Post("/cases/:case_no/accept-decision", requireIdentity, write, h.acceptDecision)
 
+	// violation reports: anyone, guests confirm by email (spec §7.2)
+	api.Post("/assets/:asset_id/reports", optionalIdentity, h.rateLimit("report", 10, time.Minute), h.submitReport)
+	api.Post("/reports/verify-email", h.rateLimit("report-verify", 20, time.Minute), h.verifyReport)
+
 	// staff (roles checked in the usecase; staff who are a party get 403)
 	api.Get("/staff/queue", requireIdentity, read, h.staffQueue)
 	api.Get("/staff/metrics", requireIdentity, read, h.staffMetrics)
 	api.Post("/staff/cases/:case_no/claim", requireIdentity, write, h.claim)
 	api.Post("/staff/cases/:case_no/decide", requireIdentity, write, h.decide)
 	api.Post("/staff/cases/:case_no/approve", requireIdentity, write, h.approve)
+	api.Post("/staff/cases/:case_no/request-info", requireIdentity, write, h.requestInfo)
 	api.Get("/staff/cases/:case_no/evidence/:id/url", requireIdentity, read, h.evidenceLink)
 	// Public: the signed 60s token is the credential; opening it is audited.
 	api.Get("/evidence-links/:token", h.rateLimit("link", 60, time.Minute), h.redeemLink)
@@ -68,7 +76,7 @@ func (h *Handler) rateLimit(scope string, limit int, window time.Duration) fiber
 		if h.Limiter == nil {
 			return c.Next()
 		}
-		key := "ip:" + c.IP() // gateway overwrites X-Forwarded-For with the client IP
+		key := "ip:" + clientIP(c)
 		if ident, ok := goauth.IdentityFromContext(c); ok {
 			key = "acct:" + ident.AccountID.String()
 		}
@@ -83,6 +91,15 @@ func (h *Handler) rateLimit(scope string, limit int, window time.Duration) fiber
 		}
 		return c.Next()
 	}
+}
+
+// clientIP is the client address the gateway stamped in X-Forwarded-For
+// (it overwrites any client-sent value); c.IP() would be the gateway itself.
+func clientIP(c *fiber.Ctx) string {
+	if xff := c.Get(fiber.HeaderXForwardedFor); xff != "" {
+		return strings.TrimSpace(strings.Split(xff, ",")[0])
+	}
+	return c.IP()
 }
 
 func viewer(c *fiber.Ctx) (usecase.Viewer, bool) {
@@ -135,6 +152,12 @@ func fail(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusConflict, "CLAIMED", "another moderator is handling this case")
 	case errors.Is(err, usecase.ErrNotClaimed):
 		return Fail(c, fiber.StatusConflict, "NOT_CLAIMED", "claim the case before deciding it")
+	case errors.Is(err, usecase.ErrUseDispute):
+		return Fail(c, fiber.StatusConflict, "USE_DISPUTE", "you have an open dispute on this asset: add to it instead")
+	case errors.Is(err, usecase.ErrRateLimited):
+		return Fail(c, fiber.StatusTooManyRequests, "RATE_LIMITED", "too many reports today, try again tomorrow")
+	case errors.Is(err, usecase.ErrMailUnavailable):
+		return Fail(c, fiber.StatusServiceUnavailable, "MAIL_UNAVAILABLE", "could not send the confirmation email; retry shortly")
 	case errors.Is(err, usecase.ErrScanUnavailable):
 		return Fail(c, fiber.StatusServiceUnavailable, "SCAN_UNAVAILABLE", "the malware scanner is unavailable; retry shortly")
 	}
@@ -160,6 +183,8 @@ type caseView struct {
 	SellerSilent     bool       `json:"seller_silent"`
 	BuyerAcceptedAt  *time.Time `json:"buyer_accepted_at,omitempty"`
 	SellerAcceptedAt *time.Time `json:"seller_accepted_at,omitempty"`
+	FrozenUntil      *time.Time `json:"frozen_until,omitempty"`   // violation: asset off sale until
+	AwaitingParty    string     `json:"awaiting_party,omitempty"` // AWAITING_INFO: who must answer
 	PolicyVersion    string     `json:"policy_version"`
 	CreatedAt        time.Time  `json:"created_at"`
 	UpdatedAt        time.Time  `json:"updated_at"`
@@ -174,13 +199,17 @@ type staffView struct {
 	ProposedRationale string     `json:"proposed_rationale,omitempty"`
 	ProposedBy        *uuid.UUID `json:"proposed_by,omitempty"`
 	ProposedAt        *time.Time `json:"proposed_at,omitempty"`
+	FrozenAt          *time.Time `json:"frozen_at,omitempty"`
+	FreezeReason      string     `json:"freeze_reason,omitempty"`
+	EscalatedAt       *time.Time `json:"escalated_at,omitempty"` // freeze expired unhandled: admins look
 }
 
 func toView(k *entity.Case) caseView {
 	v := caseView{CaseNo: k.CaseNo, Kind: string(k.Kind), Status: string(k.Status), OrderID: k.OrderID,
 		AssetID: k.AssetID, BuyerID: k.BuyerID, SellerID: k.SellerID, Category: k.Category, Currency: k.Currency,
 		DeadlineAt: k.SLADueAt, SellerSilent: k.SellerSilent, BuyerAcceptedAt: k.BuyerAcceptedAt,
-		SellerAcceptedAt: k.SellerAcceptedAt, PolicyVersion: k.PolicyVersion, CreatedAt: k.CreatedAt, UpdatedAt: k.UpdatedAt}
+		SellerAcceptedAt: k.SellerAcceptedAt, FrozenUntil: k.FrozenUntil, AwaitingParty: k.AwaitingParty,
+		PolicyVersion: k.PolicyVersion, CreatedAt: k.CreatedAt, UpdatedAt: k.UpdatedAt}
 	if k.Amount != nil {
 		v.Amount = k.Amount.String()
 	}
@@ -190,7 +219,8 @@ func toView(k *entity.Case) caseView {
 func toStaffView(k *entity.Case) caseView {
 	v := toView(k)
 	v.staffView = &staffView{AssignedTo: k.AssignedTo, AssignedAt: k.AssignedAt, ProposedOutcome: k.ProposedOutcome,
-		ProposedRationale: k.ProposedRationale, ProposedBy: k.ProposedBy, ProposedAt: k.ProposedAt}
+		ProposedRationale: k.ProposedRationale, ProposedBy: k.ProposedBy, ProposedAt: k.ProposedAt,
+		FrozenAt: k.FrozenAt, FreezeReason: k.FreezeReason, EscalatedAt: k.EscalatedAt}
 	return v
 }
 
@@ -214,6 +244,33 @@ func decisionViews(ds []*entity.Decision, staff bool) []decisionView {
 			RuleID: d.RuleID, PolicyVersion: d.PolicyVersion, CreatedAt: d.CreatedAt}
 		if staff {
 			out[i].DecidedBy, out[i].SecondApprover = d.DecidedBy, d.SecondApprover
+		}
+	}
+	return out
+}
+
+// reportView is a report as the case shows it: the claim for everyone in
+// the case, who filed it for staff only (never the email itself).
+type reportView struct {
+	ID             *uuid.UUID `json:"id,omitempty"`
+	ReporterID     *uuid.UUID `json:"reporter_id,omitempty"`
+	Guest          *bool      `json:"guest,omitempty"`
+	BadFaithAt     *time.Time `json:"bad_faith_at,omitempty"`
+	ClaimType      string     `json:"claim_type"`
+	IsRightsHolder bool       `json:"is_rights_holder"`
+	OriginalURL    string     `json:"original_url,omitempty"`
+	Statement      string     `json:"statement"`
+	CreatedAt      time.Time  `json:"created_at"`
+}
+
+func reportViews(rs []*entity.Report, staff bool) []reportView {
+	out := make([]reportView, len(rs))
+	for i, r := range rs {
+		out[i] = reportView{ClaimType: r.ClaimType, IsRightsHolder: r.IsRightsHolder, OriginalURL: r.OriginalURL,
+			Statement: r.Statement, CreatedAt: r.CreatedAt}
+		if staff {
+			id, guest := r.ID, r.ReporterID == nil
+			out[i].ID, out[i].ReporterID, out[i].Guest, out[i].BadFaithAt = &id, r.ReporterID, &guest, r.BadFaithAt
 		}
 	}
 	return out
@@ -259,6 +316,9 @@ func (h *Handler) getCase(c *fiber.Ctx) error {
 			"decisions": decisionViews(d.Decisions, isStaffRole(d.Role))}
 		if isStaffRole(d.Role) {
 			out["analyses"] = d.Analyses // AI + rules, advisory: staff only
+		}
+		if d.Reports != nil {
+			out["reports"] = reportViews(d.Reports, isStaffRole(d.Role))
 		}
 		return OK(c, out)
 	})
@@ -435,14 +495,21 @@ func (h *Handler) claim(c *fiber.Ctx) error {
 
 func (h *Handler) decide(c *fiber.Ctx) error {
 	var req struct {
-		Outcome   string `json:"outcome"`
-		Rationale string `json:"rationale"`
+		Outcome         string      `json:"outcome"`
+		Rationale       string      `json:"rationale"`
+		BadFaithReports []uuid.UUID `json:"bad_faith_reports"` // violations: reject only
 	}
 	if err := c.BodyParser(&req); err != nil {
 		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
 	}
 	return withCase(c, func(v usecase.Viewer, caseNo string) error {
-		k, err := h.Cases.Decide(c.Context(), v, caseNo, req.Outcome, req.Rationale)
+		decide := h.Cases.Decide
+		if strings.HasSuffix(req.Outcome, "_violation") {
+			decide = func(ctx context.Context, v usecase.Viewer, caseNo, outcome, rationale string) (*entity.Case, error) {
+				return h.Cases.DecideViolation(ctx, v, caseNo, outcome, rationale, req.BadFaithReports)
+			}
+		}
+		k, err := decide(c.Context(), v, caseNo, req.Outcome, req.Rationale)
 		if err != nil {
 			return fail(c, "decide", err)
 		}
@@ -468,6 +535,79 @@ func (h *Handler) approve(c *fiber.Ctx) error {
 		}
 		return OK(c, toStaffView(k))
 	})
+}
+
+func (h *Handler) requestInfo(c *fiber.Ctx) error {
+	var req struct {
+		Party   string `json:"party"` // reporter | seller
+		Message string `json:"message"`
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
+	}
+	return withCase(c, func(v usecase.Viewer, caseNo string) error {
+		k, err := h.Cases.RequestInfo(c.Context(), v, caseNo, req.Party, req.Message)
+		if err != nil {
+			return fail(c, "request info", err)
+		}
+		return OK(c, toStaffView(k))
+	})
+}
+
+// submitReport files a violation report (guest or signed-in): 201 when it
+// joined a case, 202 while a guest's email is unconfirmed.
+func (h *Handler) submitReport(c *fiber.Ctx) error {
+	assetID, err := uuid.Parse(c.Params("asset_id"))
+	if err != nil {
+		return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "asset not found")
+	}
+	var req struct {
+		ClaimType      string `json:"claim_type"`
+		IsRightsHolder bool   `json:"is_rights_holder"`
+		OriginalURL    string `json:"original_url"`
+		Statement      string `json:"statement"`
+		GoodFaithAck   bool   `json:"good_faith_ack"`
+		Email          string `json:"email"` // guests only
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
+	}
+	in := usecase.ReportInput{Email: req.Email, ClientIP: clientIP(c), AssetID: assetID, ClaimType: req.ClaimType,
+		IsRightsHolder: req.IsRightsHolder, OriginalURL: req.OriginalURL, Statement: req.Statement, GoodFaith: req.GoodFaithAck}
+	if v, ok := viewer(c); ok {
+		in.Reporter = &v.AccountID
+	}
+	rc, err := h.Reports.Submit(c.Context(), in)
+	switch {
+	case errors.Is(err, usecase.ErrNotFound):
+		return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "asset not found")
+	case errors.Is(err, usecase.ErrForbidden):
+		return Fail(c, fiber.StatusForbidden, "FORBIDDEN", "you cannot report your own asset")
+	case err != nil:
+		return fail(c, "submit report", err)
+	case rc.CaseNo != "":
+		return Created(c, rc)
+	}
+	return Accepted(c, rc)
+}
+
+// verifyReport redeems a guest's one-time email link. The web page POSTs the
+// token, so a mail scanner prefetching the link cannot confirm a report.
+func (h *Handler) verifyReport(c *fiber.Ctx) error {
+	var req struct {
+		Token string `json:"token"`
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
+	}
+	rc, err := h.Reports.VerifyEmail(c.Context(), req.Token)
+	if errors.Is(err, usecase.ErrNotFound) {
+		return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "link expired, already used or invalid")
+	}
+	if err != nil {
+		return fail(c, "verify report", err)
+	}
+	return OK(c, rc)
 }
 
 func (h *Handler) evidenceLink(c *fiber.Ctx) error {

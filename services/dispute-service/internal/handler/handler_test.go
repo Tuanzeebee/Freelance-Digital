@@ -22,7 +22,7 @@ import (
 // These paths are decided before any usecase runs, so no DB is needed.
 func newApp() *fiber.App {
 	app := fiber.New()
-	(&Handler{}).Register(app, goauth.InternalAuth("hmac"))
+	(&Handler{}).Register(app, goauth.InternalAuth("hmac"), goauth.InternalAuth("hmac", goauth.InternalAuthOptions{Optional: true}))
 	return app
 }
 
@@ -67,6 +67,7 @@ func TestRoutes_RequireSignedIdentity(t *testing.T) {
 		{"GET", "/api/v1/cases/DSP-2026-000001/evidence/" + uuid.NewString() + "/content"},
 		{"GET", "/api/v1/staff/queue"}, {"POST", "/api/v1/staff/cases/DSP-2026-000001/decide"},
 		{"POST", "/api/v1/cases/DSP-2026-000001/accept-decision"},
+		{"POST", "/api/v1/staff/cases/VIO-2026-000001/request-info"},
 	} {
 		if code, _ := do(t, app, p.method, p.path, `{}`, forged); code != 401 {
 			t.Errorf("%s %s with forged identity: %d", p.method, p.path, code)
@@ -93,6 +94,9 @@ func TestRoutes_BadInputRejectedBeforeUsecase(t *testing.T) {
 		{"POST", "/api/v1/staff/cases/DSP-2026-000001/decide", `{`, 400, "VALIDATION_ERROR"},
 		{"POST", "/api/v1/staff/cases/nope/claim", "", 404, "NOT_FOUND"},
 		{"GET", "/api/v1/staff/cases/DSP-2026-000001/evidence/not-a-uuid/url", "", 404, "NOT_FOUND"},
+		{"POST", "/api/v1/staff/cases/VIO-2026-000001/request-info", `{`, 400, "VALIDATION_ERROR"},
+		{"POST", "/api/v1/assets/not-a-uuid/reports", `{}`, 404, "NOT_FOUND"},
+		{"POST", "/api/v1/assets/" + uuid.NewString() + "/reports", `{`, 400, "VALIDATION_ERROR"},
 	} {
 		if code, env := do(t, app, tc.method, tc.path, tc.body, h); code != tc.code || errCode(env) != tc.errCode {
 			t.Errorf("%s %s: %d %v", tc.method, tc.path, code, env)
@@ -112,6 +116,9 @@ func TestFail_MapsUsecaseErrors(t *testing.T) {
 		usecase.ErrScanUnavailable:   503,
 		usecase.ErrClaimed:           409,
 		usecase.ErrNotClaimed:        409,
+		usecase.ErrUseDispute:        409,
+		usecase.ErrRateLimited:       429,
+		usecase.ErrMailUnavailable:   503,
 		errors.New("db down"):        500,
 	} {
 		app := fiber.New()
@@ -135,6 +142,43 @@ func TestViewer_StaffRolesFromSignedHeaders(t *testing.T) {
 		_, got := do(t, app, "GET", "/", "", signed(uuid.NewString(), roles))
 		if got["mod"] != want[0] || got["admin"] != want[1] || got["super"] != want[2] {
 			t.Errorf("%s: %v", roles, got)
+		}
+	}
+}
+
+func TestReportRoutes_GuestsAllowed(t *testing.T) {
+	app := newApp()
+	// A guest (no identity headers) reaches the handler: bad input, not 401.
+	if code, env := do(t, app, "POST", "/api/v1/assets/not-a-uuid/reports", `{}`, nil); code != 404 || errCode(env) != "NOT_FOUND" {
+		t.Fatalf("guest report: %d %v", code, env)
+	}
+	if code, env := do(t, app, "POST", "/api/v1/reports/verify-email", `{`, nil); code != 400 || errCode(env) != "VALIDATION_ERROR" {
+		t.Fatalf("verify: %d %v", code, env)
+	}
+	// Unsigned X-User-* headers are ignored (the request is a guest's); a
+	// present but wrong signature is refused, never downgraded to a guest.
+	forged := map[string]string{goauth.HeaderUserID: uuid.NewString(), goauth.HeaderUserRoles: "ADMIN",
+		goauth.HeaderInternalTimestamp: strconv.FormatInt(time.Now().Unix(), 10), goauth.HeaderInternalSignature: "Zm9yZ2Vk"}
+	if code, _ := do(t, app, "POST", "/api/v1/assets/"+uuid.NewString()+"/reports", `{}`, forged); code != 401 {
+		t.Fatalf("forged signature on the report route: %d", code)
+	}
+}
+
+// The gateway stamps the client IP in X-Forwarded-For; without it the
+// service would rate-limit and count "independent" reporters by the
+// gateway's own address.
+func TestClientIP_FromGatewayHeader(t *testing.T) {
+	app := fiber.New()
+	app.Get("/", func(c *fiber.Ctx) error { return c.SendString(clientIP(c)) })
+	for xff, want := range map[string]string{"203.0.113.9": "203.0.113.9", " 198.51.100.4 , 10.0.0.1": "198.51.100.4", "": "0.0.0.0"} {
+		req := httptest.NewRequest("GET", "/", nil)
+		if xff != "" {
+			req.Header.Set("X-Forwarded-For", xff)
+		}
+		resp, _ := app.Test(req)
+		body, _ := io.ReadAll(resp.Body)
+		if string(body) != want {
+			t.Errorf("xff %q: %q", xff, body)
 		}
 	}
 }

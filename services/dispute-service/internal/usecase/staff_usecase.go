@@ -17,6 +17,7 @@ import (
 var queueStatuses = map[string]bool{
 	string(entity.StatusInReview): true, string(entity.StatusAwaitingApproval): true,
 	string(entity.StatusAnalyzing): true, string(entity.StatusAppealWindow): true,
+	string(entity.StatusAwaitingInfo): true, string(entity.StatusConfirmed): true,
 }
 
 // Queue lists cases waiting on staff, oldest deadline first. Cases the
@@ -29,7 +30,7 @@ func (u *CaseUsecase) Queue(ctx context.Context, v Viewer, status, kind string) 
 		status = string(entity.StatusInReview)
 	}
 	if !queueStatuses[status] {
-		return nil, fmt.Errorf("%w: status must be IN_REVIEW, AWAITING_APPROVAL, ANALYZING or APPEAL_WINDOW", ErrValidation)
+		return nil, fmt.Errorf("%w: status must be IN_REVIEW, AWAITING_APPROVAL, AWAITING_INFO, CONFIRMED, ANALYZING or APPEAL_WINDOW", ErrValidation)
 	}
 	if kind != "" && kind != string(entity.KindOrderDispute) && kind != string(entity.KindSystemDispute) &&
 		kind != string(entity.KindViolation) {

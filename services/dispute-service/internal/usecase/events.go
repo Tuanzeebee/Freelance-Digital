@@ -45,21 +45,23 @@ func enqueue(ctx context.Context, tx Enqueuer, key string, v any) error {
 // caseMessage is the payload of every dispute.* event. Notification and
 // escrow read only what they need; ids only, never message bodies.
 type caseMessage struct {
-	EventID       string    `json:"event_id"`
-	SchemaVersion int       `json:"schema_version"`
-	CaseID        string    `json:"case_id"`
-	CaseNo        string    `json:"case_no"`
-	Kind          string    `json:"kind"`
-	Status        string    `json:"status"`
-	OrderID       string    `json:"order_id,omitempty"`
-	AssetID       string    `json:"asset_id"`
-	BuyerID       string    `json:"buyer_id,omitempty"`
-	SellerID      string    `json:"seller_id"`
-	Action        string    `json:"action,omitempty"`      // dispute.seller_responded
-	SellerSilent  bool      `json:"seller_silent"`         // dispute.escalated
-	Outcome       string    `json:"outcome,omitempty"`     // dispute.resolved
-	DecidedVia    string    `json:"decided_via,omitempty"` // dispute.resolved
-	OccurredAt    time.Time `json:"occurred_at"`
+	EventID       string     `json:"event_id"`
+	SchemaVersion int        `json:"schema_version"`
+	CaseID        string     `json:"case_id"`
+	CaseNo        string     `json:"case_no"`
+	Kind          string     `json:"kind"`
+	Status        string     `json:"status"`
+	OrderID       string     `json:"order_id,omitempty"`
+	AssetID       string     `json:"asset_id"`
+	BuyerID       string     `json:"buyer_id,omitempty"`
+	SellerID      string     `json:"seller_id"`
+	Action        string     `json:"action,omitempty"`       // dispute.seller_responded
+	SellerSilent  bool       `json:"seller_silent"`          // dispute.escalated
+	Outcome       string     `json:"outcome,omitempty"`      // dispute.resolved
+	DecidedVia    string     `json:"decided_via,omitempty"`  // dispute.resolved
+	Reason        string     `json:"reason,omitempty"`       // violation.frozen/unfrozen, dispute.escalated
+	FrozenUntil   *time.Time `json:"frozen_until,omitempty"` // violation.frozen
+	OccurredAt    time.Time  `json:"occurred_at"`
 }
 
 func newCaseMessage(c *entity.Case, now time.Time) caseMessage {

@@ -101,13 +101,19 @@ func (u *CaseUsecase) ApplyIntegrity(ctx context.Context, payload []byte) error 
 		sum := sha256.Sum256(payload)
 		a := &entity.Analysis{ID: uuid.New(), CaseID: c.ID, Source: sourceRules, ModelVersion: "rules-" + rules.Version,
 			InputHash: sum[:], Recommendation: "insufficient", Findings: findings, CreatedAt: now}
-		if matched {
+		switch {
+		case c.Kind == entity.KindViolation && e.ScanOK && e.Malware:
+			a.Recommendation = outcomeConfirmViolation
+		case c.Kind != entity.KindViolation && matched:
 			a.Recommendation = match.Outcome
 		}
 		if err := tx.InsertAnalysis(ctx, a); err != nil {
 			return err
 		}
-		if c.Status != entity.StatusAnalyzing || c.Kind == entity.KindViolation {
+		if c.Kind == entity.KindViolation { // rules decide disputes, never reports
+			return u.violationChecked(ctx, tx, c, sum[:], now)
+		}
+		if c.Status != entity.StatusAnalyzing {
 			return nil
 		}
 		if !matched {

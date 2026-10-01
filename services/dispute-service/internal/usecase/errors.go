@@ -1,6 +1,7 @@
 package usecase
 
 import (
+	"context"
 	"errors"
 
 	"github.com/google/uuid"
@@ -19,6 +20,9 @@ var (
 	ErrScanUnavailable = errors.New("malware scanner unavailable, retry later")      // 503
 	ErrClaimed         = errors.New("another moderator holds this case")             // 409
 	ErrNotClaimed      = errors.New("claim the case before deciding it")             // 409
+	ErrUseDispute      = errors.New("you have an open dispute on this asset")        // 409
+	ErrRateLimited     = errors.New("too many reports, try again tomorrow")          // 429
+	ErrMailUnavailable = errors.New("could not send the confirmation email")         // 503
 )
 
 // Viewer is the caller, from the gateway-signed identity headers.
@@ -33,6 +37,7 @@ type Viewer struct {
 const (
 	roleBuyer     = "buyer"
 	roleSeller    = "seller"
+	roleReporter  = "reporter"
 	roleModerator = "moderator"
 	roleAdmin     = "admin"
 )
@@ -53,6 +58,28 @@ func roleIn(c *entity.Case, v Viewer) string {
 	return ""
 }
 
+// reporterLookup is implemented by repository.Store and repository.Tx.
+type reporterLookup interface {
+	IsReporter(ctx context.Context, caseID, accountID uuid.UUID) (bool, error)
+}
+
+// roleFor is roleIn plus the registered reporters of a violation. A reporter
+// who is also staff stays a reporter: nobody reviews a case they reported (§10).
+func roleFor(ctx context.Context, q reporterLookup, c *entity.Case, v Viewer) (string, error) {
+	role := roleIn(c, v)
+	if c.Kind != entity.KindViolation || (role != "" && !isStaff(role)) {
+		return role, nil
+	}
+	rep, err := q.IsReporter(ctx, c.ID, v.AccountID)
+	if err != nil {
+		return "", err
+	}
+	if rep {
+		return roleReporter, nil
+	}
+	return role, nil
+}
+
 func isStaff(role string) bool { return role == roleModerator || role == roleAdmin }
 
 func actorOf(role string) entity.Actor {
@@ -61,6 +88,8 @@ func actorOf(role string) entity.Actor {
 		return entity.ActorBuyer
 	case roleSeller:
 		return entity.ActorSeller
+	case roleReporter:
+		return entity.ActorReporter
 	case roleAdmin:
 		return entity.ActorAdmin
 	}

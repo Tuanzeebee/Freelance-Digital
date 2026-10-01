@@ -13,7 +13,9 @@ import (
 // Queues consumed by dispute-service.
 const (
 	EscrowQueue   = "dispute-service.escrow"   // escrow.disputed (ADR-006 Q2)
-	AnalysisQueue = "dispute-service.analysis" // asset.integrity_checked, ai.dispute_analyzed (ADR-006 Q11)
+	AnalysisQueue = "dispute-service.analysis" // asset.integrity_checked, ai.dispute_analyzed, ai.violation_checked (ADR-006 Q11)
+	// ProjectionQueue keeps the asset → seller and KYC projections (ADR-006 Q1).
+	ProjectionQueue = "dispute-service.projections"
 	// deadLetterQueue parks messages that still fail after one redelivery.
 	deadLetterQueue = "dispute-service.dlq"
 )

@@ -39,8 +39,10 @@ func main() {
 	store := repository.NewStore(pool)
 	cases := usecase.NewCaseUsecase(store, usecase.CaseSettings{ResponseWindow: cfg.ResponseWindow,
 		AnalysisTimeout: cfg.AnalysisTimeout, ReviewSLA: cfg.ReviewSLA, AppealWindow: cfg.AppealWindow,
-		ClaimTTL: cfg.ClaimTTL, ModeratorMaxVND: cfg.ModeratorMaxVND})
-	// Deadlines: response → analysis → review, appeal window → CLOSED (money).
+		ClaimTTL: cfg.ClaimTTL, ModeratorMaxVND: cfg.ModeratorMaxVND, FreezeMax: cfg.FreezeMax,
+		InfoWindow: cfg.InfoWindow, StrikeTTL: cfg.StrikeTTL})
+	// Deadlines: response → analysis → review, info requests, appeal window →
+	// CLOSED (money), and violation freezes that ran out (unfreeze + escalate).
 	go every(ctx, 10*time.Second, "deadlines", cases.AdvanceDue)
 
 	log.Println("dispute-worker started")

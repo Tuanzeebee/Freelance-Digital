@@ -220,7 +220,10 @@ func lockForViewer(ctx context.Context, tx *repository.Tx, v Viewer, caseNo stri
 	if err != nil {
 		return nil, "", err
 	}
-	role := roleIn(c, v)
+	role, err := roleFor(ctx, tx, c, v)
+	if err != nil {
+		return nil, "", err
+	}
 	if role == "" {
 		return nil, "", ErrNotFound
 	}
@@ -279,7 +282,8 @@ func (u *EvidenceUsecase) Complete(ctx context.Context, v Viewer, caseNo string,
 	}
 	now := u.now().UTC().Truncate(time.Microsecond)
 	err = u.store.InTx(ctx, func(tx *repository.Tx) error {
-		if _, _, err := lockForViewer(ctx, tx, v, caseNo); err != nil {
+		_, role, err := lockForViewer(ctx, tx, v, caseNo)
+		if err != nil {
 			return err
 		}
 		locked, err := tx.LockEvidence(ctx, c.ID, id)
@@ -299,7 +303,7 @@ func (u *EvidenceUsecase) Complete(ctx context.Context, v Viewer, caseNo string,
 			action, summary = "evidence_infected", "Uploaded evidence was rejected by the malware scan"
 		}
 		who := v.AccountID
-		return appendEvent(ctx, tx, c.ID, c.Status, c.Status, Change{Action: action, Actor: actorOf(roleIn(c, v)),
+		return appendEvent(ctx, tx, c.ID, c.Status, c.Status, Change{Action: action, Actor: actorOf(role),
 			ActorID: &who, Payload: e.ContentHash, Summary: summary}, now)
 	})
 	if err != nil {
@@ -331,7 +335,10 @@ func (u *EvidenceUsecase) read(ctx context.Context, v Viewer, caseNo string, id 
 	if err != nil {
 		return nil, nil, "", fmt.Errorf("EvidenceUsecase: %w", err)
 	}
-	role := roleIn(c, v)
+	role, err := roleFor(ctx, u.store, c, v)
+	if err != nil {
+		return nil, nil, "", fmt.Errorf("EvidenceUsecase: %w", err)
+	}
 	if role == "" {
 		return nil, nil, "", ErrNotFound
 	}

@@ -59,6 +59,11 @@ func Created(c *fiber.Ctx, data any) error {
 	return success(c, fiber.StatusCreated, data)
 }
 
+// Accepted responds 202: taken, but waiting on something (a guest's email).
+func Accepted(c *fiber.Ctx, data any) error {
+	return success(c, fiber.StatusAccepted, data)
+}
+
 // Fail responds with the given HTTP status + error envelope.
 func Fail(c *fiber.Ctx, status int, code, message string) error {
 	return FailWithDetails(c, status, code, message, nil)

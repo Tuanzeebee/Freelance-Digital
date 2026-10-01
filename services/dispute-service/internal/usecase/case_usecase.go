@@ -50,6 +50,9 @@ type CaseSettings struct {
 	AppealWindow    time.Duration // decision → money moves (7 days, D6)
 	ClaimTTL        time.Duration // a claim lapses after this without a decision (2h)
 	ModeratorMaxVND *big.Int      // moderators decide VND cases up to this; above → admin + four-eyes
+	FreezeMax       time.Duration // a violation freeze lapses (and escalates) after this (7 days, §7.1)
+	InfoWindow      time.Duration // AWAITING_INFO: reporter or seller to answer (5 days, §4.2)
+	StrikeTTL       time.Duration // strikes stay active this long (12 months)
 }
 
 // CaseUsecase runs a dispute's life: opening from escrow.disputed, the
@@ -176,7 +179,10 @@ func (u *CaseUsecase) onCase(ctx context.Context, v Viewer, caseNo string,
 		if err != nil {
 			return err
 		}
-		role := roleIn(c, v)
+		role, err := roleFor(ctx, tx, c, v)
+		if err != nil {
+			return err
+		}
 		if role == "" {
 			return ErrNotFound
 		}
@@ -367,8 +373,15 @@ func (u *CaseUsecase) PostMessage(ctx context.Context, v Viewer, caseNo, text st
 			return err
 		}
 		id := v.AccountID
-		return appendEvent(ctx, tx, c.ID, c.Status, c.Status, Change{Action: "message", Actor: actorOf(role),
-			ActorID: &id, Payload: messageDigest(m), Summary: strings.ToUpper(role[:1]) + role[1:] + " posted a message"}, now)
+		if err := appendEvent(ctx, tx, c.ID, c.Status, c.Status, Change{Action: "message", Actor: actorOf(role),
+			ActorID: &id, Payload: messageDigest(m), Summary: strings.ToUpper(role[:1]) + role[1:] + " posted a message"}, now); err != nil {
+			return err
+		}
+		if c.Status == entity.StatusAwaitingInfo && role == c.AwaitingParty {
+			return u.backToReview(ctx, tx, c, "info_provided", "The "+role+" answered; back to the moderator",
+				actorOf(role), &id, now)
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, err
@@ -384,6 +397,7 @@ type CaseDetail struct {
 	Evidence  []*entity.Evidence
 	Decisions []*entity.Decision
 	Analyses  []*entity.Analysis // staff only
+	Reports   []*entity.Report   // violations; reporter identity is for staff only (handler)
 }
 
 // Detail returns a case with its thread and the evidence the viewer may see
@@ -396,7 +410,10 @@ func (u *CaseUsecase) Detail(ctx context.Context, v Viewer, caseNo string) (*Cas
 	if err != nil {
 		return nil, fmt.Errorf("CaseUsecase.Detail: %w", err)
 	}
-	role := roleIn(c, v)
+	role, err := roleFor(ctx, u.store, c, v)
+	if err != nil {
+		return nil, fmt.Errorf("CaseUsecase.Detail: %w", err)
+	}
 	if role == "" {
 		return nil, ErrNotFound
 	}
@@ -419,6 +436,11 @@ func (u *CaseUsecase) Detail(ctx context.Context, v Viewer, caseNo string) (*Cas
 		return nil, fmt.Errorf("CaseUsecase.Detail: %w", err)
 	}
 	d := &CaseDetail{Case: c, Role: role, Messages: msgs, Evidence: ev, Decisions: ds}
+	if c.Kind == entity.KindViolation {
+		if d.Reports, err = u.store.Reports(ctx, c.ID); err != nil {
+			return nil, fmt.Errorf("CaseUsecase.Detail: %w", err)
+		}
+	}
 	if isStaff(role) {
 		if d.Analyses, err = u.store.Analyses(ctx, c.ID); err != nil {
 			return nil, fmt.Errorf("CaseUsecase.Detail: %w", err)
@@ -446,16 +468,18 @@ func (u *CaseUsecase) Mine(ctx context.Context, v Viewer, orderID *uuid.UUID) ([
 //   - AWAITING_SELLER / NEGOTIATING → ANALYZING (silent seller flagged, never
 //     auto-lost, D4);
 //   - ANALYZING → IN_REVIEW, with whatever analysis arrived (spec §4.1);
+//   - AWAITING_INFO → IN_REVIEW when the asked party stays silent (§4.2);
 //   - APPEAL_WINDOW → CLOSED, publishing dispute.resolved: the only place
-//     money moves for a staff decision (D6).
+//     money moves for a staff decision (D6);
+//   - a violation freeze past FreezeMax is lifted and escalated (§7.1).
 func (u *CaseUsecase) AdvanceDue(ctx context.Context) (int, error) {
 	now := u.now().UTC().Truncate(time.Microsecond)
 	nos, err := u.store.DueCases(ctx, []string{string(entity.StatusAwaitingSeller), string(entity.StatusNegotiating),
-		string(entity.StatusAnalyzing), string(entity.StatusAppealWindow)}, now, 100)
+		string(entity.StatusAnalyzing), string(entity.StatusAwaitingInfo), string(entity.StatusAppealWindow)}, now, 100)
 	if err != nil {
 		return 0, fmt.Errorf("CaseUsecase.AdvanceDue: %w", err)
 	}
-	n := 0
+	n := u.expireFreezes(ctx, now)
 	for _, no := range nos {
 		done := false
 		err := u.store.InTx(ctx, func(tx *repository.Tx) error {
@@ -484,6 +508,9 @@ func (u *CaseUsecase) AdvanceDue(ctx context.Context) (int, error) {
 				c.SLADueAt = &due
 				return transition(ctx, tx, c, entity.StatusInReview, Change{Action: "queued_for_review",
 					Actor: entity.ActorSystem, Summary: "Sent to a moderator"}, now)
+			case entity.StatusAwaitingInfo:
+				return u.backToReview(ctx, tx, c, "info_timeout", "No answer in time; back to the moderator",
+					entity.ActorSystem, nil, now)
 			case entity.StatusAppealWindow:
 				return u.close(ctx, tx, c, entity.ActorSystem, nil, "Appeal window ended", now)
 			}
@@ -499,6 +526,37 @@ func (u *CaseUsecase) AdvanceDue(ctx context.Context) (int, error) {
 		}
 	}
 	return n, nil
+}
+
+// expireFreezes lifts and escalates freezes that ran out on unhandled reports.
+func (u *CaseUsecase) expireFreezes(ctx context.Context, now time.Time) int {
+	statuses := make([]string, 0, len(freezable))
+	for s := range freezable {
+		statuses = append(statuses, string(s))
+	}
+	nos, err := u.store.DueFreezes(ctx, statuses, now, 100)
+	if err != nil {
+		log.Printf("expire freezes: %v", err)
+		return 0
+	}
+	n := 0
+	for _, no := range nos {
+		err := u.store.InTx(ctx, func(tx *repository.Tx) error {
+			c, err := tx.LockCase(ctx, no)
+			if err != nil {
+				return err
+			}
+			if c.FrozenUntil == nil || c.FrozenUntil.After(now) || !freezable[c.Status] {
+				return nil // handled meanwhile
+			}
+			n++
+			return u.expireFreeze(ctx, tx, c, now)
+		})
+		if err != nil {
+			log.Printf("expire freeze %s: %v", no, err)
+		}
+	}
+	return n
 }
 
 // close ends the appeal window and publishes the decision in force as
