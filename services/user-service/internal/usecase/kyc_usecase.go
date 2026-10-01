@@ -310,7 +310,14 @@ func (u *KYCUsecase) Review(ctx context.Context, submissionID uuid.UUID, approve
 			return err
 		}
 		reviewed = s
-		return r.Profiles.SetKYCStatus(ctx, s.ProfileID, profileStatus)
+		if err := r.Profiles.SetKYCStatus(ctx, s.ProfileID, profileStatus); err != nil {
+			return err
+		}
+		// Module 06 (ADR-006 Phase 5): dispute-service trusts rights-holder
+		// reports from KYC-verified accounts. Profile id = account id.
+		return r.Outbox.Insert(ctx, "profile.kyc_reviewed", map[string]any{
+			"account_id": s.ProfileID, "kyc_status": profileStatus, "at": u.now(),
+		})
 	})
 	if err != nil {
 		return nil, err
