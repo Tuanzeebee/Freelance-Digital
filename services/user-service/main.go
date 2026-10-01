@@ -215,6 +215,8 @@ func main() {
 		consumer.Handle("nft.transferred", portfolioUC.HandleNFTTransferred)
 		consumer.Handle("kyc.ocr_completed", kycUC.HandleOCRCompleted)
 		consumer.Handle("admin.kyc_reviewed", kycUC.HandleAdminReviewed)
+		// Module 06 (ADR-006 Q9): strikes reached the threshold.
+		consumer.Handle("account.suspend_requested", authUC.HandleSuspendRequested)
 		go consumer.Run(ctx)
 	} else {
 		log.Println("WARNING: RABBITMQ_URL not set — outbox events accumulate unpublished, review gate never opens")
