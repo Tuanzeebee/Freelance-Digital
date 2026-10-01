@@ -31,7 +31,8 @@ type fakeAssetRepo struct {
 	sessions map[uuid.UUID]*repository.UploadSession
 	history  []repository.Transition
 	outbox   []repository.OutboxEvent
-	freezes  map[uuid.UUID]fakeFreeze // by asset id
+	freezes  map[uuid.UUID]fakeFreeze    // by asset id
+	removed  map[uuid.UUID]*entity.Asset // RemoveForViolation, for RestoreAfterAppeal
 }
 
 type fakeFreeze struct {
@@ -367,10 +368,27 @@ func (f *fakeAssetRepo) RemoveForViolation(_ context.Context, assetID uuid.UUID,
 		return false, nil
 	}
 	delete(f.byID, assetID) // GetByID filters deleted rows
+	if f.removed == nil {
+		f.removed = map[uuid.UUID]*entity.Asset{}
+	}
+	f.removed[assetID] = a
 	delete(f.freezes, assetID)
 	if a.SaleStatus == entity.SaleListed {
 		f.outbox = append(f.outbox, delisted)
 	}
+	return true, nil
+}
+
+func (f *fakeAssetRepo) RestoreAfterAppeal(_ context.Context, assetID uuid.UUID) (bool, error) {
+	a, ok := f.removed[assetID]
+	if !ok {
+		return false, nil
+	}
+	delete(f.removed, assetID)
+	if a.SaleStatus == entity.SaleListed {
+		a.SaleStatus = entity.SalePaused
+	}
+	f.byID[assetID] = a
 	return true, nil
 }
 

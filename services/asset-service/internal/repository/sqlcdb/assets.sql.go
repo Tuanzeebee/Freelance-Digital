@@ -1081,6 +1081,21 @@ func (q *Queries) RemoveForViolation(ctx context.Context, id uuid.UUID) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const restoreAfterAppeal = `-- name: RestoreAfterAppeal :execrows
+UPDATE assets SET deleted_at = NULL, updated_at = NOW()
+WHERE id = $1 AND deleted_at IS NOT NULL AND content_hash IS NOT NULL
+`
+
+// Module 06 Phase 8: a removal overturned on appeal. Only a violation removal
+// keeps content_hash (an owner delete clears it); the sale stays PAUSED.
+func (q *Queries) RestoreAfterAppeal(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreAfterAppeal, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const sealAsset = `-- name: SealAsset :execrows
 UPDATE assets SET original_key = $1, dek_encrypted = $2,
     staging_key = NULL, updated_at = NOW()

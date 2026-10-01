@@ -132,3 +132,27 @@ func TestViolationEnforced_RemovesAssetOnce(t *testing.T) {
 		t.Fatalf("bad payload: %v", err)
 	}
 }
+
+// Phase 8: a removal overturned on appeal brings the asset back, paused.
+func TestViolationRestored_BringsAssetBackPaused(t *testing.T) {
+	m, repo, _ := marketFixture(t)
+	ctx := context.Background()
+	a := listedAsset(t, m, repo)
+	if err := m.ApplyViolationEnforced(ctx, freezeEvent(a.ID, uuid.New())); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := m.ApplyViolationRestored(ctx, freezeEvent(a.ID, uuid.New())); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, ok := repo.byID[a.ID]; !ok || got.SaleStatus != entity.SalePaused {
+		t.Fatalf("restored paused: %+v", got)
+	}
+	if _, err := m.List(ctx, a.OwnerID, a.ID); err != nil {
+		t.Fatalf("the seller can list it again: %v", err)
+	}
+	if err := m.ApplyViolationRestored(ctx, []byte(`{`)); !errors.Is(err, queue.ErrPermanent) {
+		t.Fatalf("bad payload: %v", err)
+	}
+}

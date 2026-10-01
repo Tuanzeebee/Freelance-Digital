@@ -207,5 +207,11 @@ UPDATE assets SET deleted_at = NOW(), updated_at = NOW(),
   sale_status = CASE WHEN sale_status = 'LISTED' THEN 'PAUSED' ELSE sale_status END
 WHERE id = @id AND deleted_at IS NULL;
 
+-- name: RestoreAfterAppeal :execrows
+-- Module 06 Phase 8: a removal overturned on appeal. Only a violation removal
+-- keeps content_hash (an owner delete clears it); the sale stays PAUSED.
+UPDATE assets SET deleted_at = NULL, updated_at = NOW()
+WHERE id = @id AND deleted_at IS NOT NULL AND content_hash IS NOT NULL;
+
 -- name: DeleteAssetFreezes :exec
 DELETE FROM asset_freezes WHERE asset_id = @asset_id;

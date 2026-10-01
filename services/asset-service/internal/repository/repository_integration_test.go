@@ -423,4 +423,23 @@ func TestRemoveForViolation_SoftDeleteKeepsHashOnce(t *testing.T) {
 	if ok, err := repo.RemoveForViolation(ctx, b.ID, ev); err != nil || !ok || pendingOutbox(t, pool, "removed-"+b.ID.String()) != 1 {
 		t.Fatalf("listed asset: one asset.delisted: %v %v", ok, err)
 	}
+	// Phase 8: overturned on appeal → back, paused; an owner-deleted asset (hash cleared) is not resurrected.
+	for i, want := range []bool{true, false} {
+		if ok, err := repo.RestoreAfterAppeal(ctx, b.ID); err != nil || ok != want {
+			t.Fatalf("restore #%d: %v %v", i, ok, err)
+		}
+	}
+	if got, err := repo.GetByID(ctx, b.ID); err != nil || got.SaleStatus != entity.SalePaused {
+		t.Fatalf("restored asset: %v %+v", err, got)
+	}
+	c := newAsset(entity.StatusPassed)
+	if err := repo.Create(ctx, c, "seed"); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.SoftDelete(ctx, c.ID, c.OwnerID); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := repo.RestoreAfterAppeal(ctx, c.ID); err != nil || ok {
+		t.Fatalf("owner-deleted asset must stay deleted: %v %v", ok, err)
+	}
 }

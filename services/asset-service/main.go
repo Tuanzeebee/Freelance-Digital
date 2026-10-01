@@ -82,6 +82,7 @@ func main() {
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationFrozen, Handle: marketUC.ApplyViolationFrozen},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationUnfrozen, Handle: marketUC.ApplyViolationUnfrozen},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationEnforced, Handle: marketUC.ApplyViolationEnforced},
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationRestored, Handle: marketUC.ApplyViolationRestored},
 	})
 
 	// --- HTTP

@@ -24,6 +24,8 @@ const (
 	// TopicViolationEnforced: a confirmed violation was enforced (ADR-006
 	// Phase 6) — the asset leaves the platform for good.
 	TopicViolationEnforced = "violation.enforced"
+	// TopicViolationRestored: the removal was overturned on appeal (Phase 8).
+	TopicViolationRestored = "violation.restored"
 )
 
 // ErrFrozen: the asset is off sale while a violation report is reviewed (409).
@@ -124,5 +126,24 @@ func (u *MarketUsecase) ApplyViolationEnforced(ctx context.Context, payload []by
 		return fmt.Errorf("%s: %w", op, err)
 	}
 	u.invalidate(ctx)
+	return nil
+}
+
+// ApplyViolationRestored brings back an asset whose removal was overturned on
+// appeal. It stays PAUSED: the seller decides when to list it again (which
+// publishes asset.listed the usual way). Idempotent.
+func (u *MarketUsecase) ApplyViolationRestored(ctx context.Context, payload []byte) error {
+	const op = "MarketUsecase.ApplyViolationRestored"
+	assetID, caseID, err := parseFreeze(op, payload)
+	if err != nil {
+		return err
+	}
+	restored, err := u.assets.RestoreAfterAppeal(ctx, assetID)
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	if !restored {
+		log.Printf("violation.restored asset %s case %s: nothing to restore", assetID, caseID)
+	}
 	return nil
 }

@@ -160,6 +160,14 @@ func (r *pgAssetRepository) RemoveForViolation(ctx context.Context, assetID uuid
 	return removed, nil
 }
 
+func (r *pgAssetRepository) RestoreAfterAppeal(ctx context.Context, assetID uuid.UUID) (bool, error) {
+	n, err := r.q.RestoreAfterAppeal(ctx, assetID)
+	if err != nil {
+		return false, fmt.Errorf("pgAssetRepository.RestoreAfterAppeal: %w", err)
+	}
+	return n == 1, nil
+}
+
 func (r *pgAssetRepository) IsFrozen(ctx context.Context, assetID uuid.UUID) (bool, error) {
 	frozen, err := r.q.IsFrozen(ctx, assetID)
 	if err != nil {
