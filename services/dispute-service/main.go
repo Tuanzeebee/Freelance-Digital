@@ -94,6 +94,12 @@ func main() {
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAssetDelisted, Handle: cases.ApplyAssetListing},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicKYCReviewed, Handle: cases.ApplyKYCReviewed},
 	})
+	// Timeline anchoring results (spec §8); dispute-worker requests them.
+	anchors := usecase.NewAnchorUsecase(store, cfg.AnchorRetryAfter, cfg.ExplorerURL)
+	go rabbit.ConsumeForever(ctx, queue.AnchorQueue, []queue.Binding{
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAnchorConfirmed, Handle: anchors.ApplyConfirmed},
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAnchorFailed, Handle: anchors.ApplyFailed},
+	})
 
 	app := fiber.New(fiber.Config{
 		AppName:               "dispute-service",
@@ -103,7 +109,7 @@ func main() {
 	app.Get("/health", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"status": "ok", "service": "dispute-service"})
 	})
-	(&handler.Handler{Cases: cases, Evidence: evidence, Reports: reports, Limiter: limiter}).
+	(&handler.Handler{Cases: cases, Evidence: evidence, Reports: reports, Anchors: anchors, Limiter: limiter}).
 		Register(app, goauth.InternalAuth(cfg.InternalHMACSecret),
 			goauth.InternalAuth(cfg.InternalHMACSecret, goauth.InternalAuthOptions{Optional: true}))
 

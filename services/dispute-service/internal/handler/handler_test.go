@@ -69,6 +69,7 @@ func TestRoutes_RequireSignedIdentity(t *testing.T) {
 		{"POST", "/api/v1/cases/DSP-2026-000001/accept-decision"},
 		{"POST", "/api/v1/staff/cases/VIO-2026-000001/request-info"},
 		{"POST", "/api/v1/staff/cases/VIO-2026-000001/enforce"},
+		{"GET", "/api/v1/cases/DSP-2026-000001/timeline"},
 	} {
 		if code, _ := do(t, app, p.method, p.path, `{}`, forged); code != 401 {
 			t.Errorf("%s %s with forged identity: %d", p.method, p.path, code)
@@ -98,6 +99,8 @@ func TestRoutes_BadInputRejectedBeforeUsecase(t *testing.T) {
 		{"POST", "/api/v1/staff/cases/VIO-2026-000001/request-info", `{`, 400, "VALIDATION_ERROR"},
 		{"POST", "/api/v1/staff/cases/VIO-2026-000001/enforce", `{`, 400, "VALIDATION_ERROR"},
 		{"POST", "/api/v1/staff/cases/nope/enforce", `{}`, 404, "NOT_FOUND"},
+		{"GET", "/api/v1/cases/nope/timeline", "", 404, "NOT_FOUND"},
+		{"GET", "/api/v1/cases/nope/proof", "", 404, "NOT_FOUND"},
 		{"POST", "/api/v1/assets/not-a-uuid/reports", `{}`, 404, "NOT_FOUND"},
 		{"POST", "/api/v1/assets/" + uuid.NewString() + "/reports", `{`, 400, "VALIDATION_ERROR"},
 	} {

@@ -18,6 +18,7 @@ var queueStatuses = map[string]bool{
 	string(entity.StatusInReview): true, string(entity.StatusAwaitingApproval): true,
 	string(entity.StatusAnalyzing): true, string(entity.StatusAppealWindow): true,
 	string(entity.StatusAwaitingInfo): true, string(entity.StatusConfirmed): true,
+	string(entity.StatusAppealed): true, string(entity.StatusInAppealReview): true,
 }
 
 // Queue lists cases waiting on staff, oldest deadline first. Cases the
@@ -30,7 +31,7 @@ func (u *CaseUsecase) Queue(ctx context.Context, v Viewer, status, kind string) 
 		status = string(entity.StatusInReview)
 	}
 	if !queueStatuses[status] {
-		return nil, fmt.Errorf("%w: status must be IN_REVIEW, AWAITING_APPROVAL, AWAITING_INFO, CONFIRMED, ANALYZING or APPEAL_WINDOW", ErrValidation)
+		return nil, fmt.Errorf("%w: status must be IN_REVIEW, AWAITING_APPROVAL, AWAITING_INFO, CONFIRMED, ANALYZING, APPEAL_WINDOW, APPEALED or IN_APPEAL_REVIEW", ErrValidation)
 	}
 	if kind != "" && kind != string(entity.KindOrderDispute) && kind != string(entity.KindSystemDispute) &&
 		kind != string(entity.KindViolation) {
@@ -51,6 +52,9 @@ func (u *CaseUsecase) Claim(ctx context.Context, v Viewer, caseNo string) (*enti
 	return u.onCase(ctx, v, caseNo, func(tx *repository.Tx, c *entity.Case, role string, now time.Time) error {
 		if !isStaff(role) {
 			return ErrForbidden
+		}
+		if c.Status == entity.StatusAppealed || c.Status == entity.StatusInAppealReview {
+			return u.claimAppeal(ctx, tx, v, c, role, now)
 		}
 		if c.Status != entity.StatusInReview {
 			return ErrInvalidState
@@ -97,6 +101,9 @@ func (u *CaseUsecase) Decide(ctx context.Context, v Viewer, caseNo, outcome, rat
 	return u.onCase(ctx, v, caseNo, func(tx *repository.Tx, c *entity.Case, role string, now time.Time) error {
 		if !isStaff(role) {
 			return ErrForbidden
+		}
+		if c.Status == entity.StatusInAppealReview && c.Kind != entity.KindViolation {
+			return u.decideAppeal(ctx, tx, v, c, role, outcome, rationale, now)
 		}
 		if c.Status != entity.StatusInReview || c.Kind == entity.KindViolation {
 			return ErrInvalidState

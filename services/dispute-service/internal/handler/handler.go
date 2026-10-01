@@ -30,6 +30,7 @@ type Handler struct {
 	Cases    *usecase.CaseUsecase
 	Evidence *usecase.EvidenceUsecase
 	Reports  *usecase.ReportUsecase
+	Anchors  *usecase.AnchorUsecase
 	Limiter  Limiter
 }
 
@@ -54,6 +55,11 @@ func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fib
 	api.Post("/cases/:case_no/evidence/:id/complete", requireIdentity, upload, h.completeEvidence)
 	api.Get("/cases/:case_no/evidence/:id/content", requireIdentity, read, h.evidenceContent)
 	api.Post("/cases/:case_no/accept-decision", requireIdentity, write, h.acceptDecision)
+	api.Post("/cases/:case_no/appeals", requireIdentity, write, h.appeal)
+	api.Get("/cases/:case_no/timeline", requireIdentity, read, h.timeline)
+	// Public (spec §9.1): hashes and enum summaries only; verify with
+	// scripts/verify_proof.py against your own RPC.
+	api.Get("/cases/:case_no/proof", h.rateLimit("proof", 60, time.Minute), h.proof)
 
 	// violation reports: anyone, guests confirm by email (spec §7.2)
 	api.Post("/assets/:asset_id/reports", optionalIdentity, h.rateLimit("report", 10, time.Minute), h.submitReport)
@@ -149,6 +155,8 @@ func fail(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusConflict, "INVALID_STATE", "the case is not in a state that allows this")
 	case errors.Is(err, usecase.ErrEvidenceLimit):
 		return Fail(c, fiber.StatusConflict, "EVIDENCE_LIMIT", "you reached the file limit for this case")
+	case errors.Is(err, usecase.ErrAlreadyAppealed):
+		return Fail(c, fiber.StatusConflict, "ALREADY_APPEALED", "you already appealed this case")
 	case errors.Is(err, usecase.ErrClaimed):
 		return Fail(c, fiber.StatusConflict, "CLAIMED", "another moderator is handling this case")
 	case errors.Is(err, usecase.ErrNotClaimed):
@@ -669,4 +677,46 @@ func (h *Handler) staffMetrics(c *fiber.Ctx) error {
 		out["ai_agreement_rate"] = float64(m.AIAgreed) / float64(m.AIComparable)
 	}
 	return OK(c, out)
+}
+
+// timeline: GET /cases/:case_no/timeline (parties + staff).
+func (h *Handler) timeline(c *fiber.Ctx) error {
+	return withCase(c, func(v usecase.Viewer, caseNo string) error {
+		p, err := h.Anchors.Timeline(c.Context(), v, caseNo)
+		if err != nil {
+			return fail(c, "timeline", err)
+		}
+		return OK(c, p)
+	})
+}
+
+// proof: GET /cases/:case_no/proof (public).
+func (h *Handler) proof(c *fiber.Ctx) error {
+	caseNo := c.Params("case_no")
+	if !caseNoRe.MatchString(caseNo) {
+		return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "case not found")
+	}
+	p, err := h.Anchors.Proof(c.Context(), caseNo)
+	if err != nil {
+		return fail(c, "proof", err)
+	}
+	return OK(c, p)
+}
+
+// appeal: POST /cases/:case_no/appeals (the losing party, once, with new evidence).
+func (h *Handler) appeal(c *fiber.Ctx) error {
+	var req struct {
+		Reason      string      `json:"reason"`
+		EvidenceIDs []uuid.UUID `json:"evidence_ids"`
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
+	}
+	return withCase(c, func(v usecase.Viewer, caseNo string) error {
+		k, err := h.Cases.Appeal(c.Context(), v, caseNo, usecase.AppealRequest{Reason: req.Reason, EvidenceIDs: req.EvidenceIDs})
+		if err != nil {
+			return fail(c, "appeal", err)
+		}
+		return OK(c, toView(k))
+	})
 }

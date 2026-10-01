@@ -16,6 +16,9 @@ const (
 	AnalysisQueue = "dispute-service.analysis" // asset.integrity_checked, ai.dispute_analyzed, ai.violation_checked (ADR-006 Q11)
 	// ProjectionQueue keeps the asset → seller and KYC projections (ADR-006 Q1).
 	ProjectionQueue = "dispute-service.projections"
+	// AnchorQueue receives blockchain-service's anchor results (escrow's too:
+	// batch ids that are not ours are ignored).
+	AnchorQueue = "dispute-service.anchors"
 	// deadLetterQueue parks messages that still fail after one redelivery.
 	deadLetterQueue = "dispute-service.dlq"
 )

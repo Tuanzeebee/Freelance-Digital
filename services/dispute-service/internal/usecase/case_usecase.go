@@ -573,6 +573,16 @@ func (u *CaseUsecase) AdvanceDue(ctx context.Context) (int, error) {
 				return u.backToReview(ctx, tx, c, "info_timeout", "No answer in time; back to the moderator",
 					entity.ActorSystem, nil, now)
 			case entity.StatusAppealWindow:
+				final, err := parentFinal(ctx, tx, c)
+				if err != nil {
+					return err
+				}
+				if !final { // R7 waits for its violation's appeal; look again in a minute
+					// ponytail: fixed 1' recheck; key it to the parent's deadline if backlogs grow.
+					due := now.Add(time.Minute)
+					c.SLADueAt, c.UpdatedAt, done = &due, now, false
+					return tx.SaveCase(ctx, c)
+				}
 				return u.close(ctx, tx, c, entity.ActorSystem, nil, "Appeal window ended", now)
 			}
 			done = false

@@ -27,6 +27,7 @@ var wantDispute = map[string]bool{
 	"IN_REVIEW>APPEAL_WINDOW": true, "IN_REVIEW>AWAITING_APPROVAL": true,
 	"AWAITING_APPROVAL>APPEAL_WINDOW": true, "AWAITING_APPROVAL>IN_REVIEW": true,
 	"APPEAL_WINDOW>CLOSED": true, "APPEAL_WINDOW>APPEALED": true,
+	"APPEAL_WINDOW>WITHDRAWN":   true, // system dispute whose violation was overturned (Phase 8)
 	"APPEALED>IN_APPEAL_REVIEW": true, "IN_APPEAL_REVIEW>FINAL": true,
 }
 

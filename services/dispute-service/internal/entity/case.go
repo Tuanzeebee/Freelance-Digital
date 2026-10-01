@@ -195,3 +195,20 @@ type Analysis struct {
 	Findings       json.RawMessage `json:"findings"`
 	CreatedAt      time.Time       `json:"created_at"`
 }
+
+// AnchorBatch is one Merkle root of case events written to the chain
+// (spec §8): blockchain-service sends it as the data of a 0-value self-transfer.
+type AnchorBatch struct {
+	ID          uuid.UUID
+	MerkleRoot  []byte
+	LeafCount   int
+	Status      string // PENDING | ANCHORED | FAILED
+	Attempts    int
+	RequestedAt time.Time
+	LastError   string
+	ChainID     int64
+	TxHash      string
+	BlockNumber int64
+	AnchoredBy  string // the anchor address that sent the tx
+	AnchoredAt  *time.Time
+}

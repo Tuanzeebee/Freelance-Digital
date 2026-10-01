@@ -3,7 +3,7 @@
 > File này ghi lại những gì đã làm, để đọc lại trước khi làm tiếp. Khi module đóng thì đổi thành `HANDOVER.md` như M03/M05.
 > Nguồn chuẩn cho quyết định: `docs/decisions/006-dispute-violation.md` (ADR-006). Spec gốc: `services/06_DISPUTE_VIOLATION.md` (ADR thắng khi hai bên mâu thuẫn).
 
-**Trạng thái (2026-10-01):** Phase 0–6 xong. CP0–CP6 đã duyệt (CP6 kèm quyết định: clawback + suspend chờ hết appeal window). Phase 6 **chưa commit**, nằm trên nhánh `feature/module5-escrow-dual-rail`.
+**Trạng thái (2026-10-01):** Phase 0–8 xong. CP0–CP7 đã duyệt (Phase 0–6 đã commit; CP6 kèm quyết định: clawback + suspend chờ hết appeal window; CP7 giữ proof public), **đang chờ duyệt CHECKPOINT 8**. Phase 7 và 8 **chưa commit**, nằm trên nhánh `feature/module5-escrow-dual-rail`.
 
 ---
 
@@ -29,8 +29,40 @@
 | 4 | `dispute.analysis_requested` → asset-worker kiểm tra lại file → rules R1/R2/R3 → quyết định tự động hoặc IN_REVIEW. AI chỉ được lưu. Thêm `ai_agreed` và `/staff/metrics`. **Sửa M03:** asset-worker `CheckIntegrity` | CP4 duyệt; E2E 66/66 |
 | 5 | Violation report (khách xác minh email), gộp case, chính sách freeze D2 + hết hạn/escalate, AI similarity, reject bad-faith → strike, confirm, request-info. Migration 0004. **Sửa M03:** `asset_freezes` + consumer freeze + mỗi consumer một channel riêng. **Sửa user-service:** `profile.kyc_reviewed` | CP5 duyệt; E2E 92/92 (hai lần liên tiếp) |
 | 6 | Enforcement: admin đề xuất + admin khác duyệt (four-eyes) → ENFORCED → strike seller → `violation.enforced` (+ `seller.risk_tier_raised`, `account.suspend_requested` theo ngưỡng) → APPEAL_WINDOW, một transaction. System dispute R7 mở từ `escrow.disputed` có `parent_case_id`. **Sửa M03:** gỡ asset (soft delete giữ hash). **Sửa M05:** consumer `violation.enforced` (dispute đơn trong window / clawback holdback) + `seller.risk_tier_raised` (holdback 30%), migration escrow 0007. **Sửa user-service:** consumer `account.suspend_requested` | CP6 duyệt; E2E 111/111 (hai lần liên tiếp) |
+| 7 | Timeline + anchoring: dispute-worker gom event chưa anchor thành Merkle root → `anchor.requested` → blockchain-service (khoá anchor duy nhất, không sửa) → `anchor.confirmed/failed`. Migration 0005. `GET /cases/:no/timeline` (các bên + staff), `GET /cases/:no/proof` public (gateway mở riêng). `scripts/verify_proof.py` kiểm độc lập | CP7 duyệt; E2E 118/118 (hai lần liên tiếp) |
+| 8 | Appeal: bên thua, 1 lần, evidence mới; admin không phải người quyết ban đầu xét → FINAL. Dispute → `dispute.resolved` theo quyết định mới. Violation giữ nguyên → `closeEnforced`; bị lật → thu hồi strike + `violation.restored` (asset quay lại PAUSED, escrow nhả holdback + đặt lại tier) + R7 về WITHDRAWN. R7 chỉ đóng khi violation cha đã final | Chờ CP8; E2E 137/137 (hai lần liên tiếp) |
 
-### Phase 6 chi tiết (vừa làm)
+### Phase 8 chi tiết (vừa làm)
+- **Nộp appeal** (`POST /cases/:no/appeals {reason, evidence_ids}`): chỉ bên thua (favor_buyer/confirm_violation → seller; favor_seller → buyer), chỉ trong APPEAL_WINDOW. Kiểm theo thứ tự: đã appeal → 409 `ALREADY_APPEALED` (một lần/bên, có cả UNIQUE ở DB); sai trạng thái → 409; không phải bên thua → 403; lý do < 100 ký tự hoặc evidence không hợp lệ → 400. Evidence phải là của chính người kháng cáo, đã quét sạch, nộp **sau** quyết định. → APPEALED + `dispute.appealed`. Window cũ hết hạn không đóng case; "chấp nhận sớm" không còn dùng được.
+- **Xét:** admin/superadmin, không phải bất kỳ ai đã quyết ở cấp đầu (`decided_by`, `second_approver` của mọi quyết định `initial`). Claim → IN_APPEAL_REVIEW (khoá 2h như Phase 3). Quyết bằng `/staff/cases/:no/decide` → quyết định `stage = appeal`, ghi `appeals.reviewer_id` → FINAL.
+- **Sau FINAL:**
+  - Dispute: `dispute.resolved` theo quyết định mới (đúng một lần).
+  - Violation giữ nguyên: `closeEnforced()` (Phase 6) — `violation.closed` → clawback; suspend nếu đủ ngưỡng.
+  - Violation bị lật: thu hồi strike của seller trong vụ; `violation.restored {seller_tier}` (tier tính lại): asset-service bỏ soft delete (vẫn PAUSED, asset chủ tự xoá thì không hồi sinh), escrow nhả holdback ghim (`clawback_skipped`) + đặt lại tier; các R7 còn trong window → WITHDRAWN + `dispute.withdrawn` → đơn về CLAIM_WINDOW. Không có favor_seller tự động (D1).
+- **R7 chờ case cha:** system dispute chỉ CLOSED khi violation cha đã CLOSED/FINAL; chưa thì `AdvanceDue` hẹn lại sau 1 phút (`ponytail:`).
+
+### Spec tests của CP8
+| # | Test |
+|---|---|
+| 24 | `TestAppeal_Dispute_GuardsThenOverturnFinal`: không evidence / evidence của người khác / evidence cũ → 400; bên thắng → 403; appeal lần 2 → 409; moderator (người quyết ban đầu) claim → 403. `TestAppeal_Violation_OverturnRestores`: moderator confirm + hai admin enforce đều không xét được appeal → 403. E2E cả hai |
+| 25 | Dispute: FINAL + `dispute.resolved` theo quyết định mới, một lần (E2E: escrow COMPLETED). Violation: strike thu hồi, `violation.restored`, R7 WITHDRAWN, không clawback/suspend (E2E: asset quay lại và bán lại được, tier về 0, đơn về CLAIM_WINDOW, không refund). Thêm: giữ nguyên → `violation.closed`, R7 đóng sau đó |
+
+### Phase 7 chi tiết
+- **Không có anchor-service mới (D7 giải bằng ADR Q10):** blockchain-service đã giữ khoá anchor duy nhất và gửi tx tuần tự (`sendMu`), nên escrow và dispute không tranh nonce. Mỗi service bỏ qua `batch_id` không phải của mình (`MarkAnchored`/`MarkAnchorFailed` không khớp dòng nào).
+- **Cùng lược đồ M05:** `event_hash = sha256(prev || canonical_json)` (canonical không có `actor_id`), leaf `sha256(0x00||h)`, node `sha256(0x01||l||r)`, nút lẻ đẩy lên. `anchor_leaves` append-only; `case_events` vẫn không UPDATE được.
+- **Job:** dispute-worker chạy `anchors.Run` mỗi `ANCHOR_INTERVAL` (10', chạy luôn một lần lúc khởi động). Batch chưa xác nhận sau `ANCHOR_RETRY_AFTER` (15') được gửi lại. Anchor lỗi không chặn case.
+- **Proof public** (`GET /cases/:case_no/proof`, rate limit 60/phút): event đúng như lúc hash + Merkle path + tx + link explorer. Không có account id, evidence, tin nhắn. Đánh đổi: `case_no` tuần tự nên dò được *có* vụ nào (dạng enum, không biết của ai).
+- **Timeline** (`GET /cases/:case_no/timeline`): cùng dữ liệu, chỉ các bên + staff; người lạ 404, qua gateway không đăng nhập 401.
+- **Kiểm độc lập:** `scripts/verify_proof.py` (chỉ stdlib) tính lại hash chain (mô phỏng byte-by-byte JSON của Go: UTF-8 giữ nguyên, escape `<>&` và U+2028/2029), Merkle path, rồi đọc tx qua RPC của người kiểm: input == root, sender == địa chỉ anchor công bố. Exit 0 = đã anchor hết, 1 = sai, 2 = còn event chờ anchor.
+
+### Spec tests của CP7
+| # | Test |
+|---|---|
+| 26 | `TestAnchor_EventEditedInDB_ProofFails`: sửa một field → hash chain gãy; kẻ sửa cẩn thận tính lại cả `event_hash` → chain khớp nhưng Merkle root đã anchor không khớp. E2E: sửa `public_summary` của một event qua psql → `verify_proof.py` exit 1 "history edited" |
+
+Thêm: batch + proof + timeline (không lộ account id, người lạ 404), event mới chờ vòng sau, xác nhận ghi một lần (tx thứ hai, failure tới trễ, batch của escrow, root khác, payload hỏng), batch lỗi được gửi lại sau `ANCHOR_RETRY_AFTER`. E2E: anchor thật lên Anvil qua blockchain-service, script verify → exit 0.
+
+### Phase 6 chi tiết
 - **Four-eyes (D9):** admin `POST /staff/cases/:no/enforce {rationale}` trên case CONFIRMED → đề xuất lưu trên case (`proposed_*`), case vẫn CONFIRMED. Admin **khác** `POST /staff/cases/:no/approve {decision}`:
   - `approve` → enforce (dưới).
   - `reject` → bỏ đề xuất (ghi chú lưu staff-only), vẫn CONFIRMED.
@@ -123,6 +155,9 @@ Thêm các test: reporter có 3 strike bị bỏ qua, confirm, staff là reporte
 | Đề xuất enforce, `enforce()` (strike, ngưỡng tier/suspend, event), trọng số strike | `internal/usecase/enforcement_usecase.go` |
 | System dispute R7 (`openSystemDispute`) | `internal/usecase/case_usecase.go` |
 | Vai trò trong case (`roleFor`: reporter được xét trước staff) | `internal/usecase/errors.go` |
+| Appeal: nộp, claim/quyết, `restore()`, `parentFinal()` | `internal/usecase/appeal_usecase.go`, `internal/repository/appeals.go` |
+| Anchoring (Run/confirmed/failed), proof public, timeline | `internal/usecase/anchor_usecase.go`, `internal/usecase/merkle.go`, `internal/repository/anchors.go` |
+| Script kiểm proof độc lập | `scripts/verify_proof.py` |
 | Rule deterministic | `internal/rules/rules.go` |
 | SQL case/event/evidence | `internal/repository/store.go` |
 | SQL report, projection, strike, facts để xét freeze | `internal/repository/violation.go` |
@@ -146,9 +181,10 @@ Thêm các test: reporter có 3 strike bị bỏ qua, confirm, staff là reporte
 ## 4. API & event
 
 **HTTP** (`/api/v1`, qua gateway):
-- Các bên (buyer/seller/reporter): `GET /me/cases`, `GET /cases/:no` (kèm `reports`), `POST /cases/:no/{messages, seller-response, offer-response, withdraw, evidence, accept-decision}`, `POST /cases/:no/evidence/:id/complete`, `GET /cases/:no/evidence/:id/content`.
+- Public (rate limit): `GET /cases/:no/proof` (Merkle proof, chỉ hash + enum).
+- Các bên (buyer/seller/reporter): `GET /me/cases`, `GET /cases/:no` (kèm `reports`), `GET /cases/:no/timeline`, `POST /cases/:no/{messages, seller-response, offer-response, withdraw, evidence, accept-decision, appeals}`, `POST /cases/:no/evidence/:id/complete`, `GET /cases/:no/evidence/:id/content`.
 - Report: `POST /assets/:asset_id/reports` (khách được phép), `POST /reports/verify-email` (public).
-- Staff: `GET /staff/queue` (thêm AWAITING_INFO, CONFIRMED), `GET /staff/metrics` (admin), `POST /staff/cases/:no/{claim, decide, approve, request-info, enforce}`, `GET /staff/cases/:no/evidence/:id/url`.
+- Staff: `GET /staff/queue` (thêm AWAITING_INFO, CONFIRMED, APPEALED, IN_APPEAL_REVIEW; claim/decide dùng chung cho appeal), `GET /staff/metrics` (admin), `POST /staff/cases/:no/{claim, decide, approve, request-info, enforce}`, `GET /staff/cases/:no/evidence/:id/url`.
   - `decide` với report dùng `outcome=reject_violation|confirm_violation`, kèm `bad_faith_reports: [id]` (chỉ khi reject).
 - Public (có rate limit): `GET /evidence-links/:token`.
 
@@ -157,16 +193,20 @@ Thêm các test: reporter có 3 strike bị bỏ qua, confirm, staff là reporte
   - Dispute: `escrow.disputed` (có `parent_case_id` → system dispute R7), `asset.integrity_checked`, `ai.dispute_analyzed`.
   - Violation: `ai.violation_checked`.
   - Projection: `asset.listed`, `asset.delisted`, `profile.kyc_reviewed`.
+  - Anchoring: `anchor.confirmed`, `anchor.failed` (queue `dispute-service.anchors`).
 - Publish:
   - Dispute: `dispute.opened`, `dispute.seller_responded`, `dispute.escalated` (có thêm reason `freeze_expired`), `dispute.analysis_requested`, `dispute.decided`, `dispute.resolved`, `dispute.withdrawn`.
-  - Violation: `violation.reported`, `violation.frozen` (có `frozen_until`, `reason`), `violation.unfrozen`, `violation.rejected`, `violation.enforced` (`reason` = claim), `violation.closed` (hết appeal window của case đã enforce).
+  - Violation: `violation.reported`, `violation.frozen` (có `frozen_until`, `reason`), `violation.unfrozen`, `violation.rejected`, `violation.enforced` (`reason` = claim), `violation.closed` (hết appeal window, hoặc appeal giữ nguyên), `violation.restored` (appeal lật; có `seller_tier`).
+  - Dispute: `dispute.appealed` (`action` = bên kháng cáo).
   - Seller: `seller.risk_tier_raised` (`tier`, `strike_severity`), `account.suspend_requested`.
+  - Anchoring: `anchor.requested` (`batch_id`, `merkle_root`, `leaf_count`).
 
 **Env chính:**
 - Thời hạn:
   - `RESPONSE_WINDOW` 72h, `ANALYSIS_TIMEOUT` 30m, `REVIEW_SLA` 48h, `APPEAL_WINDOW` 168h, `CLAIM_TTL` 2h.
   - `FREEZE_MAX` 168h, `INFO_WINDOW` 120h, `STRIKE_TTL` 8760h, `REPORT_VERIFY_TTL` 24h.
 - Ngưỡng: `MODERATOR_MAX_VND` 2000000, `EVIDENCE_MAX_BYTES` 50MB, `EVIDENCE_MAX_FILES` 10, `REPORTS_PER_DAY` 3, `SELLER_TIER_STRIKES` 2, `SELLER_SUSPEND_STRIKES` 5 (≥ tier). escrow: `RISK_HOLDBACK_BPS` 3000.
+- Anchoring: `ANCHOR_INTERVAL` 10m, `ANCHOR_RETRY_AFTER` 15m, `EXPLORER_URL` (mặc định snowtrace testnet).
 - Mail: `SMTP_HOST` (bắt buộc ở production), `SMTP_PORT/FROM/USER/PASS`, `PUBLIC_WEB_URL`.
 - Khoá: `DISPUTE_DATA_KEY` (bắt buộc ở production; dẫn xuất ra khoá HMAC cho email/IP và khoá ký link staff).
 
@@ -176,8 +216,8 @@ Các con số trên đều là tham số `[GIẢ ĐỊNH]`, chưa chốt pháp l
 
 - **Unit/integration:** AppControl chặn `go test` trên host, nên chạy trong container `golang:1.26-alpine`. Cần một PG16 mới đã migrate và biến `TEST_DATABASE_URL` (cách làm giống escrow HANDOVER §5). Test dùng id ngẫu nhiên nên chạy lại trên cùng DB vẫn xanh.
 - **E2E:** `services/asset-service/test/e2e/e2e_dispute.py` (xem README ở đó).
-  - Stack `p3e2e` cần: postgres, rabbitmq, redis, mailhog (API 28025), minio, clamav, asset-service + asset-worker, api-gateway, escrow-service + worker, dispute-service + worker.
-  - Stack E2E đặt `ANALYSIS_TIMEOUT=60s`, `APPEAL_WINDOW=20s`, `FREEZE_MAX=45s`, `SELLER_SUSPEND_STRIKES=3` (một lần enforce malware vừa nâng tier vừa suspend).
+  - Stack `p3e2e` cần: postgres, rabbitmq, redis, mailhog (API 28025), minio, clamav, asset-service + asset-worker, api-gateway, escrow-service + worker, dispute-service + worker, user-service, **anvil + blockchain-service** (Phase 7).
+  - Stack E2E đặt `ANALYSIS_TIMEOUT=60s`, `APPEAL_WINDOW=20s`, `FREEZE_MAX=45s`, `SELLER_SUSPEND_STRIKES=3` (một lần enforce malware vừa nâng tier vừa suspend), `ANCHOR_INTERVAL=1h` cho dispute-worker (E2E restart worker để chạy một vòng anchor — mỗi tx anchor đào một block Anvil).
 - **Sửa query asset-service:** chạy lại sqlc (`sqlc.yaml`): `MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W):/src" -w /src sqlc/sqlc:1.27.0 generate`.
 - **Scan:** govulncheck phải mount **cả repo**, vì `go-auth` được `replace` tới `../../packages`.
 - **Sau khi sửa code:** chạy `graphify update .`.
@@ -211,4 +251,5 @@ Các con số trên đều là tham số `[GIẢ ĐỊNH]`, chưa chốt pháp l
   - escrow-service rate limit theo `c.IP()`.
   - Phase 6: đơn AWAITING_PAYMENT của asset bị gỡ (để hết hạn tự nhiên); đơn đang DISPUTED do buyer mở không gắn R7; burn NFT on-chain; buyer đã mua mất quyền tải; access token còn sống ≤ 15' sau suspend; thưởng reporter (D3) → badge M02.
 - **Phải làm trước demo:** seed `policy_versions` hiện là `v0-draft`, cần thay bằng content policy v1 thật (spec §11).
-- **Phase tiếp:** 7 timeline/anchoring → 8 appeal (+ restore: `violation.restored`, hạ tier, gỡ suspend) → 9 hardening.
+- **Phase 8 chưa xử lý:** seller bị suspend do một vụ *khác* đóng trong lúc vụ này còn tính strike, rồi vụ này bị lật → không tự gỡ suspend (admin gỡ tay); không four-eyes cho appeal vượt ngưỡng tiền; usecase coverage 84.6% (< 85% của DoD — bù ở Phase 9).
+- **Phase tiếp:** 9 hardening (DoD §15: load test, dashboard staff, runbook, Helm, coverage ≥ 85%).

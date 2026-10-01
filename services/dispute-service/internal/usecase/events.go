@@ -61,6 +61,7 @@ type caseMessage struct {
 	DecidedVia    string     `json:"decided_via,omitempty"`  // dispute.resolved
 	Reason        string     `json:"reason,omitempty"`       // violation.frozen/unfrozen, dispute.escalated
 	FrozenUntil   *time.Time `json:"frozen_until,omitempty"` // violation.frozen
+	SellerTier    *int       `json:"seller_tier,omitempty"`  // violation.restored: tier after the revoked strikes
 	OccurredAt    time.Time  `json:"occurred_at"`
 }
 

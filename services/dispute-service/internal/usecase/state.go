@@ -23,9 +23,10 @@ var disputeEdges = map[entity.Status][]entity.Status{
 	entity.StatusAnalyzing:        {entity.StatusInReview, entity.StatusAppealWindow /* deterministic rule */},
 	entity.StatusInReview:         {entity.StatusAppealWindow, entity.StatusAwaitingApproval},
 	entity.StatusAwaitingApproval: {entity.StatusAppealWindow, entity.StatusInReview},
-	entity.StatusAppealWindow:     {entity.StatusClosed, entity.StatusAppealed},
-	entity.StatusAppealed:         {entity.StatusInAppealReview},
-	entity.StatusInAppealReview:   {entity.StatusFinal},
+	// WITHDRAWN: a system dispute whose parent violation was overturned (Phase 8).
+	entity.StatusAppealWindow:   {entity.StatusClosed, entity.StatusAppealed, entity.StatusWithdrawn},
+	entity.StatusAppealed:       {entity.StatusInAppealReview},
+	entity.StatusInAppealReview: {entity.StatusFinal},
 }
 
 // violationEdges is the violation report state machine (ADR-006). Freezing

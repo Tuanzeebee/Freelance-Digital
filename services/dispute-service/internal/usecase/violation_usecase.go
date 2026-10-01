@@ -195,6 +195,12 @@ func (u *CaseUsecase) DecideViolation(ctx context.Context, v Viewer, caseNo, out
 		if !isStaff(role) {
 			return ErrForbidden
 		}
+		if c.Status == entity.StatusInAppealReview && c.Kind == entity.KindViolation {
+			if len(badFaith) > 0 {
+				return fmt.Errorf("%w: bad_faith_reports do not apply to an appeal", ErrValidation)
+			}
+			return u.decideAppeal(ctx, tx, v, c, role, outcome, rationale, now)
+		}
 		overrule := c.Status == entity.StatusConfirmed && outcome == outcomeRejectViolation
 		if overrule && role != roleAdmin {
 			return ErrForbidden

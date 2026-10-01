@@ -58,7 +58,14 @@ type Config struct {
 	// the seller ([GIẢ ĐỊNH], spec §7.3 step 4).
 	TierStrikes    int
 	SuspendStrikes int
-	PublicWebURL   string // the web page guests land on from the email link
+
+	// Timeline anchoring (spec §8, ADR-006 Q10): how often dispute-worker
+	// batches case events, when an unconfirmed batch is requested again, and
+	// the explorer the proof links to.
+	AnchorInterval   time.Duration
+	AnchorRetryAfter time.Duration
+	ExplorerURL      string
+	PublicWebURL     string // the web page guests land on from the email link
 
 	// Outbound mail (guest report confirmation). Empty host: noop sender (dev only).
 	SMTPHost string
@@ -92,6 +99,7 @@ func Load() (*Config, error) {
 		SMTPFrom:            getEnv("SMTP_FROM", "no-reply@fdasmart.local"),
 		SMTPUser:            os.Getenv("SMTP_USER"),
 		SMTPPass:            os.Getenv("SMTP_PASS"),
+		ExplorerURL:         getEnv("EXPLORER_URL", "https://testnet.snowtrace.io"),
 	}
 	var err error
 	for _, d := range []struct {
@@ -100,7 +108,8 @@ func Load() (*Config, error) {
 	}{{&cfg.ResponseWindow, "RESPONSE_WINDOW", "72h"}, {&cfg.AnalysisTimeout, "ANALYSIS_TIMEOUT", "30m"},
 		{&cfg.ReviewSLA, "REVIEW_SLA", "48h"}, {&cfg.AppealWindow, "APPEAL_WINDOW", "168h"}, {&cfg.ClaimTTL, "CLAIM_TTL", "2h"},
 		{&cfg.FreezeMax, "FREEZE_MAX", "168h"}, {&cfg.InfoWindow, "INFO_WINDOW", "120h"}, {&cfg.StrikeTTL, "STRIKE_TTL", "8760h"},
-		{&cfg.ReportVerifyTTL, "REPORT_VERIFY_TTL", "24h"}} {
+		{&cfg.ReportVerifyTTL, "REPORT_VERIFY_TTL", "24h"}, {&cfg.AnchorInterval, "ANCHOR_INTERVAL", "10m"},
+		{&cfg.AnchorRetryAfter, "ANCHOR_RETRY_AFTER", "15m"}} {
 		if *d.dst, err = duration(d.key, d.fallback); err != nil {
 			return nil, err
 		}

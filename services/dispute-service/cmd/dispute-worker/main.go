@@ -44,6 +44,9 @@ func main() {
 	// Deadlines: response → analysis → review, info requests, appeal window →
 	// CLOSED (money), and violation freezes that ran out (unfreeze + escalate).
 	go every(ctx, 10*time.Second, "deadlines", cases.AdvanceDue)
+	// Case events → Merkle root → anchor.requested (spec §8); every job also
+	// runs once at start.
+	go every(ctx, cfg.AnchorInterval, "anchor", usecase.NewAnchorUsecase(store, cfg.AnchorRetryAfter, cfg.ExplorerURL).Run)
 
 	log.Println("dispute-worker started")
 	queue.RunOutboxRelay(ctx, store, rabbit, time.Second)
