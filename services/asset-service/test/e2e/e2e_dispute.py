@@ -13,6 +13,11 @@ Phase 4 (dispute-2): real sealed original → dispute.analysis_requested → ass
 re-check (decrypt, zip, canonical hash, ClamAV) → intact: IN_REVIEW with the rules'
 "insufficient"; AI 0.99 favor_seller never moves the case, the human's disagreement is
 measured; original tampered in MinIO → R1 decides for the buyer → window → refund.
+Phase 5 (dispute-4, 5, 7): violation reports on a real listed asset — a guest's report
+waits for the Mailhog link, merges into the case; a third independent reporter freezes
+it (asset-service pauses the sale, escrow stops selling, the seller cannot relist);
+bad-faith rejection strikes the guest and relists; KYC'd rights holder + AI similarity
+freezes, and an unhandled freeze lifts itself after FREEZE_MAX and escalates.
 Stdlib only. The offer is seeded straight into escrow's projection (the asset
 pipeline is covered by e2e_p3..p7). Run from this directory (see README.md)."""
 import base64, hashlib, hmac, io, json, subprocess, time, urllib.error, urllib.request, uuid, zipfile
@@ -386,6 +391,146 @@ check("admin metrics: AI agreement measured, rule decisions counted", st == 200 
 st, _ = staff("GET", "/staff/metrics", None, mod)
 check("moderators get no metrics (403)", st == 403)
 
+# ---------------- Phase 5: violation reports (dispute-4, 5, 7) ----------------
+MAILHOG = "http://localhost:28025/api/v2/messages"
+GATEWAY = "http://localhost:28080/api/v1"
+STATEMENT = "This UI kit copies my published Figma library screen by screen."
+
+
+def rnd_ip():
+    return "10.%d.%d.%d" % tuple(uuid.uuid4().bytes[:3])
+
+
+def report(asset_id, account=None, email=None, rights=False, ip=None, base=DISPUTE):
+    body = {"claim_type": "copyright", "is_rights_holder": rights, "original_url": "https://example.com/original",
+            "statement": STATEMENT, "good_faith_ack": True}
+    if email:
+        body["email"] = email
+    h = headers(account) if account else {"Content-Type": "application/json"}
+    h["X-Forwarded-For"] = ip or rnd_ip()  # the gateway stamps this; direct calls set it
+    st, b, _ = req("POST", f"{base}/assets/{asset_id}/reports", body, h)
+    try:
+        return st, json.loads(b)
+    except ValueError:
+        return st, {}
+
+
+def mail_token(email):
+    def find():
+        st, b, _ = req("GET", MAILHOG + "?limit=100")
+        for m in (json.loads(b).get("items", []) if st == 200 else []):
+            if email in " ".join(m["Raw"]["To"]):
+                body = m["Content"]["Body"]
+                return body[body.find("token=") + 6:].split()[0]
+    return until(find, 20)
+
+
+def sale(aid):
+    return psql(f"SELECT sale_status FROM assets WHERE id='{aid}'")
+
+
+def on_offer(aid):
+    return psql(f"SELECT listed FROM escrow.offers WHERE asset_id='{aid}'")
+
+
+def listed_asset():
+    """A real sealed asset put on sale through asset-service (on-chain registration stubbed)."""
+    owner = str(uuid.uuid4())
+    aid = sealed_asset(owner)
+    psql(f"UPDATE assets SET status='REGISTERED', price_vnd=250000, price_avax_wei=1000000000000000 WHERE id='{aid}'")
+    req("POST", f"{ASSETS}/{aid}/list", None, headers(owner, "FREELANCER", SELLER_WALLET))
+    until(lambda: psql(f"SELECT count(*) FROM dispute.assets WHERE asset_id='{aid}'") == "1", 30)
+    return aid, owner
+
+
+def vio(no, col):
+    return psql(f"SELECT {col} FROM dispute.cases WHERE case_no='{no}'")
+
+
+a8, owner8 = listed_asset()
+check("setup: listed asset projected into dispute-service and escrow",
+      psql(f"SELECT count(*) FROM dispute.assets WHERE asset_id='{a8}'") == "1" and until(lambda: on_offer(a8) == "t", 30) is True)
+guest_mail = f"guest-{uuid.uuid4().hex[:8]}@example.com"
+st, b = report(a8, email=guest_mail)
+check("spec 15: a guest's report waits for email confirmation (202)",
+      st == 202 and b.get("data", {}).get("status") == "awaiting_email_confirmation", b)
+check("spec 15: ... and reaches no case yet", psql(f"SELECT count(*) FROM dispute.cases WHERE asset_id='{a8}'") == "0")
+r1 = str(uuid.uuid4())
+st, b = report(a8, r1)
+no8 = b.get("data", {}).get("case_no", "")
+check("a signed-in report opens a violation case (201)", st == 201 and no8.startswith("VIO-"), b)
+check("asset-worker re-checks the sealed original -> IN_REVIEW", until(lambda: case_status(r1, no8) == "IN_REVIEW", 50) is True,
+      case_status(r1, no8))
+token = mail_token(guest_mail)
+st, b, _ = req("POST", f"{DISPUTE}/reports/verify-email", {"token": token}, {"Content-Type": "application/json"})
+check("spec 16: the Mailhog link confirms the guest report into the same case",
+      st == 200 and json.loads(b)["data"]["case_no"] == no8, b[:200])
+st, _, _ = req("POST", f"{DISPUTE}/reports/verify-email", {"token": token}, {"Content-Type": "application/json"})
+check("the link works once (404 after)", st == 404)
+check("spec 16: one case, two reports", psql(f"SELECT count(*) FROM dispute.cases WHERE asset_id='{a8}'") == "1" and
+      psql(f"SELECT count(*) FROM dispute.violation_reports r JOIN dispute.cases c ON c.id = r.case_id WHERE c.case_no='{no8}'") == "2")
+check("spec 17: two independent reports leave the asset on sale", vio(no8, "frozen_until IS NULL") == "t" and sale(a8) == "LISTED")
+report(a8, str(uuid.uuid4()))
+check("spec 18: a third independent reporter freezes it -> asset-service pauses the sale",
+      until(lambda: sale(a8) == "PAUSED", 30) is True, sale(a8))
+check("... escrow stops selling it", until(lambda: on_offer(a8) == "f", 30) is True, on_offer(a8))
+check("... the public page is gone", req("GET", f"{ASSETS}/{a8}")[0] == 404)
+st, b, _ = req("POST", f"{ASSETS}/{a8}/list", None, headers(owner8, "FREELANCER", SELLER_WALLET))
+check("... the seller cannot relist (409 ASSET_FROZEN)", st == 409 and b"ASSET_FROZEN" in b, b[:200])
+mod5 = str(uuid.uuid4())
+staff("POST", f"/staff/cases/{no8}/claim", None, mod5)
+reps = staff("GET", f"/cases/{no8}", None, mod5)[1].get("data", {}).get("reports", [])
+guest_ids = [x["id"] for x in reps if x.get("guest")]
+st, b = staff("POST", f"/staff/cases/{no8}/decide", {"outcome": "reject_violation", "rationale": RATIONALE,
+                                                      "bad_faith_reports": guest_ids}, mod5)
+check("spec 20: moderator rejects, guest report marked bad faith", st == 200 and b["data"]["status"] == "REJECTED"
+      and len(guest_ids) == 1, b)
+check("spec 20: the guest is struck by email hash, not by any account", psql(f"""SELECT count(*) FROM dispute.strikes s
+      JOIN dispute.cases c ON c.id = s.case_id WHERE c.case_no='{no8}' AND s.account_id IS NULL AND s.email_hash IS NOT NULL""") == "1")
+check("spec 20: the freeze lifts -> back on sale, escrow sells again",
+      until(lambda: sale(a8) == "LISTED" and on_offer(a8) == "t", 30) is True, (sale(a8), on_offer(a8)))
+st, b = report(a8, owner8)
+check("sellers cannot report their own asset (403)", st == 403, b)
+
+a9, _ = listed_asset()
+holder = str(uuid.uuid4())
+publish("fdasmart.events", "profile.kyc_reviewed", {"account_id": holder, "kyc_status": "approved",
+                                                    "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+until(lambda: psql(f"SELECT verified FROM dispute.kyc_accounts WHERE account_id='{holder}'") == "t", 20)
+st, b = report(a9, holder, rights=True)
+no9 = b.get("data", {}).get("case_no", "")
+publish("fdasmart.events", "ai.violation_checked", {"event_id": str(uuid.uuid4()), "case_id": vio(no9, "id"),
+        "model_version": "sim-0", "similarity": 0.97, "matches": [{"path": "screens/login.fig", "score": 0.97}]})
+check("spec 18: KYC'd rights holder + AI similarity 0.97 -> frozen", until(lambda: sale(a9) == "PAUSED", 30) is True
+      and vio(no9, "freeze_reason") == "rights_holder_match", (sale(a9), vio(no9, "freeze_reason")))
+check("... the AI score decided nothing", psql(f"""SELECT count(*) FROM dispute.decisions d JOIN dispute.cases c
+      ON c.id = d.case_id WHERE c.case_no='{no9}'""") == "0")
+check("spec 19: an unhandled freeze lifts itself after FREEZE_MAX (45s) and escalates",
+      until(lambda: vio(no9, "escalated_at IS NOT NULL AND frozen_until IS NULL") == "t", 80) is True)
+check("... the asset is back on sale", until(lambda: sale(a9) == "LISTED" and on_offer(a9) == "t", 30) is True)
+
+a10 = str(uuid.uuid4())  # projection only: the freeze decision is dispute-service's
+publish("fdasmart.events", "asset.listed", {"event_id": str(uuid.uuid4()), "asset_id": a10, "seller_id": str(uuid.uuid4())})
+until(lambda: psql(f"SELECT count(*) FROM dispute.assets WHERE asset_id='{a10}'") == "1", 20)
+st, b = report(a10, str(uuid.uuid4()))
+no10 = b.get("data", {}).get("case_no", "")
+publish("fdasmart.events", "ai.violation_checked", {"event_id": str(uuid.uuid4()), "case_id": vio(no10, "id"),
+        "model_version": "sim-0", "similarity": 0.99})
+until(lambda: psql(f"""SELECT count(*) FROM dispute.analyses a JOIN dispute.cases c ON c.id = a.case_id
+      WHERE c.case_no='{no10}' AND a.source='ai'""") == "1", 20)
+check("spec 17: similarity 0.99 without a KYC'd rights holder does not freeze", vio(no10, "frozen_at IS NULL") == "t")
+st, b = report(a10)
+check("a guest must give an email (400)", st == 400, b)
+st, b = report(str(uuid.uuid4()), str(uuid.uuid4()))
+check("unknown asset (404)", st == 404, b)
+ip = rnd_ip()
+codes = [report(a10, str(uuid.uuid4()), ip=ip)[0] for _ in range(4)]
+check("3 reports per client IP per day, the 4th is 429", codes == [201, 201, 201, 429], codes)
+st, b, _ = req("POST", f"{GATEWAY}/assets/{a10}/reports", {"claim_type": "copyright", "is_rights_holder": False,
+               "statement": STATEMENT, "good_faith_ack": True, "email": f"gw-{uuid.uuid4().hex[:6]}@example.com"},
+               {"Content-Type": "application/json"})
+check("gateway routes a guest report to dispute-service", st == 202 or b"too many reports today" in b, b[:200])
+
 # ---------------- plumbing ----------------
 check("dispute outbox fully relayed", until(lambda: psql("SELECT count(*) FROM dispute.outbox WHERE published_at IS NULL") == "0", 20) is True)
 st, b, _ = req("GET", "http://localhost:25673/api/queues/%2F/dispute-service.dlq", None,
@@ -399,8 +544,8 @@ check("nothing dead-lettered in escrow-service", st == 404 or json.loads(b).get(
 st, b, _ = req("POST", f"{MQ}/queues/%2F/asset-service.dlq/get", {"count": 1000, "ackmode": "ack_requeue_true",
                "encoding": "auto", "truncate": 10}, MQ_AUTH)
 dead = [m for m in (json.loads(b) if st == 200 else []) if m["properties"].get("headers", {})
-        .get("x-original-routing-key") == TOPIC_ANALYSIS_REQUESTED]
-check("no integrity re-check dead-lettered in asset-service", st in (200, 404) and not dead, dead[:1])
+        .get("x-original-routing-key") in (TOPIC_ANALYSIS_REQUESTED, "violation.frozen", "violation.unfrozen")]
+check("no integrity re-check or freeze dead-lettered in asset-service", st in (200, 404) and not dead, dead[:1])
 
 passed = sum(1 for _, ok in results if ok)
 print(f"\n{passed}/{len(results)} passed")

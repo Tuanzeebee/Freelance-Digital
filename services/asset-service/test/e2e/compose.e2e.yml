@@ -8,7 +8,7 @@ services:
   redis:
     ports: !override ["26379:6379"]
   mailhog:
-    ports: !reset []
+    ports: !override ["28025:8025"] # e2e_dispute reads guest report links from the API
   minio:
     ports: !override ["29000:9000"]
   meilisearch:
@@ -60,5 +60,6 @@ services:
       # short appeal window so the E2E sees APPEAL_WINDOW -> CLOSED -> money
       ANALYSIS_TIMEOUT: 60s # the asset-worker re-check, not the timeout, must move cases
       APPEAL_WINDOW: 20s
+      FREEZE_MAX: 45s # Phase 5: an unhandled freeze lifts itself and escalates
   dispute-worker:
     environment: *dispute-e2e
