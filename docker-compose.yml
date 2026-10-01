@@ -277,12 +277,19 @@ services:
       # Evidence is scanned before it is stored; without clamav (profile worker) uploads stay pending (503).
       CLAMD_ADDR: clamav:3310
       DISPUTE_DATA_KEY: ${DISPUTE_DATA_KEY:-}
+      # Guests confirm violation reports by email (read them in Mailhog, :8025).
+      SMTP_HOST: mailhog
+      SMTP_PORT: "1025"
+      SMTP_FROM: no-reply@fdasmart.local
+      PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-http://localhost:3000}
     depends_on:
       postgres:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
       redis:
+        condition: service_started
+      mailhog:
         condition: service_started
       minio-init:
         condition: service_completed_successfully
