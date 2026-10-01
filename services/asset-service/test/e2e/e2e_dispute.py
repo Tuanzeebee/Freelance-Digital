@@ -18,6 +18,12 @@ waits for the Mailhog link, merges into the case; a third independent reporter f
 it (asset-service pauses the sale, escrow stops selling, the seller cannot relist);
 bad-faith rejection strikes the guest and relists; KYC'd rights holder + AI similarity
 freezes, and an unhandled freeze lifts itself after FREEZE_MAX and escalates.
+Phase 6 (dispute-6): a confirmed malware report → admin proposes enforcement, a second
+admin approves (four-eyes) → violation.enforced: asset-service removes the asset (hash
+kept), escrow disputes the order still in its window (R7 system dispute → window →
+refund) and pins the completed order's held holdback; the seller is struck and their
+holdback raised; a redelivered event changes nothing. Only when the violation's appeal
+window ends (violation.closed) is the holdback clawed back and the seller suspended.
 Stdlib only. The offer is seeded straight into escrow's projection (the asset
 pipeline is covered by e2e_p3..p7). Run from this directory (see README.md)."""
 import base64, hashlib, hmac, io, json, subprocess, time, urllib.error, urllib.request, uuid, zipfile
@@ -401,8 +407,8 @@ def rnd_ip():
     return "10.%d.%d.%d" % tuple(uuid.uuid4().bytes[:3])
 
 
-def report(asset_id, account=None, email=None, rights=False, ip=None, base=DISPUTE):
-    body = {"claim_type": "copyright", "is_rights_holder": rights, "original_url": "https://example.com/original",
+def report(asset_id, account=None, email=None, rights=False, ip=None, base=DISPUTE, claim="copyright"):
+    body = {"claim_type": claim, "is_rights_holder": rights, "original_url": "https://example.com/original",
             "statement": STATEMENT, "good_faith_ack": True}
     if email:
         body["email"] = email
@@ -531,6 +537,71 @@ st, b, _ = req("POST", f"{GATEWAY}/assets/{a10}/reports", {"claim_type": "copyri
                {"Content-Type": "application/json"})
 check("gateway routes a guest report to dispute-service", st == 202 or b"too many reports today" in b, b[:200])
 
+# ---------------- Phase 6: enforcement (dispute-6) ----------------
+a11, owner11 = listed_asset()
+until(lambda: on_offer(a11) == "t", 30)
+psql(f"""INSERT INTO accounts (id, email, status) VALUES ('{owner11}', 'seller-{owner11[:8]}@example.com', 'active')""")
+bw, ow = paid_order(a11)  # still in its claim window
+bc, oc = paid_order(a11)
+st, _ = call(ESCROW, "POST", f"/orders/{oc}/confirm", None, bc)
+check("setup: one order in its window, one completed with its holdback held", order_status(bw, ow) == "CLAIM_WINDOW"
+      and st == 200 and psql(f"SELECT status FROM escrow.holdbacks WHERE order_id='{oc}'") == "HELD")
+st, b = report(a11, str(uuid.uuid4()), claim="malware")
+no11 = b.get("data", {}).get("case_no", "")
+until(lambda: vio(no11, "status") == "IN_REVIEW", 50)
+staff("POST", f"/staff/cases/{no11}/claim", None, mod)
+st, b = staff("POST", f"/staff/cases/{no11}/decide", {"outcome": "confirm_violation", "rationale": RATIONALE}, mod)
+check("moderator confirms the malware report -> CONFIRMED, nothing enforced yet", st == 200 and b["data"]["status"] == "CONFIRMED"
+      and sale(a11) == "LISTED", b)
+st, b = staff("POST", f"/staff/cases/{no11}/enforce", {"rationale": RATIONALE}, mod)
+check("a moderator cannot propose enforcement (403)", st == 403, b)
+st, b = staff("POST", f"/staff/cases/{no11}/enforce", {"rationale": RATIONALE}, admin1, "ADMIN")
+check("admin proposes enforcement, still CONFIRMED", st == 200 and b["data"]["status"] == "CONFIRMED", b)
+st, b = staff("POST", f"/staff/cases/{no11}/approve", {"decision": "approve"}, admin1, "ADMIN")
+check("D9: the proposer cannot approve (403)", st == 403, b)
+st, b = staff("POST", f"/staff/cases/{no11}/approve", {"decision": "approve"}, admin2, "ADMIN")
+check("second admin approves -> enforced, appeal window open", st == 200 and b["data"]["status"] == "APPEAL_WINDOW", b)
+check("spec 21: asset-service removed the asset (soft delete, hash kept against re-upload)",
+      until(lambda: psql(f"SELECT deleted_at IS NOT NULL AND content_hash IS NOT NULL FROM assets WHERE id='{a11}'") == "t", 30) is True
+      and req("GET", f"{ASSETS}/{a11}")[0] == 404)
+check("... escrow stops selling it", until(lambda: on_offer(a11) == "f", 30) is True, on_offer(a11))
+check("D6: the completed order's held holdback is only pinned during the appeal window",
+      until(lambda: psql(f"SELECT action FROM escrow.violation_actions WHERE order_id='{oc}'") == "clawback_pending", 30) is True
+      and psql(f"SELECT status FROM escrow.holdbacks WHERE order_id='{oc}'") == "HELD"
+      and psql(f"SELECT count(*) FROM escrow.refunds WHERE order_id='{oc}'") == "0")
+check("D6: the seller is not suspended before the appeal window ends",
+      psql(f"SELECT status FROM accounts WHERE id='{owner11}'") == "active")
+vid = vio(no11, "id")
+sys_case = lambda: psql(f"SELECT case_no FROM dispute.cases WHERE parent_case_id='{vid}' AND kind='system_dispute'")
+check("spec 21: the order in its window -> DISPUTED -> system dispute decided by R7 for the buyer",
+      until(lambda: sys_case() != "", 30) is True and psql(f"""SELECT d.rule_id || '|' || d.outcome FROM dispute.decisions d
+      JOIN dispute.cases c ON c.id = d.case_id WHERE c.case_no='{sys_case()}'""") == "R7_ASSET_REMOVED_FOR_VIOLATION@v1|favor_buyer",
+      sys_case())
+check("... the buyer is refunded after the window", until(lambda: order_status(bw, ow) == "REFUND_PENDING", 60) is True,
+      order_status(bw, ow))
+check("spec 21: the seller is struck", psql(f"""SELECT count(*) FROM dispute.strikes WHERE account_id='{owner11}'
+      AND subject='seller_violation'""") == "1")
+check("seller.risk_tier_raised -> escrow keeps a bigger holdback", until(lambda: psql(
+      f"SELECT tier FROM escrow.seller_risk WHERE seller_id='{owner11}'") == "1", 30) is True)
+bn, on = paid_order(offer(PRICE_VND, None, owner11))
+check("... on the seller's next sale (30%)", psql(f"SELECT holdback_amount FROM escrow.orders WHERE id='{on}'")
+      == str(PRICE_VND * 92 // 100 * 30 // 100), psql(f"SELECT holdback_amount FROM escrow.orders WHERE id='{on}'"))
+enforced = psql(f"SELECT payload FROM dispute.outbox WHERE routing_key='violation.enforced' AND payload->>'case_no'='{no11}'")
+publish("fdasmart.events", "violation.enforced", json.loads(enforced))
+time.sleep(4)
+check("spec 22: a redelivered violation.enforced changes nothing", psql(f"""SELECT count(*) FROM dispute.cases
+      WHERE parent_case_id='{vid}'""") == "1" and psql(f"SELECT count(*) FROM escrow.violation_actions WHERE case_id='{vid}'") == "2"
+      and psql(f"SELECT count(*) FROM dispute.strikes WHERE account_id='{owner11}'") == "1")
+check("the violation case closes after its window, with no dispute.resolved of its own",
+      until(lambda: vio(no11, "status") == "CLOSED", 60) is True and psql(
+          f"SELECT count(*) FROM dispute.outbox WHERE routing_key='dispute.resolved' AND payload->>'case_no'='{no11}'") == "0")
+check("spec 21: violation.closed -> the pinned holdback is clawed back (whole payment)",
+      until(lambda: psql(f"SELECT count(*) FROM escrow.refunds WHERE order_id='{oc}' AND reason='clawback' AND amount={PRICE_VND}") == "1", 30) is True
+      and psql(f"SELECT status FROM escrow.holdbacks WHERE order_id='{oc}'") == "CLAWED_BACK"
+      and psql(f"SELECT action FROM escrow.violation_actions WHERE order_id='{oc}'") == "clawed_back")
+check("spec 23: strikes at the threshold -> user-service suspends the seller once the window ended",
+      until(lambda: psql(f"SELECT status FROM accounts WHERE id='{owner11}'") == "suspended", 30) is True)
+
 # ---------------- plumbing ----------------
 check("dispute outbox fully relayed", until(lambda: psql("SELECT count(*) FROM dispute.outbox WHERE published_at IS NULL") == "0", 20) is True)
 st, b, _ = req("GET", "http://localhost:25673/api/queues/%2F/dispute-service.dlq", None,
@@ -544,7 +615,7 @@ check("nothing dead-lettered in escrow-service", st == 404 or json.loads(b).get(
 st, b, _ = req("POST", f"{MQ}/queues/%2F/asset-service.dlq/get", {"count": 1000, "ackmode": "ack_requeue_true",
                "encoding": "auto", "truncate": 10}, MQ_AUTH)
 dead = [m for m in (json.loads(b) if st == 200 else []) if m["properties"].get("headers", {})
-        .get("x-original-routing-key") in (TOPIC_ANALYSIS_REQUESTED, "violation.frozen", "violation.unfrozen")]
+        .get("x-original-routing-key") in (TOPIC_ANALYSIS_REQUESTED, "violation.frozen", "violation.unfrozen", "violation.enforced", "violation.closed")]
 check("no integrity re-check or freeze dead-lettered in asset-service", st in (200, 404) and not dead, dead[:1])
 
 passed = sum(1 for _, ok in results if ok)

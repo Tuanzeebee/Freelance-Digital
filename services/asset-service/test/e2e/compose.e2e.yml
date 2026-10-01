@@ -61,5 +61,6 @@ services:
       ANALYSIS_TIMEOUT: 60s # the asset-worker re-check, not the timeout, must move cases
       APPEAL_WINDOW: 20s
       FREEZE_MAX: 45s # Phase 5: an unhandled freeze lifts itself and escalates
+      SELLER_SUSPEND_STRIKES: "3" # Phase 6: one malware enforcement (3) both raises the tier and suspends
   dispute-worker:
     environment: *dispute-e2e
