@@ -182,6 +182,13 @@ func TestRegister_RoutesCasePathsToDisputeService(t *testing.T) {
 		{"POST", "/api/v1/staff/cases/DSP-2026-000001/decide", true, 200, "dispute"},
 		{"GET", "/api/v1/evidence-links/abc.def", false, 200, "dispute"},
 		{"POST", "/api/v1/evidence-links/abc.def", false, 401, ""},
+		// violation reports: guests too; the rest of /assets/* stays on asset-service
+		{"POST", "/api/v1/assets/7c0a/reports", false, 200, "dispute"},
+		{"POST", "/api/v1/assets/7c0a/reports", true, 200, "dispute"},
+		{"POST", "/api/v1/reports/verify-email", false, 200, "dispute"},
+		{"POST", "/api/v1/assets/7c0a/list", false, 401, ""},
+		{"POST", "/api/v1/assets/7c0a/list", true, 200, "user"},
+		{"GET", "/api/v1/assets/7c0a/reports", false, 200, "user"},
 		{"GET", "/api/v1/me", true, 200, "user"},
 	} {
 		req := httptest.NewRequest(tc.method, tc.path, nil)

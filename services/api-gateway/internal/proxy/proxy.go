@@ -34,6 +34,8 @@ type Config struct {
 //   - GET /orders/:id/proof            escrow-service, public (hashes only)
 //   - /cases*, /me/cases, /staff/*     dispute-service, require access token
 //   - GET /evidence-links/:token       dispute-service, public (signed 60s token)
+//   - POST /assets/:id/reports         dispute-service, optional (guests report)
+//   - POST /reports/verify-email       dispute-service, public (one-time email token)
 //   - /profiles/me*, /reviews, rest    require access token
 func Register(app *fiber.App, cfg Config) {
 	if cfg.UserServiceURL == "" {
@@ -74,6 +76,11 @@ func Register(app *fiber.App, cfg Config) {
 	api.Get("/profiles/:username", cfg.OptionalAuth, user)
 	api.Get("/profiles/:username/portfolio", cfg.OptionalAuth, user)
 	api.Get("/profiles/:username/reviews", cfg.OptionalAuth, user)
+
+	// -- dispute-service violation reports (Module 06 Phase 5): guests may
+	// report (they confirm by email). Before the /assets/* block below.
+	api.Post("/assets/:id/reports", cfg.OptionalAuth, dispute)
+	api.Post("/reports/verify-email", dispute)
 
 	// -- asset-service (Module 03). Reads are guest-friendly; asset-service
 	// itself enforces ownership. Writes always need a token. Download tokens
