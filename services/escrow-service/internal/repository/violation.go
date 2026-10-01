@@ -88,6 +88,28 @@ func (t *Tx) RefundableLeft(ctx context.Context, paymentID uuid.UUID) (*big.Int,
 	return bigOf(s)
 }
 
+// ReleasePinned ends a case's pinned clawbacks without moving money (the
+// violation was overturned on appeal).
+func (t *Tx) ReleasePinned(ctx context.Context, caseID uuid.UUID) (int, error) {
+	tag, err := t.tx.Exec(ctx, `UPDATE escrow.violation_actions SET action = 'clawback_skipped'
+		WHERE case_id = $1 AND action = 'clawback_pending'`, caseID)
+	if err != nil {
+		return 0, fmt.Errorf("Tx.ReleasePinned: %w", err)
+	}
+	return int(tag.RowsAffected()), nil
+}
+
+// SetSellerRisk records a seller's tier as dispute-service recomputed it
+// after an appeal (it may go down).
+func (t *Tx) SetSellerRisk(ctx context.Context, sellerID uuid.UUID, tier int, caseID uuid.UUID) error {
+	if _, err := t.tx.Exec(ctx, `INSERT INTO escrow.seller_risk (seller_id, tier, case_id) VALUES ($1,$2,$3)
+		ON CONFLICT (seller_id) DO UPDATE SET tier = excluded.tier, case_id = excluded.case_id, updated_at = now()`,
+		sellerID, tier, caseID); err != nil {
+		return fmt.Errorf("Tx.SetSellerRisk: %w", err)
+	}
+	return nil
+}
+
 // RaiseSellerRisk records a seller's tier; it never lowers one.
 func (s *Store) RaiseSellerRisk(ctx context.Context, sellerID uuid.UUID, tier int, caseID *uuid.UUID) error {
 	if _, err := s.pool.Exec(ctx, `INSERT INTO escrow.seller_risk (seller_id, tier, case_id) VALUES ($1,$2,$3)

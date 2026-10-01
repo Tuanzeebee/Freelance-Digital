@@ -214,3 +214,55 @@ func TestSellerRisk_RaisesHoldbackOnNewOrders(t *testing.T) {
 		t.Fatalf("tier %d", tier)
 	}
 }
+
+// Phase 8: overturned on appeal → pinned holdbacks are released untouched
+// (the release job pays them again) and the seller's tier is reset.
+func TestViolationRestored_ReleasesPinsAndResetsTier(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	s := NewSettleUsecase(e.store, 100)
+	p := NewPayoutUsecase(e.store, make([]byte, 32))
+	offer := e.listed()
+	o := e.paidOn(offer.AssetID)
+	if _, err := s.Confirm(ctx, Viewer{AccountID: o.BuyerID}, o.ID); err != nil {
+		t.Fatal(err)
+	}
+	caseID := uuid.New()
+	if err := s.ApplyViolationEnforced(ctx, enforcedPayload(caseID, offer.AssetID, offer.SellerID, "malware")); err != nil {
+		t.Fatal(err)
+	}
+	risk, _ := json.Marshal(map[string]any{"seller_id": offer.SellerID, "tier": 1, "case_id": caseID})
+	if err := e.orders.ApplySellerRisk(ctx, risk); err != nil {
+		t.Fatal(err)
+	}
+	restored := func(tier any) []byte {
+		b, _ := json.Marshal(map[string]any{"event_id": uuid.NewString(), "case_id": caseID, "case_no": "VR-TEST",
+			"seller_id": offer.SellerID, "seller_tier": tier})
+		return b
+	}
+	for range 2 {
+		if err := s.ApplyViolationRestored(ctx, restored(0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if e.count(`SELECT count(*) FROM escrow.violation_actions WHERE case_id = $1 AND action = 'clawback_skipped'`, caseID) != 1 {
+		t.Fatal("the pin is released")
+	}
+	if tier, _ := e.store.SellerRiskTier(ctx, offer.SellerID); tier != 0 {
+		t.Fatalf("tier reset to 0, got %d", tier)
+	}
+	closed, _ := json.Marshal(map[string]any{"case_id": caseID, "case_no": "VR-TEST"})
+	if err := s.ApplyViolationClosed(ctx, closed); err != nil || e.count(`SELECT count(*) FROM escrow.refunds WHERE order_id = $1`, o.ID) != 0 {
+		t.Fatalf("nothing to claw back after a restore: %v", err)
+	}
+	p.now = later(31 * 24 * time.Hour)
+	e.releaseAll(p)
+	if e.count(`SELECT count(*) FROM escrow.holdbacks WHERE order_id = $1 AND status = 'RELEASED'`, o.ID) != 1 {
+		t.Fatal("the released pin lets the holdback be paid out")
+	}
+	for _, bad := range [][]byte{[]byte("{"), restored(nil), restored(-1)} {
+		if err := s.ApplyViolationRestored(ctx, bad); !errors.Is(err, queue.ErrPermanent) {
+			t.Fatalf("%s: %v", bad, err)
+		}
+	}
+}

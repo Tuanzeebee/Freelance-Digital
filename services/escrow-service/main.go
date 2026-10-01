@@ -80,6 +80,7 @@ func main() {
 		// Enforcement (ADR-006 Phase 6): the removed asset's orders, the seller's holdback.
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationEnforced, Handle: settle.ApplyViolationEnforced},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationClosed, Handle: settle.ApplyViolationClosed},
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationRestored, Handle: settle.ApplyViolationRestored},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicSellerRiskRaised, Handle: orders.ApplySellerRisk},
 	})
 

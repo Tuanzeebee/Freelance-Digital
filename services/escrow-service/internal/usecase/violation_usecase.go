@@ -19,6 +19,7 @@ import (
 const (
 	TopicViolationEnforced = "violation.enforced"
 	TopicViolationClosed   = "violation.closed"
+	TopicViolationRestored = "violation.restored"
 	TopicSellerRiskRaised  = "seller.risk_tier_raised"
 )
 
@@ -178,6 +179,41 @@ func violationClawback(ctx context.Context, tx *repository.Tx, o *entity.Order) 
 		return "", err
 	}
 	return "clawed_back", nil
+}
+
+// violationRestored is dispute-service's violation.restored: the violation
+// was overturned on appeal (ADR-006 Phase 8).
+type violationRestored struct {
+	CaseID     string `json:"case_id"`
+	CaseNo     string `json:"case_no"`
+	SellerID   string `json:"seller_id"`
+	SellerTier *int   `json:"seller_tier"`
+}
+
+// ApplyViolationRestored releases the holdbacks the case pinned (nothing is
+// clawed back) and sets the seller's tier to what their remaining strikes
+// warrant. Idempotent: pinned rows are released once, the tier is a value.
+func (u *SettleUsecase) ApplyViolationRestored(ctx context.Context, payload []byte) error {
+	const op = "SettleUsecase.ApplyViolationRestored"
+	var e violationRestored
+	if err := json.Unmarshal(payload, &e); err != nil {
+		return fmt.Errorf("%s: %w: bad payload", op, queue.ErrPermanent)
+	}
+	caseID, err1 := uuid.Parse(e.CaseID)
+	sellerID, err2 := uuid.Parse(e.SellerID)
+	if err1 != nil || err2 != nil || e.SellerTier == nil || *e.SellerTier < 0 || *e.SellerTier > 10 {
+		return fmt.Errorf("%s: %w: bad case, seller or tier", op, queue.ErrPermanent)
+	}
+	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
+		if _, err := tx.ReleasePinned(ctx, caseID); err != nil {
+			return err
+		}
+		return tx.SetSellerRisk(ctx, sellerID, *e.SellerTier, caseID)
+	})
+	if err != nil {
+		return fmt.Errorf("%s: case %s: %w", op, e.CaseNo, err)
+	}
+	return nil
 }
 
 // sellerRiskRaised is dispute-service's seller.risk_tier_raised.
