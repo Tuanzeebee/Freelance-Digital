@@ -24,9 +24,18 @@ kept), escrow disputes the order still in its window (R7 system dispute → wind
 refund) and pins the completed order's held holdback; the seller is struck and their
 holdback raised; a redelivered event changes nothing. Only when the violation's appeal
 window ends (violation.closed) is the holdback clawed back and the seller suspended.
+Phase 7 (dispute-8): a dispute-worker round batches case events into a Merkle root,
+blockchain-service writes it on Anvil, the public proof (no sign-in, no account ids)
+verifies with scripts/verify_proof.py against the chain; a case_event edited in the DB
+makes that independent check fail (spec test 26). Needs anvil + blockchain-service.
+Phase 8 (dispute-9): the losing seller appeals with new evidence (none -> 400, twice -> 409),
+the window passes with escrow still DISPUTED, a moderator cannot take it, a fresh admin
+overturns -> FINAL -> escrow completes; an enforced violation appealed and overturned ->
+asset back (paused, relistable), strike revoked, tier reset, its R7 order back in the
+claim window, nothing clawed back.
 Stdlib only. The offer is seeded straight into escrow's projection (the asset
 pipeline is covered by e2e_p3..p7). Run from this directory (see README.md)."""
-import base64, hashlib, hmac, io, json, subprocess, time, urllib.error, urllib.request, uuid, zipfile
+import base64, hashlib, hmac, io, json, os, subprocess, sys, tempfile, time, urllib.error, urllib.request, uuid, zipfile
 
 ESCROW = "http://localhost:28086/api/v1"
 DISPUTE = "http://localhost:28087/api/v1"
@@ -602,6 +611,129 @@ check("spec 21: violation.closed -> the pinned holdback is clawed back (whole pa
 check("spec 23: strikes at the threshold -> user-service suspends the seller once the window ended",
       until(lambda: psql(f"SELECT status FROM accounts WHERE id='{owner11}'") == "suspended", 30) is True)
 
+# ---------------- Phase 7: timeline + anchoring (dispute-8) ----------------
+VERIFY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "dispute-service", "scripts", "verify_proof.py")
+ANVIL_RPC = "http://localhost:8545"
+ANCHOR_ADDR = "0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f"  # Anvil dev account #8 (compose.e2e ANCHOR_PRIVATE_KEY)
+
+
+def proof(no):
+    st, b, _ = req("GET", f"{GATEWAY}/cases/{no}/proof")
+    return st, (json.loads(b).get("data", {}) if st == 200 else {})
+
+
+def anchored(no):
+    evs = proof(no)[1].get("events", [])
+    return bool(evs) and all((e.get("anchor") or {}).get("status") == "ANCHORED" for e in evs)
+
+
+def verify(arg_list):
+    r = subprocess.run([sys.executable, VERIFY, "--rpc", ANVIL_RPC, "--anchor-address", ANCHOR_ADDR] + arg_list,
+                       capture_output=True, text=True)
+    return r.returncode, r.stdout + r.stderr
+
+
+subprocess.run(["docker", "restart", "p3e2e-dispute-worker-1"], capture_output=True)  # every job runs once at start
+check("spec 8: dispute-worker batches the events, blockchain-service anchors the root on Anvil",
+      until(lambda: anchored(no11) and anchored(no4), 90, 3) is True, proof(no11)[1].get("events", [{}])[-1].get("anchor"))
+st, p11 = proof(no11)
+raw11 = json.dumps(p11)
+check("the proof is public (no sign-in) and carries no account ids", st == 200 and len(p11["events"]) >= 5
+      and owner11 not in raw11 and admin1 not in raw11 and mod not in raw11, st)
+code, out = verify(["--api", "http://localhost:28080", no11])
+check("scripts/verify_proof.py: hash chain + Merkle path + anchor tx on Anvil -> VERIFIED (exit 0)",
+      code == 0 and "VERIFIED" in out, out[-400:])
+st, b = call(DISPUTE, "GET", f"/cases/{no4}/timeline", None, seller)
+check("timeline for a party: actions, summaries, hashes, explorer link", st == 200 and b["data"]["events"][0]["anchor"]["explorer_url"]
+      .endswith(b["data"]["events"][0]["anchor"]["tx_hash"]) and "public_summary" in b["data"]["events"][0], b)
+st, _ = call(DISPUTE, "GET", f"/cases/{no4}/timeline", None, str(uuid.uuid4()))
+check("timeline for a stranger -> 404", st == 404)
+check("timeline through the gateway needs sign-in (401)", req("GET", f"{GATEWAY}/cases/{no4}/timeline")[0] == 401)
+
+c4 = psql(f"SELECT id FROM dispute.cases WHERE case_no='{no4}'")
+psql(f"""BEGIN; ALTER TABLE dispute.case_events DISABLE TRIGGER case_events_append_only;
+     UPDATE dispute.case_events SET public_summary = 'Decision issued: favor_seller' WHERE case_id='{c4}'
+       AND public_summary = 'Decision issued: favor_buyer';
+     ALTER TABLE dispute.case_events ENABLE TRIGGER case_events_append_only; COMMIT;""")
+with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
+    json.dump(proof(no4)[1], f)
+code, out = verify(["--file", f.name])
+os.unlink(f.name)
+check("spec 26: a case_event edited in the DB -> the independent check fails (exit 1)",
+      code == 1 and "history edited" in out, out[-400:])
+
+# ---------------- Phase 8: appeals (dispute-9) ----------------
+APPEAL = "I attached the full build log after the ruling: the archive builds with Node 20 exactly as the listing says, src/ is there."
+
+
+def evidence_text(no, who, text="Build log after the ruling: " + uuid.uuid4().hex):
+    st, b = call(DISPUTE, "POST", f"/cases/{no}/evidence", {"kind": "text", "text": text}, who)
+    return b.get("data", {}).get("evidence", {}).get("id")
+
+
+b13, o13, no13 = contested()
+until(lambda: case_status(b13, no13) == "IN_REVIEW", 40)
+staff("POST", f"/staff/cases/{no13}/claim", None, mod)
+staff("POST", f"/staff/cases/{no13}/decide", {"outcome": "favor_buyer", "rationale": RATIONALE}, mod)
+st, b = call(DISPUTE, "POST", f"/cases/{no13}/appeals", {"reason": APPEAL, "evidence_ids": []}, seller)
+check("spec 24: an appeal without new evidence -> 400", st == 400, b)
+ev13 = evidence_text(no13, seller)
+st, b = call(DISPUTE, "POST", f"/cases/{no13}/appeals", {"reason": APPEAL, "evidence_ids": [ev13]}, b13)
+check("the winning buyer cannot appeal (403)", st == 403, b)
+st, b = call(DISPUTE, "POST", f"/cases/{no13}/appeals", {"reason": APPEAL, "evidence_ids": [ev13]}, seller)
+check("the losing seller appeals with new evidence -> APPEALED", st == 200 and b["data"]["status"] == "APPEALED", b)
+st, b = call(DISPUTE, "POST", f"/cases/{no13}/appeals", {"reason": APPEAL, "evidence_ids": [ev13]}, seller)
+check("spec 24: a second appeal by the same party -> 409", st == 409 and b["error"]["code"] == "ALREADY_APPEALED", b)
+time.sleep(25)  # APPEAL_WINDOW=20s
+check("the old window passes: still APPEALED, escrow still DISPUTED, no dispute.resolved",
+      case_status(b13, no13) == "APPEALED" and order_status(b13, o13) == "DISPUTED" and psql(
+          f"SELECT count(*) FROM dispute.outbox WHERE routing_key='dispute.resolved' AND payload->>'case_no'='{no13}'") == "0")
+st, b = staff("POST", f"/staff/cases/{no13}/claim", None, mod)
+check("spec 24: the first decider (a moderator) cannot review the appeal (403)", st == 403, b)
+admin4 = str(uuid.uuid4())
+st, b = staff("POST", f"/staff/cases/{no13}/claim", None, admin4, "ADMIN")
+check("a fresh admin takes the appeal -> IN_APPEAL_REVIEW", st == 200 and b["data"]["status"] == "IN_APPEAL_REVIEW", b)
+st, b = staff("POST", f"/staff/cases/{no13}/decide", {"outcome": "favor_seller", "rationale": RATIONALE}, admin4, "ADMIN")
+check("spec 25: appeal overturns -> FINAL", st == 200 and b["data"]["status"] == "FINAL", b)
+check("spec 25: dispute.resolved follows the new decision -> escrow COMPLETED",
+      until(lambda: order_status(b13, o13) == "COMPLETED", 30) is True, order_status(b13, o13))
+
+a14, owner14 = listed_asset()
+until(lambda: on_offer(a14) == "t", 30)
+b14, o14 = paid_order(a14)
+st, b = report(a14, str(uuid.uuid4()), claim="malware")
+no14 = b.get("data", {}).get("case_no", "")
+until(lambda: vio(no14, "status") == "IN_REVIEW", 50)
+staff("POST", f"/staff/cases/{no14}/claim", None, mod)
+staff("POST", f"/staff/cases/{no14}/decide", {"outcome": "confirm_violation", "rationale": RATIONALE}, mod)
+staff("POST", f"/staff/cases/{no14}/enforce", {"rationale": RATIONALE}, admin1, "ADMIN")
+staff("POST", f"/staff/cases/{no14}/approve", {"decision": "approve"}, admin2, "ADMIN")
+vid14 = vio(no14, "id")
+child14 = lambda: psql(f"SELECT case_no || '|' || status FROM dispute.cases WHERE parent_case_id='{vid14}'")
+until(lambda: child14().endswith("APPEAL_WINDOW"), 30)
+st, b = call(DISPUTE, "POST", f"/cases/{no14}/appeals", {"reason": APPEAL, "evidence_ids": [evidence_text(no14, owner14)]}, owner14)
+check("the struck seller appeals the enforcement -> APPEALED", st == 200 and b["data"]["status"] == "APPEALED", b)
+time.sleep(25)
+check("the R7 order waits for the violation's appeal: child still in its window, escrow DISPUTED",
+      child14().endswith("APPEAL_WINDOW") and order_status(b14, o14) == "DISPUTED", child14())
+for who in (admin1, admin2):
+    st, _ = staff("POST", f"/staff/cases/{no14}/claim", None, who, "ADMIN")
+    check("spec 24: an enforcing admin cannot review the appeal (403)", st == 403)
+staff("POST", f"/staff/cases/{no14}/claim", None, admin4, "ADMIN")
+st, b = staff("POST", f"/staff/cases/{no14}/decide", {"outcome": "reject_violation", "rationale": RATIONALE}, admin4, "ADMIN")
+check("spec 25: the appeal overturns the violation -> FINAL", st == 200 and b["data"]["status"] == "FINAL", b)
+check("spec 25: the seller's strike is revoked", psql(f"""SELECT count(*) FROM dispute.strikes
+      WHERE case_id='{vid14}' AND revoked_at IS NOT NULL""") == "1")
+check("violation.restored -> asset-service brings the asset back, paused",
+      until(lambda: psql(f"SELECT deleted_at IS NULL FROM assets WHERE id='{a14}'") == "t", 30) is True and sale(a14) == "PAUSED")
+st, _, _ = req("POST", f"{ASSETS}/{a14}/list", None, headers(owner14, "FREELANCER", SELLER_WALLET))
+check("... the seller relists it and escrow sells it again", st == 200 and until(lambda: on_offer(a14) == "t", 30) is True, st)
+check("... escrow resets the seller's tier", until(lambda: psql(
+      f"SELECT tier FROM escrow.seller_risk WHERE seller_id='{owner14}'") == "0", 30) is True)
+check("the R7 order is withdrawn back to its claim window, nothing refunded",
+      until(lambda: order_status(b14, o14) == "CLAIM_WINDOW", 30) is True and child14().endswith("WITHDRAWN")
+      and psql(f"SELECT count(*) FROM escrow.refunds WHERE order_id='{o14}'") == "0", (order_status(b14, o14), child14()))
+
 # ---------------- plumbing ----------------
 check("dispute outbox fully relayed", until(lambda: psql("SELECT count(*) FROM dispute.outbox WHERE published_at IS NULL") == "0", 20) is True)
 st, b, _ = req("GET", "http://localhost:25673/api/queues/%2F/dispute-service.dlq", None,
@@ -615,7 +747,7 @@ check("nothing dead-lettered in escrow-service", st == 404 or json.loads(b).get(
 st, b, _ = req("POST", f"{MQ}/queues/%2F/asset-service.dlq/get", {"count": 1000, "ackmode": "ack_requeue_true",
                "encoding": "auto", "truncate": 10}, MQ_AUTH)
 dead = [m for m in (json.loads(b) if st == 200 else []) if m["properties"].get("headers", {})
-        .get("x-original-routing-key") in (TOPIC_ANALYSIS_REQUESTED, "violation.frozen", "violation.unfrozen", "violation.enforced", "violation.closed")]
+        .get("x-original-routing-key") in (TOPIC_ANALYSIS_REQUESTED, "violation.frozen", "violation.unfrozen", "violation.enforced", "violation.closed", "violation.restored")]
 check("no integrity re-check or freeze dead-lettered in asset-service", st in (200, 404) and not dead, dead[:1])
 
 passed = sum(1 for _, ok in results if ok)

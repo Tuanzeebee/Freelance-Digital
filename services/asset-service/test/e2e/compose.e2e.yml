@@ -62,5 +62,8 @@ services:
       APPEAL_WINDOW: 20s
       FREEZE_MAX: 45s # Phase 5: an unhandled freeze lifts itself and escalates
       SELLER_SUSPEND_STRIKES: "3" # Phase 6: one malware enforcement (3) both raises the tier and suspends
+      # Phase 7: like escrow-worker, no anchoring rounds on a timer (each anchor tx
+      # mines an Anvil block); the E2E restarts dispute-worker to run one.
+      ANCHOR_INTERVAL: 1h
   dispute-worker:
     environment: *dispute-e2e
