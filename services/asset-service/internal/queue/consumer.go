@@ -85,10 +85,14 @@ func (p *rabbitPublisher) ConsumeForever(ctx context.Context, queue string, bind
 // Consume binds queue to every binding and dispatches messages until ctx is
 // cancelled.
 func (p *rabbitPublisher) Consume(ctx context.Context, queue string, bindings []Binding) error {
-	ch, err := p.channel()
+	// A channel of its own, closed on return: consumers sharing the publisher's
+	// channel raced at startup ("unexpected command received") and a failed
+	// one could stay registered as a zombie holding a message unacked.
+	ch, err := p.consumerChannel()
 	if err != nil {
 		return err
 	}
+	defer ch.Close()
 	if err := ch.Qos(1, 0, false); err != nil {
 		return fmt.Errorf("queue.Consume: qos: %w", err)
 	}

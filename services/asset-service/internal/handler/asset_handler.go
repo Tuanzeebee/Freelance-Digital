@@ -119,6 +119,8 @@ func fail(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusPreconditionFailed, "PRECONDITION_FAILED", "the asset changed since you loaded it; reload and retry")
 	case errors.Is(err, usecase.ErrNotRegistered):
 		return Fail(c, fiber.StatusConflict, "ASSET_NOT_REGISTERED", "only assets registered on-chain can be listed")
+	case errors.Is(err, usecase.ErrFrozen):
+		return Fail(c, fiber.StatusConflict, "ASSET_FROZEN", "the asset is off sale while a violation report is reviewed")
 	case errors.Is(err, usecase.ErrPriceRequired):
 		return Fail(c, fiber.StatusConflict, "PRICE_REQUIRED", "set both price_vnd and price_avax_wei before listing")
 	case errors.Is(err, search.ErrUnavailable):

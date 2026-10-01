@@ -79,6 +79,21 @@ func (p *rabbitPublisher) channel() (*amqp.Channel, error) {
 	return ch, nil
 }
 
+// consumerChannel opens a dedicated channel for one consumer on the shared
+// connection (redialed and with exchanges declared through channel()).
+func (p *rabbitPublisher) consumerChannel() (*amqp.Channel, error) {
+	if _, err := p.channel(); err != nil {
+		return nil, err
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	ch, err := p.conn.Channel()
+	if err != nil {
+		return nil, fmt.Errorf("queue.rabbitPublisher: open consumer channel: %w", err)
+	}
+	return ch, nil
+}
+
 func (p *rabbitPublisher) Publish(ctx context.Context, exchange, routingKey string, body []byte, messageID string) error {
 	ch, err := p.channel()
 	if err != nil {

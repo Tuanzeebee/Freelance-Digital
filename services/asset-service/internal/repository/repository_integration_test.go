@@ -322,3 +322,54 @@ func TestMarketQueries_SaleStatusETagAndKeysetPages(t *testing.T) {
 		t.Fatal("attestation for another wallet must not stick")
 	}
 }
+
+// Module 06 (ADR-006 Q8): the freeze SQL — pause + event only if listed, one
+// freeze per asset, the owner cannot relist, only the freezing case lifts it.
+func TestFreezeQueries_PauseBlockRelist(t *testing.T) {
+	pool := testPool(t)
+	repo := NewAssetRepository(pool)
+	ctx := context.Background()
+	a := newAsset(entity.StatusRegistered)
+	if err := repo.Create(ctx, a, "seed"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE assets SET sale_status='LISTED', price_vnd=1000, price_avax_wei=1 WHERE id=$1`, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	ev := func(k string) OutboxEvent {
+		return OutboxEvent{Exchange: ExchangePlatformEvents, RoutingKey: "asset." + k, Payload: map[string]string{"k": k + "-" + a.ID.String()}}
+	}
+	caseID := uuid.New()
+	if ok, err := repo.Freeze(ctx, a.ID, caseID, ev("delisted")); err != nil || !ok {
+		t.Fatalf("freeze: %v %v", ok, err)
+	}
+	if ok, err := repo.Freeze(ctx, a.ID, uuid.New(), ev("delisted")); err != nil || ok {
+		t.Fatalf("second freeze: %v %v", ok, err)
+	}
+	got, _ := repo.GetByID(ctx, a.ID)
+	if got.SaleStatus != entity.SalePaused || pendingOutbox(t, pool, "delisted-"+a.ID.String()) != 1 {
+		t.Fatalf("frozen asset: %s", got.SaleStatus)
+	}
+	if frozen, _ := repo.IsFrozen(ctx, a.ID); !frozen {
+		t.Fatal("IsFrozen")
+	}
+	if err := repo.SetSaleStatus(ctx, a.ID, a.OwnerID, entity.SalePaused, entity.SaleListed); !errors.Is(err, ErrStaleState) {
+		t.Fatalf("owner relisting a frozen asset: %v", err)
+	}
+	if ok, err := repo.Unfreeze(ctx, a.ID, uuid.New(), ev("listed")); err != nil || ok {
+		t.Fatalf("another case lifting: %v %v", ok, err)
+	}
+	if ok, err := repo.Unfreeze(ctx, a.ID, caseID, ev("listed")); err != nil || !ok {
+		t.Fatalf("unfreeze: %v %v", ok, err)
+	}
+	got, _ = repo.GetByID(ctx, a.ID)
+	if got.SaleStatus != entity.SaleListed || pendingOutbox(t, pool, "listed-"+a.ID.String()) != 1 {
+		t.Fatalf("relisted: %s", got.SaleStatus)
+	}
+	if frozen, _ := repo.IsFrozen(ctx, a.ID); frozen {
+		t.Fatal("freeze row left behind")
+	}
+	if ok, err := repo.Freeze(ctx, uuid.New(), caseID, ev("delisted")); err != nil || ok {
+		t.Fatalf("unknown asset: %v %v", ok, err)
+	}
+}

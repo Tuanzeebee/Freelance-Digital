@@ -239,7 +239,13 @@ func (u *MarketUsecase) List(ctx context.Context, ownerID, id uuid.UUID) (*entit
 	if err != nil {
 		return nil, fmt.Errorf("MarketUsecase.List: %w", err)
 	}
+	frozen, err := u.assets.IsFrozen(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("MarketUsecase.List: %w", err)
+	}
 	switch {
+	case frozen:
+		return nil, fmt.Errorf("MarketUsecase.List: %w", ErrFrozen)
 	case a.SaleStatus == entity.SaleListed:
 		return a, nil
 	case a.Status != entity.StatusRegistered:
@@ -265,12 +271,8 @@ func (u *MarketUsecase) Unlist(ctx context.Context, ownerID, id uuid.UUID) (*ent
 	if a.SaleStatus != entity.SaleListed {
 		return a, nil
 	}
-	now := u.now().UTC()
 	err = u.assets.SetSaleStatus(ctx, id, ownerID, entity.SaleListed, entity.SalePaused,
-		platformEvent(TopicAssetDelisted, map[string]any{
-			"event_id": uuid.NewString(), "schema_version": 1, "asset_id": a.ID, "seller_id": a.OwnerID,
-			"asset_version": a.Version, "occurred_at": now, "at": now,
-		}))
+		platformEvent(TopicAssetDelisted, u.delistedPayload(a)))
 	if err != nil {
 		return nil, fmt.Errorf("MarketUsecase.Unlist: %w", err)
 	}

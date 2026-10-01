@@ -31,6 +31,12 @@ type fakeAssetRepo struct {
 	sessions map[uuid.UUID]*repository.UploadSession
 	history  []repository.Transition
 	outbox   []repository.OutboxEvent
+	freezes  map[uuid.UUID]fakeFreeze // by asset id
+}
+
+type fakeFreeze struct {
+	caseID    uuid.UUID
+	wasListed bool
 }
 
 func newFakeAssetRepo() *fakeAssetRepo {
@@ -308,6 +314,9 @@ func (f *fakeAssetRepo) SetSaleStatus(_ context.Context, id, owner uuid.UUID, fr
 	if !ok || a.OwnerID != owner || a.SaleStatus != from {
 		return repository.ErrStaleState
 	}
+	if _, frozen := f.freezes[id]; frozen && to == entity.SaleListed {
+		return repository.ErrStaleState
+	}
 	if to == entity.SaleListed && (a.Status != entity.StatusRegistered || a.PriceVND == nil || a.PriceAVAXWei == nil) {
 		return errors.New("check constraint assets_listed_requires_registered")
 	}
@@ -319,6 +328,42 @@ func (f *fakeAssetRepo) SetSaleStatus(_ context.Context, id, owner uuid.UUID, fr
 	a.UpdatedAt = a.UpdatedAt.Add(time.Millisecond)
 	f.outbox = append(f.outbox, events...)
 	return nil
+}
+
+func (f *fakeAssetRepo) Freeze(_ context.Context, assetID, caseID uuid.UUID, delisted repository.OutboxEvent) (bool, error) {
+	a, ok := f.byID[assetID]
+	if _, frozen := f.freezes[assetID]; !ok || frozen {
+		return false, nil
+	}
+	if f.freezes == nil {
+		f.freezes = map[uuid.UUID]fakeFreeze{}
+	}
+	f.freezes[assetID] = fakeFreeze{caseID: caseID, wasListed: a.SaleStatus == entity.SaleListed}
+	if a.SaleStatus == entity.SaleListed {
+		a.SaleStatus = entity.SalePaused
+		f.outbox = append(f.outbox, delisted)
+	}
+	return true, nil
+}
+
+func (f *fakeAssetRepo) Unfreeze(_ context.Context, assetID, caseID uuid.UUID, listed repository.OutboxEvent) (bool, error) {
+	fr, ok := f.freezes[assetID]
+	if !ok || fr.caseID != caseID {
+		return false, nil
+	}
+	delete(f.freezes, assetID)
+	a := f.byID[assetID]
+	if !fr.wasListed || a.SaleStatus != entity.SalePaused || a.Status != entity.StatusRegistered {
+		return false, nil
+	}
+	a.SaleStatus = entity.SaleListed
+	f.outbox = append(f.outbox, listed)
+	return true, nil
+}
+
+func (f *fakeAssetRepo) IsFrozen(_ context.Context, assetID uuid.UUID) (bool, error) {
+	_, ok := f.freezes[assetID]
+	return ok, nil
 }
 
 // ListListed mirrors the keyset SQL of the three sorts.
