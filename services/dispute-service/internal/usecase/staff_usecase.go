@@ -156,9 +156,11 @@ func (u *CaseUsecase) decide(ctx context.Context, tx *repository.Tx, c *entity.C
 	return enqueue(ctx, tx, TopicDisputeDecided, msg)
 }
 
-// Approve is the second admin's call on a proposed ruling (D9). Approving
-// issues it with both names; rejecting sends the case back to review with a
-// staff-only note (stored as staff_only text evidence, never shown to the parties).
+// Approve is the second admin's call on a proposal (D9): a ruling above the
+// moderator limit, or an enforcement of a confirmed violation. Approving
+// issues it with both names; rejecting keeps a staff-only note (stored as
+// staff_only text evidence, never shown to the parties) and sends a ruling
+// back to review, or leaves the violation CONFIRMED without enforcement.
 func (u *CaseUsecase) Approve(ctx context.Context, v Viewer, caseNo string, approve bool, note string) (*entity.Case, error) {
 	note = strings.TrimSpace(note)
 	if !approve && (len([]rune(note)) < 10 || len([]rune(note)) > 2000) {
@@ -168,13 +170,17 @@ func (u *CaseUsecase) Approve(ctx context.Context, v Viewer, caseNo string, appr
 		if role != roleAdmin {
 			return ErrForbidden
 		}
-		if c.Status != entity.StatusAwaitingApproval {
+		enforcement := c.Kind == entity.KindViolation && c.Status == entity.StatusConfirmed && c.ProposedBy != nil
+		if c.Status != entity.StatusAwaitingApproval && !enforcement {
 			return ErrInvalidState
 		}
 		if c.ProposedBy == nil || *c.ProposedBy == v.AccountID {
 			return ErrForbidden // four-eyes means two different people
 		}
 		id := v.AccountID
+		if approve && enforcement {
+			return u.enforce(ctx, tx, c, id, now)
+		}
 		if approve {
 			return u.decide(ctx, tx, c, &entity.Decision{DecidedBy: c.ProposedBy, DecidedVia: roleAdmin,
 				Outcome: c.ProposedOutcome, Rationale: c.ProposedRationale, SecondApprover: &id}, entity.ActorAdmin, now)
@@ -187,6 +193,14 @@ func (u *CaseUsecase) Approve(ctx context.Context, v Viewer, caseNo string, appr
 			return err
 		}
 		c.ProposedOutcome, c.ProposedRationale, c.ProposedBy, c.ProposedAt = "", "", nil, nil
+		if enforcement {
+			c.UpdatedAt = now
+			if err := tx.SaveCase(ctx, c); err != nil {
+				return err
+			}
+			return appendEvent(ctx, tx, c.ID, c.Status, c.Status, Change{Action: "enforcement_rejected", Actor: entity.ActorAdmin,
+				ActorID: &id, Payload: sum[:], Summary: "Second admin declined the enforcement"}, now)
+		}
 		c.AssignedTo, c.AssignedAt = nil, nil
 		return transition(ctx, tx, c, entity.StatusInReview, Change{Action: "decision_rejected", Actor: entity.ActorAdmin,
 			ActorID: &id, Payload: sum[:], Summary: "Second approver sent the decision back for review"}, now)

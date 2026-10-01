@@ -61,7 +61,7 @@ func main() {
 	cases := usecase.NewCaseUsecase(store, usecase.CaseSettings{ResponseWindow: cfg.ResponseWindow,
 		AnalysisTimeout: cfg.AnalysisTimeout, ReviewSLA: cfg.ReviewSLA, AppealWindow: cfg.AppealWindow,
 		ClaimTTL: cfg.ClaimTTL, ModeratorMaxVND: cfg.ModeratorMaxVND, FreezeMax: cfg.FreezeMax,
-		InfoWindow: cfg.InfoWindow, StrikeTTL: cfg.StrikeTTL})
+		InfoWindow: cfg.InfoWindow, StrikeTTL: cfg.StrikeTTL, TierStrikes: cfg.TierStrikes, SuspendStrikes: cfg.SuspendStrikes})
 	evidence := usecase.NewEvidenceUsecase(store, blob, &scan.Clamd{Addr: cfg.ClamdAddr, Timeout: 2 * time.Minute},
 		usecase.EvidenceSettings{StagingBucket: cfg.StagingBucket, EvidenceBucket: cfg.EvidenceBucket,
 			MaxBytes: cfg.EvidenceMaxBytes, MaxFiles: cfg.EvidenceMaxFiles, UploadTTL: cfg.UploadTTL, DataKey: cfg.DataKey})

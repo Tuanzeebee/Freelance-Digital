@@ -15,6 +15,7 @@ import (
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/queue"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/repository"
+	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/rules"
 )
 
 // disputeCategories mirror escrow's list (spec 06 §5.1). They only steer
@@ -53,6 +54,8 @@ type CaseSettings struct {
 	FreezeMax       time.Duration // a violation freeze lapses (and escalates) after this (7 days, §7.1)
 	InfoWindow      time.Duration // AWAITING_INFO: reporter or seller to answer (5 days, §4.2)
 	StrikeTTL       time.Duration // strikes stay active this long (12 months)
+	TierStrikes     int           // weighted active seller strikes that raise the holdback tier (2)
+	SuspendStrikes  int           // ... that suspend the seller (5)
 }
 
 // CaseUsecase runs a dispute's life: opening from escrow.disputed, the
@@ -92,6 +95,9 @@ type escrowDisputed struct {
 	Amount   string `json:"amount"`
 	Reason   string `json:"reason"`
 	Category string `json:"category"`
+	// ParentCaseID is set when escrow disputed the order itself because the
+	// asset was removed for a violation (violation.enforced): a system dispute.
+	ParentCaseID string `json:"parent_case_id"`
 }
 
 func permanent(op, msg string) error { return fmt.Errorf("%s: %w: %s", op, queue.ErrPermanent, msg) }
@@ -115,7 +121,7 @@ func (u *CaseUsecase) OpenFromEscrow(ctx context.Context, payload []byte) error 
 		return permanent(op, "bad ids")
 	case !ok || amount.Sign() <= 0, e.Currency != "VND" && e.Currency != "AVAX_WEI":
 		return permanent(op, "bad amount")
-	case !disputeCategories[e.Category]:
+	case !disputeCategories[e.Category] && !(e.ParentCaseID != "" && claimTypes[e.Category]):
 		return permanent(op, "bad category")
 	case strings.TrimSpace(e.Reason) == "":
 		return permanent(op, "empty reason")
@@ -125,6 +131,9 @@ func (u *CaseUsecase) OpenFromEscrow(ctx context.Context, payload []byte) error 
 		fresh, err := tx.MarkProcessed(ctx, e.EventID)
 		if err != nil || !fresh {
 			return err
+		}
+		if e.ParentCaseID != "" {
+			return u.openSystemDispute(ctx, tx, &e, orderID, buyerID, sellerID, assetID, amount, now)
 		}
 		policy, err := tx.CurrentPolicy(ctx, now)
 		if err != nil {
@@ -160,6 +169,58 @@ func (u *CaseUsecase) OpenFromEscrow(ctx context.Context, payload []byte) error 
 		return fmt.Errorf("%s: %w", op, err)
 	}
 	return nil
+}
+
+// openSystemDispute opens the order's case under the enforced violation and
+// decides it at once by rule R7 (favor_buyer) — into the appeal window like
+// any ruling, so money still waits for the window (D6).
+func (u *CaseUsecase) openSystemDispute(ctx context.Context, tx *repository.Tx, e *escrowDisputed, orderID, buyerID,
+	sellerID, assetID uuid.UUID, amount *big.Int, now time.Time) error {
+	const op = "CaseUsecase.openSystemDispute"
+	parentID, err := uuid.Parse(e.ParentCaseID)
+	if err != nil {
+		return permanent(op, "bad parent case id")
+	}
+	parent, err := tx.LockCaseByID(ctx, parentID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return permanent(op, "unknown parent case "+e.ParentCaseID)
+	}
+	if err != nil {
+		return err
+	}
+	if parent.Kind != entity.KindViolation || parent.AssetID != assetID || !enforcedStatuses[parent.Status] {
+		return permanent(op, "parent case "+parent.CaseNo+" is not an enforced violation of this asset")
+	}
+	policy, err := tx.CurrentPolicy(ctx, now)
+	if err != nil {
+		return err
+	}
+	caseNo, err := tx.NextCaseNo(ctx, entity.KindSystemDispute, now)
+	if err != nil {
+		return err
+	}
+	c := &entity.Case{ID: uuid.New(), CaseNo: caseNo, Kind: entity.KindSystemDispute, Status: entity.StatusAnalyzing,
+		OrderID: &orderID, AssetID: assetID, BuyerID: &buyerID, SellerID: sellerID, Category: e.Category,
+		Currency: e.Currency, Amount: amount, ParentCaseID: &parent.ID, PolicyVersion: policy, CreatedAt: now, UpdatedAt: now}
+	if err := tx.InsertCase(ctx, c); err != nil {
+		return err
+	}
+	if err := appendEvent(ctx, tx, c.ID, "", c.Status, Change{Action: "opened", Actor: entity.ActorSystem,
+		Summary: "Opened by the platform: the asset was removed for violation " + parent.CaseNo}, now); err != nil {
+		return err
+	}
+	if err := enqueue(ctx, tx, TopicDisputeOpened, newCaseMessage(c, now)); err != nil {
+		return err
+	}
+	m := rules.AssetRemoved(parent.CaseNo)
+	return u.decide(ctx, tx, c, &entity.Decision{DecidedVia: decidedViaRule, RuleID: m.RuleID + "@" + rules.Version,
+		Outcome: m.Outcome, Rationale: m.Rationale}, entity.ActorSystem, now)
+}
+
+// enforcedStatuses: a violation whose enforcement already ran.
+var enforcedStatuses = map[entity.Status]bool{
+	entity.StatusEnforced: true, entity.StatusAppealWindow: true, entity.StatusAppealed: true,
+	entity.StatusInAppealReview: true, entity.StatusClosed: true, entity.StatusFinal: true,
 }
 
 func messageDigest(m *entity.Message) []byte {
@@ -571,6 +632,9 @@ func (u *CaseUsecase) close(ctx context.Context, tx *repository.Tx, c *entity.Ca
 	if err := transition(ctx, tx, c, entity.StatusClosed, Change{Action: "closed", Actor: actor, ActorID: actorID,
 		Payload: decisionDigest(d), Summary: summary}, now); err != nil {
 		return err
+	}
+	if c.Kind == entity.KindViolation {
+		return u.closeEnforced(ctx, tx, c, now) // a report has no order: no dispute.resolved
 	}
 	msg := newCaseMessage(c, now)
 	msg.Outcome, msg.DecidedVia = d.Outcome, d.DecidedVia

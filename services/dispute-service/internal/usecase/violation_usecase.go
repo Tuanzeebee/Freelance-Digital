@@ -176,8 +176,9 @@ func (u *CaseUsecase) violationChecked(ctx context.Context, tx *repository.Tx, c
 }
 
 // DecideViolation is a moderator's ruling on a claimed report (§10):
-// confirming hands it to an admin for enforcement (Phase 6); rejecting ends
-// it, lifts any freeze and strikes the reporters marked as bad faith (§7.2).
+// confirming hands it to an admin for enforcement; rejecting ends it, lifts
+// any freeze and strikes the reporters marked as bad faith (§7.2). An admin
+// may also reject a CONFIRMED report instead of enforcing it (no claim needed).
 func (u *CaseUsecase) DecideViolation(ctx context.Context, v Viewer, caseNo, outcome, rationale string,
 	badFaith []uuid.UUID) (*entity.Case, error) {
 	if outcome != outcomeConfirmViolation && outcome != outcomeRejectViolation {
@@ -194,10 +195,14 @@ func (u *CaseUsecase) DecideViolation(ctx context.Context, v Viewer, caseNo, out
 		if !isStaff(role) {
 			return ErrForbidden
 		}
-		if c.Kind != entity.KindViolation || c.Status != entity.StatusInReview {
+		overrule := c.Status == entity.StatusConfirmed && outcome == outcomeRejectViolation
+		if overrule && role != roleAdmin {
+			return ErrForbidden
+		}
+		if c.Kind != entity.KindViolation || (c.Status != entity.StatusInReview && !overrule) {
 			return ErrInvalidState
 		}
-		if c.AssignedTo == nil || *c.AssignedTo != v.AccountID {
+		if !overrule && (c.AssignedTo == nil || *c.AssignedTo != v.AccountID) {
 			return ErrNotClaimed
 		}
 		policy, err := tx.CurrentPolicy(ctx, now)
@@ -222,6 +227,7 @@ func (u *CaseUsecase) DecideViolation(ctx context.Context, v Viewer, caseNo, out
 			return transition(ctx, tx, c, entity.StatusConfirmed, Change{Action: "violation_confirmed", Actor: actorOf(role),
 				ActorID: &id, Payload: decisionDigest(d), Summary: "A moderator confirmed the violation; an admin decides on enforcement"}, now)
 		}
+		c.ProposedOutcome, c.ProposedRationale, c.ProposedBy, c.ProposedAt = "", "", nil, nil // a pending enforcement dies with it
 		if err := u.strikeBadFaith(ctx, tx, c, badFaith, now); err != nil {
 			return err
 		}

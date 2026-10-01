@@ -216,6 +216,16 @@ func (t *Tx) InsertStrike(ctx context.Context, s Strike) error {
 	return nil
 }
 
+// ActiveStrikeSeverity sums an account's unexpired, unrevoked strikes of a subject.
+func (t *Tx) ActiveStrikeSeverity(ctx context.Context, accountID uuid.UUID, subject string, now time.Time) (int, error) {
+	var n int
+	if err := t.tx.QueryRow(ctx, `SELECT coalesce(sum(severity), 0) FROM dispute.strikes
+		WHERE account_id = $1 AND subject = $2 AND revoked_at IS NULL AND expires_at > $3`, accountID, subject, now).Scan(&n); err != nil {
+		return 0, fmt.Errorf("Tx.ActiveStrikeSeverity: %w", err)
+	}
+	return n, nil
+}
+
 // FreezeInputs are the facts the freeze policy reads (spec §7.1). Reports of
 // reporters with 3+ active bad-faith strikes do not count (spec §7.2).
 type FreezeInputs struct {

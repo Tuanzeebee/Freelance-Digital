@@ -66,6 +66,7 @@ func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fib
 	api.Post("/staff/cases/:case_no/decide", requireIdentity, write, h.decide)
 	api.Post("/staff/cases/:case_no/approve", requireIdentity, write, h.approve)
 	api.Post("/staff/cases/:case_no/request-info", requireIdentity, write, h.requestInfo)
+	api.Post("/staff/cases/:case_no/enforce", requireIdentity, write, h.enforce)
 	api.Get("/staff/cases/:case_no/evidence/:id/url", requireIdentity, read, h.evidenceLink)
 	// Public: the signed 60s token is the credential; opening it is audited.
 	api.Get("/evidence-links/:token", h.rateLimit("link", 60, time.Minute), h.redeemLink)
@@ -532,6 +533,24 @@ func (h *Handler) approve(c *fiber.Ctx) error {
 		k, err := h.Cases.Approve(c.Context(), v, caseNo, req.Decision == "approve", req.Note)
 		if err != nil {
 			return fail(c, "approve", err)
+		}
+		return OK(c, toStaffView(k))
+	})
+}
+
+// enforce is an admin proposing to enforce a confirmed violation; a second
+// admin approves through /approve (D9).
+func (h *Handler) enforce(c *fiber.Ctx) error {
+	var req struct {
+		Rationale string `json:"rationale"`
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
+	}
+	return withCase(c, func(v usecase.Viewer, caseNo string) error {
+		k, err := h.Cases.ProposeEnforcement(c.Context(), v, caseNo, req.Rationale)
+		if err != nil {
+			return fail(c, "enforce", err)
 		}
 		return OK(c, toStaffView(k))
 	})

@@ -13,11 +13,12 @@ package rules
 const Version = "v1"
 
 // Rule ids (spec §6). R4/R5 wait for the functional verifier (M13); R6 was
-// dropped with the job flow; R7 belongs to enforcement (Phase 6).
+// dropped with the job flow.
 const (
 	R1HashMismatch = "R1_HASH_MISMATCH"
 	R2Corrupted    = "R2_CORRUPTED"
 	R3Malware      = "R3_MALWARE"
+	R7AssetRemoved = "R7_ASSET_REMOVED_FOR_VIOLATION"
 )
 
 // Facts is asset-worker's re-check of the sealed original (asset.integrity_checked).
@@ -59,4 +60,13 @@ func Evaluate(f Facts) (Match, bool) {
 			"): the delivered archive's fingerprint differs from the one verified at listing."}, true
 	}
 	return Match{}, false
+}
+
+// AssetRemoved is R7: an admin enforced a violation on the asset and removed
+// it (two admins, D9), so every order still inside its claim window is
+// refunded (spec §7.3 step 2). The fact is the enforcement, not a score.
+func AssetRemoved(violationCaseNo string) Match {
+	return Match{R7AssetRemoved, "favor_buyer", "Automatic decision (rule " + R7AssetRemoved + " " + Version +
+		"): the asset was removed from the platform for a confirmed violation (case " + violationCaseNo +
+		"), so the buyer is refunded."}
 }

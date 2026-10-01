@@ -3,7 +3,7 @@
 > File này ghi lại những gì đã làm, để đọc lại trước khi làm tiếp. Khi module đóng thì đổi thành `HANDOVER.md` như M03/M05.
 > Nguồn chuẩn cho quyết định: `docs/decisions/006-dispute-violation.md` (ADR-006). Spec gốc: `services/06_DISPUTE_VIOLATION.md` (ADR thắng khi hai bên mâu thuẫn).
 
-**Trạng thái (2026-10-01):** Phase 0–5 xong. CP0–CP4 đã duyệt (Phase 0–4 đã commit), **đang chờ duyệt CHECKPOINT 5**. Phase 5 **chưa commit**, nằm trên nhánh `feature/module5-escrow-dual-rail`.
+**Trạng thái (2026-10-01):** Phase 0–6 xong. CP0–CP6 đã duyệt (CP6 kèm quyết định: clawback + suspend chờ hết appeal window). Phase 6 **chưa commit**, nằm trên nhánh `feature/module5-escrow-dual-rail`.
 
 ---
 
@@ -27,9 +27,38 @@
 | 2 | Mở case từ `escrow.disputed`. Seller có 3 lựa chọn: accept_refund / offer fix / contest. Buyer accept/reject offer, withdraw, nhắn tin. Seller im lặng 72h → ANALYZING. Evidence: presigned PUT → hash + MIME + ClamAV + seal. **Sửa M05:** consumer `dispute.resolved`/`dispute.withdrawn`, cạnh `DISPUTED → CLAIM_WINDOW`, migration escrow 0006 | CP2 duyệt; E2E 27/27 |
 | 3 | Job `AdvanceDue` chạy mỗi 10s (deadline). Staff queue/claim (TTL 2h)/decide/approve với four-eyes. Appeal window → CLOSED → `dispute.resolved`. Hai bên cùng chấp nhận thì đóng sớm. Signed link 60s. Migration 0003 | CP3 duyệt; E2E 52/52 |
 | 4 | `dispute.analysis_requested` → asset-worker kiểm tra lại file → rules R1/R2/R3 → quyết định tự động hoặc IN_REVIEW. AI chỉ được lưu. Thêm `ai_agreed` và `/staff/metrics`. **Sửa M03:** asset-worker `CheckIntegrity` | CP4 duyệt; E2E 66/66 |
-| 5 | Violation report (khách xác minh email), gộp case, chính sách freeze D2 + hết hạn/escalate, AI similarity, reject bad-faith → strike, confirm, request-info. Migration 0004. **Sửa M03:** `asset_freezes` + consumer freeze + mỗi consumer một channel riêng. **Sửa user-service:** `profile.kyc_reviewed` | Chờ CP5; E2E 92/92 (hai lần liên tiếp) |
+| 5 | Violation report (khách xác minh email), gộp case, chính sách freeze D2 + hết hạn/escalate, AI similarity, reject bad-faith → strike, confirm, request-info. Migration 0004. **Sửa M03:** `asset_freezes` + consumer freeze + mỗi consumer một channel riêng. **Sửa user-service:** `profile.kyc_reviewed` | CP5 duyệt; E2E 92/92 (hai lần liên tiếp) |
+| 6 | Enforcement: admin đề xuất + admin khác duyệt (four-eyes) → ENFORCED → strike seller → `violation.enforced` (+ `seller.risk_tier_raised`, `account.suspend_requested` theo ngưỡng) → APPEAL_WINDOW, một transaction. System dispute R7 mở từ `escrow.disputed` có `parent_case_id`. **Sửa M03:** gỡ asset (soft delete giữ hash). **Sửa M05:** consumer `violation.enforced` (dispute đơn trong window / clawback holdback) + `seller.risk_tier_raised` (holdback 30%), migration escrow 0007. **Sửa user-service:** consumer `account.suspend_requested` | CP6 duyệt; E2E 111/111 (hai lần liên tiếp) |
 
-### Phase 5 chi tiết (vừa làm)
+### Phase 6 chi tiết (vừa làm)
+- **Four-eyes (D9):** admin `POST /staff/cases/:no/enforce {rationale}` trên case CONFIRMED → đề xuất lưu trên case (`proposed_*`), case vẫn CONFIRMED. Admin **khác** `POST /staff/cases/:no/approve {decision}`:
+  - `approve` → enforce (dưới).
+  - `reject` → bỏ đề xuất (ghi chú lưu staff-only), vẫn CONFIRMED.
+  - Moderator không đề xuất được. Admin có thể overrule CONFIRMED → REJECTED (`reject_violation`), xoá luôn đề xuất đang chờ.
+- **`enforce()` = một transaction** (`internal/usecase/enforcement_usecase.go`): decision (proposer + approver) → ENFORCED → strike `seller_violation` (malware/illegal_content/fraud 3, copyright/trademark 2, other 1) → `violation.enforced` → nếu tổng strike còn hiệu lực ≥ `SELLER_TIER_STRIKES` (2) thì `seller.risk_tier_raised` → APPEAL_WINDOW.
+- **Hậu quả không đảo ngược chờ hết appeal window (quyết ở CP6, D6):** khi violation case CLOSED, `closeEnforced()` phát `violation.closed` (escrow clawback) và, nếu tổng strike **lúc đóng** ≥ `SELLER_SUSPEND_STRIKES` (5), `account.suspend_requested`. Gỡ asset, hoàn tiền đơn trong window (qua R7, có window riêng), strike, nâng tier vẫn chạy ngay. Freeze đang có được gỡ **im lặng** (không phát `violation.unfrozen`, vì event đó sẽ relist asset).
+- **Không có bảng `enforcement_steps`:** phía dispute là một commit + outbox nên không có trạng thái nửa chừng; phía nhận đều idempotent (CAS/unique). Hai admin duyệt cùng lúc → `FOR UPDATE`, đúng một người thắng.
+- **Lệch khỏi ADR Q7:** dispute-service **không** dựng projection đơn. Escrow tự xử lý `violation.enforced` trên dòng đơn đã khoá:
+  - Đơn CLAIM_WINDOW → DISPUTED + `escrow.disputed` kèm `parent_case_id` → dispute-service mở `system_dispute` và quyết ngay **R7 favor_buyer** → APPEAL_WINDOW → `dispute.resolved` → hoàn tiền.
+  - Đơn COMPLETED còn holdback HELD → **ghim** (`clawback_pending`, job release bỏ qua). Tới `violation.closed` mới clawback `min(giá đơn, phần còn hoàn được)`, holdback trước, reserve phần còn lại (`clawed_back`; holdback đã bị admin vét → `clawback_skipped`). Không phát `dispute.clawback_requested`.
+  - `escrow.violation_actions (case_id, order_id)` chặn làm hai lần.
+- **System dispute** chỉ mở nếu case cha là violation cùng asset và đã ENFORCED trở đi; sai → lỗi vĩnh viễn (DLQ).
+- **Violation case đóng** (hết appeal window) không phát `dispute.resolved`.
+- **M03:** `violation.enforced` → soft delete giữ `content_hash` (UNIQUE, không upload lại được), PAUSED, xoá freeze, `asset.delisted` chỉ khi đang LISTED.
+- **M05:** `seller.risk_tier_raised` → `escrow.seller_risk` (tier chỉ tăng); đơn mới của seller có tier giữ holdback `RISK_HOLDBACK_BPS` (3000).
+- **user-service:** `account.suspend_requested` → `suspended` + thu hồi refresh token + audit; RBAC từ chối tài khoản suspended. Access token đã cấp còn sống ≤ 15'.
+- **D3 thưởng reporter:** hoãn sang badge M02 (dữ liệu: report thuộc case ENFORCED).
+
+### Spec tests của CP6
+| # | Test |
+|---|---|
+| 21 | dispute: `TestEnforce_FourEyes_StrikeEventsAndR7` (self-approve 403, strike, event, R7 → window → `dispute.resolved` cho system dispute, violation đóng không có `dispute.resolved`). escrow: `TestViolationEnforced_DisputesWindowOrdersAndClawsBackHeldHoldbacks` (ghim, job release không nhả, clawback chỉ khi `violation.closed`). asset: `TestViolationEnforced_RemovesAssetOnce` + `TestRemoveForViolation_SoftDeleteKeepsHashOnce`. E2E: asset thật bị gỡ, đơn trong window được hoàn qua R7, đơn đã xong chỉ bị ghim tới khi violation đóng rồi mới clawback |
+| 22 | dispute: `TestEnforce_Rerun_Idempotent` (hai admin duyệt đồng thời → một thắng; `escrow.disputed` lặp → một system dispute; case cha sai → vĩnh viễn). escrow: redelivery + 4 delivery đồng thời → một hành động/đơn. E2E: publish lại `violation.enforced` → không có gì thêm |
+| 23 | dispute: `TestEnforce_StrikeThresholds_TierThenSuspend` (thay `auth.AdminSetStatus` bằng event, ADR Q9). user-service: `TestHandleSuspendRequested_SuspendsRevokesOnce`. escrow: `TestSellerRisk_RaisesHoldbackOnNewOrders`. E2E: seller vẫn active trong appeal window, bị suspended khi violation đóng; đơn sau giữ holdback 30% |
+
+Độ phủ: dispute usecase 84.9%, rules 100%; escrow usecase 85.5%; asset usecase 84.4%; user-service usecase 81.1%. govulncheck 0 reachable (4 service). gosec không có finding trong file đã sửa.
+
+### Phase 5 chi tiết
 - **Nộp report** (`POST /assets/:asset_id/reports`; gateway đặt route này trước khối `/assets/*` của asset-service).
   - Người đã đăng nhập → triage ngay, trả 201 kèm `case_no`.
   - Khách → trả 202. Report lưu với `case_id` NULL, còn link một lần (24h) được gửi qua SMTP (Mailhog ở local).
@@ -91,6 +120,8 @@ Thêm các test: reporter có 3 strike bị bỏ qua, confirm, staff là reporte
 | Report, xác minh email khách, rate limit | `internal/usecase/report_usecase.go` |
 | Triage/gộp case, freeze/unfreeze/hết hạn, reject/confirm, request-info, consumer projection + `ai.violation_checked` | `internal/usecase/violation_usecase.go` |
 | Luật freeze D2 (ngưỡng 0.95, 3 report) | `internal/usecase/freeze_policy.go` |
+| Đề xuất enforce, `enforce()` (strike, ngưỡng tier/suspend, event), trọng số strike | `internal/usecase/enforcement_usecase.go` |
+| System dispute R7 (`openSystemDispute`) | `internal/usecase/case_usecase.go` |
 | Vai trò trong case (`roleFor`: reporter được xét trước staff) | `internal/usecase/errors.go` |
 | Rule deterministic | `internal/rules/rules.go` |
 | SQL case/event/evidence | `internal/repository/store.go` |
@@ -117,24 +148,25 @@ Thêm các test: reporter có 3 strike bị bỏ qua, confirm, staff là reporte
 **HTTP** (`/api/v1`, qua gateway):
 - Các bên (buyer/seller/reporter): `GET /me/cases`, `GET /cases/:no` (kèm `reports`), `POST /cases/:no/{messages, seller-response, offer-response, withdraw, evidence, accept-decision}`, `POST /cases/:no/evidence/:id/complete`, `GET /cases/:no/evidence/:id/content`.
 - Report: `POST /assets/:asset_id/reports` (khách được phép), `POST /reports/verify-email` (public).
-- Staff: `GET /staff/queue` (thêm AWAITING_INFO, CONFIRMED), `GET /staff/metrics` (admin), `POST /staff/cases/:no/{claim, decide, approve, request-info}`, `GET /staff/cases/:no/evidence/:id/url`.
+- Staff: `GET /staff/queue` (thêm AWAITING_INFO, CONFIRMED), `GET /staff/metrics` (admin), `POST /staff/cases/:no/{claim, decide, approve, request-info, enforce}`, `GET /staff/cases/:no/evidence/:id/url`.
   - `decide` với report dùng `outcome=reject_violation|confirm_violation`, kèm `bad_faith_reports: [id]` (chỉ khi reject).
 - Public (có rate limit): `GET /evidence-links/:token`.
 
 **Event** (exchange `fdasmart.events`, outbox):
 - Consume:
-  - Dispute: `escrow.disputed`, `asset.integrity_checked`, `ai.dispute_analyzed`.
+  - Dispute: `escrow.disputed` (có `parent_case_id` → system dispute R7), `asset.integrity_checked`, `ai.dispute_analyzed`.
   - Violation: `ai.violation_checked`.
   - Projection: `asset.listed`, `asset.delisted`, `profile.kyc_reviewed`.
 - Publish:
   - Dispute: `dispute.opened`, `dispute.seller_responded`, `dispute.escalated` (có thêm reason `freeze_expired`), `dispute.analysis_requested`, `dispute.decided`, `dispute.resolved`, `dispute.withdrawn`.
-  - Violation: `violation.reported`, `violation.frozen` (có `frozen_until`, `reason`), `violation.unfrozen`, `violation.rejected`.
+  - Violation: `violation.reported`, `violation.frozen` (có `frozen_until`, `reason`), `violation.unfrozen`, `violation.rejected`, `violation.enforced` (`reason` = claim), `violation.closed` (hết appeal window của case đã enforce).
+  - Seller: `seller.risk_tier_raised` (`tier`, `strike_severity`), `account.suspend_requested`.
 
 **Env chính:**
 - Thời hạn:
   - `RESPONSE_WINDOW` 72h, `ANALYSIS_TIMEOUT` 30m, `REVIEW_SLA` 48h, `APPEAL_WINDOW` 168h, `CLAIM_TTL` 2h.
   - `FREEZE_MAX` 168h, `INFO_WINDOW` 120h, `STRIKE_TTL` 8760h, `REPORT_VERIFY_TTL` 24h.
-- Ngưỡng: `MODERATOR_MAX_VND` 2000000, `EVIDENCE_MAX_BYTES` 50MB, `EVIDENCE_MAX_FILES` 10, `REPORTS_PER_DAY` 3.
+- Ngưỡng: `MODERATOR_MAX_VND` 2000000, `EVIDENCE_MAX_BYTES` 50MB, `EVIDENCE_MAX_FILES` 10, `REPORTS_PER_DAY` 3, `SELLER_TIER_STRIKES` 2, `SELLER_SUSPEND_STRIKES` 5 (≥ tier). escrow: `RISK_HOLDBACK_BPS` 3000.
 - Mail: `SMTP_HOST` (bắt buộc ở production), `SMTP_PORT/FROM/USER/PASS`, `PUBLIC_WEB_URL`.
 - Khoá: `DISPUTE_DATA_KEY` (bắt buộc ở production; dẫn xuất ra khoá HMAC cho email/IP và khoá ký link staff).
 
@@ -145,7 +177,7 @@ Các con số trên đều là tham số `[GIẢ ĐỊNH]`, chưa chốt pháp l
 - **Unit/integration:** AppControl chặn `go test` trên host, nên chạy trong container `golang:1.26-alpine`. Cần một PG16 mới đã migrate và biến `TEST_DATABASE_URL` (cách làm giống escrow HANDOVER §5). Test dùng id ngẫu nhiên nên chạy lại trên cùng DB vẫn xanh.
 - **E2E:** `services/asset-service/test/e2e/e2e_dispute.py` (xem README ở đó).
   - Stack `p3e2e` cần: postgres, rabbitmq, redis, mailhog (API 28025), minio, clamav, asset-service + asset-worker, api-gateway, escrow-service + worker, dispute-service + worker.
-  - Stack E2E đặt `ANALYSIS_TIMEOUT=60s`, `APPEAL_WINDOW=20s`, `FREEZE_MAX=45s`.
+  - Stack E2E đặt `ANALYSIS_TIMEOUT=60s`, `APPEAL_WINDOW=20s`, `FREEZE_MAX=45s`, `SELLER_SUSPEND_STRIKES=3` (một lần enforce malware vừa nâng tier vừa suspend).
 - **Sửa query asset-service:** chạy lại sqlc (`sqlc.yaml`): `MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W):/src" -w /src sqlc/sqlc:1.27.0 generate`.
 - **Scan:** govulncheck phải mount **cả repo**, vì `go-auth` được `replace` tới `../../packages`.
 - **Sau khi sửa code:** chạy `graphify update .`.
@@ -163,6 +195,8 @@ Các con số trên đều là tham số `[GIẢ ĐỊNH]`, chưa chốt pháp l
 - **Header danh tính không có chữ ký** trên route optional bị coi là khách (go-auth `Optional`), còn chữ ký sai thì 401. Đây là hành vi đúng; danh tính giả không bao giờ được chấp nhận.
 - **Test AST lúc đầu chỉ đếm lời gọi trực tiếp** nên bỏ lọt method value. Giờ mọi Ident/Selector đều là cạnh. Nếu sửa test này, chạy lại mutation.
 - **Usecase tự trim khoảng trắng của rationale.** Chuỗi test phải đủ ≥ 60 ký tự sau khi trim.
+- **Report mới lên asset đã bị enforce** được nối vào case violation đang mở (APPEAL_WINDOW vẫn là "mở"). Test cần case chưa enforce thì dùng asset khác.
+- **Clawback thủ công trước đó có thể đã vét hết holdback** (→ CLAWED_BACK); khi đó enforcement không clawback nữa (chỉ đơn còn HELD). Test muốn nhánh clawback thì clawback trước ít hơn holdback.
 
 ## 7. Việc còn mở
 
@@ -175,5 +209,6 @@ Các con số trên đều là tham số `[GIẢ ĐỊNH]`, chưa chốt pháp l
   - Trường "điều khoản vi phạm" (chờ content policy).
   - Backfill `dispute.assets` cho asset niêm yết trước khi deploy.
   - escrow-service rate limit theo `c.IP()`.
+  - Phase 6: đơn AWAITING_PAYMENT của asset bị gỡ (để hết hạn tự nhiên); đơn đang DISPUTED do buyer mở không gắn R7; burn NFT on-chain; buyer đã mua mất quyền tải; access token còn sống ≤ 15' sau suspend; thưởng reporter (D3) → badge M02.
 - **Phải làm trước demo:** seed `policy_versions` hiện là `v0-draft`, cần thay bằng content policy v1 thật (spec §11).
-- **Phase tiếp:** 6 enforcement saga (admin + four-eyes; gỡ asset, system_dispute R7 cho đơn đang trong window, clawback, strike seller, suspend) → 7 timeline/anchoring → 8 appeal → 9 hardening.
+- **Phase tiếp:** 7 timeline/anchoring → 8 appeal (+ restore: `violation.restored`, hạ tier, gỡ suspend) → 9 hardening.

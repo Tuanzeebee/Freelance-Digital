@@ -54,7 +54,11 @@ type Config struct {
 	StrikeTTL       time.Duration
 	ReportVerifyTTL time.Duration
 	ReportsPerDay   int
-	PublicWebURL    string // the web page guests land on from the email link
+	// Weighted active seller strikes that raise the holdback tier / suspend
+	// the seller ([GIẢ ĐỊNH], spec §7.3 step 4).
+	TierStrikes    int
+	SuspendStrikes int
+	PublicWebURL   string // the web page guests land on from the email link
 
 	// Outbound mail (guest report confirmation). Empty host: noop sender (dev only).
 	SMTPHost string
@@ -116,6 +120,12 @@ func Load() (*Config, error) {
 	}
 	if cfg.ReportsPerDay, err = strconv.Atoi(getEnv("REPORTS_PER_DAY", "3")); err != nil || cfg.ReportsPerDay <= 0 {
 		return nil, fmt.Errorf("config.Load: REPORTS_PER_DAY must be a positive integer")
+	}
+	if cfg.TierStrikes, err = strconv.Atoi(getEnv("SELLER_TIER_STRIKES", "2")); err != nil || cfg.TierStrikes <= 0 {
+		return nil, fmt.Errorf("config.Load: SELLER_TIER_STRIKES must be a positive integer")
+	}
+	if cfg.SuspendStrikes, err = strconv.Atoi(getEnv("SELLER_SUSPEND_STRIKES", "5")); err != nil || cfg.SuspendStrikes < cfg.TierStrikes {
+		return nil, fmt.Errorf("config.Load: SELLER_SUSPEND_STRIKES must be an integer >= SELLER_TIER_STRIKES")
 	}
 	prod := cfg.AppEnv == "production"
 	if prod && cfg.InternalHMACSecret == "dev-internal-secret" {

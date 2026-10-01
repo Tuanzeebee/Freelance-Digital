@@ -44,3 +44,11 @@ func TestEvaluate_AllFacts_OnlyFavorBuyerOnProvenDefect(t *testing.T) {
 		}
 	}
 }
+
+func TestAssetRemoved_FavorsBuyerAndNamesTheCase(t *testing.T) {
+	m := AssetRemoved("VIO-2026-000007")
+	if m.RuleID != R7AssetRemoved || m.Outcome != "favor_buyer" || len(m.Rationale) < 50 ||
+		!strings.Contains(m.Rationale, "VIO-2026-000007") || !strings.Contains(m.Rationale, R7AssetRemoved) {
+		t.Fatalf("%+v", m)
+	}
+}
