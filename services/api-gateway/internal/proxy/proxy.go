@@ -32,6 +32,7 @@ type Config struct {
 //     /dev/*                           escrow-service, require access token
 //   - POST /payments/webhook/:provider escrow-service, public (provider-signed)
 //   - GET /orders/:id/proof            escrow-service, public (hashes only)
+//   - GET /cases/:case_no/proof        dispute-service, public (hashes only)
 //   - /cases*, /me/cases, /staff/*     dispute-service, require access token
 //   - GET /evidence-links/:token       dispute-service, public (signed 60s token)
 //   - POST /assets/:id/reports         dispute-service, optional (guests report)
@@ -109,6 +110,7 @@ func Register(app *fiber.App, cfg Config) {
 
 	// -- dispute-service (Module 06, ADR-006): cases are opened through
 	// escrow's POST /orders/:id/dispute; roles are checked inside the service.
+	api.Get("/cases/:case_no/proof", dispute) // anyone can verify a case's anchored history
 	for _, p := range []string{"/cases", "/cases/*", "/me/cases", "/me/cases/*", "/staff/*"} {
 		api.All(p, cfg.RequireAuth, dispute)
 	}
