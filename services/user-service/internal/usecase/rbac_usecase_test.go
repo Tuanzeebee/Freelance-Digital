@@ -88,6 +88,15 @@ func (f *fakeAccountRepo) SetBanned(_ context.Context, id uuid.UUID, banned bool
 	return nil
 }
 
+func (f *fakeAccountRepo) Suspend(_ context.Context, id uuid.UUID) (bool, error) {
+	a, ok := f.accounts[id]
+	if !ok || (a.Status != entity.StatusActive && a.Status != entity.StatusPendingProfile) {
+		return false, nil
+	}
+	a.Status = entity.StatusSuspended
+	return true, nil
+}
+
 func (f *fakeAccountRepo) MarkEmailVerified(_ context.Context, id uuid.UUID, at time.Time) error {
 	if a, ok := f.accounts[id]; ok && a.Status == entity.StatusPendingVerification {
 		a.EmailVerifiedAt = &at

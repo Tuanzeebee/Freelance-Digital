@@ -322,3 +322,124 @@ func TestMarketQueries_SaleStatusETagAndKeysetPages(t *testing.T) {
 		t.Fatal("attestation for another wallet must not stick")
 	}
 }
+
+// Module 06 (ADR-006 Q8): the freeze SQL — pause + event only if listed, one
+// freeze per asset, the owner cannot relist, only the freezing case lifts it.
+func TestFreezeQueries_PauseBlockRelist(t *testing.T) {
+	pool := testPool(t)
+	repo := NewAssetRepository(pool)
+	ctx := context.Background()
+	a := newAsset(entity.StatusRegistered)
+	if err := repo.Create(ctx, a, "seed"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE assets SET sale_status='LISTED', price_vnd=1000, price_avax_wei=1 WHERE id=$1`, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	ev := func(k string) OutboxEvent {
+		return OutboxEvent{Exchange: ExchangePlatformEvents, RoutingKey: "asset." + k, Payload: map[string]string{"k": k + "-" + a.ID.String()}}
+	}
+	caseID := uuid.New()
+	if ok, err := repo.Freeze(ctx, a.ID, caseID, ev("delisted")); err != nil || !ok {
+		t.Fatalf("freeze: %v %v", ok, err)
+	}
+	if ok, err := repo.Freeze(ctx, a.ID, uuid.New(), ev("delisted")); err != nil || ok {
+		t.Fatalf("second freeze: %v %v", ok, err)
+	}
+	got, _ := repo.GetByID(ctx, a.ID)
+	if got.SaleStatus != entity.SalePaused || pendingOutbox(t, pool, "delisted-"+a.ID.String()) != 1 {
+		t.Fatalf("frozen asset: %s", got.SaleStatus)
+	}
+	if frozen, _ := repo.IsFrozen(ctx, a.ID); !frozen {
+		t.Fatal("IsFrozen")
+	}
+	if err := repo.SetSaleStatus(ctx, a.ID, a.OwnerID, entity.SalePaused, entity.SaleListed); !errors.Is(err, ErrStaleState) {
+		t.Fatalf("owner relisting a frozen asset: %v", err)
+	}
+	if ok, err := repo.Unfreeze(ctx, a.ID, uuid.New(), ev("listed")); err != nil || ok {
+		t.Fatalf("another case lifting: %v %v", ok, err)
+	}
+	if ok, err := repo.Unfreeze(ctx, a.ID, caseID, ev("listed")); err != nil || !ok {
+		t.Fatalf("unfreeze: %v %v", ok, err)
+	}
+	got, _ = repo.GetByID(ctx, a.ID)
+	if got.SaleStatus != entity.SaleListed || pendingOutbox(t, pool, "listed-"+a.ID.String()) != 1 {
+		t.Fatalf("relisted: %s", got.SaleStatus)
+	}
+	if frozen, _ := repo.IsFrozen(ctx, a.ID); frozen {
+		t.Fatal("freeze row left behind")
+	}
+	if ok, err := repo.Freeze(ctx, uuid.New(), caseID, ev("delisted")); err != nil || ok {
+		t.Fatalf("unknown asset: %v %v", ok, err)
+	}
+}
+
+// Module 06 Phase 6: removal for an enforced violation — soft delete that keeps
+// the content hash, drops the freeze, writes asset.delisted only if listed, once.
+func TestRemoveForViolation_SoftDeleteKeepsHashOnce(t *testing.T) {
+	pool := testPool(t)
+	repo := NewAssetRepository(pool)
+	ctx := context.Background()
+	a := newAsset(entity.StatusRegistered)
+	if err := repo.Create(ctx, a, "seed"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE assets SET sale_status='LISTED', price_vnd=1000, price_avax_wei=1 WHERE id=$1`, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	ev := OutboxEvent{Exchange: ExchangePlatformEvents, RoutingKey: "asset.delisted", Payload: map[string]string{"k": "removed-" + a.ID.String()}}
+	if ok, err := repo.Freeze(ctx, a.ID, uuid.New(), OutboxEvent{Exchange: ExchangePlatformEvents, RoutingKey: "asset.delisted",
+		Payload: map[string]string{"k": "frozen-" + a.ID.String()}}); err != nil || !ok {
+		t.Fatalf("freeze: %v %v", ok, err)
+	}
+	for i, want := range []bool{true, false} {
+		if ok, err := repo.RemoveForViolation(ctx, a.ID, ev); err != nil || ok != want {
+			t.Fatalf("remove #%d: %v %v", i, ok, err)
+		}
+	}
+	if _, err := repo.GetByID(ctx, a.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("removed asset still visible: %v", err)
+	}
+	var hash *string
+	var sale string
+	if err := pool.QueryRow(ctx, `SELECT content_hash, sale_status FROM assets WHERE id = $1`, a.ID).Scan(&hash, &sale); err != nil {
+		t.Fatal(err)
+	}
+	if hash == nil || *hash != a.ContentHash || sale != entity.SalePaused {
+		t.Fatalf("hash must be kept, sale paused: %v %s", hash, sale)
+	}
+	if frozen, _ := repo.IsFrozen(ctx, a.ID); frozen || pendingOutbox(t, pool, "removed-"+a.ID.String()) != 0 {
+		t.Fatal("frozen asset was already delisted: no second event, no freeze row")
+	}
+
+	b := newAsset(entity.StatusRegistered)
+	if err := repo.Create(ctx, b, "seed"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE assets SET sale_status='LISTED', price_vnd=1000, price_avax_wei=1 WHERE id=$1`, b.ID); err != nil {
+		t.Fatal(err)
+	}
+	ev.Payload = map[string]string{"k": "removed-" + b.ID.String()}
+	if ok, err := repo.RemoveForViolation(ctx, b.ID, ev); err != nil || !ok || pendingOutbox(t, pool, "removed-"+b.ID.String()) != 1 {
+		t.Fatalf("listed asset: one asset.delisted: %v %v", ok, err)
+	}
+	// Phase 8: overturned on appeal → back, paused; an owner-deleted asset (hash cleared) is not resurrected.
+	for i, want := range []bool{true, false} {
+		if ok, err := repo.RestoreAfterAppeal(ctx, b.ID); err != nil || ok != want {
+			t.Fatalf("restore #%d: %v %v", i, ok, err)
+		}
+	}
+	if got, err := repo.GetByID(ctx, b.ID); err != nil || got.SaleStatus != entity.SalePaused {
+		t.Fatalf("restored asset: %v %+v", err, got)
+	}
+	c := newAsset(entity.StatusPassed)
+	if err := repo.Create(ctx, c, "seed"); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.SoftDelete(ctx, c.ID, c.OwnerID); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := repo.RestoreAfterAppeal(ctx, c.ID); err != nil || ok {
+		t.Fatalf("owner-deleted asset must stay deleted: %v %v", ok, err)
+	}
+}

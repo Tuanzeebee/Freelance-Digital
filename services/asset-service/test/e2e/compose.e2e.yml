@@ -8,7 +8,7 @@ services:
   redis:
     ports: !override ["26379:6379"]
   mailhog:
-    ports: !reset []
+    ports: !override ["28025:8025"] # e2e_dispute reads guest report links from the API
   minio:
     ports: !override ["29000:9000"]
   meilisearch:
@@ -52,3 +52,18 @@ services:
       # itself by restarting the worker (every job runs once at start).
       ANCHOR_INTERVAL: 1h
       ANCHOR_RETRY_AFTER: 15s
+  dispute-service:
+    ports: !override ["28087:8087"]
+    environment: &dispute-e2e
+      # presigned evidence PUTs from the test host go to this stack's MinIO
+      MINIO_PUBLIC_ENDPOINT: localhost:29000
+      # short appeal window so the E2E sees APPEAL_WINDOW -> CLOSED -> money
+      ANALYSIS_TIMEOUT: 60s # the asset-worker re-check, not the timeout, must move cases
+      APPEAL_WINDOW: 20s
+      FREEZE_MAX: 45s # Phase 5: an unhandled freeze lifts itself and escalates
+      SELLER_SUSPEND_STRIKES: "3" # Phase 6: one malware enforcement (3) both raises the tier and suspends
+      # Phase 7: like escrow-worker, no anchoring rounds on a timer (each anchor tx
+      # mines an Anvil block); the E2E restarts dispute-worker to run one.
+      ANCHOR_INTERVAL: 1h
+  dispute-worker:
+    environment: *dispute-e2e

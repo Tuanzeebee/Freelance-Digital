@@ -102,11 +102,13 @@ WHERE id = @id AND owner_id = @owner_id AND updated_at = @expected_updated_at AN
 
 -- name: SetSaleStatus :execrows
 -- CAS on sale_status. listed_at marks the (re)listing time for "newest".
+-- A frozen asset (violation review, ADR-006) cannot be put back on sale.
 UPDATE assets SET
     sale_status = @to_status::text,
     listed_at   = CASE WHEN @to_status::text = 'LISTED' THEN NOW() ELSE listed_at END,
     updated_at  = NOW()
-WHERE id = @id AND owner_id = @owner_id AND sale_status = @from_status AND deleted_at IS NULL;
+WHERE id = @id AND owner_id = @owner_id AND sale_status = @from_status AND deleted_at IS NULL
+  AND (@to_status::text <> 'LISTED' OR NOT EXISTS (SELECT 1 FROM asset_freezes f WHERE f.asset_id = assets.id));
 
 -- name: ListListedNewest :many
 SELECT * FROM asset_rows
@@ -171,3 +173,45 @@ LIMIT @page_size;
 -- Moderation queue, oldest first.
 SELECT * FROM asset_rows WHERE status = 'HOLD' AND deleted_at IS NULL
 ORDER BY updated_at, id LIMIT @page_size;
+
+-- name: LockSaleStatus :one
+-- Serialises a freeze with the owner's list/unlist of the same asset.
+SELECT sale_status FROM assets WHERE id = @id AND deleted_at IS NULL FOR UPDATE;
+
+-- name: InsertFreeze :execrows
+-- One freeze per asset; a redelivered violation.frozen inserts nothing.
+INSERT INTO asset_freezes (asset_id, case_id, was_listed)
+VALUES (@asset_id, @case_id, @was_listed)
+ON CONFLICT (asset_id) DO NOTHING;
+
+-- name: PauseFrozen :execrows
+UPDATE assets SET sale_status = 'PAUSED', updated_at = NOW()
+WHERE id = @id AND sale_status = 'LISTED';
+
+-- name: DeleteFreeze :many
+-- Only the case that froze the asset lifts it.
+DELETE FROM asset_freezes WHERE asset_id = @asset_id AND case_id = @case_id RETURNING was_listed;
+
+-- name: RelistUnfrozen :execrows
+UPDATE assets SET sale_status = 'LISTED', listed_at = NOW(), updated_at = NOW()
+WHERE id = @id AND sale_status = 'PAUSED' AND status = 'REGISTERED'
+  AND price_vnd IS NOT NULL AND price_avax_wei IS NOT NULL AND deleted_at IS NULL;
+
+-- name: IsFrozen :one
+SELECT EXISTS (SELECT 1 FROM asset_freezes WHERE asset_id = @asset_id);
+
+-- name: RemoveForViolation :execrows
+-- Module 06 enforcement: soft delete that KEEPS content_hash (UNIQUE), so the
+-- removed bundle cannot be uploaded again.
+UPDATE assets SET deleted_at = NOW(), updated_at = NOW(),
+  sale_status = CASE WHEN sale_status = 'LISTED' THEN 'PAUSED' ELSE sale_status END
+WHERE id = @id AND deleted_at IS NULL;
+
+-- name: RestoreAfterAppeal :execrows
+-- Module 06 Phase 8: a removal overturned on appeal. Only a violation removal
+-- keeps content_hash (an owner delete clears it); the sale stays PAUSED.
+UPDATE assets SET deleted_at = NULL, updated_at = NOW()
+WHERE id = @id AND deleted_at IS NOT NULL AND content_hash IS NOT NULL;
+
+-- name: DeleteAssetFreezes :exec
+DELETE FROM asset_freezes WHERE asset_id = @asset_id;

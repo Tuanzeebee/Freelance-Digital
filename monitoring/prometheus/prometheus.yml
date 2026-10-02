@@ -22,6 +22,13 @@ scrape_configs:
   - job_name: "escrow-worker"
     static_configs:
       - targets: ["escrow-worker:9090"]
+  - job_name: "dispute-service"
+    static_configs:
+      - targets: ["dispute-service:8087"]
+  # Ops gauges (backlog, SLA, AI agreement, anchor lag) are read from the DB here.
+  - job_name: "dispute-worker"
+    static_configs:
+      - targets: ["dispute-worker:9090"]
   # Queue depth / consumer lag per queue (asset-service.status, .jobs, .search,
   # blockchain-service.registrar): built-in rabbitmq_prometheus plugin.
   - job_name: "rabbitmq"

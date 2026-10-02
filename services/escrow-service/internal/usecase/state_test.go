@@ -26,6 +26,7 @@ func TestCanTransition_EveryPair_MatchesEdgeTable(t *testing.T) {
 		{entity.StatusClaimWindow, entity.StatusDisputed}:        true,
 		{entity.StatusDisputed, entity.StatusCompleted}:          true,
 		{entity.StatusDisputed, entity.StatusRefundPending}:      true,
+		{entity.StatusDisputed, entity.StatusClaimWindow}:        true, // withdrawn in M06
 		{entity.StatusRefundPending, entity.StatusRefunded}:      true,
 	}
 	for _, from := range allStatuses {

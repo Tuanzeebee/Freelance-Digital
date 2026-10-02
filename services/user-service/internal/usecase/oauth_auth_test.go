@@ -76,7 +76,7 @@ func (f *fakeOAuthProvider) Configured() bool { return f.configured }
 func (fx *authFixture) withOAuth() *fakeOAuthProvider {
 	provider := newFakeOAuthProvider()
 	repo := newFakeOAuthRepo()
-	fx.uc.oauthProvider = provider
+	fx.uc.oauthProviders = map[string]oauth.Provider{"google": provider}
 	fx.uc.oauthRepo = repo
 	// rebind tx bundle so transactional inserts hit the same fake
 	fx.uc.tx = fakeTx{repos: repository.Repos{
@@ -96,7 +96,7 @@ func TestOAuthCallback_NewVerifiedEmail_CreatesActiveAccount(t *testing.T) {
 		Provider: "google", Sub: "sub-1", Email: "alice@gmail.com", EmailVerified: true, Name: "Alice",
 	}
 
-	out, err := fx.uc.OAuthGoogleCallback(context.Background(), "code-1", "verifier", SessionMeta{IP: "1.2.3.4"})
+	out, err := fx.uc.OAuthCallback(context.Background(), "google", "code-1", "verifier", SessionMeta{IP: "1.2.3.4"})
 	if err != nil {
 		t.Fatalf("callback: %v", err)
 	}
@@ -129,11 +129,11 @@ func TestOAuthCallback_KnownSub_LogsIntoSameAccount(t *testing.T) {
 		Provider: "google", Sub: "sub-1", Email: "alice@gmail.com", EmailVerified: true,
 	}
 
-	first, err := fx.uc.OAuthGoogleCallback(context.Background(), "code-1", "v", SessionMeta{})
+	first, err := fx.uc.OAuthCallback(context.Background(), "google", "code-1", "v", SessionMeta{})
 	if err != nil {
 		t.Fatalf("first: %v", err)
 	}
-	second, err := fx.uc.OAuthGoogleCallback(context.Background(), "code-1", "v", SessionMeta{})
+	second, err := fx.uc.OAuthCallback(context.Background(), "google", "code-1", "v", SessionMeta{})
 	if err != nil {
 		t.Fatalf("second: %v", err)
 	}
@@ -153,7 +153,7 @@ func TestOAuthCallback_VerifiedEmailMatchesExistingAccount_AutoLinks(t *testing.
 		Provider: "google", Sub: "sub-9", Email: "alice@example.com", EmailVerified: true,
 	}
 
-	out, err := fx.uc.OAuthGoogleCallback(context.Background(), "code-1", "v", SessionMeta{})
+	out, err := fx.uc.OAuthCallback(context.Background(), "google", "code-1", "v", SessionMeta{})
 	if err != nil {
 		t.Fatalf("callback: %v", err)
 	}
@@ -177,7 +177,7 @@ func TestOAuthCallback_UnverifiedEmail_Refused(t *testing.T) {
 		Provider: "google", Sub: "sub-9", Email: "alice@example.com", EmailVerified: false,
 	}
 
-	_, err := fx.uc.OAuthGoogleCallback(context.Background(), "code-1", "v", SessionMeta{})
+	_, err := fx.uc.OAuthCallback(context.Background(), "google", "code-1", "v", SessionMeta{})
 	if !errors.Is(err, ErrOAuthEmailUnverified) {
 		t.Fatalf("D3: unverified email must be refused; got %v", err)
 	}
@@ -194,7 +194,7 @@ func TestOAuthCallback_MissingEmail_Refused(t *testing.T) {
 	provider := fx.withOAuth()
 	provider.identities["code-1"] = &oauth.Identity{Provider: "google", Sub: "sub-1", EmailVerified: true}
 
-	if _, err := fx.uc.OAuthGoogleCallback(context.Background(), "code-1", "v", SessionMeta{}); !errors.Is(err, ErrOAuthEmailUnverified) {
+	if _, err := fx.uc.OAuthCallback(context.Background(), "google", "code-1", "v", SessionMeta{}); !errors.Is(err, ErrOAuthEmailUnverified) {
 		t.Fatalf("missing email must be refused; got %v", err)
 	}
 }
@@ -208,7 +208,7 @@ func TestOAuthCallback_BannedAccount_Rejected(t *testing.T) {
 		Provider: "google", Sub: "sub-9", Email: "alice@example.com", EmailVerified: true,
 	}
 
-	if _, err := fx.uc.OAuthGoogleCallback(context.Background(), "code-1", "v", SessionMeta{}); !errors.Is(err, ErrAccountBanned) {
+	if _, err := fx.uc.OAuthCallback(context.Background(), "google", "code-1", "v", SessionMeta{}); !errors.Is(err, ErrAccountBanned) {
 		t.Fatalf("guardAccountLoginable must run on oauth (§6.3); got %v", err)
 	}
 }
@@ -216,22 +216,25 @@ func TestOAuthCallback_BannedAccount_Rejected(t *testing.T) {
 func TestOAuthCallback_BadCode_ExchangeFails(t *testing.T) {
 	fx := newAuthFixture(t)
 	fx.withOAuth()
-	if _, err := fx.uc.OAuthGoogleCallback(context.Background(), "nope", "v", SessionMeta{}); !errors.Is(err, ErrOAuthExchangeFailed) {
+	if _, err := fx.uc.OAuthCallback(context.Background(), "google", "nope", "v", SessionMeta{}); !errors.Is(err, ErrOAuthExchangeFailed) {
 		t.Fatalf("want ErrOAuthExchangeFailed; got %v", err)
 	}
 }
 
 func TestOAuthStart_UnconfiguredProvider_Unavailable(t *testing.T) {
 	fx := newAuthFixture(t)
-	if _, _, _, err := fx.uc.OAuthGoogleStart(context.Background()); !errors.Is(err, ErrOAuthNotConfigured) {
+	if _, _, _, err := fx.uc.OAuthStart(context.Background(), "google"); !errors.Is(err, ErrOAuthNotConfigured) {
 		t.Fatalf("nil provider: want ErrOAuthNotConfigured; got %v", err)
 	}
 	provider := fx.withOAuth()
+	if _, _, _, err := fx.uc.OAuthStart(context.Background(), "myspace"); !errors.Is(err, ErrOAuthNotConfigured) {
+		t.Fatalf("unknown provider: want ErrOAuthNotConfigured; got %v", err)
+	}
 	provider.configured = false
-	if _, _, _, err := fx.uc.OAuthGoogleStart(context.Background()); !errors.Is(err, ErrOAuthNotConfigured) {
+	if _, _, _, err := fx.uc.OAuthStart(context.Background(), "google"); !errors.Is(err, ErrOAuthNotConfigured) {
 		t.Fatalf("unconfigured: want ErrOAuthNotConfigured; got %v", err)
 	}
-	if _, err := fx.uc.OAuthGoogleCallback(context.Background(), "c", "v", SessionMeta{}); !errors.Is(err, ErrOAuthNotConfigured) {
+	if _, err := fx.uc.OAuthCallback(context.Background(), "google", "c", "v", SessionMeta{}); !errors.Is(err, ErrOAuthNotConfigured) {
 		t.Fatalf("callback unconfigured: want ErrOAuthNotConfigured; got %v", err)
 	}
 }
@@ -239,7 +242,7 @@ func TestOAuthStart_UnconfiguredProvider_Unavailable(t *testing.T) {
 func TestOAuthStart_ReturnsURLWithStateAndChallenge(t *testing.T) {
 	fx := newAuthFixture(t)
 	fx.withOAuth()
-	authURL, state, verifier, err := fx.uc.OAuthGoogleStart(context.Background())
+	authURL, state, verifier, err := fx.uc.OAuthStart(context.Background(), "google")
 	if err != nil {
 		t.Fatalf("start: %v", err)
 	}

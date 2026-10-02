@@ -102,8 +102,23 @@ type AssetRepository interface {
 	// UpdateMetadata applies an owner edit if the row is still at expected
 	// updated_at (ETag); ErrStaleState otherwise.
 	UpdateMetadata(ctx context.Context, id, ownerID uuid.UUID, expected time.Time, p MetadataPatch, events ...OutboxEvent) error
-	// SetSaleStatus moves sale_status from → to (CAS); ErrStaleState otherwise.
+	// SetSaleStatus moves sale_status from → to (CAS); ErrStaleState otherwise
+	// (also when relisting a frozen asset).
 	SetSaleStatus(ctx context.Context, id, ownerID uuid.UUID, from, to string, events ...OutboxEvent) error
+	// Freeze takes an asset off sale for a violation case (Module 06); the
+	// event is written only if it was listed. False: already frozen or gone.
+	Freeze(ctx context.Context, assetID, caseID uuid.UUID, delisted OutboxEvent) (bool, error)
+	// Unfreeze lifts caseID's freeze and relists the asset if the freeze had
+	// taken it off sale; true when it went back on sale.
+	Unfreeze(ctx context.Context, assetID, caseID uuid.UUID, listed OutboxEvent) (bool, error)
+	IsFrozen(ctx context.Context, assetID uuid.UUID) (bool, error)
+	// RemoveForViolation soft-deletes an asset for an enforced violation
+	// (Module 06), keeping its content hash and dropping its freeze; the
+	// event is written only if it was listed. False: already removed.
+	RemoveForViolation(ctx context.Context, assetID uuid.UUID, delisted OutboxEvent) (bool, error)
+	// RestoreAfterAppeal undoes RemoveForViolation (sale stays PAUSED); false
+	// when there was nothing to restore.
+	RestoreAfterAppeal(ctx context.Context, assetID uuid.UUID) (bool, error)
 	ListListed(ctx context.Context, q ListQuery) ([]*entity.Asset, error)
 	ListOwner(ctx context.Context, ownerID uuid.UUID, status *string, afterCreated *time.Time, afterID uuid.UUID, limit int32) ([]*entity.Asset, error)
 	ListAllListed(ctx context.Context, afterID uuid.UUID, limit int32) ([]*entity.Asset, error)

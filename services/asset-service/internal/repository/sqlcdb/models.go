@@ -69,6 +69,13 @@ type AssetDownloadAudit struct {
 	CreatedAt time.Time
 }
 
+type AssetFreeze struct {
+	AssetID   uuid.UUID
+	CaseID    uuid.UUID
+	WasListed bool
+	FrozenAt  time.Time
+}
+
 type AssetOutbox struct {
 	ID          uuid.UUID
 	Exchange    string

@@ -1,15 +1,29 @@
 'use client';
 
-// Real sign-in against user-service: email + password (with email OTP
-// verification and TOTP MFA) or Sign-In with Ethereum through wagmi.
-import React, { useState } from 'react';
+// Sign-in without a signup step (ADR-005): a wallet (MetaMask / OKX / Core,
+// SIWE), Google / GitHub OAuth, or a 6-digit code mailed to the address. The
+// first sign-in creates the account; TOTP-enabled accounts get the MFA step.
+import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { Loader2, Mail, ShieldCheck, Wallet, X } from 'lucide-react';
+import { ArrowLeft, Download, Loader2, Mail, ShieldCheck, Wallet, X } from 'lucide-react';
 import { useAccount, useConnect, useSignMessage, useSwitchChain } from 'wagmi';
 
 import { errorMessage } from '@/lib/api';
-import { Session, legacyProfile, login, register, resendOtp, siweLogin, verifyEmail, verifyMfa } from '@/lib/session';
+import {
+  LoginResult,
+  OAuthProvider,
+  Session,
+  emailStart,
+  emailVerify,
+  isFreshAccount,
+  legacyProfile,
+  oauthUrl,
+  siweLogin,
+  verifyMfa,
+} from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
+import { SupportedWallet, pickWallets } from '@/lib/wallets';
+import { CoreWalletLogo, MetaMaskLogo, OkxLogo } from '@/app/components/shared/WalletLogos';
 
 export interface AuthUserData {
   email: string;
@@ -20,46 +34,102 @@ export interface AuthUserData {
   role?: 'client' | 'freelancer' | 'admin';
 }
 
+/** Maps a session to the payload ClientLayout routes on (onboarding if new). */
+export function toAuthUserData(s: Session): AuthUserData {
+  const p = legacyProfile(s);
+  const fresh = isFreshAccount(s);
+  return { ...p, role: p.role as AuthUserData['role'], isNewUser: fresh, needsOnboarding: fresh };
+}
+
 interface AuthViewProps {
   lang: 'VN' | 'EN';
   onBack: () => void;
-  defaultMode?: 'login' | 'register';
   onAuthSuccess?: (user: AuthUserData) => void;
   isModal?: boolean;
 }
 
-type Step = 'login' | 'register' | 'otp' | 'mfa';
+type Step = 'email' | 'otp' | 'mfa';
+
+const RESEND_COOLDOWN_S = 60;
 
 const inputCls =
   'w-full px-4 py-3 text-sm bg-bg-secondary border border-border-primary rounded-xl focus:border-blue-600 focus:outline-none text-text-primary';
+const primaryBtn =
+  'w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer';
+const rowBtn =
+  'w-full flex items-center gap-3 p-3 rounded-xl border border-border-primary bg-bg-secondary hover:border-blue-600 text-left transition-colors disabled:opacity-50 cursor-pointer';
 
-export default function AuthView({ lang, onBack, defaultMode = 'login', onAuthSuccess, isModal = true }: AuthViewProps) {
+const walletLogo: Record<SupportedWallet['id'], React.ReactNode> = {
+  metamask: <MetaMaskLogo className="w-7 h-7" />,
+  okx: <OkxLogo className="w-7 h-7" />,
+  core: <CoreWalletLogo className="w-7 h-7" />,
+};
+
+function GoogleIcon() {
+  return (
+    <svg className="w-5 h-5" viewBox="0 0 24 24" aria-hidden>
+      <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
+      <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+      <path d="M5.84 14.1c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.08H2.18C1.43 8.55 1 10.22 1 11.99s.43 3.44 1.18 4.91l3.66-2.8z" fill="#FBBC05" />
+      <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.08l3.66 2.8c.87-2.6 3.3-4.5 6.16-4.5z" fill="#EA4335" />
+    </svg>
+  );
+}
+
+function GithubIcon() {
+  return (
+    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path fillRule="evenodd" clipRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
+    </svg>
+  );
+}
+
+export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }: AuthViewProps) {
   const vn = lang === 'VN';
   const tr = (a: string, b: string) => (vn ? a : b);
-  const [tab, setTab] = useState<'email' | 'wallet'>('email');
-  const [step, setStep] = useState<Step>(defaultMode);
+  const [tab, setTab] = useState<'wallet' | 'email'>('wallet');
+  const [step, setStep] = useState<Step>('email');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [displayName, setDisplayName] = useState('');
   const [code, setCode] = useState('');
   const [mfaToken, setMfaToken] = useState('');
-  const [isNew, setIsNew] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
-  const { address, chainId, isConnected } = useAccount();
+  const { address, connector: activeConnector } = useAccount();
   const { connectAsync, connectors } = useConnect();
   const { switchChainAsync } = useSwitchChain();
   const { signMessageAsync } = useSignMessage();
+  const wallets = pickWallets(connectors);
 
-  const done = (s: Session, fresh = isNew) => {
-    const p = legacyProfile(s);
-    onAuthSuccess?.({ ...p, role: p.role as AuthUserData['role'], isNewUser: fresh, needsOnboarding: fresh });
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onBack();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onBack]);
+
+  const done = (s: Session) => onAuthSuccess?.(toAuthUserData(s));
+
+  const finish = (out: LoginResult) => {
+    if ('mfaToken' in out) {
+      setMfaToken(out.mfaToken);
+      setCode('');
+      setStep('mfa');
+      setTab('email');
+    } else {
+      done(out.session);
+    }
   };
 
-  async function run(fn: () => Promise<void>) {
-    setBusy(true);
+  async function run(key: string, fn: () => Promise<void>) {
+    setBusy(key);
     setError(null);
     setInfo(null);
     try {
@@ -67,80 +137,47 @@ export default function AuthView({ lang, onBack, defaultMode = 'login', onAuthSu
     } catch (e) {
       setError(errorMessage(e, lang));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
-  const doLogin = () =>
-    run(async () => {
-      try {
-        const out = await login(email, password);
-        if ('mfaToken' in out) {
-          setMfaToken(out.mfaToken);
-          setCode('');
-          setStep('mfa');
-        } else {
-          done(out.session);
-        }
-      } catch (e) {
-        // Registered but never verified: go straight to the OTP step.
-        if ((e as { code?: string }).code === 'EMAIL_NOT_VERIFIED') {
-          await resendOtp(email).catch(() => undefined);
-          setCode('');
-          setStep('otp');
-          return;
-        }
-        throw e;
+  const walletLogin = (w: SupportedWallet, connector: (typeof connectors)[number]) =>
+    run(w.id, async () => {
+      let addr = activeConnector?.id === connector.id ? address : undefined;
+      if (!addr) {
+        const res = await connectAsync({ connector, chainId: CHAIN.id });
+        addr = res.accounts[0];
+        if (res.chainId !== CHAIN.id) await switchChainAsync({ connector, chainId: CHAIN.id });
+      } else {
+        await switchChainAsync({ connector, chainId: CHAIN.id });
       }
+      const account = addr;
+      done(await siweLogin(account, CHAIN.id, (message) => signMessageAsync({ message, account, connector })));
+    });
+
+  const sendCode = () =>
+    run('send', async () => {
+      if (!/^\S+@\S+\.\S+$/.test(email.trim())) throw new Error(tr('Email không hợp lệ.', 'Invalid email address.'));
+      await emailStart(email);
+      setCode('');
+      setStep('otp');
+      setCooldown(RESEND_COOLDOWN_S);
+      setInfo(tr(`Đã gửi mã 6 số tới ${email.trim()}.`, `We sent a 6-digit code to ${email.trim()}.`));
     });
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (step === 'login') doLogin();
-    if (step === 'register') {
-      if (password.length < 10) return setError(tr('Mật khẩu tối thiểu 10 ký tự.', 'Password must be at least 10 characters.'));
-      run(async () => {
-        await register(email, password, displayName);
-        setIsNew(true);
-        setCode('');
-        setStep('otp');
-        setInfo(tr('Đã gửi mã 6 số tới email của bạn.', 'We sent a 6-digit code to your email.'));
-      });
-    }
-    if (step === 'otp') {
-      run(async () => {
-        await verifyEmail(email, code);
-        const out = await login(email, password);
-        if ('mfaToken' in out) {
-          setMfaToken(out.mfaToken);
-          setCode('');
-          setStep('mfa');
-        } else {
-          done(out.session);
-        }
-      });
-    }
-    if (step === 'mfa') run(async () => done(await verifyMfa(mfaToken, code)));
+    if (step === 'email') sendCode();
+    if (step === 'otp') run('verify', async () => finish(await emailVerify(email, code)));
+    if (step === 'mfa') run('verify', async () => done(await verifyMfa(mfaToken, code)));
   };
 
-  const walletLogin = () =>
-    run(async () => {
-      let addr = address;
-      if (!isConnected || !addr) {
-        const c = connectors[0];
-        if (!c) throw new Error(tr('Không tìm thấy ví trình duyệt. Hãy cài MetaMask.', 'No browser wallet found. Install MetaMask.'));
-        addr = (await connectAsync({ connector: c, chainId: CHAIN.id })).accounts[0];
-      }
-      if (chainId !== CHAIN.id) await switchChainAsync({ chainId: CHAIN.id });
-      done(await siweLogin(addr, CHAIN.id, (message) => signMessageAsync({ message, account: addr })), false);
-    });
+  const social = (provider: OAuthProvider) => {
+    setBusy(provider);
+    window.location.assign(oauthUrl(provider));
+  };
 
-  const title = {
-    login: tr('Đăng nhập', 'Sign in'),
-    register: tr('Tạo tài khoản', 'Create account'),
-    otp: tr('Xác thực email', 'Verify your email'),
-    mfa: tr('Xác thực 2 lớp', 'Two-factor authentication'),
-  }[step];
+  const title = step === 'mfa' ? tr('Xác thực 2 lớp', 'Two-factor authentication') : tr('Đăng nhập Prova', 'Sign in to Prova');
 
   const card = (
     <motion.div
@@ -148,7 +185,7 @@ export default function AuthView({ lang, onBack, defaultMode = 'login', onAuthSu
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.96, y: 12 }}
       transition={{ duration: 0.22 }}
-      className="w-full sm:max-w-md bg-bg-card border border-border-primary dark:border-white/10 rounded-t-[28px] sm:rounded-3xl shadow-2xl relative p-6 text-left"
+      className="w-full sm:max-w-md max-h-[92dvh] overflow-y-auto bg-bg-card border border-border-primary dark:border-white/10 rounded-t-[28px] sm:rounded-3xl shadow-2xl relative p-6 text-left"
       onClick={(e) => e.stopPropagation()}
     >
       <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-blue-500 via-[#0052FF] to-[#00D4B2] rounded-t-[28px] sm:rounded-t-3xl" />
@@ -161,13 +198,18 @@ export default function AuthView({ lang, onBack, defaultMode = 'login', onAuthSu
       </button>
 
       <h2 className="text-xl font-extrabold text-text-primary mt-2">{title}</h2>
+      {step !== 'mfa' && (
+        <p className="text-xs text-text-muted mt-1">
+          {tr('Không cần đăng ký — lần đầu đăng nhập sẽ tự tạo tài khoản.', 'No signup needed — your first sign-in creates the account.')}
+        </p>
+      )}
 
-      {(step === 'login' || step === 'register') && (
+      {step !== 'mfa' && (
         <div className="grid grid-cols-2 gap-2 mt-5 p-1 rounded-xl bg-bg-secondary">
-          {(['email', 'wallet'] as const).map((k) => (
+          {(['wallet', 'email'] as const).map((k) => (
             <button
               key={k}
-              onClick={() => { setTab(k); setError(null); }}
+              onClick={() => { setTab(k); setError(null); setInfo(null); }}
               className={`py-2 rounded-lg text-xs font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer ${tab === k ? 'bg-bg-card text-blue-600 shadow-sm' : 'text-text-muted'}`}
             >
               {k === 'email' ? <Mail className="w-4 h-4" /> : <Wallet className="w-4 h-4" />}
@@ -177,55 +219,55 @@ export default function AuthView({ lang, onBack, defaultMode = 'login', onAuthSu
         </div>
       )}
 
-      {tab === 'wallet' && (step === 'login' || step === 'register') ? (
-        <div className="mt-5 space-y-4">
-          <p className="text-xs text-text-muted">
+      {tab === 'wallet' && step !== 'mfa' ? (
+        <div className="mt-5 space-y-2">
+          {wallets.map(({ wallet: w, connector }) =>
+            connector ? (
+              <button key={w.id} onClick={() => walletLogin(w, connector)} disabled={!!busy} className={rowBtn}>
+                {walletLogo[w.id]}
+                <span className="flex-1 text-sm font-extrabold text-text-primary">{w.name}</span>
+                {busy === w.id ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+                ) : (
+                  <span className="text-[10px] font-bold uppercase text-emerald-600">{tr('Đã cài', 'Detected')}</span>
+                )}
+              </button>
+            ) : (
+              <a key={w.id} href={w.installUrl} target="_blank" rel="noopener noreferrer" className={rowBtn}>
+                {walletLogo[w.id]}
+                <span className="flex-1 text-sm font-extrabold text-text-primary">{w.name}</span>
+                <span className="text-[10px] font-bold uppercase text-text-muted inline-flex items-center gap-1">
+                  <Download className="w-3.5 h-3.5" /> {tr('Cài đặt', 'Install')}
+                </span>
+              </a>
+            ),
+          )}
+          <p className="text-[11px] text-text-muted pt-1">
             {tr(
-              'Ký một thông điệp (EIP-4361) để đăng nhập — không tốn phí, không có giao dịch. Ví chưa liên kết sẽ tạo tài khoản mới.',
-              'Sign a message (EIP-4361) to sign in — free, no transaction. An unlinked wallet creates a new account.',
+              'Ký một thông điệp (EIP-4361) trên Avalanche — miễn phí, không có giao dịch.',
+              'Sign a message (EIP-4361) on Avalanche — free, no transaction.',
             )}
           </p>
-          <button
-            onClick={walletLogin}
-            disabled={busy}
-            className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
-          >
-            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wallet className="w-4 h-4" />}
-            {isConnected && address ? tr(`Ký với ${address.slice(0, 6)}…${address.slice(-4)}`, `Sign with ${address.slice(0, 6)}…${address.slice(-4)}`) : tr('Kết nối MetaMask', 'Connect MetaMask')}
-          </button>
         </div>
       ) : (
         <form onSubmit={submit} className="mt-5 space-y-3" noValidate>
-          {(step === 'login' || step === 'register') && (
-            <>
-              {step === 'register' && (
-                <input className={inputCls} value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={100} placeholder={tr('Tên hiển thị', 'Display name')} autoComplete="name" />
-              )}
-              <input className={inputCls} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@example.com" autoComplete="email" required />
-              <input
-                className={inputCls}
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={step === 'register' ? tr('Mật khẩu (≥ 10 ký tự)', 'Password (≥ 10 characters)') : tr('Mật khẩu', 'Password')}
-                autoComplete={step === 'register' ? 'new-password' : 'current-password'}
-                required
-              />
-            </>
+          {step === 'email' && (
+            <input className={inputCls} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@example.com" autoComplete="email" autoFocus required />
           )}
           {(step === 'otp' || step === 'mfa') && (
             <>
-              <p className="text-xs text-text-muted">
-                {step === 'otp'
-                  ? tr(`Nhập mã 6 số đã gửi tới ${email}.`, `Enter the 6-digit code sent to ${email}.`)
-                  : tr('Nhập mã từ ứng dụng xác thực (hoặc mã khôi phục).', 'Enter the code from your authenticator app (or a recovery code).')}
-              </p>
+              {step === 'mfa' && (
+                <p className="text-xs text-text-muted">
+                  {tr('Nhập mã từ ứng dụng xác thực (hoặc mã khôi phục).', 'Enter the code from your authenticator app (or a recovery code).')}
+                </p>
+              )}
               <input
-                className={`${inputCls} tracking-[0.5em] text-center font-mono`}
+                className={`${inputCls} tracking-[0.5em] text-center font-mono text-lg`}
                 value={code}
                 onChange={(e) => setCode(step === 'otp' ? e.target.value.replace(/\D/g, '').slice(0, 6) : e.target.value.trim().slice(0, 32))}
                 inputMode={step === 'otp' ? 'numeric' : 'text'}
                 autoComplete="one-time-code"
+                aria-label={tr('Mã xác thực', 'Verification code')}
                 autoFocus
               />
             </>
@@ -234,39 +276,41 @@ export default function AuthView({ lang, onBack, defaultMode = 'login', onAuthSu
           {error && <p role="alert" className="text-xs font-semibold text-rose-600">{error}</p>}
           {info && <p className="text-xs font-semibold text-emerald-600">{info}</p>}
 
-          <button
-            type="submit"
-            disabled={busy}
-            className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
-          >
-            {busy && <Loader2 className="w-4 h-4 animate-spin" />}
+          <button type="submit" disabled={!!busy || (step === 'otp' && code.length !== 6)} className={primaryBtn}>
+            {(busy === 'send' || busy === 'verify') && <Loader2 className="w-4 h-4 animate-spin" />}
             {step === 'mfa' && <ShieldCheck className="w-4 h-4" />}
-            {{ login: tr('Đăng nhập', 'Sign in'), register: tr('Đăng ký', 'Sign up'), otp: tr('Xác thực', 'Verify'), mfa: tr('Xác nhận', 'Confirm') }[step]}
+            {{ email: tr('Gửi mã đăng nhập', 'Send login code'), otp: tr('Đăng nhập', 'Sign in'), mfa: tr('Xác nhận', 'Confirm') }[step]}
           </button>
 
-          <div className="text-xs text-text-muted text-center pt-1">
-            {step === 'login' && (
-              <button type="button" onClick={() => { setStep('register'); setError(null); }} className="font-extrabold text-blue-600 hover:underline cursor-pointer">
-                {tr('Chưa có tài khoản? Đăng ký', 'No account? Sign up')}
+          {step === 'otp' && (
+            <div className="flex items-center justify-between text-xs">
+              <button type="button" onClick={() => { setStep('email'); setError(null); setInfo(null); }} className="inline-flex items-center gap-1 font-bold text-text-muted hover:text-text-primary cursor-pointer">
+                <ArrowLeft className="w-3.5 h-3.5" /> {tr('Đổi email', 'Change email')}
               </button>
-            )}
-            {step === 'register' && (
-              <button type="button" onClick={() => { setStep('login'); setError(null); }} className="font-extrabold text-blue-600 hover:underline cursor-pointer">
-                {tr('Đã có tài khoản? Đăng nhập', 'Have an account? Sign in')}
+              <button type="button" disabled={!!busy || cooldown > 0} onClick={sendCode} className="font-extrabold text-blue-600 hover:underline disabled:text-text-muted disabled:no-underline cursor-pointer">
+                {cooldown > 0 ? tr(`Gửi lại sau ${cooldown}s`, `Resend in ${cooldown}s`) : tr('Gửi lại mã', 'Resend code')}
               </button>
-            )}
-            {step === 'otp' && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => run(async () => { await resendOtp(email); setInfo(tr('Đã gửi lại mã.', 'Code re-sent.')); })}
-                className="font-extrabold text-blue-600 hover:underline cursor-pointer"
-              >
-                {tr('Gửi lại mã', 'Resend code')}
-              </button>
-            )}
-          </div>
+            </div>
+          )}
         </form>
+      )}
+
+      {step !== 'mfa' && (
+        <>
+          <div className="flex items-center gap-3 my-5 text-[11px] font-bold uppercase text-text-muted">
+            <span className="flex-1 h-px bg-border-primary" />
+            {tr('hoặc', 'or')}
+            <span className="flex-1 h-px bg-border-primary" />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {([['google', 'Google', <GoogleIcon key="g" />], ['github', 'GitHub', <GithubIcon key="gh" />]] as const).map(([p, label, icon]) => (
+              <button key={p} onClick={() => social(p)} disabled={!!busy} className={`${rowBtn} justify-center`}>
+                {busy === p ? <Loader2 className="w-5 h-5 animate-spin" /> : icon}
+                <span className="text-sm font-extrabold text-text-primary">{label}</span>
+              </button>
+            ))}
+          </div>
+        </>
       )}
     </motion.div>
   );

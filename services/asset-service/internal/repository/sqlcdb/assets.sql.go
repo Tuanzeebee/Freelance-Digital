@@ -41,6 +41,45 @@ func (q *Queries) CompleteUploadSession(ctx context.Context, assetID uuid.UUID) 
 	return err
 }
 
+const deleteAssetFreezes = `-- name: DeleteAssetFreezes :exec
+DELETE FROM asset_freezes WHERE asset_id = $1
+`
+
+func (q *Queries) DeleteAssetFreezes(ctx context.Context, assetID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteAssetFreezes, assetID)
+	return err
+}
+
+const deleteFreeze = `-- name: DeleteFreeze :many
+DELETE FROM asset_freezes WHERE asset_id = $1 AND case_id = $2 RETURNING was_listed
+`
+
+type DeleteFreezeParams struct {
+	AssetID uuid.UUID
+	CaseID  uuid.UUID
+}
+
+// Only the case that froze the asset lifts it.
+func (q *Queries) DeleteFreeze(ctx context.Context, arg DeleteFreezeParams) ([]bool, error) {
+	rows, err := q.db.Query(ctx, deleteFreeze, arg.AssetID, arg.CaseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []bool
+	for rows.Next() {
+		var was_listed bool
+		if err := rows.Scan(&was_listed); err != nil {
+			return nil, err
+		}
+		items = append(items, was_listed)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getAsset = `-- name: GetAsset :one
 SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity FROM asset_rows WHERE id = $1 AND deleted_at IS NULL
 `
@@ -217,6 +256,27 @@ func (q *Queries) InsertAsset(ctx context.Context, arg InsertAssetParams) error 
 	return err
 }
 
+const insertFreeze = `-- name: InsertFreeze :execrows
+INSERT INTO asset_freezes (asset_id, case_id, was_listed)
+VALUES ($1, $2, $3)
+ON CONFLICT (asset_id) DO NOTHING
+`
+
+type InsertFreezeParams struct {
+	AssetID   uuid.UUID
+	CaseID    uuid.UUID
+	WasListed bool
+}
+
+// One freeze per asset; a redelivered violation.frozen inserts nothing.
+func (q *Queries) InsertFreeze(ctx context.Context, arg InsertFreezeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertFreeze, arg.AssetID, arg.CaseID, arg.WasListed)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const insertStatusHistory = `-- name: InsertStatusHistory :exec
 INSERT INTO asset_status_history (asset_id, from_status, to_status, cause, detail)
 VALUES ($1, $2, $3, $4, $5)
@@ -265,6 +325,17 @@ func (q *Queries) InsertUploadSession(ctx context.Context, arg InsertUploadSessi
 		arg.ExpiresAt,
 	)
 	return err
+}
+
+const isFrozen = `-- name: IsFrozen :one
+SELECT EXISTS (SELECT 1 FROM asset_freezes WHERE asset_id = $1)
+`
+
+func (q *Queries) IsFrozen(ctx context.Context, assetID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, isFrozen, assetID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const listAllListed = `-- name: ListAllListed :many
@@ -955,6 +1026,76 @@ func (q *Queries) ListStatusHistory(ctx context.Context, assetID uuid.UUID) ([]A
 	return items, nil
 }
 
+const lockSaleStatus = `-- name: LockSaleStatus :one
+SELECT sale_status FROM assets WHERE id = $1 AND deleted_at IS NULL FOR UPDATE
+`
+
+// Serialises a freeze with the owner's list/unlist of the same asset.
+func (q *Queries) LockSaleStatus(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, lockSaleStatus, id)
+	var sale_status string
+	err := row.Scan(&sale_status)
+	return sale_status, err
+}
+
+const pauseFrozen = `-- name: PauseFrozen :execrows
+UPDATE assets SET sale_status = 'PAUSED', updated_at = NOW()
+WHERE id = $1 AND sale_status = 'LISTED'
+`
+
+func (q *Queries) PauseFrozen(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, pauseFrozen, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const relistUnfrozen = `-- name: RelistUnfrozen :execrows
+UPDATE assets SET sale_status = 'LISTED', listed_at = NOW(), updated_at = NOW()
+WHERE id = $1 AND sale_status = 'PAUSED' AND status = 'REGISTERED'
+  AND price_vnd IS NOT NULL AND price_avax_wei IS NOT NULL AND deleted_at IS NULL
+`
+
+func (q *Queries) RelistUnfrozen(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, relistUnfrozen, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const removeForViolation = `-- name: RemoveForViolation :execrows
+UPDATE assets SET deleted_at = NOW(), updated_at = NOW(),
+  sale_status = CASE WHEN sale_status = 'LISTED' THEN 'PAUSED' ELSE sale_status END
+WHERE id = $1 AND deleted_at IS NULL
+`
+
+// Module 06 enforcement: soft delete that KEEPS content_hash (UNIQUE), so the
+// removed bundle cannot be uploaded again.
+func (q *Queries) RemoveForViolation(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, removeForViolation, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const restoreAfterAppeal = `-- name: RestoreAfterAppeal :execrows
+UPDATE assets SET deleted_at = NULL, updated_at = NOW()
+WHERE id = $1 AND deleted_at IS NOT NULL AND content_hash IS NOT NULL
+`
+
+// Module 06 Phase 8: a removal overturned on appeal. Only a violation removal
+// keeps content_hash (an owner delete clears it); the sale stays PAUSED.
+func (q *Queries) RestoreAfterAppeal(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreAfterAppeal, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const sealAsset = `-- name: SealAsset :execrows
 UPDATE assets SET original_key = $1, dek_encrypted = $2,
     staging_key = NULL, updated_at = NOW()
@@ -1003,6 +1144,7 @@ UPDATE assets SET
     listed_at   = CASE WHEN $1::text = 'LISTED' THEN NOW() ELSE listed_at END,
     updated_at  = NOW()
 WHERE id = $2 AND owner_id = $3 AND sale_status = $4 AND deleted_at IS NULL
+  AND ($1::text <> 'LISTED' OR NOT EXISTS (SELECT 1 FROM asset_freezes f WHERE f.asset_id = assets.id))
 `
 
 type SetSaleStatusParams struct {
@@ -1013,6 +1155,7 @@ type SetSaleStatusParams struct {
 }
 
 // CAS on sale_status. listed_at marks the (re)listing time for "newest".
+// A frozen asset (violation review, ADR-006) cannot be put back on sale.
 func (q *Queries) SetSaleStatus(ctx context.Context, arg SetSaleStatusParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setSaleStatus,
 		arg.ToStatus,

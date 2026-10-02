@@ -80,10 +80,11 @@ services:
       USER_SERVICE_URL: http://user-service:8081
       ASSET_SERVICE_URL: http://asset-service:8082
       ESCROW_SERVICE_URL: http://escrow-service:8086
+      DISPUTE_SERVICE_URL: http://dispute-service:8087
       # D6: gateway signs forwarded X-User-* identity headers with this secret.
       INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
-    # Proxies user-service, asset-service, escrow-service (internal/proxy/proxy.go).
-    depends_on: [user-service, asset-service, escrow-service]
+    # Proxies user-service, asset-service, escrow-service, dispute-service (internal/proxy/proxy.go).
+    depends_on: [user-service, asset-service, escrow-service, dispute-service]
 
   user-service:
     build:
@@ -112,6 +113,9 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       OAUTH_REDIRECT_URL: ${OAUTH_REDIRECT_URL:-http://localhost:8081/api/v1/auth/oauth/google/callback}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      GITHUB_REDIRECT_URL: ${GITHUB_REDIRECT_URL:-http://localhost:8081/api/v1/auth/oauth/github/callback}
       AUDIT_QUEUE_SIZE: "1024"
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
       INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
@@ -252,6 +256,57 @@ services:
       timeout: 3s
       retries: 20
 
+  # ---------- Module 06 dispute (ADR-006): decides, never moves money ----------
+  dispute-service:
+    build:
+      # Repo-root context: imports packages/go-auth via go.mod replace.
+      context: .
+      dockerfile: services/dispute-service/Dockerfile
+    ports: ["8087:8087"]
+    environment: &dispute-env
+      DATABASE_URL: postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      REDIS_URL: redis://redis:6379/3
+      INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
+      APP_ENV: development
+      MINIO_ENDPOINT: minio:9000
+      # Browsers PUT evidence straight to MinIO: presigned URLs must name a host they reach.
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-localhost:9000}
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-prova}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-prova-dev-secret}
+      # Evidence is scanned before it is stored; without clamav (profile worker) uploads stay pending (503).
+      CLAMD_ADDR: clamav:3310
+      DISPUTE_DATA_KEY: ${DISPUTE_DATA_KEY:-}
+      # Guests confirm violation reports by email (read them in Mailhog, :8025).
+      SMTP_HOST: mailhog
+      SMTP_PORT: "1025"
+      SMTP_FROM: no-reply@fdasmart.local
+      PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-http://localhost:3000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      mailhog:
+        condition: service_started
+      minio-init:
+        condition: service_completed_successfully
+
+  dispute-worker:
+    # Same image: outbox relay (dispute.resolved must reach escrow) + response deadlines.
+    build:
+      context: .
+      dockerfile: services/dispute-service/Dockerfile
+    entrypoint: ["/dispute-worker"]
+    environment: *dispute-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
   minio-init:
     # Creates the private buckets once; staging objects expire after 1 day.
     image: pgsty/mc:RELEASE.2026-09-16T00-00-00Z
@@ -261,10 +316,13 @@ services:
     entrypoint: >
       /bin/sh -c "
       mc alias set local http://minio:9000 $${MINIO_ROOT_USER:-prova} $${MINIO_ROOT_PASSWORD:-prova-dev-secret} &&
-      mc mb --ignore-existing local/asset-staging local/asset-originals &&
+      mc mb --ignore-existing local/asset-staging local/asset-originals local/dispute-staging local/dispute-evidence &&
       mc anonymous set none local/asset-staging &&
       mc anonymous set none local/asset-originals &&
-      mc ilm rule add --expire-days 1 local/asset-staging || true
+      mc anonymous set none local/dispute-staging &&
+      mc anonymous set none local/dispute-evidence &&
+      mc ilm rule add --expire-days 1 local/asset-staging &&
+      mc ilm rule add --expire-days 1 local/dispute-staging || true
       "
 
   meilisearch:

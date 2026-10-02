@@ -113,6 +113,9 @@ payment.completed (tương lai, payment-service) → entitlements → POST /:id/
 | `fdasmart.events` | `asset.listed/delisted/price_changed/updated` | asset-service (outbox) → user-service, search-sync (`asset-worker.search`), payment-service (tương lai) |
 | `fdasmart.events` | `payment.completed` | escrow-service (Module 05) → asset-service (entitlements) |
 | `fdasmart.events` | `escrow.refunded` | escrow-service → asset-service: `revokes_purchase=true` ⇒ `entitlements.revoked_at` (migration 0006), download 403 |
+| `fdasmart.events` | `violation.frozen`, `violation.unfrozen` | dispute-service (Module 06) → asset-service (`asset-service.status`, `freeze_usecase.go`): freeze = PAUSED + `asset.delisted` nếu đang LISTED; seller không relist được (409 `ASSET_FROZEN`); gỡ freeze relist nếu freeze đã gỡ nó (bảng `asset_freezes`, migration 0007, ADR-006 Phase 5) |
+| `fdasmart.events` | `violation.enforced` | dispute-service (Module 06) → asset-service (`freeze_usecase.go` `ApplyViolationEnforced`): gỡ asset = soft delete **giữ `content_hash`** (không upload lại được gói đó), PAUSED, xoá freeze, `asset.delisted` chỉ khi đang LISTED; idempotent (ADR-006 Phase 6) |
+| `fdasmart.events` | `dispute.analysis_requested` → `asset.integrity_checked` | dispute-service (Module 06) → asset-worker (`asset-worker.integrity`, `integrity_usecase.go`): giải mã bản gốc, ZIP, canonical hash, ClamAV → trả facts. Lỗi KEK/ClamAV ⇒ retry, không bao giờ thành finding (ADR-006 Phase 4) |
 
 Lỗi xử lý 2 lần → `asset-service.dlq` (header `x-original-*`, `x-error`). Mọi handler idempotent (CAS + `processed_events`).
 
@@ -169,7 +172,7 @@ Quirk máy dev Windows: `export GOPATH="$USERPROFILE/go"` trước lệnh `go`; 
 | Mục | Ghi chú |
 |---|---|
 | Thanh toán | Đã có: `services/escrow-service` (Module 05, ADR-004) phát `payment.completed` / `escrow.refunded`; checkout 2 luồng ở `marketplace/CheckoutPanel.tsx` |
-| Consumer dùng chung channel | `internal/queue` của asset-service vẫn cho mọi consumer dùng chung một channel (escrow/blockchain đã tách, ADR-004 phụ lục Phase 4) — broker khởi động chậm có thể để lại consumer "zombie" giữ message unack; restart asset-worker để gỡ |
+| ~~Consumer dùng chung channel~~ | **Đã sửa (ADR-006 Phase 5):** mỗi consumer một channel riêng, đóng khi dừng (`consumerChannel()` như escrow). Trước đó E2E bắt được consumer zombie giữ message `asset-worker.integrity` sau khi worker khởi động lại |
 | Demo Fuji thật | Cần `ASSET_REGISTRY_ADDRESS` + `REGISTRAR_PRIVATE_KEY` có `REGISTRAR_ROLE` (Vault); luồng MetaMask chưa chạy tay trên Fuji |
 | Moderation | Chỉ có HTTP (`/moderation/*`), chưa có moderation-service / UI admin |
 | Xoay vòng `ASSET_KEK` | Chưa tự động (phải re-wrap `dek_encrypted`); mất KEK = mất toàn bộ file gốc |

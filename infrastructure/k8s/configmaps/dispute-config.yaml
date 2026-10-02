@@ -1,0 +1,40 @@
+# Non-secret settings shared by dispute-service and dispute-worker (Module 06, ADR-006).
+# Deadlines and thresholds are [GIẢ ĐỊNH] research parameters: change here, not in code.
+# dispute-secrets — injected from Vault/external-secrets, never committed.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dispute-config
+  namespace: freelance
+data:
+  APP_ENV: "production"
+  PORT: "8087"
+  RESPONSE_WINDOW: "72h"
+  ANALYSIS_TIMEOUT: "30m"
+  REVIEW_SLA: "48h"
+  APPEAL_WINDOW: "168h"
+  CLAIM_TTL: "2h"
+  MODERATOR_MAX_VND: "2000000"
+  FREEZE_MAX: "168h"
+  INFO_WINDOW: "120h"
+  STRIKE_TTL: "8760h"
+  REPORT_VERIFY_TTL: "24h"
+  REPORTS_PER_DAY: "3"
+  SELLER_TIER_STRIKES: "2"
+  SELLER_SUSPEND_STRIKES: "5"
+  EVIDENCE_MAX_BYTES: "52428800"
+  EVIDENCE_MAX_FILES: "10"
+  EVIDENCE_UPLOAD_TTL: "15m"
+  EVIDENCE_STAGING_BUCKET: "dispute-staging"   # lifecycle: expire objects after 1 day
+  EVIDENCE_BUCKET: "dispute-evidence"          # private; ciphertext only
+  MINIO_ENDPOINT: "minio:9000"
+  MINIO_PUBLIC_ENDPOINT: "files.fdasmart.example"  # host browsers PUT evidence to
+  MINIO_USE_SSL: "true"
+  CLAMD_ADDR: "clamav:3310"
+  SMTP_PORT: "587"
+  SMTP_FROM: "no-reply@fdasmart.example"
+  PUBLIC_WEB_URL: "https://fdasmart.example"
+  ANCHOR_INTERVAL: "10m"
+  ANCHOR_RETRY_AFTER: "15m"
+  EXPLORER_URL: "https://testnet.snowtrace.io"
+  WORKER_METRICS_PORT: "9090"

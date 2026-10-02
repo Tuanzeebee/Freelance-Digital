@@ -42,7 +42,8 @@ func main() {
 	store := repository.NewStore(pool)
 	orders := usecase.NewOrderUsecase(store,
 		provider.NewSandbox(cfg.SandboxSecret, cfg.VietQRBankBIN, cfg.VietQRAccountNo, cfg.VietQRAccountName),
-		usecase.OrderSettings{FeeBps: cfg.FeeBps, QRTTL: cfg.QRTTL, WalletTTL: cfg.WalletTTL, ChainID: cfg.ChainID, Treasury: cfg.Treasury})
+		usecase.OrderSettings{FeeBps: cfg.FeeBps, QRTTL: cfg.QRTTL, WalletTTL: cfg.WalletTTL, ChainID: cfg.ChainID, Treasury: cfg.Treasury,
+			RiskHoldbackBps: cfg.RiskHoldbackBps})
 
 	settle := usecase.NewSettleUsecase(store, cfg.ReserveBps)
 	payouts := usecase.NewPayoutUsecase(store, cfg.DataKey)

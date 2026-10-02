@@ -1,0 +1,224 @@
+{
+  "title": "Freelance Digital - Disputes",
+  "uid": "freelance-dispute",
+  "schemaVersion": 38,
+  "version": 1,
+  "refresh": "30s",
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Staff cases past SLA",
+      "targets": [
+        {
+          "expr": "max(dispute_cases_sla_overdue)",
+          "legendFormat": "overdue",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "id": 1,
+      "description": "IN_REVIEW / AWAITING_APPROVAL / APPEALED / IN_APPEAL_REVIEW past their deadline (RUNBOOK: queue backlog)."
+    },
+    {
+      "type": "stat",
+      "title": "Oldest overdue",
+      "targets": [
+        {
+          "expr": "max(dispute_cases_oldest_overdue_seconds)",
+          "legendFormat": "seconds",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "id": 2,
+      "description": "How far past its deadline the most overdue staff case is.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "AI-human agreement",
+      "targets": [
+        {
+          "expr": "max(dispute_ai_agreement_ratio)",
+          "legendFormat": "ratio",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "id": 3,
+      "description": "Share of comparable human decisions that matched the AI recommendation (D1: advisory only).",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Assets frozen",
+      "targets": [
+        {
+          "expr": "max(dispute_assets_frozen)",
+          "legendFormat": "frozen",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "id": 4,
+      "description": "Violation cases currently freezing their asset (max FREEZE_MAX, then escalated)."
+    },
+    {
+      "type": "timeseries",
+      "title": "Backlog by status",
+      "targets": [
+        {
+          "expr": "max by (status) (dispute_cases_open)",
+          "legendFormat": "{{status}}",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "id": 5,
+      "description": "Open cases waiting on staff or a deadline."
+    },
+    {
+      "type": "timeseries",
+      "title": "Decisions compared with AI",
+      "targets": [
+        {
+          "expr": "max(dispute_ai_decisions_comparable)",
+          "legendFormat": "comparable decisions",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "id": 6,
+      "description": "Human decisions with a comparable AI recommendation (metric input, spec 28)."
+    },
+    {
+      "type": "timeseries",
+      "title": "Anchoring",
+      "targets": [
+        {
+          "expr": "max(dispute_anchor_lag_seconds)",
+          "legendFormat": "lag (s)",
+          "refId": "A"
+        },
+        {
+          "expr": "max(dispute_anchor_batches_failed)",
+          "legendFormat": "failed batches",
+          "refId": "B"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "id": 7,
+      "description": "Age of the oldest unanchored case event; FAILED batches are retried after ANCHOR_RETRY_AFTER."
+    },
+    {
+      "type": "timeseries",
+      "title": "Events in / out",
+      "targets": [
+        {
+          "expr": "sum by (routing_key, result) (rate(dispute_queue_messages_total[5m]))",
+          "legendFormat": "{{routing_key}} {{result}}",
+          "refId": "A"
+        },
+        {
+          "expr": "max(dispute_outbox_backlog)",
+          "legendFormat": "outbox backlog",
+          "refId": "B"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "id": 8,
+      "description": "Consumed messages by outcome (dead = DLQ) and outbox rows not yet published."
+    },
+    {
+      "type": "timeseries",
+      "title": "Worker jobs",
+      "targets": [
+        {
+          "expr": "sum by (job, result) (rate(dispute_worker_job_runs_total[5m]))",
+          "legendFormat": "{{job}} {{result}}",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 12,
+        "h": 8
+      },
+      "id": 9,
+      "description": "deadlines + anchor rounds; errors should stay 0."
+    },
+    {
+      "type": "timeseries",
+      "title": "API latency p99",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.99, sum by (le, route) (rate(http_request_duration_seconds_bucket{job=\"dispute-service\"}[5m])))",
+          "legendFormat": "{{route}}",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 20,
+        "w": 12,
+        "h": 8
+      },
+      "id": 10,
+      "description": "Per route template.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      }
+    }
+  ]
+}

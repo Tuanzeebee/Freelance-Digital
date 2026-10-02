@@ -346,9 +346,13 @@ CREATE TABLE escrow.processed_messages (         -- idempotent consumer
 - Seller xem trên dashboard: tổng đã nhận, đang trong claim window, holdback đang giữ + ngày nhả. **Không có nút "rút tiền".**
 
 ### 6.5 Dispute (điểm nối M06)
-- M06 gọi gRPC `escrow.OpenDispute(order_id, dispute_id)` → chỉ hợp lệ khi `DELIVERED|CLAIM_WINDOW` và trước `claim_window_ends_at` → `DISPUTED`, **đóng băng** mọi auto-complete.
-- M06 publish `dispute.resolved {order_id, outcome: favor_buyer|favor_seller|split, buyer_share_amount?}` → escrow chuyển trạng thái tương ứng.
-- Escrow-service **không** tự đánh giá tranh chấp.
+> Đã thay bằng hợp đồng event của ADR-006 (M06 Phase 2–8). Bản gốc dùng gRPC `OpenDispute` và `split`; cả hai **không** được làm.
+- Buyer mở dispute bằng `POST /orders/:id/dispute` ở escrow (kiểm quyền + claim window đồng bộ). Đơn chuyển `DISPUTED`, **đóng băng** auto-complete, và phát `escrow.disputed {reason, category}`. dispute-service là nơi **duy nhất** tạo case (idempotent theo `order_id`).
+- dispute-service phát `dispute.resolved {order_id, case_id, outcome: favor_buyer|favor_seller}` **đúng một lần**, chỉ khi case CLOSED/FINAL (hết appeal window hoặc sau kháng cáo). Escrow: favor_seller → COMPLETED, favor_buyer → REFUND_PENDING (hoàn toàn bộ về nguồn). `split` hoãn sau v1 (ADR-006 Q5).
+- `dispute.withdrawn` → `DISPUTED → CLAIM_WINDOW`, không gia hạn window.
+- Vi phạm đã xác nhận (`violation.enforced`): đơn còn CLAIM_WINDOW của asset đó → `DISPUTED` + `escrow.disputed {parent_case_id}` → dispute-service mở system dispute và quyết R7 favor_buyer. Đơn COMPLETED còn holdback HELD → **ghim** (`clawback_pending`). `violation.closed` → clawback phần đã ghim. `violation.restored` → nhả phần ghim và đặt lại tier. Escrow **không** tự mở dispute hệ thống (bỏ D7 cũ).
+- `seller.risk_tier_raised` → đơn mới của seller giữ holdback `RISK_HOLDBACK_BPS`.
+- Escrow-service **không** tự đánh giá tranh chấp. `POST /admin/orders/:id/resolve` chỉ còn là break-glass (RUNBOOK M06).
 
 ---
 
@@ -446,7 +450,7 @@ Implement **trong spec này**: `sandbox` (giả lập đầy đủ, có endpoint
 | `escrow.completed` | **`{escrow_id, buyer_id, seller_id, asset_id, job_id, completed_at, amount}`** — đúng contract đã cam kết ở M02 §12 và M03 §16 (`amount` là VND, không còn `amount_wei`) | profile (review gate, portfolio), asset (stats), notification |
 | `escrow.refunded` | `{order_id, amount, reason}` | notification, asset |
 | `escrow.cancelled` / `escrow.expired` | `{order_id}` | asset |
-| `escrow.disputed` | `{order_id, dispute_id}` | notification |
+| `escrow.disputed` | snapshot đơn + `{reason, category, parent_case_id?}` | dispute-service (mở case), notification |
 | `escrow.payout_paid` | `{order_id, seller_id, amount}` | notification |
 
 **Consume:**
@@ -454,8 +458,13 @@ Implement **trong spec này**: `sandbox` (giả lập đầy đủ, có endpoint
 |---|---|
 | `job.proposal_accepted` | tạo đơn job (D3) |
 | `verifier.completed` | VERIFYING → DELIVERED / IN_PROGRESS |
-| `dispute.resolved` | DISPUTED → COMPLETED / REFUND_PENDING / SETTLING_SPLIT |
-| `asset.frozen` / `asset.slashed` | chặn tạo đơn mới; đơn đang CLAIM_WINDOW của asset đó → tự mở dispute hệ thống (D7) |
+| `dispute.resolved` `{order_id, case_id, outcome}` | DISPUTED → COMPLETED (favor_seller) / REFUND_PENDING (favor_buyer); split hoãn |
+| `dispute.withdrawn` `{order_id, case_id}` | DISPUTED → CLAIM_WINDOW (không gia hạn) |
+| `violation.enforced` `{case_id, case_no, asset_id, seller_id}` | đơn CLAIM_WINDOW → DISPUTED + `escrow.disputed{parent_case_id}`; đơn COMPLETED có holdback HELD → ghim |
+| `violation.closed` `{case_id, case_no}` | clawback các holdback đã ghim |
+| `violation.restored` `{case_id, case_no, seller_id, seller_tier}` | nhả holdback ghim, đặt lại tier |
+| `seller.risk_tier_raised` `{seller_id, tier, case_id}` | `escrow.seller_risk` (tier chỉ tăng) |
+| ~~`asset.frozen` / `asset.slashed`~~ | bỏ (ADR-006 Q2): asset bị freeze/gỡ → `asset.delisted` đã chặn đơn mới; dispute hệ thống do M06 mở |
 
 Dataset nghiên cứu: view `escrow.research_dataset` (order_id băm, verification_level, claim_window_days, amount bucket, disputed, outcome, hours_to_dispute, clawed_back) — **không có buyer_id/seller_id thật**.
 

@@ -293,9 +293,23 @@ func TestKYCAdminApproved_BadgeSetAndImagesDeleted(t *testing.T) {
 	if s.Status != entity.KYCSubApproved {
 		t.Errorf("submission status = %s, want approved", s.Status)
 	}
+	var reviewed []map[string]any
+	for _, e := range fx.outbox.events {
+		if e.RoutingKey == "profile.kyc_reviewed" {
+			var m map[string]any
+			_ = json.Unmarshal(e.Payload, &m)
+			reviewed = append(reviewed, m)
+		}
+	}
+	if len(reviewed) != 1 || reviewed[0]["account_id"] != fx.owner.ID.String() || reviewed[0]["kyc_status"] != "approved" {
+		t.Errorf("profile.kyc_reviewed = %v, want one approved event for the owner (dispute-service, ADR-006)", reviewed)
+	}
 	// replayed decision is a no-op, not an error
 	if err := fx.uc.HandleAdminReviewed(context.Background(), body); err != nil {
 		t.Errorf("replay must be idempotent: %v", err)
+	}
+	if n := len(fx.outbox.events); n != 2 {
+		t.Errorf("a replayed decision must not publish again: %d events", n)
 	}
 }
 

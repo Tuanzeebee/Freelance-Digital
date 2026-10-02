@@ -24,6 +24,9 @@ type AccountRepository interface {
 	GetByWallet(ctx context.Context, wallet string) (*entity.Account, error)
 	UpdateLastLogin(ctx context.Context, id uuid.UUID, at time.Time) error
 	SetBanned(ctx context.Context, id uuid.UUID, banned bool, reason string, until *time.Time) error
+	// Suspend moves an active account to suspended (Module 06 enforcement);
+	// false when it was not active (already suspended, banned, deleted).
+	Suspend(ctx context.Context, id uuid.UUID) (bool, error)
 
 	MarkEmailVerified(ctx context.Context, id uuid.UUID, at time.Time) error
 	// SyncProfileMirror keeps the legacy accounts.{username,display_name,bio,
@@ -188,6 +191,15 @@ func (r *pgAccountRepository) SetBanned(ctx context.Context, id uuid.UUID, banne
 		return fmt.Errorf("pgAccountRepository.SetBanned: %w", err)
 	}
 	return nil
+}
+
+func (r *pgAccountRepository) Suspend(ctx context.Context, id uuid.UUID) (bool, error) {
+	tag, err := r.db.Exec(ctx, `UPDATE accounts SET status = 'suspended', updated_at = NOW()
+		WHERE id = $1 AND status IN ('active','pending_profile')`, id)
+	if err != nil {
+		return false, fmt.Errorf("pgAccountRepository.Suspend: %w", err)
+	}
+	return tag.RowsAffected() == 1, nil
 }
 
 func (r *pgAccountRepository) MarkEmailVerified(ctx context.Context, id uuid.UUID, at time.Time) error {

@@ -53,7 +53,8 @@ func main() {
 	sandbox := provider.NewSandbox(cfg.SandboxSecret, cfg.VietQRBankBIN, cfg.VietQRAccountNo, cfg.VietQRAccountName)
 	offers := usecase.NewOfferUsecase(store)
 	orders := usecase.NewOrderUsecase(store, sandbox, usecase.OrderSettings{
-		FeeBps: cfg.FeeBps, QRTTL: cfg.QRTTL, WalletTTL: cfg.WalletTTL, ChainID: cfg.ChainID, Treasury: cfg.Treasury})
+		FeeBps: cfg.FeeBps, QRTTL: cfg.QRTTL, WalletTTL: cfg.WalletTTL, ChainID: cfg.ChainID, Treasury: cfg.Treasury,
+		RiskHoldbackBps: cfg.RiskHoldbackBps})
 	funding := usecase.NewFundingUsecase(store, cfg.DataKey, cfg.ChainID, cfg.Treasury)
 	settle := usecase.NewSettleUsecase(store, cfg.ReserveBps)
 	anchors := usecase.NewAnchorUsecase(store, cfg.AnchorRetryAfter, cfg.ExplorerURL)
@@ -71,6 +72,16 @@ func main() {
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicChainRejected, Handle: funding.ApplyChainRejected},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAnchorConfirmed, Handle: anchors.ApplyConfirmed},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAnchorFailed, Handle: anchors.ApplyFailed},
+	})
+	// Dispute decisions from dispute-service (ADR-006 Q3/Q6).
+	go rabbit.ConsumeForever(ctx, queue.DisputesQueue, []queue.Binding{
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicDisputeResolved, Handle: settle.ApplyDisputeResolved},
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicDisputeWithdrawn, Handle: settle.ApplyDisputeWithdrawn},
+		// Enforcement (ADR-006 Phase 6): the removed asset's orders, the seller's holdback.
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationEnforced, Handle: settle.ApplyViolationEnforced},
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationClosed, Handle: settle.ApplyViolationClosed},
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationRestored, Handle: settle.ApplyViolationRestored},
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicSellerRiskRaised, Handle: orders.ApplySellerRisk},
 	})
 
 	app := fiber.New(fiber.Config{

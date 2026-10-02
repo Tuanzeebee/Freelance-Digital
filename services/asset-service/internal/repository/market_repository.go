@@ -2,10 +2,12 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/repository/sqlcdb"
@@ -75,6 +77,103 @@ func (r *pgAssetRepository) SetSaleStatus(ctx context.Context, id, ownerID uuid.
 		return fmt.Errorf("pgAssetRepository.SetSaleStatus: %w", err)
 	}
 	return nil
+}
+
+func (r *pgAssetRepository) Freeze(ctx context.Context, assetID, caseID uuid.UUID, delisted OutboxEvent) (bool, error) {
+	frozen := false
+	err := r.inTx(ctx, func(q *sqlcdb.Queries) error {
+		sale, err := q.LockSaleStatus(ctx, assetID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil // deleted meanwhile: nothing on sale to freeze
+		}
+		if err != nil {
+			return err
+		}
+		wasListed := sale == entity.SaleListed
+		n, err := q.InsertFreeze(ctx, sqlcdb.InsertFreezeParams{AssetID: assetID, CaseID: caseID, WasListed: wasListed})
+		if err != nil || n == 0 {
+			return err
+		}
+		frozen = true
+		if !wasListed {
+			return nil
+		}
+		if _, err := q.PauseFrozen(ctx, assetID); err != nil {
+			return err
+		}
+		return insertEvents(ctx, q, []OutboxEvent{delisted})
+	})
+	if err != nil {
+		return false, fmt.Errorf("pgAssetRepository.Freeze: %w", err)
+	}
+	return frozen, nil
+}
+
+func (r *pgAssetRepository) Unfreeze(ctx context.Context, assetID, caseID uuid.UUID, listed OutboxEvent) (bool, error) {
+	relisted := false
+	err := r.inTx(ctx, func(q *sqlcdb.Queries) error {
+		if _, err := q.LockSaleStatus(ctx, assetID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		was, err := q.DeleteFreeze(ctx, sqlcdb.DeleteFreezeParams{AssetID: assetID, CaseID: caseID})
+		if err != nil || len(was) == 0 || !was[0] {
+			return err // not frozen by this case, or the seller had paused it
+		}
+		n, err := q.RelistUnfrozen(ctx, assetID)
+		if err != nil || n == 0 {
+			return err
+		}
+		relisted = true
+		return insertEvents(ctx, q, []OutboxEvent{listed})
+	})
+	if err != nil {
+		return false, fmt.Errorf("pgAssetRepository.Unfreeze: %w", err)
+	}
+	return relisted, nil
+}
+
+func (r *pgAssetRepository) RemoveForViolation(ctx context.Context, assetID uuid.UUID, delisted OutboxEvent) (bool, error) {
+	removed := false
+	err := r.inTx(ctx, func(q *sqlcdb.Queries) error {
+		sale, err := q.LockSaleStatus(ctx, assetID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil // already removed
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := q.RemoveForViolation(ctx, assetID); err != nil {
+			return err
+		}
+		if err := q.DeleteAssetFreezes(ctx, assetID); err != nil {
+			return err
+		}
+		removed = true
+		if sale != entity.SaleListed {
+			return nil
+		}
+		return insertEvents(ctx, q, []OutboxEvent{delisted})
+	})
+	if err != nil {
+		return false, fmt.Errorf("pgAssetRepository.RemoveForViolation: %w", err)
+	}
+	return removed, nil
+}
+
+func (r *pgAssetRepository) RestoreAfterAppeal(ctx context.Context, assetID uuid.UUID) (bool, error) {
+	n, err := r.q.RestoreAfterAppeal(ctx, assetID)
+	if err != nil {
+		return false, fmt.Errorf("pgAssetRepository.RestoreAfterAppeal: %w", err)
+	}
+	return n == 1, nil
+}
+
+func (r *pgAssetRepository) IsFrozen(ctx context.Context, assetID uuid.UUID) (bool, error) {
+	frozen, err := r.q.IsFrozen(ctx, assetID)
+	if err != nil {
+		return false, fmt.Errorf("pgAssetRepository.IsFrozen: %w", err)
+	}
+	return frozen, nil
 }
 
 func (r *pgAssetRepository) ListListed(ctx context.Context, lq ListQuery) ([]*entity.Asset, error) {

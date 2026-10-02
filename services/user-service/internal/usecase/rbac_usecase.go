@@ -179,6 +179,9 @@ func (u *RBACUsecase) CheckPermission(
 	if acct.IsBanned || acct.OnChainBanned {
 		return PermissionDecision{Reason: "account banned (on-chain or DB)"}, nil
 	}
+	if acct.Status == entity.StatusSuspended {
+		return PermissionDecision{Reason: "account suspended"}, nil
+	}
 
 	// Layer 3 — scope.
 	if perm.Scope == entity.ScopeOwn && resourceOwnerID != uuid.Nil && resourceOwnerID != accountID {

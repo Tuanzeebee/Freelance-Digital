@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math/big"
@@ -11,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/entity"
+	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/queue"
 	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/repository"
 )
 
@@ -20,11 +22,24 @@ const (
 	TopicEscrowDisputed  = "escrow.disputed"
 )
 
-// Dispute outcomes accepted by Resolve (P12: split is left to M06).
+// Routing keys consumed from dispute-service (ADR-006 Q3/Q6).
+const (
+	TopicDisputeResolved  = "dispute.resolved"
+	TopicDisputeWithdrawn = "dispute.withdrawn"
+)
+
+// Dispute outcomes accepted by Resolve (split deferred, ADR-006 Q5).
 const (
 	OutcomeFavorBuyer  = "favor_buyer"
 	OutcomeFavorSeller = "favor_seller"
 )
+
+// disputeCategories a buyer picks when opening a dispute (spec 06 §5.1).
+// They only steer the analysis in M06; they never decide the outcome.
+var disputeCategories = map[string]bool{
+	"not_as_described": true, "not_working": true, "missing_files": true, "corrupted_file": true,
+	"malware": true, "license_issue": true, "other": true,
+}
 
 // ErrClaimWindowClosed: a dispute arrived after claim_window_ends_at.
 var ErrClaimWindowClosed = errors.New("the claim window has closed")
@@ -56,11 +71,18 @@ func (u *SettleUsecase) Confirm(ctx context.Context, buyer Viewer, id uuid.UUID)
 }
 
 // Dispute freezes the escrow while the claim window is open; auto-complete
-// skips DISPUTED orders until an admin (later M06) resolves them.
-func (u *SettleUsecase) Dispute(ctx context.Context, buyer Viewer, id uuid.UUID, reason string) (*entity.Order, error) {
+// skips DISPUTED orders until dispute-service (M06) decides. escrow.disputed
+// is what opens the case there (ADR-006 Q2). An empty category is "other".
+func (u *SettleUsecase) Dispute(ctx context.Context, buyer Viewer, id uuid.UUID, reason, category string) (*entity.Order, error) {
 	reason = strings.TrimSpace(reason)
 	if n := len([]rune(reason)); n < 10 || n > 2000 {
 		return nil, fmt.Errorf("%w: reason must be 10–2000 characters", ErrValidation)
+	}
+	if category == "" {
+		category = "other"
+	}
+	if !disputeCategories[category] {
+		return nil, fmt.Errorf("%w: unknown dispute category", ErrValidation)
 	}
 	return u.onOrder(ctx, id, func(tx *repository.Tx, o *entity.Order) error {
 		if o.BuyerID != buyer.AccountID {
@@ -77,12 +99,22 @@ func (u *SettleUsecase) Dispute(ctx context.Context, buyer Viewer, id uuid.UUID,
 		if err := transition(ctx, tx, o, entity.StatusDisputed, entity.ActorBuyer, nil, now); err != nil {
 			return err
 		}
-		return enqueue(ctx, tx, TopicEscrowDisputed, newOrderEvent(o, now))
+		return enqueue(ctx, tx, TopicEscrowDisputed, escrowDisputed{orderEvent: newOrderEvent(o, now),
+			Reason: reason, Category: category})
 	})
 }
 
-// Resolve applies an admin decision on a DISPUTED order: favor_seller
-// completes it, favor_buyer queues a full refund to the source payment.
+// escrowDisputed is escrow.disputed: the order snapshot plus what the buyer
+// wrote, so dispute-service opens the case without calling back (ADR-006 Q2).
+type escrowDisputed struct {
+	orderEvent
+	Reason       string `json:"reason"`
+	Category     string `json:"category"`
+	ParentCaseID string `json:"parent_case_id,omitempty"` // violation case behind a system dispute (R7)
+}
+
+// Resolve applies an admin decision on a DISPUTED order. Since M06 this is
+// the break-glass seam (RUNBOOK); dispute.resolved is the normal path.
 func (u *SettleUsecase) Resolve(ctx context.Context, admin Viewer, id uuid.UUID, outcome string) (*entity.Order, error) {
 	if !admin.Admin {
 		return nil, ErrForbidden
@@ -91,30 +123,100 @@ func (u *SettleUsecase) Resolve(ctx context.Context, admin Viewer, id uuid.UUID,
 		return nil, fmt.Errorf("%w: outcome must be %q or %q", ErrValidation, OutcomeFavorBuyer, OutcomeFavorSeller)
 	}
 	return u.onOrder(ctx, id, func(tx *repository.Tx, o *entity.Order) error {
+		return u.resolve(ctx, tx, o, outcome, entity.ActorAdmin)
+	})
+}
+
+// resolve settles a locked DISPUTED order: favor_seller completes it,
+// favor_buyer queues a full refund to the source payment.
+func (u *SettleUsecase) resolve(ctx context.Context, tx *repository.Tx, o *entity.Order, outcome string, actor entity.Actor) error {
+	if o.Status != entity.StatusDisputed {
+		return ErrInvalidState
+	}
+	if outcome == OutcomeFavorSeller {
+		return u.complete(ctx, tx, o, actor)
+	}
+	now := u.now()
+	if err := transition(ctx, tx, o, entity.StatusRefundPending, actor, nil, now); err != nil {
+		return err
+	}
+	paymentID, err := tx.FundingPayment(ctx, o.ID)
+	if err != nil {
+		return err
+	}
+	entries, err := ledgerTxn(&o.ID, o.Currency, debit(entity.AccountEscrowLiability, o.Amount),
+		credit(entity.AccountBuyerRefundable, o.Amount))
+	if err != nil {
+		return err
+	}
+	if err := tx.PostLedger(ctx, entries); err != nil {
+		return err
+	}
+	return tx.InsertRefund(ctx, &o.ID, paymentID, o.Currency, o.Amount, "dispute_buyer")
+}
+
+// disputeEvent is dispute.resolved / dispute.withdrawn from dispute-service.
+type disputeEvent struct {
+	EventID string `json:"event_id"`
+	OrderID string `json:"order_id"`
+	CaseID  string `json:"case_id"`
+	Outcome string `json:"outcome"` // dispute.resolved only
+}
+
+func parseDisputeEvent(payload []byte) (disputeEvent, uuid.UUID, error) {
+	var e disputeEvent
+	if err := json.Unmarshal(payload, &e); err != nil {
+		return e, uuid.Nil, fmt.Errorf("%w: bad payload", queue.ErrPermanent)
+	}
+	id, err := uuid.Parse(e.OrderID)
+	if err != nil {
+		return e, uuid.Nil, fmt.Errorf("%w: bad order id", queue.ErrPermanent)
+	}
+	return e, id, nil
+}
+
+// ApplyDisputeResolved executes an M06 decision. dispute-service publishes it
+// only once the appeal window closed (D6), so money moves exactly here. An
+// order that is no longer DISPUTED (redelivery, or an admin used the
+// break-glass seam) is logged and dropped: never settled twice.
+func (u *SettleUsecase) ApplyDisputeResolved(ctx context.Context, payload []byte) error {
+	e, id, err := parseDisputeEvent(payload)
+	if err != nil {
+		return fmt.Errorf("SettleUsecase.ApplyDisputeResolved: %w", err)
+	}
+	if e.Outcome != OutcomeFavorBuyer && e.Outcome != OutcomeFavorSeller {
+		return fmt.Errorf("SettleUsecase.ApplyDisputeResolved: %w: outcome %q", queue.ErrPermanent, e.Outcome)
+	}
+	_, err = u.onOrder(ctx, id, func(tx *repository.Tx, o *entity.Order) error {
+		return u.resolve(ctx, tx, o, e.Outcome, entity.ActorDisputeService)
+	})
+	return disputeApplyErr("SettleUsecase.ApplyDisputeResolved", e, err)
+}
+
+// ApplyDisputeWithdrawn reopens the claim window the dispute froze, without
+// extending it (ADR-006 Q6).
+func (u *SettleUsecase) ApplyDisputeWithdrawn(ctx context.Context, payload []byte) error {
+	e, id, err := parseDisputeEvent(payload)
+	if err != nil {
+		return fmt.Errorf("SettleUsecase.ApplyDisputeWithdrawn: %w", err)
+	}
+	_, err = u.onOrder(ctx, id, func(tx *repository.Tx, o *entity.Order) error {
 		if o.Status != entity.StatusDisputed {
 			return ErrInvalidState
 		}
-		if outcome == OutcomeFavorSeller {
-			return u.complete(ctx, tx, o, entity.ActorAdmin)
-		}
-		now := u.now()
-		if err := transition(ctx, tx, o, entity.StatusRefundPending, entity.ActorAdmin, nil, now); err != nil {
-			return err
-		}
-		paymentID, err := tx.FundingPayment(ctx, o.ID)
-		if err != nil {
-			return err
-		}
-		entries, err := ledgerTxn(&o.ID, o.Currency, debit(entity.AccountEscrowLiability, o.Amount),
-			credit(entity.AccountBuyerRefundable, o.Amount))
-		if err != nil {
-			return err
-		}
-		if err := tx.PostLedger(ctx, entries); err != nil {
-			return err
-		}
-		return tx.InsertRefund(ctx, &o.ID, paymentID, o.Currency, o.Amount, "dispute_buyer")
+		return transition(ctx, tx, o, entity.StatusClaimWindow, entity.ActorDisputeService, nil, u.now())
 	})
+	return disputeApplyErr("SettleUsecase.ApplyDisputeWithdrawn", e, err)
+}
+
+func disputeApplyErr(op string, e disputeEvent, err error) error {
+	if errors.Is(err, ErrInvalidState) || errors.Is(err, ErrNotFound) {
+		return fmt.Errorf("%s: %w: case %s order %s: %v", op, queue.ErrPermanent, e.CaseID, e.OrderID, err)
+	}
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	return nil
 }
 
 // AutoCompleteDue completes orders whose claim window ended without a

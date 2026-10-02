@@ -156,3 +156,56 @@ func TestRegister_RoutesEscrowPathsToEscrowService(t *testing.T) {
 		}
 	}
 }
+
+func TestRegister_RoutesCasePathsToDisputeService(t *testing.T) {
+	user, dispute := upstream("user"), upstream("dispute")
+	defer user.Close()
+	defer dispute.Close()
+
+	app := fiber.New()
+	Register(app, Config{UserServiceURL: user.URL, AssetServiceURL: user.URL, EscrowServiceURL: user.URL,
+		DisputeServiceURL: dispute.URL, RequireAuth: requireAuth, OptionalAuth: optionalAuth})
+
+	for _, tc := range []struct {
+		method, path string
+		authed       bool
+		wantStatus   int
+		wantBody     string
+	}{
+		{"GET", "/api/v1/me/cases", false, 401, ""},
+		{"GET", "/api/v1/me/cases?order_id=1", true, 200, "dispute"},
+		{"GET", "/api/v1/cases/DSP-2026-000001", false, 401, ""},
+		{"GET", "/api/v1/cases/DSP-2026-000001", true, 200, "dispute"},
+		{"GET", "/api/v1/cases/DSP-2026-000001/proof", false, 200, "dispute"},
+		{"GET", "/api/v1/cases/DSP-2026-000001/timeline", false, 401, ""},
+		{"POST", "/api/v1/cases/DSP-2026-000001/proof", false, 401, ""},
+		{"POST", "/api/v1/cases/DSP-2026-000001/seller-response", true, 200, "dispute"},
+		{"POST", "/api/v1/cases/DSP-2026-000001/evidence/1/complete", true, 200, "dispute"},
+		{"GET", "/api/v1/staff/queue", false, 401, ""},
+		{"POST", "/api/v1/staff/cases/DSP-2026-000001/decide", true, 200, "dispute"},
+		{"GET", "/api/v1/evidence-links/abc.def", false, 200, "dispute"},
+		{"POST", "/api/v1/evidence-links/abc.def", false, 401, ""},
+		// violation reports: guests too; the rest of /assets/* stays on asset-service
+		{"POST", "/api/v1/assets/7c0a/reports", false, 200, "dispute"},
+		{"POST", "/api/v1/assets/7c0a/reports", true, 200, "dispute"},
+		{"POST", "/api/v1/reports/verify-email", false, 200, "dispute"},
+		{"POST", "/api/v1/assets/7c0a/list", false, 401, ""},
+		{"POST", "/api/v1/assets/7c0a/list", true, 200, "user"},
+		{"GET", "/api/v1/assets/7c0a/reports", false, 200, "user"},
+		{"GET", "/api/v1/me", true, 200, "user"},
+	} {
+		req := httptest.NewRequest(tc.method, tc.path, nil)
+		if tc.authed {
+			req.Header.Set("Authorization", "Bearer x")
+		}
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatalf("%s %s: %v", tc.method, tc.path, err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != tc.wantStatus || (tc.wantBody != "" && string(body) != tc.wantBody) {
+			t.Errorf("%s %s authed=%v: got %d %q, want %d %q",
+				tc.method, tc.path, tc.authed, resp.StatusCode, body, tc.wantStatus, tc.wantBody)
+		}
+	}
+}

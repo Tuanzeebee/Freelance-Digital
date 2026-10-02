@@ -5,7 +5,7 @@
 // legacy SPA header (never a token).
 import { useSyncExternalStore } from 'react';
 
-import { api, ApiError, AuthPayload, onSessionExpired, refreshSession, setAccessToken, tokenClaims } from './api';
+import { api, API_BASE, ApiError, AuthPayload, onSessionExpired, refreshSession, setAccessToken, tokenClaims } from './api';
 
 export interface Session {
   accountId: string;
@@ -16,6 +16,8 @@ export interface Session {
   wallet?: string;
   /** Every wallet linked to the account. */
   wallets: string[];
+  /** Account creation time (ms) — a just-created account goes to onboarding. */
+  createdAt: number;
 }
 
 type Listener = () => void;
@@ -74,7 +76,7 @@ export function isModerator(s: Session | null) {
 }
 
 interface MeResponse {
-  account: { id: string; email: string; username?: string; display_name?: string };
+  account: { id: string; email: string; username?: string; display_name?: string; created_at?: string };
   roles: { code: string }[] | string[];
   wallets: { wallet_address: string }[] | null;
 }
@@ -84,11 +86,12 @@ export async function loadMe(): Promise<Session> {
   const claims = tokenClaims();
   const s: Session = {
     accountId: me.account.id,
-    email: me.account.email,
-    displayName: me.account.display_name || me.account.username || me.account.email.split('@')[0],
+    email: me.account.email ?? '',
+    displayName: me.account.display_name || me.account.username || me.account.email?.split('@')[0] || '',
     roles: (me.roles ?? []).map((r) => (typeof r === 'string' ? r : r.code)),
     wallet: claims?.wallet,
     wallets: (me.wallets ?? []).map((w) => w.wallet_address.toLowerCase()),
+    createdAt: me.account.created_at ? Date.parse(me.account.created_at) : 0,
   };
   emit(s);
   return s;
@@ -119,33 +122,43 @@ export async function restoreSession(): Promise<Session | null> {
 
 export type LoginResult = { session: Session } | { mfaToken: string };
 
-export async function login(email: string, password: string): Promise<LoginResult> {
-  const out = await api<AuthPayload & { mfa_required?: boolean; mfa_token?: string }>('/auth/login', {
-    body: { email: email.trim(), password },
-    noRefresh: true,
-  });
+// ponytail: "new" = created in the last 5 minutes; add an explicit is_new
+// flag to the auth response if onboarding ever needs to be exact.
+export function isFreshAccount(s: Session, now = Date.now()) {
+  return s.createdAt > 0 && now - s.createdAt < 5 * 60_000;
+}
+
+type MaybeMFA = AuthPayload & { mfa_required?: boolean; mfa_token?: string };
+
+async function acceptOrMFA(out: MaybeMFA): Promise<LoginResult> {
   if (out.mfa_required && out.mfa_token) return { mfaToken: out.mfa_token };
   return { session: await accept(out) };
 }
+
+/** Passwordless login step 1: mail a 6-digit code (always 202). */
+export async function emailStart(email: string): Promise<void> {
+  await api('/auth/email/start', { body: { email: email.trim() }, noRefresh: true });
+}
+
+/** Step 2: redeem the code — signs in, creating the account on first use. */
+export async function emailVerify(email: string, otp: string): Promise<LoginResult> {
+  return acceptOrMFA(await api<MaybeMFA>('/auth/email/verify', { body: { email: email.trim(), otp }, noRefresh: true }));
+}
+
+export type OAuthProvider = 'google' | 'github';
+
+/** Full-page redirect target; the backend bounces back to /oauth/callback. */
+export function oauthUrl(provider: OAuthProvider) {
+  return `${API_BASE}/auth/oauth/${provider}`;
+}
+
 
 export async function verifyMfa(mfaToken: string, code: string): Promise<Session> {
   return accept(await api<AuthPayload>('/auth/mfa/verify', { body: { mfa_token: mfaToken, code }, noRefresh: true }));
 }
 
-export async function register(email: string, password: string, displayName?: string): Promise<void> {
-  await api('/auth/register', {
-    body: { email: email.trim(), password, display_name: displayName?.trim() || undefined },
-    noRefresh: true,
-  });
-}
 
-export async function verifyEmail(email: string, otp: string): Promise<void> {
-  await api('/auth/verify-email', { body: { email: email.trim(), otp }, noRefresh: true });
-}
 
-export async function resendOtp(email: string): Promise<void> {
-  await api('/auth/resend-otp', { body: { email: email.trim() }, noRefresh: true });
-}
 
 export type SignMessage = (message: string) => Promise<`0x${string}`>;
 

@@ -108,6 +108,10 @@ func main() {
 	if !googleOAuth.Configured() {
 		log.Println("WARNING: GOOGLE_CLIENT_ID/SECRET not set — /auth/oauth/google returns 503")
 	}
+	githubOAuth := oauth.NewGitHubProvider(cfg.GitHubClientID, cfg.GitHubClientSecret, cfg.GitHubRedirectURL)
+	if !githubOAuth.Configured() {
+		log.Println("WARNING: GITHUB_CLIENT_ID/SECRET not set — /auth/oauth/github returns 503")
+	}
 
 	auditWriter := usecase.NewAuditWriter(auditRepo, cfg.AuditQueueSize)
 	defer func() {
@@ -117,26 +121,26 @@ func main() {
 	}()
 
 	authUC := usecase.NewAuthUsecase(usecase.AuthDeps{
-		Accounts:      accountRepo,
-		Refresh:       refreshRepo,
-		RBAC:          rbacRepo,
-		Outbox:        outboxRepo,
-		Wallets:       walletRepo,
-		TOTP:          totpRepo,
-		OAuth:         oauthRepo,
-		Tx:            txRunner,
-		Tokens:        tokens,
-		Codes:         codes,
-		Mail:          mail,
-		Audit:         auditWriter,
-		TOTPCipher:    totpCipher,
-		OAuthProvider: googleOAuth,
-		RefreshTTL:    cfg.JWTRefreshTTL,
-		DefaultRole:   cfg.DefaultRole,
-		AppURL:        cfg.AppURL,
-		SIWEDomain:    cfg.SIWEDomain,
-		SIWEURI:       cfg.SIWEURI,
-		SIWEChainIDs:  cfg.SIWEChainIDs,
+		Accounts:       accountRepo,
+		Refresh:        refreshRepo,
+		RBAC:           rbacRepo,
+		Outbox:         outboxRepo,
+		Wallets:        walletRepo,
+		TOTP:           totpRepo,
+		OAuth:          oauthRepo,
+		Tx:             txRunner,
+		Tokens:         tokens,
+		Codes:          codes,
+		Mail:           mail,
+		Audit:          auditWriter,
+		TOTPCipher:     totpCipher,
+		OAuthProviders: map[string]oauth.Provider{"google": googleOAuth, "github": githubOAuth},
+		RefreshTTL:     cfg.JWTRefreshTTL,
+		DefaultRole:    cfg.DefaultRole,
+		AppURL:         cfg.AppURL,
+		SIWEDomain:     cfg.SIWEDomain,
+		SIWEURI:        cfg.SIWEURI,
+		SIWEChainIDs:   cfg.SIWEChainIDs,
 	})
 	rbacUC := usecase.NewRBACUsecase(accountRepo, rbacRepo)
 
@@ -211,6 +215,8 @@ func main() {
 		consumer.Handle("nft.transferred", portfolioUC.HandleNFTTransferred)
 		consumer.Handle("kyc.ocr_completed", kycUC.HandleOCRCompleted)
 		consumer.Handle("admin.kyc_reviewed", kycUC.HandleAdminReviewed)
+		// Module 06 (ADR-006 Q9): strikes reached the threshold.
+		consumer.Handle("account.suspend_requested", authUC.HandleSuspendRequested)
 		go consumer.Run(ctx)
 	} else {
 		log.Println("WARNING: RABBITMQ_URL not set — outbox events accumulate unpublished, review gate never opens")

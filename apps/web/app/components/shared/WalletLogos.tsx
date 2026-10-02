@@ -5,35 +5,22 @@ interface LogoProps {
   size?: number;
 }
 
-/** MetaMask Fox Vector Logo */
+/** MetaMask Fox Logo (official) */
 export function MetaMaskLogo({ className = "w-6 h-6", size }: LogoProps) {
   return (
-    <svg 
-      className={className} 
-      width={size} 
-      height={size} 
-      viewBox="0 0 318.6 318.6" 
-      fill="none" 
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <path d="M274.1 35.5L174.6 109.4 193 65.8z" fill="#E2761B" stroke="#E2761B" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M44.4 35.5l98.7 74.6-17.7-44.3z" fill="#E4761B" stroke="#E4761B" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M238.3 206.8l-28.7 44.1 57.5 15.8 16.3-59z" fill="#E4761B" stroke="#E4761B" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M35.2 207.7l16.2 59 57.5-15.8-28.6-44.1z" fill="#E4761B" stroke="#E4761B" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M102.1 140.7L82.8 169.3l57.7 2.6-1.9-61.9z" fill="#E4761B" stroke="#E4761B" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M216.5 140.7l-39-39.3-1.6 62.5 57.6-2.6z" fill="#E4761B" stroke="#E4761B" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M108.9 250.9l37.8-18.4-32.5-25.2z" fill="#E4761B" stroke="#E4761B" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M171.9 232.5l37.8 18.4-5.3-43.6z" fill="#E4761B" stroke="#E4761B" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M171.9 232.5l-24.8 17.5-24.8-17.5 5 40.8 19.8 13.7 19.8-13.7z" fill="#D7C1B3" stroke="#D7C1B3" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M159.3 189.7l23.5-17.8-47 0z" fill="#233447" stroke="#233447" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M274.1 35.5l-81.1 30.3 23.5 74.9 66.8-22.1 17.2-24.2z" fill="#CD6116" stroke="#CD6116" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M44.4 35.5l20.5 58.9 17.2 24.2 66.8 22.1 23.5-74.9z" fill="#CD6116" stroke="#CD6116" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M82.1 118.6L44.4 35.5 18.1 94.4l17.1 113.3 47-89.1z" fill="#E4751F" stroke="#E4751F" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M236.4 118.6l47 89.1 17.1-113.3-26.3-58.9z" fill="#E4751F" stroke="#E4751F" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M176.7 100l39.8 40.7 66.8-22.1z" fill="#F6851B" stroke="#F6851B" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M35.2 118.6l66.8 22.1 39.8-40.7z" fill="#F6851B" stroke="#F6851B" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M147.1 250l12.2 24.5 12.2-24.5z" fill="#C0AD9E" stroke="#C0AD9E" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M159.3 125.7l12.6 15-25.2 0z" fill="#161616" stroke="#161616" strokeLinecap="round" strokeLinejoin="round" />
+    <svg className={className} width={size} height={size} viewBox="0 0 318.6 318.6" xmlns="http://www.w3.org/2000/svg">
+      <path d="m274.1 35.5-99.5 73.9L193 65.8z" fill="#E2761B" stroke="#E2761B" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="m44.4 35.5 98.7 74.6-17.5-44.3zm193.9 171.3-26.5 40.6 56.7 15.6 16.3-55.3zm-204.4.9L50.1 263l56.7-15.6-26.5-40.6z" fill="#E4761B" stroke="#E4761B" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="m103.6 138.2-15.8 23.9 56.3 2.5-2-60.5zm111.3 0-39-34.8-1.3 61.2 56.2-2.5zM106.8 247.4l33.8-16.5-29.2-22.8zm71.1-16.5 33.9 16.5-4.7-39.3z" fill="#E4761B" stroke="#E4761B" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="m211.8 247.4-33.9-16.5 2.7 22.1-.3 9.3zm-105 0 31.5 14.9-.2-9.3 2.5-22.1z" fill="#D7C1B3" stroke="#D7C1B3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="m138.8 193.5-28.2-8.3 19.9-9.1zm40.9 0 8.3-17.4 20 9.1z" fill="#233447" stroke="#233447" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="m106.8 247.4 4.8-40.6-31.3.9zM207 206.8l4.8 40.6 26.5-39.7zm23.8-44.7-56.2 2.5 5.2 28.9 8.3-17.4 20 9.1zm-120.2 23.1 20-9.1 8.2 17.4 5.3-28.9-56.3-2.5z" fill="#CD6116" stroke="#CD6116" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="m87.8 162.1 23.6 46-.8-22.9zm120.3 23.1-1 22.9 23.7-46zm-64-20.6-5.3 28.9 6.6 34.1 1.5-44.9zm30.5 0-2.7 18 1.2 45 6.7-34.1z" fill="#E4751F" stroke="#E4751F" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="m179.8 193.5-6.7 34.1 4.8 3.3 29.2-22.8 1-22.9zm-69.2-8.3.8 22.9 29.2 22.8 4.8-3.3-6.6-34.1z" fill="#F6851B" stroke="#F6851B" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="m180.3 262.3.3-9.3-2.5-2.2h-37.7l-2.3 2.2.2 9.3-31.5-14.9 11 9 22.3 15.5h38.3l22.4-15.5 11-9z" fill="#C0AD9E" stroke="#C0AD9E" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="m177.9 230.9-4.8-3.3h-27.7l-4.8 3.3-2.5 22.1 2.3-2.2h37.7l2.5 2.2z" fill="#161616" stroke="#161616" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="m278.3 114.2 8.5-40.8-12.7-37.9-96.2 71.4 37 31.3 52.3 15.3 11.6-13.5-5-3.6 8-7.3-6.2-4.8 8-6.1zM31.8 73.4l8.5 40.8-5.4 4 8 6.1-6.1 4.8 8 7.3-5 3.6 11.5 13.5 52.3-15.3 37-31.3-96.2-71.4z" fill="#763D16" stroke="#763D16" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="m267.2 153.5-52.3-15.3 15.9 23.9-23.7 46 31.2-.4h46.5zm-163.6-15.3-52.3 15.3-17.4 54.2h46.4l31.1.4-23.6-46zm71 26.4 3.3-57.7 15.2-41.1h-67.5l15 41.1 3.5 57.7 1.2 18.2.1 44.8h27.7l.2-44.8z" fill="#F6851B" stroke="#F6851B" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -122,23 +109,12 @@ export function PhantomLogo({ className = "w-6 h-6", size }: LogoProps) {
   );
 }
 
-/** OKX Wallet Logo */
+/** OKX Wallet Logo (official) */
 export function OkxLogo({ className = "w-6 h-6", size }: LogoProps) {
   return (
-    <svg 
-      className={className} 
-      width={size} 
-      height={size} 
-      viewBox="0 0 100 100" 
-      fill="none" 
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <rect width="100" height="100" rx="24" fill="#111111" />
-      <rect x="24" y="24" width="22" height="22" rx="4" fill="white" />
-      <rect x="54" y="24" width="22" height="22" rx="4" fill="white" />
-      <rect x="39" y="39" width="22" height="22" rx="4" fill="white" />
-      <rect x="24" y="54" width="22" height="22" rx="4" fill="white" />
-      <rect x="54" y="54" width="22" height="22" rx="4" fill="white" />
+    <svg className={className} width={size} height={size} viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="512" cy="512" r="512" fill="#000" />
+      <path d="M379.71 416.01H196.27c-2.29-.04-4.31 1.97-4.27 4.27v183.44c-.04 2.29 1.97 4.32 4.27 4.27h183.44c2.29.04 4.32-1.97 4.27-4.27V420.28c.04-2.29-1.97-4.32-4.27-4.27Zm-59.73 123.72c.04 2.29-1.97 4.31-4.27 4.27h-55.46c-2.29.04-4.31-1.97-4.27-4.27v-55.46c-.04-2.29 1.97-4.31 4.27-4.27h55.46c1.13 0 2.22.45 3.02 1.25.8.8 1.25 1.88 1.25 3.02v55.46Zm448.05 0c0 2.36-1.91 4.27-4.27 4.27H708.3c-2.36 0-4.27-1.91-4.27-4.27v-55.46c0-2.36 1.91-4.27 4.27-4.27h55.46c2.36 0 4.27 1.91 4.27 4.27v55.46Zm-64.02-119.45v55.46c0 2.36-1.91 4.27-4.27 4.27h-55.46c-2.36 0-4.27-1.91-4.27-4.27v-55.46c0-2.36 1.91-4.27 4.27-4.27h55.46c2.36 0 4.27 1.91 4.27 4.27Zm127.98 0v55.46c0 2.36-1.91 4.27-4.27 4.27h-55.46c-2.36 0-4.27-1.91-4.27-4.27v-55.46c0-2.36 1.91-4.27 4.27-4.27h55.46c2.36 0 4.27 1.91 4.27 4.27ZM704.01 548.26v55.46c0 2.36-1.91 4.27-4.27 4.27h-55.46c-2.36 0-4.27-1.91-4.27-4.27v-55.46c0-2.36 1.91-4.27 4.27-4.27h55.46c2.36 0 4.27 1.91 4.27 4.27Zm127.98 0v55.46c0 2.36-1.91 4.27-4.27 4.27h-55.46c-2.36 0-4.27-1.91-4.27-4.27v-55.46c0-2.36 1.91-4.27 4.27-4.27h55.46c2.36 0 4.27 1.91 4.27 4.27ZM607.94 420.28v55.46c0 2.36-1.91 4.27-4.27 4.27h-55.46c-2.36 0-4.27-1.91-4.27-4.27v-55.46c0-2.36 1.91-4.27 4.27-4.27h55.46c2.36 0 4.27 1.91 4.27 4.27Zm0 127.98v55.46c0 2.36-1.91 4.27-4.27 4.27h-55.46c-2.36 0-4.27-1.91-4.27-4.27v-55.46c0-2.36 1.91-4.27 4.27-4.27h55.46c2.36 0 4.27 1.91 4.27 4.27Zm-63.99-8.58c.04 2.29-1.97 4.31-4.27 4.27h-59.73v59.68c.04 2.29-1.97 4.32-4.27 4.27h-55.46c-2.29.04-4.31-1.97-4.27-4.27V420.28c-.04-2.29 1.97-4.32 4.27-4.27h55.46c2.29-.04 4.31 1.97 4.27 4.27v59.68h59.73c1.13 0 2.22.45 3.02 1.25.8.8 1.25 1.88 1.25 3.02v55.46Z" fill="#fff" />
     </svg>
   );
 }

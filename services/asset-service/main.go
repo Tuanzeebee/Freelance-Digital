@@ -78,6 +78,11 @@ func main() {
 		{Exchange: queue.ExchangeAssetEvents, RoutingKey: usecase.TopicAttestationIssued, Handle: registrationUC.ApplyAttestation},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicPaymentCompleted, Handle: commerceUC.GrantFromPayment},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicEscrowRefunded, Handle: commerceUC.RevokeFromRefund},
+		// Module 06 (ADR-006 Q8): violation review freezes.
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationFrozen, Handle: marketUC.ApplyViolationFrozen},
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationUnfrozen, Handle: marketUC.ApplyViolationUnfrozen},
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationEnforced, Handle: marketUC.ApplyViolationEnforced},
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationRestored, Handle: marketUC.ApplyViolationRestored},
 	})
 
 	// --- HTTP

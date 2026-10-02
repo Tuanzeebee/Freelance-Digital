@@ -263,6 +263,7 @@ make logs service=api-gateway # Xem logs
 |--------|----------------------|------------|
 | 03 Asset Management | `services/asset-service/HANDOVER.md` | `docs/decisions/003-asset-management-v2.md` |
 | 05 Escrow & Transactions (thanh toán QR + ví) | `services/escrow-service/HANDOVER.md` | `docs/decisions/004-escrow-dual-rail.md` |
+| 06 Dispute & Violation (tranh chấp, báo cáo vi phạm, appeal) | `services/dispute-service/HANDOVER.md` (+ `RUNBOOK.md`) | `docs/decisions/006-dispute-violation.md` |
 
 Mỗi HANDOVER có: nguyên tắc không được phá, bản đồ "sửa gì mở file nào", bẫy đã gặp, việc còn mở.
 
