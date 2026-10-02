@@ -5,12 +5,14 @@ package main
 import (
 	"context"
 	"log"
+	"net/http"
 	"os/signal"
 	"syscall"
 	"time"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/config"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/db"
+	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/metrics"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/queue"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/repository"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/usecase"
@@ -48,6 +50,37 @@ func main() {
 	// runs once at start.
 	go every(ctx, cfg.AnchorInterval, "anchor", usecase.NewAnchorUsecase(store, cfg.AnchorRetryAfter, cfg.ExplorerURL).Run)
 
+	// Ops gauges come from the DB at scrape time, so any replica reports the
+	// same numbers (spec §14 Phase 9: SLA, backlog, AI agreement).
+	metrics.BeforeScrape(func() {
+		c, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
+		st, err := store.OpsStats(c)
+		if err != nil {
+			metrics.OpsScrapeErrors.Inc()
+			log.Printf("metrics: %v", err)
+			return
+		}
+		for status, n := range st.Open {
+			metrics.Backlog.Set(float64(n), status)
+		}
+		for g, v := range map[*metrics.Gauge]float64{
+			metrics.SLAOverdue: float64(st.SLAOverdue), metrics.OldestOverdue: st.OldestOverdue,
+			metrics.Frozen: float64(st.Frozen), metrics.AIComparable: float64(st.AIComparable),
+			metrics.AIAgreement: st.AIAgreement, metrics.AnchorLag: st.AnchorLag,
+			metrics.AnchorFailed: float64(st.AnchorFailed), metrics.OutboxBacklog: float64(st.OutboxBacklog),
+		} {
+			g.Set(v)
+		}
+	})
+	metricsSrv := &http.Server{Addr: ":" + cfg.WorkerMetricsPort, Handler: metrics.Handler(), ReadHeaderTimeout: 5 * time.Second}
+	go func() {
+		if err := metricsSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Printf("metrics server: %v", err)
+		}
+	}()
+	defer metricsSrv.Close()
+
 	log.Println("dispute-worker started")
 	queue.RunOutboxRelay(ctx, store, rabbit, time.Second)
 	log.Println("dispute-worker stopped")
@@ -59,10 +92,16 @@ func every(ctx context.Context, interval time.Duration, name string, job func(co
 	t := time.NewTicker(interval)
 	defer t.Stop()
 	for {
-		if n, err := job(ctx); err != nil {
+		n, err := job(ctx)
+		metrics.JobItems.Add(float64(n), name)
+		if err != nil {
+			metrics.JobRuns.Inc(name, "error")
 			log.Printf("%s: %v", name, err)
-		} else if n > 0 {
-			log.Printf("%s: %d done", name, n)
+		} else {
+			metrics.JobRuns.Inc(name, "ok")
+			if n > 0 {
+				log.Printf("%s: %d done", name, n)
+			}
 		}
 		select {
 		case <-ctx.Done():

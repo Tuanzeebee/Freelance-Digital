@@ -109,6 +109,9 @@ func main() {
 	app.Get("/health", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"status": "ok", "service": "dispute-service"})
 	})
+	// Prometheus scrape on the service port; the gateway never proxies it.
+	app.Get("/metrics", handler.MetricsEndpoint)
+	app.Use(handler.Metrics)
 	(&handler.Handler{Cases: cases, Evidence: evidence, Reports: reports, Anchors: anchors, Limiter: limiter}).
 		Register(app, goauth.InternalAuth(cfg.InternalHMACSecret),
 			goauth.InternalAuth(cfg.InternalHMACSecret, goauth.InternalAuthOptions{Optional: true}))

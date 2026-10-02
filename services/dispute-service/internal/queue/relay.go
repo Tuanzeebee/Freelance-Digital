@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/metrics"
 )
 
 // OutboxStore is the slice of the outbox repository the relay needs.
@@ -24,7 +26,9 @@ func RunOutboxRelay(ctx context.Context, store OutboxStore, pub Publisher, inter
 		n, err := store.PublishPending(ctx, batch, func(id uuid.UUID, exchange, key string, payload []byte) error {
 			return pub.Publish(ctx, exchange, key, payload, id.String())
 		})
+		metrics.OutboxPublished.Add(float64(n))
 		if err != nil {
+			metrics.OutboxErrors.Inc()
 			log.Printf("outbox relay: %v", err)
 		}
 		if n == batch && err == nil {

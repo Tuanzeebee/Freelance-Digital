@@ -1,0 +1,61 @@
+# dispute-worker: same image as dispute-service, entrypoint /dispute-worker.
+# Outbox relay (dispute.resolved must reach escrow), case deadlines (response,
+# analysis, info requests, appeal windows, freeze expiry), anchoring batches,
+# ops gauges on :9090/metrics. Safe to scale: deadlines lock the case row,
+# batching takes an advisory lock, every job is idempotent.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dispute-worker
+  namespace: freelance
+  labels:
+    app: dispute-worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dispute-worker
+  template:
+    metadata:
+      labels:
+        app: dispute-worker
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: "/metrics"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+      containers:
+        - name: dispute-worker
+          image: ghcr.io/tuanzeebee/freelance-digital/dispute-service:latest
+          imagePullPolicy: IfNotPresent
+          command: ["/dispute-worker"]
+          ports:
+            - name: metrics
+              containerPort: 9090
+          envFrom:
+            - configMapRef:
+                name: app-config
+            - configMapRef:
+                name: dispute-config
+            - secretRef:
+                name: dispute-secrets
+          readinessProbe:
+            tcpSocket:
+              port: 9090
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /metrics
+              port: 9090
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"

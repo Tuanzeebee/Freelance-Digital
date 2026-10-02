@@ -65,7 +65,10 @@ type Config struct {
 	AnchorInterval   time.Duration
 	AnchorRetryAfter time.Duration
 	ExplorerURL      string
-	PublicWebURL     string // the web page guests land on from the email link
+
+	// WorkerMetricsPort serves dispute-worker's /metrics (ops gauges).
+	WorkerMetricsPort string
+	PublicWebURL      string // the web page guests land on from the email link
 
 	// Outbound mail (guest report confirmation). Empty host: noop sender (dev only).
 	SMTPHost string
@@ -100,6 +103,7 @@ func Load() (*Config, error) {
 		SMTPUser:            os.Getenv("SMTP_USER"),
 		SMTPPass:            os.Getenv("SMTP_PASS"),
 		ExplorerURL:         getEnv("EXPLORER_URL", "https://testnet.snowtrace.io"),
+		WorkerMetricsPort:   getEnv("WORKER_METRICS_PORT", "9090"),
 	}
 	var err error
 	for _, d := range []struct {

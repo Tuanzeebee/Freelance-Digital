@@ -206,7 +206,7 @@ func TestOpenFromEscrow_CreatesAwaitingSellerCase(t *testing.T) {
 	d := e.open()
 	c := e.get(d.caseNo)
 	if c.Status != entity.StatusAwaitingSeller || c.Kind != entity.KindOrderDispute || *c.OrderID != d.orderID ||
-		c.Amount.String() != "150000" || c.Currency != "VND" || c.PolicyVersion != "v0-draft" || c.Category != "not_working" {
+		c.Amount.String() != "150000" || c.Currency != "VND" || c.PolicyVersion != "v1-draft" || c.Category != "not_working" {
 		t.Fatalf("case: %+v", c)
 	}
 	if !strings.HasPrefix(d.caseNo, "DSP-") || c.SLADueAt == nil ||
@@ -315,7 +315,7 @@ func TestSellerAcceptRefund_ClosesAndPublishesResolved(t *testing.T) {
 		t.Fatalf("dispute.resolved: %+v", ev)
 	}
 	if e.count(`SELECT count(*) FROM dispute.decisions WHERE case_id = $1 AND decided_via = 'agreement'
-		AND outcome = 'favor_buyer' AND decided_by IS NULL AND policy_version = 'v0-draft'`, c.ID) != 1 {
+		AND outcome = 'favor_buyer' AND decided_by IS NULL AND policy_version = 'v1-draft'`, c.ID) != 1 {
 		t.Fatal("agreement decision not recorded")
 	}
 	if _, err := e.cases.SellerRespond(ctx, d.seller, d.caseNo, SellerResponse{Action: ActionAcceptRefund}); !errors.Is(err, ErrInvalidState) {

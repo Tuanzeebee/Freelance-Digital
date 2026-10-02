@@ -229,3 +229,41 @@ func TestAppeal_ChildWaitsForUnappealedParentWindow(t *testing.T) {
 	e.advanceUntil(no, 8*24*time.Hour, entity.StatusClosed)
 	e.advanceUntil(child, 9*24*time.Hour, entity.StatusClosed) // rechecked a minute after each wait
 }
+
+// The buyer appeals a favor_seller ruling; an idle reviewer's claim lapses
+// and another admin takes over; upheld → FINAL, money as first decided.
+func TestAppeal_BuyerAppeal_ClaimLapses_Upheld(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	d, _ := e.decided("favor_seller")
+	ev := e.newEvidence(d.buyer, d.caseNo)
+	if _, err := e.cases.Appeal(ctx, d.seller, d.caseNo, AppealRequest{Reason: reason120,
+		EvidenceIDs: []uuid.UUID{e.newEvidence(d.seller, d.caseNo)}}); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("the winning seller: %v", err)
+	}
+	if _, err := e.cases.Appeal(ctx, d.buyer, d.caseNo, AppealRequest{Reason: reason120, EvidenceIDs: []uuid.UUID{ev}}); err != nil {
+		t.Fatal(err)
+	}
+	a, b := staff(false), staff(false)
+	if _, err := e.cases.Claim(ctx, a, d.caseNo); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `UPDATE dispute.cases SET assigned_at = now() - interval '3 hours' WHERE case_no = $1`, d.caseNo); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := e.cases.Claim(ctx, b, d.caseNo); err != nil || c.Status != entity.StatusInAppealReview || *c.AssignedTo != b.AccountID {
+		t.Fatalf("lapsed claim taken over: %+v %v", c, err)
+	}
+	if _, err := e.cases.Decide(ctx, a, d.caseNo, "favor_buyer", reason60); !errors.Is(err, ErrNotClaimed) {
+		t.Fatalf("the lapsed reviewer: %v", err)
+	}
+	if c, err := e.cases.Decide(ctx, b, d.caseNo, "favor_seller", reason60); err != nil || c.Status != entity.StatusFinal {
+		t.Fatalf("upheld: %+v %v", c, err)
+	}
+	if ev := e.outbox(d.caseNo, TopicDisputeResolved); len(ev) != 1 || ev[0]["outcome"] != "favor_seller" {
+		t.Fatalf("resolved as first decided: %v", ev)
+	}
+	if loser("split") != "" || loser(outcomeRejectViolation) != "" {
+		t.Fatal("rulings with no loser cannot be appealed")
+	}
+}

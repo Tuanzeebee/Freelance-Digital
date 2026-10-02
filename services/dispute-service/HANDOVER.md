@@ -1,9 +1,13 @@
-# Module 06 — Dispute & Violation: nhật ký tiến độ
+# Module 06 — Dispute & Violation: Handover
 
-> File này ghi lại những gì đã làm, để đọc lại trước khi làm tiếp. Khi module đóng thì đổi thành `HANDOVER.md` như M03/M05.
-> Nguồn chuẩn cho quyết định: `docs/decisions/006-dispute-violation.md` (ADR-006). Spec gốc: `services/06_DISPUTE_VIOLATION.md` (ADR thắng khi hai bên mâu thuẫn).
-
-**Trạng thái (2026-10-01):** Phase 0–8 xong. CP0–CP7 đã duyệt (Phase 0–6 đã commit; CP6 kèm quyết định: clawback + suspend chờ hết appeal window; CP7 giữ proof public), **đang chờ duyệt CHECKPOINT 8**. Phase 7 và 8 **chưa commit**, nằm trên nhánh `feature/module5-escrow-dual-rail`.
+> **Trạng thái:** HOÀN TẤT — CP0 → CP9 đã duyệt (2026-09-30 → 2026-10-02). CP6: clawback + suspend chờ hết appeal window; CP7: giữ proof public; CP9: manifest k8s thuần (Helm hoãn như M03/M05). Policy đang hiệu lực `v1-draft` là bản tạm, chưa rà soát pháp lý.
+> **Đọc file này trước** khi sửa bất cứ gì liên quan tới dispute, report vi phạm, freeze/gỡ asset, strike, appeal hay proof của case, dù người sửa là người hay AI.
+> Tài liệu liên quan:
+> - Spec: [06_DISPUTE_VIOLATION.md](../06_DISPUTE_VIOLATION.md). Phần nào xung đột thì ADR thắng.
+> - Quyết định: [ADR-006](../../docs/decisions/006-dispute-violation.md).
+> - Chính sách đang hiệu lực: [content-policy-v1-draft.md](../../docs/policies/content-policy-v1-draft.md) — **bản tạm, chưa rà soát pháp lý**.
+> - Vận hành: [RUNBOOK.md](RUNBOOK.md).
+> - E2E: [asset-service/test/e2e](../asset-service/test/e2e/README.md) (`e2e_dispute.py`).
 
 ---
 
@@ -30,9 +34,17 @@
 | 5 | Violation report (khách xác minh email), gộp case, chính sách freeze D2 + hết hạn/escalate, AI similarity, reject bad-faith → strike, confirm, request-info. Migration 0004. **Sửa M03:** `asset_freezes` + consumer freeze + mỗi consumer một channel riêng. **Sửa user-service:** `profile.kyc_reviewed` | CP5 duyệt; E2E 92/92 (hai lần liên tiếp) |
 | 6 | Enforcement: admin đề xuất + admin khác duyệt (four-eyes) → ENFORCED → strike seller → `violation.enforced` (+ `seller.risk_tier_raised`, `account.suspend_requested` theo ngưỡng) → APPEAL_WINDOW, một transaction. System dispute R7 mở từ `escrow.disputed` có `parent_case_id`. **Sửa M03:** gỡ asset (soft delete giữ hash). **Sửa M05:** consumer `violation.enforced` (dispute đơn trong window / clawback holdback) + `seller.risk_tier_raised` (holdback 30%), migration escrow 0007. **Sửa user-service:** consumer `account.suspend_requested` | CP6 duyệt; E2E 111/111 (hai lần liên tiếp) |
 | 7 | Timeline + anchoring: dispute-worker gom event chưa anchor thành Merkle root → `anchor.requested` → blockchain-service (khoá anchor duy nhất, không sửa) → `anchor.confirmed/failed`. Migration 0005. `GET /cases/:no/timeline` (các bên + staff), `GET /cases/:no/proof` public (gateway mở riêng). `scripts/verify_proof.py` kiểm độc lập | CP7 duyệt; E2E 118/118 (hai lần liên tiếp) |
-| 8 | Appeal: bên thua, 1 lần, evidence mới; admin không phải người quyết ban đầu xét → FINAL. Dispute → `dispute.resolved` theo quyết định mới. Violation giữ nguyên → `closeEnforced`; bị lật → thu hồi strike + `violation.restored` (asset quay lại PAUSED, escrow nhả holdback + đặt lại tier) + R7 về WITHDRAWN. R7 chỉ đóng khi violation cha đã final | Chờ CP8; E2E 137/137 (hai lần liên tiếp) |
+| 8 | Appeal: bên thua, 1 lần, evidence mới; admin không phải người quyết ban đầu xét → FINAL. Dispute → `dispute.resolved` theo quyết định mới. Violation giữ nguyên → `closeEnforced`; bị lật → thu hồi strike + `violation.restored` (asset quay lại PAUSED, escrow nhả holdback + đặt lại tier) + R7 về WITHDRAWN. R7 chỉ đóng khi violation cha đã final | CP8 duyệt; E2E 137/137 (hai lần liên tiếp) |
+| 9 | Hardening: `/metrics` (service + worker, gauge đọc từ DB: backlog theo status, SLA quá hạn, freeze, đồng thuận AI, anchor lag, outbox), dashboard Grafana `dispute.json`, scrape Prometheus, k8s manifest + configmap + secret mẫu, content policy **tạm** `v1-draft` (migration 0006, hash kiểm bằng test), RUNBOOK, k6 đọc, cập nhật spec M05 §6.5/§10 theo event thật | CP9 duyệt; usecase 85.2%, rules 100%; E2E 137/137; k6 200 rps p95 ≤ 3.5 ms; govulncheck 0 reachable; gosec 0 HIGH/MEDIUM |
 
-### Phase 8 chi tiết (vừa làm)
+### Phase 9 chi tiết (vừa làm)
+- **Metrics** (`internal/metrics`, stdlib, chép từ escrow + `GaugeVec`): service `/metrics` (HTTP theo route template, kết quả consumer `ok/dropped/requeue/dead`); worker `:9090/metrics` (`WORKER_METRICS_PORT`) — job runs/items, outbox, và gauge vận hành đọc bằng `Store.OpsStats` (2 query) **mỗi lần scrape**, nên replica nào cũng báo cùng số.
+- **Dashboard** `monitoring/grafana/dashboards/dispute.json` (uid `freelance-dispute`): SLA quá hạn, case quá hạn lâu nhất, đồng thuận AI–người, asset đang freeze, backlog theo status, anchoring, event vào/ra, job worker, p99 API. Alert gợi ý nằm trong RUNBOOK (Prometheus chưa có `rule_files`, giống M05).
+- **Content policy tạm:** `docs/policies/content-policy-v1-draft.md` chỉ mô tả đúng những gì code đang làm, có cảnh báo "chưa rà soát pháp lý". Migration 0006 thêm `v1-draft` (`document_url = repo:<đường dẫn>`, hash SHA-256 của file với xuống dòng LF). `TestPolicy_InForceVersionMatchesItsDocument` fail nếu file bị sửa mà không đổi version. Bản thật = file mới + migration mới (RUNBOOK "Rotating the policy version").
+- **k8s:** manifest thuần giống M03/M05 (repo chưa có Helm chart cho service nào ngoài user-service).
+- **Load test:** `scripts/k6/dispute_read_load.js` — proof, timeline, chi tiết case, staff queue; ký header danh tính như gateway, mỗi request một moderator/IP mới để không chạm rate limit.
+
+### Phase 8 chi tiết
 - **Nộp appeal** (`POST /cases/:no/appeals {reason, evidence_ids}`): chỉ bên thua (favor_buyer/confirm_violation → seller; favor_seller → buyer), chỉ trong APPEAL_WINDOW. Kiểm theo thứ tự: đã appeal → 409 `ALREADY_APPEALED` (một lần/bên, có cả UNIQUE ở DB); sai trạng thái → 409; không phải bên thua → 403; lý do < 100 ký tự hoặc evidence không hợp lệ → 400. Evidence phải là của chính người kháng cáo, đã quét sạch, nộp **sau** quyết định. → APPEALED + `dispute.appealed`. Window cũ hết hạn không đóng case; "chấp nhận sớm" không còn dùng được.
 - **Xét:** admin/superadmin, không phải bất kỳ ai đã quyết ở cấp đầu (`decided_by`, `second_approver` của mọi quyết định `initial`). Claim → IN_APPEAL_REVIEW (khoá 2h như Phase 3). Quyết bằng `/staff/cases/:no/decide` → quyết định `stage = appeal`, ghi `appeals.reviewer_id` → FINAL.
 - **Sau FINAL:**
@@ -165,8 +177,12 @@ Thêm các test: reporter có 3 strike bị bỏ qua, confirm, staff là reporte
 | Route, view, `clientIP` (XFF từ gateway), view report (danh tính chỉ staff thấy) | `internal/handler/handler.go` |
 | Config/env (fail-closed ở production, gồm cả SMTP) | `internal/config/config.go` |
 | Consumer đăng ký | `main.go` (EscrowQueue, AnalysisQueue, ProjectionQueue) |
-| Outbox relay + deadline job | `cmd/dispute-worker` |
-| Schema | `migrations/0001…0004` |
+| Outbox relay + deadline job + server metrics của worker | `cmd/dispute-worker` |
+| Metrics (counter/gauge/histogram), middleware HTTP | `internal/metrics/metrics.go`, `internal/handler/metrics.go` |
+| Gauge vận hành (backlog, SLA, AI, anchor, outbox) | `internal/repository/ops.go` |
+| Schema | `migrations/0001…0006` (0006 = policy `v1-draft`) |
+| Dashboard / scrape / k8s | `monitoring/grafana/dashboards/dispute.json`, `monitoring/prometheus/prometheus.yml`, `infrastructure/k8s/{deployments,services,configmaps}/dispute-*` |
+| Load test | `scripts/k6/dispute_read_load.js` |
 
 **Module khác đã sửa:**
 - **M05 escrow:** `settle_usecase.go` (Dispute có category, `ApplyDisputeResolved`/`ApplyDisputeWithdrawn`), `state.go`, `queue/consumer.go` (`DisputesQueue`), migration 0006, openapi, HANDOVER.
@@ -219,6 +235,8 @@ Các con số trên đều là tham số `[GIẢ ĐỊNH]`, chưa chốt pháp l
   - Stack `p3e2e` cần: postgres, rabbitmq, redis, mailhog (API 28025), minio, clamav, asset-service + asset-worker, api-gateway, escrow-service + worker, dispute-service + worker, user-service, **anvil + blockchain-service** (Phase 7).
   - Stack E2E đặt `ANALYSIS_TIMEOUT=60s`, `APPEAL_WINDOW=20s`, `FREEZE_MAX=45s`, `SELLER_SUSPEND_STRIKES=3` (một lần enforce malware vừa nâng tier vừa suspend), `ANCHOR_INTERVAL=1h` cho dispute-worker (E2E restart worker để chạy một vòng anchor — mỗi tx anchor đào một block Anvil).
 - **Sửa query asset-service:** chạy lại sqlc (`sqlc.yaml`): `MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W):/src" -w /src sqlc/sqlc:1.27.0 generate`.
+- **Load test:** xem đầu file `scripts/k6/dispute_read_load.js` (cần stack có case, ví dụ sau `e2e_dispute.py`).
+- **Metrics worker:** `docker run --rm --network p3e2e_default curlimages/curl -s http://dispute-worker:9090/metrics`.
 - **Scan:** govulncheck phải mount **cả repo**, vì `go-auth` được `replace` tới `../../packages`.
 - **Sau khi sửa code:** chạy `graphify update .`.
 
@@ -250,6 +268,6 @@ Các con số trên đều là tham số `[GIẢ ĐỊNH]`, chưa chốt pháp l
   - Backfill `dispute.assets` cho asset niêm yết trước khi deploy.
   - escrow-service rate limit theo `c.IP()`.
   - Phase 6: đơn AWAITING_PAYMENT của asset bị gỡ (để hết hạn tự nhiên); đơn đang DISPUTED do buyer mở không gắn R7; burn NFT on-chain; buyer đã mua mất quyền tải; access token còn sống ≤ 15' sau suspend; thưởng reporter (D3) → badge M02.
-- **Phải làm trước demo:** seed `policy_versions` hiện là `v0-draft`, cần thay bằng content policy v1 thật (spec §11).
-- **Phase 8 chưa xử lý:** seller bị suspend do một vụ *khác* đóng trong lúc vụ này còn tính strike, rồi vụ này bị lật → không tự gỡ suspend (admin gỡ tay); không four-eyes cho appeal vượt ngưỡng tiền; usecase coverage 84.6% (< 85% của DoD — bù ở Phase 9).
-- **Phase tiếp:** 9 hardening (DoD §15: load test, dashboard staff, runbook, Helm, coverage ≥ 85%).
+- **Phải làm trước demo/người dùng thật:** policy đang hiệu lực là `v1-draft` (bản tạm, chưa rà soát pháp lý). Cần bản đã rà soát → `v1` (file mới + migration mới, không sửa bản draft).
+- **Hoãn ở Phase 9:** Helm chart (dùng manifest thuần như M03/M05); alert rules Prometheus (mới có gợi ý trong RUNBOOK); API gỡ suspend (RUNBOOK có SQL thủ công); load test ghi (report/evidence) và load với dataset lớn (k6 chạy trên ~180 case).
+- **Phase 8 chưa xử lý:** seller bị suspend do một vụ *khác* đóng trong lúc vụ này còn tính strike, rồi vụ này bị lật → không tự gỡ suspend (admin gỡ tay); không four-eyes cho appeal vượt ngưỡng tiền.

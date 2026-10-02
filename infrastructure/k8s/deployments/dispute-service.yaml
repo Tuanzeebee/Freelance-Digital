@@ -1,0 +1,60 @@
+# dispute-service API (Module 06, ADR-006): cases, evidence (presigned MinIO,
+# ClamAV, sealed), staff queue/decisions, violation reports, appeals, the
+# party timeline and the public proof. Stateless: safe to scale (every
+# transition locks the case row; consumers are idempotent).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dispute-service
+  namespace: freelance
+  labels:
+    app: dispute-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: dispute-service
+  template:
+    metadata:
+      labels:
+        app: dispute-service
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8087"
+        prometheus.io/path: "/metrics"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+      containers:
+        - name: dispute-service
+          image: ghcr.io/tuanzeebee/freelance-digital/dispute-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8087
+          envFrom:
+            - configMapRef:
+                name: app-config
+            - configMapRef:
+                name: dispute-config
+            - secretRef:
+                name: dispute-secrets
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8087
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8087
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"

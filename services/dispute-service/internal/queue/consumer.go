@@ -8,6 +8,8 @@ import (
 	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
+
+	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/metrics"
 )
 
 // Queues consumed by dispute-service.
@@ -114,8 +116,12 @@ func (p *rabbitPublisher) Consume(ctx context.Context, queue string, bindings []
 				_ = msg.Ack(false)
 				continue
 			}
+			start := time.Now()
 			err := h(ctx, msg.Body)
-			switch Decide(err, msg.Redelivered) {
+			decision := Decide(err, msg.Redelivered)
+			metrics.QueueDuration.Observe(time.Since(start).Seconds(), msg.RoutingKey)
+			metrics.QueueHandled.Inc(msg.RoutingKey, outcome(decision, err))
+			switch decision {
 			case Ack:
 				if err != nil {
 					log.Printf("event %s dropped: %v", msg.RoutingKey, err)
@@ -135,6 +141,18 @@ func (p *rabbitPublisher) Consume(ctx context.Context, queue string, bindings []
 			}
 		}
 	}
+}
+
+func outcome(d Disposition, err error) string {
+	switch {
+	case d == Requeue:
+		return "requeue"
+	case d == DeadLetter:
+		return "dead"
+	case err != nil:
+		return "dropped"
+	}
+	return "ok"
 }
 
 func deadLetter(ctx context.Context, ch *amqp.Channel, msg amqp.Delivery, cause error) error {
