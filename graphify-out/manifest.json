@@ -390,9 +390,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/landing/DocsView.tsx": {
-    "mtime": 1789580856.85665,
-    "seen": 1790497158.5187223,
-    "ast_hash": "0a728268d62e97b8ac3961f342a4122b",
+    "mtime": 1791561397.636796,
+    "seen": 1791561788.8761723,
+    "ast_hash": "19c3d7c21d8e0e6a480977d8cb3423d3",
     "semantic_hash": ""
   },
   "apps/web/app/components/landing/Footer.tsx": {
@@ -558,9 +558,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/ClientLayout.tsx": {
-    "mtime": 1790673045.1747239,
-    "seen": 1790673219.1594465,
-    "ast_hash": "889888a90c3d1e7441e5fef272479c05",
+    "mtime": 1791562412.212659,
+    "seen": 1791562519.5429995,
+    "ast_hash": "2211ac90ab95343829bb3761778f395a",
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/FloatingScrollButton.tsx": {
@@ -1800,9 +1800,9 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/email/sender.go": {
-    "mtime": 1784057503.2011561,
-    "seen": 1789574552.3104622,
-    "ast_hash": "19a7447b90ad294574c63c918a657e9d",
+    "mtime": 1791562177.9507554,
+    "seen": 1791562519.6605406,
+    "ast_hash": "2ed368dceab8341e16499eb2a82bb710",
     "semantic_hash": ""
   },
   "services/user-service/internal/entity/account.go": {
@@ -1878,9 +1878,9 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/handler/auth_handler.go": {
-    "mtime": 1790673024.9464078,
-    "seen": 1790673219.1863158,
-    "ast_hash": "b387129b4c4104e59066bcd7faa025a6",
+    "mtime": 1791562113.2930782,
+    "seen": 1791562519.6638227,
+    "ast_hash": "fc93004828d0426966b21df7bdc11917",
     "semantic_hash": ""
   },
   "services/user-service/internal/handler/contract_test.go": {
@@ -2112,9 +2112,9 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/auth_usecase.go": {
-    "mtime": 1790673024.9480045,
-    "seen": 1790673219.190354,
-    "ast_hash": "8eeb30f7350f603ecfb9316257d7156a",
+    "mtime": 1791562091.846378,
+    "seen": 1791562519.675478,
+    "ast_hash": "72b7c1cf7ab4ef94453f33538b6b7f96",
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/auth_usecase_errpaths_test.go": {
@@ -2712,9 +2712,9 @@
     "semantic_hash": ""
   },
   "docker-compose.yml": {
-    "mtime": 1790788568.4351864,
-    "seen": 1790789667.9673107,
-    "ast_hash": "8e0efc36dc32c92a4c79c263dc94f5bc",
+    "mtime": 1791560731.1827347,
+    "seen": 1791560920.569956,
+    "ast_hash": "c4c99e8e35ab0fee6e27451b801741a9",
     "semantic_hash": ""
   },
   "docs/FLOWCHART.md": {
@@ -3612,9 +3612,9 @@
     "semantic_hash": ""
   },
   "apps/web/lib/api.ts": {
-    "mtime": 1790596161.9295452,
-    "seen": 1790598262.0246265,
-    "ast_hash": "1554cdee12f9140195d0de8bad8149dc",
+    "mtime": 1791562405.3236873,
+    "seen": 1791562519.5515182,
+    "ast_hash": "18d4686b0c17f23867468ad2ff0df8d7",
     "semantic_hash": ""
   },
   "apps/web/lib/assets.test.ts": {
@@ -4296,9 +4296,9 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/email_auth.go": {
-    "mtime": 1790672614.9730296,
-    "seen": 1790673219.1913536,
-    "ast_hash": "4e22e6c6daa0aa4a1731510cf68aba1d",
+    "mtime": 1791562100.5303514,
+    "seen": 1791562519.676534,
+    "ast_hash": "3d131de5c6d3a1c685c6b9cbd584e31e",
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/email_auth_test.go": {
@@ -4404,9 +4404,9 @@
     "semantic_hash": ""
   },
   "services/dispute-service/internal/handler/handler.go": {
-    "mtime": 1790853109.3263803,
-    "seen": 1790854029.8542645,
-    "ast_hash": "2e39974775d48a0d5d13e0fc04906643",
+    "mtime": 1791562332.6054728,
+    "seen": 1791562519.6248426,
+    "ast_hash": "2b8695a07c1ac45d181dc4322eb64cee",
     "semantic_hash": ""
   },
   "services/dispute-service/internal/handler/handler_test.go": {
@@ -4572,9 +4572,9 @@
     "semantic_hash": ""
   },
   "services/dispute-service/internal/email/sender.go": {
-    "mtime": 1790787309.9759588,
-    "seen": 1790789667.9482088,
-    "ast_hash": "2edabee4e6c3ccd60f53ef858a34345d",
+    "mtime": 1791562305.0797572,
+    "seen": 1791562519.6248426,
+    "ast_hash": "0e93a237e95490d1df6b89fd147b564e",
     "semantic_hash": ""
   },
   "services/dispute-service/internal/repository/violation.go": {
@@ -4596,9 +4596,9 @@
     "semantic_hash": ""
   },
   "services/dispute-service/internal/usecase/report_usecase.go": {
-    "mtime": 1790787343.0302076,
-    "seen": 1790789667.9492083,
-    "ast_hash": "b7ff9390c35849289c0c416ad2c38971",
+    "mtime": 1791562322.4247901,
+    "seen": 1791562519.6348808,
+    "ast_hash": "7248a6b749c51abb7da7038e68dbc6d7",
     "semantic_hash": ""
   },
   "services/dispute-service/internal/usecase/violation_integration_test.go": {
@@ -4811,64 +4811,34 @@
     "ast_hash": "521185bb0c8a5ee137f1b5a1c132787a",
     "semantic_hash": ""
   },
-  "Docreference/11.Code Standard/C2SE.76_CodeStandard_Ver1.1.pdf": {
-    "mtime": 1778492271.1534133,
-    "seen": 1791526324.9324038,
-    "ast_hash": "2a7fc9f12ca0615f92ef06c577233e45",
+  "services/dispute-service/internal/email/html.go": {
+    "mtime": 1791562294.072421,
+    "seen": 1791562519.6248426,
+    "ast_hash": "6983e469e66361e531cc27f397e6018e",
     "semantic_hash": ""
   },
-  "Docreference/12.Meeting Document/C2SE.76_MeetingReport_Ver1.1.pdf": {
-    "mtime": 1778492286.5349824,
-    "seen": 1791526324.9324038,
-    "ast_hash": "9171e6ec06b20b508cf2909d7015b271",
+  "services/user-service/internal/email/html.go": {
+    "mtime": 1791562184.3544168,
+    "seen": 1791562519.6605406,
+    "ast_hash": "6923260c6cea00c594a6f3bf30deac02",
     "semantic_hash": ""
   },
-  "Docreference/13.Reflection/C2SE.76_Reflection_Ver1.1.pdf": {
-    "mtime": 1778492301.9767895,
-    "seen": 1791526324.9324038,
-    "ast_hash": "91d22c08dfcb29add3e41d75a6626cc6",
+  "services/user-service/internal/email/sender_test.go": {
+    "mtime": 1791562273.0989487,
+    "seen": 1791562519.6605406,
+    "ast_hash": "182af1083793a4902c951db60f708f74",
     "semantic_hash": ""
   },
-  "Docreference/2. Project Plan/C2SE.76_ProjectPlan_Ver1.1_.pdf": {
-    "mtime": 1778491936.4550984,
-    "seen": 1791526324.9324038,
-    "ast_hash": "fe424ca667c8fcf62c30aa536fff2475",
+  "services/dispute-service/internal/email/logo.png": {
+    "mtime": 1791562005.497745,
+    "seen": 1791562519.7390976,
+    "ast_hash": "240f01a2d4849eec97110c780bac46b4",
     "semantic_hash": ""
   },
-  "Docreference/3. Product Backlog/C2SE.76_ProductBacklog_Ver1.1.pdf": {
-    "mtime": 1778491954.9020514,
-    "seen": 1791526324.9324038,
-    "ast_hash": "445edf6f18dde9f0e982be90ec4e3762",
-    "semantic_hash": ""
-  },
-  "Docreference/4. User Stories/C2SE.76_UserStory_Ver1.1.pdf": {
-    "mtime": 1778491973.089726,
-    "seen": 1791526324.9324038,
-    "ast_hash": "5092c0e7c147e93567c3229043de0955",
-    "semantic_hash": ""
-  },
-  "Docreference/5. Arichitecture Document/C2SE.76_AchitectureDesign_Ver1.1.pdf": {
-    "mtime": 1778491997.8221152,
-    "seen": 1791526324.9324038,
-    "ast_hash": "fcda1916a18f9cffd0fdda447e9ffd6e",
-    "semantic_hash": ""
-  },
-  "Docreference/6. Database Design/C2SE.76_DatabaseDesign_Ver1.1.pdf": {
-    "mtime": 1778492032.6550035,
-    "seen": 1791526324.9324038,
-    "ast_hash": "557de537c25f618b70406ced2d0c03ac",
-    "semantic_hash": ""
-  },
-  "Docreference/7. User Interface Design/C2SE.76_UserInterface_Ver1.1.pdf": {
-    "mtime": 1778492214.981679,
-    "seen": 1791526324.9324038,
-    "ast_hash": "a1cafb27c9bdf814f115235541580003",
-    "semantic_hash": ""
-  },
-  "Docreference/8. Test Plan/C2SE.76_TestPlan_Ver1.1.pdf": {
-    "mtime": 1778492251.5581114,
-    "seen": 1791526324.9324038,
-    "ast_hash": "aeab647cff49af4bf98d511b9135ec73",
+  "services/user-service/internal/email/logo.png": {
+    "mtime": 1791562005.3769715,
+    "seen": 1791562519.7390976,
+    "ast_hash": "240f01a2d4849eec97110c780bac46b4",
     "semantic_hash": ""
   }
 }

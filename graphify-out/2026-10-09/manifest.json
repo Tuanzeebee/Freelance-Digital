@@ -390,9 +390,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/landing/DocsView.tsx": {
-    "mtime": 1789580856.85665,
-    "seen": 1790497158.5187223,
-    "ast_hash": "0a728268d62e97b8ac3961f342a4122b",
+    "mtime": 1791561397.636796,
+    "seen": 1791561788.8761723,
+    "ast_hash": "19c3d7c21d8e0e6a480977d8cb3423d3",
     "semantic_hash": ""
   },
   "apps/web/app/components/landing/Footer.tsx": {
@@ -1800,9 +1800,9 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/email/sender.go": {
-    "mtime": 1784057503.2011561,
-    "seen": 1789574552.3104622,
-    "ast_hash": "19a7447b90ad294574c63c918a657e9d",
+    "mtime": 1791561556.1248257,
+    "seen": 1791561789.0737362,
+    "ast_hash": "7e53e225fb1aefc4b519d2a5b3e58045",
     "semantic_hash": ""
   },
   "services/user-service/internal/entity/account.go": {
@@ -1998,9 +1998,9 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/repository/audit_repository.go": {
-    "mtime": 1784059311.7308204,
-    "seen": 1789574552.3104622,
-    "ast_hash": "8b4e05e1ff1d4182daf14f5c4d67fc02",
+    "mtime": 1791525979.4857154,
+    "seen": 1791526324.9092128,
+    "ast_hash": "f13cbc53732444dca0ac61399f752331",
     "semantic_hash": ""
   },
   "services/user-service/internal/repository/kyc_repository.go": {
@@ -2100,15 +2100,15 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/audit_writer.go": {
-    "mtime": 1784059311.7308204,
-    "seen": 1789574552.3104622,
-    "ast_hash": "b0d2941b9357f6af743ac816d4dfd9f8",
+    "mtime": 1791525988.4144695,
+    "seen": 1791526324.910182,
+    "ast_hash": "4bc91942de983a20a1241ea075cd6679",
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/audit_writer_test.go": {
-    "mtime": 1784059311.7308204,
-    "seen": 1789574552.3104622,
-    "ast_hash": "3dad823250c69bbb92c226bfbf1ad9a2",
+    "mtime": 1791526221.9964092,
+    "seen": 1791526324.910182,
+    "ast_hash": "9f7d8646f87fc60e2ce9f73887b3603f",
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/auth_usecase.go": {
@@ -2274,9 +2274,9 @@
     "semantic_hash": ""
   },
   "services/user-service/main.go": {
-    "mtime": 1790821730.9808967,
-    "seen": 1790822187.4782186,
-    "ast_hash": "d46eba1821a9c4f1bb5cd6eb306f5349",
+    "mtime": 1791525989.501571,
+    "seen": 1791526324.9137485,
+    "ast_hash": "4c2157a7dfcc747e8bb541448f9e70a5",
     "semantic_hash": ""
   },
   "services/user-service/scripts/auth_demo.sh": {
@@ -2712,9 +2712,9 @@
     "semantic_hash": ""
   },
   "docker-compose.yml": {
-    "mtime": 1790788568.4351864,
-    "seen": 1790789667.9673107,
-    "ast_hash": "8e0efc36dc32c92a4c79c263dc94f5bc",
+    "mtime": 1791560731.1827347,
+    "seen": 1791560920.569956,
+    "ast_hash": "c4c99e8e35ab0fee6e27451b801741a9",
     "semantic_hash": ""
   },
   "docs/FLOWCHART.md": {
@@ -4572,9 +4572,9 @@
     "semantic_hash": ""
   },
   "services/dispute-service/internal/email/sender.go": {
-    "mtime": 1790787309.9759588,
-    "seen": 1790789667.9482088,
-    "ast_hash": "2edabee4e6c3ccd60f53ef858a34345d",
+    "mtime": 1791561650.946265,
+    "seen": 1791561789.0226705,
+    "ast_hash": "c37574932b678aab54eac1855435daf3",
     "semantic_hash": ""
   },
   "services/dispute-service/internal/repository/violation.go": {
@@ -4797,6 +4797,42 @@
     "mtime": 1790854948.8123946,
     "seen": 1790855746.352626,
     "ast_hash": "cbe6320439fa6de5011d0e573bc31610",
+    "semantic_hash": ""
+  },
+  "docs/research/Phan_tich_Plan_Dang_Job.md": {
+    "mtime": 1790933174.9759796,
+    "seen": 1791526324.9228537,
+    "ast_hash": "b5a1986384f3478beaab62292f0a9721",
+    "semantic_hash": ""
+  },
+  "docs/research/Phan_tich_Thue_HoaDon_KYC.md": {
+    "mtime": 1790932764.0967872,
+    "seen": 1791526324.9228537,
+    "ast_hash": "521185bb0c8a5ee137f1b5a1c132787a",
+    "semantic_hash": ""
+  },
+  "services/dispute-service/internal/email/html.go": {
+    "mtime": 1791561637.1603777,
+    "seen": 1791561789.0226705,
+    "ast_hash": "c7cce0f746053dad99d9bb19b894c327",
+    "semantic_hash": ""
+  },
+  "services/user-service/internal/email/html.go": {
+    "mtime": 1791561536.2802064,
+    "seen": 1791561789.0737362,
+    "ast_hash": "b788aeb9af4eac88523383d0b2a480f0",
+    "semantic_hash": ""
+  },
+  "services/user-service/internal/email/sender_test.go": {
+    "mtime": 1791561566.3207052,
+    "seen": 1791561789.0737362,
+    "ast_hash": "339501a60154359731eadc603b8f7008",
+    "semantic_hash": ""
+  },
+  ".mailpreview.html": {
+    "mtime": 1791561590.3572824,
+    "seen": 1791561789.1259124,
+    "ast_hash": "74119d0beb6fdccbbc216ca5c1a870a6",
     "semantic_hash": ""
   }
 }

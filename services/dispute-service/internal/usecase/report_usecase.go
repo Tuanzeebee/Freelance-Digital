@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/crypto"
+	mailx "github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/email"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/repository"
 )
@@ -201,9 +202,14 @@ func (u *ReportUsecase) Submit(ctx context.Context, in ReportInput) (*ReportRece
 		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 	link := strings.TrimRight(u.cfg.PublicWebURL, "/") + "/reports/verify?token=" + base64.RawURLEncoding.EncodeToString(token)
-	body := "Someone (hopefully you) reported an asset on FDASmart.\n\nConfirm the report within " +
-		u.cfg.VerifyTTL.String() + " by opening:\n\n" + link + "\n\nIf this was not you, ignore this email: nothing happens."
-	if err := u.mailer.Send(ctx, email, "Confirm your FDASmart report", body); err != nil {
+	ttl := u.cfg.VerifyTTL.String()
+	subject := mailx.T(ctx, "Xác nhận báo cáo vi phạm trên Prova", "Confirm your Prova report")
+	body := mailx.T(ctx,
+		"Ai đó (hy vọng là bạn) vừa báo cáo một tài sản trên Prova.\n\nHãy xác nhận báo cáo trong vòng "+ttl+
+			" bằng cách mở liên kết:\n\n"+link+"\n\nNếu không phải bạn, hãy bỏ qua email này: sẽ không có gì xảy ra.",
+		"Someone (hopefully you) reported an asset on Prova.\n\nConfirm the report within "+ttl+
+			" by opening:\n\n"+link+"\n\nIf this was not you, ignore this email: nothing happens.")
+	if err := u.mailer.Send(ctx, email, subject, body); err != nil {
 		log.Printf("%s: report %s: confirmation email: %v", op, r.ID, err) // never the address or the link
 		return nil, ErrMailUnavailable
 	}

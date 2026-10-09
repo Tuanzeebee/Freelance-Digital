@@ -16,6 +16,7 @@ import (
 
 	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
 
+	mailx "github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/email"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/usecase"
 )
@@ -604,7 +605,9 @@ func (h *Handler) submitReport(c *fiber.Ctx) error {
 	if v, ok := viewer(c); ok {
 		in.Reporter = &v.AccountID
 	}
-	rc, err := h.Reports.Submit(c.Context(), in)
+	// The confirmation mail follows the UI language (web sends Accept-Language).
+	ctx := mailx.WithLang(c.Context(), mailx.LangFromHeader(c.Get(fiber.HeaderAcceptLanguage)))
+	rc, err := h.Reports.Submit(ctx, in)
 	switch {
 	case errors.Is(err, usecase.ErrNotFound):
 		return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "asset not found")

@@ -58,7 +58,8 @@ interface StakeHistoryItem {
 }
 
 export default function StakeOverviewView({
-  lang,
+  lang = 'VN',
+  theme: _theme = 'light',
   onNavigateToWallet
 }: StakeOverviewViewProps) {
   const isVN = lang === 'VN';

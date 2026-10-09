@@ -6,7 +6,7 @@ import {
   BookOpen, 
   Terminal, 
   Key, 
-  Cpu, 
+  GitMerge, 
   ShieldAlert, 
   FileText, 
   Code, 
@@ -160,8 +160,8 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
   const docStructure = [
     {
       id: 'intro',
-      titleVN: '📘 Giới thiệu chung',
-      titleEN: '📘 Introduction',
+      titleVN: 'Giới thiệu chung',
+      titleEN: 'Introduction',
       icon: BookOpen,
       articles: [
         { id: 'overview', titleVN: 'Tổng quan Prova', titleEN: 'Prova Overview' },
@@ -171,8 +171,8 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
     },
     {
       id: 'getting_started',
-      titleVN: '🚀 Bắt đầu sử dụng',
-      titleEN: '🚀 Getting Started',
+      titleVN: 'Bắt đầu sử dụng',
+      titleEN: 'Getting Started',
       icon: Flame,
       articles: [
         { id: 'access', titleVN: 'Cách truy cập và điều hướng', titleEN: 'Access & Navigation' },
@@ -183,9 +183,9 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
     },
     {
       id: 'ai_matching',
-      titleVN: '🤖 Bộ máy ghép cặp AI',
-      titleEN: '🤖 AI Matching Engine',
-      icon: Cpu,
+      titleVN: 'Hệ thống đối sánh dự án',
+      titleEN: 'Matching Engine',
+      icon: GitMerge,
       articles: [
         { id: 'matching_logic', titleVN: 'Thuật toán đối sánh ngữ nghĩa', titleEN: 'Semantic Matching Logic' },
         { id: 'fairness', titleVN: 'Đảm bảo sự minh bạch', titleEN: 'Unbiased Fairness & SLA' }
@@ -193,8 +193,8 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
     },
     {
       id: 'escrow',
-      titleVN: '🔐 Ký quỹ Smart Contract',
-      titleEN: '🔐 Escrow Smart Contract',
+      titleVN: 'Ký quỹ Smart Contract',
+      titleEN: 'Escrow Smart Contract',
       icon: Lock,
       articles: [
         { id: 'lifecycle', titleVN: 'Chu kỳ ký quỹ Escrow', titleEN: 'Escrow Lifecycle States' },
@@ -205,8 +205,8 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
     },
     {
       id: 'guides',
-      titleVN: '💼 Cẩm nang người dùng',
-      titleEN: '💼 User Handbooks',
+      titleVN: 'Cẩm nang người dùng',
+      titleEN: 'User Handbooks',
       icon: Users,
       articles: [
         { id: 'freelancer_guide', titleVN: 'Hướng dẫn cho Freelancer', titleEN: 'Freelancer Playbook' },
@@ -216,8 +216,8 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
     },
     {
       id: 'dev',
-      titleVN: '🧩 Tài liệu cho Nhà phát triển',
-      titleEN: '🧩 Developer Portal',
+      titleVN: 'Tài liệu cho Nhà phát triển',
+      titleEN: 'Developer Portal',
       icon: Code,
       articles: [
         { id: 'api_overview', titleVN: 'Tổng quan API kết nối', titleEN: 'API Integration Overview' },
@@ -228,8 +228,8 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
     },
     {
       id: 'faq',
-      titleVN: '❓ Hỏi đáp & Xử lý sự cố',
-      titleEN: '❓ FAQ & Troubleshooting',
+      titleVN: 'Hỏi đáp & Xử lý sự cố',
+      titleEN: 'FAQ & Troubleshooting',
       icon: HelpCircle,
       articles: [
         { id: 'troubleshoot', titleVN: 'Các vấn đề phổ biến nhất', titleEN: 'Frequently Answered Questions' }
@@ -492,11 +492,11 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
     {
       id: 'matching_logic',
       category: 'ai_matching',
-      titleVN: 'Thuật toán tìm kiếm & Ghép cặp ngữ nghĩa AI',
-      titleEN: 'Semantic Vector AI Matching System',
+      titleVN: 'Thuật toán tìm kiếm & Ghép cặp ngữ nghĩa',
+      titleEN: 'Semantic Vector Matching System',
       subVN: 'Hiểu chiều sâu khoa học giúp kết nối chính xác yêu cầu dự án / công việc với mã nguồn thực tế.',
       subEN: 'Technical overview of how semantic models map employers directly to verified skill sets.',
-      icon: Cpu,
+      icon: GitMerge,
       content: [
         {
           sectionTitleVN: 'Vượt xa phương pháp tìm kiếm từ khóa thông thường',
@@ -1303,15 +1303,15 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
                     <button
                       id={`btn-docs-cat-${cat.id}`}
                       onClick={() => toggleCategory(cat.id)}
-                      className={`w-full flex items-center justify-between p-2 rounded-xl text-left hover:bg-bg-secondary text-xs font-bold transition-all cursor-pointer ${
+                      className={`w-full flex items-center justify-between p-2.5 rounded-xl text-left hover:bg-bg-secondary text-xs font-bold transition-all cursor-pointer ${
                         isCategoryActive ? 'text-brand-cobalt bg-brand-cobalt/5' : 'text-text-secondary'
                       }`}
                     >
-                      <div className="flex items-center gap-2.5">
-                        <CatIcon className="w-4 h-4 text-brand-cobalt" />
-                        <span>{lang === 'VN' ? cat.titleVN : cat.titleEN}</span>
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1 mr-2">
+                        <CatIcon className="w-4 h-4 text-brand-cobalt shrink-0" />
+                        <span className="truncate">{lang === 'VN' ? cat.titleVN : cat.titleEN}</span>
                       </div>
-                      <ChevronDown className={`w-3.5 h-3.5 text-text-muted/80 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                      <ChevronDown className={`w-3.5 h-3.5 text-text-muted/80 transition-transform shrink-0 ${isExpanded ? 'rotate-180' : ''}`} />
                     </button>
 
                     <AnimatePresence initial={false}>
@@ -1392,13 +1392,13 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
                         <div key={cat.id} className="space-y-1">
                           <button
                             onClick={() => toggleCategory(cat.id)}
-                            className="w-full flex items-center justify-between p-2 rounded-lg text-left hover:bg-bg-secondary text-xs font-bold text-text-secondary"
+                            className="w-full flex items-center justify-between p-2.5 rounded-lg text-left hover:bg-bg-secondary text-xs font-bold text-text-secondary"
                           >
-                            <div className="flex items-center gap-2">
-                              <CatIcon className="w-4 h-4 text-brand-cobalt" />
-                              <span>{lang === 'VN' ? cat.titleVN : cat.titleEN}</span>
+                            <div className="flex items-center gap-2.5 min-w-0 flex-1 mr-2">
+                              <CatIcon className="w-4 h-4 text-brand-cobalt shrink-0" />
+                              <span className="truncate">{lang === 'VN' ? cat.titleVN : cat.titleEN}</span>
                             </div>
-                            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                            <ChevronDown className={`w-3.5 h-3.5 transition-transform shrink-0 ${isExpanded ? 'rotate-180' : ''}`} />
                           </button>
                           {isExpanded && (
                             <div className="pl-5 space-y-1">
@@ -1462,14 +1462,18 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
           <div className="prose dark:prose-invert max-w-none">
             
             {/* Card Category Header */}
-            <div className="flex items-center gap-2 text-brand-cobalt dark:text-blue-400 text-xs font-extrabold tracking-widest uppercase mb-3.5 select-none">
-              <BookOpen className="w-4 h-4" />
-              <span>
-                {lang === 'VN' 
-                  ? docStructure.find(c => c.id === activeArticle.category)?.titleVN.slice(4) 
-                  : docStructure.find(c => c.id === activeArticle.category)?.titleEN.slice(4)}
-              </span>
-            </div>
+            {(() => {
+              const currentCategory = docStructure.find(c => c.id === activeArticle.category);
+              const CatHeaderIcon = currentCategory?.icon || BookOpen;
+              return (
+                <div className="flex items-center gap-2 text-brand-cobalt dark:text-blue-400 text-xs font-extrabold tracking-widest uppercase mb-3.5 select-none">
+                  <CatHeaderIcon className="w-4 h-4 shrink-0" />
+                  <span>
+                    {lang === 'VN' ? currentCategory?.titleVN : currentCategory?.titleEN}
+                  </span>
+                </div>
+              );
+            })()}
 
             {/* Main title */}
             <h1 className="text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight mb-3" style={{ fontFamily: 'var(--font-heading)' }}>
@@ -1555,7 +1559,7 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
                 </span>
                 <span className="text-[11px] text-text-muted leading-normal mt-0.5 block max-w-xl">
                   {lang === 'VN' 
-                    ? 'Bạn không bao giờ phải lo lắng về việc giữ quỹ hay nộp sai tài sản, mã độc sẽ bị máy AI phát hiện sớm nhất, cam kết bảo thạnh cho thị trường Freelance Việt Nam.' 
+                    ? 'Bạn không bao giờ phải lo lắng về việc giữ quỹ hay nộp sai tài sản, hệ thống hợp đồng thông minh tự động kiểm duyệt bảo vệ quyền lợi minh bạch cho thị trường Freelance.' 
                     : 'Smart authority bytecode manages escrowed crypto coins entirely, preventing physical team hacks or system downtime limits.'}
                 </span>
               </div>
