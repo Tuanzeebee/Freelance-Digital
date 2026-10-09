@@ -114,6 +114,7 @@ func main() {
 	}
 
 	auditWriter := usecase.NewAuditWriter(auditRepo, cfg.AuditQueueSize)
+	go usecase.MaintainAuditPartitions(ctx, auditRepo, 3, 24*time.Hour)
 	defer func() {
 		shutdownCtx, c := context.WithTimeout(context.Background(), 5*time.Second)
 		defer c()

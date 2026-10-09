@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -11,9 +12,26 @@ import (
 
 // fakeAuditRepo captures Insert calls for the AuditWriter tests.
 type fakeAuditRepo struct {
-	mu      sync.Mutex
-	entries []entity.AuditLog
-	err     error
+	mu          sync.Mutex
+	entries     []entity.AuditLog
+	err         error
+	ensureCalls int
+	ensureAhead int
+	ensureErr   error
+}
+
+func (f *fakeAuditRepo) EnsurePartitions(_ context.Context, monthsAhead int) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ensureCalls++
+	f.ensureAhead = monthsAhead
+	return 1, f.ensureErr
+}
+
+func (f *fakeAuditRepo) calls() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.ensureCalls
 }
 
 func (f *fakeAuditRepo) Insert(_ context.Context, log *entity.AuditLog) error {
@@ -118,4 +136,58 @@ type slowAuditRepo struct {
 func (s *slowAuditRepo) Insert(_ context.Context, _ *entity.AuditLog) error {
 	time.Sleep(s.delay)
 	return nil
+}
+
+func (s *slowAuditRepo) EnsurePartitions(context.Context, int) (int, error) { return 0, nil }
+
+func TestMaintainAuditPartitions_RunsAtStartAndRepeats_StopsOnCancel(t *testing.T) {
+	repo := &fakeAuditRepo{}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { MaintainAuditPartitions(ctx, repo, 3, 10*time.Millisecond); close(done) }()
+
+	deadline := time.Now().Add(2 * time.Second)
+	for repo.calls() < 2 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if repo.calls() < 2 {
+		t.Fatalf("expected a run at start and a repeat; got %d calls", repo.calls())
+	}
+	repo.mu.Lock()
+	ahead := repo.ensureAhead
+	repo.mu.Unlock()
+	if ahead != 3 {
+		t.Fatalf("expected monthsAhead 3; got %d", ahead)
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("maintenance loop did not stop after cancel")
+	}
+}
+
+func TestMaintainAuditPartitions_RepoError_LoggedAndRetried(t *testing.T) {
+	var mu sync.Mutex
+	logged := 0
+	originalDrop := dropLog
+	dropLog = func(string, ...any) { mu.Lock(); logged++; mu.Unlock() }
+	t.Cleanup(func() { dropLog = originalDrop })
+
+	repo := &fakeAuditRepo{ensureErr: errors.New("db down")}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { MaintainAuditPartitions(ctx, repo, 3, 10*time.Millisecond); close(done) }()
+
+	deadline := time.Now().Add(2 * time.Second)
+	for repo.calls() < 2 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	cancel()
+	<-done
+	mu.Lock()
+	defer mu.Unlock()
+	if repo.calls() < 2 || logged < 2 {
+		t.Fatalf("expected the error to be logged and retried; calls=%d logged=%d", repo.calls(), logged)
+	}
 }
