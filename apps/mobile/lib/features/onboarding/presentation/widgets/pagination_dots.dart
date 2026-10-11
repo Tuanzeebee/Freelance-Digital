@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 
-/// Three pagination dots used at the bottom of the onboarding screen. The
-/// active dot is wider and fully opaque white; the others are smaller and
-/// translucent.
+/// Circular welcome indicators, with the current page highlighted in blue.
 class PaginationDots extends StatelessWidget {
   const PaginationDots({
     super.key,
     required this.count,
     required this.activeIndex,
+    this.scale = 1,
   });
 
   final int count;
   final int activeIndex;
+  final double scale;
 
   @override
   Widget build(BuildContext context) {
@@ -21,12 +21,12 @@ class PaginationDots extends StatelessWidget {
         final bool active = i == activeIndex;
         return AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          margin: const EdgeInsets.symmetric(horizontal: 3),
-          width: active ? 20 : 6,
-          height: 6,
+          margin: EdgeInsets.symmetric(horizontal: 6 * scale),
+          width: 9 * scale,
+          height: 9 * scale,
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: active ? 1.0 : 0.32),
-            borderRadius: BorderRadius.circular(3),
+            color: active ? const Color(0xFF439CFF) : const Color(0xFF526383),
+            shape: BoxShape.circle,
           ),
         );
       }),

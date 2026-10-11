@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:freelance_digital_mobile/app.dart';
 import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
 import 'package:freelance_digital_mobile/features/home/presentation/home_screen.dart';
+import 'package:freelance_digital_mobile/features/onboarding/presentation/onboarding_screen.dart';
+import 'package:freelance_digital_mobile/features/onboarding/presentation/widgets/pagination_dots.dart';
+import 'package:freelance_digital_mobile/core/router/route_names.dart';
 import 'package:freelance_digital_mobile/features/nft/presentation/nft_ownership_screen.dart';
 import 'package:freelance_digital_mobile/features/project/presentation/project_detail_screen.dart';
 
@@ -19,18 +21,80 @@ Widget _harness(Widget screen) {
 }
 
 void main() {
-  testWidgets('Onboarding renders title, description, CTAs',
+  testWidgets('Welcome matches reference content and opens home',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const ProvaApp());
-    await tester.pumpAndSettle(const Duration(seconds: 1));
-
-    expect(find.text('Bắt đầu ngay'), findsOneWidget);
-    expect(find.text('Đăng nhập'), findsOneWidget);
-    expect(
-      find.textContaining('Freelance Digital Assets'),
-      findsOneWidget,
+    tester.view.physicalSize = const Size(359, 817);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final GoRouter router = GoRouter(
+      initialLocation: RouteNames.onboarding,
+      routes: <RouteBase>[
+        GoRoute(
+          path: RouteNames.onboarding,
+          builder: (_, __) => const OnboardingScreen(),
+        ),
+        GoRoute(
+          path: RouteNames.home,
+          builder: (_, __) => const Scaffold(body: Text('Home destination')),
+        ),
+      ],
     );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(MaterialApp.router(
+      theme: AppTheme.light(),
+      routerConfig: router,
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Prova'), findsOneWidget);
+    expect(find.text('Nơi tài sản số\ncủa bạn có giá trị\nthật sự'),
+        findsOneWidget);
+    expect(find.text('Bắt đầu'), findsOneWidget);
+    expect(find.text('Đăng nhập'), findsNothing);
+    final Image background = tester.widget<Image>(find.byType(Image));
+    expect((background.image as AssetImage).assetName,
+        'assets/images/backgroundwelcome.png');
+    expect(tester.widget<PaginationDots>(find.byType(PaginationDots)).count, 4);
+    expect(tester.getTopLeft(find.byType(FilledButton)).dx, 26);
+    expect(tester.getSize(find.byType(FilledButton)), const Size(319, 52));
+    expect(tester.takeException(), isNull);
+
+    await tester.ensureVisible(find.byType(FilledButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bắt đầu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Home destination'), findsOneWidget);
   });
+
+  for (final Size size in <Size>[
+    const Size(320, 568),
+    const Size(393, 852),
+    const Size(430, 932),
+  ]) {
+    testWidgets('Welcome stays usable at $size with large text and safe inset',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light(),
+        home: const MediaQuery(
+          data: MediaQueryData(
+            textScaler: TextScaler.linear(1.5),
+            padding: EdgeInsets.only(top: 44, bottom: 34),
+          ),
+          child: OnboardingScreen(),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byType(FilledButton));
+      await tester.pumpAndSettle();
+      final Rect button = tester.getRect(find.byType(FilledButton));
+      expect(button.top, greaterThanOrEqualTo(0));
+      expect(button.bottom, lessThanOrEqualTo(size.height - 34));
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('Home screen renders hero, features, sections, bottom nav',
       (WidgetTester tester) async {

@@ -210,9 +210,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/onboarding/presentation/onboarding_screen.dart": {
-    "mtime": 1789584549.4076269,
-    "seen": 1790497158.516723,
-    "ast_hash": "fa2c3692f8977c5908b6583ffd325df3",
+    "mtime": 1791740002.8065014,
+    "seen": 1791740052.2701879,
+    "ast_hash": "d384f1f2c9e965ba393d087808206e8c",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/onboarding/presentation/widgets/nft_pedestal_illustration.dart": {
@@ -222,9 +222,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/onboarding/presentation/widgets/pagination_dots.dart": {
-    "mtime": 1782228766.5335407,
-    "seen": 1789574552.3104622,
-    "ast_hash": "19a9b9d51f920b1666ab6d5402281522",
+    "mtime": 1791739872.716326,
+    "seen": 1791740052.2701879,
+    "ast_hash": "18026c3245567e54314a3055265681dd",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/project/presentation/project_detail_screen.dart": {
@@ -282,9 +282,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/test/widget_test.dart": {
-    "mtime": 1789584541.0249825,
-    "seen": 1790497158.5187223,
-    "ast_hash": "1bbc022eafec788cf565f1e38f78a3e4",
+    "mtime": 1791739971.7064428,
+    "seen": 1791740052.2721875,
+    "ast_hash": "75395b53a13f7dbcbf50d838d830d28d",
     "semantic_hash": ""
   },
   "apps/web/.eslintrc.json": {
@@ -606,21 +606,21 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/wallet/MultiWalletView.tsx": {
-    "mtime": 1790516868.4297495,
-    "seen": 1790518169.9711916,
-    "ast_hash": "d8223536a32f17e919c9474a03482fc3",
+    "mtime": 1791563105.421754,
+    "seen": 1791740052.285567,
+    "ast_hash": "df8da9952453626a63c660085ad4be29",
     "semantic_hash": ""
   },
   "apps/web/app/components/wallet/MyWalletView.tsx": {
-    "mtime": 1789580857.642263,
-    "seen": 1790497158.5187223,
-    "ast_hash": "497d5ebf8fb9159da30c603b99003e1c",
+    "mtime": 1791563105.4716134,
+    "seen": 1791740052.285567,
+    "ast_hash": "a5cc48c57de21220d86a93a4f736a093",
     "semantic_hash": ""
   },
   "apps/web/app/components/wallet/StakeOverviewView.tsx": {
-    "mtime": 1789580857.6949701,
-    "seen": 1790497158.5187223,
-    "ast_hash": "eb2ae84e00b8a6f2ce1e18cad5911e9a",
+    "mtime": 1791562959.7660358,
+    "seen": 1791740052.285567,
+    "ast_hash": "c1c80cef07f05b4d1f7a2555d7ed06d1",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/ChatMessagesView.tsx": {
@@ -2682,9 +2682,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/pubspec.yaml": {
-    "mtime": 1782803123.6103249,
-    "seen": 1789574552.3104622,
-    "ast_hash": "8abf04a05b178f6971e3c610b84b9be3",
+    "mtime": 1791739705.1335554,
+    "seen": 1791740052.4000292,
+    "ast_hash": "4bf61e9c4729d58294a9f83d1a63abb2",
     "semantic_hash": ""
   },
   "apps/web/AGENTS.md": {
@@ -4839,6 +4839,108 @@
     "mtime": 1791562005.3769715,
     "seen": 1791562519.7390976,
     "ast_hash": "240f01a2d4849eec97110c780bac46b4",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/wallet/CryptoConverter.tsx": {
+    "mtime": 1791562890.7314782,
+    "seen": 1791740052.285567,
+    "ast_hash": "a16e251c1091f88b2d3c44c16c3f7724",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/wallet/DepositFunds.tsx": {
+    "mtime": 1791562907.693403,
+    "seen": 1791740052.285567,
+    "ast_hash": "ddcdaf60902d50bc67c43f4d8a983a57",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/wallet/SecuritySettings.tsx": {
+    "mtime": 1791562947.5381832,
+    "seen": 1791740052.285567,
+    "ast_hash": "08e03dd2e903c2318393aa5b88c88d64",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/wallet/TransactionHistory.tsx": {
+    "mtime": 1791562969.2346444,
+    "seen": 1791740052.285567,
+    "ast_hash": "87ffe1c0ff96c0fb5e72c0bed4b5a5e4",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/wallet/WalletBalance.tsx": {
+    "mtime": 1791562979.1279955,
+    "seen": 1791740052.285567,
+    "ast_hash": "e649a6bb3aed283cc2e5e0bb55a8da13",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/wallet/WalletNotificationCenter.tsx": {
+    "mtime": 1791562994.554102,
+    "seen": 1791740052.285567,
+    "ast_hash": "41860defdbfd13beccc96855ef5cecf4",
+    "semantic_hash": ""
+  },
+  "docs/decisions/007-embedded-wallet.md": {
+    "mtime": 1791564651.7428617,
+    "seen": 1791740052.403543,
+    "ast_hash": "34fa5e2da486d800d040deb5da031d82",
+    "semantic_hash": ""
+  },
+  "apps/mobile/assets/images/backgroundwelcome.png": {
+    "mtime": 1791738044.7656567,
+    "seen": 1791740052.4322014,
+    "ast_hash": "4b9f5966f125279c7db3bc8179ee8b59",
+    "semantic_hash": ""
+  },
+  "backgroundwelcome.png": {
+    "mtime": 1791738044.7656567,
+    "seen": 1791740052.433799,
+    "ast_hash": "4b9f5966f125279c7db3bc8179ee8b59",
+    "semantic_hash": ""
+  },
+  "prova_4_screens_tach_rieng/01_chao_mung.png": {
+    "mtime": 1791712690.0,
+    "seen": 1791740052.433799,
+    "ast_hash": "195b06ffe77a17b1b8f936ff1554a2d0",
+    "semantic_hash": ""
+  },
+  "prova_4_screens_tach_rieng/01_chao_mung_no_frame.png": {
+    "mtime": 1791712694.0,
+    "seen": 1791740052.433799,
+    "ast_hash": "8b9c685160b716198b3c405e4b712f56",
+    "semantic_hash": ""
+  },
+  "prova_4_screens_tach_rieng/02_trang_chu.png": {
+    "mtime": 1791712692.0,
+    "seen": 1791740052.433799,
+    "ast_hash": "10bcf46fb1030141cf714b4c6aa00f35",
+    "semantic_hash": ""
+  },
+  "prova_4_screens_tach_rieng/02_trang_chu_no_frame.png": {
+    "mtime": 1791712696.0,
+    "seen": 1791740052.433799,
+    "ast_hash": "3ac2d7ecc1eb04b97699c97936a27704",
+    "semantic_hash": ""
+  },
+  "prova_4_screens_tach_rieng/03_chi_tiet_san_pham.png": {
+    "mtime": 1791712692.0,
+    "seen": 1791740052.433799,
+    "ast_hash": "c0f90dfee9ee3bef15d75da442d54fe5",
+    "semantic_hash": ""
+  },
+  "prova_4_screens_tach_rieng/03_chi_tiet_san_pham_no_frame.png": {
+    "mtime": 1791712696.0,
+    "seen": 1791740052.433799,
+    "ast_hash": "269f90344861f8021aeb2fab5bea77b0",
+    "semantic_hash": ""
+  },
+  "prova_4_screens_tach_rieng/04_smart_escrow.png": {
+    "mtime": 1791712694.0,
+    "seen": 1791740052.433799,
+    "ast_hash": "59e7d93947e8f221ad2ce8394be47f7f",
+    "semantic_hash": ""
+  },
+  "prova_4_screens_tach_rieng/04_smart_escrow_no_frame.png": {
+    "mtime": 1791712698.0,
+    "seen": 1791740052.433799,
+    "ast_hash": "01041720395c6a479ef7492d8e8c499b",
     "semantic_hash": ""
   }
 }
