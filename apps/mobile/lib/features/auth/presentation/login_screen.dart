@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/config/theme/app_typography.dart';
+import '../../../core/router/route_names.dart';
 import 'widgets/login_reference_icon.dart';
 
 /// Native login selector measured inside the phone frame at 384 × 784.
@@ -23,12 +25,20 @@ class LoginScreen extends StatelessWidget {
       );
 
   void _select(BuildContext context, String method) {
-    // Replace this UI preview feedback when the mobile auth flows are connected.
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text('Đăng nhập bằng $method sẽ sớm khả dụng.'),
-      ));
+    final (path, provider) = switch (method) {
+      'Email' => (RouteNames.loginEmail, null),
+      'Ví' => (RouteNames.loginWallet, null),
+      'Core.app' => (RouteNames.loginWallet, 'core'),
+      'MetaMask' => (RouteNames.loginWallet, 'metamask'),
+      'OKX' => (RouteNames.loginWallet, 'okx'),
+      'Google' => (RouteNames.loginSocial, 'google'),
+      'GitHub' => (RouteNames.loginSocial, 'github'),
+      _ => (RouteNames.loginSocial, null),
+    };
+    context.push(Uri(
+            path: path,
+            queryParameters: provider == null ? null : {'provider': provider})
+        .toString());
   }
 
   @override

@@ -1,6 +1,9 @@
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/presentation/login_screen.dart';
+import '../../features/auth/presentation/email_login_screen.dart';
+import '../../features/auth/presentation/wallet_login_screen.dart';
+import '../../features/auth/presentation/social_login_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/jobs/data/job_preview.dart';
 import '../../features/jobs/presentation/ai_matching_screen.dart';
@@ -31,6 +34,17 @@ final GoRouter appRouter = GoRouter(
       path: RouteNames.login,
       builder: (_, __) => const LoginScreen(),
     ),
+    GoRoute(
+        path: RouteNames.loginEmail,
+        builder: (_, __) => const EmailLoginScreen()),
+    GoRoute(
+        path: RouteNames.loginWallet,
+        builder: (_, state) => WalletLoginScreen(
+            initialProvider: state.uri.queryParameters['provider'])),
+    GoRoute(
+        path: RouteNames.loginSocial,
+        builder: (_, state) => SocialLoginScreen(
+            initialProvider: state.uri.queryParameters['provider'])),
     GoRoute(
       path: RouteNames.projectDetail,
       builder: (_, __) => const ProjectDetailScreen(),

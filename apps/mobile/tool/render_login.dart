@@ -11,6 +11,9 @@ import 'package:google_fonts/google_fonts.dart';
 // ignore: implementation_imports
 import 'package:google_fonts/src/google_fonts_base.dart' as font_test;
 import 'package:freelance_digital_mobile/features/auth/presentation/login_screen.dart';
+import 'package:freelance_digital_mobile/features/auth/presentation/email_login_screen.dart';
+import 'package:freelance_digital_mobile/features/auth/presentation/wallet_login_screen.dart';
+import 'package:freelance_digital_mobile/features/auth/presentation/social_login_screen.dart';
 
 void main() {
   testWidgets('Render reference screens for visual inspection', (tester) async {
@@ -38,6 +41,8 @@ void main() {
         .runAsync(() => rootBundle.load('assets/images/login_reference.png'));
     final backgroundBytes = await tester
         .runAsync(() => rootBundle.load('assets/images/backgroundlogin.png'));
+    final optionsBytes = await tester.runAsync(
+        () => rootBundle.load('assets/images/auth_options_reference.png'));
     final iconBytes = await tester
         .runAsync(() => rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     final manifestBytes =
@@ -55,6 +60,9 @@ void main() {
       }
       if (asset == 'assets/images/login_reference.png') {
         return Future.value(artworkBytes);
+      }
+      if (asset == 'assets/images/auth_options_reference.png') {
+        return Future.value(optionsBytes);
       }
       if (asset == 'fonts/MaterialIcons-Regular.otf') {
         return Future.value(iconBytes);
@@ -74,8 +82,14 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.padding = const FakeViewPadding(top: 46);
     addTearDown(tester.view.reset);
-    final screens = <(String, Widget)>[('login', const LoginScreen())];
+    final screens = <(String, Widget)>[
+      ('login', const LoginScreen()),
+      ('login-email', const EmailLoginScreen()),
+      ('login-wallet', const WalletLoginScreen()),
+      ('login-social', const SocialLoginScreen()),
+    ];
     for (final (name, screen) in screens) {
+      tester.view.physicalSize = Size(384, name == 'login' ? 784 : 748);
       final key = GlobalKey();
       await tester.pumpWidget(RepaintBoundary(
           key: key,
@@ -96,10 +110,13 @@ void main() {
       await tester.runAsync(() => precacheImage(
           const AssetImage('assets/images/backgroundlogin.png'),
           key.currentContext!));
+      await tester.runAsync(() => precacheImage(
+          const AssetImage('assets/images/auth_options_reference.png'),
+          key.currentContext!));
       await tester.pumpAndSettle();
       debugPrint('Preview settled: $name');
       debugPrint(
-          'Panel: ${tester.getRect(find.byKey(const Key('login-methods-panel')))}');
+          'Panel: ${tester.getRect(find.byKey(Key(name == 'login' ? 'login-methods-panel' : 'auth-option-panel')))}');
       expect(tester.takeException(), isNull);
       final boundary =
           key.currentContext!.findRenderObject()! as RenderRepaintBoundary;

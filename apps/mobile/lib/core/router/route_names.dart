@@ -5,6 +5,9 @@ class RouteNames {
 
   static const String onboarding = '/';
   static const String login = '/login';
+  static const String loginEmail = '/login/email';
+  static const String loginWallet = '/login/wallet';
+  static const String loginSocial = '/login/social';
   static const String home = '/home';
   static const String projectDetail = '/project';
   static const String nftOwnership = '/nft';

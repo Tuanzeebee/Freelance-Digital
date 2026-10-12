@@ -120,15 +120,15 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/router/app_router.dart": {
-    "mtime": 1791826377.650261,
-    "seen": 1791826828.52596,
-    "ast_hash": "6c2a4df3da02f9c8c2e35b0f65a5209c",
+    "mtime": 1791828087.754259,
+    "seen": 1791828632.496562,
+    "ast_hash": "7f15d70ef9eebeb8c7ab902c84b3d337",
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/router/route_names.dart": {
-    "mtime": 1791826377.4913907,
-    "seen": 1791826828.52596,
-    "ast_hash": "017a4ca5b4cac686a471fe9e061081cb",
+    "mtime": 1791828082.2382548,
+    "seen": 1791828632.496562,
+    "ast_hash": "b0b116ec72c375ea902070b1a9ef8372",
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/utils/design_scale.dart": {
@@ -2682,9 +2682,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/pubspec.yaml": {
-    "mtime": 1791826377.3899896,
-    "seen": 1791826828.6979864,
-    "ast_hash": "ee01db988624468c2c4fc33db4c79a0b",
+    "mtime": 1791828082.48418,
+    "seen": 1791828632.5600762,
+    "ast_hash": "35be6dcc00fd502dd6eaec638e7ec27d",
     "semantic_hash": ""
   },
   "apps/web/AGENTS.md": {
@@ -5045,12 +5045,6 @@
     "ast_hash": "9d405b38dcd35543b78be3f54ffc3b3c",
     "semantic_hash": ""
   },
-  "89c2aa22-bddc-4802-98ad-5d38f65db9df.png": {
-    "mtime": 1791806830.563552,
-    "seen": 1791823507.2234442,
-    "ast_hash": "b3c76a8b2621a7a505722abf4beb21b6",
-    "semantic_hash": ""
-  },
   "apps/mobile/assets/images/jobs_reference.png": {
     "mtime": 1791806830.563552,
     "seen": 1791823507.2248259,
@@ -5088,9 +5082,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/auth/presentation/login_screen.dart": {
-    "mtime": 1791826760.6900692,
-    "seen": 1791826828.5269597,
-    "ast_hash": "8449f81ebd58d90f9c7265c614d8aa0b",
+    "mtime": 1791828087.7401896,
+    "seen": 1791828632.496562,
+    "ast_hash": "fc0f9b4cc22c32e5d0d43c240d47f6ce",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/auth/presentation/widgets/login_reference_icon.dart": {
@@ -5100,15 +5094,15 @@
     "semantic_hash": ""
   },
   "apps/mobile/test/login_screen_test.dart": {
-    "mtime": 1791826381.7070258,
-    "seen": 1791826828.5370405,
-    "ast_hash": "3b389644e597c6800d4f128ca0d505d5",
+    "mtime": 1791828087.7607756,
+    "seen": 1791828632.499561,
+    "ast_hash": "f343999b41263e6ddf7f65b561721a45",
     "semantic_hash": ""
   },
   "apps/mobile/tool/render_login.dart": {
-    "mtime": 1791826845.878362,
-    "seen": 1791826906.327299,
-    "ast_hash": "1cefb2ef065fe7b96e8eb73e4b1abb10",
+    "mtime": 1791828193.8799815,
+    "seen": 1791828632.499561,
+    "ast_hash": "5667eec994b6dd1cb5b2a27bd18c1abc",
     "semantic_hash": ""
   },
   "Login.png": {
@@ -5136,9 +5130,105 @@
     "semantic_hash": ""
   },
   "docs/ui/login-preview/login.png": {
-    "mtime": 1791826764.7932236,
-    "seen": 1791826828.7347517,
+    "mtime": 1791828550.4161637,
+    "seen": 1791828632.5741062,
     "ast_hash": "9e303b78c5e537d9a5d7a8897176812c",
+    "semantic_hash": ""
+  },
+  "apps/mobile/lib/features/auth/presentation/email_login_screen.dart": {
+    "mtime": 1791828348.6843681,
+    "seen": 1791828632.496562,
+    "ast_hash": "18e73a9e25dffdcd33eb48c70804961c",
+    "semantic_hash": ""
+  },
+  "apps/mobile/lib/features/auth/presentation/social_login_screen.dart": {
+    "mtime": 1791828087.7416925,
+    "seen": 1791828632.496562,
+    "ast_hash": "1b400b31c916bde91a40b46f785ba92c",
+    "semantic_hash": ""
+  },
+  "apps/mobile/lib/features/auth/presentation/wallet_login_screen.dart": {
+    "mtime": 1791828087.7432096,
+    "seen": 1791828632.496562,
+    "ast_hash": "fc08420b3b5351e1a7618543f8e53b16",
+    "semantic_hash": ""
+  },
+  "apps/mobile/lib/features/auth/presentation/widgets/auth_option_scaffold.dart": {
+    "mtime": 1791828546.307555,
+    "seen": 1791828632.496562,
+    "ast_hash": "e1dacffc05fa66164255683b013fa71e",
+    "semantic_hash": ""
+  },
+  "apps/mobile/test/auth_options_test.dart": {
+    "mtime": 1791828153.3676343,
+    "seen": 1791828632.499561,
+    "ast_hash": "ab3fb80562141bee029b370d02d24d22",
+    "semantic_hash": ""
+  },
+  "apps/mobile/assets/images/auth_options_reference.png": {
+    "mtime": 1791784354.0,
+    "seen": 1791828632.5730612,
+    "ast_hash": "83d66de720def832e6a3a32e84338c8c",
+    "semantic_hash": ""
+  },
+  "docs/ui/login-preview/login-email.png": {
+    "mtime": 1791828550.7188435,
+    "seen": 1791828632.5741062,
+    "ast_hash": "2ffae0399da3009cd333c43f5fc8594a",
+    "semantic_hash": ""
+  },
+  "docs/ui/login-preview/login-social.png": {
+    "mtime": 1791828551.006148,
+    "seen": 1791828632.5741062,
+    "ast_hash": "030c74a9a9133200d18fe5bcbf501038",
+    "semantic_hash": ""
+  },
+  "docs/ui/login-preview/login-wallet.png": {
+    "mtime": 1791828550.8715541,
+    "seen": 1791828632.5741062,
+    "ast_hash": "d17405c830f7c420af93d6095ef18eff",
+    "semantic_hash": ""
+  },
+  "prova_auth_3_screens_rieng/00_prova_3_screens_5_5x3.png": {
+    "mtime": 1791784354.0,
+    "seen": 1791828632.5741062,
+    "ast_hash": "83d66de720def832e6a3a32e84338c8c",
+    "semantic_hash": ""
+  },
+  "prova_auth_3_screens_rieng/01_dang_nhap_email_otp_co_khung.png": {
+    "mtime": 1791784356.0,
+    "seen": 1791828632.5741062,
+    "ast_hash": "2d1b09f6f7a27312ca8a527569d94c45",
+    "semantic_hash": ""
+  },
+  "prova_auth_3_screens_rieng/01_dang_nhap_email_otp_khong_khung.png": {
+    "mtime": 1791784356.0,
+    "seen": 1791828632.5741062,
+    "ast_hash": "f716bd0005e0895af5a7c5e37ba69f85",
+    "semantic_hash": ""
+  },
+  "prova_auth_3_screens_rieng/02_dang_nhap_wallet_co_khung.png": {
+    "mtime": 1791784358.0,
+    "seen": 1791828632.5741062,
+    "ast_hash": "996d937bdb03854bca927a5587c593b9",
+    "semantic_hash": ""
+  },
+  "prova_auth_3_screens_rieng/02_dang_nhap_wallet_khong_khung.png": {
+    "mtime": 1791784360.0,
+    "seen": 1791828632.5741062,
+    "ast_hash": "b6c75d542e97bb212a45b2ae06beff13",
+    "semantic_hash": ""
+  },
+  "prova_auth_3_screens_rieng/03_dang_nhap_google_github_co_khung.png": {
+    "mtime": 1791784360.0,
+    "seen": 1791828632.5741062,
+    "ast_hash": "56a8c8030c0d0780e449b573920e53d7",
+    "semantic_hash": ""
+  },
+  "prova_auth_3_screens_rieng/03_dang_nhap_google_github_khong_khung.png": {
+    "mtime": 1791784362.0,
+    "seen": 1791828632.5741062,
+    "ast_hash": "58ecf69385f53a73629ea9ff7c76c1d1",
     "semantic_hash": ""
   }
 }

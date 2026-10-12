@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
 import 'package:freelance_digital_mobile/features/auth/presentation/login_screen.dart';
 import 'package:freelance_digital_mobile/features/onboarding/presentation/onboarding_screen.dart';
+import 'package:freelance_digital_mobile/features/auth/presentation/email_login_screen.dart';
 
 void main() {
   testWidgets(
@@ -50,11 +51,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Welcome opens login and methods do not pretend to authenticate',
+  testWidgets('Welcome opens login and Email opens its own form',
       (tester) async {
     final router = GoRouter(routes: [
       GoRoute(path: '/', builder: (_, __) => const OnboardingScreen()),
       GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
+      GoRoute(
+          path: '/login/email', builder: (_, __) => const EmailLoginScreen()),
       GoRoute(
           path: '/home',
           builder: (_, __) => const Scaffold(body: Text('Home destination'))),
@@ -69,7 +72,7 @@ void main() {
     await tester.ensureVisible(find.text('Đăng nhập bằng Email'));
     await tester.tap(find.text('Đăng nhập bằng Email'));
     await tester.pumpAndSettle();
-    expect(find.text('Đăng nhập bằng Email sẽ sớm khả dụng.'), findsOneWidget);
+    expect(find.byType(EmailLoginScreen), findsOneWidget);
     expect(find.text('Home destination'), findsNothing);
     expect(tester.takeException(), isNull);
   });

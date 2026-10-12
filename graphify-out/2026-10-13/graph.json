@@ -92695,7 +92695,7 @@
       "file_type": "code",
       "norm_label": "getassetvariants",
       "source_file": "apps/mobile/tool/render_login.dart",
-      "source_location": "L123"
+      "source_location": "L124"
     },
     {
       "id": "apps_mobile_tool_render_login_listassets",
@@ -92706,7 +92706,7 @@
       "file_type": "code",
       "norm_label": "listassets",
       "source_file": "apps/mobile/tool/render_login.dart",
-      "source_location": "L121"
+      "source_location": "L122"
     },
     {
       "id": "apps_mobile_tool_render_login_main",
@@ -92728,7 +92728,7 @@
       "file_type": "code",
       "norm_label": "_previewfontmanifest",
       "source_file": "apps/mobile/tool/render_login.dart",
-      "source_location": "L119"
+      "source_location": "L120"
     },
     {
       "id": "assetmanifest",
@@ -276351,7 +276351,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/mobile/tool/render_login.dart",
-      "source_location": "L119",
+      "source_location": "L120",
       "weight": 1.0
     },
     {
@@ -276362,7 +276362,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/mobile/tool/render_login.dart",
-      "source_location": "L121",
+      "source_location": "L122",
       "weight": 1.0
     },
     {
@@ -276373,7 +276373,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/mobile/tool/render_login.dart",
-      "source_location": "L123",
+      "source_location": "L124",
       "weight": 1.0
     },
     {
@@ -276644,7 +276644,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/mobile/tool/render_login.dart",
-      "source_location": "L119",
+      "source_location": "L120",
       "weight": 1.0
     },
     {
