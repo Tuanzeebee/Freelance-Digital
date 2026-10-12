@@ -4,7 +4,12 @@ class RouteNames {
   RouteNames._();
 
   static const String onboarding = '/';
+  static const String login = '/login';
   static const String home = '/home';
   static const String projectDetail = '/project';
   static const String nftOwnership = '/nft';
+  static const String jobs = '/jobs';
+  static const String jobCreate = '/jobs/new';
+  static const String jobMatching = '/jobs/matching';
+  static const String jobApply = '/jobs/apply';
 }

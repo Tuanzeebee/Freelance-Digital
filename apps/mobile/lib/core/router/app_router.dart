@@ -1,6 +1,12 @@
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/presentation/login_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
+import '../../features/jobs/data/job_preview.dart';
+import '../../features/jobs/presentation/ai_matching_screen.dart';
+import '../../features/jobs/presentation/create_job_screen.dart';
+import '../../features/jobs/presentation/job_application_screen.dart';
+import '../../features/jobs/presentation/job_list_screen.dart';
 import '../../features/nft/presentation/nft_ownership_screen.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/project/presentation/project_detail_screen.dart';
@@ -22,6 +28,10 @@ final GoRouter appRouter = GoRouter(
       builder: (_, __) => const HomeScreen(),
     ),
     GoRoute(
+      path: RouteNames.login,
+      builder: (_, __) => const LoginScreen(),
+    ),
+    GoRoute(
       path: RouteNames.projectDetail,
       builder: (_, __) => const ProjectDetailScreen(),
     ),
@@ -29,5 +39,20 @@ final GoRouter appRouter = GoRouter(
       path: RouteNames.nftOwnership,
       builder: (_, __) => const NftOwnershipScreen(),
     ),
+    GoRoute(path: RouteNames.jobs, builder: (_, __) => const JobListScreen()),
+    GoRoute(
+        path: RouteNames.jobCreate,
+        builder: (_, __) => const CreateJobScreen()),
+    GoRoute(
+        path: RouteNames.jobMatching,
+        builder: (_, state) => state.extra is JobPreview
+            ? AiMatchingScreen(job: state.extra! as JobPreview)
+            : const AiMatchingScreen()),
+    GoRoute(
+        path: RouteNames.jobApply,
+        builder: (_, state) => JobApplicationScreen(
+            job: state.extra is JobPreview
+                ? state.extra! as JobPreview
+                : JobPreview.samples.first)),
   ],
 );
