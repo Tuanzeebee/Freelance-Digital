@@ -1,158 +1,121 @@
 import 'package:flutter/material.dart';
-
-import '../../../../core/config/theme/app_colors.dart';
-import '../../../../core/config/theme/app_radius.dart';
-import '../../../../core/config/theme/app_shadows.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/config/theme/app_typography.dart';
-import '../../../../core/utils/design_scale.dart';
+import 'home_artwork.dart';
 
-/// Project card used in the horizontal "Dự án nổi bật" row.
-///
-/// Layout:
-///   - thumbnail (gradient placeholder + decorative icon)
-///   - title (2 lines, headingSM)
-///   - price (primary, bold)
-///   - AI helper count ("AI gợi ý X freelancer")
 class ProjectCard extends StatelessWidget {
   const ProjectCard({
     super.key,
     required this.title,
     required this.priceLabel,
-    required this.aiCount,
-    required this.thumbnailIcon,
-    required this.thumbnailColors,
-    this.bookmarked = false,
+    required this.ratingLabel,
+    required this.thumbnailRegion,
+    required this.onTap,
+    required this.onFavouriteTap,
+    this.favourite = false,
+    this.scale = 1,
   });
-
   final String title;
   final String priceLabel;
-  final int aiCount;
-  final IconData thumbnailIcon;
-  final List<Color> thumbnailColors;
-  final bool bookmarked;
+  final String ratingLabel;
+  final Rect thumbnailRegion;
+  final VoidCallback onTap;
+  final VoidCallback onFavouriteTap;
+  final bool favourite;
+  final double scale;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: context.sx(112),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        boxShadow: AppShadows.card,
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.6)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          _Thumbnail(
-            icon: thumbnailIcon,
-            colors: thumbnailColors,
-            bookmarked: bookmarked,
-          ),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                context.sx(10),
-                context.sy(8),
-                context.sx(8),
-                context.sy(8),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Flexible(
-                    child: Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.headingSM.copyWith(
-                        fontSize: context.ss(12),
-                        height: 1.22,
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: context.sy(5)),
-                  Text(priceLabel,
-                      style: AppTypography.priceSmall
-                          .copyWith(fontSize: context.ss(12))),
-                  SizedBox(height: context.sy(3)),
-                  Text(
-                    'AI gợi ý $aiCount freelancer',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.bodySM.copyWith(
-                      color: AppColors.textHint,
-                      fontSize: context.ss(10),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Thumbnail extends StatelessWidget {
-  const _Thumbnail({
-    required this.icon,
-    required this.colors,
-    required this.bookmarked,
-  });
-
-  final IconData icon;
-  final List<Color> colors;
-  final bool bookmarked;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: context.sy(82),
-      child: Stack(
-        children: <Widget>[
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: colors,
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-              ),
-              child: Center(
-                child: Icon(
-                  icon,
-                  size: context.ss(35),
-                  color: Colors.white.withValues(alpha: 0.85),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            top: 8,
-            right: 8,
+  Widget build(BuildContext context) => SizedBox(
+        width: 130 * scale,
+        child: Material(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(11 * scale),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
             child: Container(
-              width: 28,
-              height: 28,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.85),
-                shape: BoxShape.circle,
-              ),
-              alignment: Alignment.center,
-              child: Icon(
-                bookmarked
-                    ? Icons.bookmark_rounded
-                    : Icons.bookmark_border_rounded,
-                size: 16,
-                color: AppColors.primary,
-              ),
+                  border: Border.all(color: const Color(0xFFEDF0F7)),
+                  borderRadius: BorderRadius.circular(11 * scale)),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    SizedBox(
+                        height: 88 * scale,
+                        child: Stack(children: <Widget>[
+                          Positioned.fill(
+                              child: ColoredBox(
+                            color: const Color(0xFFEDF1FA),
+                            child: Align(
+                                alignment: Alignment.topLeft,
+                                child: HomeArtwork(
+                                    region: thumbnailRegion, scale: scale)),
+                          )),
+                          Positioned(
+                            top: 6 * scale,
+                            right: 4 * scale,
+                            child: SizedBox(
+                              width: 32 * scale,
+                              height: 32 * scale,
+                              child: IconButton.filled(
+                                onPressed: onFavouriteTap,
+                                tooltip:
+                                    favourite ? 'Bỏ yêu thích' : 'Yêu thích',
+                                padding: EdgeInsets.zero,
+                                style: IconButton.styleFrom(
+                                    backgroundColor: Colors.white,
+                                    foregroundColor: const Color(0xFF0067FF)),
+                                icon: Icon(
+                                    favourite
+                                        ? Icons.favorite_rounded
+                                        : Icons.favorite_border_rounded,
+                                    size: 18 * scale),
+                              ),
+                            ),
+                          ),
+                        ])),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                          6 * scale, 8 * scale, 4 * scale, 10 * scale),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(title,
+                                style: GoogleFonts.inter(
+                                  textStyle: AppTypography.bodyLG,
+                                  color: const Color(0xFF071330),
+                                  fontSize: 12.5 * scale,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: -0.3 * scale,
+                                  height: 1.35,
+                                )),
+                            SizedBox(height: 4 * scale),
+                            Text(priceLabel,
+                                style: AppTypography.price.copyWith(
+                                    color: const Color(0xFF0067FF),
+                                    fontSize: 15 * scale,
+                                    height: 1.4,
+                                    letterSpacing: -0.3 * scale)),
+                            SizedBox(height: 5 * scale),
+                            Row(children: <Widget>[
+                              Icon(Icons.star_rounded,
+                                  color: const Color(0xFFFFB20A),
+                                  size: 16 * scale),
+                              SizedBox(width: 2 * scale),
+                              Flexible(
+                                  child: Text(ratingLabel,
+                                      style: AppTypography.bodyLG.copyWith(
+                                        color: const Color(0xFF657596),
+                                        fontSize: 12 * scale,
+                                        height: 1.3,
+                                        letterSpacing: -0.3 * scale,
+                                      ))),
+                            ]),
+                          ]),
+                    ),
+                  ]),
             ),
           ),
-        ],
-      ),
-    );
-  }
+        ),
+      );
 }
