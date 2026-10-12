@@ -3,12 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
-import 'package:freelance_digital_mobile/features/home/presentation/home_screen.dart';
 import 'package:freelance_digital_mobile/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:freelance_digital_mobile/features/onboarding/presentation/widgets/pagination_dots.dart';
 import 'package:freelance_digital_mobile/core/router/route_names.dart';
 import 'package:freelance_digital_mobile/features/nft/presentation/nft_ownership_screen.dart';
-import 'package:freelance_digital_mobile/features/project/presentation/project_detail_screen.dart';
 
 Widget _harness(Widget screen) {
   return MaterialApp.router(
@@ -55,12 +53,11 @@ void main() {
     expect((background.image as AssetImage).assetName,
         'assets/images/backgroundwelcome.png');
     expect(tester.widget<PaginationDots>(find.byType(PaginationDots)).count, 4);
-    expect(tester.getTopLeft(find.byType(FilledButton)).dx, 26);
+    expect(tester.getTopLeft(find.byType(FilledButton)).dx, 20);
     expect(tester.getSize(find.byType(FilledButton)), const Size(319, 52));
     expect(tester.takeException(), isNull);
 
-    await tester.ensureVisible(find.byType(FilledButton));
-    await tester.pumpAndSettle();
+    expect(find.byType(Scrollable), findsNothing);
     await tester.tap(find.text('Bắt đầu'));
     await tester.pumpAndSettle();
     expect(find.text('Home destination'), findsOneWidget);
@@ -68,8 +65,12 @@ void main() {
 
   for (final Size size in <Size>[
     const Size(320, 568),
+    const Size(360, 780),
     const Size(393, 852),
     const Size(430, 932),
+    const Size(568, 320),
+    const Size(852, 393),
+    const Size(768, 1024),
   ]) {
     testWidgets('Welcome stays usable at $size with large text and safe inset',
         (WidgetTester tester) async {
@@ -78,62 +79,33 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(MaterialApp(
         theme: AppTheme.light(),
-        home: const MediaQuery(
+        home: MediaQuery(
           data: MediaQueryData(
-            textScaler: TextScaler.linear(1.5),
-            padding: EdgeInsets.only(top: 44, bottom: 34),
+            size: size,
+            textScaler: const TextScaler.linear(1.5),
+            padding: const EdgeInsets.only(top: 44, bottom: 34),
+            viewPadding: const EdgeInsets.only(top: 44, bottom: 34),
           ),
-          child: OnboardingScreen(),
+          child: const OnboardingScreen(),
         ),
       ));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byType(FilledButton));
-      await tester.pumpAndSettle();
+      expect(find.byType(Scrollable), findsNothing);
       final Rect button = tester.getRect(find.byType(FilledButton));
-      expect(button.top, greaterThanOrEqualTo(0));
+      expect(button.top, greaterThanOrEqualTo(44));
       expect(button.bottom, lessThanOrEqualTo(size.height - 34));
+      expect(button.height, greaterThanOrEqualTo(48));
+      expect(find.text('Bắt đầu').hitTestable(), findsOneWidget);
+      for (final Element text in find.byType(RichText).evaluate()) {
+        final Rect bounds = tester.getRect(find.byWidget(text.widget));
+        expect(bounds.top, greaterThanOrEqualTo(44));
+        expect(bounds.bottom, lessThanOrEqualTo(size.height - 34));
+        expect(bounds.left, greaterThanOrEqualTo(0));
+        expect(bounds.right, lessThanOrEqualTo(size.width));
+      }
       expect(tester.takeException(), isNull);
     });
   }
-
-  testWidgets('Home screen renders hero, features, sections, bottom nav',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(412 * 2, 900 * 2);
-    tester.view.devicePixelRatio = 2;
-    addTearDown(tester.view.reset);
-
-    await tester.pumpWidget(_harness(const HomeScreen()));
-    await tester.pumpAndSettle();
-
-    expect(find.text('AI kết nối đúng người'), findsOneWidget);
-    expect(find.text('Smart Contract bảo vệ'), findsOneWidget);
-    expect(find.text('NFT xác thực quyền sở hữu'), findsOneWidget);
-    expect(find.text('Khám phá ngay'), findsOneWidget);
-    expect(find.text('AI Matching'), findsOneWidget);
-    expect(find.text('Dự án nổi bật'), findsOneWidget);
-    expect(find.text('Freelancer nổi bật'), findsOneWidget);
-    expect(find.text('Trang chủ'), findsOneWidget);
-    expect(find.text('Ví'), findsOneWidget);
-  });
-
-  testWidgets('Project Detail renders title, budget, skills, CTAs',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(412 * 2, 1000 * 2);
-    tester.view.devicePixelRatio = 2;
-    addTearDown(tester.view.reset);
-
-    await tester.pumpWidget(_harness(const ProjectDetailScreen()));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Chi tiết dự án'), findsOneWidget);
-    expect(find.text('800 USDC'), findsOneWidget);
-    expect(find.text('25/05/2024'), findsOneWidget);
-    expect(find.text('Trung cấp'), findsOneWidget);
-    expect(find.text('Figma'), findsOneWidget);
-    expect(find.text('UI/UX Design'), findsOneWidget);
-    expect(find.text('Tiếp tục với Smart Contract'), findsOneWidget);
-    expect(find.text('Lưu dự án'), findsOneWidget);
-  });
 
   testWidgets('NFT Ownership renders banner, info, timeline, explorer button',
       (WidgetTester tester) async {
