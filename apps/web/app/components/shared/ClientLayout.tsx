@@ -25,11 +25,13 @@ import LoadingPage from './LoadingPage';
 import OnboardingPageView, { OnboardingData } from '../auth/OnboardingPageView';
 import { AuthUserData, toAuthUserData } from '../auth/AuthView';
 import { getSession, logout, restoreSession, selectRole } from '@/lib/session';
+import { setApiLang } from '@/lib/api';
 import FloatingScrollButton from './FloatingScrollButton';
 import DashboardHeader from '../workspace/DashboardHeader';
 
 export default function ClientLayout() {
   const [lang, setLang] = useState<'VN' | 'EN'>('VN');
+  useEffect(() => setApiLang(lang), [lang]); // backend mails follow the UI language
   const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   // Hydration-safe: init cứng giá trị mặc định để lần render đầu ở client

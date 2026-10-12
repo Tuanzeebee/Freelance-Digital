@@ -101,9 +101,11 @@ services:
       JWT_PRIVATE_KEY_PEM: ${JWT_PRIVATE_KEY_PEM:-}
       JWT_ACCESS_TTL: 15m
       JWT_REFRESH_TTL: 168h
-      SMTP_HOST: mailhog
-      SMTP_PORT: "1025"
-      SMTP_FROM: no-reply@fdasmart.local
+      SMTP_HOST: ${SMTP_HOST:-mailhog}
+      SMTP_PORT: "${SMTP_PORT:-1025}"
+      SMTP_FROM: ${SMTP_FROM:-no-reply@fdasmart.local}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
       APP_URL: http://localhost:3000
       DEFAULT_ROLE: CLIENT
       SIWE_DOMAIN: localhost:3000
@@ -278,9 +280,11 @@ services:
       CLAMD_ADDR: clamav:3310
       DISPUTE_DATA_KEY: ${DISPUTE_DATA_KEY:-}
       # Guests confirm violation reports by email (read them in Mailhog, :8025).
-      SMTP_HOST: mailhog
-      SMTP_PORT: "1025"
-      SMTP_FROM: no-reply@fdasmart.local
+      SMTP_HOST: ${SMTP_HOST:-mailhog}
+      SMTP_PORT: "${SMTP_PORT:-1025}"
+      SMTP_FROM: ${SMTP_FROM:-no-reply@fdasmart.local}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
       PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-http://localhost:3000}
     depends_on:
       postgres:

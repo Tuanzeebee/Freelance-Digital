@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"time"
@@ -8,11 +9,18 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/gofiber/fiber/v2"
 
+	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/email"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/middleware"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/usecase"
 )
 
 var validate = validator.New()
+
+// mailCtx tags the request context with the UI language (the web sends it as
+// Accept-Language) so mails triggered by the request go out in that language.
+func mailCtx(c *fiber.Ctx) context.Context {
+	return email.WithLang(c.Context(), email.LangFromHeader(c.Get(fiber.HeaderAcceptLanguage)))
+}
 
 const refreshCookieName = "refresh_token"
 
@@ -123,7 +131,7 @@ func (h *AuthHandler) register(c *fiber.Ctx) error {
 	if err := parseBody(c, &req); err != nil {
 		return err
 	}
-	if err := h.uc.Register(c.Context(), usecase.RegisterInput{
+	if err := h.uc.Register(mailCtx(c), usecase.RegisterInput{
 		Email:       req.Email,
 		Password:    req.Password,
 		Username:    req.Username,
@@ -154,7 +162,7 @@ func (h *AuthHandler) resendOTP(c *fiber.Ctx) error {
 	if !h.allowKey(c, "resend-otp:email:"+req.Email, 3, time.Hour) {
 		return tooMany(c)
 	}
-	if err := h.uc.ResendOTP(c.Context(), req.Email); err != nil {
+	if err := h.uc.ResendOTP(mailCtx(c), req.Email); err != nil {
 		return mapAuthError(c, err)
 	}
 	return Accepted(c, fiber.Map{"message": "verification code sent if the email is registered"})
@@ -189,7 +197,7 @@ func (h *AuthHandler) emailStart(c *fiber.Ctx) error {
 	if !h.allowKey(c, "email-start:email:"+strings.ToLower(req.Email), 3, 15*time.Minute) {
 		return tooMany(c)
 	}
-	if err := h.uc.EmailStart(c.Context(), req.Email); err != nil {
+	if err := h.uc.EmailStart(mailCtx(c), req.Email); err != nil {
 		return Fail(c, fiber.StatusInternalServerError, "INTERNAL", "không gửi được mã — thử lại sau")
 	}
 	return Accepted(c, fiber.Map{"message": "login code sent"})
@@ -254,7 +262,7 @@ func (h *AuthHandler) forgotPassword(c *fiber.Ctx) error {
 	if !h.allowKey(c, "forgot-password:email:"+req.Email, 3, time.Hour) {
 		return tooMany(c)
 	}
-	if err := h.uc.ForgotPassword(c.Context(), req.Email); err != nil {
+	if err := h.uc.ForgotPassword(mailCtx(c), req.Email); err != nil {
 		// §6.2: identical response no matter what happened internally.
 		return Accepted(c, fiber.Map{"message": "reset link sent if the email is registered"})
 	}

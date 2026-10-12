@@ -17,6 +17,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/email"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/repository"
 )
@@ -41,8 +42,10 @@ func (u *AuthUsecase) EmailStart(ctx context.Context, emailAddr string) error {
 	if err := u.codes.Del(ctx, emailAttemptsKey(emailAddr)); err != nil {
 		return fmt.Errorf("AuthUsecase.EmailStart: reset attempts: %w", err)
 	}
-	if err := u.mail.Send(ctx, emailAddr, "Mã đăng nhập Prova",
-		"Mã đăng nhập của bạn là: "+code+"\nMã hết hạn sau 10 phút. Nếu không phải bạn, hãy bỏ qua email này."); err != nil {
+	if err := u.mail.Send(ctx, emailAddr, email.T(ctx, "Mã đăng nhập Prova", "Your Prova sign-in code"),
+		email.T(ctx,
+			"Mã đăng nhập của bạn là: "+code+"\nMã hết hạn sau 10 phút. Nếu không phải bạn, hãy bỏ qua email này.",
+			"Your sign-in code is: "+code+"\nIt expires in 10 minutes. If this was not you, ignore this email.")); err != nil {
 		return fmt.Errorf("AuthUsecase.EmailStart: mail: %w", err)
 	}
 	return nil

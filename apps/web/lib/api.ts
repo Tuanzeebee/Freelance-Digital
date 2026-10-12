@@ -34,6 +34,13 @@ export function setAccessToken(token: string | null) {
   accessToken = token;
 }
 
+// UI language, sent as Accept-Language so backend mails (OTP, reset, report
+// confirmation) go out in the language the user is reading.
+let uiLang: 'vi' | 'en' = 'vi';
+export function setApiLang(lang: 'VN' | 'EN') {
+  uiLang = lang === 'EN' ? 'en' : 'vi';
+}
+
 export function getAccessToken() {
   return accessToken;
 }
@@ -73,7 +80,7 @@ export interface RequestOptions {
 }
 
 async function send(path: string, opts: RequestOptions): Promise<Response> {
-  const headers: Record<string, string> = { 'X-Client-Type': 'web', ...opts.headers };
+  const headers: Record<string, string> = { 'X-Client-Type': 'web', 'Accept-Language': uiLang, ...opts.headers };
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
   return fetch(API_BASE + path, {
