@@ -214,8 +214,10 @@ func (u *AuthUsecase) Register(ctx context.Context, in RegisterInput) error {
 
 	if existing, err := u.accounts.GetByEmail(ctx, emailAddr); err == nil && existing != nil {
 		// §6.2: identical 202 either way; notify the real owner.
-		if mailErr := u.mail.Send(ctx, emailAddr, "Đăng ký Prova",
-			"Ai đó vừa thử đăng ký tài khoản Prova bằng email của bạn. Nếu là bạn, hãy đăng nhập hoặc dùng Quên mật khẩu."); mailErr != nil {
+		if mailErr := u.mail.Send(ctx, emailAddr, email.T(ctx, "Đăng ký Prova", "Prova sign-up attempt"),
+			email.T(ctx,
+				"Ai đó vừa thử đăng ký tài khoản Prova bằng email của bạn. Nếu là bạn, hãy đăng nhập hoặc dùng Quên mật khẩu.",
+				"Someone just tried to sign up for Prova with your email. If it was you, sign in or use Forgot password.")); mailErr != nil {
 			log.Printf("auth: register warning mail failed: %v", mailErr)
 		}
 		return nil
@@ -293,8 +295,10 @@ func (u *AuthUsecase) sendOTP(ctx context.Context, acct *entity.Account) error {
 	if err := u.codes.Del(ctx, otpAttemptsKey(acct.ID)); err != nil {
 		return fmt.Errorf("sendOTP: reset attempts: %w", err)
 	}
-	if err := u.mail.Send(ctx, acct.Email, "Mã xác thực Prova",
-		"Mã xác thực email của bạn là: "+code+"\nMã hết hạn sau 10 phút."); err != nil {
+	if err := u.mail.Send(ctx, acct.Email, email.T(ctx, "Mã xác thực Prova", "Your Prova verification code"),
+		email.T(ctx,
+			"Mã xác thực email của bạn là: "+code+"\nMã hết hạn sau 10 phút.",
+			"Your email verification code is: "+code+"\nIt expires in 10 minutes.")); err != nil {
 		return fmt.Errorf("sendOTP: mail: %w", err)
 	}
 	return nil
@@ -613,9 +617,12 @@ func (u *AuthUsecase) ForgotPassword(ctx context.Context, emailAddr string) erro
 	}
 
 	link := u.appURL + "/reset-password?token=" + raw
-	if err := u.mail.Send(ctx, acct.Email, "Đặt lại mật khẩu Prova",
-		"Nhấn vào liên kết sau để đặt lại mật khẩu (hết hạn sau 15 phút):\n"+link+
-			"\n\nNếu không phải bạn yêu cầu, hãy bỏ qua email này."); err != nil {
+	if err := u.mail.Send(ctx, acct.Email, email.T(ctx, "Đặt lại mật khẩu Prova", "Reset your Prova password"),
+		email.T(ctx,
+			"Nhấn vào liên kết sau để đặt lại mật khẩu (hết hạn sau 15 phút):\n"+link+
+				"\n\nNếu không phải bạn yêu cầu, hãy bỏ qua email này.",
+			"Open this link to reset your password (expires in 15 minutes):\n"+link+
+				"\n\nIf you did not request this, ignore this email.")); err != nil {
 		return fmt.Errorf("AuthUsecase.ForgotPassword: mail: %w", err)
 	}
 	return nil

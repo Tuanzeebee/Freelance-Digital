@@ -98,6 +98,25 @@ func (w *AuditWriter) persist(entry entity.AuditLog) {
 	}
 }
 
+// MaintainAuditPartitions keeps audit_logs partitions created monthsAhead
+// months in advance: once at startup, then every interval until ctx ends.
+// A failure is only logged — rows still land in audit_logs_default and the
+// next run moves them into their month.
+func MaintainAuditPartitions(ctx context.Context, repo repository.AuditRepository, monthsAhead int, every time.Duration) {
+	for {
+		if n, err := repo.EnsurePartitions(ctx, monthsAhead); err != nil {
+			dropLog("audit: partition maintenance failed: %v", err)
+		} else if n > 0 {
+			log.Printf("audit: created %d audit_logs partition(s)", n)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(every):
+		}
+	}
+}
+
 // dropLog is a thin wrapper around log.Printf so tests can override it later.
 var dropLog = func(format string, args ...any) {
 	log.Printf(format, args...)

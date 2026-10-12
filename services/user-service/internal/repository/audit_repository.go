@@ -11,6 +11,9 @@ import (
 // the caller's perspective — callers should invoke it from a goroutine.
 type AuditRepository interface {
 	Insert(ctx context.Context, log *entity.AuditLog) error
+	// EnsurePartitions creates the monthly audit_logs partitions of the current
+	// month and the next monthsAhead months; returns how many were created.
+	EnsurePartitions(ctx context.Context, monthsAhead int) (int, error)
 }
 
 type pgAuditRepository struct {
@@ -47,6 +50,14 @@ func (r *pgAuditRepository) Insert(ctx context.Context, log *entity.AuditLog) er
 		return fmt.Errorf("pgAuditRepository.Insert: %w", err)
 	}
 	return nil
+}
+
+func (r *pgAuditRepository) EnsurePartitions(ctx context.Context, monthsAhead int) (int, error) {
+	var created int
+	if err := r.pool.QueryRow(ctx, `SELECT ensure_audit_log_partitions($1)`, monthsAhead).Scan(&created); err != nil {
+		return 0, fmt.Errorf("pgAuditRepository.EnsurePartitions: %w", err)
+	}
+	return created, nil
 }
 
 func nullIfEmpty(b []byte) []byte {

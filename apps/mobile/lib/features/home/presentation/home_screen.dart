@@ -1,235 +1,275 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-
-import '../../../core/config/theme/app_colors.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../../core/config/theme/app_typography.dart';
-import '../../../core/utils/design_scale.dart';
-import '../../../shared/widgets/prova_logo.dart';
 import '../../../core/router/route_names.dart';
-import '../../../shared/widgets/section_header.dart';
 import 'widgets/bottom_nav_bar.dart';
-import 'widgets/feature_shortcuts.dart';
-import 'widgets/featured_freelancers.dart';
+import 'widgets/home_app_bar.dart';
 import 'widgets/hero_card.dart';
 import 'widgets/project_card.dart';
 
-/// Screen 2 — Home Dashboard.
-///
-/// Stack from top to bottom:
-///   - Home app bar (hamburger / wordmark / notification)
-///   - Hero gradient card with 3-line value prop + "Khám phá ngay"
-///   - 5-item feature shortcut row
-///   - "Dự án nổi bật" horizontal scroll
-///   - "Freelancer nổi bật" horizontal scroll
-///   - 5-slot bottom navigation with a centered gradient FAB
+/// Marketplace layout measured from the 354 × 817 reference.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
-
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
   int _navIndex = 0;
-
-  static const List<_ProjectVm> _projects = <_ProjectVm>[
-    _ProjectVm(
-      title: 'Thiết kế Website Landing Page',
-      price: '500 USDC',
-      aiCount: 12,
-      icon: Icons.web_rounded,
-      colors: <Color>[Color(0xFF0052FF), Color(0xFF38BDF8)],
-      bookmarked: true,
-    ),
-    _ProjectVm(
-      title: 'Mobile App UI/UX Design',
-      price: '800 USDC',
-      aiCount: 8,
-      icon: Icons.phone_iphone_rounded,
-      colors: <Color>[Color(0xFF1F3A8A), Color(0xFF3B5BFF)],
-      bookmarked: false,
-    ),
-    _ProjectVm(
-      title: 'Phát triển Smart Contract',
-      price: '1,200 USDC',
-      aiCount: 6,
-      icon: Icons.view_in_ar_outlined,
-      colors: <Color>[Color(0xFF0A2540), Color(0xFF3B82F6)],
-      bookmarked: false,
-    ),
+  int _categoryIndex = 0;
+  String _search = '';
+  final Set<int> _favourites = <int>{};
+  static const _categories = <String>[
+    'Mã nguồn',
+    'Template',
+    'Ứng dụng',
+    'Dịch vụ'
   ];
-
-  static const List<_FreelancerVm> _freelancers = <_FreelancerVm>[
-    _FreelancerVm(
-      name: 'Nguyễn Minh',
-      rating: 5.0,
-      initials: 'NM',
-      statusColor: AppColors.success,
+  static const _products = <(String, String, String, Rect)>[
+    (
+      'Bộ mã nguồn\nwebsite bán hàng',
+      '1.490.000đ',
+      '4.8 (124)',
+      Rect.fromLTWH(21, 546, 130, 88)
     ),
-    _FreelancerVm(
-      name: 'Trần Hoàng',
-      rating: 4.9,
-      initials: 'TH',
-      statusColor: AppColors.success,
+    (
+      'Dashboard Admin\nTemplate',
+      '890.000đ',
+      '4.7 (86)',
+      Rect.fromLTWH(160, 546, 130, 88)
     ),
-    _FreelancerVm(
-      name: 'Lê Gia Huy',
-      rating: 4.9,
-      initials: 'LH',
-      statusColor: AppColors.warning,
+    // shortcut: the supplied reference clips this preview, replace with the full product image when available.
+    (
+      'Ứng dụng\nquản lý dự án',
+      '1.290.000đ',
+      '4.9 (52)',
+      Rect.fromLTWH(303, 546, 51, 88)
     ),
   ];
 
   @override
   Widget build(BuildContext context) {
+    final scale = MediaQuery.sizeOf(context).width / 354;
+    final textScale = math.max(1, MediaQuery.textScalerOf(context).scale(1));
+    final visible = <int>[
+      for (int i = 0; i < _products.length; i++)
+        if (_products[i]
+            .$1
+            .toLowerCase()
+            .contains(_search.toLowerCase().trim()))
+          i,
+    ];
+    final inset = EdgeInsets.symmetric(horizontal: 20 * scale);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark,
-      ),
+          statusBarColor: Colors.transparent,
+          systemNavigationBarColor: Colors.white,
+          systemNavigationBarIconBrightness: Brightness.dark),
       child: Scaffold(
-        backgroundColor: AppColors.surface,
-        body: Stack(
-          children: <Widget>[
-            Positioned(
-              left: context.sx(20),
-              top: context.sy(54),
-              child: Icon(Icons.menu_rounded,
-                  size: context.ss(25), color: AppColors.textPrimary),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              top: context.sy(50),
-              child: Center(
-                child: ProvaWordmark(
-                  markSize: context.ss(30),
-                  textStyle: AppTypography.headingLG.copyWith(
-                    fontSize: context.ss(20),
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              right: context.sx(19),
-              top: context.sy(49),
-              child: const NotificationBell(hasUnread: true),
-            ),
-            Positioned(
-              left: context.sx(20),
-              top: context.sy(106),
-              width: context.sx(353),
-              height: context.sy(171),
-              child: HeroCard(
-                onExplorePressed: () => context.go(RouteNames.projectDetail),
-              ),
-            ),
-            Positioned(
-              left: context.sx(12),
-              top: context.sy(307),
-              width: context.sx(369),
-              height: context.sy(93),
-              child: const FeatureShortcuts(),
-            ),
-            Positioned(
-              left: context.sx(20),
-              right: context.sx(20),
-              top: context.sy(429),
-              child: SectionHeader(
-                title: 'Dự án nổi bật',
-                onActionTap: () => context.go(RouteNames.projectDetail),
-              ),
-            ),
-            Positioned(
-              left: context.sx(20),
-              top: context.sy(465),
-              width: context.sx(353),
-              height: context.sy(182),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: <Widget>[
-                  for (final _ProjectVm p in _projects)
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => context.go(RouteNames.projectDetail),
-                      child: ProjectCard(
-                        title: p.title,
-                        priceLabel: p.price,
-                        aiCount: p.aiCount,
-                        thumbnailIcon: p.icon,
-                        thumbnailColors: p.colors,
-                        bookmarked: p.bookmarked,
+        backgroundColor: Colors.white,
+        body: SingleChildScrollView(
+          padding: EdgeInsets.only(
+              top: math.max(57 * scale, MediaQuery.paddingOf(context).top),
+              bottom: 24 * scale),
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Padding(
+                    padding: inset,
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          HomeAppBar(scale: scale),
+                          SizedBox(height: 11 * scale),
+                          Text('Xin chào!',
+                              style: GoogleFonts.inter(
+                                  textStyle: AppTypography.bodyLG,
+                                  color: const Color(0xFF071330),
+                                  fontSize: 20 * scale,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1.2,
+                                  letterSpacing: -0.5 * scale)),
+                          SizedBox(height: 3 * scale),
+                          Text(
+                              'Khám phá tài sản số chất lượng\ncho công việc của bạn.',
+                              style: AppTypography.bodyLG.copyWith(
+                                  color: const Color(0xFF7281A0),
+                                  fontSize: 15 * scale,
+                                  height: 1.33,
+                                  letterSpacing: -0.3 * scale)),
+                          SizedBox(height: 12 * scale),
+                          SizedBox(
+                              height: 42 * scale * math.max(1, textScale / 1.5),
+                              child: TextField(
+                                onChanged: (String value) =>
+                                    setState(() => _search = value),
+                                style: AppTypography.bodyLG
+                                    .copyWith(fontSize: 12 * scale),
+                                decoration: InputDecoration(
+                                  hintText:
+                                      'Tìm kiếm mã nguồn, template, ứng dụng...',
+                                  hintStyle: AppTypography.bodyLG.copyWith(
+                                      fontSize: 12 * scale,
+                                      color: const Color(0xFF9DAAC3),
+                                      letterSpacing: -0.3 * scale),
+                                  filled: true,
+                                  fillColor: const Color(0xFFF8FAFE),
+                                  contentPadding: EdgeInsets.zero,
+                                  prefixIcon: Icon(Icons.search_rounded,
+                                      size: 21 * scale,
+                                      color: const Color(0xFF68799B)),
+                                  suffixIcon: Icon(Icons.tune_rounded,
+                                      size: 21 * scale,
+                                      color: const Color(0xFF68799B)),
+                                  enabledBorder: OutlineInputBorder(
+                                      borderRadius:
+                                          BorderRadius.circular(16 * scale),
+                                      borderSide: const BorderSide(
+                                          color: Color(0xFFDCE3F0))),
+                                  focusedBorder: OutlineInputBorder(
+                                      borderRadius:
+                                          BorderRadius.circular(16 * scale),
+                                      borderSide: const BorderSide(
+                                          color: Color(0xFF0067FF))),
+                                ),
+                              )),
+                        ])),
+                SizedBox(height: 12 * scale),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: inset,
+                  child: Row(
+                      children:
+                          List<Widget>.generate(_categories.length, (int i) {
+                    final selected = i == _categoryIndex;
+                    return Padding(
+                      padding: EdgeInsets.only(right: i == 3 ? 0 : 8 * scale),
+                      child: SizedBox(
+                        width: (i == 0 ? 86 : 83) * scale,
+                        height: 35 * scale * math.max(1, textScale / 1.5),
+                        child: TextButton(
+                          onPressed: () => setState(() => _categoryIndex = i),
+                          style: TextButton.styleFrom(
+                            backgroundColor: selected
+                                ? const Color(0xFF0067FF)
+                                : const Color(0xFFF5F7FB),
+                            foregroundColor: selected
+                                ? Colors.white
+                                : const Color(0xFF485B7F),
+                            padding: EdgeInsets.zero,
+                            side: BorderSide(
+                                color: selected
+                                    ? const Color(0xFF0067FF)
+                                    : const Color(0xFFE8EDF6)),
+                            shape: RoundedRectangleBorder(
+                                borderRadius:
+                                    BorderRadius.circular(15 * scale)),
+                            textStyle: AppTypography.bodyLG.copyWith(
+                                fontSize: 12 * scale,
+                                fontWeight: selected
+                                    ? FontWeight.w600
+                                    : FontWeight.w400),
+                          ),
+                          child: Text(_categories[i]),
+                        ),
                       ),
-                    ),
-                ],
-              ),
-            ),
-            Positioned(
-              left: context.sx(20),
-              right: context.sx(20),
-              top: context.sy(673),
-              child: const SectionHeader(title: 'Freelancer nổi bật'),
-            ),
-            Positioned(
-              left: context.sx(20),
-              top: context.sy(714),
-              width: context.sx(353),
-              height: context.sy(50),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: <Widget>[
-                  for (final _FreelancerVm f in _freelancers)
-                    FreelancerPill(
-                      name: f.name,
-                      rating: f.rating,
-                      initials: f.initials,
-                      statusColor: f.statusColor,
-                    ),
-                ],
-              ),
-            ),
-          ],
+                    );
+                  })),
+                ),
+                SizedBox(height: 13 * scale),
+                Padding(
+                    padding: inset,
+                    child: HeroCard(
+                        scale: scale,
+                        onExplorePressed: () =>
+                            context.go(RouteNames.projectDetail))),
+                SizedBox(height: 11 * scale),
+                Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List<Widget>.generate(
+                        4,
+                        (int i) => Container(
+                              margin:
+                                  EdgeInsets.symmetric(horizontal: 3 * scale),
+                              width: (i == 0 ? 10 : 6) * scale,
+                              height: 6 * scale,
+                              decoration: BoxDecoration(
+                                  color: i == 0
+                                      ? const Color(0xFF0067FF)
+                                      : const Color(0xFFCED7EA),
+                                  borderRadius:
+                                      BorderRadius.circular(3 * scale)),
+                            ))),
+                SizedBox(height: 17 * scale),
+                Padding(
+                    padding: inset,
+                    child: Row(children: <Widget>[
+                      Expanded(
+                          child: Text('Sản phẩm nổi bật',
+                              style: GoogleFonts.inter(
+                                  textStyle: AppTypography.bodyLG,
+                                  color: const Color(0xFF071330),
+                                  fontSize: 16 * scale,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1.375,
+                                  letterSpacing: -0.4 * scale))),
+                      InkWell(
+                          onTap: () => context.go(RouteNames.projectDetail),
+                          child: Row(children: <Widget>[
+                            Text('Xem tất cả',
+                                style: AppTypography.bodyLG.copyWith(
+                                    color: const Color(0xFF0067FF),
+                                    fontSize: 12 * scale)),
+                            SizedBox(width: 4 * scale),
+                            Icon(Icons.arrow_forward_rounded,
+                                size: 14 * scale,
+                                color: const Color(0xFF0067FF)),
+                          ])),
+                    ])),
+                SizedBox(height: 13 * scale),
+                if (visible.isEmpty)
+                  Padding(
+                      padding: EdgeInsets.all(24 * scale),
+                      child: Text('Không tìm thấy sản phẩm.',
+                          style: AppTypography.bodyMD))
+                else
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: inset,
+                    child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          for (final i in visible)
+                            Padding(
+                                padding: EdgeInsets.only(right: 10 * scale),
+                                child: ProjectCard(
+                                  title: _products[i].$1,
+                                  priceLabel: _products[i].$2,
+                                  ratingLabel: _products[i].$3,
+                                  thumbnailRegion: _products[i].$4,
+                                  favourite: _favourites.contains(i),
+                                  scale: scale,
+                                  onTap: () =>
+                                      context.go(RouteNames.projectDetail),
+                                  onFavouriteTap: () => setState(() {
+                                    if (!_favourites.add(i)) {
+                                      _favourites.remove(i);
+                                    }
+                                  }),
+                                )),
+                        ]),
+                  ),
+              ]),
         ),
         bottomNavigationBar: HomeBottomNav(
-          currentIndex: _navIndex,
-          onTap: (int i) => setState(() => _navIndex = i),
-          onFabTap: () => context.go(RouteNames.nftOwnership),
-        ),
+            scale: scale,
+            currentIndex: _navIndex,
+            onTap: (int i) => setState(() => _navIndex = i),
+            onFabTap: () => context.go(RouteNames.nftOwnership)),
       ),
     );
   }
-}
-
-class _ProjectVm {
-  const _ProjectVm({
-    required this.title,
-    required this.price,
-    required this.aiCount,
-    required this.icon,
-    required this.colors,
-    required this.bookmarked,
-  });
-
-  final String title;
-  final String price;
-  final int aiCount;
-  final IconData icon;
-  final List<Color> colors;
-  final bool bookmarked;
-}
-
-class _FreelancerVm {
-  const _FreelancerVm({
-    required this.name,
-    required this.rating,
-    required this.initials,
-    required this.statusColor,
-  });
-
-  final String name;
-  final double rating;
-  final String initials;
-  final Color statusColor;
 }
