@@ -92,7 +92,7 @@ func (u *JobUsecase) CreateDraft(ctx context.Context, v Viewer, in JobInput) (*e
 		if err := tx.LockPosting(ctx, v.AccountID); err != nil {
 			return err
 		}
-		if err := u.checkNotBlocked(ctx, tx, v.AccountID, now); err != nil {
+		if err := checkNotBlocked(ctx, tx, v.AccountID, now, u.cfg.StrikeLimit, u.cfg.StrikeWindow); err != nil {
 			return err
 		}
 		n, err := tx.CountJobsSince(ctx, v.AccountID, now.Add(-24*time.Hour))
@@ -177,7 +177,7 @@ func (u *JobUsecase) Publish(ctx context.Context, v Viewer, id uuid.UUID) (*enti
 			return ErrInvalidState
 		}
 		now := u.now()
-		if err = u.checkNotBlocked(ctx, tx, v.AccountID, now); err != nil {
+		if err = checkNotBlocked(ctx, tx, v.AccountID, now, u.cfg.StrikeLimit, u.cfg.StrikeWindow); err != nil {
 			return err
 		}
 		if err = ValidatePublish(inputOf(j), now); err != nil {
@@ -275,8 +275,8 @@ func (u *JobUsecase) Get(ctx context.Context, v *Viewer, id uuid.UUID) (*JobView
 	if err != nil {
 		return nil, fmt.Errorf("JobUsecase.Get: %w", err)
 	}
-	owner := v != nil && v.AccountID == j.ClientID
-	if j.Status != statusOpen && !owner && (v == nil || !v.isModerator()) {
+	owner, ok := canRead(j, v)
+	if !ok {
 		return nil, ErrNotFound
 	}
 	views, err := u.views(ctx, []*entity.Job{j}, !owner)
@@ -389,6 +389,14 @@ func validateOpenFilter(f OpenFilter) error {
 	return &ValidationError{Fields: fields}
 }
 
+// canRead is the job read rule shared by Get and attachment downloads: an open
+// job is public (v == nil is a guest); a draft or closed one belongs to its
+// owner and moderators. owner reports whether v owns j.
+func canRead(j *entity.Job, v *Viewer) (owner, ok bool) {
+	owner = v != nil && v.AccountID == j.ClientID
+	return owner, owner || j.Status == statusOpen || (v != nil && v.isModerator())
+}
+
 // lockJob locks a live job, mapping "no such row" onto ErrNotFound.
 func lockJob(ctx context.Context, tx *repository.Tx, id uuid.UUID) (*entity.Job, error) {
 	j, err := tx.LockJob(ctx, id)
@@ -398,14 +406,14 @@ func lockJob(ctx context.Context, tx *repository.Tx, id uuid.UUID) (*entity.Job,
 	return j, err
 }
 
-// checkNotBlocked enforces the posting lock: StrikeLimit files rejected as
-// malicious within StrikeWindow.
-func (u *JobUsecase) checkNotBlocked(ctx context.Context, tx *repository.Tx, account uuid.UUID, now time.Time) error {
-	n, err := tx.CountStrikes(ctx, account, now.Add(-u.cfg.StrikeWindow))
+// checkNotBlocked enforces the posting lock shared by jobs and attachments:
+// limit files rejected as malicious within window.
+func checkNotBlocked(ctx context.Context, tx *repository.Tx, account uuid.UUID, now time.Time, limit int, window time.Duration) error {
+	n, err := tx.CountStrikes(ctx, account, now.Add(-window))
 	if err != nil {
 		return err
 	}
-	if n >= u.cfg.StrikeLimit {
+	if n >= limit {
 		return ErrPostingBlocked
 	}
 	return nil

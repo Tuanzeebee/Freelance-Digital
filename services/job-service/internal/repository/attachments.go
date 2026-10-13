@@ -1,0 +1,82 @@
+package repository
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/entity"
+)
+
+// oneAttachment scans a single-row query; no row is ErrNotFound.
+func oneAttachment(row pgx.Row) (*entity.Attachment, error) {
+	a, err := scanAttachment(row)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &a, nil
+}
+
+// InsertAttachment stores a new attachment row.
+func (t *Tx) InsertAttachment(ctx context.Context, a *entity.Attachment) error {
+	if _, err := t.tx.Exec(ctx, `
+		INSERT INTO job.attachments (id, job_id, uploaded_by, filename, size_bytes, content_hash, mime_type,
+			scan_status, reject_reason, storage_key, scanned_at, created_at, deleted_at)
+		VALUES ($1,$2,$3,$4,$5,$6,nullif($7,''),$8,nullif($9,''),$10,$11,$12,$13)`,
+		a.ID, a.JobID, a.UploadedBy, a.Filename, a.SizeBytes, a.ContentHash, a.MimeType,
+		a.ScanStatus, a.RejectReason, a.StorageKey, a.ScannedAt, a.CreatedAt, a.DeletedAt); err != nil {
+		return fmt.Errorf("Tx.InsertAttachment: %w", err)
+	}
+	return nil
+}
+
+// CountAttachments counts the job's files toward the per-job limit: removed
+// and rejected files do not count.
+func (t *Tx) CountAttachments(ctx context.Context, jobID uuid.UUID) (int, error) {
+	var n int
+	if err := t.tx.QueryRow(ctx, `SELECT count(*) FROM job.attachments
+		WHERE job_id = $1 AND deleted_at IS NULL AND scan_status <> 'rejected'`, jobID).Scan(&n); err != nil {
+		return 0, fmt.Errorf("Tx.CountAttachments: %w", err)
+	}
+	return n, nil
+}
+
+// LockAttachment reads one live (not removed) attachment of a job FOR UPDATE.
+func (t *Tx) LockAttachment(ctx context.Context, jobID, id uuid.UUID) (*entity.Attachment, error) {
+	a, err := oneAttachment(t.tx.QueryRow(ctx, `SELECT `+attachmentColumns+` FROM job.attachments
+		WHERE id = $1 AND job_id = $2 AND deleted_at IS NULL FOR UPDATE`, id, jobID))
+	if err != nil {
+		return nil, fmt.Errorf("Tx.LockAttachment: %w", err)
+	}
+	return a, nil
+}
+
+// SaveAttachment writes the scan verdict and removal mark of an attachment.
+func (t *Tx) SaveAttachment(ctx context.Context, a *entity.Attachment) error {
+	tag, err := t.tx.Exec(ctx, `UPDATE job.attachments SET mime_type = nullif($2,''), scan_status = $3,
+		reject_reason = nullif($4,''), scanned_at = $5, deleted_at = $6 WHERE id = $1`,
+		a.ID, a.MimeType, a.ScanStatus, a.RejectReason, a.ScannedAt, a.DeletedAt)
+	if err != nil {
+		return fmt.Errorf("Tx.SaveAttachment: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("Tx.SaveAttachment: %w", ErrNotFound)
+	}
+	return nil
+}
+
+// AttachmentByID reads one live attachment of a job.
+func (s *Store) AttachmentByID(ctx context.Context, jobID, id uuid.UUID) (*entity.Attachment, error) {
+	a, err := oneAttachment(s.pool.QueryRow(ctx, `SELECT `+attachmentColumns+` FROM job.attachments
+		WHERE id = $1 AND job_id = $2 AND deleted_at IS NULL`, id, jobID))
+	if err != nil {
+		return nil, fmt.Errorf("Store.AttachmentByID: %w", err)
+	}
+	return a, nil
+}
