@@ -46,7 +46,10 @@ func (b *fakeBlob) Put(_ context.Context, bucket, key string, data []byte) error
 	return nil
 }
 
-func (b *fakeBlob) Remove(_ context.Context, bucket, key string) error {
+func (b *fakeBlob) Remove(ctx context.Context, bucket, key string) error {
+	if err := ctx.Err(); err != nil {
+		return err // like a real client: a cancelled request removes nothing
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	delete(b.objs, bucket+"/"+key)

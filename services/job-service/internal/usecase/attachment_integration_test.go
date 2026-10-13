@@ -574,3 +574,82 @@ func TestAttachment_StagingCleanedByConcurrentComplete_ReturnsResult(t *testing.
 		t.Fatalf("complete = %+v, %v; want the finished result, not ErrUploadMismatch", got, err)
 	}
 }
+
+func TestAttachment_RescanRejections_NotStrikes(t *testing.T) {
+	e, ctx := newAttEnv(t, attSettings()), context.Background()
+	c := clientViewer()
+	jobID := e.open(c, validInput(tagOf()))
+	ids := []uuid.UUID{e.upload(c, jobID, "a.png", pngData).ID, e.upload(c, jobID, "b.png", pngData).ID}
+	// Both were uploaded and passed 8 days ago; the signatures changed since.
+	if _, err := e.pool.Exec(ctx, `UPDATE job.attachments SET created_at = created_at - interval '8 days',
+		scanned_at = scanned_at - interval '8 days' WHERE id = ANY($1)`, ids); err != nil {
+		t.Fatal(err)
+	}
+	e.sc.set(filescan.Result{Infected: true, Signature: "Win.Trojan.NewSig-2"}, nil)
+	for _, id := range ids {
+		if _, _, err := e.att.Content(ctx, nil, jobID, id); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("content err = %v, want ErrNotFound", err)
+		}
+	}
+	var stamped int
+	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM job.attachments WHERE id = ANY($1) AND scan_status = 'rejected'
+		AND reject_reason = 'infected' AND scanned_at > now() - interval '1 minute'`, ids).Scan(&stamped); err != nil || stamped != 2 {
+		t.Fatalf("rescan rejections stamped = %d, %v; want 2 rejected/infected with scanned_at = now", stamped, err)
+	}
+	// Two rescan verdicts are not two strikes: only upload-time verdicts count.
+	e.sc.set(filescan.Result{}, nil)
+	if _, err := e.att.Submit(ctx, c, jobID, fileReq("c.png", pngData)); err != nil {
+		t.Fatalf("Submit after rescan rejections: %v", err)
+	}
+	if _, err := e.jobs.CreateDraft(ctx, c, validInput(tagOf())); err != nil {
+		t.Fatalf("CreateDraft after rescan rejections: %v", err)
+	}
+}
+
+func TestAttachment_RemovedDuringComplete_NotFound(t *testing.T) {
+	e, ctx := newAttEnv(t, attSettings()), context.Background()
+	c := clientViewer()
+	jobID := e.draft(c, validInput(tagOf()))
+	a := e.submit(c, jobID, "brief.png", pngData)
+	fired := false
+	// The owner removes the file after this Complete read it as pending.
+	e.blob.onGet = func() {
+		if !fired {
+			fired = true
+			if err := e.att.Remove(ctx, c, jobID, a.ID); err != nil {
+				t.Errorf("remove: %v", err)
+			}
+		}
+	}
+	if _, err := e.att.Complete(ctx, c, jobID, a.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("complete err = %v, want ErrNotFound (not ErrUploadMismatch)", err)
+	}
+}
+
+func TestAttachment_StaleRescanSizeLimit_RejectedSize(t *testing.T) {
+	e, ctx := newAttEnv(t, attSettings()), context.Background()
+	c := clientViewer()
+	jobID := e.open(c, validInput(tagOf()))
+	a := e.upload(c, jobID, "brief.png", pngData)
+	if _, err := e.pool.Exec(ctx, `UPDATE job.attachments SET scanned_at = now() - interval '8 days' WHERE id = $1`, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	e.sc.set(filescan.Result{}, filescan.ErrSizeLimit) // clamd's limit shrank below the stored file
+	if _, _, err := e.att.Content(ctx, nil, jobID, a.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("content err = %v, want ErrNotFound", err)
+	}
+	if status, reason, _ := e.state(a.ID); status != "rejected" || reason != "size" || e.has("att", a.StorageKey) {
+		t.Fatalf("row = %s/%s, sealed copy left %v; want rejected/size and no copy", status, reason, e.has("att", a.StorageKey))
+	}
+}
+
+func TestAttachment_DropWithCanceledContext_StillRemoves(t *testing.T) {
+	blob := &fakeBlob{objs: map[string][]byte{"att/k": {1}}}
+	u := NewAttachmentUsecase(nil, blob, &fakeScanner{}, attSettings())
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel() // the client hung up after the verdict was committed
+	u.drop(ctx, "att", &entity.Attachment{StorageKey: "k"})
+	if _, left := blob.objs["att/k"]; left {
+		t.Fatal("cleanup must not depend on the request context")
+	}
+}

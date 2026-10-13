@@ -164,13 +164,17 @@ func (t *Tx) CountJobsSince(ctx context.Context, clientID uuid.UUID, since time.
 	return n, nil
 }
 
-// CountStrikes counts the files an account uploaded that were rejected as
-// malicious since the cutoff. Removed files still count.
-func (t *Tx) CountStrikes(ctx context.Context, accountID uuid.UUID, since time.Time) (int, error) {
+// CountStrikes counts the files an account uploaded since the cutoff that
+// were rejected as malicious at upload time. A re-scan runs only once the last
+// scan is older than rescanAfter, so a verdict that late is a signature update,
+// not a malicious upload, and does not count. Removed files still count; a
+// verdict without a scan time counts (fail-safe).
+func (t *Tx) CountStrikes(ctx context.Context, accountID uuid.UUID, since time.Time, rescanAfter time.Duration) (int, error) {
 	var n int
 	if err := t.tx.QueryRow(ctx, `SELECT count(*) FROM job.attachments
-		WHERE uploaded_by = $1 AND reject_reason IN ('infected','heuristic') AND created_at > $2`,
-		accountID, since).Scan(&n); err != nil {
+		WHERE uploaded_by = $1 AND reject_reason IN ('infected','heuristic') AND created_at > $2
+			AND coalesce(scanned_at, created_at) < created_at + $3::interval`,
+		accountID, since, rescanAfter).Scan(&n); err != nil {
 		return 0, fmt.Errorf("Tx.CountStrikes: %w", err)
 	}
 	return n, nil

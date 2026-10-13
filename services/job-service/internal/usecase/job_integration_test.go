@@ -29,7 +29,7 @@ type env struct {
 }
 
 func newEnv(t *testing.T) *env {
-	return newEnvWith(t, JobSettings{JobsPerDay: 1000, StrikeLimit: 2, StrikeWindow: 720 * time.Hour})
+	return newEnvWith(t, JobSettings{JobsPerDay: 1000, StrikeLimit: 2, StrikeWindow: 720 * time.Hour, RescanAfter: 168 * time.Hour})
 }
 
 func newEnvWith(t *testing.T, cfg JobSettings) *env {

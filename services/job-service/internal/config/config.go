@@ -62,6 +62,10 @@ func Load() (*Config, error) {
 		AttachBucket:        getEnv("JOB_ATTACH_BUCKET", "job-attachments"),
 		ClamdAddr:           getEnv("CLAMD_ADDR", "clamav:3310"),
 	}
+	if cfg.StagingBucket == cfg.AttachBucket {
+		// Staging holds unscanned uploads and expires; sharing it would mix them with sealed files.
+		return nil, fmt.Errorf("config.Load: JOB_ATTACH_BUCKET must differ from JOB_STAGING_BUCKET")
+	}
 	var err error
 	if cfg.UploadTTL, err = duration("ATTACH_UPLOAD_TTL", "15m"); err != nil {
 		return nil, err

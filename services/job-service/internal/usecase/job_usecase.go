@@ -36,6 +36,7 @@ type JobSettings struct {
 	JobsPerDay   int           // new jobs per client per 24h
 	StrikeLimit  int           // malicious files within StrikeWindow that lock posting
 	StrikeWindow time.Duration // look-back of the strike count
+	RescanAfter  time.Duration // verdicts later than this after upload are re-scans, not strikes
 }
 
 // JobView is a job with its visible files.
@@ -92,7 +93,7 @@ func (u *JobUsecase) CreateDraft(ctx context.Context, v Viewer, in JobInput) (*e
 		if err := tx.LockPosting(ctx, v.AccountID); err != nil {
 			return err
 		}
-		if err := checkNotBlocked(ctx, tx, v.AccountID, now, u.cfg.StrikeLimit, u.cfg.StrikeWindow); err != nil {
+		if err := checkNotBlocked(ctx, tx, v.AccountID, now, u.cfg.StrikeLimit, u.cfg.StrikeWindow, u.cfg.RescanAfter); err != nil {
 			return err
 		}
 		n, err := tx.CountJobsSince(ctx, v.AccountID, now.Add(-24*time.Hour))
@@ -177,7 +178,7 @@ func (u *JobUsecase) Publish(ctx context.Context, v Viewer, id uuid.UUID) (*enti
 			return ErrInvalidState
 		}
 		now := u.now()
-		if err = checkNotBlocked(ctx, tx, v.AccountID, now, u.cfg.StrikeLimit, u.cfg.StrikeWindow); err != nil {
+		if err = checkNotBlocked(ctx, tx, v.AccountID, now, u.cfg.StrikeLimit, u.cfg.StrikeWindow, u.cfg.RescanAfter); err != nil {
 			return err
 		}
 		if err = ValidatePublish(inputOf(j), now); err != nil {
@@ -407,9 +408,10 @@ func lockJob(ctx context.Context, tx *repository.Tx, id uuid.UUID) (*entity.Job,
 }
 
 // checkNotBlocked enforces the posting lock shared by jobs and attachments:
-// limit files rejected as malicious within window.
-func checkNotBlocked(ctx context.Context, tx *repository.Tx, account uuid.UUID, now time.Time, limit int, window time.Duration) error {
-	n, err := tx.CountStrikes(ctx, account, now.Add(-window))
+// limit files rejected as malicious at upload within window (re-scan verdicts,
+// which come at least rescanAfter after upload, do not count).
+func checkNotBlocked(ctx context.Context, tx *repository.Tx, account uuid.UUID, now time.Time, limit int, window, rescanAfter time.Duration) error {
+	n, err := tx.CountStrikes(ctx, account, now.Add(-window), rescanAfter)
 	if err != nil {
 		return err
 	}

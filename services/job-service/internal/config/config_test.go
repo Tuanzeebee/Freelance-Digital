@@ -96,3 +96,12 @@ func TestLoad_NonPositiveLimit_Error(t *testing.T) {
 		t.Fatal("want error for ATTACH_MAX_FILES=0")
 	}
 }
+
+func TestLoad_SameStagingAndAttachBucket_Error(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("JOB_STAGING_BUCKET", "job-files")
+	t.Setenv("JOB_ATTACH_BUCKET", "job-files")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "JOB_ATTACH_BUCKET") {
+		t.Fatalf("err = %v, want an error naming JOB_ATTACH_BUCKET", err)
+	}
+}

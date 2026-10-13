@@ -120,7 +120,7 @@ func (u *AttachmentUsecase) Submit(ctx context.Context, v Viewer, jobID uuid.UUI
 		if j.Status != statusDraft && j.Status != statusOpen {
 			return ErrInvalidState
 		}
-		if err = checkNotBlocked(ctx, tx, v.AccountID, now, u.cfg.StrikeLimit, u.cfg.StrikeWindow); err != nil {
+		if err = checkNotBlocked(ctx, tx, v.AccountID, now, u.cfg.StrikeLimit, u.cfg.StrikeWindow, u.cfg.RescanAfter); err != nil {
 			return err
 		}
 		n, err := tx.CountAttachments(ctx, jobID)
@@ -166,8 +166,16 @@ func (u *AttachmentUsecase) Complete(ctx context.Context, v Viewer, jobID, id uu
 	// ponytail: whole file in memory (≤ 50MB), stream when limits grow
 	data, err := u.blob.Get(ctx, u.cfg.StagingBucket, a.StorageKey, u.cfg.MaxBytes)
 	if errors.Is(err, storage.ErrNotFound) {
-		if done, err := u.store.AttachmentByID(ctx, jobID, id); err == nil && done.ScanStatus != scanPending {
-			return done, nil // a concurrent Complete finished and cleaned staging
+		// Nothing uploaded yet, or a concurrent Complete/Remove got there first.
+		done, err := u.store.AttachmentByID(ctx, jobID, id)
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, ErrNotFound // removed meanwhile
+		}
+		if err != nil {
+			return nil, fmt.Errorf("AttachmentUsecase.Complete: %w", err)
+		}
+		if done.ScanStatus != scanPending {
+			return done, nil // finished meanwhile, staging already cleaned
 		}
 		return nil, fmt.Errorf("AttachmentUsecase.Complete: %w: nothing was uploaded yet", ErrUploadMismatch)
 	}
@@ -304,14 +312,21 @@ func (u *AttachmentUsecase) Content(ctx context.Context, v *Viewer, jobID, id uu
 	return a, data, nil
 }
 
-// rescan scans a stale clean file again. Infected ⇒ rejected, sealed copy
-// dropped, ErrNotFound; any scanner error (ErrSizeLimit included) ⇒
-// ErrScanUnavailable and the file is not served; clean ⇒ scanned_at moves on.
+// rescan scans a stale clean file again. Infected or over clamd's size limit
+// ⇒ rejected (scanned_at = now, so it is no strike), sealed copy dropped,
+// ErrNotFound; other scanner errors ⇒ ErrScanUnavailable and the file is not
+// served; clean ⇒ scanned_at moves on.
 func (u *AttachmentUsecase) rescan(ctx context.Context, a *entity.Attachment, data []byte, now time.Time) (*entity.Attachment, error) {
 	res, err := u.scanner.Scan(ctx, bytes.NewReader(data))
-	if err != nil {
+	reason := ""
+	switch {
+	case errors.Is(err, filescan.ErrSizeLimit):
+		reason = "size"
+	case err != nil:
 		log.Printf("attachment %s: rescan: %v", a.ID, err)
 		return nil, ErrScanUnavailable
+	case res.Infected:
+		reason = malware(a, res, "rescan")
 	}
 	err = u.store.InTx(ctx, func(tx *repository.Tx) error {
 		locked, err := lockAttachment(ctx, tx, a.JobID, a.ID)
@@ -322,8 +337,8 @@ func (u *AttachmentUsecase) rescan(ctx context.Context, a *entity.Attachment, da
 			return ErrNotFound // rejected meanwhile
 		}
 		locked.ScannedAt = ptr(now)
-		if res.Infected {
-			locked.ScanStatus, locked.RejectReason = scanRejected, malware(locked, res, "rescan")
+		if reason != "" {
+			locked.ScanStatus, locked.RejectReason = scanRejected, reason
 		}
 		a = locked
 		return tx.SaveAttachment(ctx, a)
@@ -331,7 +346,7 @@ func (u *AttachmentUsecase) rescan(ctx context.Context, a *entity.Attachment, da
 	if err != nil {
 		return nil, err
 	}
-	if res.Infected {
+	if reason != "" {
 		u.drop(ctx, u.cfg.AttachBucket, a)
 		return nil, ErrNotFound
 	}
@@ -372,9 +387,10 @@ func lockAttachment(ctx context.Context, tx *repository.Tx, jobID, id uuid.UUID)
 }
 
 // drop removes an object best-effort: staging expires on its own and a
-// sealed copy without a clean row is never served.
+// sealed copy without a clean row is never served. It runs after a commit, so
+// a client hanging up (cancelled ctx) must not skip it.
 func (u *AttachmentUsecase) drop(ctx context.Context, bucket string, a *entity.Attachment) {
-	if err := u.blob.Remove(ctx, bucket, a.StorageKey); err != nil {
+	if err := u.blob.Remove(context.WithoutCancel(ctx), bucket, a.StorageKey); err != nil {
 		log.Printf("attachment %s: remove from %s: %v", a.ID, bucket, err)
 	}
 }
