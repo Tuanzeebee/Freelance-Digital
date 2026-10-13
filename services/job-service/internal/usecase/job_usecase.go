@@ -27,13 +27,15 @@ const (
 	defaultPageSize = 20
 	maxPageSize     = 50
 	maxCloseReason  = 200
+	maxSearchRunes  = 100 // ListOpen: longest q
+	maxSearchSkills = 15  // ListOpen: most skills in one filter
 )
 
 // JobSettings are the anti-abuse limits of job posting.
 type JobSettings struct {
 	JobsPerDay   int           // new jobs per client per 24h
 	StrikeLimit  int           // malicious files within StrikeWindow that lock posting
-	StrikeWindow time.Duration //
+	StrikeWindow time.Duration // look-back of the strike count
 }
 
 // JobView is a job with its visible files.
@@ -86,6 +88,10 @@ func (u *JobUsecase) CreateDraft(ctx context.Context, v Viewer, in JobInput) (*e
 		return nil, fmt.Errorf("JobUsecase.CreateDraft: %w", err)
 	}
 	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
+		// Strike check, quota count and insert must not interleave with the same account's other creates.
+		if err := tx.LockPosting(ctx, v.AccountID); err != nil {
+			return err
+		}
 		if err := u.checkNotBlocked(ctx, tx, v.AccountID, now); err != nil {
 			return err
 		}
@@ -203,7 +209,7 @@ func (u *JobUsecase) Close(ctx context.Context, v Viewer, id uuid.UUID, reason s
 		return nil, ErrForbidden
 	}
 	reason = strings.TrimSpace(reason)
-	if n := utf8.RuneCountInString(reason); n < 1 || n > maxCloseReason || hasControl(reason) {
+	if n := utf8.RuneCountInString(reason); n < 1 || n > maxCloseReason || hasControl(reason) || !utf8.ValidString(reason) {
 		return nil, fmt.Errorf("JobUsecase.Close: %w", &ValidationError{Fields: map[string]string{
 			"reason": fmt.Sprintf("must be 1 to %d characters without control characters", maxCloseReason)}})
 	}
@@ -310,6 +316,9 @@ func (u *JobUsecase) listMine(ctx context.Context, v Viewer, status, cursor stri
 
 // ListOpen pages the public open jobs, newest published first.
 func (u *JobUsecase) ListOpen(ctx context.Context, f OpenFilter) (*Page[JobView], error) {
+	if err := validateOpenFilter(f); err != nil {
+		return nil, fmt.Errorf("JobUsecase.ListOpen: %w", err)
+	}
 	after, err := decodeCursor(f.Cursor)
 	if err != nil {
 		return nil, fmt.Errorf("JobUsecase.ListOpen: %w", err)
@@ -351,6 +360,34 @@ func (u *JobUsecase) ListFlagged(ctx context.Context, v Viewer, cursor string) (
 }
 
 // --- helpers
+
+// validateOpenFilter guards the public list: NUL and invalid UTF-8 make
+// Postgres fail with SQLSTATE 22021, which would surface as a 500 on an
+// unauthenticated endpoint. It also bounds q and the skills list.
+func validateOpenFilter(f OpenFilter) error {
+	fields := map[string]string{}
+	unsafe := func(s string) bool { return hasControl(s) || !utf8.ValidString(s) }
+	const badText = "contains control characters or invalid UTF-8"
+	switch {
+	case unsafe(f.Q):
+		fields["q"] = badText
+	case utf8.RuneCountInString(strings.TrimSpace(f.Q)) > maxSearchRunes:
+		fields["q"] = fmt.Sprintf("at most %d characters", maxSearchRunes)
+	}
+	if f.Category != "" && !slices.Contains(categories, f.Category) {
+		fields["category"] = "must be one of: " + strings.Join(categories, ", ")
+	}
+	switch {
+	case len(f.Skills) > maxSearchSkills:
+		fields["skills"] = fmt.Sprintf("at most %d items", maxSearchSkills)
+	case slices.ContainsFunc(f.Skills, unsafe):
+		fields["skills"] = badText
+	}
+	if len(fields) == 0 {
+		return nil
+	}
+	return &ValidationError{Fields: fields}
+}
 
 // lockJob locks a live job, mapping "no such row" onto ErrNotFound.
 func lockJob(ctx context.Context, tx *repository.Tx, id uuid.UUID) (*entity.Job, error) {

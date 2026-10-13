@@ -143,6 +143,15 @@ func (t *Tx) SaveJob(ctx context.Context, j *entity.Job) error {
 	return nil
 }
 
+// LockPosting serialises one account's posting checks (strike count, daily
+// quota, insert) for the rest of the transaction.
+func (t *Tx) LockPosting(ctx context.Context, accountID uuid.UUID) error {
+	if _, err := t.tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('job:create:' || $1::text))`, accountID.String()); err != nil {
+		return fmt.Errorf("Tx.LockPosting: %w", err)
+	}
+	return nil
+}
+
 // CountJobsSince counts the jobs a client created after since. Soft-deleted
 // jobs count too, so deleting does not hand the daily quota back.
 // ponytail: no index covers deleted rows; add (client_id, created_at) if jobs grow.

@@ -98,6 +98,22 @@ func (e *env) attach(jobID, by uuid.UUID, status, reason string, createdAt time.
 	return id
 }
 
+// flaggedQueue walks every page of the moderation queue, oldest first.
+func (e *env) flaggedQueue(m Viewer) []JobView {
+	e.t.Helper()
+	var all []JobView
+	for cursor := ""; ; {
+		page, err := e.jobs.ListFlagged(context.Background(), m, cursor)
+		if err != nil {
+			e.t.Fatal(err)
+		}
+		all = append(all, page.Items...)
+		if cursor = page.NextCursor; cursor == "" {
+			return all
+		}
+	}
+}
+
 func TestJob_CreateDraft_ClientRole_Draft(t *testing.T) {
 	e, ctx := newEnv(t), context.Background()
 	c := clientViewer()
@@ -282,22 +298,12 @@ func TestJob_PublishWithContact_FlaggedAndListed(t *testing.T) {
 	if !slices.Equal(j.Flags, []string{"off_platform_contact"}) || j.FlaggedAt == nil {
 		t.Fatalf("job = %+v", j)
 	}
-	// Walk the queue (oldest first) until the job turns up; other tests share the table.
 	var found bool
-	for cursor := ""; !found; {
-		page, err := e.jobs.ListFlagged(ctx, m, cursor)
-		if err != nil {
-			t.Fatal(err)
+	for _, it := range e.flaggedQueue(m) {
+		if it.Job.FlaggedAt == nil || it.Job.Status != "open" {
+			t.Fatalf("queue holds an unflagged or non-open job: %+v", it.Job)
 		}
-		for _, it := range page.Items {
-			if it.Job.FlaggedAt == nil || it.Job.Status != "open" {
-				t.Fatalf("queue holds an unflagged or non-open job: %+v", it.Job)
-			}
-			found = found || it.Job.ID == j.ID
-		}
-		if cursor = page.NextCursor; cursor == "" {
-			break
-		}
+		found = found || it.Job.ID == j.ID
 	}
 	if !found {
 		t.Fatal("flagged job missing from the moderator queue")
@@ -436,7 +442,7 @@ func TestJob_Close_OwnerAndReasonRules(t *testing.T) {
 	e, ctx := newEnv(t), context.Background()
 	c := clientViewer()
 	id := e.draft(c, validInput(tagOf()))
-	for _, bad := range []string{"", "   ", strings.Repeat("x", 201), "bad\x00reason"} {
+	for _, bad := range []string{"", "   ", strings.Repeat("x", 201), "bad\x00reason", "bad\xc3\x28reason"} {
 		var ve *ValidationError
 		if _, err := e.jobs.Close(ctx, c, id, bad); !errors.As(err, &ve) || ve.Fields["reason"] == "" {
 			t.Fatalf("reason %q err = %v, want ValidationError on reason", bad, err)
@@ -474,12 +480,8 @@ func TestJob_ModeratorClose_ReasonPrefixed(t *testing.T) {
 	if _, err = e.jobs.ListFlagged(ctx, c, ""); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("client queue err = %v, want ErrForbidden", err)
 	}
-	// A closed job leaves the moderation queue.
-	page, err := e.jobs.ListFlagged(ctx, m, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, it := range page.Items {
+	// A closed job leaves the moderation queue (walk every page: the shared queue is long).
+	for _, it := range e.flaggedQueue(m) {
 		if it.Job.ID == id {
 			t.Fatal("closed job still in the flagged queue")
 		}
@@ -660,21 +662,105 @@ func TestJob_ListFlagged_OldestFirstModeratorsOnly(t *testing.T) {
 		}
 	}
 	var order []uuid.UUID
-	for cursor := ""; ; {
-		page, err := e.jobs.ListFlagged(ctx, m, cursor)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, it := range page.Items {
-			if it.Job.ID == a || it.Job.ID == b {
-				order = append(order, it.Job.ID)
-			}
-		}
-		if cursor = page.NextCursor; cursor == "" {
-			break
+	for _, it := range e.flaggedQueue(m) {
+		if it.Job.ID == a || it.Job.ID == b {
+			order = append(order, it.Job.ID)
 		}
 	}
 	if !slices.Equal(order, []uuid.UUID{a, b}) {
 		t.Fatalf("queue order = %v, want [%s %s]", order, a, b)
+	}
+}
+
+func TestJob_ListOpen_UnsafeInput_ValidationError(t *testing.T) {
+	e, ctx := newEnv(t), context.Background()
+	tooMany := make([]string, 16)
+	for i := range tooMany {
+		tooMany[i] = "s"
+	}
+	for name, tc := range map[string]struct {
+		f     OpenFilter
+		field string
+	}{
+		"NUL in q":                  {OpenFilter{Q: "a\x00b"}, "q"},
+		"invalid UTF-8 in q":        {OpenFilter{Q: "\xc3\x28"}, "q"},
+		"q over 100 runes":          {OpenFilter{Q: strings.Repeat("ê", 101)}, "q"},
+		"NUL in category":           {OpenFilter{Category: "design\x00"}, "category"},
+		"invalid UTF-8 in category": {OpenFilter{Category: "\xff"}, "category"},
+		"unknown category":          {OpenFilter{Category: "cooking"}, "category"},
+		"NUL in skill":              {OpenFilter{Skills: []string{"Figma", "a\x00"}}, "skills"},
+		"invalid UTF-8 in skill":    {OpenFilter{Skills: []string{"\xc3\x28"}}, "skills"},
+		"more than 15 skills":       {OpenFilter{Skills: tooMany}, "skills"},
+	} {
+		var ve *ValidationError
+		if _, err := e.jobs.ListOpen(ctx, tc.f); !errors.As(err, &ve) || ve.Fields[tc.field] == "" {
+			t.Errorf("%s: err = %v, want ValidationError on %q", name, err, tc.field)
+		}
+	}
+	// Edge values that are fine: exactly 100 runes, 15 skills, accented text.
+	ok := OpenFilter{Q: strings.Repeat("ê", 100), Skills: tooMany[:15], Category: "music"}
+	if _, err := e.jobs.ListOpen(ctx, ok); err != nil {
+		t.Fatalf("valid filter: %v", err)
+	}
+	// A cursor with an extreme (but well-formed) date must not reach Postgres as an error.
+	far := encodeCursor(time.Date(9999, 12, 31, 0, 0, 0, 0, time.UTC), uuid.New())
+	if _, err := e.jobs.ListOpen(ctx, OpenFilter{Cursor: far}); err != nil {
+		t.Fatalf("far-future cursor: %v", err)
+	}
+	if _, err := e.jobs.ListOpen(ctx, OpenFilter{Cursor: encodeCursor(time.Time{}, uuid.New())}); err != nil {
+		t.Fatalf("year-1 cursor: %v", err)
+	}
+}
+
+func TestJob_ListOpen_SameInstant_PagesWithoutGapsOrRepeats(t *testing.T) {
+	e, ctx := newEnv(t), context.Background()
+	instant := time.Now().UTC().Truncate(time.Microsecond)
+	e.jobs.now = func() time.Time { return instant } // every job gets the same published_at
+	c, tag := clientViewer(), tagOf()
+	want := []uuid.UUID{e.open(c, validInput(tag)), e.open(c, validInput(tag)), e.open(c, validInput(tag))}
+	slices.SortFunc(want, func(a, b uuid.UUID) int { return -strings.Compare(a.String(), b.String()) }) // id DESC breaks the tie
+	f := OpenFilter{Skills: []string{tag}, Limit: 2}
+	p1, err := e.jobs.ListOpen(ctx, f)
+	if err != nil || len(p1.Items) != 2 || p1.NextCursor == "" {
+		t.Fatalf("page 1 = %+v, %v", p1, err)
+	}
+	f.Cursor = p1.NextCursor
+	p2, err := e.jobs.ListOpen(ctx, f)
+	if err != nil || len(p2.Items) != 1 || p2.NextCursor != "" {
+		t.Fatalf("page 2 = %+v, %v", p2, err)
+	}
+	got := []uuid.UUID{p1.Items[0].Job.ID, p1.Items[1].Job.ID, p2.Items[0].Job.ID}
+	if !slices.Equal(got, want) {
+		t.Fatalf("paged ids = %v, want %v (no gaps, no repeats, id DESC)", got, want)
+	}
+}
+
+func TestJob_CreateDraft_Concurrent_QuotaHolds(t *testing.T) {
+	e, ctx := newEnvWith(t, JobSettings{JobsPerDay: 2, StrikeLimit: 2, StrikeWindow: 720 * time.Hour}), context.Background()
+	c := clientViewer()
+	const n = 12
+	errs := make(chan error, n)
+	start := make(chan struct{})
+	for i := 0; i < n; i++ {
+		go func() {
+			<-start
+			_, err := e.jobs.CreateDraft(ctx, c, validInput(tagOf()))
+			errs <- err
+		}()
+	}
+	close(start)
+	var created, limited int
+	for i := 0; i < n; i++ {
+		switch err := <-errs; {
+		case err == nil:
+			created++
+		case errors.Is(err, ErrRateLimited):
+			limited++
+		default:
+			t.Fatalf("unexpected error: %v", err)
+		}
+	}
+	if created != 2 || limited != n-2 {
+		t.Fatalf("created %d, rate limited %d; want exactly 2 and %d", created, limited, n-2)
 	}
 }
