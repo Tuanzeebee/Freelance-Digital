@@ -4,6 +4,7 @@
 > Phạm vi: đọc code frontend (`apps/web`), `ai-service` (matching, pricing), ADR-004, `scope-decision.md`. Không chạy hệ thống, không sửa code.
 > Mục đích: chốt hướng trước khi FE đóng băng mockup và BE bắt đầu làm.
 > **Cập nhật 2026-10-13:** thêm §9 (an toàn file đính kèm + link), §10 (mở rộng sang tài sản số khác), D9–D11 đã chốt. Số ADR đổi thành **008** (007 đã dùng cho embedded wallet).
+> **Cập nhật 2026-10-13 (2):** D1–D13 đã chốt, ghi tại [ADR-008](../decisions/008-job-posting.md) (thêm D13 proposal tối thiểu; D5/D7/D8 chốt giá trị).
 
 > ⚠️ **VIỆC BẮT BUỘC KHI BẮT ĐẦU `job-service` (Phase 2) — AI/dev phải làm trước tiên:** sửa ClamAV (§9.3 F1) và lọc RTLO tên file (§9.3 F2). Hai lỗi này đang có sẵn ở M03/M06; sửa xong phải chạy lại E2E M03 + M06.
 
@@ -99,14 +100,15 @@ Dịch vụ thật ([schemas.py](../../services/ai-service/app/pricing/schemas.p
 | D2 | Tiền tệ/rail của Job | VND + rail QR, AVAX testnet, hay chỉ hiển thị tham khảo | Theo C1: dùng VND hiển thị; không hứa thanh toán crypto thật. |
 | D3 | Thời điểm khóa escrow | Lúc đăng / lúc chấp nhận proposal | **Lúc chấp nhận** (khớp màn apply, tránh khóa tiền cho job chưa có người làm). |
 | D4 | Có milestone không | Bỏ / 1 mốc / nhiều mốc | Bỏ trong bản đầu (C4); thêm khi làm (c). |
-| D5 | Bước 4 "AI Giá" | Bỏ / gắn nhãn "ước lượng tham khảo, dữ liệu mẫu" / làm thật | **Bỏ hoặc gắn nhãn demo** trong bản đầu; làm thật là một nghiên cứu riêng (cần dữ liệu job). |
+| D5 | Bước 4 "AI Giá" | Bỏ / gắn nhãn "ước lượng tham khảo, dữ liệu mẫu" / làm thật | **Đã chốt 13/10: giữ UI "AI Giá" và nút "AI tối ưu mô tả", gắn nhãn "Ước lượng tham khảo — demo"**; số tính từ ngân sách/dữ liệu client nhập, bỏ "AI Valuation Engine v3.2", "82/100", "96.8%". Làm thật là một nghiên cứu riêng (cần dữ liệu job). |
 | D6 | Phí sàn cho Job | 0% / feeBps như asset | Lấy cùng nguồn cấu hình với escrow, không hard-code. |
-| D7 | Tập giá trị `level`, `category`, `projectType` | Danh mục cố định (taxonomy M08) | Chốt enum dùng chung FE/BE/AI. |
-| D8 | Vai trò | Một tài khoản vừa client vừa freelancer, hay tách | user-service đã có `PUT /me/role` (asset-service HANDOVER) → nghiêng về một tài khoản đổi vai trò; xác nhận với ADR-005/007. |
+| D7 | Tập giá trị `level`, `category`, `projectType` | Danh mục cố định (taxonomy M08) | **Đã chốt 13/10:** taxonomy ở mục "Taxonomy (D7)" của [ADR-008](../decisions/008-job-posting.md) (`category` 6 giá trị, `level` `beginner/intermediate/expert`, `project_type` `one_time/long_term`, …). |
+| D8 | Vai trò | Một tài khoản vừa client vừa freelancer, hay tách | **Đã chốt 13/10:** một tài khoản đổi vai trò (`PUT /me/role` của user-service); `CLIENT/FREELANCER/BOTH/MODERATOR/ADMIN` và quyền theo hành động ở mục "Vai trò (D8)" của [ADR-008](../decisions/008-job-posting.md). |
 | D9 | File đính kèm mô tả dự án | Bỏ / cho phép | **Đã chốt 13/10: cho phép**, allowlist tối thiểu + quét theo §9. |
 | D10 | Định dạng thiết kế (`.psd/.ai/.sketch/.fig`), `.rar`, `.doc` | Giữ / bỏ | **Đã chốt 13/10: bỏ.** Job UI/UX dùng **link Figma** hoặc bản xuất **PDF/PNG**; link phải kiểm tra (§9.4). |
 | D11 | Thời điểm sửa ClamAV + RTLO | Ngay / khi làm job-service | **Đã chốt 13/10: khi bắt đầu Phase 2** (việc đầu tiên, xem cảnh báo đầu file). |
 | D12 | Job có link/liên hệ bị gắn cờ (§9.4) | Hậu kiểm: vẫn `open` + vào hàng chờ / Tiền kiểm: giữ ở `pending_review` tới khi duyệt | **Đã chốt 13/10: hậu kiểm.** Không thêm `pending_review` ở bản đầu; moderator đóng job vi phạm qua `close`. Chuyển sang tiền kiểm khi tỉ lệ job lừa đảo thực tế vượt khả năng hậu kiểm (đo bằng số cờ/ngày và thời gian xử lý hàng chờ). |
+| D13 | Proposal ở bản này | Không có / tối thiểu / đủ luồng thuê + escrow | **Đã chốt 13/10: tối thiểu.** Freelancer gửi/rút proposal; client xem danh sách ứng viên và thấy số ứng viên thật. Không accept/thuê/escrow (hoãn cùng D1-c). Xem [ADR-008](../decisions/008-job-posting.md). |
 
 ## 6. Kế hoạch đề xuất (theo lựa chọn D1-b)
 
@@ -167,10 +169,10 @@ Mỗi phase kết thúc bằng một checkpoint để duyệt (đúng cách các
 
 ## 8. Việc cần bạn quyết để tôi triển khai tiếp
 
-1. **D1**: chọn (a), (b) hay (c). Khuyến nghị (b).
-2. **D3 + D4**: khóa escrow khi chấp nhận proposal, không milestone ở bản đầu — đồng ý không?
-3. **D5**: Bước 4 bỏ hẳn hay giữ dạng "ước lượng tham khảo"?
-4. ~~D9, D10, D11~~ — đã chốt 13/10 (xem §5).
+1. ~~**D1**: chọn (a), (b) hay (c).~~ — đã chốt 13/10: (b).
+2. ~~**D3 + D4**: khóa escrow khi chấp nhận proposal, không milestone ở bản đầu.~~ — đã chốt 13/10: đồng ý.
+3. ~~**D5**: Bước 4 bỏ hẳn hay giữ dạng "ước lượng tham khảo"?~~ — đã chốt 13/10: giữ UI, gắn nhãn demo.
+4. ~~D9, D10, D11~~ — đã chốt 13/10 (xem §5). Toàn bộ D1–D13 ghi trong [ADR-008](../decisions/008-job-posting.md).
 
 ## 9. An toàn file đính kèm và link (D9–D11)
 
