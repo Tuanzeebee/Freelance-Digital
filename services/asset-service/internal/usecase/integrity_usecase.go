@@ -39,7 +39,7 @@ type IntegrityChecked struct {
 	HashMatches   bool      `json:"hash_matches"`  // canonical hash == content_hash verified at listing
 	ExpectedHash  string    `json:"expected_hash"` // content_hash
 	ActualHash    string    `json:"actual_hash"`   // recomputed (empty if not computable)
-	ScanOK        bool      `json:"scan_ok"`       // the scanner could read the whole file
+	ScanOK        bool      `json:"scan_ok"`       // the scanner could read the whole file; heuristic results (Heuristics.Encrypted.*, Heuristics.Limits.*) come back true with Malware=false
 	Malware       bool      `json:"malware"`       // ClamAV with today's signatures
 	Signature     string    `json:"signature"`     // malware signature, if any
 	CheckedAt     time.Time `json:"checked_at"`
