@@ -209,3 +209,61 @@ func TestRegister_RoutesCasePathsToDisputeService(t *testing.T) {
 		}
 	}
 }
+
+func TestRegister_JobRoutes_ForwardToJobService(t *testing.T) {
+	user, job := upstream("user"), upstream("job")
+	defer user.Close()
+	defer job.Close()
+
+	app := fiber.New()
+	Register(app, Config{UserServiceURL: user.URL, AssetServiceURL: user.URL, EscrowServiceURL: user.URL,
+		DisputeServiceURL: user.URL, JobServiceURL: job.URL, RequireAuth: requireAuth, OptionalAuth: optionalAuth})
+
+	for _, tc := range []struct {
+		method, path string
+		authed       bool
+		wantStatus   int
+		wantBody     string
+	}{
+		// public browse: guests too
+		{"GET", "/api/v1/jobs", false, 200, "job"},
+		{"GET", "/api/v1/jobs?category=design&skills=figma,ui", false, 200, "job"},
+		{"GET", "/api/v1/jobs/7c0a", false, 200, "job"},
+		{"GET", "/api/v1/jobs/7c0a/attachments/9d1b/content", false, 200, "job"},
+		// everything else needs a token before it reaches job-service
+		{"POST", "/api/v1/jobs", false, 401, ""},
+		{"POST", "/api/v1/jobs", true, 200, "job"},
+		{"PUT", "/api/v1/jobs/7c0a", false, 401, ""},
+		{"PUT", "/api/v1/jobs/7c0a", true, 200, "job"},
+		{"POST", "/api/v1/jobs/7c0a/publish", true, 200, "job"},
+		{"DELETE", "/api/v1/jobs/7c0a", false, 401, ""},
+		{"POST", "/api/v1/jobs/7c0a/attachments", false, 401, ""},
+		{"POST", "/api/v1/jobs/7c0a/attachments/9d1b/complete", true, 200, "job"},
+		{"DELETE", "/api/v1/jobs/7c0a/attachments/9d1b", true, 200, "job"},
+		{"POST", "/api/v1/jobs/7c0a/attachments/9d1b/content", false, 401, ""},
+		{"GET", "/api/v1/jobs/7c0a/proposals", false, 401, ""},
+		{"GET", "/api/v1/jobs/7c0a/proposals", true, 200, "job"},
+		{"GET", "/api/v1/me/jobs", false, 401, ""},
+		{"GET", "/api/v1/me/jobs", true, 200, "job"},
+		{"GET", "/api/v1/me/proposals", true, 200, "job"},
+		{"GET", "/api/v1/moderation/jobs", false, 401, ""},
+		{"GET", "/api/v1/moderation/jobs", true, 200, "job"},
+		{"POST", "/api/v1/moderation/jobs/7c0a/close", true, 200, "job"},
+		// the rest of the API stays where it was
+		{"GET", "/api/v1/me", true, 200, "user"},
+	} {
+		req := httptest.NewRequest(tc.method, tc.path, nil)
+		if tc.authed {
+			req.Header.Set("Authorization", "Bearer x")
+		}
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatalf("%s %s: %v", tc.method, tc.path, err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != tc.wantStatus || (tc.wantBody != "" && string(body) != tc.wantBody) {
+			t.Errorf("%s %s authed=%v: got %d %q, want %d %q",
+				tc.method, tc.path, tc.authed, resp.StatusCode, body, tc.wantStatus, tc.wantBody)
+		}
+	}
+}

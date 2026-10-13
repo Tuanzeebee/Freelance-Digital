@@ -25,3 +25,6 @@ func (v Viewer) isFreelancer() bool { return v.has("FREELANCER", "BOTH") }
 // isModerator may read the moderation queue and close any job.
 // SUPER_ADMIN counts as ADMIN, like dispute-service.
 func (v Viewer) isModerator() bool { return v.has("MODERATOR", "ADMIN", "SUPER_ADMIN") }
+
+// IsModerator is isModerator for the handler, which hides moderation signals from everyone else.
+func (v Viewer) IsModerator() bool { return v.isModerator() }

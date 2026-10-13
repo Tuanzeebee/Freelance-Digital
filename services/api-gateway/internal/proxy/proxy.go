@@ -13,6 +13,7 @@ type Config struct {
 	AssetServiceURL   string
 	EscrowServiceURL  string
 	DisputeServiceURL string
+	JobServiceURL     string
 	RequireAuth       fiber.Handler // 401 without a valid access token
 	OptionalAuth      fiber.Handler // guest allowed; invalid token still 401
 }
@@ -37,6 +38,10 @@ type Config struct {
 //   - GET /evidence-links/:token       dispute-service, public (signed 60s token)
 //   - POST /assets/:id/reports         dispute-service, optional (guests report)
 //   - POST /reports/verify-email       dispute-service, public (one-time email token)
+//   - GET /jobs, /jobs/:id,
+//     /jobs/:id/attachments/:aid/content job-service, optional (open jobs are public)
+//   - other /jobs*, /me/jobs*, /me/proposals*,
+//     /moderation/jobs*                job-service, require access token
 //   - /profiles/me*, /reviews, rest    require access token
 func Register(app *fiber.App, cfg Config) {
 	if cfg.UserServiceURL == "" {
@@ -51,10 +56,14 @@ func Register(app *fiber.App, cfg Config) {
 	if cfg.DisputeServiceURL == "" {
 		cfg.DisputeServiceURL = envOr("DISPUTE_SERVICE_URL", "http://dispute-service:8087")
 	}
+	if cfg.JobServiceURL == "" {
+		cfg.JobServiceURL = envOr("JOB_SERVICE_URL", "http://job-service:8088")
+	}
 	user := forward(cfg.UserServiceURL)
 	asset := forward(cfg.AssetServiceURL)
 	escrow := forward(cfg.EscrowServiceURL)
 	dispute := forward(cfg.DisputeServiceURL)
+	job := forward(cfg.JobServiceURL)
 
 	// public media (avatar variants)
 	app.Get("/media/*", user)
@@ -116,6 +125,16 @@ func Register(app *fiber.App, cfg Config) {
 	}
 	// 60s signed staff evidence links: the token is the credential (audited).
 	api.Get("/evidence-links/:token", dispute)
+
+	// -- job-service (ADR-008): open jobs and their clean files are public;
+	// every other verb and path needs a token. Roles are checked in the service.
+	api.Get("/jobs", cfg.OptionalAuth, job)
+	api.Get("/jobs/:id", cfg.OptionalAuth, job)
+	api.Get("/jobs/:id/attachments/:aid/content", cfg.OptionalAuth, job)
+	for _, p := range []string{"/jobs", "/jobs/*", "/me/jobs", "/me/jobs/*", "/me/proposals", "/me/proposals/*",
+		"/moderation/jobs", "/moderation/jobs/*"} {
+		api.All(p, cfg.RequireAuth, job)
+	}
 
 	// -- everything else on user-service (me, wallets, rbac, reviews) --
 	api.All("/*", cfg.RequireAuth, user)

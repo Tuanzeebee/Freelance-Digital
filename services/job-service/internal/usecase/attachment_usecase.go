@@ -52,6 +52,10 @@ type AttachmentSettings struct {
 	DataKey                     []byte // AES-256 key sealing files at rest
 }
 
+// completeWindow is how long after Submit a file may still be completed
+// (the staging bucket expires its objects after a day).
+const completeWindow = 24 * time.Hour
+
 // AttachmentRequest is what the client declares before uploading.
 type AttachmentRequest struct {
 	Filename string
@@ -77,8 +81,11 @@ type AttachmentUsecase struct {
 	now     func() time.Time
 }
 
-// NewAttachmentUsecase returns an AttachmentUsecase. Timestamps are UTC at Postgres precision.
+// NewAttachmentUsecase returns an AttachmentUsecase. Timestamps are UTC at
+// Postgres precision. It panics on a non-positive strike setting or
+// RescanAfter, like NewJobUsecase.
 func NewAttachmentUsecase(store *repository.Store, blob Blob, sc Scanner, cfg AttachmentSettings) *AttachmentUsecase {
+	mustStrikeSettings("NewAttachmentUsecase", cfg.StrikeLimit, cfg.StrikeWindow, cfg.RescanAfter)
 	return &AttachmentUsecase{store: store, blob: blob, scanner: sc, cfg: cfg,
 		now: func() time.Time { return time.Now().UTC().Truncate(time.Microsecond) }}
 }
@@ -162,6 +169,10 @@ func (u *AttachmentUsecase) Complete(ctx context.Context, v Viewer, jobID, id uu
 	}
 	if a.ScanStatus != scanPending {
 		return a, nil
+	}
+	// Staging objects expire after a day; an older declaration is a stale tab.
+	if u.now().Sub(a.CreatedAt) > completeWindow {
+		return nil, fmt.Errorf("AttachmentUsecase.Complete: %w: upload window expired", ErrUploadMismatch)
 	}
 	// ponytail: whole file in memory (≤ 50MB), stream when limits grow
 	data, err := u.blob.Get(ctx, u.cfg.StagingBucket, a.StorageKey, u.cfg.MaxBytes)

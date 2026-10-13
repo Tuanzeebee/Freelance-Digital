@@ -68,7 +68,10 @@ type JobUsecase struct {
 }
 
 // NewJobUsecase returns a JobUsecase. Timestamps are UTC at Postgres precision.
+// It panics on a non-positive strike setting or RescanAfter: a zero value
+// would silently turn the posting block off, so main must fail at startup.
 func NewJobUsecase(store *repository.Store, cfg JobSettings) *JobUsecase {
+	mustStrikeSettings("NewJobUsecase", cfg.StrikeLimit, cfg.StrikeWindow, cfg.RescanAfter)
 	return &JobUsecase{store: store, cfg: cfg, now: func() time.Time { return time.Now().UTC().Truncate(time.Microsecond) }}
 }
 
@@ -405,6 +408,15 @@ func lockJob(ctx context.Context, tx *repository.Tx, id uuid.UUID) (*entity.Job,
 		return nil, ErrNotFound
 	}
 	return j, err
+}
+
+// mustStrikeSettings is the startup guard of the posting lock: zero limit or
+// window never blocks, and a zero rescanAfter makes every verdict a re-scan
+// (no strikes at all).
+func mustStrikeSettings(who string, limit int, window, rescanAfter time.Duration) {
+	if limit <= 0 || window <= 0 || rescanAfter <= 0 {
+		panic(fmt.Sprintf("%s: StrikeLimit, StrikeWindow and RescanAfter must be positive (got %d, %s, %s)", who, limit, window, rescanAfter))
+	}
 }
 
 // checkNotBlocked enforces the posting lock shared by jobs and attachments:

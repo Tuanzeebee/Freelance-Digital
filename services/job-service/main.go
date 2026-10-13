@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"os"
 	"os/signal"
@@ -9,16 +10,52 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
+	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
+	filescan "github.com/Tuanzeebee/Freelance-Digital/packages/go-filescan"
+
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/config"
+	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/db"
+	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/handler"
+	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/redisx"
+	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/repository"
+	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/storage"
+	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/usecase"
 )
 
-// Scaffold: config, /health and /metrics only. Task 8 wires db, redis, MinIO,
-// clamd, auth and the job handlers.
 func main() {
 	cfg, err := config.Load()
 	if err != nil {
 		log.Fatalf("config: %v", err)
 	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	pool, err := db.New(ctx, cfg.DatabaseURL)
+	if err != nil {
+		log.Fatalf("db: %v", err)
+	}
+	defer pool.Close()
+
+	rdb, err := redisx.New(ctx, cfg.RedisURL)
+	if err != nil {
+		log.Fatalf("redis: %v", err)
+	}
+	defer rdb.Close()
+
+	blob, err := storage.New(storage.Config{Endpoint: cfg.MinIOEndpoint, PublicEndpoint: cfg.MinIOPublicEndpoint,
+		AccessKey: cfg.MinIOAccessKey, SecretKey: cfg.MinIOSecretKey, UseSSL: cfg.MinIOUseSSL})
+	if err != nil {
+		log.Fatalf("minio: %v", err)
+	}
+
+	store := repository.NewStore(pool)
+	jobs := usecase.NewJobUsecase(store, usecase.JobSettings{JobsPerDay: cfg.JobsPerDay, StrikeLimit: cfg.StrikeLimit,
+		StrikeWindow: cfg.StrikeWindow, RescanAfter: cfg.RescanAfter})
+	files := usecase.NewAttachmentUsecase(store, blob, &filescan.Clamd{Addr: cfg.ClamdAddr, Timeout: 2 * time.Minute},
+		usecase.AttachmentSettings{StagingBucket: cfg.StagingBucket, AttachBucket: cfg.AttachBucket,
+			MaxBytes: cfg.AttachMaxBytes, MaxFiles: cfg.AttachMaxFiles, UploadTTL: cfg.UploadTTL,
+			RescanAfter: cfg.RescanAfter, StrikeWindow: cfg.StrikeWindow, StrikeLimit: cfg.StrikeLimit, DataKey: cfg.DataKey})
 
 	app := fiber.New(fiber.Config{
 		AppName:               "job-service",
@@ -33,6 +70,9 @@ func main() {
 		c.Set(fiber.HeaderContentType, "text/plain; version=0.0.4; charset=utf-8")
 		return c.SendString("# HELP job_service_up 1 while job-service is running.\n# TYPE job_service_up gauge\njob_service_up 1\n")
 	})
+	handler.New(jobs, files, redisx.NewRateLimiter(rdb)).
+		Register(app, goauth.InternalAuth(cfg.InternalHMACSecret),
+			goauth.InternalAuth(cfg.InternalHMACSecret, goauth.InternalAuthOptions{Optional: true}))
 
 	go func() {
 		log.Printf("job-service listening on :%s", cfg.Port)

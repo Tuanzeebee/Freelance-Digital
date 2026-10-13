@@ -162,7 +162,7 @@ func TestJob_CreateDraft_EmptyAndFigma_StoredAsNullAndNormalized(t *testing.T) {
 }
 
 func TestJob_CreateDraft_OverDailyLimit_RateLimited(t *testing.T) {
-	e, ctx := newEnvWith(t, JobSettings{JobsPerDay: 2, StrikeLimit: 2, StrikeWindow: 720 * time.Hour}), context.Background()
+	e, ctx := newEnvWith(t, JobSettings{JobsPerDay: 2, StrikeLimit: 2, StrikeWindow: 720 * time.Hour, RescanAfter: 168 * time.Hour}), context.Background()
 	c := clientViewer()
 	e.draft(c, validInput(tagOf()))
 	id2 := e.draft(c, validInput(tagOf()))
@@ -736,7 +736,7 @@ func TestJob_ListOpen_SameInstant_PagesWithoutGapsOrRepeats(t *testing.T) {
 }
 
 func TestJob_CreateDraft_Concurrent_QuotaHolds(t *testing.T) {
-	e, ctx := newEnvWith(t, JobSettings{JobsPerDay: 2, StrikeLimit: 2, StrikeWindow: 720 * time.Hour}), context.Background()
+	e, ctx := newEnvWith(t, JobSettings{JobsPerDay: 2, StrikeLimit: 2, StrikeWindow: 720 * time.Hour, RescanAfter: 168 * time.Hour}), context.Background()
 	c := clientViewer()
 	const n = 12
 	errs := make(chan error, n)

@@ -293,6 +293,32 @@ func TestAttachment_HashMismatch_StaysPending(t *testing.T) {
 	}
 }
 
+func TestAttachment_CompleteAfterWindow_UploadMismatch(t *testing.T) {
+	e, ctx := newAttEnv(t, attSettings()), context.Background()
+	c := clientViewer()
+	jobID := e.draft(c, validInput(tagOf()))
+	a := e.submit(c, jobID, "brief.png", pngData)
+	// The staging object expires after a day; a 25-hour-old declaration is a stale tab.
+	if _, err := e.pool.Exec(ctx, `UPDATE job.attachments SET created_at = created_at - interval '25 hours' WHERE id = $1`, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	read := false
+	e.blob.onGet = func() { read = true }
+	_, err := e.att.Complete(ctx, c, jobID, a.ID)
+	if !errors.Is(err, ErrUploadMismatch) || !strings.Contains(err.Error(), "upload window expired") {
+		t.Fatalf("err = %v, want ErrUploadMismatch: upload window expired", err)
+	}
+	if read || e.sc.count() != 0 {
+		t.Fatalf("staging read = %v, scans = %d; an expired upload must be refused before either", read, e.sc.count())
+	}
+	if status, _, _ := e.state(a.ID); status != "pending" {
+		t.Fatalf("status = %s, want pending (the owner removes it)", status)
+	}
+	if err := e.att.Remove(ctx, c, jobID, a.ID); err != nil {
+		t.Fatalf("Remove of the expired file: %v", err)
+	}
+}
+
 func TestAttachment_DisallowedExt_Validation(t *testing.T) {
 	e, ctx := newAttEnv(t, attSettings()), context.Background()
 	c := clientViewer()
