@@ -55,7 +55,7 @@ var (
 	archiveExt = setOf(".zip", ".rar", ".7z", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".cab", ".iso")
 	// pdfActive are PDF names that run code or smuggle files. /OpenAction is
 	// deliberately absent: ordinary PDFs use it to set the initial zoom.
-	pdfActive = []string{"/JavaScript", "/JS", "/Launch", "/EmbeddedFile", "/RichMedia"}
+	pdfActive = []string{"/JavaScript", "/Launch", "/EmbeddedFile", "/RichMedia"}
 )
 
 func setOf(items ...string) map[string]bool {
@@ -79,12 +79,12 @@ func AllowedExt(name string) bool {
 // and zip/docx/pdf get structural checks. name is used as given; callers
 // clean it first (CleanFilename).
 func Inspect(name string, data []byte, lim ZipLimits) Verdict {
+	mime := http.DetectContentType(data)
 	ext := extOf(name)
 	want, ok := mimeByExt[ext]
 	if !ok {
-		return Verdict{Reject: RejectType, Detail: fmt.Sprintf("extension %q not allowed", ext)}
+		return Verdict{MIME: mime, Reject: RejectType, Detail: fmt.Sprintf("extension %q not allowed", ext)}
 	}
-	mime := http.DetectContentType(data)
 	if base, _, _ := strings.Cut(mime, ";"); base != want {
 		return Verdict{MIME: mime, Reject: RejectType, Detail: fmt.Sprintf("content is %s, %s expects %s", mime, ext, want)}
 	}
@@ -118,15 +118,21 @@ func checkZip(data []byte, lim ZipLimits) (*zip.Reader, string) {
 	}
 	var declared int64
 	for _, f := range zr.File {
-		if strings.Contains(f.Name, "..") || strings.HasPrefix(f.Name, "/") ||
-			strings.Contains(f.Name, `\`) || hasDrive(f.Name) {
+		if unsafeEntryName(f.Name) {
 			return nil, fmt.Sprintf("unsafe entry name %q", f.Name)
 		}
 		if f.Flags&0x1 != 0 {
 			return nil, fmt.Sprintf("encrypted entry %q", f.Name)
 		}
-		if e := extOf(f.Name); executableExt[e] || archiveExt[e] {
+		// Extraction on Windows/Python drops trailing dots and spaces, so
+		// "evil.exe." and "evil.exe " are executables too.
+		if e := extOf(strings.TrimRight(f.Name, ". ")); executableExt[e] || archiveExt[e] {
 			return nil, fmt.Sprintf("forbidden entry type %q", f.Name)
+		}
+		// A directory is what the name says ("x/"), never what the attributes
+		// say, and it carries no data.
+		if isDirName(f.Name) && (f.UncompressedSize64 != 0 || f.CompressedSize64 != 0) {
+			return nil, fmt.Sprintf("directory entry %q carries data", f.Name)
 		}
 		// Compare in uint64: a forged header >= 2^63 would wrap negative as int64.
 		if f.UncompressedSize64 > uint64(lim.MaxMember) {
@@ -140,7 +146,7 @@ func checkZip(data []byte, lim ZipLimits) (*zip.Reader, string) {
 	// Headers can lie about sizes, so cap what actually inflates too.
 	var total int64
 	for _, f := range zr.File {
-		if f.FileInfo().IsDir() {
+		if isDirName(f.Name) {
 			continue
 		}
 		rc, err := f.Open()
@@ -163,13 +169,22 @@ func checkZip(data []byte, lim ZipLimits) (*zip.Reader, string) {
 	return zr, ""
 }
 
-// hasDrive reports a Windows drive prefix such as "C:".
-func hasDrive(name string) bool {
-	if len(name) < 2 || name[1] != ':' {
-		return false
+func isDirName(name string) bool { return strings.HasSuffix(name, "/") }
+
+// unsafeEntryName flags path traversal, absolute and backslash paths, and
+// characters that make extraction tools see a different name than we do:
+// control characters (C tools stop at NUL) and ':' (drive letters, NTFS
+// alternate data streams such as "evil.exe:s").
+func unsafeEntryName(name string) bool {
+	if strings.Contains(name, "..") || strings.HasPrefix(name, "/") || strings.Contains(name, `\`) {
+		return true
 	}
-	c := name[0] | 0x20
-	return c >= 'a' && c <= 'z'
+	for i := 0; i < len(name); i++ {
+		if c := name[i]; c < 0x20 || c == 0x7f || c == ':' {
+			return true
+		}
+	}
+	return false
 }
 
 // checkDocx requires the OOXML skeleton and refuses macro / OLE / ActiveX parts.
@@ -197,10 +212,11 @@ func checkDocx(zr *zip.Reader) (Reject, string) {
 }
 
 // pdfActiveToken returns the first active-content name found in data, or "".
-// A match must end at a PDF delimiter so that "/JS" does not fire on "/JSON"
-// or on random bytes inside compressed streams.
+// A match must end at a PDF delimiter so that "/Launch" does not fire on
+// "/Launcher" or "/EmbeddedFile" on the "/EmbeddedFiles" name tree.
 func pdfActiveToken(data []byte) string {
 	// ponytail: raw token search; #xx-encoded names slip past — ClamAV PDF heuristics are the backstop; real parser if bypassed in practice
+	// /JS alone not matched: random hits in compressed streams; /S /JavaScript is mandatory in JS actions
 	for _, tok := range pdfActive {
 		for rest := data; ; {
 			i := bytes.Index(rest, []byte(tok))
