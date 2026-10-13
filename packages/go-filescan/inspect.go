@@ -130,9 +130,10 @@ func checkZip(data []byte, lim ZipLimits) (*zip.Reader, string) {
 			return nil, fmt.Sprintf("forbidden entry type %q", f.Name)
 		}
 		// A directory is what the name says ("x/"), never what the attributes
-		// say, and it carries no data.
-		if isDirName(f.Name) && (f.UncompressedSize64 != 0 || f.CompressedSize64 != 0) {
-			return nil, fmt.Sprintf("directory entry %q carries data", f.Name)
+		// say, and it declares no data. Compressed size may be non-zero: some
+		// archivers (Java) deflate empty directories to a few bytes.
+		if isDirName(f.Name) && f.UncompressedSize64 != 0 {
+			return nil, fmt.Sprintf("directory entry %q declares %d bytes", f.Name, f.UncompressedSize64)
 		}
 		// Compare in uint64: a forged header >= 2^63 would wrap negative as int64.
 		if f.UncompressedSize64 > uint64(lim.MaxMember) {
@@ -147,7 +148,7 @@ func checkZip(data []byte, lim ZipLimits) (*zip.Reader, string) {
 	var total int64
 	for _, f := range zr.File {
 		if isDirName(f.Name) {
-			continue
+			continue // File.Open never reads a "x/" payload, so there is nothing to inflate
 		}
 		rc, err := f.Open()
 		if err != nil {

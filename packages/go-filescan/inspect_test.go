@@ -96,6 +96,28 @@ func mkZipForgedAs(t *testing.T, name string, mode fs.FileMode, declared uint64,
 	return buf.Bytes()
 }
 
+// mkZipRawEntry writes one pre-encoded entry (payload is stored as given) whose
+// header declares `declared` uncompressed bytes.
+func mkZipRawEntry(t *testing.T, name string, method uint16, payload []byte, declared uint64) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	w, err := zw.CreateRaw(&zip.FileHeader{
+		Name:               name,
+		Method:             method,
+		CompressedSize64:   uint64(len(payload)),
+		UncompressedSize64: declared,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Write(payload)
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
 func miniDocx(t *testing.T, extra ...string) []byte {
 	files := map[string]string{"[Content_Types].xml": "<Types/>", "word/document.xml": "<w:document/>"}
 	for _, e := range extra {
@@ -207,6 +229,21 @@ func TestInspect_ZipDirEntryLiar_Archive(t *testing.T) {
 		if v := Inspect("a.zip", data, small); v.Reject != RejectArchive {
 			t.Errorf("%s: got %q (%s), want archive", name, v.Reject, v.Detail)
 		}
+	}
+}
+
+// Some archivers (Java ZipOutputStream) deflate directory entries: compressed
+// size is a few bytes, but the content is empty.
+func TestInspect_ZipDeflatedEmptyDir_Pass(t *testing.T) {
+	var empty bytes.Buffer
+	fw, _ := flate.NewWriter(&empty, flate.DefaultCompression)
+	fw.Close()
+	zipData := mkZipRawEntry(t, "d/", zip.Deflate, empty.Bytes(), 0)
+	if empty.Len() == 0 {
+		t.Fatal("fixture should have a non-empty compressed size")
+	}
+	if v := Inspect("a.zip", zipData, DefaultZipLimits); v.Reject != RejectNone {
+		t.Errorf("got %q (%s), want pass", v.Reject, v.Detail)
 	}
 }
 
