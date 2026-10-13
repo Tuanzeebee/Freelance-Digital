@@ -46,10 +46,10 @@ Ngoài ra phân tích §9.3 phát hiện hai lỗi **có sẵn** ở module đã
 | # | Quyết định |
 |---|---|
 | K1 | **`services/job-service`** mới (Go + Fiber, cổng 8088, schema Postgres `job`), theo layered architecture và mẫu `dispute-service`. Bảng `jobs` soft delete (`deleted_at`). Đi qua API Gateway. |
-| K2 | **`packages/go-filescan`**, chỉ dùng stdlib, tách từ `scan/clamd.go` (hai bản giống hệt ở asset-service và dispute-service) cùng hàm phân loại `Heuristics.*` và `CleanFilename` (lần dùng thứ ba nên đáng tách). Asset-service và dispute-service chuyển sang dùng package này. |
-| K3 | **Không file nào tự PASS.** clamd lỗi ⇒ file giữ `pending` và API trả 503 `SCAN_UNAVAILABLE`. File `rejected` không bao giờ hiện cho freelancer. Mỗi service tự quyết cách xử lý cảnh báo heuristic: job và evidence ⇒ `rejected`; asset có thể chuyển kiểm duyệt. |
-| K4 | **Event (RabbitMQ, outbox, exchange `fdasmart.events`):** job-service publish `job.published`, `job.closed`. user-service publish thêm `profile.match_card` (cùng transaction với event profile hiện có). ai-service consume `profile.match_card`. Không gọi service-to-service trực tiếp. |
-| K5 | **AI Matching với freelancer thật:** card freelancer đi user-service → outbox → RabbitMQ → ai-service, upsert/remove vào index BM25 (lưu file, ghi nguyên tử). Index production bắt đầu rỗng, chỉ chứa freelancer thật; pickle Upwork chỉ còn dùng cho benchmark offline. Gateway chỉ mở `POST /api/v1/matching/match` (RequireAuth), **không** mở `/matching/freelancer/register`. Index rỗng hoặc ai-service không chạy ⇒ API trả 200 với `matches: []` hoặc lỗi rõ ràng, **không fallback sang dữ liệu mẫu**. |
+| K2 | **`packages/go-filescan`**, chỉ dùng stdlib, tách từ `scan/clamd.go` (hai bản giống hệt ở asset-service và dispute-service) cùng hàm phân loại `Heuristics.*` và `CleanFilename` (lần dùng thứ ba nên đáng tách). Asset-service và dispute-service chuyển sang dùng package này (plan Task 1–3). |
+| K3 | **Không file nào tự PASS (fail-closed).** clamd lỗi ⇒ file giữ `pending` và API trả 503 `SCAN_UNAVAILABLE`; file `rejected` không bao giờ hiện cho freelancer. Cảnh báo heuristic của ClamAV (`Heuristics.*`) được tách khỏi "malware xác nhận": ở job và evidence ⇒ `rejected`; ở asset-service upload bị từ chối với lý do tiền tố `HEURISTIC: `, và khi quét lại lúc kiểm integrity (luồng dispute) heuristic **không** tính là malware. Asset-service không có đường kiểm duyệt riêng cho heuristic. Cơ chế chi tiết: plan Task 3. |
+| K4 | **Event duy nhất thêm ở bản này là `profile.match_card`:** user-service ghi outbox cùng transaction với event profile hiện có, qua RabbitMQ (`fdasmart.events`) tới ai-service. **job-service chưa phát event `job.*`** (không có outbox/RabbitMQ publisher trong service; xem Hoãn). Không gọi service-to-service trực tiếp. |
+| K5 | **AI Matching với freelancer thật:** card freelancer đi user-service → outbox → RabbitMQ → ai-service, upsert/remove vào index BM25 (lưu file, ghi nguyên tử). Index production bắt đầu rỗng, chỉ chứa freelancer thật; pickle Upwork chỉ còn dùng cho benchmark offline. Gateway chỉ mở `POST /api/v1/matching/match` (RequireAuth), **không** mở `/matching/freelancer/register`. Index rỗng hoặc ai-service không chạy ⇒ API trả 200 với `matches: []` hoặc lỗi rõ ràng, **không fallback sang dữ liệu mẫu**. Route này và consumer `profile.match_card` **thay** `POST /jobs/:id/matches` và consumer `profile.updated`/`profile.created` ở phân tích §6 Phase 3. |
 | K6 | **Web** nối API qua `apps/web/lib/jobs.ts` (TanStack Query, theo mẫu `lib/assets.ts`). Không thêm package npm. Chuỗi song ngữ đi qua object `t`/`isVN` sẵn có. |
 
 ### Taxonomy (D7)
@@ -74,6 +74,8 @@ draft  → open        (publish; publish lần hai trên job đã open trả 200
 draft  → closed
 open   → closed      (client đóng, hoặc moderator đóng với lý do moderation)
 closed → (không đi tiếp; đóng lần hai trả job như cũ)
+
+soft delete: chủ job xoá được ở mọi trạng thái (`deleted_at`)
 ```
 
 Bản sau mới thêm `in_progress`, `completed` (tab "Đang làm / Hoàn thành" luôn trống ở bản này, xem U7). Sửa job `draft` kiểm theo `ValidateDraft`, job `open` kiểm theo `ValidatePublish`, job `closed` không sửa được (409 `INVALID_STATE`). Job `open` ai cũng xem được; `draft`/`closed` chỉ chủ job hoặc moderator.
@@ -111,18 +113,18 @@ Với thao tác chỉ chủ job được làm (sửa, publish, đóng, xem propo
 
 Rate limit mọi endpoint của job-service: đọc 120/phút, ghi 30/phút, upload 20/phút; khoá theo account, nếu không có thì theo IP từ `X-Forwarded-For` (do gateway đóng dấu).
 
-### An toàn file đính kèm và link (tóm tắt phân tích §9)
+### An toàn file đính kèm và link (tóm tắt quyết định, phân tích §9)
 
-Mọi file và link người dùng đưa vào đều là dữ liệu không tin cậy. Chi tiết và danh sách test nằm ở phân tích §9; ADR này chốt các điểm sau:
-- **Allowlist** theo cặp *(đuôi, magic byte)* phải khớp, không tin `Content-Type`: `.png .jpg .jpeg .webp .pdf .docx .zip`. `.docx` và `.zip` qua `InspectZip`; `.docx` bị từ chối nếu có `vbaProject.bin` hoặc `oleObject*.bin`; `.zip` bị từ chối nếu có entry mã hoá, archive lồng hoặc file thực thi/script; `.pdf` bị gắn cờ nếu chứa `/JavaScript`, `/JS`, `/Launch`, `/EmbeddedFile`, `/OpenAction`.
-- **Luồng upload:** presigned PUT vào staging → kiểm size + sha256 → magic → inspector → ClamAV → mã hoá AES-GCM → bucket chính. Quét chạy nền ngay khi upload; publish chỉ là cổng kiểm: còn file `pending` thì 409 `ATTACHMENTS_PENDING` kèm `details.pending_ids`. Chủ job xoá được file `pending` bị kẹt.
-- **Phục vụ file:** chỉ file `clean`, link ngắn hạn, `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, không render inline. Quét lại nếu lần quét cuối quá 168h.
+Mọi file và link người dùng đưa vào đều là dữ liệu không tin cậy. Đây chỉ là các quyết định; hằng số, danh sách chặn và luồng chi tiết nằm ở plan để không trôi lệch: allowlist và luật zip/docx/PDF ở **Task 2**, ClamAV/RTLO ở **Task 3**, kiểm link Figma và gắn cờ link ở **Task 5**, luồng upload/tải về ở **Task 7**.
+- **Allowlist đuôi** `.png .jpg .jpeg .webp .pdf .docx .zip`; cặp *(đuôi, magic byte)* phải khớp, không tin `Content-Type` (D9, D10). File vi phạm luật kiểm bị `rejected` (không chỉ gắn cờ) với một `reject_reason` trong taxonomy: sai loại ⇒ `type_mismatch`, zip nguy hiểm ⇒ `archive`, `.docx` có macro/ActiveX/OLE nhúng ⇒ `macro`, PDF có nội dung chủ động (script, launch, file nhúng) ⇒ `active_content`.
+- **Quét chạy nền ngay khi upload**; publish chỉ là cổng kiểm: còn file `pending` ⇒ 409 `ATTACHMENTS_PENDING` kèm `details.pending_ids`. Chủ job xoá được file `pending` bị kẹt.
+- **Chỉ file `clean`** được phục vụ cho người khác, bằng link ngắn hạn, tải về (không render inline), quét lại khi lần quét cuối quá 168h.
 - **Strike:** upload `infected`/`heuristic` ghi audit + cộng strike; đạt ngưỡng ⇒ 403 `POSTING_BLOCKED`.
 - **Không** upload file lên VirusTotal (lộ brief của client).
-- **Link Figma** (ô riêng, chặn cứng): `https`, không userinfo, không port, host khớp chính xác `figma.com`/`www.figma.com`, path đầu ∈ `{file, design, proto, board, slides}` + file key, URL ≤ 2048, lưu dạng chuẩn hoá. **Không fetch link phía server** (SSRF).
-- **Link khác trong mô tả/cover letter:** không chặn, gắn cờ kiểm duyệt (IP, punycode, userinfo, rút gọn link, file tải về, `t.me`, `zalo.me`, `wa.me`, số điện thoại). Cờ tính lại **mỗi lần sửa**, kể cả job đã `open`. Hiển thị với `rel="nofollow noopener noreferrer ugc"`.
-- **ClamAV (D11, F1):** bật `HeuristicAlerts`, `AlertEncrypted`, `AlertOLE2Macros`, `AlertExceedsMax`, `AlertBrokenExecutables`, `MaxRecursion 10` ở `clamd.conf` và ConfigMap `clamd-config`.
-- **RTLO (D11, F2):** `CleanFilename` bỏ ký tự nhóm `Cf` và từ chối đuôi kép kiểu `*.pdf.exe`.
+- **Link Figma** là ô riêng, kiểm theo luật chặt và **chặn cứng** nếu sai; server **không fetch** link (SSRF).
+- **Link khác** trong mô tả/cover letter: **không chặn, gắn cờ kiểm duyệt**; cờ tính lại **mỗi lần sửa**, kể cả job đã `open` (D12).
+- **ClamAV (D11, F1):** bật cờ fail-closed trong `clamd.conf` và ConfigMap `clamd-config` (file mã hoá, vượt giới hạn quét, macro OLE2, heuristic).
+- **RTLO (D11, F2):** `CleanFilename` bỏ ký tự định dạng nhóm `Cf` (bidi, U+202E) và từ chối đuôi kép kiểu `*.pdf.exe`.
 
 ### Mã lỗi
 
@@ -168,10 +170,11 @@ Mọi thay đổi hiển thị trong U1–U8 phải qua skill `frontend-design:f
 - **Thuê và escrow theo job:** chấp nhận proposal, sinh `job.proposal_accepted`, escrow theo `job_id`/`proposal_id`, nghiệm thu, đánh giá, tranh chấp theo job. Đụng tới M05/M06 đã đóng; cần ADR riêng và xin ý kiến pháp lý về thanh toán crypto cho dịch vụ tại Việt Nam trước khi làm.
 - **Milestone** (D4).
 - **AI giá thật cho job** (D5): chỉ khi có dữ liệu job thật hoặc bộ dữ liệu phù hợp, cùng kỷ luật gate đo lường như Module 2.
-- **UI kiểm duyệt:** bản này chỉ có API hàng chờ (`GET /moderation/jobs`, `close` với lý do `moderation`).
+- **UI kiểm duyệt:** bản này chỉ có API hàng chờ (`GET /moderation/jobs`, `POST /moderation/jobs/:id/close`).
 - **`pending_review` / tiền kiểm** (D12): thêm khi hậu kiểm không theo kịp.
 - **Đính kèm trong proposal** (portfolio): khi làm sẽ dùng đúng pipeline này, không viết riêng.
 - **Các loại tài sản số khác** (ảnh/âm thanh/video/3D/model ML, phân tích §10): bảng "file profile" `asset_type → {đuôi+magic, inspector, max size}` và taxonomy hai trục `asset_type`/`category`.
 - **Kiểm trùng/đạo nhái** cho job thiết kế/nhạc/3D (similarity hiện chỉ có `module3_code`).
 - **Tra Google Safe Browsing / VirusTotal hash** và xác minh quyền xem Figma qua Figma API: là dịch vụ ngoài, cần duyệt riêng.
-- **Thông báo** cho client khi có proposal mới (notification-service chưa consume `job.*`).
+- **Event `job.*`** (`job.published`, `job.closed`): chưa phát; thêm outbox khi có consumer đầu tiên.
+- **Thông báo** cho client khi có proposal mới (cần event `job.*` ở trên và consumer ở notification-service).
