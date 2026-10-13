@@ -6,7 +6,7 @@ Black-box scripts (Python stdlib only) against a real, **isolated** compose stac
 
 | Script | Covers | Last result |
 |---|---|---|
-| `e2e_p3.py` | upload pipeline: presigned multipart, hash/zip guards, ClamAV (EICAR), dup 409, preview, ciphertext originals | 34/34 |
+| `e2e_p3.py` | upload pipeline: presigned multipart, hash/zip guards, ClamAV (EICAR → `MALWARE:`, zip with the encryption bit set → `HEURISTIC: Heuristics.Encrypted.Zip`), dup 409, preview, ciphertext originals | 35/35 |
 | `e2e_p4.py` | non-custodial registration on Anvil: attestation, stolen/replayed attestation, revert, tx of another asset, relayer | 16/16 |
 | `e2e_p5.py` | marketplace: PATCH+ETag, list/unlist, keyset paging over 10k seeded assets, Meilisearch, p95 < 150 ms | 31/31 |
 | `e2e_p6.py` | ownership projection, entitlement + download tokens, tracking/analytics, moderation, new version, outbox across a RabbitMQ restart | 28/28 |

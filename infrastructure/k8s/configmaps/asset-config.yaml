@@ -38,3 +38,9 @@ data:
     StreamMaxLength 600M
     MaxScanSize 600M
     MaxFileSize 600M
+    HeuristicAlerts yes
+    AlertEncrypted yes
+    AlertOLE2Macros yes
+    AlertExceedsMax yes
+    AlertBrokenExecutables yes
+    MaxRecursion 10

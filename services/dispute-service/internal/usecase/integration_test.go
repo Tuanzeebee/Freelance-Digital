@@ -18,10 +18,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	filescan "github.com/Tuanzeebee/Freelance-Digital/packages/go-filescan"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/queue"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/repository"
-	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/scan"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/storage"
 )
 
@@ -106,15 +106,15 @@ func (b *fakeBlob) Remove(_ context.Context, bucket, key string) error {
 // fakeScanner flags anything containing "EICAR"; down simulates clamd outage.
 type fakeScanner struct{ down bool }
 
-func (s *fakeScanner) Scan(_ context.Context, r io.Reader) (scan.Result, error) {
+func (s *fakeScanner) Scan(_ context.Context, r io.Reader) (filescan.Result, error) {
 	if s.down {
-		return scan.Result{}, errors.New("dial tcp clamav:3310: connection refused")
+		return filescan.Result{}, errors.New("dial tcp clamav:3310: connection refused")
 	}
 	b, _ := io.ReadAll(r)
 	if bytes.Contains(b, []byte("EICAR")) {
-		return scan.Result{Infected: true, Signature: "Eicar-Test-Signature"}, nil
+		return filescan.Result{Infected: true, Signature: "Eicar-Test-Signature"}, nil
 	}
-	return scan.Result{}, nil
+	return filescan.Result{}, nil
 }
 
 // dispute is one opened order dispute and its parties.

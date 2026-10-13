@@ -157,6 +157,22 @@ func TestInspectZip_Preview_TreeReadmeLanguagesNoSource(t *testing.T) {
 	}
 }
 
+// A bidi override (U+202E) makes "src/a<RLO>gnp.go" render as "src/aog.png"
+// in the buyer's preview; the tree and README path must show what is stored.
+func TestInspectZip_BidiMemberName_Stripped(t *testing.T) {
+	data := makeZip(t, [][2]string{{"src/a\u202egnp.go", "package a"}, {"x\u202e/README.md", "# hi"}}, time.Time{})
+	info, err := InspectZip(data, testLimits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Preview.Tree[0].Path; got != "src/agnp.go" {
+		t.Fatalf("tree[0] = %q", got)
+	}
+	if r := info.Preview.Readme; r == nil || r.Path != "x/README.md" {
+		t.Fatalf("readme = %+v", r)
+	}
+}
+
 func TestReadmeText_TruncatesOnRuneBoundaryAndRejectsBinary(t *testing.T) {
 	long := strings.Repeat("é", MaxReadmeBytes) // 2 bytes per rune
 	text, ok := readmeText([]byte(long))

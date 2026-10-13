@@ -18,7 +18,7 @@ import (
 
 // ErrSizeLimit means the stream exceeded clamd's StreamMaxLength — a property
 // of the upload, not a transient failure.
-var ErrSizeLimit = errors.New("scan: stream exceeds clamd size limit")
+var ErrSizeLimit = errors.New("filescan: stream exceeds clamd size limit")
 
 // Result of a scan. Infected is false with an empty Signature when clean.
 type Result struct {
@@ -45,13 +45,13 @@ func (c *Clamd) Scan(ctx context.Context, r io.Reader) (Result, error) {
 	d := net.Dialer{Timeout: 10 * time.Second}
 	conn, err := d.DialContext(ctx, "tcp", c.Addr)
 	if err != nil {
-		return Result{}, fmt.Errorf("scan.Clamd: dial: %w", err)
+		return Result{}, fmt.Errorf("filescan.Clamd: dial: %w", err)
 	}
 	defer conn.Close()
 	_ = conn.SetDeadline(time.Now().Add(timeout))
 
 	if _, err := conn.Write([]byte("zINSTREAM\x00")); err != nil {
-		return Result{}, fmt.Errorf("scan.Clamd: %w", err)
+		return Result{}, fmt.Errorf("filescan.Clamd: %w", err)
 	}
 	buf := make([]byte, 64<<10)
 	var size [4]byte
@@ -70,7 +70,7 @@ func (c *Clamd) Scan(ctx context.Context, r io.Reader) (Result, error) {
 			break
 		}
 		if rerr != nil {
-			return Result{}, fmt.Errorf("scan.Clamd: read input: %w", rerr)
+			return Result{}, fmt.Errorf("filescan.Clamd: read input: %w", rerr)
 		}
 	}
 	if _, err := conn.Write([]byte{0, 0, 0, 0}); err != nil {
@@ -86,9 +86,9 @@ func (c *Clamd) readReply(conn net.Conn, writeErr error) (Result, error) {
 	line = strings.TrimRight(line, "\x00\n")
 	if line == "" {
 		if writeErr != nil {
-			return Result{}, fmt.Errorf("scan.Clamd: write: %w", writeErr)
+			return Result{}, fmt.Errorf("filescan.Clamd: write: %w", writeErr)
 		}
-		return Result{}, fmt.Errorf("scan.Clamd: empty reply: %w", err)
+		return Result{}, fmt.Errorf("filescan.Clamd: empty reply: %w", err)
 	}
 	return parseReply(line)
 }
@@ -103,6 +103,6 @@ func parseReply(line string) (Result, error) {
 	case strings.Contains(body, "size limit exceeded"):
 		return Result{}, ErrSizeLimit
 	default:
-		return Result{}, fmt.Errorf("scan.Clamd: unexpected reply %q", line)
+		return Result{}, fmt.Errorf("filescan.Clamd: unexpected reply %q", line)
 	}
 }
