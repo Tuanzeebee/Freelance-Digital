@@ -311,6 +311,34 @@ services:
       rabbitmq:
         condition: service_healthy
 
+  # ---------- Job posting (ADR-008): client briefs + scanned attachments ----------
+  job-service:
+    build:
+      # Repo-root context: imports packages/go-auth and packages/go-filescan via go.mod replace.
+      context: .
+      dockerfile: services/job-service/Dockerfile
+    ports: ["8088:8088"]
+    environment:
+      DATABASE_URL: postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable
+      REDIS_URL: redis://redis:6379/4
+      INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
+      APP_ENV: development
+      MINIO_ENDPOINT: minio:9000
+      # Browsers PUT attachments straight to MinIO: presigned URLs must name a host they reach.
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-localhost:9000}
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-prova}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-prova-dev-secret}
+      # Attachments are scanned before they are stored; without clamav (profile worker) uploads stay pending (503).
+      CLAMD_ADDR: clamav:3310
+      JOB_DATA_KEY: ${JOB_DATA_KEY:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      minio-init:
+        condition: service_completed_successfully
+
   minio-init:
     # Creates the private buckets once; staging objects expire after 1 day.
     image: pgsty/mc:RELEASE.2026-09-16T00-00-00Z
@@ -320,13 +348,16 @@ services:
     entrypoint: >
       /bin/sh -c "
       mc alias set local http://minio:9000 $${MINIO_ROOT_USER:-prova} $${MINIO_ROOT_PASSWORD:-prova-dev-secret} &&
-      mc mb --ignore-existing local/asset-staging local/asset-originals local/dispute-staging local/dispute-evidence &&
+      mc mb --ignore-existing local/asset-staging local/asset-originals local/dispute-staging local/dispute-evidence local/job-staging local/job-attachments &&
       mc anonymous set none local/asset-staging &&
       mc anonymous set none local/asset-originals &&
       mc anonymous set none local/dispute-staging &&
       mc anonymous set none local/dispute-evidence &&
+      mc anonymous set none local/job-staging &&
+      mc anonymous set none local/job-attachments &&
       mc ilm rule add --expire-days 1 local/asset-staging &&
-      mc ilm rule add --expire-days 1 local/dispute-staging || true
+      mc ilm rule add --expire-days 1 local/dispute-staging &&
+      mc ilm rule add --expire-days 1 local/job-staging || true
       "
 
   meilisearch:

@@ -1,0 +1,59 @@
+# job-service API (job posting, ADR-008): client job drafts/publish/close, attachments
+# (presigned MinIO, ClamAV, sealed), moderation queue. Stateless: safe to scale
+# (attachment state transitions are row-locked).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: job-service
+  namespace: freelance
+  labels:
+    app: job-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: job-service
+  template:
+    metadata:
+      labels:
+        app: job-service
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8088"
+        prometheus.io/path: "/metrics"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+      containers:
+        - name: job-service
+          image: ghcr.io/tuanzeebee/freelance-digital/job-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8088
+          envFrom:
+            - configMapRef:
+                name: app-config
+            - configMapRef:
+                name: job-config
+            - secretRef:
+                name: job-secrets
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8088
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8088
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"

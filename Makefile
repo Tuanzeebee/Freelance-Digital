@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 
 .PHONY: help up up-assets up-full down logs ps build clean clean-volumes web mobile contracts \
-	gateway user asset escrow blockchain ai notification \
+	gateway user asset escrow job blockchain ai notification \
 	lint test fmt health migrate-up migrate-down \
 	jenkins-up jenkins-down jenkins-logs \
 	deploy-staging deploy-production
@@ -61,6 +61,9 @@ escrow: ## Run escrow-service locally (orders, QR + wallet payments)
 
 dispute: ## Run dispute-service locally (Module 06, ADR-006)
 	cd services/dispute-service && go run ./
+
+job: ## Run job-service locally (job posting, ADR-008)
+	cd services/job-service && go run ./
 
 blockchain: ## Run blockchain-service locally
 	cd services/blockchain-service && go run ./
