@@ -242,6 +242,55 @@ func TestValidateDraft_UpperBoundsAndEnums_FieldError(t *testing.T) {
 	}
 }
 
+func TestValidate_ControlChars_FieldError(t *testing.T) {
+	cases := []struct {
+		name   string
+		mutate func(*JobInput)
+		field  string
+	}{
+		{"title NUL", func(j *JobInput) { j.Title = "Thiết kế logo\x00 mới" }, "title"},
+		{"description NUL", func(j *JobInput) { j.Description = strings.Repeat("a", 59) + "\x00" }, "description"},
+		{"description ESC", func(j *JobInput) { j.Description = strings.Repeat("a", 59) + "\x1b" }, "description"},
+		{"description DEL", func(j *JobInput) { j.Description = strings.Repeat("a", 59) + "\x7f" }, "description"},
+		{"target_audience BEL", func(j *JobInput) { j.TargetAudience = "freelancers\a" }, "target_audience"},
+		{"skill NUL", func(j *JobInput) { j.Skills = []string{"go", "ru\x00st"} }, "skills"},
+		{"deliverable NUL", func(j *JobInput) { j.Deliverables = []string{"logo\x00"} }, "deliverables"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			in := validJob()
+			c.mutate(&in)
+			if f := fieldsOf(t, ValidatePublish(in, testNow)); f[c.field] == "" {
+				t.Fatalf("publish: want error on %q, got %v", c.field, f)
+			}
+			if f := fieldsOf(t, ValidateDraft(in)); f[c.field] == "" {
+				t.Fatalf("draft: want error on %q, got %v", c.field, f)
+			}
+		})
+	}
+}
+
+func TestValidate_NewlinesAndTabs_OK(t *testing.T) {
+	in := validJob()
+	in.Description = "Dòng một\r\nDòng hai\n\tthụt lề " + strings.Repeat("a", 40)
+	in.Deliverables = []string{"cột A\tcột B"}
+	if err := ValidatePublish(in, testNow); err != nil {
+		t.Fatalf("publish rejected newline/tab: %v", err)
+	}
+	if err := ValidateDraft(in); err != nil {
+		t.Fatalf("draft rejected newline/tab: %v", err)
+	}
+}
+
+func TestValidateDraft_DeadlineYearZero_Rejected(t *testing.T) {
+	if f := fieldsOf(t, ValidateDraft(JobInput{Deadline: "0000-01-01"})); f["deadline"] == "" {
+		t.Fatalf("draft: want deadline error, got %v", f)
+	}
+	if f := fieldsOf(t, ValidatePublish(JobInput{Deadline: "0000-01-01"}, testNow)); f["deadline"] == "" {
+		t.Fatalf("publish: want deadline error, got %v", f)
+	}
+}
+
 func TestErrors_SentinelMatching(t *testing.T) {
 	id := uuid.New()
 	var err error = &PendingError{IDs: []uuid.UUID{id}}

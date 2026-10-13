@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 	_ "time/tzdata" // golang:alpine ships no zoneinfo; LoadLocation below needs the embedded copy
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -94,9 +95,19 @@ func (c *checker) fail(field, msg string) {
 	}
 }
 
+// hasControl reports control characters other than newline, carriage return
+// and tab. Postgres rejects NUL in text and the rest are never legitimate input.
+func hasControl(s string) bool {
+	return strings.ContainsFunc(s, func(r rune) bool {
+		return unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t'
+	})
+}
+
 func (c *checker) text(field, v string, lo, hi int) {
 	n := utf8.RuneCountInString(strings.TrimSpace(v))
 	switch {
+	case hasControl(v):
+		c.fail(field, "contains control characters")
 	case n > hi:
 		c.fail(field, fmt.Sprintf("at most %d characters", hi))
 	case c.publish && n < lo:
@@ -124,6 +135,8 @@ func (c *checker) list(field string, vs []string, loN, hiN, hiLen int) {
 	}
 	for _, v := range vs {
 		switch n := utf8.RuneCountInString(strings.TrimSpace(v)); {
+		case hasControl(v):
+			c.fail(field, "contains control characters")
 		case n > hiLen:
 			c.fail(field, fmt.Sprintf("each item at most %d characters", hiLen))
 		case c.publish && n == 0:
@@ -147,7 +160,7 @@ func (c *checker) deadline(v string, now time.Time) {
 		return
 	}
 	d, err := time.ParseInLocation(time.DateOnly, v, vnLoc)
-	if err != nil {
+	if err != nil || d.Year() < 1 { // Postgres DATE has no year 0
 		c.fail("deadline", "must be a date as YYYY-MM-DD")
 		return
 	}

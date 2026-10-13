@@ -49,10 +49,10 @@ var (
 	shorteners   = []string{"bit.ly", "tinyurl.com", "t.co", "goo.gl", "is.gd", "cutt.ly", "rb.gy"}
 	executables  = strings.Fields(".exe .dll .scr .com .bat .cmd .ps1 .vbs .vbe .js .jse .wsf .wsh .hta .jar .msi .apk .lnk .sh .app .dmg")
 
-	urlRe = regexp.MustCompile(`https?://[^\s<>"']+`)
+	urlRe = regexp.MustCompile(`(?i)https?://[^\s<>"']+`)
 	// Contact domains written without a scheme ("liên hệ t.me/abc") and skype: links.
 	contactRe = regexp.MustCompile(`(?i)(?:^|[^a-z0-9.-])(?:` + strings.ReplaceAll(strings.Join(contactHosts, "|"), ".", `\.`) + `)/|(?i:\bskype:)`)
-	phoneRe   = regexp.MustCompile(`(?:\+84|\b0)(?:\d[ .-]?){8,9}\d`)
+	phoneRe   = regexp.MustCompile(`(?:\+84[ .-]?|\b0)(?:\d[ .-]?){8,9}\d`)
 	// Browsers read "2130706433" and "0x7f.0.0.1" as IPv4; a real host never has an all-numeric label set.
 	numericHostRe = regexp.MustCompile(`^(?:0x[0-9a-f]+|\d+)(?:\.(?:0x[0-9a-f]+|\d+))*$`)
 )
@@ -90,7 +90,7 @@ func urlFlags(raw string, found map[string]bool) {
 	if err != nil {
 		return
 	}
-	host := strings.ToLower(u.Hostname())
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".") // "bit.ly." resolves like "bit.ly"
 	if net.ParseIP(host) != nil || numericHostRe.MatchString(host) {
 		found["ip_host"] = true
 	}
