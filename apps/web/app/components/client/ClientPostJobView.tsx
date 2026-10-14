@@ -41,6 +41,7 @@ import {
   addDays,
   demoPriceTiers,
   draftDescription,
+  LEVEL_OPTIONS,
   isAllowedAttachment,
   rejectReasonText,
   toJobInput,
@@ -74,12 +75,6 @@ const CATEGORY_OPTIONS: [JobCategory, string, string][] = [
   ['writing', 'Viết lách & Content Marketing', 'Content & Copywriting'],
   ['marketing', 'Growth Marketing & SEO', 'Growth & Community'],
   ['music', 'Âm nhạc & Âm thanh', 'Music & Audio'],
-];
-
-const LEVEL_OPTIONS: [JobLevel, string, string][] = [
-  ['beginner', 'Nhập môn (Junior: 1 - 2 năm)', 'Junior (1-2 yrs)'],
-  ['intermediate', 'Trung cấp (Mid-level: 2 - 4 năm)', 'Mid-Level (2-4 yrs)'],
-  ['expert', 'Chuyên gia cao cấp (Senior / Lead)', 'Senior / Expert'],
 ];
 
 /** Server field (snake_case, from VALIDATION_ERROR details) → the wizard step that edits it. */

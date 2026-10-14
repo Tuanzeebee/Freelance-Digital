@@ -6,7 +6,13 @@ import { ApiError } from '../../../lib/api';
 import type { Attachment, Job, JobView } from '../../../lib/jobs';
 import FreelancerApplyJobView from './FreelancerApplyJobView';
 
-const m = vi.hoisted(() => ({ submit: vi.fn(), download: vi.fn() }));
+const m = vi.hoisted(() => ({
+  submit: vi.fn(),
+  download: vi.fn(),
+  profile: { data: undefined as unknown, isLoading: false, error: null as unknown },
+}));
+
+vi.mock('../../../lib/profile', () => ({ useMyProfile: () => m.profile }));
 
 vi.mock('../../../lib/jobs', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../lib/jobs')>();
@@ -56,6 +62,11 @@ describe('FreelancerApplyJobView', () => {
   beforeEach(() => {
     m.submit.mockReset().mockResolvedValue({});
     m.download.mockReset().mockResolvedValue(undefined);
+    m.profile = {
+      data: { display_name: 'Minh Anh', headline: 'UI designer', rating_avg: '4.80', rating_count: 12, skills: [{ name: 'Figma' }, { name: 'Prototyping' }] },
+      isLoading: false,
+      error: null,
+    };
   });
   afterEach(cleanup);
 
@@ -70,6 +81,34 @@ describe('FreelancerApplyJobView', () => {
     expect(link.rel).toContain('noopener');
     expect(link.rel).toContain('nofollow');
     expect(link.rel).toContain('ugc');
+  });
+
+  it('shows the real profile (headline, rating, skills) and none of the mock stats or USDC balance', () => {
+    renderView();
+    expect(screen.getByText('Minh Anh')).toBeTruthy();
+    expect(screen.getByText('UI designer')).toBeTruthy();
+    expect(screen.getByText('Prototyping')).toBeTruthy();
+    expect(screen.getByText(/12 đánh giá/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/USDC|98%|47 dự án|Thời gian phản hồi/);
+  });
+
+  it('profile column has loading and empty-skills states', () => {
+    m.profile = { data: undefined, isLoading: true, error: null };
+    const { unmount } = render(<FreelancerApplyJobView lang="VN" theme="light" job={jobView()} onBack={vi.fn()} onSubmitSuccess={vi.fn()} />);
+    expect(screen.getByText('Đang tải hồ sơ...')).toBeTruthy();
+    unmount();
+    m.profile = { data: { display_name: 'Minh Anh', skills: [] }, isLoading: false, error: null };
+    render(<FreelancerApplyJobView lang="VN" theme="light" job={jobView()} onBack={vi.fn()} onSubmitSuccess={vi.fn()} />);
+    expect(screen.getByText('Hồ sơ chưa có kỹ năng nào.')).toBeTruthy();
+  });
+
+  it('previews the typed price in VND and counts the trimmed cover letter', () => {
+    renderView();
+    expect(screen.queryByText(/Bạn sẽ đề xuất/)).toBeNull();
+    fireEvent.change(screen.getByLabelText(/Giá bạn đề xuất/), { target: { value: '1500000.00' } });
+    expect(screen.getByText(/Bạn sẽ đề xuất/).textContent).toContain('150.000.000');
+    fireEvent.change(screen.getByLabelText(/Lời nhắn đến client/), { target: { value: '   abc   ' } });
+    expect(screen.getByText('3/1000')).toBeTruthy();
   });
 
   it('no longer asks the freelancer to attach a file', () => {

@@ -1,21 +1,19 @@
 "use client";
 
 import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import {
   Sparkles,
   ArrowRight,
   Clock,
-  CheckCircle2,
   Bookmark,
   Target,
   ChevronDown,
   Briefcase,
 } from 'lucide-react';
 
-import { api, errorMessage } from '../../../lib/api';
-import { formatBudget, formatDeadline, useOpenJobs, type JobView } from '../../../lib/jobs';
-import { CATEGORY } from '../client/ClientManageJobs';
+import { errorMessage } from '../../../lib/api';
+import { CATEGORY, LEVEL_OPTIONS, MAX_SEARCH_SKILLS, formatBudget, formatDeadline, useOpenJobs, type JobView } from '../../../lib/jobs';
+import { useMyProfile } from '../../../lib/profile';
 
 interface FreelancerRecommendationsProps {
   lang: 'VN' | 'EN';
@@ -35,11 +33,13 @@ export default function FreelancerRecommendations({
   const [savedJobs, setSavedJobs] = useState<string[]>([]);
 
   // My own skills come from the profile; open jobs sharing at least one of them are the recommendations.
-  const profile = useQuery({
-    queryKey: ['profiles', 'me'],
-    queryFn: () => api<{ skills?: { name?: string }[] }>('/profiles/me'),
-  });
-  const mySkills = (profile.data?.skills ?? []).map((s) => s.name?.trim() ?? '').filter(Boolean);
+  const profile = useMyProfile();
+  // job-service rejects more than MAX_SEARCH_SKILLS skills in one filter (and matches case-insensitively).
+  const seen = new Set<string>();
+  const mySkills = (profile.data?.skills ?? [])
+    .map((s) => s.name?.trim() ?? '')
+    .filter((n) => n && !seen.has(lower(n)) && seen.add(lower(n)))
+    .slice(0, MAX_SEARCH_SKILLS);
   const hasSkills = mySkills.length > 0;
 
   const jobsQuery = useOpenJobs({ skills: mySkills }, { enabled: hasSkills });
@@ -197,7 +197,6 @@ export default function FreelancerRecommendations({
                   </div>
                   {/* ponytail: no client-name projection yet */}
                   <span className="text-slate-800 dark:text-slate-200 font-extrabold">Client</span>
-                  <CheckCircle2 className="w-3 h-3 text-blue-500 fill-blue-500/10" />
                 </div>
 
                 {/* Divider */}
@@ -218,6 +217,14 @@ export default function FreelancerRecommendations({
                       <Clock className="w-3 h-3 text-slate-400" />
                       <span>{isVN ? `${job.duration_days} ngày` : `${job.duration_days} days`}</span>
                     </span>
+                    {job.level && (
+                      <>
+                        <span>•</span>
+                        <span className="text-[#0052FF] dark:text-blue-400 font-extrabold truncate min-w-0">
+                          {LEVEL_OPTIONS.find(([v]) => v === job.level)?.[isVN ? 1 : 2]}
+                        </span>
+                      </>
+                    )}
                   </div>
                 </div>
 

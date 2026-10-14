@@ -12,8 +12,7 @@ import {
 
 import { errorMessage } from '../../../lib/api';
 import { formatDate } from '../../../lib/format';
-import { formatBudget, formatDeadline, useJobMutations, type JobView } from '../../../lib/jobs';
-import { CATEGORY } from './ClientManageJobs';
+import { CATEGORY, formatBudget, formatDeadline, useJobMutations, type JobView } from '../../../lib/jobs';
 
 interface ClientCloseJobProps {
   lang: 'VN' | 'EN';

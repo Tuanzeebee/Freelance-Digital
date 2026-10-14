@@ -3,6 +3,7 @@
 // job-service (services/job-service). Shapes follow the server JSON exactly:
 // unset enums/numbers come back as ""/0, unset times as null, and `flags` is
 // only present for the job owner and moderators.
+import { Boxes, Code2, Megaphone, Music, Palette, PenLine, type LucideIcon } from 'lucide-react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, fetchRaw } from './api';
@@ -118,6 +119,22 @@ export interface WizardState {
   deadline: string;
 }
 
+export const CATEGORY: Record<JobCategory, { icon: LucideIcon; vn: string; en: string }> = {
+  design: { icon: Palette, vn: 'Thiết kế', en: 'Design' },
+  programming: { icon: Code2, vn: 'Lập trình', en: 'Programming' },
+  blockchain: { icon: Boxes, vn: 'Blockchain', en: 'Blockchain' },
+  writing: { icon: PenLine, vn: 'Viết lách', en: 'Writing' },
+  marketing: { icon: Megaphone, vn: 'Marketing', en: 'Marketing' },
+  music: { icon: Music, vn: 'Âm nhạc', en: 'Music' },
+};
+
+/** [value, vi label, en label], shared by the wizard and the freelancer cards. */
+export const LEVEL_OPTIONS: [JobLevel, string, string][] = [
+  ['beginner', 'Nhập môn (Junior: 1 - 2 năm)', 'Junior (1-2 yrs)'],
+  ['intermediate', 'Trung cấp (Mid-level: 2 - 4 năm)', 'Mid-Level (2-4 yrs)'],
+  ['expert', 'Chuyên gia cao cấp (Senior / Lead)', 'Senior / Expert'],
+];
+
 // ---- attachments -----------------------------------------------------------
 
 export const ATTACH_ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp,.docx,.zip';
@@ -178,7 +195,12 @@ export function normalizeFigmaUrl(raw: string): string | null {
 
 export const MIN_VND = 100_000;
 export const MAX_VND = 2_000_000_000;
-const MAX_DAYS = 365;
+export const MAX_DAYS = 365;
+/** job-service proposal cover letter length (characters, after trimming). */
+export const MIN_LETTER = 50;
+export const MAX_LETTER = 1000;
+/** job-service ListOpen rejects a skills filter with more items than this. */
+export const MAX_SEARCH_SKILLS = 15;
 
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/; // not \n \r \t
 const runes = (s: string) => [...s.trim()].length;

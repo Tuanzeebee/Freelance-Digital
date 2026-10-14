@@ -1,0 +1,21 @@
+'use client';
+// The signed-in user's own profile (user-service GET /profiles/me). One shared query key so every
+// screen that needs it hits the same cache entry.
+import { useQuery } from '@tanstack/react-query';
+
+import { api } from './api';
+
+export interface MyProfile {
+  display_name?: string;
+  headline?: string;
+  /** NUMERIC(3,2) as a string, e.g. "4.80". */
+  rating_avg?: string;
+  rating_count?: number;
+  skills?: { name?: string }[];
+}
+
+export const MY_PROFILE_KEY = ['profiles', 'me'] as const;
+
+export function useMyProfile() {
+  return useQuery({ queryKey: MY_PROFILE_KEY, queryFn: () => api<MyProfile>('/profiles/me') });
+}

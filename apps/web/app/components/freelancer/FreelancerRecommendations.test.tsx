@@ -72,6 +72,23 @@ describe('FreelancerRecommendations', () => {
     expect(screen.getByText(/1\/2 kỹ năng khớp/)).toBeTruthy();
   });
 
+  it('sends at most 15 distinct skills (job-service rejects more) for a 20-skill profile', async () => {
+    const names = Array.from({ length: 20 }, (_, i) => `Skill${i}`);
+    m.api.mockResolvedValue({ skills: [...names, 'skill0', ' SKILL1 '].map((name) => ({ name })) });
+    renderView();
+    await screen.findByRole('button', { name: 'Xem chi tiết' });
+    const sent = m.calls[m.calls.length - 1].f.skills ?? [];
+    expect(sent).toHaveLength(15);
+    expect(sent).toEqual(names.slice(0, 15));
+  });
+
+  it('shows the job level on the card', async () => {
+    m.api.mockResolvedValue({ skills: [{ name: 'Figma' }] });
+    renderView();
+    await screen.findByRole('button', { name: 'Xem chi tiết' });
+    expect(screen.getByText('Nhập môn (Junior: 1 - 2 năm)')).toBeTruthy();
+  });
+
   it('shows an empty state and does not query jobs when the profile has no skills', async () => {
     m.api.mockResolvedValue({ skills: [] });
     renderView();

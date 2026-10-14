@@ -4,8 +4,6 @@ import React, { useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   ArrowLeft,
-  ChevronDown,
-  ShieldCheck,
   Star,
   FileText,
   CheckCircle,
@@ -20,7 +18,11 @@ import {
 import { errorMessage } from '../../../lib/api';
 import { formatBytes, formatVND, parseVND } from '../../../lib/format';
 import {
+  CATEGORY,
+  MAX_DAYS,
+  MAX_LETTER,
   MAX_VND,
+  MIN_LETTER,
   MIN_VND,
   downloadAttachment,
   formatBudget,
@@ -29,7 +31,7 @@ import {
   type Attachment,
   type JobView,
 } from '../../../lib/jobs';
-import { CATEGORY } from '../client/ClientManageJobs';
+import { useMyProfile } from '../../../lib/profile';
 
 interface FreelancerApplyJobViewProps {
   lang: 'VN' | 'EN';
@@ -38,10 +40,6 @@ interface FreelancerApplyJobViewProps {
   onSubmitSuccess: () => void;
   theme: 'light' | 'dark';
 }
-
-const MIN_LETTER = 50;
-const MAX_LETTER = 1000;
-const MAX_DAYS = 365;
 
 export default function FreelancerApplyJobView({ lang, job: view, onBack, onSubmitSuccess }: FreelancerApplyJobViewProps) {
   const isVN = lang === 'VN';
@@ -72,6 +70,10 @@ export default function FreelancerApplyJobView({ lang, job: view, onBack, onSubm
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const { submitProposal } = useJobMutations();
+  const profile = useMyProfile();
+  const me = profile.data;
+  const mySkills = (me?.skills ?? []).map((s) => s.name?.trim() ?? '').filter(Boolean);
+  const priceValue = parseVND(proposedPrice);
 
   const triggerToast = (msg: string, tone: 'success' | 'error' = 'success') => {
     setToastMsg(msg);
@@ -98,8 +100,6 @@ export default function FreelancerApplyJobView({ lang, job: view, onBack, onSubm
       download: "Tải",
 
       aboutClient: "Về client",
-      projectsPosted: "Dự án đã đăng",
-      completionRate: "Tỷ lệ hoàn thành",
 
       yourProposal: "Đề xuất của bạn",
       priceLabel: "Giá bạn đề xuất (VND)",
@@ -113,13 +113,12 @@ export default function FreelancerApplyJobView({ lang, job: view, onBack, onSubm
       btnSubmit: "Gửi proposal",
 
       yourProfile: "Hồ sơ của bạn",
-      profileRole: "UI/UX Designer",
       ratingSub: "đánh giá",
-      completedPrj: "Đã hoàn thành",
-      projectsCount: "dự án",
-      profileRate: "Tỷ lệ hoàn thành",
-      responseTime: "Thời gian phản hồi",
       skillsTag: "Kỹ năng của bạn",
+      profileLoading: "Đang tải hồ sơ...",
+      profileError: "Không tải được hồ sơ của bạn.",
+      noSkills: "Hồ sơ chưa có kỹ năng nào.",
+      pricePreview: "Bạn sẽ đề xuất",
       btnFullProfile: "Xem hồ sơ đầy đủ",
 
       successTitle: "Đã gửi Proposal thành công!",
@@ -142,8 +141,6 @@ export default function FreelancerApplyJobView({ lang, job: view, onBack, onSubm
       download: "Download",
 
       aboutClient: "Client History",
-      projectsPosted: "Projects Posted",
-      completionRate: "Completion Rate",
 
       yourProposal: "Your Proposal",
       priceLabel: "Proposed Rate (VND)",
@@ -157,13 +154,12 @@ export default function FreelancerApplyJobView({ lang, job: view, onBack, onSubm
       btnSubmit: "Submit Proposal",
 
       yourProfile: "Your Profile Status",
-      profileRole: "UI/UX Designer",
       ratingSub: "reviews",
-      completedPrj: "Completed",
-      projectsCount: "projects",
-      profileRate: "Completion rate",
-      responseTime: "Response time",
       skillsTag: "Your Core Skills",
+      profileLoading: "Loading your profile...",
+      profileError: "Could not load your profile.",
+      noSkills: "Your profile has no skills yet.",
+      pricePreview: "You will offer",
       btnFullProfile: "View Full Profile",
 
       successTitle: "Proposal Submitted!",
@@ -264,14 +260,6 @@ export default function FreelancerApplyJobView({ lang, job: view, onBack, onSubm
           </div>
         </div>
 
-        {/* Balance Badge */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800 rounded-2xl shadow-sm">
-            <span className="w-5 h-5 rounded-full bg-blue-600/10 text-blue-600 flex items-center justify-center font-bold text-[10px]">F</span>
-            <span className="text-xs font-extrabold text-slate-900 dark:text-white">1,250 USDC</span>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-          </div>
-        </div>
       </div>
 
       {/* CORE LAYOUT GRID (3 columns: Project detail, Form input, Profile overview) */}
@@ -308,7 +296,6 @@ export default function FreelancerApplyJobView({ lang, job: view, onBack, onSubm
                 <span className="text-[10px] text-slate-400">{t.clientLabel}</span>
                 <span className="text-slate-800 dark:text-slate-200 font-extrabold flex items-center gap-1.5">
                   {clientName}
-                  <ShieldCheck className="w-4 h-4 text-emerald-500 fill-emerald-500/10" />
                 </span>
               </div>
 
@@ -394,25 +381,16 @@ export default function FreelancerApplyJobView({ lang, job: view, onBack, onSubm
             )}
           </div>
 
-          {/* Client summary Card */}
+          {/* Client summary Card: no client stats exist yet, so only the identity */}
           <div className="bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-3xl p-5 space-y-4 shadow-sm text-left">
             <h4 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
               {t.aboutClient}
             </h4>
-            <div className="space-y-3 text-xs font-bold text-slate-600 dark:text-slate-400">
-              <div className="flex items-center gap-1">
-                <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                <span className="font-extrabold text-slate-900 dark:text-white">4.9</span>
-                <span className="text-slate-400">/ 5.0</span>
+            <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900 dark:text-white">
+              <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center font-extrabold text-[10px] text-[#0052FF]">
+                C
               </div>
-              <div className="flex justify-between">
-                <span>{t.projectsPosted}:</span>
-                <span className="text-slate-900 dark:text-white font-extrabold">12</span>
-              </div>
-              <div className="flex justify-between">
-                <span>{t.completionRate}:</span>
-                <span className="text-slate-900 dark:text-white font-extrabold">98%</span>
-              </div>
+              <span>{clientName}</span>
             </div>
           </div>
         </div>
@@ -447,6 +425,11 @@ export default function FreelancerApplyJobView({ lang, job: view, onBack, onSubm
                   {lang === 'VN' ? `Ngân sách: ${budgetMinMax}` : `Budget range: ${budgetMinMax}`}
                 </span>
               </div>
+              {proposedPrice.trim() !== '' && (
+                <p className="text-[11px] font-bold text-slate-400">
+                  {t.pricePreview}: <span className="text-slate-800 dark:text-slate-200 font-extrabold">{formatVND(priceValue)}</span>
+                </p>
+              )}
             </div>
 
             {/* Duration */}
@@ -471,7 +454,7 @@ export default function FreelancerApplyJobView({ lang, job: view, onBack, onSubm
                 <label htmlFor="proposal-letter" className="text-xs font-extrabold text-slate-800 dark:text-slate-200 block">
                   {t.letterLabel}
                 </label>
-                <span className="text-[10px] font-bold text-slate-400">{coverLetter.length}/{MAX_LETTER}</span>
+                <span className="text-[10px] font-bold text-slate-400">{[...coverLetter.trim()].length}/{MAX_LETTER}</span>
               </div>
               <textarea
                 id="proposal-letter"
@@ -507,55 +490,54 @@ export default function FreelancerApplyJobView({ lang, job: view, onBack, onSubm
 
         {/* Column 3: Your profile overview (span 3) */}
         <div className="lg:col-span-3 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-3xl p-5 md:p-6 space-y-6 shadow-sm text-left">
-          <div className="flex items-center gap-3 border-b border-slate-100 dark:border-slate-800/60 pb-4">
-            {/* Procedural Avatar (no photo) */}
-            <div className="w-12 h-12 rounded-full bg-gradient-to-br from-teal-500 to-emerald-500 text-white font-extrabold text-base flex items-center justify-center border border-white/10 shrink-0">
-              MA
-            </div>
-            <div className="text-left">
-              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white font-heading leading-tight">
-                Nguyễn Minh Anh
-              </h3>
-              <p className="text-[11px] text-slate-400 font-bold mt-0.5">{t.profileRole}</p>
-              <div className="flex items-center gap-1 text-[11px] text-amber-500 mt-1">
-                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                <span className="font-extrabold text-slate-900 dark:text-white">4.9</span>
-                <span className="text-slate-400">({t.ratingSub})</span>
+          {profile.isLoading ? (
+            <p role="status" className="text-xs font-bold text-slate-400">{t.profileLoading}</p>
+          ) : profile.error ? (
+            <p role="alert" className="text-xs font-bold text-red-600 dark:text-red-400">{t.profileError}</p>
+          ) : (
+            <>
+              <div className="flex items-center gap-3 border-b border-slate-100 dark:border-slate-800/60 pb-4">
+                {/* Procedural Avatar (no photo) */}
+                <div className="w-12 h-12 rounded-full bg-gradient-to-br from-teal-500 to-emerald-500 text-white font-extrabold text-base flex items-center justify-center border border-white/10 shrink-0">
+                  {(me?.display_name?.trim() || '?').slice(0, 1).toUpperCase()}
+                </div>
+                <div className="text-left min-w-0">
+                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white font-heading leading-tight">
+                    {me?.display_name || '—'}
+                  </h3>
+                  {me?.headline && <p className="text-[11px] text-slate-400 font-bold mt-0.5">{me.headline}</p>}
+                  {!!me?.rating_count && (
+                    <div className="flex items-center gap-1 text-[11px] text-amber-500 mt-1">
+                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                      <span className="font-extrabold text-slate-900 dark:text-white">{me.rating_avg}</span>
+                      <span className="text-slate-400">({me.rating_count} {t.ratingSub})</span>
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          </div>
 
-          <div className="space-y-4 text-xs font-semibold text-slate-600 dark:text-slate-400">
-            <div className="flex justify-between items-center">
-              <span>{t.completedPrj}:</span>
-              <span className="text-slate-900 dark:text-white font-extrabold">47 {t.projectsCount}</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span>{t.profileRate}:</span>
-              <span className="text-slate-900 dark:text-white font-extrabold">98%</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span>{t.responseTime}:</span>
-              <span className="text-slate-900 dark:text-white font-extrabold">1 giờ</span>
-            </div>
-          </div>
-
-          {/* Your Skills tag list */}
-          <div className="space-y-2 pt-2">
-            <h4 className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">
-              {t.skillsTag}
-            </h4>
-            <div className="flex flex-wrap gap-1.5">
-              {["UI/UX Design", "Figma", "Landing Page", "Web Design", "Prototyping"].map((skill) => (
-                <span
-                  key={skill}
-                  className="px-2.5 py-1 bg-slate-50 dark:bg-slate-900/40 text-slate-600 dark:text-slate-400 text-[10px] font-extrabold rounded-lg border border-slate-100 dark:border-slate-800/40"
-                >
-                  {skill}
-                </span>
-              ))}
-            </div>
-          </div>
+              {/* Your Skills tag list */}
+              <div className="space-y-2 pt-2">
+                <h4 className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">
+                  {t.skillsTag}
+                </h4>
+                {mySkills.length === 0 ? (
+                  <p className="text-[11px] font-bold text-slate-400">{t.noSkills}</p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {mySkills.map((skill) => (
+                      <span
+                        key={skill}
+                        className="px-2.5 py-1 bg-slate-50 dark:bg-slate-900/40 text-slate-600 dark:text-slate-400 text-[10px] font-extrabold rounded-lg border border-slate-100 dark:border-slate-800/40"
+                      >
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
 
           <button className="w-full py-3 bg-slate-50 dark:bg-slate-800/40 hover:bg-slate-100 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-xs font-extrabold rounded-xl transition-all cursor-pointer">
             {t.btnFullProfile}

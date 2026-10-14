@@ -14,8 +14,7 @@ import {
 
 import { errorMessage } from '../../../lib/api';
 import { formatDate } from '../../../lib/format';
-import { formatBudget, useOpenJobs, type JobCategory, type JobView } from '../../../lib/jobs';
-import { CATEGORY } from '../client/ClientManageJobs';
+import { CATEGORY, formatBudget, useOpenJobs, type JobCategory, type JobView } from '../../../lib/jobs';
 
 interface FreelancerJobListViewProps {
   lang: 'VN' | 'EN';
@@ -25,6 +24,13 @@ interface FreelancerJobListViewProps {
 
 type JobTab = 'all' | JobCategory;
 
+// VND ranges of the budget filter; a job matches when [min, max] overlaps the range.
+const BUDGET_RANGES: Record<string, [number, number]> = {
+  low: [0, 5_000_000],
+  mid: [5_000_000, 20_000_000],
+  high: [20_000_000, Infinity],
+};
+
 export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJobListViewProps) {
   const isVN = lang === 'VN';
 
@@ -33,6 +39,7 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
   const [activeTab, setActiveTab] = useState<JobTab>('all');
   const [bookmarkedJobs, setBookmarkedJobs] = useState<string[]>([]);
   const [selectedBudget, setSelectedBudget] = useState('');
+  const [selectedSkill, setSelectedSkill] = useState('');
 
   // Search hits the server, so wait for a pause in typing.
   const [q, setQ] = useState('');
@@ -44,8 +51,13 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
   const { data, isLoading, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useOpenJobs({
     category: activeTab === 'all' ? undefined : activeTab,
     q: q || undefined,
+    skills: selectedSkill ? [selectedSkill] : undefined,
   });
-  const jobs = data?.pages.flatMap((p) => p.items) ?? [];
+  // ponytail: the budget filter only applies to the pages loaded so far; move it server-side (budget_min/max params) if lists get long
+  const range = BUDGET_RANGES[selectedBudget];
+  const jobs = (data?.pages.flatMap((p) => p.items) ?? []).filter(
+    (v) => !range || (v.job.budget_min_vnd <= range[1] && v.job.budget_max_vnd >= range[0]),
+  );
 
   const t = {
     VN: {
@@ -75,7 +87,7 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
       timeLabel: "Thời gian",
       postedLabel: "Đăng tải",
       applyNow: "Ứng tuyển ngay",
-      bookmarked: "Đã lưu vào danh sách yêu thích!"
+      bookmark: "Lưu job",
     },
     EN: {
       title: "Job Board",
@@ -104,7 +116,7 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
       timeLabel: "Duration",
       postedLabel: "Posted",
       applyNow: "Apply Now",
-      bookmarked: "Added to favorites!"
+      bookmark: "Save job",
     }
   }[lang];
 
@@ -128,15 +140,6 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
           <p className="text-xs md:text-sm text-slate-500 dark:text-slate-400 font-semibold mt-1">
             {t.desc}
           </p>
-        </div>
-
-        {/* Balance Badge */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800 rounded-2xl shadow-sm">
-            <span className="w-5 h-5 rounded-full bg-blue-600/10 text-blue-600 flex items-center justify-center font-bold text-[10px]">F</span>
-            <span className="text-xs font-extrabold text-slate-900 dark:text-white">1,250 USDC</span>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-          </div>
         </div>
       </div>
 
@@ -173,11 +176,15 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
 
           {/* Skills dropdown */}
           <div className="md:col-span-2 relative">
-            <select className="w-full appearance-none pl-3.5 pr-8 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs font-extrabold text-slate-700 dark:text-slate-300 outline-none">
+            <select
+              value={selectedSkill}
+              onChange={(e) => setSelectedSkill(e.target.value)}
+              className="w-full appearance-none pl-3.5 pr-8 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs font-extrabold text-slate-700 dark:text-slate-300 outline-none"
+            >
               <option value="">{t.skillsSelect}</option>
-              <option value="figma">Figma</option>
-              <option value="solidity">Solidity</option>
-              <option value="branding">Branding</option>
+              <option value="Figma">Figma</option>
+              <option value="Solidity">Solidity</option>
+              <option value="Branding">Branding</option>
             </select>
             <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
@@ -190,9 +197,9 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
               className="w-full appearance-none pl-3.5 pr-8 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs font-extrabold text-slate-700 dark:text-slate-300 outline-none"
             >
               <option value="">{t.budgetSelect}</option>
-              <option value="low">300 - 500 USDC</option>
-              <option value="mid">500 - 1000 USDC</option>
-              <option value="high">&gt; 1000 USDC</option>
+              <option value="low">{isVN ? "Dưới 5 triệu" : "Under 5M VND"}</option>
+              <option value="mid">{isVN ? "5 – 20 triệu" : "5 – 20M VND"}</option>
+              <option value="high">{isVN ? "Trên 20 triệu" : "Over 20M VND"}</option>
             </select>
             <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
@@ -333,7 +340,7 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
                   <div className="flex items-center gap-2">
                     <button
                       onClick={(e) => toggleBookmark(job.id, e)}
-                      aria-label={t.bookmarked}
+                      aria-label={t.bookmark}
                       aria-pressed={isBookmarked}
                       className={`p-2.5 rounded-xl border transition-all ${
                         isBookmarked

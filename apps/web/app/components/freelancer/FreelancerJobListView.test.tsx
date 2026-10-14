@@ -76,6 +76,35 @@ describe('FreelancerJobListView', () => {
     expect(last().category).toBeUndefined();
   });
 
+  it('has no USDC anywhere and filters loaded jobs by VND budget overlap', () => {
+    const mk = (id: string, min: number, max: number): JobView => ({ ...view, job: { ...view.job, id, title: `Job ${id}`, budget_min_vnd: min, budget_max_vnd: max } });
+    m.items = [mk('small', 1_000_000, 3_000_000), mk('mid', 10_000_000, 12_000_000), mk('big', 30_000_000, 50_000_000), mk('wide', 2_000_000, 40_000_000)];
+    render(<FreelancerJobListView lang="VN" theme="light" onSelectJob={vi.fn()} />);
+    expect(document.body.textContent).not.toMatch(/USDC/);
+    const titles = () => screen.queryAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+    expect(titles()).toEqual(['Job small', 'Job mid', 'Job big', 'Job wide']);
+    const budget = screen.getByRole('option', { name: 'Dưới 5 triệu' }).closest('select') as HTMLSelectElement;
+    fireEvent.change(budget, { target: { value: 'low' } });
+    expect(titles()).toEqual(['Job small', 'Job wide']);
+    fireEvent.change(budget, { target: { value: 'mid' } });
+    expect(titles()).toEqual(['Job mid', 'Job wide']);
+    fireEvent.change(budget, { target: { value: 'high' } });
+    expect(titles()).toEqual(['Job big', 'Job wide']);
+  });
+
+  it('sends the chosen skill to the server', () => {
+    render(<FreelancerJobListView lang="VN" theme="light" onSelectJob={vi.fn()} />);
+    expect(last().skills).toBeUndefined();
+    const skill = screen.getByRole('option', { name: 'Figma' }).closest('select') as HTMLSelectElement;
+    fireEvent.change(skill, { target: { value: 'Figma' } });
+    expect(last().skills).toEqual(['Figma']);
+  });
+
+  it('labels the bookmark button "Lưu job"', () => {
+    render(<FreelancerJobListView lang="VN" theme="light" onSelectJob={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Lưu job' })).toBeTruthy();
+  });
+
   it('shows the empty state, the error with retry, and load-more', () => {
     m.items = [];
     const { rerender } = render(<FreelancerJobListView lang="VN" theme="light" onSelectJob={vi.fn()} />);

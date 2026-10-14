@@ -9,18 +9,11 @@ import {
   Trash2,
   Brain,
   SlidersHorizontal,
-  Palette,
-  Code2,
-  Boxes,
-  PenLine,
-  Megaphone,
-  Music,
-  type LucideIcon,
 } from 'lucide-react';
 
 import { errorMessage } from '../../../lib/api';
 import { formatDate } from '../../../lib/format';
-import { formatBudget, formatDeadline, useMyJobs, type JobCategory, type JobView } from '../../../lib/jobs';
+import { CATEGORY, formatBudget, formatDeadline, useMyJobs, type JobView } from '../../../lib/jobs';
 import JobApplicantsPanel from './JobApplicantsPanel';
 
 type TabId = 'all' | 'draft' | 'recruiting' | 'in_progress' | 'completed' | 'closed';
@@ -34,15 +27,6 @@ interface ClientManageJobsProps {
   onNavigateToCloseJob: (job: JobView) => void;
   onNavigateToAISuggest: (jobTitle: string) => void;
 }
-
-export const CATEGORY: Record<JobCategory, { icon: LucideIcon; vn: string; en: string }> = {
-  design: { icon: Palette, vn: 'Thiết kế', en: 'Design' },
-  programming: { icon: Code2, vn: 'Lập trình', en: 'Programming' },
-  blockchain: { icon: Boxes, vn: 'Blockchain', en: 'Blockchain' },
-  writing: { icon: PenLine, vn: 'Viết lách', en: 'Writing' },
-  marketing: { icon: Megaphone, vn: 'Marketing', en: 'Marketing' },
-  music: { icon: Music, vn: 'Âm nhạc', en: 'Music' },
-};
 
 const cardStatus = (v: JobView): CardStatus => (v.job.status === 'open' ? 'recruiting' : v.job.status);
 
