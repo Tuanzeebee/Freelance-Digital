@@ -1,6 +1,6 @@
 # Module Job Posting — job-service: Handover
 
-> **Trạng thái:** ĐANG LÀM — Part A (go-filescan, vá ClamAV/RTLO) và Part B (job-service Task 4–9) xong, proposal tối thiểu (Task 10) xong, E2E 34/34, đang chờ **CHECKPOINT B**. Chưa làm: AI Matching (Task 11–13), nối UI (Task 14–18), khép module (Task 19). Sửa dòng này mỗi khi xong một phần.
+> **Trạng thái:** XONG phần code và kiểm chứng (Task 0–19, ngày 15/10/2026): go-filescan + vá ClamAV/RTLO, job-service (job, file đính kèm, kiểm duyệt, proposal tối thiểu D13), AI Matching (match card -> ai-service -> `POST /matching/match`), nối UI (wizard, quản lý job, bảng job freelancer, gợi ý/matching). Chờ **CHECKPOINT CUỐI** của người dùng: dòng "Module đã hoàn tất" trong `CLAUDE.md` CHƯA thêm (cần người dùng duyệt), chưa merge. Sửa dòng này mỗi khi xong một phần.
 > **Đọc file này trước** khi sửa bất cứ gì liên quan tới job, file đính kèm của job, link Figma/link bị gắn cờ, khoá đăng job (`POSTING_BLOCKED`) hay hàng chờ kiểm duyệt job, dù người sửa là người hay AI.
 > Tài liệu liên quan:
 > - Quyết định: [ADR-008](../../docs/decisions/008-job-posting.md). Phần nào xung đột thì ADR thắng.
@@ -40,7 +40,14 @@
 | Task 6 | Repository + `JobUsecase`: nháp/sửa/publish/đóng/xoá/đọc/liệt kê, khoá đăng job, hạn mức, phân trang keyset | integration (`job_integration_test.go`) |
 | Task 7 | `AttachmentUsecase`: presigned PUT, Complete (hash → Inspect → clamd → seal), Remove, Content + quét lại sau 168h | integration (`attachment_integration_test.go`) |
 | Task 8 | Handler, rate limit (đọc 120 / ghi 30 / upload 20 mỗi phút), route gateway | `handler_test.go`, `proxy_test.go` |
-| Task 9 | `e2e_job.py` + `compose.e2e.yml` + README + file này | **E2E 21/21**, chạy hai lần liên tiếp |
+| Task 9 | `e2e_job.py` + `compose.e2e.yml` + README + file này | E2E job/file 21 assert, chạy hai lần liên tiếp |
+| Task 10 | Proposal tối thiểu (D13): nộp, rút, liệt kê, `applicants_count` | `proposal_*_test.go`; `e2e_job.py` đủ **34/34** |
+| Task 11 | user-service phát `profile.match_card` (card không hoạt động chỉ mang định danh), kịch bản `scripts/backfill_match_cards.sql` | `match_card_test.go` |
+| Task 12 | ai-service: consumer `ai-service.match-cards`, `FreelancerBM25Index.upsert/remove`, chỉ mục sống `bm25_platform.pkl`, snapshot-swap | `app/matching/tests` 53 test |
+| Task 13 | Gateway `POST /matching/match` (RequireAuth, đúng một route tới ai-service) | `proxy_test.go` |
+| Task 14 | Client web `lib/jobs.ts` (kiểu, validate, hook React Query), `lib/api.ts` | `jobs.test.ts`, `api.test.ts` |
+| Task 15–18 | Web: wizard đăng job, quản lý/đóng job + panel ứng viên, bảng job + gợi ý + ứng tuyển của freelancer, AI Suggest + AI Matching (U1–U8) | vitest 137 test |
+| Task 19 | Chạy đủ bộ kiểm tra, đo p95 matching, tài liệu, graphify | mục 5a |
 
 ### Spec tests / Review Focus đã có test chặn
 
@@ -50,11 +57,11 @@
 | 2 | Sửa job đã `open` để chèn `t.me`/Zalo | `TestJob_UpdateOpenAddsContact_Flagged` |
 | 3 | Bấm Publish hai lần / thử lại sau lỗi mạng | `TestJob_PublishTwice_Idempotent`; E2E 9 |
 | 4 | Deadline sát nửa đêm (tính theo giờ Việt Nam) | `TestValidatePublish_DeadlineTodayVN_Rejected` |
-| 5 | Index matching trống / ai-service chết | thuộc Task 12–13, **chưa làm** |
+| 5 | Index matching trống / ai-service chết | `test_match_empty_index_returns_empty_list` (200 + `matches: []`); FE: `ClientAIMatchingView.test.tsx` (trạng thái rỗng và lỗi) |
 
 ### E2E (`e2e_job.py`, qua gateway, tài khoản thật)
 
-21 assert: 14 bước của brief (1–14, các bước 6/10/12 tách a/b/c/d) cộng một dòng setup. Phủ: nháp 201; PNG sạch qua presigned PUT → `clean` (`image/png`); EICAR trong zip → `rejected/infected` do ClamAV thật (`Eicar-Test-Signature`); zip chứa `setup.exe` → `rejected/archive`; `brief.rar` → 400 `fields.filename`; file khai nhưng chưa PUT → publish 409 `ATTACHMENTS_PENDING` kèm `pending_ids` → xoá 204; `figma.com.evil.io` → 400 `fields.figma_url`; Figma hợp lệ (chuẩn hoá, bỏ `utm_source`) + publish 200; publish lần hai 200 cùng `published_at`; khách thấy đúng 1 file, tải về đúng byte, `nosniff` + `attachment`; chủ job thấy 3 file, freelancer chỉ thấy 1; file EICAR 404 cho khách và chủ; freelancer `POST /jobs` 403; job `t.me/x` có cờ `off_platform_contact`, moderator thấy trong `/moderation/jobs` (client thường 403, khách không thấy key `flags`), moderator đóng ⇒ biến mất khỏi `/jobs`; tài khoản riêng upload hai EICAR ⇒ `POST /jobs` 403 `POSTING_BLOCKED`; MinIO `job-attachments` không chứa header PNG hay byte riêng của file.
+34 assert, gồm 21 assert job/file (14 bước của brief (1–14, các bước 6/10/12 tách a/b/c/d) cộng một dòng setup) và 13 assert proposal (cuối đoạn). Phủ job/file: nháp 201; PNG sạch qua presigned PUT → `clean` (`image/png`); EICAR trong zip → `rejected/infected` do ClamAV thật (`Eicar-Test-Signature`); zip chứa `setup.exe` → `rejected/archive`; `brief.rar` → 400 `fields.filename`; file khai nhưng chưa PUT → publish 409 `ATTACHMENTS_PENDING` kèm `pending_ids` → xoá 204; `figma.com.evil.io` → 400 `fields.figma_url`; Figma hợp lệ (chuẩn hoá, bỏ `utm_source`) + publish 200; publish lần hai 200 cùng `published_at`; khách thấy đúng 1 file, tải về đúng byte, `nosniff` + `attachment`; chủ job thấy 3 file, freelancer chỉ thấy 1; file EICAR 404 cho khách và chủ; freelancer `POST /jobs` 403; job `t.me/x` có cờ `off_platform_contact`, moderator thấy trong `/moderation/jobs` (client thường 403, khách không thấy key `flags`), moderator đóng ⇒ biến mất khỏi `/jobs`; tài khoản riêng upload hai EICAR ⇒ `POST /jobs` 403 `POSTING_BLOCKED`; MinIO `job-attachments` không chứa header PNG hay byte riêng của file. Proposal: freelancer nộp 201 (không lộ cờ kiểm duyệt), nộp lần hai 409 `ALREADY_APPLIED`, client và khách thấy `applicants_count` 1, chỉ chủ job liệt kê được proposal, rút rồi nộp lại được, chủ job `BOTH` tự ứng tuyển 403 `OWN_JOB`, job đã đóng 409, đóng job không đụng proposal (freelancer vẫn rút được).
 
 **Không nằm trong E2E (đã có test integration/unit, không có trên stack thật):** quét lại sau 168h, cửa sổ 24h, giới hạn 10 file, hết slot tải, rate limit 429, hạn mức 10 job/ngày, giới hạn trường, `clamd` chết (đã thử tay, xem nguyên tắc 1).
 
@@ -85,6 +92,14 @@
 | Allowlist đuôi/magic, luật zip/docx/PDF, `CleanFilename`, client clamd | `packages/go-filescan/{inspect,name,clamd}.go` |
 | Cờ fail-closed của clamd (đổi xong phải `--force-recreate clamav`) | `infrastructure/docker/clamav/clamd.conf` + ConfigMap `clamd-config` |
 | Route gateway (`GET /jobs`, `/jobs/:id`, `/jobs/:id/attachments/:aid/content` optional; còn lại RequireAuth; đã forward sẵn `/me/proposals*`) | `services/api-gateway/internal/proxy/proxy.go` |
+| Lọc `skills` không phân biệt hoa thường (`lower(s) = ANY(...)`) | `internal/repository/store.go` `OpenJobs` |
+| Match card (phát từ profile, card không hoạt động chỉ có định danh) | `services/user-service/internal/usecase/match_card.go`, `scripts/backfill_match_cards.sql` |
+| Consumer match card, upsert/remove BM25, `POST /match`, đường truy hồi `bm25` / `bm25_translated` / `sbert_fallback` | `services/ai-service/app/matching/{consumer,router}.py`, `services/bm25_index.py` |
+| Route `POST /matching/match` | `services/api-gateway/internal/proxy/proxy.go` |
+| Web: kiểu + hook + validate + `demoPriceTiers` | `apps/web/lib/jobs.ts`, `apps/web/lib/api.ts` |
+| Web: wizard / quản lý + panel ứng viên / đóng job | `apps/web/app/components/client/{ClientPostJobView,ClientManageJobs,JobApplicantsPanel,ClientCloseJob}.tsx` |
+| Web: bảng job, gợi ý, ứng tuyển | `apps/web/app/components/freelancer/{FreelancerJobListView,FreelancerRecommendations,FreelancerApplyJobView}.tsx` |
+| Web: AI Suggest + AI Matching | `apps/web/app/components/client/{ClientAISuggest,ClientAIMatchingView}.tsx` |
 | Hạ tầng | `docker-compose.yml` (job-service, `minio-init`), `.dockerignore` (`!services/job-service/`), `Makefile` (`job`), `.github/workflows/ci.yml`, `infrastructure/k8s/{deployments,services,configmaps,secrets}/job-*` |
 | E2E | `services/asset-service/test/e2e/e2e_job.py`, `compose.e2e.yml`, `README.md` |
 
@@ -95,14 +110,25 @@
 - Client (`CLIENT`/`BOTH`): `POST /jobs` (201), `PUT /jobs/:id`, `POST /jobs/:id/publish`, `POST /jobs/:id/close {reason}`, `DELETE /jobs/:id` (204), `GET /me/jobs?status=&cursor=`, `POST /jobs/:id/attachments {filename,size,sha256}` (201 + `upload_url`), `POST /jobs/:id/attachments/:aid/complete`, `DELETE /jobs/:id/attachments/:aid` (204; xoá được ở mọi trạng thái, kể cả `pending`).
 - Freelancer (`FREELANCER`/`BOTH`): `POST /jobs/:id/proposals {price_vnd,days,cover_letter}` (201), `GET /me/proposals` (mới nhất trước, kèm `job_title`/`job_status`, mọi trạng thái), `POST /me/proposals/:pid/withdraw` (200, gọi lại vẫn 200).
 - Chủ job: `GET /jobs/:id/proposals` (chỉ proposal `submitted`, mới nhất trước, tối đa 200, chưa phân trang). Người khác (kể cả moderator) và job không tồn tại đều trả `NOT_FOUND`.
-- Luật proposal: giá 100.000–2.000.000.000 VND, 1–365 ngày, cover letter 50–1000 ký tự (đếm rune sau TrimSpace, cấm control char trừ `
-	`, UTF-8 hợp lệ). Job phải `open` (không thì `INVALID_STATE`); chủ job ứng tuyển ⇒ `OWN_JOB` 403 (kiểm trước trạng thái); đã có proposal `submitted` ⇒ `ALREADY_APPLIED` 409, bắt từ vi phạm unique index `uq_proposals_active` (không pre-check nên 2 request song song chỉ 1 thắng); rút rồi nộp lại được (tạo hàng mới). Đóng job không đổi proposal, vẫn rút được. `flags = LinkFlags(cover_letter)` nhưng **không trả về** trong response trừ moderator (`toProposal`). `applicants_count` = số proposal `submitted`, điền ở `Get`/`ListMine`/`ListOpen` bằng một query gộp mỗi trang.
+- Luật proposal: giá 100.000–2.000.000.000 VND, 1–365 ngày, cover letter 50–1000 ký tự (đếm rune sau TrimSpace, cấm control char trừ `\n`, `\r`, `\t`, UTF-8 hợp lệ). Job phải `open` (không thì `INVALID_STATE`); chủ job ứng tuyển ⇒ `OWN_JOB` 403 (kiểm trước trạng thái); đã có proposal `submitted` ⇒ `ALREADY_APPLIED` 409, bắt từ vi phạm unique index `uq_proposals_active` (không pre-check nên 2 request song song chỉ 1 thắng); rút rồi nộp lại được (tạo hàng mới). Đóng job không đổi proposal, vẫn rút được. `flags = LinkFlags(cover_letter)` nhưng **không trả về** trong response trừ moderator (`toProposal`). `applicants_count` = số proposal `submitted`, điền ở `Get`/`ListMine`/`ListOpen` bằng một query gộp mỗi trang.
 - Moderator (`MODERATOR`/`ADMIN`/`SUPER_ADMIN`): `GET /moderation/jobs`, `POST /moderation/jobs/:id/close {reason}`.
 - Lỗi: `VALIDATION_ERROR` 400 (`details.fields`), `FORBIDDEN`/`POSTING_BLOCKED`/`OWN_JOB` 403, `NOT_FOUND` 404, `INVALID_STATE`/`ATTACHMENTS_PENDING` (`details.pending_ids`)/`ATTACHMENT_LIMIT`/`ALREADY_APPLIED` 409, `RATE_LIMITED` 429, `SCAN_UNAVAILABLE` 503.
 
 **Event:** job-service **chưa phát và chưa nhận event nào** (không có RabbitMQ, không có outbox). `job.*` hoãn tới khi có consumer đầu tiên (ADR-008 "Hoãn").
 
 **Env** (mặc định là giá trị `[GIẢ ĐỊNH]` của ADR-008): `PORT` 8088, `DATABASE_URL`, `REDIS_URL` (db 4), `APP_ENV`, `INTERNAL_HMAC_SECRET` (phải trùng gateway; production từ chối giá trị dev), `MINIO_ENDPOINT`, `MINIO_PUBLIC_ENDPOINT` (host mà **trình duyệt** với tới; chữ ký presign gắn với host này), `MINIO_ACCESS_KEY`/`MINIO_SECRET_KEY`, `JOB_STAGING_BUCKET` ≠ `JOB_ATTACH_BUCKET`, `CLAMD_ADDR`, `ATTACH_MAX_BYTES` 52428800, `ATTACH_MAX_FILES` 10, `ATTACH_UPLOAD_TTL` 15m, `RESCAN_AFTER` 168h, `STRIKE_LIMIT` 2, `STRIKE_WINDOW` 720h, `JOBS_PER_DAY` 10, `JOB_DATA_KEY` (bắt buộc ở production).
+
+## 4a. Proposal (D13), AI Matching, bộ lọc skills, web
+
+**Proposal (D13).** Tối thiểu: nộp, rút, liệt kê; chưa có chấp nhận/từ chối/thuê/escrow (ADR-008 hoãn). Luật chi tiết ở mục 4 (giá/ngày/cover letter, `OWN_JOB`, `ALREADY_APPLIED` do unique index `uq_proposals_active`, rút rồi nộp lại tạo hàng mới). Web: nút ứng tuyển trong `FreelancerApplyJobView`, "Đơn của tôi" qua `GET /me/proposals`, panel ứng viên của chủ job (`JobApplicantsPanel`) qua `GET /jobs/:id/proposals`.
+
+**Matching.** Luồng: user-service phát `profile.match_card` (RabbitMQ `fdasmart.events`) mỗi khi profile/skills đổi hoặc avatar upload -> ai-service consumer `ai-service.match-cards` -> `apply_match_card` upsert (hoặc remove nếu `active=false`) vào chỉ mục BM25 sống `BM25_INDEX_PATH=/data/matching/bm25_platform.pkl` (volume `matching-data`, bắt đầu rỗng, sống qua restart) -> client gọi `POST /api/v1/matching/match {title, description, required_skills, top_k}` **qua gateway** (bắt buộc đăng nhập; đây là route duy nhất của ai-service lộ ra ngoài, `/matching/freelancer/register` và `/matching/health` bị chặn vì ai-service không có auth). Tiếng Anh: BM25 -> rerank (`retrieval_method=bm25`). Tiếng Việt: dịch `Helsinki-NLP/opus-mt-vi-en` -> BM25 (`bm25_translated`); dịch lỗi thì SBERT đa ngữ (`sbert_fallback`). Chỉ mục rỗng hoặc ai-service chết: API trả 200 `matches: []` hoặc lỗi gateway, FE hiện trạng thái rỗng/lỗi (Review Focus 5). Response của gateway cho route này là **JSON thô của ai-service**, không bọc envelope `{success,data}`.
+
+**Backfill.** Index chỉ nhận card mới, nên stack có sẵn profile cần chạy lại: `make matching-backfill` (chạy vào stack dev `freelance-digital`) hoặc, trên stack khác, `docker exec -i <postgres-container> psql -U freelance -d freelance < services/user-service/scripts/backfill_match_cards.sql`. Kịch bản chèn một card cho **mọi** profile (card không hoạt động chỉ mang định danh nên profile private/bị khoá không vào chỉ mục); chạy lại an toàn vì consumer upsert theo `account_id`. Mỗi card = rebuild BM25 + lưu pickle toàn bộ (trần `ponytail:`, mục 7): backfill N profile tốn O(N^2).
+
+**Bộ lọc skills (ruling 31).** `GET /jobs?skills=a,b` so khớp **không phân biệt hoa thường** (`lower(s) = ANY(lower(...))`, `store.go`), vì skills của job do client gõ tự do còn tab lọc của freelancer dùng chữ thường. Test: commit `eb6a167`. Seq scan trên job `open`; chỉ mục GIN biểu thức `lower()` khi chậm.
+
+**Web (Task 15–18, U1–U8).** Chuỗi song ngữ đi qua `t`/`isVN` từng view. Mọi tiền là VND (`formatVND`), không còn USDC/USDT/ETH ở luồng job. Gợi ý giá là **"Ước lượng tham khảo - demo"** tính từ ngân sách client nhập (`demoPriceTiers`), không phải AI giá thật. Card matching chỉ hiển thị dữ liệu có thật (tên, avatar, headline, rating, skills, % khớp); không có earned/NFT/wallet/github và không có luồng mời (chưa có backend mời). Tên client trên job chưa có projection nên hiện "Client" (trần `ponytail:`). Form ứng tuyển không có đính kèm (proposal chưa có pipeline file); khối "Tài liệu của client" tải file đã `clean`.
 
 ## 5. Chạy kiểm tra
 
@@ -119,6 +145,30 @@
   Test dùng id/tag ngẫu nhiên nên chạy lại trên cùng DB vẫn xanh. Handler test không cần DB.
 - **E2E:** `services/asset-service/test/e2e/e2e_job.py` trên stack cô lập `-p p3e2e` (xem README ở đó). Chỉ cần postgres, rabbitmq, redis, mailhog, minio + minio-init, clamav, user-service, job-service, api-gateway. `compose.e2e.yml` đặt `job-service` ở cổng host 28088 và `MINIO_PUBLIC_ENDPOINT=localhost:29000`. Script tự xoá khoá `auth:rl:*` của user-service trong Redis của stack test. ClamAV lần đầu cần thời gian nạp chữ ký; `Complete` trả 503 trong lúc đó, script thử lại tối đa 120s.
 - **Sau khi sửa code:** chạy `graphify update .`.
+
+## 5a. Kết quả khép module (15/10/2026, HEAD `fbe61ad`)
+
+| Bộ | Lệnh | Kết quả |
+|---|---|---|
+| Go | `go test ./...` trong container `golang:1.26-alpine` cho `packages/go-filescan`, `services/{asset,dispute,job,user}-service`, `services/api-gateway` | PASS hết: filescan 22, asset 128, dispute 86, job 175, user 251, gateway 6 (đếm dòng `--- PASS` kể cả subtest), 0 FAIL, 0 SKIP |
+| DB cho test Go | Postgres dùng một lần `job-test-pg` (network `job-test`), migrate bằng migration của từng service với bảng version riêng | không đụng stack dev |
+| Go vet/fmt | `go vet ./...`, `gofmt -l .` cho go-filescan và job-service | sạch (xem bẫy về CRLF ở mục 6) |
+| Python | `python -m pytest app/matching/tests -q` (host) | 53 passed. 11 test cần `app/matching/data/merged_clean.csv` (gitignored, 120MB, copy từ checkout chính); thiếu file thì bị skip |
+| Web | `npx vitest run`, `npm run typecheck`, `npm run lint` | 137 test / 18 file PASS; tsc sạch; lint 0 lỗi, 9 cảnh báo (có sẵn: `_theme`/`_isCompact` ở wallet) |
+| E2E | stack `p3e2e`: `e2e_p3.py`, `e2e_dispute.py`, `e2e_job.py` | 35/35, 137/137, 34/34 |
+
+Ngoài phạm vi branch (có sẵn): `pytest app` toàn cây lỗi vì thiếu artifact gitignored (`app/pricing/models/*.joblib`, `app/similarity/.../lsh.pkl`); không liên quan job/matching.
+
+**p95 `POST /api/v1/matching/match` qua gateway** (stack `p3e2e` + ai-service build từ worktree, 20 request liên tiếp, cùng một client token, `top_k=5`, mục tiêu < 500ms):
+
+| Chỉ mục | Câu hỏi | `retrieval_method` | p50 | p95 | max |
+|---|---|---|---|---|---|
+| 9 card (từ backfill, card thật nhưng gần như không có skills) | EN | `bm25` | 4.1ms | 4.5ms | 4.6ms |
+| 9 card | VI | `bm25_translated` | 1188ms | 1329ms | **50845ms** (request đầu: tải model dịch từ HF hub) |
+| 209 card (9 + 200 card tổng hợp qua RabbitMQ) | EN | `bm25` | 5.2ms | 6.1ms | 8.1ms |
+| 209 card | VI | `bm25_translated` | 936ms | 1097ms | 1161ms (model đã nạp) |
+
+**Đường tiếng Anh đạt mục tiêu rất xa. Đường tiếng Việt KHÔNG đạt (~1.1-1.3s)**: gần như toàn bộ thời gian là dịch `opus-mt-vi-en` bằng CPU trong container (mem_limit 3g), BM25 chỉ vài ms. Request VI đầu tiên trên container mới còn tải model từ Hugging Face (~51s) nên production phải nướng/cache model vào image hoặc volume và khởi động nóng (mục 8). Đo trong WSL 6GB, CPU laptop; máy khác sẽ khác. SBERT fallback không được đo (không bị kích hoạt).
 
 ## 6. Bẫy đã gặp
 
@@ -137,18 +187,30 @@
 - **Xoá file đang quét dở vẫn đúng.** `Remove` xoá object ở cả staging lẫn attachments **trong transaction** (lỗi storage ⇒ rollback ⇒ thử lại vẫn thấy hàng); `Complete` đang chạy song song sẽ thấy hàng biến mất ⇒ 404 và tự dọn bản mã nó vừa ghi.
 - **Danh sách công khai chỉ nhận bộ lọc an toàn:** `q` ≤ 100 ký tự, `skills` ≤ 15 mục, không ký tự điều khiển/UTF-8 hỏng (NUL làm Postgres lỗi 22021 ⇒ 500 trên endpoint không đăng nhập). `q` được escape cho LIKE nên `%`/`_` là ký tự thường.
 
+- **E2E chạy lại trên volume cũ có thể ra `DUPLICATE_EXACT` giả** (`e2e_p3.py` "AI ERROR -> FAILED": zip cố định trùng lần chạy trước nên asset bị `REJECTED`). `TRUNCATE assets CASCADE` + `redis-cli FLUSHALL` trong stack `p3e2e` rồi chạy lại (README E2E).
+- **`gofmt -l` liệt kê `internal/entity/job.go` chỉ vì working copy là CRLF** (`core.autocrlf=true`), bản trong index là LF và sạch. Không phải lỗi định dạng.
+- **Gateway trả JSON thô cho `/matching/match`** (không có `data`), khác mọi route khác. Client web đã xử lý; script đo/E2E phải đọc `matches` ở gốc.
+- **Chạy matching trên stack mới thì chỉ mục rỗng** cho tới khi backfill (mục 4a).
+
 ## 7. Trần đã biết (`ponytail:`)
 
-Mỗi dòng dưới đây ứng với một comment `ponytail:` trong code (`grep -rn "ponytail:" services/job-service packages/go-filescan`):
+Mỗi dòng ứng với comment `ponytail:` **thêm trên branch này** (lọc từ `git diff --name-only ea30c1c HEAD`, 18 comment trong 13 dòng bảng). Các comment `ponytail:` có sẵn ở `asset-service` (`worker_usecase.go`) và `dispute-service` (`evidence_usecase.go`) không tính ở đây.
 
 | Chỗ | Trần | Nâng cấp khi |
 |---|---|---|
-| `attachment_usecase.go` (`Complete`, `Content`) | Cả file (≤ 50MB) nằm trong RAM, đã giải mã. Cổng 4 lượt tải/process là lớp bảo vệ | tăng `ATTACH_MAX_BYTES` hoặc cần nhiều replica ⇒ stream + seal theo chunk |
-| `store.go` `OpenJobs` | `ILIKE '%q%'` quét bảng, chỉ khớp title | số job lớn ⇒ Meilisearch (đã có trong stack) |
-| `store.go` `CountJobsSince` | Không index cho dòng đã xoá mềm | số job/client lớn ⇒ thêm index `(client_id, created_at)` |
-| `links.go` `LinkFlags` | Chỉ heuristic; link không có scheme ngoài các domain liên hệ không bị quét | cờ bị lách trong thực tế ⇒ parser URL thật hoặc danh sách domain |
-| `validate.go` `ValidateDraft` | Cũng từ chối số âm và min > max, vì CHECK của bảng sẽ biến chúng thành 500 | không cần đổi |
-| `go-filescan/inspect.go` `pdfActiveToken` | Tìm token thô; tên mã hoá `#xx` (ví dụ `/Java#53cript`) lọt qua `Inspect`, backstop là heuristic PDF của ClamAV | bị lách thật ⇒ parser PDF |
+| `job-service/usecase/attachment_usecase.go` (`Complete`, `Content`: 2 comment) | Cả file (<= 50MB) nằm trong RAM, đã giải mã. Cổng 4 lượt tải/process là lớp bảo vệ | tăng `ATTACH_MAX_BYTES` hoặc cần nhiều replica => stream + seal theo chunk |
+| `job-service/repository/store.go` `OpenJobs` (2 comment) | `ILIKE '%q%'` quét bảng, chỉ khớp title; lọc skills là seq scan trên job `open` | số job lớn => Meilisearch (đã có trong stack) / chỉ mục GIN `lower()` |
+| `job-service/repository/store.go` `CountJobsSince` | Không index cho dòng đã xoá mềm | số job/client lớn => index `(client_id, created_at)` |
+| `job-service/repository/proposals.go` `maxProposalList` | Không phân trang, trần 200 proposal mỗi list | job/freelancer vượt 200 => keyset cursor như list job |
+| `job-service/usecase/proposal_usecase.go` `Submit` | Khoá hàng job (`FOR UPDATE`) làm các lần nộp vào cùng một job nối đuôi nhau và nối đuôi với `Close` | hàng nghìn ứng viên/job => `FOR SHARE` |
+| `job-service/usecase/links.go` `LinkFlags` | Chỉ heuristic; link không có scheme ngoài các domain liên hệ không bị quét; moderator quyết định | cờ bị lách thật => parser URL hoặc danh sách domain |
+| `job-service/usecase/validate.go` `ValidateDraft` | Cũng từ chối số âm và min > max, vì CHECK của bảng sẽ biến chúng thành 500 | không cần đổi |
+| `go-filescan/inspect.go` `pdfActiveToken` | Tìm token thô; tên mã hoá `#xx` (ví dụ `/Java#53cript`) lọt qua `Inspect`, backstop là heuristic PDF của ClamAV | bị lách thật => parser PDF |
+| `ai-service/app/matching/{consumer,router}.py` `apply_match_card` (2 comment, cùng nội dung) | Mỗi card = rebuild BM25 toàn bộ + lưu pickle toàn bộ: O(N) mỗi card, O(N^2) khi backfill | profile tăng => gộp/debounce lưu, hoặc chỉ mục tăng dần (OpenSearch) |
+| `api-gateway/internal/proxy/proxy.go` `/matching/match` | Không giới hạn tốc độ theo account; mỗi request VI tốn ~1s CPU ở ai-service | bị lạm dụng => limiter ở gateway |
+| `user-service/usecase/match_card.go` `matchCard` | Card chỉ làm mới khi sửa profile/skills; đổi persona hoặc khoá tài khoản đợi lần sửa sau hoặc `make matching-backfill` | cần đúng tức thời => phát card từ các luồng đó |
+| `apps/web/.../FreelancerApplyJobView.tsx`, `FreelancerRecommendations.tsx` (2 comment) | Chưa có projection tên client nên mọi client hiện "Client" | job-service/user-service trả tên hiển thị client |
+| `apps/web/.../FreelancerJobListView.tsx` | Bộ lọc ngân sách chỉ áp dụng cho các trang đã tải | danh sách dài => `budget_min/max` phía server |
 
 Ngoài `ponytail:` còn các trần sau (không có comment):
 - Rate limiter **fail-open** khi Redis lỗi (chỉ log). Khi đó chỉ còn hạn mức trong DB (10 job/ngày) và khoá strike.
@@ -157,13 +219,16 @@ Ngoài `ponytail:` còn các trần sau (không có comment):
 
 ## 8. Việc còn mở
 
-- **Chưa làm (kế hoạch):** AI Matching (Task 11–13), nối UI (Task 14–18, U1–U8 cần skill `frontend-design`), khép module (Task 19: dòng "Module đã hoàn tất" của `CLAUDE.md`, k8s, CI).
+- **Chờ người dùng duyệt CHECKPOINT CUỐI:** thêm dòng Job Posting vào bảng "Module đã hoàn tất" của `CLAUDE.md` (HANDOVER này + ADR-008) rồi chọn cách merge/PR (`superpowers:finishing-a-development-branch`). Branch `feature/job-posting` chưa push.
+- **Matching tiếng Việt chậm (~1.1-1.3s, mục tiêu < 500ms)** và request VI đầu tiên tải model dịch từ HF hub (~51s). Việc cần làm: nướng `opus-mt-vi-en` vào image (hoặc volume), nạp model lúc khởi động, cân nhắc cache bản dịch theo hash của câu hỏi hoặc dịch ở nền khi đăng job; SBERT fallback chưa đo.
+- **Chưa có đối chiếu thị giác (ruling 26):** không chụp ảnh màn hình vì repo chưa có gói Playwright cho npm và thêm gói là dependency mới. Cần người dùng duyệt tay các màn U1–U8 trên trình duyệt.
+- **Chưa có kiểm thử trình duyệt thật cho upload presigned** (CORS MinIO, PUT từ browser): E2E đi qua Python, vitest dùng mock.
 - **Xoá job không xoá object.** `JobUsecase.Delete` chỉ đặt `deleted_at`; bản mã trong `job-attachments` (và staging nếu còn) ở lại, không ai tải được nhưng cũng không bị xoá. Với brief có dữ liệu cá nhân (Nghị định 13/2023) cần một việc dọn nền hoặc xoá object ngay trong `Delete`.
 - **Hàng `pending` bị bỏ rơi không có người dọn.** Staging tự xoá object sau 1 ngày, nhưng hàng DB vẫn `pending` và vẫn chặn publish cho tới khi chủ job xoá (`pending_ids` có đủ để FE gợi ý "Xoá file đang treo"). Có thể thêm job dọn hàng `pending` quá 24h.
 - **Không có xoay khoá `JOB_DATA_KEY`** và không có trường `key_version` trên hàng attachment.
 - **`/metrics` chỉ là stub** (`job_service_up`). Cần counter cho upload theo verdict, strike, 503 từ scanner, slot tải đầy, rate limit; rồi dashboard Grafana và alert (gợi ý: `SECURITY:` trong log, tỉ lệ `SCAN_UNAVAILABLE`).
 - **Không có UI kiểm duyệt** (chỉ API `GET /moderation/jobs`, `POST /moderation/jobs/:id/close`). Hậu kiểm (D12) chuyển sang tiền kiểm (`pending_review`) khi số cờ/ngày vượt khả năng xử lý.
-- **Proposal chỉ tối thiểu:** chưa có chấp nhận/từ chối/thuê (ADR-008 D13), danh sách proposal chưa phân trang (trần 200), moderator chưa xem được proposal của job người khác, cover letter chưa quét lại như file.
+- **Proposal chỉ tối thiểu:** chưa có chấp nhận/từ chối/thuê (ADR-008 D13) nên tab *Đang làm / Hoàn thành* ở quản lý job luôn trống, danh sách proposal chưa phân trang (trần 200), moderator chưa xem được proposal của job người khác, cover letter chưa quét lại như file, chưa có nút "mời" từ trang matching.
 - **Event `job.*`** (`job.published`, `job.closed`) và thông báo cho client khi có proposal: cần outbox + RabbitMQ, làm khi có consumer đầu tiên.
 - **Giám sát ClamAV:** nếu freshclam hỏng, clamd vẫn chạy với chữ ký cũ và mọi file vẫn ra "sạch". Cần alert tuổi chữ ký.
 - **Hoãn theo ADR-008:** thuê/escrow theo job, milestone, AI giá thật, đính kèm trong proposal, các loại asset khác, kiểm trùng/đạo nhái, Google Safe Browsing / hash VirusTotal, xác minh quyền xem Figma qua API.

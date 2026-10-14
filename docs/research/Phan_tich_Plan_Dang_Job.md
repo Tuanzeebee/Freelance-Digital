@@ -5,6 +5,7 @@
 > Mục đích: chốt hướng trước khi FE đóng băng mockup và BE bắt đầu làm.
 > **Cập nhật 2026-10-13:** thêm §9 (an toàn file đính kèm + link), §10 (mở rộng sang tài sản số khác), D9–D11 đã chốt. Số ADR đổi thành **008** (007 đã dùng cho embedded wallet).
 > **Cập nhật 2026-10-13 (2):** D1–D13 đã chốt, ghi tại [ADR-008](../decisions/008-job-posting.md) (thêm D13 proposal tối thiểu; D5/D7/D8 chốt giá trị).
+> **Cập nhật 2026-10-15 (3) — TRẠNG THÁI:** đã triển khai Phase 1–3 + D13 (job-service: job, file đính kèm có quét, kiểm duyệt, proposal tối thiểu; AI Matching nối với dữ liệu thật; UI U1–U8). Các mục §1–§10 phía dưới là phân tích gốc, giữ nguyên để đối chiếu; phần nào xung đột với [ADR-008](../decisions/008-job-posting.md) thì ADR thắng. Chi tiết triển khai, trần đã biết và việc còn mở: [services/job-service/HANDOVER.md](../../services/job-service/HANDOVER.md). Chưa làm: chấp nhận/thuê/escrow theo job, AI giá thật, event `job.*`, matching tiếng Việt chưa đạt < 500ms (HANDOVER §5a).
 
 > ⚠️ **VIỆC BẮT BUỘC KHI BẮT ĐẦU `job-service` (Phase 2) — AI/dev phải làm trước tiên:** sửa ClamAV (§9.3 F1) và lọc RTLO tên file (§9.3 F2). Hai lỗi này đang có sẵn ở M03/M06; sửa xong phải chạy lại E2E M03 + M06.
 
