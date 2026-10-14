@@ -60,6 +60,11 @@ describe('attachments', () => {
     }
     expect(rejectReasonText('???', 'EN')).toBe(rejectReasonText(undefined, 'EN'));
   });
+  it('a heuristic rejection reads as "could not be checked", not malware', () => {
+    expect(rejectReasonText('heuristic', 'VN')).toMatch(/không kiểm tra được an toàn/);
+    expect(rejectReasonText('heuristic', 'VN')).not.toMatch(/mã độc|đáng ngờ/);
+    expect(rejectReasonText('heuristic', 'EN')).toMatch(/could not be safety-checked/);
+  });
 });
 
 describe('normalizeFigmaUrl', () => {
@@ -320,16 +325,26 @@ describe('network helpers', () => {
     expect(revoke).toHaveBeenCalledWith('blob:x');
   });
 
-  it('calls the matching endpoint with the job fields', async () => {
-    fetchMock.mockResolvedValueOnce(ok({ retrieval_method: 'bm25', matches: [] }));
+  // The gateway forwards ai-service's JSON untouched: no {success,data} envelope.
+  const raw = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+  it('calls the matching endpoint with the job fields and reads the raw body', async () => {
+    fetchMock.mockResolvedValueOnce(raw({ retrieval_method: 'bm25', matches: [] }));
     const job = { title: 'Logo', description: 'desc', skills: ['Figma'] } as Job;
     expect(await matchFreelancers(job)).toEqual({ retrieval_method: 'bm25', matches: [] });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('/api/v1/matching/match');
+    expect(init.method).toBe('POST');
     expect(JSON.parse(init.body)).toEqual({ title: 'Logo', description: 'desc', required_skills: ['Figma'], top_k: 10 });
-    fetchMock.mockResolvedValueOnce(ok({ retrieval_method: 'bm25', matches: [] }));
+    fetchMock.mockResolvedValueOnce(raw({ retrieval_method: 'bm25', matches: [] }));
     await matchFreelancers(job, 3);
     expect(JSON.parse(fetchMock.mock.calls[1][1].body).top_k).toBe(3);
+  });
+
+  it('matching: an error status still throws ApiError', async () => {
+    fetchMock.mockResolvedValueOnce(fail(429, 'RATE_LIMITED'));
+    const job = { title: 'Logo', description: 'desc', skills: [] } as unknown as Job;
+    await expect(matchFreelancers(job)).rejects.toMatchObject({ name: 'ApiError', status: 429, code: 'RATE_LIMITED' });
   });
 });
 

@@ -181,7 +181,8 @@ export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
       UNAUTHORIZED: 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.',
       FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
       NOT_FOUND: 'Không tìm thấy dữ liệu.',
-      RATE_LIMITED: 'Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.',
+      // Also the 10 jobs / 24h posting quota (same code), so no "a few minutes" promise.
+      RATE_LIMITED: 'Bạn đã vượt giới hạn thao tác cho phép, vui lòng thử lại sau.',
       WALLET_REQUIRED: 'Cần đăng nhập bằng ví đã liên kết để thực hiện thao tác này.',
       SEARCH_UNAVAILABLE: 'Tìm kiếm tạm thời gián đoạn, hãy dùng danh sách Marketplace.',
       PRECONDITION_FAILED: 'Tài sản vừa được thay đổi ở nơi khác, hãy tải lại rồi sửa tiếp.',
@@ -196,9 +197,10 @@ export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
       TX_ALREADY_USED: 'Giao dịch này đã được dùng cho một đơn khác.',
       WRONG_CHAIN: 'Giao dịch không nằm trên mạng Avalanche Fuji.',
       CLAIM_WINDOW_CLOSED: 'Đã hết thời hạn khiếu nại cho đơn này.',
-      INVALID_STATE: 'Đơn hàng đã chuyển sang trạng thái khác, hãy tải lại.',
+      // Shared by orders and jobs, so it names neither.
+      INVALID_STATE: 'Dữ liệu đã chuyển sang trạng thái khác nên không thể thực hiện thao tác này, hãy tải lại.',
       // job-service
-      POSTING_BLOCKED: 'Bạn tạm thời không thể đăng job vì có tệp bị từ chối do chứa mã độc.',
+      POSTING_BLOCKED: 'Bạn tạm thời không thể đăng job vì đã có tệp tải lên bị phát hiện chứa mã độc.',
       ATTACHMENTS_PENDING: 'Một số tệp đính kèm vẫn đang được quét hoặc chưa tải lên xong.',
       ATTACHMENT_LIMIT: 'Job này đã đạt số tệp đính kèm tối đa.',
       SCAN_UNAVAILABLE: 'Hệ thống quét tệp đang bận, vui lòng thử lại sau ít phút.',

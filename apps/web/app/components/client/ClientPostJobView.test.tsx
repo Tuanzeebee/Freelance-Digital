@@ -306,7 +306,7 @@ describe('ClientPostJobView', () => {
     gate.resolve();
     // still on the server: the row returns with the reason, removable again
     expect(await screen.findByText('keep.pdf')).toBeTruthy();
-    expect(screen.getByText(/Bạn thao tác quá nhanh/)).toBeTruthy();
+    expect(screen.getByText(/vượt giới hạn thao tác/)).toBeTruthy();
   });
 
   it('TestPostJob_PublishWhileScanning_BlockedWithToast', async () => {

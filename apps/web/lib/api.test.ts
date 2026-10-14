@@ -149,4 +149,11 @@ describe('fetchRaw', () => {
       expect(errorMessage(new ApiError(409, code, 'english original'), 'EN')).toBe('english original');
     }
   });
+
+  it('job flow wording: no "Đơn hàng" on INVALID_STATE, no "vài phút" promise on RATE_LIMITED (10 jobs/24h)', () => {
+    expect(errorMessage(new ApiError(409, 'INVALID_STATE', 'x'), 'VN')).not.toMatch(/Đơn hàng/);
+    expect(errorMessage(new ApiError(429, 'RATE_LIMITED', 'x'), 'VN')).not.toMatch(/phút/);
+    // Only files detected as malware ('infected') count towards the posting block.
+    expect(errorMessage(new ApiError(403, 'POSTING_BLOCKED', 'x'), 'VN')).toMatch(/mã độc/);
+  });
 });

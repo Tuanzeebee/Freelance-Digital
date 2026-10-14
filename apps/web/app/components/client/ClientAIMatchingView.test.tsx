@@ -76,7 +76,7 @@ describe('ClientAIMatchingView', () => {
   it('shows the generic api message for any other error', async () => {
     m.match.mockRejectedValue(new ApiError(429, 'RATE_LIMITED', 'slow down'));
     renderView();
-    expect(await screen.findByText(/thao tác quá nhanh/)).toBeTruthy();
+    expect(await screen.findByText(/vượt giới hạn thao tác/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Thử lại' })).toBeTruthy();
   });
 

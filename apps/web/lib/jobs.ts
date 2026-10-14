@@ -151,7 +151,10 @@ const REJECT_TEXT: Record<string, [string, string]> = {
   macro: ['Tệp chứa macro', 'File contains macros'],
   active_content: ['Tệp chứa nội dung chủ động (script, liên kết ngoài)', 'File contains active content (scripts, external links)'],
   infected: ['Phát hiện mã độc', 'Malware detected'],
-  heuristic: ['Tệp có dấu hiệu đáng ngờ', 'File looks suspicious'],
+  heuristic: [
+    'Tệp bị chặn vì không kiểm tra được an toàn (mã hoá/macro/quá giới hạn quét)',
+    'File blocked because it could not be safety-checked (encrypted/macro/scan limit exceeded)',
+  ],
   size: ['Tệp vượt quá dung lượng cho phép', 'File exceeds the size limit'],
 };
 
@@ -519,8 +522,10 @@ export async function downloadAttachment(jobId: string, a: Attachment): Promise<
 
 // ---- AI matching ------------------------------------------------------------------
 
-export function matchFreelancers(job: Job, topK = 10): Promise<{ retrieval_method: string; matches: MatchedFreelancer[] }> {
-  return api('/matching/match', {
+/** The gateway forwards ai-service's JSON untouched (no envelope), so read the raw body. */
+export async function matchFreelancers(job: Job, topK = 10): Promise<{ retrieval_method: string; matches: MatchedFreelancer[] }> {
+  const res = await fetchRaw('/matching/match', {
     body: { title: job.title, description: job.description, required_skills: job.skills, top_k: topK },
   });
+  return res.json();
 }
