@@ -375,8 +375,9 @@ export function useMyJobs(status?: JobStatus) {
   });
 }
 
-export function useOpenJobs(f: OpenFilter) {
+export function useOpenJobs(f: OpenFilter, opts: { enabled?: boolean } = {}) {
   return useInfiniteQuery({
+    enabled: opts.enabled ?? true,
     queryKey: jobKeys.open(f),
     queryFn: ({ pageParam }) =>
       api<Page<JobView>>(`/jobs${qs({ category: f.category, q: f.q, skills: f.skills?.join(','), cursor: pageParam })}`),
@@ -485,14 +486,13 @@ export async function uploadAttachment(
 export async function downloadAttachment(jobId: string, a: Attachment): Promise<void> {
   const res = await fetchRaw(`/jobs/${jobId}/attachments/${a.id}/content`);
   const url = URL.createObjectURL(await res.blob());
-  try {
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = a.filename;
-    link.click();
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = a.filename;
+  document.body.appendChild(link); // Firefox ignores click() on a detached anchor
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000); // revoking right away can cancel the download in Firefox/Safari
 }
 
 // ---- AI matching ------------------------------------------------------------------

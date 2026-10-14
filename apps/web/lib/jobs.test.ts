@@ -288,29 +288,35 @@ describe('network helpers', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('downloads through fetchRaw into an <a download>', async () => {
+  it('downloads through fetchRaw into an <a download> and revokes the URL only later', async () => {
+    vi.useFakeTimers();
     fetchMock.mockResolvedValueOnce(new Response('data', { status: 200 }));
     const create = vi.fn(() => 'blob:x');
     const revoke = vi.fn();
     const orig = { c: URL.createObjectURL, r: URL.revokeObjectURL };
     URL.createObjectURL = create;
     URL.revokeObjectURL = revoke;
-    let seen = { download: '', href: '' };
+    let seen = { download: '', href: '', attached: false };
     let clicks = 0;
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
       clicks++;
-      seen = { download: this.download, href: this.href };
+      seen = { download: this.download, href: this.href, attached: document.body.contains(this) };
     });
     try {
       await downloadAttachment('j1', att);
+      // Firefox/Safari can cancel the download if the blob URL is revoked right after click().
+      expect(revoke).not.toHaveBeenCalled();
+      expect(document.body.querySelector('a[download]')).toBeNull();
+      vi.advanceTimersByTime(60_000);
     } finally {
+      vi.useRealTimers();
       click.mockRestore();
       URL.createObjectURL = orig.c;
       URL.revokeObjectURL = orig.r;
     }
     expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/jobs/j1/attachments/a1/content');
     expect(clicks).toBe(1);
-    expect(seen).toEqual({ download: 'brief.pdf', href: 'blob:x' });
+    expect(seen).toEqual({ download: 'brief.pdf', href: 'blob:x', attached: true });
     expect(revoke).toHaveBeenCalledWith('blob:x');
   });
 

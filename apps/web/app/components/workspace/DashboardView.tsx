@@ -74,18 +74,6 @@ import {
   DollarSign
 } from 'lucide-react';
 
-interface ApplyJobData {
-  id?: number;
-  title: string;
-  desc?: string;
-  skills?: string[];
-  budget: string;
-  duration?: string;
-  clientName?: string;
-  category?: string;
-  image?: string;
-}
-
 interface DashboardViewProps {
   lang: 'VN' | 'EN';
   setLang?: (lang: 'VN' | 'EN') => void;
@@ -157,7 +145,7 @@ export default function DashboardView({
   // Dynamic project creation details
   const [createdJob, setCreatedJob] = useState<Job | null>(null);
   // Selected job for apply proposal
-  const [selectedJobData, setSelectedJobData] = useState<ApplyJobData | null>(null);
+  const [selectedJobData, setSelectedJobData] = useState<JobView | null>(null);
   // Selected job to close/delete
   const [selectedCloseJob, setSelectedCloseJob] = useState<JobView | null>(null);
   // AI suggest pricing job title
@@ -815,8 +803,8 @@ export default function DashboardView({
                 <FreelancerRecommendations 
                   lang={lang} 
                   theme={theme} 
-                  onSelectJob={(jobTitle, budget) => {
-                    setSelectedJobData({ title: jobTitle, budget: budget, category: 'Web Design / UI/UX', skills: ['UI/UX Design', 'Figma'] });
+                  onSelectJob={(job) => {
+                    setSelectedJobData(job);
                     setActiveSidebar('apply-job');
                   }}
                   onViewAllJobs={() => setActiveSidebar('job-list')}
@@ -874,17 +862,19 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35, ease: "easeInOut" }}
               >
-                <FreelancerApplyJobView 
-                  lang={lang} 
-                  theme={theme}
-                  jobData={selectedJobData || undefined}
-                  onBack={() => {
-                    setActiveSidebar('job-list');
-                  }}
-                  onSubmitSuccess={() => {
-                    setActiveSidebar('job-list');
-                  }}
-                />
+                {selectedJobData && (
+                  <FreelancerApplyJobView 
+                    lang={lang} 
+                    theme={theme}
+                    job={selectedJobData}
+                    onBack={() => {
+                      setActiveSidebar('job-list');
+                    }}
+                    onSubmitSuccess={() => {
+                      setActiveSidebar('job-list');
+                    }}
+                  />
+                )}
               </motion.div>
             )}
 
