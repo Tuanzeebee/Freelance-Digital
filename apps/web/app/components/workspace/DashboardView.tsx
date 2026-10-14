@@ -43,6 +43,7 @@ import SpendingDashboardView from './SpendingDashboardView';
 import StakeOverviewView from '../wallet/StakeOverviewView';
 import FinancialReportExportView from './FinancialReportExportView';
 import UserManagementView from '../admin/UserManagementView';
+import type { Job } from '../../../lib/jobs';
 
 import { 
   FolderGit, 
@@ -72,14 +73,6 @@ import {
   FileSpreadsheet,
   DollarSign
 } from 'lucide-react';
-
-interface ProjectData {
-  title: string;
-  category: string;
-  budget: string;
-  duration: string;
-  skills: string[];
-}
 
 interface ApplyJobData {
   id?: number;
@@ -164,7 +157,9 @@ export default function DashboardView({
   }
   
   // Dynamic project creation details
-  const [createdProjectData, setCreatedProjectData] = useState<ProjectData | null>(null);
+  const [createdJob, setCreatedJob] = useState<Job | null>(null);
+  // true after "Edit job" on the matching screen: the wizard re-opens createdJob instead of an empty form
+  const [editingJob, setEditingJob] = useState(false);
   // Selected job for apply proposal
   const [selectedJobData, setSelectedJobData] = useState<ApplyJobData | null>(null);
   // Selected job to close/delete
@@ -735,11 +730,11 @@ export default function DashboardView({
                 <ClientPostJobView 
                   lang={lang} 
                   theme={theme} 
-                  onContinueToMatching={(projectData) => {
-                    setCreatedProjectData(projectData || null);
-                    if (projectData?.title) {
-                      setAiSuggestJobTitle(projectData.title);
-                    }
+                  initialJob={editingJob ? createdJob ?? undefined : undefined}
+                  onContinueToMatching={(job) => {
+                    setCreatedJob(job);
+                    setEditingJob(false);
+                    setAiSuggestJobTitle(job.title);
                     setActiveSidebar('ai-matching');
                   }}
                 />
@@ -844,8 +839,11 @@ export default function DashboardView({
                 <ClientAIMatchingView 
                   lang={lang} 
                   theme={theme} 
-                  projectData={createdProjectData || undefined}
-                  onEditJob={() => setActiveSidebar('post-job')}
+                  job={createdJob ?? undefined}
+                  onEditJob={() => {
+                    setEditingJob(true);
+                    setActiveSidebar('post-job');
+                  }}
                 />
               </motion.div>
             )}

@@ -12,16 +12,13 @@ import {
   Award,
 } from 'lucide-react';
 import ProfileView, { FreelancerProfileData } from '../workspace/ProfileView';
+import { formatVND } from '../../../lib/format';
+import type { Job } from '../../../lib/jobs';
 
 interface ClientAIMatchingViewProps {
   lang: 'VN' | 'EN';
-  projectData?: {
-    title: string;
-    category: string;
-    budget: string;
-    duration: string;
-    skills: string[];
-  };
+  /** The job just published; matching itself is wired in Task 18. */
+  job?: Job;
   onEditJob: () => void;
   theme: 'light' | 'dark';
 }
@@ -32,15 +29,19 @@ interface FreelancerMatchItem extends FreelancerProfileData {
   avatarInitials: string;
 }
 
-export default function ClientAIMatchingView({ lang, projectData, onEditJob, theme }: ClientAIMatchingViewProps) {
+export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: ClientAIMatchingViewProps) {
   const isVN = lang === 'VN';
 
   // Fallback defaults matching mockup exactly
-  const title = projectData?.title || (isVN ? "Thiết kế landing page cho ứng dụng AI" : "Design landing page for AI application");
-  const budget = projectData?.budget || "300 - 500 USDC";
-  const duration = projectData?.duration || "5 - 7 ngày";
-  const category = projectData?.category || (isVN ? "Thiết kế & Đồ họa" : "Design & Creative");
-  const skills = projectData?.skills || ["UI/UX Design", "Figma", "Landing Page"];
+  const title = job?.title || (isVN ? "Thiết kế landing page cho ứng dụng AI" : "Design landing page for AI application");
+  const budget = job?.budget_max_vnd
+    ? job.budget_min_vnd === job.budget_max_vnd
+      ? formatVND(job.budget_min_vnd)
+      : `${formatVND(job.budget_min_vnd)} - ${formatVND(job.budget_max_vnd)}`
+    : "300 - 500 USDC";
+  const duration = job?.duration_days ? `${job.duration_days} ${isVN ? 'ngày' : 'days'}` : "5 - 7 ngày";
+  const category = job?.category || (isVN ? "Thiết kế & Đồ họa" : "Design & Creative");
+  const skills = job?.skills?.length ? job.skills : ["UI/UX Design", "Figma", "Landing Page"];
 
   // States
   const [analysisProgress, setAnalysisProgress] = useState(0);

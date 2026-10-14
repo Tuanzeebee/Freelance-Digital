@@ -185,7 +185,7 @@ const runes = (s: string) => [...s.trim()].length;
 const fmt = (n: number) => n.toLocaleString('vi-VN');
 
 /** YYYY-MM-DD of `now` on the calendar in Vietnam, whatever the browser's own zone. */
-function vnToday(now: Date): string {
+export function vnToday(now: Date): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Ho_Chi_Minh',
     year: 'numeric',
@@ -194,7 +194,7 @@ function vnToday(now: Date): string {
   }).format(now);
 }
 
-function addDays(ymd: string, days: number): string {
+export function addDays(ymd: string, days: number): string {
   const [y, m, d] = ymd.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
