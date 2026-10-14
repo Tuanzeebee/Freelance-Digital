@@ -42,6 +42,9 @@ data:
     MaxScanSize 1100M
     MaxFileSize 600M
     MaxFiles 50000
+    # Pinned (default 120000 ms): a near-cap 500MB M03 bundle needs minutes; with
+    # AlertExceedsMax a timeout is Heuristics.Limits.Exceeded.MaxScanTime (fail closed).
+    MaxScanTime 300000
     HeuristicAlerts yes
     AlertEncrypted yes
     AlertOLE2Macros yes

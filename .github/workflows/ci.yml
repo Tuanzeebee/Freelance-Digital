@@ -51,6 +51,7 @@ jobs:
               - 'services/user-service/**'
               - 'services/asset-service/**'
               - 'services/escrow-service/**'
+              - 'services/dispute-service/**'
               - 'services/job-service/**'
               - 'services/blockchain-service/**'
               - 'services/notification-service/**'
@@ -141,24 +142,30 @@ jobs:
             changed: asset-service
           - service: escrow-service
             changed: escrow-service
+          - service: dispute-service
+            changed: dispute-service
           - service: job-service
             changed: job-service
           - service: blockchain-service
             changed: blockchain-service
           - service: notification-service
             changed: notification-service
+          # Shared packages (stdlib-only go-filescan: no go.sum) live outside services/.
+          - service: go-filescan
+            changed: go-filescan
+            dir: packages/go-filescan
         # Filter: only run matrix entries whose service actually changed
         # When go-services filter triggers, individual service filters
         # determine which specific services to build
     defaults:
       run:
-        working-directory: services/${{ matrix.service }}
+        working-directory: ${{ matrix.dir || format('services/{0}', matrix.service) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version: "1.26"
-          cache-dependency-path: services/${{ matrix.service }}/go.sum
+          cache-dependency-path: ${{ matrix.dir || format('services/{0}', matrix.service) }}/go.mod
       - run: go mod tidy
       - run: go vet ./...
       - run: go test ./... -race -timeout 60s

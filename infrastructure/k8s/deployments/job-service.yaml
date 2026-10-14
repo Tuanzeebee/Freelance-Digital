@@ -1,6 +1,9 @@
 # job-service API (job posting, ADR-008): client job drafts/publish/close, attachments
 # (presigned MinIO, ClamAV, sealed), moderation queue. Stateless: safe to scale
 # (attachment state transitions are row-locked).
+# Memory: files are held whole in RAM. Per pod at most 4 downloads x (50MB sealed +
+# 50MB plain) + 2 Completes x (~50MB staged + ~50MB sealed + inspection) ~ 620MB,
+# plus runtime headroom => 1Gi limit, GOMEMLIMIT just under it (HANDOVER 5b).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -38,6 +41,9 @@ spec:
                 name: job-config
             - secretRef:
                 name: job-secrets
+          env:
+            - name: GOMEMLIMIT
+              value: "900MiB"
           readinessProbe:
             httpGet:
               path: /health
@@ -53,7 +59,7 @@ spec:
           resources:
             requests:
               cpu: "100m"
-              memory: "128Mi"
+              memory: "256Mi"
             limits:
               cpu: "500m"
-              memory: "256Mi"
+              memory: "1Gi"
