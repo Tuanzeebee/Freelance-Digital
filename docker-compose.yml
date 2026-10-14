@@ -413,6 +413,11 @@ services:
       # Without it the detection consumer (asset.uploaded → detection.completed)
       # is silently disabled and every upload waits in DETECTING forever.
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      # Live freelancer index (profile.match_card events); starts empty and survives
+      # restarts. The Upwork pickle stays offline benchmark data only.
+      BM25_INDEX_PATH: /data/matching/bm25_platform.pkl
+    volumes:
+      - matching-data:/data/matching
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -466,3 +471,4 @@ volumes:
   minio-data:
   meili-data:
   clamav-data:
+  matching-data:

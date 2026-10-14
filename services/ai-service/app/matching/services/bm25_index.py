@@ -10,6 +10,7 @@ AI_MATCHING_MODULE.md muc 1 and muc 7 before changing this.
 
 from __future__ import annotations
 
+import os
 import pickle
 import re
 import threading
@@ -87,6 +88,21 @@ class FreelancerBM25Index:
         with self._lock:
             self._build_locked(self.freelancer_data + [profile])
 
+    def upsert(self, profile: dict) -> None:
+        """Replace the profile with the same ``id`` (or append), rebuilding under the lock."""
+        with self._lock:
+            kept = [p for p in self.freelancer_data if p.get("id") != profile.get("id")]
+            self._build_locked(kept + [profile])
+
+    def remove(self, profile_id: str) -> bool:
+        """Drop the profile with this id. Unknown id -> False (no-op)."""
+        with self._lock:
+            kept = [p for p in self.freelancer_data if p.get("id") != profile_id]
+            if len(kept) == len(self.freelancer_data):
+                return False
+            self._build_locked(kept)
+            return True
+
     def search(self, query_text_en: str, top_k: int) -> list[dict]:
         """Return the top-``top_k`` profiles for an English query, each annotated with
         ``bm25_score``. Empty index or empty query -> ``[]``."""
@@ -112,8 +128,12 @@ class FreelancerBM25Index:
                 "freelancer_data": self.freelancer_data,
                 "bm25": self._bm25,
             }
-        with Path(path).open("wb") as f:
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        with tmp.open("wb") as f:
             pickle.dump(payload, f)
+        os.replace(tmp, path)  # atomic: a crash mid-write never leaves a torn pickle
 
     @classmethod
     def load(cls, path: str | Path) -> FreelancerBM25Index:

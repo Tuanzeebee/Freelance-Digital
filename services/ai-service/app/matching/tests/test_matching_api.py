@@ -137,3 +137,43 @@ def test_matching_health_shape(client):
     body = resp.json()
     assert body["bm25_index_size"] > 0
     assert body["sbert_loaded"] is False
+
+
+@pytest.fixture()
+def card_client(tmp_path, monkeypatch):
+    """Empty index + tmp persistence path: needs no merged_clean.csv, never touches models/."""
+    matching_router._bm25_index.build_index([])
+    monkeypatch.setattr(matching_router, "_INDEX_PATH", tmp_path / "bm25.pkl")
+    with TestClient(app) as c:
+        yield c
+
+
+def test_match_returns_profile_fields(card_client):
+    matching_router.apply_match_card(
+        {
+            "account_id": "acc-zz",
+            "username": "zed",
+            "display_name": "Zed Z",
+            "avatar_url": "https://cdn/z.png",
+            "headline": "Zzqxfigma designer",
+            "bio": "",
+            "skills": ["zzqxfigma"],
+            "rating": 4.2,
+            "rating_count": 1,
+            "active": True,
+        }
+    )
+    body = card_client.post(
+        MATCH_URL, json={"title": "zzqxfigma", "required_skills": ["zzqxfigma"], "top_k": 3}
+    ).json()
+    top = body["matches"][0]
+    assert top["id"] == "acc-zz"
+    assert (top["username"], top["display_name"], top["avatar_url"], top["rating"]) == (
+        "zed", "Zed Z", "https://cdn/z.png", 4.2,
+    )
+
+
+def test_match_empty_index_returns_empty_list(card_client):
+    resp = card_client.post(MATCH_URL, json={"title": "python developer", "top_k": 3})
+    assert resp.status_code == 200
+    assert resp.json()["matches"] == []

@@ -15,20 +15,25 @@ async def lifespan(app: FastAPI):
     # Detection consumer (asset.uploaded → detection.completed) starts only
     # when a broker is configured; the HTTP API works without it.
     task: asyncio.Task | None = None
+    profile_task: asyncio.Task | None = None
     rabbit_url = os.getenv("RABBITMQ_URL")
     if rabbit_url:
         from app.similarity.detection.consumer import run_consumer
 
+        from app.matching.consumer import run_profile_consumer
+
         task = asyncio.create_task(run_consumer(rabbit_url))
+        profile_task = asyncio.create_task(run_profile_consumer(rabbit_url))
     else:
         logging.getLogger("similarity.consumer").info(
             "RABBITMQ_URL not set — detection consumer disabled"
         )
     yield
-    if task is not None:
-        task.cancel()
-        with suppress(asyncio.CancelledError, Exception):
-            await task
+    for t in (task, profile_task):
+        if t is not None:
+            t.cancel()
+            with suppress(asyncio.CancelledError, Exception):
+                await t
 
 
 app = FastAPI(title="ai-service", version="0.1.0", lifespan=lifespan)

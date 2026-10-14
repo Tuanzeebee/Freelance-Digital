@@ -27,6 +27,10 @@ class MatchedFreelancer(BaseModel):
     retrieval_score: float  # raw BM25 or SBERT score, depending on path
     skill_match_score: float
     explanation: dict[str, Any]
+    username: str = ""
+    display_name: str = ""
+    avatar_url: str = ""
+    rating: float = 0.0
 
 
 class MatchResponse(BaseModel):
@@ -44,6 +48,9 @@ class FreelancerProfile(BaseModel):
     specializations: str = ""
     rating: float = Field(0.0, ge=0, le=5)
     completion_rate: float = Field(0.0, ge=0, le=1)
+    username: str = ""
+    display_name: str = ""
+    avatar_url: str = ""
 
 
 class RegisterResponse(BaseModel):

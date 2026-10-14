@@ -127,6 +127,23 @@ class SBERTFallbackIndex:
             self._index.add(self._encode([create_profile_text(profile)]))
             self.freelancer_data.append(profile)
 
+    def upsert(self, profile: dict) -> None:
+        """Replace/append by id, then re-embed (FAISS has no cheap delete). Only when loaded."""
+        if not self.loaded:
+            return
+        self.build_index(
+            [p for p in self.freelancer_data if p.get("id") != profile.get("id")] + [profile]
+        )
+
+    def remove(self, profile_id: str) -> bool:
+        if not self.loaded:
+            return False
+        kept = [p for p in self.freelancer_data if p.get("id") != profile_id]
+        if len(kept) == len(self.freelancer_data):
+            return False
+        self.build_index(kept)
+        return True
+
     def search(self, query_text: str, top_k: int) -> list[dict]:
         """Query in ANY language (multilingual model) -> top-k with ``sbert_score``."""
         if not self.loaded or top_k <= 0:

@@ -68,6 +68,42 @@ _sbert_fallback = SBERTFallbackIndex()  # lazy — loads its model only if ever 
 _reranker = MatchingReRanker()
 
 
+def _rating(value) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0  # Upwork-derived rows carry '' ratings
+
+
+def card_to_profile(card: dict) -> dict:
+    """profile.match_card -> index profile. Skills stay a list; order is irrelevant."""
+    return {
+        "id": card["account_id"],
+        "title": card.get("headline") or card.get("display_name") or "",
+        "skills": list(card.get("skills") or []),
+        "bio": card.get("bio") or "",
+        "specializations": "",
+        "rating": _rating(card.get("rating")),
+        "completion_rate": 0.0,
+        "username": card.get("username") or "",
+        "display_name": card.get("display_name") or "",
+        "avatar_url": card.get("avatar_url") or "",
+    }
+
+
+def apply_match_card(card: dict) -> None:
+    """Idempotent upsert/remove of one freelancer card, persisted after every write.
+    Blocking (CPU rebuild + pickle) -- the consumer calls it via asyncio.to_thread."""
+    if card.get("active"):
+        profile = card_to_profile(card)
+        _bm25_index.upsert(profile)
+        _sbert_fallback.upsert(profile)  # no-op unless the fallback is already loaded
+    else:
+        _bm25_index.remove(card["account_id"])
+        _sbert_fallback.remove(card["account_id"])
+    _bm25_index.save(_INDEX_PATH)
+
+
 @router.post("/match", response_model=MatchResponse)
 def match(req: MatchRequest) -> MatchResponse:
     job_text = " ".join(
@@ -101,6 +137,10 @@ def match(req: MatchRequest) -> MatchResponse:
                 retrieval_score=float(c.get(score_key, 0.0)),
                 skill_match_score=c["skill_match_score"],
                 explanation=c["explanation"],
+                username=str(c.get("username", "")),
+                display_name=str(c.get("display_name", "")),
+                avatar_url=str(c.get("avatar_url", "")),
+                rating=_rating(c.get("rating")),
             )
             for c in ranked
         ],
