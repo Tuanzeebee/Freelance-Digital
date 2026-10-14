@@ -267,3 +267,42 @@ func TestRegister_JobRoutes_ForwardToJobService(t *testing.T) {
 		}
 	}
 }
+
+func TestRegister_MatchingOnlyMatchRoute(t *testing.T) {
+	user, ai := upstream("user"), upstream("ai")
+	defer user.Close()
+	defer ai.Close()
+
+	app := fiber.New()
+	Register(app, Config{UserServiceURL: user.URL, AssetServiceURL: user.URL, EscrowServiceURL: user.URL,
+		DisputeServiceURL: user.URL, JobServiceURL: user.URL, AIServiceURL: ai.URL,
+		RequireAuth: requireAuth, OptionalAuth: optionalAuth})
+
+	for _, tc := range []struct {
+		method, path string
+		authed       bool
+		wantStatus   int
+		wantBody     string
+	}{
+		{"POST", "/api/v1/matching/match", true, 200, "ai"},
+		{"POST", "/api/v1/matching/match", false, 401, ""},
+		// ai-service has no auth: nothing else under /matching may reach it
+		{"POST", "/api/v1/matching/freelancer/register", true, 200, "user"},
+		{"POST", "/api/v1/matching/freelancer/register", false, 401, ""},
+		{"GET", "/api/v1/matching/health", true, 200, "user"},
+	} {
+		req := httptest.NewRequest(tc.method, tc.path, nil)
+		if tc.authed {
+			req.Header.Set("Authorization", "Bearer x")
+		}
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatalf("%s %s: %v", tc.method, tc.path, err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != tc.wantStatus || (tc.wantBody != "" && string(body) != tc.wantBody) {
+			t.Errorf("%s %s authed=%v: got %d %q, want %d %q",
+				tc.method, tc.path, tc.authed, resp.StatusCode, body, tc.wantStatus, tc.wantBody)
+		}
+	}
+}

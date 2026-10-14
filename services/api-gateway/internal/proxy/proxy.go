@@ -14,6 +14,7 @@ type Config struct {
 	EscrowServiceURL  string
 	DisputeServiceURL string
 	JobServiceURL     string
+	AIServiceURL      string
 	RequireAuth       fiber.Handler // 401 without a valid access token
 	OptionalAuth      fiber.Handler // guest allowed; invalid token still 401
 }
@@ -42,6 +43,8 @@ type Config struct {
 //     /jobs/:id/attachments/:aid/content job-service, optional (open jobs are public)
 //   - other /jobs*, /me/jobs*, /me/proposals*,
 //     /moderation/jobs*                job-service, require access token
+//   - POST /matching/match             ai-service, require access token (only this
+//     route; ai-service has no auth, so /matching/freelancer/register stays closed)
 //   - /profiles/me*, /reviews, rest    require access token
 func Register(app *fiber.App, cfg Config) {
 	if cfg.UserServiceURL == "" {
@@ -59,11 +62,15 @@ func Register(app *fiber.App, cfg Config) {
 	if cfg.JobServiceURL == "" {
 		cfg.JobServiceURL = envOr("JOB_SERVICE_URL", "http://job-service:8088")
 	}
+	if cfg.AIServiceURL == "" {
+		cfg.AIServiceURL = envOr("AI_SERVICE_URL", "http://ai-service:8084")
+	}
 	user := forward(cfg.UserServiceURL)
 	asset := forward(cfg.AssetServiceURL)
 	escrow := forward(cfg.EscrowServiceURL)
 	dispute := forward(cfg.DisputeServiceURL)
 	job := forward(cfg.JobServiceURL)
+	ai := forward(cfg.AIServiceURL)
 
 	// public media (avatar variants)
 	app.Get("/media/*", user)
@@ -135,6 +142,12 @@ func Register(app *fiber.App, cfg Config) {
 		"/moderation/jobs", "/moderation/jobs/*"} {
 		api.All(p, cfg.RequireAuth, job)
 	}
+
+	// -- ai-service: exactly one route. ai-service has no auth of its own, so
+	// everything else under /matching (freelancer/register, health) falls to the
+	// catch-all below and never reaches it.
+	// ponytail: no per-account limit here; add a gateway limiter if /matching/match is abused
+	api.Post("/matching/match", cfg.RequireAuth, ai)
 
 	// -- everything else on user-service (me, wallets, rbac, reviews) --
 	api.All("/*", cfg.RequireAuth, user)

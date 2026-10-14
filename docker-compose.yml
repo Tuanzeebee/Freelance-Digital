@@ -82,6 +82,8 @@ services:
       ESCROW_SERVICE_URL: http://escrow-service:8086
       DISPUTE_SERVICE_URL: http://dispute-service:8087
       JOB_SERVICE_URL: http://job-service:8088
+      # ai-service lives under compose profile `ai`; no depends_on on purpose
+      AI_SERVICE_URL: http://ai-service:8084
       # D6: gateway signs forwarded X-User-* identity headers with this secret.
       INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
     # Proxies user-service, asset-service, escrow-service, dispute-service, job-service (internal/proxy/proxy.go).
