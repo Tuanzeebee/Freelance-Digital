@@ -48,6 +48,14 @@ def create_profile_text(profile: dict) -> str:
     return " ".join(p for p in parts if p)
 
 
+def shares_a_term(query_text_en: str, profile: dict) -> bool:
+    """True when the profile's retrieval text holds at least one query token.
+
+    BM25Okapi's score is not that signal: a profile sharing nothing scores exactly 0,
+    but on a tiny index a shared term's IDF is also <= 0 (one card scores negative)."""
+    return not set(_tokenize(query_text_en)).isdisjoint(_tokenize(create_profile_text(profile)))
+
+
 class FreelancerBM25Index:
     """In-process BM25Okapi index over freelancer profiles.
 

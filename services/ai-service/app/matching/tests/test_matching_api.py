@@ -178,3 +178,47 @@ def test_match_empty_index_returns_empty_list(card_client):
     resp = card_client.post(MATCH_URL, json={"title": "python developer", "top_k": 3})
     assert resp.status_code == 200
     assert resp.json()["matches"] == []
+
+
+def _card(account_id: str, headline: str, skills: list[str]) -> dict:
+    return {"account_id": account_id, "username": account_id, "display_name": account_id, "avatar_url": "",
+            "headline": headline, "bio": "", "skills": skills, "rating": 4.0, "rating_count": 1, "active": True}
+
+
+def test_match_no_shared_term_returns_empty(card_client):
+    # BM25 returns its top-k even at score 0; a freelancer sharing no term with the job is no match.
+    matching_router.apply_match_card(_card("acc-a", "Zzqxfigma designer", ["zzqxfigma"]))
+    resp = card_client.post(MATCH_URL, json={"title": "python backend", "required_skills": ["django"], "top_k": 3})
+    assert resp.status_code == 200
+    assert resp.json()["matches"] == []
+
+
+def test_match_tiny_index_keeps_real_matches(card_client):
+    # With 1-2 cards BM25Okapi scores a shared term at <= 0 (IDF), so the filter is on term overlap, not score.
+    matching_router.apply_match_card(_card("acc-a", "Zzqxfigma designer", ["zzqxfigma"]))
+    matching_router.apply_match_card(_card("acc-b", "Zzqxgolang engineer", ["zzqxgolang"]))
+    body = card_client.post(MATCH_URL, json={"title": "zzqxfigma", "required_skills": ["zzqxfigma"], "top_k": 3}).json()
+    assert [m["id"] for m in body["matches"]] == ["acc-a"]
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"title": "x" * 121},
+        {"description": "x" * 5001},
+        {"required_skills": ["s"] * 16},
+        {"required_skills": ["x" * 51]},
+        {"experience_level": "x" * 51},
+        {"top_k": 0},
+        {"top_k": 51},
+    ],
+)
+def test_match_request_over_job_limits_is_422(card_client, patch):
+    # Same bounds as job-service (title 120, description 5000, 15 skills x 50), so one call stays cheap.
+    payload = {"title": "python developer", "top_k": 3, **patch}
+    assert card_client.post(MATCH_URL, json=payload).status_code == 422
+
+
+def test_match_request_at_job_limits_is_accepted(card_client):
+    payload = {"title": "x" * 120, "description": "y" * 5000, "required_skills": ["z" * 50] * 15, "top_k": 50}
+    assert card_client.post(MATCH_URL, json=payload).status_code == 200

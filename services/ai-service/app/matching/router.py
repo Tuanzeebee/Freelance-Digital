@@ -25,7 +25,7 @@ from app.matching.schemas import (
     MatchResponse,
     RegisterResponse,
 )
-from app.matching.services.bm25_index import FreelancerBM25Index
+from app.matching.services.bm25_index import FreelancerBM25Index, shares_a_term
 from app.matching.services.language_router import detect_language
 from app.matching.services.reranker import MatchingReRanker
 from app.matching.services.sbert_fallback import SBERTFallbackIndex
@@ -112,16 +112,22 @@ def match(req: MatchRequest) -> MatchResponse:
     )
 
     if detect_language(job_text) == "en":
-        candidates = _bm25_index.search(job_text, _RETRIEVE_K)
-        method, score_key = "bm25", "bm25_score"
+        query, method = job_text, "bm25"
     else:
         try:
-            translated = _translator.translate_vi_to_en(job_text)
-            candidates = _bm25_index.search(translated, _RETRIEVE_K)
-            method, score_key = "bm25_translated", "bm25_score"
+            query, method = _translator.translate_vi_to_en(job_text), "bm25_translated"
         except TranslationError:
-            candidates = _sbert_fallback.search(job_text, _RETRIEVE_K)
-            method, score_key = "sbert_fallback", "sbert_score"
+            query, method = None, "sbert_fallback"
+
+    if query is None:
+        candidates = _sbert_fallback.search(job_text, _RETRIEVE_K)
+        score_key = "sbert_score"
+    else:
+        # BM25 returns its top-k even when nothing matched; a freelancer sharing no
+        # term with the job is no match (the reranker would still show a lone one
+        # at retrieval_norm 1.0). SBERT similarity has no such zero, so only here.
+        candidates = [c for c in _bm25_index.search(query, _RETRIEVE_K) if shares_a_term(query, c)]
+        score_key = "bm25_score"
 
     ranked = _reranker.rerank(
         candidates, req.required_skills, retrieval_score_key=score_key, top_k=req.top_k

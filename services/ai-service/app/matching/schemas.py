@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -10,12 +10,14 @@ RetrievalMethod = Literal["bm25", "bm25_translated", "sbert_fallback"]
 
 
 class MatchRequest(BaseModel):
-    title: str
-    description: str = ""
-    required_skills: list[str] = Field(default_factory=list)
+    # Bounds = job-service's job limits (ADR-008): a job that can be posted can be
+    # matched, and one call stays cheap (VI translation is ~1s of CPU per call).
+    title: str = Field(max_length=120)
+    description: str = Field("", max_length=5000)
+    required_skills: list[Annotated[str, Field(max_length=50)]] = Field(default_factory=list, max_length=15)
     # Present in the job-posting contract (muc 2) but not used in ranking yet.
     budget: float | None = None
-    experience_level: str | None = None
+    experience_level: str | None = Field(None, max_length=50)
     top_k: int = Field(5, ge=1, le=50)
 
 
