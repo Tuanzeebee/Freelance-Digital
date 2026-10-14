@@ -43,7 +43,7 @@ import SpendingDashboardView from './SpendingDashboardView';
 import StakeOverviewView from '../wallet/StakeOverviewView';
 import FinancialReportExportView from './FinancialReportExportView';
 import UserManagementView from '../admin/UserManagementView';
-import type { Job } from '../../../lib/jobs';
+import type { Job, JobView } from '../../../lib/jobs';
 
 import { 
   FolderGit, 
@@ -84,16 +84,6 @@ interface ApplyJobData {
   clientName?: string;
   category?: string;
   image?: string;
-}
-
-interface CloseJobData {
-  id: string;
-  title: string;
-  category: string;
-  postedDate: string;
-  deadline: string;
-  budget: string;
-  applicants: number;
 }
 
 interface DashboardViewProps {
@@ -169,7 +159,7 @@ export default function DashboardView({
   // Selected job for apply proposal
   const [selectedJobData, setSelectedJobData] = useState<ApplyJobData | null>(null);
   // Selected job to close/delete
-  const [selectedCloseJob, setSelectedCloseJob] = useState<CloseJobData | null>(null);
+  const [selectedCloseJob, setSelectedCloseJob] = useState<JobView | null>(null);
   // AI suggest pricing job title
   const [aiSuggestJobTitle, setAiSuggestJobTitle] = useState<string>("Thiết kế Landing Page SaaS");
 
