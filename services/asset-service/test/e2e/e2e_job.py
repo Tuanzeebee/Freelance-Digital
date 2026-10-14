@@ -3,8 +3,8 @@ Real accounts (register -> Mailhog OTP -> login -> persona), real ClamAV, real M
 Client: draft, presigned PUT + complete (clean PNG; EICAR in a zip -> rejected/infected;
 zip holding setup.exe -> rejected/archive; .rar -> 400), a never-uploaded file blocks publish
 (409 ATTACHMENTS_PENDING + pending_ids, then removed), Figma host check, publish twice.
-Guest: sees one clean file and downloads the original bytes (nosniff, attachment); the
-freelancer is refused POST /jobs; a job with a t.me link is flagged, listed for the moderator
+Guest: sees one clean file but downloading needs a sign-in (401, ruling 40); a signed-in
+freelancer downloads the original bytes (nosniff, attachment); the freelancer is refused POST /jobs; a job with a t.me link is flagged, listed for the moderator
 (flags hidden from guests) and closed by the moderator; a second client who uploads two EICARs
 is locked out of posting (POSTING_BLOCKED); MinIO holds the file sealed (no PNG header).
 Proposals (minimal, no accept/hire): freelancer applies (201, no moderation flags), a second apply is
@@ -242,24 +242,25 @@ st, j = api("POST", f"/jobs/{job}/publish", None, client)
 check("9. publish a second time -> 200, same job, same published_at",
       st == 200 and j["data"]["status"] == "open" and j["data"]["published_at"] == published.get("published_at"), (st, j))
 
-# 10. guest view + download
+# 10. guest view; downloads need a signed-in account (ruling 40)
 st, j = api("GET", f"/jobs?q={RUN}")
 item = next((i for i in j.get("data", {}).get("items", []) if i["job"]["id"] == job), None)
 files = (item or {}).get("attachments", [])
-st2, body, hd = 0, b"", {}
+st_guest, st2, body, hd = 0, 0, b"", {}
 if files:
-    st2, _, body, hd = http("GET", f"{GW}/jobs/{job}/attachments/{files[0]['id']}/content")
+    st_guest = http("GET", f"{GW}/jobs/{job}/attachments/{files[0]['id']}/content")[0]
+    st2, _, body, hd = http("GET", f"{GW}/jobs/{job}/attachments/{files[0]['id']}/content", token=freelancer)
 check("10a. guest lists the job with exactly one attachment (the clean PNG)",
       st == 200 and item is not None and len(files) == 1 and files[0]["id"] == a_png.get("id")
       and files[0]["scan_status"] == "clean", (st, item))
-check("10b. guest downloads the original bytes, nosniff + attachment",
-      st2 == 200 and body == good and hd.get("X-Content-Type-Options") == "nosniff"
-      and hd.get("Content-Disposition", "").startswith("attachment"), (st2, len(body), dict(hd)))
+check("10b. guest download -> 401; a signed-in freelancer gets the original bytes, nosniff + attachment",
+      st_guest == 401 and st2 == 200 and body == good and hd.get("X-Content-Type-Options") == "nosniff"
+      and hd.get("Content-Disposition", "").startswith("attachment"), (st_guest, st2, len(body), dict(hd)))
 st, j = api("GET", f"/jobs/{job}", None, client)
 check("10c. owner sees every file (clean + two rejected), the freelancer only the clean one",
       st == 200 and sorted(a["scan_status"] for a in j["data"]["attachments"]) == ["clean", "rejected", "rejected"]
       and [a["id"] for a in api("GET", f"/jobs/{job}", None, freelancer)[1]["data"]["attachments"]] == [a_png["id"]], j)
-for who, tok in (("guest", None), ("owner", client)):
+for who, tok in (("freelancer", freelancer), ("owner", client)):
     st = http("GET", f"{GW}/jobs/{job}/attachments/{a_eicar['id']}/content", token=tok)[0]
     check(f"10d. the rejected EICAR file is never served ({who}) -> 404", st == 404, st)
 

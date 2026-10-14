@@ -4,9 +4,12 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gofiber/fiber/v2"
+
+	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
 )
 
 // upstream echoes its name so the test can see which service got the call.
@@ -229,8 +232,10 @@ func TestRegister_JobRoutes_ForwardToJobService(t *testing.T) {
 		{"GET", "/api/v1/jobs", false, 200, "job"},
 		{"GET", "/api/v1/jobs?category=design&skills=figma,ui", false, 200, "job"},
 		{"GET", "/api/v1/jobs/7c0a", false, 200, "job"},
-		{"GET", "/api/v1/jobs/7c0a/attachments/9d1b/content", false, 200, "job"},
-		// everything else needs a token before it reaches job-service
+		// everything else needs a token before it reaches job-service, file downloads
+		// included (ruling 40: any signed-in account)
+		{"GET", "/api/v1/jobs/7c0a/attachments/9d1b/content", false, 401, ""},
+		{"GET", "/api/v1/jobs/7c0a/attachments/9d1b/content", true, 200, "job"},
 		{"POST", "/api/v1/jobs", false, 401, ""},
 		{"POST", "/api/v1/jobs", true, 200, "job"},
 		{"PUT", "/api/v1/jobs/7c0a", false, 401, ""},
@@ -304,5 +309,50 @@ func TestRegister_MatchingOnlyMatchRoute(t *testing.T) {
 			t.Errorf("%s %s authed=%v: got %d %q, want %d %q",
 				tc.method, tc.path, tc.authed, resp.StatusCode, body, tc.wantStatus, tc.wantBody)
 		}
+	}
+}
+
+// /matching/match costs ai-service up to ~1s of CPU (VI translation), so it is
+// limited per account: one over matchPerMinute is 429, another account still passes.
+func TestRegister_MatchingLimitedPerAccount(t *testing.T) {
+	user, ai := upstream("user"), upstream("ai")
+	defer user.Close()
+	defer ai.Close()
+
+	// Like the real JWT middleware: the last byte of the bearer value stands in for the account.
+	auth := func(c *fiber.Ctx) error {
+		tok := c.Get("Authorization")
+		if tok == "" {
+			return c.SendStatus(fiber.StatusUnauthorized)
+		}
+		claims := &goauth.AccessClaims{}
+		claims.AccountID[0] = tok[len(tok)-1]
+		c.Locals(goauth.LocalClaims, claims)
+		return c.Next()
+	}
+	app := fiber.New()
+	Register(app, Config{UserServiceURL: user.URL, AssetServiceURL: user.URL, EscrowServiceURL: user.URL,
+		DisputeServiceURL: user.URL, JobServiceURL: user.URL, AIServiceURL: ai.URL, RequireAuth: auth, OptionalAuth: optionalAuth})
+
+	call := func(token string) (int, string) {
+		req := httptest.NewRequest("POST", "/api/v1/matching/match", nil)
+		req.Header.Set("Authorization", token)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(body)
+	}
+	for i := range matchPerMinute {
+		if status, _ := call("Bearer a"); status != 200 {
+			t.Fatalf("call %d: %d, want 200", i+1, status)
+		}
+	}
+	if status, body := call("Bearer a"); status != 429 || !strings.Contains(body, `"RATE_LIMITED"`) {
+		t.Fatalf("over the limit: %d %s, want 429 RATE_LIMITED", status, body)
+	}
+	if status, _ := call("Bearer b"); status != 200 {
+		t.Fatalf("another account: %d, want 200", status)
 	}
 }
