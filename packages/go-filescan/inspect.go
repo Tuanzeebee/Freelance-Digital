@@ -3,6 +3,8 @@ package filescan
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/binary"
+	"encoding/xml"
 	"fmt"
 	"io"
 	"net/http"
@@ -51,7 +53,8 @@ var mimeByExt = map[string]string{
 
 var (
 	executableExt = setOf(".exe", ".dll", ".scr", ".com", ".bat", ".cmd", ".ps1", ".vbs", ".vbe", ".js", ".jse",
-		".wsf", ".wsh", ".hta", ".jar", ".msi", ".apk", ".lnk", ".sh", ".app", ".dmg")
+		".wsf", ".wsh", ".hta", ".jar", ".msi", ".apk", ".lnk", ".sh", ".app", ".dmg",
+		".pif", ".cpl", ".reg", ".msp", ".chm", ".xll", ".url", ".scf", ".img", ".vhd", ".vhdx", ".msix", ".appx")
 	archiveExt = setOf(".zip", ".rar", ".7z", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".cab", ".iso")
 	// pdfActive are PDF names that run code or smuggle files. /OpenAction is
 	// deliberately absent: ordinary PDFs use it to set the initial zoom.
@@ -108,6 +111,11 @@ func Inspect(name string, data []byte, lim ZipLimits) Verdict {
 // checkZip applies the shared zip rules and returns a non-empty detail on
 // the first violation.
 func checkZip(data []byte, lim ZipLimits) (*zip.Reader, string) {
+	// zip.NewReader allocates a File per central-directory record before
+	// anything can count them (~200 bytes each), so bound the count first.
+	if detail := zipRecordBound(data, lim.MaxFiles); detail != "" {
+		return nil, detail
+	}
 	// Any NewReader error (corrupt, or ErrInsecurePath for ../ names) is a reject.
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
@@ -172,13 +180,82 @@ func checkZip(data []byte, lim ZipLimits) (*zip.Reader, string) {
 
 func isDirName(name string) bool { return strings.HasSuffix(name, "/") }
 
+// zipRecordBound refuses, without allocating, a zip whose central directory
+// holds more than limit records. It mirrors archive/zip's readDirectoryEnd: the
+// end record (or its zip64 record when a field holds a sentinel) declares the
+// count, and the records are counted from both places the reader may start,
+// because it reads records until the signature stops matching and compares
+// only the low 16 bits with the declared count.
+func zipRecordBound(data []byte, limit int) string {
+	const eocdLen, locLen, eocd64Len = 22, 20, 56
+	le, size, end := binary.LittleEndian, int64(len(data)), int64(-1)
+	for i := size - eocdLen; i >= 0 && i >= size-65*1024; i-- { // archive/zip searches the last 65KiB
+		if string(data[i:i+4]) == "PK\x05\x06" {
+			end = i
+			break
+		}
+	}
+	if end < 0 {
+		return "no end of central directory record"
+	}
+	if end+eocdLen+int64(le.Uint16(data[end+20:])) > size {
+		return "truncated end of central directory comment"
+	}
+	count := uint64(le.Uint16(data[end+10:]))
+	dirSize, dirOff := uint64(le.Uint32(data[end+12:])), uint64(le.Uint32(data[end+16:]))
+	// archive/zip's own zip64 trigger includes dirSize == 0xffff.
+	if count == 0xffff || dirSize == 0xffff || dirSize == 0xffffffff || dirOff == 0xffffffff {
+		loc := end - locLen
+		switch {
+		case loc >= 0 && string(data[loc:loc+4]) == "PK\x06\x07" && le.Uint32(data[loc+4:]) == 0 && le.Uint32(data[loc+16:]) == 1:
+			p := le.Uint64(data[loc+8:])
+			if size < eocd64Len || p > uint64(size-eocd64Len) || string(data[p:p+4]) != "PK\x06\x06" {
+				return "unreadable zip64 end of central directory"
+			}
+			count, dirSize, dirOff, end = le.Uint64(data[p+32:]), le.Uint64(data[p+40:]), le.Uint64(data[p+48:]), int64(p)
+		case count == 0xffff || dirSize == 0xffffffff || dirOff == 0xffffffff:
+			return "zip64 sentinel without a zip64 end of central directory"
+		}
+	}
+	if count > uint64(limit) {
+		return fmt.Sprintf("%d entries exceed %d", count, limit)
+	}
+	n := countRecords(data, dirOff, limit)
+	if dirSize <= uint64(end) { // the reader's other start: a prefix implied by the end record
+		n = max(n, countRecords(data, uint64(end)-dirSize, limit))
+	}
+	if n > limit {
+		return fmt.Sprintf("central directory holds more than %d entries", limit)
+	}
+	return ""
+}
+
+// countRecords counts consecutive central-directory headers from off,
+// stopping once past limit.
+func countRecords(data []byte, off uint64, limit int) int {
+	size, n := uint64(len(data)), 0
+	for ; n <= limit && off < size && size-off >= 46 && string(data[off:off+4]) == "PK\x01\x02"; n++ {
+		h := data[off:]
+		off += 46 + uint64(binary.LittleEndian.Uint16(h[28:])) + uint64(binary.LittleEndian.Uint16(h[30:])) +
+			uint64(binary.LittleEndian.Uint16(h[32:]))
+	}
+	return n
+}
+
 // unsafeEntryName flags path traversal, absolute and backslash paths, and
 // characters that make extraction tools see a different name than we do:
 // control characters (C tools stop at NUL) and ':' (drive letters, NTFS
-// alternate data streams such as "evil.exe:s").
+// alternate data streams such as "evil.exe:s"). Traversal is a ".." segment;
+// extraction strips trailing dots and spaces, so "..." and ".. " are too,
+// while "report..v2.pdf" is an ordinary name.
 func unsafeEntryName(name string) bool {
-	if strings.Contains(name, "..") || strings.HasPrefix(name, "/") || strings.Contains(name, `\`) {
+	if strings.HasPrefix(name, "/") || strings.Contains(name, `\`) {
 		return true
+	}
+	for _, seg := range strings.Split(name, "/") {
+		if strings.Contains(seg, "..") && strings.TrimRight(seg, ". ") == "" {
+			return true
+		}
 	}
 	for i := 0; i < len(name); i++ {
 		if c := name[i]; c < 0x20 || c == 0x7f || c == ':' {
@@ -209,7 +286,56 @@ func checkDocx(zr *zip.Reader) (Reject, string) {
 	if macro != "" {
 		return RejectMacro, fmt.Sprintf("docx contains %q", macro)
 	}
+	for _, f := range zr.File {
+		if strings.HasSuffix(strings.ToLower(f.Name), ".rels") {
+			if detail := externalRel(f); detail != "" {
+				return RejectActive, detail
+			}
+		}
+	}
 	return RejectNone, ""
+}
+
+// externalRelTypes are relationship types Word follows to a remote target
+// when the document opens (template injection, remote OLE, frames,
+// subdocuments). External hyperlinks are fine: they need a click.
+var externalRelTypes = []string{"/oleobject", "/attachedtemplate", "/frame", "/subdocument"}
+
+// maxRelsBytes caps one .rels part; real ones are a few KB.
+const maxRelsBytes = 1 << 20
+
+// externalRel returns a detail when a relationships part points one of
+// externalRelTypes at an external target, or cannot be read (fail closed).
+func externalRel(f *zip.File) string {
+	rc, err := f.Open()
+	if err != nil {
+		return fmt.Sprintf("open %q: %v", f.Name, err)
+	}
+	raw, err := io.ReadAll(io.LimitReader(rc, maxRelsBytes+1))
+	rc.Close()
+	if err != nil || len(raw) > maxRelsBytes {
+		return fmt.Sprintf("rels part %q unreadable or over %d bytes", f.Name, maxRelsBytes)
+	}
+	var rels struct {
+		Rel []struct {
+			Type       string `xml:"Type,attr"`
+			TargetMode string `xml:"TargetMode,attr"`
+		} `xml:"Relationship"`
+	}
+	if err := xml.Unmarshal(raw, &rels); err != nil {
+		return fmt.Sprintf("rels part %q: %v", f.Name, err)
+	}
+	for _, r := range rels.Rel {
+		if !strings.EqualFold(r.TargetMode, "External") {
+			continue
+		}
+		for _, suffix := range externalRelTypes {
+			if strings.HasSuffix(strings.ToLower(r.Type), suffix) {
+				return fmt.Sprintf("%q links an external %s", f.Name, r.Type)
+			}
+		}
+	}
+	return ""
 }
 
 // pdfActiveToken returns the first active-content name found in data, or "".
