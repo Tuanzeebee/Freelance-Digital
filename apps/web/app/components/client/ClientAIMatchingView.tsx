@@ -31,7 +31,9 @@ const initialsOf = (name: string) =>
 
 /** Only what the public profile and the match carry; everything else stays empty and the view hides it. */
 function toProfileData(p: PublicProfile, m: MatchedFreelancer): FreelancerProfileData {
-  const name = p.display_name || m.display_name;
+  const name = p.display_name || m.display_name || p.username;
+  const reviews = p.rating_count ?? 0;
+  const rating = reviews > 0 && p.rating_avg ? p.rating_avg : m.rating > 0 ? m.rating.toFixed(1) : undefined;
   return {
     id: m.id,
     name,
@@ -43,6 +45,9 @@ function toProfileData(p: PublicProfile, m: MatchedFreelancer): FreelancerProfil
     avatarInitials: initialsOf(name),
     skills: (p.skills ?? []).map((s) => s.name ?? '').filter(Boolean),
     matchScore: Math.round(m.final_score * 100),
+    verified: p.kyc_verified === true,
+    rating,
+    reviewsCount: reviews > 0 ? reviews : undefined,
   };
 }
 
@@ -159,6 +164,14 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
           <p className="text-xs md:text-sm text-slate-500 dark:text-slate-400 font-semibold mt-1">
             {t.desc}
           </p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button className="relative p-2 rounded-xl bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all">
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+            </svg>
+          </button>
         </div>
       </div>
 
@@ -303,14 +316,14 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
                       />
                     ) : (
                       <div className="w-14 h-14 rounded-full bg-gradient-to-br from-blue-500 to-indigo-500 flex items-center justify-center text-white font-extrabold text-lg shadow-sm border border-white/10 shrink-0">
-                        {initialsOf(freelancer.display_name)}
+                        {initialsOf(freelancer.display_name || freelancer.username)}
                       </div>
                     )}
 
                     <div className="text-left space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-extrabold font-heading text-slate-900 dark:text-white">
-                          {freelancer.display_name}
+                          {freelancer.display_name || freelancer.username}
                         </span>
                         <span className="px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/15 text-blue-600 dark:text-blue-400 text-[10px] font-extrabold">
                           {Math.round(freelancer.final_score * 100)}% {t.matchScore}
@@ -359,13 +372,15 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
                         <Heart className={`w-4 h-4 ${isFav ? 'fill-rose-500' : ''}`} />
                       </button>
 
-                      <button
-                        onClick={() => openProfile(freelancer)}
-                        disabled={openingProfile !== null}
-                        className="px-4 py-2.5 bg-blue-50 dark:bg-blue-900/10 hover:bg-blue-100 dark:hover:bg-blue-900/20 text-blue-600 dark:text-blue-400 text-xs font-extrabold rounded-xl transition-all cursor-pointer disabled:opacity-60 disabled:cursor-wait"
-                      >
-                        {openingProfile === freelancer.username ? t.loadingProfile : t.viewProfile}
-                      </button>
+                      {freelancer.username && (
+                        <button 
+                          onClick={() => openProfile(freelancer)}
+                          disabled={openingProfile !== null}
+                          className="px-4 py-2.5 bg-blue-50 dark:bg-blue-900/10 hover:bg-blue-100 dark:hover:bg-blue-900/20 text-blue-600 dark:text-blue-400 text-xs font-extrabold rounded-xl transition-all cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                        >
+                          {openingProfile === freelancer.username ? t.loadingProfile : t.viewProfile}
+                        </button>
+                      )}
                     </div>
                   </div>
                 </motion.div>

@@ -80,6 +80,8 @@ export interface FreelancerProfileData {
   nftsOwned?: number;
   reputationScore?: number;
   matchScore?: number;
+  /** Identity verified (kyc_verified on the public profile). */
+  verified?: boolean;
   skills?: string[];
   portfolioProjects?: FreelancerProjectItem[];
 }
@@ -222,6 +224,7 @@ export default function ProfileView({
     nftsOwned: profileData?.nftsOwned || sample(14),
     reputationScore: profileData?.reputationScore || sample(92),
     matchScore: profileData?.matchScore || sample(97),
+    verified: profileData?.verified,
     color: profileData?.color || sample('from-teal-500 to-emerald-500'),
     avatarInitials: profileData?.avatarInitials || sample('MA')
   });
@@ -487,13 +490,6 @@ export default function ProfileView({
                 <span className="hidden sm:inline">{isFavorite ? (lang === 'VN' ? 'Đã lưu' : 'Saved') : (lang === 'VN' ? 'Lưu ứng viên' : 'Save')}</span>
               </button>
 
-              <button
-                onClick={() => setInviteModalOpen(true)}
-                className="px-5 py-2.5 rounded-xl bg-brand-cobalt hover:bg-brand-cobalt/90 text-white text-xs font-extrabold shadow-md shadow-brand-cobalt/20 flex items-center gap-2 transition-all active:scale-95 cursor-pointer"
-              >
-                <Send className="w-4 h-4" />
-                <span>{lang === 'VN' ? 'Mời hợp tác ngay' : 'Invite to Project'}</span>
-              </button>
             </div>
           </div>
         )}
@@ -536,12 +532,21 @@ export default function ProfileView({
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
                   <h1 className="text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight font-heading flex items-center gap-2">
                     <span>{profile.name}</span>
-                    <CheckCircle2 className="w-5.5 h-5.5 text-blue-500 fill-blue-500/10 shrink-0" />
+                    {(!isClientViewing || profile.verified) && (
+                      <CheckCircle2 className="w-5.5 h-5.5 text-blue-500 fill-blue-500/10 shrink-0" />
+                    )}
                   </h1>
 
                   {!isClientViewing && (
                     <span className="px-3 py-1 rounded-full bg-brand-cobalt/10 text-brand-cobalt text-[11px] font-extrabold border border-brand-cobalt/20">
                       {t.reputationLevel}
+                    </span>
+                  )}
+
+                  {isClientViewing && profile.rating && (
+                    <span className="px-3 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[11px] font-bold border border-amber-500/20 inline-flex items-center gap-1">
+                      <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                      {profile.rating}{profile.reviewsCount ? ` (${profile.reviewsCount})` : ''}
                     </span>
                   )}
 
@@ -615,15 +620,7 @@ export default function ProfileView({
 
             {/* Quick Action Buttons (Steam/GitHub Style) */}
             <div className="flex flex-wrap lg:flex-col items-center gap-2.5 shrink-0 self-center lg:self-start">
-              {isClientViewing ? (
-                <button
-                  onClick={() => setInviteModalOpen(true)}
-                  className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-brand-cobalt hover:bg-brand-cobalt/90 text-white font-extrabold text-xs shadow-lg shadow-brand-cobalt/25 cursor-pointer transition-all active:scale-95"
-                >
-                  <Send className="w-4 h-4" />
-                  <span>{lang === 'VN' ? 'Mời vào dự án' : 'Hire / Invite'}</span>
-                </button>
-              ) : (
+              {!isClientViewing && (
                 <button
                   onClick={() => setIsEditModalOpen(true)}
                   className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-brand-cobalt hover:bg-brand-cobalt/90 text-white font-bold text-xs shadow-md shadow-brand-cobalt/20 cursor-pointer transition-all active:scale-95"

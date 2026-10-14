@@ -22,6 +22,10 @@ export interface PublicProfile {
   bio?: string;
   /** ISO country code. */
   country?: string;
+  /** NUMERIC(3,2) as a string, e.g. "4.80"; meaningless while rating_count is 0. */
+  rating_avg?: string;
+  rating_count?: number;
+  kyc_verified?: boolean;
   skills?: { name?: string }[];
 }
 

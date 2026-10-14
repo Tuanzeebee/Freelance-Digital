@@ -88,12 +88,32 @@ describe('ClientAIMatchingView', () => {
 
   it('opens the real public profile and leaves out what the profile does not have', async () => {
     m.match.mockResolvedValue({ retrieval_method: 'bm25', matches: [fl({})] });
-    m.api.mockResolvedValue({ username: 'minh', display_name: 'Nguyễn Minh', headline: 'UI/UX Designer', bio: 'Mười năm làm giao diện', skills: [{ name: 'Figma' }] });
+    m.api.mockResolvedValue({ username: 'minh', display_name: 'Nguyễn Minh', headline: 'UI/UX Designer', bio: 'Mười năm làm giao diện', kyc_verified: false, skills: [{ name: 'Figma' }] });
     renderView();
     fireEvent.click(await screen.findByRole('button', { name: 'Xem hồ sơ' }));
     expect(await screen.findByText('Mười năm làm giao diện')).toBeTruthy();
     expect(m.api).toHaveBeenCalledWith('/profiles/minh');
     expect(document.body.textContent).not.toMatch(/Nguyễn Minh Anh|minhanh|0x71C8|USDC/);
+    // no trust signal or invite flow the data does not back
+    expect(document.querySelector('h1 svg')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Mời|Invite|Hire/i })).toBeNull();
+  });
+
+  it('shows the verified tick and the real rating only when the public profile has them', async () => {
+    m.match.mockResolvedValue({ retrieval_method: 'bm25', matches: [fl({ rating: 0 })] });
+    m.api.mockResolvedValue({ username: 'minh', display_name: 'Nguyễn Minh', bio: 'Mười năm làm giao diện', kyc_verified: true, rating_avg: '4.80', rating_count: 12, skills: [] });
+    renderView();
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem hồ sơ' }));
+    await screen.findByText('Mười năm làm giao diện');
+    expect(document.querySelector('h1 svg')).toBeTruthy();
+    expect(screen.getByText(/4\.80 \(12\)/)).toBeTruthy();
+  });
+
+  it('falls back to the username and hides the profile button for an entry without one', async () => {
+    m.match.mockResolvedValue({ retrieval_method: 'bm25', matches: [fl({ id: 'f3', username: 'ghost', display_name: '' }), fl({ id: 'f4', username: '', display_name: '' })] });
+    renderView();
+    expect(await screen.findByText('ghost')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Xem hồ sơ' })).toHaveLength(1);
   });
 
   it('keeps the list and shows an error toast when the profile cannot load', async () => {

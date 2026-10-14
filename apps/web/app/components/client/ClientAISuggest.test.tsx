@@ -26,6 +26,12 @@ describe('ClientAISuggest', () => {
     expect(screen.getByText('Thiết kế landing page')).toBeTruthy();
   });
 
+  it('still shows the tiers when the category is unknown', () => {
+    render(<ClientAISuggest lang="VN" theme="light" job={{ ...job, category: '' }} onBack={noop} onNext={noop} />);
+    expect((document.body.textContent ?? '').replace(/ /g, ' ')).toContain('2.600.000 ₫');
+    expect(screen.queryByText(/Chọn một job/)).toBeNull();
+  });
+
   it('shows a short hint instead of numbers when there is no job', () => {
     render(<ClientAISuggest lang="EN" theme="light" onBack={noop} onNext={noop} />);
     expect(screen.getByText(/Pick a job/)).toBeTruthy();

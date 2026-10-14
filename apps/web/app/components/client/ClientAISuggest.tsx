@@ -86,7 +86,7 @@ export default function ClientAISuggest({
         </div>
       </div>
 
-      {!job || !tiers || !cat ? (
+      {!job || !tiers ? (
         <div className="max-w-3xl mx-auto text-center p-12 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800 rounded-3xl">
           <p className="text-xs font-bold text-slate-400">
             {isVN
@@ -120,7 +120,7 @@ export default function ClientAISuggest({
             <div className="grid grid-cols-2 gap-4 text-xs">
               <div className="bg-slate-50 dark:bg-slate-900/30 p-3 rounded-xl border border-slate-100 dark:border-slate-800/40">
                 <span className="text-slate-400 font-bold block">{isVN ? "Danh mục" : "Category"}</span>
-                <span className="font-extrabold text-slate-900 dark:text-white mt-1 block">{isVN ? cat.vn : cat.en}</span>
+                <span className="font-extrabold text-slate-900 dark:text-white mt-1 block">{cat ? (isVN ? cat.vn : cat.en) : '—'}</span>
               </div>
               <div className="bg-slate-50 dark:bg-slate-900/30 p-3 rounded-xl border border-slate-100 dark:border-slate-800/40">
                 <span className="text-slate-400 font-bold block">{isVN ? "Cấp độ" : "Level"}</span>
@@ -223,8 +223,8 @@ export default function ClientAISuggest({
             <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
             <p className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold leading-relaxed">
               {isVN
-                ? "Ngân sách job của bạn không bị thay đổi. Muốn đổi mức giá, chọn Chỉnh sửa thông tin."
-                : "Your job budget is unchanged. To use another price, choose Edit details."
+                ? "Ngân sách job của bạn không bị thay đổi. Nút Chỉnh sửa thông tin đưa bạn về Quản lý job."
+                : "Your job budget is unchanged. Edit details takes you back to Manage Jobs."
               }
             </p>
           </div>
