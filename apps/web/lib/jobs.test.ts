@@ -6,6 +6,8 @@ import {
   type Attachment,
   type Job,
   demoPriceTiers,
+  formatBudget,
+  formatDeadline,
   downloadAttachment,
   draftDescription,
   isAllowedAttachment,
@@ -322,5 +324,21 @@ describe('network helpers', () => {
     fetchMock.mockResolvedValueOnce(ok({ retrieval_method: 'bm25', matches: [] }));
     await matchFreelancers(job, 3);
     expect(JSON.parse(fetchMock.mock.calls[1][1].body).top_k).toBe(3);
+  });
+});
+
+describe('display helpers', () => {
+  it('formatBudget: range, fixed, equal and unset', () => {
+    const one = (budget_type: Job['budget_type'], budget_min_vnd: number, budget_max_vnd: number) =>
+      formatBudget({ budget_type, budget_min_vnd, budget_max_vnd }).replace(/\s/g, ' ');
+    expect(one('range', 1_000_000, 2_000_000)).toBe('1.000.000 ₫ – 2.000.000 ₫');
+    expect(one('fixed', 500_000, 500_000)).toBe('500.000 ₫');
+    expect(one('range', 500_000, 500_000)).toBe('500.000 ₫');
+    expect(one('', 0, 0)).toBe('—');
+  });
+
+  it('formatDeadline turns a calendar date into dd/mm/yyyy', () => {
+    expect(formatDeadline('2030-01-31')).toBe('31/01/2030');
+    expect(formatDeadline('')).toBe('—');
   });
 });

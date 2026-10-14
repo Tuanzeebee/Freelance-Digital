@@ -19,8 +19,8 @@ import {
 } from 'lucide-react';
 
 import { errorMessage } from '../../../lib/api';
-import { formatDate, formatVND } from '../../../lib/format';
-import { useMyJobs, type JobCategory, type JobView } from '../../../lib/jobs';
+import { formatDate } from '../../../lib/format';
+import { formatBudget, formatDeadline, useMyJobs, type JobCategory, type JobView } from '../../../lib/jobs';
 import JobApplicantsPanel from './JobApplicantsPanel';
 
 type TabId = 'all' | 'draft' | 'recruiting' | 'in_progress' | 'completed' | 'closed';
@@ -56,16 +56,11 @@ export default function ClientManageJobs({
   const [activeTab, setActiveTab] = useState<TabId>('all');
   const [showFilterDropdown, setShowFilterDropdown] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [applicantsOf, setApplicantsOf] = useState<JobView | null>(null);
+  // The trigger element is kept so focus can return to it on close (Safari does not focus buttons on click).
+  const [applicantsOf, setApplicantsOf] = useState<{ view: JobView; trigger: HTMLElement } | null>(null);
 
   const { data, isLoading, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useMyJobs();
   const jobsData = data?.pages.flatMap((p) => p.items) ?? [];
-
-  const budgetText = ({ job }: JobView) => {
-    if (!job.budget_min_vnd && !job.budget_max_vnd) return '—';
-    if (job.budget_type === 'fixed' || job.budget_min_vnd === job.budget_max_vnd) return formatVND(job.budget_min_vnd);
-    return `${formatVND(job.budget_min_vnd)} – ${formatVND(job.budget_max_vnd)}`;
-  };
 
   const getStatusBadge = (status: CardStatus) => {
     switch (status) {
@@ -178,7 +173,7 @@ export default function ClientManageJobs({
           <p role="status" className="text-xs font-bold text-slate-400 text-center py-12">
             {isVN ? 'Đang tải...' : 'Loading...'}
           </p>
-        ) : error ? (
+        ) : error && !data ? (
           <div role="alert" className="bg-red-50 dark:bg-red-950/20 border border-red-200/60 dark:border-red-900/20 rounded-2xl p-4 flex gap-3">
             <div>
               <p className="text-xs text-red-600 dark:text-red-400 font-bold">{errorMessage(error, lang)}</p>
@@ -188,11 +183,20 @@ export default function ClientManageJobs({
             </div>
           </div>
         ) : filteredJobs.length > 0 ? (
-          filteredJobs.map((v) => {
+          <>
+          {error && (
+            <p role="alert" className="text-[11px] font-bold text-red-600 dark:text-red-400">
+              {errorMessage(error, lang)}{' '}
+              <button type="button" onClick={() => refetch()} className="text-[#0052FF] dark:text-blue-400 font-extrabold hover:underline">
+                {isVN ? 'Thử lại' : 'Try again'}
+              </button>
+            </p>
+          )}
+          {filteredJobs.map((v) => {
             const { job } = v;
             const cat = job.category ? CATEGORY[job.category] : null;
             const CategoryIcon = cat?.icon ?? Briefcase;
-            const tags = [...(cat ? [isVN ? cat.vn : cat.en] : []), ...job.skills.slice(0, 2)];
+            const tags = [...new Set([...(cat ? [isVN ? cat.vn : cat.en] : []), ...job.skills.slice(0, 2)])];
             return (
             <div
               key={job.id}
@@ -233,7 +237,7 @@ export default function ClientManageJobs({
                       <>
                         <span className="text-slate-300 dark:text-slate-700">•</span>
                         <span className="text-[11px] text-slate-400 dark:text-slate-500 font-bold">
-                          {isVN ? `Hạn nộp: ${job.deadline.split('-').reverse().join('/')}` : `Deadline: ${job.deadline.split('-').reverse().join('/')}`}
+                          {isVN ? `Hạn nộp: ${formatDeadline(job.deadline)}` : `Deadline: ${formatDeadline(job.deadline)}`}
                         </span>
                       </>
                     )}
@@ -246,10 +250,10 @@ export default function ClientManageJobs({
                 {/* Applicants Counter */}
                 <div className="text-left md:text-right">
                   <p className="text-[11px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-wider">{isVN ? 'Ngân sách' : 'Budget'}</p>
-                  <p className="text-xs font-extrabold text-slate-900 dark:text-white mt-0.5">{budgetText(v)}</p>
+                  <p className="text-xs font-extrabold text-slate-900 dark:text-white mt-0.5">{formatBudget(job)}</p>
                   <button
                     type="button"
-                    onClick={() => setApplicantsOf(v)}
+                    onClick={(e) => setApplicantsOf({ view: v, trigger: e.currentTarget })}
                     className="text-[10px] text-[#0052FF] dark:text-blue-400 font-extrabold mt-0.5 hover:underline"
                   >
                     {isVN ? `${v.applicants_count} ứng tuyển` : `${v.applicants_count} applicants`}
@@ -274,7 +278,8 @@ export default function ClientManageJobs({
 
             </div>
             );
-          })
+          })}
+          </>
         ) : (
           <div className="bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 rounded-2xl p-12 text-center">
             <Briefcase className="w-12 h-12 text-slate-300 dark:text-slate-700 mx-auto mb-3" />
@@ -294,17 +299,21 @@ export default function ClientManageJobs({
             ) : (
               <>
                 <p className="text-sm font-extrabold text-slate-900 dark:text-white">
-                  {isVN ? 'Không tìm thấy Job nào' : 'No jobs found'}
+                  {hasNextPage
+                    ? (isVN ? 'Chưa thấy job nào trong các trang đã tải' : 'No jobs in the pages loaded so far')
+                    : (isVN ? 'Không tìm thấy Job nào' : 'No jobs found')}
                 </p>
                 <p className="text-xs text-slate-400 mt-1">
-                  {isVN ? 'Thay đổi từ khóa tìm kiếm hoặc đăng dự án mới.' : 'Adjust filters or post a brand new project.'}
+                  {hasNextPage
+                    ? (isVN ? 'Bấm Xem thêm để tải các job cũ hơn.' : 'Press Load more to fetch older jobs.')
+                    : (isVN ? 'Thay đổi từ khóa tìm kiếm hoặc đăng dự án mới.' : 'Adjust filters or post a brand new project.')}
                 </p>
               </>
             )}
           </div>
         )}
 
-        {hasNextPage && (
+        {hasNextPage && activeTab !== 'in_progress' && activeTab !== 'completed' && (
           <button
             type="button"
             onClick={() => fetchNextPage()}
@@ -317,7 +326,7 @@ export default function ClientManageJobs({
       </div>
 
       {applicantsOf && (
-        <JobApplicantsPanel lang={lang} jobId={applicantsOf.job.id} jobTitle={applicantsOf.job.title} onClose={() => setApplicantsOf(null)} />
+        <JobApplicantsPanel lang={lang} jobId={applicantsOf.view.job.id} jobTitle={applicantsOf.view.job.title} returnFocusTo={applicantsOf.trigger} onClose={() => setApplicantsOf(null)} />
       )}
 
     </div>

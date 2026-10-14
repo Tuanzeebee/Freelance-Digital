@@ -7,7 +7,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 
 import { api, fetchRaw } from './api';
 import { sha256Hex } from './assets';
-import { parseVND } from './format';
+import { formatVND, parseVND } from './format';
 
 export type JobCategory = 'design' | 'programming' | 'blockchain' | 'writing' | 'marketing' | 'music';
 export type JobLevel = 'beginner' | 'intermediate' | 'expert';
@@ -324,6 +324,20 @@ export function draftDescription(d: WizardState, lang: Lang): string {
   if (deliverables.length) parts.push(`${vn ? 'Bàn giao' : 'Deliverables'}:\n${deliverables.map((x) => `- ${x}`).join('\n')}`);
   if (d.targetAudience.trim()) parts.push(`${vn ? 'Đối tượng' : 'Audience'}: ${d.targetAudience.trim()}`);
   return parts.filter(Boolean).join('\n\n');
+}
+
+// ---- display helpers -----------------------------------------------------------
+
+/** "1.000.000 ₫ – 2.000.000 ₫", a single value for a fixed/equal budget, "—" when nothing is set (drafts). */
+export function formatBudget(j: Pick<Job, 'budget_type' | 'budget_min_vnd' | 'budget_max_vnd'>): string {
+  if (!j.budget_min_vnd && !j.budget_max_vnd) return '—';
+  if (j.budget_type === 'fixed' || j.budget_min_vnd === j.budget_max_vnd) return formatVND(j.budget_min_vnd);
+  return `${formatVND(j.budget_min_vnd)} – ${formatVND(j.budget_max_vnd)}`;
+}
+
+/** "2030-01-31" → "31/01/2030"; "" → "—". The deadline is a calendar date, not an instant. */
+export function formatDeadline(ymd: string): string {
+  return ymd ? ymd.split('-').reverse().join('/') : '—';
 }
 
 // ---- queries ---------------------------------------------------------------------

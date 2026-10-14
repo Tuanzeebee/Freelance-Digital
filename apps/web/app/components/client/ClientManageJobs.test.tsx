@@ -10,6 +10,7 @@ const m = vi.hoisted(() => ({
   proposals: [] as unknown[],
   hasNextPage: false,
   fetchNextPage: vi.fn(),
+  error: null as unknown,
 }));
 
 vi.mock('../../../lib/jobs', async (importOriginal) => {
@@ -19,7 +20,7 @@ vi.mock('../../../lib/jobs', async (importOriginal) => {
     useMyJobs: () => ({
       data: { pages: [{ items: m.items }] },
       isLoading: false,
-      error: null,
+      error: m.error,
       refetch: vi.fn(),
       fetchNextPage: m.fetchNextPage,
       hasNextPage: m.hasNextPage,
@@ -60,6 +61,7 @@ describe('ClientManageJobs', () => {
     ];
     m.proposals = [proposal()];
     m.hasNextPage = false;
+    m.error = null;
   });
   afterEach(cleanup);
 
@@ -92,8 +94,7 @@ describe('ClientManageJobs', () => {
   it('applicants button opens a dialog with the proposal as plain text, Escape closes it', () => {
     renderView();
     const trigger = screen.getByRole('button', { name: '3 ứng tuyển' });
-    trigger.focus();
-    fireEvent.click(trigger);
+    fireEvent.click(trigger); // jsdom, like Safari, does not focus the button on click
     const dialog = screen.getByRole('dialog');
     expect(dialog.getAttribute('aria-modal')).toBe('true');
     expect(within(dialog).getByRole('heading', { name: 'Người ứng tuyển' })).toBeTruthy();
@@ -104,7 +105,7 @@ describe('ClientManageJobs', () => {
     expect(dialog.querySelector('a')).toBeNull();
     expect(dialog.contains(document.activeElement)).toBe(true);
 
-    fireEvent.keyDown(dialog, { key: 'Escape' });
+    fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
@@ -123,5 +124,64 @@ describe('ClientManageJobs', () => {
     expect(nav.close).toHaveBeenCalledWith(m.items[0]);
     fireEvent.click(screen.getByRole('button', { name: 'Xem thêm' }));
     expect(m.fetchNextPage).toHaveBeenCalled();
+  });
+
+  it('Escape and Tab still work after focus drops out of the dialog (selecting text)', () => {
+    renderView();
+    fireEvent.click(screen.getByRole('button', { name: '3 ứng tuyển' }));
+    const dialog = screen.getByRole('dialog');
+    const closeBtn = within(dialog).getByRole('button', { name: 'Đóng' });
+    expect(dialog.getAttribute('tabindex')).toBe('-1');
+
+    // Tab from <body> comes back into the drawer.
+    (document.activeElement as HTMLElement).blur();
+    expect(document.activeElement).toBe(document.body);
+    expect(fireEvent.keyDown(document.body, { key: 'Tab' })).toBe(false);
+    expect(document.activeElement).toBe(closeBtn);
+
+    // Shift+Tab from the dialog container wraps to the last control; Tab on the last control wraps to the first.
+    dialog.focus();
+    expect(fireEvent.keyDown(dialog, { key: 'Tab', shiftKey: true })).toBe(false);
+    expect(document.activeElement).toBe(closeBtn);
+    expect(fireEvent.keyDown(closeBtn, { key: 'Tab' })).toBe(false);
+    expect(document.activeElement).toBe(closeBtn);
+
+    (document.activeElement as HTMLElement).blur();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('while more pages exist an empty tab says so instead of claiming nothing exists', () => {
+    m.hasNextPage = true;
+    renderView();
+    fireEvent.click(screen.getByRole('button', { name: /Đã đóng/ }));
+    expect(screen.getByText('Chưa thấy job nào trong các trang đã tải')).toBeTruthy();
+    expect(screen.queryByText('Không tìm thấy Job nào')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Xem thêm' })).toBeTruthy();
+  });
+
+  it('no Load more on the always-empty In progress / Completed tabs', () => {
+    m.hasNextPage = true;
+    renderView();
+    fireEvent.click(screen.getByRole('button', { name: /thực hiện/ }));
+    expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /hoàn thành/i }));
+    expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
+  });
+
+  it('a failed background refetch keeps the loaded list and shows a small error', () => {
+    m.error = new Error('boom');
+    renderView();
+    expect(screen.getByText('Thiết kế landing page')).toBeTruthy();
+    expect(screen.getByRole('alert')).toBeTruthy();
+  });
+
+  it('repeated skills do not produce duplicate React keys', () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    m.items = [view(job({ skills: ['Figma', 'Figma'] }), 0)];
+    renderView();
+    expect(screen.getAllByText('Figma')).toHaveLength(1);
+    expect(err).not.toHaveBeenCalled();
+    err.mockRestore();
   });
 });

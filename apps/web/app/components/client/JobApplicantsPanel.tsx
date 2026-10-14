@@ -12,45 +12,61 @@ interface JobApplicantsPanelProps {
   lang: 'VN' | 'EN';
   jobId: string;
   jobTitle: string;
+  /** The element that opened the panel; focus goes back to it on close. */
+  returnFocusTo?: HTMLElement | null;
   onClose: () => void;
 }
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
-// Right-hand drawer listing a job's proposals, newest first. Opened from the applicants counter on a
+// Right-hand drawer listing a job's proposals (server order: newest first). Opened from the applicants counter on a
 // job card; focus moves in on open and returns to the trigger on close.
-export default function JobApplicantsPanel({ lang, jobId, jobTitle, onClose }: JobApplicantsPanelProps) {
+export default function JobApplicantsPanel({ lang, jobId, jobTitle, returnFocusTo, onClose }: JobApplicantsPanelProps) {
   const isVN = lang === 'VN';
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const { data, isLoading, error, refetch } = useJobProposals(jobId);
-  const proposals = [...(data ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const proposals = data ?? []; // the server returns them newest first
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   useEffect(() => {
-    const trigger = document.activeElement as HTMLElement | null;
-    panelRef.current?.querySelector<HTMLElement>('button')?.focus();
-    return () => trigger?.focus();
-  }, []);
+    const trigger = returnFocusTo ?? (document.activeElement as HTMLElement | null);
+    const panel = panelRef.current;
+    panel?.querySelector<HTMLElement>('button')?.focus();
 
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      onClose();
-    } else if (e.key === 'Tab') {
-      // Keep Tab inside the dialog.
-      const els = panelRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE);
-      if (!els?.length) return;
-      const first = els[0];
-      const last = els[els.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
+    // On document, not on the dialog: clicking plain text can leave focus on <body>, where a dialog-level handler never fires.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onCloseRef.current();
+      } else if (e.key === 'Tab' && panel) {
+        const els = panel.querySelectorAll<HTMLElement>(FOCUSABLE);
+        if (!els.length) return;
+        const first = els[0];
+        const last = els[els.length - 1];
+        const active = document.activeElement;
+        if (!panel.contains(active)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        } else if (e.shiftKey && (active === first || active === panel)) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && active === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
-    }
-  };
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      trigger?.focus();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per open
+  }, []);
 
   return (
     <div className="fixed inset-0 z-[100] flex justify-end bg-slate-950/40 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -59,11 +75,11 @@ export default function JobApplicantsPanel({ lang, jobId, jobTitle, onClose }: J
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        onKeyDown={onKeyDown}
+        tabIndex={-1}
         initial={{ x: 40, opacity: 0 }}
         animate={{ x: 0, opacity: 1 }}
         transition={{ duration: 0.25, ease: 'easeOut' }}
-        className="h-full w-full max-w-md bg-white dark:bg-[#121824] border-l border-slate-200/60 dark:border-slate-800 shadow-xl flex flex-col"
+        className="h-full w-full max-w-md outline-none bg-white dark:bg-[#121824] border-l border-slate-200/60 dark:border-slate-800 shadow-xl flex flex-col"
       >
         <div className="flex items-start justify-between gap-3 p-5 border-b border-slate-100 dark:border-slate-800/60">
           <div className="min-w-0">

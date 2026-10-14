@@ -43,6 +43,23 @@ describe('ClientCloseJob', () => {
   });
   afterEach(cleanup);
 
+  it('preselects the last reason ("Khác") because the server requires one', async () => {
+    renderView();
+    expect(screen.queryByText(/tùy chọn/i)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
+    await waitFor(() => expect(m.close).toHaveBeenCalledWith({ id: 'j1', reason: 'Khác' }));
+  });
+
+  it('Confirm stays disabled after success so a second delete cannot fire', async () => {
+    renderView();
+    fireEvent.click(screen.getByRole('radio', { name: /Xóa Job/ }));
+    const confirm = screen.getByRole('button', { name: 'Xác nhận' });
+    fireEvent.click(confirm);
+    await waitFor(() => expect((confirm as HTMLButtonElement).disabled).toBe(true));
+    fireEvent.click(confirm);
+    expect(m.remove).toHaveBeenCalledTimes(1);
+  });
+
   it('close sends the chosen reason', async () => {
     renderView();
     fireEvent.change(screen.getByRole('combobox'), { target: { value: '2' } });
