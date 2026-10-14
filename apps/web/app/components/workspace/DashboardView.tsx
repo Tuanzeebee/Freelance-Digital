@@ -142,7 +142,15 @@ export default function DashboardView({
   const [userRole, setUserRole] = useState<'client' | 'freelancer' | 'admin'>(initialUserRole || 'client');
   
   // Active sub-page tab state. Default depends on the active role
-  const [activeSidebar, setActiveSidebar] = useState<string>(initialActiveSidebar || (initialUserRole === 'freelancer' ? 'job-recommendations' : 'post-job'));
+  const [activeSidebar, setActiveSidebarState] = useState<string>(initialActiveSidebar || (initialUserRole === 'freelancer' ? 'job-recommendations' : 'post-job'));
+  // true only after "Edit job" on the matching screen: the wizard re-opens createdJob instead of an empty form.
+  const [editingJob, setEditingJob] = useState(false);
+  // Any navigation (sidebar, mobile tabs, "post a new job" buttons) leaves edit mode, so the wizard can't
+  // silently update the published job; "Edit job" re-enters it right after navigating.
+  const setActiveSidebar = (id: string) => {
+    setEditingJob(false);
+    setActiveSidebarState(id);
+  };
 
   // Store previous props to adjust state during render when props change (official React recommended pattern)
   const [prevProps, setPrevProps] = useState({ initialActiveSidebar, initialUserRole });
@@ -158,8 +166,6 @@ export default function DashboardView({
   
   // Dynamic project creation details
   const [createdJob, setCreatedJob] = useState<Job | null>(null);
-  // true after "Edit job" on the matching screen: the wizard re-opens createdJob instead of an empty form
-  const [editingJob, setEditingJob] = useState(false);
   // Selected job for apply proposal
   const [selectedJobData, setSelectedJobData] = useState<ApplyJobData | null>(null);
   // Selected job to close/delete
@@ -728,12 +734,13 @@ export default function DashboardView({
                 transition={{ duration: 0.35, ease: "easeInOut" }}
               >
                 <ClientPostJobView 
+                  // New key when edit mode ends: a fresh, empty form instead of the edited job's state.
+                  key={editingJob && createdJob ? `edit-${createdJob.id}` : 'new'}
                   lang={lang} 
                   theme={theme} 
                   initialJob={editingJob ? createdJob ?? undefined : undefined}
                   onContinueToMatching={(job) => {
                     setCreatedJob(job);
-                    setEditingJob(false);
                     setAiSuggestJobTitle(job.title);
                     setActiveSidebar('ai-matching');
                   }}
@@ -841,8 +848,8 @@ export default function DashboardView({
                   theme={theme} 
                   job={createdJob ?? undefined}
                   onEditJob={() => {
-                    setEditingJob(true);
                     setActiveSidebar('post-job');
+                    setEditingJob(true);
                   }}
                 />
               </motion.div>

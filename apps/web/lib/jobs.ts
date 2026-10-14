@@ -176,8 +176,8 @@ export function normalizeFigmaUrl(raw: string): string | null {
 
 // ---- wizard validation (mirror of usecase.ValidatePublish) ---------------------
 
-const MIN_VND = 100_000;
-const MAX_VND = 2_000_000_000;
+export const MIN_VND = 100_000;
+export const MAX_VND = 2_000_000_000;
 const MAX_DAYS = 365;
 
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/; // not \n \r \t

@@ -71,11 +71,11 @@ function fillStep2() {
 }
 
 /** From step 2 (already filled) through budget to the given step. */
-async function from2(to: 4 | 5) {
+async function from2(to: 4 | 5, min = '5.000.000', max = '10.000.000') {
   next();
   await screen.findByText('Thiết lập Ngân sách & Thời hạn');
-  type(screen.getByPlaceholderText('VD: 5.000.000'), '5.000.000');
-  type(screen.getByPlaceholderText('VD: 10.000.000'), '10.000.000');
+  type(screen.getByPlaceholderText('VD: 5.000.000'), min);
+  type(screen.getByPlaceholderText('VD: 10.000.000'), max);
   next();
   await screen.findByText(/Ước lượng tham khảo/);
   if (to === 5) {
@@ -84,11 +84,20 @@ async function from2(to: 4 | 5) {
   }
 }
 
-async function toStep(to: 4 | 5) {
+async function toStep(to: 4 | 5, min?: string, max?: string) {
   await toStep2();
   fillStep2();
-  await from2(to);
+  await from2(to, min, max);
 }
+
+/** A promise plus its resolver, to hold a mocked call mid-flight. */
+function deferred<T = void>() {
+  let resolve!: (v: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+const publishButton = () => screen.getByRole('button', { name: /Xác nhận & Đăng Job/ });
 
 describe('ClientPostJobView', () => {
   beforeEach(() => {
@@ -113,6 +122,19 @@ describe('ClientPostJobView', () => {
     await toStep2();
     expect(fileInput().getAttribute('accept')).toBe(ATTACH_ACCEPT);
     expect(screen.queryByText('Brand_Guidelines_v2.pdf')).toBeNull();
+    expect(screen.getByText('Tối ưu bằng AI (demo)')).toBeTruthy();
+  });
+
+  it('TestPostJob_DropzoneKeyboard_EnterAndSpaceOpenFileDialog', async () => {
+    renderView();
+    await toStep2();
+    const click = vi.spyOn(fileInput(), 'click').mockImplementation(() => {});
+    const zone = screen.getByRole('button', { name: /Kéo thả tài liệu/ });
+    expect(zone.getAttribute('tabindex')).toBe('0');
+    fireEvent.keyDown(zone, { key: 'Enter' });
+    fireEvent.keyDown(zone, { key: ' ' });
+    fireEvent.keyDown(zone, { key: 'a' });
+    expect(click).toHaveBeenCalledTimes(2);
   });
 
   it('TestPostJob_LookalikeFigmaHost_InlineError', async () => {
@@ -136,6 +158,27 @@ describe('ClientPostJobView', () => {
     expect(text).toContain('5.000.000 - 10.000.000'); // recommended tier = the client's own budget
   });
 
+  it('TestPostJob_Step4_SliderIsLocalApplyWritesClampedBudget', async () => {
+    renderView();
+    await toStep(4, '100.000', '200.000');
+    const budget = () => (screen.getByText('Ngân sách của bạn').nextElementSibling?.textContent ?? '').replace(/\s/g, ' ');
+    expect(budget()).toBe('100.000 ₫ - 200.000 ₫');
+
+    // economy = [80.000, 100.000]: Apply must not go below the 100.000 VND minimum
+    fireEvent.click(screen.getByText('Phổ thông'));
+    fireEvent.click(screen.getByRole('button', { name: /Áp dụng mức giá đã chọn/ }));
+    expect(budget()).toBe('100.000 ₫ - 100.000 ₫');
+
+    // moving the slider changes nothing until Apply (premium is now [100.000, 130.000])
+    const slider = screen.getByRole('slider') as HTMLInputElement;
+    expect([slider.min, slider.max]).toEqual(['80000', '130000']);
+    fireEvent.change(slider, { target: { value: '120000' } });
+    expect(screen.getByText('120.000 VND')).toBeTruthy();
+    expect(budget()).toBe('100.000 ₫ - 100.000 ₫');
+    fireEvent.click(screen.getByRole('button', { name: /Áp dụng mức giá đã chọn/ }));
+    expect(budget()).toBe('105.000 ₫ - 135.000 ₫'); // premium width (30.000) centred on 120.000
+  });
+
   it('TestPostJob_FirstUpload_CreatesDraftThenShowsScanChips', async () => {
     m.create.mockResolvedValue(job());
     m.upload.mockImplementation(async (_id: string, file: File, onState: (a: object) => void) => {
@@ -152,6 +195,10 @@ describe('ClientPostJobView', () => {
     expect(await screen.findByText('An toàn')).toBeTruthy();
     expect(await screen.findByText('Bị từ chối')).toBeTruthy();
     expect(screen.getByText('Phát hiện mã độc')).toBeTruthy();
+    const region = screen.getAllByRole('status').find((el) => el.textContent?.includes('eicar.png'));
+    expect(region?.getAttribute('aria-live')).toBe('polite');
+    expect(region?.textContent).toContain('Bị từ chối');
+    expect(region?.textContent).toContain('Phát hiện mã độc');
     expect(m.create).toHaveBeenCalledTimes(1);
     expect(m.upload.mock.calls.map((c) => [c[0], (c[1] as File).name])).toEqual([['j1', 'brief.pdf'], ['j1', 'eicar.png']]);
     expect(screen.getByRole('alert').textContent).toContain('tool.rar');
@@ -164,23 +211,30 @@ describe('ClientPostJobView', () => {
     m.upload.mockImplementation(async (_id: string, _f: File, onState: (a: object) => void) => {
       onState({ id: 'a1', scan_status: 'pending', progress: 0 });
       onState({ id: 'a1', progress: 1 });
+      throw new ApiError(503, 'SCAN_UNAVAILABLE', 'scanner down');
     });
     m.publish
       .mockRejectedValueOnce(new ApiError(409, 'ATTACHMENTS_PENDING', 'pending', { pending_ids: ['a1'] }))
       .mockResolvedValueOnce(job({ status: 'open' }));
-    m.removeAttachment.mockResolvedValue(undefined);
+    const del = deferred();
+    m.removeAttachment.mockReturnValue(del.promise);
     const onContinue = renderView();
     await toStep2();
     fireEvent.change(fileInput(), { target: { files: [new File(['x'], 'big.zip')] } });
-    expect(await screen.findByText('Đang quét')).toBeTruthy();
+    expect(await screen.findByText('Chưa quét xong')).toBeTruthy();
     fillStep2();
     await from2(5);
 
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận & Đăng Job/ }));
     expect(await screen.findByText(/Xoá tệp này để đăng job/)).toBeTruthy(); // back on step 2, file flagged
     expect(m.update).toHaveBeenCalledWith(expect.objectContaining({ id: 'j1' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Xoá tệp big.zip' }));
-    await waitFor(() => expect(m.removeAttachment).toHaveBeenCalledWith({ jobId: 'j1', attachmentId: 'a1' }));
+    const remove = screen.getByRole('button', { name: 'Xoá tệp big.zip' }) as HTMLButtonElement;
+    fireEvent.click(remove);
+    await waitFor(() => expect(remove.disabled).toBe(true));
+    fireEvent.click(remove);
+    expect(m.removeAttachment).toHaveBeenCalledTimes(1);
+    expect(m.removeAttachment).toHaveBeenCalledWith({ jobId: 'j1', attachmentId: 'a1' });
+    del.resolve();
     await waitFor(() => expect(screen.queryByText('big.zip')).toBeNull());
 
     await from2(5);
@@ -197,7 +251,94 @@ describe('ClientPostJobView', () => {
     await toStep(5);
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận & Đăng Job/ }));
     expect(await screen.findByText('Thông tin cơ bản của Job')).toBeTruthy();
-    expect(screen.getByRole('alert').textContent).toContain('title');
+    const toast = screen.getByRole('alert').textContent ?? '';
+    expect(toast).toContain('Tiêu đề công việc: Giá trị chưa hợp lệ');
+    expect(toast).not.toContain('required');
+  });
+
+  it('TestPostJob_PublishInvalidState_JobSpecificMessage', async () => {
+    m.create.mockResolvedValue(job());
+    m.publish.mockRejectedValue(new ApiError(409, 'INVALID_STATE', 'job is closed'));
+    renderView();
+    await toStep(5);
+    fireEvent.click(publishButton());
+    expect((await screen.findByRole('alert')).textContent).toContain('Job đã đóng hoặc đổi trạng thái, hãy tải lại.');
+  });
+
+  it('TestPostJob_RemoveBeforeServerId_DeletesOnceIdArrives', async () => {
+    m.create.mockResolvedValue(job());
+    m.removeAttachment.mockResolvedValue(undefined);
+    const gate = deferred();
+    m.upload.mockImplementation(async (_id: string, _f: File, onState: (a: object) => void) => {
+      await gate.promise; // still declaring when the client removes the row
+      onState({ id: 'a5', scan_status: 'pending', progress: 0 });
+      onState({ id: 'a5', progress: 1 });
+      onState({ id: 'a5', scan_status: 'clean' });
+    });
+    renderView();
+    await toStep2();
+    fireEvent.change(fileInput(), { target: { files: [new File(['x'], 'late.pdf')] } });
+    expect(await screen.findByText('Đang tải lên')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Xoá tệp late.pdf' }));
+    expect(screen.queryByText('late.pdf')).toBeNull();
+    expect(m.removeAttachment).not.toHaveBeenCalled(); // no id yet
+
+    gate.resolve();
+    await waitFor(() => expect(m.removeAttachment).toHaveBeenCalledWith({ jobId: 'j1', attachmentId: 'a5' }));
+    expect(m.removeAttachment).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('late.pdf')).toBeNull(); // later scan results don't resurrect the row
+    expect(screen.queryByText('An toàn')).toBeNull();
+  });
+
+  it('TestPostJob_RemoveBeforeServerId_DeleteFails_RowComesBack', async () => {
+    m.create.mockResolvedValue(job());
+    m.removeAttachment.mockRejectedValue(new ApiError(429, 'RATE_LIMITED', 'slow down'));
+    const gate = deferred();
+    m.upload.mockImplementation(async (_id: string, _f: File, onState: (a: object) => void) => {
+      await gate.promise;
+      onState({ id: 'a6', scan_status: 'pending', progress: 0 });
+    });
+    renderView();
+    await toStep2();
+    fireEvent.change(fileInput(), { target: { files: [new File(['x'], 'keep.pdf')] } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Xoá tệp keep.pdf' }));
+    expect(screen.queryByText('keep.pdf')).toBeNull();
+    gate.resolve();
+    // still on the server: the row returns with the reason, removable again
+    expect(await screen.findByText('keep.pdf')).toBeTruthy();
+    expect(screen.getByText(/Bạn thao tác quá nhanh/)).toBeTruthy();
+  });
+
+  it('TestPostJob_PublishWhileScanning_BlockedWithToast', async () => {
+    m.create.mockResolvedValue(job());
+    m.upload.mockImplementation(async (_id: string, _f: File, onState: (a: object) => void) => {
+      onState({ id: 'a1', scan_status: 'pending', progress: 0 });
+      onState({ id: 'a1', progress: 1 });
+      await new Promise(() => {}); // the scan never finishes in this test
+    });
+    renderView();
+    await toStep2();
+    fireEvent.change(fileInput(), { target: { files: [new File(['x'], 'scan.pdf')] } });
+    expect(await screen.findByText('Đang quét')).toBeTruthy();
+    fillStep2();
+    await from2(5);
+    fireEvent.click(publishButton());
+    expect((await screen.findByRole('alert')).textContent).toContain('Đang quét tệp, vui lòng đợi');
+    expect(m.update).not.toHaveBeenCalled();
+    expect(m.publish).not.toHaveBeenCalled();
+  });
+
+  it('TestPostJob_UploadFailsBeforeId_ChipSaysUploadFailed', async () => {
+    m.create.mockResolvedValue(job());
+    m.upload.mockRejectedValue(new ApiError(409, 'ATTACHMENT_LIMIT', 'limit'));
+    renderView();
+    await toStep2();
+    fireEvent.change(fileInput(), { target: { files: [new File(['x'], 'eleventh.pdf')] } });
+    expect(await screen.findByText('Tải lên thất bại')).toBeTruthy();
+    expect(screen.getByText('Job này đã đạt số tệp đính kèm tối đa.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Xoá tệp eleventh.pdf' }));
+    expect(screen.queryByText('eleventh.pdf')).toBeNull();
+    expect(m.removeAttachment).not.toHaveBeenCalled(); // nothing was stored server-side
   });
 
   it('TestPostJob_InitialJob_PrefillsFormAndFlagsLeftoverPendingFile', async () => {
