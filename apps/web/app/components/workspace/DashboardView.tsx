@@ -148,8 +148,6 @@ export default function DashboardView({
   const [selectedJobData, setSelectedJobData] = useState<JobView | null>(null);
   // Selected job to close/delete
   const [selectedCloseJob, setSelectedCloseJob] = useState<JobView | null>(null);
-  // AI suggest pricing job title
-  const [aiSuggestJobTitle, setAiSuggestJobTitle] = useState<string>("Thiết kế Landing Page SaaS");
 
   // Projects sub-tabs state (to show both bottom panels from mockup)
   const [, setProjectSubTab] = useState<'in-progress' | 'completed'>('in-progress');
@@ -719,7 +717,6 @@ export default function DashboardView({
                   initialJob={editingJob ? createdJob ?? undefined : undefined}
                   onContinueToMatching={(job) => {
                     setCreatedJob(job);
-                    setAiSuggestJobTitle(job.title);
                     setActiveSidebar('ai-matching');
                   }}
                 />
@@ -743,8 +740,8 @@ export default function DashboardView({
                     setSelectedCloseJob(job);
                     setActiveSidebar('close-job');
                   }}
-                  onNavigateToAISuggest={(jobTitle) => {
-                    setAiSuggestJobTitle(jobTitle);
+                  onNavigateToAISuggest={(view) => {
+                    setCreatedJob(view.job);
                     setActiveSidebar('ai-suggest');
                   }}
                 />
@@ -763,7 +760,7 @@ export default function DashboardView({
                 <ClientAISuggest 
                   lang={lang} 
                   theme={theme} 
-                  jobTitle={aiSuggestJobTitle}
+                  job={createdJob ?? undefined}
                   onBack={() => setActiveSidebar('manage-jobs')}
                   onNext={() => setActiveSidebar('ai-matching')}
                 />

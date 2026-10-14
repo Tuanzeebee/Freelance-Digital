@@ -84,6 +84,12 @@ describe('ClientManageJobs', () => {
     expect(screen.queryByText('Bản nháp logo thương hiệu')).toBeNull();
   });
 
+  it('the AI price button hands the whole job view to the caller', () => {
+    const nav = renderView();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Phân tích giá với AI' })[0]);
+    expect(nav.ai).toHaveBeenCalledWith(expect.objectContaining({ job: expect.objectContaining({ id: 'j1' }) }));
+  });
+
   it('search filters loaded jobs by title', () => {
     renderView();
     fireEvent.change(screen.getByPlaceholderText('Tìm kiếm job...'), { target: { value: 'logo' } });

@@ -193,46 +193,49 @@ export default function ProfileView({
     }
   ];
 
+  // A client looks at a real freelancer: show only what the profile has, never the sample persona below.
+  const sample = <T,>(v: T): T | undefined => (isClientViewing ? undefined : v);
+
   // Base profile state combined with profileData prop if provided
   const [profile, setProfile] = useState({
-    id: profileData?.id || 'minhanh',
-    name: profileData?.name || 'Nguyễn Minh Anh',
-    handle: profileData?.handle || '@minhanh.dev',
-    role: profileData?.role || (lang === 'VN' ? 'Senior UI/UX Designer & Frontend Specialist' : 'Senior UI/UX Designer & Frontend Specialist'),
-    email: profileData?.email || 'minhanh.dev@prova.network',
-    location: profileData?.location || (lang === 'VN' ? 'Hà Nội, Việt Nam' : 'Hanoi, Vietnam'),
-    timezone: profileData?.timezone || 'UTC+7 (Asia/Ho_Chi_Minh)',
-    bio: profileData?.bio || (lang === 'VN' 
+    id: profileData?.id || sample('minhanh') || '',
+    name: profileData?.name || sample('Nguyễn Minh Anh') || '',
+    handle: profileData?.handle || sample('@minhanh.dev') || '',
+    role: profileData?.role || sample('Senior UI/UX Designer & Frontend Specialist') || '',
+    email: profileData?.email || sample('minhanh.dev@prova.network'),
+    location: profileData?.location || sample(lang === 'VN' ? 'Hà Nội, Việt Nam' : 'Hanoi, Vietnam'),
+    timezone: profileData?.timezone || sample('UTC+7 (Asia/Ho_Chi_Minh)'),
+    bio: profileData?.bio || sample(lang === 'VN' 
       ? 'UI/UX Designer & Frontend Developer với hơn 5 năm kinh nghiệm thiết kế website SaaS, Web3 và Landing page chuyển đổi cao. Sở trường xây dựng Design System và Prototype Figma chuẩn pixel-perfect.' 
-      : 'UI/UX Designer & Frontend Developer with 5+ years experience crafting SaaS web, Web3 and high-converting landing pages. Specialized in Design Systems and pixel-perfect prototypes.'),
-    github: profileData?.github || 'minhanh-dev',
-    twitter: profileData?.twitter || 'minhanh_web3',
-    telegram: profileData?.telegram || '@minhanh_avax',
-    portfolioUrl: profileData?.portfolioUrl || 'https://minhanh.dev',
-    walletAddress: profileData?.walletAddress || '0x71C8...38A9',
-    avatarUrl: profileData?.avatarUrl || 'https://api.dicebear.com/7.x/adventurer/svg?seed=minhanh&backgroundColor=b6e3f4',
-    rating: profileData?.rating || '4.9',
-    reviewsCount: profileData?.reviewsCount || 128,
-    hourlyRate: profileData?.hourlyRate || 25,
-    completedProjects: profileData?.completedProjects || 47,
-    earnedAvax: profileData?.earnedAvax || '18,450 USDC',
-    nftsOwned: profileData?.nftsOwned || 14,
-    reputationScore: profileData?.reputationScore || 92,
-    matchScore: profileData?.matchScore || 97,
-    color: profileData?.color || 'from-teal-500 to-emerald-500',
-    avatarInitials: profileData?.avatarInitials || 'MA'
+      : 'UI/UX Designer & Frontend Developer with 5+ years experience crafting SaaS web, Web3 and high-converting landing pages. Specialized in Design Systems and pixel-perfect prototypes.') || '',
+    github: profileData?.github || sample('minhanh-dev'),
+    twitter: profileData?.twitter || sample('minhanh_web3'),
+    telegram: profileData?.telegram || sample('@minhanh_avax'),
+    portfolioUrl: profileData?.portfolioUrl || sample('https://minhanh.dev'),
+    walletAddress: profileData?.walletAddress || sample('0x71C8...38A9'),
+    avatarUrl: profileData?.avatarUrl || sample('https://api.dicebear.com/7.x/adventurer/svg?seed=minhanh&backgroundColor=b6e3f4'),
+    rating: profileData?.rating || sample('4.9'),
+    reviewsCount: profileData?.reviewsCount || sample(128),
+    hourlyRate: profileData?.hourlyRate || sample(25),
+    completedProjects: profileData?.completedProjects || sample(47),
+    earnedAvax: profileData?.earnedAvax || sample('18,450 USDC'),
+    nftsOwned: profileData?.nftsOwned || sample(14),
+    reputationScore: profileData?.reputationScore || sample(92),
+    matchScore: profileData?.matchScore || sample(97),
+    color: profileData?.color || sample('from-teal-500 to-emerald-500'),
+    avatarInitials: profileData?.avatarInitials || sample('MA')
   });
 
   const [editForm, setEditForm] = useState({ ...profile });
 
   // Skill tags state synced across profile and skill tag setup
   const [skills, setSkills] = useState<string[]>(
-    profileData?.skills || [
+    profileData?.skills || (isClientViewing ? [] : [
       "UI/UX Design", "Figma", "Web Design", "React", "Next.js", "TypeScript", "Tailwind CSS", "Landing Page", "Design System", "Smart Contracts"
-    ]
+    ])
   );
 
-  const portfolioProjectsList = profileData?.portfolioProjects || defaultPortfolioProjects;
+  const portfolioProjectsList = profileData?.portfolioProjects || (isClientViewing ? [] : defaultPortfolioProjects);
 
   // Filtered portfolio items
   const filteredPortfolioProjects = portfolioProjectsList.filter(p => {
@@ -506,20 +509,26 @@ export default function ProfileView({
               {/* Avatar with live status ring */}
               <div className="relative group">
                 <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl border-4 border-bg-secondary overflow-hidden shadow-lg flex items-center justify-center bg-brand-cobalt/5 transition-transform duration-300 group-hover:scale-105">
-                  <img 
-                    src={profile.avatarUrl} 
-                    alt={profile.name}
-                    className="w-full h-full object-cover scale-105"
-                    referrerPolicy="no-referrer"
-                  />
+                  {profile.avatarUrl ? (
+                    <img
+                      src={profile.avatarUrl}
+                      alt={profile.name}
+                      className="w-full h-full object-cover scale-105"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    <span className="text-3xl font-extrabold text-brand-cobalt">{profile.avatarInitials}</span>
+                  )}
                 </div>
-                <div 
-                  className="absolute -bottom-1 -right-1 px-2 py-0.5 bg-emerald-500 border-2 border-bg-card rounded-full text-[9px] font-extrabold text-white shadow-sm flex items-center gap-1"
-                  title="Online & Verified on Avalanche"
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
-                  <span>ON-CHAIN</span>
-                </div>
+                {!isClientViewing && (
+                  <div
+                    className="absolute -bottom-1 -right-1 px-2 py-0.5 bg-emerald-500 border-2 border-bg-card rounded-full text-[9px] font-extrabold text-white shadow-sm flex items-center gap-1"
+                    title="Online & Verified on Avalanche"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
+                    <span>ON-CHAIN</span>
+                  </div>
+                )}
               </div>
 
               {/* Text Info */}
@@ -530,11 +539,13 @@ export default function ProfileView({
                     <CheckCircle2 className="w-5.5 h-5.5 text-blue-500 fill-blue-500/10 shrink-0" />
                   </h1>
 
-                  <span className="px-3 py-1 rounded-full bg-brand-cobalt/10 text-brand-cobalt text-[11px] font-extrabold border border-brand-cobalt/20">
-                    {t.reputationLevel}
-                  </span>
+                  {!isClientViewing && (
+                    <span className="px-3 py-1 rounded-full bg-brand-cobalt/10 text-brand-cobalt text-[11px] font-extrabold border border-brand-cobalt/20">
+                      {t.reputationLevel}
+                    </span>
+                  )}
 
-                  {isClientViewing && (
+                  {isClientViewing && profile.hourlyRate && (
                     <span className="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold border border-emerald-500/20 font-mono">
                       {profile.hourlyRate} USDC/h
                     </span>
@@ -544,18 +555,28 @@ export default function ProfileView({
                 {/* Subtitle location / handle / role */}
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 text-xs text-text-muted font-semibold">
                   <span className="text-text-primary font-bold">{profile.handle}</span>
-                  <span className="w-1 h-1 rounded-full bg-text-muted/45 hidden sm:inline-block" />
-                  <span className="text-brand-cobalt font-medium">{profile.role}</span>
-                  <span className="w-1 h-1 rounded-full bg-text-muted/45 hidden sm:inline-block" />
-                  <span className="flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-text-muted/70" />
-                    {profile.location}
-                  </span>
+                  {profile.role && (
+                    <>
+                      <span className="w-1 h-1 rounded-full bg-text-muted/45 hidden sm:inline-block" />
+                      <span className="text-brand-cobalt font-medium">{profile.role}</span>
+                    </>
+                  )}
+                  {profile.location && (
+                    <>
+                      <span className="w-1 h-1 rounded-full bg-text-muted/45 hidden sm:inline-block" />
+                      <span className="flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-text-muted/70" />
+                        {profile.location}
+                      </span>
+                    </>
+                  )}
                 </div>
 
-                <p className="text-xs sm:text-sm text-text-muted leading-relaxed max-w-[68ch] font-medium mt-1">
-                  {profile.bio}
-                </p>
+                {profile.bio && (
+                  <p className="text-xs sm:text-sm text-text-muted leading-relaxed max-w-[68ch] font-medium mt-1">
+                    {profile.bio}
+                  </p>
+                )}
 
                 {/* Social & Web3 badges row */}
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-2">
@@ -577,15 +598,17 @@ export default function ProfileView({
                       <span>{profile.portfolioUrl.replace('https://', '')}</span>
                     </span>
                   )}
-                  <button
-                    onClick={() => setActiveTab('wallets')}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition-colors cursor-pointer"
-                    title={lang === 'VN' ? "Xem danh sách ví liên kết" : "View linked wallets"}
-                  >
-                    <Wallet className="w-3.5 h-3.5" />
-                    <span>{profile.walletAddress}</span>
-                    <ChevronRight className="w-3 h-3 text-emerald-500/70" />
-                  </button>
+                  {!isClientViewing && (
+                    <button
+                      onClick={() => setActiveTab('wallets')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition-colors cursor-pointer"
+                      title={lang === 'VN' ? "Xem danh sách ví liên kết" : "View linked wallets"}
+                    >
+                      <Wallet className="w-3.5 h-3.5" />
+                      <span>{profile.walletAddress}</span>
+                      <ChevronRight className="w-3 h-3 text-emerald-500/70" />
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -610,37 +633,42 @@ export default function ProfileView({
                 </button>
               )}
 
-              <button
-                onClick={() => setActiveTab('portfolio')}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-bg-secondary hover:bg-border-primary/30 border border-border-primary text-text-primary font-bold text-xs shadow-sm cursor-pointer transition-all active:scale-95"
-                title={lang === 'VN' ? "Xem các sản phẩm trong Portfolio" : "View Portfolio projects"}
-              >
-                <Award className="w-3.5 h-3.5 text-amber-500" />
-                <span>{portfolioProjectsList.length} {lang === 'VN' ? 'Dự án on-chain' : 'On-Chain Projects'}</span>
-              </button>
+              {!isClientViewing && (
+                <>
+                  <button
+                    onClick={() => setActiveTab('portfolio')}
+                    className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-bg-secondary hover:bg-border-primary/30 border border-border-primary text-text-primary font-bold text-xs shadow-sm cursor-pointer transition-all active:scale-95"
+                    title={lang === 'VN' ? "Xem các sản phẩm trong Portfolio" : "View Portfolio projects"}
+                  >
+                    <Award className="w-3.5 h-3.5 text-amber-500" />
+                    <span>{portfolioProjectsList.length} {lang === 'VN' ? 'Dự án on-chain' : 'On-Chain Projects'}</span>
+                  </button>
 
-              <button
-                onClick={() => setActiveTab('wallets')}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-bg-secondary hover:bg-border-primary/30 border border-border-primary text-text-primary font-bold text-xs shadow-sm cursor-pointer transition-all active:scale-95"
-                title={t.walletsTab}
-              >
-                <Wallet className="w-3.5 h-3.5 text-brand-cobalt" />
-                <span>{t.walletsConnectedBadge}</span>
-              </button>
+                  <button
+                    onClick={() => setActiveTab('wallets')}
+                    className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-bg-secondary hover:bg-border-primary/30 border border-border-primary text-text-primary font-bold text-xs shadow-sm cursor-pointer transition-all active:scale-95"
+                    title={t.walletsTab}
+                  >
+                    <Wallet className="w-3.5 h-3.5 text-brand-cobalt" />
+                    <span>{t.walletsConnectedBadge}</span>
+                  </button>
 
-              <button
-                onClick={() => setActiveTab('security')}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-bg-secondary hover:bg-border-primary/30 border border-border-primary text-text-primary font-bold text-xs shadow-sm cursor-pointer transition-all active:scale-95"
-                title={t.securityTab}
-              >
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                <span>{t.twoFactorBadge}</span>
-              </button>
+                  <button
+                    onClick={() => setActiveTab('security')}
+                    className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-bg-secondary hover:bg-border-primary/30 border border-border-primary text-text-primary font-bold text-xs shadow-sm cursor-pointer transition-all active:scale-95"
+                    title={t.securityTab}
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+                    <span>{t.twoFactorBadge}</span>
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>
 
         {/* ================= GITHUB / STEAM STYLE TAB NAVIGATION ================= */}
+        {!isClientViewing && (
         <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-bg-card border border-border-primary shadow-sm">
           {/* Tab 1: Overview */}
           <button
@@ -738,6 +766,7 @@ export default function ProfileView({
             <span>{t.kycTab}</span>
           </button>
         </div>
+        )}
 
         {/* ================= TAB 1: OVERVIEW (STEAM / GITHUB SHOWCASE) ================= */}
         {activeTab === 'overview' && (
@@ -747,6 +776,8 @@ export default function ProfileView({
             transition={{ duration: 0.2 }}
             className="flex flex-col gap-6"
           >
+            {!isClientViewing && (
+            <>
             {/* Quick Security & Trust Status Summary Strip (GitHub / Steam Badges) */}
             <section className="bg-bg-card border border-border-primary rounded-3xl p-5 sm:p-6 shadow-[0_12px_24px_rgba(0,0,0,0.01)] grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
               
@@ -888,8 +919,11 @@ export default function ProfileView({
                 </div>
               </div>
             </section>
+            </>
+            )}
 
             {/* Featured Skills Grid */}
+            {(!isClientViewing || skills.length > 0) && (
             <section className="bg-bg-card border border-border-primary rounded-3xl p-6 shadow-[0_12px_24px_rgba(0,0,0,0.01)] text-left">
               <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <h2 className="text-sm font-extrabold text-text-primary uppercase tracking-wider flex items-center gap-2">
@@ -897,13 +931,15 @@ export default function ProfileView({
                   <span>{t.featuredSkills}</span>
                 </h2>
 
-                <button
-                  onClick={() => setActiveTab('skills')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-brand-cobalt hover:bg-brand-cobalt/10 border border-brand-cobalt/20 transition-colors cursor-pointer"
-                >
-                  <Sliders className="w-3.5 h-3.5" />
-                  <span>{t.configureSkills}</span>
-                </button>
+                {!isClientViewing && (
+                  <button
+                    onClick={() => setActiveTab('skills')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-brand-cobalt hover:bg-brand-cobalt/10 border border-brand-cobalt/20 transition-colors cursor-pointer"
+                  >
+                    <Sliders className="w-3.5 h-3.5" />
+                    <span>{t.configureSkills}</span>
+                  </button>
+                )}
               </div>
 
               <div className="flex flex-wrap gap-2.5">
@@ -928,8 +964,10 @@ export default function ProfileView({
                 )}
               </div>
             </section>
+            )}
 
             {/* Featured Portfolio Preview Banner & On-Chain Reputation Box */}
+            {!isClientViewing && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-left">
               
               {/* Portfolio on-chain card with sparkline chart */}
@@ -1057,6 +1095,7 @@ export default function ProfileView({
               </div>
 
             </div>
+            )}
           </motion.div>
         )}
 

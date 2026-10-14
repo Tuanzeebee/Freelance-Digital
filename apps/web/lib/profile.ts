@@ -14,6 +14,17 @@ export interface MyProfile {
   skills?: { name?: string }[];
 }
 
+/** GET /profiles/:username, the public view (user-service PublicProfile). */
+export interface PublicProfile {
+  username: string;
+  display_name?: string;
+  headline?: string;
+  bio?: string;
+  /** ISO country code. */
+  country?: string;
+  skills?: { name?: string }[];
+}
+
 export const MY_PROFILE_KEY = ['profiles', 'me'] as const;
 
 export function useMyProfile() {

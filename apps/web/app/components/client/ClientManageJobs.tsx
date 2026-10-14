@@ -25,7 +25,7 @@ interface ClientManageJobsProps {
   theme: 'light' | 'dark';
   onNavigateToPostJob: () => void;
   onNavigateToCloseJob: (job: JobView) => void;
-  onNavigateToAISuggest: (jobTitle: string) => void;
+  onNavigateToAISuggest: (job: JobView) => void;
 }
 
 const cardStatus = (v: JobView): CardStatus => (v.job.status === 'open' ? 'recruiting' : v.job.status);
@@ -197,7 +197,7 @@ export default function ClientManageJobs({
                       {job.title}
                     </h3>
                     <button
-                      onClick={() => onNavigateToAISuggest(job.title)}
+                      onClick={() => onNavigateToAISuggest(v)}
                       className="p-1 rounded-md bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400 hover:scale-105 transition-all"
                       title={isVN ? "Phân tích giá với AI" : "AI Price Suggestion"}
                     >
