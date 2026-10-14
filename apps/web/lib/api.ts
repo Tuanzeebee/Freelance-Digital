@@ -145,8 +145,8 @@ export function refreshSession(): Promise<boolean> {
   return refreshing;
 }
 
-/** Full response: status/headers matter for 200 vs 202 and ETags. */
-export async function request<T>(path: string, opts: RequestOptions = {}): Promise<ApiResponse<T>> {
+/** send + one refresh-and-retry on 401. */
+async function sendAuthed(path: string, opts: RequestOptions): Promise<Response> {
   let res = await send(path, opts);
   if (res.status === 401 && !opts.noRefresh) {
     if (await refreshSession()) {
@@ -155,7 +155,19 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
       onSessionEnd?.();
     }
   }
-  return parse<T>(res);
+  return res;
+}
+
+/** Full response: status/headers matter for 200 vs 202 and ETags. */
+export async function request<T>(path: string, opts: RequestOptions = {}): Promise<ApiResponse<T>> {
+  return parse<T>(await sendAuthed(path, opts));
+}
+
+/** The untouched Response for binary bodies (file downloads); errors still throw ApiError. */
+export async function fetchRaw(path: string, opts: RequestOptions = {}): Promise<Response> {
+  const res = await sendAuthed(path, opts);
+  if (!res.ok) await parse<never>(res);
+  return res;
 }
 
 export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T> {
@@ -185,6 +197,13 @@ export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
       WRONG_CHAIN: 'Giao dịch không nằm trên mạng Avalanche Fuji.',
       CLAIM_WINDOW_CLOSED: 'Đã hết thời hạn khiếu nại cho đơn này.',
       INVALID_STATE: 'Đơn hàng đã chuyển sang trạng thái khác, hãy tải lại.',
+      // job-service
+      POSTING_BLOCKED: 'Bạn tạm thời không thể đăng job vì có tệp bị từ chối do chứa mã độc.',
+      ATTACHMENTS_PENDING: 'Một số tệp đính kèm vẫn đang được quét hoặc chưa tải lên xong.',
+      ATTACHMENT_LIMIT: 'Job này đã đạt số tệp đính kèm tối đa.',
+      SCAN_UNAVAILABLE: 'Hệ thống quét tệp đang bận, vui lòng thử lại sau ít phút.',
+      OWN_JOB: 'Bạn không thể ứng tuyển vào job của chính mình.',
+      ALREADY_APPLIED: 'Bạn đã ứng tuyển vào job này rồi.',
     };
     return (lang === 'VN' && vn[err.code]) || err.message;
   }

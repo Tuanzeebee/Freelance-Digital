@@ -1,0 +1,490 @@
+'use client';
+// Types, wizard validation, upload/download helpers and TanStack Query hooks for
+// job-service (services/job-service). Shapes follow the server JSON exactly:
+// unset enums/numbers come back as ""/0, unset times as null, and `flags` is
+// only present for the job owner and moderators.
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { api, fetchRaw } from './api';
+import { sha256Hex } from './assets';
+import { parseVND } from './format';
+
+export type JobCategory = 'design' | 'programming' | 'blockchain' | 'writing' | 'marketing' | 'music';
+export type JobLevel = 'beginner' | 'intermediate' | 'expert';
+export type ProjectType = 'one_time' | 'long_term';
+export type JobStatus = 'draft' | 'open' | 'closed';
+export type ScanStatus = 'pending' | 'clean' | 'rejected';
+type Lang = 'VN' | 'EN';
+
+export interface Job {
+  id: string;
+  client_id: string;
+  status: JobStatus;
+  title: string;
+  category: JobCategory | '';
+  project_type: ProjectType | '';
+  level: JobLevel | '';
+  skills: string[];
+  description: string;
+  deliverables: string[];
+  target_audience: string;
+  figma_url: string;
+  budget_type: 'range' | 'fixed' | '';
+  budget_min_vnd: number;
+  budget_max_vnd: number;
+  duration_days: number;
+  /** YYYY-MM-DD or "". */
+  deadline: string;
+  /** Absent for anyone but the owner and moderators. */
+  flags?: string[];
+  flagged_at?: string | null;
+  close_reason: string;
+  published_at: string | null;
+  closed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Attachment {
+  id: string;
+  job_id: string;
+  filename: string;
+  size_bytes: number;
+  mime_type: string;
+  scan_status: ScanStatus;
+  reject_reason: string;
+  scanned_at: string | null;
+  created_at: string;
+}
+
+export interface JobView {
+  job: Job;
+  attachments: Attachment[];
+  applicants_count: number;
+}
+
+export interface Page<T> {
+  items: T[];
+  next_cursor?: string;
+}
+
+export interface Proposal {
+  id: string;
+  job_id: string;
+  freelancer_id: string;
+  price_vnd: number;
+  days: number;
+  cover_letter: string;
+  status: 'submitted' | 'withdrawn';
+  /** Moderators only. */
+  flags?: string[];
+  created_at: string;
+  updated_at: string;
+  withdrawn_at: string | null;
+}
+
+export interface MyProposal {
+  proposal: Proposal;
+  job_title: string;
+  job_status: JobStatus;
+}
+
+export interface MatchedFreelancer {
+  id: string;
+  username: string;
+  display_name: string;
+  avatar_url: string;
+  title: string;
+  skills: string[];
+  rating: number;
+  final_score: number;
+}
+
+export interface WizardState {
+  title: string;
+  category: JobCategory | '';
+  projectType: ProjectType;
+  level: JobLevel;
+  skills: string[];
+  description: string;
+  deliverables: string[];
+  targetAudience: string;
+  figmaUrl: string;
+  budgetType: 'range' | 'fixed';
+  budgetMin: string;
+  budgetMax: string;
+  fixedBudget: string;
+  durationDays: string;
+  deadline: string;
+}
+
+// ---- attachments -----------------------------------------------------------
+
+export const ATTACH_ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp,.docx,.zip';
+const ATTACH_EXT = ATTACH_ACCEPT.split(',');
+
+export function isAllowedAttachment(name: string): boolean {
+  const i = name.lastIndexOf('.');
+  return i >= 0 && ATTACH_EXT.includes(name.slice(i).toLowerCase());
+}
+
+const REJECT_TEXT: Record<string, [string, string]> = {
+  type_mismatch: ['Nội dung tệp không khớp với đuôi tệp', 'File content does not match its extension'],
+  archive: ['Tệp nén không hợp lệ hoặc quá phức tạp', 'Invalid or oversized archive'],
+  macro: ['Tệp chứa macro', 'File contains macros'],
+  active_content: ['Tệp chứa nội dung chủ động (script, liên kết ngoài)', 'File contains active content (scripts, external links)'],
+  infected: ['Phát hiện mã độc', 'Malware detected'],
+  heuristic: ['Tệp có dấu hiệu đáng ngờ', 'File looks suspicious'],
+  size: ['Tệp vượt quá dung lượng cho phép', 'File exceeds the size limit'],
+};
+
+export function rejectReasonText(reason: string | undefined, lang: Lang): string {
+  const t = (reason && REJECT_TEXT[reason]) || ['Tệp bị từ chối', 'File rejected'];
+  return lang === 'VN' ? t[0] : t[1];
+}
+
+// ---- Figma link (mirror of usecase.NormalizeFigmaURL) ------------------------
+
+const FIGMA_KINDS = ['file', 'design', 'proto', 'board', 'slides'];
+const FIGMA_KEY = /^[A-Za-z0-9]{10,}$/;
+
+/** Canonical https://www.figma.com/<kind>/<key>[?node-id=…], or null. Same rules as the server. */
+export function normalizeFigmaUrl(raw: string): string | null {
+  raw = raw.trim();
+  // The URL API silently fixes what Go's parser rejects or keeps literally; refuse those up front.
+  if (raw.length > 2048 || /[\u0000-\u001f\u007f\\]/.test(raw)) return null;
+  const authority = /^https:\/\/([^/?#]*)/i.exec(raw)?.[1];
+  if (authority === undefined || /[@:]/.test(authority)) return null; // userinfo or explicit port (even :443)
+  if (/(^|\/)\.\.?(\/|$)/.test(raw.slice(8 + authority.length).split(/[?#]/)[0])) return null; // dot segments
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
+  const seg = u.pathname.replace(/^\//, '').split('/');
+  if (u.protocol !== 'https:' || (u.host !== 'figma.com' && u.host !== 'www.figma.com')) return null;
+  if (seg.length < 2 || !FIGMA_KINDS.includes(seg[0]) || !FIGMA_KEY.test(seg[1])) return null;
+  let out = `https://www.figma.com/${seg[0]}/${seg[1]}`;
+  const node = u.searchParams.get('node-id');
+  if (node) {
+    // URLSearchParams and Go's url.Values.Encode differ only on '*' and '~'.
+    out += '?' + new URLSearchParams({ 'node-id': node }).toString().replace(/\*/g, '%2A').replace(/%7E/g, '~');
+  }
+  return out;
+}
+
+// ---- wizard validation (mirror of usecase.ValidatePublish) ---------------------
+
+const MIN_VND = 100_000;
+const MAX_VND = 2_000_000_000;
+const MAX_DAYS = 365;
+
+const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/; // not \n \r \t
+const runes = (s: string) => [...s.trim()].length;
+const fmt = (n: number) => n.toLocaleString('vi-VN');
+
+/** YYYY-MM-DD of `now` on the calendar in Vietnam, whatever the browser's own zone. */
+function vnToday(now: Date): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+}
+
+function addDays(ymd: string, days: number): string {
+  const [y, m, d] = ymd.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+function validDate(s: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return false;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.toISOString().slice(0, 10) === s && +m[1] >= 1;
+}
+
+/** One message per field, keyed by WizardState field; {} means the step is valid. */
+export function validateStep(step: 1 | 2 | 3, d: WizardState, now: Date, lang: Lang): Record<string, string> {
+  const e: Record<string, string> = {};
+  const say = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const fail = (k: string, vn: string, en: string) => {
+    e[k] ??= say(vn, en);
+  };
+  const text = (k: string, v: string, lo: number, hi: number) => {
+    const n = runes(v);
+    if (CONTROL.test(v)) fail(k, 'Chứa ký tự điều khiển không hợp lệ', 'Contains control characters');
+    else if (n > hi) fail(k, `Tối đa ${hi} ký tự`, `At most ${hi} characters`);
+    else if (n < lo) fail(k, `Tối thiểu ${lo} ký tự`, `At least ${lo} characters`);
+  };
+  const list = (k: string, vs: string[], lo: number, hi: number, hiLen: number) => {
+    if (vs.length > hi) fail(k, `Tối đa ${hi} mục`, `At most ${hi} items`);
+    else if (vs.length < lo) fail(k, `Cần ít nhất ${lo} mục`, `At least ${lo} item(s) required`);
+    for (const v of vs) {
+      if (CONTROL.test(v)) fail(k, 'Chứa ký tự điều khiển không hợp lệ', 'Contains control characters');
+      else if (runes(v) > hiLen) fail(k, `Mỗi mục tối đa ${hiLen} ký tự`, `Each item at most ${hiLen} characters`);
+      else if (runes(v) === 0) fail(k, 'Mục không được để trống', 'Items must not be empty');
+    }
+  };
+  const money = (k: string, raw: string): number | null => {
+    const v = parseVND(raw);
+    if (v === null || v < MIN_VND || v > MAX_VND) {
+      fail(k, `Nhập số tiền từ ${fmt(MIN_VND)} đến ${fmt(MAX_VND)} ₫`, `Enter an amount between ${fmt(MIN_VND)} and ${fmt(MAX_VND)} VND`);
+      return null;
+    }
+    return v;
+  };
+
+  if (step === 1) {
+    text('title', d.title, 10, 120);
+    if (!d.category) fail('category', 'Chọn danh mục', 'Choose a category');
+    list('skills', d.skills, 1, 15, 50);
+  }
+
+  if (step === 2) {
+    text('description', d.description, 50, 5000);
+    list('deliverables', d.deliverables, 1, 10, 200);
+    text('targetAudience', d.targetAudience, 0, 300);
+    if (d.figmaUrl.trim() && !normalizeFigmaUrl(d.figmaUrl)) {
+      fail('figmaUrl', 'Link Figma không hợp lệ (cần https://figma.com/design/…)', 'Invalid Figma link (expected https://figma.com/design/…)');
+    }
+  }
+
+  if (step === 3) {
+    if (d.budgetType === 'fixed') {
+      money('fixedBudget', d.fixedBudget);
+    } else {
+      const lo = money('budgetMin', d.budgetMin);
+      const hi = money('budgetMax', d.budgetMax);
+      if (lo !== null && hi !== null && lo > hi) fail('budgetMax', 'Phải lớn hơn hoặc bằng ngân sách tối thiểu', 'Must be at least the minimum budget');
+    }
+    const days = d.durationDays.trim();
+    if (!/^\d{1,4}$/.test(days) || +days < 1 || +days > MAX_DAYS) {
+      fail('durationDays', `Thời gian từ 1 đến ${MAX_DAYS} ngày`, `Duration must be 1 to ${MAX_DAYS} days`);
+    }
+    if (!d.deadline) {
+      fail('deadline', 'Chọn hạn chót', 'Choose a deadline');
+    } else if (!validDate(d.deadline)) {
+      fail('deadline', 'Hạn chót phải là ngày hợp lệ (YYYY-MM-DD)', 'Deadline must be a valid date (YYYY-MM-DD)');
+    } else {
+      const today = vnToday(now);
+      // ISO dates compare correctly as strings.
+      if (d.deadline <= today || d.deadline > addDays(today, MAX_DAYS)) {
+        fail('deadline', `Hạn chót phải sau hôm nay và trong vòng ${MAX_DAYS} ngày (giờ Việt Nam)`, `Deadline must be after today and within ${MAX_DAYS} days (Vietnam time)`);
+      }
+    }
+  }
+  return e;
+}
+
+/** Wizard state → snake_case body for POST/PUT /jobs. Unset numbers are 0, which the server reads as "not set" in a draft. */
+export function toJobInput(d: WizardState): Record<string, unknown> {
+  const fixed = d.budgetType === 'fixed';
+  const min = parseVND(fixed ? d.fixedBudget : d.budgetMin) ?? 0;
+  const max = fixed ? min : (parseVND(d.budgetMax) ?? 0);
+  const days = Number(d.durationDays.trim());
+  const figma = d.figmaUrl.trim();
+  return {
+    title: d.title.trim(),
+    category: d.category,
+    project_type: d.projectType,
+    level: d.level,
+    skills: d.skills.map((s) => s.trim()).filter(Boolean),
+    description: d.description.trim(),
+    deliverables: d.deliverables.map((s) => s.trim()).filter(Boolean),
+    target_audience: d.targetAudience.trim(),
+    figma_url: figma ? (normalizeFigmaUrl(figma) ?? figma) : '',
+    budget_type: d.budgetType,
+    budget_min_vnd: min,
+    budget_max_vnd: max,
+    duration_days: Number.isInteger(days) ? days : 0,
+    deadline: d.deadline,
+  };
+}
+
+/** Demo price bands derived from the client's own budget (not a model output). Rounded to 10.000 VND. */
+export function demoPriceTiers(minVnd: number, maxVnd: number): Record<'economy' | 'recommended' | 'premium', [number, number]> {
+  const r = (v: number): number => Math.round(v / 10_000) * 10_000;
+  return {
+    economy: [r(minVnd * 0.8), r(minVnd)],
+    recommended: [r(minVnd), r(maxVnd)],
+    premium: [r(maxVnd), r(maxVnd * 1.3)],
+  };
+}
+
+/** A starting description built only from what the client typed; only section labels are fixed text. */
+export function draftDescription(d: WizardState, lang: Lang): string {
+  const vn = lang === 'VN';
+  const skills = d.skills.map((s) => s.trim()).filter(Boolean);
+  const deliverables = d.deliverables.map((s) => s.trim()).filter(Boolean);
+  const parts = [d.title.trim()];
+  if (skills.length) parts.push(`${vn ? 'Kỹ năng' : 'Skills'}: ${skills.join(', ')}`);
+  if (deliverables.length) parts.push(`${vn ? 'Bàn giao' : 'Deliverables'}:\n${deliverables.map((x) => `- ${x}`).join('\n')}`);
+  if (d.targetAudience.trim()) parts.push(`${vn ? 'Đối tượng' : 'Audience'}: ${d.targetAudience.trim()}`);
+  return parts.filter(Boolean).join('\n\n');
+}
+
+// ---- queries ---------------------------------------------------------------------
+
+export interface OpenFilter {
+  category?: JobCategory;
+  q?: string;
+  skills?: string[];
+}
+
+export const jobKeys = {
+  all: ['jobs'] as const,
+  mine: (status?: JobStatus) => ['jobs', 'mine', status ?? ''] as const,
+  open: (f: OpenFilter) => ['jobs', 'open', f] as const,
+  detail: (id: string) => ['jobs', 'detail', id] as const,
+  proposals: (id: string) => ['jobs', 'proposals', id] as const,
+  myProposals: ['jobs', 'my-proposals'] as const,
+};
+
+const qs = (o: Record<string, string | undefined>) => {
+  const p = new URLSearchParams();
+  Object.entries(o).forEach(([k, v]) => v && p.set(k, v));
+  const s = p.toString();
+  return s ? `?${s}` : '';
+};
+
+const nextCursor = (last: Page<unknown>) => last.next_cursor || undefined;
+
+export function useMyJobs(status?: JobStatus) {
+  return useInfiniteQuery({
+    queryKey: jobKeys.mine(status),
+    queryFn: ({ pageParam }) => api<Page<JobView>>(`/me/jobs${qs({ status, cursor: pageParam })}`),
+    initialPageParam: '',
+    getNextPageParam: nextCursor,
+  });
+}
+
+export function useOpenJobs(f: OpenFilter) {
+  return useInfiniteQuery({
+    queryKey: jobKeys.open(f),
+    queryFn: ({ pageParam }) =>
+      api<Page<JobView>>(`/jobs${qs({ category: f.category, q: f.q, skills: f.skills?.join(','), cursor: pageParam })}`),
+    initialPageParam: '',
+    getNextPageParam: nextCursor,
+    staleTime: 30_000,
+  });
+}
+
+export function useJob(id?: string) {
+  return useQuery({ queryKey: jobKeys.detail(id ?? ''), enabled: !!id, queryFn: () => api<JobView>(`/jobs/${id}`) });
+}
+
+export function useJobProposals(id?: string) {
+  return useQuery({
+    queryKey: jobKeys.proposals(id ?? ''),
+    enabled: !!id,
+    queryFn: async () => (await api<{ items: Proposal[] }>(`/jobs/${id}/proposals`)).items,
+  });
+}
+
+export function useMyProposals() {
+  return useQuery({
+    queryKey: jobKeys.myProposals,
+    queryFn: async () => (await api<{ items: MyProposal[] }>('/me/proposals')).items,
+  });
+}
+
+/** Every write invalidates all job caches (lists, details, proposal counts). */
+export function useJobMutations() {
+  const qc = useQueryClient();
+  const onSuccess = () => qc.invalidateQueries({ queryKey: jobKeys.all });
+  return {
+    create: useMutation({ mutationFn: (input: Record<string, unknown>) => api<Job>('/jobs', { body: input }), onSuccess }),
+    update: useMutation({
+      mutationFn: (v: { id: string; input: Record<string, unknown> }) => api<Job>(`/jobs/${v.id}`, { method: 'PUT', body: v.input }),
+      onSuccess,
+    }),
+    publish: useMutation({ mutationFn: (id: string) => api<Job>(`/jobs/${id}/publish`, { method: 'POST' }), onSuccess }),
+    // The server parses a JSON body even when there is no reason.
+    close: useMutation({
+      mutationFn: (v: { id: string; reason?: string }) => api<Job>(`/jobs/${v.id}/close`, { body: { reason: v.reason ?? '' } }),
+      onSuccess,
+    }),
+    remove: useMutation({ mutationFn: (id: string) => api<void>(`/jobs/${id}`, { method: 'DELETE' }), onSuccess }),
+    removeAttachment: useMutation({
+      mutationFn: (v: { jobId: string; attachmentId: string }) =>
+        api<void>(`/jobs/${v.jobId}/attachments/${v.attachmentId}`, { method: 'DELETE' }),
+      onSuccess,
+    }),
+    submitProposal: useMutation({
+      mutationFn: (v: { jobId: string; price_vnd: number; days: number; cover_letter: string }) =>
+        api<Proposal>(`/jobs/${v.jobId}/proposals`, { body: { price_vnd: v.price_vnd, days: v.days, cover_letter: v.cover_letter } }),
+      onSuccess,
+    }),
+    withdrawProposal: useMutation({
+      mutationFn: (proposalId: string) => api<Proposal>(`/me/proposals/${proposalId}/withdraw`, { method: 'POST' }),
+      onSuccess,
+    }),
+  };
+}
+
+// ---- attachments: upload / download ----------------------------------------------
+
+const COMPLETE_RETRY_MS = [2000, 4000, 8000];
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/**
+ * 1. sha256, 2. declare the file, 3. PUT the bytes straight to storage (no auth, no cookies),
+ * 4. complete (the server scans). `complete` is retried on SCAN_UNAVAILABLE after 2s, 4s, 8s;
+ * after that the error is thrown and the file stays `pending` (the owner can delete it).
+ * `sleep` is injectable for tests.
+ */
+export async function uploadAttachment(
+  jobId: string,
+  file: File,
+  onState: (a: Partial<Attachment> & { progress?: number }) => void,
+  sleep: (ms: number) => Promise<void> = wait,
+): Promise<Attachment> {
+  const sha256 = await sha256Hex(file);
+  if (!sha256) throw new Error('Cannot hash this file in the browser');
+  const plan = await api<{ attachment: Attachment; upload_url: string; expires_at: string }>(`/jobs/${jobId}/attachments`, {
+    body: { filename: file.name, size: file.size, sha256 },
+  });
+  const id = plan.attachment.id;
+  onState({ ...plan.attachment, progress: 0 });
+
+  const put = await fetch(plan.upload_url, { method: 'PUT', body: file, credentials: 'omit' });
+  if (!put.ok) throw new Error(`Upload failed (${put.status})`);
+  onState({ id, progress: 1 });
+
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const done = await api<Attachment>(`/jobs/${jobId}/attachments/${id}/complete`, { method: 'POST' });
+      onState({ ...done, progress: 1 });
+      return done;
+    } catch (err) {
+      const unavailable = (err as { code?: string }).code === 'SCAN_UNAVAILABLE';
+      if (!unavailable || attempt >= COMPLETE_RETRY_MS.length) throw err;
+      await sleep(COMPLETE_RETRY_MS[attempt]);
+    }
+  }
+}
+
+/** Authenticated download of a clean file: fetch → blob → <a download>. */
+export async function downloadAttachment(jobId: string, a: Attachment): Promise<void> {
+  const res = await fetchRaw(`/jobs/${jobId}/attachments/${a.id}/content`);
+  const url = URL.createObjectURL(await res.blob());
+  try {
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = a.filename;
+    link.click();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+// ---- AI matching ------------------------------------------------------------------
+
+export function matchFreelancers(job: Job, topK = 10): Promise<{ retrieval_method: string; matches: MatchedFreelancer[] }> {
+  return api('/matching/match', {
+    body: { title: job.title, description: job.description, required_skills: job.skills, top_k: topK },
+  });
+}
