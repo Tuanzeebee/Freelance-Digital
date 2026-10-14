@@ -7,6 +7,9 @@ Guest: sees one clean file and downloads the original bytes (nosniff, attachment
 freelancer is refused POST /jobs; a job with a t.me link is flagged, listed for the moderator
 (flags hidden from guests) and closed by the moderator; a second client who uploads two EICARs
 is locked out of posting (POSTING_BLOCKED); MinIO holds the file sealed (no PNG header).
+Proposals (minimal, no accept/hire): freelancer applies (201, no moderation flags), a second apply is
+409 ALREADY_APPLIED, the client and guests see applicants_count 1, only the owner lists the proposals,
+withdraw then re-apply works, the BOTH owner applying to its own job is 403 OWN_JOB, a closed job is 409.
 Stdlib only. Needs postgres redis rabbitmq minio minio-init clamav mailhog + user-service,
 job-service, api-gateway. Run from this directory (see README.md)."""
 import base64, datetime, hashlib, io, json, os, re, struct, subprocess, sys, time, urllib.error, urllib.request, uuid, zipfile, zlib
@@ -164,12 +167,13 @@ def find(path, job_id, tok=None):
 
 
 # ---------------- accounts ----------------
-# register is limited to 5 per hour per IP and a run registers 4 accounts: clear user-service's limiter keys (test stack only)
+# register is limited to 5 per hour per IP and a run registers 5 accounts: clear user-service's limiter keys (test stack only)
 subprocess.run(["docker", "exec", "p3e2e-redis-1", "redis-cli", "-n", "0", "EVAL",
                 "for _,k in ipairs(redis.call('keys','auth:rl:*')) do redis.call('del',k) end", "0"], capture_output=True)
 client, _ = new_account("client")
 freelancer, _ = new_account("freelancer", "FREELANCER")
 bad, _ = new_account("badclient")
+both, _ = new_account("both", "BOTH")
 mod, mod_email = new_account("moderator")
 mid = claims(mod)["sub"]
 # no endpoint grants staff roles: the E2E does what docs/rbac.md says (insert into account_roles), then logs in again
@@ -297,8 +301,71 @@ stored = subprocess.run(["docker", "exec", "p3e2e-minio-1", "sh", "-c", f"cat /d
 check("14. MinIO (job-attachments) holds ciphertext: no PNG header, none of the file's own bytes",
       key != "" and len(stored) > len(good) and b"\x89PNG" not in stored and marker not in stored, (key, len(stored)))
 
+# 15. minimal proposals (freelancer applies / withdraws, client lists, real applicant counts)
+proposal = {"price_vnd": 6500000, "days": 12, "cover_letter": "I have shipped a dozen shop landing pages with Figma "
+            "and can deliver the hero, pricing table and mobile layout within two weeks."}
+st, j = api("POST", f"/jobs/{job}/proposals", proposal, freelancer)
+p1 = j.get("data", {})
+check("15a. freelancer applies -> 201 submitted, own proposal carries no moderation flags",
+      st == 201 and p1.get("status") == "submitted" and p1.get("job_id") == job and p1.get("price_vnd") == 6500000
+      and p1.get("days") == 12 and "flags" not in p1 and p1.get("freelancer_id") == claims(freelancer)["sub"], (st, j))
+st, j = api("POST", f"/jobs/{job}/proposals", proposal, freelancer)
+check("15b. applying twice -> 409 ALREADY_APPLIED", st == 409 and err(j).get("code") == "ALREADY_APPLIED", (st, j))
+st, j = api("GET", f"/jobs/{job}", None, client)
+listed = find(f"/jobs?q={RUN}", job)
+check("15c. GET /jobs/:id shows applicants_count == 1 (owner and guest), and so does the public list",
+      st == 200 and j["data"]["applicants_count"] == 1 and api("GET", f"/jobs/{job}")[1]["data"]["applicants_count"] == 1
+      and listed is not None and listed["applicants_count"] == 1, (st, j, listed))
+st, j = api("GET", f"/jobs/{job}/proposals", None, client)
+items = j.get("data", {}).get("items", [])
+check("15d. the client lists the proposals -> 1 item, no flags key",
+      st == 200 and len(items) == 1 and items[0]["id"] == p1.get("id") and "flags" not in items[0], (st, j))
+check("15e. only the owner lists them: another freelancer 404, guest 401",
+      api("GET", f"/jobs/{job}/proposals", None, freelancer)[0] == 404 and api("GET", f"/jobs/{job}/proposals")[0] == 401)
+st, j = api("POST", f"/jobs/{job}/proposals", proposal, client)
+st2, j2 = api("POST", f"/jobs/{job}/proposals", {"price_vnd": 5, "days": 0, "cover_letter": "short"}, freelancer)
+fields = err(j2).get("details", {}).get("fields", {})
+check("15f. client role applying -> 403 FORBIDDEN; out-of-range input -> 400 with field messages",
+      st == 403 and err(j).get("code") == "FORBIDDEN" and st2 == 400 and err(j2).get("code") == "VALIDATION_ERROR"
+      and sorted(fields) == ["cover_letter", "days", "price_vnd"], (st, st2, j2))
+st, j = api("POST", f"/me/proposals/{p1.get('id')}/withdraw", None, freelancer)
+st2, j2 = api("GET", f"/jobs/{job}", None, client)
+st3, j3 = api("GET", f"/jobs/{job}/proposals", None, client)
+check("15g. withdraw -> 200 withdrawn; applicants_count back to 0 and the client's list is empty",
+      st == 200 and j["data"]["status"] == "withdrawn" and j["data"]["withdrawn_at"] and j2["data"]["applicants_count"] == 0
+      and j3["data"]["items"] == [], (st, j, j2, j3))
+st, j = api("POST", f"/jobs/{job}/proposals", proposal, freelancer)
+p2 = j.get("data", {})
+check("15h. re-applying after the withdrawal -> 201 (a new proposal), applicants_count 1 again",
+      st == 201 and p2.get("id") != p1.get("id") and api("GET", f"/jobs/{job}")[1]["data"]["applicants_count"] == 1, (st, j))
+st, j = api("GET", "/me/proposals", None, freelancer)
+mine = j.get("data", {}).get("items", [])
+check("15i. GET /me/proposals: newest first with the job title and status; the client has none to list",
+      st == 200 and [i["proposal"]["id"] for i in mine] == [p2.get("id"), p1.get("id")]
+      and mine[0]["job_title"].endswith(RUN) and mine[0]["job_status"] == "open" and "flags" not in mine[0]["proposal"]
+      and api("GET", "/me/proposals", None, client)[0] == 403, (st, j))
+st, j = api("POST", "/jobs", job_body("Own job application"), both)
+own = j.get("data", {}).get("id", "")
+st2, _ = api("POST", f"/jobs/{own}/publish", None, both)
+st3, j3 = api("POST", f"/jobs/{own}/proposals", proposal, both)
+check("15j. a BOTH account applying to its own job -> 403 OWN_JOB",
+      st == 201 and st2 == 200 and st3 == 403 and err(j3).get("code") == "OWN_JOB", (st, st2, st3, j3))
+st, j = api("POST", f"/jobs/{flagged}/proposals", proposal, freelancer)
+st2, j2 = api("POST", f"/jobs/{bj}/proposals", proposal, freelancer)
+check("15k. applying to a closed job or to a draft -> 409 INVALID_STATE",
+      st == 409 and err(j).get("code") == "INVALID_STATE" and st2 == 409 and err(j2).get("code") == "INVALID_STATE", (st, j, st2, j2))
+st, j = api("POST", f"/jobs/{job}/close", {"reason": "hired someone else"}, client)
+st2, j2 = api("GET", f"/jobs/{job}/proposals", None, client)
+st3, j3 = api("GET", "/me/proposals", None, freelancer)
+check("15l. closing the job leaves the proposal alone: still listed (submitted), job_status closed for the freelancer",
+      st == 200 and st2 == 200 and [i["status"] for i in j2["data"]["items"]] == ["submitted"]
+      and j3["data"]["items"][0]["job_status"] == "closed" and j3["data"]["items"][0]["proposal"]["status"] == "submitted",
+      (st, j2, j3))
+st, j = api("POST", f"/me/proposals/{p2.get('id')}/withdraw", None, freelancer)
+check("15m. the freelancer can still withdraw from the closed job -> 200", st == 200 and j["data"]["status"] == "withdrawn", (st, j))
+
 # keep the persistent test DB tidy for the next run
-for tok, jid in ((client, job), (bad, bj)):
+for tok, jid in ((client, job), (bad, bj), (both, own)):
     api("POST", f"/jobs/{jid}/close", {"reason": "e2e cleanup"}, tok)
 
 print(f"\n{sum(results)}/{len(results)} passed")

@@ -39,12 +39,11 @@ type JobSettings struct {
 	RescanAfter  time.Duration // verdicts later than this after upload are re-scans, not strikes
 }
 
-// JobView is a job with its visible files.
+// JobView is a job with its visible files and its number of submitted proposals.
 type JobView struct {
-	Job         *entity.Job         `json:"job"`
-	Attachments []entity.Attachment `json:"attachments"`
-	// ApplicantsCount stays 0 until the proposal usecase fills it.
-	ApplicantsCount int `json:"applicants_count"`
+	Job             *entity.Job         `json:"job"`
+	Attachments     []entity.Attachment `json:"attachments"`
+	ApplicantsCount int                 `json:"applicants_count"`
 }
 
 // Page is one keyset page; NextCursor is empty on the last page.
@@ -487,7 +486,7 @@ func inputOf(j *entity.Job) JobInput {
 		DurationDays: j.DurationDays, Deadline: j.Deadline}
 }
 
-// views attaches the visible files to each job with one extra query.
+// views attaches the visible files and the applicant count to each job, one extra query each for the whole page.
 func (u *JobUsecase) views(ctx context.Context, js []*entity.Job, cleanOnly bool) ([]JobView, error) {
 	out := make([]JobView, len(js))
 	if len(js) == 0 {
@@ -501,8 +500,12 @@ func (u *JobUsecase) views(ctx context.Context, js []*entity.Job, cleanOnly bool
 	if err != nil {
 		return nil, err
 	}
+	applicants, err := u.store.ApplicantsCount(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
 	for i, j := range js {
-		out[i] = JobView{Job: j, Attachments: files[j.ID]}
+		out[i] = JobView{Job: j, Attachments: files[j.ID], ApplicantsCount: applicants[j.ID]}
 		if out[i].Attachments == nil {
 			out[i].Attachments = []entity.Attachment{}
 		}

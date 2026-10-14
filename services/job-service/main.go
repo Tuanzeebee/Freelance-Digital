@@ -57,6 +57,8 @@ func main() {
 			MaxBytes: cfg.AttachMaxBytes, MaxFiles: cfg.AttachMaxFiles, UploadTTL: cfg.UploadTTL,
 			RescanAfter: cfg.RescanAfter, StrikeWindow: cfg.StrikeWindow, StrikeLimit: cfg.StrikeLimit, DataKey: cfg.DataKey})
 
+	proposals := usecase.NewProposalUsecase(store)
+
 	app := fiber.New(fiber.Config{
 		AppName:               "job-service",
 		DisableStartupMessage: true,
@@ -70,7 +72,7 @@ func main() {
 		c.Set(fiber.HeaderContentType, "text/plain; version=0.0.4; charset=utf-8")
 		return c.SendString("# HELP job_service_up 1 while job-service is running.\n# TYPE job_service_up gauge\njob_service_up 1\n")
 	})
-	handler.New(jobs, files, redisx.NewRateLimiter(rdb)).
+	handler.New(jobs, files, proposals, redisx.NewRateLimiter(rdb)).
 		Register(app, goauth.InternalAuth(cfg.InternalHMACSecret),
 			goauth.InternalAuth(cfg.InternalHMACSecret, goauth.InternalAuthOptions{Optional: true}))
 

@@ -146,6 +146,8 @@ var requireRoutes = []struct{ method, path string }{
 	{"POST", "/api/v1/jobs/{id}/attachments"}, {"POST", "/api/v1/jobs/{id}/attachments/{id}/complete"},
 	{"DELETE", "/api/v1/jobs/{id}/attachments/{id}"}, {"GET", "/api/v1/moderation/jobs"},
 	{"POST", "/api/v1/moderation/jobs/{id}/close"},
+	{"POST", "/api/v1/jobs/{id}/proposals"}, {"GET", "/api/v1/jobs/{id}/proposals"}, {"GET", "/api/v1/me/proposals"},
+	{"POST", "/api/v1/me/proposals/{id}/withdraw"},
 }
 
 func fill(path string) string {
@@ -156,14 +158,14 @@ func fill(path string) string {
 }
 
 func TestRegister_WriteWithoutIdentity_401(t *testing.T) {
-	code, env := do(t, newApp(New(nil, nil, nil)), "POST", "/api/v1/jobs", `{}`, nil)
+	code, env := do(t, newApp(New(nil, nil, nil, nil)), "POST", "/api/v1/jobs", `{}`, nil)
 	if code != 401 || env["success"] != false {
 		t.Fatalf("POST /jobs without identity: %d %v", code, env)
 	}
 }
 
 func TestRegister_RequireRoutes_MissingOrForgedIdentity_401(t *testing.T) {
-	app := newApp(New(nil, nil, nil))
+	app := newApp(New(nil, nil, nil, nil))
 	forged := map[string]string{goauth.HeaderUserID: uuid.NewString(), goauth.HeaderUserRoles: "ADMIN"}
 	for _, r := range requireRoutes {
 		for name, hdr := range map[string]map[string]string{"no": nil, "unsigned": forged} {
@@ -175,7 +177,7 @@ func TestRegister_RequireRoutes_MissingOrForgedIdentity_401(t *testing.T) {
 }
 
 func TestRegister_BadInputRejectedBeforeUsecase(t *testing.T) {
-	app := newApp(New(nil, nil, nil))
+	app := newApp(New(nil, nil, nil, nil))
 	h := signed(uuid.NewString(), "CLIENT")
 	id := uuid.NewString()
 	for _, tc := range []struct {
@@ -199,6 +201,11 @@ func TestRegister_BadInputRejectedBeforeUsecase(t *testing.T) {
 		{"GET", "/api/v1/jobs/nope", ``, 404, "NOT_FOUND"},
 		{"GET", "/api/v1/jobs/" + id + "/attachments/nope/content", ``, 404, "NOT_FOUND"},
 		{"GET", "/api/v1/jobs/nope/attachments/" + id + "/content", ``, 404, "NOT_FOUND"},
+		{"POST", "/api/v1/jobs/nope/proposals", `{}`, 404, "NOT_FOUND"},
+		{"POST", "/api/v1/jobs/" + id + "/proposals", `{`, 400, "VALIDATION_ERROR"},
+		{"POST", "/api/v1/jobs/" + id + "/proposals", `{"price_vnd":"cheap"}`, 400, "VALIDATION_ERROR"},
+		{"GET", "/api/v1/jobs/nope/proposals", ``, 404, "NOT_FOUND"},
+		{"POST", "/api/v1/me/proposals/nope/withdraw", ``, 404, "NOT_FOUND"},
 	} {
 		if code, env := do(t, app, tc.method, tc.path, tc.body, h); code != tc.status || errCode(env) != tc.code {
 			t.Errorf("%s %s: %d %v, want %d %s", tc.method, tc.path, code, env, tc.status, tc.code)
@@ -233,6 +240,10 @@ func TestRateLimit_GroupsAndKeys(t *testing.T) {
 		{"moderation close is a write", "POST", "/api/v1/moderation/jobs/" + jobID + "/close", signed(acct, "MODERATOR"), "write:acct:" + acct, 30},
 		{"attachment submit is an upload", "POST", "/api/v1/jobs/" + jobID + "/attachments", signed(acct, "CLIENT"), "upload:acct:" + acct, 20},
 		{"attachment complete is an upload", "POST", "/api/v1/jobs/" + jobID + "/attachments/" + jobID + "/complete", signed(acct, "CLIENT"), "upload:acct:" + acct, 20},
+		{"proposal submit is a write", "POST", "/api/v1/jobs/" + jobID + "/proposals", signed(acct, "FREELANCER"), "write:acct:" + acct, 30},
+		{"proposal list for a job is a read", "GET", "/api/v1/jobs/" + jobID + "/proposals", signed(acct, "CLIENT"), "read:acct:" + acct, 120},
+		{"my proposals is a read", "GET", "/api/v1/me/proposals", signed(acct, "FREELANCER"), "read:acct:" + acct, 120},
+		{"proposal withdraw is a write", "POST", "/api/v1/me/proposals/" + jobID + "/withdraw", signed(acct, "FREELANCER"), "write:acct:" + acct, 30},
 		{"download is a read", "GET", "/api/v1/jobs/" + jobID + "/attachments/" + jobID + "/content", nil, "read:ip:", 120},
 	} {
 		lim := &denyAll{}
@@ -240,7 +251,7 @@ func TestRateLimit_GroupsAndKeys(t *testing.T) {
 		for k, v := range tc.hdr {
 			req.Header.Set(k, v)
 		}
-		h := New(nil, nil, lim)
+		h := New(nil, nil, nil, lim)
 		resp, err := newApp(h).Test(req)
 		if err != nil {
 			t.Fatal(err)
@@ -381,7 +392,7 @@ func TestSendAttachment_Headers(t *testing.T) {
 }
 
 func TestAttachmentContent_AllSlotsBusy_503ScanUnavailable(t *testing.T) {
-	h := New(nil, nil, nil)
+	h := New(nil, nil, nil, nil)
 	for range maxDownloads {
 		h.downloads <- struct{}{}
 	}
@@ -393,8 +404,65 @@ func TestAttachmentContent_AllSlotsBusy_503ScanUnavailable(t *testing.T) {
 }
 
 func TestAttachmentContent_BadIDs_DoNotTakeASlot(t *testing.T) {
-	h := New(nil, nil, nil)
+	h := New(nil, nil, nil, nil)
 	if status, _ := do(t, newApp(h), "GET", "/api/v1/jobs/nope/attachments/nope/content", "", nil); status != 404 || len(h.downloads) != 0 {
 		t.Fatalf("status %d with %d slots held, want 404 and none", status, len(h.downloads))
+	}
+}
+
+// Moderation flags of a cover letter go to moderators only; the route encodes with fiber's
+// JSON encoder, so the check runs through the envelope.
+func TestToProposal_FlagsOnlyForModerators(t *testing.T) {
+	p := entity.Proposal{ID: uuid.New(), JobID: uuid.New(), FreelancerID: uuid.New(), PriceVND: 3_000_000, Days: 7,
+		CoverLetter: "call 0912345678", Flags: []string{"phone"}, Status: "submitted"}
+	for _, tc := range []struct {
+		name     string
+		roles    []string
+		wantFlag bool
+	}{
+		{"freelancer", []string{"FREELANCER"}, false},
+		{"owner client", []string{"CLIENT"}, false},
+		{"both", []string{"BOTH"}, false},
+		{"moderator", []string{"MODERATOR"}, true},
+		{"admin", []string{"ADMIN"}, true},
+	} {
+		app := fiber.New()
+		app.Get("/", func(c *fiber.Ctx) error {
+			return OK(c, fiber.Map{"item": toProposal(usecase.Viewer{AccountID: uuid.New(), Roles: tc.roles}, p)})
+		})
+		_, raw := doRaw(t, app, "GET", "/", "", nil)
+		var out struct {
+			Data struct {
+				Item map[string]any `json:"item"`
+			} `json:"data"`
+		}
+		_ = json.Unmarshal(raw, &out)
+		_, hasFlags := out.Data.Item["flags"]
+		if hasFlags != tc.wantFlag {
+			t.Errorf("%s: flags present = %v, want %v: %s", tc.name, hasFlags, tc.wantFlag, raw)
+		}
+		if out.Data.Item["cover_letter"] != "call 0912345678" || out.Data.Item["price_vnd"] != float64(3_000_000) ||
+			out.Data.Item["status"] != "submitted" || out.Data.Item["freelancer_id"] != p.FreelancerID.String() {
+			t.Errorf("%s: proposal fields lost: %s", tc.name, raw)
+		}
+		if len(p.Flags) != 1 {
+			t.Errorf("%s: the shared entity was mutated: %+v", tc.name, p)
+		}
+	}
+}
+
+func TestProposalRequest_KeysMatchProposalEntity(t *testing.T) {
+	raw, _ := json.Marshal(entity.Proposal{PriceVND: 1, Days: 2, CoverLetter: "c"})
+	var prop, req map[string]any
+	_ = json.Unmarshal(raw, &prop)
+	reqRaw, _ := json.Marshal(proposalRequest{})
+	_ = json.Unmarshal(reqRaw, &req)
+	if len(req) != 3 {
+		t.Fatalf("proposalRequest has %d keys, want 3", len(req))
+	}
+	for k := range req {
+		if _, ok := prop[k]; !ok {
+			t.Errorf("request key %q is not a proposal key", k)
+		}
 	}
 }

@@ -31,16 +31,17 @@ const maxDownloads = 4
 
 // Handler serves the job endpoints (ADR-008).
 type Handler struct {
-	Jobs    *usecase.JobUsecase
-	Files   *usecase.AttachmentUsecase
-	Limiter Limiter
+	Jobs      *usecase.JobUsecase
+	Files     *usecase.AttachmentUsecase
+	Proposals *usecase.ProposalUsecase
+	Limiter   Limiter
 
 	downloads chan struct{} // semaphore of maxDownloads slots
 }
 
 // New returns a Handler. limiter may be nil (no rate limiting).
-func New(jobs *usecase.JobUsecase, files *usecase.AttachmentUsecase, limiter Limiter) *Handler {
-	return &Handler{Jobs: jobs, Files: files, Limiter: limiter, downloads: make(chan struct{}, maxDownloads)}
+func New(jobs *usecase.JobUsecase, files *usecase.AttachmentUsecase, proposals *usecase.ProposalUsecase, limiter Limiter) *Handler {
+	return &Handler{Jobs: jobs, Files: files, Proposals: proposals, Limiter: limiter, downloads: make(chan struct{}, maxDownloads)}
 }
 
 // Register attaches routes. requireIdentity is goauth.InternalAuth: identity
@@ -65,6 +66,11 @@ func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fib
 	api.Post("/jobs/:id/attachments/:aid/complete", requireIdentity, upload, h.completeAttachment)
 	api.Delete("/jobs/:id/attachments/:aid", requireIdentity, write, h.removeAttachment)
 	api.Get("/jobs/:id/attachments/:aid/content", optionalIdentity, read, h.attachmentContent)
+
+	api.Post("/jobs/:id/proposals", requireIdentity, write, h.submitProposal)
+	api.Get("/jobs/:id/proposals", requireIdentity, read, h.jobProposals)
+	api.Get("/me/proposals", requireIdentity, read, h.myProposals)
+	api.Post("/me/proposals/:pid/withdraw", requireIdentity, write, h.withdrawProposal)
 
 	// Roles are checked in the usecase: a moderator closes through the same call as the owner.
 	api.Get("/moderation/jobs", requireIdentity, read, h.flaggedJobs)

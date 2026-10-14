@@ -1,6 +1,6 @@
 # Module Job Posting — job-service: Handover
 
-> **Trạng thái:** ĐANG LÀM — Part A (go-filescan, vá ClamAV/RTLO) và Part B (job-service Task 4–9) xong, E2E 21/21, đang chờ **CHECKPOINT B**. Chưa làm: proposal (Task 10), AI Matching (Task 11–13), nối UI (Task 14–18), khép module (Task 19). Sửa dòng này mỗi khi xong một phần.
+> **Trạng thái:** ĐANG LÀM — Part A (go-filescan, vá ClamAV/RTLO) và Part B (job-service Task 4–9) xong, proposal tối thiểu (Task 10) xong, E2E 34/34, đang chờ **CHECKPOINT B**. Chưa làm: AI Matching (Task 11–13), nối UI (Task 14–18), khép module (Task 19). Sửa dòng này mỗi khi xong một phần.
 > **Đọc file này trước** khi sửa bất cứ gì liên quan tới job, file đính kèm của job, link Figma/link bị gắn cờ, khoá đăng job (`POSTING_BLOCKED`) hay hàng chờ kiểm duyệt job, dù người sửa là người hay AI.
 > Tài liệu liên quan:
 > - Quyết định: [ADR-008](../../docs/decisions/008-job-posting.md). Phần nào xung đột thì ADR thắng.
@@ -67,6 +67,9 @@
 | Vòng đời job: tạo nháp, sửa, publish, đóng, xoá, đọc, liệt kê (mine/open/flagged), cursor, khoá đăng job (`checkNotBlocked`), `mustStrikeSettings` | `internal/usecase/job_usecase.go` |
 | Pipeline file: `Submit`, `Complete`, `verdict`, `Remove`, `Content`, `rescan`, `completeWindow`, `malware()` | `internal/usecase/attachment_usecase.go` |
 | Sentinel error, `ValidationError`, `PendingError` | `internal/usecase/errors.go` |
+| Proposal: `Submit` (khoá hàng job, bắt vi phạm unique index), `Withdraw`, `ListForJob`, `ListMine`, `validateProposal` | `internal/usecase/proposal_usecase.go` |
+| SQL proposal + `ApplicantsCount` (một query gộp cho cả trang) | `internal/repository/proposals.go` |
+| Handler proposal, `toProposal` (ẩn `flags` với người không phải moderator) | `internal/handler/proposals.go` |
 | Vai trò (`isClient`, `isFreelancer`, `isModerator`; SUPER_ADMIN tính là ADMIN) | `internal/usecase/viewer.go` |
 | Route, rate limit (`rateLimit`, `clientIP`), `fail()` (sentinel → mã HTTP), `jobRequest`, `publicJob`/`toView`, header tải về (`sendAttachment`), semaphore tải | `internal/handler/handler.go` |
 | Envelope `{success,data,error,meta}` | `internal/handler/response.go` |
@@ -78,7 +81,7 @@
 | Rate limiter (Redis, khoá `job:rl:*`; **fail-open** khi Redis lỗi) | `internal/redisx/redis.go` |
 | Env / mặc định / fail-closed ở production | `internal/config/config.go` |
 | Wiring, `/health`, `/metrics` (hiện chỉ `job_service_up`), `BodyLimit` 64KiB | `main.go` |
-| Schema | `migrations/0001_jobs.up.sql` (bảng `migrate`: `job_service_schema_migrations`) |
+| Schema | `migrations/0001_jobs.up.sql`, `0002_proposals.{up,down}.sql` (bảng `migrate`: `job_service_schema_migrations`) |
 | Allowlist đuôi/magic, luật zip/docx/PDF, `CleanFilename`, client clamd | `packages/go-filescan/{inspect,name,clamd}.go` |
 | Cờ fail-closed của clamd (đổi xong phải `--force-recreate clamav`) | `infrastructure/docker/clamav/clamd.conf` + ConfigMap `clamd-config` |
 | Route gateway (`GET /jobs`, `/jobs/:id`, `/jobs/:id/attachments/:aid/content` optional; còn lại RequireAuth; đã forward sẵn `/me/proposals*`) | `services/api-gateway/internal/proxy/proxy.go` |
@@ -90,6 +93,10 @@
 **HTTP** (`/api/v1`, qua gateway; rate limit: đọc 120, ghi 30, upload 20 mỗi phút, khoá theo account hoặc IP từ `X-Forwarded-For`):
 - Khách (optional auth): `GET /jobs?category=&q=&skills=a,b&cursor=` (chỉ job `open`, chỉ file `clean`), `GET /jobs/:id`, `GET /jobs/:id/attachments/:aid/content`.
 - Client (`CLIENT`/`BOTH`): `POST /jobs` (201), `PUT /jobs/:id`, `POST /jobs/:id/publish`, `POST /jobs/:id/close {reason}`, `DELETE /jobs/:id` (204), `GET /me/jobs?status=&cursor=`, `POST /jobs/:id/attachments {filename,size,sha256}` (201 + `upload_url`), `POST /jobs/:id/attachments/:aid/complete`, `DELETE /jobs/:id/attachments/:aid` (204; xoá được ở mọi trạng thái, kể cả `pending`).
+- Freelancer (`FREELANCER`/`BOTH`): `POST /jobs/:id/proposals {price_vnd,days,cover_letter}` (201), `GET /me/proposals` (mới nhất trước, kèm `job_title`/`job_status`, mọi trạng thái), `POST /me/proposals/:pid/withdraw` (200, gọi lại vẫn 200).
+- Chủ job: `GET /jobs/:id/proposals` (chỉ proposal `submitted`, mới nhất trước, tối đa 200, chưa phân trang). Người khác (kể cả moderator) và job không tồn tại đều trả `NOT_FOUND`.
+- Luật proposal: giá 100.000–2.000.000.000 VND, 1–365 ngày, cover letter 50–1000 ký tự (đếm rune sau TrimSpace, cấm control char trừ `
+	`, UTF-8 hợp lệ). Job phải `open` (không thì `INVALID_STATE`); chủ job ứng tuyển ⇒ `OWN_JOB` 403 (kiểm trước trạng thái); đã có proposal `submitted` ⇒ `ALREADY_APPLIED` 409, bắt từ vi phạm unique index `uq_proposals_active` (không pre-check nên 2 request song song chỉ 1 thắng); rút rồi nộp lại được (tạo hàng mới). Đóng job không đổi proposal, vẫn rút được. `flags = LinkFlags(cover_letter)` nhưng **không trả về** trong response trừ moderator (`toProposal`). `applicants_count` = số proposal `submitted`, điền ở `Get`/`ListMine`/`ListOpen` bằng một query gộp mỗi trang.
 - Moderator (`MODERATOR`/`ADMIN`/`SUPER_ADMIN`): `GET /moderation/jobs`, `POST /moderation/jobs/:id/close {reason}`.
 - Lỗi: `VALIDATION_ERROR` 400 (`details.fields`), `FORBIDDEN`/`POSTING_BLOCKED`/`OWN_JOB` 403, `NOT_FOUND` 404, `INVALID_STATE`/`ATTACHMENTS_PENDING` (`details.pending_ids`)/`ATTACHMENT_LIMIT`/`ALREADY_APPLIED` 409, `RATE_LIMITED` 429, `SCAN_UNAVAILABLE` 503.
 
@@ -150,12 +157,13 @@ Ngoài `ponytail:` còn các trần sau (không có comment):
 
 ## 8. Việc còn mở
 
-- **Chưa làm (kế hoạch):** proposal (Task 10: `ApplicantsCount` đang luôn 0, `ErrOwnJob`/`ErrAlreadyApplied` đã khai báo nhưng chưa dùng; gateway đã forward sẵn `/me/proposals*` nên hiện trả 404 từ job-service), AI Matching (Task 11–13), nối UI (Task 14–18, U1–U8 cần skill `frontend-design`), khép module (Task 19: dòng "Module đã hoàn tất" của `CLAUDE.md`, k8s, CI).
+- **Chưa làm (kế hoạch):** AI Matching (Task 11–13), nối UI (Task 14–18, U1–U8 cần skill `frontend-design`), khép module (Task 19: dòng "Module đã hoàn tất" của `CLAUDE.md`, k8s, CI).
 - **Xoá job không xoá object.** `JobUsecase.Delete` chỉ đặt `deleted_at`; bản mã trong `job-attachments` (và staging nếu còn) ở lại, không ai tải được nhưng cũng không bị xoá. Với brief có dữ liệu cá nhân (Nghị định 13/2023) cần một việc dọn nền hoặc xoá object ngay trong `Delete`.
 - **Hàng `pending` bị bỏ rơi không có người dọn.** Staging tự xoá object sau 1 ngày, nhưng hàng DB vẫn `pending` và vẫn chặn publish cho tới khi chủ job xoá (`pending_ids` có đủ để FE gợi ý "Xoá file đang treo"). Có thể thêm job dọn hàng `pending` quá 24h.
 - **Không có xoay khoá `JOB_DATA_KEY`** và không có trường `key_version` trên hàng attachment.
 - **`/metrics` chỉ là stub** (`job_service_up`). Cần counter cho upload theo verdict, strike, 503 từ scanner, slot tải đầy, rate limit; rồi dashboard Grafana và alert (gợi ý: `SECURITY:` trong log, tỉ lệ `SCAN_UNAVAILABLE`).
 - **Không có UI kiểm duyệt** (chỉ API `GET /moderation/jobs`, `POST /moderation/jobs/:id/close`). Hậu kiểm (D12) chuyển sang tiền kiểm (`pending_review`) khi số cờ/ngày vượt khả năng xử lý.
+- **Proposal chỉ tối thiểu:** chưa có chấp nhận/từ chối/thuê (ADR-008 D13), danh sách proposal chưa phân trang (trần 200), moderator chưa xem được proposal của job người khác, cover letter chưa quét lại như file.
 - **Event `job.*`** (`job.published`, `job.closed`) và thông báo cho client khi có proposal: cần outbox + RabbitMQ, làm khi có consumer đầu tiên.
 - **Giám sát ClamAV:** nếu freshclam hỏng, clamd vẫn chạy với chữ ký cũ và mọi file vẫn ra "sạch". Cần alert tuổi chữ ký.
 - **Hoãn theo ADR-008:** thuê/escrow theo job, milestone, AI giá thật, đính kèm trong proposal, các loại asset khác, kiểm trùng/đạo nhái, Google Safe Browsing / hash VirusTotal, xác minh quyền xem Figma qua API.
