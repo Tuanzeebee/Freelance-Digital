@@ -29,6 +29,11 @@ type Limiter interface {
 // file (up to 50MB) in memory, decrypted, and may wait on a re-scan.
 const maxDownloads = 4
 
+// maxScans caps Complete calls in flight: each holds the staged file (up to
+// 50MB), its inspection and its sealed copy in memory. With maxDownloads this
+// is the memory budget behind the 1Gi limit in k8s (HANDOVER section 5b).
+const maxScans = 2
+
 // Handler serves the job endpoints (ADR-008).
 type Handler struct {
 	Jobs      *usecase.JobUsecase
@@ -37,11 +42,13 @@ type Handler struct {
 	Limiter   Limiter
 
 	downloads chan struct{} // semaphore of maxDownloads slots
+	scans     chan struct{} // semaphore of maxScans slots
 }
 
 // New returns a Handler. limiter may be nil (no rate limiting).
 func New(jobs *usecase.JobUsecase, files *usecase.AttachmentUsecase, proposals *usecase.ProposalUsecase, limiter Limiter) *Handler {
-	return &Handler{Jobs: jobs, Files: files, Proposals: proposals, Limiter: limiter, downloads: make(chan struct{}, maxDownloads)}
+	return &Handler{Jobs: jobs, Files: files, Proposals: proposals, Limiter: limiter,
+		downloads: make(chan struct{}, maxDownloads), scans: make(chan struct{}, maxScans)}
 }
 
 // Register attaches routes. requireIdentity is goauth.InternalAuth: identity
@@ -171,7 +178,7 @@ func fail(c *fiber.Ctx, op string, err error) error {
 	case errors.Is(err, usecase.ErrForbidden):
 		return Fail(c, fiber.StatusForbidden, "FORBIDDEN", "your role does not allow this")
 	case errors.Is(err, usecase.ErrPostingBlocked):
-		return Fail(c, fiber.StatusForbidden, "POSTING_BLOCKED", "posting is blocked after files were rejected as malicious")
+		return Fail(c, fiber.StatusForbidden, "POSTING_BLOCKED", "posting is blocked: files you uploaded were detected as malware")
 	case errors.Is(err, usecase.ErrOwnJob):
 		return Fail(c, fiber.StatusForbidden, "OWN_JOB", "you cannot apply to your own job")
 	case errors.Is(err, usecase.ErrInvalidState):
@@ -402,8 +409,16 @@ func (h *Handler) submitAttachment(c *fiber.Ctx) error {
 	})
 }
 
+// completeAttachment verifies and scans an upload. At most maxScans run at
+// once; the rest get 503 and retry (the web client and E2E already do).
 func (h *Handler) completeAttachment(c *fiber.Ctx) error {
 	return withAttachment(c, func(v usecase.Viewer, jobID, id uuid.UUID) error {
+		select {
+		case h.scans <- struct{}{}:
+			defer func() { <-h.scans }()
+		default:
+			return Fail(c, fiber.StatusServiceUnavailable, "SCAN_UNAVAILABLE", "scan capacity busy; retry shortly")
+		}
 		a, err := h.Files.Complete(c.Context(), v, jobID, id)
 		if err != nil {
 			return fail(c, "complete attachment", err)

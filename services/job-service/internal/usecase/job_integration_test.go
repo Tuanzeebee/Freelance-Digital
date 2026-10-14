@@ -267,17 +267,20 @@ func TestJob_PostingBlocked_TwoMaliciousUploads(t *testing.T) {
 	if _, err := e.jobs.CreateDraft(ctx, bad, validInput(tagOf())); err != nil {
 		t.Fatalf("one strike must not block: %v", err)
 	}
-	e.attach(id, bad.AccountID, "rejected", "heuristic", now, true) // a removed file still counts
+	e.attach(id, bad.AccountID, "rejected", "infected", now, true) // a removed file still counts
 	if _, err := e.jobs.CreateDraft(ctx, bad, validInput(tagOf())); !errors.Is(err, ErrPostingBlocked) {
 		t.Fatalf("CreateDraft err = %v, want ErrPostingBlocked", err)
 	}
 	if _, err := e.jobs.Publish(ctx, bad, id); !errors.Is(err, ErrPostingBlocked) {
 		t.Fatalf("Publish err = %v, want ErrPostingBlocked", err)
 	}
-	// Other reasons, old strikes and other accounts do not count.
+	// Other reasons (heuristic too: encrypted, macro, scan limits), old strikes
+	// and other accounts do not count.
 	id2 := e.draft(ok, validInput(tagOf()))
 	e.attach(id2, ok.AccountID, "rejected", "size", now, false)
 	e.attach(id2, ok.AccountID, "rejected", "archive", now, false)
+	e.attach(id2, ok.AccountID, "rejected", "heuristic", now, false)
+	e.attach(id2, ok.AccountID, "rejected", "heuristic", now, false)
 	e.attach(id2, ok.AccountID, "rejected", "infected", now.Add(-31*24*time.Hour), false)
 	e.attach(id2, ok.AccountID, "rejected", "infected", now.Add(-40*24*time.Hour), false)
 	e.attach(id2, uuid.New(), "rejected", "infected", now, false) // uploaded by somebody else
@@ -328,6 +331,31 @@ func TestJob_UpdateOpenAddsContact_Flagged(t *testing.T) {
 	j, err = e.jobs.Update(ctx, c, id, in)
 	if err != nil || j.FlaggedAt == nil || !j.FlaggedAt.Equal(first) {
 		t.Fatalf("flagged_at must keep the earliest mark: %+v, %v", j, err)
+	}
+}
+
+// An edit that drops the contact link clears the mark, so the job leaves the
+// moderation queue; a stale mark with no flags never shows there either.
+func TestJob_UpdateOpenRemovesContact_LeavesQueue(t *testing.T) {
+	e, ctx := newEnv(t), context.Background()
+	c, m := clientViewer(), modViewer()
+	in := validInput(tagOf())
+	clean := in.Description
+	in.Description += " Contact me on t.me/x for details."
+	id := e.open(c, in)
+	in.Description = clean
+	j, err := e.jobs.Update(ctx, c, id, in)
+	if err != nil || len(j.Flags) != 0 || j.FlaggedAt != nil {
+		t.Fatalf("job = %+v, %v; want no flags and no flagged_at", j, err)
+	}
+	stale := e.open(c, validInput(tagOf()))
+	if _, err := e.pool.Exec(ctx, `UPDATE job.jobs SET flagged_at = now() WHERE id = $1`, stale); err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range e.flaggedQueue(m) {
+		if it.Job.ID == id || it.Job.ID == stale || len(it.Job.Flags) == 0 {
+			t.Fatalf("queue holds a job without flags: %+v", it.Job)
+		}
 	}
 }
 

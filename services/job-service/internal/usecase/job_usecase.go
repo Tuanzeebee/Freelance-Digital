@@ -444,9 +444,13 @@ func checkNotBlocked(ctx context.Context, tx *repository.Tx, account uuid.UUID, 
 }
 
 // markFlagged starts the moderation clock of an open job that carries flags
-// and keeps the earliest mark.
+// and keeps the earliest mark; an edit that leaves no flags clears it, so the
+// job leaves the moderation queue.
 func markFlagged(j *entity.Job, now time.Time) {
-	if len(j.Flags) > 0 && j.FlaggedAt == nil {
+	switch {
+	case len(j.Flags) == 0:
+		j.FlaggedAt = nil
+	case j.FlaggedAt == nil:
 		j.FlaggedAt = ptr(now)
 	}
 }

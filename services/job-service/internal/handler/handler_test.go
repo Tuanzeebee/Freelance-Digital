@@ -410,6 +410,24 @@ func TestAttachmentContent_BadIDs_DoNotTakeASlot(t *testing.T) {
 	}
 }
 
+// Complete holds the staged copy and its inspection in memory, so only
+// maxScans run at once; bad ids are refused before taking a slot.
+func TestCompleteAttachment_AllSlotsBusy_503ScanUnavailable(t *testing.T) {
+	h := New(nil, nil, nil, nil)
+	app, who := newApp(h), signed(uuid.NewString(), "CLIENT")
+	if status, _ := do(t, app, "POST", "/api/v1/jobs/nope/attachments/nope/complete", "", who); status != 404 || len(h.scans) != 0 {
+		t.Fatalf("bad ids: %d with %d slots held, want 404 and none", status, len(h.scans))
+	}
+	for range maxScans {
+		h.scans <- struct{}{}
+	}
+	path := "/api/v1/jobs/" + uuid.NewString() + "/attachments/" + uuid.NewString() + "/complete"
+	status, env := do(t, app, "POST", path, "", who)
+	if status != 503 || errCode(env) != "SCAN_UNAVAILABLE" || errBlock(env)["message"] != "scan capacity busy; retry shortly" {
+		t.Fatalf("got %d %v, want 503 SCAN_UNAVAILABLE busy", status, env)
+	}
+}
+
 // Moderation flags of a cover letter go to moderators only; the route encodes with fiber's
 // JSON encoder, so the check runs through the envelope.
 func TestToProposal_FlagsOnlyForModerators(t *testing.T) {

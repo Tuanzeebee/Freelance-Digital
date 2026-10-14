@@ -165,14 +165,16 @@ func (t *Tx) CountJobsSince(ctx context.Context, clientID uuid.UUID, since time.
 }
 
 // CountStrikes counts the files an account uploaded since the cutoff that
-// were rejected as malicious at upload time. A re-scan runs only once the last
-// scan is older than rescanAfter, so a verdict that late is a signature update,
-// not a malicious upload, and does not count. Removed files still count; a
-// verdict without a scan time counts (fail-safe).
+// were rejected as malware ('infected') at upload time. A 'heuristic' verdict
+// (encrypted, macros, scan limits) means "could not be checked", not malware,
+// and is no strike (ruling 39). A re-scan runs only once the last scan is
+// older than rescanAfter, so a verdict that late is a signature update, not a
+// malicious upload, and does not count. Removed files still count; a verdict
+// without a scan time counts (fail-safe).
 func (t *Tx) CountStrikes(ctx context.Context, accountID uuid.UUID, since time.Time, rescanAfter time.Duration) (int, error) {
 	var n int
 	if err := t.tx.QueryRow(ctx, `SELECT count(*) FROM job.attachments
-		WHERE uploaded_by = $1 AND reject_reason IN ('infected','heuristic') AND created_at > $2
+		WHERE uploaded_by = $1 AND reject_reason = 'infected' AND created_at > $2
 			AND coalesce(scanned_at, created_at) < created_at + $3::interval`,
 		accountID, since, rescanAfter).Scan(&n); err != nil {
 		return 0, fmt.Errorf("Tx.CountStrikes: %w", err)
@@ -251,11 +253,12 @@ func (s *Store) OpenJobs(ctx context.Context, q OpenQuery, after *Cursor, limit 
 		q.Category, escapeLike(q.Q), orEmpty(q.Skills), at, id, limit)
 }
 
-// FlaggedJobs lists open jobs carrying a risk flag, oldest flag first.
+// FlaggedJobs lists open jobs carrying a risk flag, oldest flag first. A mark
+// left behind once an edit removed every flag does not count.
 func (s *Store) FlaggedJobs(ctx context.Context, after *Cursor, limit int) ([]*entity.Job, error) {
 	at, id := after.args()
 	return s.jobs(ctx, "FlaggedJobs", `SELECT `+jobColumns+` FROM job.jobs
-		WHERE status = 'open' AND deleted_at IS NULL AND flagged_at IS NOT NULL
+		WHERE status = 'open' AND deleted_at IS NULL AND flagged_at IS NOT NULL AND cardinality(flags) > 0
 			AND ($1::timestamptz IS NULL OR (flagged_at, id) > ($1::timestamptz, $2::uuid))
 		ORDER BY flagged_at, id LIMIT $3`, at, id, limit)
 }

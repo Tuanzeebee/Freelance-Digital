@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -325,8 +326,9 @@ func (u *AttachmentUsecase) Content(ctx context.Context, v *Viewer, jobID, id uu
 
 // rescan scans a stale clean file again. Infected or over clamd's size limit
 // ⇒ rejected (scanned_at = now, so it is no strike), sealed copy dropped,
-// ErrNotFound; other scanner errors ⇒ ErrScanUnavailable and the file is not
-// served; clean ⇒ scanned_at moves on.
+// ErrNotFound; a clamd limit (Heuristics.Limits.*: the scan could not finish)
+// and other scanner errors ⇒ ErrScanUnavailable, the file is kept but not
+// served (ruling 41); clean ⇒ scanned_at moves on.
 func (u *AttachmentUsecase) rescan(ctx context.Context, a *entity.Attachment, data []byte, now time.Time) (*entity.Attachment, error) {
 	res, err := u.scanner.Scan(ctx, bytes.NewReader(data))
 	reason := ""
@@ -335,6 +337,9 @@ func (u *AttachmentUsecase) rescan(ctx context.Context, a *entity.Attachment, da
 		reason = "size"
 	case err != nil:
 		log.Printf("attachment %s: rescan: %v", a.ID, err)
+		return nil, ErrScanUnavailable
+	case res.Infected && strings.HasPrefix(res.Signature, "Heuristics.Limits."):
+		log.Printf("attachment %s: rescan hit a clamd limit (%s); kept, not served", a.ID, res.Signature)
 		return nil, ErrScanUnavailable
 	case res.Infected:
 		reason = malware(a, res, "rescan")

@@ -434,9 +434,9 @@ func TestAttachment_TwoMalwareUploads_PostingBlocked(t *testing.T) {
 	c := clientViewer()
 	jobID := e.draft(c, validInput(tagOf()))
 	e.upload(c, jobID, "one.png", eicarPNG)
-	e.sc.set(filescan.Result{Infected: true, Signature: "Heuristics.OLE2.ContainsMacros"}, nil)
+	e.sc.set(filescan.Result{Infected: true, Signature: "Win.Trojan.Agent-1"}, nil)
 	got := e.upload(c, jobID, "two.png", pngData) // one strike does not block
-	if got.RejectReason != "heuristic" {
+	if got.RejectReason != "infected" {
 		t.Fatalf("second = %+v", got)
 	}
 	// A removed file still counts as a strike.
@@ -451,6 +451,50 @@ func TestAttachment_TwoMalwareUploads_PostingBlocked(t *testing.T) {
 	}
 	if _, err := e.jobs.Publish(ctx, c, jobID); !errors.Is(err, ErrPostingBlocked) {
 		t.Fatalf("Publish err = %v, want ErrPostingBlocked", err)
+	}
+}
+
+// A heuristic verdict means "could not be checked" (encrypted, macro, scan
+// limit), not malware: the file stays rejected but is no strike.
+func TestAttachment_TwoHeuristicRejections_NotBlocked(t *testing.T) {
+	e, ctx := newAttEnv(t, attSettings()), context.Background()
+	c := clientViewer()
+	jobID := e.draft(c, validInput(tagOf()))
+	for i, sig := range []string{"Heuristics.Encrypted.Zip", "Heuristics.Limits.Exceeded.MaxScanTime"} {
+		e.sc.set(filescan.Result{Infected: true, Signature: sig}, nil)
+		if got := e.upload(c, jobID, "f"+string(rune('a'+i))+".png", pngData); got.ScanStatus != "rejected" || got.RejectReason != "heuristic" {
+			t.Fatalf("%s: complete = %+v", sig, got)
+		}
+	}
+	e.sc.set(filescan.Result{}, nil)
+	if _, err := e.att.Submit(ctx, c, jobID, fileReq("c.png", pngData)); err != nil {
+		t.Fatalf("Submit after two heuristic rejections: %v", err)
+	}
+	if _, err := e.jobs.CreateDraft(ctx, c, validInput(tagOf())); err != nil {
+		t.Fatalf("CreateDraft after two heuristic rejections: %v", err)
+	}
+}
+
+// A re-scan that hits a clamd limit could not check the file: keep it (clean,
+// sealed copy kept) and answer 503, never reject or delete it (ruling 41).
+func TestAttachment_StaleRescanScanLimit_UnavailableAndKept(t *testing.T) {
+	e, ctx := newAttEnv(t, attSettings()), context.Background()
+	c := clientViewer()
+	jobID := e.open(c, validInput(tagOf()))
+	a := e.upload(c, jobID, "brief.png", pngData)
+	if _, err := e.pool.Exec(ctx, `UPDATE job.attachments SET scanned_at = now() - interval '8 days' WHERE id = $1`, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	e.sc.set(filescan.Result{Infected: true, Signature: "Heuristics.Limits.Exceeded.MaxScanTime"}, nil)
+	if _, _, err := e.att.Content(ctx, nil, jobID, a.ID); !errors.Is(err, ErrScanUnavailable) {
+		t.Fatalf("content err = %v, want ErrScanUnavailable", err)
+	}
+	if status, reason, deleted := e.state(a.ID); status != "clean" || reason != "" || deleted || !e.has("att", a.StorageKey) {
+		t.Fatalf("row = %s/%s deleted=%v, sealed kept=%v; want clean and kept", status, reason, deleted, e.has("att", a.StorageKey))
+	}
+	e.sc.set(filescan.Result{}, nil)
+	if _, data, err := e.att.Content(ctx, nil, jobID, a.ID); err != nil || !bytes.Equal(data, pngData) {
+		t.Fatalf("content after the scanner recovers: %v", err)
 	}
 }
 
