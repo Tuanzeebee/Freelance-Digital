@@ -59,14 +59,19 @@ class FreelancerBM25Index:
     def __init__(self, k1: float = 1.5, b: float = 0.75) -> None:
         self.k1 = k1
         self.b = b
-        self.freelancer_data: list[dict] = []
-        self._bm25: BM25Okapi | None = None
+        # (profiles, bm25) published together as ONE tuple: search() is lock-free, so it
+        # must never see profiles from one build paired with scores from another.
+        self._state: tuple[list[dict], BM25Okapi | None] = ([], None)
         # rank_bm25 rebuilds the whole index on every write (no native incremental
         # add), so serialize writes to avoid a torn index under concurrent add_one.
         self._lock = threading.Lock()
 
+    @property
+    def freelancer_data(self) -> list[dict]:
+        return self._state[0]
+
     def __len__(self) -> int:
-        return len(self.freelancer_data)
+        return len(self._state[0])
 
     def build_index(self, freelancers: list[dict]) -> None:
         """(Re)build the index from a full list of profiles."""
@@ -74,12 +79,11 @@ class FreelancerBM25Index:
             self._build_locked(list(freelancers))
 
     def _build_locked(self, freelancers: list[dict]) -> None:
-        self.freelancer_data = freelancers
-        if not freelancers:
-            self._bm25 = None
-            return
-        corpus = [_tokenize(create_profile_text(p)) for p in freelancers]
-        self._bm25 = BM25Okapi(corpus, k1=self.k1, b=self.b)
+        bm25 = None
+        if freelancers:
+            corpus = [_tokenize(create_profile_text(p)) for p in freelancers]
+            bm25 = BM25Okapi(corpus, k1=self.k1, b=self.b)  # build first ...
+        self._state = (freelancers, bm25)  # ... then swap atomically
 
     def add_one(self, profile: dict) -> None:
         """Add a single profile. rank_bm25 has no incremental add, so we rebuild the
@@ -106,15 +110,16 @@ class FreelancerBM25Index:
     def search(self, query_text_en: str, top_k: int) -> list[dict]:
         """Return the top-``top_k`` profiles for an English query, each annotated with
         ``bm25_score``. Empty index or empty query -> ``[]``."""
-        if self._bm25 is None or top_k <= 0:
+        data, bm25 = self._state  # one snapshot for the whole call
+        if bm25 is None or top_k <= 0:
             return []
         query_tokens = _tokenize(query_text_en)
         if not query_tokens:
             return []
-        scores = self._bm25.get_scores(query_tokens)
+        scores = bm25.get_scores(query_tokens)
         top_idx = np.argsort(scores)[::-1][:top_k]
         return [
-            {**self.freelancer_data[i], "bm25_score": float(scores[i])}
+            {**data[i], "bm25_score": float(scores[i])}
             for i in top_idx
         ]
 
@@ -122,12 +127,8 @@ class FreelancerBM25Index:
         """Persist index state so a restart doesn't lose data (muc 7). BM25Okapi
         pickles directly."""
         with self._lock:
-            payload = {
-                "k1": self.k1,
-                "b": self.b,
-                "freelancer_data": self.freelancer_data,
-                "bm25": self._bm25,
-            }
+            data, bm25 = self._state
+            payload = {"k1": self.k1, "b": self.b, "freelancer_data": data, "bm25": bm25}
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
@@ -140,6 +141,5 @@ class FreelancerBM25Index:
         with Path(path).open("rb") as f:
             payload = pickle.load(f)
         index = cls(k1=payload["k1"], b=payload["b"])
-        index.freelancer_data = payload["freelancer_data"]
-        index._bm25 = payload["bm25"]
+        index._state = (payload["freelancer_data"], payload["bm25"])
         return index

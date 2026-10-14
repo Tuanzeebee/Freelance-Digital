@@ -94,6 +94,7 @@ def card_to_profile(card: dict) -> dict:
 def apply_match_card(card: dict) -> None:
     """Idempotent upsert/remove of one freelancer card, persisted after every write.
     Blocking (CPU rebuild + pickle) -- the consumer calls it via asyncio.to_thread."""
+    # ponytail: full BM25 rebuild + full pickle save per card (O(N) each, O(N^2) for a backfill); batch/debounce saves or move to an incremental index (OpenSearch) when profiles grow
     if card.get("active"):
         profile = card_to_profile(card)
         _bm25_index.upsert(profile)

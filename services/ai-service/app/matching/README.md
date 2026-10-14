@@ -38,6 +38,15 @@ python scripts/build_index.py                # mặc định: data/freelancers.c
 python scripts/build_index.py --source app/matching/data/merged_clean.csv --limit 20000
 ```
 
+### Index live từ event `profile.match_card`
+
+Khi có `RABBITMQ_URL`, ai-service consume `profile.match_card` (user-service) và **ghi lại
+index vào `BM25_INDEX_PATH` sau mỗi card** (upsert/remove). Nếu không đặt `BM25_INDEX_PATH`,
+file mặc định `models/bm25_index.pkl` (index Upwork dùng cho benchmark offline) sẽ bị ghi đè.
+Chạy local với `RABBITMQ_URL` thì luôn đặt `BM25_INDEX_PATH` riêng (docker-compose dùng
+`/data/matching/bm25_platform.pkl` trên volume `matching-data`; index production bắt đầu rỗng).
+Dựng lại từ DB: `make matching-backfill`.
+
 ## Test 2 path bằng curl
 
 Query EN (path `bm25`):

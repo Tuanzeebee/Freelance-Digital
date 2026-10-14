@@ -7,6 +7,9 @@ testing insertion (you must probe for a document the corpus did not already cont
 
 from __future__ import annotations
 
+import sys
+import threading
+
 from app.matching.services.bm25_index import FreelancerBM25Index
 
 
@@ -118,3 +121,34 @@ def test_save_is_atomic(tmp_path):
     assert path.exists()
     assert not path.with_suffix(".tmp").exists()
     assert [p["id"] for p in FreelancerBM25Index.load(path).freelancer_data] == ["a"]
+
+
+def test_search_is_consistent_while_writes_run():
+    """Lock-free search() must score and resolve against ONE snapshot: no IndexError /
+    AttributeError while a writer thread upserts and removes (incl. down to empty)."""
+    index = FreelancerBM25Index()
+    errors: list[BaseException] = []
+    stop = threading.Event()
+
+    def reader():
+        try:
+            while not stop.is_set():
+                for hit in index.search("zzqx", top_k=5):
+                    assert hit["id"] in {"a", "b", "c"} and "zzqx" in hit["title"]
+        except BaseException as exc:  # noqa: BLE001 - surfaced in the main thread
+            errors.append(exc)
+
+    old_interval = sys.getswitchinterval()
+    sys.setswitchinterval(1e-6)  # make thread interleavings dense
+    t = threading.Thread(target=reader)
+    t.start()
+    try:
+        for i in range(300):
+            pid = "abc"[i % 3]
+            index.upsert({"id": pid, "title": f"zzqx {pid}", "skills": ["zzqx"]})
+            index.remove(pid)  # back to empty: data and bm25 must flip together
+    finally:
+        stop.set()
+        t.join()
+        sys.setswitchinterval(old_interval)
+    assert errors == []

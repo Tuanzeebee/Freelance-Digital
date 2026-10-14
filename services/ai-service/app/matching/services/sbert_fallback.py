@@ -56,12 +56,21 @@ class SBERTFallbackIndex:
         self.ef_construction = ef_construction
         self.ef_search = ef_search
         self._model = None
-        self._index = None
-        self.freelancer_data: list[dict] = []
+        # (profiles, faiss index) swapped as one tuple so lock-free search() never pairs
+        # a new index with old profiles (or vice versa).
+        self._state: tuple[list[dict], object | None] = ([], None)
         self._lock = threading.Lock()
 
+    @property
+    def freelancer_data(self) -> list[dict]:
+        return self._state[0]
+
+    @property
+    def _index(self):
+        return self._state[1]
+
     def __len__(self) -> int:
-        return len(self.freelancer_data)
+        return len(self._state[0])
 
     @property
     def loaded(self) -> bool:
@@ -103,16 +112,14 @@ class SBERTFallbackIndex:
 
     def build_index(self, freelancers: list[dict]) -> None:
         with self._lock:
-            self.freelancer_data = list(freelancers)
-            if not self.freelancer_data:
-                self._index = None
+            data = list(freelancers)
+            if not data:
+                self._state = ([], None)
                 return
-            embeddings = self._encode(
-                [create_profile_text(p) for p in self.freelancer_data]
-            )
-            index = self._make_index(embeddings.shape[1], len(self.freelancer_data))
-            index.add(embeddings)
-            self._index = index
+            embeddings = self._encode([create_profile_text(p) for p in data])
+            index = self._make_index(embeddings.shape[1], len(data))
+            index.add(embeddings)  # build first ...
+            self._state = (data, index)  # ... then swap atomically
 
     def add_one(self, profile: dict) -> None:
         """Both FlatIP and HNSW support incremental add natively (unlike rank_bm25).
@@ -124,8 +131,9 @@ class SBERTFallbackIndex:
             self.build_index([profile])
             return
         with self._lock:
-            self._index.add(self._encode([create_profile_text(profile)]))
-            self.freelancer_data.append(profile)
+            data, index = self._state
+            index.add(self._encode([create_profile_text(profile)]))
+            self._state = (data + [profile], index)  # search() ignores ids >= len(data)
 
     def upsert(self, profile: dict) -> None:
         """Replace/append by id, then re-embed (FAISS has no cheap delete). Only when loaded."""
@@ -150,12 +158,15 @@ class SBERTFallbackIndex:
             return []
         import faiss
 
-        if isinstance(self._index, faiss.IndexHNSWFlat):
-            self._index.hnsw.efSearch = max(self.ef_search, top_k)
+        data, index = self._state  # one snapshot for the whole call
+        if index is None:
+            return []
+        if isinstance(index, faiss.IndexHNSWFlat):
+            index.hnsw.efSearch = max(self.ef_search, top_k)
         query_vec = self._encode([query_text])
-        scores, indices = self._index.search(query_vec, min(top_k, len(self)))
+        scores, indices = index.search(query_vec, min(top_k, len(data)))
         return [
-            {**self.freelancer_data[i], "sbert_score": float(s)}
+            {**data[i], "sbert_score": float(s)}
             for s, i in zip(scores[0], indices[0])
-            if i != -1
+            if 0 <= i < len(data)
         ]

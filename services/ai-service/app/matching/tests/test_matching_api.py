@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.matching.router as matching_router
+from app.matching.services.bm25_index import FreelancerBM25Index
 from app.matching.services.translator import TranslationError
 from main import app
 
@@ -142,7 +143,7 @@ def test_matching_health_shape(client):
 @pytest.fixture()
 def card_client(tmp_path, monkeypatch):
     """Empty index + tmp persistence path: needs no merged_clean.csv, never touches models/."""
-    matching_router._bm25_index.build_index([])
+    monkeypatch.setattr(matching_router, "_bm25_index", FreelancerBM25Index())
     monkeypatch.setattr(matching_router, "_INDEX_PATH", tmp_path / "bm25.pkl")
     with TestClient(app) as c:
         yield c

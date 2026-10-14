@@ -75,3 +75,13 @@ def test_handle_message_applies_valid_card(index):
 def test_handle_message_drops_bad_payloads(index, body):
     _run(body)  # must not raise
     assert len(index) == 0
+
+
+def test_handle_message_swallows_apply_failure(index, monkeypatch):
+    """A card that crashes the rebuild is logged and dropped (message.process() then acks)."""
+    def boom(_card):
+        raise RuntimeError("rebuild exploded")
+
+    monkeypatch.setattr(matching_router, "apply_match_card", boom)
+    _run(json.dumps(_card()).encode())  # must not raise
+    assert len(index) == 0
