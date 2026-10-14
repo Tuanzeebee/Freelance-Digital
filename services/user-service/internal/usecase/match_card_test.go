@@ -66,7 +66,7 @@ func TestMatchCard_PrivateOrClient_Inactive(t *testing.T) {
 }
 
 func TestMatchCard_Rating_Parsed(t *testing.T) {
-	if got := matchCard(&entity.Profile{RatingAvg: "4.50"}, nil, nil, time.Now())["rating"]; got != 4.5 {
+	if got := matchCard(&entity.Profile{RatingAvg: "4.50", Visibility: entity.VisibilityPublic}, nil, []string{"FREELANCER"}, time.Now())["rating"]; got != 4.5 {
 		t.Errorf("rating = %v, want 4.5", got)
 	}
 	if got := matchCard(&entity.Profile{RatingAvg: ""}, nil, nil, time.Now())["rating"]; got != 0.0 {
@@ -74,5 +74,32 @@ func TestMatchCard_Rating_Parsed(t *testing.T) {
 	}
 	if got := matchCard(&entity.Profile{RatingAvg: "abc"}, nil, nil, time.Now())["rating"]; got != 0.0 {
 		t.Errorf("bad rating = %v, want 0", got)
+	}
+}
+
+func TestMatchCard_Inactive_CarriesNoPersonalContent(t *testing.T) {
+	id := uuid.New()
+	p := &entity.Profile{
+		ID: id, Username: "hidden", DisplayName: "Hidden Person", AvatarURL: "avatars/x",
+		Headline: "secret headline", Bio: "secret bio", Visibility: entity.VisibilityPrivate,
+		RatingAvg: "4.90", RatingCount: 12,
+	}
+	c := matchCard(p, []string{"Go"}, []string{"FREELANCER"}, time.Now())
+	if c["active"] != false {
+		t.Fatal("private profile must be inactive")
+	}
+	for _, k := range []string{"display_name", "avatar_url", "headline", "bio"} {
+		if c[k] != "" {
+			t.Errorf("inactive card leaks %s = %v", k, c[k])
+		}
+	}
+	if sk := c["skills"].([]string); sk == nil || len(sk) != 0 {
+		t.Errorf("inactive card skills = %v, want empty non-nil", c["skills"])
+	}
+	if c["rating"] != 0.0 || c["rating_count"] != 0 {
+		t.Errorf("inactive card rating = %v/%v, want 0/0", c["rating"], c["rating_count"])
+	}
+	if c["account_id"] != id || c["username"] != "hidden" || len(c) != 11 {
+		t.Errorf("identity keys or key count wrong: %v", c)
 	}
 }

@@ -284,7 +284,7 @@ func TestUploadAvatar_StoresVariantsAndKey(t *testing.T) {
 	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 300, 200))); err != nil {
 		t.Fatalf("encode: %v", err)
 	}
-	urls, err := fx.uc.UploadAvatar(context.Background(), p.ID, buf.Bytes())
+	urls, err := fx.uc.UploadAvatar(context.Background(), p.ID, []string{"FREELANCER"}, buf.Bytes())
 	if err != nil {
 		t.Fatalf("UploadAvatar: %v", err)
 	}
@@ -362,7 +362,7 @@ func TestUploadAvatar_ExeRenamed_Rejected(t *testing.T) {
 	p := fx.seed(t, "mal", entity.VisibilityPublic)
 
 	exe := append([]byte("MZ\x90\x00"), bytes.Repeat([]byte{0}, 600)...)
-	if _, err := fx.uc.UploadAvatar(context.Background(), p.ID, exe); !errors.Is(err, imaging.ErrUnsupportedImage) {
+	if _, err := fx.uc.UploadAvatar(context.Background(), p.ID, []string{"FREELANCER"}, exe); !errors.Is(err, imaging.ErrUnsupportedImage) {
 		t.Fatalf("err = %v, want imaging.ErrUnsupportedImage (spec test 17)", err)
 	}
 	if len(fx.store.objects) != 0 {
@@ -424,5 +424,21 @@ func TestUpdateOwn_NoChanges_NoMatchCard(t *testing.T) {
 	}
 	if fx.outbox.has("profile.match_card") {
 		t.Error("no change must not emit a card")
+	}
+}
+
+func TestUploadAvatar_EmitsMatchCardWithPublicURL(t *testing.T) {
+	fx := newProfileFixture(t)
+	p := fx.seed(t, "avatar-card", entity.VisibilityPublic)
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 600, 600))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fx.uc.UploadAvatar(context.Background(), p.ID, []string{"FREELANCER"}, buf.Bytes()); err != nil {
+		t.Fatalf("UploadAvatar: %v", err)
+	}
+	c := fx.outbox.lastCard(t)
+	if u, _ := c["avatar_url"].(string); !strings.HasPrefix(u, "mem://avatars/") || !strings.HasSuffix(u, "/md.jpg") {
+		t.Errorf("avatar_url = %v, want public md URL", c["avatar_url"])
 	}
 }

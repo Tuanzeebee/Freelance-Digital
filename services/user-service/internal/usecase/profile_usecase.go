@@ -570,7 +570,7 @@ func (u *ProfileUsecase) CheckUsername(ctx context.Context, username string) (bo
 // publishes profile.updated — key writes in one transaction (profile-2, §6.3).
 // The key is versioned by timestamp so stale CDN/browser caches never pin an
 // old image.
-func (u *ProfileUsecase) UploadAvatar(ctx context.Context, accountID uuid.UUID, data []byte) (map[string]string, error) {
+func (u *ProfileUsecase) UploadAvatar(ctx context.Context, accountID uuid.UUID, roles []string, data []byte) (map[string]string, error) {
 	variants, err := imaging.ProcessAvatar(data)
 	if err != nil {
 		return nil, err
@@ -603,9 +603,12 @@ func (u *ProfileUsecase) UploadAvatar(ctx context.Context, accountID uuid.UUID, 
 		if err := r.Accounts.SyncProfileMirror(ctx, p.ID, p.Username, p.DisplayName, p.Bio, u.avatarMirrorURL(p)); err != nil {
 			return fmt.Errorf("mirror accounts: %w", err)
 		}
-		return r.Outbox.Insert(ctx, "profile.updated", map[string]any{
+		if err := r.Outbox.Insert(ctx, "profile.updated", map[string]any{
 			"account_id": accountID, "changed_fields": []string{"avatar_url"}, "at": u.now(),
-		})
+		}); err != nil {
+			return err
+		}
+		return u.emitMatchCard(ctx, r, p, roles)
 	})
 	if err != nil {
 		return nil, err

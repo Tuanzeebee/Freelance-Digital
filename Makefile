@@ -54,7 +54,7 @@ user: ## Run user-service locally
 	cd services/user-service && go run ./
 
 matching-backfill: ## Emit profile.match_card for every profile (rebuilds the ai-service freelancer index)
-	docker compose exec -T postgres psql -U freelance -d freelance < services/user-service/scripts/backfill_match_cards.sql
+	docker compose -p freelance-digital exec -T postgres psql -U freelance -d freelance < services/user-service/scripts/backfill_match_cards.sql
 
 asset: ## Run asset-service locally
 	cd services/asset-service && go run ./
