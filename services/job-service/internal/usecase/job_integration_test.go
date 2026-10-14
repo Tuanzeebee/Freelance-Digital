@@ -576,6 +576,37 @@ func TestJob_ListMine_StatusFilterAndCursor(t *testing.T) {
 	}
 }
 
+func TestJob_ListOpen_SkillsCaseInsensitive(t *testing.T) {
+	e, ctx := newEnv(t), context.Background()
+	c := clientViewer()
+	tag := tagOf()
+	mk := func(skill string) uuid.UUID {
+		in := validInput(tag)
+		in.Skills = []string{skill}
+		return e.open(c, in)
+	}
+	upper := mk("Figma" + tag) // stored mixed-case
+	lower := mk("sketch" + tag)
+	ids := func(skills ...string) []uuid.UUID {
+		t.Helper()
+		p, err := e.jobs.ListOpen(ctx, OpenFilter{Skills: skills})
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := make([]uuid.UUID, len(p.Items))
+		for i, it := range p.Items {
+			out[i] = it.Job.ID
+		}
+		return out
+	}
+	if got := ids("figma"+tag, "FIGMA"+tag); !slices.Equal(got, []uuid.UUID{upper}) {
+		t.Fatalf("lower/duplicate filter = %v, want [%s]", got, upper)
+	}
+	if got := ids("SKETCH" + tag); !slices.Equal(got, []uuid.UUID{lower}) {
+		t.Fatalf("upper filter = %v, want [%s]", got, lower)
+	}
+}
+
 func TestJob_ListOpen_FilterAndCursor(t *testing.T) {
 	e, ctx := newEnv(t), context.Background()
 	c := clientViewer()

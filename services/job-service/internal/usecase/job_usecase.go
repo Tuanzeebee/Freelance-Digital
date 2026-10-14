@@ -331,7 +331,7 @@ func (u *JobUsecase) ListOpen(ctx context.Context, f OpenFilter) (*Page[JobView]
 		limit = defaultPageSize
 	}
 	limit = min(limit, maxPageSize)
-	js, err := u.store.OpenJobs(ctx, repository.OpenQuery{Category: f.Category, Q: strings.TrimSpace(f.Q), Skills: f.Skills}, after, limit+1)
+	js, err := u.store.OpenJobs(ctx, repository.OpenQuery{Category: f.Category, Q: strings.TrimSpace(f.Q), Skills: foldSkills(f.Skills)}, after, limit+1)
 	if err != nil {
 		return nil, fmt.Errorf("JobUsecase.ListOpen: %w", err)
 	}
@@ -340,6 +340,17 @@ func (u *JobUsecase) ListOpen(ctx context.Context, f OpenFilter) (*Page[JobView]
 		return nil, fmt.Errorf("JobUsecase.ListOpen: %w", err)
 	}
 	return p, nil
+}
+
+// foldSkills lower-cases and de-duplicates a skill filter; the store compares skills case-insensitively.
+func foldSkills(in []string) []string {
+	out := make([]string, 0, len(in))
+	for _, s := range in {
+		if s = strings.ToLower(s); !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // ListFlagged is the moderation queue: open jobs with a risk flag, oldest flag first.

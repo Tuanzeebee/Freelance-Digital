@@ -228,7 +228,7 @@ func (s *Store) MyJobs(ctx context.Context, clientID uuid.UUID, status string, a
 type OpenQuery struct {
 	Category string
 	Q        string   // case-insensitive substring of the title, taken literally
-	Skills   []string // any of
+	Skills   []string // any of, compared case-insensitively
 }
 
 // escapeLike makes s a literal inside a LIKE pattern (backslash is Postgres' default escape).
@@ -238,12 +238,14 @@ func escapeLike(s string) string {
 
 // OpenJobs lists open jobs, newest published first.
 // ponytail: ILIKE scan, Meilisearch when job volume grows
+// ponytail: seq scan over open jobs; add a lower() expression GIN index if listing gets slow
 func (s *Store) OpenJobs(ctx context.Context, q OpenQuery, after *Cursor, limit int) ([]*entity.Job, error) {
 	at, id := after.args()
 	return s.jobs(ctx, "OpenJobs", `SELECT `+jobColumns+` FROM job.jobs
 		WHERE status = 'open' AND deleted_at IS NULL AND ($1 = '' OR category = $1)
 			AND ($2 = '' OR title ILIKE '%'||$2||'%')
-			AND (cardinality($3::text[]) = 0 OR skills && $3::text[])
+			AND (cardinality($3::text[]) = 0 OR EXISTS (
+				SELECT 1 FROM unnest(skills) s WHERE lower(s) = ANY(ARRAY(SELECT lower(x) FROM unnest($3::text[]) x))))
 			AND ($4::timestamptz IS NULL OR (published_at, id) < ($4::timestamptz, $5::uuid))
 		ORDER BY published_at DESC, id DESC LIMIT $6`,
 		q.Category, escapeLike(q.Q), orEmpty(q.Skills), at, id, limit)
