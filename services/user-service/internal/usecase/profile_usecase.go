@@ -222,6 +222,9 @@ func (u *ProfileUsecase) UpdateOwn(ctx context.Context, accountID uuid.UUID, rol
 		}); err != nil {
 			return err
 		}
+		if err := u.emitMatchCard(ctx, r, p, roles); err != nil {
+			return err
+		}
 		updated = p
 		return nil
 	})
@@ -486,9 +489,12 @@ func (u *ProfileUsecase) SetSkills(ctx context.Context, accountID uuid.UUID, rol
 		if err := r.Skills.ReplaceProfileSkills(ctx, accountID, items); err != nil {
 			return err
 		}
-		return r.Outbox.Insert(ctx, "profile.skills_updated", map[string]any{
+		if err := r.Outbox.Insert(ctx, "profile.skills_updated", map[string]any{
 			"account_id": accountID, "skill_ids": ids, "at": u.now(),
-		})
+		}); err != nil {
+			return err
+		}
+		return u.emitMatchCard(ctx, r, p, roles)
 	})
 	if err != nil {
 		return nil, err
