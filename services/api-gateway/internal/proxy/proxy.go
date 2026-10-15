@@ -47,9 +47,10 @@ type Config struct {
 //   - GET /jobs, /jobs/:id             job-service, optional (open jobs are public)
 //   - other /jobs* (file downloads too), /me/jobs*, /me/proposals*,
 //     /moderation/jobs*                job-service, require access token
-//   - POST /matching/match             ai-service, require access token, 30/min per
-//     account (only this route; ai-service has no auth, so
-//     /matching/freelancer/register stays closed)
+//   - POST /matching/match,            ai-service, require access token, 30/min per
+//     POST /pricing/job-budget         account each (only these routes; ai-service has
+//                                      no auth, so /matching/freelancer/register and
+//                                      /pricing/suggest-price stay closed)
 //   - /profiles/me*, /reviews, rest    require access token
 func Register(app *fiber.App, cfg Config) {
 	if cfg.UserServiceURL == "" {
@@ -148,25 +149,26 @@ func Register(app *fiber.App, cfg Config) {
 		api.All(p, cfg.RequireAuth, job)
 	}
 
-	// -- ai-service: exactly one route. ai-service has no auth of its own, so
-	// everything else under /matching (freelancer/register, health) falls to the
-	// catch-all below and never reaches it.
-	api.Post("/matching/match", cfg.RequireAuth, matchLimit(), ai)
+	// -- ai-service: exactly these routes. ai-service has no auth of its own, so
+	// everything else under /matching and /pricing (freelancer/register, health,
+	// suggest-price) falls to the catch-all below and never reaches it.
+	api.Post("/matching/match", cfg.RequireAuth, aiLimit(), ai)
+	api.Post("/pricing/job-budget", cfg.RequireAuth, aiLimit(), ai) // ADR-009
 
 	// -- everything else on user-service (me, wallets, rbac, reviews) --
 	api.All("/*", cfg.RequireAuth, user)
 }
 
-// matchPerMinute caps POST /matching/match per account: one Vietnamese query
-// is ~1s of ai-service CPU, and ai-service also runs the M03 detection consumer.
-const matchPerMinute = 30
+// aiPerMinute caps each ai-service route per account: one Vietnamese match
+// query is ~1s of ai-service CPU, and ai-service also runs the M03 detection consumer.
+const aiPerMinute = 30
 
-// matchLimit allows matchPerMinute calls per verified account (RequireAuth
+// aiLimit allows aiPerMinute calls per verified account (RequireAuth
 // runs first), falling back to the client IP, in one fixed window shared by
 // every key (the map never holds more than a minute of callers). fiber's
 // middleware/limiter would pull tinylib/msgp into go.mod, a new module.
 // ponytail: in-memory per gateway pod (N pods allow N x 30/min), bursts up to 2x at a window edge; a Redis window if the gateway scales out
-func matchLimit() fiber.Handler {
+func aiLimit() fiber.Handler {
 	var mu sync.Mutex
 	start, calls := time.Now(), map[string]int{}
 	return func(c *fiber.Ctx) error {
@@ -181,12 +183,12 @@ func matchLimit() fiber.Handler {
 		calls[key]++
 		n, left := calls[key], time.Minute-time.Since(start)
 		mu.Unlock()
-		if n > matchPerMinute {
+		if n > aiPerMinute {
 			c.Set(fiber.HeaderRetryAfter, strconv.Itoa(int(left/time.Second)+1))
 			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
 				"success": false,
 				"data":    nil,
-				"error":   fiber.Map{"code": "RATE_LIMITED", "message": "too many matching requests; retry in a minute"},
+				"error":   fiber.Map{"code": "RATE_LIMITED", "message": "too many requests; retry in a minute"},
 			})
 		}
 		return c.Next()

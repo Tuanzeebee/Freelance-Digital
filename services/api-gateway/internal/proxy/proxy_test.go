@@ -295,6 +295,9 @@ func TestRegister_MatchingOnlyMatchRoute(t *testing.T) {
 		{"POST", "/api/v1/matching/freelancer/register", true, 200, "user"},
 		{"POST", "/api/v1/matching/freelancer/register", false, 401, ""},
 		{"GET", "/api/v1/matching/health", true, 200, "user"},
+		{"POST", "/api/v1/pricing/job-budget", true, 200, "ai"},
+		{"POST", "/api/v1/pricing/job-budget", false, 401, ""},
+		{"POST", "/api/v1/pricing/suggest-price", true, 200, "user"},
 	} {
 		req := httptest.NewRequest(tc.method, tc.path, nil)
 		if tc.authed {
@@ -313,7 +316,7 @@ func TestRegister_MatchingOnlyMatchRoute(t *testing.T) {
 }
 
 // /matching/match costs ai-service up to ~1s of CPU (VI translation), so it is
-// limited per account: one over matchPerMinute is 429, another account still passes.
+// limited per account: one over aiPerMinute is 429, another account still passes.
 func TestRegister_MatchingLimitedPerAccount(t *testing.T) {
 	user, ai := upstream("user"), upstream("ai")
 	defer user.Close()
@@ -344,7 +347,7 @@ func TestRegister_MatchingLimitedPerAccount(t *testing.T) {
 		body, _ := io.ReadAll(resp.Body)
 		return resp.StatusCode, string(body)
 	}
-	for i := range matchPerMinute {
+	for i := range aiPerMinute {
 		if status, _ := call("Bearer a"); status != 200 {
 			t.Fatalf("call %d: %d, want 200", i+1, status)
 		}
