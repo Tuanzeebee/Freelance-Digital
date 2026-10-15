@@ -31,7 +31,7 @@ Ngoài ra phân tích §9.3 phát hiện hai lỗi **có sẵn** ở module đã
 | D2 | **VND chỉ để hiển thị.** Luồng job không có USDC/USDT/ETH và không hứa thanh toán crypto. Tiền là `int64` VND. |
 | D3 | Escrow khoá **lúc chấp nhận proposal**, không khoá lúc đăng. Chưa có tác dụng ở bản này vì chưa có thuê; chỉ đổi câu chữ UI (U1). |
 | D4 | **Không milestone** ở bản này. Thêm khi làm thuê/escrow theo job. |
-| D5 | **Giữ UI "AI Giá" (bước 4) và nút "AI tối ưu mô tả"**, gắn nhãn **"Ước lượng tham khảo — demo"**. Con số tính từ chính ngân sách/dữ liệu client nhập, không phải mô hình. Bỏ "AI Valuation Engine v3.2", "82/100", "96.8%" và mọi hằng số 300–420 / 450–650 / 750–1,200. AI Pricing thật định giá asset, chưa validate cho giá thuê theo job (phân tích §4.2). |
+| D5 | **Giữ UI "AI Giá" (bước 4) và nút "AI tối ưu mô tả"**, gắn nhãn **"Ước lượng tham khảo — demo"**. Con số tính từ chính ngân sách/dữ liệu client nhập, không phải mô hình. Bỏ "AI Valuation Engine v3.2", "82/100", "96.8%" và mọi hằng số 300–420 / 450–650 / 750–1,200. AI Pricing thật định giá asset, chưa validate cho giá thuê theo job (phân tích §4.2). **Thay bởi [ADR-009](009-job-budget-pricing.md) (15/10):** bước 3–4 dùng ngân sách gợi ý từ job Upwork thật; mức demo chỉ còn là đường lùi khi ai-service không trả lời. |
 | D6 | **Không hiển thị phí sàn** trong luồng job. Khi có thuê, phí lấy từ cấu hình escrow (`feeBps`), không hard-code. |
 | D7 | Taxonomy cố định, xem bảng "Taxonomy" dưới. FE, BE và AI dùng chung một tập giá trị. |
 | D8 | Vai trò dùng bảng "Vai trò" dưới. Một tài khoản có thể là cả client lẫn freelancer (`BOTH`); user-service đã có `PUT /me/role`. |
@@ -179,7 +179,7 @@ Các quyết định của controller (ruling 38–42) trong đợt sửa cuối
 
 - **Thuê và escrow theo job:** chấp nhận proposal, sinh `job.proposal_accepted`, escrow theo `job_id`/`proposal_id`, nghiệm thu, đánh giá, tranh chấp theo job. Đụng tới M05/M06 đã đóng; cần ADR riêng và xin ý kiến pháp lý về thanh toán crypto cho dịch vụ tại Việt Nam trước khi làm.
 - **Milestone** (D4).
-- **AI giá thật cho job** (D5): chỉ khi có dữ liệu job thật hoặc bộ dữ liệu phù hợp, cùng kỷ luật gate đo lường như Module 2.
+- ~~**AI giá thật cho job** (D5)~~: đã làm ở [ADR-009](009-job-budget-pricing.md) bằng job Upwork; còn mở là thay bằng job Prova thật khi đủ dữ liệu.
 - **UI kiểm duyệt:** bản này chỉ có API hàng chờ (`GET /moderation/jobs`, `POST /moderation/jobs/:id/close`).
 - **`pending_review` / tiền kiểm** (D12): thêm khi hậu kiểm không theo kịp.
 - **Đính kèm trong proposal** (portfolio): khi làm sẽ dùng đúng pipeline này, không viết riêng.
