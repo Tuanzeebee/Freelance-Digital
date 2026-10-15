@@ -179,7 +179,7 @@ Ngoài phạm vi branch (có sẵn): `pytest app` toàn cây lỗi vì thiếu a
 
 **Ai dùng `filescan.Inspect`.** Chỉ job-service. dispute-service và asset-service chỉ dùng `filescan.Clamd`/`CleanFilename`/`StripFormat`/`ErrSizeLimit`, nên chặn zip trước `NewReader` **không** bảo vệ chúng (evidence và bundle M03 đi thẳng tới ClamAV và các guard zip riêng của asset-service). Brief ghi dispute-service dùng `Inspect`: không đúng.
 
-**Kết quả đợt sửa** (lệnh và số liệu đầy đủ: `.superpowers/sdd/2026-10-13-job-posting/final-fix-report.md`): Go trong `golang:1.26-alpine` trên Postgres dùng một lần: filescan 29, job 179, gateway 7, dispute 86, asset 128 PASS, 0 FAIL, 0 SKIP; pytest matching 63 passed; web vitest 140/140, tsc sạch, lint 0 lỗi; E2E `p3e2e`: `e2e_job.py` 34/34, `e2e_dispute.py` 137/137; gọi thật `POST /api/v1/matching/match` qua gateway ra JSON thô `{retrieval_method, matches}` và parser web đọc đúng thân đó.
+**Kết quả đợt sửa** (lệnh và số liệu đầy đủ: `.superpowers/sdd/2026-10-13-job-posting/final-fix-report.md`): Go trong `golang:1.26-alpine` trên Postgres dùng một lần: filescan 29, job 179, gateway 7, dispute 86, asset 128 PASS, 0 FAIL, 0 SKIP; pytest matching 64 passed; web vitest 141/141, tsc sạch, lint 0 lỗi; E2E `p3e2e`: `e2e_job.py` 34/34, `e2e_dispute.py` 137/137; gọi thật `POST /api/v1/matching/match` qua gateway ra JSON thô `{retrieval_method, matches}` và parser web đọc đúng thân đó.
 
 **Chưa kiểm được:** không có trình duyệt thật (không có Playwright), nên màn AI Matching chỉ được kiểm bằng vitest với thân JSON chụp từ gateway.
 
@@ -210,7 +210,7 @@ Ngoài phạm vi branch (có sẵn): `pytest app` toàn cây lỗi vì thiếu a
 
 ## 7. Trần đã biết (`ponytail:`)
 
-Mỗi dòng ứng với comment `ponytail:` **thêm trên branch này** (lọc từ `git diff --name-only ea30c1c HEAD`, 18 comment trong 13 dòng bảng). Các comment `ponytail:` có sẵn ở `asset-service` (`worker_usecase.go`) và `dispute-service` (`evidence_usecase.go`) không tính ở đây.
+Mỗi dòng ứng với comment `ponytail:` **thêm trên branch này** (lọc từ `git diff --name-only ea30c1c HEAD`, 18 comment trong 14 dòng bảng). Các comment `ponytail:` có sẵn ở `asset-service` (`worker_usecase.go`) và `dispute-service` (`evidence_usecase.go`) không tính ở đây.
 
 | Chỗ | Trần | Nâng cấp khi |
 |---|---|---|
@@ -222,6 +222,7 @@ Mỗi dòng ứng với comment `ponytail:` **thêm trên branch này** (lọc t
 | `job-service/usecase/links.go` `LinkFlags` | Chỉ heuristic; link không có scheme ngoài các domain liên hệ không bị quét; moderator quyết định | cờ bị lách thật => parser URL hoặc danh sách domain |
 | `job-service/usecase/validate.go` `ValidateDraft` | Cũng từ chối số âm và min > max, vì CHECK của bảng sẽ biến chúng thành 500 | không cần đổi |
 | `go-filescan/inspect.go` `pdfActiveToken` | Tìm token thô; tên mã hoá `#xx` (ví dụ `/Java#53cript`) lọt qua `Inspect`, backstop là heuristic PDF của ClamAV | bị lách thật => parser PDF |
+| `ai-service/app/matching/services/bm25_index.py` `_FUNCTION_WORDS` | Danh sách cố định các từ chức năng tiếng Anh không tính là "từ chung" khi lọc ứng viên | kết quả còn nhiễu => ngưỡng liên quan trên điểm rerank |
 | `ai-service/app/matching/{consumer,router}.py` `apply_match_card` (2 comment, cùng nội dung) | Mỗi card = rebuild BM25 toàn bộ + lưu pickle toàn bộ: O(N) mỗi card, O(N^2) khi backfill | profile tăng => gộp/debounce lưu, hoặc chỉ mục tăng dần (OpenSearch) |
 | `api-gateway/internal/proxy/proxy.go` `matchLimit` | Giới hạn 30/phút/account nằm trong bộ nhớ từng pod gateway (N pod ⇒ N×30), một mutex, burst tới 2× ở biên cửa sổ | gateway chạy nhiều pod => cửa sổ trong Redis |
 | `user-service/usecase/match_card.go` `matchCard` | Card chỉ làm mới khi sửa profile/skills; đổi persona hoặc khoá tài khoản đợi lần sửa sau hoặc `make matching-backfill` | cần đúng tức thời => phát card từ các luồng đó |
