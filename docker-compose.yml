@@ -143,6 +143,8 @@ services:
         condition: service_healthy
       mailhog:
         condition: service_started
+      migrate:
+        condition: service_completed_successfully
 
   asset-service:
     build:
@@ -177,6 +179,8 @@ services:
         condition: service_started
       minio-init:
         condition: service_completed_successfully
+      migrate:
+        condition: service_completed_successfully
 
   asset-worker:
     # Same image as asset-service: upload verification, sealing, outbox relay, sweep.
@@ -197,6 +201,8 @@ services:
         condition: service_completed_successfully
       clamav:
         condition: service_started
+      migrate:
+        condition: service_completed_successfully
 
   # ---------- Module 05 escrow (orders, QR + wallet payments, ADR-004) ----------
   escrow-service:
@@ -226,6 +232,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
+      migrate:
+        condition: service_completed_successfully
 
   escrow-worker:
     # Same image: outbox relay (payment.completed / escrow.* must reach
@@ -240,6 +248,8 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   # ---------- Module 03 asset infra ----------
   minio:
@@ -300,6 +310,8 @@ services:
         condition: service_started
       minio-init:
         condition: service_completed_successfully
+      migrate:
+        condition: service_completed_successfully
 
   dispute-worker:
     # Same image: outbox relay (dispute.resolved must reach escrow) + response deadlines.
@@ -313,6 +325,8 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   # ---------- Job posting (ADR-008): client briefs + scanned attachments ----------
   job-service:
@@ -341,6 +355,8 @@ services:
         condition: service_started
       minio-init:
         condition: service_completed_successfully
+      migrate:
+        condition: service_completed_successfully
 
   minio-init:
     # Creates the private buckets once; staging objects expire after 1 day.
@@ -362,6 +378,26 @@ services:
       mc ilm rule add --expire-days 1 local/dispute-staging &&
       mc ilm rule add --expire-days 1 local/job-staging || true
       "
+
+  migrate:
+    # Applies every services/*/migrations (each with its own version table, same as
+    # `make migrate-up`) before the services start; "no change" when the DB is current.
+    # Without it a fresh or older DB answers 500 "relation does not exist".
+    image: migrate/migrate:v4.18.1
+    volumes:
+      - ./services:/services:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        for dir in /services/*/migrations; do
+          svc=$$(basename $$(dirname "$$dir"))
+          echo "==> $$svc"
+          migrate -path "$$dir" -database "postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable&x-migrations-table=$$(echo "$$svc" | tr - _)_schema_migrations" up
+        done
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   meilisearch:
     image: getmeili/meilisearch:v1.14

@@ -98,6 +98,18 @@ describe('api', () => {
     expect(errorMessage(new ApiError(409, 'ALREADY_PURCHASED', 'x'), 'VN')).toMatch(/đã mua/);
   });
 
+  it('never shows raw server errors: 5xx and network failures get a friendly retry message', () => {
+    for (const lang of ['VN', 'EN'] as const) {
+      const internal = errorMessage(new ApiError(500, 'INTERNAL', 'internal error'), lang);
+      expect(internal).not.toMatch(/internal error/i);
+      expect(internal).toMatch(lang === 'VN' ? /trục trặc.*thử lại/ : /try again/);
+      expect(errorMessage(new ApiError(502, 'SERVER_ERROR', 'Bad Gateway'), lang)).toBe(internal);
+      expect(errorMessage(new TypeError('Failed to fetch'), lang)).toMatch(lang === 'VN' ? /kết nối/ : /connect/);
+    }
+    // A specific 5xx code keeps its own message.
+    expect(errorMessage(new ApiError(503, 'SCAN_UNAVAILABLE', 'x'), 'VN')).toMatch(/quét/);
+  });
+
   it('recognizes wallet rejections, even wrapped', () => {
     const wrapped = Object.assign(new Error('Request failed'), { cause: { code: 4001 } });
     expect(isWalletRejection(wrapped)).toBe(true);

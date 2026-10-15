@@ -174,6 +174,15 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
   return (await request<T>(path, opts)).data;
 }
 
+const SERVER_TROUBLE = {
+  VN: 'Hệ thống đang gặp trục trặc, vui lòng thử lại sau ít phút.',
+  EN: 'The system is having trouble right now, please try again in a moment.',
+};
+const OFFLINE = {
+  VN: 'Không kết nối được tới máy chủ, hãy kiểm tra mạng rồi thử lại.',
+  EN: 'Could not connect to the server, check your connection and try again.',
+};
+
 /** A human message for an error, in the UI language. */
 export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
   if (err instanceof ApiError) {
@@ -187,7 +196,7 @@ export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
       SEARCH_UNAVAILABLE: 'Tìm kiếm tạm thời gián đoạn, hãy dùng danh sách Marketplace.',
       PRECONDITION_FAILED: 'Tài sản vừa được thay đổi ở nơi khác, hãy tải lại rồi sửa tiếp.',
       DOWNLOAD_EXPIRED: 'Link tải đã hết hạn hoặc hết lượt, hãy tạo link mới.',
-      SERVER_ERROR: 'Máy chủ đang gặp sự cố, vui lòng thử lại.',
+      SERVER_ERROR: SERVER_TROUBLE.VN,
       // escrow-service checkout
       SELF_PURCHASE: 'Bạn không thể mua tài sản của chính mình.',
       RAIL_UNAVAILABLE: 'Tài sản này chưa hỗ trợ phương thức thanh toán đã chọn.',
@@ -207,8 +216,14 @@ export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
       OWN_JOB: 'Bạn không thể ứng tuyển vào job của chính mình.',
       ALREADY_APPLIED: 'Bạn đã ứng tuyển vào job này rồi.',
     };
-    return (lang === 'VN' && vn[err.code]) || err.message;
+    const known = lang === 'VN' && vn[err.code];
+    if (known) return known;
+    // Raw 5xx text ("internal error", "Bad Gateway") means nothing to a user.
+    if (err.status >= 500) return SERVER_TROUBLE[lang];
+    return err.message;
   }
+  // fetch() rejects with a TypeError when the network or the gateway is unreachable.
+  if (err instanceof TypeError && /fetch|network|load failed/i.test(err.message)) return OFFLINE[lang];
   if (isWalletRejection(err)) return lang === 'VN' ? 'Bạn đã từ chối trong ví.' : 'You rejected the request in your wallet.';
   // viem errors carry a one-line shortMessage; message has the whole stack of details.
   if (err instanceof Error) return (err as Error & { shortMessage?: string }).shortMessage ?? err.message;
