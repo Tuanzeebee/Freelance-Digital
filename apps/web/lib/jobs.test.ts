@@ -341,6 +341,20 @@ describe('network helpers', () => {
     expect(JSON.parse(fetchMock.mock.calls[1][1].body).top_k).toBe(3);
   });
 
+  // The exact body POST /api/v1/matching/match returned through the p3e2e gateway (2026-10-15, C1 live check).
+  const LIVE_MATCH_BODY =
+    '{"retrieval_method":"bm25","matches":[{"id":"c1-figma-0001","title":"Figma UI designer for landing pages","skills":["figma","ui-design"],"final_score":0.9104,"retrieval_score":-0.04556335553493751,"skill_match_score":1.0,"explanation":{"summary":"Trùng 2/2 skill yêu cầu: figma, ui-design","matched_skills":["figma","ui-design"],"skill_jaccard":1.0,"retrieval_score_norm":1.0,"rating_norm":0.92},"username":"lan.figma","display_name":"Lan Figma","avatar_url":"","rating":4.6}]}';
+
+  it('parses the raw body captured from the live gateway', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(LIVE_MATCH_BODY, { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    const job = { title: 'Figma landing page designer', description: 'Design a landing page in Figma for a coffee shop.', skills: ['figma', 'ui-design'] } as Job;
+    const got = await matchFreelancers(job, 5);
+    expect(got.retrieval_method).toBe('bm25');
+    expect(got.matches.map((m) => [m.id, m.username, m.display_name, m.title, m.skills, m.rating, m.final_score])).toEqual([
+      ['c1-figma-0001', 'lan.figma', 'Lan Figma', 'Figma UI designer for landing pages', ['figma', 'ui-design'], 4.6, 0.9104],
+    ]);
+  });
+
   it('matching: an error status still throws ApiError', async () => {
     fetchMock.mockResolvedValueOnce(fail(429, 'RATE_LIMITED'));
     const job = { title: 'Logo', description: 'desc', skills: [] } as unknown as Job;
