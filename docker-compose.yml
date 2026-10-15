@@ -454,8 +454,12 @@ services:
       # Live freelancer index (profile.match_card events); starts empty and survives
       # restarts. The Upwork pickle stays offline benchmark data only.
       BM25_INDEX_PATH: /data/matching/bm25_platform.pkl
+      # Load the vi->en model at startup, not on the first Vietnamese match.
+      TRANSLATOR_WARMUP: "1"
     volumes:
       - matching-data:/data/matching
+      # HF model cache: the ~300MB vi->en model downloads once, not on every rebuild.
+      - hf-cache:/root/.cache/huggingface
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -510,3 +514,4 @@ volumes:
   meili-data:
   clamav-data:
   matching-data:
+  hf-cache:

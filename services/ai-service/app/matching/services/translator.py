@@ -12,6 +12,8 @@ on any failure — router.py only depends on that.
 
 from __future__ import annotations
 
+import logging
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeoutError
 
@@ -38,6 +40,22 @@ class Translator:
         self.timeout_s = timeout_s
         self._pipeline = None
         self._executor = ThreadPoolExecutor(max_workers=1)
+        # Startup warm-up and a first request must not load the ~300MB model twice.
+        self._load_lock = threading.Lock()
+
+    def _ensure_loaded(self) -> None:
+        with self._load_lock:
+            if self._pipeline is None:
+                self._load()
+
+    def warm(self) -> None:
+        """Load the model ahead of the first Vietnamese query (called at startup in
+        a background thread): a cold load takes tens of seconds, longer than the web
+        proxy waits. A failure here is only logged; requests retry the load."""
+        try:
+            self._ensure_loaded()
+        except Exception:
+            logging.getLogger(__name__).warning("vi->en model warm-up failed", exc_info=True)
 
     def _load(self) -> None:
         # transformers v5 removed the "translation" pipeline task, so we call the
@@ -66,7 +84,7 @@ class Translator:
             if self._pipeline is None:
                 # First-call model load is NOT under the timeout: a legitimate cold
                 # download can take longer than any sane inference timeout.
-                self._load()
+                self._ensure_loaded()
             future = self._executor.submit(self._pipeline, text, max_length=_MAX_LENGTH)
             result = future.result(timeout=self.timeout_s)
             return result[0]["translation_text"]

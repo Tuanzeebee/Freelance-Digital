@@ -36,6 +36,9 @@ spec:
           env:
             - name: BM25_INDEX_PATH
               value: /data/matching/bm25_platform.pkl
+            # Load the vi->en model at startup instead of on the first Vietnamese match.
+            - name: TRANSLATOR_WARMUP
+              value: "1"
           volumeMounts:
             - { name: matching-data, mountPath: /data/matching }
           readinessProbe:

@@ -13,6 +13,9 @@ const nextConfig = {
     // npm workspaces hoist deps to the repo-root node_modules; trace from there
     // so .next/standalone includes them (apps/web/Dockerfile relies on this).
     outputFileTracingRoot: path.join(path.dirname(fileURLToPath(import.meta.url)), "../../"),
+    // The /api/v1 rewrite gives up after 30s by default and answers 500; a cold
+    // ai-service model load or a large file scan can take longer than that.
+    proxyTimeout: 120_000,
   },
   // Same-origin API: the browser calls /api/v1/* on the web origin and Next
   // proxies to the gateway, so no CORS and the httpOnly refresh cookie

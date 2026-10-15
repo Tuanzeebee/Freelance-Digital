@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+import threading
 from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
@@ -28,6 +29,13 @@ async def lifespan(app: FastAPI):
         logging.getLogger("similarity.consumer").info(
             "RABBITMQ_URL not set — detection consumer disabled"
         )
+    if os.getenv("TRANSLATOR_WARMUP") == "1":
+        # Load the vi->en model off the event loop now: lazily, the first
+        # Vietnamese match pays a cold load (tens of seconds) and the web proxy
+        # gives up first. Opt-in so tests never download the ~300MB model.
+        from app.matching.router import _translator
+
+        threading.Thread(target=_translator.warm, name="translator-warmup", daemon=True).start()
     yield
     for t in (task, profile_task):
         if t is not None:
