@@ -180,9 +180,9 @@ def test_match_empty_index_returns_empty_list(card_client):
     assert resp.json()["matches"] == []
 
 
-def _card(account_id: str, headline: str, skills: list[str]) -> dict:
+def _card(account_id: str, headline: str, skills: list[str], bio: str = "") -> dict:
     return {"account_id": account_id, "username": account_id, "display_name": account_id, "avatar_url": "",
-            "headline": headline, "bio": "", "skills": skills, "rating": 4.0, "rating_count": 1, "active": True}
+            "headline": headline, "bio": bio, "skills": skills, "rating": 4.0, "rating_count": 1, "active": True}
 
 
 def test_match_no_shared_term_returns_empty(card_client):
@@ -190,6 +190,13 @@ def test_match_no_shared_term_returns_empty(card_client):
     matching_router.apply_match_card(_card("acc-a", "Zzqxfigma designer", ["zzqxfigma"]))
     resp = card_client.post(MATCH_URL, json={"title": "python backend", "required_skills": ["django"], "top_k": 3})
     assert resp.status_code == 200
+    assert resp.json()["matches"] == []
+
+
+def test_match_shared_function_words_only_is_no_match(card_client):
+    # Prose shares "a"/"in"/"for" with every bio; that is no match (seen live on p3e2e).
+    matching_router.apply_match_card(_card("acc-g", "Zzqxgolang backend engineer", ["zzqxgolang"], bio="APIs in Go for a shop"))
+    resp = card_client.post(MATCH_URL, json={"title": "Design a landing page in Zzqxfigma for a cafe", "top_k": 3})
     assert resp.json()["matches"] == []
 
 

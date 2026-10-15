@@ -48,12 +48,23 @@ def create_profile_text(profile: dict) -> str:
     return " ".join(p for p in parts if p)
 
 
+# English function words: every prose description shares them with every bio, so they
+# say nothing about relevance. BM25 itself still sees them; they only gate shares_a_term.
+# Deliberately not sklearn's ENGLISH_STOP_WORDS: it holds skill words ("go", "system", "front").
+# ponytail: fixed list; a relevance threshold on the rerank score if matches still look noisy
+_FUNCTION_WORDS = frozenset(
+    "a an the and or of in on for to with at by from is are be as our we you your i my will can this that".split()
+)
+
+
 def shares_a_term(query_text_en: str, profile: dict) -> bool:
-    """True when the profile's retrieval text holds at least one query token.
+    """True when the profile's retrieval text holds at least one query token that is not
+    a function word.
 
     BM25Okapi's score is not that signal: a profile sharing nothing scores exactly 0,
     but on a tiny index a shared term's IDF is also <= 0 (one card scores negative)."""
-    return not set(_tokenize(query_text_en)).isdisjoint(_tokenize(create_profile_text(profile)))
+    terms = set(_tokenize(query_text_en)) - _FUNCTION_WORDS
+    return not terms.isdisjoint(_tokenize(create_profile_text(profile)))
 
 
 class FreelancerBM25Index:
