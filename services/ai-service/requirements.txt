@@ -10,6 +10,11 @@ numpy>=1.26,<3
 
 # Similarity module3 engine (winnowing/MinHash-LSH index) + RabbitMQ consumer
 datasketch>=1.6
+# Same pins as module3_code/requirements.txt: the index holds tokens from these
+# grammars. Without them every query falls back to regex tokens that never match
+# the index, so even an exact copy scores "safe".
+tree-sitter==0.23.2
+tree-sitter-language-pack==0.7.2
 aio-pika>=9.4,<10
 
 httpx==0.27.0  # fastapi TestClient + bundle fetch in detection consumer
