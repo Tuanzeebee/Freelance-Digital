@@ -4,6 +4,10 @@
 > **Negative result có giá trị**: thiết kế gốc đề xuất SBERT dense retrieval làm lõi,
 > nhưng benchmark thật (105k job Upwork, qrels theo skill-overlap) đo được BM25 thắng
 > SBERT (NDCG@10 **0.210 vs 0.127**). Đừng mặc định "deep model = tốt hơn" — phải đo.
+> Lần đo lại 03/07/2026 (20k profile, query là cả job posting dài, model
+> `paraphrase-multilingual-MiniLM-L12-v2`) cho kết quả **ngược lại**: SBERT-ANN 0.249 vs
+> BM25 0.201 (Wilcoxon p = 0.0023). Hai lần đo khác kiểu query, model và cỡ corpus — vì sao
+> vẫn giữ BM25 làm lõi và giới hạn của cả hai: [benchmark_results.md](./evaluation/results/benchmark_results.md) mục 5.
 
 ## Flow
 
