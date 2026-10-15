@@ -179,7 +179,7 @@ Ngoài phạm vi branch (có sẵn): `pytest app` toàn cây lỗi vì thiếu a
 
 **Ai dùng `filescan.Inspect`.** Chỉ job-service. dispute-service và asset-service chỉ dùng `filescan.Clamd`/`CleanFilename`/`StripFormat`/`ErrSizeLimit`, nên chặn zip trước `NewReader` **không** bảo vệ chúng (evidence và bundle M03 đi thẳng tới ClamAV và các guard zip riêng của asset-service). Brief ghi dispute-service dùng `Inspect`: không đúng.
 
-**Kết quả đợt sửa** (lệnh và số liệu đầy đủ: `.superpowers/sdd/2026-10-13-job-posting/final-fix-report.md`): Go trong `golang:1.26-alpine` trên Postgres dùng một lần: filescan 29, job 179, gateway 7, dispute 86, asset 128 PASS, 0 FAIL, 0 SKIP; pytest matching 64 passed; web vitest 141/141, tsc sạch, lint 0 lỗi; E2E `p3e2e`: `e2e_job.py` 34/34, `e2e_dispute.py` 137/137; gọi thật `POST /api/v1/matching/match` qua gateway ra JSON thô `{retrieval_method, matches}` và parser web đọc đúng thân đó.
+**Kết quả đợt sửa** (lệnh chạy: `services/asset-service/test/e2e/README.md` và mục "Unit + integration" ở trên): Go trong `golang:1.26-alpine` trên Postgres dùng một lần: filescan 29, job 179, gateway 7, dispute 86, asset 128 PASS, 0 FAIL, 0 SKIP; pytest matching 64 passed; web vitest 141/141, tsc sạch, lint 0 lỗi; E2E `p3e2e`: `e2e_job.py` 34/34, `e2e_dispute.py` 137/137; gọi thật `POST /api/v1/matching/match` qua gateway ra JSON thô `{retrieval_method, matches}` và parser web đọc đúng thân đó.
 
 **Chưa kiểm được:** không có trình duyệt thật (không có Playwright), nên màn AI Matching chỉ được kiểm bằng vitest với thân JSON chụp từ gateway.
 
