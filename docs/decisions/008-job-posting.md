@@ -49,7 +49,7 @@ Ngoài ra phân tích §9.3 phát hiện hai lỗi **có sẵn** ở module đã
 | K2 | **`packages/go-filescan`**, chỉ dùng stdlib, tách từ `scan/clamd.go` (hai bản giống hệt ở asset-service và dispute-service) cùng hàm phân loại `Heuristics.*` và `CleanFilename` (lần dùng thứ ba nên đáng tách). Asset-service và dispute-service chuyển sang dùng package này (plan Task 1–3). |
 | K3 | **Không file nào tự PASS (fail-closed).** clamd lỗi ⇒ file giữ `pending` và API trả 503 `SCAN_UNAVAILABLE`; file `rejected` không bao giờ hiện cho freelancer. Cảnh báo heuristic của ClamAV (`Heuristics.*`) được tách khỏi "malware xác nhận": ở job và evidence ⇒ `rejected`; ở asset-service upload bị từ chối với lý do tiền tố `HEURISTIC: `, và khi quét lại lúc kiểm integrity (luồng dispute) heuristic **không** tính là malware. Asset-service không có đường kiểm duyệt riêng cho heuristic. Cơ chế chi tiết: plan Task 3. |
 | K4 | **Event duy nhất thêm ở bản này là `profile.match_card`:** user-service ghi outbox cùng transaction với event profile hiện có, qua RabbitMQ (`fdasmart.events`) tới ai-service. **job-service chưa phát event `job.*`** (không có outbox/RabbitMQ publisher trong service; xem Hoãn). Không gọi service-to-service trực tiếp. |
-| K5 | **AI Matching với freelancer thật:** card freelancer đi user-service → outbox → RabbitMQ → ai-service, upsert/remove vào index BM25 (lưu file, ghi nguyên tử). Index production bắt đầu rỗng, chỉ chứa freelancer thật; pickle Upwork chỉ còn dùng cho benchmark offline. Gateway chỉ mở `POST /api/v1/matching/match` (RequireAuth), **không** mở `/matching/freelancer/register`. Index rỗng hoặc ai-service không chạy ⇒ API trả 200 với `matches: []` hoặc lỗi rõ ràng, **không fallback sang dữ liệu mẫu**. Route này và consumer `profile.match_card` **thay** `POST /jobs/:id/matches` và consumer `profile.updated`/`profile.created` ở phân tích §6 Phase 3. |
+| K5 | **AI Matching với freelancer thật:** card freelancer đi user-service → outbox → RabbitMQ → ai-service, upsert/remove vào index BM25 (lưu file, ghi nguyên tử). Index production bắt đầu rỗng, chỉ chứa freelancer thật; pickle Upwork chỉ còn dùng cho benchmark offline. Gateway chỉ mở `POST /api/v1/matching/match` (RequireAuth, 30 lượt/phút mỗi account), **không** mở `/matching/freelancer/register`. Index rỗng hoặc ai-service không chạy ⇒ API trả 200 với `matches: []` hoặc lỗi rõ ràng, **không fallback sang dữ liệu mẫu**. Route này và consumer `profile.match_card` **thay** `POST /jobs/:id/matches` và consumer `profile.updated`/`profile.created` ở phân tích §6 Phase 3. |
 | K6 | **Web** nối API qua `apps/web/lib/jobs.ts` (TanStack Query, theo mẫu `lib/assets.ts`). Không thêm package npm. Chuỗi song ngữ đi qua object `t`/`isVN` sẵn có. |
 
 ### Taxonomy (D7)
@@ -107,7 +107,7 @@ Với thao tác chỉ chủ job được làm (sửa, publish, đóng, xem propo
 | Đính kèm | ≤ 10 file/job, ≤ 52428800 byte/file |
 | Link upload | TTL 15 phút |
 | Quét lại | khi lần quét cuối đã quá 168h |
-| Khoá đăng job | ≥ 2 file bị từ chối vì `infected` hoặc `heuristic` trong 720h |
+| Khoá đăng job | ≥ 2 file bị từ chối vì `infected` trong 720h (`heuristic` không tính, xem phụ lục) |
 | Tạo job mới | ≤ 10 job/client trong 24h |
 | Proposal | giá 100.000–2.000.000.000 VND; 1–365 ngày; cover letter 50–1000 ký tự |
 
@@ -118,8 +118,8 @@ Rate limit mọi endpoint của job-service: đọc 120/phút, ghi 30/phút, upl
 Mọi file và link người dùng đưa vào đều là dữ liệu không tin cậy. Đây chỉ là các quyết định; hằng số, danh sách chặn và luồng chi tiết nằm ở plan để không trôi lệch: allowlist và luật zip/docx/PDF ở **Task 2**, ClamAV/RTLO ở **Task 3**, kiểm link Figma và gắn cờ link ở **Task 5**, luồng upload/tải về ở **Task 7**.
 - **Allowlist đuôi** `.png .jpg .jpeg .webp .pdf .docx .zip`; cặp *(đuôi, magic byte)* phải khớp, không tin `Content-Type` (D9, D10). File vi phạm luật kiểm bị `rejected` (không chỉ gắn cờ) với một `reject_reason` trong taxonomy: sai loại ⇒ `type_mismatch`, zip nguy hiểm ⇒ `archive`, `.docx` có macro/ActiveX/OLE nhúng ⇒ `macro`, PDF có nội dung chủ động (script, launch, file nhúng) ⇒ `active_content`.
 - **Quét chạy nền ngay khi upload**; publish chỉ là cổng kiểm: còn file `pending` ⇒ 409 `ATTACHMENTS_PENDING` kèm `details.pending_ids`. Chủ job xoá được file `pending` bị kẹt.
-- **Chỉ file `clean`** được phục vụ cho người khác, bằng link ngắn hạn, tải về (không render inline), quét lại khi lần quét cuối quá 168h.
-- **Strike:** upload `infected`/`heuristic` ghi audit + cộng strike; đạt ngưỡng ⇒ 403 `POSTING_BLOCKED`.
+- **Chỉ file `clean`** được phục vụ cho người khác, và chỉ cho tài khoản **đã đăng nhập** (khách xem được danh sách file nhưng tải về là 401), tải về (không render inline), quét lại khi lần quét cuối quá 168h.
+- **Strike:** upload `infected` ghi audit + cộng strike; đạt ngưỡng ⇒ 403 `POSTING_BLOCKED`. `heuristic` (mã hoá, macro, vượt giới hạn quét) vẫn `rejected` nhưng **không** là strike.
 - **Không** upload file lên VirusTotal (lộ brief của client).
 - **Link Figma** là ô riêng, kiểm theo luật chặt và **chặn cứng** nếu sai; server **không fetch** link (SSRF).
 - **Link khác** trong mô tả/cover letter: **không chặn, gắn cờ kiểm duyệt**; cờ tính lại **mỗi lần sửa**, kể cả job đã `open` (D12).
@@ -161,9 +161,19 @@ Mọi thay đổi hiển thị trong U1–U8 phải qua skill `frontend-design:f
 - **Thêm một service mới** (`job-service`) và hai khối dùng chung: `packages/go-filescan`, event `profile.match_card`. Kéo theo `docker-compose.yml`, `.dockerignore` (whitelist `!services/job-service/`), Makefile, CI, manifest k8s, bucket MinIO `job-staging` / `job-attachments`, route gateway.
 - **Sửa module đã đóng M03 (asset-service) và M06 (dispute-service)** ở Part A: chuyển sang `packages/go-filescan`, bật cờ ClamAV, sửa RTLO. Sau Part A **bắt buộc chạy lại E2E của M03 (`e2e_p3.py`) và M06 (`e2e_dispute.py`)**, cả hai ở `services/asset-service/test/e2e`, rồi cập nhật hai `HANDOVER.md`. Cấu hình ClamAV mới có thể làm một số file trước đây "sạch" (ZIP/PDF có mật khẩu, file vượt giới hạn quét) bị từ chối, nên đây là thay đổi hành vi có chủ ý, không phải hồi quy.
 - **Sửa user-service** (phát `profile.match_card`) và **ai-service** (consumer + index lưu file); card chỉ làm mới khi sửa profile/skills, đổi persona hoặc suspend phải chờ lần sửa sau hoặc `make matching-backfill`.
-- **Trần đã biết (ghi lại, không giấu):** index matching nằm trong bộ nhớ từng process và `add_one` rebuild toàn bộ ⇒ chạy **một replica** ai-service; ranking chỉ dùng text + skills, ngân sách và level chưa ảnh hưởng (UI không hứa "match theo ngân sách"); file đính kèm đọc cả vào RAM (trần 50MB); heuristic PDF tìm chuỗi thô nên tên mã hoá `#xx` có thể lọt (dựa vào heuristic của ClamAV).
+- **Trần đã biết (ghi lại, không giấu):** index matching nằm trong bộ nhớ từng process và `add_one` rebuild toàn bộ ⇒ chạy **một replica** ai-service (k8s: `replicas: 1`, `Recreate`, index trên PVC `ai-matching-data`); ranking chỉ dùng text + skills, ngân sách và level chưa ảnh hưởng (UI không hứa "match theo ngân sách"); file đính kèm đọc cả vào RAM (trần 50MB); heuristic PDF tìm chuỗi thô nên tên mã hoá `#xx` có thể lọt (dựa vào heuristic của ClamAV).
 - Số liệu "AI Giá" trong UI là ước lượng demo; phải luôn gắn nhãn, không được trình bày như kết quả mô hình.
 - Khi thêm module vào bảng "Module đã hoàn tất" của `CLAUDE.md` (chỉ sau khi owner duyệt checkpoint cuối), dòng Job trỏ tới `services/job-service/HANDOVER.md` và ADR này.
+
+## Phụ lục: sửa sau review cuối (15/10/2026)
+
+Các quyết định của controller (ruling 38–42) trong đợt sửa cuối, có hiệu lực thay cho chỗ tương ứng ở trên:
+- **Ruling 38:** gateway trả **JSON thô của ai-service** cho `POST /matching/match` (không bọc envelope); web đọc thân thô (`fetchRaw` → `.json()`), lỗi vẫn là `ApiError`.
+- **Ruling 39:** chỉ `reject_reason = 'infected'` là strike. `heuristic` nghĩa là "không kiểm tra được an toàn" (file mã hoá, macro, vượt giới hạn quét), không phải malware: vẫn `rejected`, không bao giờ hiện cho freelancer, nhưng không khoá đăng job, và UI không gọi nó là mã độc.
+- **Ruling 40:** tải file đính kèm cần **tài khoản đã đăng nhập** bất kỳ (gateway RequireAuth); xem job và danh sách file vẫn mở cho khách.
+- **Ruling 41:** quét lại lúc tải mà ClamAV trả `Heuristics.Limits.*` (không quét xong) ⇒ 503 `SCAN_UNAVAILABLE`, file **giữ nguyên** (`clean`, bản mã còn), không bị từ chối hay xoá.
+- **Ruling 42:** chặn zip có quá nhiều entry **trước** `zip.NewReader` (đọc bản ghi cuối, kể cả zip64, và đếm chữ ký central directory) để một upload không làm job-service hết RAM; tối đa 2 lượt `Complete` và 4 lượt tải đồng thời mỗi process; k8s job-service 1Gi + `GOMEMLIMIT` 900MiB.
+- **Matching:** request giới hạn như job (title ≤ 120, description ≤ 5000, ≤ 15 skill × 50 ký tự, `top_k` 1–50); freelancer không chung từ nào với job (bỏ qua hư từ tiếng Anh như a/in/for) không được trả về (lọc theo từ chung, không theo điểm BM25 vì chỉ mục nhỏ cho điểm ≤ 0 cả với kết quả đúng).
 
 ## Hoãn (ngoài phạm vi ADR này)
 
