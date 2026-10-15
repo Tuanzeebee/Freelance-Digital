@@ -65,3 +65,28 @@ class SuggestPriceResponse(BaseModel):
     declared_by: dict[str, Literal["user", "ai_prefill"]] = {}
     # §6B: text_evidence_mismatch | sparse_description
     flags: list[str] = []
+
+
+# ADR-009: ngân sách gợi ý cho một job (client đăng), không phải giá asset.
+JobCategory = Literal["design", "programming", "blockchain", "writing", "marketing", "music"]
+JobLevel = Literal["beginner", "intermediate", "expert"]
+
+
+class JobBudgetRequest(BaseModel):
+    category: JobCategory
+    level: JobLevel | None = None
+    duration_days: int | None = Field(None, ge=1, le=365)
+
+
+class JobBudgetResponse(BaseModel):
+    p25: int
+    p50: int
+    p75: int
+    currency: Literal["VND"] = "VND"
+    # nhóm thật sự dùng: category_level_duration | category_level | category | global
+    basis: str
+    sample_size: int
+    confidence: Literal["medium", "low"]
+    source: Literal["upwork_job_posts"]
+    exchange_rate: float
+    notes: list[str] = []
