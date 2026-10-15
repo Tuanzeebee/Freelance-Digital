@@ -2316,9 +2316,9 @@
     "semantic_hash": ""
   },
   ".agents/skills/ai-service/SKILL.md": {
-    "mtime": 1789457102.750885,
-    "seen": 1792060253.4837599,
-    "ast_hash": "07889a8a49a6dfd396ae6c9a1c60bd44",
+    "mtime": 1792078905.3326492,
+    "seen": 1792078967.5514922,
+    "ast_hash": "0b77a0b367b5b89da7541cb5239c9404",
     "semantic_hash": ""
   },
   ".agents/skills/brandkit/SKILL.md": {
@@ -2454,9 +2454,9 @@
     "semantic_hash": ""
   },
   ".claude/skills/ai-service/SKILL.md": {
-    "mtime": 1782228766.51458,
-    "seen": 1792060253.4837599,
-    "ast_hash": "07889a8a49a6dfd396ae6c9a1c60bd44",
+    "mtime": 1792078895.7213175,
+    "seen": 1792078967.5588245,
+    "ast_hash": "0b77a0b367b5b89da7541cb5239c9404",
     "semantic_hash": ""
   },
   ".claude/skills/flutter/SKILL.md": {
@@ -2622,15 +2622,15 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1790541649.666931,
-    "seen": 1792060253.4837599,
-    "ast_hash": "1df1ac46e3c2ac1327f39058412f3131",
+    "mtime": 1792078859.813125,
+    "seen": 1792078967.5681622,
+    "ast_hash": "98679912a0e4656929150aa731226845",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1790931873.2586462,
-    "seen": 1792060253.4837599,
-    "ast_hash": "4a48239567771e71ad77d47319242ab1",
+    "mtime": 1792078859.7528722,
+    "seen": 1792078967.5681622,
+    "ast_hash": "9c01fa056004165179dc951ad805c270",
     "semantic_hash": ""
   },
   "DESIGN.md": {
@@ -3042,9 +3042,9 @@
     "semantic_hash": ""
   },
   "services/ai-service/README.md": {
-    "mtime": 1790531960.067171,
-    "seen": 1792060253.4837599,
-    "ast_hash": "2d605710c167616027f02dc1b78d4458",
+    "mtime": 1792078893.5161493,
+    "seen": 1792078967.597001,
+    "ast_hash": "57849afd4828a07e0491e342f8681fcd",
     "semantic_hash": ""
   },
   "services/ai-service/app/matching/AI_MATCHING_MODULE.md": {
@@ -3054,9 +3054,9 @@
     "semantic_hash": ""
   },
   "services/ai-service/app/matching/README.md": {
-    "mtime": 1792040135.0890262,
-    "seen": 1792060253.4837599,
-    "ast_hash": "a88383c66feb601bedc795fbd0cee939",
+    "mtime": 1792078894.5822656,
+    "seen": 1792078967.597001,
+    "ast_hash": "b9ae3e6f017f469adb51ab4c86593fde",
     "semantic_hash": ""
   },
   "services/ai-service/app/matching/evaluation/results/benchmark_results.md": {
@@ -5667,6 +5667,30 @@
     "mtime": 1792060011.207017,
     "seen": 1792060253.4837599,
     "ast_hash": "b54dca518710030a60eef0183f512367",
+    "semantic_hash": ""
+  },
+  "docs/research/Phan_tich_Luong_A_Job_Marketplace.md": {
+    "mtime": 1792066063.6090817,
+    "seen": 1792078967.5781796,
+    "ast_hash": "e90b35641202d6d269b884ba66ba12a3",
+    "semantic_hash": ""
+  },
+  "docs/research/Phan_tich_Luong_B_Digital_Asset_Marketplace.md": {
+    "mtime": 1792063342.6690636,
+    "seen": 1792078967.5781796,
+    "ast_hash": "c28911a45e5b91c6610bfdb07750f15e",
+    "semantic_hash": ""
+  },
+  "docs/rules and regulations/law_Ki\u1ec3m ch\u1ee9ng ph\u00e1p l\u00fd thanh to\u00e1n b\u1eb1ng ti\u1ec1n v\u00ed (v\u00ed \u0111i\u1ec7n t\u1eed v\u00e0 ti\u1ec1n m\u00e3 ho\u00e1) t\u1ea1i Vi\u1ec7t Nam.md": {
+    "mtime": 1792065937.1524217,
+    "seen": 1792078967.5806944,
+    "ast_hash": "f36ef076ff181eb1607b59b71479a7c8",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/specs/2026-10-15-job-contract-escrow-rights-design.md": {
+    "mtime": 1792073622.2699778,
+    "seen": 1792078967.581704,
+    "ast_hash": "a61eefa76d0779c6ab87b9382d89ddcf",
     "semantic_hash": ""
   }
 }

@@ -1218,9 +1218,9 @@
     "semantic_hash": ""
   },
   "services/ai-service/app/similarity/detection/engine.py": {
-    "mtime": 1783532021.3355734,
-    "seen": 1792060253.4837599,
-    "ast_hash": "328a437ee8f38ac7e00d923ee361bef2",
+    "mtime": 1792080723.9784646,
+    "seen": 1792081088.4440453,
+    "ast_hash": "7fd8bc33950420d5cb630c516d583d60",
     "semantic_hash": ""
   },
   "services/ai-service/app/similarity/detection/policy.py": {
@@ -3144,9 +3144,9 @@
     "semantic_hash": ""
   },
   "services/ai-service/requirements.txt": {
-    "mtime": 1790535955.8861136,
-    "seen": 1792060253.4837599,
-    "ast_hash": "866b39ac11e7f3444becb2bd4bb7a153",
+    "mtime": 1792080722.9330952,
+    "seen": 1792081088.505978,
+    "ast_hash": "a5db12172060d0a28e15128d180aad33",
     "semantic_hash": ""
   },
   "services/api-gateway/README.md": {
@@ -5691,6 +5691,18 @@
     "mtime": 1792073622.2699778,
     "seen": 1792078967.581704,
     "ast_hash": "a61eefa76d0779c6ab87b9382d89ddcf",
+    "semantic_hash": ""
+  },
+  "services/ai-service/app/similarity/tests/test_engine_guard.py": {
+    "mtime": 1792080725.1088958,
+    "seen": 1792081088.4490526,
+    "ast_hash": "6165e5b3c449e95055e54c055e3c0826",
+    "semantic_hash": ""
+  },
+  "services/ai-service/scripts/smoke_test.py": {
+    "mtime": 1792080362.0155044,
+    "seen": 1792081088.4490526,
+    "ast_hash": "8f4a7f685943c0e7d92c84eb6e291ba4",
     "semantic_hash": ""
   }
 }
