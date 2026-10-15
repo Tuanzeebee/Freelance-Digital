@@ -29,11 +29,15 @@ import {
   FileSpreadsheet,
   FileImage,
   FileCode2,
+  History,
   Trash2
 } from 'lucide-react';
 
 import { ApiError, errorMessage } from '../../../lib/api';
 import { formatBytes, formatVND, parseVND } from '../../../lib/format';
+import MoneyInput from './MoneyInput';
+import { clearJobDraft, jobDraftKey, loadJobDraft, saveJobDraft } from '../../../lib/jobDraft';
+import { useSession } from '../../../lib/session';
 import {
   ATTACH_ACCEPT,
   MAX_VND,
@@ -207,6 +211,9 @@ const SKILL_CATALOG: SkillOption[] = [
   { name: 'Community Management', category: 'Marketing' }
 ];
 
+// job-service limit (ValidatePublish: deliverables 1..10).
+const MAX_DELIVERABLES = 10;
+
 const DELIVERABLE_CATALOG: DeliverableOption[] = [
   // Design
   { name: 'Figma Prototype hoàn chỉnh (Desktop & Mobile)', category: 'Design', popular: true },
@@ -232,17 +239,33 @@ const DELIVERABLE_CATALOG: DeliverableOption[] = [
   { name: 'Video hướng dẫn vận hành & cài đặt', category: 'Docs' }
 ];
 
-export default function ClientPostJobView({ lang, initialJob, onContinueToMatching }: ClientPostJobViewProps) {
+/** "Nhập lại từ đầu" remounts the wizard on an empty form (or the saved job). */
+export default function ClientPostJobView(props: ClientPostJobViewProps) {
+  const [round, setRound] = useState(0);
+  return <PostJobWizard key={round} {...props} onStartOver={() => setRound((r) => r + 1)} />;
+}
+
+function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: ClientPostJobViewProps & { onStartOver: () => void }) {
   const isVN = lang === 'VN';
   const { create, update, publish, removeAttachment } = useJobMutations();
-  const [init] = useState(() => initialWizard(initialJob, new Date()));
+  // What the client typed survives a reload or a dropped connection (lib/jobDraft);
+  // a job saved on the server after that local copy wins over it.
+  const draftKey = jobDraftKey(useSession()?.accountId, initialJob?.id);
+  const [{ init, restored }] = useState(() => {
+    const blank = initialWizard(initialJob, new Date());
+    const d = loadJobDraft(draftKey, blank);
+    const fresh = d && !(initialJob && Date.parse(initialJob.updated_at) > d.savedAt) ? d : null;
+    return { init: fresh?.wizard ?? blank, restored: fresh };
+  });
+  const [showRestored, setShowRestored] = useState(!!restored);
+  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(restored?.savedAt ?? null);
 
   // Wizard active step: 1 to 5
-  const [activeStep, setActiveStep] = useState<number>(1);
+  const [activeStep, setActiveStep] = useState<number>(restored?.step ?? 1);
 
   // The job this wizard edits; created as a draft on the first save or file upload.
-  const [jobId, setJobId] = useState<string | null>(initialJob?.id ?? null);
-  const [jobStatus, setJobStatus] = useState<JobStatus | null>(initialJob?.status ?? null);
+  const [jobId, setJobId] = useState<string | null>(initialJob?.id ?? restored?.jobId ?? null);
+  const [jobStatus, setJobStatus] = useState<JobStatus | null>(initialJob?.status ?? (restored?.jobId ? 'draft' : null));
   const createOnce = useRef<Promise<Job> | null>(null);
   const uploadSeq = useRef(0);
   // Rows the client removed while their upload was still running (by row key).
@@ -271,6 +294,7 @@ export default function ClientPostJobView({ lang, initialJob, onContinueToMatchi
   const [isDeliverablesOpen, setIsDeliverablesOpen] = useState(false);
   const [selectedDeliverableCategory, setSelectedDeliverableCategory] = useState<'All' | 'Design' | 'Frontend' | 'Backend' | 'Web3' | 'Docs'>('All');
   const deliverablesComboboxRef = useRef<HTMLDivElement>(null);
+  const deliverableInputRef = useRef<HTMLInputElement>(null);
 
   const [targetAudience, setTargetAudience] = useState(init.targetAudience);
   const [figmaUrl, setFigmaUrl] = useState(init.figmaUrl);
@@ -278,7 +302,7 @@ export default function ClientPostJobView({ lang, initialJob, onContinueToMatchi
 
   // File Upload Attachments state (a re-opened job brings its server-side files, incl. pending/rejected)
   const [attachments, setAttachments] = useState<UploadItem[]>([]);
-  const { data: savedJob } = useJob(initialJob?.id);
+  const { data: savedJob } = useJob(initialJob?.id ?? restored?.jobId ?? undefined);
   const [seededFrom, setSeededFrom] = useState<typeof savedJob>();
   if (savedJob && !seededFrom) {
     setSeededFrom(savedJob);
@@ -295,7 +319,7 @@ export default function ClientPostJobView({ lang, initialJob, onContinueToMatchi
   const [durationDays, setDurationDays] = useState(init.durationDays);
   const [deadlineDate, setDeadlineDate] = useState(init.deadline);
   // The default deadline follows the duration until the client picks a date.
-  const [deadlineTouched, setDeadlineTouched] = useState(!!initialJob?.deadline);
+  const [deadlineTouched, setDeadlineTouched] = useState(!!initialJob?.deadline || !!restored);
 
   // Step 4: AI Suggest giá (AI Price Suggester)
   const [aiPriceTier, setAiPriceTier] = useState<'economy' | 'recommended' | 'premium'>('recommended');
@@ -317,6 +341,24 @@ export default function ClientPostJobView({ lang, initialJob, onContinueToMatchi
     title: jobTitle, category, projectType, level, skills, description, deliverables, targetAudience, figmaUrl,
     budgetType: pricingType, budgetMin, budgetMax, fixedBudget, durationDays, deadline: deadlineDate,
   };
+  // Keep a local copy once the client changed anything (debounced; nothing is written for an untouched form).
+  const draftJson = JSON.stringify([wizard, activeStep, jobId]);
+  const [mountJson] = useState(draftJson);
+  useEffect(() => {
+    if (draftJson === mountJson) return;
+    const timer = setTimeout(() => {
+      const [w, step, id] = JSON.parse(draftJson);
+      const at = Date.now();
+      if (saveJobDraft(draftKey, { v: 1, savedAt: at, step, jobId: id, wizard: w })) setDraftSavedAt(at);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [draftKey, draftJson, mountJson]);
+  const startOver = () => {
+    clearJobDraft(draftKey);
+    onStartOver();
+  };
+  const savedTime = (at: number) => new Date(at).toLocaleTimeString(isVN ? 'vi-VN' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+
   // Shown under the field once it has been left; step-2 rules don't depend on the date.
   const figmaError = figmaTouched ? validateStep(2, wizard, EPOCH, lang).figmaUrl : undefined;
   const cleanFiles = attachments.filter((a) => a.status === 'clean');
@@ -362,6 +404,10 @@ export default function ClientPostJobView({ lang, initialJob, onContinueToMatchi
       termsRequired: "Vui lòng xác nhận điều khoản trước khi đăng job.",
       statusLabel: "Trạng thái:",
       statusNew: "Chưa lưu",
+      draftSavedAt: "Đã lưu nháp trên máy lúc",
+      draftRestored: "Đã khôi phục nội dung bạn nhập dở, lưu lúc",
+      draftStartOver: "Nhập lại từ đầu",
+      draftDismiss: "Ẩn thông báo",
       statusDraft: "Bản nháp",
       statusOpen: "Đang tuyển",
       statusClosed: "Đã đóng",
@@ -390,6 +436,9 @@ export default function ClientPostJobView({ lang, initialJob, onContinueToMatchi
       deliverablesLabel: "Danh sách sản phẩm bàn giao (Deliverables)",
       deliverablesComboboxPlaceholder: "Tìm hoặc nhập sản phẩm bàn giao...",
       deliverablesCount: "Đã thêm",
+      deliverablesCustom: "Thêm mục khác (tự nhập)",
+      deliverablesHint: "Không có trong danh sách? Gõ tên sản phẩm bàn giao rồi nhấn Enter. Tối đa 10 mục, mỗi mục 200 ký tự.",
+      deliverablesMax: "Tối đa 10 sản phẩm bàn giao.",
       targetAudienceLabel: "Đối tượng người dùng mục tiêu",
       targetAudiencePlaceholder: "VD: Người dùng Web3, doanh nghiệp B2B SaaS",
       attachmentsLabel: "Tài liệu / File đính kèm tham khảo",
@@ -473,6 +522,10 @@ export default function ClientPostJobView({ lang, initialJob, onContinueToMatchi
       termsRequired: "Please agree to the terms before publishing.",
       statusLabel: "Status:",
       statusNew: "Not saved",
+      draftSavedAt: "Draft saved on this device at",
+      draftRestored: "Restored what you were typing, saved at",
+      draftStartOver: "Start over",
+      draftDismiss: "Hide notice",
       statusDraft: "Draft",
       statusOpen: "Open",
       statusClosed: "Closed",
@@ -501,6 +554,9 @@ export default function ClientPostJobView({ lang, initialJob, onContinueToMatchi
       deliverablesLabel: "Expected Deliverables",
       deliverablesComboboxPlaceholder: "Search or add expected deliverable...",
       deliverablesCount: "Items",
+      deliverablesCustom: "Add another deliverable (type your own)",
+      deliverablesHint: "Not in the list? Type your own deliverable and press Enter. Up to 10 items, 200 characters each.",
+      deliverablesMax: "Up to 10 deliverables.",
       targetAudienceLabel: "Target Audience",
       targetAudiencePlaceholder: "e.g. Web3 users, B2B SaaS teams",
       attachmentsLabel: "Reference Files & Briefs",
@@ -590,11 +646,17 @@ export default function ClientPostJobView({ lang, initialJob, onContinueToMatchi
     setSkills(skills.filter(s => s !== tag));
   };
 
-  // Helper actions for Deliverables
+  // Helper actions for Deliverables (job-service: at most MAX_DELIVERABLES, each <= 200 chars)
+  const deliverablesFull = () => {
+    if (deliverables.length < MAX_DELIVERABLES) return false;
+    triggerToast(t.deliverablesMax, 'error');
+    return true;
+  };
+
   const toggleDeliverable = (item: string) => {
     if (deliverables.includes(item)) {
       setDeliverables(deliverables.filter(d => d !== item));
-    } else {
+    } else if (!deliverablesFull()) {
       setDeliverables([...deliverables, item]);
     }
   };
@@ -602,7 +664,7 @@ export default function ClientPostJobView({ lang, initialJob, onContinueToMatchi
   const handleAddCustomDeliverable = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const trimmed = newDeliverable.trim();
-    if (trimmed && !deliverables.includes(trimmed)) {
+    if (trimmed && !deliverables.includes(trimmed) && !deliverablesFull()) {
       setDeliverables([...deliverables, trimmed]);
       setNewDeliverable('');
     }
@@ -878,7 +940,9 @@ export default function ClientPostJobView({ lang, initialJob, onContinueToMatchi
     try {
       const saved = await saveJob();
       // Publish is idempotent server-side: re-publishing an open job returns it unchanged.
-      onContinueToMatching(remember(await publish.mutateAsync(saved.id)));
+      const published = remember(await publish.mutateAsync(saved.id));
+      clearJobDraft(draftKey);
+      onContinueToMatching(published);
     } catch (err) {
       showApiError(err);
     } finally {
@@ -954,8 +1018,31 @@ export default function ClientPostJobView({ lang, initialJob, onContinueToMatchi
           <span className="text-sm font-extrabold text-slate-900 dark:text-white">
             {jobStatus === 'open' ? t.statusOpen : jobStatus === 'closed' ? t.statusClosed : jobStatus === 'draft' ? t.statusDraft : t.statusNew}
           </span>
+          {draftSavedAt && (
+            <span className="pl-2.5 border-l border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-400">
+              {t.draftSavedAt} {savedTime(draftSavedAt)}
+            </span>
+          )}
         </div>
       </div>
+
+      {/* Restored from this browser after a reload or a dropped connection */}
+      {showRestored && restored && (
+        <div role="status" className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-900/50 text-xs md:text-sm font-bold text-indigo-700 dark:text-indigo-300">
+          <span className="flex items-center gap-2">
+            <History className="w-4 h-4 shrink-0" aria-hidden />
+            {t.draftRestored} {savedTime(restored.savedAt)}.
+          </span>
+          <div className="flex items-center gap-1.5 self-end sm:self-auto">
+            <button type="button" onClick={startOver} className="px-3 py-1 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/40 cursor-pointer">
+              {t.draftStartOver}
+            </button>
+            <button type="button" onClick={() => setShowRestored(false)} aria-label={t.draftDismiss} className="p-1 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/40 cursor-pointer">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* COMPACT 5-STEP INDICATOR PROGRESS BAR */}
       <div className="bg-white dark:bg-[#121824] border border-slate-200/70 dark:border-slate-800/80 rounded-2xl p-2.5 md:p-3 shadow-2xs">
@@ -1492,7 +1579,10 @@ export default function ClientPostJobView({ lang, initialJob, onContinueToMatchi
                   <div className="flex-1 min-w-[160px] flex items-center gap-2 px-1">
                     <Search className="w-4 h-4 text-slate-400 shrink-0" />
                     <input 
+                      ref={deliverableInputRef}
                       type="text"
+                      maxLength={200}
+                      aria-label={t.deliverablesLabel}
                       value={newDeliverable}
                       onChange={(e) => {
                         setNewDeliverable(e.target.value);
@@ -1559,6 +1649,18 @@ export default function ClientPostJobView({ lang, initialJob, onContinueToMatchi
                           </button>
                         ))}
                       </div>
+
+                      {/* Always-visible way to add a deliverable that is not in the catalog */}
+                      {!newDeliverable.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => deliverableInputRef.current?.focus()}
+                          className="w-full p-2.5 rounded-xl border border-dashed border-indigo-300 dark:border-indigo-800 flex items-center gap-2 text-xs md:text-sm font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50/70 dark:hover:bg-indigo-950/40 transition-colors cursor-pointer"
+                        >
+                          <Plus className="w-4 h-4" />
+                          <span>{t.deliverablesCustom}</span>
+                        </button>
+                      )}
 
                       {/* Custom Deliverable creation row if user typed non-existing */}
                       {newDeliverable.trim() && !isExactDeliverableMatch && (
@@ -1632,6 +1734,7 @@ export default function ClientPostJobView({ lang, initialJob, onContinueToMatchi
                     </motion.div>
                   )}
                 </AnimatePresence>
+                <p className="text-xs text-slate-400">{t.deliverablesHint}</p>
               </div>
 
               {/* Target Audience */}
@@ -1916,48 +2019,18 @@ export default function ClientPostJobView({ lang, initialJob, onContinueToMatchi
                   <div className="grid grid-cols-2 gap-3.5 pt-1">
                     <div className="space-y-1.5">
                       <span className="text-xs font-bold text-slate-500">{t.budgetMinLabel}</span>
-                      <div className="relative">
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          value={budgetMin}
-                          onChange={(e) => setBudgetMin(e.target.value)}
-                          placeholder={isVN ? 'VD: 5.000.000' : 'e.g. 5.000.000'}
-                          className="w-full pl-3.5 pr-14 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-sm font-extrabold text-slate-900 dark:text-white outline-none focus:border-blue-500"
-                        />
-                        <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">VND</span>
-                      </div>
+                      <MoneyInput value={budgetMin} onChange={setBudgetMin} ariaLabel={t.budgetMinLabel} placeholder={isVN ? 'VD: 5.000.000' : 'e.g. 5.000.000'} />
                     </div>
 
                     <div className="space-y-1.5">
                       <span className="text-xs font-bold text-slate-500">{t.budgetMaxLabel}</span>
-                      <div className="relative">
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          value={budgetMax}
-                          onChange={(e) => setBudgetMax(e.target.value)}
-                          placeholder={isVN ? 'VD: 10.000.000' : 'e.g. 10.000.000'}
-                          className="w-full pl-3.5 pr-14 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-sm font-extrabold text-slate-900 dark:text-white outline-none focus:border-blue-500"
-                        />
-                        <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">VND</span>
-                      </div>
+                      <MoneyInput value={budgetMax} onChange={setBudgetMax} ariaLabel={t.budgetMaxLabel} placeholder={isVN ? 'VD: 10.000.000' : 'e.g. 10.000.000'} />
                     </div>
                   </div>
                 ) : (
                   <div className="space-y-1.5 pt-1">
                     <span className="text-xs font-bold text-slate-500">{t.fixedBudgetLabel}</span>
-                    <div className="relative">
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        value={fixedBudget}
-                        onChange={(e) => setFixedBudget(e.target.value)}
-                        placeholder={isVN ? 'VD: 8.000.000' : 'e.g. 8.000.000'}
-                        className="w-full pl-3.5 pr-14 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-sm font-extrabold text-slate-900 dark:text-white outline-none focus:border-blue-500"
-                      />
-                      <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">VND</span>
-                    </div>
+                    <MoneyInput value={fixedBudget} onChange={setFixedBudget} ariaLabel={t.fixedBudgetLabel} placeholder={isVN ? 'VD: 8.000.000' : 'e.g. 8.000.000'} />
                   </div>
                 )}
               </div>

@@ -103,8 +103,61 @@ describe('ClientPostJobView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     m.jobView = undefined;
+    localStorage.clear();
   });
   afterEach(cleanup);
+
+  const DRAFT = 'prova_job_draft:anon:new';
+
+  it('TestPostJob_Typing_KeepsADraftInThisBrowser', async () => {
+    renderView();
+    type(screen.getByPlaceholderText('VD: Thiết kế landing page cho ứng dụng AI'), 'Logo cho quán cà phê nhỏ');
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(DRAFT) ?? '{}').wizard?.title).toBe('Logo cho quán cà phê nhỏ'));
+    expect(await screen.findByText(/Đã lưu nháp trên máy lúc/)).toBeTruthy();
+  });
+
+  it('TestPostJob_Reload_RestoresDraftStepAndCanStartOver', async () => {
+    const saved = { title: 'Logo cho quán cà phê nhỏ', category: 'design', skills: ['Figma'], fixedBudget: '8000000', budgetType: 'fixed' };
+    localStorage.setItem(DRAFT, JSON.stringify({ v: 1, savedAt: Date.now(), step: 3, jobId: null, wizard: saved }));
+    renderView();
+    expect(await screen.findByText('Thiết lập Ngân sách & Thời hạn')).toBeTruthy();
+    expect((screen.getByLabelText('Ngân sách cố định') as HTMLInputElement).value).toBe('8.000.000');
+    expect(screen.getByText(/Đã khôi phục nội dung bạn nhập dở/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nhập lại từ đầu' }));
+    expect(await screen.findByText('Thông tin cơ bản của Job')).toBeTruthy();
+    expect((screen.getByPlaceholderText('VD: Thiết kế landing page cho ứng dụng AI') as HTMLInputElement).value).toBe('');
+    expect(screen.queryByText(/Đã khôi phục nội dung bạn nhập dở/)).toBeNull();
+    expect(localStorage.getItem(DRAFT)).toBeNull();
+  });
+
+  it('TestPostJob_Publish_DropsTheLocalDraft', async () => {
+    m.create.mockResolvedValue(job());
+    m.publish.mockResolvedValue(job({ status: 'open' }));
+    const onContinue = renderView();
+    await toStep(5);
+    await waitFor(() => expect(localStorage.getItem(DRAFT)).not.toBeNull());
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(onContinue).toHaveBeenCalled());
+    expect(localStorage.getItem(DRAFT)).toBeNull();
+  });
+
+  it('TestPostJob_Deliverables_CustomRowAndLimitOfTen', async () => {
+    renderView();
+    await toStep2();
+    const input = screen.getByLabelText('Danh sách sản phẩm bàn giao (Deliverables)');
+    fireEvent.focus(input);
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm mục khác (tự nhập)' }));
+    expect(document.activeElement).toBe(input);
+    expect(screen.getByText(/Gõ tên sản phẩm bàn giao rồi nhấn Enter/)).toBeTruthy();
+    for (let i = 1; i <= 11; i++) {
+      type(input, `Bàn giao số ${i}`);
+      fireEvent.keyDown(input, { key: 'Enter' });
+    }
+    expect(screen.getByText('Bàn giao số 10')).toBeTruthy();
+    expect(screen.queryByText('Bàn giao số 11')).toBeNull();
+    expect((await screen.findByRole('alert')).textContent).toContain('Tối đa 10 sản phẩm bàn giao.');
+  });
 
   it('TestPostJob_EmptyTitle_ToastAndStaysOnStep1', async () => {
     renderView();
