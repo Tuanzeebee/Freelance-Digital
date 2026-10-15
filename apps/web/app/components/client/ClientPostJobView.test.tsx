@@ -13,6 +13,7 @@ const m = vi.hoisted(() => ({
   removeAttachment: vi.fn(),
   upload: vi.fn(),
   jobView: undefined as unknown,
+  budgetAI: {} as { data?: unknown; isFetching: boolean; isError: boolean },
 }));
 
 // Pure helpers (validateStep, demoPriceTiers, …) stay real; only network-facing hooks are faked.
@@ -33,6 +34,7 @@ vi.mock('../../../lib/jobs', async (importOriginal) => {
       withdrawProposal: mut(vi.fn()),
     }),
     uploadAttachment: m.upload,
+    useJobBudgetSuggestion: () => m.budgetAI,
   };
 });
 
@@ -103,6 +105,7 @@ describe('ClientPostJobView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     m.jobView = undefined;
+    m.budgetAI = { data: undefined, isFetching: false, isError: true }; // ai-service unreachable unless a test says so
     localStorage.clear();
   });
   afterEach(cleanup);
@@ -230,6 +233,74 @@ describe('ClientPostJobView', () => {
     expect(budget()).toBe('100.000 ₫ - 100.000 ₫');
     fireEvent.click(screen.getByRole('button', { name: /Áp dụng mức giá đã chọn/ }));
     expect(budget()).toBe('105.000 ₫ - 135.000 ₫'); // premium width (30.000) centred on 120.000
+  });
+
+  const AI = {
+    p25: 1_000_000, p50: 2_600_000, p75: 13_000_000, currency: 'VND', basis: 'category', sample_size: 1913,
+    confidence: 'medium', source: 'upwork_job_posts', exchange_rate: 26_000, notes: [],
+  };
+  const toStep3 = async () => {
+    await toStep2();
+    fillStep2();
+    next();
+    await screen.findByText('Thiết lập Ngân sách & Thời hạn');
+  };
+  const field = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
+
+  it('TestPostJob_Step3_AIPrefillsEmptyBudgetAndCanBeReused', async () => {
+    m.budgetAI = { data: AI, isFetching: false, isError: false };
+    renderView();
+    await toStep3();
+    expect([field('Tối thiểu (Min)'), field('Tối đa (Max)')]).toEqual(['1.000.000', '13.000.000']);
+    const card = screen.getByText(/AI đề xuất:/).parentElement?.textContent ?? '';
+    expect(card).toContain('1.000.000 – 13.000.000 VND');
+    expect(card).toContain('Dựa trên 1.913 job Thiết kế & UI/UX');
+
+    // the client's number wins; the button brings the AI range back
+    type(screen.getByLabelText('Tối thiểu (Min)'), '3.000.000');
+    expect(field('Tối thiểu (Min)')).toBe('3.000.000');
+    fireEvent.click(screen.getByRole('button', { name: 'Dùng lại giá AI' }));
+    expect(field('Tối thiểu (Min)')).toBe('1.000.000');
+
+    // switching to an empty fixed budget fills the median
+    fireEvent.click(screen.getByText('Giá cố định (Fixed)'));
+    expect(field('Ngân sách cố định')).toBe('2.600.000');
+  });
+
+  it('TestPostJob_Step3_AINeverOverwritesABudgetTheClientHas', async () => {
+    m.budgetAI = { data: AI, isFetching: false, isError: false };
+    const saved = { title: 'Logo cho quán cà phê nhỏ', category: 'design', skills: ['Figma'], fixedBudget: '8000000', budgetType: 'fixed' };
+    localStorage.setItem(DRAFT, JSON.stringify({ v: 1, savedAt: Date.now(), step: 3, jobId: null, wizard: saved }));
+    renderView();
+    await screen.findByText('Thiết lập Ngân sách & Thời hạn');
+    expect(field('Ngân sách cố định')).toBe('8.000.000');
+    expect(screen.getByText(/AI đề xuất:/)).toBeTruthy();
+  });
+
+  it('TestPostJob_Step3_AIUnavailable_SaysSoAndLeavesBudgetEmpty', async () => {
+    renderView();
+    await toStep3();
+    expect(field('Tối thiểu (Min)')).toBe('');
+    expect(screen.getByText(/Chưa lấy được gợi ý giá từ AI/)).toBeTruthy();
+  });
+
+  it('TestPostJob_Step4_AITiersFromMarketQuantiles', async () => {
+    m.budgetAI = { data: AI, isFetching: false, isError: false };
+    renderView();
+    await toStep3();
+    next();
+    await screen.findByText('Gợi ý AI · dữ liệu job Upwork');
+    const text = document.body.textContent ?? '';
+    expect(text).not.toContain('demo');
+    for (const band of ['1.000.000 - 2.600.000', '1.000.000 - 13.000.000', '2.600.000 - 13.000.000']) expect(text).toContain(band);
+    const slider = screen.getByRole('slider') as HTMLInputElement;
+    expect([slider.min, slider.max]).toEqual(['1000000', '13000000']);
+
+    fireEvent.click(screen.getByText('Chuyên gia cao cấp'));
+    fireEvent.click(screen.getByRole('button', { name: /Áp dụng mức giá đã chọn/ }));
+    const budget = (screen.getByText('Ngân sách của bạn').nextElementSibling?.textContent ?? '').replace(/\s/g, ' ');
+    expect(budget).toBe('2.600.000 ₫ - 13.000.000 ₫');
+    expect(screen.getByRole('button', { name: /Đã áp dụng: 2.600.000/ })).toBeTruthy();
   });
 
   it('TestPostJob_FirstUpload_CreatesDraftThenShowsScanChips', async () => {

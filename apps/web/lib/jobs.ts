@@ -529,3 +529,45 @@ export async function matchFreelancers(job: Job, topK = 10): Promise<{ retrieval
   });
   return res.json();
 }
+
+// ---- AI job budget (ADR-009) ------------------------------------------------------
+
+/** P25/P50/P75 of the fixed budgets clients posted for similar Upwork jobs, in VND. */
+export interface JobBudgetSuggestion {
+  p25: number;
+  p50: number;
+  p75: number;
+  currency: 'VND';
+  /** The group actually used: category_level_duration | category_level | category | global. */
+  basis: string;
+  sample_size: number;
+  confidence: 'medium' | 'low';
+  source: 'upwork_job_posts';
+  exchange_rate: number;
+  notes: string[];
+}
+
+/** Raw ai-service JSON like matching. No retry: the wizard falls back to its demo tiers. */
+export function useJobBudgetSuggestion(category: JobCategory | '', level: JobLevel | '', durationDays: string) {
+  const days = Number(durationDays);
+  const duration_days = Number.isInteger(days) && days >= 1 && days <= 365 ? days : undefined;
+  return useQuery({
+    queryKey: ['pricing', 'job-budget', category, level, duration_days] as const,
+    enabled: !!category,
+    staleTime: Infinity, // the table only changes with a deploy
+    retry: false,
+    queryFn: async (): Promise<JobBudgetSuggestion> =>
+      (await fetchRaw('/pricing/job-budget', { body: { category, level: level || undefined, duration_days } })).json(),
+  });
+}
+
+/** Step 4 tiers from the market quantiles: P25/P50/P75 for a fixed budget; for a range, the
+ *  lower half, the whole and the upper half of [P25, P75]. */
+export function aiPriceTiers(
+  s: Pick<JobBudgetSuggestion, 'p25' | 'p50' | 'p75'>,
+  fixed: boolean,
+): Record<'economy' | 'recommended' | 'premium', [number, number]> {
+  return fixed
+    ? { economy: [s.p25, s.p25], recommended: [s.p50, s.p50], premium: [s.p75, s.p75] }
+    : { economy: [s.p25, s.p50], recommended: [s.p25, s.p75], premium: [s.p50, s.p75] };
+}

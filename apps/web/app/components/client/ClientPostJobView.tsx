@@ -43,6 +43,7 @@ import {
   MAX_VND,
   MIN_VND,
   addDays,
+  aiPriceTiers,
   demoPriceTiers,
   draftDescription,
   LEVEL_OPTIONS,
@@ -51,11 +52,13 @@ import {
   toJobInput,
   uploadAttachment,
   useJob,
+  useJobBudgetSuggestion,
   useJobMutations,
   validateStep,
   vnToday,
   type Attachment,
   type Job,
+  type JobBudgetSuggestion,
   type JobCategory,
   type JobLevel,
   type JobStatus,
@@ -321,6 +324,26 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
   // The default deadline follows the duration until the client picks a date.
   const [deadlineTouched, setDeadlineTouched] = useState(!!initialJob?.deadline || !!restored);
 
+  // ADR-009: the AI budget for this category/level/duration. Prefilled once per suggestion and
+  // pricing type, only into empty fields, so whatever the client types wins. No data
+  // (ai-service down, rate-limited) = step 4 keeps its demo tiers.
+  const budgetAI = useJobBudgetSuggestion(category, level, durationDays);
+  const aiBudget = budgetAI.data;
+  const fillAIBudget = (s: JobBudgetSuggestion) => {
+    if (pricingType === 'fixed') {
+      setFixedBudget(String(s.p50));
+    } else {
+      setBudgetMin(String(s.p25));
+      setBudgetMax(String(s.p75));
+    }
+  };
+  const prefillKey = aiBudget && activeStep === 3 ? [pricingType, aiBudget.p25, aiBudget.p50, aiBudget.p75].join(':') : '';
+  const [prefilledKey, setPrefilledKey] = useState('');
+  if (aiBudget && prefillKey && prefillKey !== prefilledKey) {
+    setPrefilledKey(prefillKey);
+    if (pricingType === 'fixed' ? !fixedBudget : !budgetMin && !budgetMax) fillAIBudget(aiBudget);
+  }
+
   // Step 4: AI Suggest giá (AI Price Suggester)
   const [aiPriceTier, setAiPriceTier] = useState<'economy' | 'recommended' | 'premium'>('recommended');
   // Local until Apply; null = the middle of the selected tier.
@@ -388,7 +411,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
   const t = {
     VN: {
       title: "Đăng Job mới",
-      subtitle: "Đăng dự án trong 5 bước, kèm gợi ý giá tham khảo (demo) và AI Matching tìm freelancer phù hợp.",
+      subtitle: "Đăng dự án trong 5 bước, kèm ngân sách gợi ý từ AI và AI Matching tìm freelancer phù hợp.",
       step1: "1. Cơ bản",
       step2: "2. Yêu cầu",
       step3: "3. Ngân sách",
@@ -498,6 +521,22 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
       appliedLabel: "Đã áp dụng",
       aiFactorsTitle: "Về ước lượng này",
       estimateNote: "Các mức giá được làm tròn đến 10.000 ₫. Đây là bản demo: chưa dựa trên dữ liệu thị trường hay mô hình AI, chỉ để bạn cân nhắc trước khi đăng.",
+      aiBudgetTitle: "AI đề xuất",
+      aiBudgetMid: "mức giữa",
+      aiBudgetReuse: "Dùng lại giá AI",
+      aiBudgetLoading: "AI đang tính ngân sách tham khảo…",
+      aiBudgetError: "Chưa lấy được gợi ý giá từ AI, bạn cứ nhập ngân sách như bình thường.",
+      aiBasis: (n: string, cat: string, rate: string) => `Dựa trên ${n} job ${cat} khách hàng đã đăng trên Upwork (1 USD = ${rate} ₫). Bạn sửa tuỳ ý.`,
+      aiBlockchainNote: "Blockchain chưa đủ dữ liệu riêng nên dùng giá nhóm Lập trình.",
+      aiLowConfidence: "Ít dữ liệu, chỉ nên xem để tham khảo.",
+      aiBadge: "Gợi ý AI · dữ liệu job Upwork",
+      step4DescAI: "Ba mức giá lấy từ ngân sách khách hàng đã đặt cho các job tương tự. Kéo thanh trượt để chỉnh theo ý bạn.",
+      tierRecommendedDescAI: "Mức phổ biến nhất của các job tương tự.",
+      // [fixed budget, range]
+      tierEconomyRuleAI: ["• Mốc P25: 1/4 job tương tự đặt thấp hơn", "• Nửa dưới khoảng phổ biến (P25 – P50)"],
+      tierRecommendedRuleAI: ["• Mốc P50: mức giữa của job tương tự", "• 50% job tương tự nằm trong khoảng này"],
+      tierPremiumRuleAI: ["• Mốc P75: chỉ 1/4 job tương tự đặt cao hơn", "• Nửa trên khoảng phổ biến (P50 – P75)"],
+      estimateNoteAI: "Số liệu lấy từ ngân sách cố định của các job trên Upwork (2023 và 2025), đổi sang VND và làm tròn đến 100.000 ₫. Đây là mặt bằng thị trường quốc tế, chưa phải giá tại Việt Nam. Mức cuối cùng do bạn quyết định.",
       
       step5Title: "Xem trước & Xác nhận Đăng Job",
       step5Desc: "Kiểm tra lại toàn bộ thông tin dự án trước khi phát hành lên sàn đấu thầu.",
@@ -506,7 +545,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
     },
     EN: {
       title: "Post a New Job",
-      subtitle: "Post a project in 5 steps, with reference price suggestions (demo) and AI matching to find freelancers.",
+      subtitle: "Post a project in 5 steps, with an AI budget suggestion and AI matching to find freelancers.",
       step1: "1. Basic Info",
       step2: "2. Requirements",
       step3: "3. Budget",
@@ -616,6 +655,21 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
       appliedLabel: "Applied",
       aiFactorsTitle: "About this estimate",
       estimateNote: "Prices are rounded to 10,000 VND. This is a demo: it is not based on market data or an AI model, it is only a reference before you publish.",
+      aiBudgetTitle: "AI suggests",
+      aiBudgetMid: "midpoint",
+      aiBudgetReuse: "Use AI price again",
+      aiBudgetLoading: "AI is estimating a reference budget…",
+      aiBudgetError: "Could not get an AI price suggestion, enter your budget as usual.",
+      aiBasis: (n: string, cat: string, rate: string) => `Based on ${n} ${cat} jobs clients posted on Upwork (1 USD = ${rate} VND). Edit it as you like.`,
+      aiBlockchainNote: "Blockchain has too little data of its own, so programming prices are used.",
+      aiLowConfidence: "Little data: treat it as a rough reference.",
+      aiBadge: "AI suggestion · Upwork job data",
+      step4DescAI: "Three price levels taken from the budgets clients set for similar jobs. Drag the slider to adjust.",
+      tierRecommendedDescAI: "The most common level for similar jobs.",
+      tierEconomyRuleAI: ["• P25: a quarter of similar jobs budget less", "• Lower half of the common range (P25 – P50)"],
+      tierRecommendedRuleAI: ["• P50: the middle of similar jobs", "• Half of similar jobs fall in this range"],
+      tierPremiumRuleAI: ["• P75: only a quarter of similar jobs budget more", "• Upper half of the common range (P50 – P75)"],
+      estimateNoteAI: "Based on fixed budgets of Upwork jobs (2023 and 2025), converted to VND and rounded to 100,000 VND. It reflects the international market, not Vietnamese prices. The final amount is your call.",
       
       step5Title: "Preview & Confirm Publication",
       step5Desc: "Review all project specifications before broadcasting to the decentralized talent pool.",
@@ -877,22 +931,39 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
     triggerToast(t.aiDraftDone);
   };
 
-  // Step 4 demo tiers come from the client's own budget (fixed = one amount).
+  // Step 4 tiers: the AI's market quantiles when ai-service answered; otherwise demo tiers from
+  // the client's own budget (fixed = one amount, "recommended" = that budget, unrounded).
   const tierLo = parseVND(pricingType === 'fixed' ? fixedBudget : budgetMin) ?? 0;
   const tierHi = pricingType === 'fixed' ? tierLo : (parseVND(budgetMax) ?? 0);
-  // "Recommended" is the client's own budget, unrounded.
-  const tiers = { ...demoPriceTiers(tierLo, tierHi), recommended: [tierLo, tierHi] as [number, number] };
+  const tiers = aiBudget
+    ? aiPriceTiers(aiBudget, pricingType === 'fixed')
+    : { ...demoPriceTiers(tierLo, tierHi), recommended: [tierLo, tierHi] as [number, number] };
+  const ruleIdx = pricingType === 'fixed' ? 0 : 1;
   const sliderMin = tiers.economy[0];
   const sliderMax = tiers.premium[1];
   const tierMid = ([lo, hi]: [number, number]) => (lo + hi) / 2;
   const price = sliderPrice ?? tierMid(tiers[aiPriceTier]);
-  const tierOf = (v: number) => (v < tiers.recommended[0] ? 'economy' : v > tiers.recommended[1] ? 'premium' : 'recommended');
+  const tierOf = (v: number): 'economy' | 'recommended' | 'premium' => {
+    if (!aiBudget) return v < tiers.recommended[0] ? 'economy' : v > tiers.recommended[1] ? 'premium' : 'recommended';
+    // AI tiers overlap (range) or are points (fixed): the nearest tier centre wins.
+    return (['economy', 'recommended', 'premium'] as const).reduce((a, b) =>
+      Math.abs(v - tierMid(tiers[b])) < Math.abs(v - tierMid(tiers[a])) ? b : a);
+  };
   const tierText = ([lo, hi]: [number, number]) => (lo === hi ? groupVND(lo) : `${groupVND(lo)} - ${groupVND(hi)}`);
   const vnd = (s: string) => formatVND(parseVND(s));
   const budgetText = pricingType === 'range' ? `${vnd(budgetMin)} - ${vnd(budgetMax)}` : vnd(fixedBudget);
   const optionLabel = <V extends string>(opts: [V, string, string][], v: string) => {
     const o = opts.find(([value]) => value === v);
     return o ? (isVN ? o[1] : o[2]) : v;
+  };
+  const aiBasisText = (s: JobBudgetSuggestion) => {
+    const proxy = s.notes.includes('blockchain_uses_programming');
+    const cat = s.basis === 'global' ? (isVN ? 'đủ loại' : 'mixed') : optionLabel(CATEGORY_OPTIONS, proxy ? 'programming' : category);
+    return [
+      t.aiBasis(s.sample_size.toLocaleString(isVN ? 'vi-VN' : 'en-US'), cat, groupVND(s.exchange_rate)),
+      proxy && t.aiBlockchainNote,
+      s.confidence === 'low' && t.aiLowConfidence,
+    ].filter(Boolean).join(' ');
   };
 
   // Apply is the only write: a band as wide as the selected tier, centred on the slider price
@@ -906,9 +977,11 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
       setBudgetMin(String(clamp(price - (hi - lo) / 2)));
       setBudgetMax(String(clamp(price + (hi - lo) / 2)));
     }
-    // The new budget *is* the recommended band now.
-    setSliderPrice(null);
-    setAiPriceTier('recommended');
+    // Demo tiers: the new budget *is* the recommended band now. AI tiers stay where the client put them.
+    if (!aiBudget) {
+      setSliderPrice(null);
+      setAiPriceTier('recommended');
+    }
     setAppliedAISuggestion(true);
     triggerToast(t.appliedAISuccess);
   };
@@ -1465,8 +1538,8 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
 
                 <p className="text-xs font-medium text-slate-600 dark:text-slate-300 leading-relaxed">
                   {isVN 
-                    ? "Sau khi nhập ngân sách ở Bước 3, Bước 4 sẽ gợi ý ba mức giá tham khảo tính từ chính ngân sách đó (bản demo)."
-                    : "After you enter a budget in Step 3, Step 4 suggests three reference price bands derived from it (demo)."}
+                    ? "Ở Bước 3, AI điền sẵn ngân sách tham khảo theo danh mục dự án; Bước 4 gợi ý ba mức giá để bạn chỉnh theo ý."
+                    : "In Step 3, AI prefills a reference budget for your category; Step 4 suggests three price levels you can adjust."}
                 </p>
 
                 <div className="space-y-2.5 pt-2 border-t border-blue-100/60 dark:border-blue-900/30">
@@ -2033,6 +2106,35 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
                     <MoneyInput value={fixedBudget} onChange={setFixedBudget} ariaLabel={t.fixedBudgetLabel} placeholder={isVN ? 'VD: 8.000.000' : 'e.g. 8.000.000'} />
                   </div>
                 )}
+
+                {aiBudget ? (
+                  <div className="p-3 rounded-xl bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200/70 dark:border-blue-900/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+                      <div className="text-xs space-y-0.5">
+                        <p className="font-extrabold text-slate-900 dark:text-white">
+                          {t.aiBudgetTitle}: {groupVND(aiBudget.p25)} – {groupVND(aiBudget.p75)} VND
+                          <span className="font-bold text-slate-500 dark:text-slate-400"> · {t.aiBudgetMid} {groupVND(aiBudget.p50)} VND</span>
+                        </p>
+                        <p className="text-slate-500 dark:text-slate-400 font-medium leading-relaxed">{aiBasisText(aiBudget)}</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => fillAIBudget(aiBudget)}
+                      className="shrink-0 px-3 py-2 rounded-lg text-xs font-extrabold text-blue-600 dark:text-blue-400 bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-900/50 hover:bg-blue-50 dark:hover:bg-blue-900/30 cursor-pointer transition-all"
+                    >
+                      {t.aiBudgetReuse}
+                    </button>
+                  </div>
+                ) : budgetAI.isFetching ? (
+                  <p className="text-xs font-bold text-slate-400 flex items-center gap-1.5">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    {t.aiBudgetLoading}
+                  </p>
+                ) : budgetAI.isError ? (
+                  <p className="text-xs font-medium text-slate-400">{t.aiBudgetError}</p>
+                ) : null}
               </div>
 
               {/* Timeline & Duration */}
@@ -2156,14 +2258,14 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
             <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 rounded-2xl p-4 md:p-5 text-white shadow-md relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-3.5">
               <div className="space-y-1.5">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-xs font-extrabold">
-                  <FlaskConical className="w-4 h-4 text-amber-300" />
-                  <span>{t.demoBadge}</span>
+                  {aiBudget ? <Sparkles className="w-4 h-4 text-amber-300" /> : <FlaskConical className="w-4 h-4 text-amber-300" />}
+                  <span>{aiBudget ? t.aiBadge : t.demoBadge}</span>
                 </div>
                 <h2 className="text-lg md:text-xl font-extrabold font-heading tracking-tight">
                   {t.step4Title}
                 </h2>
                 <p className="text-xs md:text-sm text-white/80 font-medium">
-                  {t.step4Desc}
+                  {aiBudget ? t.step4DescAI : t.step4Desc}
                 </p>
               </div>
 
@@ -2199,7 +2301,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
                   </p>
                 </div>
                 <div className="pt-2.5 mt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500">
-                  <p>{t.tierEconomyRule}</p>
+                  <p>{aiBudget ? t.tierEconomyRuleAI[ruleIdx] : t.tierEconomyRule}</p>
                 </div>
               </div>
 
@@ -2224,11 +2326,11 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
                     {tierText(tiers.recommended)} <span className="text-sm font-bold text-slate-400">VND</span>
                   </div>
                   <p className="text-xs text-slate-500 font-medium leading-relaxed">
-                    {t.tierRecommendedDesc}
+                    {aiBudget ? t.tierRecommendedDescAI : t.tierRecommendedDesc}
                   </p>
                 </div>
                 <div className="pt-2.5 mt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-emerald-600 dark:text-emerald-400 font-bold">
-                  <p>{t.tierRecommendedRule}</p>
+                  <p>{aiBudget ? t.tierRecommendedRuleAI[ruleIdx] : t.tierRecommendedRule}</p>
                 </div>
               </div>
 
@@ -2254,7 +2356,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
                   </p>
                 </div>
                 <div className="pt-2.5 mt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500">
-                  <p>{t.tierPremiumRule}</p>
+                  <p>{aiBudget ? t.tierPremiumRuleAI[ruleIdx] : t.tierPremiumRule}</p>
                 </div>
               </div>
             </div>
@@ -2293,7 +2395,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
 
                 <div className="flex justify-between text-xs font-bold text-slate-400">
                   <span>{groupVND(sliderMin)} ({t.sliderLow})</span>
-                  <span>{groupVND(Math.round(tierMid(tiers.recommended)))} ({t.sliderMid})</span>
+                  <span>{groupVND(Math.round(aiBudget ? aiBudget.p50 : tierMid(tiers.recommended)))} ({t.sliderMid})</span>
                   <span>{groupVND(sliderMax)} ({t.sliderHigh})</span>
                 </div>
 
@@ -2307,7 +2409,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
                   }`}
                 >
                   <Sparkles className="w-4 h-4" />
-                  <span>{appliedAISuggestion ? `✓ ${t.appliedLabel}: ${tierText(tiers.recommended)} VND` : t.btnApplyAI}</span>
+                  <span>{appliedAISuggestion ? `✓ ${t.appliedLabel}: ${budgetText}` : t.btnApplyAI}</span>
                 </button>
               </div>
 
@@ -2317,7 +2419,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
                   {t.aiFactorsTitle}
                 </h3>
                 <p className="text-xs md:text-sm font-medium text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {t.estimateNote}
+                  {aiBudget ? t.estimateNoteAI : t.estimateNote}
                 </p>
               </div>
             </div>
