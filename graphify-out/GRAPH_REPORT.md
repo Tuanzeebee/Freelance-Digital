@@ -1,28 +1,28 @@
 # Graph Report - Freelance-Digital  (2026-10-15)
 
 ## Corpus Check
-- 906 files · ~1,860,111 words
+- 910 files · ~1,876,639 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 68 file(s) not represented in the graph (top: (none) 25, .xml 10, .ipynb 8)
 
 ## Summary
-- 9747 nodes · 21247 edges · 494 communities (424 shown, 44 thin omitted)
+- 9829 nodes · 21337 edges · 512 communities (443 shown, 42 thin omitted)
 - Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 1560 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `8e0e7f8f`
+- Built from commit: `d65a3ecc`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- github.com/google/uuid.UUID
+- Asset
 - app.py
 - jobs.ts
 - Handler
 - react
 - validInput
-- Order
+- math/big.Int
 - fail
 - Prova — BÁO CÁO TỔNG HỢP
 - data/ingest.py
@@ -35,7 +35,7 @@
 - web/package.json
 - ĐẶC TẢ THỰC THI ĐÃ THẨM ĐỊNH — M19/M20/M21 DUAL-RAIL CHECKOUT
 - OK
-- transition
+- Case
 - Lưu Trữ Kỹ Thuật & Đánh Giá Chi Phí — Tích Hợp QR Top-up
 - SimilarPriceEncoder
 - Repos
@@ -50,15 +50,15 @@
 - benchmark.py
 - Jenkins setup — Freelance Digital
 - test_text_features.py
-- chain
+- transition
 - Translator
 - AssetAssist.tsx
 - QueryEngine
 - FDASmart — Backend Spec: Module 06 — Dispute & Violation
 - Large-Scale Ownership Detection — Thiết kế cho 1M–100M projects
-- fakeReviewRepo
+- Querier
 - FDASmart — SPEC LÕI 5 MẶT HÀNG
-- test_spans.py
+- score.py
 - Prova — Backend Spec: Module 02 — Profile & Portfolio
 - FreelancerBM25Index
 - prova_logo.dart
@@ -70,7 +70,7 @@
 - CORE DIRECTIVE: PREMIUM MOBILE APP IMAGE DIRECTION
 - matching_freelancer_item.dart
 - e2e_escrow.py
-- EvidenceUsecase
+- Store
 - devDependencies
 - DESIGN.md — Prova Mobile App (Flutter)
 - 5. Chi tiết implement
@@ -83,12 +83,12 @@
 - Handler
 - Prova — Backend Spec: Module 03 — Asset Management (v2)
 - newPipeline
-- mapAuthError
+- AccountIDFromContext
 - Prova — ÁNH XẠ MẶT HÀNG → BÀI TOÁN AI
 - CompsEncoder
 - ui.tsx
 - Prova — Phân tích module AI/ML cho Digital Asset Marketplace
-- module3_code/src/__init__.py
+- pipeline/evaluate.py
 - render_jobs.dart
 - asset-service/internal/usecase/fakes_test.go
 - High-Agency Frontend Skill
@@ -109,12 +109,12 @@
 - ai_matching_screen.dart
 - twofa_demo/main.go
 - What You Must Do When Invoked
-- pgAssetRepository
+- Order
 - newRBACFixture
-- registeredRoutes
+- NewAuthHandler
 - SKILL: Flutter Mobile App — Freelance Digital Assets Platform
 - SKILL: Flutter Mobile App — Freelance Digital Assets Platform
-- escrow-service/internal/usecase/integration_test.go
+- newEnv
 - EffortModel
 - 2. Quyết định
 - Phần B — Technical Analysis
@@ -129,20 +129,20 @@
 - Phần B — Technical Analysis
 - package:flutter/material.dart
 - test_detection_consumer.py
-- detection/consumer.py
+- engine.py
 - Phần B — Technical Analysis
-- AuthUsecase
+- AccountWallet
 - Design Audit
 - Phần B — Technical Analysis
 - bm25_index.py
-- test_fp_reduction.py
+- test_accuracy_cases.py
 - MatchingReRanker
 - HashPassword
 - wallet_handler.go
 - Analysis & Synthesis Instructions
 - mfa_handler.go
 - auth_options_test.dart
-- Tx
+- oauth_auth_test.go
 - Listener
 - compilerOptions
 - Agent Skill: Principal UI/UX Architect & Motion Choreographer (Awwwards-Tier)
@@ -177,7 +177,7 @@
 - newChain
 - SKILL: Smart Contract Development
 - RBAC — Role-Based Access Control
-- dispute-service/internal/metrics/metrics.go
+- sync.Mutex
 - ReportUsecase
 - Module 2 — AI Pricing (Prova) — **v2**
 - Module 2 — AI Pricing: Tài liệu bảo vệ trước hội đồng
@@ -194,13 +194,13 @@
 - Phân tích Chi phí, Hiệu năng và Rủi ro Bảo mật của các Giải pháp Sandbox
 - Phân tích chuyên sâu các rủi ro pháp lý khi tích hợp USDT vào hệ thống ví nội bộ tại Việt Nam
 - Phân tích và Đề xuất Giải pháp Sandbox/Preview Sản phẩm Tối ưu Chi phí
-- Refund
+- Payout
 - Phân tích plan: Đăng Job (mockup frontend chưa chốt)
 - What You Must Do When Invoked
 - test_coldstart.py
 - fetch_bundle
 - 4. DESIGN ENGINEERING DIRECTIVES (Bias Correction)
-- normalize
+- src/config.py
 - main
 - Queries
 - NHÓM B — DANH MỤC & NỘI DUNG
@@ -208,8 +208,8 @@
 - newAuthFixture
 - pricing/config.py
 - commands.md
-- sync.Mutex
-- context.go
+- escrow-service/internal/metrics/metrics.go
+- .logout
 - StatelessWidget
 - Module 2 — AI Pricing (Prova) — **v3 UPGRADE: thoát khỏi "median theo category"**
 - §B. GATE E0.5 — **FEATURE UTILITY AUDIT** (phần trung tâm của v3.1)
@@ -228,7 +228,7 @@
 - 11. COMPONENT EXECUTION GUIDELINES
 - 18. EXTRA CREATIVITY & IMPLEMENTATION EDGE
 - SKILL: Infrastructure & DevOps
-- newEnv
+- later
 - 2. Quyết định
 - Prova (Next.js App Router Version)
 - graphify reference: extra exports and benchmark
@@ -236,7 +236,7 @@
 - graphify reference: extra exports and benchmark
 - NHÓM G — VẬN HÀNH & TUÂN THỦ
 - 11. Điểm khác biệt cốt lõi của Prova
-- mfa_test.go
+- Tx
 - github.com/rabbitmq/amqp091-go.Channel
 - user-service — Auth & Wallet (Module 01) + Profile & Portfolio (Module 02)
 - Module 02 — Profile & Portfolio
@@ -264,7 +264,7 @@
 - NHÓM F — TƯƠNG TÁC
 - conftest.py
 - 4. Prova giải quyết vấn đề như thế nào?
-- normalize.py
+- normalize
 - 6. Security requirements (non-negotiable)
 - 29. ANTI-AI-SLOP RULES
 - 5. IMAGE COUNT & PAGE SLICING
@@ -292,16 +292,16 @@
 - 20. EXAMPLE INTERPRETATIONS
 - gradlew
 - Prova Flutter — Job UI reference
-- marketFixture
+- inspect.go
 - graphify reference: add a URL and watch a folder
 - graphify reference: commit hook and native CLAUDE.md integration
 - graphify reference: incremental update and cluster-only
 - graphify reference: add a URL and watch a folder
 - graphify reference: commit hook and native CLAUDE.md integration
 - graphify reference: incremental update and cluster-only
-- e2e_p4.py
+- InternalAuth
 - 10. Điều gì khiến người dùng sẵn sàng sử dụng Prova?
-- Store
+- .anchors
 - 13. Kiến trúc tổng thể đề xuất
 - 10. Test plan (định nghĩa "xong")
 - auth_demo.sh
@@ -342,36 +342,36 @@
 - fail
 - context.Context
 - 3. KYC: lưu trữ
-- user-service/internal/email/html.go
+- Luồng B — Digital Asset Marketplace: mô hình quyền thương mại, sổ license, chặn bán trùng quyền
 - Evaluate
 - ownership_timeline.dart
-- load_jsonl
+- make_splits.py
 - Register
 - staff
 - NewPayoutUsecase
 - JWT
 - secondary_button.dart
 - test_matching_api.py
-- env
+- dispute
 - MyWalletView.tsx
 - 2026-09-28 — Compose profiles cho dev + BuildKit cache
 - Worker
 - FDASmart — Backend Spec: Module 05 — Escrow & Transactions
-- Case
+- NewSandbox
 - Module 03 — Asset Management: Handover
 - asset-service/internal/queue/publisher.go
 - 2. Việc từng phase
 - verifier_test.go
 - testing.T
-- e2e_p7.py
+- SettleUsecase
 - main
 - test_features.py
-- src/config.py
+- module3_code/tests/test_api.py
 - NewOfferUsecase
 - KYCSubmission
 - test_match_card.py
-- Asset
-- appendEvent
+- AssetRepository
+- EventHash
 - asset-service
 - callback/page.tsx
 - time.Time
@@ -380,10 +380,10 @@
 - e2e_job.py
 - e2e_dispute.py
 - ValidOrderCode
-- main
+- AnchorUsecase
 - NewGoogleProvider
 - ClientLayout.tsx
-- PortfolioUsecase
+- Store
 - ADR-004: Module 05 Escrow & Transactions — thanh toán hai luồng (QR + ví) trên một state machine escrow
 - .anchors
 - Load
@@ -391,14 +391,14 @@
 - .Timeline
 - .confirmed
 - SBERTFallbackIndex
-- Decrypt
+- io.Writer
 - 3. Playbooks
 - escrow-service/internal/queue/publisher.go
 - MinIO
-- InternalAuth
+- NewHeaderSigner
 - verify_proof.py
 - store_integration_test.go
-- BuildNotification
+- Luồng A — Job Marketplace: bảo mật, thoả thuận quyền, escrow theo milestone, hồ sơ quyền
 - Module 05 — Escrow & Transactions: Handover
 - newAnchorer
 - nftsync.go
@@ -408,7 +408,7 @@
 - 3. Rủi ro (đọc trước khi duyệt)
 - JobInput
 - Quyết định
-- .anchors
+- dispute-service/internal/handler/handler_test.go
 - MetricsEndpoint
 - e2e_p3.py
 - Result
@@ -423,7 +423,7 @@
 - Verifier
 - dispute_read_load.js
 - .Consume
-- Meili
+- market_usecase.go
 - asset_handler_test.go
 - github.com/ethereum/go-ethereum/common.Address
 - MerkleRootAndProofs
@@ -436,13 +436,13 @@
 - Đánh giá thực nghiệm hệ thống AI Matching — BM25 vs SBERT-ANN vs Hybrid
 - main
 - Module Job Posting — job-service: Handover
-- Chính sách nội dung & xử lý tranh chấp — v1-draft
+- 004-escrow-dual-rail.md
 - suspend_usecase.go
-- auth_handler.go
+- Spec: Luồng A — Job bảo mật, hợp đồng, escrow theo milestone, bàn giao, chứng nhận quyền
 - graphify reference: extra exports and benchmark
 - Fail
 - MetricsEndpoint
-- .DecideViolation
+- FreezeReason
 - job-service/internal/handler/response.go
 - LinkFlags
 - MerkleRootAndProofs
@@ -450,12 +450,12 @@
 - ADR-003: Module 03 Asset Management v2 — căn chỉnh spec với repo và các quyết định đã chốt
 - .Seal
 - GitHubProvider
-- ProfileDeps
+- .emailCode
 - Consumer
-- AuthUsecase
-- NewAttachmentUsecase
+- github.com/google/uuid.UUID
+- Chính sách nội dung & xử lý tranh chấp — v1-draft
 - ReviewsSection.tsx
-- similarity/router.py
+- main.py
 - Verifier
 - graphify reference: query, path, explain
 - seed_demo.py
@@ -464,26 +464,43 @@
 - graphify reference: add a URL and watch a folder
 - graphify reference: commit hook and native CLAUDE.md integration
 - graphify reference: incremental update and cluster-only
-- MinIO
+- main
 - graphify reference: GitHub clone and cross-repo merge
 - graphify reference: transcribe video and audio
 - .agents/skills/graphify/references/extraction-spec.md
 - Profile
-- main
-- NewSettleUsecase
-- validate
+- RequirePermission
+- Kiểm chứng pháp lý: thanh toán bằng "tiền ví" (ví điện tử và tiền mã hoá) tại Việt Nam
+- MinIO
 - PendingError
 - Load
-- AEAD
-- .EmailVerify
-- Viewer
+- module3_code/tests/test_no_leakage.py
+- hashCode
+- matchCard
 - .Register
 - dependencies
 - .oauthCallback
-- KYCDeps
-- roleFor
+- 8. Căn cứ pháp lý (Việt Nam)
+- 6. Kế hoạch đề xuất (theo lựa chọn D1-b)
 - scripts
 - test_get_service_initializes_exactly_once_under_concurrency
+- Part B — job-service
+- Part E — Nối UI sẵn có (gọi `frontend-design:frontend-design` trước mỗi task có mã U)
+- 5. P1 — Hợp đồng (job-service)
+- AI Matching — BM25 core + MT vi→en (SBERT chỉ là fallback)
+- detection/consumer.py
+- Load
+- main
+- 9. Tiền lệ sản phẩm và kỹ thuật
+- 9. An toàn file đính kèm và link (D9–D11)
+- 8. P4 — Bản ghi quyền và chứng nhận
+- 10. Mở rộng sang các loại tài sản số khác
+- 6. P2 — Escrow theo milestone (escrow-service) và bảng task (job-service)
+- parsePkg
+- Part D — AI Matching với freelancer thật
+- 4. P0 — Bảo mật job (job-service, gateway, web)
+- handler/proposals.go
+- MetricsEndpoint
 
 ## God Nodes (most connected - your core abstractions)
 1. `newAuthFixture()` - 124 edges
@@ -512,39 +529,39 @@
 ## Import Cycles
 - None detected.
 
-## Communities (494 total, 44 thin omitted)
+## Communities (512 total, 42 thin omitted)
 
-### Community 0 - "github.com/google/uuid.UUID"
+### Community 0 - "Asset"
 Cohesion: 0.03
-Nodes (34): github.com/google/uuid.UUID, net/netip.Addr, pgTOTPRepository, ProposalWithJob, DailyStats, UploadSession, DailyTraffic, Grant (+26 more)
+Nodes (29): net/netip.Addr, fakeRepo, OutboxEvent, Asset, Category, DailyStats, createIn(), OutboxEvent (+21 more)
 
 ### Community 1 - "app.py"
-Cohesion: 0.16
-Nodes (21): JSONResponse, Request, check(), check_zip(), check_zip_status(), envelope(), fail(), health() (+13 more)
+Cohesion: 0.15
+Nodes (21): FileResponse, JSONResponse, Request, Trang test thủ công (cùng origin → không cần CORS): upload code → detection…, test_ui(), check(), check_zip(), check_zip_status() (+13 more)
 
 ### Community 2 - "jobs.ts"
 Cohesion: 0.04
 Nodes (68): amountInput(), CATEGORY_OPTIONS, ClientPostJobView(), DELIVERABLE_CATALOG, DeliverableOption, EPOCH, FIELD_STEP, groupVND() (+60 more)
 
 ### Community 3 - "Handler"
-Cohesion: 0.08
-Nodes (50): mime/multipart.Writer, net/textproto.MIMEHeader, caseView, decisionView, reportView, staffView, langKey, mailBlock (+42 more)
+Cohesion: 0.05
+Nodes (66): mime/multipart.Writer, net/textproto.MIMEHeader, caseView, decisionView, reportView, staffView, langKey, mailBlock (+58 more)
 
 ### Community 4 - "react"
 Cohesion: 0.03
 Nodes (94): AdminWorkspaceView(), AdminWorkspaceViewProps, Dispute, DisputeView(), UploadedFile, ManagedUser, UserManagementView(), UserManagementViewProps (+86 more)
 
 ### Community 5 - "validInput"
-Cohesion: 0.09
-Nodes (90): JobView, TestEvidence_ValidationVisibilityAndLimits(), NewStore(), attSettings(), fileReq(), freelancerViewer(), env, fakeBlob (+82 more)
+Cohesion: 0.10
+Nodes (89): JobView, NewStore(), attSettings(), fileReq(), freelancerViewer(), env, fakeBlob, fakeScanner (+81 more)
 
-### Community 6 - "Order"
-Cohesion: 0.03
-Nodes (89): math/big.Int, orderJSON, pgx.Rows, NewPayment, titleRow, newGCM(), Open(), Seal() (+81 more)
+### Community 6 - "math/big.Int"
+Cohesion: 0.09
+Nodes (35): math/big.Int, NewPayment, newGCM(), Open(), Seal(), Currency, LedgerEntry, MatchStatus (+27 more)
 
 ### Community 7 - "fail"
-Cohesion: 0.14
-Nodes (27): jobPage, jobRequest, jobView, asViewer(), clientIP(), fail(), fiber.App, fiber.Ctx (+19 more)
+Cohesion: 0.13
+Nodes (26): jobPage, jobRequest, jobView, asViewer(), clientIP(), fail(), fiber.App, fiber.Ctx (+18 more)
 
 ### Community 8 - "Prova — BÁO CÁO TỔNG HỢP"
 Cohesion: 0.06
@@ -560,7 +577,7 @@ Nodes (28): 10. Code mẫu workspace sidebar + mobile quick nav, 11. Prompt dùn
 
 ### Community 11 - "newProfileFixture"
 Cohesion: 0.12
-Nodes (36): ProfileUsecase, newFakeCodeStore(), fakeOutboxRepo, fakeOutboxRepo, newFakeStorage(), newProfileFixture(), strp(), TestCheckUsername() (+28 more)
+Nodes (35): ProfileUsecase, newFakeCodeStore(), fakeOutboxRepo, fakeOutboxRepo, newFakeStorage(), newProfileFixture(), strp(), TestCheckUsername() (+27 more)
 
 ### Community 12 - "service.py"
 Cohesion: 0.06
@@ -588,11 +605,11 @@ Nodes (48): 10.1. Catalog events, 10.2. Chain submission và confirmation, 10.3.
 
 ### Community 18 - "OK"
 Cohesion: 0.20
-Nodes (11): createReviewRequest, kycReviewRequest, ProfileHandler, putSkillsRequest, updateProfileRequest, fiber.Ctx, identity(), mapProfileError() (+3 more)
+Nodes (12): createReviewRequest, kycReviewRequest, ProfileHandler, putSkillsRequest, updateProfileRequest, fiber.Ctx, IdentityFromContext(), fiber.Ctx (+4 more)
 
-### Community 19 - "transition"
-Cohesion: 0.12
-Nodes (23): requestAnalysis(), CaseUsecase, Viewer, loser(), parentFinal(), cleanBody(), CaseUsecase, escrowDisputed (+15 more)
+### Community 19 - "Case"
+Cohesion: 0.05
+Nodes (59): Actor, Case, CaseEvent, Decision, Kind, Message, Status, pgx.Tx (+51 more)
 
 ### Community 20 - "Lưu Trữ Kỹ Thuật & Đánh Giá Chi Phí — Tích Hợp QR Top-up"
 Cohesion: 0.04
@@ -603,16 +620,16 @@ Cohesion: 0.08
 Nodes (24): needs_splits, BaseEstimator, DataFrame, Series, TransformerMixin, Bước chuẩn hoá đầu vào cho ColumnTransformer, khoá theo schema của mode: - Cột…, `similar_assets_avg_price` không rò rỉ (§0.2). Giá trị = trung bình y (log1p…, SchemaPrepare (+16 more)
 
 ### Community 22 - "Repos"
-Cohesion: 0.14
-Nodes (18): OutboxRepository, pgTx, OAuthRepository, NewOAuthRepository(), Repos, Tx, NewRepos(), NewTx() (+10 more)
+Cohesion: 0.12
+Nodes (19): OutboxRepository, pgTx, KYCRepository, NewKYCRepository(), OAuthRepository, NewOAuthRepository(), PortfolioRepository, NewPortfolioRepository() (+11 more)
 
 ### Community 23 - "pipeline/ingest.py"
 Cohesion: 0.13
 Nodes (29): build(), load_file(), content_key(), eligible_submissions(), main(), Path, Random, Build the `coincidental` hard-negative group from IBM CodeNet (spec §11).… (+21 more)
 
 ### Community 24 - "Service"
-Cohesion: 0.10
-Nodes (26): crypto/rsa.PrivateKey, crypto/rsa.PublicKey, encoding/pem.Block, decodePEM(), jwt.RegisteredClaims, Service, keyID(), TestNewService_Base64WrappedPEM() (+18 more)
+Cohesion: 0.15
+Nodes (13): crypto/rsa.PrivateKey, crypto/rsa.PublicKey, encoding/pem.Block, decodePEM(), jwt.RegisteredClaims, Service, keyID(), parsePrivateKeyPEM() (+5 more)
 
 ### Community 25 - "app_colors.dart"
 Cohesion: 0.04
@@ -631,8 +648,8 @@ Cohesion: 0.05
 Nodes (41): AppRadius, avatar, badge, button, cardLG, cardMD, cardSM, chip (+33 more)
 
 ### Community 29 - "fiber.Ctx"
-Cohesion: 0.27
-Nodes (6): fiber.Ctx, AuthHandler, isWebClient(), mailCtx(), tooMany(), Accepted()
+Cohesion: 0.21
+Nodes (14): emailOnlyRequest, loginRequest, refreshRequest, registerRequest, resetPasswordRequest, verifyEmailRequest, fiber.Ctx, AuthHandler (+6 more)
 
 ### Community 30 - "CheckoutPanel.tsx"
 Cohesion: 0.09
@@ -650,9 +667,9 @@ Nodes (39): 1. Install Jenkins, 2. Connect the build agent, 3. Install required 
 Cohesion: 0.09
 Nodes (41): _count_phrases(), declared_completeness_proxy(), declared_scope_proxy(), declared_to_ordinal(), extract_features(), has_numbers(), map_declared_proxies(), n_bullet_points() (+33 more)
 
-### Community 34 - "chain"
-Cohesion: 0.23
-Nodes (13): newFakeTx(), canonicalEvent, chain(), TestVerifyChain_DeletedEvent_Detected(), TestVerifyChain_Intact_ReturnsMinusOne(), TestVerifyChain_TamperedEvent_DetectedAtThatEvent(), VerifyChain(), newOrder() (+5 more)
+### Community 34 - "transition"
+Cohesion: 0.14
+Nodes (23): orderJSON, Actor, OrderEvent, Status, fakeTx, newFakeTx(), EventHash(), canonicalEvent (+15 more)
 
 ### Community 35 - "Translator"
 Cohesion: 0.11
@@ -663,7 +680,7 @@ Cohesion: 0.10
 Nodes (33): AIDescriptionField(), generate(), CategoryCombobox(), MAX_TAGS, MockChip(), normalizeTag(), PriceRecommendationPanel(), apply() (+25 more)
 
 ### Community 37 - "QueryEngine"
-Cohesion: 0.12
+Cohesion: 0.14
 Nodes (10): Path, QueryEngine, Merged query token intervals around fingerprints shared with a candidate., Fingerprints below the common-code DF cutoff (business-logic signal)., Map strings to ids; unseen strings get fresh ids in the request-local overlay…, _big_filler(), engine(), Serving-path guarantees: huge uploads stay fast and partial reuse is caught. (+2 more)
 
 ### Community 38 - "FDASmart — Backend Spec: Module 06 — Dispute & Violation"
@@ -674,17 +691,17 @@ Nodes (45): 0. Nguồn & độ tin cậy, 10. Phân quyền & chống thiên v�
 Cohesion: 0.12
 Nodes (16): 0. Nguyên tắc bất biến, 1.1 Chính chủ upload lại đúng project X, 1.2 Người khác (B) upload project giống/gần giống X của A, 1.3 B copy X rồi chỉnh sửa một phần (near-duplicate), 1.4 Scale 1M–100M projects → mục 2–6., 1. Bốn tình huống nghiệp vụ, 2. Kiến trúc funnel nhiều tầng (multi-stage), 3. So sánh phương án kỹ thuật (+8 more)
 
-### Community 40 - "fakeReviewRepo"
-Cohesion: 0.06
-Nodes (15): pgPortfolioRepository, pgReviewRepository, PortfolioItem, Review, ReviewEligibility, isUniqueViolation(), pgx.Row, RatingSummary (+7 more)
+### Community 40 - "Querier"
+Cohesion: 0.05
+Nodes (23): pgOutboxRepository, pgPortfolioRepository, pgReviewRepository, PortfolioItem, Review, ReviewEligibility, NewProfileHandler(), ProfileRepository (+15 more)
 
 ### Community 41 - "FDASmart — SPEC LÕI 5 MẶT HÀNG"
 Cohesion: 0.08
 Nodes (24): 0. NGUYÊN TẮC THIẾT KẾ (đọc trước khi code), 1. MA TRẬN YÊU CẦU THEO MẶT HÀNG, ① Source Code / Component, 2. CHI TIẾT TỪNG MẶT HÀNG, ② Template Web / UI Kit, 3.1. Corpus-Frequency Weighting Service ⭐, 3.2. Verify Orchestrator (M10) — interface chuẩn, 3.3. Sandbox Runner dùng chung (Tầng 0) (+16 more)
 
-### Community 42 - "test_spans.py"
-Cohesion: 0.17
-Nodes (20): _coverage_index(), matched_spans(), _merge(), matched_spans — human-readable evidence for a suspect pair (spec §10). Two…, Merge span pairs whose intervals touch/overlap on BOTH sides., Token matching blocks (i, j, size) -> merged line spans on both sides., Shared winnowing fingerprints -> merged coarse line spans., Merged disjoint a-intervals + their starts, for O(log n) overlap checks. (+12 more)
+### Community 42 - "score.py"
+Cohesion: 0.12
+Nodes (30): fusion_weights(), Tuned-on-validation fusion weights from reports/eval_tier1.json, else INIT.…, fuse(), PairScore, Score fusion + tier logic (spec §2, §9). tier 3 = AST + token + winnow (grammar…, score_pair(), winnow_jaccard(), _coverage_index() (+22 more)
 
 ### Community 43 - "Prova — Backend Spec: Module 02 — Profile & Portfolio"
 Cohesion: 0.05
@@ -703,16 +720,16 @@ Cohesion: 0.06
 Nodes (35): 1.1. Bối cảnh thị trường, 1.2. Cấu trúc Cung – Cầu, 1.3. Phí của các sàn hiện tại (đối chuẩn định giá), 1. PHÂN TÍCH CUNG – CẦU, 2.1. Quy mô thiệt hại — cơ sở dữ liệu biện minh, 2.2. Phân loại 10 nhóm scam & khả năng xử lý của Prova, 2.3. Hạn chế của các giải pháp chống scam hiện có, 2. PAIN POINT CỐT LÕI: CHỐNG SCAM/LỪA ĐẢO (+27 more)
 
 ### Community 47 - "sealedListed"
-Cohesion: 0.13
-Nodes (31): pipeline, payment(), sealedListed(), TestApplyDetection_NewVersion_PassesOnlyWhenDeclared(), TestDownload_AccessRulesTokenUsesAndDecryption(), TestGrantFromPayment_BothRailsOnceEach(), TestModeration_ApproveRejectOnlyFromHold(), TestOwnership_ProjectionFromDB() (+23 more)
+Cohesion: 0.11
+Nodes (34): pipeline, payment(), sealedListed(), TestApplyDetection_NewVersion_PassesOnlyWhenDeclared(), TestDownload_AccessRulesTokenUsesAndDecryption(), TestGrantFromPayment_BothRailsOnceEach(), TestOwnership_ProjectionFromDB(), TestRevokeFromRefund_OnlyWhenPurchaseUndone_Once() (+26 more)
 
 ### Community 48 - "AuditLog"
-Cohesion: 0.08
-Nodes (25): sync.WaitGroup, RequirePermissionOptions, ResourceOwnerExtractor, pgAuditRepository, AuditLog, badRequest(), emitAudit(), forbidden() (+17 more)
+Cohesion: 0.10
+Nodes (16): sync.WaitGroup, pgAuditRepository, AuditLog, AuditRepository, NewAuditRepository(), nullIfEmpty(), AuditWriter, MaintainAuditPartitions() (+8 more)
 
 ### Community 49 - "inspect_test.go"
-Cohesion: 0.08
-Nodes (52): Reject, Verdict, ZipLimits, archive/zip.File, archive/zip.Reader, io/fs.FileMode, AllowedExt(), checkDocx() (+44 more)
+Cohesion: 0.14
+Nodes (35): io/fs.FileMode, Inspect(), cdOnlyZip(), docxWith(), miniDocx(), mkZip(), mkZipEncrypted(), mkZipForged() (+27 more)
 
 ### Community 50 - "CORE DIRECTIVE: IMAGE-FIRST WEBSITE DESIGN TO CODE"
 Cohesion: 0.06
@@ -730,9 +747,9 @@ Nodes (12): build, initials, MatchingFreelancerItem, matchPercent, name, onTap, 
 Cohesion: 0.14
 Nodes (3): escrow(), order_status(), Module 05 Phase 2 E2E — dual-rail checkout (ADR-004) against the p3e2e stack:…
 
-### Community 54 - "EvidenceUsecase"
-Cohesion: 0.12
-Nodes (18): CleanFilename(), StripFormat(), TestCleanFilename_BidiAndControls_Stripped(), TestStripFormat_FormatRunesOnly_Removed(), newGCM(), Open(), Seal(), evidenceParty() (+10 more)
+### Community 54 - "Store"
+Cohesion: 0.09
+Nodes (19): Analysis, Evidence, pgx.Row, Metrics, Store, Tx, NewStore(), scanAnalysis() (+11 more)
 
 ### Community 55 - "devDependencies"
 Cohesion: 0.14
@@ -743,8 +760,8 @@ Cohesion: 0.06
 Nodes (33): 10. ANIMATION GUIDELINES, 11. RESPONSIVE BREAKPOINTS, 12. ASSET NAMING CONVENTION, 13. DO / DON'T CHECKLIST, 14. THEME SETUP (main.dart), 1. BRAND IDENTITY, 2. COLOR SYSTEM, 3. TYPOGRAPHY (+25 more)
 
 ### Community 57 - "5. Chi tiết implement"
-Cohesion: 0.07
-Nodes (24): 1. Phát hiện quan trọng — ĐỌC TRƯỚC KHI CODE, 2. Bài toán là gì, 3. Tech stack, 4. Cấu trúc thư mục (`ai-service/`), 5.1 `app/services/language_router.py`, 5.2 `app/services/translator.py`, 5.3 `app/services/bm25_index.py`, 5.4 `app/services/sbert_fallback.py` (+16 more)
+Cohesion: 0.13
+Nodes (15): 1. Phát hiện quan trọng — ĐỌC TRƯỚC KHI CODE, 2. Bài toán là gì, 3. Tech stack, 4. Cấu trúc thư mục (`ai-service/`), 5.1 `app/services/language_router.py`, 5.2 `app/services/translator.py`, 5.3 `app/services/bm25_index.py`, 5.4 `app/services/sbert_fallback.py` (+7 more)
 
 ### Community 58 - "dispute-service/internal/usecase/violation_integration_test.go"
 Cohesion: 0.19
@@ -771,20 +788,20 @@ Cohesion: 0.06
 Nodes (66): build_feature_pipeline(), _log1p(), Pipeline, Feature engineering — 2 chế độ schema (§4) + LOO encoder không rò rỉ (§0.2). -…, Pipeline sklearn hoàn chỉnh: DataFrame schema chung → ma trận feature. Fit CHỈ…, Gọi từ train.py: precompute stats → models/mismatch_stats.json., save_bootstrap_stats(), make_linear_log() (+58 more)
 
 ### Community 64 - "Handler"
-Cohesion: 0.09
-Nodes (37): fiber.Map, chainJSON, Webhook, fail(), fiber.App, fiber.Ctx, fiber.Handler, Handler (+29 more)
+Cohesion: 0.11
+Nodes (33): fiber.Map, chainJSON, fail(), fiber.App, fiber.Ctx, fiber.Handler, Handler, Limiter (+25 more)
 
 ### Community 65 - "Prova — Backend Spec: Module 03 — Asset Management (v2)"
 Cohesion: 0.06
 Nodes (31): 0. TL;DR, 10. Test plan (Definition of "xong"), 11. Quyết định (đã chốt — ADR-003), 12. Phases & CHECKPOINT, 13. Definition of Done, 14. Frontend (apps/web) — đã triển khai (Phase F), 15. Ghi chú cho module sau, 1. Ai là source of truth? (+23 more)
 
 ### Community 66 - "newPipeline"
-Cohesion: 0.12
-Nodes (41): TestCreateDraft_ForeignParent_Forbidden(), pipeline, TestCheckIntegrity_CorruptArchive_ArchiveNotOK(), TestCheckIntegrity_HeuristicOnRescan_NotMalware(), TestCheckIntegrity_InfraOrKeyTrouble_NoFinding(), TestCheckIntegrity_IntactOriginal_AllChecksPass(), TestCheckIntegrity_MalwareOnRescan(), TestCheckIntegrity_OtherArchive_HashMismatch() (+33 more)
+Cohesion: 0.10
+Nodes (42): TestCreateDraft_ForeignParent_Forbidden(), pipeline, TestCheckIntegrity_CorruptArchive_ArchiveNotOK(), TestCheckIntegrity_HeuristicOnRescan_NotMalware(), TestCheckIntegrity_InfraOrKeyTrouble_NoFinding(), TestCheckIntegrity_IntactOriginal_AllChecksPass(), TestCheckIntegrity_MalwareOnRescan(), TestCheckIntegrity_OtherArchive_HashMismatch() (+34 more)
 
-### Community 67 - "mapAuthError"
-Cohesion: 0.25
-Nodes (9): mapAuthError(), parseBody(), sessionMeta(), fiber.Ctx, fiber.Ctx, AuthHandler, fiber.Ctx, AuthHandler (+1 more)
+### Community 67 - "AccountIDFromContext"
+Cohesion: 0.22
+Nodes (7): sessionMeta(), fiber.Ctx, fiber.Ctx, AuthHandler, fiber.Ctx, AuthHandler, AccountIDFromContext()
 
 ### Community 68 - "Prova — ÁNH XẠ MẶT HÀNG → BÀI TOÁN AI"
 Cohesion: 0.09
@@ -802,25 +819,25 @@ Nodes (147): AssetAnalyticsView(), AssetAnalyticsViewProps, day(), pct(), Totals
 Cohesion: 0.12
 Nodes (17): 0. Tóm tắt điều hành, 12. Bảng phân biệt AI và Non-AI, 14.1. Policy action theo evidence, 14. Interface khái niệm và policy, 16. Tổng hợp tài nguyên, 17. Screening các module khác trong báo cáo, 19. Giới hạn và giả định, 1.1. Bốn mức kết quả (+9 more)
 
-### Community 72 - "module3_code/src/__init__.py"
-Cohesion: 0.12
-Nodes (18): similarity_level(), FingerprintLSH, _minhash(), Path, Stage 1 retrieval: hybrid MinHash-LSH + inverted fingerprint index (spec §5).…, add(doc_id, fingerprints) / query(fingerprints) -> ranked candidates., -> [(doc_id, retrieval_score)] sorted desc, at most top_k. retrieval_score =…, evaluate_test() (+10 more)
+### Community 72 - "pipeline/evaluate.py"
+Cohesion: 0.13
+Nodes (17): similarity_level(), FingerprintLSH, _minhash(), Path, add(doc_id, fingerprints) / query(fingerprints) -> ranked candidates., -> [(doc_id, retrieval_score)] sorted desc, at most top_k. retrieval_score =…, evaluate_test(), _flag() (+9 more)
 
 ### Community 73 - "render_jobs.dart"
 Cohesion: 0.12
 Nodes (19): getAssetVariants, listAssets, main, _PreviewFontManifest, getAssetVariants, listAssets, main, _PreviewFontManifest (+11 more)
 
 ### Community 74 - "asset-service/internal/usecase/fakes_test.go"
-Cohesion: 0.13
-Nodes (15): bytes.Reader, DownloadTokens, Tracker, redis.Client, DownloadGrant, Traffic, NewDownloadTokens(), NewTracker() (+7 more)
+Cohesion: 0.12
+Nodes (16): bytes.Reader, DownloadTokens, Tracker, redis.Client, DownloadGrant, Traffic, NewDownloadTokens(), NewTracker() (+8 more)
 
 ### Community 75 - "High-Agency Frontend Skill"
 Cohesion: 0.06
 Nodes (30): 10. FINAL PRE-FLIGHT CHECK, 1. ACTIVE BASELINE CONFIGURATION, 2. DEFAULT ARCHITECTURE & CONVENTIONS, 3. DESIGN ENGINEERING DIRECTIVES (Bias Correction), 4. CREATIVE PROACTIVITY (Anti-Slop Implementation), 5. PERFORMANCE GUARDRAILS, 6. TECHNICAL REFERENCE (Dial Definitions), 7. AI TELLS (Forbidden Patterns) (+22 more)
 
 ### Community 76 - "job_usecase.go"
-Cohesion: 0.22
-Nodes (14): canRead(), decodeCursor(), foldSkills(), T, JobUsecase, JobView, Page, Viewer (+6 more)
+Cohesion: 0.15
+Nodes (21): canRead(), decodeCursor(), encodeCursor(), foldSkills(), T, JobUsecase, JobView, Page (+13 more)
 
 ### Community 77 - "Verification–Escrow Substitution: Trading Ex-Ante Asset Verification Against Ex-Post Fund Custody in Digital-Asset Marketplaces"
 Cohesion: 0.07
@@ -835,24 +852,24 @@ Cohesion: 0.12
 Nodes (16): 14. Các câu hỏi thầy có thể hỏi và cách trả lời, “AI báo sai thì sao?”, “Blockchain có thật sự cần không?”, “Client đăng một job như thế nào?”, “Dữ liệu ở đâu?”, “Dự án có dùng crypto để thanh toán ở Việt Nam không?”, “Escrow của dự án đã xong chưa?”, “Luồng job hiện đã chạy thật chưa?” (+8 more)
 
 ### Community 80 - "RouteLimit"
-Cohesion: 0.15
-Nodes (9): RouteLimit, fiber.Handler, fiber.Router, fiber.Handler, fiber.Router, fiber.Handler, fiber.Router, fiber.Handler (+1 more)
+Cohesion: 0.12
+Nodes (11): RouteLimit, fiber.Handler, fiber.Router, fiber.Handler, fiber.Router, fiber.Handler, fiber.Router, fiber.Handler (+3 more)
 
 ### Community 81 - "test_zip_check.py"
 Cohesion: 0.15
 Nodes (23): Scan an uploaded ZIP archive for supported source files — IN MEMORY. Design…, Fast per-entry checks that need no content read. None = candidate., -> (source files to check, skip-reason counts). Raises ValueError for archives…, scan_zip(), _skip_reason(), SourceFile, test_generated_code_skipped_in_zip(), make_zip() (+15 more)
 
 ### Community 82 - "main"
-Cohesion: 0.14
-Nodes (16): MeHandler, fiber.Handler, fiber.Router, NewMeHandler(), redis.Client, RateLimiter, New(), NewCodeStore() (+8 more)
+Cohesion: 0.11
+Nodes (20): MeHandler, New(), NewMeHandler(), redis.Client, RateLimiter, New(), NewCodeStore(), NewRateLimiter() (+12 more)
 
 ### Community 83 - "What You Must Do When Invoked"
 Cohesion: 0.07
 Nodes (26): For /graphify add and --watch, For /graphify query, For the commit hook and native CLAUDE.md integration, For --update and --cluster-only, /graphify, Honesty Rules, Interpreter guard for subcommands, Part A - Structural extraction for code files (+18 more)
 
 ### Community 84 - "makeZip"
-Cohesion: 0.18
-Nodes (22): Preview, InspectZip(), InspectZipReader(), isReadme(), readmeText(), makeZip(), TestInspectZip_BidiMemberName_Stripped(), TestInspectZip_DifferentContent_DifferentHash() (+14 more)
+Cohesion: 0.11
+Nodes (29): CleanFilename(), StripFormat(), TestCleanFilename_BidiAndControls_Stripped(), TestStripFormat_FormatRunesOnly_Removed(), Preview, InspectZip(), InspectZipReader(), isReadme() (+21 more)
 
 ### Community 85 - "PROVA — TỔNG HỢP RESEARCH & LỘ TRÌNH TIẾP THEO"
 Cohesion: 0.12
@@ -886,17 +903,17 @@ Nodes (10): doRaw(), fetchEmailOTP(), genCode(), main(), must(), post(), post2()
 Cohesion: 0.08
 Nodes (24): For /graphify add and --watch, For /graphify query, For the commit hook and native CLAUDE.md integration, For --update and --cluster-only, /graphify, Honesty Rules, Interpreter guard for subcommands, Part A - Structural extraction for code files (+16 more)
 
-### Community 93 - "pgAssetRepository"
-Cohesion: 0.10
-Nodes (14): OutboxEvent, createIn(), OutboxEvent, pgAssetRepository, Transition, i32(), insertEvents(), int32Ptr() (+6 more)
+### Community 93 - "Order"
+Cohesion: 0.09
+Nodes (28): pgx.Rows, titleRow, Order, Rail, OrderListItem, uniqueViolation(), enqueue(), paymentCompleted (+20 more)
 
 ### Community 94 - "newRBACFixture"
 Cohesion: 0.16
 Nodes (21): newFakeAccountRepo(), newFakeRBACRepo(), newRBACFixture(), TestAccountPermissions_DedupesAcrossRoles(), TestAccountRoles_ReturnsAssigned(), TestAssignRole_Success_AddsRoleToAccount(), TestAssignRole_UnknownAccount_ReturnsErrAccountNotFound(), TestAssignRole_UnknownRole_ReturnsErrRoleNotFound() (+13 more)
 
-### Community 95 - "registeredRoutes"
-Cohesion: 0.43
-Nodes (6): dump(), fiber.Ctx, loadSpecRoutes(), registeredRoutes(), stub(), TestOpenAPIContract_RoutesMatchSpec()
+### Community 95 - "NewAuthHandler"
+Cohesion: 0.36
+Nodes (7): NewAuthHandler(), dump(), fiber.Ctx, loadSpecRoutes(), registeredRoutes(), stub(), TestOpenAPIContract_RoutesMatchSpec()
 
 ### Community 96 - "SKILL: Flutter Mobile App — Freelance Digital Assets Platform"
 Cohesion: 0.09
@@ -906,9 +923,9 @@ Nodes (22): Architecture Pattern: Feature-first + Riverpod, Blockchain Integrati
 Cohesion: 0.09
 Nodes (22): Architecture Pattern: Feature-first + Riverpod, Blockchain Integration trên Mobile, Checklist trước khi commit, Coding Standards, Contract Service (Gọi Smart Contract), Data Models với Freezed (LUÔN dùng), Dockerfile (Build APK trong CI), Environment Config (+14 more)
 
-### Community 98 - "escrow-service/internal/usecase/integration_test.go"
-Cohesion: 0.19
-Nodes (26): OrderUsecase, refHex(), env, Viewer, TestCancel_OnlyBuyerWhileUnpaid(), TestChainConfirmed_NotOurChainOrTreasury_DroppedPermanently(), TestChainConfirmed_ValidTwice_FundsOnce(), TestChainConfirmed_WrongSenderOrValue_RefundedToSource() (+18 more)
+### Community 98 - "newEnv"
+Cohesion: 0.17
+Nodes (33): OrderUsecase, refHex(), env, Viewer, newEnv(), TestCancel_OnlyBuyerWhileUnpaid(), TestChainConfirmed_NotOurChainOrTreasury_DroppedPermanently(), TestChainConfirmed_ValidTwice_FundsOnce() (+25 more)
 
 ### Community 99 - "EffortModel"
 Cohesion: 0.13
@@ -947,8 +964,8 @@ Cohesion: 0.27
 Nodes (4): github.com/rabbitmq/amqp091-go.Delivery, Broker, route, NewBroker()
 
 ### Community 108 - "asset-service/internal/metrics/metrics.go"
-Cohesion: 0.13
-Nodes (18): fiber.Ctx, Metrics(), MetricsEndpoint(), collector, Counter, Histogram, series, series (+10 more)
+Cohesion: 0.16
+Nodes (15): collector, Counter, Histogram, series, series, V, Handler(), key() (+7 more)
 
 ### Community 109 - "Phần B — Technical Analysis"
 Cohesion: 0.15
@@ -966,17 +983,17 @@ Nodes (42): app.dart, build, ProvaApp, AppShadows, button, card, cardElevated, n
 Cohesion: 0.24
 Nodes (16): handle_asset_uploaded(), Process one asset.uploaded event into a detection.completed payload. Never…, FileResult, Best corpus match for one source file inside the uploaded bundle., ScanResult, clean_scan(), FakeEngine, fetch_ok() (+8 more)
 
-### Community 113 - "detection/consumer.py"
+### Community 113 - "engine.py"
 Cohesion: 0.14
-Nodes (10): RabbitMQ consumer: asset.uploaded → detect → detection.completed.…, Owner lookup for matched projects. Dataset corpus docs have no platform owner →…, _unknown_owner(), _bootstrap(), DetectionEngine, project_of(), _rank(), Bridge between ai-service and the Module 3 engine (module3_code/). Module 3 is… (+2 more)
+Nodes (14): _bootstrap(), DetectionEngine, get_engine(), _rank(), Bridge between ai-service and the Module 3 engine (module3_code/). Module 3 is…, Shared engine for the router and the consumer. Raises if the index is missing…, QueryEngine + zip scanning, packaged for the consumer and the router., check() (+6 more)
 
 ### Community 114 - "Phần B — Technical Analysis"
 Cohesion: 0.15
 Nodes (13): 10. Resource, 1. Problem, 2. Input, 3. Processing Pipeline, 4. AI/ML component, 5. Model / Algorithm, 6. Output, 7. Evidence (+5 more)
 
-### Community 115 - "AuthUsecase"
-Cohesion: 0.17
-Nodes (4): github.com/spruceid/siwe-go.Message, net/url.URL, AuthUsecase, linkResources()
+### Community 115 - "AccountWallet"
+Cohesion: 0.08
+Nodes (9): github.com/spruceid/siwe-go.Message, net/url.URL, pgWalletRepository, AccountWallet, pgx.Row, scanWallet(), AuthUsecase, linkResources() (+1 more)
 
 ### Community 116 - "Design Audit"
 Cohesion: 0.10
@@ -990,17 +1007,17 @@ Nodes (13): 10. Resource, 1. Problem, 2. Input, 3. Processing Pipeline, 4. AI/ML
 Cohesion: 0.09
 Nodes (23): create_profile_text(), BM25 retrieval index over freelancer profiles — the CORE of AI matching. Why…, Add a single profile. rank_bm25 has no incremental add, so we rebuild the whole…, Replace the profile with the same ``id`` (or append), rebuilding under the lock., Drop the profile with this id. Unknown id -> False (no-op)., Return the top-``top_k`` profiles for an English query, each annotated with…, Lowercase and split on non-alphanumeric runs. Empty tokens dropped., Concatenate profile fields into one retrieval document. Skills and title go… (+15 more)
 
-### Community 119 - "test_fp_reduction.py"
-Cohesion: 0.09
-Nodes (25): decision_threshold(), Tuned-on-validation threshold from reports/eval_tier1.json, else INIT., rename_identifiers(), _clean_filler(), engine(), _indexed_text(), java_doc(), parametrize (+17 more)
+### Community 119 - "test_accuracy_cases.py"
+Cohesion: 0.17
+Nodes (12): decision_threshold(), Tuned-on-validation threshold from reports/eval_tier1.json, else INIT., _clean_filler(), engine(), _indexed_text(), java_doc(), parametrize, End-to-end ACCURACY cases on the serving path (after the speed work). Each test… (+4 more)
 
 ### Community 120 - "MatchingReRanker"
 Cohesion: 0.15
 Nodes (15): _clamp01(), MatchingReRanker, Re-ranking layer: skill Jaccard + rating + completion on top of retrieval.…, Human-readable reason the client can display next to each match., Profiles come from heterogeneous sources; rating may be '' or a string., Score each retrieval candidate and return the top-``top_k`` by final_score.…, _to_float(), Unit tests for MatchingReRanker (muc 6 step 6) — final_score computed by hand. (+7 more)
 
 ### Community 121 - "HashPassword"
-Cohesion: 0.16
-Nodes (18): acquireHashSlot(), DummyVerify(), HashPassword(), TestCommonPasswordList_Loaded(), TestDummyVerify_DoesNotPanic(), TestHashPassword_RoundTrip(), TestHashPassword_SaltsDiffer(), TestValidatePassword_CommonPassword_Rejected() (+10 more)
+Cohesion: 0.17
+Nodes (17): acquireHashSlot(), DummyVerify(), HashPassword(), TestCommonPasswordList_Loaded(), TestDummyVerify_DoesNotPanic(), TestHashPassword_RoundTrip(), TestHashPassword_SaltsDiffer(), TestValidatePassword_CommonPassword_Rejected() (+9 more)
 
 ### Community 122 - "wallet_handler.go"
 Cohesion: 0.50
@@ -1014,9 +1031,9 @@ Nodes (18): 1. Define the Atmosphere, 2. Map the Color Palette, 3. Establish Typ
 Cohesion: 0.05
 Nodes (50): HomeBottomNav, main, open, pumpAndSettle, pumpWidget, pumpAndSettle, _pumpHome, pumpWidget (+42 more)
 
-### Community 126 - "Tx"
-Cohesion: 0.09
-Nodes (18): Analysis, Decision, Evidence, pgx.Row, pgx.Tx, Store, Tx, Tx (+10 more)
+### Community 126 - "oauth_auth_test.go"
+Cohesion: 0.13
+Nodes (16): pgOAuthRepository, OAuthIdentity, authFixture, newFakeOAuthProvider(), newFakeOAuthRepo(), TestOAuthCallback_BadCode_ExchangeFails(), TestOAuthCallback_BannedAccount_Rejected(), TestOAuthCallback_KnownSub_LogsIntoSameAccount() (+8 more)
 
 ### Community 128 - "compilerOptions"
 Cohesion: 0.11
@@ -1055,8 +1072,8 @@ Cohesion: 0.24
 Nodes (16): card_to_profile(), match(), matching_health(), post, _rating(), Matching API — routing flow per AI_MATCHING_MODULE.md muc 5.6. Query EN -> BM25…, profile.match_card -> index profile. Skills stay a list; order is irrelevant., register_freelancer() (+8 more)
 
 ### Community 137 - "main"
-Cohesion: 0.14
-Nodes (10): New(), redis.Client, RateLimiter, New(), NewRateLimiter(), minio.Client, Config, MinIO (+2 more)
+Cohesion: 0.16
+Nodes (13): New(), redis.Client, RateLimiter, New(), NewRateLimiter(), okProposal(), TestValidateProposal_EverythingWrong_AllFieldsReported(), TestValidateProposal_Limits_FieldMessages() (+5 more)
 
 ### Community 138 - "decide"
 Cohesion: 0.21
@@ -1091,8 +1108,8 @@ Cohesion: 0.32
 Nodes (8): github.com/Tuanzeebee/Freelance-Digital/packages/go-auth, github.com/Tuanzeebee/Freelance-Digital/packages/go-filescan, github.com/Tuanzeebee/Freelance-Digital/services/api-gateway, github.com/Tuanzeebee/Freelance-Digital/services/asset-service, github.com/Tuanzeebee/Freelance-Digital/services/dispute-service, github.com/Tuanzeebee/Freelance-Digital/services/escrow-service, github.com/Tuanzeebee/Freelance-Digital/services/job-service, github.com/Tuanzeebee/Freelance-Digital/services/user-service
 
 ### Community 146 - "newEnv"
-Cohesion: 0.16
-Nodes (19): disputedPayload(), fileReq(), fakeBlob, fakeScanner, newEnv(), TestAdvanceDue_SilentSeller_FlaggedNotDecided(), TestCase_RolesEnforced(), TestContest_GoesToAnalysis() (+11 more)
+Cohesion: 0.17
+Nodes (22): disputedPayload(), fileReq(), CaseUsecase, fakeBlob, fakeScanner, env, fakeBlob, newEnv() (+14 more)
 
 ### Community 149 - "SKILL: Go Service Development"
 Cohesion: 0.13
@@ -1131,8 +1148,8 @@ Cohesion: 0.14
 Nodes (13): Coding Standards, Custom Errors (LUÔN dùng thay revert string), Deploy Checklist, Events — LUÔN indexed cho searchable fields, Gas Optimization Tips, Khi nào dùng skill này?, Reentrancy Pattern, References (+5 more)
 
 ### Community 158 - "newChain"
-Cohesion: 0.43
-Nodes (15): crypto/ecdsa.PrivateKey, chainFixture, addr(), contentHash(), newChain(), TestIssueAndVerify_SellerSubmitsOwnTx_Registered(), TestIssueVerify_MalformedRequests_Invalid(), TestVerify_ExpiredAttestation_Reverts() (+7 more)
+Cohesion: 0.40
+Nodes (16): crypto/ecdsa.PrivateKey, AttestationIssued, chainFixture, addr(), contentHash(), newChain(), TestIssueAndVerify_SellerSubmitsOwnTx_Registered(), TestIssueVerify_MalformedRequests_Invalid() (+8 more)
 
 ### Community 159 - "SKILL: Smart Contract Development"
 Cohesion: 0.14
@@ -1142,16 +1159,16 @@ Nodes (13): Coding Standards, Custom Errors (LUÔN dùng thay revert string), De
 Cohesion: 0.14
 Nodes (13): Admin (`requireAuth` + `requireAdmin` — needs `ADMIN_VIEW_ALL`), API surface (user-service), Architecture, Audit logging, Authenticated (`requireAuth`), Bridging on-chain state, Local setup, Public (+5 more)
 
-### Community 161 - "dispute-service/internal/metrics/metrics.go"
+### Community 161 - "sync.Mutex"
 Cohesion: 0.12
-Nodes (22): GaugeVec, BeforeScrape(), collector, Counter, Gauge, Histogram, series, series (+14 more)
+Nodes (23): sync.Mutex, GaugeVec, BeforeScrape(), collector, Counter, Gauge, Histogram, series (+15 more)
 
 ### Community 162 - "ReportUsecase"
-Cohesion: 0.22
-Nodes (11): cleanOriginalURL(), CaseUsecase, ReportUsecase, NewReportUsecase(), cleanStatement(), aiViolationChecked, Limiter, Mailer (+3 more)
+Cohesion: 0.17
+Nodes (14): newGCM(), Open(), Seal(), cleanOriginalURL(), CaseUsecase, ReportUsecase, NewReportUsecase(), cleanStatement() (+6 more)
 
 ### Community 163 - "Module 2 — AI Pricing (Prova) — **v2**"
-Cohesion: 0.08
+Cohesion: 0.07
 Nodes (26): 0. TỰ PHÂN TÍCH LỖI (đọc trước — CẤM lặp lại), 10. DEFINITION OF DONE, 11. CẤM (anti-goals), 12. QUYẾT ĐỊNH CẦN TUẤN CHỐT (đừng để Claude Code tự quyết), 13. ORCHESTRATION PROMPT cho Claude Code (copy dán), 1. KARPATHY GUARDRAILS (áp dụng mọi phase), 2. BÀI TOÁN & OUTPUT, 3.1 Dữ liệu thật (label chính) (+18 more)
 
 ### Community 164 - "Module 2 — AI Pricing: Tài liệu bảo vệ trước hội đồng"
@@ -1167,20 +1184,20 @@ Cohesion: 0.14
 Nodes (14): 0. TL;DR — Cái gì được build, 12. 🔴 OPEN DECISIONS — cần Tuan sign-off trước Phase 1, 13. Definition of Done, 14. Prompt để chạy trong Claude Code, 15. Ghi chú cho module sau, 1. Kiến trúc & Ranh giới service, 3.1 Access token, 3.2 Refresh token (+6 more)
 
 ### Community 167 - "SKILL: AI Service Development"
-Cohesion: 0.15
-Nodes (12): 3 Module AI, API Endpoints (CHUẨN), Code Structure, Evaluation Metrics (PHẢI báo cáo), Khi nào dùng skill này?, Module 1: Matching (Semantic Similarity), Module 2: Similarity Detection, Module 3: Pricing (+4 more)
+Cohesion: 0.18
+Nodes (11): 3 Module AI — chi tiết ở README của từng module (nguồn sự thật), API Endpoints (mount trong `main.py`), Evaluation Metrics (PHẢI báo cáo), Khi nào dùng skill này?, Matching — `app/matching/` ([README](../../../services/ai-service/app/matching/README.md)), Nguyên tắc: baseline trước, đo rồi mới chọn, Performance, Pricing — `app/pricing/` ([README](../../../services/ai-service/app/pricing/README.md)) (+3 more)
 
 ### Community 168 - "source-command-commands"
 Cohesion: 0.15
 Nodes (12): /audit-contract [contract-name] — Security audit smart contract, Command Template, /compact — Compact context (dùng khi > 60%), /db-migrate [up|down|status] — Database migration, /deploy [staging|production] — Deploy checklist, /new-service [service-name] — Tạo Go service mới, /onboard — Hướng dẫn cho contributor mới, /perf-check — Performance analysis (+4 more)
 
 ### Community 169 - "Đăng Job (job-service + nối UI sẵn có) — Implementation Plan"
-Cohesion: 0.07
-Nodes (30): Global Constraints, Lệnh dùng chung, Part A — Bước 0: package quét file chung + vá ClamAV/RTLO, Part B — job-service, Part C — Proposal tối thiểu (D13), Part D — AI Matching với freelancer thật, Part E — Nối UI sẵn có (gọi `frontend-design:frontend-design` trước mỗi task có mã U), Review Focus (+22 more)
+Cohesion: 0.17
+Nodes (12): Global Constraints, Lệnh dùng chung, Part A — Bước 0: package quét file chung + vá ClamAV/RTLO, Part C — Proposal tối thiểu (D13), Review Focus, Task 0: ADR-008, Task 10: Proposals, Task 1: `packages/go-filescan`: clamd client và làm sạch tên file (+4 more)
 
 ### Community 170 - "SKILL: AI Service Development"
-Cohesion: 0.15
-Nodes (12): 3 Module AI, API Endpoints (CHUẨN), Code Structure, Evaluation Metrics (PHẢI báo cáo), Khi nào dùng skill này?, Module 1: Matching (Semantic Similarity), Module 2: Similarity Detection, Module 3: Pricing (+4 more)
+Cohesion: 0.18
+Nodes (11): 3 Module AI — chi tiết ở README của từng module (nguồn sự thật), API Endpoints (mount trong `main.py`), Evaluation Metrics (PHẢI báo cáo), Khi nào dùng skill này?, Matching — `app/matching/` ([README](../../../services/ai-service/app/matching/README.md)), Nguyên tắc: baseline trước, đo rồi mới chọn, Performance, Pricing — `app/pricing/` ([README](../../../services/ai-service/app/pricing/README.md)) (+3 more)
 
 ### Community 171 - "Giải pháp tích hợp nạp tiền qua mã QR (VietQR, MoMo, ZaloPay, VNPay)"
 Cohesion: 0.15
@@ -1210,13 +1227,13 @@ Nodes (12): 1.1. Hoạt động kinh doanh ngoại hối trái phép, 1.2. USDT 
 Cohesion: 0.15
 Nodes (12): 1. Giới thiệu, 2.1. Giải pháp phía Trình duyệt (Client-side), 2.2. Giải pháp Đám mây (Server-side) - Free Tier, 2.3. Giải pháp Tự Host (Self-hosted) - Mã nguồn mở, 2. Tổng quan các Giải pháp Sandbox, 3. So sánh các Phương án, 4.1. Chi phí, 4.2. Hiệu năng (+4 more)
 
-### Community 178 - "Refund"
+### Community 178 - "Payout"
 Cohesion: 0.06
-Nodes (25): RefundDestination, scanner, AnchorBatch, Holdback, Payout, PayoutAccount, Refund, Leaf (+17 more)
+Nodes (21): RefundDestination, scanner, AnchorBatch, Holdback, Payout, PayoutAccount, Leaf, ProofRow (+13 more)
 
 ### Community 179 - "Phân tích plan: Đăng Job (mockup frontend chưa chốt)"
-Cohesion: 0.07
-Nodes (28): 10.1 Hiện trạng: ba taxonomy không khớp, 10.2 Điểm mở rộng duy nhất cần thiết kế từ đầu, 10.3 Tín hiệu xấu đặc thù khi mở rộng, 10.4 Các khối AI và escrow, 10. Mở rộng sang các loại tài sản số khác, 1. Kết luận nhanh, 2. Hiện trạng mockup (đã đọc), 3. Mâu thuẫn giữa mockup và quyết định đã chốt (+20 more)
+Cohesion: 0.20
+Nodes (10): 1. Kết luận nhanh, 2. Hiện trạng mockup (đã đọc), 3. Mâu thuẫn giữa mockup và quyết định đã chốt, 4.1 AI Matching (có thật, gần khớp), 4.2 AI Pricing (có thật nhưng **không dùng được cho Job**), 4. Hai khối đã có backend và độ khớp với mockup, 5. Các quyết định cần chốt trước khi đóng băng mockup, 7. Rủi ro (+2 more)
 
 ### Community 180 - "What You Must Do When Invoked"
 Cohesion: 0.07
@@ -1234,13 +1251,13 @@ Nodes (6): fetch_bundle(), Download the uploaded bundle. asset-service v2 sends 
 Cohesion: 0.17
 Nodes (12): 4.10 Quotes & Testimonials, 4.11 Page Theme Lock (Light / Dark Mode Consistency), 4.1 Typography, 4.2 Color Calibration, 4.3 Layout Diversification, 4.4 Materiality, Shadows, Cards, 4.5 Interactive UI States, 4.6 Data & Form Patterns (+4 more)
 
-### Community 184 - "normalize"
-Cohesion: 0.11
-Nodes (37): Scan a zip bundle: per-file best match + rare-fp sets for the project-level…, structure_sequence(), Fingerprint, fingerprint_set(), _kgram_hash(), kgram_hashes(), k-gram + winnowing fingerprints over normalized tokens (spec §2, §9). Hash =…, Winnowing (Schleimer et al.) -> Fingerprints with line + token spans. (+29 more)
+### Community 184 - "src/config.py"
+Cohesion: 0.08
+Nodes (40): Scan a zip bundle: per-file best match + rare-fp sets for the project-level…, boilerplate_cutoff(), Central configuration for Module 3 (source code similarity). All tunable…, DF cutoff tuned on validation (reports/eval_tier1.json), default 10., ast_similarity(), Stage 2: AST structural similarity via tree-sitter (spec §2). Compares the…, -> structural ratio in [0,1], or None when the AST tier is unavailable., structure_sequence() (+32 more)
 
 ### Community 185 - "main"
-Cohesion: 0.12
-Nodes (18): ListCache, main(), getEnv(), getEnvInt(), getEnvInt64(), Config, Load(), loadKEK() (+10 more)
+Cohesion: 0.22
+Nodes (8): ListCache, New(), redis.Client, RateLimiter, New(), NewListCache(), NewRateLimiter(), main()
 
 ### Community 186 - "Queries"
 Cohesion: 0.05
@@ -1256,7 +1273,7 @@ Nodes (10): 13. Vì sao đây là đề tài nghiên cứu chứ không chỉ l�
 
 ### Community 189 - "newAuthFixture"
 Cohesion: 0.03
-Nodes (114): AuthUsecase, OAuthIdentity, HashRefreshToken(), fakeOutboxRepo, TestEmitEvent_NilAndFailingOutbox_NeverPanics(), TestEnqueueAudit_NilSinkAndDetail(), TestIsTokenDenied_StoreDown_FailsOpen(), TestLogout_DenylistDown_SurfacesError() (+106 more)
+Nodes (109): AuthUsecase, github.com/pquerna/otp/totp.ValidateOpts, HashRefreshToken(), fakeOutboxRepo, TestEmitEvent_NilAndFailingOutbox_NeverPanics(), TestEnqueueAudit_NilSinkAndDetail(), TestIsTokenDenied_StoreDown_FailsOpen(), TestLogout_DenylistDown_SurfacesError() (+101 more)
 
 ### Community 190 - "pricing/config.py"
 Cohesion: 0.13
@@ -1266,12 +1283,12 @@ Nodes (16): Cấu hình Module 2 — AI Pricing. Mọi hằng số phương phá
 Cohesion: 0.18
 Nodes (10): /audit-contract [contract-name] — Security audit smart contract, /compact — Compact context (dùng khi > 60%), /db-migrate [up|down|status] — Database migration, /deploy [staging|production] — Deploy checklist, /new-service [service-name] — Tạo Go service mới, /onboard — Hướng dẫn cho contributor mới, /perf-check — Performance analysis, /review — Code Review toàn diện (+2 more)
 
-### Community 192 - "sync.Mutex"
-Cohesion: 0.11
-Nodes (24): io.Writer, net/http.Handler, sync.Mutex, BeforeScrape(), collector, Counter, Gauge, Histogram (+16 more)
+### Community 192 - "escrow-service/internal/metrics/metrics.go"
+Cohesion: 0.12
+Nodes (20): net/http.Handler, BeforeScrape(), collector, Counter, Gauge, Histogram, series, series (+12 more)
 
-### Community 193 - "context.go"
-Cohesion: 0.48
+### Community 193 - ".logout"
+Cohesion: 0.36
 Nodes (6): fiber.Ctx, JTIFromContext(), PermissionsFromContext(), RolesFromContext(), TokenExpiryFromContext(), UsernameFromContext()
 
 ### Community 194 - "StatelessWidget"
@@ -1279,20 +1296,20 @@ Cohesion: 0.04
 Nodes (64): build, _Feature, FeatureShortcuts, _FeatureTile, icon, _items, label, build (+56 more)
 
 ### Community 195 - "Module 2 — AI Pricing (Prova) — **v3 UPGRADE: thoát khỏi "median theo category"**"
-Cohesion: 0.09
-Nodes (20): 0. CHẨN ĐOÁN — VÌ SAO XGBOOST THUA MEDIAN-CATEGORY (đọc trước khi code), 1. NGUỒN TÍN HIỆU ĐÃ XÁC MINH TRONG DATA THẬT (không cần user nhập), 2. GATE E0 — SIGNAL AUDIT (bắt buộc TRƯỚC khi viết feature mới), 3. BA NÂNG CẤP (đã suy luận & chọn — làm theo thứ tự ưu tiên), 4. BENCHMARK v3 & LUẬT QUYẾT ĐỊNH MỚI, 5. FILES MỚI / SỬA, 6. CẤM (bổ sung v3), 6B. CHỐNG BỊA FEATURE (adversarial seller) — bắt buộc cho service (+12 more)
+Cohesion: 0.12
+Nodes (15): 0. CHẨN ĐOÁN — VÌ SAO XGBOOST THUA MEDIAN-CATEGORY (đọc trước khi code), 1. NGUỒN TÍN HIỆU ĐÃ XÁC MINH TRONG DATA THẬT (không cần user nhập), 2. GATE E0 — SIGNAL AUDIT (bắt buộc TRƯỚC khi viết feature mới), 3. BA NÂNG CẤP (đã suy luận & chọn — làm theo thứ tự ưu tiên), 4. BENCHMARK v3 & LUẬT QUYẾT ĐỊNH MỚI, 5. FILES MỚI / SỬA, 6. CẤM (bổ sung v3), 6B. CHỐNG BỊA FEATURE (adversarial seller) — bắt buộc cho service (+7 more)
 
 ### Community 196 - "§B. GATE E0.5 — **FEATURE UTILITY AUDIT** (phần trung tâm của v3.1)"
 Cohesion: 0.11
 Nodes (18): A1. Metric quyết định (ghi đè v3 §4 — chấm dứt mâu thuẫn với v3 §2.7), A2. Nguồn benchmark chính = **Fiverr gigs** (ghi đè v3 §2.5), A3. Phạm vi E1 = làm hết v3 (U1, U2a, U2b, U2c, U3, §6B, conformal) — nhưng **chia 3 sub-gate**, §A. GHI ĐÈ v3 — 3 QUYẾT ĐỊNH ĐÃ CHỐT (bắt buộc tuân thủ), B0. NGUYÊN LÝ CỐT LÕI (đọc kỹ, đây là bài học từ `similar_assets_avg_price`), B1. Bảng chấm điểm — mỗi feature ứng viên một dòng, B2. LEAK SCREEN (chạy TRƯỚC khi tin bất kỳ điểm nào), B3. VERDICT — luật chốt trước khi nhìn số (+10 more)
 
 ### Community 197 - "job-service/internal/handler/handler_test.go"
-Cohesion: 0.19
-Nodes (28): Handler, New(), do(), doRaw(), errBlock(), errCode(), failApp(), fill() (+20 more)
+Cohesion: 0.17
+Nodes (30): Handler, New(), do(), doRaw(), errBlock(), errCode(), failApp(), fill() (+22 more)
 
 ### Community 198 - "AuthUsecase"
-Cohesion: 0.14
-Nodes (13): Provider, GenerateRefreshToken(), TestGenerateRefreshToken_HashMatchesAndUnique(), denylistKey(), AuthOutput, AuthUsecase, SessionMeta, hashCode() (+5 more)
+Cohesion: 0.12
+Nodes (17): AEAD, crypto/cipher.AEAD, Sender, Provider, GenerateRefreshToken(), denylistKey(), CodeStore, AuthOutput (+9 more)
 
 ### Community 199 - "3. Playbooks"
 Cohesion: 0.12
@@ -1346,9 +1363,9 @@ Nodes (9): 18. EXTRA CREATIVITY & IMPLEMENTATION EDGE, Composition variety check
 Cohesion: 0.22
 Nodes (8): CI/CD Pipeline Flow, Docker Rules, Khi nào dùng skill này?, Kubernetes Manifest Template, Monitoring Setup, Resource Limits (Hetzner CX21 — 2CPU/4GB), Secret Management, SKILL: Infrastructure & DevOps
 
-### Community 212 - "newEnv"
-Cohesion: 0.19
-Nodes (20): newEnv(), TestMine_StatusFilter(), TestOpsStats_ReflectsQueues(), TestResearchDataset_VariablesWithoutIdentifiers(), TestSummary_BuyerAndSellerPositionsPerCurrency(), TestTimeline_ParticipantsSeeEventsAndMoney(), disputeMsg(), env (+12 more)
+### Community 212 - "later"
+Cohesion: 0.16
+Nodes (21): disputeMsg(), env, later(), TestApplyDisputeResolved_SettlesOnce(), TestApplyDisputeWithdrawn_ReopensWindow_NotExtended(), TestAutoComplete_ConcurrentWorkers_OneCompletion(), TestAutoComplete_WindowEnded_CompletesOnce(), TestConfirm_FundedOrder_CompletesWithLedgerAndEvent() (+13 more)
 
 ### Community 213 - "2. Quyết định"
 Cohesion: 0.25
@@ -1378,9 +1395,9 @@ Nodes (9): F57. Bảng quản trị, F58. Nhật ký kiểm toán, F59. Cờ tí
 Cohesion: 0.25
 Nodes (8): 11.1. Trust gap là bài toán trung tâm, 11.2. Một nhu cầu, hai cách giải quyết, 11.3. Không chỉ phát hiện “giống”, mà cố hiểu “giống vì sao”, 11.4. Kết hợp bằng chứng mềm và bằng chứng cứng, 11.5. Verification giúp escrow có căn cứ giải ngân, 11.6. Blockchain là lớp bằng chứng, không phải gánh nặng UX, 11.7. Tập trung một ngách trước, 11. Điểm khác biệt cốt lõi của Prova
 
-### Community 220 - "mfa_test.go"
-Cohesion: 0.18
-Nodes (17): authFixture, newFakeTOTPRepo(), TestMFAVerify_CorrectTOTP_ReturnsTokenPair(), TestMFAVerify_FiveWrongCodes_LocksAccount(), TestMFAVerify_GarbageOrExpiredToken_Rejected(), TestMFAVerify_RecoveryCode_SingleUse(), TestMFAVerify_TokenConsumedAfterSuccess(), TestMFAVerify_TOTPReplay_Rejected() (+9 more)
+### Community 220 - "Tx"
+Cohesion: 0.13
+Nodes (10): IncomingPayment, pgx.Tx, Tx, decideMatch(), FundingUsecase, NewFundingUsecase(), TestDecideMatch_AllCases_FollowPolicy(), TestRefundReason_EveryRejectedMatch_HasReason() (+2 more)
 
 ### Community 221 - "github.com/rabbitmq/amqp091-go.Channel"
 Cohesion: 0.14
@@ -1427,8 +1444,8 @@ Cohesion: 0.25
 Nodes (8): 2.1 `accounts`, 2.2 `account_wallets` (auth-3, auth-8), 2.3 `refresh_tokens` (auth-5, auth-6), 2.4 `oauth_identities` (auth-4), 2.5 `totp_secrets` (auth-9), 2.6 `audit_log` (append-only), 2.7 Không lưu ở Postgres — chỉ Redis, 2. Data model (PostgreSQL, schema `auth`)
 
 ### Community 232 - "Hub"
-Cohesion: 0.21
-Nodes (8): NewHub(), TestBroadcast_EvictsDeadConnections(), TestBroadcast_NoConnections_IsSilent(), TestBroadcast_OnlyReachesTheUsersConnections(), TestUnregister_DropsConnection(), Conn, fakeConn, Hub
+Cohesion: 0.11
+Nodes (17): Broadcaster, Notification, sync.RWMutex, BuildNotification(), Run(), TestBuildNotification_DetectionEvent(), TestBuildNotification_RegistryEventCarriesTxAndError(), TestBuildNotification_RejectsMissingOwnerAndBadJSON() (+9 more)
 
 ### Community 233 - "auth_load.js"
 Cohesion: 0.32
@@ -1490,9 +1507,9 @@ Nodes (5): _parse_skills(), Shared test fixtures for the matching module. Tests 
 Cohesion: 0.29
 Nodes (7): 4.1. Nguyên tắc cốt lõi, 4.2. Từ nỗi đau đến đúng cơ chế giải quyết, 4.3. So sánh giao dịch khi không có và có Prova, 4.4. Luồng A — Client đăng job/project để thuê freelancer, 4.5. Luồng B — Creator đăng bán tài sản số làm sẵn, 4.6. Ví dụ minh họa cho tài sản số, 4. Prova giải quyết vấn đề như thế nào?
 
-### Community 248 - "normalize.py"
-Cohesion: 0.12
-Nodes (26): ast_similarity(), Stage 2: AST structural similarity via tree-sitter (spec §2). Compares the…, -> structural ratio in [0,1], or None when the AST tier is unavailable., fuse(), PairScore, Score fusion + tier logic (spec §2, §9). tier 3 = AST + token + winnow (grammar…, score_pair(), winnow_jaccard() (+18 more)
+### Community 248 - "normalize"
+Cohesion: 0.09
+Nodes (36): normalize(), _normalize_leaf(), Normalize source code into a language-agnostic token stream (spec §2). Rules:…, -> (tokens, frontend_tier); tier is 'treesitter' or 'regex' (fallback)., Map a tree-sitter leaf to a normalized token (None = drop)., _tokens_regex(), _tokens_treesitter(), get_parser() (+28 more)
 
 ### Community 249 - "6. Security requirements (non-negotiable)"
 Cohesion: 0.29
@@ -1547,8 +1564,8 @@ Cohesion: 0.60
 Nodes (3): androidx.annotation.Keep, GeneratedPluginRegistrant, io.flutter.embedding.engine.FlutterEngine
 
 ### Community 262 - "github.com/jackc/pgx/v5/pgxpool.Pool"
-Cohesion: 0.22
-Nodes (20): github.com/jackc/pgx/v5/pgxpool.Pool, Queries, NewAssetRepository(), OutboxRepository, NewOutboxRepository(), newAsset(), pendingOutbox(), TestFreezeQueries_PauseBlockRelist() (+12 more)
+Cohesion: 0.26
+Nodes (19): github.com/jackc/pgx/v5/pgxpool.Pool, Queries, NewAssetRepository(), OutboxRepository, NewOutboxRepository(), newAsset(), pendingOutbox(), TestFreezeQueries_PauseBlockRelist() (+11 more)
 
 ### Community 263 - ".eslintrc.json"
 Cohesion: 0.40
@@ -1602,9 +1619,9 @@ Nodes (3): gradlew script, die(), warn()
 Cohesion: 0.22
 Nodes (7): Android, Install a test build on an ARM64 phone, Setup, Mở màn hình, Phân tích ảnh, Prova Flutter — Job UI reference, Render và kiểm tra
 
-### Community 276 - "marketFixture"
-Cohesion: 0.14
-Nodes (29): newFakeAssetRepo(), freezeEvent(), MarketUsecase, listedAsset(), TestViolationEnforced_RemovesAssetOnce(), TestViolationFreeze_BadEvents_Permanent(), TestViolationFreeze_PausesBlocksAndRelists(), TestViolationFreeze_SellerPausedStaysPaused() (+21 more)
+### Community 276 - "inspect.go"
+Cohesion: 0.20
+Nodes (15): Reject, Verdict, ZipLimits, archive/zip.File, archive/zip.Reader, checkDocx(), checkZip(), countRecords() (+7 more)
 
 ### Community 277 - "graphify reference: add a URL and watch a folder"
 Cohesion: 0.50
@@ -1630,17 +1647,17 @@ Nodes (3): For git commit hook, For native CLAUDE.md integration, graphify refer
 Cohesion: 0.50
 Nodes (3): For --cluster-only, For --update (incremental re-extraction), graphify reference: incremental update and cluster-only
 
-### Community 283 - "e2e_p4.py"
-Cohesion: 0.31
-Nodes (9): cast(), hdr(), params(), passed_asset(), Phase 4 E2E: non-custodial registration on Anvil (chain 43113) through the real…, What the seller's wallet does with register-params (MetaMask/wagmi)., send_register(), status_of() (+1 more)
+### Community 283 - "InternalAuth"
+Cohesion: 0.25
+Nodes (11): HeaderSigner, InternalAuth(), do(), errCode(), fiber.App, newApp(), signed(), TestOrders_WithoutSignedIdentity_Unauthorized() (+3 more)
 
 ### Community 284 - "10. Điều gì khiến người dùng sẵn sàng sử dụng Prova?"
 Cohesion: 0.33
 Nodes (6): 10.1. Vì sao Client sẵn sàng đăng job?, 10.2. Vì sao freelancer sẵn sàng nhận việc?, 10.3. Vì sao buyer và seller tài sản số sẵn sàng dùng?, 10.4. Lý do họ tiếp tục sử dụng, 10.5. Điều kiện để lời hứa này có ý nghĩa, 10. Điều gì khiến người dùng sẵn sàng sử dụng Prova?
 
-### Community 285 - "Store"
-Cohesion: 0.09
-Nodes (19): Offer, Store, Tx, NewStore(), numText(), textNum(), EventAnchor, ProofNode (+11 more)
+### Community 285 - ".anchors"
+Cohesion: 0.14
+Nodes (23): checkProof(), confirmPayload(), AnchorUsecase, Proof, env, TestAnchor_Confirmed_RecordedOnce(), TestAnchor_ConfirmedWithOtherRoot_Ignored(), TestAnchor_EventEditedInDB_ProofFails() (+15 more)
 
 ### Community 286 - "13. Kiến trúc tổng thể đề xuất"
 Cohesion: 0.33
@@ -1657,6 +1674,10 @@ Nodes (3): fail(), say(), auth_demo.sh script
 ### Community 296 - "ADR: Unify frontend font on Plus Jakarta Sans + fix hydration mismatch"
 Cohesion: 0.40
 Nodes (4): ADR: Unify frontend font on Plus Jakarta Sans + fix hydration mismatch, Consequences, Context, Decision
+
+### Community 297 - "PROVA_TONG_QUAN_DE_BAO_VE.md"
+Cohesion: 0.11
+Nodes (9): Chạy end-to-end, Cấu trúc, ⚠️ GIỚI HẠN & GIẢ ĐỊNH (đọc trước khi dùng số), Kết quả v3 (benchmark chính = fiverr_offers, metric quyết định = MedAE + within-subcategory lift ≥10%), Module 2 — AI Pricing, Hiệu năng serving (đo thật, sau tối ưu 2026-07-06), Module 3 — Text Flow: DATA → PIPELINE → API (chuẩn học thuật AI/ML), ai-service (+1 more)
 
 ### Community 313 - "app_router.dart"
 Cohesion: 0.12
@@ -1688,23 +1709,23 @@ Nodes (4): 6.1. AI Matching — ghép job với freelancer phù hợp, 6.2. AI P
 
 ### Community 344 - "Attachment"
 Cohesion: 0.14
-Nodes (13): Attachment, pgx.Row, Store, Tx, oneAttachment(), pgx.Row, scanAttachment(), AttachmentUsecase (+5 more)
+Nodes (21): AllowedExt(), TestAllowedExt_Allowlist_Matches(), newGCM(), Open(), Seal(), Attachment, pgx.Row, oneAttachment() (+13 more)
 
 ### Community 345 - "fail"
-Cohesion: 0.08
-Nodes (37): HeaderSigner, Identity, createRequest, uploadCompleteRequest, fiber.Ctx, IdentityFromContext(), canSell(), fail() (+29 more)
+Cohesion: 0.05
+Nodes (66): Identity, createRequest, uploadCompleteRequest, Usecases, Limiter, canSell(), fail(), fiber.App (+58 more)
 
 ### Community 346 - "context.Context"
 Cohesion: 0.03
-Nodes (32): AccountRole, Function, Module, context.Context, pgAccountRepository, pgOAuthRepository, pgOutboxRepository, pgRBACRepository (+24 more)
+Nodes (31): AccountRole, Function, Module, context.Context, pgAccountRepository, pgRBACRepository, requestAnchor(), ChainSubmission (+23 more)
 
 ### Community 347 - "3. KYC: lưu trữ"
 Cohesion: 0.14
 Nodes (14): 1. Kết luận nhanh, 2.1 Hiện trạng (có bằng chứng), 2.2 Ba dòng tiền thuế cần phân biệt, 2.3 Đề xuất thiết kế (khi quyết định làm), 2.4 Cần xác minh pháp lý (không có trong repo), 2. Thuế và hóa đơn, 3.1 Sơ đồ, 3.2 Chi tiết đã xác minh trong code (+6 more)
 
-### Community 348 - "user-service/internal/email/html.go"
-Cohesion: 0.13
-Nodes (18): langKey, mailBlock, mailView, Lang(), LangFromHeader(), parseBlocks(), renderHTML(), T() (+10 more)
+### Community 348 - "Luồng B — Digital Asset Marketplace: mô hình quyền thương mại, sổ license, chặn bán trùng quyền"
+Cohesion: 0.14
+Nodes (14): 0. Bài toán, 10. Đối chiếu bảng ưu tiên của owner, 11. Phase đề xuất cho Luồng B, 12. Câu hỏi còn mở, 1. Kết luận, 2. Hiện trạng M03 / M05 / M06, 3. Mô hình quyền, 4. Ví dụ EnglishFlow chạy theo luật và hệ thống (+6 more)
 
 ### Community 349 - "Evaluate"
 Cohesion: 0.36
@@ -1714,13 +1735,13 @@ Nodes (7): Facts, Match, AssetRemoved(), Evaluate(), TestAssetRemoved_FavorsBuye
 Cohesion: 0.06
 Nodes (29): build, _hexagonPath, NftHexagon, paint, shouldRepaint, size, strokeOnly, actor (+21 more)
 
-### Community 351 - "load_jsonl"
-Cohesion: 0.13
-Nodes (14): load_jsonl(), assign_splits(), build_units(), load_all(), main(), Random, Pair-level train/val/test split with no file leakage (spec Phase A.5, §6, §9).…, file id -> unit root. Units glue same-problem files and labeled pairs. (+6 more)
+### Community 351 - "make_splits.py"
+Cohesion: 0.23
+Nodes (9): assign_splits(), build_units(), load_all(), main(), Random, Pair-level train/val/test split with no file leakage (spec Phase A.5, §6, §9).…, file id -> unit root. Units glue same-problem files and labeled pairs., Greedy balanced assignment of units to splits by pair volume. (+1 more)
 
 ### Community 352 - "Register"
 Cohesion: 0.19
-Nodes (18): net/http/httptest.Server, Config, envOr(), forward(), fiber.App, fiber.Handler, Register(), fiber.Ctx (+10 more)
+Nodes (19): net/http/httptest.Server, Config, aiLimit(), envOr(), forward(), fiber.App, fiber.Handler, Register() (+11 more)
 
 ### Community 353 - "staff"
 Cohesion: 0.18
@@ -1742,9 +1763,9 @@ Nodes (22): borderColor, build, fontSize, fullWidth, height, label, labelColor, 
 Cohesion: 0.13
 Nodes (15): apply_match_card(), Idempotent upsert/remove of one freelancer card, persisted after every write.…, _card(), card_client(), parametrize, Integration tests for the matching API (muc 6 step 8) — all 3 routing branches.…, Empty index + tmp persistence path: needs no merged_clean.csv, never touches…, _target_profile() (+7 more)
 
-### Community 358 - "env"
-Cohesion: 0.20
-Nodes (13): env, TestApplyAIAnalysis_HighConfidence_NeverDecides(), TestApplyIntegrity_LateOrRedelivered_OnlyRecorded(), TestApplyIntegrity_NothingWrong_ToReviewAtOnce(), TestApplyIntegrity_RuleFires_DecidesForBuyer(), TestMetrics_AIAgreement_TwentyCases(), TestToAnalysis_RequestsMachineChecks(), CaseUsecase (+5 more)
+### Community 358 - "dispute"
+Cohesion: 0.28
+Nodes (9): env, TestApplyAIAnalysis_HighConfidence_NeverDecides(), TestApplyIntegrity_LateOrRedelivered_OnlyRecorded(), TestApplyIntegrity_NothingWrong_ToReviewAtOnce(), TestApplyIntegrity_RuleFires_DecidesForBuyer(), TestMetrics_AIAgreement_TwentyCases(), TestToAnalysis_RequestsMachineChecks(), Viewer (+1 more)
 
 ### Community 359 - "MyWalletView.tsx"
 Cohesion: 0.11
@@ -1762,9 +1783,9 @@ Nodes (5): Worker, Publisher, NewWorker(), OutboxRepository, NewOutboxRepository
 Cohesion: 0.04
 Nodes (49): 0. Nguồn & độ tin cậy của spec này, 10. Events, 11. Test plan, 12. Phases & CHECKPOINT, 13. 🔴 OPEN DECISIONS, 14. Definition of Done, 15. ⚠️ Ảnh hưởng ngược lên M01–M03 (cần sửa trước khi code M03), 16. Prompt để chạy trong Claude Code (+41 more)
 
-### Community 363 - "Case"
-Cohesion: 0.19
-Nodes (8): Actor, Case, scanCase(), Viewer, actorOf(), cleanRationale(), CaseUsecase, Viewer
+### Community 363 - "NewSandbox"
+Cohesion: 0.22
+Nodes (9): Webhook, QR, Sandbox, mustHex(), NewSandbox(), TestSandboxParse_SignedButInvalid_BadPayload(), TestSandboxParse_TamperedOrUnsigned_Rejected(), TestSandboxParse_ValidSignature_ReturnsIncoming() (+1 more)
 
 ### Community 364 - "Module 03 — Asset Management: Handover"
 Cohesion: 0.15
@@ -1779,48 +1800,48 @@ Cohesion: 0.30
 Nodes (15): github.com/ethereum/go-ethereum/ethclient/simulated.Client, fixture, Verifier, newFixture(), TestVerify_ConfirmationsArriveWhileWaiting_Confirmed(), TestVerify_MalformedMessage_Invalid(), TestVerify_NotEnoughConfirmations_NotConfirmed(), TestVerify_RevertedTx_Rejected() (+7 more)
 
 ### Community 369 - "testing.T"
-Cohesion: 0.05
-Nodes (73): bytes.Buffer, go/ast.Node, testing.T, fakeClamd(), TestClamd_CleanStream_OKAndFramedIntact(), TestClamd_EICAR_Infected(), TestClamd_SizeLimit_ReportedAsErrSizeLimit(), TestClamd_Unreachable_IsError() (+65 more)
+Cohesion: 0.04
+Nodes (94): bytes.Buffer, testing.T, fakeClamd(), TestClamd_CleanStream_OKAndFramedIntact(), TestClamd_EICAR_Infected(), TestClamd_SizeLimit_ReportedAsErrSizeLimit(), TestClamd_Unreachable_IsError(), TestResult_HeuristicPrefix_DetectedOnlyForHeuristics() (+86 more)
+
+### Community 370 - "SettleUsecase"
+Cohesion: 0.29
+Nodes (6): disputeApplyErr(), SettleUsecase, Viewer, parseDisputeEvent(), disputeEvent, escrowCompleted
 
 ### Community 371 - "main"
-Cohesion: 0.13
-Nodes (16): every(), main(), bps(), getEnv(), Config, Load(), loadDataKey(), New() (+8 more)
+Cohesion: 0.18
+Nodes (11): bps(), getEnv(), Config, Load(), loadDataKey(), New(), redis.Client, RateLimiter (+3 more)
 
 ### Community 372 - "test_features.py"
 Cohesion: 0.14
 Nodes (18): _fake_description(), main(), make_synthetic(), DataFrame, Sinh 2.000 record synthetic theo schema Prova (§3.2) — CHỈ demo/smoke-test. ⚠️…, Mô tả giả: trộn filler + từ khoá kỹ thuật của asset_type với mật độ ngẫu nhiên., keyword_complexity_score(), §4.3: score = clip(0.5*norm_len + 0.5*kw_ratio, 0, 1). (+10 more)
 
-### Community 373 - "src/config.py"
-Cohesion: 0.12
-Nodes (6): boilerplate_cutoff(), fusion_weights(), Central configuration for Module 3 (source code similarity). All tunable…, DF cutoff tuned on validation (reports/eval_tier1.json), default 10., Tuned-on-validation fusion weights from reports/eval_tier1.json, else INIT.…, API contract tests (spec Phase C, §13).
-
 ### Community 374 - "NewOfferUsecase"
-Cohesion: 0.23
-Nodes (10): NewOfferUsecase(), parseCatalogEvent(), TestOfferUsecase_ApplyDelisted_NoPricesMarksUnlisted(), TestOfferUsecase_ApplyListed_StoresPricesExactly(), TestOfferUsecase_BadPayload_IsPermanent(), TestOfferUsecase_StaleEvent_AckedWithoutError(), TestOfferUsecase_StoreFailure_IsRetryable(), catalogEvent (+2 more)
+Cohesion: 0.19
+Nodes (12): ParseAmount(), TestParseAmount_Inputs_ValidatesDecimal(), NewOfferUsecase(), parseCatalogEvent(), TestOfferUsecase_ApplyDelisted_NoPricesMarksUnlisted(), TestOfferUsecase_ApplyListed_StoresPricesExactly(), TestOfferUsecase_BadPayload_IsPermanent(), TestOfferUsecase_StaleEvent_AckedWithoutError() (+4 more)
 
 ### Community 375 - "KYCSubmission"
-Cohesion: 0.08
-Nodes (14): encoding/json.RawMessage, pgKYCRepository, Message, KYCSubmission, pgx.Row, scanKYC(), KYCUsecase, maskID() (+6 more)
+Cohesion: 0.07
+Nodes (20): encoding/json.RawMessage, pgKYCRepository, integrityChecked, KYCSubmission, pgx.Row, scanKYC(), isFKViolation(), Private (+12 more)
 
 ### Community 376 - "test_match_card.py"
 Cohesion: 0.15
 Nodes (18): _consume(), handle_message(), RabbitMQ consumer: profile.match_card (user-service) -> live BM25 freelancer…, Apply one card. Bad JSON / missing account_id is logged and dropped (caller…, Consume forever. connect_robust reconnects after the first connection; this…, run_profile_consumer(), _card(), index() (+10 more)
 
-### Community 377 - "Asset"
-Cohesion: 0.03
-Nodes (87): fakeRepo, Usecases, Asset, Category, PublicAsset, usecases(), AssetRepository, toEntity() (+79 more)
+### Community 377 - "AssetRepository"
+Cohesion: 0.05
+Nodes (46): AssetRepository, CommerceUsecase, escrowRefunded, ModerationUsecase, paymentCompleted, NewCommerceUsecase(), NewModerationUsecase(), Rollup() (+38 more)
 
-### Community 378 - "appendEvent"
-Cohesion: 0.12
-Nodes (24): CaseEvent, Kind, Status, EventHash(), canonicalEvent, chain(), TestEventHash_CanonicalJSON_Golden(), TestVerifyChain_Intact_ReturnsMinusOne() (+16 more)
+### Community 378 - "EventHash"
+Cohesion: 0.33
+Nodes (8): EventHash(), canonicalEvent, chain(), TestEventHash_CanonicalJSON_Golden(), TestVerifyChain_Intact_ReturnsMinusOne(), TestVerifyChain_Tampered_ReturnsIndex(), VerifyChain(), TestTransition_ValidPath_ChainsEvents()
 
 ### Community 379 - "asset-service"
 Cohesion: 0.20
 Nodes (10): asset-service, Auth, Build & test, Code generation, Events, Marketplace (Phase 5), Migrations, Operations (Phase 7) (+2 more)
 
 ### Community 381 - "time.Time"
-Cohesion: 0.05
-Nodes (29): LoginHistory, github.com/jackc/pgx/v5/pgtype.Numeric, time.Time, FreezeInputs, Strike, Report, pgx.Row, querier (+21 more)
+Cohesion: 0.06
+Nodes (27): LoginHistory, github.com/jackc/pgx/v5/pgtype.Numeric, time.Time, MoneyItem, Queries, OutboxEvent, fakeOutboxRepo, AddSaleParams (+19 more)
 
 ### Community 382 - "e2e_p5.py"
 Cohesion: 0.33
@@ -1838,21 +1859,21 @@ Nodes (32): analyses(), anchored(), call(), case_of(), case_status(), contested(
 Cohesion: 0.36
 Nodes (9): FindOrderCodes(), luhnCheck(), NewOrderCode(), TestFindOrderCode_NoCode_NotFound(), TestFindOrderCode_RealWorldVariants_Extracted(), TestNewOrderCode_Generated_IsValidAndShort(), TestValidOrderCode_Malformed_Rejected(), TestValidOrderCode_SingleCharTypo_Detected() (+1 more)
 
-### Community 387 - "main"
-Cohesion: 0.11
-Nodes (18): redis.Client, RateLimiter, New(), NewRateLimiter(), EventAnchor, ProofNode, anchorRequested, anchorResult (+10 more)
+### Community 387 - "AnchorUsecase"
+Cohesion: 0.18
+Nodes (12): EventAnchor, ProofNode, anchorRequested, anchorResult, AnchorUsecase, EventAnchor, Proof, ProofEvent (+4 more)
 
 ### Community 388 - "NewGoogleProvider"
-Cohesion: 0.14
+Cohesion: 0.15
 Nodes (17): jwt.MapClaims, googleIDClaims, GoogleProvider, GeneratePKCE(), jwt.RegisteredClaims, Identity, NewGoogleProvider(), signGoogleIDToken() (+9 more)
 
 ### Community 389 - "ClientLayout.tsx"
 Cohesion: 0.02
 Nodes (79): toAuthUserData(), OnboardingData, OnboardingPageView(), OnboardingPageViewProps, DocArticle, DocsView(), DocsViewProps, Footer() (+71 more)
 
-### Community 390 - "PortfolioUsecase"
-Cohesion: 0.16
-Nodes (12): PortfolioRepository, NewPortfolioRepository(), ProfileRepository, isFKViolation(), NewProfileRepository(), PortfolioUsecase, NewPortfolioUsecase(), NewReviewUsecase() (+4 more)
+### Community 390 - "Store"
+Cohesion: 0.22
+Nodes (7): Offer, Store, Tx, NewStore(), numText(), textNum(), fakeOffers
 
 ### Community 391 - "ADR-004: Module 05 Escrow & Transactions — thanh toán hai luồng (QR + ví) trên một state machine escrow"
 Cohesion: 0.14
@@ -1871,8 +1892,8 @@ Cohesion: 0.23
 Nodes (6): ProgressCb, Job, JobManager, _run(), Tiny in-process job queue for async ZIP scans (202 Accepted + polling).…, fn receives a progress(done, total) callback and returns the result.
 
 ### Community 395 - ".Timeline"
-Cohesion: 0.17
-Nodes (11): MoneyItem, BuyerSummary, OpsStats, SellerSummary, Store, OrderUsecase, Viewer, Summary (+3 more)
+Cohesion: 0.19
+Nodes (10): BuyerSummary, OpsStats, SellerSummary, Store, OrderUsecase, Viewer, Summary, Timeline (+2 more)
 
 ### Community 396 - ".confirmed"
 Cohesion: 0.31
@@ -1882,9 +1903,9 @@ Nodes (7): env, Viewer, systemDisputed(), TestEnforce_DeclineAndOverrule(), Test
 Cohesion: 0.13
 Nodes (7): ndarray, Both FlatIP and HNSW support incremental add natively (unlike rank_bm25). Note:…, Replace/append by id, then re-embed (FAISS has no cheap delete). Only when…, Query in ANY language (multilingual model) -> top-k with ``sbert_score``., FAISS index (exact or HNSW-ANN) over multilingual SBERT embeddings.…, flat" (exact), "hnsw" (ANN), or "none" if not built yet., SBERTFallbackIndex
 
-### Community 398 - "Decrypt"
-Cohesion: 0.19
-Nodes (15): chunkAAD(), chunkNonce(), Decrypt(), Encrypt(), gcm(), NewDEK(), open(), seal() (+7 more)
+### Community 398 - "io.Writer"
+Cohesion: 0.17
+Nodes (17): io.Writer, chunkAAD(), chunkNonce(), Decrypt(), Encrypt(), gcm(), NewDEK(), open() (+9 more)
 
 ### Community 399 - "3. Playbooks"
 Cohesion: 0.13
@@ -1894,9 +1915,9 @@ Nodes (15): 1. Moving parts, 2. Metrics & alerts, 3. Playbooks, 4. Secrets & key
 Cohesion: 0.13
 Nodes (9): io.ReaderAt, io.ReadSeekCloser, minio.Core, minio.Client, Config, MinIO, Object, Part (+1 more)
 
-### Community 402 - "InternalAuth"
-Cohesion: 0.10
-Nodes (39): fiber.Handler, InternalAuth(), NewHeaderSigner(), StripIdentityHeaders(), fiber.App, internalApp(), TestInternalAuth_MissingSignature_OptionalRoute_Guest(), TestInternalAuth_MissingSignature_RequiredRoute_401() (+31 more)
+### Community 402 - "NewHeaderSigner"
+Cohesion: 0.22
+Nodes (14): InternalAuthOptions, fiber.Handler, NewHeaderSigner(), StripIdentityHeaders(), fiber.App, internalApp(), TestInternalAuth_MissingSignature_OptionalRoute_Guest(), TestInternalAuth_MissingSignature_RequiredRoute_401() (+6 more)
 
 ### Community 403 - "verify_proof.py"
 Cohesion: 0.35
@@ -1906,9 +1927,9 @@ Nodes (10): canonical(), check_tx(), get_json(), main(), merkle_root(), Independ
 Cohesion: 0.38
 Nodes (15): insert(), pgCode(), qrOrder(), testStore(), TestStore_Ledger_BalancedCommitsUnbalancedRollsBack(), TestStore_LockOrder_BlocksConcurrentWriter(), TestStore_PublishPending_StopsAtFirstFailureAndRetries(), TestStore_RailConstraints_RejectMixedRailRows() (+7 more)
 
-### Community 405 - "BuildNotification"
-Cohesion: 0.25
-Nodes (8): Broadcaster, Notification, BuildNotification(), Run(), TestBuildNotification_DetectionEvent(), TestBuildNotification_RegistryEventCarriesTxAndError(), TestBuildNotification_RejectsMissingOwnerAndBadJSON(), main()
+### Community 405 - "Luồng A — Job Marketplace: bảo mật, thoả thuận quyền, escrow theo milestone, hồ sơ quyền"
+Cohesion: 0.17
+Nodes (12): 0. Hai luồng, khác nhau ở đâu, 10. Bảo mật tài liệu (phân hệ A, MVP theo bảng ưu tiên), 11. Phase cho spec B + C + D, 12. Câu hỏi còn mở, 1. Kết luận, 2. Đã chốt (15/10/2026), 3. Đề xuất ban đầu: giữ gì, sửa gì, 4. Hiện trạng code (+4 more)
 
 ### Community 406 - "Module 05 — Escrow & Transactions: Handover"
 Cohesion: 0.15
@@ -1931,7 +1952,7 @@ Cohesion: 0.13
 Nodes (15): ADR-006 — Module 06 Dispute & Violation: event-only, M06 quyết định / M05 giữ tiền, Bối cảnh, Event, Hệ quả, Phase 3 — hàng đợi & quyết định (bổ sung), Phase 4 — phân tích & nhánh deterministic (bổ sung), Phase 5 — violation report & freeze (bổ sung), Phase 6 — enforcement (bổ sung) (+7 more)
 
 ### Community 411 - "Job"
-Cohesion: 0.22
+Cohesion: 0.24
 Nodes (9): publicJob, OpenQuery, Job, escapeLike(), Cursor, Store, Tx, jobArgs() (+1 more)
 
 ### Community 412 - "3. Rủi ro (đọc trước khi duyệt)"
@@ -1939,28 +1960,28 @@ Cohesion: 0.13
 Nodes (13): 1. Bối cảnh, 2. Quyết định, 3. Hệ quả / việc còn mở, ADR-005: Đăng nhập không cần đăng ký — ví (MetaMask/OKX/Core), Google/GitHub, mã email, 1. Bối cảnh, 2. Quyết định, 3.1. Thuật ngữ, 3.2. Sổ rủi ro (+5 more)
 
 ### Community 413 - "JobInput"
-Cohesion: 0.26
-Nodes (19): applyInput(), tidy(), fieldsOf(), items(), TestErrors_SentinelMatching(), TestValidate_ControlChars_FieldError(), TestValidate_NewlinesAndTabs_OK(), TestValidateDraft_DeadlineYearZero_Rejected() (+11 more)
+Cohesion: 0.17
+Nodes (22): applyInput(), tidy(), hasControl(), fieldsOf(), items(), TestErrors_SentinelMatching(), TestValidate_ControlChars_FieldError(), TestValidate_NewlinesAndTabs_OK() (+14 more)
 
 ### Community 414 - "Quyết định"
 Cohesion: 0.13
 Nodes (15): ADR-008 — Đăng Job: job có lưu trữ + AI Matching thật, đính kèm quét malware, thuê/escrow theo job hoãn, An toàn file đính kèm và link (tóm tắt quyết định, phân tích §9), Bối cảnh, D1–D13, Giới hạn `[GIẢ ĐỊNH]` (chốt trong ADR này, đặt trong config), Hoãn (ngoài phạm vi ADR này), Hệ quả, Mã lỗi (+7 more)
 
-### Community 415 - ".anchors"
-Cohesion: 0.39
-Nodes (11): checkProof(), confirmPayload(), AnchorUsecase, Proof, env, TestAnchor_Confirmed_RecordedOnce(), TestAnchor_ConfirmedWithOtherRoot_Ignored(), TestAnchor_EventEditedInDB_ProofFails() (+3 more)
+### Community 415 - "dispute-service/internal/handler/handler_test.go"
+Cohesion: 0.36
+Nodes (11): do(), errCode(), fiber.App, newApp(), signed(), TestClientIP_FromGatewayHeader(), TestFail_MapsUsecaseErrors(), TestReportRoutes_GuestsAllowed() (+3 more)
 
 ### Community 416 - "MetricsEndpoint"
 Cohesion: 0.67
 Nodes (3): fiber.Ctx, Metrics(), MetricsEndpoint()
 
 ### Community 417 - "e2e_p3.py"
-Cohesion: 0.13
-Nodes (20): FileResponse, Trang test thủ công (cùng origin → không cần CORS): upload code → detection…, test_ui(), check(), complete(), failed_case(), fake_encrypted(), get() (+12 more)
+Cohesion: 0.08
+Nodes (27): check(), complete(), failed_case(), fake_encrypted(), get(), headers(), mc(), mq() (+19 more)
 
 ### Community 418 - "Result"
-Cohesion: 0.19
-Nodes (7): Clamd, Result, io.Reader, net.Conn, parseReply(), fakeScanner, fakeScanner
+Cohesion: 0.17
+Nodes (8): Clamd, Result, io.Reader, net.Conn, parseReply(), fakeScanner, fakeScanner, fakeScanner
 
 ### Community 419 - "jobs_ui.dart"
 Cohesion: 0.04
@@ -2006,17 +2027,17 @@ Nodes (11): CASES, detail(), ip(), options, pick(), proof(), queue(), RATE (+3 m
 Cohesion: 0.38
 Nodes (7): deadLetter(), Decide(), Binding, Disposition, Handler, rabbitPublisher, outcome()
 
-### Community 430 - "Meili"
-Cohesion: 0.20
-Nodes (7): Meili, Query, Result, New(), TestQueryFilter_RendersValidatedValues(), TestSearch_Unreachable_ErrUnavailable(), fakeSearch
+### Community 430 - "market_usecase.go"
+Cohesion: 0.05
+Nodes (39): Meili, main(), PublicAsset, Publisher, OutboxStore, RunOutboxRelay(), DocOf(), Doc (+31 more)
 
 ### Community 431 - "asset_handler_test.go"
-Cohesion: 0.31
-Nodes (15): net/http.Request, Limiter, NewAssetHandler(), fiber.App, newApp(), sign(), signWallet(), status() (+7 more)
+Cohesion: 0.35
+Nodes (14): net/http.Request, fiber.App, newApp(), sign(), signWallet(), status(), TestCreate_ClientRole_Forbidden(), TestCreate_FreelancerWithoutWallet_WalletRequired() (+6 more)
 
 ### Community 432 - "github.com/ethereum/go-ethereum/common.Address"
-Cohesion: 0.26
-Nodes (11): Attestation, Backend, github.com/ethereum/go-ethereum/accounts/abi.ABI, github.com/ethereum/go-ethereum/accounts/abi/bind.BoundContract, github.com/ethereum/go-ethereum/accounts/abi/bind.ContractBackend, github.com/ethereum/go-ethereum/common.Address, AssetID(), Digest() (+3 more)
+Cohesion: 0.14
+Nodes (16): Attestation, Backend, github.com/ethereum/go-ethereum/accounts/abi.ABI, github.com/ethereum/go-ethereum/accounts/abi/bind.BoundContract, github.com/ethereum/go-ethereum/accounts/abi/bind.ContractBackend, github.com/ethereum/go-ethereum/common.Address, getEnv(), Config (+8 more)
 
 ### Community 433 - "MerkleRootAndProofs"
 Cohesion: 0.49
@@ -2027,12 +2048,12 @@ Cohesion: 0.27
 Nodes (7): Client, Requested, Result, Anchorer, New(), Do(), T
 
 ### Community 435 - "Middleware"
-Cohesion: 0.23
-Nodes (11): MiddlewareOptions, ServiceAuth(), bearerToken(), ClaimsFromContext(), AccessClaims, fiber.Ctx, fiber.Handler, Verifier (+3 more)
+Cohesion: 0.25
+Nodes (10): MiddlewareOptions, ServiceAuth(), bearerToken(), ClaimsFromContext(), AccessClaims, fiber.Ctx, fiber.Handler, Verifier (+2 more)
 
 ### Community 437 - "time.Duration"
-Cohesion: 0.07
-Nodes (14): InternalAuthOptions, time.Duration, CodeStore, denyAll, duration(), getEnv(), Config, Load() (+6 more)
+Cohesion: 0.11
+Nodes (11): time.Duration, CodeStore, denyAll, denyAll, fiber.Ctx, fiber.Handler, Limiter, RateLimit() (+3 more)
 
 ### Community 438 - "Module 3 — Source Code Similarity Detection"
 Cohesion: 0.25
@@ -2040,27 +2061,27 @@ Nodes (8): Chạy end-to-end, Cài đặt (Windows, Python 3.11), GIỚI HẠN (
 
 ### Community 439 - "Registrar"
 Cohesion: 0.33
-Nodes (9): AttestationIssued, AttestationRequested, Chain, Confirmation, Signer, TxSubmitted, Registrar, New() (+1 more)
+Nodes (9): AttestationRequested, Chain, Confirmation, Signer, TxSubmitted, AssetID(), Registrar, New() (+1 more)
 
 ### Community 440 - "Đánh giá thực nghiệm hệ thống AI Matching — BM25 vs SBERT-ANN vs Hybrid"
 Cohesion: 0.29
 Nodes (7): 1. Phương pháp (Methodology), 2. Kết quả Accuracy (Bảng I), 3. Kết quả Latency (Bảng III) — corpus 20.000, 4. Scale test — 1.000.000 vectors 384-dim (Bảng IV), 5. Thảo luận — QUAN TRỌNG cho báo cáo, 6. LaTeX table (IEEE) — paste thẳng vào paper, Đánh giá thực nghiệm hệ thống AI Matching — BM25 vs SBERT-ANN vs Hybrid
 
 ### Community 441 - "main"
-Cohesion: 0.28
-Nodes (6): every(), main(), New(), Publisher, OutboxStore, RunOutboxRelay()
+Cohesion: 0.20
+Nodes (11): every(), main(), duration(), getEnv(), Config, Load(), loadDataKey(), New() (+3 more)
 
 ### Community 442 - "Module Job Posting — job-service: Handover"
 Cohesion: 0.14
 Nodes (14): 1. Nguyên tắc không được phá, 2. Việc từng phần, 3. Bản đồ code, 4. API & cấu hình, 4a. Proposal (D13), AI Matching, bộ lọc skills, web, 5. Chạy kiểm tra, 5a. Kết quả khép module (15/10/2026, HEAD `fbe61ad`), 5b. Sửa sau review cuối (15/10/2026) (+6 more)
 
-### Community 443 - "Chính sách nội dung & xử lý tranh chấp — v1-draft"
-Cohesion: 0.09
-Nodes (18): ADR-009 — Ngân sách gợi ý cho job (wizard đăng job bước 3–4), Bối cảnh, Giới hạn, Kết quả gate (holdout 2025, n = 1.318; train 2023 n = 4.872; giới hạn trên $10.000 = p99 của train), Quyết định, Việc mở, 1. Phạm vi, 2. Nội dung bị cấm (+10 more)
+### Community 443 - "004-escrow-dual-rail.md"
+Cohesion: 0.14
+Nodes (8): ADR-009 — Ngân sách gợi ý cho job (wizard đăng job bước 3–4), Bối cảnh, Giới hạn, Kết quả gate (holdout 2025, n = 1.318; train 2023 n = 4.872; giới hạn trên $10.000 = p99 của train), Quyết định, Việc mở, Module 03 — E2E suite, Run
 
-### Community 446 - "auth_handler.go"
-Cohesion: 0.16
-Nodes (12): emailOnlyRequest, loginRequest, refreshRequest, registerRequest, resetPasswordRequest, verifyEmailRequest, NewAuthHandler(), fiber.Ctx (+4 more)
+### Community 446 - "Spec: Luồng A — Job bảo mật, hợp đồng, escrow theo milestone, bàn giao, chứng nhận quyền"
+Cohesion: 0.18
+Nodes (11): 10. Lỗi, bảo mật, dữ liệu cá nhân, 11. Kiểm thử, 12. Phase và checkpoint, 13. Ngoài phạm vi, 14. Rủi ro, 1. Mục tiêu, 2. Quyết định đã chốt, 3. Kiến trúc (+3 more)
 
 ### Community 447 - "graphify reference: extra exports and benchmark"
 Cohesion: 0.22
@@ -2074,9 +2095,9 @@ Nodes (6): RBACHandler, fiber.Ctx, fiber.Router, mapRBACError(), NewRBACHandler(
 Cohesion: 0.67
 Nodes (3): fiber.Ctx, Metrics(), MetricsEndpoint()
 
-### Community 450 - ".DecideViolation"
-Cohesion: 0.11
-Nodes (10): Metrics, CaseUsecase, Viewer, permanent(), FreezeReason(), TestFreezeReason_Policy(), CaseUsecase, Viewer (+2 more)
+### Community 450 - "FreezeReason"
+Cohesion: 0.50
+Nodes (3): FreezeReason(), TestFreezeReason_Policy(), FreezeFacts
 
 ### Community 451 - "job-service/internal/handler/response.go"
 Cohesion: 0.29
@@ -2091,8 +2112,8 @@ Cohesion: 0.49
 Nodes (9): ProofStep, leafHash(), MerkleRootAndProofs(), nodeHash(), hashes(), TestMerkle_EveryLeafProvesForEverySize(), TestMerkle_KnownShapes(), TestMerkle_TamperedLeafOrProofFails() (+1 more)
 
 ### Community 454 - "Proposal"
-Cohesion: 0.14
-Nodes (14): proposalRequest, proposalWithJob, publicProposal, Proposal, Tx, okProposal(), TestValidateProposal_EverythingWrong_AllFieldsReported(), TestValidateProposal_Limits_FieldMessages() (+6 more)
+Cohesion: 0.15
+Nodes (8): ProposalWithJob, Proposal, pgx.Row, Store, Tx, scanProposal(), Viewer, ProposalWithJob
 
 ### Community 455 - "ADR-003: Module 03 Asset Management v2 — căn chỉnh spec với repo và các quyết định đã chốt"
 Cohesion: 0.40
@@ -2106,33 +2127,33 @@ Nodes (5): TestSeal_RoundTrip_TamperFails(), TestOpen_WrongKeyOrTampered_Fails()
 Cohesion: 0.22
 Nodes (8): Identity, GitHubProvider, NewGitHubProvider(), fakeGitHub(), TestGitHubAuthURL_CarriesStateAndPKCE(), TestGitHubExchange_BadCode_Errors(), TestGitHubExchange_PrimaryUnverified_NotVerified(), TestGitHubExchange_PrimaryVerifiedEmail_ReturnsIdentity()
 
-### Community 458 - "ProfileDeps"
-Cohesion: 0.16
-Nodes (8): SkillRepository, NewSkillRepository(), Storage, NewDisk(), CodeStore, NewProfileUsecase(), Disk, ProfileDeps
+### Community 458 - ".emailCode"
+Cohesion: 0.31
+Nodes (9): authFixture, TestEmailVerify_BannedAccount_Refused(), TestEmailVerify_CodeIsSingleUse(), TestEmailVerify_ExistingAccount_LogsInWithoutDuplicate(), TestEmailVerify_PendingPasswordSignup_ActivatesAccount(), TestEmailVerify_TooManyAttempts_BurnsCode(), TestEmailVerify_TOTPEnabled_RequiresMFA(), TestEmailVerify_UnknownEmail_CreatesActiveAccountAndSession() (+1 more)
 
 ### Community 459 - "Consumer"
 Cohesion: 0.43
 Nodes (3): Consumer, Handler, NewConsumer()
 
-### Community 461 - "AuthUsecase"
-Cohesion: 0.20
-Nodes (7): github.com/pquerna/otp/totp.ValidateOpts, generateRecoveryCodes(), AuthUsecase, isSixDigits(), mfaAttemptsKey(), mfaTokenKey(), totpValidateOpts()
+### Community 461 - "github.com/google/uuid.UUID"
+Cohesion: 0.03
+Nodes (27): github.com/google/uuid.UUID, FreezeInputs, pgRefreshTokenRepository, pgTOTPRepository, Strike, Queries, Report, Tx (+19 more)
 
-### Community 462 - "NewAttachmentUsecase"
-Cohesion: 0.23
-Nodes (11): Blob, Scanner, NewAttachmentUsecase(), mustStrikeSettings(), NewJobUsecase(), TestNewAttachmentUsecase_NonPositiveSetting_Panics(), TestNewJobUsecase_NonPositiveSetting_Panics(), TestNewUsecases_ValidSettings_DoNotPanic() (+3 more)
+### Community 462 - "Chính sách nội dung & xử lý tranh chấp — v1-draft"
+Cohesion: 0.20
+Nodes (10): 1. Phạm vi, 2. Nội dung bị cấm, 3. Báo cáo vi phạm, 4. Tạm khoá (freeze) trong lúc xem xét, 5. Ai quyết định, quyết định thế nào, 6. Chế tài khi vi phạm được xác nhận, 7. Kháng cáo, 8. Bằng chứng và quyền riêng tư (+2 more)
 
 ### Community 463 - "ReviewsSection.tsx"
 Cohesion: 0.25
 Nodes (7): fadeUp, ReviewsSection(), ReviewsSectionProps, staggerContainer, Testimonial, TestimonialCarousel(), TESTIMONIALS
 
-### Community 464 - "similarity/router.py"
-Cohesion: 0.18
-Nodes (14): Consume asset.uploaded and publish detection.completed. Engine load (index…, run_consumer(), get_engine(), Shared engine for the router and the consumer. Raises if the index is missing…, check(), CheckRequest, _engine(), BaseModel (+6 more)
+### Community 464 - "main.py"
+Cohesion: 0.47
+Nodes (5): Consume asset.uploaded and publish detection.completed. Engine load (index…, run_consumer(), health(), lifespan(), FastAPI
 
 ### Community 465 - "Verifier"
-Cohesion: 0.27
-Nodes (8): AccessClaims, Config, jwksDoc, Verifier, net/http.Client, sync.RWMutex, fetchJWKS(), jwt.RegisteredClaims
+Cohesion: 0.31
+Nodes (7): AccessClaims, Config, jwksDoc, Verifier, net/http.Client, fetchJWKS(), jwt.RegisteredClaims
 
 ### Community 466 - "graphify reference: query, path, explain"
 Cohesion: 0.33
@@ -2158,37 +2179,41 @@ Nodes (3): For git commit hook, For native CLAUDE.md integration, graphify refer
 Cohesion: 0.50
 Nodes (3): For --cluster-only, For --update (incremental re-extraction), graphify reference: incremental update and cluster-only
 
-### Community 473 - "MinIO"
-Cohesion: 0.28
-Nodes (4): minio.Client, Config, MinIO, New()
+### Community 473 - "main"
+Cohesion: 0.16
+Nodes (9): redis.Client, RateLimiter, New(), NewRateLimiter(), minio.Client, Config, MinIO, New() (+1 more)
 
 ### Community 477 - "Profile"
-Cohesion: 0.06
-Nodes (23): pgProfileRepository, pgSkillRepository, Profile, ProfileSkill, Skill, pgx.Row, ProfileUsecase, TestValidateProfileInput_EdgeBranches() (+15 more)
+Cohesion: 0.05
+Nodes (27): pgProfileRepository, pgSkillRepository, Profile, ProfileSkill, Skill, pgx.Row, Storage, NewDisk() (+19 more)
 
-### Community 478 - "main"
-Cohesion: 0.24
-Nodes (6): getEnv(), Config, Load(), New(), main(), Wallet
-
-### Community 479 - "NewSettleUsecase"
+### Community 478 - "RequirePermission"
 Cohesion: 0.38
-Nodes (8): NewSettleUsecase(), enforcedPayload(), env, TestSellerRisk_RaisesHoldbackOnNewOrders(), TestViolationEnforced_BadPayload_Permanent(), TestViolationEnforced_ConcurrentDeliveries_ActOnce(), TestViolationEnforced_DisputesWindowOrdersAndClawsBackHeldHoldbacks(), TestViolationRestored_ReleasesPinsAndResetsTier()
+Nodes (9): RequirePermissionOptions, ResourceOwnerExtractor, badRequest(), emitAudit(), forbidden(), fiber.Ctx, fiber.Handler, RequirePermission() (+1 more)
 
-### Community 480 - "validate"
-Cohesion: 0.47
-Nodes (3): hasControl(), validate(), checker
+### Community 479 - "Kiểm chứng pháp lý: thanh toán bằng "tiền ví" (ví điện tử và tiền mã hoá) tại Việt Nam"
+Cohesion: 0.22
+Nodes (8): 1. Kết luận nhanh, 2. Bảng đối chiếu đoạn gốc, 3. Ví điện tử: điều kiện, hạn mức, merchant, thu hộ chi hộ, 4. Dùng tiền mã hoá để thanh toán, 5. Mua bán và đầu tư tiền mã hoá từ 2026, 6. Hệ quả cho Prova, 7. Nguồn (truy cập 15/10/2026), Kiểm chứng pháp lý: thanh toán bằng "tiền ví" (ví điện tử và tiền mã hoá) tại Việt Nam
+
+### Community 480 - "MinIO"
+Cohesion: 0.28
+Nodes (4): minio.Client, Config, MinIO, New()
 
 ### Community 482 - "Load"
 Cohesion: 0.46
 Nodes (7): getEnv(), getEnvDuration(), getEnvFloat(), getEnvInt(), getEnvInt64s(), Config, Load()
 
-### Community 483 - "AEAD"
-Cohesion: 0.18
-Nodes (13): AEAD, crypto/cipher.AEAD, newGCM(), Open(), Seal(), GenerateAEADKey(), NewAEAD(), newTestAEAD() (+5 more)
-
-### Community 484 - ".EmailVerify"
+### Community 483 - "module3_code/tests/test_no_leakage.py"
 Cohesion: 0.29
-Nodes (5): emailAttemptsKey(), emailCodeKey(), AuthUsecase, bootstrapProfile(), defaultUsername()
+Nodes (4): file_ids(), Split hygiene (spec §6.2): no file shared between splits, all groups present., split_pairs(), test_no_file_overlap_between_splits()
+
+### Community 484 - "hashCode"
+Cohesion: 0.12
+Nodes (14): T(), hashCode(), otpAttemptsKey(), otpKey(), emailAttemptsKey(), emailCodeKey(), AuthUsecase, generateRecoveryCodes() (+6 more)
+
+### Community 485 - "matchCard"
+Cohesion: 0.39
+Nodes (6): matchCard(), TestMatchCard_BothRole_Active_NilSkillsEncodeAsEmptyArray(), TestMatchCard_Inactive_CarriesNoPersonalContent(), TestMatchCard_PrivateOrClient_Inactive(), TestMatchCard_PublicFreelancer_Active(), TestMatchCard_Rating_Parsed()
 
 ### Community 487 - "dependencies"
 Cohesion: 0.22
@@ -2198,37 +2223,105 @@ Nodes (9): dependencies, lucide-react, motion, next, react, react-dom, @tanstack
 Cohesion: 0.47
 Nodes (3): fiber.Ctx, AuthHandler, oauthErrorCode()
 
-### Community 489 - "KYCDeps"
-Cohesion: 0.25
-Nodes (7): KYCRepository, NewKYCRepository(), Private, NewKYCUsecase(), AuditSink, CodeStore, KYCDeps
+### Community 489 - "8. Căn cứ pháp lý (Việt Nam)"
+Cohesion: 0.29
+Nodes (7): 8.1 Ai sở hữu sản phẩm đặt làm, 8.2 Bấm "Tôi đồng ý" có phải "văn bản" không, 8.3 NDA và bí mật kinh doanh, 8.4 Thanh toán bằng USDC/AVAX, 8.5 Dữ liệu cá nhân và blockchain, 8.6 NFT, 8. Căn cứ pháp lý (Việt Nam)
 
-### Community 490 - "roleFor"
-Cohesion: 0.50
-Nodes (6): canSee(), Viewer, isStaff(), roleFor(), roleIn(), reporterLookup
+### Community 490 - "6. Kế hoạch đề xuất (theo lựa chọn D1-b)"
+Cohesion: 0.29
+Nodes (7): 6. Kế hoạch đề xuất (theo lựa chọn D1-b), Phase 0 — Chốt phạm vi (ngắn, không code), Phase 1 — Đóng băng hợp đồng FE (không cần backend), Phase 2 — `job-service` tối thiểu (Go + Fiber, theo layered architecture), Phase 3 — Nối AI Matching thật, Phase 4 — Hoãn (chỉ làm nếu D1-c), Phase 5 — AI giá cho Job (tùy chọn, nghiên cứu)
 
 ### Community 491 - "scripts"
 Cohesion: 0.29
 Nodes (7): scripts, build, dev, lint, start, test, typecheck
 
+### Community 494 - "Part B — job-service"
+Cohesion: 0.29
+Nodes (7): Part B — job-service, Task 4: Khung service + migration 0001, Task 5: Kiểm tra dữ liệu job, link Figma và gắn cờ link (hàm thuần), Task 6: Repository + JobUsecase, Task 7: AttachmentUsecase (upload → kiểm → quét → mã hoá → tải về), Task 8: Handler, routes, wiring, gateway, Task 9: E2E `e2e_job.py`
+
+### Community 495 - "Part E — Nối UI sẵn có (gọi `frontend-design:frontend-design` trước mỗi task có mã U)"
+Cohesion: 0.29
+Nodes (7): Part E — Nối UI sẵn có (gọi `frontend-design:frontend-design` trước mỗi task có mã U), Task 14: `lib/jobs.ts` + `fetchRaw` + thông báo lỗi, Task 15: Wizard đăng job (U1–U4, U6), Task 16: Manage jobs, Close job, panel ứng viên (U7), Task 17: Phía freelancer: danh sách job, gợi ý, ứng tuyển, tải file (U6, U8), Task 18: AI Matching và màn AI Suggest (U3, U5), Task 19: Khép module
+
+### Community 496 - "5. P1 — Hợp đồng (job-service)"
+Cohesion: 0.29
+Nodes (7): 5.1 Dữ liệu (migration `0004_contracts`), 5.2 Luồng và quy tắc, 5.3 Nội dung văn bản `contract-v1` (đủ yêu cầu Điều 46/48 Luật SHTT), 5.4 Hash chain và neo (job-service), 5.5 API P1, 5.6 Event `job.contract_signed`, 5. P1 — Hợp đồng (job-service)
+
+### Community 497 - "AI Matching — BM25 core + MT vi→en (SBERT chỉ là fallback)"
+Cohesion: 0.29
+Nodes (7): AI Matching — BM25 core + MT vi→en (SBERT chỉ là fallback), Build BM25 index lần đầu, Chạy local, Flow, Index live từ event `profile.match_card`, Test 2 path bằng curl, Test & evaluate
+
+### Community 498 - "detection/consumer.py"
+Cohesion: 0.29
+Nodes (5): RabbitMQ consumer: asset.uploaded → detect → detection.completed.…, Owner lookup for matched projects. Dataset corpus docs have no platform owner →…, _unknown_owner(), project_of(), Project key of a corpus doc. Platform assets are indexed as…
+
+### Community 499 - "Load"
+Cohesion: 0.52
+Nodes (6): getEnv(), getEnvInt(), getEnvInt64(), Config, Load(), loadKEK()
+
+### Community 500 - "main"
+Cohesion: 0.38
+Nodes (5): every(), main(), Publisher, OutboxStore, RunOutboxRelay()
+
+### Community 501 - "9. Tiền lệ sản phẩm và kỹ thuật"
+Cohesion: 0.33
+Nodes (6): 9.1 Nền tảng lớn, 9.2 Web3, 9.3 Gắn NFT với quyền, 9.4 Tài liệu mật, 9.5 Ví và ẩn danh, 9. Tiền lệ sản phẩm và kỹ thuật
+
+### Community 502 - "9. An toàn file đính kèm và link (D9–D11)"
+Cohesion: 0.33
+Nodes (6): 9.0 Luồng đích (sau Phase 2–3), 9.1 Đã có trong repo — tái dùng, không viết mới, 9.2 Pipeline đính kèm job, 9.3 Việc sửa bắt buộc ở Bước 0 Phase 2 (D11) — ảnh hưởng cả M03/M06, 9.4 Kiểm tra link (Figma + link trong mô tả), 9. An toàn file đính kèm và link (D9–D11)
+
+### Community 503 - "8. P4 — Bản ghi quyền và chứng nhận"
+Cohesion: 0.33
+Nodes (6): 8.1 Bản ghi quyền (job-service), 8.2 Contract `contracts/contracts/RightsCertificate.sol`, 8.3 blockchain-service, 8.4 API P4 (job-service), 8.5 user-service, 8. P4 — Bản ghi quyền và chứng nhận
+
+### Community 504 - "10. Mở rộng sang các loại tài sản số khác"
+Cohesion: 0.40
+Nodes (5): 10.1 Hiện trạng: ba taxonomy không khớp, 10.2 Điểm mở rộng duy nhất cần thiết kế từ đầu, 10.3 Tín hiệu xấu đặc thù khi mở rộng, 10.4 Các khối AI và escrow, 10. Mở rộng sang các loại tài sản số khác
+
+### Community 505 - "6. P2 — Escrow theo milestone (escrow-service) và bảng task (job-service)"
+Cohesion: 0.40
+Nodes (5): 6.1 escrow-service, 6.2 dispute-service (M06, sửa hẹp), 6.3 Bảng task (job-service, migration `0005_tasks`), 6.4 job-service nhận event escrow, 6. P2 — Escrow theo milestone (escrow-service) và bảng task (job-service)
+
+### Community 506 - "parsePkg"
+Cohesion: 0.60
+Nodes (4): go/ast.Node, parsePkg(), probabilistic(), TestNoCodePath_ConfidenceDrivesTransition()
+
+### Community 507 - "Part D — AI Matching với freelancer thật"
+Cohesion: 0.50
+Nodes (4): Part D — AI Matching với freelancer thật, Task 11: user-service phát `profile.match_card`, Task 12: ai-service nhận card, upsert/remove, lưu index, Task 13: Route AI Matching trên gateway
+
+### Community 508 - "4. P0 — Bảo mật job (job-service, gateway, web)"
+Cohesion: 0.50
+Nodes (4): 4.1 Dữ liệu (migration `0003_confidential`), 4.2 Quy tắc, 4.3 API, 4. P0 — Bảo mật job (job-service, gateway, web)
+
+### Community 509 - "handler/proposals.go"
+Cohesion: 0.50
+Nodes (3): proposalRequest, proposalWithJob, publicProposal
+
+### Community 510 - "MetricsEndpoint"
+Cohesion: 0.67
+Nodes (3): fiber.Ctx, Metrics(), MetricsEndpoint()
+
 ## Knowledge Gaps
-- **2959 isolated node(s):** `hooks.sh script`, `hooks.sh script`, `@anthropic/mcp-github`, `GITHUB_TOKEN`, `@anthropic/mcp-postgres` (+2954 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3881 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **44 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **3027 isolated node(s):** `hooks.sh script`, `hooks.sh script`, `@anthropic/mcp-github`, `GITHUB_TOKEN`, `@anthropic/mcp-postgres` (+3022 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3948 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **42 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Prova — Phân tích module AI/ML cho Digital Asset Marketplace` connect `Prova — Phân tích module AI/ML cho Digital Asset Marketplace` to `Phần B — Technical Analysis`, `Phần B — Technical Analysis`, `15. Kế hoạch đánh giá và test scenarios`, `PROVA_TONG_QUAN_DE_BAO_VE.md`, `Phần B — Technical Analysis`, `Phần B — Technical Analysis`, `Phần B — Technical Analysis`, `Phần B — Technical Analysis`, `Phần B — Technical Analysis`, `18. Bảng kết luận`, `Phần B — Technical Analysis`, `13. Kiến trúc tổng thể đề xuất`?**
   _High betweenness centrality (0.006) - this node is a cross-community bridge._
-- **Why does `fakeAssetRepo` connect `github.com/google/uuid.UUID` to `newPipeline`, `.Seal`, `asset-service/internal/usecase/fakes_test.go`, `sealedListed`, `marketFixture`, `Asset`, `pgAssetRepository`?**
+- **Why does `fakeAssetRepo` connect `Asset` to `newPipeline`, `.Seal`, `asset-service/internal/usecase/fakes_test.go`, `github.com/google/uuid.UUID`, `sealedListed`, `fail`?**
   _High betweenness centrality (0.005) - this node is a cross-community bridge._
-- **Why does `newTestService()` connect `Service` to `testing.T`, `time.Duration`?**
+- **Why does `newTestService()` connect `testing.T` to `Service`, `time.Duration`?**
   _High betweenness centrality (0.005) - this node is a cross-community bridge._
 - **Are the 93 inferred relationships involving `newAuthFixture()` (e.g. with `TestEmitEvent_NilAndFailingOutbox_NeverPanics()` and `TestEnqueueAudit_NilSinkAndDetail()`) actually correct?**
   _`newAuthFixture()` has 93 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `hooks.sh script`, `hooks.sh script`, `@anthropic/mcp-github` to the rest of the system?**
-  _2959 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `github.com/google/uuid.UUID` be split into smaller, more focused modules?**
-  _Cohesion score 0.027312992125984252 - nodes in this community are weakly interconnected._
+  _3027 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `Asset` be split into smaller, more focused modules?**
+  _Cohesion score 0.034385469934755775 - nodes in this community are weakly interconnected._
 - **Should `jobs.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.04487004103967168 - nodes in this community are weakly interconnected._
