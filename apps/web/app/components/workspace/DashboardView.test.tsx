@@ -1,11 +1,18 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import type { Job } from '../../../lib/jobs';
 import DashboardView from './DashboardView';
 
 const s = vi.hoisted(() => ({ mounts: 0 }));
+const api = vi.hoisted(() => vi.fn());
+vi.mock('../../../lib/api', async (orig) => ({ ...(await orig<typeof import('../../../lib/api')>()), api }));
+vi.mock('../freelancer/FreelancerJobListView', () => ({ default: () => <div data-testid="job-list" /> }));
+
+const render = (ui: React.ReactElement) =>
+  rtlRender(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 const published = { id: 'j1', title: 'Logo quán cà phê', status: 'open' } as Job;
 
 // Stubs expose exactly the wiring under test: which job the wizard opens, and the matching screen's buttons.
@@ -37,7 +44,28 @@ const wizardIs = (re: RegExp) => waitFor(() => expect(screen.getByTestId('wizard
 const tab = async (label: string) => fireEvent.click(await screen.findByRole('button', { name: label }));
 
 describe('DashboardView post-job wiring', () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    api.mockReset();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('TestDashboard_Reload_RestoresTheJobTabFromTheUrl', async () => {
+    window.history.replaceState(null, '', '/?v=dashboard&role=client&tab=ai-matching&job=j9');
+    api.mockResolvedValue({ job: { id: 'j9', title: 'Website nông sản', status: 'open' }, attachments: [], applicants_count: 0 });
+    render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="ai-matching" />);
+    await waitFor(() => expect(screen.getByTestId('matching').textContent).toContain('Website nông sản'));
+    expect(api).toHaveBeenCalledWith('/jobs/j9');
+    expect(window.location.search).toBe('?v=dashboard&role=client&tab=ai-matching&job=j9');
+  });
+
+  it('TestDashboard_Reload_JobGone_FallsBackToTheList', async () => {
+    window.history.replaceState(null, '', '/?v=dashboard&role=freelancer&tab=apply-job&job=gone');
+    api.mockRejectedValue(new Error('404'));
+    render(<DashboardView lang="VN" theme="light" initialUserRole="freelancer" initialActiveSidebar="apply-job" />);
+    await screen.findByTestId('job-list');
+    await waitFor(() => expect(window.location.search).toBe('?v=dashboard&role=freelancer&tab=job-list'));
+  });
 
   it('TestDashboard_EditJob_OnlyExplicitEditReopensPublishedJob', async () => {
     render(<DashboardView lang="VN" theme="light" initialActiveSidebar="post-job" />);

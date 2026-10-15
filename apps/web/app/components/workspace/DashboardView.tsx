@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import MyWalletView from '../wallet/MyWalletView';
 import ChatMessagesView from './ChatMessagesView';
@@ -43,7 +43,8 @@ import SpendingDashboardView from './SpendingDashboardView';
 import StakeOverviewView from '../wallet/StakeOverviewView';
 import FinancialReportExportView from './FinancialReportExportView';
 import UserManagementView from '../admin/UserManagementView';
-import type { Job, JobView } from '../../../lib/jobs';
+import { useJob, type Job, type JobView } from '../../../lib/jobs';
+import { readNav, writeNav } from '@/lib/nav';
 
 import { 
   FolderGit, 
@@ -148,6 +149,38 @@ export default function DashboardView({
   const [selectedJobData, setSelectedJobData] = useState<JobView | null>(null);
   // Selected job to close/delete
   const [selectedCloseJob, setSelectedCloseJob] = useState<JobView | null>(null);
+
+  // A reload lands on the same tab (lib/nav): the URL carries tab, role and job id; the job is refetched.
+  const [restoreJobId] = useState(() => {
+    const nav = readNav();
+    return nav.job && nav.tab && nav.tab === initialActiveSidebar ? nav.job : undefined;
+  });
+  const { data: restoredJob, isError: restoreFailed } = useJob(restoreJobId);
+  const [restoreDone, setRestoreDone] = useState(!restoreJobId);
+  if (!restoreDone && (restoredJob || restoreFailed)) {
+    setRestoreDone(true);
+    if (!restoredJob) {
+      setActiveSidebarState(userRole === 'freelancer' ? 'job-list' : 'manage-jobs');
+    } else if (activeSidebar === 'apply-job') {
+      setSelectedJobData(restoredJob);
+    } else if (activeSidebar === 'close-job') {
+      setSelectedCloseJob(restoredJob);
+    } else {
+      setCreatedJob(restoredJob.job);
+      if (activeSidebar === 'post-job') setEditingJob(true);
+    }
+  }
+  // A job tab without its job (old link, job gone) falls back to the list instead of a blank panel.
+  if (restoreDone && ((activeSidebar === 'apply-job' && !selectedJobData) || (activeSidebar === 'close-job' && !selectedCloseJob))) {
+    setActiveSidebarState(activeSidebar === 'apply-job' ? 'job-list' : 'manage-jobs');
+  }
+  const navJobId = activeSidebar === 'apply-job' ? selectedJobData?.job.id
+    : activeSidebar === 'close-job' ? selectedCloseJob?.job.id
+    : activeSidebar === 'ai-matching' || activeSidebar === 'ai-suggest' || (activeSidebar === 'post-job' && editingJob) ? createdJob?.id
+    : undefined;
+  useEffect(() => {
+    if (restoreDone) writeNav({ role: userRole, tab: activeSidebar, job: navJobId ?? '' });
+  }, [restoreDone, userRole, activeSidebar, navJobId]);
 
   // Projects sub-tabs state (to show both bottom panels from mockup)
   const [, setProjectSubTab] = useState<'in-progress' | 'completed'>('in-progress');

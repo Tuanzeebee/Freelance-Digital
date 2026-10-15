@@ -21,13 +21,19 @@ import DashboardView from '../workspace/DashboardView';
 import ProductPage from '../landing/ProductPage';
 import DocsView from '../landing/DocsView';
 import PricingPage from '../landing/PricingPage';
-import LoadingPage from './LoadingPage';
+import LoadingOverlay from './LoadingOverlay';
 import OnboardingPageView, { OnboardingData } from '../auth/OnboardingPageView';
 import { AuthUserData, toAuthUserData } from '../auth/AuthView';
-import { getSession, logout, restoreSession, selectRole } from '@/lib/session';
+import { canSell, getSession, legacyProfile, logout, restoreSession, selectRole } from '@/lib/session';
 import { setApiLang } from '@/lib/api';
+import { readNav, writeNav } from '@/lib/nav';
 import FloatingScrollButton from './FloatingScrollButton';
 import DashboardHeader from '../workspace/DashboardHeader';
+
+type View = 'landing' | 'login' | 'register' | 'products' | 'pricing' | 'aimatching' | 'escrow' | 'profile' | 'docs' | 'dashboard' | 'admin' | 'onboarding';
+// Screens a reload may land on (?v=); login/register open as a modal instead.
+const NAV_VIEWS: View[] = ['products', 'pricing', 'aimatching', 'escrow', 'docs', 'dashboard', 'admin', 'onboarding'];
+const SIGNED_IN_VIEWS: View[] = ['dashboard', 'admin', 'onboarding'];
 
 export default function ClientLayout() {
   const [lang, setLang] = useState<'VN' | 'EN'>('VN');
@@ -70,7 +76,7 @@ export default function ClientLayout() {
   }, []);
 
   // SPA view state - includes dedicated 'onboarding' page
-  const [currentView, setCurrentView] = useState<'landing' | 'login' | 'register' | 'products' | 'pricing' | 'aimatching' | 'escrow' | 'profile' | 'docs' | 'dashboard' | 'admin' | 'onboarding'>('landing');
+  const [currentView, setCurrentView] = useState<View>('landing');
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
   const [onboardingInitialRole, setOnboardingInitialRole] = useState<'client' | 'freelancer' | 'admin'>('freelancer');
@@ -84,13 +90,6 @@ export default function ClientLayout() {
   });
 
   const loadingContext = lang === 'VN' ? loadingMessages.VN : loadingMessages.EN;
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsLoading(false);
-    }, 2400); // Elegant initial check sequence
-    return () => clearTimeout(timer);
-  }, []);
 
   // Unified function to change views with a realistic Web3-themed loading delay
   const navigateWithLoading = (
@@ -108,7 +107,7 @@ export default function ClientLayout() {
       }
       setCurrentView(targetView);
       setIsLoading(false);
-    }, 1800); // Perfect duration to appreciate the high trust indicators
+    }, 450); // short beat: the overlay floats over the page instead of replacing it
   };
 
   // Handles authentication callback - triggers mandatory onboarding ONLY for first-time login or new accounts
@@ -174,15 +173,48 @@ export default function ClientLayout() {
 
   // The real session lives in memory; a reload rebuilds it from the httpOnly
   // refresh cookie (and clears a stale display profile if that fails).
+  // Set once the URL has been read: until then the URL must not be overwritten.
+  const navReady = useRef(false);
   useEffect(() => {
+    // A reload lands on the screen the URL names (lib/nav); signed-in screens wait for the session.
+    const nav = readNav();
+    const view = NAV_VIEWS.find((v) => v === nav.v);
+    // After hydration on purpose: the static first render must match the server (landing).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (view && !SIGNED_IN_VIEWS.includes(view)) setCurrentView(view);
     void restoreSession().then((s) => {
+      setIsLoading(false);
       // Back from /oauth/callback: route the fresh session like a modal sign-in.
-      if (new URLSearchParams(window.location.search).get('oauth') !== 'ok') return;
-      window.history.replaceState(null, '', window.location.pathname);
-      if (s) handleAuthSuccess(toAuthUserData(s));
+      if (new URLSearchParams(window.location.search).get('oauth') === 'ok') {
+        window.history.replaceState(null, '', window.location.pathname);
+        navReady.current = true;
+        if (s) handleAuthSuccess(toAuthUserData(s));
+        return;
+      }
+      if (s && view && SIGNED_IN_VIEWS.includes(view)) {
+        // The URL role is a hint: an account only gets a workspace its roles allow.
+        const allowed = { admin: s.roles.includes('ADMIN'), freelancer: canSell(s), client: s.roles.some((r) => r === 'CLIENT' || r === 'BOTH') };
+        const role = nav.role && allowed[nav.role as keyof typeof allowed] ? (nav.role as keyof typeof allowed) : (legacyProfile(s).role as keyof typeof allowed);
+        setOnboardingInitialRole(role);
+        if (nav.tab && role === nav.role) setOnboardingInitialTab(nav.tab);
+        setCurrentView(view === 'admin' && role !== 'admin' ? 'dashboard' : view);
+      } else if (view && SIGNED_IN_VIEWS.includes(view)) {
+        // Signed out meanwhile: ask to sign in instead of showing an empty workspace.
+        writeNav({ v: '', role: '', tab: '', job: '' });
+        setIsAuthModalOpen(true);
+      }
+      navReady.current = true;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Mirror the screen in the URL once the restore above has run (it must read the URL first).
+  useEffect(() => {
+    if (!navReady.current) return;
+    writeNav(currentView === 'dashboard' || currentView === 'admin'
+      ? { v: currentView }
+      : { v: currentView === 'landing' ? '' : currentView, role: '', tab: '', job: '' });
+  }, [currentView]);
 
   const handleLogout = () => {
     // Revokes the refresh cookie server-side and clears the in-memory token.
@@ -567,20 +599,15 @@ export default function ClientLayout() {
         )}
       </AnimatePresence>
 
-      {/* Dynamic Web3 Trust-Assured Loading Page overlay */}
+      {/* Floating loading indicator: the current screen stays visible underneath */}
       <AnimatePresence>
         {isLoading && (
           <motion.div
             initial={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.4 }}
-            className="fixed inset-0 z-[9999]"
+            transition={{ duration: 0.2 }}
           >
-            <LoadingPage 
-              lang={lang} 
-              contextMessage={loadingContext}
-              onComplete={() => setIsLoading(false)}
-            />
+            <LoadingOverlay message={loadingContext} />
           </motion.div>
         )}
       </AnimatePresence>
