@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 
 .PHONY: help up up-assets up-full down logs ps build clean clean-volumes web mobile contracts \
-	gateway user asset escrow job matching-backfill blockchain ai notification \
+	gateway user asset escrow job matching-backfill seed-demo blockchain ai notification \
 	lint test fmt health migrate-up migrate-down \
 	jenkins-up jenkins-down jenkins-logs \
 	deploy-staging deploy-production
@@ -55,6 +55,9 @@ user: ## Run user-service locally
 
 matching-backfill: ## Emit profile.match_card for every profile (rebuilds the ai-service freelancer index)
 	docker compose -p freelance-digital exec -T postgres psql -U freelance -d freelance < services/user-service/scripts/backfill_match_cards.sql
+
+seed-demo: ## Demo freelancers, clients, jobs and proposals on the local dev stack (password Demo-Password-2026)
+	python scripts/seed_demo.py
 
 asset: ## Run asset-service locally
 	cd services/asset-service && go run ./
