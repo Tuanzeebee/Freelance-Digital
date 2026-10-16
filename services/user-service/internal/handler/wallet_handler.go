@@ -44,8 +44,8 @@ func (h *AuthHandler) registerWalletRoutes(g fiber.Router, requireAuth fiber.Han
 
 func (h *AuthHandler) walletNonce(c *fiber.Ctx) error {
 	var req walletNonceRequest
-	if err := parseBody(c, &req); err != nil {
-		return err
+	if !parseBody(c, &req) {
+		return nil
 	}
 	// §7: 10 nonces / 15m per address on top of the per-IP route limit.
 	if !h.allowKey(c, "wallet-nonce:addr:"+strings.ToLower(req.Address), 10, 15*time.Minute) {
@@ -60,8 +60,8 @@ func (h *AuthHandler) walletNonce(c *fiber.Ctx) error {
 
 func (h *AuthHandler) walletVerify(c *fiber.Ctx) error {
 	var req walletVerifyRequest
-	if err := parseBody(c, &req); err != nil {
-		return err
+	if !parseBody(c, &req) {
+		return nil
 	}
 	out, err := h.uc.WalletVerify(c.Context(), req.Message, req.Signature, sessionMeta(c))
 	if err != nil {
@@ -88,8 +88,8 @@ func (h *AuthHandler) walletLinkNonce(c *fiber.Ctx) error {
 		return Fail(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "missing account context")
 	}
 	var req walletNonceRequest
-	if err := parseBody(c, &req); err != nil {
-		return err
+	if !parseBody(c, &req) {
+		return nil
 	}
 	if !h.allowKey(c, "wallet-nonce:addr:"+strings.ToLower(req.Address), 10, 15*time.Minute) {
 		return tooMany(c)
@@ -107,8 +107,8 @@ func (h *AuthHandler) walletLink(c *fiber.Ctx) error {
 		return Fail(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "missing account context")
 	}
 	var req walletLinkRequest
-	if err := parseBody(c, &req); err != nil {
-		return err
+	if !parseBody(c, &req) {
+		return nil
 	}
 	wallet, err := h.uc.WalletLink(c.Context(), accountID, req.Message, req.Signature, req.Label, sessionMeta(c))
 	if err != nil {

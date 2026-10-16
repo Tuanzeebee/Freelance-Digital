@@ -21,14 +21,6 @@ type privySyncRequest struct {
 	IdentityToken string `json:"identity_token" validate:"required,max=8192"`
 }
 
-// parseBodyOK parses and validates the body; false means the 400 is already
-// written and the handler must stop. parseBody alone cannot signal that: it
-// returns Fail's error, which is nil once the response is written, so callers
-// that only check err fall through into the usecase after a validation failure.
-func parseBodyOK(c *fiber.Ctx, dst any) bool {
-	return parseBody(c, dst) == nil && c.Response().StatusCode() != fiber.StatusBadRequest
-}
-
 func (h *AuthHandler) registerPrivyRoutes(g fiber.Router, requireAuth fiber.Handler, rl func(RouteLimit) fiber.Handler) {
 	g.Post("/privy/exchange", rl(RouteLimit{"privy-exchange", 30, 15 * time.Minute}), h.privyExchange)
 	g.Post("/privy/sync", requireAuth, h.privySync)
@@ -38,7 +30,7 @@ func (h *AuthHandler) registerPrivyRoutes(g fiber.Router, requireAuth fiber.Hand
 // mfa_token when TOTP is on (same response shape as emailVerify).
 func (h *AuthHandler) privyExchange(c *fiber.Ctx) error {
 	var req privyExchangeRequest
-	if !parseBodyOK(c, &req) {
+	if !parseBody(c, &req) {
 		return nil
 	}
 	out, err := h.uc.PrivyExchange(c.Context(), req.AccessToken, req.IdentityToken, sessionMeta(c))
@@ -58,7 +50,7 @@ func (h *AuthHandler) privySync(c *fiber.Ctx) error {
 		return Fail(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "missing account context")
 	}
 	var req privySyncRequest
-	if !parseBodyOK(c, &req) {
+	if !parseBody(c, &req) {
 		return nil
 	}
 	methods, err := h.uc.PrivySync(c.Context(), accountID, req.IdentityToken, sessionMeta(c))

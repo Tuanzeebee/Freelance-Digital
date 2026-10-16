@@ -45,8 +45,12 @@ func testVerifier(t *testing.T) *privy.Verifier {
 }
 
 func postExchange(t *testing.T, app *fiber.App, body string) (int, string) {
+	return postJSON(t, app, "/api/v1/auth/privy/exchange", body)
+}
+
+func postJSON(t *testing.T, app *fiber.App, path, body string) (int, string) {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/privy/exchange", strings.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := app.Test(req)
 	if err != nil {
@@ -84,5 +88,29 @@ func TestPrivyExchange_MissingField_Returns400(t *testing.T) {
 	status, code := postExchange(t, privyApp(t, nil), `{"access_token":"x"}`)
 	if status != 400 || code != "VALIDATION_ERROR" {
 		t.Fatalf("got %d %q", status, code)
+	}
+}
+
+// Regression: parseBody used to write the 400 and then let the handler carry on
+// into the usecase (e.g. register created accounts with an invalid email).
+func TestParseBody_InvalidBodies_Return400(t *testing.T) {
+	tests := []struct {
+		name, path, body, wantCode string
+	}{
+		{"register bad email", "/api/v1/auth/register", `{"email":"not-an-email","password":"correct horse battery"}`, "VALIDATION_ERROR"},
+		{"email start bad email", "/api/v1/auth/email/start", `{"email":"nope"}`, "VALIDATION_ERROR"},
+		{"email verify short otp", "/api/v1/auth/email/verify", `{"email":"a@b.co","otp":"123"}`, "VALIDATION_ERROR"},
+		{"wallet nonce bad address", "/api/v1/auth/wallet/nonce", `{"address":"0x123","chainId":43113}`, "VALIDATION_ERROR"},
+		{"privy exchange missing identity_token", "/api/v1/auth/privy/exchange", `{"access_token":"x"}`, "VALIDATION_ERROR"},
+		{"malformed json", "/api/v1/auth/email/start", `{"email":`, "INVALID_BODY"},
+	}
+	app := privyApp(t, nil)
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			status, code := postJSON(t, app, tc.path, tc.body)
+			if status != 400 || code != tc.wantCode {
+				t.Fatalf("got %d %q, want 400 %q", status, code, tc.wantCode)
+			}
+		})
 	}
 }

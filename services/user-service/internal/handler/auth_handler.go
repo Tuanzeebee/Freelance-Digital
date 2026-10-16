@@ -97,14 +97,19 @@ type resetPasswordRequest struct {
 	NewPassword string `json:"new_password" validate:"required"`
 }
 
-func parseBody(c *fiber.Ctx, dst any) error {
+// parseBody parses and validates the JSON body. It returns false after writing the
+// 400 itself, so the handler must stop with `return nil`. (Returning an error
+// instead would let Fiber's default handler replace the JSON envelope.)
+func parseBody(c *fiber.Ctx, dst any) bool {
 	if err := c.BodyParser(dst); err != nil {
-		return Fail(c, fiber.StatusBadRequest, "INVALID_BODY", "malformed JSON")
+		_ = Fail(c, fiber.StatusBadRequest, "INVALID_BODY", "malformed JSON")
+		return false
 	}
 	if err := validate.Struct(dst); err != nil {
-		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", err.Error())
+		_ = Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", err.Error())
+		return false
 	}
-	return nil
+	return true
 }
 
 // sessionMeta pulls request context for session records / audits.
@@ -129,8 +134,8 @@ func (h *AuthHandler) allowKey(c *fiber.Ctx, key string, limit int, window time.
 
 func (h *AuthHandler) register(c *fiber.Ctx) error {
 	var req registerRequest
-	if err := parseBody(c, &req); err != nil {
-		return err
+	if !parseBody(c, &req) {
+		return nil
 	}
 	if err := h.uc.Register(mailCtx(c), usecase.RegisterInput{
 		Email:       req.Email,
@@ -146,8 +151,8 @@ func (h *AuthHandler) register(c *fiber.Ctx) error {
 
 func (h *AuthHandler) verifyEmail(c *fiber.Ctx) error {
 	var req verifyEmailRequest
-	if err := parseBody(c, &req); err != nil {
-		return err
+	if !parseBody(c, &req) {
+		return nil
 	}
 	if err := h.uc.VerifyEmail(c.Context(), req.Email, req.OTP); err != nil {
 		return mapAuthError(c, err)
@@ -157,8 +162,8 @@ func (h *AuthHandler) verifyEmail(c *fiber.Ctx) error {
 
 func (h *AuthHandler) resendOTP(c *fiber.Ctx) error {
 	var req emailOnlyRequest
-	if err := parseBody(c, &req); err != nil {
-		return err
+	if !parseBody(c, &req) {
+		return nil
 	}
 	if !h.allowKey(c, "resend-otp:email:"+req.Email, 3, time.Hour) {
 		return tooMany(c)
@@ -171,8 +176,8 @@ func (h *AuthHandler) resendOTP(c *fiber.Ctx) error {
 
 func (h *AuthHandler) login(c *fiber.Ctx) error {
 	var req loginRequest
-	if err := parseBody(c, &req); err != nil {
-		return err
+	if !parseBody(c, &req) {
+		return nil
 	}
 	if !h.allowKey(c, "login:email:"+req.Email, 5, 15*time.Minute) {
 		return tooMany(c)
@@ -192,8 +197,8 @@ func (h *AuthHandler) login(c *fiber.Ctx) error {
 // response never reveals whether the email has an account.
 func (h *AuthHandler) emailStart(c *fiber.Ctx) error {
 	var req emailOnlyRequest
-	if err := parseBody(c, &req); err != nil {
-		return err
+	if !parseBody(c, &req) {
+		return nil
 	}
 	if !h.allowKey(c, "email-start:email:"+strings.ToLower(req.Email), 3, 15*time.Minute) {
 		return tooMany(c)
@@ -207,8 +212,8 @@ func (h *AuthHandler) emailStart(c *fiber.Ctx) error {
 // emailVerify redeems the code: session, or mfa_token when TOTP is on.
 func (h *AuthHandler) emailVerify(c *fiber.Ctx) error {
 	var req verifyEmailRequest
-	if err := parseBody(c, &req); err != nil {
-		return err
+	if !parseBody(c, &req) {
+		return nil
 	}
 	out, err := h.uc.EmailVerify(c.Context(), req.Email, req.OTP, sessionMeta(c))
 	if err != nil {
@@ -257,8 +262,8 @@ func (h *AuthHandler) logoutAll(c *fiber.Ctx) error {
 
 func (h *AuthHandler) forgotPassword(c *fiber.Ctx) error {
 	var req emailOnlyRequest
-	if err := parseBody(c, &req); err != nil {
-		return err
+	if !parseBody(c, &req) {
+		return nil
 	}
 	if !h.allowKey(c, "forgot-password:email:"+req.Email, 3, time.Hour) {
 		return tooMany(c)
@@ -272,8 +277,8 @@ func (h *AuthHandler) forgotPassword(c *fiber.Ctx) error {
 
 func (h *AuthHandler) resetPassword(c *fiber.Ctx) error {
 	var req resetPasswordRequest
-	if err := parseBody(c, &req); err != nil {
-		return err
+	if !parseBody(c, &req) {
+		return nil
 	}
 	if err := h.uc.ResetPassword(c.Context(), req.Token, req.NewPassword); err != nil {
 		return mapAuthError(c, err)
