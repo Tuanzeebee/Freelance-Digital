@@ -145,6 +145,29 @@ export async function emailVerify(email: string, otp: string): Promise<LoginResu
   return acceptOrMFA(await api<MaybeMFA>('/auth/email/verify', { body: { email: email.trim(), otp }, noRefresh: true }));
 }
 
+/** Privy login: swap a Privy access + identity token for a Prova session. */
+export async function privyExchange(accessToken: string, identityToken: string): Promise<LoginResult> {
+  return acceptOrMFA(
+    await api<MaybeMFA>('/auth/privy/exchange', {
+      body: { access_token: accessToken, identity_token: identityToken },
+      noRefresh: true,
+    }),
+  );
+}
+
+/** Mirrors the Privy account's linked login methods onto the signed-in account. */
+export async function privySync(identityToken: string): Promise<{ type: string; label: string }[]> {
+  const out = await api<{ linked_methods: { type: string; label: string }[] }>('/auth/privy/sync', {
+    body: { identity_token: identityToken },
+  });
+  await loadMe();
+  return out.linked_methods;
+}
+
+export function isRestrictedError(err: unknown): boolean {
+  return err instanceof ApiError && (err.code === 'ACCOUNT_BANNED' || err.code === 'ACCOUNT_SUSPENDED');
+}
+
 export type OAuthProvider = 'google' | 'github';
 
 /** Full-page redirect target; the backend bounces back to /oauth/callback. */

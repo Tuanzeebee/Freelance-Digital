@@ -64,6 +64,8 @@ services:
       # Repo-root context: npm ci from the workspace package-lock.json.
       context: .
       dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_PRIVY_APP_ID: ${NEXT_PUBLIC_PRIVY_APP_ID:-}
     ports: ["3000:3000"]
     depends_on: [api-gateway]
 
