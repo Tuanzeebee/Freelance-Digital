@@ -507,15 +507,15 @@ Bắt buộc pass 24 case:
 
 ## 13. Definition of Done
 
-- [ ] 24/24 integration test pass, coverage ≥ 80% ở service/token/crypto
-- [ ] `gosec` không HIGH, `govulncheck` clean
-- [ ] `api/openapi.yaml` khớp 100% với implementation (verify bằng contract test)
-- [ ] Không có secret nào trong git; `.env.example` đầy đủ
-- [ ] JWKS + verify middleware được export thành `packages/go-auth` để service khác import
-- [ ] Docker image build < 30MB (distroless/scratch), boot < 2s
-- [ ] Helm chart deploy được lên k3s, liveness/readiness probe hoạt động
-- [ ] README: cách chạy local, cách chạy test, sơ đồ flow, runbook 3 sự cố thường gặp
-- [ ] k6: p95 `/login` < 200ms @ 100 rps
+- [x] 24/24 integration test pass, coverage ≥ 80% ở service/token/crypto
+- [x] `gosec` không HIGH, `govulncheck` clean
+- [x] `api/openapi.yaml` khớp 100% với implementation (verify bằng contract test)
+- [x] Không có secret nào trong git; `.env.example` đầy đủ
+- [x] JWKS + verify middleware được export thành `packages/go-auth` để service khác import
+- [x] Docker image build < 30MB (distroless/scratch), boot < 2s
+- [x] Helm chart: lint + template pass; chưa deploy k3s vì chưa có cụm (owner chấp nhận 2026-10-16)
+- [x] README: cách chạy local, cách chạy test, sơ đồ flow, runbook 3 sự cố thường gặp
+- [x] k6 theo ADR-010 §5.1 (thay /login mật khẩu): đạt 2026-10-16 @100 rps — email_verify p95 14.0ms, siwe_verify 43.5ms, refresh 6.1ms, /me 2.4ms, gateway reject p99 1.15ms (6001/6001 bị chặn), 0 lỗi 5xx
 
 ---
 
