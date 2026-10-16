@@ -24,8 +24,10 @@ import PricingPage from '../landing/PricingPage';
 import LoadingOverlay from './LoadingOverlay';
 import OnboardingPageView, { OnboardingData } from '../auth/OnboardingPageView';
 import { AuthUserData, toAuthUserData } from '../auth/AuthView';
+import PrivyLoginGate from '../auth/PrivyLoginGate';
 import { canSell, getSession, legacyProfile, logout, restoreSession, selectRole } from '@/lib/session';
 import { setApiLang } from '@/lib/api';
+import { PRIVY_ENABLED } from '@/lib/privy';
 import { readNav, writeNav } from '@/lib/nav';
 import FloatingScrollButton from './FloatingScrollButton';
 import DashboardHeader from '../workspace/DashboardHeader';
@@ -502,6 +504,27 @@ export default function ClientLayout() {
     }
   };
 
+  const authModal = (
+    <AnimatePresence>
+      {(isAuthModalOpen || currentView === 'login' || currentView === 'register') && (
+        <AuthView
+          lang={lang}
+          isModal={true}
+          onBack={() => {
+            setIsAuthModalOpen(false);
+            if (currentView === 'login' || currentView === 'register') {
+              setCurrentView('landing');
+            }
+          }}
+          onAuthSuccess={(userData) => {
+            setIsAuthModalOpen(false);
+            handleAuthSuccess(userData);
+          }}
+        />
+      )}
+    </AnimatePresence>
+  );
+
   return (
     <div
       id="prova-root"
@@ -580,24 +603,17 @@ export default function ClientLayout() {
       </main>
 
       {/* Centered Focused Login Modal with Blurred Backdrop */}
-      <AnimatePresence>
-        {(isAuthModalOpen || currentView === 'login' || currentView === 'register') && (
-          <AuthView 
-            lang={lang} 
-            isModal={true}
-            onBack={() => {
-              setIsAuthModalOpen(false);
-              if (currentView === 'login' || currentView === 'register') {
-                setCurrentView('landing');
-              }
-            }} 
-            onAuthSuccess={(userData) => {
-              setIsAuthModalOpen(false);
-              handleAuthSuccess(userData);
-            }}
-          />
-        )}
-      </AnimatePresence>
+      {PRIVY_ENABLED ? (
+        <PrivyLoginGate
+          lang={lang}
+          onSession={(s) => handleAuthSuccess(toAuthUserData(s))}
+          onNeedsModal={() => setIsAuthModalOpen(true)}
+        >
+          {authModal}
+        </PrivyLoginGate>
+      ) : (
+        authModal
+      )}
 
       {/* Floating loading indicator: the current screen stays visible underneath */}
       <AnimatePresence>

@@ -6,6 +6,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { api, API_BASE, ApiError, AuthPayload, onSessionExpired, refreshSession, setAccessToken, tokenClaims } from './api';
+import { privyLogout } from './privy';
 
 export interface Session {
   accountId: string;
@@ -22,7 +23,7 @@ export interface Session {
 
 type Listener = () => void;
 let current: Session | null = null;
-let restored = false;
+let restoring: Promise<void> | null = null;
 const listeners = new Set<Listener>();
 
 function emit(next: Session | null) {
@@ -104,20 +105,22 @@ async function accept(p: AuthPayload): Promise<Session> {
 
 onSessionExpired(() => emit(null));
 
-/** Restores the session from the refresh cookie once per page load. */
+/**
+ * Restores the session from the refresh cookie once per page load. Every
+ * caller waits for that one attempt (the Privy login gate must not mistake a
+ * restore in flight for "signed out").
+ */
 export async function restoreSession(): Promise<Session | null> {
-  if (restored) return current;
-  restored = true;
-  if (!(await refreshSession())) {
-    emit(null);
-    return null;
-  }
-  try {
-    return await loadMe();
-  } catch {
-    emit(null);
-    return null;
-  }
+  restoring ??= (async () => {
+    if (!(await refreshSession())) return emit(null);
+    try {
+      await loadMe();
+    } catch {
+      emit(null);
+    }
+  })();
+  await restoring;
+  return current;
 }
 
 export type LoginResult = { session: Session } | { mfaToken: string };
@@ -238,4 +241,5 @@ export async function logout(): Promise<void> {
   }
   setAccessToken(null);
   emit(null);
+  await privyLogout();
 }

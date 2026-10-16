@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError, setAccessToken } from './api';
-import { isRestrictedError, privyExchange, privySync } from './session';
+import { setPrivyLogout } from './privy';
+import { getSession, isRestrictedError, logout, privyExchange, privySync, restoreSession } from './session';
 
 const ok = (data: unknown, status = 200) =>
   new Response(JSON.stringify({ success: true, data, meta: {} }), { status });
@@ -65,5 +66,25 @@ describe('privy session', () => {
     expect(isRestrictedError(new ApiError(403, 'ACCOUNT_SUSPENDED', 'x'))).toBe(true);
     expect(isRestrictedError(new ApiError(401, 'INVALID_TOKEN', 'x'))).toBe(false);
     expect(isRestrictedError(new Error('x'))).toBe(false);
+  });
+
+  it('logout also signs out of Privy, and a failing Privy logout does not break it', async () => {
+    const privyOut = vi.fn().mockRejectedValue(new Error('privy down'));
+    setPrivyLogout(privyOut);
+    fetchMock.mockResolvedValueOnce(ok(null));
+    await expect(logout()).resolves.toBeUndefined();
+    expect(privyOut).toHaveBeenCalledTimes(1);
+    expect(getSession()).toBeNull();
+    setPrivyLogout(null);
+  });
+
+  it('concurrent restoreSession calls share one restore and both see the session', async () => {
+    const token = jwt({ sub: 'acc-2', roles: ['CLIENT'], exp: 9999999999 });
+    const me2 = { ...me, account: { ...me.account, id: 'acc-2' } };
+    fetchMock.mockResolvedValueOnce(ok({ access_token: token })).mockResolvedValueOnce(ok(me2));
+    const [a, b] = await Promise.all([restoreSession(), restoreSession()]);
+    expect(a?.accountId).toBe('acc-2');
+    expect(b?.accountId).toBe('acc-2');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

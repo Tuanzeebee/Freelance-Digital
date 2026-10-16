@@ -1,0 +1,114 @@
+import { act, renderHook } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ApiError } from './api';
+import { privyLogout } from './privy';
+import { privyExchange, restoreSession, type Session } from './session';
+import { usePrivyLogin } from './usePrivyLogin';
+
+const privy = vi.hoisted(() => ({
+  authenticated: false,
+  identityToken: null as string | null,
+  getAccessToken: vi.fn(),
+  logout: vi.fn(),
+}));
+
+vi.mock('@privy-io/react-auth', () => ({
+  usePrivy: () => ({ ready: true, authenticated: privy.authenticated, getAccessToken: privy.getAccessToken, logout: privy.logout }),
+  useIdentityToken: () => ({ identityToken: privy.identityToken }),
+  useLoginWithOAuth: () => ({ initOAuth: vi.fn(), loading: false, state: { status: 'initial' } }),
+  useLoginWithEmail: () => ({ sendCode: vi.fn(), loginWithCode: vi.fn(), state: { status: 'initial' } }),
+}));
+
+vi.mock('./session', async (orig) => ({
+  ...(await orig<typeof import('./session')>()),
+  privyExchange: vi.fn(),
+  restoreSession: vi.fn(),
+}));
+
+const session: Session = { accountId: 'acc-1', email: 'a@b.co', displayName: 'Ann', roles: ['CLIENT'], wallets: [], createdAt: 0 };
+
+// Lets the hook's async exchange settle.
+const flush = () => act(() => new Promise((r) => setTimeout(r, 0)));
+
+function signInPrivy(identityToken: string | null = 'id-1') {
+  privy.authenticated = true;
+  privy.identityToken = identityToken;
+}
+
+describe('usePrivyLogin', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    privy.authenticated = false;
+    privy.identityToken = null;
+    privy.getAccessToken.mockResolvedValue('privy-at');
+    privy.logout.mockResolvedValue(undefined);
+    vi.mocked(restoreSession).mockResolvedValue(null);
+    vi.mocked(privyExchange).mockResolvedValue({ session });
+  });
+
+  it('exchanges exactly once when Privy becomes authenticated', async () => {
+    const onSession = vi.fn();
+    const { result, rerender } = renderHook(() => usePrivyLogin(onSession));
+    await flush();
+    expect(privyExchange).not.toHaveBeenCalled();
+
+    signInPrivy('id-1');
+    rerender();
+    await flush();
+    privy.identityToken = 'id-2'; // Privy refreshed its token
+    rerender();
+    await flush();
+
+    expect(privyExchange).toHaveBeenCalledTimes(1);
+    expect(privyExchange).toHaveBeenCalledWith('privy-at', 'id-1');
+    expect(onSession).toHaveBeenCalledWith(session);
+    expect(result.current.status).toBe('done');
+  });
+
+  it('does not exchange while identity token is missing', async () => {
+    signInPrivy(null);
+    const { result, rerender } = renderHook(() => usePrivyLogin(vi.fn()));
+    await flush();
+    rerender();
+    await flush();
+    expect(privyExchange).not.toHaveBeenCalled();
+    expect(result.current.status).toBe('idle');
+  });
+
+  it('skips exchange when a Prova session already exists', async () => {
+    vi.mocked(restoreSession).mockResolvedValue(session);
+    signInPrivy();
+    const onSession = vi.fn();
+    const { result } = renderHook(() => usePrivyLogin(onSession));
+    await flush();
+    expect(privyExchange).not.toHaveBeenCalled();
+    expect(onSession).not.toHaveBeenCalled();
+    expect(result.current.status).toBe('idle');
+  });
+
+  it('goes to mfa with mfaToken when exchange returns mfaToken', async () => {
+    vi.mocked(privyExchange).mockResolvedValue({ mfaToken: 'mfa-1' });
+    signInPrivy();
+    const onSession = vi.fn();
+    const { result } = renderHook(() => usePrivyLogin(onSession));
+    await flush();
+    expect(result.current.status).toBe('mfa');
+    expect(result.current.mfaToken).toBe('mfa-1');
+    expect(onSession).not.toHaveBeenCalled();
+  });
+
+  it('goes to restricted when exchange fails with ACCOUNT_BANNED', async () => {
+    vi.mocked(privyExchange).mockRejectedValue(new ApiError(403, 'ACCOUNT_BANNED', 'banned'));
+    signInPrivy();
+    const { result } = renderHook(() => usePrivyLogin(vi.fn()));
+    await flush();
+    expect(result.current.status).toBe('restricted');
+  });
+
+  it('registers Privy logout for session.logout', async () => {
+    renderHook(() => usePrivyLogin(vi.fn()));
+    await privyLogout();
+    expect(privy.logout).toHaveBeenCalledTimes(1);
+  });
+});
