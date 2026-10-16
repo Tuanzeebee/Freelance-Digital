@@ -60,6 +60,7 @@ func (h *AuthHandler) Register(r fiber.Router, requireAuth fiber.Handler, rl fun
 	g.Post("/email/start", rl(RouteLimit{"email-start", 10, time.Hour}), h.emailStart)
 	g.Post("/email/verify", rl(RouteLimit{"email-verify", 20, 15 * time.Minute}), h.emailVerify)
 	h.registerWalletRoutes(g, requireAuth, rl)
+	h.registerPrivyRoutes(g, requireAuth, rl)
 	h.registerMFARoutes(g, requireAuth, rl)
 	h.registerOAuthRoutes(g, rl)
 }
@@ -364,6 +365,10 @@ func mapAuthError(c *fiber.Ctx, err error) error {
 		return Fail(c, fiber.StatusForbidden, "OAUTH_EMAIL_UNVERIFIED", "email chưa được nhà cung cấp xác thực — không thể liên kết (D3)")
 	case errors.Is(err, usecase.ErrOAuthExchangeFailed):
 		return Fail(c, fiber.StatusUnauthorized, "OAUTH_EXCHANGE_FAILED", "trao đổi mã OAuth thất bại — thử đăng nhập lại")
+	case errors.Is(err, usecase.ErrPrivyNotConfigured):
+		return Fail(c, fiber.StatusServiceUnavailable, "PRIVY_NOT_CONFIGURED", "đăng nhập Privy chưa được cấu hình trên môi trường này")
+	case errors.Is(err, usecase.ErrPrivyIdentityMismatch):
+		return Fail(c, fiber.StatusForbidden, "PRIVY_IDENTITY_MISMATCH", "danh tính Privy không thuộc tài khoản này")
 	case errors.Is(err, usecase.ErrOTPInvalid):
 		return Fail(c, fiber.StatusUnauthorized, "OTP_INVALID", "mã xác thực không đúng hoặc đã hết hạn")
 	case errors.Is(err, usecase.ErrTokenReused):
