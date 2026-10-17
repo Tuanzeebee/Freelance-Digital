@@ -22,6 +22,28 @@ interface State {
 
 const IDLE: State = { status: 'idle' };
 
+// Set when this tab starts a Privy sign-in; sessionStorage survives the
+// same-tab OAuth redirect. Only a marked login may mint a Prova session.
+const FRESH_LOGIN = 'prova_privy_login';
+
+function markFreshLogin() {
+  try {
+    sessionStorage.setItem(FRESH_LOGIN, '1');
+  } catch {
+    // storage blocked: the login then cannot be exchanged, never the reverse
+  }
+}
+
+function takeFreshLogin(): boolean {
+  try {
+    const marked = sessionStorage.getItem(FRESH_LOGIN) === '1';
+    sessionStorage.removeItem(FRESH_LOGIN);
+    return marked;
+  } catch {
+    return false;
+  }
+}
+
 function message(err: unknown, lang: 'VN' | 'EN') {
   if (typeof err !== 'string') return errorMessage(err, lang);
   return `${lang === 'VN' ? 'Đăng nhập không thành công' : 'Sign-in failed'} (${err})`;
@@ -56,7 +78,14 @@ export function usePrivyLogin(onSession: (s: Session) => void, lang: 'VN' | 'EN'
     exchanged.current = true;
     void (async () => {
       // A reload restores the Prova session while Privy restores its own: wait for it.
-      if (await restoreSession()) return;
+      const existing = await restoreSession();
+      if (!takeFreshLogin()) {
+        // A Privy session alone must not outlive a revoked or expired Prova
+        // session (logout-all, refresh revocation, the 7-day limit).
+        if (!existing) void logout().catch(() => undefined);
+        return;
+      }
+      // An explicit sign-in wins, even over another account's Prova session.
       setState({ status: 'exchanging' });
       try {
         const accessToken = await getAccessToken();
@@ -83,10 +112,12 @@ export function usePrivyLogin(onSession: (s: Session) => void, lang: 'VN' | 'EN'
     /** Resolves once the redirect to the provider starts; rejects if it cannot. */
     loginWithGoogle: () => {
       setState(IDLE);
+      markFreshLogin();
       return initOAuth({ provider: 'google' });
     },
     loginWithGithub: () => {
       setState(IDLE);
+      markFreshLogin();
       return initOAuth({ provider: 'github' });
     },
     sendEmailCode: async (email: string) => {
@@ -96,6 +127,7 @@ export function usePrivyLogin(onSession: (s: Session) => void, lang: 'VN' | 'EN'
     /** Signs in to Privy; the exchange then runs on its own. */
     verifyEmailCode: async (code: string) => {
       setState(IDLE);
+      markFreshLogin();
       await loginWithCode({ code });
     },
   };

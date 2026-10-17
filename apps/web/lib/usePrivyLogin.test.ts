@@ -36,9 +36,13 @@ function signInPrivy(identityToken: string | null = 'id-1') {
   privy.identityToken = identityToken;
 }
 
+// What loginWithGoogle / loginWithGithub / verifyEmailCode leave behind in this tab.
+const markFreshLogin = () => sessionStorage.setItem('prova_privy_login', '1');
+
 describe('usePrivyLogin', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    sessionStorage.clear();
     privy.authenticated = false;
     privy.identityToken = null;
     privy.getAccessToken.mockResolvedValue('privy-at');
@@ -50,6 +54,7 @@ describe('usePrivyLogin', () => {
   it('exchanges exactly once when Privy becomes authenticated', async () => {
     const onSession = vi.fn();
     const { result, rerender } = renderHook(() => usePrivyLogin(onSession));
+    await act(() => result.current.verifyEmailCode('123456'));
     await flush();
     expect(privyExchange).not.toHaveBeenCalled();
 
@@ -67,6 +72,7 @@ describe('usePrivyLogin', () => {
   });
 
   it('does not exchange while identity token is missing', async () => {
+    markFreshLogin();
     signInPrivy(null);
     const { result, rerender } = renderHook(() => usePrivyLogin(vi.fn()));
     await flush();
@@ -74,6 +80,12 @@ describe('usePrivyLogin', () => {
     await flush();
     expect(privyExchange).not.toHaveBeenCalled();
     expect(result.current.status).toBe('idle');
+
+    privy.identityToken = 'id-1';
+    rerender();
+    await flush();
+    expect(privyExchange).toHaveBeenCalledTimes(1);
+    expect(privyExchange).toHaveBeenCalledWith('privy-at', 'id-1');
   });
 
   it('skips exchange when a Prova session already exists', async () => {
@@ -84,11 +96,41 @@ describe('usePrivyLogin', () => {
     await flush();
     expect(privyExchange).not.toHaveBeenCalled();
     expect(onSession).not.toHaveBeenCalled();
+    expect(privy.logout).not.toHaveBeenCalled();
     expect(result.current.status).toBe('idle');
+  });
+
+  it('does not exchange and logs out of Privy when authenticated without a fresh-login marker', async () => {
+    signInPrivy();
+    const onSession = vi.fn();
+    renderHook(() => usePrivyLogin(onSession));
+    await flush();
+    expect(privyExchange).not.toHaveBeenCalled();
+    expect(onSession).not.toHaveBeenCalled();
+    expect(privy.logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('explicit login exchanges even when a Prova session exists', async () => {
+    vi.mocked(restoreSession).mockResolvedValue(session);
+    const other: Session = { ...session, accountId: 'acc-2' };
+    vi.mocked(privyExchange).mockResolvedValue({ session: other });
+    // Click Google, then the redirect reloads the page in the same tab.
+    const before = renderHook(() => usePrivyLogin(vi.fn()));
+    act(() => void before.result.current.loginWithGoogle());
+    before.unmount();
+
+    signInPrivy();
+    const onSession = vi.fn();
+    const { result } = renderHook(() => usePrivyLogin(onSession));
+    await flush();
+    expect(privyExchange).toHaveBeenCalledTimes(1);
+    expect(onSession).toHaveBeenCalledWith(other);
+    expect(result.current.status).toBe('done');
   });
 
   it('goes to mfa with mfaToken when exchange returns mfaToken', async () => {
     vi.mocked(privyExchange).mockResolvedValue({ mfaToken: 'mfa-1' });
+    markFreshLogin();
     signInPrivy();
     const onSession = vi.fn();
     const { result } = renderHook(() => usePrivyLogin(onSession));
@@ -100,6 +142,7 @@ describe('usePrivyLogin', () => {
 
   it('goes to restricted when exchange fails with ACCOUNT_BANNED', async () => {
     vi.mocked(privyExchange).mockRejectedValue(new ApiError(403, 'ACCOUNT_BANNED', 'banned'));
+    markFreshLogin();
     signInPrivy();
     const { result } = renderHook(() => usePrivyLogin(vi.fn()));
     await flush();
