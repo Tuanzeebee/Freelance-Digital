@@ -1,6 +1,7 @@
 # ĐẶC TẢ THỰC THI ĐÃ THẨM ĐỊNH — M19/M20/M21 DUAL-RAIL CHECKOUT
 
 > Trạng thái: **Sẵn sàng làm căn cứ cho lượt AI triển khai tiếp theo**  
+> **Cập nhật 16/10/2026 ([ADR-011](../decisions/011-payment-vietqr-primary-crypto-demo.md)):** M21 (ví Fuji) chỉ còn là demo. Tiền thật chỉ đi qua VietQR (M20).  
 > Ngày thẩm định: **16/09/2026**  
 > Phạm vi: M19 Order tối giản + M20 Pay-Fiat bằng QR + M21 thanh toán bằng ví tự quản trên Avalanche Fuji  
 > Không phải tư vấn pháp lý; mọi luồng tiền thật phải được pháp chế và đối tác thanh toán phê duyệt trước khi production.
