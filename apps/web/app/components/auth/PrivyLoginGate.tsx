@@ -4,8 +4,11 @@
 // provider). Google/GitHub return by full-page redirect with the login modal
 // usually closed, so the Privy → Prova exchange lives here and AuthView reads
 // it from context. The embedded wallet is wired into wagmi here too.
-import { createContext, useEffect, type ReactNode } from 'react';
+// A finished link is mirrored to the Prova account here as well.
+import { useLinkAccount } from '@privy-io/react-auth';
+import React, { createContext, useEffect, type ReactNode } from 'react';
 
+import { syncLinkedMethods } from '@/lib/privyLinkSync';
 import type { Session } from '@/lib/session';
 import { useEmbeddedWallet } from '@/lib/useEmbeddedWallet';
 import { usePrivyLogin } from '@/lib/usePrivyLogin';
@@ -27,6 +30,9 @@ export default function PrivyLoginGate({ lang, onSession, onNeedsModal, children
   const login = usePrivyLogin(onSession, lang);
   const { status } = login;
   useEmbeddedWallet();
+  // OAuth links return by full-page redirect, so the sync is registered here, not in the Settings section.
+  // Linking never sets the login marker: it must not trigger a token exchange.
+  useLinkAccount({ onSuccess: () => void syncLinkedMethods().catch(() => {}) });
   useEffect(() => {
     if (status === 'mfa' || status === 'restricted' || status === 'error') onNeedsModal();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the status changes
