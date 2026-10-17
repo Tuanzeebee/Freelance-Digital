@@ -11,7 +11,10 @@ import { privySync } from './session';
  */
 export async function syncLinkedMethods(): Promise<void> {
   const token = await getIdentityToken();
-  if (!token) return;
+  if (!token) {
+    console.warn('Privy link sync skipped: no identity token');
+    return;
+  }
   try {
     await privySync(token);
   } catch (e) {

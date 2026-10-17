@@ -12,8 +12,9 @@ import {
   Check
 } from 'lucide-react';
 
-import { errorMessage } from '@/lib/api';
-import { totpConfirm, totpSetup } from '@/lib/twofa';
+import { ApiError, errorMessage } from '@/lib/api';
+import { useSession } from '@/lib/session';
+import { pendingTotpSetup, totpConfirm } from '@/lib/twofa';
 
 interface TwoFactorAuthViewProps {
   lang: 'VN' | 'EN';
@@ -30,18 +31,25 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
   const [verifying, setVerifying] = useState(false);
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
+  const [alreadyOn, setAlreadyOn] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const accountId = useSession()?.accountId ?? '';
 
-  // One pending secret per visit: re-running setup would invalidate the QR already scanned
+  // Shares one pending secret across remounts and copies: a second setup call would invalidate the QR already scanned
   useEffect(() => {
     let live = true;
-    totpSetup()
+    pendingTotpSetup(accountId)
       .then((r) => live && setSetup(r))
-      .catch((e) => live && setSetupError(errorMessage(e, lang)));
+      .catch((e) => {
+        if (!live) return;
+        if (e instanceof ApiError && e.code === 'TOTP_ALREADY_ENABLED') setAlreadyOn(true);
+        else setSetupError(errorMessage(e, lang));
+      });
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a language change must not restart enrolment
-  }, []);
+  }, [accountId, attempt]);
 
   // The base32 secret for apps that cannot scan, taken from the otpauth URL
   const secret = setup ? new URL(setup.otpauthUrl).searchParams.get('secret') : null;
@@ -64,6 +72,8 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
       enterCodeDesc: "Vui lòng nhập mã 6 chữ số từ ứng dụng Authenticator của bạn để hoàn tất.",
       verifyBtn: "Xác minh & Kích hoạt",
       loadingQr: "Đang tạo mã QR...",
+      retry: "Thử lại",
+      alreadyOn: "2FA đã được bật trên tài khoản này.",
       recoveryTitle: "Mã khôi phục",
       recoveryDesc: "Lưu các mã này ở nơi an toàn. Mỗi mã dùng được một lần và chỉ hiển thị lúc này.",
       copy: "Sao chép mã khôi phục",
@@ -89,6 +99,8 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
       enterCodeDesc: "Please input the 6-digit code shown in your Authenticator app.",
       verifyBtn: "Verify & Enable",
       loadingQr: "Generating QR code...",
+      retry: "Retry",
+      alreadyOn: "2FA is already active on this account.",
       recoveryTitle: "Recovery codes",
       recoveryDesc: "Keep these codes somewhere safe. Each works once and they are shown only now.",
       copy: "Copy recovery codes",
@@ -317,7 +329,7 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
                       className="relative w-full h-full rounded-xl bg-white p-2.5 object-contain"
                     />
                   ) : (
-                    <p className="text-[11px] font-bold text-slate-400">{setupError ? '—' : t.loadingQr}</p>
+                    <p className="text-[11px] font-bold text-slate-400">{setupError || alreadyOn ? '—' : t.loadingQr}</p>
                   )}
                 </div>
 
@@ -326,10 +338,25 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
                     {t.cannotScan} <span className="font-mono text-slate-800 dark:text-slate-200 select-all">{secret}</span>
                   </p>
                 )}
+                {alreadyOn && (
+                  <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-4">{t.alreadyOn}</p>
+                )}
                 {setupError && (
-                  <p className="text-[11px] font-bold text-rose-500 mt-4 bg-rose-50 dark:bg-rose-950/20 py-1.5 px-3 rounded-lg border border-rose-100 dark:border-rose-900/30">
-                    {setupError}
-                  </p>
+                  <div className="mt-4">
+                    <p className="text-[11px] font-bold text-rose-500 bg-rose-50 dark:bg-rose-950/20 py-1.5 px-3 rounded-lg border border-rose-100 dark:border-rose-900/30">
+                      {setupError}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSetupError('');
+                        setAttempt((n) => n + 1);
+                      }}
+                      className="mt-2 text-[11px] font-extrabold text-[#0052FF] dark:text-blue-400 hover:underline cursor-pointer"
+                    >
+                      {t.retry}
+                    </button>
+                  </div>
                 )}
               </div>
 
