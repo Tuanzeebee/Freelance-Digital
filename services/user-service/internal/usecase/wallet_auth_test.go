@@ -314,6 +314,18 @@ func TestWalletVerify_BannedAccount_Rejected(t *testing.T) {
 	}
 }
 
+// R23 leaves external-wallet SIWE as it was: no TOTP step (owner follow-up).
+func TestWalletVerify_ExternalWalletWithTOTP_StillLogsIn(t *testing.T) {
+	fx := newAuthFixture(t)
+	first := fx.walletLogin(t, addr1, key1)
+	fx.accounts.accounts[first.Account.ID].TOTPEnabled = true
+
+	second := fx.walletLogin(t, addr1, key1)
+	if second.AccessToken == "" || second.MFARequired || second.Account.ID != first.Account.ID {
+		t.Fatalf("external wallet login changed: %+v", second)
+	}
+}
+
 // ---- auth-8: linking ----
 
 // linkWallet runs the authenticated link flow for an account.

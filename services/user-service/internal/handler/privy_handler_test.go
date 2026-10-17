@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -112,5 +113,16 @@ func TestParseBody_InvalidBodies_Return400(t *testing.T) {
 				t.Fatalf("got %d %q, want 400 %q", status, code, tc.wantCode)
 			}
 		})
+	}
+}
+
+func TestMapAuthError_EmbeddedWalletUsePrivy_Returns403(t *testing.T) {
+	app := fiber.New()
+	app.Post("/x", func(c *fiber.Ctx) error {
+		return mapAuthError(c, fmt.Errorf("AuthUsecase.WalletVerify: %w", usecase.ErrEmbeddedWalletUsePrivy))
+	})
+	status, code := postJSON(t, app, "/x", "{}")
+	if status != 403 || code != "EMBEDDED_WALLET_USE_PRIVY" {
+		t.Fatalf("got %d %q", status, code)
 	}
 }

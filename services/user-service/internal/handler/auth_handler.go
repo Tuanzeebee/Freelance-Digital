@@ -398,6 +398,8 @@ func mapAuthError(c *fiber.Ctx, err error) error {
 		return Fail(c, fiber.StatusConflict, "WALLET_ALREADY_LINKED", "ví đã được liên kết với một tài khoản")
 	case errors.Is(err, usecase.ErrWalletLastCredential):
 		return Fail(c, fiber.StatusBadRequest, "WALLET_LAST_CREDENTIAL", "không thể xoá ví cuối cùng của tài khoản không có mật khẩu")
+	case errors.Is(err, usecase.ErrEmbeddedWalletUsePrivy):
+		return Fail(c, fiber.StatusForbidden, "EMBEDDED_WALLET_USE_PRIVY", "ví nhúng chỉ đăng nhập được bằng Google, GitHub hoặc mã email")
 	case errors.Is(err, usecase.ErrWalletNotFound):
 		return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "không tìm thấy ví")
 	case errors.Is(err, usecase.ErrEmailTaken):

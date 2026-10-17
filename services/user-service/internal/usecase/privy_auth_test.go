@@ -530,6 +530,30 @@ func TestPrivyExchange_LongDisplayName_Truncated(t *testing.T) {
 	}
 }
 
+// C1 (R23): an embedded wallet is persisted as verified, so SIWE with its
+// exported key used to mint a session past TOTP. It signs in through Privy only.
+func TestWalletVerify_EmbeddedWallet_ReturnsErrEmbeddedWalletUsePrivy(t *testing.T) {
+	fx := newAuthFixture(t)
+	mint := fx.withPrivy(t)
+	out := mustPrivyEx(t, fx, mint, "did:privy:emb", laEmail("an@gmail.com"), laEmbedded(addr1))
+	sessions := len(fx.refresh.tokens)
+
+	for _, totp := range []bool{false, true} {
+		fx.accounts.accounts[out.Account.ID].TOTPEnabled = totp
+		msg, err := fx.uc.WalletNonce(context.Background(), addr1, 43113)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := fx.uc.WalletVerify(context.Background(), msg, signSIWE(t, msg, key1), privyMeta)
+		if !errors.Is(err, ErrEmbeddedWalletUsePrivy) || res != nil {
+			t.Fatalf("totp=%v: session=%v err=%v; want ErrEmbeddedWalletUsePrivy", totp, res != nil, err)
+		}
+	}
+	if len(fx.refresh.tokens) != sessions || fx.countAudit("login.success") != 1 {
+		t.Fatalf("no session may be issued: refresh=%d audit=%v", len(fx.refresh.tokens), fx.audit.actions)
+	}
+}
+
 // ---- PrivySync ----
 
 func TestPrivySync_DIDOfOtherAccount_Rejected(t *testing.T) {

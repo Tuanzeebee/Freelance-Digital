@@ -25,6 +25,9 @@ import (
 // privyEmbeddedChainID: embedded wallets live on Avalanche Fuji (ADR-010 §3.5).
 const privyEmbeddedChainID int64 = 43113
 
+// walletTypeEmbedded is account_wallets.wallet_type for a Privy embedded wallet.
+const walletTypeEmbedded = "embedded"
+
 // PrivyExchange verifies the Privy access + identity tokens and returns a
 // Prova session (or the MFA step), creating the account on the DID's first
 // login. Every verification failure is ErrInvalidToken.
@@ -269,7 +272,7 @@ func createEmbeddedWallet(ctx context.Context, r repository.Repos, accountID uui
 	if err := r.Wallets.Create(ctx, &entity.AccountWallet{
 		AccountID:     accountID,
 		WalletAddress: addr,
-		WalletType:    "embedded",
+		WalletType:    walletTypeEmbedded,
 		ChainID:       privyEmbeddedChainID,
 		IsPrimary:     primary,
 		VerifiedAt:    &now,

@@ -35,6 +35,9 @@ var (
 	ErrWalletAlreadyLinked  = errors.New("wallet already linked to an account")
 	ErrWalletLastCredential = errors.New("cannot remove the last credential of a passwordless account")
 	ErrWalletNotFound       = errors.New("wallet not found")
+	// ErrEmbeddedWalletUsePrivy: a Privy embedded wallet never signs in by SIWE;
+	// only /auth/privy/exchange, which has the TOTP gate, logs it in (R23).
+	ErrEmbeddedWalletUsePrivy = errors.New("embedded wallet signs in through Privy only")
 )
 
 const (
@@ -173,6 +176,9 @@ func (u *AuthUsecase) WalletVerify(ctx context.Context, message, signature strin
 	wallet, err := u.wallets.GetByAddress(ctx, lowerAddr)
 	switch {
 	case err == nil:
+		if wallet.WalletType == walletTypeEmbedded {
+			return nil, fmt.Errorf("AuthUsecase.WalletVerify: %w", ErrEmbeddedWalletUsePrivy)
+		}
 		acct, err := u.accounts.GetByID(ctx, wallet.AccountID)
 		if err != nil {
 			return nil, fmt.Errorf("AuthUsecase.WalletVerify: %w", err)
