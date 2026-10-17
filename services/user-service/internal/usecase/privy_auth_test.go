@@ -114,8 +114,9 @@ func (failingSender) Send(context.Context, string, string, string) error {
 	return errors.New("smtp down")
 }
 
-// privyMint signs a Privy-style ES256 token for did; linked (may be nil)
-// becomes the identity token's linked_accounts claim.
+// privyMint signs a Privy-style ES256 token for did. linked == nil mints an
+// access token (sid, no linked_accounts); non-nil, even empty, mints an
+// identity token whose linked_accounts claim is linked.
 type privyMint func(did string, linked []map[string]any) string
 
 const privyTestApp = "app-test"
@@ -146,7 +147,9 @@ func (fx *authFixture) withPrivy(t *testing.T) privyMint {
 	return func(did string, linked []map[string]any) string {
 		t.Helper()
 		c := jwt.MapClaims{"sub": did, "iss": "privy.io", "aud": privyTestApp, "exp": time.Now().Add(time.Hour).Unix()}
-		if linked != nil {
+		if linked == nil {
+			c["sid"] = "sess-" + did
+		} else {
 			b, err := json.Marshal(linked)
 			if err != nil {
 				t.Fatal(err)
@@ -163,8 +166,11 @@ func (fx *authFixture) withPrivy(t *testing.T) privyMint {
 
 var privyMeta = SessionMeta{IP: "1.2.3.4", UserAgent: "test-agent"}
 
+// noLinked mints an identity token with no linked accounts.
+var noLinked = []map[string]any{}
+
 func privyEx(fx *authFixture, mint privyMint, did string, linked ...map[string]any) (*AuthOutput, error) {
-	return fx.uc.PrivyExchange(context.Background(), mint(did, nil), mint(did, linked), privyMeta)
+	return fx.uc.PrivyExchange(context.Background(), mint(did, nil), mint(did, append([]map[string]any{}, linked...)), privyMeta)
 }
 
 func mustPrivyEx(t *testing.T, fx *authFixture, mint privyMint, did string, linked ...map[string]any) *AuthOutput {
@@ -325,10 +331,10 @@ func TestPrivyExchange_SubjectMismatch_Rejected(t *testing.T) {
 	ctx := context.Background()
 
 	cases := map[string][2]string{
-		"sub mismatch":   {mint("did:privy:a", nil), mint("did:privy:b", nil)},
-		"bad access":     {"not.a.jwt", mint("did:privy:a", nil)},
+		"sub mismatch":   {mint("did:privy:a", nil), mint("did:privy:b", noLinked)},
+		"bad access":     {"not.a.jwt", mint("did:privy:a", noLinked)},
 		"bad identity":   {mint("did:privy:a", nil), "not.a.jwt"},
-		"access missing": {"", mint("did:privy:a", nil)},
+		"access missing": {"", mint("did:privy:a", noLinked)},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -340,6 +346,36 @@ func TestPrivyExchange_SubjectMismatch_Rejected(t *testing.T) {
 	}
 	if len(fx.accounts.accounts) != 0 || len(fx.refresh.tokens) != 0 {
 		t.Fatal("a rejected exchange must not create anything")
+	}
+}
+
+// I1 (R24): an identity token alone (it travels in the privy-id-token cookie)
+// or an access token alone must not mint a session, nor wipe the snapshot.
+func TestPrivyExchange_TokenKindsSwapped_RejectedSnapshotKept(t *testing.T) {
+	fx := newAuthFixture(t)
+	mint := fx.withPrivy(t)
+	mustPrivyEx(t, fx, mint, "did:privy:k", laEmail("an@gmail.com"))
+	sessions := len(fx.refresh.tokens)
+
+	identity := mint("did:privy:k", []map[string]any{laEmail("an@gmail.com")})
+	access := mint("did:privy:k", nil)
+	for name, c := range map[string][2]string{
+		"identity as access":  {identity, identity},
+		"access as identity":  {access, access},
+		"both kinds reversed": {identity, access},
+	} {
+		t.Run(name, func(t *testing.T) {
+			out, err := fx.uc.PrivyExchange(context.Background(), c[0], c[1], privyMeta)
+			if !errors.Is(err, ErrInvalidToken) || out != nil {
+				t.Fatalf("session=%v err=%v; want ErrInvalidToken", out != nil, err)
+			}
+		})
+	}
+	if p := fx.privy.byDID["did:privy:k"]; p.ContactEmail != "an@gmail.com" || len(p.LinkedMethods) != 1 {
+		t.Fatalf("snapshot overwritten: %+v", p)
+	}
+	if len(fx.refresh.tokens) != sessions || len(fx.mail.mails) != 0 {
+		t.Fatalf("refresh=%d mails=%d", len(fx.refresh.tokens), len(fx.mail.mails))
 	}
 }
 
@@ -563,10 +599,10 @@ func TestPrivySync_DIDOfOtherAccount_Rejected(t *testing.T) {
 	mustPrivyEx(t, fx, mint, "did:privy:b", laEmail("b@x.com"))
 	ctx := context.Background()
 
-	if _, err := fx.uc.PrivySync(ctx, a.Account.ID, mint("did:privy:b", nil), privyMeta); !errors.Is(err, ErrPrivyIdentityMismatch) {
+	if _, err := fx.uc.PrivySync(ctx, a.Account.ID, mint("did:privy:b", noLinked), privyMeta); !errors.Is(err, ErrPrivyIdentityMismatch) {
 		t.Fatalf("other account's DID: err = %v", err)
 	}
-	if _, err := fx.uc.PrivySync(ctx, uuid.New(), mint("did:privy:a", nil), privyMeta); !errors.Is(err, ErrPrivyIdentityMismatch) {
+	if _, err := fx.uc.PrivySync(ctx, uuid.New(), mint("did:privy:a", noLinked), privyMeta); !errors.Is(err, ErrPrivyIdentityMismatch) {
 		t.Fatalf("account without Privy: err = %v", err)
 	}
 	if _, err := fx.uc.PrivySync(ctx, a.Account.ID, "not.a.jwt", privyMeta); !errors.Is(err, ErrInvalidToken) {

@@ -45,9 +45,10 @@ func newTestVerifier(t *testing.T, k *ecdsa.PrivateKey) *Verifier {
 	return v
 }
 
-// claims returns valid base claims; a nil value in extra deletes the claim.
+// claims returns valid access-token claims; a nil value in extra deletes the claim.
 func claims(extra jwt.MapClaims) jwt.MapClaims {
 	c := jwt.MapClaims{
+		"sid": "sess-1",
 		"sub": "did:privy:abc",
 		"iss": "privy.io",
 		"aud": testAppID,
@@ -119,6 +120,33 @@ func TestVerifyAccess_RejectsBadTokens(t *testing.T) {
 				t.Fatal("error leaks raw token")
 			}
 		})
+	}
+}
+
+// I1 (R24): the two kinds are not interchangeable. An access token carries a
+// session id and no linked_accounts; an identity token carries linked_accounts.
+func TestVerifyAccess_IdentityOrSessionlessToken_Rejected(t *testing.T) {
+	k := genKey(t)
+	v := newTestVerifier(t, k)
+	for name, tok := range map[string]string{
+		"identity token":        identityToken(t, k, accounts(t, map[string]any{"type": "email", "address": "a@x.com"})),
+		"empty linked_accounts": identityToken(t, k, "[]"),
+		"no sid":                sign(t, jwt.SigningMethodES256, k, claims(jwt.MapClaims{"sid": nil})),
+		"empty sid":             sign(t, jwt.SigningMethodES256, k, claims(jwt.MapClaims{"sid": ""})),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if did, err := v.VerifyAccess(tok); !errors.Is(err, ErrInvalidToken) || did != "" {
+				t.Fatalf("did=%q err=%v; want ErrInvalidToken", did, err)
+			}
+		})
+	}
+}
+
+func TestVerifyIdentity_AccessToken_Rejected(t *testing.T) {
+	k := genKey(t)
+	v := newTestVerifier(t, k)
+	if id, err := v.VerifyIdentity(sign(t, jwt.SigningMethodES256, k, claims(nil))); !errors.Is(err, ErrInvalidToken) || id != nil {
+		t.Fatalf("id=%v err=%v; want ErrInvalidToken", id, err)
 	}
 }
 
@@ -275,10 +303,10 @@ func TestVerifyIdentity_WalletRules(t *testing.T) {
 	}
 }
 
-func TestVerifyIdentity_MissingOrMalformedLinkedAccounts_Empty(t *testing.T) {
+func TestVerifyIdentity_MalformedLinkedAccounts_Empty(t *testing.T) {
 	k := genKey(t)
 	v := newTestVerifier(t, k)
-	for name, la := range map[string]any{"missing": nil, "garbage": "{not json", "wrong type": 42} {
+	for name, la := range map[string]any{"garbage": "{not json", "wrong type": 42} {
 		t.Run(name, func(t *testing.T) {
 			id, err := v.VerifyIdentity(identityToken(t, k, la))
 			if err != nil {
@@ -294,10 +322,11 @@ func TestVerifyIdentity_MissingOrMalformedLinkedAccounts_Empty(t *testing.T) {
 func TestVerifyIdentity_BadTokens_ErrInvalidToken(t *testing.T) {
 	k := genKey(t)
 	v := newTestVerifier(t, k)
+	la := "[]"
 	for name, tok := range map[string]string{
-		"wrong issuer": sign(t, jwt.SigningMethodES256, k, claims(jwt.MapClaims{"iss": "evil"})),
-		"empty sub":    sign(t, jwt.SigningMethodES256, k, claims(jwt.MapClaims{"sub": ""})),
-		"other key":    sign(t, jwt.SigningMethodES256, genKey(t), claims(nil)),
+		"wrong issuer": sign(t, jwt.SigningMethodES256, k, claims(jwt.MapClaims{"iss": "evil", "linked_accounts": la})),
+		"empty sub":    sign(t, jwt.SigningMethodES256, k, claims(jwt.MapClaims{"sub": "", "linked_accounts": la})),
+		"other key":    sign(t, jwt.SigningMethodES256, genKey(t), claims(jwt.MapClaims{"linked_accounts": la})),
 	} {
 		t.Run(name, func(t *testing.T) {
 			id, err := v.VerifyIdentity(tok)

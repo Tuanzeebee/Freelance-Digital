@@ -185,6 +185,7 @@ Khoá hợp lệ nhưng không khớp app: kiểm tra `PRIVY_APP_ID` của backe
 `NEXT_PUBLIC_PRIVY_APP_ID` của web (claim `aud`), khoá lấy đúng app dev/prod, và
 đồng hồ máy chủ không lệch quá 30 giây. Access token và identity token phải cùng
 một người dùng Privy.
+Dashboard Privy phải BẬT **"Return user data in an identity token"**: nếu tắt, identity token không có `linked_accounts` và bị từ chối.
 
 ---
 

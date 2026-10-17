@@ -56,23 +56,35 @@ func NewVerifier(appID, verificationKeyPEM string) (*Verifier, error) {
 	return &Verifier{appID: appID, key: ec}, nil
 }
 
-// VerifyAccess checks an access token and returns the user's DID.
+// VerifyAccess checks an access token and returns the user's DID. Both kinds
+// share issuer, audience and key, so the claims tell them apart (R24): an
+// access token has a session id and never linked_accounts.
 func (v *Verifier) VerifyAccess(raw string) (string, error) {
 	c, err := v.verify(raw)
 	if err != nil {
 		return "", err
 	}
+	if sid, _ := c["sid"].(string); sid == "" {
+		return "", fmt.Errorf("%w: access token without sid", ErrInvalidToken)
+	}
+	if _, ok := c["linked_accounts"]; ok {
+		return "", fmt.Errorf("%w: identity token used as access token", ErrInvalidToken)
+	}
 	return c["sub"].(string), nil // verify guarantees a non-empty string sub
 }
 
 // VerifyIdentity checks an identity token and extracts the linked accounts.
+// The linked_accounts claim must be present, so an access token is refused.
 func (v *Verifier) VerifyIdentity(raw string) (*Identity, error) {
 	c, err := v.verify(raw)
 	if err != nil {
 		return nil, err
 	}
+	if c["linked_accounts"] == nil {
+		return nil, fmt.Errorf("%w: no linked_accounts claim", ErrInvalidToken)
+	}
 	id := &Identity{DID: c["sub"].(string)}
-	// Missing or unparsable linked_accounts is treated as empty.
+	// An unparsable linked_accounts is treated as empty.
 	s, _ := c["linked_accounts"].(string)
 	var accts []linkedAccount
 	if json.Unmarshal([]byte(s), &accts) != nil {
