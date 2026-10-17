@@ -193,6 +193,7 @@ export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
       // Also the 10 jobs / 24h posting quota (same code), so no "a few minutes" promise.
       RATE_LIMITED: 'Bạn đã vượt giới hạn thao tác cho phép, vui lòng thử lại sau.',
       WALLET_REQUIRED: 'Cần đăng nhập bằng ví đã liên kết để thực hiện thao tác này.',
+      EMBEDDED_WALLET_USE_PRIVY: 'Ví Prova (ví nhúng) chỉ đăng nhập được bằng Google, GitHub hoặc mã email.',
       SEARCH_UNAVAILABLE: 'Tìm kiếm tạm thời gián đoạn, hãy dùng danh sách Marketplace.',
       PRECONDITION_FAILED: 'Tài sản vừa được thay đổi ở nơi khác, hãy tải lại rồi sửa tiếp.',
       DOWNLOAD_EXPIRED: 'Link tải đã hết hạn hoặc hết lượt, hãy tạo link mới.',

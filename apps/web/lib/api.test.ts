@@ -96,6 +96,7 @@ describe('api', () => {
     expect(errorMessage(new ApiError(400, 'WALLET_REQUIRED', 'x'), 'VN')).toMatch(/ví/);
     expect(errorMessage(new ApiError(400, 'WALLET_REQUIRED', 'raw'), 'EN')).toBe('raw');
     expect(errorMessage(new ApiError(409, 'ALREADY_PURCHASED', 'x'), 'VN')).toMatch(/đã mua/);
+    expect(errorMessage(new ApiError(403, 'EMBEDDED_WALLET_USE_PRIVY', 'x'), 'VN')).toMatch(/Google, GitHub/);
   });
 
   it('never shows raw server errors: 5xx and network failures get a friendly retry message', () => {
