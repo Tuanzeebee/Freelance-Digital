@@ -1,6 +1,7 @@
 // Checkout on escrow-service (Module 05, ADR-004): one order = one asset =
-// one rail. FIAT_QR needs no wallet; ONCHAIN_WALLET is paid from the buyer's
-// own wallet. The server snapshots every amount — the client never sends one.
+// one rail. FIAT_QR (VietQR) is the only rail for real money; ONCHAIN_WALLET is
+// a Fuji demo paid from the buyer's own wallet (ADR-011). The server snapshots
+// every amount — the client never sends one.
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -140,7 +141,17 @@ export const orderKeys = {
   all: ['orders'] as const,
   mine: (role: 'buyer' | 'seller', assetId?: string) => ['orders', 'mine', role, assetId ?? ''] as const,
   detail: (id: string) => ['orders', 'detail', id] as const,
+  methods: ['orders', 'payment-methods'] as const,
 };
+
+/** Rails this deployment accepts. QR is always on; the wallet is a Fuji demo, off where real users pay (ADR-011). */
+export function usePaymentMethods() {
+  return useQuery({
+    queryKey: orderKeys.methods,
+    queryFn: () => api<{ methods: PaymentMethod[] }>('/orders/payment-methods').then((r) => r.methods),
+    staleTime: 5 * 60_000,
+  });
+}
 
 export function useMyOrders(role: 'buyer' | 'seller', assetId?: string, enabled = true) {
   return useQuery({

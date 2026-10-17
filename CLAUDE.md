@@ -124,6 +124,7 @@ if err != nil {
 - Dùng Vault để manage secrets production
 - Mọi blockchain call phải có retry logic (3 lần, exponential backoff)
 - Luôn verify transaction receipt trước khi update DB
+- **Thanh toán (ADR-011):** tiền thật chỉ đi qua VietQR, giá tính bằng VND. Rail ví crypto (`ONCHAIN_WALLET`) vẫn giữ và vẫn làm tiếp, nhưng chỉ là demo trên Fuji 43113: gắn nhãn demo, không quy đổi ra VND, tắt ở môi trường có người dùng thật. Chỉ bật với tiền thật khi có ADR mới sau khi luật cho phép
 
 ### 6. API Response Format (CHUẨN, không thay đổi)
 ```json
@@ -262,7 +263,7 @@ make logs service=api-gateway # Xem logs
 | Module | Handover (đọc trước) | Quyết định |
 |--------|----------------------|------------|
 | 03 Asset Management | `services/asset-service/HANDOVER.md` | `docs/decisions/003-asset-management-v2.md` |
-| 05 Escrow & Transactions (thanh toán QR + ví) | `services/escrow-service/HANDOVER.md` | `docs/decisions/004-escrow-dual-rail.md` |
+| 05 Escrow & Transactions (VietQR thật, ví crypto demo) | `services/escrow-service/HANDOVER.md` | `docs/decisions/004-escrow-dual-rail.md` + `011-payment-vietqr-primary-crypto-demo.md` |
 | 06 Dispute & Violation (tranh chấp, báo cáo vi phạm, appeal) | `services/dispute-service/HANDOVER.md` (+ `RUNBOOK.md`) | `docs/decisions/006-dispute-violation.md` |
 
 Mỗi HANDOVER có: nguyên tắc không được phá, bản đồ "sửa gì mở file nào", bẫy đã gặp, việc còn mở.
