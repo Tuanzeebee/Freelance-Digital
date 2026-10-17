@@ -245,6 +245,33 @@ Các điểm dưới đây tài liệu Privy chưa nói rõ. Mỗi điểm có s
 | Ví nhúng chạy được trên Fuji 43113 | Dừng lại báo owner trước khi làm tiếp P2/P3 |
 | Email chứa mã OTP do Privy gửi có hiện tên và logo Prova | Chấp nhận người gửi là Privy, ghi rõ trên màn hình nhập mã ("mã được gửi qua Privy, đối tác bảo mật của Prova") |
 
+### 6.1. Kết quả sau đợt backend + web (2026-10-17)
+
+Nhánh `feature/auth-privy` (user-service + web). Những điểm chỉ một lần đăng nhập
+Privy thật mới trả lời được thì **chưa kiểm**: ghi là "chờ owner nghiệm thu",
+không đánh dấu đã xác minh. Cần dashboard Privy đã cấu hình (mục 5.2) và các giá
+trị `PRIVY_APP_ID`, `PRIVY_VERIFICATION_KEY`, `NEXT_PUBLIC_PRIVY_APP_ID`.
+
+| Điểm | Kết quả | Bằng chứng / việc còn lại |
+|---|---|---|
+| Privy không tự gộp theo email | **Chờ owner nghiệm thu** | Đăng nhập mã email X rồi Google cùng email X, phải ra **hai** `privy_did`. Nếu gộp thì dừng, quay về hướng B. Unit test chỉ chứng minh phía Prova (hai `did` cùng email ra hai tài khoản), không chứng minh hành vi của Privy |
+| Identity token có chứa địa chỉ ví nhúng | **Chờ owner nghiệm thu** | Code đọc ví từ `linked_accounts` (`type=wallet`, `wallet_client_type=privy`, chain ethereum hoặc rỗng) và đã có test với payload giả. Chưa thấy token thật. Nếu không có thì ký SIWE qua `/auth/wallets` |
+| Dạng thật của `linked_accounts` | **Chờ owner nghiệm thu** | Verifier nhận cả snake_case lẫn camelCase cho trường ví; `linked_accounts` thiếu hoặc không parse được thì coi là rỗng (`internal/privy/privy.go`). Cần đối chiếu một identity token thật rồi chốt lại tên trường |
+| Ví nhúng chạy được trên Fuji 43113 | **Chờ owner nghiệm thu** | Web cấu hình `defaultChain` và `supportedChains` là Avalanche Fuji (`app/providers.tsx`), nhưng chưa ký giao dịch thật bằng ví nhúng. Tài liệu Privy không nhắc Avalanche. **Dừng lại báo owner nếu không chạy** trước khi làm P3 |
+| Email mã OTP của Privy có hiện tên/logo Prova | **Chờ owner nghiệm thu** | Phụ thuộc cấu hình dashboard. Phương án dự phòng giữ nguyên (ghi rõ người gửi là Privy trên màn nhập mã) |
+| Privy có JWKS URL | **Không cần**: đã trả lời bằng code | user-service dùng **verification key tĩnh EC P-256 (PEM) qua env `PRIVY_VERIFICATION_KEY`**, xác minh hoàn toàn offline, không gọi JWKS hay API Privy (`internal/privy/privy.go`: `NewVerifier` chỉ nhận PEM P-256, `verify` dùng ES256 + `iss=privy.io` + `aud=PRIVY_APP_ID` + `exp`, leeway 30 giây). Không dùng lại cache JWKS của `packages/go-auth` |
+| Privy chặn gỡ phương thức cuối | **Chưa kiểm hành vi của Privy**; UI đã tự chặn | Trang Cài đặt vô hiệu hoá nút gỡ khi chỉ còn một phương thức (`LoginMethodsSection.tsx`), nên không phụ thuộc câu trả lời của Privy |
+| SDK Flutter có hàm liên kết tài khoản | **Ngoài phạm vi plan này** | Plan này chỉ có backend + web. App Flutter có plan riêng (P3), kiểm khi viết plan đó. Phương án dự phòng: liên kết trên web |
+
+**Quyết định triển khai khác với bản thảo ở trên:**
+
+- **Mã lỗi tài khoản bị khoá:** đợt này **dùng lại `ACCOUNT_BANNED` / `ACCOUNT_SUSPENDED`
+  (403) có sẵn**, không thêm `ACCOUNT_RESTRICTED` như 3.3, 3.6 và P1 đã viết.
+  Web coi cả hai mã là "bị khoá" để bật chế độ chỉ ví (`lib/session.ts`). Gộp thành `ACCOUNT_RESTRICTED`
+  là việc đổi tên tuỳ chọn, để lại nếu app Flutter cần.
+- **CSP:** web hiện **chưa có CSP**. Việc thêm CSP (R3, P2) để lại, không nằm trong
+  đợt này. Khi làm chỉ mở đúng domain Privy.
+
 ## 7. Quyết định của owner (2026-10-16)
 
 | # | Câu hỏi | Quyết định |
