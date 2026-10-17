@@ -271,6 +271,23 @@ trị `PRIVY_APP_ID`, `PRIVY_VERIFICATION_KEY`, `NEXT_PUBLIC_PRIVY_APP_ID`.
   là việc đổi tên tuỳ chọn, để lại nếu app Flutter cần.
 - **CSP:** web hiện **chưa có CSP**. Việc thêm CSP (R3, P2) để lại, không nằm trong
   đợt này. Khi làm chỉ mở đúng domain Privy.
+- **2FA khi đăng nhập bằng ví (owner chốt 2026-10-17):** chữ ký ví (SIWE) chỉ là yếu tố
+  thứ nhất.
+  - Tài khoản chưa bật TOTP được cấp phiên ngay.
+  - Tài khoản đã bật TOTP nhận `{mfa_required, mfa_token}` rồi đi qua `/auth/mfa/verify`,
+    giống email và Privy.
+  - Ví nhúng vẫn không được dùng để đăng nhập SIWE (403 `EMBEDDED_WALLET_USE_PRIVY`), vì
+    khoá của nó do chính Google/email nắm.
+- **Ví cho thanh toán và tài sản (2026-10-17):** claim `wallet` trong access token luôn là
+  **ví chính** của tài khoản.
+  - Cổng ví trên web (`useWalletGate`):
+    - Nếu ví chính là ví nhúng, cổng kết nối qua connector Privy.
+    - Nếu không, cổng kết nối qua ví trình duyệt.
+  - `ensureWalletSession` không đăng nhập SIWE lần hai:
+    - Tài khoản chưa có ví chính: liên kết ví đầu tiên rồi cấp lại token.
+    - Ví đang kết nối không phải ví chính: báo `WALLET_NOT_PRIMARY`, không tự liên kết thêm ví.
+  - Chưa tách ví định danh với ví thanh toán: hiện chưa có nhu cầu. Nếu sau này cần thì làm
+    bằng một ADR mới.
 
 ## 7. Quyết định của owner (2026-10-16)
 
