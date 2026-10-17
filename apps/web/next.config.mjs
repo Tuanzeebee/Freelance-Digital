@@ -25,10 +25,11 @@ const nextConfig = {
     return [{ source: "/api/v1/:path*", destination: `${gateway}/api/v1/:path*` }];
   },
   // wagmi connectors pull optional Node/React Native deps we never use
-  // (https://wagmi.sh/react/guides/ssr).
+  // (https://wagmi.sh/react/guides/ssr). Same for Privy's optional
+  // @farcaster/mini-app-solana peer: Prova enables no Farcaster/Solana login.
   webpack: (config) => {
     config.externals.push("pino-pretty", "lokijs", "encoding");
-    config.resolve.fallback = { ...config.resolve.fallback, "@react-native-async-storage/async-storage": false };
+    config.resolve.fallback = { ...config.resolve.fallback, "@react-native-async-storage/async-storage": false, "@farcaster/mini-app-solana": false };
     return config;
   },
 };
