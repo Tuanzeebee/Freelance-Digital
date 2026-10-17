@@ -16,7 +16,7 @@ const privy = vi.hoisted(() => ({
 vi.mock('@privy-io/react-auth', () => ({
   usePrivy: () => ({ exportWallet: privy.exportWallet, logout: privy.logout }),
   useWallets: () => ({ ready: true, wallets: privy.wallets }),
-  useIdentityToken: () => ({ identityToken: 'id-1' }),
+  getIdentityToken: async () => 'id-1',
 }));
 vi.mock('../../../lib/privyWallet', () => ({ setPrivyProvider: vi.fn() }));
 vi.mock('../../../lib/useEmbeddedWallet', async () => {

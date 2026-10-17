@@ -7,11 +7,13 @@ import { setPrivyProvider } from './privyWallet';
 import { privySync, useSession, type Session } from './session';
 import { useEmbeddedWallet } from './useEmbeddedWallet';
 
-const privy = vi.hoisted(() => ({ wallets: [] as unknown[], identityToken: 'id-1' as string | null }));
+// identityToken: the hook's cached token, which lags behind a wallet created after login.
+const privy = vi.hoisted(() => ({ wallets: [] as unknown[], identityToken: 'stale-id' as string | null, getIdentityToken: vi.fn() }));
 
 vi.mock('@privy-io/react-auth', () => ({
   useWallets: () => ({ ready: true, wallets: privy.wallets }),
   useIdentityToken: () => ({ identityToken: privy.identityToken }),
+  getIdentityToken: privy.getIdentityToken,
 }));
 vi.mock('./privy', () => ({ privyLogout: vi.fn() }));
 vi.mock('./privyWallet', () => ({ setPrivyProvider: vi.fn() }));
@@ -28,7 +30,8 @@ describe('useEmbeddedWallet', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     ADDR = `0xAbCdEf${String(++n).padStart(34, '0')}`;
-    privy.identityToken = 'id-1';
+    privy.identityToken = 'stale-id';
+    privy.getIdentityToken.mockResolvedValue('fresh-id');
     privy.wallets = [
       { walletClientType: 'metamask', address: '0x0000000000000000000000000000000000000009', getEthereumProvider: vi.fn() },
       { walletClientType: 'privy', address: ADDR, getEthereumProvider: vi.fn().mockResolvedValue(provider) },
@@ -48,7 +51,16 @@ describe('useEmbeddedWallet', () => {
     expect(a.result.current.address).toBe(ADDR);
     expect(setPrivyProvider).toHaveBeenCalledWith(provider);
     expect(privySync).toHaveBeenCalledTimes(1);
-    expect(privySync).toHaveBeenCalledWith('id-1');
+    expect(privySync).toHaveBeenCalledWith('fresh-id');
+  });
+
+  // M4: the cached token predates the wallet, so it must not be what gets synced.
+  it('syncs with a freshly fetched identity token, even before the cached one exists', async () => {
+    privy.identityToken = null;
+    renderHook(() => useEmbeddedWallet());
+    await flush();
+    expect(privy.getIdentityToken).toHaveBeenCalledTimes(1);
+    expect(privySync).toHaveBeenCalledWith('fresh-id');
   });
 
   it('does not sync when the session already has the address', async () => {
