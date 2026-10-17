@@ -3,10 +3,11 @@
 // Mounted once in ClientLayout, only when PRIVY_ENABLED (Privy hooks need the
 // provider). Google/GitHub return by full-page redirect with the login modal
 // usually closed, so the Privy → Prova exchange lives here and AuthView reads
-// it from context.
+// it from context. The embedded wallet is wired into wagmi here too.
 import { createContext, useEffect, type ReactNode } from 'react';
 
 import type { Session } from '@/lib/session';
+import { useEmbeddedWallet } from '@/lib/useEmbeddedWallet';
 import { usePrivyLogin } from '@/lib/usePrivyLogin';
 
 export type PrivyLogin = ReturnType<typeof usePrivyLogin>;
@@ -25,6 +26,7 @@ interface Props {
 export default function PrivyLoginGate({ lang, onSession, onNeedsModal, children }: Props) {
   const login = usePrivyLogin(onSession, lang);
   const { status } = login;
+  useEmbeddedWallet();
   useEffect(() => {
     if (status === 'mfa' || status === 'restricted' || status === 'error') onNeedsModal();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the status changes

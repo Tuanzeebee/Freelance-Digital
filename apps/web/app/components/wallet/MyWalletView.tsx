@@ -14,7 +14,8 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import DepositFunds from './DepositFunds';
-import WalletBalance from './WalletBalance';
+import { LiveWalletCard, PrivyWalletCard } from './LiveWalletCard';
+import { PRIVY_ENABLED } from '@/lib/privy';
 import TransactionHistory, { TransactionRecord } from './TransactionHistory';
 import CryptoConverter from './CryptoConverter';
 import SecuritySettings from './SecuritySettings';
@@ -36,6 +37,9 @@ interface AssetItem {
   networks: string[];
   isHot?: boolean;
 }
+
+// Privy hooks only exist under PRIVY_ENABLED; the embedded wallet card is the sole user of them here.
+const WalletCard = PRIVY_ENABLED ? PrivyWalletCard : LiveWalletCard;
 
 export default function MyWalletView({ lang = 'VN', theme = 'light' }: MyWalletViewProps) {
   const isVN = lang === 'VN';
@@ -531,12 +535,11 @@ export default function MyWalletView({ lang = 'VN', theme = 'light' }: MyWalletV
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         
         {/* ESTIMATED ASSETS SUMMARY CARD (WALLET BALANCE COMPONENT) */}
-        <WalletBalance
+        <WalletCard
           lang={lang}
           theme={theme}
           totalUSD={totalAssetsUSD}
           ethRate={ethRate}
-          walletAddress={currentDepositAddress}
           variant="gradient"
           onDepositClick={() => handleOpenDeposit()}
           onWithdrawClick={() => handleOpenWithdraw()}
