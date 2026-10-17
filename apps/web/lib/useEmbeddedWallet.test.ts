@@ -49,7 +49,7 @@ describe('useEmbeddedWallet', () => {
     await flush();
 
     expect(a.result.current.address).toBe(ADDR);
-    expect(setPrivyProvider).toHaveBeenCalledWith(provider);
+    expect(setPrivyProvider).toHaveBeenCalledWith(provider, ADDR);
     expect(privySync).toHaveBeenCalledTimes(1);
     expect(privySync).toHaveBeenCalledWith('fresh-id');
   });

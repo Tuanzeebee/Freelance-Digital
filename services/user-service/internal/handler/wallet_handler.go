@@ -67,6 +67,10 @@ func (h *AuthHandler) walletVerify(c *fiber.Ctx) error {
 	if err != nil {
 		return mapAuthError(c, err)
 	}
+	if out.MFARequired {
+		// No access token yet: exchange the mfa_token at /auth/mfa/verify.
+		return OK(c, fiber.Map{"mfa_required": true, "mfa_token": out.MFAToken})
+	}
 	return h.deliverAuth(c, out)
 }
 

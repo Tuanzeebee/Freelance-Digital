@@ -337,7 +337,7 @@ paths:
                 signature: {type: string, description: 65-byte hex}
       responses:
         "200":
-          description: Tokens (amr contains "wallet")
+          description: Tokens (amr contains "wallet"), or {mfa_required, mfa_token} when the account has TOTP on (finish at /auth/mfa/verify)
           content:
             application/json:
               schema: {$ref: "#/components/schemas/AuthEnvelope"}

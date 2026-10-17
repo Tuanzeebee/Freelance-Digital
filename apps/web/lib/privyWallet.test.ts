@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { privyConnector, setPrivyProvider } from './privyWallet';
+import { privyConnector, privyWalletAddress, setPrivyProvider } from './privyWallet';
 
 // Only getProvider is exercised, so the wagmi config plumbing is stubbed out.
 const connector = () => privyConnector({ emitter: {}, chains: [], storage: null, transports: {} } as never);
@@ -16,5 +16,12 @@ describe('privy connector', () => {
     expect(await connector().getProvider()).toBe(provider);
     setPrivyProvider(undefined);
     expect(await connector().getProvider()).toBeUndefined();
+  });
+
+  it('remembers the embedded address only while a provider is set', () => {
+    setPrivyProvider({ request: async () => null } as never, '0xAbC');
+    expect(privyWalletAddress()).toBe('0xabc');
+    setPrivyProvider(undefined, '0xAbC');
+    expect(privyWalletAddress()).toBeUndefined();
   });
 });

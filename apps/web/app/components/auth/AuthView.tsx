@@ -83,7 +83,9 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
   const privy = useContext(PrivyLoginContext);
   const [tab, setTab] = useState<'wallet' | 'email'>('wallet');
   const [formStep, setStep] = useState<'email' | 'otp'>('email');
-  const step: Step = privy?.status === 'mfa' ? 'mfa' : formStep;
+  // A wallet (SIWE) sign-in on a TOTP-enabled account; the Privy one lives in its context.
+  const [walletMfaToken, setWalletMfaToken] = useState<string | null>(null);
+  const step: Step = privy?.status === 'mfa' || walletMfaToken ? 'mfa' : formStep;
   const restricted = privy?.status === 'restricted';
   const picking = step !== 'mfa' && !restricted;
   const [email, setEmail] = useState('');
@@ -146,7 +148,13 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
         await switchChainAsync({ connector, chainId: CHAIN.id });
       }
       const account = addr;
-      done(await siweLogin(account, CHAIN.id, (message) => signMessageAsync({ message, account, connector })));
+      const out = await siweLogin(account, CHAIN.id, (message) => signMessageAsync({ message, account, connector }));
+      if ('mfaToken' in out) {
+        setCode('');
+        setWalletMfaToken(out.mfaToken);
+      } else {
+        done(out.session);
+      }
     });
 
   const sendCode = () =>
@@ -164,7 +172,7 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
     if (step === 'email') sendCode();
     // Signs in to Privy only: PrivyLoginGate then exchanges it for a Prova session.
     if (step === 'otp') run('verify', async () => { await privy?.verifyEmailCode(code); setCode(''); });
-    if (step === 'mfa') run('verify', async () => done(await verifyMfa(privy?.mfaToken ?? '', code)));
+    if (step === 'mfa') run('verify', async () => done(await verifyMfa(walletMfaToken ?? privy?.mfaToken ?? '', code)));
   };
 
   const title = restricted

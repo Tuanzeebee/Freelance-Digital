@@ -194,6 +194,7 @@ export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
       RATE_LIMITED: 'Bạn đã vượt giới hạn thao tác cho phép, vui lòng thử lại sau.',
       WALLET_REQUIRED: 'Cần đăng nhập bằng ví đã liên kết để thực hiện thao tác này.',
       EMBEDDED_WALLET_USE_PRIVY: 'Ví Prova (ví nhúng) chỉ đăng nhập được bằng Google, GitHub hoặc mã email.',
+      WALLET_NOT_PRIMARY: 'Ví đang kết nối không phải ví chính của tài khoản. Hãy chuyển sang ví chính trong ví của bạn rồi thử lại.',
       SEARCH_UNAVAILABLE: 'Tìm kiếm tạm thời gián đoạn, hãy dùng danh sách Marketplace.',
       PRECONDITION_FAILED: 'Tài sản vừa được thay đổi ở nơi khác, hãy tải lại rồi sửa tiếp.',
       DOWNLOAD_EXPIRED: 'Link tải đã hết hạn hoặc hết lượt, hãy tạo link mới.',

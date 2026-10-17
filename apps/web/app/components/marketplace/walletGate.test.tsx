@@ -1,0 +1,85 @@
+import { renderHook } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ensureWalletSession, type Session } from '../../../lib/session';
+import { useWalletGate } from './ui';
+
+const EMBEDDED = '0xeeee000000000000000000000000000000000001';
+const METAMASK = '0xaaaa000000000000000000000000000000000002';
+const injected = { id: 'injected', name: 'Injected' };
+const privy = { id: 'privy', name: 'Prova Wallet' };
+
+const s = vi.hoisted(() => ({
+  account: {} as { address?: string; chainId?: number; isConnected?: boolean },
+  session: null as Session | null,
+  embedded: undefined as string | undefined,
+  connectAsync: vi.fn(),
+  switchAccountAsync: vi.fn(),
+}));
+
+vi.mock('wagmi', () => ({
+  useAccount: () => s.account,
+  useConnect: () => ({ connectAsync: s.connectAsync, connectors: [injected, privy] }),
+  useSwitchAccount: () => ({ switchAccountAsync: s.switchAccountAsync }),
+  useSwitchChain: () => ({ switchChainAsync: vi.fn() }),
+  useSignMessage: () => ({ signMessageAsync: vi.fn() }),
+  useWaitForTransactionReceipt: () => ({}),
+  useWriteContract: () => ({}),
+}));
+vi.mock('../../../lib/wagmi', () => ({ CHAIN: { id: 43113, name: 'Avalanche Fuji' } }));
+vi.mock('../../../lib/rate', () => ({ useAvaxVndRate: () => ({}) }));
+vi.mock('../../../lib/privyWallet', () => ({ PRIVY_CONNECTOR_ID: 'privy', privyWalletAddress: () => s.embedded }));
+vi.mock('../../../lib/session', () => ({ useSession: () => s.session, ensureWalletSession: vi.fn() }));
+
+const session = (wallet: string | undefined, wallets: string[]): Session => ({
+  accountId: 'acc-1', email: '', displayName: 'Ann', roles: [], wallet, wallets, createdAt: 0,
+});
+
+describe('useWalletGate', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    s.account = {};
+    s.embedded = undefined;
+    s.connectAsync.mockImplementation(async ({ connector }) => ({ accounts: [connector.id === 'privy' ? EMBEDDED : METAMASK] }));
+  });
+
+  it('connects the Prova wallet when it is the primary one (no browser extension needed)', async () => {
+    s.embedded = EMBEDDED;
+    s.session = session(EMBEDDED, [EMBEDDED]);
+    expect(await renderHook(() => useWalletGate()).result.current.ensure()).toBe(EMBEDDED);
+    expect(s.connectAsync).toHaveBeenCalledWith(expect.objectContaining({ connector: privy }));
+    expect(ensureWalletSession).toHaveBeenCalledWith(EMBEDDED, 43113, expect.any(Function));
+  });
+
+  it('a Prova wallet attached after the token was minted is still the one to connect', async () => {
+    s.embedded = EMBEDDED;
+    s.session = session(undefined, [EMBEDDED]);
+    await renderHook(() => useWalletGate()).result.current.ensure();
+    expect(s.connectAsync).toHaveBeenCalledWith(expect.objectContaining({ connector: privy }));
+  });
+
+  it('connects the browser wallet when the primary is an external wallet', async () => {
+    s.embedded = EMBEDDED;
+    s.session = session(METAMASK, [METAMASK, EMBEDDED]);
+    expect(await renderHook(() => useWalletGate()).result.current.ensure()).toBe(METAMASK);
+    expect(s.connectAsync).toHaveBeenCalledWith(expect.objectContaining({ connector: injected }));
+  });
+
+  it('switches away from a connected non-primary wallet, re-using an existing connection', async () => {
+    s.embedded = EMBEDDED;
+    s.session = session(EMBEDDED, [EMBEDDED]);
+    s.account = { address: METAMASK, chainId: 43113, isConnected: true };
+    s.connectAsync.mockRejectedValue(Object.assign(new Error('already'), { name: 'ConnectorAlreadyConnectedError' }));
+    s.switchAccountAsync.mockResolvedValue({ accounts: [EMBEDDED] });
+    expect(await renderHook(() => useWalletGate()).result.current.ensure()).toBe(EMBEDDED);
+    expect(s.switchAccountAsync).toHaveBeenCalledWith({ connector: privy });
+  });
+
+  it('is ready only when the connected wallet is the one the token carries', () => {
+    s.session = session(EMBEDDED, [EMBEDDED]);
+    s.account = { address: METAMASK, isConnected: true };
+    expect(renderHook(() => useWalletGate()).result.current.ready).toBe(false);
+    s.account = { address: EMBEDDED, isConnected: true };
+    expect(renderHook(() => useWalletGate()).result.current.ready).toBe(true);
+  });
+});

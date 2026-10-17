@@ -163,6 +163,8 @@ export async function privySync(identityToken: string): Promise<{ type: string; 
   const out = await api<{ linked_methods: { type: string; label: string }[] }>('/auth/privy/sync', {
     body: { identity_token: identityToken },
   });
+  // A wallet attached by this sync becomes the primary one only in a fresh access token.
+  await refreshSession();
   await loadMe();
   return out.linked_methods;
 }
@@ -188,11 +190,11 @@ export async function verifyMfa(mfaToken: string, code: string): Promise<Session
 
 export type SignMessage = (message: string) => Promise<`0x${string}`>;
 
-/** SIWE login: the backend builds the EIP-4361 message, the wallet signs it. */
-export async function siweLogin(address: string, chainId: number, sign: SignMessage): Promise<Session> {
+/** SIWE login: the backend builds the EIP-4361 message, the wallet signs it. TOTP-enabled accounts get the MFA step. */
+export async function siweLogin(address: string, chainId: number, sign: SignMessage): Promise<LoginResult> {
   const { message } = await api<{ message: string }>('/auth/wallet/nonce', { body: { address, chainId }, noRefresh: true });
   const signature = await sign(message);
-  return accept(await api<AuthPayload>('/auth/wallet/verify', { body: { message, signature }, noRefresh: true }));
+  return acceptOrMFA(await api<MaybeMFA>('/auth/wallet/verify', { body: { message, signature }, noRefresh: true }));
 }
 
 /** Links a wallet to the signed-in account (proof of control by signature). */
@@ -205,24 +207,26 @@ export async function linkWallet(address: string, chainId: number, sign: SignMes
 
 /**
  * Makes the access token carry `wallet` (asset-service needs it to create or
- * register assets): link it to this account if needed, then re-authenticate
- * with SIWE so the gateway can sign X-User-Wallet.
+ * register assets). The claim is always the account's primary wallet: link
+ * this one if needed (the first linked wallet becomes primary), then re-issue
+ * the access token. No second sign-in, so no second TOTP prompt mid-checkout.
  */
 export async function ensureWalletSession(address: string, chainId: number, sign: SignMessage): Promise<Session> {
   const s = current;
   if (!s) throw new ApiError(401, 'UNAUTHORIZED', 'Not signed in');
   const addr = address.toLowerCase();
   if (s.wallet?.toLowerCase() === addr) return s;
+  // Never link a second wallet as a side effect of paying: the primary one is what counts.
+  if (s.wallet) throw notPrimary(s.wallet);
   if (!s.wallets.includes(addr)) await linkWallet(address, chainId, sign);
-  const next = await siweLogin(address, chainId, sign);
-  if (next.accountId !== s.accountId) {
-    // Backstop (linking rejects wallets owned elsewhere): never stay signed
-    // in as a different user.
-    await logout();
-    throw new ApiError(409, 'WALLET_OTHER_ACCOUNT', 'This wallet is linked to a different account.');
-  }
+  if (!(await refreshSession())) throw new ApiError(401, 'UNAUTHORIZED', 'Session expired');
+  const next = await loadMe();
+  if (next.wallet?.toLowerCase() !== addr) throw notPrimary(next.wallet);
   return next;
 }
+
+const notPrimary = (primary?: string) =>
+  new ApiError(409, 'WALLET_NOT_PRIMARY', `This wallet is not the primary wallet of your account (${primary ?? 'none'}).`);
 
 export type Persona = 'CLIENT' | 'FREELANCER' | 'BOTH';
 

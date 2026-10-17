@@ -23,7 +23,7 @@ export function useEmbeddedWallet(): { address?: `0x${string}`; ready: boolean }
     let live = true;
     wallet
       .getEthereumProvider()
-      .then((p) => live && setPrivyProvider(p))
+      .then((p) => live && setPrivyProvider(p, wallet.address))
       .catch(() => {}); // wagmi just stays without the embedded wallet
     return () => {
       live = false;
