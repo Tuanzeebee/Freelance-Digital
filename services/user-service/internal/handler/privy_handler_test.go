@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -12,8 +13,10 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/privy"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/usecase"
@@ -113,6 +116,52 @@ func TestParseBody_InvalidBodies_Return400(t *testing.T) {
 				t.Fatalf("got %d %q, want 400 %q", status, code, tc.wantCode)
 			}
 		})
+	}
+}
+
+// countLimiter allows `limit` hits per key; window is ignored.
+type countLimiter map[string]int
+
+func (l countLimiter) Allow(_ context.Context, key string, limit int, _ time.Duration) (bool, time.Duration, error) {
+	l[key]++
+	return l[key] <= limit, 0, nil
+}
+
+// M8: /auth/privy/sync can mail, so it is limited like exchange (30 / 15 min),
+// keyed per account.
+func TestPrivySync_RateLimitedPerAccount(t *testing.T) {
+	app := fiber.New()
+	uc := usecase.NewAuthUsecase(usecase.AuthDeps{Privy: testVerifier(t)})
+	// Stands in for the JWT middleware: the account comes from a test header.
+	requireAuth := func(c *fiber.Ctx) error {
+		c.Locals("rbac.account_id", uuid.MustParse(c.Get("X-Test-Account")))
+		return c.Next()
+	}
+	next := func(c *fiber.Ctx) error { return c.Next() }
+	NewAuthHandler(uc, countLimiter{}, "").Register(app.Group("/api/v1"), requireAuth, func(RouteLimit) fiber.Handler { return next })
+
+	sync := func(account string) int {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/privy/sync", strings.NewReader(`{"identity_token":"x"}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Test-Account", account)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	a, b := uuid.NewString(), uuid.NewString()
+	for i := 0; i < 30; i++ {
+		if got := sync(a); got != http.StatusUnauthorized { // garbage token, past the limiter
+			t.Fatalf("request %d: got %d", i+1, got)
+		}
+	}
+	if got := sync(a); got != http.StatusTooManyRequests {
+		t.Fatalf("31st request: got %d, want 429", got)
+	}
+	if got := sync(b); got != http.StatusUnauthorized {
+		t.Fatalf("another account shares the budget: got %d", got)
 	}
 }
 

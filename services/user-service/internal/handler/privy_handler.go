@@ -49,6 +49,10 @@ func (h *AuthHandler) privySync(c *fiber.Ctx) error {
 	if !ok {
 		return Fail(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "missing account context")
 	}
+	// A sync can mail the account, so it is limited like exchange, per account.
+	if !h.allowKey(c, "privy-sync:account:"+accountID.String(), 30, 15*time.Minute) {
+		return tooMany(c)
+	}
 	var req privySyncRequest
 	if !parseBody(c, &req) {
 		return nil

@@ -199,6 +199,7 @@ paths:
         "400": {description: VALIDATION_ERROR}
         "401": {description: TOKEN_INVALID / unauthorized}
         "403": {description: PRIVY_IDENTITY_MISMATCH}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "503": {description: PRIVY_NOT_CONFIGURED}
   /api/v1/auth/login:
     post:
