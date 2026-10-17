@@ -5,16 +5,31 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WalletOnlyView from './WalletOnlyView';
 
 const ADDR = '0xAbCdEf0000000000000000000000000000001234';
-const privy = vi.hoisted(() => ({ exportWallet: vi.fn(), logout: vi.fn(), address: undefined as string | undefined }));
+const privy = vi.hoisted(() => ({
+  exportWallet: vi.fn(),
+  logout: vi.fn(),
+  address: undefined as string | undefined,
+  real: false, // true: run the real useEmbeddedWallet against a Privy embedded wallet
+  wallets: [] as unknown[],
+}));
 
-vi.mock('@privy-io/react-auth', () => ({ usePrivy: () => ({ exportWallet: privy.exportWallet, logout: privy.logout }) }));
-vi.mock('../../../lib/useEmbeddedWallet', () => ({ useEmbeddedWallet: () => ({ address: privy.address, ready: true }) }));
+vi.mock('@privy-io/react-auth', () => ({
+  usePrivy: () => ({ exportWallet: privy.exportWallet, logout: privy.logout }),
+  useWallets: () => ({ ready: true, wallets: privy.wallets }),
+  useIdentityToken: () => ({ identityToken: 'id-1' }),
+}));
+vi.mock('../../../lib/privyWallet', () => ({ setPrivyProvider: vi.fn() }));
+vi.mock('../../../lib/useEmbeddedWallet', async () => {
+  const actual = await vi.importActual<typeof import('../../../lib/useEmbeddedWallet')>('../../../lib/useEmbeddedWallet');
+  return { useEmbeddedWallet: () => (privy.real ? actual.useEmbeddedWallet() : { address: privy.address, ready: true }) };
+});
 vi.mock('wagmi', () => ({ useBalance: () => ({ data: { value: BigInt('1500000000000000000') } }) }));
 
 describe('WalletOnlyView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     privy.address = ADDR;
+    privy.real = false;
     privy.logout.mockResolvedValue(undefined);
   });
   afterEach(cleanup);
@@ -30,8 +45,13 @@ describe('WalletOnlyView', () => {
   });
 
   it('never calls the Prova API', async () => {
+    // Real useEmbeddedWallet with an embedded wallet, an identity token and no Prova session:
+    // its !session guard is what keeps privySync (POST /api/v1/auth/privy/sync) from running.
+    privy.real = true;
+    privy.wallets = [{ walletClientType: 'privy', address: ADDR, getEthereumProvider: vi.fn().mockResolvedValue({}) }];
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'));
     render(<WalletOnlyView lang="VN" onLogout={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Xuất khóa' })).toBeTruthy();
     await act(() => new Promise((r) => setTimeout(r, 20)));
     expect(fetchSpy.mock.calls.filter(([u]) => String(u).includes('/api/v1'))).toEqual([]);
     fetchSpy.mockRestore();
