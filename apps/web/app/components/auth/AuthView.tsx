@@ -108,10 +108,11 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
 
   const mfaPending = step === 'mfa';
   const close = useCallback(() => {
-    // Closing the TOTP step abandons the half-done Privy login.
-    if (mfaPending) void privyLogout();
+    // Closing the TOTP step abandons the half-done Privy login; closing wallet-only
+    // mode ends it too, or the next person on this computer gets Export key.
+    if (mfaPending || restricted) void privyLogout();
     onBack();
-  }, [mfaPending, onBack]);
+  }, [mfaPending, restricted, onBack]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
