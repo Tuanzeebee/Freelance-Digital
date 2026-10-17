@@ -3,6 +3,7 @@
 package privy
 
 import (
+	"cmp"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/x509"
@@ -10,6 +11,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -27,7 +29,7 @@ type Identity struct {
 	ContactEmail   string                // login email > Google email > GitHub email; "" if none
 	DisplayName    string                // Google name > GitHub username > local part of ContactEmail
 	EmbeddedWallet string                // Privy embedded wallet, lowercase 0x...; "" if none
-	Methods        []entity.LinkedMethod // email / google_oauth / github_oauth only, never wallets
+	Methods        []entity.LinkedMethod // email / google_oauth / github_oauth only, never wallets; sorted by (Type, Label)
 }
 
 type Verifier struct {
@@ -156,6 +158,11 @@ func (id *Identity) fill(accts []linkedAccount) {
 			}
 		}
 	}
+	// Privy's linked_accounts order is not a contract; sorting keeps a
+	// reordered but equal list from reading as a methods change (M1).
+	slices.SortFunc(id.Methods, func(a, b entity.LinkedMethod) int {
+		return cmp.Or(cmp.Compare(a.Type, b.Type), cmp.Compare(a.Label, b.Label))
+	})
 	id.ContactEmail = first(loginEmail, first(googleEmail, githubEmail))
 	id.DisplayName = first(googleName, githubUser)
 	if id.DisplayName == "" {

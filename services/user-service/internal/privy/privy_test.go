@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -229,8 +230,8 @@ func TestVerifyIdentity_Precedence(t *testing.T) {
 	if id.ContactEmail != "login@x.com" || id.DisplayName != "Gee" {
 		t.Fatalf("identity = %+v", id)
 	}
-	// Methods keep linked_accounts order.
-	if len(id.Methods) != 3 || id.Methods[0].Type != "github_oauth" || id.Methods[2].Type != "email" {
+	// Methods are sorted by (Type, Label), not kept in linked_accounts order.
+	if len(id.Methods) != 3 || id.Methods[0].Type != "email" || id.Methods[1].Type != "github_oauth" || id.Methods[2].Type != "google_oauth" {
 		t.Fatalf("methods = %+v", id.Methods)
 	}
 
@@ -270,6 +271,31 @@ func TestVerifyIdentity_Precedence(t *testing.T) {
 	id, _ = v.VerifyIdentity(identityToken(t, k, la))
 	if id.Methods[0].Label != "gh@x.com" {
 		t.Fatalf("identity = %+v", id)
+	}
+}
+
+// M1: Privy may return linked_accounts in any order; the same set must give
+// the same Methods, or every reordered login reads as a change.
+func TestVerifyIdentity_SameMethodsAnyOrder_Equal(t *testing.T) {
+	k := genKey(t)
+	v := newTestVerifier(t, k)
+	gh := map[string]any{"type": "github_oauth", "username": "anvo"}
+	g1 := map[string]any{"type": "google_oauth", "email": "b@x.com"}
+	g2 := map[string]any{"type": "google_oauth", "email": "a@x.com"}
+	em := map[string]any{"type": "email", "address": "login@x.com"}
+	a, err := v.VerifyIdentity(identityToken(t, k, accounts(t, gh, g1, em, g2)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := v.VerifyIdentity(identityToken(t, k, accounts(t, g2, em, g1, gh)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(a.Methods, b.Methods) {
+		t.Fatalf("order leaked into Methods:\n%+v\n%+v", a.Methods, b.Methods)
+	}
+	if a.Methods[2].Label != "a@x.com" || a.Methods[3].Label != "b@x.com" {
+		t.Fatalf("same type sorts by label: %+v", a.Methods)
 	}
 }
 

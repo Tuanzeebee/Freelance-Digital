@@ -525,6 +525,18 @@ func TestPrivyExchange_MethodsChanged_NotifiesContactEmail(t *testing.T) {
 	}
 }
 
+// M1: the same methods in another order are no change: no mail, no audit.
+func TestPrivyExchange_MethodsReordered_NoNotice(t *testing.T) {
+	fx := newAuthFixture(t)
+	mint := fx.withPrivy(t)
+	mustPrivyEx(t, fx, mint, "did:privy:o", laGitHub("anvo"), laEmail("an@gmail.com"))
+	mustPrivyEx(t, fx, mint, "did:privy:o", laEmail("an@gmail.com"), laGitHub("anvo"))
+
+	if len(fx.mail.mails) != 0 || fx.audit.has("privy.methods_changed") {
+		t.Fatalf("reorder reported as a change: mails=%d audit=%v", len(fx.mail.mails), fx.audit.actions)
+	}
+}
+
 func TestPrivyExchange_NoContactEmail_NoMailNoError(t *testing.T) {
 	fx := newAuthFixture(t)
 	mint := fx.withPrivy(t)
