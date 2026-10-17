@@ -52,6 +52,7 @@ func (h *Handler) Register(app *fiber.App, requireIdentity fiber.Handler) {
 	api.Get("/orders/:id/proof", h.rateLimit("proof", 60, time.Minute), h.orderProof)
 
 	api.Post("/orders", requireIdentity, h.rateLimit("create", 10, time.Minute), h.createOrder)
+	api.Get("/orders/payment-methods", requireIdentity, read, h.paymentMethods) // before /orders/:id
 	api.Get("/orders/:id", requireIdentity, read, h.getOrder)
 	api.Get("/me/orders", requireIdentity, read, h.myOrders)
 	api.Get("/orders/:id/timeline", requireIdentity, read, h.orderTimeline)
@@ -213,6 +214,16 @@ func toJSON(v *usecase.OrderView) orderJSON {
 		j.Payment = v.Wallet
 	}
 	return j
+}
+
+// paymentMethods lists the payment_method values POST /orders accepts here, so
+// the UI only offers the wallet demo where it is enabled (ADR-011).
+func (h *Handler) paymentMethods(c *fiber.Ctx) error {
+	methods := []string{usecase.MethodVietQR}
+	if h.Treasury != "" {
+		methods = append(methods, usecase.MethodFujiNative)
+	}
+	return OK(c, fiber.Map{"methods": methods})
 }
 
 func (h *Handler) createOrder(c *fiber.Ctx) error {

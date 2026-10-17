@@ -13,8 +13,8 @@ data:
   RESERVE_BPS: "100"
   QR_TTL: "15m"
   WALLET_TTL: "30m"
-  PAYMENT_CHAIN_ID: "43113"               # Fuji; 43114 on mainnet
-  PAYMENT_TREASURY_ADDRESS: ""            # public address; empty disables the wallet rail
+  PAYMENT_CHAIN_ID: "43113"               # Fuji only: the wallet rail is demo-only (ADR-011)
+  PAYMENT_TREASURY_ADDRESS: ""            # public address; empty disables the wallet rail (keep empty with real users)
   VIETQR_BANK_BIN: "970422"
   VIETQR_ACCOUNT_NAME: "FDASMART"
   ANCHOR_INTERVAL: "10m"
