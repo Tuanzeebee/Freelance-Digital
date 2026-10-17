@@ -6,11 +6,12 @@
 // it from context. The embedded wallet is wired into wagmi here too.
 // A finished link is mirrored to the Prova account here as well.
 import { useLinkAccount } from '@privy-io/react-auth';
-import React, { createContext, useEffect, type ReactNode } from 'react';
+import React, { createContext, useEffect, useRef, type ReactNode } from 'react';
 
 import { ApiError } from '@/lib/api';
+import { privyLogout } from '@/lib/privy';
 import { syncLinkedMethods } from '@/lib/privyLinkSync';
-import type { Session } from '@/lib/session';
+import { useSession, type Session } from '@/lib/session';
 import { useEmbeddedWallet } from '@/lib/useEmbeddedWallet';
 import { usePrivyLogin } from '@/lib/usePrivyLogin';
 
@@ -43,5 +44,15 @@ export default function PrivyLoginGate({ lang, onSession, onNeedsModal, children
     if (status === 'mfa' || status === 'restricted' || status === 'error') onNeedsModal();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the status changes
   }, [status]);
+
+  // The Prova session ended mid-page (logout-all elsewhere, revoked refresh, ban):
+  // end Privy's too. Not on restore (null → A) or an account switch (A → B);
+  // wallet-only mode (restricted) has no Prova session and keeps Privy's.
+  const session = useSession();
+  const hadSession = useRef(false);
+  useEffect(() => {
+    if (!session && hadSession.current && status !== 'restricted') void privyLogout();
+    hadSession.current = !!session;
+  }, [session, status]);
   return <PrivyLoginContext.Provider value={login}>{children}</PrivyLoginContext.Provider>;
 }
