@@ -29,7 +29,7 @@ ps: ## Show container status
 	docker compose --profile full ps
 
 build: ## Build all docker images
-	docker compose --profile full build
+	docker compose --profile full build --pull
 
 clean: ## Stop and remove containers (keeps DB/MinIO/KYC volumes)
 	docker compose --profile full down --remove-orphans
