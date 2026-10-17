@@ -15,6 +15,7 @@ import { Session, isFreshAccount, legacyProfile, siweLogin, verifyMfa } from '@/
 import { CHAIN } from '@/lib/wagmi';
 import { SupportedWallet, pickWallets } from '@/lib/wallets';
 import { CoreWalletLogo, MetaMaskLogo, OkxLogo } from '@/app/components/shared/WalletLogos';
+import WalletOnlyView from '@/app/components/wallet/WalletOnlyView';
 import { PrivyLoginContext } from './PrivyLoginGate';
 
 export interface AuthUserData {
@@ -215,8 +216,7 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
       )}
 
       {restricted ? (
-        // ponytail: placeholder until WalletOnlyView (Task 10).
-        <p className="mt-5 text-sm text-text-muted">{tr('Tài khoản đang bị hạn chế.', 'This account is restricted.')}</p>
+        <WalletOnlyView lang={lang} onLogout={onBack} />
       ) : tab === 'wallet' && step !== 'mfa' ? (
         <div className="mt-5 space-y-2">
           {wallets.map(({ wallet: w, connector }) =>
