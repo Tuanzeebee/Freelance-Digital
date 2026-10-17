@@ -5,8 +5,6 @@ import { formatEther } from 'viem';
 import { useBalance } from 'wagmi';
 import { usePrivy } from '@privy-io/react-auth';
 
-import { legacyProfile, useSession } from '@/lib/session';
-import { useEmbeddedWallet } from '@/lib/useEmbeddedWallet';
 import WalletBalance, { type WalletBalanceProps } from './WalletBalance';
 
 const FUJI = 43113;
@@ -15,21 +13,21 @@ const FUJI = 43113;
 type MockAction = 'onDepositClick' | 'onWithdrawClick' | 'onTransferClick';
 
 interface Props extends Omit<WalletBalanceProps, 'walletAddress' | 'avax' | MockAction> {
-  embeddedAddress?: string;
-  /** Present only for a Privy embedded wallet: the one wallet exportWallet works for. */
+  /** The active wallet (useActiveWallet), resolved by the caller. */
+  address?: string;
+  /** The address is the Privy embedded wallet: the one wallet exportWallet works for. */
+  embedded?: boolean;
   onExportKey?: () => void;
 }
 
 // Real address and Fuji balance only. With no wallet yet it says so: never the mock card.
-export function LiveWalletCard({ embeddedAddress, onExportKey, className, ...card }: Props) {
-  const session = useSession();
-  const address = (embeddedAddress ?? (session ? legacyProfile(session).walletAddress : undefined)) as `0x${string}` | undefined;
-  const { data } = useBalance({ address, chainId: FUJI, query: { enabled: !!address } });
+export function LiveWalletCard({ address, embedded, onExportKey, className, ...card }: Props) {
+  const { data } = useBalance({ address: address as `0x${string}` | undefined, chainId: FUJI, query: { enabled: !!address } });
 
   if (!address) {
     return (
       <p className={`text-xs text-text-muted ${className ?? ''}`}>
-        {card.lang === 'EN' ? 'This account has no embedded wallet yet.' : 'Tài khoản này chưa có ví nhúng.'}
+        {card.lang === 'EN' ? 'This account has no wallet yet.' : 'Tài khoản này chưa có ví.'}
       </p>
     );
   }
@@ -37,7 +35,7 @@ export function LiveWalletCard({ embeddedAddress, onExportKey, className, ...car
   return (
     <div className={className}>
       <WalletBalance {...card} walletAddress={address} avax={avax} />
-      {onExportKey && (
+      {embedded && onExportKey && (
         <button
           type="button"
           onClick={onExportKey}
@@ -52,7 +50,6 @@ export function LiveWalletCard({ embeddedAddress, onExportKey, className, ...car
 
 // Only mounted under PRIVY_ENABLED: Privy hooks throw without the provider.
 export function PrivyWalletCard(props: Props) {
-  const { address } = useEmbeddedWallet();
   const { exportWallet } = usePrivy();
-  return <LiveWalletCard {...props} embeddedAddress={address} onExportKey={address ? () => void exportWallet() : undefined} />;
+  return <LiveWalletCard {...props} onExportKey={() => void exportWallet()} />;
 }

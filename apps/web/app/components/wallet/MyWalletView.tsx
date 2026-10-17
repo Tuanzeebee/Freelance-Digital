@@ -16,6 +16,7 @@ import {
 import DepositFunds from './DepositFunds';
 import { LiveWalletCard, PrivyWalletCard } from './LiveWalletCard';
 import { PRIVY_ENABLED } from '@/lib/privy';
+import { useActiveWallet } from '@/lib/useActiveWallet';
 import TransactionHistory, { TransactionRecord } from './TransactionHistory';
 import CryptoConverter from './CryptoConverter';
 import SecuritySettings from './SecuritySettings';
@@ -216,8 +217,8 @@ export default function MyWalletView({ lang = 'VN', theme = 'light' }: MyWalletV
   const totalAssetsUSD = assets.reduce((sum, a) => sum + (a.balance * a.priceUSD), 0);
   const ethRate = 3105.25;
 
-  // Wallet address for deposit
-  const currentDepositAddress = "0x71C8A942E16124578a1c8930c2c2f10b8F2c38A9";
+  // The wallet the card shows is the one deposits go to.
+  const activeWallet = useActiveWallet();
 
   // Quick Open Handlers with Asset Prefilled
   const handleOpenDeposit = (selectedSymbol?: string) => {
@@ -536,6 +537,8 @@ export default function MyWalletView({ lang = 'VN', theme = 'light' }: MyWalletV
         
         {/* ESTIMATED ASSETS SUMMARY CARD (WALLET BALANCE COMPONENT) */}
         <WalletCard
+          address={activeWallet.address}
+          embedded={activeWallet.kind === 'embedded'}
           lang={lang}
           theme={theme}
           totalUSD={totalAssetsUSD}
@@ -757,7 +760,8 @@ export default function MyWalletView({ lang = 'VN', theme = 'light' }: MyWalletV
           lang={lang}
           defaultCurrency={depositAsset}
           defaultNetwork={depositNetwork}
-          depositAddress={currentDepositAddress}
+          depositAddress={activeWallet.address}
+          depositWalletKind={activeWallet.kind}
           isModal={true}
           onClose={() => setIsDepositModalOpen(false)}
           onDepositSuccess={(details) => {

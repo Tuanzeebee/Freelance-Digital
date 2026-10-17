@@ -69,7 +69,7 @@ describe('WalletOnlyView', () => {
   it('without an embedded wallet shows a note and no Export key', () => {
     privy.address = undefined;
     render(<WalletOnlyView lang="VN" onLogout={vi.fn()} />);
-    expect(screen.getByText(/chưa có ví nhúng/i)).toBeTruthy();
+    expect(screen.getByText(/chưa có ví/i)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Xuất khóa' })).toBeNull();
   });
 });

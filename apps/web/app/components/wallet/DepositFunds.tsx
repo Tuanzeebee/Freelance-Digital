@@ -50,7 +50,10 @@ export interface DepositFundsProps {
   defaultCurrency?: string;
   defaultNetwork?: string;
   defaultAmount?: string;
+  /** The account's active wallet; none = nothing to deposit into yet (never a placeholder). */
   depositAddress?: string;
+  /** 'embedded' = the Prova (Privy) wallet, a Fuji demo; 'linked' = a wallet the user linked. */
+  depositWalletKind?: 'embedded' | 'linked';
   isModal?: boolean;
   onClose?: () => void;
   onDepositSuccess?: (details: {
@@ -157,7 +160,8 @@ export default function DepositFunds({
   defaultCurrency = 'USDC',
   defaultNetwork,
   defaultAmount = '100',
-  depositAddress = '0x71C8A942E16124578a1c8930c2c2f10b8F2c38A9',
+  depositAddress,
+  depositWalletKind,
   isModal = false,
   onClose,
   onDepositSuccess
@@ -177,6 +181,9 @@ export default function DepositFunds({
   });
 
   const activeNetwork = selectedCurrency.supportedNetworks.find(n => n.id === selectedNetworkId) || selectedCurrency.supportedNetworks[0];
+  // Account wallets are EVM addresses: on Solana they would lose the funds.
+  const evmNetwork = activeNetwork?.id !== 'solana';
+  const receiveAddress = evmNetwork ? depositAddress : undefined;
 
   // Amount inputs
   const [amountInput, setAmountInput] = useState<string>(defaultAmount);
@@ -197,7 +204,8 @@ export default function DepositFunds({
 
   // Copy helper
   const handleCopyAddress = () => {
-    navigator.clipboard.writeText(depositAddress);
+    if (!receiveAddress) return;
+    navigator.clipboard.writeText(receiveAddress);
     setIsCopied(true);
     setTimeout(() => setIsCopied(false), 2000);
   };
@@ -486,6 +494,20 @@ export default function DepositFunds({
               </span>
             </div>
 
+            {!receiveAddress ? (
+              <div role="status" className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 flex gap-2.5 items-start">
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <p className="text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed font-medium">
+                  {!depositAddress
+                    ? (isVN
+                      ? 'Tài khoản chưa có ví để nhận. Đăng nhập bằng Google, GitHub hoặc mã email để có ví Prova, hoặc liên kết ví của bạn.'
+                      : 'This account has no wallet to receive into yet. Sign in with Google, GitHub or an email code to get a Prova wallet, or link your own wallet.')
+                    : (isVN
+                      ? `Ví của bạn là ví EVM, không nhận được trên ${activeNetwork?.name}. Hãy chọn mạng khác.`
+                      : `Your wallet is an EVM wallet and cannot receive on ${activeNetwork?.name}. Pick another network.`)}
+                </p>
+              </div>
+            ) : (
             <div className="flex flex-col sm:flex-row items-center gap-5 pt-1">
               {/* Scalable SVG QR Code Card */}
               <div className="relative group shrink-0 p-3.5 bg-white rounded-2xl shadow-md border border-slate-200/80 flex flex-col items-center justify-center">
@@ -547,9 +569,16 @@ export default function DepositFunds({
               <div className="flex-1 space-y-3 w-full">
                 <div className="space-y-1">
                   <span className="text-[11px] font-bold text-text-muted">{isVN ? 'Địa chỉ ví nạp cá nhân của bạn:' : 'Your Deposit Wallet Address:'}</span>
+                  {depositWalletKind && (
+                    <span className="block text-[10px] font-bold text-text-muted">
+                      {depositWalletKind === 'embedded'
+                        ? (isVN ? 'Ví Prova (ví nhúng) · Fuji demo' : 'Prova wallet (embedded) · Fuji demo')
+                        : (isVN ? 'Ví bạn đã liên kết' : 'Your linked wallet')}
+                    </span>
+                  )}
                   <div className="p-3 bg-bg-card rounded-xl border border-border-primary flex items-center justify-between gap-2 shadow-inner">
                     <span className="text-xs font-mono font-extrabold text-brand-cobalt select-all break-all">
-                      {depositAddress}
+                      {receiveAddress}
                     </span>
                     <button
                       type="button"
@@ -573,6 +602,7 @@ export default function DepositFunds({
                 </div>
               </div>
             </div>
+            )}
           </div>
 
           {/* Action Footer Buttons */}
@@ -595,7 +625,7 @@ export default function DepositFunds({
               
               <button
                 type="button"
-                disabled={isProcessing || parsedAmount <= 0}
+                disabled={isProcessing || parsedAmount <= 0 || !receiveAddress}
                 onClick={handleConfirmDeposit}
                 className="flex-1 sm:flex-none px-6 py-2.5 bg-brand-cobalt hover:bg-blue-600 text-white rounded-xl text-xs font-extrabold shadow-md shadow-brand-cobalt/25 transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >

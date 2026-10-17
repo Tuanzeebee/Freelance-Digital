@@ -29,16 +29,25 @@ describe('LiveWalletCard', () => {
   it('without any wallet says so and shows no mock address or balance', () => {
     state.session = session([]);
     const { container } = render(<LiveWalletCard lang="EN" variant="gradient" />);
-    expect(screen.getByText('This account has no embedded wallet yet.')).toBeTruthy();
+    expect(screen.getByText('This account has no wallet yet.')).toBeTruthy();
     expect(container.textContent).not.toMatch(MOCK_ADDR);
     expect(container.textContent).not.toMatch(/\$|USD/);
     expect(screen.queryByTitle(/copy/i)).toBeNull();
   });
 
   it('with a wallet shows its real address and AVAX balance', () => {
-    render(<LiveWalletCard lang="EN" variant="card" embeddedAddress={ADDR} />);
+    render(<LiveWalletCard lang="EN" variant="card" address={ADDR} />);
     expect(screen.getByText(/0xAbCd\.\.\.1234/)).toBeTruthy();
     expect(screen.getByText('1.5000')).toBeTruthy();
+  });
+
+  it('offers Export key only for the Privy embedded wallet', () => {
+    const exportKey = vi.fn();
+    const view = render(<LiveWalletCard lang="EN" variant="card" address={ADDR} onExportKey={exportKey} />);
+    expect(screen.queryByText('Export key')).toBeNull();
+    view.rerender(<LiveWalletCard lang="EN" variant="card" address={ADDR} embedded onExportKey={exportKey} />);
+    screen.getByText('Export key').click();
+    expect(exportKey).toHaveBeenCalledTimes(1);
   });
 
   // I3: the mock Deposit modal sends to 0x71C8…, Withdraw/Transfer move mock funds.
