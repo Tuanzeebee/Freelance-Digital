@@ -11,19 +11,29 @@ import WalletBalance, { type WalletBalanceProps } from './WalletBalance';
 
 const FUJI = 43113;
 
-interface Props extends Omit<WalletBalanceProps, 'walletAddress' | 'avax'> {
+// No deposit, withdraw or transfer on a live card: only mock state backs them.
+type MockAction = 'onDepositClick' | 'onWithdrawClick' | 'onTransferClick';
+
+interface Props extends Omit<WalletBalanceProps, 'walletAddress' | 'avax' | MockAction> {
   embeddedAddress?: string;
   /** Present only for a Privy embedded wallet: the one wallet exportWallet works for. */
   onExportKey?: () => void;
 }
 
-// Real address and Fuji balance. With no wallet at all the mock card stays.
+// Real address and Fuji balance only. With no wallet yet it says so: never the mock card.
 export function LiveWalletCard({ embeddedAddress, onExportKey, className, ...card }: Props) {
   const session = useSession();
   const address = (embeddedAddress ?? (session ? legacyProfile(session).walletAddress : undefined)) as `0x${string}` | undefined;
   const { data } = useBalance({ address, chainId: FUJI, query: { enabled: !!address } });
-  const avax = address ? (data ? Number(formatEther(data.value)).toFixed(4) : '…') : undefined;
 
+  if (!address) {
+    return (
+      <p className={`text-xs text-text-muted ${className ?? ''}`}>
+        {card.lang === 'EN' ? 'This account has no embedded wallet yet.' : 'Tài khoản này chưa có ví nhúng.'}
+      </p>
+    );
+  }
+  const avax = data ? Number(formatEther(data.value)).toFixed(4) : '…';
   return (
     <div className={className}>
       <WalletBalance {...card} walletAddress={address} avax={avax} />

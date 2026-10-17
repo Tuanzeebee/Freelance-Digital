@@ -26,11 +26,7 @@ export default function WalletOnlyView({ lang, onLogout }: Props) {
           'This account is restricted. You can still view your wallet and export the key to move your assets out.',
         )}
       </p>
-      {address ? (
-        <LiveWalletCard lang={lang} variant="card" embeddedAddress={address} onExportKey={() => void exportWallet()} />
-      ) : (
-        <p className="text-xs text-text-muted">{tr('Tài khoản này chưa có ví nhúng.', 'This account has no embedded wallet yet.')}</p>
-      )}
+      <LiveWalletCard lang={lang} variant="card" embeddedAddress={address} onExportKey={address ? () => void exportWallet() : undefined} />
       <button
         type="button"
         onClick={async () => {

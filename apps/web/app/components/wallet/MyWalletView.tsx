@@ -541,13 +541,6 @@ export default function MyWalletView({ lang = 'VN', theme = 'light' }: MyWalletV
           totalUSD={totalAssetsUSD}
           ethRate={ethRate}
           variant="gradient"
-          onDepositClick={() => handleOpenDeposit()}
-          onWithdrawClick={() => handleOpenWithdraw()}
-          onTransferClick={() => {
-            setTransferAmount('');
-            setTransferRecipient('');
-            setIsTransferModalOpen(true);
-          }}
           className="lg:col-span-2"
         />
 
