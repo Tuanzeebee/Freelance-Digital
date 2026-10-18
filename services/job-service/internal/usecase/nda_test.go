@@ -3,6 +3,7 @@ package usecase
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/hex"
 	"strings"
 	"testing"
 
@@ -136,5 +137,18 @@ func TestFormatVND_Bounds(t *testing.T) {
 		if got := formatVND(in); got != want {
 			t.Errorf("formatVND(%d) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// ndaV1GoldenHash is the SHA-256 of the nda-v1 text rendered for the job in the test below. Signatures store
+// only the hash, so the text behind it must never change: a wording change is nda-v2.
+const ndaV1GoldenHash = "9b422e29744e7620a2695675bf05383d355b36dd7b14dc39979d10ea6332dd50"
+
+func TestRenderNDA_V1Golden_HashPinned(t *testing.T) {
+	j := &entity.Job{ID: uuid.MustParse("11111111-2222-3333-4444-555555555555"), Visibility: "nda",
+		NDAPenaltyVND: 5_000_000, NDAExtraTerms: "Không đăng ảnh thiết kế lên portfolio."}
+	text, hash := render(t, j)
+	if got := hex.EncodeToString(hash); got != ndaV1GoldenHash {
+		t.Fatalf("nda-v1 text changed — do not edit a published template; add nda-v2 instead\nhash = %s, pinned %s\ntext:\n%s", got, ndaV1GoldenHash, text)
 	}
 }

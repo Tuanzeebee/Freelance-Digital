@@ -800,3 +800,41 @@ func TestJob_ModeratorClose_NDALogFails_ErrorAndJobStaysOpen(t *testing.T) {
 		t.Fatalf("%d log rows, want none", n)
 	}
 }
+
+func TestJob_NDA_StoredHashDrifted_InternalErrorNotServed(t *testing.T) {
+	e, ctx := newEnv(t), context.Background()
+	id := e.open(clientViewer(), ndaInput(tagOf()))
+	f := e.signed(id)
+	if _, err := e.jobs.NDA(ctx, &f, id); err != nil {
+		t.Fatalf("NDA before the drift = %v", err)
+	}
+
+	// the stored hash no longer matches what the template renders (a template edit, say)
+	if _, err := e.pool.Exec(ctx, `UPDATE job.jobs SET nda_hash = decode(repeat('ab', 32), 'hex') WHERE id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	got, err := e.jobs.NDA(ctx, &f, id)
+	if err == nil || got != nil {
+		t.Fatalf("NDA = %+v, %v, want an error and no terms: nobody can sign text that does not match the stored hash", got, err)
+	}
+	for _, sentinel := range []error{ErrNDAChanged, ErrNotFound, ErrValidation, ErrForbidden} {
+		if errors.Is(err, sentinel) {
+			t.Fatalf("err = %v matches %v: it must be an internal error (500, logged), not a client error", err, sentinel)
+		}
+	}
+	if !strings.Contains(err.Error(), id.String()) {
+		t.Errorf("err = %v, want the job id for the log line", err)
+	}
+}
+
+func TestJob_NDA_StoredTemplate_ReturnedAsStored(t *testing.T) {
+	e, ctx := newEnv(t), context.Background()
+	id := e.open(clientViewer(), ndaInput(tagOf()))
+	f := freelancerViewer()
+	if _, err := e.pool.Exec(ctx, `UPDATE job.jobs SET nda_template = 'nda-v9' WHERE id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := e.jobs.NDA(ctx, &f, id); err != nil || got.Template != "nda-v9" {
+		t.Fatalf("NDA = %+v, %v, want the template code stored on the job", got, err)
+	}
+}

@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/hex"
 	"errors"
@@ -39,9 +40,12 @@ type NDATerms struct {
 	Accepted bool   `json:"accepted"`
 }
 
-// NDA returns the NDA text of an nda job to anyone who may read the job at all
-// (readAccess), guests included; only a signed-in caller can have Accepted set.
-// The owner of a draft gets a preview rendered from the current fields.
+// NDA returns the NDA text of an nda job to a signed-in caller who may read the job
+// at all (readAccess; the route requires an identity, a nil viewer is for tests).
+// The owner of a draft gets a preview rendered from the current fields. A published
+// job's text must render to the hash stored at publish; when it does not (the
+// template or the rendering code changed) the error is internal, because terms that
+// cannot be signed must not be served and earlier signatures could no longer be verified.
 func (u *JobUsecase) NDA(ctx context.Context, v *Viewer, jobID uuid.UUID) (*NDATerms, error) {
 	j, _, err := u.readable(ctx, v, jobID)
 	if err != nil {
@@ -54,7 +58,10 @@ func (u *JobUsecase) NDA(ctx context.Context, v *Viewer, jobID uuid.UUID) (*NDAT
 	if err != nil {
 		return nil, fmt.Errorf("JobUsecase.NDA: %w", err)
 	}
-	out := &NDATerms{Text: text, Hash: hex.EncodeToString(hash), Template: ndaTemplateV1}
+	if len(j.NDAHash) > 0 && !bytes.Equal(hash, j.NDAHash) {
+		return nil, fmt.Errorf("JobUsecase.NDA: job %s: stored NDA hash %x differs from rendered %x; the %s text was edited", j.ID, j.NDAHash, hash, j.NDATemplate)
+	}
+	out := &NDATerms{Text: text, Hash: hex.EncodeToString(hash), Template: cmp.Or(j.NDATemplate, ndaTemplateV1)}
 	if v != nil && len(j.NDAHash) > 0 {
 		if out.Accepted, err = u.store.HasNDAAcceptance(ctx, j.ID, v.AccountID, j.NDAHash); err != nil {
 			return nil, fmt.Errorf("JobUsecase.NDA: %w", err)
