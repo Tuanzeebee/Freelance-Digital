@@ -499,6 +499,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
       ndaPenaltyHint: "Số tiền freelancer phải trả nếu vi phạm NDA. Mẫu NDA in đúng con số này.",
       ndaExtraLabel: "Phạm vi bảo mật bổ sung",
       ndaExtraPlaceholder: "Tuỳ chọn: thông tin nào cũng được coi là mật, thời hạn bảo mật…",
+      ndaExtraHint: "Phạm vi này hiện công khai cùng văn bản NDA — đừng ghi chính thông tin mật vào đây.",
       ndaPreviewBtn: "Xem trước NDA",
 
       step2Title: "Yêu cầu chi tiết & Bàn giao",
@@ -650,6 +651,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
       ndaPenaltyHint: "What the freelancer pays for breaching the NDA. The NDA template prints this exact amount.",
       ndaExtraLabel: "Extra confidentiality terms",
       ndaExtraPlaceholder: "Optional: what else counts as confidential, how long the duty lasts…",
+      ndaExtraHint: "These terms are shown publicly with the NDA text — do not put the secret itself here.",
       ndaPreviewBtn: "Preview NDA",
 
       step2Title: "Detailed Requirements & Deliverables",
@@ -1708,11 +1710,13 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
                         rows={3}
                         disabled={ndaLocked}
                         aria-invalid={!!ndaErrors.nda_extra_terms || undefined}
-                        aria-describedby={ndaErrors.nda_extra_terms ? 'nda-extra-terms-error' : undefined}
+                        aria-describedby={ndaErrors.nda_extra_terms ? 'nda-extra-terms-error' : 'nda-extra-terms-hint'}
                         className={`${TEXTAREA} ${borderFor(!!ndaErrors.nda_extra_terms)}`}
                       />
-                      {ndaErrors.nda_extra_terms && (
+                      {ndaErrors.nda_extra_terms ? (
                         <p id="nda-extra-terms-error" className="text-xs font-bold text-rose-500">{ndaErrors.nda_extra_terms}</p>
+                      ) : (
+                        <p id="nda-extra-terms-hint" className="text-xs text-slate-400">{t.ndaExtraHint}</p>
                       )}
                     </div>
 

@@ -69,6 +69,21 @@ describe('JobAccessLogPanel', () => {
     expect(screen.getByText('Chưa ai mở tài liệu của job này.')).toBeTruthy();
   });
 
+  it('says it shows only the latest 50 entries when the server has more (next_cursor), and not otherwise', () => {
+    m.log.data = { items: [entry({})] };
+    renderPanel();
+    expect(screen.queryByText(/Đang hiện 50/)).toBeNull();
+    cleanup();
+
+    m.log.data = { items: [entry({})], next_cursor: 'c2' };
+    renderPanel();
+    expect(screen.getByText('Đang hiện 50 lượt mới nhất.')).toBeTruthy();
+    cleanup();
+
+    render(<JobAccessLogPanel lang="EN" view={view()} onClose={vi.fn()} />);
+    expect(screen.getByText('Showing the latest 50 entries.')).toBeTruthy();
+  });
+
   it('has no IP column (the server never sends one)', () => {
     m.log.data = { items: [entry({})] };
     renderPanel();

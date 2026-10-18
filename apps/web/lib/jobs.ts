@@ -249,6 +249,7 @@ export const NDA_DISCLAIMER: [vn: string, en: string] = [
 ];
 
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/; // not \n \r \t
+const FORMAT = /\p{Cf}/u; // Unicode format characters
 const runes = (s: string) => [...s.trim()].length;
 const fmt = (n: number) => n.toLocaleString('vi-VN');
 
@@ -288,6 +289,12 @@ export function validateStep(step: 1 | 2 | 3, d: WizardState, now: Date, lang: L
     else if (n > hi) fail(k, `Tối đa ${hi} ký tự`, `At most ${hi} characters`);
     else if (n < lo) fail(k, `Tối thiểu ${lo} ký tự`, `At least ${lo} characters`);
   };
+  // Summary and extra terms are shown beside the NDA and hashed into it, so they also refuse Unicode format
+  // characters (Cf: right-to-left override, zero-width space, byte order mark), like the server does.
+  const shown = (k: string, v: string, hi: number) => {
+    if (CONTROL.test(v) || FORMAT.test(v)) fail(k, 'Chứa ký tự điều khiển hoặc ký tự định dạng ẩn', 'Contains control or invisible formatting characters');
+    else text(k, v, 0, hi);
+  };
   const list = (k: string, vs: string[], lo: number, hi: number, hiLen: number) => {
     if (vs.length > hi) fail(k, `Tối đa ${hi} mục`, `At most ${hi} items`);
     else if (vs.length < lo) fail(k, `Cần ít nhất ${lo} mục`, `At least ${lo} item(s) required`);
@@ -312,9 +319,9 @@ export function validateStep(step: 1 | 2 | 3, d: WizardState, now: Date, lang: L
     list('skills', d.skills, 1, 15, 50);
     if (d.visibility === 'nda') {
       if (!d.summary.trim()) fail('summary', 'Nhập tóm tắt công khai', 'Enter a public summary');
-      else text('summary', d.summary, 0, MAX_SUMMARY);
+      else shown('summary', d.summary, MAX_SUMMARY);
       money('nda_penalty_vnd', d.ndaPenalty);
-      text('nda_extra_terms', d.ndaExtraTerms, 0, MAX_NDA_TERMS);
+      shown('nda_extra_terms', d.ndaExtraTerms, MAX_NDA_TERMS);
     }
   }
 

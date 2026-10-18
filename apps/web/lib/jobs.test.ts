@@ -162,6 +162,13 @@ describe('validateStep', () => {
     expect(v({ ndaExtraTerms: 'x'.repeat(MAX_NDA_TERMS) }).nda_extra_terms).toBeUndefined();
     expect(v({ ndaExtraTerms: 'x'.repeat(MAX_NDA_TERMS + 1) }).nda_extra_terms).toBeTruthy();
     expect(v({ ndaExtraTerms: '' }).nda_extra_terms).toBeUndefined(); // optional
+    // format characters (right-to-left override, zero-width space, byte order mark) would reorder or hide the signed words
+    for (const bad of ['a\u202eb', 'a\u200bb', '\ufeffa', 'a\u0007']) {
+      expect(v({ ndaExtraTerms: bad }).nda_extra_terms, JSON.stringify(bad)).toBe('Contains control or invisible formatting characters');
+      expect(v({ summary: bad }).summary, JSON.stringify(bad)).toBe('Contains control or invisible formatting characters');
+    }
+    expect(v({ ndaExtraTerms: 'a\n\tb\r\nc' }).nda_extra_terms).toBeUndefined(); // newline and tab are fine
+    expect(validateStep(1, { ...nda, ndaExtraTerms: 'a\u202eb' }, now, 'VN').nda_extra_terms).toBe('Chứa ký tự điều khiển hoặc ký tự định dạng ẩn');
     expect(validateStep(1, { ...nda, summary: '' }, now, 'VN').summary).not.toBe(v({ summary: '' }).summary);
     // public and anonymous ignore them, even when they hold junk left from an earlier choice
     for (const visibility of ['public', 'anonymous'] as const) {

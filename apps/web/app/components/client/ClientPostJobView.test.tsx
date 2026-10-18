@@ -540,6 +540,14 @@ describe('ClientPostJobView', () => {
       expect(screen.getByText('22/2000')).toBeTruthy();
     });
 
+    it('TestPostJob_Step1_NDA_ExtraTermsHint_SaysTheyAreShownPublicly', () => {
+      renderView();
+      expect(screen.queryByText(/Phạm vi này hiện công khai/)).toBeNull();
+      pick('Bảo mật (NDA)');
+      const hint = screen.getByText('Phạm vi này hiện công khai cùng văn bản NDA — đừng ghi chính thông tin mật vào đây.');
+      expect(extraTerms().getAttribute('aria-describedby')).toBe(hint.id);
+    });
+
     it('TestPostJob_Step1_NDAWithoutSummary_StaysOnStep1AndFlagsTheField', async () => {
       renderView();
       fillStep1();

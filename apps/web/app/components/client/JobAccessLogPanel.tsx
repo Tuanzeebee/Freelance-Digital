@@ -24,7 +24,7 @@ export default function JobAccessLogPanel({ lang, view, returnFocusTo, onClose }
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const { data, isLoading, error, refetch } = useAccessLog(view.job.id);
-  // ponytail: first page only (50 rows); add a "Xem thêm" button on `data.next_cursor` when a job's log outgrows it.
+  // ponytail: first page only (50 rows), and the panel says so on `data.next_cursor`; add a "Xem thêm" button when owners need older rows.
   const entries = data?.items ?? []; // the server returns them newest first
   useDialogFocus(panelRef, onClose, returnFocusTo);
 
@@ -99,6 +99,11 @@ export default function JobAccessLogPanel({ lang, view, returnFocusTo, onClose }
                 </li>
               ))}
             </ul>
+          )}
+          {data?.next_cursor && entries.length > 0 && (
+            <p className="mt-3 text-center text-[11px] font-bold text-slate-400 dark:text-slate-500">
+              {isVN ? 'Đang hiện 50 lượt mới nhất.' : 'Showing the latest 50 entries.'}
+            </p>
           )}
         </div>
       </motion.div>
