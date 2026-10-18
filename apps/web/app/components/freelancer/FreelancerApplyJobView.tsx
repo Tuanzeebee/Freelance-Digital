@@ -27,11 +27,13 @@ import {
   downloadAttachment,
   formatBudget,
   normalizeFigmaUrl,
+  useJob,
   useJobMutations,
   type Attachment,
   type JobView,
 } from '../../../lib/jobs';
 import { useMyProfile } from '../../../lib/profile';
+import NdaGate from './NdaGate';
 
 interface FreelancerApplyJobViewProps {
   lang: 'VN' | 'EN';
@@ -41,8 +43,12 @@ interface FreelancerApplyJobViewProps {
   theme: 'light' | 'dark';
 }
 
-export default function FreelancerApplyJobView({ lang, job: view, onBack, onSubmitSuccess }: FreelancerApplyJobViewProps) {
+export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSubmitSuccess }: FreelancerApplyJobViewProps) {
   const isVN = lang === 'VN';
+  // Lists always carry an nda job as a summary; the detail is full once the freelancer has signed.
+  const { data: detail } = useJob(listed.access === 'summary' ? listed.job.id : undefined);
+  const view = detail ?? listed;
+  const locked = view.access === 'summary';
   const { job } = view;
 
   const jobTitle = job.title;
@@ -285,7 +291,7 @@ export default function FreelancerApplyJobView({ lang, job: view, onBack, onSubm
               {jobTitle}
             </h4>
 
-            {job.description && (
+            {!locked && job.description && (
               <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold leading-relaxed whitespace-pre-line break-words">
                 {job.description}
               </p>
@@ -328,58 +334,60 @@ export default function FreelancerApplyJobView({ lang, job: view, onBack, onSubm
             </div>
           </div>
 
-          {/* Client documents: clean files + Figma link (replaces the freelancer upload box) */}
-          <div className="bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-3xl p-5 space-y-3 shadow-sm text-left">
-            <h4 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
-              {t.docsTitle}
-            </h4>
+          {/* Client documents: clean files + Figma link (replaces the freelancer upload box); behind the NDA for a confidential job */}
+          {!locked && (
+            <div className="bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-3xl p-5 space-y-3 shadow-sm text-left">
+              <h4 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
+                {t.docsTitle}
+              </h4>
 
-            {documents.length === 0 && !figmaHref && (
-              <p className="text-[11px] font-bold text-slate-400">{t.docsEmpty}</p>
-            )}
+              {documents.length === 0 && !figmaHref && (
+                <p className="text-[11px] font-bold text-slate-400">{t.docsEmpty}</p>
+              )}
 
-            {documents.length > 0 && (
-              <ul className="space-y-2">
-                {documents.map((a) => (
-                  <li
-                    key={a.id}
-                    className="p-2.5 bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 rounded-xl flex items-center justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-500 flex items-center justify-center shrink-0">
-                        <FileText className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-extrabold text-slate-800 dark:text-slate-200 leading-none truncate" title={a.filename}>{a.filename}</p>
-                        <p className="text-[10px] text-slate-400 font-semibold mt-1">{formatBytes(a.size_bytes)}</p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDownload(a)}
-                      disabled={downloading !== null}
-                      aria-label={`${t.download} ${a.filename}`}
-                      className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-600 transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+              {documents.length > 0 && (
+                <ul className="space-y-2">
+                  {documents.map((a) => (
+                    <li
+                      key={a.id}
+                      className="p-2.5 bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 rounded-xl flex items-center justify-between gap-3"
                     >
-                      <Download className="w-4 h-4" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-500 flex items-center justify-center shrink-0">
+                          <FileText className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-extrabold text-slate-800 dark:text-slate-200 leading-none truncate" title={a.filename}>{a.filename}</p>
+                          <p className="text-[10px] text-slate-400 font-semibold mt-1">{formatBytes(a.size_bytes)}</p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDownload(a)}
+                        disabled={downloading !== null}
+                        aria-label={`${t.download} ${a.filename}`}
+                        className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-600 transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                      >
+                        <Download className="w-4 h-4" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
 
-            {figmaHref && (
-              <a
-                href={figmaHref}
-                target="_blank"
-                rel="nofollow noopener noreferrer ugc"
-                className="flex items-center justify-between gap-2 px-3 py-2.5 bg-slate-50 dark:bg-slate-900/40 hover:bg-slate-100 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-extrabold text-[#0052FF] dark:text-blue-400 transition-colors"
-              >
-                <span>{t.figmaLink}</span>
-                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-              </a>
-            )}
-          </div>
+              {figmaHref && (
+                <a
+                  href={figmaHref}
+                  target="_blank"
+                  rel="nofollow noopener noreferrer ugc"
+                  className="flex items-center justify-between gap-2 px-3 py-2.5 bg-slate-50 dark:bg-slate-900/40 hover:bg-slate-100 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-extrabold text-[#0052FF] dark:text-blue-400 transition-colors"
+                >
+                  <span>{t.figmaLink}</span>
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                </a>
+              )}
+            </div>
+          )}
 
           {/* Client summary Card: no client stats exist yet, so only the identity */}
           <div className="bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-3xl p-5 space-y-4 shadow-sm text-left">
@@ -396,97 +404,103 @@ export default function FreelancerApplyJobView({ lang, job: view, onBack, onSubm
         </div>
 
         {/* Column 2: Proposal Form (span 6) */}
-        <div className="lg:col-span-6 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-[2.5rem] p-6 md:p-8 space-y-6 shadow-sm">
-          <div className="border-b border-slate-100 dark:border-slate-800/60 pb-4">
-            <h2 className="text-base font-extrabold text-slate-900 dark:text-white uppercase tracking-wider text-left">
-              {t.yourProposal}
-            </h2>
+        {locked ? (
+          <div className="lg:col-span-6">
+            <NdaGate lang={lang} view={view} />
           </div>
-
-          <form onSubmit={handleApply} className="space-y-5 text-left">
-            {/* Price Proposal */}
-            <div className="space-y-2">
-              <label htmlFor="proposal-price" className="text-xs font-extrabold text-slate-800 dark:text-slate-200 block">
-                {t.priceLabel}
-              </label>
-              <div className="flex items-center gap-3">
-                <div className="relative flex-1">
-                  <input
-                    id="proposal-price"
-                    type="text"
-                    inputMode="numeric"
-                    value={proposedPrice}
-                    onChange={(e) => setProposedPrice(e.target.value)}
-                    placeholder={t.pricePlaceholder}
-                    className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs font-extrabold text-slate-900 dark:text-white outline-none focus:bg-white dark:focus:bg-[#121824]"
-                  />
-                </div>
-                <span className="text-xs font-bold text-slate-400 shrink-0">
-                  {lang === 'VN' ? `Ngân sách: ${budgetMinMax}` : `Budget range: ${budgetMinMax}`}
-                </span>
-              </div>
-              {proposedPrice.trim() !== '' && (
-                <p className="text-[11px] font-bold text-slate-400">
-                  {t.pricePreview}: <span className="text-slate-800 dark:text-slate-200 font-extrabold">{formatVND(priceValue)}</span>
-                </p>
-              )}
+        ) : (
+          <div className="lg:col-span-6 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-[2.5rem] p-6 md:p-8 space-y-6 shadow-sm">
+            <div className="border-b border-slate-100 dark:border-slate-800/60 pb-4">
+              <h2 className="text-base font-extrabold text-slate-900 dark:text-white uppercase tracking-wider text-left">
+                {t.yourProposal}
+              </h2>
             </div>
 
-            {/* Duration */}
-            <div className="space-y-2">
-              <label htmlFor="proposal-days" className="text-xs font-extrabold text-slate-800 dark:text-slate-200 block">
-                {t.deliveryLabel}
-              </label>
-              <input
-                id="proposal-days"
-                type="text"
-                inputMode="numeric"
-                value={proposedDays}
-                onChange={(e) => setProposedDays(e.target.value)}
-                placeholder={t.deliveryPlaceholder}
-                className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs font-extrabold text-slate-900 dark:text-white outline-none focus:bg-white dark:focus:bg-[#121824]"
-              />
-            </div>
-
-            {/* Message/Cover letter */}
-            <div className="space-y-2">
-              <div className="flex justify-between items-center">
-                <label htmlFor="proposal-letter" className="text-xs font-extrabold text-slate-800 dark:text-slate-200 block">
-                  {t.letterLabel}
+            <form onSubmit={handleApply} className="space-y-5 text-left">
+              {/* Price Proposal */}
+              <div className="space-y-2">
+                <label htmlFor="proposal-price" className="text-xs font-extrabold text-slate-800 dark:text-slate-200 block">
+                  {t.priceLabel}
                 </label>
-                <span className="text-[10px] font-bold text-slate-400">{[...coverLetter.trim()].length}/{MAX_LETTER}</span>
+                <div className="flex items-center gap-3">
+                  <div className="relative flex-1">
+                    <input
+                      id="proposal-price"
+                      type="text"
+                      inputMode="numeric"
+                      value={proposedPrice}
+                      onChange={(e) => setProposedPrice(e.target.value)}
+                      placeholder={t.pricePlaceholder}
+                      className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs font-extrabold text-slate-900 dark:text-white outline-none focus:bg-white dark:focus:bg-[#121824]"
+                    />
+                  </div>
+                  <span className="text-xs font-bold text-slate-400 shrink-0">
+                    {lang === 'VN' ? `Ngân sách: ${budgetMinMax}` : `Budget range: ${budgetMinMax}`}
+                  </span>
+                </div>
+                {proposedPrice.trim() !== '' && (
+                  <p className="text-[11px] font-bold text-slate-400">
+                    {t.pricePreview}: <span className="text-slate-800 dark:text-slate-200 font-extrabold">{formatVND(priceValue)}</span>
+                  </p>
+                )}
               </div>
-              <textarea
-                id="proposal-letter"
-                value={coverLetter}
-                onChange={(e) => setCoverLetter(e.target.value)}
-                placeholder={t.letterPlaceholder}
-                rows={6}
-                maxLength={MAX_LETTER}
-                className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white leading-relaxed focus:bg-white dark:focus:bg-[#121824] outline-none resize-none"
-              />
-            </div>
 
-            {/* Buttons */}
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800/60">
-              <button
-                type="button"
-                onClick={onBack}
-                className="px-5 py-3 text-xs font-extrabold text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl cursor-pointer transition-colors"
-              >
-                {t.btnCancel}
-              </button>
-              <button
-                type="submit"
-                disabled={submitProposal.isPending}
-                className="px-8 py-3.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-extrabold rounded-2xl shadow-lg shadow-blue-500/10 cursor-pointer active:scale-95 transition-all flex items-center gap-2"
-              >
-                <Send className="w-3.5 h-3.5" />
-                <span>{t.btnSubmit}</span>
-              </button>
-            </div>
-          </form>
-        </div>
+              {/* Duration */}
+              <div className="space-y-2">
+                <label htmlFor="proposal-days" className="text-xs font-extrabold text-slate-800 dark:text-slate-200 block">
+                  {t.deliveryLabel}
+                </label>
+                <input
+                  id="proposal-days"
+                  type="text"
+                  inputMode="numeric"
+                  value={proposedDays}
+                  onChange={(e) => setProposedDays(e.target.value)}
+                  placeholder={t.deliveryPlaceholder}
+                  className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs font-extrabold text-slate-900 dark:text-white outline-none focus:bg-white dark:focus:bg-[#121824]"
+                />
+              </div>
+
+              {/* Message/Cover letter */}
+              <div className="space-y-2">
+                <div className="flex justify-between items-center">
+                  <label htmlFor="proposal-letter" className="text-xs font-extrabold text-slate-800 dark:text-slate-200 block">
+                    {t.letterLabel}
+                  </label>
+                  <span className="text-[10px] font-bold text-slate-400">{[...coverLetter.trim()].length}/{MAX_LETTER}</span>
+                </div>
+                <textarea
+                  id="proposal-letter"
+                  value={coverLetter}
+                  onChange={(e) => setCoverLetter(e.target.value)}
+                  placeholder={t.letterPlaceholder}
+                  rows={6}
+                  maxLength={MAX_LETTER}
+                  className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white leading-relaxed focus:bg-white dark:focus:bg-[#121824] outline-none resize-none"
+                />
+              </div>
+
+              {/* Buttons */}
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800/60">
+                <button
+                  type="button"
+                  onClick={onBack}
+                  className="px-5 py-3 text-xs font-extrabold text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl cursor-pointer transition-colors"
+                >
+                  {t.btnCancel}
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitProposal.isPending}
+                  className="px-8 py-3.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-extrabold rounded-2xl shadow-lg shadow-blue-500/10 cursor-pointer active:scale-95 transition-all flex items-center gap-2"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{t.btnSubmit}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
 
         {/* Column 3: Your profile overview (span 3) */}
         <div className="lg:col-span-3 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-3xl p-5 md:p-6 space-y-6 shadow-sm text-left">

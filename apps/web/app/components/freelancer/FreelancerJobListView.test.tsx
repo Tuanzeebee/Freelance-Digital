@@ -123,4 +123,19 @@ describe('FreelancerJobListView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Xem thêm' }));
     expect(m.fetchNextPage).toHaveBeenCalled();
   });
+
+  it('marks a confidential job "Bảo mật (NDA)" and shows its summary instead of a description; a public job has no mark', () => {
+    const nda: JobView = {
+      ...view,
+      access: 'summary',
+      job: { ...view.job, id: 'j2', title: 'Job bảo mật', visibility: 'nda', summary: 'Tóm tắt công khai', description: '', nda_penalty_vnd: 5_000_000, nda_template: 'nda-v1' },
+    };
+    m.items = [view, nda];
+    render(<FreelancerJobListView lang="VN" theme="light" onSelectJob={vi.fn()} />);
+    expect(screen.getAllByText('Bảo mật (NDA)')).toHaveLength(1);
+    expect(screen.getByText('Tóm tắt công khai')).toBeTruthy();
+    expect(screen.getByText('Mô tả')).toBeTruthy(); // the public job keeps its description
+    const mark = screen.getByText('Bảo mật (NDA)').closest('div');
+    expect(mark?.textContent).toContain('Job bảo mật');
+  });
 });
