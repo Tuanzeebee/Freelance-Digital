@@ -114,6 +114,19 @@ func hasControl(s string) bool {
 	})
 }
 
+// shown is text for a field that appears next to the NDA or inside its hash (summary,
+// extra terms). On top of control characters it refuses Unicode format characters
+// (category Cf: right-to-left override, zero-width space, byte order mark), which
+// reorder or hide the words a freelancer signs.
+// ponytail: this also refuses the zero-width joiner of emoji sequences in these two fields.
+func (c *checker) shown(field, v string, hi int) {
+	if strings.ContainsFunc(v, func(r rune) bool { return unicode.Is(unicode.Cf, r) }) || hasControl(v) {
+		c.fail(field, "contains control or invisible formatting characters")
+		return
+	}
+	c.text(field, v, 0, hi)
+}
+
 func (c *checker) text(field, v string, lo, hi int) {
 	n := utf8.RuneCountInString(strings.TrimSpace(v))
 	switch {
@@ -174,8 +187,8 @@ func (c *checker) nda(in JobInput) {
 		vis = visPublic
 	}
 	c.enum("visibility", vis, visibilities)
-	c.text("summary", in.Summary, 0, maxSummary)
-	c.text("nda_extra_terms", in.NDAExtraTerms, 0, maxNDAExtraTerms)
+	c.shown("summary", in.Summary, maxSummary)
+	c.shown("nda_extra_terms", in.NDAExtraTerms, maxNDAExtraTerms)
 	if vis != visNDA {
 		return
 	}

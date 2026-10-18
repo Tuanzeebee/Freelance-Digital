@@ -334,3 +334,45 @@ func TestStore_AppendOnly_Truncate_Rejected(t *testing.T) {
 		}
 	}
 }
+
+// Two identical accepts racing: the second waits for the first's uncommitted insert,
+// then ON CONFLICT does nothing and the first row is committed after the second
+// statement's snapshot began. It must still get the first row back, not "no rows".
+func TestStore_NDAAcceptance_ConcurrentSame_SecondGetsFirstRow(t *testing.T) {
+	s, ctx := newStore(t), context.Background()
+	j := insertJob(t, s, &entity.Job{})
+	acct, hash, first := uuid.New(), hashOf("nda-v1 text"), usec()
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `INSERT INTO job.nda_acceptances (job_id, account_id, nda_hash, accepted_at, ip, user_agent)
+		VALUES ($1,$2,$3,$4,'203.0.113.7','first')`, j.ID, acct, hash, first); err != nil {
+		t.Fatal(err)
+	}
+
+	type result struct {
+		a   *entity.NDAAcceptance
+		err error
+	}
+	done := make(chan result, 1)
+	go func() {
+		a, err := s.InsertNDAAcceptance(ctx, &entity.NDAAcceptance{JobID: j.ID, AccountID: acct, NDAHash: hash,
+			AcceptedAt: first.Add(time.Hour), IP: "198.51.100.1", UserAgent: "second"})
+		done <- result{a, err}
+	}()
+	time.Sleep(300 * time.Millisecond) // long enough for the second insert to block on the first's row
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	r := <-done
+	if r.err != nil {
+		t.Fatalf("second InsertNDAAcceptance = %v, want the first row", r.err)
+	}
+	if !r.a.AcceptedAt.Equal(first) || r.a.UserAgent != "first" || r.a.IP != "203.0.113.7" {
+		t.Fatalf("second call returned %+v, want the first acceptance", r.a)
+	}
+}

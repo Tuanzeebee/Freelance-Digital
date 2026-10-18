@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -36,19 +37,32 @@ func (t *Tx) HasNDAAcceptance(ctx context.Context, jobID, accountID uuid.UUID, h
 	return ok, nil
 }
 
+const selectNDAAcceptanceSQL = `SELECT job_id, account_id, nda_hash, accepted_at, coalesce(host(ip),''), user_agent
+	FROM job.nda_acceptances WHERE job_id = $1 AND account_id = $2 AND nda_hash = $3`
+
 // InsertNDAAcceptance records the acceptance and returns the stored row. Accepting
 // the same text twice keeps the first row, so the second call returns the original
-// accepted_at, IP and user agent.
+// accepted_at, IP and user agent. One statement: the insert and, when the row
+// already existed, the read of it.
 func (s *Store) InsertNDAAcceptance(ctx context.Context, a *entity.NDAAcceptance) (*entity.NDAAcceptance, error) {
-	if _, err := s.pool.Exec(ctx, `INSERT INTO job.nda_acceptances (job_id, account_id, nda_hash, accepted_at, ip, user_agent)
-		VALUES ($1,$2,$3,$4,nullif($5,'')::inet,$6) ON CONFLICT (job_id, account_id, nda_hash) DO NOTHING`,
-		a.JobID, a.AccountID, a.NDAHash, a.AcceptedAt, a.IP, a.UserAgent); err != nil {
-		return nil, fmt.Errorf("Store.InsertNDAAcceptance: %w", err)
-	}
 	var out entity.NDAAcceptance
-	if err := s.pool.QueryRow(ctx, `SELECT job_id, account_id, nda_hash, accepted_at, coalesce(host(ip),''), user_agent
-		FROM job.nda_acceptances WHERE job_id = $1 AND account_id = $2 AND nda_hash = $3`,
-		a.JobID, a.AccountID, a.NDAHash).Scan(&out.JobID, &out.AccountID, &out.NDAHash, &out.AcceptedAt, &out.IP, &out.UserAgent); err != nil {
+	err := s.pool.QueryRow(ctx, `WITH ins AS (
+			INSERT INTO job.nda_acceptances (job_id, account_id, nda_hash, accepted_at, ip, user_agent)
+			VALUES ($1,$2,$3,$4,nullif($5,'')::inet,$6) ON CONFLICT (job_id, account_id, nda_hash) DO NOTHING
+			RETURNING job_id, account_id, nda_hash, accepted_at, ip, user_agent)
+		SELECT job_id, account_id, nda_hash, accepted_at, coalesce(host(ip),''), user_agent FROM ins
+		UNION ALL
+		SELECT job_id, account_id, nda_hash, accepted_at, coalesce(host(ip),''), user_agent FROM job.nda_acceptances
+			WHERE job_id = $1 AND account_id = $2 AND nda_hash = $3 AND NOT EXISTS (SELECT 1 FROM ins)`,
+		a.JobID, a.AccountID, a.NDAHash, a.AcceptedAt, a.IP, a.UserAgent).
+		Scan(&out.JobID, &out.AccountID, &out.NDAHash, &out.AcceptedAt, &out.IP, &out.UserAgent)
+	if errors.Is(err, pgx.ErrNoRows) {
+		// An identical insert in flight committed after this statement's snapshot began: ON CONFLICT
+		// did nothing and the snapshot cannot see that row yet. A new statement can.
+		err = s.pool.QueryRow(ctx, selectNDAAcceptanceSQL, a.JobID, a.AccountID, a.NDAHash).
+			Scan(&out.JobID, &out.AccountID, &out.NDAHash, &out.AcceptedAt, &out.IP, &out.UserAgent)
+	}
+	if err != nil {
 		return nil, fmt.Errorf("Store.InsertNDAAcceptance: %w", err)
 	}
 	return &out, nil

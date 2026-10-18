@@ -335,7 +335,8 @@ func TestValidatePublish_NDARules(t *testing.T) {
 		{"summary blank", func(j *JobInput) { j.Summary = "  \n " }, "summary", "required"},
 		{"summary 300 chars", func(j *JobInput) { j.Summary = strings.Repeat("ạ", 300) }, "", ""},
 		{"summary 301 chars", func(j *JobInput) { j.Summary = strings.Repeat("a", 301) }, "summary", "at most 300 characters"},
-		{"summary control char", func(j *JobInput) { j.Summary = "ok\x00" }, "summary", "contains control characters"},
+		{"summary control char", func(j *JobInput) { j.Summary = "ok\x00" }, "summary", "contains control or invisible formatting characters"},
+		{"summary right-to-left override", func(j *JobInput) { j.Summary = "ok\u202e" }, "summary", "contains control or invisible formatting characters"},
 		{"penalty zero", func(j *JobInput) { j.NDAPenaltyVND = 0 }, "nda_penalty_vnd", "must be between 100000 and 2000000000"},
 		{"penalty 99_999", func(j *JobInput) { j.NDAPenaltyVND = 99_999 }, "nda_penalty_vnd", "must be between 100000 and 2000000000"},
 		{"penalty 100_000", func(j *JobInput) { j.NDAPenaltyVND = 100_000 }, "", ""},
@@ -344,7 +345,12 @@ func TestValidatePublish_NDARules(t *testing.T) {
 		{"extra terms empty", func(j *JobInput) { j.NDAExtraTerms = "" }, "", ""},
 		{"extra terms 2000 chars", func(j *JobInput) { j.NDAExtraTerms = strings.Repeat("a", 2000) }, "", ""},
 		{"extra terms 2001 chars", func(j *JobInput) { j.NDAExtraTerms = strings.Repeat("a", 2001) }, "nda_extra_terms", "at most 2000 characters"},
-		{"extra terms control char", func(j *JobInput) { j.NDAExtraTerms = "a\x07" }, "nda_extra_terms", "contains control characters"},
+		{"extra terms control char", func(j *JobInput) { j.NDAExtraTerms = "a\x07" }, "nda_extra_terms", "contains control or invisible formatting characters"},
+		{"extra terms right-to-left override", func(j *JobInput) { j.NDAExtraTerms = "Không đăng \u202eảnh" }, "nda_extra_terms", "contains control or invisible formatting characters"},
+		{"extra terms zero-width space", func(j *JobInput) { j.NDAExtraTerms = "a\u200bb" }, "nda_extra_terms", "contains control or invisible formatting characters"},
+		{"extra terms byte order mark", func(j *JobInput) { j.NDAExtraTerms = "\ufeffa" }, "nda_extra_terms", "contains control or invisible formatting characters"},
+		{"extra terms newline and tab stay", func(j *JobInput) { j.NDAExtraTerms = "a\n\tb\r\nc" }, "", ""},
+		{"public, invisible character in extra terms still refused", func(j *JobInput) { *j = validJob(); j.NDAExtraTerms = "a\u202eb" }, "nda_extra_terms", "contains control or invisible formatting characters"},
 		{"visibility unknown", func(j *JobInput) { j.Visibility = "secret" }, "visibility", "must be one of: public, anonymous, nda"},
 		{"public, NDA fields empty", func(j *JobInput) { *j = validJob() }, "", ""},
 		{"public, empty visibility", func(j *JobInput) { *j = validJob(); j.Visibility = "" }, "", ""},
@@ -367,6 +373,20 @@ func TestValidatePublish_NDARules(t *testing.T) {
 				t.Fatalf("fields[%q] = %q, want it to contain %q", c.field, got, c.msg)
 			}
 		})
+	}
+}
+
+func TestValidateDraft_NDAFields_InvisibleFormatCharacter_Refused(t *testing.T) {
+	for _, field := range []string{"summary", "nda_extra_terms"} {
+		in := JobInput{Visibility: "nda", Summary: "ok", NDAExtraTerms: "ok"}
+		if field == "summary" {
+			in.Summary = "a\u202eb"
+		} else {
+			in.NDAExtraTerms = "a\u202eb"
+		}
+		if got := fieldsOf(t, ValidateDraft(in))[field]; !strings.Contains(got, "invisible formatting") {
+			t.Errorf("draft %s with U+202E: fields = %q, want the invisible-character message", field, got)
+		}
 	}
 }
 
