@@ -38,4 +38,12 @@ describe('MoneyInput', () => {
     expect((screen.getByLabelText('Ngân sách cố định') as HTMLInputElement).value).toBe('25.000.000');
     expect(screen.getByText('VND')).toBeTruthy();
   });
+
+  it('can be disabled and flagged invalid with a pointer to the message', () => {
+    render(<MoneyInput value="" onChange={() => {}} ariaLabel="Mức phạt" disabled invalid describedBy="why" />);
+    const input = screen.getByLabelText('Mức phạt') as HTMLInputElement;
+    expect(input.disabled).toBe(true);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(input.getAttribute('aria-describedby')).toBe('why');
+  });
 });

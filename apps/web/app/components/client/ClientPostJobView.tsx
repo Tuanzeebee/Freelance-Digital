@@ -36,12 +36,16 @@ import {
 import { ApiError, errorMessage } from '../../../lib/api';
 import { formatBytes, formatVND, parseVND } from '../../../lib/format';
 import MoneyInput from './MoneyInput';
+import NdaPreviewDialog from './NdaPreviewDialog';
 import { clearJobDraft, jobDraftKey, loadJobDraft, saveJobDraft } from '../../../lib/jobDraft';
 import { useSession } from '../../../lib/session';
 import {
   ATTACH_ACCEPT,
+  MAX_NDA_TERMS,
+  MAX_SUMMARY,
   MAX_VND,
   MIN_VND,
+  NDA_DISCLAIMER,
   addDays,
   aiPriceTiers,
   demoPriceTiers,
@@ -88,9 +92,17 @@ const CATEGORY_OPTIONS: [JobCategory, string, string][] = [
 /** Server field (snake_case, from VALIDATION_ERROR details) → the wizard step that edits it. */
 const FIELD_STEP: Record<string, 1 | 2 | 3> = {
   title: 1, category: 1, project_type: 1, level: 1, skills: 1,
+  visibility: 1, summary: 1, nda_penalty_vnd: 1, nda_extra_terms: 1,
   description: 2, deliverables: 2, target_audience: 2, figma_url: 2,
   budget_type: 3, budget_min_vnd: 3, budget_max_vnd: 3, duration_days: 3, deadline: 3,
 };
+
+const VISIBILITIES: JobVisibility[] = ['public', 'anonymous', 'nda'];
+/** Characters as the server counts them: after trimming, one per code point. */
+const charCount = (s: string) => [...s.trim()].length;
+const TEXTAREA =
+  'w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border focus:bg-white dark:focus:bg-[#121824] text-xs md:text-sm font-medium text-slate-900 dark:text-white transition-all outline-none resize-none leading-relaxed disabled:opacity-60 disabled:cursor-not-allowed';
+const borderFor = (bad: boolean) => (bad ? 'border-rose-400 dark:border-rose-700 focus:border-rose-500' : 'border-slate-200 dark:border-slate-800 focus:border-blue-500');
 
 const MAX_FILE_BYTES = 52_428_800; // job-service per-file limit
 const DEFAULT_DAYS = '7';
@@ -263,7 +275,9 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
     const blank = initialWizard(initialJob, new Date());
     const d = loadJobDraft(draftKey, blank);
     const fresh = d && !(initialJob && Date.parse(initialJob.updated_at) > d.savedAt) ? d : null;
-    return { init: fresh?.wizard ?? blank, restored: fresh };
+    const saved = fresh?.wizard ?? blank;
+    // loadJobDraft only checks that visibility is a string; anything but a known choice reads as public.
+    return { init: VISIBILITIES.includes(saved.visibility) ? saved : { ...saved, visibility: 'public' as const }, restored: fresh };
   });
   const [showRestored, setShowRestored] = useState(!!restored);
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(restored?.savedAt ?? null);
@@ -308,11 +322,16 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
   const [figmaUrl, setFigmaUrl] = useState(init.figmaUrl);
   const [figmaTouched, setFigmaTouched] = useState(false);
 
-  // Who may read the details, and the NDA terms (no controls yet: the wizard only carries them).
-  const [visibility] = useState<JobVisibility>(init.visibility);
-  const [summary] = useState(init.summary);
-  const [ndaPenalty] = useState(init.ndaPenalty);
-  const [ndaExtraTerms] = useState(init.ndaExtraTerms);
+  // Who may read the details, and the NDA terms. The server freezes visibility, penalty and extra terms once the job is open.
+  const [visibility, setVisibility] = useState<JobVisibility>(init.visibility);
+  const [summary, setSummary] = useState(init.summary);
+  const [ndaPenalty, setNdaPenalty] = useState(init.ndaPenalty);
+  const [ndaExtraTerms, setNdaExtraTerms] = useState(init.ndaExtraTerms);
+  // NDA errors show under their field once the client tried to move on, publish or preview.
+  const [ndaTouched, setNdaTouched] = useState(false);
+  // The open "Xem trước NDA" dialog (and the button to give focus back to); previewing = saving the draft first.
+  const [ndaPreview, setNdaPreview] = useState<{ trigger: HTMLElement } | null>(null);
+  const [previewing, setPreviewing] = useState(false);
 
   // File Upload Attachments state (a re-opened job brings its server-side files, incl. pending/rejected)
   const [attachments, setAttachments] = useState<UploadItem[]>([]);
@@ -396,6 +415,9 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
 
   // Shown under the field once it has been left; step-2 rules don't depend on the date.
   const figmaError = figmaTouched ? validateStep(2, wizard, EPOCH, lang).figmaUrl : undefined;
+  const ndaErrors: Record<string, string> = ndaTouched && visibility === 'nda' ? validateStep(1, wizard, EPOCH, lang) : {};
+  // Past publishing the server rejects a new visibility, penalty or extra terms (the summary may still change).
+  const ndaLocked = jobStatus !== null && jobStatus !== 'draft';
   const cleanFiles = attachments.filter((a) => a.status === 'clean');
 
   // Close comboboxes when clicked outside
@@ -461,7 +483,24 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
       skillsComboboxPlaceholder: "Tìm hoặc nhập kỹ năng mới...",
       selectedSkillsCount: "Đã chọn",
       skillsCatalogAll: "Tất cả",
-      
+      visibilityLabel: "Hiển thị",
+      visPublic: "Công khai",
+      visPublicDesc: "Ai cũng đọc được mô tả và tệp đính kèm.",
+      visAnonymous: "Ẩn danh",
+      visAnonymousDesc: "Tin đăng không hiện tên bạn.",
+      visNda: "Bảo mật (NDA)",
+      visNdaDesc: "Chỉ phần tóm tắt là công khai. Freelancer phải ký NDA mới đọc được chi tiết.",
+      anonymousNote: "Khi ký hợp đồng, hai bên sẽ thấy tên và địa chỉ của nhau.",
+      ndaLockedNote: "Không đổi được sau khi đăng",
+      summaryLabel: "Tóm tắt công khai",
+      summaryHint: "Người chưa ký NDA chỉ thấy đoạn này. Đừng ghi thông tin mật vào đây.",
+      summaryPlaceholder: "VD: Ứng dụng ví cho thị trường Việt Nam, cần thiết kế giao diện",
+      ndaPenaltyLabel: "Mức phạt vi phạm",
+      ndaPenaltyHint: "Số tiền freelancer phải trả nếu vi phạm NDA. Mẫu NDA in đúng con số này.",
+      ndaExtraLabel: "Phạm vi bảo mật bổ sung",
+      ndaExtraPlaceholder: "Tuỳ chọn: thông tin nào cũng được coi là mật, thời hạn bảo mật…",
+      ndaPreviewBtn: "Xem trước NDA",
+
       step2Title: "Yêu cầu chi tiết & Bàn giao",
       step2Desc: "Mô tả cụ thể mục tiêu, phạm vi và các tiêu chuẩn đầu ra của dự án.",
       descLabel: "Mô tả chi tiết công việc",
@@ -595,7 +634,24 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
       skillsComboboxPlaceholder: "Search or type new skill...",
       selectedSkillsCount: "Selected",
       skillsCatalogAll: "All",
-      
+      visibilityLabel: "Visibility",
+      visPublic: "Public",
+      visPublicDesc: "Anyone can read the description and files.",
+      visAnonymous: "Anonymous",
+      visAnonymousDesc: "The listing does not show your name.",
+      visNda: "Confidential (NDA)",
+      visNdaDesc: "Only the summary is public. Freelancers must sign an NDA to read the details.",
+      anonymousNote: "When the contract is signed, both sides will see each other's name and address.",
+      ndaLockedNote: "Cannot be changed after publishing",
+      summaryLabel: "Public summary",
+      summaryHint: "Anyone who has not signed the NDA sees only this. Keep confidential details out of it.",
+      summaryPlaceholder: "e.g. A wallet app for the Vietnamese market, needs interface design",
+      ndaPenaltyLabel: "Breach penalty",
+      ndaPenaltyHint: "What the freelancer pays for breaching the NDA. The NDA template prints this exact amount.",
+      ndaExtraLabel: "Extra confidentiality terms",
+      ndaExtraPlaceholder: "Optional: what else counts as confidential, how long the duty lasts…",
+      ndaPreviewBtn: "Preview NDA",
+
       step2Title: "Detailed Requirements & Deliverables",
       step2Desc: "Describe project scope, specifications, and exact expected deliverables.",
       descLabel: "Detailed Description",
@@ -690,6 +746,12 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
     }
   }[lang];
 
+  const visText: Record<JobVisibility, [title: string, desc: string]> = {
+    public: [t.visPublic, t.visPublicDesc],
+    anonymous: [t.visAnonymous, t.visAnonymousDesc],
+    nda: [t.visNda, t.visNdaDesc],
+  };
+
   // Helper actions for Skills
   const toggleSkill = (skillName: string) => {
     if (skills.includes(skillName)) {
@@ -746,6 +808,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
   const fixedBudgetMode = pricingType === 'fixed';
   const fieldLabel: Record<string, string> = {
     title: t.jobTitleLabel, category: t.categoryLabel, skills: t.skillsLabel, level: t.levelLabel, project_type: t.projectTypeLabel,
+    visibility: t.visibilityLabel, summary: t.summaryLabel, nda_penalty_vnd: t.ndaPenaltyLabel, nda_extra_terms: t.ndaExtraLabel,
     description: t.descLabel, deliverables: t.deliverablesLabel,
     targetAudience: t.targetAudienceLabel, target_audience: t.targetAudienceLabel, figmaUrl: t.figmaLabel, figma_url: t.figmaLabel,
     budget_type: t.pricingTypeLabel, budgetMin: t.budgetMinLabel, budgetMax: t.budgetMaxLabel, fixedBudget: t.fixedBudgetLabel,
@@ -816,6 +879,28 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
       triggerToast(t.draftSuccess);
     } catch (err) {
       showApiError(err);
+    }
+  };
+
+  // The server renders the NDA from the job's saved fields, so save the form first (an open job's NDA fields are frozen: nothing to save).
+  const openNdaPreview = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    const trigger = e.currentTarget;
+    setNdaTouched(true);
+    // The text prints the penalty and the extra terms; previewing it with either invalid would only mislead.
+    const errs = validateStep(1, wizard, EPOCH, lang);
+    const bad = errs.nda_penalty_vnd ? 'nda_penalty_vnd' : errs.nda_extra_terms ? 'nda_extra_terms' : null;
+    if (bad) {
+      triggerToast(`${fieldLabel[bad]}: ${errs[bad]}`, 'error');
+      return;
+    }
+    setPreviewing(true);
+    try {
+      if (!ndaLocked) await saveJob();
+      setNdaPreview({ trigger });
+    } catch (err) {
+      showApiError(err);
+    } finally {
+      setPreviewing(false);
     }
   };
 
@@ -1016,6 +1101,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
     for (const step of [1, 2, 3] as const) {
       const err = stepError(step);
       if (err) {
+        setNdaTouched(true);
         setActiveStep(step);
         triggerToast(err, 'error');
         return;
@@ -1039,6 +1125,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
   const handleNextStep = () => {
     const err = activeStep <= 3 ? stepError(activeStep as 1 | 2 | 3) : null;
     if (err) {
+      setNdaTouched(true);
       triggerToast(err, 'error');
       return;
     }
@@ -1072,6 +1159,10 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
           </motion.div>
         )}
       </AnimatePresence>
+
+      {ndaPreview && jobId && (
+        <NdaPreviewDialog lang={lang} jobId={jobId} returnFocusTo={ndaPreview.trigger} onClose={() => setNdaPreview(null)} />
+      )}
 
       {/* COMPACT HEADER SECTION */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200/70 dark:border-slate-800/70">
@@ -1511,6 +1602,137 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
                     })}
                   </div>
                 </div>
+
+                {/* ================= VISIBILITY & NDA ================= */}
+                <fieldset className="space-y-1.5 text-left min-w-0">
+                  <legend className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-1.5">
+                    {t.visibilityLabel}
+                  </legend>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {VISIBILITIES.map((v) => (
+                      <label
+                        key={v}
+                        className={`p-3 rounded-xl border transition-all flex items-start gap-3 ${
+                          visibility === v
+                            ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-900/20 ring-1 ring-blue-500/30'
+                            : 'border-slate-200 dark:border-slate-800'
+                        } ${ndaLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:border-slate-300'}`}
+                      >
+                        <input
+                          type="radio"
+                          name="visibility"
+                          value={v}
+                          checked={visibility === v}
+                          disabled={ndaLocked}
+                          onChange={() => setVisibility(v)}
+                          aria-labelledby={`visibility-${v}`}
+                          aria-describedby={`visibility-${v}-desc`}
+                          className="mt-0.5 text-blue-600 focus:ring-blue-500 w-4 h-4 shrink-0"
+                        />
+                        <span className="min-w-0">
+                          <span id={`visibility-${v}`} className="block text-xs md:text-sm font-extrabold text-slate-900 dark:text-white">{visText[v][0]}</span>
+                          <span id={`visibility-${v}-desc`} className="block text-xs text-slate-400">{visText[v][1]}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                  {ndaLocked && <p className="text-xs font-bold text-slate-400">{t.ndaLockedNote}</p>}
+                  {visibility === 'anonymous' && <p className="text-xs font-bold text-slate-500 dark:text-slate-400">{t.anonymousNote}</p>}
+                </fieldset>
+
+                {visibility === 'nda' && (
+                  <div className="space-y-4 text-left p-4 rounded-xl border border-blue-200/70 dark:border-blue-900/40 bg-blue-50/30 dark:bg-blue-950/10">
+                    {/* Public summary: all a stranger sees of the job */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <label htmlFor="nda-summary" className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                          {t.summaryLabel} <span className="text-rose-500">*</span>
+                        </label>
+                        <span className={`text-xs font-bold ${charCount(summary) > MAX_SUMMARY ? 'text-rose-500' : 'text-slate-400'}`}>
+                          {charCount(summary)}/{MAX_SUMMARY}
+                        </span>
+                      </div>
+                      <textarea
+                        id="nda-summary"
+                        value={summary}
+                        onChange={(e) => setSummary(e.target.value)}
+                        placeholder={t.summaryPlaceholder}
+                        rows={3}
+                        aria-invalid={!!ndaErrors.summary || undefined}
+                        aria-describedby={ndaErrors.summary ? 'nda-summary-error' : 'nda-summary-hint'}
+                        className={`${TEXTAREA} ${borderFor(!!ndaErrors.summary)}`}
+                      />
+                      {ndaErrors.summary ? (
+                        <p id="nda-summary-error" className="text-xs font-bold text-rose-500">{ndaErrors.summary}</p>
+                      ) : (
+                        <p id="nda-summary-hint" className="text-xs text-slate-400">{t.summaryHint}</p>
+                      )}
+                    </div>
+
+                    {/* Penalty (VND): printed in the NDA, frozen after publish */}
+                    <div className="space-y-1.5">
+                      <span className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                        {t.ndaPenaltyLabel} (VND) <span className="text-rose-500">*</span>
+                      </span>
+                      <MoneyInput
+                        value={ndaPenalty}
+                        onChange={setNdaPenalty}
+                        ariaLabel={`${t.ndaPenaltyLabel} (VND)`}
+                        placeholder={isVN ? 'VD: 50.000.000' : 'e.g. 50.000.000'}
+                        disabled={ndaLocked}
+                        invalid={!!ndaErrors.nda_penalty_vnd}
+                        describedBy={ndaErrors.nda_penalty_vnd ? 'nda-penalty-error' : 'nda-penalty-hint'}
+                      />
+                      {ndaErrors.nda_penalty_vnd ? (
+                        <p id="nda-penalty-error" className="text-xs font-bold text-rose-500">{ndaErrors.nda_penalty_vnd}</p>
+                      ) : (
+                        <p id="nda-penalty-hint" className="text-xs text-slate-400">{t.ndaPenaltyHint}</p>
+                      )}
+                    </div>
+
+                    {/* Extra confidentiality terms: optional, frozen after publish */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <label htmlFor="nda-extra-terms" className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                          {t.ndaExtraLabel}
+                        </label>
+                        <span className={`text-xs font-bold ${charCount(ndaExtraTerms) > MAX_NDA_TERMS ? 'text-rose-500' : 'text-slate-400'}`}>
+                          {charCount(ndaExtraTerms)}/{MAX_NDA_TERMS}
+                        </span>
+                      </div>
+                      <textarea
+                        id="nda-extra-terms"
+                        value={ndaExtraTerms}
+                        onChange={(e) => setNdaExtraTerms(e.target.value)}
+                        placeholder={t.ndaExtraPlaceholder}
+                        rows={3}
+                        disabled={ndaLocked}
+                        aria-invalid={!!ndaErrors.nda_extra_terms || undefined}
+                        aria-describedby={ndaErrors.nda_extra_terms ? 'nda-extra-terms-error' : undefined}
+                        className={`${TEXTAREA} ${borderFor(!!ndaErrors.nda_extra_terms)}`}
+                      />
+                      {ndaErrors.nda_extra_terms && (
+                        <p id="nda-extra-terms-error" className="text-xs font-bold text-rose-500">{ndaErrors.nda_extra_terms}</p>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-blue-100/60 dark:border-blue-900/30">
+                      <p className="flex items-start gap-2 text-xs font-bold text-amber-700 dark:text-amber-400">
+                        <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden />
+                        {NDA_DISCLAIMER[isVN ? 0 : 1]}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={openNdaPreview}
+                        disabled={previewing}
+                        className="px-4 py-2 shrink-0 text-xs font-extrabold text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/50 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-xl cursor-pointer transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-wait"
+                      >
+                        {previewing && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden />}
+                        {t.ndaPreviewBtn}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Step 1 Actions */}
