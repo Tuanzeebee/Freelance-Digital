@@ -34,6 +34,18 @@ function markFreshLogin() {
   }
 }
 
+function hasFreshLogin(): boolean {
+  try {
+    return sessionStorage.getItem(FRESH_LOGIN) === '1';
+  } catch {
+    return false;
+  }
+}
+
+// Privy sends the identity token right after login, but only when the app has
+// "Return user data in an identity token" switched on in its dashboard.
+const IDENTITY_TOKEN_WAIT_MS = 8_000;
+
 function takeFreshLogin(): boolean {
   try {
     const marked = sessionStorage.getItem(FRESH_LOGIN) === '1';
@@ -44,10 +56,9 @@ function takeFreshLogin(): boolean {
   }
 }
 
-function message(err: unknown, lang: 'VN' | 'EN') {
-  if (typeof err !== 'string') return errorMessage(err, lang);
-  return `${lang === 'VN' ? 'Đăng nhập không thành công' : 'Sign-in failed'} (${err})`;
-}
+// Privy reports a cancelled Google/GitHub consent (back button included) as one
+// of these: the user chose it, so it is not an error to show.
+const OAUTH_CANCELLED = new Set(['invalid_credentials', 'oauth_user_denied', 'exited_auth_flow']);
 
 export function usePrivyLogin(onSession: (s: Session) => void, lang: 'VN' | 'EN' = 'VN') {
   const { ready, authenticated, getAccessToken, logout } = usePrivy();
@@ -55,7 +66,13 @@ export function usePrivyLogin(onSession: (s: Session) => void, lang: 'VN' | 'EN'
   const [state, setState] = useState<State>(IDLE);
   // login.onError also reports failures of the OAuth redirect completion,
   // which the SDK otherwise swallows. Stable object: the SDK re-subscribes on change.
-  const [events] = useState(() => ({ onError: (code: string) => setState({ status: 'error', err: code }) }));
+  const [events] = useState(() => ({
+    onError: (code: string) => {
+      if (!OAUTH_CANCELLED.has(code)) return setState({ status: 'error', err: code });
+      takeFreshLogin();
+      setState(IDLE);
+    },
+  }));
   const { initOAuth } = useLoginWithOAuth(events);
   const { sendCode, loginWithCode } = useLoginWithEmail();
   const exchanged = useRef(false);
@@ -102,13 +119,25 @@ export function usePrivyLogin(onSession: (s: Session) => void, lang: 'VN' | 'EN'
     })();
   }, [ready, authenticated, identityToken, getAccessToken, logout]);
 
+  // A fresh login with no identity token would otherwise wait forever, silently.
+  useEffect(() => {
+    if (!ready || !authenticated || identityToken || !hasFreshLogin()) return;
+    const id = setTimeout(() => {
+      takeFreshLogin();
+      console.warn('Privy sent no identity token: enable "Return user data in an identity token" in the Privy dashboard.');
+      setState({ status: 'error', err: 'identity_token_missing' });
+      void logout().catch(() => undefined);
+    }, IDENTITY_TOKEN_WAIT_MS);
+    return () => clearTimeout(id);
+  }, [ready, authenticated, identityToken, logout]);
+
   // After a Privy logout only an error is still worth showing.
   const view = authenticated || state.status === 'error' ? state : IDLE;
 
   return {
     status: view.status,
     mfaToken: view.mfaToken,
-    error: view.status === 'error' ? message(view.err, lang) : undefined,
+    error: view.status === 'error' ? errorMessage(view.err, lang) : undefined,
     /** Resolves once the redirect to the provider starts; rejects if it cannot. */
     loginWithGoogle: () => {
       setState(IDLE);

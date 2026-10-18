@@ -183,8 +183,57 @@ const OFFLINE = {
   EN: 'Could not connect to the server, check your connection and try again.',
 };
 
-/** A human message for an error, in the UI language. */
+// Privy sign-in error codes (PrivyErrorCode) in words an end user can act on.
+const PRIVY_ERRORS: Record<string, { VN: string; EN: string }> = {
+  invalid_captcha: {
+    VN: 'Không xác minh được bạn là người thật. Hãy tắt VPN hoặc tiện ích chặn quảng cáo, tải lại trang rồi thử lại.',
+    EN: 'We could not confirm you are human. Turn off any VPN or ad blocker, reload the page and try again.',
+  },
+  invalid_credentials: {
+    VN: 'Mã xác nhận không đúng hoặc đã hết hạn. Hãy kiểm tra email và nhập lại, hoặc gửi mã mới.',
+    EN: 'The code is wrong or has expired. Check your email and try again, or send a new code.',
+  },
+  too_many_requests: {
+    VN: 'Bạn đã thử quá nhiều lần. Vui lòng đợi vài phút rồi thử lại.',
+    EN: 'Too many attempts. Please wait a few minutes and try again.',
+  },
+  disallowed_login_method: {
+    VN: 'Cách đăng nhập này tạm thời chưa dùng được. Hãy chọn cách đăng nhập khác.',
+    EN: 'This sign-in method is not available right now. Please choose another one.',
+  },
+  disallowed_plus_email: {
+    VN: 'Không dùng được địa chỉ email có dấu "+". Hãy dùng địa chỉ email chính.',
+    EN: 'Email addresses with "+" are not accepted. Please use your main address.',
+  },
+  linked_to_another_user: {
+    VN: 'Tài khoản này đã được liên kết với một người dùng Prova khác.',
+    EN: 'This account is already linked to another Prova user.',
+  },
+  oauth_account_suspended: {
+    VN: 'Tài khoản Google hoặc GitHub của bạn đang bị nhà cung cấp tạm khoá.',
+    EN: 'Your Google or GitHub account is suspended by the provider.',
+  },
+  allowlist_rejected: { VN: 'Tài khoản này chưa được phép đăng nhập vào Prova.', EN: 'This account is not allowed to sign in to Prova yet.' },
+  oauth_user_denied: { VN: 'Bạn đã huỷ đăng nhập.', EN: 'You cancelled the sign-in.' },
+  identity_token_missing: {
+    VN: 'Hệ thống đăng nhập đang được cấu hình. Vui lòng thử lại sau ít phút.',
+    EN: 'Sign-in is being set up. Please try again in a few minutes.',
+  },
+};
+PRIVY_ERRORS.captcha_failure = PRIVY_ERRORS.captcha_timeout = PRIVY_ERRORS.invalid_captcha;
+PRIVY_ERRORS.exited_auth_flow = PRIVY_ERRORS.oauth_user_denied;
+const PRIVY_UNKNOWN = {
+  VN: 'Đăng nhập chưa thành công. Vui lòng thử lại.',
+  EN: 'Sign-in did not go through. Please try again.',
+};
+
+/**
+ * A human message for an error, in the UI language. A plain string is a Privy error code
+ * (login.onError); a thrown Privy error carries the same code in privyErrorCode.
+ */
 export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
+  const privyCode = typeof err === 'string' ? err : (err as { privyErrorCode?: string } | null)?.privyErrorCode;
+  if (privyCode) return (PRIVY_ERRORS[privyCode] ?? PRIVY_UNKNOWN)[lang];
   if (err instanceof ApiError) {
     const vn: Record<string, string> = {
       UNAUTHORIZED: 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.',

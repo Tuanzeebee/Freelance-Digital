@@ -11,12 +11,16 @@ const privy = vi.hoisted(() => ({
   identityToken: null as string | null,
   getAccessToken: vi.fn(),
   logout: vi.fn(),
+  oauthEvents: undefined as undefined | { onError: (code: string) => void },
 }));
 
 vi.mock('@privy-io/react-auth', () => ({
   usePrivy: () => ({ ready: true, authenticated: privy.authenticated, getAccessToken: privy.getAccessToken, logout: privy.logout }),
   useIdentityToken: () => ({ identityToken: privy.identityToken }),
-  useLoginWithOAuth: () => ({ initOAuth: vi.fn(), loading: false, state: { status: 'initial' } }),
+  useLoginWithOAuth: (events: { onError: (code: string) => void }) => {
+    privy.oauthEvents = events;
+    return { initOAuth: vi.fn(), loading: false, state: { status: 'initial' } };
+  },
   useLoginWithEmail: () => ({ sendCode: vi.fn(), loginWithCode: vi.fn(), state: { status: 'initial' } }),
 }));
 
@@ -86,6 +90,38 @@ describe('usePrivyLogin', () => {
     await flush();
     expect(privyExchange).toHaveBeenCalledTimes(1);
     expect(privyExchange).toHaveBeenCalledWith('privy-at', 'id-1');
+  });
+
+  it('reports an error instead of hanging when the identity token never arrives', async () => {
+    vi.useFakeTimers();
+    try {
+      markFreshLogin();
+      signInPrivy(null); // dashboard: identity tokens switched off
+      const { result } = renderHook(() => usePrivyLogin(vi.fn()));
+      await act(() => vi.advanceTimersByTimeAsync(9_000));
+      expect(privyExchange).not.toHaveBeenCalled();
+      expect(result.current.status).toBe('error');
+      expect(result.current.error).toMatch(/thử lại sau/);
+      expect(privy.logout).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('treats a cancelled Google/GitHub login as no error', async () => {
+    const { result } = renderHook(() => usePrivyLogin(vi.fn()));
+    for (const code of ['invalid_credentials', 'oauth_user_denied', 'exited_auth_flow']) {
+      act(() => privy.oauthEvents?.onError(code));
+      expect(result.current.status).toBe('idle');
+      expect(result.current.error).toBeUndefined();
+    }
+  });
+
+  it('explains other OAuth failures in plain words', async () => {
+    const { result } = renderHook(() => usePrivyLogin(vi.fn()));
+    act(() => privy.oauthEvents?.onError('disallowed_login_method'));
+    expect(result.current.status).toBe('error');
+    expect(result.current.error).not.toContain('disallowed_login_method');
   });
 
   it('skips exchange when a Prova session already exists', async () => {

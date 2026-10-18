@@ -99,6 +99,19 @@ describe('api', () => {
     expect(errorMessage(new ApiError(403, 'EMBEDDED_WALLET_USE_PRIVY', 'x'), 'VN')).toMatch(/Google, GitHub/);
   });
 
+  it('turns Privy error codes into plain sentences, never the raw code', () => {
+    // sendCode / loginWithCode throw PrivyClientError-like objects carrying privyErrorCode.
+    const thrown = Object.assign(new Error('Invalid captcha'), { privyErrorCode: 'invalid_captcha' });
+    expect(errorMessage(thrown, 'VN')).toMatch(/người thật/);
+    expect(errorMessage(thrown, 'EN')).toMatch(/human/);
+    expect(errorMessage('invalid_credentials', 'VN')).toMatch(/Mã xác nhận/);
+    expect(errorMessage('too_many_requests', 'VN')).toMatch(/đợi/);
+    for (const code of ['something_new', 'oauth_unexpected']) {
+      expect(errorMessage(code, 'VN')).not.toContain(code);
+      expect(errorMessage(code, 'VN')).toMatch(/thử lại/);
+    }
+  });
+
   it('never shows raw server errors: 5xx and network failures get a friendly retry message', () => {
     for (const lang of ['VN', 'EN'] as const) {
       const internal = errorMessage(new ApiError(500, 'INTERNAL', 'internal error'), lang);

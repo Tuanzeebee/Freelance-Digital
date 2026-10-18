@@ -3,6 +3,8 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Moon, Sun, Menu, X, ChevronRight, LogOut, ShieldCheck, Sparkles } from 'lucide-react';
+import { useActiveWallet } from '@/lib/useActiveWallet';
+
 import { LogoSVG } from './LogoSVG';
 
 export function VietnamFlagSVG({ className = "w-4 h-3" }: { className?: string }) {
@@ -152,6 +154,9 @@ export default function Header({
   // effectiveUser = null cho tới khi mounted → nav bản logged-out khớp server.
   // KHÔNG đọc localStorage trong render (từng là nguyên nhân hydration error).
   const effectiveUser = mounted ? (eventUser ?? currentUser ?? null) : null;
+  // Same wallet as the wallet page (primary, else the Privy embedded wallet).
+  const activeWallet = useActiveWallet().address;
+  const walletAddress = effectiveUser ? (activeWallet ?? effectiveUser.walletAddress) : undefined;
 
   React.useEffect(() => {
     const sections = ['service', 'solutions', 'pricing', 'docs'];
@@ -419,9 +424,9 @@ export default function Header({
                   <span className="truncate text-xs font-bold leading-tight text-text-primary">
                     {effectiveUser.fullName}
                   </span>
-                  {effectiveUser.walletAddress && (
+                  {walletAddress && (
                     <span className="text-[9px] font-mono text-emerald-600 dark:text-emerald-400 leading-none truncate">
-                      {effectiveUser.walletAddress.slice(0, 6)}...{effectiveUser.walletAddress.slice(-4)}
+                      {walletAddress.slice(0, 6)}...{walletAddress.slice(-4)}
                     </span>
                   )}
                 </div>
@@ -657,9 +662,9 @@ export default function Header({
                       <div className="overflow-hidden">
                         <div className="text-xs font-extrabold text-text-primary truncate">{effectiveUser.fullName}</div>
                         <div className="text-[10px] text-text-muted truncate">{effectiveUser.email}</div>
-                        {effectiveUser.walletAddress && (
+                        {walletAddress && (
                           <div className="text-[9px] font-mono text-emerald-600 dark:text-emerald-400 truncate mt-0.5">
-                            {effectiveUser.walletAddress.slice(0, 8)}...{effectiveUser.walletAddress.slice(-6)}
+                            {walletAddress.slice(0, 8)}...{walletAddress.slice(-6)}
                           </div>
                         )}
                       </div>
