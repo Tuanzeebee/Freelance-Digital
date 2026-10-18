@@ -564,9 +564,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/Header.tsx": {
-    "mtime": 1790177267.711787,
-    "seen": 1792060253.4827404,
-    "ast_hash": "f4260e1852ef0163c910f903ed12cbd4",
+    "mtime": 1792249586.3164656,
+    "seen": 1792249799.2384193,
+    "ast_hash": "54bed6b25a318bdc88d15c35b01fc72e",
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/LogoSVG.tsx": {
@@ -2628,9 +2628,9 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1792146411.7712312,
-    "seen": 1792147029.019192,
-    "ast_hash": "dca1d524c9dca605ccaf6b6d68b872d6",
+    "mtime": 1792248210.665563,
+    "seen": 1792249799.351775,
+    "ast_hash": "c279455e12781bc13c9b446223889e2b",
     "semantic_hash": ""
   },
   "DESIGN.md": {
@@ -3192,9 +3192,9 @@
     "semantic_hash": ""
   },
   "services/user-service/README.md": {
-    "mtime": 1792224218.373601,
-    "seen": 1792224261.0515666,
-    "ast_hash": "8b1770e963ebb0790fa8edcedb18a019",
+    "mtime": 1792310515.5931723,
+    "seen": 1792310558.5899785,
+    "ast_hash": "9dba648f045da4c615c60b112e795208",
     "semantic_hash": ""
   },
   "services/user-service/api/openapi.yaml": {
@@ -3582,15 +3582,15 @@
     "semantic_hash": ""
   },
   "apps/web/lib/api.test.ts": {
-    "mtime": 1792224218.3492365,
-    "seen": 1792224260.9874816,
-    "ast_hash": "dd655c5bc9a77e80aaebca15a008fcd7",
+    "mtime": 1792310305.0632746,
+    "seen": 1792310558.5253394,
+    "ast_hash": "2e42ed21673e73f586ecb36c3f4a2c69",
     "semantic_hash": ""
   },
   "apps/web/lib/api.ts": {
-    "mtime": 1792224218.3492365,
-    "seen": 1792224260.9874816,
-    "ast_hash": "a347f424b713cd2afe7729c7a715cecb",
+    "mtime": 1792310377.2320828,
+    "seen": 1792310558.5253394,
+    "ast_hash": "806ee06029888f5b2ebf7764260029c0",
     "semantic_hash": ""
   },
   "apps/web/lib/assets.test.ts": {
@@ -5712,9 +5712,9 @@
     "semantic_hash": ""
   },
   "docs/decisions/010-independent-login-privy-wallet.md": {
-    "mtime": 1792224218.3622901,
-    "seen": 1792224261.0398037,
-    "ast_hash": "9f2d6308d432a8674abba29186b4d498",
+    "mtime": 1792310515.5911658,
+    "seen": 1792310558.5789742,
+    "ast_hash": "4442eb57c626f8527b4d86ab4e11bd23",
     "semantic_hash": ""
   },
   "docs/decisions/011-payment-vietqr-primary-crypto-demo.md": {
@@ -5904,15 +5904,15 @@
     "semantic_hash": ""
   },
   "apps/web/lib/usePrivyLogin.test.ts": {
-    "mtime": 1792224218.3527493,
-    "seen": 1792224260.9900115,
-    "ast_hash": "93695838e8ba2d1e60bcdedaa984ac6a",
+    "mtime": 1792310390.7588966,
+    "seen": 1792310558.5273464,
+    "ast_hash": "f5711283587520c185739b3e11df1cf7",
     "semantic_hash": ""
   },
   "apps/web/lib/usePrivyLogin.ts": {
-    "mtime": 1792224218.3527493,
-    "seen": 1792224260.9900115,
-    "ast_hash": "132294185b0d5cae7225833f7ee837d6",
+    "mtime": 1792310380.4470575,
+    "seen": 1792310558.5273464,
+    "ast_hash": "4a8fcf5fabcfef90082c83d05657bb77",
     "semantic_hash": ""
   },
   "services/user-service/internal/entity/privy.go": {
