@@ -148,6 +148,7 @@ var requireRoutes = []struct{ method, path string }{
 	{"POST", "/api/v1/moderation/jobs/{id}/close"},
 	{"POST", "/api/v1/jobs/{id}/proposals"}, {"GET", "/api/v1/jobs/{id}/proposals"}, {"GET", "/api/v1/me/proposals"},
 	{"POST", "/api/v1/me/proposals/{id}/withdraw"},
+	{"GET", "/api/v1/jobs/{id}/nda"}, {"POST", "/api/v1/jobs/{id}/nda/accept"}, {"GET", "/api/v1/jobs/{id}/access-log"},
 }
 
 func fill(path string) string {
@@ -206,6 +207,11 @@ func TestRegister_BadInputRejectedBeforeUsecase(t *testing.T) {
 		{"POST", "/api/v1/jobs/" + id + "/proposals", `{"price_vnd":"cheap"}`, 400, "VALIDATION_ERROR"},
 		{"GET", "/api/v1/jobs/nope/proposals", ``, 404, "NOT_FOUND"},
 		{"POST", "/api/v1/me/proposals/nope/withdraw", ``, 404, "NOT_FOUND"},
+		{"GET", "/api/v1/jobs/nope/nda", ``, 404, "NOT_FOUND"},
+		{"POST", "/api/v1/jobs/nope/nda/accept", `{}`, 404, "NOT_FOUND"},
+		{"POST", "/api/v1/jobs/" + id + "/nda/accept", `{`, 400, "VALIDATION_ERROR"},
+		{"POST", "/api/v1/jobs/" + id + "/nda/accept", `{"nda_hash":1}`, 400, "VALIDATION_ERROR"},
+		{"GET", "/api/v1/jobs/nope/access-log", ``, 404, "NOT_FOUND"},
 	} {
 		if code, env := do(t, app, tc.method, tc.path, tc.body, h); code != tc.status || errCode(env) != tc.code {
 			t.Errorf("%s %s: %d %v, want %d %s", tc.method, tc.path, code, env, tc.status, tc.code)
@@ -244,6 +250,9 @@ func TestRateLimit_GroupsAndKeys(t *testing.T) {
 		{"proposal list for a job is a read", "GET", "/api/v1/jobs/" + jobID + "/proposals", signed(acct, "CLIENT"), "read:acct:" + acct, 120},
 		{"my proposals is a read", "GET", "/api/v1/me/proposals", signed(acct, "FREELANCER"), "read:acct:" + acct, 120},
 		{"proposal withdraw is a write", "POST", "/api/v1/me/proposals/" + jobID + "/withdraw", signed(acct, "FREELANCER"), "write:acct:" + acct, 30},
+		{"nda text is a read", "GET", "/api/v1/jobs/" + jobID + "/nda", signed(acct, "FREELANCER"), "read:acct:" + acct, 120},
+		{"nda accept has its own limit", "POST", "/api/v1/jobs/" + jobID + "/nda/accept", signed(acct, "FREELANCER"), "nda:acct:" + acct, 10},
+		{"access log is a read", "GET", "/api/v1/jobs/" + jobID + "/access-log", signed(acct, "CLIENT"), "read:acct:" + acct, 120},
 		{"download is a read", "GET", "/api/v1/jobs/" + jobID + "/attachments/" + jobID + "/content", nil, "read:ip:", 120},
 	} {
 		lim := &denyAll{}
@@ -312,7 +321,7 @@ func TestJobView_FlagsOnlyForOwnerAndModerator(t *testing.T) {
 		if hasFlags != tc.wantFlag || hasAt != tc.wantFlag {
 			t.Errorf("%s: flags=%v flagged_at=%v, want both %v: %s", tc.name, hasFlags, hasAt, tc.wantFlag, raw)
 		}
-		if out.Job["title"] != "Landing page" || out.Job["client_id"] != owner.String() {
+		if out.Job["title"] != "Landing page" {
 			t.Errorf("%s: public fields lost: %s", tc.name, raw)
 		}
 		if len(j.Flags) != 1 || j.FlaggedAt == nil {
@@ -482,6 +491,97 @@ func TestProposalRequest_KeysMatchProposalEntity(t *testing.T) {
 	for k := range req {
 		if _, ok := prop[k]; !ok {
 			t.Errorf("request key %q is not a proposal key", k)
+		}
+	}
+}
+
+// client_id tells a stranger who is hiring; only the owner and moderators may see it. The
+// second half runs through the envelope, where fiber's JSON encoder does the encoding.
+func TestJobView_ClientIDOnlyForOwnerAndModerator(t *testing.T) {
+	owner := uuid.New()
+	for _, tc := range []struct {
+		name   string
+		viewer *usecase.Viewer
+		want   bool
+	}{
+		{"guest", nil, false},
+		{"freelancer", &usecase.Viewer{AccountID: uuid.New(), Roles: []string{"FREELANCER"}}, false},
+		{"other client", &usecase.Viewer{AccountID: uuid.New(), Roles: []string{"CLIENT"}}, false},
+		{"owner", &usecase.Viewer{AccountID: owner, Roles: []string{"CLIENT"}}, true},
+		{"moderator", &usecase.Viewer{AccountID: uuid.New(), Roles: []string{"MODERATOR"}}, true},
+		{"admin", &usecase.Viewer{AccountID: uuid.New(), Roles: []string{"ADMIN"}}, true},
+	} {
+		j := &entity.Job{ID: uuid.New(), ClientID: owner, Title: "Landing page"}
+		view := toView(tc.viewer, usecase.JobView{Job: j, Attachments: []entity.Attachment{}, Access: "summary"})
+		app := fiber.New()
+		app.Get("/", func(c *fiber.Ctx) error { return OK(c, view) })
+		_, raw := doRaw(t, app, "GET", "/", "", nil)
+		var out struct {
+			Data struct {
+				Job    map[string]any `json:"job"`
+				Access string         `json:"access"`
+			} `json:"data"`
+		}
+		_ = json.Unmarshal(raw, &out)
+		got, has := out.Data.Job["client_id"]
+		if has != tc.want || (tc.want && got != owner.String()) {
+			t.Errorf("%s: client_id = %v (present %v), want present %v as %s: %s", tc.name, got, has, tc.want, owner, raw)
+		}
+		if out.Data.Job["title"] != "Landing page" || out.Data.Access != "summary" {
+			t.Errorf("%s: title or access lost: %s", tc.name, raw)
+		}
+		if j.ClientID != owner {
+			t.Errorf("%s: the shared entity was mutated: %+v", tc.name, j)
+		}
+	}
+}
+
+func TestRoutes_NDAAndAccessLog_RequireIdentity(t *testing.T) {
+	app, id := newApp(New(nil, nil, nil, nil)), uuid.NewString()
+	for _, r := range []struct{ method, path string }{
+		{"GET", "/api/v1/jobs/" + id + "/nda"},
+		{"POST", "/api/v1/jobs/" + id + "/nda/accept"},
+		{"GET", "/api/v1/jobs/" + id + "/access-log"},
+	} {
+		if code, env := do(t, app, r.method, r.path, `{}`, nil); code != 401 || env["success"] != false {
+			t.Errorf("%s %s without identity: %d %v, want 401", r.method, r.path, code, env)
+		}
+	}
+}
+
+func TestFail_NDAErrors_Mapped(t *testing.T) {
+	for _, tc := range []struct {
+		err    error
+		status int
+		code   string
+	}{
+		{usecase.ErrNDARequired, 403, "NDA_REQUIRED"},
+		{usecase.ErrNDAChanged, 409, "NDA_CHANGED"},
+	} {
+		status, env := do(t, failApp(fmt.Errorf("JobUsecase.AcceptNDA: %w", tc.err)), "GET", "/", "", nil)
+		if status != tc.status || errCode(env) != tc.code || env["success"] != false {
+			t.Errorf("%v: got %d %v, want %d %s", tc.err, status, env, tc.status, tc.code)
+		}
+	}
+}
+
+// The usecase stores the IP of the first X-Forwarded-For hop (the gateway overwrites the
+// header); a value that is not an address becomes "" instead of reaching an inet column.
+func TestViewerOf_ForwardedFor_IPSet(t *testing.T) {
+	app := fiber.New()
+	app.Get("/", goauth.InternalAuth("hmac"), func(c *fiber.Ctx) error {
+		return c.SendString(viewerOf(c).IP)
+	})
+	for xff, want := range map[string]string{
+		"203.0.113.7, 10.0.0.1": "203.0.113.7",
+		"2001:db8::1":           "2001:db8::1",
+		"not-an-ip":             "",
+	} {
+		hdr := signed(uuid.NewString(), "FREELANCER")
+		hdr["X-Forwarded-For"] = xff
+		_, raw := doRaw(t, app, "GET", "/", "", hdr)
+		if string(raw) != want {
+			t.Errorf("X-Forwarded-For %q: IP %q, want %q", xff, raw, want)
 		}
 	}
 }
