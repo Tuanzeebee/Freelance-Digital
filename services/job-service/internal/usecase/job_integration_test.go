@@ -1017,3 +1017,57 @@ func TestJob_UpdateDraftNDA_FieldsEditable(t *testing.T) {
 		t.Fatalf("stored = %+v", got)
 	}
 }
+
+// The summary is the only text a guest sees of an nda job, and the extra terms are
+// client text too: both go through LinkFlags like the description does.
+func TestJob_SummaryContact_Flagged(t *testing.T) {
+	e, ctx := newEnv(t), context.Background()
+	c, m := clientViewer(), modViewer()
+
+	in := ndaInput(tagOf())
+	in.Summary = "Thiết kế lại trang bán hàng, gọi 0912345678 để biết thêm"
+	id := e.draft(c, in)
+	if j := e.get(c, id); !slices.Equal(j.Flags, []string{"phone"}) {
+		t.Fatalf("draft flags = %v, want [phone]", j.Flags)
+	}
+	j, err := e.jobs.Publish(ctx, c, id)
+	if err != nil || !slices.Equal(j.Flags, []string{"phone"}) || j.FlaggedAt == nil {
+		t.Fatalf("published = %+v, %v; want flagged with phone", j, err)
+	}
+	var queued bool
+	for _, it := range e.flaggedQueue(m) {
+		queued = queued || it.Job.ID == id
+	}
+	if !queued {
+		t.Fatal("job with a phone number in its summary is missing from the moderator queue")
+	}
+
+	// Adding a contact to the summary of an open job flags it too.
+	open := validInput(tagOf())
+	oid := e.open(c, open)
+	open.Summary = "Liên hệ qua zalo.me/123 sau khi ứng tuyển"
+	j, err = e.jobs.Update(ctx, c, oid, open)
+	if err != nil || j.FlaggedAt == nil || !slices.Equal(j.Flags, []string{"off_platform_contact"}) {
+		t.Fatalf("open update = %+v, %v; want flagged with off_platform_contact", j, err)
+	}
+}
+
+func TestJob_NDAExtraTermsContact_FlaggedAtPublish(t *testing.T) {
+	e, ctx := newEnv(t), context.Background()
+	c := clientViewer()
+
+	clean, err := e.jobs.Publish(ctx, c, e.draft(c, ndaInput(tagOf())))
+	if err != nil || len(clean.Flags) != 0 || clean.FlaggedAt != nil {
+		t.Fatalf("clean nda job = %+v, %v; want no flags", clean, err)
+	}
+
+	in := ndaInput(tagOf())
+	in.NDAExtraTerms = "Liên hệ t.me/abc để trao đổi thêm."
+	j, err := e.jobs.Publish(ctx, c, e.draft(c, in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(j.Flags, []string{"off_platform_contact"}) || j.FlaggedAt == nil || j.NDATemplate != ndaTemplateV1 || len(j.NDAHash) != 32 {
+		t.Fatalf("published = %+v; want flagged with off_platform_contact and the NDA hash set", j)
+	}
+}

@@ -530,7 +530,7 @@ func applyInput(j *entity.Job, in JobInput) error {
 	j.BudgetType, j.BudgetMinVND, j.BudgetMaxVND = in.BudgetType, in.BudgetMinVND, in.BudgetMaxVND
 	j.DurationDays, j.Deadline = in.DurationDays, in.Deadline
 	j.Visibility, j.Summary, j.NDAPenaltyVND, j.NDAExtraTerms = in.Visibility, in.Summary, in.NDAPenaltyVND, in.NDAExtraTerms
-	j.Flags = LinkFlags(slices.Concat([]string{in.Title, in.Description, in.TargetAudience}, in.Deliverables, in.Skills)...)
+	j.Flags = LinkFlags(slices.Concat([]string{in.Title, in.Description, in.TargetAudience, in.Summary, in.NDAExtraTerms}, in.Deliverables, in.Skills)...)
 	if j.Flags == nil {
 		j.Flags = []string{}
 	}
