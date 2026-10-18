@@ -1,6 +1,6 @@
 # ADR-010: Privy lo đăng nhập và ví nhúng, Prova cấp phiên riêng (Google, GitHub, email độc lập)
 
-- **Trạng thái:** Accepted (2026-10-16). Owner chốt Q1–Q5, duyệt bản viết và các dependency mới cùng ngày (mục 7).
+- **Trạng thái:** Accepted (2026-10-16). Owner chốt Q1–Q5, duyệt bản viết và các dependency mới cùng ngày (mục 7). **Sửa Q1 (2026-10-18):** owner chấp nhận để Privy gộp tài khoản theo email (xem Q1 ở mục 7).
 - **Người quyết định:** Tuan (owner), đề xuất bởi Claude Code
 - **Thay thế:** [ADR-007](007-embedded-wallet.md) (Web3Auth, chưa code). Với giao diện, thay mục 2.1 (mã email) và 2.3 (OAuth, quy tắc D3 auto-link) của [ADR-005](005-passwordless-auth.md): đăng nhập social và email chuyển sang Privy.
 - **Giữ nguyên:** [ADR-003](003-asset-management-v2.md) non-custodial. ADR-005 mục 2.2 (ẩn mật khẩu) và 2.4 (ví ngoài EIP-6963 + SIWE trên web). Toàn bộ phần phiên của M01: JWT RS256 + JWKS, access 15 phút, refresh 7 ngày có rotation và phát hiện tái dùng, `packages/go-auth` ở gateway.
@@ -9,7 +9,7 @@
 
 1. Có **ví nhúng** ngay trong Prova, cả web lẫn app Flutter. Người dùng không cần cài MetaMask.
 2. Người dùng **vẫn dùng được ví thường** (MetaMask, OKX, Core).
-3. **Google, GitHub và email là các cách đăng nhập độc lập.** Hệ thống không tự gộp theo email. Ai muốn dùng chung một tài khoản thì tự liên kết.
+3. ~~Google, GitHub và email là các cách đăng nhập độc lập.~~ **Từ 2026-10-18:** Privy tự gộp theo email đã xác minh (`merge_accounts_by_email`, không tắt được trên dashboard). Mã email `X` và Google `X` ra **cùng một** tài khoản và cùng một ví; owner chấp nhận. Email khác nhau vẫn liên kết thủ công.
 4. Một nhà cung cấp ví dùng chung cho web và app. Owner nhắm Privy hoặc thirdweb.
 5. **Bản app đầu tiên không bắt buộc GitHub** (Q3, 2026-10-16).
 
@@ -170,7 +170,7 @@ Mức: **Cao** = có thể mất tiền hoặc tài sản. **TB** = hỏng tính
 | R1 | Kẻ xấu chiếm tài khoản Google hoặc hộp mail của người dùng | Cao | **Tài khoản Prova** được TOTP của Prova bảo vệ, nếu người dùng bật. **Ví nhúng** thì không, vì không bật MFA ví của Privy (3.5); owner chấp nhận rủi ro này. Giảm bớt bằng email thông báo mỗi lần đăng nhập mới hoặc liên kết, và khuyến nghị chuyển tài sản lớn sang ví ngoài. |
 | R2 | **Tài khoản quản trị dashboard Privy của nhóm bị chiếm**: kẻ chiếm đổi cấu hình cho mọi người dùng, ví dụ bật transfer hoặc thêm origin lạ | Cao | Bật 2FA cho tài khoản của **người quản trị** dashboard Privy (như bật 2FA cho GitHub). Đây không phải 2FA của người dùng cuối. Ít người có quyền. Cấu hình chuẩn ghi trong runbook. |
 | R3 | XSS trên web hoặc mã độc trong app ra lệnh ký | TB | Key không rời enclave nên không bị lấy mất key. CSP chặt, chỉ mở đúng domain Privy. Giao dịch luôn có màn hình xác nhận. |
-| R4 | Privy tự gộp tài khoản theo email, trái Q1 | TB | Test nghiệm thu P1 (3.4). Nếu gộp thì quay về hướng B. |
+| R4 | Privy tự gộp tài khoản theo email, trái Q1 | — | **Đã xảy ra và được chấp nhận (2026-10-18).** Nghiệm thu thật: mã email X rồi Google X ra một tài khoản. Owner giữ hành vi này, không quay về hướng B. |
 | R5 | Privy đổi giá hoặc ngừng dịch vụ; vượt 499 MAU thì $299/tháng | TB | Theo dõi MAU trên dashboard, cảnh báo khi chạm 400. Export key luôn có. Ví ngoài là đường thoát. |
 | R6 | Privy sập | TB | Người đã có phiên Prova dùng bình thường, vì exchange xác minh offline và refresh không gọi Privy. Chỉ đăng nhập mới và ký bằng ví nhúng bị ảnh hưởng. |
 | R7 | Lộ token Privy, kẻ tấn công đổi được phiên Prova trong khoảng 1 giờ | TB | Rate limit, audit IP/UA ở exchange, có logout-all. |
@@ -293,7 +293,7 @@ trị `PRIVY_APP_ID`, `PRIVY_VERIFICATION_KEY`, `NEXT_PUBLIC_PRIVY_APP_ID`.
 
 | # | Câu hỏi | Quyết định |
 |---|---|---|
-| Q1 | Email có độc lập không? | **Có.** Google, GitHub và email là các phương thức riêng. Chỉ liên kết khi người dùng đang đăng nhập, xác thực phương thức mới và đồng ý. Gặp xung đột thì từ chối (3.4). |
+| Q1 | Email có độc lập không? | **Sửa 2026-10-18: không.** Privy gộp theo email đã xác minh và owner giữ hành vi đó. Phần dưới là quyết định gốc ngày 16/10: **Có.** Google, GitHub và email là các phương thức riêng. Chỉ liên kết khi người dùng đang đăng nhập, xác thực phương thức mới và đồng ý. Gặp xung đột thì từ chối (3.4). |
 | Q2 | Tài khoản bị ban có mở được ví không? | **Có.** Khoá marketplace, không khoá tài sản (3.6). Escrow làm lại sau, kèm ghi chú pháp lý (3.7). |
 | Q3 | Nhà cung cấp, và ai làm đăng nhập? | App bản đầu **không bắt buộc GitHub**, nên chọn **hướng A với Privy** (2.1). |
 | Q4 | Ví ngoài | Để sau. Đợt này chỉ làm ví nhúng. Web giữ đăng nhập ví đang có (3.8). |

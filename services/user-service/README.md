@@ -157,8 +157,20 @@ Sau đó lấy **Verification key** (Configuration, App settings) và đặt và
 `PRIVY_VERIFICATION_KEY` như bảng trên.
 
 > ⚠️ **KHÔNG bật "Login method transfer"** (mặc định tắt). Bật lên thì Privy xoá
-> tài khoản cũ và bỏ lại ví nhúng của nó. Bật 2FA cho tài khoản quản trị
-> dashboard Privy (ADR-010 R2). Không bật MFA ví của Privy (2FA do Prova lo).
+> tài khoản cũ và bỏ lại ví nhúng của nó. `merge_accounts_by_email` là `true` và
+> dashboard không có nút tắt: mã email X và Google X ra cùng một tài khoản, owner chấp
+> nhận (ADR-010 Q1 sửa 18/10). Bật 2FA cho tài khoản
+> quản trị dashboard Privy (ADR-010 R2). Không bật MFA ví của Privy (2FA do Prova lo).
+
+Kiểm tra nhanh (endpoint công khai SDK dùng, không cần secret). Cần thấy
+`google_oauth`, `github_oauth`, `email_auth` là `true`. Lỗi "Login with Google not allowed" nghĩa là `google_oauth` đang tắt.
+Cờ identity token không có ở đây: nếu tắt, sau 8 giây web báo "Hệ thống đăng nhập đang
+được cấu hình" và console in cảnh báo.
+
+```bash
+curl -s "https://auth.privy.io/api/v1/apps/$PRIVY_APP_ID" -H "privy-app-id: $PRIVY_APP_ID" \
+  | python -c "import sys,json; d=json.load(sys.stdin); print({k: d[k] for k in ('google_oauth','github_oauth','email_auth','merge_accounts_by_email')})"
+```
 
 ## Runbook — sự cố Privy
 
