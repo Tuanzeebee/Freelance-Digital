@@ -137,7 +137,7 @@
 | Match card (phát từ profile, card không hoạt động chỉ có định danh) | `services/user-service/internal/usecase/match_card.go`, `scripts/backfill_match_cards.sql` |
 | Consumer match card, upsert/remove BM25, `POST /match`, đường truy hồi `bm25` / `bm25_translated` / `sbert_fallback` | `services/ai-service/app/matching/{consumer,router}.py`, `services/bm25_index.py` |
 | Route `POST /matching/match` và `POST /pricing/job-budget`, mỗi route 30/phút/account (`aiLimit`) | `services/api-gateway/internal/proxy/proxy.go` |
-| Ngân sách gợi ý (ADR-009): bảng quantile, build, endpoint | `services/ai-service/app/pricing/{job_budget.py,job_budget_quantiles.json,src/job_budget/build.py,router.py}` |
+| Ngân sách gợi ý (ADR-013, thay ADR-009): đơn giá ngày công × ngày công, build, endpoint | `services/ai-service/app/pricing/{job_budget.py,vn_day_rates.json,job_estimate_tables.json,src/job_budget/build.py,router.py}` |
 | Giới hạn request matching (`MatchRequest`), lọc freelancer không chung từ (`shares_a_term`) | `services/ai-service/app/matching/{schemas,router}.py`, `services/bm25_index.py` |
 | Web: kiểu + hook + validate + `demoPriceTiers` / `aiPriceTiers` / `useJobBudgetSuggestion` | `apps/web/lib/jobs.ts`, `apps/web/lib/api.ts` |
 | Web: wizard / quản lý + panel ứng viên / đóng job | `apps/web/app/components/client/{ClientPostJobView,ClientManageJobs,JobApplicantsPanel,ClientCloseJob}.tsx` |
@@ -194,7 +194,7 @@
 
 **Bộ lọc skills (ruling 31).** `GET /jobs?skills=a,b` so khớp **không phân biệt hoa thường** (`lower(s) = ANY(lower(...))`, `store.go`), vì skills của job do client gõ tự do còn tab lọc của freelancer dùng chữ thường. Test: commit `eb6a167`. Seq scan trên job `open`; chỉ mục GIN biểu thức `lower()` khi chậm.
 
-**Web (Task 15–18, U1–U8).** Chuỗi song ngữ đi qua `t`/`isVN` từng view. Mọi tiền là VND (`formatVND`), không còn USDC/USDT/ETH ở luồng job. Gợi ý giá theo ADR-009: bước 3 điền sẵn P25–P75 (hoặc P50 khi giá cố định) chỉ vào ô trống, kèm nút "Dùng lại giá AI"; bước 4 có ba mức tính từ quantile. Khi ai-service không trả lời, bước 4 quay về mức **"Ước lượng tham khảo - demo"** (`demoPriceTiers`). Card matching chỉ hiển thị dữ liệu có thật (tên, avatar, headline, rating, skills, % khớp); không có earned/NFT/wallet/github và không có luồng mời (chưa có backend mời). Tên client trên job chưa có projection nên hiện "Client" (trần `ponytail:`). Form ứng tuyển không có đính kèm (proposal chưa có pipeline file); khối "Tài liệu của client" tải file đã `clean`.
+**Web (Task 15–18, U1–U8).** Chuỗi song ngữ đi qua `t`/`isVN` từng view. Mọi tiền là VND (`formatVND`), không còn USDC/USDT/ETH ở luồng job. Gợi ý giá theo ADR-013 (thay ADR-009): bước 3 có ô ngày công (AI điền một lần khi trống, chỉ nằm trong wizard); ngân sách = đơn giá thấp–cao × ngày công, điền vào ô trống và đổi theo ngày công cho tới khi client tự gõ, kèm nút "Dùng lại giá AI"; bước 4 có ba mức thấp/giữa/cao. Khi ai-service không trả lời, bước 4 quay về mức **"Ước lượng tham khảo - demo"** (`demoPriceTiers`). Card matching chỉ hiển thị dữ liệu có thật (tên, avatar, headline, rating, skills, % khớp); không có earned/NFT/wallet/github và không có luồng mời (chưa có backend mời). Tên client trên job chưa có projection nên hiện "Client" (trần `ponytail:`). Form ứng tuyển không có đính kèm (proposal chưa có pipeline file); khối "Tài liệu của client" tải file đã `clean`.
 
 ## 5. Chạy kiểm tra
 

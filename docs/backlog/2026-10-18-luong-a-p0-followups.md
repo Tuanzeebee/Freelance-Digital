@@ -27,11 +27,15 @@ Khi đăng job, client có thể upload file yêu cầu (theo template của Pro
 
 ## 4. Khoảng ngân sách Min–Max quá rộng
 
+**Đã làm (19/10, nhánh `feature/job-estimate-vn`):** ngân sách = đơn giá ngày công VN × khối lượng, khoảng còn khoảng 1,5–1,9 lần. Xem [ADR-013](../decisions/013-job-budget-vn-rates-effort.md).
+
 Đã có người nhận xét rằng gợi ý kiểu 500.000–5.200.000 là không hợp lý. Khoảng hợp lý phải hẹp hơn, kiểu 4.000.000–5.200.000.
 
 **Lưu ý:** phần này thuộc [ADR-009](../decisions/009-job-budget-pricing.md). `POST /pricing/job-budget` dùng bảng quantile từ dữ liệu Upwork, và bước 3 của wizard điền sẵn P25–P75. Nhiều khả năng khoảng P25–P75 theo category quá rộng. Cần xem lại cách tính, ví dụ thu hẹp quantile hoặc tách nhóm mịn hơn khi đủ dữ liệu.
 
 ## 5. Ước lượng thời gian hoàn thành dự án
+
+**Làm một phần (19/10):** wizard gợi ý số ngày công và cảnh báo khi thời hạn ngắn hơn. Không có thời hạn theo ngày lịch vì dữ liệu chỉ có lúc hợp đồng đóng. Cần nhãn "thời điểm bàn giao thật" (dữ liệu Prova) hoặc một model đã train; xem ADR-013, mục Việc mở.
 
 Gợi ý thời gian hoàn thành cho từng dự án, đặt cạnh gợi ý ngân sách.
 

@@ -3,6 +3,7 @@
 - **Ngày:** 19/10/2026 · **Nhánh:** `feature/job-estimate-vn` (tách từ `feature/luong-a-p0`)
 - **Nguồn yêu cầu:** mục 4 và 5 trong [backlog 18/10](../../backlog/2026-10-18-luong-a-p0-followups.md)
 - **Thay thế:** [ADR-009](../../decisions/009-job-budget-pricing.md) J1, J2, J6, J7 (nguồn Upwork). Kết quả ghi ở ADR-013 sau khi chạy gate.
+- **Kết quả:** [ADR-013](../../decisions/013-job-budget-vn-rates-effort.md). Mục 5 (thời hạn) đã build và qua gate nhưng không serve, vì nhãn là lúc hợp đồng đóng chứ không phải lúc xong việc. Các phần dưới giữ nguyên như lúc cam kết.
 - **Thời điểm cam kết:** file này được commit **trước** khi chạy bất kỳ số đo nào của mục 3 và 4 (khối lượng, thời hạn). Các ngưỡng gate và danh sách từ khoá dưới đây không được sửa sau khi đã thấy số.
 
 ## 1. Vấn đề

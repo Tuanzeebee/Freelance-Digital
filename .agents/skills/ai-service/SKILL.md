@@ -51,7 +51,7 @@ Source code → tree-sitter normalize → winnowing fingerprints
 ### Pricing — `app/pricing/` ([README](../../../services/ai-service/app/pricing/README.md))
 - Asset: P25/P50/P75 (VND) từ baseline median theo subcategory + conformal range; 4 nút lời khai
   + mismatch guard ở tầng service. Giá là gợi ý cho seller, seller quyết định cuối.
-- Job budget (ADR-009): quantile từ job post Upwork thật (`job_budget_quantiles.json`).
+- Job budget (ADR-013): đơn giá ngày công VN (`vn_day_rates.json`, TopCV) × ngày công từ hợp đồng thật (`job_estimate_tables.json`).
 
 ---
 
@@ -64,7 +64,7 @@ GET  /api/v1/matching/health
 GET  /api/v1/similarity/status
 POST /api/v1/similarity/check             text, lang
 POST /api/v1/pricing/suggest-price        asset_type (+ field tùy chọn)
-POST /api/v1/pricing/job-budget           category, level, duration_days
+POST /api/v1/pricing/job-budget           category, level, title, skills, effort_days
 GET  /api/v1/pricing/health
 ```
 ai-service không tự xác thực. Gateway chỉ mở `/matching/match` và `/pricing/job-budget`
