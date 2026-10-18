@@ -282,20 +282,12 @@ func (u *JobUsecase) Delete(ctx context.Context, v Viewer, id uuid.UUID) error {
 // Get returns a job as readAccess allows (v == nil is a guest): none of it is
 // ErrNotFound, an nda job the viewer has not signed comes as its summary only.
 // The owner sees every file that is not removed, everyone else only the clean ones.
+// A read of an nda job's details by anyone but its owner is logged just before the
+// view is returned (logRead); when the log cannot be written the view is not returned.
 func (u *JobUsecase) Get(ctx context.Context, v *Viewer, id uuid.UUID) (*JobView, error) {
-	j, err := u.store.JobByID(ctx, id)
-	if errors.Is(err, repository.ErrNotFound) {
-		return nil, ErrNotFound
-	}
+	j, access, err := u.readable(ctx, v, id)
 	if err != nil {
 		return nil, fmt.Errorf("JobUsecase.Get: %w", err)
-	}
-	access, err := readAccess(ctx, u.store, j, v)
-	if err != nil {
-		return nil, fmt.Errorf("JobUsecase.Get: %w", err)
-	}
-	if access == AccessNone {
-		return nil, ErrNotFound
 	}
 	views, err := u.views(ctx, []*entity.Job{j}, access != AccessOwner)
 	if err != nil {
@@ -303,6 +295,9 @@ func (u *JobUsecase) Get(ctx context.Context, v *Viewer, id uuid.UUID) (*JobView
 	}
 	if access == AccessSummary {
 		views[0] = summaryView(views[0])
+	}
+	if err := logRead(ctx, u.store, j, access, v, nil, u.now()); err != nil {
+		return nil, fmt.Errorf("JobUsecase.Get: %w", err)
 	}
 	return &views[0], nil
 }

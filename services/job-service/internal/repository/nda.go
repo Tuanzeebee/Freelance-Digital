@@ -14,12 +14,24 @@ import (
 // --- NDA acceptances and the access log. Both tables are append-only (a DB
 // trigger rejects UPDATE and DELETE), so nothing here ever rewrites a row.
 
+const hasNDAAcceptanceSQL = `SELECT EXISTS (SELECT 1 FROM job.nda_acceptances
+	WHERE job_id = $1 AND account_id = $2 AND nda_hash = $3)`
+
 // HasNDAAcceptance reports whether the account accepted exactly this NDA text (hash).
 func (s *Store) HasNDAAcceptance(ctx context.Context, jobID, accountID uuid.UUID, hash []byte) (bool, error) {
 	var ok bool
-	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM job.nda_acceptances
-		WHERE job_id = $1 AND account_id = $2 AND nda_hash = $3)`, jobID, accountID, hash).Scan(&ok); err != nil {
+	if err := s.pool.QueryRow(ctx, hasNDAAcceptanceSQL, jobID, accountID, hash).Scan(&ok); err != nil {
 		return false, fmt.Errorf("Store.HasNDAAcceptance: %w", err)
+	}
+	return ok, nil
+}
+
+// HasNDAAcceptance is Store.HasNDAAcceptance on the transaction's own connection,
+// so a caller that holds a transaction does not need a second connection from the pool.
+func (t *Tx) HasNDAAcceptance(ctx context.Context, jobID, accountID uuid.UUID, hash []byte) (bool, error) {
+	var ok bool
+	if err := t.tx.QueryRow(ctx, hasNDAAcceptanceSQL, jobID, accountID, hash).Scan(&ok); err != nil {
+		return false, fmt.Errorf("Tx.HasNDAAcceptance: %w", err)
 	}
 	return ok, nil
 }

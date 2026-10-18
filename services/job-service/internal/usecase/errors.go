@@ -24,6 +24,7 @@ var (
 	ErrOwnJob             = errors.New("cannot apply to own job")
 	ErrAlreadyApplied     = errors.New("already applied")
 	ErrNDARequired        = errors.New("nda not accepted")
+	ErrNDAChanged         = errors.New("nda changed")
 )
 
 // ValidationError carries one short English message per JSON field name.

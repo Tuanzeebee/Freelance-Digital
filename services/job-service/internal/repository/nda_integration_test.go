@@ -291,3 +291,27 @@ func TestStore_InsertJob_BadNDAValues_RejectedByCheck(t *testing.T) {
 		}
 	}
 }
+
+func TestTx_HasNDAAcceptance_MatchesStore(t *testing.T) {
+	s, ctx := newStore(t), context.Background()
+	j := insertJob(t, s, &entity.Job{})
+	acct, hash := uuid.New(), hashOf("nda-v1 text")
+	if _, err := s.InsertNDAAcceptance(ctx, &entity.NDAAcceptance{JobID: j.ID, AccountID: acct, NDAHash: hash, AcceptedAt: usec()}); err != nil {
+		t.Fatal(err)
+	}
+	err := s.InTx(ctx, func(tx *Tx) error {
+		for name, tc := range map[string]struct {
+			account uuid.UUID
+			hash    []byte
+			want    bool
+		}{"signed": {acct, hash, true}, "older text": {acct, hashOf("older"), false}, "other account": {uuid.New(), hash, false}, "no hash": {acct, nil, false}} {
+			if got, err := tx.HasNDAAcceptance(ctx, j.ID, tc.account, tc.hash); err != nil || got != tc.want {
+				t.Errorf("%s: %v, %v, want %v", name, got, err, tc.want)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

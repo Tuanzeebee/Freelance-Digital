@@ -297,7 +297,9 @@ func (u *AttachmentUsecase) Remove(ctx context.Context, v Viewer, jobID, id uuid
 // ErrNotFound. The job gate runs before the file lookup, so a reader who has not
 // signed the NDA of a confidential job gets ErrNDARequired whether or not the
 // file id exists. A file last scanned more than RescanAfter ago is scanned again
-// first. Response headers are the handler's job.
+// first. Each download of an nda job's file by anyone but its owner is logged just
+// before the bytes are returned (logRead); no log, no bytes. Response headers are
+// the handler's job.
 func (u *AttachmentUsecase) Content(ctx context.Context, v *Viewer, jobID, id uuid.UUID) (*entity.Attachment, []byte, error) {
 	j, err := u.store.JobByID(ctx, jobID)
 	if errors.Is(err, repository.ErrNotFound) {
@@ -342,6 +344,9 @@ func (u *AttachmentUsecase) Content(ctx context.Context, v *Viewer, jobID, id uu
 		if a, err = u.rescan(ctx, a, data, now); err != nil {
 			return nil, nil, fmt.Errorf("AttachmentUsecase.Content: %w", err)
 		}
+	}
+	if err := logRead(ctx, u.store, j, access, v, a, u.now()); err != nil {
+		return nil, nil, fmt.Errorf("AttachmentUsecase.Content: %w", err)
 	}
 	return a, data, nil
 }
