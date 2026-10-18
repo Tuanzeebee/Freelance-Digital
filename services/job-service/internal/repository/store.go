@@ -72,14 +72,16 @@ const jobColumns = `id, client_id, status, title, coalesce(category,''), coalesc
 	skills, description, deliverables, target_audience, coalesce(figma_url,''), coalesce(budget_type,''),
 	coalesce(budget_min_vnd,0), coalesce(budget_max_vnd,0), coalesce(duration_days,0),
 	coalesce(to_char(deadline,'YYYY-MM-DD'),''), flags, flagged_at, coalesce(close_reason,''),
-	published_at, closed_at, created_at, updated_at, deleted_at`
+	published_at, closed_at, created_at, updated_at, deleted_at,
+	visibility, summary, coalesce(nda_penalty_vnd,0), nda_extra_terms, coalesce(nda_template,''), nda_hash`
 
 func scanJob(row pgx.Row) (*entity.Job, error) {
 	var j entity.Job
 	err := row.Scan(&j.ID, &j.ClientID, &j.Status, &j.Title, &j.Category, &j.ProjectType, &j.Level,
 		&j.Skills, &j.Description, &j.Deliverables, &j.TargetAudience, &j.FigmaURL, &j.BudgetType,
 		&j.BudgetMinVND, &j.BudgetMaxVND, &j.DurationDays, &j.Deadline, &j.Flags, &j.FlaggedAt, &j.CloseReason,
-		&j.PublishedAt, &j.ClosedAt, &j.CreatedAt, &j.UpdatedAt, &j.DeletedAt)
+		&j.PublishedAt, &j.ClosedAt, &j.CreatedAt, &j.UpdatedAt, &j.DeletedAt,
+		&j.Visibility, &j.Summary, &j.NDAPenaltyVND, &j.NDAExtraTerms, &j.NDATemplate, &j.NDAHash)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -90,12 +92,14 @@ func scanJob(row pgx.Row) (*entity.Job, error) {
 }
 
 // jobArgs maps an entity onto the columns InsertJob/SaveJob write: "" and 0 become NULL
-// (the CHECK constraints reject them) via nullif in the SQL.
+// (the CHECK constraints reject them) via nullif in the SQL. An empty Visibility
+// means "public" (the column default).
 func jobArgs(j *entity.Job) []any {
 	return []any{j.ID, j.ClientID, j.Status, j.Title, j.Category, j.ProjectType, j.Level, orEmpty(j.Skills),
 		j.Description, orEmpty(j.Deliverables), j.TargetAudience, j.FigmaURL, j.BudgetType, j.BudgetMinVND,
 		j.BudgetMaxVND, j.DurationDays, j.Deadline, orEmpty(j.Flags), j.FlaggedAt, j.CloseReason, j.PublishedAt,
-		j.ClosedAt, j.CreatedAt, j.UpdatedAt, j.DeletedAt}
+		j.ClosedAt, j.CreatedAt, j.UpdatedAt, j.DeletedAt,
+		j.Visibility, j.Summary, j.NDAPenaltyVND, j.NDAExtraTerms, j.NDATemplate, j.NDAHash}
 }
 
 // InsertJob stores a new job.
@@ -103,10 +107,12 @@ func (t *Tx) InsertJob(ctx context.Context, j *entity.Job) error {
 	_, err := t.tx.Exec(ctx, `
 		INSERT INTO job.jobs (id, client_id, status, title, category, project_type, level, skills, description,
 			deliverables, target_audience, figma_url, budget_type, budget_min_vnd, budget_max_vnd, duration_days,
-			deadline, flags, flagged_at, close_reason, published_at, closed_at, created_at, updated_at, deleted_at)
+			deadline, flags, flagged_at, close_reason, published_at, closed_at, created_at, updated_at, deleted_at,
+			visibility, summary, nda_penalty_vnd, nda_extra_terms, nda_template, nda_hash)
 		VALUES ($1,$2,$3,$4,nullif($5,''),nullif($6,''),nullif($7,''),$8,$9,$10,$11,nullif($12,''),nullif($13,''),
 			nullif($14::bigint,0),nullif($15::bigint,0),nullif($16::int,0),nullif($17,'')::date,$18,$19,
-			nullif($20,''),$21,$22,$23,$24,$25)`, jobArgs(j)...)
+			nullif($20,''),$21,$22,$23,$24,$25,
+			coalesce(nullif($26,''),'public'),$27,nullif($28::bigint,0),$29,nullif($30,''),$31)`, jobArgs(j)...)
 	if err != nil {
 		return fmt.Errorf("Tx.InsertJob: %w", err)
 	}
@@ -132,7 +138,8 @@ func (t *Tx) SaveJob(ctx context.Context, j *entity.Job) error {
 			budget_min_vnd = nullif($14::bigint,0), budget_max_vnd = nullif($15::bigint,0),
 			duration_days = nullif($16::int,0), deadline = nullif($17,'')::date, flags = $18, flagged_at = $19,
 			close_reason = nullif($20,''), published_at = $21, closed_at = $22, created_at = $23, updated_at = $24,
-			deleted_at = $25
+			deleted_at = $25, visibility = coalesce(nullif($26,''),'public'), summary = $27,
+			nda_penalty_vnd = nullif($28::bigint,0), nda_extra_terms = $29, nda_template = nullif($30,''), nda_hash = $31
 		WHERE id = $1`, jobArgs(j)...)
 	if err != nil {
 		return fmt.Errorf("Tx.SaveJob: %w", err)

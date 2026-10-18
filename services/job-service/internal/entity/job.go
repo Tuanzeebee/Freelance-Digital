@@ -27,6 +27,12 @@ type Job struct {
 	BudgetMaxVND   int64      `json:"budget_max_vnd"`
 	DurationDays   int        `json:"duration_days"`
 	Deadline       string     `json:"deadline"`
+	Visibility     string     `json:"visibility"` // public | anonymous | nda
+	Summary        string     `json:"summary"`
+	NDAPenaltyVND  int64      `json:"nda_penalty_vnd"` // 0 = NULL
+	NDAExtraTerms  string     `json:"nda_extra_terms"`
+	NDATemplate    string     `json:"nda_template"` // "" | "nda-v1"
+	NDAHash        []byte     `json:"-"`
 	Flags          []string   `json:"flags"`
 	FlaggedAt      *time.Time `json:"flagged_at"`
 	CloseReason    string     `json:"close_reason"`
@@ -35,6 +41,31 @@ type Job struct {
 	CreatedAt      time.Time  `json:"created_at"`
 	UpdatedAt      time.Time  `json:"updated_at"`
 	DeletedAt      *time.Time `json:"-"`
+}
+
+// NDAAcceptance is one row of job.nda_acceptances (append-only): the account
+// accepted the NDA whose rendered text hashes to NDAHash. IP and UserAgent are
+// evidence for disputes and never leave the service.
+type NDAAcceptance struct {
+	JobID      uuid.UUID `json:"job_id"`
+	AccountID  uuid.UUID `json:"account_id"`
+	NDAHash    []byte    `json:"-"`
+	AcceptedAt time.Time `json:"accepted_at"`
+	IP         string    `json:"-"`
+	UserAgent  string    `json:"-"`
+}
+
+// AccessEntry is one row of job.access_log (append-only): who viewed the
+// details or downloaded a file of a confidential job, and when.
+type AccessEntry struct {
+	ID           uuid.UUID  `json:"id"`
+	JobID        uuid.UUID  `json:"job_id"`
+	AccountID    uuid.UUID  `json:"account_id"`
+	AttachmentID *uuid.UUID `json:"attachment_id"`
+	Action       string     `json:"action"` // view_details | download
+	ContentHash  []byte     `json:"-"`
+	At           time.Time  `json:"at"`
+	IP           string     `json:"-"`
 }
 
 // Attachment is one row of job.attachments. The storage key, content hash,
