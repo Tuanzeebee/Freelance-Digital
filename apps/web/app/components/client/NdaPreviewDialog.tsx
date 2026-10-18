@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useId, useRef } from 'react';
 import { motion } from 'motion/react';
 import { AlertTriangle, X } from 'lucide-react';
 
 import { errorMessage } from '../../../lib/api';
 import { NDA_DISCLAIMER, useJobNda } from '../../../lib/jobs';
+import { useDialogFocus } from '../../../lib/useDialogFocus';
 
 interface NdaPreviewDialogProps {
   lang: 'VN' | 'EN';
@@ -15,56 +16,14 @@ interface NdaPreviewDialogProps {
   onClose: () => void;
 }
 
-const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
-
-// The NDA a freelancer would be asked to sign, as the server renders it from the job's saved fields. Same focus
-// handling as JobApplicantsPanel: focus moves in on open, Tab stays inside, Escape closes, focus returns to the trigger.
+// The NDA a freelancer would be asked to sign, as the server renders it from the job's saved fields.
 export default function NdaPreviewDialog({ lang, jobId, returnFocusTo, onClose }: NdaPreviewDialogProps) {
   const isVN = lang === 'VN';
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   // Text held back while a refetch is running: after an edit the cached copy is the old NDA.
   const { data, isFetching, error, refetch } = useJobNda(jobId, true);
-  const onCloseRef = useRef(onClose);
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  });
-
-  useEffect(() => {
-    const trigger = returnFocusTo;
-    const dialog = dialogRef.current;
-    dialog?.querySelector<HTMLElement>('button')?.focus();
-
-    // On document, not on the dialog: clicking plain text can leave focus on <body>, where a dialog-level handler never fires.
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onCloseRef.current();
-      } else if (e.key === 'Tab' && dialog) {
-        const els = dialog.querySelectorAll<HTMLElement>(FOCUSABLE);
-        if (!els.length) return;
-        const first = els[0];
-        const last = els[els.length - 1];
-        const active = document.activeElement;
-        if (!dialog.contains(active)) {
-          e.preventDefault();
-          (e.shiftKey ? last : first).focus();
-        } else if (e.shiftKey && (active === first || active === dialog)) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && active === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      trigger.focus();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per open
-  }, []);
+  useDialogFocus(dialogRef, onClose, returnFocusTo);
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>

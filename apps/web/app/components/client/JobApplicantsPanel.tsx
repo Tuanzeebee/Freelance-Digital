@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useId, useRef } from 'react';
 import { motion } from 'motion/react';
 import { AlertTriangle, Clock, Users, X } from 'lucide-react';
 
 import { errorMessage } from '../../../lib/api';
 import { formatDate, formatVND } from '../../../lib/format';
 import { useJobProposals } from '../../../lib/jobs';
+import { useDialogFocus } from '../../../lib/useDialogFocus';
 
 interface JobApplicantsPanelProps {
   lang: 'VN' | 'EN';
@@ -17,8 +18,6 @@ interface JobApplicantsPanelProps {
   onClose: () => void;
 }
 
-const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
-
 // Right-hand drawer listing a job's proposals (server order: newest first). Opened from the applicants counter on a
 // job card; focus moves in on open and returns to the trigger on close.
 export default function JobApplicantsPanel({ lang, jobId, jobTitle, returnFocusTo, onClose }: JobApplicantsPanelProps) {
@@ -27,46 +26,7 @@ export default function JobApplicantsPanel({ lang, jobId, jobTitle, returnFocusT
   const panelRef = useRef<HTMLDivElement>(null);
   const { data, isLoading, error, refetch } = useJobProposals(jobId);
   const proposals = data ?? []; // the server returns them newest first
-  const onCloseRef = useRef(onClose);
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  });
-
-  useEffect(() => {
-    const trigger = returnFocusTo ?? (document.activeElement as HTMLElement | null);
-    const panel = panelRef.current;
-    panel?.querySelector<HTMLElement>('button')?.focus();
-
-    // On document, not on the dialog: clicking plain text can leave focus on <body>, where a dialog-level handler never fires.
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onCloseRef.current();
-      } else if (e.key === 'Tab' && panel) {
-        const els = panel.querySelectorAll<HTMLElement>(FOCUSABLE);
-        if (!els.length) return;
-        const first = els[0];
-        const last = els[els.length - 1];
-        const active = document.activeElement;
-        if (!panel.contains(active)) {
-          e.preventDefault();
-          (e.shiftKey ? last : first).focus();
-        } else if (e.shiftKey && (active === first || active === panel)) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && active === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      trigger?.focus();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per open
-  }, []);
+  useDialogFocus(panelRef, onClose, returnFocusTo);
 
   return (
     <div className="fixed inset-0 z-[100] flex justify-end bg-slate-950/40 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
