@@ -1,17 +1,17 @@
-"""Job budget, effort and duration suggestion (ADR-013; replaces ADR-009's Upwork quantiles).
+"""Job budget and effort suggestion (ADR-013; replaces ADR-009's Upwork quantiles).
 
 Budget = VN day rate (category x level, from TopCV 2025-2026 salary medians in
 ``vn_day_rates.json``, hand-compiled with a source per cell) x effort in work days.
-Effort (hours) and calendar duration come from real hourly contracts in
-``job_estimate_tables.json``, built by ``python -m app.pricing.src.job_budget.build``
-with a gate fixed before the numbers were seen. Lookups fall back from the finest
-group with enough contracts to coarser ones; no invented multiplier.
+Effort (hours) comes from real hourly contracts in ``job_estimate_tables.json``,
+built by ``python -m app.pricing.src.job_budget.build`` with a gate fixed before the
+numbers were seen. Lookups fall back from the finest group with enough contracts to
+coarser ones; no invented multiplier. No calendar-duration estimate: contract end
+dates measure when a contract was closed, not when the work was done (ADR-013).
 """
 
 from __future__ import annotations
 
 import json
-import math
 import re
 import threading
 import unicodedata
@@ -74,17 +74,9 @@ SERVICES: dict[str, tuple[tuple[str, str], ...]] = {
 }
 _SERVICE_RE = {c: tuple((n, re.compile(p, re.I)) for n, p in items) for c, items in SERVICES.items()}
 
-# Work-day bands for the duration table: (upper bound inclusive, name); above the last is gt_30d.
-EFFORT_BANDS = ((1, "le_1d"), (3, "1_3d"), (10, "3_10d"), (30, "10_30d"))
-
-
 def service_of(category: str, text: str) -> str | None:
     text = unicodedata.normalize("NFC", text)
     return next((name for name, rx in _SERVICE_RE.get(category, ()) if rx.search(text)), None)
-
-
-def effort_band(days: float) -> str:
-    return next((name for limit, name in EFFORT_BANDS if days <= limit), "gt_30d")
 
 
 def hours_to_days(hours: float) -> int:
@@ -94,11 +86,6 @@ def hours_to_days(hours: float) -> int:
 def round_vnd(v: float) -> int:
     """Nearest 100.000 VND (budgets are typed in round numbers), within job-service bounds."""
     return int(min(MAX_VND, max(MIN_VND, round(v / 100_000) * 100_000)))
-
-
-def calendar_days(days: float, effort_days: int) -> int:
-    """One person working 8h a day cannot finish in fewer calendar days than work days."""
-    return max(effort_days, math.ceil(days))
 
 
 def day_rate(monthly_vnd: float) -> float:
@@ -161,11 +148,6 @@ class JobEstimator:
             ("category", category),
         ])
 
-    def duration_row(self, category: str, effort_days: int) -> tuple[str, list[float]]:
-        """Calendar days [p25, p50, p75, n] for this much work, and the group used."""
-        band = effort_band(effort_days)
-        return _lookup(self.tables["duration"], [("category_band", f"{category}|{band}"), ("band", band)])
-
     def suggest(
         self,
         category: str,
@@ -187,8 +169,6 @@ class JobEstimator:
         e_basis, e_row = self.effort_row(category, service_of(category, " ".join([title or "", *skills])))
         effort = [hours_to_days(h) for h in e_row[:3]]
         used = effort_days or effort[1]
-        d_basis, d_row = self.duration_row(category, used)
-        duration = [calendar_days(d, used) for d in d_row[:3]]
 
         b25, b50, b75 = (round_vnd(rate * used) for rate in (lo, mid, hi))
         return {
@@ -203,9 +183,6 @@ class JobEstimator:
             "day_rate": {k: int(round(v, -3)) for k, v in (("lo", lo), ("mid", mid), ("hi", hi))},
             "rate_level": level,
             "rate_source": self.rates["source"],
-            "duration_days": _quantiles(duration),
-            "duration_basis": d_basis,
-            "duration_sample_size": int(d_row[3]),
             # Contracts are an international proxy for effort: never "high".
             "confidence": "medium" if e_basis != "global" and e_row[3] >= 100 else "low",
             "source": "vn_salary_topcv_2025_2026",

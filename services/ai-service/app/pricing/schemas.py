@@ -107,9 +107,6 @@ class JobBudgetResponse(BaseModel):
     day_rate: DayRate
     rate_level: JobLevel
     rate_source: str
-    duration_days: Quantiles
-    duration_basis: Literal["category_band", "band", "global"]
-    duration_sample_size: int
     confidence: Literal["medium", "low"]
     source: Literal["vn_salary_topcv_2025_2026"]
     notes: list[str] = []

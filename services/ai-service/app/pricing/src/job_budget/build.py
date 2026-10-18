@@ -2,11 +2,13 @@
 
     python -m app.pricing.src.job_budget.build     # from services/ai-service
 
-Effort label: total_hours of ended hourly contracts. Duration label: calendar days
-from start to end. Train = contracts started before 2024, holdout = started in 2024
-(later, out of time). Decision rule fixed in the S1 spec before looking at numbers:
-a finer grouping is served only if the served path's holdout MedAE beats the base
-grouping by >= 10%; the finest one that passes wins. Served tables are refit on all rows.
+Effort label: total_hours of ended hourly contracts. Train = contracts started before
+2024, holdout = started in 2024 (later, out of time). Decision rule fixed in the S1
+spec before looking at numbers: a finer grouping is served only if the served path's
+holdout MedAE beats the base grouping by >= 10%; the finest one that passes wins.
+The served table is refit on all rows. The calendar-duration table the spec also
+gated was dropped after the build (dba95b8): its label is contract lifetime, not
+time to finish the work (ADR-013).
 """
 
 from __future__ import annotations
@@ -19,15 +21,7 @@ import numpy as np
 import pandas as pd
 
 from app.pricing import config
-from app.pricing.job_budget import (
-    SERVICES,
-    TABLES_PATH,
-    JobEstimator,
-    calendar_days,
-    effort_band,
-    hours_to_days,
-    service_of,
-)
+from app.pricing.job_budget import SERVICES, TABLES_PATH, JobEstimator, service_of
 
 RAW = config.DATA_DIR.joinpath(*config.RAW_SOURCES["contracts"])
 MIN_GROUP = 30
@@ -77,11 +71,9 @@ def load_contracts(path=RAW) -> pd.DataFrame:
         "category": [category_of(t) for t in title],
         "start": start[keep].to_numpy(),
         "hours": hours[keep].to_numpy(),
-        "days": np.maximum(1, np.ceil((end[keep] - start[keep]).dt.total_seconds().to_numpy() / 86400)),
     })
     df = df.dropna(subset=["category"]).reset_index(drop=True)
     df["service"] = [service_of(c, t) for c, t in zip(df["category"], df["title"])]
-    df["band"] = [effort_band(hours_to_days(h)) for h in df["hours"]]
     return df
 
 
@@ -103,15 +95,6 @@ def fit_effort(df: pd.DataFrame) -> dict:
     }
 
 
-def fit_duration(df: pd.DataFrame) -> dict:
-    """Calendar-day rows by work-day band."""
-    return {
-        "global": _row(df["days"]),
-        "band": _groups(df["days"], df["band"]),
-        "category_band": _groups(df["days"], df["category"] + "|" + df["band"]),
-    }
-
-
 def choose_serving(medae: dict[str, float], base: str, finer: list[str], lift: float = LIFT_TO_SERVE) -> str:
     """The finest grouping in ``finer`` (coarse to fine) whose MedAE beats ``base`` by >= lift."""
     serving = base
@@ -121,35 +104,17 @@ def choose_serving(medae: dict[str, float], base: str, finer: list[str], lift: f
     return serving
 
 
-def _metrics(y: np.ndarray, lo: np.ndarray, mid: np.ndarray, hi: np.ndarray, unit: str) -> dict:
-    err = np.abs(y - mid)
-    return {
-        "n": int(len(y)),
-        f"medae_{unit}": float(np.median(err)),
-        f"mae_{unit}": float(err.mean()),
-        "coverage_p25_p75": float(((y >= lo) & (y <= hi)).mean()),
-    }
-
-
-def _with_serving(tables: dict, part: str, serving: str) -> dict:
-    return {**tables, part: {**tables[part], "serving": serving}}
-
-
 def evaluate_effort(est: JobEstimator, test: pd.DataFrame) -> dict:
     """Holdout hours of the served path itself (fallbacks included)."""
     rows = np.array([est.effort_row(c, s)[1][:3] for c, s in zip(test["category"], test["service"])])
-    return _metrics(test["hours"].to_numpy(), rows[:, 0], rows[:, 1], rows[:, 2], "hours")
-
-
-def evaluate_duration(est: JobEstimator, test: pd.DataFrame, end_to_end: bool = False) -> dict:
-    """Holdout calendar days of the served path. The band comes from the contract's real
-    hours, or with end_to_end from the effort the estimator itself would suggest."""
-    preds = []
-    for c, s, h in zip(test["category"], test["service"], test["hours"]):
-        used = hours_to_days(est.effort_row(c, s)[1][1] if end_to_end else h)
-        preds.append([calendar_days(d, used) for d in est.duration_row(c, used)[1][:3]])
-    p = np.array(preds, dtype=float)
-    return _metrics(test["days"].to_numpy(), p[:, 0], p[:, 1], p[:, 2], "days")
+    y = test["hours"].to_numpy()
+    err = np.abs(y - rows[:, 1])
+    return {
+        "n": int(len(y)),
+        "medae_hours": float(np.median(err)),
+        "mae_hours": float(err.mean()),
+        "coverage_p25_p75": float(((y >= rows[:, 0]) & (y <= rows[:, 2])).mean()),
+    }
 
 
 def main() -> None:
@@ -158,44 +123,27 @@ def main() -> None:
     cap = float(train["hours"].quantile(config.PRICE_UPPER_Q))
     train, test = train[train["hours"] <= cap], test[test["hours"] <= cap]
 
-    fitted = {
-        "effort": {"serving": "category", "levels": fit_effort(train)},
-        "duration": {"serving": "global", "levels": fit_duration(train)},
-    }
-    effort = {g: evaluate_effort(JobEstimator(_with_serving(fitted, "effort", g), {}), test)
+    levels = fit_effort(train)
+    effort = {g: evaluate_effort(JobEstimator({"effort": {"serving": g, "levels": levels}}, {}), test)
               for g in ("category", "category_service")}
-    effort_serving = choose_serving({g: m["medae_hours"] for g, m in effort.items()}, "category", ["category_service"])
-    effort[effort_serving]["served"] = True
-
-    fitted = _with_serving(fitted, "effort", effort_serving)
-    duration = {g: evaluate_duration(JobEstimator(_with_serving(fitted, "duration", g), {}), test)
-                for g in ("global", "band", "category_band")}
-    duration_serving = choose_serving({g: m["medae_days"] for g, m in duration.items()}, "global", ["band", "category_band"])
-    duration[duration_serving]["served"] = True
-    end_to_end = evaluate_duration(JobEstimator(_with_serving(fitted, "duration", duration_serving), {}), test, True)
-
-    for name, base in (("effort", "category"), ("duration", "global")):
-        metrics = effort if name == "effort" else duration
-        key = "medae_hours" if name == "effort" else "medae_days"
-        for g, m in metrics.items():
-            m["medae_lift_vs_base"] = 1 - m[key] / metrics[base][key]
+    for m in effort.values():
+        m["medae_lift_vs_category"] = 1 - m["medae_hours"] / effort["category"]["medae_hours"]
+    serving = choose_serving({g: m["medae_hours"] for g, m in effort.items()}, "category", ["category_service"])
 
     all_rows = pd.concat([train, test], ignore_index=True)
     out = {
         "version": 1,
         "source": "Freelance Contracts (asaniczka, Kaggle): ended hourly contracts 2007-2024",
         "min_group": MIN_GROUP,
-        "effort": {"serving": effort_serving, "unit": "hours", "levels": fit_effort(all_rows)},
-        "duration": {"serving": duration_serving, "unit": "calendar_days", "levels": fit_duration(all_rows)},
+        "effort": {"serving": serving, "unit": "hours", "levels": fit_effort(all_rows)},
         "built_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "rows": {"train": int(len(train)), "holdout_2024": int(len(test)), "cap_hours": cap},
-        "decision_rule": f"serve the finest grouping whose holdout MedAE beats the base by >= {LIFT_TO_SERVE:.0%}",
-        "holdout_2024": {"effort": effort, "duration": duration, "duration_end_to_end": end_to_end},
+        "decision_rule": f"serve the finest grouping whose holdout MedAE beats the category median by >= {LIFT_TO_SERVE:.0%}",
+        "holdout_2024": {"effort": effort},
     }
     with open(TABLES_PATH, "w", encoding="utf-8", newline="") as f:
         f.write(json.dumps(out, ensure_ascii=False, indent=1) + "\n")
-    print(json.dumps({k: out[k] for k in ("rows", "holdout_2024")} | {
-        "serving": {"effort": effort_serving, "duration": duration_serving}}, indent=1))
+    print(json.dumps({k: out[k] for k in ("rows", "holdout_2024")} | {"serving": serving}, indent=1))
 
 
 if __name__ == "__main__":

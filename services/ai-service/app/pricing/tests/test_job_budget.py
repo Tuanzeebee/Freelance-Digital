@@ -1,4 +1,4 @@
-"""ADR-013 job budget: VN day rate x effort days, effort and duration from real contracts."""
+"""ADR-013 job budget: VN day rate x effort days, effort from real contracts."""
 
 import copy
 import json
@@ -11,7 +11,6 @@ from app.pricing.job_budget import (
     RATES_PATH,
     JobEstimator,
     day_rate,
-    effort_band,
     get_estimator,
     hours_to_days,
     round_vnd,
@@ -22,17 +21,12 @@ from app.pricing.router import router
 
 RATES = json.loads(RATES_PATH.read_text(encoding="utf-8"))
 
-# Hours / calendar days rows [p25, p50, p75, n].
+# Hours rows [p25, p50, p75, n].
 TABLES = {
     "effort": {"serving": "category_service", "levels": {
         "global": [8, 24, 80, 5000],
         "category": {"design": [8, 16, 40, 900], "programming": [16, 40, 120, 2000]},
         "category_service": {"design|logo": [4, 8, 16, 300]},
-    }},
-    "duration": {"serving": "category_band", "levels": {
-        "global": [3, 20, 90, 5000],
-        "band": {"le_1d": [1, 3, 10, 800], "3_10d": [7, 21, 60, 700]},
-        "category_band": {"design|le_1d": [1, 2, 5, 120]},
     }},
 }
 
@@ -68,11 +62,6 @@ def test_service_detection_vi_and_en():
     assert service_of("cooking", "logo") is None
 
 
-def test_effort_band_edges():
-    assert [effort_band(d) for d in (1, 2, 3, 4, 10, 11, 30, 31)] == [
-        "le_1d", "1_3d", "1_3d", "3_10d", "3_10d", "10_30d", "10_30d", "gt_30d"]
-
-
 def test_hours_to_days_and_round_vnd():
     assert [hours_to_days(h) for h in (0.5, 16, 41, 99_999)] == [1, 2, 5, 365]
     assert round_vnd(1) == 100_000 and round_vnd(2_640_000) == 2_600_000 and round_vnd(9e12) == 2_000_000_000
@@ -87,12 +76,10 @@ def test_budget_is_day_rate_times_effort():
     assert r["source"] == "vn_salary_topcv_2025_2026" and r["currency"] == "VND"
 
 
-def test_client_effort_days_win_and_drive_duration():
+def test_client_effort_days_win():
     r = est().suggest("design", "beginner", "Thiết kế logo", [], 8)
-    assert r["used_effort_days"] == 8
+    assert r["used_effort_days"] == 8 and r["effort_days"]["p50"] == 1
     assert (r["p25"], r["p75"]) == (4_500_000, 7_500_000)
-    assert r["duration_basis"] == "band"  # design|3_10d has no row
-    assert r["duration_days"] == {"p25": 8, "p50": 21, "p75": 60}  # p25 raised to the 8 work days
 
 
 def test_effort_falls_back_category_then_global():
@@ -105,9 +92,7 @@ def test_effort_falls_back_category_then_global():
 def test_gate_caps_granularity():
     capped = copy.deepcopy(TABLES)
     capped["effort"]["serving"] = "category"
-    capped["duration"]["serving"] = "global"
-    r = est(capped).suggest("design", "beginner", "logo", [], None)
-    assert (r["effort_basis"], r["duration_basis"]) == ("category", "global")
+    assert est(capped).suggest("design", "beginner", "logo", [], None)["effort_basis"] == "category"
 
 
 def test_skills_count_for_service_detection():
@@ -125,8 +110,8 @@ def test_committed_artifacts_serve_every_category_and_level():
         for level in ("beginner", "intermediate", "expert"):
             r = e.suggest(cat, level, None, [], None)
             assert 100_000 <= r["p25"] <= r["p50"] <= r["p75"] <= 2_000_000_000
-            d = r["duration_days"]
-            assert r["used_effort_days"] <= d["p25"] <= d["p50"] <= d["p75"]
+            e_days = r["effort_days"]
+            assert 1 <= e_days["p25"] <= e_days["p50"] <= e_days["p75"] <= 365
 
 
 @pytest.fixture(scope="module")
@@ -161,10 +146,11 @@ def test_endpoint_rejects_bad_input(client, payload):
 
 def test_gate_serves_finest_grouping_with_ten_percent_lift():
     from app.pricing.src.job_budget.build import choose_serving
-    medae = {"global": 10.0, "band": 9.01, "category_band": 9.0}
-    assert choose_serving(medae, "global", ["band", "category_band"]) == "category_band"  # exactly 10%
-    assert choose_serving({**medae, "category_band": 9.02}, "global", ["band", "category_band"]) == "global"
-    assert choose_serving({"category": 10.0, "category_service": 8.0}, "category", ["category_service"]) == "category_service"
+    assert choose_serving({"category": 10.0, "category_service": 9.0}, "category", ["category_service"]) == "category_service"  # exactly 10%
+    assert choose_serving({"category": 10.0, "category_service": 9.01}, "category", ["category_service"]) == "category"
+    # several finer levels: the finest that passes wins, even if a middle one fails
+    medae = {"a": 10.0, "b": 9.5, "c": 8.0}
+    assert choose_serving(medae, "a", ["b", "c"]) == "c"
 
 
 def test_contract_category_falls_back_to_service_keywords():
@@ -178,12 +164,12 @@ def test_contract_category_falls_back_to_service_keywords():
 def test_fit_keeps_only_groups_with_30_contracts():
     import pandas as pd
 
-    from app.pricing.src.job_budget.build import fit_duration, fit_effort
+    from app.pricing.src.job_budget.build import fit_effort
     df = pd.DataFrame({
         "category": ["design"] * 30 + ["music"] * 29,
         "service": ["logo"] * 30 + [None] * 29,
-        "hours": [8.0] * 59, "days": [3.0] * 59, "band": ["le_1d"] * 59,
+        "hours": [8.0] * 59,
     })
-    e, d = fit_effort(df), fit_duration(df)
+    e = fit_effort(df)
     assert set(e["category"]) == {"design"} and set(e["category_service"]) == {"design|logo"}
-    assert e["global"][3] == 59 and set(d["category_band"]) == {"design|le_1d"}
+    assert e["global"][3] == 59
