@@ -62,6 +62,7 @@ import {
   type JobCategory,
   type JobLevel,
   type JobStatus,
+  type JobVisibility,
   type ProjectType,
   type ScanStatus,
   type WizardState,
@@ -138,6 +139,10 @@ function initialWizard(job: Job | undefined, now: Date): WizardState {
     fixedBudget: fixed ? amountInput(job?.budget_min_vnd) : '',
     durationDays: days,
     deadline: job?.deadline || addDays(vnToday(now), Number(days)),
+    visibility: job?.visibility || 'public',
+    summary: job?.summary ?? '',
+    ndaPenalty: amountInput(job?.nda_penalty_vnd),
+    ndaExtraTerms: job?.nda_extra_terms ?? '',
   };
 }
 
@@ -303,6 +308,12 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
   const [figmaUrl, setFigmaUrl] = useState(init.figmaUrl);
   const [figmaTouched, setFigmaTouched] = useState(false);
 
+  // Who may read the details, and the NDA terms (no controls yet: the wizard only carries them).
+  const [visibility] = useState<JobVisibility>(init.visibility);
+  const [summary] = useState(init.summary);
+  const [ndaPenalty] = useState(init.ndaPenalty);
+  const [ndaExtraTerms] = useState(init.ndaExtraTerms);
+
   // File Upload Attachments state (a re-opened job brings its server-side files, incl. pending/rejected)
   const [attachments, setAttachments] = useState<UploadItem[]>([]);
   const { data: savedJob } = useJob(initialJob?.id ?? restored?.jobId ?? undefined);
@@ -363,6 +374,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
   const wizard: WizardState = {
     title: jobTitle, category, projectType, level, skills, description, deliverables, targetAudience, figmaUrl,
     budgetType: pricingType, budgetMin, budgetMax, fixedBudget, durationDays, deadline: deadlineDate,
+    visibility, summary, ndaPenalty, ndaExtraTerms,
   };
   // Keep a local copy once the client changed anything (debounced; nothing is written for an untouched form).
   const draftJson = JSON.stringify([wizard, activeStep, jobId]);

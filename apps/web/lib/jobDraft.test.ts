@@ -7,6 +7,7 @@ const base: WizardState = {
   title: '', category: '', projectType: 'one_time', level: 'intermediate', skills: [], description: '',
   deliverables: [], targetAudience: '', figmaUrl: '', budgetType: 'range', budgetMin: '', budgetMax: '',
   fixedBudget: '', durationDays: '14', deadline: '2026-10-29',
+  visibility: 'public', summary: '', ndaPenalty: '', ndaExtraTerms: '',
 };
 
 describe('jobDraft (wizard input kept in this browser until the job is published)', () => {
@@ -26,6 +27,17 @@ describe('jobDraft (wizard input kept in this browser until the job is published
     expect(d?.step).toBe(3);
     expect(d?.jobId).toBe('j1');
     expect(d?.wizard).toEqual({ ...base, title: 'Logo quán cà phê', skills: ['Figma'] });
+  });
+
+  it('opens a draft saved before the NDA fields existed as public, keeping what was typed', () => {
+    const key = jobDraftKey('acc-1');
+    const old: Partial<WizardState> = { ...base, title: 'Logo quán cà phê' };
+    for (const k of ['visibility', 'summary', 'ndaPenalty', 'ndaExtraTerms'] as const) delete old[k];
+    saveJobDraft(key, { v: 1, savedAt: Date.now(), step: 2, jobId: null, wizard: old as WizardState });
+    const d = loadJobDraft(key, base);
+    expect(d?.wizard.visibility).toBe('public');
+    expect(d?.wizard.title).toBe('Logo quán cà phê');
+    expect(d?.wizard).toMatchObject({ summary: '', ndaPenalty: '', ndaExtraTerms: '' });
   });
 
   it('ignores corrupt, wrongly typed and month-old drafts', () => {

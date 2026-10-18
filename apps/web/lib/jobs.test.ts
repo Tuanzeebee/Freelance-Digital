@@ -1,3 +1,6 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { renderHook, waitFor } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setAccessToken } from './api';
@@ -12,11 +15,17 @@ import {
   draftDescription,
   isAllowedAttachment,
   jobKeys,
+  MAX_NDA_TERMS,
+  MAX_SUMMARY,
+  NDA_DISCLAIMER,
   matchFreelancers,
   normalizeFigmaUrl,
   rejectReasonText,
   toJobInput,
   uploadAttachment,
+  useAccessLog,
+  useJobMutations,
+  useJobNda,
   validateStep,
   type WizardState,
 } from './jobs';
@@ -39,6 +48,10 @@ const base: WizardState = {
   fixedBudget: '',
   durationDays: '14',
   deadline: '2026-12-01',
+  visibility: 'public',
+  summary: '',
+  ndaPenalty: '',
+  ndaExtraTerms: '',
 };
 const now = new Date('2026-10-13T05:00:00Z');
 
@@ -134,6 +147,28 @@ describe('validateStep', () => {
     // multibyte characters count as one
     expect(validateStep(1, { ...base, title: 'ệ'.repeat(10) }, now, 'EN').title).toBeUndefined();
   });
+  it('step 1 NDA fields are checked only for an nda job', () => {
+    const nda = { ...base, visibility: 'nda' as const, summary: 'Ứng dụng giao hàng, chưa công bố', ndaPenalty: '5.000.000' };
+    const v = (d: Partial<WizardState>) => validateStep(1, { ...nda, ...d }, now, 'EN');
+    expect(v({})).toEqual({});
+    expect(v({ summary: '' }).summary).toBeTruthy();
+    expect(v({ summary: '   ' }).summary).toBeTruthy();
+    expect(v({ summary: 'x'.repeat(MAX_SUMMARY) }).summary).toBeUndefined();
+    expect(v({ summary: 'x'.repeat(MAX_SUMMARY + 1) }).summary).toBeTruthy();
+    expect(v({ summary: 'tóm tắt\u0000' }).summary).toBeTruthy();
+    for (const ndaPenalty of ['', '99.999', '2.000.000.001']) expect(v({ ndaPenalty }).nda_penalty_vnd, ndaPenalty).toBeTruthy();
+    expect(v({ ndaPenalty: '100.000' }).nda_penalty_vnd).toBeUndefined();
+    expect(v({ ndaPenalty: '2.000.000.000' }).nda_penalty_vnd).toBeUndefined();
+    expect(v({ ndaExtraTerms: 'x'.repeat(MAX_NDA_TERMS) }).nda_extra_terms).toBeUndefined();
+    expect(v({ ndaExtraTerms: 'x'.repeat(MAX_NDA_TERMS + 1) }).nda_extra_terms).toBeTruthy();
+    expect(v({ ndaExtraTerms: '' }).nda_extra_terms).toBeUndefined(); // optional
+    expect(validateStep(1, { ...nda, summary: '' }, now, 'VN').summary).not.toBe(v({ summary: '' }).summary);
+    // public and anonymous ignore them, even when they hold junk left from an earlier choice
+    for (const visibility of ['public', 'anonymous'] as const) {
+      expect(validateStep(1, { ...base, visibility }, now, 'EN')).toEqual({});
+      expect(validateStep(1, { ...base, visibility, summary: 'x'.repeat(999), ndaPenalty: '1', ndaExtraTerms: 'x'.repeat(9999) }, now, 'EN')).toEqual({});
+    }
+  });
   it('step 2 limits', () => {
     expect(validateStep(2, { ...base, description: 'x'.repeat(49) }, now, 'EN').description).toBeTruthy();
     expect(validateStep(2, { ...base, description: 'x'.repeat(5001) }, now, 'EN').description).toBeTruthy();
@@ -191,6 +226,26 @@ describe('payload helpers', () => {
       figma_url: '',
     });
   });
+  it('sends the NDA fields for an nda job and clears them otherwise', () => {
+    const nda = toJobInput({ ...base, visibility: 'nda', summary: '  Ứng dụng giao hàng  ', ndaPenalty: '5.000.000', ndaExtraTerms: ' Không chia sẻ mã nguồn \n' });
+    expect(nda).toMatchObject({ visibility: 'nda', summary: 'Ứng dụng giao hàng', nda_penalty_vnd: 5_000_000, nda_extra_terms: 'Không chia sẻ mã nguồn' });
+    for (const visibility of ['public', 'anonymous'] as const) {
+      expect(toJobInput({ ...base, visibility, summary: 'x', ndaPenalty: '5.000.000', ndaExtraTerms: 'y' })).toMatchObject({
+        visibility,
+        summary: '',
+        nda_penalty_vnd: 0,
+        nda_extra_terms: '',
+      });
+    }
+    // an unparsable or empty penalty is 0 ("not set" in a draft), never NaN
+    expect(toJobInput({ ...base, visibility: 'nda', ndaPenalty: '' }).nda_penalty_vnd).toBe(0);
+  });
+  it('the NDA disclaimer is the mandated sentence', () => {
+    expect(NDA_DISCLAIMER[0]).toBe('NDA giúp răn đe và truy vết, không chặn tuyệt đối việc rò rỉ.');
+    expect(NDA_DISCLAIMER[1]).toBe('An NDA deters and traces leaks; it cannot fully prevent them.');
+    expect(MAX_SUMMARY).toBe(300);
+    expect(MAX_NDA_TERMS).toBe(2000);
+  });
   it('sends the normalized Figma link and unset numbers as 0', () => {
     const b = toJobInput({ ...base, figmaUrl: 'https://figma.com/design/AbCdEfGhIjKlMn/x?t=1', budgetMin: '', budgetMax: '', durationDays: '' });
     expect(b).toMatchObject({ figma_url: 'https://www.figma.com/design/AbCdEfGhIjKlMn', budget_min_vnd: 0, budget_max_vnd: 0, duration_days: 0 });
@@ -215,6 +270,8 @@ describe('payload helpers', () => {
     expect(jobKeys.mine('draft')[0]).toBe(jobKeys.all[0]);
     expect(jobKeys.detail('1')).toEqual(['jobs', 'detail', '1']);
     expect(jobKeys.myProposals[0]).toBe(jobKeys.all[0]);
+    expect(jobKeys.nda('1')).toEqual(['jobs', 'nda', '1']);
+    expect(jobKeys.accessLog('1')).toEqual(['jobs', 'access-log', '1']);
   });
 });
 
@@ -359,6 +416,65 @@ describe('network helpers', () => {
     fetchMock.mockResolvedValueOnce(fail(429, 'RATE_LIMITED'));
     const job = { title: 'Logo', description: 'desc', skills: [] } as unknown as Job;
     await expect(matchFreelancers(job)).rejects.toMatchObject({ name: 'ApiError', status: 429, code: 'RATE_LIMITED' });
+  });
+});
+
+describe('NDA hooks', () => {
+  const fetchMock = vi.fn();
+  beforeEach(() => {
+    vi.stubGlobal('fetch', fetchMock);
+    setAccessToken('tok');
+  });
+  afterEach(() => {
+    fetchMock.mockReset();
+    vi.unstubAllGlobals();
+  });
+  const setup = (retry: false | number = false) => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry, retryDelay: 5 } } });
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: qc }, children);
+    return { qc, wrapper };
+  };
+  const terms = { text: 'NDA ...', nda_hash: 'ab'.repeat(32), template: 'nda-v1', accepted: false };
+
+  it('useJobNda fetches the terms only when enabled, and a guest 401 is not retried', async () => {
+    const { wrapper } = setup();
+    const off = renderHook(() => useJobNda('j1', false), { wrapper });
+    expect(off.result.current.fetchStatus).toBe('idle');
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fetchMock.mockResolvedValueOnce(ok(terms));
+    const on = renderHook(() => useJobNda('j1', true), { wrapper });
+    await waitFor(() => expect(on.result.current.data).toEqual(terms));
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/jobs/j1/nda');
+
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue(fail(401, 'UNAUTHORIZED'));
+    // the app's QueryClient retries by default; the hook must opt out so the sign-in prompt shows at once
+    const guest = renderHook(() => useJobNda('j2', true), { wrapper: setup(3).wrapper });
+    await waitFor(() => expect(guest.result.current.isError).toBe(true));
+    expect(fetchMock.mock.calls.filter(([u]) => u === '/api/v1/jobs/j2/nda').length).toBe(1);
+  });
+
+  it('useAccessLog reads the first page of the log', async () => {
+    const page = { items: [{ id: 'e1', job_id: 'j1', account_id: 'a1', attachment_id: null, action: 'view_details', at: '2026-10-18T01:00:00Z' }] };
+    fetchMock.mockResolvedValueOnce(ok(page));
+    const { result } = renderHook(() => useAccessLog('j1'), { wrapper: setup().wrapper });
+    await waitFor(() => expect(result.current.data).toEqual(page));
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/jobs/j1/access-log');
+  });
+
+  it('acceptNda posts the hash, then refreshes that job and its NDA terms only', async () => {
+    const { qc, wrapper } = setup();
+    fetchMock.mockResolvedValueOnce(ok({ job_id: 'j1', account_id: 'a1', accepted_at: 'x' }, 201));
+    const spy = vi.spyOn(qc, 'invalidateQueries');
+    const { result } = renderHook(() => useJobMutations().acceptNda, { wrapper });
+    await result.current.mutateAsync({ jobId: 'j1', ndaHash: terms.nda_hash });
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/v1/jobs/j1/nda/accept');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body)).toEqual({ nda_hash: terms.nda_hash });
+    expect(spy.mock.calls.map(([f]) => f?.queryKey)).toEqual([['jobs', 'detail', 'j1'], ['jobs', 'nda', 'j1']]);
   });
 });
 

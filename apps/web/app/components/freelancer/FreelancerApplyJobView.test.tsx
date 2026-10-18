@@ -30,13 +30,14 @@ const att = (over: Partial<Attachment>): Attachment => ({
 
 const jobView = (): JobView => ({
   applicants_count: 0,
+  access: 'full',
   attachments: [
     att({}),
     att({ id: 'a2', filename: 'dang-quet.zip', scan_status: 'pending' }),
     att({ id: 'a3', filename: 'bi-tu-choi.docx', scan_status: 'rejected', reject_reason: 'macro' }),
   ],
   job: {
-    id: 'j1', client_id: 'c1', status: 'open', title: 'Thiết kế landing page', category: 'design', project_type: 'one_time',
+    id: 'j1', client_id: 'c1', visibility: 'public', summary: '', nda_penalty_vnd: 0, nda_extra_terms: '', nda_template: '', status: 'open', title: 'Thiết kế landing page', category: 'design', project_type: 'one_time',
     level: 'beginner', skills: ['Figma'], description: 'Mô tả chi tiết của dự án', deliverables: [], target_audience: '',
     figma_url: 'https://www.figma.com/design/abcdefghij12/Landing', budget_type: 'range', budget_min_vnd: 1_000_000,
     budget_max_vnd: 2_000_000, duration_days: 10, deadline: '2030-01-31', close_reason: '',

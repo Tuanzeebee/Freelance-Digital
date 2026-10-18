@@ -15,11 +15,14 @@ export type JobLevel = 'beginner' | 'intermediate' | 'expert';
 export type ProjectType = 'one_time' | 'long_term';
 export type JobStatus = 'draft' | 'open' | 'closed';
 export type ScanStatus = 'pending' | 'clean' | 'rejected';
+/** `anonymous` reads like `public` until P1 (contracts reveal names); `nda` hides the details until the NDA is signed. */
+export type JobVisibility = 'public' | 'anonymous' | 'nda';
 type Lang = 'VN' | 'EN';
 
 export interface Job {
   id: string;
-  client_id: string;
+  /** Absent for anyone but the owner and moderators. */
+  client_id?: string;
   status: JobStatus;
   title: string;
   category: JobCategory | '';
@@ -36,6 +39,14 @@ export interface Job {
   duration_days: number;
   /** YYYY-MM-DD or "". */
   deadline: string;
+  visibility: JobVisibility;
+  /** Public blurb of an nda job; the only description a stranger who has not signed sees. */
+  summary: string;
+  /** Agreed contractual penalty in VND; 0 when not an nda job. */
+  nda_penalty_vnd: number;
+  nda_extra_terms: string;
+  /** "" or "nda-v1". */
+  nda_template: string;
   /** Absent for anyone but the owner and moderators. */
   flags?: string[];
   flagged_at?: string | null;
@@ -62,6 +73,26 @@ export interface JobView {
   job: Job;
   attachments: Attachment[];
   applicants_count: number;
+  /** "summary": an nda job the viewer has not signed; description, files and Figma link are left out. */
+  access: 'full' | 'summary';
+}
+
+/** The NDA text and its hash, which is what a freelancer signs (POST /jobs/:id/nda/accept). */
+export interface NdaTerms {
+  text: string;
+  nda_hash: string;
+  template: string;
+  accepted: boolean;
+}
+
+/** One line of the owner's access log of an nda job. */
+export interface AccessEntry {
+  id: string;
+  job_id: string;
+  account_id: string;
+  attachment_id: string | null;
+  action: 'view_details' | 'download';
+  at: string;
 }
 
 export interface Page<T> {
@@ -117,6 +148,11 @@ export interface WizardState {
   fixedBudget: string;
   durationDays: string;
   deadline: string;
+  visibility: JobVisibility;
+  summary: string;
+  /** VND, as typed (same format as the budget fields). */
+  ndaPenalty: string;
+  ndaExtraTerms: string;
 }
 
 export const CATEGORY: Record<JobCategory, { icon: LucideIcon; vn: string; en: string }> = {
@@ -204,6 +240,13 @@ export const MIN_LETTER = 50;
 export const MAX_LETTER = 1000;
 /** job-service ListOpen rejects a skills filter with more items than this. */
 export const MAX_SEARCH_SKILLS = 15;
+export const MAX_SUMMARY = 300;
+export const MAX_NDA_TERMS = 2000;
+/** Must be shown wherever an NDA is offered: [vi, en]. Wording is fixed by the plan; do not soften. */
+export const NDA_DISCLAIMER: [vn: string, en: string] = [
+  'NDA giúp răn đe và truy vết, không chặn tuyệt đối việc rò rỉ.',
+  'An NDA deters and traces leaks; it cannot fully prevent them.',
+];
 
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/; // not \n \r \t
 const runes = (s: string) => [...s.trim()].length;
@@ -231,7 +274,8 @@ function validDate(s: string): boolean {
   return d.toISOString().slice(0, 10) === s && +m[1] >= 1;
 }
 
-/** One message per field, keyed by WizardState field; {} means the step is valid. */
+/** One message per field, keyed by WizardState field (the NDA penalty and extra terms by their server names,
+ *  so one label and FIELD_STEP entry serve client and server errors); {} means the step is valid. */
 export function validateStep(step: 1 | 2 | 3, d: WizardState, now: Date, lang: Lang): Record<string, string> {
   const e: Record<string, string> = {};
   const say = (vn: string, en: string) => (lang === 'VN' ? vn : en);
@@ -266,6 +310,12 @@ export function validateStep(step: 1 | 2 | 3, d: WizardState, now: Date, lang: L
     text('title', d.title, 10, 120);
     if (!d.category) fail('category', 'Chọn danh mục', 'Choose a category');
     list('skills', d.skills, 1, 15, 50);
+    if (d.visibility === 'nda') {
+      if (!d.summary.trim()) fail('summary', 'Nhập tóm tắt công khai', 'Enter a public summary');
+      else text('summary', d.summary, 0, MAX_SUMMARY);
+      money('nda_penalty_vnd', d.ndaPenalty);
+      text('nda_extra_terms', d.ndaExtraTerms, 0, MAX_NDA_TERMS);
+    }
   }
 
   if (step === 2) {
@@ -311,6 +361,7 @@ export function toJobInput(d: WizardState): Record<string, unknown> {
   const max = fixed ? min : (parseVND(d.budgetMax) ?? 0);
   const days = Number(d.durationDays.trim());
   const figma = d.figmaUrl.trim();
+  const nda = d.visibility === 'nda'; // anything else carries no summary, penalty or terms (the server clears them too)
   return {
     title: d.title.trim(),
     category: d.category,
@@ -326,6 +377,10 @@ export function toJobInput(d: WizardState): Record<string, unknown> {
     budget_max_vnd: max,
     duration_days: Number.isInteger(days) ? days : 0,
     deadline: d.deadline,
+    visibility: d.visibility,
+    summary: nda ? d.summary.trim() : '',
+    nda_penalty_vnd: nda ? (parseVND(d.ndaPenalty) ?? 0) : 0,
+    nda_extra_terms: nda ? d.ndaExtraTerms.trim() : '',
   };
 }
 
@@ -380,6 +435,8 @@ export const jobKeys = {
   detail: (id: string) => ['jobs', 'detail', id] as const,
   proposals: (id: string) => ['jobs', 'proposals', id] as const,
   myProposals: ['jobs', 'my-proposals'] as const,
+  nda: (id: string) => ['jobs', 'nda', id] as const,
+  accessLog: (id: string) => ['jobs', 'access-log', id] as const,
 };
 
 const qs = (o: Record<string, string | undefined>) => {
@@ -424,6 +481,25 @@ export function useJobProposals(id?: string) {
   });
 }
 
+/** The NDA text and hash. Needs sign-in, so a guest gets a 401 straight away (no retry); `enabled` lets the caller wait for the modal to open. */
+export function useJobNda(id: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: jobKeys.nda(id ?? ''),
+    enabled: !!id && enabled,
+    retry: false,
+    queryFn: () => api<NdaTerms>(`/jobs/${id}/nda`),
+  });
+}
+
+/** First page of the owner's access log (newest first); no paging in P0. */
+export function useAccessLog(id: string | undefined) {
+  return useQuery({
+    queryKey: jobKeys.accessLog(id ?? ''),
+    enabled: !!id,
+    queryFn: () => api<Page<AccessEntry>>(`/jobs/${id}/access-log`),
+  });
+}
+
 export function useMyProposals() {
   return useQuery({
     queryKey: jobKeys.myProposals,
@@ -457,6 +533,13 @@ export function useJobMutations() {
       mutationFn: (v: { jobId: string; price_vnd: number; days: number; cover_letter: string }) =>
         api<Proposal>(`/jobs/${v.jobId}/proposals`, { body: { price_vnd: v.price_vnd, days: v.days, cover_letter: v.cover_letter } }),
       onSuccess,
+    }),
+    // Only the job's own detail and NDA state change; lists stay summaries (the server never unlocks them).
+    acceptNda: useMutation({
+      mutationFn: (v: { jobId: string; ndaHash: string }) =>
+        api<{ job_id: string; account_id: string; accepted_at: string }>(`/jobs/${v.jobId}/nda/accept`, { body: { nda_hash: v.ndaHash } }),
+      onSuccess: (_data, v) =>
+        Promise.all([qc.invalidateQueries({ queryKey: jobKeys.detail(v.jobId) }), qc.invalidateQueries({ queryKey: jobKeys.nda(v.jobId) })]),
     }),
     withdrawProposal: useMutation({
       mutationFn: (proposalId: string) => api<Proposal>(`/me/proposals/${proposalId}/withdraw`, { method: 'POST' }),

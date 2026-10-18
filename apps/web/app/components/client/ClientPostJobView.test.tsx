@@ -39,7 +39,7 @@ vi.mock('../../../lib/jobs', async (importOriginal) => {
 });
 
 const job = (over: Partial<Job> = {}): Job => ({
-  id: 'j1', client_id: 'c1', status: 'draft', title: '', category: '', project_type: '', level: '', skills: [],
+  id: 'j1', client_id: 'c1', visibility: 'public', summary: '', nda_penalty_vnd: 0, nda_extra_terms: '', nda_template: '', status: 'draft', title: '', category: '', project_type: '', level: '', skills: [],
   description: '', deliverables: [], target_audience: '', figma_url: '', budget_type: '', budget_min_vnd: 0,
   budget_max_vnd: 0, duration_days: 0, deadline: '', close_reason: '', published_at: null, closed_at: null,
   created_at: '', updated_at: '', ...over,
@@ -473,6 +473,7 @@ describe('ClientPostJobView', () => {
     m.jobView = {
       job: saved,
       applicants_count: 0,
+      access: 'full',
       attachments: [{ id: 'a7', job_id: 'j1', filename: 'old.pdf', size_bytes: 2048, mime_type: 'application/pdf', scan_status: 'pending', reject_reason: '', scanned_at: null, created_at: '' }],
     };
     render(<ClientPostJobView lang="VN" theme="light" initialJob={saved} onContinueToMatching={vi.fn()} />);
