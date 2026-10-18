@@ -1,6 +1,6 @@
 # Spec: Luồng A — Job bảo mật, hợp đồng, escrow theo milestone, bàn giao, chứng nhận quyền
 
-- **Ngày:** 15/10/2026 · **Nhánh nền:** `feature/job-posting` · **Trạng thái:** thiết kế đã duyệt từng phần, chờ owner duyệt bản viết
+- **Ngày:** 15/10/2026 · **Nhánh nền:** `feature/job-posting` · **Trạng thái:** P0 đã code (nhánh `feature/luong-a-p0`), chờ owner duyệt checkpoint P0; P1–P4 chưa làm
 - **Phân tích nền:** [Luồng A](../../research/Phan_tich_Luong_A_Job_Marketplace.md), [Luồng B](../../research/Phan_tich_Luong_B_Digital_Asset_Marketplace.md), [Kiểm chứng pháp lý tiền ví](../../rules%20and%20regulations/law_Kiểm%20chứng%20pháp%20lý%20thanh%20toán%20bằng%20tiền%20ví%20(ví%20điện%20tử%20và%20tiền%20mã%20hoá)%20tại%20Việt%20Nam.md)
 - **Liên quan:** ADR-004 (escrow, mở lại U2), ADR-006 (dispute), ADR-008 (job posting), ADR-007 (ví nhúng, chưa code). Quyết định chốt sẽ ghi vào **một ADR mới** khi bắt đầu code (ADR-010 đã dùng cho đăng nhập Privy, ADR-011 cho thanh toán).
 - **Đọc trước khi code:** `services/job-service/HANDOVER.md`, `services/escrow-service/HANDOVER.md`, `services/dispute-service/HANDOVER.md` + `RUNBOOK.md`, `.claude/skills/{go-service,smart-contract,nextjs}`.

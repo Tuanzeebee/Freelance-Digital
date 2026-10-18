@@ -712,7 +712,7 @@ Expected: `N/N passed` cả hai lần (34 assert cũ cộng 10e và 16a–16m).
 | U10 | F1 | Tải PDF, mở chi tiết thêm 2 lần, ứng tuyển | Tải đúng file; ứng tuyển thành công |
 | U11 | F2 | Mở cùng job | Vẫn chỉ thấy tóm tắt (chưa ký) |
 | U12 | A | Mở "Ai đã xem / tải" | Thấy F1: đúng 1 dòng "Xem chi tiết" và 1 dòng "Tải tệp …pdf", mới nhất trước, không có IP |
-| U13 | A | Sửa job: đổi tiêu đề, Lưu | Lưu được; ba trường NDA bị khoá, có chú thích "Không đổi được sau khi đăng" |
+| U13 | A | Sửa job: đổi tiêu đề, Lưu | Lưu được; ba trường visibility, mức phạt, phạm vi bổ sung bị khoá; tóm tắt vẫn sửa được; có chú thích "Không đổi được sau khi đăng" |
 | U14 | F1 | DevTools → Network, xem JSON của `GET /api/v1/jobs/:id` | Không có `client_id` |
 | U15 | A | Đăng một job "Ẩn danh" | Có câu "Khi ký hợp đồng, hai bên sẽ thấy tên và địa chỉ của nhau."; G đọc được đầy đủ như job công khai (Q9) |
 
