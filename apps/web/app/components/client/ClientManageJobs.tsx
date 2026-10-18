@@ -14,6 +14,7 @@ import {
 import { errorMessage } from '../../../lib/api';
 import { formatDate } from '../../../lib/format';
 import { CATEGORY, formatBudget, formatDeadline, useMyJobs, type JobView } from '../../../lib/jobs';
+import JobAccessLogPanel from './JobAccessLogPanel';
 import JobApplicantsPanel from './JobApplicantsPanel';
 
 type TabId = 'all' | 'draft' | 'recruiting' | 'in_progress' | 'completed' | 'closed';
@@ -42,6 +43,7 @@ export default function ClientManageJobs({
   const [searchQuery, setSearchQuery] = useState('');
   // The trigger element is kept so focus can return to it on close (Safari does not focus buttons on click).
   const [applicantsOf, setApplicantsOf] = useState<{ view: JobView; trigger: HTMLElement } | null>(null);
+  const [accessLogOf, setAccessLogOf] = useState<{ view: JobView; trigger: HTMLElement } | null>(null);
 
   const { data, isLoading, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useMyJobs();
   const jobsData = data?.pages.flatMap((p) => p.items) ?? [];
@@ -242,6 +244,15 @@ export default function ClientManageJobs({
                   >
                     {isVN ? `${v.applicants_count} ứng tuyển` : `${v.applicants_count} applicants`}
                   </button>
+                  {job.visibility === 'nda' && (
+                    <button
+                      type="button"
+                      onClick={(e) => setAccessLogOf({ view: v, trigger: e.currentTarget })}
+                      className="block text-[10px] text-[#0052FF] dark:text-blue-400 font-extrabold mt-0.5 hover:underline md:ml-auto"
+                    >
+                      {isVN ? 'Ai đã xem / tải' : 'Who viewed / downloaded'}
+                    </button>
+                  )}
                 </div>
 
                 {/* Badges and actions */}
@@ -311,6 +322,9 @@ export default function ClientManageJobs({
 
       {applicantsOf && (
         <JobApplicantsPanel lang={lang} jobId={applicantsOf.view.job.id} jobTitle={applicantsOf.view.job.title} returnFocusTo={applicantsOf.trigger} onClose={() => setApplicantsOf(null)} />
+      )}
+      {accessLogOf && (
+        <JobAccessLogPanel lang={lang} view={accessLogOf.view} returnFocusTo={accessLogOf.trigger} onClose={() => setAccessLogOf(null)} />
       )}
 
     </div>

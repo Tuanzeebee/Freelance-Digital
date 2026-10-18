@@ -8,6 +8,7 @@ import ClientManageJobs from './ClientManageJobs';
 const m = vi.hoisted(() => ({
   items: [] as unknown[],
   proposals: [] as unknown[],
+  accessLog: [] as unknown[],
   hasNextPage: false,
   fetchNextPage: vi.fn(),
   error: null as unknown,
@@ -27,6 +28,7 @@ vi.mock('../../../lib/jobs', async (importOriginal) => {
       isFetchingNextPage: false,
     }),
     useJobProposals: () => ({ data: m.proposals, isLoading: false, error: null, refetch: vi.fn() }),
+    useAccessLog: () => ({ data: { items: m.accessLog }, isLoading: false, error: null, refetch: vi.fn() }),
   };
 });
 
@@ -60,6 +62,7 @@ describe('ClientManageJobs', () => {
       view(job({ id: 'j2', status: 'draft', title: 'Bản nháp logo thương hiệu', published_at: null })),
     ];
     m.proposals = [proposal()];
+    m.accessLog = [];
     m.hasNextPage = false;
     m.error = null;
   });
@@ -114,6 +117,22 @@ describe('ClientManageJobs', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it('only nda jobs get a "Ai đã xem / tải" button, and it opens the access log dialog', () => {
+    m.items = [view(job({ id: 'j1', visibility: 'nda', title: 'Brief mật' }), 1), view(job({ id: 'j2', title: 'Job công khai' }), 0)];
+    m.accessLog = [{ id: 'e1', job_id: 'j1', account_id: 'a1b2c3d4-eeee', attachment_id: null, action: 'view_details', at: '2026-10-05T03:04:00Z' }];
+    renderView();
+    const buttons = screen.getAllByRole('button', { name: 'Ai đã xem / tải' });
+    expect(buttons).toHaveLength(1); // the public job has none
+    fireEvent.click(buttons[0]);
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: 'Ai đã xem / tải' })).toBeTruthy();
+    expect(within(dialog).getByText('a1b2c3d4')).toBeTruthy();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(buttons[0]);
   });
 
   it('panel shows an empty state when there are no proposals', () => {
