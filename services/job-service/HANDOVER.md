@@ -30,10 +30,10 @@
 12. **Soft delete, không hard delete.** `jobs.deleted_at`, `attachments.deleted_at`. Hạn mức 10 job/ngày **đếm cả job đã xoá mềm** (xoá không trả lại hạn mức). Mọi thao tác nhiều bước chạy trong một transaction: `lockJob` (`FOR UPDATE`) cho Update/Publish/Close/Delete/Submit/Remove; `LockPosting` (advisory lock theo account) cho tạo nháp để strike + quota + insert không xen nhau; `lockAttachment` cho `Complete`/`Remove`/rescan.
 13. **Tiền là VND `int64`.** Luồng job không có USDC/USDT/ETH và không có phí sàn (ADR-008 D2, D6).
 14. **Test tích hợp chỉ chạy trên Postgres dùng một lần** (mục 5). Không bao giờ trỏ `TEST_DATABASE_URL` vào DB của stack dev (`freelance-digital`) hay làm E2E trên stack dev: strike và job test sẽ nằm lại ở đó cả tháng.
-15. **`readAccess` là cổng đọc duy nhất** (`usecase/access.go`, ADR-012 P2). Chi tiết job và nội dung file đều phải đi qua nó (`Get`, `Content`, và `NDA`/`AcceptNDA` qua `readable`); trả `AccessNone` / `AccessSummary` / `AccessFull` / `AccessOwner`. Chủ job = owner; moderator đọc như người đã ký; người khác chỉ đọc job `open`; job `nda` chỉ cho `AccessSummary` cho tới khi có dòng `nda_acceptances` khớp **hash hiện tại** của job (chữ ký trên văn bản cũ không tính). Job `nda` đang `open` mà không có hash cũng chỉ ra `AccessSummary`. Lỗi DB ⇒ `AccessNone` kèm error và caller phải trả lỗi, không được bỏ qua. `anonymous` đọc như `public` ở P0 (Q9). `ListOpen` luôn trả `summaryView` cho job `nda` (Q6). `publicJob` che thêm `client_id` (mở rộng nguyên tắc 4: JSON không có key). Route mới đọc job hay file mà không qua `readAccess` là mở lại đúng lỗ hổng đã vá.
+15. **`readAccess` là cổng đọc duy nhất** (`usecase/access.go`, ADR-012 P2). Chi tiết job và nội dung file đều phải đi qua nó (`Get`, `Content`, và `NDA`/`AcceptNDA` qua `readable`); trả `AccessNone` / `AccessSummary` / `AccessFull` / `AccessOwner`. Chủ job = owner; moderator đọc như người đã ký; người khác chỉ đọc job `open`; job `nda` chỉ cho `AccessSummary` cho tới khi có dòng `nda_acceptances` khớp **hash hiện tại** của job (chữ ký trên văn bản cũ không tính). Job `nda` đang `open` mà không có hash cũng chỉ ra `AccessSummary`. Lỗi DB ⇒ `AccessNone` kèm error và caller phải trả lỗi, không được bỏ qua. `anonymous` đọc như `public` ở P0 (Q9). `ListOpen` luôn trả `summaryView` cho job `nda` (Q6). Hàng chờ kiểm duyệt (`ListFlagged`) không qua `readAccess` vì chỉ moderator vào được và nhận đủ nội dung, nhưng ghi log theo nguyên tắc 18. `publicJob` che thêm `client_id` (mở rộng nguyên tắc 4: JSON không có key). Route mới đọc job hay file mà không qua `readAccess` là mở lại đúng lỗ hổng đã vá.
 16. **Văn bản `nda-v1` đóng băng khi đã có job publish theo nó.** `templates/nda-v1.txt`, `canonicalText` và `formatVND` cùng quyết định hash. Sửa một ký tự thì `NDA()` render hash mới ≠ `jobs.nda_hash` đã lưu, nên mọi `AcceptNDA` sau đó trả 409 `NDA_CHANGED`, còn người đã ký vẫn nằm trên hash cũ. Đổi câu chữ = thêm `nda-v2` (file mới, hằng số mới, `jobs.nda_template` ghi mã), không sửa `nda-v1`. Văn bản chỉ chứa job ID, mức phạt và phạm vi bổ sung (Q3): đừng đưa tiêu đề, mô tả hay `summary` vào. Sau publish, `visibility`, `nda_penalty_vnd` và `nda_extra_terms` khoá (Q1, so giá trị hiệu lực, R1); `summary` vẫn sửa được (R5).
 17. **`job.nda_acceptances` và `job.access_log` chỉ-ghi-thêm.** Trigger `job.forbid_mutation` từ chối UPDATE/DELETE (SQLSTATE `55000`). Đừng viết code hay migration sửa hoặc dọn hàng; `0003_confidential.down.sql` xoá cả hai bảng. Ký lần hai trả hàng đầu (idempotent), nên `accepted_at`, IP và user agent là của lần ký đầu.
-18. **Ghi log truy cập là fail-closed.** Mỗi lần trả chi tiết hay file của job `nda` cho người không phải chủ job (kể cả moderator) phải ghi `access_log` trước (`logRead`); ghi lỗi ⇒ trả lỗi, không trả dữ liệu (Q5). `view_details` tối đa 1 dòng mỗi tài khoản mỗi job mỗi giờ; mỗi lần tải file ghi một dòng. Job `public`/`anonymous` không ghi.
+18. **Ghi log truy cập là fail-closed.** Mỗi lần trả chi tiết hay file của job `nda` cho người không phải chủ job (kể cả moderator) phải ghi `access_log` trước (`logRead`); ghi lỗi ⇒ trả lỗi, không trả dữ liệu (Q5). `view_details` tối đa 1 dòng mỗi tài khoản mỗi job mỗi giờ; mỗi lần tải file ghi một dòng. Hàng chờ kiểm duyệt `GET /moderation/jobs` (`ListFlagged`) cũng tính: nó trả đủ nội dung cho moderator, nên mỗi job `nda` trên trang được ghi một `view_details` (cùng dedupe, IP của moderator; chủ job là moderator thì không ghi) và ghi lỗi ⇒ không trả trang (ruling R8). Job `public`/`anonymous` không ghi.
 19. **Không có IP hay user agent trong response hay log.** `NDAAcceptance.{NDAHash,IP,UserAgent}` và `AccessEntry.{ContentHash,IP}` đều `json:"-"` (Q8). IP lấy từ `X-Forwarded-For` do gateway đóng dấu, qua `cleanIP` (không phải địa chỉ ⇒ rỗng, không bao giờ 500); user agent qua `cleanUserAgent` (≤ 512 ký tự, bỏ ký tự điều khiển). Không log nội dung NDA, IP hay user agent. Đừng thêm hai trường này vào DTO nào.
 
 ## 2. Việc từng phần
@@ -64,6 +64,7 @@
 | Luồng A P0, Task 6–9 | Web: kiểu + hook (`lib/jobs.ts`), bước 1 của wizard + xem trước NDA, `useDialogFocus`, cổng NDA ở chi tiết job, panel "Ai đã xem / tải" | vitest; `69e6eb4`, `33afa72`, `ce3181d`, `9579cb2`, `f2fd9c2` |
 | Luồng A P0, Task 10 | E2E `e2e_job.py` thêm 16a–16n | 49/49; `feeea2d` |
 | Luồng A P0, Task 11 | HANDOVER, ADR-012, bảng UAT (mục 9) | mục 5a |
+| Luồng A P0, Task 11 fix 1 | R8: `ListFlagged` ghi `view_details` cho moderator, fail-closed | `TestJob_ListFlagged_NDAJob_LoggedForModerator`, `TestJob_ListFlagged_NDALogFails_ErrorAndNoPage`; `097f3a7` |
 
 ### Spec tests / Review Focus đã có test chặn
 
@@ -85,6 +86,7 @@
 | 4 | `nda_hash` sai định dạng (rỗng, không phải hex, 31 byte) ra 400 `fields.nda_hash`, không phải 409 hay 500 | `TestJob_AcceptNDA_MalformedHash_ValidationError`; E2E 16e |
 | 5 | Khách chưa đăng nhập bấm "Ký NDA": gateway 401, web hiện lời nhắc đăng nhập | `NdaGate.test.tsx` "asks a guest to sign in…"; `TestRoutes_NDAAndAccessLog_RequireIdentity`; E2E 16c |
 | 6 | Ma trận đọc (visibility × người xem × trạng thái) | `TestReadAccess_VisibilityViewerMatrix_ExpectedLevel`, `TestReadAccess_DraftOrClosed_NoneForStrangers`, `TestReadAccess_OpenNDAJobCancelledContext_ErrorAndNone` |
+| 7 | Mọi lần trả chi tiết job `nda` cho người không phải chủ job đều ghi log, kể cả hàng chờ kiểm duyệt; ghi lỗi thì không trả dữ liệu | `TestJob_Get_LogRules_OwnerAndPublicNotLogged`, `TestJob_Get_NDALogFails_ErrorAndNoData`, `TestJob_ListFlagged_NDAJob_LoggedForModerator`, `TestJob_ListFlagged_NDALogFails_ErrorAndNoPage` |
 
 ### E2E (`e2e_job.py`, qua gateway, tài khoản thật)
 
@@ -136,7 +138,7 @@
 | Luồng A P0: cổng đọc `readAccess`, `Access*`, `summaryView`, `JobView.Access` | `internal/usecase/access.go` |
 | Luồng A P0: mẫu NDA, `RenderNDA`, `canonicalText`, `formatVND`, `ndaTemplateV1` | `internal/usecase/nda.go`, `internal/usecase/templates/nda-v1.txt` |
 | Luồng A P0: `NDA`, `AcceptNDA`, `AccessLog`, `readable`, `logRead` (log fail-closed), `cleanIP`, `cleanUserAgent` | `internal/usecase/nda_usecase.go` |
-| Luồng A P0: luật trường NDA (`visibility`, `summary`, mức phạt, `nda_extra_terms`), hash lúc publish, khoá sau publish (`ndaLocked`), `ListOpen` tóm tắt | `internal/usecase/validate.go`, `internal/usecase/job_usecase.go` |
+| Luồng A P0: luật trường NDA (`visibility`, `summary`, mức phạt, `nda_extra_terms`), hash lúc publish, khoá sau publish (`ndaLocked`), `ListOpen` tóm tắt, `ListFlagged` ghi log cho moderator | `internal/usecase/validate.go`, `internal/usecase/job_usecase.go` |
 | Luồng A P0: nộp proposal vào job `nda` (`tx.HasNDAAcceptance`), tải file qua `readAccess` + `logRead` | `internal/usecase/proposal_usecase.go`, `internal/usecase/attachment_usecase.go` |
 | Luồng A P0: SQL chữ ký và log (`HasNDAAcceptance`, `InsertNDAAcceptance`, `LogAccess` dedupe, `AccessLog` keyset) | `internal/repository/nda.go` |
 | Luồng A P0: route `/nda`, `/nda/accept` (limiter `nda` 10/phút), `/access-log`; `viewerOf` (IP), `publicJob` (che `client_id`), `fail()` ↔ `NDA_REQUIRED`/`NDA_CHANGED` | `internal/handler/handler.go` |
@@ -157,7 +159,7 @@
 - Freelancer (`FREELANCER`/`BOTH`): `POST /jobs/:id/proposals {price_vnd,days,cover_letter}` (201), `GET /me/proposals` (mới nhất trước, kèm `job_title`/`job_status`, mọi trạng thái), `POST /me/proposals/:pid/withdraw` (200, gọi lại vẫn 200).
 - Chủ job: `GET /jobs/:id/proposals` (chỉ proposal `submitted`, mới nhất trước, tối đa 200, chưa phân trang). Người khác (kể cả moderator) và job không tồn tại đều trả `NOT_FOUND`.
 - Luật proposal: giá 100.000–2.000.000.000 VND, 1–365 ngày, cover letter 50–1000 ký tự (đếm rune sau TrimSpace, cấm control char trừ `\n`, `\r`, `\t`, UTF-8 hợp lệ). Job phải `open` (không thì `INVALID_STATE`); chủ job ứng tuyển ⇒ `OWN_JOB` 403 (kiểm trước trạng thái); đã có proposal `submitted` ⇒ `ALREADY_APPLIED` 409, bắt từ vi phạm unique index `uq_proposals_active` (không pre-check nên 2 request song song chỉ 1 thắng); rút rồi nộp lại được (tạo hàng mới). Đóng job không đổi proposal, vẫn rút được. `flags = LinkFlags(cover_letter)` nhưng **không trả về** trong response trừ moderator (`toProposal`). `applicants_count` = số proposal `submitted`, điền ở `Get`/`ListMine`/`ListOpen` bằng một query gộp mỗi trang.
-- Moderator (`MODERATOR`/`ADMIN`/`SUPER_ADMIN`): `GET /moderation/jobs`, `POST /moderation/jobs/:id/close {reason}`.
+- Moderator (`MODERATOR`/`ADMIN`/`SUPER_ADMIN`): `GET /moderation/jobs` (với job `nda` trên trang, mỗi lần đọc ghi `view_details` vào access log, nguyên tắc 18), `POST /moderation/jobs/:id/close {reason}`.
 - Lỗi: `VALIDATION_ERROR` 400 (`details.fields`), `FORBIDDEN`/`POSTING_BLOCKED`/`OWN_JOB` 403, `NOT_FOUND` 404, `INVALID_STATE`/`ATTACHMENTS_PENDING` (`details.pending_ids`)/`ATTACHMENT_LIMIT`/`ALREADY_APPLIED` 409, `RATE_LIMITED` 429, `SCAN_UNAVAILABLE` 503.
 - **Luồng A P0 (ADR-012), route mới** (đều `requireIdentity`; khách nhận 401 ở gateway):
   - `GET /jobs/:id/nda` (đọc 120/phút): `{text, nda_hash, template, accepted}` cho ai đọc được job; chủ job nhận bản xem trước của nháp; job không phải `nda` ⇒ 400 `fields.visibility`.
@@ -223,11 +225,11 @@ Ngoài phạm vi branch (có sẵn): `pytest app` toàn cây lỗi vì thiếu a
 
 **Đường tiếng Anh đạt mục tiêu rất xa. Đường tiếng Việt KHÔNG đạt (~1.1-1.3s)**: gần như toàn bộ thời gian là dịch `opus-mt-vi-en` bằng CPU trong container (mem_limit 3g), BM25 chỉ vài ms. Request VI đầu tiên trên container mới còn tải model từ Hugging Face (~51s) nên production phải nướng/cache model vào image hoặc volume và khởi động nóng (mục 8). Đo trong WSL 6GB, CPU laptop; máy khác sẽ khác. SBERT fallback không được đo (không bị kích hoạt).
 
-**Luồng A P0 (18/10/2026, đo lại ở Task 11 trên HEAD `feeea2d`, nhánh `feature/luong-a-p0`; số liệu đo tại chỗ, không chép từ báo cáo):**
+**Luồng A P0 (18/10/2026, đo lại ở Task 11, nhánh `feature/luong-a-p0`; số liệu đo tại chỗ, không chép từ báo cáo). Go job-service đo lại trên HEAD `097f3a7` sau ruling R8 (thêm 2 test); web, gateway và E2E đo trên `feeea2d`, vì R8 chỉ đổi job-service:**
 
 | Bộ | Lệnh | Kết quả |
 |---|---|---|
-| Go job-service | `go vet ./... && go test ./... -cover -count=1` trong `golang:1.26-alpine`, Postgres dùng một lần `job-test-pg` (network `job-test`, migration version 3) | vet sạch; mọi package `ok`. Độ phủ: `internal/usecase` 92.8%, `config` 82.5%, `crypto` 87.0%, `handler` 62.6%, `repository` 26.2% (đo riêng trong package của nó; test usecase chạy tiếp xuống repository nhưng không tính vào số này). `go test ./... -v`: **264** dòng `--- PASS` (kể cả subtest), 0 FAIL, 0 SKIP nên test tích hợp chạy thật |
+| Go job-service | `go vet ./... && go test ./... -cover -count=1` trong `golang:1.26-alpine`, Postgres dùng một lần `job-test-pg` (network `job-test`, migration version 3) | vet sạch; mọi package `ok`. Độ phủ: `internal/usecase` 92.9%, `config` 82.5%, `crypto` 87.0%, `handler` 62.6%, `repository` 26.2% (đo riêng trong package của nó; test usecase chạy tiếp xuống repository nhưng không tính vào số này). `go test ./... -v`: **266** dòng `--- PASS` (kể cả subtest), 0 FAIL, 0 SKIP nên test tích hợp chạy thật |
 | Go api-gateway | `go vet ./... && go test ./... -count=1` | vet sạch; `internal/proxy` ok; **7** PASS, 0 FAIL, 0 SKIP |
 | Web | `npx vitest run`, `npm run typecheck`, `npm run lint` | **301** test / 39 file PASS; `tsc --noEmit` sạch; lint 0 lỗi, 9 cảnh báo (có sẵn ở `wallet/*`: `_theme`, `_isCompact`) |
 | E2E | `python e2e_job.py` trên stack `p3e2e` (job-service build lại ở Task 10) | **49/49** |
@@ -270,7 +272,7 @@ Không chạy lại `e2e_p3.py`, `e2e_dispute.py`, `e2e_escrow.py` và pytest ma
 - **Chạy matching trên stack mới thì chỉ mục rỗng** cho tới khi backfill (mục 4a).
 - **Chạy `e2e_job.py` trên Windows cần `PYTHONIOENCODING=utf-8`.** Assert 16g in văn bản NDA tiếng Việt khi fail; stdout không phải UTF-8 ném `UnicodeEncodeError` và bỏ qua bước dọn.
 - **Sửa job `nda` đang `open` phải gửi lại nguyên các trường NDA đã lưu.** Web luôn PUT cả body nên giữ nguyên là 200; đổi `visibility`, `nda_penalty_vnd` hay `nda_extra_terms` là 400 `fields.<tên>`. So sánh trên giá trị hiệu lực sau chuẩn hoá (R1), nên job `public` mang một `nda_penalty_vnd` lạc không bị 400.
-- **Moderator đọc job `nda` cũng bị ghi log, chủ job thì không** (Q5). Test "chủ job không bị ghi" phải đọc thật rồi kiểm lỗi trả về; nuốt lỗi `Content` làm test đúng rỗng (`nda_integration_test.go:419-421` còn nuốt, xem mục 8).
+- **Moderator đọc job `nda` cũng bị ghi log, chủ job thì không** (Q5), kể cả khi đọc qua hàng chờ kiểm duyệt. Test "chủ job không bị ghi" phải đọc thật rồi kiểm lỗi trả về; nuốt lỗi `Content` làm test đúng rỗng (`nda_integration_test.go:419-421` còn nuốt, xem mục 8).
 
 ## 7. Trần đã biết (`ponytail:`)
 

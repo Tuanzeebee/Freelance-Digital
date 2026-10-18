@@ -29,7 +29,7 @@ P0 đứng riêng được: không cần hợp đồng, escrow milestone hay Rab
 | # | Quyết định | Lý do |
 |---|---|---|
 | P1 | Job có `visibility` ∈ `public`, `anonymous`, `nda` (migration `0003_confidential`). Job `nda` có `summary` công khai (≤ 300 ký tự), mức phạt, phạm vi bổ sung. | Cho client chọn mức bảo mật theo từng job. |
-| P2 | **Một cổng đọc duy nhất `readAccess`** (`usecase/access.go`) trả `none` / `summary` / `full` / `owner`. `Get`, `ListOpen` và tải file đều đi qua nó. | Hai cổng sẽ lệch nhau; lỗ hổng cũ chính là cổng đọc rải rác. |
+| P2 | **Một cổng đọc duy nhất `readAccess`** (`usecase/access.go`) trả `none` / `summary` / `full` / `owner`. `Get` và tải file đi qua nó; `ListOpen` luôn trả tóm tắt cho job `nda` mà không cần nó (Q6). Hàng chờ kiểm duyệt chỉ moderator vào được, trả đủ nội dung và không qua `readAccess`, nhưng ghi log như `Get` (Q5, R8). | Hai cổng sẽ lệch nhau; lỗ hổng cũ chính là cổng đọc rải rác. |
 | P3 | NDA là click-wrap mẫu `nda-v1` nhúng trong binary (`text/template`). Văn bản được chuẩn hoá (LF, bỏ khoảng trắng cuối dòng); `nda_hash` = SHA-256 của văn bản, tính lúc publish. Chữ ký gắn với hash, nên đổi văn bản là mất chữ ký. | Hash là thứ người ký thật sự đồng ý; văn bản cố định thì bằng chứng kiểm lại được. |
 | P4 | `nda_acceptances` và `access_log` **chỉ-ghi-thêm**, khoá bằng trigger `job.forbid_mutation` (UPDATE/DELETE bị từ chối ở mức DB). | Log mà sửa được thì không còn là bằng chứng. |
 | P5 | `client_id` bị che với mọi người không phải chủ job hay moderator, ở cả ba mức. Proposal vào job `nda` chưa ký trả 403 `NDA_REQUIRED`. | Vá lỗ hổng §1.6; không ứng tuyển được vào thứ chưa đọc hợp lệ. |
@@ -44,13 +44,13 @@ P0 đứng riêng được: không cần hợp đồng, escrow milestone hay Rab
 | Q2 | `nda_penalty_vnd` **bắt buộc** khi `nda` lúc publish (100.000–2.000.000.000 VND). | Điều 418 cần mức phạt đã thoả thuận; mẫu NDA in con số này. |
 | Q3 | Văn bản NDA **không** chứa tiêu đề, mô tả hay `summary`; chỉ có job ID, mức phạt, phạm vi bổ sung và mã mẫu. | Tiêu đề và mô tả còn sửa được sau publish; nếu nằm trong văn bản thì mỗi lần sửa đổi hash và mất mọi chữ ký. |
 | Q4 | Chỉ `FREELANCER`/`BOTH` ký NDA được; chủ job nhận 403 `OWN_JOB`, vai trò khác nhận 403 `FORBIDDEN`. | Spec ghi "không phải chủ job"; thu hẹp lại để client khác không đọc được brief của đối thủ. |
-| Q5 | `access_log` chỉ ghi cho job `nda`, ghi mọi người không phải chủ job (kể cả moderator). Ghi log lỗi thì **không** trả chi tiết hay file (fail-closed, 500). `view_details` ghi tối đa 1 dòng mỗi người mỗi job mỗi giờ; mỗi lần tải file đều ghi. | Log là bằng chứng "biện pháp cần thiết" (Điều 84). Job công khai thì log chỉ thêm tải ghi DB. |
+| Q5 | `access_log` chỉ ghi cho job `nda`, ghi mọi người không phải chủ job (kể cả moderator). Ghi log lỗi thì **không** trả chi tiết hay file (fail-closed, 500). `view_details` ghi tối đa 1 dòng mỗi người mỗi job mỗi giờ; mỗi lần tải file đều ghi. Hàng chờ kiểm duyệt (`GET /moderation/jobs`) cũng tính là đọc chi tiết: mỗi job `nda` trên trang được ghi một `view_details` cho moderator, và ghi lỗi thì không trả trang. | Log là bằng chứng "biện pháp cần thiết" (Điều 84). Job công khai thì log chỉ thêm tải ghi DB. |
 | Q6 | `GET /jobs` luôn trả job `nda` ở dạng tóm tắt, kể cả với người đã ký. Chi tiết chỉ qua `GET /jobs/:id`. | Tránh mỗi trang danh sách phải chạy N truy vấn chữ ký. |
 | Q7 | Tải file của job `nda` khi chưa ký trả 403 `NDA_REQUIRED` (không phải 404). | Phần tóm tắt đã công khai nên không cần giấu job tồn tại; web hiện được lời nhắc ký. |
 | Q8 | `GET /jobs/:id/access-log` không trả IP hay user agent. | IP chỉ lưu để xử lý tranh chấp, không đưa cho client. |
 | Q9 | Ở P0, `anonymous` hành xử như `public`. | `client_id` đã che với mọi người không phải chủ job hay moderator; khác biệt chỉ xuất hiện ở P1, khi hợp đồng lộ tên và địa chỉ. |
 
-### 2.3. Phán quyết của controller trong lúc làm (R1–R7)
+### 2.3. Phán quyết của controller trong lúc làm (R1–R8)
 
 | # | Quyết định | Lý do |
 |---|---|---|
@@ -61,6 +61,7 @@ P0 đứng riêng được: không cần hợp đồng, escrow milestone hay Rab
 | R5 | Job `nda` đang `open`: wizard khoá `visibility`, mức phạt và phạm vi bổ sung, nhưng **tóm tắt công khai vẫn sửa được**. | Server chỉ khoá ba trường đó (Q1) và `summary` không nằm trong văn bản NDA (Q3), nên sửa nó không ảnh hưởng chữ ký. Bước U13 trong Phụ lục A đã sửa theo. |
 | R6 | Task 10 bỏ qua hồi quy `e2e_dispute.py` và `e2e_escrow.py`. | Diff của nhánh không đụng escrow, dispute, user, asset, `packages/` hay compose; chỉ `proxy_test.go` của gateway. |
 | R7 | Giữ thêm assert E2E 16n (moderator đọc đủ, bị ghi log, đọc được log). Tổng 49 assert. | Khớp Q5 và usecase; plan liệt kê thiếu một dòng. |
+| R8 | `ListFlagged` (hàng chờ kiểm duyệt) ghi `view_details` cho mỗi job `nda` trên trang, cùng dedupe 1 giờ và IP của moderator; chủ job là moderator thì không ghi; ghi lỗi ⇒ trả lỗi, không trả trang. Trang vẫn đủ nội dung. | Review Task 11 thấy đây là đường trả chi tiết job `nda` cho người không phải chủ job mà không ghi log, trái Q5. Moderator cần nội dung để kiểm duyệt nên không che; sửa code thay vì thu hẹp tài liệu. |
 
 ## 3. Trạng thái
 
