@@ -360,9 +360,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientPostJobView.tsx": {
-    "mtime": 1792332392.333886,
-    "seen": 1792333206.870575,
-    "ast_hash": "42327a08aa1b9ae077fe3d99593d6948",
+    "mtime": 1792346559.5459554,
+    "seen": 1792347030.186379,
+    "ast_hash": "9e0a7e2365fd91ca4ee6e60d65214569",
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerApplyJobView.tsx": {
@@ -1008,15 +1008,15 @@
     "semantic_hash": ""
   },
   "services/ai-service/app/pricing/router.py": {
-    "mtime": 1792059293.157673,
-    "seen": 1792060253.4837599,
-    "ast_hash": "9d850b65427ad8f6ffcd2398f20d7d41",
+    "mtime": 1792345934.8882458,
+    "seen": 1792347030.2319586,
+    "ast_hash": "1cca5cdfb8f9d45b0e3fdebf34e62a8f",
     "semantic_hash": ""
   },
   "services/ai-service/app/pricing/schemas.py": {
-    "mtime": 1792059293.157673,
-    "seen": 1792060253.4837599,
-    "ast_hash": "997ab8627ac72eb8730a6195ca90c34b",
+    "mtime": 1792346174.5551155,
+    "seen": 1792347030.2319586,
+    "ast_hash": "e776ecc7c13257ecd185969767031cd3",
     "semantic_hash": ""
   },
   "services/ai-service/app/pricing/service.py": {
@@ -2316,9 +2316,9 @@
     "semantic_hash": ""
   },
   ".agents/skills/ai-service/SKILL.md": {
-    "mtime": 1792078905.3326492,
-    "seen": 1792078967.5514922,
-    "ast_hash": "0b77a0b367b5b89da7541cb5239c9404",
+    "mtime": 1792346980.7100651,
+    "seen": 1792347030.3182354,
+    "ast_hash": "466cea8521128fa03afa1220f2f4c98e",
     "semantic_hash": ""
   },
   ".agents/skills/brandkit/SKILL.md": {
@@ -2454,9 +2454,9 @@
     "semantic_hash": ""
   },
   ".claude/skills/ai-service/SKILL.md": {
-    "mtime": 1792078895.7213175,
-    "seen": 1792078967.5588245,
-    "ast_hash": "0b77a0b367b5b89da7541cb5239c9404",
+    "mtime": 1792346980.7090542,
+    "seen": 1792347030.324013,
+    "ast_hash": "466cea8521128fa03afa1220f2f4c98e",
     "semantic_hash": ""
   },
   ".claude/skills/flutter/SKILL.md": {
@@ -3042,9 +3042,9 @@
     "semantic_hash": ""
   },
   "services/ai-service/README.md": {
-    "mtime": 1792078893.5161493,
-    "seen": 1792078967.597001,
-    "ast_hash": "57849afd4828a07e0491e342f8681fcd",
+    "mtime": 1792346980.6999216,
+    "seen": 1792347030.3550787,
+    "ast_hash": "71ba566ef00c0bcddcbd0c91f775ed12",
     "semantic_hash": ""
   },
   "services/ai-service/app/matching/AI_MATCHING_MODULE.md": {
@@ -3090,9 +3090,9 @@
     "semantic_hash": ""
   },
   "services/ai-service/app/pricing/README.md": {
-    "mtime": 1792060028.4545667,
-    "seen": 1792060253.4837599,
-    "ast_hash": "c8f95ddae239a54644228cd84e9a4e24",
+    "mtime": 1792346980.6908932,
+    "seen": 1792347030.356086,
+    "ast_hash": "557f511d55234aaa2282e51e1d2802f1",
     "semantic_hash": ""
   },
   "services/ai-service/app/pricing/static/test_pricing.html": {
@@ -5220,9 +5220,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientPostJobView.test.tsx": {
-    "mtime": 1792332379.764909,
-    "seen": 1792333206.870575,
-    "ast_hash": "61209603cfbd5800943d35a45fd3bb13",
+    "mtime": 1792346673.9151394,
+    "seen": 1792347030.186379,
+    "ast_hash": "5eaed826f6e7efaa46a0a919899ac29f",
     "semantic_hash": ""
   },
   "apps/web/app/components/client/JobApplicantsPanel.tsx": {
@@ -5256,15 +5256,15 @@
     "semantic_hash": ""
   },
   "apps/web/lib/jobs.test.ts": {
-    "mtime": 1792332490.3455563,
-    "seen": 1792333206.9108908,
-    "ast_hash": "6413679f7b6b66c986b5acd3a7efa436",
+    "mtime": 1792346626.9959216,
+    "seen": 1792347030.2101667,
+    "ast_hash": "155aeb293165e1f5130c69074dee52d8",
     "semantic_hash": ""
   },
   "apps/web/lib/jobs.ts": {
-    "mtime": 1792332482.6474917,
-    "seen": 1792333206.9108908,
-    "ast_hash": "6f068cd7c5273c9190f037f0604689b0",
+    "mtime": 1792346421.6990516,
+    "seen": 1792347030.2101667,
+    "ast_hash": "bd6c372a29bcfba17cc2490d33d8edf1",
     "semantic_hash": ""
   },
   "apps/web/lib/profile.ts": {
@@ -5574,9 +5574,9 @@
     "semantic_hash": ""
   },
   "services/job-service/HANDOVER.md": {
-    "mtime": 1792332991.525658,
-    "seen": 1792333207.0848274,
-    "ast_hash": "c517750f0b10f9efd6a090332c0d1e7a",
+    "mtime": 1792346980.7221222,
+    "seen": 1792347030.3590856,
+    "ast_hash": "c4971a1a62bfcb559ce999f4068d6ce2",
     "semantic_hash": ""
   },
   ".claude/settings.local.json": {
@@ -5604,9 +5604,9 @@
     "semantic_hash": ""
   },
   "apps/web/lib/jobDraft.test.ts": {
-    "mtime": 1792319336.5597477,
-    "seen": 1792320598.1034853,
-    "ast_hash": "6ebcf77a0e55a019601c861069a1a6bc",
+    "mtime": 1792346616.4250896,
+    "seen": 1792347030.2101667,
+    "ast_hash": "8bb643aff3d6b942b7eb0288ba2f3e1b",
     "semantic_hash": ""
   },
   "apps/web/lib/jobDraft.ts": {
@@ -5634,15 +5634,9 @@
     "semantic_hash": ""
   },
   "services/ai-service/app/pricing/job_budget.py": {
-    "mtime": 1792059016.7050183,
-    "seen": 1792060253.4837599,
-    "ast_hash": "7ea15e6f16a97796ab329d1358b942cf",
-    "semantic_hash": ""
-  },
-  "services/ai-service/app/pricing/job_budget_quantiles.json": {
-    "mtime": 1792059060.346435,
-    "seen": 1792060253.4837599,
-    "ast_hash": "d41db209f07fff4ebc3b25b7acc736f8",
+    "mtime": 1792346174.5551155,
+    "seen": 1792347030.2309477,
+    "ast_hash": "04c2b8db024acfdd0d5a82a1be7d8e95",
     "semantic_hash": ""
   },
   "services/ai-service/app/pricing/src/job_budget/__init__.py": {
@@ -5652,21 +5646,21 @@
     "semantic_hash": ""
   },
   "services/ai-service/app/pricing/src/job_budget/build.py": {
-    "mtime": 1792059208.574372,
-    "seen": 1792060253.4837599,
-    "ast_hash": "35b0584855eff4f717cba51f5851463b",
+    "mtime": 1792346231.8898888,
+    "seen": 1792347030.2349584,
+    "ast_hash": "bdbb151dac91eabbdcbf6afb89d00aa3",
     "semantic_hash": ""
   },
   "services/ai-service/app/pricing/tests/test_job_budget.py": {
-    "mtime": 1792059243.9982257,
-    "seen": 1792060253.4837599,
-    "ast_hash": "81869d3904a03610b4e7edf9ee3829a3",
+    "mtime": 1792346324.757868,
+    "seen": 1792347030.236956,
+    "ast_hash": "cd7353b1ebc9bac983dd4f4fe31546ab",
     "semantic_hash": ""
   },
   "docs/decisions/009-job-budget-pricing.md": {
-    "mtime": 1792060011.207017,
-    "seen": 1792060253.4837599,
-    "ast_hash": "b54dca518710030a60eef0183f512367",
+    "mtime": 1792346980.689893,
+    "seen": 1792347030.3382413,
+    "ast_hash": "19310d6294dc7bc97318153cd7a12b09",
     "semantic_hash": ""
   },
   "docs/research/Phan_tich_Luong_A_Job_Marketplace.md": {
@@ -5700,9 +5694,9 @@
     "semantic_hash": ""
   },
   "services/ai-service/scripts/smoke_test.py": {
-    "mtime": 1792080362.0155044,
-    "seen": 1792081088.4490526,
-    "ast_hash": "8f4a7f685943c0e7d92c84eb6e291ba4",
+    "mtime": 1792346351.0383523,
+    "seen": 1792347030.246837,
+    "ast_hash": "e8e1989a7b0cf679f0c924dc6d9d7876",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/config/config_test.go": {
@@ -6111,6 +6105,42 @@
     "mtime": 1792332683.8414469,
     "seen": 1792333206.9060621,
     "ast_hash": "65a571117ca4470c39614163bccae711",
+    "semantic_hash": ""
+  },
+  "services/ai-service/app/pricing/job_estimate_tables.json": {
+    "mtime": 1792346305.619123,
+    "seen": 1792347030.2309477,
+    "ast_hash": "bf51e03fdec6ddc21d72f255d206e49f",
+    "semantic_hash": ""
+  },
+  "services/ai-service/app/pricing/vn_day_rates.json": {
+    "mtime": 1792345845.2308526,
+    "seen": 1792347030.2379591,
+    "ast_hash": "0be0abadfb53de469dd128e45e90cf29",
+    "semantic_hash": ""
+  },
+  "docs/backlog/2026-10-18-luong-a-p0-followups.md": {
+    "mtime": 1792346980.7341843,
+    "seen": 1792347030.3361425,
+    "ast_hash": "67ad4ce6bdbf4e275ce46f32600b1f0e",
+    "semantic_hash": ""
+  },
+  "docs/decisions/013-job-budget-vn-rates-effort.md": {
+    "mtime": 1792346955.81883,
+    "seen": 1792347030.3382413,
+    "ast_hash": "3ea4a1c9f0e6754a6a17272f8408246b",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/plans/2026-10-19-s1-ngan-sach-thoi-gian.md": {
+    "mtime": 1792346990.0678127,
+    "seen": 1792347030.3472762,
+    "ast_hash": "e82f3366fa96d7bf0cc535a484091e8b",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/specs/2026-10-19-s1-ngan-sach-thoi-gian-design.md": {
+    "mtime": 1792346980.7286427,
+    "seen": 1792347030.3472762,
+    "ast_hash": "509bee99afe1daa3cfa156effb4e437b",
     "semantic_hash": ""
   }
 }
