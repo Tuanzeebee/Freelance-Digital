@@ -54,19 +54,32 @@ func (s *Store) InsertNDAAcceptance(ctx context.Context, a *entity.NDAAcceptance
 	return &out, nil
 }
 
+const logAccessSQL = `INSERT INTO job.access_log (id, job_id, account_id, attachment_id, action, content_hash, at, ip)
+	SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::text, $6::bytea, $7::timestamptz, nullif($8::text,'')::inet
+	WHERE $9::interval <= interval '0' OR NOT EXISTS (
+		SELECT 1 FROM job.access_log
+		WHERE job_id = $2 AND account_id = $3 AND action = $5 AND at > $7 - $9::interval)`
+
 // LogAccess appends an access entry. With dedupe > 0 it skips the insert when the
 // same account already has an entry for the same job and action newer than
 // e.At - dedupe (measured against e.At, never the DB clock).
 // ponytail: check and insert are one statement but not serialised, so two
 // simultaneous first views can both land; a duplicate row is harmless noise.
 func (s *Store) LogAccess(ctx context.Context, e *entity.AccessEntry, dedupe time.Duration) error {
-	if _, err := s.pool.Exec(ctx, `INSERT INTO job.access_log (id, job_id, account_id, attachment_id, action, content_hash, at, ip)
-		SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::text, $6::bytea, $7::timestamptz, nullif($8::text,'')::inet
-		WHERE $9::interval <= interval '0' OR NOT EXISTS (
-			SELECT 1 FROM job.access_log
-			WHERE job_id = $2 AND account_id = $3 AND action = $5 AND at > $7 - $9::interval)`,
+	if _, err := s.pool.Exec(ctx, logAccessSQL,
 		e.ID, e.JobID, e.AccountID, e.AttachmentID, e.Action, e.ContentHash, e.At, e.IP, dedupe); err != nil {
 		return fmt.Errorf("Store.LogAccess: %w", err)
+	}
+	return nil
+}
+
+// LogAccess is Store.LogAccess inside the transaction. A caller that holds a job row
+// lock (LockJob) must use this one: the foreign key of access_log.job_id wants a
+// share lock on that row, which a second connection would wait for forever.
+func (t *Tx) LogAccess(ctx context.Context, e *entity.AccessEntry, dedupe time.Duration) error {
+	if _, err := t.tx.Exec(ctx, logAccessSQL,
+		e.ID, e.JobID, e.AccountID, e.AttachmentID, e.Action, e.ContentHash, e.At, e.IP, dedupe); err != nil {
+		return fmt.Errorf("Tx.LogAccess: %w", err)
 	}
 	return nil
 }

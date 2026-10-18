@@ -218,7 +218,9 @@ func (u *JobUsecase) Publish(ctx context.Context, v Viewer, id uuid.UUID) (*enti
 
 // Close ends a draft or open job. The owner gives the reason; a moderator may
 // close any job, and the reason is then prefixed so the owner can tell. Closing
-// a closed job returns it unchanged.
+// a closed job returns it unchanged. The job comes back whole, so a moderator who
+// closes (or re-closes) an nda job has read its details: that read is logged in the
+// same transaction (logRead), and when it cannot be logged nothing is closed.
 func (u *JobUsecase) Close(ctx context.Context, v Viewer, id uuid.UUID, reason string) (*entity.Job, error) {
 	if !v.isClient() && !v.isModerator() {
 		return nil, ErrForbidden
@@ -238,6 +240,12 @@ func (u *JobUsecase) Close(ctx context.Context, v Viewer, id uuid.UUID, reason s
 		if !owner && !v.isModerator() {
 			return ErrNotFound
 		}
+		now := u.now()
+		if !owner {
+			if err := logRead(ctx, tx, j, AccessFull, &v, nil, now); err != nil {
+				return err
+			}
+		}
 		if j.Status == statusClosed {
 			out = j
 			return nil
@@ -245,7 +253,6 @@ func (u *JobUsecase) Close(ctx context.Context, v Viewer, id uuid.UUID, reason s
 		if !owner {
 			reason = "moderation: " + reason
 		}
-		now := u.now()
 		j.Status, j.CloseReason, j.ClosedAt, j.UpdatedAt = statusClosed, reason, ptr(now), now
 		out = j
 		return tx.SaveJob(ctx, j)

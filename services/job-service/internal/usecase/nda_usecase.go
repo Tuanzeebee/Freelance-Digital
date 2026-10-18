@@ -158,12 +158,18 @@ func errNoNDA() error {
 	return &ValidationError{Fields: map[string]string{"visibility": "job has no NDA"}}
 }
 
+// accessLogger is what logRead writes through: the Store, or a Tx for a caller that
+// holds a lock on the job row (Close).
+type accessLogger interface {
+	LogAccess(ctx context.Context, e *entity.AccessEntry, dedupe time.Duration) error
+}
+
 // logRead appends the access-log entry for a read of an nda job (decision Q5): only
 // nda jobs, and only readers who are not the owner (AccessFull; the owner is
 // AccessOwner), moderators included. att == nil logs view_details, once per hour per
 // account; otherwise a download of att, every time. The caller must return the error
 // instead of the data: a read that cannot be logged does not happen (fail closed).
-func logRead(ctx context.Context, s *repository.Store, j *entity.Job, access Access, v *Viewer, att *entity.Attachment, at time.Time) error {
+func logRead(ctx context.Context, s accessLogger, j *entity.Job, access Access, v *Viewer, att *entity.Attachment, at time.Time) error {
 	if access != AccessFull || j.Visibility != visNDA {
 		return nil
 	}

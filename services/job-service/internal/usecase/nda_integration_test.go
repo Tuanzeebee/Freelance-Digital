@@ -683,7 +683,13 @@ func TestJob_ListFlagged_NDAJob_LoggedForModerator(t *testing.T) {
 		t.Fatalf("%d log rows after a read 61 minutes later, want 2", n)
 	}
 
-	e.flaggedQueue(own)
+	inQueue := false
+	for _, it := range e.flaggedQueue(own) {
+		inQueue = inQueue || it.Job.ID == ownJob
+	}
+	if !inQueue {
+		t.Fatal("the moderator's own flagged nda job is not in the queue, so \"no row\" below would prove nothing")
+	}
 	for _, r := range e.accessRows(ownJob) {
 		if r.AccountID == own.AccountID {
 			t.Fatalf("the moderator who owns the job was logged reading it: %+v", r)
@@ -712,5 +718,85 @@ func TestJob_ListFlagged_NDALogFails_ErrorAndNoPage(t *testing.T) {
 	}
 	if rows := e.accessRows(ndaJob); len(rows) != 0 {
 		t.Fatalf("%d rows, want none", len(rows))
+	}
+}
+
+func TestJob_ModeratorClose_NDAJob_LoggedOnce(t *testing.T) {
+	e, ctx := newEnv(t), context.Background()
+	owner, m := clientViewer(), modViewer()
+	m.IP = "203.0.113.9"
+	ndaJob, draftJob := e.open(owner, ndaInput(tagOf())), e.draft(owner, ndaInput(tagOf()))
+	ownJob, publicJob := e.open(owner, ndaInput(tagOf())), e.open(owner, validInput(tagOf()))
+
+	t0 := time.Now().UTC().Truncate(time.Microsecond)
+	e.jobs.now = func() time.Time { return t0 }
+	closed, err := e.jobs.Close(ctx, m, ndaJob, "violates the rules")
+	if err != nil || closed.Status != statusClosed {
+		t.Fatalf("Close = %+v, %v", closed, err)
+	}
+	rows := e.accessRows(ndaJob)
+	if len(rows) != 1 {
+		t.Fatalf("%d log rows after the moderator closed an nda job, want 1 (Q5: the response carries the details)", len(rows))
+	}
+	if r := rows[0]; r.Action != "view_details" || r.AccountID != m.AccountID || r.JobID != ndaJob || r.AttachmentID != nil ||
+		r.IP != "203.0.113.9" || !r.At.Equal(t0) {
+		t.Fatalf("row = %+v", r)
+	}
+
+	// closing a closed job returns it unchanged, still a read of the details: logged, deduped to one an hour
+	e.jobs.now = func() time.Time { return t0.Add(10 * time.Minute) }
+	if again, err := e.jobs.Close(ctx, m, ndaJob, "again"); err != nil || again.Status != statusClosed || again.CloseReason != closed.CloseReason {
+		t.Fatalf("second Close = %+v, %v, want the job unchanged", again, err)
+	}
+	if n := len(e.accessRows(ndaJob)); n != 1 {
+		t.Fatalf("%d log rows after a second close within the hour, want 1", n)
+	}
+	e.jobs.now = func() time.Time { return t0.Add(61 * time.Minute) }
+	if _, err := e.jobs.Close(ctx, m, ndaJob, "again"); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(e.accessRows(ndaJob)); n != 2 {
+		t.Fatalf("%d log rows after a close 61 minutes later, want 2", n)
+	}
+
+	// a draft is read like any other nda job
+	e.jobs.now = func() time.Time { return t0 }
+	if _, err := e.jobs.Close(ctx, m, draftJob, "violates the rules"); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(e.accessRows(draftJob)); n != 1 {
+		t.Fatalf("%d log rows after the moderator closed a draft nda job, want 1", n)
+	}
+
+	// no row: the owner closing their own job, and a public job
+	if _, err := e.jobs.Close(ctx, owner, ownJob, "done"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.jobs.Close(ctx, m, publicJob, "violates the rules"); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(e.accessRows(ownJob)); n != 0 {
+		t.Fatalf("the owner closing their own nda job left %d log rows, want none", n)
+	}
+	if n := len(e.accessRows(publicJob)); n != 0 {
+		t.Fatalf("a moderator closing a public job left %d log rows, want none", n)
+	}
+}
+
+func TestJob_ModeratorClose_NDALogFails_ErrorAndJobStaysOpen(t *testing.T) {
+	e, ctx := newEnv(t), context.Background()
+	id := e.open(clientViewer(), ndaInput(tagOf()))
+	m := modViewer()
+	e.failAccessLogFor(m.AccountID)
+
+	got, err := e.jobs.Close(ctx, m, id, "violates the rules")
+	if err == nil || got != nil || errors.Is(err, ErrNotFound) || errors.Is(err, ErrForbidden) {
+		t.Fatalf("Close = %+v, %v, want the log error and no job (fail closed, Q5)", got, err)
+	}
+	if j := e.stored(id); j.Status != statusOpen || j.ClosedAt != nil {
+		t.Fatalf("job = status %q, closed_at %v: the close must roll back with the log write", j.Status, j.ClosedAt)
+	}
+	if n := len(e.accessRows(id)); n != 0 {
+		t.Fatalf("%d log rows, want none", n)
 	}
 }
