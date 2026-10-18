@@ -248,6 +248,13 @@ func TestRegister_JobRoutes_ForwardToJobService(t *testing.T) {
 		{"POST", "/api/v1/jobs/7c0a/attachments/9d1b/content", false, 401, ""},
 		{"GET", "/api/v1/jobs/7c0a/proposals", false, 401, ""},
 		{"GET", "/api/v1/jobs/7c0a/proposals", true, 200, "job"},
+		// NDA text, acceptance and access log: a guest hits the 401 here, so the web can prompt a sign-in
+		{"GET", "/api/v1/jobs/7c0a/nda", false, 401, ""},
+		{"GET", "/api/v1/jobs/7c0a/nda", true, 200, "job"},
+		{"POST", "/api/v1/jobs/7c0a/nda/accept", false, 401, ""},
+		{"POST", "/api/v1/jobs/7c0a/nda/accept", true, 200, "job"},
+		{"GET", "/api/v1/jobs/7c0a/access-log", false, 401, ""},
+		{"GET", "/api/v1/jobs/7c0a/access-log", true, 200, "job"},
 		{"GET", "/api/v1/me/jobs", false, 401, ""},
 		{"GET", "/api/v1/me/jobs", true, 200, "job"},
 		{"GET", "/api/v1/me/proposals", true, 200, "job"},
