@@ -71,7 +71,7 @@ export function NFTCertificateUI() {
         
         {/* Hologram stamp */}
         <div className="flex items-center justify-between">
-          <LogoSVG className="w-6 h-6 filter brightness-0 invert opacity-90" />
+          <LogoSVG variant="white" className="w-6 h-6 opacity-90" />
           <span className="text-[10px] text-white/50 font-mono">STAMP #1049</span>
         </div>
 
