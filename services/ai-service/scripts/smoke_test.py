@@ -157,10 +157,10 @@ def pricing(base: str) -> None:
     check("pricing rejects an unknown asset_type", s == 422, str(s))
 
     s, r, ms = call(base, "POST", "/api/v1/pricing/job-budget",
-                    {"category": "programming", "level": "expert", "duration_days": 30})
+                    {"category": "programming", "level": "expert", "title": "Landing page", "effort_days": 5})
     check("pricing job-budget range is ordered",
-          s == 200 and 0 < r["p25"] <= r["p50"] <= r["p75"] and r["sample_size"] > 0,
-          f"{r.get('p25')}/{r.get('p50')}/{r.get('p75')} basis={r.get('basis')} n={r.get('sample_size')}"
+          s == 200 and 0 < r["p25"] <= r["p50"] <= r["p75"] and r["used_effort_days"] == 5 and r["effort_sample_size"] > 0,
+          f"{r.get('p25')}/{r.get('p50')}/{r.get('p75')} effort={r.get('used_effort_days')} basis={r.get('effort_basis')}"
           if s == 200 else f"{s} {r}")
 
     lat = sorted(call(base, "POST", "/api/v1/pricing/suggest-price", body)[2] for _ in range(50))

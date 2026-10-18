@@ -4,7 +4,7 @@
 // unset enums/numbers come back as ""/0, unset times as null, and `flags` is
 // only present for the job owner and moderators.
 import { Boxes, Code2, Megaphone, Music, Palette, PenLine, type LucideIcon } from 'lucide-react';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, fetchRaw } from './api';
 import { sha256Hex } from './assets';
@@ -146,6 +146,8 @@ export interface WizardState {
   budgetMin: string;
   budgetMax: string;
   fixedBudget: string;
+  /** Work days the AI budget is computed for (ADR-013). Wizard-only: never sent to job-service. */
+  effortDays: string;
   durationDays: string;
   deadline: string;
   visibility: JobVisibility;
@@ -620,39 +622,56 @@ export async function matchFreelancers(job: Job, topK = 10): Promise<{ retrieval
   return res.json();
 }
 
-// ---- AI job budget (ADR-009) ------------------------------------------------------
+// ---- AI job budget (ADR-013) ------------------------------------------------------
 
-/** P25/P50/P75 of the fixed budgets clients posted for similar Upwork jobs, in VND. */
-export interface JobBudgetSuggestion {
-  p25: number;
-  p50: number;
-  p75: number;
+type Quantiles = { p25: number; p50: number; p75: number };
+
+/** Budget = VN day rate (TopCV salary medians) x work days, in VND; work days from similar contracts. */
+export interface JobBudgetSuggestion extends Quantiles {
   currency: 'VND';
-  /** The group actually used: category_level_duration | category_level | category | global. */
-  basis: string;
-  sample_size: number;
+  effort_days: Quantiles;
+  /** The work days the budget is for: the client's, else effort_days.p50. */
+  used_effort_days: number;
+  effort_basis: 'category_service' | 'category' | 'global';
+  effort_sample_size: number;
+  day_rate: { lo: number; mid: number; hi: number };
+  rate_level: JobLevel;
+  rate_source: string;
   confidence: 'medium' | 'low';
-  source: 'upwork_job_posts';
-  exchange_rate: number;
+  source: 'vn_salary_topcv_2025_2026';
   notes: string[];
 }
 
-/** Raw ai-service JSON like matching. No retry: the wizard falls back to its demo tiers. */
-export function useJobBudgetSuggestion(category: JobCategory | '', level: JobLevel | '', durationDays: string) {
-  const days = Number(durationDays);
-  const duration_days = Number.isInteger(days) && days >= 1 && days <= 365 ? days : undefined;
+/** A whole number of days in 1..365, else undefined (not sent). */
+export function daysOrUndefined(s: string): number | undefined {
+  const n = Number(s);
+  return s.trim() && Number.isInteger(n) && n >= 1 && n <= 365 ? n : undefined;
+}
+
+/** Raw ai-service JSON like matching. No retry: the wizard falls back to its demo tiers. Only
+ *  public job fields go out (title, skills), never the description (NDA, ADR-012). `enabled`
+ *  keeps it off while the client is still typing the title in step 1. */
+export function useJobBudgetSuggestion(
+  category: JobCategory | '',
+  level: JobLevel | '',
+  title: string,
+  skills: string[],
+  effortDays: string,
+  enabled: boolean,
+) {
+  const body = { category, level: level || undefined, title: title.trim().slice(0, 200) || undefined, skills: skills.slice(0, 20).map((s) => s.slice(0, 50)), effort_days: daysOrUndefined(effortDays) };
   return useQuery({
-    queryKey: ['pricing', 'job-budget', category, level, duration_days] as const,
-    enabled: !!category,
-    staleTime: Infinity, // the table only changes with a deploy
+    queryKey: ['pricing', 'job-budget', body] as const,
+    enabled: enabled && !!category,
+    staleTime: Infinity, // the tables only change with a deploy
     retry: false,
-    queryFn: async (): Promise<JobBudgetSuggestion> =>
-      (await fetchRaw('/pricing/job-budget', { body: { category, level: level || undefined, duration_days } })).json(),
+    placeholderData: keepPreviousData, // no flicker while the client edits the work days
+    queryFn: async (): Promise<JobBudgetSuggestion> => (await fetchRaw('/pricing/job-budget', { body })).json(),
   });
 }
 
-/** Step 4 tiers from the market quantiles: P25/P50/P75 for a fixed budget; for a range, the
- *  lower half, the whole and the upper half of [P25, P75]. */
+/** Step 4 tiers from the day-rate band: low/mid/high for a fixed budget; for a range, the
+ *  lower half, the whole and the upper half of [low, high]. */
 export function aiPriceTiers(
   s: Pick<JobBudgetSuggestion, 'p25' | 'p50' | 'p75'>,
   fixed: boolean,

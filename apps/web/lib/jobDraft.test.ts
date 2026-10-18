@@ -6,7 +6,7 @@ import type { WizardState } from './jobs';
 const base: WizardState = {
   title: '', category: '', projectType: 'one_time', level: 'intermediate', skills: [], description: '',
   deliverables: [], targetAudience: '', figmaUrl: '', budgetType: 'range', budgetMin: '', budgetMax: '',
-  fixedBudget: '', durationDays: '14', deadline: '2026-10-29',
+  fixedBudget: '', effortDays: '', durationDays: '14', deadline: '2026-10-29',
   visibility: 'public', summary: '', ndaPenalty: '', ndaExtraTerms: '',
 };
 

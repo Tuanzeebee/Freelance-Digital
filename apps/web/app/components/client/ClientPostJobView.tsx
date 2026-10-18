@@ -57,6 +57,7 @@ import {
   uploadAttachment,
   useJob,
   useJobBudgetSuggestion,
+  daysOrUndefined,
   useJobMutations,
   validateStep,
   vnToday,
@@ -149,6 +150,7 @@ function initialWizard(job: Job | undefined, now: Date): WizardState {
     budgetMin: fixed ? '' : amountInput(job?.budget_min_vnd),
     budgetMax: fixed ? '' : amountInput(job?.budget_max_vnd),
     fixedBudget: fixed ? amountInput(job?.budget_min_vnd) : '',
+    effortDays: '',
     durationDays: days,
     deadline: job?.deadline || addDays(vnToday(now), Number(days)),
     visibility: job?.visibility || 'public',
@@ -349,30 +351,43 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
   const [budgetMin, setBudgetMin] = useState(init.budgetMin);
   const [budgetMax, setBudgetMax] = useState(init.budgetMax);
   const [fixedBudget, setFixedBudget] = useState(init.fixedBudget);
+  const [effortDays, setEffortDays] = useState(init.effortDays);
   const [durationDays, setDurationDays] = useState(init.durationDays);
   const [deadlineDate, setDeadlineDate] = useState(init.deadline);
   // The default deadline follows the duration until the client picks a date.
   const [deadlineTouched, setDeadlineTouched] = useState(!!initialJob?.deadline || !!restored);
 
-  // ADR-009: the AI budget for this category/level/duration. Prefilled once per suggestion and
-  // pricing type, only into empty fields, so whatever the client types wins. No data
-  // (ai-service down, rate-limited) = step 4 keeps its demo tiers.
-  const budgetAI = useJobBudgetSuggestion(category, level, durationDays);
+  // ADR-013: AI budget = VN day rate x work days. The work days and the budget are prefilled once
+  // per suggestion, only into fields the client has not typed in, so whatever the client types
+  // wins; a budget the AI filled follows the work days. No data (ai-service down,
+  // rate-limited) = step 4 keeps its demo tiers.
+  const budgetAI = useJobBudgetSuggestion(category, level, jobTitle, skills, effortDays, activeStep >= 3);
   const aiBudget = budgetAI.data;
+  const [aiFilled, setAiFilled] = useState(''); // the budget fields as the AI last filled them
   const fillAIBudget = (s: JobBudgetSuggestion) => {
     if (pricingType === 'fixed') {
       setFixedBudget(String(s.p50));
+      setAiFilled(String(s.p50));
     } else {
       setBudgetMin(String(s.p25));
       setBudgetMax(String(s.p75));
+      setAiFilled(`${s.p25}|${s.p75}`);
     }
   };
   const prefillKey = aiBudget && activeStep === 3 ? [pricingType, aiBudget.p25, aiBudget.p50, aiBudget.p75].join(':') : '';
   const [prefilledKey, setPrefilledKey] = useState('');
   if (aiBudget && prefillKey && prefillKey !== prefilledKey) {
     setPrefilledKey(prefillKey);
-    if (pricingType === 'fixed' ? !fixedBudget : !budgetMin && !budgetMax) fillAIBudget(aiBudget);
+    const current = pricingType === 'fixed' ? fixedBudget : `${budgetMin}|${budgetMax}`;
+    if (current === (pricingType === 'fixed' ? '' : '|') || current === aiFilled) fillAIBudget(aiBudget);
   }
+  const effortKey = aiBudget && activeStep === 3 ? String(aiBudget.effort_days.p50) : '';
+  const [effortFilledKey, setEffortFilledKey] = useState('');
+  if (effortKey && effortKey !== effortFilledKey) {
+    setEffortFilledKey(effortKey);
+    if (!effortDays) setEffortDays(effortKey);
+  }
+  const effort = daysOrUndefined(effortDays);
 
   // Step 4: AI Suggest giá (AI Price Suggester)
   const [aiPriceTier, setAiPriceTier] = useState<'economy' | 'recommended' | 'premium'>('recommended');
@@ -392,7 +407,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
 
   const wizard: WizardState = {
     title: jobTitle, category, projectType, level, skills, description, deliverables, targetAudience, figmaUrl,
-    budgetType: pricingType, budgetMin, budgetMax, fixedBudget, durationDays, deadline: deadlineDate,
+    budgetType: pricingType, budgetMin, budgetMax, fixedBudget, effortDays, durationDays, deadline: deadlineDate,
     visibility, summary, ndaPenalty, ndaExtraTerms,
   };
   // Keep a local copy once the client changed anything (debounced; nothing is written for an untouched form).
@@ -578,17 +593,22 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
       aiBudgetReuse: "Dùng lại giá AI",
       aiBudgetLoading: "AI đang tính ngân sách tham khảo…",
       aiBudgetError: "Chưa lấy được gợi ý giá từ AI, bạn cứ nhập ngân sách như bình thường.",
-      aiBasis: (n: string, cat: string, rate: string) => `Dựa trên ${n} job ${cat} khách hàng đã đăng trên Upwork (1 USD = ${rate} ₫). Bạn sửa tuỳ ý.`,
-      aiBlockchainNote: "Blockchain chưa đủ dữ liệu riêng nên dùng giá nhóm Lập trình.",
+      aiBasis: (days: number, lo: string, hi: string, cat: string, lvl: string) => `${days} ngày công × ${lo} – ${hi} ₫/ngày (${cat}, ${lvl}), đơn giá quy từ lương trung vị TopCV 2025–2026.`,
+      aiEffortBasis: (n: string, lo: number, hi: number) => `Khối lượng gợi ý từ ${n} hợp đồng freelance tương tự, thường ${lo} – ${hi} ngày công. Bạn sửa tuỳ ý.`,
+      aiBorrowedRate: "Nguồn chưa có số riêng cho nhóm này nên dùng đơn giá của nhóm gần nhất.",
+      effortLabel: "Khối lượng ước tính (ngày công)",
+      effortHint: "1 ngày công = 8 giờ làm việc. Ngân sách AI tính theo số này.",
+      effortTime: (n: number) => `Làm toàn thời gian thì cần khoảng ${n} ngày làm việc.`,
+      effortTooShort: (n: number) => `Thời hạn ngắn hơn khối lượng ${n} ngày công: freelancer sẽ phải làm quá 8 giờ mỗi ngày.`,
       aiLowConfidence: "Ít dữ liệu, chỉ nên xem để tham khảo.",
-      aiBadge: "Gợi ý AI · dữ liệu job Upwork",
-      step4DescAI: "Ba mức giá lấy từ ngân sách khách hàng đã đặt cho các job tương tự. Kéo thanh trượt để chỉnh theo ý bạn.",
-      tierRecommendedDescAI: "Mức phổ biến nhất của các job tương tự.",
+      aiBadge: "Gợi ý AI · đơn giá ngày công Việt Nam",
+      step4DescAI: "Ba mức giá tính từ đơn giá ngày công tại Việt Nam nhân với khối lượng ở bước 3. Kéo thanh trượt để chỉnh theo ý bạn.",
+      tierRecommendedDescAI: "Đơn giá giữa của thị trường cho khối lượng này.",
       // [fixed budget, range]
-      tierEconomyRuleAI: ["• Mốc P25: 1/4 job tương tự đặt thấp hơn", "• Nửa dưới khoảng phổ biến (P25 – P50)"],
-      tierRecommendedRuleAI: ["• Mốc P50: mức giữa của job tương tự", "• 50% job tương tự nằm trong khoảng này"],
-      tierPremiumRuleAI: ["• Mốc P75: chỉ 1/4 job tương tự đặt cao hơn", "• Nửa trên khoảng phổ biến (P50 – P75)"],
-      estimateNoteAI: "Số liệu lấy từ ngân sách cố định của các job trên Upwork (2023 và 2025), đổi sang VND và làm tròn đến 100.000 ₫. Đây là mặt bằng thị trường quốc tế, chưa phải giá tại Việt Nam. Mức cuối cùng do bạn quyết định.",
+      tierEconomyRuleAI: ["• Đơn giá thấp × số ngày công", "• Nửa dưới khoảng đơn giá (thấp – giữa)"],
+      tierRecommendedRuleAI: ["• Đơn giá giữa × số ngày công", "• Cả khoảng đơn giá (thấp – cao)"],
+      tierPremiumRuleAI: ["• Đơn giá cao × số ngày công", "• Nửa trên khoảng đơn giá (giữa – cao)"],
+      estimateNoteAI: "Đơn giá ngày công quy từ lương tháng trung vị (thấp – cao) trong Báo cáo thị trường tuyển dụng 2025–2026 của TopCV: lương ÷ 22 ngày × 1,215 (21,5% bảo hiểm người thuê phải đóng). Khối lượng gợi ý lấy từ số giờ thật của các hợp đồng freelance tương tự. Làm tròn đến 100.000 ₫. Mức cuối cùng do bạn quyết định.",
       
       step5Title: "Xem trước & Xác nhận Đăng Job",
       step5Desc: "Kiểm tra lại toàn bộ thông tin dự án trước khi phát hành lên sàn đấu thầu.",
@@ -730,16 +750,21 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
       aiBudgetReuse: "Use AI price again",
       aiBudgetLoading: "AI is estimating a reference budget…",
       aiBudgetError: "Could not get an AI price suggestion, enter your budget as usual.",
-      aiBasis: (n: string, cat: string, rate: string) => `Based on ${n} ${cat} jobs clients posted on Upwork (1 USD = ${rate} VND). Edit it as you like.`,
-      aiBlockchainNote: "Blockchain has too little data of its own, so programming prices are used.",
+      aiBasis: (days: number, lo: string, hi: string, cat: string, lvl: string) => `${days} work days × ${lo} – ${hi} VND/day (${cat}, ${lvl}), day rates from TopCV 2025–2026 median salaries.`,
+      aiEffortBasis: (n: string, lo: number, hi: number) => `Work days suggested from ${n} similar freelance contracts, usually ${lo} – ${hi} days. Edit as you like.`,
+      aiBorrowedRate: "The source has no figure for this group, so the nearest group's rate is used.",
+      effortLabel: "Estimated effort (work days)",
+      effortHint: "1 work day = 8 working hours. The AI budget is computed from this.",
+      effortTime: (n: number) => `Full-time, this takes about ${n} working days.`,
+      effortTooShort: (n: number) => `The duration is shorter than the ${n} work days: the freelancer would have to work over 8 hours a day.`,
       aiLowConfidence: "Little data: treat it as a rough reference.",
-      aiBadge: "AI suggestion · Upwork job data",
-      step4DescAI: "Three price levels taken from the budgets clients set for similar jobs. Drag the slider to adjust.",
-      tierRecommendedDescAI: "The most common level for similar jobs.",
-      tierEconomyRuleAI: ["• P25: a quarter of similar jobs budget less", "• Lower half of the common range (P25 – P50)"],
-      tierRecommendedRuleAI: ["• P50: the middle of similar jobs", "• Half of similar jobs fall in this range"],
-      tierPremiumRuleAI: ["• P75: only a quarter of similar jobs budget more", "• Upper half of the common range (P50 – P75)"],
-      estimateNoteAI: "Based on fixed budgets of Upwork jobs (2023 and 2025), converted to VND and rounded to 100,000 VND. It reflects the international market, not Vietnamese prices. The final amount is your call.",
+      aiBadge: "AI suggestion · Vietnamese day rates",
+      step4DescAI: "Three price levels from Vietnamese day rates times the effort in step 3. Drag the slider to adjust.",
+      tierRecommendedDescAI: "The market's middle day rate for this effort.",
+      tierEconomyRuleAI: ["• Low day rate × work days", "• Lower half of the day-rate band (low – mid)"],
+      tierRecommendedRuleAI: ["• Middle day rate × work days", "• The whole day-rate band (low – high)"],
+      tierPremiumRuleAI: ["• High day rate × work days", "• Upper half of the day-rate band (mid – high)"],
+      estimateNoteAI: "Day rates come from the low – high median monthly salaries in TopCV's 2025–2026 Recruitment Market Report: salary ÷ 22 days × 1.215 (the 21.5% insurance an employer pays). Suggested effort comes from real hours of similar freelance contracts. Rounded to 100,000 VND. The final amount is your call.",
       
       step5Title: "Preview & Confirm Publication",
       step5Desc: "Review all project specifications before broadcasting to the decentralized talent pool.",
@@ -1055,15 +1080,12 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
     const o = opts.find(([value]) => value === v);
     return o ? (isVN ? o[1] : o[2]) : v;
   };
-  const aiBasisText = (s: JobBudgetSuggestion) => {
-    const proxy = s.notes.includes('blockchain_uses_programming');
-    const cat = s.basis === 'global' ? (isVN ? 'đủ loại' : 'mixed') : optionLabel(CATEGORY_OPTIONS, proxy ? 'programming' : category);
-    return [
-      t.aiBasis(s.sample_size.toLocaleString(isVN ? 'vi-VN' : 'en-US'), cat, groupVND(s.exchange_rate)),
-      proxy && t.aiBlockchainNote,
-      s.confidence === 'low' && t.aiLowConfidence,
-    ].filter(Boolean).join(' ');
-  };
+  const aiBasisText = (s: JobBudgetSuggestion) => [
+    t.aiBasis(s.used_effort_days, groupVND(s.day_rate.lo), groupVND(s.day_rate.hi), optionLabel(CATEGORY_OPTIONS, category), optionLabel(LEVEL_OPTIONS, s.rate_level)),
+    t.aiEffortBasis(s.effort_sample_size.toLocaleString(isVN ? 'vi-VN' : 'en-US'), s.effort_days.p25, s.effort_days.p75),
+    s.notes.some((n) => n.includes('_uses_')) && t.aiBorrowedRate,
+    s.confidence === 'low' && t.aiLowConfidence,
+  ].filter(Boolean).join(' ');
 
   // Apply is the only write: a band as wide as the selected tier, centred on the slider price
   // (an untouched slider = exactly that tier), clamped to the job-service budget limits.
@@ -2325,6 +2347,24 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
                   </div>
                 </div>
 
+                {/* Effort: the AI budget is day rate x these work days (ADR-013) */}
+                <div className="space-y-1.5 pt-1">
+                  <label htmlFor="effort-days" className="text-xs font-bold text-slate-500">{t.effortLabel}</label>
+                  <div className="relative">
+                    <input
+                      id="effort-days"
+                      type="number"
+                      min={1}
+                      max={365}
+                      value={effortDays}
+                      onChange={(e) => setEffortDays(e.target.value)}
+                      className="w-full pl-3.5 pr-14 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-sm font-extrabold text-slate-900 dark:text-white outline-none focus:border-blue-500"
+                    />
+                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">{t.days}</span>
+                  </div>
+                  <p className="text-xs text-slate-400">{t.effortHint}</p>
+                </div>
+
                 {/* Inputs for budget */}
                 {pricingType === 'range' ? (
                   <div className="grid grid-cols-2 gap-3.5 pt-1">
@@ -2415,6 +2455,13 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
                   </div>
                 </div>
               </div>
+              {effort !== undefined && (
+                (daysOrUndefined(durationDays) ?? Infinity) < effort ? (
+                  <p className="text-xs font-bold text-amber-600 dark:text-amber-400">{t.effortTooShort(effort)}</p>
+                ) : (
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t.effortTime(effort)}</p>
+                )
+              )}
 
               {/* Escrow Guarantee Card */}
               <div className="p-3 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-900/30 flex items-start gap-2.5">

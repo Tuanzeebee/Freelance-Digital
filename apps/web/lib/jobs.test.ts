@@ -7,6 +7,7 @@ import { setAccessToken } from './api';
 import {
   ATTACH_ACCEPT,
   type Attachment,
+  daysOrUndefined,
   type Job,
   demoPriceTiers,
   formatBudget,
@@ -24,6 +25,7 @@ import {
   toJobInput,
   uploadAttachment,
   useAccessLog,
+  useJobBudgetSuggestion,
   useJobMutations,
   useJobNda,
   validateStep,
@@ -46,6 +48,7 @@ const base: WizardState = {
   budgetMin: '1.000.000',
   budgetMax: '2.000.000',
   fixedBudget: '',
+  effortDays: '8',
   durationDays: '14',
   deadline: '2026-12-01',
   visibility: 'public',
@@ -482,6 +485,50 @@ describe('NDA hooks', () => {
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body)).toEqual({ nda_hash: terms.nda_hash });
     expect(spy.mock.calls.map(([f]) => f?.queryKey)).toEqual([['jobs', 'detail', 'j1'], ['jobs', 'nda', 'j1']]);
+  });
+});
+
+describe('AI job budget (ADR-013)', () => {
+  const fetchMock = vi.fn();
+  beforeEach(() => {
+    vi.stubGlobal('fetch', fetchMock);
+    setAccessToken('tok');
+  });
+  afterEach(() => {
+    fetchMock.mockReset();
+    vi.unstubAllGlobals();
+  });
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { queries: { retry: 3 } } }) }, children);
+
+  it('daysOrUndefined keeps whole days in 1..365 only', () => {
+    expect(['8', ' 365 ', '0', '366', '1.5', '', 'abc'].map(daysOrUndefined)).toEqual([8, 365, undefined, undefined, undefined, undefined, undefined]);
+  });
+
+  it('sends only public fields plus the work days, and waits until it is enabled', async () => {
+    const skills = Array.from({ length: 25 }, (_, i) => `s${i}`);
+    const off = renderHook(() => useJobBudgetSuggestion('design', 'beginner', 'Logo', skills, '8', false), { wrapper });
+    expect(off.result.current.fetchStatus).toBe('idle');
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ p25: 1 }), { status: 200 }));
+    const on = renderHook(() => useJobBudgetSuggestion('design', 'beginner', ' Logo ', skills, '8', true), { wrapper });
+    await waitFor(() => expect(on.result.current.data).toEqual({ p25: 1 }));
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/v1/pricing/job-budget');
+    expect(JSON.parse(init.body)).toEqual({ category: 'design', level: 'beginner', title: 'Logo', skills: skills.slice(0, 20), effort_days: 8 });
+  });
+
+  it('a bad work-day value is not sent, and an error is not retried', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 429 }));
+    const { result } = renderHook(() => useJobBudgetSuggestion('design', '', '', [], '0', true), { wrapper });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ category: 'design', skills: [] });
+  });
+
+  it('the work days never reach job-service', () => {
+    expect(JSON.stringify(toJobInput(base))).not.toMatch(/effort/);
   });
 });
 

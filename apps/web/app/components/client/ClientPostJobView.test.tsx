@@ -244,9 +244,12 @@ describe('ClientPostJobView', () => {
   });
 
   const AI = {
-    p25: 1_000_000, p50: 2_600_000, p75: 13_000_000, currency: 'VND', basis: 'category', sample_size: 1913,
-    confidence: 'medium', source: 'upwork_job_posts', exchange_rate: 26_000, notes: [],
+    p25: 4_500_000, p50: 6_000_000, p75: 7_500_000, currency: 'VND',
+    effort_days: { p25: 1, p50: 8, p75: 12 }, used_effort_days: 8, effort_basis: 'category', effort_sample_size: 31552,
+    day_rate: { lo: 562_000, mid: 750_000, hi: 937_000 }, rate_level: 'beginner', rate_source: 'TopCV',
+    confidence: 'medium', source: 'vn_salary_topcv_2025_2026', notes: [],
   };
+  const EFFORT = 'Khối lượng ước tính (ngày công)';
   const toStep3 = async () => {
     await toStep2();
     fillStep2();
@@ -259,20 +262,54 @@ describe('ClientPostJobView', () => {
     m.budgetAI = { data: AI, isFetching: false, isError: false };
     renderView();
     await toStep3();
-    expect([field('Tối thiểu (Min)'), field('Tối đa (Max)')]).toEqual(['1.000.000', '13.000.000']);
+    expect([field('Tối thiểu (Min)'), field('Tối đa (Max)')]).toEqual(['4.500.000', '7.500.000']);
+    expect(field(EFFORT)).toBe('8');
     const card = screen.getByText(/AI đề xuất:/).parentElement?.textContent ?? '';
-    expect(card).toContain('1.000.000 – 13.000.000 VND');
-    expect(card).toContain('Dựa trên 1.913 job Thiết kế & UI/UX');
+    expect(card).toContain('4.500.000 – 7.500.000 VND');
+    expect(card).toContain('8 ngày công × 562.000 – 937.000 ₫/ngày (Thiết kế & UI/UX, Nhập môn');
+    expect(card).toContain('từ 31.552 hợp đồng freelance tương tự, thường 1 – 12 ngày công');
+    expect(card).not.toContain('Upwork');
 
     // the client's number wins; the button brings the AI range back
     type(screen.getByLabelText('Tối thiểu (Min)'), '3.000.000');
     expect(field('Tối thiểu (Min)')).toBe('3.000.000');
     fireEvent.click(screen.getByRole('button', { name: 'Dùng lại giá AI' }));
-    expect(field('Tối thiểu (Min)')).toBe('1.000.000');
+    expect(field('Tối thiểu (Min)')).toBe('4.500.000');
 
-    // switching to an empty fixed budget fills the median
+    // switching to an empty fixed budget fills the middle rate
     fireEvent.click(screen.getByText('Giá cố định (Fixed)'));
-    expect(field('Ngân sách cố định')).toBe('2.600.000');
+    expect(field('Ngân sách cố định')).toBe('6.000.000');
+  });
+
+  it('TestPostJob_Step3_AIBudgetFollowsWorkDaysUntilTheClientTypesOne', async () => {
+    m.budgetAI = { data: AI, isFetching: false, isError: false };
+    renderView();
+    await toStep3();
+    expect(field('Tối thiểu (Min)')).toBe('4.500.000');
+
+    // fewer work days: the AI-filled budget follows, the client's work days stay
+    m.budgetAI = { data: { ...AI, p25: 1_700_000, p50: 2_200_000, p75: 2_800_000, used_effort_days: 3 }, isFetching: false, isError: false };
+    type(screen.getByLabelText(EFFORT), '3');
+    expect([field(EFFORT), field('Tối thiểu (Min)'), field('Tối đa (Max)')]).toEqual(['3', '1.700.000', '2.800.000']);
+    expect(screen.getByText('Làm toàn thời gian thì cần khoảng 3 ngày làm việc.')).toBeTruthy();
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(DRAFT) ?? '{}').wizard?.effortDays).toBe('3'));
+
+    // once the client types a budget, a new suggestion leaves it alone
+    type(screen.getByLabelText('Tối thiểu (Min)'), '2.000.000');
+    m.budgetAI = { data: { ...AI, p25: 2_300_000, p50: 2_900_000, p75: 3_700_000, used_effort_days: 4 }, isFetching: false, isError: false };
+    type(screen.getByLabelText(EFFORT), '4');
+    expect(field('Tối thiểu (Min)')).toBe('2.000.000');
+  });
+
+  it('TestPostJob_Step3_DurationShorterThanWorkDays_Warns', async () => {
+    m.budgetAI = { data: AI, isFetching: false, isError: false };
+    renderView();
+    await toStep3();
+    // the default 7-day duration is shorter than the 8 work days the AI filled
+    expect(screen.getByText(/Thời hạn ngắn hơn khối lượng 8 ngày công/)).toBeTruthy();
+    type(screen.getByDisplayValue('7'), '10');
+    expect(screen.queryByText(/Thời hạn ngắn hơn khối lượng/)).toBeNull();
+    expect(screen.getByText('Làm toàn thời gian thì cần khoảng 8 ngày làm việc.')).toBeTruthy();
   });
 
   it('TestPostJob_Step3_AINeverOverwritesABudgetTheClientHas', async () => {
@@ -297,18 +334,19 @@ describe('ClientPostJobView', () => {
     renderView();
     await toStep3();
     next();
-    await screen.findByText('Gợi ý AI · dữ liệu job Upwork');
+    await screen.findByText('Gợi ý AI · đơn giá ngày công Việt Nam');
     const text = document.body.textContent ?? '';
     expect(text).not.toContain('demo');
-    for (const band of ['1.000.000 - 2.600.000', '1.000.000 - 13.000.000', '2.600.000 - 13.000.000']) expect(text).toContain(band);
+    expect(text).not.toContain('Upwork');
+    for (const band of ['4.500.000 - 6.000.000', '4.500.000 - 7.500.000', '6.000.000 - 7.500.000']) expect(text).toContain(band);
     const slider = screen.getByRole('slider') as HTMLInputElement;
-    expect([slider.min, slider.max]).toEqual(['1000000', '13000000']);
+    expect([slider.min, slider.max]).toEqual(['4500000', '7500000']);
 
     fireEvent.click(screen.getByText('Chuyên gia cao cấp'));
     fireEvent.click(screen.getByRole('button', { name: /Áp dụng mức giá đã chọn/ }));
     const budget = (screen.getByText('Ngân sách của bạn').nextElementSibling?.textContent ?? '').replace(/\s/g, ' ');
-    expect(budget).toBe('2.600.000 ₫ - 13.000.000 ₫');
-    expect(screen.getByRole('button', { name: /Đã áp dụng: 2.600.000/ })).toBeTruthy();
+    expect(budget).toBe('6.000.000 ₫ - 7.500.000 ₫');
+    expect(screen.getByRole('button', { name: /Đã áp dụng: 6.000.000/ })).toBeTruthy();
   });
 
   it('TestPostJob_FirstUpload_CreatesDraftThenShowsScanChips', async () => {
