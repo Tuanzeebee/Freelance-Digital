@@ -50,7 +50,7 @@ P0 đứng riêng được: không cần hợp đồng, escrow milestone hay Rab
 | Q8 | `GET /jobs/:id/access-log` không trả IP hay user agent. | IP chỉ lưu để xử lý tranh chấp, không đưa cho client. |
 | Q9 | Ở P0, `anonymous` hành xử như `public`. | `client_id` đã che với mọi người không phải chủ job hay moderator; khác biệt chỉ xuất hiện ở P1, khi hợp đồng lộ tên và địa chỉ. |
 
-### 2.3. Phán quyết của controller trong lúc làm (R1–R8)
+### 2.3. Phán quyết của controller trong lúc làm (R1–R9)
 
 | # | Quyết định | Lý do |
 |---|---|---|
@@ -62,6 +62,7 @@ P0 đứng riêng được: không cần hợp đồng, escrow milestone hay Rab
 | R6 | Task 10 bỏ qua hồi quy `e2e_dispute.py` và `e2e_escrow.py`. | Diff của nhánh không đụng escrow, dispute, user, asset, `packages/` hay compose; chỉ `proxy_test.go` của gateway. |
 | R7 | Giữ thêm assert E2E 16n (moderator đọc đủ, bị ghi log, đọc được log). Tổng 49 assert. | Khớp Q5 và usecase; plan liệt kê thiếu một dòng. |
 | R8 | `ListFlagged` (hàng chờ kiểm duyệt) ghi `view_details` cho mỗi job `nda` trên trang, cùng dedupe 1 giờ và IP của moderator; chủ job là moderator thì không ghi; ghi lỗi ⇒ trả lỗi, không trả trang. Trang vẫn đủ nội dung. | Review Task 11 thấy đây là đường trả chi tiết job `nda` cho người không phải chủ job mà không ghi log, trái Q5. Moderator cần nội dung để kiểm duyệt nên không che; sửa code thay vì thu hẹp tài liệu. |
+| R9 | `Close` của moderator (`POST /jobs/:id/close` hay `POST /moderation/jobs/:id/close`) trả nguyên job nên cũng ghi `view_details` cho job `nda`, kể cả khi đóng lại job đã đóng, trong cùng transaction đóng; ghi lỗi ⇒ không đóng, không trả job. | Review cuối thấy đường thứ ba trả chi tiết job `nda` cho người không phải chủ job mà không ghi log (sau `Get` và `ListFlagged`), trái Q5. |
 
 ## 3. Trạng thái
 
@@ -82,7 +83,9 @@ Proposed — chờ owner duyệt ở checkpoint P0. Điều kiện để chuyể
 - NDA chỉ răn đe và truy vết. Người đã ký vẫn chụp màn hình được.
 - `nda-v1` là bản demo, chưa qua luật sư.
 - Log và chữ ký nằm trong Postgres, chống sửa bằng trigger. Người có quyền quản trị DB vẫn có thể gỡ trigger; chống được điều đó cần hash chain (xem "Dời sang P1").
-- Văn bản `nda-v1` bị đóng băng sau khi đã có job publish theo nó: sửa file mẫu làm mọi lần ký tiếp theo trả 409 `NDA_CHANGED`. Muốn đổi câu chữ thì thêm `nda-v2`, không sửa `nda-v1`.
+- Văn bản `nda-v1` bị đóng băng sau khi đã có job publish theo nó: sửa file mẫu làm mọi lần ký tiếp theo trả 409 `NDA_CHANGED`. Muốn đổi câu chữ thì thêm `nda-v2`, không sửa `nda-v1`. Một golden test ghim hash của `nda-v1` và `NDA()` từ chối (500, có log) phát văn bản lệch với `nda_hash` đã lưu.
+- **Không có đường lùi an toàn về job-service trước P0 sau khi đã có job `nda`:** code cũ không biết `visibility` nên phát chi tiết và file của mọi job `open` cho bất kỳ ai. `0003_confidential.down.sql` vì thế từ chối chạy khi còn job `nda`, chữ ký hay dòng log (rollback chỉ an toàn trên DB chưa từng có dữ liệu bảo mật); golang-migrate để lại version `dirty` sau lần từ chối, gỡ bằng `force`. Guard không chặn được việc chạy image cũ.
+- **Web xoá toàn bộ cache React Query mỗi khi tài khoản đăng nhập đổi** (đăng nhập, đăng xuất, hết phiên, đổi tài khoản), để người kế tiếp trong cùng tab không thấy chi tiết job `nda` hay log của người trước. Chi phí là một lần tải lại dữ liệu.
 - `entity.Job` trả `nda_penalty_vnd` và `nda_extra_terms` cho cả người chưa ký. Có chủ ý: văn bản NDA đọc được trước khi ký.
 
 **Dời sang P1** (cần bảng `contracts` hoặc hash chain, nên chưa làm ở P0):
