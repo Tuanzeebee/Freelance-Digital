@@ -40,10 +40,12 @@ type JobSettings struct {
 }
 
 // JobView is a job with its visible files and its number of submitted proposals.
+// Access is "full", or "summary" when the details of an nda job were left out.
 type JobView struct {
 	Job             *entity.Job         `json:"job"`
 	Attachments     []entity.Attachment `json:"attachments"`
 	ApplicantsCount int                 `json:"applicants_count"`
+	Access          string              `json:"access"`
 }
 
 // Page is one keyset page; NextCursor is empty on the last page.
@@ -277,9 +279,9 @@ func (u *JobUsecase) Delete(ctx context.Context, v Viewer, id uuid.UUID) error {
 	return nil
 }
 
-// Get returns a job. An open job is public (v == nil is a guest); a draft or
-// closed one belongs to its owner and moderators. The owner sees every file
-// that is not removed, everyone else only the clean ones.
+// Get returns a job as readAccess allows (v == nil is a guest): none of it is
+// ErrNotFound, an nda job the viewer has not signed comes as its summary only.
+// The owner sees every file that is not removed, everyone else only the clean ones.
 func (u *JobUsecase) Get(ctx context.Context, v *Viewer, id uuid.UUID) (*JobView, error) {
 	j, err := u.store.JobByID(ctx, id)
 	if errors.Is(err, repository.ErrNotFound) {
@@ -288,13 +290,19 @@ func (u *JobUsecase) Get(ctx context.Context, v *Viewer, id uuid.UUID) (*JobView
 	if err != nil {
 		return nil, fmt.Errorf("JobUsecase.Get: %w", err)
 	}
-	owner, ok := canRead(j, v)
-	if !ok {
-		return nil, ErrNotFound
-	}
-	views, err := u.views(ctx, []*entity.Job{j}, !owner)
+	access, err := readAccess(ctx, u.store, j, v)
 	if err != nil {
 		return nil, fmt.Errorf("JobUsecase.Get: %w", err)
+	}
+	if access == AccessNone {
+		return nil, ErrNotFound
+	}
+	views, err := u.views(ctx, []*entity.Job{j}, access != AccessOwner)
+	if err != nil {
+		return nil, fmt.Errorf("JobUsecase.Get: %w", err)
+	}
+	if access == AccessSummary {
+		views[0] = summaryView(views[0])
 	}
 	return &views[0], nil
 }
@@ -348,6 +356,13 @@ func (u *JobUsecase) ListOpen(ctx context.Context, f OpenFilter) (*Page[JobView]
 	p, err := u.page(ctx, js, limit, true, func(j *entity.Job) time.Time { return *j.PublishedAt })
 	if err != nil {
 		return nil, fmt.Errorf("JobUsecase.ListOpen: %w", err)
+	}
+	// ponytail: the list never shows the details of an nda job, not even to someone who signed (Q6).
+	// Upgrade: one batched HasNDAAcceptance query per page, then keep the full view for the signed.
+	for i, it := range p.Items {
+		if it.Job.Visibility == visNDA {
+			p.Items[i] = summaryView(it)
+		}
 	}
 	return p, nil
 }
@@ -411,14 +426,6 @@ func validateOpenFilter(f OpenFilter) error {
 		return nil
 	}
 	return &ValidationError{Fields: fields}
-}
-
-// canRead is the job read rule shared by Get and attachment downloads: an open
-// job is public (v == nil is a guest); a draft or closed one belongs to its
-// owner and moderators. owner reports whether v owns j.
-func canRead(j *entity.Job, v *Viewer) (owner, ok bool) {
-	owner = v != nil && v.AccountID == j.ClientID
-	return owner, owner || j.Status == statusOpen || (v != nil && v.isModerator())
 }
 
 // lockJob locks a live job, mapping "no such row" onto ErrNotFound.
@@ -565,7 +572,7 @@ func (u *JobUsecase) views(ctx context.Context, js []*entity.Job, cleanOnly bool
 		return nil, err
 	}
 	for i, j := range js {
-		out[i] = JobView{Job: j, Attachments: files[j.ID], ApplicantsCount: applicants[j.ID]}
+		out[i] = JobView{Job: j, Attachments: files[j.ID], ApplicantsCount: applicants[j.ID], Access: viewFull}
 		if out[i].Attachments == nil {
 			out[i].Attachments = []entity.Attachment{}
 		}

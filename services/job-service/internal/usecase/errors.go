@@ -23,6 +23,7 @@ var (
 	ErrUploadMismatch     = errors.New("uploaded object does not match declaration")
 	ErrOwnJob             = errors.New("cannot apply to own job")
 	ErrAlreadyApplied     = errors.New("already applied")
+	ErrNDARequired        = errors.New("nda not accepted")
 )
 
 // ValidationError carries one short English message per JSON field name.

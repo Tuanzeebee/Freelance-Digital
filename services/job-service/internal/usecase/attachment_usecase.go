@@ -292,16 +292,38 @@ func (u *AttachmentUsecase) Remove(ctx context.Context, v Viewer, jobID, id uuid
 	return nil
 }
 
-// Content returns the plaintext of a clean file to whoever may read its job
-// (canRead, the rule of JobUsecase.Get); any other file is ErrNotFound. A file
-// last scanned more than RescanAfter ago is scanned again first. Response
-// headers are the handler's job.
+// Content returns the plaintext of a clean file to whoever may read the details
+// of its job (readAccess, the rule of JobUsecase.Get); any other file is
+// ErrNotFound. The job gate runs before the file lookup, so a reader who has not
+// signed the NDA of a confidential job gets ErrNDARequired whether or not the
+// file id exists. A file last scanned more than RescanAfter ago is scanned again
+// first. Response headers are the handler's job.
 func (u *AttachmentUsecase) Content(ctx context.Context, v *Viewer, jobID, id uuid.UUID) (*entity.Attachment, []byte, error) {
-	j, a, err := u.find(ctx, jobID, id)
+	j, err := u.store.JobByID(ctx, jobID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, nil, ErrNotFound
+	}
 	if err != nil {
 		return nil, nil, fmt.Errorf("AttachmentUsecase.Content: %w", err)
 	}
-	if _, ok := canRead(j, v); !ok || a.ScanStatus != scanClean {
+	access, err := readAccess(ctx, u.store, j, v)
+	if err != nil {
+		return nil, nil, fmt.Errorf("AttachmentUsecase.Content: %w", err)
+	}
+	switch access {
+	case AccessNone:
+		return nil, nil, ErrNotFound
+	case AccessSummary:
+		return nil, nil, ErrNDARequired
+	}
+	a, err := u.store.AttachmentByID(ctx, jobID, id)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("AttachmentUsecase.Content: %w", err)
+	}
+	if a.ScanStatus != scanClean {
 		return nil, nil, ErrNotFound
 	}
 	// ponytail: whole file in memory (≤ 50MB), stream when limits grow
