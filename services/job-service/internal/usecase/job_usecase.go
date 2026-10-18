@@ -135,7 +135,9 @@ func (u *JobUsecase) Update(ctx context.Context, v Viewer, id uuid.UUID, in JobI
 		case statusDraft:
 			err = ValidateDraft(in)
 		case statusOpen:
-			err = ValidatePublish(in, now)
+			if err = ndaLocked(j, in); err == nil {
+				err = ValidatePublish(in, now)
+			}
 		default:
 			return ErrInvalidState
 		}
@@ -195,6 +197,14 @@ func (u *JobUsecase) Publish(ctx context.Context, v Viewer, id uuid.UUID) (*enti
 		}
 		j.Status, j.PublishedAt, j.UpdatedAt = statusOpen, ptr(now), now
 		markFlagged(j, now)
+		if j.Visibility == visNDA {
+			// The hash is fixed here: from now on visibility, penalty and extra terms cannot change (Update).
+			_, hash, err := RenderNDA(j)
+			if err != nil {
+				return err
+			}
+			j.NDATemplate, j.NDAHash = ndaTemplateV1, hash
+		}
 		out = j
 		return tx.SaveJob(ctx, j)
 	})
@@ -455,12 +465,45 @@ func markFlagged(j *entity.Job, now time.Time) {
 	}
 }
 
-// tidy trims the free-text fields; enums and the date stay strict.
+// tidy trims the free-text fields; enums and the date stay strict. It also
+// reduces the confidentiality fields to what is stored: an empty visibility is
+// public, the extra terms get the canonical spelling the NDA hash is taken over,
+// and a job that is not nda keeps no penalty or extra terms.
 func tidy(in JobInput) JobInput {
 	in.Title, in.Description = strings.TrimSpace(in.Title), strings.TrimSpace(in.Description)
 	in.TargetAudience, in.FigmaURL = strings.TrimSpace(in.TargetAudience), strings.TrimSpace(in.FigmaURL)
 	in.Skills, in.Deliverables = trimAll(in.Skills), trimAll(in.Deliverables)
+	in.Summary = strings.TrimSpace(in.Summary)
+	if in.Visibility == "" {
+		in.Visibility = visPublic
+	}
+	in.NDAExtraTerms = strings.TrimRight(canonicalText(in.NDAExtraTerms), "\n")
+	if in.Visibility != visNDA {
+		in.NDAPenaltyVND, in.NDAExtraTerms = 0, ""
+	}
 	return in
+}
+
+// ndaLocked rejects an edit of an open job that would change what a freelancer
+// may already have signed. It compares the stored fields with the request as
+// tidy left it, so a client that re-sends the whole body unchanged, or a stray
+// penalty on a public job, is not an error: only a value that would really change is.
+func ndaLocked(j *entity.Job, in JobInput) error {
+	const msg = "cannot change after publish"
+	f := map[string]string{}
+	if in.Visibility != j.Visibility {
+		f["visibility"] = msg
+	}
+	if in.NDAPenaltyVND != j.NDAPenaltyVND {
+		f["nda_penalty_vnd"] = msg
+	}
+	if in.NDAExtraTerms != j.NDAExtraTerms {
+		f["nda_extra_terms"] = msg
+	}
+	if len(f) == 0 {
+		return nil
+	}
+	return &ValidationError{Fields: f}
 }
 
 func trimAll(ss []string) []string {
@@ -486,6 +529,7 @@ func applyInput(j *entity.Job, in JobInput) error {
 	j.Skills, j.Description, j.Deliverables, j.TargetAudience = in.Skills, in.Description, in.Deliverables, in.TargetAudience
 	j.BudgetType, j.BudgetMinVND, j.BudgetMaxVND = in.BudgetType, in.BudgetMinVND, in.BudgetMaxVND
 	j.DurationDays, j.Deadline = in.DurationDays, in.Deadline
+	j.Visibility, j.Summary, j.NDAPenaltyVND, j.NDAExtraTerms = in.Visibility, in.Summary, in.NDAPenaltyVND, in.NDAExtraTerms
 	j.Flags = LinkFlags(slices.Concat([]string{in.Title, in.Description, in.TargetAudience}, in.Deliverables, in.Skills)...)
 	if j.Flags == nil {
 		j.Flags = []string{}
@@ -498,7 +542,8 @@ func inputOf(j *entity.Job) JobInput {
 	return JobInput{Title: j.Title, Category: j.Category, ProjectType: j.ProjectType, Level: j.Level, Description: j.Description,
 		TargetAudience: j.TargetAudience, FigmaURL: j.FigmaURL, BudgetType: j.BudgetType, Skills: j.Skills,
 		Deliverables: j.Deliverables, BudgetMinVND: j.BudgetMinVND, BudgetMaxVND: j.BudgetMaxVND,
-		DurationDays: j.DurationDays, Deadline: j.Deadline}
+		DurationDays: j.DurationDays, Deadline: j.Deadline,
+		Visibility: j.Visibility, Summary: j.Summary, NDAExtraTerms: j.NDAExtraTerms, NDAPenaltyVND: j.NDAPenaltyVND}
 }
 
 // views attaches the visible files and the applicant count to each job, one extra query each for the whole page.

@@ -92,8 +92,8 @@ func scanJob(row pgx.Row) (*entity.Job, error) {
 }
 
 // jobArgs maps an entity onto the columns InsertJob/SaveJob write: "" and 0 become NULL
-// (the CHECK constraints reject them) via nullif in the SQL. An empty Visibility
-// means "public" (the column default).
+// (the CHECK constraints reject them) via nullif in the SQL. Visibility is written as
+// given: an empty one fails its CHECK instead of quietly becoming public.
 func jobArgs(j *entity.Job) []any {
 	return []any{j.ID, j.ClientID, j.Status, j.Title, j.Category, j.ProjectType, j.Level, orEmpty(j.Skills),
 		j.Description, orEmpty(j.Deliverables), j.TargetAudience, j.FigmaURL, j.BudgetType, j.BudgetMinVND,
@@ -112,7 +112,7 @@ func (t *Tx) InsertJob(ctx context.Context, j *entity.Job) error {
 		VALUES ($1,$2,$3,$4,nullif($5,''),nullif($6,''),nullif($7,''),$8,$9,$10,$11,nullif($12,''),nullif($13,''),
 			nullif($14::bigint,0),nullif($15::bigint,0),nullif($16::int,0),nullif($17,'')::date,$18,$19,
 			nullif($20,''),$21,$22,$23,$24,$25,
-			coalesce(nullif($26,''),'public'),$27,nullif($28::bigint,0),$29,nullif($30,''),$31)`, jobArgs(j)...)
+			$26,$27,nullif($28::bigint,0),$29,nullif($30,''),$31)`, jobArgs(j)...)
 	if err != nil {
 		return fmt.Errorf("Tx.InsertJob: %w", err)
 	}
@@ -138,7 +138,7 @@ func (t *Tx) SaveJob(ctx context.Context, j *entity.Job) error {
 			budget_min_vnd = nullif($14::bigint,0), budget_max_vnd = nullif($15::bigint,0),
 			duration_days = nullif($16::int,0), deadline = nullif($17,'')::date, flags = $18, flagged_at = $19,
 			close_reason = nullif($20,''), published_at = $21, closed_at = $22, created_at = $23, updated_at = $24,
-			deleted_at = $25, visibility = coalesce(nullif($26,''),'public'), summary = $27,
+			deleted_at = $25, visibility = $26, summary = $27,
 			nda_penalty_vnd = nullif($28::bigint,0), nda_extra_terms = $29, nda_template = nullif($30,''), nda_hash = $31
 		WHERE id = $1`, jobArgs(j)...)
 	if err != nil {

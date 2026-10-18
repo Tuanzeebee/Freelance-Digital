@@ -233,6 +233,10 @@ type jobRequest struct {
 	BudgetMaxVND   int64    `json:"budget_max_vnd"`
 	DurationDays   int      `json:"duration_days"`
 	Deadline       string   `json:"deadline"`
+	Visibility     string   `json:"visibility"`
+	Summary        string   `json:"summary"`
+	NDAExtraTerms  string   `json:"nda_extra_terms"`
+	NDAPenaltyVND  int64    `json:"nda_penalty_vnd"`
 }
 
 // jobView is a job with its visible files. Job is the full entity for the

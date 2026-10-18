@@ -47,6 +47,9 @@ func insertJob(t *testing.T, s *Store, j *entity.Job) *entity.Job {
 	t.Helper()
 	j.ID, j.ClientID = uuid.New(), uuid.New()
 	j.Status, j.Title = "draft", "Brief "+j.ID.String()
+	if j.Visibility == "" {
+		j.Visibility = "public" // the store writes Visibility as given; the usecase tidies "" to public
+	}
 	j.CreatedAt = usec()
 	j.UpdatedAt = j.CreatedAt
 	if err := s.InTx(context.Background(), func(tx *Tx) error { return tx.InsertJob(context.Background(), j) }); err != nil {
@@ -255,12 +258,14 @@ func TestStore_SaveJob_NDAColumns_RoundTrip(t *testing.T) {
 			return err
 		}
 		j.NDAPenaltyVND, j.NDATemplate, j.NDAHash = 0, "", nil
+		j.Summary, j.NDAExtraTerms = "Edited summary", "Edited terms."
 		return tx.SaveJob(ctx, j)
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err = s.JobByID(ctx, pub.ID); err != nil || got.Visibility != "nda" || got.NDAPenaltyVND != 0 || got.NDATemplate != "" || got.NDAHash != nil {
+	if got, err = s.JobByID(ctx, pub.ID); err != nil || got.Visibility != "nda" || got.NDAPenaltyVND != 0 || got.NDATemplate != "" || got.NDAHash != nil ||
+		got.Summary != "Edited summary" || got.NDAExtraTerms != "Edited terms." {
 		t.Fatalf("after SaveJob = %+v, %v", got, err)
 	}
 }
@@ -276,6 +281,9 @@ func TestStore_InsertJob_BadNDAValues_RejectedByCheck(t *testing.T) {
 		"hash length":   {NDAHash: make([]byte, 31)},
 	} {
 		j.ID, j.ClientID, j.Status, j.CreatedAt, j.UpdatedAt = uuid.New(), uuid.New(), "draft", usec(), usec()
+		if j.Visibility == "" {
+			j.Visibility = "public" // so the CHECK under test is the one that fires, not the visibility one
+		}
 		err := s.InTx(context.Background(), func(tx *Tx) error { return tx.InsertJob(context.Background(), &j) })
 		var pgErr *pgconn.PgError
 		if !errors.As(err, &pgErr) || pgErr.Code != "23514" {

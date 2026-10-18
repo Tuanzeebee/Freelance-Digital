@@ -17,12 +17,21 @@ type JobInput struct {
 	BudgetMinVND, BudgetMaxVND                                                             int64
 	DurationDays                                                                           int
 	Deadline                                                                               string // "YYYY-MM-DD"; may be empty in a draft
+	// Confidentiality, always last: handler.jobRequest mirrors these fields and converts to JobInput by type.
+	Visibility, Summary, NDAExtraTerms string
+	NDAPenaltyVND                      int64
 }
 
 const (
 	minBudgetVND = 100_000
 	maxBudgetVND = 2_000_000_000
 	maxDays      = 365
+
+	minPenaltyVND = 100_000 // nda_penalty_vnd, same range as a budget
+	maxPenaltyVND = 2_000_000_000
+
+	maxSummary       = 300
+	maxNDAExtraTerms = 2000
 )
 
 var (
@@ -30,6 +39,7 @@ var (
 	projectTypes = []string{"one_time", "long_term"}
 	levels       = []string{"beginner", "intermediate", "expert"}
 	budgetTypes  = []string{"range", "fixed"}
+	visibilities = []string{visPublic, "anonymous", visNDA}
 
 	vnLoc = func() *time.Location {
 		loc, err := time.LoadLocation("Asia/Ho_Chi_Minh")
@@ -76,6 +86,7 @@ func validate(in JobInput, publish bool, now time.Time) error {
 	}
 	c.amount("duration_days", int64(in.DurationDays), 1, maxDays)
 	c.deadline(in.Deadline, now)
+	c.nda(in)
 	if len(c.f) == 0 {
 		return nil
 	}
@@ -150,6 +161,28 @@ func (c *checker) amount(field string, v, lo, hi int64) {
 	if v < 0 || v > hi || (c.publish && v < lo) {
 		c.fail(field, fmt.Sprintf("must be between %d and %d", lo, hi))
 	}
+}
+
+// nda checks the confidentiality fields. An empty visibility means public. The
+// summary is required, and the penalty (Civil Code art. 418 needs an agreed
+// amount) must be in range, only for a job that is published as nda. Penalty and
+// extra terms of any other job are cleared before storing (tidy), so a stray
+// penalty is not an error.
+func (c *checker) nda(in JobInput) {
+	vis := in.Visibility
+	if vis == "" {
+		vis = visPublic
+	}
+	c.enum("visibility", vis, visibilities)
+	c.text("summary", in.Summary, 0, maxSummary)
+	c.text("nda_extra_terms", in.NDAExtraTerms, 0, maxNDAExtraTerms)
+	if vis != visNDA {
+		return
+	}
+	if c.publish && strings.TrimSpace(in.Summary) == "" {
+		c.fail("summary", "required")
+	}
+	c.amount("nda_penalty_vnd", in.NDAPenaltyVND, minPenaltyVND, maxPenaltyVND)
 }
 
 func (c *checker) deadline(v string, now time.Time) {

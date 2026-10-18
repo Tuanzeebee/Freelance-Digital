@@ -315,3 +315,72 @@ func TestErrors_SentinelMatching(t *testing.T) {
 		t.Errorf("Error() = %q, want %q (sorted by field)", got, want)
 	}
 }
+
+func ndaJob() JobInput {
+	in := validJob()
+	in.Visibility, in.Summary = "nda", "Thiết kế lại trang bán hàng cho một thương hiệu cà phê"
+	in.NDAPenaltyVND, in.NDAExtraTerms = 5_000_000, "Không đăng ảnh thiết kế lên portfolio."
+	return in
+}
+
+func TestValidatePublish_NDARules(t *testing.T) {
+	cases := []struct {
+		name   string
+		mutate func(*JobInput)
+		field  string // "" = valid
+		msg    string // substring of the field message
+	}{
+		{"valid nda", func(j *JobInput) {}, "", ""},
+		{"summary empty", func(j *JobInput) { j.Summary = "" }, "summary", "required"},
+		{"summary blank", func(j *JobInput) { j.Summary = "  \n " }, "summary", "required"},
+		{"summary 300 chars", func(j *JobInput) { j.Summary = strings.Repeat("ạ", 300) }, "", ""},
+		{"summary 301 chars", func(j *JobInput) { j.Summary = strings.Repeat("a", 301) }, "summary", "at most 300 characters"},
+		{"summary control char", func(j *JobInput) { j.Summary = "ok\x00" }, "summary", "contains control characters"},
+		{"penalty zero", func(j *JobInput) { j.NDAPenaltyVND = 0 }, "nda_penalty_vnd", "must be between 100000 and 2000000000"},
+		{"penalty 99_999", func(j *JobInput) { j.NDAPenaltyVND = 99_999 }, "nda_penalty_vnd", "must be between 100000 and 2000000000"},
+		{"penalty 100_000", func(j *JobInput) { j.NDAPenaltyVND = 100_000 }, "", ""},
+		{"penalty 2_000_000_000", func(j *JobInput) { j.NDAPenaltyVND = 2_000_000_000 }, "", ""},
+		{"penalty 2_000_000_001", func(j *JobInput) { j.NDAPenaltyVND = 2_000_000_001 }, "nda_penalty_vnd", "must be between 100000 and 2000000000"},
+		{"extra terms empty", func(j *JobInput) { j.NDAExtraTerms = "" }, "", ""},
+		{"extra terms 2000 chars", func(j *JobInput) { j.NDAExtraTerms = strings.Repeat("a", 2000) }, "", ""},
+		{"extra terms 2001 chars", func(j *JobInput) { j.NDAExtraTerms = strings.Repeat("a", 2001) }, "nda_extra_terms", "at most 2000 characters"},
+		{"extra terms control char", func(j *JobInput) { j.NDAExtraTerms = "a\x07" }, "nda_extra_terms", "contains control characters"},
+		{"visibility unknown", func(j *JobInput) { j.Visibility = "secret" }, "visibility", "must be one of: public, anonymous, nda"},
+		{"public, NDA fields empty", func(j *JobInput) { *j = validJob() }, "", ""},
+		{"public, empty visibility", func(j *JobInput) { *j = validJob(); j.Visibility = "" }, "", ""},
+		{"public, stray penalty ignored", func(j *JobInput) { *j = validJob(); j.NDAPenaltyVND = 5 }, "", ""},
+		{"anonymous needs no summary or penalty", func(j *JobInput) { *j = validJob(); j.Visibility = "anonymous" }, "", ""},
+		{"public, long summary still capped", func(j *JobInput) { *j = validJob(); j.Summary = strings.Repeat("a", 301) }, "summary", "at most 300 characters"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			in := ndaJob()
+			c.mutate(&in)
+			err := ValidatePublish(in, testNow)
+			if c.field == "" {
+				if err != nil {
+					t.Fatalf("want valid, got %v", err)
+				}
+				return
+			}
+			if got := fieldsOf(t, err)[c.field]; !strings.Contains(got, c.msg) {
+				t.Fatalf("fields[%q] = %q, want it to contain %q", c.field, got, c.msg)
+			}
+		})
+	}
+}
+
+func TestValidateDraft_NDAFields_OnlyUpperBounds(t *testing.T) {
+	in := JobInput{Visibility: "nda"} // a fresh nda draft has no summary or penalty yet
+	if err := ValidateDraft(in); err != nil {
+		t.Fatalf("empty nda draft rejected: %v", err)
+	}
+	in.NDAPenaltyVND = 50_000 // below the publish minimum, still a draft
+	if err := ValidateDraft(in); err != nil {
+		t.Fatalf("small penalty in a draft rejected: %v", err)
+	}
+	in.NDAPenaltyVND = 2_000_000_001
+	if f := fieldsOf(t, ValidateDraft(in)); f["nda_penalty_vnd"] == "" {
+		t.Fatalf("want nda_penalty_vnd error, got %v", f)
+	}
+}
