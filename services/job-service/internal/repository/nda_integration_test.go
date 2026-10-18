@@ -315,3 +315,22 @@ func TestTx_HasNDAAcceptance_MatchesStore(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A row-level trigger does not fire on TRUNCATE, so 0004 adds statement-level ones.
+// Each attempt runs in a transaction that is rolled back, so a missing trigger
+// cannot empty the table.
+func TestStore_AppendOnly_Truncate_Rejected(t *testing.T) {
+	s, ctx := newStore(t), context.Background()
+	for _, table := range []string{"job.nda_acceptances", "job.access_log"} {
+		tx, err := s.pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = tx.Exec(ctx, `TRUNCATE `+table)
+		_ = tx.Rollback(ctx)
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.Code != "55000" {
+			t.Errorf("TRUNCATE %s: err = %v, want SQLSTATE 55000", table, err)
+		}
+	}
+}
