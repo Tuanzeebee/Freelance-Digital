@@ -374,6 +374,10 @@ func foldSkills(in []string) []string {
 }
 
 // ListFlagged is the moderation queue: open jobs with a risk flag, oldest flag first.
+// A moderator needs the content to moderate, so the page is not redacted; that makes
+// it a read of every nda job on it, and each one is logged as a view_details like a
+// Get is (Q5, same one-hour dedupe, the moderator's IP). When a write fails no page is
+// returned (fail closed).
 func (u *JobUsecase) ListFlagged(ctx context.Context, v Viewer, cursor string) (*Page[JobView], error) {
 	if !v.isModerator() {
 		return nil, ErrForbidden
@@ -389,6 +393,16 @@ func (u *JobUsecase) ListFlagged(ctx context.Context, v Viewer, cursor string) (
 	p, err := u.page(ctx, js, defaultPageSize, true, func(j *entity.Job) time.Time { return *j.FlaggedAt })
 	if err != nil {
 		return nil, fmt.Errorf("JobUsecase.ListFlagged: %w", err)
+	}
+	now := u.now()
+	for _, it := range p.Items {
+		access := AccessFull
+		if it.Job.ClientID == v.AccountID { // a moderator reading their own job is its owner, who is not logged
+			access = AccessOwner
+		}
+		if err := logRead(ctx, u.store, it.Job, access, &v, nil, now); err != nil {
+			return nil, fmt.Errorf("JobUsecase.ListFlagged: %w", err)
+		}
 	}
 	return p, nil
 }

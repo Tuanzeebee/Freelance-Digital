@@ -620,3 +620,97 @@ func TestReadAccess_OpenNDAJobCancelledContext_ErrorAndNone(t *testing.T) {
 		t.Fatalf("readAccess = %d, %v; want AccessNone and the error", got, err)
 	}
 }
+
+// flaggedNDA publishes an nda job whose description carries a contact link, so it
+// lands in the moderation queue, and takes it out of the queue again when the test
+// ends (an access log row cannot be deleted, so later runs should not log it again).
+func (e *env) flaggedNDA(owner Viewer) uuid.UUID {
+	e.t.Helper()
+	in := ndaInput(tagOf())
+	in.Description += " t.me/x"
+	id := e.open(owner, in)
+	e.t.Cleanup(func() {
+		_, _ = e.pool.Exec(context.Background(), `UPDATE job.jobs SET status = 'closed' WHERE id = $1`, id)
+	})
+	return id
+}
+
+func TestJob_ListFlagged_NDAJob_LoggedForModerator(t *testing.T) {
+	e := newEnv(t)
+	c, m := clientViewer(), modViewer()
+	m.IP = "203.0.113.9"
+	ndaJob := e.flaggedNDA(c)
+	pub := validInput(tagOf())
+	pub.Description += " t.me/x"
+	publicJob := e.open(c, pub)
+	// a moderator who owns an nda job reads it as its owner, which is not logged (Q5)
+	own := Viewer{AccountID: uuid.New(), Roles: []string{"CLIENT", "MODERATOR"}}
+	ownJob := e.flaggedNDA(own)
+
+	t0 := time.Now().UTC().Truncate(time.Microsecond)
+	e.jobs.now = func() time.Time { return t0 }
+	var item *JobView
+	for _, it := range e.flaggedQueue(m) {
+		if it.Job.ID == ndaJob {
+			item = &it
+		}
+	}
+	if item == nil {
+		t.Fatal("the flagged nda job is not in the queue")
+	}
+	if item.Access != viewFull || item.Job.Description == "" {
+		t.Fatalf("queue item = access %q, description %q: the moderator must get the full job", item.Access, item.Job.Description)
+	}
+	rows := e.accessRows(ndaJob)
+	if len(rows) != 1 {
+		t.Fatalf("%d log rows after the moderator read the queue, want 1", len(rows))
+	}
+	if r := rows[0]; r.Action != "view_details" || r.AccountID != m.AccountID || r.JobID != ndaJob || r.AttachmentID != nil ||
+		r.IP != "203.0.113.9" || !r.At.Equal(t0) {
+		t.Fatalf("row = %+v", r)
+	}
+	if n := len(e.accessRows(publicJob)); n != 0 {
+		t.Fatalf("a flagged public job has %d log rows, want none", n)
+	}
+
+	e.flaggedQueue(m) // same hour: no new row
+	if n := len(e.accessRows(ndaJob)); n != 1 {
+		t.Fatalf("%d log rows after a second read within the hour, want 1", n)
+	}
+	e.jobs.now = func() time.Time { return t0.Add(61 * time.Minute) }
+	e.flaggedQueue(m)
+	if n := len(e.accessRows(ndaJob)); n != 2 {
+		t.Fatalf("%d log rows after a read 61 minutes later, want 2", n)
+	}
+
+	e.flaggedQueue(own)
+	for _, r := range e.accessRows(ownJob) {
+		if r.AccountID == own.AccountID {
+			t.Fatalf("the moderator who owns the job was logged reading it: %+v", r)
+		}
+	}
+}
+
+func TestJob_ListFlagged_NDALogFails_ErrorAndNoPage(t *testing.T) {
+	e, ctx := newEnv(t), context.Background()
+	ndaJob := e.flaggedNDA(clientViewer())
+	m := modViewer()
+	e.failAccessLogFor(m.AccountID)
+
+	// the queue is oldest first and may hold more than one page, so walk it until the nda job's page
+	for cursor := ""; ; {
+		page, err := e.jobs.ListFlagged(ctx, m, cursor)
+		if err != nil {
+			if page != nil || errors.Is(err, ErrNotFound) || errors.Is(err, ErrForbidden) {
+				t.Fatalf("ListFlagged = %+v, %v, want the log error and no page (fail closed, Q5)", page, err)
+			}
+			break
+		}
+		if cursor = page.NextCursor; cursor == "" {
+			t.Fatal("ListFlagged returned every page although the access log cannot be written")
+		}
+	}
+	if rows := e.accessRows(ndaJob); len(rows) != 0 {
+		t.Fatalf("%d rows, want none", len(rows))
+	}
+}
