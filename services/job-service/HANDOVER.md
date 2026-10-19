@@ -415,6 +415,6 @@ Kịch bản này là Phụ lục A của [plan P0](../../docs/superpowers/plans
 | U17 | A | Đi hết wizard, bấm Đăng | Mở "Xem trước NDA" dạng trang A4: quốc hiệu, Job ID, các điều đánh số, khối ký, mã SHA-256 rút gọn, nhãn BẢN DEMO. Chưa tick thì nút Đăng bị khoá; tick xong bấm Đăng thì job được đăng. "Tải PDF" mở hộp thoại in | |
 | U18 | F1 | Ký NDA của job U17, rồi A vào "Quản lý job", bấm "Tạo phiên bản NDA mới", thêm một điều, Xem trước, tick, Tạo phiên bản 2 | F1 mở lại job thì thấy "NDA đã có phiên bản mới: cần ký lại", không có form ứng tuyển. F1 xem lại được "bản bạn đã ký (phiên bản 1)" | |
 | U19 | F1 | Ký phiên bản 2 | Chi tiết và form ứng tuyển mở lại. Đề xuất đã nộp trước đó vẫn còn | |
-| U20 | A | Đăng job NDA ở chế độ "Tải lên PDF", chọn một file PDF thật | Chip "Đang quét an toàn..." rồi "Đã quét: an toàn". Ô mức phạt bị ẩn. Xem trước NDA vẽ được từng trang PDF | |
+| U20 | A | Đăng job NDA ở chế độ "Tải lên PDF", chọn một file PDF thật | Chip "Đang quét an toàn..." rồi "Đã quét: an toàn". Ô mức phạt bị ẩn. Xem trước NDA vẽ được từng trang PDF. Bấm "Chọn file khác" thì file mới thay file cũ; bấm "Xoá file" thì quay về "Chọn file PDF", và khi đó không đăng được vì chưa có file | |
 | U21 | F2 | Mở job U20 khi chưa ký, đọc NDA rồi tải PDF | Đọc được NDA, nhưng mô tả và tệp brief vẫn khoá. A mở "Ai đã xem / tải" thì thấy dòng "Tải file NDA" của F2 | |
 | U22 | A | Tạo PDF có JavaScript (ví dụ một file mẫu `/JavaScript`), chọn làm NDA rồi Đăng | Chip báo "Bị từ chối (…)", đăng bị chặn với thông báo file NDA bị từ chối | |
