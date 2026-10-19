@@ -149,6 +149,9 @@ var requireRoutes = []struct{ method, path string }{
 	{"POST", "/api/v1/jobs/{id}/proposals"}, {"GET", "/api/v1/jobs/{id}/proposals"}, {"GET", "/api/v1/me/proposals"},
 	{"POST", "/api/v1/me/proposals/{id}/withdraw"},
 	{"GET", "/api/v1/jobs/{id}/nda"}, {"POST", "/api/v1/jobs/{id}/nda/accept"}, {"GET", "/api/v1/jobs/{id}/access-log"},
+	// ADR-014
+	{"GET", "/api/v1/jobs/nda-templates"}, {"GET", "/api/v1/jobs/{id}/nda/file"},
+	{"POST", "/api/v1/jobs/{id}/nda/versions/preview"}, {"POST", "/api/v1/jobs/{id}/nda/versions"},
 }
 
 func fill(path string) string {
@@ -212,6 +215,15 @@ func TestRegister_BadInputRejectedBeforeUsecase(t *testing.T) {
 		{"POST", "/api/v1/jobs/" + id + "/nda/accept", `{`, 400, "VALIDATION_ERROR"},
 		{"POST", "/api/v1/jobs/" + id + "/nda/accept", `{"nda_hash":1}`, 400, "VALIDATION_ERROR"},
 		{"GET", "/api/v1/jobs/nope/access-log", ``, 404, "NOT_FOUND"},
+		// ADR-014
+		{"POST", "/api/v1/jobs/" + id + "/publish", `{`, 400, "VALIDATION_ERROR"},
+		{"POST", "/api/v1/jobs/" + id + "/publish", `{"nda_confirmed_hash":1}`, 400, "VALIDATION_ERROR"},
+		{"GET", "/api/v1/jobs/nope/nda/file", ``, 404, "NOT_FOUND"},
+		{"POST", "/api/v1/jobs/nope/nda/versions/preview", `{}`, 404, "NOT_FOUND"},
+		{"POST", "/api/v1/jobs/" + id + "/nda/versions/preview", `{`, 400, "VALIDATION_ERROR"},
+		{"POST", "/api/v1/jobs/nope/nda/versions", `{}`, 404, "NOT_FOUND"},
+		{"POST", "/api/v1/jobs/" + id + "/nda/versions", `{`, 400, "VALIDATION_ERROR"},
+		{"POST", "/api/v1/jobs/" + id + "/nda/versions", `{"base_version":"one"}`, 400, "VALIDATION_ERROR"},
 	} {
 		if code, env := do(t, app, tc.method, tc.path, tc.body, h); code != tc.status || errCode(env) != tc.code {
 			t.Errorf("%s %s: %d %v, want %d %s", tc.method, tc.path, code, env, tc.status, tc.code)
@@ -353,8 +365,8 @@ func TestJobRequest_KeysMatchJobEntity(t *testing.T) {
 	_ = json.Unmarshal(raw, &job)
 	reqRaw, _ := json.Marshal(jobRequest{})
 	_ = json.Unmarshal(reqRaw, &req)
-	if len(req) != 18 {
-		t.Fatalf("jobRequest has %d keys, want 18", len(req))
+	if len(req) != 22 { // 18 in P0 + nda_mode, nda_template, nda_articles, nda_file_id (ADR-014)
+		t.Fatalf("jobRequest has %d keys, want 22", len(req))
 	}
 	for k := range req {
 		if _, ok := job[k]; !ok {
@@ -557,6 +569,10 @@ func TestFail_NDAErrors_Mapped(t *testing.T) {
 	}{
 		{usecase.ErrNDARequired, 403, "NDA_REQUIRED"},
 		{usecase.ErrNDAChanged, 409, "NDA_CHANGED"},
+		{usecase.ErrNDAFileScanning, 409, "NDA_FILE_SCANNING"},
+		{&usecase.NDAFileRejectedError{Reason: "active_content"}, 422, "NDA_FILE_REJECTED"},
+		{usecase.ErrNDAUnchanged, 409, "NDA_UNCHANGED"},
+		{&usecase.NDAVersionExistsError{Version: 2}, 409, "NDA_VERSION_EXISTS"},
 	} {
 		status, env := do(t, failApp(fmt.Errorf("JobUsecase.AcceptNDA: %w", tc.err)), "GET", "/", "", nil)
 		if status != tc.status || errCode(env) != tc.code || env["success"] != false {
@@ -582,6 +598,43 @@ func TestViewerOf_ForwardedFor_IPSet(t *testing.T) {
 		_, raw := doRaw(t, app, "GET", "/", "", hdr)
 		if string(raw) != want {
 			t.Errorf("X-Forwarded-For %q: IP %q, want %q", xff, raw, want)
+		}
+	}
+}
+
+func TestFail_NDAFileAndVersionErrors_DetailsCarryReasonAndVersion(t *testing.T) {
+	_, env := do(t, failApp(fmt.Errorf("x: %w", &usecase.NDAFileRejectedError{Reason: "active_content"})), "GET", "/", "", nil)
+	if d, _ := errBlock(env)["details"].(map[string]any); d["reject_reason"] != "active_content" {
+		t.Errorf("rejected details = %v", errBlock(env))
+	}
+	_, env = do(t, failApp(fmt.Errorf("x: %w", &usecase.NDAVersionExistsError{Version: 2})), "GET", "/", "", nil)
+	if d, _ := errBlock(env)["details"].(map[string]any); d["version"] != float64(2) {
+		t.Errorf("version exists details = %v", errBlock(env))
+	}
+}
+
+// /jobs/nda-templates is registered before /jobs/:id, which would take it for a job id.
+func TestHandler_NDATemplates_RouteNotShadowedByID(t *testing.T) {
+	status, env := do(t, newApp(New(nil, nil, nil, nil)), "GET", "/api/v1/jobs/nda-templates", "", signed(uuid.NewString(), "CLIENT"))
+	data, _ := env["data"].([]any)
+	if status != 200 || len(data) != 4 {
+		t.Fatalf("got %d with %d templates (%v), want 200 and 4", status, len(data), env)
+	}
+	first, _ := data[0].(map[string]any)
+	if first["code"] != "general-v2" || first["articles"] == nil {
+		t.Fatalf("first template = %v", first)
+	}
+}
+
+func TestHandler_Version_QueryParamValidation(t *testing.T) {
+	app, id, hdr := newApp(New(nil, nil, nil, nil)), uuid.NewString(), signed(uuid.NewString(), "FREELANCER")
+	for _, route := range []string{"/nda", "/nda/file"} {
+		for _, v := range []string{"abc", "0", "-1", "1000001", "1.5"} {
+			status, env := do(t, app, "GET", "/api/v1/jobs/"+id+route+"?version="+v, "", hdr)
+			fields, _ := errBlock(env)["details"].(map[string]any)["fields"].(map[string]any)
+			if status != 400 || errCode(env) != "VALIDATION_ERROR" || fields["version"] == nil {
+				t.Errorf("%s?version=%s: %d %v, want 400 on version", route, v, status, env)
+			}
 		}
 	}
 }
