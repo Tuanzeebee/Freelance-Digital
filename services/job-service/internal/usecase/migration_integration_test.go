@@ -219,3 +219,39 @@ func TestMigration0005_Down_OnlyBackfill_RoundTrips(t *testing.T) {
 		}
 	}
 }
+
+// 0006 only adds the outbox. Its down refuses while an event waits to be published: dropping
+// the table would silently lose notifications that were promised in a committed transaction.
+func TestMigration0006_DownWithPending_Refuses(t *testing.T) {
+	pool, ctx := migratedDB(t, 6), context.Background()
+	for _, key := range []string{"job.closed", "job.proposal_submitted"} {
+		if _, err := pool.Exec(ctx, `INSERT INTO job.outbox (exchange, routing_key, payload) VALUES ('fdasmart.events', $1, '{}')`, key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// the first row is out; the second still waits, which is enough to refuse
+	if _, err := pool.Exec(ctx, `UPDATE job.outbox SET published_at = now() WHERE routing_key = 'job.closed'`); err != nil {
+		t.Fatal(err)
+	}
+	err := runMigration(pool, 6, "down")
+	if err == nil || !strings.Contains(err.Error(), "refusing to roll back 0006_outbox") {
+		t.Fatalf("0006 down = %v, want the refusal", err)
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM job.outbox`).Scan(&n); err != nil || n != 2 {
+		t.Fatalf("outbox rows after refused down = %d, %v; want both kept", n, err)
+	}
+}
+
+func TestMigration0006_Down_AllPublished_RoundTrips(t *testing.T) {
+	pool, ctx := migratedDB(t, 6), context.Background()
+	if _, err := pool.Exec(ctx, `INSERT INTO job.outbox (exchange, routing_key, payload, published_at)
+		VALUES ('fdasmart.events', 'job.closed', '{}', now())`); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []string{"down", "up"} {
+		if err := runMigration(pool, 6, step); err != nil {
+			t.Fatalf("0006 %s: %v", step, err)
+		}
+	}
+}

@@ -13,7 +13,7 @@ func clearEnv(t *testing.T) {
 	for _, k := range []string{"PORT", "DATABASE_URL", "REDIS_URL", "INTERNAL_HMAC_SECRET", "APP_ENV",
 		"MINIO_ENDPOINT", "MINIO_PUBLIC_ENDPOINT", "MINIO_ACCESS_KEY", "MINIO_SECRET_KEY", "MINIO_USE_SSL",
 		"CLAMD_ADDR", "JOB_DATA_KEY", "JOB_STAGING_BUCKET", "JOB_ATTACH_BUCKET", "ATTACH_MAX_BYTES",
-		"ATTACH_MAX_FILES", "ATTACH_UPLOAD_TTL", "RESCAN_AFTER", "STRIKE_LIMIT", "STRIKE_WINDOW", "JOBS_PER_DAY"} {
+		"ATTACH_MAX_FILES", "ATTACH_UPLOAD_TTL", "RESCAN_AFTER", "STRIKE_LIMIT", "STRIKE_WINDOW", "JOBS_PER_DAY", "RABBITMQ_URL"} {
 		t.Setenv(k, "")
 	}
 }
@@ -53,6 +53,9 @@ func TestLoad_Defaults_Applied(t *testing.T) {
 	}
 	if cfg.ClamdAddr != "clamav:3310" || cfg.RedisURL != "redis://redis:6379/4" {
 		t.Errorf("clamd/redis = %q / %q", cfg.ClamdAddr, cfg.RedisURL)
+	}
+	if cfg.RabbitURL != "amqp://guest:guest@rabbitmq:5672/" {
+		t.Errorf("RabbitURL = %q", cfg.RabbitURL)
 	}
 	// AES-256 needs exactly 32 bytes; the dev fallback must satisfy it.
 	if len(cfg.DataKey) != 32 {
@@ -103,5 +106,27 @@ func TestLoad_SameStagingAndAttachBucket_Error(t *testing.T) {
 	t.Setenv("JOB_ATTACH_BUCKET", "job-files")
 	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "JOB_ATTACH_BUCKET") {
 		t.Fatalf("err = %v, want an error naming JOB_ATTACH_BUCKET", err)
+	}
+}
+
+func TestConfig_ProductionGuestRabbitURL_Refused(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("INTERNAL_HMAC_SECRET", "a-real-secret")
+	t.Setenv("MINIO_SECRET_KEY", "a-real-minio-secret")
+	t.Setenv("JOB_DATA_KEY", "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")
+	// RABBITMQ_URL unset: the default carries guest:guest
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "RABBITMQ_URL") {
+		t.Fatalf("err = %v, want RABBITMQ_URL error", err)
+	}
+	if strings.Contains(err.Error(), "guest:guest@") {
+		t.Fatalf("the error leaks the broker credentials: %v", err)
+	}
+
+	t.Setenv("RABBITMQ_URL", "amqp://job:s3cret@rabbitmq:5672/")
+	cfg, err := Load()
+	if err != nil || cfg.RabbitURL != "amqp://job:s3cret@rabbitmq:5672/" {
+		t.Fatalf("Load with a real broker login: %v", err)
 	}
 }

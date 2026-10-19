@@ -16,6 +16,7 @@ import (
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/config"
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/db"
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/handler"
+	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/queue"
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/redisx"
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/repository"
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/storage"
@@ -59,6 +60,16 @@ func main() {
 
 	proposals := usecase.NewProposalUsecase(store)
 
+	// The publisher dials on its first publish, so a dead broker never keeps job-service from
+	// serving HTTP; events wait in the outbox and the relay retries.
+	pub := queue.NewRabbitPublisher(cfg.RabbitURL)
+	defer pub.Close()
+	relayDone := make(chan struct{})
+	go func() {
+		defer close(relayDone)
+		queue.RunOutboxRelay(ctx, store, pub, time.Second)
+	}()
+
 	app := fiber.New(fiber.Config{
 		AppName:               "job-service",
 		DisableStartupMessage: true,
@@ -88,4 +99,10 @@ func main() {
 	<-sig
 	log.Println("shutting down...")
 	_ = app.ShutdownWithTimeout(10 * time.Second)
+	cancel() // stop the relay before the deferred pool and publisher close under it
+	select {
+	case <-relayDone:
+	case <-time.After(10 * time.Second):
+		log.Println("outbox relay did not stop in time")
+	}
 }

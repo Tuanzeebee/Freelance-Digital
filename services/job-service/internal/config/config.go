@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -20,6 +21,10 @@ type Config struct {
 	// InternalHMACSecret verifies the gateway-signed X-User-* identity
 	// headers (packages/go-auth). Must match the gateway's value.
 	InternalHMACSecret string
+
+	// RabbitURL is where the outbox relay publishes events. job-service starts without a reachable
+	// broker; events wait in the outbox.
+	RabbitURL string
 
 	// Attachments: MinIO buckets, clamd, sealing key.
 	MinIOEndpoint       string
@@ -61,6 +66,7 @@ func Load() (*Config, error) {
 		StagingBucket:       getEnv("JOB_STAGING_BUCKET", "job-staging"),
 		AttachBucket:        getEnv("JOB_ATTACH_BUCKET", "job-attachments"),
 		ClamdAddr:           getEnv("CLAMD_ADDR", "clamav:3310"),
+		RabbitURL:           getEnv("RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/"),
 	}
 	if cfg.StagingBucket == cfg.AttachBucket {
 		// Staging holds unscanned uploads and expires; sharing it would mix them with sealed files.
@@ -97,6 +103,10 @@ func Load() (*Config, error) {
 	}
 	if cfg.DataKey, err = loadDataKey(prod); err != nil {
 		return nil, err
+	}
+	if prod && strings.Contains(cfg.RabbitURL, "guest:guest@") {
+		// the message never repeats the URL: it carries the broker password
+		return nil, fmt.Errorf("config.Load: RABBITMQ_URL must not use the default guest login in production")
 	}
 	return cfg, nil
 }
