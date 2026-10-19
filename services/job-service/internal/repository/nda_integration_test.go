@@ -58,10 +58,24 @@ func insertJob(t *testing.T, s *Store, j *entity.Job) *entity.Job {
 	return j
 }
 
+// addVersion publishes a version of the job's NDA whose text hashes to hash, so an
+// acceptance of it satisfies the foreign key of 0005 (an acceptance is always of a version).
+func addVersion(t *testing.T, s *Store, jobID uuid.UUID, hash []byte) {
+	t.Helper()
+	if _, err := s.pool.Exec(context.Background(), `INSERT INTO job.nda_versions
+		(job_id, version, mode, template, hash, created_by, confirmed_at, confirmation)
+		SELECT $1, coalesce(max(version), 0) + 1, 'template', 'nda-v1', $2, gen_random_uuid(), now(), 'explicit'
+		FROM job.nda_versions WHERE job_id = $1
+		ON CONFLICT (job_id, hash) DO NOTHING`, jobID, hash); err != nil {
+		t.Fatalf("addVersion: %v", err)
+	}
+}
+
 func TestStore_NDAAcceptance_InsertTwice_KeepsFirstAcceptedAt(t *testing.T) {
 	s, ctx := newStore(t), context.Background()
 	j := insertJob(t, s, &entity.Job{})
 	acct, hash := uuid.New(), hashOf("nda-v1 text")
+	addVersion(t, s, j.ID, hash)
 	first := usec()
 
 	a1, err := s.InsertNDAAcceptance(ctx, &entity.NDAAcceptance{JobID: j.ID, AccountID: acct, NDAHash: hash,
@@ -102,6 +116,7 @@ func TestStore_AppendOnly_UpdateOrDelete_Rejected(t *testing.T) {
 	s, ctx := newStore(t), context.Background()
 	j := insertJob(t, s, &entity.Job{})
 	acct := uuid.New()
+	addVersion(t, s, j.ID, hashOf("x"))
 	if _, err := s.InsertNDAAcceptance(ctx, &entity.NDAAcceptance{JobID: j.ID, AccountID: acct, NDAHash: hashOf("x"), AcceptedAt: usec()}); err != nil {
 		t.Fatal(err)
 	}
@@ -296,6 +311,7 @@ func TestTx_HasNDAAcceptance_MatchesStore(t *testing.T) {
 	s, ctx := newStore(t), context.Background()
 	j := insertJob(t, s, &entity.Job{})
 	acct, hash := uuid.New(), hashOf("nda-v1 text")
+	addVersion(t, s, j.ID, hash)
 	if _, err := s.InsertNDAAcceptance(ctx, &entity.NDAAcceptance{JobID: j.ID, AccountID: acct, NDAHash: hash, AcceptedAt: usec()}); err != nil {
 		t.Fatal(err)
 	}
@@ -342,6 +358,7 @@ func TestStore_NDAAcceptance_ConcurrentSame_SecondGetsFirstRow(t *testing.T) {
 	s, ctx := newStore(t), context.Background()
 	j := insertJob(t, s, &entity.Job{})
 	acct, hash, first := uuid.New(), hashOf("nda-v1 text"), usec()
+	addVersion(t, s, j.ID, hash)
 
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {

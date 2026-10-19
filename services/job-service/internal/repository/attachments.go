@@ -27,21 +27,21 @@ func oneAttachment(row pgx.Row) (*entity.Attachment, error) {
 func (t *Tx) InsertAttachment(ctx context.Context, a *entity.Attachment) error {
 	if _, err := t.tx.Exec(ctx, `
 		INSERT INTO job.attachments (id, job_id, uploaded_by, filename, size_bytes, content_hash, mime_type,
-			scan_status, reject_reason, storage_key, scanned_at, created_at, deleted_at)
-		VALUES ($1,$2,$3,$4,$5,$6,nullif($7,''),$8,nullif($9,''),$10,$11,$12,$13)`,
+			scan_status, reject_reason, storage_key, scanned_at, created_at, deleted_at, purpose)
+		VALUES ($1,$2,$3,$4,$5,$6,nullif($7,''),$8,nullif($9,''),$10,$11,$12,$13,coalesce(nullif($14,''),'brief'))`,
 		a.ID, a.JobID, a.UploadedBy, a.Filename, a.SizeBytes, a.ContentHash, a.MimeType,
-		a.ScanStatus, a.RejectReason, a.StorageKey, a.ScannedAt, a.CreatedAt, a.DeletedAt); err != nil {
+		a.ScanStatus, a.RejectReason, a.StorageKey, a.ScannedAt, a.CreatedAt, a.DeletedAt, a.Purpose); err != nil {
 		return fmt.Errorf("Tx.InsertAttachment: %w", err)
 	}
 	return nil
 }
 
-// CountAttachments counts the job's files toward the per-job limit: removed
-// and rejected files do not count.
+// CountAttachments counts the job's brief files toward the per-job limit: removed
+// and rejected files, and the NDA file, do not count.
 func (t *Tx) CountAttachments(ctx context.Context, jobID uuid.UUID) (int, error) {
 	var n int
 	if err := t.tx.QueryRow(ctx, `SELECT count(*) FROM job.attachments
-		WHERE job_id = $1 AND deleted_at IS NULL AND scan_status <> 'rejected'`, jobID).Scan(&n); err != nil {
+		WHERE job_id = $1 AND deleted_at IS NULL AND scan_status <> 'rejected' AND purpose = 'brief'`, jobID).Scan(&n); err != nil {
 		return 0, fmt.Errorf("Tx.CountAttachments: %w", err)
 	}
 	return n, nil
