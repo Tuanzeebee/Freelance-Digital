@@ -44,6 +44,21 @@ paths:
         "400": { description: "VALIDATION_ERROR | SELF_PURCHASE | RAIL_UNAVAILABLE (no price for this rail, or wallet rail disabled)" }
         "403": { description: "WALLET_REQUIRED — pay by QR, or connect and verify a wallet" }
         "409": { description: "OFFER_UNAVAILABLE | ALREADY_PURCHASED | ORDER_OPEN (open order on the other rail; details.order_id)" }
+  /orders/payment-methods:
+    get:
+      summary: payment_method values POST /orders accepts in this deployment
+      description: |
+        `vietqr` is always listed. `avalanche_fuji_native` is a Fuji demo (ADR-011),
+        listed only when PAYMENT_TREASURY_ADDRESS is set.
+      responses:
+        "200":
+          description: Envelope with `{methods}`
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  methods: { type: array, items: { type: string, enum: [vietqr, avalanche_fuji_native] } }
   /orders/{id}:
     get:
       x-phase: 2

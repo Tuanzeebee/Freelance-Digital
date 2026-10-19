@@ -1,0 +1,566 @@
+package usecase
+
+import (
+	"context"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+
+	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/entity"
+	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/repository"
+)
+
+// Job statuses (CHECK constraint of job.jobs).
+const (
+	statusDraft  = "draft"
+	statusOpen   = "open"
+	statusClosed = "closed"
+)
+
+const (
+	defaultPageSize = 20
+	maxPageSize     = 50
+	maxCloseReason  = 200
+	maxSearchRunes  = 100 // ListOpen: longest q
+	maxSearchSkills = 15  // ListOpen: most skills in one filter
+)
+
+// JobSettings are the anti-abuse limits of job posting.
+type JobSettings struct {
+	JobsPerDay   int           // new jobs per client per 24h
+	StrikeLimit  int           // malicious files within StrikeWindow that lock posting
+	StrikeWindow time.Duration // look-back of the strike count
+	RescanAfter  time.Duration // verdicts later than this after upload are re-scans, not strikes
+}
+
+// JobView is a job with its visible files and its number of submitted proposals.
+type JobView struct {
+	Job             *entity.Job         `json:"job"`
+	Attachments     []entity.Attachment `json:"attachments"`
+	ApplicantsCount int                 `json:"applicants_count"`
+}
+
+// Page is one keyset page; NextCursor is empty on the last page.
+type Page[T any] struct {
+	Items      []T    `json:"items"`
+	NextCursor string `json:"next_cursor,omitempty"`
+}
+
+// OpenFilter narrows the public job list. Limit defaults to 20 and is capped at 50.
+type OpenFilter struct {
+	Category, Q, Cursor string
+	Skills              []string
+	Limit               int
+}
+
+// JobUsecase runs the job lifecycle: draft, edit, publish, close, delete, read.
+type JobUsecase struct {
+	store *repository.Store
+	cfg   JobSettings
+	now   func() time.Time
+}
+
+// NewJobUsecase returns a JobUsecase. Timestamps are UTC at Postgres precision.
+// It panics on a non-positive strike setting or RescanAfter: a zero value
+// would silently turn the posting block off, so main must fail at startup.
+func NewJobUsecase(store *repository.Store, cfg JobSettings) *JobUsecase {
+	mustStrikeSettings("NewJobUsecase", cfg.StrikeLimit, cfg.StrikeWindow, cfg.RescanAfter)
+	return &JobUsecase{store: store, cfg: cfg, now: func() time.Time { return time.Now().UTC().Truncate(time.Microsecond) }}
+}
+
+func ptr[T any](v T) *T { return &v }
+
+// CreateDraft stores a new draft for a client, subject to the posting lock and the daily quota.
+func (u *JobUsecase) CreateDraft(ctx context.Context, v Viewer, in JobInput) (*entity.Job, error) {
+	if !v.isClient() {
+		return nil, ErrForbidden
+	}
+	in = tidy(in)
+	if err := ValidateDraft(in); err != nil {
+		return nil, fmt.Errorf("JobUsecase.CreateDraft: %w", err)
+	}
+	now := u.now()
+	j := &entity.Job{ID: uuid.New(), ClientID: v.AccountID, Status: statusDraft, CreatedAt: now, UpdatedAt: now}
+	if err := applyInput(j, in); err != nil {
+		return nil, fmt.Errorf("JobUsecase.CreateDraft: %w", err)
+	}
+	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
+		// Strike check, quota count and insert must not interleave with the same account's other creates.
+		if err := tx.LockPosting(ctx, v.AccountID); err != nil {
+			return err
+		}
+		if err := checkNotBlocked(ctx, tx, v.AccountID, now, u.cfg.StrikeLimit, u.cfg.StrikeWindow, u.cfg.RescanAfter); err != nil {
+			return err
+		}
+		n, err := tx.CountJobsSince(ctx, v.AccountID, now.Add(-24*time.Hour))
+		if err != nil {
+			return err
+		}
+		if n >= u.cfg.JobsPerDay {
+			return ErrRateLimited
+		}
+		return tx.InsertJob(ctx, j)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("JobUsecase.CreateDraft: %w", err)
+	}
+	return j, nil
+}
+
+// Update replaces the whole content of the owner's draft or open job. An open
+// job must stay publishable, and its flags are recomputed so an edit cannot
+// sneak a contact link past moderation.
+func (u *JobUsecase) Update(ctx context.Context, v Viewer, id uuid.UUID, in JobInput) (*entity.Job, error) {
+	if !v.isClient() {
+		return nil, ErrForbidden
+	}
+	in = tidy(in)
+	var out *entity.Job
+	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
+		j, err := lockJob(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if j.ClientID != v.AccountID {
+			return ErrNotFound
+		}
+		now := u.now()
+		switch j.Status {
+		case statusDraft:
+			err = ValidateDraft(in)
+		case statusOpen:
+			err = ValidatePublish(in, now)
+		default:
+			return ErrInvalidState
+		}
+		if err != nil {
+			return err
+		}
+		if err = applyInput(j, in); err != nil {
+			return err
+		}
+		if j.Status == statusOpen {
+			markFlagged(j, now)
+		}
+		j.UpdatedAt = now
+		out = j
+		return tx.SaveJob(ctx, j)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("JobUsecase.Update: %w", err)
+	}
+	return out, nil
+}
+
+// Publish opens the owner's draft. Repeating it on an open job returns that job.
+func (u *JobUsecase) Publish(ctx context.Context, v Viewer, id uuid.UUID) (*entity.Job, error) {
+	if !v.isClient() {
+		return nil, ErrForbidden
+	}
+	var out *entity.Job
+	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
+		j, err := lockJob(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if j.ClientID != v.AccountID {
+			return ErrNotFound
+		}
+		switch j.Status {
+		case statusOpen:
+			out = j
+			return nil
+		case statusClosed:
+			return ErrInvalidState
+		}
+		now := u.now()
+		if err = checkNotBlocked(ctx, tx, v.AccountID, now, u.cfg.StrikeLimit, u.cfg.StrikeWindow, u.cfg.RescanAfter); err != nil {
+			return err
+		}
+		if err = ValidatePublish(inputOf(j), now); err != nil {
+			return err
+		}
+		pending, err := tx.PendingAttachmentIDs(ctx, j.ID)
+		if err != nil {
+			return err
+		}
+		if len(pending) > 0 {
+			return &PendingError{IDs: pending}
+		}
+		j.Status, j.PublishedAt, j.UpdatedAt = statusOpen, ptr(now), now
+		markFlagged(j, now)
+		out = j
+		return tx.SaveJob(ctx, j)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("JobUsecase.Publish: %w", err)
+	}
+	return out, nil
+}
+
+// Close ends a draft or open job. The owner gives the reason; a moderator may
+// close any job, and the reason is then prefixed so the owner can tell. Closing
+// a closed job returns it unchanged.
+func (u *JobUsecase) Close(ctx context.Context, v Viewer, id uuid.UUID, reason string) (*entity.Job, error) {
+	if !v.isClient() && !v.isModerator() {
+		return nil, ErrForbidden
+	}
+	reason = strings.TrimSpace(reason)
+	if n := utf8.RuneCountInString(reason); n < 1 || n > maxCloseReason || hasControl(reason) || !utf8.ValidString(reason) {
+		return nil, fmt.Errorf("JobUsecase.Close: %w", &ValidationError{Fields: map[string]string{
+			"reason": fmt.Sprintf("must be 1 to %d characters without control characters", maxCloseReason)}})
+	}
+	var out *entity.Job
+	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
+		j, err := lockJob(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		owner := j.ClientID == v.AccountID
+		if !owner && !v.isModerator() {
+			return ErrNotFound
+		}
+		if j.Status == statusClosed {
+			out = j
+			return nil
+		}
+		if !owner {
+			reason = "moderation: " + reason
+		}
+		now := u.now()
+		j.Status, j.CloseReason, j.ClosedAt, j.UpdatedAt = statusClosed, reason, ptr(now), now
+		out = j
+		return tx.SaveJob(ctx, j)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("JobUsecase.Close: %w", err)
+	}
+	return out, nil
+}
+
+// Delete soft-deletes the owner's job in any state.
+func (u *JobUsecase) Delete(ctx context.Context, v Viewer, id uuid.UUID) error {
+	if !v.isClient() {
+		return ErrForbidden
+	}
+	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
+		j, err := lockJob(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if j.ClientID != v.AccountID {
+			return ErrNotFound
+		}
+		now := u.now()
+		j.DeletedAt, j.UpdatedAt = ptr(now), now
+		return tx.SaveJob(ctx, j)
+	})
+	if err != nil {
+		return fmt.Errorf("JobUsecase.Delete: %w", err)
+	}
+	return nil
+}
+
+// Get returns a job. An open job is public (v == nil is a guest); a draft or
+// closed one belongs to its owner and moderators. The owner sees every file
+// that is not removed, everyone else only the clean ones.
+func (u *JobUsecase) Get(ctx context.Context, v *Viewer, id uuid.UUID) (*JobView, error) {
+	j, err := u.store.JobByID(ctx, id)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("JobUsecase.Get: %w", err)
+	}
+	owner, ok := canRead(j, v)
+	if !ok {
+		return nil, ErrNotFound
+	}
+	views, err := u.views(ctx, []*entity.Job{j}, !owner)
+	if err != nil {
+		return nil, fmt.Errorf("JobUsecase.Get: %w", err)
+	}
+	return &views[0], nil
+}
+
+// ListMine pages the client's own jobs, newest first, optionally of one status.
+func (u *JobUsecase) ListMine(ctx context.Context, v Viewer, status, cursor string) (*Page[JobView], error) {
+	return u.listMine(ctx, v, status, cursor, defaultPageSize)
+}
+
+func (u *JobUsecase) listMine(ctx context.Context, v Viewer, status, cursor string, limit int) (*Page[JobView], error) {
+	if !v.isClient() {
+		return nil, ErrForbidden
+	}
+	if status != "" && !slices.Contains([]string{statusDraft, statusOpen, statusClosed}, status) {
+		return nil, fmt.Errorf("JobUsecase.ListMine: %w", &ValidationError{Fields: map[string]string{
+			"status": "must be one of: draft, open, closed"}})
+	}
+	after, err := decodeCursor(cursor)
+	if err != nil {
+		return nil, fmt.Errorf("JobUsecase.ListMine: %w", err)
+	}
+	js, err := u.store.MyJobs(ctx, v.AccountID, status, after, limit+1)
+	if err != nil {
+		return nil, fmt.Errorf("JobUsecase.ListMine: %w", err)
+	}
+	p, err := u.page(ctx, js, limit, false, func(j *entity.Job) time.Time { return j.CreatedAt })
+	if err != nil {
+		return nil, fmt.Errorf("JobUsecase.ListMine: %w", err)
+	}
+	return p, nil
+}
+
+// ListOpen pages the public open jobs, newest published first.
+func (u *JobUsecase) ListOpen(ctx context.Context, f OpenFilter) (*Page[JobView], error) {
+	if err := validateOpenFilter(f); err != nil {
+		return nil, fmt.Errorf("JobUsecase.ListOpen: %w", err)
+	}
+	after, err := decodeCursor(f.Cursor)
+	if err != nil {
+		return nil, fmt.Errorf("JobUsecase.ListOpen: %w", err)
+	}
+	limit := f.Limit
+	if limit <= 0 {
+		limit = defaultPageSize
+	}
+	limit = min(limit, maxPageSize)
+	js, err := u.store.OpenJobs(ctx, repository.OpenQuery{Category: f.Category, Q: strings.TrimSpace(f.Q), Skills: foldSkills(f.Skills)}, after, limit+1)
+	if err != nil {
+		return nil, fmt.Errorf("JobUsecase.ListOpen: %w", err)
+	}
+	p, err := u.page(ctx, js, limit, true, func(j *entity.Job) time.Time { return *j.PublishedAt })
+	if err != nil {
+		return nil, fmt.Errorf("JobUsecase.ListOpen: %w", err)
+	}
+	return p, nil
+}
+
+// foldSkills lower-cases and de-duplicates a skill filter; the store compares skills case-insensitively.
+func foldSkills(in []string) []string {
+	out := make([]string, 0, len(in))
+	for _, s := range in {
+		if s = strings.ToLower(s); !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// ListFlagged is the moderation queue: open jobs with a risk flag, oldest flag first.
+func (u *JobUsecase) ListFlagged(ctx context.Context, v Viewer, cursor string) (*Page[JobView], error) {
+	if !v.isModerator() {
+		return nil, ErrForbidden
+	}
+	after, err := decodeCursor(cursor)
+	if err != nil {
+		return nil, fmt.Errorf("JobUsecase.ListFlagged: %w", err)
+	}
+	js, err := u.store.FlaggedJobs(ctx, after, defaultPageSize+1)
+	if err != nil {
+		return nil, fmt.Errorf("JobUsecase.ListFlagged: %w", err)
+	}
+	p, err := u.page(ctx, js, defaultPageSize, true, func(j *entity.Job) time.Time { return *j.FlaggedAt })
+	if err != nil {
+		return nil, fmt.Errorf("JobUsecase.ListFlagged: %w", err)
+	}
+	return p, nil
+}
+
+// --- helpers
+
+// validateOpenFilter guards the public list: NUL and invalid UTF-8 make
+// Postgres fail with SQLSTATE 22021, which would surface as a 500 on an
+// unauthenticated endpoint. It also bounds q and the skills list.
+func validateOpenFilter(f OpenFilter) error {
+	fields := map[string]string{}
+	unsafe := func(s string) bool { return hasControl(s) || !utf8.ValidString(s) }
+	const badText = "contains control characters or invalid UTF-8"
+	switch {
+	case unsafe(f.Q):
+		fields["q"] = badText
+	case utf8.RuneCountInString(strings.TrimSpace(f.Q)) > maxSearchRunes:
+		fields["q"] = fmt.Sprintf("at most %d characters", maxSearchRunes)
+	}
+	if f.Category != "" && !slices.Contains(categories, f.Category) {
+		fields["category"] = "must be one of: " + strings.Join(categories, ", ")
+	}
+	switch {
+	case len(f.Skills) > maxSearchSkills:
+		fields["skills"] = fmt.Sprintf("at most %d items", maxSearchSkills)
+	case slices.ContainsFunc(f.Skills, unsafe):
+		fields["skills"] = badText
+	}
+	if len(fields) == 0 {
+		return nil
+	}
+	return &ValidationError{Fields: fields}
+}
+
+// canRead is the job read rule shared by Get and attachment downloads: an open
+// job is public (v == nil is a guest); a draft or closed one belongs to its
+// owner and moderators. owner reports whether v owns j.
+func canRead(j *entity.Job, v *Viewer) (owner, ok bool) {
+	owner = v != nil && v.AccountID == j.ClientID
+	return owner, owner || j.Status == statusOpen || (v != nil && v.isModerator())
+}
+
+// lockJob locks a live job, mapping "no such row" onto ErrNotFound.
+func lockJob(ctx context.Context, tx *repository.Tx, id uuid.UUID) (*entity.Job, error) {
+	j, err := tx.LockJob(ctx, id)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, ErrNotFound
+	}
+	return j, err
+}
+
+// mustStrikeSettings is the startup guard of the posting lock: zero limit or
+// window never blocks, and a zero rescanAfter makes every verdict a re-scan
+// (no strikes at all).
+func mustStrikeSettings(who string, limit int, window, rescanAfter time.Duration) {
+	if limit <= 0 || window <= 0 || rescanAfter <= 0 {
+		panic(fmt.Sprintf("%s: StrikeLimit, StrikeWindow and RescanAfter must be positive (got %d, %s, %s)", who, limit, window, rescanAfter))
+	}
+}
+
+// checkNotBlocked enforces the posting lock shared by jobs and attachments:
+// limit files rejected as malicious at upload within window (re-scan verdicts,
+// which come at least rescanAfter after upload, do not count).
+func checkNotBlocked(ctx context.Context, tx *repository.Tx, account uuid.UUID, now time.Time, limit int, window, rescanAfter time.Duration) error {
+	n, err := tx.CountStrikes(ctx, account, now.Add(-window), rescanAfter)
+	if err != nil {
+		return err
+	}
+	if n >= limit {
+		return ErrPostingBlocked
+	}
+	return nil
+}
+
+// markFlagged starts the moderation clock of an open job that carries flags
+// and keeps the earliest mark; an edit that leaves no flags clears it, so the
+// job leaves the moderation queue.
+func markFlagged(j *entity.Job, now time.Time) {
+	switch {
+	case len(j.Flags) == 0:
+		j.FlaggedAt = nil
+	case j.FlaggedAt == nil:
+		j.FlaggedAt = ptr(now)
+	}
+}
+
+// tidy trims the free-text fields; enums and the date stay strict.
+func tidy(in JobInput) JobInput {
+	in.Title, in.Description = strings.TrimSpace(in.Title), strings.TrimSpace(in.Description)
+	in.TargetAudience, in.FigmaURL = strings.TrimSpace(in.TargetAudience), strings.TrimSpace(in.FigmaURL)
+	in.Skills, in.Deliverables = trimAll(in.Skills), trimAll(in.Deliverables)
+	return in
+}
+
+func trimAll(ss []string) []string {
+	out := make([]string, len(ss))
+	for i, s := range ss {
+		out[i] = strings.TrimSpace(s)
+	}
+	return out
+}
+
+// applyInput copies validated input onto j, normalises the Figma link and
+// recomputes the risk flags from every text the client wrote.
+func applyInput(j *entity.Job, in JobInput) error {
+	j.FigmaURL = ""
+	if in.FigmaURL != "" {
+		u, err := NormalizeFigmaURL(in.FigmaURL)
+		if err != nil {
+			return err
+		}
+		j.FigmaURL = u
+	}
+	j.Title, j.Category, j.ProjectType, j.Level = in.Title, in.Category, in.ProjectType, in.Level
+	j.Skills, j.Description, j.Deliverables, j.TargetAudience = in.Skills, in.Description, in.Deliverables, in.TargetAudience
+	j.BudgetType, j.BudgetMinVND, j.BudgetMaxVND = in.BudgetType, in.BudgetMinVND, in.BudgetMaxVND
+	j.DurationDays, j.Deadline = in.DurationDays, in.Deadline
+	j.Flags = LinkFlags(slices.Concat([]string{in.Title, in.Description, in.TargetAudience}, in.Deliverables, in.Skills)...)
+	if j.Flags == nil {
+		j.Flags = []string{}
+	}
+	return nil
+}
+
+// inputOf is the stored content of j as a JobInput, for ValidatePublish.
+func inputOf(j *entity.Job) JobInput {
+	return JobInput{Title: j.Title, Category: j.Category, ProjectType: j.ProjectType, Level: j.Level, Description: j.Description,
+		TargetAudience: j.TargetAudience, FigmaURL: j.FigmaURL, BudgetType: j.BudgetType, Skills: j.Skills,
+		Deliverables: j.Deliverables, BudgetMinVND: j.BudgetMinVND, BudgetMaxVND: j.BudgetMaxVND,
+		DurationDays: j.DurationDays, Deadline: j.Deadline}
+}
+
+// views attaches the visible files and the applicant count to each job, one extra query each for the whole page.
+func (u *JobUsecase) views(ctx context.Context, js []*entity.Job, cleanOnly bool) ([]JobView, error) {
+	out := make([]JobView, len(js))
+	if len(js) == 0 {
+		return out, nil
+	}
+	ids := make([]uuid.UUID, len(js))
+	for i, j := range js {
+		ids[i] = j.ID
+	}
+	files, err := u.store.AttachmentsFor(ctx, ids, cleanOnly)
+	if err != nil {
+		return nil, err
+	}
+	applicants, err := u.store.ApplicantsCount(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i, j := range js {
+		out[i] = JobView{Job: j, Attachments: files[j.ID], ApplicantsCount: applicants[j.ID]}
+		if out[i].Attachments == nil {
+			out[i].Attachments = []entity.Attachment{}
+		}
+	}
+	return out, nil
+}
+
+// page cuts the limit+1 rows fetched down to one page; key is the keyset column of the sort.
+func (u *JobUsecase) page(ctx context.Context, js []*entity.Job, limit int, cleanOnly bool, key func(*entity.Job) time.Time) (*Page[JobView], error) {
+	next := ""
+	if len(js) > limit {
+		js = js[:limit]
+		next = encodeCursor(key(js[limit-1]), js[limit-1].ID)
+	}
+	views, err := u.views(ctx, js, cleanOnly)
+	if err != nil {
+		return nil, err
+	}
+	return &Page[JobView]{Items: views, NextCursor: next}, nil
+}
+
+// encodeCursor is base64url("<RFC3339Nano>|<uuid>"); decodeCursor("") is the first page.
+func encodeCursor(t time.Time, id uuid.UUID) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(t.UTC().Format(time.RFC3339Nano) + "|" + id.String()))
+}
+
+func decodeCursor(s string) (*repository.Cursor, error) {
+	if s == "" {
+		return nil, nil
+	}
+	bad := &ValidationError{Fields: map[string]string{"cursor": "invalid cursor"}}
+	raw, err := base64.RawURLEncoding.DecodeString(s)
+	if err != nil {
+		return nil, bad
+	}
+	ts, idStr, ok := strings.Cut(string(raw), "|")
+	at, errT := time.Parse(time.RFC3339Nano, ts)
+	id, errI := uuid.Parse(idStr)
+	if !ok || errT != nil || errI != nil {
+		return nil, bad
+	}
+	return &repository.Cursor{At: at, ID: id}, nil
+}

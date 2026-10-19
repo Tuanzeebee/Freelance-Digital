@@ -4,6 +4,7 @@ FROM golang:1.26-alpine AS builder
 ENV GOTOOLCHAIN=local
 WORKDIR /src
 COPY packages/go-auth/ packages/go-auth/
+COPY packages/go-filescan/ packages/go-filescan/
 COPY services/dispute-service/go.mod services/dispute-service/go.sum services/dispute-service/
 WORKDIR /src/services/dispute-service
 RUN --mount=type=cache,target=/go/pkg/mod go mod download

@@ -314,6 +314,50 @@ func TestWalletVerify_BannedAccount_Rejected(t *testing.T) {
 	}
 }
 
+// MFA off: the wallet signature alone signs in, as before.
+func TestWalletVerify_TOTPOff_IssuesSession(t *testing.T) {
+	fx := newAuthFixture(t)
+	first := fx.walletLogin(t, addr1, key1)
+
+	second := fx.walletLogin(t, addr1, key1)
+	if second.AccessToken == "" || second.MFARequired || second.Account.ID != first.Account.ID {
+		t.Fatalf("wallet login without TOTP must issue a session: %+v", second)
+	}
+}
+
+// MFA on: the wallet signature is only the first factor. No session until
+// /auth/mfa/verify accepts the TOTP code.
+func TestWalletVerify_TOTPOn_RequiresTOTPCode(t *testing.T) {
+	fx := newAuthFixture(t)
+	first := fx.walletLogin(t, addr1, key1)
+	id := first.Account.ID
+	if _, _, err := fx.uc.TOTPSetup(context.Background(), id); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	secret := fx.totpSecretPlain(t, id)
+	if _, err := fx.uc.TOTPConfirm(context.Background(), id, fx.totpCode(t, secret, 0)); err != nil {
+		t.Fatalf("confirm: %v", err)
+	}
+	base := time.Now().UTC() // confirm used the current step
+	fx.uc.now = func() time.Time { return base.Add(totpPeriod * time.Second) }
+	sessions := len(fx.refresh.tokens)
+
+	out := fx.walletLogin(t, addr1, key1)
+	if !out.MFARequired || out.MFAToken == "" || out.AccessToken != "" || out.RefreshToken != "" {
+		t.Fatalf("want only an mfa token; got %+v", out)
+	}
+	if len(fx.refresh.tokens) != sessions || fx.countAudit("login.mfa_required") != 1 {
+		t.Fatalf("no session before TOTP: refresh=%d audit=%v", len(fx.refresh.tokens), fx.audit.actions)
+	}
+	if _, err := fx.uc.MFAVerify(context.Background(), out.MFAToken, "000000", SessionMeta{}); !errors.Is(err, ErrMFACodeInvalid) {
+		t.Fatalf("wrong code: err = %v", err)
+	}
+	done, err := fx.uc.MFAVerify(context.Background(), out.MFAToken, fx.totpCode(t, secret, 0), SessionMeta{})
+	if err != nil || done.AccessToken == "" || done.Account.ID != id {
+		t.Fatalf("TOTP code must finish the wallet login: out=%+v err=%v", done, err)
+	}
+}
+
 // ---- auth-8: linking ----
 
 // linkWallet runs the authenticated link flow for an account.

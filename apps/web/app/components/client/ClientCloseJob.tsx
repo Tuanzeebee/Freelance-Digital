@@ -2,48 +2,41 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { 
-  ArrowLeft,  
-  AlertTriangle, 
-  HelpCircle, 
-  Briefcase, 
+import {
+  ArrowLeft,
+  AlertTriangle,
+  HelpCircle,
+  Briefcase,
   CheckCircle2,
 } from 'lucide-react';
+
+import { errorMessage } from '../../../lib/api';
+import { formatDate } from '../../../lib/format';
+import { CATEGORY, formatBudget, formatDeadline, useJobMutations, type JobView } from '../../../lib/jobs';
 
 interface ClientCloseJobProps {
   lang: 'VN' | 'EN';
   theme: 'light' | 'dark';
-  selectedJob?: {
-    id: string;
-    title: string;
-    category: string;
-    postedDate: string;
-    deadline: string;
-    budget: string;
-    applicants: number;
-  };
-  onBack: () => void;
+  selectedJob?: JobView;
+onBack: () => void;
   onConfirmSuccess: (actionType: 'close' | 'delete', reason: string) => void;
 }
 
 export default function ClientCloseJob({ 
   lang, 
-  selectedJob = {
-    id: '1',
-    title: "Thiết kế Landing Page SaaS",
-    category: "Web Design / UI/UX",
-    postedDate: "20/05/2025",
-    deadline: "01/06/2025",
-    budget: "2,500 USDC",
-    applicants: 3
-  }, 
+  selectedJob,
   onBack, 
   onConfirmSuccess 
 }: ClientCloseJobProps) {
   const isVN = lang === 'VN';
   const [actionType, setActionType] = useState<'close' | 'delete'>('close');
-  const [reason, setReason] = useState('Đã tìm được ứng viên phù hợp ngoài nền tảng');
+  // Index into `reasons` (index 0 is the disabled placeholder), so the choice survives a language switch.
+  // The server requires a reason, so the last option ("Khác" / "Other") is preselected.
+  const [reasonIdx, setReasonIdx] = useState(5);
   const [showConfirmSuccess, setShowConfirmSuccess] = useState(false);
+  const [errorText, setErrorText] = useState('');
+  const { close, remove } = useJobMutations();
+  const pending = close.isPending || remove.isPending;
 
   const reasons = isVN ? [
     "Chọn lý do...",
@@ -61,13 +54,36 @@ export default function ClientCloseJob({
     "Other"
   ];
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (!selectedJob || pending || showConfirmSuccess) return;
+    const reason = reasons[reasonIdx];
+    setErrorText('');
+    try {
+      if (actionType === 'close') await close.mutateAsync({ id: selectedJob.job.id, reason });
+      else await remove.mutateAsync(selectedJob.job.id);
+    } catch (err) {
+      setErrorText(errorMessage(err, lang));
+      return;
+    }
     setShowConfirmSuccess(true);
     setTimeout(() => {
       setShowConfirmSuccess(false);
       onConfirmSuccess(actionType, reason);
     }, 2000);
   };
+
+  if (!selectedJob) {
+    return (
+      <div className="max-w-5xl mx-auto bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 rounded-2xl p-12 text-center space-y-4">
+        <Briefcase className="w-12 h-12 text-slate-300 dark:text-slate-700 mx-auto" />
+        <p className="text-sm font-extrabold text-slate-900 dark:text-white">{isVN ? 'Chưa chọn Job nào' : 'No job selected'}</p>
+        <button type="button" onClick={onBack} className="text-xs font-extrabold text-[#0052FF] hover:underline">
+          {isVN ? 'Quay lại danh sách Job' : 'Back to your jobs'}
+        </button>
+      </div>
+    );
+  }
+  const { job, applicants_count } = selectedJob;
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -115,16 +131,16 @@ export default function ClientCloseJob({
                 <Briefcase className="w-6 h-6" />
               </div>
               <div>
-                <h2 className="text-base font-extrabold text-slate-900 dark:text-white font-heading">{selectedJob.title}</h2>
-                <p className="text-[11px] font-bold text-slate-400 dark:text-slate-500 mt-0.5">{selectedJob.category}</p>
+                <h2 className="text-base font-extrabold text-slate-900 dark:text-white font-heading">{job.title}</h2>
+                <p className="text-[11px] font-bold text-slate-400 dark:text-slate-500 mt-0.5">{job.category ? CATEGORY[job.category][isVN ? 'vn' : 'en'] : '—'}</p>
               </div>
             </div>
 
             {/* Status tag */}
             <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-900/30 px-4 py-3 rounded-xl border border-slate-100 dark:border-slate-800/40">
               <span className="text-xs font-bold text-slate-500">{isVN ? "Trạng thái tuyển dụng" : "Recruitment Status"}</span>
-              <span className="px-2.5 py-0.5 bg-emerald-50 dark:bg-emerald-950/35 text-emerald-500 text-[10px] font-extrabold rounded-md">
-                {isVN ? "Đang tuyển" : "Active Recruiting"}
+              <span className={`px-2.5 py-0.5 text-[10px] font-extrabold rounded-md ${job.status === 'open' ? 'bg-emerald-50 dark:bg-emerald-950/35 text-emerald-500' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'}`}>
+                {job.status === 'open' ? (isVN ? "Đang tuyển" : "Active Recruiting") : job.status === 'draft' ? (isVN ? "Nháp" : "Draft") : (isVN ? "Đã đóng" : "Closed")}
               </span>
             </div>
 
@@ -132,15 +148,15 @@ export default function ClientCloseJob({
             <div className="grid grid-cols-3 gap-3 text-xs py-1">
               <div className="space-y-1">
                 <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">{isVN ? "ĐĂNG NGÀY" : "POSTED ON"}</span>
-                <span className="font-extrabold text-slate-800 dark:text-slate-200">{selectedJob.postedDate}</span>
+                <span className="font-extrabold text-slate-800 dark:text-slate-200">{formatDate(job.published_at ?? job.created_at, lang)}</span>
               </div>
               <div className="space-y-1">
                 <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">{isVN ? "HẠN NỘP" : "DEADLINE"}</span>
-                <span className="font-extrabold text-slate-800 dark:text-slate-200">{selectedJob.deadline}</span>
+                <span className="font-extrabold text-slate-800 dark:text-slate-200">{formatDeadline(job.deadline)}</span>
               </div>
               <div className="space-y-1">
                 <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">{isVN ? "NGÂN SÁCH" : "BUDGET"}</span>
-                <span className="font-extrabold text-slate-850 dark:text-slate-100">{selectedJob.budget}</span>
+                <span className="font-extrabold text-slate-850 dark:text-slate-100">{formatBudget(job)}</span>
               </div>
             </div>
 
@@ -149,15 +165,15 @@ export default function ClientCloseJob({
             {/* Stats section exactly matching mockup 4 */}
             <div className="grid grid-cols-3 gap-4 text-center">
               <div className="bg-slate-50 dark:bg-slate-900/20 p-3.5 rounded-xl border border-slate-100 dark:border-slate-800/40">
-                <span className="text-xs font-extrabold text-slate-900 dark:text-white block">3</span>
+                <span className="text-xs font-extrabold text-slate-900 dark:text-white block">{applicants_count}</span>
                 <span className="text-[10px] text-slate-400 font-bold block mt-0.5">{isVN ? "Ứng tuyển" : "Applicants"}</span>
               </div>
               <div className="bg-slate-50 dark:bg-slate-900/20 p-3.5 rounded-xl border border-slate-100 dark:border-slate-800/40">
-                <span className="text-xs font-extrabold text-slate-900 dark:text-white block">45</span>
+                <span className="text-xs font-extrabold text-slate-900 dark:text-white block">—</span>
                 <span className="text-[10px] text-slate-400 font-bold block mt-0.5">{isVN ? "Đã xem" : "Views"}</span>
               </div>
               <div className="bg-slate-50 dark:bg-slate-900/20 p-3.5 rounded-xl border border-slate-100 dark:border-slate-800/40">
-                <span className="text-xs font-extrabold text-slate-900 dark:text-white block">12</span>
+                <span className="text-xs font-extrabold text-slate-900 dark:text-white block">—</span>
                 <span className="text-[10px] text-slate-400 font-bold block mt-0.5">{isVN ? "Đã lưu" : "Saves"}</span>
               </div>
             </div>
@@ -252,20 +268,24 @@ export default function ClientCloseJob({
           {/* Reason Selection Dropdown */}
           <div className="space-y-2">
             <label className="text-[10px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-widest block">
-              {isVN ? "Lý do (tùy chọn)" : "Reason for action (Optional)"}
+              {isVN ? "Lý do" : "Reason for action"}
             </label>
             <select
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              value={reasonIdx}
+              onChange={(e) => setReasonIdx(Number(e.target.value))}
               className="w-full px-4 py-3 text-xs font-bold rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-slate-850 dark:text-white outline-none focus:border-red-500"
             >
               {reasons.map((r, i) => (
-                <option key={i} value={r} disabled={i === 0}>
+                <option key={i} value={i} disabled={i === 0}>
                   {r}
                 </option>
               ))}
             </select>
           </div>
+
+          {errorText && (
+            <p role="alert" className="text-xs font-bold text-red-600 dark:text-red-400">{errorText}</p>
+          )}
 
           {/* Form Actions */}
           <div className="pt-4 border-t border-slate-100 dark:border-slate-800/60 flex items-center justify-between gap-4">
@@ -279,7 +299,8 @@ export default function ClientCloseJob({
             <button
               type="button"
               onClick={handleSubmit}
-              className="flex-1 py-3 text-xs font-extrabold text-white bg-red-600 hover:bg-red-700 rounded-xl transition-all shadow-md shadow-red-600/10 hover:shadow-red-600/20 active:scale-98 text-center"
+              disabled={pending || showConfirmSuccess}
+              className="flex-1 py-3 text-xs font-extrabold text-white bg-red-600 hover:bg-red-700 rounded-xl transition-all shadow-md shadow-red-600/10 hover:shadow-red-600/20 active:scale-98 text-center disabled:opacity-60"
             >
               {isVN ? "Xác nhận" : "Confirm Action"}
             </button>

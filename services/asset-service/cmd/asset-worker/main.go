@@ -12,13 +12,13 @@ import (
 	"syscall"
 	"time"
 
+	filescan "github.com/Tuanzeebee/Freelance-Digital/packages/go-filescan"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/config"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/db"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/metrics"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/queue"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/redisx"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/repository"
-	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/scan"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/search"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/storage"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/usecase"
@@ -53,7 +53,7 @@ func main() {
 	}
 
 	assets := repository.NewAssetRepository(pool)
-	worker := usecase.NewWorkerUsecase(assets, store, &scan.Clamd{Addr: cfg.ClamdAddr},
+	worker := usecase.NewWorkerUsecase(assets, store, &filescan.Clamd{Addr: cfg.ClamdAddr},
 		usecase.Buckets{Staging: cfg.BucketStaging, Originals: cfg.BucketOriginals},
 		usecase.ZipLimits{MaxDeclaredBytes: cfg.MaxDeclaredBytes, MaxMemberBytes: cfg.MaxMemberBytes, MaxFiles: cfg.MaxFiles},
 		cfg.KEK)

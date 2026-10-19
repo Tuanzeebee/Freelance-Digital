@@ -1,6 +1,6 @@
 # ADR-004: Module 05 Escrow & Transactions — thanh toán hai luồng (QR + ví) trên một state machine escrow
 
-- **Trạng thái:** Accepted — CP0 duyệt 2026-09-28; triển khai theo phase (phụ lục cuối file)
+- **Trạng thái:** Accepted — CP0 duyệt 2026-09-28; triển khai theo phase (phụ lục cuối file). **Một phần bị thay bởi [ADR-011](011-payment-vietqr-primary-crypto-demo.md) (2026-10-16):** hai rail không còn ngang nhau. Chỉ `FIAT_QR` (VietQR) nhận tiền thật; `ONCHAIN_WALLET` chỉ chạy demo trên Fuji.
 - **Người quyết định:** Tuan (owner), đề xuất bởi Claude Code
 - **Tham chiếu:**
   - [Spec Module 05](../../services/asset-service/05_ESCROW_TRANSACTIONS.md)

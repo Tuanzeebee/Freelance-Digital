@@ -235,7 +235,7 @@ func TestAvatarURLs_WithStoredKey(t *testing.T) {
 	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 100, 100))); err != nil {
 		t.Fatalf("png: %v", err)
 	}
-	if _, err := fx.uc.UploadAvatar(context.Background(), p.ID, buf.Bytes()); err != nil {
+	if _, err := fx.uc.UploadAvatar(context.Background(), p.ID, []string{"FREELANCER"}, buf.Bytes()); err != nil {
 		t.Fatalf("upload: %v", err)
 	}
 	pub, err := fx.uc.GetPublic(context.Background(), "with-avatar", uuid.Nil)

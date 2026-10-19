@@ -1,0 +1,107 @@
+package config
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+// clearEnv blanks every variable Load reads so the host environment cannot
+// leak into a test.
+func clearEnv(t *testing.T) {
+	t.Helper()
+	for _, k := range []string{"PORT", "DATABASE_URL", "REDIS_URL", "INTERNAL_HMAC_SECRET", "APP_ENV",
+		"MINIO_ENDPOINT", "MINIO_PUBLIC_ENDPOINT", "MINIO_ACCESS_KEY", "MINIO_SECRET_KEY", "MINIO_USE_SSL",
+		"CLAMD_ADDR", "JOB_DATA_KEY", "JOB_STAGING_BUCKET", "JOB_ATTACH_BUCKET", "ATTACH_MAX_BYTES",
+		"ATTACH_MAX_FILES", "ATTACH_UPLOAD_TTL", "RESCAN_AFTER", "STRIKE_LIMIT", "STRIKE_WINDOW", "JOBS_PER_DAY"} {
+		t.Setenv(k, "")
+	}
+}
+
+func TestLoad_Defaults_Applied(t *testing.T) {
+	clearEnv(t)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Port != "8088" {
+		t.Errorf("Port = %q, want 8088", cfg.Port)
+	}
+	if cfg.AttachMaxBytes != 52428800 {
+		t.Errorf("AttachMaxBytes = %d, want 52428800", cfg.AttachMaxBytes)
+	}
+	if cfg.AttachMaxFiles != 10 {
+		t.Errorf("AttachMaxFiles = %d, want 10", cfg.AttachMaxFiles)
+	}
+	if cfg.UploadTTL != 15*time.Minute {
+		t.Errorf("UploadTTL = %v, want 15m", cfg.UploadTTL)
+	}
+	if cfg.RescanAfter != 168*time.Hour {
+		t.Errorf("RescanAfter = %v, want 168h", cfg.RescanAfter)
+	}
+	if cfg.StrikeLimit != 2 {
+		t.Errorf("StrikeLimit = %d, want 2", cfg.StrikeLimit)
+	}
+	if cfg.StrikeWindow != 720*time.Hour {
+		t.Errorf("StrikeWindow = %v, want 720h", cfg.StrikeWindow)
+	}
+	if cfg.JobsPerDay != 10 {
+		t.Errorf("JobsPerDay = %d, want 10", cfg.JobsPerDay)
+	}
+	if cfg.StagingBucket != "job-staging" || cfg.AttachBucket != "job-attachments" {
+		t.Errorf("buckets = %q / %q", cfg.StagingBucket, cfg.AttachBucket)
+	}
+	if cfg.ClamdAddr != "clamav:3310" || cfg.RedisURL != "redis://redis:6379/4" {
+		t.Errorf("clamd/redis = %q / %q", cfg.ClamdAddr, cfg.RedisURL)
+	}
+	// AES-256 needs exactly 32 bytes; the dev fallback must satisfy it.
+	if len(cfg.DataKey) != 32 {
+		t.Errorf("dev DataKey is %d bytes, want 32", len(cfg.DataKey))
+	}
+}
+
+func TestLoad_ProductionWithoutDataKey_Error(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("INTERNAL_HMAC_SECRET", "a-real-secret")
+	t.Setenv("MINIO_SECRET_KEY", "a-real-minio-secret")
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "JOB_DATA_KEY") {
+		t.Fatalf("err = %v, want JOB_DATA_KEY error", err)
+	}
+}
+
+func TestLoad_ProductionWithDevHMACSecret_Error(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("JOB_DATA_KEY", "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "INTERNAL_HMAC_SECRET") {
+		t.Fatalf("err = %v, want INTERNAL_HMAC_SECRET error", err)
+	}
+}
+
+func TestLoad_BadDataKey_Error(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("JOB_DATA_KEY", "not-base64-32-bytes")
+	if _, err := Load(); err == nil {
+		t.Fatal("want error for a malformed JOB_DATA_KEY")
+	}
+}
+
+func TestLoad_NonPositiveLimit_Error(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("ATTACH_MAX_FILES", "0")
+	if _, err := Load(); err == nil {
+		t.Fatal("want error for ATTACH_MAX_FILES=0")
+	}
+}
+
+func TestLoad_SameStagingAndAttachBucket_Error(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("JOB_STAGING_BUCKET", "job-files")
+	t.Setenv("JOB_ATTACH_BUCKET", "job-files")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "JOB_ATTACH_BUCKET") {
+		t.Fatalf("err = %v, want an error naming JOB_ATTACH_BUCKET", err)
+	}
+}

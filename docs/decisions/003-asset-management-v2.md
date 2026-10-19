@@ -69,3 +69,15 @@ Ngoài ra rà soát phát hiện 3 lỗi hiện hữu phải sửa trước khi 
 - **Queue lag:** đọc từ plugin `rabbitmq_prometheus` (:15692) thay vì tự đo.
 - **Retry detection:** sweep tự đưa `FAILED` (ai-service lỗi) về `DETECTING` sau 15 phút — hiện thực cạnh `FAILED → DETECTING` vốn có trong state machine nhưng chưa có trigger.
 - **Go toolchain (quyết định 2026-09-28, user giao "chọn hướng tốt nhất"):** Go 1.22 đã EOL (không còn vá bảo mật) và repo đã lệch sẵn (user-service `go 1.25.0`, mọi Dockerfile `golang:1.26-alpine` từ commit 30f49c7). Chốt: **một toolchain build duy nhất Go 1.26.x** (Dockerfile, CI `setup-go 1.26`, Jenkins `GO_IMAGE`), `go` directive chỉ nâng lên `1.25.0` ở module có dependency vá lỗi đòi hỏi (asset-service: pgx 5.9.2/x-net/x-text; blockchain-service: go-ethereum 1.17.6); api-gateway, notification-service, go-auth giữ `go 1.22` vì chưa cần. Kết quả: govulncheck 0 lỗ hổng ở 4 service. CLAUDE.md/AGENTS.md cập nhật tương ứng.
+- **Vá toolchain và dependency (2026-10-17):**
+  - **Nguyên nhân:** image `golang:1.26-alpine` cache trên máy dev bị cũ (go1.26.8). govulncheck vì vậy báo 11 lỗ hổng reachable trong stdlib (`net/http`, `crypto/tls`, `net/textproto`); cả 11 đều đã được vá ở go1.26.9. Riêng dependency còn hai nhóm lỗi:
+    - `golang.org/x/text` v0.39.0 (GO-2026-6629) ở asset-, dispute-, escrow- và job-service;
+    - `amqp091-go` v1.12.0 (8 lỗi) và `fiber` v2.52.5 ở notification-service.
+  - **Đã nâng:** cả ba dependency lên đúng bản các service khác trong repo đang dùng, là x/text v0.41.0, amqp091-go v1.13.0 và fiber v2.52.12. `go` directive không đổi.
+  - **Để luôn build bằng bản vá 1.26.x mới nhất:**
+    - CI dùng `setup-go` với `check-latest: true`;
+    - Jenkins chạy `docker run --pull=always`;
+    - `make build` chạy `--pull`;
+    - dòng `toolchain` được nâng lên go1.26.9.
+  - **Kết quả trên go1.26.9:** 10/10 module pass build, vet và test, và govulncheck báo 0 lỗ hổng ở cả 10.
+  - **Thử Go 1.27.2:** 10/10 module pass build, vet và test. Repo vẫn giữ Go 1.26 theo quyết định ở trên. Chuyển sang 1.27 cần một quyết định riêng, vì phải đổi Dockerfile, CI, Jenkins và dòng tech stack trong CLAUDE.md.

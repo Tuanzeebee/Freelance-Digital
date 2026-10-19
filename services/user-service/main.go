@@ -24,6 +24,7 @@ import (
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/middleware"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/nftsync"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/oauth"
+	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/privy"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/redisx"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/repository"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/storage"
@@ -63,6 +64,7 @@ func main() {
 	walletRepo := repository.NewWalletRepository(pool)
 	totpRepo := repository.NewTOTPRepository(pool)
 	oauthRepo := repository.NewOAuthRepository(pool)
+	privyRepo := repository.NewPrivyRepository(pool)
 	txRunner := repository.NewTx(pool)
 
 	// --- Domain services
@@ -113,6 +115,17 @@ func main() {
 		log.Println("WARNING: GITHUB_CLIENT_ID/SECRET not set — /auth/oauth/github returns 503")
 	}
 
+	// Privy login (ADR-010): nil verifier => /auth/privy/* returns 503. A key
+	// that does not parse is a deploy error, so stop at startup.
+	var privyVerifier *privy.Verifier
+	if cfg.PrivyAppID != "" && cfg.PrivyVerificationKey != "" {
+		if privyVerifier, err = privy.NewVerifier(cfg.PrivyAppID, cfg.PrivyVerificationKey); err != nil {
+			log.Fatalf("privy verifier: %v", err)
+		}
+	} else {
+		log.Println("WARNING: PRIVY_APP_ID/PRIVY_VERIFICATION_KEY not set — /auth/privy/* returns 503")
+	}
+
 	auditWriter := usecase.NewAuditWriter(auditRepo, cfg.AuditQueueSize)
 	go usecase.MaintainAuditPartitions(ctx, auditRepo, 3, 24*time.Hour)
 	defer func() {
@@ -136,6 +149,8 @@ func main() {
 		Audit:          auditWriter,
 		TOTPCipher:     totpCipher,
 		OAuthProviders: map[string]oauth.Provider{"google": googleOAuth, "github": githubOAuth},
+		Privy:          privyVerifier,
+		PrivyRepo:      privyRepo,
 		RefreshTTL:     cfg.JWTRefreshTTL,
 		DefaultRole:    cfg.DefaultRole,
 		AppURL:         cfg.AppURL,

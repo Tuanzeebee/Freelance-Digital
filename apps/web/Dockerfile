@@ -14,6 +14,8 @@ FROM deps AS builder
 # routes manifest); `localhost` would point at the web container itself.
 ARG API_PROXY_URL=http://api-gateway:8080
 ENV API_PROXY_URL=$API_PROXY_URL
+ARG NEXT_PUBLIC_PRIVY_APP_ID
+ENV NEXT_PUBLIC_PRIVY_APP_ID=$NEXT_PUBLIC_PRIVY_APP_ID
 COPY apps/web/ apps/web/
 WORKDIR /app/apps/web
 RUN --mount=type=cache,target=/app/apps/web/.next/cache npm run build

@@ -1,0 +1,183 @@
+package usecase
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+
+	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/entity"
+	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/repository"
+)
+
+// Proposal statuses (CHECK constraint of job.proposals).
+const (
+	proposalSubmitted = "submitted"
+	proposalWithdrawn = "withdrawn"
+)
+
+// Cover letter length in characters (ADR-008 limits).
+const (
+	minCoverLetter = 50
+	maxCoverLetter = 1000
+)
+
+// ProposalInput is what a freelancer sends to apply.
+type ProposalInput struct {
+	PriceVND    int64
+	Days        int
+	CoverLetter string
+}
+
+// ProposalWithJob is one of a freelancer's own proposals with the title and
+// status of the job it was sent to.
+type ProposalWithJob struct {
+	Proposal  *entity.Proposal `json:"proposal"`
+	JobTitle  string           `json:"job_title"`
+	JobStatus string           `json:"job_status"`
+}
+
+// ProposalUsecase runs the minimal proposal flow: apply, withdraw, list.
+// Accepting a proposal and hiring are deferred (ADR-008 D13).
+type ProposalUsecase struct {
+	store *repository.Store
+	now   func() time.Time
+}
+
+// NewProposalUsecase returns a ProposalUsecase. Timestamps are UTC at Postgres precision.
+func NewProposalUsecase(store *repository.Store) *ProposalUsecase {
+	return &ProposalUsecase{store: store, now: func() time.Time { return time.Now().UTC().Truncate(time.Microsecond) }}
+}
+
+// validateProposal checks the proposal limits: price, days and cover letter (characters after trimming).
+func validateProposal(in ProposalInput) error {
+	c := checker{f: map[string]string{}, publish: true}
+	if !utf8.ValidString(in.CoverLetter) {
+		c.fail("cover_letter", "contains invalid UTF-8")
+	}
+	c.text("cover_letter", in.CoverLetter, minCoverLetter, maxCoverLetter)
+	c.amount("price_vnd", in.PriceVND, minBudgetVND, maxBudgetVND)
+	c.amount("days", int64(in.Days), 1, maxDays)
+	if len(c.f) == 0 {
+		return nil
+	}
+	return &ValidationError{Fields: c.f}
+}
+
+// Submit applies to an open job as a freelancer. The owner cannot apply to their
+// own job; a second live proposal is refused by the unique index, so two parallel
+// submits cannot both win. The cover letter's links are flagged like a job's.
+func (u *ProposalUsecase) Submit(ctx context.Context, v Viewer, jobID uuid.UUID, in ProposalInput) (*entity.Proposal, error) {
+	if !v.isFreelancer() {
+		return nil, ErrForbidden
+	}
+	in.CoverLetter = strings.TrimSpace(in.CoverLetter)
+	if err := validateProposal(in); err != nil {
+		return nil, fmt.Errorf("ProposalUsecase.Submit: %w", err)
+	}
+	now := u.now()
+	p := &entity.Proposal{ID: uuid.New(), JobID: jobID, FreelancerID: v.AccountID, PriceVND: in.PriceVND, Days: in.Days,
+		CoverLetter: in.CoverLetter, Flags: LinkFlags(in.CoverLetter), Status: proposalSubmitted, CreatedAt: now, UpdatedAt: now}
+	if p.Flags == nil {
+		p.Flags = []string{}
+	}
+	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
+		// ponytail: the job row lock also serialises submits to one job against each other and against Close;
+		// a FOR SHARE lock would let them run in parallel if one job ever gets applicants by the thousand.
+		j, err := lockJob(ctx, tx, jobID)
+		if err != nil {
+			return err
+		}
+		if j.ClientID == v.AccountID {
+			return ErrOwnJob
+		}
+		if j.Status != statusOpen {
+			return ErrInvalidState
+		}
+		if err = tx.InsertProposal(ctx, p); errors.Is(err, repository.ErrActiveProposal) {
+			return ErrAlreadyApplied
+		}
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("ProposalUsecase.Submit: %w", err)
+	}
+	return p, nil
+}
+
+// Withdraw takes the freelancer's own proposal back, which frees the slot to apply again.
+// It works on a closed job too (closing never touches proposals). Repeating it returns
+// the withdrawn proposal unchanged; someone else's proposal is ErrNotFound.
+func (u *ProposalUsecase) Withdraw(ctx context.Context, v Viewer, id uuid.UUID) (*entity.Proposal, error) {
+	if !v.isFreelancer() {
+		return nil, ErrForbidden
+	}
+	var out *entity.Proposal
+	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
+		p, err := tx.LockProposal(ctx, id)
+		if errors.Is(err, repository.ErrNotFound) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if p.FreelancerID != v.AccountID {
+			return ErrNotFound
+		}
+		out = p
+		if p.Status == proposalWithdrawn {
+			return nil
+		}
+		now := u.now()
+		p.Status, p.WithdrawnAt, p.UpdatedAt = proposalWithdrawn, ptr(now), now
+		return tx.SaveProposal(ctx, p)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("ProposalUsecase.Withdraw: %w", err)
+	}
+	return out, nil
+}
+
+// ListForJob lists the submitted proposals of a job, newest first. Only the job's
+// owner may read them; for anyone else the job does not exist (no existence leak).
+func (u *ProposalUsecase) ListForJob(ctx context.Context, v Viewer, jobID uuid.UUID) ([]entity.Proposal, error) {
+	j, err := u.store.JobByID(ctx, jobID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("ProposalUsecase.ListForJob: %w", err)
+	}
+	if j.ClientID != v.AccountID {
+		return nil, ErrNotFound
+	}
+	ps, err := u.store.SubmittedProposals(ctx, jobID)
+	if err != nil {
+		return nil, fmt.Errorf("ProposalUsecase.ListForJob: %w", err)
+	}
+	if ps == nil {
+		ps = []entity.Proposal{}
+	}
+	return ps, nil
+}
+
+// ListMine lists the freelancer's own proposals of every status, newest first, with
+// the title and status of each job. Proposals on deleted jobs are hidden.
+func (u *ProposalUsecase) ListMine(ctx context.Context, v Viewer) ([]ProposalWithJob, error) {
+	if !v.isFreelancer() {
+		return nil, ErrForbidden
+	}
+	rows, err := u.store.ProposalsOf(ctx, v.AccountID)
+	if err != nil {
+		return nil, fmt.Errorf("ProposalUsecase.ListMine: %w", err)
+	}
+	out := make([]ProposalWithJob, len(rows))
+	for i := range rows {
+		out[i] = ProposalWithJob{Proposal: &rows[i].Proposal, JobTitle: rows[i].JobTitle, JobStatus: rows[i].JobStatus}
+	}
+	return out, nil
+}

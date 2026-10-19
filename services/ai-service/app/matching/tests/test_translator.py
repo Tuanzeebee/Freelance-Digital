@@ -52,3 +52,38 @@ def test_slow_inference_times_out():
     t._pipeline = slow
     with pytest.raises(TranslationError, match="timed out"):
         t.translate_vi_to_en("Tìm freelancer viết nội dung")
+
+
+def test_warm_loads_once_even_when_a_request_races_it(monkeypatch):
+    """Startup warm-up and a first request at the same time load the model ONCE
+    (two concurrent loads would double the ~300MB model in RAM)."""
+    import threading
+
+    loads = []
+    started = threading.Event()
+
+    def slow_load(self):
+        loads.append(1)
+        started.set()
+        time.sleep(0.2)
+        self._pipeline = lambda text, max_length=512: [{"translation_text": "ok"}]
+
+    monkeypatch.setattr(Translator, "_load", slow_load)
+    t = Translator()
+    warm = threading.Thread(target=t.warm)
+    warm.start()
+    started.wait(1)
+    assert t.translate_vi_to_en("Cần thiết kế logo") == "ok"
+    warm.join()
+    assert len(loads) == 1
+
+
+def test_warm_failure_is_swallowed_and_requests_still_fall_back(monkeypatch):
+    def failing_load(self):
+        raise OSError("no internet")
+
+    monkeypatch.setattr(Translator, "_load", failing_load)
+    t = Translator()
+    t.warm()  # must not raise: the service still starts
+    with pytest.raises(TranslationError):
+        t.translate_vi_to_en("Xây dựng ứng dụng di động")

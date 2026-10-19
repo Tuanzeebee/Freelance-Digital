@@ -224,6 +224,7 @@ type authFixture struct {
 	mail     *fakeSender
 	audit    *fakeAudit
 	tokens   *token.Service
+	privy    *fakePrivyRepo // set by withPrivy
 }
 
 func newAuthFixture(t *testing.T) *authFixture {

@@ -4,11 +4,13 @@ import { createConfig, http } from 'wagmi';
 import { avalancheFuji } from 'wagmi/chains';
 import { injected } from 'wagmi/connectors';
 
+import { privyConnector } from './privyWallet';
+
 export const CHAIN = avalancheFuji;
 
 export const wagmiConfig = createConfig({
   chains: [avalancheFuji],
-  connectors: [injected()],
+  connectors: [injected(), privyConnector],
   transports: {
     [avalancheFuji.id]: http(process.env.NEXT_PUBLIC_FUJI_RPC || undefined),
   },

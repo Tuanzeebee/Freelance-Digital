@@ -11,11 +11,11 @@ import (
 
 	"github.com/google/uuid"
 
+	filescan "github.com/Tuanzeebee/Freelance-Digital/packages/go-filescan"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/crypto"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/queue"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/repository"
-	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/scan"
 )
 
 // Module 06 integration (ADR-006 Q11): dispute-service asks for a fresh,
@@ -39,7 +39,7 @@ type IntegrityChecked struct {
 	HashMatches   bool      `json:"hash_matches"`  // canonical hash == content_hash verified at listing
 	ExpectedHash  string    `json:"expected_hash"` // content_hash
 	ActualHash    string    `json:"actual_hash"`   // recomputed (empty if not computable)
-	ScanOK        bool      `json:"scan_ok"`       // the scanner could read the whole file
+	ScanOK        bool      `json:"scan_ok"`       // the scanner could read the whole file; heuristic results (Heuristics.Encrypted.*, Heuristics.Limits.*) come back true with Malware=false
 	Malware       bool      `json:"malware"`       // ClamAV with today's signatures
 	Signature     string    `json:"signature"`     // malware signature, if any
 	CheckedAt     time.Time `json:"checked_at"`
@@ -127,13 +127,15 @@ func (w *WorkerUsecase) inspectOriginal(ctx context.Context, a *entity.Asset, re
 	}
 	sr, err := w.scanner.Scan(ctx, tmp)
 	switch {
-	case errors.Is(err, scan.ErrSizeLimit): // ScanOK stays false: no malware finding either way
+	case errors.Is(err, filescan.ErrSizeLimit): // ScanOK stays false: no malware finding either way
 	case err != nil:
 		return err
 	default:
-		res.ScanOK, res.Malware, res.Signature = true, sr.Infected, sr.Signature
+		// A heuristic (encrypted archive, macros, limits) is not scanner-confirmed
+		// malware: M06 rules decide on Malware, staff still see the Signature.
+		res.ScanOK, res.Malware, res.Signature = true, sr.Infected && !sr.Heuristic(), sr.Signature
 		if sr.Infected {
-			log.Printf("SECURITY: malware %q found on re-check of asset %s (case %s)", sr.Signature, a.ID, res.CaseID)
+			log.Printf("SECURITY: scanner finding %q on re-check of asset %s (case %s)", sr.Signature, a.ID, res.CaseID)
 		}
 	}
 	return nil

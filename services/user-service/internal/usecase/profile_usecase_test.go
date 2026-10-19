@@ -3,6 +3,7 @@ package usecase
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"image"
 	"image/png"
@@ -283,7 +284,7 @@ func TestUploadAvatar_StoresVariantsAndKey(t *testing.T) {
 	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 300, 200))); err != nil {
 		t.Fatalf("encode: %v", err)
 	}
-	urls, err := fx.uc.UploadAvatar(context.Background(), p.ID, buf.Bytes())
+	urls, err := fx.uc.UploadAvatar(context.Background(), p.ID, []string{"FREELANCER"}, buf.Bytes())
 	if err != nil {
 		t.Fatalf("UploadAvatar: %v", err)
 	}
@@ -361,10 +362,83 @@ func TestUploadAvatar_ExeRenamed_Rejected(t *testing.T) {
 	p := fx.seed(t, "mal", entity.VisibilityPublic)
 
 	exe := append([]byte("MZ\x90\x00"), bytes.Repeat([]byte{0}, 600)...)
-	if _, err := fx.uc.UploadAvatar(context.Background(), p.ID, exe); !errors.Is(err, imaging.ErrUnsupportedImage) {
+	if _, err := fx.uc.UploadAvatar(context.Background(), p.ID, []string{"FREELANCER"}, exe); !errors.Is(err, imaging.ErrUnsupportedImage) {
 		t.Fatalf("err = %v, want imaging.ErrUnsupportedImage (spec test 17)", err)
 	}
 	if len(fx.store.objects) != 0 {
 		t.Error("nothing may reach storage for a rejected upload")
+	}
+}
+
+// ---- profile.match_card (AI matching index) ----
+
+// lastCard decodes the most recent profile.match_card outbox payload.
+func (f *fakeOutboxRepo) lastCard(t *testing.T) map[string]any {
+	t.Helper()
+	for i := len(f.events) - 1; i >= 0; i-- {
+		if f.events[i].RoutingKey == "profile.match_card" {
+			var c map[string]any
+			if err := json.Unmarshal(f.events[i].Payload, &c); err != nil {
+				t.Fatalf("decode card: %v", err)
+			}
+			return c
+		}
+	}
+	t.Fatal("no profile.match_card in outbox")
+	return nil
+}
+
+func TestUpdateOwn_Changed_EmitsMatchCard(t *testing.T) {
+	fx := newProfileFixture(t)
+	p := fx.seed(t, "carol", entity.VisibilityPublic)
+	sid := fx.skills.addSkill("golang", true)
+	fx.skills.links[p.ID] = []entity.ProfileSkill{{ProfileID: p.ID, SkillID: sid}}
+	p.AvatarURL = "avatars/abc" // storage key; the card must expose the public URL instead
+	if err := fx.profiles.Update(context.Background(), p); err != nil {
+		t.Fatalf("seed avatar: %v", err)
+	}
+
+	if _, err := fx.uc.UpdateOwn(context.Background(), p.ID, []string{"FREELANCER"}, UpdateProfileInput{Headline: strp("Go dev")}); err != nil {
+		t.Fatalf("UpdateOwn: %v", err)
+	}
+	if !fx.outbox.has("profile.updated") || !fx.outbox.has("profile.match_card") {
+		t.Fatalf("want both profile.updated and profile.match_card, got %+v", fx.outbox.events)
+	}
+	c := fx.outbox.lastCard(t)
+	if c["headline"] != "Go dev" || c["active"] != true {
+		t.Errorf("card = %v", c)
+	}
+	if c["avatar_url"] != "mem://avatars/abc/md.jpg" {
+		t.Errorf("avatar_url = %v, want public md URL not storage key", c["avatar_url"])
+	}
+	if sk, _ := c["skills"].([]any); len(sk) != 1 || sk[0] != "golang" {
+		t.Errorf("card skills = %v, want [golang]", c["skills"])
+	}
+}
+
+func TestUpdateOwn_NoChanges_NoMatchCard(t *testing.T) {
+	fx := newProfileFixture(t)
+	p := fx.seed(t, "dave", entity.VisibilityPublic)
+	if _, err := fx.uc.UpdateOwn(context.Background(), p.ID, []string{"FREELANCER"}, UpdateProfileInput{}); err != nil {
+		t.Fatalf("UpdateOwn: %v", err)
+	}
+	if fx.outbox.has("profile.match_card") {
+		t.Error("no change must not emit a card")
+	}
+}
+
+func TestUploadAvatar_EmitsMatchCardWithPublicURL(t *testing.T) {
+	fx := newProfileFixture(t)
+	p := fx.seed(t, "avatar-card", entity.VisibilityPublic)
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 600, 600))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fx.uc.UploadAvatar(context.Background(), p.ID, []string{"FREELANCER"}, buf.Bytes()); err != nil {
+		t.Fatalf("UploadAvatar: %v", err)
+	}
+	c := fx.outbox.lastCard(t)
+	if u, _ := c["avatar_url"].(string); !strings.HasPrefix(u, "mem://avatars/") || !strings.HasSuffix(u, "/md.jpg") {
+		t.Errorf("avatar_url = %v, want public md URL", c["avatar_url"])
 	}
 }

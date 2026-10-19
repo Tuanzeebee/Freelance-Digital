@@ -1,3 +1,8 @@
+# ai-service holds the live freelancer BM25 index in process memory, fed by the
+# durable queue ai-service.match-cards (ADR-008 K5): ONE replica only. A second
+# pod would split the cards round-robin; Recreate keeps two pods off the
+# ReadWriteOnce volume during a rollout. The index pickle lives on the PVC so a
+# restart keeps it (and never overwrites the Upwork benchmark pickle in the image).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -6,7 +11,9 @@ metadata:
   labels:
     app: ai-service
 spec:
-  replicas: 2
+  replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: ai-service
@@ -26,6 +33,14 @@ spec:
                 name: app-config
             - secretRef:
                 name: app-secrets
+          env:
+            - name: BM25_INDEX_PATH
+              value: /data/matching/bm25_platform.pkl
+            # Load the vi->en model at startup instead of on the first Vietnamese match.
+            - name: TRANSLATOR_WARMUP
+              value: "1"
+          volumeMounts:
+            - { name: matching-data, mountPath: /data/matching }
           readinessProbe:
             httpGet:
               path: /health
@@ -45,3 +60,15 @@ spec:
             limits:
               cpu: "500m"
               memory: "512Mi"
+      volumes:
+        - name: matching-data
+          persistentVolumeClaim: { claimName: ai-matching-data }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ai-matching-data
+  namespace: freelance
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources: { requests: { storage: 1Gi } }

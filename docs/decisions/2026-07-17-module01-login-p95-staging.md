@@ -1,6 +1,6 @@
 # Module 01 — Login p95 target: đo trên staging, giữ nguyên argon2id
 
-**Ngày:** 2026-07-17 · **Người quyết:** Tuan · **Trạng thái:** Chốt (CHECKPOINT 6)
+**Ngày:** 2026-07-17 · **Người quyết:** Tuan · **Trạng thái:** Superseded (2026-10-16) bởi ADR-010 §5.1 (Q5)
 
 ## Bối cảnh
 

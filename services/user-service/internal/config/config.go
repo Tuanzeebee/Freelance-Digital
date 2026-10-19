@@ -87,6 +87,10 @@ type Config struct {
 	GitHubClientSecret string
 	GitHubRedirectURL  string
 
+	// Privy login (ADR-010). Both empty/unset => /auth/privy/* answers 503.
+	PrivyAppID           string
+	PrivyVerificationKey string // PEM; literal backslash-n escapes accepted
+
 	AuditQueueSize int
 
 	// RateLimitEnabled disables the per-IP/per-key limiters when false — ONLY
@@ -152,6 +156,9 @@ func Load() (*Config, error) {
 		GitHubClientID:     os.Getenv("GITHUB_CLIENT_ID"),
 		GitHubClientSecret: os.Getenv("GITHUB_CLIENT_SECRET"),
 		GitHubRedirectURL:  getEnv("GITHUB_REDIRECT_URL", "http://localhost:8081/api/v1/auth/oauth/github/callback"),
+
+		PrivyAppID:           os.Getenv("PRIVY_APP_ID"),
+		PrivyVerificationKey: os.Getenv("PRIVY_VERIFICATION_KEY"),
 
 		AuditQueueSize: getEnvInt("AUDIT_QUEUE_SIZE", 1024),
 

@@ -9,7 +9,7 @@ import {
   Fingerprint, Folder, Link2, Loader2, Lock, RefreshCw, ScanLine, ShieldCheck, Smartphone, UploadCloud, Wallet,
   Workflow, XCircle, LayoutTemplate, Unlink, Info,
 } from 'lucide-react';
-import { useAccount, useConnect, useSignMessage, useSwitchChain, useWaitForTransactionReceipt, useWriteContract } from 'wagmi';
+import { useAccount, useConnect, useSignMessage, useSwitchAccount, useSwitchChain, useWaitForTransactionReceipt, useWriteContract } from 'wagmi';
 
 import { errorMessage } from '@/lib/api';
 import {
@@ -18,6 +18,7 @@ import {
 import { avaxToVndInput, formatAVAX, formatBytes, formatVND, shortAddress, vndToAvaxInput } from '@/lib/format';
 import { useAvaxVndRate } from '@/lib/rate';
 import { assetRegistryAbi } from '@/lib/registry';
+import { PRIVY_CONNECTOR_ID, privyWalletAddress } from '@/lib/privyWallet';
 import { ensureWalletSession, useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
 
@@ -885,25 +886,40 @@ export function TxStatus({ lang, hash, explorer }: { lang: Lang; hash?: `0x${str
 }
 
 /**
- * Makes sure a wallet is connected, on the right chain, linked to this account
- * and carried by the access token (asset-service needs the signed wallet).
+ * Makes sure the account's primary wallet is connected, on the right chain and
+ * carried by the access token (asset-service needs the signed wallet). A
+ * primary Prova (Privy) wallet connects through its own connector, no browser
+ * extension needed; any other wallet through the injected one.
  */
 export function useWalletGate() {
   const { address, chainId, isConnected } = useAccount();
   const { connectAsync, connectors } = useConnect();
+  const { switchAccountAsync } = useSwitchAccount();
   const { switchChainAsync } = useSwitchChain();
   const { signMessageAsync } = useSignMessage();
   const session = useSession();
 
   const ready = !!session?.wallet && isConnected && address?.toLowerCase() === session.wallet.toLowerCase();
 
+  async function connect(connector: (typeof connectors)[number]): Promise<`0x${string}`> {
+    try {
+      return (await connectAsync({ connector, chainId: CHAIN.id })).accounts[0];
+    } catch (e) {
+      // Connected earlier but not the current connection: make it current.
+      if ((e as Error).name !== 'ConnectorAlreadyConnectedError') throw e;
+      return (await switchAccountAsync({ connector })).accounts[0];
+    }
+  }
+
   async function ensure(): Promise<`0x${string}`> {
+    const embedded = privyWalletAddress();
+    // The token's wallet, or the attached Prova wallet a refreshed token will carry.
+    const target = session?.wallet?.toLowerCase() ?? (embedded && session?.wallets.includes(embedded) ? embedded : undefined);
+    const connector = (target && target === embedded && connectors.find((c) => c.id === PRIVY_CONNECTOR_ID)) || connectors[0];
     let addr = address;
-    if (!isConnected || !addr) {
-      const injected = connectors[0];
-      if (!injected) throw new Error('No browser wallet found. Install MetaMask.');
-      const res = await connectAsync({ connector: injected, chainId: CHAIN.id });
-      addr = res.accounts[0];
+    if (!isConnected || !addr || (target && addr.toLowerCase() !== target)) {
+      if (!connector) throw new Error('No browser wallet found. Install MetaMask.');
+      addr = await connect(connector);
     }
     if (chainId !== CHAIN.id) await switchChainAsync({ chainId: CHAIN.id });
     await ensureWalletSession(addr, CHAIN.id, (message) => signMessageAsync({ message, account: addr }));

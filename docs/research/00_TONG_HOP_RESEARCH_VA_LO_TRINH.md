@@ -43,7 +43,7 @@ Tài liệu liên quan ngoài thư mục: [PROVA_TONG_QUAN_DE_BAO_VE.md](../PROV
 | # | Quyết định | Nguồn |
 |---|---|---|
 | D1 | **Thanh toán gắn đơn (order-bound)**: 1 QR / 1 order, có hạn. **Không** số dư VND tồn lâu, không nạp/rút, không `PLATFORM_COIN`, không quy đổi VND/USD/USDT | scope-decision, Ke_hoach §2 |
-| D2 | **Dual-rail**: `FIAT_QR` (VietQR, không cần ví) **hoặc** `ONCHAIN_WALLET` (MetaMask/EVM injected, AVAX native trên **Fuji**). Một order đúng 1 rail, không mixed, không tự fallback | Ke_hoach §2.1 |
+| D2 | **Dual-rail**: `FIAT_QR` (VietQR, không cần ví) **hoặc** `ONCHAIN_WALLET` (MetaMask/EVM injected, AVAX native trên **Fuji**). Một order đúng 1 rail, không mixed, không tự fallback. **Cập nhật 16/10/2026 ([ADR-011](../decisions/011-payment-vietqr-primary-crypto-demo.md)):** chỉ `FIAT_QR` nhận tiền thật; `ONCHAIN_WALLET` chỉ là demo trên Fuji | Ke_hoach §2.1 |
 | D3 | **Không custody**: backend không giữ private key/seed, không tạo ví lưu ký, không ký hộ user. Mainnet/crypto giá trị thật = cổng pháp lý riêng | Ke_hoach §2.1, §14 |
 | D4 | Giá do server snapshot (`price_vnd`, `price_avax_wei`), client không gửi amount. Tx hash từ client chỉ là gợi ý — backend verify receipt | Ke_hoach §5, §9 |
 | D5 | Chỉ thêm **1 service mới** `payment-service` (port **8086**); chain verify nằm trong `blockchain-service`. Event qua exchange `fdasmart.events` + transactional outbox | Ke_hoach §5, §10 |

@@ -13,10 +13,10 @@ import (
 
 	"github.com/google/uuid"
 
+	filescan "github.com/Tuanzeebee/Freelance-Digital/packages/go-filescan"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/crypto"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/queue"
-	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/scan"
 )
 
 var testKEK = bytes.Repeat([]byte{7}, 32)
@@ -123,7 +123,7 @@ func TestProcess_BadUploads_UploadFailedAndStagingDropped(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			p := newPipeline(t)
 			if tc.infect {
-				p.scanner.res = scan.Result{Infected: true, Signature: "Win.Test.EICAR_HDB-1"}
+				p.scanner.res = filescan.Result{Infected: true, Signature: "Win.Test.EICAR_HDB-1"}
 			}
 			id, err := p.upload(t, uuid.New(), tc.data, tc.mutate)
 			if err != nil {
@@ -137,6 +137,22 @@ func TestProcess_BadUploads_UploadFailedAndStagingDropped(t *testing.T) {
 				t.Fatal("failed bundle must be dropped and never reach ai-service")
 			}
 		})
+	}
+}
+
+func TestProcess_HeuristicSignature_RejectedAsHeuristic(t *testing.T) {
+	p := newPipeline(t)
+	p.scanner.res = filescan.Result{Infected: true, Signature: "Heuristics.Encrypted.Zip"}
+	id, err := p.upload(t, uuid.New(), bundle(t), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := p.repo.byID[id]
+	if a.Status != entity.StatusUploadFailed || a.StatusReason != "HEURISTIC: Heuristics.Encrypted.Zip" {
+		t.Fatalf("want UPLOAD_FAILED HEURISTIC, got %s %q", a.Status, a.StatusReason)
+	}
+	if p.stagingExists(id) || p.lastEvent(TopicAssetUploaded) != nil {
+		t.Fatal("rejected bundle must be dropped and never reach ai-service")
 	}
 }
 

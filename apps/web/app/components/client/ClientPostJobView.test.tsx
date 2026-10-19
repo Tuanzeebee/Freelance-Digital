@@ -1,0 +1,487 @@
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+
+import { ApiError } from '../../../lib/api';
+import { ATTACH_ACCEPT, type Job } from '../../../lib/jobs';
+import ClientPostJobView from './ClientPostJobView';
+
+const m = vi.hoisted(() => ({
+  create: vi.fn(),
+  update: vi.fn(),
+  publish: vi.fn(),
+  removeAttachment: vi.fn(),
+  upload: vi.fn(),
+  jobView: undefined as unknown,
+  budgetAI: {} as { data?: unknown; isFetching: boolean; isError: boolean },
+}));
+
+// Pure helpers (validateStep, demoPriceTiers, …) stay real; only network-facing hooks are faked.
+vi.mock('../../../lib/jobs', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../../lib/jobs')>();
+  const mut = (fn: unknown) => ({ mutateAsync: fn, isPending: false });
+  return {
+    ...real,
+    useJob: () => ({ data: m.jobView }),
+    useJobMutations: () => ({
+      create: mut(m.create),
+      update: mut(m.update),
+      publish: mut(m.publish),
+      removeAttachment: mut(m.removeAttachment),
+      close: mut(vi.fn()),
+      remove: mut(vi.fn()),
+      submitProposal: mut(vi.fn()),
+      withdrawProposal: mut(vi.fn()),
+    }),
+    uploadAttachment: m.upload,
+    useJobBudgetSuggestion: () => m.budgetAI,
+  };
+});
+
+const job = (over: Partial<Job> = {}): Job => ({
+  id: 'j1', client_id: 'c1', status: 'draft', title: '', category: '', project_type: '', level: '', skills: [],
+  description: '', deliverables: [], target_audience: '', figma_url: '', budget_type: '', budget_min_vnd: 0,
+  budget_max_vnd: 0, duration_days: 0, deadline: '', close_reason: '', published_at: null, closed_at: null,
+  created_at: '', updated_at: '', ...over,
+});
+
+const type = (el: Element, value: string) => fireEvent.change(el, { target: { value } });
+const next = () => fireEvent.click(screen.getByRole('button', { name: /Tiếp tục/ }));
+const fileInput = () => document.querySelector('input[type=file]') as HTMLInputElement;
+
+function renderView() {
+  const onContinue = vi.fn();
+  render(<ClientPostJobView lang="VN" theme="light" onContinueToMatching={onContinue} />);
+  return onContinue;
+}
+
+async function toStep2() {
+  type(screen.getByPlaceholderText('VD: Thiết kế landing page cho ứng dụng AI'), 'Thiết kế landing page cho AI');
+  type(screen.getByDisplayValue('Chọn danh mục dự án'), 'design');
+  const skill = screen.getByPlaceholderText('Tìm hoặc nhập kỹ năng mới...');
+  type(skill, 'Figma');
+  fireEvent.keyDown(skill, { key: 'Enter' });
+  next();
+  await screen.findByText('Yêu cầu chi tiết & Bàn giao');
+}
+
+function fillStep2() {
+  type(screen.getByPlaceholderText(/Nêu chi tiết bối cảnh dự án/), 'Cần một landing page cho sản phẩm AI, bàn giao file Figma và design system đầy đủ.');
+  const deliverable = screen.getByPlaceholderText('Tìm hoặc nhập sản phẩm bàn giao...');
+  type(deliverable, 'File Figma');
+  fireEvent.keyDown(deliverable, { key: 'Enter' });
+}
+
+/** From step 2 (already filled) through budget to the given step. */
+async function from2(to: 4 | 5, min = '5.000.000', max = '10.000.000') {
+  next();
+  await screen.findByText('Thiết lập Ngân sách & Thời hạn');
+  type(screen.getByPlaceholderText('VD: 5.000.000'), min);
+  type(screen.getByPlaceholderText('VD: 10.000.000'), max);
+  next();
+  await screen.findByText(/Ước lượng tham khảo/);
+  if (to === 5) {
+    next();
+    await screen.findByRole('button', { name: /Xác nhận & Đăng Job/ });
+  }
+}
+
+async function toStep(to: 4 | 5, min?: string, max?: string) {
+  await toStep2();
+  fillStep2();
+  await from2(to, min, max);
+}
+
+/** A promise plus its resolver, to hold a mocked call mid-flight. */
+function deferred<T = void>() {
+  let resolve!: (v: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+const publishButton = () => screen.getByRole('button', { name: /Xác nhận & Đăng Job/ });
+
+describe('ClientPostJobView', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    m.jobView = undefined;
+    m.budgetAI = { data: undefined, isFetching: false, isError: true }; // ai-service unreachable unless a test says so
+    localStorage.clear();
+  });
+  afterEach(cleanup);
+
+  const DRAFT = 'prova_job_draft:anon:new';
+
+  it('TestPostJob_Typing_KeepsADraftInThisBrowser', async () => {
+    renderView();
+    type(screen.getByPlaceholderText('VD: Thiết kế landing page cho ứng dụng AI'), 'Logo cho quán cà phê nhỏ');
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(DRAFT) ?? '{}').wizard?.title).toBe('Logo cho quán cà phê nhỏ'));
+    expect(await screen.findByText(/Đã lưu nháp trên máy lúc/)).toBeTruthy();
+  });
+
+  it('TestPostJob_Reload_RestoresDraftStepAndCanStartOver', async () => {
+    const saved = { title: 'Logo cho quán cà phê nhỏ', category: 'design', skills: ['Figma'], fixedBudget: '8000000', budgetType: 'fixed' };
+    localStorage.setItem(DRAFT, JSON.stringify({ v: 1, savedAt: Date.now(), step: 3, jobId: null, wizard: saved }));
+    renderView();
+    expect(await screen.findByText('Thiết lập Ngân sách & Thời hạn')).toBeTruthy();
+    expect((screen.getByLabelText('Ngân sách cố định') as HTMLInputElement).value).toBe('8.000.000');
+    expect(screen.getByText(/Đã khôi phục nội dung bạn nhập dở/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nhập lại từ đầu' }));
+    expect(await screen.findByText('Thông tin cơ bản của Job')).toBeTruthy();
+    expect((screen.getByPlaceholderText('VD: Thiết kế landing page cho ứng dụng AI') as HTMLInputElement).value).toBe('');
+    expect(screen.queryByText(/Đã khôi phục nội dung bạn nhập dở/)).toBeNull();
+    expect(localStorage.getItem(DRAFT)).toBeNull();
+  });
+
+  it('TestPostJob_Publish_DropsTheLocalDraft', async () => {
+    m.create.mockResolvedValue(job());
+    m.publish.mockResolvedValue(job({ status: 'open' }));
+    const onContinue = renderView();
+    await toStep(5);
+    await waitFor(() => expect(localStorage.getItem(DRAFT)).not.toBeNull());
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(onContinue).toHaveBeenCalled());
+    expect(localStorage.getItem(DRAFT)).toBeNull();
+  });
+
+  it('TestPostJob_Deliverables_CustomRowAndLimitOfTen', async () => {
+    renderView();
+    await toStep2();
+    const input = screen.getByLabelText('Danh sách sản phẩm bàn giao (Deliverables)');
+    fireEvent.focus(input);
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm mục khác (tự nhập)' }));
+    expect(document.activeElement).toBe(input);
+    expect(screen.getByText(/Gõ tên sản phẩm bàn giao rồi nhấn Enter/)).toBeTruthy();
+    for (let i = 1; i <= 11; i++) {
+      type(input, `Bàn giao số ${i}`);
+      fireEvent.keyDown(input, { key: 'Enter' });
+    }
+    expect(screen.getByText('Bàn giao số 10')).toBeTruthy();
+    expect(screen.queryByText('Bàn giao số 11')).toBeNull();
+    expect((await screen.findByRole('alert')).textContent).toContain('Tối đa 10 sản phẩm bàn giao.');
+  });
+
+  it('TestPostJob_EmptyTitle_ToastAndStaysOnStep1', async () => {
+    renderView();
+    const title = screen.getByPlaceholderText('VD: Thiết kế landing page cho ứng dụng AI') as HTMLInputElement;
+    expect(title.value).toBe('');
+    next();
+    const toast = await screen.findByRole('alert');
+    expect(toast.textContent).toContain('Tiêu đề công việc');
+    expect(toast.textContent).toContain('Tối thiểu 10 ký tự');
+    expect(screen.getByText('Thông tin cơ bản của Job')).toBeTruthy();
+  });
+
+  it('TestPostJob_FileInput_AcceptsOnlyAllowlist', async () => {
+    renderView();
+    await toStep2();
+    expect(fileInput().getAttribute('accept')).toBe(ATTACH_ACCEPT);
+    expect(screen.queryByText('Brand_Guidelines_v2.pdf')).toBeNull();
+    expect(screen.getByText('Tối ưu bằng AI (demo)')).toBeTruthy();
+  });
+
+  it('TestPostJob_DropzoneKeyboard_EnterAndSpaceOpenFileDialog', async () => {
+    renderView();
+    await toStep2();
+    const click = vi.spyOn(fileInput(), 'click').mockImplementation(() => {});
+    const zone = screen.getByRole('button', { name: /Kéo thả tài liệu/ });
+    expect(zone.getAttribute('tabindex')).toBe('0');
+    fireEvent.keyDown(zone, { key: 'Enter' });
+    fireEvent.keyDown(zone, { key: ' ' });
+    fireEvent.keyDown(zone, { key: 'a' });
+    expect(click).toHaveBeenCalledTimes(2);
+  });
+
+  it('TestPostJob_LookalikeFigmaHost_InlineError', async () => {
+    renderView();
+    await toStep2();
+    const figma = screen.getByPlaceholderText('https://www.figma.com/design/…');
+    type(figma, 'https://figma.com.evil.io/design/AbCdEfGhIj12');
+    fireEvent.blur(figma);
+    const err = screen.getByText(/Link Figma không hợp lệ/);
+    expect(figma.getAttribute('aria-describedby')).toBe(err.id);
+  });
+
+  it('TestPostJob_Step4_DemoBadgeNoFabricatedNumbers', async () => {
+    renderView();
+    await toStep(4);
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('demo');
+    expect(text).not.toContain('96.8%');
+    expect(text).not.toContain('v3.2');
+    expect(text).not.toContain('82 / 100');
+    expect(text).toContain('5.000.000 - 10.000.000'); // recommended tier = the client's own budget
+  });
+
+  it('TestPostJob_Step4_SliderIsLocalApplyWritesClampedBudget', async () => {
+    renderView();
+    await toStep(4, '100.000', '200.000');
+    const budget = () => (screen.getByText('Ngân sách của bạn').nextElementSibling?.textContent ?? '').replace(/\s/g, ' ');
+    expect(budget()).toBe('100.000 ₫ - 200.000 ₫');
+
+    // economy = [80.000, 100.000]: Apply must not go below the 100.000 VND minimum
+    fireEvent.click(screen.getByText('Phổ thông'));
+    fireEvent.click(screen.getByRole('button', { name: /Áp dụng mức giá đã chọn/ }));
+    expect(budget()).toBe('100.000 ₫ - 100.000 ₫');
+
+    // moving the slider changes nothing until Apply (premium is now [100.000, 130.000])
+    const slider = screen.getByRole('slider') as HTMLInputElement;
+    expect([slider.min, slider.max]).toEqual(['80000', '130000']);
+    fireEvent.change(slider, { target: { value: '120000' } });
+    expect(screen.getByText('120.000 VND')).toBeTruthy();
+    expect(budget()).toBe('100.000 ₫ - 100.000 ₫');
+    fireEvent.click(screen.getByRole('button', { name: /Áp dụng mức giá đã chọn/ }));
+    expect(budget()).toBe('105.000 ₫ - 135.000 ₫'); // premium width (30.000) centred on 120.000
+  });
+
+  const AI = {
+    p25: 1_000_000, p50: 2_600_000, p75: 13_000_000, currency: 'VND', basis: 'category', sample_size: 1913,
+    confidence: 'medium', source: 'upwork_job_posts', exchange_rate: 26_000, notes: [],
+  };
+  const toStep3 = async () => {
+    await toStep2();
+    fillStep2();
+    next();
+    await screen.findByText('Thiết lập Ngân sách & Thời hạn');
+  };
+  const field = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
+
+  it('TestPostJob_Step3_AIPrefillsEmptyBudgetAndCanBeReused', async () => {
+    m.budgetAI = { data: AI, isFetching: false, isError: false };
+    renderView();
+    await toStep3();
+    expect([field('Tối thiểu (Min)'), field('Tối đa (Max)')]).toEqual(['1.000.000', '13.000.000']);
+    const card = screen.getByText(/AI đề xuất:/).parentElement?.textContent ?? '';
+    expect(card).toContain('1.000.000 – 13.000.000 VND');
+    expect(card).toContain('Dựa trên 1.913 job Thiết kế & UI/UX');
+
+    // the client's number wins; the button brings the AI range back
+    type(screen.getByLabelText('Tối thiểu (Min)'), '3.000.000');
+    expect(field('Tối thiểu (Min)')).toBe('3.000.000');
+    fireEvent.click(screen.getByRole('button', { name: 'Dùng lại giá AI' }));
+    expect(field('Tối thiểu (Min)')).toBe('1.000.000');
+
+    // switching to an empty fixed budget fills the median
+    fireEvent.click(screen.getByText('Giá cố định (Fixed)'));
+    expect(field('Ngân sách cố định')).toBe('2.600.000');
+  });
+
+  it('TestPostJob_Step3_AINeverOverwritesABudgetTheClientHas', async () => {
+    m.budgetAI = { data: AI, isFetching: false, isError: false };
+    const saved = { title: 'Logo cho quán cà phê nhỏ', category: 'design', skills: ['Figma'], fixedBudget: '8000000', budgetType: 'fixed' };
+    localStorage.setItem(DRAFT, JSON.stringify({ v: 1, savedAt: Date.now(), step: 3, jobId: null, wizard: saved }));
+    renderView();
+    await screen.findByText('Thiết lập Ngân sách & Thời hạn');
+    expect(field('Ngân sách cố định')).toBe('8.000.000');
+    expect(screen.getByText(/AI đề xuất:/)).toBeTruthy();
+  });
+
+  it('TestPostJob_Step3_AIUnavailable_SaysSoAndLeavesBudgetEmpty', async () => {
+    renderView();
+    await toStep3();
+    expect(field('Tối thiểu (Min)')).toBe('');
+    expect(screen.getByText(/Chưa lấy được gợi ý giá từ AI/)).toBeTruthy();
+  });
+
+  it('TestPostJob_Step4_AITiersFromMarketQuantiles', async () => {
+    m.budgetAI = { data: AI, isFetching: false, isError: false };
+    renderView();
+    await toStep3();
+    next();
+    await screen.findByText('Gợi ý AI · dữ liệu job Upwork');
+    const text = document.body.textContent ?? '';
+    expect(text).not.toContain('demo');
+    for (const band of ['1.000.000 - 2.600.000', '1.000.000 - 13.000.000', '2.600.000 - 13.000.000']) expect(text).toContain(band);
+    const slider = screen.getByRole('slider') as HTMLInputElement;
+    expect([slider.min, slider.max]).toEqual(['1000000', '13000000']);
+
+    fireEvent.click(screen.getByText('Chuyên gia cao cấp'));
+    fireEvent.click(screen.getByRole('button', { name: /Áp dụng mức giá đã chọn/ }));
+    const budget = (screen.getByText('Ngân sách của bạn').nextElementSibling?.textContent ?? '').replace(/\s/g, ' ');
+    expect(budget).toBe('2.600.000 ₫ - 13.000.000 ₫');
+    expect(screen.getByRole('button', { name: /Đã áp dụng: 2.600.000/ })).toBeTruthy();
+  });
+
+  it('TestPostJob_FirstUpload_CreatesDraftThenShowsScanChips', async () => {
+    m.create.mockResolvedValue(job());
+    m.upload.mockImplementation(async (_id: string, file: File, onState: (a: object) => void) => {
+      const id = file.name === 'brief.pdf' ? 'a1' : 'a2';
+      onState({ id, scan_status: 'pending', progress: 0 });
+      onState({ id, progress: 1 });
+      onState(file.name === 'brief.pdf' ? { id, scan_status: 'clean' } : { id, scan_status: 'rejected', reject_reason: 'infected' });
+    });
+    renderView();
+    await toStep2();
+    fireEvent.change(fileInput(), {
+      target: { files: [new File(['%PDF'], 'brief.pdf'), new File(['x'], 'eicar.png'), new File(['x'], 'tool.rar')] },
+    });
+    expect(await screen.findByText('An toàn')).toBeTruthy();
+    expect(await screen.findByText('Bị từ chối')).toBeTruthy();
+    expect(screen.getByText('Phát hiện mã độc')).toBeTruthy();
+    const region = screen.getAllByRole('status').find((el) => el.textContent?.includes('eicar.png'));
+    expect(region?.getAttribute('aria-live')).toBe('polite');
+    expect(region?.textContent).toContain('Bị từ chối');
+    expect(region?.textContent).toContain('Phát hiện mã độc');
+    expect(m.create).toHaveBeenCalledTimes(1);
+    expect(m.upload.mock.calls.map((c) => [c[0], (c[1] as File).name])).toEqual([['j1', 'brief.pdf'], ['j1', 'eicar.png']]);
+    expect(screen.getByRole('alert').textContent).toContain('tool.rar');
+    expect(screen.queryByText('tool.rar')).toBeNull();
+  });
+
+  it('TestPostJob_PublishPending_MarksFileThenRemoveAndPublish', async () => {
+    m.create.mockResolvedValue(job());
+    m.update.mockResolvedValue(job());
+    m.upload.mockImplementation(async (_id: string, _f: File, onState: (a: object) => void) => {
+      onState({ id: 'a1', scan_status: 'pending', progress: 0 });
+      onState({ id: 'a1', progress: 1 });
+      throw new ApiError(503, 'SCAN_UNAVAILABLE', 'scanner down');
+    });
+    m.publish
+      .mockRejectedValueOnce(new ApiError(409, 'ATTACHMENTS_PENDING', 'pending', { pending_ids: ['a1'] }))
+      .mockResolvedValueOnce(job({ status: 'open' }));
+    const del = deferred();
+    m.removeAttachment.mockReturnValue(del.promise);
+    const onContinue = renderView();
+    await toStep2();
+    fireEvent.change(fileInput(), { target: { files: [new File(['x'], 'big.zip')] } });
+    expect(await screen.findByText('Chưa quét xong')).toBeTruthy();
+    fillStep2();
+    await from2(5);
+
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận & Đăng Job/ }));
+    expect(await screen.findByText(/Xoá tệp này để đăng job/)).toBeTruthy(); // back on step 2, file flagged
+    expect(m.update).toHaveBeenCalledWith(expect.objectContaining({ id: 'j1' }));
+    const remove = screen.getByRole('button', { name: 'Xoá tệp big.zip' }) as HTMLButtonElement;
+    fireEvent.click(remove);
+    await waitFor(() => expect(remove.disabled).toBe(true));
+    fireEvent.click(remove);
+    expect(m.removeAttachment).toHaveBeenCalledTimes(1);
+    expect(m.removeAttachment).toHaveBeenCalledWith({ jobId: 'j1', attachmentId: 'a1' });
+    del.resolve();
+    await waitFor(() => expect(screen.queryByText('big.zip')).toBeNull());
+
+    await from2(5);
+    fireEvent.click(await screen.findByRole('button', { name: /Xác nhận & Đăng Job/ }));
+    await waitFor(() => expect(onContinue).toHaveBeenCalledWith(job({ status: 'open' })));
+  });
+
+  it('TestPostJob_ServerValidationError_JumpsToEarliestStep', async () => {
+    m.create.mockResolvedValue(job());
+    m.publish.mockRejectedValue(
+      new ApiError(400, 'VALIDATION_ERROR', 'invalid input', { fields: { deadline: 'must be after today', title: 'required' } }),
+    );
+    renderView();
+    await toStep(5);
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận & Đăng Job/ }));
+    expect(await screen.findByText('Thông tin cơ bản của Job')).toBeTruthy();
+    const toast = screen.getByRole('alert').textContent ?? '';
+    expect(toast).toContain('Tiêu đề công việc: Giá trị chưa hợp lệ');
+    expect(toast).not.toContain('required');
+  });
+
+  it('TestPostJob_PublishInvalidState_JobSpecificMessage', async () => {
+    m.create.mockResolvedValue(job());
+    m.publish.mockRejectedValue(new ApiError(409, 'INVALID_STATE', 'job is closed'));
+    renderView();
+    await toStep(5);
+    fireEvent.click(publishButton());
+    expect((await screen.findByRole('alert')).textContent).toContain('Job đã đóng hoặc đổi trạng thái, hãy tải lại.');
+  });
+
+  it('TestPostJob_RemoveBeforeServerId_DeletesOnceIdArrives', async () => {
+    m.create.mockResolvedValue(job());
+    m.removeAttachment.mockResolvedValue(undefined);
+    const gate = deferred();
+    m.upload.mockImplementation(async (_id: string, _f: File, onState: (a: object) => void) => {
+      await gate.promise; // still declaring when the client removes the row
+      onState({ id: 'a5', scan_status: 'pending', progress: 0 });
+      onState({ id: 'a5', progress: 1 });
+      onState({ id: 'a5', scan_status: 'clean' });
+    });
+    renderView();
+    await toStep2();
+    fireEvent.change(fileInput(), { target: { files: [new File(['x'], 'late.pdf')] } });
+    expect(await screen.findByText('Đang tải lên')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Xoá tệp late.pdf' }));
+    expect(screen.queryByText('late.pdf')).toBeNull();
+    expect(m.removeAttachment).not.toHaveBeenCalled(); // no id yet
+
+    gate.resolve();
+    await waitFor(() => expect(m.removeAttachment).toHaveBeenCalledWith({ jobId: 'j1', attachmentId: 'a5' }));
+    expect(m.removeAttachment).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('late.pdf')).toBeNull(); // later scan results don't resurrect the row
+    expect(screen.queryByText('An toàn')).toBeNull();
+  });
+
+  it('TestPostJob_RemoveBeforeServerId_DeleteFails_RowComesBack', async () => {
+    m.create.mockResolvedValue(job());
+    m.removeAttachment.mockRejectedValue(new ApiError(429, 'RATE_LIMITED', 'slow down'));
+    const gate = deferred();
+    m.upload.mockImplementation(async (_id: string, _f: File, onState: (a: object) => void) => {
+      await gate.promise;
+      onState({ id: 'a6', scan_status: 'pending', progress: 0 });
+    });
+    renderView();
+    await toStep2();
+    fireEvent.change(fileInput(), { target: { files: [new File(['x'], 'keep.pdf')] } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Xoá tệp keep.pdf' }));
+    expect(screen.queryByText('keep.pdf')).toBeNull();
+    gate.resolve();
+    // still on the server: the row returns with the reason, removable again
+    expect(await screen.findByText('keep.pdf')).toBeTruthy();
+    expect(screen.getByText(/vượt giới hạn thao tác/)).toBeTruthy();
+  });
+
+  it('TestPostJob_PublishWhileScanning_BlockedWithToast', async () => {
+    m.create.mockResolvedValue(job());
+    m.upload.mockImplementation(async (_id: string, _f: File, onState: (a: object) => void) => {
+      onState({ id: 'a1', scan_status: 'pending', progress: 0 });
+      onState({ id: 'a1', progress: 1 });
+      await new Promise(() => {}); // the scan never finishes in this test
+    });
+    renderView();
+    await toStep2();
+    fireEvent.change(fileInput(), { target: { files: [new File(['x'], 'scan.pdf')] } });
+    expect(await screen.findByText('Đang quét')).toBeTruthy();
+    fillStep2();
+    await from2(5);
+    fireEvent.click(publishButton());
+    expect((await screen.findByRole('alert')).textContent).toContain('Đang quét tệp, vui lòng đợi');
+    expect(m.update).not.toHaveBeenCalled();
+    expect(m.publish).not.toHaveBeenCalled();
+  });
+
+  it('TestPostJob_UploadFailsBeforeId_ChipSaysUploadFailed', async () => {
+    m.create.mockResolvedValue(job());
+    m.upload.mockRejectedValue(new ApiError(409, 'ATTACHMENT_LIMIT', 'limit'));
+    renderView();
+    await toStep2();
+    fireEvent.change(fileInput(), { target: { files: [new File(['x'], 'eleventh.pdf')] } });
+    expect(await screen.findByText('Tải lên thất bại')).toBeTruthy();
+    expect(screen.getByText('Job này đã đạt số tệp đính kèm tối đa.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Xoá tệp eleventh.pdf' }));
+    expect(screen.queryByText('eleventh.pdf')).toBeNull();
+    expect(m.removeAttachment).not.toHaveBeenCalled(); // nothing was stored server-side
+  });
+
+  it('TestPostJob_InitialJob_PrefillsFormAndFlagsLeftoverPendingFile', async () => {
+    const saved = job({
+      title: 'Thiết kế logo cho quán cà phê', category: 'design', skills: ['Logo'], budget_type: 'fixed',
+      budget_min_vnd: 3_000_000, budget_max_vnd: 3_000_000, duration_days: 10, deadline: '2099-01-01',
+    });
+    m.jobView = {
+      job: saved,
+      applicants_count: 0,
+      attachments: [{ id: 'a7', job_id: 'j1', filename: 'old.pdf', size_bytes: 2048, mime_type: 'application/pdf', scan_status: 'pending', reject_reason: '', scanned_at: null, created_at: '' }],
+    };
+    render(<ClientPostJobView lang="VN" theme="light" initialJob={saved} onContinueToMatching={vi.fn()} />);
+    expect((screen.getByPlaceholderText('VD: Thiết kế landing page cho ứng dụng AI') as HTMLInputElement).value).toBe(saved.title);
+    expect(screen.getByText('Bản nháp')).toBeTruthy();
+    next();
+    await screen.findByText('Yêu cầu chi tiết & Bàn giao');
+    expect(screen.getByText('old.pdf')).toBeTruthy();
+    expect(screen.getByText('Chưa quét xong')).toBeTruthy();
+    expect(screen.getByText(/Xoá tệp này để đăng job/)).toBeTruthy();
+  });
+});
