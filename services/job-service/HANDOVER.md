@@ -38,6 +38,12 @@
 20. **Không chạy job-service cũ (trước migration 0003) trên DB đã có job `nda`, và không rollback 0003 khi còn dữ liệu bảo mật.** Code cũ không biết `visibility`, nên nó phát chi tiết và file của mọi job `open` cho bất kỳ ai; rollback chỉ image (không đụng DB) gây đúng hậu quả đó, rollback DB thì còn xoá cả bằng chứng. `0003_confidential.down.sql` mở đầu bằng khối `DO $$` phát `RAISE EXCEPTION 'refusing to roll back 0003_confidential: …'` khi còn một job `nda`, một chữ ký hay một dòng log; DB chưa từng có dữ liệu bảo mật vẫn rollback được. Lưu ý golang-migrate ghi `dirty` **trước** khi chạy thân file, nên sau lần bị từ chối bảng `job_service_schema_migrations` còn `version 2, dirty` dù schema và dữ liệu nguyên vẹn (đã thử trên `job-test-pg`: cột `visibility` và 641 chữ ký còn nguyên); gỡ bằng `migrate … force 3` rồi `up` (nếu đã `down 2` từ 4 thì 0004 đã gỡ trước khi 0003 từ chối, và `up` đặt lại trigger đó). Guard chỉ chặn đường migration; chặn image cũ là quy ước của người triển khai.
 21. **Cache web gắn theo tài khoản.** `apps/web/app/providers.tsx` gọi `queryClient.clear()` mỗi khi `useSession()?.accountId` đổi (đăng nhập, đăng xuất, hết phiên, đổi tài khoản); không xoá ở lần render đầu và không xoá khi cùng tài khoản nhận object session mới (đổi vai trò, refresh token). Đăng xuất là điều hướng SPA nên nếu không có cơ chế này, tài khoản kế tiếp trong cùng tab thấy lại `access: 'full'` (mô tả, tệp, Figma) và `/me/jobs` của người trước. Test: `providers.test.tsx`.
 22. **`summary` và `nda_extra_terms` không được chứa ký tự vô hình.** Hai ô này hiện cạnh văn bản NDA (extra terms còn nằm trong hash), nên ngoài ký tự điều khiển còn bị cấm ký tự định dạng Unicode (Cf: RLO U+202E, ZWSP, BOM), thứ có thể đảo thứ tự hay giấu chữ trong văn bản được ký. Server: `checker.shown` trong `validate.go`; web: `shown` trong `validateStep` (`lib/jobs.ts`). Hai bên phải giữ cùng luật. `nda_extra_terms` hiện công khai cùng văn bản NDA nên wizard nhắc đừng ghi thông tin mật vào đó.
+23. **Mẫu NDA đã có job publish thì đóng băng (ADR-014 D2).** `templates/{general-v2,software-v1,game-v1,uiux-v1}.json` và `nda-frame-v2.txt` được ghim bằng golden hash (`TestRenderNDA_EachV2Template_Golden`). Muốn đổi chữ thì tạo mã mẫu mới. `nda-v1` vẫn theo nguyên tắc 16. Bốn mẫu đều là **BẢN DEMO**; nhãn này nằm trong văn bản được hash. Phải có luật sư xem trước khi dùng thật.
+24. **`job.nda_versions` chỉ-ghi-thêm, và mỗi chữ ký thuộc về một phiên bản.** Trigger chặn UPDATE, DELETE và TRUNCATE. FK `(job_id, nda_hash) → nda_versions(job_id, hash)` nên không có chữ ký nào cho một hash chưa publish. `jobs.nda_hash` là phiên bản hiện hành. Không bao giờ ghi thẳng `jobs.nda_hash`: nếu hash không có hàng phiên bản tương ứng thì `NDA()` trả 500.
+25. **Mọi phiên bản NDA đều được client xác nhận bằng hash (C2).** Publish job NDA cần `nda_confirmed_hash`. Phiên bản mới đi qua preview, rồi `confirm: true` kèm `nda_confirmed_hash` và `base_version`, tất cả dưới `lockJob`. Chỉ gọi API thôi chưa phải là xác nhận: hash phải khớp với nội dung server render lại ngay trong transaction đó.
+26. **Quyền đọc so với phiên bản hiện hành, trong SQL (C3).** `HasCurrentNDAAcceptance` so `a.nda_hash = j.nda_hash` ngay lúc câu SQL chạy. `readAccess` và `Submit` (trong khoá hàng) đều dùng hàm này. Không thay bằng cách so với một hash đã đọc ở bước trước.
+27. **File NDA (`purpose = 'nda'`) chỉ đi qua `NDAFile` (D6, C4).** `Content` trả 404 cho file NDA. Danh sách đính kèm và `CountAttachments` bỏ qua file NDA. `NDAFile` cho mọi người đọc được job, kể cả người chưa ký, và ghi `download_nda` **mỗi lần** cho người không phải chủ job (không dedupe, fail-closed). Đọc NDA không mở thêm quyền nào khác: brief vẫn 403.
+28. **0005 down từ chối khi đã có dữ liệu ADR-014** (phiên bản > 1, xác nhận khác `backfill_p0`, `nda_mode`, file NDA hoặc log `download_nda`). Không chạy image job-service trước 0005 trên DB đã migrate 0005: code cũ không biết phiên bản và FK.
 
 ## 2. Việc từng phần
 
@@ -160,6 +166,16 @@
 | Luồng A P0: web, nút + panel "Ai đã xem / tải" | `apps/web/app/components/client/{ClientManageJobs,JobAccessLogPanel}.tsx` |
 | Luồng A P0: web, bẫy tiêu điểm dùng chung cho hộp thoại | `apps/web/lib/useDialogFocus.ts` |
 | Luồng A P0: test dòng route của gateway | `services/api-gateway/internal/proxy/proxy_test.go` |
+| ADR-014: mẫu theo ngành (`NDATemplates`, `ndaTemplateByCode`), `renderTemplateNDA`, `%PENALTY%`, dispatch v1/template trong `RenderNDA` | `internal/usecase/nda.go`, `internal/usecase/templates/*.json`, `nda-frame-v2.txt` |
+| ADR-014: luật articles (`checker.articles`, điều khoá), chế độ `file`, `validateNDA`, `tidy` theo chế độ | `internal/usecase/validate.go`, `internal/usecase/job_usecase.go` |
+| ADR-014: `NDA(version)`, `versionFor` (ai đọc phiên bản nào), `draftTerms`, `versionTerms`, `ndaFileHash`, `confirmNDA`, `PreviewNDAVersion`, `CreateNDAVersion`, `nextNDA` | `internal/usecase/nda_usecase.go` |
+| ADR-014: `NDAFile` (log `download_nda`), `purpose` khi upload, `Content`/`Remove` với file NDA | `internal/usecase/attachment_usecase.go` |
+| ADR-014: SQL phiên bản (`InsertNDAVersion`, `NDAVersion`, `NDAVersionByHash`, `SignedVersions`, `HasCurrentNDAAcceptance`, `NDAFileInUse`) | `internal/repository/nda_versions.go` |
+| ADR-014: schema + backfill + FK + guard down | `migrations/0005_nda_versions.{up,down}.sql`; test: `internal/usecase/migration_integration_test.go` |
+| ADR-014: route `nda-templates`, `nda/file`, `nda/versions[/preview]`, `fail()` ↔ `NDA_FILE_SCANNING`/`NDA_FILE_REJECTED`/`NDA_UNCHANGED`/`NDA_VERSION_EXISTS` | `internal/handler/handler.go` |
+| ADR-014: web, trang A4, pdf.js, sửa điều, hộp thoại phiên bản | `apps/web/app/components/nda/{NdaDocument,PdfViewer,NdaArticleEditor,NdaVersionDialog,NdaTermsView}.tsx` |
+| ADR-014: web, bước 1 wizard (chế độ, mẫu, PDF), publish qua xác nhận, ký lại ở `NdaGate`, nút phiên bản mới | `apps/web/app/components/client/{ClientPostJobView,NdaPreviewDialog,ClientManageJobs}.tsx`, `apps/web/app/components/freelancer/NdaGate.tsx` |
+| ADR-014: worker pdf.js (copy lúc `predev`/`prebuild`, nằm trong gitignore và eslint ignore) | `apps/web/package.json`, `apps/web/public/pdf.worker.min.mjs` |
 
 ## 4. API & cấu hình
 
@@ -179,6 +195,14 @@
 - **Trường mới:** `POST/PUT /jobs` nhận `visibility` (`public|anonymous|nda`, mặc định `public`), `summary` (≤ 300, bắt buộc khi `nda`), `nda_penalty_vnd` (100.000–2.000.000.000 VND, bắt buộc khi `nda` lúc publish), `nda_extra_terms` (≤ 2000). `summary` và `nda_extra_terms` không được chứa ký tự điều khiển hay ký tự định dạng Unicode (Cf) ⇒ 400 "contains control or invisible formatting characters". Job trả thêm `visibility`, `summary`, `nda_penalty_vnd`, `nda_extra_terms`, `nda_template`; `GET /jobs` và `GET /jobs/:id` trả thêm `access` (`"full"` | `"summary"`). `nda_hash` không ra JSON. Với người không phải chủ job hay moderator, JSON **không có key** `client_id`.
 - **Hành vi đọc:** job `nda` đang `open` mà chưa ký ⇒ `access: "summary"` (không mô tả, deliverables, đối tượng, Figma, file). `GET /jobs` luôn là tóm tắt với job `nda`, kể cả cho người đã ký (Q6). Tải file hay nộp proposal khi chưa ký ⇒ 403 `NDA_REQUIRED` (Q7). Sau publish, đổi `visibility`, `nda_penalty_vnd` hay `nda_extra_terms` ⇒ 400 `fields.<tên>`; gửi lại đúng giá trị đã lưu thì 200.
 - **Mã lỗi thêm ở P0:** `NDA_REQUIRED` 403, `NDA_CHANGED` 409. `GET /jobs/:id/nda` trả 500 `INTERNAL` (có log `nda terms: …`) nếu văn bản render lại của một job đã publish không còn khớp `nda_hash` đã lưu (nguyên tắc 16).
+- **ADR-014, route mới** (đều `requireIdentity`):
+  - `GET /jobs/nda-templates` (đọc): `[{code, name, articles:[{title, body, locked}]}]`. Route này được khai báo trước `/jobs/:id`.
+  - `GET /jobs/:id/nda?version=n` (`n` từ 1 đến 1.000.000; bỏ trống nghĩa là phiên bản hiện hành) trả `{version, current, mode, template, text, articles, file, penalty_vnd, nda_hash, confirmed_at, accepted, signed_versions}`. Nếu là nháp thì `version` = 0. Phiên bản cũ mà người đọc chưa ký thì trả 404.
+  - `GET /jobs/:id/nda/file?version=n`: PDF dạng `attachment` (`nosniff`, `no-store`), có dùng slot tải. Mỗi lần tải ghi `download_nda`.
+  - `POST /jobs/:id/nda/versions/preview {nda_mode, nda_template, nda_articles, nda_penalty_vnd, nda_file_id}` (limiter `nda` 10/phút) trả 200 `{base_version, terms}` và không ghi gì.
+  - `POST /jobs/:id/nda/versions` gửi cùng body, cộng `{base_version, nda_confirmed_hash, confirm: true}`, nhận về 201 phiên bản mới.
+- **ADR-014, thay đổi:** `POST /jobs/:id/publish {nda_confirmed_hash}` bắt buộc khi job là NDA (thiếu thì 400 `fields.nda_confirmed_hash`; hash cũ thì 409 `NDA_CHANGED`). `POST/PUT /jobs` nhận thêm `nda_mode` (`template|file`), `nda_template`, `nda_articles`, `nda_file_id`. Body upload nhận thêm `purpose` (`brief|nda`; nếu là `nda` thì file phải là `.pdf`). Kết quả `AcceptNDA` có thêm `version`.
+- **Mã lỗi ADR-014:** `NDA_FILE_SCANNING` 409; `NDA_FILE_REJECTED` 422 (`details.reject_reason`); `NDA_UNCHANGED` 409; `NDA_VERSION_EXISTS` 409 (`details.version`).
 
 **Event:** job-service **chưa phát và chưa nhận event nào** (không có RabbitMQ, không có outbox). `job.*` hoãn tới khi có consumer đầu tiên (ADR-008 "Hoãn").
 
@@ -339,10 +363,17 @@ Ngoài `ponytail:` còn các trần sau (không có comment):
 - **Hoãn theo ADR-008:** thuê/escrow theo job, milestone, AI giá thật, đính kèm trong proposal, các loại asset khác, kiểm trùng/đạo nhái, Google Safe Browsing / hash VirusTotal, xác minh quyền xem Figma qua API.
 
 **Luồng A P0 (ADR-012), việc còn mở:**
+
+**ADR-014 (NDA linh hoạt, nhánh `feature/nda-flexible`), việc còn mở:**
+- **Chờ owner:** chạy UAT U16–U22 ở mục 9. Duyệt ADR-014 và bốn mẫu DEMO, rồi nhờ luật sư xem các mẫu. Chọn merge hoặc PR (nhánh rẽ từ `feature/job-estimate-vn`).
+- Trong hộp thoại phiên bản mới ở chế độ file, chủ job chỉ thấy tên file và hash, chưa xem được bản vẽ PDF.
+- `HasNDAAcceptance(hash)` chỉ còn test P0 dùng. Có thể xoá cùng các test đó.
+- Chưa có chữ ký số theo Luật GDĐT 2023, chưa có DOCX, chưa có kiểm thử trình duyệt thật cho pdf.js và phần in A4.
+
 - **Chờ owner (CHECKPOINT P0):** chạy UAT U1–U15 ở mục 9; duyệt ADR-012 (Proposed -> Accepted); chọn merge/PR nhánh `feature/luong-a-p0` (rẽ từ `feature/auth-privy`); nhờ luật sư xem `nda-v1` trước khi dùng với người dùng thật. Chỉ sau đó mới viết plan P1.
 - **Dời sang P1 (ADR-012 "Hệ quả"):** (1) freelancer đã được thuê đọc được job `closed` (spec §4.2; cần bảng `contracts`); (2) NDA, chữ ký và `access_log` vào hash chain `chain_events` rồi neo Merkle (spec §5.4; cần outbox và publisher RabbitMQ). Tới lúc đó bằng chứng chỉ nằm trong Postgres, chống sửa bằng trigger.
 - **Bảo mật, nên xử lý trước khi có người dùng thật:**
-  - `RenderNDA` luôn render mẫu v1. Khi thêm `nda-v2`, nó phải chọn mẫu theo `j.NDATemplate` (golden test và guard hash của `NDA()` đã có, nguyên tắc 16).
+  - ~~`RenderNDA` luôn render mẫu v1.~~ Đã làm ở ADR-014: `RenderNDA` chọn mẫu theo `NDAMode`/`NDATemplate`, và `NDA()` render từ hàng phiên bản.
   - Không có gì ngăn người triển khai chạy image job-service cũ trên DB có job `nda`; guard ở `0003.down` chỉ chặn đường migration (nguyên tắc 20). Cần kiểm tra phiên bản schema lúc khởi động nếu muốn chặn cả image cũ.
   - Moderator có thêm role FREELANCER ký được NDA của job `closed`, và với nháp của người khác nhận 409 thay vì 404. Sửa: sau `readable`, `if j.Status != statusOpen { return ErrNotFound }`.
   - Ô tick "Tôi đồng ý" chưa gắn với hash đã đọc (chỉ reset khi `NDA_CHANGED`); hộp thoại bỏ qua `NdaTerms.accepted`, nên người đã ký thấy cổng NDA thêm một request.
@@ -375,3 +406,15 @@ Kịch bản này là Phụ lục A của [plan P0](../../docs/superpowers/plans
 | U13 | A | Sửa job: đổi tiêu đề, Lưu | Lưu được; ba trường visibility, mức phạt, phạm vi bổ sung bị khoá; tóm tắt vẫn sửa được; có chú thích "Không đổi được sau khi đăng" | |
 | U14 | F1 | DevTools -> Network, xem JSON của `GET /api/v1/jobs/:id` | Không có `client_id` | |
 | U15 | A | Đăng một job "Ẩn danh" | Có câu "Khi ký hợp đồng, hai bên sẽ thấy tên và địa chỉ của nhau."; G đọc được đầy đủ như job công khai (Q9) | |
+
+**ADR-014 (U16–U22), chạy sau khi đã migrate 0005 và `npm run dev`:**
+
+| # | Ai | Thao tác | Kết quả mong đợi | Đạt/Không đạt |
+|---|---|---|---|---|
+| U16 | A | Đăng job, chọn "Bảo mật (NDA)", chế độ "Mẫu theo ngành", mẫu Software | Các điều của mẫu được nạp. Điều "Phạt vi phạm" và "Ghi nhận trên Prova" có khoá, không sửa được. Có dòng "Các mẫu là BẢN DEMO". Thêm, xoá, đổi chỗ điều thường được | |
+| U17 | A | Đi hết wizard, bấm Đăng | Mở "Xem trước NDA" dạng trang A4: quốc hiệu, Job ID, các điều đánh số, khối ký, mã SHA-256 rút gọn, nhãn BẢN DEMO. Chưa tick thì nút Đăng bị khoá; tick xong bấm Đăng thì job được đăng. "Tải PDF" mở hộp thoại in | |
+| U18 | F1 | Ký NDA của job U17, rồi A vào "Quản lý job", bấm "Tạo phiên bản NDA mới", thêm một điều, Xem trước, tick, Tạo phiên bản 2 | F1 mở lại job thì thấy "NDA đã có phiên bản mới: cần ký lại", không có form ứng tuyển. F1 xem lại được "bản bạn đã ký (phiên bản 1)" | |
+| U19 | F1 | Ký phiên bản 2 | Chi tiết và form ứng tuyển mở lại. Đề xuất đã nộp trước đó vẫn còn | |
+| U20 | A | Đăng job NDA ở chế độ "Tải lên PDF", chọn một file PDF thật | Chip "Đang quét an toàn..." rồi "Đã quét: an toàn". Ô mức phạt bị ẩn. Xem trước NDA vẽ được từng trang PDF | |
+| U21 | F2 | Mở job U20 khi chưa ký, đọc NDA rồi tải PDF | Đọc được NDA, nhưng mô tả và tệp brief vẫn khoá. A mở "Ai đã xem / tải" thì thấy dòng "Tải file NDA" của F2 | |
+| U22 | A | Tạo PDF có JavaScript (ví dụ một file mẫu `/JavaScript`), chọn làm NDA rồi Đăng | Chip báo "Bị từ chối (…)", đăng bị chặn với thông báo file NDA bị từ chối | |

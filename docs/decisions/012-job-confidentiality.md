@@ -2,6 +2,7 @@
 
 - **Trạng thái:** Proposed — chờ owner duyệt ở checkpoint P0 (đề xuất 2026-10-18). Chuyển sang Accepted sau khi owner chạy xong kịch bản UAT và duyệt.
 - **Người quyết định:** Tuan (owner); đề xuất bởi Claude Code
+- **Mở rộng bởi:** [ADR-014](014-nda-templates-versions.md) (19/10/2026). Q1 vẫn khoá NDA sau publish, nhưng nay đổi được bằng một phiên bản NDA mới, có xác nhận và yêu cầu ký lại. Q3 nay có nhiều mẫu theo ngành và có thể dùng file PDF thay cho văn bản; văn bản vẫn không chứa tiêu đề, mô tả hay `summary`.
 - **Bổ sung:** [ADR-008](008-job-posting.md). Cổng đọc của ADR-008 ("job `open` ai cũng xem được") được thay bằng `readAccess`; các phần còn lại của ADR-008 giữ nguyên.
 - **Tham chiếu:**
   - Spec: [2026-10-15-job-contract-escrow-rights-design.md](../superpowers/specs/2026-10-15-job-contract-escrow-rights-design.md) §4 (P0), §9, §10, §11, §12. Spec §12 ghi "ghi ADR-010"; ADR-010 và ADR-011 đã có nội dung khác nên quyết định này mang số 012.
