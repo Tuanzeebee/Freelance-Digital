@@ -243,6 +243,7 @@ func (u *JobUsecase) Publish(ctx context.Context, v Viewer, id uuid.UUID, confir
 // a closed job returns it unchanged. The job comes back whole, so a moderator who
 // closes (or re-closes) an nda job has read its details: that read is logged in the
 // same transaction (logRead), and when it cannot be logged nothing is closed.
+// A real close also enqueues job.closed (events.go) with the freelancers whose proposal is live.
 func (u *JobUsecase) Close(ctx context.Context, v Viewer, id uuid.UUID, reason string) (*entity.Job, error) {
 	if !v.isClient() && !v.isModerator() {
 		return nil, ErrForbidden
@@ -272,12 +273,21 @@ func (u *JobUsecase) Close(ctx context.Context, v Viewer, id uuid.UUID, reason s
 			out = j
 			return nil
 		}
+		closedBy, eventReason := closedByOwner, ""
 		if !owner {
+			closedBy, eventReason = closedByModeration, reason // the event has the reason without the stored prefix
 			reason = "moderation: " + reason
 		}
 		j.Status, j.CloseReason, j.ClosedAt, j.UpdatedAt = statusClosed, reason, ptr(now), now
 		out = j
-		return tx.SaveJob(ctx, j)
+		if err = tx.SaveJob(ctx, j); err != nil {
+			return err
+		}
+		applicants, err := tx.SubmittedFreelancerIDs(ctx, id)
+		if err != nil {
+			return err
+		}
+		return enqueueJobEvent(ctx, tx, TopicJobClosed, closedEvent(j, closedBy, eventReason, applicants))
 	})
 	if err != nil {
 		return nil, fmt.Errorf("JobUsecase.Close: %w", err)
@@ -285,7 +295,8 @@ func (u *JobUsecase) Close(ctx context.Context, v Viewer, id uuid.UUID, reason s
 	return out, nil
 }
 
-// Delete soft-deletes the owner's job in any state.
+// Delete soft-deletes the owner's job in any state. Deleting an open job that has live proposals
+// also enqueues job.closed, because the applicants lose the job (a closed job told them already).
 func (u *JobUsecase) Delete(ctx context.Context, v Viewer, id uuid.UUID) error {
 	if !v.isClient() {
 		return ErrForbidden
@@ -300,7 +311,17 @@ func (u *JobUsecase) Delete(ctx context.Context, v Viewer, id uuid.UUID) error {
 		}
 		now := u.now()
 		j.DeletedAt, j.UpdatedAt = ptr(now), now
-		return tx.SaveJob(ctx, j)
+		if err = tx.SaveJob(ctx, j); err != nil {
+			return err
+		}
+		if j.Status != statusOpen { // a draft has no applicants and a closed job already told them
+			return nil
+		}
+		applicants, err := tx.SubmittedFreelancerIDs(ctx, id)
+		if err != nil || len(applicants) == 0 {
+			return err
+		}
+		return enqueueJobEvent(ctx, tx, TopicJobClosed, closedEvent(j, closedByOwner, "", applicants))
 	})
 	if err != nil {
 		return fmt.Errorf("JobUsecase.Delete: %w", err)

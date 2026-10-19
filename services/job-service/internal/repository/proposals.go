@@ -74,6 +74,34 @@ func (t *Tx) SaveProposal(ctx context.Context, p *entity.Proposal) error {
 	return nil
 }
 
+// SubmittedFreelancerIDs lists the freelancers with a live proposal on the job, oldest first. It has
+// no limit (unlike SubmittedProposals): job.closed must reach every applicant.
+func (t *Tx) SubmittedFreelancerIDs(ctx context.Context, jobID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := t.tx.Query(ctx, `SELECT freelancer_id FROM job.proposals
+		WHERE job_id = $1 AND status = 'submitted' ORDER BY created_at, id`, jobID)
+	if err != nil {
+		return nil, fmt.Errorf("Tx.SubmittedFreelancerIDs: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, fmt.Errorf("Tx.SubmittedFreelancerIDs: %w", err)
+	}
+	return ids, nil
+}
+
+// JobRef reads the owner and title of a job without locking it, soft-deleted jobs included: a
+// freelancer can still withdraw a proposal on a job its owner has deleted.
+func (t *Tx) JobRef(ctx context.Context, id uuid.UUID) (clientID uuid.UUID, title string, err error) {
+	err = t.tx.QueryRow(ctx, `SELECT client_id, title FROM job.jobs WHERE id = $1`, id).Scan(&clientID, &title)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, "", fmt.Errorf("Tx.JobRef: %w", ErrNotFound)
+	}
+	if err != nil {
+		return uuid.Nil, "", fmt.Errorf("Tx.JobRef: %w", err)
+	}
+	return clientID, title, nil
+}
+
 // SubmittedProposals lists a job's live (not withdrawn) proposals, newest first.
 func (s *Store) SubmittedProposals(ctx context.Context, jobID uuid.UUID) ([]entity.Proposal, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+proposalCols+` FROM job.proposals p

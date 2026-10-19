@@ -111,7 +111,10 @@ func (u *ProposalUsecase) Submit(ctx context.Context, v Viewer, jobID uuid.UUID,
 		if err = tx.InsertProposal(ctx, p); errors.Is(err, repository.ErrActiveProposal) {
 			return ErrAlreadyApplied
 		}
-		return err
+		if err != nil {
+			return err
+		}
+		return enqueueJobEvent(ctx, tx, TopicProposalSubmitted, proposalEvent(j.ID, j.Title, j.ClientID, p))
 	})
 	if err != nil {
 		return nil, fmt.Errorf("ProposalUsecase.Submit: %w", err)
@@ -144,7 +147,15 @@ func (u *ProposalUsecase) Withdraw(ctx context.Context, v Viewer, id uuid.UUID) 
 		}
 		now := u.now()
 		p.Status, p.WithdrawnAt, p.UpdatedAt = proposalWithdrawn, ptr(now), now
-		return tx.SaveProposal(ctx, p)
+		if err = tx.SaveProposal(ctx, p); err != nil {
+			return err
+		}
+		// Not lockJob: the job may be soft-deleted by now, and the owner and title are all the event needs.
+		clientID, title, err := tx.JobRef(ctx, p.JobID)
+		if err != nil {
+			return err
+		}
+		return enqueueJobEvent(ctx, tx, TopicProposalWithdrawn, proposalEvent(p.JobID, title, clientID, p))
 	})
 	if err != nil {
 		return nil, fmt.Errorf("ProposalUsecase.Withdraw: %w", err)
