@@ -16,6 +16,7 @@ import re
 import threading
 import unicodedata
 from collections.abc import Sequence
+from itertools import pairwise
 from pathlib import Path
 
 PRICING_DIR = Path(__file__).resolve().parent
@@ -72,7 +73,7 @@ SERVICES: dict[str, tuple[tuple[str, str], ...]] = {
         ("dapp", r"dapp|defi|web3"),
     ),
 }
-_SERVICE_RE = {c: tuple((n, re.compile(p, re.I)) for n, p in items) for c, items in SERVICES.items()}
+_SERVICE_RE = {c: tuple((n, re.compile(p, re.IGNORECASE)) for n, p in items) for c, items in SERVICES.items()}
 
 def service_of(category: str, text: str) -> str | None:
     text = unicodedata.normalize("NFC", text)
@@ -113,7 +114,7 @@ def validate_rates(rates: dict) -> list[str]:
             if not cell.get("source") or not cell.get("url"):
                 errors.append(f"{cat}/{level}: no source")
             mids.append((lo + hi) / 2)
-        if any(b < a for a, b in zip(mids, mids[1:])):
+        if any(b < a for a, b in pairwise(mids)):
             errors.append(f"{cat}: midpoint falls with level")
     return errors
 
@@ -138,7 +139,7 @@ class JobEstimator:
         self.rates = rates
 
     @classmethod
-    def load(cls) -> "JobEstimator":
+    def load(cls) -> JobEstimator:
         return cls(*(json.loads(p.read_text(encoding="utf-8")) for p in (TABLES_PATH, RATES_PATH)))
 
     def effort_row(self, category: str, service: str | None) -> tuple[str, list[float]]:

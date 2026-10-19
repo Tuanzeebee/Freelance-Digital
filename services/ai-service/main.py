@@ -19,9 +19,8 @@ async def lifespan(app: FastAPI):
     profile_task: asyncio.Task | None = None
     rabbit_url = os.getenv("RABBITMQ_URL")
     if rabbit_url:
-        from app.similarity.detection.consumer import run_consumer
-
         from app.matching.consumer import run_profile_consumer
+        from app.similarity.detection.consumer import run_consumer
 
         task = asyncio.create_task(run_consumer(rabbit_url))
         profile_task = asyncio.create_task(run_profile_consumer(rabbit_url))

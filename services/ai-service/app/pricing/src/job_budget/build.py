@@ -44,7 +44,7 @@ KEYWORD_CATEGORY = [
 
 def category_from_text(text: str) -> str | None:
     for cat, pattern in KEYWORD_CATEGORY:
-        if re.search(pattern, text, re.I):
+        if re.search(pattern, text, re.IGNORECASE):
             return cat
     return None
 
@@ -78,7 +78,7 @@ def load_contracts(path=RAW) -> pd.DataFrame:
 
 
 def _row(s: pd.Series) -> list[float]:
-    return [round(float(s.quantile(q)), 2) for q in (0.25, 0.5, 0.75)] + [int(len(s))]
+    return [round(float(s.quantile(q)), 2) for q in (0.25, 0.5, 0.75)] + [len(s)]
 
 
 def _groups(values: pd.Series, keys: pd.Series) -> dict:
@@ -110,7 +110,7 @@ def evaluate_effort(est: JobEstimator, test: pd.DataFrame) -> dict:
     y = test["hours"].to_numpy()
     err = np.abs(y - rows[:, 1])
     return {
-        "n": int(len(y)),
+        "n": len(y),
         "medae_hours": float(np.median(err)),
         "mae_hours": float(err.mean()),
         "coverage_p25_p75": float(((y >= rows[:, 0]) & (y <= rows[:, 2])).mean()),
@@ -137,7 +137,7 @@ def main() -> None:
         "min_group": MIN_GROUP,
         "effort": {"serving": serving, "unit": "hours", "levels": fit_effort(all_rows)},
         "built_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-        "rows": {"train": int(len(train)), "holdout_2024": int(len(test)), "cap_hours": cap},
+        "rows": {"train": len(train), "holdout_2024": len(test), "cap_hours": cap},
         "decision_rule": f"serve the finest grouping whose holdout MedAE beats the category median by >= {LIFT_TO_SERVE:.0%}",
         "holdout_2024": {"effort": effort},
     }

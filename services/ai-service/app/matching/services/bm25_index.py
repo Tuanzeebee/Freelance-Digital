@@ -53,7 +53,10 @@ def create_profile_text(profile: dict) -> str:
 # Deliberately not sklearn's ENGLISH_STOP_WORDS: it holds skill words ("go", "system", "front").
 # ponytail: fixed list; a relevance threshold on the rerank score if matches still look noisy
 _FUNCTION_WORDS = frozenset(
-    "a an the and or of in on for to with at by from is are be as our we you your i my will can this that".split()
+    [
+        "a", "an", "the", "and", "or", "of", "in", "on", "for", "to", "with", "at", "by", "from",
+        "is", "are", "be", "as", "our", "we", "you", "your", "i", "my", "will", "can", "this", "that",
+    ]
 )
 
 
