@@ -1,6 +1,6 @@
 # ADR-009 — Ngân sách gợi ý cho job (wizard đăng job bước 3–4)
 
-- **Trạng thái:** Chấp nhận (user chọn phương án 15/10/2026)
+- **Trạng thái:** Chấp nhận (user chọn phương án 15/10/2026). **J1, J2, J5, J6, J7 bị thay bởi [ADR-013](013-job-budget-vn-rates-effort.md)** (19/10/2026): ngân sách = đơn giá ngày công VN × khối lượng, bỏ nguồn Upwork.
 - **Thay thế:** ADR-008 D5 (ba mức giá "demo" tính từ chính ngân sách client nhập). Các mức demo chỉ còn là đường lùi khi ai-service không trả lời.
 - **Liên quan:** [ADR-008](008-job-posting.md), Module 2 AI Pricing (`services/ai-service/app/pricing/README.md`).
 

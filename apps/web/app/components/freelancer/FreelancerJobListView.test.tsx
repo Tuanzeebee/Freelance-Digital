@@ -34,9 +34,10 @@ vi.mock('../../../lib/jobs', async (importOriginal) => {
 
 const view: JobView = {
   applicants_count: 2,
+  access: 'full',
   attachments: [],
   job: {
-    id: 'j1', client_id: 'c1', status: 'open', title: 'Thiết kế landing page', category: 'design', project_type: 'one_time',
+    id: 'j1', client_id: 'c1', visibility: 'public', summary: '', nda_penalty_vnd: 0, nda_extra_terms: '', nda_template: '', nda_mode: '', nda_articles: null, nda_file_id: null, nda_version: 0, status: 'open', title: 'Thiết kế landing page', category: 'design', project_type: 'one_time',
     level: 'beginner', skills: ['Figma'], description: 'Mô tả', deliverables: [], target_audience: '', figma_url: '',
     budget_type: 'range', budget_min_vnd: 1_000_000, budget_max_vnd: 2_000_000, duration_days: 10, deadline: '2030-01-31',
     close_reason: '', published_at: '2026-10-01T03:00:00Z', closed_at: null, created_at: '2026-10-01T03:00:00Z',
@@ -121,5 +122,20 @@ describe('FreelancerJobListView', () => {
     rerender(<FreelancerJobListView lang="VN" theme="light" onSelectJob={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Xem thêm' }));
     expect(m.fetchNextPage).toHaveBeenCalled();
+  });
+
+  it('marks a confidential job "Bảo mật (NDA)" and shows its summary instead of a description; a public job has no mark', () => {
+    const nda: JobView = {
+      ...view,
+      access: 'summary',
+      job: { ...view.job, id: 'j2', title: 'Job bảo mật', visibility: 'nda', summary: 'Tóm tắt công khai', description: '', nda_penalty_vnd: 5_000_000, nda_template: 'nda-v1' },
+    };
+    m.items = [view, nda];
+    render(<FreelancerJobListView lang="VN" theme="light" onSelectJob={vi.fn()} />);
+    expect(screen.getAllByText('Bảo mật (NDA)')).toHaveLength(1);
+    expect(screen.getByText('Tóm tắt công khai')).toBeTruthy();
+    expect(screen.getByText('Mô tả')).toBeTruthy(); // the public job keeps its description
+    const mark = screen.getByText('Bảo mật (NDA)').closest('div');
+    expect(mark?.textContent).toContain('Job bảo mật');
   });
 });

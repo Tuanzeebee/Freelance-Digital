@@ -40,10 +40,12 @@ type JobSettings struct {
 }
 
 // JobView is a job with its visible files and its number of submitted proposals.
+// Access is "full", or "summary" when the details of an nda job were left out.
 type JobView struct {
 	Job             *entity.Job         `json:"job"`
 	Attachments     []entity.Attachment `json:"attachments"`
 	ApplicantsCount int                 `json:"applicants_count"`
+	Access          string              `json:"access"`
 }
 
 // Page is one keyset page; NextCursor is empty on the last page.
@@ -135,12 +137,24 @@ func (u *JobUsecase) Update(ctx context.Context, v Viewer, id uuid.UUID, in JobI
 		case statusDraft:
 			err = ValidateDraft(in)
 		case statusOpen:
-			err = ValidatePublish(in, now)
+			if err = ndaLocked(j, in); err == nil {
+				err = ValidatePublish(in, now)
+			}
 		default:
 			return ErrInvalidState
 		}
 		if err != nil {
 			return err
+		}
+		if in.NDAFileID != nil && !sameID(in.NDAFileID, j.NDAFileID) {
+			// the PDF NDA must be one of this job's NDA uploads (ADR-014 D6)
+			a, err := lockAttachment(ctx, tx, j.ID, *in.NDAFileID)
+			if errors.Is(err, ErrNotFound) || err == nil && a.Purpose != purposeNDA {
+				return &ValidationError{Fields: map[string]string{"nda_file_id": "no such NDA file on this job"}}
+			}
+			if err != nil {
+				return err
+			}
 		}
 		if err = applyInput(j, in); err != nil {
 			return err
@@ -159,7 +173,10 @@ func (u *JobUsecase) Update(ctx context.Context, v Viewer, id uuid.UUID, in JobI
 }
 
 // Publish opens the owner's draft. Repeating it on an open job returns that job.
-func (u *JobUsecase) Publish(ctx context.Context, v Viewer, id uuid.UUID) (*entity.Job, error) {
+// An nda job also needs confirmedHash: the hash of the NDA the client previewed
+// (GET /jobs/:id/nda). It must match what is published, which becomes version 1
+// with the client, time, IP and user agent of that confirmation (ADR-014 C2).
+func (u *JobUsecase) Publish(ctx context.Context, v Viewer, id uuid.UUID, confirmedHash, userAgent string) (*entity.Job, error) {
 	if !v.isClient() {
 		return nil, ErrForbidden
 	}
@@ -195,6 +212,23 @@ func (u *JobUsecase) Publish(ctx context.Context, v Viewer, id uuid.UUID) (*enti
 		}
 		j.Status, j.PublishedAt, j.UpdatedAt = statusOpen, ptr(now), now
 		markFlagged(j, now)
+		if j.Visibility == visNDA {
+			// The hash is fixed here: from now on the NDA changes only through a new version (CreateNDAVersion).
+			if j.NDAMode == "" {
+				j.NDATemplate = ndaTemplateV1
+			}
+			hash, err := ndaHashOf(ctx, tx, j)
+			if err != nil {
+				return err
+			}
+			if err := confirmNDA(hash, confirmedHash); err != nil {
+				return err
+			}
+			j.NDAHash, j.NDAVersion = hash, 1
+			if err := tx.InsertNDAVersion(ctx, versionOf(j, 1, v, now, userAgent)); err != nil {
+				return err
+			}
+		}
 		out = j
 		return tx.SaveJob(ctx, j)
 	})
@@ -206,7 +240,9 @@ func (u *JobUsecase) Publish(ctx context.Context, v Viewer, id uuid.UUID) (*enti
 
 // Close ends a draft or open job. The owner gives the reason; a moderator may
 // close any job, and the reason is then prefixed so the owner can tell. Closing
-// a closed job returns it unchanged.
+// a closed job returns it unchanged. The job comes back whole, so a moderator who
+// closes (or re-closes) an nda job has read its details: that read is logged in the
+// same transaction (logRead), and when it cannot be logged nothing is closed.
 func (u *JobUsecase) Close(ctx context.Context, v Viewer, id uuid.UUID, reason string) (*entity.Job, error) {
 	if !v.isClient() && !v.isModerator() {
 		return nil, ErrForbidden
@@ -226,6 +262,12 @@ func (u *JobUsecase) Close(ctx context.Context, v Viewer, id uuid.UUID, reason s
 		if !owner && !v.isModerator() {
 			return ErrNotFound
 		}
+		now := u.now()
+		if !owner {
+			if err := logRead(ctx, tx, j, AccessFull, &v, nil, now); err != nil {
+				return err
+			}
+		}
 		if j.Status == statusClosed {
 			out = j
 			return nil
@@ -233,7 +275,6 @@ func (u *JobUsecase) Close(ctx context.Context, v Viewer, id uuid.UUID, reason s
 		if !owner {
 			reason = "moderation: " + reason
 		}
-		now := u.now()
 		j.Status, j.CloseReason, j.ClosedAt, j.UpdatedAt = statusClosed, reason, ptr(now), now
 		out = j
 		return tx.SaveJob(ctx, j)
@@ -267,23 +308,24 @@ func (u *JobUsecase) Delete(ctx context.Context, v Viewer, id uuid.UUID) error {
 	return nil
 }
 
-// Get returns a job. An open job is public (v == nil is a guest); a draft or
-// closed one belongs to its owner and moderators. The owner sees every file
-// that is not removed, everyone else only the clean ones.
+// Get returns a job as readAccess allows (v == nil is a guest): none of it is
+// ErrNotFound, an nda job the viewer has not signed comes as its summary only.
+// The owner sees every file that is not removed, everyone else only the clean ones.
+// A read of an nda job's details by anyone but its owner is logged just before the
+// view is returned (logRead); when the log cannot be written the view is not returned.
 func (u *JobUsecase) Get(ctx context.Context, v *Viewer, id uuid.UUID) (*JobView, error) {
-	j, err := u.store.JobByID(ctx, id)
-	if errors.Is(err, repository.ErrNotFound) {
-		return nil, ErrNotFound
-	}
+	j, access, err := u.readable(ctx, v, id)
 	if err != nil {
 		return nil, fmt.Errorf("JobUsecase.Get: %w", err)
 	}
-	owner, ok := canRead(j, v)
-	if !ok {
-		return nil, ErrNotFound
-	}
-	views, err := u.views(ctx, []*entity.Job{j}, !owner)
+	views, err := u.views(ctx, []*entity.Job{j}, access != AccessOwner)
 	if err != nil {
+		return nil, fmt.Errorf("JobUsecase.Get: %w", err)
+	}
+	if access == AccessSummary {
+		views[0] = summaryView(views[0])
+	}
+	if err := logRead(ctx, u.store, j, access, v, nil, u.now()); err != nil {
 		return nil, fmt.Errorf("JobUsecase.Get: %w", err)
 	}
 	return &views[0], nil
@@ -339,6 +381,13 @@ func (u *JobUsecase) ListOpen(ctx context.Context, f OpenFilter) (*Page[JobView]
 	if err != nil {
 		return nil, fmt.Errorf("JobUsecase.ListOpen: %w", err)
 	}
+	// ponytail: the list never shows the details of an nda job, not even to someone who signed (Q6).
+	// Upgrade: one batched HasNDAAcceptance query per page, then keep the full view for the signed.
+	for i, it := range p.Items {
+		if it.Job.Visibility == visNDA {
+			p.Items[i] = summaryView(it)
+		}
+	}
 	return p, nil
 }
 
@@ -354,6 +403,10 @@ func foldSkills(in []string) []string {
 }
 
 // ListFlagged is the moderation queue: open jobs with a risk flag, oldest flag first.
+// A moderator needs the content to moderate, so the page is not redacted; that makes
+// it a read of every nda job on it, and each one is logged as a view_details like a
+// Get is (Q5, same one-hour dedupe, the moderator's IP). When a write fails no page is
+// returned (fail closed).
 func (u *JobUsecase) ListFlagged(ctx context.Context, v Viewer, cursor string) (*Page[JobView], error) {
 	if !v.isModerator() {
 		return nil, ErrForbidden
@@ -369,6 +422,16 @@ func (u *JobUsecase) ListFlagged(ctx context.Context, v Viewer, cursor string) (
 	p, err := u.page(ctx, js, defaultPageSize, true, func(j *entity.Job) time.Time { return *j.FlaggedAt })
 	if err != nil {
 		return nil, fmt.Errorf("JobUsecase.ListFlagged: %w", err)
+	}
+	now := u.now()
+	for _, it := range p.Items {
+		access := AccessFull
+		if it.Job.ClientID == v.AccountID { // a moderator reading their own job is its owner, who is not logged
+			access = AccessOwner
+		}
+		if err := logRead(ctx, u.store, it.Job, access, &v, nil, now); err != nil {
+			return nil, fmt.Errorf("JobUsecase.ListFlagged: %w", err)
+		}
 	}
 	return p, nil
 }
@@ -401,14 +464,6 @@ func validateOpenFilter(f OpenFilter) error {
 		return nil
 	}
 	return &ValidationError{Fields: fields}
-}
-
-// canRead is the job read rule shared by Get and attachment downloads: an open
-// job is public (v == nil is a guest); a draft or closed one belongs to its
-// owner and moderators. owner reports whether v owns j.
-func canRead(j *entity.Job, v *Viewer) (owner, ok bool) {
-	owner = v != nil && v.AccountID == j.ClientID
-	return owner, owner || j.Status == statusOpen || (v != nil && v.isModerator())
 }
 
 // lockJob locks a live job, mapping "no such row" onto ErrNotFound.
@@ -455,13 +510,78 @@ func markFlagged(j *entity.Job, now time.Time) {
 	}
 }
 
-// tidy trims the free-text fields; enums and the date stay strict.
+// tidy trims the free-text fields; enums and the date stay strict. It also
+// reduces the confidentiality fields to what is stored: an empty visibility is
+// public, the extra terms get the canonical spelling the NDA hash is taken over,
+// and a job that is not nda keeps no penalty or extra terms.
 func tidy(in JobInput) JobInput {
 	in.Title, in.Description = strings.TrimSpace(in.Title), strings.TrimSpace(in.Description)
 	in.TargetAudience, in.FigmaURL = strings.TrimSpace(in.TargetAudience), strings.TrimSpace(in.FigmaURL)
 	in.Skills, in.Deliverables = trimAll(in.Skills), trimAll(in.Deliverables)
+	in.Summary = strings.TrimSpace(in.Summary)
+	if in.Visibility == "" {
+		in.Visibility = visPublic
+	}
+	in.NDAExtraTerms = strings.TrimRight(canonicalText(in.NDAExtraTerms), "\n")
+	if in.NDAArticles != nil {
+		arts := make([]entity.NDAArticle, len(in.NDAArticles))
+		for i, a := range in.NDAArticles {
+			arts[i] = entity.NDAArticle{Title: strings.TrimSpace(a.Title), Body: strings.TrimRight(canonicalText(a.Body), "\n"), Locked: a.Locked}
+		}
+		in.NDAArticles = arts
+	}
+	// Keep only the fields the NDA mode uses (ADR-014): "" is the P0 nda-v1 text.
+	switch {
+	case in.Visibility != visNDA:
+		in.NDAPenaltyVND, in.NDAExtraTerms = 0, ""
+		in.NDAMode, in.NDATemplate, in.NDAArticles, in.NDAFileID = "", "", nil, nil
+	case in.NDAMode == "":
+		in.NDATemplate, in.NDAArticles, in.NDAFileID = "", nil, nil
+	case in.NDAMode == ndaModeTemplate:
+		in.NDAExtraTerms, in.NDAFileID = "", nil
+	case in.NDAMode == ndaModeFile:
+		in.NDAPenaltyVND, in.NDAExtraTerms, in.NDATemplate, in.NDAArticles = 0, "", "", nil
+	}
 	return in
 }
+
+// ndaLocked rejects an edit of an open job that would change what a freelancer
+// may already have signed. It compares the stored fields with the request as
+// tidy left it, so a client that re-sends the whole body unchanged, or a stray
+// penalty on a public job, is not an error: only a value that would really change is.
+func ndaLocked(j *entity.Job, in JobInput) error {
+	const msg = "cannot change after publish"
+	f := map[string]string{}
+	if in.Visibility != j.Visibility {
+		f["visibility"] = msg
+	}
+	if in.NDAPenaltyVND != j.NDAPenaltyVND {
+		f["nda_penalty_vnd"] = msg
+	}
+	if in.NDAExtraTerms != j.NDAExtraTerms {
+		f["nda_extra_terms"] = msg
+	}
+	// ADR-014: the NDA of an open job changes only through a confirmed new version.
+	const versionMsg = "cannot change after publish; create a new NDA version"
+	if in.NDAMode != j.NDAMode {
+		f["nda_mode"] = versionMsg
+	}
+	if in.NDAMode != "" && in.NDATemplate != j.NDATemplate {
+		f["nda_template"] = versionMsg
+	}
+	if !slices.Equal(in.NDAArticles, j.NDAArticles) {
+		f["nda_articles"] = versionMsg
+	}
+	if !sameID(in.NDAFileID, j.NDAFileID) {
+		f["nda_file_id"] = versionMsg
+	}
+	if len(f) == 0 {
+		return nil
+	}
+	return &ValidationError{Fields: f}
+}
+
+func sameID(a, b *uuid.UUID) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 
 func trimAll(ss []string) []string {
 	out := make([]string, len(ss))
@@ -486,7 +606,17 @@ func applyInput(j *entity.Job, in JobInput) error {
 	j.Skills, j.Description, j.Deliverables, j.TargetAudience = in.Skills, in.Description, in.Deliverables, in.TargetAudience
 	j.BudgetType, j.BudgetMinVND, j.BudgetMaxVND = in.BudgetType, in.BudgetMinVND, in.BudgetMaxVND
 	j.DurationDays, j.Deadline = in.DurationDays, in.Deadline
-	j.Flags = LinkFlags(slices.Concat([]string{in.Title, in.Description, in.TargetAudience}, in.Deliverables, in.Skills)...)
+	j.Visibility, j.Summary, j.NDAPenaltyVND, j.NDAExtraTerms = in.Visibility, in.Summary, in.NDAPenaltyVND, in.NDAExtraTerms
+	j.NDAMode, j.NDAArticles, j.NDAFileID = in.NDAMode, in.NDAArticles, in.NDAFileID
+	// A published P0 job keeps nda-v1; a draft gets its template from the input ("" for P0, set at publish).
+	if in.NDAMode != "" || j.PublishedAt == nil {
+		j.NDATemplate = in.NDATemplate
+	}
+	articleText := make([]string, 0, 2*len(in.NDAArticles))
+	for _, a := range in.NDAArticles {
+		articleText = append(articleText, a.Title, a.Body)
+	}
+	j.Flags = LinkFlags(slices.Concat([]string{in.Title, in.Description, in.TargetAudience, in.Summary, in.NDAExtraTerms}, articleText, in.Deliverables, in.Skills)...)
 	if j.Flags == nil {
 		j.Flags = []string{}
 	}
@@ -498,7 +628,9 @@ func inputOf(j *entity.Job) JobInput {
 	return JobInput{Title: j.Title, Category: j.Category, ProjectType: j.ProjectType, Level: j.Level, Description: j.Description,
 		TargetAudience: j.TargetAudience, FigmaURL: j.FigmaURL, BudgetType: j.BudgetType, Skills: j.Skills,
 		Deliverables: j.Deliverables, BudgetMinVND: j.BudgetMinVND, BudgetMaxVND: j.BudgetMaxVND,
-		DurationDays: j.DurationDays, Deadline: j.Deadline}
+		DurationDays: j.DurationDays, Deadline: j.Deadline,
+		Visibility: j.Visibility, Summary: j.Summary, NDAExtraTerms: j.NDAExtraTerms, NDAPenaltyVND: j.NDAPenaltyVND,
+		NDAMode: j.NDAMode, NDATemplate: j.NDATemplate, NDAArticles: j.NDAArticles, NDAFileID: j.NDAFileID}
 }
 
 // views attaches the visible files and the applicant count to each job, one extra query each for the whole page.
@@ -520,7 +652,7 @@ func (u *JobUsecase) views(ctx context.Context, js []*entity.Job, cleanOnly bool
 		return nil, err
 	}
 	for i, j := range js {
-		out[i] = JobView{Job: j, Attachments: files[j.ID], ApplicantsCount: applicants[j.ID]}
+		out[i] = JobView{Job: j, Attachments: files[j.ID], ApplicantsCount: applicants[j.ID], Access: viewFull}
 		if out[i].Attachments == nil {
 			out[i].Attachments = []entity.Attachment{}
 		}

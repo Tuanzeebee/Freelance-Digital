@@ -69,7 +69,8 @@ func validateProposal(in ProposalInput) error {
 }
 
 // Submit applies to an open job as a freelancer. The owner cannot apply to their
-// own job; a second live proposal is refused by the unique index, so two parallel
+// own job; an nda job needs the freelancer's signature on its current NDA text
+// (ErrNDARequired); a second live proposal is refused by the unique index, so two parallel
 // submits cannot both win. The cover letter's links are flagged like a job's.
 func (u *ProposalUsecase) Submit(ctx context.Context, v Viewer, jobID uuid.UUID, in ProposalInput) (*entity.Proposal, error) {
 	if !v.isFreelancer() {
@@ -97,6 +98,15 @@ func (u *ProposalUsecase) Submit(ctx context.Context, v Viewer, jobID uuid.UUID,
 		}
 		if j.Status != statusOpen {
 			return ErrInvalidState
+		}
+		if j.Visibility == visNDA {
+			signed, err := tx.HasCurrentNDAAcceptance(ctx, jobID, v.AccountID)
+			if err != nil {
+				return err
+			}
+			if !signed {
+				return ErrNDARequired
+			}
 		}
 		if err = tx.InsertProposal(ctx, p); errors.Is(err, repository.ErrActiveProposal) {
 			return ErrAlreadyApplied

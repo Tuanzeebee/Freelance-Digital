@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -58,9 +59,12 @@ func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fib
 	read := h.rateLimit("read", 120, time.Minute)
 	write := h.rateLimit("write", 30, time.Minute)
 	upload := h.rateLimit("upload", 20, time.Minute)
+	nda := h.rateLimit("nda", 10, time.Minute)
 
 	api := app.Group("/api/v1")
 	api.Get("/jobs", optionalIdentity, read, h.listOpen)
+	// before /jobs/:id, which would otherwise take "nda-templates" as a job id
+	api.Get("/jobs/nda-templates", requireIdentity, read, h.ndaTemplates)
 	api.Get("/jobs/:id", optionalIdentity, read, h.getJob)
 	api.Post("/jobs", requireIdentity, write, h.createJob)
 	api.Put("/jobs/:id", requireIdentity, write, h.updateJob)
@@ -68,6 +72,13 @@ func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fib
 	api.Post("/jobs/:id/close", requireIdentity, write, h.closeJob)
 	api.Delete("/jobs/:id", requireIdentity, write, h.deleteJob)
 	api.Get("/me/jobs", requireIdentity, read, h.myJobs)
+
+	api.Get("/jobs/:id/nda", requireIdentity, read, h.ndaTerms)
+	api.Get("/jobs/:id/nda/file", requireIdentity, read, h.ndaFile)
+	api.Post("/jobs/:id/nda/accept", requireIdentity, nda, h.acceptNDA)
+	api.Post("/jobs/:id/nda/versions/preview", requireIdentity, nda, h.previewNDAVersion)
+	api.Post("/jobs/:id/nda/versions", requireIdentity, nda, h.createNDAVersion)
+	api.Get("/jobs/:id/access-log", requireIdentity, read, h.accessLog)
 
 	api.Post("/jobs/:id/attachments", requireIdentity, upload, h.submitAttachment)
 	api.Post("/jobs/:id/attachments/:aid/complete", requireIdentity, upload, h.completeAttachment)
@@ -116,12 +127,17 @@ func clientIP(c *fiber.Ctx) string {
 }
 
 // viewerOf is the caller from the verified gateway identity; nil is a guest.
+// IP is the forwarded client address, "" when it is not one (the usecase checks it again).
 func viewerOf(c *fiber.Ctx) *usecase.Viewer {
 	ident, ok := goauth.IdentityFromContext(c)
 	if !ok {
 		return nil
 	}
-	return &usecase.Viewer{AccountID: ident.AccountID, Roles: ident.Roles}
+	v := &usecase.Viewer{AccountID: ident.AccountID, Roles: ident.Roles}
+	if a, err := netip.ParseAddr(clientIP(c)); err == nil {
+		v.IP = a.String()
+	}
+	return v
 }
 
 // asViewer runs fn for a signed-in caller. The routes using it sit behind
@@ -166,6 +182,8 @@ func withAttachment(c *fiber.Ctx, fn func(v usecase.Viewer, jobID, id uuid.UUID)
 func fail(c *fiber.Ctx, op string, err error) error {
 	var ve *usecase.ValidationError
 	var pe *usecase.PendingError
+	var fre *usecase.NDAFileRejectedError
+	var ve2 *usecase.NDAVersionExistsError
 	switch {
 	case errors.As(err, &ve):
 		return FailWithDetails(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid input", fiber.Map{"fields": ve.Fields})
@@ -181,6 +199,20 @@ func fail(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusForbidden, "POSTING_BLOCKED", "posting is blocked: files you uploaded were detected as malware")
 	case errors.Is(err, usecase.ErrOwnJob):
 		return Fail(c, fiber.StatusForbidden, "OWN_JOB", "you cannot apply to your own job")
+	case errors.Is(err, usecase.ErrNDARequired):
+		return Fail(c, fiber.StatusForbidden, "NDA_REQUIRED", "accept the job's NDA first")
+	case errors.Is(err, usecase.ErrNDAChanged):
+		return Fail(c, fiber.StatusConflict, "NDA_CHANGED", "the NDA changed since you read it; read it again")
+	case errors.Is(err, usecase.ErrNDAFileScanning):
+		return Fail(c, fiber.StatusConflict, "NDA_FILE_SCANNING", "the NDA file is still being scanned; retry shortly")
+	case errors.As(err, &fre):
+		return FailWithDetails(c, fiber.StatusUnprocessableEntity, "NDA_FILE_REJECTED", "the NDA file was rejected by the safety scan",
+			fiber.Map{"reject_reason": fre.Reason})
+	case errors.Is(err, usecase.ErrNDAUnchanged):
+		return Fail(c, fiber.StatusConflict, "NDA_UNCHANGED", "the new NDA is the same as the current version")
+	case errors.As(err, &ve2):
+		return FailWithDetails(c, fiber.StatusConflict, "NDA_VERSION_EXISTS", "the new NDA equals an earlier version",
+			fiber.Map{"version": ve2.Version})
 	case errors.Is(err, usecase.ErrInvalidState):
 		return Fail(c, fiber.StatusConflict, "INVALID_STATE", "the job is not in a state that allows this")
 	case errors.Is(err, usecase.ErrAttachmentsPending):
@@ -233,27 +265,40 @@ type jobRequest struct {
 	BudgetMaxVND   int64    `json:"budget_max_vnd"`
 	DurationDays   int      `json:"duration_days"`
 	Deadline       string   `json:"deadline"`
+	Visibility     string   `json:"visibility"`
+	Summary        string   `json:"summary"`
+	NDAExtraTerms  string   `json:"nda_extra_terms"`
+	NDAPenaltyVND  int64    `json:"nda_penalty_vnd"`
+	// ADR-014
+	NDAMode     string              `json:"nda_mode"`
+	NDATemplate string              `json:"nda_template"`
+	NDAArticles []entity.NDAArticle `json:"nda_articles"`
+	NDAFileID   *uuid.UUID          `json:"nda_file_id"`
 }
 
 // jobView is a job with its visible files. Job is the full entity for the
-// owner and moderators, publicJob for everyone else.
+// owner and moderators, publicJob for everyone else. Access is "full" or
+// "summary" (the details of an nda job were left out).
 type jobView struct {
 	Job             any                 `json:"job"`
 	Attachments     []entity.Attachment `json:"attachments"`
 	ApplicantsCount int                 `json:"applicants_count"`
+	Access          string              `json:"access"`
 }
 
 // publicJob is a job as strangers see it. The nil omitempty fields shadow the
-// embedded Flags and FlaggedAt, so the moderation signals are absent from the
-// JSON (not null) and the shared entity is never touched.
+// embedded Flags, FlaggedAt and ClientID, so the moderation signals and the
+// name of who is hiring are absent from the JSON (not null) and the shared
+// entity is never touched.
 type publicJob struct {
 	entity.Job
 	Flags     *struct{} `json:"flags,omitempty"`
 	FlaggedAt *struct{} `json:"flagged_at,omitempty"`
+	ClientID  *struct{} `json:"client_id,omitempty"`
 }
 
 func toView(v *usecase.Viewer, jv usecase.JobView) jobView {
-	out := jobView{Job: jv.Job, Attachments: jv.Attachments, ApplicantsCount: jv.ApplicantsCount}
+	out := jobView{Job: jv.Job, Attachments: jv.Attachments, ApplicantsCount: jv.ApplicantsCount, Access: jv.Access}
 	if v == nil || (v.AccountID != jv.Job.ClientID && !v.IsModerator()) {
 		out.Job = publicJob{Job: *jv.Job}
 	}
@@ -354,9 +399,19 @@ func (h *Handler) updateJob(c *fiber.Ctx) error {
 	})
 }
 
+// publishJob opens a draft. An nda job needs {"nda_confirmed_hash"}: the hash of the
+// NDA preview the client confirmed (ADR-014 C2). A body is optional otherwise.
 func (h *Handler) publishJob(c *fiber.Ctx) error {
 	return withJob(c, func(v usecase.Viewer, id uuid.UUID) error {
-		j, err := h.Jobs.Publish(c.Context(), v, id)
+		var req struct {
+			NDAConfirmedHash string `json:"nda_confirmed_hash"`
+		}
+		if len(c.Body()) > 0 {
+			if err := c.BodyParser(&req); err != nil {
+				return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
+			}
+		}
+		j, err := h.Jobs.Publish(c.Context(), v, id, req.NDAConfirmedHash, c.Get(fiber.HeaderUserAgent))
 		if err != nil {
 			return fail(c, "publish job", err)
 		}
@@ -391,12 +446,149 @@ func (h *Handler) deleteJob(c *fiber.Ctx) error {
 	})
 }
 
+// maxNDAVersion bounds ?version=: far above any real job, low enough to stay an int32.
+const maxNDAVersion = 1_000_000
+
+// ndaVersionParam reads ?version= (absent = 0, the current version).
+func ndaVersionParam(c *fiber.Ctx) (int, bool) {
+	raw := c.Query("version")
+	if raw == "" {
+		return 0, true
+	}
+	n, err := strconv.Atoi(raw)
+	return n, err == nil && n >= 1 && n <= maxNDAVersion
+}
+
+// ndaTemplates lists the industry NDA templates the wizard offers.
+func (h *Handler) ndaTemplates(c *fiber.Ctx) error {
+	return OK(c, usecase.NDATemplates())
+}
+
+// ndaTerms serves one version of the NDA (?version=n, default current) and its hash
+// to a signed-in reader of the job.
+func (h *Handler) ndaTerms(c *fiber.Ctx) error {
+	return withJob(c, func(v usecase.Viewer, id uuid.UUID) error {
+		version, ok := ndaVersionParam(c)
+		if !ok {
+			return FailWithDetails(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid input",
+				fiber.Map{"fields": fiber.Map{"version": "must be a whole number from 1"}})
+		}
+		t, err := h.Jobs.NDA(c.Context(), &v, id, version)
+		if err != nil {
+			return fail(c, "nda terms", err)
+		}
+		return OK(c, t)
+	})
+}
+
+// ndaFile sends the PDF of a file-mode NDA (?version=n) as a download, like an
+// attachment: the web reads the bytes and draws them with pdf.js, never inline.
+func (h *Handler) ndaFile(c *fiber.Ctx) error {
+	return withJob(c, func(v usecase.Viewer, id uuid.UUID) error {
+		version, ok := ndaVersionParam(c)
+		if !ok {
+			return FailWithDetails(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid input",
+				fiber.Map{"fields": fiber.Map{"version": "must be a whole number from 1"}})
+		}
+		select {
+		case h.downloads <- struct{}{}:
+			defer func() { <-h.downloads }()
+		default:
+			return Fail(c, fiber.StatusServiceUnavailable, "SCAN_UNAVAILABLE", "download capacity busy; retry shortly")
+		}
+		a, data, err := h.Files.NDAFile(c.Context(), &v, id, version)
+		if err != nil {
+			return fail(c, "nda file", err)
+		}
+		return sendAttachment(c, a, data)
+	})
+}
+
+// ndaVersionRequest is the body of the two NDA version routes: the new NDA, and for
+// the create call the client's confirmation of exactly the previewed content.
+type ndaVersionRequest struct {
+	NDAMode          string              `json:"nda_mode"`
+	NDATemplate      string              `json:"nda_template"`
+	NDAArticles      []entity.NDAArticle `json:"nda_articles"`
+	NDAPenaltyVND    int64               `json:"nda_penalty_vnd"`
+	NDAFileID        *uuid.UUID          `json:"nda_file_id"`
+	BaseVersion      int                 `json:"base_version"`
+	NDAConfirmedHash string              `json:"nda_confirmed_hash"`
+	Confirm          bool                `json:"confirm"`
+}
+
+func (r ndaVersionRequest) input() usecase.NDAInput {
+	return usecase.NDAInput{Mode: r.NDAMode, Template: r.NDATemplate, Articles: r.NDAArticles,
+		PenaltyVND: r.NDAPenaltyVND, FileID: r.NDAFileID}
+}
+
+// previewNDAVersion renders a new NDA version for the owner to confirm; it stores nothing.
+func (h *Handler) previewNDAVersion(c *fiber.Ctx) error {
+	return withJob(c, func(v usecase.Viewer, id uuid.UUID) error {
+		var req ndaVersionRequest
+		if err := c.BodyParser(&req); err != nil {
+			return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
+		}
+		p, err := h.Jobs.PreviewNDAVersion(c.Context(), v, id, req.input())
+		if err != nil {
+			return fail(c, "preview nda version", err)
+		}
+		return OK(c, p)
+	})
+}
+
+// createNDAVersion publishes the confirmed new NDA version of the owner's open job.
+func (h *Handler) createNDAVersion(c *fiber.Ctx) error {
+	return withJob(c, func(v usecase.Viewer, id uuid.UUID) error {
+		var req ndaVersionRequest
+		if err := c.BodyParser(&req); err != nil {
+			return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
+		}
+		ver, err := h.Jobs.CreateNDAVersion(c.Context(), v, id, req.input(), req.BaseVersion, req.NDAConfirmedHash,
+			req.Confirm, c.Get(fiber.HeaderUserAgent))
+		if err != nil {
+			return fail(c, "create nda version", err)
+		}
+		return Created(c, ver)
+	})
+}
+
+// acceptNDA records the caller's acceptance of the NDA whose hash they read.
+// It is idempotent: a second call returns the first row, still 201.
+func (h *Handler) acceptNDA(c *fiber.Ctx) error {
+	return withJob(c, func(v usecase.Viewer, id uuid.UUID) error {
+		var req struct {
+			NDAHash string `json:"nda_hash"`
+		}
+		if err := c.BodyParser(&req); err != nil {
+			return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
+		}
+		a, err := h.Jobs.AcceptNDA(c.Context(), v, id, req.NDAHash, c.Get(fiber.HeaderUserAgent))
+		if err != nil {
+			return fail(c, "accept nda", err)
+		}
+		return Created(c, a)
+	})
+}
+
+// accessLog pages who read an nda job and its files, for the owner or a moderator.
+func (h *Handler) accessLog(c *fiber.Ctx) error {
+	return withJob(c, func(v usecase.Viewer, id uuid.UUID) error {
+		p, err := h.Jobs.AccessLog(c.Context(), v, id, c.Query("cursor"))
+		if err != nil {
+			return fail(c, "access log", err)
+		}
+		return OK(c, p)
+	})
+}
+
 func (h *Handler) submitAttachment(c *fiber.Ctx) error {
 	return withJob(c, func(v usecase.Viewer, jobID uuid.UUID) error {
 		var req struct {
 			Filename string `json:"filename"`
 			Size     int64  `json:"size"`
 			SHA256   string `json:"sha256"`
+			Purpose  string `json:"purpose"`
 		}
 		if err := c.BodyParser(&req); err != nil {
 			return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")

@@ -1,0 +1,17 @@
+THỎA THUẬN BẢO MẬT (NDA) - mẫu nda-v1
+BẢN DEMO: chưa được luật sư xem, không dùng cho giao dịch thật.
+
+Job: {{.JobID}} trên Prova.
+Bên tiết lộ: chủ job (client) đã đăng job này.
+Bên nhận: tài khoản Prova ký thỏa thuận này.
+
+1. Thông tin mật gồm mô tả chi tiết, sản phẩm cần bàn giao, đối tượng, liên kết Figma, mọi tệp đính kèm của job và mọi thông tin bên tiết lộ cung cấp khi trao đổi.
+2. Bên nhận chỉ dùng thông tin mật để đánh giá, ứng tuyển và thực hiện job này; không tiết lộ cho bên thứ ba; không dùng cho mục đích khác.
+3. Khi job kết thúc hoặc bên tiết lộ yêu cầu, bên nhận xoá hoặc trả lại thông tin mật.
+4. Nếu vi phạm, bên nhận chịu phạt vi phạm và bồi thường thiệt hại (Bộ luật Dân sự 2015, Điều 418). Mức phạt vi phạm: {{.Penalty}}. Bồi thường theo thiệt hại thực tế.
+5. Nghĩa vụ giữ bí mật vẫn áp dụng khi hai bên không ký hợp đồng (Bộ luật Dân sự 2015, Điều 387).
+6. Prova ghi lại thời điểm ký, mỗi lần xem chi tiết và mỗi lần tải tệp. NDA giúp răn đe và truy vết, không chặn tuyệt đối việc rò rỉ.
+{{if .ExtraTerms}}
+Phạm vi bảo mật bổ sung:
+{{.ExtraTerms}}
+{{end}}

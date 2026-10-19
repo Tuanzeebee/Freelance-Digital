@@ -10,6 +10,9 @@ import (
 type Viewer struct {
 	AccountID uuid.UUID
 	Roles     []string
+	// IP is the caller's address from the gateway (X-Forwarded-For), "" when unknown or invalid.
+	// The usecase checks it again before it reaches the database.
+	IP string
 }
 
 func (v Viewer) has(roles ...string) bool {

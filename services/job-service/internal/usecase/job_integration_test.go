@@ -1,6 +1,7 @@
 package usecase
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"errors"
@@ -13,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/repository"
 )
 
@@ -46,6 +48,19 @@ func newEnvWith(t *testing.T, cfg JobSettings) *env {
 	return &env{t: t, pool: pool, jobs: NewJobUsecase(repository.NewStore(pool), cfg)}
 }
 
+// publish publishes as the wizard does: for the owner's nda draft it first reads the
+// NDA preview and confirms that hash (ADR-014 C2), so tests of other rules need not
+// repeat the step. Anything else is passed through with no confirmation.
+func (e *env) publish(ctx context.Context, v Viewer, id uuid.UUID) (*entity.Job, error) {
+	hash := ""
+	if j, err := repository.NewStore(e.pool).JobByID(ctx, id); err == nil && j.Visibility == visNDA && j.Status == statusDraft && j.ClientID == v.AccountID {
+		if terms, err := e.jobs.NDA(ctx, &v, id, 0); err == nil {
+			hash = terms.Hash
+		}
+	}
+	return e.jobs.Publish(ctx, v, id, hash, "test-agent")
+}
+
 func clientViewer() Viewer { return Viewer{AccountID: uuid.New(), Roles: []string{"CLIENT"}} }
 func modViewer() Viewer    { return Viewer{AccountID: uuid.New(), Roles: []string{"MODERATOR"}} }
 
@@ -75,7 +90,7 @@ func (e *env) draft(v Viewer, in JobInput) uuid.UUID {
 func (e *env) open(v Viewer, in JobInput) uuid.UUID {
 	e.t.Helper()
 	id := e.draft(v, in)
-	if _, err := e.jobs.Publish(context.Background(), v, id); err != nil {
+	if _, err := e.publish(context.Background(), v, id); err != nil {
 		e.t.Fatalf("Publish: %v", err)
 	}
 	return id
@@ -185,20 +200,20 @@ func TestJob_Publish_Valid_OpenWithPublishedAt(t *testing.T) {
 	e, ctx := newEnv(t), context.Background()
 	c := clientViewer()
 	id := e.draft(c, validInput(tagOf()))
-	j, err := e.jobs.Publish(ctx, c, id)
+	j, err := e.publish(ctx, c, id)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if j.Status != "open" || j.PublishedAt == nil || j.FlaggedAt != nil || len(j.Flags) != 0 {
 		t.Fatalf("job = %+v", j)
 	}
-	if _, err = e.jobs.Publish(ctx, Viewer{AccountID: uuid.New(), Roles: []string{"FREELANCER"}}, id); !errors.Is(err, ErrForbidden) {
+	if _, err = e.publish(ctx, Viewer{AccountID: uuid.New(), Roles: []string{"FREELANCER"}}, id); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("freelancer err = %v, want ErrForbidden", err)
 	}
-	if _, err = e.jobs.Publish(ctx, clientViewer(), id); !errors.Is(err, ErrNotFound) {
+	if _, err = e.publish(ctx, clientViewer(), id); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("stranger err = %v, want ErrNotFound", err)
 	}
-	if _, err = e.jobs.Publish(ctx, c, uuid.New()); !errors.Is(err, ErrNotFound) {
+	if _, err = e.publish(ctx, c, uuid.New()); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown id err = %v, want ErrNotFound", err)
 	}
 }
@@ -209,7 +224,7 @@ func TestJob_Publish_Invalid_ValidationFields(t *testing.T) {
 	in := validInput(tagOf())
 	in.Deadline = ""
 	id := e.draft(c, in)
-	_, err := e.jobs.Publish(ctx, c, id)
+	_, err := e.publish(ctx, c, id)
 	var ve *ValidationError
 	if !errors.As(err, &ve) || ve.Fields["deadline"] == "" || !errors.Is(err, ErrValidation) {
 		t.Fatalf("err = %v, want ValidationError on deadline", err)
@@ -224,11 +239,11 @@ func TestJob_PublishTwice_Idempotent(t *testing.T) {
 	e, ctx := newEnv(t), context.Background()
 	c := clientViewer()
 	id := e.draft(c, validInput(tagOf()))
-	first, err := e.jobs.Publish(ctx, c, id)
+	first, err := e.publish(ctx, c, id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := e.jobs.Publish(ctx, c, id)
+	second, err := e.publish(ctx, c, id)
 	if err != nil {
 		t.Fatalf("second publish: %v", err)
 	}
@@ -245,7 +260,7 @@ func TestJob_Publish_PendingAttachment_PendingError(t *testing.T) {
 	pending := e.attach(id, c.AccountID, "pending", "", now, false)
 	e.attach(id, c.AccountID, "pending", "", now, true) // removed: not blocking
 	e.attach(id, c.AccountID, "clean", "", now, false)
-	_, err := e.jobs.Publish(ctx, c, id)
+	_, err := e.publish(ctx, c, id)
 	var pe *PendingError
 	if !errors.As(err, &pe) || !errors.Is(err, ErrAttachmentsPending) || !slices.Equal(pe.IDs, []uuid.UUID{pending}) {
 		t.Fatalf("err = %v, want PendingError{%s}", err, pending)
@@ -253,7 +268,7 @@ func TestJob_Publish_PendingAttachment_PendingError(t *testing.T) {
 	if _, err = e.pool.Exec(ctx, `UPDATE job.attachments SET deleted_at = now() WHERE id = $1`, pending); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = e.jobs.Publish(ctx, c, id); err != nil {
+	if _, err = e.publish(ctx, c, id); err != nil {
 		t.Fatalf("publish after removing the pending file: %v", err)
 	}
 }
@@ -271,7 +286,7 @@ func TestJob_PostingBlocked_TwoMaliciousUploads(t *testing.T) {
 	if _, err := e.jobs.CreateDraft(ctx, bad, validInput(tagOf())); !errors.Is(err, ErrPostingBlocked) {
 		t.Fatalf("CreateDraft err = %v, want ErrPostingBlocked", err)
 	}
-	if _, err := e.jobs.Publish(ctx, bad, id); !errors.Is(err, ErrPostingBlocked) {
+	if _, err := e.publish(ctx, bad, id); !errors.Is(err, ErrPostingBlocked) {
 		t.Fatalf("Publish err = %v, want ErrPostingBlocked", err)
 	}
 	// Other reasons (heuristic too: encrypted, macro, scan limits), old strikes
@@ -284,7 +299,7 @@ func TestJob_PostingBlocked_TwoMaliciousUploads(t *testing.T) {
 	e.attach(id2, ok.AccountID, "rejected", "infected", now.Add(-31*24*time.Hour), false)
 	e.attach(id2, ok.AccountID, "rejected", "infected", now.Add(-40*24*time.Hour), false)
 	e.attach(id2, uuid.New(), "rejected", "infected", now, false) // uploaded by somebody else
-	if _, err := e.jobs.Publish(ctx, ok, id2); err != nil {
+	if _, err := e.publish(ctx, ok, id2); err != nil {
 		t.Fatalf("Publish err = %v", err)
 	}
 }
@@ -294,7 +309,7 @@ func TestJob_PublishWithContact_FlaggedAndListed(t *testing.T) {
 	c, m := clientViewer(), modViewer()
 	in := validInput(tagOf())
 	in.Description += " Contact me on t.me/x for details."
-	j, err := e.jobs.Publish(ctx, c, e.draft(c, in))
+	j, err := e.publish(ctx, c, e.draft(c, in))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -375,7 +390,7 @@ func TestJob_UpdateDraftAndOpen_ReplacesContentAndValidates(t *testing.T) {
 		t.Fatalf("freelancer err = %v, want ErrForbidden", err)
 	}
 	// An open job must stay publishable: a draft-grade edit is rejected.
-	if _, err = e.jobs.Publish(ctx, c, id); err != nil {
+	if _, err = e.publish(ctx, c, id); err != nil {
 		t.Fatal(err)
 	}
 	bad := in
@@ -401,7 +416,7 @@ func TestJob_UpdateClosed_InvalidState(t *testing.T) {
 	if _, err := e.jobs.Update(ctx, c, id, in); !errors.Is(err, ErrInvalidState) {
 		t.Fatalf("err = %v, want ErrInvalidState", err)
 	}
-	if _, err := e.jobs.Publish(ctx, c, id); !errors.Is(err, ErrInvalidState) {
+	if _, err := e.publish(ctx, c, id); !errors.Is(err, ErrInvalidState) {
 		t.Fatalf("publish closed err = %v, want ErrInvalidState", err)
 	}
 }
@@ -821,5 +836,251 @@ func TestJob_CreateDraft_Concurrent_QuotaHolds(t *testing.T) {
 	}
 	if created != 2 || limited != n-2 {
 		t.Fatalf("created %d, rate limited %d; want exactly 2 and %d", created, limited, n-2)
+	}
+}
+
+// ndaInput is a confidential job that passes ValidatePublish.
+func ndaInput(tag string) JobInput {
+	in := validInput(tag)
+	in.Visibility, in.Summary = "nda", "Thiết kế lại trang bán hàng cho một thương hiệu cà phê"
+	in.NDAPenaltyVND, in.NDAExtraTerms = 5_000_000, "Không đăng ảnh thiết kế lên portfolio."
+	return in
+}
+
+func (e *env) get(v Viewer, id uuid.UUID) *entity.Job {
+	e.t.Helper()
+	view, err := e.jobs.Get(context.Background(), &v, id)
+	if err != nil {
+		e.t.Fatalf("Get: %v", err)
+	}
+	return view.Job
+}
+
+func TestJob_CreateDraft_EmptyVisibility_Public(t *testing.T) {
+	e := newEnv(t)
+	c := clientViewer()
+	in := validInput(tagOf())
+	in.Visibility = ""
+	j := e.get(c, e.draft(c, in))
+	if j.Visibility != "public" {
+		t.Fatalf("visibility = %q, want public", j.Visibility)
+	}
+}
+
+func TestJob_PublicJob_NDAFieldsCleared(t *testing.T) {
+	e, ctx := newEnv(t), context.Background()
+	c := clientViewer()
+	in := validInput(tagOf())
+	in.NDAPenaltyVND, in.NDAExtraTerms = 5_000_000, "Stray terms from a form that switched back to public."
+	id := e.draft(c, in)
+	if j := e.get(c, id); j.NDAPenaltyVND != 0 || j.NDAExtraTerms != "" {
+		t.Fatalf("draft kept stray NDA fields: penalty=%d terms=%q", j.NDAPenaltyVND, j.NDAExtraTerms)
+	}
+	if _, err := e.publish(ctx, c, id); err != nil {
+		t.Fatal(err)
+	}
+	if j := e.get(c, id); j.NDAPenaltyVND != 0 || j.NDAExtraTerms != "" || j.NDAHash != nil || j.NDATemplate != "" {
+		t.Fatalf("open public job = penalty %d terms %q template %q hash %x, want all empty", j.NDAPenaltyVND, j.NDAExtraTerms, j.NDATemplate, j.NDAHash)
+	}
+}
+
+func TestJob_PublishNDA_HashAndTemplateSet(t *testing.T) {
+	e, ctx := newEnv(t), context.Background()
+	c := clientViewer()
+	id := e.draft(c, ndaInput(tagOf()))
+	if j := e.get(c, id); j.NDAHash != nil || j.NDATemplate != "" {
+		t.Fatalf("draft already has template %q / hash %x", j.NDATemplate, j.NDAHash)
+	}
+	first, err := e.publish(ctx, c, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, want, err := RenderNDA(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.NDATemplate != ndaTemplateV1 || !bytes.Equal(first.NDAHash, want) {
+		t.Fatalf("after publish template=%q hash=%x, want nda-v1 / %x", first.NDATemplate, first.NDAHash, want)
+	}
+	if stored := e.get(c, id); stored.NDATemplate != ndaTemplateV1 || !bytes.Equal(stored.NDAHash, want) {
+		t.Fatalf("stored template=%q hash=%x, want nda-v1 / %x", stored.NDATemplate, stored.NDAHash, want)
+	}
+	second, err := e.publish(ctx, c, id)
+	if err != nil || !bytes.Equal(second.NDAHash, want) {
+		t.Fatalf("second publish = %x, %v; want the same hash", second.NDAHash, err)
+	}
+}
+
+func TestJob_PublishNDA_MissingSummaryOrPenalty_ValidationError(t *testing.T) {
+	e, ctx := newEnv(t), context.Background()
+	c := clientViewer()
+	in := ndaInput(tagOf())
+	in.Summary, in.NDAPenaltyVND = "", 0
+	id := e.draft(c, in) // a draft may lack both
+	var ve *ValidationError
+	_, err := e.publish(ctx, c, id)
+	if !errors.As(err, &ve) || ve.Fields["summary"] != "required" || ve.Fields["nda_penalty_vnd"] == "" {
+		t.Fatalf("err = %v, want ValidationError on summary and nda_penalty_vnd", err)
+	}
+	if j := e.get(c, id); j.Status != "draft" || j.NDAHash != nil {
+		t.Fatalf("job after failed publish = %+v", j)
+	}
+}
+
+func TestJob_UpdateOpenNDA_SameNDAFields_OK(t *testing.T) {
+	e, ctx := newEnv(t), context.Background()
+	c := clientViewer()
+	in := ndaInput(tagOf())
+	id := e.open(c, in)
+	before := e.get(c, id)
+
+	// The web re-sends the whole body: a new title with every NDA field as it was.
+	in.Title = "Landing page redesign " + tagOf()
+	j, err := e.jobs.Update(ctx, c, id, in)
+	if err != nil {
+		t.Fatalf("update with unchanged NDA fields: %v", err)
+	}
+	if j.Title != in.Title || !bytes.Equal(j.NDAHash, before.NDAHash) || j.NDATemplate != ndaTemplateV1 {
+		t.Fatalf("after update title=%q template=%q hash=%x, want the new title and hash %x", j.Title, j.NDATemplate, j.NDAHash, before.NDAHash)
+	}
+
+	// Same terms typed on Windows (CRLF, trailing blanks) are the same terms.
+	in.NDAExtraTerms = "Không đăng ảnh thiết kế lên portfolio.  \r\n"
+	in.Summary = "A new summary is not locked: it is not part of the NDA text"
+	j, err = e.jobs.Update(ctx, c, id, in)
+	if err != nil || !bytes.Equal(j.NDAHash, before.NDAHash) || j.NDAExtraTerms != before.NDAExtraTerms || j.Summary != in.Summary {
+		t.Fatalf("CRLF variant = %+v, %v; want accepted, hash and terms unchanged, summary updated", j, err)
+	}
+}
+
+func TestJob_UpdateOpenPublic_StrayNDAFields_OK(t *testing.T) {
+	e, ctx := newEnv(t), context.Background()
+	c := clientViewer()
+	in := validInput(tagOf())
+	id := e.open(c, in)
+	in.NDAPenaltyVND, in.NDAExtraTerms = 5_000_000, "Left over in the form."
+	j, err := e.jobs.Update(ctx, c, id, in)
+	if err != nil {
+		t.Fatalf("stray NDA fields on a public job: %v (nothing stored changes, so no 400)", err)
+	}
+	if j.Visibility != "public" || j.NDAPenaltyVND != 0 || j.NDAExtraTerms != "" || j.NDAHash != nil {
+		t.Fatalf("job = %+v, want public with every NDA field empty", j)
+	}
+}
+
+func TestJob_UpdateOpenNDA_ChangedNDAField_ValidationError(t *testing.T) {
+	tag := tagOf()
+	anonymous := validInput(tag)
+	anonymous.Visibility = "anonymous"
+	cases := []struct {
+		name   string
+		base   JobInput
+		mutate func(*JobInput)
+		field  string
+	}{
+		{"penalty", ndaInput(tag), func(in *JobInput) { in.NDAPenaltyVND = 6_000_000 }, "nda_penalty_vnd"},
+		{"extra terms", ndaInput(tag), func(in *JobInput) { in.NDAExtraTerms = "Điều khoản khác." }, "nda_extra_terms"},
+		{"extra terms removed", ndaInput(tag), func(in *JobInput) { in.NDAExtraTerms = "" }, "nda_extra_terms"},
+		{"nda to public", ndaInput(tag), func(in *JobInput) { in.Visibility = "public" }, "visibility"},
+		{"nda to anonymous", ndaInput(tag), func(in *JobInput) { in.Visibility = "anonymous" }, "visibility"},
+		{"public to nda", validInput(tag), func(in *JobInput) { *in = ndaInput(tag) }, "visibility"},
+		{"anonymous to nda", anonymous, func(in *JobInput) { *in = ndaInput(tag) }, "visibility"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			e, ctx := newEnv(t), context.Background()
+			owner := clientViewer()
+			id := e.open(owner, c.base)
+			before := e.get(owner, id)
+			in := c.base
+			c.mutate(&in)
+			_, err := e.jobs.Update(ctx, owner, id, in)
+			var ve *ValidationError
+			if !errors.As(err, &ve) || !strings.Contains(ve.Fields[c.field], "cannot change after publish") {
+				t.Fatalf("err = %v, want ValidationError fields[%q] = cannot change after publish", err, c.field)
+			}
+			after := e.get(owner, id)
+			if after.Visibility != before.Visibility || after.NDAPenaltyVND != before.NDAPenaltyVND ||
+				after.NDAExtraTerms != before.NDAExtraTerms || !bytes.Equal(after.NDAHash, before.NDAHash) {
+				t.Fatalf("rejected update changed the job: before %+v after %+v", before, after)
+			}
+		})
+	}
+}
+
+func TestJob_UpdateDraftNDA_FieldsEditable(t *testing.T) {
+	e, ctx := newEnv(t), context.Background()
+	c := clientViewer()
+	in := ndaInput(tagOf())
+	id := e.draft(c, in)
+
+	in.NDAPenaltyVND, in.NDAExtraTerms = 7_000_000, "Điều khoản mới."
+	if j, err := e.jobs.Update(ctx, c, id, in); err != nil || j.NDAPenaltyVND != 7_000_000 || j.NDAExtraTerms != "Điều khoản mới." {
+		t.Fatalf("edit penalty and terms = %+v, %v", j, err)
+	}
+	in.Visibility = "public"
+	if j, err := e.jobs.Update(ctx, c, id, in); err != nil || j.Visibility != "public" || j.NDAPenaltyVND != 0 || j.NDAExtraTerms != "" {
+		t.Fatalf("nda to public = %+v, %v; want the NDA fields cleared", j, err)
+	}
+	in.Visibility, in.NDAPenaltyVND = "nda", 3_000_000
+	if j, err := e.jobs.Update(ctx, c, id, in); err != nil || j.Visibility != "nda" || j.NDAPenaltyVND != 3_000_000 {
+		t.Fatalf("public to nda = %+v, %v", j, err)
+	}
+	if got := e.get(c, id); got.Visibility != "nda" || got.NDAPenaltyVND != 3_000_000 || got.Status != "draft" {
+		t.Fatalf("stored = %+v", got)
+	}
+}
+
+// The summary is the only text a guest sees of an nda job, and the extra terms are
+// client text too: both go through LinkFlags like the description does.
+func TestJob_SummaryContact_Flagged(t *testing.T) {
+	e, ctx := newEnv(t), context.Background()
+	c, m := clientViewer(), modViewer()
+
+	in := ndaInput(tagOf())
+	in.Summary = "Thiết kế lại trang bán hàng, gọi 0912345678 để biết thêm"
+	id := e.draft(c, in)
+	if j := e.get(c, id); !slices.Equal(j.Flags, []string{"phone"}) {
+		t.Fatalf("draft flags = %v, want [phone]", j.Flags)
+	}
+	j, err := e.publish(ctx, c, id)
+	if err != nil || !slices.Equal(j.Flags, []string{"phone"}) || j.FlaggedAt == nil {
+		t.Fatalf("published = %+v, %v; want flagged with phone", j, err)
+	}
+	var queued bool
+	for _, it := range e.flaggedQueue(m) {
+		queued = queued || it.Job.ID == id
+	}
+	if !queued {
+		t.Fatal("job with a phone number in its summary is missing from the moderator queue")
+	}
+
+	// Adding a contact to the summary of an open job flags it too.
+	open := validInput(tagOf())
+	oid := e.open(c, open)
+	open.Summary = "Liên hệ qua zalo.me/123 sau khi ứng tuyển"
+	j, err = e.jobs.Update(ctx, c, oid, open)
+	if err != nil || j.FlaggedAt == nil || !slices.Equal(j.Flags, []string{"off_platform_contact"}) {
+		t.Fatalf("open update = %+v, %v; want flagged with off_platform_contact", j, err)
+	}
+}
+
+func TestJob_NDAExtraTermsContact_FlaggedAtPublish(t *testing.T) {
+	e, ctx := newEnv(t), context.Background()
+	c := clientViewer()
+
+	clean, err := e.publish(ctx, c, e.draft(c, ndaInput(tagOf())))
+	if err != nil || len(clean.Flags) != 0 || clean.FlaggedAt != nil {
+		t.Fatalf("clean nda job = %+v, %v; want no flags", clean, err)
+	}
+
+	in := ndaInput(tagOf())
+	in.NDAExtraTerms = "Liên hệ t.me/abc để trao đổi thêm."
+	j, err := e.publish(ctx, c, e.draft(c, in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(j.Flags, []string{"off_platform_contact"}) || j.FlaggedAt == nil || j.NDATemplate != ndaTemplateV1 || len(j.NDAHash) != 32 {
+		t.Fatalf("published = %+v; want flagged with off_platform_contact and the NDA hash set", j)
 	}
 }

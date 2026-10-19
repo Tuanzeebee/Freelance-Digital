@@ -4,7 +4,7 @@
 // unset enums/numbers come back as ""/0, unset times as null, and `flags` is
 // only present for the job owner and moderators.
 import { Boxes, Code2, Megaphone, Music, Palette, PenLine, type LucideIcon } from 'lucide-react';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, fetchRaw } from './api';
 import { sha256Hex } from './assets';
@@ -15,11 +15,14 @@ export type JobLevel = 'beginner' | 'intermediate' | 'expert';
 export type ProjectType = 'one_time' | 'long_term';
 export type JobStatus = 'draft' | 'open' | 'closed';
 export type ScanStatus = 'pending' | 'clean' | 'rejected';
+/** `anonymous` reads like `public` until P1 (contracts reveal names); `nda` hides the details until the NDA is signed. */
+export type JobVisibility = 'public' | 'anonymous' | 'nda';
 type Lang = 'VN' | 'EN';
 
 export interface Job {
   id: string;
-  client_id: string;
+  /** Absent for anyone but the owner and moderators. */
+  client_id?: string;
   status: JobStatus;
   title: string;
   category: JobCategory | '';
@@ -36,6 +39,20 @@ export interface Job {
   duration_days: number;
   /** YYYY-MM-DD or "". */
   deadline: string;
+  visibility: JobVisibility;
+  /** Public blurb of an nda job; the only description a stranger who has not signed sees. */
+  summary: string;
+  /** Agreed contractual penalty in VND; 0 when not an nda job. */
+  nda_penalty_vnd: number;
+  nda_extra_terms: string;
+  /** "nda-v1" (P0) or an industry template code (ADR-014); "" in a draft. */
+  nda_template: string;
+  /** "" = the P0 nda-v1 text; "template" = articles; "file" = a PDF. */
+  nda_mode: NdaMode;
+  nda_articles: NdaArticle[] | null;
+  nda_file_id: string | null;
+  /** The current published NDA version, 0 before publish. */
+  nda_version: number;
   /** Absent for anyone but the owner and moderators. */
   flags?: string[];
   flagged_at?: string | null;
@@ -56,12 +73,83 @@ export interface Attachment {
   reject_reason: string;
   scanned_at: string | null;
   created_at: string;
+  /** "nda" = the PDF of a file-mode NDA, never listed with the brief files. */
+  purpose?: 'brief' | 'nda';
 }
 
 export interface JobView {
   job: Job;
   attachments: Attachment[];
   applicants_count: number;
+  /** "summary": an nda job the viewer has not signed; description, files and Figma link are left out. */
+  access: 'full' | 'summary';
+}
+
+export type NdaMode = '' | 'template' | 'file';
+
+/** One article of a template-mode NDA. A locked article (penalty, Prova log) cannot be edited. */
+export interface NdaArticle {
+  title: string;
+  body: string;
+  locked: boolean;
+}
+
+export interface NdaTemplate {
+  code: string;
+  name: string;
+  articles: NdaArticle[];
+}
+
+/** One version of a job's NDA and its hash, which is what a freelancer signs (POST /jobs/:id/nda/accept). */
+export interface NdaTerms {
+  /** 0 = the owner's unpublished draft. */
+  version: number;
+  current: boolean;
+  mode: 'template' | 'file';
+  template: string;
+  /** The whole text (template mode); "" for a PDF. */
+  text: string;
+  /** Template mode: the articles with the penalty written in; [] for nda-v1 and PDFs. */
+  articles: NdaArticle[];
+  file: { filename: string; size_bytes: number; scan_status: ScanStatus } | null;
+  penalty_vnd: number;
+  nda_hash: string;
+  confirmed_at: string | null;
+  /** The reader signed this version. */
+  accepted: boolean;
+  signed_versions: number[];
+}
+
+/** What a new NDA version would publish (POST /jobs/:id/nda/versions/preview). */
+export interface NdaPreview {
+  base_version: number;
+  terms: NdaTerms;
+}
+
+/** The NDA part of a job, as the version routes take it. */
+export interface NdaInput {
+  nda_mode: 'template' | 'file';
+  nda_template?: string;
+  nda_articles?: NdaArticle[];
+  nda_penalty_vnd?: number;
+  nda_file_id?: string | null;
+}
+
+/** job-service limits for template articles (ADR-014). */
+export const MAX_NDA_ARTICLES = 20;
+export const MAX_ARTICLE_TITLE = 120;
+export const MAX_ARTICLE_BODY = 3000;
+/** PdfViewer draws at most this many pages; a longer file is downloaded instead. */
+export const MAX_PDF_PAGES = 50;
+
+/** One line of the owner's access log of an nda job. */
+export interface AccessEntry {
+  id: string;
+  job_id: string;
+  account_id: string;
+  attachment_id: string | null;
+  action: 'view_details' | 'download' | 'download_nda';
+  at: string;
 }
 
 export interface Page<T> {
@@ -115,8 +203,21 @@ export interface WizardState {
   budgetMin: string;
   budgetMax: string;
   fixedBudget: string;
+  /** Work days the AI budget is computed for (ADR-013). Wizard-only: never sent to job-service. */
+  effortDays: string;
   durationDays: string;
   deadline: string;
+  visibility: JobVisibility;
+  summary: string;
+  /** VND, as typed (same format as the budget fields). */
+  ndaPenalty: string;
+  ndaExtraTerms: string;
+  /** ADR-014. "" only for a job saved before templates existed (the P0 penalty + extra terms). */
+  ndaMode: NdaMode;
+  ndaTemplate: string;
+  ndaArticles: NdaArticle[];
+  /** The uploaded PDF (file mode). */
+  ndaFileId: string | null;
 }
 
 export const CATEGORY: Record<JobCategory, { icon: LucideIcon; vn: string; en: string }> = {
@@ -204,8 +305,16 @@ export const MIN_LETTER = 50;
 export const MAX_LETTER = 1000;
 /** job-service ListOpen rejects a skills filter with more items than this. */
 export const MAX_SEARCH_SKILLS = 15;
+export const MAX_SUMMARY = 300;
+export const MAX_NDA_TERMS = 2000;
+/** Must be shown wherever an NDA is offered: [vi, en]. Wording is fixed by the plan; do not soften. */
+export const NDA_DISCLAIMER: [vn: string, en: string] = [
+  'NDA giúp răn đe và truy vết, không chặn tuyệt đối việc rò rỉ.',
+  'An NDA deters and traces leaks; it cannot fully prevent them.',
+];
 
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/; // not \n \r \t
+const FORMAT = /\p{Cf}/u; // Unicode format characters
 const runes = (s: string) => [...s.trim()].length;
 const fmt = (n: number) => n.toLocaleString('vi-VN');
 
@@ -231,7 +340,8 @@ function validDate(s: string): boolean {
   return d.toISOString().slice(0, 10) === s && +m[1] >= 1;
 }
 
-/** One message per field, keyed by WizardState field; {} means the step is valid. */
+/** One message per field, keyed by WizardState field (the NDA penalty and extra terms by their server names,
+ *  so one label and FIELD_STEP entry serve client and server errors); {} means the step is valid. */
 export function validateStep(step: 1 | 2 | 3, d: WizardState, now: Date, lang: Lang): Record<string, string> {
   const e: Record<string, string> = {};
   const say = (vn: string, en: string) => (lang === 'VN' ? vn : en);
@@ -243,6 +353,12 @@ export function validateStep(step: 1 | 2 | 3, d: WizardState, now: Date, lang: L
     if (CONTROL.test(v)) fail(k, 'Chứa ký tự điều khiển không hợp lệ', 'Contains control characters');
     else if (n > hi) fail(k, `Tối đa ${hi} ký tự`, `At most ${hi} characters`);
     else if (n < lo) fail(k, `Tối thiểu ${lo} ký tự`, `At least ${lo} characters`);
+  };
+  // Summary and extra terms are shown beside the NDA and hashed into it, so they also refuse Unicode format
+  // characters (Cf: right-to-left override, zero-width space, byte order mark), like the server does.
+  const shown = (k: string, v: string, hi: number) => {
+    if (CONTROL.test(v) || FORMAT.test(v)) fail(k, 'Chứa ký tự điều khiển hoặc ký tự định dạng ẩn', 'Contains control or invisible formatting characters');
+    else text(k, v, 0, hi);
   };
   const list = (k: string, vs: string[], lo: number, hi: number, hiLen: number) => {
     if (vs.length > hi) fail(k, `Tối đa ${hi} mục`, `At most ${hi} items`);
@@ -266,6 +382,23 @@ export function validateStep(step: 1 | 2 | 3, d: WizardState, now: Date, lang: L
     text('title', d.title, 10, 120);
     if (!d.category) fail('category', 'Chọn danh mục', 'Choose a category');
     list('skills', d.skills, 1, 15, 50);
+    if (d.visibility === 'nda') {
+      if (!d.summary.trim()) fail('summary', 'Nhập tóm tắt công khai', 'Enter a public summary');
+      else shown('summary', d.summary, MAX_SUMMARY);
+      if (d.ndaMode !== 'file') money('nda_penalty_vnd', d.ndaPenalty);
+      if (d.ndaMode === '') shown('nda_extra_terms', d.ndaExtraTerms, MAX_NDA_TERMS);
+      if (d.ndaMode === 'file' && !d.ndaFileId) fail('nda_file_id', 'Tải lên file NDA (PDF)', 'Upload the NDA file (PDF)');
+      if (d.ndaMode === 'template') {
+        if (!d.ndaTemplate) fail('nda_template', 'Chọn mẫu NDA', 'Choose an NDA template');
+        if (d.ndaArticles.length > MAX_NDA_ARTICLES) fail('nda_articles', `Tối đa ${MAX_NDA_ARTICLES} điều`, `At most ${MAX_NDA_ARTICLES} articles`);
+        d.ndaArticles.forEach((a, i) => {
+          if (a.locked) return; // the server checks they are the template's own text
+          if (!a.title.trim() || !a.body.trim()) fail(`nda_articles[${i}]`, `Điều ${i + 1}: cần tiêu đề và nội dung`, `Article ${i + 1}: needs a title and a body`);
+          shown(`nda_articles[${i}].title`, a.title, MAX_ARTICLE_TITLE);
+          shown(`nda_articles[${i}].body`, a.body, MAX_ARTICLE_BODY);
+        });
+      }
+    }
   }
 
   if (step === 2) {
@@ -311,6 +444,7 @@ export function toJobInput(d: WizardState): Record<string, unknown> {
   const max = fixed ? min : (parseVND(d.budgetMax) ?? 0);
   const days = Number(d.durationDays.trim());
   const figma = d.figmaUrl.trim();
+  const nda = d.visibility === 'nda'; // anything else carries no summary, penalty or terms (the server clears them too)
   return {
     title: d.title.trim(),
     category: d.category,
@@ -326,6 +460,14 @@ export function toJobInput(d: WizardState): Record<string, unknown> {
     budget_max_vnd: max,
     duration_days: Number.isInteger(days) ? days : 0,
     deadline: d.deadline,
+    visibility: d.visibility,
+    summary: nda ? d.summary.trim() : '',
+    nda_penalty_vnd: nda && d.ndaMode !== 'file' ? (parseVND(d.ndaPenalty) ?? 0) : 0,
+    nda_extra_terms: nda && d.ndaMode === '' ? d.ndaExtraTerms.trim() : '',
+    nda_mode: nda ? d.ndaMode : '',
+    nda_template: nda && d.ndaMode === 'template' ? d.ndaTemplate : '',
+    nda_articles: nda && d.ndaMode === 'template' ? d.ndaArticles : null,
+    nda_file_id: nda && d.ndaMode === 'file' ? d.ndaFileId : null,
   };
 }
 
@@ -380,6 +522,10 @@ export const jobKeys = {
   detail: (id: string) => ['jobs', 'detail', id] as const,
   proposals: (id: string) => ['jobs', 'proposals', id] as const,
   myProposals: ['jobs', 'my-proposals'] as const,
+  /** version 0 = the current one; every version of a job sits under ['jobs', 'nda', id]. */
+  nda: (id: string, version = 0) => ['jobs', 'nda', id, version] as const,
+  ndaTemplates: ['jobs', 'nda-templates'] as const,
+  accessLog: (id: string) => ['jobs', 'access-log', id] as const,
 };
 
 const qs = (o: Record<string, string | undefined>) => {
@@ -424,6 +570,41 @@ export function useJobProposals(id?: string) {
   });
 }
 
+/** One version of the NDA (0 = current) and its hash. Needs sign-in, so a guest gets a 401 straight away (no retry); `enabled` lets the caller wait for the modal to open. */
+export function useJobNda(id: string | undefined, enabled: boolean, version = 0) {
+  return useQuery({
+    queryKey: jobKeys.nda(id ?? '', version),
+    enabled: !!id && enabled,
+    retry: false,
+    queryFn: () => api<NdaTerms>(`/jobs/${id}/nda${version ? `?version=${version}` : ''}`),
+  });
+}
+
+/** The industry NDA templates (fixed per deploy). */
+export function useNdaTemplates(enabled = true) {
+  return useQuery({
+    queryKey: jobKeys.ndaTemplates,
+    enabled,
+    staleTime: Infinity,
+    queryFn: () => api<NdaTemplate[]>('/jobs/nda-templates'),
+  });
+}
+
+/** The PDF of a file-mode NDA (version 0 = current). Every download by anyone but the owner is logged (download_nda). */
+export async function fetchNdaFile(jobId: string, version = 0): Promise<ArrayBuffer> {
+  const res = await fetchRaw(`/jobs/${jobId}/nda/file${version ? `?version=${version}` : ''}`);
+  return res.arrayBuffer();
+}
+
+/** First page of the owner's access log (newest first); no paging in P0. */
+export function useAccessLog(id: string | undefined) {
+  return useQuery({
+    queryKey: jobKeys.accessLog(id ?? ''),
+    enabled: !!id,
+    queryFn: () => api<Page<AccessEntry>>(`/jobs/${id}/access-log`),
+  });
+}
+
 export function useMyProposals() {
   return useQuery({
     queryKey: jobKeys.myProposals,
@@ -441,7 +622,23 @@ export function useJobMutations() {
       mutationFn: (v: { id: string; input: Record<string, unknown> }) => api<Job>(`/jobs/${v.id}`, { method: 'PUT', body: v.input }),
       onSuccess,
     }),
-    publish: useMutation({ mutationFn: (id: string) => api<Job>(`/jobs/${id}/publish`, { method: 'POST' }), onSuccess }),
+    // An nda job needs the hash of the NDA preview the client confirmed (ADR-014 C2).
+    publish: useMutation({
+      mutationFn: (v: { id: string; ndaConfirmedHash?: string }) =>
+        api<Job>(`/jobs/${v.id}/publish`, v.ndaConfirmedHash ? { body: { nda_confirmed_hash: v.ndaConfirmedHash } } : { method: 'POST' }),
+      onSuccess,
+    }),
+    previewNdaVersion: useMutation({
+      mutationFn: (v: { jobId: string; input: NdaInput }) => api<NdaPreview>(`/jobs/${v.jobId}/nda/versions/preview`, { body: v.input }),
+    }),
+    // The client confirms exactly the previewed content: its hash and the version it was built on.
+    createNdaVersion: useMutation({
+      mutationFn: (v: { jobId: string; input: NdaInput; baseVersion: number; confirmedHash: string }) =>
+        api<{ version: number }>(`/jobs/${v.jobId}/nda/versions`, {
+          body: { ...v.input, base_version: v.baseVersion, nda_confirmed_hash: v.confirmedHash, confirm: true },
+        }),
+      onSuccess,
+    }),
     // The server parses a JSON body even when there is no reason.
     close: useMutation({
       mutationFn: (v: { id: string; reason?: string }) => api<Job>(`/jobs/${v.id}/close`, { body: { reason: v.reason ?? '' } }),
@@ -457,6 +654,16 @@ export function useJobMutations() {
       mutationFn: (v: { jobId: string; price_vnd: number; days: number; cover_letter: string }) =>
         api<Proposal>(`/jobs/${v.jobId}/proposals`, { body: { price_vnd: v.price_vnd, days: v.days, cover_letter: v.cover_letter } }),
       onSuccess,
+    }),
+    // Only the job's own detail and NDA state change; lists stay summaries (the server never unlocks them).
+    acceptNda: useMutation({
+      mutationFn: (v: { jobId: string; ndaHash: string }) =>
+        api<{ job_id: string; account_id: string; accepted_at: string; version: number }>(`/jobs/${v.jobId}/nda/accept`, { body: { nda_hash: v.ndaHash } }),
+      onSuccess: (_data, v) =>
+        Promise.all([
+          qc.invalidateQueries({ queryKey: jobKeys.detail(v.jobId) }),
+          qc.invalidateQueries({ queryKey: ['jobs', 'nda', v.jobId] }),
+        ]),
     }),
     withdrawProposal: useMutation({
       mutationFn: (proposalId: string) => api<Proposal>(`/me/proposals/${proposalId}/withdraw`, { method: 'POST' }),
@@ -474,18 +681,19 @@ const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
  * 1. sha256, 2. declare the file, 3. PUT the bytes straight to storage (no auth, no cookies),
  * 4. complete (the server scans). `complete` is retried on SCAN_UNAVAILABLE after 2s, 4s, 8s;
  * after that the error is thrown and the file stays `pending` (the owner can delete it).
- * `sleep` is injectable for tests.
+ * `sleep` is injectable for tests. `purpose: 'nda'` uploads the PDF of a file-mode NDA (ADR-014).
  */
 export async function uploadAttachment(
   jobId: string,
   file: File,
   onState: (a: Partial<Attachment> & { progress?: number }) => void,
   sleep: (ms: number) => Promise<void> = wait,
+  purpose: 'brief' | 'nda' = 'brief',
 ): Promise<Attachment> {
   const sha256 = await sha256Hex(file);
   if (!sha256) throw new Error('Cannot hash this file in the browser');
   const plan = await api<{ attachment: Attachment; upload_url: string; expires_at: string }>(`/jobs/${jobId}/attachments`, {
-    body: { filename: file.name, size: file.size, sha256 },
+    body: { filename: file.name, size: file.size, sha256, ...(purpose === 'nda' && { purpose }) },
   });
   const id = plan.attachment.id;
   onState({ ...plan.attachment, progress: 0 });
@@ -530,39 +738,56 @@ export async function matchFreelancers(job: Job, topK = 10): Promise<{ retrieval
   return res.json();
 }
 
-// ---- AI job budget (ADR-009) ------------------------------------------------------
+// ---- AI job budget (ADR-013) ------------------------------------------------------
 
-/** P25/P50/P75 of the fixed budgets clients posted for similar Upwork jobs, in VND. */
-export interface JobBudgetSuggestion {
-  p25: number;
-  p50: number;
-  p75: number;
+type Quantiles = { p25: number; p50: number; p75: number };
+
+/** Budget = VN day rate (TopCV salary medians) x work days, in VND; work days from similar contracts. */
+export interface JobBudgetSuggestion extends Quantiles {
   currency: 'VND';
-  /** The group actually used: category_level_duration | category_level | category | global. */
-  basis: string;
-  sample_size: number;
+  effort_days: Quantiles;
+  /** The work days the budget is for: the client's, else effort_days.p50. */
+  used_effort_days: number;
+  effort_basis: 'category_service' | 'category' | 'global';
+  effort_sample_size: number;
+  day_rate: { lo: number; mid: number; hi: number };
+  rate_level: JobLevel;
+  rate_source: string;
   confidence: 'medium' | 'low';
-  source: 'upwork_job_posts';
-  exchange_rate: number;
+  source: 'vn_salary_topcv_2025_2026';
   notes: string[];
 }
 
-/** Raw ai-service JSON like matching. No retry: the wizard falls back to its demo tiers. */
-export function useJobBudgetSuggestion(category: JobCategory | '', level: JobLevel | '', durationDays: string) {
-  const days = Number(durationDays);
-  const duration_days = Number.isInteger(days) && days >= 1 && days <= 365 ? days : undefined;
+/** A whole number of days in 1..365, else undefined (not sent). */
+export function daysOrUndefined(s: string): number | undefined {
+  const n = Number(s);
+  return s.trim() && Number.isInteger(n) && n >= 1 && n <= 365 ? n : undefined;
+}
+
+/** Raw ai-service JSON like matching. No retry: the wizard falls back to its demo tiers. Only
+ *  public job fields go out (title, skills), never the description (NDA, ADR-012). `enabled`
+ *  keeps it off while the client is still typing the title in step 1. */
+export function useJobBudgetSuggestion(
+  category: JobCategory | '',
+  level: JobLevel | '',
+  title: string,
+  skills: string[],
+  effortDays: string,
+  enabled: boolean,
+) {
+  const body = { category, level: level || undefined, title: title.trim().slice(0, 200) || undefined, skills: skills.slice(0, 20).map((s) => s.slice(0, 50)), effort_days: daysOrUndefined(effortDays) };
   return useQuery({
-    queryKey: ['pricing', 'job-budget', category, level, duration_days] as const,
-    enabled: !!category,
-    staleTime: Infinity, // the table only changes with a deploy
+    queryKey: ['pricing', 'job-budget', body] as const,
+    enabled: enabled && !!category,
+    staleTime: Infinity, // the tables only change with a deploy
     retry: false,
-    queryFn: async (): Promise<JobBudgetSuggestion> =>
-      (await fetchRaw('/pricing/job-budget', { body: { category, level: level || undefined, duration_days } })).json(),
+    placeholderData: keepPreviousData, // no flicker while the client edits the work days
+    queryFn: async (): Promise<JobBudgetSuggestion> => (await fetchRaw('/pricing/job-budget', { body })).json(),
   });
 }
 
-/** Step 4 tiers from the market quantiles: P25/P50/P75 for a fixed budget; for a range, the
- *  lower half, the whole and the upper half of [P25, P75]. */
+/** Step 4 tiers from the day-rate band: low/mid/high for a fixed budget; for a range, the
+ *  lower half, the whole and the upper half of [low, high]. */
 export function aiPriceTiers(
   s: Pick<JobBudgetSuggestion, 'p25' | 'p50' | 'p75'>,
   fixed: boolean,

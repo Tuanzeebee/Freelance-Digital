@@ -10,6 +10,7 @@ import {
   ShieldCheck, 
   Layers,
   Briefcase,
+  Lock,
 } from 'lucide-react';
 
 import { errorMessage } from '../../../lib/api';
@@ -82,6 +83,7 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
       retry: "Thử lại",
       loading: "Đang tải...",
       guaranteed: "Thanh toán bảo đảm",
+      confidential: "Bảo mật (NDA)",
       
       budgetLabel: "Ngân sách",
       timeLabel: "Thời gian",
@@ -111,6 +113,7 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
       retry: "Try again",
       loading: "Loading...",
       guaranteed: "Secure Escrow Payment",
+      confidential: "Confidential (NDA)",
       
       budgetLabel: "Budget",
       timeLabel: "Duration",
@@ -292,10 +295,17 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
                       <h3 className="text-base font-extrabold font-heading text-slate-900 dark:text-white hover:text-blue-600 transition-colors">
                         {job.title}
                       </h3>
+                      {job.visibility === 'nda' && (
+                        <span className="flex items-center gap-1 px-2 py-0.5 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 text-[10px] font-extrabold rounded-lg border border-amber-200/60 dark:border-amber-900/30">
+                          <Lock className="w-3 h-3" />
+                          {t.confidential}
+                        </span>
+                      )}
                     </div>
 
+                    {/* A confidential job's description stays behind the NDA; the list only has its summary. */}
                     <p className="text-xs text-slate-500 dark:text-slate-400 font-bold max-w-[65ch] leading-relaxed line-clamp-2">
-                      {job.description}
+                      {job.visibility === 'nda' ? job.summary : job.description}
                     </p>
 
                     {/* Skill Tags */}

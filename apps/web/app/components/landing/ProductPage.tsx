@@ -15,44 +15,7 @@ import {
   X
 } from 'lucide-react';
 
-// Custom Enterprise Logo SVG for Prova
-const LogoSVG = ({ className = "w-8 h-8" }: { className?: string }) => (
-  <svg 
-    xmlns="http://www.w3.org/2000/svg" 
-    className={className} 
-    viewBox="0 0 256 256"
-    fill="none"
-  >
-    <defs>
-      <linearGradient id="logoGradProd" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#0052FF" />
-        <stop offset="100%" stopColor="#0035A0" />
-      </linearGradient>
-    </defs>
-    <path 
-      d="M128 20 L232 80 L232 176 L128 236 L24 176 L24 80 Z" 
-      stroke="url(#logoGradProd)" 
-      strokeWidth="16" 
-      strokeLinejoin="round" 
-      fill="url(#logoGradProd)"
-      fillOpacity="0.08"
-    />
-    <path 
-      d="M128 80 L196 112 L196 160 L128 128 L128 80 Z" 
-      fill="url(#logoGradProd)" 
-    />
-    <path 
-      d="M60 112 L128 144 L128 192 L60 160 L60 112 Z" 
-      fill="url(#logoGradProd)" 
-      opacity="0.9"
-    />
-    <path 
-      d="M128 144 L196 176 L128 208 L60 176 Z" 
-      fill="url(#logoGradProd)" 
-      opacity="0.8"
-    />
-  </svg>
-);
+import { LogoSVG } from '../shared/LogoSVG';
 
 // Custom luxury trust SVGs to foster high transaction trust
 const TrustShieldGoldSVG = ({ className = "w-10 h-10" }: { className?: string }) => (

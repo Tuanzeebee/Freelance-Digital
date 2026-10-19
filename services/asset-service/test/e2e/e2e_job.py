@@ -10,6 +10,19 @@ is locked out of posting (POSTING_BLOCKED); MinIO holds the file sealed (no PNG 
 Proposals (minimal, no accept/hire): freelancer applies (201, no moderation flags), a second apply is
 409 ALREADY_APPLIED, the client and guests see applicants_count 1, only the owner lists the proposals,
 withdraw then re-apply works, the BOTH owner applying to its own job is 403 OWN_JOB, a closed job is 409.
+Confidential (nda) job, Luong A P0: client_id is hidden from strangers; an nda job shows guests and unsigned
+freelancers only its summary (GET /jobs/:id and the list); the NDA text + hash need a sign-in (401), applying and
+downloading before signing are 403 NDA_REQUIRED, a wrong or malformed hash is 409 NDA_CHANGED / 400, the CLIENT-only
+owner signing is 403 FORBIDDEN, signing is idempotent (same accepted_at); a signed freelancer reads everything and
+downloads the original bytes; the owner edits the title but not the NDA terms; the owner's access log holds one
+view_details (two reads in an hour) and one download, no ip, never the owner; the log is append-only in Postgres;
+a moderator reads in full and is logged.
+NDA templates and versions, ADR-014 (17a-17m): publishing an nda job needs the previewed nda_confirmed_hash; a
+software-v1 template job (DEMO label in the text); a new NDA version is preview + confirm; an old signer drops to
+the summary and 403 NDA_REQUIRED until they sign again, and can still reread the version they signed; content equal
+to an old version is 409 NDA_VERSION_EXISTS; a PDF NDA (purpose nda) is downloadable before signing, logged as
+download_nda, never served by the brief route, and the brief stays 403; a PDF with JavaScript is rejected
+(active_content -> 422 on publish); an NDA file still pending blocks publish (409 NDA_FILE_SCANNING).
 Stdlib only. Needs postgres redis rabbitmq minio minio-init clamav mailhog + user-service,
 job-service, api-gateway. Run from this directory (see README.md)."""
 import base64, datetime, hashlib, io, json, os, re, struct, subprocess, sys, time, urllib.error, urllib.request, uuid, zipfile, zlib
@@ -131,15 +144,17 @@ def job_body(title, description=None):
             "deadline": (today + datetime.timedelta(days=30)).isoformat()}
 
 
-def submit(tok, job, name, data, size=None):
+def submit(tok, job, name, data, size=None, purpose=None):
     """POST the declaration -> (status, body); the upload itself is put_and_complete."""
-    return api("POST", f"/jobs/{job}/attachments", {"filename": name, "size": len(data) if size is None else size,
-                                                     "sha256": hashlib.sha256(data).hexdigest()}, tok)
+    body = {"filename": name, "size": len(data) if size is None else size, "sha256": hashlib.sha256(data).hexdigest()}
+    if purpose:
+        body["purpose"] = purpose
+    return api("POST", f"/jobs/{job}/attachments", body, tok)
 
 
-def put_and_complete(tok, job, name, data):
+def put_and_complete(tok, job, name, data, purpose=None):
     """declare, PUT to the presigned URL, complete (retrying while clamd is unavailable) -> (put status, status, body)."""
-    st, j = submit(tok, job, name, data)
+    st, j = submit(tok, job, name, data, purpose=purpose)
     if st != 201:
         return None, st, j
     up = j["data"]
@@ -164,6 +179,13 @@ def find(path, job_id, tok=None):
         cursor = d.get("next_cursor", "")
         if not cursor:
             return None
+
+
+def summary_only(v):
+    """True when a JobView holds the public part of an nda job and nothing else."""
+    job = v.get("job", {})
+    return (v.get("access") == "summary" and job.get("visibility") == "nda" and job.get("summary", "") != ""
+            and job.get("description") == "" and v.get("attachments") == [] and "client_id" not in job)
 
 
 # ---------------- accounts ----------------
@@ -263,6 +285,12 @@ check("10c. owner sees every file (clean + two rejected), the freelancer only th
 for who, tok in (("freelancer", freelancer), ("owner", client)):
     st = http("GET", f"{GW}/jobs/{job}/attachments/{a_eicar['id']}/content", token=tok)[0]
     check(f"10d. the rejected EICAR file is never served ({who}) -> 404", st == 404, st)
+
+cid, fid = claims(client)["sub"], claims(freelancer)["sub"]
+seen = [api("GET", f"/jobs/{job}", None, tok)[1].get("data", {}).get("job", {}) for tok in (None, freelancer, client)]
+check("10e. GET /jobs/:id has no client_id for a guest or a freelancer; the owner gets it",
+      all(s.get("id") == job for s in seen) and "client_id" not in seen[0] and "client_id" not in seen[1]
+      and seen[2].get("client_id") == cid, seen)
 
 # 11. freelancer cannot post
 st, j = api("POST", "/jobs", job_body("Freelancer posting"), freelancer)
@@ -365,8 +393,235 @@ check("15l. closing the job leaves the proposal alone: still listed (submitted),
 st, j = api("POST", f"/me/proposals/{p2.get('id')}/withdraw", None, freelancer)
 check("15m. the freelancer can still withdraw from the closed job -> 200", st == 200 and j["data"]["status"] == "withdrawn", (st, j))
 
+# 16. confidential (nda) job: summary for strangers, the NDA gate, the access log, append-only evidence
+nda_body = {**job_body("Confidential rebrand", "Confidential: the brand book, packaging mock-ups and the launch plan of a "
+                       "cosmetics line, with every colour and font decision. Deliver Figma files and PNG exports."),
+            "visibility": "nda", "summary": "Rebrand of a cosmetics line: logo, packaging and a launch kit.",
+            "nda_penalty_vnd": 5000000, "nda_extra_terms": "Do not share the colour palette.\r\nNo screenshots outside the platform."}
+st, j = api("POST", "/jobs", nda_body, client)
+nda_job = j.get("data", {}).get("id", "")
+nda_bytes, _ = png()
+put, st_f, jf = put_and_complete(client, nda_job, "brand-book.png", nda_bytes)
+nda_png = jf.get("data", {})
+# ADR-014 C2: an nda job publishes only with the hash of the NDA preview the client read
+st0, j0 = api("POST", f"/jobs/{nda_job}/publish", None, client)
+preview_hash = api("GET", f"/jobs/{nda_job}/nda", None, client)[1].get("data", {}).get("nda_hash", "")
+check("16a0. publishing an nda job without nda_confirmed_hash -> 400 on fields.nda_confirmed_hash; the owner previews the draft NDA",
+      st0 == 400 and "nda_confirmed_hash" in err(j0).get("details", {}).get("fields", {})
+      and re.fullmatch(r"[0-9a-f]{64}", preview_hash) is not None, (st0, j0, preview_hash))
+st2, j2 = api("POST", f"/jobs/{nda_job}/publish", {"nda_confirmed_hash": preview_hash}, client)
+check("16a. client drafts an nda job (summary, 5.000.000 penalty, CRLF extra terms) with a clean PNG, publishes -> 200 nda / nda-v1",
+      st == 201 and put == 200 and st_f == 200 and nda_png.get("scan_status") == "clean" and st2 == 200
+      and j2.get("data", {}).get("visibility") == "nda" and j2["data"].get("nda_template") == "nda-v1"
+      and j2["data"].get("status") == "open", (st, put, st_f, st2, j2))
+
+st, j = api("GET", f"/jobs/{nda_job}")
+in_list = find(f"/jobs?q={RUN}", nda_job)
+check("16b. a guest gets access=summary, no description, no files, no client_id -- in GET /jobs/:id and in the list",
+      st == 200 and summary_only(j.get("data", {})) and in_list is not None and summary_only(in_list), (st, j, in_list))
+
+st_guest = api("GET", f"/jobs/{nda_job}/nda")[0]
+st, j = api("GET", f"/jobs/{nda_job}/nda", None, freelancer)
+terms = j.get("data", {})
+nda_hash, nda_text = terms.get("nda_hash", ""), terms.get("text", "")
+check("16c. NDA text: guest 401; freelancer 200, the penalty clause, LF only, 64-hex hash, accepted=false",
+      st_guest == 401 and st == 200 and "ph\u1ea1t vi ph\u1ea1m v\xe0 b\u1ed3i th\u01b0\u1eddng thi\u1ec7t h\u1ea1i" in nda_text
+      and "\r" not in nda_text and re.fullmatch(r"[0-9a-f]{64}", nda_hash) is not None
+      and terms.get("accepted") is False and terms.get("template") == "nda-v1", (st_guest, st, nda_hash, terms.get("accepted")))
+
+st, j = api("POST", f"/jobs/{nda_job}/proposals", proposal, freelancer)
+st2, j2, _, _ = http("GET", f"{GW}/jobs/{nda_job}/attachments/{nda_png.get('id')}/content", token=freelancer)
+check("16d. before signing, applying and downloading are both 403 NDA_REQUIRED",
+      st == 403 and err(j).get("code") == "NDA_REQUIRED" and st2 == 403 and err(j2).get("code") == "NDA_REQUIRED", (st, j, st2, j2))
+
+st, j = api("POST", f"/jobs/{nda_job}/nda/accept", {"nda_hash": "0" * 64}, freelancer)
+st2, j2 = api("POST", f"/jobs/{nda_job}/nda/accept", {"nda_hash": "xyz"}, freelancer)
+check("16e. signing a wrong hash -> 409 NDA_CHANGED; a malformed hash -> 400 VALIDATION_ERROR on fields.nda_hash",
+      st == 409 and err(j).get("code") == "NDA_CHANGED" and st2 == 400 and err(j2).get("code") == "VALIDATION_ERROR"
+      and "nda_hash" in err(j2).get("details", {}).get("fields", {}), (st, j, st2, j2))
+
+st, j = api("POST", f"/jobs/{nda_job}/nda/accept", {"nda_hash": nda_hash}, client)
+check("16f. the owner (CLIENT role only) signing -> 403 FORBIDDEN (the role check runs before OWN_JOB)",
+      st == 403 and err(j).get("code") == "FORBIDDEN", (st, j))
+
+st, j = api("POST", f"/jobs/{nda_job}/nda/accept", {"nda_hash": nda_hash}, freelancer)
+signed = j.get("data", {})
+st2, j2 = api("POST", f"/jobs/{nda_job}/nda/accept", {"nda_hash": nda_hash}, freelancer)
+st3, j3 = api("GET", f"/jobs/{nda_job}/nda", None, freelancer)
+check("16g. freelancer signs the right hash -> 201; signing again -> 201 with the same accepted_at; GET /nda accepted=true",
+      st == 201 and signed.get("job_id") == nda_job and signed.get("account_id") == fid and signed.get("accepted_at")
+      and st2 == 201 and j2.get("data", {}).get("accepted_at") == signed.get("accepted_at")
+      and st3 == 200 and j3.get("data", {}).get("accepted") is True, (st, j, st2, j2, st3, j3))
+
+reads = [api("GET", f"/jobs/{nda_job}", None, freelancer) for _ in range(2)]
+st, _, body, _ = http("GET", f"{GW}/jobs/{nda_job}/attachments/{nda_png.get('id')}/content", token=freelancer)
+check("16h. the signed freelancer reads access=full twice (whole description, the one file) and downloads the original bytes",
+      all(s == 200 and r.get("data", {}).get("access") == "full"
+          and r["data"].get("job", {}).get("description") == nda_body["description"]
+          and [a["id"] for a in r["data"].get("attachments", [])] == [nda_png.get("id")] for s, r in reads)
+      and st == 200 and body == nda_bytes, ([(s, r.get("data", {}).get("access")) for s, r in reads], st, len(body)))
+
+st, j = api("POST", f"/jobs/{nda_job}/proposals", proposal, freelancer)
+check("16i. the signed freelancer applies -> 201", st == 201 and j.get("data", {}).get("job_id") == nda_job, (st, j))
+
+st, j = api("PUT", f"/jobs/{nda_job}", {**nda_body, "title": nda_body["title"] + " v2"}, client)
+st2, j2 = api("PUT", f"/jobs/{nda_job}", {**nda_body, "nda_penalty_vnd": 6000000}, client)
+again = api("GET", f"/jobs/{nda_job}/nda", None, freelancer)[1].get("data", {})
+check("16j. the owner re-sends the whole body with a new title -> 200, signature still valid; a new penalty -> 400 on fields.nda_penalty_vnd",
+      st == 200 and j.get("data", {}).get("title", "").endswith(" v2") and again.get("nda_hash") == nda_hash
+      and again.get("accepted") is True and st2 == 400 and err(j2).get("code") == "VALIDATION_ERROR"
+      and "nda_penalty_vnd" in err(j2).get("details", {}).get("fields", {}), (st, j, again.get("accepted"), st2, j2))
+
+api("GET", f"/jobs/{nda_job}", None, client)  # the owner reads too: it must leave no trace in the log
+st, j = api("GET", f"/jobs/{nda_job}/access-log", None, client)
+log = j.get("data", {}).get("items", [])
+check("16k. owner's access log: one view_details (two reads), one download with attachment_id, no ip, no owner entry; freelancer 404",
+      st == 200 and [i["action"] for i in log].count("view_details") == 1 and len(log) == 2
+      and [i["attachment_id"] for i in log if i["action"] == "download"] == [nda_png.get("id")]
+      and all(i["account_id"] == fid and "ip" not in i for i in log)
+      and api("GET", f"/jobs/{nda_job}/access-log", None, freelancer)[0] == 404, (st, log))
+
+count_sql = f"SELECT count(*) FROM job.access_log WHERE job_id='{nda_job}'"
+before = psql(count_sql)
+wipe = subprocess.run(["docker", "exec", "p3e2e-postgres-1", "psql", "-U", "freelance", "-tAc",
+                       f"DELETE FROM job.access_log WHERE job_id='{nda_job}'"], capture_output=True, text=True)
+after = psql(count_sql)
+evidence = psql(f"SELECT count(*) FROM job.nda_acceptances WHERE job_id='{nda_job}' AND account_id='{fid}' "
+                f"AND ip IS NOT NULL AND user_agent <> ''")
+check("16l. DELETE FROM job.access_log removes nothing (append-only trigger); the signature row keeps ip + user_agent",
+      before == after and before not in ("", "0") and "append-only" in wipe.stderr and evidence == "1", (before, after, wipe.stderr, evidence))
+
+st, j = api("GET", f"/jobs/{nda_job}", None, both)
+mine_in_list = find(f"/jobs?q={RUN}", nda_job, freelancer)
+check("16m. an unsigned BOTH account gets the summary; the list stays summary even for the freelancer who signed (Q6)",
+      st == 200 and summary_only(j.get("data", {})) and mine_in_list is not None and summary_only(mine_in_list),
+      (st, j, mine_in_list))
+
+mid_view = api("GET", f"/jobs/{nda_job}", None, mod)
+st, j = api("GET", f"/jobs/{nda_job}/access-log", None, mod)
+mod_log = [i for i in j.get("data", {}).get("items", []) if i["account_id"] == mid]
+check("16n. a moderator reads the job in full, is written to the access log (view_details) and may read the log",
+      mid_view[0] == 200 and mid_view[1].get("data", {}).get("access") == "full" and st == 200
+      and [i["action"] for i in mod_log] == ["view_details"], (mid_view[0], st, mod_log))
+
+# 17. NDA templates and versions (ADR-014)
+st, j = api("GET", "/jobs/nda-templates", None, client)
+tpls = {t["code"]: t for t in j.get("data", [])}
+sw = tpls.get("software-v1", {})
+check("17a. GET /jobs/nda-templates -> 4 templates, software-v1 has locked articles",
+      st == 200 and len(tpls) == 4 and any(a.get("locked") for a in sw.get("articles", [])), (st, list(tpls)))
+
+tpl_body = {**nda_body, "title": f"Delivery app NDA {RUN}", "nda_extra_terms": "", "nda_mode": "template",
+            "nda_template": "software-v1", "nda_articles": sw.get("articles", [])}
+st, j = api("POST", "/jobs", tpl_body, client)
+tjob = j.get("data", {}).get("id", "")
+h1 = api("GET", f"/jobs/{tjob}/nda", None, client)[1].get("data", {}).get("nda_hash", "")
+st2, j2 = api("POST", f"/jobs/{tjob}/publish", {"nda_confirmed_hash": h1}, client)
+v1row = psql(f"SELECT version || ' ' || confirmation || ' ' || (created_by = '{cid}') FROM job.nda_versions WHERE job_id='{tjob}'")
+st3, j3 = api("GET", f"/jobs/{tjob}/nda", None, freelancer)
+t1 = j3.get("data", {})
+check("17b. template job publishes with the confirmed hash -> version 1 (explicit, by the client); the text carries the DEMO label",
+      st == 201 and st2 == 200 and v1row == "1 explicit true" and st3 == 200 and t1.get("nda_hash") == h1
+      and t1.get("version") == 1 and "BẢN DEMO" in t1.get("text", ""), (st, st2, j2, v1row, st3, t1.get("version")))
+
+st, j = api("POST", f"/jobs/{tjob}/nda/accept", {"nda_hash": h1}, freelancer)
+st2, j2 = api("GET", f"/jobs/{tjob}", None, freelancer)
+check("17c. freelancer signs version 1 -> 201 version 1, reads access=full",
+      st == 201 and j.get("data", {}).get("version") == 1 and j2.get("data", {}).get("access") == "full", (st, j, st2))
+
+new_nda = {"nda_mode": "template", "nda_template": "software-v1", "nda_penalty_vnd": nda_body["nda_penalty_vnd"],
+           "nda_articles": sw.get("articles", []) + [{"title": "Bổ sung", "body": "Không chia sẻ build ngoài nền tảng."}]}
+st, j = api("POST", f"/jobs/{tjob}/nda/versions/preview", new_nda, client)
+pv = j.get("data", {})
+h2 = pv.get("terms", {}).get("nda_hash", "")
+st2, j2 = api("POST", f"/jobs/{tjob}/nda/versions", {**new_nda, "base_version": 1, "nda_confirmed_hash": h2}, client)
+st3, j3 = api("POST", f"/jobs/{tjob}/nda/versions", {**new_nda, "base_version": 1, "nda_confirmed_hash": h2, "confirm": True}, client)
+check("17d. preview -> base_version 1, version 2; create without confirm -> 400; with confirm -> 201 version 2",
+      st == 200 and pv.get("base_version") == 1 and pv.get("terms", {}).get("version") == 2 and h2 not in ("", h1)
+      and st2 == 400 and "confirm" in err(j2).get("details", {}).get("fields", {})
+      and st3 == 201 and j3.get("data", {}).get("version") == 2, (st, pv.get("base_version"), st2, j2, st3, j3))
+
+st, j = api("GET", f"/jobs/{tjob}", None, freelancer)
+st2, j2 = api("POST", f"/jobs/{tjob}/proposals", proposal, freelancer)
+st3, j3 = api("GET", f"/jobs/{tjob}/nda", None, freelancer)
+t2 = j3.get("data", {})
+check("17e. the signer of version 1 gets the summary and 403 NDA_REQUIRED; GET /nda shows version 2 unsigned, signed_versions [1]",
+      st == 200 and summary_only(j.get("data", {})) and st2 == 403 and err(j2).get("code") == "NDA_REQUIRED"
+      and t2.get("version") == 2 and t2.get("accepted") is False and t2.get("signed_versions") == [1], (st, st2, j2, t2.get("signed_versions")))
+
+st, j = api("POST", f"/jobs/{tjob}/nda/accept", {"nda_hash": h2}, freelancer)
+st2, j2 = api("GET", f"/jobs/{tjob}", None, freelancer)
+st3, j3 = api("GET", f"/jobs/{tjob}/nda?version=1", None, freelancer)
+st4, j4 = api("POST", f"/jobs/{tjob}/nda/versions/preview", {**new_nda, "nda_articles": sw.get("articles", [])}, client)
+check("17f. signing version 2 -> 201 v2, full again; version 1 still readable (accepted); the old content -> 409 NDA_VERSION_EXISTS v1",
+      st == 201 and j.get("data", {}).get("version") == 2 and j2.get("data", {}).get("access") == "full"
+      and st3 == 200 and j3.get("data", {}).get("version") == 1 and j3["data"].get("accepted") is True
+      and st4 == 409 and err(j4).get("code") == "NDA_VERSION_EXISTS" and err(j4).get("details", {}).get("version") == 1,
+      (st, j, st2, st3, j3.get("data", {}).get("version"), st4, j4))
+
+# PDF NDA
+pdf = (b"%PDF-1.4\n% " + RUN.encode() + b"\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
+       b"2 0 obj << /Type /Pages /Kids [] /Count 0 >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n")
+file_body = {**nda_body, "title": f"Game build NDA {RUN}", "nda_extra_terms": "", "nda_penalty_vnd": 0, "nda_mode": "file"}
+st, j = api("POST", "/jobs", file_body, client)
+fjob = j.get("data", {}).get("id", "")
+brief_bytes, _ = png()
+put_b, st_b, jb = put_and_complete(client, fjob, "brief.png", brief_bytes)
+brief_id = jb.get("data", {}).get("id")
+put, st_f, jf = put_and_complete(client, fjob, "nda.pdf", pdf, purpose="nda")
+ndaf = jf.get("data", {})
+st2, j2 = api("PUT", f"/jobs/{fjob}", {**file_body, "nda_file_id": ndaf.get("id")}, client)
+fprev = api("GET", f"/jobs/{fjob}/nda", None, client)[1].get("data", {})
+st3, j3 = api("POST", f"/jobs/{fjob}/publish", {"nda_confirmed_hash": fprev.get("nda_hash", "")}, client)
+check("17g. a PDF NDA (purpose nda, clean) is chosen and published; its hash is the file's sha256",
+      st == 201 and st_f == 200 and ndaf.get("scan_status") == "clean" and ndaf.get("purpose") == "nda" and st2 == 200
+      and fprev.get("nda_hash") == hashlib.sha256(pdf).hexdigest() and fprev.get("file", {}).get("filename") == "nda.pdf"
+      and st3 == 200, (st, st_f, ndaf, st2, j2, fprev, st3, j3))
+
+st, j, body, hd = http("GET", f"{GW}/jobs/{fjob}/nda/file", token=both)
+check("17h. an unsigned BOTH account downloads the NDA PDF: 200, the original bytes, application/pdf, attachment, nosniff",
+      st == 200 and body == pdf and hd.get("Content-Type") == "application/pdf"
+      and (hd.get("Content-Disposition") or "").startswith("attachment") and hd.get("X-Content-Type-Options") == "nosniff",
+      (st, len(body), dict(hd or {})))
+
+log = api("GET", f"/jobs/{fjob}/access-log", None, client)[1].get("data", {}).get("items", [])
+bid = claims(both)["sub"]
+check("17i. the owner's access log holds download_nda by that account with the NDA file's id",
+      [(i["action"], i["account_id"], i["attachment_id"]) for i in log] == [("download_nda", bid, ndaf.get("id"))], log)
+
+st, j, _, _ = http("GET", f"{GW}/jobs/{fjob}/attachments/{brief_id}/content", token=both)
+st2, j2, _, _ = http("GET", f"{GW}/jobs/{fjob}/attachments/{ndaf.get('id')}/content", token=both)
+st3, j3 = api("GET", f"/jobs/{fjob}", None, both)
+check("17j. reading the NDA opens nothing else: the brief is 403 NDA_REQUIRED, the job stays summary",
+      st == 403 and err(j).get("code") == "NDA_REQUIRED" and st3 == 200 and summary_only(j3.get("data", {})), (st, j, st3))
+own_view = api("GET", f"/jobs/{fjob}", None, client)[1].get("data", {})
+check("17k. the NDA file is never served by the brief route (owner 404) and is not listed as an attachment",
+      st2 in (403, 404) and api("GET", f"/jobs/{fjob}/attachments/{ndaf.get('id')}/content", None, client)[0] == 404
+      and [a["id"] for a in own_view.get("attachments", [])] == [brief_id], (st2, own_view.get("attachments")))
+
+js_pdf = b"%PDF-1.4\n% " + RUN.encode() + b"\n1 0 obj << /Type /Action /S /JavaScript /JS (app.alert(1)) >> endobj\n%%EOF\n"
+st, j = api("POST", "/jobs", {**file_body, "title": f"JS NDA {RUN}"}, client)
+jsjob = j.get("data", {}).get("id", "")
+_, st_f, jf = put_and_complete(client, jsjob, "nda.pdf", js_pdf, purpose="nda")
+jsf = jf.get("data", {})
+api("PUT", f"/jobs/{jsjob}", {**file_body, "title": f"JS NDA {RUN}", "nda_file_id": jsf.get("id")}, client)
+st2, j2 = api("POST", f"/jobs/{jsjob}/publish", {"nda_confirmed_hash": "0" * 64}, client)
+check("17l. a PDF with /JavaScript is rejected (active_content); publish -> 422 NDA_FILE_REJECTED with the reason",
+      st_f == 200 and jsf.get("scan_status") == "rejected" and jsf.get("reject_reason") == "active_content"
+      and st2 == 422 and err(j2).get("code") == "NDA_FILE_REJECTED"
+      and err(j2).get("details", {}).get("reject_reason") == "active_content", (st_f, jsf, st2, j2))
+
+st, j = api("POST", "/jobs", {**file_body, "title": f"Pending NDA {RUN}"}, client)
+pjob = j.get("data", {}).get("id", "")
+st_s, js_ = submit(client, pjob, "nda.pdf", pdf, purpose="nda")  # declared, never uploaded: stays pending
+pend = js_.get("data", {}).get("attachment", {})
+api("PUT", f"/jobs/{pjob}", {**file_body, "title": f"Pending NDA {RUN}", "nda_file_id": pend.get("id")}, client)
+st2, j2 = api("POST", f"/jobs/{pjob}/publish", {"nda_confirmed_hash": "0" * 64}, client)
+check("17m. an NDA file still pending blocks publish -> 409 NDA_FILE_SCANNING",
+      st_s == 201 and pend.get("scan_status") == "pending" and st2 == 409 and err(j2).get("code") == "NDA_FILE_SCANNING", (st_s, pend, st2, j2))
+
 # keep the persistent test DB tidy for the next run
-for tok, jid in ((client, job), (bad, bj), (both, own)):
+for tok, jid in ((client, job), (bad, bj), (both, own), (client, nda_job), (client, tjob), (client, fjob)):
     api("POST", f"/jobs/{jid}/close", {"reason": "e2e cleanup"}, tok)
 
 print(f"\n{sum(results)}/{len(results)} passed")

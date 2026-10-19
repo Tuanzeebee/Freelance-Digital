@@ -15,6 +15,11 @@ export interface JobDraft {
 
 const MAX_AGE_MS = 30 * 86_400_000;
 
+const isArticle = (x: unknown): boolean => {
+  const a = x as { title?: unknown; body?: unknown; locked?: unknown } | null;
+  return !!a && typeof a.title === 'string' && typeof a.body === 'string' && typeof a.locked === 'boolean';
+};
+
 export const jobDraftKey = (accountId: string | undefined, jobId?: string) =>
   `prova_job_draft:${accountId ?? 'anon'}:${jobId ?? 'new'}`;
 
@@ -31,9 +36,16 @@ export function loadJobDraft(key: string, base: WizardState): JobDraft | null {
   const wizard = { ...base } as unknown as Record<string, unknown>;
   for (const [k, fallback] of Object.entries(base)) {
     const value = raw[k];
-    const ok = Array.isArray(fallback)
-      ? Array.isArray(value) && value.every((x) => typeof x === 'string')
-      : typeof value === typeof fallback;
+    const ok =
+      k === 'ndaArticles'
+        ? Array.isArray(value) && value.every(isArticle)
+        : k === 'ndaFileId'
+          ? value === null || typeof value === 'string'
+          : k === 'ndaMode'
+            ? value === '' || value === 'template' || value === 'file'
+            : Array.isArray(fallback)
+              ? Array.isArray(value) && value.every((x) => typeof x === 'string')
+              : typeof value === typeof fallback;
     if (ok) wizard[k] = value;
   }
   const step = Number.isInteger(d.step) && (d.step as number) >= 1 && (d.step as number) <= 5 ? (d.step as number) : 1;

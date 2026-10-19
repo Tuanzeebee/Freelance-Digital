@@ -1,0 +1,12 @@
+THỎA THUẬN BẢO MẬT THÔNG TIN (NDA) - mẫu {{.Template}}
+BẢN DEMO: chưa được luật sư xem, không dùng cho giao dịch thật.
+
+Job: {{.JobID}} trên Prova.
+Bên A (bên tiết lộ): chủ job (client) đã đăng job này.
+Bên B (bên nhận): tài khoản Prova ký thỏa thuận này.
+Căn cứ: Bộ luật Dân sự 2015; Luật Giao dịch điện tử 2023.
+{{range .Articles}}
+Điều {{.N}}. {{.Title}}
+{{.Body}}
+{{end}}
+Bên B ký bằng cách xác nhận trên Prova. Prova lưu mã SHA-256 của đúng văn bản này cùng thời điểm ký.

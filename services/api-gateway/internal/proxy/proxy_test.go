@@ -248,6 +248,22 @@ func TestRegister_JobRoutes_ForwardToJobService(t *testing.T) {
 		{"POST", "/api/v1/jobs/7c0a/attachments/9d1b/content", false, 401, ""},
 		{"GET", "/api/v1/jobs/7c0a/proposals", false, 401, ""},
 		{"GET", "/api/v1/jobs/7c0a/proposals", true, 200, "job"},
+		// NDA text, acceptance and access log: a guest hits the 401 here, so the web can prompt a sign-in
+		{"GET", "/api/v1/jobs/7c0a/nda", false, 401, ""},
+		{"GET", "/api/v1/jobs/7c0a/nda", true, 200, "job"},
+		{"POST", "/api/v1/jobs/7c0a/nda/accept", false, 401, ""},
+		{"POST", "/api/v1/jobs/7c0a/nda/accept", true, 200, "job"},
+		{"GET", "/api/v1/jobs/7c0a/access-log", false, 401, ""},
+		{"GET", "/api/v1/jobs/7c0a/access-log", true, 200, "job"},
+		// ADR-014: the NDA file and NDA versions; nda-templates reads like a job id here
+		// (guest passes, job-service asks for the identity)
+		{"GET", "/api/v1/jobs/7c0a/nda/file", false, 401, ""},
+		{"GET", "/api/v1/jobs/7c0a/nda/file?version=1", true, 200, "job"},
+		{"POST", "/api/v1/jobs/7c0a/nda/versions/preview", false, 401, ""},
+		{"POST", "/api/v1/jobs/7c0a/nda/versions/preview", true, 200, "job"},
+		{"POST", "/api/v1/jobs/7c0a/nda/versions", false, 401, ""},
+		{"POST", "/api/v1/jobs/7c0a/nda/versions", true, 200, "job"},
+		{"GET", "/api/v1/jobs/nda-templates", true, 200, "job"},
 		{"GET", "/api/v1/me/jobs", false, 401, ""},
 		{"GET", "/api/v1/me/jobs", true, 200, "job"},
 		{"GET", "/api/v1/me/proposals", true, 200, "job"},

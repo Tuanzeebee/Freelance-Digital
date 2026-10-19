@@ -42,3 +42,6 @@ next-env.d.ts
 
 *.log
 .turbo
+
+# pdf.js worker, copied from node_modules by predev/prebuild (same version as the library)
+/public/pdf.worker.min.mjs

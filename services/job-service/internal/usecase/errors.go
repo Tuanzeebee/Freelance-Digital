@@ -23,7 +23,32 @@ var (
 	ErrUploadMismatch     = errors.New("uploaded object does not match declaration")
 	ErrOwnJob             = errors.New("cannot apply to own job")
 	ErrAlreadyApplied     = errors.New("already applied")
+	ErrNDARequired        = errors.New("nda not accepted")
+	ErrNDAChanged         = errors.New("nda changed")
+	// ADR-014
+	ErrNDAFileScanning = errors.New("nda file still scanning")
+	ErrNDAFileRejected = errors.New("nda file rejected")
+	ErrNDAUnchanged    = errors.New("nda unchanged")
+	ErrNDAVersionTaken = errors.New("nda version exists")
 )
+
+// NDAFileRejectedError is a PDF NDA the scan refused; Reason is its reject_reason.
+// Always returned as *NDAFileRejectedError; it matches ErrNDAFileRejected via errors.Is.
+type NDAFileRejectedError struct{ Reason string }
+
+func (e *NDAFileRejectedError) Error() string { return "nda file rejected: " + e.Reason }
+
+func (e *NDAFileRejectedError) Is(target error) bool { return target == ErrNDAFileRejected }
+
+// NDAVersionExistsError is new NDA content that equals an earlier version of the job.
+// Always returned as *NDAVersionExistsError; it matches ErrNDAVersionTaken via errors.Is.
+type NDAVersionExistsError struct{ Version int }
+
+func (e *NDAVersionExistsError) Error() string {
+	return fmt.Sprintf("nda content equals version %d", e.Version)
+}
+
+func (e *NDAVersionExistsError) Is(target error) bool { return target == ErrNDAVersionTaken }
 
 // ValidationError carries one short English message per JSON field name.
 // Always returned as *ValidationError; it matches ErrValidation via errors.Is.
