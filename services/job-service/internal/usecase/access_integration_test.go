@@ -15,9 +15,17 @@ import (
 )
 
 // sign records that account accepted the NDA text with this hash. A hash that
-// differs from the job's NDAHash is an acceptance of an older text.
+// differs from the job's NDAHash is an acceptance of an older text; it gets a version
+// row first, because an acceptance is always of a published version (0005).
 func (e *env) sign(jobID, account uuid.UUID, hash []byte) {
 	e.t.Helper()
+	if _, err := e.pool.Exec(context.Background(), `INSERT INTO job.nda_versions
+		(job_id, version, mode, template, hash, created_by, confirmed_at, confirmation)
+		SELECT $1, coalesce(max(version), 0) + 1, 'template', 'nda-v1', $2, gen_random_uuid(), now(), 'explicit'
+		FROM job.nda_versions WHERE job_id = $1
+		ON CONFLICT (job_id, hash) DO NOTHING`, jobID, hash); err != nil {
+		e.t.Fatalf("version for sign: %v", err)
+	}
 	_, err := repository.NewStore(e.pool).InsertNDAAcceptance(context.Background(),
 		&entity.NDAAcceptance{JobID: jobID, AccountID: account, NDAHash: hash, AcceptedAt: time.Now().UTC(), UserAgent: "test"})
 	if err != nil {
@@ -245,7 +253,7 @@ func (e *attEnv) ndaJobWithUpload(owner Viewer) (jobID, fileID uuid.UUID) {
 	e.t.Helper()
 	jobID = e.draft(owner, ndaInput(tagOf()))
 	a := e.upload(owner, jobID, "brief.png", pngData)
-	if _, err := e.jobs.Publish(context.Background(), owner, jobID); err != nil {
+	if _, err := e.publish(context.Background(), owner, jobID); err != nil {
 		e.t.Fatalf("Publish: %v", err)
 	}
 	return jobID, a.ID

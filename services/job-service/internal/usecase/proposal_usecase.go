@@ -100,7 +100,7 @@ func (u *ProposalUsecase) Submit(ctx context.Context, v Viewer, jobID uuid.UUID,
 			return ErrInvalidState
 		}
 		if j.Visibility == visNDA {
-			signed, err := tx.HasNDAAcceptance(ctx, jobID, v.AccountID, j.NDAHash)
+			signed, err := tx.HasCurrentNDAAcceptance(ctx, jobID, v.AccountID)
 			if err != nil {
 				return err
 			}

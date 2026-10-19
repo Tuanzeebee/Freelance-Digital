@@ -160,7 +160,7 @@ func TestAttachment_CleanPNG_SealedAndClean(t *testing.T) {
 	if again, err := e.att.Complete(ctx, c, jobID, a.ID); err != nil || again.ScanStatus != "clean" || e.sc.count() != calls {
 		t.Fatalf("repeat complete = %+v, %v (scans %d -> %d)", again, err, calls, e.sc.count())
 	}
-	if _, err := e.jobs.Publish(ctx, c, jobID); err != nil {
+	if _, err := e.publish(ctx, c, jobID); err != nil {
 		t.Fatal(err)
 	}
 	for name, v := range map[string]*Viewer{"guest": nil, "owner": &c} {
@@ -254,7 +254,7 @@ func TestAttachment_ScannerDown_PendingAnd503(t *testing.T) {
 	if _, _, err := e.att.Content(ctx, &c, jobID, a.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("content err = %v: an unscanned file must never be served", err)
 	}
-	_, err := e.jobs.Publish(ctx, c, jobID)
+	_, err := e.publish(ctx, c, jobID)
 	var pe *PendingError
 	if !errors.As(err, &pe) || !slices.Equal(pe.IDs, []uuid.UUID{a.ID}) {
 		t.Fatalf("publish err = %v, want PendingError{%s}", err, a.ID)
@@ -263,7 +263,7 @@ func TestAttachment_ScannerDown_PendingAnd503(t *testing.T) {
 	if got, err := e.att.Complete(ctx, c, jobID, a.ID); err != nil || got.ScanStatus != "clean" {
 		t.Fatalf("retry = %+v, %v", got, err)
 	}
-	if _, err := e.jobs.Publish(ctx, c, jobID); err != nil {
+	if _, err := e.publish(ctx, c, jobID); err != nil {
 		t.Fatalf("publish after retry: %v", err)
 	}
 }
@@ -390,7 +390,7 @@ func TestAttachment_RemovePending_UnblocksPublish(t *testing.T) {
 	c := clientViewer()
 	jobID := e.draft(c, validInput(tagOf()))
 	a := e.submit(c, jobID, "brief.png", pngData) // the tab closed before Complete
-	_, err := e.jobs.Publish(ctx, c, jobID)
+	_, err := e.publish(ctx, c, jobID)
 	var pe *PendingError
 	if !errors.As(err, &pe) || !slices.Equal(pe.IDs, []uuid.UUID{a.ID}) {
 		t.Fatalf("publish err = %v, want PendingError{%s}", err, a.ID)
@@ -413,7 +413,7 @@ func TestAttachment_RemovePending_UnblocksPublish(t *testing.T) {
 	if _, err := e.att.Complete(ctx, c, jobID, a.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("complete after remove err = %v, want ErrNotFound", err)
 	}
-	if _, err := e.jobs.Publish(ctx, c, jobID); err != nil {
+	if _, err := e.publish(ctx, c, jobID); err != nil {
 		t.Fatalf("publish after remove: %v", err)
 	}
 	// A clean file is removable too, and its sealed copy goes with it.
@@ -449,7 +449,7 @@ func TestAttachment_TwoMalwareUploads_PostingBlocked(t *testing.T) {
 	if _, err := e.jobs.CreateDraft(ctx, c, validInput(tagOf())); !errors.Is(err, ErrPostingBlocked) {
 		t.Fatalf("CreateDraft err = %v, want ErrPostingBlocked", err)
 	}
-	if _, err := e.jobs.Publish(ctx, c, jobID); !errors.Is(err, ErrPostingBlocked) {
+	if _, err := e.publish(ctx, c, jobID); !errors.Is(err, ErrPostingBlocked) {
 		t.Fatalf("Publish err = %v, want ErrPostingBlocked", err)
 	}
 }

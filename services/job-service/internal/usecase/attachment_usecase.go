@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -62,6 +63,7 @@ type AttachmentRequest struct {
 	Filename string
 	Size     int64  // bytes
 	SHA256   string // hex digest, verified on Complete
+	Purpose  string // "" or brief: part of the brief; nda: the job's PDF NDA (ADR-014)
 }
 
 // AttachmentUpload is a pending file and the presigned URL its bytes are PUT to.
@@ -100,7 +102,13 @@ func (u *AttachmentUsecase) Submit(ctx context.Context, v Viewer, jobID uuid.UUI
 	name := filescan.CleanFilename(in.Filename)
 	digest, err := hex.DecodeString(in.SHA256)
 	fields := map[string]string{}
-	if name == "" || !filescan.AllowedExt(name) {
+	purpose := cmp.Or(in.Purpose, purposeBrief)
+	switch {
+	case purpose != purposeBrief && purpose != purposeNDA:
+		fields["purpose"] = "must be one of: brief, nda"
+	case purpose == purposeNDA && !strings.HasSuffix(strings.ToLower(name), ".pdf"):
+		fields["filename"] = "an NDA file must be a .pdf"
+	case name == "" || !filescan.AllowedExt(name):
 		fields["filename"] = "must end in .pdf, .png, .jpg, .jpeg, .webp, .docx or .zip"
 	}
 	if in.Size < 1 || in.Size > u.cfg.MaxBytes {
@@ -114,7 +122,7 @@ func (u *AttachmentUsecase) Submit(ctx context.Context, v Viewer, jobID uuid.UUI
 	}
 	now := u.now()
 	a := &entity.Attachment{ID: uuid.New(), JobID: jobID, UploadedBy: v.AccountID, Filename: name,
-		SizeBytes: in.Size, ContentHash: digest, ScanStatus: scanPending, CreatedAt: now}
+		SizeBytes: in.Size, ContentHash: digest, ScanStatus: scanPending, CreatedAt: now, Purpose: purpose}
 	a.StorageKey = "jobs/" + jobID.String() + "/" + a.ID.String()
 	out := &AttachmentUpload{Attachment: a, ExpiresAt: now.Add(u.cfg.UploadTTL)}
 	err = u.store.InTx(ctx, func(tx *repository.Tx) error {
@@ -277,6 +285,16 @@ func (u *AttachmentUsecase) Remove(ctx context.Context, v Viewer, jobID, id uuid
 		if err != nil {
 			return err
 		}
+		if a.Purpose == purposeNDA {
+			// a published version's PDF is what freelancers signed; the draft's choice is cleared first
+			inUse, err := tx.NDAFileInUse(ctx, a.ID)
+			if err != nil {
+				return err
+			}
+			if inUse || sameID(j.NDAFileID, &a.ID) {
+				return ErrInvalidState
+			}
+		}
 		// Objects go first, inside the tx: a storage error rolls back, so a retry still finds the row.
 		for _, bucket := range []string{u.cfg.StagingBucket, u.cfg.AttachBucket} {
 			if err = u.blob.Remove(ctx, bucket, a.StorageKey); err != nil {
@@ -325,7 +343,7 @@ func (u *AttachmentUsecase) Content(ctx context.Context, v *Viewer, jobID, id uu
 	if err != nil {
 		return nil, nil, fmt.Errorf("AttachmentUsecase.Content: %w", err)
 	}
-	if a.ScanStatus != scanClean {
+	if a.ScanStatus != scanClean || a.Purpose == purposeNDA { // the NDA file is served by NDAFile only
 		return nil, nil, ErrNotFound
 	}
 	// ponytail: whole file in memory (≤ 50MB), stream when limits grow
@@ -436,4 +454,84 @@ func (u *AttachmentUsecase) drop(ctx context.Context, bucket string, a *entity.A
 	if err := u.blob.Remove(context.WithoutCancel(ctx), bucket, a.StorageKey); err != nil {
 		log.Printf("attachment %s: remove from %s: %v", a.ID, bucket, err)
 	}
+}
+
+// NDAFile returns the PDF of a file-mode NDA (version 0 = the current one, or the
+// owner's draft) to whoever may read the NDA at all, signed or not: the NDA has to be
+// read before it is signed (ADR-014 checklist 6). It opens nothing else; brief files
+// still need a signature (Content). Every download by anyone but the owner, moderators
+// and unsigned readers included, is logged as download_nda just before the bytes are
+// returned (C4); no log, no bytes. Version access is versionFor's. A download is
+// always someone's: without a viewer the file does not exist.
+func (u *AttachmentUsecase) NDAFile(ctx context.Context, v *Viewer, jobID uuid.UUID, version int) (*entity.Attachment, []byte, error) {
+	if v == nil {
+		return nil, nil, ErrNotFound
+	}
+	j, err := u.store.JobByID(ctx, jobID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("AttachmentUsecase.NDAFile: %w", err)
+	}
+	access, err := readAccess(ctx, u.store, j, v)
+	if err != nil {
+		return nil, nil, fmt.Errorf("AttachmentUsecase.NDAFile: %w", err)
+	}
+	if access == AccessNone || j.Visibility != visNDA {
+		return nil, nil, ErrNotFound
+	}
+	fileID := j.NDAFileID
+	if len(j.NDAHash) > 0 {
+		var signed []int
+		if v != nil {
+			if signed, err = u.store.SignedVersions(ctx, j.ID, v.AccountID); err != nil {
+				return nil, nil, fmt.Errorf("AttachmentUsecase.NDAFile: %w", err)
+			}
+		}
+		ver, err := versionFor(ctx, u.store, j, v, access, signed, version)
+		if err != nil {
+			return nil, nil, fmt.Errorf("AttachmentUsecase.NDAFile: %w", err)
+		}
+		fileID = ver.FileID
+	} else if version != 0 {
+		return nil, nil, ErrNotFound
+	}
+	if fileID == nil {
+		return nil, nil, ErrNotFound
+	}
+	a, err := u.store.AttachmentByID(ctx, jobID, *fileID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("AttachmentUsecase.NDAFile: %w", err)
+	}
+	if a.Purpose != purposeNDA || a.ScanStatus != scanClean {
+		return nil, nil, ErrNotFound
+	}
+	sealed, err := u.blob.Get(ctx, u.cfg.AttachBucket, a.StorageKey, u.cfg.MaxBytes+64)
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil, nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("AttachmentUsecase.NDAFile: %w", err)
+	}
+	data, err := crypto.Open(u.cfg.DataKey, sealed)
+	if err != nil {
+		return nil, nil, fmt.Errorf("AttachmentUsecase.NDAFile: %w", err)
+	}
+	if now := u.now(); a.ScannedAt == nil || now.Sub(*a.ScannedAt) > u.cfg.RescanAfter {
+		if a, err = u.rescan(ctx, a, data, now); err != nil {
+			return nil, nil, fmt.Errorf("AttachmentUsecase.NDAFile: %w", err)
+		}
+	}
+	if access != AccessOwner {
+		e := &entity.AccessEntry{ID: uuid.New(), JobID: j.ID, AccountID: v.AccountID, AttachmentID: &a.ID,
+			Action: actionDownloadNDA, ContentHash: a.ContentHash, At: u.now(), IP: cleanIP(v.IP)}
+		if err := u.store.LogAccess(ctx, e, 0); err != nil {
+			return nil, nil, fmt.Errorf("AttachmentUsecase.NDAFile: %w", err)
+		}
+	}
+	return a, data, nil
 }

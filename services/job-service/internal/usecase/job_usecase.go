@@ -146,6 +146,16 @@ func (u *JobUsecase) Update(ctx context.Context, v Viewer, id uuid.UUID, in JobI
 		if err != nil {
 			return err
 		}
+		if in.NDAFileID != nil && !sameID(in.NDAFileID, j.NDAFileID) {
+			// the PDF NDA must be one of this job's NDA uploads (ADR-014 D6)
+			a, err := lockAttachment(ctx, tx, j.ID, *in.NDAFileID)
+			if errors.Is(err, ErrNotFound) || err == nil && a.Purpose != purposeNDA {
+				return &ValidationError{Fields: map[string]string{"nda_file_id": "no such NDA file on this job"}}
+			}
+			if err != nil {
+				return err
+			}
+		}
 		if err = applyInput(j, in); err != nil {
 			return err
 		}
@@ -163,7 +173,10 @@ func (u *JobUsecase) Update(ctx context.Context, v Viewer, id uuid.UUID, in JobI
 }
 
 // Publish opens the owner's draft. Repeating it on an open job returns that job.
-func (u *JobUsecase) Publish(ctx context.Context, v Viewer, id uuid.UUID) (*entity.Job, error) {
+// An nda job also needs confirmedHash: the hash of the NDA the client previewed
+// (GET /jobs/:id/nda). It must match what is published, which becomes version 1
+// with the client, time, IP and user agent of that confirmation (ADR-014 C2).
+func (u *JobUsecase) Publish(ctx context.Context, v Viewer, id uuid.UUID, confirmedHash, userAgent string) (*entity.Job, error) {
 	if !v.isClient() {
 		return nil, ErrForbidden
 	}
@@ -200,12 +213,21 @@ func (u *JobUsecase) Publish(ctx context.Context, v Viewer, id uuid.UUID) (*enti
 		j.Status, j.PublishedAt, j.UpdatedAt = statusOpen, ptr(now), now
 		markFlagged(j, now)
 		if j.Visibility == visNDA {
-			// The hash is fixed here: from now on visibility, penalty and extra terms cannot change (Update).
-			_, hash, err := RenderNDA(j)
+			// The hash is fixed here: from now on the NDA changes only through a new version (CreateNDAVersion).
+			if j.NDAMode == "" {
+				j.NDATemplate = ndaTemplateV1
+			}
+			hash, err := ndaHashOf(ctx, tx, j)
 			if err != nil {
 				return err
 			}
-			j.NDATemplate, j.NDAHash = ndaTemplateV1, hash
+			if err := confirmNDA(hash, confirmedHash); err != nil {
+				return err
+			}
+			j.NDAHash, j.NDAVersion = hash, 1
+			if err := tx.InsertNDAVersion(ctx, versionOf(j, 1, v, now, userAgent)); err != nil {
+				return err
+			}
 		}
 		out = j
 		return tx.SaveJob(ctx, j)
@@ -501,8 +523,24 @@ func tidy(in JobInput) JobInput {
 		in.Visibility = visPublic
 	}
 	in.NDAExtraTerms = strings.TrimRight(canonicalText(in.NDAExtraTerms), "\n")
-	if in.Visibility != visNDA {
+	if in.NDAArticles != nil {
+		arts := make([]entity.NDAArticle, len(in.NDAArticles))
+		for i, a := range in.NDAArticles {
+			arts[i] = entity.NDAArticle{Title: strings.TrimSpace(a.Title), Body: strings.TrimRight(canonicalText(a.Body), "\n"), Locked: a.Locked}
+		}
+		in.NDAArticles = arts
+	}
+	// Keep only the fields the NDA mode uses (ADR-014): "" is the P0 nda-v1 text.
+	switch {
+	case in.Visibility != visNDA:
 		in.NDAPenaltyVND, in.NDAExtraTerms = 0, ""
+		in.NDAMode, in.NDATemplate, in.NDAArticles, in.NDAFileID = "", "", nil, nil
+	case in.NDAMode == "":
+		in.NDATemplate, in.NDAArticles, in.NDAFileID = "", nil, nil
+	case in.NDAMode == ndaModeTemplate:
+		in.NDAExtraTerms, in.NDAFileID = "", nil
+	case in.NDAMode == ndaModeFile:
+		in.NDAPenaltyVND, in.NDAExtraTerms, in.NDATemplate, in.NDAArticles = 0, "", "", nil
 	}
 	return in
 }
@@ -523,11 +561,27 @@ func ndaLocked(j *entity.Job, in JobInput) error {
 	if in.NDAExtraTerms != j.NDAExtraTerms {
 		f["nda_extra_terms"] = msg
 	}
+	// ADR-014: the NDA of an open job changes only through a confirmed new version.
+	const versionMsg = "cannot change after publish; create a new NDA version"
+	if in.NDAMode != j.NDAMode {
+		f["nda_mode"] = versionMsg
+	}
+	if in.NDAMode != "" && in.NDATemplate != j.NDATemplate {
+		f["nda_template"] = versionMsg
+	}
+	if !slices.Equal(in.NDAArticles, j.NDAArticles) {
+		f["nda_articles"] = versionMsg
+	}
+	if !sameID(in.NDAFileID, j.NDAFileID) {
+		f["nda_file_id"] = versionMsg
+	}
 	if len(f) == 0 {
 		return nil
 	}
 	return &ValidationError{Fields: f}
 }
+
+func sameID(a, b *uuid.UUID) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 
 func trimAll(ss []string) []string {
 	out := make([]string, len(ss))
@@ -553,7 +607,16 @@ func applyInput(j *entity.Job, in JobInput) error {
 	j.BudgetType, j.BudgetMinVND, j.BudgetMaxVND = in.BudgetType, in.BudgetMinVND, in.BudgetMaxVND
 	j.DurationDays, j.Deadline = in.DurationDays, in.Deadline
 	j.Visibility, j.Summary, j.NDAPenaltyVND, j.NDAExtraTerms = in.Visibility, in.Summary, in.NDAPenaltyVND, in.NDAExtraTerms
-	j.Flags = LinkFlags(slices.Concat([]string{in.Title, in.Description, in.TargetAudience, in.Summary, in.NDAExtraTerms}, in.Deliverables, in.Skills)...)
+	j.NDAMode, j.NDAArticles, j.NDAFileID = in.NDAMode, in.NDAArticles, in.NDAFileID
+	// A published P0 job keeps nda-v1; a draft gets its template from the input ("" for P0, set at publish).
+	if in.NDAMode != "" || j.PublishedAt == nil {
+		j.NDATemplate = in.NDATemplate
+	}
+	articleText := make([]string, 0, 2*len(in.NDAArticles))
+	for _, a := range in.NDAArticles {
+		articleText = append(articleText, a.Title, a.Body)
+	}
+	j.Flags = LinkFlags(slices.Concat([]string{in.Title, in.Description, in.TargetAudience, in.Summary, in.NDAExtraTerms}, articleText, in.Deliverables, in.Skills)...)
 	if j.Flags == nil {
 		j.Flags = []string{}
 	}
@@ -566,7 +629,8 @@ func inputOf(j *entity.Job) JobInput {
 		TargetAudience: j.TargetAudience, FigmaURL: j.FigmaURL, BudgetType: j.BudgetType, Skills: j.Skills,
 		Deliverables: j.Deliverables, BudgetMinVND: j.BudgetMinVND, BudgetMaxVND: j.BudgetMaxVND,
 		DurationDays: j.DurationDays, Deadline: j.Deadline,
-		Visibility: j.Visibility, Summary: j.Summary, NDAExtraTerms: j.NDAExtraTerms, NDAPenaltyVND: j.NDAPenaltyVND}
+		Visibility: j.Visibility, Summary: j.Summary, NDAExtraTerms: j.NDAExtraTerms, NDAPenaltyVND: j.NDAPenaltyVND,
+		NDAMode: j.NDAMode, NDATemplate: j.NDATemplate, NDAArticles: j.NDAArticles, NDAFileID: j.NDAFileID}
 }
 
 // views attaches the visible files and the applicant count to each job, one extra query each for the whole page.

@@ -43,7 +43,8 @@ func readAccess(ctx context.Context, s *repository.Store, j *entity.Job, v *View
 	case v == nil || len(j.NDAHash) == 0: // an open nda job always has a hash; without one nobody can have signed it
 		return AccessSummary, nil
 	}
-	ok, err := s.HasNDAAcceptance(ctx, j.ID, v.AccountID, j.NDAHash)
+	// compared with the job's hash as it is when the query runs (ADR-014 C3)
+	ok, err := s.HasCurrentNDAAcceptance(ctx, j.ID, v.AccountID)
 	if err != nil {
 		return AccessNone, fmt.Errorf("readAccess: %w", err)
 	}

@@ -78,7 +78,7 @@ func TestJob_NDA_SignedInFreelancer_TextAndHash(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := e.jobs.NDA(ctx, &f, id)
+	got, err := e.jobs.NDA(ctx, &f, id, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,16 +93,16 @@ func TestJob_NDA_SignedInFreelancer_TextAndHash(t *testing.T) {
 	}
 
 	// whoever may read the job may read the text; only a signature makes Accepted true
-	if guest, err := e.jobs.NDA(ctx, nil, id); err != nil || guest.Text != wantText || guest.Accepted {
+	if guest, err := e.jobs.NDA(ctx, nil, id, 0); err != nil || guest.Text != wantText || guest.Accepted {
 		t.Fatalf("guest = %+v, %v", guest, err)
 	}
 	if _, err := e.jobs.AcceptNDA(ctx, f, id, got.Hash, "ua"); err != nil {
 		t.Fatal(err)
 	}
-	if again, err := e.jobs.NDA(ctx, &f, id); err != nil || !again.Accepted {
+	if again, err := e.jobs.NDA(ctx, &f, id, 0); err != nil || !again.Accepted {
 		t.Fatalf("after accepting = %+v, %v, want Accepted", again, err)
 	}
-	if other, err := e.jobs.NDA(ctx, ptr(freelancerViewer()), id); err != nil || other.Accepted {
+	if other, err := e.jobs.NDA(ctx, ptr(freelancerViewer()), id, 0); err != nil || other.Accepted {
 		t.Fatalf("another freelancer = %+v, %v, want not Accepted", other, err)
 	}
 }
@@ -116,7 +116,7 @@ func TestJob_NDA_OwnerDraft_Preview(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := e.jobs.NDA(ctx, &c, id)
+	got, err := e.jobs.NDA(ctx, &c, id, 0)
 	if err != nil || got.Text != wantText || got.Hash != hex.EncodeToString(wantHash) || got.Accepted {
 		t.Fatalf("owner preview = %+v, %v", got, err)
 	}
@@ -124,7 +124,7 @@ func TestJob_NDA_OwnerDraft_Preview(t *testing.T) {
 		t.Fatalf("preview lacks the penalty from the current fields: %q", got.Text)
 	}
 	for name, v := range map[string]*Viewer{"guest": nil, "other freelancer": ptr(freelancerViewer()), "other client": ptr(clientViewer())} {
-		if got, err := e.jobs.NDA(ctx, v, id); !errors.Is(err, ErrNotFound) || got != nil {
+		if got, err := e.jobs.NDA(ctx, v, id, 0); !errors.Is(err, ErrNotFound) || got != nil {
 			t.Errorf("%s on a draft = %+v, %v, want ErrNotFound", name, got, err)
 		}
 	}
@@ -135,13 +135,13 @@ func TestJob_NDA_PublicJob_ValidationError(t *testing.T) {
 	c, f := clientViewer(), freelancerViewer()
 	id := e.open(c, validInput(tagOf()))
 	for name, v := range map[string]*Viewer{"freelancer": &f, "owner": &c, "guest": nil} {
-		got, err := e.jobs.NDA(ctx, v, id)
+		got, err := e.jobs.NDA(ctx, v, id, 0)
 		if got != nil {
 			t.Errorf("%s: got terms for a public job", name)
 		}
 		validationField(t, err, "visibility")
 	}
-	if _, err := e.jobs.NDA(ctx, &f, uuid.New()); !errors.Is(err, ErrNotFound) {
+	if _, err := e.jobs.NDA(ctx, &f, uuid.New(), 0); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown job err = %v, want ErrNotFound", err)
 	}
 }
@@ -177,7 +177,7 @@ func TestJob_AcceptNDA_Valid_CreatedThenIdempotent(t *testing.T) {
 	if n != 1 || ip != "203.0.113.7" || ua != "Mozilla/5.0 test" || !at.Equal(t0) {
 		t.Fatalf("db rows = %d ip %q ua %q at %s", n, ip, ua, at)
 	}
-	if terms, err := e.jobs.NDA(ctx, &f, id); err != nil || !terms.Accepted {
+	if terms, err := e.jobs.NDA(ctx, &f, id, 0); err != nil || !terms.Accepted {
 		t.Fatalf("NDA after accepting = %+v, %v", terms, err)
 	}
 }
@@ -438,7 +438,7 @@ func TestAttachment_Content_PublicJob_NotLogged(t *testing.T) {
 	c := clientViewer()
 	jobID := e.draft(c, validInput(tagOf()))
 	a := e.upload(c, jobID, "brief.png", pngData)
-	if _, err := e.jobs.Publish(ctx, c, jobID); err != nil {
+	if _, err := e.publish(ctx, c, jobID); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := e.att.Content(ctx, ptr(freelancerViewer()), jobID, a.ID); err != nil {
@@ -805,7 +805,7 @@ func TestJob_NDA_StoredHashDrifted_InternalErrorNotServed(t *testing.T) {
 	e, ctx := newEnv(t), context.Background()
 	id := e.open(clientViewer(), ndaInput(tagOf()))
 	f := e.signed(id)
-	if _, err := e.jobs.NDA(ctx, &f, id); err != nil {
+	if _, err := e.jobs.NDA(ctx, &f, id, 0); err != nil {
 		t.Fatalf("NDA before the drift = %v", err)
 	}
 
@@ -813,7 +813,7 @@ func TestJob_NDA_StoredHashDrifted_InternalErrorNotServed(t *testing.T) {
 	if _, err := e.pool.Exec(ctx, `UPDATE job.jobs SET nda_hash = decode(repeat('ab', 32), 'hex') WHERE id = $1`, id); err != nil {
 		t.Fatal(err)
 	}
-	got, err := e.jobs.NDA(ctx, &f, id)
+	got, err := e.jobs.NDA(ctx, &f, id, 0)
 	if err == nil || got != nil {
 		t.Fatalf("NDA = %+v, %v, want an error and no terms: nobody can sign text that does not match the stored hash", got, err)
 	}
@@ -827,14 +827,22 @@ func TestJob_NDA_StoredHashDrifted_InternalErrorNotServed(t *testing.T) {
 	}
 }
 
-func TestJob_NDA_StoredTemplate_ReturnedAsStored(t *testing.T) {
+// ADR-014 changed this P0 test: the published NDA is the frozen version row, so the
+// template code (and the text) come from that row, and a change to the job's own
+// nda_template column does not change what is served or signed.
+func TestJob_NDA_TemplateFromVersionRow_NotFromJobColumn(t *testing.T) {
 	e, ctx := newEnv(t), context.Background()
 	id := e.open(clientViewer(), ndaInput(tagOf()))
 	f := freelancerViewer()
+	before, err := e.jobs.NDA(ctx, &f, id, 0)
+	if err != nil || before.Template != ndaTemplateV1 || before.Version != 1 {
+		t.Fatalf("NDA = %+v, %v, want nda-v1 version 1", before, err)
+	}
 	if _, err := e.pool.Exec(ctx, `UPDATE job.jobs SET nda_template = 'nda-v9' WHERE id = $1`, id); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := e.jobs.NDA(ctx, &f, id); err != nil || got.Template != "nda-v9" {
-		t.Fatalf("NDA = %+v, %v, want the template code stored on the job", got, err)
+	after, err := e.jobs.NDA(ctx, &f, id, 0)
+	if err != nil || after.Template != ndaTemplateV1 || after.Text != before.Text || after.Hash != before.Hash {
+		t.Fatalf("NDA after the column change = %+v, %v, want the version row unchanged", after, err)
 	}
 }

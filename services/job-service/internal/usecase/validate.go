@@ -8,6 +8,10 @@ import (
 	_ "time/tzdata" // golang:alpine ships no zoneinfo; LoadLocation below needs the embedded copy
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/google/uuid"
+
+	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/entity"
 )
 
 // JobInput is the editable part of a job, with JSON-field-named validation keys.
@@ -20,6 +24,10 @@ type JobInput struct {
 	// Confidentiality, always last: handler.jobRequest mirrors these fields and converts to JobInput by type.
 	Visibility, Summary, NDAExtraTerms string
 	NDAPenaltyVND                      int64
+	// ADR-014: "" keeps the P0 nda-v1 text; template = NDATemplate + NDAArticles; file = NDAFileID.
+	NDAMode, NDATemplate string
+	NDAArticles          []entity.NDAArticle
+	NDAFileID            *uuid.UUID
 }
 
 const (
@@ -32,6 +40,10 @@ const (
 
 	maxSummary       = 300
 	maxNDAExtraTerms = 2000
+
+	maxNDAArticles  = 20
+	maxArticleTitle = 120
+	maxArticleBody  = 3000
 )
 
 var (
@@ -59,6 +71,17 @@ func ValidateDraft(in JobInput) error { return validate(in, false, time.Time{}) 
 // ValidatePublish applies every rule: required fields, lower bounds and a
 // deadline in (today, today+365d] where "today" is the calendar date in Vietnam.
 func ValidatePublish(in JobInput, now time.Time) error { return validate(in, true, now) }
+
+// validateNDA applies the publish rules of the NDA fields alone: a new version of an
+// open job (CreateNDAVersion), whose other fields were checked when it was published.
+func validateNDA(in JobInput) error {
+	c := checker{f: map[string]string{}, publish: true}
+	c.nda(in)
+	if len(c.f) > 0 {
+		return &ValidationError{Fields: c.f}
+	}
+	return nil
+}
 
 func validate(in JobInput, publish bool, now time.Time) error {
 	c := checker{f: map[string]string{}, publish: publish}
@@ -195,7 +218,58 @@ func (c *checker) nda(in JobInput) {
 	if c.publish && strings.TrimSpace(in.Summary) == "" {
 		c.fail("summary", "required")
 	}
-	c.amount("nda_penalty_vnd", in.NDAPenaltyVND, minPenaltyVND, maxPenaltyVND)
+	switch in.NDAMode {
+	case "", ndaModeTemplate:
+		c.amount("nda_penalty_vnd", in.NDAPenaltyVND, minPenaltyVND, maxPenaltyVND)
+		if in.NDAMode == ndaModeTemplate {
+			c.articles(in.NDATemplate, in.NDAArticles)
+		}
+	case ndaModeFile:
+		// the penalty is whatever the client's PDF says (ADR-014 D3); tidy clears the field
+		if c.publish && in.NDAFileID == nil {
+			c.fail("nda_file_id", "required")
+		}
+	default:
+		c.fail("nda_mode", "must be one of: template, file")
+	}
+}
+
+// articles checks a template-mode NDA: a known template, at most 20 articles of
+// bounded text without invisible characters, locked articles exactly as the template
+// has them, and, to publish, every locked article present once and nothing empty.
+func (c *checker) articles(code string, arts []entity.NDAArticle) {
+	t, ok := ndaTemplateByCode(code)
+	if !ok {
+		c.fail("nda_template", "unknown template")
+		return
+	}
+	if len(arts) > maxNDAArticles {
+		c.fail("nda_articles", fmt.Sprintf("at most %d articles", maxNDAArticles))
+	}
+	seen := map[entity.NDAArticle]int{}
+	for i, a := range arts {
+		f := fmt.Sprintf("nda_articles[%d]", i)
+		c.shown(f+".title", a.Title, maxArticleTitle)
+		c.shown(f+".body", a.Body, maxArticleBody)
+		if c.publish && (strings.TrimSpace(a.Title) == "" || strings.TrimSpace(a.Body) == "") {
+			c.fail(f, "title and body are required")
+		}
+		if a.Locked {
+			if !slices.Contains(t.Articles, a) {
+				c.fail(f, "a locked article cannot be edited")
+			}
+			seen[a]++
+		}
+	}
+	if !c.publish {
+		return
+	}
+	for _, a := range t.Articles {
+		if a.Locked && seen[a] != 1 {
+			c.fail("nda_articles", "the template's locked articles must stay, once each")
+			return
+		}
+	}
 }
 
 func (c *checker) deadline(v string, now time.Time) {
