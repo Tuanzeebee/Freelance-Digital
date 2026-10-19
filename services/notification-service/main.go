@@ -11,7 +11,11 @@ import (
 	"github.com/gofiber/fiber/v2"
 	fiberws "github.com/gofiber/websocket/v2"
 
+	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/config"
 	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/consumer"
+	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/db"
+	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/repository"
+	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/usecase"
 	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/websocket"
 )
 
@@ -19,14 +23,23 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatalf("config: %v", err)
+	}
+	pool, err := db.New(ctx, cfg.DatabaseURL)
+	if err != nil {
+		log.Fatalf("db: %v", err)
+	}
+	defer pool.Close()
+
 	hub := websocket.NewHub()
 
-	rabbitURL := os.Getenv("RABBITMQ_URL")
-	if rabbitURL == "" {
-		rabbitURL = "amqp://guest:guest@rabbitmq:5672/"
-	}
+	// Task 4 swaps NopPusher for the fan-out to the hub; until then events are stored but not pushed live.
+	uc := usecase.NewNotificationUsecase(repository.NewStore(pool), usecase.NopPusher{})
 	go func() {
-		if err := consumer.Run(ctx, rabbitURL, hub); err != nil {
+		// Run returns only when ctx is cancelled; it reconnects by itself after a broker outage.
+		if err := consumer.Run(ctx, cfg.RabbitURL, uc.Ingest); err != nil {
 			log.Fatalf("consumer: %v", err)
 		}
 	}()
@@ -65,13 +78,9 @@ func main() {
 		}
 	}))
 
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8085"
-	}
 	go func() {
-		log.Printf("notification-service listening on :%s", port)
-		if err := app.Listen(":" + port); err != nil {
+		log.Printf("notification-service listening on :%s", cfg.Port)
+		if err := app.Listen(":" + cfg.Port); err != nil {
 			log.Fatalf("listen: %v", err)
 		}
 	}()

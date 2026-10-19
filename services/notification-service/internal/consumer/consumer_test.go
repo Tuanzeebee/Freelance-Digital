@@ -1,49 +1,194 @@
 package consumer
 
 import (
-	"encoding/json"
+	"context"
+	"errors"
+	"fmt"
+	"os"
 	"testing"
+	"time"
+
+	amqp "github.com/rabbitmq/amqp091-go"
+
+	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/usecase"
 )
 
-func TestBuildNotification_DetectionEvent(t *testing.T) {
-	payload := []byte(`{"asset_id":"a-1","owner_id":"u-9","verdict":"PENDING_REVIEW","level":"very_high"}`)
-	owner, msg, err := BuildNotification(TopicDetectionCompleted, payload)
+func TestDecide_PermanentAck_TransientRequeueThenDLQ(t *testing.T) {
+	transient := errors.New("connection refused")
+	cases := []struct {
+		name        string
+		err         error
+		redelivered bool
+		want        Disposition
+	}{
+		{"success", nil, false, Ack},
+		{"success after a redelivery", nil, true, Ack},
+		{"permanent", usecase.ErrPermanent, false, Ack},
+		{"permanent, wrapped like Ingest does", fmt.Errorf("usecase.Ingest: %w", usecase.ErrPermanent), false, Ack},
+		{"permanent on a redelivery", usecase.ErrPermanent, true, Ack},
+		{"transient, first delivery", transient, false, Requeue},
+		{"transient, wrapped", fmt.Errorf("usecase.Ingest: %w", transient), false, Requeue},
+		{"transient again after the requeue", transient, true, DeadLetter},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := Decide(c.err, c.redelivered); got != c.want {
+				t.Fatalf("Decide(%v, %v) = %d, want %d", c.err, c.redelivered, got, c.want)
+			}
+		})
+	}
+}
+
+// A real broker is needed for the rest: TEST_RABBITMQ_URL points at a disposable RabbitMQ (never
+// the dev stack; the test declares the durable queues notification-service.events and .dlq).
+
+type delivery struct{ exchange, key, messageID, body string }
+
+// publisher publishes with mandatory=true and publisher confirms, like job-service's relay, so a
+// message no queue is bound for is reported back instead of silently dropped.
+type publisher struct {
+	t       *testing.T
+	ch      *amqp.Channel
+	confirm chan amqp.Confirmation
+	returns chan amqp.Return
+}
+
+func newPublisher(t *testing.T, url string) *publisher {
+	t.Helper()
+	conn, err := amqp.Dial(url)
 	if err != nil {
-		t.Fatalf("unexpected err: %v", err)
+		t.Fatal(err)
 	}
-	if owner != "u-9" {
-		t.Fatalf("wrong recipient: %s", owner)
+	t.Cleanup(func() { _ = conn.Close() })
+	ch, err := conn.Channel()
+	if err != nil {
+		t.Fatal(err)
 	}
-	var n Notification
-	if err := json.Unmarshal(msg, &n); err != nil {
-		t.Fatalf("message not JSON: %v", err)
+	for _, ex := range exchanges {
+		if err := ch.ExchangeDeclare(ex, "topic", true, false, false, false, nil); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if n.Type != TopicDetectionCompleted || n.Verdict != "PENDING_REVIEW" || n.Level != "very_high" || n.AssetID != "a-1" {
-		t.Fatalf("bad notification: %+v", n)
+	if err := ch.Confirm(false); err != nil {
+		t.Fatal(err)
 	}
-	if n.Timestamp == "" {
-		t.Fatal("timestamp required")
+	return &publisher{t: t, ch: ch, confirm: ch.NotifyPublish(make(chan amqp.Confirmation, 8)), returns: ch.NotifyReturn(make(chan amqp.Return, 8))}
+}
+
+// publish reports whether some queue received the message.
+func (p *publisher) publish(d delivery) bool {
+	p.t.Helper()
+	err := p.ch.PublishWithContext(context.Background(), d.exchange, d.key, true, false, amqp.Publishing{
+		DeliveryMode: amqp.Persistent, MessageId: d.messageID, Body: []byte(d.body),
+	})
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	<-p.confirm
+	select {
+	case <-p.returns:
+		return false
+	default:
+		return true
 	}
 }
 
-func TestBuildNotification_RegistryEventCarriesTxAndError(t *testing.T) {
-	payload := []byte(`{"asset_id":"a-1","owner_id":"u-9","tx_hash":"0xabc","error":"reverted"}`)
-	owner, msg, err := BuildNotification(TopicRegistryConfirmed, payload)
-	if err != nil || owner != "u-9" {
-		t.Fatalf("unexpected: %v %s", err, owner)
+func TestRun_FiveKeysRouted_TransientDeadLetteredOnce_PermanentDropped(t *testing.T) {
+	url := os.Getenv("TEST_RABBITMQ_URL")
+	if url == "" {
+		t.Skip("TEST_RABBITMQ_URL not set")
 	}
-	var n Notification
-	_ = json.Unmarshal(msg, &n)
-	if n.TxHash != "0xabc" || n.Error != "reverted" {
-		t.Fatalf("tx/error not forwarded: %+v", n)
+	pub := newPublisher(t, url)
+	for _, q := range []string{queueName, deadLetterQueue} { // start clean: a durable queue keeps stale bindings
+		if _, err := pub.ch.QueueDelete(q, false, false, false); err != nil {
+			t.Fatal(err)
+		}
 	}
-}
+	calls := make(chan delivery, 16)
+	ingest := func(_ context.Context, exchange, key string, body []byte, id string) error {
+		calls <- delivery{exchange, key, id, string(body)}
+		switch string(body) {
+		case "transient":
+			return errors.New("database down")
+		case "permanent":
+			return fmt.Errorf("usecase.Ingest: %w", usecase.ErrPermanent)
+		}
+		return nil
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { _ = Run(ctx, url, ingest); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+	next := func() delivery {
+		t.Helper()
+		select {
+		case d := <-calls:
+			return d
+		case <-time.After(10 * time.Second):
+			t.Fatal("no delivery within 10s")
+			return delivery{}
+		}
+	}
 
-func TestBuildNotification_RejectsMissingOwnerAndBadJSON(t *testing.T) {
-	if _, _, err := BuildNotification(TopicDetectionCompleted, []byte(`{"asset_id":"a-1"}`)); err == nil {
-		t.Fatal("missing owner_id must error")
+	// every key the service must receive is accepted (a mandatory publish is not returned) and
+	// reaches ingest unchanged; retry while the consumer is still declaring its bindings. The list
+	// is spelled out here, not taken from bindings, so dropping a binding fails this test.
+	for _, k := range [][2]string{
+		{"fdasmart.events", "job.proposal_submitted"}, {"fdasmart.events", "job.proposal_withdrawn"}, {"fdasmart.events", "job.closed"},
+		{"asset.events", "detection.completed"}, {"asset.events", "registry.confirmed"},
+	} {
+		want := delivery{k[0], k[1], "id-" + k[1], "ok"}
+		accepted := false
+		for i := 0; i < 50 && !accepted; i++ {
+			if accepted = pub.publish(want); !accepted {
+				time.Sleep(100 * time.Millisecond)
+			}
+		}
+		if !accepted {
+			t.Fatalf("%s/%s: no queue is bound for it", k[0], k[1])
+		}
+		if got := next(); got != want {
+			t.Fatalf("got %+v, want %+v", got, want)
+		}
 	}
-	if _, _, err := BuildNotification(TopicDetectionCompleted, []byte(`nope`)); err == nil {
-		t.Fatal("malformed payload must error")
+	if pub.publish(delivery{usecase.ExchangePlatformEvents, "job.not_bound", "x", "ok"}) {
+		t.Fatal("a key nobody bound must be returned to a mandatory publisher")
+	}
+
+	// a transient failure is retried once, then parked in the dead-letter queue
+	trans := delivery{usecase.ExchangePlatformEvents, usecase.TopicJobClosed, "id-transient", "transient"}
+	pub.publish(trans)
+	if first, second := next(), next(); first != trans || second != trans {
+		t.Fatalf("want the original delivery and one redelivery, got %+v then %+v", first, second)
+	}
+	var parked amqp.Delivery
+	for i := 0; i < 50; i++ {
+		d, ok, err := pub.ch.Get(deadLetterQueue, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ok {
+			parked = d
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if parked.MessageId != "id-transient" || string(parked.Body) != "transient" ||
+		parked.Headers["x-original-routing-key"] != usecase.TopicJobClosed || parked.Headers["x-original-exchange"] != usecase.ExchangePlatformEvents {
+		t.Fatalf("dead-lettered message not as expected: %+v", parked)
+	}
+
+	// a permanent failure is acked on the first delivery: with prefetch 1 the next message only
+	// arrives if it was, and a requeue would put it back first
+	pub.publish(delivery{usecase.ExchangePlatformEvents, usecase.TopicJobClosed, "id-permanent", "permanent"})
+	pub.publish(delivery{usecase.ExchangePlatformEvents, usecase.TopicJobClosed, "id-after", "ok"})
+	if got := next(); got.body != "permanent" {
+		t.Fatalf("got %+v, want the permanent message", got)
+	}
+	if got := next(); got.messageID != "id-after" {
+		t.Fatalf("got %+v, want the message after the permanent one (it was not acked)", got)
+	}
+	if _, ok, _ := pub.ch.Get(deadLetterQueue, true); ok {
+		t.Fatal("a permanent failure must not reach the dead-letter queue")
 	}
 }
