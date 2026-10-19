@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
@@ -85,21 +86,21 @@ func TestRabbitPublisher_PublishAfterClose_ErrorsWithoutDialing(t *testing.T) {
 	}
 }
 
-// TEST_RABBITMQ_URL points at a disposable broker (never the dev stack); skipped without it.
-func TestRabbitPublisher_Roundtrip_RedialsAfterConnectionDies(t *testing.T) {
+// The tests below need a disposable broker: TEST_RABBITMQ_URL (never the dev stack); skipped without it.
+
+func brokerURL(t *testing.T) string {
+	t.Helper()
 	url := os.Getenv("TEST_RABBITMQ_URL")
 	if url == "" {
 		t.Skip("TEST_RABBITMQ_URL not set")
 	}
-	ctx := context.Background()
-	p := NewRabbitPublisher(url)
-	t.Cleanup(func() { _ = p.Close() })
+	return url
+}
 
-	// The first publish dials and declares the exchange; nothing is bound yet, so the broker drops it.
-	if err := p.Publish(ctx, ExchangePlatformEvents, "job.probe", []byte(`{}`), "warm-up"); err != nil {
-		t.Fatalf("first publish (dials lazily): %v", err)
-	}
-	// A throwaway queue bound to the exchange plays the consumer.
+// bindQueue plays the consumer: a throwaway queue bound to ExchangePlatformEvents with key. It
+// declares the exchange itself (same arguments as the publisher), so it can run before any publish.
+func bindQueue(t *testing.T, url, key string) <-chan amqp.Delivery {
+	t.Helper()
 	conn, err := amqp.Dial(url)
 	if err != nil {
 		t.Fatal(err)
@@ -109,37 +110,87 @@ func TestRabbitPublisher_Roundtrip_RedialsAfterConnectionDies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := ch.ExchangeDeclare(ExchangePlatformEvents, "topic", true, false, false, false, nil); err != nil {
+		t.Fatal(err)
+	}
 	q, err := ch.QueueDeclare("", false, true, true, false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := ch.QueueBind(q.Name, "job.*", ExchangePlatformEvents, false, nil); err != nil {
+	if err := ch.QueueBind(q.Name, key, ExchangePlatformEvents, false, nil); err != nil {
 		t.Fatal(err)
 	}
 	msgs, err := ch.Consume(q.Name, "", true, true, false, false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	expect := func(id string) {
-		t.Helper()
-		select {
-		case m := <-msgs:
-			if m.MessageId != id || m.RoutingKey != "job.closed" || string(m.Body) != `{"a":1}` || m.DeliveryMode != amqp.Persistent {
-				t.Fatalf("got id %q key %q body %q mode %d", m.MessageId, m.RoutingKey, m.Body, m.DeliveryMode)
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatalf("message %q never arrived", id)
-		}
-	}
+	return msgs
+}
 
-	if err := p.Publish(ctx, ExchangePlatformEvents, "job.closed", []byte(`{"a":1}`), "one"); err != nil {
+func expectMessage(t *testing.T, msgs <-chan amqp.Delivery, id, key string) {
+	t.Helper()
+	select {
+	case m := <-msgs:
+		if m.MessageId != id || m.RoutingKey != key || string(m.Body) != `{"a":1}` || m.DeliveryMode != amqp.Persistent {
+			t.Fatalf("got id %q key %q body %q mode %d", m.MessageId, m.RoutingKey, m.Body, m.DeliveryMode)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatalf("message %q never arrived", id)
+	}
+}
+
+func TestRabbitPublisher_Roundtrip_RedialsAfterConnectionDies(t *testing.T) {
+	url, ctx := brokerURL(t), context.Background()
+	msgs := bindQueue(t, url, "job.*")
+	p := NewRabbitPublisher(url)
+	t.Cleanup(func() { _ = p.Close() })
+
+	if err := p.Publish(ctx, ExchangePlatformEvents, "job.closed", []byte(`{"a":1}`), "one"); err != nil { // dials lazily
 		t.Fatal(err)
 	}
-	expect("one")
+	expectMessage(t, msgs, "one", "job.closed")
 
 	_ = p.conn.Close() // the broker restarted, as far as the publisher can tell
 	if err := p.Publish(ctx, ExchangePlatformEvents, "job.closed", []byte(`{"a":1}`), "two"); err != nil {
 		t.Fatalf("publish after the connection died: %v", err)
 	}
-	expect("two")
+	expectMessage(t, msgs, "two", "job.closed")
+
+	_ = p.ch.Close() // only the channel died; the reopened one must be in confirm mode again
+	if err := p.Publish(ctx, ExchangePlatformEvents, "job.closed", []byte(`{"a":1}`), "three"); err != nil {
+		t.Fatalf("publish after the channel died: %v", err)
+	}
+	expectMessage(t, msgs, "three", "job.closed")
+}
+
+// A message nobody can receive must come back as an error, so the outbox row stays pending; a plain
+// publish would report success and the broker would drop it.
+func TestRabbitPublisher_Unroutable_ErrorsUntilAQueueIsBound(t *testing.T) {
+	url, ctx := brokerURL(t), context.Background()
+	p := NewRabbitPublisher(url)
+	t.Cleanup(func() { _ = p.Close() })
+	bound, unbound := "confirm-test."+uuid.NewString(), "confirm-test."+uuid.NewString()
+
+	err := p.Publish(ctx, ExchangePlatformEvents, bound, []byte(`{"a":1}`), "lost")
+	if err == nil || !strings.Contains(err.Error(), "no queue bound") {
+		t.Fatalf("publish with no bound queue = %v, want the broker's return as an error", err)
+	}
+	if strings.Contains(err.Error(), url) {
+		t.Fatalf("the error leaks the broker URL: %v", err)
+	}
+
+	msgs := bindQueue(t, url, bound)
+	if err := p.Publish(ctx, ExchangePlatformEvents, bound, []byte(`{"a":1}`), "kept"); err != nil {
+		t.Fatalf("publish after a queue was bound: %v", err)
+	}
+	expectMessage(t, msgs, "kept", bound)
+
+	// the publisher stays usable after a return, and one return never fails the next publish
+	if err := p.Publish(ctx, ExchangePlatformEvents, unbound, []byte(`{"a":1}`), "lost-again"); err == nil {
+		t.Fatal("publish to an unbound key succeeded")
+	}
+	if err := p.Publish(ctx, ExchangePlatformEvents, bound, []byte(`{"a":1}`), "kept-too"); err != nil {
+		t.Fatalf("publish after an earlier return: %v", err)
+	}
+	expectMessage(t, msgs, "kept-too", bound)
 }
