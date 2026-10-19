@@ -38,6 +38,7 @@ import { formatBytes, formatVND, parseVND } from '../../../lib/format';
 import MoneyInput from './MoneyInput';
 import NdaPreviewDialog from './NdaPreviewDialog';
 import NdaArticleEditor from '../nda/NdaArticleEditor';
+import HelpTip from '../shared/HelpTip';
 import { clearJobDraft, jobDraftKey, loadJobDraft, saveJobDraft } from '../../../lib/jobDraft';
 import { useSession } from '../../../lib/session';
 import {
@@ -535,6 +536,10 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
       ndaLockedNote: "Không đổi được sau khi đăng",
       summaryLabel: "Tóm tắt công khai",
       summaryHint: "Người chưa ký NDA chỉ thấy đoạn này. Đừng ghi thông tin mật vào đây.",
+      helpAbout: (field: string) => `Giải thích: ${field}`,
+      summaryHelp: "Viết 1–2 câu cho biết đây là loại việc gì, ví dụ: \"Thiết kế lại app đặt món cho một chuỗi nhà hàng\". Freelancer chưa ký NDA chỉ thấy đoạn này, nên đừng ghi tên khách hàng, số liệu hay chi tiết mật. Bắt buộc, tối đa 300 ký tự.",
+      ndaModeHelp: "Mẫu theo ngành: chọn một mẫu soạn sẵn rồi sửa từng điều, mức phạt nhập ở ô bên dưới. Tải lên PDF: dùng NDA riêng của bạn, mức phạt lấy theo file; file được quét an toàn trước khi đăng.",
+      ndaTemplateHelp: "Chọn mẫu gần nhất với loại job (Chung, Phần mềm, Game, UI/UX); mỗi mẫu có điều khoản riêng cho ngành đó. Điều phạt vi phạm và điều ghi nhận trên Prova bị khoá. Các mẫu là bản DEMO, cần luật sư xem trước khi dùng thật.",
       summaryPlaceholder: "VD: Ứng dụng ví cho thị trường Việt Nam, cần thiết kế giao diện",
       ndaPenaltyLabel: "Mức phạt vi phạm",
       ndaPenaltyHint: "Số tiền freelancer phải trả nếu vi phạm NDA. Mẫu NDA in đúng con số này.",
@@ -708,6 +713,10 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
       ndaLockedNote: "Cannot be changed after publishing",
       summaryLabel: "Public summary",
       summaryHint: "Anyone who has not signed the NDA sees only this. Keep confidential details out of it.",
+      helpAbout: (field: string) => `About: ${field}`,
+      summaryHelp: "One or two sentences on what kind of work this is, e.g. \"Redesign the ordering app of a restaurant chain\". Freelancers who have not signed the NDA see only this, so leave out client names, figures and confidential details. Required, at most 300 characters.",
+      ndaModeHelp: "Industry template: start from a ready-made template and edit each article; the penalty goes in the field below. Upload a PDF: use your own NDA, with the penalty as written in it; the file is safety-scanned before publishing.",
+      ndaTemplateHelp: "Pick the template closest to the job (General, Software, Game, UI/UX); each has articles for that field. The penalty article and the Prova record article are locked. The templates are DEMOS and need a lawyer's review before real use.",
       summaryPlaceholder: "e.g. A wallet app for the Vietnamese market, needs interface design",
       ndaPenaltyLabel: "Breach penalty",
       ndaPenaltyHint: "What the freelancer pays for breaching the NDA. The NDA template prints this exact amount.",
@@ -1821,9 +1830,12 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
                     {/* Public summary: all a stranger sees of the job */}
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
-                        <label htmlFor="nda-summary" className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                          {t.summaryLabel} <span className="text-rose-500">*</span>
-                        </label>
+                        <span className="flex items-center gap-1">
+                          <label htmlFor="nda-summary" className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                            {t.summaryLabel} <span className="text-rose-500">*</span>
+                          </label>
+                          <HelpTip label={t.helpAbout(t.summaryLabel)} text={t.summaryHelp} />
+                        </span>
                         <span className={`text-xs font-bold ${charCount(summary) > MAX_SUMMARY ? 'text-rose-500' : 'text-slate-400'}`}>
                           {charCount(summary)}/{MAX_SUMMARY}
                         </span>
@@ -1850,7 +1862,10 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
                       <p className="text-xs font-bold text-slate-500 dark:text-slate-400">{t.ndaVersionNote}</p>
                     ) : (
                       <fieldset className="space-y-1.5 min-w-0">
-                        <legend className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-1.5">{t.ndaModeLabel}</legend>
+                        <legend className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5 flex items-center gap-1">
+                          {t.ndaModeLabel}
+                          <HelpTip label={t.helpAbout(t.ndaModeLabel)} text={t.ndaModeHelp} />
+                        </legend>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           {(['template', 'file'] as const).map((m) => (
                             <label key={m} className={`p-3 rounded-xl border flex items-start gap-3 cursor-pointer ${ndaMode === m ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-900/20' : 'border-slate-200 dark:border-slate-800'}`}>
@@ -1867,9 +1882,15 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
 
                     {ndaMode === 'template' && (
                       <div className="space-y-3">
-                        <label className="block text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                          {t.ndaTemplateLabel}
+                        <div>
+                          <span className="flex items-center gap-1">
+                            <label htmlFor="nda-template" className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                              {t.ndaTemplateLabel}
+                            </label>
+                            <HelpTip label={t.helpAbout(t.ndaTemplateLabel)} text={t.ndaTemplateHelp} />
+                          </span>
                           <select
+                            id="nda-template"
                             value={ndaTemplate}
                             disabled={ndaLocked}
                             onChange={(e) => {
@@ -1882,7 +1903,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
                               <option key={x.code} value={x.code}>{x.name}</option>
                             ))}
                           </select>
-                        </label>
+                        </div>
                         <p className="text-xs font-bold text-amber-700 dark:text-amber-400">{t.ndaDemoNote}</p>
                         <NdaArticleEditor lang={lang} articles={ndaArticles} template={currentTemplate} onChange={setNdaArticles} disabled={ndaLocked} errors={ndaErrors} />
                       </div>

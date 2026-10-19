@@ -27,51 +27,72 @@ function Harness({ initial, onChange }: { initial: NdaArticle[]; onChange?: (a: 
   );
 }
 
-const titles = () => screen.getAllByRole('listitem').map((li) => (li.querySelector('input') as HTMLInputElement | null)?.value ?? li.textContent);
+const details = (n: number) => fireEvent.click(screen.getByRole('button', { name: `Xem chi tiết Điều ${n}` }));
+const titles = () => screen.getAllByRole('listitem').map((li) => li.querySelector('span.truncate')?.textContent);
 
 describe('NdaArticleEditor', () => {
   afterEach(cleanup);
 
-  it('a locked article has no inputs and no remove button', () => {
+  it('lists titles only; "Xem chi tiết" opens one article and "Thu gọn" closes it', () => {
     render(<Harness initial={TPL.articles} />);
-    expect(screen.queryByLabelText('Tiêu đề Điều 2')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Xoá điều 2' })).toBeNull();
-    expect(screen.getByText('Phạt %PENALTY%.')).toBeTruthy();
-    expect(screen.getByLabelText('Tiêu đề Điều 1')).toBeTruthy();
+    expect(titles()).toEqual(['Thông tin mật', 'Phạt vi phạm']);
+    expect(screen.queryByText('Mọi tài liệu.')).toBeNull();
+    expect(screen.queryByLabelText('Nội dung Điều 1')).toBeNull();
+    details(1);
+    expect((screen.getByLabelText('Nội dung Điều 1') as HTMLTextAreaElement).value).toBe('Mọi tài liệu.');
+    expect(screen.getByRole('button', { name: 'Thu gọn Điều 1' }).getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Thu gọn Điều 1' }));
+    expect(screen.queryByLabelText('Nội dung Điều 1')).toBeNull();
   });
 
-  it('edits, adds, removes and moves articles; "Khôi phục mẫu" restores the template', () => {
+  it('a locked article opens read-only, with no inputs and no remove button', () => {
+    render(<Harness initial={TPL.articles} />);
+    expect(screen.getByLabelText('Điều cố định')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Xoá điều 2' })).toBeNull();
+    details(2);
+    expect(screen.getByText('Phạt %PENALTY%.')).toBeTruthy();
+    expect(screen.queryByLabelText('Tiêu đề Điều 2')).toBeNull();
+  });
+
+  it('edits, adds (opened), removes and moves articles; the open one follows its article; restore resets', () => {
     const onChange = vi.fn();
     render(<Harness initial={TPL.articles} onChange={onChange} />);
+    details(1);
     fireEvent.change(screen.getByLabelText('Nội dung Điều 1'), { target: { value: 'Kể cả mã nguồn.' } });
     expect(onChange.mock.lastCall?.[0][0].body).toBe('Kể cả mã nguồn.');
 
     fireEvent.click(screen.getByRole('button', { name: 'Thêm điều' }));
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
-    fireEvent.change(screen.getByLabelText('Tiêu đề Điều 3'), { target: { value: 'Bổ sung' } });
+    expect(screen.getByText('(Chưa có tiêu đề)')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Tiêu đề Điều 3'), { target: { value: 'Bổ sung' } }); // opened on add
 
     fireEvent.click(screen.getByRole('button', { name: 'Lên Điều 3' }));
     expect(onChange.mock.lastCall?.[0].map((a: NdaArticle) => a.title)).toEqual(['Thông tin mật', 'Bổ sung', 'Phạt vi phạm']);
-    expect(titles()[1]).toBe('Bổ sung');
+    expect(titles()).toEqual(['Thông tin mật', 'Bổ sung', 'Phạt vi phạm']);
+    expect((screen.getByLabelText('Tiêu đề Điều 2') as HTMLInputElement).value).toBe('Bổ sung'); // still open after the move
 
     fireEvent.click(screen.getByRole('button', { name: 'Xoá điều 2' }));
-    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(titles()).toEqual(['Thông tin mật', 'Phạt vi phạm']);
+    expect(screen.queryByLabelText('Tiêu đề Điều 2')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Khôi phục mẫu' }));
     expect(onChange.mock.lastCall?.[0]).toEqual(TPL.articles);
+    expect(screen.queryByLabelText('Nội dung Điều 1')).toBeNull();
   });
 
-  it('shows the 20-article limit and the 3000-character counter', () => {
-    const many = Array.from({ length: MAX_NDA_ARTICLES }, (_, i) => ({ title: `Điều ${i}`, body: 'x', locked: false }));
+  it('shows the 20-article limit and, once opened, the 3000-character counter', () => {
+    const many = Array.from({ length: MAX_NDA_ARTICLES }, (_, i) => ({ title: `Mục ${i}`, body: 'x', locked: false }));
     render(<Harness initial={many} />);
     expect(screen.getByText(`Các điều khoản (${MAX_NDA_ARTICLES}/${MAX_NDA_ARTICLES})`)).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Thêm điều' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText('Tối đa 20 điều.')).toBeTruthy();
-    expect(screen.getAllByText('1/3000').length).toBe(MAX_NDA_ARTICLES);
+    details(1);
+    expect(screen.getByText('1/3000')).toBeTruthy();
   });
 
-  it('shows the validation message under its article', () => {
+  it('a validation message shows on its article even while it is collapsed', () => {
     render(<NdaArticleEditor lang="VN" articles={TPL.articles} onChange={vi.fn()} errors={{ 'nda_articles[0].body': 'Chứa ký tự định dạng ẩn' }} />);
     expect(screen.getByText('Chứa ký tự định dạng ẩn')).toBeTruthy();
+    expect(screen.queryByLabelText('Nội dung Điều 1')).toBeNull();
   });
 });

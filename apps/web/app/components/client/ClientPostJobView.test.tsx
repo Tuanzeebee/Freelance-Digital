@@ -547,7 +547,9 @@ describe('ClientPostJobView', () => {
   describe('visibility and NDA (step 1)', () => {
     const radio = (name: string) => screen.getByRole('radio', { name }) as HTMLInputElement;
     const pick = (name: string) => fireEvent.click(radio(name));
-    const summary = () => screen.getByLabelText(/Tóm tắt công khai/) as HTMLTextAreaElement;
+    const summary = () => screen.getByLabelText(/Tóm tắt công khai/, { selector: 'textarea' }) as HTMLTextAreaElement;
+    const templateSelect = () => screen.getByLabelText('Mẫu NDA', { selector: 'select' }) as HTMLSelectElement;
+    const articleTitles = () => screen.getAllByRole('listitem').map((li) => li.querySelector('span.truncate')?.textContent).filter(Boolean);
     const penalty = () => screen.getByLabelText('Mức phạt vi phạm (VND)') as HTMLInputElement;
     const extraTerms = () => screen.getByLabelText(/Phạm vi bảo mật bổ sung/) as HTMLTextAreaElement;
     const preview = () => screen.getByRole('button', { name: 'Xem trước NDA' });
@@ -587,10 +589,16 @@ describe('ClientPostJobView', () => {
       expect(screen.getByText('0/300')).toBeTruthy();
       expect(screen.getByText(NDA_DISCLAIMER[0])).toBeTruthy();
       expect(modeRadio(/Mẫu theo ngành/).checked).toBe(true);
-      expect((screen.getByLabelText(/Mẫu NDA/) as HTMLSelectElement).value).toBe('general-v2');
-      expect((screen.getByLabelText('Tiêu đề Điều 1') as HTMLInputElement).value).toBe('Thông tin mật');
-      expect(screen.queryByLabelText('Tiêu đề Điều 2')).toBeNull(); // the locked penalty article is not editable
+      expect(templateSelect().value).toBe('general-v2');
+      expect(articleTitles()).toEqual(['Thông tin mật', 'Phạt vi phạm']); // titles only until "Xem chi tiết"
+      expect(screen.queryByText('Phạt %PENALTY%.')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết Điều 2' }));
       expect(screen.getByText('Phạt %PENALTY%.')).toBeTruthy();
+      expect(screen.queryByLabelText('Tiêu đề Điều 2')).toBeNull(); // the locked penalty article is not editable
+      for (const help of ['Giải thích: Tóm tắt công khai', 'Giải thích: Kiểu NDA', 'Giải thích: Mẫu NDA']) {
+        const tip = screen.getByRole('button', { name: help });
+        expect(document.getElementById(tip.getAttribute('aria-describedby') ?? '')?.getAttribute('role')).toBe('tooltip');
+      }
       expect(screen.getByText('Các mẫu là BẢN DEMO, chưa được luật sư xem.')).toBeTruthy();
       expect(screen.queryByLabelText(/Phạm vi bảo mật bổ sung/)).toBeNull(); // P0 jobs only
       type(summary(), 'Ứng dụng ví');
@@ -602,8 +610,8 @@ describe('ClientPostJobView', () => {
     it('TestPostJob_Step1_NDA_OtherTemplate_LoadsItsArticles', () => {
       renderView();
       pick('Bảo mật (NDA)');
-      fireEvent.change(screen.getByLabelText(/Mẫu NDA/), { target: { value: 'software-v1' } });
-      expect((screen.getByLabelText('Tiêu đề Điều 1') as HTMLInputElement).value).toBe('Mã nguồn');
+      fireEvent.change(templateSelect(), { target: { value: 'software-v1' } });
+      expect(articleTitles()[0]).toBe('Mã nguồn');
     });
 
     it('TestPostJob_Step1_NDA_FileMode_HidesPenaltyAndAcceptsOnlyPdf', async () => {

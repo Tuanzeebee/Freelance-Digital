@@ -52,6 +52,7 @@ describe('NdaVersionDialog', () => {
 
   it('previews (stores nothing), then creates only after the tick, sending base_version and the previewed hash', async () => {
     const onClose = open();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết Điều 1' }));
     fireEvent.change(screen.getByLabelText('Nội dung Điều 1'), { target: { value: 'Kể cả mã nguồn.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Xem trước' }));
     expect(await screen.findByText('Phạt 5.000.000 đồng.')).toBeTruthy();
