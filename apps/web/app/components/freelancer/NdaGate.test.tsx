@@ -30,12 +30,18 @@ const view: JobView = {
   attachments: [],
   job: {
     id: 'j1', client_id: '', visibility: 'nda', summary: 'Ứng dụng đặt lịch cho phòng khám', nda_penalty_vnd: 5_000_000, nda_extra_terms: '',
-    nda_template: 'nda-v1', status: 'open', title: 'Ứng dụng đặt lịch', category: 'programming', project_type: 'one_time', level: 'beginner',
+    nda_template: 'nda-v1', nda_mode: '', nda_articles: null, nda_file_id: null, nda_version: 1, status: 'open', title: 'Ứng dụng đặt lịch', category: 'programming', project_type: 'one_time', level: 'beginner',
     skills: ['React'], description: '', deliverables: [], target_audience: '', figma_url: '', budget_type: 'range', budget_min_vnd: 1_000_000,
     budget_max_vnd: 2_000_000, duration_days: 10, deadline: '2030-01-31', close_reason: '', published_at: '2026-10-01T03:00:00Z',
     closed_at: null, created_at: '2026-10-01T03:00:00Z', updated_at: '2026-10-01T03:00:00Z',
   } as Job,
 };
+
+// GET /jobs/:id/nda as the server sends it (ADR-014 shape); nda-v1 has no articles.
+const terms = (over: Record<string, unknown> = {}) => ({
+  version: 1, current: true, mode: 'template', template: 'nda-v1', text: TEXT, articles: [], file: null, penalty_vnd: 5_000_000,
+  nda_hash: HASH, confirmed_at: '2026-10-01T03:00:00Z', accepted: false, signed_versions: [], ...over,
+});
 
 const openDialog = () => fireEvent.click(screen.getByRole('button', { name: 'Đọc và ký NDA' }));
 const agree = () => screen.getByLabelText('Tôi đã đọc và đồng ý NDA này') as HTMLInputElement;
@@ -45,7 +51,7 @@ describe('NdaGate', () => {
   beforeEach(() => {
     m.accept.mockReset().mockResolvedValue({});
     m.refetch.mockReset();
-    m.nda = { data: { text: TEXT, nda_hash: HASH, template: 'nda-v1', accepted: false }, isFetching: false, error: null, refetch: m.refetch };
+    m.nda = { data: terms(), isFetching: false, error: null, refetch: m.refetch };
   });
   afterEach(cleanup);
 
@@ -151,5 +157,18 @@ describe('NdaGate', () => {
     expect(screen.getByRole('dialog').textContent).toContain(NDA_DISCLAIMER[1]);
     expect(screen.getByLabelText('I have read and agree to this NDA')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sign NDA' })).toBeTruthy();
+  });
+
+  // ADR-014 C3: a signature of an older version no longer opens the job; the gate asks to sign again
+  it('a signer of an older version is asked to sign again and can reread what they signed (read-only)', () => {
+    m.nda = { data: terms({ version: 2, signed_versions: [1] }), isFetching: false, error: null, refetch: m.refetch };
+    render(<NdaGate lang="VN" view={view} />);
+    expect(screen.getByRole('heading', { name: 'NDA đã có phiên bản mới: cần ký lại' })).toBeTruthy();
+    expect(screen.getByText(/Bạn đã ký phiên bản 1/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Đọc và ký phiên bản mới' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem lại bản bạn đã ký (phiên bản 1)' }));
+    expect(screen.getByRole('dialog', { name: 'NDA phiên bản 1 (bạn đã ký)' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Ký NDA' })).toBeNull();
+    expect(screen.queryByLabelText('Tôi đã đọc và đồng ý NDA này')).toBeNull();
   });
 });

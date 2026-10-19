@@ -266,6 +266,13 @@ export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
       SCAN_UNAVAILABLE: 'Hệ thống quét tệp đang bận, vui lòng thử lại sau ít phút.',
       OWN_JOB: 'Bạn không thể ứng tuyển vào job của chính mình.',
       ALREADY_APPLIED: 'Bạn đã ứng tuyển vào job này rồi.',
+      // NDA (ADR-014)
+      NDA_REQUIRED: 'Bạn cần ký NDA hiện hành của job này trước.',
+      NDA_CHANGED: 'NDA vừa thay đổi ở nơi khác, hãy xem lại rồi xác nhận.',
+      NDA_UNCHANGED: 'Nội dung NDA mới giống hệt phiên bản hiện hành.',
+      NDA_VERSION_EXISTS: 'Nội dung này trùng một phiên bản NDA cũ.',
+      NDA_FILE_SCANNING: 'File NDA vẫn đang được quét an toàn, hãy đợi rồi thử lại.',
+      NDA_FILE_REJECTED: 'File NDA bị từ chối khi quét an toàn, hãy tải lên file khác.',
     };
     const known = lang === 'VN' && vn[err.code];
     if (known) return known;

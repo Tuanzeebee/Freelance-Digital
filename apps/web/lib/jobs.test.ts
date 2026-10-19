@@ -55,6 +55,10 @@ const base: WizardState = {
   summary: '',
   ndaPenalty: '',
   ndaExtraTerms: '',
+  ndaMode: '', // the P0 fields (penalty + extra terms); ADR-014 modes are tested below
+  ndaTemplate: '',
+  ndaArticles: [],
+  ndaFileId: null,
 };
 const now = new Date('2026-10-13T05:00:00Z');
 
@@ -280,7 +284,9 @@ describe('payload helpers', () => {
     expect(jobKeys.mine('draft')[0]).toBe(jobKeys.all[0]);
     expect(jobKeys.detail('1')).toEqual(['jobs', 'detail', '1']);
     expect(jobKeys.myProposals[0]).toBe(jobKeys.all[0]);
-    expect(jobKeys.nda('1')).toEqual(['jobs', 'nda', '1']);
+    expect(jobKeys.nda('1')).toEqual(['jobs', 'nda', '1', 0]);
+    expect(jobKeys.nda('1', 2)).toEqual(['jobs', 'nda', '1', 2]);
+    expect(jobKeys.ndaTemplates).toEqual(['jobs', 'nda-templates']);
     expect(jobKeys.accessLog('1')).toEqual(['jobs', 'access-log', '1']);
   });
 });

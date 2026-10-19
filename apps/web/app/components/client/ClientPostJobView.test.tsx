@@ -15,6 +15,17 @@ const m = vi.hoisted(() => ({
   jobView: undefined as unknown,
   budgetAI: {} as { data?: unknown; isFetching: boolean; isError: boolean },
   nda: {} as { data?: unknown; isFetching: boolean; error: unknown },
+  // GET /jobs/nda-templates (ADR-014), cut down to one editable and one locked article
+  templates: [
+    { code: 'general-v2', name: 'Chung', articles: [
+      { title: 'Thông tin mật', body: 'Mọi tài liệu của job.', locked: false },
+      { title: 'Phạt vi phạm', body: 'Phạt %PENALTY%.', locked: true },
+    ] },
+    { code: 'software-v1', name: 'Phần mềm', articles: [
+      { title: 'Mã nguồn', body: 'Không sao chép mã nguồn.', locked: false },
+      { title: 'Phạt vi phạm', body: 'Phạt %PENALTY%.', locked: true },
+    ] },
+  ],
 }));
 
 // Pure helpers (validateStep, demoPriceTiers, …) stay real; only network-facing hooks are faked.
@@ -36,13 +47,14 @@ vi.mock('../../../lib/jobs', async (importOriginal) => {
     }),
     uploadAttachment: m.upload,
     useJobBudgetSuggestion: () => m.budgetAI,
+    useNdaTemplates: () => ({ data: m.templates }),
     // Only a mounted preview asks for the text.
     useJobNda: (_id: string | undefined, enabled: boolean) => (enabled ? m.nda : { data: undefined, isFetching: false, error: null }),
   };
 });
 
 const job = (over: Partial<Job> = {}): Job => ({
-  id: 'j1', client_id: 'c1', visibility: 'public', summary: '', nda_penalty_vnd: 0, nda_extra_terms: '', nda_template: '', status: 'draft', title: '', category: '', project_type: '', level: '', skills: [],
+  id: 'j1', client_id: 'c1', visibility: 'public', summary: '', nda_penalty_vnd: 0, nda_extra_terms: '', nda_template: '', nda_mode: '', nda_articles: null, nda_file_id: null, nda_version: 0, status: 'draft', title: '', category: '', project_type: '', level: '', skills: [],
   description: '', deliverables: [], target_audience: '', figma_url: '', budget_type: '', budget_min_vnd: 0,
   budget_max_vnd: 0, duration_days: 0, deadline: '', close_reason: '', published_at: null, closed_at: null,
   created_at: '', updated_at: '', ...over,
@@ -540,7 +552,12 @@ describe('ClientPostJobView', () => {
     const extraTerms = () => screen.getByLabelText(/Phạm vi bảo mật bổ sung/) as HTMLTextAreaElement;
     const preview = () => screen.getByRole('button', { name: 'Xem trước NDA' });
     const NDA_JOB = { visibility: 'nda', summary: 'Ứng dụng ví cho thị trường Việt Nam', nda_penalty_vnd: 50_000_000, nda_extra_terms: 'Không chia sẻ mã nguồn' } as const;
-    const NDA_TEXT = { text: 'BẢN DEMO\nMức phạt: 50.000.000 đồng', nda_hash: 'ab'.repeat(32), template: 'nda-v1', accepted: false };
+    // GET /jobs/:id/nda (ADR-014 shape) of a draft: version 0, nda-v1 text, no articles
+    const NDA_TEXT = {
+      version: 0, current: true, mode: 'template', template: 'nda-v1', text: 'BẢN DEMO\nMức phạt: 50.000.000 đồng', articles: [], file: null,
+      penalty_vnd: 50_000_000, nda_hash: 'ab'.repeat(32), confirmed_at: null, accepted: false, signed_versions: [],
+    };
+    const modeRadio = (name: RegExp) => screen.getByRole('radio', { name }) as HTMLInputElement;
 
     it('TestPostJob_Step1_Visibility_ThreeChoicesDefaultPublic', () => {
       renderView();
@@ -563,27 +580,64 @@ describe('ClientPostJobView', () => {
       expect(screen.queryByLabelText(/Tóm tắt công khai/)).toBeNull();
     });
 
-    it('TestPostJob_Step1_NDA_ShowsSummaryPenaltyTermsAndDisclaimer', () => {
+    it('TestPostJob_Step1_NDA_NewJob_TemplateModeSummaryPenaltyArticlesDisclaimer', () => {
       renderView();
       pick('Bảo mật (NDA)');
       expect(screen.queryByText(/Khi ký hợp đồng/)).toBeNull();
       expect(screen.getByText('0/300')).toBeTruthy();
-      expect(screen.getByText('0/2000')).toBeTruthy();
       expect(screen.getByText(NDA_DISCLAIMER[0])).toBeTruthy();
+      expect(modeRadio(/Mẫu theo ngành/).checked).toBe(true);
+      expect((screen.getByLabelText(/Mẫu NDA/) as HTMLSelectElement).value).toBe('general-v2');
+      expect((screen.getByLabelText('Tiêu đề Điều 1') as HTMLInputElement).value).toBe('Thông tin mật');
+      expect(screen.queryByLabelText('Tiêu đề Điều 2')).toBeNull(); // the locked penalty article is not editable
+      expect(screen.getByText('Phạt %PENALTY%.')).toBeTruthy();
+      expect(screen.getByText('Các mẫu là BẢN DEMO, chưa được luật sư xem.')).toBeTruthy();
+      expect(screen.queryByLabelText(/Phạm vi bảo mật bổ sung/)).toBeNull(); // P0 jobs only
       type(summary(), 'Ứng dụng ví');
       expect(screen.getByText('11/300')).toBeTruthy();
       type(penalty(), '50000000');
       expect(penalty().value).toBe('50.000.000');
-      type(extraTerms(), 'Không chia sẻ mã nguồn');
-      expect(screen.getByText('22/2000')).toBeTruthy();
     });
 
-    it('TestPostJob_Step1_NDA_ExtraTermsHint_SaysTheyAreShownPublicly', () => {
+    it('TestPostJob_Step1_NDA_OtherTemplate_LoadsItsArticles', () => {
       renderView();
-      expect(screen.queryByText(/Phạm vi này hiện công khai/)).toBeNull();
       pick('Bảo mật (NDA)');
+      fireEvent.change(screen.getByLabelText(/Mẫu NDA/), { target: { value: 'software-v1' } });
+      expect((screen.getByLabelText('Tiêu đề Điều 1') as HTMLInputElement).value).toBe('Mã nguồn');
+    });
+
+    it('TestPostJob_Step1_NDA_FileMode_HidesPenaltyAndAcceptsOnlyPdf', async () => {
+      m.create.mockResolvedValue(job());
+      renderView();
+      pick('Bảo mật (NDA)');
+      fireEvent.click(modeRadio(/Tải lên PDF/));
+      expect(screen.queryByLabelText('Mức phạt vi phạm (VND)')).toBeNull();
+      const input = screen.getByLabelText('File NDA (PDF)') as HTMLInputElement;
+      expect(input.accept).toContain('.pdf');
+      fireEvent.change(input, { target: { files: [new File(['x'], 'nda.docx')] } });
+      expect((await screen.findByRole('alert')).textContent).toContain('Chỉ nhận file .pdf');
+      expect(m.upload).not.toHaveBeenCalled();
+    });
+
+    it('TestPostJob_Step1_NDA_FileMode_UploadsWithPurposeNdaAndShowsTheScan', async () => {
+      m.create.mockResolvedValue(job());
+      m.upload.mockImplementation(async (_id: string, _f: File, on: (s: object) => void) => {
+        on({ id: 'n1', scan_status: 'pending', progress: 0 });
+        return { id: 'n1', scan_status: 'pending' };
+      });
+      renderView();
+      pick('Bảo mật (NDA)');
+      fireEvent.click(modeRadio(/Tải lên PDF/));
+      fireEvent.change(screen.getByLabelText('File NDA (PDF)'), { target: { files: [new File(['%PDF-1.4'], 'nda.pdf')] } });
+      expect(await screen.findByText('nda.pdf: Đang quét an toàn...')).toBeTruthy();
+      expect(m.upload).toHaveBeenCalledWith('j1', expect.any(File), expect.any(Function), undefined, 'nda');
+    });
+
+    it('TestPostJob_Step1_P0Job_KeepsExtraTermsAndItsHint', () => {
+      render(<ClientPostJobView lang="VN" theme="light" initialJob={job({ ...NDA_JOB })} onContinueToMatching={vi.fn()} />);
       const hint = screen.getByText('Phạm vi này hiện công khai cùng văn bản NDA — đừng ghi chính thông tin mật vào đây.');
       expect(extraTerms().getAttribute('aria-describedby')).toBe(hint.id);
+      expect(extraTerms().value).toBe('Không chia sẻ mã nguồn');
     });
 
     it('TestPostJob_Step1_NDAWithoutSummary_StaysOnStep1AndFlagsTheField', async () => {
@@ -684,10 +738,54 @@ describe('ClientPostJobView', () => {
       await screen.findByText('Yêu cầu chi tiết & Bàn giao');
       fillStep2();
       await from2(5);
+      m.nda = { data: NDA_TEXT, isFetching: false, error: null };
       fireEvent.click(publishButton());
+      const dialog = await screen.findByRole('dialog', { name: 'Xem trước NDA' });
+      fireEvent.click(within(dialog).getByLabelText('Tôi đã đọc và xác nhận đúng nội dung NDA này'));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận NDA & Đăng job' }));
       expect(await screen.findByText('Thông tin cơ bản của Job')).toBeTruthy();
       expect(screen.getByRole('alert').textContent).toContain('Mức phạt vi phạm: Giá trị chưa hợp lệ');
       expect(penalty().value).toBe('50.000.000'); // what the client typed is still there
+    });
+
+    // ADR-014 C2: an nda job is published only from the preview, after the client ticks the confirmation.
+    const ndaToStep5 = async () => {
+      m.create.mockResolvedValue(job());
+      renderView();
+      fillStep1();
+      pick('Bảo mật (NDA)');
+      type(summary(), 'Ứng dụng ví');
+      type(penalty(), '50000000');
+      next();
+      await screen.findByText('Yêu cầu chi tiết & Bàn giao');
+      fillStep2();
+      await from2(5);
+    };
+
+    it('TestPostJob_PublishNDA_NeedsPreviewAndTick_SendsTheConfirmedHash', async () => {
+      m.publish.mockResolvedValue(job({ status: 'open' }));
+      m.nda = { data: NDA_TEXT, isFetching: false, error: null };
+      await ndaToStep5();
+      fireEvent.click(publishButton());
+      const dialog = await screen.findByRole('dialog', { name: 'Xem trước NDA' });
+      expect(m.publish).not.toHaveBeenCalled(); // saving the draft is not publishing
+      const go = within(dialog).getByRole('button', { name: 'Xác nhận NDA & Đăng job' }) as HTMLButtonElement;
+      expect(go.disabled).toBe(true);
+      fireEvent.click(go);
+      expect(m.publish).not.toHaveBeenCalled();
+      fireEvent.click(within(dialog).getByLabelText('Tôi đã đọc và xác nhận đúng nội dung NDA này'));
+      fireEvent.click(go);
+      await waitFor(() => expect(m.publish).toHaveBeenCalledWith({ id: 'j1', ndaConfirmedHash: 'ab'.repeat(32) }));
+    });
+
+    it('TestPostJob_PublishNDA_ClosingThePreview_DoesNotPublish', async () => {
+      m.nda = { data: NDA_TEXT, isFetching: false, error: null };
+      await ndaToStep5();
+      fireEvent.click(publishButton());
+      const dialog = await screen.findByRole('dialog', { name: 'Xem trước NDA' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(m.publish).not.toHaveBeenCalled();
     });
 
     it('TestPostJob_OpenNDAJob_LocksVisibilityPenaltyAndTerms', () => {

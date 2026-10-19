@@ -45,8 +45,14 @@ export interface Job {
   /** Agreed contractual penalty in VND; 0 when not an nda job. */
   nda_penalty_vnd: number;
   nda_extra_terms: string;
-  /** "" or "nda-v1". */
+  /** "nda-v1" (P0) or an industry template code (ADR-014); "" in a draft. */
   nda_template: string;
+  /** "" = the P0 nda-v1 text; "template" = articles; "file" = a PDF. */
+  nda_mode: NdaMode;
+  nda_articles: NdaArticle[] | null;
+  nda_file_id: string | null;
+  /** The current published NDA version, 0 before publish. */
+  nda_version: number;
   /** Absent for anyone but the owner and moderators. */
   flags?: string[];
   flagged_at?: string | null;
@@ -67,6 +73,8 @@ export interface Attachment {
   reject_reason: string;
   scanned_at: string | null;
   created_at: string;
+  /** "nda" = the PDF of a file-mode NDA, never listed with the brief files. */
+  purpose?: 'brief' | 'nda';
 }
 
 export interface JobView {
@@ -77,13 +85,62 @@ export interface JobView {
   access: 'full' | 'summary';
 }
 
-/** The NDA text and its hash, which is what a freelancer signs (POST /jobs/:id/nda/accept). */
-export interface NdaTerms {
-  text: string;
-  nda_hash: string;
-  template: string;
-  accepted: boolean;
+export type NdaMode = '' | 'template' | 'file';
+
+/** One article of a template-mode NDA. A locked article (penalty, Prova log) cannot be edited. */
+export interface NdaArticle {
+  title: string;
+  body: string;
+  locked: boolean;
 }
+
+export interface NdaTemplate {
+  code: string;
+  name: string;
+  articles: NdaArticle[];
+}
+
+/** One version of a job's NDA and its hash, which is what a freelancer signs (POST /jobs/:id/nda/accept). */
+export interface NdaTerms {
+  /** 0 = the owner's unpublished draft. */
+  version: number;
+  current: boolean;
+  mode: 'template' | 'file';
+  template: string;
+  /** The whole text (template mode); "" for a PDF. */
+  text: string;
+  /** Template mode: the articles with the penalty written in; [] for nda-v1 and PDFs. */
+  articles: NdaArticle[];
+  file: { filename: string; size_bytes: number; scan_status: ScanStatus } | null;
+  penalty_vnd: number;
+  nda_hash: string;
+  confirmed_at: string | null;
+  /** The reader signed this version. */
+  accepted: boolean;
+  signed_versions: number[];
+}
+
+/** What a new NDA version would publish (POST /jobs/:id/nda/versions/preview). */
+export interface NdaPreview {
+  base_version: number;
+  terms: NdaTerms;
+}
+
+/** The NDA part of a job, as the version routes take it. */
+export interface NdaInput {
+  nda_mode: 'template' | 'file';
+  nda_template?: string;
+  nda_articles?: NdaArticle[];
+  nda_penalty_vnd?: number;
+  nda_file_id?: string | null;
+}
+
+/** job-service limits for template articles (ADR-014). */
+export const MAX_NDA_ARTICLES = 20;
+export const MAX_ARTICLE_TITLE = 120;
+export const MAX_ARTICLE_BODY = 3000;
+/** PdfViewer draws at most this many pages; a longer file is downloaded instead. */
+export const MAX_PDF_PAGES = 50;
 
 /** One line of the owner's access log of an nda job. */
 export interface AccessEntry {
@@ -91,7 +148,7 @@ export interface AccessEntry {
   job_id: string;
   account_id: string;
   attachment_id: string | null;
-  action: 'view_details' | 'download';
+  action: 'view_details' | 'download' | 'download_nda';
   at: string;
 }
 
@@ -155,6 +212,12 @@ export interface WizardState {
   /** VND, as typed (same format as the budget fields). */
   ndaPenalty: string;
   ndaExtraTerms: string;
+  /** ADR-014. "" only for a job saved before templates existed (the P0 penalty + extra terms). */
+  ndaMode: NdaMode;
+  ndaTemplate: string;
+  ndaArticles: NdaArticle[];
+  /** The uploaded PDF (file mode). */
+  ndaFileId: string | null;
 }
 
 export const CATEGORY: Record<JobCategory, { icon: LucideIcon; vn: string; en: string }> = {
@@ -322,8 +385,19 @@ export function validateStep(step: 1 | 2 | 3, d: WizardState, now: Date, lang: L
     if (d.visibility === 'nda') {
       if (!d.summary.trim()) fail('summary', 'Nhập tóm tắt công khai', 'Enter a public summary');
       else shown('summary', d.summary, MAX_SUMMARY);
-      money('nda_penalty_vnd', d.ndaPenalty);
-      shown('nda_extra_terms', d.ndaExtraTerms, MAX_NDA_TERMS);
+      if (d.ndaMode !== 'file') money('nda_penalty_vnd', d.ndaPenalty);
+      if (d.ndaMode === '') shown('nda_extra_terms', d.ndaExtraTerms, MAX_NDA_TERMS);
+      if (d.ndaMode === 'file' && !d.ndaFileId) fail('nda_file_id', 'Tải lên file NDA (PDF)', 'Upload the NDA file (PDF)');
+      if (d.ndaMode === 'template') {
+        if (!d.ndaTemplate) fail('nda_template', 'Chọn mẫu NDA', 'Choose an NDA template');
+        if (d.ndaArticles.length > MAX_NDA_ARTICLES) fail('nda_articles', `Tối đa ${MAX_NDA_ARTICLES} điều`, `At most ${MAX_NDA_ARTICLES} articles`);
+        d.ndaArticles.forEach((a, i) => {
+          if (a.locked) return; // the server checks they are the template's own text
+          if (!a.title.trim() || !a.body.trim()) fail(`nda_articles[${i}]`, `Điều ${i + 1}: cần tiêu đề và nội dung`, `Article ${i + 1}: needs a title and a body`);
+          shown(`nda_articles[${i}].title`, a.title, MAX_ARTICLE_TITLE);
+          shown(`nda_articles[${i}].body`, a.body, MAX_ARTICLE_BODY);
+        });
+      }
     }
   }
 
@@ -388,8 +462,12 @@ export function toJobInput(d: WizardState): Record<string, unknown> {
     deadline: d.deadline,
     visibility: d.visibility,
     summary: nda ? d.summary.trim() : '',
-    nda_penalty_vnd: nda ? (parseVND(d.ndaPenalty) ?? 0) : 0,
-    nda_extra_terms: nda ? d.ndaExtraTerms.trim() : '',
+    nda_penalty_vnd: nda && d.ndaMode !== 'file' ? (parseVND(d.ndaPenalty) ?? 0) : 0,
+    nda_extra_terms: nda && d.ndaMode === '' ? d.ndaExtraTerms.trim() : '',
+    nda_mode: nda ? d.ndaMode : '',
+    nda_template: nda && d.ndaMode === 'template' ? d.ndaTemplate : '',
+    nda_articles: nda && d.ndaMode === 'template' ? d.ndaArticles : null,
+    nda_file_id: nda && d.ndaMode === 'file' ? d.ndaFileId : null,
   };
 }
 
@@ -444,7 +522,9 @@ export const jobKeys = {
   detail: (id: string) => ['jobs', 'detail', id] as const,
   proposals: (id: string) => ['jobs', 'proposals', id] as const,
   myProposals: ['jobs', 'my-proposals'] as const,
-  nda: (id: string) => ['jobs', 'nda', id] as const,
+  /** version 0 = the current one; every version of a job sits under ['jobs', 'nda', id]. */
+  nda: (id: string, version = 0) => ['jobs', 'nda', id, version] as const,
+  ndaTemplates: ['jobs', 'nda-templates'] as const,
   accessLog: (id: string) => ['jobs', 'access-log', id] as const,
 };
 
@@ -490,14 +570,30 @@ export function useJobProposals(id?: string) {
   });
 }
 
-/** The NDA text and hash. Needs sign-in, so a guest gets a 401 straight away (no retry); `enabled` lets the caller wait for the modal to open. */
-export function useJobNda(id: string | undefined, enabled: boolean) {
+/** One version of the NDA (0 = current) and its hash. Needs sign-in, so a guest gets a 401 straight away (no retry); `enabled` lets the caller wait for the modal to open. */
+export function useJobNda(id: string | undefined, enabled: boolean, version = 0) {
   return useQuery({
-    queryKey: jobKeys.nda(id ?? ''),
+    queryKey: jobKeys.nda(id ?? '', version),
     enabled: !!id && enabled,
     retry: false,
-    queryFn: () => api<NdaTerms>(`/jobs/${id}/nda`),
+    queryFn: () => api<NdaTerms>(`/jobs/${id}/nda${version ? `?version=${version}` : ''}`),
   });
+}
+
+/** The industry NDA templates (fixed per deploy). */
+export function useNdaTemplates(enabled = true) {
+  return useQuery({
+    queryKey: jobKeys.ndaTemplates,
+    enabled,
+    staleTime: Infinity,
+    queryFn: () => api<NdaTemplate[]>('/jobs/nda-templates'),
+  });
+}
+
+/** The PDF of a file-mode NDA (version 0 = current). Every download by anyone but the owner is logged (download_nda). */
+export async function fetchNdaFile(jobId: string, version = 0): Promise<ArrayBuffer> {
+  const res = await fetchRaw(`/jobs/${jobId}/nda/file${version ? `?version=${version}` : ''}`);
+  return res.arrayBuffer();
 }
 
 /** First page of the owner's access log (newest first); no paging in P0. */
@@ -526,7 +622,23 @@ export function useJobMutations() {
       mutationFn: (v: { id: string; input: Record<string, unknown> }) => api<Job>(`/jobs/${v.id}`, { method: 'PUT', body: v.input }),
       onSuccess,
     }),
-    publish: useMutation({ mutationFn: (id: string) => api<Job>(`/jobs/${id}/publish`, { method: 'POST' }), onSuccess }),
+    // An nda job needs the hash of the NDA preview the client confirmed (ADR-014 C2).
+    publish: useMutation({
+      mutationFn: (v: { id: string; ndaConfirmedHash?: string }) =>
+        api<Job>(`/jobs/${v.id}/publish`, v.ndaConfirmedHash ? { body: { nda_confirmed_hash: v.ndaConfirmedHash } } : { method: 'POST' }),
+      onSuccess,
+    }),
+    previewNdaVersion: useMutation({
+      mutationFn: (v: { jobId: string; input: NdaInput }) => api<NdaPreview>(`/jobs/${v.jobId}/nda/versions/preview`, { body: v.input }),
+    }),
+    // The client confirms exactly the previewed content: its hash and the version it was built on.
+    createNdaVersion: useMutation({
+      mutationFn: (v: { jobId: string; input: NdaInput; baseVersion: number; confirmedHash: string }) =>
+        api<{ version: number }>(`/jobs/${v.jobId}/nda/versions`, {
+          body: { ...v.input, base_version: v.baseVersion, nda_confirmed_hash: v.confirmedHash, confirm: true },
+        }),
+      onSuccess,
+    }),
     // The server parses a JSON body even when there is no reason.
     close: useMutation({
       mutationFn: (v: { id: string; reason?: string }) => api<Job>(`/jobs/${v.id}/close`, { body: { reason: v.reason ?? '' } }),
@@ -546,9 +658,12 @@ export function useJobMutations() {
     // Only the job's own detail and NDA state change; lists stay summaries (the server never unlocks them).
     acceptNda: useMutation({
       mutationFn: (v: { jobId: string; ndaHash: string }) =>
-        api<{ job_id: string; account_id: string; accepted_at: string }>(`/jobs/${v.jobId}/nda/accept`, { body: { nda_hash: v.ndaHash } }),
+        api<{ job_id: string; account_id: string; accepted_at: string; version: number }>(`/jobs/${v.jobId}/nda/accept`, { body: { nda_hash: v.ndaHash } }),
       onSuccess: (_data, v) =>
-        Promise.all([qc.invalidateQueries({ queryKey: jobKeys.detail(v.jobId) }), qc.invalidateQueries({ queryKey: jobKeys.nda(v.jobId) })]),
+        Promise.all([
+          qc.invalidateQueries({ queryKey: jobKeys.detail(v.jobId) }),
+          qc.invalidateQueries({ queryKey: ['jobs', 'nda', v.jobId] }),
+        ]),
     }),
     withdrawProposal: useMutation({
       mutationFn: (proposalId: string) => api<Proposal>(`/me/proposals/${proposalId}/withdraw`, { method: 'POST' }),
@@ -566,18 +681,19 @@ const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
  * 1. sha256, 2. declare the file, 3. PUT the bytes straight to storage (no auth, no cookies),
  * 4. complete (the server scans). `complete` is retried on SCAN_UNAVAILABLE after 2s, 4s, 8s;
  * after that the error is thrown and the file stays `pending` (the owner can delete it).
- * `sleep` is injectable for tests.
+ * `sleep` is injectable for tests. `purpose: 'nda'` uploads the PDF of a file-mode NDA (ADR-014).
  */
 export async function uploadAttachment(
   jobId: string,
   file: File,
   onState: (a: Partial<Attachment> & { progress?: number }) => void,
   sleep: (ms: number) => Promise<void> = wait,
+  purpose: 'brief' | 'nda' = 'brief',
 ): Promise<Attachment> {
   const sha256 = await sha256Hex(file);
   if (!sha256) throw new Error('Cannot hash this file in the browser');
   const plan = await api<{ attachment: Attachment; upload_url: string; expires_at: string }>(`/jobs/${jobId}/attachments`, {
-    body: { filename: file.name, size: file.size, sha256 },
+    body: { filename: file.name, size: file.size, sha256, ...(purpose === 'nda' && { purpose }) },
   });
   const id = plan.attachment.id;
   onState({ ...plan.attachment, progress: 0 });

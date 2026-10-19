@@ -37,6 +37,7 @@ import { ApiError, errorMessage } from '../../../lib/api';
 import { formatBytes, formatVND, parseVND } from '../../../lib/format';
 import MoneyInput from './MoneyInput';
 import NdaPreviewDialog from './NdaPreviewDialog';
+import NdaArticleEditor from '../nda/NdaArticleEditor';
 import { clearJobDraft, jobDraftKey, loadJobDraft, saveJobDraft } from '../../../lib/jobDraft';
 import { useSession } from '../../../lib/session';
 import {
@@ -59,6 +60,7 @@ import {
   useJobBudgetSuggestion,
   daysOrUndefined,
   useJobMutations,
+  useNdaTemplates,
   validateStep,
   vnToday,
   type Attachment,
@@ -68,6 +70,8 @@ import {
   type JobLevel,
   type JobStatus,
   type JobVisibility,
+  type NdaArticle,
+  type NdaMode,
   type ProjectType,
   type ScanStatus,
   type WizardState,
@@ -94,11 +98,15 @@ const CATEGORY_OPTIONS: [JobCategory, string, string][] = [
 const FIELD_STEP: Record<string, 1 | 2 | 3> = {
   title: 1, category: 1, project_type: 1, level: 1, skills: 1,
   visibility: 1, summary: 1, nda_penalty_vnd: 1, nda_extra_terms: 1,
+  nda_mode: 1, nda_template: 1, nda_articles: 1, nda_file_id: 1,
   description: 2, deliverables: 2, target_audience: 2, figma_url: 2,
   budget_type: 3, budget_min_vnd: 3, budget_max_vnd: 3, duration_days: 3, deadline: 3,
 };
 
 const VISIBILITIES: JobVisibility[] = ['public', 'anonymous', 'nda'];
+/** nda_articles[3].body → nda_articles: the step and label of a server field. */
+const baseField = (k: string) => k.replace(/\[.*$/, '');
+const DEFAULT_NDA_TEMPLATE = 'general-v2';
 /** Characters as the server counts them: after trimming, one per code point. */
 const charCount = (s: string) => [...s.trim()].length;
 const TEXTAREA =
@@ -157,6 +165,11 @@ function initialWizard(job: Job | undefined, now: Date): WizardState {
     summary: job?.summary ?? '',
     ndaPenalty: amountInput(job?.nda_penalty_vnd),
     ndaExtraTerms: job?.nda_extra_terms ?? '',
+    // ADR-014: a new NDA starts from an industry template; an nda job saved before keeps its P0 fields ("").
+    ndaMode: job?.nda_mode || (job?.visibility === 'nda' ? '' : 'template'),
+    ndaTemplate: job?.nda_mode === 'template' ? job.nda_template : DEFAULT_NDA_TEMPLATE,
+    ndaArticles: job?.nda_articles ?? [],
+    ndaFileId: job?.nda_file_id ?? null,
   };
 }
 
@@ -329,6 +342,19 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
   const [summary, setSummary] = useState(init.summary);
   const [ndaPenalty, setNdaPenalty] = useState(init.ndaPenalty);
   const [ndaExtraTerms, setNdaExtraTerms] = useState(init.ndaExtraTerms);
+  const [ndaMode, setNdaMode] = useState<NdaMode>(init.ndaMode);
+  const [ndaTemplate, setNdaTemplate] = useState(init.ndaTemplate);
+  const [ndaArticles, setNdaArticles] = useState<NdaArticle[]>(init.ndaArticles);
+  const [ndaFileId, setNdaFileId] = useState<string | null>(init.ndaFileId);
+  // The PDF of a file-mode NDA while it uploads and is scanned; publishing waits for `clean`.
+  const [ndaFile, setNdaFile] = useState<{ name: string; status: ScanStatus; reason?: string; error?: string } | null>(null);
+  const templatesQuery = useNdaTemplates(visibility === 'nda');
+  const ndaTemplates = templatesQuery.data ?? [];
+  const currentTemplate = ndaTemplates.find((x) => x.code === ndaTemplate);
+  // A template chosen with no articles yet gets the template's own (once they load).
+  if (ndaMode === 'template' && currentTemplate && ndaArticles.length === 0) setNdaArticles(currentTemplate.articles.map((a) => ({ ...a })));
+  // The publish confirmation: the NDA preview with a tick box, publishing with the hash on screen (ADR-014 C2).
+  const [ndaConfirm, setNdaConfirm] = useState<{ trigger: HTMLElement; jobId: string } | null>(null);
   // NDA errors show under their field once the client tried to move on, publish or preview.
   const [ndaTouched, setNdaTouched] = useState(false);
   // The open "Xem trước NDA" dialog (and the button to give focus back to); previewing = saving the draft first.
@@ -408,7 +434,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
   const wizard: WizardState = {
     title: jobTitle, category, projectType, level, skills, description, deliverables, targetAudience, figmaUrl,
     budgetType: pricingType, budgetMin, budgetMax, fixedBudget, effortDays, durationDays, deadline: deadlineDate,
-    visibility, summary, ndaPenalty, ndaExtraTerms,
+    visibility, summary, ndaPenalty, ndaExtraTerms, ndaMode, ndaTemplate, ndaArticles, ndaFileId,
   };
   // Keep a local copy once the client changed anything (debounced; nothing is written for an untouched form).
   const draftJson = JSON.stringify([wizard, activeStep, jobId]);
@@ -516,6 +542,20 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
       ndaExtraPlaceholder: "Tuỳ chọn: thông tin nào cũng được coi là mật, thời hạn bảo mật…",
       ndaExtraHint: "Phạm vi này hiện công khai cùng văn bản NDA — đừng ghi chính thông tin mật vào đây.",
       ndaPreviewBtn: "Xem trước NDA",
+      ndaModeLabel: "Kiểu NDA",
+      ndaModeTemplate: "Mẫu theo ngành",
+      ndaModeTemplateDesc: "Chọn mẫu, sửa từng điều. Điều về mức phạt được khoá.",
+      ndaModeFile: "Tải lên PDF của bạn",
+      ndaModeFileDesc: "NDA riêng của bạn. File được quét an toàn trước khi đăng.",
+      ndaTemplateLabel: "Mẫu NDA",
+      ndaArticlesLabel: "Điều khoản NDA",
+      ndaFileLabel: "File NDA (PDF)",
+      ndaFilePick: "Chọn file PDF",
+      ndaFileOnlyPdf: "Chỉ nhận file .pdf",
+      ndaScan: { pending: "Đang quét an toàn...", clean: "Đã quét: an toàn", rejected: "Bị từ chối" } as Record<ScanStatus, string>,
+      ndaFileScanningToast: "File NDA vẫn đang được quét, hãy đợi rồi đăng lại.",
+      ndaVersionNote: "NDA đã đăng không sửa được ở đây: tạo phiên bản mới trong Quản lý job.",
+      ndaDemoNote: "Các mẫu là BẢN DEMO, chưa được luật sư xem.",
 
       step2Title: "Yêu cầu chi tiết & Bàn giao",
       step2Desc: "Mô tả cụ thể mục tiêu, phạm vi và các tiêu chuẩn đầu ra của dự án.",
@@ -673,6 +713,20 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
       ndaExtraPlaceholder: "Optional: what else counts as confidential, how long the duty lasts…",
       ndaExtraHint: "These terms are shown publicly with the NDA text — do not put the secret itself here.",
       ndaPreviewBtn: "Preview NDA",
+      ndaModeLabel: "NDA type",
+      ndaModeTemplate: "Industry template",
+      ndaModeTemplateDesc: "Pick a template and edit each article. The penalty article is locked.",
+      ndaModeFile: "Upload your own PDF",
+      ndaModeFileDesc: "Your own NDA. The file is safety-scanned before publishing.",
+      ndaTemplateLabel: "NDA template",
+      ndaArticlesLabel: "NDA articles",
+      ndaFileLabel: "NDA file (PDF)",
+      ndaFilePick: "Choose a PDF",
+      ndaFileOnlyPdf: "Only .pdf files",
+      ndaScan: { pending: "Scanning...", clean: "Scanned: safe", rejected: "Rejected" } as Record<ScanStatus, string>,
+      ndaFileScanningToast: "The NDA file is still being scanned; wait, then publish again.",
+      ndaVersionNote: "A published NDA is not edited here: create a new version in Manage jobs.",
+      ndaDemoNote: "The templates are DEMOS, not reviewed by a lawyer.",
 
       step2Title: "Detailed Requirements & Deliverables",
       step2Desc: "Describe project scope, specifications, and exact expected deliverables.",
@@ -836,6 +890,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
   const fieldLabel: Record<string, string> = {
     title: t.jobTitleLabel, category: t.categoryLabel, skills: t.skillsLabel, level: t.levelLabel, project_type: t.projectTypeLabel,
     visibility: t.visibilityLabel, summary: t.summaryLabel, nda_penalty_vnd: t.ndaPenaltyLabel, nda_extra_terms: t.ndaExtraLabel,
+    nda_mode: t.ndaModeLabel, nda_template: t.ndaTemplateLabel, nda_articles: t.ndaArticlesLabel, nda_file_id: t.ndaFileLabel,
     description: t.descLabel, deliverables: t.deliverablesLabel,
     targetAudience: t.targetAudienceLabel, target_audience: t.targetAudienceLabel, figmaUrl: t.figmaLabel, figma_url: t.figmaLabel,
     budget_type: t.pricingTypeLabel, budgetMin: t.budgetMinLabel, budgetMax: t.budgetMaxLabel, fixedBudget: t.fixedBudgetLabel,
@@ -847,7 +902,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
   /** First client-side error of a step as "Label: message", or null. */
   const stepError = (step: 1 | 2 | 3): string | null => {
     const [key, msg] = Object.entries(validateStep(step, wizard, new Date(), lang))[0] ?? [];
-    return key ? `${fieldLabel[key] ?? key}: ${msg}` : null;
+    return key ? `${fieldLabel[key] ?? fieldLabel[baseField(key)] ?? key}: ${msg}` : null;
   };
 
   const showApiError = (err: unknown) => {
@@ -867,13 +922,16 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
     if (err instanceof ApiError && err.code === 'VALIDATION_ERROR') {
       const fields = (err.details as { fields?: Record<string, string> } | undefined)?.fields ?? {};
       // Go encodes map keys alphabetically; pick the field on the earliest step instead.
-      const key = Object.keys(fields).filter((k) => FIELD_STEP[k]).sort((a, b) => FIELD_STEP[a] - FIELD_STEP[b])[0];
+      const stepOf = (k: string) => FIELD_STEP[baseField(k)];
+      const key = Object.keys(fields).filter(stepOf).sort((a, b) => stepOf(a) - stepOf(b))[0];
       if (key) {
-        setActiveStep(FIELD_STEP[key]);
-        triggerToast(stepError(FIELD_STEP[key]) ?? `${fieldLabel[key]}: ${t.invalidField}`, 'error');
+        setNdaTouched(true);
+        setActiveStep(stepOf(key));
+        triggerToast(stepError(stepOf(key)) ?? `${fieldLabel[baseField(key)] ?? key}: ${t.invalidField}`, 'error');
         return;
       }
     }
+    if (err instanceof ApiError && (err.code === 'NDA_FILE_SCANNING' || err.code === 'NDA_FILE_REJECTED')) setActiveStep(1);
     if (err instanceof ApiError && err.code === 'INVALID_STATE') {
       triggerToast(t.invalidState, 'error');
       return;
@@ -928,6 +986,37 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
       showApiError(err);
     } finally {
       setPreviewing(false);
+    }
+  };
+
+  // The PDF of a file-mode NDA: uploaded with purpose "nda" (never listed with the brief files).
+  const handleNdaFile = async (file: File | undefined) => {
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.pdf') || file.size <= 0 || file.size > MAX_FILE_BYTES) {
+      triggerToast(t.ndaFileOnlyPdf, 'error');
+      return;
+    }
+    let id: string;
+    try {
+      id = jobId ?? (await createDraft()).id;
+    } catch (err) {
+      showApiError(err);
+      return;
+    }
+    setNdaFile({ name: file.name, status: 'pending' });
+    try {
+      await uploadAttachment(
+        id,
+        file,
+        (st) => {
+          if (st.id) setNdaFileId(st.id);
+          setNdaFile((prev) => ({ name: file.name, status: st.scan_status ?? prev?.status ?? 'pending', reason: st.reject_reason || prev?.reason }));
+        },
+        undefined,
+        'nda',
+      );
+    } catch (err) {
+      setNdaFile((prev) => ({ name: file.name, status: prev?.status ?? 'pending', error: errorMessage(err, lang) }));
     }
   };
 
@@ -1131,17 +1220,40 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
         return;
       }
     }
+    if (visibility === 'nda' && ndaMode === 'file' && ndaFile?.status === 'pending') {
+      triggerToast(t.ndaFileScanningToast, 'error');
+      return;
+    }
     setIsSubmitting(true);
     try {
       const saved = await saveJob();
+      if (visibility === 'nda' && saved.status === 'draft') {
+        // The client reads the NDA as the server will hash it and confirms it; publishing happens from the dialog.
+        setNdaConfirm({ trigger: (document.activeElement as HTMLElement) ?? document.body, jobId: saved.id });
+        return;
+      }
       // Publish is idempotent server-side: re-publishing an open job returns it unchanged.
-      const published = remember(await publish.mutateAsync(saved.id));
+      const published = remember(await publish.mutateAsync({ id: saved.id }));
       clearJobDraft(draftKey);
       onContinueToMatching(published);
     } catch (err) {
       showApiError(err);
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const publishConfirmedNda = async (ndaHash: string) => {
+    const id = ndaConfirm?.jobId;
+    if (!id) return;
+    try {
+      const published = remember(await publish.mutateAsync({ id, ndaConfirmedHash: ndaHash }));
+      setNdaConfirm(null);
+      clearJobDraft(draftKey);
+      onContinueToMatching(published);
+    } catch (err) {
+      setNdaConfirm(null);
+      showApiError(err);
     }
   };
 
@@ -1186,6 +1298,15 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
 
       {ndaPreview && jobId && (
         <NdaPreviewDialog lang={lang} jobId={jobId} returnFocusTo={ndaPreview.trigger} onClose={() => setNdaPreview(null)} />
+      )}
+      {ndaConfirm && (
+        <NdaPreviewDialog
+          lang={lang}
+          jobId={ndaConfirm.jobId}
+          returnFocusTo={ndaConfirm.trigger}
+          onClose={() => setNdaConfirm(null)}
+          onConfirm={publishConfirmedNda}
+        />
       )}
 
       {/* COMPACT HEADER SECTION */}
@@ -1693,7 +1814,75 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
                       )}
                     </div>
 
+                    {/* ADR-014: industry template (edited article by article) or the client's own PDF */}
+                    {ndaLocked ? (
+                      <p className="text-xs font-bold text-slate-500 dark:text-slate-400">{t.ndaVersionNote}</p>
+                    ) : (
+                      <fieldset className="space-y-1.5 min-w-0">
+                        <legend className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-1.5">{t.ndaModeLabel}</legend>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          {(['template', 'file'] as const).map((m) => (
+                            <label key={m} className={`p-3 rounded-xl border flex items-start gap-3 cursor-pointer ${ndaMode === m ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-900/20' : 'border-slate-200 dark:border-slate-800'}`}>
+                              <input type="radio" name="nda-mode" value={m} checked={ndaMode === m} onChange={() => setNdaMode(m)} className="mt-0.5 w-4 h-4 shrink-0" />
+                              <span className="min-w-0">
+                                <span className="block text-xs md:text-sm font-extrabold text-slate-900 dark:text-white">{m === 'template' ? t.ndaModeTemplate : t.ndaModeFile}</span>
+                                <span className="block text-xs text-slate-400">{m === 'template' ? t.ndaModeTemplateDesc : t.ndaModeFileDesc}</span>
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                    )}
+
+                    {ndaMode === 'template' && (
+                      <div className="space-y-3">
+                        <label className="block text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                          {t.ndaTemplateLabel}
+                          <select
+                            value={ndaTemplate}
+                            disabled={ndaLocked}
+                            onChange={(e) => {
+                              setNdaTemplate(e.target.value);
+                              setNdaArticles([]); // refilled from the new template
+                            }}
+                            className="mt-1.5 block w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/40 text-xs font-medium normal-case tracking-normal"
+                          >
+                            {ndaTemplates.map((x) => (
+                              <option key={x.code} value={x.code}>{x.name}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <p className="text-xs font-bold text-amber-700 dark:text-amber-400">{t.ndaDemoNote}</p>
+                        <NdaArticleEditor lang={lang} articles={ndaArticles} template={currentTemplate} onChange={setNdaArticles} disabled={ndaLocked} errors={ndaErrors} />
+                      </div>
+                    )}
+
+                    {ndaMode === 'file' && (
+                      <div className="space-y-1.5">
+                        <span className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                          {t.ndaFileLabel} <span className="text-rose-500">*</span>
+                        </span>
+                        <label className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-extrabold ${ndaLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}>
+                          <FileText className="w-4 h-4" aria-hidden />
+                          {t.ndaFilePick}
+                          <input type="file" accept=".pdf,application/pdf" disabled={ndaLocked} className="sr-only" aria-label={t.ndaFileLabel} onChange={(e) => handleNdaFile(e.target.files?.[0])} />
+                        </label>
+                        {ndaFile && (
+                          <p role="status" className={`text-xs font-bold ${ndaFile.status === 'rejected' || ndaFile.error ? 'text-rose-500' : ndaFile.status === 'clean' ? 'text-emerald-600' : 'text-slate-500'}`}>
+                            {ndaFile.name}: {t.ndaScan[ndaFile.status]}
+                            {ndaFile.reason ? ` (${rejectReasonText(ndaFile.reason, lang)})` : ''}
+                            {ndaFile.error ? ` (${ndaFile.error})` : ''}
+                          </p>
+                        )}
+                        {!ndaFile && ndaFileId && (
+                          <p className="text-xs font-bold text-slate-500">{isVN ? 'Đã có file NDA (bấm Xem trước NDA để đọc lại).' : 'An NDA file is attached (Preview NDA to read it).'}</p>
+                        )}
+                        {ndaErrors.nda_file_id && <p className="text-xs font-bold text-rose-500">{ndaErrors.nda_file_id}</p>}
+                      </div>
+                    )}
+
                     {/* Penalty (VND): printed in the NDA, frozen after publish */}
+                    {ndaMode !== 'file' && (
                     <div className="space-y-1.5">
                       <span className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
                         {t.ndaPenaltyLabel} (VND) <span className="text-rose-500">*</span>
@@ -1713,8 +1902,10 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
                         <p id="nda-penalty-hint" className="text-xs text-slate-400">{t.ndaPenaltyHint}</p>
                       )}
                     </div>
+                    )}
 
-                    {/* Extra confidentiality terms: optional, frozen after publish */}
+                    {/* Extra confidentiality terms (P0 nda-v1 only): optional, frozen after publish */}
+                    {ndaMode === '' && (
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
                         <label htmlFor="nda-extra-terms" className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
@@ -1741,6 +1932,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
                         <p id="nda-extra-terms-hint" className="text-xs text-slate-400">{t.ndaExtraHint}</p>
                       )}
                     </div>
+                    )}
 
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-blue-100/60 dark:border-blue-900/30">
                       <p className="flex items-start gap-2 text-xs font-bold text-amber-700 dark:text-amber-400">

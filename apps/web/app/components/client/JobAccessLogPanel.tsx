@@ -29,6 +29,7 @@ export default function JobAccessLogPanel({ lang, view, returnFocusTo, onClose }
   useDialogFocus(panelRef, onClose, returnFocusTo);
 
   const actionLabel = (a: { action: string; attachment_id: string | null }) => {
+    if (a.action === 'download_nda') return isVN ? 'Tải file NDA' : 'Downloaded the NDA file';
     if (a.action !== 'download') return isVN ? 'Xem chi tiết' : 'Viewed details';
     const file = view.attachments.find((f) => f.id === a.attachment_id);
     if (!file) return isVN ? 'Tải tệp (đã xoá)' : 'Downloaded a file (removed)';

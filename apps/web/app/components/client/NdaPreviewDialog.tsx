@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useId, useRef } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { AlertTriangle, X } from 'lucide-react';
 
 import { errorMessage } from '../../../lib/api';
 import { NDA_DISCLAIMER, useJobNda } from '../../../lib/jobs';
 import { useDialogFocus } from '../../../lib/useDialogFocus';
+import NdaTermsView from '../nda/NdaTermsView';
 
 interface NdaPreviewDialogProps {
   lang: 'VN' | 'EN';
@@ -14,16 +15,29 @@ interface NdaPreviewDialogProps {
   /** The button that opened the dialog; focus goes back to it on close. */
   returnFocusTo: HTMLElement;
   onClose: () => void;
+  /** Publish mode (ADR-014 C2): the client ticks a confirmation and publishes with the hash on screen. */
+  onConfirm?: (ndaHash: string) => Promise<void>;
 }
 
 // The NDA a freelancer would be asked to sign, as the server renders it from the job's saved fields.
-export default function NdaPreviewDialog({ lang, jobId, returnFocusTo, onClose }: NdaPreviewDialogProps) {
+export default function NdaPreviewDialog({ lang, jobId, returnFocusTo, onClose, onConfirm }: NdaPreviewDialogProps) {
   const isVN = lang === 'VN';
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   // Text held back while a refetch is running: after an edit the cached copy is the old NDA.
   const { data, isFetching, error, refetch } = useJobNda(jobId, true);
   useDialogFocus(dialogRef, onClose, returnFocusTo);
+  const [agreed, setAgreed] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const confirm = async () => {
+    if (!onConfirm || !data || !agreed || confirming) return;
+    setConfirming(true);
+    try {
+      await onConfirm(data.nda_hash);
+    } finally {
+      setConfirming(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -36,7 +50,7 @@ export default function NdaPreviewDialog({ lang, jobId, returnFocusTo, onClose }
         initial={{ y: 12, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.2, ease: 'easeOut' }}
-        className="w-full max-w-xl max-h-[85vh] outline-none bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800 rounded-2xl shadow-xl flex flex-col"
+        className="w-full max-w-3xl max-h-[90vh] outline-none bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800 rounded-2xl shadow-xl flex flex-col"
       >
         <div className="flex items-start justify-between gap-3 p-5 border-b border-slate-100 dark:border-slate-800/60">
           <div className="min-w-0">
@@ -73,13 +87,27 @@ export default function NdaPreviewDialog({ lang, jobId, returnFocusTo, onClose }
               </div>
             </div>
           ) : (
-            // Plain text node: line breaks kept, never parsed as markup.
-            <pre tabIndex={0} className="whitespace-pre-wrap break-words font-sans text-xs font-semibold text-slate-700 dark:text-slate-200 leading-relaxed bg-slate-50 dark:bg-slate-900/30 border border-slate-100 dark:border-slate-800/60 rounded-xl p-4">
-              {data?.text}
-            </pre>
+            data && <NdaTermsView lang={lang} terms={data} jobId={jobId} />
           )}
           <p className="text-xs font-bold text-amber-700 dark:text-amber-400">{NDA_DISCLAIMER[isVN ? 0 : 1]}</p>
         </div>
+
+        {onConfirm && data && !isFetching && !error && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-5 border-t border-slate-100 dark:border-slate-800/60">
+            <label className="flex items-start gap-2.5 text-xs font-extrabold text-slate-800 dark:text-slate-200 cursor-pointer">
+              <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 w-4 h-4 shrink-0 accent-blue-600" />
+              <span>{isVN ? 'Tôi đã đọc và xác nhận đúng nội dung NDA này' : 'I have read and confirm this exact NDA'}</span>
+            </label>
+            <button
+              type="button"
+              onClick={confirm}
+              disabled={!agreed || confirming}
+              className="px-6 py-3 shrink-0 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-extrabold rounded-2xl cursor-pointer transition-all"
+            >
+              {isVN ? 'Xác nhận NDA & Đăng job' : 'Confirm NDA & publish'}
+            </button>
+          </div>
+        )}
       </motion.div>
     </div>
   );

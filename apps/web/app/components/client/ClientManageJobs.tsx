@@ -16,6 +16,7 @@ import { formatDate } from '../../../lib/format';
 import { CATEGORY, formatBudget, formatDeadline, useMyJobs, type JobView } from '../../../lib/jobs';
 import JobAccessLogPanel from './JobAccessLogPanel';
 import JobApplicantsPanel from './JobApplicantsPanel';
+import NdaVersionDialog from '../nda/NdaVersionDialog';
 
 type TabId = 'all' | 'draft' | 'recruiting' | 'in_progress' | 'completed' | 'closed';
 // Card badge: server status `open` is shown as "recruiting"; in_progress/completed exist only as empty tabs for now.
@@ -44,6 +45,7 @@ export default function ClientManageJobs({
   // The trigger element is kept so focus can return to it on close (Safari does not focus buttons on click).
   const [applicantsOf, setApplicantsOf] = useState<{ view: JobView; trigger: HTMLElement } | null>(null);
   const [accessLogOf, setAccessLogOf] = useState<{ view: JobView; trigger: HTMLElement } | null>(null);
+  const [ndaVersionOf, setNdaVersionOf] = useState<{ view: JobView; trigger: HTMLElement } | null>(null);
 
   const { data, isLoading, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useMyJobs();
   const jobsData = data?.pages.flatMap((p) => p.items) ?? [];
@@ -253,6 +255,15 @@ export default function ClientManageJobs({
                       {isVN ? 'Ai đã xem / tải' : 'Who viewed / downloaded'}
                     </button>
                   )}
+                  {job.visibility === 'nda' && job.status === 'open' && (
+                    <button
+                      type="button"
+                      onClick={(e) => setNdaVersionOf({ view: v, trigger: e.currentTarget })}
+                      className="block text-[10px] text-[#0052FF] dark:text-blue-400 font-extrabold mt-0.5 hover:underline md:ml-auto"
+                    >
+                      {isVN ? `Tạo phiên bản NDA mới (đang v${job.nda_version})` : `New NDA version (now v${job.nda_version})`}
+                    </button>
+                  )}
                 </div>
 
                 {/* Badges and actions */}
@@ -325,6 +336,9 @@ export default function ClientManageJobs({
       )}
       {accessLogOf && (
         <JobAccessLogPanel lang={lang} view={accessLogOf.view} returnFocusTo={accessLogOf.trigger} onClose={() => setAccessLogOf(null)} />
+      )}
+      {ndaVersionOf && (
+        <NdaVersionDialog lang={lang} job={ndaVersionOf.view.job} returnFocusTo={ndaVersionOf.trigger} onClose={() => setNdaVersionOf(null)} />
       )}
 
     </div>

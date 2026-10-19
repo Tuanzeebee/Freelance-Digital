@@ -7,7 +7,7 @@ const base: WizardState = {
   title: '', category: '', projectType: 'one_time', level: 'intermediate', skills: [], description: '',
   deliverables: [], targetAudience: '', figmaUrl: '', budgetType: 'range', budgetMin: '', budgetMax: '',
   fixedBudget: '', effortDays: '', durationDays: '14', deadline: '2026-10-29',
-  visibility: 'public', summary: '', ndaPenalty: '', ndaExtraTerms: '',
+  visibility: 'public', summary: '', ndaPenalty: '', ndaExtraTerms: '', ndaMode: '', ndaTemplate: '', ndaArticles: [], ndaFileId: null,
 };
 
 describe('jobDraft (wizard input kept in this browser until the job is published)', () => {
