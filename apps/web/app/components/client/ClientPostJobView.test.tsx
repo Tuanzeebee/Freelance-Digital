@@ -633,6 +633,67 @@ describe('ClientPostJobView', () => {
       expect(m.upload).toHaveBeenCalledWith('j1', expect.any(File), expect.any(Function), undefined, 'nda');
     });
 
+    // An NDA PDF picked by mistake can be removed or replaced; the job stops pointing to it before it is deleted.
+    const uploadsAs = (...ids: string[]) =>
+      ids.forEach((id) =>
+        m.upload.mockImplementationOnce(async (_j: string, _f: File, on: (s: object) => void) => {
+          on({ id, scan_status: 'clean', progress: 1 });
+          return { id, scan_status: 'clean' };
+        }),
+      );
+    const pickPdf = (name: string) => fireEvent.change(screen.getByLabelText('File NDA (PDF)'), { target: { files: [new File(['%PDF-1.4'], name)] } });
+    const toFileMode = () => {
+      renderView();
+      pick('Bảo mật (NDA)');
+      fireEvent.click(modeRadio(/Tải lên PDF/));
+    };
+
+    it('TestPostJob_Step1_NDA_FileMode_Remove_ClearsTheJobThenDeletesTheFile', async () => {
+      m.create.mockResolvedValue(job());
+      m.update.mockResolvedValue(job());
+      m.removeAttachment.mockResolvedValue(undefined);
+      uploadsAs('n1');
+      toFileMode();
+      expect(screen.queryByRole('button', { name: 'Xoá file' })).toBeNull();
+      pickPdf('nham.pdf');
+      expect(await screen.findByText('nham.pdf: Đã quét: an toàn')).toBeTruthy();
+      expect(screen.getByText('Chọn file khác')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Xoá file' }));
+      await waitFor(() => expect(m.removeAttachment).toHaveBeenCalledWith({ jobId: 'j1', attachmentId: 'n1' }));
+      expect(m.update).toHaveBeenCalledWith({ id: 'j1', input: expect.objectContaining({ nda_mode: 'file', nda_file_id: null }) });
+      expect(m.update.mock.invocationCallOrder[0]).toBeLessThan(m.removeAttachment.mock.invocationCallOrder[0]);
+      await waitFor(() => expect(screen.queryByText(/nham\.pdf/)).toBeNull());
+      expect(screen.getByText('Chọn file PDF')).toBeTruthy();
+    });
+
+    it('TestPostJob_Step1_NDA_FileMode_ChooseAnother_KeepsTheNewDeletesTheOld', async () => {
+      m.create.mockResolvedValue(job());
+      m.update.mockResolvedValue(job());
+      m.removeAttachment.mockResolvedValue(undefined);
+      uploadsAs('n1', 'n2');
+      toFileMode();
+      pickPdf('nham.pdf');
+      await screen.findByText('nham.pdf: Đã quét: an toàn');
+      pickPdf('dung.pdf');
+      expect(await screen.findByText('dung.pdf: Đã quét: an toàn')).toBeTruthy();
+      await waitFor(() => expect(m.removeAttachment).toHaveBeenCalledWith({ jobId: 'j1', attachmentId: 'n1' }));
+      expect(m.update).toHaveBeenCalledWith({ id: 'j1', input: expect.objectContaining({ nda_file_id: 'n2' }) });
+      expect(m.removeAttachment).toHaveBeenCalledTimes(1);
+    });
+
+    it('TestPostJob_Step1_NDA_FileMode_RemoveFails_KeepsTheFileAndSaysWhy', async () => {
+      m.create.mockResolvedValue(job());
+      m.update.mockResolvedValue(job());
+      m.removeAttachment.mockRejectedValue(new ApiError(409, 'INVALID_STATE', 'in use'));
+      uploadsAs('n1');
+      toFileMode();
+      pickPdf('nham.pdf');
+      await screen.findByText('nham.pdf: Đã quét: an toàn');
+      fireEvent.click(screen.getByRole('button', { name: 'Xoá file' }));
+      expect(await screen.findByRole('alert')).toBeTruthy();
+      expect(screen.getByText('nham.pdf: Đã quét: an toàn')).toBeTruthy();
+    });
+
     it('TestPostJob_Step1_P0Job_KeepsExtraTermsAndItsHint', () => {
       render(<ClientPostJobView lang="VN" theme="light" initialJob={job({ ...NDA_JOB })} onContinueToMatching={vi.fn()} />);
       const hint = screen.getByText('Phạm vi này hiện công khai cùng văn bản NDA — đừng ghi chính thông tin mật vào đây.');

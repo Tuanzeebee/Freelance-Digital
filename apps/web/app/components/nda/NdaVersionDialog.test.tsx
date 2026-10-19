@@ -6,7 +6,7 @@ import { ApiError } from '../../../lib/api';
 import type { Job } from '../../../lib/jobs';
 import NdaVersionDialog from './NdaVersionDialog';
 
-const m = vi.hoisted(() => ({ preview: vi.fn(), create: vi.fn() }));
+const m = vi.hoisted(() => ({ preview: vi.fn(), create: vi.fn(), remove: vi.fn(), upload: vi.fn() }));
 
 vi.mock('../../../lib/jobs', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../lib/jobs')>();
@@ -16,7 +16,8 @@ vi.mock('../../../lib/jobs', async (importOriginal) => {
     useNdaTemplates: () => ({
       data: [{ code: 'general-v2', name: 'Chung', articles: [{ title: 'Thông tin mật', body: 'Mọi tài liệu.', locked: false }, { title: 'Phạt', body: 'Phạt %PENALTY%.', locked: true }] }],
     }),
-    useJobMutations: () => ({ previewNdaVersion: mut(m.preview), createNdaVersion: mut(m.create) }),
+    useJobMutations: () => ({ previewNdaVersion: mut(m.preview), createNdaVersion: mut(m.create), removeAttachment: mut(m.remove) }),
+    uploadAttachment: m.upload,
   };
 });
 
@@ -84,6 +85,27 @@ describe('NdaVersionDialog', () => {
     open();
     fireEvent.click(screen.getByRole('button', { name: 'Xem trước' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Nội dung này trùng phiên bản 1.');
+  });
+
+  it('file mode: a wrong PDF can be replaced (the old one is deleted) or removed', async () => {
+    m.remove.mockReset().mockResolvedValue(undefined);
+    for (const id of ['n1', 'n2'])
+      m.upload.mockImplementationOnce(async (_j: string, _f: File, on: (s: object) => void) => {
+        on({ id, scan_status: 'clean' });
+        return { id, scan_status: 'clean' };
+      });
+    open();
+    fireEvent.click(screen.getByRole('radio', { name: 'File PDF' }));
+    const pickPdf = (name: string) => fireEvent.change(screen.getByLabelText('File PDF', { selector: 'input[type=file]' }), { target: { files: [new File(['%PDF'], name)] } });
+    pickPdf('nham.pdf');
+    expect(await screen.findByText('nham.pdf: Đã quét: an toàn')).toBeTruthy();
+    pickPdf('dung.pdf');
+    expect(await screen.findByText('dung.pdf: Đã quét: an toàn')).toBeTruthy();
+    await waitFor(() => expect(m.remove).toHaveBeenCalledWith({ jobId: 'j1', attachmentId: 'n1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xoá file' }));
+    await waitFor(() => expect(m.remove).toHaveBeenCalledWith({ jobId: 'j1', attachmentId: 'n2' }));
+    await waitFor(() => expect(screen.queryByText(/dung\.pdf/)).toBeNull());
+    expect((screen.getByRole('button', { name: 'Xem trước' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('file mode: preview stays disabled until the PDF is scanned clean', () => {

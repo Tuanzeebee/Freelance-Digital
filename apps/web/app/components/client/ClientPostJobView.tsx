@@ -347,7 +347,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
   const [ndaArticles, setNdaArticles] = useState<NdaArticle[]>(init.ndaArticles);
   const [ndaFileId, setNdaFileId] = useState<string | null>(init.ndaFileId);
   // The PDF of a file-mode NDA while it uploads and is scanned; publishing waits for `clean`.
-  const [ndaFile, setNdaFile] = useState<{ name: string; status: ScanStatus; reason?: string; error?: string } | null>(null);
+  const [ndaFile, setNdaFile] = useState<{ name: string; status: ScanStatus; reason?: string; error?: string; uploading?: boolean } | null>(null);
   const templatesQuery = useNdaTemplates(visibility === 'nda');
   const ndaTemplates = templatesQuery.data ?? [];
   const currentTemplate = ndaTemplates.find((x) => x.code === ndaTemplate);
@@ -551,6 +551,8 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
       ndaArticlesLabel: "Điều khoản NDA",
       ndaFileLabel: "File NDA (PDF)",
       ndaFilePick: "Chọn file PDF",
+      ndaFileReplace: "Chọn file khác",
+      ndaFileRemove: "Xoá file",
       ndaFileOnlyPdf: "Chỉ nhận file .pdf",
       ndaScan: { pending: "Đang quét an toàn...", clean: "Đã quét: an toàn", rejected: "Bị từ chối" } as Record<ScanStatus, string>,
       ndaFileScanningToast: "File NDA vẫn đang được quét, hãy đợi rồi đăng lại.",
@@ -722,6 +724,8 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
       ndaArticlesLabel: "NDA articles",
       ndaFileLabel: "NDA file (PDF)",
       ndaFilePick: "Choose a PDF",
+      ndaFileReplace: "Choose another file",
+      ndaFileRemove: "Remove file",
       ndaFileOnlyPdf: "Only .pdf files",
       ndaScan: { pending: "Scanning...", clean: "Scanned: safe", rejected: "Rejected" } as Record<ScanStatus, string>,
       ndaFileScanningToast: "The NDA file is still being scanned; wait, then publish again.",
@@ -990,6 +994,8 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
   };
 
   // The PDF of a file-mode NDA: uploaded with purpose "nda" (never listed with the brief files).
+  // Picking another file replaces the old one, which is then deleted (best effort: a leftover
+  // NDA file is never listed or served, it only takes space).
   const handleNdaFile = async (file: File | undefined) => {
     if (!file) return;
     if (!file.name.toLowerCase().endsWith('.pdf') || file.size <= 0 || file.size > MAX_FILE_BYTES) {
@@ -1003,21 +1009,46 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
       showApiError(err);
       return;
     }
-    setNdaFile({ name: file.name, status: 'pending' });
+    const previous = ndaFileId;
+    setNdaFile({ name: file.name, status: 'pending', uploading: true });
     try {
-      await uploadAttachment(
+      const done = await uploadAttachment(
         id,
         file,
         (st) => {
           if (st.id) setNdaFileId(st.id);
-          setNdaFile((prev) => ({ name: file.name, status: st.scan_status ?? prev?.status ?? 'pending', reason: st.reject_reason || prev?.reason }));
+          setNdaFile((prev) => ({ name: file.name, status: st.scan_status ?? prev?.status ?? 'pending', reason: st.reject_reason || prev?.reason, uploading: true }));
         },
         undefined,
         'nda',
       );
+      setNdaFile((prev) => prev && { ...prev, uploading: false });
+      if (previous && previous !== done.id) dropNdaFile(id, previous, done.id).catch(() => {});
     } catch (err) {
-      setNdaFile((prev) => ({ name: file.name, status: prev?.status ?? 'pending', error: errorMessage(err, lang) }));
+      setNdaFile((prev) => ({ name: file.name, status: prev?.status ?? 'pending', error: errorMessage(err, lang), uploading: false }));
     }
+  };
+
+  // The server refuses to delete the file a job still points to, so the job is saved without it (or
+  // with its replacement `keep`) first.
+  const dropNdaFile = async (id: string, fileId: string, keep: string | null) => {
+    remember(await update.mutateAsync({ id, input: toJobInput({ ...wizard, ndaFileId: keep }) }));
+    await removeAttachment.mutateAsync({ jobId: id, attachmentId: fileId });
+  };
+
+  const handleRemoveNdaFile = async () => {
+    if (ndaFileId && jobId) {
+      setNdaFile((prev) => prev && { ...prev, uploading: true });
+      try {
+        await dropNdaFile(jobId, ndaFileId, null);
+      } catch (err) {
+        setNdaFile((prev) => prev && { ...prev, uploading: false });
+        showApiError(err);
+        return;
+      }
+    }
+    setNdaFileId(null);
+    setNdaFile(null);
   };
 
   // File Upload Handlers (Supports both Drag & Drop and Manual selection)
@@ -1862,11 +1893,35 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
                         <span className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
                           {t.ndaFileLabel} <span className="text-rose-500">*</span>
                         </span>
-                        <label className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-extrabold ${ndaLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}>
-                          <FileText className="w-4 h-4" aria-hidden />
-                          {t.ndaFilePick}
-                          <input type="file" accept=".pdf,application/pdf" disabled={ndaLocked} className="sr-only" aria-label={t.ndaFileLabel} onChange={(e) => handleNdaFile(e.target.files?.[0])} />
-                        </label>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-extrabold ${ndaLocked || ndaFile?.uploading ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}>
+                            <FileText className="w-4 h-4" aria-hidden />
+                            {ndaFile || ndaFileId ? t.ndaFileReplace : t.ndaFilePick}
+                            <input
+                              type="file"
+                              accept=".pdf,application/pdf"
+                              disabled={ndaLocked || ndaFile?.uploading}
+                              className="sr-only"
+                              aria-label={t.ndaFileLabel}
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                e.target.value = ''; // picking the same file again still fires onChange
+                                handleNdaFile(f);
+                              }}
+                            />
+                          </label>
+                          {(ndaFile || ndaFileId) && !ndaLocked && (
+                            <button
+                              type="button"
+                              onClick={handleRemoveNdaFile}
+                              disabled={ndaFile?.uploading}
+                              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-900/50 text-xs font-extrabold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden />
+                              {t.ndaFileRemove}
+                            </button>
+                          )}
+                        </div>
                         {ndaFile && (
                           <p role="status" className={`text-xs font-bold ${ndaFile.status === 'rejected' || ndaFile.error ? 'text-rose-500' : ndaFile.status === 'clean' ? 'text-emerald-600' : 'text-slate-500'}`}>
                             {ndaFile.name}: {t.ndaScan[ndaFile.status]}

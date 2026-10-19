@@ -2,7 +2,7 @@
 
 import React, { useId, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { FileText, Loader2, X } from 'lucide-react';
+import { FileText, Loader2, Trash2, X } from 'lucide-react';
 
 import { ApiError, errorMessage } from '../../../lib/api';
 import { parseVND } from '../../../lib/format';
@@ -21,6 +21,8 @@ const T = {
     choose: 'Mẫu NDA',
     penalty: 'Mức phạt vi phạm (VND)',
     pick: 'Chọn file PDF',
+    replace: 'Chọn file khác',
+    remove: 'Xoá file',
     scan: { pending: 'Đang quét an toàn...', clean: 'Đã quét: an toàn', rejected: 'Bị từ chối' } as Record<ScanStatus, string>,
     preview: 'Xem trước',
     back: 'Sửa lại',
@@ -40,6 +42,8 @@ const T = {
     choose: 'NDA template',
     penalty: 'Breach penalty (VND)',
     pick: 'Choose a PDF',
+    replace: 'Choose another file',
+    remove: 'Remove file',
     scan: { pending: 'Scanning...', clean: 'Scanned: safe', rejected: 'Rejected' } as Record<ScanStatus, string>,
     preview: 'Preview',
     back: 'Edit',
@@ -62,14 +66,14 @@ export default function NdaVersionDialog({ lang, job, returnFocusTo, onClose }: 
   const dialogRef = useRef<HTMLDivElement>(null);
   useDialogFocus(dialogRef, onClose, returnFocusTo);
   const templates = useNdaTemplates().data ?? [];
-  const { previewNdaVersion, createNdaVersion } = useJobMutations();
+  const { previewNdaVersion, createNdaVersion, removeAttachment } = useJobMutations();
 
   const [mode, setMode] = useState<'template' | 'file'>(job.nda_mode === 'file' ? 'file' : 'template');
   const [code, setCode] = useState(job.nda_mode === 'template' ? job.nda_template : 'general-v2');
   // null = the chosen template's own articles (loaded with the templates)
   const [articles, setArticles] = useState<NdaArticle[] | null>(job.nda_mode === 'template' ? job.nda_articles : null);
   const [penalty, setPenalty] = useState(job.nda_penalty_vnd ? String(job.nda_penalty_vnd) : '');
-  const [file, setFile] = useState<{ id?: string; name: string; status: ScanStatus; reason?: string } | null>(null);
+  const [file, setFile] = useState<{ id?: string; name: string; status: ScanStatus; reason?: string; uploading?: boolean } | null>(null);
   const [preview, setPreview] = useState<NdaPreview | null>(null);
   const [agreed, setAgreed] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
@@ -87,6 +91,8 @@ export default function NdaVersionDialog({ lang, job, returnFocusTo, onClose }: 
     return errorMessage(e, lang);
   };
 
+  // A file uploaded here is no version's yet, so the server lets it go: picking another one
+  // deletes the previous (best effort), and "Xoá file" deletes it outright.
   const pickFile = async (f: File | undefined) => {
     if (!f) return;
     if (!f.name.toLowerCase().endsWith('.pdf')) {
@@ -94,18 +100,36 @@ export default function NdaVersionDialog({ lang, job, returnFocusTo, onClose }: 
       return;
     }
     setFailure(null);
-    setFile({ name: f.name, status: 'pending' });
+    const previous = file?.id;
+    setFile({ name: f.name, status: 'pending', uploading: true });
     try {
-      await uploadAttachment(
+      const done = await uploadAttachment(
         job.id,
         f,
-        (s) => setFile((p) => ({ name: f.name, id: s.id ?? p?.id, status: s.scan_status ?? p?.status ?? 'pending', reason: s.reject_reason || p?.reason })),
+        (s) => setFile((p) => ({ name: f.name, id: s.id ?? p?.id, status: s.scan_status ?? p?.status ?? 'pending', reason: s.reject_reason || p?.reason, uploading: true })),
         undefined,
         'nda',
       );
+      setFile((p) => p && { ...p, uploading: false });
+      if (previous && previous !== done.id) removeAttachment.mutateAsync({ jobId: job.id, attachmentId: previous }).catch(() => {});
     } catch (err) {
+      setFile((p) => p && { ...p, uploading: false });
       setFailure(err);
     }
+  };
+
+  const removeFile = async () => {
+    if (!file) return;
+    setFailure(null);
+    if (file.id) {
+      try {
+        await removeAttachment.mutateAsync({ jobId: job.id, attachmentId: file.id });
+      } catch (err) {
+        setFailure(err);
+        return;
+      }
+    }
+    setFile(null);
   };
 
   const doPreview = async () => {
@@ -208,11 +232,35 @@ export default function NdaVersionDialog({ lang, job, returnFocusTo, onClose }: 
                 </div>
               ) : (
                 <div className="space-y-2">
-                  <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-extrabold cursor-pointer">
-                    <FileText className="w-4 h-4" aria-hidden />
-                    {t.pick}
-                    <input type="file" accept=".pdf,application/pdf" className="sr-only" onChange={(e) => pickFile(e.target.files?.[0])} />
-                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-extrabold ${file?.uploading ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}>
+                      <FileText className="w-4 h-4" aria-hidden />
+                      {file ? t.replace : t.pick}
+                      <input
+                        type="file"
+                        accept=".pdf,application/pdf"
+                        aria-label={t.file}
+                        disabled={file?.uploading}
+                        className="sr-only"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = ''; // picking the same file again still fires onChange
+                          pickFile(f);
+                        }}
+                      />
+                    </label>
+                    {file && (
+                      <button
+                        type="button"
+                        onClick={removeFile}
+                        disabled={file.uploading}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-900/50 text-xs font-extrabold text-rose-600 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden />
+                        {t.remove}
+                      </button>
+                    )}
+                  </div>
                   {file && (
                     <p className={`text-xs font-bold ${file.status === 'rejected' ? 'text-rose-500' : file.status === 'clean' ? 'text-emerald-600' : 'text-slate-500'}`}>
                       {file.name}: {t.scan[file.status]}
