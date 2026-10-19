@@ -1,0 +1,24 @@
+# Non-secret settings for job-service (ADR-008).
+# Limits are [GIẢ ĐỊNH] research parameters: change here, not in code.
+# job-secrets — injected from Vault/external-secrets, never committed.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: job-config
+  namespace: freelance
+data:
+  APP_ENV: "production"
+  PORT: "8088"
+  ATTACH_MAX_BYTES: "52428800"
+  ATTACH_MAX_FILES: "10"
+  ATTACH_UPLOAD_TTL: "15m"
+  RESCAN_AFTER: "168h"
+  STRIKE_LIMIT: "2"
+  STRIKE_WINDOW: "720h"
+  JOBS_PER_DAY: "10"
+  JOB_STAGING_BUCKET: "job-staging"          # lifecycle: expire objects after 1 day
+  JOB_ATTACH_BUCKET: "job-attachments"       # private; ciphertext only
+  MINIO_ENDPOINT: "minio:9000"
+  MINIO_PUBLIC_ENDPOINT: "files.fdasmart.example"  # host browsers PUT attachments to
+  MINIO_USE_SSL: "true"
+  CLAMD_ADDR: "clamav:3310"

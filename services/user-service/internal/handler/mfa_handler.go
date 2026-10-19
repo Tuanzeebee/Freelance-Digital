@@ -32,8 +32,8 @@ func (h *AuthHandler) registerMFARoutes(g fiber.Router, requireAuth fiber.Handle
 
 func (h *AuthHandler) mfaVerify(c *fiber.Ctx) error {
 	var req mfaVerifyRequest
-	if err := parseBody(c, &req); err != nil {
-		return err
+	if !parseBody(c, &req) {
+		return nil
 	}
 	out, err := h.uc.MFAVerify(c.Context(), req.MFAToken, req.Code, sessionMeta(c))
 	if err != nil {
@@ -63,8 +63,8 @@ func (h *AuthHandler) totpConfirm(c *fiber.Ctx) error {
 		return Fail(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "missing account context")
 	}
 	var req totpCodeRequest
-	if err := parseBody(c, &req); err != nil {
-		return err
+	if !parseBody(c, &req) {
+		return nil
 	}
 	recoveryCodes, err := h.uc.TOTPConfirm(c.Context(), accountID, req.Code)
 	if err != nil {
@@ -83,8 +83,8 @@ func (h *AuthHandler) totpDisable(c *fiber.Ctx) error {
 		return Fail(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "missing account context")
 	}
 	var req totpCodeRequest
-	if err := parseBody(c, &req); err != nil {
-		return err
+	if !parseBody(c, &req) {
+		return nil
 	}
 	if err := h.uc.TOTPDisable(c.Context(), accountID, req.Code, sessionMeta(c)); err != nil {
 		return mapAuthError(c, err)

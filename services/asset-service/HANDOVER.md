@@ -64,7 +64,7 @@ payment.completed (tương lai, payment-service) → entitlements → POST /:id/
 | SQL (sqlc) | `internal/repository/queries/*.sql` → regen `internal/repository/sqlcdb` (xem README "Code generation") |
 | Repository | `internal/repository/{asset,market,commerce,outbox}_repository.go` |
 | RabbitMQ (publisher, consumer, DLQ, reconnect, relay) | `internal/queue/{rabbitmq,consumer,publisher,relay}.go` |
-| MinIO / ClamAV / Meilisearch / Redis | `internal/storage/minio.go`, `internal/scan/clamd.go`, `internal/search/meili.go`, `internal/redisx/` |
+| MinIO / ClamAV / Meilisearch / Redis | `internal/storage/minio.go`, `packages/go-filescan/clamd.go` (dùng chung với dispute-service, job-service), `internal/search/meili.go`, `internal/redisx/` |
 | Mã hoá envelope | `internal/crypto/envelope.go` |
 | Metrics Prometheus (stdlib) | `internal/metrics/metrics.go`, `internal/handler/metrics.go` |
 | Env/config (fail-closed ở production) | `internal/config/config.go` |
@@ -94,7 +94,7 @@ payment.completed (tương lai, payment-service) → entitlements → POST /:id/
 | Điều hướng Asset Hub | `workspace/DashboardView.tsx` (mục seller chỉ hiện khi FREELANCER/BOTH) |
 
 ### Hạ tầng
-`docker-compose.yml` (minio, minio-init, meilisearch, clamav, asset-worker — profile `worker`; blockchain-service — profile `chain`), `infrastructure/docker/clamav/clamd.conf` (giới hạn 600M), `infrastructure/k8s/{deployments/asset-service,asset-worker,asset-infra}.yaml`, `configmaps/asset-config.yaml`, `secrets/app-secrets.example.yaml` (`asset-secrets`), `monitoring/prometheus/prometheus.yml` (asset-worker :9090, RabbitMQ :15692).
+`docker-compose.yml` (minio, minio-init, meilisearch, clamav, asset-worker — profile `worker`; blockchain-service — profile `chain`), `infrastructure/docker/clamav/clamd.conf` (giới hạn 600M + cờ fail-closed, xem §6), `infrastructure/k8s/{deployments/asset-service,asset-worker,asset-infra}.yaml`, `configmaps/asset-config.yaml`, `secrets/app-secrets.example.yaml` (`asset-secrets`), `monitoring/prometheus/prometheus.yml` (asset-worker :9090, RabbitMQ :15692).
 
 ---
 
@@ -162,6 +162,12 @@ Sau khi sửa code: `graphify update .`; cập nhật `openapi.yaml` nếu đổ
 | Upload "quét mãi không xong" (kẹt PENDING/DETECTING) | 3 nguyên nhân đã gặp 2026-09-28: (1) dev stack chạy `make up` không có profile `worker`/`ai` → dùng `make up-assets`; (2) compose thiếu `RABBITMQ_URL` cho ai-service → consumer detection tắt im lặng (đã thêm); (3) broker tạo lại không có queue → message bị drop là unroutable (publisher nay tự khai báo `asset-worker.jobs`, rabbitmq có volume, sweep gửi lại việc cho PENDING > 10' / DETECTING > 30'). Pipeline thật: gói nhỏ PENDING→PASSED ≈ 3 s |
 | Seller mới không upload được (403) | Tài khoản mặc định là CLIENT → FE nút "Trở thành người bán" gọi `PUT /me/role` rồi refresh token |
 | Go 1.22 không vá được lỗ hổng | Toolchain chuẩn = **Go 1.26.x** (`golang:1.26-alpine`, CI `setup-go 1.26`); `go` directive nâng 1.25.0 chỉ ở module cần (ADR-003 phụ lục) |
+| Sửa client ClamAV ở đâu? | `internal/scan` đã xoá (2026-10-13, ADR-008 Bước 0). Client clamd nằm ở `packages/go-filescan` (stdlib, `replace => ../../packages/go-filescan`, Dockerfile `COPY packages/go-filescan/`), dùng chung với dispute-service và job-service. Lỗi có tiền tố `filescan.Clamd:`, giới hạn stream là `filescan.ErrSizeLimit` |
+| clamd trả `OK` cho file nó không quét hết được (fail-open) | Đã bật trong `clamd.conf` + ConfigMap `clamd-config`: `HeuristicAlerts`, `AlertEncrypted`, `AlertOLE2Macros`, `AlertExceedsMax`, `AlertBrokenExecutables` (= yes), `MaxRecursion 10`. File mã hoá, vượt giới hạn (kể cả `MaxScanTime`, ghim 300 s từ 2026-10-15 thay cho mặc định 120 s để bundle gần trần 500MB quét kịp), có macro VBA, PE hỏng, lồng > 10 tầng ⇒ chữ ký `Heuristics.*`. Đổi config phải tạo lại container: `docker compose … up -d --force-recreate clamav` |
+| `Heuristics.*` có phải malware không? | **Không.** Đó là "không quét được / đáng ngờ", không phải chữ ký malware đã biết (`Result.Heuristic()`). Upload: `UPLOAD_FAILED` lý do `HEURISTIC: <sig>` (malware thật vẫn là `MALWARE: <sig>`). Re-check cho M06 (`integrity_usecase.go`): `scan_ok=true`, `malware=false`, giữ `signature` cho staff đọc ⇒ R3 và freeze `malware_confirmed` không tự kích hoạt. Chữ ký thật đã thấy trên ClamAV 1.4 (E2E `e2e_p3.py`, 2026-10-13): zip bật bit mã hoá ⇒ `Heuristics.Encrypted.Zip`; EICAR ⇒ `Eicar-Test-Signature` |
+| Gói source có file Office chứa macro bị từ chối | `AlertOLE2Macros` báo **mọi** macro VBA (`Heuristics.OLE2.ContainsMacros` theo tài liệu ClamAV, chưa quan sát trong E2E), kể cả `.xlsm/.docm` vô hại trong source bundle. Đánh đổi đã chấp nhận (ADR-008 K3, plan Task 3): seller gỡ macro hoặc bỏ file đó. Asset niêm yết trước 2026-10-13 có macro sẽ ra `Heuristics.*` khi re-check (không bị coi là malware) |
+| Tên file trong preview hiện sai thứ tự / đổi đuôi | Ký tự bidi/zero-width (U+202E…) trong tên member: `zip.go` cho `PreviewEntry.Path` và `PreviewReadme.Path` qua `filescan.StripFormat`. Canonical hash vẫn dùng tên gốc (không đổi hash của asset cũ) |
+| clamav E2E không lên: `Incorrect argument format for option LogTime` | `clamd.conf` bị checkout CRLF (clamd không chấp nhận `yes\r`). Từ 2026-10-14 `.gitattributes` gốc có `infrastructure/docker/clamav/*.conf text eol=lf` nên checkout mới tự ra LF; chỉ worktree cũ cần xoá file rồi `git checkout -- infrastructure/docker/clamav/clamd.conf` (hoặc `sed -i 's/\r$//' infrastructure/docker/clamav/clamd.conf`) rồi restart clamav |
 
 Quirk máy dev Windows: `export GOPATH="$USERPROFILE/go"` trước lệnh `go`; `MSYS_NO_PATHCONV=1` cho `docker run -v`; `core.autocrlf=true` nên `gofmt -l` báo sai do CRLF — kiểm bằng `tr -d '\r' < f | gofmt -l`.
 

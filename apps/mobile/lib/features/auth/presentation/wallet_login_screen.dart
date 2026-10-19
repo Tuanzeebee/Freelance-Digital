@@ -1,0 +1,108 @@
+import 'package:flutter/material.dart';
+
+import 'widgets/auth_option_scaffold.dart';
+import 'widgets/login_reference_icon.dart';
+
+class WalletLoginScreen extends StatefulWidget {
+  const WalletLoginScreen({super.key, this.initialProvider});
+  final String? initialProvider;
+  @override
+  State<WalletLoginScreen> createState() => _WalletLoginScreenState();
+}
+
+class _WalletLoginScreenState extends State<WalletLoginScreen> {
+  late String? _selected = widget.initialProvider;
+  static const _wallets = <(String, String, String, Rect)>[
+    (
+      'core',
+      'Core.app',
+      'Kết nối với ví Core.app',
+      Rect.fromLTWH(180, 1025, 49, 48)
+    ),
+    (
+      'metamask',
+      'MetaMask',
+      'Kết nối với ví MetaMask',
+      Rect.fromLTWH(404, 1027, 47, 45)
+    ),
+    (
+      'okx',
+      'OKX Wallet',
+      'Kết nối với ví OKX Wallet',
+      Rect.fromLTWH(633, 1025, 51, 48)
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) => AuthOptionScaffold(
+        page: AuthOptionPage.wallet,
+        body: (context, scale) => Column(children: [
+          for (int i = 0; i < _wallets.length; i++) ...[
+            if (i != 0) SizedBox(height: 14 * scale),
+            Material(
+              color: Colors.white,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15 * scale),
+                  side: BorderSide(
+                      color: _selected == _wallets[i].$1
+                          ? const Color(0xFF005BFF)
+                          : const Color(0xFFE1E8F4))),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                  onTap: () {
+                    setState(() => _selected = _wallets[i].$1);
+                    authUnavailable(
+                        context, 'Kết nối ${_wallets[i].$2} sẽ sớm khả dụng.');
+                  },
+                  child: Padding(
+                      padding: EdgeInsets.all(16 * scale),
+                      child: Row(children: [
+                        LoginReferenceIcon(
+                            region: _wallets[i].$4,
+                            width: 48 * scale,
+                            height: 48 * scale),
+                        SizedBox(width: 16 * scale),
+                        Expanded(
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                              Text(_wallets[i].$2,
+                                  style: authText(18, scale,
+                                      weight: FontWeight.w700, height: 1.2)),
+                              SizedBox(height: 5 * scale),
+                              Text(_wallets[i].$3,
+                                  style: authText(13, scale,
+                                      color: const Color(0xFF7B8AA8))),
+                            ])),
+                        Icon(Icons.chevron_right_rounded,
+                            color: const Color(0xFF7585A2), size: 22 * scale),
+                      ]))),
+            ),
+          ],
+          SizedBox(height: 22 * scale),
+          Container(
+            padding: EdgeInsets.all(16 * scale),
+            decoration: BoxDecoration(
+                color: const Color(0xFFF0F5FE),
+                borderRadius: BorderRadius.circular(14 * scale)),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.lock_outline_rounded,
+                  color: const Color(0xFF005BFF), size: 20 * scale),
+              SizedBox(width: 9 * scale),
+              Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    Text('Kết nối ví an toàn',
+                        style: authText(13, scale, weight: FontWeight.w600)),
+                    SizedBox(height: 5 * scale),
+                    Text(
+                        'Chúng tôi chỉ yêu cầu quyền xem địa chỉ ví.\nKhông truy cập và không thể chuyển tài sản của bạn.',
+                        style: authText(12, scale,
+                            color: const Color(0xFF7B8AA8), height: 1.45)),
+                  ])),
+            ]),
+          ),
+        ]),
+      );
+}

@@ -58,7 +58,8 @@ spec:
   ports:
     - { name: s3, port: 9000, targetPort: 9000 }
 ---
-# Private buckets; staging objects expire after a day. Idempotent, safe to re-run.
+# Private buckets (asset, dispute evidence, job attachments; same list as compose's
+# minio-init); staging objects expire after a day. Idempotent, safe to re-run.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -81,10 +82,16 @@ spec:
           args:
             - >-
               mc alias set local http://minio:9000 "$MINIO_USER" "$MINIO_PASS" &&
-              mc mb --ignore-existing local/asset-staging local/asset-originals &&
+              mc mb --ignore-existing local/asset-staging local/asset-originals local/dispute-staging local/dispute-evidence local/job-staging local/job-attachments &&
               mc anonymous set none local/asset-staging &&
               mc anonymous set none local/asset-originals &&
-              (mc ilm rule add --expire-days 1 local/asset-staging || true)
+              mc anonymous set none local/dispute-staging &&
+              mc anonymous set none local/dispute-evidence &&
+              mc anonymous set none local/job-staging &&
+              mc anonymous set none local/job-attachments &&
+              (mc ilm rule add --expire-days 1 local/asset-staging || true) &&
+              (mc ilm rule add --expire-days 1 local/dispute-staging || true) &&
+              (mc ilm rule add --expire-days 1 local/job-staging || true)
 ---
 apiVersion: apps/v1
 kind: StatefulSet

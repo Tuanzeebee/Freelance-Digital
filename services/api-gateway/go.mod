@@ -2,7 +2,7 @@ module github.com/Tuanzeebee/Freelance-Digital/services/api-gateway
 
 go 1.22
 
-toolchain go1.26.5
+toolchain go1.26.9
 
 require (
 	github.com/Tuanzeebee/Freelance-Digital/packages/go-auth v0.0.0-00010101000000-000000000000

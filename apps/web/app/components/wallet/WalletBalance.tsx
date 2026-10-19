@@ -25,6 +25,8 @@ export interface WalletBalanceProps {
   stakedUSD?: number;
   change24hPercentage?: number;
   walletAddress?: string;
+  /** Live Fuji balance in AVAX. Replaces every USD-derived figure (ADR-011: never converted to VND). */
+  avax?: string;
   variant?: 'gradient' | 'card' | 'compact';
   onDepositClick?: () => void;
   onWithdrawClick?: () => void;
@@ -44,6 +46,7 @@ export default function WalletBalance({
   stakedUSD = 293.74,
   change24hPercentage = +3.42,
   walletAddress = '0x71C8A942E16124578a1c8930c2c2f10b8F2c38A9',
+  avax,
   variant = 'gradient',
   onDepositClick,
   onWithdrawClick,
@@ -95,8 +98,13 @@ export default function WalletBalance({
   const vndEquivalent = totalUSD * vndRate;
   const provaEquivalent = totalUSD / 0.297; // PROVA @ $0.297
 
+  const live = avax !== undefined;
+  const unit = live ? 'AVAX' : 'USD';
+  const networkLabel = live ? 'Fuji · demo' : 'Arbitrum & Base L2';
   const formattedPrimaryBalance = isVisible
-    ? `$${totalUSD.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    ? live
+      ? avax
+      : `$${totalUSD.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
     : '••••••••';
 
   const getFormattedSecondary = () => {
@@ -152,12 +160,18 @@ export default function WalletBalance({
         </div>
 
         <div className="text-right">
-          <div className="text-xs font-mono font-bold text-text-muted">
-            {getFormattedSecondary()}
-          </div>
-          <span className={`inline-flex items-center text-[10px] font-bold ${change24hPercentage >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
-            {change24hPercentage >= 0 ? '+' : ''}{change24hPercentage}% (24h)
-          </span>
+          {live ? (
+            <span className="text-[10px] font-bold text-text-muted">{networkLabel}</span>
+          ) : (
+            <>
+              <div className="text-xs font-mono font-bold text-text-muted">
+                {getFormattedSecondary()}
+              </div>
+              <span className={`inline-flex items-center text-[10px] font-bold ${change24hPercentage >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+                {change24hPercentage >= 0 ? '+' : ''}{change24hPercentage}% (24h)
+              </span>
+            </>
+          )}
         </div>
       </div>
     );
@@ -189,7 +203,7 @@ export default function WalletBalance({
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-1 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[10px] font-extrabold flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Arbitrum & Base L2</span>
+              <span>{networkLabel}</span>
             </span>
           </div>
         </div>
@@ -200,10 +214,10 @@ export default function WalletBalance({
             <span className="text-3xl sm:text-4xl font-extrabold tracking-tight text-text-primary font-heading">
               {formattedPrimaryBalance}
             </span>
-            <span className="text-sm font-extrabold text-text-muted font-mono">USD</span>
+            <span className="text-sm font-extrabold text-text-muted font-mono">{unit}</span>
           </div>
 
-          <div className="flex items-center gap-3 flex-wrap text-xs">
+          {!live && <div className="flex items-center gap-3 flex-wrap text-xs">
             <div className="flex items-center gap-1.5 bg-bg-secondary px-2.5 py-1 rounded-xl border border-border-primary/60 font-mono font-bold text-text-primary">
               <span>{getFormattedSecondary()}</span>
               <button
@@ -222,11 +236,11 @@ export default function WalletBalance({
                 ({isVisible ? `${change24hPercentage >= 0 ? '+' : '-'}$${changeUSD.toFixed(2)}` : '••••'})
               </span>
             </div>
-          </div>
+          </div>}
         </div>
 
         {/* Allocation breakdown */}
-        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border-primary/60 text-xs">
+        {!live && <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border-primary/60 text-xs">
           <div className="p-2.5 rounded-xl bg-bg-secondary/70 border border-border-primary/40">
             <span className="text-[10px] text-text-muted block">{isVN ? 'Khả dụng:' : 'Available:'}</span>
             <span className="font-bold text-text-primary font-mono">
@@ -245,7 +259,7 @@ export default function WalletBalance({
               {isVisible ? `$${stakedUSD.toLocaleString()}` : '••••'}
             </span>
           </div>
-        </div>
+        </div>}
 
         {/* Action Buttons */}
         <div className="flex items-center justify-between gap-2 pt-2 border-t border-border-primary/60 flex-wrap">
@@ -326,7 +340,7 @@ export default function WalletBalance({
         <div className="flex items-center gap-2">
           <span className="px-2.5 py-1 rounded-xl bg-white/15 border border-white/20 text-[10px] font-extrabold flex items-center gap-1">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Arbitrum & Base L2</span>
+            <span>{networkLabel}</span>
           </span>
         </div>
       </div>
@@ -337,10 +351,10 @@ export default function WalletBalance({
           <span className="text-3xl sm:text-4xl font-extrabold tracking-tight font-sans text-white">
             {formattedPrimaryBalance}
           </span>
-          <span className="text-lg font-extrabold text-white/90 font-mono">USD</span>
+          <span className="text-lg font-extrabold text-white/90 font-mono">{unit}</span>
         </div>
 
-        <div className="flex items-center gap-2 text-xs font-bold text-white/80 font-mono flex-wrap">
+        {!live && <div className="flex items-center gap-2 text-xs font-bold text-white/80 font-mono flex-wrap">
           <span>{getFormattedSecondary()}</span>
           <button
             type="button"
@@ -355,7 +369,7 @@ export default function WalletBalance({
             <TrendingUp className="w-3 h-3" />
             {change24hPercentage >= 0 ? `+${change24hPercentage}%` : `${change24hPercentage}%`} 24h
           </span>
-        </div>
+        </div>}
       </div>
 
       {/* Bottom Action Row */}

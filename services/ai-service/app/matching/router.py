@@ -25,7 +25,7 @@ from app.matching.schemas import (
     MatchResponse,
     RegisterResponse,
 )
-from app.matching.services.bm25_index import FreelancerBM25Index
+from app.matching.services.bm25_index import FreelancerBM25Index, shares_a_term
 from app.matching.services.language_router import detect_language
 from app.matching.services.reranker import MatchingReRanker
 from app.matching.services.sbert_fallback import SBERTFallbackIndex
@@ -68,6 +68,43 @@ _sbert_fallback = SBERTFallbackIndex()  # lazy — loads its model only if ever 
 _reranker = MatchingReRanker()
 
 
+def _rating(value) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0  # Upwork-derived rows carry '' ratings
+
+
+def card_to_profile(card: dict) -> dict:
+    """profile.match_card -> index profile. Skills stay a list; order is irrelevant."""
+    return {
+        "id": card["account_id"],
+        "title": card.get("headline") or card.get("display_name") or "",
+        "skills": list(card.get("skills") or []),
+        "bio": card.get("bio") or "",
+        "specializations": "",
+        "rating": _rating(card.get("rating")),
+        "completion_rate": 0.0,
+        "username": card.get("username") or "",
+        "display_name": card.get("display_name") or "",
+        "avatar_url": card.get("avatar_url") or "",
+    }
+
+
+def apply_match_card(card: dict) -> None:
+    """Idempotent upsert/remove of one freelancer card, persisted after every write.
+    Blocking (CPU rebuild + pickle) -- the consumer calls it via asyncio.to_thread."""
+    # ponytail: full BM25 rebuild + full pickle save per card (O(N) each, O(N^2) for a backfill); batch/debounce saves or move to an incremental index (OpenSearch) when profiles grow
+    if card.get("active"):
+        profile = card_to_profile(card)
+        _bm25_index.upsert(profile)
+        _sbert_fallback.upsert(profile)  # no-op unless the fallback is already loaded
+    else:
+        _bm25_index.remove(card["account_id"])
+        _sbert_fallback.remove(card["account_id"])
+    _bm25_index.save(_INDEX_PATH)
+
+
 @router.post("/match", response_model=MatchResponse)
 def match(req: MatchRequest) -> MatchResponse:
     job_text = " ".join(
@@ -75,16 +112,22 @@ def match(req: MatchRequest) -> MatchResponse:
     )
 
     if detect_language(job_text) == "en":
-        candidates = _bm25_index.search(job_text, _RETRIEVE_K)
-        method, score_key = "bm25", "bm25_score"
+        query, method = job_text, "bm25"
     else:
         try:
-            translated = _translator.translate_vi_to_en(job_text)
-            candidates = _bm25_index.search(translated, _RETRIEVE_K)
-            method, score_key = "bm25_translated", "bm25_score"
+            query, method = _translator.translate_vi_to_en(job_text), "bm25_translated"
         except TranslationError:
-            candidates = _sbert_fallback.search(job_text, _RETRIEVE_K)
-            method, score_key = "sbert_fallback", "sbert_score"
+            query, method = None, "sbert_fallback"
+
+    if query is None:
+        candidates = _sbert_fallback.search(job_text, _RETRIEVE_K)
+        score_key = "sbert_score"
+    else:
+        # BM25 returns its top-k even when nothing matched; a freelancer sharing no
+        # term with the job is no match (the reranker would still show a lone one
+        # at retrieval_norm 1.0). SBERT similarity has no such zero, so only here.
+        candidates = [c for c in _bm25_index.search(query, _RETRIEVE_K) if shares_a_term(query, c)]
+        score_key = "bm25_score"
 
     ranked = _reranker.rerank(
         candidates, req.required_skills, retrieval_score_key=score_key, top_k=req.top_k
@@ -101,6 +144,10 @@ def match(req: MatchRequest) -> MatchResponse:
                 retrieval_score=float(c.get(score_key, 0.0)),
                 skill_match_score=c["skill_match_score"],
                 explanation=c["explanation"],
+                username=str(c.get("username", "")),
+                display_name=str(c.get("display_name", "")),
+                avatar_url=str(c.get("avatar_url", "")),
+                rating=_rating(c.get("rating")),
             )
             for c in ranked
         ],

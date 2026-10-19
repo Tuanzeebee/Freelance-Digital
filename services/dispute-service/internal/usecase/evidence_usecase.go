@@ -14,17 +14,15 @@ import (
 	"log"
 	"net/http"
 	"net/url"
-	"path"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/google/uuid"
 
+	filescan "github.com/Tuanzeebee/Freelance-Digital/packages/go-filescan"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/crypto"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/repository"
-	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/scan"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/storage"
 )
 
@@ -36,9 +34,9 @@ type Blob interface {
 	Remove(ctx context.Context, bucket, key string) error
 }
 
-// Scanner is the malware scanner (scan.Clamd; a fake in tests).
+// Scanner is the malware scanner (filescan.Clamd; a fake in tests).
 type Scanner interface {
-	Scan(ctx context.Context, r io.Reader) (scan.Result, error)
+	Scan(ctx context.Context, r io.Reader) (filescan.Result, error)
 }
 
 // EvidenceSettings are the evidence limits and buckets ([GIẢ ĐỊNH] values in ADR-006).
@@ -133,7 +131,7 @@ func (u *EvidenceUsecase) Submit(ctx context.Context, v Viewer, caseNo string, i
 		e.ContentHash = sum[:]
 	case "file", "screenshot":
 		isFile = true
-		name := cleanFilename(in.Filename)
+		name := filescan.CleanFilename(in.Filename)
 		digest, err := hex.DecodeString(strings.ToLower(in.SHA256))
 		switch {
 		case name == "":
@@ -194,24 +192,6 @@ func (u *EvidenceUsecase) Submit(ctx context.Context, v Viewer, caseNo string, i
 	return out, nil
 }
 
-// cleanFilename keeps a safe display name: base name, no control characters.
-func cleanFilename(s string) string {
-	s = path.Base(strings.ReplaceAll(strings.TrimSpace(s), "\\", "/"))
-	s = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || r == '"' {
-			return -1
-		}
-		return r
-	}, s)
-	if s == "." || s == "/" {
-		return ""
-	}
-	if r := []rune(s); len(r) > 200 {
-		s = string(r[:200])
-	}
-	return s
-}
-
 func lockForViewer(ctx context.Context, tx *repository.Tx, v Viewer, caseNo string) (*entity.Case, string, error) {
 	c, err := tx.LockCase(ctx, caseNo)
 	if errors.Is(err, repository.ErrNotFound) {
@@ -260,7 +240,7 @@ func (u *EvidenceUsecase) Complete(ctx context.Context, v Viewer, caseNo string,
 		return nil, fmt.Errorf("%w: a screenshot must be a PNG, JPEG, GIF or WebP image (got %s)", ErrValidation, mime)
 	}
 	res, err := u.scanner.Scan(ctx, bytes.NewReader(data))
-	if errors.Is(err, scan.ErrSizeLimit) {
+	if errors.Is(err, filescan.ErrSizeLimit) {
 		return nil, fmt.Errorf("%w: file too large for the scanner", ErrValidation)
 	}
 	if err != nil {

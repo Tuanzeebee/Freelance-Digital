@@ -1,6 +1,6 @@
 # ADR-007: Ví nhúng tự tạo cho tài khoản đăng nhập không bằng ví (Web3Auth + JWT của Prova)
 
-- **Trạng thái:** Proposed (2026-10-09), chờ owner duyệt
+- **Trạng thái:** Superseded (2026-10-16) bởi [ADR-010](010-independent-login-privy-wallet.md). Chưa từng được code. Giữ lại làm phương án dự phòng (ADR-010, phụ lục).
 - **Người quyết định:** Tuan (owner), đề xuất bởi Claude Code
 - **Tham chiếu:** [ADR-003](003-asset-management-v2.md) (non-custodial, seller tự ký), [ADR-005](005-passwordless-auth.md) (đăng nhập không cần đăng ký)
 

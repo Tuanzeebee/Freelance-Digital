@@ -114,6 +114,93 @@ session) và kiểm tra audit log `refresh.reuse_detected`.
 
 ---
 
+# Đăng nhập Privy (ADR-010)
+
+Google, GitHub và mã email chạy qua Privy; user-service chỉ **xác minh token
+Privy offline** (ES256, `iss=privy.io`, `aud=PRIVY_APP_ID`, `exp`, khoá tĩnh
+P-256, không gọi mạng) rồi cấp phiên Prova như cũ.
+
+- `POST /auth/privy/exchange` — đổi access token + identity token của Privy lấy
+  access/refresh của Prova (2FA TOTP của Prova vẫn áp dụng).
+- `POST /auth/privy/sync` — cần đăng nhập; ghi lại các phương thức đã liên kết
+  sau khi người dùng liên kết/gỡ trong Privy.
+- Tài khoản bị ban/suspend nhận `403 ACCOUNT_BANNED` / `ACCOUNT_SUSPENDED`
+  (đợt này dùng mã sẵn có, xem ADR-010 §6); ví vẫn mở được ở chế độ chỉ ví.
+
+## Env
+
+| Env | Nơi dùng | Ghi chú |
+|---|---|---|
+| `PRIVY_APP_ID` | user-service | Public. Helm: `config.PRIVY_APP_ID` |
+| `PRIVY_VERIFICATION_KEY` | user-service | PEM public key **EC P-256** từ dashboard, viết trên **một dòng**, xuống dòng thay bằng chuỗi `\n`. Secret k8s `user-service-secrets` (Vault), KHÔNG commit |
+| `NEXT_PUBLIC_PRIVY_APP_ID` | web (build-arg) | Cùng giá trị `PRIVY_APP_ID`. Nướng vào bundle lúc build; thiếu thì trang đăng nhập chỉ còn ví (SIWE) |
+
+App secret của Privy KHÔNG được dùng trong code; đừng đưa vào `.env` hay repo.
+Mẫu: [.env.example](../../.env.example) (gốc repo) · `docker-compose.yml` ·
+`infrastructure/helm/user-service/values.yaml`.
+
+## Cấu hình dashboard Privy (làm một lần cho dev, một lần cho production)
+
+Nguồn: ADR-010 §5. Mất khoảng 20–30 phút.
+
+1. **Tạo app** trên dashboard Privy, lấy `PRIVY_APP_ID` cho web, app và backend.
+2. **Chọn phương thức đăng nhập:** Google, GitHub, email.
+3. **Nhập Google client và GitHub OAuth App** để màn hình đồng ý hiện tên
+   **Prova**. Dùng lại client đã có từ M01, chỉ thêm redirect URI của Privy. Khi
+   dev có thể bỏ qua nếu Privy cho dùng credential mặc định.
+4. **Khai báo domain web, bundle id iOS và package Android**, để chỉ web và app
+   thật của Prova dùng được App ID.
+5. **Bật identity token**, để Prova biết email và địa chỉ ví ngay lúc exchange
+   (bỏ qua nếu mặc định đã bật).
+
+Sau đó lấy **Verification key** (Configuration, App settings) và đặt vào
+`PRIVY_VERIFICATION_KEY` như bảng trên.
+
+> ⚠️ **KHÔNG bật "Login method transfer"** (mặc định tắt). Bật lên thì Privy xoá
+> tài khoản cũ và bỏ lại ví nhúng của nó. `merge_accounts_by_email` là `true` và
+> dashboard không có nút tắt: mã email X và Google X ra cùng một tài khoản, owner chấp
+> nhận (ADR-010 Q1 sửa 18/10). Bật 2FA cho tài khoản
+> quản trị dashboard Privy (ADR-010 R2). Không bật MFA ví của Privy (2FA do Prova lo).
+
+Kiểm tra nhanh (endpoint công khai SDK dùng, không cần secret). Cần thấy
+`google_oauth`, `github_oauth`, `email_auth` là `true`. Lỗi "Login with Google not allowed" nghĩa là `google_oauth` đang tắt.
+Cờ identity token không có ở đây: nếu tắt, sau 8 giây web báo "Hệ thống đăng nhập đang
+được cấu hình" và console in cảnh báo.
+
+```bash
+curl -s "https://auth.privy.io/api/v1/apps/$PRIVY_APP_ID" -H "privy-app-id: $PRIVY_APP_ID" \
+  | python -c "import sys,json; d=json.load(sys.stdin); print({k: d[k] for k in ('google_oauth','github_oauth','email_auth','merge_accounts_by_email')})"
+```
+
+## Runbook — sự cố Privy
+
+### 7. `503 PRIVY_NOT_CONFIGURED` từ `/auth/privy/*`
+**Nguyên nhân:** `PRIVY_APP_ID` hoặc `PRIVY_VERIFICATION_KEY` rỗng. Log boot có
+`WARNING: PRIVY_APP_ID/PRIVY_VERIFICATION_KEY not set — /auth/privy/* returns 503`.
+**Xử lý:** đặt đủ cả hai biến (k8s: `config.PRIVY_APP_ID` + khoá trong secret
+`user-service-secrets`) rồi restart. Phía web, nếu nút Google/GitHub/email không
+hiện thì `NEXT_PUBLIC_PRIVY_APP_ID` rỗng lúc build: build lại image với
+build-arg đúng (đổi biến lúc chạy không có tác dụng).
+
+### 8. Service không khởi động: `privy verifier: ...`
+Khoá sai định dạng là lỗi deploy nên service dừng ngay lúc boot (`log.Fatalf`),
+không chạy với 503:
+- `verification key is not PEM`: thiếu dòng `-----BEGIN PUBLIC KEY-----`, hoặc
+  xuống dòng bị biến mất khi dán. Trong env file phải là **một dòng** với `\n` (hai ký tự: dấu gạch chéo ngược và chữ n);
+  trong k8s Secret có thể dùng xuống dòng thật.
+- `parse key: ...`: PEM hỏng hoặc bị cắt; copy lại nguyên khối từ dashboard.
+- `verification key must be EC P-256`: dán nhầm loại khoá (không phải khoá
+  xác minh ES256 của Privy).
+
+### 9. Exchange trả `401 TOKEN_INVALID` dù đăng nhập Privy thành công
+Khoá hợp lệ nhưng không khớp app: kiểm tra `PRIVY_APP_ID` của backend trùng
+`NEXT_PUBLIC_PRIVY_APP_ID` của web (claim `aud`), khoá lấy đúng app dev/prod, và
+đồng hồ máy chủ không lệch quá 30 giây. Access token và identity token phải cùng
+một người dùng Privy.
+Dashboard Privy phải BẬT **"Return user data in an identity token"**: nếu tắt, identity token không có `linked_accounts` và bị từ chối.
+
+---
+
 # Module 02 — Profile & Portfolio
 
 Spec: `02_PROFILE_PORTFOLIO.md`. Profile sống CÙNG service này (quyết định

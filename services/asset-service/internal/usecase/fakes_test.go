@@ -13,10 +13,10 @@ import (
 
 	"github.com/google/uuid"
 
+	filescan "github.com/Tuanzeebee/Freelance-Digital/packages/go-filescan"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/redisx"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/repository"
-	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/scan"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/storage"
 )
 
@@ -266,18 +266,18 @@ type nopObject struct{ *bytes.Reader }
 func (nopObject) Close() error { return nil }
 
 type fakeScanner struct {
-	res      scan.Result
+	res      filescan.Result
 	err      error
 	failures int // fail this many calls with err, then succeed
 	calls    int
 }
 
-func (f *fakeScanner) Scan(_ context.Context, r io.Reader) (scan.Result, error) {
+func (f *fakeScanner) Scan(_ context.Context, r io.Reader) (filescan.Result, error) {
 	f.calls++
 	_, _ = io.Copy(io.Discard, r)
 	if f.failures > 0 {
 		f.failures--
-		return scan.Result{}, f.err
+		return filescan.Result{}, f.err
 	}
 	if f.failures < 0 { // negative: fail forever
 		return f.res, f.err

@@ -13,21 +13,21 @@ import (
 
 	"github.com/google/uuid"
 
+	filescan "github.com/Tuanzeebee/Freelance-Digital/packages/go-filescan"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/crypto"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/metrics"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/queue"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/repository"
-	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/scan"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/storage"
 )
 
 // bundleURLTTL bounds how long ai-service may fetch a staging bundle.
 const bundleURLTTL = 15 * time.Minute
 
-// Scanner is the antivirus surface (scan.Clamd).
+// Scanner is the antivirus surface (filescan.Clamd).
 type Scanner interface {
-	Scan(ctx context.Context, r io.Reader) (scan.Result, error)
+	Scan(ctx context.Context, r io.Reader) (filescan.Result, error)
 }
 
 // WorkerUsecase runs asset-worker jobs: verify an uploaded bundle (hash,
@@ -160,7 +160,7 @@ func (w *WorkerUsecase) process(ctx context.Context, a *entity.Asset) error {
 		return err
 	}
 	res, err := w.scanner.Scan(ctx, obj)
-	if errors.Is(err, scan.ErrSizeLimit) {
+	if errors.Is(err, filescan.ErrSizeLimit) {
 		return w.reject(ctx, a, entity.StatusUploadFailed, "SCAN_LIMIT")
 	}
 	if err != nil {
@@ -169,7 +169,10 @@ func (w *WorkerUsecase) process(ctx context.Context, a *entity.Asset) error {
 	}
 	if res.Infected {
 		metrics.Infected.Inc()
-		log.Printf("SECURITY: malware %q in asset %s (owner %s)", res.Signature, a.ID, a.OwnerID)
+		log.Printf("SECURITY: scanner finding %q in asset %s (owner %s)", res.Signature, a.ID, a.OwnerID)
+		if res.Heuristic() { // encrypted archive, macros, limits: unscannable, not proven malware
+			return w.reject(ctx, a, entity.StatusUploadFailed, "HEURISTIC: "+res.Signature)
+		}
 		return w.reject(ctx, a, entity.StatusUploadFailed, "MALWARE: "+res.Signature)
 	}
 

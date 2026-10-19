@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { 
   Search, 
@@ -9,32 +9,28 @@ import {
   Bookmark, 
   ShieldCheck, 
   Layers,
-  CheckCircle,
-  Sparkles
+  Briefcase,
+  Lock,
 } from 'lucide-react';
+
+import { errorMessage } from '../../../lib/api';
+import { formatDate } from '../../../lib/format';
+import { CATEGORY, formatBudget, useOpenJobs, type JobCategory, type JobView } from '../../../lib/jobs';
 
 interface FreelancerJobListViewProps {
   lang: 'VN' | 'EN';
-  onSelectJob: (job: JobListing) => void;
+  onSelectJob: (job: JobView) => void;
   theme: 'light' | 'dark';
 }
 
-interface JobListing {
-  id: number;
-  title: string;
-  desc: string;
-  skills: string[];
-  category: 'design' | 'dev' | 'writing' | 'marketing' | 'music';
-  featured: boolean;
-  budget: string;
-  duration: string;
-  posted: string;
-  image: string;
-  clientName: string;
-  clientAvatar?: string;
-}
+type JobTab = 'all' | JobCategory;
 
-type JobTab = 'all' | 'design' | 'dev' | 'writing' | 'marketing' | 'music';
+// VND ranges of the budget filter; a job matches when [min, max] overlaps the range.
+const BUDGET_RANGES: Record<string, [number, number]> = {
+  low: [0, 5_000_000],
+  mid: [5_000_000, 20_000_000],
+  high: [20_000_000, Infinity],
+};
 
 export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJobListViewProps) {
   const isVN = lang === 'VN';
@@ -42,9 +38,27 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
   // Filters state
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState<JobTab>('all');
-  const [bookmarkedJobs, setBookmarkedJobs] = useState<number[]>([]);
-  const [selectedCategory, setSelectedCategory] = useState('');
+  const [bookmarkedJobs, setBookmarkedJobs] = useState<string[]>([]);
   const [selectedBudget, setSelectedBudget] = useState('');
+  const [selectedSkill, setSelectedSkill] = useState('');
+
+  // Search hits the server, so wait for a pause in typing.
+  const [q, setQ] = useState('');
+  useEffect(() => {
+    const id = setTimeout(() => setQ(searchTerm.trim()), 300);
+    return () => clearTimeout(id);
+  }, [searchTerm]);
+
+  const { data, isLoading, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useOpenJobs({
+    category: activeTab === 'all' ? undefined : activeTab,
+    q: q || undefined,
+    skills: selectedSkill ? [selectedSkill] : undefined,
+  });
+  // ponytail: the budget filter only applies to the pages loaded so far; move it server-side (budget_min/max params) if lists get long
+  const range = BUDGET_RANGES[selectedBudget];
+  const jobs = (data?.pages.flatMap((p) => p.items) ?? []).filter(
+    (v) => !range || (v.job.budget_min_vnd <= range[1] && v.job.budget_max_vnd >= range[0]),
+  );
 
   const t = {
     VN: {
@@ -58,21 +72,24 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
       
       tabAll: "Tất cả",
       tabDesign: "Thiết kế & Đồ họa",
-      tabDev: "Lập trình & CNTT",
+      tabProgramming: "Lập trình & CNTT",
+      tabBlockchain: "Blockchain",
       tabWriting: "Viết lách & Dịch thuật",
       tabMarketing: "Marketing",
       tabMusic: "Âm nhạc & Âm thanh",
       
       sortBy: "Sắp xếp: Mới nhất",
-      featured: "Nổi bật",
-      verified: "Client đã xác minh",
+      loadMore: "Xem thêm",
+      retry: "Thử lại",
+      loading: "Đang tải...",
       guaranteed: "Thanh toán bảo đảm",
+      confidential: "Bảo mật (NDA)",
       
       budgetLabel: "Ngân sách",
       timeLabel: "Thời gian",
       postedLabel: "Đăng tải",
       applyNow: "Ứng tuyển ngay",
-      bookmarked: "Đã lưu vào danh sách yêu thích!"
+      bookmark: "Lưu job",
     },
     EN: {
       title: "Job Board",
@@ -85,124 +102,28 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
       
       tabAll: "All",
       tabDesign: "Design & Creative",
-      tabDev: "Programming & Tech",
+      tabProgramming: "Programming & Tech",
+      tabBlockchain: "Blockchain",
       tabWriting: "Writing & Translation",
       tabMarketing: "Marketing",
       tabMusic: "Music & Audio",
       
       sortBy: "Sort by: Newest",
-      featured: "Featured",
-      verified: "Client Verified",
+      loadMore: "Load more",
+      retry: "Try again",
+      loading: "Loading...",
       guaranteed: "Secure Escrow Payment",
+      confidential: "Confidential (NDA)",
       
       budgetLabel: "Budget",
       timeLabel: "Duration",
       postedLabel: "Posted",
       applyNow: "Apply Now",
-      bookmarked: "Added to favorites!"
+      bookmark: "Save job",
     }
   }[lang];
 
-  // Mocked job list based exactly on image mockup details!
-  const initialJobs: JobListing[] = [
-    {
-      id: 1,
-      title: isVN ? "Thiết kế landing page cho ứng dụng AI" : "Design landing page for AI application",
-      desc: isVN 
-        ? "Cần thiết kế landing page hiện đại, tối ưu UX/UI cho ứng dụng AI SaaS. Ưu tiên phong cách tối giản, chuyên nghiệp." 
-        : "Need a modern landing page design optimized for UX/UI for an AI SaaS application. Preference for minimalist, professional style.",
-      skills: ["UI/UX Design", "Figma", "Landing Page", "Web Design"],
-      category: "design",
-      featured: true,
-      budget: "400 - 600 USDC",
-      duration: "5 - 7 ngày",
-      posted: isVN ? "15 phút trước" : "15 mins ago",
-      image: "https://picsum.photos/seed/ai-landing-mockup/200/200",
-      clientName: "Trần Quang Huy"
-    },
-    {
-      id: 2,
-      title: isVN ? "Phát triển Smart Contract trên Solidity" : "Develop Smart Contract on Solidity",
-      desc: isVN 
-        ? "Viết smart contract cho hệ thống escrow và nft marketplace. Yêu cầu tối ưu gas và bảo mật cao." 
-        : "Develop highly secure smart contracts for escrow systems and NFT marketplaces. Gas optimization and strict security required.",
-      skills: ["Solidity", "Smart Contract", "Ethereum", "Web3.js"],
-      category: "dev",
-      featured: false,
-      budget: "800 - 1,200 USDC",
-      duration: "10 - 14 ngày",
-      posted: isVN ? "1 giờ trước" : "1 hr ago",
-      image: "https://picsum.photos/seed/solidity-crypto-dev/200/200",
-      clientName: "Nguyễn Thế Vĩ"
-    },
-    {
-      id: 3,
-      title: isVN ? "Thiết kế bộ nhận diện thương hiệu" : "Brand Identity Guidelines Design",
-      desc: isVN 
-        ? "Thiết kế logo, guideline và bộ nhận diện cho startup công nghệ blockchain." 
-        : "Design custom logo, brand guidelines, and visual corporate identity for an upcoming blockchain tech startup.",
-      skills: ["Branding", "Logo Design", "Illustrator", "Brand Guidelines"],
-      category: "design",
-      featured: false,
-      budget: "300 - 500 USDC",
-      duration: "7 - 10 ngày",
-      posted: isVN ? "3 giờ trước" : "3 hrs ago",
-      image: "https://picsum.photos/seed/branding-guidelines/200/200",
-      clientName: "Phạm Minh Hoàng"
-    },
-    {
-      id: 4,
-      title: isVN ? "Xây dựng Frontend DApp Staking & Yield Farming" : "Build DApp Staking & Yield Farming Frontend",
-      desc: isVN 
-        ? "Tích hợp Wagmi, Ethers và Tailwind CSS vào dashboard DeFi có biểu đồ staking real-time." 
-        : "Integrate Wagmi, Ethers, and Tailwind CSS into a DeFi dashboard featuring real-time staking charts.",
-      skills: ["React", "Next.js", "TypeScript", "Tailwind", "Web3"],
-      category: "dev",
-      featured: false,
-      budget: "1,200 - 1,800 USDC",
-      duration: "14 - 21 ngày",
-      posted: isVN ? "5 giờ trước" : "5 hrs ago",
-      image: "https://picsum.photos/seed/defi-staking-app/200/200",
-      clientName: "Alpha Capital Labs"
-    },
-    {
-      id: 5,
-      title: isVN ? "Thiết kế UI/UX Mobile App Ví Web3" : "UI/UX Mobile App Design for Web3 Wallet",
-      desc: isVN 
-        ? "Thiết kế giao diện mobile iOS/Android chuẩn Human Interface Guidelines cho ví đa chuỗi." 
-        : "Design mobile iOS/Android UI following Human Interface Guidelines for a multi-chain non-custodial wallet.",
-      skills: ["Mobile UI", "Figma", "Design System", "Crypto Wallet"],
-      category: "design",
-      featured: false,
-      budget: "600 - 900 USDC",
-      duration: "7 - 12 ngày",
-      posted: isVN ? "6 giờ trước" : "6 hrs ago",
-      image: "https://picsum.photos/seed/web3-mobile-wallet/200/200",
-      clientName: "Hyperion Labs"
-    }
-  ];
-
-  const filteredJobs = initialJobs.filter(job => {
-    // Category tabs filter
-    if (activeTab === 'design' && job.category !== 'design') return false;
-    if (activeTab === 'dev' && job.category !== 'dev') return false;
-    if (activeTab === 'writing' && job.category !== 'writing') return false;
-    
-    // Dropdown filters
-    if (selectedCategory && job.category !== selectedCategory) return false;
-    
-    // Search text filter
-    if (searchTerm) {
-      const query = searchTerm.toLowerCase();
-      const matchTitle = job.title.toLowerCase().includes(query);
-      const matchDesc = job.desc.toLowerCase().includes(query);
-      const matchSkills = job.skills.some(s => s.toLowerCase().includes(query));
-      return matchTitle || matchDesc || matchSkills;
-    }
-    return true;
-  });
-
-  const toggleBookmark = (id: number, e: React.MouseEvent) => {
+  const toggleBookmark = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     if (bookmarkedJobs.includes(id)) {
       setBookmarkedJobs(bookmarkedJobs.filter(item => item !== id));
@@ -222,15 +143,6 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
           <p className="text-xs md:text-sm text-slate-500 dark:text-slate-400 font-semibold mt-1">
             {t.desc}
           </p>
-        </div>
-
-        {/* Balance Badge */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800 rounded-2xl shadow-sm">
-            <span className="w-5 h-5 rounded-full bg-blue-600/10 text-blue-600 flex items-center justify-center font-bold text-[10px]">F</span>
-            <span className="text-xs font-extrabold text-slate-900 dark:text-white">1,250 USDC</span>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-          </div>
         </div>
       </div>
 
@@ -253,27 +165,29 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
           {/* Category Dropdown */}
           <div className="md:col-span-2 relative">
             <select 
-              value={selectedCategory} 
-              onChange={(e) => {
-                setSelectedCategory(e.target.value);
-                if(e.target.value) setActiveTab(e.target.value as JobTab);
-              }}
+              value={activeTab === 'all' ? '' : activeTab} 
+              onChange={(e) => setActiveTab((e.target.value || 'all') as JobTab)}
               className="w-full appearance-none pl-3.5 pr-8 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs font-extrabold text-slate-700 dark:text-slate-300 outline-none"
             >
               <option value="">{t.catSelect}</option>
               <option value="design">{isVN ? "Thiết kế & Đồ họa" : "Design & Creative"}</option>
-              <option value="dev">{isVN ? "Lập trình & CNTT" : "Programming & Tech"}</option>
+              <option value="programming">{isVN ? "Lập trình & CNTT" : "Programming & Tech"}</option>
+              <option value="blockchain">Blockchain</option>
             </select>
             <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
 
           {/* Skills dropdown */}
           <div className="md:col-span-2 relative">
-            <select className="w-full appearance-none pl-3.5 pr-8 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs font-extrabold text-slate-700 dark:text-slate-300 outline-none">
+            <select
+              value={selectedSkill}
+              onChange={(e) => setSelectedSkill(e.target.value)}
+              className="w-full appearance-none pl-3.5 pr-8 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs font-extrabold text-slate-700 dark:text-slate-300 outline-none"
+            >
               <option value="">{t.skillsSelect}</option>
-              <option value="figma">Figma</option>
-              <option value="solidity">Solidity</option>
-              <option value="branding">Branding</option>
+              <option value="Figma">Figma</option>
+              <option value="Solidity">Solidity</option>
+              <option value="Branding">Branding</option>
             </select>
             <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
@@ -286,9 +200,9 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
               className="w-full appearance-none pl-3.5 pr-8 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs font-extrabold text-slate-700 dark:text-slate-300 outline-none"
             >
               <option value="">{t.budgetSelect}</option>
-              <option value="low">300 - 500 USDC</option>
-              <option value="mid">500 - 1000 USDC</option>
-              <option value="high">&gt; 1000 USDC</option>
+              <option value="low">{isVN ? "Dưới 5 triệu" : "Under 5M VND"}</option>
+              <option value="mid">{isVN ? "5 – 20 triệu" : "5 – 20M VND"}</option>
+              <option value="high">{isVN ? "Trên 20 triệu" : "Over 20M VND"}</option>
             </select>
             <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
@@ -308,7 +222,8 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
             {([
               { id: 'all', label: t.tabAll },
               { id: 'design', label: t.tabDesign },
-              { id: 'dev', label: t.tabDev },
+              { id: 'programming', label: t.tabProgramming },
+              { id: 'blockchain', label: t.tabBlockchain },
               { id: 'writing', label: t.tabWriting },
               { id: 'marketing', label: t.tabMarketing },
               { id: 'music', label: t.tabMusic }
@@ -339,33 +254,40 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
 
       {/* JOBS BOARD LISTING */}
       <div className="space-y-4">
-        {filteredJobs.length > 0 ? (
-          filteredJobs.map((job) => {
+        {isLoading ? (
+          <p role="status" className="text-xs font-bold text-slate-400 text-center py-12">{t.loading}</p>
+        ) : error && !data ? (
+          <div role="alert" className="bg-red-50 dark:bg-red-950/20 border border-red-200/60 dark:border-red-900/20 rounded-2xl p-4">
+            <p className="text-xs text-red-600 dark:text-red-400 font-bold">{errorMessage(error, lang)}</p>
+            <button type="button" onClick={() => refetch()} className="mt-2 text-[11px] font-extrabold text-[#0052FF] dark:text-blue-400 hover:underline cursor-pointer">
+              {t.retry}
+            </button>
+          </div>
+        ) : jobs.length > 0 ? (
+          <>
+          {error && (
+            <p role="alert" className="text-[11px] font-bold text-red-600 dark:text-red-400">
+              {errorMessage(error, lang)}{' '}
+              <button type="button" onClick={() => refetch()} className="text-[#0052FF] dark:text-blue-400 font-extrabold hover:underline cursor-pointer">
+                {t.retry}
+              </button>
+            </p>
+          )}
+          {jobs.map((view) => {
+            const { job } = view;
             const isBookmarked = bookmarkedJobs.includes(job.id);
+            const cat = job.category ? CATEGORY[job.category] : null;
+            const CategoryIcon = cat?.icon ?? Briefcase;
             return (
               <motion.div
                 key={job.id}
-                onClick={() => onSelectJob(job)}
+                onClick={() => onSelectJob(view)}
                 className="group bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700 rounded-3xl p-5 md:p-6 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-sm transition-all cursor-pointer hover:shadow-md relative overflow-hidden"
               >
-                {/* Featured glowing strip if active */}
-                {job.featured && (
-                  <div className="absolute top-0 bottom-0 left-0 w-1 bg-amber-500" />
-                )}
-
                 <div className="flex items-start gap-4">
-                  {/* Job Image Thumbnail */}
-                  <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl overflow-hidden shrink-0 border border-slate-200/80 dark:border-slate-700/80 shadow-sm mt-1 md:mt-0 bg-slate-100 dark:bg-slate-800">
-                    <img 
-                      src={job.image} 
-                      alt={job.title} 
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      onError={(e) => {
-                        // Fallback placeholder if network fails
-                        (e.target as HTMLImageElement).src = 'https://picsum.photos/seed/job-project-fallback/200/200';
-                      }}
-                    />
+                  {/* Category icon (jobs have no cover image) */}
+                  <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl overflow-hidden shrink-0 border border-slate-200/80 dark:border-slate-700/80 shadow-sm mt-1 md:mt-0 bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+                    <CategoryIcon className="w-7 h-7" />
                   </div>
 
                   <div className="text-left space-y-1.5">
@@ -373,22 +295,23 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
                       <h3 className="text-base font-extrabold font-heading text-slate-900 dark:text-white hover:text-blue-600 transition-colors">
                         {job.title}
                       </h3>
-                      {job.featured && (
-                        <span className="px-2.5 py-0.5 bg-amber-100 text-amber-700 dark:bg-amber-950/20 dark:text-amber-400 text-[10px] font-extrabold rounded-lg uppercase tracking-wider flex items-center gap-1">
-                          <Sparkles className="w-3 h-3 fill-amber-500 text-amber-500" />
-                          {t.featured}
+                      {job.visibility === 'nda' && (
+                        <span className="flex items-center gap-1 px-2 py-0.5 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 text-[10px] font-extrabold rounded-lg border border-amber-200/60 dark:border-amber-900/30">
+                          <Lock className="w-3 h-3" />
+                          {t.confidential}
                         </span>
                       )}
                     </div>
 
-                    <p className="text-xs text-slate-500 dark:text-slate-400 font-bold max-w-[65ch] leading-relaxed">
-                      {job.desc}
+                    {/* A confidential job's description stays behind the NDA; the list only has its summary. */}
+                    <p className="text-xs text-slate-500 dark:text-slate-400 font-bold max-w-[65ch] leading-relaxed line-clamp-2">
+                      {job.visibility === 'nda' ? job.summary : job.description}
                     </p>
 
                     {/* Skill Tags */}
                     <div className="flex flex-wrap gap-1.5 pt-1.5">
                       {job.skills.map(skill => (
-                        <span 
+                        <span
                           key={skill}
                           className="px-2.5 py-1 bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 text-[10px] font-bold rounded-lg border border-slate-100 dark:border-slate-800/30"
                         >
@@ -399,10 +322,6 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
 
                     {/* Verification standard */}
                     <div className="flex items-center gap-4 pt-2.5 text-[10px] font-extrabold text-slate-400">
-                      <div className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                        <CheckCircle className="w-3.5 h-3.5" />
-                        <span>{t.verified}</span>
-                      </div>
                       <div className="flex items-center gap-1 text-blue-600 dark:text-blue-400">
                         <ShieldCheck className="w-3.5 h-3.5" />
                         <span>{t.guaranteed}</span>
@@ -416,32 +335,34 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
                   <div className="text-left md:text-right text-[11px] font-bold text-slate-400 space-y-1 md:space-y-1.5">
                     <div className="flex items-center md:justify-end gap-1.5">
                       <span className="font-bold text-slate-400">{t.budgetLabel}:</span>
-                      <span className="font-extrabold text-slate-900 dark:text-slate-100">{job.budget}</span>
+                      <span className="font-extrabold text-slate-900 dark:text-slate-100">{formatBudget(job)}</span>
                     </div>
                     <div className="flex items-center md:justify-end gap-1.5">
                       <span className="font-bold text-slate-400">{t.timeLabel}:</span>
-                      <span className="font-extrabold text-slate-900 dark:text-slate-100">{job.duration}</span>
+                      <span className="font-extrabold text-slate-900 dark:text-slate-100">{isVN ? `${job.duration_days} ngày` : `${job.duration_days} days`}</span>
                     </div>
                     <div className="flex items-center md:justify-end gap-1.5 text-[10px]">
                       <span className="font-bold text-slate-400">{t.postedLabel}:</span>
-                      <span className="font-extrabold text-slate-800 dark:text-slate-300">{job.posted}</span>
+                      <span className="font-extrabold text-slate-800 dark:text-slate-300">{formatDate(job.published_at, lang)}</span>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <button 
+                    <button
                       onClick={(e) => toggleBookmark(job.id, e)}
+                      aria-label={t.bookmark}
+                      aria-pressed={isBookmarked}
                       className={`p-2.5 rounded-xl border transition-all ${
-                        isBookmarked 
-                          ? 'bg-rose-50 border-rose-200 text-rose-500' 
+                        isBookmarked
+                          ? 'bg-rose-50 border-rose-200 text-rose-500'
                           : 'bg-white dark:bg-[#121824] border-slate-200 dark:border-slate-800 text-slate-400 hover:text-rose-500'
                       }`}
                     >
                       <Bookmark className={`w-4 h-4 ${isBookmarked ? 'fill-rose-500' : ''}`} />
                     </button>
 
-                    <button 
-                      onClick={() => onSelectJob(job)}
+                    <button
+                      onClick={(e) => { e.stopPropagation(); onSelectJob(view); }}
                       className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold rounded-xl transition-all shadow-sm active:scale-95 cursor-pointer"
                     >
                       {t.applyNow}
@@ -450,7 +371,20 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
                 </div>
               </motion.div>
             );
-          })
+          })}
+          {hasNextPage && (
+            <div className="flex justify-center pt-2">
+              <button
+                type="button"
+                onClick={() => fetchNextPage()}
+                disabled={isFetchingNextPage}
+                className="px-6 py-2.5 bg-white dark:bg-[#121824] border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-extrabold hover:bg-slate-50 transition-all shadow-sm cursor-pointer disabled:opacity-60"
+              >
+                {isFetchingNextPage ? t.loading : t.loadMore}
+              </button>
+            </div>
+          )}
+          </>
         ) : (
           <div className="text-center p-12 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-3xl space-y-3">
             <Layers className="w-10 h-10 text-slate-300 mx-auto" />

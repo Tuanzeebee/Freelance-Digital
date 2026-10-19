@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.matching.router as matching_router
+from app.matching.services.bm25_index import FreelancerBM25Index
 from app.matching.services.translator import TranslationError
 from main import app
 
@@ -137,3 +138,94 @@ def test_matching_health_shape(client):
     body = resp.json()
     assert body["bm25_index_size"] > 0
     assert body["sbert_loaded"] is False
+
+
+@pytest.fixture()
+def card_client(tmp_path, monkeypatch):
+    """Empty index + tmp persistence path: needs no merged_clean.csv, never touches models/."""
+    monkeypatch.setattr(matching_router, "_bm25_index", FreelancerBM25Index())
+    monkeypatch.setattr(matching_router, "_INDEX_PATH", tmp_path / "bm25.pkl")
+    with TestClient(app) as c:
+        yield c
+
+
+def test_match_returns_profile_fields(card_client):
+    matching_router.apply_match_card(
+        {
+            "account_id": "acc-zz",
+            "username": "zed",
+            "display_name": "Zed Z",
+            "avatar_url": "https://cdn/z.png",
+            "headline": "Zzqxfigma designer",
+            "bio": "",
+            "skills": ["zzqxfigma"],
+            "rating": 4.2,
+            "rating_count": 1,
+            "active": True,
+        }
+    )
+    body = card_client.post(
+        MATCH_URL, json={"title": "zzqxfigma", "required_skills": ["zzqxfigma"], "top_k": 3}
+    ).json()
+    top = body["matches"][0]
+    assert top["id"] == "acc-zz"
+    assert (top["username"], top["display_name"], top["avatar_url"], top["rating"]) == (
+        "zed", "Zed Z", "https://cdn/z.png", 4.2,
+    )
+
+
+def test_match_empty_index_returns_empty_list(card_client):
+    resp = card_client.post(MATCH_URL, json={"title": "python developer", "top_k": 3})
+    assert resp.status_code == 200
+    assert resp.json()["matches"] == []
+
+
+def _card(account_id: str, headline: str, skills: list[str], bio: str = "") -> dict:
+    return {"account_id": account_id, "username": account_id, "display_name": account_id, "avatar_url": "",
+            "headline": headline, "bio": bio, "skills": skills, "rating": 4.0, "rating_count": 1, "active": True}
+
+
+def test_match_no_shared_term_returns_empty(card_client):
+    # BM25 returns its top-k even at score 0; a freelancer sharing no term with the job is no match.
+    matching_router.apply_match_card(_card("acc-a", "Zzqxfigma designer", ["zzqxfigma"]))
+    resp = card_client.post(MATCH_URL, json={"title": "python backend", "required_skills": ["django"], "top_k": 3})
+    assert resp.status_code == 200
+    assert resp.json()["matches"] == []
+
+
+def test_match_shared_function_words_only_is_no_match(card_client):
+    # Prose shares "a"/"in"/"for" with every bio; that is no match (seen live on p3e2e).
+    matching_router.apply_match_card(_card("acc-g", "Zzqxgolang backend engineer", ["zzqxgolang"], bio="APIs in Go for a shop"))
+    resp = card_client.post(MATCH_URL, json={"title": "Design a landing page in Zzqxfigma for a cafe", "top_k": 3})
+    assert resp.json()["matches"] == []
+
+
+def test_match_tiny_index_keeps_real_matches(card_client):
+    # With 1-2 cards BM25Okapi scores a shared term at <= 0 (IDF), so the filter is on term overlap, not score.
+    matching_router.apply_match_card(_card("acc-a", "Zzqxfigma designer", ["zzqxfigma"]))
+    matching_router.apply_match_card(_card("acc-b", "Zzqxgolang engineer", ["zzqxgolang"]))
+    body = card_client.post(MATCH_URL, json={"title": "zzqxfigma", "required_skills": ["zzqxfigma"], "top_k": 3}).json()
+    assert [m["id"] for m in body["matches"]] == ["acc-a"]
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"title": "x" * 121},
+        {"description": "x" * 5001},
+        {"required_skills": ["s"] * 16},
+        {"required_skills": ["x" * 51]},
+        {"experience_level": "x" * 51},
+        {"top_k": 0},
+        {"top_k": 51},
+    ],
+)
+def test_match_request_over_job_limits_is_422(card_client, patch):
+    # Same bounds as job-service (title 120, description 5000, 15 skills x 50), so one call stays cheap.
+    payload = {"title": "python developer", "top_k": 3, **patch}
+    assert card_client.post(MATCH_URL, json=payload).status_code == 422
+
+
+def test_match_request_at_job_limits_is_accepted(card_client):
+    payload = {"title": "x" * 120, "description": "y" * 5000, "required_skills": ["z" * 50] * 15, "top_k": 50}
+    assert card_client.post(MATCH_URL, json=payload).status_code == 200

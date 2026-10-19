@@ -32,7 +32,7 @@ asset-worker `:9090/metrics`, RabbitMQ `:15692` (queue depth).
 | `asset_queue_messages_total{routing_key,result}` | consumed events: `ok`, `dropped` (permanent error), `requeue`, `dead` (→ DLQ) |
 | `asset_queue_handle_seconds{routing_key}` | handler latency; `asset.process` = bundle pipeline |
 | `asset_outbox_published_total`, `asset_outbox_errors_total` | relay throughput / failing rounds |
-| `asset_clamav_errors_total`, `asset_malware_detected_total` | scanner errors vs real detections |
+| `asset_clamav_errors_total`, `asset_malware_detected_total` | scanner errors vs detections; `asset_malware_detected_total` also counts heuristic rejections (reason prefix `HEURISTIC:`, e.g. encrypted/over-limit/macro files), not only confirmed malware |
 | `asset_detection_verdicts_total{verdict}` | ai-service verdicts (`ERROR` = AI failing) |
 | `http_requests_total{method,route,status}`, `http_request_duration_seconds` | API traffic |
 | `rabbitmq_queue_messages_ready{queue=...}` | backlog per queue (RabbitMQ plugin) |

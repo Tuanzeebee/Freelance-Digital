@@ -70,6 +70,14 @@ class DetectionEngine:
     def __init__(self) -> None:
         _bootstrap()
         from src import config
+        from src.frontend import registry
+
+        # module3 degrades to regex tokens when a grammar is missing, which is
+        # right for one exotic language but blinds the whole engine when the
+        # tree-sitter pack itself is absent: the index never matches regex
+        # tokens. Refuse to serve rather than pass copied code as "safe".
+        if registry.get_parser("java") is None:
+            raise RuntimeError("tree-sitter grammars unavailable: install tree-sitter-language-pack")
         from src.pipeline.query import QueryEngine
 
         self.config = config

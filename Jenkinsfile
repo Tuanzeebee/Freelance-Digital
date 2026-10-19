@@ -100,7 +100,7 @@ pipeline {
                 steps {
                   sh '''
                     set -eu
-                    docker run --rm \
+                    docker run --rm --pull=always \
                       -v "$WORKSPACE/services/${SERVICE}":/src \
                       -w /src ${GO_IMAGE} sh -c "
                         set -e

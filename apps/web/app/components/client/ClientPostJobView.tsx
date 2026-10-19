@@ -7,19 +7,20 @@ import {
   X, 
   Sparkles, 
   CheckCircle, 
-  Lightbulb, 
-  ChevronDown, 
-  DollarSign, 
-  Briefcase, 
+  Lightbulb,
+  ChevronDown,
+  Briefcase,
   ArrowLeft, 
   ArrowRight, 
   Sliders, 
   ShieldCheck, 
   FileText, 
   Paperclip, 
-  CheckCircle2, 
-  Brain, 
-  UploadCloud, 
+  CheckCircle2,
+  FlaskConical,
+  AlertCircle,
+  Loader2,
+  UploadCloud,
   Check, 
   Zap,
   Search,
@@ -28,24 +29,149 @@ import {
   FileSpreadsheet,
   FileImage,
   FileCode2,
+  History,
   Trash2
 } from 'lucide-react';
 
+import { ApiError, errorMessage } from '../../../lib/api';
+import { formatBytes, formatVND, parseVND } from '../../../lib/format';
+import MoneyInput from './MoneyInput';
+import NdaPreviewDialog from './NdaPreviewDialog';
+import NdaArticleEditor from '../nda/NdaArticleEditor';
+import HelpTip from '../shared/HelpTip';
+import { clearJobDraft, jobDraftKey, loadJobDraft, saveJobDraft } from '../../../lib/jobDraft';
+import { useSession } from '../../../lib/session';
+import {
+  ATTACH_ACCEPT,
+  MAX_NDA_TERMS,
+  MAX_SUMMARY,
+  MAX_VND,
+  MIN_VND,
+  NDA_DISCLAIMER,
+  addDays,
+  aiPriceTiers,
+  demoPriceTiers,
+  draftDescription,
+  LEVEL_OPTIONS,
+  isAllowedAttachment,
+  rejectReasonText,
+  toJobInput,
+  uploadAttachment,
+  useJob,
+  useJobBudgetSuggestion,
+  daysOrUndefined,
+  useJobMutations,
+  useNdaTemplates,
+  validateStep,
+  vnToday,
+  type Attachment,
+  type Job,
+  type JobBudgetSuggestion,
+  type JobCategory,
+  type JobLevel,
+  type JobStatus,
+  type JobVisibility,
+  type NdaArticle,
+  type NdaMode,
+  type ProjectType,
+  type ScanStatus,
+  type WizardState,
+} from '../../../lib/jobs';
+
 interface ClientPostJobViewProps {
   lang: 'VN' | 'EN';
-  onContinueToMatching: (projectData?: ProjectData) => void;
   theme: 'light' | 'dark';
+  /** Re-open an existing job (e.g. "Edit job" from matching); omitted = empty form. */
+  initialJob?: Job;
+  onContinueToMatching: (job: Job) => void;
 }
 
-export interface ProjectData {
-  title: string;
-  category: string;
-  budget: string;
-  duration: string;
-  skills: string[];
-  description?: string;
-  deliverables?: string[];
-  level?: string;
+const CATEGORY_OPTIONS: [JobCategory, string, string][] = [
+  ['design', 'Thiết kế & UI/UX', 'UI/UX & Design'],
+  ['programming', 'Lập trình Frontend / Fullstack', 'Frontend / Fullstack Dev'],
+  ['blockchain', 'Smart Contract & Web3 DApp', 'Smart Contract & Web3'],
+  ['writing', 'Viết lách & Content Marketing', 'Content & Copywriting'],
+  ['marketing', 'Growth Marketing & SEO', 'Growth & Community'],
+  ['music', 'Âm nhạc & Âm thanh', 'Music & Audio'],
+];
+
+/** Server field (snake_case, from VALIDATION_ERROR details) → the wizard step that edits it. */
+const FIELD_STEP: Record<string, 1 | 2 | 3> = {
+  title: 1, category: 1, project_type: 1, level: 1, skills: 1,
+  visibility: 1, summary: 1, nda_penalty_vnd: 1, nda_extra_terms: 1,
+  nda_mode: 1, nda_template: 1, nda_articles: 1, nda_file_id: 1,
+  description: 2, deliverables: 2, target_audience: 2, figma_url: 2,
+  budget_type: 3, budget_min_vnd: 3, budget_max_vnd: 3, duration_days: 3, deadline: 3,
+};
+
+const VISIBILITIES: JobVisibility[] = ['public', 'anonymous', 'nda'];
+/** nda_articles[3].body → nda_articles: the step and label of a server field. */
+const baseField = (k: string) => k.replace(/\[.*$/, '');
+const DEFAULT_NDA_TEMPLATE = 'general-v2';
+/** Characters as the server counts them: after trimming, one per code point. */
+const charCount = (s: string) => [...s.trim()].length;
+const TEXTAREA =
+  'w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border focus:bg-white dark:focus:bg-[#121824] text-xs md:text-sm font-medium text-slate-900 dark:text-white transition-all outline-none resize-none leading-relaxed disabled:opacity-60 disabled:cursor-not-allowed';
+const borderFor = (bad: boolean) => (bad ? 'border-rose-400 dark:border-rose-700 focus:border-rose-500' : 'border-slate-200 dark:border-slate-800 focus:border-blue-500');
+
+const MAX_FILE_BYTES = 52_428_800; // job-service per-file limit
+const DEFAULT_DAYS = '7';
+const EPOCH = new Date(0);
+
+/** One row of the attachment list: a server attachment, or a file still being declared/uploaded. */
+interface UploadItem {
+  key: string;
+  id?: string;
+  name: string;
+  size: number;
+  status: ScanStatus;
+  uploading: boolean;
+  reason?: string;
+  error?: string;
+  /** Named in an ATTACHMENTS_PENDING error: blocks publishing until removed. */
+  stuck?: boolean;
+}
+
+// A server file still `pending` with no upload running in this tab (e.g. the tab was closed mid-upload) blocks publishing.
+const toItem = (a: Attachment): UploadItem => ({
+  key: a.id, id: a.id, name: a.filename, size: a.size_bytes, status: a.scan_status, uploading: false,
+  reason: a.reject_reason || undefined, stuck: a.scan_status === 'pending',
+});
+
+const amountInput = (n: number | undefined) => (n && n > 0 ? String(n) : '');
+const groupVND = (n: number) => n.toLocaleString('vi-VN');
+
+/** Wizard fields from an existing job, or an empty form (deadline = today in Vietnam + default duration). */
+function initialWizard(job: Job | undefined, now: Date): WizardState {
+  const days = job?.duration_days ? String(job.duration_days) : DEFAULT_DAYS;
+  const fixed = job?.budget_type === 'fixed';
+  return {
+    title: job?.title ?? '',
+    category: job?.category ?? '',
+    projectType: job?.project_type || 'one_time',
+    level: job?.level || 'intermediate',
+    skills: job?.skills ?? [],
+    description: job?.description ?? '',
+    deliverables: job?.deliverables ?? [],
+    targetAudience: job?.target_audience ?? '',
+    figmaUrl: job?.figma_url ?? '',
+    budgetType: fixed ? 'fixed' : 'range',
+    budgetMin: fixed ? '' : amountInput(job?.budget_min_vnd),
+    budgetMax: fixed ? '' : amountInput(job?.budget_max_vnd),
+    fixedBudget: fixed ? amountInput(job?.budget_min_vnd) : '',
+    effortDays: '',
+    durationDays: days,
+    deadline: job?.deadline || addDays(vnToday(now), Number(days)),
+    visibility: job?.visibility || 'public',
+    summary: job?.summary ?? '',
+    ndaPenalty: amountInput(job?.nda_penalty_vnd),
+    ndaExtraTerms: job?.nda_extra_terms ?? '',
+    // ADR-014: a new NDA starts from an industry template; an nda job saved before keeps its P0 fields ("").
+    ndaMode: job?.nda_mode || (job?.visibility === 'nda' ? '' : 'template'),
+    ndaTemplate: job?.nda_mode === 'template' ? job.nda_template : DEFAULT_NDA_TEMPLATE,
+    ndaArticles: job?.nda_articles ?? [],
+    ndaFileId: job?.nda_file_id ?? null,
+  };
 }
 
 interface SkillOption {
@@ -58,13 +184,6 @@ interface DeliverableOption {
   name: string;
   category: 'Design' | 'Frontend' | 'Backend' | 'Web3' | 'Docs';
   popular?: boolean;
-}
-
-interface UploadedAttachment {
-  id: string;
-  name: string;
-  size: string;
-  type?: string;
 }
 
 const SKILL_CATALOG: SkillOption[] = [
@@ -128,6 +247,9 @@ const SKILL_CATALOG: SkillOption[] = [
   { name: 'Community Management', category: 'Marketing' }
 ];
 
+// job-service limit (ValidatePublish: deliverables 1..10).
+const MAX_DELIVERABLES = 10;
+
 const DELIVERABLE_CATALOG: DeliverableOption[] = [
   // Design
   { name: 'Figma Prototype hoàn chỉnh (Desktop & Mobile)', category: 'Design', popular: true },
@@ -153,18 +275,47 @@ const DELIVERABLE_CATALOG: DeliverableOption[] = [
   { name: 'Video hướng dẫn vận hành & cài đặt', category: 'Docs' }
 ];
 
-export default function ClientPostJobView({ lang, onContinueToMatching }: ClientPostJobViewProps) {
+/** "Nhập lại từ đầu" remounts the wizard on an empty form (or the saved job). */
+export default function ClientPostJobView(props: ClientPostJobViewProps) {
+  const [round, setRound] = useState(0);
+  return <PostJobWizard key={round} {...props} onStartOver={() => setRound((r) => r + 1)} />;
+}
+
+function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: ClientPostJobViewProps & { onStartOver: () => void }) {
   const isVN = lang === 'VN';
+  const { create, update, publish, removeAttachment } = useJobMutations();
+  // What the client typed survives a reload or a dropped connection (lib/jobDraft);
+  // a job saved on the server after that local copy wins over it.
+  const draftKey = jobDraftKey(useSession()?.accountId, initialJob?.id);
+  const [{ init, restored }] = useState(() => {
+    const blank = initialWizard(initialJob, new Date());
+    const d = loadJobDraft(draftKey, blank);
+    const fresh = d && !(initialJob && Date.parse(initialJob.updated_at) > d.savedAt) ? d : null;
+    const saved = fresh?.wizard ?? blank;
+    // loadJobDraft only checks that visibility is a string; anything but a known choice reads as public.
+    return { init: VISIBILITIES.includes(saved.visibility) ? saved : { ...saved, visibility: 'public' as const }, restored: fresh };
+  });
+  const [showRestored, setShowRestored] = useState(!!restored);
+  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(restored?.savedAt ?? null);
 
   // Wizard active step: 1 to 5
-  const [activeStep, setActiveStep] = useState<number>(1);
+  const [activeStep, setActiveStep] = useState<number>(restored?.step ?? 1);
+
+  // The job this wizard edits; created as a draft on the first save or file upload.
+  const [jobId, setJobId] = useState<string | null>(initialJob?.id ?? restored?.jobId ?? null);
+  const [jobStatus, setJobStatus] = useState<JobStatus | null>(initialJob?.status ?? (restored?.jobId ? 'draft' : null));
+  const createOnce = useRef<Promise<Job> | null>(null);
+  const uploadSeq = useRef(0);
+  // Rows the client removed while their upload was still running (by row key).
+  const removedKeys = useRef(new Set<string>());
+  const [removing, setRemoving] = useState<string[]>([]);
 
   // Step 1: Thông tin cơ bản (Basic Info)
-  const [jobTitle, setJobTitle] = useState(isVN ? 'Thiết kế landing page cho ứng dụng AI' : 'Design landing page for AI application');
-  const [category, setCategory] = useState('Design');
-  const [projectType, setProjectType] = useState<'once' | 'long'>('once');
-  const [level, setLevel] = useState('Intermediate');
-  const [skills, setSkills] = useState(['UI/UX Design', 'Figma', 'Landing Page', 'Web3']);
+  const [jobTitle, setJobTitle] = useState(init.title);
+  const [category, setCategory] = useState<JobCategory | ''>(init.category);
+  const [projectType, setProjectType] = useState<ProjectType>(init.projectType);
+  const [level, setLevel] = useState<JobLevel>(init.level);
+  const [skills, setSkills] = useState<string[]>(init.skills);
   const [newSkill, setNewSkill] = useState('');
   
   // Skills Combobox specific state
@@ -173,49 +324,102 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
   const skillsComboboxRef = useRef<HTMLDivElement>(null);
 
   // Step 2: Yêu cầu chi tiết (Detailed Requirements)
-  const [description, setDescription] = useState(
-    isVN 
-      ? 'Cần thiết kế landing page hiện đại, tối ưu UX/UI cho sản phẩm AI SaaS quản lý quy trình. Phong cách tối giản, chuẩn Responsive, bàn giao đầy đủ file Figma và Design System.'
-      : 'Seeking a modern landing page design optimized for UX/UI for an AI SaaS workflow tool. Minimalist style, fully responsive, delivering Figma prototype and design system.'
-  );
-  
+  const [description, setDescription] = useState(init.description);
+
   // Deliverables Combobox specific state
-  const [deliverables, setDeliverables] = useState<string[]>([
-    isVN ? 'Figma Prototype hoàn chỉnh (Desktop & Mobile)' : 'Complete Figma Prototype (Desktop & Mobile)',
-    isVN ? 'Design System & Bộ UI Components tiêu chuẩn' : 'Design System & Standard UI Components',
-    isVN ? 'Bộ Asset xuất SVG/PNG độ phân giải cao' : 'High-res SVG/PNG Asset Export Pack',
-    isVN ? 'Tài liệu hướng dẫn bàn giao (Handoff Documentation)' : 'Handoff documentation & guidelines'
-  ]);
+  const [deliverables, setDeliverables] = useState<string[]>(init.deliverables);
   const [newDeliverable, setNewDeliverable] = useState('');
   const [isDeliverablesOpen, setIsDeliverablesOpen] = useState(false);
   const [selectedDeliverableCategory, setSelectedDeliverableCategory] = useState<'All' | 'Design' | 'Frontend' | 'Backend' | 'Web3' | 'Docs'>('All');
   const deliverablesComboboxRef = useRef<HTMLDivElement>(null);
+  const deliverableInputRef = useRef<HTMLInputElement>(null);
 
-  const [targetAudience, setTargetAudience] = useState(isVN ? 'Người dùng Web3, nhà phát triển AI và doanh nghiệp B2B SaaS' : 'Web3 users, AI developers, and B2B SaaS teams');
-  
-  // File Upload Attachments state
-  const [attachments, setAttachments] = useState<UploadedAttachment[]>([
-    { id: '1', name: 'Brand_Guidelines_v2.pdf', size: '2.4 MB', type: 'pdf' },
-    { id: '2', name: 'Wireframe_Draft.fig', size: '8.1 MB', type: 'fig' }
-  ]);
+  const [targetAudience, setTargetAudience] = useState(init.targetAudience);
+  const [figmaUrl, setFigmaUrl] = useState(init.figmaUrl);
+  const [figmaTouched, setFigmaTouched] = useState(false);
+
+  // Who may read the details, and the NDA terms. The server freezes visibility, penalty and extra terms once the job is open.
+  const [visibility, setVisibility] = useState<JobVisibility>(init.visibility);
+  const [summary, setSummary] = useState(init.summary);
+  const [ndaPenalty, setNdaPenalty] = useState(init.ndaPenalty);
+  const [ndaExtraTerms, setNdaExtraTerms] = useState(init.ndaExtraTerms);
+  const [ndaMode, setNdaMode] = useState<NdaMode>(init.ndaMode);
+  const [ndaTemplate, setNdaTemplate] = useState(init.ndaTemplate);
+  const [ndaArticles, setNdaArticles] = useState<NdaArticle[]>(init.ndaArticles);
+  const [ndaFileId, setNdaFileId] = useState<string | null>(init.ndaFileId);
+  // The PDF of a file-mode NDA while it uploads and is scanned; publishing waits for `clean`.
+  const [ndaFile, setNdaFile] = useState<{ name: string; status: ScanStatus; reason?: string; error?: string; uploading?: boolean } | null>(null);
+  const templatesQuery = useNdaTemplates(visibility === 'nda');
+  const ndaTemplates = templatesQuery.data ?? [];
+  const currentTemplate = ndaTemplates.find((x) => x.code === ndaTemplate);
+  // A template chosen with no articles yet gets the template's own (once they load).
+  if (ndaMode === 'template' && currentTemplate && ndaArticles.length === 0) setNdaArticles(currentTemplate.articles.map((a) => ({ ...a })));
+  // The publish confirmation: the NDA preview with a tick box, publishing with the hash on screen (ADR-014 C2).
+  const [ndaConfirm, setNdaConfirm] = useState<{ trigger: HTMLElement; jobId: string } | null>(null);
+  // NDA errors show under their field once the client tried to move on, publish or preview.
+  const [ndaTouched, setNdaTouched] = useState(false);
+  // The open "Xem trước NDA" dialog (and the button to give focus back to); previewing = saving the draft first.
+  const [ndaPreview, setNdaPreview] = useState<{ trigger: HTMLElement } | null>(null);
+  const [previewing, setPreviewing] = useState(false);
+
+  // File Upload Attachments state (a re-opened job brings its server-side files, incl. pending/rejected)
+  const [attachments, setAttachments] = useState<UploadItem[]>([]);
+  const { data: savedJob } = useJob(initialJob?.id ?? restored?.jobId ?? undefined);
+  const [seededFrom, setSeededFrom] = useState<typeof savedJob>();
+  if (savedJob && !seededFrom) {
+    setSeededFrom(savedJob);
+    setAttachments((prev) => [...savedJob.attachments.map(toItem), ...prev]);
+  }
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [isOptimizing, setIsOptimizing] = useState(false);
-
   // Step 3: Ngân sách & Thời gian (Budget & Timeline)
-  const [pricingType, setPricingType] = useState<'range' | 'fixed'>('range');
-  const [budgetMin, setBudgetMin] = useState('450');
-  const [budgetMax, setBudgetMax] = useState('650');
-  const [fixedBudget, setFixedBudget] = useState('500');
-  const [currency, setCurrency] = useState<'USDC' | 'USDT' | 'ETH'>('USDC');
-  const [durationDays, setDurationDays] = useState('7');
-  const [deadlineDate, setDeadlineDate] = useState('2025-06-15');
-  const [escrowMilestones, setEscrowMilestones] = useState<'1' | '2' | '3'>('2');
+  const [pricingType, setPricingType] = useState<'range' | 'fixed'>(init.budgetType);
+  const [budgetMin, setBudgetMin] = useState(init.budgetMin);
+  const [budgetMax, setBudgetMax] = useState(init.budgetMax);
+  const [fixedBudget, setFixedBudget] = useState(init.fixedBudget);
+  const [effortDays, setEffortDays] = useState(init.effortDays);
+  const [durationDays, setDurationDays] = useState(init.durationDays);
+  const [deadlineDate, setDeadlineDate] = useState(init.deadline);
+  // The default deadline follows the duration until the client picks a date.
+  const [deadlineTouched, setDeadlineTouched] = useState(!!initialJob?.deadline || !!restored);
+
+  // ADR-013: AI budget = VN day rate x work days. The work days and the budget are prefilled once
+  // per suggestion, only into fields the client has not typed in, so whatever the client types
+  // wins; a budget the AI filled follows the work days. No data (ai-service down,
+  // rate-limited) = step 4 keeps its demo tiers.
+  const budgetAI = useJobBudgetSuggestion(category, level, jobTitle, skills, effortDays, activeStep >= 3);
+  const aiBudget = budgetAI.data;
+  const [aiFilled, setAiFilled] = useState(''); // the budget fields as the AI last filled them
+  const fillAIBudget = (s: JobBudgetSuggestion) => {
+    if (pricingType === 'fixed') {
+      setFixedBudget(String(s.p50));
+      setAiFilled(String(s.p50));
+    } else {
+      setBudgetMin(String(s.p25));
+      setBudgetMax(String(s.p75));
+      setAiFilled(`${s.p25}|${s.p75}`);
+    }
+  };
+  const prefillKey = aiBudget && activeStep === 3 ? [pricingType, aiBudget.p25, aiBudget.p50, aiBudget.p75].join(':') : '';
+  const [prefilledKey, setPrefilledKey] = useState('');
+  if (aiBudget && prefillKey && prefillKey !== prefilledKey) {
+    setPrefilledKey(prefillKey);
+    const current = pricingType === 'fixed' ? fixedBudget : `${budgetMin}|${budgetMax}`;
+    if (current === (pricingType === 'fixed' ? '' : '|') || current === aiFilled) fillAIBudget(aiBudget);
+  }
+  const effortKey = aiBudget && activeStep === 3 ? String(aiBudget.effort_days.p50) : '';
+  const [effortFilledKey, setEffortFilledKey] = useState('');
+  if (effortKey && effortKey !== effortFilledKey) {
+    setEffortFilledKey(effortKey);
+    if (!effortDays) setEffortDays(effortKey);
+  }
+  const effort = daysOrUndefined(effortDays);
 
   // Step 4: AI Suggest giá (AI Price Suggester)
   const [aiPriceTier, setAiPriceTier] = useState<'economy' | 'recommended' | 'premium'>('recommended');
-  const [sliderPrice, setSliderPrice] = useState(550);
+  // Local until Apply; null = the middle of the selected tier.
+  const [sliderPrice, setSliderPrice] = useState<number | null>(null);
   const [appliedAISuggestion, setAppliedAISuggestion] = useState(false);
 
   // Step 5: Xem trước & Đăng
@@ -225,6 +429,38 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
   // Notification Toast
   const [showToast, setShowToast] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
+  const [toastTone, setToastTone] = useState<'success' | 'error'>('success');
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const wizard: WizardState = {
+    title: jobTitle, category, projectType, level, skills, description, deliverables, targetAudience, figmaUrl,
+    budgetType: pricingType, budgetMin, budgetMax, fixedBudget, effortDays, durationDays, deadline: deadlineDate,
+    visibility, summary, ndaPenalty, ndaExtraTerms, ndaMode, ndaTemplate, ndaArticles, ndaFileId,
+  };
+  // Keep a local copy once the client changed anything (debounced; nothing is written for an untouched form).
+  const draftJson = JSON.stringify([wizard, activeStep, jobId]);
+  const [mountJson] = useState(draftJson);
+  useEffect(() => {
+    if (draftJson === mountJson) return;
+    const timer = setTimeout(() => {
+      const [w, step, id] = JSON.parse(draftJson);
+      const at = Date.now();
+      if (saveJobDraft(draftKey, { v: 1, savedAt: at, step, jobId: id, wizard: w })) setDraftSavedAt(at);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [draftKey, draftJson, mountJson]);
+  const startOver = () => {
+    clearJobDraft(draftKey);
+    onStartOver();
+  };
+  const savedTime = (at: number) => new Date(at).toLocaleTimeString(isVN ? 'vi-VN' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+
+  // Shown under the field once it has been left; step-2 rules don't depend on the date.
+  const figmaError = figmaTouched ? validateStep(2, wizard, EPOCH, lang).figmaUrl : undefined;
+  const ndaErrors: Record<string, string> = ndaTouched && visibility === 'nda' ? validateStep(1, wizard, EPOCH, lang) : {};
+  // Past publishing the server rejects a new visibility, penalty or extra terms (the summary may still change).
+  const ndaLocked = jobStatus !== null && jobStatus !== 'draft';
+  const cleanFiles = attachments.filter((a) => a.status === 'clean');
 
   // Close comboboxes when clicked outside
   useEffect(() => {
@@ -240,16 +476,18 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const triggerToast = (msg: string) => {
+  const triggerToast = (msg: string, tone: 'success' | 'error' = 'success') => {
     setToastMsg(msg);
+    setToastTone(tone);
     setShowToast(true);
-    setTimeout(() => setShowToast(false), 2500);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setShowToast(false), tone === 'error' ? 4500 : 2500);
   };
 
   const t = {
     VN: {
       title: "Đăng Job mới",
-      subtitle: "Quy trình đăng dự án 5 bước thông minh kết hợp AI thẩm định giá thị trường.",
+      subtitle: "Đăng dự án trong 5 bước, kèm ngân sách gợi ý từ AI và AI Matching tìm freelancer phù hợp.",
       step1: "1. Cơ bản",
       step2: "2. Yêu cầu",
       step3: "3. Ngân sách",
@@ -261,36 +499,103 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
       btnSaveDraft: "Lưu nháp",
       btnPublish: "🚀 Xác nhận & Đăng Job ngay",
       draftSuccess: "Đã lưu bản nháp công việc thành công!",
-      appliedAISuccess: "Đã áp dụng mức giá AI gợi ý vào ngân sách dự án!",
+      appliedAISuccess: "Đã cập nhật ngân sách theo mức giá đã chọn!",
+      termsRequired: "Vui lòng xác nhận điều khoản trước khi đăng job.",
+      statusLabel: "Trạng thái:",
+      statusNew: "Chưa lưu",
+      draftSavedAt: "Đã lưu nháp trên máy lúc",
+      draftRestored: "Đã khôi phục nội dung bạn nhập dở, lưu lúc",
+      draftStartOver: "Nhập lại từ đầu",
+      draftDismiss: "Ẩn thông báo",
+      statusDraft: "Bản nháp",
+      statusOpen: "Đang tuyển",
+      statusClosed: "Đã đóng",
       
       step1Title: "Thông tin cơ bản của Job",
       step1Desc: "Xác định rõ vai trò, lĩnh vực và các kỹ năng cốt lõi cần tuyển dụng.",
       jobTitleLabel: "Tiêu đề công việc",
       jobTitlePlaceholder: "VD: Thiết kế landing page cho ứng dụng AI",
       categoryLabel: "Danh mục dự án",
+      categoryPlaceholder: "Chọn danh mục dự án",
       projectTypeLabel: "Hình thức hợp tác",
-      typeOnce: "Dự án một lần (Milestone-based)",
+      typeOnce: "Dự án một lần",
       typeLong: "Dài hạn (Retainer / Ongoing)",
       levelLabel: "Cấp độ kinh nghiệm",
       skillsLabel: "Kỹ năng chuyên môn chính (Skills)",
       skillsComboboxPlaceholder: "Tìm hoặc nhập kỹ năng mới...",
       selectedSkillsCount: "Đã chọn",
       skillsCatalogAll: "Tất cả",
-      
+      visibilityLabel: "Hiển thị",
+      visPublic: "Công khai",
+      visPublicDesc: "Ai cũng đọc được mô tả và tệp đính kèm.",
+      visAnonymous: "Ẩn danh",
+      visAnonymousDesc: "Tin đăng không hiện tên bạn.",
+      visNda: "Bảo mật (NDA)",
+      visNdaDesc: "Chỉ phần tóm tắt là công khai. Freelancer phải ký NDA mới đọc được chi tiết.",
+      anonymousNote: "Khi ký hợp đồng, hai bên sẽ thấy tên và địa chỉ của nhau.",
+      ndaLockedNote: "Không đổi được sau khi đăng",
+      summaryLabel: "Tóm tắt công khai",
+      summaryHint: "Người chưa ký NDA chỉ thấy đoạn này. Đừng ghi thông tin mật vào đây.",
+      helpAbout: (field: string) => `Giải thích: ${field}`,
+      summaryHelp: "Viết 1–2 câu cho biết đây là loại việc gì, ví dụ: \"Thiết kế lại app đặt món cho một chuỗi nhà hàng\". Freelancer chưa ký NDA chỉ thấy đoạn này, nên đừng ghi tên khách hàng, số liệu hay chi tiết mật. Bắt buộc, tối đa 300 ký tự.",
+      ndaModeHelp: "Mẫu theo ngành: chọn một mẫu soạn sẵn rồi sửa từng điều, mức phạt nhập ở ô bên dưới. Tải lên PDF: dùng NDA riêng của bạn, mức phạt lấy theo file; file được quét an toàn trước khi đăng.",
+      ndaTemplateHelp: "Chọn mẫu gần nhất với loại job (Chung, Phần mềm, Game, UI/UX); mỗi mẫu có điều khoản riêng cho ngành đó. Điều phạt vi phạm và điều ghi nhận trên Prova bị khoá. Các mẫu là bản DEMO, cần luật sư xem trước khi dùng thật.",
+      summaryPlaceholder: "VD: Ứng dụng ví cho thị trường Việt Nam, cần thiết kế giao diện",
+      ndaPenaltyLabel: "Mức phạt vi phạm",
+      ndaPenaltyHint: "Số tiền freelancer phải trả nếu vi phạm NDA. Mẫu NDA in đúng con số này.",
+      ndaExtraLabel: "Phạm vi bảo mật bổ sung",
+      ndaExtraPlaceholder: "Tuỳ chọn: thông tin nào cũng được coi là mật, thời hạn bảo mật…",
+      ndaExtraHint: "Phạm vi này hiện công khai cùng văn bản NDA — đừng ghi chính thông tin mật vào đây.",
+      ndaPreviewBtn: "Xem trước NDA",
+      ndaModeLabel: "Kiểu NDA",
+      ndaModeTemplate: "Mẫu theo ngành",
+      ndaModeTemplateDesc: "Chọn mẫu, sửa từng điều. Điều về mức phạt được khoá.",
+      ndaModeFile: "Tải lên PDF của bạn",
+      ndaModeFileDesc: "NDA riêng của bạn. File được quét an toàn trước khi đăng.",
+      ndaTemplateLabel: "Mẫu NDA",
+      ndaArticlesLabel: "Điều khoản NDA",
+      ndaFileLabel: "File NDA (PDF)",
+      ndaFilePick: "Chọn file PDF",
+      ndaFileReplace: "Chọn file khác",
+      ndaFileRemove: "Xoá file",
+      ndaFileOnlyPdf: "Chỉ nhận file .pdf",
+      ndaScan: { pending: "Đang quét an toàn...", clean: "Đã quét: an toàn", rejected: "Bị từ chối" } as Record<ScanStatus, string>,
+      ndaFileScanningToast: "File NDA vẫn đang được quét, hãy đợi rồi đăng lại.",
+      ndaVersionNote: "NDA đã đăng không sửa được ở đây: tạo phiên bản mới trong Quản lý job.",
+      ndaDemoNote: "Các mẫu là BẢN DEMO, chưa được luật sư xem.",
+
       step2Title: "Yêu cầu chi tiết & Bàn giao",
       step2Desc: "Mô tả cụ thể mục tiêu, phạm vi và các tiêu chuẩn đầu ra của dự án.",
       descLabel: "Mô tả chi tiết công việc",
       descPlaceholder: "Nêu chi tiết bối cảnh dự án, các luồng chức năng, đối tượng mục tiêu...",
-      aiOptimizeBtn: "Tối ưu bằng AI",
-      aiOptimizing: "AI đang viết lại...",
+      aiOptimizeBtn: "Tối ưu bằng AI (demo)",
+      aiDraftDone: "Đã tạo mô tả nháp từ thông tin bạn nhập, hãy bổ sung chi tiết.",
       deliverablesLabel: "Danh sách sản phẩm bàn giao (Deliverables)",
       deliverablesComboboxPlaceholder: "Tìm hoặc nhập sản phẩm bàn giao...",
       deliverablesCount: "Đã thêm",
+      deliverablesCustom: "Thêm mục khác (tự nhập)",
+      deliverablesHint: "Không có trong danh sách? Gõ tên sản phẩm bàn giao rồi nhấn Enter. Tối đa 10 mục, mỗi mục 200 ký tự.",
+      deliverablesMax: "Tối đa 10 sản phẩm bàn giao.",
       targetAudienceLabel: "Đối tượng người dùng mục tiêu",
+      targetAudiencePlaceholder: "VD: Người dùng Web3, doanh nghiệp B2B SaaS",
       attachmentsLabel: "Tài liệu / File đính kèm tham khảo",
-      dropzoneText: "Kéo thả tài liệu đặc tả, brief hoặc file thiết kế vào đây (PDF, FIG, ZIP, PNG, DOCX)",
+      dropzoneText: "Kéo thả tài liệu đặc tả, brief hoặc file thiết kế vào đây (PDF, PNG, JPG, WEBP, DOCX, ZIP)",
       dropzoneSub: "hoặc nhấp để chọn tệp từ máy tính (Tối đa 50MB)",
-      uploadSuccess: "Đã tải lên tệp đính kèm thành công!",
+      fileRefused: "Không nhận tệp (chỉ PDF, PNG, JPG, WEBP, DOCX, ZIP, tối đa 50MB):",
+      scanUploading: "Đang tải lên",
+      scanScanning: "Đang quét",
+      scanClean: "An toàn",
+      scanRejected: "Bị từ chối",
+      scanStuck: "Chưa quét xong",
+      uploadFailed: "Tải lên thất bại",
+      scanBusyToast: "Đang quét tệp, vui lòng đợi.",
+      invalidState: "Job đã đóng hoặc đổi trạng thái, hãy tải lại.",
+      invalidField: "Giá trị chưa hợp lệ, vui lòng kiểm tra lại.",
+      stuckHint: "Xoá tệp này để đăng job, rồi tải lại nếu cần.",
+      removeFile: "Xoá tệp",
+      pendingFilesToast: "Còn tệp chưa quét xong. Xoá các tệp được đánh dấu rồi đăng lại.",
+      figmaLabel: "Link thiết kế (Figma)",
+      figmaHint: "Chỉ nhận link figma.com: file, design, proto, board hoặc slides.",
       
       step3Title: "Thiết lập Ngân sách & Thời hạn",
       step3Desc: "Cấu hình ngân sách minh bạch với Smart Contract Escrow bảo chứng an toàn 100%.",
@@ -298,23 +603,59 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
       rangePricing: "Khoảng giá (Min - Max)",
       fixedPricing: "Giá cố định (Fixed)",
       currencyLabel: "Đơn vị thanh toán",
+      budgetMinLabel: "Tối thiểu (Min)",
+      budgetMaxLabel: "Tối đa (Max)",
+      fixedBudgetLabel: "Ngân sách cố định",
+      escrowOnAccept: "Ký quỹ khi bạn chấp nhận ứng viên",
+      escrowOnAcceptValue: "Theo giá bạn chấp nhận",
       durationLabel: "Thời gian hoàn thành",
       days: "ngày",
       deadlineLabel: "Hạn chót bàn giao",
-      milestonesLabel: "Phân kỳ thanh toán Escrow",
       escrowGuarantee: "Bảo chứng Escrow thông minh",
       escrowDesc: "Ngân sách được khóa trong Smart Contract và chỉ giải ngân khi bạn nghiệm thu đạt yêu cầu.",
       
       step4Title: "AI Suggest giá cho Job (Client)",
-      step4Desc: "Mô hình AI phân tích độ phức tạp công việc và đối soát dữ liệu thị trường Web3 thời gian thực.",
-      aiMarketAnalysis: "Phân tích giá thị trường từ AI",
-      aiComplexity: "Độ phức tạp",
-      aiConfidence: "Độ tin cậy",
+      step4Desc: "Ba mức giá tham khảo tính từ ngân sách bạn nhập ở Bước 3, chưa dùng dữ liệu thị trường.",
+      demoBadge: "Ước lượng tham khảo — demo",
+      yourBudget: "Ngân sách của bạn",
       tierEconomy: "Phổ thông",
       tierRecommended: "Khuyên dùng (Optimal)",
       tierPremium: "Chuyên gia cao cấp",
-      btnApplyAI: "Áp dụng khoảng giá AI khuyên dùng",
-      aiFactorsTitle: "Yếu tố cấu thành chi phí",
+      tierEconomyDesc: "Phù hợp freelancer mới hoặc phạm vi công việc gọn.",
+      tierRecommendedDesc: "Giữ nguyên khoảng ngân sách bạn đã nhập.",
+      tierPremiumDesc: "Dành cho freelancer nhiều kinh nghiệm hoặc agency.",
+      tierEconomyRule: "• 80% – 100% ngân sách tối thiểu",
+      tierRecommendedRule: "• Đúng khoảng ngân sách của bạn",
+      tierPremiumRule: "• 100% – 130% ngân sách tối đa",
+      selectedTier: "Mức giá đã chọn",
+      sliderLow: "Tiết kiệm",
+      sliderMid: "Khuyên dùng",
+      sliderHigh: "Cao cấp",
+      btnApplyAI: "Áp dụng mức giá đã chọn vào ngân sách",
+      appliedLabel: "Đã áp dụng",
+      aiFactorsTitle: "Về ước lượng này",
+      estimateNote: "Các mức giá được làm tròn đến 10.000 ₫. Đây là bản demo: chưa dựa trên dữ liệu thị trường hay mô hình AI, chỉ để bạn cân nhắc trước khi đăng.",
+      aiBudgetTitle: "AI đề xuất",
+      aiBudgetMid: "mức giữa",
+      aiBudgetReuse: "Dùng lại giá AI",
+      aiBudgetLoading: "AI đang tính ngân sách tham khảo…",
+      aiBudgetError: "Chưa lấy được gợi ý giá từ AI, bạn cứ nhập ngân sách như bình thường.",
+      aiBasis: (days: number, lo: string, hi: string, cat: string, lvl: string) => `${days} ngày công × ${lo} – ${hi} ₫/ngày (${cat}, ${lvl}), đơn giá quy từ lương trung vị TopCV 2025–2026.`,
+      aiEffortBasis: (n: string, lo: number, hi: number) => `Khối lượng gợi ý từ ${n} hợp đồng freelance tương tự, thường ${lo} – ${hi} ngày công. Bạn sửa tuỳ ý.`,
+      aiBorrowedRate: "Nguồn chưa có số riêng cho nhóm này nên dùng đơn giá của nhóm gần nhất.",
+      effortLabel: "Khối lượng ước tính (ngày công)",
+      effortHint: "1 ngày công = 8 giờ làm việc. Ngân sách AI tính theo số này.",
+      effortTime: (n: number) => `Làm toàn thời gian thì cần khoảng ${n} ngày làm việc.`,
+      effortTooShort: (n: number) => `Thời hạn ngắn hơn khối lượng ${n} ngày công: freelancer sẽ phải làm quá 8 giờ mỗi ngày.`,
+      aiLowConfidence: "Ít dữ liệu, chỉ nên xem để tham khảo.",
+      aiBadge: "Gợi ý AI · đơn giá ngày công Việt Nam",
+      step4DescAI: "Ba mức giá tính từ đơn giá ngày công tại Việt Nam nhân với khối lượng ở bước 3. Kéo thanh trượt để chỉnh theo ý bạn.",
+      tierRecommendedDescAI: "Đơn giá giữa của thị trường cho khối lượng này.",
+      // [fixed budget, range]
+      tierEconomyRuleAI: ["• Đơn giá thấp × số ngày công", "• Nửa dưới khoảng đơn giá (thấp – giữa)"],
+      tierRecommendedRuleAI: ["• Đơn giá giữa × số ngày công", "• Cả khoảng đơn giá (thấp – cao)"],
+      tierPremiumRuleAI: ["• Đơn giá cao × số ngày công", "• Nửa trên khoảng đơn giá (giữa – cao)"],
+      estimateNoteAI: "Đơn giá ngày công quy từ lương tháng trung vị (thấp – cao) trong Báo cáo thị trường tuyển dụng 2025–2026 của TopCV: lương ÷ 22 ngày × 1,215 (21,5% bảo hiểm người thuê phải đóng). Khối lượng gợi ý lấy từ số giờ thật của các hợp đồng freelance tương tự. Làm tròn đến 100.000 ₫. Mức cuối cùng do bạn quyết định.",
       
       step5Title: "Xem trước & Xác nhận Đăng Job",
       step5Desc: "Kiểm tra lại toàn bộ thông tin dự án trước khi phát hành lên sàn đấu thầu.",
@@ -323,7 +664,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
     },
     EN: {
       title: "Post a New Job",
-      subtitle: "Smart 5-step project publishing workflow with AI price intelligence and talent matching.",
+      subtitle: "Post a project in 5 steps, with an AI budget suggestion and AI matching to find freelancers.",
       step1: "1. Basic Info",
       step2: "2. Requirements",
       step3: "3. Budget",
@@ -335,36 +676,103 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
       btnSaveDraft: "Save Draft",
       btnPublish: "🚀 Confirm & Publish Job",
       draftSuccess: "Job draft saved successfully!",
-      appliedAISuccess: "Applied AI recommended price into your job budget!",
+      appliedAISuccess: "Budget updated to the selected price!",
+      termsRequired: "Please agree to the terms before publishing.",
+      statusLabel: "Status:",
+      statusNew: "Not saved",
+      draftSavedAt: "Draft saved on this device at",
+      draftRestored: "Restored what you were typing, saved at",
+      draftStartOver: "Start over",
+      draftDismiss: "Hide notice",
+      statusDraft: "Draft",
+      statusOpen: "Open",
+      statusClosed: "Closed",
       
       step1Title: "Basic Job Information",
       step1Desc: "Specify the job role, category, and core competencies required.",
       jobTitleLabel: "Job Title",
       jobTitlePlaceholder: "e.g. Design landing page for AI application",
       categoryLabel: "Category",
+      categoryPlaceholder: "Choose a category",
       projectTypeLabel: "Engagement Model",
-      typeOnce: "One-time Project (Milestone-based)",
+      typeOnce: "One-time Project",
       typeLong: "Ongoing / Retainer Collaboration",
       levelLabel: "Experience Level",
       skillsLabel: "Key Required Skills",
       skillsComboboxPlaceholder: "Search or type new skill...",
       selectedSkillsCount: "Selected",
       skillsCatalogAll: "All",
-      
+      visibilityLabel: "Visibility",
+      visPublic: "Public",
+      visPublicDesc: "Anyone can read the description and files.",
+      visAnonymous: "Anonymous",
+      visAnonymousDesc: "The listing does not show your name.",
+      visNda: "Confidential (NDA)",
+      visNdaDesc: "Only the summary is public. Freelancers must sign an NDA to read the details.",
+      anonymousNote: "When the contract is signed, both sides will see each other's name and address.",
+      ndaLockedNote: "Cannot be changed after publishing",
+      summaryLabel: "Public summary",
+      summaryHint: "Anyone who has not signed the NDA sees only this. Keep confidential details out of it.",
+      helpAbout: (field: string) => `About: ${field}`,
+      summaryHelp: "One or two sentences on what kind of work this is, e.g. \"Redesign the ordering app of a restaurant chain\". Freelancers who have not signed the NDA see only this, so leave out client names, figures and confidential details. Required, at most 300 characters.",
+      ndaModeHelp: "Industry template: start from a ready-made template and edit each article; the penalty goes in the field below. Upload a PDF: use your own NDA, with the penalty as written in it; the file is safety-scanned before publishing.",
+      ndaTemplateHelp: "Pick the template closest to the job (General, Software, Game, UI/UX); each has articles for that field. The penalty article and the Prova record article are locked. The templates are DEMOS and need a lawyer's review before real use.",
+      summaryPlaceholder: "e.g. A wallet app for the Vietnamese market, needs interface design",
+      ndaPenaltyLabel: "Breach penalty",
+      ndaPenaltyHint: "What the freelancer pays for breaching the NDA. The NDA template prints this exact amount.",
+      ndaExtraLabel: "Extra confidentiality terms",
+      ndaExtraPlaceholder: "Optional: what else counts as confidential, how long the duty lasts…",
+      ndaExtraHint: "These terms are shown publicly with the NDA text — do not put the secret itself here.",
+      ndaPreviewBtn: "Preview NDA",
+      ndaModeLabel: "NDA type",
+      ndaModeTemplate: "Industry template",
+      ndaModeTemplateDesc: "Pick a template and edit each article. The penalty article is locked.",
+      ndaModeFile: "Upload your own PDF",
+      ndaModeFileDesc: "Your own NDA. The file is safety-scanned before publishing.",
+      ndaTemplateLabel: "NDA template",
+      ndaArticlesLabel: "NDA articles",
+      ndaFileLabel: "NDA file (PDF)",
+      ndaFilePick: "Choose a PDF",
+      ndaFileReplace: "Choose another file",
+      ndaFileRemove: "Remove file",
+      ndaFileOnlyPdf: "Only .pdf files",
+      ndaScan: { pending: "Scanning...", clean: "Scanned: safe", rejected: "Rejected" } as Record<ScanStatus, string>,
+      ndaFileScanningToast: "The NDA file is still being scanned; wait, then publish again.",
+      ndaVersionNote: "A published NDA is not edited here: create a new version in Manage jobs.",
+      ndaDemoNote: "The templates are DEMOS, not reviewed by a lawyer.",
+
       step2Title: "Detailed Requirements & Deliverables",
       step2Desc: "Describe project scope, specifications, and exact expected deliverables.",
       descLabel: "Detailed Description",
       descPlaceholder: "Detail the project background, user flows, objectives...",
-      aiOptimizeBtn: "Optimize with AI",
-      aiOptimizing: "AI refining...",
+      aiOptimizeBtn: "AI optimize (demo)",
+      aiDraftDone: "Drafted a description from your inputs. Add the details.",
       deliverablesLabel: "Expected Deliverables",
       deliverablesComboboxPlaceholder: "Search or add expected deliverable...",
       deliverablesCount: "Items",
+      deliverablesCustom: "Add another deliverable (type your own)",
+      deliverablesHint: "Not in the list? Type your own deliverable and press Enter. Up to 10 items, 200 characters each.",
+      deliverablesMax: "Up to 10 deliverables.",
       targetAudienceLabel: "Target Audience",
+      targetAudiencePlaceholder: "e.g. Web3 users, B2B SaaS teams",
       attachmentsLabel: "Reference Files & Briefs",
-      dropzoneText: "Drag & drop project specs, briefs, or design files here (PDF, FIG, ZIP, PNG, DOCX)",
+      dropzoneText: "Drag & drop project specs, briefs, or design files here (PDF, PNG, JPG, WEBP, DOCX, ZIP)",
       dropzoneSub: "or click to browse from computer (Max 50MB)",
-      uploadSuccess: "File attachment uploaded successfully!",
+      fileRefused: "Not accepted (PDF, PNG, JPG, WEBP, DOCX, ZIP only, max 50MB):",
+      scanUploading: "Uploading",
+      scanScanning: "Scanning",
+      scanClean: "Safe",
+      scanRejected: "Rejected",
+      scanStuck: "Scan not finished",
+      uploadFailed: "Upload failed",
+      scanBusyToast: "Files are still being scanned, please wait.",
+      invalidState: "This job was closed or changed state. Reload and try again.",
+      invalidField: "This value is not valid, please check it.",
+      stuckHint: "Remove this file to publish, then upload it again if needed.",
+      removeFile: "Remove file",
+      pendingFilesToast: "Some files haven't finished scanning. Remove the marked files, then publish again.",
+      figmaLabel: "Design link (Figma)",
+      figmaHint: "figma.com links only: file, design, proto, board or slides.",
       
       step3Title: "Budget & Timeline Setup",
       step3Desc: "Transparent pricing secured with 100% smart contract escrow protection.",
@@ -372,23 +780,58 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
       rangePricing: "Price Range (Min - Max)",
       fixedPricing: "Fixed Price",
       currencyLabel: "Settlement Currency",
+      budgetMinLabel: "Minimum",
+      budgetMaxLabel: "Maximum",
+      fixedBudgetLabel: "Fixed budget",
+      escrowOnAccept: "Escrow is funded when you accept a freelancer",
+      escrowOnAcceptValue: "The price you accept",
       durationLabel: "Expected Duration",
       days: "days",
       deadlineLabel: "Final Deadline",
-      milestonesLabel: "Escrow Milestone Breakdown",
       escrowGuarantee: "Smart Escrow Security",
-      escrowDesc: "Funds are locked safely in smart escrow and released only after your milestone approvals.",
+      escrowDesc: "Funds are locked safely in smart escrow and released only after you approve the delivery.",
       
       step4Title: "AI Job Pricing Suggester (Client)",
-      step4Desc: "AI evaluates project complexity and matches real-time Web3 freelance market benchmarks.",
-      aiMarketAnalysis: "AI Market Price Benchmark",
-      aiComplexity: "Complexity",
-      aiConfidence: "Confidence Score",
+      step4Desc: "Three reference price bands derived from the budget you entered in step 3. No market data is used yet.",
+      demoBadge: "Reference estimate — demo",
+      yourBudget: "Your budget",
       tierEconomy: "Economy",
       tierRecommended: "Recommended (Top Talent)",
       tierPremium: "Premium Specialist",
-      btnApplyAI: "Apply AI Recommended Price",
-      aiFactorsTitle: "Key Cost Drivers",
+      tierEconomyDesc: "Suits newer freelancers or a tightly scoped job.",
+      tierRecommendedDesc: "Keeps the budget range you entered.",
+      tierPremiumDesc: "For experienced freelancers or agencies.",
+      tierEconomyRule: "• 80% – 100% of your minimum",
+      tierRecommendedRule: "• Exactly your budget range",
+      tierPremiumRule: "• 100% – 130% of your maximum",
+      selectedTier: "Selected price",
+      sliderLow: "Economy",
+      sliderMid: "Recommended",
+      sliderHigh: "Premium",
+      btnApplyAI: "Apply selected price to budget",
+      appliedLabel: "Applied",
+      aiFactorsTitle: "About this estimate",
+      estimateNote: "Prices are rounded to 10,000 VND. This is a demo: it is not based on market data or an AI model, it is only a reference before you publish.",
+      aiBudgetTitle: "AI suggests",
+      aiBudgetMid: "midpoint",
+      aiBudgetReuse: "Use AI price again",
+      aiBudgetLoading: "AI is estimating a reference budget…",
+      aiBudgetError: "Could not get an AI price suggestion, enter your budget as usual.",
+      aiBasis: (days: number, lo: string, hi: string, cat: string, lvl: string) => `${days} work days × ${lo} – ${hi} VND/day (${cat}, ${lvl}), day rates from TopCV 2025–2026 median salaries.`,
+      aiEffortBasis: (n: string, lo: number, hi: number) => `Work days suggested from ${n} similar freelance contracts, usually ${lo} – ${hi} days. Edit as you like.`,
+      aiBorrowedRate: "The source has no figure for this group, so the nearest group's rate is used.",
+      effortLabel: "Estimated effort (work days)",
+      effortHint: "1 work day = 8 working hours. The AI budget is computed from this.",
+      effortTime: (n: number) => `Full-time, this takes about ${n} working days.`,
+      effortTooShort: (n: number) => `The duration is shorter than the ${n} work days: the freelancer would have to work over 8 hours a day.`,
+      aiLowConfidence: "Little data: treat it as a rough reference.",
+      aiBadge: "AI suggestion · Vietnamese day rates",
+      step4DescAI: "Three price levels from Vietnamese day rates times the effort in step 3. Drag the slider to adjust.",
+      tierRecommendedDescAI: "The market's middle day rate for this effort.",
+      tierEconomyRuleAI: ["• Low day rate × work days", "• Lower half of the day-rate band (low – mid)"],
+      tierRecommendedRuleAI: ["• Middle day rate × work days", "• The whole day-rate band (low – high)"],
+      tierPremiumRuleAI: ["• High day rate × work days", "• Upper half of the day-rate band (mid – high)"],
+      estimateNoteAI: "Day rates come from the low – high median monthly salaries in TopCV's 2025–2026 Recruitment Market Report: salary ÷ 22 days × 1.215 (the 21.5% insurance an employer pays). Suggested effort comes from real hours of similar freelance contracts. Rounded to 100,000 VND. The final amount is your call.",
       
       step5Title: "Preview & Confirm Publication",
       step5Desc: "Review all project specifications before broadcasting to the decentralized talent pool.",
@@ -396,6 +839,12 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
       readyToMatch: "AI Matching Engine is primed to identify top matching candidates immediately."
     }
   }[lang];
+
+  const visText: Record<JobVisibility, [title: string, desc: string]> = {
+    public: [t.visPublic, t.visPublicDesc],
+    anonymous: [t.visAnonymous, t.visAnonymousDesc],
+    nda: [t.visNda, t.visNdaDesc],
+  };
 
   // Helper actions for Skills
   const toggleSkill = (skillName: string) => {
@@ -419,11 +868,17 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
     setSkills(skills.filter(s => s !== tag));
   };
 
-  // Helper actions for Deliverables
+  // Helper actions for Deliverables (job-service: at most MAX_DELIVERABLES, each <= 200 chars)
+  const deliverablesFull = () => {
+    if (deliverables.length < MAX_DELIVERABLES) return false;
+    triggerToast(t.deliverablesMax, 'error');
+    return true;
+  };
+
   const toggleDeliverable = (item: string) => {
     if (deliverables.includes(item)) {
       setDeliverables(deliverables.filter(d => d !== item));
-    } else {
+    } else if (!deliverablesFull()) {
       setDeliverables([...deliverables, item]);
     }
   };
@@ -431,7 +886,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
   const handleAddCustomDeliverable = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const trimmed = newDeliverable.trim();
-    if (trimmed && !deliverables.includes(trimmed)) {
+    if (trimmed && !deliverables.includes(trimmed) && !deliverablesFull()) {
       setDeliverables([...deliverables, trimmed]);
       setNewDeliverable('');
     }
@@ -441,23 +896,248 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
     setDeliverables(deliverables.filter((_, i) => i !== index));
   };
 
-  // File Upload Handlers (Supports both Drag & Drop and Manual selection)
-  const handleFiles = (files: FileList | null) => {
-    if (!files || files.length === 0) return;
-    const newItems: UploadedAttachment[] = [];
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
-      const ext = file.name.split('.').pop()?.toLowerCase() || 'doc';
-      newItems.push({
-        id: `${Date.now()}-${i}`,
-        name: file.name,
-        size: `${sizeMB} MB`,
-        type: ext
-      });
+  // ---- job-service wiring --------------------------------------------------
+
+  // Field labels by wizard key (validateStep) and by server key (VALIDATION_ERROR details).
+  const fixedBudgetMode = pricingType === 'fixed';
+  const fieldLabel: Record<string, string> = {
+    title: t.jobTitleLabel, category: t.categoryLabel, skills: t.skillsLabel, level: t.levelLabel, project_type: t.projectTypeLabel,
+    visibility: t.visibilityLabel, summary: t.summaryLabel, nda_penalty_vnd: t.ndaPenaltyLabel, nda_extra_terms: t.ndaExtraLabel,
+    nda_mode: t.ndaModeLabel, nda_template: t.ndaTemplateLabel, nda_articles: t.ndaArticlesLabel, nda_file_id: t.ndaFileLabel,
+    description: t.descLabel, deliverables: t.deliverablesLabel,
+    targetAudience: t.targetAudienceLabel, target_audience: t.targetAudienceLabel, figmaUrl: t.figmaLabel, figma_url: t.figmaLabel,
+    budget_type: t.pricingTypeLabel, budgetMin: t.budgetMinLabel, budgetMax: t.budgetMaxLabel, fixedBudget: t.fixedBudgetLabel,
+    budget_min_vnd: fixedBudgetMode ? t.fixedBudgetLabel : t.budgetMinLabel,
+    budget_max_vnd: fixedBudgetMode ? t.fixedBudgetLabel : t.budgetMaxLabel,
+    durationDays: t.durationLabel, duration_days: t.durationLabel, deadline: t.deadlineLabel,
+  };
+
+  /** First client-side error of a step as "Label: message", or null. */
+  const stepError = (step: 1 | 2 | 3): string | null => {
+    const [key, msg] = Object.entries(validateStep(step, wizard, new Date(), lang))[0] ?? [];
+    return key ? `${fieldLabel[key] ?? fieldLabel[baseField(key)] ?? key}: ${msg}` : null;
+  };
+
+  const showApiError = (err: unknown) => {
+    if (err instanceof ApiError && err.code === 'ATTACHMENTS_PENDING') {
+      const ids = (err.details as { pending_ids?: string[] } | undefined)?.pending_ids ?? [];
+      setAttachments((prev) => [
+        ...prev.map((a) => (a.id && ids.includes(a.id) ? { ...a, stuck: true } : a)),
+        // A file the list doesn't know (tab closed mid-upload): still offer to remove it.
+        ...ids
+          .filter((id) => !prev.some((a) => a.id === id))
+          .map((id): UploadItem => ({ key: id, id, name: id, size: 0, status: 'pending', uploading: false, stuck: true })),
+      ]);
+      setActiveStep(2);
+      triggerToast(t.pendingFilesToast, 'error');
+      return;
     }
-    setAttachments(prev => [...prev, ...newItems]);
-    triggerToast(t.uploadSuccess);
+    if (err instanceof ApiError && err.code === 'VALIDATION_ERROR') {
+      const fields = (err.details as { fields?: Record<string, string> } | undefined)?.fields ?? {};
+      // Go encodes map keys alphabetically; pick the field on the earliest step instead.
+      const stepOf = (k: string) => FIELD_STEP[baseField(k)];
+      const key = Object.keys(fields).filter(stepOf).sort((a, b) => stepOf(a) - stepOf(b))[0];
+      if (key) {
+        setNdaTouched(true);
+        setActiveStep(stepOf(key));
+        triggerToast(stepError(stepOf(key)) ?? `${fieldLabel[baseField(key)] ?? key}: ${t.invalidField}`, 'error');
+        return;
+      }
+    }
+    if (err instanceof ApiError && (err.code === 'NDA_FILE_SCANNING' || err.code === 'NDA_FILE_REJECTED')) setActiveStep(1);
+    if (err instanceof ApiError && err.code === 'INVALID_STATE') {
+      triggerToast(t.invalidState, 'error');
+      return;
+    }
+    triggerToast(errorMessage(err, lang), 'error');
+  };
+
+  const remember = (job: Job): Job => {
+    setJobId(job.id);
+    setJobStatus(job.status);
+    return job;
+  };
+
+  // Single-flight create: a file drop and a "Save draft" click must not make two drafts.
+  const createDraft = (): Promise<Job> =>
+    (createOnce.current ??= create.mutateAsync(toJobInput(wizard)).then(remember, (err: unknown) => {
+      createOnce.current = null;
+      throw err;
+    }));
+
+  /** Create the draft, or save the current form onto the existing job. */
+  const saveJob = async (): Promise<Job> => {
+    const id = jobId ?? (createOnce.current ? (await createOnce.current).id : null);
+    return id ? remember(await update.mutateAsync({ id, input: toJobInput(wizard) })) : createDraft();
+  };
+
+  const handleSaveDraft = async () => {
+    try {
+      await saveJob();
+      triggerToast(t.draftSuccess);
+    } catch (err) {
+      showApiError(err);
+    }
+  };
+
+  // The server renders the NDA from the job's saved fields, so save the form first (an open job's NDA fields are frozen: nothing to save).
+  const openNdaPreview = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    const trigger = e.currentTarget;
+    setNdaTouched(true);
+    // The text prints the penalty and the extra terms; previewing it with either invalid would only mislead.
+    const errs = validateStep(1, wizard, EPOCH, lang);
+    const bad = errs.nda_penalty_vnd ? 'nda_penalty_vnd' : errs.nda_extra_terms ? 'nda_extra_terms' : null;
+    if (bad) {
+      triggerToast(`${fieldLabel[bad]}: ${errs[bad]}`, 'error');
+      return;
+    }
+    setPreviewing(true);
+    try {
+      if (!ndaLocked) await saveJob();
+      setNdaPreview({ trigger });
+    } catch (err) {
+      showApiError(err);
+    } finally {
+      setPreviewing(false);
+    }
+  };
+
+  // The PDF of a file-mode NDA: uploaded with purpose "nda" (never listed with the brief files).
+  // Picking another file replaces the old one, which is then deleted (best effort: a leftover
+  // NDA file is never listed or served, it only takes space).
+  const handleNdaFile = async (file: File | undefined) => {
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.pdf') || file.size <= 0 || file.size > MAX_FILE_BYTES) {
+      triggerToast(t.ndaFileOnlyPdf, 'error');
+      return;
+    }
+    let id: string;
+    try {
+      id = jobId ?? (await createDraft()).id;
+    } catch (err) {
+      showApiError(err);
+      return;
+    }
+    const previous = ndaFileId;
+    setNdaFile({ name: file.name, status: 'pending', uploading: true });
+    try {
+      const done = await uploadAttachment(
+        id,
+        file,
+        (st) => {
+          if (st.id) setNdaFileId(st.id);
+          setNdaFile((prev) => ({ name: file.name, status: st.scan_status ?? prev?.status ?? 'pending', reason: st.reject_reason || prev?.reason, uploading: true }));
+        },
+        undefined,
+        'nda',
+      );
+      setNdaFile((prev) => prev && { ...prev, uploading: false });
+      if (previous && previous !== done.id) dropNdaFile(id, previous, done.id).catch(() => {});
+    } catch (err) {
+      setNdaFile((prev) => ({ name: file.name, status: prev?.status ?? 'pending', error: errorMessage(err, lang), uploading: false }));
+    }
+  };
+
+  // The server refuses to delete the file a job still points to, so the job is saved without it (or
+  // with its replacement `keep`) first.
+  const dropNdaFile = async (id: string, fileId: string, keep: string | null) => {
+    remember(await update.mutateAsync({ id, input: toJobInput({ ...wizard, ndaFileId: keep }) }));
+    await removeAttachment.mutateAsync({ jobId: id, attachmentId: fileId });
+  };
+
+  const handleRemoveNdaFile = async () => {
+    if (ndaFileId && jobId) {
+      setNdaFile((prev) => prev && { ...prev, uploading: true });
+      try {
+        await dropNdaFile(jobId, ndaFileId, null);
+      } catch (err) {
+        setNdaFile((prev) => prev && { ...prev, uploading: false });
+        showApiError(err);
+        return;
+      }
+    }
+    setNdaFileId(null);
+    setNdaFile(null);
+  };
+
+  // File Upload Handlers (Supports both Drag & Drop and Manual selection)
+  const handleFiles = async (files: FileList | null) => {
+    const list = Array.from(files ?? []);
+    if (fileInputRef.current) fileInputRef.current.value = ''; // picking the same file again still fires onChange
+    const ok = (f: File) => isAllowedAttachment(f.name) && f.size > 0 && f.size <= MAX_FILE_BYTES;
+    const refused = list.filter((f) => !ok(f));
+    if (refused.length) triggerToast(`${t.fileRefused} ${refused.map((f) => f.name).join(', ')}`, 'error');
+    const accepted = list.filter(ok);
+    if (!accepted.length) return;
+
+    let id: string;
+    try {
+      id = jobId ?? (await createDraft()).id;
+    } catch (err) {
+      showApiError(err);
+      return;
+    }
+
+    await Promise.all(
+      accepted.map(async (file) => {
+        const key = `local-${uploadSeq.current++}`;
+        const removed = () => removedKeys.current.has(key);
+        const patch = (p: Partial<UploadItem>) => {
+          if (!removed()) setAttachments((prev) => prev.map((a) => (a.key === key ? { ...a, ...p } : a)));
+        };
+        // Removed before the server named it: delete it as soon as the id is known, so it can never turn clean and visible.
+        let serverId: string | undefined;
+        let dropped = false;
+        const dropIfRemoved = () => {
+          if (dropped || !serverId || !removed()) return;
+          dropped = true;
+          const attachmentId = serverId;
+          removeAttachment.mutateAsync({ jobId: id, attachmentId }).catch((err: unknown) => {
+            removedKeys.current.delete(key); // could not delete: bring the row back so the client can retry
+            setAttachments((prev) => [
+              ...prev,
+              { key, id: attachmentId, name: file.name, size: file.size, status: 'pending', uploading: false, error: errorMessage(err, lang) },
+            ]);
+          });
+        };
+        setAttachments((prev) => [...prev, { key, name: file.name, size: file.size, status: 'pending', uploading: true }]);
+        try {
+          await uploadAttachment(id, file, (s) => {
+            serverId ??= s.id;
+            dropIfRemoved();
+            patch({
+              ...(s.id && { id: s.id }),
+              ...(s.scan_status && { status: s.scan_status }),
+              ...(s.reject_reason && { reason: s.reject_reason }),
+              uploading: s.progress === 0,
+            });
+          });
+        } catch (err) {
+          // With an id the file stays `pending` on the server and the owner can remove it; without one nothing was stored.
+          patch({ uploading: false, error: errorMessage(err, lang) });
+        }
+        dropIfRemoved();
+      }),
+    );
+  };
+
+  const handleRemoveAttachment = async (item: UploadItem) => {
+    if (removing.includes(item.key)) return;
+    if (item.id && jobId) {
+      setRemoving((prev) => [...prev, item.key]);
+      try {
+        await removeAttachment.mutateAsync({ jobId, attachmentId: item.id });
+      } catch (err) {
+        showApiError(err);
+        return;
+      } finally {
+        setRemoving((prev) => prev.filter((k) => k !== item.key));
+      }
+    } else {
+      // Still being declared (no id yet): handleFiles deletes it on the server once the id arrives.
+      removedKeys.current.add(item.key);
+    }
+    setAttachments((prev) => prev.filter((a) => a.key !== item.key));
   };
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -498,73 +1178,132 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
     item => item.name.toLowerCase() === newDeliverable.toLowerCase().trim()
   );
 
+  // Builds a starting description only from what the client typed (no generated claims).
   const handleAIOptimize = () => {
-    setIsOptimizing(true);
-    setTimeout(() => {
-      setIsOptimizing(false);
-      const enhancedText = isVN
-        ? "Cần tìm chuyên gia UI/UX thiết kế Landing Page chuyển đổi cao cho nền tảng AI SaaS & Web3. Yêu cầu phong cách hiện đại (Modern Dark Theme), cấu trúc Design System chặt chẽ với Auto Layout trong Figma, tối ưu hóa trải nghiệm trên Desktop và Mobile. Bàn giao đầy đủ file nguồn Figma, Prototype tương tác và bộ tài liệu Handoff cho đội ngũ Dev."
-        : "Seeking a senior UI/UX specialist to craft a high-conversion Landing Page for an AI SaaS & Web3 platform. Modern sleek visual language (Dark mode aesthetic), standardized Figma Design System with auto-layout components, responsive for desktop and mobile. Deliverables include interactive prototypes, SVG assets, and developer handoff specs.";
-      setDescription(enhancedText);
-      triggerToast(isVN ? "AI đã tối ưu mô tả công việc sắc nét hơn!" : "AI has refined your job description!");
-    }, 1000);
+    setDescription(draftDescription(wizard, lang));
+    triggerToast(t.aiDraftDone);
   };
 
+  // Step 4 tiers: the AI's market quantiles when ai-service answered; otherwise demo tiers from
+  // the client's own budget (fixed = one amount, "recommended" = that budget, unrounded).
+  const tierLo = parseVND(pricingType === 'fixed' ? fixedBudget : budgetMin) ?? 0;
+  const tierHi = pricingType === 'fixed' ? tierLo : (parseVND(budgetMax) ?? 0);
+  const tiers = aiBudget
+    ? aiPriceTiers(aiBudget, pricingType === 'fixed')
+    : { ...demoPriceTiers(tierLo, tierHi), recommended: [tierLo, tierHi] as [number, number] };
+  const ruleIdx = pricingType === 'fixed' ? 0 : 1;
+  const sliderMin = tiers.economy[0];
+  const sliderMax = tiers.premium[1];
+  const tierMid = ([lo, hi]: [number, number]) => (lo + hi) / 2;
+  const price = sliderPrice ?? tierMid(tiers[aiPriceTier]);
+  const tierOf = (v: number): 'economy' | 'recommended' | 'premium' => {
+    if (!aiBudget) return v < tiers.recommended[0] ? 'economy' : v > tiers.recommended[1] ? 'premium' : 'recommended';
+    // AI tiers overlap (range) or are points (fixed): the nearest tier centre wins.
+    return (['economy', 'recommended', 'premium'] as const).reduce((a, b) =>
+      Math.abs(v - tierMid(tiers[b])) < Math.abs(v - tierMid(tiers[a])) ? b : a);
+  };
+  const tierText = ([lo, hi]: [number, number]) => (lo === hi ? groupVND(lo) : `${groupVND(lo)} - ${groupVND(hi)}`);
+  const vnd = (s: string) => formatVND(parseVND(s));
+  const budgetText = pricingType === 'range' ? `${vnd(budgetMin)} - ${vnd(budgetMax)}` : vnd(fixedBudget);
+  const optionLabel = <V extends string>(opts: [V, string, string][], v: string) => {
+    const o = opts.find(([value]) => value === v);
+    return o ? (isVN ? o[1] : o[2]) : v;
+  };
+  const aiBasisText = (s: JobBudgetSuggestion) => [
+    t.aiBasis(s.used_effort_days, groupVND(s.day_rate.lo), groupVND(s.day_rate.hi), optionLabel(CATEGORY_OPTIONS, category), optionLabel(LEVEL_OPTIONS, s.rate_level)),
+    t.aiEffortBasis(s.effort_sample_size.toLocaleString(isVN ? 'vi-VN' : 'en-US'), s.effort_days.p25, s.effort_days.p75),
+    s.notes.some((n) => n.includes('_uses_')) && t.aiBorrowedRate,
+    s.confidence === 'low' && t.aiLowConfidence,
+  ].filter(Boolean).join(' ');
+
+  // Apply is the only write: a band as wide as the selected tier, centred on the slider price
+  // (an untouched slider = exactly that tier), clamped to the job-service budget limits.
   const handleApplyAISuggestion = () => {
-    setPricingType('range');
-    setBudgetMin('450');
-    setBudgetMax('650');
-    setSliderPrice(550);
+    const clamp = (v: number) => Math.min(MAX_VND, Math.max(MIN_VND, Math.round(v)));
+    if (pricingType === 'fixed') {
+      setFixedBudget(String(clamp(price)));
+    } else {
+      const [lo, hi] = tiers[aiPriceTier];
+      setBudgetMin(String(clamp(price - (hi - lo) / 2)));
+      setBudgetMax(String(clamp(price + (hi - lo) / 2)));
+    }
+    // Demo tiers: the new budget *is* the recommended band now. AI tiers stay where the client put them.
+    if (!aiBudget) {
+      setSliderPrice(null);
+      setAiPriceTier('recommended');
+    }
     setAppliedAISuggestion(true);
     triggerToast(t.appliedAISuccess);
   };
 
-  const handlePublishJob = () => {
+  const pickTier = (tier: 'economy' | 'recommended' | 'premium') => {
+    setAiPriceTier(tier);
+    setSliderPrice(null);
+    setAppliedAISuggestion(false);
+  };
+
+  const handlePublishJob = async () => {
+    if (attachments.some((a) => a.status === 'pending' && !a.error && !a.stuck)) {
+      triggerToast(t.scanBusyToast, 'error');
+      return;
+    }
     if (!agreedTerms) {
-      alert(isVN ? "Vui lòng xác nhận điều khoản trước khi đăng job." : "Please agree to the terms before publishing.");
+      triggerToast(t.termsRequired, 'error');
+      return;
+    }
+    for (const step of [1, 2, 3] as const) {
+      const err = stepError(step);
+      if (err) {
+        setNdaTouched(true);
+        setActiveStep(step);
+        triggerToast(err, 'error');
+        return;
+      }
+    }
+    if (visibility === 'nda' && ndaMode === 'file' && ndaFile?.status === 'pending') {
+      triggerToast(t.ndaFileScanningToast, 'error');
       return;
     }
     setIsSubmitting(true);
-    setTimeout(() => {
+    try {
+      const saved = await saveJob();
+      if (visibility === 'nda' && saved.status === 'draft') {
+        // The client reads the NDA as the server will hash it and confirms it; publishing happens from the dialog.
+        setNdaConfirm({ trigger: (document.activeElement as HTMLElement) ?? document.body, jobId: saved.id });
+        return;
+      }
+      // Publish is idempotent server-side: re-publishing an open job returns it unchanged.
+      const published = remember(await publish.mutateAsync({ id: saved.id }));
+      clearJobDraft(draftKey);
+      onContinueToMatching(published);
+    } catch (err) {
+      showApiError(err);
+    } finally {
       setIsSubmitting(false);
-      const finalBudget = pricingType === 'range' 
-        ? `${budgetMin} - ${budgetMax} ${currency}` 
-        : `${fixedBudget} ${currency}`;
+    }
+  };
 
-      onContinueToMatching({
-        title: jobTitle,
-        category: category,
-        budget: finalBudget,
-        duration: `${durationDays} ${t.days}`,
-        skills: skills,
-        description: description,
-        deliverables: deliverables,
-        level: level
-      });
-    }, 600);
+  const publishConfirmedNda = async (ndaHash: string) => {
+    const id = ndaConfirm?.jobId;
+    if (!id) return;
+    try {
+      const published = remember(await publish.mutateAsync({ id, ndaConfirmedHash: ndaHash }));
+      setNdaConfirm(null);
+      clearJobDraft(draftKey);
+      onContinueToMatching(published);
+    } catch (err) {
+      setNdaConfirm(null);
+      showApiError(err);
+    }
   };
 
   // Validation before going to next step
   const handleNextStep = () => {
-    if (activeStep === 1) {
-      if (!jobTitle.trim()) {
-        alert(isVN ? "Vui lòng nhập tiêu đề công việc." : "Please enter a job title.");
-        return;
-      }
-      if (skills.length === 0) {
-        alert(isVN ? "Vui lòng thêm ít nhất 1 kỹ năng yêu cầu." : "Please add at least 1 required skill.");
-        return;
-      }
-    }
-    if (activeStep === 2) {
-      if (!description.trim()) {
-        alert(isVN ? "Vui lòng nhập mô tả công việc." : "Please enter a job description.");
-        return;
-      }
-      if (deliverables.length === 0) {
-        alert(isVN ? "Vui lòng thêm ít nhất 1 sản phẩm bàn giao." : "Please add at least 1 deliverable.");
-        return;
-      }
+    const err = activeStep <= 3 ? stepError(activeStep as 1 | 2 | 3) : null;
+    if (err) {
+      setNdaTouched(true);
+      triggerToast(err, 'error');
+      return;
     }
     if (activeStep < 5) {
       setActiveStep(activeStep + 1);
@@ -586,13 +1325,29 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
             initial={{ opacity: 0, y: -20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -20, scale: 0.95 }}
-            className="fixed top-5 right-5 z-[110] bg-emerald-600 text-white px-5 py-3 rounded-xl shadow-xl flex items-center gap-2.5 border border-emerald-500/30 text-sm font-bold"
+            role={toastTone === 'error' ? 'alert' : 'status'}
+            className={`fixed top-5 right-5 z-[110] max-w-md text-white px-5 py-3 rounded-xl shadow-xl flex items-center gap-2.5 border text-sm font-bold ${
+              toastTone === 'error' ? 'bg-rose-600 border-rose-500/30' : 'bg-emerald-600 border-emerald-500/30'
+            }`}
           >
-            <CheckCircle className="w-4 h-4" />
+            {toastTone === 'error' ? <AlertCircle className="w-4 h-4 shrink-0" /> : <CheckCircle className="w-4 h-4 shrink-0" />}
             <span>{toastMsg}</span>
           </motion.div>
         )}
       </AnimatePresence>
+
+      {ndaPreview && jobId && (
+        <NdaPreviewDialog lang={lang} jobId={jobId} returnFocusTo={ndaPreview.trigger} onClose={() => setNdaPreview(null)} />
+      )}
+      {ndaConfirm && (
+        <NdaPreviewDialog
+          lang={lang}
+          jobId={ndaConfirm.jobId}
+          returnFocusTo={ndaConfirm.trigger}
+          onClose={() => setNdaConfirm(null)}
+          onConfirm={publishConfirmedNda}
+        />
+      )}
 
       {/* COMPACT HEADER SECTION */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200/70 dark:border-slate-800/70">
@@ -615,15 +1370,40 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
           </div>
         </div>
 
-        {/* Recruiter Balance Pill */}
+        {/* Job status pill (was a placeholder wallet balance) */}
         <div className="flex items-center gap-2.5 self-start sm:self-auto px-3.5 py-1.5 bg-white dark:bg-[#121824] border border-slate-200/70 dark:border-slate-800 rounded-xl shadow-2xs">
           <div className="w-5 h-5 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center text-xs font-bold">
-            <DollarSign className="w-3 h-3" />
+            <FileText className="w-3 h-3" />
           </div>
-          <span className="text-xs font-bold text-slate-400 uppercase">Ví khả dụng:</span>
-          <span className="text-sm font-extrabold text-slate-900 dark:text-white">3,250 USDC</span>
+          <span className="text-xs font-bold text-slate-400 uppercase">{t.statusLabel}</span>
+          <span className="text-sm font-extrabold text-slate-900 dark:text-white">
+            {jobStatus === 'open' ? t.statusOpen : jobStatus === 'closed' ? t.statusClosed : jobStatus === 'draft' ? t.statusDraft : t.statusNew}
+          </span>
+          {draftSavedAt && (
+            <span className="pl-2.5 border-l border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-400">
+              {t.draftSavedAt} {savedTime(draftSavedAt)}
+            </span>
+          )}
         </div>
       </div>
+
+      {/* Restored from this browser after a reload or a dropped connection */}
+      {showRestored && restored && (
+        <div role="status" className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-900/50 text-xs md:text-sm font-bold text-indigo-700 dark:text-indigo-300">
+          <span className="flex items-center gap-2">
+            <History className="w-4 h-4 shrink-0" aria-hidden />
+            {t.draftRestored} {savedTime(restored.savedAt)}.
+          </span>
+          <div className="flex items-center gap-1.5 self-end sm:self-auto">
+            <button type="button" onClick={startOver} className="px-3 py-1 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/40 cursor-pointer">
+              {t.draftStartOver}
+            </button>
+            <button type="button" onClick={() => setShowRestored(false)} aria-label={t.draftDismiss} className="p-1 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/40 cursor-pointer">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* COMPACT 5-STEP INDICATOR PROGRESS BAR */}
       <div className="bg-white dark:bg-[#121824] border border-slate-200/70 dark:border-slate-800/80 rounded-2xl p-2.5 md:p-3 shadow-2xs">
@@ -722,14 +1502,13 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                     <div className="relative">
                       <select 
                         value={category}
-                        onChange={(e) => setCategory(e.target.value)}
+                        onChange={(e) => setCategory(e.target.value as JobCategory | '')}
                         className="w-full appearance-none px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-sm font-bold text-slate-900 dark:text-white outline-none transition-all focus:border-blue-500 focus:bg-white dark:focus:bg-[#121824]"
                       >
-                        <option value="Design">{isVN ? 'Thiết kế & UI/UX' : 'UI/UX & Design'}</option>
-                        <option value="Programming">{isVN ? 'Lập trình Frontend / Fullstack' : 'Frontend / Fullstack Dev'}</option>
-                        <option value="Blockchain">{isVN ? 'Smart Contract & Web3 DApp' : 'Smart Contract & Web3'}</option>
-                        <option value="Writing">{isVN ? 'Viết lách & Content Marketing' : 'Content & Copywriting'}</option>
-                        <option value="Marketing">{isVN ? 'Growth Marketing & SEO' : 'Growth & Community'}</option>
+                        <option value="" disabled>{t.categoryPlaceholder}</option>
+                        {CATEGORY_OPTIONS.map(([value, vn, en]) => (
+                          <option key={value} value={value}>{isVN ? vn : en}</option>
+                        ))}
                       </select>
                       <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     </div>
@@ -742,12 +1521,12 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                     <div className="relative">
                       <select 
                         value={level}
-                        onChange={(e) => setLevel(e.target.value)}
+                        onChange={(e) => setLevel(e.target.value as JobLevel)}
                         className="w-full appearance-none px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-sm font-bold text-slate-900 dark:text-white outline-none transition-all focus:border-blue-500 focus:bg-white dark:focus:bg-[#121824]"
                       >
-                        <option value="Beginner">{isVN ? 'Nhập môn (Junior: 1 - 2 năm)' : 'Junior (1-2 yrs)'}</option>
-                        <option value="Intermediate">{isVN ? 'Trung cấp (Mid-level: 2 - 4 năm)' : 'Mid-Level (2-4 yrs)'}</option>
-                        <option value="Expert">{isVN ? 'Chuyên gia cao cấp (Senior / Lead)' : 'Senior / Expert'}</option>
+                        {LEVEL_OPTIONS.map(([value, vn, en]) => (
+                          <option key={value} value={value}>{isVN ? vn : en}</option>
+                        ))}
                       </select>
                       <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     </div>
@@ -761,9 +1540,9 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div 
-                      onClick={() => setProjectType('once')}
+                      onClick={() => setProjectType('one_time')}
                       className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center gap-3 ${
-                        projectType === 'once' 
+                        projectType === 'one_time' 
                           ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-900/20 ring-1 ring-blue-500/30' 
                           : 'border-slate-200 dark:border-slate-800 hover:border-slate-300'
                       }`}
@@ -771,20 +1550,20 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                       <input 
                         type="radio" 
                         name="projectType" 
-                        checked={projectType === 'once'}
-                        onChange={() => setProjectType('once')}
+                        checked={projectType === 'one_time'}
+                        onChange={() => setProjectType('one_time')}
                         className="text-blue-600 focus:ring-blue-500 w-4 h-4" 
                       />
                       <div>
                         <p className="text-xs md:text-sm font-extrabold text-slate-900 dark:text-white">{t.typeOnce}</p>
-                        <p className="text-xs text-slate-400">Theo mốc nghiệm thu</p>
+                        <p className="text-xs text-slate-400">{isVN ? 'Thanh toán khi nghiệm thu' : 'Paid on acceptance'}</p>
                       </div>
                     </div>
 
                     <div 
-                      onClick={() => setProjectType('long')}
+                      onClick={() => setProjectType('long_term')}
                       className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center gap-3 ${
-                        projectType === 'long' 
+                        projectType === 'long_term' 
                           ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-900/20 ring-1 ring-blue-500/30' 
                           : 'border-slate-200 dark:border-slate-800 hover:border-slate-300'
                       }`}
@@ -792,8 +1571,8 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                       <input 
                         type="radio" 
                         name="projectType" 
-                        checked={projectType === 'long'}
-                        onChange={() => setProjectType('long')}
+                        checked={projectType === 'long_term'}
+                        onChange={() => setProjectType('long_term')}
                         className="text-blue-600 focus:ring-blue-500 w-4 h-4" 
                       />
                       <div>
@@ -1008,13 +1787,253 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                     })}
                   </div>
                 </div>
+
+                {/* ================= VISIBILITY & NDA ================= */}
+                <fieldset className="space-y-1.5 text-left min-w-0">
+                  <legend className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-1.5">
+                    {t.visibilityLabel}
+                  </legend>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {VISIBILITIES.map((v) => (
+                      <label
+                        key={v}
+                        className={`p-3 rounded-xl border transition-all flex items-start gap-3 ${
+                          visibility === v
+                            ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-900/20 ring-1 ring-blue-500/30'
+                            : 'border-slate-200 dark:border-slate-800'
+                        } ${ndaLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:border-slate-300'}`}
+                      >
+                        <input
+                          type="radio"
+                          name="visibility"
+                          value={v}
+                          checked={visibility === v}
+                          disabled={ndaLocked}
+                          onChange={() => setVisibility(v)}
+                          aria-labelledby={`visibility-${v}`}
+                          aria-describedby={`visibility-${v}-desc`}
+                          className="mt-0.5 text-blue-600 focus:ring-blue-500 w-4 h-4 shrink-0"
+                        />
+                        <span className="min-w-0">
+                          <span id={`visibility-${v}`} className="block text-xs md:text-sm font-extrabold text-slate-900 dark:text-white">{visText[v][0]}</span>
+                          <span id={`visibility-${v}-desc`} className="block text-xs text-slate-400">{visText[v][1]}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                  {ndaLocked && <p className="text-xs font-bold text-slate-400">{t.ndaLockedNote}</p>}
+                  {visibility === 'anonymous' && <p className="text-xs font-bold text-slate-500 dark:text-slate-400">{t.anonymousNote}</p>}
+                </fieldset>
+
+                {visibility === 'nda' && (
+                  <div className="space-y-4 text-left p-4 rounded-xl border border-blue-200/70 dark:border-blue-900/40 bg-blue-50/30 dark:bg-blue-950/10">
+                    {/* Public summary: all a stranger sees of the job */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="flex items-center gap-1">
+                          <label htmlFor="nda-summary" className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                            {t.summaryLabel} <span className="text-rose-500">*</span>
+                          </label>
+                          <HelpTip label={t.helpAbout(t.summaryLabel)} text={t.summaryHelp} />
+                        </span>
+                        <span className={`text-xs font-bold ${charCount(summary) > MAX_SUMMARY ? 'text-rose-500' : 'text-slate-400'}`}>
+                          {charCount(summary)}/{MAX_SUMMARY}
+                        </span>
+                      </div>
+                      <textarea
+                        id="nda-summary"
+                        value={summary}
+                        onChange={(e) => setSummary(e.target.value)}
+                        placeholder={t.summaryPlaceholder}
+                        rows={3}
+                        aria-invalid={!!ndaErrors.summary || undefined}
+                        aria-describedby={ndaErrors.summary ? 'nda-summary-error' : 'nda-summary-hint'}
+                        className={`${TEXTAREA} ${borderFor(!!ndaErrors.summary)}`}
+                      />
+                      {ndaErrors.summary ? (
+                        <p id="nda-summary-error" className="text-xs font-bold text-rose-500">{ndaErrors.summary}</p>
+                      ) : (
+                        <p id="nda-summary-hint" className="text-xs text-slate-400">{t.summaryHint}</p>
+                      )}
+                    </div>
+
+                    {/* ADR-014: industry template (edited article by article) or the client's own PDF */}
+                    {ndaLocked ? (
+                      <p className="text-xs font-bold text-slate-500 dark:text-slate-400">{t.ndaVersionNote}</p>
+                    ) : (
+                      <fieldset className="space-y-1.5 min-w-0">
+                        <legend className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5 flex items-center gap-1">
+                          {t.ndaModeLabel}
+                          <HelpTip label={t.helpAbout(t.ndaModeLabel)} text={t.ndaModeHelp} />
+                        </legend>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          {(['template', 'file'] as const).map((m) => (
+                            <label key={m} className={`p-3 rounded-xl border flex items-start gap-3 cursor-pointer ${ndaMode === m ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-900/20' : 'border-slate-200 dark:border-slate-800'}`}>
+                              <input type="radio" name="nda-mode" value={m} checked={ndaMode === m} onChange={() => setNdaMode(m)} className="mt-0.5 w-4 h-4 shrink-0" />
+                              <span className="min-w-0">
+                                <span className="block text-xs md:text-sm font-extrabold text-slate-900 dark:text-white">{m === 'template' ? t.ndaModeTemplate : t.ndaModeFile}</span>
+                                <span className="block text-xs text-slate-400">{m === 'template' ? t.ndaModeTemplateDesc : t.ndaModeFileDesc}</span>
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                    )}
+
+                    {ndaMode === 'template' && (
+                      <div className="space-y-3">
+                        <div>
+                          <span className="flex items-center gap-1">
+                            <label htmlFor="nda-template" className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                              {t.ndaTemplateLabel}
+                            </label>
+                            <HelpTip label={t.helpAbout(t.ndaTemplateLabel)} text={t.ndaTemplateHelp} />
+                          </span>
+                          <select
+                            id="nda-template"
+                            value={ndaTemplate}
+                            disabled={ndaLocked}
+                            onChange={(e) => {
+                              setNdaTemplate(e.target.value);
+                              setNdaArticles([]); // refilled from the new template
+                            }}
+                            className="mt-1.5 block w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/40 text-xs font-medium normal-case tracking-normal"
+                          >
+                            {ndaTemplates.map((x) => (
+                              <option key={x.code} value={x.code}>{x.name}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <p className="text-xs font-bold text-amber-700 dark:text-amber-400">{t.ndaDemoNote}</p>
+                        <NdaArticleEditor lang={lang} articles={ndaArticles} template={currentTemplate} onChange={setNdaArticles} disabled={ndaLocked} errors={ndaErrors} />
+                      </div>
+                    )}
+
+                    {ndaMode === 'file' && (
+                      <div className="space-y-1.5">
+                        <span className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                          {t.ndaFileLabel} <span className="text-rose-500">*</span>
+                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-extrabold ${ndaLocked || ndaFile?.uploading ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}>
+                            <FileText className="w-4 h-4" aria-hidden />
+                            {ndaFile || ndaFileId ? t.ndaFileReplace : t.ndaFilePick}
+                            <input
+                              type="file"
+                              accept=".pdf,application/pdf"
+                              disabled={ndaLocked || ndaFile?.uploading}
+                              className="sr-only"
+                              aria-label={t.ndaFileLabel}
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                e.target.value = ''; // picking the same file again still fires onChange
+                                handleNdaFile(f);
+                              }}
+                            />
+                          </label>
+                          {(ndaFile || ndaFileId) && !ndaLocked && (
+                            <button
+                              type="button"
+                              onClick={handleRemoveNdaFile}
+                              disabled={ndaFile?.uploading}
+                              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-900/50 text-xs font-extrabold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden />
+                              {t.ndaFileRemove}
+                            </button>
+                          )}
+                        </div>
+                        {ndaFile && (
+                          <p role="status" className={`text-xs font-bold ${ndaFile.status === 'rejected' || ndaFile.error ? 'text-rose-500' : ndaFile.status === 'clean' ? 'text-emerald-600' : 'text-slate-500'}`}>
+                            {ndaFile.name}: {t.ndaScan[ndaFile.status]}
+                            {ndaFile.reason ? ` (${rejectReasonText(ndaFile.reason, lang)})` : ''}
+                            {ndaFile.error ? ` (${ndaFile.error})` : ''}
+                          </p>
+                        )}
+                        {!ndaFile && ndaFileId && (
+                          <p className="text-xs font-bold text-slate-500">{isVN ? 'Đã có file NDA (bấm Xem trước NDA để đọc lại).' : 'An NDA file is attached (Preview NDA to read it).'}</p>
+                        )}
+                        {ndaErrors.nda_file_id && <p className="text-xs font-bold text-rose-500">{ndaErrors.nda_file_id}</p>}
+                      </div>
+                    )}
+
+                    {/* Penalty (VND): printed in the NDA, frozen after publish */}
+                    {ndaMode !== 'file' && (
+                    <div className="space-y-1.5">
+                      <span className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                        {t.ndaPenaltyLabel} (VND) <span className="text-rose-500">*</span>
+                      </span>
+                      <MoneyInput
+                        value={ndaPenalty}
+                        onChange={setNdaPenalty}
+                        ariaLabel={`${t.ndaPenaltyLabel} (VND)`}
+                        placeholder={isVN ? 'VD: 50.000.000' : 'e.g. 50.000.000'}
+                        disabled={ndaLocked}
+                        invalid={!!ndaErrors.nda_penalty_vnd}
+                        describedBy={ndaErrors.nda_penalty_vnd ? 'nda-penalty-error' : 'nda-penalty-hint'}
+                      />
+                      {ndaErrors.nda_penalty_vnd ? (
+                        <p id="nda-penalty-error" className="text-xs font-bold text-rose-500">{ndaErrors.nda_penalty_vnd}</p>
+                      ) : (
+                        <p id="nda-penalty-hint" className="text-xs text-slate-400">{t.ndaPenaltyHint}</p>
+                      )}
+                    </div>
+                    )}
+
+                    {/* Extra confidentiality terms (P0 nda-v1 only): optional, frozen after publish */}
+                    {ndaMode === '' && (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <label htmlFor="nda-extra-terms" className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                          {t.ndaExtraLabel}
+                        </label>
+                        <span className={`text-xs font-bold ${charCount(ndaExtraTerms) > MAX_NDA_TERMS ? 'text-rose-500' : 'text-slate-400'}`}>
+                          {charCount(ndaExtraTerms)}/{MAX_NDA_TERMS}
+                        </span>
+                      </div>
+                      <textarea
+                        id="nda-extra-terms"
+                        value={ndaExtraTerms}
+                        onChange={(e) => setNdaExtraTerms(e.target.value)}
+                        placeholder={t.ndaExtraPlaceholder}
+                        rows={3}
+                        disabled={ndaLocked}
+                        aria-invalid={!!ndaErrors.nda_extra_terms || undefined}
+                        aria-describedby={ndaErrors.nda_extra_terms ? 'nda-extra-terms-error' : 'nda-extra-terms-hint'}
+                        className={`${TEXTAREA} ${borderFor(!!ndaErrors.nda_extra_terms)}`}
+                      />
+                      {ndaErrors.nda_extra_terms ? (
+                        <p id="nda-extra-terms-error" className="text-xs font-bold text-rose-500">{ndaErrors.nda_extra_terms}</p>
+                      ) : (
+                        <p id="nda-extra-terms-hint" className="text-xs text-slate-400">{t.ndaExtraHint}</p>
+                      )}
+                    </div>
+                    )}
+
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-blue-100/60 dark:border-blue-900/30">
+                      <p className="flex items-start gap-2 text-xs font-bold text-amber-700 dark:text-amber-400">
+                        <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden />
+                        {NDA_DISCLAIMER[isVN ? 0 : 1]}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={openNdaPreview}
+                        disabled={previewing}
+                        className="px-4 py-2 shrink-0 text-xs font-extrabold text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/50 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-xl cursor-pointer transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-wait"
+                      >
+                        {previewing && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden />}
+                        {t.ndaPreviewBtn}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Step 1 Actions */}
               <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800/60">
                 <button 
                   type="button"
-                  onClick={() => triggerToast(t.draftSuccess)}
+                  onClick={handleSaveDraft}
                   className="px-4 py-2.5 text-xs md:text-sm font-extrabold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all"
                 >
                   {t.btnSaveDraft}
@@ -1047,8 +2066,8 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
 
                 <p className="text-xs font-medium text-slate-600 dark:text-slate-300 leading-relaxed">
                   {isVN 
-                    ? "Sau khi hoàn thành mô tả và sản phẩm bàn giao, AI sẽ tự động phân tích thị trường ở Bước 4 để gợi ý khoảng giá tốt nhất cho bạn."
-                    : "After completing your requirements and deliverables, AI will benchmark market rates in Step 4 to recommend optimal pricing."}
+                    ? "Ở Bước 3, AI điền sẵn ngân sách tham khảo theo danh mục dự án; Bước 4 gợi ý ba mức giá để bạn chỉnh theo ý."
+                    : "In Step 3, AI prefills a reference budget for your category; Step 4 suggests three price levels you can adjust."}
                 </p>
 
                 <div className="space-y-2.5 pt-2 border-t border-blue-100/60 dark:border-blue-900/30">
@@ -1058,7 +2077,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                   </div>
                   <div className="flex items-center gap-2.5 text-xs font-bold text-slate-700 dark:text-slate-300">
                     <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" />
-                    <span>Đối chiếu 10,000+ dự án Web3 thực tế</span>
+                    <span>{isVN ? "Gợi ý 3 mức giá tham khảo từ ngân sách của bạn" : "3 reference price bands from your budget"}</span>
                   </div>
                   <div className="flex items-center gap-2.5 text-xs font-bold text-slate-700 dark:text-slate-300">
                     <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" />
@@ -1101,11 +2120,10 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                   <button
                     type="button"
                     onClick={handleAIOptimize}
-                    disabled={isOptimizing}
                     className="inline-flex items-center gap-1.5 text-xs font-extrabold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer disabled:opacity-50"
                   >
-                    <Sparkles className={`w-3.5 h-3.5 ${isOptimizing ? 'animate-spin' : ''}`} />
-                    <span>{isOptimizing ? t.aiOptimizing : t.aiOptimizeBtn}</span>
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{t.aiOptimizeBtn}</span>
                   </button>
                 </div>
                 <textarea 
@@ -1162,7 +2180,10 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                   <div className="flex-1 min-w-[160px] flex items-center gap-2 px-1">
                     <Search className="w-4 h-4 text-slate-400 shrink-0" />
                     <input 
+                      ref={deliverableInputRef}
                       type="text"
+                      maxLength={200}
+                      aria-label={t.deliverablesLabel}
                       value={newDeliverable}
                       onChange={(e) => {
                         setNewDeliverable(e.target.value);
@@ -1229,6 +2250,18 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                           </button>
                         ))}
                       </div>
+
+                      {/* Always-visible way to add a deliverable that is not in the catalog */}
+                      {!newDeliverable.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => deliverableInputRef.current?.focus()}
+                          className="w-full p-2.5 rounded-xl border border-dashed border-indigo-300 dark:border-indigo-800 flex items-center gap-2 text-xs md:text-sm font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50/70 dark:hover:bg-indigo-950/40 transition-colors cursor-pointer"
+                        >
+                          <Plus className="w-4 h-4" />
+                          <span>{t.deliverablesCustom}</span>
+                        </button>
+                      )}
 
                       {/* Custom Deliverable creation row if user typed non-existing */}
                       {newDeliverable.trim() && !isExactDeliverableMatch && (
@@ -1302,6 +2335,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                     </motion.div>
                   )}
                 </AnimatePresence>
+                <p className="text-xs text-slate-400">{t.deliverablesHint}</p>
               </div>
 
               {/* Target Audience */}
@@ -1313,6 +2347,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                   type="text"
                   value={targetAudience}
                   onChange={(e) => setTargetAudience(e.target.value)}
+                  placeholder={t.targetAudiencePlaceholder}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs md:text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-blue-500"
                 />
               </div>
@@ -1335,7 +2370,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                   multiple
                   onChange={(e) => handleFiles(e.target.files)}
                   className="hidden"
-                  accept=".pdf,.fig,.zip,.rar,.png,.jpg,.jpeg,.doc,.docx,.sketch,.ai,.psd"
+                  accept={ATTACH_ACCEPT}
                 />
 
                 {/* Drag & Drop Box */}
@@ -1344,6 +2379,15 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                   onDragLeave={handleDragLeave}
                   onDrop={handleDrop}
                   onClick={() => fileInputRef.current?.click()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      fileInputRef.current?.click();
+                    }
+                  }}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${t.dropzoneText} ${t.dropzoneSub}`}
                   className={`p-4 rounded-2xl border-2 border-dashed transition-all cursor-pointer text-center space-y-1.5 ${
                     isDraggingFile
                       ? 'border-blue-500 bg-blue-50/60 dark:bg-blue-950/40 scale-[1.01]'
@@ -1363,38 +2407,70 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                   </div>
                 </div>
 
-                {/* Uploaded Files list */}
+                {/* Uploaded Files list: one scan-status chip per file */}
                 {attachments.length > 0 && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                     {attachments.map((file) => {
                       let FileIcon = FileText;
-                      if (file.name.endsWith('.fig')) FileIcon = FileCode2;
-                      else if (file.name.endsWith('.pdf')) FileIcon = FileText;
-                      else if (file.name.endsWith('.zip') || file.name.endsWith('.rar')) FileIcon = FileSpreadsheet;
-                      else if (file.name.match(/\.(png|jpg|jpeg|svg)$/i)) FileIcon = FileImage;
+                      if (file.name.endsWith('.zip')) FileIcon = FileSpreadsheet;
+                      else if (file.name.match(/\.(png|jpg|jpeg|webp)$/i)) FileIcon = FileImage;
+                      else if (file.name.endsWith('.docx')) FileIcon = FileCode2;
+
+                      const stuck = file.stuck && file.status === 'pending';
+                      const amber = 'bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400';
+                      const chip =
+                        file.status === 'clean'
+                          ? { label: t.scanClean, cls: 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400', Icon: ShieldCheck, spin: false }
+                          : file.status === 'rejected'
+                            ? { label: t.scanRejected, cls: 'bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400', Icon: AlertCircle, spin: false }
+                            : file.error && !file.id
+                              ? { label: t.uploadFailed, cls: 'bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400', Icon: AlertCircle, spin: false }
+                              : file.error || stuck
+                                ? { label: t.scanStuck, cls: amber, Icon: AlertCircle, spin: false }
+                              : { label: file.uploading ? t.scanUploading : t.scanScanning, cls: amber, Icon: Loader2, spin: true };
+                      const note =
+                        file.status === 'rejected' ? rejectReasonText(file.reason, lang)
+                          : stuck ? t.stuckHint
+                            : file.status === 'pending' ? file.error : undefined;
 
                       return (
-                        <div 
-                          key={file.id}
-                          className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-800 text-xs font-bold"
+                        <div
+                          key={file.key}
+                          className={`flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/50 border text-xs font-bold ${
+                            file.status === 'rejected' || stuck || (file.error && !file.id)
+                              ? 'border-rose-200 dark:border-rose-900/50'
+                              : 'border-slate-200/80 dark:border-slate-800'
+                          }`}
                         >
                           <div className="flex items-center gap-2.5 truncate pr-2">
                             <div className="w-7 h-7 rounded-lg bg-blue-100/70 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
                               <FileIcon className="w-4 h-4" />
                             </div>
-                            <div className="truncate">
+                            {/* Live region: scan results (especially a rejection) are announced with the file name. */}
+                            <div className="truncate" role="status" aria-live="polite" aria-atomic="true">
                               <p className="truncate text-xs text-slate-800 dark:text-slate-200 font-bold">{file.name}</p>
-                              <span className="text-[10px] text-slate-400">{file.size}</span>
+                              <div className="flex items-center gap-1.5 mt-0.5">
+                                {file.size > 0 && <span className="text-[10px] text-slate-400">{formatBytes(file.size)}</span>}
+                                <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-extrabold uppercase ${chip.cls}`}>
+                                  <chip.Icon className={`w-3 h-3 ${chip.spin ? 'animate-spin motion-reduce:animate-none' : ''}`} />
+                                  <span>{chip.label}</span>
+                                </span>
+                              </div>
+                              {note && (
+                                <p className="truncate text-[10px] font-bold text-rose-500 mt-0.5" title={note}>{note}</p>
+                              )}
                             </div>
                           </div>
-                          <button 
-                            type="button" 
+                          <button
+                            type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              setAttachments(attachments.filter(a => a.id !== file.id));
+                              handleRemoveAttachment(file);
                             }}
-                            className="text-slate-400 hover:text-rose-500 p-1 rounded cursor-pointer shrink-0 transition-colors"
-                            title="Xóa tệp"
+                            disabled={removing.includes(file.key)}
+                            className="text-slate-400 hover:text-rose-500 p-1 rounded cursor-pointer shrink-0 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                            title={t.removeFile}
+                            aria-label={`${t.removeFile} ${file.name}`}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1402,6 +2478,34 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                       );
                     })}
                   </div>
+                )}
+              </div>
+
+              {/* Figma link (U2): checked with the same rules as the server */}
+              <div className="space-y-1.5">
+                <label htmlFor="figma-url" className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                  {t.figmaLabel}
+                </label>
+                <input
+                  id="figma-url"
+                  type="url"
+                  inputMode="url"
+                  value={figmaUrl}
+                  onChange={(e) => setFigmaUrl(e.target.value)}
+                  onBlur={() => setFigmaTouched(true)}
+                  placeholder="https://www.figma.com/design/…"
+                  aria-invalid={!!figmaError}
+                  aria-describedby={figmaError ? 'figma-url-error' : 'figma-url-hint'}
+                  className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border text-xs md:text-sm font-bold text-slate-900 dark:text-white outline-none ${
+                    figmaError
+                      ? 'border-rose-400 dark:border-rose-700 focus:border-rose-500'
+                      : 'border-slate-200 dark:border-slate-800 focus:border-blue-500'
+                  }`}
+                />
+                {figmaError ? (
+                  <p id="figma-url-error" className="text-xs font-bold text-rose-500">{figmaError}</p>
+                ) : (
+                  <p id="figma-url-hint" className="text-xs text-slate-400">{t.figmaHint}</p>
                 )}
               </div>
 
@@ -1418,7 +2522,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                 <div className="flex items-center gap-2.5">
                   <button 
                     type="button"
-                    onClick={() => triggerToast(t.draftSuccess)}
+                    onClick={handleSaveDraft}
                     className="px-4 py-2.5 text-xs md:text-sm font-extrabold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all"
                   >
                     {t.btnSaveDraft}
@@ -1480,19 +2584,8 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                   <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
                     {t.pricingTypeLabel}
                   </label>
-                  <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
-                    {(['USDC', 'USDT', 'ETH'] as const).map((curr) => (
-                      <button
-                        key={curr}
-                        type="button"
-                        onClick={() => setCurrency(curr)}
-                        className={`px-3 py-1 rounded-lg text-xs font-extrabold transition-all cursor-pointer ${
-                          currency === curr ? 'bg-blue-600 text-white shadow-2xs' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-                        }`}
-                      >
-                        {curr}
-                      </button>
-                    ))}
+                  <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800" title={t.currencyLabel}>
+                    <span className="px-3 py-1 rounded-lg text-xs font-extrabold bg-blue-600 text-white shadow-2xs">VND</span>
                   </div>
                 </div>
 
@@ -1522,49 +2615,72 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                   </div>
                 </div>
 
+                {/* Effort: the AI budget is day rate x these work days (ADR-013) */}
+                <div className="space-y-1.5 pt-1">
+                  <label htmlFor="effort-days" className="text-xs font-bold text-slate-500">{t.effortLabel}</label>
+                  <div className="relative">
+                    <input
+                      id="effort-days"
+                      type="number"
+                      min={1}
+                      max={365}
+                      value={effortDays}
+                      onChange={(e) => setEffortDays(e.target.value)}
+                      className="w-full pl-3.5 pr-14 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-sm font-extrabold text-slate-900 dark:text-white outline-none focus:border-blue-500"
+                    />
+                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">{t.days}</span>
+                  </div>
+                  <p className="text-xs text-slate-400">{t.effortHint}</p>
+                </div>
+
                 {/* Inputs for budget */}
                 {pricingType === 'range' ? (
                   <div className="grid grid-cols-2 gap-3.5 pt-1">
                     <div className="space-y-1.5">
-                      <span className="text-xs font-bold text-slate-500">Tối thiểu (Min)</span>
-                      <div className="relative">
-                        <input 
-                          type="number"
-                          value={budgetMin}
-                          onChange={(e) => setBudgetMin(e.target.value)}
-                          className="w-full pl-3.5 pr-14 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-sm font-extrabold text-slate-900 dark:text-white outline-none focus:border-blue-500"
-                        />
-                        <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">{currency}</span>
-                      </div>
+                      <span className="text-xs font-bold text-slate-500">{t.budgetMinLabel}</span>
+                      <MoneyInput value={budgetMin} onChange={setBudgetMin} ariaLabel={t.budgetMinLabel} placeholder={isVN ? 'VD: 5.000.000' : 'e.g. 5.000.000'} />
                     </div>
 
                     <div className="space-y-1.5">
-                      <span className="text-xs font-bold text-slate-500">Tối đa (Max)</span>
-                      <div className="relative">
-                        <input 
-                          type="number"
-                          value={budgetMax}
-                          onChange={(e) => setBudgetMax(e.target.value)}
-                          className="w-full pl-3.5 pr-14 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-sm font-extrabold text-slate-900 dark:text-white outline-none focus:border-blue-500"
-                        />
-                        <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">{currency}</span>
-                      </div>
+                      <span className="text-xs font-bold text-slate-500">{t.budgetMaxLabel}</span>
+                      <MoneyInput value={budgetMax} onChange={setBudgetMax} ariaLabel={t.budgetMaxLabel} placeholder={isVN ? 'VD: 10.000.000' : 'e.g. 10.000.000'} />
                     </div>
                   </div>
                 ) : (
                   <div className="space-y-1.5 pt-1">
-                    <span className="text-xs font-bold text-slate-500">Ngân sách cố định</span>
-                    <div className="relative">
-                      <input 
-                        type="number"
-                        value={fixedBudget}
-                        onChange={(e) => setFixedBudget(e.target.value)}
-                        className="w-full pl-3.5 pr-14 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-sm font-extrabold text-slate-900 dark:text-white outline-none focus:border-blue-500"
-                      />
-                      <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">{currency}</span>
-                    </div>
+                    <span className="text-xs font-bold text-slate-500">{t.fixedBudgetLabel}</span>
+                    <MoneyInput value={fixedBudget} onChange={setFixedBudget} ariaLabel={t.fixedBudgetLabel} placeholder={isVN ? 'VD: 8.000.000' : 'e.g. 8.000.000'} />
                   </div>
                 )}
+
+                {aiBudget ? (
+                  <div className="p-3 rounded-xl bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200/70 dark:border-blue-900/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+                      <div className="text-xs space-y-0.5">
+                        <p className="font-extrabold text-slate-900 dark:text-white">
+                          {t.aiBudgetTitle}: {groupVND(aiBudget.p25)} – {groupVND(aiBudget.p75)} VND
+                          <span className="font-bold text-slate-500 dark:text-slate-400"> · {t.aiBudgetMid} {groupVND(aiBudget.p50)} VND</span>
+                        </p>
+                        <p className="text-slate-500 dark:text-slate-400 font-medium leading-relaxed">{aiBasisText(aiBudget)}</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => fillAIBudget(aiBudget)}
+                      className="shrink-0 px-3 py-2 rounded-lg text-xs font-extrabold text-blue-600 dark:text-blue-400 bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-900/50 hover:bg-blue-50 dark:hover:bg-blue-900/30 cursor-pointer transition-all"
+                    >
+                      {t.aiBudgetReuse}
+                    </button>
+                  </div>
+                ) : budgetAI.isFetching ? (
+                  <p className="text-xs font-bold text-slate-400 flex items-center gap-1.5">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    {t.aiBudgetLoading}
+                  </p>
+                ) : budgetAI.isError ? (
+                  <p className="text-xs font-medium text-slate-400">{t.aiBudgetError}</p>
+                ) : null}
               </div>
 
               {/* Timeline & Duration */}
@@ -1577,7 +2693,13 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                     <input 
                       type="number"
                       value={durationDays}
-                      onChange={(e) => setDurationDays(e.target.value)}
+                      onChange={(e) => {
+                        setDurationDays(e.target.value);
+                        const days = Number(e.target.value);
+                        if (!deadlineTouched && Number.isInteger(days) && days >= 1 && days <= 365) {
+                          setDeadlineDate(addDays(vnToday(new Date()), days));
+                        }
+                      }}
                       className="w-full pl-3.5 pr-14 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-sm font-extrabold text-slate-900 dark:text-white outline-none focus:border-blue-500"
                     />
                     <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">{t.days}</span>
@@ -1592,39 +2714,22 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                     <input 
                       type="date"
                       value={deadlineDate}
-                      onChange={(e) => setDeadlineDate(e.target.value)}
+                      onChange={(e) => {
+                        setDeadlineDate(e.target.value);
+                        setDeadlineTouched(true);
+                      }}
                       className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-blue-500"
                     />
                   </div>
                 </div>
               </div>
-
-              {/* Milestones count */}
-              <div className="space-y-1.5 pt-1">
-                <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                  {t.milestonesLabel}
-                </label>
-                <div className="grid grid-cols-3 gap-2.5">
-                  {[
-                    { id: '1', title: '1 Mốc (100%)', desc: 'Sau hoàn thành' },
-                    { id: '2', title: '2 Mốc (50/50)', desc: 'Bản thảo & Bàn giao' },
-                    { id: '3', title: '3 Mốc (30/40/30)', desc: 'Dự án phức tạp' }
-                  ].map((m) => (
-                    <div 
-                      key={m.id}
-                      onClick={() => setEscrowMilestones(m.id as typeof escrowMilestones)}
-                      className={`p-2.5 rounded-xl border text-center cursor-pointer transition-all ${
-                        escrowMilestones === m.id 
-                          ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 font-extrabold ring-1 ring-blue-500/20' 
-                          : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 font-bold'
-                      }`}
-                    >
-                      <p className="text-xs md:text-sm font-extrabold leading-tight">{m.title}</p>
-                      <p className="text-[10px] text-slate-400 font-normal mt-0.5">{m.desc}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              {effort !== undefined && (
+                (daysOrUndefined(durationDays) ?? Infinity) < effort ? (
+                  <p className="text-xs font-bold text-amber-600 dark:text-amber-400">{t.effortTooShort(effort)}</p>
+                ) : (
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t.effortTime(effort)}</p>
+                )
+              )}
 
               {/* Escrow Guarantee Card */}
               <div className="p-3 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-900/30 flex items-start gap-2.5">
@@ -1650,7 +2755,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                 <div className="flex items-center gap-2.5">
                   <button 
                     type="button"
-                    onClick={() => triggerToast(t.draftSuccess)}
+                    onClick={handleSaveDraft}
                     className="px-4 py-2.5 text-xs md:text-sm font-extrabold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all"
                   >
                     {t.btnSaveDraft}
@@ -1675,23 +2780,15 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                 </h4>
                 <div className="space-y-2.5 text-xs md:text-sm">
                   <div className="flex justify-between text-slate-500 font-medium text-xs">
-                    <span>Ngân sách dự kiến</span>
-                    <span className="font-bold text-slate-900 dark:text-white">
-                      {pricingType === 'range' ? `${budgetMin} - ${budgetMax}` : fixedBudget} {currency}
+                    <span>{isVN ? 'Ngân sách dự kiến' : 'Planned budget'}</span>
+                    <span className="font-bold text-slate-900 dark:text-white text-right">
+                      {budgetText}
                     </span>
                   </div>
-                  <div className="flex justify-between text-slate-500 font-medium text-xs">
-                    <span>Phí sàn Prova</span>
-                    <span className="font-bold text-emerald-500">0% (Free)</span>
-                  </div>
-                  <div className="flex justify-between text-slate-500 font-medium text-xs">
-                    <span>Gas fee Arbitrum</span>
-                    <span className="font-bold text-slate-900 dark:text-white">~0.05 USDC</span>
-                  </div>
-                  <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex justify-between font-extrabold text-slate-900 dark:text-white text-sm">
-                    <span>Tổng ký quỹ cần nạp</span>
-                    <span className="text-blue-600 dark:text-blue-400">
-                      {pricingType === 'range' ? budgetMax : fixedBudget} {currency}
+                  <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex justify-between gap-3 font-extrabold text-slate-900 dark:text-white text-sm">
+                    <span>{t.escrowOnAccept}</span>
+                    <span className="text-blue-600 dark:text-blue-400 text-right">
+                      {t.escrowOnAcceptValue}
                     </span>
                   </div>
                 </div>
@@ -1714,26 +2811,21 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
             <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 rounded-2xl p-4 md:p-5 text-white shadow-md relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-3.5">
               <div className="space-y-1.5">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-xs font-extrabold">
-                  <Brain className="w-4 h-4 text-cyan-300" />
-                  <span>AI Valuation Engine v3.2</span>
+                  {aiBudget ? <Sparkles className="w-4 h-4 text-amber-300" /> : <FlaskConical className="w-4 h-4 text-amber-300" />}
+                  <span>{aiBudget ? t.aiBadge : t.demoBadge}</span>
                 </div>
                 <h2 className="text-lg md:text-xl font-extrabold font-heading tracking-tight">
                   {t.step4Title}
                 </h2>
                 <p className="text-xs md:text-sm text-white/80 font-medium">
-                  {t.step4Desc}
+                  {aiBudget ? t.step4DescAI : t.step4Desc}
                 </p>
               </div>
 
               <div className="flex items-center gap-3.5 bg-white/10 backdrop-blur-md px-4 py-2.5 rounded-xl border border-white/20 self-start md:self-auto">
                 <div className="text-center px-2">
-                  <p className="text-[10px] text-white/70 font-bold uppercase">{t.aiComplexity}</p>
-                  <p className="text-lg font-extrabold text-amber-300">82 / 100</p>
-                </div>
-                <div className="w-px h-7 bg-white/20" />
-                <div className="text-center px-2">
-                  <p className="text-[10px] text-white/70 font-bold uppercase">{t.aiConfidence}</p>
-                  <p className="text-lg font-extrabold text-emerald-300">96.8%</p>
+                  <p className="text-[10px] text-white/70 font-bold uppercase">{t.yourBudget}</p>
+                  <p className="text-lg font-extrabold text-amber-300">{budgetText}</p>
                 </div>
               </div>
             </div>
@@ -1742,7 +2834,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
               {/* Tier 1: Economy */}
               <div 
-                onClick={() => setAiPriceTier('economy')}
+                onClick={() => pickTier('economy')}
                 className={`bg-white dark:bg-[#121824] rounded-2xl p-4 border transition-all cursor-pointer flex flex-col justify-between ${
                   aiPriceTier === 'economy' 
                     ? 'border-blue-500 shadow-sm ring-2 ring-blue-500/20' 
@@ -1755,20 +2847,20 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                     {aiPriceTier === 'economy' && <CheckCircle2 className="w-4 h-4 text-blue-600" />}
                   </div>
                   <div className="text-2xl font-extrabold font-heading text-slate-900 dark:text-white">
-                    300 - 420 <span className="text-sm font-bold text-slate-400">{currency}</span>
+                    {tierText(tiers.economy)} <span className="text-sm font-bold text-slate-400">VND</span>
                   </div>
                   <p className="text-xs text-slate-500 font-medium leading-relaxed">
-                    Phù hợp cho freelancer Junior hoặc dự án yêu cầu UI cơ bản.
+                    {t.tierEconomyDesc}
                   </p>
                 </div>
                 <div className="pt-2.5 mt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500">
-                  <p>• Match: 1 - 2 ngày (15+ hồ sơ)</p>
+                  <p>{aiBudget ? t.tierEconomyRuleAI[ruleIdx] : t.tierEconomyRule}</p>
                 </div>
               </div>
 
               {/* Tier 2: Recommended (AI Optimal) */}
               <div 
-                onClick={() => setAiPriceTier('recommended')}
+                onClick={() => pickTier('recommended')}
                 className={`bg-white dark:bg-[#121824] rounded-2xl p-4 border transition-all cursor-pointer flex flex-col justify-between relative ${
                   aiPriceTier === 'recommended' 
                     ? 'border-blue-600 shadow-md ring-2 ring-blue-500/20' 
@@ -1784,20 +2876,20 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                     {aiPriceTier === 'recommended' && <CheckCircle2 className="w-4 h-4 text-blue-600" />}
                   </div>
                   <div className="text-2xl font-extrabold font-heading text-slate-900 dark:text-white">
-                    450 - 650 <span className="text-sm font-bold text-slate-400">{currency}</span>
+                    {tierText(tiers.recommended)} <span className="text-sm font-bold text-slate-400">VND</span>
                   </div>
                   <p className="text-xs text-slate-500 font-medium leading-relaxed">
-                    Mức giá vàng thu hút Senior UI/UX chất lượng cao, bàn giao nhanh.
+                    {aiBudget ? t.tierRecommendedDescAI : t.tierRecommendedDesc}
                   </p>
                 </div>
                 <div className="pt-2.5 mt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-emerald-600 dark:text-emerald-400 font-bold">
-                  <p>• Match tức thì trong 30 phút (85%+ chất lượng)</p>
+                  <p>{aiBudget ? t.tierRecommendedRuleAI[ruleIdx] : t.tierRecommendedRule}</p>
                 </div>
               </div>
 
               {/* Tier 3: Premium */}
               <div 
-                onClick={() => setAiPriceTier('premium')}
+                onClick={() => pickTier('premium')}
                 className={`bg-white dark:bg-[#121824] rounded-2xl p-4 border transition-all cursor-pointer flex flex-col justify-between ${
                   aiPriceTier === 'premium' 
                     ? 'border-blue-500 shadow-sm ring-2 ring-blue-500/20' 
@@ -1810,14 +2902,14 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                     {aiPriceTier === 'premium' && <CheckCircle2 className="w-4 h-4 text-blue-600" />}
                   </div>
                   <div className="text-2xl font-extrabold font-heading text-slate-900 dark:text-white">
-                    750 - 1,200 <span className="text-sm font-bold text-slate-400">{currency}</span>
+                    {tierText(tiers.premium)} <span className="text-sm font-bold text-slate-400">VND</span>
                   </div>
                   <p className="text-xs text-slate-500 font-medium leading-relaxed">
-                    Dành cho Agency chuyên nghiệp hoặc Lead Designer cao cấp.
+                    {t.tierPremiumDesc}
                   </p>
                 </div>
                 <div className="pt-2.5 mt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500">
-                  <p>• Kèm Design System mở rộng</p>
+                  <p>{aiBudget ? t.tierPremiumRuleAI[ruleIdx] : t.tierPremiumRule}</p>
                 </div>
               </div>
             </div>
@@ -1830,34 +2922,34 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                   <div className="flex items-center gap-2">
                     <Sliders className="w-4 h-4 text-blue-600" />
                     <h3 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
-                      Tinh chỉnh ngân sách thực tế
+                      {t.selectedTier}
                     </h3>
                   </div>
                   <span className="text-base font-extrabold text-blue-600 dark:text-blue-400">
-                    {sliderPrice} {currency}
+                    {groupVND(Math.round(price))} VND
                   </span>
                 </div>
 
-                <input 
+                <input
                   type="range"
-                  min={300}
-                  max={1200}
-                  step={25}
-                  value={sliderPrice}
+                  min={sliderMin}
+                  max={sliderMax}
+                  step={10_000}
+                  value={price}
+                  aria-label={t.selectedTier}
                   onChange={(e) => {
                     const val = Number(e.target.value);
                     setSliderPrice(val);
-                    setBudgetMin(String(Math.max(300, val - 75)));
-                    setBudgetMax(String(val + 75));
-                    setFixedBudget(String(val));
+                    setAiPriceTier(tierOf(val));
+                    setAppliedAISuggestion(false);
                   }}
                   className="w-full accent-blue-600 cursor-pointer h-2 bg-slate-100 dark:bg-slate-800 rounded-lg"
                 />
 
                 <div className="flex justify-between text-xs font-bold text-slate-400">
-                  <span>300 (Tiết kiệm)</span>
-                  <span>550 (Khuyên dùng)</span>
-                  <span>1,200 (Cao cấp)</span>
+                  <span>{groupVND(sliderMin)} ({t.sliderLow})</span>
+                  <span>{groupVND(Math.round(aiBudget ? aiBudget.p50 : tierMid(tiers.recommended)))} ({t.sliderMid})</span>
+                  <span>{groupVND(sliderMax)} ({t.sliderHigh})</span>
                 </div>
 
                 <button
@@ -1870,7 +2962,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                   }`}
                 >
                   <Sparkles className="w-4 h-4" />
-                  <span>{appliedAISuggestion ? "✓ Đã áp dụng giá khuyên dùng (450 - 650 USDC)" : t.btnApplyAI}</span>
+                  <span>{appliedAISuggestion ? `✓ ${t.appliedLabel}: ${budgetText}` : t.btnApplyAI}</span>
                 </button>
               </div>
 
@@ -1879,19 +2971,9 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                 <h3 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
                   {t.aiFactorsTitle}
                 </h3>
-                <div className="space-y-2">
-                  {[
-                    { name: 'Độ phức tạp UI/UX & Responsive', impact: '+35%', color: 'text-blue-600' },
-                    { name: 'Yêu cầu kỹ năng Web3 & Crypto', impact: '+25%', color: 'text-indigo-600' },
-                    { name: 'Thời hạn bàn giao nhanh (7 ngày)', impact: '+15%', color: 'text-amber-600' },
-                    { name: 'Bộ sản phẩm bàn giao đầy đủ (4 items)', impact: '+10%', color: 'text-emerald-600' }
-                  ].map((factor, idx) => (
-                    <div key={idx} className="flex items-center justify-between text-xs md:text-sm font-bold">
-                      <span className="text-slate-600 dark:text-slate-300">{factor.name}</span>
-                      <span className={`font-extrabold ${factor.color}`}>{factor.impact}</span>
-                    </div>
-                  ))}
-                </div>
+                <p className="text-xs md:text-sm font-medium text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {aiBudget ? t.estimateNoteAI : t.estimateNote}
+                </p>
               </div>
             </div>
 
@@ -1908,7 +2990,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
               <div className="flex items-center gap-2.5">
                 <button 
                   type="button"
-                  onClick={() => triggerToast(t.draftSuccess)}
+                  onClick={handleSaveDraft}
                   className="px-4 py-2.5 text-xs md:text-sm font-extrabold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all"
                 >
                   {t.btnSaveDraft}
@@ -1942,25 +3024,25 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800">
-                      {category}
+                      {optionLabel(CATEGORY_OPTIONS, category)}
                     </span>
                     <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
                       Escrow Protected
                     </span>
-                    <span className="text-xs font-bold text-slate-400">• {projectType === 'once' ? t.typeOnce : t.typeLong}</span>
+                    <span className="text-xs font-bold text-slate-400">• {projectType === 'one_time' ? t.typeOnce : t.typeLong}</span>
                   </div>
                   <h3 className="text-lg md:text-xl font-extrabold font-heading text-slate-900 dark:text-white leading-snug">
                     {jobTitle}
                   </h3>
                   <p className="text-xs md:text-sm font-bold text-slate-500">
-                    Đăng bởi <span className="text-slate-900 dark:text-white font-extrabold">Trần Quang Huy (Client)</span> • Cấp độ: <span className="text-blue-600 dark:text-blue-400">{level}</span>
+                    {isVN ? 'Cấp độ' : 'Level'}: <span className="text-blue-600 dark:text-blue-400">{optionLabel(LEVEL_OPTIONS, level)}</span>
                   </p>
                 </div>
 
                 <div className="bg-slate-50 dark:bg-slate-900/60 p-3.5 rounded-xl border border-slate-200/70 dark:border-slate-800 shrink-0 text-left md:text-right">
                   <p className="text-xs font-bold text-slate-400 uppercase">Ngân sách dự án</p>
                   <p className="text-lg font-extrabold text-blue-600 dark:text-blue-400 font-heading">
-                    {pricingType === 'range' ? `${budgetMin} - ${budgetMax}` : fixedBudget} {currency}
+                    {budgetText}
                   </p>
                   <p className="text-xs font-bold text-slate-500 mt-0.5">Thời hạn: {durationDays} {t.days}</p>
                 </div>
@@ -1969,7 +3051,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
               {/* Description */}
               <div className="space-y-1.5">
                 <h4 className="text-xs font-extrabold text-slate-400 uppercase tracking-wider">Mô tả công việc</h4>
-                <p className="text-xs md:text-sm text-slate-700 dark:text-slate-300 font-medium leading-relaxed">
+                <p className="text-xs md:text-sm text-slate-700 dark:text-slate-300 font-medium leading-relaxed whitespace-pre-line">
                   {description}
                 </p>
               </div>
@@ -2002,15 +3084,15 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
                 </div>
               </div>
 
-              {/* Attachments preview */}
-              {attachments.length > 0 && (
+              {/* Attachments preview: freelancers only ever see clean files */}
+              {cleanFiles.length > 0 && (
                 <div className="space-y-1.5 pt-1">
-                  <h4 className="text-xs font-extrabold text-slate-400 uppercase tracking-wider">Tài liệu đính kèm ({attachments.length})</h4>
+                  <h4 className="text-xs font-extrabold text-slate-400 uppercase tracking-wider">Tài liệu đính kèm ({cleanFiles.length})</h4>
                   <div className="flex flex-wrap gap-2">
-                    {attachments.map((file) => (
-                      <span key={file.id} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300">
+                    {cleanFiles.map((file) => (
+                      <span key={file.key} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300">
                         <Paperclip className="w-3.5 h-3.5 text-blue-500" />
-                        <span>{file.name} ({file.size})</span>
+                        <span>{file.name} ({formatBytes(file.size)})</span>
                       </span>
                     ))}
                   </div>
@@ -2045,7 +3127,7 @@ export default function ClientPostJobView({ lang, onContinueToMatching }: Client
               <div className="flex items-center gap-2.5">
                 <button 
                   type="button"
-                  onClick={() => triggerToast(t.draftSuccess)}
+                  onClick={handleSaveDraft}
                   className="px-4 py-2.5 text-xs md:text-sm font-extrabold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all"
                 >
                   {t.btnSaveDraft}

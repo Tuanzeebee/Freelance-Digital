@@ -27,7 +27,7 @@ type Facts struct {
 	DecryptOK   bool // ciphertext authenticated: unchanged since sealing
 	ArchiveOK   bool // opens as a zip within the upload limits
 	HashMatches bool // canonical hash == content_hash verified at listing
-	ScanOK      bool // the scanner read the whole file
+	ScanOK      bool // the scanner read the whole file; heuristic results (Heuristics.Encrypted.*, Heuristics.Limits.*) come back true with Malware=false
 	Malware     bool // ClamAV flagged it with current signatures
 	Signature   string
 }

@@ -1,7 +1,8 @@
 'use client';
-// Dual-rail checkout (ADR-004): QR bank transfer for buyers without a wallet,
-// native AVAX on Fuji for Web3 buyers. The page never decides an order is
-// paid — it only shows what escrow-service reports (webhook / chain verifier).
+// Checkout (ADR-004, ADR-011): VietQR bank transfer is the real rail; native
+// AVAX on Fuji is a labelled demo, offered only where escrow-service enables it.
+// The page never decides an order is paid — it only shows what escrow-service
+// reports (webhook / chain verifier).
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Clock, Download, Landmark, Loader2, QrCode, ShieldCheck, ShoppingCart, Wallet } from 'lucide-react';
 import { useSendTransaction } from 'wagmi';
@@ -11,7 +12,7 @@ import { track, useAssetMutations } from '@/lib/assets';
 import { formatAVAX, formatDate, formatVND, shortAddress } from '@/lib/format';
 import {
   currentOrder, DEV_PAYMENTS, formatCountdown, isQRPayment, isWalletPayment, msLeft, Order, orderStatusLabel, orderStep,
-  PaymentMethod, TERMINAL, useMyOrders, useOrder, useOrderMutations,
+  PaymentMethod, TERMINAL, useMyOrders, useOrder, useOrderMutations, usePaymentMethods,
 } from '@/lib/orders';
 import { useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
@@ -101,6 +102,8 @@ function RailChooser({ lang, assetId, priceVnd, priceWei, onOrder }: {
 }) {
   const { create } = useOrderMutations();
   const gate = useWalletGate();
+  // Unknown (loading / failed) counts as off: QR always works.
+  const walletOn = usePaymentMethods().data?.includes('avalanche_fuji_native') ?? false;
   const [busy, setBusy] = useState<PaymentMethod | null>(null);
   const [err, setErr] = useState<unknown>(null);
 
@@ -128,11 +131,11 @@ function RailChooser({ lang, assetId, priceVnd, priceWei, onOrder }: {
       title: t(lang, 'Chuyển khoản QR — không cần ví', 'Bank QR — no wallet needed'),
       body: t(lang, 'Quét mã bằng app ngân hàng bất kỳ.', 'Scan with any banking app.'),
     },
-    {
+    ...(walletOn ? [{
       method: 'avalanche_fuji_native' as const, icon: Wallet, price: formatAVAX(priceWei), off: !priceWei,
-      title: t(lang, 'Ví Web3 (AVAX · Fuji)', 'Web3 wallet (AVAX · Fuji)'),
-      body: priceWei ? t(lang, 'Gửi từ ví của bạn qua MetaMask.', 'Send from your own wallet via MetaMask.') : t(lang, 'Người bán chưa đặt giá AVAX.', 'The seller has not set an AVAX price.'),
-    },
+      title: t(lang, 'Ví Web3 — bản demo', 'Web3 wallet — demo'),
+      body: priceWei ? t(lang, 'AVAX thử nghiệm trên Fuji, không có giá trị thật.', 'Test AVAX on Fuji, no real value.') : t(lang, 'Người bán chưa đặt giá AVAX.', 'The seller has not set an AVAX price.'),
+    }] : []),
   ];
   return (
     <div className="space-y-2">
@@ -264,6 +267,7 @@ function WalletPay({ lang, order }: { lang: Lang; order: Order }) {
           : <Chip tone="progress" live>{t(lang, 'Chờ thanh toán từ ví', 'Awaiting wallet payment')}</Chip>}
         {order.status === 'AWAITING_PAYMENT' && !pending && <Countdown lang={lang} until={order.payment_expires_at} />}
       </div>
+      <p className="text-xs text-slate-500">{t(lang, 'Bản demo: AVAX thử nghiệm trên Fuji, không có giá trị thật.', 'Demo: test AVAX on Fuji, no real value.')}</p>
       {p && (
         <dl className="space-y-2 text-[13px]">
           <div className="flex justify-between gap-3"><dt className="text-slate-500">{t(lang, 'Số tiền', 'Amount')}</dt><dd className="font-semibold tabular-nums">{formatAVAX(p.amount_wei, 6)}</dd></div>

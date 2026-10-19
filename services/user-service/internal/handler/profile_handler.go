@@ -158,7 +158,7 @@ func (h *ProfileHandler) uploadAvatar(c *fiber.Ctx) error {
 		return Fail(c, fiber.StatusBadRequest, "INVALID_BODY", "unreadable upload")
 	}
 
-	urls, err := h.uc.UploadAvatar(c.Context(), ident.AccountID, data)
+	urls, err := h.uc.UploadAvatar(c.Context(), ident.AccountID, ident.Roles, data)
 	if err != nil {
 		return mapProfileError(c, err)
 	}

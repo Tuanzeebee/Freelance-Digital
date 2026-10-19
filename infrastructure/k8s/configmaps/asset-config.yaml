@@ -36,5 +36,21 @@ data:
     TCPSocket 3310
     User clamav
     StreamMaxLength 600M
-    MaxScanSize 600M
+    # With AlertExceedsMax the scan/file totals are summed across nested extraction,
+    # so a legit near-cap 500MB bundle with nested jars/zips must not trip
+    # Heuristics.Limits.Exceeded: MaxScanSize/MaxFiles leave headroom.
+    MaxScanSize 1100M
     MaxFileSize 600M
+    MaxFiles 50000
+    # Pinned (default 120000 ms): a near-cap 500MB M03 bundle needs minutes; with
+    # AlertExceedsMax a timeout is Heuristics.Limits.Exceeded.MaxScanTime (fail closed).
+    MaxScanTime 300000
+    HeuristicAlerts yes
+    AlertEncrypted yes
+    AlertOLE2Macros yes
+    AlertExceedsMax yes
+    AlertBrokenExecutables yes
+    MaxRecursion 10
+    # A real signature must win over a heuristic in the same archive (the integrity
+    # split Malware = Infected && !Heuristic() relies on it).
+    HeuristicScanPrecedence no

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { api, ApiError, errorMessage, getAccessToken, isWalletRejection, onSessionExpired, request, setAccessToken, tokenClaims } from './api';
+import { api, ApiError, errorMessage, fetchRaw, getAccessToken, isWalletRejection, onSessionExpired, request, setAccessToken, tokenClaims } from './api';
 
 const ok = (data: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify({ success: true, data, meta: {} }), { status, headers });
@@ -96,6 +96,32 @@ describe('api', () => {
     expect(errorMessage(new ApiError(400, 'WALLET_REQUIRED', 'x'), 'VN')).toMatch(/ví/);
     expect(errorMessage(new ApiError(400, 'WALLET_REQUIRED', 'raw'), 'EN')).toBe('raw');
     expect(errorMessage(new ApiError(409, 'ALREADY_PURCHASED', 'x'), 'VN')).toMatch(/đã mua/);
+    expect(errorMessage(new ApiError(403, 'EMBEDDED_WALLET_USE_PRIVY', 'x'), 'VN')).toMatch(/Google, GitHub/);
+  });
+
+  it('turns Privy error codes into plain sentences, never the raw code', () => {
+    // sendCode / loginWithCode throw PrivyClientError-like objects carrying privyErrorCode.
+    const thrown = Object.assign(new Error('Invalid captcha'), { privyErrorCode: 'invalid_captcha' });
+    expect(errorMessage(thrown, 'VN')).toMatch(/người thật/);
+    expect(errorMessage(thrown, 'EN')).toMatch(/human/);
+    expect(errorMessage('invalid_credentials', 'VN')).toMatch(/Mã xác nhận/);
+    expect(errorMessage('too_many_requests', 'VN')).toMatch(/đợi/);
+    for (const code of ['something_new', 'oauth_unexpected']) {
+      expect(errorMessage(code, 'VN')).not.toContain(code);
+      expect(errorMessage(code, 'VN')).toMatch(/thử lại/);
+    }
+  });
+
+  it('never shows raw server errors: 5xx and network failures get a friendly retry message', () => {
+    for (const lang of ['VN', 'EN'] as const) {
+      const internal = errorMessage(new ApiError(500, 'INTERNAL', 'internal error'), lang);
+      expect(internal).not.toMatch(/internal error/i);
+      expect(internal).toMatch(lang === 'VN' ? /trục trặc.*thử lại/ : /try again/);
+      expect(errorMessage(new ApiError(502, 'SERVER_ERROR', 'Bad Gateway'), lang)).toBe(internal);
+      expect(errorMessage(new TypeError('Failed to fetch'), lang)).toMatch(lang === 'VN' ? /kết nối/ : /connect/);
+    }
+    // A specific 5xx code keeps its own message.
+    expect(errorMessage(new ApiError(503, 'SCAN_UNAVAILABLE', 'x'), 'VN')).toMatch(/quét/);
   });
 
   it('recognizes wallet rejections, even wrapped', () => {
@@ -105,5 +131,55 @@ describe('api', () => {
     expect(isWalletRejection(new Error('insufficient funds'))).toBe(false);
     expect(errorMessage(wrapped, 'VN')).toMatch(/từ chối/);
     expect(errorMessage(Object.assign(new Error('long details'), { shortMessage: 'short' }))).toBe('short');
+  });
+});
+
+describe('fetchRaw', () => {
+  const fetchMock = vi.fn();
+  beforeEach(() => {
+    vi.stubGlobal('fetch', fetchMock);
+    setAccessToken('old');
+  });
+  afterEach(() => {
+    fetchMock.mockReset();
+    onSessionExpired(null);
+  });
+
+  it('refreshes once on 401 and returns the raw response', async () => {
+    fetchMock
+      .mockResolvedValueOnce(fail(401, 'UNAUTHORIZED'))
+      .mockResolvedValueOnce(ok({ access_token: 'new' }))
+      .mockResolvedValueOnce(new Response(new Uint8Array([1, 2, 3]), { status: 200 }));
+    const res = await fetchRaw('/jobs/1/attachments/2/content');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[2][1].headers.Authorization).toBe('Bearer new');
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
+  });
+
+  it('throws ApiError with the envelope code when not ok', async () => {
+    fetchMock.mockResolvedValueOnce(fail(503, 'SCAN_UNAVAILABLE', 'busy'));
+    await expect(fetchRaw('/x')).rejects.toMatchObject({ status: 503, code: 'SCAN_UNAVAILABLE' });
+  });
+
+  it('ends the session when the refresh fails', async () => {
+    const ended = vi.fn();
+    onSessionExpired(ended);
+    fetchMock.mockResolvedValueOnce(fail(401, 'UNAUTHORIZED')).mockResolvedValueOnce(fail(401, 'UNAUTHORIZED'));
+    await expect(fetchRaw('/x')).rejects.toMatchObject({ status: 401 });
+    expect(ended).toHaveBeenCalledTimes(1);
+  });
+
+  it('has VN messages for the job flow codes', () => {
+    for (const code of ['POSTING_BLOCKED', 'ATTACHMENTS_PENDING', 'ATTACHMENT_LIMIT', 'SCAN_UNAVAILABLE', 'OWN_JOB', 'ALREADY_APPLIED']) {
+      expect(errorMessage(new ApiError(409, code, 'english original'), 'VN')).not.toBe('english original');
+      expect(errorMessage(new ApiError(409, code, 'english original'), 'EN')).toBe('english original');
+    }
+  });
+
+  it('job flow wording: no "Đơn hàng" on INVALID_STATE, no "vài phút" promise on RATE_LIMITED (10 jobs/24h)', () => {
+    expect(errorMessage(new ApiError(409, 'INVALID_STATE', 'x'), 'VN')).not.toMatch(/Đơn hàng/);
+    expect(errorMessage(new ApiError(429, 'RATE_LIMITED', 'x'), 'VN')).not.toMatch(/phút/);
+    // Only files detected as malware ('infected') count towards the posting block.
+    expect(errorMessage(new ApiError(403, 'POSTING_BLOCKED', 'x'), 'VN')).toMatch(/mã độc/);
   });
 });

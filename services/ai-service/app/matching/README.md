@@ -4,6 +4,10 @@
 > **Negative result có giá trị**: thiết kế gốc đề xuất SBERT dense retrieval làm lõi,
 > nhưng benchmark thật (105k job Upwork, qrels theo skill-overlap) đo được BM25 thắng
 > SBERT (NDCG@10 **0.210 vs 0.127**). Đừng mặc định "deep model = tốt hơn" — phải đo.
+> Lần đo lại 03/07/2026 (20k profile, query là cả job posting dài, model
+> `paraphrase-multilingual-MiniLM-L12-v2`) cho kết quả **ngược lại**: SBERT-ANN 0.249 vs
+> BM25 0.201 (Wilcoxon p = 0.0023). Hai lần đo khác kiểu query, model và cỡ corpus — vì sao
+> vẫn giữ BM25 làm lõi và giới hạn của cả hai: [benchmark_results.md](./evaluation/results/benchmark_results.md) mục 5.
 
 ## Flow
 
@@ -37,6 +41,15 @@ python scripts/build_index.py                # mặc định: data/freelancers.c
 # chưa có freelancers.csv thật? dùng data job làm profile tạm:
 python scripts/build_index.py --source app/matching/data/merged_clean.csv --limit 20000
 ```
+
+### Index live từ event `profile.match_card`
+
+Khi có `RABBITMQ_URL`, ai-service consume `profile.match_card` (user-service) và **ghi lại
+index vào `BM25_INDEX_PATH` sau mỗi card** (upsert/remove). Nếu không đặt `BM25_INDEX_PATH`,
+file mặc định `models/bm25_index.pkl` (index Upwork dùng cho benchmark offline) sẽ bị ghi đè.
+Chạy local với `RABBITMQ_URL` thì luôn đặt `BM25_INDEX_PATH` riêng (docker-compose dùng
+`/data/matching/bm25_platform.pkl` trên volume `matching-data`; index production bắt đầu rỗng).
+Dựng lại từ DB: `make matching-backfill`.
 
 ## Test 2 path bằng curl
 

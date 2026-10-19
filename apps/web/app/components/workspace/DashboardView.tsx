@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import MyWalletView from '../wallet/MyWalletView';
 import ChatMessagesView from './ChatMessagesView';
@@ -43,6 +43,8 @@ import SpendingDashboardView from './SpendingDashboardView';
 import StakeOverviewView from '../wallet/StakeOverviewView';
 import FinancialReportExportView from './FinancialReportExportView';
 import UserManagementView from '../admin/UserManagementView';
+import { useJob, type Job, type JobView } from '../../../lib/jobs';
+import { readNav, writeNav } from '@/lib/nav';
 
 import { 
   FolderGit, 
@@ -72,36 +74,6 @@ import {
   FileSpreadsheet,
   DollarSign
 } from 'lucide-react';
-
-interface ProjectData {
-  title: string;
-  category: string;
-  budget: string;
-  duration: string;
-  skills: string[];
-}
-
-interface ApplyJobData {
-  id?: number;
-  title: string;
-  desc?: string;
-  skills?: string[];
-  budget: string;
-  duration?: string;
-  clientName?: string;
-  category?: string;
-  image?: string;
-}
-
-interface CloseJobData {
-  id: string;
-  title: string;
-  category: string;
-  postedDate: string;
-  deadline: string;
-  budget: string;
-  applicants: number;
-}
 
 interface DashboardViewProps {
   lang: 'VN' | 'EN';
@@ -149,7 +121,15 @@ export default function DashboardView({
   const [userRole, setUserRole] = useState<'client' | 'freelancer' | 'admin'>(initialUserRole || 'client');
   
   // Active sub-page tab state. Default depends on the active role
-  const [activeSidebar, setActiveSidebar] = useState<string>(initialActiveSidebar || (initialUserRole === 'freelancer' ? 'job-recommendations' : 'post-job'));
+  const [activeSidebar, setActiveSidebarState] = useState<string>(initialActiveSidebar || (initialUserRole === 'freelancer' ? 'job-recommendations' : 'post-job'));
+  // true only after "Edit job" on the matching screen: the wizard re-opens createdJob instead of an empty form.
+  const [editingJob, setEditingJob] = useState(false);
+  // Any navigation (sidebar, mobile tabs, "post a new job" buttons) leaves edit mode, so the wizard can't
+  // silently update the published job; "Edit job" re-enters it right after navigating.
+  const setActiveSidebar = (id: string) => {
+    setEditingJob(false);
+    setActiveSidebarState(id);
+  };
 
   // Store previous props to adjust state during render when props change (official React recommended pattern)
   const [prevProps, setPrevProps] = useState({ initialActiveSidebar, initialUserRole });
@@ -164,13 +144,43 @@ export default function DashboardView({
   }
   
   // Dynamic project creation details
-  const [createdProjectData, setCreatedProjectData] = useState<ProjectData | null>(null);
+  const [createdJob, setCreatedJob] = useState<Job | null>(null);
   // Selected job for apply proposal
-  const [selectedJobData, setSelectedJobData] = useState<ApplyJobData | null>(null);
+  const [selectedJobData, setSelectedJobData] = useState<JobView | null>(null);
   // Selected job to close/delete
-  const [selectedCloseJob, setSelectedCloseJob] = useState<CloseJobData | null>(null);
-  // AI suggest pricing job title
-  const [aiSuggestJobTitle, setAiSuggestJobTitle] = useState<string>("Thiết kế Landing Page SaaS");
+  const [selectedCloseJob, setSelectedCloseJob] = useState<JobView | null>(null);
+
+  // A reload lands on the same tab (lib/nav): the URL carries tab, role and job id; the job is refetched.
+  const [restoreJobId] = useState(() => {
+    const nav = readNav();
+    return nav.job && nav.tab && nav.tab === initialActiveSidebar ? nav.job : undefined;
+  });
+  const { data: restoredJob, isError: restoreFailed } = useJob(restoreJobId);
+  const [restoreDone, setRestoreDone] = useState(!restoreJobId);
+  if (!restoreDone && (restoredJob || restoreFailed)) {
+    setRestoreDone(true);
+    if (!restoredJob) {
+      setActiveSidebarState(userRole === 'freelancer' ? 'job-list' : 'manage-jobs');
+    } else if (activeSidebar === 'apply-job') {
+      setSelectedJobData(restoredJob);
+    } else if (activeSidebar === 'close-job') {
+      setSelectedCloseJob(restoredJob);
+    } else {
+      setCreatedJob(restoredJob.job);
+      if (activeSidebar === 'post-job') setEditingJob(true);
+    }
+  }
+  // A job tab without its job (old link, job gone) falls back to the list instead of a blank panel.
+  if (restoreDone && ((activeSidebar === 'apply-job' && !selectedJobData) || (activeSidebar === 'close-job' && !selectedCloseJob))) {
+    setActiveSidebarState(activeSidebar === 'apply-job' ? 'job-list' : 'manage-jobs');
+  }
+  const navJobId = activeSidebar === 'apply-job' ? selectedJobData?.job.id
+    : activeSidebar === 'close-job' ? selectedCloseJob?.job.id
+    : activeSidebar === 'ai-matching' || activeSidebar === 'ai-suggest' || (activeSidebar === 'post-job' && editingJob) ? createdJob?.id
+    : undefined;
+  useEffect(() => {
+    if (restoreDone) writeNav({ role: userRole, tab: activeSidebar, job: navJobId ?? '' });
+  }, [restoreDone, userRole, activeSidebar, navJobId]);
 
   // Projects sub-tabs state (to show both bottom panels from mockup)
   const [, setProjectSubTab] = useState<'in-progress' | 'completed'>('in-progress');
@@ -733,13 +743,13 @@ export default function DashboardView({
                 transition={{ duration: 0.35, ease: "easeInOut" }}
               >
                 <ClientPostJobView 
+                  // New key when edit mode ends: a fresh, empty form instead of the edited job's state.
+                  key={editingJob && createdJob ? `edit-${createdJob.id}` : 'new'}
                   lang={lang} 
                   theme={theme} 
-                  onContinueToMatching={(projectData) => {
-                    setCreatedProjectData(projectData || null);
-                    if (projectData?.title) {
-                      setAiSuggestJobTitle(projectData.title);
-                    }
+                  initialJob={editingJob ? createdJob ?? undefined : undefined}
+                  onContinueToMatching={(job) => {
+                    setCreatedJob(job);
                     setActiveSidebar('ai-matching');
                   }}
                 />
@@ -763,8 +773,8 @@ export default function DashboardView({
                     setSelectedCloseJob(job);
                     setActiveSidebar('close-job');
                   }}
-                  onNavigateToAISuggest={(jobTitle) => {
-                    setAiSuggestJobTitle(jobTitle);
+                  onNavigateToAISuggest={(view) => {
+                    setCreatedJob(view.job);
                     setActiveSidebar('ai-suggest');
                   }}
                 />
@@ -783,7 +793,7 @@ export default function DashboardView({
                 <ClientAISuggest 
                   lang={lang} 
                   theme={theme} 
-                  jobTitle={aiSuggestJobTitle}
+                  job={createdJob ?? undefined}
                   onBack={() => setActiveSidebar('manage-jobs')}
                   onNext={() => setActiveSidebar('ai-matching')}
                 />
@@ -823,8 +833,8 @@ export default function DashboardView({
                 <FreelancerRecommendations 
                   lang={lang} 
                   theme={theme} 
-                  onSelectJob={(jobTitle, budget) => {
-                    setSelectedJobData({ title: jobTitle, budget: budget, category: 'Web Design / UI/UX', skills: ['UI/UX Design', 'Figma'] });
+                  onSelectJob={(job) => {
+                    setSelectedJobData(job);
                     setActiveSidebar('apply-job');
                   }}
                   onViewAllJobs={() => setActiveSidebar('job-list')}
@@ -844,8 +854,11 @@ export default function DashboardView({
                 <ClientAIMatchingView 
                   lang={lang} 
                   theme={theme} 
-                  projectData={createdProjectData || undefined}
-                  onEditJob={() => setActiveSidebar('post-job')}
+                  job={createdJob ?? undefined}
+                  onEditJob={() => {
+                    setActiveSidebar('post-job');
+                    setEditingJob(true);
+                  }}
                 />
               </motion.div>
             )}
@@ -879,17 +892,19 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35, ease: "easeInOut" }}
               >
-                <FreelancerApplyJobView 
-                  lang={lang} 
-                  theme={theme}
-                  jobData={selectedJobData || undefined}
-                  onBack={() => {
-                    setActiveSidebar('job-list');
-                  }}
-                  onSubmitSuccess={() => {
-                    setActiveSidebar('job-list');
-                  }}
-                />
+                {selectedJobData && (
+                  <FreelancerApplyJobView 
+                    lang={lang} 
+                    theme={theme}
+                    job={selectedJobData}
+                    onBack={() => {
+                      setActiveSidebar('job-list');
+                    }}
+                    onSubmitSuccess={() => {
+                      setActiveSidebar('job-list');
+                    }}
+                  />
+                )}
               </motion.div>
             )}
 

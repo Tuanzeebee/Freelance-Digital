@@ -10,9 +10,9 @@ import (
 
 	"github.com/google/uuid"
 
+	filescan "github.com/Tuanzeebee/Freelance-Digital/packages/go-filescan"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/crypto"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/queue"
-	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/scan"
 )
 
 // sealed runs a real bundle through upload → PASS → finalize and returns its id.
@@ -118,10 +118,22 @@ func TestCheckIntegrity_OtherArchive_HashMismatch(t *testing.T) {
 func TestCheckIntegrity_MalwareOnRescan(t *testing.T) {
 	p := newPipeline(t)
 	id := p.sealed(t)
-	p.scanner.res = scan.Result{Infected: true, Signature: "Win.Test.EICAR_HDB-1"}
+	p.scanner.res = filescan.Result{Infected: true, Signature: "Win.Test.EICAR_HDB-1"}
 	res, err := p.check(t, id)
 	if err != nil || !res.ScanOK || !res.Malware || res.Signature != "Win.Test.EICAR_HDB-1" {
 		t.Fatalf("malware: %+v %v", res, err)
+	}
+}
+
+// A heuristic match (encrypted archive, macros, limits) is not scanner-confirmed
+// malware, so it must never feed M06 rule R1/R3; the signature is kept for staff.
+func TestCheckIntegrity_HeuristicOnRescan_NotMalware(t *testing.T) {
+	p := newPipeline(t)
+	id := p.sealed(t)
+	p.scanner.res = filescan.Result{Infected: true, Signature: "Heuristics.Encrypted.Zip"}
+	res, err := p.check(t, id)
+	if err != nil || !res.ScanOK || res.Malware || res.Signature != "Heuristics.Encrypted.Zip" {
+		t.Fatalf("heuristic: %+v %v", res, err)
 	}
 }
 

@@ -1,6 +1,6 @@
 """Phase 3 E2E against the p3e2e compose stack (asset-service :8082, MinIO :9000,
 RabbitMQ mgmt :15672, real ClamAV/Postgres). Run from this directory against the isolated p3e2e stack (see README.md)."""
-import base64, hashlib, hmac, io, json, os, subprocess, time, urllib.request, urllib.error, uuid, zipfile
+import base64, hashlib, hmac, io, json, os, struct, subprocess, time, urllib.request, urllib.error, uuid, zipfile
 
 API = "http://localhost:28082/api/v1/assets"
 MQ = "http://localhost:25673/api"
@@ -180,6 +180,32 @@ def failed_case(name, data, reason, sha=None):
 
 eicar = r"X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
 failed_case("EICAR inside zip -> MALWARE", make_zip({"README.md": "hi", "tools/eicar.com": eicar}), "MALWARE")
+
+
+def fake_encrypted(data):
+    """Set bit 0 (encrypted) of the general-purpose flag in every local (offset 6)
+    and central (offset 8) header. The members stay plain deflate: clamd cannot
+    know that, so AlertEncrypted must flag it instead of answering OK."""
+    b = bytearray(data)
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        for zi in z.infolist():
+            b[zi.header_offset + 6] |= 1
+    eocd = data.rfind(b"PK\x05\x06")
+    n, p = struct.unpack("<H4xI", data[eocd + 10:eocd + 20])
+    for _ in range(n):
+        assert b[p:p + 4] == b"PK\x01\x02"
+        b[p + 8] |= 1
+        nlen, xlen, clen = struct.unpack("<HHH", b[p + 28:p + 34])
+        p += 46 + nlen + xlen + clen
+    return bytes(b)
+
+
+o = str(uuid.uuid4())
+i, p = upload(o, fake_encrypted(make_zip({"README.md": "encrypted flag", "tools/eicar.com": eicar})))
+complete(o, i, p)
+a = wait(o, i, {"UPLOAD_FAILED", "REJECTED", "DETECTING"})
+check("encrypted-flag zip -> UPLOAD_FAILED HEURISTIC", a and a["status"] == "UPLOAD_FAILED"
+      and a.get("status_reason", "").startswith("HEURISTIC: "), a and (a["status"], a.get("status_reason")))
 small = make_zip({"a.txt": "checksum case"})
 failed_case("sha256 mismatch -> CHECKSUM_MISMATCH", small, "CHECKSUM_MISMATCH", sha="0" * 64)
 failed_case("not a zip -> INVALID_BUNDLE", b"MZ\x90\x00 pretending to be a zip" * 10, "INVALID_BUNDLE")

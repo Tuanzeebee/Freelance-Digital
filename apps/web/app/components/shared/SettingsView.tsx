@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { Sun, Moon, Palette, CheckCircle2, ShieldCheck, Bell, ExternalLink } from 'lucide-react';
+import { PRIVY_ENABLED } from '@/lib/privy';
+import LoginMethodsSection from './LoginMethodsSection';
 
 interface SettingsViewProps {
   lang: 'VN' | 'EN';
@@ -126,6 +128,8 @@ export default function SettingsView({ lang = 'VN', theme = 'light', setTheme, o
           </button>
         )}
       </div>
+
+      {PRIVY_ENABLED && <LoginMethodsSection lang={lang} />}
 
       {/* ---------------- SETTINGS HORIZONTAL NAVIGATION ---------------- */}
       <div className="flex flex-wrap border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121824] p-1.5 rounded-2xl gap-1 max-w-lg shadow-[0_2px_8px_rgba(0,0,0,0.01)]">

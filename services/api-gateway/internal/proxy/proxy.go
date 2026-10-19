@@ -2,9 +2,14 @@ package proxy
 
 import (
 	"os"
+	"strconv"
+	"sync"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	fiberproxy "github.com/gofiber/fiber/v2/middleware/proxy"
+
+	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
 )
 
 // Config carries the routing dependencies built in main.
@@ -13,6 +18,8 @@ type Config struct {
 	AssetServiceURL   string
 	EscrowServiceURL  string
 	DisputeServiceURL string
+	JobServiceURL     string
+	AIServiceURL      string
 	RequireAuth       fiber.Handler // 401 without a valid access token
 	OptionalAuth      fiber.Handler // guest allowed; invalid token still 401
 }
@@ -37,6 +44,13 @@ type Config struct {
 //   - GET /evidence-links/:token       dispute-service, public (signed 60s token)
 //   - POST /assets/:id/reports         dispute-service, optional (guests report)
 //   - POST /reports/verify-email       dispute-service, public (one-time email token)
+//   - GET /jobs, /jobs/:id             job-service, optional (open jobs are public)
+//   - other /jobs* (file downloads too), /me/jobs*, /me/proposals*,
+//     /moderation/jobs*                job-service, require access token
+//   - POST /matching/match,            ai-service, require access token, 30/min per
+//     POST /pricing/job-budget         account each (only these routes; ai-service has
+//                                      no auth, so /matching/freelancer/register and
+//                                      /pricing/suggest-price stay closed)
 //   - /profiles/me*, /reviews, rest    require access token
 func Register(app *fiber.App, cfg Config) {
 	if cfg.UserServiceURL == "" {
@@ -51,10 +65,18 @@ func Register(app *fiber.App, cfg Config) {
 	if cfg.DisputeServiceURL == "" {
 		cfg.DisputeServiceURL = envOr("DISPUTE_SERVICE_URL", "http://dispute-service:8087")
 	}
+	if cfg.JobServiceURL == "" {
+		cfg.JobServiceURL = envOr("JOB_SERVICE_URL", "http://job-service:8088")
+	}
+	if cfg.AIServiceURL == "" {
+		cfg.AIServiceURL = envOr("AI_SERVICE_URL", "http://ai-service:8084")
+	}
 	user := forward(cfg.UserServiceURL)
 	asset := forward(cfg.AssetServiceURL)
 	escrow := forward(cfg.EscrowServiceURL)
 	dispute := forward(cfg.DisputeServiceURL)
+	job := forward(cfg.JobServiceURL)
+	ai := forward(cfg.AIServiceURL)
 
 	// public media (avatar variants)
 	app.Get("/media/*", user)
@@ -117,8 +139,60 @@ func Register(app *fiber.App, cfg Config) {
 	// 60s signed staff evidence links: the token is the credential (audited).
 	api.Get("/evidence-links/:token", dispute)
 
+	// -- job-service (ADR-008): open jobs are public; every other verb and path,
+	// downloading a clean file included (ruling 40), needs a token. Roles are
+	// checked in the service.
+	api.Get("/jobs", cfg.OptionalAuth, job)
+	api.Get("/jobs/:id", cfg.OptionalAuth, job)
+	for _, p := range []string{"/jobs", "/jobs/*", "/me/jobs", "/me/jobs/*", "/me/proposals", "/me/proposals/*",
+		"/moderation/jobs", "/moderation/jobs/*"} {
+		api.All(p, cfg.RequireAuth, job)
+	}
+
+	// -- ai-service: exactly these routes. ai-service has no auth of its own, so
+	// everything else under /matching and /pricing (freelancer/register, health,
+	// suggest-price) falls to the catch-all below and never reaches it.
+	api.Post("/matching/match", cfg.RequireAuth, aiLimit(), ai)
+	api.Post("/pricing/job-budget", cfg.RequireAuth, aiLimit(), ai) // ADR-009
+
 	// -- everything else on user-service (me, wallets, rbac, reviews) --
 	api.All("/*", cfg.RequireAuth, user)
+}
+
+// aiPerMinute caps each ai-service route per account: one Vietnamese match
+// query is ~1s of ai-service CPU, and ai-service also runs the M03 detection consumer.
+const aiPerMinute = 30
+
+// aiLimit allows aiPerMinute calls per verified account (RequireAuth
+// runs first), falling back to the client IP, in one fixed window shared by
+// every key (the map never holds more than a minute of callers). fiber's
+// middleware/limiter would pull tinylib/msgp into go.mod, a new module.
+// ponytail: in-memory per gateway pod (N pods allow N x 30/min), bursts up to 2x at a window edge; a Redis window if the gateway scales out
+func aiLimit() fiber.Handler {
+	var mu sync.Mutex
+	start, calls := time.Now(), map[string]int{}
+	return func(c *fiber.Ctx) error {
+		key := "ip:" + c.IP()
+		if claims, ok := goauth.ClaimsFromContext(c); ok {
+			key = "acct:" + claims.AccountID.String()
+		}
+		mu.Lock()
+		if time.Since(start) >= time.Minute {
+			start, calls = time.Now(), map[string]int{}
+		}
+		calls[key]++
+		n, left := calls[key], time.Minute-time.Since(start)
+		mu.Unlock()
+		if n > aiPerMinute {
+			c.Set(fiber.HeaderRetryAfter, strconv.Itoa(int(left/time.Second)+1))
+			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
+				"success": false,
+				"data":    nil,
+				"error":   fiber.Map{"code": "RATE_LIMITED", "message": "too many requests; retry in a minute"},
+			})
+		}
+		return c.Next()
+	}
 }
 
 // forward proxies the request (path + query) to the given base URL. The

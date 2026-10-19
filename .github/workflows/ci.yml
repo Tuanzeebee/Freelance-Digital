@@ -29,6 +29,7 @@ jobs:
       user-service: ${{ steps.filter.outputs.user-service }}
       asset-service: ${{ steps.filter.outputs.asset-service }}
       escrow-service: ${{ steps.filter.outputs.escrow-service }}
+      job-service: ${{ steps.filter.outputs.job-service }}
       blockchain-service: ${{ steps.filter.outputs.blockchain-service }}
       notification-service: ${{ steps.filter.outputs.notification-service }}
       ai-service: ${{ steps.filter.outputs.ai-service }}
@@ -50,8 +51,11 @@ jobs:
               - 'services/user-service/**'
               - 'services/asset-service/**'
               - 'services/escrow-service/**'
+              - 'services/dispute-service/**'
+              - 'services/job-service/**'
               - 'services/blockchain-service/**'
               - 'services/notification-service/**'
+              - 'packages/**'
               - '.github/workflows/ci.yml'
             api-gateway:
               - 'services/api-gateway/**'
@@ -61,6 +65,8 @@ jobs:
               - 'services/asset-service/**'
             escrow-service:
               - 'services/escrow-service/**'
+            job-service:
+              - 'services/job-service/**'
             blockchain-service:
               - 'services/blockchain-service/**'
             notification-service:
@@ -136,22 +142,31 @@ jobs:
             changed: asset-service
           - service: escrow-service
             changed: escrow-service
+          - service: dispute-service
+            changed: dispute-service
+          - service: job-service
+            changed: job-service
           - service: blockchain-service
             changed: blockchain-service
           - service: notification-service
             changed: notification-service
+          # Shared packages (stdlib-only go-filescan: no go.sum) live outside services/.
+          - service: go-filescan
+            changed: go-filescan
+            dir: packages/go-filescan
         # Filter: only run matrix entries whose service actually changed
         # When go-services filter triggers, individual service filters
         # determine which specific services to build
     defaults:
       run:
-        working-directory: services/${{ matrix.service }}
+        working-directory: ${{ matrix.dir || format('services/{0}', matrix.service) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version: "1.26"
-          cache-dependency-path: services/${{ matrix.service }}/go.sum
+          check-latest: true # newest 1.26.x patch, not the runner's cached one
+          cache-dependency-path: ${{ matrix.dir || format('services/{0}', matrix.service) }}/go.mod
       - run: go mod tidy
       - run: go vet ./...
       - run: go test ./... -race -timeout 60s

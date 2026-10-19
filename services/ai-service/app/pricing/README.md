@@ -96,7 +96,10 @@ app/pricing/
 │                        #   effort_model.py (U2b), evaluate.py (v2), evaluate_v3.py (E2)
 ├── schemas.py           # Pydantic biên API — 4 nút U2c + evidence + declared_by/flags
 ├── service.py           # 3 tầng pricing_source + prefill/nút bấm + mismatch guard + corrections
-├── router.py            # POST /suggest-price, GET /health (mount /api/v1/pricing)
+├── router.py            # POST /suggest-price, POST /job-budget, GET /health (mount /api/v1/pricing)
+├── job_budget.py        # ADR-013: ngân sách job = đơn giá ngày công VN × ngày công (lùi dần theo nhóm)
+├── vn_day_rates.json    # đơn giá: lương trung vị TopCV 2025–2026, soạn tay, mỗi ô có nguồn
+├── job_estimate_tables.json  # giờ công từ hợp đồng thật, commit cùng code; build: python -m app.pricing.src.job_budget.build
 ├── notebooks/           # 01 (🔴A) · 02 (🔴D) · 03 demo · 04 (🔴E0) · 04b (🔴E0.5) · 05 (🔴E2)
 ├── tests/               # 78 test: v2 (34) + comps/text/effort/no-leak/buttons/mismatch (v3)
 ├── data/                # raw 5 nguồn + interim/ + splits/ + corrections.jsonl (gitignore)

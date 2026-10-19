@@ -1,0 +1,33 @@
+{
+ "version": 1,
+ "source": "TopCV, Báo cáo thị trường tuyển dụng 2025–2026 (~300.000 tin tuyển dụng tới 08/10/2025), trung vị thấp – trung vị cao của lương tháng",
+ "levels": {"beginner": "1 đến < 3 năm", "intermediate": "3 đến < 5 năm", "expert": "> 5 năm"},
+ "fallback": {"music": "design"},
+ "rates": {
+  "programming": {
+   "beginner": {"monthly": [12636000, 23400000], "source": "Software Engineer, 1 đến < 3 năm", "url": "https://www.topcv.vn/kham-pha-muc-luong-lap-trinh-vien"},
+   "intermediate": {"monthly": [15795000, 25458000], "source": "Software Engineer, 3 đến < 5 năm", "url": "https://www.topcv.vn/kham-pha-muc-luong-lap-trinh-vien"},
+   "expert": {"monthly": [21000000, 36504000], "source": "Software Engineer, > 5 năm", "url": "https://www.topcv.vn/kham-pha-muc-luong-lap-trinh-vien"}
+  },
+  "blockchain": {
+   "beginner": {"monthly": [12636000, 23400000], "source": "Blockchain Engineer, 1 đến < 3 năm", "url": "https://www.topcv.vn/kham-pha-muc-luong-lap-trinh-vien"},
+   "intermediate": {"monthly": [17500000, 28080000], "source": "Blockchain Engineer, 3 đến < 5 năm", "url": "https://www.topcv.vn/kham-pha-muc-luong-lap-trinh-vien"},
+   "expert": {"monthly": [21000000, 36504000], "source": "Software Engineer, > 5 năm (Blockchain Engineer > 5 năm không có số)", "url": "https://www.topcv.vn/kham-pha-muc-luong-lap-trinh-vien", "note": "blockchain_expert_uses_software_engineer"}
+  },
+  "design": {
+   "beginner": {"monthly": [10182000, 16970000], "source": "Nhân viên thiết kế đồ hoạ, 1 đến < 3 năm", "url": "https://www.topcv.vn/muc-luong-nganh-thiet-ke-do-hoa"},
+   "intermediate": {"monthly": [12300000, 20500000], "source": "Nhân viên thiết kế đồ hoạ, 3 đến < 5 năm", "url": "https://www.topcv.vn/muc-luong-nganh-thiet-ke-do-hoa"},
+   "expert": {"monthly": [21000000, 36504000], "source": "UI/UX Design, > 5 năm (thiết kế đồ hoạ > 5 năm không có số)", "url": "https://www.topcv.vn/kham-pha-muc-luong-lap-trinh-vien", "note": "design_expert_uses_ui_ux"}
+  },
+  "marketing": {
+   "beginner": {"monthly": [7518000, 13782000], "source": "Ngành Marketing, Nhân viên 1–3 năm", "url": "https://www.topcv.vn/review-tat-tan-tat-cac-vi-tri-va-muc-luong-nganh-marketing"},
+   "intermediate": {"monthly": [10622000, 19473000], "source": "Ngành Marketing, Chuyên viên 3–5 năm", "url": "https://www.topcv.vn/review-tat-tan-tat-cac-vi-tri-va-muc-luong-nganh-marketing"},
+   "expert": {"monthly": [15007000, 26000000], "source": "Ngành Marketing, Chuyên viên/Chuyên gia > 5 năm", "url": "https://www.topcv.vn/review-tat-tan-tat-cac-vi-tri-va-muc-luong-nganh-marketing"}
+  },
+  "writing": {
+   "beginner": {"monthly": [11390000, 17368000], "source": "Content Marketing, 1 đến < 3 năm", "url": "https://www.topcv.vn/review-tat-tan-tat-cac-vi-tri-va-muc-luong-nganh-marketing"},
+   "intermediate": {"monthly": [10622000, 19473000], "source": "Ngành Marketing, Chuyên viên 3–5 năm (Content Marketing từ 3 năm không có số)", "url": "https://www.topcv.vn/review-tat-tan-tat-cac-vi-tri-va-muc-luong-nganh-marketing", "note": "writing_uses_marketing_levels"},
+   "expert": {"monthly": [15007000, 26000000], "source": "Ngành Marketing, Chuyên viên/Chuyên gia > 5 năm (Content Marketing từ 3 năm không có số)", "url": "https://www.topcv.vn/review-tat-tan-tat-cac-vi-tri-va-muc-luong-nganh-marketing", "note": "writing_uses_marketing_levels"}
+  }
+ }
+}

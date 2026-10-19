@@ -1,29 +1,22 @@
 'use client';
 
 // Sign-in without a signup step (ADR-005): a wallet (MetaMask / OKX / Core,
-// SIWE), Google / GitHub OAuth, or a 6-digit code mailed to the address. The
-// first sign-in creates the account; TOTP-enabled accounts get the MFA step.
-import React, { useEffect, useState } from 'react';
+// SIWE), or Google / GitHub / a 6-digit email code through Privy (ADR-010,
+// state in PrivyLoginGate; wallets only when Privy is off). The first sign-in
+// creates the account; TOTP-enabled accounts get the MFA step.
+import React, { useCallback, useContext, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { ArrowLeft, Download, Loader2, Mail, ShieldCheck, Wallet, X } from 'lucide-react';
 import { useAccount, useConnect, useSignMessage, useSwitchChain } from 'wagmi';
 
 import { errorMessage } from '@/lib/api';
-import {
-  LoginResult,
-  OAuthProvider,
-  Session,
-  emailStart,
-  emailVerify,
-  isFreshAccount,
-  legacyProfile,
-  oauthUrl,
-  siweLogin,
-  verifyMfa,
-} from '@/lib/session';
+import { privyLogout } from '@/lib/privy';
+import { Session, isFreshAccount, legacyProfile, siweLogin, verifyMfa } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
 import { SupportedWallet, pickWallets } from '@/lib/wallets';
 import { CoreWalletLogo, MetaMaskLogo, OkxLogo } from '@/app/components/shared/WalletLogos';
+import WalletOnlyView from '@/app/components/wallet/WalletOnlyView';
+import { PrivyLoginContext } from './PrivyLoginGate';
 
 export interface AuthUserData {
   email: string;
@@ -87,13 +80,19 @@ function GithubIcon() {
 export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }: AuthViewProps) {
   const vn = lang === 'VN';
   const tr = (a: string, b: string) => (vn ? a : b);
+  const privy = useContext(PrivyLoginContext);
   const [tab, setTab] = useState<'wallet' | 'email'>('wallet');
-  const [step, setStep] = useState<Step>('email');
+  const [formStep, setStep] = useState<'email' | 'otp'>('email');
+  // A wallet (SIWE) sign-in on a TOTP-enabled account; the Privy one lives in its context.
+  const [walletMfaToken, setWalletMfaToken] = useState<string | null>(null);
+  const step: Step = privy?.status === 'mfa' || walletMfaToken ? 'mfa' : formStep;
+  const restricted = privy?.status === 'restricted';
+  const picking = step !== 'mfa' && !restricted;
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
-  const [mfaToken, setMfaToken] = useState('');
   const [cooldown, setCooldown] = useState(0);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busyKey, setBusy] = useState<string | null>(null);
+  const busy = busyKey ?? (privy?.status === 'exchanging' ? 'verify' : null);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
@@ -109,24 +108,21 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
     return () => clearTimeout(t);
   }, [cooldown]);
 
+  const mfaPending = step === 'mfa';
+  const close = useCallback(() => {
+    // Closing the TOTP step abandons the half-done Privy login; closing wallet-only
+    // mode ends it too, or the next person on this computer gets Export key.
+    if (mfaPending || restricted) void privyLogout();
+    onBack();
+  }, [mfaPending, restricted, onBack]);
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onBack();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onBack]);
+  }, [close]);
 
   const done = (s: Session) => onAuthSuccess?.(toAuthUserData(s));
-
-  const finish = (out: LoginResult) => {
-    if ('mfaToken' in out) {
-      setMfaToken(out.mfaToken);
-      setCode('');
-      setStep('mfa');
-      setTab('email');
-    } else {
-      done(out.session);
-    }
-  };
 
   async function run(key: string, fn: () => Promise<void>) {
     setBusy(key);
@@ -152,13 +148,19 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
         await switchChainAsync({ connector, chainId: CHAIN.id });
       }
       const account = addr;
-      done(await siweLogin(account, CHAIN.id, (message) => signMessageAsync({ message, account, connector })));
+      const out = await siweLogin(account, CHAIN.id, (message) => signMessageAsync({ message, account, connector }));
+      if ('mfaToken' in out) {
+        setCode('');
+        setWalletMfaToken(out.mfaToken);
+      } else {
+        done(out.session);
+      }
     });
 
   const sendCode = () =>
     run('send', async () => {
       if (!/^\S+@\S+\.\S+$/.test(email.trim())) throw new Error(tr('Email không hợp lệ.', 'Invalid email address.'));
-      await emailStart(email);
+      await privy?.sendEmailCode(email.trim());
       setCode('');
       setStep('otp');
       setCooldown(RESEND_COOLDOWN_S);
@@ -168,16 +170,19 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (step === 'email') sendCode();
-    if (step === 'otp') run('verify', async () => finish(await emailVerify(email, code)));
-    if (step === 'mfa') run('verify', async () => done(await verifyMfa(mfaToken, code)));
+    // Signs in to Privy only: PrivyLoginGate then exchanges it for a Prova session.
+    if (step === 'otp') run('verify', async () => { await privy?.verifyEmailCode(code); setCode(''); });
+    if (step === 'mfa') run('verify', async () => done(await verifyMfa(walletMfaToken ?? privy?.mfaToken ?? '', code)));
   };
 
-  const social = (provider: OAuthProvider) => {
-    setBusy(provider);
-    window.location.assign(oauthUrl(provider));
-  };
+  const title = restricted
+    ? tr('Chế độ chỉ ví', 'Wallet-only mode')
+    : step === 'mfa'
+      ? tr('Xác thực 2 lớp', 'Two-factor authentication')
+      : tr('Đăng nhập Prova', 'Sign in to Prova');
 
-  const title = step === 'mfa' ? tr('Xác thực 2 lớp', 'Two-factor authentication') : tr('Đăng nhập Prova', 'Sign in to Prova');
+  const shownError = error ?? privy?.error;
+  const errorAlert = shownError && <p role="alert" className="text-xs font-semibold text-rose-600">{shownError}</p>;
 
   const card = (
     <motion.div
@@ -190,7 +195,7 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
     >
       <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-blue-500 via-[#0052FF] to-[#00D4B2] rounded-t-[28px] sm:rounded-t-3xl" />
       <button
-        onClick={onBack}
+        onClick={close}
         className="absolute top-4 right-4 w-8 h-8 rounded-full bg-bg-secondary border border-border-primary text-text-muted hover:text-text-primary flex items-center justify-center cursor-pointer"
         aria-label={tr('Đóng', 'Close')}
       >
@@ -198,13 +203,13 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
       </button>
 
       <h2 className="text-xl font-extrabold text-text-primary mt-2">{title}</h2>
-      {step !== 'mfa' && (
+      {picking && (
         <p className="text-xs text-text-muted mt-1">
           {tr('Không cần đăng ký — lần đầu đăng nhập sẽ tự tạo tài khoản.', 'No signup needed — your first sign-in creates the account.')}
         </p>
       )}
 
-      {step !== 'mfa' && (
+      {picking && privy && (
         <div className="grid grid-cols-2 gap-2 mt-5 p-1 rounded-xl bg-bg-secondary">
           {(['wallet', 'email'] as const).map((k) => (
             <button
@@ -219,7 +224,9 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
         </div>
       )}
 
-      {tab === 'wallet' && step !== 'mfa' ? (
+      {restricted ? (
+        <WalletOnlyView lang={lang} onLogout={onBack} />
+      ) : tab === 'wallet' && step !== 'mfa' ? (
         <div className="mt-5 space-y-2">
           {wallets.map(({ wallet: w, connector }) =>
             connector ? (
@@ -242,6 +249,7 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
               </a>
             ),
           )}
+          {errorAlert}
           <p className="text-[11px] text-text-muted pt-1">
             {tr(
               'Ký một thông điệp (EIP-4361) trên Avalanche — miễn phí, không có giao dịch.',
@@ -273,7 +281,7 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
             </>
           )}
 
-          {error && <p role="alert" className="text-xs font-semibold text-rose-600">{error}</p>}
+          {errorAlert}
           {info && <p className="text-xs font-semibold text-emerald-600">{info}</p>}
 
           <button type="submit" disabled={!!busy || (step === 'otp' && code.length !== 6)} className={primaryBtn}>
@@ -295,7 +303,7 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
         </form>
       )}
 
-      {step !== 'mfa' && (
+      {picking && privy && (
         <>
           <div className="flex items-center gap-3 my-5 text-[11px] font-bold uppercase text-text-muted">
             <span className="flex-1 h-px bg-border-primary" />
@@ -304,7 +312,7 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
           </div>
           <div className="grid grid-cols-2 gap-2">
             {([['google', 'Google', <GoogleIcon key="g" />], ['github', 'GitHub', <GithubIcon key="gh" />]] as const).map(([p, label, icon]) => (
-              <button key={p} onClick={() => social(p)} disabled={!!busy} className={`${rowBtn} justify-center`}>
+              <button key={p} onClick={() => run(p, p === 'google' ? privy.loginWithGoogle : privy.loginWithGithub)} disabled={!!busy} className={`${rowBtn} justify-center`}>
                 {busy === p ? <Loader2 className="w-5 h-5 animate-spin" /> : icon}
                 <span className="text-sm font-extrabold text-text-primary">{label}</span>
               </button>
@@ -323,7 +331,7 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
           : 'w-full min-h-[calc(100vh-140px)] py-6 px-4 flex items-center justify-center'
       }
       onClick={(e) => {
-        if (isModal && e.target === e.currentTarget) onBack();
+        if (isModal && e.target === e.currentTarget) close();
       }}
     >
       {card}

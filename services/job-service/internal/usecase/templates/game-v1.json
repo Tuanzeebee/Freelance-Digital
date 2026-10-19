@@ -1,0 +1,16 @@
+{
+ "code": "game-v1",
+ "name": "Game Development",
+ "articles": [
+  {"title": "Thông tin mật", "body": "Thông tin mật gồm tài liệu thiết kế game (GDD), cốt truyện, nhân vật, cơ chế chơi, tài sản đồ hoạ và âm thanh, mã nguồn, bản build chưa phát hành, lộ trình ra mắt, số liệu người chơi và mọi tài liệu khác của job."},
+  {"title": "Mục đích sử dụng", "body": "Bên B chỉ dùng thông tin mật để đánh giá, ứng tuyển và thực hiện job này; không tiết lộ cho bên thứ ba và không dùng cho mục đích khác."},
+  {"title": "Nội dung chưa phát hành", "body": "Trước ngày Bên A công bố, Bên B không chia sẻ, phát trực tiếp, quay video hay chụp màn hình bản build, và không đăng hình ảnh, video hay thông tin về game ở bất kỳ đâu."},
+  {"title": "Tài sản của game", "body": "Bên B không dùng tài sản, nhân vật, cơ chế hay tên của game cho sản phẩm khác, kể cả sản phẩm của chính Bên B."},
+  {"title": "Thông tin không thuộc phạm vi bảo mật", "body": "Không coi là thông tin mật: thông tin đã được công khai không do lỗi của Bên B; thông tin Bên B đã có một cách hợp pháp trước khi nhận; thông tin phải cung cấp theo yêu cầu của cơ quan nhà nước có thẩm quyền, khi đó Bên B báo trước cho Bên A nếu pháp luật cho phép."},
+  {"title": "Trả lại và huỷ thông tin", "body": "Khi job kết thúc, khi Bên B không được chọn, hoặc khi Bên A yêu cầu, Bên B xoá hoặc trả lại thông tin mật, kể cả mọi bản build trên máy, trong vòng 7 ngày."},
+  {"title": "Thời hạn bảo mật", "body": "Nghĩa vụ bảo mật có hiệu lực từ lúc Bên B ký và kéo dài 2 năm kể từ khi job kết thúc, kể cả khi hai bên không ký hợp đồng thực hiện job (Bộ luật Dân sự 2015, Điều 387)."},
+  {"title": "Phạt vi phạm và bồi thường thiệt hại", "body": "Nếu vi phạm thỏa thuận này, Bên B chịu phạt vi phạm %PENALTY% và bồi thường thiệt hại thực tế cho Bên A (Bộ luật Dân sự 2015, Điều 418 và Điều 419).", "locked": true},
+  {"title": "Ghi nhận trên Prova", "body": "Prova ghi lại thời điểm ký, mỗi lần xem chi tiết và mỗi lần tải tệp của job này. Thỏa thuận này giúp răn đe và truy vết, không chặn tuyệt đối việc rò rỉ.", "locked": true},
+  {"title": "Giải quyết tranh chấp", "body": "Tranh chấp phát sinh được hai bên thương lượng trước; không thương lượng được thì đưa ra Toà án có thẩm quyền tại Việt Nam."}
+ ]
+}
