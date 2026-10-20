@@ -51,7 +51,7 @@
 31. **Freelancer không bao giờ thấy `client_status`** (ADR-016 D4). Mọi response về đề xuất của chính họ đi qua `toOwnProposal` (`handler/proposals.go`): `GET /me/proposals`, nộp, rút và xác nhận lại. Họ chỉ biết mình bị loại qua cờ `rejected` và thông báo `job.proposal_rejected`. Test: `TestHandler_OwnProposal_NeverCarriesClientStatus`, E2E 19h và 19m.
 32. **Payload sự kiện chỉ có tên trường, không có giá trị** (ADR-016 D15). `job.updated` mang `revision`, `changed_fields` và `important`; `job.nda_version_created` mang `version` và `recipient_ids`; `job.invitation_created` không mang lời nhắn. Muốn xem giá trị cũ/mới thì đọc `GET /jobs/:id/revisions`, route này kiểm quyền như phần chi tiết job. Test: `TestUpdate_EventPayload_HasNoValues`, `TestCreateNDAVersion_EnqueuesRecipients`, E2E 20f.
 33. **`job.job_revisions` chỉ ghi thêm** (ADR-016 D12). Trigger chặn UPDATE, DELETE và TRUNCATE; `0008.down` từ chối khi đã có revision. Revision chỉ được ghi trong transaction của `Update`, sau `SaveJob`, khi job `open` (`recordRevision`). Danh sách trường theo dõi và trường quan trọng nằm ở **hai nơi phải sửa cùng nhau**: `trackedFields`/`importantFields` (`usecase/revisions.go`) và `TRACKED_FIELDS`/`IMPORTANT_FIELDS` (`apps/web/lib/jobs.ts`), vì web tự tính hộp xác nhận trước khi `PUT`.
-34. **Xác nhận lại phải kèm revision đã đọc** (ADR-016 D13). `Reconfirm` khoá job rồi mới khoá đề xuất (`ProposalJobID` → `lockJob` → `LockProposal`, cùng thứ tự với `Update`) và trả 409 `JOB_CHANGED` khi `revision` khác `reconfirm_revision`. Đừng bỏ phép kiểm này: không có nó, freelancer có thể "giữ" một bản job họ chưa xem.
+34. **Xác nhận lại phải kèm revision đã đọc** (ADR-016 D13). `Reconfirm` khoá job rồi mới khoá đề xuất (`ProposalJobID` → `lockJob` → `LockProposal`, cùng thứ tự với `Update`) và trả 409 `JOB_CHANGED` khi `revision` khác `reconfirm_revision`. Với job NDA, giữ đề xuất cũng cần đã ký NDA hiện hành (`HasCurrentNDAAcceptance`, như `Submit`), không thì 403 `NDA_REQUIRED`. Đừng bỏ hai phép kiểm này: không có chúng, freelancer có thể "giữ" một bản job họ chưa xem hoặc không đọc được. Đọc `GET /jobs/:id/revisions` của job NDA ghi `view_details` như đọc chi tiết (fail-closed). Test: `TestReconfirm_StaleRevision_JobChanged`, `TestReconfirm_NDAJob_NeedsTheCurrentNDA`, `TestRevisions_NDASigned_LoggedAndFailClosed`, E2E 20d, 20i.
 
 ## 2. Việc từng phần
 
@@ -87,7 +87,7 @@
 | Đợt 0 thông báo, T3–T7 | notification-service lưu thông báo, REST + WS, fan-out nhiều pod; gateway proxy WS có xác thực; chuông thật ở web; E2E 18a–18k | `e2e_job.py` 74/74; `98ee7ef`, `659d7fd`, `6280386`, `dc13126`, `cefde13`, `74ff587`, `f7c4515`, `7542432` |
 | Đợt 0 thông báo, T8 | ADR-015, nguyên tắc 29–30, UAT U23–U27, README notification-service | owner duyệt |
 | Đợt 1 phần A, T1–T9 | Migration `0007_triage_invitations` (`client_status`, `job.invitations`), triage phía client, lời mời và hạn mức, `GET /me/jobs/stats`, lọc access log theo `action`; user-service `/profile-cards`; ai-service `/matching/score`; notification-service thêm 4 loại thông báo; web `project-ui`, trang ứng viên, mời ứng tuyển, "Đề xuất của tôi", "Lời mời"; E2E 19a–19m | `e2e_job.py` 87/87; owner duyệt 20/10; `938b30f..63ebadb` |
-| Đợt 1 phần B, T10–T15 | Migration `0008_revisions_reconfirm`, revision và cờ xác nhận lại, `job.updated`, `job.nda_version_created`; web so sánh NDA, trang sửa job một trang, xác nhận lại đề xuất; E2E 20a–20h; ADR-016, nguyên tắc 31–34, UAT U28–U35 | `e2e_job.py` 95/95; `5b9be76..` |
+| Đợt 1 phần B, T10–T15 | Migration `0008_revisions_reconfirm`, revision và cờ xác nhận lại, `job.updated`, `job.nda_version_created`; web so sánh NDA, trang sửa job một trang, xác nhận lại đề xuất; E2E 20a–20i; ADR-016, nguyên tắc 31–34, UAT U28–U35; sửa sau self-review: đọc revision của job NDA có ghi log, giữ đề xuất ở job NDA cần NDA hiện hành (`167728c`) | `e2e_job.py` 96/96; `5b9be76..` |
 
 ### Spec tests / Review Focus đã có test chặn
 
@@ -211,7 +211,7 @@
 | ADR-016: web, trang sửa job một trang | `apps/web/app/components/client/{ClientPostJobView,EditJobConfirmDialog}.tsx` (`layout="edit"`); `jobChanges`, `fieldLabel`, `formatFieldValue` ở `apps/web/lib/jobs.ts` |
 | ADR-016: web, so sánh NDA | `apps/web/lib/ndaDiff.ts`, `apps/web/app/components/nda/NdaDiffView.tsx`, `apps/web/app/components/freelancer/NdaGate.tsx` |
 | ADR-016: web, mở màn theo id job và đích khi bấm thông báo | `apps/web/lib/nav.ts` (`requestOpen`, `useOpenRequests`), `apps/web/app/components/workspace/DashboardView.tsx` (`openJob`), `apps/web/lib/notifications.ts` |
-| ADR-016: E2E 19a–19m, 20a–20h | `services/asset-service/test/e2e/e2e_job.py` |
+| ADR-016: E2E 19a–19m, 20a–20i | `services/asset-service/test/e2e/e2e_job.py` |
 
 ## 4. API & cấu hình
 
@@ -247,9 +247,9 @@
     - `GET /jobs/:id/invitations`; `GET /me/jobs/stats` trả `{draft, open, closed, new_applicants, pending_invitations, nda_open}`; `GET /jobs/:id/access-log?action=view_details|download|download_nda` (giá trị khác thì 400).
   - Freelancer:
     - `GET /me/invitations`; `POST /me/invitations/:iid/decline` (gọi lại vẫn 200; sau khi nộp thì 409; lời mời của người khác thì 404).
-    - `POST /me/proposals/:pid/reconfirm {revision, price_vnd, days}` trả 200. Không có gì chờ, job không `open` hay đề xuất đã bị loại thì 409 `INVALID_STATE`; revision cũ thì 409 `JOB_CHANGED`. Giá và số ngày theo luật lúc nộp.
+    - `POST /me/proposals/:pid/reconfirm {revision, price_vnd, days}` trả 200. Không có gì chờ, job không `open` hay đề xuất đã bị loại thì 409 `INVALID_STATE`; job NDA mà chưa ký bản hiện hành thì 403 `NDA_REQUIRED`; revision cũ thì 409 `JOB_CHANGED`. Giá và số ngày theo luật lúc nộp.
     - `GET /me/proposals` và response nộp, rút, xác nhận lại không có `client_status`; danh sách có cờ `rejected`; đề xuất có `reconfirm_revision`, `reconfirmed_at`.
-  - Ai đọc được chi tiết job: `GET /jobs/:id/revisions` trả `{items:[{revision, changed:{field:[old,new]}, important, created_at}]}`, mới nhất trước, tối đa 200. Người chỉ đọc được tóm tắt job NDA nhận 403 `NDA_REQUIRED`.
+  - Ai đọc được chi tiết job: `GET /jobs/:id/revisions` trả `{items:[{revision, changed:{field:[old,new]}, important, created_at}]}`, mới nhất trước, tối đa 200. Người chỉ đọc được tóm tắt job NDA nhận 403 `NDA_REQUIRED`; người khác chủ job đọc job NDA thì được ghi `view_details` (một lần mỗi giờ, ghi lỗi thì không trả dữ liệu).
 
 **Event (ADR-015, ADR-016):** job-service phát bảy sự kiện (ba của Đợt 0, bốn của Đợt 1) lên exchange `fdasmart.events`, `schema_version` 1, qua outbox (nguyên tắc 29–30); nó **không nhận** sự kiện nào. Người nhận duy nhất là notification-service.
 

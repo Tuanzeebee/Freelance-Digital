@@ -51,12 +51,13 @@ Sau Đợt 0, client đã nhận được thông báo khi có đề xuất, như
 | E10 | E2E: mục 19 có thêm 19m (phần A 87 check), mục 20 có 8 check (tổng 95); mục 20 dùng lại tài khoản của mục 19. | Đăng ký giới hạn 5 lần/giờ/IP và lượt chạy đã dùng hết. |
 | E11 | user-service thêm `/profile-cards` vào `api/openapi.yaml`; bảng route của gateway nằm ở comment đầu `proxy.go`; route từ chối lời mời là `/me/invitations/:iid/decline`. | Contract test của user-service đòi spec khớp route; README gateway không có danh sách route. |
 | E12 | Nút "Bộ lọc" không làm gì ở Quản lý job bị xoá. | Nút giả. |
+| E13 | Sửa sau self-review phần B (`167728c`): đọc `GET /jobs/:id/revisions` của job NDA ghi `view_details` như đọc chi tiết (fail-closed); "Vẫn giữ" ở job NDA cần đã ký NDA hiện hành, không thì 403 `NDA_REQUIRED`. Có E2E 20i (tổng 96). | Trước khi sửa, người đã ký đọc được mô tả cũ và mới mà không để lại dấu vết, và người chưa ký bản mới vẫn giữ được đề xuất cho một bản job họ không đọc được. |
 
 ## Hệ quả
 
 - **API mới (qua gateway, `/api/v1`):**
   - Phần A: `PUT /jobs/:id/proposals/:pid/client-status`, `POST`/`GET /jobs/:id/invitations`, `GET /me/invitations`, `POST /me/invitations/:iid/decline`, `GET /me/jobs/stats`, `GET /jobs/:id/access-log?action=`, `GET /profile-cards?ids=`, `POST /matching/score`.
-  - Phần B: `GET /jobs/:id/revisions`, `POST /me/proposals/:pid/reconfirm {revision, price_vnd, days}`; mã lỗi mới `JOB_CHANGED` 409.
+  - Phần B: `GET /jobs/:id/revisions` (job NDA: ghi `view_details`), `POST /me/proposals/:pid/reconfirm {revision, price_vnd, days}` (job NDA: cần NDA hiện hành); mã lỗi mới `JOB_CHANGED` 409.
 - **Sự kiện mới** trên `fdasmart.events`, `schema_version` 1: `job.proposal_rejected`, `job.invitation_created`, `job.updated`, `job.nda_version_created`. notification-service lưu thành 4 loại thông báo cùng tên.
 - **Dữ liệu mới:** migration `0007_triage_invitations` (`client_status`, `job.invitations`) và `0008_revisions_reconfirm` (`job.job_revisions` chỉ ghi thêm, `reconfirm_revision`, `reconfirmed_at`; down từ chối khi đã có revision).
 - **Web:** trang ứng viên, mời từ AI Matching và từ tab người xem, "Đề xuất của tôi" (kèm xác nhận lại), "Lời mời", trang sửa job, so sánh NDA, đích bấm thông báo mới.
@@ -64,7 +65,7 @@ Sau Đợt 0, client đã nhận được thông báo khi có đề xuất, như
 - **Kiểm chứng phần B:**
   - Go job-service `go vet` và `go test -race ./...` xanh, usecase 89.5%.
   - Vitest 460 test xanh; lint 0 lỗi (9 cảnh báo cũ ở `wallet/*`); typecheck và build qua. Lúc chạy, máy bị chương trình ngoài chiếm 63–85% CPU, nên 12–16 test chậm của wizard và dashboard quá hạn 5 giây khi chạy cả bộ; chạy riêng từng file thì đều xanh. Cần chạy lại cả bộ khi máy rảnh.
-  - E2E trên `p3e2e`: `e2e_job` 95/95 (thêm 20a–20h), `e2e_p3` 35/35, `e2e_dispute` 137/137, `e2e_escrow` 80/80.
+  - E2E trên `p3e2e`: `e2e_job` 95/95 (thêm 20a–20h), `e2e_p3` 35/35, `e2e_dispute` 137/137, `e2e_escrow` 80/80; sau khi sửa E13, `e2e_job` 96/96 (thêm 20i).
 
 ## Việc mở
 
