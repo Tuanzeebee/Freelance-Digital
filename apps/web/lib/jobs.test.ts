@@ -11,6 +11,8 @@ import {
   fieldLabel,
   formatFieldValue,
   jobChanges,
+  revisionsSince,
+  type JobRevision,
   type Attachment,
   daysOrUndefined,
   type Job,
@@ -180,6 +182,15 @@ describe('jobChanges', () => {
     expect(formatFieldValue('skills', ['figma', 'ui'], 'VN')).toBe('figma, ui');
     expect(formatFieldValue('target_audience', '', 'VN')).toBe('—');
     expect(formatFieldValue('deliverables', [], 'EN')).toBe('—');
+  });
+});
+
+describe('revisionsSince', () => {
+  it('keeps the revisions made after the given time, oldest first', () => {
+    const rev = (n: number, at: string): JobRevision => ({ revision: n, changed: {}, important: true, created_at: at });
+    const newestFirst = [rev(3, '2026-10-05T00:00:00Z'), rev(2, '2026-10-04T00:00:00Z'), rev(1, '2026-10-02T00:00:00Z')];
+    expect(revisionsSince(newestFirst, '2026-10-03T00:00:00Z').map((r) => r.revision)).toEqual([2, 3]);
+    expect(revisionsSince([], '2026-10-03T00:00:00Z')).toEqual([]);
   });
 });
 

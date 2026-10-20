@@ -173,9 +173,20 @@ export interface Proposal {
   client_status_at?: string | null;
   /** Moderators only. */
   flags?: string[];
+  /** The job revision the freelancer must reconfirm against; null = nothing pending (spec D13). */
+  reconfirm_revision: number | null;
+  reconfirmed_at: string | null;
   created_at: string;
   updated_at: string;
   withdrawn_at: string | null;
+}
+
+/** One edit of an open job (GET /jobs/:id/revisions, newest first): each changed field's [old, new]. */
+export interface JobRevision {
+  revision: number;
+  changed: Record<string, [unknown, unknown]>;
+  important: boolean;
+  created_at: string;
 }
 
 export interface MyProposal {
@@ -555,6 +566,26 @@ export function formatDeadline(ymd: string): string {
 
 // ---- edits of an open job (spec 2026-10-20-dot1 D12) ---------------------------
 
+/** The revisions made after `since` (a proposal's sending or last reconfirmation), oldest first. */
+export function revisionsSince(revs: JobRevision[], since: string): JobRevision[] {
+  const t = Date.parse(since);
+  return revs.filter((r) => Date.parse(r.created_at) > t).sort((a, b) => a.revision - b.revision);
+}
+
+/** job-service checkTerms: a price of MIN_VND..MAX_VND and 1..MAX_DAYS whole days; the message, or null. */
+export function proposalTermsError(price: number | null, days: string, lang: Lang): string | null {
+  if (price === null || price < MIN_VND || price > MAX_VND) {
+    return lang === 'VN'
+      ? `Giá đề xuất phải từ ${formatVND(MIN_VND)} đến ${formatVND(MAX_VND)}.`
+      : `Your price must be between ${formatVND(MIN_VND)} and ${formatVND(MAX_VND)}.`;
+  }
+  const d = days.trim();
+  if (!/^\d{1,3}$/.test(d) || +d < 1 || +d > MAX_DAYS) {
+    return lang === 'VN' ? `Thời gian hoàn thành phải từ 1 đến ${MAX_DAYS} ngày.` : `Delivery time must be 1 to ${MAX_DAYS} days.`;
+  }
+  return null;
+}
+
 /** One field an edit changes, as job_revisions.changed stores it. */
 export interface FieldChange {
   field: string;
@@ -671,6 +702,7 @@ export const jobKeys = {
   ndaTemplates: ['jobs', 'nda-templates'] as const,
   accessLog: (id: string, action = '') => ['jobs', 'access-log', id, action] as const,
   invitations: (id: string) => ['jobs', 'invitations', id] as const,
+  revisions: (id: string) => ['jobs', 'revisions', id] as const,
   stats: ['jobs', 'stats'] as const,
   /** Not under 'jobs': a job write (shortlist, reject, ...) must not re-score (30/min at the gateway). */
   fit: (id: string, ids: string[]) => ['matching', 'fit', id, ids] as const,
@@ -766,6 +798,16 @@ export function useAccessLogPages(id: string | undefined, action?: AccessEntry['
     queryFn: ({ pageParam }) => api<Page<AccessEntry>>(`/jobs/${id}/access-log${qs({ action, cursor: pageParam })}`),
     initialPageParam: '',
     getNextPageParam: nextCursor,
+  });
+}
+
+/** A job's edits, newest first; read with the same rights as its details (an unsigned nda job: NDA_REQUIRED). */
+export function useJobRevisions(jobId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: jobKeys.revisions(jobId ?? ''),
+    enabled: !!jobId && enabled,
+    retry: false,
+    queryFn: async () => (await api<{ items: JobRevision[] }>(`/jobs/${jobId}/revisions`)).items,
   });
 }
 
@@ -886,6 +928,12 @@ export function useJobMutations() {
     }),
     withdrawProposal: useMutation({
       mutationFn: (proposalId: string) => api<Proposal>(`/me/proposals/${proposalId}/withdraw`, { method: 'POST' }),
+      onSuccess,
+    }),
+    // `revision` is the one the freelancer read; an older one is 409 JOB_CHANGED (the client edited again).
+    reconfirmProposal: useMutation({
+      mutationFn: (v: { proposalId: string; revision: number; price_vnd: number; days: number }) =>
+        api<Proposal>(`/me/proposals/${v.proposalId}/reconfirm`, { body: { revision: v.revision, price_vnd: v.price_vnd, days: v.days } }),
       onSuccess,
     }),
   };

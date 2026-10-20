@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, getAccessToken, refreshSession } from './api';
+import { fieldLabel } from './jobs';
 import type { OpenRequest } from './nav';
 import { useSession } from './session';
 
@@ -137,6 +138,13 @@ export function notificationText(n: AppNotification, lang: Lang): string {
       return t(`Đề xuất của bạn cho job “${title}” không được chọn`, `Your proposal for “${title}” was not selected`);
     case 'job.invitation_created':
       return t(`Bạn được mời ứng tuyển job “${title}”`, `You were invited to apply to “${title}”`);
+    case 'job.updated': {
+      // field names only (D15); the three budget fields read as one "ngân sách"
+      const fields = [...new Set((n.data.fields ?? '').split(',').filter(Boolean).map((f) => fieldLabel(f, lang)))].join(', ');
+      return n.data.important
+        ? t(`Client đã sửa job “${title}”: ${fields} — hãy xác nhận lại đề xuất`, `The client edited “${title}”: ${fields} — please reconfirm your proposal`)
+        : t(`Client đã sửa job “${title}”: ${fields}`, `The client edited “${title}”: ${fields}`);
+    }
     case 'job.nda_version_created':
       return t(
         `Client đã đổi NDA của job “${title}” (phiên bản ${n.data.version ?? ''}). Đọc và ký lại để tiếp tục xem chi tiết.`,
@@ -174,6 +182,7 @@ export function notificationTarget(n: AppNotification): OpenRequest | null {
     case 'job.closed':
       return { role: 'freelancer', tab: 'job-list' };
     case 'job.proposal_rejected':
+    case 'job.updated':
       return { role: 'freelancer', tab: 'my-proposals' };
     case 'job.invitation_created':
       return { role: 'freelancer', tab: 'invitations' };

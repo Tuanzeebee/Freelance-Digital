@@ -2,6 +2,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 
+import { formatDate } from '../../../lib/format';
 import type { AccessEntry, Invitation, Job, JobView, Proposal } from '../../../lib/jobs';
 import type { ProfileCard } from '../../../lib/profile';
 import JobApplicantsView from './JobApplicantsView';
@@ -52,7 +53,8 @@ const job = (over: Partial<Job> = {}): Job => ({
 const view = (j: Job): JobView => ({ job: j, attachments: [{ id: 'a1', job_id: 'j1', filename: 'brief.pdf', size_bytes: 1, mime_type: 'application/pdf', scan_status: 'clean', purpose: 'brief', reject_reason: '', scanned_at: null, created_at: '' }], applicants_count: 3, access: 'full' });
 const proposal = (id: string, freelancer: string, price: number, created: string, over: Partial<Proposal> = {}): Proposal => ({
   id, job_id: 'j1', freelancer_id: freelancer, price_vnd: price, days: 7, cover_letter: `Thư của ${freelancer}`, status: 'submitted',
-  client_status: 'new', client_status_at: null, created_at: created, updated_at: created, withdrawn_at: null, ...over,
+  client_status: 'new', client_status_at: null, reconfirm_revision: null, reconfirmed_at: null, created_at: created, updated_at: created, withdrawn_at: null,
+  ...over,
 });
 const card = (id: string, name: string): ProfileCard => ({
   account_id: id, username: name.toLowerCase().replace(/\s/g, ''), display_name: name, headline: 'Designer', rating_avg: '4.50', rating_count: 2, kyc_verified: false, skills: ['Figma'],
@@ -95,6 +97,18 @@ describe('JobApplicantsView', () => {
     expect(within(one).getByText('Trùng 1/1 skill yêu cầu: figma')).toBeTruthy();
     expect(within(one).getByText('Cao hơn ngân sách 20%')).toBeTruthy();
     expect(within(cardOf('Chị Hai')).getByText('Trong ngân sách')).toBeTruthy();
+  });
+
+  // spec 2026-10-20-dot1 D13
+  it('shows who still has to reconfirm after an edit, and who reconfirmed when', () => {
+    m.proposals = [
+      proposal('p1', 'f1', 12_000_000, '2026-10-02T00:00:00Z', { reconfirm_revision: 2 }),
+      proposal('p2', 'f2', 7_000_000, '2026-10-03T00:00:00Z', { reconfirmed_at: '2026-10-06T03:00:00Z' }),
+    ];
+    renderPage();
+    expect(within(cardOf('Anh Một')).getByText('Chờ xác nhận lại')).toBeTruthy();
+    expect(within(cardOf('Chị Hai')).getByText(`Đã xác nhận lại lúc ${formatDate('2026-10-06T03:00:00Z', 'VN')}`)).toBeTruthy();
+    expect(within(cardOf('Chị Hai')).queryByText('Chờ xác nhận lại')).toBeNull();
   });
 
   it('a missing card and a missing score still render', () => {
