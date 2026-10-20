@@ -360,15 +360,15 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientPostJobView.tsx": {
-    "mtime": 1792485880.5853407,
-    "seen": 1792511340.6306686,
-    "ast_hash": "e0f39707aaadce5aadaaf3c8311db6ab",
+    "mtime": 1792515078.1230032,
+    "seen": 1792518103.8815882,
+    "ast_hash": "f2e9bcaf504a047565148715a6b3e02b",
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerApplyJobView.tsx": {
-    "mtime": 1792485880.594295,
-    "seen": 1792511340.6306686,
-    "ast_hash": "da6ddba1e6540552fc06022517529a22",
+    "mtime": 1792516396.5606885,
+    "seen": 1792518103.8835883,
+    "ast_hash": "6dcd1de54ff150fed1d540f94742b820",
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerJobListView.tsx": {
@@ -630,9 +630,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/DashboardView.tsx": {
-    "mtime": 1792509483.0600438,
-    "seen": 1792511340.6306686,
-    "ast_hash": "6090b1e74b5472d9aaa48c5c5b2ee5ca",
+    "mtime": 1792515225.4801638,
+    "seen": 1792518103.8940446,
+    "ast_hash": "439f9dfbedae2a5e446a7bd46e358025",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/EscrowView.tsx": {
@@ -3030,9 +3030,9 @@
     "semantic_hash": ""
   },
   "services/ai-service/README.md": {
-    "mtime": 1792485883.1273284,
-    "seen": 1792511340.631667,
-    "ast_hash": "71ba566ef00c0bcddcbd0c91f775ed12",
+    "mtime": 1792518045.4879713,
+    "seen": 1792518103.982612,
+    "ast_hash": "c32e7c3a4e8a8193f0c3dd0019100aa7",
     "semantic_hash": ""
   },
   "services/ai-service/app/matching/AI_MATCHING_MODULE.md": {
@@ -3138,9 +3138,9 @@
     "semantic_hash": ""
   },
   "services/api-gateway/README.md": {
-    "mtime": 1792485883.2211666,
-    "seen": 1792511340.631667,
-    "ast_hash": "b26ce14f33ed14d8bd2054fb7051d910",
+    "mtime": 1792518045.4879713,
+    "seen": 1792518103.9846802,
+    "ast_hash": "d8836bc65525d517d3f4851b375f315e",
     "semantic_hash": ""
   },
   "services/asset-service/README.md": {
@@ -3726,9 +3726,9 @@
     "semantic_hash": ""
   },
   "services/asset-service/test/e2e/README.md": {
-    "mtime": 1792511702.7045784,
-    "seen": 1792511732.0758395,
-    "ast_hash": "49fe355786976f5d3b469a209fc5bd71",
+    "mtime": 1792517711.9427643,
+    "seen": 1792518103.9856184,
+    "ast_hash": "705bb0cb00114099bf3d835b1cca64a4",
     "semantic_hash": ""
   },
   "services/asset-service/test/e2e/compose.e2e.yml": {
@@ -5208,9 +5208,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientPostJobView.test.tsx": {
-    "mtime": 1792485880.584342,
-    "seen": 1792511340.6306686,
-    "ast_hash": "d3a61c95144205116a218a0797093f2a",
+    "mtime": 1792515174.6598282,
+    "seen": 1792518103.8815882,
+    "ast_hash": "fc6264353100f05d85447533a623b7ab",
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerApplyJobView.test.tsx": {
@@ -5232,21 +5232,21 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/DashboardView.test.tsx": {
-    "mtime": 1792509214.4698188,
-    "seen": 1792511340.6306686,
-    "ast_hash": "4a3cb5e1c8c59ee1fcb3dcbcec983fd3",
+    "mtime": 1792514663.236846,
+    "seen": 1792518103.8940446,
+    "ast_hash": "e63027a1a9ecd6fa83e5124515bf7ed6",
     "semantic_hash": ""
   },
   "apps/web/lib/jobs.test.ts": {
-    "mtime": 1792509963.8525946,
-    "seen": 1792511340.6306686,
-    "ast_hash": "38c02a67afb187576324c5b70d821e6c",
+    "mtime": 1792516305.8049996,
+    "seen": 1792518103.8957074,
+    "ast_hash": "8bf625974b1eef55324b5b3db1604cca",
     "semantic_hash": ""
   },
   "apps/web/lib/jobs.ts": {
-    "mtime": 1792509483.033825,
-    "seen": 1792511340.6306686,
-    "ast_hash": "650a243e19e50e5c692e0cd7c65ffc5a",
+    "mtime": 1792516376.1370194,
+    "seen": 1792518103.8957074,
+    "ast_hash": "069824fce38e1ad8bbe44ff371249e81",
     "semantic_hash": ""
   },
   "apps/web/lib/profile.ts": {
@@ -5310,9 +5310,9 @@
     "semantic_hash": ""
   },
   "services/asset-service/test/e2e/e2e_job.py": {
-    "mtime": 1792511506.2674825,
-    "seen": 1792511732.0230925,
-    "ast_hash": "b63a2692a8ba0acac6cef2bcb4ae6a15",
+    "mtime": 1792517191.1670127,
+    "seen": 1792518103.9237883,
+    "ast_hash": "88f3be536c6bac7572ab8e752067c4ac",
     "semantic_hash": ""
   },
   "services/job-service/go.mod": {
@@ -5358,27 +5358,27 @@
     "semantic_hash": ""
   },
   "services/job-service/internal/entity/proposal.go": {
-    "mtime": 1792487644.9272842,
-    "seen": 1792511340.631667,
-    "ast_hash": "e783a9e449168a0be38f8326867b1f6d",
+    "mtime": 1792513434.1980538,
+    "seen": 1792518103.938057,
+    "ast_hash": "3ddeecdc006a6023d554b724483d1ce7",
     "semantic_hash": ""
   },
   "services/job-service/internal/handler/handler.go": {
-    "mtime": 1792487943.8306444,
-    "seen": 1792511340.631667,
-    "ast_hash": "84be189b87655aaa1d9d0fd227bc032d",
+    "mtime": 1792513434.30105,
+    "seen": 1792518103.938057,
+    "ast_hash": "d7121e443f542cc8a9f43d21d7405e3d",
     "semantic_hash": ""
   },
   "services/job-service/internal/handler/handler_test.go": {
-    "mtime": 1792487943.8624682,
-    "seen": 1792511340.631667,
-    "ast_hash": "4582ca745c52e84446b1049b270d6161",
+    "mtime": 1792513434.3437274,
+    "seen": 1792518103.938057,
+    "ast_hash": "98c595b13ee58cf49083defa716bcbf4",
     "semantic_hash": ""
   },
   "services/job-service/internal/handler/proposals.go": {
-    "mtime": 1792511575.4117498,
-    "seen": 1792511732.0396335,
-    "ast_hash": "2723ca6d490f2b2ab554c558414ead9b",
+    "mtime": 1792513434.4047163,
+    "seen": 1792518103.938057,
+    "ast_hash": "7e9bfdd8ed47d006511445b2a9ac4d8e",
     "semantic_hash": ""
   },
   "services/job-service/internal/handler/response.go": {
@@ -5400,9 +5400,9 @@
     "semantic_hash": ""
   },
   "services/job-service/internal/repository/proposals.go": {
-    "mtime": 1792487645.0841513,
-    "seen": 1792511340.631667,
-    "ast_hash": "504afaf17d652955e83689300d239c1b",
+    "mtime": 1792513434.4931011,
+    "seen": 1792518103.9406903,
+    "ast_hash": "25dddefa5be37fa72003c46be1000294",
     "semantic_hash": ""
   },
   "services/job-service/internal/repository/store.go": {
@@ -5430,9 +5430,9 @@
     "semantic_hash": ""
   },
   "services/job-service/internal/usecase/errors.go": {
-    "mtime": 1792487943.9696124,
-    "seen": 1792511340.631667,
-    "ast_hash": "fa75b6e25d5a94770a6711e6b05344bc",
+    "mtime": 1792513434.588057,
+    "seen": 1792518103.9437122,
+    "ast_hash": "10ef71ba1ee833fa4aae4b4a2ac616d7",
     "semantic_hash": ""
   },
   "services/job-service/internal/usecase/fakes_test.go": {
@@ -5448,9 +5448,9 @@
     "semantic_hash": ""
   },
   "services/job-service/internal/usecase/job_usecase.go": {
-    "mtime": 1792487944.066802,
-    "seen": 1792511340.631667,
-    "ast_hash": "3ad6639636bf71ad30660f65e70121ef",
+    "mtime": 1792513434.701152,
+    "seen": 1792518103.9447532,
+    "ast_hash": "bde63d7a716e6a461ea1656ae1fd1919",
     "semantic_hash": ""
   },
   "services/job-service/internal/usecase/links.go": {
@@ -5478,9 +5478,9 @@
     "semantic_hash": ""
   },
   "services/job-service/internal/usecase/proposal_usecase.go": {
-    "mtime": 1792487944.091719,
-    "seen": 1792511340.631667,
-    "ast_hash": "58ceb1fba90f2b61e8db2f5fe4343090",
+    "mtime": 1792513434.7810912,
+    "seen": 1792518103.9457657,
+    "ast_hash": "7fadb0811054a8b2295780044d1a86e5",
     "semantic_hash": ""
   },
   "services/job-service/internal/usecase/settings_test.go": {
@@ -5556,9 +5556,9 @@
     "semantic_hash": ""
   },
   "services/job-service/HANDOVER.md": {
-    "mtime": 1792485883.3683157,
-    "seen": 1792511340.631667,
-    "ast_hash": "8694dd00b186e364cd75b4510503f5ea",
+    "mtime": 1792518017.9400518,
+    "seen": 1792518103.9856184,
+    "ast_hash": "28baa8af8ffa3ed2224b7b4333dac19c",
     "semantic_hash": ""
   },
   "apps/web/app/components/client/MoneyInput.test.tsx": {
@@ -5988,9 +5988,9 @@
     "semantic_hash": ""
   },
   "services/job-service/internal/usecase/nda_usecase.go": {
-    "mtime": 1792487645.2365296,
-    "seen": 1792511340.631667,
-    "ast_hash": "462759a29d1253111a4508fd1c7db1af",
+    "mtime": 1792513762.3213024,
+    "seen": 1792518103.9457657,
+    "ast_hash": "9a252ff614c54314b0917d2149325c84",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-10-18-luong-a-p0-confidential-jobs.md": {
@@ -6036,15 +6036,15 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/NdaGate.test.tsx": {
-    "mtime": 1792509214.4541395,
-    "seen": 1792511340.6306686,
-    "ast_hash": "0f90fe85eff6c8fdbc114693dfd17e01",
+    "mtime": 1792513943.5867643,
+    "seen": 1792518103.884587,
+    "ast_hash": "e5a7807fafa1e5196f4fe48d1108ba81",
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/NdaGate.tsx": {
-    "mtime": 1792509483.035619,
-    "seen": 1792511340.6306686,
-    "ast_hash": "2a4874eaa71bb7aaddbf0b149cb3221c",
+    "mtime": 1792514020.7275004,
+    "seen": 1792518103.884587,
+    "ast_hash": "a8b0ae71bc9f7e0597c2e38fa19f201e",
     "semantic_hash": ""
   },
   "apps/web/lib/useDialogFocus.test.tsx": {
@@ -6162,9 +6162,9 @@
     "semantic_hash": ""
   },
   "services/job-service/internal/repository/nda_versions.go": {
-    "mtime": 1792485883.388474,
-    "seen": 1792511340.631667,
-    "ast_hash": "636ae1cb500dff7e732b8abb4b4191bc",
+    "mtime": 1792513762.1800163,
+    "seen": 1792518103.9396555,
+    "ast_hash": "924ee6c878261736d43a96bcb1c6a903",
     "semantic_hash": ""
   },
   "services/job-service/internal/repository/nda_versions_integration_test.go": {
@@ -6174,9 +6174,9 @@
     "semantic_hash": ""
   },
   "services/job-service/internal/usecase/migration_integration_test.go": {
-    "mtime": 1792487645.179281,
-    "seen": 1792511340.631667,
-    "ast_hash": "c5a1254b46c81c5c79a413f52035cf87",
+    "mtime": 1792513434.73348,
+    "seen": 1792518103.9447532,
+    "ast_hash": "3cd5a9fff4d97f2e03361e2b75505540",
     "semantic_hash": ""
   },
   "services/job-service/internal/usecase/nda_templates_test.go": {
@@ -6264,15 +6264,15 @@
     "semantic_hash": ""
   },
   "apps/web/lib/notifications.test.tsx": {
-    "mtime": 1792509214.4541395,
-    "seen": 1792511340.6306686,
-    "ast_hash": "955ff30e9484c311bb3fa33c02ccc617",
+    "mtime": 1792516305.8072796,
+    "seen": 1792518103.8957074,
+    "ast_hash": "0e857a2609c63fcb4bd0437e4aeb98ca",
     "semantic_hash": ""
   },
   "apps/web/lib/notifications.ts": {
-    "mtime": 1792509483.033825,
-    "seen": 1792511340.6306686,
-    "ast_hash": "75daa63515c3376dd746af903c8f9a38",
+    "mtime": 1792516376.139544,
+    "seen": 1792518103.8957074,
+    "ast_hash": "ff7f67393eeb1579f6810a06e15dbb77",
     "semantic_hash": ""
   },
   "services/api-gateway/internal/proxy/ws.go": {
@@ -6324,9 +6324,9 @@
     "semantic_hash": ""
   },
   "services/job-service/internal/usecase/events.go": {
-    "mtime": 1792487943.9899912,
-    "seen": 1792511340.631667,
-    "ast_hash": "07ab65202bf8bb5d86b293b3718fde0d",
+    "mtime": 1792513762.2198544,
+    "seen": 1792518103.9437122,
+    "ast_hash": "85b0d4aed8bba80ef33ebff65a335d88",
     "semantic_hash": ""
   },
   "services/job-service/internal/usecase/events_integration_test.go": {
@@ -6432,9 +6432,9 @@
     "semantic_hash": ""
   },
   "docs/backlog/2026-10-19-job-workflow-requests.md": {
-    "mtime": 1792485880.743748,
-    "seen": 1792511340.631667,
-    "ast_hash": "81921ccf8887adf637b71fd447874cd8",
+    "mtime": 1792518034.2369862,
+    "seen": 1792518103.973079,
+    "ast_hash": "62ce2c972254462371b7af7d48b95a11",
     "semantic_hash": ""
   },
   "docs/decisions/015-notifications-outbox-websocket-auth.md": {
@@ -6468,15 +6468,15 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/client/JobApplicantsView.test.tsx": {
-    "mtime": 1792509214.4698188,
-    "seen": 1792511340.6306686,
-    "ast_hash": "021730c1325dcb64594061986a4791ec",
+    "mtime": 1792516316.1047444,
+    "seen": 1792518103.882596,
+    "ast_hash": "3d98a0d1cef71bd1226b2eb19471be55",
     "semantic_hash": ""
   },
   "apps/web/app/components/client/JobApplicantsView.tsx": {
-    "mtime": 1792509483.0567615,
-    "seen": 1792511340.6306686,
-    "ast_hash": "3658462084ad7cdf66a543fc93d23a09",
+    "mtime": 1792516376.139544,
+    "seen": 1792518103.882596,
+    "ast_hash": "e69592220d55e1321cb8afa4ece7ec9a",
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/MyInvitationsView.test.tsx": {
@@ -6492,15 +6492,15 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/MyProposalsView.test.tsx": {
-    "mtime": 1792509490.937569,
-    "seen": 1792511340.6306686,
-    "ast_hash": "6a0e794651d4746f6ead341045ee821e",
+    "mtime": 1792516305.850619,
+    "seen": 1792518103.884587,
+    "ast_hash": "e2d02a77abe2a6dee44ee340046446d1",
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/MyProposalsView.tsx": {
-    "mtime": 1792509490.9361956,
-    "seen": 1792511340.6306686,
-    "ast_hash": "c785658e314d5706a093f80194f8d0ea",
+    "mtime": 1792516465.8972962,
+    "seen": 1792518103.884587,
+    "ast_hash": "5d00909c7783ccc82bcd05c52a103e63",
     "semantic_hash": ""
   },
   "apps/web/app/components/project-ui/DetailsLayout.tsx": {
@@ -6582,9 +6582,9 @@
     "semantic_hash": ""
   },
   "services/job-service/internal/handler/proposals_test.go": {
-    "mtime": 1792511560.765498,
-    "seen": 1792511732.0396335,
-    "ast_hash": "0cefe0799b9c5b5d3ea114ddd067a229",
+    "mtime": 1792513434.4381557,
+    "seen": 1792518103.938057,
+    "ast_hash": "0762e2fbcbb5b7ef73f4b0724484fcec",
     "semantic_hash": ""
   },
   "services/job-service/internal/repository/invitations.go": {
@@ -6639,6 +6639,72 @@
     "mtime": 1792487061.7171016,
     "seen": 1792511340.631667,
     "ast_hash": "d6429f46726011bcde5cb913b27016e6",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/client/EditJobConfirmDialog.tsx": {
+    "mtime": 1792516155.5848496,
+    "seen": 1792518103.8815882,
+    "ast_hash": "f529089e5f81ed339746508760c56ee9",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/nda/NdaDiffView.tsx": {
+    "mtime": 1792514038.3735237,
+    "seen": 1792518103.889596,
+    "ast_hash": "165a281c49364794faf50344397025ab",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/ndaDiff.test.ts": {
+    "mtime": 1792514038.372589,
+    "seen": 1792518103.8957074,
+    "ast_hash": "831759be885af480d6ffbca6798225b8",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/ndaDiff.ts": {
+    "mtime": 1792514038.372589,
+    "seen": 1792518103.8957074,
+    "ast_hash": "7b6445ca60953cacbbc5bfa7a14b0849",
+    "semantic_hash": ""
+  },
+  "services/job-service/internal/entity/revision.go": {
+    "mtime": 1792513434.2384028,
+    "seen": 1792518103.938057,
+    "ast_hash": "83a7fe43563e0967fcdbfc59994e2bb5",
+    "semantic_hash": ""
+  },
+  "services/job-service/internal/repository/revisions.go": {
+    "mtime": 1792513434.54071,
+    "seen": 1792518103.9406903,
+    "ast_hash": "ef6ae5dae0c913e44e58a08c3f8f7518",
+    "semantic_hash": ""
+  },
+  "services/job-service/internal/usecase/nda_event_integration_test.go": {
+    "mtime": 1792513762.2638009,
+    "seen": 1792518103.9457657,
+    "ast_hash": "763bcaa97c565a60a486f196c6c8c28f",
+    "semantic_hash": ""
+  },
+  "services/job-service/internal/usecase/revisions.go": {
+    "mtime": 1792513434.8272426,
+    "seen": 1792518103.9457657,
+    "ast_hash": "d73d5e30877905d337449a6c5782759e",
+    "semantic_hash": ""
+  },
+  "services/job-service/internal/usecase/revisions_integration_test.go": {
+    "mtime": 1792513458.5167687,
+    "seen": 1792518103.9457657,
+    "ast_hash": "6508a1d8f385a20b07c3df2c613f11ab",
+    "semantic_hash": ""
+  },
+  "services/job-service/internal/usecase/revisions_test.go": {
+    "mtime": 1792513434.887984,
+    "seen": 1792518103.9457657,
+    "ast_hash": "6e361bfb2a759846d56da716529ebb82",
+    "semantic_hash": ""
+  },
+  "docs/decisions/016-job-workflow-dot1.md": {
+    "mtime": 1792518059.1090443,
+    "seen": 1792518103.9740229,
+    "ast_hash": "822297bb4902483719ee2a36efea674a",
     "semantic_hash": ""
   }
 }
