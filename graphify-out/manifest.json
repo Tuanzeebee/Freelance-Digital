@@ -3726,9 +3726,9 @@
     "semantic_hash": ""
   },
   "services/asset-service/test/e2e/README.md": {
-    "mtime": 1792511287.572947,
-    "seen": 1792511340.631667,
-    "ast_hash": "982751796b02c41d31c4ebc3997a2197",
+    "mtime": 1792511702.7045784,
+    "seen": 1792511732.0758395,
+    "ast_hash": "49fe355786976f5d3b469a209fc5bd71",
     "semantic_hash": ""
   },
   "services/asset-service/test/e2e/compose.e2e.yml": {
@@ -5310,9 +5310,9 @@
     "semantic_hash": ""
   },
   "services/asset-service/test/e2e/e2e_job.py": {
-    "mtime": 1792510342.0884817,
-    "seen": 1792511340.631667,
-    "ast_hash": "b12ec88aa913a1fe923c07d9f259a22b",
+    "mtime": 1792511506.2674825,
+    "seen": 1792511732.0230925,
+    "ast_hash": "b63a2692a8ba0acac6cef2bcb4ae6a15",
     "semantic_hash": ""
   },
   "services/job-service/go.mod": {
@@ -5376,9 +5376,9 @@
     "semantic_hash": ""
   },
   "services/job-service/internal/handler/proposals.go": {
-    "mtime": 1792487644.9823244,
-    "seen": 1792511340.631667,
-    "ast_hash": "49ad32abe5e86d9db560f44089cf7723",
+    "mtime": 1792511575.4117498,
+    "seen": 1792511732.0396335,
+    "ast_hash": "2723ca6d490f2b2ab554c558414ead9b",
     "semantic_hash": ""
   },
   "services/job-service/internal/handler/response.go": {
@@ -6582,9 +6582,9 @@
     "semantic_hash": ""
   },
   "services/job-service/internal/handler/proposals_test.go": {
-    "mtime": 1792487943.9272308,
-    "seen": 1792511340.631667,
-    "ast_hash": "7db6497797eca38e4f0ce71f4dd70019",
+    "mtime": 1792511560.765498,
+    "seen": 1792511732.0396335,
+    "ast_hash": "0cefe0799b9c5b5d3ea114ddd067a229",
     "semantic_hash": ""
   },
   "services/job-service/internal/repository/invitations.go": {
