@@ -2,13 +2,11 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 
-import type { Job, JobView, Proposal } from '../../../lib/jobs';
+import type { Job, JobView } from '../../../lib/jobs';
 import ClientManageJobs from './ClientManageJobs';
 
 const m = vi.hoisted(() => ({
   items: [] as unknown[],
-  proposals: [] as unknown[],
-  accessLog: [] as unknown[],
   hasNextPage: false,
   fetchNextPage: vi.fn(),
   error: null as unknown,
@@ -28,8 +26,6 @@ vi.mock('../../../lib/jobs', async (importOriginal) => {
       hasNextPage: m.hasNextPage,
       isFetchingNextPage: false,
     }),
-    useJobProposals: () => ({ data: m.proposals, isLoading: false, error: null, refetch: vi.fn() }),
-    useAccessLog: () => ({ data: { items: m.accessLog }, isLoading: false, error: null, refetch: vi.fn() }),
     useMyJobStats: () => ({ data: m.stats }),
   };
 });
@@ -43,17 +39,11 @@ const job = (over: Partial<Job>): Job => ({
 });
 const view = (j: Job, applicants_count = 0): JobView => ({ job: j, attachments: [], applicants_count, access: 'full' });
 
-const proposal = (over: Partial<Proposal> = {}): Proposal => ({
-  id: 'p1', job_id: 'j1', freelancer_id: 'f1234567-aaaa', price_vnd: 1_500_000, days: 7,
-  cover_letter: 'Dòng một\nXem https://example.com/portfolio', status: 'submitted',
-  created_at: '2026-10-02T03:00:00Z', updated_at: '2026-10-02T03:00:00Z', withdrawn_at: null, ...over,
-});
-
 function renderView() {
-  const nav = { post: vi.fn(), close: vi.fn(), ai: vi.fn(), edit: vi.fn() };
+  const nav = { post: vi.fn(), close: vi.fn(), ai: vi.fn(), edit: vi.fn(), applicants: vi.fn() };
   render(
     <ClientManageJobs lang="VN" theme="light" onNavigateToPostJob={nav.post} onNavigateToCloseJob={nav.close} onNavigateToAISuggest={nav.ai}
-      onEditJob={nav.edit} />,
+      onEditJob={nav.edit} onOpenApplicants={nav.applicants} />,
   );
   return nav;
 }
@@ -64,8 +54,6 @@ describe('ClientManageJobs', () => {
       view(job({ id: 'j1', title: 'Thiết kế landing page' }), 3),
       view(job({ id: 'j2', status: 'draft', title: 'Bản nháp logo thương hiệu', published_at: null })),
     ];
-    m.proposals = [proposal()];
-    m.accessLog = [];
     m.hasNextPage = false;
     m.error = null;
     m.stats = { draft: 1, open: 2, closed: 3, new_applicants: 4, pending_invitations: 5, nda_open: 1 };
@@ -104,46 +92,20 @@ describe('ClientManageJobs', () => {
     expect(screen.getByText('Bản nháp logo thương hiệu')).toBeTruthy();
   });
 
-  it('applicants button opens a dialog with the proposal as plain text, Escape closes it', () => {
-    renderView();
-    const trigger = screen.getByRole('button', { name: '3 ứng tuyển' });
-    fireEvent.click(trigger); // jsdom, like Safari, does not focus the button on click
-    const dialog = screen.getByRole('dialog');
-    expect(dialog.getAttribute('aria-modal')).toBe('true');
-    expect(within(dialog).getByRole('heading', { name: 'Người ứng tuyển' })).toBeTruthy();
-    expect(within(dialog).getAllByRole('article')).toHaveLength(1);
-    expect(within(dialog).getByText(/1\.500\.000/)).toBeTruthy();
-    expect(within(dialog).getByText('7 ngày')).toBeTruthy();
-    expect(within(dialog).getByText(/Xem https:\/\/example\.com\/portfolio/)).toBeTruthy();
-    expect(dialog.querySelector('a')).toBeNull();
-    expect(dialog.contains(document.activeElement)).toBe(true);
-
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(document.activeElement).toBe(trigger);
+  it('the applicants count opens the applicants page of that job', () => {
+    const nav = renderView();
+    fireEvent.click(screen.getByRole('button', { name: '3 ứng tuyển' }));
+    expect(nav.applicants).toHaveBeenCalledWith(m.items[0]);
+    expect(screen.queryByRole('dialog')).toBeNull(); // no drawer any more
   });
 
-  it('only nda jobs get a "Ai đã xem / tải" button, and it opens the access log dialog', () => {
+  it('only nda jobs get a "Ai đã xem / tải" button, and it opens the viewers tab of the applicants page', () => {
     m.items = [view(job({ id: 'j1', visibility: 'nda', title: 'Brief mật' }), 1), view(job({ id: 'j2', title: 'Job công khai' }), 0)];
-    m.accessLog = [{ id: 'e1', job_id: 'j1', account_id: 'a1b2c3d4-eeee', attachment_id: null, action: 'view_details', at: '2026-10-05T03:04:00Z' }];
-    renderView();
+    const nav = renderView();
     const buttons = screen.getAllByRole('button', { name: 'Ai đã xem / tải' });
     expect(buttons).toHaveLength(1); // the public job has none
     fireEvent.click(buttons[0]);
-    const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByRole('heading', { name: 'Ai đã xem / tải' })).toBeTruthy();
-    expect(within(dialog).getByText('a1b2c3d4')).toBeTruthy();
-
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(document.activeElement).toBe(buttons[0]);
-  });
-
-  it('panel shows an empty state when there are no proposals', () => {
-    m.proposals = [];
-    renderView();
-    fireEvent.click(screen.getByRole('button', { name: '3 ứng tuyển' }));
-    expect(screen.getByText('Chưa có ai ứng tuyển')).toBeTruthy();
+    expect(nav.applicants).toHaveBeenCalledWith(m.items[0], 'viewers');
   });
 
   it('trash button hands the JobView to the close screen; load more fetches the next page', () => {
@@ -153,31 +115,6 @@ describe('ClientManageJobs', () => {
     expect(nav.close).toHaveBeenCalledWith(m.items[0]);
     fireEvent.click(screen.getByRole('button', { name: 'Xem thêm' }));
     expect(m.fetchNextPage).toHaveBeenCalled();
-  });
-
-  it('Escape and Tab still work after focus drops out of the dialog (selecting text)', () => {
-    renderView();
-    fireEvent.click(screen.getByRole('button', { name: '3 ứng tuyển' }));
-    const dialog = screen.getByRole('dialog');
-    const closeBtn = within(dialog).getByRole('button', { name: 'Đóng' });
-    expect(dialog.getAttribute('tabindex')).toBe('-1');
-
-    // Tab from <body> comes back into the drawer.
-    (document.activeElement as HTMLElement).blur();
-    expect(document.activeElement).toBe(document.body);
-    expect(fireEvent.keyDown(document.body, { key: 'Tab' })).toBe(false);
-    expect(document.activeElement).toBe(closeBtn);
-
-    // Shift+Tab from the dialog container wraps to the last control; Tab on the last control wraps to the first.
-    dialog.focus();
-    expect(fireEvent.keyDown(dialog, { key: 'Tab', shiftKey: true })).toBe(false);
-    expect(document.activeElement).toBe(closeBtn);
-    expect(fireEvent.keyDown(closeBtn, { key: 'Tab' })).toBe(false);
-    expect(document.activeElement).toBe(closeBtn);
-
-    (document.activeElement as HTMLElement).blur();
-    fireEvent.keyDown(document.body, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('while more pages exist an empty tab says so instead of claiming nothing exists', () => {

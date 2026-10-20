@@ -1,9 +1,10 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-import type { Job } from '../../../lib/jobs';
+import type { Job, JobView } from '../../../lib/jobs';
+import { requestOpen } from '../../../lib/nav';
 import DashboardView from './DashboardView';
 
 const s = vi.hoisted(() => ({ mounts: 0 }));
@@ -30,10 +31,20 @@ vi.mock('../client/ClientPostJobView', async () => {
     },
   };
 });
+const listed = { job: { id: 'j5', title: 'Brief mật', status: 'open', visibility: 'nda' }, attachments: [], applicants_count: 2, access: 'full' } as unknown as JobView;
 vi.mock('../client/ClientManageJobs', () => ({
-  default: (p: { onEditJob: (v: { job: Job }) => void }) => (
+  default: (p: { onEditJob: (v: { job: Job }) => void; onOpenApplicants: (v: JobView, tab?: string) => void }) => (
     <div data-testid="manage-jobs">
       <button onClick={() => p.onEditJob({ job: { id: 'd1', title: 'Nháp logo', status: 'draft' } as Job })}>stub-edit-draft</button>
+      <button onClick={() => p.onOpenApplicants(listed, 'viewers')}>stub-open-viewers</button>
+    </div>
+  ),
+}));
+vi.mock('../client/JobApplicantsView', () => ({
+  default: (p: { job: JobView; initialTab?: string; onBack: () => void }) => (
+    <div data-testid="applicants">
+      {p.job.job.title}|{p.initialTab ?? ''}
+      <button onClick={p.onBack}>stub-back</button>
     </div>
   ),
 }));
@@ -72,6 +83,47 @@ describe('DashboardView post-job wiring', () => {
     render(<DashboardView lang="VN" theme="light" initialUserRole="freelancer" initialActiveSidebar="apply-job" />);
     await screen.findByTestId('job-list');
     await waitFor(() => expect(window.location.search).toBe('?v=dashboard&role=freelancer&tab=job-list'));
+  });
+
+  it('TestDashboard_Reload_JobApplicants_RestoresThePage', async () => {
+    window.history.replaceState(null, '', '/?v=dashboard&role=client&tab=job-applicants&job=j9');
+    api.mockResolvedValue({ job: { id: 'j9', title: 'Website nông sản', status: 'open' }, attachments: [], applicants_count: 1 });
+    render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="job-applicants" />);
+    await waitFor(() => expect(screen.getByTestId('applicants').textContent).toContain('Website nông sản'));
+    expect(api).toHaveBeenCalledWith('/jobs/j9');
+    expect(window.location.search).toBe('?v=dashboard&role=client&tab=job-applicants&job=j9');
+  });
+
+  it('TestDashboard_Reload_JobApplicants_JobGone_FallsBackToManageJobs', async () => {
+    window.history.replaceState(null, '', '/?v=dashboard&role=client&tab=job-applicants&job=gone');
+    api.mockRejectedValue(new Error('404'));
+    render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="job-applicants" />);
+    await screen.findByTestId('manage-jobs');
+    await waitFor(() => expect(window.location.search).toBe('?v=dashboard&role=client&tab=manage-jobs'));
+  });
+
+  it('TestDashboard_OpenRequest_WithJob_OpensItsPageInTheRequestedRole', async () => {
+    api.mockResolvedValue({ job: { id: 'J', title: 'Logo', status: 'open' }, attachments: [], applicants_count: 1 });
+    render(<DashboardView lang="VN" theme="light" initialUserRole="freelancer" initialActiveSidebar="settings" />);
+    act(() => requestOpen({ role: 'client', tab: 'job-applicants', jobId: 'J' }));
+    await waitFor(() => expect(screen.getByTestId('applicants').textContent).toBe('Logo|applicantsstub-back'));
+    expect(api).toHaveBeenCalledWith('/jobs/J');
+    await waitFor(() => expect(window.location.search).toBe('?role=client&tab=job-applicants&job=J'));
+  });
+
+  it('TestDashboard_OpenRequest_TabOnly_SwitchesTab', async () => {
+    render(<DashboardView lang="VN" theme="light" initialUserRole="freelancer" initialActiveSidebar="settings" />);
+    act(() => requestOpen({ role: 'client', tab: 'manage-jobs' }));
+    await screen.findByTestId('manage-jobs');
+  });
+
+  it('TestDashboard_ManageJobs_OpensTheApplicantsPageOnTheAskedTab_BackReturns', async () => {
+    render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="manage-jobs" />);
+    await tab('stub-open-viewers');
+    await waitFor(() => expect(screen.getByTestId('applicants').textContent).toBe('Brief mật|viewersstub-back'));
+    await waitFor(() => expect(window.location.search).toBe('?role=client&tab=job-applicants&job=j5'));
+    await tab('stub-back');
+    await screen.findByTestId('manage-jobs');
   });
 
   it('TestDashboard_EditJob_OnlyExplicitEditReopensPublishedJob', async () => {

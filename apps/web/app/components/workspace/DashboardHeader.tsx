@@ -537,7 +537,7 @@ export default function DashboardHeader({
             <span className="hidden md:inline">{lang === 'VN' ? 'Trang chủ' : 'Home'}</span>
           </button>
 
-          <NotificationBell lang={lang} enabled={!!currentUser} setUserRole={setUserRole} setActiveSidebar={setActiveSidebar} />
+          <NotificationBell lang={lang} enabled={!!currentUser} />
 
           {/* Shopping Cart Dropdown (Nút Giỏ hàng đặt giữa nút chuông và nút đổi theme) */}
           <div className="relative">

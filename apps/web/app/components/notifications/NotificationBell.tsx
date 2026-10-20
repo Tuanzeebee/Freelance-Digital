@@ -12,12 +12,11 @@ import {
   useNotifications,
   type AppNotification,
 } from '../../../lib/notifications';
+import { requestOpen } from '../../../lib/nav';
 
 interface NotificationBellProps {
   lang: 'VN' | 'EN';
   enabled: boolean;
-  setUserRole?: (role: 'client' | 'freelancer' | 'admin') => void;
-  setActiveSidebar?: (tab: string) => void;
 }
 
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
@@ -35,7 +34,7 @@ function relativeTime(iso: string, lang: 'VN' | 'EN'): string {
   return rtf.format(0, 'second');
 }
 
-export default function NotificationBell({ lang, enabled, setUserRole, setActiveSidebar }: NotificationBellProps) {
+export default function NotificationBell({ lang, enabled }: NotificationBellProps) {
   const [open, setOpen] = useState(false);
   const { data } = useNotifications(enabled);
   const { markRead, markAllRead } = useNotificationMutations();
@@ -47,10 +46,7 @@ export default function NotificationBell({ lang, enabled, setUserRole, setActive
   const onSelect = (n: AppNotification) => {
     markRead.mutate(n.id);
     const target = notificationTarget(n);
-    if (target) {
-      if (target.role) setUserRole?.(target.role);
-      setActiveSidebar?.(target.tab);
-    }
+    if (target) requestOpen(target);
     setOpen(false);
   };
 

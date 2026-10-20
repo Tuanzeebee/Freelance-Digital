@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, getAccessToken, refreshSession } from './api';
+import type { OpenRequest } from './nav';
 import { useSession } from './session';
 
 export interface AppNotification {
@@ -153,10 +154,12 @@ export function notificationText(n: AppNotification, lang: Lang): string {
   }
 }
 
-export function notificationTarget(n: AppNotification): { role?: 'client' | 'freelancer'; tab: string } | null {
+export function notificationTarget(n: AppNotification): OpenRequest | null {
   switch (n.kind) {
     case 'job.proposal_submitted':
     case 'job.proposal_withdrawn':
+      // A row without a job id falls back to the list instead of a page that cannot load.
+      return n.data.job_id ? { role: 'client', tab: 'job-applicants', jobId: n.data.job_id } : { role: 'client', tab: 'manage-jobs' };
     case 'job.removed_by_moderation':
       return { role: 'client', tab: 'manage-jobs' };
     case 'job.closed':

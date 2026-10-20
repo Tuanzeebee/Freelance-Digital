@@ -58,8 +58,10 @@ describe('notificationText', () => {
 
 describe('notificationTarget', () => {
   it('maps each kind to a role and tab', () => {
+    expect(notificationTarget(note('job.proposal_submitted', { job_id: 'J' }))).toEqual({ role: 'client', tab: 'job-applicants', jobId: 'J' });
+    expect(notificationTarget(note('job.proposal_withdrawn', { job_id: 'J' }))).toEqual({ role: 'client', tab: 'job-applicants', jobId: 'J' });
+    // no job id (an old row): the list instead of a broken page
     expect(notificationTarget(note('job.proposal_submitted'))).toEqual({ role: 'client', tab: 'manage-jobs' });
-    expect(notificationTarget(note('job.proposal_withdrawn'))).toEqual({ role: 'client', tab: 'manage-jobs' });
     expect(notificationTarget(note('job.removed_by_moderation'))).toEqual({ role: 'client', tab: 'manage-jobs' });
     expect(notificationTarget(note('job.closed'))).toEqual({ role: 'freelancer', tab: 'job-list' });
     expect(notificationTarget(note('asset.detection_completed'))).toEqual({ tab: 'asset-unlist' });

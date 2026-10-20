@@ -23,15 +23,16 @@ const item = (over: Partial<AppNotification> = {}): AppNotification => ({
 let page: NotificationPage;
 
 function renderBell(props: Partial<React.ComponentProps<typeof NotificationBell>> = {}) {
-  const setUserRole = vi.fn();
-  const setActiveSidebar = vi.fn();
+  const opened = vi.fn();
+  const listen = (e: Event) => opened((e as CustomEvent).detail);
+  window.addEventListener('prova:open', listen);
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <NotificationBell lang="VN" enabled setUserRole={setUserRole} setActiveSidebar={setActiveSidebar} {...props} />
+      <NotificationBell lang="VN" enabled {...props} />
     </QueryClientProvider>,
   );
-  return { setUserRole, setActiveSidebar };
+  return { opened, stop: () => window.removeEventListener('prova:open', listen) };
 }
 
 describe('NotificationBell', () => {
@@ -67,13 +68,14 @@ describe('NotificationBell', () => {
     expect(await screen.findByText('No notifications yet')).toBeTruthy();
   });
 
-  it('click on an item: marks it read, navigates, closes the dropdown', async () => {
-    const { setUserRole, setActiveSidebar } = renderBell();
+  it('click on an item: marks it read, asks the dashboard to open its screen, closes the dropdown', async () => {
+    page = { items: [item({ data: { job_title: 'Logo', job_id: 'J' } })], unread_count: 1 };
+    const { opened, stop } = renderBell();
     fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
     fireEvent.click(await screen.findByText('Có đề xuất mới cho job “Logo”'));
     await waitFor(() => expect(m.api).toHaveBeenCalledWith('/me/notifications/n1/read', { method: 'POST' }));
-    expect(setUserRole).toHaveBeenCalledWith('client');
-    expect(setActiveSidebar).toHaveBeenCalledWith('manage-jobs');
+    expect(opened).toHaveBeenCalledWith({ role: 'client', tab: 'job-applicants', jobId: 'J' });
+    stop();
     await waitFor(() => expect(screen.queryByText('Có đề xuất mới cho job “Logo”')).toBeNull()); // after the exit animation
   });
 

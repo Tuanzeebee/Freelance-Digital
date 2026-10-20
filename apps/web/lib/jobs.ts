@@ -157,6 +157,9 @@ export interface Page<T> {
   next_cursor?: string;
 }
 
+/** The client's own triage of a proposal (spec 2026-10-20-dot1 D4); never sent to the freelancer. */
+export type ClientStatus = 'new' | 'viewed' | 'shortlisted' | 'rejected';
+
 export interface Proposal {
   id: string;
   job_id: string;
@@ -165,6 +168,9 @@ export interface Proposal {
   days: number;
   cover_letter: string;
   status: 'submitted' | 'withdrawn';
+  /** Absent for the freelancer. */
+  client_status?: ClientStatus;
+  client_status_at?: string | null;
   /** Moderators only. */
   flags?: string[];
   created_at: string;
@@ -176,6 +182,27 @@ export interface MyProposal {
   proposal: Proposal;
   job_title: string;
   job_status: JobStatus;
+}
+
+/** An invitation to apply (spec D7); `applied` once the freelancer sent a proposal. */
+export interface Invitation {
+  id: string;
+  job_id: string;
+  freelancer_id: string;
+  message: string;
+  status: 'invited' | 'viewed' | 'applied' | 'declined';
+  created_at: string;
+  updated_at: string;
+}
+
+/** ai-service POST /matching/score, one per requested id. `score` is null when the freelancer is not indexed. */
+export interface FitScore {
+  id: string;
+  indexed: boolean;
+  /** 0..1 */
+  score: number | null;
+  matched_skills: string[];
+  summary: string;
 }
 
 export interface MatchedFreelancer {
@@ -507,6 +534,37 @@ export function formatDeadline(ymd: string): string {
   return ymd ? ymd.split('-').reverse().join('/') : '—';
 }
 
+/** Where a proposed price sits against the budget; `pct` is the rounded gap to the nearer bound. */
+export function priceVsBudget(
+  price: number,
+  j: Pick<Job, 'budget_type' | 'budget_min_vnd' | 'budget_max_vnd'>,
+): { kind: 'within' | 'above' | 'below'; pct: number } {
+  const lo = j.budget_min_vnd;
+  const hi = j.budget_type === 'fixed' ? j.budget_min_vnd : j.budget_max_vnd;
+  if (hi > 0 && price > hi) return { kind: 'above', pct: Math.round(((price - hi) / hi) * 100) };
+  if (lo > 0 && price < lo) return { kind: 'below', pct: Math.round(((lo - price) / lo) * 100) };
+  return { kind: 'within', pct: 0 };
+}
+
+/** Applicants by fit (best first, unscored last), by price (lowest first) or newest first; ties go to whoever applied first. */
+export function sortApplicants(ps: Proposal[], by: 'fit' | 'price' | 'newest', fit: Record<string, number | null>): Proposal[] {
+  const at = (p: Proposal) => Date.parse(p.created_at);
+  const score = (p: Proposal) => fit[p.freelancer_id] ?? null;
+  const cmp = {
+    fit: (a: Proposal, b: Proposal) => {
+      const sa = score(a);
+      const sb = score(b);
+      if (sa === sb) return at(a) - at(b);
+      if (sa === null) return 1;
+      if (sb === null) return -1;
+      return sb - sa;
+    },
+    price: (a: Proposal, b: Proposal) => a.price_vnd - b.price_vnd || at(a) - at(b),
+    newest: (a: Proposal, b: Proposal) => at(b) - at(a),
+  }[by];
+  return [...ps].sort(cmp);
+}
+
 // ---- queries ---------------------------------------------------------------------
 
 export interface OpenFilter {
@@ -525,8 +583,11 @@ export const jobKeys = {
   /** version 0 = the current one; every version of a job sits under ['jobs', 'nda', id]. */
   nda: (id: string, version = 0) => ['jobs', 'nda', id, version] as const,
   ndaTemplates: ['jobs', 'nda-templates'] as const,
-  accessLog: (id: string) => ['jobs', 'access-log', id] as const,
+  accessLog: (id: string, action = '') => ['jobs', 'access-log', id, action] as const,
+  invitations: (id: string) => ['jobs', 'invitations', id] as const,
   stats: ['jobs', 'stats'] as const,
+  /** Not under 'jobs': a job write (shortlist, reject, ...) must not re-score (30/min at the gateway). */
+  fit: (id: string, ids: string[]) => ['matching', 'fit', id, ids] as const,
 };
 
 const qs = (o: Record<string, string | undefined>) => {
@@ -611,12 +672,47 @@ export async function fetchNdaFile(jobId: string, version = 0): Promise<ArrayBuf
   return res.arrayBuffer();
 }
 
-/** First page of the owner's access log (newest first); no paging in P0. */
-export function useAccessLog(id: string | undefined) {
-  return useQuery({
-    queryKey: jobKeys.accessLog(id ?? ''),
+/** The owner's access log (newest first), optionally of one action (filtered by the server). */
+export function useAccessLogPages(id: string | undefined, action?: AccessEntry['action']) {
+  return useInfiniteQuery({
+    queryKey: jobKeys.accessLog(id ?? '', action),
     enabled: !!id,
-    queryFn: () => api<Page<AccessEntry>>(`/jobs/${id}/access-log`),
+    queryFn: ({ pageParam }) => api<Page<AccessEntry>>(`/jobs/${id}/access-log${qs({ action, cursor: pageParam })}`),
+    initialPageParam: '',
+    getNextPageParam: nextCursor,
+  });
+}
+
+/** The owner's invitations of a job, newest first (at most 50, the per-job cap). */
+export function useJobInvitations(id: string | undefined) {
+  return useQuery({
+    queryKey: jobKeys.invitations(id ?? ''),
+    enabled: !!id,
+    queryFn: async () => (await api<{ items: Invitation[] }>(`/jobs/${id}/invitations`)).items,
+  });
+}
+
+/** ai-service caps one scoring call at this many ids. */
+const MAX_SCORE_IDS = 50;
+
+/** Fit of each freelancer to the job, keyed by id. Raw ai-service JSON like matchFreelancers; no retry:
+ *  the page shows "no data" instead. */
+export function useFitScores(job: Job | undefined, ids: string[]) {
+  return useQuery({
+    queryKey: jobKeys.fit(job?.id ?? '', ids),
+    enabled: !!job && ids.length > 0,
+    staleTime: 5 * 60_000,
+    retry: false,
+    queryFn: async () => {
+      const out: Record<string, FitScore> = {};
+      for (let i = 0; i < ids.length; i += MAX_SCORE_IDS) {
+        const res = await fetchRaw('/matching/score', {
+          body: { title: job!.title, description: job!.description, required_skills: job!.skills, freelancer_ids: ids.slice(i, i + MAX_SCORE_IDS) },
+        });
+        for (const s of ((await res.json()) as { scores: FitScore[] }).scores) out[s.id] = s;
+      }
+      return out;
+    },
   });
 }
 
@@ -679,6 +775,11 @@ export function useJobMutations() {
           qc.invalidateQueries({ queryKey: jobKeys.detail(v.jobId) }),
           qc.invalidateQueries({ queryKey: ['jobs', 'nda', v.jobId] }),
         ]),
+    }),
+    setClientStatus: useMutation({
+      mutationFn: (v: { jobId: string; proposalId: string; status: ClientStatus }) =>
+        api<Proposal>(`/jobs/${v.jobId}/proposals/${v.proposalId}/client-status`, { method: 'PUT', body: { status: v.status } }),
+      onSuccess,
     }),
     withdrawProposal: useMutation({
       mutationFn: (proposalId: string) => api<Proposal>(`/me/proposals/${proposalId}/withdraw`, { method: 'POST' }),

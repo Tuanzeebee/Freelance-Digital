@@ -6,8 +6,6 @@ import { Plus, Search, Briefcase, Trash2, Brain, Pencil, Users, Mail, ShieldChec
 import { errorMessage } from '../../../lib/api';
 import { formatDate } from '../../../lib/format';
 import { CATEGORY, formatBudget, formatDeadline, useMyJobs, useMyJobStats, type JobView } from '../../../lib/jobs';
-import JobAccessLogPanel from './JobAccessLogPanel';
-import JobApplicantsPanel from './JobApplicantsPanel';
 import NdaVersionDialog from '../nda/NdaVersionDialog';
 import { FilterTabs, ProjectCard, StatCard } from '../project-ui';
 
@@ -23,19 +21,19 @@ interface ClientManageJobsProps {
   onNavigateToAISuggest: (job: JobView) => void;
   /** "Sửa" on a draft or an open job. */
   onEditJob: (job: JobView) => void;
+  /** The applicants page of a job; `viewers` opens its "who viewed / downloaded" tab (nda jobs). */
+  onOpenApplicants: (job: JobView, tab?: 'applicants' | 'viewers') => void;
 }
 
 const cardStatus = (v: JobView): CardStatus => (v.job.status === 'open' ? 'recruiting' : v.job.status);
 
 const LINK = 'text-[11px] text-brand-cobalt dark:text-blue-400 font-extrabold hover:underline cursor-pointer';
 
-export default function ClientManageJobs({ lang, onNavigateToPostJob, onNavigateToCloseJob, onNavigateToAISuggest, onEditJob }: ClientManageJobsProps) {
+export default function ClientManageJobs({ lang, onNavigateToPostJob, onNavigateToCloseJob, onNavigateToAISuggest, onEditJob, onOpenApplicants }: ClientManageJobsProps) {
   const isVN = lang === 'VN';
   const [activeTab, setActiveTab] = useState<TabId>('all');
   const [searchQuery, setSearchQuery] = useState('');
   // The trigger element is kept so focus can return to it on close (Safari does not focus buttons on click).
-  const [applicantsOf, setApplicantsOf] = useState<{ view: JobView; trigger: HTMLElement } | null>(null);
-  const [accessLogOf, setAccessLogOf] = useState<{ view: JobView; trigger: HTMLElement } | null>(null);
   const [ndaVersionOf, setNdaVersionOf] = useState<{ view: JobView; trigger: HTMLElement } | null>(null);
 
   const { data, isLoading, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useMyJobs();
@@ -178,7 +176,7 @@ export default function ClientManageJobs({ lang, onNavigateToPostJob, onNavigate
                     {
                       label: isVN ? 'Ứng viên' : 'Applicants',
                       value: (
-                        <button type="button" onClick={(e) => setApplicantsOf({ view: v, trigger: e.currentTarget })} className={LINK}>
+                        <button type="button" onClick={() => onOpenApplicants(v)} className={LINK}>
                           {isVN ? `${v.applicants_count} ứng tuyển` : `${v.applicants_count} applicants`}
                         </button>
                       ),
@@ -188,7 +186,7 @@ export default function ClientManageJobs({ lang, onNavigateToPostJob, onNavigate
                   actions={
                     <>
                       {isNDA && (
-                        <button type="button" onClick={(e) => setAccessLogOf({ view: v, trigger: e.currentTarget })} className={LINK}>
+                        <button type="button" onClick={() => onOpenApplicants(v, 'viewers')} className={LINK}>
                           {isVN ? 'Ai đã xem / tải' : 'Who viewed / downloaded'}
                         </button>
                       )}
@@ -267,12 +265,6 @@ export default function ClientManageJobs({ lang, onNavigateToPostJob, onNavigate
         )}
       </div>
 
-      {applicantsOf && (
-        <JobApplicantsPanel lang={lang} jobId={applicantsOf.view.job.id} jobTitle={applicantsOf.view.job.title} returnFocusTo={applicantsOf.trigger} onClose={() => setApplicantsOf(null)} />
-      )}
-      {accessLogOf && (
-        <JobAccessLogPanel lang={lang} view={accessLogOf.view} returnFocusTo={accessLogOf.trigger} onClose={() => setAccessLogOf(null)} />
-      )}
       {ndaVersionOf && (
         <NdaVersionDialog lang={lang} job={ndaVersionOf.view.job} returnFocusTo={ndaVersionOf.trigger} onClose={() => setNdaVersionOf(null)} />
       )}

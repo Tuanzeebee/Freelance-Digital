@@ -23,8 +23,12 @@ import {
   normalizeFigmaUrl,
   rejectReasonText,
   toJobInput,
+  priceVsBudget,
+  type Proposal,
+  sortApplicants,
   uploadAttachment,
-  useAccessLog,
+  useAccessLogPages,
+  useFitScores,
   useJobBudgetSuggestion,
   useJobMutations,
   useJobNda,
@@ -287,7 +291,10 @@ describe('payload helpers', () => {
     expect(jobKeys.nda('1')).toEqual(['jobs', 'nda', '1', 0]);
     expect(jobKeys.nda('1', 2)).toEqual(['jobs', 'nda', '1', 2]);
     expect(jobKeys.ndaTemplates).toEqual(['jobs', 'nda-templates']);
-    expect(jobKeys.accessLog('1')).toEqual(['jobs', 'access-log', '1']);
+    expect(jobKeys.accessLog('1')).toEqual(['jobs', 'access-log', '1', '']);
+    expect(jobKeys.accessLog('1', 'download')).toEqual(['jobs', 'access-log', '1', 'download']);
+    // fit scores live outside the jobs root, so a job write does not re-score (rate limited at the gateway)
+    expect(jobKeys.fit('1', ['a'])[0]).not.toBe(jobKeys.all[0]);
   });
 });
 
@@ -471,12 +478,35 @@ describe('NDA hooks', () => {
     expect(fetchMock.mock.calls.filter(([u]) => u === '/api/v1/jobs/j2/nda').length).toBe(1);
   });
 
-  it('useAccessLog reads the first page of the log', async () => {
-    const page = { items: [{ id: 'e1', job_id: 'j1', account_id: 'a1', attachment_id: null, action: 'view_details', at: '2026-10-18T01:00:00Z' }] };
-    fetchMock.mockResolvedValueOnce(ok(page));
-    const { result } = renderHook(() => useAccessLog('j1'), { wrapper: setup().wrapper });
-    await waitFor(() => expect(result.current.data).toEqual(page));
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/jobs/j1/access-log');
+  it('useAccessLogPages pages the log, optionally of one action', async () => {
+    const entry = { id: 'e1', job_id: 'j1', account_id: 'a1', attachment_id: null, action: 'download_nda', at: '2026-10-18T01:00:00Z' };
+    fetchMock.mockResolvedValueOnce(ok({ items: [entry], next_cursor: 'c2' })).mockResolvedValueOnce(ok({ items: [] }));
+    const { result } = renderHook(() => useAccessLogPages('j1', 'download_nda'), { wrapper: setup().wrapper });
+    await waitFor(() => expect(result.current.data?.pages[0].items).toEqual([entry]));
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/jobs/j1/access-log?action=download_nda');
+    expect(result.current.hasNextPage).toBe(true);
+    await result.current.fetchNextPage();
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/v1/jobs/j1/access-log?action=download_nda&cursor=c2');
+  });
+
+  it('useFitScores posts the ids in order through fetchRaw and keys the scores by id', async () => {
+    const body = { retrieval_method: 'bm25', scores: [
+      { id: 'f2', indexed: true, score: 0.5, matched_skills: ['figma'], summary: 'Trùng 1/2' },
+      { id: 'f1', indexed: false, score: null, matched_skills: [], summary: '' },
+    ] };
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(body), { status: 200 }));
+    const job = { id: 'j1', title: 'Logo', description: 'desc', skills: ['figma'] } as Job;
+    const { result } = renderHook(() => useFitScores(job, ['f2', 'f1']), { wrapper: setup().wrapper });
+    await waitFor(() => expect(result.current.data?.f2.score).toBe(0.5));
+    expect(result.current.data?.f1).toEqual(body.scores[1]);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/v1/matching/score');
+    expect(JSON.parse(init.body)).toEqual({ title: 'Logo', description: 'desc', required_skills: ['figma'], freelancer_ids: ['f2', 'f1'] });
+  });
+
+  it('useFitScores asks nothing without applicants', () => {
+    renderHook(() => useFitScores({ id: 'j1', title: 'x', description: '', skills: [] } as unknown as Job, []), { wrapper: setup().wrapper });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('acceptNda posts the hash, then refreshes that job and its NDA terms only', async () => {
@@ -551,5 +581,27 @@ describe('display helpers', () => {
   it('formatDeadline turns a calendar date into dd/mm/yyyy', () => {
     expect(formatDeadline('2030-01-31')).toBe('31/01/2030');
     expect(formatDeadline('')).toBe('—');
+  });
+});
+
+describe('applicant helpers (spec 2026-10-20-dot1 D10)', () => {
+  const range = { budget_type: 'range', budget_min_vnd: 5_000_000, budget_max_vnd: 10_000_000 } as const;
+  it('priceVsBudget: within, above or below the budget by a rounded percent', () => {
+    expect(priceVsBudget(12_000_000, range)).toEqual({ kind: 'above', pct: 20 });
+    expect(priceVsBudget(4_000_000, range)).toEqual({ kind: 'below', pct: 20 });
+    expect(priceVsBudget(7_000_000, range)).toEqual({ kind: 'within', pct: 0 });
+    expect(priceVsBudget(10_000_000, { budget_type: 'fixed', budget_min_vnd: 10_000_000, budget_max_vnd: 10_000_000 })).toEqual({ kind: 'within', pct: 0 });
+    expect(priceVsBudget(3_333_333, range)).toEqual({ kind: 'below', pct: 33 });
+  });
+
+  const p = (id: string, price: number, created: string) => ({ id, freelancer_id: 'f' + id, price_vnd: price, created_at: created }) as Proposal;
+  const list = [p('1', 9, '2026-10-01T00:00:00Z'), p('2', 3, '2026-10-03T00:00:00Z'), p('3', 5, '2026-10-02T00:00:00Z'), p('4', 7, '2026-10-04T00:00:00Z')];
+  const fit = { f1: 0.9, f2: null, f3: 0.5, f4: 0.5 };
+  it('sortApplicants by fit: unscored last, ties to whoever applied first', () => {
+    expect(sortApplicants(list, 'fit', fit).map((x) => x.id)).toEqual(['1', '3', '4', '2']);
+  });
+  it('sortApplicants by price ascending and by newest', () => {
+    expect(sortApplicants(list, 'price', fit).map((x) => x.id)).toEqual(['2', '3', '4', '1']);
+    expect(sortApplicants(list, 'newest', fit).map((x) => x.id)).toEqual(['4', '2', '3', '1']);
   });
 });

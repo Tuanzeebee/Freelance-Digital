@@ -1,6 +1,7 @@
 // The SPA keeps its screen in React state; mirroring it in the query string
 // (?v=&role=&tab=&job=) lets a reload land on the same screen. Ids only, never
 // data: the screen refetches what it shows. replaceState, so Back is unchanged.
+import { useEffect, useRef } from 'react';
 
 export interface NavState {
   /** ClientLayout view (dashboard, pricing, …). */
@@ -39,4 +40,31 @@ export function writeNav(patch: NavState): void {
   if (url !== window.location.pathname + window.location.search + window.location.hash) {
     window.history.replaceState(window.history.state, '', url);
   }
+}
+
+/** A screen to open: a tab, optionally in a role, optionally about one job. */
+export interface OpenRequest {
+  role?: 'client' | 'freelancer';
+  tab: string;
+  jobId?: string;
+}
+
+const OPEN_EVENT = 'prova:open';
+
+/** Asks the mounted dashboard to open a screen. The header sits outside the dashboard's state, so it cannot set it directly. */
+export function requestOpen(r: OpenRequest): void {
+  window.dispatchEvent(new CustomEvent<OpenRequest>(OPEN_EVENT, { detail: r }));
+}
+
+/** Calls `handler` (the latest one) for every requestOpen while mounted. */
+export function useOpenRequests(handler: (r: OpenRequest) => void): void {
+  const ref = useRef(handler);
+  useEffect(() => {
+    ref.current = handler;
+  });
+  useEffect(() => {
+    const listen = (e: Event) => ref.current((e as CustomEvent<OpenRequest>).detail);
+    window.addEventListener(OPEN_EVENT, listen);
+    return () => window.removeEventListener(OPEN_EVENT, listen);
+  }, []);
 }

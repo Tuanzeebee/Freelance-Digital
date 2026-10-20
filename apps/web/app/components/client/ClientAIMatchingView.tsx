@@ -14,7 +14,7 @@ import {
 import ProfileView, { FreelancerProfileData } from '../workspace/ProfileView';
 import { api, ApiError, errorMessage } from '../../../lib/api';
 import { CATEGORY, formatBudget, matchFreelancers, type Job, type MatchedFreelancer } from '../../../lib/jobs';
-import type { PublicProfile } from '../../../lib/profile';
+import { initialsOf, toProfileData, type PublicProfile } from '../../../lib/profile';
 
 interface ClientAIMatchingViewProps {
   lang: 'VN' | 'EN';
@@ -25,31 +25,6 @@ interface ClientAIMatchingViewProps {
 }
 
 const TOP_K = 10;
-
-const initialsOf = (name: string) =>
-  name.trim().split(/\s+/).filter(Boolean).map((w) => w[0]).slice(-2).join('').toUpperCase() || '?';
-
-/** Only what the public profile and the match carry; everything else stays empty and the view hides it. */
-function toProfileData(p: PublicProfile, m: MatchedFreelancer): FreelancerProfileData {
-  const name = p.display_name || m.display_name || p.username;
-  const reviews = p.rating_count ?? 0;
-  const rating = reviews > 0 && p.rating_avg ? p.rating_avg : m.rating > 0 ? m.rating.toFixed(1) : undefined;
-  return {
-    id: m.id,
-    name,
-    handle: `@${p.username}`,
-    role: p.headline || m.title,
-    bio: p.bio ?? '',
-    location: p.country,
-    avatarUrl: m.avatar_url,
-    avatarInitials: initialsOf(name),
-    skills: (p.skills ?? []).map((s) => s.name ?? '').filter(Boolean),
-    matchScore: Math.round(m.final_score * 100),
-    verified: p.kyc_verified === true,
-    rating,
-    reviewsCount: reviews > 0 ? reviews : undefined,
-  };
-}
 
 export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: ClientAIMatchingViewProps) {
   const isVN = lang === 'VN';
@@ -78,7 +53,7 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
     setOpeningProfile(f.username);
     try {
       const p = await api<PublicProfile>(`/profiles/${encodeURIComponent(f.username)}`);
-      setSelectedFreelancer(toProfileData(p, f));
+      setSelectedFreelancer(toProfileData(p, { ...f, score: f.final_score }));
     } catch (err) {
       setToastMsg(errorMessage(err, lang));
       clearTimeout(toastTimer.current);

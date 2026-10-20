@@ -1,0 +1,219 @@
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+
+import type { AccessEntry, Invitation, Job, JobView, Proposal } from '../../../lib/jobs';
+import type { ProfileCard } from '../../../lib/profile';
+import JobApplicantsView from './JobApplicantsView';
+
+const m = vi.hoisted(() => ({
+  proposals: [] as unknown[],
+  cards: {} as Record<string, unknown>,
+  fit: {} as Record<string, unknown>,
+  invitations: [] as unknown[],
+  access: [] as unknown[],
+  accessAction: undefined as string | undefined,
+  hasNextAccess: false,
+  fetchNextAccess: vi.fn(),
+  setStatus: vi.fn(),
+  api: vi.fn(),
+}));
+
+vi.mock('../../../lib/jobs', async (orig) => {
+  const real = await orig<typeof import('../../../lib/jobs')>();
+  return {
+    ...real,
+    useJobProposals: () => ({ data: m.proposals, isLoading: false, error: null, refetch: vi.fn() }),
+    useFitScores: () => ({ data: m.fit }),
+    useJobInvitations: () => ({ data: m.invitations }),
+    useAccessLogPages: (_id: string, action?: string) => {
+      m.accessAction = action;
+      return { data: { pages: [{ items: m.access }] }, isLoading: false, error: null, refetch: vi.fn(),
+        hasNextPage: m.hasNextAccess, fetchNextPage: m.fetchNextAccess, isFetchingNextPage: false };
+    },
+    useJobMutations: () => ({ setClientStatus: { mutate: m.setStatus, isPending: false } }),
+  };
+});
+vi.mock('../../../lib/profile', async (orig) => ({
+  ...(await orig<typeof import('../../../lib/profile')>()),
+  useProfileCards: () => ({ data: m.cards }),
+}));
+vi.mock('../../../lib/api', async (orig) => ({ ...(await orig<typeof import('../../../lib/api')>()), api: m.api }));
+vi.mock('../workspace/ProfileView', () => ({ default: (p: { profileData?: { name?: string } }) => <div data-testid="profile">{p.profileData?.name}</div> }));
+
+const job = (over: Partial<Job> = {}): Job => ({
+  id: 'j1', client_id: 'c1', visibility: 'public', summary: '', nda_penalty_vnd: 0, nda_extra_terms: '', nda_template: '', nda_mode: '',
+  nda_articles: null, nda_file_id: null, nda_version: 0, status: 'open', title: 'Thiết kế landing page', category: 'design',
+  project_type: 'one_time', level: 'beginner', skills: ['Figma'], description: 'Mô tả', deliverables: [], target_audience: '', figma_url: '',
+  budget_type: 'range', budget_min_vnd: 5_000_000, budget_max_vnd: 10_000_000, duration_days: 10, deadline: '2030-01-31',
+  close_reason: '', published_at: '2026-10-01T03:00:00Z', closed_at: null, created_at: '2026-10-01T03:00:00Z', updated_at: '2026-10-01T03:00:00Z', ...over,
+});
+const view = (j: Job): JobView => ({ job: j, attachments: [{ id: 'a1', job_id: 'j1', filename: 'brief.pdf', size_bytes: 1, mime_type: 'application/pdf', scan_status: 'clean', purpose: 'brief', reject_reason: '', scanned_at: null, created_at: '' }], applicants_count: 3, access: 'full' });
+const proposal = (id: string, freelancer: string, price: number, created: string, over: Partial<Proposal> = {}): Proposal => ({
+  id, job_id: 'j1', freelancer_id: freelancer, price_vnd: price, days: 7, cover_letter: `Thư của ${freelancer}`, status: 'submitted',
+  client_status: 'new', client_status_at: null, created_at: created, updated_at: created, withdrawn_at: null, ...over,
+});
+const card = (id: string, name: string): ProfileCard => ({
+  account_id: id, username: name.toLowerCase().replace(/\s/g, ''), display_name: name, headline: 'Designer', rating_avg: '4.50', rating_count: 2, kyc_verified: false, skills: ['Figma'],
+});
+
+function renderPage(j: Job = job(), initialTab?: 'applicants' | 'invited' | 'viewers') {
+  const onBack = vi.fn();
+  render(<JobApplicantsView lang="VN" job={view(j)} initialTab={initialTab} onBack={onBack} />);
+  return { onBack };
+}
+const cardOf = (name: string) => screen.getByText(name).closest('article') as HTMLElement;
+
+describe('JobApplicantsView', () => {
+  beforeEach(() => {
+    m.proposals = [
+      proposal('p1', 'f1', 12_000_000, '2026-10-02T00:00:00Z'),
+      proposal('p2', 'f2', 7_000_000, '2026-10-03T00:00:00Z', { client_status: 'shortlisted' }),
+      proposal('p3', 'f3', 3_000_000, '2026-10-04T00:00:00Z', { client_status: 'viewed' }),
+    ];
+    m.cards = { f1: card('f1', 'Anh Một'), f2: card('f2', 'Chị Hai') };
+    m.fit = {
+      f1: { indexed: true, score: 0.82, matched_skills: ['figma'], summary: 'Trùng 1/1 skill yêu cầu: figma' },
+      f2: { indexed: true, score: 0.5, matched_skills: [], summary: '' },
+      f3: { indexed: false, score: null, matched_skills: [], summary: '' },
+    };
+    m.invitations = [];
+    m.access = [];
+    m.hasNextAccess = false;
+    m.setStatus.mockReset();
+    m.fetchNextAccess.mockReset();
+    m.api.mockReset();
+  });
+  afterEach(cleanup);
+
+  it('lists applicants with name, fit score and price against the budget', () => {
+    renderPage();
+    const one = cardOf('Anh Một');
+    expect(within(one).getByRole('progressbar', { name: 'Độ phù hợp' }).getAttribute('aria-valuenow')).toBe('82');
+    expect(within(one).getByText('82%')).toBeTruthy();
+    expect(within(one).getByText('Trùng 1/1 skill yêu cầu: figma')).toBeTruthy();
+    expect(within(one).getByText('Cao hơn ngân sách 20%')).toBeTruthy();
+    expect(within(cardOf('Chị Hai')).getByText('Trong ngân sách')).toBeTruthy();
+  });
+
+  it('a missing card and a missing score still render', () => {
+    renderPage();
+    const three = cardOf('Freelancer (hồ sơ riêng tư)');
+    expect(within(three).getByText('Chưa có dữ liệu')).toBeTruthy();
+    expect(within(three).getByText('Thấp hơn ngân sách 40%')).toBeTruthy();
+    expect(within(three).queryByRole('button', { name: 'Xem hồ sơ' })).toBeNull();
+  });
+
+  it('sorts by fit by default, then by price or newest', () => {
+    renderPage();
+    const names = () => screen.getAllByRole('article').map((a) => within(a).getByRole('heading').textContent);
+    expect(names()).toEqual(['Anh Một', 'Chị Hai', 'Freelancer (hồ sơ riêng tư)']);
+    fireEvent.change(screen.getByLabelText('Sắp xếp'), { target: { value: 'price' } });
+    expect(names()).toEqual(['Freelancer (hồ sơ riêng tư)', 'Chị Hai', 'Anh Một']);
+    fireEvent.change(screen.getByLabelText('Sắp xếp'), { target: { value: 'newest' } });
+    expect(names()).toEqual(['Freelancer (hồ sơ riêng tư)', 'Chị Hai', 'Anh Một']);
+  });
+
+  it('filters by client status with counts', () => {
+    renderPage();
+    expect(screen.getByRole('tab', { name: /^Rút gọn/ }).textContent).toContain('1');
+    fireEvent.click(screen.getByRole('tab', { name: /^Rút gọn/ }));
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.getByText('Chị Hai')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /^Mới/ }));
+    expect(screen.getByText('Anh Một')).toBeTruthy();
+    expect(screen.queryByText('Chị Hai')).toBeNull();
+  });
+
+  it('opening a new proposal marks it viewed; an older one is left alone', () => {
+    renderPage();
+    fireEvent.click(within(cardOf('Anh Một')).getByRole('button', { name: 'Xem chi tiết' }));
+    expect(m.setStatus).toHaveBeenCalledWith({ jobId: 'j1', proposalId: 'p1', status: 'viewed' });
+    expect(within(cardOf('Anh Một')).getByText('Thư của f1')).toBeTruthy();
+    m.setStatus.mockReset();
+    fireEvent.click(within(cardOf('Chị Hai')).getByRole('button', { name: 'Xem chi tiết' }));
+    expect(m.setStatus).not.toHaveBeenCalled();
+  });
+
+  it('shortlist and unshortlist', () => {
+    renderPage();
+    fireEvent.click(within(cardOf('Anh Một')).getByRole('button', { name: 'Rút gọn' }));
+    expect(m.setStatus).toHaveBeenCalledWith({ jobId: 'j1', proposalId: 'p1', status: 'shortlisted' });
+    fireEvent.click(within(cardOf('Chị Hai')).getByRole('button', { name: 'Bỏ rút gọn' }));
+    expect(m.setStatus).toHaveBeenLastCalledWith({ jobId: 'j1', proposalId: 'p2', status: 'viewed' });
+  });
+
+  it('Loại asks first with the exact copy, then rejects; a rejected card has no triage buttons', () => {
+    m.proposals = [...m.proposals, proposal('p4', 'f4', 6_000_000, '2026-10-05T00:00:00Z', { client_status: 'rejected' })];
+    m.cards = { ...m.cards, f4: card('f4', 'Bạn Bốn') };
+    renderPage();
+    fireEvent.click(within(cardOf('Anh Một')).getByRole('button', { name: 'Loại' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Freelancer sẽ được báo là không được chọn. Không hoàn tác được.')).toBeTruthy();
+    expect(m.setStatus).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Loại ứng viên' }));
+    expect(m.setStatus).toHaveBeenCalledWith({ jobId: 'j1', proposalId: 'p1', status: 'rejected' });
+    const four = cardOf('Bạn Bốn');
+    expect(within(four).getByText('Đã loại')).toBeTruthy();
+    expect(within(four).queryByRole('button', { name: 'Rút gọn' })).toBeNull();
+    expect(within(four).queryByRole('button', { name: 'Loại' })).toBeNull();
+  });
+
+  it('an invited applicant carries a badge; the invited tab lists invitations with their status', () => {
+    m.invitations = [
+      { id: 'i1', job_id: 'j1', freelancer_id: 'f2', message: '', status: 'applied', created_at: '2026-10-02T00:00:00Z', updated_at: '' },
+      { id: 'i2', job_id: 'j1', freelancer_id: 'f9', message: '', status: 'viewed', created_at: '2026-10-02T00:00:00Z', updated_at: '' },
+    ] satisfies Invitation[];
+    renderPage();
+    expect(within(cardOf('Chị Hai')).getByText('Được mời')).toBeTruthy();
+    expect(within(cardOf('Anh Một')).queryByText('Được mời')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: /^Đã mời/ }));
+    expect(screen.getByText('Đã ứng tuyển')).toBeTruthy();
+    expect(screen.getByText('Đã xem job')).toBeTruthy();
+  });
+
+  it('Xem hồ sơ opens the public profile', async () => {
+    m.api.mockResolvedValue({ username: 'anhmột', display_name: 'Anh Một', skills: [] });
+    renderPage();
+    fireEvent.click(within(cardOf('Anh Một')).getByRole('button', { name: 'Xem hồ sơ' }));
+    expect((await screen.findByTestId('profile')).textContent).toBe('Anh Một');
+    expect(m.api).toHaveBeenCalledWith('/profiles/anhm%E1%BB%99t');
+  });
+
+  it('public jobs have no viewers tab', () => {
+    renderPage();
+    expect(screen.queryByRole('tab', { name: /Ai đã xem/ })).toBeNull();
+  });
+
+  it('nda viewers tab: names, readable actions, file names, action filter and load more', () => {
+    m.access = [
+      { id: 'e1', job_id: 'j1', account_id: 'f1', attachment_id: null, action: 'view_details', at: '2026-10-05T03:04:00Z' },
+      { id: 'e2', job_id: 'j1', account_id: 'f5', attachment_id: 'a1', action: 'download', at: '2026-10-05T03:05:00Z' },
+      { id: 'e3', job_id: 'j1', account_id: 'f5', attachment_id: 'gone', action: 'download', at: '2026-10-05T03:06:00Z' },
+      { id: 'e4', job_id: 'j1', account_id: 'f5', attachment_id: null, action: 'download_nda', at: '2026-10-05T03:07:00Z' },
+    ] satisfies AccessEntry[];
+    m.hasNextAccess = true;
+    renderPage(job({ visibility: 'nda' }), 'viewers');
+    expect(screen.getByText('Anh Một')).toBeTruthy();
+    expect(screen.getAllByText('Freelancer (hồ sơ riêng tư)').length).toBeGreaterThan(0);
+    expect(screen.getByText('Xem chi tiết')).toBeTruthy(); // the row text; the filter tabs use short labels
+    expect(screen.getByText('Tải tệp brief.pdf')).toBeTruthy();
+    expect(screen.getByText('Tải tệp (đã xoá)')).toBeTruthy();
+    expect(screen.getByText('Tải file NDA')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/\b\d{1,3}(\.\d{1,3}){3}\b/); // never an IP
+    fireEvent.click(screen.getByRole('tab', { name: /^Tải NDA/ }));
+    expect(m.accessAction).toBe('download_nda');
+    fireEvent.click(screen.getByRole('button', { name: 'Tải thêm' }));
+    expect(m.fetchNextAccess).toHaveBeenCalled();
+  });
+
+  it('markup in a cover letter or a name is shown as text', () => {
+    m.proposals = [proposal('p1', 'f1', 7_000_000, '2026-10-02T00:00:00Z', { cover_letter: '<img src=x onerror=alert(1)>' })];
+    m.cards = { f1: card('f1', '<b>Tên</b>') };
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết' }));
+    expect(document.querySelector('article img')).toBeNull();
+    expect(screen.getByText('<img src=x onerror=alert(1)>')).toBeTruthy();
+    expect(screen.getByText('<b>Tên</b>')).toBeTruthy();
+  });
+});
