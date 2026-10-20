@@ -26,9 +26,9 @@ download_nda, never served by the brief route, and the brief stays 403; a PDF wi
 Notifications, Dot 0 (18a-18k): proposal -> the client's bell and websocket (gateway, subprotocols prova.v1 + bearer),
 401/404 on the unsigned sockets, owner close vs moderation close, nda leak check, read state, a re-sent outbox row
 notifies once, RabbitMQ stopped and started (docker stop p3e2e-rabbitmq-1), append-only trigger.
-Wave 1 (19a-19l): invitations (one call for two, skips, viewed -> applied, decline, 20 a day refused whole, contact
+Wave 1 (19a-19m): invitations (one call for two, skips, viewed -> applied, decline, 20 a day refused whole, contact
 details in the message 400), client-side triage the freelancer never sees except a rejection, the client's job stats,
-profile cards under the private rule, fit score through the gateway in request order, the access log filtered by action.
+profile cards under the private rule, fit score through the gateway in request order, the access log filtered by action, and no client_status in the freelancer's own submit/withdraw responses.
 Stdlib only. Needs postgres redis rabbitmq minio minio-init clamav mailhog + user-service,
 job-service, notification-service (up before the job events), api-gateway, ai-service (profile ai). Run from this directory (see README.md)."""
 import base64, datetime, hashlib, io, json, os, re, socket, struct, subprocess, sys, time, urllib.error, urllib.request, uuid, zipfile, zlib
@@ -954,7 +954,8 @@ check("19h. shortlist -> 200, F1's /me/proposals has no client_status and reject
       and st2 == 200 and rej is not None and after.get("rejected") is True and st3 == 409, (st, j, listed, st2, rej, after, st3, j3))
 
 # 19i. the client's counts (a declined invitation does not stop applying; it becomes applied)
-st, _ = api("POST", f"/jobs/{j19}/proposals", proposal, f2)
+st, jf2, f2_raw, _ = http("POST", f"{GW}/jobs/{j19}/proposals", proposal, f2)
+p_f2 = jf2.get("data", {}).get("id", "")
 f2_inv = invitation_status(f2_id)
 st_s, js = api("GET", "/me/jobs/stats", None, c19)
 check("19i. F2 applies after declining -> 201, invitation applied; C's /me/jobs/stats: open 1, new_applicants 1, pending_invitations 18",
@@ -996,6 +997,13 @@ check("19l. F1 signs the PDF NDA, opens the job and downloads the NDA; ?action=d
       st_s in (200, 201) and st_v == 200 and st_d == 200 and body_d == pdf and "view_details" in acts_all and acts_f
       and all(a == "download_nda" for a, _ in acts_f) and ("download_nda", f1_id) in acts_f and st_x == 400,
       (st_s, st_v, st_d, acts_all, acts_f, st_x, jx))
+
+# 19m. the freelancer's own submit and withdraw responses never carry the client-side status either
+st, _ = api("PUT", f"/jobs/{j19}/proposals/{p_f2}/client-status", {"status": "shortlisted"}, c19)
+st2, jw, w_raw, _ = http("POST", f"{GW}/me/proposals/{p_f2}/withdraw", token=f2)
+check("19m. C shortlists F2's proposal; F2's own responses (submit 201, withdraw 200) carry no client_status",
+      st == 200 and st2 == 200 and jw.get("data", {}).get("status") == "withdrawn"
+      and b"client_status" not in f2_raw and b"client_status" not in w_raw, (st, st2, f2_raw[:300], w_raw[:300]))
 
 # keep the persistent test DB tidy for the next run
 for tok, jid in ((client, job), (bad, bj), (both, own), (client, nda_job), (client, tjob), (client, fjob), (nc, jn3), (nc, jn4), (c19, j19)):
