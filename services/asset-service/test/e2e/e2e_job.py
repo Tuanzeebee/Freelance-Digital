@@ -31,7 +31,8 @@ details in the message 400), client-side triage the freelancer never sees except
 profile cards under the private rule, fit score through the gateway in request order, the access log filtered by action, and no client_status in the freelancer's own submit/withdraw responses.
 Wave 1 part B (20a-20h): job revisions (important or not), job.updated with field names only, reconfirm (409 INVALID_STATE
 twice, 409 JOB_CHANGED on a stale revision), revisions under the NDA rights, job.nda_version_created to signers and
-applicants (never the owner), append-only revisions.
+applicants (never the owner), append-only revisions, and on an nda job reconfirm needs the current NDA while reading the
+revisions is logged (20i).
 Stdlib only. Needs postgres redis rabbitmq minio minio-init clamav mailhog + user-service,
 job-service, notification-service (up before the job events), api-gateway, ai-service (profile ai). Run from this directory (see README.md)."""
 import base64, datetime, hashlib, io, json, os, re, socket, struct, subprocess, sys, time, urllib.error, urllib.request, uuid, zipfile, zlib
@@ -1086,6 +1087,19 @@ check("20g. C creates NDA v2 -> F (applied) and S (signed v1 only) get job.nda_v
       st_p == 200 and st_s == 201 and st_f == 201 and st_a == 201 and st_v == 201
       and nv_f is not None and nv_f["data"].get("version") == "2" and nv_s is not None and nv_s["data"].get("version") == "2"
       and nv_c is None, (st_p, st_s, st_f, st_a, st_v, jv, nv_f, nv_s, nv_c))
+
+# 20i. on an nda job, keeping a proposal needs the current NDA, and reading what changed is logged
+st, _ = api("PUT", f"/jobs/{n20}", {**n20_body, "nda_articles": n20_v2["nda_articles"], "description": NEW_DESC}, c19)
+pn = next((i["proposal"] for i in api("GET", "/me/proposals", None, f1)[1].get("data", {}).get("items", []) if i["proposal"]["job_id"] == n20), {})
+st2, j2 = reconfirm(f1, pn.get("id", ""), pn.get("reconfirm_revision") or 1)
+st_s2, _ = api("POST", f"/jobs/{n20}/nda/accept", {"nda_hash": nh2}, f1)
+st3, _ = api("GET", f"/jobs/{n20}/revisions", None, f1)
+logged = [(i["action"], i["account_id"]) for i in api("GET", f"/jobs/{n20}/access-log", None, c19)[1].get("data", {}).get("items", [])]
+st4, _ = reconfirm(f1, pn.get("id", ""), pn.get("reconfirm_revision") or 1)
+check("20i. C edits the nda job's description: F1 (signed v1 only) reconfirming -> 403 NDA_REQUIRED; after signing v2, "
+      "GET /jobs/:id/revisions -> 200 and logged as F1's view_details, reconfirm -> 200",
+      st == 200 and pn.get("reconfirm_revision") == 1 and st2 == 403 and err(j2).get("code") == "NDA_REQUIRED"
+      and st_s2 == 201 and st3 == 200 and ("view_details", f1_id) in logged and st4 == 200, (st, pn, st2, j2, st_s2, st3, logged, st4))
 
 # 20h. revisions are append-only
 code_u, out_u = psql_err(f"UPDATE job.job_revisions SET important = NOT important WHERE job_id='{j20}'")
