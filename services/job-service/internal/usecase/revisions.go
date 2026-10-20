@@ -133,6 +133,10 @@ func (u *JobUsecase) Revisions(ctx context.Context, v *Viewer, jobID uuid.UUID) 
 	if access == AccessSummary {
 		return nil, fmt.Errorf("JobUsecase.Revisions: %w", ErrNDARequired)
 	}
+	// the old and new values are the job's details: logged like GET /jobs/:id, fail closed (ADR-012 Q5)
+	if err := logRead(ctx, u.store, j, access, v, nil, u.now()); err != nil {
+		return nil, fmt.Errorf("JobUsecase.Revisions: %w", err)
+	}
 	out, err := u.store.Revisions(ctx, j.ID)
 	if err != nil {
 		return nil, fmt.Errorf("JobUsecase.Revisions: %w", err)

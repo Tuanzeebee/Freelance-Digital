@@ -216,6 +216,16 @@ func (u *ProposalUsecase) Reconfirm(ctx context.Context, v Viewer, proposalID uu
 		if p.ReconfirmRevision == nil || p.Status != proposalSubmitted || p.ClientStatus == clientRejected || j.Status != statusOpen {
 			return ErrInvalidState
 		}
+		// keeping the proposal commits to the job again, so an nda job needs its current NDA, as in Submit
+		if j.Visibility == visNDA {
+			signed, err := tx.HasCurrentNDAAcceptance(ctx, j.ID, v.AccountID)
+			if err != nil {
+				return err
+			}
+			if !signed {
+				return ErrNDARequired
+			}
+		}
 		if *p.ReconfirmRevision != revision {
 			return ErrJobChanged
 		}

@@ -398,3 +398,51 @@ func TestRevisionsTable_UpdateDeleteTruncate_Rejected(t *testing.T) {
 		t.Fatalf("revisions after refused writes = %d, want 1", len(rs))
 	}
 }
+
+// A revision shows an nda job's details, so reading one is logged like GET /jobs/:id (ADR-012 Q5): once per hour per
+// reader, never the owner, and a read that cannot be logged does not happen.
+func TestRevisions_NDASigned_LoggedAndFailClosed(t *testing.T) {
+	e := newEnv(t)
+	c := clientViewer()
+	in := ndaInput(tagOf())
+	id := e.open(c, in)
+	in.Description = newDescription
+	e.update(c, id, in)
+	f := e.signed(id)
+	e.revisions(f, id)
+	e.revisions(c, id)
+	if rows := e.accessRows(id); len(rows) != 1 || rows[0].AccountID != f.AccountID || rows[0].Action != "view_details" {
+		t.Fatalf("access log = %+v, want one view_details by the signer", rows)
+	}
+	g := e.signed(id)
+	e.failAccessLogFor(g.AccountID)
+	if rs, err := e.jobs.Revisions(context.Background(), &g, id); err == nil || rs != nil {
+		t.Fatalf("Revisions = %+v, %v; want the log error and no data", rs, err)
+	}
+}
+
+// Keeping a proposal is a new commitment to the job, so on an nda job it needs the current NDA, like Submit
+// (ADR-014 C3): without it the freelancer cannot even read what changed.
+func TestReconfirm_NDAJob_NeedsTheCurrentNDA(t *testing.T) {
+	e, p := newProposalEnv(t)
+	ctx, c := context.Background(), clientViewer()
+	in := templateInput("general-v2")
+	id := e.open(c, in)
+	f := e.signed(id)
+	prop, err := p.Submit(ctx, f, id, goodProposal())
+	if err != nil {
+		t.Fatal(err)
+	}
+	in.Description = newDescription
+	e.update(c, id, in)
+	e.newVersion(c, id, edited("A")) // f signed version 1 only
+	if _, err := p.Reconfirm(ctx, f, prop.ID, 1, prop.PriceVND, prop.Days); !errors.Is(err, ErrNDARequired) {
+		t.Fatalf("Reconfirm before signing v2 = %v, want ErrNDARequired", err)
+	}
+	if _, err := e.jobs.AcceptNDA(ctx, f, id, e.ndaHashOf(id), "ua"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Reconfirm(ctx, f, prop.ID, 1, prop.PriceVND, prop.Days); err != nil {
+		t.Fatalf("Reconfirm after signing v2 = %v", err)
+	}
+}
