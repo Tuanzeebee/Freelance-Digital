@@ -1,4 +1,81 @@
 # notification-service
 
-Consumes events from RabbitMQ and delivers them via email (SMTP) and real-time
-WebSocket channels.
+Stores in-app notifications built from job and asset events, serves them over REST, and pushes
+new ones to the recipient's open sockets. Design: `docs/superpowers/specs/2026-10-19-dot0-thong-bao-design.md`.
+
+Every route except `/health` requires the gateway's HMAC-signed `X-User-*` headers
+(`goauth.InternalAuth`). Browsers never call this service directly; they go through the api-gateway.
+
+## REST
+
+Responses use the standard envelope `{success, data, error, meta{timestamp, request_id}}`. The
+gateway forwards `/api/v1/...` unchanged.
+
+| Route | Returns |
+|---|---|
+| `GET /api/v1/me/notifications?limit=20&cursor=…` | `{items:[{id,kind,data,created_at,read_at}], next_cursor, unread_count}`, newest first. `limit` 1–50 (default 20), otherwise 400 `VALIDATION_ERROR`. `cursor` is the `next_cursor` of the previous page; any other value is 400. |
+| `POST /api/v1/me/notifications/read-all` | `{updated: n}` |
+| `POST /api/v1/me/notifications/:id/read` | the notification. A second call keeps the first `read_at`. Someone else's or unknown id: 404 `NOT_FOUND`; malformed id: 400. |
+| `GET /ws` | websocket (below) |
+| `GET /health` | `{status, service}`, no auth |
+
+Notifications carry `kind` + `data` only; the web renders the text in the user's language.
+
+## Events
+
+Consumed by the durable queue `notification-service.events` (manual ack; a transient failure is
+requeued once, then parked in `notification-service.dlq`; a malformed event is acked and logged):
+
+| Exchange | Routing key | Recipients | `kind` |
+|---|---|---|---|
+| `fdasmart.events` | `job.proposal_submitted` | `client_id` | `job.proposal_submitted` |
+| `fdasmart.events` | `job.proposal_withdrawn` | `client_id` | `job.proposal_withdrawn` |
+| `fdasmart.events` | `job.closed` | every `applicant_ids`, plus `client_id` when `closed_by=moderation` | `job.closed` / `job.removed_by_moderation` |
+| `asset.events` | `detection.completed` | `owner_id` | `asset.detection_completed` |
+| `asset.events` | `registry.confirmed` | `owner_id` | `asset.registry_confirmed` |
+
+A redelivered event inserts nothing (`UNIQUE (source_event_id, recipient_id)`, where
+`source_event_id` is the AMQP `MessageId`).
+
+**Fan-out across pods.** Each newly stored notification is published as `notification.created` on
+`fdasmart.events`, body `{"recipient_id":"…","notification":{…}}`. Every pod consumes it from its
+own server-named, exclusive, auto-delete queue and pushes it to the sockets it holds. This publish
+has no confirms: if it is lost, only the live push is lost; the row is stored and the web shows it
+on its next fetch.
+
+## WebSocket
+
+- The browser opens `wss://<host>/api/v1/ws` with subprotocols `["prova.v1", "bearer.<access token>"]`.
+  The gateway checks the token, then dials `ws://notification-service:8085/ws` with only the signed
+  `X-User-*` headers; the token never reaches this service.
+- `/ws` runs `InternalAuth` before the upgrade: no or a bad signature is 401 and no socket opens.
+  `/ws/<anything>` is 404 (the old `/ws/:user_id` route is gone).
+- Server message: `{"type":"notification","notification":{"id":"…","kind":"…","data":{},"created_at":"…","read_at":null}}`.
+  Clients send nothing.
+- At most 10 sockets per account; the 11th is closed with code `4008`. The gateway closes with
+  `4001` when the access token expires; `1000` is a normal close.
+
+## Environment
+
+| Variable | Default | Notes |
+|---|---|---|
+| `PORT` | `8085` | |
+| `DATABASE_URL` | `postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable` | schema `notification`, migration `migrations/0001` |
+| `RABBITMQ_URL` | `amqp://guest:guest@rabbitmq:5672/` | the guest login is refused when `APP_ENV=production` |
+| `INTERNAL_HMAC_SECRET` | `dev-internal-secret` | must equal the gateway's; required when `APP_ENV=production` |
+| `APP_ENV` | `development` | |
+
+The service starts without a broker and reconnects every 3 seconds.
+
+## Ingress (production)
+
+The ingress must route `/api/v1/ws` to the api-gateway and pass the `Upgrade` and `Connection`
+headers through (websocket upgrade). Without them the browser never gets a socket and the bell only
+updates when the page refetches. Next 14 `rewrites` may not proxy websockets either; in dev set
+`NEXT_PUBLIC_WS_URL=ws://localhost:8080/api/v1/ws`.
+
+## Tests
+
+Go runs in docker (see `services/job-service/HANDOVER.md` §5). Integration tests read
+`TEST_DATABASE_URL` (a disposable Postgres with the migration applied) and `TEST_RABBITMQ_URL` (a
+disposable broker; the consumer test deletes and recreates its queues) and skip without them.

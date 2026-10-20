@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	neturl "net/url"
 	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
@@ -19,6 +20,7 @@ const (
 	queueName       = "notification-service.events"
 	deadLetterQueue = "notification-service.dlq"
 	reconnectDelay  = 3 * time.Second
+	dialTimeout     = 5 * time.Second
 )
 
 // Ingest handles one delivery. usecase.NotificationUsecase.Ingest is the implementation.
@@ -61,26 +63,46 @@ func Decide(err error, redelivered bool) Disposition {
 // Run consumes until ctx is cancelled and returns nil then. It keeps going across broker restarts
 // (and starts without a broker): after any failure it waits three seconds and connects again.
 func Run(ctx context.Context, url string, ingest Ingest) error {
+	reconnect(ctx, "notification consumer", func() error { return consume(ctx, url, ingest) })
+	return nil
+}
+
+// reconnect runs session until ctx is cancelled, starting it again three seconds after it fails.
+func reconnect(ctx context.Context, name string, session func() error) {
 	for {
-		err := consume(ctx, url, ingest)
+		err := session()
 		if ctx.Err() != nil {
-			return nil
+			return
 		}
-		log.Printf("notification consumer stopped, reconnecting: %v", err)
+		log.Printf("%s stopped, reconnecting: %v", name, err)
 		select {
 		case <-ctx.Done():
-			return nil
+			return
 		case <-time.After(reconnectDelay):
 		}
 	}
 }
 
+// dial connects to the broker. Its error never quotes the URL, which holds the broker password
+// (a *url.Error from parsing a malformed one would).
+func dial(url string) (*amqp.Connection, error) {
+	conn, err := amqp.DialConfig(url, amqp.Config{Dial: amqp.DefaultDial(dialTimeout)})
+	if err != nil {
+		var bad *neturl.Error
+		if errors.As(err, &bad) {
+			err = bad.Err
+		}
+		return nil, fmt.Errorf("dial: %w", err)
+	}
+	return conn, nil
+}
+
 // consume runs one broker session: connect, declare, bind, then dispatch deliveries until ctx is
 // cancelled (nil) or the channel closes (error).
 func consume(ctx context.Context, url string, ingest Ingest) error {
-	conn, err := amqp.Dial(url)
+	conn, err := dial(url)
 	if err != nil {
-		return fmt.Errorf("consumer.consume: dial: %w", err)
+		return fmt.Errorf("consumer.consume: %w", err)
 	}
 	defer conn.Close()
 	ch, err := conn.Channel()

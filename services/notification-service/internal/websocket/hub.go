@@ -2,6 +2,7 @@
 package websocket
 
 import (
+	"errors"
 	"log"
 	"sync"
 )
@@ -15,25 +16,38 @@ type Conn interface {
 // TextMessage mirrors the websocket text opcode without importing the lib here.
 const TextMessage = 1
 
-// Hub tracks live connections per user id and broadcasts payloads to them.
+// MaxConnsPerUser caps the live sockets of one account (spec D11); the handler closes the next
+// one with code 4008.
+const MaxConnsPerUser = 10
+
+// ErrTooManyConnections is Register's answer once an account has MaxConnsPerUser sockets.
+var ErrTooManyConnections = errors.New("websocket: too many connections for this account")
+
+// Hub tracks live connections per user id and broadcasts payloads to them. Each connection has
+// its own write lock: a websocket allows one writer at a time, and Broadcasts may run in parallel.
 type Hub struct {
 	mu    sync.RWMutex
-	conns map[string]map[Conn]struct{}
+	conns map[string]map[Conn]*sync.Mutex
 }
 
 // NewHub returns an empty Hub.
 func NewHub() *Hub {
-	return &Hub{conns: make(map[string]map[Conn]struct{})}
+	return &Hub{conns: make(map[string]map[Conn]*sync.Mutex)}
 }
 
-// Register adds a connection for the user.
-func (h *Hub) Register(userID string, c Conn) {
+// Register adds a connection for the user, or returns ErrTooManyConnections when the user already
+// has MaxConnsPerUser.
+func (h *Hub) Register(userID string, c Conn) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.conns[userID] == nil {
-		h.conns[userID] = make(map[Conn]struct{})
+	if len(h.conns[userID]) >= MaxConnsPerUser {
+		return ErrTooManyConnections
 	}
-	h.conns[userID][c] = struct{}{}
+	if h.conns[userID] == nil {
+		h.conns[userID] = make(map[Conn]*sync.Mutex)
+	}
+	h.conns[userID][c] = &sync.Mutex{}
+	return nil
 }
 
 // Unregister removes a connection; empty user buckets are dropped.
@@ -49,17 +63,24 @@ func (h *Hub) Unregister(userID string, c Conn) {
 // Broadcast sends payload to every live connection of the user. Write errors
 // evict the connection (client gone; its read loop cleans up too).
 func (h *Hub) Broadcast(userID string, payload []byte) {
+	type target struct {
+		c  Conn
+		mu *sync.Mutex
+	}
 	h.mu.RLock()
-	targets := make([]Conn, 0, len(h.conns[userID]))
-	for c := range h.conns[userID] {
-		targets = append(targets, c)
+	targets := make([]target, 0, len(h.conns[userID]))
+	for c, mu := range h.conns[userID] {
+		targets = append(targets, target{c, mu})
 	}
 	h.mu.RUnlock()
 
-	for _, c := range targets {
-		if err := c.WriteMessage(TextMessage, payload); err != nil {
+	for _, t := range targets {
+		t.mu.Lock()
+		err := t.c.WriteMessage(TextMessage, payload)
+		t.mu.Unlock()
+		if err != nil {
 			log.Printf("ws write to %s failed, evicting: %v", userID, err)
-			h.Unregister(userID, c)
+			h.Unregister(userID, t.c)
 		}
 	}
 }
