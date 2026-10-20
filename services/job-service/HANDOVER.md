@@ -2,10 +2,12 @@
 
 > **Trạng thái:** XONG phần code và kiểm chứng (Task 0–19, ngày 15/10/2026): go-filescan + vá ClamAV/RTLO, job-service (job, file đính kèm, kiểm duyệt, proposal tối thiểu D13), AI Matching (match card -> ai-service -> `POST /matching/match`), nối UI (wizard, quản lý job, bảng job freelancer, gợi ý/matching). Đợt sửa sau review cuối (C1, I1–I5, M1–M10, ruling 38–42) xong cùng ngày, xem mục 5b. Chờ **CHECKPOINT CUỐI** của người dùng: dòng "Module đã hoàn tất" trong `CLAUDE.md` CHƯA thêm (cần người dùng duyệt), chưa merge. Sửa dòng này mỗi khi xong một phần.
 > **Luồng A P0 (job bảo mật, [ADR-012](../../docs/decisions/012-job-confidentiality.md), 18/10/2026):** code và kiểm chứng XONG trên nhánh `feature/luong-a-p0` (Task 1–10, số liệu mục 5a). Chờ **CHECKPOINT P0** của owner: chạy tay UAT U1–U15 (mục 9, chưa ai chạy) và duyệt ADR-012 (đang Proposed). `nda-v1` là bản demo, chưa qua luật sư. Chưa merge; P1 chưa có plan. Review cuối nhánh tìm 4 lỗi Important (I1–I4) và 6 Minor (M1–M6), đã sửa hết trong một đợt ngày 18/10/2026 (nguyên tắc 16–18, 20–21; số liệu đo lại ở mục 5a).
+> **Đợt 0 thông báo ([ADR-015](../../docs/decisions/015-notifications-outbox-websocket-auth.md), 20/10/2026):** code và kiểm chứng XONG trên nhánh `feature/notifications` (outbox `job.outbox`, relay, ba sự kiện `job.*`; nguyên tắc 29–30; e2e_job 74/74). Chờ owner duyệt ADR-015 (đang Proposed) và chạy tay UAT U23–U27 (mục 9). Chưa push, chưa merge.
 > **Đọc file này trước** khi sửa bất cứ gì liên quan tới job, file đính kèm của job, link Figma/link bị gắn cờ, khoá đăng job (`POSTING_BLOCKED`) hay hàng chờ kiểm duyệt job, mức hiển thị job (`visibility`), NDA hay log truy cập, dù người sửa là người hay AI.
 > Tài liệu liên quan:
 > - Quyết định: [ADR-008](../../docs/decisions/008-job-posting.md). Phần nào xung đột thì ADR thắng.
 > - Job bảo mật (Luồng A P0): [ADR-012](../../docs/decisions/012-job-confidentiality.md), [spec](../../docs/superpowers/specs/2026-10-15-job-contract-escrow-rights-design.md) §4, [plan](../../docs/superpowers/plans/2026-10-18-luong-a-p0-confidential-jobs.md) (Phụ lục A là kịch bản UAT).
+> - Thông báo (Đợt 0): [ADR-015](../../docs/decisions/015-notifications-outbox-websocket-auth.md), [spec](../../docs/superpowers/specs/2026-10-19-dot0-thong-bao-design.md), [README notification-service](../notification-service/README.md).
 > - Phân tích gốc: [Phan_tich_Plan_Dang_Job.md](../../docs/research/Phan_tich_Plan_Dang_Job.md) (§9 an toàn file và link).
 > - Kế hoạch: [2026-10-13-job-posting.md](../../docs/superpowers/plans/2026-10-13-job-posting.md).
 > - Package quét file dùng chung: [`packages/go-filescan`](../../packages/go-filescan).
@@ -44,6 +46,8 @@
 26. **Quyền đọc so với phiên bản hiện hành, trong SQL (C3).** `HasCurrentNDAAcceptance` so `a.nda_hash = j.nda_hash` ngay lúc câu SQL chạy. `readAccess` và `Submit` (trong khoá hàng) đều dùng hàm này. Không thay bằng cách so với một hash đã đọc ở bước trước.
 27. **File NDA (`purpose = 'nda'`) chỉ đi qua `NDAFile` (D6, C4).** `Content` trả 404 cho file NDA. Danh sách đính kèm và `CountAttachments` bỏ qua file NDA. `NDAFile` cho mọi người đọc được job, kể cả người chưa ký, và ghi `download_nda` **mỗi lần** cho người không phải chủ job (không dedupe, fail-closed). Đọc NDA không mở thêm quyền nào khác: brief vẫn 403.
 28. **0005 down từ chối khi đã có dữ liệu ADR-014** (phiên bản > 1, xác nhận khác `backfill_p0`, `nda_mode`, file NDA hoặc log `download_nda`). Không chạy image job-service trước 0005 trên DB đã migrate 0005: code cũ không biết phiên bản và FK.
+29. **Mọi thay đổi trạng thái mà người khác cần biết phải đi qua `Tx.Enqueue` trong cùng transaction với thay đổi đó** (ADR-015, `usecase/events.go` `enqueueJobEvent`). Rollback thì không có sự kiện; commit thì chắc chắn có dòng trong `job.outbox`, dù RabbitMQ đang chết. Hiện có bốn chỗ gọi: `ProposalUsecase.Submit`/`Withdraw` và `JobUsecase.Close`/`Delete`. **Payload chỉ chứa khoá có trong danh sách cho phép** (`jobEvent`): `event_id`, `schema_version`, `job_id`, `job_title`, `client_id`, `proposal_id`, `freelancer_id`, `closed_by`, `reason`, `applicant_ids`, `occurred_at`. Không mô tả, bàn giao, thư ứng tuyển, giá hay số ngày, vì chi tiết job `nda` không được rời job-service qua tin nhắn. Thêm khoá mới vào payload phải đi kèm đổi `schema_version`, cập nhật `usecase/build.go` bên notification-service và test `data` chỉ chứa khoá cho phép (E2E 18g). Dòng outbox có `seq` để giữ thứ tự và `FOR UPDATE SKIP LOCKED` để nhiều pod chạy relay cùng lúc.
+30. **Không bao giờ publish thẳng RabbitMQ từ usecase** (ADR-015). Chỉ relay (`queue.RunOutboxRelay`) được publish, và nó chỉ đánh dấu `published_at` sau khi broker ack (publisher confirms, `mandatory=true`, chờ tối đa 10 giây). Hệ quả cần nhớ: routing key `job.*` mà không có queue nào gắn thì dòng ở lại `pending` và **chặn các dòng sau** (head-of-line), không mất sự kiện. notification-service bind cả ba key lúc khởi động; thêm routing key `job.*` mới thì phải thêm binding ở đó cùng lúc.
 
 ## 2. Việc từng phần
 
@@ -75,6 +79,9 @@
 | Luồng A P0, Task 11 | HANDOVER, ADR-012, bảng UAT (mục 9) | mục 5a |
 | Luồng A P0, Task 11 fix 1 | R8: `ListFlagged` ghi `view_details` cho moderator, fail-closed | `TestJob_ListFlagged_NDAJob_LoggedForModerator`, `TestJob_ListFlagged_NDALogFails_ErrorAndNoPage`; `097f3a7` |
 | Luồng A P0, sửa sau review cuối | I1 `Close` của moderator ghi log trong transaction (`Tx.LogAccess`); I3 golden `nda-v1` + `NDA()` từ chối khi lệch hash; I4 guard ở `0003.down`; M4 `0004` chặn TRUNCATE; M3 + M6 cấm ký tự Cf, `InsertNDAAcceptance` một câu lệnh; M5 sửa comment; web: I2 xoá cache khi đổi tài khoản, M1 gợi ý ô phạm vi bổ sung, M2 dòng "Đang hiện 50 lượt mới nhất.", M3 mirror ký tự Cf | bảng rủi ro 8–13; `0a92a41`, `66c45dc`, `997f694`, `937028a`, `919271b`, `258f234` |
+| Đợt 0 thông báo, T1–T2 | Migration `0006_outbox`, `Tx.Enqueue`, relay RabbitMQ (publisher confirms, `mandatory`), ba sự kiện `job.proposal_submitted`/`job.proposal_withdrawn`/`job.closed` (xoá job `open` còn đề xuất cũng phát `job.closed`) | `outbox_integration_test.go`, `events_integration_test.go`, `rabbitmq_test.go`, `relay_test.go`; `cd4e9bd`, `73b7fdc`, `1ea5b49` |
+| Đợt 0 thông báo, T3–T7 | notification-service lưu thông báo, REST + WS, fan-out nhiều pod; gateway proxy WS có xác thực; chuông thật ở web; E2E 18a–18k | `e2e_job.py` 74/74; `98ee7ef`, `659d7fd`, `6280386`, `dc13126`, `cefde13`, `74ff587`, `f7c4515`, `7542432` |
+| Đợt 0 thông báo, T8 | ADR-015, nguyên tắc 29–30, UAT U23–U27, README notification-service | owner duyệt |
 
 ### Spec tests / Review Focus đã có test chặn
 
@@ -142,7 +149,7 @@
 | Lọc `skills` không phân biệt hoa thường (`lower(s) = ANY(...)`) | `internal/repository/store.go` `OpenJobs` |
 | Match card (phát từ profile, card không hoạt động chỉ có định danh) | `services/user-service/internal/usecase/match_card.go`, `scripts/backfill_match_cards.sql` |
 | Consumer match card, upsert/remove BM25, `POST /match`, đường truy hồi `bm25` / `bm25_translated` / `sbert_fallback` | `services/ai-service/app/matching/{consumer,router}.py`, `services/bm25_index.py` |
-| Route `POST /matching/match` và `POST /pricing/job-budget`, mỗi route 30/phút/account (`aiLimit`) | `services/api-gateway/internal/proxy/proxy.go` |
+| Route `POST /matching/match` và `POST /pricing/job-budget`, mỗi route 30/phút/account (`perAccountLimit`) | `services/api-gateway/internal/proxy/proxy.go` |
 | Ngân sách gợi ý (ADR-013, thay ADR-009): đơn giá ngày công × ngày công, build, endpoint | `services/ai-service/app/pricing/{job_budget.py,vn_day_rates.json,job_estimate_tables.json,src/job_budget/build.py,router.py}` |
 | Giới hạn request matching (`MatchRequest`), lọc freelancer không chung từ (`shares_a_term`) | `services/ai-service/app/matching/{schemas,router}.py`, `services/bm25_index.py` |
 | Web: kiểu + hook + validate + `demoPriceTiers` / `aiPriceTiers` / `useJobBudgetSuggestion` | `apps/web/lib/jobs.ts`, `apps/web/lib/api.ts` |
@@ -176,6 +183,15 @@
 | ADR-014: web, trang A4, pdf.js, sửa điều, hộp thoại phiên bản | `apps/web/app/components/nda/{NdaDocument,PdfViewer,NdaArticleEditor,NdaVersionDialog,NdaTermsView}.tsx` |
 | ADR-014: web, bước 1 wizard (chế độ, mẫu, PDF), publish qua xác nhận, ký lại ở `NdaGate`, nút phiên bản mới | `apps/web/app/components/client/{ClientPostJobView,NdaPreviewDialog,ClientManageJobs}.tsx`, `apps/web/app/components/freelancer/NdaGate.tsx` |
 | ADR-014: worker pdf.js (copy lúc `predev`/`prebuild`, nằm trong gitignore và eslint ignore) | `apps/web/package.json`, `apps/web/public/pdf.worker.min.mjs` |
+| ADR-015: payload và routing key các sự kiện job (`jobEvent`, `proposalEvent`, `closedEvent`, `enqueueJobEvent`, `TopicProposalSubmitted`/`TopicProposalWithdrawn`/`TopicJobClosed`) | `internal/usecase/events.go` |
+| ADR-015: chỗ phát sự kiện (cùng transaction) | `internal/usecase/proposal_usecase.go` (`Submit`, `Withdraw`), `internal/usecase/job_usecase.go` (`Close`, `Delete`), `SubmittedFreelancerIDs` ở `internal/repository/proposals.go` |
+| ADR-015: `Tx.Enqueue`, `Store.PublishPending` (`FOR UPDATE SKIP LOCKED`, tăng `attempts` khi lỗi) | `internal/repository/outbox.go` |
+| ADR-015: relay (`RunOutboxRelay`: vòng 1 giây, lô 100, lỗi thì chờ 5 giây) và publisher (`RabbitPublisher`: confirm, `mandatory`, `MessageId` = id dòng outbox) | `internal/queue/{relay,rabbitmq}.go`; wiring ở `main.go`, `RABBITMQ_URL` ở `internal/config/config.go` |
+| ADR-015: schema outbox | `migrations/0006_outbox.{up,down}.sql` (down từ chối khi còn dòng chưa publish) |
+| ADR-015: nghe sự kiện, lưu thông báo, REST, WS, hub, fan-out, DLQ | `services/notification-service` (xem README của service) |
+| ADR-015: route `GET /api/v1/ws` (token trong subprotocol), `perAccountLimit`, route REST thông báo | `services/api-gateway/internal/proxy/{proxy,ws}.go` |
+| ADR-015: web, chuông thật, socket theo phiên, dịch câu chữ theo `kind` | `apps/web/lib/notifications.ts`, `apps/web/app/components/notifications/NotificationBell.tsx`, `apps/web/app/components/workspace/DashboardHeader.tsx` |
+| ADR-015: E2E thông báo (18a–18k, qua gateway, gồm cả dừng/bật RabbitMQ) | `services/asset-service/test/e2e/e2e_job.py` |
 
 ## 4. API & cấu hình
 
@@ -204,9 +220,17 @@
 - **ADR-014, thay đổi:** `POST /jobs/:id/publish {nda_confirmed_hash}` bắt buộc khi job là NDA (thiếu thì 400 `fields.nda_confirmed_hash`; hash cũ thì 409 `NDA_CHANGED`). `POST/PUT /jobs` nhận thêm `nda_mode` (`template|file`), `nda_template`, `nda_articles`, `nda_file_id`. Body upload nhận thêm `purpose` (`brief|nda`; nếu là `nda` thì file phải là `.pdf`). Kết quả `AcceptNDA` có thêm `version`.
 - **Mã lỗi ADR-014:** `NDA_FILE_SCANNING` 409; `NDA_FILE_REJECTED` 422 (`details.reject_reason`); `NDA_UNCHANGED` 409; `NDA_VERSION_EXISTS` 409 (`details.version`).
 
-**Event:** job-service **chưa phát và chưa nhận event nào** (không có RabbitMQ, không có outbox). `job.*` hoãn tới khi có consumer đầu tiên (ADR-008 "Hoãn").
+**Event (ADR-015):** job-service phát ba sự kiện lên exchange `fdasmart.events`, `schema_version` 1, qua outbox (nguyên tắc 29–30); nó **không nhận** sự kiện nào. Người nhận duy nhất là notification-service.
 
-**Env** (mặc định là giá trị `[GIẢ ĐỊNH]` của ADR-008): `PORT` 8088, `DATABASE_URL`, `REDIS_URL` (db 4), `APP_ENV`, `INTERNAL_HMAC_SECRET` (phải trùng gateway; production từ chối giá trị dev), `MINIO_ENDPOINT`, `MINIO_PUBLIC_ENDPOINT` (host mà **trình duyệt** với tới; chữ ký presign gắn với host này), `MINIO_ACCESS_KEY`/`MINIO_SECRET_KEY`, `JOB_STAGING_BUCKET` ≠ `JOB_ATTACH_BUCKET`, `CLAMD_ADDR`, `ATTACH_MAX_BYTES` 52428800, `ATTACH_MAX_FILES` 10, `ATTACH_UPLOAD_TTL` 15m, `RESCAN_AFTER` 168h, `STRIKE_LIMIT` 2, `STRIKE_WINDOW` 720h, `JOBS_PER_DAY` 10, `JOB_DATA_KEY` (bắt buộc ở production).
+| Routing key | Phát khi | Chỗ gọi |
+|---|---|---|
+| `job.proposal_submitted` | freelancer nộp đề xuất | `ProposalUsecase.Submit` |
+| `job.proposal_withdrawn` | freelancer rút đề xuất | `ProposalUsecase.Withdraw` |
+| `job.closed` | chủ job hoặc moderator đóng job (`closed_by` = `owner`/`moderation`, `reason` đã bỏ tiền tố `moderation: `); chủ job xoá job `open` còn đề xuất (`closed_by=owner`) | `JobUsecase.Close`, `JobUsecase.Delete` |
+
+Payload: `event_id`, `schema_version`, `job_id`, `job_title`, `client_id`; hai sự kiện đề xuất thêm `proposal_id` và `freelancer_id`; `job.closed` thêm `closed_by`, `applicant_ids` (freelancer có đề xuất `submitted` lúc đóng, có thể rỗng) và `reason` khi do moderator. `MessageId` của AMQP là id dòng outbox. Tin nhắn không tới được broker thì nằm trong `job.outbox`, relay thử lại; API vẫn chạy bình thường. Đóng lại một job đã đóng không phát thêm sự kiện.
+
+**Env** (mặc định là giá trị `[GIẢ ĐỊNH]` của ADR-008): `PORT` 8088, `DATABASE_URL`, `REDIS_URL` (db 4), `APP_ENV`, `INTERNAL_HMAC_SECRET` (phải trùng gateway; production từ chối giá trị dev), `MINIO_ENDPOINT`, `MINIO_PUBLIC_ENDPOINT` (host mà **trình duyệt** với tới; chữ ký presign gắn với host này), `MINIO_ACCESS_KEY`/`MINIO_SECRET_KEY`, `JOB_STAGING_BUCKET` ≠ `JOB_ATTACH_BUCKET`, `CLAMD_ADDR`, `ATTACH_MAX_BYTES` 52428800, `ATTACH_MAX_FILES` 10, `ATTACH_UPLOAD_TTL` 15m, `RESCAN_AFTER` 168h, `STRIKE_LIMIT` 2, `STRIKE_WINDOW` 720h, `JOBS_PER_DAY` 10, `JOB_DATA_KEY` (bắt buộc ở production), `RABBITMQ_URL` (mặc định `amqp://guest:guest@rabbitmq:5672/`; production từ chối login guest; job-service vẫn khởi động khi broker chết).
 
 ## 4a. Proposal (D13), AI Matching, bộ lọc skills, web
 
@@ -358,9 +382,17 @@ Ngoài `ponytail:` còn các trần sau (không có comment):
 - **`/metrics` chỉ là stub** (`job_service_up`). Cần counter cho upload theo verdict, strike, 503 từ scanner, slot tải đầy, rate limit; rồi dashboard Grafana và alert (gợi ý: `SECURITY:` trong log, tỉ lệ `SCAN_UNAVAILABLE`).
 - **Không có UI kiểm duyệt** (chỉ API `GET /moderation/jobs`, `POST /moderation/jobs/:id/close`). Hậu kiểm (D12) chuyển sang tiền kiểm (`pending_review`) khi số cờ/ngày vượt khả năng xử lý.
 - **Proposal chỉ tối thiểu:** chưa có chấp nhận/từ chối/thuê (ADR-008 D13) nên tab *Đang làm / Hoàn thành* ở quản lý job luôn trống, danh sách proposal chưa phân trang (trần 200), moderator chưa xem được proposal của job người khác, cover letter chưa quét lại như file, chưa có nút "mời" từ trang matching.
-- **Event `job.*`** (`job.published`, `job.closed`) và thông báo cho client khi có proposal: cần outbox + RabbitMQ, làm khi có consumer đầu tiên.
+- ~~**Event `job.*`** và thông báo cho client khi có proposal.~~ Đã làm ở Đợt 0 (ADR-015): `job.proposal_submitted`, `job.proposal_withdrawn`, `job.closed`. Chưa có `job.published` hay sự kiện nào khác; thêm khi có consumer cần.
 - **Giám sát ClamAV:** nếu freshclam hỏng, clamd vẫn chạy với chữ ký cũ và mọi file vẫn ra "sạch". Cần alert tuổi chữ ký.
 - **Hoãn theo ADR-008:** thuê/escrow theo job, milestone, AI giá thật, đính kèm trong proposal, các loại asset khác, kiểm trùng/đạo nhái, Google Safe Browsing / hash VirusTotal, xác minh quyền xem Figma qua API.
+
+**Đợt 0 thông báo (ADR-015, nhánh `feature/notifications`), việc còn mở:**
+- **Chờ owner:** chạy UAT U23–U27 ở mục 9, duyệt ADR-015 (Proposed -> Accepted), chọn merge hoặc PR (nhánh rẽ từ `integration/stack-check`).
+- **Outbox:** chưa xử lý dòng "độc" (publish hỏng mãi) và chưa có trần hay cảnh báo cho `attempts`; một dòng như vậy chặn các dòng sau (nguyên tắc 30). Nên thêm alert trên số dòng `published_at IS NULL` và tuổi dòng cũ nhất.
+- **Retention:** `job.outbox` chỉ lớn dần, chưa có dọn dòng đã publish hay partition theo tháng. Cũng áp dụng cho `notification.notifications`.
+- **notification-service:** chưa có công cụ replay `notification-service.dlq` (replay thủ công bằng shovel hoặc publish lại từ giao diện RabbitMQ) và chưa có timeout cho từng message khi ingest. Một goroutine fan-out ghi tuần tự, nên một socket nghẽn làm chậm lượt đẩy của pod đó tới 10 giây.
+- **Phạm vi chưa làm:** app mobile, email, sự kiện dispute/violation (ADR-006), chuông chỉ hiện 20 thông báo mới nhất (chưa phân trang).
+- **Production:** đường WebSocket qua `next start` và ingress thật chưa kiểm; ingress phải chuyển `/api/v1/ws` tới gateway kèm header Upgrade.
 
 **Luồng A P0 (ADR-012), việc còn mở:**
 
@@ -418,3 +450,13 @@ Kịch bản này là Phụ lục A của [plan P0](../../docs/superpowers/plans
 | U20 | A | Đăng job NDA ở chế độ "Tải lên PDF", chọn một file PDF thật | Chip "Đang quét an toàn..." rồi "Đã quét: an toàn". Ô mức phạt bị ẩn. Xem trước NDA vẽ được từng trang PDF. Bấm "Chọn file khác" thì file mới thay file cũ; bấm "Xoá file" thì quay về "Chọn file PDF", và khi đó không đăng được vì chưa có file | |
 | U21 | F2 | Mở job U20 khi chưa ký, đọc NDA rồi tải PDF | Đọc được NDA, nhưng mô tả và tệp brief vẫn khoá. A mở "Ai đã xem / tải" thì thấy dòng "Tải file NDA" của F2 | |
 | U22 | A | Tạo PDF có JavaScript (ví dụ một file mẫu `/JavaScript`), chọn làm NDA rồi Đăng | Chip báo "Bị từ chối (…)", đăng bị chặn với thông báo file NDA bị từ chối | |
+
+**ADR-015 (U23–U27), chạy sau `make up` (job-service đã migrate 0006, notification-service đã migrate 0001) và `npm run dev`.** Dùng hai trình duyệt: client A và freelancer F1 (moderator M ở bước U26: thêm role theo [docs/rbac.md](../../docs/rbac.md) rồi đăng nhập lại). Mỗi bước kiểm chuông trên header **mà không tải lại trang**, trừ U27.
+
+| # | Ai | Thao tác | Kết quả mong đợi | Đạt/Không đạt |
+|---|---|---|---|---|
+| U23 | A, F1 | A đang mở trang bất kỳ và để yên. F1 nộp đề xuất vào một job `open` của A | Chuông của A tự đổi số (badge tăng) mà không cần tải lại trang. Mở chuông thấy "Có đề xuất mới cho job “…”" với tiêu đề đúng của job, in đậm vì chưa đọc | |
+| U24 | A, F1 | F1 rút đề xuất vừa nộp | Chuông của A tự nhận thêm "Một freelancer đã rút đề xuất khỏi job “…”" | |
+| U25 | A, F1 | F1 nộp lại đề xuất, rồi A đóng job (Quản lý job, Đóng) | Chuông của F1 báo "Job “…” đã đóng, đề xuất của bạn không còn được xét". A không nhận thông báo nào về chính hành động đóng của mình | |
+| U26 | A, F1, M | F1 ứng tuyển một job của A, rồi M gỡ job đó qua `POST /api/v1/moderation/jobs/:id/close` với lý do rõ ràng | Chuông của A thấy "Job “…” đã bị kiểm duyệt gỡ: <lý do>" (lý do không có tiền tố `moderation:`). Chuông của F1 báo job đã đóng | |
+| U27 | A hoặc F1 | Bấm một thông báo chưa đọc. Quay lại, bấm "Đã đọc tất cả". Tải lại trang (F5) | Bấm thông báo thì về đúng tab (client: Quản lý job; freelancer: Danh sách job) và mục đó hết đậm, số badge giảm 1. "Đã đọc tất cả" thì badge mất. Sau F5 trạng thái đã đọc giữ nguyên và chuông vẫn nhận thông báo mới (socket nối lại sau khi phiên khôi phục) | |

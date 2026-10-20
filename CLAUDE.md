@@ -30,7 +30,7 @@ services/blockchain-service/    Go + Fiber
 services/escrow-service/        Go + Fiber — Module 05 (xem HANDOVER)
 services/dispute-service/       Go + Fiber — Module 06 (xem HANDOVER)
 services/job-service/           Go + Fiber — đăng job (ADR-008)
-services/notification-service/  Go + Fiber — WebSocket real-time
+services/notification-service/  Go + Fiber — WebSocket real-time, thông báo lưu Postgres + WS qua gateway (ADR-015)
 services/ai-service/            Python + FastAPI
 contracts/                      Solidity
 infrastructure/{k8s,helm,docker,terraform}/

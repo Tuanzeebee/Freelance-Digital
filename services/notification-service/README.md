@@ -34,6 +34,10 @@ requeued once, then parked in `notification-service.dlq`; a malformed event is a
 | `asset.events` | `detection.completed` | `owner_id` | `asset.detection_completed` |
 | `asset.events` | `registry.confirmed` | `owner_id` | `asset.registry_confirmed` |
 
+A transient failure that is requeued and fails again lands in `notification-service.dlq`; there is
+no replay tool and no per-message ingest timeout yet. To replay by hand, move the messages back to
+`notification-service.events` with a RabbitMQ shovel, or re-publish them from the RabbitMQ UI.
+
 A redelivered event inserts nothing (`UNIQUE (source_event_id, recipient_id)`, where
 `source_event_id` is the AMQP `MessageId`).
 
@@ -52,6 +56,11 @@ on its next fetch.
   `/ws/<anything>` is 404 (the old `/ws/:user_id` route is gone).
 - Server message: `{"type":"notification","notification":{"id":"…","kind":"…","data":{},"created_at":"…","read_at":null}}`.
   Clients send nothing.
+- Never write to a socket outside the hub. gofiber/websocket pools its `*Conn` wrappers, so a write
+  that races an unregister can reach another account's socket. Each hub entry is `{mu, gone}`:
+  `Unregister` waits for an in-flight write (10 s deadline) and `Broadcast` skips entries marked
+  gone. One fan-out goroutine writes serially, so a stalled socket delays pushes on its pod by up to
+  10 s.
 - At most 10 sockets per account; the 11th is closed with code `4008`. The gateway closes with
   `4001` when the access token expires; `1000` is a normal close.
 
@@ -71,8 +80,15 @@ The service starts without a broker and reconnects every 3 seconds.
 
 The ingress must route `/api/v1/ws` to the api-gateway and pass the `Upgrade` and `Connection`
 headers through (websocket upgrade). Without them the browser never gets a socket and the bell only
-updates when the page refetches. Next 14 `rewrites` may not proxy websockets either; in dev set
-`NEXT_PUBLIC_WS_URL=ws://localhost:8080/api/v1/ws`.
+updates when the page refetches. In dev, `next dev` (Next 14.2.5) rewrites do forward the websocket
+upgrade (checked: 101 plus a pushed frame), so `NEXT_PUBLIC_WS_URL` is optional there. `next start`
+in production has not been checked.
+
+## Known gaps
+
+Decisions: `docs/decisions/015-notifications-outbox-websocket-auth.md`. Not done yet: DLQ replay and
+per-message ingest timeout (above), retention for `notification.notifications` (and `job.outbox`),
+mobile, email, dispute and violation events, paging beyond the 20 newest items in the bell.
 
 ## Tests
 
