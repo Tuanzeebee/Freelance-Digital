@@ -368,12 +368,35 @@ func (u *JobUsecase) CreateNDAVersion(ctx context.Context, v Viewer, jobID uuid.
 			return err
 		}
 		out = ver
-		return tx.SaveJob(ctx, c)
+		if err := tx.SaveJob(ctx, c); err != nil {
+			return err
+		}
+		return announceNDAVersion(ctx, tx, c)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("JobUsecase.CreateNDAVersion: %w", err)
 	}
 	return out, nil
+}
+
+// announceNDAVersion tells everyone who signed any version of the job's NDA or has a live proposal on it that
+// version j.NDAVersion exists (D16), never what it says. The event is written even with nobody to tell.
+func announceNDAVersion(ctx context.Context, tx *repository.Tx, j *entity.Job) error {
+	signers, err := tx.NDASignerIDs(ctx, j.ID)
+	if err != nil {
+		return err
+	}
+	applicants, err := tx.SubmittedFreelancerIDs(ctx, j.ID)
+	if err != nil {
+		return err
+	}
+	ids := slices.DeleteFunc(append(signers, applicants...), func(id uuid.UUID) bool { return id == j.ClientID })
+	slices.SortFunc(ids, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+	if ids = slices.Compact(ids); ids == nil {
+		ids = []uuid.UUID{}
+	}
+	return enqueueJobEvent(ctx, tx, TopicNDAVersionCreated, jobEvent{JobID: j.ID, JobTitle: j.Title, ClientID: j.ClientID,
+		Version: j.NDAVersion, RecipientIDs: ids})
 }
 
 // nextNDA locks the owner's open nda job and returns it, the job with the new NDA

@@ -23,6 +23,7 @@ const (
 	TopicProposalRejected  = "job.proposal_rejected"
 	TopicInvitationCreated = "job.invitation_created"
 	TopicJobUpdated        = "job.updated"
+	TopicNDAVersionCreated = "job.nda_version_created"
 )
 
 // eventSchemaVersion is the schema_version of every payload below.
@@ -55,10 +56,14 @@ type jobEvent struct {
 	FreelancerIDs []uuid.UUID `json:"freelancer_ids,omitzero"`
 	// job.updated: the revision, the names of the fields it changed (never their values) and whether it asks
 	// for reconfirmation; a pointer, so false is still written.
-	Revision      int       `json:"revision,omitempty"`
-	ChangedFields []string  `json:"changed_fields,omitzero"`
-	Important     *bool     `json:"important,omitempty"`
-	OccurredAt    time.Time `json:"occurred_at"`
+	Revision      int      `json:"revision,omitempty"`
+	ChangedFields []string `json:"changed_fields,omitzero"`
+	Important     *bool    `json:"important,omitempty"`
+	// job.nda_version_created: the new version number and who to tell; recipient_ids is [] when nobody
+	// signed or applied yet, since the event is also the record of the version (D16).
+	Version      int         `json:"version,omitempty"`
+	RecipientIDs []uuid.UUID `json:"recipient_ids,omitzero"`
+	OccurredAt   time.Time   `json:"occurred_at"`
 }
 
 // proposalEvent is the payload of job.proposal_submitted and job.proposal_withdrawn.

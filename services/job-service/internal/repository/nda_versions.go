@@ -52,6 +52,19 @@ func (t *Tx) InsertNDAVersion(ctx context.Context, v *entity.NDAVersion) error {
 	return nil
 }
 
+// NDASignerIDs lists every account that signed any version of the job's NDA, once each.
+func (t *Tx) NDASignerIDs(ctx context.Context, jobID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := t.tx.Query(ctx, `SELECT DISTINCT account_id FROM job.nda_acceptances WHERE job_id = $1`, jobID)
+	if err != nil {
+		return nil, fmt.Errorf("Tx.NDASignerIDs: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, fmt.Errorf("Tx.NDASignerIDs: %w", err)
+	}
+	return ids, nil
+}
+
 // NDAVersion reads one version of a job's NDA.
 func (s *Store) NDAVersion(ctx context.Context, jobID uuid.UUID, version int) (*entity.NDAVersion, error) {
 	v, err := scanNDAVersion(s.pool.QueryRow(ctx, `SELECT `+ndaVersionColumns+` FROM job.nda_versions
