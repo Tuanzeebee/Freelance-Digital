@@ -29,6 +29,9 @@ notifies once, RabbitMQ stopped and started (docker stop p3e2e-rabbitmq-1), appe
 Wave 1 (19a-19m): invitations (one call for two, skips, viewed -> applied, decline, 20 a day refused whole, contact
 details in the message 400), client-side triage the freelancer never sees except a rejection, the client's job stats,
 profile cards under the private rule, fit score through the gateway in request order, the access log filtered by action, and no client_status in the freelancer's own submit/withdraw responses.
+Wave 1 part B (20a-20h): job revisions (important or not), job.updated with field names only, reconfirm (409 INVALID_STATE
+twice, 409 JOB_CHANGED on a stale revision), revisions under the NDA rights, job.nda_version_created to signers and
+applicants (never the owner), append-only revisions.
 Stdlib only. Needs postgres redis rabbitmq minio minio-init clamav mailhog + user-service,
 job-service, notification-service (up before the job events), api-gateway, ai-service (profile ai). Run from this directory (see README.md)."""
 import base64, datetime, hashlib, io, json, os, re, socket, struct, subprocess, sys, time, urllib.error, urllib.request, uuid, zipfile, zlib
@@ -1005,8 +1008,94 @@ check("19m. C shortlists F2's proposal; F2's own responses (submit 201, withdraw
       st == 200 and st2 == 200 and jw.get("data", {}).get("status") == "withdrawn"
       and b"client_status" not in f2_raw and b"client_status" not in w_raw, (st, st2, f2_raw[:300], w_raw[:300]))
 
+# 20. wave 1 part B (spec 2026-10-20-dot1 D12-D17): job edits, reconfirmation, new NDA versions announced
+NEW_DESC = f"Redesign the landing page and add a blog section {RUN}: new hero, pricing table, a mobile layout and two article templates."
+b20 = job_body("Wave 1 edit job")
+j20 = open_job(c19, "Wave 1 edit job", b20)
+pf1 = api("POST", f"/jobs/{j20}/proposals", proposal, f1)[1].get("data", {}).get("id", "")
+pf2 = api("POST", f"/jobs/{j20}/proposals", proposal, f2)[1].get("data", {}).get("id", "")
+revs = lambda: psql(f"SELECT string_agg(revision || ':' || important, ' ' ORDER BY revision) FROM job.job_revisions WHERE job_id='{j20}'")  # noqa: E731
+flags = lambda: {r["id"]: r.get("reconfirm_revision") for r in api("GET", f"/jobs/{j20}/proposals", None, c19)[1].get("data", {}).get("items", [])}  # noqa: E731
+reconfirm = lambda tok, pid, rev: api("POST", f"/me/proposals/{pid}/reconfirm", {"revision": rev, "price_vnd": 6500000, "days": 12}, tok)  # noqa: E731
+
+# 20a. an important edit: revision 1, both applicants told which field changed
+st, _ = api("PUT", f"/jobs/{j20}", {**b20, "description": NEW_DESC}, c19)
+u1, _ = notif_wait(f1, "job.updated", lambda d: d.get("job_id") == j20 and d.get("fields") == "description")
+u2, _ = notif_wait(f2, "job.updated", lambda d: d.get("job_id") == j20 and d.get("fields") == "description")
+check("20a. C edits the description of an open job with 2 applicants -> revision 1 important; F1 and F2 get job.updated "
+      "with fields=description, important=1",
+      st == 200 and revs() == "1:true" and u1 is not None and u2 is not None
+      and u1["data"].get("important") == "1" and u2["data"].get("important") == "1", (st, revs(), u1, u2))
+
+# 20b. both proposals wait for reconfirmation, as the client sees them
+f20 = flags()
+check("20b. GET /jobs/:id/proposals (client) -> both proposals reconfirm_revision=1", f20 == {pf1: 1, pf2: 1}, f20)
+
+# 20c. reconfirm once; a second time there is nothing pending
+st, j = reconfirm(f1, pf1, 1)
+st2, j2 = reconfirm(f1, pf1, 1)
+check("20c. F1 reconfirms revision 1 -> 200, flag cleared and reconfirmed_at set; again -> 409 INVALID_STATE",
+      st == 200 and j["data"].get("reconfirm_revision") is None and j["data"].get("reconfirmed_at")
+      and st2 == 409 and err(j2).get("code") == "INVALID_STATE", (st, j, st2, j2))
+
+# 20d. the client edits again in between: the stale revision is refused
+st, _ = api("PUT", f"/jobs/{j20}", {**b20, "description": NEW_DESC, "budget_max_vnd": 7000000}, c19)
+st2, j2 = reconfirm(f2, pf2, 1)
+st3, j3 = reconfirm(f2, pf2, 2)
+check("20d. C lowers the budget -> revision 2; F2 reconfirming revision 1 -> 409 JOB_CHANGED, revision 2 -> 200",
+      st == 200 and revs() == "1:true 2:true" and st2 == 409 and err(j2).get("code") == "JOB_CHANGED" and st3 == 200, (st, revs(), st2, j2, st3, j3))
+
+# 20e. a title edit is recorded and told, but asks nobody to reconfirm
+st, _ = api("PUT", f"/jobs/{j20}", {**b20, "description": NEW_DESC, "budget_max_vnd": 7000000, "title": b20["title"] + " v2"}, c19)
+u3, _ = notif_wait(f2, "job.updated", lambda d: d.get("job_id") == j20 and d.get("fields") == "title")
+f20 = flags()
+check("20e. C edits only the title -> revision 3 not important, no flag (F1 keeps 2, F2 none); F2 gets job.updated with important=''",
+      st == 200 and revs() == "1:true 2:true 3:false" and f20 == {pf1: 2, pf2: None}
+      and u3 is not None and u3["data"].get("important") == "", (st, revs(), f20, u3))
+
+# new NDA version: S signed v1 only, F signed v1 and applied
+n20_body = {**nda_body, "title": f"Wave 1 NDA job {RUN}", "nda_extra_terms": "", "nda_mode": "template",
+            "nda_template": "software-v1", "nda_articles": sw.get("articles", [])}
+n20 = api("POST", "/jobs", n20_body, c19)[1].get("data", {}).get("id", "")
+nh1 = api("GET", f"/jobs/{n20}/nda", None, c19)[1].get("data", {}).get("nda_hash", "")
+st_p, _ = api("POST", f"/jobs/{n20}/publish", {"nda_confirmed_hash": nh1}, c19)
+st_s, _ = api("POST", f"/jobs/{n20}/nda/accept", {"nda_hash": nh1}, priv)
+st_f, _ = api("POST", f"/jobs/{n20}/nda/accept", {"nda_hash": nh1}, f1)
+st_a, _ = api("POST", f"/jobs/{n20}/proposals", proposal, f1)
+n20_v2 = {"nda_mode": "template", "nda_template": "software-v1", "nda_penalty_vnd": nda_body["nda_penalty_vnd"],
+          "nda_articles": sw.get("articles", []) + [{"title": "Bổ sung", "body": f"Không chia sẻ bản dựng {RUN}."}]}
+nh2 = api("POST", f"/jobs/{n20}/nda/versions/preview", n20_v2, c19)[1].get("data", {}).get("terms", {}).get("nda_hash", "")
+st_v, jv = api("POST", f"/jobs/{n20}/nda/versions", {**n20_v2, "base_version": 1, "nda_confirmed_hash": nh2, "confirm": True}, c19)
+nv_f, _ = notif_wait(f1, "job.nda_version_created", lambda d: d.get("job_id") == n20)
+nv_s, _ = notif_wait(priv, "job.nda_version_created", lambda d: d.get("job_id") == n20)
+nv_c, _ = notif_wait(c19, "job.nda_version_created", lambda d: d.get("job_id") == n20, timeout=2)
+
+# 20f. the revisions follow the detail rights; job.updated never carries a value
+st, j = api("GET", f"/jobs/{n20}/revisions", None, priv)
+st2, j2 = api("POST", f"/jobs/{n20}/proposals", proposal, priv)
+outbox = psql(f"SELECT string_agg(payload::text, ' ') FROM job.outbox WHERE routing_key='job.updated' AND payload->>'job_id'='{j20}'")
+check("20f. S (signed v1, not v2) GET /jobs/:id/revisions -> 403 NDA_REQUIRED, the same as applying; job.updated data and "
+      "outbox payloads carry neither the old nor the new description",
+      st == 403 and err(j).get("code") == "NDA_REQUIRED" and st2 == 403 and err(j2).get("code") == "NDA_REQUIRED"
+      and set(u1["data"]) <= {"job_id", "job_title", "fields", "important"}
+      and NEW_DESC not in json.dumps(u1) and "Redesign the landing page of a small" not in json.dumps(u1)
+      and outbox and NEW_DESC not in outbox and "Redesign the landing page of a small" not in outbox, (st, j, st2, j2, u1, outbox))
+
+# 20g. a new NDA version reaches every signer and applicant, never the owner
+check("20g. C creates NDA v2 -> F (applied) and S (signed v1 only) get job.nda_version_created with version=2; C gets nothing",
+      st_p == 200 and st_s == 201 and st_f == 201 and st_a == 201 and st_v == 201
+      and nv_f is not None and nv_f["data"].get("version") == "2" and nv_s is not None and nv_s["data"].get("version") == "2"
+      and nv_c is None, (st_p, st_s, st_f, st_a, st_v, jv, nv_f, nv_s, nv_c))
+
+# 20h. revisions are append-only
+code_u, out_u = psql_err(f"UPDATE job.job_revisions SET important = NOT important WHERE job_id='{j20}'")
+code_d, out_d = psql_err(f"DELETE FROM job.job_revisions WHERE job_id='{j20}'")
+check("20h. psql UPDATE and DELETE on job.job_revisions -> refused by the append-only trigger",
+      code_u != 0 and "append-only" in out_u and code_d != 0 and "append-only" in out_d and revs() == "1:true 2:true 3:false",
+      (code_u, out_u, code_d, out_d))
+
 # keep the persistent test DB tidy for the next run
-for tok, jid in ((client, job), (bad, bj), (both, own), (client, nda_job), (client, tjob), (client, fjob), (nc, jn3), (nc, jn4), (c19, j19)):
+for tok, jid in ((client, job), (bad, bj), (both, own), (client, nda_job), (client, tjob), (client, fjob), (nc, jn3), (nc, jn4), (c19, j19), (c19, j20), (c19, n20)):
     api("POST", f"/jobs/{jid}/close", {"reason": "e2e cleanup"}, tok)
 
 print(f"\n{sum(results)}/{len(results)} passed")
