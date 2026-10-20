@@ -48,15 +48,17 @@ type Config struct {
 //   - POST /reports/verify-email       dispute-service, public (one-time email token)
 //   - GET /jobs, /jobs/:id             job-service, optional (open jobs are public)
 //   - other /jobs* (file downloads too), /me/jobs*, /me/proposals*,
-//     /moderation/jobs*                job-service, require access token
+//     /me/invitations*, /moderation/jobs* job-service, require access token
 //   - POST /matching/match,            ai-service, require access token, 30/min per
-//     POST /pricing/job-budget         account each (only these routes; ai-service has
-//                                      no auth, so /matching/freelancer/register and
-//                                      /pricing/suggest-price stay closed)
+//     POST /matching/score,            account each (only these routes; ai-service has
+//     POST /pricing/job-budget
+//     no auth, so /matching/freelancer/register and
+//     /pricing/suggest-price stay closed)
 //   - /me/notifications,               notification-service, require access token,
 //     /me/notifications/*              120/min per account across both (D11)
 //   - GET /ws                          notification-service WebSocket (ws.go): token in a
 //     (D7, D8, D11)                    "bearer." subprotocol, 10 opens/min per account
+//   - GET /profile-cards               user-service, require access token, 120/min per account
 //   - /profiles/me*, /reviews, rest    require access token
 func Register(app *fiber.App, cfg Config) {
 	if cfg.UserServiceURL == "" {
@@ -109,6 +111,8 @@ func Register(app *fiber.App, cfg Config) {
 	api.Get("/profiles/:username", cfg.OptionalAuth, user)
 	api.Get("/profiles/:username/portfolio", cfg.OptionalAuth, user)
 	api.Get("/profiles/:username/reviews", cfg.OptionalAuth, user)
+	// Wave 1 (D18): cards of up to 50 accounts for the applicants page; one page load can ask several times.
+	api.Get("/profile-cards", cfg.RequireAuth, perAccountLimit(120), user)
 
 	// -- dispute-service violation reports (Module 06 Phase 5): guests may
 	// report (they confirm by email). Before the /assets/* block below.
@@ -155,7 +159,7 @@ func Register(app *fiber.App, cfg Config) {
 	api.Get("/jobs", cfg.OptionalAuth, job)
 	api.Get("/jobs/:id", cfg.OptionalAuth, job)
 	for _, p := range []string{"/jobs", "/jobs/*", "/me/jobs", "/me/jobs/*", "/me/proposals", "/me/proposals/*",
-		"/moderation/jobs", "/moderation/jobs/*"} {
+		"/me/invitations", "/me/invitations/*", "/moderation/jobs", "/moderation/jobs/*"} {
 		api.All(p, cfg.RequireAuth, job)
 	}
 
@@ -163,6 +167,7 @@ func Register(app *fiber.App, cfg Config) {
 	// everything else under /matching and /pricing (freelancer/register, health,
 	// suggest-price) falls to the catch-all below and never reaches it.
 	api.Post("/matching/match", cfg.RequireAuth, perAccountLimit(aiPerMinute), ai)
+	api.Post("/matching/score", cfg.RequireAuth, perAccountLimit(aiPerMinute), ai)     // wave 1: fit score of given freelancers
 	api.Post("/pricing/job-budget", cfg.RequireAuth, perAccountLimit(aiPerMinute), ai) // ADR-009
 
 	// -- notification-service (Đợt 0): the bell's REST and its WebSocket. Browsers cannot set
