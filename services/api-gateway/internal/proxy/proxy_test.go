@@ -331,6 +331,71 @@ func TestRegister_MatchingOnlyMatchRoute(t *testing.T) {
 	}
 }
 
+// notifRoutes sends each request through a fresh Register with user and notification upstreams.
+func notifRoutes(t *testing.T, cases []struct {
+	method, path string
+	authed       bool
+	wantStatus   int
+	wantBody     string
+}) {
+	t.Helper()
+	user, notif := upstream("user"), upstream("notification")
+	defer user.Close()
+	defer notif.Close()
+
+	app := fiber.New()
+	Register(app, Config{UserServiceURL: user.URL, AssetServiceURL: user.URL, EscrowServiceURL: user.URL,
+		DisputeServiceURL: user.URL, JobServiceURL: user.URL, AIServiceURL: user.URL, NotificationServiceURL: notif.URL,
+		RequireAuth: requireAuth, OptionalAuth: optionalAuth})
+
+	for _, tc := range cases {
+		req := httptest.NewRequest(tc.method, tc.path, nil)
+		if tc.authed {
+			req.Header.Set("Authorization", "Bearer x")
+		}
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatalf("%s %s: %v", tc.method, tc.path, err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != tc.wantStatus || (tc.wantBody != "" && string(body) != tc.wantBody) {
+			t.Errorf("%s %s authed=%v: got %d %q, want %d %q",
+				tc.method, tc.path, tc.authed, resp.StatusCode, body, tc.wantStatus, tc.wantBody)
+		}
+	}
+}
+
+func TestRegister_NotificationRoutes_RequireAuthAndForward(t *testing.T) {
+	notifRoutes(t, []struct {
+		method, path string
+		authed       bool
+		wantStatus   int
+		wantBody     string
+	}{
+		{"GET", "/api/v1/me/notifications", false, 401, ""},
+		{"GET", "/api/v1/me/notifications?limit=20&cursor=abc", true, 200, "notification"},
+		{"POST", "/api/v1/me/notifications/read-all", false, 401, ""},
+		{"POST", "/api/v1/me/notifications/read-all", true, 200, "notification"},
+		{"POST", "/api/v1/me/notifications/7c0a/read", false, 401, ""},
+		{"POST", "/api/v1/me/notifications/7c0a/read", true, 200, "notification"},
+	})
+}
+
+func TestRegister_NotificationRoutes_NotShadowedByUserCatchAll(t *testing.T) {
+	notifRoutes(t, []struct {
+		method, path string
+		authed       bool
+		wantStatus   int
+		wantBody     string
+	}{
+		{"GET", "/api/v1/me/notifications", true, 200, "notification"},
+		{"POST", "/api/v1/me/notifications/7c0a/read", true, 200, "notification"},
+		// neighbours under /me stay on user-service
+		{"GET", "/api/v1/me", true, 200, "user"},
+		{"GET", "/api/v1/me/notification-settings", true, 200, "user"},
+	})
+}
+
 // /matching/match costs ai-service up to ~1s of CPU (VI translation), so it is
 // limited per account: one over aiPerMinute is 429, another account still passes.
 func TestRegister_MatchingLimitedPerAccount(t *testing.T) {
