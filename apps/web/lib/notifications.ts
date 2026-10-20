@@ -137,6 +137,11 @@ export function notificationText(n: AppNotification, lang: Lang): string {
       return t(`Đề xuất của bạn cho job “${title}” không được chọn`, `Your proposal for “${title}” was not selected`);
     case 'job.invitation_created':
       return t(`Bạn được mời ứng tuyển job “${title}”`, `You were invited to apply to “${title}”`);
+    case 'job.nda_version_created':
+      return t(
+        `Client đã đổi NDA của job “${title}” (phiên bản ${n.data.version ?? ''}). Đọc và ký lại để tiếp tục xem chi tiết.`,
+        `The client changed the NDA of “${title}” (version ${n.data.version ?? ''}). Read and sign it again to keep seeing the details.`,
+      );
     case 'job.closed':
       return t(
         `Job “${title}” đã đóng, đề xuất của bạn không còn được xét`,
@@ -172,6 +177,8 @@ export function notificationTarget(n: AppNotification): OpenRequest | null {
       return { role: 'freelancer', tab: 'my-proposals' };
     case 'job.invitation_created':
       return { role: 'freelancer', tab: 'invitations' };
+    case 'job.nda_version_created':
+      return n.data.job_id ? { role: 'freelancer', tab: 'apply-job', jobId: n.data.job_id } : { role: 'freelancer', tab: 'job-list' };
     case 'asset.detection_completed':
     case 'asset.registry_confirmed':
       return { tab: 'asset-unlist' };

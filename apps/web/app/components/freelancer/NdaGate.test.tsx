@@ -13,13 +13,19 @@ const m = vi.hoisted(() => ({
   accept: vi.fn(),
   refetch: vi.fn(),
   nda: {} as { data: unknown; isFetching: boolean; error: unknown; refetch: () => void },
+  // what useJobNda returns for an older version (?version=K), and the versions asked for
+  versions: {} as Record<number, { data: unknown; isFetching: boolean; error: unknown; refetch: () => void }>,
+  asked: [] as number[],
 }));
 
 vi.mock('../../../lib/jobs', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../lib/jobs')>();
   return {
     ...real,
-    useJobNda: () => m.nda,
+    useJobNda: (_id: string, _enabled: boolean, version = 0) => {
+      m.asked.push(version);
+      return m.versions[version] ?? m.nda;
+    },
     useJobMutations: () => ({ acceptNda: { mutateAsync: m.accept, isPending: false } }),
   };
 });
@@ -52,6 +58,8 @@ describe('NdaGate', () => {
     m.accept.mockReset().mockResolvedValue({});
     m.refetch.mockReset();
     m.nda = { data: terms(), isFetching: false, error: null, refetch: m.refetch };
+    m.versions = {};
+    m.asked = [];
   });
   afterEach(cleanup);
 
@@ -187,5 +195,39 @@ describe('NdaGate', () => {
     expect(screen.getByRole('dialog', { name: 'NDA phiên bản 1 (bạn đã ký)' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Ký NDA' })).toBeNull();
     expect(screen.queryByLabelText('Tôi đã đọc và đồng ý NDA này')).toBeNull();
+  });
+
+  // spec 2026-10-20-dot1 D17
+  const article = (title: string, body: string) => ({ title, body, locked: false });
+  it('a signer of version 1 compares it with version 2: loads ?version=1 and shows the penalty change in bold', () => {
+    m.nda = {
+      data: terms({ version: 2, template: 'general-v2', penalty_vnd: 20_000_000, signed_versions: [1], articles: [article('Điều 1', 'Phạt 20.000.000 ₫')] }),
+      isFetching: false, error: null, refetch: m.refetch,
+    };
+    m.versions[1] = {
+      data: terms({ version: 1, current: false, template: 'general-v2', penalty_vnd: 10_000_000, articles: [article('Điều 1', 'Phạt 10.000.000 ₫')] }),
+      isFetching: false, error: null, refetch: m.refetch,
+    };
+    render(<NdaGate lang="VN" view={view} />);
+    expect(m.asked).not.toContain(1);
+    fireEvent.click(screen.getByRole('button', { name: 'So sánh với bản bạn đã ký (phiên bản 1)' }));
+    expect(m.asked).toContain(1);
+    const penalty = screen.getByText(/^Mức phạt: 10\.000\.000\s₫ → 20\.000\.000\s₫$/);
+    expect(penalty.closest('strong')).toBeTruthy();
+    expect(screen.getByText('Phạt 10.000.000 ₫')).toBeTruthy();
+    expect(screen.getByText('Phạt 20.000.000 ₫')).toBeTruthy();
+  });
+
+  it('an older version without articles (nda-v1) cannot be compared article by article', () => {
+    m.nda = { data: terms({ version: 2, signed_versions: [1], articles: [article('Điều 1', 'x')] }), isFetching: false, error: null, refetch: m.refetch };
+    m.versions[1] = { data: terms({ version: 1, current: false }), isFetching: false, error: null, refetch: m.refetch };
+    render(<NdaGate lang="VN" view={view} />);
+    fireEvent.click(screen.getByRole('button', { name: 'So sánh với bản bạn đã ký (phiên bản 1)' }));
+    expect(screen.getByText('Không so sánh từng điều được; hãy đọc lại toàn bộ')).toBeTruthy();
+  });
+
+  it('nobody who never signed gets a compare button', () => {
+    render(<NdaGate lang="VN" view={view} />);
+    expect(screen.queryByRole('button', { name: /So sánh/ })).toBeNull();
   });
 });

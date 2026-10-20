@@ -5,9 +5,11 @@ import { motion } from 'motion/react';
 import { AlertTriangle, Lock, X } from 'lucide-react';
 
 import { ApiError, errorMessage } from '../../../lib/api';
-import { NDA_DISCLAIMER, useJobMutations, useJobNda, type JobView } from '../../../lib/jobs';
+import { NDA_DISCLAIMER, useJobMutations, useJobNda, type JobView, type NdaTerms } from '../../../lib/jobs';
+import { diffNda } from '../../../lib/ndaDiff';
 import { useDialogFocus } from '../../../lib/useDialogFocus';
 import { useSession } from '../../../lib/session';
+import NdaDiffView from '../nda/NdaDiffView';
 import NdaTermsView from '../nda/NdaTermsView';
 import type { Lang } from '../marketplace/ui';
 
@@ -33,6 +35,7 @@ const T = {
     openNew: 'Đọc và ký phiên bản mới',
     viewSigned: (v: number) => `Xem lại bản bạn đã ký (phiên bản ${v})`,
     signedTitle: (v: number) => `NDA phiên bản ${v} (bạn đã ký)`,
+    compare: (v: number) => `So sánh với bản bạn đã ký (phiên bản ${v})`,
   },
   EN: {
     title: 'Sign the NDA to see the details',
@@ -55,6 +58,7 @@ const T = {
     openNew: 'Read and sign the new version',
     viewSigned: (v: number) => `Reread what you signed (version ${v})`,
     signedTitle: (v: number) => `NDA version ${v} (signed by you)`,
+    compare: (v: number) => `Compare with the version you signed (version ${v})`,
   },
 };
 
@@ -65,6 +69,7 @@ export default function NdaGate({ lang, view }: { lang: Lang; view: JobView }) {
   // Signed-in readers only: a guest would get a 401 here for nothing.
   const { data: terms } = useJobNda(view.job.id, !!useSession());
   const lastSigned = terms && !terms.accepted ? terms.signed_versions?.at(-1) : undefined;
+  const [comparing, setComparing] = useState(false);
 
   return (
     <section className="bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-[2.5rem] p-6 md:p-8 space-y-5 shadow-sm text-left">
@@ -91,10 +96,25 @@ export default function NdaGate({ lang, view }: { lang: Lang; view: JobView }) {
             {t.viewSigned(lastSigned)}
           </button>
         )}
+        {lastSigned && (
+          <button type="button" aria-expanded={comparing} onClick={() => setComparing((c) => !c)} className="text-xs font-extrabold text-[#0052FF] dark:text-blue-400 hover:underline cursor-pointer">
+            {t.compare(lastSigned)}
+          </button>
+        )}
       </div>
+      {comparing && lastSigned && terms && <NdaCompare lang={lang} jobId={view.job.id} version={lastSigned} current={terms} />}
       {dialog && <SignDialog lang={lang} jobId={view.job.id} version={dialog.version} returnFocusTo={dialog.trigger} onClose={() => setDialog(null)} />}
     </section>
   );
+}
+
+// The current NDA against version `version`, the newest the freelancer signed (spec 2026-10-20-dot1 D17).
+function NdaCompare({ lang, jobId, version, current }: { lang: Lang; jobId: string; version: number; current: NdaTerms }) {
+  const t = T[lang];
+  const { data, isFetching, error } = useJobNda(jobId, true, version);
+  if (error) return <p role="alert" className="text-xs font-bold text-red-600 dark:text-red-400">{errorMessage(error, lang)}</p>;
+  if (isFetching || !data) return <p role="status" className="text-xs font-bold text-slate-400">{t.loading}</p>;
+  return <NdaDiffView lang={lang} diff={diffNda(data, current)} />;
 }
 
 // version set = read-only: a version the freelancer signed before, to reread it.
