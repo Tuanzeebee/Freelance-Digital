@@ -64,7 +64,7 @@ Sau Đợt 0, client đã nhận được thông báo khi có đề xuất, như
 - **Quy ước cho job-service:** nguyên tắc 31–34 trong HANDOVER.
 - **Kiểm chứng phần B:**
   - Go job-service `go vet` và `go test -race ./...` xanh, usecase 89.5%.
-  - Vitest 460 test xanh; lint 0 lỗi (9 cảnh báo cũ ở `wallet/*`); typecheck và build qua. Lúc chạy, máy bị chương trình ngoài chiếm 63–85% CPU, nên 12–16 test chậm của wizard và dashboard quá hạn 5 giây khi chạy cả bộ; chạy riêng từng file thì đều xanh. Cần chạy lại cả bộ khi máy rảnh.
+  - Vitest 460/460 (cả bộ, hạn mặc định 5 giây, chạy lại khi máy rảnh); lint 0 lỗi (9 cảnh báo cũ ở `wallet/*`); typecheck và build qua. Trong lúc làm T12–T13, máy bị chương trình ngoài chiếm 63–85% CPU nên 12–16 test chậm của wizard và dashboard từng quá hạn khi chạy cả bộ; chạy riêng từng file thì xanh.
   - E2E trên `p3e2e`: `e2e_job` 95/95 (thêm 20a–20h), `e2e_p3` 35/35, `e2e_dispute` 137/137, `e2e_escrow` 80/80; sau khi sửa E13, `e2e_job` 96/96 (thêm 20i).
 
 ## Việc mở
