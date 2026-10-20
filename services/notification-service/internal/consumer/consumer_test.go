@@ -174,6 +174,9 @@ func TestRun_FiveKeysRouted_TransientDeadLetteredOnce_PermanentDropped(t *testin
 	for _, k := range [][2]string{
 		{"fdasmart.events", "job.proposal_submitted"}, {"fdasmart.events", "job.proposal_withdrawn"}, {"fdasmart.events", "job.closed"},
 		{"asset.events", "detection.completed"}, {"asset.events", "registry.confirmed"},
+		// wave 1 (spec 2026-10-20-dot1 D19: bound before job-service emits them)
+		{"fdasmart.events", "job.proposal_rejected"}, {"fdasmart.events", "job.invitation_created"},
+		{"fdasmart.events", "job.updated"}, {"fdasmart.events", "job.nda_version_created"},
 	} {
 		want := delivery{k[0], k[1], "id-" + k[1], "ok"}
 		accepted := false

@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -24,6 +26,12 @@ const (
 	TopicJobClosed          = "job.closed"
 	TopicDetectionCompleted = "detection.completed"
 	TopicRegistryConfirmed  = "registry.confirmed"
+
+	// Wave 1 (spec 2026-10-20-dot1 §3); the kind is the routing key.
+	TopicProposalRejected  = "job.proposal_rejected"
+	TopicInvitationCreated = "job.invitation_created"
+	TopicJobUpdated        = "job.updated"
+	TopicNDAVersionCreated = "job.nda_version_created"
 )
 
 // Notification kinds. The web keys its text on these (spec section 4).
@@ -46,6 +54,13 @@ type jobPayload struct {
 	ClosedBy     string      `json:"closed_by"`
 	Reason       string      `json:"reason"`
 	ApplicantIDs []uuid.UUID `json:"applicant_ids"`
+	// wave 1
+	FreelancerID  uuid.UUID   `json:"freelancer_id"`
+	FreelancerIDs []uuid.UUID `json:"freelancer_ids"`
+	ChangedFields []string    `json:"changed_fields"`
+	Important     bool        `json:"important"`
+	Version       int         `json:"version"`
+	RecipientIDs  []uuid.UUID `json:"recipient_ids"`
 }
 
 type assetPayload struct {
@@ -79,6 +94,8 @@ func BuildNotifications(exchange, routingKey string, payload []byte, messageID s
 		out, err = closedNotifications(payload)
 	case TopicDetectionCompleted, TopicRegistryConfirmed:
 		out, err = assetNotifications(routingKey, payload)
+	case TopicProposalRejected, TopicInvitationCreated, TopicJobUpdated, TopicNDAVersionCreated:
+		out, err = dot1Notifications(routingKey, payload)
 	default:
 		err = errors.New("unknown routing key")
 	}
@@ -125,6 +142,47 @@ func closedNotifications(payload []byte) ([]entity.Notification, error) {
 		out = append(out, entity.Notification{RecipientID: p.ClientID, Kind: kindRemovedByModeration, Data: map[string]any{
 			"job_id": p.JobID.String(), "job_title": p.JobTitle, "reason": p.Reason,
 		}})
+	}
+	return out, nil
+}
+
+// dot1Notifications maps the wave 1 job events: a rejection tells the freelancer, an invitation each
+// invited freelancer, an edit each applicant (which fields, and whether they must reconfirm), a new
+// NDA version each signer and applicant. Values only, never the content (spec 2026-10-20-dot1 D15).
+func dot1Notifications(kind string, payload []byte) ([]entity.Notification, error) {
+	var p jobPayload
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, fmt.Errorf("payload: %w", err)
+	}
+	data := func() map[string]any { return map[string]any{"job_id": p.JobID.String(), "job_title": p.JobTitle} }
+	var to []uuid.UUID
+	extra := map[string]any{}
+	switch kind {
+	case TopicProposalRejected:
+		if p.FreelancerID == uuid.Nil {
+			return nil, errors.New("no freelancer_id")
+		}
+		to = []uuid.UUID{p.FreelancerID}
+	case TopicInvitationCreated:
+		to = p.FreelancerIDs
+	case TopicJobUpdated:
+		to = p.ApplicantIDs
+		extra["fields"] = strings.Join(p.ChangedFields, ",")
+		extra["important"] = ""
+		if p.Important {
+			extra["important"] = "1"
+		}
+	case TopicNDAVersionCreated:
+		to = p.RecipientIDs
+		extra["version"] = strconv.Itoa(p.Version)
+	}
+	out := make([]entity.Notification, 0, len(to))
+	for _, id := range to {
+		d := data()
+		for k, v := range extra {
+			d[k] = v
+		}
+		out = append(out, entity.Notification{RecipientID: id, Kind: kind, Data: d})
 	}
 	return out, nil
 }

@@ -34,6 +34,10 @@ acked and logged):
 | `fdasmart.events` | `job.closed` | every `applicant_ids`, plus `client_id` when `closed_by=moderation` | `job.closed` / `job.removed_by_moderation` |
 | `asset.events` | `detection.completed` | `owner_id` | `asset.detection_completed` |
 | `asset.events` | `registry.confirmed` | `owner_id` | `asset.registry_confirmed` |
+| `fdasmart.events` | `job.proposal_rejected` (wave 1) | `freelancer_id` | `job.proposal_rejected` |
+| `fdasmart.events` | `job.invitation_created` (wave 1) | every `freelancer_ids` | `job.invitation_created` |
+| `fdasmart.events` | `job.updated` (wave 1) | every `applicant_ids`; `data.fields` joins `changed_fields` with commas, `data.important` is "1" or "" | `job.updated` |
+| `fdasmart.events` | `job.nda_version_created` (wave 1) | every `recipient_ids`; `data.version` is a string | `job.nda_version_created` |
 
 A transient failure waits 3 seconds before its requeue (prefetch is 1, so the redelivery would
 otherwise come straight back), which rides out a short database restart. If it fails again it lands

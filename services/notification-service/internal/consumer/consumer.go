@@ -37,6 +37,11 @@ var bindings = []struct{ exchange, key string }{
 	{usecase.ExchangePlatformEvents, usecase.TopicJobClosed},
 	{usecase.ExchangeAssetEvents, usecase.TopicDetectionCompleted},
 	{usecase.ExchangeAssetEvents, usecase.TopicRegistryConfirmed},
+	// wave 1: bound before job-service emits them (spec 2026-10-20-dot1 D19)
+	{usecase.ExchangePlatformEvents, usecase.TopicProposalRejected},
+	{usecase.ExchangePlatformEvents, usecase.TopicInvitationCreated},
+	{usecase.ExchangePlatformEvents, usecase.TopicJobUpdated},
+	{usecase.ExchangePlatformEvents, usecase.TopicNDAVersionCreated},
 }
 
 // Disposition is what the consumer does with a message after ingest ran.
