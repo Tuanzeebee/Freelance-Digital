@@ -45,20 +45,25 @@ type myProposalItem struct {
 	Rejected  bool   `json:"rejected"`
 }
 
-// myProposalItems is the freelancer's list as sent: a moderator still gets the flags, nobody gets
-// the client status.
+// toOwnProposal is a proposal as its freelancer gets it (submit, withdraw, /me/proposals): never
+// the client status, the moderation flags only for a moderator.
+func toOwnProposal(v usecase.Viewer, p entity.Proposal) any {
+	own := ownProposal{Proposal: p}
+	if v.IsModerator() {
+		return struct {
+			ownProposal
+			Flags []string `json:"flags"`
+		}{own, p.Flags}
+	}
+	return own
+}
+
+// myProposalItems is the freelancer's list as sent; Rejected is all they learn of the client status.
 func myProposalItems(v usecase.Viewer, rows []usecase.ProposalWithJob) []myProposalItem {
 	items := make([]myProposalItem, len(rows))
 	for i, r := range rows {
-		own := ownProposal{Proposal: *r.Proposal}
-		var p any = own
-		if v.IsModerator() {
-			p = struct {
-				ownProposal
-				Flags []string `json:"flags"`
-			}{own, r.Proposal.Flags}
-		}
-		items[i] = myProposalItem{Proposal: p, JobTitle: r.JobTitle, JobStatus: r.JobStatus, Rejected: r.Proposal.ClientStatus == "rejected"}
+		items[i] = myProposalItem{Proposal: toOwnProposal(v, *r.Proposal), JobTitle: r.JobTitle, JobStatus: r.JobStatus,
+			Rejected: r.Proposal.ClientStatus == "rejected"}
 	}
 	return items
 }
@@ -78,7 +83,7 @@ func (h *Handler) submitProposal(c *fiber.Ctx) error {
 		if err != nil {
 			return fail(c, "submit proposal", err)
 		}
-		return Created(c, toProposal(v, *p))
+		return Created(c, toOwnProposal(v, *p))
 	})
 }
 
@@ -135,6 +140,6 @@ func (h *Handler) withdrawProposal(c *fiber.Ctx) error {
 		if err != nil {
 			return fail(c, "withdraw proposal", err)
 		}
-		return OK(c, toProposal(v, *p))
+		return OK(c, toOwnProposal(v, *p))
 	})
 }

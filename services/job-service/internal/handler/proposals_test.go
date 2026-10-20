@@ -38,6 +38,25 @@ func TestHandler_MyProposals_NoClientStatusKey(t *testing.T) {
 	}
 }
 
+// Submit and withdraw answer the freelancer with their own proposal: never the client-side status
+// (a withdrawal would otherwise reveal a shortlist), flags only for a moderator.
+func TestHandler_OwnProposal_NeverCarriesClientStatus(t *testing.T) {
+	at := time.Now()
+	p := entity.Proposal{ID: uuid.New(), ClientStatus: "shortlisted", ClientStatusAt: &at, Flags: []string{"link"}}
+	for _, tc := range []struct {
+		roles     []string
+		wantFlags bool
+	}{{[]string{"FREELANCER"}, false}, {[]string{"FREELANCER", "MODERATOR"}, true}} {
+		raw, err := json.Marshal(toOwnProposal(usecase.Viewer{AccountID: uuid.New(), Roles: tc.roles}, p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(raw), "client_status") || strings.Contains(string(raw), `"flags"`) != tc.wantFlags {
+			t.Fatalf("roles %v: own proposal JSON = %s", tc.roles, raw)
+		}
+	}
+}
+
 // The owner's view of a job's proposals keeps the client-side status.
 func TestHandler_JobProposals_OwnerSeesClientStatus(t *testing.T) {
 	v := usecase.Viewer{AccountID: uuid.New(), Roles: []string{"CLIENT"}}
