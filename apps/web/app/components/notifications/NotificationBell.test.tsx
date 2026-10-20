@@ -14,6 +14,8 @@ vi.mock('../../../lib/api', () => ({
   refreshSession: vi.fn(),
 }));
 
+vi.mock('../../../lib/session', () => ({ useSession: () => null })); // no session, so no socket
+
 const item = (over: Partial<AppNotification> = {}): AppNotification => ({
   id: 'n1', kind: 'job.proposal_submitted', data: { job_title: 'Logo' },
   created_at: new Date(Date.now() - 5 * 60_000).toISOString(), read_at: null, ...over,

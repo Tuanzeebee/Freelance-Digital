@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, getAccessToken, refreshSession } from './api';
+import { useSession } from './session';
 
 export interface AppNotification {
   id: string;
@@ -59,15 +60,19 @@ const MAX_BACKOFF_MS = 30_000;
 
 /**
  * Keeps one socket open while `enabled`; every push (and every successful reconnect, to
- * catch what was missed) just invalidates the REST cache. Close 4001 = token expired:
- * refresh and reconnect at once, stop if the session is gone. Any other close: backoff.
+ * catch what was missed) just invalidates the REST cache. Keyed on the session's account
+ * so it connects once a reload restores the session, and follows login/switch/logout.
+ * Close 4001 = token expired: refresh, then reconnect at once; a second 4001 before any
+ * message arrived backs off like any other close. Refresh failing stops it.
  */
 export function useNotificationSocket(enabled: boolean) {
   const qc = useQueryClient();
+  const accountId = useSession()?.accountId;
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !accountId) return;
     let stopped = false;
     let attempt = 0;
+    let retried4001 = false; // an immediate 4001 retry is spent until a message shows the socket works
     let timer: ReturnType<typeof setTimeout> | undefined;
     let ws: WebSocket | undefined;
     const sync = () => qc.invalidateQueries({ queryKey: notificationKeys.all });
@@ -81,12 +86,19 @@ export function useNotificationSocket(enabled: boolean) {
         if (attempt > 0) sync();
         attempt = 0;
       };
-      sock.onmessage = sync;
+      sock.onmessage = () => {
+        retried4001 = false;
+        sync();
+      };
       sock.onclose = async (e) => {
         if (stopped) return;
         if (e.code === 4001) {
-          if (await refreshSession()) connect();
-          return;
+          if (!(await refreshSession()) || stopped) return;
+          if (!retried4001) {
+            retried4001 = true;
+            connect();
+            return;
+          }
         }
         timer = setTimeout(connect, Math.min(1000 * 2 ** attempt, MAX_BACKOFF_MS));
         attempt++;
@@ -99,7 +111,7 @@ export function useNotificationSocket(enabled: boolean) {
       clearTimeout(timer);
       ws?.close(1000);
     };
-  }, [enabled, qc]);
+  }, [enabled, accountId, qc]);
 }
 
 type Lang = 'VN' | 'EN';

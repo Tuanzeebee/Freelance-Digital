@@ -6,13 +6,19 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { AppNotification } from './notifications';
 import { notificationTarget, notificationText, useNotificationSocket, wsUrl } from './notifications';
 
-const m = vi.hoisted(() => ({ token: 'T' as string | null, refresh: vi.fn() }));
+const m = vi.hoisted(() => ({
+  token: 'T' as string | null,
+  session: { accountId: 'a1' } as { accountId: string } | null,
+  refresh: vi.fn(),
+}));
 
 vi.mock('./api', () => ({
   api: vi.fn(),
   getAccessToken: () => m.token,
   refreshSession: () => m.refresh(),
 }));
+
+vi.mock('./session', () => ({ useSession: () => m.session }));
 
 class FakeWS {
   static all: FakeWS[] = [];
@@ -91,6 +97,7 @@ describe('useNotificationSocket', () => {
     vi.useFakeTimers();
     FakeWS.all = [];
     m.token = 'T';
+    m.session = { accountId: 'a1' };
     m.refresh.mockReset();
     vi.stubGlobal('WebSocket', FakeWS);
     vi.stubEnv('NEXT_PUBLIC_WS_URL', 'ws://gw/api/v1/ws');
@@ -113,11 +120,39 @@ describe('useNotificationSocket', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['notifications'] });
   });
 
-  it('does not open a socket without a token or when disabled', () => {
-    m.token = null;
+  it('does not open a socket without a session or when disabled', () => {
+    m.session = null;
     renderHook(() => useNotificationSocket(true), { wrapper });
+    m.session = { accountId: 'a1' };
     renderHook(() => useNotificationSocket(false), { wrapper });
     expect(FakeWS.all).toHaveLength(0);
+  });
+
+  it('opens one socket with the new token once the session is restored after mount (page reload)', () => {
+    m.session = null;
+    m.token = null;
+    const { rerender } = renderHook(() => useNotificationSocket(true), { wrapper });
+    expect(FakeWS.all).toHaveLength(0);
+    m.token = 'T2';
+    m.session = { accountId: 'a1' };
+    rerender();
+    rerender();
+    expect(FakeWS.all).toHaveLength(1);
+    expect(FakeWS.all[0].protocols).toEqual(['prova.v1', 'bearer.T2']);
+  });
+
+  it('reconnects with the new account and closes the old socket when the account changes, and on logout', () => {
+    const { rerender } = renderHook(() => useNotificationSocket(true), { wrapper });
+    m.token = 'T3';
+    m.session = { accountId: 'a2' };
+    rerender();
+    expect(FakeWS.all[0].close).toHaveBeenCalledWith(1000);
+    expect(FakeWS.all).toHaveLength(2);
+    expect(FakeWS.all[1].protocols).toEqual(['prova.v1', 'bearer.T3']);
+    m.session = null;
+    rerender();
+    expect(FakeWS.all[1].close).toHaveBeenCalledWith(1000);
+    expect(FakeWS.all).toHaveLength(2);
   });
 
   it('closes with 1000 on unmount and does not reconnect', () => {
@@ -135,6 +170,31 @@ describe('useNotificationSocket', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(m.refresh).toHaveBeenCalledTimes(1);
     expect(FakeWS.all).toHaveLength(2);
+  });
+
+  it('close 4001 twice in a row: one immediate reconnect, then the normal 1s backoff', async () => {
+    m.refresh.mockResolvedValue(true);
+    renderHook(() => useNotificationSocket(true), { wrapper });
+    FakeWS.all[0].onclose?.({ code: 4001 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(FakeWS.all).toHaveLength(2);
+    FakeWS.all[1].onopen?.();
+    FakeWS.all[1].onclose?.({ code: 4001 }); // no message arrived in between
+    await vi.advanceTimersByTimeAsync(999);
+    expect(FakeWS.all).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(FakeWS.all).toHaveLength(3);
+  });
+
+  it('close 4001 after a message arrived: immediate reconnect again', async () => {
+    m.refresh.mockResolvedValue(true);
+    renderHook(() => useNotificationSocket(true), { wrapper });
+    FakeWS.all[0].onclose?.({ code: 4001 });
+    await vi.advanceTimersByTimeAsync(0);
+    FakeWS.all[1].onmessage?.();
+    FakeWS.all[1].onclose?.({ code: 4001 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(FakeWS.all).toHaveLength(3);
   });
 
   it('close 4001: stops when the refresh fails', async () => {
