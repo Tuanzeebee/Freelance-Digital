@@ -526,6 +526,7 @@ export const jobKeys = {
   nda: (id: string, version = 0) => ['jobs', 'nda', id, version] as const,
   ndaTemplates: ['jobs', 'nda-templates'] as const,
   accessLog: (id: string) => ['jobs', 'access-log', id] as const,
+  stats: ['jobs', 'stats'] as const,
 };
 
 const qs = (o: Record<string, string | undefined>) => {
@@ -536,6 +537,20 @@ const qs = (o: Record<string, string | undefined>) => {
 };
 
 const nextCursor = (last: Page<unknown>) => last.next_cursor || undefined;
+
+/** The client's job counts (spec 2026-10-20-dot1 D2); new_applicants and pending_invitations count open jobs only. */
+export interface JobStats {
+  draft: number;
+  open: number;
+  closed: number;
+  new_applicants: number;
+  pending_invitations: number;
+  nda_open: number;
+}
+
+export function useMyJobStats() {
+  return useQuery({ queryKey: jobKeys.stats, queryFn: () => api<JobStats>('/me/jobs/stats') });
+}
 
 export function useMyJobs(status?: JobStatus) {
   return useInfiniteQuery({

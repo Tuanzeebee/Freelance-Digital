@@ -4,7 +4,6 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import MyWalletView from '../wallet/MyWalletView';
 import ChatMessagesView from './ChatMessagesView';
-import MyProjectsManagementView from './MyProjectsManagementView';
 import ProfileView from './ProfileView';
 import PortfolioView from './PortfolioView';
 import SettingsView from '../shared/SettingsView';
@@ -182,8 +181,6 @@ export default function DashboardView({
     if (restoreDone) writeNav({ role: userRole, tab: activeSidebar, job: navJobId ?? '' });
   }, [restoreDone, userRole, activeSidebar, navJobId]);
 
-  // Projects sub-tabs state (to show both bottom panels from mockup)
-  const [, setProjectSubTab] = useState<'in-progress' | 'completed'>('in-progress');
 
   // Asset Hub (asset-service): views load their own data; only the selection lives here.
   const session = useSession();
@@ -197,7 +194,6 @@ export default function DashboardView({
       sidebar: {
         brand: "Prova",
         overview: "Tổng quan",
-        projects: "Dự án",
         messages: "Tin nhắn",
         wallet: "Ví",
         nfts: "NFT của tôi",
@@ -282,7 +278,6 @@ export default function DashboardView({
       sidebar: {
         brand: "Prova",
         overview: "Overview",
-        projects: "Projects",
         messages: "Messages",
         wallet: "Wallet",
         nfts: "My NFTs",
@@ -426,7 +421,6 @@ export default function DashboardView({
             { id: 'manage-jobs', label: lang === 'VN' ? "Quản lý Job" : "Manage Jobs", icon: List },
             { id: 'ai-matching', label: lang === 'VN' ? "AI Matching Engine" : "AI Match Engine", icon: Brain },
             { id: 'close-job', label: lang === 'VN' ? "Đóng / Xóa Job" : "Close / Delete Job", icon: Trash2 },
-            { id: 'projects', label: lang === 'VN' ? "Dự án của tôi" : "My Projects", icon: FolderGit },
             { id: 'contracts', label: lang === 'VN' ? "Quản lý Hợp đồng" : "Smart Contracts", icon: FileText },
             { id: 'messages', label: lang === 'VN' ? "Tin nhắn" : "Messages", icon: MessageSquare, badge: "2" },
             { id: 'spending', label: lang === 'VN' ? "Spending Dashboard" : "Spending Dashboard", icon: DollarSign },
@@ -442,12 +436,7 @@ export default function DashboardView({
             return (
               <button
                 key={item.id}
-                onClick={() => {
-                  setActiveSidebar(item.id);
-                  if (item.id === 'projects') {
-                    setProjectSubTab('in-progress');
-                  }
-                }}
+                onClick={() => setActiveSidebar(item.id)}
                 className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all duration-200 cursor-pointer ${
                   isActive 
                     ? 'bg-brand-cobalt text-white shadow-sm' 
@@ -471,7 +460,6 @@ export default function DashboardView({
           {userRole === 'freelancer' && [
             { id: 'job-recommendations', label: lang === 'VN' ? "Job Recommendations" : "Job Recommend", icon: Star },
             { id: 'job-list', label: lang === 'VN' ? "Danh sách Job" : "Job Board", icon: List },
-            { id: 'projects', label: lang === 'VN' ? "Dự án của tôi" : "My Projects", icon: FolderGit },
             { id: 'contracts', label: lang === 'VN' ? "Quản lý Hợp đồng" : "Smart Contracts", icon: FileText },
             { id: 'messages', label: lang === 'VN' ? "Tin nhắn" : "Messages", icon: MessageSquare, badge: "2" },
             { id: 'profile', label: lang === 'VN' ? "Hồ sơ của tôi" : "My Profile", icon: User },
@@ -488,12 +476,7 @@ export default function DashboardView({
             return (
               <button
                 key={item.id}
-                onClick={() => {
-                  setActiveSidebar(item.id);
-                  if (item.id === 'projects') {
-                    setProjectSubTab('in-progress');
-                  }
-                }}
+                onClick={() => setActiveSidebar(item.id)}
                 className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all duration-200 cursor-pointer ${
                   isActive 
                     ? 'bg-brand-cobalt text-white shadow-sm' 
@@ -684,7 +667,6 @@ export default function DashboardView({
               <>
                 <button onClick={() => setActiveSidebar('post-job')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'post-job' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Post Job</button>
                 <button onClick={() => setActiveSidebar('ai-matching')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'ai-matching' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>AI Match</button>
-                <button onClick={() => setActiveSidebar('projects')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'projects' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Projects</button>
                 <button onClick={() => setActiveSidebar('contracts')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'contracts' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Contracts</button>
                 <button onClick={() => setActiveSidebar('wallet')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'wallet' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Wallet</button>
                 <button onClick={() => setActiveSidebar('transactions')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'transactions' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Tx History</button>
@@ -692,7 +674,6 @@ export default function DashboardView({
             ) : (
               <>
                 <button onClick={() => setActiveSidebar('job-list')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'job-list' || activeSidebar === 'apply-job' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Job Board</button>
-                <button onClick={() => setActiveSidebar('projects')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'projects' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Projects</button>
                 <button onClick={() => setActiveSidebar('contracts')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'contracts' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Contracts</button>
                 <button onClick={() => setActiveSidebar('profile')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'profile' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Profile</button>
                 <button onClick={() => setActiveSidebar('wallet')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'wallet' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Earnings</button>
@@ -776,6 +757,12 @@ export default function DashboardView({
                   onNavigateToAISuggest={(view) => {
                     setCreatedJob(view.job);
                     setActiveSidebar('ai-suggest');
+                  }}
+                  onEditJob={(view) => {
+                    // ponytail: an open job also goes through the wizard until the single-page edit (wave 1, T12)
+                    setCreatedJob(view.job);
+                    setActiveSidebar('post-job');
+                    setEditingJob(true);
                   }}
                 />
               </motion.div>
@@ -988,27 +975,6 @@ export default function DashboardView({
                 transition={{ duration: 0.35 }}
               >
                 <ChatMessagesView lang={lang} theme={theme} />
-              </motion.div>
-            )}
-
-            {/* PROJECTS VIEW */}
-            {activeSidebar === 'projects' && (
-              <motion.div
-                key="projects-screen"
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -15 }}
-                transition={{ duration: 0.35 }}
-                className="space-y-6"
-              >
-                <MyProjectsManagementView
-                  lang={lang}
-                  theme={theme}
-                  onNavigateToMarketplace={() => setActiveSidebar('asset-marketplace')}
-                  onSellAsset={() => setActiveSidebar('asset-upload')}
-                  onNavigateToEscrow={() => setActiveSidebar('escrow')}
-                  onNavigateToWallet={() => setActiveSidebar('wallet')}
-                />
               </motion.div>
             )}
 
@@ -1335,7 +1301,7 @@ export default function DashboardView({
             )}
 
             {/* FALLBACK GENERAL SUBVIEWS FOR PLACEHOLDER TABS */}
-            {(!['wallet', 'messages', 'projects', 'profile', 'portfolio', 'settings', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-orders', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'forgot-password', 'transactions', 'disputes', 'escrow', 'spending', 'stake-overview', 'financial-report', 'user-management'].includes(activeSidebar)) && (
+            {(!['wallet', 'messages', 'profile', 'portfolio', 'settings', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-orders', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'forgot-password', 'transactions', 'disputes', 'escrow', 'spending', 'stake-overview', 'financial-report', 'user-management'].includes(activeSidebar)) && (
               <motion.div
                 key="fallback-placeholder"
                 initial={{ opacity: 0, scale: 0.98 }}

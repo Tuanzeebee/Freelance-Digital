@@ -12,6 +12,7 @@ const m = vi.hoisted(() => ({
   hasNextPage: false,
   fetchNextPage: vi.fn(),
   error: null as unknown,
+  stats: undefined as unknown,
 }));
 
 vi.mock('../../../lib/jobs', async (importOriginal) => {
@@ -29,6 +30,7 @@ vi.mock('../../../lib/jobs', async (importOriginal) => {
     }),
     useJobProposals: () => ({ data: m.proposals, isLoading: false, error: null, refetch: vi.fn() }),
     useAccessLog: () => ({ data: { items: m.accessLog }, isLoading: false, error: null, refetch: vi.fn() }),
+    useMyJobStats: () => ({ data: m.stats }),
   };
 });
 
@@ -48,9 +50,10 @@ const proposal = (over: Partial<Proposal> = {}): Proposal => ({
 });
 
 function renderView() {
-  const nav = { post: vi.fn(), close: vi.fn(), ai: vi.fn() };
+  const nav = { post: vi.fn(), close: vi.fn(), ai: vi.fn(), edit: vi.fn() };
   render(
-    <ClientManageJobs lang="VN" theme="light" onNavigateToPostJob={nav.post} onNavigateToCloseJob={nav.close} onNavigateToAISuggest={nav.ai} />,
+    <ClientManageJobs lang="VN" theme="light" onNavigateToPostJob={nav.post} onNavigateToCloseJob={nav.close} onNavigateToAISuggest={nav.ai}
+      onEditJob={nav.edit} />,
   );
   return nav;
 }
@@ -65,6 +68,7 @@ describe('ClientManageJobs', () => {
     m.accessLog = [];
     m.hasNextPage = false;
     m.error = null;
+    m.stats = { draft: 1, open: 2, closed: 3, new_applicants: 4, pending_invitations: 5, nda_open: 1 };
   });
   afterEach(cleanup);
 
@@ -79,10 +83,10 @@ describe('ClientManageJobs', () => {
 
   it('draft tab shows only drafts; completed tab shows an empty state', () => {
     renderView();
-    fireEvent.click(screen.getByRole('button', { name: /Nháp \(1\)/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Nháp/ }));
     expect(screen.queryByText('Thiết kế landing page')).toBeNull();
     expect(screen.getByText('Bản nháp logo thương hiệu')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /hoàn thành/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /hoàn thành/i }));
     expect(screen.getByText('Chưa có job nào hoàn thành')).toBeTruthy();
     expect(screen.queryByText('Bản nháp logo thương hiệu')).toBeNull();
   });
@@ -179,7 +183,7 @@ describe('ClientManageJobs', () => {
   it('while more pages exist an empty tab says so instead of claiming nothing exists', () => {
     m.hasNextPage = true;
     renderView();
-    fireEvent.click(screen.getByRole('button', { name: /Đã đóng/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Đã đóng/ }));
     expect(screen.getByText('Chưa thấy job nào trong các trang đã tải')).toBeTruthy();
     expect(screen.queryByText('Không tìm thấy Job nào')).toBeNull();
     expect(screen.getByRole('button', { name: 'Xem thêm' })).toBeTruthy();
@@ -188,9 +192,9 @@ describe('ClientManageJobs', () => {
   it('no Load more on the always-empty In progress / Completed tabs', () => {
     m.hasNextPage = true;
     renderView();
-    fireEvent.click(screen.getByRole('button', { name: /thực hiện/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /thực hiện/ }));
     expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /hoàn thành/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /hoàn thành/i }));
     expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
   });
 
@@ -199,6 +203,33 @@ describe('ClientManageJobs', () => {
     renderView();
     expect(screen.getByText('Thiết kế landing page')).toBeTruthy();
     expect(screen.getByRole('alert')).toBeTruthy();
+  });
+
+  it('the header cards and the tab counts come from the server stats, not the loaded pages', () => {
+    renderView();
+    const stats = screen.getByRole('region', { name: 'Thống kê job' });
+    for (const [label, value] of [['Đang tuyển', '2'], ['Ứng viên mới', '4'], ['Lời mời chờ trả lời', '5'], ['Job NDA đang mở', '1']]) {
+      const card = within(stats).getByText(label).closest('div')?.parentElement as HTMLElement;
+      expect(within(card).getByText(value)).toBeTruthy();
+    }
+    expect(screen.getByRole('tab', { name: /^Tất cả/ }).textContent).toContain('6');
+    expect(screen.getByRole('tab', { name: /^Đã đóng/ }).textContent).toContain('3');
+  });
+
+  it('without stats the tabs show no count and the cards a dash', () => {
+    m.stats = undefined;
+    renderView();
+    expect(screen.getByRole('tab', { name: /^Tất cả/ }).textContent).toBe('Tất cả');
+    expect(within(screen.getByRole('region', { name: 'Thống kê job' })).getAllByText('—')).toHaveLength(4);
+  });
+
+  it('Sửa is offered on drafts and open jobs, not on closed ones, and hands over the job view', () => {
+    m.items = [...m.items, view(job({ id: 'j3', status: 'closed', title: 'Job đã đóng' }))];
+    const nav = renderView();
+    const edits = screen.getAllByRole('button', { name: 'Sửa' });
+    expect(edits).toHaveLength(2);
+    fireEvent.click(edits[1]);
+    expect(nav.edit).toHaveBeenCalledWith(m.items[1]);
   });
 
   it('repeated skills do not produce duplicate React keys', () => {

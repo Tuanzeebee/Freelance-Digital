@@ -30,6 +30,13 @@ vi.mock('../client/ClientPostJobView', async () => {
     },
   };
 });
+vi.mock('../client/ClientManageJobs', () => ({
+  default: (p: { onEditJob: (v: { job: Job }) => void }) => (
+    <div data-testid="manage-jobs">
+      <button onClick={() => p.onEditJob({ job: { id: 'd1', title: 'Nháp logo', status: 'draft' } as Job })}>stub-edit-draft</button>
+    </div>
+  ),
+}));
 vi.mock('../client/ClientAIMatchingView', () => ({
   default: (p: { job?: Job; onEditJob: () => void }) => (
     <div data-testid="matching">
@@ -90,5 +97,20 @@ describe('DashboardView post-job wiring', () => {
     await tab('AI Match');
     await tab('Post Job');
     await wizardIs(/^new/);
+  });
+
+  it('TestDashboard_ManageJobsEdit_OpensTheDraftInTheWizard', async () => {
+    render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="manage-jobs" />);
+    await tab('stub-edit-draft');
+    await wizardIs(/^edit:d1/);
+  });
+
+  it('TestDashboard_MyProjectsMockup_IsGoneForBothRoles', async () => {
+    for (const role of ['client', 'freelancer'] as const) {
+      render(<DashboardView lang="VN" theme="light" initialUserRole={role} initialActiveSidebar="settings" />);
+      expect(screen.queryByRole('button', { name: /Dự án của tôi|My Projects/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Projects' })).toBeNull();
+      cleanup();
+    }
   });
 });
