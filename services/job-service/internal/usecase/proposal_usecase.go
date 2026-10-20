@@ -123,6 +123,9 @@ func (u *ProposalUsecase) Submit(ctx context.Context, v Viewer, jobID uuid.UUID,
 		if err != nil {
 			return err
 		}
+		if err = tx.MarkInvitationApplied(ctx, jobID, v.AccountID, now); err != nil {
+			return err
+		}
 		return enqueueJobEvent(ctx, tx, TopicProposalSubmitted, proposalEvent(j.ID, j.Title, j.ClientID, p))
 	})
 	if err != nil {

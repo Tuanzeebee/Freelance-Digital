@@ -37,18 +37,20 @@ const maxScans = 2
 
 // Handler serves the job endpoints (ADR-008).
 type Handler struct {
-	Jobs      *usecase.JobUsecase
-	Files     *usecase.AttachmentUsecase
-	Proposals *usecase.ProposalUsecase
-	Limiter   Limiter
+	Jobs        *usecase.JobUsecase
+	Files       *usecase.AttachmentUsecase
+	Proposals   *usecase.ProposalUsecase
+	Invitations *usecase.InvitationUsecase
+	Limiter     Limiter
 
 	downloads chan struct{} // semaphore of maxDownloads slots
 	scans     chan struct{} // semaphore of maxScans slots
 }
 
 // New returns a Handler. limiter may be nil (no rate limiting).
-func New(jobs *usecase.JobUsecase, files *usecase.AttachmentUsecase, proposals *usecase.ProposalUsecase, limiter Limiter) *Handler {
-	return &Handler{Jobs: jobs, Files: files, Proposals: proposals, Limiter: limiter,
+func New(jobs *usecase.JobUsecase, files *usecase.AttachmentUsecase, proposals *usecase.ProposalUsecase,
+	invitations *usecase.InvitationUsecase, limiter Limiter) *Handler {
+	return &Handler{Jobs: jobs, Files: files, Proposals: proposals, Invitations: invitations, Limiter: limiter,
 		downloads: make(chan struct{}, maxDownloads), scans: make(chan struct{}, maxScans)}
 }
 
@@ -93,6 +95,11 @@ func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fib
 	api.Put("/jobs/:id/proposals/:pid/client-status", requireIdentity, triage, h.setClientStatus)
 	api.Get("/me/proposals", requireIdentity, read, h.myProposals)
 	api.Post("/me/proposals/:pid/withdraw", requireIdentity, write, h.withdrawProposal)
+
+	api.Post("/jobs/:id/invitations", requireIdentity, write, h.invite)
+	api.Get("/jobs/:id/invitations", requireIdentity, read, h.jobInvitations)
+	api.Get("/me/invitations", requireIdentity, read, h.myInvitations)
+	api.Post("/me/invitations/:iid/decline", requireIdentity, write, h.declineInvitation)
 
 	// Roles are checked in the usecase: a moderator closes through the same call as the owner.
 	api.Get("/moderation/jobs", requireIdentity, read, h.flaggedJobs)
@@ -188,7 +195,11 @@ func fail(c *fiber.Ctx, op string, err error) error {
 	var pe *usecase.PendingError
 	var fre *usecase.NDAFileRejectedError
 	var ve2 *usecase.NDAVersionExistsError
+	var le *usecase.InvitationLimitError
 	switch {
+	case errors.As(err, &le):
+		return FailWithDetails(c, fiber.StatusTooManyRequests, "INVITATION_LIMIT", "this job cannot send that many invitations now",
+			fiber.Map{"daily_left": le.DailyLeft, "total_left": le.TotalLeft})
 	case errors.As(err, &ve):
 		return FailWithDetails(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid input", fiber.Map{"fields": ve.Fields})
 	case errors.Is(err, usecase.ErrValidation):

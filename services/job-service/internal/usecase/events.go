@@ -20,7 +20,8 @@ const (
 	TopicProposalWithdrawn = "job.proposal_withdrawn"
 	TopicJobClosed         = "job.closed"
 	// Wave 1 (spec 2026-10-20-dot1 §3).
-	TopicProposalRejected = "job.proposal_rejected"
+	TopicProposalRejected  = "job.proposal_rejected"
+	TopicInvitationCreated = "job.invitation_created"
 )
 
 // eventSchemaVersion is the schema_version of every payload below.
@@ -49,7 +50,9 @@ type jobEvent struct {
 	// ApplicantIDs: nil is left out (proposal events), an empty non-nil slice is written as [] so a
 	// job.closed with no applicants still has the key. closedEvent guarantees non-nil.
 	ApplicantIDs []uuid.UUID `json:"applicant_ids,omitzero"`
-	OccurredAt   time.Time   `json:"occurred_at"`
+	// FreelancerIDs: the freelancers one job.invitation_created invited.
+	FreelancerIDs []uuid.UUID `json:"freelancer_ids,omitzero"`
+	OccurredAt    time.Time   `json:"occurred_at"`
 }
 
 // proposalEvent is the payload of job.proposal_submitted and job.proposal_withdrawn.

@@ -30,7 +30,20 @@ var (
 	ErrNDAFileRejected = errors.New("nda file rejected")
 	ErrNDAUnchanged    = errors.New("nda unchanged")
 	ErrNDAVersionTaken = errors.New("nda version exists")
+	// Wave 1
+	ErrInvitationLimit = errors.New("invitation limit reached")
 )
+
+// InvitationLimitError is a batch of invitations that would pass the per-job limits; DailyLeft and
+// TotalLeft are what the job can still send. Always returned as *InvitationLimitError; it matches
+// ErrInvitationLimit via errors.Is.
+type InvitationLimitError struct{ DailyLeft, TotalLeft int }
+
+func (e *InvitationLimitError) Error() string {
+	return fmt.Sprintf("invitation limit: %d left today, %d left for the job", e.DailyLeft, e.TotalLeft)
+}
+
+func (e *InvitationLimitError) Is(target error) bool { return target == ErrInvitationLimit }
 
 // NDAFileRejectedError is a PDF NDA the scan refused; Reason is its reject_reason.
 // Always returned as *NDAFileRejectedError; it matches ErrNDAFileRejected via errors.Is.

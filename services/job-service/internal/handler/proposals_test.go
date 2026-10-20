@@ -61,7 +61,7 @@ func TestRegister_Dot1Routes_RateLimitGroups(t *testing.T) {
 		for k, v := range signed(acct, tc.roles) {
 			req.Header.Set(k, v)
 		}
-		resp, err := newApp(New(nil, nil, nil, lim)).Test(req)
+		resp, err := newApp(New(nil, nil, nil, nil, lim)).Test(req)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -72,7 +72,7 @@ func TestRegister_Dot1Routes_RateLimitGroups(t *testing.T) {
 }
 
 func TestRegister_ClientStatus_BadInput(t *testing.T) {
-	app := newApp(New(nil, nil, nil, nil))
+	app := newApp(New(nil, nil, nil, nil, nil))
 	h := signed(uuid.NewString(), "CLIENT")
 	id := uuid.NewString()
 	for _, tc := range []struct {

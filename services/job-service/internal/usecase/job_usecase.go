@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log"
 	"slices"
 	"strings"
 	"time"
@@ -348,6 +349,12 @@ func (u *JobUsecase) Get(ctx context.Context, v *Viewer, id uuid.UUID) (*JobView
 	}
 	if err := logRead(ctx, u.store, j, access, v, nil, u.now()); err != nil {
 		return nil, fmt.Errorf("JobUsecase.Get: %w", err)
+	}
+	// An invited freelancer opened the job (spec 2026-10-20-dot1 D7). Best effort: the read never fails for it.
+	if v != nil && access != AccessOwner && v.isFreelancer() {
+		if err := u.store.MarkInvitationViewed(ctx, j.ID, v.AccountID, u.now()); err != nil {
+			log.Printf("JobUsecase.Get: mark invitation viewed: %v", err)
+		}
 	}
 	return &views[0], nil
 }
