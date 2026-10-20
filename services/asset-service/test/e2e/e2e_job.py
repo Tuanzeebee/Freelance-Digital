@@ -23,9 +23,12 @@ the summary and 403 NDA_REQUIRED until they sign again, and can still reread the
 to an old version is 409 NDA_VERSION_EXISTS; a PDF NDA (purpose nda) is downloadable before signing, logged as
 download_nda, never served by the brief route, and the brief stays 403; a PDF with JavaScript is rejected
 (active_content -> 422 on publish); an NDA file still pending blocks publish (409 NDA_FILE_SCANNING).
+Notifications, Dot 0 (18a-18k): proposal -> the client's bell and websocket (gateway, subprotocols prova.v1 + bearer),
+401/404 on the unsigned sockets, owner close vs moderation close, nda leak check, read state, a re-sent outbox row
+notifies once, RabbitMQ stopped and started (docker stop p3e2e-rabbitmq-1), append-only trigger.
 Stdlib only. Needs postgres redis rabbitmq minio minio-init clamav mailhog + user-service,
-job-service, api-gateway. Run from this directory (see README.md)."""
-import base64, datetime, hashlib, io, json, os, re, struct, subprocess, sys, time, urllib.error, urllib.request, uuid, zipfile, zlib
+job-service, notification-service (up before the job events), api-gateway. Run from this directory (see README.md)."""
+import base64, datetime, hashlib, io, json, os, re, socket, struct, subprocess, sys, time, urllib.error, urllib.request, uuid, zipfile, zlib
 
 GW = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:28080") + "/api/v1"
 MAILHOG = "http://localhost:28025"
@@ -620,8 +623,252 @@ st2, j2 = api("POST", f"/jobs/{pjob}/publish", {"nda_confirmed_hash": "0" * 64},
 check("17m. an NDA file still pending blocks publish -> 409 NDA_FILE_SCANNING",
       st_s == 201 and pend.get("scan_status") == "pending" and st2 == 409 and err(j2).get("code") == "NDA_FILE_SCANNING", (st_s, pend, st2, j2))
 
+# 18. notifications (wave 0): job event -> outbox -> RabbitMQ -> notification-service -> REST bell + websocket
+NOTIF_DIRECT = "ws://localhost:28085/ws"  # notification-service itself (compose.e2e.yml publishes 28085)
+WS_URL = GW.replace("http://", "ws://") + "/ws"
+WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+
+
+def ws_handshake(url, protocols, timeout=10):
+    """Send the upgrade request -> (socket, status, lower-cased response headers, Sec-WebSocket-Accept correct)."""
+    host, port, path = re.fullmatch(r"ws://([^/:]+):(\d+)(/.*)", url).groups()
+    s = socket.create_connection((host, int(port)), timeout=timeout)
+    key = base64.b64encode(os.urandom(16)).decode()
+    s.sendall((f"GET {path} HTTP/1.1\r\nHost: {host}:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+               f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n"
+               + (f"Sec-WebSocket-Protocol: {protocols}\r\n" if protocols else "") + "\r\n").encode())
+    head = b""
+    while not head.endswith(b"\r\n\r\n"):  # byte by byte: never swallow the first frame
+        c = s.recv(1)
+        if not c:
+            break
+        head += c
+    lines = head.decode("latin-1").split("\r\n")
+    hdrs = {k.strip().lower(): v.strip() for k, v in (l.split(":", 1) for l in lines[1:] if ":" in l)}
+    accept = base64.b64encode(hashlib.sha1((key + WS_GUID).encode()).digest()).decode()
+    return s, int(lines[0].split()[1]), hdrs, hdrs.get("sec-websocket-accept") == accept
+
+
+def ws_open(url, protocols):
+    """Handshake that must end in 101 selecting prova.v1 -> the open socket."""
+    s, status, hdrs, accept_ok = ws_handshake(url, protocols)
+    if status != 101 or hdrs.get("sec-websocket-protocol") != "prova.v1" or not accept_ok:
+        s.close()
+        raise RuntimeError(f"upgrade refused: {status} protocol={hdrs.get('sec-websocket-protocol')} accept_ok={accept_ok}")
+    return s
+
+
+def _recvn(s, n):
+    buf = b""
+    while len(buf) < n:
+        c = s.recv(n - len(buf))
+        if not c:
+            raise ConnectionError("websocket closed")
+        buf += c
+    return buf
+
+
+def ws_recv_text(s, timeout=15):
+    """Next text frame (unmasked, 7- or 16-bit length); control frames are skipped. socket.timeout if none in time."""
+    end = time.time() + timeout
+    while True:
+        s.settimeout(max(end - time.time(), 0.01))
+        b0, b1 = _recvn(s, 2)
+        op, n = b0 & 0x0F, b1 & 0x7F
+        if b1 & 0x80:
+            raise ValueError("server frames must not be masked")
+        if n == 126:
+            n = struct.unpack(">H", _recvn(s, 2))[0]
+        elif n == 127:
+            raise ValueError("64-bit frame length is not supported by this client")
+        payload = _recvn(s, n)
+        if op == 1:
+            return payload.decode()
+        if op == 8:
+            raise ConnectionError(f"websocket closed by the server, code {struct.unpack('>H', payload[:2])[0] if payload else None}")
+
+
+def ws_wait(s, pred, timeout=15):
+    """First pushed JSON message for which pred is true, else None after timeout seconds."""
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            m = json.loads(ws_recv_text(s, end - time.time()))
+        except socket.timeout:
+            return None
+        if pred(m):
+            return m
+    return None
+
+
+def notif_wait(tok, kind, pred, timeout=15):
+    """Poll the bell (GET /me/notifications) until a `kind` item with pred(data) shows -> (item or None, page)."""
+    end, page = time.time() + timeout, {}
+    while True:
+        page = api("GET", "/me/notifications?limit=50", None, tok)[1].get("data", {})
+        for it in page.get("items", []):
+            if it["kind"] == kind and pred(it["data"]):
+                return it, page
+        if time.time() > end:
+            return None, page
+        time.sleep(0.5)
+
+
+def open_job(tok, title, body=None):
+    st, j = api("POST", "/jobs", body or job_body(title), tok)
+    jid = j.get("data", {}).get("id", "")
+    st2, j2 = api("POST", f"/jobs/{jid}/publish", None, tok)
+    if not (st == 201 and st2 == 200 and j2["data"]["status"] == "open"):
+        sys.exit(f"cannot open the job '{title}': {st} {st2} {j} {j2}")
+    return jid
+
+
+def outbox_id(proposal_id):
+    return psql(f"SELECT id FROM job.outbox WHERE routing_key='job.proposal_submitted' AND payload->>'proposal_id'='{proposal_id}'")
+
+
+def psql_err(sql):
+    r = subprocess.run(["docker", "exec", "p3e2e-postgres-1", "psql", "-U", "freelance", "-c", sql], capture_output=True, text=True)
+    return r.returncode, r.stderr
+
+
+subprocess.run(["docker", "exec", "p3e2e-redis-1", "redis-cli", "-n", "0", "EVAL",
+                "for _,k in ipairs(redis.call('keys','auth:rl:*')) do redis.call('del',k) end", "0"], capture_output=True)
+nc, _ = new_account("notifclient")
+nf, _ = new_account("notiffreelancer", "FREELANCER")
+cid = claims(nc)["sub"]
+
+# 18a. a proposal reaches the client's bell
+jn1 = open_job(nc, "Notification job")
+st, j = api("POST", f"/jobs/{jn1}/proposals", proposal, nf)
+p_a = j.get("data", {}).get("id", "")
+sub_a, page = notif_wait(nc, "job.proposal_submitted", lambda d: d.get("job_id") == jn1)
+check("18a. freelancer applies -> 201; the client's bell gets job.proposal_submitted for that job (proposal_id, unread, unread_count >= 1)",
+      st == 201 and sub_a is not None and sub_a["data"].get("proposal_id") == p_a and sub_a["read_at"] is None
+      and page.get("unread_count", 0) >= 1, (st, sub_a, page.get("unread_count")))
+
+# 18b. websocket through the gateway: 101 selecting prova.v1, then a pushed notification
+st_w, msg = 0, None
+try:
+    sock, open_err = ws_open(WS_URL, f"prova.v1, bearer.{nc}"), None
+except Exception as e:  # noqa: BLE001 -- reported through the check
+    sock, open_err = None, e
+if sock:
+    st_w, jw = api("POST", f"/me/proposals/{p_a}/withdraw", None, nf)
+    msg = ws_wait(sock, lambda m: m.get("type") == "notification" and m["notification"]["kind"] == "job.proposal_withdrawn")
+    sock.close()
+check("18b. websocket via the gateway -> 101 selecting prova.v1; the withdrawal is pushed as type=notification kind=job.proposal_withdrawn",
+      sock is not None and msg is not None and st_w == 200 and msg["notification"]["data"].get("job_id") == jn1
+      and msg["notification"]["data"].get("proposal_id") == p_a, (open_err, msg))
+
+# 18c. the gateway refuses an unauthenticated socket
+s1, st_none, _, _ = ws_handshake(WS_URL, "prova.v1")
+s2, st_junk, _, _ = ws_handshake(WS_URL, "prova.v1, bearer.not-a-token")
+s1.close()
+s2.close()
+check("18c. the gateway socket without a token -> 401, with a junk token -> 401", st_none == 401 and st_junk == 401, (st_none, st_junk))
+
+# 18d. notification-service itself trusts only the gateway's signature
+s1, st_unsigned, _, _ = ws_handshake(NOTIF_DIRECT, None)
+s2, st_path, _, _ = ws_handshake(f"{NOTIF_DIRECT}/{cid}", None)
+s1.close()
+s2.close()
+check("18d. notification-service direct: /ws without the gateway signature -> 401; /ws/<account id> -> 404",
+      st_unsigned == 401 and st_path == 404, (st_unsigned, st_path))
+
+# 18e. the owner closes the job: the applicant is told, the owner is not told about their own action
+st, j = api("POST", f"/jobs/{jn1}/proposals", proposal, nf)
+st_c, jc = api("POST", f"/jobs/{jn1}/close", {"reason": "hired someone else"}, nc)
+closed_f, _ = notif_wait(nf, "job.closed", lambda d: d.get("job_id") == jn1)
+page_c = api("GET", "/me/notifications?limit=50", None, nc)[1].get("data", {})  # the same event already reached the freelancer
+own = [it for it in page_c.get("items", []) if it["kind"] in ("job.closed", "job.removed_by_moderation") and it["data"].get("job_id") == jn1]
+check("18e. the freelancer re-applies, the client closes the job -> the freelancer gets job.closed; the client gets nothing about their own close",
+      st == 201 and st_c == 200 and closed_f is not None and closed_f["data"].get("job_title") and not own, (st, st_c, closed_f, own))
+
+# 18f. a moderator removes a job that has an applicant
+jn2 = open_job(nc, "Moderated notification job")
+st, j = api("POST", f"/jobs/{jn2}/proposals", proposal, nf)
+why = f"fake brand logo {RUN}"
+st_m, jm = api("POST", f"/moderation/jobs/{jn2}/close", {"reason": why}, mod)
+removed, _ = notif_wait(nc, "job.removed_by_moderation", lambda d: d.get("job_id") == jn2)
+closed_f, _ = notif_wait(nf, "job.closed", lambda d: d.get("job_id") == jn2)
+check("18f. moderator closes a job with an applicant -> the client gets job.removed_by_moderation with the plain reason, the applicant job.closed",
+      st == 201 and st_m == 200 and removed is not None and removed["data"].get("reason") == why
+      and closed_f is not None, (st, st_m, removed, closed_f))
+
+# 18g. a confidential job leaks nothing but ids and the title into the notification
+st, j = api("POST", "/jobs", {**nda_body, "title": f"Confidential notification {RUN}"}, nc)
+jn3 = j.get("data", {}).get("id", "")
+prev = api("GET", f"/jobs/{jn3}/nda", None, nc)[1].get("data", {}).get("nda_hash", "")
+st_p, jp = api("POST", f"/jobs/{jn3}/publish", {"nda_confirmed_hash": prev}, nc)
+signed_hash = api("GET", f"/jobs/{jn3}/nda", None, nf)[1].get("data", {}).get("nda_hash", "")
+st_s, js = api("POST", f"/jobs/{jn3}/nda/accept", {"nda_hash": signed_hash}, nf)
+st_a, ja = api("POST", f"/jobs/{jn3}/proposals", proposal, nf)
+nda_note, _ = notif_wait(nc, "job.proposal_submitted", lambda d: d.get("job_id") == jn3)
+check("18g. proposal on an nda job -> the notification's data keys stay within {job_id, job_title, proposal_id}",
+      st == 201 and st_p == 200 and st_s == 201 and st_a == 201 and nda_note is not None
+      and {"job_id", "proposal_id"} <= set(nda_note["data"]) <= {"job_id", "job_title", "proposal_id"}, (st, st_p, st_s, st_a, nda_note))
+
+# 18h. read state
+st, jr = api("POST", f"/me/notifications/{sub_a['id']}/read", None, nc)
+st_other = api("POST", f"/me/notifications/{sub_a['id']}/read", None, nf)[0]
+st_all, jall = api("POST", "/me/notifications/read-all", None, nc)
+page_after = api("GET", "/me/notifications?limit=50", None, nc)[1].get("data", {})
+check("18h. POST /:id/read sets read_at; another account marking it -> 404; read-all brings unread_count to 0",
+      st == 200 and jr["data"].get("read_at") and st_other == 404 and st_all == 200
+      and page_after.get("unread_count") == 0 and page_after["items"] and all(it["read_at"] for it in page_after["items"]),
+      (st, jr, st_other, st_all, page_after.get("unread_count")))
+
+# 18i. an event the relay sends twice notifies once (UNIQUE source_event_id + recipient)
+oid = outbox_id(p_a)
+count_sql = f"SELECT count(*) FROM notification.notifications WHERE source_event_id='{oid}' AND recipient_id='{cid}'"
+before = psql(count_sql)
+psql(f"UPDATE job.outbox SET published_at = NULL WHERE id = '{oid}'")
+end = time.time() + 15
+while not psql(f"SELECT published_at FROM job.outbox WHERE id='{oid}'") and time.time() < end:
+    time.sleep(0.3)
+republished = bool(psql(f"SELECT published_at FROM job.outbox WHERE id='{oid}'"))
+while time.time() < end:  # the redelivery has been consumed (acked) once the queue is empty
+    q = subprocess.run(["docker", "exec", "p3e2e-rabbitmq-1", "rabbitmqctl", "-q", "list_queues", "name", "messages"],
+                       capture_output=True, text=True).stdout
+    if re.search(r"^notification-service\.events\s+0\s*$", q, re.M):
+        break
+    time.sleep(0.3)
+after = psql(count_sql)
+page = api("GET", "/me/notifications?limit=50", None, nc)[1].get("data", {})
+dups = [it for it in page.get("items", []) if it["kind"] == "job.proposal_submitted" and it["data"].get("proposal_id") == p_a]
+check("18i. the outbox row is un-published and the relay sends it again -> the client still has exactly one notification for it",
+      oid and before == "1" and republished and after == "1" and len(dups) == 1, (oid, before, republished, after, len(dups)))
+
+# 18j. broker down: the proposal still succeeds, the event waits in the outbox, the consumer reconnects
+jn4 = open_job(nc, "Broker outage job")
+subprocess.run(["docker", "stop", "p3e2e-rabbitmq-1"], capture_output=True)
+try:
+    st, j = api("POST", f"/jobs/{jn4}/proposals", proposal, nf)
+    p_j = j.get("data", {}).get("id", "")
+    time.sleep(3)  # a few relay rounds with the broker down
+    waiting = psql(f"SELECT count(*) FROM job.outbox WHERE routing_key='job.proposal_submitted' AND payload->>'proposal_id'='{p_j}' AND published_at IS NULL")
+finally:
+    subprocess.run(["docker", "start", "p3e2e-rabbitmq-1"], capture_output=True)
+end = time.time() + 90
+while time.time() < end and subprocess.run(["docker", "inspect", "-f", "{{.State.Health.Status}}", "p3e2e-rabbitmq-1"],
+                                           capture_output=True, text=True).stdout.strip() != "healthy":
+    time.sleep(1)
+sub_j, _ = notif_wait(nc, "job.proposal_submitted", lambda d: d.get("job_id") == jn4, timeout=45)
+done = psql(f"SELECT count(*) FROM job.outbox WHERE routing_key='job.proposal_submitted' AND payload->>'proposal_id'='{p_j}' AND published_at IS NOT NULL")
+check("18j. RabbitMQ stopped: the proposal is still 201 and its outbox row waits; after the broker is back the client gets the notification",
+      st == 201 and waiting == "1" and sub_j is not None and done == "1", (st, waiting, sub_j, done))
+
+# 18k. the notification table is append-only except read_at
+rc_u, e_u = psql_err(f"UPDATE notification.notifications SET kind = 'x.y' WHERE id = '{sub_a['id']}'")
+rc_d, e_d = psql_err(f"DELETE FROM notification.notifications WHERE id = '{sub_a['id']}'")
+kept = psql(f"SELECT kind FROM notification.notifications WHERE id='{sub_a['id']}'")
+check("18k. psql UPDATE of kind and DELETE on notification.notifications are both refused by the trigger; the row is unchanged",
+      rc_u != 0 and "not allowed" in e_u and rc_d != 0 and "not allowed" in e_d and kept == "job.proposal_submitted",
+      (rc_u, e_u, rc_d, e_d, kept))
+
 # keep the persistent test DB tidy for the next run
-for tok, jid in ((client, job), (bad, bj), (both, own), (client, nda_job), (client, tjob), (client, fjob)):
+for tok, jid in ((client, job), (bad, bj), (both, own), (client, nda_job), (client, tjob), (client, fjob), (nc, jn3), (nc, jn4)):
     api("POST", f"/jobs/{jid}/close", {"reason": "e2e cleanup"}, tok)
 
 print(f"\n{sum(results)}/{len(results)} passed")
