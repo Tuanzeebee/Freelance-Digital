@@ -55,6 +55,23 @@ describe('NdaGate', () => {
   });
   afterEach(cleanup);
 
+  it('says signing does not commit to apply but still binds (spec D3), right above the agree box', () => {
+    render(<NdaGate lang="VN" view={view} />);
+    openDialog();
+    const vn = screen.getByText(
+      'Ký NDA không bắt buộc bạn phải ứng tuyển. Dù không ứng tuyển, bạn vẫn phải giữ bí mật những gì đã xem và trả lại hoặc xoá tài liệu đúng thời hạn ghi trong NDA.',
+    );
+    expect(vn.compareDocumentPosition(agree()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    cleanup();
+    render(<NdaGate lang="EN" view={view} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Read and sign the NDA' }));
+    expect(
+      screen.getByText(
+        "Signing the NDA does not commit you to apply. Even if you don't, you must keep what you saw confidential and return or delete the materials within the periods the NDA sets.",
+      ),
+    ).toBeTruthy();
+  });
+
   it('offers the public summary and a button, and keeps the NDA closed until asked', () => {
     render(<NdaGate lang="VN" view={view} />);
     expect(screen.getByRole('heading', { name: 'Ký NDA để xem chi tiết' })).toBeTruthy();

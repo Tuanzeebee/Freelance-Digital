@@ -39,6 +39,8 @@ describe('notificationText', () => {
   const cases: [string, Record<string, string>, string, string][] = [
     ['job.proposal_submitted', { job_title: 'Logo' }, 'Có đề xuất mới cho job “Logo”', 'New proposal for “Logo”'],
     ['job.proposal_withdrawn', { job_title: 'Logo' }, 'Một freelancer đã rút đề xuất khỏi job “Logo”', 'A freelancer withdrew from “Logo”'],
+    ['job.proposal_rejected', { job_title: 'Logo' }, 'Đề xuất của bạn cho job “Logo” không được chọn', 'Your proposal for “Logo” was not selected'],
+    ['job.invitation_created', { job_title: 'Logo' }, 'Bạn được mời ứng tuyển job “Logo”', 'You were invited to apply to “Logo”'],
     ['job.closed', { job_title: 'Logo' }, 'Job “Logo” đã đóng, đề xuất của bạn không còn được xét', '“Logo” was closed; your proposal is no longer considered'],
     ['job.removed_by_moderation', { job_title: 'Logo', reason: 'spam' }, 'Job “Logo” đã bị kiểm duyệt gỡ: spam', '“Logo” was removed by moderation: spam'],
     ['asset.detection_completed', { verdict: 'clean' }, 'Đã có kết quả kiểm tra tài sản (clean)', 'Asset check finished (clean)'],
@@ -64,6 +66,8 @@ describe('notificationTarget', () => {
     expect(notificationTarget(note('job.proposal_submitted'))).toEqual({ role: 'client', tab: 'manage-jobs' });
     expect(notificationTarget(note('job.removed_by_moderation'))).toEqual({ role: 'client', tab: 'manage-jobs' });
     expect(notificationTarget(note('job.closed'))).toEqual({ role: 'freelancer', tab: 'job-list' });
+    expect(notificationTarget(note('job.proposal_rejected', { job_id: 'J' }))).toEqual({ role: 'freelancer', tab: 'my-proposals' });
+    expect(notificationTarget(note('job.invitation_created', { job_id: 'J' }))).toEqual({ role: 'freelancer', tab: 'invitations' });
     expect(notificationTarget(note('asset.detection_completed'))).toEqual({ tab: 'asset-unlist' });
     expect(notificationTarget(note('asset.registry_confirmed'))).toEqual({ tab: 'asset-unlist' });
     expect(notificationTarget(note('x.y'))).toBeNull();

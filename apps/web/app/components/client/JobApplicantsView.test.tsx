@@ -39,6 +39,7 @@ vi.mock('../../../lib/profile', async (orig) => ({
   useProfileCards: () => ({ data: m.cards }),
 }));
 vi.mock('../../../lib/api', async (orig) => ({ ...(await orig<typeof import('../../../lib/api')>()), api: m.api }));
+vi.mock('./InviteDialog', () => ({ default: (p: { freelancerIds: string[] }) => <div role="dialog">invite:{p.freelancerIds.join(',')}</div> }));
 vi.mock('../workspace/ProfileView', () => ({ default: (p: { profileData?: { name?: string } }) => <div data-testid="profile">{p.profileData?.name}</div> }));
 
 const job = (over: Partial<Job> = {}): Job => ({
@@ -205,6 +206,21 @@ describe('JobApplicantsView', () => {
     expect(m.accessAction).toBe('download_nda');
     fireEvent.click(screen.getByRole('button', { name: 'Tải thêm' }));
     expect(m.fetchNextAccess).toHaveBeenCalled();
+  });
+
+  it('a viewer with no open proposal and no invitation can be invited, once per person', () => {
+    m.access = [
+      { id: 'e1', job_id: 'j1', account_id: 'f1', attachment_id: null, action: 'view_details', at: '2026-10-05T03:04:00Z' },
+      { id: 'e2', job_id: 'j1', account_id: 'f5', attachment_id: null, action: 'view_details', at: '2026-10-05T03:05:00Z' },
+      { id: 'e3', job_id: 'j1', account_id: 'f5', attachment_id: 'a1', action: 'download', at: '2026-10-05T03:06:00Z' },
+      { id: 'e4', job_id: 'j1', account_id: 'f6', attachment_id: null, action: 'view_details', at: '2026-10-05T03:07:00Z' },
+    ] satisfies AccessEntry[];
+    m.invitations = [{ id: 'i1', job_id: 'j1', freelancer_id: 'f6', message: '', status: 'invited', created_at: '', updated_at: '' }] satisfies Invitation[];
+    renderPage(job({ visibility: 'nda' }), 'viewers');
+    const buttons = screen.getAllByRole('button', { name: 'Mời ứng tuyển' }); // f1 applied, f6 invited
+    expect(buttons).toHaveLength(1);
+    fireEvent.click(buttons[0]);
+    expect(screen.getByRole('dialog').textContent).toBe('invite:f5');
   });
 
   it('markup in a cover letter or a name is shown as text', () => {

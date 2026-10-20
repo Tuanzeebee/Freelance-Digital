@@ -182,6 +182,8 @@ export interface MyProposal {
   proposal: Proposal;
   job_title: string;
   job_status: JobStatus;
+  /** The client rejected it; the only client-side state a freelancer sees (spec D4). */
+  rejected: boolean;
 }
 
 /** An invitation to apply (spec D7); `applied` once the freelancer sent a proposal. */
@@ -194,6 +196,23 @@ export interface Invitation {
   created_at: string;
   updated_at: string;
 }
+
+/** GET /me/invitations: the invitation with its job's title and status. */
+export interface MyInvitation {
+  invitation: Invitation;
+  job_title: string;
+  job_status: JobStatus;
+}
+
+/** POST /jobs/:id/invitations. Skipped (not an error): already_invited, already_applied, own_account. */
+export interface InviteResult {
+  invited: Invitation[];
+  skipped: { freelancer_id: string; reason: string }[];
+}
+
+/** job-service invitation limits (spec D7). */
+export const MAX_INVITE_MESSAGE = 500;
+export const MAX_INVITES_PER_CALL = 20;
 
 /** ai-service POST /matching/score, one per requested id. `score` is null when the freelancer is not indexed. */
 export interface FitScore {
@@ -580,6 +599,7 @@ export const jobKeys = {
   detail: (id: string) => ['jobs', 'detail', id] as const,
   proposals: (id: string) => ['jobs', 'proposals', id] as const,
   myProposals: ['jobs', 'my-proposals'] as const,
+  myInvitations: ['jobs', 'my-invitations'] as const,
   /** version 0 = the current one; every version of a job sits under ['jobs', 'nda', id]. */
   nda: (id: string, version = 0) => ['jobs', 'nda', id, version] as const,
   ndaTemplates: ['jobs', 'nda-templates'] as const,
@@ -723,6 +743,14 @@ export function useMyProposals() {
   });
 }
 
+/** The freelancer's invitations, newest first (the latest 100; deleted jobs left out). */
+export function useMyInvitations() {
+  return useQuery({
+    queryKey: jobKeys.myInvitations,
+    queryFn: async () => (await api<{ items: MyInvitation[] }>('/me/invitations')).items,
+  });
+}
+
 /** Every write invalidates all job caches (lists, details, proposal counts). */
 export function useJobMutations() {
   const qc = useQueryClient();
@@ -779,6 +807,15 @@ export function useJobMutations() {
     setClientStatus: useMutation({
       mutationFn: (v: { jobId: string; proposalId: string; status: ClientStatus }) =>
         api<Proposal>(`/jobs/${v.jobId}/proposals/${v.proposalId}/client-status`, { method: 'PUT', body: { status: v.status } }),
+      onSuccess,
+    }),
+    invite: useMutation({
+      mutationFn: (v: { jobId: string; freelancerIds: string[]; message: string }) =>
+        api<InviteResult>(`/jobs/${v.jobId}/invitations`, { body: { freelancer_ids: v.freelancerIds, message: v.message } }),
+      onSuccess,
+    }),
+    declineInvitation: useMutation({
+      mutationFn: (id: string) => api<Invitation>(`/me/invitations/${id}/decline`, { method: 'POST' }),
       onSuccess,
     }),
     withdrawProposal: useMutation({

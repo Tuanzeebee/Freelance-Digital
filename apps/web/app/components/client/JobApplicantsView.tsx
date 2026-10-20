@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useId, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AlertTriangle, Eye, Mail, Users } from 'lucide-react';
 
@@ -23,9 +23,9 @@ import {
   type Proposal,
 } from '../../../lib/jobs';
 import { toProfileData, useProfileCards, type ProfileCard, type PublicProfile } from '../../../lib/profile';
-import { useDialogFocus } from '../../../lib/useDialogFocus';
-import { DetailsLayout, FilterTabs, ProgressBar, ProjectCard } from '../project-ui';
+import { DetailsLayout, Dialog, DIALOG_BTN, FilterTabs, ProgressBar, ProjectCard } from '../project-ui';
 import ProfileView, { type FreelancerProfileData } from '../workspace/ProfileView';
+import InviteDialog from './InviteDialog';
 
 type PageTab = 'applicants' | 'invited' | 'viewers';
 type SortBy = 'fit' | 'price' | 'newest';
@@ -71,6 +71,7 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
   const [rejecting, setRejecting] = useState<{ p: Proposal; trigger: HTMLElement } | null>(null);
   const [profile, setProfile] = useState<FreelancerProfileData | null>(null);
   const [profileError, setProfileError] = useState('');
+  const [inviteIds, setInviteIds] = useState<string[] | null>(null);
 
   const proposals = useJobProposals(job.id);
   const list = proposals.data ?? [];
@@ -315,6 +316,8 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
     </ul>
   );
 
+  const applied = new Set(list.filter((p) => p.status === 'submitted').map((p) => p.freelancer_id));
+  const offered = new Set<string>();
   const viewersTab = (
     <>
       <FilterTabs
@@ -338,15 +341,27 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
         empty(Eye, t('Chưa ai mở tài liệu của job này.', "Nobody has opened this job's documents yet."))
       ) : (
         <ul className="space-y-3">
-          {entries.map((e) => (
-            <li key={e.id} className={`${ROW} space-y-1`}>
-              <div className="flex items-center justify-between gap-3">
-                {nameLink(e.account_id)}
-                <span className="text-[11px] text-slate-400 dark:text-slate-500 font-bold shrink-0">{formatDate(e.at, lang)}</span>
-              </div>
-              <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 break-words">{actionLabel(e)}</p>
-            </li>
-          ))}
+          {entries.map((e) => {
+            // One "Mời ứng tuyển" per person, on their newest row, for whoever has no open proposal and no invitation.
+            const invitable = job.status === 'open' && !applied.has(e.account_id) && !invited.has(e.account_id) && !offered.has(e.account_id);
+            if (invitable) offered.add(e.account_id);
+            return (
+              <li key={e.id} className={`${ROW} space-y-1`}>
+                <div className="flex items-center justify-between gap-3">
+                  {nameLink(e.account_id)}
+                  <span className="text-[11px] text-slate-400 dark:text-slate-500 font-bold shrink-0">{formatDate(e.at, lang)}</span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 break-words">{actionLabel(e)}</p>
+                  {invitable && (
+                    <button type="button" onClick={() => setInviteIds([e.account_id])} className={`${LINK} shrink-0`}>
+                      {t('Mời ứng tuyển', 'Invite to apply')}
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
       {log.hasNextPage && (
@@ -409,17 +424,35 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
       </DetailsLayout>
 
       {rejecting && (
-        <RejectDialog
-          lang={lang}
-          name={nameOf(rejecting.p.freelancer_id)}
+        <Dialog
+          title={t(`Loại ${nameOf(rejecting.p.freelancer_id)}?`, `Reject ${nameOf(rejecting.p.freelancer_id)}?`)}
           returnFocusTo={rejecting.trigger}
           onClose={() => setRejecting(null)}
-          onConfirm={() => {
-            setStatus(rejecting.p, 'rejected');
-            setRejecting(null);
-          }}
-        />
+          actions={
+            <>
+              <button type="button" onClick={() => setRejecting(null)} className={DIALOG_BTN.cancel}>
+                {t('Huỷ', 'Cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setStatus(rejecting.p, 'rejected');
+                  setRejecting(null);
+                }}
+                className={DIALOG_BTN.danger}
+              >
+                {t('Loại ứng viên', 'Reject applicant')}
+              </button>
+            </>
+          }
+        >
+          <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 leading-relaxed">
+            {t('Freelancer sẽ được báo là không được chọn. Không hoàn tác được.', 'The freelancer will be told they were not selected. This cannot be undone.')}
+          </p>
+        </Dialog>
       )}
+
+      {inviteIds && <InviteDialog lang={lang} jobId={job.id} freelancerIds={inviteIds} onClose={() => setInviteIds(null)} />}
 
       {/* The freelancer's public profile, read-only for the client (same as AI Matching). */}
       <AnimatePresence>
@@ -439,46 +472,3 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
   );
 }
 
-function RejectDialog({ lang, name, returnFocusTo, onClose, onConfirm }: {
-  lang: 'VN' | 'EN';
-  name: string;
-  returnFocusTo: HTMLElement;
-  onClose: () => void;
-  onConfirm: () => void;
-}) {
-  const isVN = lang === 'VN';
-  const ref = useRef<HTMLDivElement>(null);
-  const titleId = useId();
-  useDialogFocus(ref, onClose, returnFocusTo);
-  return (
-    <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/40 backdrop-blur-sm p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div
-        ref={ref}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-        className="w-full max-w-sm outline-none bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800 rounded-3xl shadow-xl p-6 space-y-4"
-      >
-        <h2 id={titleId} className="text-base font-extrabold text-slate-950 dark:text-white font-heading break-words">
-          {isVN ? `Loại ${name}?` : `Reject ${name}?`}
-        </h2>
-        <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 leading-relaxed">
-          {isVN ? 'Freelancer sẽ được báo là không được chọn. Không hoàn tác được.' : 'The freelancer will be told they were not selected. This cannot be undone.'}
-        </p>
-        <div className="flex justify-end gap-2.5">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold cursor-pointer"
-          >
-            {isVN ? 'Huỷ' : 'Cancel'}
-          </button>
-          <button type="button" onClick={onConfirm} className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold cursor-pointer">
-            {isVN ? 'Loại ứng viên' : 'Reject applicant'}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}

@@ -18,6 +18,8 @@ const T = {
     open: 'Đọc và ký NDA',
     dialogTitle: 'Thoả thuận bảo mật (NDA)',
     agree: 'Tôi đã đọc và đồng ý NDA này',
+    noCommit:
+      'Ký NDA không bắt buộc bạn phải ứng tuyển. Dù không ứng tuyển, bạn vẫn phải giữ bí mật những gì đã xem và trả lại hoặc xoá tài liệu đúng thời hạn ghi trong NDA.',
     sign: 'Ký NDA',
     signing: 'Đang ký...',
     changed: 'NDA vừa thay đổi, vui lòng đọc lại.',
@@ -38,6 +40,8 @@ const T = {
     open: 'Read and sign the NDA',
     dialogTitle: 'Non-disclosure agreement (NDA)',
     agree: 'I have read and agree to this NDA',
+    noCommit:
+      "Signing the NDA does not commit you to apply. Even if you don't, you must keep what you saw confidential and return or delete the materials within the periods the NDA sets.",
     sign: 'Sign NDA',
     signing: 'Signing...',
     changed: 'The NDA has just changed, please read it again.',
@@ -176,6 +180,8 @@ function SignDialog({ lang, jobId, version, returnFocusTo, onClose }: { lang: La
             <>
               {data && <NdaTermsView lang={lang} terms={data} jobId={jobId} fileVersion={version ?? 0} />}
               {!readOnly && (
+              <>
+              <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 leading-relaxed">{t.noCommit}</p>
               <label className="flex items-start gap-2.5 text-xs font-extrabold text-slate-800 dark:text-slate-200 cursor-pointer">
                 <input
                   type="checkbox"
@@ -188,6 +194,7 @@ function SignDialog({ lang, jobId, version, returnFocusTo, onClose }: { lang: La
                 />
                 <span>{t.agree}</span>
               </label>
+              </>
               )}
             </>
           )}

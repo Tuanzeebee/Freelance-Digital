@@ -24,6 +24,9 @@ import {
   rejectReasonText,
   toJobInput,
   priceVsBudget,
+  MAX_INVITE_MESSAGE,
+  MAX_INVITES_PER_CALL,
+  useMyInvitations,
   type Proposal,
   sortApplicants,
   uploadAttachment,
@@ -603,5 +606,47 @@ describe('applicant helpers (spec 2026-10-20-dot1 D10)', () => {
   it('sortApplicants by price ascending and by newest', () => {
     expect(sortApplicants(list, 'price', fit).map((x) => x.id)).toEqual(['2', '3', '4', '1']);
     expect(sortApplicants(list, 'newest', fit).map((x) => x.id)).toEqual(['4', '2', '3', '1']);
+  });
+});
+
+describe('invitations (spec 2026-10-20-dot1 D7)', () => {
+  const fetchMock = vi.fn();
+  beforeEach(() => {
+    vi.stubGlobal('fetch', fetchMock);
+    setAccessToken('tok');
+  });
+  afterEach(() => {
+    fetchMock.mockReset();
+    vi.unstubAllGlobals();
+  });
+  const setup = () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return function Wrapper({ children }: { children: ReactNode }) {
+      return createElement(QueryClientProvider, { client: qc }, children);
+    };
+  };
+
+  it('limits match job-service', () => {
+    expect(MAX_INVITE_MESSAGE).toBe(500);
+    expect(MAX_INVITES_PER_CALL).toBe(20);
+  });
+
+  it('invite posts the ids and the message; declineInvitation posts to that invitation', async () => {
+    fetchMock.mockResolvedValueOnce(ok({ invited: [], skipped: [] }, 201)).mockResolvedValueOnce(ok({ id: 'i1', status: 'declined' }));
+    const { result } = renderHook(() => useJobMutations(), { wrapper: setup() });
+    await result.current.invite.mutateAsync({ jobId: 'j1', freelancerIds: ['f1', 'f2'], message: 'Chào' });
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/jobs/j1/invitations');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ freelancer_ids: ['f1', 'f2'], message: 'Chào' });
+    await result.current.declineInvitation.mutateAsync('i1');
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/v1/me/invitations/i1/decline');
+    expect(fetchMock.mock.calls[1][1].method).toBe('POST');
+  });
+
+  it('useMyInvitations reads the items', async () => {
+    const item = { invitation: { id: 'i1' }, job_title: 'Logo', job_status: 'open' };
+    fetchMock.mockResolvedValueOnce(ok({ items: [item] }));
+    const { result } = renderHook(() => useMyInvitations(), { wrapper: setup() });
+    await waitFor(() => expect(result.current.data).toEqual([item]));
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/me/invitations');
   });
 });

@@ -40,6 +40,15 @@ vi.mock('../client/ClientManageJobs', () => ({
     </div>
   ),
 }));
+vi.mock('../freelancer/MyProposalsView', () => ({
+  default: (p: { onOpenJob: (id: string) => void }) => (
+    <div data-testid="my-proposals">
+      <button onClick={() => p.onOpenJob('J7')}>stub-open-job</button>
+    </div>
+  ),
+}));
+vi.mock('../freelancer/MyInvitationsView', () => ({ default: () => <div data-testid="my-invitations" /> }));
+vi.mock('../freelancer/FreelancerApplyJobView', () => ({ default: (p: { job: JobView }) => <div data-testid="apply">{p.job.job.title}</div> }));
 vi.mock('../client/JobApplicantsView', () => ({
   default: (p: { job: JobView; initialTab?: string; onBack: () => void }) => (
     <div data-testid="applicants">
@@ -124,6 +133,19 @@ describe('DashboardView post-job wiring', () => {
     await waitFor(() => expect(window.location.search).toBe('?role=client&tab=job-applicants&job=j5'));
     await tab('stub-back');
     await screen.findByTestId('manage-jobs');
+  });
+
+  it('TestDashboard_FreelancerMenu_ProposalsAndInvitations_OpenTheJob', async () => {
+    api.mockResolvedValue({ job: { id: 'J7', title: 'Logo mới', status: 'open' }, attachments: [], applicants_count: 0 });
+    render(<DashboardView lang="VN" theme="light" initialUserRole="freelancer" initialActiveSidebar="job-list" />);
+    await tab('Đề xuất của tôi');
+    await tab('stub-open-job');
+    await waitFor(() => expect(screen.getByTestId('apply').textContent).toBe('Logo mới'));
+    expect(api).toHaveBeenCalledWith('/jobs/J7');
+    await waitFor(() => expect(window.location.search).toBe('?role=freelancer&tab=apply-job&job=J7'));
+    await tab('Lời mời');
+    await screen.findByTestId('my-invitations');
+    expect(screen.queryByText(/đang được phát triển/)).toBeNull(); // a known tab, not the placeholder
   });
 
   it('TestDashboard_EditJob_OnlyExplicitEditReopensPublishedJob', async () => {

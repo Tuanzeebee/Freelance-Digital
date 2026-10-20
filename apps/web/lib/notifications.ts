@@ -133,6 +133,10 @@ export function notificationText(n: AppNotification, lang: Lang): string {
       return t(`Có đề xuất mới cho job “${title}”`, `New proposal for “${title}”`);
     case 'job.proposal_withdrawn':
       return t(`Một freelancer đã rút đề xuất khỏi job “${title}”`, `A freelancer withdrew from “${title}”`);
+    case 'job.proposal_rejected':
+      return t(`Đề xuất của bạn cho job “${title}” không được chọn`, `Your proposal for “${title}” was not selected`);
+    case 'job.invitation_created':
+      return t(`Bạn được mời ứng tuyển job “${title}”`, `You were invited to apply to “${title}”`);
     case 'job.closed':
       return t(
         `Job “${title}” đã đóng, đề xuất của bạn không còn được xét`,
@@ -164,6 +168,10 @@ export function notificationTarget(n: AppNotification): OpenRequest | null {
       return { role: 'client', tab: 'manage-jobs' };
     case 'job.closed':
       return { role: 'freelancer', tab: 'job-list' };
+    case 'job.proposal_rejected':
+      return { role: 'freelancer', tab: 'my-proposals' };
+    case 'job.invitation_created':
+      return { role: 'freelancer', tab: 'invitations' };
     case 'asset.detection_completed':
     case 'asset.registry_confirmed':
       return { tab: 'asset-unlist' };

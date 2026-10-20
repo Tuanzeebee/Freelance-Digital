@@ -13,6 +13,8 @@ import FreelancerJobListView from '../freelancer/FreelancerJobListView';
 import FreelancerApplyJobView from '../freelancer/FreelancerApplyJobView';
 import ClientManageJobs from '../client/ClientManageJobs';
 import JobApplicantsView from '../client/JobApplicantsView';
+import MyProposalsView from '../freelancer/MyProposalsView';
+import MyInvitationsView from '../freelancer/MyInvitationsView';
 import ClientAISuggest from '../client/ClientAISuggest';
 import FreelancerRecommendations from '../freelancer/FreelancerRecommendations';
 import ClientCloseJob from '../client/ClientCloseJob';
@@ -72,7 +74,9 @@ import {
   Sun,
   Moon,
   FileSpreadsheet,
-  DollarSign
+  DollarSign,
+  Send,
+  Mail
 } from 'lucide-react';
 
 interface DashboardViewProps {
@@ -178,6 +182,9 @@ export default function DashboardView({
     }
   }
   const openJob = (jobId: string, tab: 'apply-job' | 'job-applicants') => {
+    // Drop the tab's previous job so it never shows while the requested one loads.
+    if (tab === 'apply-job') setSelectedJobData(null);
+    else setSelectedApplicantsJob(null);
     setActiveSidebar(tab);
     setPendingOpen({ jobId, tab });
   };
@@ -455,7 +462,7 @@ export default function DashboardView({
             { id: 'disputes', label: lang === 'VN' ? "Tranh chấp & Bản quyền" : "Disputes & Copyright", icon: ShieldAlert },
             { id: 'settings', label: lang === 'VN' ? "Cài đặt" : "Settings", icon: Settings }
           ].map((item) => {
-            const isActive = activeSidebar === item.id;
+            const isActive = activeSidebar === item.id || (item.id === 'manage-jobs' && activeSidebar === 'job-applicants');
             const Icon = item.icon;
             return (
               <button
@@ -484,6 +491,8 @@ export default function DashboardView({
           {userRole === 'freelancer' && [
             { id: 'job-recommendations', label: lang === 'VN' ? "Job Recommendations" : "Job Recommend", icon: Star },
             { id: 'job-list', label: lang === 'VN' ? "Danh sách Job" : "Job Board", icon: List },
+            { id: 'my-proposals', label: lang === 'VN' ? "Đề xuất của tôi" : "My proposals", icon: Send },
+            { id: 'invitations', label: lang === 'VN' ? "Lời mời" : "Invitations", icon: Mail },
             { id: 'contracts', label: lang === 'VN' ? "Quản lý Hợp đồng" : "Smart Contracts", icon: FileText },
             { id: 'messages', label: lang === 'VN' ? "Tin nhắn" : "Messages", icon: MessageSquare, badge: "2" },
             { id: 'profile', label: lang === 'VN' ? "Hồ sơ của tôi" : "My Profile", icon: User },
@@ -495,7 +504,7 @@ export default function DashboardView({
             { id: 'disputes', label: lang === 'VN' ? "Tranh chấp & Bản quyền" : "Disputes & Copyright", icon: ShieldAlert },
             { id: 'settings', label: lang === 'VN' ? "Cài đặt" : "Settings", icon: Settings }
           ].map((item) => {
-            const isActive = activeSidebar === item.id || (item.id === 'job-list' && activeSidebar === 'apply-job') || (item.id === 'manage-jobs' && activeSidebar === 'job-applicants');
+            const isActive = activeSidebar === item.id || (item.id === 'job-list' && activeSidebar === 'apply-job');
             const Icon = item.icon;
             return (
               <button
@@ -918,6 +927,30 @@ export default function DashboardView({
                     setActiveSidebar('apply-job');
                   }}
                 />
+              </motion.div>
+            )}
+
+            {/* FREELANCER: MY PROPOSALS AND INVITATIONS */}
+            {activeSidebar === 'my-proposals' && (
+              <motion.div
+                key="my-proposals-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35, ease: "easeInOut" }}
+              >
+                <MyProposalsView lang={lang} onOpenJob={(id) => openJob(id, 'apply-job')} />
+              </motion.div>
+            )}
+            {activeSidebar === 'invitations' && (
+              <motion.div
+                key="invitations-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35, ease: "easeInOut" }}
+              >
+                <MyInvitationsView lang={lang} onOpenJob={(id) => openJob(id, 'apply-job')} />
               </motion.div>
             )}
 
@@ -1352,7 +1385,7 @@ export default function DashboardView({
             )}
 
             {/* FALLBACK GENERAL SUBVIEWS FOR PLACEHOLDER TABS */}
-            {(!['wallet', 'messages', 'profile', 'portfolio', 'settings', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'job-applicants', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-orders', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'forgot-password', 'transactions', 'disputes', 'escrow', 'spending', 'stake-overview', 'financial-report', 'user-management'].includes(activeSidebar)) && (
+            {(!['wallet', 'messages', 'profile', 'portfolio', 'settings', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'job-applicants', 'my-proposals', 'invitations', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-orders', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'forgot-password', 'transactions', 'disputes', 'escrow', 'spending', 'stake-overview', 'financial-report', 'user-management'].includes(activeSidebar)) && (
               <motion.div
                 key="fallback-placeholder"
                 initial={{ opacity: 0, scale: 0.98 }}
