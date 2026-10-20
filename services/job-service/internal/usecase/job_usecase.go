@@ -352,6 +352,18 @@ func (u *JobUsecase) Get(ctx context.Context, v *Viewer, id uuid.UUID) (*JobView
 	return &views[0], nil
 }
 
+// Stats counts the client's own live jobs for the Manage Jobs header (spec 2026-10-20-dot1 D2).
+func (u *JobUsecase) Stats(ctx context.Context, v Viewer) (*entity.JobStats, error) {
+	if !v.isClient() {
+		return nil, ErrForbidden
+	}
+	st, err := u.store.JobStats(ctx, v.AccountID)
+	if err != nil {
+		return nil, fmt.Errorf("JobUsecase.Stats: %w", err)
+	}
+	return &st, nil
+}
+
 // ListMine pages the client's own jobs, newest first, optionally of one status.
 func (u *JobUsecase) ListMine(ctx context.Context, v Viewer, status, cursor string) (*Page[JobView], error) {
 	return u.listMine(ctx, v, status, cursor, defaultPageSize)

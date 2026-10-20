@@ -459,12 +459,18 @@ func (u *JobUsecase) AcceptNDA(ctx context.Context, v Viewer, jobID uuid.UUID, h
 
 // AccessLog pages the access log of a job, newest first, for the job's owner or a
 // moderator; for anyone else the job does not exist. Entries carry no IP and no
-// hash (decision Q8).
-func (u *JobUsecase) AccessLog(ctx context.Context, v Viewer, jobID uuid.UUID, cursor string) (*Page[entity.AccessEntry], error) {
-	return u.accessLog(ctx, v, jobID, cursor, accessLogPageSize)
+// hash (decision Q8). action narrows the page to one access action; "" is all of them.
+func (u *JobUsecase) AccessLog(ctx context.Context, v Viewer, jobID uuid.UUID, cursor, action string) (*Page[entity.AccessEntry], error) {
+	return u.accessLog(ctx, v, jobID, cursor, action, accessLogPageSize)
 }
 
-func (u *JobUsecase) accessLog(ctx context.Context, v Viewer, jobID uuid.UUID, cursor string, limit int) (*Page[entity.AccessEntry], error) {
+func (u *JobUsecase) accessLog(ctx context.Context, v Viewer, jobID uuid.UUID, cursor, action string, limit int) (*Page[entity.AccessEntry], error) {
+	switch action {
+	case "", actionView, actionDownload, actionDownloadNDA:
+	default:
+		return nil, fmt.Errorf("JobUsecase.AccessLog: %w", &ValidationError{Fields: map[string]string{
+			"action": "must be one of: view_details, download, download_nda"}})
+	}
 	j, err := u.store.JobByID(ctx, jobID)
 	if errors.Is(err, repository.ErrNotFound) {
 		return nil, ErrNotFound
@@ -479,7 +485,7 @@ func (u *JobUsecase) accessLog(ctx context.Context, v Viewer, jobID uuid.UUID, c
 	if err != nil {
 		return nil, fmt.Errorf("JobUsecase.AccessLog: %w", err)
 	}
-	rows, err := u.store.AccessLog(ctx, jobID, after, limit+1)
+	rows, err := u.store.AccessLog(ctx, jobID, action, after, limit+1)
 	if err != nil {
 		return nil, fmt.Errorf("JobUsecase.AccessLog: %w", err)
 	}

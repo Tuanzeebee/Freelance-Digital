@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -21,12 +22,13 @@ var ErrActiveProposal = errors.New("active proposal exists")
 const maxProposalList = 200
 
 // proposalCols is qualified with the alias p, because ProposalsOf joins job.jobs (id and status clash).
-const proposalCols = `p.id, p.job_id, p.freelancer_id, p.price_vnd, p.days, p.cover_letter, p.flags, p.status, p.created_at, p.updated_at, p.withdrawn_at`
+const proposalCols = `p.id, p.job_id, p.freelancer_id, p.price_vnd, p.days, p.cover_letter, p.flags, p.status,
+	p.client_status, p.client_status_at, p.created_at, p.updated_at, p.withdrawn_at`
 
 func scanProposal(row pgx.Row) (entity.Proposal, error) {
 	var p entity.Proposal
 	err := row.Scan(&p.ID, &p.JobID, &p.FreelancerID, &p.PriceVND, &p.Days, &p.CoverLetter, &p.Flags, &p.Status,
-		&p.CreatedAt, &p.UpdatedAt, &p.WithdrawnAt)
+		&p.ClientStatus, &p.ClientStatusAt, &p.CreatedAt, &p.UpdatedAt, &p.WithdrawnAt)
 	return p, err
 }
 
@@ -35,10 +37,10 @@ func scanProposal(row pgx.Row) (entity.Proposal, error) {
 func (t *Tx) InsertProposal(ctx context.Context, p *entity.Proposal) error {
 	_, err := t.tx.Exec(ctx, `
 		INSERT INTO job.proposals (id, job_id, freelancer_id, price_vnd, days, cover_letter, flags, status,
-			created_at, updated_at, withdrawn_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+			client_status, created_at, updated_at, withdrawn_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
 		p.ID, p.JobID, p.FreelancerID, p.PriceVND, p.Days, p.CoverLetter, orEmpty(p.Flags), p.Status,
-		p.CreatedAt, p.UpdatedAt, p.WithdrawnAt)
+		p.ClientStatus, p.CreatedAt, p.UpdatedAt, p.WithdrawnAt)
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == "uq_proposals_active" {
 		return fmt.Errorf("Tx.InsertProposal: %w", ErrActiveProposal)
@@ -70,6 +72,18 @@ func (t *Tx) SaveProposal(ctx context.Context, p *entity.Proposal) error {
 	}
 	if tag.RowsAffected() == 0 {
 		return fmt.Errorf("Tx.SaveProposal: %w", ErrNotFound)
+	}
+	return nil
+}
+
+// SetProposalClientStatus writes the owner's triage of a proposal.
+func (t *Tx) SetProposalClientStatus(ctx context.Context, id uuid.UUID, status string, at time.Time) error {
+	tag, err := t.tx.Exec(ctx, `UPDATE job.proposals SET client_status = $2, client_status_at = $3 WHERE id = $1`, id, status, at)
+	if err != nil {
+		return fmt.Errorf("Tx.SetProposalClientStatus: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("Tx.SetProposalClientStatus: %w", ErrNotFound)
 	}
 	return nil
 }
@@ -137,7 +151,7 @@ func (s *Store) ProposalsOf(ctx context.Context, freelancerID uuid.UUID) ([]Prop
 		var x ProposalWithJob
 		p := &x.Proposal
 		err := r.Scan(&p.ID, &p.JobID, &p.FreelancerID, &p.PriceVND, &p.Days, &p.CoverLetter, &p.Flags, &p.Status,
-			&p.CreatedAt, &p.UpdatedAt, &p.WithdrawnAt, &x.JobTitle, &x.JobStatus)
+			&p.ClientStatus, &p.ClientStatusAt, &p.CreatedAt, &p.UpdatedAt, &p.WithdrawnAt, &x.JobTitle, &x.JobStatus)
 		return x, err
 	})
 	if err != nil {

@@ -19,6 +19,8 @@ const (
 	TopicProposalSubmitted = "job.proposal_submitted"
 	TopicProposalWithdrawn = "job.proposal_withdrawn"
 	TopicJobClosed         = "job.closed"
+	// Wave 1 (spec 2026-10-20-dot1 §3).
+	TopicProposalRejected = "job.proposal_rejected"
 )
 
 // eventSchemaVersion is the schema_version of every payload below.

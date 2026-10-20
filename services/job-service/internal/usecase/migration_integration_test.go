@@ -255,3 +255,28 @@ func TestMigration0006_Down_AllPublished_RoundTrips(t *testing.T) {
 		}
 	}
 }
+
+// 0007 adds the client-side proposal status and the invitations table (spec 2026-10-20-dot1 §3).
+// Both are derived workflow state, not evidence, so its down simply drops them.
+func TestMigration0007_UpDown(t *testing.T) {
+	pool, ctx := migratedDB(t, 7), context.Background()
+	var status string
+	if err := pool.QueryRow(ctx, `SELECT column_default FROM information_schema.columns
+		WHERE table_schema = 'job' AND table_name = 'proposals' AND column_name = 'client_status'`).Scan(&status); err != nil ||
+		!strings.Contains(status, "new") {
+		t.Fatalf("client_status default = %q, %v; want 'new'", status, err)
+	}
+	for _, step := range []string{"down", "up"} {
+		if err := runMigration(pool, 7, step); err != nil {
+			t.Fatalf("0007 %s: %v", step, err)
+		}
+	}
+	if err := runMigration(pool, 7, "down"); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.tables
+		WHERE table_schema = 'job' AND table_name = 'invitations'`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("invitations tables after down = %d, %v; want 0", n, err)
+	}
+}

@@ -60,6 +60,8 @@ func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fib
 	write := h.rateLimit("write", 30, time.Minute)
 	upload := h.rateLimit("upload", 20, time.Minute)
 	nda := h.rateLimit("nda", 10, time.Minute)
+	// one call per proposal the client opens or sorts, so it gets a read-sized budget of its own
+	triage := h.rateLimit("triage", 120, time.Minute)
 
 	api := app.Group("/api/v1")
 	api.Get("/jobs", optionalIdentity, read, h.listOpen)
@@ -72,6 +74,7 @@ func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fib
 	api.Post("/jobs/:id/close", requireIdentity, write, h.closeJob)
 	api.Delete("/jobs/:id", requireIdentity, write, h.deleteJob)
 	api.Get("/me/jobs", requireIdentity, read, h.myJobs)
+	api.Get("/me/jobs/stats", requireIdentity, read, h.jobStats)
 
 	api.Get("/jobs/:id/nda", requireIdentity, read, h.ndaTerms)
 	api.Get("/jobs/:id/nda/file", requireIdentity, read, h.ndaFile)
@@ -87,6 +90,7 @@ func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fib
 
 	api.Post("/jobs/:id/proposals", requireIdentity, write, h.submitProposal)
 	api.Get("/jobs/:id/proposals", requireIdentity, read, h.jobProposals)
+	api.Put("/jobs/:id/proposals/:pid/client-status", requireIdentity, triage, h.setClientStatus)
 	api.Get("/me/proposals", requireIdentity, read, h.myProposals)
 	api.Post("/me/proposals/:pid/withdraw", requireIdentity, write, h.withdrawProposal)
 
@@ -361,6 +365,17 @@ func (h *Handler) myJobs(c *fiber.Ctx) error {
 	})
 }
 
+// jobStats counts the client's jobs for the Manage Jobs header.
+func (h *Handler) jobStats(c *fiber.Ctx) error {
+	return asViewer(c, func(v usecase.Viewer) error {
+		st, err := h.Jobs.Stats(c.Context(), v)
+		if err != nil {
+			return fail(c, "job stats", err)
+		}
+		return OK(c, st)
+	})
+}
+
 func (h *Handler) flaggedJobs(c *fiber.Ctx) error {
 	return asViewer(c, func(v usecase.Viewer) error {
 		p, err := h.Jobs.ListFlagged(c.Context(), v, c.Query("cursor"))
@@ -574,7 +589,7 @@ func (h *Handler) acceptNDA(c *fiber.Ctx) error {
 // accessLog pages who read an nda job and its files, for the owner or a moderator.
 func (h *Handler) accessLog(c *fiber.Ctx) error {
 	return withJob(c, func(v usecase.Viewer, id uuid.UUID) error {
-		p, err := h.Jobs.AccessLog(c.Context(), v, id, c.Query("cursor"))
+		p, err := h.Jobs.AccessLog(c.Context(), v, id, c.Query("cursor"), c.Query("action"))
 		if err != nil {
 			return fail(c, "access log", err)
 		}

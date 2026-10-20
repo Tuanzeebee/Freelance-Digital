@@ -29,10 +29,43 @@ func toProposal(v usecase.Viewer, p entity.Proposal) any {
 	return publicProposal{Proposal: p}
 }
 
-type proposalWithJob struct {
+// ownProposal is a freelancer's own proposal: no moderation flags and no client-side status, which
+// only the job's owner sees (spec 2026-10-20-dot1 D4). myProposalItem.Rejected is all they learn.
+type ownProposal struct {
+	entity.Proposal
+	Flags          *struct{} `json:"flags,omitempty"`
+	ClientStatus   *struct{} `json:"client_status,omitempty"`
+	ClientStatusAt *struct{} `json:"client_status_at,omitempty"`
+}
+
+type myProposalItem struct {
 	Proposal  any    `json:"proposal"`
 	JobTitle  string `json:"job_title"`
 	JobStatus string `json:"job_status"`
+	Rejected  bool   `json:"rejected"`
+}
+
+// myProposalItems is the freelancer's list as sent: a moderator still gets the flags, nobody gets
+// the client status.
+func myProposalItems(v usecase.Viewer, rows []usecase.ProposalWithJob) []myProposalItem {
+	items := make([]myProposalItem, len(rows))
+	for i, r := range rows {
+		own := ownProposal{Proposal: *r.Proposal}
+		var p any = own
+		if v.IsModerator() {
+			p = struct {
+				ownProposal
+				Flags []string `json:"flags"`
+			}{own, r.Proposal.Flags}
+		}
+		items[i] = myProposalItem{Proposal: p, JobTitle: r.JobTitle, JobStatus: r.JobStatus, Rejected: r.Proposal.ClientStatus == "rejected"}
+	}
+	return items
+}
+
+// clientStatusRequest is the JSON body of PUT /jobs/:id/proposals/:pid/client-status.
+type clientStatusRequest struct {
+	Status string `json:"status"`
 }
 
 func (h *Handler) submitProposal(c *fiber.Ctx) error {
@@ -69,11 +102,26 @@ func (h *Handler) myProposals(c *fiber.Ctx) error {
 		if err != nil {
 			return fail(c, "my proposals", err)
 		}
-		items := make([]proposalWithJob, len(ps))
-		for i, p := range ps {
-			items[i] = proposalWithJob{Proposal: toProposal(v, *p.Proposal), JobTitle: p.JobTitle, JobStatus: p.JobStatus}
+		return OK(c, fiber.Map{"items": myProposalItems(v, ps)})
+	})
+}
+
+// setClientStatus is the owner's triage of one proposal of their job.
+func (h *Handler) setClientStatus(c *fiber.Ctx) error {
+	return withJob(c, func(v usecase.Viewer, jobID uuid.UUID) error {
+		pid, ok := paramID(c, "pid")
+		if !ok {
+			return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "proposal not found")
 		}
-		return OK(c, fiber.Map{"items": items})
+		var req clientStatusRequest
+		if err := c.BodyParser(&req); err != nil {
+			return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
+		}
+		p, err := h.Proposals.SetClientStatus(c.Context(), v, jobID, pid, req.Status)
+		if err != nil {
+			return fail(c, "set client status", err)
+		}
+		return OK(c, toProposal(v, *p))
 	})
 }
 
