@@ -22,6 +22,7 @@ const (
 	// Wave 1 (spec 2026-10-20-dot1 §3).
 	TopicProposalRejected  = "job.proposal_rejected"
 	TopicInvitationCreated = "job.invitation_created"
+	TopicJobUpdated        = "job.updated"
 )
 
 // eventSchemaVersion is the schema_version of every payload below.
@@ -52,7 +53,12 @@ type jobEvent struct {
 	ApplicantIDs []uuid.UUID `json:"applicant_ids,omitzero"`
 	// FreelancerIDs: the freelancers one job.invitation_created invited.
 	FreelancerIDs []uuid.UUID `json:"freelancer_ids,omitzero"`
-	OccurredAt    time.Time   `json:"occurred_at"`
+	// job.updated: the revision, the names of the fields it changed (never their values) and whether it asks
+	// for reconfirmation; a pointer, so false is still written.
+	Revision      int       `json:"revision,omitempty"`
+	ChangedFields []string  `json:"changed_fields,omitzero"`
+	Important     *bool     `json:"important,omitempty"`
+	OccurredAt    time.Time `json:"occurred_at"`
 }
 
 // proposalEvent is the payload of job.proposal_submitted and job.proposal_withdrawn.

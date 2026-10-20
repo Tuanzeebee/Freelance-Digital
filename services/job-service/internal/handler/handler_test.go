@@ -92,6 +92,7 @@ func TestFail_SentinelErrors_StatusAndCode(t *testing.T) {
 		{usecase.ErrAttachmentsPending, 409, "ATTACHMENTS_PENDING"},
 		{usecase.ErrAttachmentLimit, 409, "ATTACHMENT_LIMIT"},
 		{usecase.ErrAlreadyApplied, 409, "ALREADY_APPLIED"},
+		{usecase.ErrJobChanged, 409, "JOB_CHANGED"},
 		{usecase.ErrRateLimited, 429, "RATE_LIMITED"},
 		{usecase.ErrScanUnavailable, 503, "SCAN_UNAVAILABLE"},
 		{errors.New("pq: connection refused at 10.0.0.5"), 500, "INTERNAL"},

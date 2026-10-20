@@ -68,6 +68,14 @@ func myProposalItems(v usecase.Viewer, rows []usecase.ProposalWithJob) []myPropo
 	return items
 }
 
+// reconfirmRequest is the JSON body of POST /me/proposals/:pid/reconfirm: the revision the freelancer read, and
+// the price and days they keep (or change).
+type reconfirmRequest struct {
+	Revision int   `json:"revision"`
+	PriceVND int64 `json:"price_vnd"`
+	Days     int   `json:"days"`
+}
+
 // clientStatusRequest is the JSON body of PUT /jobs/:id/proposals/:pid/client-status.
 type clientStatusRequest struct {
 	Status string `json:"status"`
@@ -127,6 +135,34 @@ func (h *Handler) setClientStatus(c *fiber.Ctx) error {
 			return fail(c, "set client status", err)
 		}
 		return OK(c, toProposal(v, *p))
+	})
+}
+
+func (h *Handler) reconfirmProposal(c *fiber.Ctx) error {
+	return asViewer(c, func(v usecase.Viewer) error {
+		id, ok := paramID(c, "pid")
+		if !ok {
+			return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "proposal not found")
+		}
+		var req reconfirmRequest
+		if err := c.BodyParser(&req); err != nil {
+			return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
+		}
+		p, err := h.Proposals.Reconfirm(c.Context(), v, id, req.Revision, req.PriceVND, req.Days)
+		if err != nil {
+			return fail(c, "reconfirm proposal", err)
+		}
+		return OK(c, toOwnProposal(v, *p))
+	})
+}
+
+func (h *Handler) jobRevisions(c *fiber.Ctx) error {
+	return withJob(c, func(v usecase.Viewer, jobID uuid.UUID) error {
+		items, err := h.Jobs.Revisions(c.Context(), &v, jobID)
+		if err != nil {
+			return fail(c, "job revisions", err)
+		}
+		return OK(c, fiber.Map{"items": items})
 	})
 }
 

@@ -157,6 +157,7 @@ func (u *JobUsecase) Update(ctx context.Context, v Viewer, id uuid.UUID, in JobI
 				return err
 			}
 		}
+		before := *j // applyInput replaces the fields (never edits their slices in place)
 		if err = applyInput(j, in); err != nil {
 			return err
 		}
@@ -165,7 +166,10 @@ func (u *JobUsecase) Update(ctx context.Context, v Viewer, id uuid.UUID, in JobI
 		}
 		j.UpdatedAt = now
 		out = j
-		return tx.SaveJob(ctx, j)
+		if err = tx.SaveJob(ctx, j); err != nil || j.Status != statusOpen {
+			return err
+		}
+		return recordRevision(ctx, tx, v.AccountID, &before, j, now)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("JobUsecase.Update: %w", err)

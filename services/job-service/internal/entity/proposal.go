@@ -21,7 +21,11 @@ type Proposal struct {
 	// list never carries it, only whether it is rejected (spec 2026-10-20-dot1 D4).
 	ClientStatus   string     `json:"client_status"`
 	ClientStatusAt *time.Time `json:"client_status_at"`
-	CreatedAt      time.Time  `json:"created_at"`
-	UpdatedAt      time.Time  `json:"updated_at"`
-	WithdrawnAt    *time.Time `json:"withdrawn_at"`
+	// ReconfirmRevision is the job revision an important edit asks the freelancer to confirm the proposal
+	// against (spec D13); nil when nothing is pending. Both the owner and the freelancer see it.
+	ReconfirmRevision *int       `json:"reconfirm_revision"`
+	ReconfirmedAt     *time.Time `json:"reconfirmed_at"`
+	CreatedAt         time.Time  `json:"created_at"`
+	UpdatedAt         time.Time  `json:"updated_at"`
+	WithdrawnAt       *time.Time `json:"withdrawn_at"`
 }

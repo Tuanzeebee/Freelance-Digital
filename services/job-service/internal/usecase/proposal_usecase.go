@@ -68,12 +68,17 @@ func validateProposal(in ProposalInput) error {
 		c.fail("cover_letter", "contains invalid UTF-8")
 	}
 	c.text("cover_letter", in.CoverLetter, minCoverLetter, maxCoverLetter)
-	c.amount("price_vnd", in.PriceVND, minBudgetVND, maxBudgetVND)
-	c.amount("days", int64(in.Days), 1, maxDays)
+	checkTerms(&c, in.PriceVND, in.Days)
 	if len(c.f) == 0 {
 		return nil
 	}
 	return &ValidationError{Fields: c.f}
+}
+
+// checkTerms checks a proposal's price and days, the part a reconfirmation may change.
+func checkTerms(c *checker, priceVND int64, days int) {
+	c.amount("price_vnd", priceVND, minBudgetVND, maxBudgetVND)
+	c.amount("days", int64(days), 1, maxDays)
 }
 
 // Submit applies to an open job as a freelancer. The owner cannot apply to their
@@ -171,6 +176,56 @@ func (u *ProposalUsecase) Withdraw(ctx context.Context, v Viewer, id uuid.UUID) 
 	})
 	if err != nil {
 		return nil, fmt.Errorf("ProposalUsecase.Withdraw: %w", err)
+	}
+	return out, nil
+}
+
+// Reconfirm keeps the freelancer's proposal after an important edit of the job (spec D13). revision is the
+// one they read: if the client edited again meanwhile it is ErrJobChanged and they read the changes again. Price
+// and days may change within the usual limits; the cover letter stays. Nothing pending, a withdrawn or rejected
+// proposal, or a job no longer open is ErrInvalidState; someone else's proposal is ErrNotFound.
+func (u *ProposalUsecase) Reconfirm(ctx context.Context, v Viewer, proposalID uuid.UUID, revision int, priceVND int64, days int) (*entity.Proposal, error) {
+	if !v.isFreelancer() {
+		return nil, ErrForbidden
+	}
+	c := checker{f: map[string]string{}, publish: true}
+	if checkTerms(&c, priceVND, days); len(c.f) > 0 {
+		return nil, fmt.Errorf("ProposalUsecase.Reconfirm: %w", &ValidationError{Fields: c.f})
+	}
+	var out *entity.Proposal
+	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
+		// the job first, like Update, which locks it before it flags the proposals
+		jobID, err := tx.ProposalJobID(ctx, proposalID)
+		if errors.Is(err, repository.ErrNotFound) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		j, err := lockJob(ctx, tx, jobID)
+		if err != nil {
+			return err
+		}
+		p, err := tx.LockProposal(ctx, proposalID)
+		if err != nil {
+			return err
+		}
+		if p.FreelancerID != v.AccountID {
+			return ErrNotFound
+		}
+		if p.ReconfirmRevision == nil || p.Status != proposalSubmitted || p.ClientStatus == clientRejected || j.Status != statusOpen {
+			return ErrInvalidState
+		}
+		if *p.ReconfirmRevision != revision {
+			return ErrJobChanged
+		}
+		now := u.now()
+		p.PriceVND, p.Days, p.ReconfirmRevision, p.ReconfirmedAt, p.UpdatedAt = priceVND, days, nil, &now, now
+		out = p
+		return tx.SaveReconfirm(ctx, p)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("ProposalUsecase.Reconfirm: %w", err)
 	}
 	return out, nil
 }

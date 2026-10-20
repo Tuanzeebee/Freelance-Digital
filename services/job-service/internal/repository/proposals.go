@@ -23,12 +23,12 @@ const maxProposalList = 200
 
 // proposalCols is qualified with the alias p, because ProposalsOf joins job.jobs (id and status clash).
 const proposalCols = `p.id, p.job_id, p.freelancer_id, p.price_vnd, p.days, p.cover_letter, p.flags, p.status,
-	p.client_status, p.client_status_at, p.created_at, p.updated_at, p.withdrawn_at`
+	p.client_status, p.client_status_at, p.reconfirm_revision, p.reconfirmed_at, p.created_at, p.updated_at, p.withdrawn_at`
 
 func scanProposal(row pgx.Row) (entity.Proposal, error) {
 	var p entity.Proposal
 	err := row.Scan(&p.ID, &p.JobID, &p.FreelancerID, &p.PriceVND, &p.Days, &p.CoverLetter, &p.Flags, &p.Status,
-		&p.ClientStatus, &p.ClientStatusAt, &p.CreatedAt, &p.UpdatedAt, &p.WithdrawnAt)
+		&p.ClientStatus, &p.ClientStatusAt, &p.ReconfirmRevision, &p.ReconfirmedAt, &p.CreatedAt, &p.UpdatedAt, &p.WithdrawnAt)
 	return p, err
 }
 
@@ -151,7 +151,8 @@ func (s *Store) ProposalsOf(ctx context.Context, freelancerID uuid.UUID) ([]Prop
 		var x ProposalWithJob
 		p := &x.Proposal
 		err := r.Scan(&p.ID, &p.JobID, &p.FreelancerID, &p.PriceVND, &p.Days, &p.CoverLetter, &p.Flags, &p.Status,
-			&p.ClientStatus, &p.ClientStatusAt, &p.CreatedAt, &p.UpdatedAt, &p.WithdrawnAt, &x.JobTitle, &x.JobStatus)
+			&p.ClientStatus, &p.ClientStatusAt, &p.ReconfirmRevision, &p.ReconfirmedAt, &p.CreatedAt, &p.UpdatedAt, &p.WithdrawnAt,
+			&x.JobTitle, &x.JobStatus)
 		return x, err
 	})
 	if err != nil {

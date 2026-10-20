@@ -280,3 +280,30 @@ func TestMigration0007_UpDown(t *testing.T) {
 		t.Fatalf("invitations tables after down = %d, %v; want 0", n, err)
 	}
 }
+
+// 0008 adds the append-only job revisions and the reconfirmation columns (spec 2026-10-20-dot1 §3). A revision is
+// what the applicants were told, so its down refuses while any exists, like 0006 with unpublished events.
+func TestMigration0008_UpDown(t *testing.T) {
+	pool, ctx := migratedDB(t, 8), context.Background()
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.columns WHERE table_schema = 'job'
+		AND table_name = 'proposals' AND column_name IN ('reconfirm_revision', 'reconfirmed_at')`).Scan(&n); err != nil || n != 2 {
+		t.Fatalf("reconfirm columns = %d, %v; want 2", n, err)
+	}
+	for _, step := range []string{"down", "up"} {
+		if err := runMigration(pool, 8, step); err != nil {
+			t.Fatalf("0008 %s: %v", step, err)
+		}
+	}
+	j := legacyNDAJob(t, pool)
+	if _, err := pool.Exec(ctx, `INSERT INTO job.job_revisions (job_id, revision, changed, important, created_by, created_at)
+		VALUES ($1, 1, '{"title": ["a", "b"]}', false, $2, now())`, j.ID, j.ClientID); err != nil {
+		t.Fatal(err)
+	}
+	if err := runMigration(pool, 8, "down"); err == nil || !strings.Contains(err.Error(), "refusing to roll back 0008") {
+		t.Fatalf("0008 down = %v, want the refusal", err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM job.job_revisions`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("revisions after the refused down = %d, %v; want 1", n, err)
+	}
+}

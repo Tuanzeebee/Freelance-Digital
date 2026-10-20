@@ -32,6 +32,7 @@ var (
 	ErrNDAVersionTaken = errors.New("nda version exists")
 	// Wave 1
 	ErrInvitationLimit = errors.New("invitation limit reached")
+	ErrJobChanged      = errors.New("job changed since that revision")
 )
 
 // InvitationLimitError is a batch of invitations that would pass the per-job limits; DailyLeft and

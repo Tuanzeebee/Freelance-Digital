@@ -74,6 +74,8 @@ func TestRegister_Dot1Routes_RateLimitGroups(t *testing.T) {
 	}{
 		{"client status has its own triage limit", "PUT", "/api/v1/jobs/" + id + "/proposals/" + id + "/client-status", "CLIENT", "triage:acct:" + acct, 120},
 		{"job stats is a read", "GET", "/api/v1/me/jobs/stats", "CLIENT", "read:acct:" + acct, 120},
+		{"revisions is a read", "GET", "/api/v1/jobs/" + id + "/revisions", "FREELANCER", "read:acct:" + acct, 120},
+		{"reconfirm is a write", "POST", "/api/v1/me/proposals/" + id + "/reconfirm", "FREELANCER", "write:acct:" + acct, 30},
 	} {
 		lim := &denyAll{}
 		req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(`{}`))

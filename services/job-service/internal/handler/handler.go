@@ -100,6 +100,9 @@ func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fib
 	api.Get("/jobs/:id/invitations", requireIdentity, read, h.jobInvitations)
 	api.Get("/me/invitations", requireIdentity, read, h.myInvitations)
 	api.Post("/me/invitations/:iid/decline", requireIdentity, write, h.declineInvitation)
+	// wave 1 part B: a job's edits, and keeping a proposal after an important one
+	api.Get("/jobs/:id/revisions", requireIdentity, read, h.jobRevisions)
+	api.Post("/me/proposals/:pid/reconfirm", requireIdentity, write, h.reconfirmProposal)
 
 	// Roles are checked in the usecase: a moderator closes through the same call as the owner.
 	api.Get("/moderation/jobs", requireIdentity, read, h.flaggedJobs)
@@ -244,6 +247,8 @@ func fail(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusConflict, "ATTACHMENT_LIMIT", "you reached the file limit for this job")
 	case errors.Is(err, usecase.ErrAlreadyApplied):
 		return Fail(c, fiber.StatusConflict, "ALREADY_APPLIED", "you already applied to this job")
+	case errors.Is(err, usecase.ErrJobChanged):
+		return Fail(c, fiber.StatusConflict, "JOB_CHANGED", "the job changed again since that revision; read the changes first")
 	case errors.Is(err, usecase.ErrRateLimited):
 		return Fail(c, fiber.StatusTooManyRequests, "RATE_LIMITED", "too many jobs today, try again tomorrow")
 	case errors.Is(err, usecase.ErrScanUnavailable):
