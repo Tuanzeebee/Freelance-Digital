@@ -223,6 +223,10 @@ client ─→ api-gateway (verify JWT, ký HMAC X-User-*) ─→ user-service
 - **/internal/***: surface service-to-service (`X-Internal-Token`), gateway chặn
   từ ngoài: `profile-skills` (M04), `rating-summary` (M03/M05),
   `public-profiles` (M08/M06), `kyc/pending|review|:id/image` (M11).
+- **`GET /profile-cards?ids=`** (Đợt 1, D5): thẻ hồ sơ ngắn của 1–50 tài khoản cho trang ứng viên,
+  lời mời và nhật ký truy cập. Dùng đúng luật hiển thị của `GET /profiles/:username`: hồ sơ private
+  bị bỏ qua, trừ khi người gọi là chủ hồ sơ. Gateway bắt đăng nhập và giới hạn 120 lần/phút mỗi tài khoản.
+  Không đặt ở `/profiles/cards`, vì "cards" là một username hợp lệ.
 - **Consume**: `escrow.completed`, `moderation.review_hidden`, `asset.listed`,
   `asset.delisted`, `nft.transferred`, `kyc.ocr_completed`, `admin.kyc_reviewed`
   — tất cả idempotent (dedupe bằng natural key), poison message drop sau 1 redelivery.

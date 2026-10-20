@@ -534,6 +534,71 @@ func (u *ProfileUsecase) GetPublicProfiles(ctx context.Context, ids []uuid.UUID)
 	return out, nil
 }
 
+// ProfileCard is the short public card of a profile, shown next to a proposal, an invitation or an
+// access-log entry (spec 2026-10-20-dot1 D5). Skills are names only.
+type ProfileCard struct {
+	AccountID   uuid.UUID         `json:"account_id"`
+	Username    string            `json:"username"`
+	DisplayName string            `json:"display_name,omitempty"`
+	Headline    string            `json:"headline,omitempty"`
+	AvatarURLs  map[string]string `json:"avatar_urls,omitempty"`
+	RatingAvg   string            `json:"rating_avg"`
+	RatingCount int               `json:"rating_count"`
+	KYCVerified bool              `json:"kyc_verified"`
+	Skills      []string          `json:"skills"`
+}
+
+// MaxProfileCards caps one GetCards call.
+const MaxProfileCards = 50
+
+// GetCards returns the cards of the given accounts in request order, under the visibility rule of
+// GetPublic: public and unlisted profiles are shown, a private one only to its owner (viewerID).
+// Unknown and repeated ids are dropped.
+// ponytail: one query per id (like GetPublicProfiles); a batched ANY($1) read if 50 cards get slow.
+func (u *ProfileUsecase) GetCards(ctx context.Context, ids []uuid.UUID, viewerID uuid.UUID) ([]ProfileCard, error) {
+	seen := make(map[uuid.UUID]bool, len(ids))
+	var shown []*entity.Profile
+	for _, id := range ids {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		p, err := u.profiles.GetByAccountID(ctx, id)
+		if errors.Is(err, repository.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("ProfileUsecase.GetCards: %w", err)
+		}
+		if p.Visibility == entity.VisibilityPrivate && p.ID != viewerID {
+			continue
+		}
+		shown = append(shown, p)
+	}
+	out := make([]ProfileCard, 0, len(shown))
+	if len(shown) == 0 {
+		return out, nil
+	}
+	profileIDs := make([]uuid.UUID, len(shown))
+	for i, p := range shown {
+		profileIDs[i] = p.ID
+	}
+	skills, err := u.skills.ListByProfileIDs(ctx, profileIDs)
+	if err != nil {
+		return nil, fmt.Errorf("ProfileUsecase.GetCards: %w", err)
+	}
+	for _, p := range shown {
+		names := make([]string, 0, len(skills[p.ID]))
+		for _, s := range skills[p.ID] {
+			names = append(names, s.Name)
+		}
+		out = append(out, ProfileCard{AccountID: p.ID, Username: p.Username, DisplayName: p.DisplayName, Headline: p.Headline,
+			AvatarURLs: u.avatarURLs(p), RatingAvg: p.RatingAvg, RatingCount: p.RatingCount,
+			KYCVerified: p.KYCStatus == entity.KYCApproved, Skills: names})
+	}
+	return out, nil
+}
+
 // ListSkillsByProfiles is the internal read path for ai-service matching
 // (spec §3 gRPC profile.ListSkills — served as an internal HTTP endpoint
 // until the platform grows a gRPC stack).
