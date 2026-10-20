@@ -184,7 +184,7 @@ Nói cách khác: xem rồi bỏ qua thì được, nhưng không được tiế
 ## Thứ tự đề xuất để lập plan
 
 **Đợt 0 — Nền thông báo** (bắt buộc cho các mục 4, 5, 6, 7): **Đã làm (chờ owner duyệt)** trên nhánh `feature/notifications`, xem [ADR-015](../decisions/015-notifications-outbox-websocket-auth.md) và UAT U23–U27 trong HANDOVER của job-service. Nội dung dưới đây là yêu cầu gốc.
-- job-service: outbox, publisher RabbitMQ (exchange `job.events`) và test.
+- job-service: outbox, publisher RabbitMQ (exchange `job.events`) và test. Khi làm, exchange thật là `fdasmart.events`, không phải `job.events` (ADR-015).
 - notification-service:
   - Consumer `job.*`.
   - Bảng `notifications` trong Postgres.

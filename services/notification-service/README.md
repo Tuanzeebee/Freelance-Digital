@@ -24,7 +24,8 @@ Notifications carry `kind` + `data` only; the web renders the text in the user's
 ## Events
 
 Consumed by the durable queue `notification-service.events` (manual ack; a transient failure is
-requeued once, then parked in `notification-service.dlq`; a malformed event is acked and logged):
+requeued once, 3 seconds later, then parked in `notification-service.dlq`; a malformed event is
+acked and logged):
 
 | Exchange | Routing key | Recipients | `kind` |
 |---|---|---|---|
@@ -34,8 +35,9 @@ requeued once, then parked in `notification-service.dlq`; a malformed event is a
 | `asset.events` | `detection.completed` | `owner_id` | `asset.detection_completed` |
 | `asset.events` | `registry.confirmed` | `owner_id` | `asset.registry_confirmed` |
 
-A transient failure that is requeued and fails again lands in `notification-service.dlq`; there is
-no replay tool and no per-message ingest timeout yet. To replay by hand, move the messages back to
+A transient failure waits 3 seconds before its requeue (prefetch is 1, so the redelivery would
+otherwise come straight back), which rides out a short database restart. If it fails again it lands
+in `notification-service.dlq`; there is no replay tool and no per-message ingest timeout yet. To replay by hand, move the messages back to
 `notification-service.events` with a RabbitMQ shovel, or re-publish them from the RabbitMQ UI.
 
 A redelivered event inserts nothing (`UNIQUE (source_event_id, recipient_id)`, where
@@ -63,6 +65,9 @@ on its next fetch.
   10 s.
 - At most 10 sockets per account; the 11th is closed with code `4008`. The gateway closes with
   `4001` when the access token expires; `1000` is a normal close.
+- The web reconnects after 1 s, 2 s, 4 s… up to 30 s. The gateway accepts the browser before it
+  dials this service, so an open proves nothing: the backoff resets only when a socket that stayed
+  open at least 10 s closes. Every reconnect refetches the list once open.
 
 ## Environment
 
