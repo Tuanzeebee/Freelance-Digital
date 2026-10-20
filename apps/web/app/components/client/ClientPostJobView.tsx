@@ -38,6 +38,9 @@ import { formatBytes, formatVND, parseVND } from '../../../lib/format';
 import MoneyInput from './MoneyInput';
 import NdaPreviewDialog from './NdaPreviewDialog';
 import NdaArticleEditor from '../nda/NdaArticleEditor';
+import NdaVersionDialog from '../nda/NdaVersionDialog';
+import { DetailsLayout } from '../project-ui';
+import EditJobConfirmDialog from './EditJobConfirmDialog';
 import HelpTip from '../shared/HelpTip';
 import { clearJobDraft, jobDraftKey, loadJobDraft, saveJobDraft } from '../../../lib/jobDraft';
 import { useSession } from '../../../lib/session';
@@ -54,6 +57,7 @@ import {
   draftDescription,
   LEVEL_OPTIONS,
   isAllowedAttachment,
+  jobChanges,
   rejectReasonText,
   toJobInput,
   uploadAttachment,
@@ -65,6 +69,7 @@ import {
   validateStep,
   vnToday,
   type Attachment,
+  type FieldChange,
   type Job,
   type JobBudgetSuggestion,
   type JobCategory,
@@ -84,6 +89,10 @@ interface ClientPostJobViewProps {
   /** Re-open an existing job (e.g. "Edit job" from matching); omitted = empty form. */
   initialJob?: Job;
   onContinueToMatching: (job: Job) => void;
+  /** "edit": an open job's steps 1-3 on one page, saved in place (spec 2026-10-20-dot1 D14). */
+  layout?: 'wizard' | 'edit';
+  onSaved?: (job: Job) => void;
+  onCancel?: () => void;
 }
 
 const CATEGORY_OPTIONS: [JobCategory, string, string][] = [
@@ -281,15 +290,34 @@ export default function ClientPostJobView(props: ClientPostJobViewProps) {
   return <PostJobWizard key={round} {...props} onStartOver={() => setRound((r) => r + 1)} />;
 }
 
-function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: ClientPostJobViewProps & { onStartOver: () => void }) {
+// The wizard's steps, or in edit mode all three in one detail page (never animated out one by one).
+function StepFrame({ edit, title, badge, backLabel, onBack, footer, children }: {
+  edit: boolean; title: string; badge: string; backLabel: string; onBack?: () => void; footer: React.ReactNode; children: React.ReactNode;
+}) {
+  if (!edit) return <AnimatePresence mode="wait">{children}</AnimatePresence>;
+  return (
+    <DetailsLayout
+      title={title}
+      badges={<span className="px-3 py-1 rounded-full text-[10px] font-extrabold border uppercase tracking-wide bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20">{badge}</span>}
+      onBack={onBack}
+      backLabel={backLabel}
+    >
+      {children}
+      {footer}
+    </DetailsLayout>
+  );
+}
+
+function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, layout = 'wizard', onSaved, onCancel }: ClientPostJobViewProps & { onStartOver: () => void }) {
   const isVN = lang === 'VN';
+  const edit = layout === 'edit';
   const { create, update, publish, removeAttachment } = useJobMutations();
   // What the client typed survives a reload or a dropped connection (lib/jobDraft);
   // a job saved on the server after that local copy wins over it.
   const draftKey = jobDraftKey(useSession()?.accountId, initialJob?.id);
   const [{ init, restored }] = useState(() => {
     const blank = initialWizard(initialJob, new Date());
-    const d = loadJobDraft(draftKey, blank);
+    const d = edit ? null : loadJobDraft(draftKey, blank);
     const fresh = d && !(initialJob && Date.parse(initialJob.updated_at) > d.savedAt) ? d : null;
     const saved = fresh?.wizard ?? blank;
     // loadJobDraft only checks that visibility is a string; anything but a known choice reads as public.
@@ -441,14 +469,14 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
   const draftJson = JSON.stringify([wizard, activeStep, jobId]);
   const [mountJson] = useState(draftJson);
   useEffect(() => {
-    if (draftJson === mountJson) return;
+    if (edit || draftJson === mountJson) return;
     const timer = setTimeout(() => {
       const [w, step, id] = JSON.parse(draftJson);
       const at = Date.now();
       if (saveJobDraft(draftKey, { v: 1, savedAt: at, step, jobId: id, wizard: w })) setDraftSavedAt(at);
     }, 400);
     return () => clearTimeout(timer);
-  }, [draftKey, draftJson, mountJson]);
+  }, [edit, draftKey, draftJson, mountJson]);
   const startOver = () => {
     clearJobDraft(draftKey);
     onStartOver();
@@ -497,6 +525,13 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
       btnBack: "Quay lại",
       btnContinue: "Tiếp tục",
       btnSaveDraft: "Lưu nháp",
+      editTitle: "Sửa job",
+      editBack: "Quản lý job",
+      saveChanges: "Lưu thay đổi",
+      cancelEdit: "Huỷ",
+      noChanges: "Không có thay đổi",
+      editSaved: "Đã lưu thay đổi",
+      newNdaVersion: "Tạo phiên bản NDA mới",
       btnPublish: "🚀 Xác nhận & Đăng Job ngay",
       draftSuccess: "Đã lưu bản nháp công việc thành công!",
       appliedAISuccess: "Đã cập nhật ngân sách theo mức giá đã chọn!",
@@ -674,6 +709,13 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
       btnBack: "Back",
       btnContinue: "Continue",
       btnSaveDraft: "Save Draft",
+      editTitle: "Edit job",
+      editBack: "Manage jobs",
+      saveChanges: "Save changes",
+      cancelEdit: "Cancel",
+      noChanges: "No changes",
+      editSaved: "Changes saved",
+      newNdaVersion: "Create a new NDA version",
       btnPublish: "🚀 Confirm & Publish Job",
       draftSuccess: "Job draft saved successfully!",
       appliedAISuccess: "Budget updated to the selected price!",
@@ -918,6 +960,11 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
     return key ? `${fieldLabel[key] ?? fieldLabel[baseField(key)] ?? key}: ${msg}` : null;
   };
 
+  const goToStep = (step: 1 | 2 | 3) => {
+    if (edit) document.getElementById(`job-step-${step}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    else setActiveStep(step);
+  };
+
   const showApiError = (err: unknown) => {
     if (err instanceof ApiError && err.code === 'ATTACHMENTS_PENDING') {
       const ids = (err.details as { pending_ids?: string[] } | undefined)?.pending_ids ?? [];
@@ -928,7 +975,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
           .filter((id) => !prev.some((a) => a.id === id))
           .map((id): UploadItem => ({ key: id, id, name: id, size: 0, status: 'pending', uploading: false, stuck: true })),
       ]);
-      setActiveStep(2);
+      goToStep(2);
       triggerToast(t.pendingFilesToast, 'error');
       return;
     }
@@ -939,12 +986,12 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
       const key = Object.keys(fields).filter(stepOf).sort((a, b) => stepOf(a) - stepOf(b))[0];
       if (key) {
         setNdaTouched(true);
-        setActiveStep(stepOf(key));
+        goToStep(stepOf(key));
         triggerToast(stepError(stepOf(key)) ?? `${fieldLabel[baseField(key)] ?? key}: ${t.invalidField}`, 'error');
         return;
       }
     }
-    if (err instanceof ApiError && (err.code === 'NDA_FILE_SCANNING' || err.code === 'NDA_FILE_REJECTED')) setActiveStep(1);
+    if (err instanceof ApiError && (err.code === 'NDA_FILE_SCANNING' || err.code === 'NDA_FILE_REJECTED')) goToStep(1);
     if (err instanceof ApiError && err.code === 'INVALID_STATE') {
       triggerToast(t.invalidState, 'error');
       return;
@@ -1297,6 +1344,44 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
     }
   };
 
+  // Edit page (D14): the client sees what changes, and who is told, before the PUT.
+  const [confirmEdit, setConfirmEdit] = useState<FieldChange[] | null>(null);
+  const [ndaVersionFrom, setNdaVersionFrom] = useState<HTMLElement | null>(null);
+  const putEdit = async () => {
+    if (!jobId) return;
+    setIsSubmitting(true);
+    try {
+      const saved = remember(await update.mutateAsync({ id: jobId, input: toJobInput(wizard) }));
+      setConfirmEdit(null);
+      triggerToast(t.editSaved);
+      onSaved?.(saved);
+    } catch (err) {
+      setConfirmEdit(null);
+      showApiError(err);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+  const handleSaveEdit = async () => {
+    for (const step of [1, 2, 3] as const) {
+      const err = stepError(step);
+      if (err) {
+        setNdaTouched(true);
+        goToStep(step);
+        triggerToast(err, 'error');
+        return;
+      }
+    }
+    const base = savedJob?.job ?? initialJob;
+    const changes = base ? jobChanges(base, toJobInput(wizard)) : [];
+    if (changes.length === 0) {
+      triggerToast(t.noChanges);
+      return;
+    }
+    if ((savedJob?.applicants_count ?? 0) > 0) setConfirmEdit(changes);
+    else await putEdit();
+  };
+
   // Validation before going to next step
   const handleNextStep = () => {
     const err = activeStep <= 3 ? stepError(activeStep as 1 | 2 | 3) : null;
@@ -1349,7 +1434,22 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
         />
       )}
 
+      {confirmEdit && (
+        <EditJobConfirmDialog
+          lang={lang}
+          changes={confirmEdit}
+          applicants={savedJob?.applicants_count ?? 0}
+          saving={isSubmitting}
+          onConfirm={putEdit}
+          onCancel={() => setConfirmEdit(null)}
+        />
+      )}
+      {ndaVersionFrom && (savedJob?.job ?? initialJob) && (
+        <NdaVersionDialog lang={lang} job={(savedJob?.job ?? initialJob) as Job} returnFocusTo={ndaVersionFrom} onClose={() => setNdaVersionFrom(null)} />
+      )}
+
       {/* COMPACT HEADER SECTION */}
+      {!edit && (
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200/70 dark:border-slate-800/70">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-xl bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 shadow-2xs">
@@ -1386,6 +1486,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
           )}
         </div>
       </div>
+      )}
 
       {/* Restored from this browser after a reload or a dropped connection */}
       {showRestored && restored && (
@@ -1406,6 +1507,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
       )}
 
       {/* COMPACT 5-STEP INDICATOR PROGRESS BAR */}
+      {!edit && (
       <div className="bg-white dark:bg-[#121824] border border-slate-200/70 dark:border-slate-800/80 rounded-2xl p-2.5 md:p-3 shadow-2xs">
         <div className="grid grid-cols-5 gap-2 md:gap-2.5">
           {[
@@ -1452,13 +1554,36 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
           })}
         </div>
       </div>
+      )}
 
       {/* DYNAMIC STEP CONTENT */}
-      <AnimatePresence mode="wait">
+      <StepFrame
+        edit={edit}
+        title={initialJob?.title || t.editTitle}
+        badge={t.statusOpen}
+        backLabel={t.editBack}
+        onBack={onCancel}
+        footer={
+          <div className="flex justify-end gap-2.5 pt-2">
+            <button type="button" onClick={onCancel} className="px-4 py-2.5 text-xs md:text-sm font-extrabold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all">
+              {t.cancelEdit}
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveEdit}
+              disabled={isSubmitting}
+              className="px-7 py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs md:text-sm font-extrabold rounded-xl shadow-md shadow-blue-600/10 cursor-pointer transition-all"
+            >
+              {t.saveChanges}
+            </button>
+          </div>
+        }
+      >
         
         {/* ==================== STEP 1: THÔNG TIN CƠ BẢN (ĐĂNG JOB MỚI) ==================== */}
-        {activeStep === 1 && (
+        {(activeStep === 1 || edit) && (
           <motion.div
+            id="job-step-1"
             key="step-1-basic-info"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -1859,7 +1984,13 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
 
                     {/* ADR-014: industry template (edited article by article) or the client's own PDF */}
                     {ndaLocked ? (
-                      <p className="text-xs font-bold text-slate-500 dark:text-slate-400">{t.ndaVersionNote}</p>
+                      edit ? (
+                        <button type="button" onClick={(e) => setNdaVersionFrom(e.currentTarget)} className="text-xs font-extrabold text-[#0052FF] dark:text-blue-400 hover:underline cursor-pointer">
+                          {t.newNdaVersion}
+                        </button>
+                      ) : (
+                        <p className="text-xs font-bold text-slate-500 dark:text-slate-400">{t.ndaVersionNote}</p>
+                      )
                     ) : (
                       <fieldset className="space-y-1.5 min-w-0">
                         <legend className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5 flex items-center gap-1">
@@ -2030,6 +2161,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
               </div>
 
               {/* Step 1 Actions */}
+              {!edit && (
               <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800/60">
                 <button 
                   type="button"
@@ -2047,6 +2179,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
+              )}
             </div>
 
             {/* Right Column: AI Assistance */}
@@ -2090,8 +2223,9 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
         )}
 
         {/* ==================== STEP 2: YÊU CẦU CHI TIẾT (DETAILED REQUIREMENTS) ==================== */}
-        {activeStep === 2 && (
+        {(activeStep === 2 || edit) && (
           <motion.div
+            id="job-step-2"
             key="step-2-requirements"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -2510,6 +2644,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
               </div>
 
               {/* Actions */}
+              {!edit && (
               <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800/60">
                 <button 
                   type="button"
@@ -2537,6 +2672,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
                   </button>
                 </div>
               </div>
+              )}
             </div>
 
             {/* Right Guide */}
@@ -2557,8 +2693,9 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
         )}
 
         {/* ==================== STEP 3: NGÂN SÁCH & THỜI GIAN (BUDGET & TIMELINE) ==================== */}
-        {activeStep === 3 && (
+        {(activeStep === 3 || edit) && (
           <motion.div
+            id="job-step-3"
             key="step-3-budget"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -2743,6 +2880,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
               </div>
 
               {/* Actions */}
+              {!edit && (
               <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800/60">
                 <button 
                   type="button"
@@ -2770,6 +2908,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
                   </button>
                 </div>
               </div>
+              )}
             </div>
 
             {/* Right Cost Summary Info */}
@@ -3146,7 +3285,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver }: 
           </motion.div>
         )}
 
-      </AnimatePresence>
+      </StepFrame>
     </div>
   );
 }

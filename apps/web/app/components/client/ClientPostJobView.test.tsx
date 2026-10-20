@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { ApiError } from '../../../lib/api';
-import { ATTACH_ACCEPT, NDA_DISCLAIMER, type Job } from '../../../lib/jobs';
+import { ATTACH_ACCEPT, NDA_DISCLAIMER, addDays, vnToday, type Job } from '../../../lib/jobs';
 import ClientPostJobView from './ClientPostJobView';
 
 const m = vi.hoisted(() => ({
@@ -44,6 +44,8 @@ vi.mock('../../../lib/jobs', async (importOriginal) => {
       remove: mut(vi.fn()),
       submitProposal: mut(vi.fn()),
       withdrawProposal: mut(vi.fn()),
+      previewNdaVersion: mut(vi.fn()),
+      createNdaVersion: mut(vi.fn()),
     }),
     uploadAttachment: m.upload,
     useJobBudgetSuggestion: () => m.budgetAI,
@@ -888,6 +890,118 @@ describe('ClientPostJobView', () => {
       renderView();
       expect(radio('Công khai').checked).toBe(true);
       expect(screen.queryByLabelText(/Tóm tắt công khai/)).toBeNull();
+    });
+  });
+
+  // spec 2026-10-20-dot1 D14: an open job is edited on one page
+  describe('layout="edit"', () => {
+    const DESC = 'Cần một bộ nhận diện cho quán cà phê nhỏ ở Đà Nẵng, bàn giao file vector và hướng dẫn dùng màu.';
+    const OPEN = job({
+      status: 'open', title: 'Thiết kế logo cho quán cà phê', category: 'design', project_type: 'one_time', level: 'intermediate', skills: ['Logo'],
+      description: DESC, deliverables: ['File vector'], budget_type: 'range', budget_min_vnd: 3_000_000, budget_max_vnd: 5_000_000,
+      duration_days: 10, deadline: addDays(vnToday(new Date()), 30), published_at: '2026-10-01T03:00:00Z',
+    });
+    const renderEdit = (j: Job = OPEN, applicants = 0) => {
+      m.jobView = { job: j, applicants_count: applicants, access: 'full', attachments: [] };
+      const onSaved = vi.fn();
+      const onCancel = vi.fn();
+      render(<ClientPostJobView lang="VN" theme="light" layout="edit" initialJob={j} onSaved={onSaved} onCancel={onCancel} onContinueToMatching={vi.fn()} />);
+      return { onSaved, onCancel };
+    };
+    const save = () => fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    const description = () => screen.getByPlaceholderText(/Nêu chi tiết bối cảnh dự án/);
+
+    it('TestEditJob_OnePage_StepsOneToThreeTogether_NoStepBarNoPublish', () => {
+      renderEdit();
+      expect(screen.queryByText('Step 1/5')).toBeNull();
+      expect((screen.getByPlaceholderText('VD: Thiết kế landing page cho ứng dụng AI') as HTMLInputElement).value).toBe(OPEN.title);
+      expect((description() as HTMLTextAreaElement).value).toBe(DESC);
+      expect(screen.getByPlaceholderText('VD: 5.000.000')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /Tiếp tục/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Đăng Job/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Lưu nháp/ })).toBeNull();
+    });
+
+    it('TestEditJob_NDAJob_ReadOnlyWithANewVersionButton', () => {
+      const nda = job({ ...OPEN, visibility: 'nda', summary: 'Logo cho quán cà phê', nda_penalty_vnd: 5_000_000, nda_mode: 'template', nda_template: 'general-v2',
+        nda_articles: [{ title: 'Thông tin mật', body: 'Mọi tài liệu của job.', locked: false }], nda_version: 1 });
+      renderEdit(nda);
+      expect((screen.getByRole('radio', { name: 'Bảo mật (NDA)' }) as HTMLInputElement).disabled).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name: 'Tạo phiên bản NDA mới' }));
+      expect(screen.getByRole('dialog')).toBeTruthy();
+    });
+
+    it('TestEditJob_NothingChanged_SaysSoAndDoesNotSave', async () => {
+      renderEdit(OPEN, 3);
+      save();
+      expect(await screen.findByText('Không có thay đổi')).toBeTruthy();
+      expect(m.update).not.toHaveBeenCalled();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('TestEditJob_WithApplicants_ConfirmsTheChangesBeforeSaving', async () => {
+      const NEW = DESC + ' Thêm bộ icon menu.';
+      m.update.mockResolvedValue({ ...OPEN, description: NEW });
+      const { onSaved } = renderEdit(OPEN, 3);
+      type(description(), NEW);
+      save();
+      let dialog = screen.getByRole('dialog', { name: '3 freelancer đã ứng tuyển sẽ được thông báo về thay đổi này' });
+      expect(dialog.textContent).toContain(`mô tả: ${DESC} → ${NEW}`);
+      expect(dialog.textContent).toContain('Họ sẽ cần xác nhận lại đề xuất vì bạn đổi: mô tả');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Huỷ' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(m.update).not.toHaveBeenCalled();
+
+      save();
+      dialog = screen.getByRole('dialog');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận' }));
+      await waitFor(() => expect(onSaved).toHaveBeenCalledWith({ ...OPEN, description: NEW }));
+      expect(m.update).toHaveBeenCalledWith({ id: 'j1', input: expect.objectContaining({ description: NEW }) });
+    });
+
+    it('TestEditJob_TitleOnly_NoReconfirmLine', () => {
+      renderEdit(OPEN, 1);
+      type(screen.getByPlaceholderText('VD: Thiết kế landing page cho ứng dụng AI'), 'Thiết kế logo mới cho quán cà phê');
+      save();
+      const dialog = screen.getByRole('dialog', { name: '1 freelancer đã ứng tuyển sẽ được thông báo về thay đổi này' });
+      expect(dialog.textContent).toContain('tiêu đề: Thiết kế logo cho quán cà phê → Thiết kế logo mới cho quán cà phê');
+      expect(dialog.textContent).not.toContain('xác nhận lại');
+    });
+
+    it('TestEditJob_NoApplicants_SavesAtOnce', async () => {
+      m.update.mockResolvedValue(OPEN);
+      const { onSaved } = renderEdit(OPEN, 0);
+      type(description(), DESC + ' Có thêm bản in.');
+      save();
+      await waitFor(() => expect(onSaved).toHaveBeenCalled());
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('TestEditJob_ServerValidationError_ScrollsToTheFieldsSection', async () => {
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      m.update.mockRejectedValue(new ApiError(400, 'VALIDATION_ERROR', 'invalid', { fields: { deadline: 'too far' } }));
+      renderEdit(OPEN, 0);
+      type(description(), DESC + ' Có thêm bản in.');
+      save();
+      expect((await screen.findByRole('alert')).textContent).toMatch(/Hạn chót/);
+      expect((scroll.mock.contexts[0] as HTMLElement).id).toBe('job-step-3');
+    });
+
+    it('TestEditJob_NeverReadsOrWritesTheBrowserDraft', async () => {
+      localStorage.setItem('prova_job_draft:anon:j1', JSON.stringify({ v: 1, savedAt: Date.now() + 60_000, step: 2, jobId: 'j1', wizard: { title: 'Bản nháp cũ' } }));
+      renderEdit();
+      expect((screen.getByPlaceholderText('VD: Thiết kế landing page cho ứng dụng AI') as HTMLInputElement).value).toBe(OPEN.title);
+      localStorage.clear();
+      type(description(), DESC + ' Gõ thêm.');
+      await new Promise((r) => setTimeout(r, 500));
+      expect(localStorage.length).toBe(0);
+    });
+
+    it('TestEditJob_Cancel_CallsOnCancel', () => {
+      const { onCancel } = renderEdit();
+      fireEvent.click(screen.getByRole('button', { name: 'Huỷ' }));
+      expect(onCancel).toHaveBeenCalled();
     });
   });
 });

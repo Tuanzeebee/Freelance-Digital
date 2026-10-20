@@ -20,12 +20,14 @@ const published = { id: 'j1', title: 'Logo quán cà phê', status: 'open' } as 
 vi.mock('../client/ClientPostJobView', async () => {
   const { useState } = await import('react');
   return {
-    default: function WizardStub(p: { initialJob?: Job; onContinueToMatching: (j: Job) => void }) {
+    default: function WizardStub(p: { initialJob?: Job; layout?: string; onContinueToMatching: (j: Job) => void; onSaved?: (j: Job) => void; onCancel?: () => void }) {
       const [mount] = useState(() => ++s.mounts);
       return (
         <div data-testid="wizard">
-          {p.initialJob ? `edit:${p.initialJob.id}` : 'new'}#{mount}
+          {p.initialJob ? `edit:${p.initialJob.id}` : 'new'}#{mount}|{p.layout ?? 'wizard'}
           <button onClick={() => p.onContinueToMatching(published)}>stub-publish</button>
+          {p.onSaved && <button onClick={() => p.onSaved?.(p.initialJob as Job)}>stub-saved</button>}
+          {p.onCancel && <button onClick={p.onCancel}>stub-cancel</button>}
         </div>
       );
     },
@@ -36,6 +38,7 @@ vi.mock('../client/ClientManageJobs', () => ({
   default: (p: { onEditJob: (v: { job: Job }) => void; onOpenApplicants: (v: JobView, tab?: string) => void }) => (
     <div data-testid="manage-jobs">
       <button onClick={() => p.onEditJob({ job: { id: 'd1', title: 'Nháp logo', status: 'draft' } as Job })}>stub-edit-draft</button>
+      <button onClick={() => p.onEditJob({ job: { id: 'o1', title: 'Logo đang tuyển', status: 'open' } as Job })}>stub-edit-open</button>
       <button onClick={() => p.onOpenApplicants(listed, 'viewers')}>stub-open-viewers</button>
     </div>
   ),
@@ -176,7 +179,45 @@ describe('DashboardView post-job wiring', () => {
   it('TestDashboard_ManageJobsEdit_OpensTheDraftInTheWizard', async () => {
     render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="manage-jobs" />);
     await tab('stub-edit-draft');
-    await wizardIs(/^edit:d1/);
+    await wizardIs(/^edit:d1.*\|wizard/);
+  });
+
+  // spec 2026-10-20-dot1 D14
+  const openJobRow = { job: { id: 'o1', title: 'Logo đang tuyển', status: 'open' }, attachments: [], applicants_count: 2, access: 'full' };
+
+  it('TestDashboard_ManageJobsEdit_OpenJob_OpensTheEditPageWithTheJobInTheUrl', async () => {
+    api.mockResolvedValue(openJobRow);
+    render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="manage-jobs" />);
+    await tab('stub-edit-open');
+    await wizardIs(/^edit:o1.*\|edit/);
+    expect(api).toHaveBeenCalledWith('/jobs/o1');
+    await waitFor(() => expect(window.location.search).toBe('?role=client&tab=edit-job&job=o1'));
+  });
+
+  it('TestDashboard_Reload_EditJob_StaysOnTheEditPage', async () => {
+    window.history.replaceState(null, '', '/?v=dashboard&role=client&tab=edit-job&job=o1');
+    api.mockResolvedValue(openJobRow);
+    render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="edit-job" />);
+    await wizardIs(/^edit:o1.*\|edit/);
+    expect(window.location.search).toBe('?v=dashboard&role=client&tab=edit-job&job=o1');
+  });
+
+  it('TestDashboard_Reload_EditJob_NoLongerOpen_FallsBackToManageJobs', async () => {
+    window.history.replaceState(null, '', '/?v=dashboard&role=client&tab=edit-job&job=o1');
+    api.mockResolvedValue({ ...openJobRow, job: { ...openJobRow.job, status: 'closed' } });
+    render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="edit-job" />);
+    await screen.findByTestId('manage-jobs');
+  });
+
+  it('TestDashboard_EditJob_SavedOrCancelled_BackToManageJobs', async () => {
+    api.mockResolvedValue(openJobRow);
+    render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="manage-jobs" />);
+    await tab('stub-edit-open');
+    await tab('stub-saved');
+    await screen.findByTestId('manage-jobs');
+    await tab('stub-edit-open');
+    await tab('stub-cancel');
+    await screen.findByTestId('manage-jobs');
   });
 
   it('TestDashboard_MyProjectsMockup_IsGoneForBothRoles', async () => {

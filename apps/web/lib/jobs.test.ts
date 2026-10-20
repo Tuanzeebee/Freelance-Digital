@@ -4,8 +4,13 @@ import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setAccessToken } from './api';
+import { formatVND } from './format';
 import {
   ATTACH_ACCEPT,
+  IMPORTANT_FIELDS,
+  fieldLabel,
+  formatFieldValue,
+  jobChanges,
   type Attachment,
   daysOrUndefined,
   type Job,
@@ -128,6 +133,53 @@ describe('normalizeFigmaUrl', () => {
       '',
     ])
       expect(normalizeFigmaUrl(u), u.slice(0, 60)).toBeNull();
+  });
+});
+
+// spec 2026-10-20-dot1 D12: the same fields and rules as job-service's jobChanges
+describe('jobChanges', () => {
+  const J = {
+    title: 'Landing page', category: 'design', project_type: 'one_time', level: 'intermediate', skills: ['figma', 'ui'],
+    description: 'Old description', deliverables: ['Figma file'], target_audience: 'Shops', figma_url: '', budget_type: 'range',
+    budget_min_vnd: 5_000_000, budget_max_vnd: 10_000_000, duration_days: 14, deadline: '2030-01-31', summary: '', visibility: 'public',
+  } as Job;
+  const input = (over: Record<string, unknown> = {}): Record<string, unknown> => ({ ...J, ...over });
+
+  it('skills in another order are no change', () => {
+    expect(jobChanges(J, input({ skills: ['ui', 'figma'] }))).toEqual([]);
+  });
+
+  it('a budget cut from 10tr to 8tr is one important change', () => {
+    const c = jobChanges(J, input({ budget_max_vnd: 8_000_000 }));
+    expect(c).toEqual([{ field: 'budget_max_vnd', old: 10_000_000, next: 8_000_000 }]);
+    expect(IMPORTANT_FIELDS.has(c[0].field)).toBe(true);
+  });
+
+  it('a new title is a change that asks nobody to reconfirm', () => {
+    const c = jobChanges(J, input({ title: 'Landing page v2' }));
+    expect(c.map((x) => x.field)).toEqual(['title']);
+    expect(IMPORTANT_FIELDS.has('title')).toBe(false);
+  });
+
+  it('fields that are not tracked (visibility, NDA) never count', () => {
+    expect(jobChanges(J, input({ visibility: 'nda', nda_penalty_vnd: 5 }))).toEqual([]);
+  });
+
+  it('labels the fields as spec §5 names them; the three budget fields are one "ngân sách"', () => {
+    for (const f of ['budget_type', 'budget_min_vnd', 'budget_max_vnd']) {
+      expect(fieldLabel(f, 'VN')).toBe('ngân sách');
+      expect(fieldLabel(f, 'EN')).toBe('budget');
+    }
+    expect(['description', 'deliverables', 'deadline', 'duration_days', 'skills', 'title', 'category', 'project_type', 'level', 'target_audience', 'figma_url', 'summary']
+      .map((f) => fieldLabel(f, 'VN'))).toEqual(['mô tả', 'sản phẩm bàn giao', 'hạn chót', 'thời gian', 'kỹ năng', 'tiêu đề', 'danh mục', 'loại dự án', 'cấp độ', 'đối tượng', 'link Figma', 'tóm tắt']);
+  });
+
+  it('formats a value for "old → new": money, the deadline date, lists, empty', () => {
+    expect(formatFieldValue('deadline', '2030-01-31', 'VN')).toBe(formatDeadline('2030-01-31'));
+    expect(formatFieldValue('budget_max_vnd', 8_000_000, 'VN')).toBe(formatVND(8_000_000));
+    expect(formatFieldValue('skills', ['figma', 'ui'], 'VN')).toBe('figma, ui');
+    expect(formatFieldValue('target_audience', '', 'VN')).toBe('—');
+    expect(formatFieldValue('deliverables', [], 'EN')).toBe('—');
   });
 });
 

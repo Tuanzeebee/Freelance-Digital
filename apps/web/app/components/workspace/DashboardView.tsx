@@ -157,6 +157,8 @@ export default function DashboardView({
   // Applicants page (client): the job and the tab it opens on
   const [selectedApplicantsJob, setSelectedApplicantsJob] = useState<JobView | null>(null);
   const [applicantsTab, setApplicantsTab] = useState<'applicants' | 'viewers'>('applicants');
+  // The edit page of an open job (spec 2026-10-20-dot1 D14); a draft still opens in the wizard.
+  const [selectedEditJob, setSelectedEditJob] = useState<JobView | null>(null);
 
   // A tab about one job opens once that job is fetched: from the URL on reload (lib/nav: tab, role and job id),
   // or through openJob (the header bell). The job itself is never carried, always refetched.
@@ -176,15 +178,20 @@ export default function DashboardView({
     } else if (pendingOpen.tab === 'job-applicants') {
       setSelectedApplicantsJob(pendingJob);
       setApplicantsTab('applicants');
+    } else if (pendingOpen.tab === 'edit-job') {
+      // only an open job is edited in place; one closed since the link was written goes back to the list
+      if (pendingJob.job.status === 'open') setSelectedEditJob(pendingJob);
+      else setActiveSidebarState('manage-jobs');
     } else {
       setCreatedJob(pendingJob.job);
       if (pendingOpen.tab === 'post-job') setEditingJob(true);
     }
   }
-  const openJob = (jobId: string, tab: 'apply-job' | 'job-applicants') => {
+  const openJob = (jobId: string, tab: 'apply-job' | 'job-applicants' | 'edit-job') => {
     // Drop the tab's previous job so it never shows while the requested one loads.
     if (tab === 'apply-job') setSelectedJobData(null);
-    else setSelectedApplicantsJob(null);
+    else if (tab === 'job-applicants') setSelectedApplicantsJob(null);
+    else setSelectedEditJob(null);
     setActiveSidebar(tab);
     setPendingOpen({ jobId, tab });
   };
@@ -198,13 +205,15 @@ export default function DashboardView({
     !pendingOpen &&
     ((activeSidebar === 'apply-job' && !selectedJobData) ||
       (activeSidebar === 'close-job' && !selectedCloseJob) ||
-      (activeSidebar === 'job-applicants' && !selectedApplicantsJob))
+      (activeSidebar === 'job-applicants' && !selectedApplicantsJob) ||
+      (activeSidebar === 'edit-job' && !selectedEditJob))
   ) {
     setActiveSidebarState(activeSidebar === 'apply-job' ? 'job-list' : 'manage-jobs');
   }
   const navJobId = activeSidebar === 'apply-job' ? selectedJobData?.job.id
     : activeSidebar === 'close-job' ? selectedCloseJob?.job.id
     : activeSidebar === 'job-applicants' ? selectedApplicantsJob?.job.id
+    : activeSidebar === 'edit-job' ? selectedEditJob?.job.id
     : activeSidebar === 'ai-matching' || activeSidebar === 'ai-suggest' || (activeSidebar === 'post-job' && editingJob) ? createdJob?.id
     : undefined;
   const navReady = !pendingOpen;
@@ -462,7 +471,7 @@ export default function DashboardView({
             { id: 'disputes', label: lang === 'VN' ? "Tranh chấp & Bản quyền" : "Disputes & Copyright", icon: ShieldAlert },
             { id: 'settings', label: lang === 'VN' ? "Cài đặt" : "Settings", icon: Settings }
           ].map((item) => {
-            const isActive = activeSidebar === item.id || (item.id === 'manage-jobs' && activeSidebar === 'job-applicants');
+            const isActive = activeSidebar === item.id || (item.id === 'manage-jobs' && (activeSidebar === 'job-applicants' || activeSidebar === 'edit-job'));
             const Icon = item.icon;
             return (
               <button
@@ -792,7 +801,10 @@ export default function DashboardView({
                     setActiveSidebar('ai-suggest');
                   }}
                   onEditJob={(view) => {
-                    // ponytail: an open job also goes through the wizard until the single-page edit (wave 1, T12)
+                    if (view.job.status === 'open') {
+                      openJob(view.job.id, 'edit-job');
+                      return;
+                    }
                     setCreatedJob(view.job);
                     setActiveSidebar('post-job');
                     setEditingJob(true);
@@ -803,6 +815,30 @@ export default function DashboardView({
                     setActiveSidebar('job-applicants');
                   }}
                 />
+              </motion.div>
+            )}
+
+            {/* SCREEN 1B'': EDIT AN OPEN JOB (CLIENT) */}
+            {activeSidebar === 'edit-job' && (
+              <motion.div
+                key="edit-job-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35, ease: "easeInOut" }}
+              >
+                {selectedEditJob && (
+                  <ClientPostJobView
+                    key={`edit-${selectedEditJob.job.id}`}
+                    lang={lang}
+                    theme={theme}
+                    layout="edit"
+                    initialJob={selectedEditJob.job}
+                    onContinueToMatching={() => setActiveSidebar('manage-jobs')}
+                    onSaved={() => setActiveSidebar('manage-jobs')}
+                    onCancel={() => setActiveSidebar('manage-jobs')}
+                  />
+                )}
               </motion.div>
             )}
 
@@ -1385,7 +1421,7 @@ export default function DashboardView({
             )}
 
             {/* FALLBACK GENERAL SUBVIEWS FOR PLACEHOLDER TABS */}
-            {(!['wallet', 'messages', 'profile', 'portfolio', 'settings', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'job-applicants', 'my-proposals', 'invitations', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-orders', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'forgot-password', 'transactions', 'disputes', 'escrow', 'spending', 'stake-overview', 'financial-report', 'user-management'].includes(activeSidebar)) && (
+            {(!['wallet', 'messages', 'profile', 'portfolio', 'settings', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'job-applicants', 'edit-job', 'my-proposals', 'invitations', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-orders', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'forgot-password', 'transactions', 'disputes', 'escrow', 'spending', 'stake-overview', 'financial-report', 'user-management'].includes(activeSidebar)) && (
               <motion.div
                 key="fallback-placeholder"
                 initial={{ opacity: 0, scale: 0.98 }}

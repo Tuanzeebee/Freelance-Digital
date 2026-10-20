@@ -553,6 +553,72 @@ export function formatDeadline(ymd: string): string {
   return ymd ? ymd.split('-').reverse().join('/') : '—';
 }
 
+// ---- edits of an open job (spec 2026-10-20-dot1 D12) ---------------------------
+
+/** One field an edit changes, as job_revisions.changed stores it. */
+export interface FieldChange {
+  field: string;
+  old: unknown;
+  next: unknown;
+}
+
+// job-service usecase/revisions.go trackedFields and importantFields: keep the two in step.
+const TRACKED_FIELDS = ['title', 'category', 'project_type', 'level', 'skills', 'description', 'deliverables', 'target_audience',
+  'figma_url', 'budget_type', 'budget_min_vnd', 'budget_max_vnd', 'duration_days', 'deadline', 'summary'] as const;
+/** Changing one of these asks every applicant to reconfirm (owner answer Q2, a lower budget included). */
+export const IMPORTANT_FIELDS: ReadonlySet<string> = new Set(['description', 'deliverables', 'budget_type', 'budget_min_vnd',
+  'budget_max_vnd', 'deadline', 'duration_days', 'skills']);
+
+const sameField = (f: string, a: unknown, b: unknown): boolean => {
+  if (!Array.isArray(a) && !Array.isArray(b)) return a === b;
+  const x = (a ?? []) as string[];
+  const y = (b ?? []) as string[];
+  if (f === 'skills') {
+    const set = (l: string[]) => [...new Set(l)].sort().join('\n'); // a set: the order never counts
+    return set(x) === set(y);
+  }
+  return x.length === y.length && x.every((v, i) => v === y[i]);
+};
+
+/** What saving `input` (toJobInput) over `job` changes, in job-service's field order. */
+export function jobChanges(job: Job, input: Record<string, unknown>): FieldChange[] {
+  return TRACKED_FIELDS.filter((f) => !sameField(f, job[f], input[f])).map((f) => ({ field: f, old: job[f], next: input[f] }));
+}
+
+const FIELD_LABEL: Record<string, [string, string]> = {
+  description: ['mô tả', 'description'],
+  deliverables: ['sản phẩm bàn giao', 'deliverables'],
+  budget_type: ['ngân sách', 'budget'],
+  budget_min_vnd: ['ngân sách', 'budget'],
+  budget_max_vnd: ['ngân sách', 'budget'],
+  deadline: ['hạn chót', 'deadline'],
+  duration_days: ['thời gian', 'duration'],
+  skills: ['kỹ năng', 'skills'],
+  title: ['tiêu đề', 'title'],
+  category: ['danh mục', 'category'],
+  project_type: ['loại dự án', 'project type'],
+  level: ['cấp độ', 'level'],
+  target_audience: ['đối tượng', 'audience'],
+  figma_url: ['link Figma', 'Figma link'],
+  summary: ['tóm tắt', 'summary'],
+};
+
+/** A tracked field's name as people read it (spec §5); the three budget fields read as one. */
+export function fieldLabel(field: string, lang: Lang): string {
+  return FIELD_LABEL[field]?.[lang === 'VN' ? 0 : 1] ?? field;
+}
+
+/** One side of "old → new": money in VND, the deadline as a date, a list joined, nothing as "—". */
+export function formatFieldValue(field: string, value: unknown, lang: Lang): string {
+  if (value == null || value === '' || (Array.isArray(value) && value.length === 0)) return '—';
+  if (Array.isArray(value)) return value.join(', ');
+  if (field === 'budget_min_vnd' || field === 'budget_max_vnd') return formatVND(Number(value));
+  if (field === 'deadline') return formatDeadline(String(value));
+  if (field === 'duration_days') return lang === 'VN' ? `${value} ngày` : `${value} days`;
+  if (field === 'category') return CATEGORY[value as JobCategory]?.[lang === 'VN' ? 'vn' : 'en'] ?? String(value);
+  return String(value);
+}
+
 /** Where a proposed price sits against the budget; `pct` is the rounded gap to the nearer bound. */
 export function priceVsBudget(
   price: number,
