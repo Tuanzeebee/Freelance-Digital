@@ -6,7 +6,6 @@ import { motion, AnimatePresence } from 'motion/react';
 import { 
   ShieldCheck, 
   Search, 
-  Bell, 
   Globe, 
   Moon, 
   Sun, 
@@ -27,6 +26,7 @@ import {
   Download,
 } from 'lucide-react';
 import { LogoSVG } from '../shared/LogoSVG';
+import NotificationBell from '../notifications/NotificationBell';
 
 interface DashboardHeaderProps {
   lang: 'VN' | 'EN';
@@ -57,8 +57,6 @@ export default function DashboardHeader({
 }: DashboardHeaderProps) {
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
-  const [isNotiOpen, setIsNotiOpen] = useState(false);
-  const [unreadNotiCount, setUnreadNotiCount] = useState(3);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [cartItems, setCartItems] = useState([
     {
@@ -313,30 +311,6 @@ export default function DashboardHeader({
         item.category.toLowerCase().includes(searchQuery.toLowerCase())
       );
 
-  const notifications = [
-    {
-      id: 1,
-      title: lang === 'VN' ? 'Ký quỹ Smart Escrow đã kích hoạt' : 'Smart Escrow Contract Activated',
-      desc: lang === 'VN' ? 'Hợp đồng 2.500 USDC cho dự án Web3 dApp đã được bảo chứng trên Arbitrum.' : '2,500 USDC contract for Web3 dApp locked on Arbitrum.',
-      time: '5m ago',
-      unread: true
-    },
-    {
-      id: 2,
-      title: lang === 'VN' ? 'Đề xuất ứng tuyển mới' : 'New Job Proposal Received',
-      desc: lang === 'VN' ? 'Freelancer Nguyễn Minh Anh vừa nộp hồ sơ kèm NFT Proof.' : 'Freelancer Nguyen Minh Anh submitted proposal with NFT Proof.',
-      time: '24m ago',
-      unread: true
-    },
-    {
-      id: 3,
-      title: lang === 'VN' ? 'AI Matching hoàn tất phân tích' : 'AI Matchmaking Completed',
-      desc: lang === 'VN' ? 'Độ tương thích năng lực đạt 98.4% với yêu cầu dự án của bạn.' : 'Capability match score 98.4% reached for your project.',
-      time: '1h ago',
-      unread: true
-    }
-  ];
-
   const handleToggleTheme = () => {
     if (setTheme) {
       setTheme(theme === 'light' ? 'dark' : 'light');
@@ -563,79 +537,7 @@ export default function DashboardHeader({
             <span className="hidden md:inline">{lang === 'VN' ? 'Trang chủ' : 'Home'}</span>
           </button>
 
-          {/* Notifications Dropdown */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setIsNotiOpen(!isNotiOpen)}
-              className="relative p-2 rounded-xl bg-bg-card hover:bg-bg-secondary border border-border-primary/60 text-text-primary transition-colors cursor-pointer active:scale-90"
-              title={lang === 'VN' ? 'Thông báo' : 'Notifications'}
-              aria-label="Notifications"
-            >
-              <Bell className="w-4 h-4 text-text-primary" />
-              {unreadNotiCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white dark:ring-[#121824]" />
-              )}
-            </button>
-
-            <AnimatePresence>
-              {isNotiOpen && (
-                <>
-                  <div className="fixed inset-0 z-40" onClick={() => setIsNotiOpen(false)} />
-                  <motion.div
-                    initial={{ opacity: 0, y: 8, scale: 0.95 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 8, scale: 0.95 }}
-                    transition={{ duration: 0.15, ease: 'easeOut' }}
-                    className="absolute right-0 mt-2 z-50 w-80 sm:w-92 bg-white dark:bg-[#121824] border border-border-primary/70 rounded-2xl shadow-2xl overflow-hidden p-0"
-                  >
-                    <div className="px-4 py-3 border-b border-border-primary/60 flex items-center justify-between bg-slate-50/70 dark:bg-slate-900/40">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-extrabold uppercase tracking-wider text-text-primary font-heading">
-                          {lang === 'VN' ? 'Thông báo hệ thống' : 'Notifications'}
-                        </span>
-                        {unreadNotiCount > 0 && (
-                          <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-brand-cobalt text-white">
-                            {unreadNotiCount}
-                          </span>
-                        )}
-                      </div>
-                      <button
-                        onClick={() => setUnreadNotiCount(0)}
-                        className="text-[11px] font-semibold text-brand-cobalt hover:underline cursor-pointer"
-                      >
-                        {lang === 'VN' ? 'Đã đọc tất cả' : 'Mark all read'}
-                      </button>
-                    </div>
-
-                    <div className="divide-y divide-border-primary/40 max-h-80 overflow-y-auto">
-                      {notifications.map((n) => (
-                        <div key={n.id} className="p-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
-                          <div className="flex items-start justify-between gap-2">
-                            <p className="text-xs font-bold text-text-primary leading-snug">{n.title}</p>
-                            <span className="text-[10px] text-text-muted whitespace-nowrap">{n.time}</span>
-                          </div>
-                          <p className="text-[11px] text-text-muted mt-1 leading-relaxed">{n.desc}</p>
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="p-2 border-t border-border-primary/40 text-center bg-slate-50/50 dark:bg-slate-900/30">
-                      <button 
-                        onClick={() => {
-                          if (setActiveSidebar) setActiveSidebar('transactions');
-                          setIsNotiOpen(false);
-                        }}
-                        className="text-xs font-bold text-brand-cobalt hover:underline cursor-pointer"
-                      >
-                        {lang === 'VN' ? 'Xem tất cả hoạt động' : 'View all activity'}
-                      </button>
-                    </div>
-                  </motion.div>
-                </>
-              )}
-            </AnimatePresence>
-          </div>
+          <NotificationBell lang={lang} enabled={!!currentUser} setUserRole={setUserRole} setActiveSidebar={setActiveSidebar} />
 
           {/* Shopping Cart Dropdown (Nút Giỏ hàng đặt giữa nút chuông và nút đổi theme) */}
           <div className="relative">

@@ -74,6 +74,7 @@ npm run start
 |---|---|---|
 | `API_PROXY_URL` | `http://localhost:8080` | API gateway; `/api/v1/*` is proxied same-origin by `next.config.mjs` rewrites |
 | `NEXT_PUBLIC_API_BASE` | `''` | Only set if the API is served from another origin (then the gateway needs CORS) |
+| `NEXT_PUBLIC_WS_URL` | `ws(s)://<page host>/api/v1/ws` | Notification WebSocket. Next rewrites may not forward WebSocket upgrades in dev: set `ws://localhost:8080/api/v1/ws`. In prod the ingress must forward `/api/v1/ws` (with Upgrade) to the gateway |
 | `NEXT_PUBLIC_FUJI_RPC` | public Fuji RPC | Avalanche Fuji RPC (or a local Anvil started with `--chain-id 43113`) |
 
 - Auth: access token in memory only; the refresh token is an httpOnly cookie (`X-Client-Type: web`).
