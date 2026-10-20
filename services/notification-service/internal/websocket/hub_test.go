@@ -7,6 +7,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // fakeConn records writes. Like a real websocket it allows one writer at a time: overlap is set
@@ -14,6 +15,7 @@ import (
 type fakeConn struct {
 	got     [][]byte
 	fail    bool
+	onWrite func() // runs at the start of each write
 	writing atomic.Int32
 	overlap atomic.Bool
 }
@@ -23,12 +25,66 @@ func (f *fakeConn) WriteMessage(_ int, data []byte) error {
 		f.overlap.Store(true)
 	}
 	defer f.writing.Add(-1)
+	if f.onWrite != nil {
+		f.onWrite()
+	}
 	runtime.Gosched() // widen the window a concurrent write would land in
 	if f.fail {
 		return errors.New("gone")
 	}
 	f.got = append(f.got, data)
 	return nil
+}
+
+// Broadcast copies its targets before writing. A socket whose handler exits in that window (its
+// Unregister returns, gofiber pools the wrapper for the next connection, maybe another account's)
+// must not be written: each fake's write unregisters the other, as that handler would.
+func TestBroadcast_ConnUnregisteredMidBroadcast_NotWritten(t *testing.T) {
+	h := NewHub()
+	a, b := &fakeConn{}, &fakeConn{}
+	a.onWrite = func() { h.Unregister("u", b) }
+	b.onWrite = func() { h.Unregister("u", a) }
+	for _, c := range []*fakeConn{a, b} {
+		if err := h.Register("u", c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.Broadcast("u", []byte("x"))
+	if got := len(a.got) + len(b.got); got != 1 {
+		t.Fatalf("%d writes, want 1: the connection unregistered first must not be written", got)
+	}
+}
+
+func TestUnregister_WriteInFlight_WaitsForIt(t *testing.T) {
+	h := NewHub()
+	started, release := make(chan struct{}), make(chan struct{})
+	c := &fakeConn{}
+	c.onWrite = func() { close(started); <-release }
+	if err := h.Register("u", c); err != nil {
+		t.Fatal(err)
+	}
+	go h.Broadcast("u", []byte("first"))
+	<-started
+
+	unregistered := make(chan struct{})
+	go func() { h.Unregister("u", c); close(unregistered) }()
+	select {
+	case <-unregistered:
+		t.Fatal("Unregister returned while a write to the connection was still in flight")
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(release)
+	select {
+	case <-unregistered:
+	case <-time.After(time.Second):
+		t.Fatal("Unregister did not return after the write finished")
+	}
+
+	c.onWrite = nil
+	h.Broadcast("u", []byte("second"))
+	if len(c.got) != 1 {
+		t.Fatalf("connection got %d writes, want only the one in flight before Unregister", len(c.got))
+	}
 }
 
 func TestRegister_EleventhConnection_ErrTooManyConnections(t *testing.T) {

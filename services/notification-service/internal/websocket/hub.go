@@ -23,16 +23,24 @@ const MaxConnsPerUser = 10
 // ErrTooManyConnections is Register's answer once an account has MaxConnsPerUser sockets.
 var ErrTooManyConnections = errors.New("websocket: too many connections for this account")
 
-// Hub tracks live connections per user id and broadcasts payloads to them. Each connection has
-// its own write lock: a websocket allows one writer at a time, and Broadcasts may run in parallel.
+// Hub tracks live connections per user id and broadcasts payloads to them.
 type Hub struct {
 	mu    sync.RWMutex
-	conns map[string]map[Conn]*sync.Mutex
+	conns map[string]map[Conn]*entry
+}
+
+// entry is one registered connection. mu serialises its writes (a websocket allows one writer at
+// a time, and Broadcasts may run in parallel); gone, set by Unregister under mu, stops every later
+// write. gofiber pools its connection wrappers, so once the handler has unregistered and returned,
+// the same wrapper may carry another account's socket.
+type entry struct {
+	mu   sync.Mutex
+	gone bool
 }
 
 // NewHub returns an empty Hub.
 func NewHub() *Hub {
-	return &Hub{conns: make(map[string]map[Conn]*sync.Mutex)}
+	return &Hub{conns: make(map[string]map[Conn]*entry)}
 }
 
 // Register adds a connection for the user, or returns ErrTooManyConnections when the user already
@@ -44,19 +52,26 @@ func (h *Hub) Register(userID string, c Conn) error {
 		return ErrTooManyConnections
 	}
 	if h.conns[userID] == nil {
-		h.conns[userID] = make(map[Conn]*sync.Mutex)
+		h.conns[userID] = make(map[Conn]*entry)
 	}
-	h.conns[userID][c] = &sync.Mutex{}
+	h.conns[userID][c] = &entry{}
 	return nil
 }
 
-// Unregister removes a connection; empty user buckets are dropped.
+// Unregister removes a connection; empty user buckets are dropped. It waits for a write already
+// in flight on the connection, and no write starts after it returns.
 func (h *Hub) Unregister(userID string, c Conn) {
 	h.mu.Lock()
-	defer h.mu.Unlock()
+	e := h.conns[userID][c]
 	delete(h.conns[userID], c)
 	if len(h.conns[userID]) == 0 {
 		delete(h.conns, userID)
+	}
+	h.mu.Unlock()
+	if e != nil {
+		e.mu.Lock()
+		e.gone = true
+		e.mu.Unlock()
 	}
 }
 
@@ -64,20 +79,24 @@ func (h *Hub) Unregister(userID string, c Conn) {
 // evict the connection (client gone; its read loop cleans up too).
 func (h *Hub) Broadcast(userID string, payload []byte) {
 	type target struct {
-		c  Conn
-		mu *sync.Mutex
+		c Conn
+		e *entry
 	}
 	h.mu.RLock()
 	targets := make([]target, 0, len(h.conns[userID]))
-	for c, mu := range h.conns[userID] {
-		targets = append(targets, target{c, mu})
+	for c, e := range h.conns[userID] {
+		targets = append(targets, target{c, e})
 	}
 	h.mu.RUnlock()
 
 	for _, t := range targets {
-		t.mu.Lock()
+		t.e.mu.Lock()
+		if t.e.gone { // unregistered since the copy above: the wrapper may now be someone else's
+			t.e.mu.Unlock()
+			continue
+		}
 		err := t.c.WriteMessage(TextMessage, payload)
-		t.mu.Unlock()
+		t.e.mu.Unlock()
 		if err != nil {
 			log.Printf("ws write to %s failed, evicting: %v", userID, err)
 			h.Unregister(userID, t.c)
