@@ -26,8 +26,11 @@ download_nda, never served by the brief route, and the brief stays 403; a PDF wi
 Notifications, Dot 0 (18a-18k): proposal -> the client's bell and websocket (gateway, subprotocols prova.v1 + bearer),
 401/404 on the unsigned sockets, owner close vs moderation close, nda leak check, read state, a re-sent outbox row
 notifies once, RabbitMQ stopped and started (docker stop p3e2e-rabbitmq-1), append-only trigger.
+Wave 1 (19a-19l): invitations (one call for two, skips, viewed -> applied, decline, 20 a day refused whole, contact
+details in the message 400), client-side triage the freelancer never sees except a rejection, the client's job stats,
+profile cards under the private rule, fit score through the gateway in request order, the access log filtered by action.
 Stdlib only. Needs postgres redis rabbitmq minio minio-init clamav mailhog + user-service,
-job-service, notification-service (up before the job events), api-gateway. Run from this directory (see README.md)."""
+job-service, notification-service (up before the job events), api-gateway, ai-service (profile ai). Run from this directory (see README.md)."""
 import base64, datetime, hashlib, io, json, os, re, socket, struct, subprocess, sys, time, urllib.error, urllib.request, uuid, zipfile, zlib
 
 GW = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:28080") + "/api/v1"
@@ -867,8 +870,135 @@ check("18k. psql UPDATE of kind and DELETE on notification.notifications are bot
       rc_u != 0 and "not allowed" in e_u and rc_d != 0 and "not allowed" in e_d and kept == "job.proposal_submitted",
       (rc_u, e_u, rc_d, e_d, kept))
 
+# 19. wave 1 (spec 2026-10-20-dot1): invitations, client-side triage, job stats, profile cards, fit score, access-log filter
+CARD_KEYS = {"account_id", "username", "display_name", "headline", "avatar_urls", "rating_avg", "rating_count", "kyc_verified", "skills"}
+subprocess.run(["docker", "exec", "p3e2e-redis-1", "redis-cli", "-n", "0", "EVAL",
+                "for _,k in ipairs(redis.call('keys','auth:rl:*')) do redis.call('del',k) end", "0"], capture_output=True)
+c19, _ = new_account("w1client")
+f1, _ = new_account("w1free1", "FREELANCER")
+f2, _ = new_account("w1free2", "FREELANCER")
+priv, _ = new_account("w1private", "FREELANCER")
+c19_id, f1_id, f2_id, priv_id = (claims(t)["sub"] for t in (c19, f1, f2, priv))
+j19 = open_job(c19, "Wave 1 invitations job")
+
+
+def invitation_status(fid):
+    items = api("GET", f"/jobs/{j19}/invitations", None, c19)[1].get("data", {}).get("items", [])
+    return next((i["status"] for i in items if i["freelancer_id"] == fid), None)
+
+
+def my_proposal(tok, pid):
+    return next((i for i in api("GET", "/me/proposals", None, tok)[1].get("data", {}).get("items", []) if i["proposal"]["id"] == pid), {})
+
+
+# 19a. one call invites two; the invitee's bell gets the notice, with ids and the title only (never the message)
+st, j = api("POST", f"/jobs/{j19}/invitations", {"freelancer_ids": [f1_id, f2_id], "message": "Chào bạn, mời bạn xem job này"}, c19)
+inv = {i["freelancer_id"]: i for i in j.get("data", {}).get("invited", [])}
+iid = lambda fid: inv.get(fid, {}).get("id", str(uuid.uuid4()))  # noqa: E731
+note, _ = notif_wait(f1, "job.invitation_created", lambda d: d.get("job_id") == j19)
+check("19a. C invites F1 and F2 in one call -> 201, both invited; F1's bell gets job.invitation_created whose data stays within {job_id, job_title}",
+      st == 201 and set(inv) == {f1_id, f2_id} and all(i["status"] == "invited" for i in inv.values())
+      and note is not None and set(note["data"]) <= {"job_id", "job_title"}, (st, j, note))
+
+# 19b. someone already invited and the owner are skipped, not errors
+st, j = api("POST", f"/jobs/{j19}/invitations", {"freelancer_ids": [f1_id, c19_id]}, c19)
+skipped = {s["freelancer_id"]: s["reason"] for s in j.get("data", {}).get("skipped", [])}
+check("19b. inviting F1 again and C itself -> 201, nobody invited; skipped already_invited and own_account",
+      st == 201 and j["data"]["invited"] == [] and skipped == {f1_id: "already_invited", c19_id: "own_account"}, (st, j))
+
+# 19c. opening the job marks the invitation viewed
+st, _ = api("GET", f"/jobs/{j19}", None, f1)
+seen = invitation_status(f1_id)
+check("19c. F1 opens GET /jobs/:id -> 200; C's GET /jobs/:id/invitations shows F1 viewed", st == 200 and seen == "viewed", (st, seen))
+
+# 19d. applying marks it applied
+st, j = api("POST", f"/jobs/{j19}/proposals", proposal, f1)
+p19 = j.get("data", {}).get("id", "")
+done = invitation_status(f1_id)
+check("19d. F1 applies -> 201; the invitation is applied", st == 201 and done == "applied", (st, j, done))
+
+# 19e. decline: once, idempotent, never after applying, nobody else's
+st, j = api("POST", f"/me/invitations/{iid(f2_id)}/decline", None, f2)
+st2, j2 = api("POST", f"/me/invitations/{iid(f2_id)}/decline", None, f2)
+st3, j3 = api("POST", f"/me/invitations/{iid(f1_id)}/decline", None, f1)
+st4, _ = api("POST", f"/me/invitations/{iid(f2_id)}/decline", None, f1)
+check("19e. F2 declines -> 200 declined, again -> 200; F1 declining an applied invitation -> 409 INVALID_STATE; another account -> 404",
+      st == 200 and j["data"]["status"] == "declined" and st2 == 200 and j2["data"]["status"] == "declined"
+      and st3 == 409 and err(j3).get("code") == "INVALID_STATE" and st4 == 404, (st, j, st2, st3, j3, st4))
+
+# 19f. 20 invitations in 24 hours per job: the batch past it is refused whole
+rows = lambda: psql(f"SELECT count(*) FROM job.invitations WHERE job_id='{j19}'")  # noqa: E731
+st, j = api("POST", f"/jobs/{j19}/invitations", {"freelancer_ids": [str(uuid.uuid4()) for _ in range(18)]}, c19)
+before = rows()
+st2, j2 = api("POST", f"/jobs/{j19}/invitations", {"freelancer_ids": [str(uuid.uuid4())]}, c19)
+check("19f. 18 more (20 in 24 h) -> 201; one more -> 429 INVITATION_LIMIT with daily_left=0, and job.invitations keeps its 20 rows",
+      st == 201 and len(j["data"]["invited"]) == 18 and st2 == 429 and err(j2).get("code") == "INVITATION_LIMIT"
+      and err(j2).get("details", {}).get("daily_left") == 0 and before == rows() == "20", (st, st2, j2, before, rows()))
+
+# 19g. nobody moderates the message, so contact details are refused outright
+st, j = api("POST", f"/jobs/{j19}/invitations", {"freelancer_ids": [str(uuid.uuid4())], "message": "gọi 0912345678"}, c19)
+check("19g. a message with a phone number -> 400 VALIDATION_ERROR on fields.message",
+      st == 400 and "message" in err(j).get("details", {}).get("fields", {}), (st, j))
+
+# 19h. client-side triage: the freelancer only ever learns of a rejection
+st, j = api("PUT", f"/jobs/{j19}/proposals/{p19}/client-status", {"status": "shortlisted"}, c19)
+_, mine, raw, _ = http("GET", GW + "/me/proposals", token=f1)
+listed = next((i for i in mine.get("data", {}).get("items", []) if i["proposal"]["id"] == p19), {})
+st2, _ = api("PUT", f"/jobs/{j19}/proposals/{p19}/client-status", {"status": "rejected"}, c19)
+rej, _ = notif_wait(f1, "job.proposal_rejected", lambda d: d.get("job_id") == j19)
+after = my_proposal(f1, p19)
+st3, j3 = api("PUT", f"/jobs/{j19}/proposals/{p19}/client-status", {"status": "viewed"}, c19)
+check("19h. shortlist -> 200, F1's /me/proposals has no client_status and rejected=false; reject -> 200, F1 gets job.proposal_rejected "
+      "and rejected=true; changing it again -> 409",
+      st == 200 and j["data"].get("client_status") == "shortlisted" and b"client_status" not in raw and listed.get("rejected") is False
+      and st2 == 200 and rej is not None and after.get("rejected") is True and st3 == 409, (st, j, listed, st2, rej, after, st3, j3))
+
+# 19i. the client's counts (a declined invitation does not stop applying; it becomes applied)
+st, _ = api("POST", f"/jobs/{j19}/proposals", proposal, f2)
+f2_inv = invitation_status(f2_id)
+st_s, js = api("GET", "/me/jobs/stats", None, c19)
+check("19i. F2 applies after declining -> 201, invitation applied; C's /me/jobs/stats: open 1, new_applicants 1, pending_invitations 18",
+      st == 201 and f2_inv == "applied" and st_s == 200
+      and js["data"] == {"draft": 0, "open": 1, "closed": 0, "new_applicants": 1, "pending_invitations": 18, "nda_open": 0}, (st, f2_inv, st_s, js))
+
+# 19j. profile cards by account id, under the visibility rule of GET /profiles/:username
+api("GET", "/profiles/me", None, f1)
+api("GET", "/profiles/me", None, priv)
+st_v, jv = api("PATCH", "/profiles/me", {"visibility": "private"}, priv)
+st, j = api("GET", f"/profile-cards?ids={f1_id},{priv_id}", None, c19)
+st2, _ = api("GET", "/profile-cards?ids=" + ",".join(str(uuid.uuid4()) for _ in range(51)), None, c19)
+st3, _ = api("GET", f"/profile-cards?ids={f1_id}", None, None)
+cards = j.get("data", {}).get("cards", [])
+check("19j. /profile-cards?ids=F1,P (P private) -> only F1's card, public fields only; 51 ids -> 400; no token -> 401",
+      st_v == 200 and st == 200 and [c["account_id"] for c in cards] == [f1_id] and set(cards[0]) <= CARD_KEYS
+      and st2 == 400 and st3 == 401, (st_v, jv, st, j, st2, st3))
+
+# 19k. fit score of a given list (raw ai-service JSON through the gateway)
+ghost1, ghost2 = str(uuid.uuid4()), str(uuid.uuid4())
+st, j = api("POST", "/matching/score", {"title": "Landing page redesign", "description": "Figma landing page for an online shop",
+                                       "required_skills": ["figma"], "freelancer_ids": [ghost1, f1_id, ghost2]}, c19)
+scores = j.get("scores", [])
+check("19k. POST /matching/score via the gateway -> 200, scores in request order, unknown ids indexed=false with a null score",
+      st == 200 and [s.get("id") for s in scores] == [ghost1, f1_id, ghost2]
+      and all(s["indexed"] is False and s["score"] is None for s in scores if s["id"] in (ghost1, ghost2))
+      and j.get("retrieval_method") in ("bm25", "bm25_translated", "skills_only"), (st, j))
+
+# 19l. the access log filtered by action, on the server
+fterms = api("GET", f"/jobs/{fjob}/nda", None, f1)[1].get("data", {})
+st_s, _ = api("POST", f"/jobs/{fjob}/nda/accept", {"nda_hash": fterms.get("nda_hash", "")}, f1)
+st_v, _ = api("GET", f"/jobs/{fjob}", None, f1)
+st_d, _, body_d, _ = http("GET", f"{GW}/jobs/{fjob}/nda/file", token=f1)
+acts_all = [i["action"] for i in api("GET", f"/jobs/{fjob}/access-log", None, client)[1].get("data", {}).get("items", [])]
+acts_f = [(i["action"], i["account_id"]) for i in api("GET", f"/jobs/{fjob}/access-log?action=download_nda", None, client)[1].get("data", {}).get("items", [])]
+st_x, jx = api("GET", f"/jobs/{fjob}/access-log?action=x", None, client)
+check("19l. F1 signs the PDF NDA, opens the job and downloads the NDA; ?action=download_nda -> only download_nda rows (F1's among them) "
+      "while the full log also has view_details; ?action=x -> 400",
+      st_s in (200, 201) and st_v == 200 and st_d == 200 and body_d == pdf and "view_details" in acts_all and acts_f
+      and all(a == "download_nda" for a, _ in acts_f) and ("download_nda", f1_id) in acts_f and st_x == 400,
+      (st_s, st_v, st_d, acts_all, acts_f, st_x, jx))
+
 # keep the persistent test DB tidy for the next run
-for tok, jid in ((client, job), (bad, bj), (both, own), (client, nda_job), (client, tjob), (client, fjob), (nc, jn3), (nc, jn4)):
+for tok, jid in ((client, job), (bad, bj), (both, own), (client, nda_job), (client, tjob), (client, fjob), (nc, jn3), (nc, jn4), (c19, j19)):
     api("POST", f"/jobs/{jid}/close", {"reason": "e2e cleanup"}, tok)
 
 print(f"\n{sum(results)}/{len(results)} passed")
