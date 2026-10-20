@@ -48,6 +48,10 @@
 28. **0005 down từ chối khi đã có dữ liệu ADR-014** (phiên bản > 1, xác nhận khác `backfill_p0`, `nda_mode`, file NDA hoặc log `download_nda`). Không chạy image job-service trước 0005 trên DB đã migrate 0005: code cũ không biết phiên bản và FK.
 29. **Mọi thay đổi trạng thái mà người khác cần biết phải đi qua `Tx.Enqueue` trong cùng transaction với thay đổi đó** (ADR-015, `usecase/events.go` `enqueueJobEvent`). Rollback thì không có sự kiện; commit thì chắc chắn có dòng trong `job.outbox`, dù RabbitMQ đang chết. Hiện có bốn chỗ gọi: `ProposalUsecase.Submit`/`Withdraw` và `JobUsecase.Close`/`Delete`. **Payload chỉ chứa khoá có trong danh sách cho phép** (`jobEvent`): `event_id`, `schema_version`, `job_id`, `job_title`, `client_id`, `proposal_id`, `freelancer_id`, `closed_by`, `reason`, `applicant_ids`, `occurred_at`. Không mô tả, bàn giao, thư ứng tuyển, giá hay số ngày, vì chi tiết job `nda` không được rời job-service qua tin nhắn. Thêm khoá mới vào payload phải đi kèm đổi `schema_version`, cập nhật `usecase/build.go` bên notification-service và test `data` chỉ chứa khoá cho phép (E2E 18g kiểm khoá trong `data` của thông báo, không đọc payload sự kiện). Dòng outbox có `seq` để giữ thứ tự và `FOR UPDATE SKIP LOCKED` để nhiều pod chạy relay cùng lúc.
 30. **Không bao giờ publish thẳng RabbitMQ từ usecase** (ADR-015). Chỉ relay (`queue.RunOutboxRelay`) được publish, và nó chỉ đánh dấu `published_at` sau khi broker ack (publisher confirms, `mandatory=true`, chờ tối đa 10 giây). Hệ quả cần nhớ: routing key `job.*` mà không có queue nào gắn thì dòng ở lại `pending` và **chặn các dòng sau** (head-of-line), không mất sự kiện. notification-service bind cả ba key lúc khởi động; thêm routing key `job.*` mới thì phải thêm binding ở đó cùng lúc, và binding phải được **triển khai trước** khi job-service phát key đó. Nếu job-service lên trước trong lúc rolling deploy, relay nhận `basic.return` và outbox đứng chờ cho tới khi có binding.
+31. **Freelancer không bao giờ thấy `client_status`** (ADR-016 D4). Mọi response về đề xuất của chính họ đi qua `toOwnProposal` (`handler/proposals.go`): `GET /me/proposals`, nộp, rút và xác nhận lại. Họ chỉ biết mình bị loại qua cờ `rejected` và thông báo `job.proposal_rejected`. Test: `TestHandler_OwnProposal_NeverCarriesClientStatus`, E2E 19h và 19m.
+32. **Payload sự kiện chỉ có tên trường, không có giá trị** (ADR-016 D15). `job.updated` mang `revision`, `changed_fields` và `important`; `job.nda_version_created` mang `version` và `recipient_ids`; `job.invitation_created` không mang lời nhắn. Muốn xem giá trị cũ/mới thì đọc `GET /jobs/:id/revisions`, route này kiểm quyền như phần chi tiết job. Test: `TestUpdate_EventPayload_HasNoValues`, `TestCreateNDAVersion_EnqueuesRecipients`, E2E 20f.
+33. **`job.job_revisions` chỉ ghi thêm** (ADR-016 D12). Trigger chặn UPDATE, DELETE và TRUNCATE; `0008.down` từ chối khi đã có revision. Revision chỉ được ghi trong transaction của `Update`, sau `SaveJob`, khi job `open` (`recordRevision`). Danh sách trường theo dõi và trường quan trọng nằm ở **hai nơi phải sửa cùng nhau**: `trackedFields`/`importantFields` (`usecase/revisions.go`) và `TRACKED_FIELDS`/`IMPORTANT_FIELDS` (`apps/web/lib/jobs.ts`), vì web tự tính hộp xác nhận trước khi `PUT`.
+34. **Xác nhận lại phải kèm revision đã đọc** (ADR-016 D13). `Reconfirm` khoá job rồi mới khoá đề xuất (`ProposalJobID` → `lockJob` → `LockProposal`, cùng thứ tự với `Update`) và trả 409 `JOB_CHANGED` khi `revision` khác `reconfirm_revision`. Đừng bỏ phép kiểm này: không có nó, freelancer có thể "giữ" một bản job họ chưa xem.
 
 ## 2. Việc từng phần
 
@@ -82,6 +86,8 @@
 | Đợt 0 thông báo, T1–T2 | Migration `0006_outbox`, `Tx.Enqueue`, relay RabbitMQ (publisher confirms, `mandatory`), ba sự kiện `job.proposal_submitted`/`job.proposal_withdrawn`/`job.closed` (xoá job `open` còn đề xuất cũng phát `job.closed`) | `outbox_integration_test.go`, `events_integration_test.go`, `rabbitmq_test.go`, `relay_test.go`; `cd4e9bd`, `73b7fdc`, `1ea5b49` |
 | Đợt 0 thông báo, T3–T7 | notification-service lưu thông báo, REST + WS, fan-out nhiều pod; gateway proxy WS có xác thực; chuông thật ở web; E2E 18a–18k | `e2e_job.py` 74/74; `98ee7ef`, `659d7fd`, `6280386`, `dc13126`, `cefde13`, `74ff587`, `f7c4515`, `7542432` |
 | Đợt 0 thông báo, T8 | ADR-015, nguyên tắc 29–30, UAT U23–U27, README notification-service | owner duyệt |
+| Đợt 1 phần A, T1–T9 | Migration `0007_triage_invitations` (`client_status`, `job.invitations`), triage phía client, lời mời và hạn mức, `GET /me/jobs/stats`, lọc access log theo `action`; user-service `/profile-cards`; ai-service `/matching/score`; notification-service thêm 4 loại thông báo; web `project-ui`, trang ứng viên, mời ứng tuyển, "Đề xuất của tôi", "Lời mời"; E2E 19a–19m | `e2e_job.py` 87/87; owner duyệt 20/10; `938b30f..63ebadb` |
+| Đợt 1 phần B, T10–T15 | Migration `0008_revisions_reconfirm`, revision và cờ xác nhận lại, `job.updated`, `job.nda_version_created`; web so sánh NDA, trang sửa job một trang, xác nhận lại đề xuất; E2E 20a–20h; ADR-016, nguyên tắc 31–34, UAT U28–U35 | `e2e_job.py` 95/95; `5b9be76..` |
 
 ### Spec tests / Review Focus đã có test chặn
 
@@ -192,6 +198,20 @@
 | ADR-015: route `GET /api/v1/ws` (token trong subprotocol), `perAccountLimit`, route REST thông báo | `services/api-gateway/internal/proxy/{proxy,ws}.go` |
 | ADR-015: web, chuông thật, socket theo phiên, dịch câu chữ theo `kind` | `apps/web/lib/notifications.ts`, `apps/web/app/components/notifications/NotificationBell.tsx`, `apps/web/app/components/workspace/DashboardHeader.tsx` |
 | ADR-015: E2E thông báo (18a–18k, qua gateway, gồm cả dừng/bật RabbitMQ) | `services/asset-service/test/e2e/e2e_job.py` |
+| ADR-016: triage phía client (`SetClientStatus`), xác nhận lại (`Reconfirm`, `checkTerms`) | `internal/usecase/proposal_usecase.go` |
+| ADR-016: lời mời (`Invite` và hạn mức 20/24 giờ, 50/job; `ForJob`, `Mine`, `Decline`; `viewed` khi đọc job, `applied` khi nộp) | `internal/usecase/invitation_usecase.go`, `internal/repository/invitations.go`, `internal/handler/invitations.go` |
+| ADR-016: số liệu Quản lý job (`Stats`), lọc access log theo `action` | `internal/usecase/job_usecase.go`, `internal/usecase/nda_usecase.go` (`AccessLog`) |
+| ADR-016: revision (`trackedFields`, `importantFields`, `jobChanges`, `recordRevision`, `Revisions`) | `internal/usecase/revisions.go`, `internal/repository/revisions.go` |
+| ADR-016: báo NDA mới (`announceNDAVersion`, `NDASignerIDs`) | `internal/usecase/nda_usecase.go`, `internal/repository/nda_versions.go` |
+| ADR-016: response riêng cho freelancer (`toOwnProposal`), route `client-status`, `revisions`, `reconfirm`; `fail()` ↔ `INVITATION_LIMIT`/`JOB_CHANGED` | `internal/handler/{proposals,handler}.go` |
+| ADR-016: schema | `migrations/0007_triage_invitations.{up,down}.sql`, `migrations/0008_revisions_reconfirm.{up,down}.sql`; test: `internal/usecase/migration_integration_test.go` |
+| ADR-016: web, component dùng chung (`StatCard`, `FilterTabs`, `ProgressBar`, `ProjectCard`, `DetailsLayout`, `Dialog`) | `apps/web/app/components/project-ui/` |
+| ADR-016: web, Quản lý job, trang ứng viên, mời ứng tuyển | `apps/web/app/components/client/{ClientManageJobs,JobApplicantsView,InviteDialog,ClientAIMatchingView}.tsx` |
+| ADR-016: web, màn của freelancer (kèm xác nhận lại) | `apps/web/app/components/freelancer/{MyProposalsView,MyInvitationsView}.tsx` |
+| ADR-016: web, trang sửa job một trang | `apps/web/app/components/client/{ClientPostJobView,EditJobConfirmDialog}.tsx` (`layout="edit"`); `jobChanges`, `fieldLabel`, `formatFieldValue` ở `apps/web/lib/jobs.ts` |
+| ADR-016: web, so sánh NDA | `apps/web/lib/ndaDiff.ts`, `apps/web/app/components/nda/NdaDiffView.tsx`, `apps/web/app/components/freelancer/NdaGate.tsx` |
+| ADR-016: web, mở màn theo id job và đích khi bấm thông báo | `apps/web/lib/nav.ts` (`requestOpen`, `useOpenRequests`), `apps/web/app/components/workspace/DashboardView.tsx` (`openJob`), `apps/web/lib/notifications.ts` |
+| ADR-016: E2E 19a–19m, 20a–20h | `services/asset-service/test/e2e/e2e_job.py` |
 
 ## 4. API & cấu hình
 
@@ -220,13 +240,28 @@
 - **ADR-014, thay đổi:** `POST /jobs/:id/publish {nda_confirmed_hash}` bắt buộc khi job là NDA (thiếu thì 400 `fields.nda_confirmed_hash`; hash cũ thì 409 `NDA_CHANGED`). `POST/PUT /jobs` nhận thêm `nda_mode` (`template|file`), `nda_template`, `nda_articles`, `nda_file_id`. Body upload nhận thêm `purpose` (`brief|nda`; nếu là `nda` thì file phải là `.pdf`). Kết quả `AcceptNDA` có thêm `version`.
 - **Mã lỗi ADR-014:** `NDA_FILE_SCANNING` 409; `NDA_FILE_REJECTED` 422 (`details.reject_reason`); `NDA_UNCHANGED` 409; `NDA_VERSION_EXISTS` 409 (`details.version`).
 
-**Event (ADR-015):** job-service phát ba sự kiện lên exchange `fdasmart.events`, `schema_version` 1, qua outbox (nguyên tắc 29–30); nó **không nhận** sự kiện nào. Người nhận duy nhất là notification-service.
+- **Đợt 1 (ADR-016), route mới** (đều `requireIdentity`):
+  - Chủ job:
+    - `PUT /jobs/:id/proposals/:pid/client-status {status}` (`viewed|shortlisted|rejected`, limiter `triage` 120/phút). Đã `rejected` thì 409; job không `open` thì 409.
+    - `POST /jobs/:id/invitations {freelancer_ids (1–20), message (≤ 500)}` trả 201 `{invited, skipped}`, với `skipped[].reason` là `already_invited`, `already_applied` hoặc `own_account`. Vượt 20/24 giờ hay 50/job thì 429 `INVITATION_LIMIT` (`details.daily_left`, `details.total_left`) và không ghi gì. Lời nhắn có số điện thoại, email hay link liên hệ thì 400 `fields.message`.
+    - `GET /jobs/:id/invitations`; `GET /me/jobs/stats` trả `{draft, open, closed, new_applicants, pending_invitations, nda_open}`; `GET /jobs/:id/access-log?action=view_details|download|download_nda` (giá trị khác thì 400).
+  - Freelancer:
+    - `GET /me/invitations`; `POST /me/invitations/:iid/decline` (gọi lại vẫn 200; sau khi nộp thì 409; lời mời của người khác thì 404).
+    - `POST /me/proposals/:pid/reconfirm {revision, price_vnd, days}` trả 200. Không có gì chờ, job không `open` hay đề xuất đã bị loại thì 409 `INVALID_STATE`; revision cũ thì 409 `JOB_CHANGED`. Giá và số ngày theo luật lúc nộp.
+    - `GET /me/proposals` và response nộp, rút, xác nhận lại không có `client_status`; danh sách có cờ `rejected`; đề xuất có `reconfirm_revision`, `reconfirmed_at`.
+  - Ai đọc được chi tiết job: `GET /jobs/:id/revisions` trả `{items:[{revision, changed:{field:[old,new]}, important, created_at}]}`, mới nhất trước, tối đa 200. Người chỉ đọc được tóm tắt job NDA nhận 403 `NDA_REQUIRED`.
+
+**Event (ADR-015, ADR-016):** job-service phát bảy sự kiện (ba của Đợt 0, bốn của Đợt 1) lên exchange `fdasmart.events`, `schema_version` 1, qua outbox (nguyên tắc 29–30); nó **không nhận** sự kiện nào. Người nhận duy nhất là notification-service.
 
 | Routing key | Phát khi | Chỗ gọi |
 |---|---|---|
 | `job.proposal_submitted` | freelancer nộp đề xuất | `ProposalUsecase.Submit` |
 | `job.proposal_withdrawn` | freelancer rút đề xuất | `ProposalUsecase.Withdraw` |
 | `job.closed` | chủ job hoặc moderator đóng job (`closed_by` = `owner`/`moderation`, `reason` đã bỏ tiền tố `moderation: `); chủ job xoá job `open` còn đề xuất (`closed_by=owner`) | `JobUsecase.Close`, `JobUsecase.Delete` |
+| `job.proposal_rejected` (ADR-016) | chủ job loại một đề xuất (`proposal_id`, `freelancer_id`) | `ProposalUsecase.SetClientStatus` |
+| `job.invitation_created` (ADR-016) | chủ job mời ứng tuyển (`freelancer_ids`: chỉ những người vừa được mời; không có lời nhắn) | `InvitationUsecase.Invite` |
+| `job.updated` (ADR-016) | chủ job sửa job `open` có người ứng tuyển chưa bị loại (`revision`, `changed_fields`, `important`, `applicant_ids`); không có ai thì không phát | `JobUsecase.Update` → `recordRevision` |
+| `job.nda_version_created` (ADR-016) | chủ job tạo phiên bản NDA mới (`version`, `recipient_ids`: người đã ký bất kỳ phiên bản nào cộng người có đề xuất `submitted`, trừ chủ job, sắp xếp; rỗng vẫn phát) | `JobUsecase.CreateNDAVersion` → `announceNDAVersion` |
 
 Ở notification-service, `job.closed` với `closed_by=moderation` cho ra hai loại thông báo: `job.closed` cho từng `applicant_ids`, và `job.removed_by_moderation` cho `client_id` (chủ job).
 
@@ -388,6 +423,12 @@ Ngoài `ponytail:` còn các trần sau (không có comment):
 - **Giám sát ClamAV:** nếu freshclam hỏng, clamd vẫn chạy với chữ ký cũ và mọi file vẫn ra "sạch". Cần alert tuổi chữ ký.
 - **Hoãn theo ADR-008:** thuê/escrow theo job, milestone, AI giá thật, đính kèm trong proposal, các loại asset khác, kiểm trùng/đạo nhái, Google Safe Browsing / hash VirusTotal, xác minh quyền xem Figma qua API.
 
+**Đợt 1 (ADR-016, nhánh `feature/job-workflow-dot1`), việc còn mở:**
+- **Chờ owner:** chạy UAT U28–U35 ở mục 9, duyệt ADR-016 (Proposed -> Accepted), duyệt dòng đề xuất cho bảng module của `CLAUDE.md`, rồi chọn merge hoặc PR (nhánh rẽ từ `feature/notifications`). Chạy lại cả bộ vitest khi máy rảnh: lúc làm phần B, máy bị chương trình ngoài chiếm 63–85% CPU nên 12–16 test chậm của wizard và dashboard quá hạn 5 giây khi chạy cả bộ (chạy riêng từng file thì xanh).
+- **Ngoài phạm vi (spec D20):** thuê, hợp đồng, khoá NDA, bảng task (Đợt 2); mobile, email; mời lại sau khi bị từ chối; thông báo khi từ chối lời mời hay khi xác nhận lại; revision cho tệp đính kèm; khoá lạc quan khi sửa job (revision ở server luôn là bản đúng); cấp độ trong điểm phù hợp; phân trang đề xuất, lời mời và revision (revision giới hạn 200); tự dọn dữ liệu cũ.
+- **Rủi ro đã biết (spec §6):** lời mời không kiểm được người nhận có phải freelancer không (spam bị chặn bằng hạn mức theo job); `/matching/score` dịch vi→en mỗi lần (khoảng 1 giây CPU, web cache 5 phút); thẻ hồ sơ đọc từng hồ sơ một (`ponytail:` ở user-service, đổi sang `ANY($1)` nếu chậm); đánh dấu lời mời `viewed` là một UPDATE trên đường đọc job, lỗi chỉ ghi log.
+- **Nhỏ, chưa sửa:** lời nhắn mời chỉ chặn ký tự điều khiển, chưa chặn ký tự định dạng Unicode (RLO) như văn bản NDA; chỉ người được mời thấy, dưới dạng chữ thường.
+
 **Đợt 0 thông báo (ADR-015, nhánh `feature/notifications`), việc còn mở:**
 - **Chờ owner:** chạy UAT U23–U27 ở mục 9, duyệt ADR-015 (Proposed -> Accepted), chọn merge hoặc PR (nhánh rẽ từ `integration/stack-check`).
 - **Outbox:** chưa xử lý dòng "độc" (publish hỏng mãi) và chưa có trần hay cảnh báo cho `attempts`; một dòng như vậy chặn các dòng sau (nguyên tắc 30). Nên thêm alert trên số dòng `published_at IS NULL` và tuổi dòng cũ nhất.
@@ -463,3 +504,16 @@ Kịch bản này là Phụ lục A của [plan P0](../../docs/superpowers/plans
 | U25 | A, F1 | F1 nộp lại đề xuất, rồi A đóng job (Quản lý job, Đóng) | Chuông của F1 báo "Job “…” đã đóng, đề xuất của bạn không còn được xét". A không nhận thông báo nào về chính hành động đóng của mình | |
 | U26 | A, F1, M | F1 ứng tuyển một job `open` **khác** của A (job ở U25 đã đóng), rồi M gỡ job đó qua `POST /api/v1/moderation/jobs/:id/close` với lý do rõ ràng | Chuông của A thấy "Job “…” đã bị kiểm duyệt gỡ: <lý do>" (lý do không có tiền tố `moderation:`). Chuông của F1 báo job đã đóng | |
 | U27 | A hoặc F1 | Bấm một thông báo chưa đọc. Quay lại, bấm "Đã đọc tất cả". Tải lại trang (F5) | Bấm thông báo thì về đúng tab (client: Quản lý job; freelancer: Danh sách job) và mục đó hết đậm, số badge giảm 1. "Đã đọc tất cả" thì badge mất. Sau F5 trạng thái đã đọc giữ nguyên và chuông vẫn nhận thông báo mới (socket nối lại sau khi phiên khôi phục) | |
+
+**ADR-016 (U28–U35), chạy sau `make up` (job-service đã migrate 0008; notification-service lên trước job-service) và `npm run dev`.** Dùng client A, freelancer F1, F2, và F3 chỉ ký NDA mà không ứng tuyển. Bước U28 cần `services/user-service/scripts/backfill_match_cards.sql` để AI Matching có thẻ.
+
+| # | Ai | Thao tác | Kết quả mong đợi | Đạt/Không đạt |
+|---|---|---|---|---|
+| U28 | A | Mở AI Matching của một job `open`, tick 2 freelancer, bấm "Mời 2 người ứng tuyển", gõ lời nhắn ngắn rồi gửi. Mở Quản lý job, bấm "N ứng tuyển", sang tab "Đã mời" | Báo "Đã mời 2 người". Hai thẻ vừa mời có huy hiệu "Đã mời" và ô chọn bị tắt. Tab "Đã mời" liệt kê hai người với trạng thái "Chưa xem". Gõ số điện thoại vào lời nhắn thì bị từ chối | |
+| U29 | F1 | Chuông báo "Bạn được mời ứng tuyển job “…”". Bấm vào, mở màn "Lời mời", bấm "Xem job & ứng tuyển", rồi nộp đề xuất | Chuông mở đúng màn "Lời mời", thấy lời nhắn của A. Ở tab "Đã mời" của A, F1 chuyển sang "Đã xem" khi mở job, rồi "Đã ứng tuyển" sau khi nộp | |
+| U30 | A, F2 | F2 cũng nộp đề xuất. A mở trang ứng viên: đổi sắp xếp (điểm phù hợp, giá, thời gian nộp), lọc theo trạng thái, bấm "Rút gọn" một người, rồi "Loại" người kia và xác nhận | Mỗi thẻ có tên, link hồ sơ, điểm phù hợp kèm lý do (hoặc "Chưa có dữ liệu"), giá so với ngân sách. Người bị loại nhận thông báo "Đề xuất của bạn cho job “…” không được chọn" và thấy đề xuất ở tab "Bị loại". F1 không bao giờ thấy chữ "Rút gọn" ở phía mình | |
+| U31 | A, F3 | F3 ký NDA một job NDA của A rồi mở job, không ứng tuyển. A mở tab "Ai đã xem / tải", rồi bấm "Mời ứng tuyển" ở dòng của F3 | Dòng của F3 hiện tên và link hồ sơ, không có IP. Mời được F3 từ chính dòng đó; F3 nhận thông báo mời | |
+| U32 | A, F1 | A bấm "Sửa" trên job đang có F1 ứng tuyển: trang sửa hiện bước 1–3 trên một trang. A đổi mô tả và giảm ngân sách tối đa, bấm "Lưu thay đổi" | Không có thanh bước, không có nút "Đăng job". Hộp xác nhận ghi "1 freelancer đã ứng tuyển sẽ được thông báo về thay đổi này", liệt kê "mô tả: … → …" và "ngân sách: … → …", và dòng "Họ sẽ cần xác nhận lại đề xuất vì bạn đổi: mô tả, ngân sách". Bấm "Lưu thay đổi" mà không đổi gì thì báo "Không có thay đổi". F1 nhận "Client đã sửa job “…”: mô tả, ngân sách — hãy xác nhận lại đề xuất" | |
+| U33 | F1, F2, A | F1 mở "Đề xuất của tôi", tab "Cần xác nhận lại": đọc khung "Job đã đổi sau khi bạn nộp", bấm "Vẫn giữ đề xuất", đổi giá rồi gửi. F2 (nếu còn đề xuất chờ) bấm "Rút đề xuất". Trong lúc F1 mở hộp "Vẫn giữ", A sửa job thêm một lần | Khung liệt kê đúng từng thay đổi cũ → mới. Gửi xong, đề xuất về tab "Đang chờ" với giá mới. Nếu A vừa sửa thêm thì F1 thấy "Client vừa sửa job thêm lần nữa, hãy xem lại thay đổi" và danh sách thay đổi được tải lại. Trên trang ứng viên, A thấy "Chờ xác nhận lại" trước, rồi "Đã xác nhận lại lúc …" | |
+| U34 | A, F1, F3 | A tạo phiên bản NDA mới cho job NDA (Quản lý job, "Tạo phiên bản NDA mới", hoặc nút cùng tên ở trang sửa). F1 và F3 mở thông báo rồi mở job | F1 và F3 nhận "Client đã đổi NDA của job “…” (phiên bản 2). Đọc và ký lại để tiếp tục xem chi tiết."; A không nhận. Cổng NDA có nút "So sánh với bản bạn đã ký (phiên bản 1)": điều thêm có viền xanh, điều bỏ bị gạch, điều sửa hiện bản cũ và bản mới, đổi mức phạt có dòng in đậm "Mức phạt: X → Y". Ký lại thì mở được chi tiết | |
+| U35 | A, F1 | Xem menu bên trái và thanh tab mobile ở cả vai client lẫn freelancer; mở Quản lý job | Không còn mục "Dự án của tôi" hay nút "Projects". Quản lý job có 4 thẻ số (Đang tuyển · Ứng viên mới · Lời mời chờ trả lời · Job NDA đang mở) và tab lọc có số đếm; freelancer có thêm "Đề xuất của tôi" và "Lời mời" | |
