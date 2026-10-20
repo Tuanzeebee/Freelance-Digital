@@ -34,12 +34,6 @@ type Pusher interface {
 	Push(ctx context.Context, n entity.Notification)
 }
 
-// NopPusher pushes nothing. It is the Pusher until the fan-out (Task 4) replaces it.
-type NopPusher struct{}
-
-// Push does nothing.
-func (NopPusher) Push(context.Context, entity.Notification) {}
-
 // Page is one page of a user's notifications, newest first.
 type Page struct {
 	Items       []entity.Notification `json:"items"`

@@ -17,8 +17,7 @@ type Envelope struct {
 	Meta    MetaBlock   `json:"meta"`
 }
 
-// ErrorBlock is the structured error payload. Details carries machine-readable
-// evidence (e.g. pending_ids on 409) — rejections are never opaque.
+// ErrorBlock is the structured error payload. Details carries machine-readable evidence.
 type ErrorBlock struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
@@ -52,16 +51,6 @@ func success(c *fiber.Ctx, status int, data any) error {
 // OK responds 200 with a success envelope wrapping data.
 func OK(c *fiber.Ctx, data any) error {
 	return success(c, fiber.StatusOK, data)
-}
-
-// Created responds 201 with a success envelope wrapping data.
-func Created(c *fiber.Ctx, data any) error {
-	return success(c, fiber.StatusCreated, data)
-}
-
-// Accepted responds 202: taken, but waiting on something (a guest's email).
-func Accepted(c *fiber.Ctx, data any) error {
-	return success(c, fiber.StatusAccepted, data)
 }
 
 // Fail responds with the given HTTP status + error envelope.

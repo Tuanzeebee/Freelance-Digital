@@ -105,7 +105,7 @@ func (s *memStore) add(r uuid.UUID, read bool) entity.Notification {
 func newApp() (*fiber.App, *memStore, *websocket.Hub) {
 	store, hub := &memStore{}, websocket.NewHub()
 	app := fiber.New()
-	New(usecase.NewNotificationUsecase(store, usecase.NopPusher{}), hub).Register(app, goauth.InternalAuth(secret))
+	New(usecase.NewNotificationUsecase(store, nil), hub).Register(app, goauth.InternalAuth(secret)) // no Ingest here, so no Pusher
 	return app, store, hub
 }
 
@@ -167,6 +167,33 @@ func TestHandler_NoSignature_401(t *testing.T) {
 		if status, _ := do(t, app, r.method, r.path, hdr); status != http.StatusUnauthorized {
 			t.Errorf("%s %s: status %d, want 401", r.method, r.path, status)
 		}
+	}
+}
+
+// InternalAuth always leaves the account id; were a route ever reached without it, the handler must
+// refuse rather than act as uuid.Nil.
+func TestHandler_NoAccountID_401(t *testing.T) {
+	store, hub := &memStore{}, websocket.NewHub()
+	app := fiber.New()
+	letThrough := func(c *fiber.Ctx) error { return c.Next() } // an auth that sets no identity
+	New(usecase.NewNotificationUsecase(store, nil), hub).Register(app, letThrough)
+	store.add(uuid.Nil, false)
+
+	for _, r := range []struct{ method, path string }{
+		{"GET", "/api/v1/me/notifications"},
+		{"POST", "/api/v1/me/notifications/read-all"},
+		{"POST", "/api/v1/me/notifications/" + uuid.NewString() + "/read"},
+	} {
+		if status, env := do(t, app, r.method, r.path, nil); status != http.StatusUnauthorized || code(env) != "UNAUTHORIZED" {
+			t.Errorf("%s %s: status %d code %q, want 401 UNAUTHORIZED", r.method, r.path, status, code(env))
+		}
+	}
+	_, resp, err := dial(t, listen(t, app), nil)
+	if !errors.Is(err, fws.ErrBadHandshake) || resp == nil || resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("websocket: got err %v, resp %v; want a refused handshake with 401", err, resp)
+	}
+	if n := hub.Connections(uuid.Nil.String()); n != 0 {
+		t.Fatalf("hub has %d sockets for uuid.Nil, want none", n)
 	}
 }
 
@@ -352,6 +379,28 @@ func TestWS_Signed_ReceivesBroadcast(t *testing.T) {
 	if kind != fws.TextMessage || json.Unmarshal(msg, &got) != nil || got.Type != "notification" || string(msg) != payload {
 		t.Fatalf("got frame %d %s, want the broadcast text", kind, msg)
 	}
+}
+
+// The client never sends; a frame over 512 bytes ends the socket (1009) instead of being read.
+func TestWS_FrameOver512Bytes_Closed1009(t *testing.T) {
+	app, _, hub := newApp()
+	addr := listen(t, app)
+	me := uuid.New()
+	c, _, err := dial(t, addr, signed(me))
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitConns(t, hub, me.String(), 1)
+	if err := c.WriteMessage(fws.TextMessage, make([]byte, 1024)); err != nil {
+		t.Fatal(err)
+	}
+	_ = c.SetReadDeadline(time.Now().Add(2 * time.Second))
+	_, _, err = c.ReadMessage()
+	var ce *fws.CloseError
+	if !errors.As(err, &ce) || ce.Code != fws.CloseMessageTooBig {
+		t.Fatalf("got %v, want close code 1009", err)
+	}
+	waitConns(t, hub, me.String(), 0)
 }
 
 func TestWS_EleventhSocket_Closed4008(t *testing.T) {

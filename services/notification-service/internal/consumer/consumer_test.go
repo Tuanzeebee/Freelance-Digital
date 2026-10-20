@@ -39,6 +39,44 @@ func TestDecide_PermanentAck_TransientRequeueThenDLQ(t *testing.T) {
 	}
 }
 
+// fakeAck records how a delivery was settled, so requeue runs without a broker.
+type fakeAck struct{ requeued chan bool }
+
+func (a fakeAck) Ack(uint64, bool) error    { return nil }
+func (a fakeAck) Reject(uint64, bool) error { return nil }
+func (a fakeAck) Nack(_ uint64, _ bool, requeue bool) error {
+	a.requeued <- requeue
+	return nil
+}
+
+// With prefetch 1 a requeued message comes straight back: without the wait, a database restart of
+// a few seconds would dead-letter every event that arrives during it.
+func TestRequeue_TransientFailure_WaitsThenNacksForRequeue(t *testing.T) {
+	ack := fakeAck{make(chan bool, 1)}
+	start := time.Now()
+	requeue(context.Background(), amqp.Delivery{Acknowledger: ack}, 200*time.Millisecond)
+	if waited := time.Since(start); waited < 200*time.Millisecond {
+		t.Fatalf("nacked after %v, want the 200ms wait first", waited)
+	}
+	if !<-ack.requeued {
+		t.Fatal("nacked without requeue")
+	}
+}
+
+func TestRequeue_ContextCancelled_NacksAtOnce(t *testing.T) {
+	ack := fakeAck{make(chan bool, 1)}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	start := time.Now()
+	requeue(ctx, amqp.Delivery{Acknowledger: ack}, time.Hour)
+	if waited := time.Since(start); waited > time.Second {
+		t.Fatalf("waited %v after shutdown began", waited)
+	}
+	if !<-ack.requeued {
+		t.Fatal("nacked without requeue")
+	}
+}
+
 // A real broker is needed for the rest: TEST_RABBITMQ_URL points at a disposable RabbitMQ (never
 // the dev stack; the test declares the durable queues notification-service.events and .dlq).
 
@@ -155,11 +193,18 @@ func TestRun_FiveKeysRouted_TransientDeadLetteredOnce_PermanentDropped(t *testin
 		t.Fatal("a key nobody bound must be returned to a mandatory publisher")
 	}
 
-	// a transient failure is retried once, then parked in the dead-letter queue
+	// a transient failure is retried once, reconnectDelay later (so a short database restart is
+	// ridden out), then parked in the dead-letter queue
 	trans := delivery{usecase.ExchangePlatformEvents, usecase.TopicJobClosed, "id-transient", "transient"}
 	pub.publish(trans)
-	if first, second := next(), next(); first != trans || second != trans {
+	first := next()
+	failedAt := time.Now()
+	second := next()
+	if first != trans || second != trans {
 		t.Fatalf("want the original delivery and one redelivery, got %+v then %+v", first, second)
+	}
+	if gap := time.Since(failedAt); gap < reconnectDelay-500*time.Millisecond {
+		t.Fatalf("redelivered %v after the failure, want about %v", gap, reconnectDelay)
 	}
 	var parked amqp.Delivery
 	for i := 0; i < 50; i++ {

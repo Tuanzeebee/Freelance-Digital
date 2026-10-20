@@ -330,10 +330,6 @@ func TestMarkAllRead_CountsOnlyUnreadOfCaller(t *testing.T) {
 	}
 }
 
-func TestNopPusher_DoesNothing(t *testing.T) {
-	NopPusher{}.Push(context.Background(), entity.Notification{})
-}
-
 // A job with 300 applicants closes in one event (spec section 5: 300 is the tested size).
 // Needs the schema of migration 0001 in the database at TEST_DATABASE_URL.
 func TestIngest_300Recipients_AllInserted(t *testing.T) {

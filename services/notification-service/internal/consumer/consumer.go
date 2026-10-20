@@ -1,6 +1,6 @@
 // Package consumer reads job and asset events from RabbitMQ and hands each to the ingest usecase.
 // Delivery follows dispute-service's rules: ack what is done or hopeless, requeue a transient
-// failure once, then park the message in a dead-letter queue.
+// failure once (three seconds later), then park the message in a dead-letter queue.
 package consumer
 
 import (
@@ -153,7 +153,7 @@ func consume(ctx context.Context, url string, ingest Ingest) error {
 				_ = msg.Ack(false)
 			case Requeue:
 				log.Printf("event %s failed, requeue: %v", msg.RoutingKey, err)
-				_ = msg.Nack(false, true)
+				requeue(ctx, msg, reconnectDelay)
 			case DeadLetter:
 				log.Printf("event %s failed twice, dead-lettering: %v", msg.RoutingKey, err)
 				if dlqErr := deadLetter(ctx, ch, msg, err); dlqErr != nil {
@@ -167,8 +167,21 @@ func consume(ctx context.Context, url string, ingest Ingest) error {
 	}
 }
 
+// requeue nacks msg back onto the queue after delay, or at once when ctx is cancelled. With
+// prefetch 1 the redelivery comes straight back, so without the wait a database restart of a few
+// seconds would dead-letter every event that arrives during it.
+func requeue(ctx context.Context, msg amqp.Delivery, delay time.Duration) {
+	t := time.NewTimer(delay)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+	case <-t.C:
+	}
+	_ = msg.Nack(false, true)
+}
+
 func deadLetter(ctx context.Context, ch *amqp.Channel, msg amqp.Delivery, cause error) error {
-	return ch.PublishWithContext(ctx, "", deadLetterQueue, false, false, amqp.Publishing{
+	err := ch.PublishWithContext(ctx, "", deadLetterQueue, false, false, amqp.Publishing{
 		ContentType:  msg.ContentType,
 		DeliveryMode: amqp.Persistent,
 		MessageId:    msg.MessageId,
@@ -179,4 +192,8 @@ func deadLetter(ctx context.Context, ch *amqp.Channel, msg amqp.Delivery, cause 
 		},
 		Body: msg.Body,
 	})
+	if err != nil {
+		return fmt.Errorf("consumer.deadLetter: %w", err)
+	}
+	return nil
 }

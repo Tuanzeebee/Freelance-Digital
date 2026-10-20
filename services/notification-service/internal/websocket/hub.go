@@ -5,12 +5,14 @@ import (
 	"errors"
 	"log"
 	"sync"
+	"time"
 )
 
-// Conn is the write surface of a websocket connection (satisfied by
-// *websocket.Conn from gofiber/websocket; fakes in tests).
+// Conn is the surface of a websocket connection the hub uses (satisfied by *websocket.Conn from
+// gofiber/websocket; fakes in tests). SetReadDeadline ends the handler's read loop on eviction.
 type Conn interface {
 	WriteMessage(messageType int, data []byte) error
+	SetReadDeadline(t time.Time) error
 }
 
 // TextMessage mirrors the websocket text opcode without importing the lib here.
@@ -30,9 +32,10 @@ type Hub struct {
 }
 
 // entry is one registered connection. mu serialises its writes (a websocket allows one writer at
-// a time, and Broadcasts may run in parallel); gone, set by Unregister under mu, stops every later
-// write. gofiber pools its connection wrappers, so once the handler has unregistered and returned,
-// the same wrapper may carry another account's socket.
+// a time, and Broadcasts may run in parallel); gone, set under mu, stops every later write. An entry
+// is marked gone before it leaves the map, so an entry missing from the map is always gone. gofiber
+// pools its connection wrappers, so once the handler has unregistered and returned, the same
+// wrapper may carry another socket, of this account or another.
 type entry struct {
 	mu   sync.Mutex
 	gone bool
@@ -61,17 +64,29 @@ func (h *Hub) Register(userID string, c Conn) error {
 // Unregister removes a connection; empty user buckets are dropped. It waits for a write already
 // in flight on the connection, and no write starts after it returns.
 func (h *Hub) Unregister(userID string, c Conn) {
-	h.mu.Lock()
+	h.mu.RLock()
 	e := h.conns[userID][c]
+	h.mu.RUnlock()
+	if e == nil {
+		return // evicted already, and so gone: no write is in flight or can start
+	}
+	e.mu.Lock()
+	e.gone = true
+	e.mu.Unlock()
+	h.evict(userID, c, e)
+}
+
+// evict drops entry e of c, which must be gone already. It leaves a newer registration of the same
+// wrapper alone.
+func (h *Hub) evict(userID string, c Conn, e *entry) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.conns[userID][c] != e {
+		return
+	}
 	delete(h.conns[userID], c)
 	if len(h.conns[userID]) == 0 {
 		delete(h.conns, userID)
-	}
-	h.mu.Unlock()
-	if e != nil {
-		e.mu.Lock()
-		e.gone = true
-		e.mu.Unlock()
 	}
 }
 
@@ -96,10 +111,17 @@ func (h *Hub) Broadcast(userID string, payload []byte) {
 			continue
 		}
 		err := t.c.WriteMessage(TextMessage, payload)
+		if err != nil {
+			t.e.gone = true
+			// A failed write does not end the handler's read loop, and Close on a hijacked fasthttp
+			// conn does nothing, so the deadline is what makes the handler return. The wrapper is
+			// still this socket's: the handler is in its read loop, or in Unregister waiting on mu.
+			_ = t.c.SetReadDeadline(time.Now())
+		}
 		t.e.mu.Unlock()
 		if err != nil {
 			log.Printf("ws write to %s failed, evicting: %v", userID, err)
-			h.Unregister(userID, t.c)
+			h.evict(userID, t.c, t.e)
 		}
 	}
 }

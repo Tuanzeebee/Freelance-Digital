@@ -23,6 +23,8 @@ const (
 	closeTooManyConnections = 4008
 	// writeTimeout bounds one write, so a stalled socket cannot hold up the fan-out for everyone.
 	writeTimeout = 10 * time.Second
+	// readLimit caps a client frame; the client never sends, and a bigger frame closes with 1009.
+	readLimit = 512
 )
 
 // Handler maps HTTP and websocket requests onto the notification usecase and the hub.
@@ -40,14 +42,23 @@ func New(uc *usecase.NotificationUsecase, hub *websocket.Hub) *Handler {
 // upgrade, so an unsigned request gets 401 and is never upgraded.
 func (h *Handler) Register(app *fiber.App, requireIdentity fiber.Handler) {
 	api := app.Group("/api/v1")
-	api.Get("/me/notifications", requireIdentity, h.list)
-	api.Post("/me/notifications/read-all", requireIdentity, h.readAll) // before :id
-	api.Post("/me/notifications/:id/read", requireIdentity, h.markRead)
+	api.Get("/me/notifications", requireIdentity, identified, h.list)
+	api.Post("/me/notifications/read-all", requireIdentity, identified, h.readAll) // before :id
+	api.Post("/me/notifications/:id/read", requireIdentity, identified, h.markRead)
 	// Exactly /ws: /ws/<anything> is 404. websocket.New answers a non-upgrade request with 426.
-	app.Get("/ws", requireIdentity, fiberws.New(h.ws))
+	app.Get("/ws", requireIdentity, identified, fiberws.New(h.ws))
 }
 
-// account is the caller verified by InternalAuth.
+// identified fails closed: a request that got past requireIdentity without an account id is 401,
+// never served as uuid.Nil.
+func identified(c *fiber.Ctx) error {
+	if _, ok := c.Locals(goauth.LocalAccountID).(uuid.UUID); !ok {
+		return Fail(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "missing identity")
+	}
+	return c.Next()
+}
+
+// account is the caller verified by InternalAuth; identified has made sure there is one.
 func account(c *fiber.Ctx) uuid.UUID {
 	id, _ := c.Locals(goauth.LocalAccountID).(uuid.UUID)
 	return id
@@ -105,7 +116,11 @@ func fail(c *fiber.Ctx, op string, err error) error {
 // ws registers the socket with the hub and holds it open. The client never sends; reading only
 // notices the close.
 func (h *Handler) ws(conn *fiberws.Conn) {
-	id, _ := conn.Locals(goauth.LocalAccountID).(uuid.UUID) // copied from the request by websocket.New
+	id, ok := conn.Locals(goauth.LocalAccountID).(uuid.UUID) // copied from the request by websocket.New
+	if !ok {
+		return // identified checked the request; fail closed all the same: returning closes the socket
+	}
+	conn.SetReadLimit(readLimit)
 	user := id.String()
 	c := deadlineConn{conn}
 	if err := h.hub.Register(user, c); err != nil {
