@@ -186,6 +186,17 @@ describe('useNotificationSocket', () => {
     expect(FakeWS.all).toHaveLength(3);
   });
 
+  it('close 4001: the immediate reconnect re-syncs once open', async () => {
+    m.refresh.mockResolvedValue(true);
+    renderHook(() => useNotificationSocket(true), { wrapper });
+    FakeWS.all[0].onopen?.();
+    FakeWS.all[0].onclose?.({ code: 4001 });
+    await vi.advanceTimersByTimeAsync(0);
+    invalidate.mockClear();
+    FakeWS.all[1].onopen?.(); // a push fanned out during the refresh was missed
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['notifications'] });
+  });
+
   it('close 4001 after a message arrived: immediate reconnect again', async () => {
     m.refresh.mockResolvedValue(true);
     renderHook(() => useNotificationSocket(true), { wrapper });
@@ -205,7 +216,20 @@ describe('useNotificationSocket', () => {
     expect(FakeWS.all).toHaveLength(1);
   });
 
-  it('close 1006: reconnects after 1s, then 2s, up to 30s, and resets on open', async () => {
+  it('accepted then closed at once (1011 upstream down, 4008): 1s, 2s, 4s… up to 30s, never reset by the open', async () => {
+    renderHook(() => useNotificationSocket(true), { wrapper });
+    const waits = [1000, 2000, 4000, 8000, 16000, 30_000, 30_000];
+    for (const [i, wait] of waits.entries()) {
+      FakeWS.all[i].onopen?.();
+      FakeWS.all[i].onclose?.({ code: i % 2 ? 4008 : 1011 });
+      await vi.advanceTimersByTimeAsync(wait - 1);
+      expect(FakeWS.all).toHaveLength(i + 1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(FakeWS.all).toHaveLength(i + 2);
+    }
+  });
+
+  it('close 1006: reconnects after 1s, then 2s, up to 30s, and resets once a socket stayed open 10s', async () => {
     renderHook(() => useNotificationSocket(true), { wrapper });
     FakeWS.all[0].onclose?.({ code: 1006 });
     await vi.advanceTimersByTimeAsync(999);
@@ -219,10 +243,11 @@ describe('useNotificationSocket', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(FakeWS.all).toHaveLength(3);
 
-    // a successful open resets the backoff, and re-syncs what was missed while offline
+    // a reconnect re-syncs what was missed while offline; 10s open resets the backoff
     invalidate.mockClear();
     FakeWS.all[2].onopen?.();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['notifications'] });
+    await vi.advanceTimersByTimeAsync(10_000);
     FakeWS.all[2].onclose?.({ code: 1006 });
     await vi.advanceTimersByTimeAsync(1000);
     expect(FakeWS.all).toHaveLength(4);

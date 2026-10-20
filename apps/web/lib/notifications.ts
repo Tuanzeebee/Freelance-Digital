@@ -57,11 +57,15 @@ export function wsUrl(): string {
 }
 
 const MAX_BACKOFF_MS = 30_000;
+/** The gateway accepts before it dials upstream, so an open proves nothing; staying open does. */
+const HEALTHY_MS = 10_000;
 
 /**
- * Keeps one socket open while `enabled`; every push (and every successful reconnect, to
- * catch what was missed) just invalidates the REST cache. Keyed on the session's account
- * so it connects once a reload restores the session, and follows login/switch/logout.
+ * Keeps one socket open while `enabled`; every push (and every reconnect, to catch what
+ * was missed) just invalidates the REST cache. Keyed on the session's account so it
+ * connects once a reload restores the session, and follows login/switch/logout.
+ * Backoff 1s, 2s, 4s… up to 30s; only a socket that stayed open 10s resets it, so an
+ * accept-then-close (1011 upstream down, 4008 too many sockets) keeps backing off.
  * Close 4001 = token expired: refresh, then reconnect at once; a second 4001 before any
  * message arrived backs off like any other close. Refresh failing stops it.
  */
@@ -75,6 +79,7 @@ export function useNotificationSocket(enabled: boolean) {
     let retried4001 = false; // an immediate 4001 retry is spent until a message shows the socket works
     let timer: ReturnType<typeof setTimeout> | undefined;
     let ws: WebSocket | undefined;
+    let connects = 0;
     const sync = () => qc.invalidateQueries({ queryKey: notificationKeys.all });
 
     const connect = () => {
@@ -82,9 +87,11 @@ export function useNotificationSocket(enabled: boolean) {
       if (stopped || !token) return;
       const sock = new WebSocket(wsUrl(), ['prova.v1', 'bearer.' + token]);
       ws = sock;
+      const reconnect = connects++ > 0;
+      let openedAt: number | undefined;
       sock.onopen = () => {
-        if (attempt > 0) sync();
-        attempt = 0;
+        openedAt = Date.now();
+        if (reconnect) sync(); // catch up on what was pushed while no socket was open
       };
       sock.onmessage = () => {
         retried4001 = false;
@@ -92,6 +99,7 @@ export function useNotificationSocket(enabled: boolean) {
       };
       sock.onclose = async (e) => {
         if (stopped) return;
+        if (openedAt !== undefined && Date.now() - openedAt >= HEALTHY_MS) attempt = 0;
         if (e.code === 4001) {
           if (!(await refreshSession()) || stopped) return;
           if (!retried4001) {
