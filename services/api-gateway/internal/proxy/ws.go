@@ -116,7 +116,17 @@ func pipe(client *fws.Conn, upstream string, hdr http.Header, expires time.Time)
 	}()
 	client.SetReadLimit(wsReadLimit) // over it, the library sends 1009 and ReadMessage fails
 	_ = client.SetReadDeadline(time.Now().Add(wsPongWait))
-	client.SetPongHandler(func(string) error { return client.SetReadDeadline(time.Now().Add(wsPongWait)) })
+	// mu orders pong extensions against the close grace: once closing, no pong moves the deadline.
+	var mu sync.Mutex
+	closing := false
+	client.SetPongHandler(func(string) error {
+		mu.Lock()
+		defer mu.Unlock()
+		if closing {
+			return nil
+		}
+		return client.SetReadDeadline(time.Now().Add(wsPongWait))
+	})
 	go func() { // client → nowhere: reading only handles pongs and notices the close
 		defer wg.Done()
 		for {
@@ -155,7 +165,10 @@ wait:
 	_ = client.WriteControl(fws.CloseMessage, fws.FormatCloseMessage(why.code, why.text), time.Now().Add(wsWriteWait))
 	// The client's reader ends on its close answer or this deadline. Not client.Close(): fasthttp
 	// closes a hijacked conn only after this handler returns.
+	mu.Lock()
+	closing = true
 	_ = client.SetReadDeadline(time.Now().Add(wsCloseGrace))
+	mu.Unlock()
 	wg.Wait()
 }
 

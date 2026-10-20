@@ -235,6 +235,49 @@ func TestWS_TokenExpiry_Closes4001(t *testing.T) {
 	waitClosed(t, closed, "upstream")
 }
 
+// A client that ignores our close frame and keeps sending pongs must not hold the socket past the
+// close grace.
+func TestWS_PongsAfterClose_DroppedWithinGrace(t *testing.T) {
+	base, _ := fakeNotif(t, holdOpen(make(chan struct{}, 1)))
+	_, url := gateway(t, base, time.Now().Add(time.Second))
+
+	c, resp, err := dialWS(t, url, "prova.v1", "bearer.good")
+	if err != nil {
+		t.Fatalf("dial: %v (resp %v)", err, resp)
+	}
+	c.SetCloseHandler(func(int, string) error { return nil }) // never answer the close
+	if ce := readClose(t, c, 3*time.Second); ce.Code != 4001 {
+		t.Fatalf("close %d %q, want 4001", ce.Code, ce.Text)
+	}
+	stop := make(chan struct{})
+	defer close(stop)
+	go func() {
+		tick := time.NewTicker(300 * time.Millisecond)
+		defer tick.Stop()
+		for {
+			_ = c.WriteControl(fws.PongMessage, nil, time.Now().Add(time.Second))
+			select {
+			case <-stop:
+				return
+			case <-tick.C:
+			}
+		}
+	}()
+
+	raw := c.UnderlyingConn()
+	_ = raw.SetReadDeadline(time.Now().Add(3 * time.Second))
+	buf := make([]byte, 64)
+	for {
+		if _, err := raw.Read(buf); err != nil {
+			var ne net.Error
+			if errors.As(err, &ne) && ne.Timeout() {
+				t.Fatal("gateway kept the socket open while the client sent pongs")
+			}
+			return // EOF or reset: the gateway dropped it
+		}
+	}
+}
+
 func TestWS_ConnectRateLimited_429(t *testing.T) {
 	base, _ := fakeNotif(t, holdOpen(make(chan struct{}, 16)))
 	_, url := gateway(t, base, time.Now().Add(time.Hour))
