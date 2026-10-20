@@ -42,6 +42,28 @@ class MatchResponse(BaseModel):
     matches: list[MatchedFreelancer]
 
 
+class ScoreRequest(BaseModel):
+    # Same job bounds as MatchRequest; at most 50 freelancers, one applicants page (spec 2026-10-20-dot1 D6).
+    title: str = Field(max_length=120)
+    description: str = Field("", max_length=5000)
+    required_skills: list[Annotated[str, Field(max_length=50)]] = Field(default_factory=list, max_length=15)
+    freelancer_ids: list[Annotated[str, Field(max_length=64)]] = Field(min_length=1, max_length=50)
+
+
+class FreelancerScore(BaseModel):
+    id: str
+    indexed: bool  # False: no active match card for this account, so no score
+    score: float | None
+    matched_skills: list[str] = Field(default_factory=list)
+    summary: str = ""
+
+
+class ScoreResponse(BaseModel):
+    # skills_only: vi->en translation failed, so the content part counts 0.
+    retrieval_method: Literal["bm25", "bm25_translated", "skills_only"]
+    scores: list[FreelancerScore]
+
+
 class FreelancerProfile(BaseModel):
     id: str
     title: str

@@ -83,6 +83,20 @@ curl -X POST http://localhost:8084/api/v1/matching/freelancer/register \
 
 Health của riêng module: `GET /api/v1/matching/health` → `{bm25_index_size, sbert_loaded}`.
 
+Chấm điểm cho một danh sách freelancer cho sẵn (Đợt 1, trang ứng viên; tối đa 50 id):
+
+```bash
+curl -X POST http://localhost:8084/api/v1/matching/score   -H 'Content-Type: application/json'   -d '{"title": "React developer for e-commerce dashboard", "required_skills": ["react"],
+       "freelancer_ids": ["<account id>", "<account id>"]}'
+```
+
+- **Trọng số:** dùng chung với `/match`.
+- **Phần nội dung:** điểm BM25 của người đó chia cho **điểm BM25 cao nhất của câu truy vấn trên toàn chỉ mục**, không chuẩn hoá min–max trong nhóm. Nhờ vậy một ứng viên đứng một mình không mặc nhiên được 100%. Không chung từ nào với job thì phần này bằng 0.
+- **Khi dịch vi→en lỗi:** trả `retrieval_method = "skills_only"`; chỉ còn tính kỹ năng và đánh giá.
+- **Freelancer chưa có match card:** trả `indexed: false`, `score: null`.
+- **Thứ tự:** kết quả giữ đúng thứ tự id trong request.
+- **Qua gateway:** `POST /api/v1/matching/score`, cần đăng nhập, mỗi tài khoản 30 lần/phút.
+
 ## Test & evaluate
 
 ```bash
