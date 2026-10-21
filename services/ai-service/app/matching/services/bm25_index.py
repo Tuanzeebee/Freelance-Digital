@@ -145,6 +145,22 @@ class FreelancerBM25Index:
             for i in top_idx
         ]
 
+    def get(self, profile_id: str) -> dict | None:
+        """The indexed profile with this id, or None."""
+        return next((p for p in self._state[0] if p.get("id") == profile_id), None)
+
+    def scores_for(self, query_text_en: str, ids: list[str]) -> tuple[dict[str, float], float]:
+        """Raw BM25 scores of the given ids that are indexed, and the best score of the query over
+        the whole index (what /matching/score divides by). Empty index or query -> ({}, 0.0)."""
+        data, bm25 = self._state
+        query_tokens = _tokenize(query_text_en)
+        if bm25 is None or not query_tokens:
+            return {}, 0.0
+        scores = bm25.get_scores(query_tokens)
+        wanted = set(ids)
+        found = {p["id"]: float(scores[i]) for i, p in enumerate(data) if p.get("id") in wanted}
+        return found, float(np.max(scores))
+
     def save(self, path: str | Path) -> None:
         """Persist index state so a restart doesn't lose data (muc 7). BM25Okapi
         pickles directly."""

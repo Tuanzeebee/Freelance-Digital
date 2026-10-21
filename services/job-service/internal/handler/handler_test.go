@@ -92,6 +92,7 @@ func TestFail_SentinelErrors_StatusAndCode(t *testing.T) {
 		{usecase.ErrAttachmentsPending, 409, "ATTACHMENTS_PENDING"},
 		{usecase.ErrAttachmentLimit, 409, "ATTACHMENT_LIMIT"},
 		{usecase.ErrAlreadyApplied, 409, "ALREADY_APPLIED"},
+		{usecase.ErrJobChanged, 409, "JOB_CHANGED"},
 		{usecase.ErrRateLimited, 429, "RATE_LIMITED"},
 		{usecase.ErrScanUnavailable, 503, "SCAN_UNAVAILABLE"},
 		{errors.New("pq: connection refused at 10.0.0.5"), 500, "INTERNAL"},
@@ -162,14 +163,14 @@ func fill(path string) string {
 }
 
 func TestRegister_WriteWithoutIdentity_401(t *testing.T) {
-	code, env := do(t, newApp(New(nil, nil, nil, nil)), "POST", "/api/v1/jobs", `{}`, nil)
+	code, env := do(t, newApp(New(nil, nil, nil, nil, nil)), "POST", "/api/v1/jobs", `{}`, nil)
 	if code != 401 || env["success"] != false {
 		t.Fatalf("POST /jobs without identity: %d %v", code, env)
 	}
 }
 
 func TestRegister_RequireRoutes_MissingOrForgedIdentity_401(t *testing.T) {
-	app := newApp(New(nil, nil, nil, nil))
+	app := newApp(New(nil, nil, nil, nil, nil))
 	forged := map[string]string{goauth.HeaderUserID: uuid.NewString(), goauth.HeaderUserRoles: "ADMIN"}
 	for _, r := range requireRoutes {
 		for name, hdr := range map[string]map[string]string{"no": nil, "unsigned": forged} {
@@ -181,7 +182,7 @@ func TestRegister_RequireRoutes_MissingOrForgedIdentity_401(t *testing.T) {
 }
 
 func TestRegister_BadInputRejectedBeforeUsecase(t *testing.T) {
-	app := newApp(New(nil, nil, nil, nil))
+	app := newApp(New(nil, nil, nil, nil, nil))
 	h := signed(uuid.NewString(), "CLIENT")
 	id := uuid.NewString()
 	for _, tc := range []struct {
@@ -272,7 +273,7 @@ func TestRateLimit_GroupsAndKeys(t *testing.T) {
 		for k, v := range tc.hdr {
 			req.Header.Set(k, v)
 		}
-		h := New(nil, nil, nil, lim)
+		h := New(nil, nil, nil, nil, lim)
 		resp, err := newApp(h).Test(req)
 		if err != nil {
 			t.Fatal(err)
@@ -414,7 +415,7 @@ func TestSendAttachment_Headers(t *testing.T) {
 }
 
 func TestAttachmentContent_AllSlotsBusy_503ScanUnavailable(t *testing.T) {
-	h := New(nil, nil, nil, nil)
+	h := New(nil, nil, nil, nil, nil)
 	for range maxDownloads {
 		h.downloads <- struct{}{}
 	}
@@ -426,7 +427,7 @@ func TestAttachmentContent_AllSlotsBusy_503ScanUnavailable(t *testing.T) {
 }
 
 func TestAttachmentContent_BadIDs_DoNotTakeASlot(t *testing.T) {
-	h := New(nil, nil, nil, nil)
+	h := New(nil, nil, nil, nil, nil)
 	if status, _ := do(t, newApp(h), "GET", "/api/v1/jobs/nope/attachments/nope/content", "", nil); status != 404 || len(h.downloads) != 0 {
 		t.Fatalf("status %d with %d slots held, want 404 and none", status, len(h.downloads))
 	}
@@ -435,7 +436,7 @@ func TestAttachmentContent_BadIDs_DoNotTakeASlot(t *testing.T) {
 // Complete holds the staged copy and its inspection in memory, so only
 // maxScans run at once; bad ids are refused before taking a slot.
 func TestCompleteAttachment_AllSlotsBusy_503ScanUnavailable(t *testing.T) {
-	h := New(nil, nil, nil, nil)
+	h := New(nil, nil, nil, nil, nil)
 	app, who := newApp(h), signed(uuid.NewString(), "CLIENT")
 	if status, _ := do(t, app, "POST", "/api/v1/jobs/nope/attachments/nope/complete", "", who); status != 404 || len(h.scans) != 0 {
 		t.Fatalf("bad ids: %d with %d slots held, want 404 and none", status, len(h.scans))
@@ -549,7 +550,7 @@ func TestJobView_ClientIDOnlyForOwnerAndModerator(t *testing.T) {
 }
 
 func TestRoutes_NDAAndAccessLog_RequireIdentity(t *testing.T) {
-	app, id := newApp(New(nil, nil, nil, nil)), uuid.NewString()
+	app, id := newApp(New(nil, nil, nil, nil, nil)), uuid.NewString()
 	for _, r := range []struct{ method, path string }{
 		{"GET", "/api/v1/jobs/" + id + "/nda"},
 		{"POST", "/api/v1/jobs/" + id + "/nda/accept"},
@@ -615,7 +616,7 @@ func TestFail_NDAFileAndVersionErrors_DetailsCarryReasonAndVersion(t *testing.T)
 
 // /jobs/nda-templates is registered before /jobs/:id, which would take it for a job id.
 func TestHandler_NDATemplates_RouteNotShadowedByID(t *testing.T) {
-	status, env := do(t, newApp(New(nil, nil, nil, nil)), "GET", "/api/v1/jobs/nda-templates", "", signed(uuid.NewString(), "CLIENT"))
+	status, env := do(t, newApp(New(nil, nil, nil, nil, nil)), "GET", "/api/v1/jobs/nda-templates", "", signed(uuid.NewString(), "CLIENT"))
 	data, _ := env["data"].([]any)
 	if status != 200 || len(data) != 4 {
 		t.Fatalf("got %d with %d templates (%v), want 200 and 4", status, len(data), env)
@@ -627,7 +628,7 @@ func TestHandler_NDATemplates_RouteNotShadowedByID(t *testing.T) {
 }
 
 func TestHandler_Version_QueryParamValidation(t *testing.T) {
-	app, id, hdr := newApp(New(nil, nil, nil, nil)), uuid.NewString(), signed(uuid.NewString(), "FREELANCER")
+	app, id, hdr := newApp(New(nil, nil, nil, nil, nil)), uuid.NewString(), signed(uuid.NewString(), "FREELANCER")
 	for _, route := range []string{"/nda", "/nda/file"} {
 		for _, v := range []string{"abc", "0", "-1", "1000001", "1.5"} {
 			status, env := do(t, app, "GET", "/api/v1/jobs/"+id+route+"?version="+v, "", hdr)

@@ -98,13 +98,13 @@ func (t *Tx) LogAccess(ctx context.Context, e *entity.AccessEntry, dedupe time.D
 	return nil
 }
 
-// AccessLog lists a job's access entries, newest first (keyset on (at, id)).
-func (s *Store) AccessLog(ctx context.Context, jobID uuid.UUID, after *Cursor, limit int) ([]entity.AccessEntry, error) {
+// AccessLog lists a job's access entries, newest first (keyset on (at, id)), of one action or of all ("").
+func (s *Store) AccessLog(ctx context.Context, jobID uuid.UUID, action string, after *Cursor, limit int) ([]entity.AccessEntry, error) {
 	at, id := after.args()
 	rows, err := s.pool.Query(ctx, `SELECT id, job_id, account_id, attachment_id, action, content_hash, at, coalesce(host(ip),'')
 		FROM job.access_log
-		WHERE job_id = $1 AND ($2::timestamptz IS NULL OR (at, id) < ($2::timestamptz, $3::uuid))
-		ORDER BY at DESC, id DESC LIMIT $4`, jobID, at, id, limit)
+		WHERE job_id = $1 AND ($2::timestamptz IS NULL OR (at, id) < ($2::timestamptz, $3::uuid)) AND ($5 = '' OR action = $5)
+		ORDER BY at DESC, id DESC LIMIT $4`, jobID, at, id, limit, action)
 	if err != nil {
 		return nil, fmt.Errorf("Store.AccessLog: %w", err)
 	}

@@ -20,6 +20,14 @@ const (
 	proposalWithdrawn = "withdrawn"
 )
 
+// Client-side proposal statuses (CHECK of job.proposals.client_status, spec 2026-10-20-dot1 D4).
+const (
+	clientNew         = "new"
+	clientViewed      = "viewed"
+	clientShortlisted = "shortlisted"
+	clientRejected    = "rejected"
+)
+
 // Cover letter length in characters (ADR-008 limits).
 const (
 	minCoverLetter = 50
@@ -60,12 +68,17 @@ func validateProposal(in ProposalInput) error {
 		c.fail("cover_letter", "contains invalid UTF-8")
 	}
 	c.text("cover_letter", in.CoverLetter, minCoverLetter, maxCoverLetter)
-	c.amount("price_vnd", in.PriceVND, minBudgetVND, maxBudgetVND)
-	c.amount("days", int64(in.Days), 1, maxDays)
+	checkTerms(&c, in.PriceVND, in.Days)
 	if len(c.f) == 0 {
 		return nil
 	}
 	return &ValidationError{Fields: c.f}
+}
+
+// checkTerms checks a proposal's price and days, the part a reconfirmation may change.
+func checkTerms(c *checker, priceVND int64, days int) {
+	c.amount("price_vnd", priceVND, minBudgetVND, maxBudgetVND)
+	c.amount("days", int64(days), 1, maxDays)
 }
 
 // Submit applies to an open job as a freelancer. The owner cannot apply to their
@@ -82,7 +95,8 @@ func (u *ProposalUsecase) Submit(ctx context.Context, v Viewer, jobID uuid.UUID,
 	}
 	now := u.now()
 	p := &entity.Proposal{ID: uuid.New(), JobID: jobID, FreelancerID: v.AccountID, PriceVND: in.PriceVND, Days: in.Days,
-		CoverLetter: in.CoverLetter, Flags: LinkFlags(in.CoverLetter), Status: proposalSubmitted, CreatedAt: now, UpdatedAt: now}
+		CoverLetter: in.CoverLetter, Flags: LinkFlags(in.CoverLetter), Status: proposalSubmitted, ClientStatus: clientNew,
+		CreatedAt: now, UpdatedAt: now}
 	if p.Flags == nil {
 		p.Flags = []string{}
 	}
@@ -111,7 +125,13 @@ func (u *ProposalUsecase) Submit(ctx context.Context, v Viewer, jobID uuid.UUID,
 		if err = tx.InsertProposal(ctx, p); errors.Is(err, repository.ErrActiveProposal) {
 			return ErrAlreadyApplied
 		}
-		return err
+		if err != nil {
+			return err
+		}
+		if err = tx.MarkInvitationApplied(ctx, jobID, v.AccountID, now); err != nil {
+			return err
+		}
+		return enqueueJobEvent(ctx, tx, TopicProposalSubmitted, proposalEvent(j.ID, j.Title, j.ClientID, p))
 	})
 	if err != nil {
 		return nil, fmt.Errorf("ProposalUsecase.Submit: %w", err)
@@ -144,10 +164,128 @@ func (u *ProposalUsecase) Withdraw(ctx context.Context, v Viewer, id uuid.UUID) 
 		}
 		now := u.now()
 		p.Status, p.WithdrawnAt, p.UpdatedAt = proposalWithdrawn, ptr(now), now
-		return tx.SaveProposal(ctx, p)
+		if err = tx.SaveProposal(ctx, p); err != nil {
+			return err
+		}
+		// Not lockJob: the job may be soft-deleted by now, and the owner and title are all the event needs.
+		clientID, title, err := tx.JobRef(ctx, p.JobID)
+		if err != nil {
+			return err
+		}
+		return enqueueJobEvent(ctx, tx, TopicProposalWithdrawn, proposalEvent(p.JobID, title, clientID, p))
 	})
 	if err != nil {
 		return nil, fmt.Errorf("ProposalUsecase.Withdraw: %w", err)
+	}
+	return out, nil
+}
+
+// Reconfirm keeps the freelancer's proposal after an important edit of the job (spec D13). revision is the
+// one they read: if the client edited again meanwhile it is ErrJobChanged and they read the changes again. Price
+// and days may change within the usual limits; the cover letter stays. Nothing pending, a withdrawn or rejected
+// proposal, or a job no longer open is ErrInvalidState; someone else's proposal is ErrNotFound.
+func (u *ProposalUsecase) Reconfirm(ctx context.Context, v Viewer, proposalID uuid.UUID, revision int, priceVND int64, days int) (*entity.Proposal, error) {
+	if !v.isFreelancer() {
+		return nil, ErrForbidden
+	}
+	c := checker{f: map[string]string{}, publish: true}
+	if checkTerms(&c, priceVND, days); len(c.f) > 0 {
+		return nil, fmt.Errorf("ProposalUsecase.Reconfirm: %w", &ValidationError{Fields: c.f})
+	}
+	var out *entity.Proposal
+	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
+		// the job first, like Update, which locks it before it flags the proposals
+		jobID, err := tx.ProposalJobID(ctx, proposalID)
+		if errors.Is(err, repository.ErrNotFound) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		j, err := lockJob(ctx, tx, jobID)
+		if err != nil {
+			return err
+		}
+		p, err := tx.LockProposal(ctx, proposalID)
+		if err != nil {
+			return err
+		}
+		if p.FreelancerID != v.AccountID {
+			return ErrNotFound
+		}
+		if p.ReconfirmRevision == nil || p.Status != proposalSubmitted || p.ClientStatus == clientRejected || j.Status != statusOpen {
+			return ErrInvalidState
+		}
+		// keeping the proposal commits to the job again, so an nda job needs its current NDA, as in Submit
+		if j.Visibility == visNDA {
+			signed, err := tx.HasCurrentNDAAcceptance(ctx, j.ID, v.AccountID)
+			if err != nil {
+				return err
+			}
+			if !signed {
+				return ErrNDARequired
+			}
+		}
+		if *p.ReconfirmRevision != revision {
+			return ErrJobChanged
+		}
+		now := u.now()
+		p.PriceVND, p.Days, p.ReconfirmRevision, p.ReconfirmedAt, p.UpdatedAt = priceVND, days, nil, &now, now
+		out = p
+		return tx.SaveReconfirm(ctx, p)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("ProposalUsecase.Reconfirm: %w", err)
+	}
+	return out, nil
+}
+
+// SetClientStatus records the owner's triage of a live proposal on their open job (spec D4): viewed
+// (also how a shortlist is undone), shortlisted or rejected. Rejected is final, and it is the only
+// status the freelancer hears about (job.proposal_rejected). Repeating the current status is a no-op.
+// Anyone but the owner, or a proposal of another job, is ErrNotFound.
+func (u *ProposalUsecase) SetClientStatus(ctx context.Context, v Viewer, jobID, proposalID uuid.UUID, status string) (*entity.Proposal, error) {
+	switch status {
+	case clientViewed, clientShortlisted, clientRejected:
+	default:
+		return nil, fmt.Errorf("ProposalUsecase.SetClientStatus: %w", &ValidationError{Fields: map[string]string{
+			"status": "must be one of: viewed, shortlisted, rejected"}})
+	}
+	var out *entity.Proposal
+	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
+		j, err := lockJob(ctx, tx, jobID)
+		if err != nil {
+			return err
+		}
+		if j.ClientID != v.AccountID {
+			return ErrNotFound
+		}
+		p, err := tx.LockProposal(ctx, proposalID)
+		if errors.Is(err, repository.ErrNotFound) || err == nil && p.JobID != jobID {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		out = p
+		switch {
+		case p.ClientStatus == status:
+			return nil
+		case j.Status != statusOpen || p.Status != proposalSubmitted || p.ClientStatus == clientRejected:
+			return ErrInvalidState
+		}
+		now := u.now()
+		if err = tx.SetProposalClientStatus(ctx, p.ID, status, now); err != nil {
+			return err
+		}
+		p.ClientStatus, p.ClientStatusAt = status, ptr(now)
+		if status != clientRejected {
+			return nil
+		}
+		return enqueueJobEvent(ctx, tx, TopicProposalRejected, proposalEvent(j.ID, j.Title, j.ClientID, p))
+	})
+	if err != nil {
+		return nil, fmt.Errorf("ProposalUsecase.SetClientStatus: %w", err)
 	}
 	return out, nil
 }

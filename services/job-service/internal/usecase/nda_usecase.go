@@ -368,12 +368,35 @@ func (u *JobUsecase) CreateNDAVersion(ctx context.Context, v Viewer, jobID uuid.
 			return err
 		}
 		out = ver
-		return tx.SaveJob(ctx, c)
+		if err := tx.SaveJob(ctx, c); err != nil {
+			return err
+		}
+		return announceNDAVersion(ctx, tx, c)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("JobUsecase.CreateNDAVersion: %w", err)
 	}
 	return out, nil
+}
+
+// announceNDAVersion tells everyone who signed any version of the job's NDA or has a live proposal on it that
+// version j.NDAVersion exists (D16), never what it says. The event is written even with nobody to tell.
+func announceNDAVersion(ctx context.Context, tx *repository.Tx, j *entity.Job) error {
+	signers, err := tx.NDASignerIDs(ctx, j.ID)
+	if err != nil {
+		return err
+	}
+	applicants, err := tx.SubmittedFreelancerIDs(ctx, j.ID)
+	if err != nil {
+		return err
+	}
+	ids := slices.DeleteFunc(append(signers, applicants...), func(id uuid.UUID) bool { return id == j.ClientID })
+	slices.SortFunc(ids, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+	if ids = slices.Compact(ids); ids == nil {
+		ids = []uuid.UUID{}
+	}
+	return enqueueJobEvent(ctx, tx, TopicNDAVersionCreated, jobEvent{JobID: j.ID, JobTitle: j.Title, ClientID: j.ClientID,
+		Version: j.NDAVersion, RecipientIDs: ids})
 }
 
 // nextNDA locks the owner's open nda job and returns it, the job with the new NDA
@@ -459,12 +482,18 @@ func (u *JobUsecase) AcceptNDA(ctx context.Context, v Viewer, jobID uuid.UUID, h
 
 // AccessLog pages the access log of a job, newest first, for the job's owner or a
 // moderator; for anyone else the job does not exist. Entries carry no IP and no
-// hash (decision Q8).
-func (u *JobUsecase) AccessLog(ctx context.Context, v Viewer, jobID uuid.UUID, cursor string) (*Page[entity.AccessEntry], error) {
-	return u.accessLog(ctx, v, jobID, cursor, accessLogPageSize)
+// hash (decision Q8). action narrows the page to one access action; "" is all of them.
+func (u *JobUsecase) AccessLog(ctx context.Context, v Viewer, jobID uuid.UUID, cursor, action string) (*Page[entity.AccessEntry], error) {
+	return u.accessLog(ctx, v, jobID, cursor, action, accessLogPageSize)
 }
 
-func (u *JobUsecase) accessLog(ctx context.Context, v Viewer, jobID uuid.UUID, cursor string, limit int) (*Page[entity.AccessEntry], error) {
+func (u *JobUsecase) accessLog(ctx context.Context, v Viewer, jobID uuid.UUID, cursor, action string, limit int) (*Page[entity.AccessEntry], error) {
+	switch action {
+	case "", actionView, actionDownload, actionDownloadNDA:
+	default:
+		return nil, fmt.Errorf("JobUsecase.AccessLog: %w", &ValidationError{Fields: map[string]string{
+			"action": "must be one of: view_details, download, download_nda"}})
+	}
 	j, err := u.store.JobByID(ctx, jobID)
 	if errors.Is(err, repository.ErrNotFound) {
 		return nil, ErrNotFound
@@ -479,7 +508,7 @@ func (u *JobUsecase) accessLog(ctx context.Context, v Viewer, jobID uuid.UUID, c
 	if err != nil {
 		return nil, fmt.Errorf("JobUsecase.AccessLog: %w", err)
 	}
-	rows, err := u.store.AccessLog(ctx, jobID, after, limit+1)
+	rows, err := u.store.AccessLog(ctx, jobID, action, after, limit+1)
 	if err != nil {
 		return nil, fmt.Errorf("JobUsecase.AccessLog: %w", err)
 	}

@@ -157,6 +157,9 @@ export interface Page<T> {
   next_cursor?: string;
 }
 
+/** The client's own triage of a proposal (spec 2026-10-20-dot1 D4); never sent to the freelancer. */
+export type ClientStatus = 'new' | 'viewed' | 'shortlisted' | 'rejected';
+
 export interface Proposal {
   id: string;
   job_id: string;
@@ -165,17 +168,71 @@ export interface Proposal {
   days: number;
   cover_letter: string;
   status: 'submitted' | 'withdrawn';
+  /** Absent for the freelancer. */
+  client_status?: ClientStatus;
+  client_status_at?: string | null;
   /** Moderators only. */
   flags?: string[];
+  /** The job revision the freelancer must reconfirm against; null = nothing pending (spec D13). */
+  reconfirm_revision: number | null;
+  reconfirmed_at: string | null;
   created_at: string;
   updated_at: string;
   withdrawn_at: string | null;
+}
+
+/** One edit of an open job (GET /jobs/:id/revisions, newest first): each changed field's [old, new]. */
+export interface JobRevision {
+  revision: number;
+  changed: Record<string, [unknown, unknown]>;
+  important: boolean;
+  created_at: string;
 }
 
 export interface MyProposal {
   proposal: Proposal;
   job_title: string;
   job_status: JobStatus;
+  /** The client rejected it; the only client-side state a freelancer sees (spec D4). */
+  rejected: boolean;
+}
+
+/** An invitation to apply (spec D7); `applied` once the freelancer sent a proposal. */
+export interface Invitation {
+  id: string;
+  job_id: string;
+  freelancer_id: string;
+  message: string;
+  status: 'invited' | 'viewed' | 'applied' | 'declined';
+  created_at: string;
+  updated_at: string;
+}
+
+/** GET /me/invitations: the invitation with its job's title and status. */
+export interface MyInvitation {
+  invitation: Invitation;
+  job_title: string;
+  job_status: JobStatus;
+}
+
+/** POST /jobs/:id/invitations. Skipped (not an error): already_invited, already_applied, own_account. */
+export interface InviteResult {
+  invited: Invitation[];
+  skipped: { freelancer_id: string; reason: string }[];
+}
+
+/** job-service invitation limits (spec D7). */
+export const MAX_INVITE_MESSAGE = 500;
+export const MAX_INVITES_PER_CALL = 20;
+
+/** ai-service POST /matching/score, one per requested id. `score` is null when the freelancer is not indexed. */
+export interface FitScore {
+  id: string;
+  indexed: boolean;
+  /** 0..1 */
+  score: number | null;
+  matched_skills: string[];
+  summary: string;
 }
 
 export interface MatchedFreelancer {
@@ -507,6 +564,123 @@ export function formatDeadline(ymd: string): string {
   return ymd ? ymd.split('-').reverse().join('/') : '—';
 }
 
+// ---- edits of an open job (spec 2026-10-20-dot1 D12) ---------------------------
+
+/** The revisions made after `since` (a proposal's sending or last reconfirmation), oldest first. */
+export function revisionsSince(revs: JobRevision[], since: string): JobRevision[] {
+  const t = Date.parse(since);
+  return revs.filter((r) => Date.parse(r.created_at) > t).sort((a, b) => a.revision - b.revision);
+}
+
+/** job-service checkTerms: a price of MIN_VND..MAX_VND and 1..MAX_DAYS whole days; the message, or null. */
+export function proposalTermsError(price: number | null, days: string, lang: Lang): string | null {
+  if (price === null || price < MIN_VND || price > MAX_VND) {
+    return lang === 'VN'
+      ? `Giá đề xuất phải từ ${formatVND(MIN_VND)} đến ${formatVND(MAX_VND)}.`
+      : `Your price must be between ${formatVND(MIN_VND)} and ${formatVND(MAX_VND)}.`;
+  }
+  const d = days.trim();
+  if (!/^\d{1,3}$/.test(d) || +d < 1 || +d > MAX_DAYS) {
+    return lang === 'VN' ? `Thời gian hoàn thành phải từ 1 đến ${MAX_DAYS} ngày.` : `Delivery time must be 1 to ${MAX_DAYS} days.`;
+  }
+  return null;
+}
+
+/** One field an edit changes, as job_revisions.changed stores it. */
+export interface FieldChange {
+  field: string;
+  old: unknown;
+  next: unknown;
+}
+
+// job-service usecase/revisions.go trackedFields and importantFields: keep the two in step.
+const TRACKED_FIELDS = ['title', 'category', 'project_type', 'level', 'skills', 'description', 'deliverables', 'target_audience',
+  'figma_url', 'budget_type', 'budget_min_vnd', 'budget_max_vnd', 'duration_days', 'deadline', 'summary'] as const;
+/** Changing one of these asks every applicant to reconfirm (owner answer Q2, a lower budget included). */
+export const IMPORTANT_FIELDS: ReadonlySet<string> = new Set(['description', 'deliverables', 'budget_type', 'budget_min_vnd',
+  'budget_max_vnd', 'deadline', 'duration_days', 'skills']);
+
+const sameField = (f: string, a: unknown, b: unknown): boolean => {
+  if (!Array.isArray(a) && !Array.isArray(b)) return a === b;
+  const x = (a ?? []) as string[];
+  const y = (b ?? []) as string[];
+  if (f === 'skills') {
+    const set = (l: string[]) => [...new Set(l)].sort().join('\n'); // a set: the order never counts
+    return set(x) === set(y);
+  }
+  return x.length === y.length && x.every((v, i) => v === y[i]);
+};
+
+/** What saving `input` (toJobInput) over `job` changes, in job-service's field order. */
+export function jobChanges(job: Job, input: Record<string, unknown>): FieldChange[] {
+  return TRACKED_FIELDS.filter((f) => !sameField(f, job[f], input[f])).map((f) => ({ field: f, old: job[f], next: input[f] }));
+}
+
+const FIELD_LABEL: Record<string, [string, string]> = {
+  description: ['mô tả', 'description'],
+  deliverables: ['sản phẩm bàn giao', 'deliverables'],
+  budget_type: ['ngân sách', 'budget'],
+  budget_min_vnd: ['ngân sách', 'budget'],
+  budget_max_vnd: ['ngân sách', 'budget'],
+  deadline: ['hạn chót', 'deadline'],
+  duration_days: ['thời gian', 'duration'],
+  skills: ['kỹ năng', 'skills'],
+  title: ['tiêu đề', 'title'],
+  category: ['danh mục', 'category'],
+  project_type: ['loại dự án', 'project type'],
+  level: ['cấp độ', 'level'],
+  target_audience: ['đối tượng', 'audience'],
+  figma_url: ['link Figma', 'Figma link'],
+  summary: ['tóm tắt', 'summary'],
+};
+
+/** A tracked field's name as people read it (spec §5); the three budget fields read as one. */
+export function fieldLabel(field: string, lang: Lang): string {
+  return FIELD_LABEL[field]?.[lang === 'VN' ? 0 : 1] ?? field;
+}
+
+/** One side of "old → new": money in VND, the deadline as a date, a list joined, nothing as "—". */
+export function formatFieldValue(field: string, value: unknown, lang: Lang): string {
+  if (value == null || value === '' || (Array.isArray(value) && value.length === 0)) return '—';
+  if (Array.isArray(value)) return value.join(', ');
+  if (field === 'budget_min_vnd' || field === 'budget_max_vnd') return formatVND(Number(value));
+  if (field === 'deadline') return formatDeadline(String(value));
+  if (field === 'duration_days') return lang === 'VN' ? `${value} ngày` : `${value} days`;
+  if (field === 'category') return CATEGORY[value as JobCategory]?.[lang === 'VN' ? 'vn' : 'en'] ?? String(value);
+  return String(value);
+}
+
+/** Where a proposed price sits against the budget; `pct` is the rounded gap to the nearer bound. */
+export function priceVsBudget(
+  price: number,
+  j: Pick<Job, 'budget_type' | 'budget_min_vnd' | 'budget_max_vnd'>,
+): { kind: 'within' | 'above' | 'below'; pct: number } {
+  const lo = j.budget_min_vnd;
+  const hi = j.budget_type === 'fixed' ? j.budget_min_vnd : j.budget_max_vnd;
+  if (hi > 0 && price > hi) return { kind: 'above', pct: Math.round(((price - hi) / hi) * 100) };
+  if (lo > 0 && price < lo) return { kind: 'below', pct: Math.round(((lo - price) / lo) * 100) };
+  return { kind: 'within', pct: 0 };
+}
+
+/** Applicants by fit (best first, unscored last), by price (lowest first) or newest first; ties go to whoever applied first. */
+export function sortApplicants(ps: Proposal[], by: 'fit' | 'price' | 'newest', fit: Record<string, number | null>): Proposal[] {
+  const at = (p: Proposal) => Date.parse(p.created_at);
+  const score = (p: Proposal) => fit[p.freelancer_id] ?? null;
+  const cmp = {
+    fit: (a: Proposal, b: Proposal) => {
+      const sa = score(a);
+      const sb = score(b);
+      if (sa === sb) return at(a) - at(b);
+      if (sa === null) return 1;
+      if (sb === null) return -1;
+      return sb - sa;
+    },
+    price: (a: Proposal, b: Proposal) => a.price_vnd - b.price_vnd || at(a) - at(b),
+    newest: (a: Proposal, b: Proposal) => at(b) - at(a),
+  }[by];
+  return [...ps].sort(cmp);
+}
+
 // ---- queries ---------------------------------------------------------------------
 
 export interface OpenFilter {
@@ -522,10 +696,16 @@ export const jobKeys = {
   detail: (id: string) => ['jobs', 'detail', id] as const,
   proposals: (id: string) => ['jobs', 'proposals', id] as const,
   myProposals: ['jobs', 'my-proposals'] as const,
+  myInvitations: ['jobs', 'my-invitations'] as const,
   /** version 0 = the current one; every version of a job sits under ['jobs', 'nda', id]. */
   nda: (id: string, version = 0) => ['jobs', 'nda', id, version] as const,
   ndaTemplates: ['jobs', 'nda-templates'] as const,
-  accessLog: (id: string) => ['jobs', 'access-log', id] as const,
+  accessLog: (id: string, action = '') => ['jobs', 'access-log', id, action] as const,
+  invitations: (id: string) => ['jobs', 'invitations', id] as const,
+  revisions: (id: string) => ['jobs', 'revisions', id] as const,
+  stats: ['jobs', 'stats'] as const,
+  /** Not under 'jobs': a job write (shortlist, reject, ...) must not re-score (30/min at the gateway). */
+  fit: (id: string, ids: string[]) => ['matching', 'fit', id, ids] as const,
 };
 
 const qs = (o: Record<string, string | undefined>) => {
@@ -536,6 +716,20 @@ const qs = (o: Record<string, string | undefined>) => {
 };
 
 const nextCursor = (last: Page<unknown>) => last.next_cursor || undefined;
+
+/** The client's job counts (spec 2026-10-20-dot1 D2); new_applicants and pending_invitations count open jobs only. */
+export interface JobStats {
+  draft: number;
+  open: number;
+  closed: number;
+  new_applicants: number;
+  pending_invitations: number;
+  nda_open: number;
+}
+
+export function useMyJobStats() {
+  return useQuery({ queryKey: jobKeys.stats, queryFn: () => api<JobStats>('/me/jobs/stats') });
+}
 
 export function useMyJobs(status?: JobStatus) {
   return useInfiniteQuery({
@@ -596,12 +790,57 @@ export async function fetchNdaFile(jobId: string, version = 0): Promise<ArrayBuf
   return res.arrayBuffer();
 }
 
-/** First page of the owner's access log (newest first); no paging in P0. */
-export function useAccessLog(id: string | undefined) {
-  return useQuery({
-    queryKey: jobKeys.accessLog(id ?? ''),
+/** The owner's access log (newest first), optionally of one action (filtered by the server). */
+export function useAccessLogPages(id: string | undefined, action?: AccessEntry['action']) {
+  return useInfiniteQuery({
+    queryKey: jobKeys.accessLog(id ?? '', action),
     enabled: !!id,
-    queryFn: () => api<Page<AccessEntry>>(`/jobs/${id}/access-log`),
+    queryFn: ({ pageParam }) => api<Page<AccessEntry>>(`/jobs/${id}/access-log${qs({ action, cursor: pageParam })}`),
+    initialPageParam: '',
+    getNextPageParam: nextCursor,
+  });
+}
+
+/** A job's edits, newest first; read with the same rights as its details (an unsigned nda job: NDA_REQUIRED). */
+export function useJobRevisions(jobId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: jobKeys.revisions(jobId ?? ''),
+    enabled: !!jobId && enabled,
+    retry: false,
+    queryFn: async () => (await api<{ items: JobRevision[] }>(`/jobs/${jobId}/revisions`)).items,
+  });
+}
+
+/** The owner's invitations of a job, newest first (at most 50, the per-job cap). */
+export function useJobInvitations(id: string | undefined) {
+  return useQuery({
+    queryKey: jobKeys.invitations(id ?? ''),
+    enabled: !!id,
+    queryFn: async () => (await api<{ items: Invitation[] }>(`/jobs/${id}/invitations`)).items,
+  });
+}
+
+/** ai-service caps one scoring call at this many ids. */
+const MAX_SCORE_IDS = 50;
+
+/** Fit of each freelancer to the job, keyed by id. Raw ai-service JSON like matchFreelancers; no retry:
+ *  the page shows "no data" instead. */
+export function useFitScores(job: Job | undefined, ids: string[]) {
+  return useQuery({
+    queryKey: jobKeys.fit(job?.id ?? '', ids),
+    enabled: !!job && ids.length > 0,
+    staleTime: 5 * 60_000,
+    retry: false,
+    queryFn: async () => {
+      const out: Record<string, FitScore> = {};
+      for (let i = 0; i < ids.length; i += MAX_SCORE_IDS) {
+        const res = await fetchRaw('/matching/score', {
+          body: { title: job!.title, description: job!.description, required_skills: job!.skills, freelancer_ids: ids.slice(i, i + MAX_SCORE_IDS) },
+        });
+        for (const s of ((await res.json()) as { scores: FitScore[] }).scores) out[s.id] = s;
+      }
+      return out;
+    },
   });
 }
 
@@ -609,6 +848,14 @@ export function useMyProposals() {
   return useQuery({
     queryKey: jobKeys.myProposals,
     queryFn: async () => (await api<{ items: MyProposal[] }>('/me/proposals')).items,
+  });
+}
+
+/** The freelancer's invitations, newest first (the latest 100; deleted jobs left out). */
+export function useMyInvitations() {
+  return useQuery({
+    queryKey: jobKeys.myInvitations,
+    queryFn: async () => (await api<{ items: MyInvitation[] }>('/me/invitations')).items,
   });
 }
 
@@ -665,8 +912,28 @@ export function useJobMutations() {
           qc.invalidateQueries({ queryKey: ['jobs', 'nda', v.jobId] }),
         ]),
     }),
+    setClientStatus: useMutation({
+      mutationFn: (v: { jobId: string; proposalId: string; status: ClientStatus }) =>
+        api<Proposal>(`/jobs/${v.jobId}/proposals/${v.proposalId}/client-status`, { method: 'PUT', body: { status: v.status } }),
+      onSuccess,
+    }),
+    invite: useMutation({
+      mutationFn: (v: { jobId: string; freelancerIds: string[]; message: string }) =>
+        api<InviteResult>(`/jobs/${v.jobId}/invitations`, { body: { freelancer_ids: v.freelancerIds, message: v.message } }),
+      onSuccess,
+    }),
+    declineInvitation: useMutation({
+      mutationFn: (id: string) => api<Invitation>(`/me/invitations/${id}/decline`, { method: 'POST' }),
+      onSuccess,
+    }),
     withdrawProposal: useMutation({
       mutationFn: (proposalId: string) => api<Proposal>(`/me/proposals/${proposalId}/withdraw`, { method: 'POST' }),
+      onSuccess,
+    }),
+    // `revision` is the one the freelancer read; an older one is 409 JOB_CHANGED (the client edited again).
+    reconfirmProposal: useMutation({
+      mutationFn: (v: { proposalId: string; revision: number; price_vnd: number; days: number }) =>
+        api<Proposal>(`/me/proposals/${v.proposalId}/reconfirm`, { body: { revision: v.revision, price_vnd: v.price_vnd, days: v.days } }),
       onSuccess,
     }),
   };

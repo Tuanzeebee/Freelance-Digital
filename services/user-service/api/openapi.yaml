@@ -755,6 +755,17 @@ paths:
       responses:
         "200": {description: Map profile_id → skills}
         "401": {description: Missing/invalid service token}
+  /api/v1/profile-cards:
+    get:
+      tags: [module02-profile]
+      summary: Public cards of up to 50 accounts, private profiles left out unless the caller owns them (wave 1, D5)
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: ids, in: query, required: true, description: comma-separated account ids (1-50), schema: {type: string}}
+      responses:
+        "200": {description: "{cards: [{account_id, username, display_name, headline, avatar_urls, rating_avg, rating_count, kyc_verified, skills}]} in request order"}
+        "400": {description: No ids, more than 50, or a malformed id}
+        "401": {description: No identity}
   /api/v1/username-available:
     get:
       tags: [module02-profile]

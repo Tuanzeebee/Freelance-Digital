@@ -152,3 +152,18 @@ def test_search_is_consistent_while_writes_run():
         t.join()
         sys.setswitchinterval(old_interval)
     assert errors == []
+
+
+def test_scores_for_returns_corpus_max():
+    index = FreelancerBM25Index()
+    index.build_index([
+        {"id": f"p{i}", "title": title, "skills": [], "bio": ""}
+        for i, title in enumerate(["zzqa zzqb", "zzqa", "zzqc", "zzqd", "zzqe"])
+    ])
+    scores, best = index.scores_for("zzqa zzqb", ["p1", "not-indexed"])
+    assert set(scores) == {"p1"}
+    assert 0 < scores["p1"] < best
+    assert best == index.search("zzqa zzqb", len(index))[0]["bm25_score"]
+    assert index.get("p1")["title"] == "zzqa"
+    assert index.get("not-indexed") is None
+    assert FreelancerBM25Index().scores_for("zzqa", ["p1"]) == ({}, 0.0)

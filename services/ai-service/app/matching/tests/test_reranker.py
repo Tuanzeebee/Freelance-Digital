@@ -92,3 +92,10 @@ def test_rerank_on_real_bm25_results(real_profiles):
     assert len(ranked) == 5
     assert target["id"] in [c["id"] for c in ranked]
     assert all(0.0 <= c["final_score"] <= 1.0 for c in ranked)
+
+
+def test_rerank_score_range_clamps():
+    candidates = [{"id": "a", "skills": [], "bm25_score": 12.0}, {"id": "b", "skills": [], "bm25_score": 5.0}]
+    out = {c["id"]: c for c in MatchingReRanker().rerank(candidates, [], top_k=2, score_range=(0.0, 10.0))}
+    assert out["a"]["retrieval_score_norm"] == 1.0
+    assert out["b"]["retrieval_score_norm"] == pytest.approx(0.5)

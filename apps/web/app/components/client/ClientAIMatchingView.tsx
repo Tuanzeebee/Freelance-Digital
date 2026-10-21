@@ -12,9 +12,10 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import ProfileView, { FreelancerProfileData } from '../workspace/ProfileView';
+import InviteDialog from './InviteDialog';
 import { api, ApiError, errorMessage } from '../../../lib/api';
-import { CATEGORY, formatBudget, matchFreelancers, type Job, type MatchedFreelancer } from '../../../lib/jobs';
-import type { PublicProfile } from '../../../lib/profile';
+import { CATEGORY, formatBudget, matchFreelancers, MAX_INVITES_PER_CALL, useJobInvitations, type Job, type MatchedFreelancer } from '../../../lib/jobs';
+import { initialsOf, toProfileData, type PublicProfile } from '../../../lib/profile';
 
 interface ClientAIMatchingViewProps {
   lang: 'VN' | 'EN';
@@ -26,31 +27,6 @@ interface ClientAIMatchingViewProps {
 
 const TOP_K = 10;
 
-const initialsOf = (name: string) =>
-  name.trim().split(/\s+/).filter(Boolean).map((w) => w[0]).slice(-2).join('').toUpperCase() || '?';
-
-/** Only what the public profile and the match carry; everything else stays empty and the view hides it. */
-function toProfileData(p: PublicProfile, m: MatchedFreelancer): FreelancerProfileData {
-  const name = p.display_name || m.display_name || p.username;
-  const reviews = p.rating_count ?? 0;
-  const rating = reviews > 0 && p.rating_avg ? p.rating_avg : m.rating > 0 ? m.rating.toFixed(1) : undefined;
-  return {
-    id: m.id,
-    name,
-    handle: `@${p.username}`,
-    role: p.headline || m.title,
-    bio: p.bio ?? '',
-    location: p.country,
-    avatarUrl: m.avatar_url,
-    avatarInitials: initialsOf(name),
-    skills: (p.skills ?? []).map((s) => s.name ?? '').filter(Boolean),
-    matchScore: Math.round(m.final_score * 100),
-    verified: p.kyc_verified === true,
-    rating,
-    reviewsCount: reviews > 0 ? reviews : undefined,
-  };
-}
-
 export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: ClientAIMatchingViewProps) {
   const isVN = lang === 'VN';
 
@@ -61,6 +37,10 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
   const [selectedFreelancer, setSelectedFreelancer] = useState<FreelancerProfileData | null>(null);
   const [openingProfile, setOpeningProfile] = useState<string | null>(null);
   const [favorites, setFavorites] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [inviting, setInviting] = useState(false);
+  const invited = new Set((useJobInvitations(job?.id).data ?? []).map((i) => i.freelancer_id));
+  const canInvite = job?.status === 'open';
   const [toastMsg, setToastMsg] = useState('');
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -78,7 +58,7 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
     setOpeningProfile(f.username);
     try {
       const p = await api<PublicProfile>(`/profiles/${encodeURIComponent(f.username)}`);
-      setSelectedFreelancer(toProfileData(p, f));
+      setSelectedFreelancer(toProfileData(p, { ...f, score: f.final_score }));
     } catch (err) {
       setToastMsg(errorMessage(err, lang));
       clearTimeout(toastTimer.current);
@@ -116,6 +96,11 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
       retry: "Thử lại",
       notSatisfied: "Không tìm thấy phù hợp? Chỉnh sửa yêu cầu để AI tìm kiếm tốt hơn",
       editJobBtn: "Chỉnh sửa job",
+      pick: (name: string) => `Chọn ${name}`,
+      invited: "Đã mời",
+      inviteN: (n: number) => `Mời ${n} người ứng tuyển`,
+      pickedN: (n: number) => `Đã chọn ${n}/${MAX_INVITES_PER_CALL} người`,
+      publishFirst: "Đăng job trước khi mời",
     },
     EN: {
       title: "AI Matching Engine",
@@ -142,8 +127,18 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
       retry: "Try again",
       notSatisfied: "Not satisfied? Refine your job specifications to help AI find better matches",
       editJobBtn: "Edit job",
+      pick: (name: string) => `Select ${name}`,
+      invited: "Invited",
+      inviteN: (n: number) => `Invite ${n} to apply`,
+      pickedN: (n: number) => `${n}/${MAX_INVITES_PER_CALL} selected`,
+      publishFirst: "Publish the job before inviting",
     }
   }[lang];
+
+  const togglePick = (id: string) => {
+    if (picked.includes(id)) setPicked(picked.filter((x) => x !== id));
+    else if (picked.length < MAX_INVITES_PER_CALL) setPicked([...picked, id]); // one invite call takes at most 20
+  };
 
   const toggleFavorite = (id: string) => {
     if (favorites.includes(id)) {
@@ -293,6 +288,9 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
           <div className="space-y-4">
             {freelancers.map((freelancer, index) => {
               const isFav = favorites.includes(freelancer.id);
+              const name = freelancer.display_name || freelancer.username;
+              const isPicked = picked.includes(freelancer.id);
+              const wasInvited = invited.has(freelancer.id);
               return (
                 <motion.div
                   key={freelancer.id}
@@ -307,6 +305,14 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
                   </div>
 
                   <div className="flex items-start md:items-center gap-4 pt-2 md:pt-0">
+                    <input
+                      type="checkbox"
+                      aria-label={t.pick(name)}
+                      checked={isPicked}
+                      onChange={() => togglePick(freelancer.id)}
+                      disabled={!canInvite || wasInvited || (!isPicked && picked.length >= MAX_INVITES_PER_CALL)}
+                      className="mt-1 md:mt-0 w-4 h-4 shrink-0 accent-blue-600 cursor-pointer disabled:cursor-not-allowed"
+                    />
                     {freelancer.avatar_url ? (
                       <img
                         src={freelancer.avatar_url}
@@ -328,6 +334,9 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
                         <span className="px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/15 text-blue-600 dark:text-blue-400 text-[10px] font-extrabold">
                           {Math.round(freelancer.final_score * 100)}% {t.matchScore}
                         </span>
+                        {wasInvited && (
+                          <span className="px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-600 dark:text-violet-400 text-[10px] font-extrabold">{t.invited}</span>
+                        )}
                       </div>
 
                       {freelancer.title && (
@@ -389,6 +398,21 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
           </div>
           )}
 
+          {/* Invite bar: the picked freelancers, once the job is open */}
+          {freelancers.length > 0 && (
+            <div className="sticky bottom-4 z-10 p-4 bg-white/95 dark:bg-[#121824]/95 backdrop-blur border border-slate-200/60 dark:border-slate-800 rounded-2xl shadow-lg flex flex-col sm:flex-row items-center justify-between gap-3">
+              <span className="text-xs font-bold text-slate-600 dark:text-slate-300">{canInvite ? t.pickedN(picked.length) : t.publishFirst}</span>
+              <button
+                type="button"
+                onClick={() => setInviting(true)}
+                disabled={!canInvite || picked.length === 0}
+                className="px-4 py-2 bg-brand-cobalt hover:opacity-90 text-white text-xs font-extrabold rounded-xl cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {t.inviteN(picked.length)}
+              </button>
+            </div>
+          )}
+
           {/* Bottom actions */}
           <div className="space-y-4 pt-2">
             {/* Alert bar */}
@@ -409,6 +433,10 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
           </div>
         </div>
       </div>
+      )}
+
+      {inviting && job && (
+        <InviteDialog lang={lang} jobId={job.id} freelancerIds={picked} onClose={() => setInviting(false)} onDone={() => setPicked([])} />
       )}
 
       {/* Toast: the public profile could not be loaded */}

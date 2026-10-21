@@ -37,18 +37,20 @@ const maxScans = 2
 
 // Handler serves the job endpoints (ADR-008).
 type Handler struct {
-	Jobs      *usecase.JobUsecase
-	Files     *usecase.AttachmentUsecase
-	Proposals *usecase.ProposalUsecase
-	Limiter   Limiter
+	Jobs        *usecase.JobUsecase
+	Files       *usecase.AttachmentUsecase
+	Proposals   *usecase.ProposalUsecase
+	Invitations *usecase.InvitationUsecase
+	Limiter     Limiter
 
 	downloads chan struct{} // semaphore of maxDownloads slots
 	scans     chan struct{} // semaphore of maxScans slots
 }
 
 // New returns a Handler. limiter may be nil (no rate limiting).
-func New(jobs *usecase.JobUsecase, files *usecase.AttachmentUsecase, proposals *usecase.ProposalUsecase, limiter Limiter) *Handler {
-	return &Handler{Jobs: jobs, Files: files, Proposals: proposals, Limiter: limiter,
+func New(jobs *usecase.JobUsecase, files *usecase.AttachmentUsecase, proposals *usecase.ProposalUsecase,
+	invitations *usecase.InvitationUsecase, limiter Limiter) *Handler {
+	return &Handler{Jobs: jobs, Files: files, Proposals: proposals, Invitations: invitations, Limiter: limiter,
 		downloads: make(chan struct{}, maxDownloads), scans: make(chan struct{}, maxScans)}
 }
 
@@ -60,6 +62,8 @@ func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fib
 	write := h.rateLimit("write", 30, time.Minute)
 	upload := h.rateLimit("upload", 20, time.Minute)
 	nda := h.rateLimit("nda", 10, time.Minute)
+	// one call per proposal the client opens or sorts, so it gets a read-sized budget of its own
+	triage := h.rateLimit("triage", 120, time.Minute)
 
 	api := app.Group("/api/v1")
 	api.Get("/jobs", optionalIdentity, read, h.listOpen)
@@ -72,6 +76,7 @@ func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fib
 	api.Post("/jobs/:id/close", requireIdentity, write, h.closeJob)
 	api.Delete("/jobs/:id", requireIdentity, write, h.deleteJob)
 	api.Get("/me/jobs", requireIdentity, read, h.myJobs)
+	api.Get("/me/jobs/stats", requireIdentity, read, h.jobStats)
 
 	api.Get("/jobs/:id/nda", requireIdentity, read, h.ndaTerms)
 	api.Get("/jobs/:id/nda/file", requireIdentity, read, h.ndaFile)
@@ -87,8 +92,17 @@ func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fib
 
 	api.Post("/jobs/:id/proposals", requireIdentity, write, h.submitProposal)
 	api.Get("/jobs/:id/proposals", requireIdentity, read, h.jobProposals)
+	api.Put("/jobs/:id/proposals/:pid/client-status", requireIdentity, triage, h.setClientStatus)
 	api.Get("/me/proposals", requireIdentity, read, h.myProposals)
 	api.Post("/me/proposals/:pid/withdraw", requireIdentity, write, h.withdrawProposal)
+
+	api.Post("/jobs/:id/invitations", requireIdentity, write, h.invite)
+	api.Get("/jobs/:id/invitations", requireIdentity, read, h.jobInvitations)
+	api.Get("/me/invitations", requireIdentity, read, h.myInvitations)
+	api.Post("/me/invitations/:iid/decline", requireIdentity, write, h.declineInvitation)
+	// wave 1 part B: a job's edits, and keeping a proposal after an important one
+	api.Get("/jobs/:id/revisions", requireIdentity, read, h.jobRevisions)
+	api.Post("/me/proposals/:pid/reconfirm", requireIdentity, write, h.reconfirmProposal)
 
 	// Roles are checked in the usecase: a moderator closes through the same call as the owner.
 	api.Get("/moderation/jobs", requireIdentity, read, h.flaggedJobs)
@@ -184,7 +198,11 @@ func fail(c *fiber.Ctx, op string, err error) error {
 	var pe *usecase.PendingError
 	var fre *usecase.NDAFileRejectedError
 	var ve2 *usecase.NDAVersionExistsError
+	var le *usecase.InvitationLimitError
 	switch {
+	case errors.As(err, &le):
+		return FailWithDetails(c, fiber.StatusTooManyRequests, "INVITATION_LIMIT", "this job cannot send that many invitations now",
+			fiber.Map{"daily_left": le.DailyLeft, "total_left": le.TotalLeft})
 	case errors.As(err, &ve):
 		return FailWithDetails(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid input", fiber.Map{"fields": ve.Fields})
 	case errors.Is(err, usecase.ErrValidation):
@@ -229,6 +247,8 @@ func fail(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusConflict, "ATTACHMENT_LIMIT", "you reached the file limit for this job")
 	case errors.Is(err, usecase.ErrAlreadyApplied):
 		return Fail(c, fiber.StatusConflict, "ALREADY_APPLIED", "you already applied to this job")
+	case errors.Is(err, usecase.ErrJobChanged):
+		return Fail(c, fiber.StatusConflict, "JOB_CHANGED", "the job changed again since that revision; read the changes first")
 	case errors.Is(err, usecase.ErrRateLimited):
 		return Fail(c, fiber.StatusTooManyRequests, "RATE_LIMITED", "too many jobs today, try again tomorrow")
 	case errors.Is(err, usecase.ErrScanUnavailable):
@@ -358,6 +378,17 @@ func (h *Handler) myJobs(c *fiber.Ctx) error {
 			return fail(c, "my jobs", err)
 		}
 		return OK(c, toPage(&v, p))
+	})
+}
+
+// jobStats counts the client's jobs for the Manage Jobs header.
+func (h *Handler) jobStats(c *fiber.Ctx) error {
+	return asViewer(c, func(v usecase.Viewer) error {
+		st, err := h.Jobs.Stats(c.Context(), v)
+		if err != nil {
+			return fail(c, "job stats", err)
+		}
+		return OK(c, st)
 	})
 }
 
@@ -574,7 +605,7 @@ func (h *Handler) acceptNDA(c *fiber.Ctx) error {
 // accessLog pages who read an nda job and its files, for the owner or a moderator.
 func (h *Handler) accessLog(c *fiber.Ctx) error {
 	return withJob(c, func(v usecase.Viewer, id uuid.UUID) error {
-		p, err := h.Jobs.AccessLog(c.Context(), v, id, c.Query("cursor"))
+		p, err := h.Jobs.AccessLog(c.Context(), v, id, c.Query("cursor"), c.Query("action"))
 		if err != nil {
 			return fail(c, "access log", err)
 		}

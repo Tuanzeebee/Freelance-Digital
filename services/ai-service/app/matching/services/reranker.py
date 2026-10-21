@@ -43,6 +43,7 @@ class MatchingReRanker:
         required_skills: list[str],
         retrieval_score_key: str = "bm25_score",
         top_k: int = 5,
+        score_range: tuple[float, float] | None = None,
     ) -> list[dict]:
         """Score each retrieval candidate and return the top-``top_k`` by final_score.
 
@@ -50,19 +51,21 @@ class MatchingReRanker:
         ``"sbert_score"`` on the fallback path. BM25 scores are unbounded, so they
         are min-max normalized within this candidate batch before weighting
         (muc 5.5). Degenerate batch (all scores equal) normalizes to 1.0.
+        ``score_range`` (lo, hi) replaces the batch min/max, clamped to [0, 1]: /matching/score
+        passes the corpus range so a lone candidate is not 1.0 by default.
         """
         if not candidates:
             return []
 
         raw_scores = [_to_float(c.get(retrieval_score_key)) for c in candidates]
-        lo, hi = min(raw_scores), max(raw_scores)
+        lo, hi = score_range if score_range else (min(raw_scores), max(raw_scores))
         span = hi - lo
 
         required = {s.lower().strip() for s in required_skills if s.strip()}
 
         ranked = []
         for candidate, raw in zip(candidates, raw_scores):
-            retrieval_norm = (raw - lo) / span if span > 0 else 1.0
+            retrieval_norm = _clamp01((raw - lo) / span) if span > 0 else 1.0
 
             candidate_skills = {
                 str(s).lower().strip() for s in candidate.get("skills") or []

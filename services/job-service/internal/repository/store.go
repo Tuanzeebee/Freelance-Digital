@@ -240,6 +240,28 @@ func (s *Store) jobs(ctx context.Context, op, sql string, args ...any) ([]*entit
 	return js, nil
 }
 
+// JobStats counts the client's live jobs by status, and the new proposals and pending invitations
+// on the open ones, in one query.
+func (s *Store) JobStats(ctx context.Context, clientID uuid.UUID) (entity.JobStats, error) {
+	var st entity.JobStats
+	err := s.pool.QueryRow(ctx, `
+		WITH mine AS (SELECT id, status, visibility FROM job.jobs WHERE client_id = $1 AND deleted_at IS NULL)
+		SELECT
+			count(*) FILTER (WHERE status = 'draft'),
+			count(*) FILTER (WHERE status = 'open'),
+			count(*) FILTER (WHERE status = 'closed'),
+			(SELECT count(*) FROM job.proposals p JOIN mine m ON m.id = p.job_id
+				WHERE m.status = 'open' AND p.status = 'submitted' AND p.client_status = 'new'),
+			(SELECT count(*) FROM job.invitations i JOIN mine m ON m.id = i.job_id
+				WHERE m.status = 'open' AND i.status IN ('invited','viewed')),
+			count(*) FILTER (WHERE status = 'open' AND visibility = 'nda')
+		FROM mine`, clientID).Scan(&st.Draft, &st.Open, &st.Closed, &st.NewApplicants, &st.PendingInvitations, &st.NDAOpen)
+	if err != nil {
+		return st, fmt.Errorf("Store.JobStats: %w", err)
+	}
+	return st, nil
+}
+
 // MyJobs lists a client's live jobs, newest first, optionally of one status.
 func (s *Store) MyJobs(ctx context.Context, clientID uuid.UUID, status string, after *Cursor, limit int) ([]*entity.Job, error) {
 	at, id := after.args()

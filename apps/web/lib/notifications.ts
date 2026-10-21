@@ -1,0 +1,197 @@
+'use client';
+// In-app notifications (services/notification-service via the gateway): REST list/read,
+// the live WebSocket, and the per-kind copy + click target. The server stores only
+// `kind` + `data`; the wording lives here (spec §4).
+import { useEffect } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { api, getAccessToken, refreshSession } from './api';
+import { fieldLabel } from './jobs';
+import type { OpenRequest } from './nav';
+import { useSession } from './session';
+
+export interface AppNotification {
+  id: string;
+  kind: string;
+  /** Every key of the kind is present; a missing value is "". */
+  data: Record<string, string>;
+  created_at: string;
+  read_at: string | null;
+}
+
+export interface NotificationPage {
+  items: AppNotification[];
+  next_cursor?: string;
+  unread_count: number;
+}
+
+export const notificationKeys = {
+  all: ['notifications'] as const,
+  list: ['notifications', 'list'] as const,
+};
+
+export function useNotifications(enabled: boolean) {
+  return useQuery({
+    queryKey: notificationKeys.list,
+    queryFn: () => api<NotificationPage>('/me/notifications?limit=20'),
+    enabled,
+  });
+}
+
+export function useNotificationMutations() {
+  const qc = useQueryClient();
+  const onSuccess = () => qc.invalidateQueries({ queryKey: notificationKeys.all });
+  return {
+    markRead: useMutation({
+      mutationFn: (id: string) => api<AppNotification>(`/me/notifications/${id}/read`, { method: 'POST' }),
+      onSuccess,
+    }),
+    markAllRead: useMutation({
+      mutationFn: () => api<{ updated: number }>('/me/notifications/read-all', { method: 'POST' }),
+      onSuccess,
+    }),
+  };
+}
+
+export function wsUrl(): string {
+  if (process.env.NEXT_PUBLIC_WS_URL) return process.env.NEXT_PUBLIC_WS_URL;
+  return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/ws`;
+}
+
+const MAX_BACKOFF_MS = 30_000;
+/** The gateway accepts before it dials upstream, so an open proves nothing; staying open does. */
+const HEALTHY_MS = 10_000;
+
+/**
+ * Keeps one socket open while `enabled`; every push (and every reconnect, to catch what
+ * was missed) just invalidates the REST cache. Keyed on the session's account so it
+ * connects once a reload restores the session, and follows login/switch/logout.
+ * Backoff 1s, 2s, 4s… up to 30s; only a socket that stayed open 10s resets it, so an
+ * accept-then-close (1011 upstream down, 4008 too many sockets) keeps backing off.
+ * Close 4001 = token expired: refresh, then reconnect at once; a second 4001 before any
+ * message arrived backs off like any other close. Refresh failing stops it.
+ */
+export function useNotificationSocket(enabled: boolean) {
+  const qc = useQueryClient();
+  const accountId = useSession()?.accountId;
+  useEffect(() => {
+    if (!enabled || !accountId) return;
+    let stopped = false;
+    let attempt = 0;
+    let retried4001 = false; // an immediate 4001 retry is spent until a message shows the socket works
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let ws: WebSocket | undefined;
+    let connects = 0;
+    const sync = () => qc.invalidateQueries({ queryKey: notificationKeys.all });
+
+    const connect = () => {
+      const token = getAccessToken();
+      if (stopped || !token) return;
+      const sock = new WebSocket(wsUrl(), ['prova.v1', 'bearer.' + token]);
+      ws = sock;
+      const reconnect = connects++ > 0;
+      let openedAt: number | undefined;
+      sock.onopen = () => {
+        openedAt = Date.now();
+        if (reconnect) sync(); // catch up on what was pushed while no socket was open
+      };
+      sock.onmessage = () => {
+        retried4001 = false;
+        sync();
+      };
+      sock.onclose = async (e) => {
+        if (stopped) return;
+        if (openedAt !== undefined && Date.now() - openedAt >= HEALTHY_MS) attempt = 0;
+        if (e.code === 4001) {
+          if (!(await refreshSession()) || stopped) return;
+          if (!retried4001) {
+            retried4001 = true;
+            connect();
+            return;
+          }
+        }
+        timer = setTimeout(connect, Math.min(1000 * 2 ** attempt, MAX_BACKOFF_MS));
+        attempt++;
+      };
+    };
+
+    connect();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      ws?.close(1000);
+    };
+  }, [enabled, accountId, qc]);
+}
+
+type Lang = 'VN' | 'EN';
+
+export function notificationText(n: AppNotification, lang: Lang): string {
+  const title = n.data.job_title ?? '';
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  switch (n.kind) {
+    case 'job.proposal_submitted':
+      return t(`Có đề xuất mới cho job “${title}”`, `New proposal for “${title}”`);
+    case 'job.proposal_withdrawn':
+      return t(`Một freelancer đã rút đề xuất khỏi job “${title}”`, `A freelancer withdrew from “${title}”`);
+    case 'job.proposal_rejected':
+      return t(`Đề xuất của bạn cho job “${title}” không được chọn`, `Your proposal for “${title}” was not selected`);
+    case 'job.invitation_created':
+      return t(`Bạn được mời ứng tuyển job “${title}”`, `You were invited to apply to “${title}”`);
+    case 'job.updated': {
+      // field names only (D15); the three budget fields read as one "ngân sách"
+      const fields = [...new Set((n.data.fields ?? '').split(',').filter(Boolean).map((f) => fieldLabel(f, lang)))].join(', ');
+      return n.data.important
+        ? t(`Client đã sửa job “${title}”: ${fields} — hãy xác nhận lại đề xuất`, `The client edited “${title}”: ${fields} — please reconfirm your proposal`)
+        : t(`Client đã sửa job “${title}”: ${fields}`, `The client edited “${title}”: ${fields}`);
+    }
+    case 'job.nda_version_created':
+      return t(
+        `Client đã đổi NDA của job “${title}” (phiên bản ${n.data.version ?? ''}). Đọc và ký lại để tiếp tục xem chi tiết.`,
+        `The client changed the NDA of “${title}” (version ${n.data.version ?? ''}). Read and sign it again to keep seeing the details.`,
+      );
+    case 'job.closed':
+      return t(
+        `Job “${title}” đã đóng, đề xuất của bạn không còn được xét`,
+        `“${title}” was closed; your proposal is no longer considered`,
+      );
+    case 'job.removed_by_moderation':
+      return t(
+        `Job “${title}” đã bị kiểm duyệt gỡ: ${n.data.reason ?? ''}`,
+        `“${title}” was removed by moderation: ${n.data.reason ?? ''}`,
+      );
+    case 'asset.detection_completed':
+      return t(`Đã có kết quả kiểm tra tài sản (${n.data.verdict ?? ''})`, `Asset check finished (${n.data.verdict ?? ''})`);
+    case 'asset.registry_confirmed':
+      return n.data.error
+        ? t(`Ghi tài sản lên blockchain thất bại: ${n.data.error}`, `Recording the asset on chain failed: ${n.data.error}`)
+        : t('Tài sản đã được ghi lên blockchain', 'Asset recorded on chain');
+    default:
+      return t('Bạn có thông báo mới', 'You have a new notification');
+  }
+}
+
+export function notificationTarget(n: AppNotification): OpenRequest | null {
+  switch (n.kind) {
+    case 'job.proposal_submitted':
+    case 'job.proposal_withdrawn':
+      // A row without a job id falls back to the list instead of a page that cannot load.
+      return n.data.job_id ? { role: 'client', tab: 'job-applicants', jobId: n.data.job_id } : { role: 'client', tab: 'manage-jobs' };
+    case 'job.removed_by_moderation':
+      return { role: 'client', tab: 'manage-jobs' };
+    case 'job.closed':
+      return { role: 'freelancer', tab: 'job-list' };
+    case 'job.proposal_rejected':
+    case 'job.updated':
+      return { role: 'freelancer', tab: 'my-proposals' };
+    case 'job.invitation_created':
+      return { role: 'freelancer', tab: 'invitations' };
+    case 'job.nda_version_created':
+      return n.data.job_id ? { role: 'freelancer', tab: 'apply-job', jobId: n.data.job_id } : { role: 'freelancer', tab: 'job-list' };
+    case 'asset.detection_completed':
+    case 'asset.registry_confirmed':
+      return { tab: 'asset-unlist' };
+    default:
+      return null;
+  }
+}

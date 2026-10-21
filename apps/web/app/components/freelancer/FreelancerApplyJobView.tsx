@@ -21,12 +21,11 @@ import {
   CATEGORY,
   MAX_DAYS,
   MAX_LETTER,
-  MAX_VND,
   MIN_LETTER,
-  MIN_VND,
   downloadAttachment,
   formatBudget,
   normalizeFigmaUrl,
+  proposalTermsError,
   useJob,
   useJobMutations,
   type Attachment,
@@ -177,15 +176,9 @@ export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSu
   // Mirrors job-service validateProposal: price MIN..MAX VND, 1..365 days, cover letter 50..1000 characters after trimming.
   const validate = (): { price: number; days: number; letter: string } | string => {
     const price = parseVND(proposedPrice);
-    if (price === null || price < MIN_VND || price > MAX_VND) {
-      return isVN
-        ? `Giá đề xuất phải từ ${formatVND(MIN_VND)} đến ${formatVND(MAX_VND)}.`
-        : `Your price must be between ${formatVND(MIN_VND)} and ${formatVND(MAX_VND)}.`;
-    }
+    const terms = proposalTermsError(price, proposedDays, lang);
+    if (terms || price === null) return terms ?? '';
     const days = Number(proposedDays.trim());
-    if (!/^\d{1,3}$/.test(proposedDays.trim()) || days < 1 || days > MAX_DAYS) {
-      return isVN ? `Thời gian hoàn thành phải từ 1 đến ${MAX_DAYS} ngày.` : `Delivery time must be 1 to ${MAX_DAYS} days.`;
-    }
     const letter = coverLetter.trim();
     const n = [...letter].length;
     if (n < MIN_LETTER || n > MAX_LETTER) {

@@ -4,13 +4,21 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { ApiError } from '../../../lib/api';
-import type { Job, MatchedFreelancer } from '../../../lib/jobs';
+import type { Invitation, Job, MatchedFreelancer } from '../../../lib/jobs';
 import ClientAIMatchingView from './ClientAIMatchingView';
 
-const m = vi.hoisted(() => ({ match: vi.fn(), api: vi.fn() }));
+const m = vi.hoisted(() => ({ match: vi.fn(), api: vi.fn(), profile: vi.fn(), invitations: [] as unknown[] }));
 
 vi.mock('../../../lib/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../../lib/api')>()), api: m.api }));
 vi.mock('../../../lib/jobs', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../../lib/jobs')>()), matchFreelancers: m.match }));
+vi.mock('./InviteDialog', () => ({
+  default: (p: { freelancerIds: string[]; onClose: () => void }) => (
+    <div role="dialog">
+      invite:{p.freelancerIds.join(',')}
+      <button onClick={p.onClose}>stub-close</button>
+    </div>
+  ),
+}));
 
 const job = {
   id: 'j1', client_id: 'c1', visibility: 'public', summary: '', nda_penalty_vnd: 0, nda_extra_terms: '', nda_template: '', nda_mode: '', nda_articles: null, nda_file_id: null, nda_version: 0, status: 'open', title: 'Thiết kế landing page', category: 'design', project_type: 'one_time',
@@ -38,6 +46,10 @@ describe('ClientAIMatchingView', () => {
   beforeEach(() => {
     m.match.mockReset();
     m.api.mockReset();
+    m.profile.mockReset();
+    m.invitations = [];
+    // The invitations of the job, else whatever the test gave the profile route.
+    m.api.mockImplementation((path: string) => (path === '/jobs/j1/invitations' ? Promise.resolve({ items: m.invitations }) : m.profile(path)));
   });
   afterEach(cleanup);
 
@@ -88,20 +100,21 @@ describe('ClientAIMatchingView', () => {
 
   it('opens the real public profile and leaves out what the profile does not have', async () => {
     m.match.mockResolvedValue({ retrieval_method: 'bm25', matches: [fl({})] });
-    m.api.mockResolvedValue({ username: 'minh', display_name: 'Nguyễn Minh', headline: 'UI/UX Designer', bio: 'Mười năm làm giao diện', kyc_verified: false, skills: [{ name: 'Figma' }] });
+    m.profile.mockResolvedValue({ username: 'minh', display_name: 'Nguyễn Minh', headline: 'UI/UX Designer', bio: 'Mười năm làm giao diện', kyc_verified: false, skills: [{ name: 'Figma' }] });
     renderView();
     fireEvent.click(await screen.findByRole('button', { name: 'Xem hồ sơ' }));
     expect(await screen.findByText('Mười năm làm giao diện')).toBeTruthy();
     expect(m.api).toHaveBeenCalledWith('/profiles/minh');
     expect(document.body.textContent).not.toMatch(/Nguyễn Minh Anh|minhanh|0x71C8|USDC/);
-    // no trust signal or invite flow the data does not back
+    // no trust signal or invite flow the data does not back: the profile offers no invite; the only one is the
+    // page's own bar, backed by job-service invitations (spec 2026-10-20-dot1 D11)
     expect(document.querySelector('h1 svg')).toBeNull();
-    expect(screen.queryByRole('button', { name: /Mời|Invite|Hire/i })).toBeNull();
+    expect(screen.queryAllByRole('button', { name: /Mời|Invite|Hire/i }).map((b) => b.textContent)).toEqual(['Mời 0 người ứng tuyển']);
   });
 
   it('shows the verified tick and the real rating only when the public profile has them', async () => {
     m.match.mockResolvedValue({ retrieval_method: 'bm25', matches: [fl({ rating: 0 })] });
-    m.api.mockResolvedValue({ username: 'minh', display_name: 'Nguyễn Minh', bio: 'Mười năm làm giao diện', kyc_verified: true, rating_avg: '4.80', rating_count: 12, skills: [] });
+    m.profile.mockResolvedValue({ username: 'minh', display_name: 'Nguyễn Minh', bio: 'Mười năm làm giao diện', kyc_verified: true, rating_avg: '4.80', rating_count: 12, skills: [] });
     renderView();
     fireEvent.click(await screen.findByRole('button', { name: 'Xem hồ sơ' }));
     await screen.findByText('Mười năm làm giao diện');
@@ -118,11 +131,61 @@ describe('ClientAIMatchingView', () => {
 
   it('keeps the list and shows an error toast when the profile cannot load', async () => {
     m.match.mockResolvedValue({ retrieval_method: 'bm25', matches: [fl({})] });
-    m.api.mockRejectedValue(new ApiError(404, 'NOT_FOUND', 'missing'));
+    m.profile.mockRejectedValue(new ApiError(404, 'NOT_FOUND', 'missing'));
     renderView();
     fireEvent.click(await screen.findByRole('button', { name: 'Xem hồ sơ' }));
     await waitFor(() => expect(screen.getByText(/Không tìm thấy dữ liệu/)).toBeTruthy());
     expect(screen.getByRole('alert')).toBeTruthy();
     expect(screen.getByText('Nguyễn Minh')).toBeTruthy();
+  });
+});
+
+describe('ClientAIMatchingView invitations (spec 2026-10-20-dot1 D11)', () => {
+  const many = (n: number) => Array.from({ length: n }, (_, i) => fl({ id: `f${i + 1}`, username: `u${i + 1}`, display_name: `Người ${i + 1}` }));
+  beforeEach(() => {
+    m.match.mockReset();
+    m.api.mockReset();
+    m.invitations = [];
+    m.api.mockImplementation((path: string) => Promise.resolve(path === '/jobs/j1/invitations' ? { items: m.invitations } : {}));
+  });
+  afterEach(cleanup);
+
+  it('picking two cards offers "Mời 2 người ứng tuyển", which opens the invite dialog with both', async () => {
+    m.match.mockResolvedValue({ retrieval_method: 'bm25', matches: many(3) });
+    renderView();
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Chọn Người 1' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn Người 3' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mời 2 người ứng tuyển' }));
+    expect(screen.getByRole('dialog').textContent).toContain('invite:f1,f3');
+  });
+
+  it('an invited freelancer carries "Đã mời" and cannot be picked', async () => {
+    m.invitations = [{ id: 'i1', job_id: 'j1', freelancer_id: 'f2', message: '', status: 'invited', created_at: '', updated_at: '' }] satisfies Invitation[];
+    m.match.mockResolvedValue({ retrieval_method: 'bm25', matches: many(2) });
+    renderView();
+    const box = (await screen.findByRole('checkbox', { name: 'Chọn Người 2' })) as HTMLInputElement;
+    await waitFor(() => expect(box.disabled).toBe(true));
+    expect(screen.getByText('Đã mời')).toBeTruthy();
+    expect((screen.getByRole('checkbox', { name: 'Chọn Người 1' }) as HTMLInputElement).disabled).toBe(false);
+  });
+
+  it('a job that is not open cannot invite yet', async () => {
+    m.match.mockResolvedValue({ retrieval_method: 'bm25', matches: many(2) });
+    renderView({ ...job, status: 'draft' });
+    await screen.findByText('Người 1');
+    expect((screen.getByRole('button', { name: /^Mời \d+ người ứng tuyển$/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('Đăng job trước khi mời')).toBeTruthy();
+    expect((screen.getByRole('checkbox', { name: 'Chọn Người 1' }) as HTMLInputElement).disabled).toBe(true);
+  });
+
+  it('at most 20 can be picked at once', async () => {
+    m.match.mockResolvedValue({ retrieval_method: 'bm25', matches: many(21) });
+    renderView();
+    await screen.findByText('Người 21');
+    for (let i = 1; i <= 20; i++) fireEvent.click(screen.getByRole('checkbox', { name: `Chọn Người ${i}` }));
+    const last = screen.getByRole('checkbox', { name: 'Chọn Người 21' }) as HTMLInputElement;
+    expect(last.disabled).toBe(true);
+    fireEvent.click(last);
+    expect(screen.getByRole('button', { name: 'Mời 20 người ứng tuyển' })).toBeTruthy();
   });
 });

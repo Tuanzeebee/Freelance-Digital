@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { renderHook } from '@testing-library/react';
 
-import { readNav, writeNav } from './nav';
+import { readNav, requestOpen, useOpenRequests, writeNav } from './nav';
 
 describe('nav (screen mirrored in the URL so a reload lands on it)', () => {
   afterEach(() => window.history.replaceState(null, '', '/'));
@@ -25,5 +26,17 @@ describe('nav (screen mirrored in the URL so a reload lands on it)', () => {
     writeNav({ v: 'pricing' });
     expect(window.location.search).toBe('?ref=mail&v=pricing');
     expect(window.history.length).toBe(before);
+  });
+});
+
+describe('open requests (the header bell asks the dashboard to open a screen)', () => {
+  it('reaches every mounted listener, and none after unmount', () => {
+    const seen = vi.fn();
+    const { unmount } = renderHook(() => useOpenRequests(seen));
+    requestOpen({ role: 'client', tab: 'job-applicants', jobId: 'J' });
+    expect(seen).toHaveBeenCalledWith({ role: 'client', tab: 'job-applicants', jobId: 'J' });
+    unmount();
+    requestOpen({ tab: 'settings' });
+    expect(seen).toHaveBeenCalledTimes(1);
   });
 });

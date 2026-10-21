@@ -47,6 +47,17 @@ type Job struct {
 	DeletedAt      *time.Time   `json:"-"`
 }
 
+// JobStats counts a client's live jobs by status. NewApplicants (proposals still "new" to the client)
+// and PendingInvitations (invited or viewed) count on open jobs only.
+type JobStats struct {
+	Draft              int `json:"draft"`
+	Open               int `json:"open"`
+	Closed             int `json:"closed"`
+	NewApplicants      int `json:"new_applicants"`
+	PendingInvitations int `json:"pending_invitations"`
+	NDAOpen            int `json:"nda_open"`
+}
+
 // NDAArticle is one article (Điều) of a template-mode NDA. Locked articles are the
 // template's own text and cannot be edited.
 type NDAArticle struct {

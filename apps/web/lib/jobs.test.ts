@@ -4,8 +4,15 @@ import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setAccessToken } from './api';
+import { formatVND } from './format';
 import {
   ATTACH_ACCEPT,
+  IMPORTANT_FIELDS,
+  fieldLabel,
+  formatFieldValue,
+  jobChanges,
+  revisionsSince,
+  type JobRevision,
   type Attachment,
   daysOrUndefined,
   type Job,
@@ -23,8 +30,15 @@ import {
   normalizeFigmaUrl,
   rejectReasonText,
   toJobInput,
+  priceVsBudget,
+  MAX_INVITE_MESSAGE,
+  MAX_INVITES_PER_CALL,
+  useMyInvitations,
+  type Proposal,
+  sortApplicants,
   uploadAttachment,
-  useAccessLog,
+  useAccessLogPages,
+  useFitScores,
   useJobBudgetSuggestion,
   useJobMutations,
   useJobNda,
@@ -121,6 +135,62 @@ describe('normalizeFigmaUrl', () => {
       '',
     ])
       expect(normalizeFigmaUrl(u), u.slice(0, 60)).toBeNull();
+  });
+});
+
+// spec 2026-10-20-dot1 D12: the same fields and rules as job-service's jobChanges
+describe('jobChanges', () => {
+  const J = {
+    title: 'Landing page', category: 'design', project_type: 'one_time', level: 'intermediate', skills: ['figma', 'ui'],
+    description: 'Old description', deliverables: ['Figma file'], target_audience: 'Shops', figma_url: '', budget_type: 'range',
+    budget_min_vnd: 5_000_000, budget_max_vnd: 10_000_000, duration_days: 14, deadline: '2030-01-31', summary: '', visibility: 'public',
+  } as Job;
+  const input = (over: Record<string, unknown> = {}): Record<string, unknown> => ({ ...J, ...over });
+
+  it('skills in another order are no change', () => {
+    expect(jobChanges(J, input({ skills: ['ui', 'figma'] }))).toEqual([]);
+  });
+
+  it('a budget cut from 10tr to 8tr is one important change', () => {
+    const c = jobChanges(J, input({ budget_max_vnd: 8_000_000 }));
+    expect(c).toEqual([{ field: 'budget_max_vnd', old: 10_000_000, next: 8_000_000 }]);
+    expect(IMPORTANT_FIELDS.has(c[0].field)).toBe(true);
+  });
+
+  it('a new title is a change that asks nobody to reconfirm', () => {
+    const c = jobChanges(J, input({ title: 'Landing page v2' }));
+    expect(c.map((x) => x.field)).toEqual(['title']);
+    expect(IMPORTANT_FIELDS.has('title')).toBe(false);
+  });
+
+  it('fields that are not tracked (visibility, NDA) never count', () => {
+    expect(jobChanges(J, input({ visibility: 'nda', nda_penalty_vnd: 5 }))).toEqual([]);
+  });
+
+  it('labels the fields as spec §5 names them; the three budget fields are one "ngân sách"', () => {
+    for (const f of ['budget_type', 'budget_min_vnd', 'budget_max_vnd']) {
+      expect(fieldLabel(f, 'VN')).toBe('ngân sách');
+      expect(fieldLabel(f, 'EN')).toBe('budget');
+    }
+    expect(['description', 'deliverables', 'deadline', 'duration_days', 'skills', 'title', 'category', 'project_type', 'level', 'target_audience', 'figma_url', 'summary']
+      .map((f) => fieldLabel(f, 'VN'))).toEqual(['mô tả', 'sản phẩm bàn giao', 'hạn chót', 'thời gian', 'kỹ năng', 'tiêu đề', 'danh mục', 'loại dự án', 'cấp độ', 'đối tượng', 'link Figma', 'tóm tắt']);
+  });
+
+  it('formats a value for "old → new": money, the deadline date, lists, empty', () => {
+    expect(formatFieldValue('deadline', '2030-01-31', 'VN')).toBe(formatDeadline('2030-01-31'));
+    expect(formatFieldValue('budget_max_vnd', 8_000_000, 'VN')).toBe(formatVND(8_000_000));
+    expect(formatFieldValue('skills', ['figma', 'ui'], 'VN')).toBe('figma, ui');
+    expect(formatFieldValue('target_audience', '', 'VN')).toBe('—');
+    expect(formatFieldValue('deliverables', [], 'EN')).toBe('—');
+  });
+});
+
+describe('revisionsSince', () => {
+  it('keeps the revisions made after the given time, oldest first', () => {
+    const rev = (n: number, at: string): JobRevision => ({ revision: n, changed: {}, important: true, created_at: at });
+    const newestFirst = [rev(3, '2026-10-05T00:00:00Z'), rev(2, '2026-10-04T00:00:00Z'), rev(1, '2026-10-02T00:00:00Z')];
+    expect(revisionsSince(newestFirst, '2026-10-03T00:00:00Z').map((r) => r.revision)).toEqual([2, 3]);
+    expect(revisionsSince([], '2026-10-03T00:00:00Z')).toEqual([]);
   });
 });
 
@@ -287,7 +357,10 @@ describe('payload helpers', () => {
     expect(jobKeys.nda('1')).toEqual(['jobs', 'nda', '1', 0]);
     expect(jobKeys.nda('1', 2)).toEqual(['jobs', 'nda', '1', 2]);
     expect(jobKeys.ndaTemplates).toEqual(['jobs', 'nda-templates']);
-    expect(jobKeys.accessLog('1')).toEqual(['jobs', 'access-log', '1']);
+    expect(jobKeys.accessLog('1')).toEqual(['jobs', 'access-log', '1', '']);
+    expect(jobKeys.accessLog('1', 'download')).toEqual(['jobs', 'access-log', '1', 'download']);
+    // fit scores live outside the jobs root, so a job write does not re-score (rate limited at the gateway)
+    expect(jobKeys.fit('1', ['a'])[0]).not.toBe(jobKeys.all[0]);
   });
 });
 
@@ -471,12 +544,35 @@ describe('NDA hooks', () => {
     expect(fetchMock.mock.calls.filter(([u]) => u === '/api/v1/jobs/j2/nda').length).toBe(1);
   });
 
-  it('useAccessLog reads the first page of the log', async () => {
-    const page = { items: [{ id: 'e1', job_id: 'j1', account_id: 'a1', attachment_id: null, action: 'view_details', at: '2026-10-18T01:00:00Z' }] };
-    fetchMock.mockResolvedValueOnce(ok(page));
-    const { result } = renderHook(() => useAccessLog('j1'), { wrapper: setup().wrapper });
-    await waitFor(() => expect(result.current.data).toEqual(page));
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/jobs/j1/access-log');
+  it('useAccessLogPages pages the log, optionally of one action', async () => {
+    const entry = { id: 'e1', job_id: 'j1', account_id: 'a1', attachment_id: null, action: 'download_nda', at: '2026-10-18T01:00:00Z' };
+    fetchMock.mockResolvedValueOnce(ok({ items: [entry], next_cursor: 'c2' })).mockResolvedValueOnce(ok({ items: [] }));
+    const { result } = renderHook(() => useAccessLogPages('j1', 'download_nda'), { wrapper: setup().wrapper });
+    await waitFor(() => expect(result.current.data?.pages[0].items).toEqual([entry]));
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/jobs/j1/access-log?action=download_nda');
+    expect(result.current.hasNextPage).toBe(true);
+    await result.current.fetchNextPage();
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/v1/jobs/j1/access-log?action=download_nda&cursor=c2');
+  });
+
+  it('useFitScores posts the ids in order through fetchRaw and keys the scores by id', async () => {
+    const body = { retrieval_method: 'bm25', scores: [
+      { id: 'f2', indexed: true, score: 0.5, matched_skills: ['figma'], summary: 'Trùng 1/2' },
+      { id: 'f1', indexed: false, score: null, matched_skills: [], summary: '' },
+    ] };
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(body), { status: 200 }));
+    const job = { id: 'j1', title: 'Logo', description: 'desc', skills: ['figma'] } as Job;
+    const { result } = renderHook(() => useFitScores(job, ['f2', 'f1']), { wrapper: setup().wrapper });
+    await waitFor(() => expect(result.current.data?.f2.score).toBe(0.5));
+    expect(result.current.data?.f1).toEqual(body.scores[1]);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/v1/matching/score');
+    expect(JSON.parse(init.body)).toEqual({ title: 'Logo', description: 'desc', required_skills: ['figma'], freelancer_ids: ['f2', 'f1'] });
+  });
+
+  it('useFitScores asks nothing without applicants', () => {
+    renderHook(() => useFitScores({ id: 'j1', title: 'x', description: '', skills: [] } as unknown as Job, []), { wrapper: setup().wrapper });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('acceptNda posts the hash, then refreshes that job and its NDA terms only', async () => {
@@ -551,5 +647,69 @@ describe('display helpers', () => {
   it('formatDeadline turns a calendar date into dd/mm/yyyy', () => {
     expect(formatDeadline('2030-01-31')).toBe('31/01/2030');
     expect(formatDeadline('')).toBe('—');
+  });
+});
+
+describe('applicant helpers (spec 2026-10-20-dot1 D10)', () => {
+  const range = { budget_type: 'range', budget_min_vnd: 5_000_000, budget_max_vnd: 10_000_000 } as const;
+  it('priceVsBudget: within, above or below the budget by a rounded percent', () => {
+    expect(priceVsBudget(12_000_000, range)).toEqual({ kind: 'above', pct: 20 });
+    expect(priceVsBudget(4_000_000, range)).toEqual({ kind: 'below', pct: 20 });
+    expect(priceVsBudget(7_000_000, range)).toEqual({ kind: 'within', pct: 0 });
+    expect(priceVsBudget(10_000_000, { budget_type: 'fixed', budget_min_vnd: 10_000_000, budget_max_vnd: 10_000_000 })).toEqual({ kind: 'within', pct: 0 });
+    expect(priceVsBudget(3_333_333, range)).toEqual({ kind: 'below', pct: 33 });
+  });
+
+  const p = (id: string, price: number, created: string) => ({ id, freelancer_id: 'f' + id, price_vnd: price, created_at: created }) as Proposal;
+  const list = [p('1', 9, '2026-10-01T00:00:00Z'), p('2', 3, '2026-10-03T00:00:00Z'), p('3', 5, '2026-10-02T00:00:00Z'), p('4', 7, '2026-10-04T00:00:00Z')];
+  const fit = { f1: 0.9, f2: null, f3: 0.5, f4: 0.5 };
+  it('sortApplicants by fit: unscored last, ties to whoever applied first', () => {
+    expect(sortApplicants(list, 'fit', fit).map((x) => x.id)).toEqual(['1', '3', '4', '2']);
+  });
+  it('sortApplicants by price ascending and by newest', () => {
+    expect(sortApplicants(list, 'price', fit).map((x) => x.id)).toEqual(['2', '3', '4', '1']);
+    expect(sortApplicants(list, 'newest', fit).map((x) => x.id)).toEqual(['4', '2', '3', '1']);
+  });
+});
+
+describe('invitations (spec 2026-10-20-dot1 D7)', () => {
+  const fetchMock = vi.fn();
+  beforeEach(() => {
+    vi.stubGlobal('fetch', fetchMock);
+    setAccessToken('tok');
+  });
+  afterEach(() => {
+    fetchMock.mockReset();
+    vi.unstubAllGlobals();
+  });
+  const setup = () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return function Wrapper({ children }: { children: ReactNode }) {
+      return createElement(QueryClientProvider, { client: qc }, children);
+    };
+  };
+
+  it('limits match job-service', () => {
+    expect(MAX_INVITE_MESSAGE).toBe(500);
+    expect(MAX_INVITES_PER_CALL).toBe(20);
+  });
+
+  it('invite posts the ids and the message; declineInvitation posts to that invitation', async () => {
+    fetchMock.mockResolvedValueOnce(ok({ invited: [], skipped: [] }, 201)).mockResolvedValueOnce(ok({ id: 'i1', status: 'declined' }));
+    const { result } = renderHook(() => useJobMutations(), { wrapper: setup() });
+    await result.current.invite.mutateAsync({ jobId: 'j1', freelancerIds: ['f1', 'f2'], message: 'Chào' });
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/jobs/j1/invitations');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ freelancer_ids: ['f1', 'f2'], message: 'Chào' });
+    await result.current.declineInvitation.mutateAsync('i1');
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/v1/me/invitations/i1/decline');
+    expect(fetchMock.mock.calls[1][1].method).toBe('POST');
+  });
+
+  it('useMyInvitations reads the items', async () => {
+    const item = { invitation: { id: 'i1' }, job_title: 'Logo', job_status: 'open' };
+    fetchMock.mockResolvedValueOnce(ok({ items: [item] }));
+    const { result } = renderHook(() => useMyInvitations(), { wrapper: setup() });
+    await waitFor(() => expect(result.current.data).toEqual([item]));
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/me/invitations');
   });
 });

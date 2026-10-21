@@ -16,6 +16,7 @@ import (
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/config"
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/db"
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/handler"
+	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/queue"
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/redisx"
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/repository"
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/storage"
@@ -58,6 +59,17 @@ func main() {
 			RescanAfter: cfg.RescanAfter, StrikeWindow: cfg.StrikeWindow, StrikeLimit: cfg.StrikeLimit, DataKey: cfg.DataKey})
 
 	proposals := usecase.NewProposalUsecase(store)
+	invitations := usecase.NewInvitationUsecase(store)
+
+	// The publisher dials on its first publish, so a dead broker never keeps job-service from
+	// serving HTTP; events wait in the outbox and the relay retries.
+	pub := queue.NewRabbitPublisher(cfg.RabbitURL)
+	defer pub.Close()
+	relayDone := make(chan struct{})
+	go func() {
+		defer close(relayDone)
+		queue.RunOutboxRelay(ctx, store, pub, time.Second)
+	}()
 
 	app := fiber.New(fiber.Config{
 		AppName:               "job-service",
@@ -72,7 +84,7 @@ func main() {
 		c.Set(fiber.HeaderContentType, "text/plain; version=0.0.4; charset=utf-8")
 		return c.SendString("# HELP job_service_up 1 while job-service is running.\n# TYPE job_service_up gauge\njob_service_up 1\n")
 	})
-	handler.New(jobs, files, proposals, redisx.NewRateLimiter(rdb)).
+	handler.New(jobs, files, proposals, invitations, redisx.NewRateLimiter(rdb)).
 		Register(app, goauth.InternalAuth(cfg.InternalHMACSecret),
 			goauth.InternalAuth(cfg.InternalHMACSecret, goauth.InternalAuthOptions{Optional: true}))
 
@@ -88,4 +100,10 @@ func main() {
 	<-sig
 	log.Println("shutting down...")
 	_ = app.ShutdownWithTimeout(10 * time.Second)
+	cancel() // stop the relay before the deferred pool and publisher close under it
+	select {
+	case <-relayDone:
+	case <-time.After(10 * time.Second):
+		log.Println("outbox relay did not stop in time")
+	}
 }

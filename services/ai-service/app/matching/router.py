@@ -19,11 +19,14 @@ from fastapi import APIRouter
 
 from app.matching.schemas import (
     FreelancerProfile,
+    FreelancerScore,
     MatchedFreelancer,
     MatchingHealth,
     MatchRequest,
     MatchResponse,
     RegisterResponse,
+    ScoreRequest,
+    ScoreResponse,
 )
 from app.matching.services.bm25_index import FreelancerBM25Index, shares_a_term
 from app.matching.services.language_router import detect_language
@@ -150,6 +153,57 @@ def match(req: MatchRequest) -> MatchResponse:
                 rating=_rating(c.get("rating")),
             )
             for c in ranked
+        ],
+    )
+
+
+@router.post("/score", response_model=ScoreResponse)
+def score(req: ScoreRequest) -> ScoreResponse:
+    """Fit score of the given freelancers against a job (spec 2026-10-20-dot1 D6), in request order.
+
+    Same weights as /match. The content part is the freelancer's BM25 score over the best score of
+    the query on the whole index (not min-maxed in the batch); no shared term counts 0, and a tiny
+    index whose best score is <= 0 counts a shared term as 1.0. If vi->en fails, it is 0 for everyone.
+    """
+    job_text = " ".join(
+        part for part in (req.title, req.description, " ".join(req.required_skills)) if part
+    )
+    query: str | None
+    if detect_language(job_text) == "en":
+        query, method = job_text, "bm25"
+    else:
+        try:
+            query, method = _translator.translate_vi_to_en(job_text), "bm25_translated"
+        except TranslationError:
+            query, method = None, "skills_only"
+
+    raw, best = _bm25_index.scores_for(query, req.freelancer_ids) if query else ({}, 0.0)
+    candidates = []
+    for fid in dict.fromkeys(req.freelancer_ids):
+        profile = _bm25_index.get(fid)
+        if profile is None:
+            continue
+        if query is None or not shares_a_term(query, profile):
+            norm = 0.0
+        else:
+            norm = raw.get(fid, 0.0) / best if best > 0 else 1.0
+        candidates.append({**profile, "retrieval_norm": norm})
+    ranked = _reranker.rerank(
+        candidates, req.required_skills, retrieval_score_key="retrieval_norm",
+        top_k=len(candidates), score_range=(0.0, 1.0),
+    )
+    by_id = {c["id"]: c for c in ranked}
+    return ScoreResponse(
+        retrieval_method=method,
+        scores=[
+            FreelancerScore(
+                id=fid,
+                indexed=fid in by_id,
+                score=by_id[fid]["final_score"] if fid in by_id else None,
+                matched_skills=by_id[fid]["explanation"]["matched_skills"] if fid in by_id else [],
+                summary=by_id[fid]["explanation"]["summary"] if fid in by_id else "",
+            )
+            for fid in req.freelancer_ids
         ],
     )
 

@@ -212,7 +212,7 @@ func TestStore_AccessLog_NewestFirstKeyset_NoGaps(t *testing.T) {
 	var sizes []int
 	var cur *Cursor
 	for {
-		page, err := s.AccessLog(ctx, j.ID, cur, 2)
+		page, err := s.AccessLog(ctx, j.ID, "", cur, 2)
 		if err != nil {
 			t.Fatal(err)
 		}

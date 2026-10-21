@@ -29,8 +29,8 @@ services/asset-service/         Go + Fiber
 services/blockchain-service/    Go + Fiber
 services/escrow-service/        Go + Fiber — Module 05 (xem HANDOVER)
 services/dispute-service/       Go + Fiber — Module 06 (xem HANDOVER)
-services/job-service/           Go + Fiber — đăng job (ADR-008)
-services/notification-service/  Go + Fiber — WebSocket real-time
+services/job-service/           Go + Fiber — đăng job (ADR-008, xem HANDOVER)
+services/notification-service/  Go + Fiber — WebSocket real-time, thông báo lưu Postgres + WS qua gateway (ADR-015)
 services/ai-service/            Python + FastAPI
 contracts/                      Solidity
 infrastructure/{k8s,helm,docker,terraform}/
@@ -146,6 +146,7 @@ HTTP status theo chuẩn REST (200, 201, 400, 401, 403, 404, 500). Quy ước ri
 | 03 Asset Management | `services/asset-service/HANDOVER.md` | `docs/decisions/003-asset-management-v2.md` |
 | 05 Escrow & Transactions (VietQR thật, ví crypto demo) | `services/escrow-service/HANDOVER.md` | `docs/decisions/004-escrow-dual-rail.md`, `011-payment-vietqr-primary-crypto-demo.md` |
 | 06 Dispute & Violation (tranh chấp, báo cáo vi phạm, appeal) | `services/dispute-service/HANDOVER.md` (+ `RUNBOOK.md`) | `docs/decisions/006-dispute-violation.md` |
+| Job Posting & quy trình job (đăng job, NDA, đề xuất, mời ứng tuyển, sửa job, thông báo) | `services/job-service/HANDOVER.md` | `docs/decisions/008-job-posting.md`, `012-job-confidentiality.md`, `014-nda-templates-versions.md`, `015-notifications-outbox-websocket-auth.md`, `016-job-workflow-dot1.md` |
 
 Mỗi HANDOVER có: nguyên tắc không được phá, bản đồ "sửa gì mở file nào", bẫy đã gặp, việc còn mở.
 

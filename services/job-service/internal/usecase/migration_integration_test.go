@@ -219,3 +219,91 @@ func TestMigration0005_Down_OnlyBackfill_RoundTrips(t *testing.T) {
 		}
 	}
 }
+
+// 0006 only adds the outbox. Its down refuses while an event waits to be published: dropping
+// the table would silently lose notifications that were promised in a committed transaction.
+func TestMigration0006_DownWithPending_Refuses(t *testing.T) {
+	pool, ctx := migratedDB(t, 6), context.Background()
+	for _, key := range []string{"job.closed", "job.proposal_submitted"} {
+		if _, err := pool.Exec(ctx, `INSERT INTO job.outbox (exchange, routing_key, payload) VALUES ('fdasmart.events', $1, '{}')`, key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// the first row is out; the second still waits, which is enough to refuse
+	if _, err := pool.Exec(ctx, `UPDATE job.outbox SET published_at = now() WHERE routing_key = 'job.closed'`); err != nil {
+		t.Fatal(err)
+	}
+	err := runMigration(pool, 6, "down")
+	if err == nil || !strings.Contains(err.Error(), "refusing to roll back 0006_outbox") {
+		t.Fatalf("0006 down = %v, want the refusal", err)
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM job.outbox`).Scan(&n); err != nil || n != 2 {
+		t.Fatalf("outbox rows after refused down = %d, %v; want both kept", n, err)
+	}
+}
+
+func TestMigration0006_Down_AllPublished_RoundTrips(t *testing.T) {
+	pool, ctx := migratedDB(t, 6), context.Background()
+	if _, err := pool.Exec(ctx, `INSERT INTO job.outbox (exchange, routing_key, payload, published_at)
+		VALUES ('fdasmart.events', 'job.closed', '{}', now())`); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []string{"down", "up"} {
+		if err := runMigration(pool, 6, step); err != nil {
+			t.Fatalf("0006 %s: %v", step, err)
+		}
+	}
+}
+
+// 0007 adds the client-side proposal status and the invitations table (spec 2026-10-20-dot1 §3).
+// Both are derived workflow state, not evidence, so its down simply drops them.
+func TestMigration0007_UpDown(t *testing.T) {
+	pool, ctx := migratedDB(t, 7), context.Background()
+	var status string
+	if err := pool.QueryRow(ctx, `SELECT column_default FROM information_schema.columns
+		WHERE table_schema = 'job' AND table_name = 'proposals' AND column_name = 'client_status'`).Scan(&status); err != nil ||
+		!strings.Contains(status, "new") {
+		t.Fatalf("client_status default = %q, %v; want 'new'", status, err)
+	}
+	for _, step := range []string{"down", "up"} {
+		if err := runMigration(pool, 7, step); err != nil {
+			t.Fatalf("0007 %s: %v", step, err)
+		}
+	}
+	if err := runMigration(pool, 7, "down"); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.tables
+		WHERE table_schema = 'job' AND table_name = 'invitations'`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("invitations tables after down = %d, %v; want 0", n, err)
+	}
+}
+
+// 0008 adds the append-only job revisions and the reconfirmation columns (spec 2026-10-20-dot1 §3). A revision is
+// what the applicants were told, so its down refuses while any exists, like 0006 with unpublished events.
+func TestMigration0008_UpDown(t *testing.T) {
+	pool, ctx := migratedDB(t, 8), context.Background()
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.columns WHERE table_schema = 'job'
+		AND table_name = 'proposals' AND column_name IN ('reconfirm_revision', 'reconfirmed_at')`).Scan(&n); err != nil || n != 2 {
+		t.Fatalf("reconfirm columns = %d, %v; want 2", n, err)
+	}
+	for _, step := range []string{"down", "up"} {
+		if err := runMigration(pool, 8, step); err != nil {
+			t.Fatalf("0008 %s: %v", step, err)
+		}
+	}
+	j := legacyNDAJob(t, pool)
+	if _, err := pool.Exec(ctx, `INSERT INTO job.job_revisions (job_id, revision, changed, important, created_by, created_at)
+		VALUES ($1, 1, '{"title": ["a", "b"]}', false, $2, now())`, j.ID, j.ClientID); err != nil {
+		t.Fatal(err)
+	}
+	if err := runMigration(pool, 8, "down"); err == nil || !strings.Contains(err.Error(), "refusing to roll back 0008") {
+		t.Fatalf("0008 down = %v, want the refusal", err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM job.job_revisions`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("revisions after the refused down = %d, %v; want 1", n, err)
+	}
+}

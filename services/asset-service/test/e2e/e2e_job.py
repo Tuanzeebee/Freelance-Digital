@@ -23,9 +23,19 @@ the summary and 403 NDA_REQUIRED until they sign again, and can still reread the
 to an old version is 409 NDA_VERSION_EXISTS; a PDF NDA (purpose nda) is downloadable before signing, logged as
 download_nda, never served by the brief route, and the brief stays 403; a PDF with JavaScript is rejected
 (active_content -> 422 on publish); an NDA file still pending blocks publish (409 NDA_FILE_SCANNING).
+Notifications, Dot 0 (18a-18k): proposal -> the client's bell and websocket (gateway, subprotocols prova.v1 + bearer),
+401/404 on the unsigned sockets, owner close vs moderation close, nda leak check, read state, a re-sent outbox row
+notifies once, RabbitMQ stopped and started (docker stop p3e2e-rabbitmq-1), append-only trigger.
+Wave 1 (19a-19m): invitations (one call for two, skips, viewed -> applied, decline, 20 a day refused whole, contact
+details in the message 400), client-side triage the freelancer never sees except a rejection, the client's job stats,
+profile cards under the private rule, fit score through the gateway in request order, the access log filtered by action, and no client_status in the freelancer's own submit/withdraw responses.
+Wave 1 part B (20a-20h): job revisions (important or not), job.updated with field names only, reconfirm (409 INVALID_STATE
+twice, 409 JOB_CHANGED on a stale revision), revisions under the NDA rights, job.nda_version_created to signers and
+applicants (never the owner), append-only revisions, and on an nda job reconfirm needs the current NDA while reading the
+revisions is logged (20i).
 Stdlib only. Needs postgres redis rabbitmq minio minio-init clamav mailhog + user-service,
-job-service, api-gateway. Run from this directory (see README.md)."""
-import base64, datetime, hashlib, io, json, os, re, struct, subprocess, sys, time, urllib.error, urllib.request, uuid, zipfile, zlib
+job-service, notification-service (up before the job events), api-gateway, ai-service (profile ai). Run from this directory (see README.md)."""
+import base64, datetime, hashlib, io, json, os, re, socket, struct, subprocess, sys, time, urllib.error, urllib.request, uuid, zipfile, zlib
 
 GW = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:28080") + "/api/v1"
 MAILHOG = "http://localhost:28025"
@@ -620,8 +630,486 @@ st2, j2 = api("POST", f"/jobs/{pjob}/publish", {"nda_confirmed_hash": "0" * 64},
 check("17m. an NDA file still pending blocks publish -> 409 NDA_FILE_SCANNING",
       st_s == 201 and pend.get("scan_status") == "pending" and st2 == 409 and err(j2).get("code") == "NDA_FILE_SCANNING", (st_s, pend, st2, j2))
 
+# 18. notifications (wave 0): job event -> outbox -> RabbitMQ -> notification-service -> REST bell + websocket
+NOTIF_DIRECT = "ws://localhost:28085/ws"  # notification-service itself (compose.e2e.yml publishes 28085)
+WS_URL = GW.replace("http://", "ws://") + "/ws"
+WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+
+
+def ws_handshake(url, protocols, timeout=10):
+    """Send the upgrade request -> (socket, status, lower-cased response headers, Sec-WebSocket-Accept correct)."""
+    host, port, path = re.fullmatch(r"ws://([^/:]+):(\d+)(/.*)", url).groups()
+    s = socket.create_connection((host, int(port)), timeout=timeout)
+    key = base64.b64encode(os.urandom(16)).decode()
+    s.sendall((f"GET {path} HTTP/1.1\r\nHost: {host}:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+               f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n"
+               + (f"Sec-WebSocket-Protocol: {protocols}\r\n" if protocols else "") + "\r\n").encode())
+    head = b""
+    while not head.endswith(b"\r\n\r\n"):  # byte by byte: never swallow the first frame
+        c = s.recv(1)
+        if not c:
+            break
+        head += c
+    lines = head.decode("latin-1").split("\r\n")
+    hdrs = {k.strip().lower(): v.strip() for k, v in (l.split(":", 1) for l in lines[1:] if ":" in l)}
+    accept = base64.b64encode(hashlib.sha1((key + WS_GUID).encode()).digest()).decode()
+    return s, int(lines[0].split()[1]), hdrs, hdrs.get("sec-websocket-accept") == accept
+
+
+def ws_open(url, protocols):
+    """Handshake that must end in 101 selecting prova.v1 -> the open socket."""
+    s, status, hdrs, accept_ok = ws_handshake(url, protocols)
+    if status != 101 or hdrs.get("sec-websocket-protocol") != "prova.v1" or not accept_ok:
+        s.close()
+        raise RuntimeError(f"upgrade refused: {status} protocol={hdrs.get('sec-websocket-protocol')} accept_ok={accept_ok}")
+    return s
+
+
+def _recvn(s, n):
+    buf = b""
+    while len(buf) < n:
+        c = s.recv(n - len(buf))
+        if not c:
+            raise ConnectionError("websocket closed")
+        buf += c
+    return buf
+
+
+def ws_recv_text(s, timeout=15):
+    """Next text frame (unmasked, 7- or 16-bit length); control frames are skipped. socket.timeout if none in time."""
+    end = time.time() + timeout
+    while True:
+        s.settimeout(max(end - time.time(), 0.01))
+        b0, b1 = _recvn(s, 2)
+        op, n = b0 & 0x0F, b1 & 0x7F
+        if b1 & 0x80:
+            raise ValueError("server frames must not be masked")
+        if n == 126:
+            n = struct.unpack(">H", _recvn(s, 2))[0]
+        elif n == 127:
+            raise ValueError("64-bit frame length is not supported by this client")
+        payload = _recvn(s, n)
+        if op == 1:
+            return payload.decode()
+        if op == 8:
+            raise ConnectionError(f"websocket closed by the server, code {struct.unpack('>H', payload[:2])[0] if payload else None}")
+
+
+def ws_wait(s, pred, timeout=15):
+    """First pushed JSON message for which pred is true, else None after timeout seconds."""
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            m = json.loads(ws_recv_text(s, end - time.time()))
+        except socket.timeout:
+            return None
+        if pred(m):
+            return m
+    return None
+
+
+def notif_wait(tok, kind, pred, timeout=15):
+    """Poll the bell (GET /me/notifications) until a `kind` item with pred(data) shows -> (item or None, page)."""
+    end, page = time.time() + timeout, {}
+    while True:
+        page = api("GET", "/me/notifications?limit=50", None, tok)[1].get("data", {})
+        for it in page.get("items", []):
+            if it["kind"] == kind and pred(it["data"]):
+                return it, page
+        if time.time() > end:
+            return None, page
+        time.sleep(0.5)
+
+
+def open_job(tok, title, body=None):
+    st, j = api("POST", "/jobs", body or job_body(title), tok)
+    jid = j.get("data", {}).get("id", "")
+    st2, j2 = api("POST", f"/jobs/{jid}/publish", None, tok)
+    if not (st == 201 and st2 == 200 and j2["data"]["status"] == "open"):
+        sys.exit(f"cannot open the job '{title}': {st} {st2} {j} {j2}")
+    return jid
+
+
+def outbox_id(proposal_id):
+    return psql(f"SELECT id FROM job.outbox WHERE routing_key='job.proposal_submitted' AND payload->>'proposal_id'='{proposal_id}'")
+
+
+def psql_err(sql):
+    r = subprocess.run(["docker", "exec", "p3e2e-postgres-1", "psql", "-U", "freelance", "-c", sql], capture_output=True, text=True)
+    return r.returncode, r.stderr
+
+
+subprocess.run(["docker", "exec", "p3e2e-redis-1", "redis-cli", "-n", "0", "EVAL",
+                "for _,k in ipairs(redis.call('keys','auth:rl:*')) do redis.call('del',k) end", "0"], capture_output=True)
+nc, _ = new_account("notifclient")
+nf, _ = new_account("notiffreelancer", "FREELANCER")
+cid = claims(nc)["sub"]
+
+# 18a. a proposal reaches the client's bell
+jn1 = open_job(nc, "Notification job")
+st, j = api("POST", f"/jobs/{jn1}/proposals", proposal, nf)
+p_a = j.get("data", {}).get("id", "")
+sub_a, page = notif_wait(nc, "job.proposal_submitted", lambda d: d.get("job_id") == jn1)
+check("18a. freelancer applies -> 201; the client's bell gets job.proposal_submitted for that job (proposal_id, unread, unread_count >= 1)",
+      st == 201 and sub_a is not None and sub_a["data"].get("proposal_id") == p_a and sub_a["read_at"] is None
+      and page.get("unread_count", 0) >= 1, (st, sub_a, page.get("unread_count")))
+
+# 18b. websocket through the gateway: 101 selecting prova.v1, then a pushed notification
+st_w, msg = 0, None
+try:
+    sock, open_err = ws_open(WS_URL, f"prova.v1, bearer.{nc}"), None
+except Exception as e:  # noqa: BLE001 -- reported through the check
+    sock, open_err = None, e
+if sock:
+    st_w, jw = api("POST", f"/me/proposals/{p_a}/withdraw", None, nf)
+    msg = ws_wait(sock, lambda m: m.get("type") == "notification" and m["notification"]["kind"] == "job.proposal_withdrawn")
+    sock.close()
+check("18b. websocket via the gateway -> 101 selecting prova.v1; the withdrawal is pushed as type=notification kind=job.proposal_withdrawn",
+      sock is not None and msg is not None and st_w == 200 and msg["notification"]["data"].get("job_id") == jn1
+      and msg["notification"]["data"].get("proposal_id") == p_a, (open_err, msg))
+
+# 18c. the gateway refuses an unauthenticated socket
+s1, st_none, _, _ = ws_handshake(WS_URL, "prova.v1")
+s2, st_junk, _, _ = ws_handshake(WS_URL, "prova.v1, bearer.not-a-token")
+s1.close()
+s2.close()
+check("18c. the gateway socket without a token -> 401, with a junk token -> 401", st_none == 401 and st_junk == 401, (st_none, st_junk))
+
+# 18d. notification-service itself trusts only the gateway's signature
+s1, st_unsigned, _, _ = ws_handshake(NOTIF_DIRECT, None)
+s2, st_path, _, _ = ws_handshake(f"{NOTIF_DIRECT}/{cid}", None)
+s1.close()
+s2.close()
+check("18d. notification-service direct: /ws without the gateway signature -> 401; /ws/<account id> -> 404",
+      st_unsigned == 401 and st_path == 404, (st_unsigned, st_path))
+
+# 18e. the owner closes the job: the applicant is told, the owner is not told about their own action
+st, j = api("POST", f"/jobs/{jn1}/proposals", proposal, nf)
+st_c, jc = api("POST", f"/jobs/{jn1}/close", {"reason": "hired someone else"}, nc)
+closed_f, _ = notif_wait(nf, "job.closed", lambda d: d.get("job_id") == jn1)
+page_c = api("GET", "/me/notifications?limit=50", None, nc)[1].get("data", {})  # the same event already reached the freelancer
+own = [it for it in page_c.get("items", []) if it["kind"] in ("job.closed", "job.removed_by_moderation") and it["data"].get("job_id") == jn1]
+check("18e. the freelancer re-applies, the client closes the job -> the freelancer gets job.closed; the client gets nothing about their own close",
+      st == 201 and st_c == 200 and closed_f is not None and closed_f["data"].get("job_title") and not own, (st, st_c, closed_f, own))
+
+# 18f. a moderator removes a job that has an applicant
+jn2 = open_job(nc, "Moderated notification job")
+st, j = api("POST", f"/jobs/{jn2}/proposals", proposal, nf)
+why = f"fake brand logo {RUN}"
+st_m, jm = api("POST", f"/moderation/jobs/{jn2}/close", {"reason": why}, mod)
+removed, _ = notif_wait(nc, "job.removed_by_moderation", lambda d: d.get("job_id") == jn2)
+closed_f, _ = notif_wait(nf, "job.closed", lambda d: d.get("job_id") == jn2)
+check("18f. moderator closes a job with an applicant -> the client gets job.removed_by_moderation with the plain reason, the applicant job.closed",
+      st == 201 and st_m == 200 and removed is not None and removed["data"].get("reason") == why
+      and closed_f is not None, (st, st_m, removed, closed_f))
+
+# 18g. a confidential job leaks nothing but ids and the title into the notification
+st, j = api("POST", "/jobs", {**nda_body, "title": f"Confidential notification {RUN}"}, nc)
+jn3 = j.get("data", {}).get("id", "")
+prev = api("GET", f"/jobs/{jn3}/nda", None, nc)[1].get("data", {}).get("nda_hash", "")
+st_p, jp = api("POST", f"/jobs/{jn3}/publish", {"nda_confirmed_hash": prev}, nc)
+signed_hash = api("GET", f"/jobs/{jn3}/nda", None, nf)[1].get("data", {}).get("nda_hash", "")
+st_s, js = api("POST", f"/jobs/{jn3}/nda/accept", {"nda_hash": signed_hash}, nf)
+st_a, ja = api("POST", f"/jobs/{jn3}/proposals", proposal, nf)
+nda_note, _ = notif_wait(nc, "job.proposal_submitted", lambda d: d.get("job_id") == jn3)
+check("18g. proposal on an nda job -> the notification's data keys stay within {job_id, job_title, proposal_id}",
+      st == 201 and st_p == 200 and st_s == 201 and st_a == 201 and nda_note is not None
+      and {"job_id", "proposal_id"} <= set(nda_note["data"]) <= {"job_id", "job_title", "proposal_id"}, (st, st_p, st_s, st_a, nda_note))
+
+# 18h. read state
+st, jr = api("POST", f"/me/notifications/{sub_a['id']}/read", None, nc)
+st_other = api("POST", f"/me/notifications/{sub_a['id']}/read", None, nf)[0]
+st_all, jall = api("POST", "/me/notifications/read-all", None, nc)
+page_after = api("GET", "/me/notifications?limit=50", None, nc)[1].get("data", {})
+check("18h. POST /:id/read sets read_at; another account marking it -> 404; read-all brings unread_count to 0",
+      st == 200 and jr["data"].get("read_at") and st_other == 404 and st_all == 200
+      and page_after.get("unread_count") == 0 and page_after["items"] and all(it["read_at"] for it in page_after["items"]),
+      (st, jr, st_other, st_all, page_after.get("unread_count")))
+
+# 18i. an event the relay sends twice notifies once (UNIQUE source_event_id + recipient)
+oid = outbox_id(p_a)
+count_sql = f"SELECT count(*) FROM notification.notifications WHERE source_event_id='{oid}' AND recipient_id='{cid}'"
+before = psql(count_sql)
+psql(f"UPDATE job.outbox SET published_at = NULL WHERE id = '{oid}'")
+end = time.time() + 15
+while not psql(f"SELECT published_at FROM job.outbox WHERE id='{oid}'") and time.time() < end:
+    time.sleep(0.3)
+republished = bool(psql(f"SELECT published_at FROM job.outbox WHERE id='{oid}'"))
+while time.time() < end:  # the redelivery has been consumed (acked) once the queue is empty
+    q = subprocess.run(["docker", "exec", "p3e2e-rabbitmq-1", "rabbitmqctl", "-q", "list_queues", "name", "messages"],
+                       capture_output=True, text=True).stdout
+    if re.search(r"^notification-service\.events\s+0\s*$", q, re.M):
+        break
+    time.sleep(0.3)
+after = psql(count_sql)
+page = api("GET", "/me/notifications?limit=50", None, nc)[1].get("data", {})
+dups = [it for it in page.get("items", []) if it["kind"] == "job.proposal_submitted" and it["data"].get("proposal_id") == p_a]
+check("18i. the outbox row is un-published and the relay sends it again -> the client still has exactly one notification for it",
+      oid and before == "1" and republished and after == "1" and len(dups) == 1, (oid, before, republished, after, len(dups)))
+
+# 18j. broker down: the proposal still succeeds, the event waits in the outbox, the consumer reconnects
+jn4 = open_job(nc, "Broker outage job")
+subprocess.run(["docker", "stop", "p3e2e-rabbitmq-1"], capture_output=True)
+try:
+    st, j = api("POST", f"/jobs/{jn4}/proposals", proposal, nf)
+    p_j = j.get("data", {}).get("id", "")
+    time.sleep(3)  # a few relay rounds with the broker down
+    waiting = psql(f"SELECT count(*) FROM job.outbox WHERE routing_key='job.proposal_submitted' AND payload->>'proposal_id'='{p_j}' AND published_at IS NULL")
+finally:
+    subprocess.run(["docker", "start", "p3e2e-rabbitmq-1"], capture_output=True)
+end = time.time() + 90
+while time.time() < end and subprocess.run(["docker", "inspect", "-f", "{{.State.Health.Status}}", "p3e2e-rabbitmq-1"],
+                                           capture_output=True, text=True).stdout.strip() != "healthy":
+    time.sleep(1)
+sub_j, _ = notif_wait(nc, "job.proposal_submitted", lambda d: d.get("job_id") == jn4, timeout=45)
+done = psql(f"SELECT count(*) FROM job.outbox WHERE routing_key='job.proposal_submitted' AND payload->>'proposal_id'='{p_j}' AND published_at IS NOT NULL")
+check("18j. RabbitMQ stopped: the proposal is still 201 and its outbox row waits; after the broker is back the client gets the notification",
+      st == 201 and waiting == "1" and sub_j is not None and done == "1", (st, waiting, sub_j, done))
+
+# 18k. the notification table is append-only except read_at
+rc_u, e_u = psql_err(f"UPDATE notification.notifications SET kind = 'x.y' WHERE id = '{sub_a['id']}'")
+rc_d, e_d = psql_err(f"DELETE FROM notification.notifications WHERE id = '{sub_a['id']}'")
+kept = psql(f"SELECT kind FROM notification.notifications WHERE id='{sub_a['id']}'")
+check("18k. psql UPDATE of kind and DELETE on notification.notifications are both refused by the trigger; the row is unchanged",
+      rc_u != 0 and "not allowed" in e_u and rc_d != 0 and "not allowed" in e_d and kept == "job.proposal_submitted",
+      (rc_u, e_u, rc_d, e_d, kept))
+
+# 19. wave 1 (spec 2026-10-20-dot1): invitations, client-side triage, job stats, profile cards, fit score, access-log filter
+CARD_KEYS = {"account_id", "username", "display_name", "headline", "avatar_urls", "rating_avg", "rating_count", "kyc_verified", "skills"}
+subprocess.run(["docker", "exec", "p3e2e-redis-1", "redis-cli", "-n", "0", "EVAL",
+                "for _,k in ipairs(redis.call('keys','auth:rl:*')) do redis.call('del',k) end", "0"], capture_output=True)
+c19, _ = new_account("w1client")
+f1, _ = new_account("w1free1", "FREELANCER")
+f2, _ = new_account("w1free2", "FREELANCER")
+priv, _ = new_account("w1private", "FREELANCER")
+c19_id, f1_id, f2_id, priv_id = (claims(t)["sub"] for t in (c19, f1, f2, priv))
+j19 = open_job(c19, "Wave 1 invitations job")
+
+
+def invitation_status(fid):
+    items = api("GET", f"/jobs/{j19}/invitations", None, c19)[1].get("data", {}).get("items", [])
+    return next((i["status"] for i in items if i["freelancer_id"] == fid), None)
+
+
+def my_proposal(tok, pid):
+    return next((i for i in api("GET", "/me/proposals", None, tok)[1].get("data", {}).get("items", []) if i["proposal"]["id"] == pid), {})
+
+
+# 19a. one call invites two; the invitee's bell gets the notice, with ids and the title only (never the message)
+st, j = api("POST", f"/jobs/{j19}/invitations", {"freelancer_ids": [f1_id, f2_id], "message": "Chào bạn, mời bạn xem job này"}, c19)
+inv = {i["freelancer_id"]: i for i in j.get("data", {}).get("invited", [])}
+iid = lambda fid: inv.get(fid, {}).get("id", str(uuid.uuid4()))  # noqa: E731
+note, _ = notif_wait(f1, "job.invitation_created", lambda d: d.get("job_id") == j19)
+check("19a. C invites F1 and F2 in one call -> 201, both invited; F1's bell gets job.invitation_created whose data stays within {job_id, job_title}",
+      st == 201 and set(inv) == {f1_id, f2_id} and all(i["status"] == "invited" for i in inv.values())
+      and note is not None and set(note["data"]) <= {"job_id", "job_title"}, (st, j, note))
+
+# 19b. someone already invited and the owner are skipped, not errors
+st, j = api("POST", f"/jobs/{j19}/invitations", {"freelancer_ids": [f1_id, c19_id]}, c19)
+skipped = {s["freelancer_id"]: s["reason"] for s in j.get("data", {}).get("skipped", [])}
+check("19b. inviting F1 again and C itself -> 201, nobody invited; skipped already_invited and own_account",
+      st == 201 and j["data"]["invited"] == [] and skipped == {f1_id: "already_invited", c19_id: "own_account"}, (st, j))
+
+# 19c. opening the job marks the invitation viewed
+st, _ = api("GET", f"/jobs/{j19}", None, f1)
+seen = invitation_status(f1_id)
+check("19c. F1 opens GET /jobs/:id -> 200; C's GET /jobs/:id/invitations shows F1 viewed", st == 200 and seen == "viewed", (st, seen))
+
+# 19d. applying marks it applied
+st, j = api("POST", f"/jobs/{j19}/proposals", proposal, f1)
+p19 = j.get("data", {}).get("id", "")
+done = invitation_status(f1_id)
+check("19d. F1 applies -> 201; the invitation is applied", st == 201 and done == "applied", (st, j, done))
+
+# 19e. decline: once, idempotent, never after applying, nobody else's
+st, j = api("POST", f"/me/invitations/{iid(f2_id)}/decline", None, f2)
+st2, j2 = api("POST", f"/me/invitations/{iid(f2_id)}/decline", None, f2)
+st3, j3 = api("POST", f"/me/invitations/{iid(f1_id)}/decline", None, f1)
+st4, _ = api("POST", f"/me/invitations/{iid(f2_id)}/decline", None, f1)
+check("19e. F2 declines -> 200 declined, again -> 200; F1 declining an applied invitation -> 409 INVALID_STATE; another account -> 404",
+      st == 200 and j["data"]["status"] == "declined" and st2 == 200 and j2["data"]["status"] == "declined"
+      and st3 == 409 and err(j3).get("code") == "INVALID_STATE" and st4 == 404, (st, j, st2, st3, j3, st4))
+
+# 19f. 20 invitations in 24 hours per job: the batch past it is refused whole
+rows = lambda: psql(f"SELECT count(*) FROM job.invitations WHERE job_id='{j19}'")  # noqa: E731
+st, j = api("POST", f"/jobs/{j19}/invitations", {"freelancer_ids": [str(uuid.uuid4()) for _ in range(18)]}, c19)
+before = rows()
+st2, j2 = api("POST", f"/jobs/{j19}/invitations", {"freelancer_ids": [str(uuid.uuid4())]}, c19)
+check("19f. 18 more (20 in 24 h) -> 201; one more -> 429 INVITATION_LIMIT with daily_left=0, and job.invitations keeps its 20 rows",
+      st == 201 and len(j["data"]["invited"]) == 18 and st2 == 429 and err(j2).get("code") == "INVITATION_LIMIT"
+      and err(j2).get("details", {}).get("daily_left") == 0 and before == rows() == "20", (st, st2, j2, before, rows()))
+
+# 19g. nobody moderates the message, so contact details are refused outright
+st, j = api("POST", f"/jobs/{j19}/invitations", {"freelancer_ids": [str(uuid.uuid4())], "message": "gọi 0912345678"}, c19)
+check("19g. a message with a phone number -> 400 VALIDATION_ERROR on fields.message",
+      st == 400 and "message" in err(j).get("details", {}).get("fields", {}), (st, j))
+
+# 19h. client-side triage: the freelancer only ever learns of a rejection
+st, j = api("PUT", f"/jobs/{j19}/proposals/{p19}/client-status", {"status": "shortlisted"}, c19)
+_, mine, raw, _ = http("GET", GW + "/me/proposals", token=f1)
+listed = next((i for i in mine.get("data", {}).get("items", []) if i["proposal"]["id"] == p19), {})
+st2, _ = api("PUT", f"/jobs/{j19}/proposals/{p19}/client-status", {"status": "rejected"}, c19)
+rej, _ = notif_wait(f1, "job.proposal_rejected", lambda d: d.get("job_id") == j19)
+after = my_proposal(f1, p19)
+st3, j3 = api("PUT", f"/jobs/{j19}/proposals/{p19}/client-status", {"status": "viewed"}, c19)
+check("19h. shortlist -> 200, F1's /me/proposals has no client_status and rejected=false; reject -> 200, F1 gets job.proposal_rejected "
+      "and rejected=true; changing it again -> 409",
+      st == 200 and j["data"].get("client_status") == "shortlisted" and b"client_status" not in raw and listed.get("rejected") is False
+      and st2 == 200 and rej is not None and after.get("rejected") is True and st3 == 409, (st, j, listed, st2, rej, after, st3, j3))
+
+# 19i. the client's counts (a declined invitation does not stop applying; it becomes applied)
+st, jf2, f2_raw, _ = http("POST", f"{GW}/jobs/{j19}/proposals", proposal, f2)
+p_f2 = jf2.get("data", {}).get("id", "")
+f2_inv = invitation_status(f2_id)
+st_s, js = api("GET", "/me/jobs/stats", None, c19)
+check("19i. F2 applies after declining -> 201, invitation applied; C's /me/jobs/stats: open 1, new_applicants 1, pending_invitations 18",
+      st == 201 and f2_inv == "applied" and st_s == 200
+      and js["data"] == {"draft": 0, "open": 1, "closed": 0, "new_applicants": 1, "pending_invitations": 18, "nda_open": 0}, (st, f2_inv, st_s, js))
+
+# 19j. profile cards by account id, under the visibility rule of GET /profiles/:username
+api("GET", "/profiles/me", None, f1)
+api("GET", "/profiles/me", None, priv)
+st_v, jv = api("PATCH", "/profiles/me", {"visibility": "private"}, priv)
+st, j = api("GET", f"/profile-cards?ids={f1_id},{priv_id}", None, c19)
+st2, _ = api("GET", "/profile-cards?ids=" + ",".join(str(uuid.uuid4()) for _ in range(51)), None, c19)
+st3, _ = api("GET", f"/profile-cards?ids={f1_id}", None, None)
+cards = j.get("data", {}).get("cards", [])
+check("19j. /profile-cards?ids=F1,P (P private) -> only F1's card, public fields only; 51 ids -> 400; no token -> 401",
+      st_v == 200 and st == 200 and [c["account_id"] for c in cards] == [f1_id] and set(cards[0]) <= CARD_KEYS
+      and st2 == 400 and st3 == 401, (st_v, jv, st, j, st2, st3))
+
+# 19k. fit score of a given list (raw ai-service JSON through the gateway)
+ghost1, ghost2 = str(uuid.uuid4()), str(uuid.uuid4())
+st, j = api("POST", "/matching/score", {"title": "Landing page redesign", "description": "Figma landing page for an online shop",
+                                       "required_skills": ["figma"], "freelancer_ids": [ghost1, f1_id, ghost2]}, c19)
+scores = j.get("scores", [])
+check("19k. POST /matching/score via the gateway -> 200, scores in request order, unknown ids indexed=false with a null score",
+      st == 200 and [s.get("id") for s in scores] == [ghost1, f1_id, ghost2]
+      and all(s["indexed"] is False and s["score"] is None for s in scores if s["id"] in (ghost1, ghost2))
+      and j.get("retrieval_method") in ("bm25", "bm25_translated", "skills_only"), (st, j))
+
+# 19l. the access log filtered by action, on the server
+fterms = api("GET", f"/jobs/{fjob}/nda", None, f1)[1].get("data", {})
+st_s, _ = api("POST", f"/jobs/{fjob}/nda/accept", {"nda_hash": fterms.get("nda_hash", "")}, f1)
+st_v, _ = api("GET", f"/jobs/{fjob}", None, f1)
+st_d, _, body_d, _ = http("GET", f"{GW}/jobs/{fjob}/nda/file", token=f1)
+acts_all = [i["action"] for i in api("GET", f"/jobs/{fjob}/access-log", None, client)[1].get("data", {}).get("items", [])]
+acts_f = [(i["action"], i["account_id"]) for i in api("GET", f"/jobs/{fjob}/access-log?action=download_nda", None, client)[1].get("data", {}).get("items", [])]
+st_x, jx = api("GET", f"/jobs/{fjob}/access-log?action=x", None, client)
+check("19l. F1 signs the PDF NDA, opens the job and downloads the NDA; ?action=download_nda -> only download_nda rows (F1's among them) "
+      "while the full log also has view_details; ?action=x -> 400",
+      st_s in (200, 201) and st_v == 200 and st_d == 200 and body_d == pdf and "view_details" in acts_all and acts_f
+      and all(a == "download_nda" for a, _ in acts_f) and ("download_nda", f1_id) in acts_f and st_x == 400,
+      (st_s, st_v, st_d, acts_all, acts_f, st_x, jx))
+
+# 19m. the freelancer's own submit and withdraw responses never carry the client-side status either
+st, _ = api("PUT", f"/jobs/{j19}/proposals/{p_f2}/client-status", {"status": "shortlisted"}, c19)
+st2, jw, w_raw, _ = http("POST", f"{GW}/me/proposals/{p_f2}/withdraw", token=f2)
+check("19m. C shortlists F2's proposal; F2's own responses (submit 201, withdraw 200) carry no client_status",
+      st == 200 and st2 == 200 and jw.get("data", {}).get("status") == "withdrawn"
+      and b"client_status" not in f2_raw and b"client_status" not in w_raw, (st, st2, f2_raw[:300], w_raw[:300]))
+
+# 20. wave 1 part B (spec 2026-10-20-dot1 D12-D17): job edits, reconfirmation, new NDA versions announced
+NEW_DESC = f"Redesign the landing page and add a blog section {RUN}: new hero, pricing table, a mobile layout and two article templates."
+b20 = job_body("Wave 1 edit job")
+j20 = open_job(c19, "Wave 1 edit job", b20)
+pf1 = api("POST", f"/jobs/{j20}/proposals", proposal, f1)[1].get("data", {}).get("id", "")
+pf2 = api("POST", f"/jobs/{j20}/proposals", proposal, f2)[1].get("data", {}).get("id", "")
+revs = lambda: psql(f"SELECT string_agg(revision || ':' || important, ' ' ORDER BY revision) FROM job.job_revisions WHERE job_id='{j20}'")  # noqa: E731
+flags = lambda: {r["id"]: r.get("reconfirm_revision") for r in api("GET", f"/jobs/{j20}/proposals", None, c19)[1].get("data", {}).get("items", [])}  # noqa: E731
+reconfirm = lambda tok, pid, rev: api("POST", f"/me/proposals/{pid}/reconfirm", {"revision": rev, "price_vnd": 6500000, "days": 12}, tok)  # noqa: E731
+
+# 20a. an important edit: revision 1, both applicants told which field changed
+st, _ = api("PUT", f"/jobs/{j20}", {**b20, "description": NEW_DESC}, c19)
+u1, _ = notif_wait(f1, "job.updated", lambda d: d.get("job_id") == j20 and d.get("fields") == "description")
+u2, _ = notif_wait(f2, "job.updated", lambda d: d.get("job_id") == j20 and d.get("fields") == "description")
+check("20a. C edits the description of an open job with 2 applicants -> revision 1 important; F1 and F2 get job.updated "
+      "with fields=description, important=1",
+      st == 200 and revs() == "1:true" and u1 is not None and u2 is not None
+      and u1["data"].get("important") == "1" and u2["data"].get("important") == "1", (st, revs(), u1, u2))
+
+# 20b. both proposals wait for reconfirmation, as the client sees them
+f20 = flags()
+check("20b. GET /jobs/:id/proposals (client) -> both proposals reconfirm_revision=1", f20 == {pf1: 1, pf2: 1}, f20)
+
+# 20c. reconfirm once; a second time there is nothing pending
+st, j = reconfirm(f1, pf1, 1)
+st2, j2 = reconfirm(f1, pf1, 1)
+check("20c. F1 reconfirms revision 1 -> 200, flag cleared and reconfirmed_at set; again -> 409 INVALID_STATE",
+      st == 200 and j["data"].get("reconfirm_revision") is None and j["data"].get("reconfirmed_at")
+      and st2 == 409 and err(j2).get("code") == "INVALID_STATE", (st, j, st2, j2))
+
+# 20d. the client edits again in between: the stale revision is refused
+st, _ = api("PUT", f"/jobs/{j20}", {**b20, "description": NEW_DESC, "budget_max_vnd": 7000000}, c19)
+st2, j2 = reconfirm(f2, pf2, 1)
+st3, j3 = reconfirm(f2, pf2, 2)
+check("20d. C lowers the budget -> revision 2; F2 reconfirming revision 1 -> 409 JOB_CHANGED, revision 2 -> 200",
+      st == 200 and revs() == "1:true 2:true" and st2 == 409 and err(j2).get("code") == "JOB_CHANGED" and st3 == 200, (st, revs(), st2, j2, st3, j3))
+
+# 20e. a title edit is recorded and told, but asks nobody to reconfirm
+st, _ = api("PUT", f"/jobs/{j20}", {**b20, "description": NEW_DESC, "budget_max_vnd": 7000000, "title": b20["title"] + " v2"}, c19)
+u3, _ = notif_wait(f2, "job.updated", lambda d: d.get("job_id") == j20 and d.get("fields") == "title")
+f20 = flags()
+check("20e. C edits only the title -> revision 3 not important, no flag (F1 keeps 2, F2 none); F2 gets job.updated with important=''",
+      st == 200 and revs() == "1:true 2:true 3:false" and f20 == {pf1: 2, pf2: None}
+      and u3 is not None and u3["data"].get("important") == "", (st, revs(), f20, u3))
+
+# new NDA version: S signed v1 only, F signed v1 and applied
+n20_body = {**nda_body, "title": f"Wave 1 NDA job {RUN}", "nda_extra_terms": "", "nda_mode": "template",
+            "nda_template": "software-v1", "nda_articles": sw.get("articles", [])}
+n20 = api("POST", "/jobs", n20_body, c19)[1].get("data", {}).get("id", "")
+nh1 = api("GET", f"/jobs/{n20}/nda", None, c19)[1].get("data", {}).get("nda_hash", "")
+st_p, _ = api("POST", f"/jobs/{n20}/publish", {"nda_confirmed_hash": nh1}, c19)
+st_s, _ = api("POST", f"/jobs/{n20}/nda/accept", {"nda_hash": nh1}, priv)
+st_f, _ = api("POST", f"/jobs/{n20}/nda/accept", {"nda_hash": nh1}, f1)
+st_a, _ = api("POST", f"/jobs/{n20}/proposals", proposal, f1)
+n20_v2 = {"nda_mode": "template", "nda_template": "software-v1", "nda_penalty_vnd": nda_body["nda_penalty_vnd"],
+          "nda_articles": sw.get("articles", []) + [{"title": "Bổ sung", "body": f"Không chia sẻ bản dựng {RUN}."}]}
+nh2 = api("POST", f"/jobs/{n20}/nda/versions/preview", n20_v2, c19)[1].get("data", {}).get("terms", {}).get("nda_hash", "")
+st_v, jv = api("POST", f"/jobs/{n20}/nda/versions", {**n20_v2, "base_version": 1, "nda_confirmed_hash": nh2, "confirm": True}, c19)
+nv_f, _ = notif_wait(f1, "job.nda_version_created", lambda d: d.get("job_id") == n20)
+nv_s, _ = notif_wait(priv, "job.nda_version_created", lambda d: d.get("job_id") == n20)
+nv_c, _ = notif_wait(c19, "job.nda_version_created", lambda d: d.get("job_id") == n20, timeout=2)
+
+# 20f. the revisions follow the detail rights; job.updated never carries a value
+st, j = api("GET", f"/jobs/{n20}/revisions", None, priv)
+st2, j2 = api("POST", f"/jobs/{n20}/proposals", proposal, priv)
+outbox = psql(f"SELECT string_agg(payload::text, ' ') FROM job.outbox WHERE routing_key='job.updated' AND payload->>'job_id'='{j20}'")
+check("20f. S (signed v1, not v2) GET /jobs/:id/revisions -> 403 NDA_REQUIRED, the same as applying; job.updated data and "
+      "outbox payloads carry neither the old nor the new description",
+      st == 403 and err(j).get("code") == "NDA_REQUIRED" and st2 == 403 and err(j2).get("code") == "NDA_REQUIRED"
+      and set(u1["data"]) <= {"job_id", "job_title", "fields", "important"}
+      and NEW_DESC not in json.dumps(u1) and "Redesign the landing page of a small" not in json.dumps(u1)
+      and outbox and NEW_DESC not in outbox and "Redesign the landing page of a small" not in outbox, (st, j, st2, j2, u1, outbox))
+
+# 20g. a new NDA version reaches every signer and applicant, never the owner
+check("20g. C creates NDA v2 -> F (applied) and S (signed v1 only) get job.nda_version_created with version=2; C gets nothing",
+      st_p == 200 and st_s == 201 and st_f == 201 and st_a == 201 and st_v == 201
+      and nv_f is not None and nv_f["data"].get("version") == "2" and nv_s is not None and nv_s["data"].get("version") == "2"
+      and nv_c is None, (st_p, st_s, st_f, st_a, st_v, jv, nv_f, nv_s, nv_c))
+
+# 20i. on an nda job, keeping a proposal needs the current NDA, and reading what changed is logged
+st, _ = api("PUT", f"/jobs/{n20}", {**n20_body, "nda_articles": n20_v2["nda_articles"], "description": NEW_DESC}, c19)
+pn = next((i["proposal"] for i in api("GET", "/me/proposals", None, f1)[1].get("data", {}).get("items", []) if i["proposal"]["job_id"] == n20), {})
+st2, j2 = reconfirm(f1, pn.get("id", ""), pn.get("reconfirm_revision") or 1)
+st_s2, _ = api("POST", f"/jobs/{n20}/nda/accept", {"nda_hash": nh2}, f1)
+st3, _ = api("GET", f"/jobs/{n20}/revisions", None, f1)
+logged = [(i["action"], i["account_id"]) for i in api("GET", f"/jobs/{n20}/access-log", None, c19)[1].get("data", {}).get("items", [])]
+st4, _ = reconfirm(f1, pn.get("id", ""), pn.get("reconfirm_revision") or 1)
+check("20i. C edits the nda job's description: F1 (signed v1 only) reconfirming -> 403 NDA_REQUIRED; after signing v2, "
+      "GET /jobs/:id/revisions -> 200 and logged as F1's view_details, reconfirm -> 200",
+      st == 200 and pn.get("reconfirm_revision") == 1 and st2 == 403 and err(j2).get("code") == "NDA_REQUIRED"
+      and st_s2 == 201 and st3 == 200 and ("view_details", f1_id) in logged and st4 == 200, (st, pn, st2, j2, st_s2, st3, logged, st4))
+
+# 20h. revisions are append-only
+code_u, out_u = psql_err(f"UPDATE job.job_revisions SET important = NOT important WHERE job_id='{j20}'")
+code_d, out_d = psql_err(f"DELETE FROM job.job_revisions WHERE job_id='{j20}'")
+check("20h. psql UPDATE and DELETE on job.job_revisions -> refused by the append-only trigger",
+      code_u != 0 and "append-only" in out_u and code_d != 0 and "append-only" in out_d and revs() == "1:true 2:true 3:false",
+      (code_u, out_u, code_d, out_d))
+
 # keep the persistent test DB tidy for the next run
-for tok, jid in ((client, job), (bad, bj), (both, own), (client, nda_job), (client, tjob), (client, fjob)):
+for tok, jid in ((client, job), (bad, bj), (both, own), (client, nda_job), (client, tjob), (client, fjob), (nc, jn3), (nc, jn4), (c19, j19), (c19, j20), (c19, n20)):
     api("POST", f"/jobs/{jid}/close", {"reason": "e2e cleanup"}, tok)
 
 print(f"\n{sum(results)}/{len(results)} passed")

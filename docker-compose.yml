@@ -2,10 +2,10 @@
 #
 # Profiles keep dev RAM low — plain `docker compose up` (= `make up`) starts only
 # the core: postgres, redis, rabbitmq, mailhog, minio, meilisearch,
-# user-service, asset-service, api-gateway. Opt-in groups:
+# user-service, asset-service, notification-service, api-gateway. Opt-in groups:
 #   worker  clamav + asset-worker (upload scan/seal pipeline, ~1-2GB RAM)
 #   ai      ai-service
-#   chain   blockchain-service + notification-service
+#   chain   blockchain-service
 #   obs     prometheus + grafana + loki
 #   web     Next.js production build (for dev prefer `make web` on the host)
 #   full    everything — staging/production/Jenkins set COMPOSE_PROFILES=full
@@ -86,10 +86,11 @@ services:
       JOB_SERVICE_URL: http://job-service:8088
       # ai-service lives under compose profile `ai`; no depends_on on purpose
       AI_SERVICE_URL: http://ai-service:8084
+      NOTIFICATION_SERVICE_URL: http://notification-service:8085
       # D6: gateway signs forwarded X-User-* identity headers with this secret.
       INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
-    # Proxies user-service, asset-service, escrow-service, dispute-service, job-service (internal/proxy/proxy.go).
-    depends_on: [user-service, asset-service, escrow-service, dispute-service, job-service]
+    # Proxies user-, asset-, escrow-, dispute-, job- and notification-service (internal/proxy/proxy.go).
+    depends_on: [user-service, asset-service, escrow-service, dispute-service, job-service, notification-service]
 
   user-service:
     build:
@@ -342,6 +343,8 @@ services:
     environment:
       DATABASE_URL: postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable
       REDIS_URL: redis://redis:6379/4
+      # Outbox relay publishes job.* events here; job-service still starts when the broker is down.
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
       INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
       APP_ENV: development
       MINIO_ENDPOINT: minio:9000
@@ -357,6 +360,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
+      rabbitmq:
+        condition: service_healthy
       minio-init:
         condition: service_completed_successfully
       migrate:
@@ -471,12 +476,25 @@ services:
     mem_limit: 3g
 
   notification-service:
-    profiles: ["chain", "full"]
-    build: ./services/notification-service
+    # Core: the bell needs it (make up). Every route checks the gateway's HMAC, so 8085 on the
+    # host serves nothing without a signature.
+    build:
+      # Repo-root context: imports packages/go-auth via go.mod replace.
+      context: .
+      dockerfile: services/notification-service/Dockerfile
     ports: ["8085:8085"]
+    environment:
+      DATABASE_URL: postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
+      APP_ENV: development
     depends_on:
+      postgres:
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   # ---------- Observability ----------
   prometheus:

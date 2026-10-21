@@ -10,13 +10,13 @@
 |---|---|---|---|
 | 1 | Danh sách điều khoản NDA chỉ hiện tiêu đề, bấm mới xem chi tiết | **Đã làm** (`549a10b`) | Không |
 | 2 | Dấu `?` giải thích cho "Tóm tắt công khai", "Kiểu NDA", "Mẫu NDA" | **Đã làm** (`549a10b`) | Không |
-| 3 | Ký NDA chỉ để xem, không nhận việc có được không | **Đã trả lời** (mục 3), còn 1 việc nhỏ trên UI | Không |
-| 4 | Báo cho freelancer khi có NDA mới; khoá NDA sau khi đã nhận việc | Chưa làm | Phần báo: không. Phần khoá: **có** |
-| 5 | Từ AI Matching, client mời ngay vài freelancer ưng ý | Chưa làm | Không |
-| 6 | Trang sửa job; đã có người ứng tuyển thì sửa phải báo họ | Chưa làm | Không |
-| 7 | Xem ai ứng tuyển, ai đã xem/tải, độ phù hợp; chọn freelancer từ đó | Chưa làm | Phần xem: không. Phần thuê: **có** |
+| 3 | Ký NDA chỉ để xem, không nhận việc có được không | **Đã trả lời** (mục 3); câu giải thích trong NdaGate **Đã làm** (ADR-016 D3) | Không |
+| 4 | Báo cho freelancer khi có NDA mới; khoá NDA sau khi đã nhận việc | 4A (báo + so sánh với bản đã ký) **Đã làm**, ADR-016 D16–D17; 4B (khoá) chờ Đợt 2 | Phần báo: không. Phần khoá: **có** |
+| 5 | Từ AI Matching, client mời ngay vài freelancer ưng ý | **Đã làm**, ADR-016 D7, D11 | Không |
+| 6 | Trang sửa job; đã có người ứng tuyển thì sửa phải báo họ | **Đã làm**, ADR-016 D12–D14 | Không |
+| 7 | Xem ai ứng tuyển, ai đã xem/tải, độ phù hợp; chọn freelancer từ đó | Phần xem **Đã làm**, ADR-016 D4–D6, D10; phần thuê chờ Đợt 2 | Phần xem: không. Phần thuê: **có** |
 | 8 | Bảng task kiểu Trello tối giản: freelancer cấu hình, client xem tiến độ | Chưa làm | **Có** |
-| 9 | Tái dùng giao diện trang "Dự án của tôi" rồi xoá trang mockup đó | Chưa làm | Không |
+| 9 | Tái dùng giao diện trang "Dự án của tôi" rồi xoá trang mockup đó | **Đã làm**, ADR-016 D1–D2 | Không |
 
 **Việc nền phải làm trước:** hệ thống chưa có thông báo thật. Chuông trên header (`DashboardHeader.tsx`) đang là dữ liệu giả. `notification-service` chỉ nghe sự kiện của asset (`asset.events`), còn job-service chưa phát sự kiện nào (không có outbox, không có RabbitMQ). Các mục 4, 5, 6, 7 đều cần "báo cho freelancer", nên phải làm **Đợt 0** trước (xem cuối file).
 
@@ -183,8 +183,8 @@ Nói cách khác: xem rồi bỏ qua thì được, nhưng không được tiế
 
 ## Thứ tự đề xuất để lập plan
 
-**Đợt 0 — Nền thông báo** (bắt buộc cho các mục 4, 5, 6, 7):
-- job-service: outbox, publisher RabbitMQ (exchange `job.events`) và test.
+**Đợt 0 — Nền thông báo** (bắt buộc cho các mục 4, 5, 6, 7): **Đã làm (chờ owner duyệt)** trên nhánh `feature/notifications`, xem [ADR-015](../decisions/015-notifications-outbox-websocket-auth.md) và UAT U23–U27 trong HANDOVER của job-service. Nội dung dưới đây là yêu cầu gốc.
+- job-service: outbox, publisher RabbitMQ (exchange `job.events`) và test. Khi làm, exchange thật là `fdasmart.events`, không phải `job.events` (ADR-015).
 - notification-service:
   - Consumer `job.*`.
   - Bảng `notifications` trong Postgres.
@@ -193,7 +193,7 @@ Nói cách khác: xem rồi bỏ qua thì được, nhưng không được tiế
 - Web: chuông thông báo trên header dùng dữ liệu thật.
 - Theo CLAUDE.md, thông báo đi qua hàng đợi, không có service gọi thẳng service khác.
 
-**Đợt 1 — Không cần hợp đồng** (theo thứ tự):
+**Đợt 1 — Không cần hợp đồng**: **Đã làm**, owner duyệt ngày 21/10 (ADR-016 Accepted). Code nằm trên nhánh `feature/job-workflow-dot1`, đã merge vào `feature/notifications`; xem [ADR-016](../decisions/016-job-workflow-dot1.md) và UAT U28–U35 trong HANDOVER của job-service. Thứ tự đã làm:
 1. Mục 9: tách component, áp vào Quản lý job, xoá mockup.
 2. Mục 3: thêm câu giải thích trong `NdaGate`.
 3. Mục 7: trang ứng viên, tab ai đã xem/tải, điểm phù hợp, rút gọn/loại.

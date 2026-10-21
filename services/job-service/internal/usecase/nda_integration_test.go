@@ -21,7 +21,7 @@ import (
 // accessRows reads a job's access log straight from the store, newest first.
 func (e *env) accessRows(jobID uuid.UUID) []entity.AccessEntry {
 	e.t.Helper()
-	rows, err := repository.NewStore(e.pool).AccessLog(context.Background(), jobID, nil, 100)
+	rows, err := repository.NewStore(e.pool).AccessLog(context.Background(), jobID, "", nil, 100)
 	if err != nil {
 		e.t.Fatalf("AccessLog: %v", err)
 	}
@@ -479,15 +479,15 @@ func TestJob_AccessLog_OwnerAndModeratorOnly_NewestFirst(t *testing.T) {
 	}
 
 	for name, v := range map[string]Viewer{"freelancer who read": f, "other freelancer": freelancerViewer(), "other client": clientViewer()} {
-		if got, err := e.jobs.AccessLog(ctx, v, jobID, ""); !errors.Is(err, ErrNotFound) || got != nil {
+		if got, err := e.jobs.AccessLog(ctx, v, jobID, "", ""); !errors.Is(err, ErrNotFound) || got != nil {
 			t.Errorf("%s: %+v, %v, want ErrNotFound", name, got, err)
 		}
 	}
-	if _, err := e.jobs.AccessLog(ctx, c, uuid.New(), ""); !errors.Is(err, ErrNotFound) {
+	if _, err := e.jobs.AccessLog(ctx, c, uuid.New(), "", ""); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown job err = %v, want ErrNotFound", err)
 	}
 	for name, v := range map[string]Viewer{"owner": c, "moderator": modViewer()} {
-		page, err := e.jobs.AccessLog(ctx, v, jobID, "")
+		page, err := e.jobs.AccessLog(ctx, v, jobID, "", "")
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -500,7 +500,7 @@ func TestJob_AccessLog_OwnerAndModeratorOnly_NewestFirst(t *testing.T) {
 	}
 
 	// Q8: no IP, no hash and no user agent reach the client
-	page, _ := e.jobs.AccessLog(ctx, c, jobID, "")
+	page, _ := e.jobs.AccessLog(ctx, c, jobID, "", "")
 	raw, err := json.Marshal(page)
 	if err != nil {
 		t.Fatal(err)
@@ -518,7 +518,7 @@ func TestJob_AccessLog_Paging_CursorAndEmpty(t *testing.T) {
 	id := e.open(c, ndaInput(tagOf()))
 	store := repository.NewStore(e.pool)
 
-	empty, err := e.jobs.AccessLog(ctx, c, id, "")
+	empty, err := e.jobs.AccessLog(ctx, c, id, "", "")
 	if err != nil || empty.Items == nil || len(empty.Items) != 0 || empty.NextCursor != "" {
 		t.Fatalf("empty log = %+v, %v, want an empty list (not null) and no cursor", empty, err)
 	}
@@ -534,7 +534,7 @@ func TestJob_AccessLog_Paging_CursorAndEmpty(t *testing.T) {
 	var seen []uuid.UUID
 	var sizes []int
 	for cursor := ""; ; {
-		page, err := e.jobs.accessLog(ctx, c, id, cursor, 2)
+		page, err := e.jobs.accessLog(ctx, c, id, cursor, "", 2)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -558,12 +558,12 @@ func TestJob_AccessLog_Paging_CursorAndEmpty(t *testing.T) {
 			t.Fatalf("paged order differs from the log at %d: gaps or repeats", i)
 		}
 	}
-	if page, err := e.jobs.AccessLog(ctx, c, id, ""); err != nil || len(page.Items) != 5 || page.NextCursor != "" {
+	if page, err := e.jobs.AccessLog(ctx, c, id, "", ""); err != nil || len(page.Items) != 5 || page.NextCursor != "" {
 		t.Fatalf("default page = %d items, next %q, %v; want all 5 on one page", len(page.Items), page.NextCursor, err)
 	}
-	_, err = e.jobs.AccessLog(ctx, c, id, "!!not-a-cursor")
+	_, err = e.jobs.AccessLog(ctx, c, id, "!!not-a-cursor", "")
 	validationField(t, err, "cursor")
-	if _, err := e.jobs.AccessLog(ctx, freelancerViewer(), id, "!!not-a-cursor"); !errors.Is(err, ErrNotFound) {
+	if _, err := e.jobs.AccessLog(ctx, freelancerViewer(), id, "!!not-a-cursor", ""); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("outsider with a bad cursor = %v, want ErrNotFound first", err)
 	}
 }
