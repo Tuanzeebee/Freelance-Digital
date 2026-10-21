@@ -38,14 +38,14 @@ Sau Đợt 1, client xem và chọn được ứng viên nhưng không có cách
 
 ## Kiểm chứng phần A
 
-Chạy ngày 21/10/2026 trên nhánh `feature/contracts-dot2` (HEAD `e7219b3`):
+Chạy ngày 21/10/2026 trên nhánh `feature/contracts-dot2` (HEAD `e7219b3`; sau bản sửa của review cuối `b326062`, job-service Go và `e2e_job` chạy lại):
 
 - **Go:**
-  - job-service: `go vet` sạch; `go test -race -p 1 -cover ./...` xanh, usecase 88.3%. Chạy song song các package trên một DB test dùng chung thì có một lần deadlock ở test append-only có sẵn (`TRUNCATE … CASCADE`, HANDOVER mục 6); package đó chạy riêng thì xanh.
+  - job-service: `go vet` sạch; `go test -race -p 1 -cover ./...` xanh, usecase 88.3% (88.2% sau `b326062`). Chạy song song các package trên một DB test dùng chung thì có một lần deadlock ở test append-only có sẵn (`TRUNCATE … CASCADE`, HANDOVER mục 6); package đó chạy riêng thì xanh.
   - api-gateway và notification-service: `go test -race ./...` xanh.
 - **Web:** Vitest 530/530 (55 file); `tsc --noEmit` sạch; lint 0 lỗi (9 cảnh báo cũ); `next build` qua.
 - **E2E trên `p3e2e`** (job-service, notification-service, api-gateway build lại; migration 0009 và 0010; Anvil tạo lại):
-  - `e2e_job` 110/110, trong đó có đoạn mới 21a–21n: proof hợp đồng ANCHORED trên Anvil, `verify_contract_proof.py` VERIFIED.
+  - `e2e_job` 110/110, trong đó có đoạn mới 21a–21n: proof hợp đồng ANCHORED trên Anvil, `verify_contract_proof.py` VERIFIED. Sau `b326062` (job-service build lại) vẫn 110/110.
   - `e2e_p3` 35/35, `e2e_dispute` 137/137, `e2e_escrow` 80/80.
 - **UAT U36–U42:** chưa chạy (cần owner).
 
