@@ -42,6 +42,9 @@ type Handler struct {
 	Proposals   *usecase.ProposalUsecase
 	Invitations *usecase.InvitationUsecase
 	Limiter     Limiter
+	// Contracts and Chain serve the wave 2 routes (contracts.go); main sets them after New.
+	Contracts *usecase.ContractUsecase
+	Chain     *usecase.ChainUsecase
 
 	downloads chan struct{} // semaphore of maxDownloads slots
 	scans     chan struct{} // semaphore of maxScans slots
@@ -103,6 +106,7 @@ func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fib
 	// wave 1 part B: a job's edits, and keeping a proposal after an important one
 	api.Get("/jobs/:id/revisions", requireIdentity, read, h.jobRevisions)
 	api.Post("/me/proposals/:pid/reconfirm", requireIdentity, write, h.reconfirmProposal)
+	h.registerContracts(api, requireIdentity, optionalIdentity, read, write)
 
 	// Roles are checked in the usecase: a moderator closes through the same call as the owner.
 	api.Get("/moderation/jobs", requireIdentity, read, h.flaggedJobs)
@@ -247,6 +251,14 @@ func fail(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusConflict, "ATTACHMENT_LIMIT", "you reached the file limit for this job")
 	case errors.Is(err, usecase.ErrAlreadyApplied):
 		return Fail(c, fiber.StatusConflict, "ALREADY_APPLIED", "you already applied to this job")
+	case errors.Is(err, usecase.ErrContractExists):
+		return Fail(c, fiber.StatusConflict, "CONTRACT_EXISTS", "this job already has a contract in progress")
+	case errors.Is(err, usecase.ErrContractChanged):
+		return Fail(c, fiber.StatusConflict, "CONTRACT_CHANGED", "the contract changed since you read it; read it again")
+	case errors.Is(err, usecase.ErrPartyInfoRequired):
+		return Fail(c, fiber.StatusBadRequest, "PARTY_INFO_REQUIRED", "both parties must fill in their legal name and address first")
+	case errors.Is(err, usecase.ErrNDALockedByContract):
+		return Fail(c, fiber.StatusConflict, "NDA_LOCKED_BY_CONTRACT", "a contract was sent; take it back to draft before changing the NDA")
 	case errors.Is(err, usecase.ErrJobChanged):
 		return Fail(c, fiber.StatusConflict, "JOB_CHANGED", "the job changed again since that revision; read the changes first")
 	case errors.Is(err, usecase.ErrRateLimited):
