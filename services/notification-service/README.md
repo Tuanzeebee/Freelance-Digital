@@ -38,6 +38,7 @@ acked and logged):
 | `fdasmart.events` | `job.invitation_created` (wave 1) | every `freelancer_ids` | `job.invitation_created` |
 | `fdasmart.events` | `job.updated` (wave 1) | every `applicant_ids`; `data.fields` joins `changed_fields` with commas, `data.important` is "1" or "" | `job.updated` |
 | `fdasmart.events` | `job.nda_version_created` (wave 1) | every `recipient_ids`; `data.version` is a string | `job.nda_version_created` |
+| `fdasmart.events` | `job.contract_sent`, `job.contract_changed`, `job.contract_party_signed`, `job.contract_signed`, `job.contract_declined`, `job.contract_cancelled` (Dot 2, ADR-017) | every `recipient_ids`; `data` is `job_id`, `job_title`, `contract_id`, `version` (a string), never terms, amounts or legal identities | same as the routing key |
 
 A transient failure waits 3 seconds before its requeue (prefetch is 1, so the redelivery would
 otherwise come straight back), which rides out a short database restart. If it fails again it lands
