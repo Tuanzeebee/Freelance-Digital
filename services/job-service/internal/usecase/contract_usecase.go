@@ -691,3 +691,20 @@ func cancelLiveContract(ctx context.Context, tx *repository.Tx, j *entity.Job, a
 
 // cancelReasonJobClosed is the cancel_reason of a contract whose job was closed or deleted under it.
 const cancelReasonJobClosed = "job_closed"
+
+// cancelContractOfProposal cancels the job's draft or sent contract when it is the one made from the
+// withdrawn proposal; the client is told. The caller holds the job row lock.
+func cancelContractOfProposal(ctx context.Context, tx *repository.Tx, j *entity.Job, proposalID uuid.UUID, now time.Time) error {
+	c, err := tx.LiveContractForJob(ctx, j.ID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil
+	}
+	if err != nil || c.ProposalID != proposalID || c.Status == contractSigned {
+		return err
+	}
+	c.CancelReason = cancelReasonProposalWithdrawn
+	return cancelContract(ctx, tx, j, c, partyFreelancer, now)
+}
+
+// cancelReasonProposalWithdrawn is the cancel_reason of a contract whose proposal was withdrawn.
+const cancelReasonProposalWithdrawn = "proposal_withdrawn"

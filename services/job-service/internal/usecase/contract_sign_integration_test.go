@@ -408,3 +408,40 @@ func TestCreateNDAVersion_ContractDraft_Allowed(t *testing.T) {
 	}
 }
 
+
+// Final review: a freelancer withdrawing the proposal of a sent contract must not leave it stuck in sent
+// (unsignable, and blocking every other hire on the job): it is cancelled and the client told.
+func TestProposalWithdraw_SentContract_CancelledAndClientTold(t *testing.T) {
+	e := newContractEnv(t)
+	ctx := context.Background()
+	c, f, jobID, cv := e.sent()
+	if _, err := e.props.Withdraw(ctx, f, cv.Contract.ProposalID); err != nil {
+		t.Fatal(err)
+	}
+	got, err := e.cons.Get(ctx, &c, cv.Contract.ID)
+	if err != nil || got.Contract.Status != contractCancelled || got.Contract.CancelReason != "proposal_withdrawn" {
+		t.Fatalf("contract after the withdrawal: %+v, %v", got, err)
+	}
+	rows := e.outbox(jobID, TopicContractCancelled)
+	if len(rows) != 1 || !slices.Equal(uuidList(t, rows[0], "recipient_ids"), sortedStrings(c.AccountID)) {
+		t.Fatalf("cancelled events = %+v", rows)
+	}
+}
+
+// Another applicant withdrawing leaves the job's contract alone.
+func TestProposalWithdraw_OtherProposal_ContractUntouched(t *testing.T) {
+	e := newContractEnv(t)
+	ctx := context.Background()
+	c, _, jobID, cv := e.sent()
+	f2 := freelancerViewer()
+	p2, err := e.props.Submit(ctx, f2, jobID, goodProposal())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.props.Withdraw(ctx, f2, p2.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := e.cons.Get(ctx, &c, cv.Contract.ID); err != nil || got.Contract.Status != contractSent {
+		t.Fatalf("contract after another withdrawal: %+v, %v", got, err)
+	}
+}
