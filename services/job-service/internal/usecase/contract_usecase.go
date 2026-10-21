@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -486,3 +488,206 @@ func (u *ContractUsecase) Mine(ctx context.Context, v Viewer, role string) ([]Co
 	}
 	return out, nil
 }
+
+// maxContractReason bounds a decline or cancel reason.
+const maxContractReason = 500
+
+func checkReason(reason string) error {
+	c := &checker{f: map[string]string{}, publish: true}
+	c.signed("reason", reason, 1, maxContractReason)
+	if len(c.f) == 0 {
+		return nil
+	}
+	return &ValidationError{Fields: c.f}
+}
+
+// Sign records the caller's signature on version and hash (D7). When both parties have signed the same
+// version, the contract is signed, the job closes as hired and both are told; the other applicants get
+// job.closed. One signature alone tells the other party.
+func (u *ContractUsecase) Sign(ctx context.Context, v Viewer, id uuid.UUID, version int, hashHex, userAgent string) (*ContractView, error) {
+	hash, err := hex.DecodeString(hashHex)
+	if err != nil || len(hash) != 32 {
+		return nil, fmt.Errorf("ContractUsecase.Sign: %w", &ValidationError{Fields: map[string]string{
+			"contract_hash": "must be the 64-character hex SHA-256 of the contract text"}})
+	}
+	err = u.locked(ctx, id, func(tx *repository.Tx, j *entity.Job, c *entity.Contract) error {
+		role := contractRole(c, &v)
+		switch role {
+		case "":
+			return ErrNotFound
+		case roleModerator:
+			return ErrForbidden
+		}
+		if c.Status != contractSent || j.Status != statusOpen {
+			return ErrInvalidState
+		}
+		if version != c.Version || !bytes.Equal(hash, c.ContractHash) {
+			return ErrContractChanged
+		}
+		p, err := tx.LockProposal(ctx, c.ProposalID)
+		if err != nil {
+			return err
+		}
+		if p.Status != proposalSubmitted {
+			return ErrInvalidState
+		}
+		parties, err := tx.Parties(ctx, c.ID)
+		if err != nil {
+			return err
+		}
+		for _, party := range parties {
+			if party.LegalName == "" || party.Address == "" {
+				return ErrPartyInfoRequired
+			}
+		}
+		if role == partyFreelancer && j.Visibility == visNDA {
+			ok, err := tx.HasCurrentNDAAcceptance(ctx, j.ID, v.AccountID)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				return ErrNDARequired
+			}
+		}
+		now := u.now()
+		sig, err := tx.InsertSignature(ctx, &entity.ContractSignature{ContractID: c.ID, Version: c.Version, ContractHash: c.ContractHash,
+			AccountID: v.AccountID, Role: role, SignedAt: now, IP: cleanIP(v.IP), UserAgent: cleanUserAgent(userAgent)})
+		if err != nil {
+			return err
+		}
+		sigs, err := tx.Signatures(ctx, c.ID, c.Version)
+		if err != nil {
+			return err
+		}
+		if len(sigs) < 2 {
+			if !sig.SignedAt.Equal(now) { // signed this version before: nothing new to tell
+				return nil
+			}
+			return enqueueJobEvent(ctx, tx, TopicContractPartySigned, contractEvent(c, j.Title, otherParty(c, role)))
+		}
+		c.SignedAt = ptr(now)
+		if err := setStatus(ctx, tx, c, contractSigned, role, "", now); err != nil {
+			return err
+		}
+		if err := tx.SaveContract(ctx, c); err != nil {
+			return err
+		}
+		j.Status, j.CloseReason, j.ClosedAt, j.UpdatedAt = statusClosed, closeReasonHired, ptr(now), now
+		if err := tx.SaveJob(ctx, j); err != nil {
+			return err
+		}
+		applicants, err := tx.SubmittedFreelancerIDs(ctx, j.ID)
+		if err != nil {
+			return err
+		}
+		others := slices.DeleteFunc(applicants, func(id uuid.UUID) bool { return id == c.FreelancerID })
+		if len(others) > 0 {
+			if err := enqueueJobEvent(ctx, tx, TopicJobClosed, closedEvent(j, closedByOwner, "", others)); err != nil {
+				return err
+			}
+		}
+		return enqueueJobEvent(ctx, tx, TopicContractSigned, contractEvent(c, j.Title, c.ClientID, c.FreelancerID))
+	})
+	if err != nil {
+		return nil, fmt.Errorf("ContractUsecase.Sign: %w", err)
+	}
+	return u.Get(ctx, &v, id)
+}
+
+// closeReasonHired is the close_reason of a job whose contract was signed.
+const closeReasonHired = "hired"
+
+// Decline is the freelancer turning down a sent contract; the client may then draft another one.
+func (u *ContractUsecase) Decline(ctx context.Context, v Viewer, id uuid.UUID, reason string) (*ContractView, error) {
+	reason = strings.TrimSpace(reason)
+	err := u.locked(ctx, id, func(tx *repository.Tx, j *entity.Job, c *entity.Contract) error {
+		switch contractRole(c, &v) {
+		case "":
+			return ErrNotFound
+		case partyClient, roleModerator:
+			return ErrForbidden
+		}
+		if c.Status != contractSent {
+			return ErrInvalidState
+		}
+		if err := checkReason(reason); err != nil {
+			return err
+		}
+		now := u.now()
+		c.DeclineReason, c.ClosedAt = reason, ptr(now)
+		if err := setStatus(ctx, tx, c, contractDeclined, partyFreelancer, reason, now); err != nil {
+			return err
+		}
+		if err := tx.SaveContract(ctx, c); err != nil {
+			return err
+		}
+		return enqueueJobEvent(ctx, tx, TopicContractDeclined, contractEvent(c, j.Title, c.ClientID))
+	})
+	if err != nil {
+		return nil, fmt.Errorf("ContractUsecase.Decline: %w", err)
+	}
+	return u.Get(ctx, &v, id)
+}
+
+// Cancel ends a contract: the client before signing, either party after (D2). The other party is told,
+// the freelancer only when they ever saw the contract.
+func (u *ContractUsecase) Cancel(ctx context.Context, v Viewer, id uuid.UUID, reason string) (*ContractView, error) {
+	reason = strings.TrimSpace(reason)
+	err := u.locked(ctx, id, func(tx *repository.Tx, j *entity.Job, c *entity.Contract) error {
+		role := contractRole(c, &v)
+		switch {
+		case role == "":
+			return ErrNotFound
+		case role == roleModerator, role == partyFreelancer && c.Status != contractSigned:
+			return ErrForbidden
+		case c.Status != contractDraft && c.Status != contractSent && c.Status != contractSigned:
+			return ErrInvalidState
+		}
+		if err := checkReason(reason); err != nil {
+			return err
+		}
+		c.CancelReason = reason
+		return cancelContract(ctx, tx, j, c, role, u.now())
+	})
+	if err != nil {
+		return nil, fmt.Errorf("ContractUsecase.Cancel: %w", err)
+	}
+	return u.Get(ctx, &v, id)
+}
+
+// cancelContract moves c to cancelled and tells the other side of actorRole (for system or moderator:
+// the freelancer), the freelancer only if they ever saw it.
+func cancelContract(ctx context.Context, tx *repository.Tx, j *entity.Job, c *entity.Contract, actorRole string, now time.Time) error {
+	c.ClosedAt = ptr(now)
+	if err := setStatus(ctx, tx, c, contractCancelled, actorRole, c.CancelReason, now); err != nil {
+		return err
+	}
+	if err := tx.SaveContract(ctx, c); err != nil {
+		return err
+	}
+	to := c.FreelancerID
+	if actorRole == partyFreelancer {
+		to = c.ClientID
+	}
+	if to == c.FreelancerID && c.SentAt == nil {
+		return nil
+	}
+	return enqueueJobEvent(ctx, tx, TopicContractCancelled, contractEvent(c, j.Title, to))
+}
+
+// cancelLiveContract cancels the job's draft or sent contract when the job closes or is deleted (D8).
+// The caller holds the job row lock; a signed contract is left alone (its job is closed already).
+func cancelLiveContract(ctx context.Context, tx *repository.Tx, j *entity.Job, actorRole string, now time.Time) error {
+	c, err := tx.LiveContractForJob(ctx, j.ID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil
+	}
+	if err != nil || c.Status == contractSigned {
+		return err
+	}
+	c.CancelReason = cancelReasonJobClosed
+	return cancelContract(ctx, tx, j, c, actorRole, now)
+}
+
+// cancelReasonJobClosed is the cancel_reason of a contract whose job was closed or deleted under it.
+const cancelReasonJobClosed = "job_closed"

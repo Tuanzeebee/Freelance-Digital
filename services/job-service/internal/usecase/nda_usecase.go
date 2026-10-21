@@ -419,6 +419,13 @@ func (u *JobUsecase) nextNDA(ctx context.Context, tx *repository.Tx, v Viewer, j
 	if j.Visibility != visNDA {
 		return nil, nil, nil, errNoNDA()
 	}
+	// a sent contract names this NDA's hash: the client takes it back to draft first (D10)
+	if locked, err := tx.HasSentContract(ctx, jobID); err != nil || locked {
+		if err == nil {
+			err = ErrNDALockedByContract
+		}
+		return nil, nil, nil, err
+	}
 	c, err := withNDA(j, in, u.now())
 	if err != nil {
 		return nil, nil, nil, err
