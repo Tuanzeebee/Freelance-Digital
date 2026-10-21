@@ -640,3 +640,26 @@ func TestContractMine_SignedWithBoard_CarriesPercent(t *testing.T) {
 		t.Fatalf("no board: %v %+v", err, items)
 	}
 }
+
+func TestBoardUpdateCard_RepeatedChecklistID_NewItemNotA500(t *testing.T) {
+	e := newBoardEnv(t)
+	ctx := context.Background()
+	_, f, _, id, v := e.withBoard()
+	card := e.mustCard(f, id, v.Columns[0].ID, "page")
+	v, err := e.boards.UpdateCard(ctx, f, id, card, CardInput{Title: "page", Checklist: []ChecklistInput{{Text: "one"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	known := v.Columns[0].Cards[0].Checklist[0].ID
+	// a client that sends the same item id twice, or an id from another card, must not hit the primary key
+	other := uuid.New()
+	in := CardInput{Title: "page", Checklist: []ChecklistInput{{ID: &known, Text: "one"}, {ID: &known, Text: "copy"}, {ID: &other, Text: "stray"}}}
+	v, err = e.boards.UpdateCard(ctx, f, id, card, in)
+	if err != nil {
+		t.Fatalf("repeated item id: %v", err)
+	}
+	items := v.Columns[0].Cards[0].Checklist
+	if len(items) != 3 || items[0].ID != known || items[1].ID == known || items[2].ID == other {
+		t.Fatalf("items = %+v, want the first to keep %s and the others to get fresh ids", items, known)
+	}
+}

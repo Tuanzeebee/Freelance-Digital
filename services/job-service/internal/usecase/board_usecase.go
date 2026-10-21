@@ -528,14 +528,16 @@ func (u *BoardUsecase) UpdateCard(ctx context.Context, v Viewer, contractID, car
 		}
 		items := make([]entity.ChecklistItem, len(in.Checklist))
 		var checked []string
+		kept := map[uuid.UUID]bool{} // an id sent twice keeps its item once; the repeat is a new item
 		for i, ci := range in.Checklist {
 			it := entity.ChecklistItem{ID: uuid.New(), CardID: cardID, Position: i, Text: ci.Text, Done: ci.Done}
 			prev, known := entity.ChecklistItem{}, false
-			if ci.ID != nil {
+			if ci.ID != nil && !kept[*ci.ID] {
 				prev, known = old[*ci.ID]
 			}
 			if known {
 				it.ID = prev.ID
+				kept[prev.ID] = true
 			}
 			switch {
 			case !ci.Done:

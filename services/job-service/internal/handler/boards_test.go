@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/usecase"
@@ -87,5 +88,25 @@ func TestHandler_Board_WriteLimiterIsBoard(t *testing.T) {
 		if resp.StatusCode != 429 || lim.key != want || lim.limit != limit {
 			t.Errorf("%s %s: %d key %q limit %d, want 429 %q %d", r.method, r.path, resp.StatusCode, lim.key, lim.limit, want, limit)
 		}
+	}
+}
+
+// PUT .../board/labels takes the colour names as a bare JSON object; the body parser must accept a map.
+func TestHandler_Board_LabelsBody_ParsesAsAMap(t *testing.T) {
+	app := fiber.New()
+	var got map[string]string
+	app.Put("/", func(c *fiber.Ctx) error {
+		names := map[string]string{}
+		if !parsed(c, &names) {
+			return nil
+		}
+		got = names
+		return c.SendStatus(200)
+	})
+	if code, _ := do(t, app, "PUT", "/", `{"red":"Gấp","blue":""}`, nil); code != 200 || got["red"] != "Gấp" || len(got) != 2 {
+		t.Fatalf("labels body parsed as %v (status %d)", got, code)
+	}
+	if code, _ := do(t, app, "PUT", "/", `["red"]`, nil); code != 400 {
+		t.Fatalf("an array is not a labels body: %d", code)
 	}
 }
