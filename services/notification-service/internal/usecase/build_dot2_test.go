@@ -31,3 +31,37 @@ func TestBuild_ContractEvent_NoContractID_Permanent(t *testing.T) {
 		t.Fatalf("no contract_id: %v, want ErrPermanent", err)
 	}
 }
+
+// Wave 2 part B: job.board_changed is a signal for open board screens, never a notification.
+
+func TestBuildSignals_BoardChanged_BothRecipients(t *testing.T) {
+	contractID := uuid.MustParse("77777777-7777-7777-7777-777777777777")
+	body := dot1Payload(t, map[string]any{"contract_id": contractID, "recipient_ids": []uuid.UUID{clientID, freelA}})
+	got, err := BuildSignals(ExchangePlatformEvents, TopicBoardChanged, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Signal{{RecipientID: clientID, ContractID: contractID, Type: "board.changed"},
+		{RecipientID: freelA, ContractID: contractID, Type: "board.changed"}}
+	if len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("signals = %+v, want %+v", got, want)
+	}
+	// the same event makes no notification and is not an error
+	if ns, err := BuildNotifications(ExchangePlatformEvents, TopicBoardChanged, body, "m"); err != nil || len(ns) != 0 {
+		t.Fatalf("notifications for board_changed = %+v, %v; want none", ns, err)
+	}
+	// other events make no signal
+	if sigs, err := BuildSignals(ExchangePlatformEvents, TopicContractSigned, body); err != nil || len(sigs) != 0 {
+		t.Fatalf("signals for contract_signed = %+v, %v; want none", sigs, err)
+	}
+}
+
+func TestBuildSignals_BoardChanged_NoContractID_Permanent(t *testing.T) {
+	_, err := BuildSignals(ExchangePlatformEvents, TopicBoardChanged, dot1Payload(t, map[string]any{"recipient_ids": []uuid.UUID{freelA}}))
+	if !errors.Is(err, ErrPermanent) {
+		t.Fatalf("no contract_id: %v, want ErrPermanent", err)
+	}
+	if _, err = BuildSignals(ExchangePlatformEvents, TopicBoardChanged, []byte(`nope`)); !errors.Is(err, ErrPermanent) {
+		t.Fatalf("bad JSON: %v, want ErrPermanent", err)
+	}
+}

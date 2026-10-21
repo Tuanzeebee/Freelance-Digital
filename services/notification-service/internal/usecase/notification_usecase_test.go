@@ -121,8 +121,15 @@ func (f *fakeStore) MarkAllRead(_ context.Context, recipient uuid.UUID, now time
 }
 
 type countingPusher struct {
-	mu     sync.Mutex
-	pushed []entity.Notification
+	mu      sync.Mutex
+	pushed  []entity.Notification
+	signals []Signal
+}
+
+func (p *countingPusher) Signal(_ context.Context, s Signal) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.signals = append(p.signals, s)
 }
 
 func (p *countingPusher) Push(_ context.Context, n entity.Notification) {
@@ -363,5 +370,26 @@ func TestIngest_300Recipients_AllInserted(t *testing.T) {
 	}
 	if n != 300 || len(push.pushed) != 300 {
 		t.Fatalf("rows=%d pushes=%d, want 300 and 300 (the redelivery inserts and pushes nothing)", n, len(push.pushed))
+	}
+}
+
+func TestIngest_BoardChanged_NoStoredNotification_SignalPushed(t *testing.T) {
+	uc, store, push := newUC()
+	store.err = errors.New("must not be called") // nothing is stored for a board signal
+	contractID := uuid.MustParse("77777777-7777-7777-7777-777777777777")
+	body := dot1Payload(t, map[string]any{"contract_id": contractID, "recipient_ids": []uuid.UUID{clientID, freelA}})
+	if err := uc.Ingest(context.Background(), ExchangePlatformEvents, TopicBoardChanged, body, "outbox-9"); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.rows) != 0 || len(push.pushed) != 0 {
+		t.Fatalf("stored %d, pushed %d notifications; want none", len(store.rows), len(push.pushed))
+	}
+	if len(push.signals) != 2 || push.signals[0].RecipientID != clientID || push.signals[1].RecipientID != freelA ||
+		push.signals[0].ContractID != contractID || push.signals[0].Type != "board.changed" {
+		t.Fatalf("signals = %+v", push.signals)
+	}
+	// a bad payload is permanent and signals nothing
+	if err := uc.Ingest(context.Background(), ExchangePlatformEvents, TopicBoardChanged, []byte(`{"recipient_ids":[]}`), "m"); !errors.Is(err, ErrPermanent) {
+		t.Fatalf("no contract_id: %v", err)
 	}
 }
