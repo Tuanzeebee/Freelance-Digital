@@ -279,6 +279,10 @@ export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
       PARTY_INFO_REQUIRED: 'Cả hai bên phải điền tên pháp lý và địa chỉ trước khi ký.',
       NDA_LOCKED_BY_CONTRACT:
         'Hợp đồng đã gửi cho freelancer. Sửa hợp đồng (đưa về nháp) rồi mới tạo phiên bản NDA mới; hai bên sẽ phải ký lại.',
+      // task boards (plan 2026-10-21-dot2-phan-b)
+      BOARD_EXISTS: 'Hợp đồng này đã có bảng task.',
+      BOARD_LOCKED: 'Hợp đồng đã huỷ, bảng chỉ còn để xem.',
+      COLUMN_NOT_EMPTY: 'Chuyển hết thẻ sang cột khác trước (kể cả thẻ đã lưu trữ).',
     };
     const known = lang === 'VN' && vn[err.code];
     if (known) return known;

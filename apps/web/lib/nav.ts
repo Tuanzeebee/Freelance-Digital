@@ -14,9 +14,11 @@ export interface NavState {
   job?: string;
   /** Contract open on the contracts tab. */
   contract?: string;
+  /** Tab of the open contract: "board" for its task board. */
+  ctab?: string;
 }
 
-const KEYS = ['v', 'role', 'tab', 'job', 'contract'] as const;
+const KEYS = ['v', 'role', 'tab', 'job', 'contract', 'ctab'] as const;
 
 export function readNav(): NavState {
   const params = new URLSearchParams(window.location.search);
@@ -51,6 +53,8 @@ export interface OpenRequest {
   jobId?: string;
   /** Contract to open on the contracts tab. */
   contractId?: string;
+  /** Tab of that contract; "board" is its task board. */
+  contractTab?: 'board';
 }
 
 const OPEN_EVENT = 'prova:open';

@@ -120,6 +120,8 @@ export interface ContractListItem {
   contract: Contract;
   job_title: string;
   my_role: PartyRole;
+  /** Progress of the task board; null until the freelancer creates one. */
+  board: { percent: number; overdue: number } | null;
 }
 
 export interface ProofEvent {

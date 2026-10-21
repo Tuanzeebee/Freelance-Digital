@@ -12,6 +12,14 @@ describe('nav (screen mirrored in the URL so a reload lands on it)', () => {
     expect(readNav()).toEqual({ v: 'dashboard', role: 'client', tab: 'apply-job', job: 'j-1' });
   });
 
+  it('carries the open contract and its tab (a reload stays on the task board)', () => {
+    writeNav({ tab: 'contracts', contract: 'k-1', ctab: 'board' });
+    expect(window.location.search).toBe('?tab=contracts&contract=k-1&ctab=board');
+    expect(readNav()).toEqual({ tab: 'contracts', contract: 'k-1', ctab: 'board' });
+    writeNav({ contract: '', ctab: '' });
+    expect(readNav()).toEqual({ tab: 'contracts' });
+  });
+
   it('merges a patch, and an empty value removes the key', () => {
     writeNav({ v: 'dashboard', role: 'client', tab: 'apply-job', job: 'j-1' });
     writeNav({ tab: 'manage-jobs', job: '' });

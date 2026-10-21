@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, getAccessToken, refreshSession } from './api';
+import { boardKeys } from './boards';
 import { fieldLabel } from './jobs';
 import type { OpenRequest } from './nav';
 import { useSession } from './session';
@@ -64,7 +65,8 @@ const HEALTHY_MS = 10_000;
 
 /**
  * Keeps one socket open while `enabled`; every push (and every reconnect, to catch what
- * was missed) just invalidates the REST cache. Keyed on the session's account so it
+ * was missed) just invalidates the REST cache. A `board.changed` signal is not a notification:
+ * it reloads that contract's board and leaves the bell alone. Keyed on the session's account so it
  * connects once a reload restores the session, and follows login/switch/logout.
  * Backoff 1s, 2s, 4s… up to 30s; only a socket that stayed open 10s resets it, so an
  * accept-then-close (1011 upstream down, 4008 too many sockets) keeps backing off.
@@ -83,6 +85,7 @@ export function useNotificationSocket(enabled: boolean) {
     let ws: WebSocket | undefined;
     let connects = 0;
     const sync = () => qc.invalidateQueries({ queryKey: notificationKeys.all });
+    const syncBoards = () => qc.invalidateQueries({ queryKey: boardKeys.all });
 
     const connect = () => {
       const token = getAccessToken();
@@ -93,10 +96,23 @@ export function useNotificationSocket(enabled: boolean) {
       let openedAt: number | undefined;
       sock.onopen = () => {
         openedAt = Date.now();
-        if (reconnect) sync(); // catch up on what was pushed while no socket was open
+        if (reconnect) {
+          sync(); // catch up on what was pushed while no socket was open
+          syncBoards();
+        }
       };
-      sock.onmessage = () => {
+      sock.onmessage = (e) => {
         retried4001 = false;
+        let msg: { type?: string; contract_id?: string } = {};
+        try {
+          msg = JSON.parse(e?.data ?? '') ?? {};
+        } catch {
+          // not JSON: treat it like a notification push
+        }
+        if (msg.type === 'board.changed') {
+          qc.invalidateQueries({ queryKey: msg.contract_id ? boardKeys.detail(msg.contract_id) : boardKeys.all });
+          return;
+        }
         sync();
       };
       sock.onclose = async (e) => {

@@ -23,7 +23,7 @@ vi.mock('./session', () => ({ useSession: () => m.session }));
 class FakeWS {
   static all: FakeWS[] = [];
   onopen: (() => void) | null = null;
-  onmessage: (() => void) | null = null;
+  onmessage: ((e?: { data: string }) => void) | null = null;
   onclose: ((e: { code: number }) => void) | null = null;
   close = vi.fn();
   constructor(public url: string, public protocols: string[]) {
@@ -152,6 +152,43 @@ describe('useNotificationSocket', () => {
     expect(FakeWS.all[0].protocols).toEqual(['prova.v1', 'bearer.T']);
     FakeWS.all[0].onmessage?.();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['notifications'] });
+  });
+
+  it('board.changed reloads that board and leaves the bell alone', () => {
+    renderHook(() => useNotificationSocket(true), { wrapper });
+    invalidate.mockClear();
+    FakeWS.all[0].onmessage?.({ data: JSON.stringify({ type: 'board.changed', contract_id: 'c7' }) });
+    expect(invalidate).toHaveBeenCalledTimes(1);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['boards', 'detail', 'c7'] });
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ['notifications'] });
+  });
+
+  it('a notification message still refreshes the bell, and so does one that is not JSON', () => {
+    renderHook(() => useNotificationSocket(true), { wrapper });
+    invalidate.mockClear();
+    FakeWS.all[0].onmessage?.({ data: JSON.stringify({ type: 'notification', notification: { id: 'n1' } }) });
+    FakeWS.all[0].onmessage?.({ data: 'not json' });
+    expect(invalidate).toHaveBeenCalledTimes(2);
+    expect(invalidate).toHaveBeenNthCalledWith(1, { queryKey: ['notifications'] });
+    expect(invalidate).toHaveBeenNthCalledWith(2, { queryKey: ['notifications'] });
+  });
+
+  it('a board.changed without a contract id reloads every board', () => {
+    renderHook(() => useNotificationSocket(true), { wrapper });
+    invalidate.mockClear();
+    FakeWS.all[0].onmessage?.({ data: JSON.stringify({ type: 'board.changed' }) });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['boards'] });
+  });
+
+  it('after a reconnect the boards are reloaded too', async () => {
+    m.refresh.mockResolvedValue(true);
+    renderHook(() => useNotificationSocket(true), { wrapper });
+    FakeWS.all[0].onopen?.();
+    FakeWS.all[0].onclose?.({ code: 4001 });
+    await vi.advanceTimersByTimeAsync(0);
+    invalidate.mockClear();
+    FakeWS.all[1].onopen?.();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['boards'] });
   });
 
   it('does not open a socket without a session or when disabled', () => {
