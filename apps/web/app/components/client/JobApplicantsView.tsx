@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { AlertTriangle, Eye, Mail, Users } from 'lucide-react';
 
 import { api, errorMessage } from '../../../lib/api';
+import { contractStatusLabel, useContractMutations, useJobContracts, type Contract } from '../../../lib/contracts';
 import { formatDate, formatVND } from '../../../lib/format';
 import {
   formatBudget,
@@ -35,6 +36,8 @@ interface JobApplicantsViewProps {
   job: JobView;
   initialTab?: PageTab;
   onBack: () => void;
+  /** Opens a contract on the contracts screen (after Thuê, or from a proposal that has one). */
+  onOpenContract?: (contractId: string) => void;
   theme?: 'light' | 'dark';
 }
 
@@ -58,7 +61,7 @@ const INVITE_STATUS: Record<Invitation['status'], [string, string]> = {
 // The client's page for one job (spec 2026-10-20-dot1 D10): applicants with profile cards, fit score and triage; the
 // invitations sent; and, for an nda job, who viewed or downloaded what. Names come from profile cards; a private profile
 // shows as "Freelancer (hồ sơ riêng tư)". The server never sends IP or user agent, so none is shown.
-export default function JobApplicantsView({ lang, job: view, initialTab = 'applicants', onBack, theme = 'light' }: JobApplicantsViewProps) {
+export default function JobApplicantsView({ lang, job: view, initialTab = 'applicants', onBack, onOpenContract, theme = 'light' }: JobApplicantsViewProps) {
   const isVN = lang === 'VN';
   const t = (vn: string, en: string) => (isVN ? vn : en);
   const { job } = view;
@@ -83,6 +86,21 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
   const cards =
     useProfileCards([...list.map((p) => p.freelancer_id), ...invitations.map((i) => i.freelancer_id), ...entries.map((e) => e.account_id)]).data ?? {};
   const { setClientStatus } = useJobMutations();
+  // Hiring (spec 2026-10-21-dot2 D4): one live contract per job, so Thuê is off while one is drafted, sent or signed.
+  const contracts = useJobContracts(job.id).data ?? [];
+  const live = contracts.find((k) => k.status === 'draft' || k.status === 'sent' || k.status === 'signed');
+  const contractOf = (p: Proposal): Contract | undefined => contracts.find((k) => k.proposal_id === p.id);
+  const { create: createContract } = useContractMutations();
+  const [hireError, setHireError] = useState('');
+  const hire = async (p: Proposal) => {
+    setHireError('');
+    try {
+      const cv = await createContract.mutateAsync({ jobId: job.id, proposalId: p.id });
+      onOpenContract?.(cv.contract.id);
+    } catch (err) {
+      setHireError(errorMessage(err, lang));
+    }
+  };
   // Marking a proposal viewed is best effort; only a failed shortlist or reject is worth showing.
   const triageError = setClientStatus.error && setClientStatus.variables?.status !== 'viewed' ? setClientStatus.error : null;
 
@@ -175,6 +193,11 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
           <option value="newest">{t('Mới nhất', 'Newest')}</option>
         </select>
       </div>
+      {hireError && (
+        <p role="alert" className="text-[11px] font-bold text-red-600 dark:text-red-400">
+          {hireError}
+        </p>
+      )}
       {triageError && (
         <p role="alert" className="text-[11px] font-bold text-red-600 dark:text-red-400">
           {errorMessage(triageError, lang)}
@@ -197,6 +220,8 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
           const vs = priceVsBudget(p.price_vnd, job);
           const open = expanded.includes(p.id);
           const canTriage = job.status === 'open' && p.status === 'submitted' && status !== 'rejected';
+          const contract = contractOf(p);
+          const canHire = canTriage && !live && p.reconfirm_revision == null;
           return (
             <article key={p.id}>
               <ProjectCard
@@ -213,6 +238,11 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
                     {p.status === 'submitted' && p.reconfirm_revision == null && p.reconfirmed_at && (
                       <span className={`${BADGE} bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20`}>
                         {t(`Đã xác nhận lại lúc ${formatDate(p.reconfirmed_at, lang)}`, `Reconfirmed at ${formatDate(p.reconfirmed_at, lang)}`)}
+                      </span>
+                    )}
+                    {contract && (
+                      <span className={`${BADGE} bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20`}>
+                        {contractStatusLabel(contract.status, lang)}
                       </span>
                     )}
                     {p.status === 'withdrawn' ? (
@@ -251,6 +281,21 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
                     <button type="button" aria-expanded={open} onClick={() => toggle(p)} className={LINK}>
                       {open ? t('Thu gọn', 'Hide') : t('Xem chi tiết', 'View details')}
                     </button>
+                    {contract && onOpenContract && (
+                      <button type="button" onClick={() => onOpenContract(contract.id)} className={LINK}>
+                        {t('Mở hợp đồng', 'Open contract')}
+                      </button>
+                    )}
+                    {canHire && (
+                      <button
+                        type="button"
+                        onClick={() => hire(p)}
+                        disabled={createContract.isPending}
+                        className="px-3 py-1.5 rounded-xl bg-brand-cobalt text-white hover:opacity-90 text-xs font-bold transition-opacity cursor-pointer disabled:opacity-60"
+                      >
+                        {t('Thuê', 'Hire')}
+                      </button>
+                    )}
                     {canTriage && (
                       <button
                         type="button"
