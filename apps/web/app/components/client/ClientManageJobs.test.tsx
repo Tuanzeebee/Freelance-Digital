@@ -6,11 +6,27 @@ import type { Job, JobView } from '../../../lib/jobs';
 import ClientManageJobs from './ClientManageJobs';
 
 const m = vi.hoisted(() => ({
+  signed: 0,
   items: [] as unknown[],
   hasNextPage: false,
   fetchNextPage: vi.fn(),
   error: null as unknown,
   stats: undefined as unknown,
+}));
+
+vi.mock('../../../lib/contracts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/contracts')>()),
+  useMyContracts: () => ({
+    data: [...Array(m.signed).fill({ contract: { status: 'signed' } }), { contract: { status: 'sent' } }, { contract: { status: 'cancelled' } }],
+  }),
+}));
+vi.mock('../contracts/InProgressView', () => ({
+  default: (p: { role: string; onOpen: (id: string) => void }) => (
+    <div data-testid="in-progress">
+      {p.role}
+      <button onClick={() => p.onOpen('k1')}>stub-open-board</button>
+    </div>
+  ),
 }));
 
 vi.mock('../../../lib/jobs', async (importOriginal) => {
@@ -40,10 +56,10 @@ const job = (over: Partial<Job>): Job => ({
 const view = (j: Job, applicants_count = 0): JobView => ({ job: j, attachments: [], applicants_count, access: 'full' });
 
 function renderView() {
-  const nav = { post: vi.fn(), close: vi.fn(), ai: vi.fn(), edit: vi.fn(), applicants: vi.fn() };
+  const nav = { post: vi.fn(), close: vi.fn(), ai: vi.fn(), edit: vi.fn(), applicants: vi.fn(), contract: vi.fn() };
   render(
     <ClientManageJobs lang="VN" theme="light" onNavigateToPostJob={nav.post} onNavigateToCloseJob={nav.close} onNavigateToAISuggest={nav.ai}
-      onEditJob={nav.edit} onOpenApplicants={nav.applicants} />,
+      onEditJob={nav.edit} onOpenApplicants={nav.applicants} onOpenContract={nav.contract} />,
   );
   return nav;
 }
@@ -77,6 +93,19 @@ describe('ClientManageJobs', () => {
     fireEvent.click(screen.getByRole('tab', { name: /hoàn thành/i }));
     expect(screen.getByText('Chưa có job nào hoàn thành')).toBeTruthy();
     expect(screen.queryByText('Bản nháp logo thương hiệu')).toBeNull();
+  });
+
+  it('the in-progress tab counts the signed contracts and lists them with their boards', () => {
+    m.signed = 2;
+    const nav = renderView();
+    expect(screen.getByRole('tab', { name: /Đang thực hiện.*2/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /Đang thực hiện/ }));
+    expect(screen.getByTestId('in-progress').textContent).toContain('client');
+    expect(screen.queryByText('Thiết kế landing page')).toBeNull();
+    expect(screen.queryByText('Chưa có job nào đang thực hiện')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'stub-open-board' }));
+    expect(nav.contract).toHaveBeenCalledWith('k1');
+    m.signed = 0;
   });
 
   it('the AI price button hands the whole job view to the caller', () => {

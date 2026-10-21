@@ -4,13 +4,16 @@ import React, { useState } from 'react';
 import { Plus, Search, Briefcase, Trash2, Brain, Pencil, Users, Mail, ShieldCheck, ListChecks } from 'lucide-react';
 
 import { errorMessage } from '../../../lib/api';
+import { useMyContracts } from '../../../lib/contracts';
 import { formatDate } from '../../../lib/format';
 import { CATEGORY, formatBudget, formatDeadline, useMyJobs, useMyJobStats, type JobView } from '../../../lib/jobs';
+import InProgressView from '../contracts/InProgressView';
 import NdaVersionDialog from '../nda/NdaVersionDialog';
 import { FilterTabs, ProjectCard, StatCard } from '../project-ui';
 
 type TabId = 'all' | 'draft' | 'recruiting' | 'in_progress' | 'completed' | 'closed';
-// Card badge: server status `open` is shown as "recruiting"; in_progress/completed exist only as empty tabs until contracts (wave 2).
+// Card badge: server status `open` is shown as "recruiting". The in_progress tab lists signed contracts instead of jobs
+// (InProgressView); completed is still an empty tab until a contract can be marked done.
 type CardStatus = 'draft' | 'recruiting' | 'closed';
 
 interface ClientManageJobsProps {
@@ -23,13 +26,15 @@ interface ClientManageJobsProps {
   onEditJob: (job: JobView) => void;
   /** The applicants page of a job; `viewers` opens its "who viewed / downloaded" tab (nda jobs). */
   onOpenApplicants: (job: JobView, tab?: 'applicants' | 'viewers') => void;
+  /** A signed contract, opened on its task board. */
+  onOpenContract: (contractId: string) => void;
 }
 
 const cardStatus = (v: JobView): CardStatus => (v.job.status === 'open' ? 'recruiting' : v.job.status);
 
 const LINK = 'text-[11px] text-brand-cobalt dark:text-blue-400 font-extrabold hover:underline cursor-pointer';
 
-export default function ClientManageJobs({ lang, onNavigateToPostJob, onNavigateToCloseJob, onNavigateToAISuggest, onEditJob, onOpenApplicants }: ClientManageJobsProps) {
+export default function ClientManageJobs({ lang, onNavigateToPostJob, onNavigateToCloseJob, onNavigateToAISuggest, onEditJob, onOpenApplicants, onOpenContract }: ClientManageJobsProps) {
   const isVN = lang === 'VN';
   const [activeTab, setActiveTab] = useState<TabId>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -40,6 +45,7 @@ export default function ClientManageJobs({ lang, onNavigateToPostJob, onNavigate
   // Counts come from the server: the list is paged, so counting the loaded pages would undercount.
   const { data: stats } = useMyJobStats();
   const jobsData = data?.pages.flatMap((p) => p.items) ?? [];
+  const inProgress = (useMyContracts('client').data ?? []).filter((x) => x.contract.status === 'signed').length;
 
   const badge = (status: CardStatus) => {
     const [cls, vn, en] = {
@@ -104,7 +110,7 @@ export default function ClientManageJobs({ lang, onNavigateToPostJob, onNavigate
             { id: 'all', label: isVN ? 'Tất cả' : 'All', count: stats && stats.draft + stats.open + stats.closed },
             { id: 'draft', label: isVN ? 'Nháp' : 'Drafts', count: stats?.draft },
             { id: 'recruiting', label: isVN ? 'Đang tuyển' : 'Recruiting', count: stats?.open },
-            { id: 'in_progress', label: isVN ? 'Đang thực hiện' : 'In progress', count: 0 },
+            { id: 'in_progress', label: isVN ? 'Đang thực hiện' : 'In progress', count: inProgress },
             { id: 'completed', label: isVN ? 'Đã hoàn thành' : 'Completed', count: 0 },
             { id: 'closed', label: isVN ? 'Đã đóng' : 'Closed', count: stats?.closed },
           ]}
@@ -122,7 +128,9 @@ export default function ClientManageJobs({ lang, onNavigateToPostJob, onNavigate
       </div>
 
       <div className="space-y-4">
-        {isLoading ? (
+        {activeTab === 'in_progress' ? (
+          <InProgressView lang={lang} role="client" onOpen={onOpenContract} />
+        ) : isLoading ? (
           <p role="status" className="text-xs font-bold text-slate-400 text-center py-12">
             {isVN ? 'Đang tải...' : 'Loading...'}
           </p>
@@ -223,17 +231,13 @@ export default function ClientManageJobs({ lang, onNavigateToPostJob, onNavigate
         ) : (
           <div className="p-12 text-center rounded-3xl bg-white dark:bg-[#121824] border border-dashed border-border-primary/60">
             <Briefcase aria-hidden="true" className="w-10 h-10 text-text-muted mx-auto mb-2 opacity-50" />
-            {activeTab === 'in_progress' || activeTab === 'completed' ? (
+            {activeTab === 'completed' ? (
               <>
-                <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
-                  {activeTab === 'in_progress'
-                    ? (isVN ? 'Chưa có job nào đang thực hiện' : 'No jobs in progress')
-                    : (isVN ? 'Chưa có job nào hoàn thành' : 'No completed jobs')}
-                </p>
+                <p className="text-sm font-bold text-slate-700 dark:text-slate-300">{isVN ? 'Chưa có job nào hoàn thành' : 'No completed jobs'}</p>
                 <p className="text-xs text-text-muted mt-1">
                   {isVN
-                    ? 'Job sẽ xuất hiện ở đây sau khi bạn chọn freelancer. Hiện bạn có thể xem người ứng tuyển ở tab Đang tuyển.'
-                    : 'Jobs appear here once you hire a freelancer. For now, review applicants under the Recruiting tab.'}
+                    ? 'Việc đánh dấu hoàn thành hợp đồng chưa có. Các hợp đồng đã ký nằm ở tab Đang thực hiện.'
+                    : 'Marking a contract as completed is not available yet. Signed contracts are under the In progress tab.'}
                 </p>
               </>
             ) : (

@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { CONTRACT_NOTICES, contractStatusLabel, useMyContracts, type ContractListItem, type PartyRole } from '../../../lib/contracts';
 import { formatDate } from '../../../lib/format';
 import { FilterTabs, ProjectCard } from '../project-ui';
-import ContractDetail from './ContractDetail';
+import ContractDetail, { type ContractTab } from './ContractDetail';
 
 type Lang = 'VN' | 'EN';
 type Filter = 'all' | 'open' | 'signed' | 'closed';
@@ -24,14 +24,17 @@ interface ContractsViewProps {
   role: string;
   contractId?: string;
   onOpen: (id: string | null) => void;
+  /** Tab the open contract starts on (?ctab=board); the dashboard keeps it in the URL through onTabChange. */
+  initialTab?: ContractTab;
+  onTabChange?: (tab: ContractTab) => void;
 }
 
-export default function ContractsView({ lang, role, contractId, onOpen }: ContractsViewProps) {
+export default function ContractsView({ lang, role, contractId, onOpen, initialTab, onTabChange }: ContractsViewProps) {
   const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
   const [side, setSide] = useState<PartyRole>(role === 'freelancer' ? 'freelancer' : 'client');
   const [filter, setFilter] = useState<Filter>('all');
   const items = useMyContracts(side).data ?? [];
-  if (contractId) return <ContractDetail lang={lang} id={contractId} onBack={() => onOpen(null)} />;
+  if (contractId) return <ContractDetail key={contractId} lang={lang} id={contractId} onBack={() => onOpen(null)} initialTab={initialTab} onTabChange={onTabChange} />;
 
   const shown = items.filter((x) => IN[filter](x.contract.status));
   return (
