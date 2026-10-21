@@ -33,6 +33,11 @@ var (
 	// Wave 1
 	ErrInvitationLimit = errors.New("invitation limit reached")
 	ErrJobChanged      = errors.New("job changed since that revision")
+	// Wave 2 (contracts)
+	ErrContractExists      = errors.New("the job already has a live contract")
+	ErrContractChanged     = errors.New("contract changed since that version")
+	ErrPartyInfoRequired   = errors.New("both parties must fill in their legal identity first")
+	ErrNDALockedByContract = errors.New("nda locked by a sent contract")
 )
 
 // InvitationLimitError is a batch of invitations that would pass the per-job limits; DailyLeft and

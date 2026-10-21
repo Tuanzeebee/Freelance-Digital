@@ -27,12 +27,13 @@ const contractCols = `c.id, c.job_id, c.proposal_id, c.client_id, c.freelancer_i
 	coalesce(c.portfolio_days,0), coalesce(c.nda_version,0), c.nda_hash, c.decline_reason, c.cancel_reason,
 	c.sent_at, c.signed_at, c.closed_at, c.created_at, c.updated_at`
 
-func scanContract(row pgx.Row) (*entity.Contract, error) {
+// scanContract reads contractCols, then any extra columns the query selects after them.
+func scanContract(row pgx.Row, extra ...any) (*entity.Contract, error) {
 	var c entity.Contract
-	err := row.Scan(&c.ID, &c.JobID, &c.ProposalID, &c.ClientID, &c.FreelancerID, &c.Status, &c.Version, &c.Template,
+	err := row.Scan(append([]any{&c.ID, &c.JobID, &c.ProposalID, &c.ClientID, &c.FreelancerID, &c.Status, &c.Version, &c.Template,
 		&c.ContractHash, &c.RightsKind, &c.LicenseTermMonths, &c.Territory, &c.Field, &c.Portfolio,
 		&c.PortfolioDays, &c.NDAVersion, &c.NDAHash, &c.DeclineReason, &c.CancelReason,
-		&c.SentAt, &c.SignedAt, &c.ClosedAt, &c.CreatedAt, &c.UpdatedAt)
+		&c.SentAt, &c.SignedAt, &c.ClosedAt, &c.CreatedAt, &c.UpdatedAt}, extra...)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -154,6 +155,18 @@ type ContractWithJob struct {
 	JobTitle string
 }
 
+// ContractWithJobByID reads one contract and its job's title (a soft-deleted job keeps its title here).
+func (s *Store) ContractWithJobByID(ctx context.Context, id uuid.UUID) (*ContractWithJob, error) {
+	var out ContractWithJob
+	c, err := scanContract(s.pool.QueryRow(ctx, `SELECT `+contractCols+`, j.title FROM job.contracts c
+		JOIN job.jobs j ON j.id = c.job_id WHERE c.id = $1`, id), &out.JobTitle)
+	if err != nil {
+		return nil, fmt.Errorf("Store.ContractWithJobByID: %w", err)
+	}
+	out.Contract = c
+	return &out, nil
+}
+
 // ContractsOf lists an account's contracts as client or as freelancer, newest first. A freelancer
 // only sees contracts that were sent at least once (D6).
 func (s *Store) ContractsOf(ctx context.Context, accountID uuid.UUID, asClient bool) ([]ContractWithJob, error) {
@@ -163,20 +176,13 @@ func (s *Store) ContractsOf(ctx context.Context, accountID uuid.UUID, asClient b
 	if err != nil {
 		return nil, fmt.Errorf("Store.ContractsOf: %w", err)
 	}
-	defer rows.Close()
-	var out []ContractWithJob
-	for rows.Next() {
-		var c entity.Contract
-		var title string
-		if err := rows.Scan(&c.ID, &c.JobID, &c.ProposalID, &c.ClientID, &c.FreelancerID, &c.Status, &c.Version, &c.Template,
-			&c.ContractHash, &c.RightsKind, &c.LicenseTermMonths, &c.Territory, &c.Field, &c.Portfolio,
-			&c.PortfolioDays, &c.NDAVersion, &c.NDAHash, &c.DeclineReason, &c.CancelReason,
-			&c.SentAt, &c.SignedAt, &c.ClosedAt, &c.CreatedAt, &c.UpdatedAt, &title); err != nil {
-			return nil, fmt.Errorf("Store.ContractsOf: %w", err)
-		}
-		out = append(out, ContractWithJob{Contract: &c, JobTitle: title})
-	}
-	if err := rows.Err(); err != nil {
+	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (ContractWithJob, error) {
+		var cw ContractWithJob
+		c, err := scanContract(r, &cw.JobTitle)
+		cw.Contract = c
+		return cw, err
+	})
+	if err != nil {
 		return nil, fmt.Errorf("Store.ContractsOf: %w", err)
 	}
 	return out, nil
