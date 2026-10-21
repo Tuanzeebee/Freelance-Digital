@@ -87,7 +87,14 @@ UNION ALL
 		'at', to_char(g.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'))::text
 	FROM job.contract_status_log g
 	WHERE NOT EXISTS (SELECT 1 FROM job.chain_events e WHERE e.source_key = 'contract_status:' || g.id)
-	ORDER BY g.at LIMIT $1)`
+	ORDER BY g.at LIMIT $1)
+UNION ALL
+(SELECT 'contract', b.contract_id, 'board_event', 'board_event:' || b.id, b.at,
+	jsonb_build_object('id', b.id, 'actor_id', b.actor_id, 'action', b.action, 'card_id', coalesce(b.card_id::text,''),
+		'data', b.data, 'at', to_char(b.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'))::text
+	FROM job.board_events b
+	WHERE NOT EXISTS (SELECT 1 FROM job.chain_events e WHERE e.source_key = 'board_event:' || b.id)
+	ORDER BY b.at LIMIT $1)`
 
 // UnchainedSources returns evidence rows not in a chain yet, at most limitPerSource of each table.
 func (t *Tx) UnchainedSources(ctx context.Context, limitPerSource int) ([]ChainSource, error) {

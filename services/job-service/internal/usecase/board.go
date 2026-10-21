@@ -1,6 +1,7 @@
 package usecase
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"sort"
@@ -215,4 +216,32 @@ func SummarizeBoard(cols []entity.BoardColumn, cards []entity.BoardCard, items [
 	}
 	sort.SliceStable(s.Overdue, func(i, j int) bool { return s.Overdue[i].DueDate < s.Overdue[j].DueDate })
 	return s
+}
+
+// boardBriefs reads the boards of the given contracts in one go and sums each up; a contract without a
+// board (no columns) has no entry.
+func (u *ContractUsecase) boardBriefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*BoardBrief, error) {
+	cols, cards, items, err := u.store.BoardRows(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	colsOf, cardsOf, itemsOf, owner := map[uuid.UUID][]entity.BoardColumn{}, map[uuid.UUID][]entity.BoardCard{},
+		map[uuid.UUID][]entity.ChecklistItem{}, map[uuid.UUID]uuid.UUID{}
+	for _, c := range cols {
+		colsOf[c.ContractID] = append(colsOf[c.ContractID], c)
+	}
+	for _, c := range cards {
+		cardsOf[c.ContractID] = append(cardsOf[c.ContractID], c)
+		owner[c.ID] = c.ContractID
+	}
+	for _, it := range items {
+		itemsOf[owner[it.CardID]] = append(itemsOf[owner[it.CardID]], it)
+	}
+	now := u.now()
+	out := make(map[uuid.UUID]*BoardBrief, len(colsOf))
+	for id := range colsOf {
+		s := SummarizeBoard(colsOf[id], cardsOf[id], itemsOf[id], now)
+		out[id] = &BoardBrief{Percent: s.Percent, Overdue: len(s.Overdue)}
+	}
+	return out, nil
 }

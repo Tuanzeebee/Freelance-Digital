@@ -2,11 +2,14 @@ package usecase
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -569,5 +572,71 @@ func TestBoardCards_LimitActive300(t *testing.T) {
 	}
 	if _, err = e.boards.RestoreCard(ctx, f, id, last); !errors.As(err, &ve) {
 		t.Fatalf("restore past the limit: %v", err)
+	}
+}
+
+func TestChain_BoardEvents_ChainedUnderContract_ProofHasNoCardText(t *testing.T) {
+	e := newBoardEnv(t)
+	ch := NewChainUsecase(repository.NewStore(e.pool), 15*time.Minute, "https://testnet.snowtrace.io")
+	ctx := context.Background()
+	_, f, _, id, v := e.withBoard()
+	card := e.mustCard(f, id, v.Columns[0].ID, "Mật khẩu của khách hàng")
+	e.mustMove(f, id, card, v.Columns[3].ID, 0)
+	e.run(ch)
+	chain := e.chainOf(subjectContract, id)
+	if i := VerifyChainEvents(chain); i != -1 {
+		t.Fatalf("contract chain broken at %d", i)
+	}
+	if n := strings.Count(strings.Join(kinds(chain), ","), kindBoardEvent); n != 3 { // board_created, card_created, card_done
+		t.Fatalf("chain kinds = %v, want 3 board events", kinds(chain))
+	}
+	p, err := ch.ContractProof(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(p)
+	for _, secret := range []string{"Mật khẩu", "khách hàng", f.AccountID.String()} {
+		if strings.Contains(string(raw), secret) {
+			t.Fatalf("proof leaks %q: %s", secret, raw)
+		}
+	}
+}
+
+func TestContractMine_SignedWithBoard_CarriesPercent(t *testing.T) {
+	e := newBoardEnv(t)
+	ctx := context.Background()
+	c, f, _, id, v := e.withBoard()
+	list := func(v Viewer, role string) ContractListItem {
+		items, err := e.cons.Mine(ctx, v, role)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, it := range items {
+			if it.Contract.ID == id {
+				return it
+			}
+		}
+		t.Fatalf("contract %s not in /me/contracts", id)
+		return ContractListItem{}
+	}
+	if it := list(c, partyClient); it.Board == nil || it.Board.Percent != 0 || it.Board.Overdue != 0 {
+		t.Fatalf("fresh board = %+v", it.Board)
+	}
+	yesterday := time.Now().In(vnLoc).AddDate(0, 0, -1).Format(time.DateOnly)
+	a, b := e.mustCard(f, id, v.Columns[0].ID, "a"), e.mustCard(f, id, v.Columns[0].ID, "b")
+	if _, err := e.boards.UpdateCard(ctx, f, id, b, CardInput{Title: "b", DueDate: &yesterday}); err != nil {
+		t.Fatal(err)
+	}
+	e.mustMove(f, id, a, v.Columns[3].ID, 0)
+	for _, it := range []ContractListItem{list(c, partyClient), list(f, partyFreelancer)} {
+		if it.Board == nil || it.Board.Percent != 50 || it.Board.Overdue != 1 {
+			t.Fatalf("board brief = %+v, want 50%% and 1 overdue", it.Board)
+		}
+	}
+	// a signed contract with no board has no brief
+	c2, _, _, id2 := e.signedContract()
+	items, err := e.cons.Mine(ctx, c2, partyClient)
+	if err != nil || len(items) == 0 || items[0].Contract.ID != id2 || items[0].Board != nil {
+		t.Fatalf("no board: %v %+v", err, items)
 	}
 }

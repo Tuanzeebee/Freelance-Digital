@@ -82,6 +82,13 @@ type ContractListItem struct {
 	Contract *entity.Contract `json:"contract"`
 	JobTitle string           `json:"job_title"`
 	MyRole   string           `json:"my_role"`
+	Board    *BoardBrief      `json:"board"` // nil until the freelancer creates the task board
+}
+
+// BoardBrief is the progress of a contract's task board, for lists.
+type BoardBrief struct {
+	Percent int `json:"percent"`
+	Overdue int `json:"overdue"`
 }
 
 // contractRole is who v is to c: the client, the freelancer (only once the contract was sent, D6), a
@@ -482,9 +489,17 @@ func (u *ContractUsecase) Mine(ctx context.Context, v Viewer, role string) ([]Co
 	if err != nil {
 		return nil, fmt.Errorf("ContractUsecase.Mine: %w", err)
 	}
+	ids := make([]uuid.UUID, len(rows))
+	for i, r := range rows {
+		ids[i] = r.Contract.ID
+	}
+	briefs, err := u.boardBriefs(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("ContractUsecase.Mine: %w", err)
+	}
 	out := make([]ContractListItem, len(rows))
 	for i, r := range rows {
-		out[i] = ContractListItem{Contract: r.Contract, JobTitle: r.JobTitle, MyRole: role}
+		out[i] = ContractListItem{Contract: r.Contract, JobTitle: r.JobTitle, MyRole: role, Board: briefs[r.Contract.ID]}
 	}
 	return out, nil
 }

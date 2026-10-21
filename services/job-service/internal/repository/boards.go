@@ -271,3 +271,44 @@ func collectBoardEvents(rows pgx.Rows) ([]entity.BoardEvent, error) {
 		return e, err
 	})
 }
+
+// BoardRows reads the columns, cards (archived ones too) and checklist items of the boards of the given
+// contracts, for list screens.
+func (s *Store) BoardRows(ctx context.Context, contractIDs []uuid.UUID) ([]entity.BoardColumn, []entity.BoardCard, []entity.ChecklistItem, error) {
+	cr, err := s.pool.Query(ctx, `SELECT id, contract_id, name, position, is_done FROM job.board_columns WHERE contract_id = ANY($1)`, contractIDs)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("Store.BoardRows: %w", err)
+	}
+	cols, err := pgx.CollectRows(cr, func(r pgx.CollectableRow) (entity.BoardColumn, error) {
+		var c entity.BoardColumn
+		return c, r.Scan(&c.ID, &c.ContractID, &c.Name, &c.Position, &c.IsDone)
+	})
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("Store.BoardRows: %w", err)
+	}
+	kr, err := s.pool.Query(ctx, `SELECT `+cardCols+` FROM job.board_cards WHERE contract_id = ANY($1)`, contractIDs)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("Store.BoardRows: %w", err)
+	}
+	cards, err := pgx.CollectRows(kr, func(r pgx.CollectableRow) (entity.BoardCard, error) {
+		var c entity.BoardCard
+		return c, r.Scan(&c.ID, &c.ContractID, &c.ColumnID, &c.Position, &c.Title, &c.Description, &c.DueDate, &c.Labels,
+			&c.MilestoneSeq, &c.ArchivedAt, &c.CreatedAt, &c.UpdatedAt)
+	})
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("Store.BoardRows: %w", err)
+	}
+	ir, err := s.pool.Query(ctx, `SELECT i.id, i.card_id, i.position, i.text, i.done, i.done_at FROM job.card_checklist_items i
+		JOIN job.board_cards c ON c.id = i.card_id WHERE c.contract_id = ANY($1)`, contractIDs)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("Store.BoardRows: %w", err)
+	}
+	items, err := pgx.CollectRows(ir, func(r pgx.CollectableRow) (entity.ChecklistItem, error) {
+		var i entity.ChecklistItem
+		return i, r.Scan(&i.ID, &i.CardID, &i.Position, &i.Text, &i.Done, &i.DoneAt)
+	})
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("Store.BoardRows: %w", err)
+	}
+	return cols, cards, items, nil
+}
