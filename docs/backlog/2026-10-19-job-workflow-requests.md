@@ -131,6 +131,8 @@ Nói cách khác: xem rồi bỏ qua thì được, nhưng không được tiế
 
 ## 8. Bảng task tối giản (kiểu Trello)
 
+**Đã làm (21/10/2026, Đợt 2 phần B, [ADR-018](../decisions/018-task-board.md), Proposed):** bảng task theo hợp đồng đã ký, như đề xuất dưới đây với các chốt của owner: không tệp đính kèm, % theo mục checklist, làm mới 15 giây cộng tin WebSocket, khoá khi hợp đồng huỷ, freelancer chọn mẫu, chỉ xoá cột rỗng, sáu màu nhãn, lưu trữ thay cho xoá. Câu hỏi Q4 trả lời: không bình luận, không duyệt thẻ.
+
 **Hiện có:**
 - Spec P2 §6.3 có bảng task đơn giản: 3 cột cố định, task gắn với milestone của escrow, chỉ có tiêu đề.
 - Escrow đang chờ làm lại vì vướng pháp lý, nên không nên để bảng task phụ thuộc escrow.

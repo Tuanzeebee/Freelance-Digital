@@ -103,6 +103,27 @@ Chứng:  ANCHOR_INTERVAL ─▶ ChainUsecase: dựng chain_events từ 6 bảng
 | `access_log` lớn làm chuỗi job dài | Dựng theo lô (giới hạn mỗi nguồn mỗi vòng), batch tối đa 10.000 lá như dispute |
 | Thông tin pháp lý nằm trong `contract_versions` chỉ-ghi-thêm, không xoá được | Ghi trong việc còn mở; chính sách lưu trữ cần luật sư |
 
-## 7. Phần B: bảng task (tóm tắt, chi tiết khi lập plan phần B)
+## 7. Phần B: bảng task (đã chốt khi lập và làm plan phần B)
 
-Theo backlog mục 8 + Q4/Q8: mỗi hợp đồng `signed` có một bảng. Freelancer cấu hình: cột mặc định theo loại việc, đổi tên, thêm, xoá, kéo thả, tối đa 6 cột, một cột đánh dấu "Xong". Thẻ: tiêu đề, mô tả, checklist, hạn, nhãn, milestone tuỳ chọn (tệp đính kèm cân nhắc khi lập plan). Kéo thả HTML5 + nút ←/→. Client chỉ xem: % hoàn thành (theo mục checklist nếu thẻ có checklist, không thì theo thẻ ở cột "Xong"), số thẻ mỗi cột, thẻ quá hạn, dòng thời gian thay đổi gần đây. Không bình luận, không duyệt thẻ (Q4). Bảng `job.board_events` chỉ-ghi-thêm, là một nguồn nữa của chuỗi `contract` (D13). Migration 0011 trở đi. Làm mới 15 giây, sau đó đẩy qua WebSocket của Đợt 0.
+Chi tiết ở [plan phần B](../plans/2026-10-21-dot2-phan-b-bang-task.md) và [ADR-018](../../decisions/018-task-board.md). Theo backlog mục 8, Q4/Q8 và các câu trả lời của owner ngày 21/10/2026:
+
+| # | Quyết định |
+|---|---|
+| B1 | Mỗi hợp đồng `signed` có tối đa một bảng, do **freelancer** tạo lần đầu mở tab "Bảng task", chọn một trong ba mẫu (gợi ý theo category của job). Trước đó client thấy "Freelancer chưa tạo bảng task". |
+| B2 | Mẫu cột theo ngôn ngữ lúc tạo, cột cuối là "Xong": `code` (Việc cần làm / Đang làm / Review / Xong), `uiux` (Ý tưởng / Phác thảo / Chỉnh sửa / Duyệt), `assets` (Nội dung / Thiết kế / Hoàn thiện / Xong). `programming`, `blockchain` → `code`; `design` → `uiux`; `writing`, `marketing`, `music` → `assets`. |
+| B3 | 1–6 cột; đổi tên, thêm, đổi thứ tự; luôn đúng một cột "Xong" (dời được, không xoá được). Chỉ xoá được cột rỗng, kể cả thẻ lưu trữ: 409 `COLUMN_NOT_EMPTY`. |
+| B4 | Thẻ: tiêu đề, mô tả, checklist, hạn, nhãn, milestone tuỳ chọn. Chưa có tệp đính kèm (làm cùng bàn giao ở P3). |
+| B5 | Nhãn: sáu màu cố định; mỗi bảng đặt tên cho từng màu; một thẻ gắn 0–6 màu. |
+| B6 | Lưu trữ thay cho xoá thẻ: thẻ lưu trữ không tính vào %, nằm ở mục "Đã lưu trữ" (ai xem được bảng đều đọc), freelancer khôi phục về cuối cột cũ. |
+| B7 | % theo đơn vị: mỗi mục checklist là một đơn vị, thẻ không checklist là một; thẻ ở "Xong" thì mọi đơn vị xong, ở cột khác thì mục đã tick; làm tròn xuống; bảng chưa có thẻ ⇒ 0% kèm "Chưa có thẻ". |
+| B8 | Quá hạn: hạn trước hôm nay (giờ VN), không ở cột "Xong", chưa lưu trữ. |
+| B9 | Chỉ freelancer sửa. Client và moderator chỉ đọc (tóm tắt cộng cả bảng); người khác 404. Không bình luận, không duyệt thẻ (Q4). |
+| B10 | Hợp đồng `signed` bị huỷ ⇒ bảng chỉ đọc, ghi trả 409 `BOARD_LOCKED`. Hợp đồng chưa `signed` thì không tạo được bảng (409 `INVALID_STATE`). |
+| B11 | `job.board_events` chỉ ghi thêm, mỗi thao tác ghi một dòng. Dòng thời gian của client chỉ hiện `card_created`, `card_moved`, `card_done`, `checklist_checked` (50 dòng mới nhất). |
+| B12 | `board_events` là nguồn thứ bảy của hash chain (subject `contract`, kind `board_event`); proof công khai không có nội dung thẻ; `verify_contract_proof.py` không đổi (D13). |
+| B13 | Web làm mới mỗi 15 giây; mỗi lượt ghi phát `job.board_changed` (chỉ id); notification-service không lưu thông báo, chỉ đẩy tin WebSocket `board.changed`; web tải lại đúng bảng đó. |
+| B14 | Tab "Bảng task" cạnh tab "Văn bản"; tab "Đang thực hiện" của Quản lý job (client) và menu "Đang làm" (freelancer) liệt kê hợp đồng đã ký kèm %; URL `?contract=…&ctab=board`. |
+| B15 | Kéo thả HTML5 (thẻ giữa các cột và trong một cột, cột) cộng nút ←/→ trên mỗi thẻ. |
+| B16 | Ngoài phạm vi: tệp đính kèm, bình luận, duyệt thẻ, giao việc cho nhiều người, automation, chuông thông báo về bảng, mobile, email, đánh dấu hợp đồng hoàn thành. |
+
+Giới hạn: cột 1–6, tên 1–40; thẻ đang hiện ≤ 300 mỗi bảng; tiêu đề 1–120, mô tả ≤ 4000; checklist ≤ 30 mục, mỗi mục 1–200; tên nhãn ≤ 30; hạn muộn nhất hôm nay + 730 ngày (không giới hạn dưới); mọi chữ cấm ký tự điều khiển và ký tự định dạng ẩn; limiter ghi `board` 120/phút/tài khoản.
