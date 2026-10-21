@@ -65,6 +65,7 @@ import {
   useJobBudgetSuggestion,
   daysOrUndefined,
   useJobMutations,
+  useJobProposals,
   useNdaTemplates,
   validateStep,
   vnToday,
@@ -393,6 +394,12 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
   // File Upload Attachments state (a re-opened job brings its server-side files, incl. pending/rejected)
   const [attachments, setAttachments] = useState<UploadItem[]>([]);
   const { data: savedJob } = useJob(initialJob?.id ?? restored?.jobId ?? undefined);
+  // Who an edit's job.updated reaches (ActiveApplicantIDs): live proposals the client has not rejected.
+  // applicants_count also counts rejected ones; it stands in until the owner's list loads.
+  const proposals = useJobProposals(edit ? initialJob?.id : undefined);
+  const notified = proposals.data
+    ? proposals.data.filter((p) => p.status === 'submitted' && p.client_status !== 'rejected').length
+    : savedJob?.applicants_count ?? 0;
   const [seededFrom, setSeededFrom] = useState<typeof savedJob>();
   if (savedJob && !seededFrom) {
     setSeededFrom(savedJob);
@@ -1378,7 +1385,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       triggerToast(t.noChanges);
       return;
     }
-    if ((savedJob?.applicants_count ?? 0) > 0) setConfirmEdit(changes);
+    if (notified > 0) setConfirmEdit(changes);
     else await putEdit();
   };
 
@@ -1438,7 +1445,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
         <EditJobConfirmDialog
           lang={lang}
           changes={confirmEdit}
-          applicants={savedJob?.applicants_count ?? 0}
+          applicants={notified}
           saving={isSubmitting}
           onConfirm={putEdit}
           onCancel={() => setConfirmEdit(null)}

@@ -13,6 +13,7 @@ const m = vi.hoisted(() => ({
   removeAttachment: vi.fn(),
   upload: vi.fn(),
   jobView: undefined as unknown,
+  proposals: undefined as unknown,
   budgetAI: {} as { data?: unknown; isFetching: boolean; isError: boolean },
   nda: {} as { data?: unknown; isFetching: boolean; error: unknown },
   // GET /jobs/nda-templates (ADR-014), cut down to one editable and one locked article
@@ -35,6 +36,7 @@ vi.mock('../../../lib/jobs', async (importOriginal) => {
   return {
     ...real,
     useJob: () => ({ data: m.jobView }),
+    useJobProposals: (id?: string) => ({ data: id ? m.proposals : undefined }),
     useJobMutations: () => ({
       create: mut(m.create),
       update: mut(m.update),
@@ -126,6 +128,7 @@ describe('ClientPostJobView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     m.jobView = undefined;
+    m.proposals = undefined;
     m.budgetAI = { data: undefined, isFetching: false, isError: true }; // ai-service unreachable unless a test says so
     m.nda = { data: undefined, isFetching: false, error: null };
     localStorage.clear();
@@ -966,6 +969,29 @@ describe('ClientPostJobView', () => {
       const dialog = screen.getByRole('dialog', { name: '1 freelancer đã ứng tuyển sẽ được thông báo về thay đổi này' });
       expect(dialog.textContent).toContain('tiêu đề: Thiết kế logo cho quán cà phê → Thiết kế logo mới cho quán cà phê');
       expect(dialog.textContent).not.toContain('xác nhận lại');
+    });
+
+    // job.updated reaches the live proposals the client has not rejected (ActiveApplicantIDs), so the dialog counts those
+    it('TestEditJob_RejectedApplicant_NotCountedAsNotified', () => {
+      m.proposals = [
+        { id: 'p1', status: 'submitted', client_status: 'new' },
+        { id: 'p2', status: 'submitted', client_status: 'shortlisted' },
+        { id: 'p3', status: 'submitted', client_status: 'rejected' },
+      ];
+      renderEdit(OPEN, 3);
+      type(description(), DESC + ' Thêm bộ icon menu.');
+      save();
+      expect(screen.getByRole('dialog', { name: '2 freelancer đã ứng tuyển sẽ được thông báo về thay đổi này' })).toBeTruthy();
+    });
+
+    it('TestEditJob_EveryApplicantRejected_SavesAtOnce', async () => {
+      m.proposals = [{ id: 'p3', status: 'submitted', client_status: 'rejected' }];
+      m.update.mockResolvedValue(OPEN);
+      const { onSaved } = renderEdit(OPEN, 1);
+      type(description(), DESC + ' Có thêm bản in.');
+      save();
+      await waitFor(() => expect(onSaved).toHaveBeenCalled());
+      expect(screen.queryByRole('dialog')).toBeNull();
     });
 
     it('TestEditJob_NoApplicants_SavesAtOnce', async () => {
