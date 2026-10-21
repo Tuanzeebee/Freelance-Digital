@@ -71,6 +71,30 @@ func main() {
 		queue.RunOutboxRelay(ctx, store, pub, time.Second)
 	}()
 
+	// Hash chain + anchoring (spec 2026-10-21-dot2 D13–D14): a round at start, then every AnchorInterval;
+	// anchor results come back on job-service.anchors.
+	chain := usecase.NewChainUsecase(store, cfg.AnchorRetryAfter, cfg.ExplorerURL)
+	anchorDone := make(chan struct{})
+	go func() {
+		defer close(anchorDone)
+		for {
+			if n, err := chain.Run(ctx); err != nil {
+				log.Printf("anchor round: %v", err)
+			} else if n > 0 {
+				log.Printf("anchor round: %d batch(es) requested", n)
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(cfg.AnchorInterval):
+			}
+		}
+	}()
+	go queue.RunConsumer(ctx, cfg.RabbitURL, map[string]queue.Handler{
+		queue.TopicAnchorConfirmed: chain.ApplyConfirmed,
+		queue.TopicAnchorFailed:    chain.ApplyFailed,
+	})
+
 	app := fiber.New(fiber.Config{
 		AppName:               "job-service",
 		DisableStartupMessage: true,
@@ -100,10 +124,12 @@ func main() {
 	<-sig
 	log.Println("shutting down...")
 	_ = app.ShutdownWithTimeout(10 * time.Second)
-	cancel() // stop the relay before the deferred pool and publisher close under it
-	select {
-	case <-relayDone:
-	case <-time.After(10 * time.Second):
-		log.Println("outbox relay did not stop in time")
+	cancel() // stop the relay and the anchor rounds before the deferred pool and publisher close under them
+	for name, done := range map[string]chan struct{}{"outbox relay": relayDone, "anchor rounds": anchorDone} {
+		select {
+		case <-done:
+		case <-time.After(10 * time.Second):
+			log.Printf("%s did not stop in time", name)
+		}
 	}
 }
