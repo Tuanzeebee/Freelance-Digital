@@ -360,9 +360,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientPostJobView.tsx": {
-    "mtime": 1792515078.1230032,
-    "seen": 1792518103.8815882,
-    "ast_hash": "f2e9bcaf504a047565148715a6b3e02b",
+    "mtime": 1792562875.4492621,
+    "seen": 1792563830.7148182,
+    "ast_hash": "5deff57b8786e4a7a4135d1ac41ae1a1",
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerApplyJobView.tsx": {
@@ -5208,9 +5208,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientPostJobView.test.tsx": {
-    "mtime": 1792515174.6598282,
-    "seen": 1792518103.8815882,
-    "ast_hash": "fc6264353100f05d85447533a623b7ab",
+    "mtime": 1792562800.0626776,
+    "seen": 1792563830.7148182,
+    "ast_hash": "4dc2e20154f8bc047067918c8c2b9154",
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerApplyJobView.test.tsx": {
@@ -5556,9 +5556,9 @@
     "semantic_hash": ""
   },
   "services/job-service/HANDOVER.md": {
-    "mtime": 1792518413.3608327,
-    "seen": 1792518454.2020786,
-    "ast_hash": "df7ed985b97dd3570a0762dada4d961d",
+    "mtime": 1792563708.6162891,
+    "seen": 1792563831.2149236,
+    "ast_hash": "1d7019c82822cdd5d16dabd213a6640d",
     "semantic_hash": ""
   },
   "apps/web/app/components/client/MoneyInput.test.tsx": {
@@ -6702,9 +6702,9 @@
     "semantic_hash": ""
   },
   "docs/decisions/016-job-workflow-dot1.md": {
-    "mtime": 1792518413.3617952,
-    "seen": 1792518454.1887112,
-    "ast_hash": "0d7aa60746f3772f1cc0d2f1bd7b6a38",
+    "mtime": 1792518633.452751,
+    "seen": 1792563831.1524787,
+    "ast_hash": "5e1c6f85ac50349c9db98d7f02bf2302",
     "semantic_hash": ""
   }
 }
