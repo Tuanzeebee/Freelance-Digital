@@ -32,6 +32,15 @@ const (
 	TopicInvitationCreated = "job.invitation_created"
 	TopicJobUpdated        = "job.updated"
 	TopicNDAVersionCreated = "job.nda_version_created"
+
+	// Wave 2 contracts (spec 2026-10-21-dot2 D12); the kind is the routing key and the recipients are
+	// named by job-service in recipient_ids.
+	TopicContractSent        = "job.contract_sent"
+	TopicContractChanged     = "job.contract_changed"
+	TopicContractPartySigned = "job.contract_party_signed"
+	TopicContractSigned      = "job.contract_signed"
+	TopicContractDeclined    = "job.contract_declined"
+	TopicContractCancelled   = "job.contract_cancelled"
 )
 
 // Notification kinds. The web keys its text on these (spec section 4).
@@ -61,6 +70,8 @@ type jobPayload struct {
 	Important     bool        `json:"important"`
 	Version       int         `json:"version"`
 	RecipientIDs  []uuid.UUID `json:"recipient_ids"`
+	// wave 2
+	ContractID uuid.UUID `json:"contract_id"`
 }
 
 type assetPayload struct {
@@ -96,6 +107,9 @@ func BuildNotifications(exchange, routingKey string, payload []byte, messageID s
 		out, err = assetNotifications(routingKey, payload)
 	case TopicProposalRejected, TopicInvitationCreated, TopicJobUpdated, TopicNDAVersionCreated:
 		out, err = dot1Notifications(routingKey, payload)
+	case TopicContractSent, TopicContractChanged, TopicContractPartySigned, TopicContractSigned,
+		TopicContractDeclined, TopicContractCancelled:
+		out, err = contractNotifications(routingKey, payload)
 	default:
 		err = errors.New("unknown routing key")
 	}
@@ -183,6 +197,25 @@ func dot1Notifications(kind string, payload []byte) ([]entity.Notification, erro
 			d[k] = v
 		}
 		out = append(out, entity.Notification{RecipientID: id, Kind: kind, Data: d})
+	}
+	return out, nil
+}
+
+// contractNotifications tells each recipient that the contract is at a version; never its terms,
+// amounts or the parties' legal identity (spec 2026-10-21-dot2 D12).
+func contractNotifications(kind string, payload []byte) ([]entity.Notification, error) {
+	var p jobPayload
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, fmt.Errorf("payload: %w", err)
+	}
+	if p.ContractID == uuid.Nil {
+		return nil, errors.New("no contract_id")
+	}
+	out := make([]entity.Notification, 0, len(p.RecipientIDs))
+	for _, id := range p.RecipientIDs {
+		out = append(out, entity.Notification{RecipientID: id, Kind: kind, Data: map[string]any{
+			"job_id": p.JobID.String(), "job_title": p.JobTitle, "contract_id": p.ContractID.String(), "version": strconv.Itoa(p.Version),
+		}})
 	}
 	return out, nil
 }
