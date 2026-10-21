@@ -1,10 +1,10 @@
 # ADR-016 — Quy trình job không cần hợp đồng (Đợt 1): xem ứng viên, mời ứng tuyển, sửa job, báo NDA mới
 
-- **Trạng thái:** Proposed (21/10/2026). Phần A owner đã duyệt ngày 20/10. Phần B chờ owner duyệt, cùng ADR này và kịch bản UAT U28–U35.
+- **Trạng thái:** Accepted (21/10/2026). Owner duyệt phần A ngày 20/10. Ngày 21/10 owner duyệt phần B, ADR này và kết quả UAT U28–U35 (8/8 đạt).
 - **Người quyết định:** Tuan (owner); đề xuất bởi Claude Code
 - **Spec:** [Đợt 1 design](../superpowers/specs/2026-10-20-dot1-quy-trinh-job-design.md) (D1–D20). **Plan:** [Đợt 1 plan](../superpowers/plans/2026-10-20-dot1-quy-trinh-job.md) (T1–T15).
 - **Yêu cầu gốc:** mục 3, 4A, 5, 6, 7 (phần xem) và 9 của [backlog 19/10](../backlog/2026-10-19-job-workflow-requests.md), cùng câu trả lời Q1, Q2, Q3, Q5 của owner.
-- **Nhánh:** `feature/job-workflow-dot1` (commit `938b30f..` HEAD), tách từ `feature/notifications` tại `25f390e`. Dùng outbox, consumer và chuông của Đợt 0 ([ADR-015](015-notifications-outbox-websocket-auth.md)).
+- **Nhánh:** `feature/job-workflow-dot1` (commit `938b30f..` HEAD), tách từ `feature/notifications` tại `25f390e`. Ngày 21/10 nhánh này đã được merge fast-forward vào `feature/notifications` tại `596c738`. Dùng outbox, consumer và chuông của Đợt 0 ([ADR-015](015-notifications-outbox-websocket-auth.md)).
 
 ## Bối cảnh
 
@@ -76,4 +76,4 @@ Sau Đợt 0, client đã nhận được thông báo khi có đề xuất, như
   - Thẻ hồ sơ đọc từng hồ sơ một (`ponytail:`); dùng `ANY($1)` nếu chậm.
   - Đánh dấu lời mời `viewed` là một UPDATE trên đường đọc job; lỗi chỉ ghi log.
 - **Minor để sau:** lời nhắn mời chưa chặn ký tự định dạng Unicode (RLO); chỉ người được mời thấy, dưới dạng chữ thường.
-- **Đề xuất cho CLAUDE.md** (chỉ sửa khi owner duyệt): thêm `job-service` vào bảng "Module đã hoàn tất" với HANDOVER `services/job-service/HANDOVER.md` và các ADR 008, 012, 014, 015, 016.
+- **CLAUDE.md** (owner duyệt ngày 21/10): đã thêm `job-service` vào bảng "Module đã hoàn tất" với HANDOVER `services/job-service/HANDOVER.md` và các ADR 008, 012, 014, 015, 016.
