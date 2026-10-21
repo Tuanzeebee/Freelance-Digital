@@ -1,0 +1,76 @@
+HỢP ĐỒNG DỊCH VỤ VÀ QUYỀN ĐỐI VỚI SẢN PHẨM
+Mẫu: contract-v1
+BẢN DEMO: mẫu này chưa được luật sư xem và phải được luật sư xem trước khi dùng với người dùng thật.
+
+Mã hợp đồng: {{.ID}}
+Phiên bản: {{.Version}}
+
+1. CÁC BÊN
+Bên thuê (Bên A): {{.ClientName}}
+Địa chỉ: {{.ClientAddress}}
+Bên làm (Bên B): {{.FreelancerName}}
+Địa chỉ: {{.FreelancerAddress}}
+Hai bên giao kết hợp đồng này qua nền tảng Prova bằng thao tác bấm ký. Mỗi bên ký trên đúng phiên bản và mã SHA-256 của văn bản này.
+
+2. CĂN CỨ
+Job: {{.JobID}} ({{.JobTitle}})
+Đề xuất của Bên B: {{.ProposalID}}
+{{.NDALine}}
+
+3. PHẠM VI CÔNG VIỆC
+Mô tả:
+{{.Description}}
+Sản phẩm bàn giao:
+{{- range .Deliverables}}
+- {{.}}
+{{- else}}
+- (không liệt kê)
+{{- end}}
+
+4. MILESTONE VÀ GIÁ
+{{- range .Milestones}}
+Milestone {{.N}}: {{.Title}}
+  Giá trị: {{.Amount}}
+  Hạn bàn giao: {{.Due}}
+  Thời hạn nghiệm thu: {{.ReviewDays}} ngày kể từ khi bàn giao
+  Số lần yêu cầu sửa tối đa: {{.MaxRevisions}}
+{{- end}}
+Tổng giá trị: {{.Total}}
+
+5. THANH TOÁN
+Giá trị tính bằng đồng Việt Nam. Phương thức thanh toán sẽ được bổ sung bằng phụ lục khi Prova có đối tác thanh toán được cấp phép. Trong bản demo này, Prova không thu, giữ hay chi tiền cho hợp đồng.
+
+6. QUYỀN ĐỐI VỚI SẢN PHẨM
+{{- if eq .RightsKind "assignment"}}
+Bên B chuyển nhượng cho Bên A quyền tài sản đối với sản phẩm của từng milestone, có hiệu lực khi milestone đó được nghiệm thu và thanh toán.
+{{- else}}
+Bên B cấp cho Bên A quyền sử dụng {{if eq .RightsKind "exclusive_license"}}độc quyền{{else}}không độc quyền{{end}} sản phẩm:
+  Thời hạn: {{.LicenseTerm}} tháng kể từ khi milestone tương ứng được nghiệm thu và thanh toán
+  Lãnh thổ: {{.Territory}}
+  Lĩnh vực: {{.Field}}
+{{- end}}
+{{- if eq .RightsKind "assignment"}}
+Phạm vi: lãnh thổ {{.Territory}}; lĩnh vực {{.Field}}.
+{{- end}}
+Bên B luôn được ghi nhận là tác giả của sản phẩm.
+
+7. TÀI LIỆU ĐẦU VÀO VÀ THÀNH PHẦN CÓ SẴN
+Tài liệu, dữ liệu và tài sản thương hiệu do Bên A cung cấp luôn thuộc Bên A và chỉ được dùng cho công việc này.
+Các thành phần có sẵn sau đây vẫn thuộc chủ sở hữu của chúng; Bên A chỉ được cấp quyền sử dụng trong sản phẩm, không được chuyển nhượng:
+{{- range .Background}}
+- {{.Name}} ({{.LicenseOrOwner}})
+{{- else}}
+- (không có)
+{{- end}}
+
+8. PORTFOLIO
+{{.PortfolioLine}}
+
+9. BẢO MẬT
+Bên B giữ bí mật mọi thông tin Bên A cung cấp cho công việc này{{if .HasNDA}}, theo NDA nêu ở mục 2{{end}}.
+
+10. PHẠT VI PHẠM VÀ BỒI THƯỜNG
+Bên vi phạm nghĩa vụ trong hợp đồng phải bồi thường thiệt hại thực tế cho bên kia theo Điều 418 và Điều 419 Bộ luật Dân sự 2015. Mức phạt vi phạm (nếu có) do hai bên thoả thuận bằng phụ lục.
+
+11. GIẢI QUYẾT TRANH CHẤP
+Tranh chấp trước hết được giải quyết qua quy trình tranh chấp của Prova. Nếu không thành, mỗi bên có quyền khởi kiện tại toà án có thẩm quyền tại Việt Nam.
