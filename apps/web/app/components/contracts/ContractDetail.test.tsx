@@ -35,6 +35,7 @@ vi.mock('../../../lib/contracts', async (orig) => {
     }),
   };
 });
+vi.mock('./BoardTab', () => ({ default: (p: { myRole: string }) => <div data-testid="board-tab">{p.myRole}</div> }));
 vi.mock('../../../lib/jobs', async (orig) => ({
   ...(await orig<typeof import('../../../lib/jobs')>()),
   useJob: () => ({ data: { job: { id: 'j1', visibility: m.visibility } } }),
@@ -260,5 +261,37 @@ describe('ContractDetail', () => {
     show(view('sent', 'client'));
     expect(screen.getByText(/Đã neo lên Avalanche Fuji/)).toBeTruthy();
     expect((screen.getByRole('link', { name: /0xabc/ }) as HTMLAnchorElement).href).toBe('https://testnet.snowtrace.io/tx/0xabc');
+  });
+
+  it('a sent contract has no task board tab; a signed one has, and it keeps the document tab', () => {
+    show(view('sent', 'freelancer'));
+    expect(screen.queryByRole('tab', { name: 'Bảng task' })).toBeNull();
+    cleanup();
+    show(view('signed', 'freelancer'));
+    expect(screen.getByRole('tab', { name: 'Văn bản' })).toBeTruthy();
+    expect(screen.queryByTestId('board-tab')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Bảng task' }));
+    expect(screen.getByTestId('board-tab').textContent).toBe('freelancer');
+    expect(screen.queryByText(/HỢP ĐỒNG DỊCH VỤ/)).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Văn bản' }));
+    expect(screen.getByText(/HỢP ĐỒNG DỊCH VỤ/)).toBeTruthy();
+  });
+
+  it('a cancelled contract that was signed keeps its board tab; one cancelled before signing has none', () => {
+    const cancelled = view('cancelled', 'client');
+    show({ ...cancelled, contract: { ...cancelled.contract, signed_at: '2026-10-21T03:00:00Z' } });
+    expect(screen.getByRole('tab', { name: 'Bảng task' })).toBeTruthy();
+    cleanup();
+    show(view('cancelled', 'client'));
+    expect(screen.queryByRole('tab', { name: 'Bảng task' })).toBeNull();
+  });
+
+  it('opens on the task board when asked (?ctab=board) and reports tab changes', () => {
+    m.view = view('signed', 'client');
+    const onTabChange = vi.fn();
+    render(<ContractDetail lang="VN" id="k1" onBack={vi.fn()} initialTab="board" onTabChange={onTabChange} />);
+    expect(screen.getByTestId('board-tab').textContent).toBe('client');
+    fireEvent.click(screen.getByRole('tab', { name: 'Văn bản' }));
+    expect(onTabChange).toHaveBeenCalledWith('doc');
   });
 });

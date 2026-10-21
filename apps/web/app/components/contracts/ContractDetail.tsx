@@ -29,7 +29,8 @@ import {
 import { formatDate } from '../../../lib/format';
 import { useJob } from '../../../lib/jobs';
 import MoneyInput from '../client/MoneyInput';
-import { DetailsLayout, Dialog, DIALOG_BTN } from '../project-ui';
+import { DetailsLayout, Dialog, DIALOG_BTN, FilterTabs } from '../project-ui';
+import BoardTab from './BoardTab';
 
 type Lang = 'VN' | 'EN';
 type Errors = Record<string, string>;
@@ -68,15 +69,32 @@ function Field({ id, label, error, children }: { id: string; label: string; erro
   );
 }
 
-export default function ContractDetail({ lang, id, onBack }: { lang: Lang; id: string; onBack: () => void }) {
-  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
-  const { data: v, refetch } = useContract(id);
-  if (!v) return <p className="text-xs text-text-muted">{t('Đang tải hợp đồng…', 'Loading the contract…')}</p>;
-  // keyed by version: a new version (saved here or by the other side) resets every form to it
-  return <Loaded key={`${v.contract.id}-${v.contract.version}-${v.contract.status}`} lang={lang} v={v} refetch={refetch} onBack={onBack} />;
+export type ContractTab = 'doc' | 'board';
+
+interface ContractDetailProps {
+  lang: Lang;
+  id: string;
+  onBack: () => void;
+  /** Tab to open on; "board" is the task board of a signed contract (?ctab=board). */
+  initialTab?: ContractTab;
+  onTabChange?: (tab: ContractTab) => void;
 }
 
-function Loaded({ lang, v, refetch, onBack }: { lang: Lang; v: ContractView; refetch: () => unknown; onBack: () => void }) {
+export default function ContractDetail({ lang, id, onBack, initialTab = 'doc', onTabChange }: ContractDetailProps) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const { data: v, refetch } = useContract(id);
+  // held here, not in Loaded: signing or cancelling re-keys Loaded and must not throw the user off their tab
+  const [tab, setTab] = useState<ContractTab>(initialTab);
+  if (!v) return <p className="text-xs text-text-muted">{t('Đang tải hợp đồng…', 'Loading the contract…')}</p>;
+  const choose = (next: ContractTab) => {
+    setTab(next);
+    onTabChange?.(next);
+  };
+  // keyed by version: a new version (saved here or by the other side) resets every form to it
+  return <Loaded key={`${v.contract.id}-${v.contract.version}-${v.contract.status}`} lang={lang} v={v} refetch={refetch} onBack={onBack} tab={tab} onTab={choose} />;
+}
+
+function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: ContractView; refetch: () => unknown; onBack: () => void; tab: ContractTab; onTab: (t: ContractTab) => void }) {
   const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
   const c = v.contract;
   const mine = v.my_role;
@@ -84,9 +102,25 @@ function Loaded({ lang, v, refetch, onBack }: { lang: Lang; v: ContractView; ref
   const open = c.status === 'draft' || c.status === 'sent';
   const other = v.parties.find((p) => p.role !== party);
   const changes = v.previous ? termsChanges(v.previous.terms, v.terms, lang) : null;
+  // a board can only exist once the contract was signed, and stays readable after it is cancelled
+  const hasBoard = c.status === 'signed' || (c.status === 'cancelled' && c.signed_at !== null);
+  const onBoard = hasBoard && tab === 'board';
 
   return (
     <DetailsLayout
+      tabs={
+        hasBoard && (
+          <FilterTabs
+            ariaLabel={t('Phần của hợp đồng', 'Part of the contract')}
+            active={tab}
+            onChange={onTab}
+            tabs={[
+              { id: 'doc', label: t('Văn bản', 'Document') },
+              { id: 'board', label: t('Bảng task', 'Task board') },
+            ]}
+          />
+        )
+      }
       onBack={onBack}
       backLabel={t('Danh sách hợp đồng', 'All contracts')}
       title={v.job_title}
@@ -116,9 +150,10 @@ function Loaded({ lang, v, refetch, onBack }: { lang: Lang; v: ContractView; ref
           {t('Lý do', 'Reason')}: {c.decline_reason || c.cancel_reason}
         </p>
       )}
-      {party === 'client' && open && <Editor lang={lang} v={v} />}
-      {party === 'freelancer' && open && <PartyForm lang={lang} v={v} />}
-      {changes && (
+      {onBoard && <BoardTab lang={lang} contract={c} myRole={mine} />}
+      {!onBoard && party === 'client' && open && <Editor lang={lang} v={v} />}
+      {!onBoard && party === 'freelancer' && open && <PartyForm lang={lang} v={v} />}
+      {!onBoard && changes && (
         <section aria-label={t(`Thay đổi so với phiên bản ${v.previous!.version}`, `Changes since version ${v.previous!.version}`)} className={CARD}>
           <h3 className={H3}>{t(`Thay đổi so với phiên bản ${v.previous!.version}`, `Changes since version ${v.previous!.version}`)}</h3>
           {changes.length === 0 ? (
@@ -134,9 +169,11 @@ function Loaded({ lang, v, refetch, onBack }: { lang: Lang; v: ContractView; ref
           )}
         </section>
       )}
-      <div className={CARD}>
-        <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-slate-800 dark:text-slate-200">{v.doc_text}</pre>
-      </div>
+      {!onBoard && (
+        <div className={CARD}>
+          <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-slate-800 dark:text-slate-200">{v.doc_text}</pre>
+        </div>
+      )}
     </DetailsLayout>
   );
 }
