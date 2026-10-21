@@ -18,15 +18,24 @@ import (
 
 // LockBoard reads a contract's board FOR UPDATE (ErrNotFound when it has none).
 func (t *Tx) LockBoard(ctx context.Context, contractID uuid.UUID) (*entity.Board, error) {
+	return t.board(ctx, contractID, " FOR UPDATE")
+}
+
+// Board reads a contract's board without locking it (ErrNotFound when it has none).
+func (t *Tx) Board(ctx context.Context, contractID uuid.UUID) (*entity.Board, error) {
+	return t.board(ctx, contractID, "")
+}
+
+func (t *Tx) board(ctx context.Context, contractID uuid.UUID, lock string) (*entity.Board, error) {
 	var b entity.Board
 	err := t.tx.QueryRow(ctx, `SELECT contract_id, template, label_names, created_at, updated_at
-		FROM job.boards WHERE contract_id = $1 FOR UPDATE`, contractID).
+		FROM job.boards WHERE contract_id = $1`+lock, contractID).
 		Scan(&b.ContractID, &b.Template, &b.LabelNames, &b.CreatedAt, &b.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, fmt.Errorf("Tx.LockBoard: %w", ErrNotFound)
+		return nil, fmt.Errorf("Tx.Board: %w", ErrNotFound)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("Tx.LockBoard: %w", err)
+		return nil, fmt.Errorf("Tx.Board: %w", err)
 	}
 	return &b, nil
 }

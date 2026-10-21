@@ -38,6 +38,10 @@ var (
 	ErrContractChanged     = errors.New("contract changed since that version")
 	ErrPartyInfoRequired   = errors.New("both parties must fill in their legal identity first")
 	ErrNDALockedByContract = errors.New("nda locked by a sent contract")
+	// Wave 2 part B (task boards)
+	ErrBoardExists    = errors.New("the contract already has a board")
+	ErrBoardLocked    = errors.New("the board is read-only: the contract is cancelled")
+	ErrColumnNotEmpty = errors.New("the column still has cards")
 )
 
 // InvitationLimitError is a batch of invitations that would pass the per-job limits; DailyLeft and

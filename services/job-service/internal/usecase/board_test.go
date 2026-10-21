@@ -95,9 +95,9 @@ func TestSummarizeBoard_ArchivedNotCounted_EmptyIsZero(t *testing.T) {
 func TestSummarizeBoard_Overdue_VNToday(t *testing.T) {
 	cols, cards, items := board3(t)
 	yesterday, today := "2026-10-20", "2026-10-21" // contractNow is 23:30 on the 21st in Vietnam
-	cards[0].DueDate = &yesterday                   // A is in Done: never overdue
-	cards[1].DueDate = &yesterday                   // B: overdue
-	cards[2].DueDate = &today                       // C: due today is not overdue
+	cards[0].DueDate = &yesterday                  // A is in Done: never overdue
+	cards[1].DueDate = &yesterday                  // B: overdue
+	cards[2].DueDate = &today                      // C: due today is not overdue
 	s := SummarizeBoard(cols, cards, items, contractNow)
 	if len(s.Overdue) != 1 || s.Overdue[0].CardID != cards[1].ID || s.Overdue[0].DueDate != yesterday {
 		t.Fatalf("want only B overdue, got %+v", s.Overdue)

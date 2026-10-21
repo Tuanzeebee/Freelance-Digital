@@ -31,6 +31,8 @@ const (
 	TopicContractSigned      = "job.contract_signed"
 	TopicContractDeclined    = "job.contract_declined"
 	TopicContractCancelled   = "job.contract_cancelled"
+	// Wave 2 part B: a signal for open board screens, never a notification.
+	TopicBoardChanged = "job.board_changed"
 )
 
 // eventSchemaVersion is the schema_version of every payload below.
@@ -93,6 +95,12 @@ func closedEvent(j *entity.Job, closedBy, reason string, applicants []uuid.UUID)
 func contractEvent(c *entity.Contract, title string, recipients ...uuid.UUID) jobEvent {
 	return jobEvent{JobID: c.JobID, JobTitle: title, ClientID: c.ClientID, ContractID: c.ID, Version: c.Version,
 		RecipientIDs: append([]uuid.UUID{}, recipients...)}
+}
+
+// boardChangedEvent is the payload of job.board_changed: ids only, to both parties of the contract.
+func boardChangedEvent(c *entity.Contract) jobEvent {
+	return jobEvent{JobID: c.JobID, ClientID: c.ClientID, ContractID: c.ID,
+		RecipientIDs: []uuid.UUID{c.ClientID, c.FreelancerID}}
 }
 
 // enqueueJobEvent stamps ev with a fresh event id and the time and writes it to the outbox in tx, so
