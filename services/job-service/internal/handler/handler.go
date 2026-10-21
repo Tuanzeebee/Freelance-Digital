@@ -45,6 +45,7 @@ type Handler struct {
 	// Contracts and Chain serve the wave 2 routes (contracts.go); main sets them after New.
 	Contracts *usecase.ContractUsecase
 	Chain     *usecase.ChainUsecase
+	Boards    *usecase.BoardUsecase
 
 	downloads chan struct{} // semaphore of maxDownloads slots
 	scans     chan struct{} // semaphore of maxScans slots
@@ -107,6 +108,8 @@ func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fib
 	api.Get("/jobs/:id/revisions", requireIdentity, read, h.jobRevisions)
 	api.Post("/me/proposals/:pid/reconfirm", requireIdentity, write, h.reconfirmProposal)
 	h.registerContracts(api, requireIdentity, optionalIdentity, read, write)
+	// dragging a card is one write per drop, so board writes get a budget of their own
+	h.registerBoards(api, requireIdentity, read, h.rateLimit("board", 120, time.Minute))
 
 	// Roles are checked in the usecase: a moderator closes through the same call as the owner.
 	api.Get("/moderation/jobs", requireIdentity, read, h.flaggedJobs)
@@ -259,6 +262,12 @@ func fail(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusBadRequest, "PARTY_INFO_REQUIRED", "both parties must fill in their legal name and address first")
 	case errors.Is(err, usecase.ErrNDALockedByContract):
 		return Fail(c, fiber.StatusConflict, "NDA_LOCKED_BY_CONTRACT", "a contract was sent; take it back to draft before changing the NDA")
+	case errors.Is(err, usecase.ErrBoardExists):
+		return Fail(c, fiber.StatusConflict, "BOARD_EXISTS", "this contract already has a task board")
+	case errors.Is(err, usecase.ErrBoardLocked):
+		return Fail(c, fiber.StatusConflict, "BOARD_LOCKED", "the contract was cancelled; the board is read-only")
+	case errors.Is(err, usecase.ErrColumnNotEmpty):
+		return Fail(c, fiber.StatusConflict, "COLUMN_NOT_EMPTY", "move the cards to another column first")
 	case errors.Is(err, usecase.ErrJobChanged):
 		return Fail(c, fiber.StatusConflict, "JOB_CHANGED", "the job changed again since that revision; read the changes first")
 	case errors.Is(err, usecase.ErrRateLimited):

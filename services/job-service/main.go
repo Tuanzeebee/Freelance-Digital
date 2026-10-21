@@ -109,7 +109,7 @@ func main() {
 		return c.SendString("# HELP job_service_up 1 while job-service is running.\n# TYPE job_service_up gauge\njob_service_up 1\n")
 	})
 	h := handler.New(jobs, files, proposals, invitations, redisx.NewRateLimiter(rdb))
-	h.Contracts, h.Chain = usecase.NewContractUsecase(store), chain
+	h.Contracts, h.Chain, h.Boards = usecase.NewContractUsecase(store), chain, usecase.NewBoardUsecase(store)
 	h.Register(app, goauth.InternalAuth(cfg.InternalHMACSecret),
 		goauth.InternalAuth(cfg.InternalHMACSecret, goauth.InternalAuthOptions{Optional: true}))
 
