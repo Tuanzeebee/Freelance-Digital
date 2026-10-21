@@ -13,6 +13,8 @@ import (
 	"sort"
 	"strings"
 	"unicode/utf8"
+
+	filescan "github.com/Tuanzeebee/Freelance-Digital/packages/go-filescan"
 )
 
 // ErrInvalidZip wraps every validation failure of an uploaded bundle so the
@@ -140,7 +142,7 @@ func InspectZipReader(r io.ReaderAt, size int64, limits ZipLimits) (*ZipInfo, er
 		h.Write(lenBuf[:])
 		h.Write(content)
 
-		preview.Tree = append(preview.Tree, PreviewEntry{Path: f.Name, Size: int64(len(content))})
+		preview.Tree = append(preview.Tree, PreviewEntry{Path: filescan.StripFormat(f.Name), Size: int64(len(content))})
 		ext := strings.TrimPrefix(strings.ToLower(path.Ext(f.Name)), ".")
 		if ext == "" {
 			ext = "(none)"
@@ -148,7 +150,7 @@ func InspectZipReader(r io.ReaderAt, size int64, limits ZipLimits) (*ZipInfo, er
 		preview.Languages[ext]++
 		if depth := strings.Count(f.Name, "/"); isReadme(f.Name) && (readmeDepth < 0 || depth < readmeDepth) {
 			if text, ok := readmeText(content); ok {
-				preview.Readme = &PreviewReadme{Path: f.Name, Text: text}
+				preview.Readme = &PreviewReadme{Path: filescan.StripFormat(f.Name), Text: text}
 				readmeDepth = depth
 			}
 		}

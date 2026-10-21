@@ -3,6 +3,8 @@ package usecase
 import (
 	"strings"
 	"testing"
+
+	filescan "github.com/Tuanzeebee/Freelance-Digital/packages/go-filescan"
 )
 
 func TestCleanFilename_UntrustedNames_SafeDisplayName(t *testing.T) {
@@ -14,10 +16,11 @@ func TestCleanFilename_UntrustedNames_SafeDisplayName(t *testing.T) {
 		"/":                      "",
 		"":                       "",
 		"dir/":                   "dir",
+		"invoice\u202efdp.exe":   "invoicefdp.exe", // RTLO would render it as "invoiceexe.pdf"
 		strings.Repeat("é", 250): strings.Repeat("é", 200),
 	} {
-		if got := cleanFilename(in); got != want {
-			t.Errorf("cleanFilename(%q) = %q, want %q", in, got, want)
+		if got := filescan.CleanFilename(in); got != want {
+			t.Errorf("CleanFilename(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

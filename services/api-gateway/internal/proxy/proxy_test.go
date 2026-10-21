@@ -4,9 +4,12 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gofiber/fiber/v2"
+
+	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
 )
 
 // upstream echoes its name so the test can see which service got the call.
@@ -207,5 +210,233 @@ func TestRegister_RoutesCasePathsToDisputeService(t *testing.T) {
 			t.Errorf("%s %s authed=%v: got %d %q, want %d %q",
 				tc.method, tc.path, tc.authed, resp.StatusCode, body, tc.wantStatus, tc.wantBody)
 		}
+	}
+}
+
+func TestRegister_JobRoutes_ForwardToJobService(t *testing.T) {
+	user, job := upstream("user"), upstream("job")
+	defer user.Close()
+	defer job.Close()
+
+	app := fiber.New()
+	Register(app, Config{UserServiceURL: user.URL, AssetServiceURL: user.URL, EscrowServiceURL: user.URL,
+		DisputeServiceURL: user.URL, JobServiceURL: job.URL, RequireAuth: requireAuth, OptionalAuth: optionalAuth})
+
+	for _, tc := range []struct {
+		method, path string
+		authed       bool
+		wantStatus   int
+		wantBody     string
+	}{
+		// public browse: guests too
+		{"GET", "/api/v1/jobs", false, 200, "job"},
+		{"GET", "/api/v1/jobs?category=design&skills=figma,ui", false, 200, "job"},
+		{"GET", "/api/v1/jobs/7c0a", false, 200, "job"},
+		// everything else needs a token before it reaches job-service, file downloads
+		// included (ruling 40: any signed-in account)
+		{"GET", "/api/v1/jobs/7c0a/attachments/9d1b/content", false, 401, ""},
+		{"GET", "/api/v1/jobs/7c0a/attachments/9d1b/content", true, 200, "job"},
+		{"POST", "/api/v1/jobs", false, 401, ""},
+		{"POST", "/api/v1/jobs", true, 200, "job"},
+		{"PUT", "/api/v1/jobs/7c0a", false, 401, ""},
+		{"PUT", "/api/v1/jobs/7c0a", true, 200, "job"},
+		{"POST", "/api/v1/jobs/7c0a/publish", true, 200, "job"},
+		{"DELETE", "/api/v1/jobs/7c0a", false, 401, ""},
+		{"POST", "/api/v1/jobs/7c0a/attachments", false, 401, ""},
+		{"POST", "/api/v1/jobs/7c0a/attachments/9d1b/complete", true, 200, "job"},
+		{"DELETE", "/api/v1/jobs/7c0a/attachments/9d1b", true, 200, "job"},
+		{"POST", "/api/v1/jobs/7c0a/attachments/9d1b/content", false, 401, ""},
+		{"GET", "/api/v1/jobs/7c0a/proposals", false, 401, ""},
+		{"GET", "/api/v1/jobs/7c0a/proposals", true, 200, "job"},
+		// NDA text, acceptance and access log: a guest hits the 401 here, so the web can prompt a sign-in
+		{"GET", "/api/v1/jobs/7c0a/nda", false, 401, ""},
+		{"GET", "/api/v1/jobs/7c0a/nda", true, 200, "job"},
+		{"POST", "/api/v1/jobs/7c0a/nda/accept", false, 401, ""},
+		{"POST", "/api/v1/jobs/7c0a/nda/accept", true, 200, "job"},
+		{"GET", "/api/v1/jobs/7c0a/access-log", false, 401, ""},
+		{"GET", "/api/v1/jobs/7c0a/access-log", true, 200, "job"},
+		// ADR-014: the NDA file and NDA versions; nda-templates reads like a job id here
+		// (guest passes, job-service asks for the identity)
+		{"GET", "/api/v1/jobs/7c0a/nda/file", false, 401, ""},
+		{"GET", "/api/v1/jobs/7c0a/nda/file?version=1", true, 200, "job"},
+		{"POST", "/api/v1/jobs/7c0a/nda/versions/preview", false, 401, ""},
+		{"POST", "/api/v1/jobs/7c0a/nda/versions/preview", true, 200, "job"},
+		{"POST", "/api/v1/jobs/7c0a/nda/versions", false, 401, ""},
+		{"POST", "/api/v1/jobs/7c0a/nda/versions", true, 200, "job"},
+		{"GET", "/api/v1/jobs/nda-templates", true, 200, "job"},
+		{"GET", "/api/v1/me/jobs", false, 401, ""},
+		{"GET", "/api/v1/me/jobs", true, 200, "job"},
+		{"GET", "/api/v1/me/proposals", true, 200, "job"},
+		{"GET", "/api/v1/moderation/jobs", false, 401, ""},
+		{"GET", "/api/v1/moderation/jobs", true, 200, "job"},
+		{"POST", "/api/v1/moderation/jobs/7c0a/close", true, 200, "job"},
+		// the rest of the API stays where it was
+		{"GET", "/api/v1/me", true, 200, "user"},
+	} {
+		req := httptest.NewRequest(tc.method, tc.path, nil)
+		if tc.authed {
+			req.Header.Set("Authorization", "Bearer x")
+		}
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatalf("%s %s: %v", tc.method, tc.path, err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != tc.wantStatus || (tc.wantBody != "" && string(body) != tc.wantBody) {
+			t.Errorf("%s %s authed=%v: got %d %q, want %d %q",
+				tc.method, tc.path, tc.authed, resp.StatusCode, body, tc.wantStatus, tc.wantBody)
+		}
+	}
+}
+
+func TestRegister_MatchingOnlyMatchRoute(t *testing.T) {
+	user, ai := upstream("user"), upstream("ai")
+	defer user.Close()
+	defer ai.Close()
+
+	app := fiber.New()
+	Register(app, Config{UserServiceURL: user.URL, AssetServiceURL: user.URL, EscrowServiceURL: user.URL,
+		DisputeServiceURL: user.URL, JobServiceURL: user.URL, AIServiceURL: ai.URL,
+		RequireAuth: requireAuth, OptionalAuth: optionalAuth})
+
+	for _, tc := range []struct {
+		method, path string
+		authed       bool
+		wantStatus   int
+		wantBody     string
+	}{
+		{"POST", "/api/v1/matching/match", true, 200, "ai"},
+		{"POST", "/api/v1/matching/match", false, 401, ""},
+		// ai-service has no auth: nothing else under /matching may reach it
+		{"POST", "/api/v1/matching/freelancer/register", true, 200, "user"},
+		{"POST", "/api/v1/matching/freelancer/register", false, 401, ""},
+		{"GET", "/api/v1/matching/health", true, 200, "user"},
+		{"POST", "/api/v1/pricing/job-budget", true, 200, "ai"},
+		{"POST", "/api/v1/pricing/job-budget", false, 401, ""},
+		{"POST", "/api/v1/pricing/suggest-price", true, 200, "user"},
+	} {
+		req := httptest.NewRequest(tc.method, tc.path, nil)
+		if tc.authed {
+			req.Header.Set("Authorization", "Bearer x")
+		}
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatalf("%s %s: %v", tc.method, tc.path, err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != tc.wantStatus || (tc.wantBody != "" && string(body) != tc.wantBody) {
+			t.Errorf("%s %s authed=%v: got %d %q, want %d %q",
+				tc.method, tc.path, tc.authed, resp.StatusCode, body, tc.wantStatus, tc.wantBody)
+		}
+	}
+}
+
+// notifRoutes sends each request through a fresh Register with user and notification upstreams.
+func notifRoutes(t *testing.T, cases []struct {
+	method, path string
+	authed       bool
+	wantStatus   int
+	wantBody     string
+}) {
+	t.Helper()
+	user, notif := upstream("user"), upstream("notification")
+	defer user.Close()
+	defer notif.Close()
+
+	app := fiber.New()
+	Register(app, Config{UserServiceURL: user.URL, AssetServiceURL: user.URL, EscrowServiceURL: user.URL,
+		DisputeServiceURL: user.URL, JobServiceURL: user.URL, AIServiceURL: user.URL, NotificationServiceURL: notif.URL,
+		RequireAuth: requireAuth, OptionalAuth: optionalAuth})
+
+	for _, tc := range cases {
+		req := httptest.NewRequest(tc.method, tc.path, nil)
+		if tc.authed {
+			req.Header.Set("Authorization", "Bearer x")
+		}
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatalf("%s %s: %v", tc.method, tc.path, err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != tc.wantStatus || (tc.wantBody != "" && string(body) != tc.wantBody) {
+			t.Errorf("%s %s authed=%v: got %d %q, want %d %q",
+				tc.method, tc.path, tc.authed, resp.StatusCode, body, tc.wantStatus, tc.wantBody)
+		}
+	}
+}
+
+func TestRegister_NotificationRoutes_RequireAuthAndForward(t *testing.T) {
+	notifRoutes(t, []struct {
+		method, path string
+		authed       bool
+		wantStatus   int
+		wantBody     string
+	}{
+		{"GET", "/api/v1/me/notifications", false, 401, ""},
+		{"GET", "/api/v1/me/notifications?limit=20&cursor=abc", true, 200, "notification"},
+		{"POST", "/api/v1/me/notifications/read-all", false, 401, ""},
+		{"POST", "/api/v1/me/notifications/read-all", true, 200, "notification"},
+		{"POST", "/api/v1/me/notifications/7c0a/read", false, 401, ""},
+		{"POST", "/api/v1/me/notifications/7c0a/read", true, 200, "notification"},
+	})
+}
+
+func TestRegister_NotificationRoutes_NotShadowedByUserCatchAll(t *testing.T) {
+	notifRoutes(t, []struct {
+		method, path string
+		authed       bool
+		wantStatus   int
+		wantBody     string
+	}{
+		{"GET", "/api/v1/me/notifications", true, 200, "notification"},
+		{"POST", "/api/v1/me/notifications/7c0a/read", true, 200, "notification"},
+		// neighbours under /me stay on user-service
+		{"GET", "/api/v1/me", true, 200, "user"},
+		{"GET", "/api/v1/me/notification-settings", true, 200, "user"},
+	})
+}
+
+// /matching/match costs ai-service up to ~1s of CPU (VI translation), so it is
+// limited per account: one over aiPerMinute is 429, another account still passes.
+func TestRegister_MatchingLimitedPerAccount(t *testing.T) {
+	user, ai := upstream("user"), upstream("ai")
+	defer user.Close()
+	defer ai.Close()
+
+	// Like the real JWT middleware: the last byte of the bearer value stands in for the account.
+	auth := func(c *fiber.Ctx) error {
+		tok := c.Get("Authorization")
+		if tok == "" {
+			return c.SendStatus(fiber.StatusUnauthorized)
+		}
+		claims := &goauth.AccessClaims{}
+		claims.AccountID[0] = tok[len(tok)-1]
+		c.Locals(goauth.LocalClaims, claims)
+		return c.Next()
+	}
+	app := fiber.New()
+	Register(app, Config{UserServiceURL: user.URL, AssetServiceURL: user.URL, EscrowServiceURL: user.URL,
+		DisputeServiceURL: user.URL, JobServiceURL: user.URL, AIServiceURL: ai.URL, RequireAuth: auth, OptionalAuth: optionalAuth})
+
+	call := func(token string) (int, string) {
+		req := httptest.NewRequest("POST", "/api/v1/matching/match", nil)
+		req.Header.Set("Authorization", token)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(body)
+	}
+	for i := range aiPerMinute {
+		if status, _ := call("Bearer a"); status != 200 {
+			t.Fatalf("call %d: %d, want 200", i+1, status)
+		}
+	}
+	if status, body := call("Bearer a"); status != 429 || !strings.Contains(body, `"RATE_LIMITED"`) {
+		t.Fatalf("over the limit: %d %s, want 429 RATE_LIMITED", status, body)
+	}
+	if status, _ := call("Bearer b"); status != 200 {
+		t.Fatalf("another account: %d, want 200", status)
 	}
 }

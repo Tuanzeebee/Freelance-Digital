@@ -262,6 +262,24 @@ class _HomeScreenState extends State<HomeScreen> {
                                 )),
                         ]),
                   ),
+                Padding(
+                    padding: inset,
+                    child: Wrap(spacing: 8 * scale, children: [
+                      TextButton.icon(
+                          onPressed: () => context.push(RouteNames.jobs),
+                          icon:
+                              const Icon(Icons.work_outline_rounded, size: 18),
+                          label: const Text('Danh sách Job')),
+                      TextButton.icon(
+                          onPressed: () => context.push(RouteNames.jobCreate),
+                          icon: const Icon(Icons.add_rounded, size: 18),
+                          label: const Text('Đăng job mới')),
+                      TextButton.icon(
+                          onPressed: () => context.push(RouteNames.jobMatching),
+                          icon:
+                              const Icon(Icons.auto_awesome_rounded, size: 18),
+                          label: const Text('AI Matching')),
+                    ])),
               ]),
         ),
         bottomNavigationBar: HomeBottomNav(

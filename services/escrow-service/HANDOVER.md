@@ -4,7 +4,7 @@
 > **Đọc file này trước** khi sửa bất cứ gì liên quan tới mua bán, thanh toán, hoàn tiền, trả tiền seller hay proof, dù người sửa là người hay AI.
 > Tài liệu liên quan:
 > - Spec: [05_ESCROW_TRANSACTIONS.md](../asset-service/05_ESCROW_TRANSACTIONS.md). Phần nào xung đột thì ADR thắng.
-> - Quyết định: [ADR-004](../../docs/decisions/004-escrow-dual-rail.md).
+> - Quyết định: [ADR-004](../../docs/decisions/004-escrow-dual-rail.md), [ADR-011](../../docs/decisions/011-payment-vietqr-primary-crypto-demo.md) (VietQR là kênh tiền thật, ví chỉ demo).
 > - Vận hành: [RUNBOOK.md](RUNBOOK.md).
 > - API: [api/openapi.yaml](api/openapi.yaml).
 > - E2E: [asset-service/test/e2e](../asset-service/test/e2e/README.md) (`e2e_escrow.py`).
@@ -14,8 +14,8 @@
 ## 1. Module này làm gì (30 giây)
 
 Buyer mua một asset và **chọn đúng một trong hai cách trả** (mỗi đơn chỉ một rail, không đổi giữa chừng):
-- **Chuyển khoản QR (`FIAT_QR`):** không cần ví. Ảnh VietQR có sẵn số tiền và mã đơn; ngân hàng/provider gọi webhook có chữ ký.
-- **Ví Web3 (`ONCHAIN_WALLET`):** AVAX trên Fuji, gửi từ ví của chính buyer tới địa chỉ treasury, kèm mã tham chiếu 32 byte trong `data`. blockchain-service verify receipt.
+- **Chuyển khoản QR (`FIAT_QR`), kênh tiền thật duy nhất (ADR-011):** không cần ví. Ảnh VietQR có sẵn số tiền và mã đơn; ngân hàng/provider gọi webhook có chữ ký.
+- **Ví Web3 (`ONCHAIN_WALLET`), chỉ demo (ADR-011):** AVAX testnet trên Fuji, gửi từ ví của chính buyer tới địa chỉ treasury, kèm mã tham chiếu 32 byte trong `data`. blockchain-service verify receipt. Vẫn giữ và vẫn làm tiếp cho demo, nhưng tắt ở môi trường có người dùng thật.
 
 Sau khi tiền vào, cả hai rail đi chung một state machine:
 - Đơn chuyển sang `CLAIM_WINDOW`, buyer tải được file ngay.
@@ -32,6 +32,7 @@ Mọi thay đổi trạng thái được hash-chain và anchor Merkle root lên 
 5. `order_events` và `ledger_entries` là append-only. Ledger cân theo `(txn_group, currency)` nhờ trigger deferred. Refund không vượt payment (trigger).
 6. Identity chỉ lấy từ header `X-User-*` do gateway ký HMAC. Step-up 2FA lấy từ `X-User-AMR` (ký riêng).
 7. Lỗi anchor không bao giờ chặn luồng tiền.
+8. **Rail ví chỉ chạy trên Fuji 43113** (`config.Load` từ chối chain khác khi `APP_ENV=production`). Môi trường có người dùng thật để trống `PAYMENT_TREASURY_ADDRESS`. Muốn đưa ví lên mainnet hay nhận tiền thật thì phải có ADR mới thay ADR-011; chỉ đổi config là không đủ.
 
 ---
 
@@ -110,7 +111,7 @@ escrow-worker mỗi ANCHOR_INTERVAL ──▶ Merkle root ──▶ anchor.reque
 
 **API:**
 - Public: `POST /payments/webhook/:provider` (xác thực bằng chữ ký), `GET /orders/:id/proof` (chỉ trả hash).
-- Buyer/seller: `POST /orders`, `GET /orders/:id`, `GET /orders/:id/timeline`, `POST /orders/:id/{cancel,chain-submission,confirm,dispute}`, `GET /me/orders?role=&asset_id=&status=`, `GET /me/escrow-summary`, `GET|POST|DELETE /me/payout-accounts` (POST cần step-up).
+- Buyer/seller: `POST /orders`, `GET /orders/payment-methods` (rail đang bật; ví chỉ có khi đặt treasury, ADR-011), `GET /orders/:id`, `GET /orders/:id/timeline`, `POST /orders/:id/{cancel,chain-submission,confirm,dispute}`, `GET /me/orders?role=&asset_id=&status=`, `GET /me/escrow-summary`, `GET|POST|DELETE /me/payout-accounts` (POST cần step-up).
 - Admin: `GET /admin/payments/unmatched`, `POST /admin/orders/:id/{resolve,clawback}`, `GET /admin/{payouts,refunds}[?status=]`, `GET /admin/{payouts,refunds}/:id/instructions` (có audit), `POST /admin/{payouts,refunds}/:id/mark-executed`.
 - Dev (tắt ở production): `POST /dev/simulate-payment`.
 
@@ -167,6 +168,9 @@ Số liệu lần cuối (2026-09-29, Go 1.26.8):
 
 | Việc | Ghi chú |
 |---|---|
+| **Làm lại escrow theo pháp lý** (owner quyết 2026-10-16) | M05 hiện là **mô hình C** (Prova nhận tiền tập trung rồi phân phối; rail ví = treasury Prova giữ AVAX). NĐ 52/2024/NĐ-CP xếp thu hộ/chi hộ, ví điện tử, cổng thanh toán vào dịch vụ trung gian thanh toán, cần giấy phép. Ba mô hình A/B/C và các lưu ý ở [ADR-010 §3.7](../../docs/decisions/010-independent-login-privy-wallet.md). Cần tư vấn pháp lý trước khi chạy tiền thật. |
+| Giá AVAX phía seller còn lệch ADR-011 D3 | `PriceFields` (`marketplace/ui.tsx`) và `AssetAssist.tsx` tự quy đổi VND ↔ AVAX theo tỉ giá thật (`lib/rate.ts`); `Price` hiện giá AVAX dưới giá VND mà không có nhãn demo. Checkout đã sửa (nhãn demo, ẩn ví khi rail tắt) |
+| Bật rail ví với tiền thật | chờ luật cho phép + luật sư xác nhận + ADR mới (ADR-011 D5) |
 | Provider thật (SePay/Casso/PayOS…) + reconcile sao kê (spec test 12) | chờ D1/D2 (pháp lý). Tách `PaymentProvider` khi viết implementation thứ hai (ADR-004 P10) |
 | Không có API xử lý payment `unmatched` | hiện admin hoàn tay qua ngân hàng (RUNBOOK) |
 | UI cho tài khoản nhận tiền / hàng đợi admin / timeline / summary | API đã có |

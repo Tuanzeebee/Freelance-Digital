@@ -1,0 +1,94 @@
+package usecase
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/entity"
+	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/queue"
+	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/repository"
+)
+
+// Routing keys of the job events on queue.ExchangePlatformEvents. notification-service reads them
+// (spec 2026-10-19-dot0-thong-bao, section 3); renaming one needs a new schema_version.
+const (
+	TopicProposalSubmitted = "job.proposal_submitted"
+	TopicProposalWithdrawn = "job.proposal_withdrawn"
+	TopicJobClosed         = "job.closed"
+	// Wave 1 (spec 2026-10-20-dot1 §3).
+	TopicProposalRejected  = "job.proposal_rejected"
+	TopicInvitationCreated = "job.invitation_created"
+	TopicJobUpdated        = "job.updated"
+	TopicNDAVersionCreated = "job.nda_version_created"
+)
+
+// eventSchemaVersion is the schema_version of every payload below.
+const eventSchemaVersion = 1
+
+// job.closed closed_by values.
+const (
+	closedByOwner      = "owner"
+	closedByModeration = "moderation"
+)
+
+// jobEvent is the payload of the three job events. Only the keys the notification text needs are
+// here: never the description, deliverables, audience, cover letter, price or days, because an nda
+// job's details must not leave job-service in a message. The proposal events carry proposal_id and
+// freelancer_id; job.closed carries closed_by, applicant_ids and, for a moderator, reason.
+type jobEvent struct {
+	EventID       uuid.UUID `json:"event_id"`
+	SchemaVersion int       `json:"schema_version"`
+	JobID         uuid.UUID `json:"job_id"`
+	JobTitle      string    `json:"job_title"`
+	ClientID      uuid.UUID `json:"client_id"`
+	ProposalID    uuid.UUID `json:"proposal_id,omitzero"`
+	FreelancerID  uuid.UUID `json:"freelancer_id,omitzero"`
+	ClosedBy      string    `json:"closed_by,omitempty"`
+	Reason        string    `json:"reason,omitempty"`
+	// ApplicantIDs: nil is left out (proposal events), an empty non-nil slice is written as [] so a
+	// job.closed with no applicants still has the key. closedEvent guarantees non-nil.
+	ApplicantIDs []uuid.UUID `json:"applicant_ids,omitzero"`
+	// FreelancerIDs: the freelancers one job.invitation_created invited.
+	FreelancerIDs []uuid.UUID `json:"freelancer_ids,omitzero"`
+	// job.updated: the revision, the names of the fields it changed (never their values) and whether it asks
+	// for reconfirmation; a pointer, so false is still written.
+	Revision      int      `json:"revision,omitempty"`
+	ChangedFields []string `json:"changed_fields,omitzero"`
+	Important     *bool    `json:"important,omitempty"`
+	// job.nda_version_created: the new version number and who to tell; recipient_ids is [] when nobody
+	// signed or applied yet, since the event is also the record of the version (D16).
+	Version      int         `json:"version,omitempty"`
+	RecipientIDs []uuid.UUID `json:"recipient_ids,omitzero"`
+	OccurredAt   time.Time   `json:"occurred_at"`
+}
+
+// proposalEvent is the payload of job.proposal_submitted and job.proposal_withdrawn.
+func proposalEvent(jobID uuid.UUID, title string, clientID uuid.UUID, p *entity.Proposal) jobEvent {
+	return jobEvent{JobID: jobID, JobTitle: title, ClientID: clientID, ProposalID: p.ID, FreelancerID: p.FreelancerID}
+}
+
+// closedEvent is the payload of job.closed. reason is empty unless a moderator closed the job.
+func closedEvent(j *entity.Job, closedBy, reason string, applicants []uuid.UUID) jobEvent {
+	if applicants == nil {
+		applicants = []uuid.UUID{}
+	}
+	return jobEvent{JobID: j.ID, JobTitle: j.Title, ClientID: j.ClientID, ClosedBy: closedBy, Reason: reason, ApplicantIDs: applicants}
+}
+
+// enqueueJobEvent stamps ev with a fresh event id and the time and writes it to the outbox in tx, so
+// the event exists exactly when the change it describes commits.
+func enqueueJobEvent(ctx context.Context, tx *repository.Tx, key string, ev jobEvent) error {
+	ev.EventID, ev.SchemaVersion, ev.OccurredAt = uuid.New(), eventSchemaVersion, time.Now().UTC()
+	payload, err := json.Marshal(ev)
+	if err != nil {
+		return fmt.Errorf("enqueueJobEvent %s: %w", key, err)
+	}
+	if err = tx.Enqueue(ctx, queue.ExchangePlatformEvents, key, payload); err != nil {
+		return fmt.Errorf("enqueueJobEvent %s: %w", key, err)
+	}
+	return nil
+}

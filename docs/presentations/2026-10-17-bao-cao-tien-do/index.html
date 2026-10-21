@@ -1,0 +1,2025 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Báo cáo tiến độ Prova</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+  /* Layout: fixed 1920×1080 stage scaled to the window. Every content slide = eyebrow + tag pill header, one h2, one content grid (Blue Professional grammar on Prova brand tokens). */
+  :root {
+    /* === THEME: Prova brand (navy ink, cobalt accent) on cool paper. Single light look by design. === */
+    --paper: #F6F8FC;
+    --ink: #0A2540;
+    --ink-soft: #3E5168;
+    --ink-faint: #7F90A6;
+    --cobalt: #0052FF;
+    --cobalt-08: rgba(0, 82, 255, 0.08);
+    --cobalt-04: rgba(0, 82, 255, 0.045);
+    --cobalt-20: rgba(0, 82, 255, 0.22);
+    --grid: rgba(10, 37, 64, 0.035);
+    --ok: #047857;
+    --ok-08: rgba(4, 120, 87, 0.09);
+    --plan: #B45309;
+    --plan-08: rgba(180, 83, 9, 0.09);
+    --bad: #B42318;
+    --bad-08: rgba(180, 35, 24, 0.07);
+    --white: #FFFFFF;
+    --stage-bg: #E6ECF5;
+    --slide-bg: var(--paper);
+
+    /* === TYPE (px at the 1920×1080 stage) === */
+    --font: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+    --t-hero: 150px;
+    --t-h1: 84px;
+    --t-h2: 60px;
+    --t-h3: 32px;
+    --t-body: 27px;
+    --t-small: 22px;
+    --t-label: 19px;
+
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    color-scheme: light;
+  }
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  /* ===========================================
+   FIXED 16:9 STAGE: MANDATORY BASE STYLES
+   Include this ENTIRE file in every presentation.
+   Slides are authored at 1920×1080 and scaled as a whole.
+   =========================================== */
+
+  /* 1. Lock the browser viewport */
+  html,
+  body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+  }
+
+  /* 2. Full-window deck viewport */
+  .deck-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+  }
+
+  /* 3. Fixed 16:9 design canvas.
+   JavaScript sets transform: translate(...) scale(...). */
+  .deck-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--slide-bg, #fff);
+  }
+
+  /* 4. Slides stack inside the fixed stage.
+   Content must be laid out at 1920×1080, not reflowed per device. */
+  .slide {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--slide-bg, #fff);
+  }
+
+  .slide.active,
+  .slide.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+  }
+
+  /* 5. Keep media inside authored slide bounds */
+  img,
+  video,
+  canvas,
+  svg {
+    max-width: 100%;
+    max-height: 100%;
+  }
+
+  /* 6. Presentation chrome stays outside the slide design system */
+  .deck-controls {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 1000;
+  }
+
+  /* 7. Print one fixed-size slide per page */
+  @media print {
+
+    html,
+    body {
+      width: 1920px;
+      height: auto;
+      overflow: visible;
+      background: #fff;
+    }
+
+    .deck-viewport {
+      position: static;
+      overflow: visible;
+      background: #fff;
+    }
+
+    .deck-stage {
+      position: static;
+      width: auto;
+      height: auto;
+      transform: none !important;
+      background: none;
+    }
+
+    .slide {
+      position: relative;
+      display: block !important;
+      visibility: visible !important;
+      opacity: 1 !important;
+      pointer-events: auto !important;
+      width: 1920px;
+      height: 1080px;
+      break-after: page;
+      page-break-after: always;
+    }
+
+    .slide:last-child {
+      break-after: auto;
+      page-break-after: auto;
+    }
+
+    .deck-controls {
+      display: none !important;
+    }
+  }
+
+  /* 8. Reduced motion */
+  @media (prefers-reduced-motion: reduce) {
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.2s !important;
+    }
+  }
+
+  /* === END viewport-base.css === */
+
+  /* === VIEWPORT: keep the stage clear of phone system bars === */
+  body {
+    font-family: var(--font);
+    color: var(--ink);
+    background: var(--stage-bg);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .deck-viewport {
+    top: env(safe-area-inset-top, 0px);
+    bottom: env(safe-area-inset-bottom, 0px);
+    left: env(safe-area-inset-left, 0px);
+    right: env(safe-area-inset-right, 0px);
+  }
+
+  /* === SLIDE SURFACE: faint blueprint grid + slide transition === */
+  .slide {
+    background-color: var(--paper);
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 48px 48px;
+    transform: translateX(40px);
+    transition: opacity 0.5s ease, transform 0.5s var(--ease), visibility 0.5s;
+  }
+
+  .slide.active {
+    transform: none;
+  }
+
+  .slide.prev {
+    transform: translateX(-40px);
+  }
+
+  .inner {
+    position: absolute;
+    inset: 84px 112px 116px;
+    display: flex;
+    flex-direction: column;
+    gap: 34px;
+  }
+
+  /* === REVEAL: staggered entrance on the visible slide (delay set with --d) === */
+  .reveal {
+    opacity: 0;
+    transform: translateY(26px);
+    transition: opacity 0.6s var(--ease), transform 0.6s var(--ease);
+    transition-delay: calc(var(--d, 0) * 90ms + 120ms);
+  }
+
+  .slide.visible .reveal {
+    opacity: 1;
+    transform: none;
+  }
+
+  .reveal-scale {
+    opacity: 0;
+    transform: scale(0.96);
+    transition: opacity 0.8s var(--ease), transform 0.8s var(--ease);
+    transition-delay: calc(var(--d, 0) * 90ms + 120ms);
+  }
+
+  .slide.visible .reveal-scale {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* === TYPE === */
+  h1,
+  h2,
+  h3 {
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.12;
+    color: var(--ink);
+    text-wrap: balance;
+  }
+
+  h1 {
+    font-size: var(--t-h1);
+  }
+
+  h2 {
+    font-size: var(--t-h2);
+    max-width: 1500px;
+  }
+
+  h3 {
+    font-size: var(--t-h3);
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  p,
+  li {
+    font-size: var(--t-body);
+    line-height: 1.55;
+    color: var(--ink-soft);
+  }
+
+  b,
+  strong {
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  .mono {
+    font-family: var(--mono);
+  }
+
+  /* === SLIDE HEADER: eyebrow left, tag pill right === */
+  .s-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .eyebrow {
+    font-size: var(--t-label);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--cobalt);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .eyebrow::before {
+    content: "";
+    width: 44px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--cobalt);
+  }
+
+  .pill {
+    font-size: var(--t-label);
+    font-weight: 600;
+    padding: 9px 20px;
+    border-radius: 100px;
+    background: var(--cobalt-08);
+    color: var(--cobalt);
+  }
+
+  .pill.done {
+    background: var(--ok-08);
+    color: var(--ok);
+  }
+
+  .pill.plan {
+    background: var(--plan-08);
+    color: var(--plan);
+  }
+
+  .pill.bad {
+    background: var(--bad-08);
+    color: var(--bad);
+  }
+
+  /* === CARDS === */
+  .card {
+    background: var(--cobalt-04);
+    border: 1.5px solid var(--cobalt-20);
+    border-radius: 18px;
+    padding: 32px 34px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  .card p {
+    font-size: 24px;
+    line-height: 1.5;
+  }
+
+  .card .top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .code {
+    font-family: var(--mono);
+    font-size: 19px;
+    font-weight: 600;
+    color: var(--cobalt);
+    letter-spacing: 0.02em;
+  }
+
+  .law {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 500;
+    color: var(--cobalt);
+    background: var(--cobalt-08);
+    padding: 6px 12px;
+    border-radius: 8px;
+    white-space: nowrap;
+  }
+
+  .laws {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: auto;
+  }
+
+  .st {
+    font-size: 18px;
+    font-weight: 700;
+    padding: 6px 14px;
+    border-radius: 100px;
+    white-space: nowrap;
+  }
+
+  .st.done {
+    color: var(--ok);
+    background: var(--ok-08);
+  }
+
+  .st.plan {
+    color: var(--plan);
+    background: var(--plan-08);
+  }
+
+  .st.wait {
+    color: var(--cobalt);
+    background: var(--cobalt-08);
+  }
+
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 26px;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 26px;
+  }
+
+  .grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 26px;
+  }
+
+  .fill {
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* === COVER === */
+  .cover .inner {
+    justify-content: center;
+    gap: 30px;
+    right: 860px;
+  }
+
+  .cover .brand {
+    font-size: var(--t-hero);
+    font-weight: 800;
+    letter-spacing: -0.045em;
+    line-height: 0.95;
+    color: var(--ink);
+  }
+
+  .cover .brand span {
+    color: var(--cobalt);
+  }
+
+  .cover .lede {
+    font-size: 38px;
+    line-height: 1.35;
+    color: var(--ink);
+    font-weight: 600;
+    max-width: 860px;
+    text-wrap: balance;
+  }
+
+  .cover .meta {
+    font-family: var(--mono);
+    font-size: 21px;
+    color: var(--ink-faint);
+    letter-spacing: 0.04em;
+  }
+
+  .cover-panel {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 820px;
+    background: var(--cobalt-04);
+    clip-path: polygon(14% 0, 100% 0, 100% 100%, 0% 100%);
+  }
+
+  .chain {
+    position: absolute;
+    right: 120px;
+    top: 150px;
+    width: 560px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .blk {
+    background: var(--white);
+    border: 1.5px solid var(--cobalt-20);
+    border-radius: 16px;
+    padding: 20px 24px;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 18px;
+    font-family: var(--mono);
+    font-size: 19px;
+    color: var(--ink-soft);
+    opacity: 0;
+    transform: translateX(30px);
+    transition: opacity 0.6s var(--ease), transform 0.6s var(--ease);
+  }
+
+  .blk .n {
+    color: var(--cobalt);
+    font-weight: 600;
+  }
+
+  .blk .ev {
+    color: var(--ink);
+    font-family: var(--font);
+    font-weight: 700;
+    font-size: 22px;
+  }
+
+  .blk .h {
+    grid-column: 2;
+    color: var(--ink-faint);
+    font-size: 17px;
+  }
+
+  .blk.anchor {
+    background: var(--cobalt);
+    border-color: var(--cobalt);
+    color: var(--white);
+  }
+
+  .blk.anchor .n,
+  .blk.anchor .ev,
+  .blk.anchor .h {
+    color: var(--white);
+  }
+
+  .link {
+    width: 3px;
+    height: 34px;
+    margin-left: 46px;
+    background: var(--cobalt);
+    transform-origin: top;
+    transform: scaleY(0);
+    transition: transform 0.4s var(--ease);
+  }
+
+  .chain-cap {
+    margin-top: 18px;
+    font-family: var(--mono);
+    font-size: 16px;
+    color: var(--ink-faint);
+    opacity: 0;
+    transition: opacity 0.6s ease 1.9s;
+  }
+
+  .slide.visible .blk {
+    opacity: 1;
+    transform: none;
+  }
+
+  .slide.visible .link {
+    transform: scaleY(1);
+  }
+
+  .slide.visible .chain-cap {
+    opacity: 1;
+  }
+
+  .chain> :nth-child(1) {
+    transition-delay: 0.30s;
+  }
+
+  .chain> :nth-child(2) {
+    transition-delay: 0.55s;
+  }
+
+  .chain> :nth-child(3) {
+    transition-delay: 0.70s;
+  }
+
+  .chain> :nth-child(4) {
+    transition-delay: 0.95s;
+  }
+
+  .chain> :nth-child(5) {
+    transition-delay: 1.10s;
+  }
+
+  .chain> :nth-child(6) {
+    transition-delay: 1.35s;
+  }
+
+  .chain> :nth-child(7) {
+    transition-delay: 1.50s;
+  }
+
+  .slide.visible .blk.anchor {
+    animation: pulse 1.6s ease 2.2s 1;
+  }
+
+  @keyframes pulse {
+
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 rgba(0, 82, 255, 0);
+    }
+
+    40% {
+      box-shadow: 0 0 0 14px rgba(0, 82, 255, 0.18);
+    }
+  }
+
+  .dots {
+    position: absolute;
+    left: 112px;
+    bottom: 120px;
+    display: grid;
+    grid-template-columns: repeat(3, 8px);
+    gap: 14px;
+    opacity: 0.3;
+  }
+
+  .dots i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--cobalt);
+  }
+
+  /* === AGENDA === */
+  .agenda {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0 56px;
+  }
+
+  .ag {
+    display: flex;
+    gap: 26px;
+    padding: 34px 0;
+    border-bottom: 1.5px solid var(--cobalt-20);
+  }
+
+  .ag .num {
+    font-size: 46px;
+    font-weight: 800;
+    color: var(--cobalt);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ag h3 {
+    margin-bottom: 8px;
+  }
+
+  .ag p {
+    font-size: 23px;
+  }
+
+  /* === METRICS === */
+  .metric {
+    background: var(--cobalt-04);
+    border: 1.5px solid var(--cobalt-20);
+    border-radius: 18px;
+    padding: 40px 36px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .metric .v {
+    font-size: 92px;
+    font-weight: 800;
+    color: var(--cobalt);
+    letter-spacing: -0.03em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .metric .v.warn {
+    color: var(--bad);
+  }
+
+  .metric .l {
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.3;
+  }
+
+  .metric p {
+    font-size: 22px;
+  }
+
+  .delta {
+    font-size: 20px;
+    font-weight: 700;
+  }
+
+  .delta.down {
+    color: var(--bad);
+  }
+
+  /* === SECTION DIVIDER === */
+  .divider .inner {
+    justify-content: center;
+    gap: 40px;
+  }
+
+  .divider .big {
+    font-size: 128px;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1;
+  }
+
+  .read {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 26px;
+    max-width: 1500px;
+  }
+
+  .read .card {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 22px;
+  }
+
+  .swatch {
+    flex: none;
+    width: 54px;
+    height: 54px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    font-family: var(--mono);
+    font-weight: 600;
+    font-size: 20px;
+  }
+
+  .swatch.mid {
+    background: var(--cobalt);
+    color: var(--white);
+  }
+
+  .swatch.right {
+    background: var(--bad-08);
+    color: var(--bad);
+    border: 1.5px solid var(--bad);
+  }
+
+  .swatch.left {
+    background: var(--plan-08);
+    color: var(--plan);
+    border: 1.5px solid var(--plan);
+  }
+
+  .toc {
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+  }
+
+  .toc span {
+    font-size: 22px;
+    font-weight: 600;
+    padding: 12px 22px;
+    border-radius: 100px;
+    border: 1.5px solid var(--cobalt-20);
+    background: var(--white);
+  }
+
+  .toc span b {
+    color: var(--cobalt);
+    margin-right: 8px;
+  }
+
+  /* === DIAGRAM SLIDES: image left, talking points right === */
+  .dia .frame {
+    position: absolute;
+    left: 96px;
+    top: 92px;
+    height: 896px;
+    width: 960px;
+    background: var(--white);
+    border: 1.5px solid var(--cobalt-20);
+    border-radius: 20px;
+    padding: 8px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+  }
+
+  .dia .frame img {
+    height: 876px;
+    width: auto;
+    display: block;
+  }
+
+  .dia .side {
+    position: absolute;
+    left: 1120px;
+    right: 104px;
+    top: 92px;
+    bottom: 116px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  .dia h2 {
+    font-size: 52px;
+  }
+
+  .pts {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .pts li {
+    display: grid;
+    grid-template-columns: 116px 1fr;
+    gap: 18px;
+    font-size: 25px;
+    line-height: 1.45;
+  }
+
+  .pts .stp {
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--cobalt);
+    background: var(--cobalt-08);
+    border-radius: 8px;
+    padding: 6px 0;
+    text-align: center;
+    height: fit-content;
+    margin-top: 3px;
+  }
+
+  .svc {
+    margin-top: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .svc span {
+    font-family: var(--mono);
+    font-size: 17px;
+    color: var(--ink-soft);
+    border: 1.5px solid var(--cobalt-20);
+    background: var(--white);
+    border-radius: 8px;
+    padding: 6px 12px;
+  }
+
+  /* === LEGAL === */
+  .risk .v {
+    font-size: 80px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    color: var(--bad);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .risk .v.c {
+    color: var(--cobalt);
+  }
+
+  .risk h3 {
+    font-size: 30px;
+  }
+
+  .callout {
+    background: var(--cobalt-08);
+    border-left: 6px solid var(--cobalt);
+    border-radius: 14px;
+    padding: 26px 32px;
+    font-size: 27px;
+    line-height: 1.5;
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .callout span {
+    font-weight: 400;
+    color: var(--ink-soft);
+  }
+
+  .duty {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 26px;
+  }
+
+  .duty .card {
+    gap: 12px;
+  }
+
+  .duty .card p {
+    font-size: 23px;
+  }
+
+  /* === SOLUTIONS === */
+  .sol .card {
+    gap: 12px;
+    padding: 28px 30px;
+  }
+
+  .sol .card.pick {
+    background: var(--white);
+    border: 2.5px solid var(--cobalt);
+  }
+
+  .sol h3 {
+    font-size: 28px;
+  }
+
+  .sol .card p {
+    font-size: 22px;
+  }
+
+  .ask {
+    font-family: var(--mono);
+    font-size: 17px;
+    color: var(--ink-faint);
+    margin-top: auto;
+  }
+
+  /* === ROADMAP: step circles fade into the future === */
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 30px;
+    position: relative;
+  }
+
+  .steps::before {
+    content: "";
+    position: absolute;
+    left: 40px;
+    right: 40px;
+    top: 39px;
+    height: 3px;
+    background: var(--cobalt-20);
+  }
+
+  .step {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    position: relative;
+  }
+
+  .circle {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: var(--cobalt);
+    color: var(--white);
+    display: grid;
+    place-items: center;
+    font-size: 32px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .step:nth-child(2) .circle {
+    opacity: 0.85;
+  }
+
+  .step:nth-child(3) .circle {
+    opacity: 0.7;
+  }
+
+  .step:nth-child(4) .circle {
+    opacity: 0.55;
+  }
+
+  .when {
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--cobalt);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .step p {
+    font-size: 24px;
+  }
+
+  /* === QUESTIONS === */
+  .qs {
+    list-style: none;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 22px 56px;
+  }
+
+  .qs li {
+    display: grid;
+    grid-template-columns: 74px 1fr;
+    gap: 18px;
+    padding: 22px 0;
+    border-bottom: 1.5px solid var(--cobalt-20);
+    font-size: 25px;
+    line-height: 1.45;
+    color: var(--ink);
+  }
+
+  .qs .qn {
+    font-family: var(--mono);
+    font-weight: 600;
+    font-size: 22px;
+    color: var(--cobalt);
+    padding-top: 2px;
+  }
+
+  .note {
+    font-size: 23px;
+    color: var(--ink-faint);
+  }
+
+  /* === CLOSING === */
+  .closing .inner {
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    gap: 40px;
+  }
+
+  .ring {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    border-radius: 50%;
+    border: 1.5px solid var(--cobalt-20);
+    transform: translate(-50%, -50%);
+  }
+
+  .ring.a {
+    width: 980px;
+    height: 980px;
+    opacity: 0.6;
+  }
+
+  .ring.b {
+    width: 720px;
+    height: 720px;
+    opacity: 0.8;
+  }
+
+  .next {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+    text-align: left;
+    max-width: 1560px;
+  }
+
+  .next .card {
+    background: var(--white);
+  }
+
+  .next .card p {
+    font-size: 23px;
+  }
+
+  .thanks {
+    font-size: 112px;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1;
+  }
+
+  .cta {
+    display: inline-block;
+    background: var(--cobalt);
+    color: var(--white);
+    font-size: 26px;
+    font-weight: 700;
+    padding: 18px 44px;
+    border-radius: 100px;
+  }
+
+  /* === CHROME (outside the stage) === */
+  .chrome {
+    position: fixed;
+    z-index: 1000;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+
+  .counter {
+    left: calc(20px + env(safe-area-inset-left, 0px));
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    letter-spacing: 0.06em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .navs {
+    right: calc(18px + env(safe-area-inset-right, 0px));
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    gap: 8px;
+  }
+
+  .navs button {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 1.5px solid var(--cobalt-20);
+    background: var(--paper);
+    color: var(--cobalt);
+    font-size: 18px;
+    cursor: pointer;
+    font-family: var(--font);
+  }
+
+  .navs button:hover {
+    background: var(--cobalt);
+    color: var(--white);
+  }
+
+  .navs button:disabled {
+    opacity: 0.3;
+    pointer-events: none;
+  }
+
+  .navs button:focus-visible,
+  .edit-toggle:focus-visible {
+    outline: 2px solid var(--cobalt);
+    outline-offset: 2px;
+  }
+
+  .progress {
+    left: 0;
+    right: 0;
+    bottom: env(safe-area-inset-bottom, 0px);
+    height: 3px;
+    background: transparent;
+  }
+
+  .progress span {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: var(--cobalt);
+    transition: width 0.4s ease;
+  }
+
+  .hint {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    color: var(--ink-faint);
+    transition: opacity 0.8s ease;
+  }
+
+  .hint.gone {
+    opacity: 0;
+  }
+
+  /* === INLINE EDITING (E or the top-left corner) === */
+  .edit-hotzone {
+    position: fixed;
+    top: env(safe-area-inset-top, 0px);
+    left: env(safe-area-inset-left, 0px);
+    width: 80px;
+    height: 80px;
+    z-index: 10000;
+    cursor: pointer;
+  }
+
+  .edit-toggle {
+    position: fixed;
+    top: calc(14px + env(safe-area-inset-top, 0px));
+    left: calc(14px + env(safe-area-inset-left, 0px));
+    z-index: 10001;
+    border: 1.5px solid var(--cobalt-20);
+    background: var(--paper);
+    color: var(--cobalt);
+    border-radius: 100px;
+    padding: 8px 14px;
+    font: 600 13px var(--font);
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+
+  .edit-toggle.show,
+  .edit-toggle.active {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .edit-toggle.active {
+    background: var(--cobalt);
+    color: var(--white);
+  }
+
+  .edit-bar {
+    position: fixed;
+    top: calc(14px + env(safe-area-inset-top, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10001;
+    background: var(--ink);
+    color: var(--paper);
+    border-radius: 100px;
+    padding: 8px 16px;
+    font: 500 13px var(--font);
+    display: flex;
+    gap: 14px;
+    align-items: center;
+  }
+
+  .edit-bar[hidden] {
+    display: none;
+  }
+
+  .edit-bar button {
+    border: 0;
+    background: transparent;
+    color: var(--paper);
+    font: 600 13px var(--font);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .editing [contenteditable="true"] {
+    outline: 2px dashed var(--cobalt-20);
+    outline-offset: 4px;
+    border-radius: 4px;
+  }
+
+  .editing [contenteditable="true"]:focus {
+    outline-color: var(--cobalt);
+  }
+</style>
+
+<div class="deck-viewport" id="deckViewport">
+  <main class="deck-stage" id="deckStage" aria-live="polite">
+
+    <!-- === 01 COVER === -->
+    <section class="slide cover active" aria-label="Slide 1: Bìa">
+      <div class="cover-panel"></div>
+      <div class="inner">
+        <span class="eyebrow reveal">Capstone 2 · Báo cáo tiến độ</span>
+        <div class="brand reveal" style="--d:1">Prova<span>.</span></div>
+        <p class="lede reveal" style="--d:2">Thuê freelancer và mua tài sản số, mỗi bước đều có bằng chứng trên
+          blockchain.</p>
+        <p class="meta reveal" style="--d:3">17/10/2026 · Nhóm C2SE.04</p>
+      </div>
+      <div class="chain" aria-hidden="true">
+        <div class="blk"><span class="n">#204</span><span class="ev">Đã thanh toán</span><span class="h">hash
+            0x7c1e…a93f</span></div>
+        <div class="link"></div>
+        <div class="blk"><span class="n">#205</span><span class="ev">Đã giao file</span><span class="h">prev 0x7c1e… ·
+            hash 0x2b90…41d0</span></div>
+        <div class="link"></div>
+        <div class="blk"><span class="n">#206</span><span class="ev">Hoàn tất đơn</span><span class="h">prev 0x2b90… ·
+            hash 0xe51a…07bc</span></div>
+        <div class="link"></div>
+        <div class="blk anchor"><span class="n">⚓</span><span class="ev">Neo Merkle root lên Avalanche</span><span
+            class="h">ghi cố định, ai cũng kiểm tra được</span></div>
+        <p class="chain-cap">minh hoạ chuỗi hash của một đơn hàng</p>
+      </div>
+      <div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </section>
+
+    <!-- === 02 AGENDA === -->
+    <section class="slide" aria-label="Slide 2: Nội dung">
+      <div class="inner">
+        <header class="s-head reveal"><span class="eyebrow">Nội dung</span><span class="pill">6 phần · 15 phút</span>
+        </header>
+        <h2 class="reveal" style="--d:1">Hôm nay nhóm trình bày</h2>
+        <div class="agenda fill">
+          <div class="ag reveal" style="--d:2"><span class="num">01</span>
+            <div>
+              <h3>Prova là gì</h3>
+              <p>Ba điểm khác một trang đăng việc thông thường</p>
+            </div>
+          </div>
+          <div class="ag reveal" style="--d:3"><span class="num">02</span>
+            <div>
+              <h3>Đã làm được</h3>
+              <p>Sáu khối chức năng và vài con số</p>
+            </div>
+          </div>
+          <div class="ag reveal" style="--d:4"><span class="num">03</span>
+            <div>
+              <h3>Bốn sơ đồ luồng</h3>
+              <p>Đăng job, hợp đồng, đăng tài sản số, mua bán</p>
+            </div>
+          </div>
+          <div class="ag reveal" style="--d:5"><span class="num">04</span>
+            <div>
+              <h3>Khó khăn pháp lý</h3>
+              <p>Tiền mã hoá chưa được dùng để mua vật phẩm</p>
+            </div>
+          </div>
+          <div class="ag reveal" style="--d:6"><span class="num">05</span>
+            <div>
+              <h3>Hướng giải pháp</h3>
+              <p>Sáu hướng nhỏ và lộ trình đề xuất</p>
+            </div>
+          </div>
+          <div class="ag reveal" style="--d:7"><span class="num">06</span>
+            <div>
+              <h3>Xin thầy tư vấn</h3>
+              <p>Sáu câu hỏi cần thầy giúp quyết định</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- === 03 WHAT IS PROVA === -->
+    <section class="slide" aria-label="Slide 3: Prova là gì">
+      <div class="inner">
+        <header class="s-head reveal"><span class="eyebrow">01 · Prova là gì</span><span class="pill">2 luồng · 1 nền
+            tảng</span></header>
+        <h2 class="reveal" style="--d:1">Prova khác một trang đăng việc ở ba điểm</h2>
+        <div class="grid-3 fill">
+          <article class="card reveal" style="--d:2">
+            <div class="top"><span class="code">BẢO MẬT</span><span class="st plan">Thiết kế</span></div>
+            <h3>Giữ kín brief của client</h3>
+            <p>Client có thể đăng job ẩn danh, hoặc bắt ký NDA trước khi xem chi tiết. Hệ thống ghi log mỗi lần file
+              được mở hay tải để client xem lại.</p>
+          </article>
+          <article class="card reveal" style="--d:3">
+            <div class="top"><span class="code">QUYỀN SỞ HỮU</span><span class="st done">Một phần đã chạy</span></div>
+            <h3>Chứng minh được ai sở hữu</h3>
+            <p>Tài sản số được đăng ký trên AssetRegistry bằng ví của chính seller. Với job, hợp đồng ghi rõ loại quyền
+              và hash được neo lên chain.</p>
+          </article>
+          <article class="card reveal" style="--d:4">
+            <div class="top"><span class="code">TIỀN</span><span class="st done">Đã chạy</span></div>
+            <h3>Tiền nằm trong escrow</h3>
+            <p>Escrow giữ tiền đến khi người mua xác nhận hoặc hết hạn khiếu nại. Mỗi lần trạng thái đổi, hệ thống nối
+              hash vào chuỗi và neo Merkle root lên Avalanche.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- === 04 DONE: MODULES === -->
+    <section class="slide" aria-label="Slide 4: Đã làm được">
+      <div class="inner">
+        <header class="s-head reveal"><span class="eyebrow">02 · Đã làm được</span><span class="pill">6 khối chức
+            năng</span></header>
+        <h2 class="reveal" style="--d:1">Sáu khối đã code xong, M01 và M05 đang chờ duyệt</h2>
+        <div class="grid-3 fill" style="grid-template-rows: 1fr 1fr;">
+          <article class="card reveal" style="--d:2">
+            <div class="top"><span class="code">M01</span><span class="st wait">Chờ duyệt CP6</span></div>
+            <h3>Đăng nhập và ví</h3>
+            <p>Đăng nhập bằng ví, Google hoặc mã gửi qua email. Token sống 15 phút, xác thực qua JWKS.</p>
+          </article>
+          <article class="card reveal" style="--d:3">
+            <div class="top"><span class="code">M02</span><span class="st done">Hoàn tất</span></div>
+            <h3>Hồ sơ freelancer</h3>
+            <p>Hồ sơ gồm kỹ năng, portfolio và đánh giá. Người khác xem thì dữ liệu cá nhân bị che.</p>
+          </article>
+          <article class="card reveal" style="--d:4">
+            <div class="top"><span class="code">M03</span><span class="st done">Đã đóng 28/09</span></div>
+            <h3>Tài sản số và AI kiểm trùng</h3>
+            <p>Seller tải gói zip lên. Hệ thống quét ClamAV, tạo bản xem trước, mã hoá, kiểm trùng code rồi đăng ký lên
+              AssetRegistry.</p>
+          </article>
+          <article class="card reveal" style="--d:5">
+            <div class="top"><span class="code">M05</span><span class="st wait">Chờ duyệt CP7</span></div>
+            <h3>Escrow hai cách trả</h3>
+            <p>Trả bằng VietQR (sandbox) hoặc ví AVAX trên Fuji. Khiếu nại trong 7, 5 hoặc 3 ngày; bằng chứng xem công
+              khai được.</p>
+          </article>
+          <article class="card reveal" style="--d:6">
+            <div class="top"><span class="code">M06</span><span class="st done">Đã đóng 02/10</span></div>
+            <h3>Tranh chấp và vi phạm</h3>
+            <p>Mở tranh chấp, báo vi phạm bản quyền, kháng nghị. Đóng băng asset trong lúc xét.</p>
+          </article>
+          <article class="card reveal" style="--d:7">
+            <div class="top"><span class="code">JOB</span><span class="st done">Xong code</span></div>
+            <h3>Đăng job và AI gợi ý</h3>
+            <p>Wizard 5 bước. File đính kèm được quét virus; AI gợi ý ngân sách và tìm freelancer hợp brief (AI
+              Matching).</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- === 05 DONE: NUMBERS === -->
+    <section class="slide" aria-label="Slide 5: Một vài con số">
+      <div class="inner">
+        <header class="s-head reveal"><span class="eyebrow">02 · Đã làm được</span><span class="pill">Đo trên môi trường
+            thử</span></header>
+        <h2 class="reveal" style="--d:1">Bốn con số, AI Matching chưa đạt mục tiêu</h2>
+        <div class="grid-4 fill" style="align-items: start; align-content: center;">
+          <div class="metric reveal" style="--d:2">
+            <div class="v">80/80</div>
+            <div class="l">Kịch bản E2E escrow đạt</div>
+            <p>Cả hai cách trả, tranh chấp, hoàn tiền, chi trả seller và neo bằng chứng lên chain.</p>
+          </div>
+          <div class="metric reveal" style="--d:3">
+            <div class="v">0,812</div>
+            <div class="l">F1 của AI kiểm trùng code</div>
+            <p>Độ chính xác 0,973 ở ngưỡng 0,8. Đo trên code Java, C, C++, Python có nhãn.</p>
+          </div>
+          <div class="metric reveal" style="--d:4">
+            <div class="v">6.190</div>
+            <div class="l">Job Upwork làm dữ liệu giá</div>
+            <p>AI gợi ý ngân sách từ P25 đến P75 theo danh mục, quy ra VND.</p>
+          </div>
+          <div class="metric reveal" style="--d:5">
+            <div class="v warn">1,3 s</div>
+            <div class="l">p95 của AI Matching tiếng Việt</div>
+            <p>Mục tiêu dưới 500 ms. <span class="delta down">Chưa đạt, đang sửa</span></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- === 06 SECTION: FLOWS === -->
+    <section class="slide divider" aria-label="Slide 6: Bốn sơ đồ luồng">
+      <div class="inner">
+        <span class="eyebrow reveal">03 · Bốn sơ đồ luồng</span>
+        <div class="big reveal" style="--d:1">Đọc từ trên xuống,<br>theo số thứ tự</div>
+        <div class="read">
+          <div class="card reveal" style="--d:2"><span class="swatch mid">1→7</span>
+            <p><b>Cột giữa</b> là các bước chính, mỗi ô ghi dịch vụ xử lý và điều kiện.</p>
+          </div>
+          <div class="card reveal" style="--d:3"><span class="swatch right">✕</span>
+            <p><b>Cột phải</b> là chỗ bị chặn, từ chối, hoàn tiền hoặc tranh chấp.</p>
+          </div>
+          <div class="card reveal" style="--d:4"><span class="swatch left">AI</span>
+            <p><b>Cột trái</b> là phần hỗ trợ: AI gợi ý, blockchain neo bằng chứng.</p>
+          </div>
+        </div>
+        <div class="toc reveal" style="--d:5"><span><b>A1</b>Đăng job</span><span><b>A2</b>Hợp đồng và
+            mốc</span><span><b>B1</b>Đăng tài sản số</span><span><b>B2</b>Mua và tải file</span></div>
+      </div>
+    </section>
+
+    <!-- === 07 FLOW A1 === -->
+    <section class="slide dia" aria-label="Slide 7: Luồng A phần 1">
+      <div class="frame reveal-scale"><img src="assets/luong-a-dang-job.png"
+          alt="Sơ đồ Luồng A phần 1: viết brief, tải file, quét virus, chốt ngân sách, đăng job, freelancer ứng tuyển, client chọn người">
+      </div>
+      <div class="side">
+        <header class="s-head reveal"><span class="eyebrow">Luồng A · Phần 1</span><span class="pill done">Đã
+            chạy</span></header>
+        <h2 class="reveal" style="--d:1">Đăng job và tìm freelancer</h2>
+        <ul class="pts">
+          <li class="reveal" style="--d:2"><span class="stp">Bước 2-3</span><span>File đi thẳng vào kho riêng rồi qua
+              ClamAV. Có mã độc thì từ chối và tính 1 strike; 2 strike trong 30 ngày thì khoá đăng job.</span></li>
+          <li class="reveal" style="--d:3"><span class="stp">Bước 4</span><span>AI gợi ý ngân sách từ 6.190 job Upwork
+              và điền sẵn khoảng giá. Client sửa tuỳ ý; giá luôn bằng VND.</span></li>
+          <li class="reveal" style="--d:4"><span class="stp">Bước 5-7</span><span>Job đăng lên thì AI Matching gợi ý
+              người hợp brief. Freelancer gửi proposal, client chọn người.</span></li>
+        </ul>
+        <div class="svc reveal" style="--d:5">
+          <span>web</span><span>api-gateway</span><span>job-service</span><span>MinIO</span><span>ClamAV</span><span>ai-service</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- === 08 FLOW A2 === -->
+    <section class="slide dia" aria-label="Slide 8: Luồng A phần 2">
+      <div class="frame reveal-scale"><img src="assets/luong-a-hop-dong.png"
+          alt="Sơ đồ Luồng A phần 2: ký hợp đồng, nạp tiền mốc, escrow khoá tiền, bàn giao, nghiệm thu, giải ngân, chứng nhận quyền">
+      </div>
+      <div class="side">
+        <header class="s-head reveal"><span class="eyebrow">Luồng A · Phần 2</span><span class="pill plan">Thiết kế,
+            spec 15/10</span></header>
+        <h2 class="reveal" style="--d:1">Ký hợp đồng, làm theo mốc, nhận quyền</h2>
+        <ul class="pts">
+          <li class="reveal" style="--d:2"><span class="stp">Bước 8</span><span>Hai bên ký cùng một phiên bản hợp đồng,
+              ghi loại quyền, 1 đến 5 mốc và hạn nghiệm thu. Hash hợp đồng được neo lên Fuji.</span></li>
+          <li class="reveal" style="--d:3"><span class="stp">Bước 9-13</span><span>Client nạp tiền cho mốc trước,
+              freelancer mới bắt đầu làm. Client duyệt, yêu cầu sửa hoặc mở tranh chấp; im lặng quá N ngày thì hệ thống
+              tự duyệt.</span></li>
+          <li class="reveal" style="--d:4"><span class="stp">Bước 14</span><span>Xong mốc cuối, client nhận chứng nhận
+              quyền không chuyển nhượng được (EIP-5192) vào ví.</span></li>
+        </ul>
+        <div class="svc reveal" style="--d:5">
+          <span>job-service</span><span>escrow-service</span><span>dispute-service</span><span>blockchain-service</span><span>RightsCertificate</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- === 09 FLOW B1 === -->
+    <section class="slide dia" aria-label="Slide 9: Luồng B phần 1">
+      <div class="frame reveal-scale"><img src="assets/luong-b-dang-tai-san.png"
+          alt="Sơ đồ Luồng B phần 1: khai thông tin, tải gói, kiểm gói và quét virus, AI kiểm trùng, Prova ký xác nhận, seller tự ký đăng ký, đặt giá lên sàn">
+      </div>
+      <div class="side">
+        <header class="s-head reveal"><span class="eyebrow">Luồng B · Phần 1</span><span class="pill done">Đã
+            chạy</span></header>
+        <h2 class="reveal" style="--d:1">Đăng tài sản số</h2>
+        <ul class="pts">
+          <li class="reveal" style="--d:2"><span class="stp">Bước 2-3</span><span>Gói zip tải lên theo phần 16 MB.
+              Worker chặn zip độc, tính hash, dựng bản xem trước và quét ClamAV.</span></li>
+          <li class="reveal" style="--d:3"><span class="stp">Bước 4</span><span>AI so vân tay code với asset đã có.
+              Trùng y hệt của người khác thì từ chối; giống rất cao thì chờ người duyệt.</span></li>
+          <li class="reveal" style="--d:4"><span class="stp">Bước 5-6</span><span>Prova chỉ ký xác nhận EIP-712. Seller
+              tự ký register() bằng ví của mình; Prova không gửi giao dịch thay.</span></li>
+        </ul>
+        <div class="svc reveal" style="--d:5">
+          <span>asset-service</span><span>asset-worker</span><span>ai-service</span><span>blockchain-service</span><span>AssetRegistry</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- === 10 FLOW B2 === -->
+    <section class="slide dia" aria-label="Slide 10: Luồng B phần 2">
+      <div class="frame reveal-scale"><img src="assets/luong-b-mua.png"
+          alt="Sơ đồ Luồng B phần 2: xem trước, thanh toán, xác nhận tiền về, mở quyền tải file, thời gian khiếu nại, hoàn tất đơn, admin trả tiền seller">
+      </div>
+      <div class="side">
+        <header class="s-head reveal"><span class="eyebrow">Luồng B · Phần 2</span><span class="pill done">Đã
+            chạy</span></header>
+        <h2 class="reveal" style="--d:1">Mua, tải file, hoàn tất</h2>
+        <ul class="pts">
+          <li class="reveal" style="--d:2"><span class="stp">Bước 2-3</span><span>VietQR (15 phút) hoặc ví Fuji (30
+              phút, 3 block). Sai số tiền, trễ hay trả trùng thì hoàn về đúng nguồn.</span></li>
+          <li class="reveal" style="--d:3"><span class="stp">Bước 4-5</span><span>Link tải sống 5 phút, mỗi link 3 lượt.
+              Buyer có 7, 5 hoặc 3 ngày để khiếu nại tuỳ mức kiểm định.</span></li>
+          <li class="reveal" style="--d:4"><span class="stp">Bước 6-7</span><span>Prova thu phí 8% và giữ lại 10% trong
+              30 ngày. Admin chuyển tiền cho seller bằng tay rồi nhập mã giao dịch.</span></li>
+        </ul>
+        <div class="svc reveal" style="--d:5">
+          <span>escrow-service</span><span>asset-service</span><span>dispute-service</span><span>VietQR
+            sandbox</span><span>Avalanche Fuji</span></div>
+      </div>
+    </section>
+
+    <!-- === 11 LEGAL: CRYPTO === -->
+    <section class="slide" aria-label="Slide 11: Khó khăn pháp lý">
+      <div class="inner">
+        <header class="s-head reveal"><span class="eyebrow">04 · Khó khăn pháp lý</span><span class="pill bad">Chặn
+            đường chạy tiền thật</span></header>
+        <h2 class="reveal" style="--d:1">Tiền mã hoá chưa được dùng để mua vật phẩm</h2>
+        <div class="grid-3 fill risk">
+          <article class="card reveal" style="--d:2">
+            <div class="v">Cấm</div>
+            <h3>Trả bằng crypto</h3>
+            <p>Bị coi là dùng phương tiện thanh toán không hợp pháp. Phạt từ 150 đến 200 triệu với cá nhân, 300 đến 400
+              triệu với tổ chức.</p>
+            <div class="laws"><span class="law">NĐ 52/2024 · Đ8 k6</span><span class="law">NĐ 340/2025 · Đ30</span>
+            </div>
+          </article>
+          <article class="card reveal" style="--d:3">
+            <div class="v">50 tỷ</div>
+            <h3>Tự giữ tiền rồi trả seller</h3>
+            <p>Có thể bị coi là thu hộ chi hộ, loại dịch vụ cần giấy phép và vốn tối thiểu 50 tỷ. Làm khi không có phép
+              bị phạt từ 150 đến 250 triệu với cá nhân.</p>
+            <div class="laws"><span class="law">NĐ 52/2024 · Đ3 k17</span><span class="law">NĐ 340/2025 · Đ31</span>
+            </div>
+          </article>
+          <article class="card reveal" style="--d:4">
+            <div class="v c">0</div>
+            <h3>Sàn crypto được cấp phép</h3>
+            <p>Số liệu tính đến 06/10/2026. Cơ chế thí điểm chỉ cho giao dịch qua tổ chức có phép và thanh toán bằng
+              VND.</p>
+            <div class="laws"><span class="law">NQ 05/2025 · Đ4</span><span class="law">NĐ 284/2026</span></div>
+          </article>
+        </div>
+        <p class="callout reveal" style="--d:5">Hiện tại: rail ví chỉ chạy trên Fuji testnet, giá niêm yết bằng VND.
+          <span>Nhóm chưa có hướng đi để chạy tiền thật, nên cần thầy tư vấn.</span></p>
+      </div>
+    </section>
+
+    <!-- === 12 LEGAL: E-COMMERCE + IP === -->
+    <section class="slide" aria-label="Slide 12: Thương mại điện tử và sở hữu trí tuệ">
+      <div class="inner">
+        <header class="s-head reveal"><span class="eyebrow">04 · Khó khăn pháp lý</span><span class="pill">Cần chuẩn bị
+            trước khi mở</span></header>
+        <h2 class="reveal" style="--d:1">Bốn nghĩa vụ Prova phải lo khi làm sàn</h2>
+        <div class="duty fill">
+          <article class="card reveal" style="--d:2">
+            <div class="top">
+              <h3>Quản lý sàn</h3><span class="law">Luật 122/2025 · từ 01/07/2026</span>
+            </div>
+            <p>Xác thực người bán, kiểm duyệt sản phẩm trước khi hiển thị, lưu dữ liệu ít nhất một năm, nhận khiếu nại.
+            </p>
+          </article>
+          <article class="card reveal" style="--d:3">
+            <div class="top">
+              <h3>Thuế người bán</h3><span class="law">NĐ 117/2025</span>
+            </div>
+            <p>Sàn có đặt hàng và thanh toán phải khấu trừ, nộp thuế thay cho hộ và cá nhân kinh doanh trên mỗi giao
+              dịch.</p>
+          </article>
+          <article class="card reveal" style="--d:4">
+            <div class="top">
+              <h3>Chứng minh quyền tác giả</h3><span class="law">SHTT Đ198b · NĐ 17/2023</span>
+            </div>
+            <p>Quyền phát sinh khi tạo ra tác phẩm, không bắt buộc đăng ký. Sàn gỡ nội dung vi phạm đúng quy trình thì
+              được miễn trách nhiệm.</p>
+          </article>
+          <article class="card reveal" style="--d:5">
+            <div class="top">
+              <h3>Dữ liệu cá nhân</h3><span class="law">Luật 91/2025</span>
+            </div>
+            <p>Địa chỉ ví gắn với tài khoản có thể là dữ liệu cá nhân, mà blockchain không xoá được. Trên chain chỉ ghi
+              hash và địa chỉ ví, không ghi tên hay nội dung.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- === 13 SOLUTIONS === -->
+    <section class="slide sol" aria-label="Slide 13: Hướng giải pháp">
+      <div class="inner">
+        <header class="s-head reveal"><span class="eyebrow">05 · Hướng giải pháp</span><span class="pill">Đề xuất: H1 +
+            H2</span></header>
+        <h2 class="reveal" style="--d:1">Blockchain để chứng minh, VND do bên có phép giữ</h2>
+        <div class="grid-3 fill" style="grid-template-rows: 1fr 1fr;">
+          <article class="card pick reveal" style="--d:2">
+            <div class="top"><span class="code">H1</span><span class="st wait">Đề xuất</span></div>
+            <h3>Blockchain chỉ làm bằng chứng</h3>
+            <p>Chain chỉ giữ hash, bản ghi sở hữu và chứng nhận. Bản chạy thật không nhận crypto.</p><span
+              class="ask">cần hỏi C1 · C2 · C3</span>
+          </article>
+          <article class="card pick reveal" style="--d:3">
+            <div class="top"><span class="code">H2</span><span class="st wait">Đề xuất</span></div>
+            <h3>Đối tác có phép giữ tiền</h3>
+            <p>Trung gian thanh toán hoặc ngân hàng ký quỹ giữ tiền. Prova chỉ ra lệnh giải ngân hay hoàn.</p><span
+              class="ask">cần hỏi B1 · B2 · B4</span>
+          </article>
+          <article class="card reveal" style="--d:4">
+            <div class="top"><span class="code">H3</span></div>
+            <h3>Prova làm bên bán</h3>
+            <p>Prova bán lại tài sản số và trả seller như trả phí dịch vụ, nên phải lo hoá đơn và thuế.</p><span
+              class="ask">cần hỏi B3 · D4</span>
+          </article>
+          <article class="card reveal" style="--d:5">
+            <div class="top"><span class="code">H4</span></div>
+            <h3>Ví crypto chỉ trên testnet</h3>
+            <p>Giữ rail Fuji có nhãn demo cho đồ án. Lên mainnet chỉ khi có sàn được cấp phép.</p><span class="ask">cần
+              hỏi A1 · A4 · G4</span>
+          </article>
+          <article class="card reveal" style="--d:6">
+            <div class="top"><span class="code">H5</span></div>
+            <h3>Ký quỹ VND thay stake AVAX</h3>
+            <p>Seller ký quỹ qua ngân hàng; Prova trừ khi vi phạm đã được xác nhận.</p><span class="ask">cần hỏi
+              A6</span>
+          </article>
+          <article class="card reveal" style="--d:7">
+            <div class="top"><span class="code">H6</span></div>
+            <h3>Đăng ký sàn và quy trình gỡ</h3>
+            <p>Đăng ký theo Luật 122/2025, công khai điều khoản, gỡ vi phạm theo NĐ 17/2023.</p><span class="ask">cần
+              hỏi D1 · D3 · E4</span>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- === 14 ROADMAP === -->
+    <section class="slide" aria-label="Slide 14: Lộ trình">
+      <div class="inner">
+        <header class="s-head reveal"><span class="eyebrow">05 · Hướng giải pháp</span><span class="pill">4 bước</span>
+        </header>
+        <h2 class="reveal" style="--d:1">Lộ trình nhóm đề xuất</h2>
+        <div class="steps fill" style="align-content: center;">
+          <div class="step reveal" style="--d:2"><span class="circle">1</span><span class="when">Ngay bây giờ</span>
+            <h3>Giữ testnet, gắn nhãn demo</h3>
+            <p>Mọi màn hình có tiền ghi "demo". Giá chỉ hiển thị bằng VND.</p>
+          </div>
+          <div class="step reveal" style="--d:3"><span class="circle">2</span><span class="when">Sau buổi tư vấn</span>
+            <h3>Tách lớp bằng chứng</h3>
+            <p>Blockchain chỉ giữ hash, bản ghi sở hữu và chứng nhận, không giữ tiền.</p>
+          </div>
+          <div class="step reveal" style="--d:4"><span class="circle">3</span><span class="when">Trước người dùng
+              thật</span>
+            <h3>Chọn đối tác giữ tiền</h3>
+            <p>Trung gian thanh toán có phép hoặc ngân hàng ký quỹ giữ tiền; Prova chỉ ra lệnh.</p>
+          </div>
+          <div class="step reveal" style="--d:5"><span class="circle">4</span><span class="when">Khi mở công
+              chúng</span>
+            <h3>Đăng ký sàn TMĐT</h3>
+            <p>Công bố điều khoản dịch vụ, xác thực người bán và có quy trình gỡ vi phạm.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- === 15: XIN THẦY TƯ VẤN === -->
+    <section class="slide" aria-label="Slide 15: Xin thầy tư vấn">
+      <div class="inner">
+        <header class="s-head reveal">
+          <span class="eyebrow">06 · Xin thầy tư vấn</span>
+          <span class="pill">6 quyết định ưu tiên</span>
+        </header>
+
+        <h2 class="reveal" style="--d:1">
+          Sáu vấn đề nhóm mong thầy định hướng
+        </h2>
+
+        <ol class="qs fill">
+          <li class="reveal" style="--d:2">
+            <span class="qn">A1</span>
+            <span>
+              Với bản demo blockchain, nhóm nên giữ AVAX trên
+              testnet hay chuyển sang mô phỏng giao dịch để vừa
+              thể hiện kỹ thuật vừa hạn chế rủi ro?
+            </span>
+          </li>
+
+          <li class="reveal" style="--d:3">
+            <span class="qn">B1</span>
+            <span>
+              Khi khách thanh toán bằng VND, nhóm nên thiết kế
+              quy trình giữ và chuyển tiền qua đối tác như thế nào
+              để không phải tự vận hành khâu giữ tiền?
+            </span>
+          </li>
+
+          <li class="reveal" style="--d:4">
+            <span class="qn">B2</span>
+            <span>
+              Với nguồn lực của nhóm sinh viên, nên ưu tiên tìm hiểu
+              đối tác thanh toán, ngân hàng ký quỹ hay mô hình
+              Prova đứng tên bán sản phẩm?
+            </span>
+          </li>
+
+          <li class="reveal" style="--d:5">
+            <span class="qn">C2</span>
+            <span>
+              Nhóm muốn blockchain chỉ lưu mã băm và bằng chứng
+              sở hữu, không lưu tiền hay cho phép giao dịch token.
+              Hướng thiết kế này có phù hợp để tiếp tục phát triển
+              đồ án không?
+            </span>
+          </li>
+
+          <li class="reveal" style="--d:6">
+            <span class="qn">D1</span>
+            <span>
+              Trước khi mở Prova cho người dùng thật, nhóm nên
+              ưu tiên rà soát những thủ tục, quy trình và trách nhiệm
+              vận hành nào?
+            </span>
+          </li>
+
+          <li class="reveal" style="--d:7">
+            <span class="qn">E1</span>
+            <span>
+              Để chứng minh nguồn gốc và thời điểm tạo tài sản số,
+              ngoài hash trên blockchain, nhóm nên lưu thêm những
+              bằng chứng nào để hỗ trợ khi có tranh chấp?
+            </span>
+          </li>
+        </ol>
+
+        <p class="note reveal" style="--d:8">
+          Nhóm mong thầy góp ý về hướng triển khai, các rủi ro cần
+          ưu tiên và những vấn đề cần chuyên gia xác nhận.
+          Danh sách câu hỏi chi tiết có trong tài liệu gửi kèm.
+        </p>
+      </div>
+    </section>
+
+
+    <!-- === 16 CLOSING === -->
+    <section class="slide closing" aria-label="Slide 16: Tiếp theo">
+      <div class="ring a" aria-hidden="true"></div>
+      <div class="ring b" aria-hidden="true"></div>
+      <div class="inner">
+
+        <!-- Nội dung thay thế bên trong slide 16 -->
+
+        <span class="eyebrow reveal">
+          Bước tiếp theo
+        </span>
+
+        <div class="next">
+          <article class="card reveal" style="--d:1">
+            <span class="code">LUỒNG A</span>
+            <p>
+              Hoàn thiện quy trình hợp đồng, bàn giao theo mốc
+              và xử lý tranh chấp.
+            </p>
+          </article>
+
+          <article class="card reveal" style="--d:2">
+            <span class="code">LUỒNG B</span>
+            <p>
+              Hoàn thiện cơ chế cấp quyền sử dụng, bán nhiều
+              giấy phép và chuyển giao quyền.
+            </p>
+          </article>
+
+          <article class="card reveal" style="--d:3">
+            <span class="code">TRUST LAYER</span>
+            <p>
+              Dùng blockchain lưu bằng chứng, đồng thời rà soát
+              cách bảo vệ quyền lợi người mua và người bán.
+            </p>
+          </article>
+        </div>
+
+        <div class="thanks reveal" style="--d:4">
+          Cảm ơn thầy đã lắng nghe.
+        </div>
+
+        <span class="cta reveal" style="--d:5">
+          Mong thầy định hướng để nhóm chọn đúng hướng đi
+        </span>
+
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- === CHROME: counter, nav, progress, hint, edit toggle === -->
+<div class="chrome counter" id="counter" aria-hidden="true">01 / 16</div>
+<nav class="chrome navs" aria-label="Chuyển slide">
+  <button id="prevBtn" type="button" aria-label="Slide trước">←</button>
+  <button id="nextBtn" type="button" aria-label="Slide sau">→</button>
+</nav>
+<div class="chrome progress" aria-hidden="true"><span id="progress"></span></div>
+<div class="chrome hint" id="hint">← → để chuyển slide · E để sửa chữ</div>
+<div class="edit-hotzone" id="editHotzone" aria-hidden="true"></div>
+<button class="edit-toggle" id="editToggle" type="button" title="Sửa chữ (E)">Sửa chữ</button>
+<div class="edit-bar" id="editBar" hidden>Đang sửa chữ · tự lưu trong trình duyệt<span id="editSave"> · Ctrl+S tải
+    file</span> <button type="button" id="editReset">Bỏ bản sửa</button></div>
+
+<script>
+  /* ===========================================
+     SLIDE PRESENTATION CONTROLLER
+     Keyboard, swipe, wheel, buttons, #n deep link, count-up numbers.
+     =========================================== */
+  class SlidePresentation {
+    constructor() {
+      this.viewport = document.getElementById('deckViewport');
+      this.stage = document.getElementById('deckStage');
+      this.slides = Array.from(document.querySelectorAll('.slide'));
+      this.current = 0;
+      this.counter = document.getElementById('counter');
+      this.progress = document.getElementById('progress');
+      this.prevBtn = document.getElementById('prevBtn');
+      this.nextBtn = document.getElementById('nextBtn');
+      this.setupScale();
+      this.setupKeys();
+      this.setupTouch();
+      this.setupWheel();
+      this.prevBtn.addEventListener('click', () => this.go(this.current - 1));
+      this.nextBtn.addEventListener('click', () => this.go(this.current + 1));
+      window.addEventListener('hashchange', () => this.fromHash());
+      this.fromHash(true);
+      setTimeout(() => document.getElementById('hint').classList.add('gone'), 4500);
+    }
+
+    setupScale() {
+      const scale = () => {
+        const w = this.viewport.clientWidth, h = this.viewport.clientHeight;
+        const f = Math.min(w / 1920, h / 1080);
+        const x = (w - 1920 * f) / 2, y = (h - 1080 * f) / 2;
+        this.stage.style.transform = `translate(${x}px, ${y}px) scale(${f})`;
+      };
+      scale();
+      window.addEventListener('resize', scale);
+    }
+
+    editing() { return document.body.classList.contains('editing'); }
+
+    setupKeys() {
+      document.addEventListener('keydown', (e) => {
+        if (this.editing() && e.target.isContentEditable) return;
+        const next = ['ArrowRight', 'ArrowDown', 'PageDown', ' '];
+        const prev = ['ArrowLeft', 'ArrowUp', 'PageUp'];
+        if (next.includes(e.key)) { e.preventDefault(); this.go(this.current + 1); }
+        else if (prev.includes(e.key)) { e.preventDefault(); this.go(this.current - 1); }
+        else if (e.key === 'Home') { e.preventDefault(); this.go(0); }
+        else if (e.key === 'End') { e.preventDefault(); this.go(this.slides.length - 1); }
+      });
+    }
+
+    setupTouch() {
+      let x0 = null;
+      this.viewport.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+      this.viewport.addEventListener('touchend', (e) => {
+        if (x0 === null || this.editing()) return;
+        const dx = e.changedTouches[0].clientX - x0;
+        if (Math.abs(dx) > 50) this.go(this.current + (dx < 0 ? 1 : -1));
+        x0 = null;
+      });
+    }
+
+    setupWheel() {
+      let lock = 0;
+      this.viewport.addEventListener('wheel', (e) => {
+        if (this.editing()) return;
+        const now = Date.now();
+        if (now - lock < 800 || Math.abs(e.deltaY) < 20) return;
+        lock = now;
+        this.go(this.current + (e.deltaY > 0 ? 1 : -1));
+      }, { passive: true });
+    }
+
+    fromHash(first) {
+      const n = parseInt((location.hash || '').replace('#', ''), 10);
+      this.go(Number.isFinite(n) ? n - 1 : (first ? 0 : this.current), true);
+    }
+
+    go(i, fromHash) {
+      const n = Math.max(0, Math.min(i, this.slides.length - 1));
+      this.slides.forEach((s, k) => {
+        s.classList.toggle('active', k === n);
+        s.classList.toggle('visible', k === n);
+        s.classList.toggle('prev', k < n);
+      });
+      this.current = n;
+      const total = String(this.slides.length).padStart(2, '0');
+      this.counter.textContent = `${String(n + 1).padStart(2, '0')} / ${total}`;
+      this.progress.style.width = `${((n + 1) / this.slides.length) * 100}%`;
+      this.prevBtn.disabled = n === 0;
+      this.nextBtn.disabled = n === this.slides.length - 1;
+      if (!fromHash) { try { history.replaceState(null, '', `#${n + 1}`); } catch (e) { /* sandboxed */ } }
+    }
+  }
+
+  /* ===========================================
+     INLINE EDITOR
+     E or the top-left corner toggles edit mode; edits autosave to this browser.
+     =========================================== */
+  class InlineEditor {
+    constructor() {
+      this.key = 'prova-deck-edits-v1';
+      this.toggle = document.getElementById('editToggle');
+      this.bar = document.getElementById('editBar');
+      this.stage = document.getElementById('deckStage');
+      this.isActive = false;
+      /* Saving a copy only works when the deck is opened as a local file. */
+      this.canSave = location.protocol === 'file:';
+      if (!this.canSave) document.getElementById('editSave').remove();
+      this.restore();
+      this.bind();
+    }
+    targets() { return this.stage.querySelectorAll('h1, h2, h3, p, li > span:last-child, .code, .pill, .eyebrow, .brand, .big, .thanks, .cta, .l, .ask, .law'); }
+    restore() {
+      try {
+        const saved = localStorage.getItem(this.key);
+        if (!saved) return;
+        const edits = JSON.parse(saved);
+        this.targets().forEach((el, i) => { if (edits[i] !== undefined) el.innerHTML = edits[i]; });
+      } catch (e) { /* storage unavailable */ }
+    }
+    save() {
+      try { localStorage.setItem(this.key, JSON.stringify(Array.from(this.targets(), (el) => el.innerHTML))); } catch (e) { /* storage unavailable */ }
+    }
+    toggleEditMode() {
+      this.isActive = !this.isActive;
+      document.body.classList.toggle('editing', this.isActive);
+      this.toggle.classList.toggle('active', this.isActive);
+      this.toggle.textContent = this.isActive ? 'Xong' : 'Sửa chữ';
+      this.bar.hidden = !this.isActive;
+      this.targets().forEach((el) => { el.contentEditable = this.isActive ? 'true' : 'false'; });
+      if (!this.isActive) { this.save(); this.toggle.classList.remove('show'); }
+    }
+    download() {
+      const wasActive = this.isActive;
+      if (wasActive) this.toggleEditMode();
+      const html = '<!doctype html>\n' + document.documentElement.outerHTML;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+      a.download = 'bao-cao-tien-do-prova.html';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      if (wasActive) this.toggleEditMode();
+    }
+    bind() {
+      const hot = document.getElementById('editHotzone');
+      let hide = null;
+      const show = () => { clearTimeout(hide); this.toggle.classList.add('show'); };
+      const later = () => { hide = setTimeout(() => { if (!this.isActive) this.toggle.classList.remove('show'); }, 400); };
+      hot.addEventListener('mouseenter', show);
+      hot.addEventListener('mouseleave', later);
+      this.toggle.addEventListener('mouseenter', show);
+      this.toggle.addEventListener('mouseleave', later);
+      hot.addEventListener('click', () => this.toggleEditMode());
+      this.toggle.addEventListener('click', () => this.toggleEditMode());
+      document.getElementById('editReset').addEventListener('click', () => {
+        try { localStorage.removeItem(this.key); } catch (e) { /* storage unavailable */ }
+        location.reload();
+      });
+      let t = null;
+      this.stage.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => this.save(), 400); });
+      document.addEventListener('keydown', (e) => {
+        if (this.canSave && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); this.download(); return; }
+        if ((e.key === 'e' || e.key === 'E') && !e.target.isContentEditable && !e.ctrlKey && !e.metaKey) this.toggleEditMode();
+      });
+    }
+  }
+
+  const editor = new InlineEditor();
+  window.presentation = new SlidePresentation();
+</script>
+
+</html>

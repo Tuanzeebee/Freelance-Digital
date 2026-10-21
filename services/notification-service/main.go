@@ -9,69 +9,57 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
-	fiberws "github.com/gofiber/websocket/v2"
 
+	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
+
+	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/config"
 	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/consumer"
+	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/db"
+	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/handler"
+	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/repository"
+	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/usecase"
 	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/websocket"
 )
 
 func main() {
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatalf("config: %v", err)
+	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	hub := websocket.NewHub()
-
-	rabbitURL := os.Getenv("RABBITMQ_URL")
-	if rabbitURL == "" {
-		rabbitURL = "amqp://guest:guest@rabbitmq:5672/"
+	pool, err := db.New(ctx, cfg.DatabaseURL)
+	if err != nil {
+		log.Fatalf("db: %v", err)
 	}
+	defer pool.Close()
+
+	hub := websocket.NewHub()
+	// Stored notifications go out as notification.created; every pod's RunFanout pushes them to the
+	// sockets it holds (spec D9).
+	uc := usecase.NewNotificationUsecase(repository.NewStore(pool), consumer.NewFanoutPublisher(cfg.RabbitURL))
+	ingestDone := make(chan struct{})
 	go func() {
-		if err := consumer.Run(ctx, rabbitURL, hub); err != nil {
-			log.Fatalf("consumer: %v", err)
-		}
+		defer close(ingestDone)
+		// Run returns only when ctx is cancelled; it reconnects by itself after a broker outage.
+		_ = consumer.Run(ctx, cfg.RabbitURL, uc.Ingest)
 	}()
+	go consumer.RunFanout(ctx, cfg.RabbitURL, hub)
 
 	app := fiber.New(fiber.Config{
 		AppName:               "notification-service",
 		DisableStartupMessage: true,
 	})
-
 	app.Get("/health", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"status": "ok", "service": "notification-service"})
 	})
+	handler.New(uc, hub).Register(app, goauth.InternalAuth(cfg.InternalHMACSecret))
 
-	app.Use("/ws", func(c *fiber.Ctx) error {
-		if !fiberws.IsWebSocketUpgrade(c) {
-			return fiber.ErrUpgradeRequired
-		}
-		return c.Next()
-	})
-	// Realtime notifications: one socket per user session. The gateway is the
-	// sole ingress and injects X-User-ID after JWT verification; when present
-	// it must match the subscribed id (no listening on someone else's stream).
-	app.Get("/ws/:user_id", fiberws.New(func(conn *fiberws.Conn) {
-		userID := conn.Params("user_id")
-		if gw := conn.Headers("X-User-Id"); gw != "" && gw != userID {
-			_ = conn.Close()
-			return
-		}
-		hub.Register(userID, conn)
-		defer hub.Unregister(userID, conn)
-		// Read loop: clients never send; it exists to detect the close.
-		for {
-			if _, _, err := conn.ReadMessage(); err != nil {
-				return
-			}
-		}
-	}))
-
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8085"
-	}
 	go func() {
-		log.Printf("notification-service listening on :%s", port)
-		if err := app.Listen(":" + port); err != nil {
+		log.Printf("notification-service listening on :%s", cfg.Port)
+		if err := app.Listen(":" + cfg.Port); err != nil {
 			log.Fatalf("listen: %v", err)
 		}
 	}()
@@ -81,4 +69,10 @@ func main() {
 	<-sig
 	log.Println("shutting down...")
 	_ = app.ShutdownWithTimeout(10 * time.Second)
+	cancel() // stop the consumer before the deferred pool.Close runs under it
+	select {
+	case <-ingestDone:
+	case <-time.After(10 * time.Second):
+		log.Println("event consumer did not stop in time")
+	}
 }

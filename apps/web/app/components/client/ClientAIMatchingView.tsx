@@ -1,67 +1,74 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { 
-  Sparkles, 
-  Star, 
-  Heart, 
-  Info, 
-  ChevronDown,
-  UserCheck,
-  Award,
+import { useQuery } from '@tanstack/react-query';
+import {
+  Sparkles,
+  Star,
+  Heart,
+  Info,
+  Users,
+  AlertCircle,
 } from 'lucide-react';
 import ProfileView, { FreelancerProfileData } from '../workspace/ProfileView';
+import InviteDialog from './InviteDialog';
+import { api, ApiError, errorMessage } from '../../../lib/api';
+import { CATEGORY, formatBudget, matchFreelancers, MAX_INVITES_PER_CALL, useJobInvitations, type Job, type MatchedFreelancer } from '../../../lib/jobs';
+import { initialsOf, toProfileData, type PublicProfile } from '../../../lib/profile';
 
 interface ClientAIMatchingViewProps {
   lang: 'VN' | 'EN';
-  projectData?: {
-    title: string;
-    category: string;
-    budget: string;
-    duration: string;
-    skills: string[];
-  };
+  /** The job to find freelancers for. */
+  job?: Job;
   onEditJob: () => void;
   theme: 'light' | 'dark';
 }
 
-interface FreelancerMatchItem extends FreelancerProfileData {
-  reviewsCount: number;
-  color: string;
-  avatarInitials: string;
-}
+const TOP_K = 10;
 
-export default function ClientAIMatchingView({ lang, projectData, onEditJob, theme }: ClientAIMatchingViewProps) {
+export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: ClientAIMatchingViewProps) {
   const isVN = lang === 'VN';
 
-  // Fallback defaults matching mockup exactly
-  const title = projectData?.title || (isVN ? "Thiết kế landing page cho ứng dụng AI" : "Design landing page for AI application");
-  const budget = projectData?.budget || "300 - 500 USDC";
-  const duration = projectData?.duration || "5 - 7 ngày";
-  const category = projectData?.category || (isVN ? "Thiết kế & Đồ họa" : "Design & Creative");
-  const skills = projectData?.skills || ["UI/UX Design", "Figma", "Landing Page"];
+  const cat = job?.category ? CATEGORY[job.category] : null;
+  const category = cat ? (isVN ? cat.vn : cat.en) : '';
 
   // States
-  const [analysisProgress, setAnalysisProgress] = useState(0);
-  const [selectedFreelancer, setSelectedFreelancer] = useState<FreelancerMatchItem | null>(null);
-  const [initialProfileTab, setInitialProfileTab] = useState<'overview' | 'portfolio'>('overview');
+  const [selectedFreelancer, setSelectedFreelancer] = useState<FreelancerProfileData | null>(null);
+  const [openingProfile, setOpeningProfile] = useState<string | null>(null);
   const [favorites, setFavorites] = useState<string[]>([]);
-  const [showMoreMatches, setShowMoreMatches] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [inviting, setInviting] = useState(false);
+  const invited = new Set((useJobInvitations(job?.id).data ?? []).map((i) => i.freelancer_id));
+  const canInvite = job?.status === 'open';
+  const [toastMsg, setToastMsg] = useState('');
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  // Smooth loading animation for the AI progress bar
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setAnalysisProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(interval);
-          return 100;
-        }
-        return prev + 5;
-      });
-    }, 40);
-    return () => clearInterval(interval);
-  }, []);
+  // Keyed by the job and its last edit, so "Edit job" -> save runs the matching again.
+  const matches = useQuery({
+    queryKey: ['matching', job?.id, job?.updated_at],
+    queryFn: () => matchFreelancers(job as Job, TOP_K),
+    enabled: !!job,
+    retry: false,
+  });
+  const freelancers = matches.data?.matches ?? [];
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
+
+  const openProfile = async (f: MatchedFreelancer) => {
+    setOpeningProfile(f.username);
+    try {
+      const p = await api<PublicProfile>(`/profiles/${encodeURIComponent(f.username)}`);
+      setSelectedFreelancer(toProfileData(p, { ...f, score: f.final_score }));
+    } catch (err) {
+      setToastMsg(errorMessage(err, lang));
+      clearTimeout(toastTimer.current);
+      toastTimer.current = setTimeout(() => setToastMsg(''), 4500);
+    } finally {
+      setOpeningProfile(null);
+    }
+  };
+
+  const unavailable = matches.error instanceof ApiError && (matches.error.status === 502 || matches.error.status === 503);
 
   const t = {
     VN: {
@@ -70,37 +77,30 @@ export default function ClientAIMatchingView({ lang, projectData, onEditJob, the
       projectInfoCard: "Thông tin dự án",
       budget: "Ngân sách",
       time: "Thời gian",
-      cat: "Danh mục",
       skillsReq: "Kỹ năng yêu cầu",
       viewDetails: "Xem chi tiết job",
-      
+
       aiAnalysis: "AI Phân tích",
-      analyzedPool: "Đã phân tích 128 freelancer",
-      foundMatches: "Tìm thấy 12 freelancer phù hợp",
-      avgAccuracy: "Độ chính xác trung bình: 92%",
+      searching: "Đang tìm freelancer phù hợp...",
+      found: (n: number) => `Tìm thấy ${n} freelancer phù hợp`,
       completed: "Hoàn thành",
-      
+
       topMatches: "Top freelancer phù hợp",
-      viewAllBtn: "Tất cả (12) →",
-      matchScore: "độ phù hợp",
-      completedPrj: "Đã hoàn thành",
-      projectsCount: "dự án",
-      hourlyRate: "USDC/giờ",
+      matchScore: "khớp",
       viewProfile: "Xem hồ sơ",
-      
-      moreGigs: "Xem tất cả 12 gợi ý",
+      loadingProfile: "Đang tải...",
+
+      noJob: "Chọn một job trong Quản lý job để xem freelancer phù hợp.",
+      empty: "Chưa có freelancer phù hợp với job này. Hãy thử bổ sung hoặc đổi kỹ năng yêu cầu rồi chạy lại.",
+      unavailable: "AI Matching tạm thời không khả dụng. Vui lòng thử lại sau ít phút.",
+      retry: "Thử lại",
       notSatisfied: "Không tìm thấy phù hợp? Chỉnh sửa yêu cầu để AI tìm kiếm tốt hơn",
       editJobBtn: "Chỉnh sửa job",
-      
-      profileModal: {
-        title: "Hồ sơ năng lực",
-        close: "Đóng",
-        matchingAnalysis: "Phân tích độ phù hợp từ AI",
-        skills: "Kỹ năng nổi bật",
-        verified: "Tài khoản đã xác minh thông tin cá nhân",
-        hire: "Mời hợp tác",
-        bio: "Tiểu sử & Kinh nghiệm"
-      }
+      pick: (name: string) => `Chọn ${name}`,
+      invited: "Đã mời",
+      inviteN: (n: number) => `Mời ${n} người ứng tuyển`,
+      pickedN: (n: number) => `Đã chọn ${n}/${MAX_INVITES_PER_CALL} người`,
+      publishFirst: "Đăng job trước khi mời",
     },
     EN: {
       title: "AI Matching Engine",
@@ -108,356 +108,37 @@ export default function ClientAIMatchingView({ lang, projectData, onEditJob, the
       projectInfoCard: "Project Information",
       budget: "Budget",
       time: "Timeline",
-      cat: "Category",
       skillsReq: "Skills Required",
       viewDetails: "View job details",
-      
+
       aiAnalysis: "AI Analysis",
-      analyzedPool: "Analyzed 128 freelancers",
-      foundMatches: "Found 12 matching candidates",
-      avgAccuracy: "Average match accuracy: 92%",
+      searching: "Finding matching freelancers...",
+      found: (n: number) => `Found ${n} matching ${n === 1 ? 'freelancer' : 'freelancers'}`,
       completed: "Completed",
-      
+
       topMatches: "Top Matching Freelancers",
-      viewAllBtn: "All (12) →",
-      matchScore: "match score",
-      completedPrj: "Completed",
-      projectsCount: "projects",
-      hourlyRate: "USDC/hr",
+      matchScore: "match",
       viewProfile: "View Profile",
-      
-      moreGigs: "View all 12 recommendations",
+      loadingProfile: "Loading...",
+
+      noJob: "Pick a job in Manage Jobs to see matching freelancers.",
+      empty: "No matching freelancer yet. Try adding or changing the required skills, then run it again.",
+      unavailable: "AI Matching is temporarily unavailable. Please try again in a few minutes.",
+      retry: "Try again",
       notSatisfied: "Not satisfied? Refine your job specifications to help AI find better matches",
       editJobBtn: "Edit job",
-      
-      profileModal: {
-        title: "Freelancer Profile",
-        close: "Close",
-        matchingAnalysis: "AI Match breakdown",
-        skills: "Core Skills",
-        verified: "Identity and Wallet verification verified on-chain",
-        hire: "Invite to Project",
-        bio: "Bio & Portfolio Case Studies"
-      }
+      pick: (name: string) => `Select ${name}`,
+      invited: "Invited",
+      inviteN: (n: number) => `Invite ${n} to apply`,
+      pickedN: (n: number) => `${n}/${MAX_INVITES_PER_CALL} selected`,
+      publishFirst: "Publish the job before inviting",
     }
   }[lang];
 
-  // Freelancer lists with complete data matching the Freelancer Profile Page & Portfolio
-  const initialFreelancers: FreelancerMatchItem[] = [
-    {
-      id: "minhanh",
-      name: "Nguyễn Minh Anh",
-      handle: "@minhanh_design",
-      role: "Senior UI/UX Designer & Web3 Specialist",
-      location: "TP. Hồ Chí Minh, Việt Nam",
-      avatarUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300&auto=format&fit=crop&q=80",
-      matchScore: 97,
-      rating: "4.9",
-      reviewsCount: 128,
-      hourlyRate: 25,
-      completedProjects: 47,
-      earnedAvax: "3,450 USDC",
-      nftsOwned: 14,
-      reputationScore: 98,
-      walletAddress: "0x71C...89A2 (Core Wallet)",
-      github: "minhanh-ui",
-      twitter: "@minhanh_web3",
-      portfolioUrl: "https://minhanh.design",
-      skills: ["UI/UX Design", "Figma", "Web Design", "Design System", "Landing Page", "Prototyping"],
-      color: "from-teal-500 to-emerald-500",
-      avatarInitials: "MA",
-      bio: isVN 
-        ? "Xin chào! Tôi có hơn 5 năm kinh nghiệm thiết kế website và ứng dụng di động cho các startup công nghệ & Web3. Sở trường của tôi là thiết kế landing page chuyển đổi cao, tối giản và hiện đại chuẩn pixel-perfect." 
-        : "Hi! I have over 5 years of experience in UI/UX design. Specialized in crafting high-converting, modern and minimalist web landing pages and Web3 dApps.",
-      portfolioProjects: [
-        {
-          id: 'p1',
-          title: 'DeFi DEX Lending Interface & Design System',
-          type: 'Web3 & Fintech UI/UX',
-          tags: ['Figma', 'UI/UX Design', 'Design System'],
-          client: {
-            name: 'Avalaunch Labs',
-            avatar: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=100&auto=format&fit=crop&q=80',
-            verified: true,
-          },
-          date: '15/02/2025',
-          value: '1,250 USDC',
-          nftId: '#FDAS-2025-00124',
-          status: 'completed',
-          bgGradient: 'from-blue-600 via-indigo-600 to-purple-600',
-        },
-        {
-          id: 'p2',
-          title: 'AI Agent Workspace & Analytics Canvas',
-          type: 'AI Tooling & SaaS Design',
-          tags: ['Figma', 'Landing Page', 'Prototyping'],
-          client: {
-            name: 'Nexus Intelligence',
-            avatar: 'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?w=100&auto=format&fit=crop&q=80',
-            verified: true,
-          },
-          date: '28/01/2025',
-          value: '950 USDC',
-          nftId: '#FDAS-2025-00289',
-          status: 'completed',
-          bgGradient: 'from-emerald-500 via-teal-600 to-cyan-600',
-        },
-        {
-          id: 'p3',
-          title: 'Avalanche Subnet Staking & Validator Portal',
-          type: 'Blockchain Infrastructure UX',
-          tags: ['Web Design', 'UI/UX Design'],
-          client: {
-            name: 'Subnet Capital',
-            avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&auto=format&fit=crop&q=80',
-            verified: true,
-          },
-          date: '10/01/2025',
-          value: '1,800 USDC',
-          nftId: '#FDAS-2025-00341',
-          status: 'completed',
-          bgGradient: 'from-purple-600 via-pink-600 to-rose-600',
-        },
-        {
-          id: 'p4',
-          title: 'Fintech Mobile Banking Onboarding Flow',
-          type: 'Mobile UX & Design System',
-          tags: ['Figma', 'Prototyping'],
-          client: {
-            name: 'PayFlow Asia',
-            avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&auto=format&fit=crop&q=80',
-            verified: true,
-          },
-          date: '22/12/2024',
-          value: '750 USDC',
-          nftId: '#FDAS-2024-00412',
-          status: 'completed',
-          bgGradient: 'from-amber-500 via-orange-600 to-rose-600',
-        }
-      ]
-    },
-    {
-      id: "hoangnam",
-      name: "Lê Hoàng Nam",
-      handle: "@hoangnam_dev",
-      role: "Senior UI Designer & Webflow Developer",
-      location: "Hà Nội, Việt Nam",
-      avatarUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&auto=format&fit=crop&q=80",
-      matchScore: 94,
-      rating: "4.8",
-      reviewsCount: 86,
-      hourlyRate: 22,
-      completedProjects: 32,
-      earnedAvax: "2,800 USDC",
-      nftsOwned: 11,
-      reputationScore: 94,
-      walletAddress: "0x89D...34B1 (MetaMask)",
-      github: "hoangnam-webflow",
-      twitter: "@nam_webflow",
-      portfolioUrl: "https://namflow.dev",
-      skills: ["Figma", "Landing Page", "Webflow", "HTML/CSS", "SEO Optimization"],
-      color: "from-blue-500 to-indigo-500",
-      avatarInitials: "HN",
-      bio: isVN
-        ? "Chào bạn! Tôi chuyên phát triển Figma và đồng bộ sang Webflow. Các dự án của tôi luôn cam kết chất lượng chuẩn pixel-perfect, tối ưu SEO và responsive vượt trội."
-        : "Hello! I focus on Figma and Webflow frontend alignment. I deliver pixel-perfect responsive layouts with highly robust search optimization.",
-      portfolioProjects: [
-        {
-          id: 'hn-p1',
-          title: 'SaaS Marketing Landing Page & Webflow Engine',
-          type: 'Webflow CMS & Interactive UI',
-          tags: ['Figma', 'Landing Page', 'Webflow'],
-          client: {
-            name: 'CloudSync Tech',
-            avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80',
-            verified: true,
-          },
-          date: '05/02/2025',
-          value: '850 USDC',
-          nftId: '#FDAS-2025-00198',
-          status: 'completed',
-          bgGradient: 'from-blue-600 to-cyan-600',
-        },
-        {
-          id: 'hn-p2',
-          title: 'NFT Marketplace & Minting DApp UX',
-          type: 'Crypto DApp UI',
-          tags: ['Figma', 'Webflow'],
-          client: {
-            name: 'ArtChain Global',
-            avatar: 'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?w=100&auto=format&fit=crop&q=80',
-            verified: true,
-          },
-          date: '18/01/2025',
-          value: '1,400 USDC',
-          nftId: '#FDAS-2025-00256',
-          status: 'completed',
-          bgGradient: 'from-purple-600 to-pink-600',
-        },
-        {
-          id: 'hn-p3',
-          title: 'AI Prompting Playground & Interactive UI',
-          type: 'AI SaaS Interface',
-          tags: ['Landing Page', 'Figma'],
-          client: {
-            name: 'PromptMatrix',
-            avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&auto=format&fit=crop&q=80',
-            verified: true,
-          },
-          date: '02/01/2025',
-          value: '1,100 USDC',
-          nftId: '#FDAS-2025-00390',
-          status: 'completed',
-          bgGradient: 'from-emerald-600 to-teal-600',
-        }
-      ]
-    },
-    {
-      id: "ducminh",
-      name: "Phạm Đức Minh",
-      handle: "@ducminh_proto",
-      role: "Lead Interactive Prototyper & UI Engineer",
-      location: "Đà Nẵng, Việt Nam",
-      avatarUrl: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&auto=format&fit=crop&q=80",
-      matchScore: 91,
-      rating: "4.9",
-      reviewsCount: 64,
-      hourlyRate: 20,
-      completedProjects: 28,
-      earnedAvax: "2,200 USDC",
-      nftsOwned: 9,
-      reputationScore: 92,
-      walletAddress: "0x43F...91E7 (Binance Wallet)",
-      github: "ducminh-proto",
-      twitter: "@minh_prototypes",
-      portfolioUrl: "https://ducminh.dev",
-      skills: ["Figma", "UI/UX Design", "Prototyping", "Motion Graphics", "Interaction Design"],
-      color: "from-purple-500 to-pink-500",
-      avatarInitials: "DM",
-      bio: isVN
-        ? "Kỹ sư thiết kế đồ họa & tương tác. Tôi có kinh nghiệm sâu trong việc làm hoạt ảnh chuyển động, xây dựng nguyên mẫu (prototyping) chất lượng cao cho các ứng dụng gọi vốn."
-        : "Interactive prototype & designer. Highly experienced in responsive design micro-animations and mockups for venture backing.",
-      portfolioProjects: [
-        {
-          id: 'dm-p1',
-          title: 'High-Fidelity Mobile App Prototype (Series A Pitch)',
-          type: 'Figma Interactive Prototype',
-          tags: ['Figma', 'Prototyping', 'UI/UX Design'],
-          client: {
-            name: 'Ventura Labs',
-            avatar: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=100&auto=format&fit=crop&q=80',
-            verified: true,
-          },
-          date: '20/01/2025',
-          value: '900 USDC',
-          nftId: '#FDAS-2025-00177',
-          status: 'completed',
-          bgGradient: 'from-purple-600 via-indigo-600 to-blue-600',
-        },
-        {
-          id: 'dm-p2',
-          title: '3D Interactive Product Visualizer & WebGL UI',
-          type: '3D & Figma Interface',
-          tags: ['UI/UX Design', 'Prototyping'],
-          client: {
-            name: 'Spatial Reality',
-            avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80',
-            verified: true,
-          },
-          date: '08/01/2025',
-          value: '1,300 USDC',
-          nftId: '#FDAS-2025-00305',
-          status: 'completed',
-          bgGradient: 'from-amber-600 via-rose-600 to-purple-600',
-        }
-      ]
-    }
-  ];
-
-  const extraFreelancers: FreelancerMatchItem[] = [
-    {
-      id: "haituan",
-      name: "Trần Hải Tuấn",
-      handle: "@haituan_ux",
-      role: "Senior Product & SaaS Interface Designer",
-      location: "TP. Hồ Chí Minh, Việt Nam",
-      avatarUrl: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=300&auto=format&fit=crop&q=80",
-      matchScore: 89,
-      rating: "4.7",
-      reviewsCount: 42,
-      hourlyRate: 30,
-      completedProjects: 19,
-      earnedAvax: "3,100 USDC",
-      nftsOwned: 8,
-      reputationScore: 90,
-      walletAddress: "0x12A...99C3 (Core Wallet)",
-      skills: ["Design System", "Figma", "SaaS Dashboard", "B2B UX"],
-      color: "from-amber-500 to-rose-500",
-      avatarInitials: "HT",
-      bio: "Product specialist focused on complex SaaS grids, high-density bento dashboards and structured workspace tools.",
-      portfolioProjects: [
-        {
-          id: 'ht-p1',
-          title: 'B2B Logistics Management Dashboard & Design System',
-          type: 'SaaS Platform UX',
-          tags: ['Design System', 'Figma', 'SaaS Dashboard'],
-          client: {
-            name: 'LogixOne Global',
-            avatar: 'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?w=100&auto=format&fit=crop&q=80',
-            verified: true,
-          },
-          date: '14/01/2025',
-          value: '1,600 USDC',
-          nftId: '#FDAS-2025-00411',
-          status: 'completed',
-          bgGradient: 'from-blue-600 to-emerald-600',
-        }
-      ]
-    },
-    {
-      id: "khanhvy",
-      name: "Vũ Khánh Vy",
-      handle: "@khanhvy_ux",
-      role: "Lead UX Researcher & Interaction Architect",
-      location: "Hà Nội, Việt Nam",
-      avatarUrl: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=300&auto=format&fit=crop&q=80",
-      matchScore: 86,
-      rating: "5.0",
-      reviewsCount: 19,
-      hourlyRate: 28,
-      completedProjects: 11,
-      earnedAvax: "1,950 USDC",
-      nftsOwned: 6,
-      reputationScore: 88,
-      walletAddress: "0x55E...77A1 (MetaMask)",
-      skills: ["UX Research", "Figma", "Wireframing", "Usability Testing"],
-      color: "from-indigo-500 to-rose-500",
-      avatarInitials: "KV",
-      bio: "Experienced user experience researcher translating direct metrics and behavioral data into responsive interfaces.",
-      portfolioProjects: [
-        {
-          id: 'kv-p1',
-          title: 'E-commerce Checkout Flow Usability Overhaul',
-          type: 'UX Research & Wireframing',
-          tags: ['UX Research', 'Figma', 'Wireframing'],
-          client: {
-            name: 'RetailNext',
-            avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80',
-            verified: true,
-          },
-          date: '07/02/2025',
-          value: '1,050 USDC',
-          nftId: '#FDAS-2025-00502',
-          status: 'completed',
-          bgGradient: 'from-purple-600 to-pink-600',
-        }
-      ]
-    }
-  ];
-
-  const displayedFreelancers = showMoreMatches 
-    ? [...initialFreelancers, ...extraFreelancers] 
-    : initialFreelancers;
+  const togglePick = (id: string) => {
+    if (picked.includes(id)) setPicked(picked.filter((x) => x !== id));
+    else if (picked.length < MAX_INVITES_PER_CALL) setPicked([...picked, id]); // one invite call takes at most 20
+  };
 
   const toggleFavorite = (id: string) => {
     if (favorites.includes(id)) {
@@ -480,24 +161,23 @@ export default function ClientAIMatchingView({ lang, projectData, onEditJob, the
           </p>
         </div>
 
-        {/* Balance badge */}
         <div className="flex items-center gap-3">
           <button className="relative p-2 rounded-xl bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all">
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
             </svg>
           </button>
-          <div className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800 rounded-2xl shadow-sm">
-            <span className="w-5 h-5 rounded-full bg-blue-600/10 text-blue-600 flex items-center justify-center font-bold text-[10px]">C</span>
-            <span className="text-xs font-extrabold text-slate-900 dark:text-white">2,450 USDC</span>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-          </div>
         </div>
       </div>
 
-      {/* CORE GRID LAYOUT */}
+      {!job ? (
+        <div className="text-center p-12 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-3xl">
+          <p className="text-xs font-bold text-slate-400">{t.noJob}</p>
+        </div>
+      ) : (
+      /* CORE GRID LAYOUT */
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        
+
         {/* Left Column (Project Info & AI Progress) */}
         <div className="space-y-6 lg:col-span-1">
           {/* Project Details Card */}
@@ -513,17 +193,17 @@ export default function ClientAIMatchingView({ lang, projectData, onEditJob, the
 
             <div className="space-y-4">
               <h4 className="text-base font-extrabold text-slate-800 dark:text-slate-100 leading-snug">
-                {title}
+                {job.title}
               </h4>
 
               <div className="space-y-2.5 pt-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold text-slate-400">{t.budget}:</span>
-                  <span className="font-extrabold text-slate-800 dark:text-slate-200">{budget}</span>
+                  <span className="font-extrabold text-slate-800 dark:text-slate-200">{formatBudget(job)}</span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold text-slate-400">{t.time}:</span>
-                  <span className="font-extrabold text-slate-800 dark:text-slate-200">{duration}</span>
+                  <span className="font-extrabold text-slate-800 dark:text-slate-200">{job.duration_days} {isVN ? 'ngày' : 'days'}</span>
                 </div>
               </div>
 
@@ -533,8 +213,8 @@ export default function ClientAIMatchingView({ lang, projectData, onEditJob, the
                   {t.skillsReq}
                 </span>
                 <div className="flex flex-wrap gap-1.5">
-                  {skills.map((skill) => (
-                    <span 
+                  {job.skills.map((skill) => (
+                    <span
                       key={skill}
                       className="px-2.5 py-1 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-extrabold rounded-lg"
                     >
@@ -564,31 +244,21 @@ export default function ClientAIMatchingView({ lang, projectData, onEditJob, the
             <div className="space-y-3 pt-2 text-xs">
               <div className="flex items-center gap-2.5 text-slate-700 dark:text-slate-300">
                 <span className="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
-                <span className="font-bold">{t.analyzedPool}</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-slate-700 dark:text-slate-300">
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
-                <span className="font-bold">{t.foundMatches}</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-slate-700 dark:text-slate-300">
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
-                <span className="font-bold">{t.avgAccuracy}</span>
+                <span className="font-bold">{matches.isSuccess ? t.found(freelancers.length) : matches.isError ? '—' : t.searching}</span>
               </div>
             </div>
 
-            {/* Simulated progress slider bar */}
-            <div className="space-y-1.5 pt-4">
-              <div className="flex justify-between text-[10px] font-extrabold text-slate-400">
-                <span>{t.completed}</span>
-                <span className="text-blue-600 dark:text-blue-400 font-extrabold">{analysisProgress}%</span>
+            {matches.isSuccess && (
+              <div className="space-y-1.5 pt-4">
+                <div className="flex justify-between text-[10px] font-extrabold text-slate-400">
+                  <span>{t.completed}</span>
+                  <span className="text-blue-600 dark:text-blue-400 font-extrabold">100%</span>
+                </div>
+                <div className="w-full h-2 bg-slate-200/50 dark:bg-slate-800 rounded-full overflow-hidden">
+                  <div className="h-full w-full bg-gradient-to-r from-blue-600 to-indigo-500 rounded-full" />
+                </div>
               </div>
-              <div className="w-full h-2 bg-slate-200/50 dark:bg-slate-800 rounded-full overflow-hidden">
-                <div 
-                  className="h-full bg-gradient-to-r from-blue-600 to-indigo-500 rounded-full transition-all duration-300"
-                  style={{ width: `${analysisProgress}%` }}
-                />
-              </div>
-            </div>
+            )}
           </div>
         </div>
 
@@ -598,19 +268,31 @@ export default function ClientAIMatchingView({ lang, projectData, onEditJob, the
             <h3 className="text-base font-extrabold font-heading text-slate-900 dark:text-white">
               {t.topMatches}
             </h3>
-            <button 
-              onClick={() => setShowMoreMatches(!showMoreMatches)}
-              className="text-xs font-extrabold text-blue-600 hover:text-blue-700 dark:text-blue-400 transition-colors"
-            >
-              {showMoreMatches ? (isVN ? "Thu gọn" : "Show less") : t.viewAllBtn}
-            </button>
           </div>
 
+          {matches.isLoading ? (
+            <p role="status" className="text-xs font-bold text-slate-400 text-center py-12">{t.searching}</p>
+          ) : matches.isError ? (
+            <div role="alert" className="bg-red-50 dark:bg-red-950/20 border border-red-200/60 dark:border-red-900/20 rounded-2xl p-4">
+              <p className="text-xs text-red-600 dark:text-red-400 font-bold">{unavailable ? t.unavailable : errorMessage(matches.error, lang)}</p>
+              <button type="button" onClick={() => matches.refetch()} className="mt-2 text-[11px] font-extrabold text-[#0052FF] dark:text-blue-400 hover:underline cursor-pointer">
+                {t.retry}
+              </button>
+            </div>
+          ) : freelancers.length === 0 ? (
+            <div className="text-center p-12 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-3xl space-y-3">
+              <Users className="w-10 h-10 text-slate-300 mx-auto" />
+              <p className="text-xs font-bold text-slate-400">{t.empty}</p>
+            </div>
+          ) : (
           <div className="space-y-4">
-            {displayedFreelancers.map((freelancer, index) => {
+            {freelancers.map((freelancer, index) => {
               const isFav = favorites.includes(freelancer.id);
+              const name = freelancer.display_name || freelancer.username;
+              const isPicked = picked.includes(freelancer.id);
+              const wasInvited = invited.has(freelancer.id);
               return (
-                <motion.div 
+                <motion.div
                   key={freelancer.id}
                   initial={{ opacity: 0, y: 15 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -623,32 +305,50 @@ export default function ClientAIMatchingView({ lang, projectData, onEditJob, the
                   </div>
 
                   <div className="flex items-start md:items-center gap-4 pt-2 md:pt-0">
-                    {/* Stylized UI Avatar Placeholder (Procedural, no photo!) */}
-                    <div className={`w-14 h-14 rounded-full bg-gradient-to-br ${freelancer.color} flex items-center justify-center text-white font-extrabold text-lg shadow-sm border border-white/10 shrink-0`}>
-                      {freelancer.avatarInitials}
-                    </div>
+                    <input
+                      type="checkbox"
+                      aria-label={t.pick(name)}
+                      checked={isPicked}
+                      onChange={() => togglePick(freelancer.id)}
+                      disabled={!canInvite || wasInvited || (!isPicked && picked.length >= MAX_INVITES_PER_CALL)}
+                      className="mt-1 md:mt-0 w-4 h-4 shrink-0 accent-blue-600 cursor-pointer disabled:cursor-not-allowed"
+                    />
+                    {freelancer.avatar_url ? (
+                      <img
+                        src={freelancer.avatar_url}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className="w-14 h-14 rounded-full object-cover shadow-sm border border-white/10 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-14 h-14 rounded-full bg-gradient-to-br from-blue-500 to-indigo-500 flex items-center justify-center text-white font-extrabold text-lg shadow-sm border border-white/10 shrink-0">
+                        {initialsOf(freelancer.display_name || freelancer.username)}
+                      </div>
+                    )}
 
                     <div className="text-left space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-extrabold font-heading text-slate-900 dark:text-white">
-                          {freelancer.name}
+                          {freelancer.display_name || freelancer.username}
                         </span>
-                        <div className="p-0.5 bg-blue-500/10 text-blue-500 rounded-full">
-                          <UserCheck className="w-3.5 h-3.5" />
-                        </div>
                         <span className="px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/15 text-blue-600 dark:text-blue-400 text-[10px] font-extrabold">
-                          {freelancer.matchScore}% {t.matchScore}
+                          {Math.round(freelancer.final_score * 100)}% {t.matchScore}
                         </span>
+                        {wasInvited && (
+                          <span className="px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-600 dark:text-violet-400 text-[10px] font-extrabold">{t.invited}</span>
+                        )}
                       </div>
 
-                      <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
-                        {freelancer.role}
-                      </p>
+                      {freelancer.title && (
+                        <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                          {freelancer.title}
+                        </p>
+                      )}
 
                       {/* Tags */}
                       <div className="flex flex-wrap gap-1.5 pt-1.5">
-                        {(freelancer.skills ?? []).map((skill) => (
-                          <span 
+                        {freelancer.skills.map((skill) => (
+                          <span
                             key={skill}
                             className="px-2 py-0.5 bg-slate-50 dark:bg-slate-900/40 text-slate-600 dark:text-slate-400 text-[10px] font-bold rounded-lg border border-slate-100 dark:border-slate-800/40"
                           >
@@ -659,27 +359,21 @@ export default function ClientAIMatchingView({ lang, projectData, onEditJob, the
                     </div>
                   </div>
 
-                  {/* Rating, rate & Actions */}
+                  {/* Rating & Actions */}
                   <div className="flex flex-row md:flex-col items-end justify-between md:justify-center gap-4 shrink-0 border-t md:border-t-0 border-slate-100 dark:border-slate-800/60 pt-4 md:pt-0">
-                    <div className="text-left md:text-right">
+                    {freelancer.rating > 0 && (
                       <div className="flex items-center md:justify-end gap-1 text-xs">
                         <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                        <span className="font-extrabold text-slate-900 dark:text-white">{freelancer.rating}</span>
-                        <span className="text-slate-400">({freelancer.reviewsCount})</span>
+                        <span className="font-extrabold text-slate-900 dark:text-white">{freelancer.rating.toFixed(1)}</span>
                       </div>
-                      <p className="text-[10px] font-bold text-slate-400 mt-1">
-                        <span className="font-extrabold text-slate-900 dark:text-slate-100">${freelancer.hourlyRate}</span> {t.hourlyRate}
-                        <span className="mx-1.5">|</span>
-                        <span>{t.completedPrj} <span className="font-extrabold text-slate-900 dark:text-slate-100">{freelancer.completedProjects}</span> {t.projectsCount}</span>
-                      </p>
-                    </div>
+                    )}
 
                     <div className="flex items-center gap-2">
-                      <button 
+                      <button
                         onClick={() => toggleFavorite(freelancer.id)}
                         className={`p-2.5 rounded-xl border transition-all ${
-                          isFav 
-                            ? 'bg-rose-50 border-rose-200 text-rose-500' 
+                          isFav
+                            ? 'bg-rose-50 border-rose-200 text-rose-500'
                             : 'bg-white dark:bg-[#121824] border-slate-200 dark:border-slate-800 text-slate-400 hover:text-rose-500'
                         }`}
                         title={isVN ? 'Lưu yêu thích' : 'Favorite'}
@@ -687,46 +381,40 @@ export default function ClientAIMatchingView({ lang, projectData, onEditJob, the
                         <Heart className={`w-4 h-4 ${isFav ? 'fill-rose-500' : ''}`} />
                       </button>
 
-                      <button 
-                        onClick={() => {
-                          setSelectedFreelancer(freelancer);
-                          setInitialProfileTab('portfolio');
-                        }}
-                        className="px-3 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-extrabold rounded-xl transition-all cursor-pointer flex items-center gap-1.5"
-                        title={isVN ? 'Xem portfolio on-chain' : 'View portfolio'}
-                      >
-                        <Award className="w-3.5 h-3.5 text-amber-500" />
-                        <span className="hidden sm:inline">Portfolio</span>
-                        <span className="px-1.5 py-0.2 bg-white dark:bg-slate-900 rounded-md text-[10px] font-mono text-slate-600 dark:text-slate-400">
-                          {freelancer.portfolioProjects?.length || 4}
-                        </span>
-                      </button>
-                      
-                      <button 
-                        onClick={() => {
-                          setSelectedFreelancer(freelancer);
-                          setInitialProfileTab('overview');
-                        }}
-                        className="px-4 py-2.5 bg-blue-50 dark:bg-blue-900/10 hover:bg-blue-100 dark:hover:bg-blue-900/20 text-blue-600 dark:text-blue-400 text-xs font-extrabold rounded-xl transition-all cursor-pointer"
-                      >
-                        {t.viewProfile}
-                      </button>
+                      {freelancer.username && (
+                        <button 
+                          onClick={() => openProfile(freelancer)}
+                          disabled={openingProfile !== null}
+                          className="px-4 py-2.5 bg-blue-50 dark:bg-blue-900/10 hover:bg-blue-100 dark:hover:bg-blue-900/20 text-blue-600 dark:text-blue-400 text-xs font-extrabold rounded-xl transition-all cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                        >
+                          {openingProfile === freelancer.username ? t.loadingProfile : t.viewProfile}
+                        </button>
+                      )}
                     </div>
                   </div>
                 </motion.div>
               );
             })}
           </div>
+          )}
+
+          {/* Invite bar: the picked freelancers, once the job is open */}
+          {freelancers.length > 0 && (
+            <div className="sticky bottom-4 z-10 p-4 bg-white/95 dark:bg-[#121824]/95 backdrop-blur border border-slate-200/60 dark:border-slate-800 rounded-2xl shadow-lg flex flex-col sm:flex-row items-center justify-between gap-3">
+              <span className="text-xs font-bold text-slate-600 dark:text-slate-300">{canInvite ? t.pickedN(picked.length) : t.publishFirst}</span>
+              <button
+                type="button"
+                onClick={() => setInviting(true)}
+                disabled={!canInvite || picked.length === 0}
+                className="px-4 py-2 bg-brand-cobalt hover:opacity-90 text-white text-xs font-extrabold rounded-xl cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {t.inviteN(picked.length)}
+              </button>
+            </div>
+          )}
 
           {/* Bottom actions */}
           <div className="space-y-4 pt-2">
-            <button 
-              onClick={() => setShowMoreMatches(!showMoreMatches)}
-              className="w-full py-4 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-extrabold text-slate-700 dark:text-slate-300 transition-all cursor-pointer"
-            >
-              {t.moreGigs}
-            </button>
-
             {/* Alert bar */}
             <div className="p-4 bg-slate-50 dark:bg-slate-900/40 border border-slate-200/60 dark:border-slate-800 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="flex items-center gap-3">
@@ -735,7 +423,7 @@ export default function ClientAIMatchingView({ lang, projectData, onEditJob, the
                   {t.notSatisfied}
                 </span>
               </div>
-              <button 
+              <button
                 onClick={onEditJob}
                 className="px-4 py-2 bg-white dark:bg-[#121824] hover:bg-slate-50 border border-slate-200 dark:border-slate-700/80 text-xs font-extrabold rounded-xl text-slate-800 dark:text-slate-200 cursor-pointer shadow-sm shrink-0 transition-transform active:scale-95"
               >
@@ -745,8 +433,29 @@ export default function ClientAIMatchingView({ lang, projectData, onEditJob, the
           </div>
         </div>
       </div>
+      )}
 
-      {/* FULL FREELANCER PROFILE VIEW (Identical to Freelancer's Profile Page + Full On-Chain Portfolio) */}
+      {inviting && job && (
+        <InviteDialog lang={lang} jobId={job.id} freelancerIds={picked} onClose={() => setInviting(false)} onDone={() => setPicked([])} />
+      )}
+
+      {/* Toast: the public profile could not be loaded */}
+      <AnimatePresence>
+        {toastMsg && (
+          <motion.div
+            initial={{ opacity: 0, y: -20, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -20, scale: 0.95 }}
+            role="alert"
+            className="fixed top-5 right-5 z-[130] max-w-md text-white px-5 py-3 rounded-xl shadow-xl flex items-center gap-2.5 border text-sm font-bold bg-rose-600 border-rose-500/30"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{toastMsg}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* FREELANCER PROFILE VIEW: the freelancer's real public profile, read-only for the client */}
       <AnimatePresence>
         {selectedFreelancer && (
           <motion.div
@@ -762,7 +471,6 @@ export default function ClientAIMatchingView({ lang, projectData, onEditJob, the
               theme={theme}
               profileData={selectedFreelancer}
               isClientViewing={true}
-              initialTab={initialProfileTab}
               onClose={() => setSelectedFreelancer(null)}
               onBack={() => setSelectedFreelancer(null)}
             />

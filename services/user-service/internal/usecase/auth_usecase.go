@@ -21,6 +21,7 @@ import (
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/email"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/oauth"
+	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/privy"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/repository"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/token"
 )
@@ -38,6 +39,10 @@ var (
 	ErrInvalidToken       = errors.New("invalid or expired token")
 	ErrTokenReused        = errors.New("refresh token reuse detected")
 	ErrOTPInvalid         = errors.New("invalid or expired otp")
+	// ErrPrivyNotConfigured: PRIVY_APP_ID / PRIVY_VERIFICATION_KEY unset (ADR-010).
+	ErrPrivyNotConfigured = errors.New("privy login not configured")
+	// ErrPrivyIdentityMismatch: /auth/privy/sync got another Privy user's token.
+	ErrPrivyIdentityMismatch = errors.New("privy identity does not belong to this account")
 	// ErrWeakPassword re-exported so handlers need not import internal/crypto.
 	ErrWeakPassword = appcrypto.ErrWeakPassword
 )
@@ -104,9 +109,12 @@ type AuthDeps struct {
 	// ("google", "github"). Missing or unconfigured entries make
 	// /auth/oauth/:provider answer OAUTH_NOT_CONFIGURED.
 	OAuthProviders map[string]oauth.Provider
-	RefreshTTL    time.Duration
-	DefaultRole   string // role granted on registration; spec §15: CLIENT
-	AppURL        string // base URL used in password-reset links
+	// Privy verifies Privy tokens offline (ADR-010); nil = Privy login off.
+	Privy       *privy.Verifier
+	PrivyRepo   repository.PrivyRepository
+	RefreshTTL  time.Duration
+	DefaultRole string // role granted on registration; spec §15: CLIENT
+	AppURL      string // base URL used in password-reset links
 
 	// SIWE (spec §5): the domain clients see, the app URI in the message and
 	// the chain allowlist (D5: Fuji 43113, Avalanche mainnet 43114).
@@ -118,23 +126,25 @@ type AuthDeps struct {
 // AuthUsecase implements auth-1/2/5/6/7 (email auth, refresh rotation with
 // reuse detection, logout, password reset).
 type AuthUsecase struct {
-	accounts      repository.AccountRepository
-	refresh       repository.RefreshTokenRepository
-	rbac          repository.RBACRepository
-	outbox        repository.OutboxRepository
-	wallets       repository.WalletRepository
-	totp          repository.TOTPRepository
-	oauthRepo     repository.OAuthRepository
-	tx            repository.Tx
-	tokens        *token.Service
-	codes         CodeStore
-	mail          email.Sender
-	audit         AuditSink
-	totpCipher    *appcrypto.AEAD
+	accounts       repository.AccountRepository
+	refresh        repository.RefreshTokenRepository
+	rbac           repository.RBACRepository
+	outbox         repository.OutboxRepository
+	wallets        repository.WalletRepository
+	totp           repository.TOTPRepository
+	oauthRepo      repository.OAuthRepository
+	tx             repository.Tx
+	tokens         *token.Service
+	codes          CodeStore
+	mail           email.Sender
+	audit          AuditSink
+	totpCipher     *appcrypto.AEAD
 	oauthProviders map[string]oauth.Provider
-	refreshTTL    time.Duration
-	defaultRole   string
-	appURL        string
+	privy          *privy.Verifier
+	privyRepo      repository.PrivyRepository
+	refreshTTL     time.Duration
+	defaultRole    string
+	appURL         string
 
 	siweDomain   string
 	siweURI      string
@@ -149,27 +159,29 @@ func NewAuthUsecase(d AuthDeps) *AuthUsecase {
 		d.RefreshTTL = 7 * 24 * time.Hour
 	}
 	u := &AuthUsecase{
-		accounts:      d.Accounts,
-		refresh:       d.Refresh,
-		rbac:          d.RBAC,
-		outbox:        d.Outbox,
-		wallets:       d.Wallets,
-		totp:          d.TOTP,
-		oauthRepo:     d.OAuth,
-		tx:            d.Tx,
-		tokens:        d.Tokens,
-		codes:         d.Codes,
-		mail:          d.Mail,
-		audit:         d.Audit,
-		totpCipher:    d.TOTPCipher,
+		accounts:       d.Accounts,
+		refresh:        d.Refresh,
+		rbac:           d.RBAC,
+		outbox:         d.Outbox,
+		wallets:        d.Wallets,
+		totp:           d.TOTP,
+		oauthRepo:      d.OAuth,
+		tx:             d.Tx,
+		tokens:         d.Tokens,
+		codes:          d.Codes,
+		mail:           d.Mail,
+		audit:          d.Audit,
+		totpCipher:     d.TOTPCipher,
 		oauthProviders: d.OAuthProviders,
-		refreshTTL:    d.RefreshTTL,
-		defaultRole:   d.DefaultRole,
-		appURL:        strings.TrimRight(d.AppURL, "/"),
-		siweDomain:    d.SIWEDomain,
-		siweURI:       d.SIWEURI,
-		siweChainIDs:  d.SIWEChainIDs,
-		now:           func() time.Time { return time.Now().UTC() },
+		privy:          d.Privy,
+		privyRepo:      d.PrivyRepo,
+		refreshTTL:     d.RefreshTTL,
+		defaultRole:    d.DefaultRole,
+		appURL:         strings.TrimRight(d.AppURL, "/"),
+		siweDomain:     d.SIWEDomain,
+		siweURI:        d.SIWEURI,
+		siweChainIDs:   d.SIWEChainIDs,
+		now:            func() time.Time { return time.Now().UTC() },
 	}
 	u.logSIWEConfig()
 	return u

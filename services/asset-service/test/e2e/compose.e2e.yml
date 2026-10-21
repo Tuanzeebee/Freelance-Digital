@@ -67,3 +67,11 @@ services:
       ANCHOR_INTERVAL: 1h
   dispute-worker:
     environment: *dispute-e2e
+  job-service:
+    ports: !override ["28088:8088"]
+    environment:
+      # presigned attachment PUTs from the test host go to this stack's MinIO
+      MINIO_PUBLIC_ENDPOINT: localhost:29000
+  notification-service:
+    # published only so e2e_job.py can prove the gateway-signed HMAC check: an unsigned /ws is 401, /ws/<id> is 404
+    ports: !override ["28085:8085"]

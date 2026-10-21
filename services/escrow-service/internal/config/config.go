@@ -12,6 +12,8 @@ import (
 
 var addressRe = regexp.MustCompile(`^0x[0-9a-fA-F]{40}$`)
 
+const fujiChainID = 43113
+
 // Config holds runtime configuration for escrow-service and escrow-worker.
 type Config struct {
 	Port        string
@@ -40,7 +42,8 @@ type Config struct {
 	VietQRAccountName string
 	SandboxSecret     string
 
-	// ONCHAIN_WALLET: public treasury address on Fuji. Empty disables the rail.
+	// ONCHAIN_WALLET (demo only, ADR-011): public treasury address on Fuji.
+	// Empty disables the rail; keep it empty wherever real users pay.
 	ChainID  int64
 	Treasury string
 
@@ -115,6 +118,10 @@ func Load() (*Config, error) {
 	}
 	if prod && cfg.SandboxSecret == "dev-sandbox-webhook-secret" {
 		return nil, fmt.Errorf("config.Load: SANDBOX_WEBHOOK_SECRET must be set in production")
+	}
+	// ADR-011 D4/D5: the wallet rail is a demo; mainnet needs a new ADR, not an env change.
+	if prod && cfg.ChainID != fujiChainID {
+		return nil, fmt.Errorf("config.Load: PAYMENT_CHAIN_ID must be %d (Fuji) in production, see ADR-011", fujiChainID)
 	}
 	if cfg.DataKey, err = loadDataKey(prod); err != nil {
 		return nil, err

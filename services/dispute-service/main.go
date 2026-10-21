@@ -11,6 +11,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 
 	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
+	filescan "github.com/Tuanzeebee/Freelance-Digital/packages/go-filescan"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/config"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/db"
@@ -19,7 +20,6 @@ import (
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/queue"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/redisx"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/repository"
-	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/scan"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/storage"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/usecase"
 )
@@ -62,7 +62,7 @@ func main() {
 		AnalysisTimeout: cfg.AnalysisTimeout, ReviewSLA: cfg.ReviewSLA, AppealWindow: cfg.AppealWindow,
 		ClaimTTL: cfg.ClaimTTL, ModeratorMaxVND: cfg.ModeratorMaxVND, FreezeMax: cfg.FreezeMax,
 		InfoWindow: cfg.InfoWindow, StrikeTTL: cfg.StrikeTTL, TierStrikes: cfg.TierStrikes, SuspendStrikes: cfg.SuspendStrikes})
-	evidence := usecase.NewEvidenceUsecase(store, blob, &scan.Clamd{Addr: cfg.ClamdAddr, Timeout: 2 * time.Minute},
+	evidence := usecase.NewEvidenceUsecase(store, blob, &filescan.Clamd{Addr: cfg.ClamdAddr, Timeout: 2 * time.Minute},
 		usecase.EvidenceSettings{StagingBucket: cfg.StagingBucket, EvidenceBucket: cfg.EvidenceBucket,
 			MaxBytes: cfg.EvidenceMaxBytes, MaxFiles: cfg.EvidenceMaxFiles, UploadTTL: cfg.UploadTTL, DataKey: cfg.DataKey})
 

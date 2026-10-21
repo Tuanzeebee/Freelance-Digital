@@ -70,7 +70,7 @@ jobs:
             add_entry "blockchain-service" "services/blockchain-service"
           fi
           if [ "${{ steps.filter.outputs.notification-service }}" = "true" ]; then
-            add_entry "notification-service" "services/notification-service"
+            add_entry "notification-service" "." "services/notification-service/Dockerfile"
           fi
           if [ "${{ steps.filter.outputs.ai-service }}" = "true" ]; then
             add_entry "ai-service" "services/ai-service"

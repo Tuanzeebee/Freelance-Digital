@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   ShieldCheck, 
@@ -12,6 +12,10 @@ import {
   Check
 } from 'lucide-react';
 
+import { ApiError, errorMessage } from '@/lib/api';
+import { useSession } from '@/lib/session';
+import { pendingTotpSetup, totpConfirm } from '@/lib/twofa';
+
 interface TwoFactorAuthViewProps {
   lang: 'VN' | 'EN';
   theme?: 'light' | 'dark';
@@ -22,6 +26,33 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
   const [step, setStep] = useState<1 | 2 | 3>(1); // 1: QR & Install, 2: Enter Code, 3: Success
   const [totpCode, setTotpCode] = useState<string[]>(['', '', '', '', '', '']);
   const [errorMsg, setErrorMsg] = useState('');
+  const [setup, setSetup] = useState<{ otpauthUrl: string; qrPngBase64: string } | null>(null);
+  const [setupError, setSetupError] = useState('');
+  const [verifying, setVerifying] = useState(false);
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
+  const [copied, setCopied] = useState(false);
+  const [alreadyOn, setAlreadyOn] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const accountId = useSession()?.accountId ?? '';
+
+  // Shares one pending secret across remounts and copies: a second setup call would invalidate the QR already scanned
+  useEffect(() => {
+    let live = true;
+    pendingTotpSetup(accountId)
+      .then((r) => live && setSetup(r))
+      .catch((e) => {
+        if (!live) return;
+        if (e instanceof ApiError && e.code === 'TOTP_ALREADY_ENABLED') setAlreadyOn(true);
+        else setSetupError(errorMessage(e, lang));
+      });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a language change must not restart enrolment
+  }, [accountId, attempt]);
+
+  // The base32 secret for apps that cannot scan, taken from the otpauth URL
+  const secret = setup ? new URL(setup.otpauthUrl).searchParams.get('secret') : null;
 
   const t = {
     VN: {
@@ -35,12 +66,18 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
       stepQr: "Bước 2: Quét mã QR",
       stepQrDesc: "Mở ứng dụng và quét mã QR bên dưới để thêm tài khoản Prova.",
       totpNotice: "TOTP (Time-based One-Time Password) là một phương thức xác thực an toàn dựa trên thời gian thực.",
-      cannotScan: "Không quét được mã?",
+      cannotScan: "Không quét được mã? Nhập khóa:",
       continue: "Tiếp tục",
       enterCodeTitle: "Nhập mã xác thực",
       enterCodeDesc: "Vui lòng nhập mã 6 chữ số từ ứng dụng Authenticator của bạn để hoàn tất.",
       verifyBtn: "Xác minh & Kích hoạt",
-      errorInvalid: "Mã xác thực không đúng. Thử lại với mã '123456'.",
+      loadingQr: "Đang tạo mã QR...",
+      retry: "Thử lại",
+      alreadyOn: "2FA đã được bật trên tài khoản này.",
+      recoveryTitle: "Mã khôi phục",
+      recoveryDesc: "Lưu các mã này ở nơi an toàn. Mỗi mã dùng được một lần và chỉ hiển thị lúc này.",
+      copy: "Sao chép mã khôi phục",
+      copied: "Đã sao chép",
       successTitle: "Đã kích hoạt 2FA thành công!",
       successDesc: "Tài khoản của bạn hiện đã được bảo vệ tối đa với lớp xác thực 2FA thời gian thực.",
       backBtn: "Quay lại"
@@ -56,12 +93,18 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
       stepQr: "Step 2: Scan QR Code",
       stepQrDesc: "Open your app and scan the QR code below to bind Prova account.",
       totpNotice: "TOTP (Time-based One-Time Password) is a secure, time-based dynamic verification protocol.",
-      cannotScan: "Cannot scan the code?",
+      cannotScan: "Cannot scan the code? Enter the key:",
       continue: "Continue",
       enterCodeTitle: "Enter Verification Code",
       enterCodeDesc: "Please input the 6-digit code shown in your Authenticator app.",
       verifyBtn: "Verify & Enable",
-      errorInvalid: "Incorrect TOTP code. Try using '123456'.",
+      loadingQr: "Generating QR code...",
+      retry: "Retry",
+      alreadyOn: "2FA is already active on this account.",
+      recoveryTitle: "Recovery codes",
+      recoveryDesc: "Keep these codes somewhere safe. Each works once and they are shown only now.",
+      copy: "Copy recovery codes",
+      copied: "Copied",
       successTitle: "2FA Enabled Successfully!",
       successDesc: "Your Prova account is now cryptographically fortified with real-time TOTP.",
       backBtn: "Back"
@@ -123,13 +166,28 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
     }
   };
 
-  const verifyCode = () => {
+  const verifyCode = async () => {
     const fullCode = totpCode.join('');
-    if (fullCode === '123456') {
+    if (fullCode.length < 6 || verifying) return;
+    setVerifying(true);
+    try {
+      const out = await totpConfirm(fullCode);
       setErrorMsg('');
+      setRecoveryCodes(out.recoveryCodes);
       setStep(3);
-    } else {
-      setErrorMsg(t.errorInvalid);
+    } catch (e) {
+      setErrorMsg(errorMessage(e, lang));
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const copyCodes = async () => {
+    try {
+      await navigator.clipboard.writeText(recoveryCodes.join('\n'));
+      setCopied(true);
+    } catch {
+      // clipboard blocked: the codes are selectable on screen
     }
   };
 
@@ -264,57 +322,49 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
                   <div className="absolute bottom-3 left-3 w-4 h-4 border-b-2 border-l-2 border-[#0052FF] rounded-bl-md" />
                   <div className="absolute bottom-3 right-3 w-4 h-4 border-b-2 border-r-2 border-[#0052FF] rounded-br-md" />
 
-                  {/* QR Core Mock Graphic - rendered cleanly using vectors/SVG */}
-                  <div className="relative w-full h-full flex items-center justify-center bg-white dark:bg-white rounded-xl p-2.5">
-                    <svg className="w-full h-full text-slate-900" viewBox="0 0 100 100" fill="currentColor">
-                      {/* Quiet Zone Markers */}
-                      <rect x="0" y="0" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="8"/>
-                      <rect x="8" y="8" width="12" height="12"/>
-                      
-                      <rect x="72" y="0" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="8"/>
-                      <rect x="80" y="8" width="12" height="12"/>
-                      
-                      <rect x="0" y="72" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="8"/>
-                      <rect x="8" y="80" width="12" height="12"/>
-
-                      {/* Random sharp pixel groups representing key bits */}
-                      <rect x="36" y="4" width="8" height="8"/>
-                      <rect x="48" y="12" width="12" height="8"/>
-                      <rect x="36" y="24" width="8" height="4"/>
-                      <rect x="60" y="24" width="8" height="8"/>
-
-                      <rect x="4" y="36" width="8" height="12"/>
-                      <rect x="16" y="48" width="16" height="8"/>
-                      <rect x="4" y="60" width="12" height="8"/>
-
-                      <rect x="36" y="36" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="4"/>
-                      <rect x="48" y="48" width="4" height="4"/>
-
-                      <rect x="72" y="36" width="12" height="8"/>
-                      <rect x="88" y="48" width="8" height="12"/>
-                      <rect x="76" y="60" width="12" height="8"/>
-
-                      <rect x="36" y="76" width="16" height="12"/>
-                      <rect x="56" y="84" width="12" height="8"/>
-                      <rect x="76" y="76" width="16" height="16"/>
-                    </svg>
-                    
-                    {/* Prova center key badge embedded beautifully */}
-                    <div className="absolute w-10 h-10 rounded-xl bg-brand-cobalt flex items-center justify-center text-white shadow-md border-2 border-white">
-                      <ShieldCheck className="w-5 h-5" />
-                    </div>
-                  </div>
+                  {setup ? (
+                    <img
+                      src={'data:image/png;base64,' + setup.qrPngBase64}
+                      alt="TOTP QR"
+                      className="relative w-full h-full rounded-xl bg-white p-2.5 object-contain"
+                    />
+                  ) : (
+                    <p className="text-[11px] font-bold text-slate-400">{setupError || alreadyOn ? '—' : t.loadingQr}</p>
+                  )}
                 </div>
 
-                <button className="text-[11px] font-extrabold text-[#0052FF] dark:text-blue-400 hover:underline mt-4 cursor-pointer block mx-auto">
-                  {t.cannotScan}
-                </button>
+                {secret && (
+                  <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 mt-4 break-all">
+                    {t.cannotScan} <span className="font-mono text-slate-800 dark:text-slate-200 select-all">{secret}</span>
+                  </p>
+                )}
+                {alreadyOn && (
+                  <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-4">{t.alreadyOn}</p>
+                )}
+                {setupError && (
+                  <div className="mt-4">
+                    <p className="text-[11px] font-bold text-rose-500 bg-rose-50 dark:bg-rose-950/20 py-1.5 px-3 rounded-lg border border-rose-100 dark:border-rose-900/30">
+                      {setupError}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSetupError('');
+                        setAttempt((n) => n + 1);
+                      }}
+                      className="mt-2 text-[11px] font-extrabold text-[#0052FF] dark:text-blue-400 hover:underline cursor-pointer"
+                    >
+                      {t.retry}
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Tiếp tục button */}
               <button 
                 onClick={() => setStep(2)}
-                className="w-full mt-8 py-3 bg-brand-cobalt hover:bg-[#0042D0] text-white font-extrabold rounded-2xl text-xs tracking-wider transition-all shadow-md shadow-[#0052FF]/15 cursor-pointer flex items-center justify-center gap-2"
+                disabled={!setup}
+                className="w-full mt-8 py-3 bg-brand-cobalt hover:bg-[#0042D0] disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold rounded-2xl text-xs tracking-wider transition-all shadow-md shadow-[#0052FF]/15 cursor-pointer flex items-center justify-center gap-2"
               >
                 <span>{t.continue}</span>
                 <ArrowRight className="w-4 h-4" />
@@ -402,14 +452,18 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
               {t.successDesc}
             </p>
 
+            <p className="text-xs font-extrabold text-slate-800 dark:text-slate-200 mt-6">{t.recoveryTitle}</p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bold mt-1">{t.recoveryDesc}</p>
+            <ul className="grid grid-cols-2 gap-2 mt-4 font-mono text-xs text-slate-800 dark:text-slate-100">
+              {recoveryCodes.map((c) => (
+                <li key={c} className="py-1.5 rounded-lg bg-slate-50 dark:bg-[#1C2534] select-all">{c}</li>
+              ))}
+            </ul>
             <button
-              onClick={() => {
-                setTotpCode(['', '', '', '', '', '']);
-                setStep(1);
-              }}
-              className="w-full mt-8 py-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-extrabold rounded-xl transition-all cursor-pointer"
+              onClick={copyCodes}
+              className="w-full mt-6 py-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-extrabold rounded-xl transition-all cursor-pointer"
             >
-              Reset Setup
+              {copied ? t.copied : t.copy}
             </button>
           </motion.div>
         )}

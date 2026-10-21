@@ -1,0 +1,388 @@
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/config/theme/app_typography.dart';
+import '../../../../core/router/route_names.dart';
+import '../../../../shared/widgets/prova_logo.dart';
+import '../../data/job_preview.dart';
+
+class JobsStyle {
+  static const ink = Color(0xFF0C1047);
+  static const muted = Color(0xFF53658C);
+  static const blue = Color(0xFF005BFF);
+  static const line = Color(0xFFDFE6F2);
+  static const tint = Color(0xFFE7F2FF);
+  static double scale(BuildContext context) =>
+      MediaQuery.sizeOf(context).width.clamp(320, 480) / 384;
+  static TextStyle text(BuildContext context, double size,
+          {Color color = ink, FontWeight weight = FontWeight.w400}) =>
+      AppTypography.bodyMD.copyWith(
+          fontSize: size * scale(context),
+          color: color,
+          fontWeight: weight,
+          height: 1.35,
+          letterSpacing: -0.25);
+  static InputDecoration input(BuildContext context,
+          {String? hint, Widget? prefix, Widget? suffix}) =>
+      InputDecoration(
+        isDense: true,
+        filled: true,
+        fillColor: Colors.white.withValues(alpha: 0.7),
+        hintText: hint,
+        hintStyle: text(context, 12.5, color: muted.withValues(alpha: 0.7)),
+        contentPadding: EdgeInsets.symmetric(
+            horizontal: 12 * scale(context), vertical: 10 * scale(context)),
+        prefixIcon: prefix,
+        suffixIcon: suffix,
+        prefixIconConstraints:
+            const BoxConstraints(minWidth: 34, minHeight: 32),
+        suffixIconConstraints:
+            const BoxConstraints(minWidth: 34, minHeight: 32),
+        border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: line)),
+        enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: line)),
+        focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: blue)),
+      );
+}
+
+class JobsPage extends StatelessWidget {
+  const JobsPage(
+      {super.key,
+      required this.title,
+      required this.subtitle,
+      required this.children,
+      this.action,
+      this.headingArt});
+  final String title;
+  final String subtitle;
+  final List<Widget> children;
+  final Widget? action;
+  final Widget? headingArt;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = JobsStyle.scale(context);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark.copyWith(
+          statusBarColor: Colors.transparent,
+          systemNavigationBarColor: Colors.white),
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        body: Container(
+          decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.white, Color(0xFFF5F9FF), Colors.white])),
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: EdgeInsets.only(
+                  top: math.max(48 * s, MediaQuery.paddingOf(context).top),
+                  bottom: action == null
+                      ? MediaQuery.paddingOf(context).bottom + 18 * s
+                      : 16 * s),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                        height: 48 * s,
+                        child: Stack(
+                            clipBehavior: Clip.none,
+                            alignment: Alignment.center,
+                            children: [
+                              if (headingArt != null)
+                                Positioned(
+                                    right: 0, top: 6 * s, child: headingArt!),
+                              Positioned(
+                                  left: 10 * s,
+                                  child: IconButton(
+                                      tooltip: 'Quay lại',
+                                      icon: Icon(Icons.arrow_back_rounded,
+                                          size: 20 * s, color: JobsStyle.ink),
+                                      onPressed: () {
+                                        if (context.canPop()) {
+                                          context.pop();
+                                        } else {
+                                          context.go(RouteNames.home);
+                                        }
+                                      })),
+                              ProvaWordmark(
+                                markSize: 32 * s,
+                                textStyle: JobsStyle.text(context, 24),
+                                proColor: JobsStyle.ink,
+                                vaColor: JobsStyle.blue,
+                              ),
+                            ])),
+                    Stack(children: [
+                      Padding(
+                          padding: EdgeInsets.fromLTRB(24 * s, 7 * s,
+                              headingArt == null ? 20 * s : 108 * s, 12 * s),
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(title,
+                                    style: JobsStyle.text(context, 22,
+                                        weight: FontWeight.w800)),
+                                SizedBox(height: 3 * s),
+                                Text(subtitle,
+                                    style: JobsStyle.text(context,
+                                        headingArt == null ? 13.5 : 12.5,
+                                        color: JobsStyle.muted)),
+                              ])),
+                    ]),
+                    ...children,
+                  ]),
+            ),
+          ),
+        ),
+        bottomNavigationBar: action == null
+            ? null
+            : SafeArea(
+                top: false,
+                child: Padding(
+                    padding: EdgeInsets.fromLTRB(18 * s, 0, 18 * s, 12 * s),
+                    child: Align(
+                        heightFactor: 1,
+                        child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 444),
+                            child: action)))),
+      ),
+    );
+  }
+}
+
+class ReferenceArtwork extends StatelessWidget {
+  const ReferenceArtwork(
+      {super.key,
+      required this.region,
+      required this.width,
+      required this.height});
+  final Rect region;
+  final double width;
+  final double height;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+      width: width,
+      height: height,
+      child: ClipRect(
+          child: Stack(children: [
+        Positioned(
+          left: -region.left * width / region.width,
+          top: -region.top * height / region.height,
+          width: 1698 * width / region.width,
+          height: 926 * height / region.height,
+          child: Image.asset('assets/images/jobs_reference.png',
+              fit: BoxFit.fill, excludeFromSemantics: true),
+        )
+      ])));
+}
+
+class JobPanel extends StatelessWidget {
+  const JobPanel(
+      {super.key,
+      required this.child,
+      this.highlighted = false,
+      this.padding = 12});
+  final Widget child;
+  final bool highlighted;
+  final double padding;
+  @override
+  Widget build(BuildContext context) {
+    final s = JobsStyle.scale(context);
+    return Container(
+        padding: EdgeInsets.all(padding * s),
+        decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.88),
+            borderRadius: BorderRadius.circular(15 * s),
+            border: Border.all(
+                color: highlighted ? JobsStyle.blue : const Color(0xFFEDF2FA),
+                width: highlighted ? 1.3 : 1),
+            boxShadow: [
+              BoxShadow(
+                  color: JobsStyle.blue.withValues(alpha: 0.025),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4))
+            ]),
+        child: child);
+  }
+}
+
+class JobAction extends StatelessWidget {
+  const JobAction(
+      {super.key,
+      required this.label,
+      required this.onPressed,
+      this.outlined = false,
+      this.compact = false,
+      this.icon});
+  final String label;
+  final VoidCallback onPressed;
+  final bool outlined;
+  final bool compact;
+  final IconData? icon;
+  @override
+  Widget build(BuildContext context) {
+    final s = JobsStyle.scale(context);
+    final style = TextButton.styleFrom(
+      minimumSize: Size(0, compact ? 30 * s : math.max(44, 40 * s)),
+      padding: EdgeInsets.symmetric(
+          horizontal: (compact ? 5 : 10) * s, vertical: (compact ? 4 : 8) * s),
+      backgroundColor: outlined ? Colors.white : JobsStyle.blue,
+      foregroundColor: outlined ? JobsStyle.blue : Colors.white,
+      side: outlined ? const BorderSide(color: JobsStyle.blue) : null,
+      shape:
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12 * s)),
+      textStyle: JobsStyle.text(context, compact ? 11.5 : 13.5,
+          weight: FontWeight.w600),
+    );
+    return TextButton(
+        onPressed: onPressed,
+        style: style,
+        child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.max,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 19 * s),
+                SizedBox(width: 8 * s)
+              ],
+              Flexible(child: Text(label))
+            ]));
+  }
+}
+
+class JobTags extends StatelessWidget {
+  const JobTags({super.key, required this.labels, this.onRemove});
+  final List<String> labels;
+  final ValueChanged<String>? onRemove;
+  @override
+  Widget build(BuildContext context) {
+    final s = JobsStyle.scale(context);
+    return Wrap(
+        spacing: 6 * s,
+        runSpacing: 6 * s,
+        children: labels
+            .map((label) => Container(
+                  decoration: BoxDecoration(
+                      color: JobsStyle.tint,
+                      borderRadius: BorderRadius.circular(30)),
+                  padding: EdgeInsets.symmetric(
+                      horizontal: (onRemove == null ? 12 : 10) * s,
+                      vertical: 5 * s),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Flexible(
+                        child: Text(label,
+                            style: JobsStyle.text(context, 11.5,
+                                color: JobsStyle.blue))),
+                    if (onRemove != null) ...[
+                      SizedBox(width: 5 * s),
+                      InkWell(
+                          onTap: () => onRemove!(label),
+                          borderRadius: BorderRadius.circular(20),
+                          child: Tooltip(
+                              message: 'Xóa $label',
+                              child: Icon(Icons.close_rounded,
+                                  color: JobsStyle.blue, size: 12 * s)))
+                    ],
+                  ]),
+                ))
+            .toList());
+  }
+}
+
+class JobSummary extends StatelessWidget {
+  const JobSummary(
+      {super.key,
+      required this.job,
+      this.company = true,
+      this.trailing,
+      this.remote = true});
+  final JobPreview job;
+  final bool company;
+  final bool remote;
+  final Widget? trailing;
+  @override
+  Widget build(BuildContext context) {
+    final s = JobsStyle.scale(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+            width: 48 * s,
+            height: 48 * s,
+            decoration: BoxDecoration(
+                color: job.color.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(15 * s)),
+            alignment: Alignment.center,
+            child: job.icon == Icons.view_in_ar_outlined
+                ? ProvaLogoMark(size: 30 * s)
+                : Icon(job.icon, size: 30 * s, color: job.color)),
+        SizedBox(width: 13 * s),
+        Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(job.title,
+              style: JobsStyle.text(context, 13.5, weight: FontWeight.w700)),
+          if (company) ...[
+            SizedBox(height: 4 * s),
+            Row(children: [
+              Flexible(
+                  child:
+                      Text(job.company, style: JobsStyle.text(context, 12.5))),
+              SizedBox(width: 5 * s),
+              Icon(Icons.verified_rounded, color: JobsStyle.blue, size: 15 * s),
+            ])
+          ],
+        ])),
+        if (trailing != null) ...[SizedBox(width: 5 * s), trailing!],
+      ]),
+      SizedBox(height: 11 * s),
+      Wrap(spacing: 19 * s, runSpacing: 6 * s, children: [
+        _metadata(context, Icons.token_outlined, job.budget),
+        _metadata(context, Icons.calendar_month_outlined, job.duration),
+        if (remote) _metadata(context, Icons.location_on_outlined, 'Remote'),
+      ]),
+    ]);
+  }
+
+  Widget _metadata(BuildContext context, IconData icon, String label) =>
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, color: JobsStyle.muted, size: 14 * JobsStyle.scale(context)),
+        const SizedBox(width: 5),
+        Text(label,
+            style: JobsStyle.text(context, 11.5, color: JobsStyle.muted)),
+      ]);
+}
+
+class JobFieldLabel extends StatelessWidget {
+  const JobFieldLabel(this.label,
+      {super.key, this.required = false, this.counter});
+  final String label;
+  final bool required;
+  final String? counter;
+  @override
+  Widget build(BuildContext context) => Padding(
+      padding: EdgeInsets.only(bottom: 6 * JobsStyle.scale(context)),
+      child: Row(children: [
+        Expanded(
+            child: Text.rich(
+                TextSpan(text: label, children: [
+                  if (required)
+                    const TextSpan(
+                        text: ' *', style: TextStyle(color: Color(0xFFEF4444))),
+                ]),
+                style: JobsStyle.text(context, 12.5, weight: FontWeight.w600))),
+        if (counter != null)
+          Text(counter!,
+              style: JobsStyle.text(context, 11, color: JobsStyle.muted)),
+      ]));
+}

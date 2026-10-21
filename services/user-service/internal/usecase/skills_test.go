@@ -190,3 +190,25 @@ func TestGetPublic_IncludesSkills(t *testing.T) {
 		t.Errorf("public skills = %+v, want figma (§4.2 public field)", pub.Skills)
 	}
 }
+
+func TestSetSkills_EmitsMatchCardWithNames(t *testing.T) {
+	fx := newProfileFixture(t)
+	p := fx.seed(t, "carded", entity.VisibilityPublic)
+	a := fx.skills.addSkill("golang", true)
+	b := fx.skills.addSkill("solidity", true)
+
+	if _, err := fx.uc.SetSkills(context.Background(), p.ID, []string{"FREELANCER"}, []SkillInput{{SkillID: a}, {SkillID: b}}); err != nil {
+		t.Fatalf("SetSkills: %v", err)
+	}
+	if !fx.outbox.has("profile.skills_updated") {
+		t.Error("profile.skills_updated must still be published")
+	}
+	c := fx.outbox.lastCard(t)
+	sk, _ := c["skills"].([]any)
+	if len(sk) != 2 || sk[0] != "golang" || sk[1] != "solidity" {
+		t.Errorf("card skills = %v, want names [golang solidity] (not ids)", c["skills"])
+	}
+	if c["active"] != true {
+		t.Errorf("public FREELANCER card must be active: %v", c)
+	}
+}

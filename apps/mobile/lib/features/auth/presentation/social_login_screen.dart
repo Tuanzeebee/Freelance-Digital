@@ -1,0 +1,73 @@
+import 'package:flutter/material.dart';
+
+import 'widgets/auth_option_scaffold.dart';
+import 'widgets/login_reference_icon.dart';
+
+class SocialLoginScreen extends StatefulWidget {
+  const SocialLoginScreen({super.key, this.initialProvider});
+  final String? initialProvider;
+  @override
+  State<SocialLoginScreen> createState() => _SocialLoginScreenState();
+}
+
+class _SocialLoginScreenState extends State<SocialLoginScreen> {
+  late String? _selected = widget.initialProvider;
+  static const _providers = <(String, String, Rect)>[
+    ('google', 'Google', Rect.fromLTWH(180, 1320, 49, 47)),
+    ('github', 'GitHub', Rect.fromLTWH(387, 1318, 48, 49)),
+  ];
+
+  @override
+  Widget build(BuildContext context) => AuthOptionScaffold(
+        page: AuthOptionPage.social,
+        body: (context, scale) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: 9 * scale),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Đăng nhập nhanh',
+                style:
+                    authText(24, scale, weight: FontWeight.w700, height: 1.2)),
+            SizedBox(height: 8 * scale),
+            Text('Sử dụng tài khoản có sẵn để tiếp tục',
+                style: authText(14, scale, color: const Color(0xFF7B8AA8))),
+            SizedBox(height: 34 * scale),
+            for (int i = 0; i < _providers.length; i++) ...[
+              if (i != 0) SizedBox(height: 14 * scale),
+              Material(
+                color: Colors.white,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14 * scale),
+                    side: BorderSide(
+                        color: _selected == _providers[i].$1
+                            ? const Color(0xFF005BFF)
+                            : const Color(0xFFE1E8F4))),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () {
+                    setState(() => _selected = _providers[i].$1);
+                    authUnavailable(context,
+                        'Đăng nhập với ${_providers[i].$2} sẽ sớm khả dụng.');
+                  },
+                  child: Padding(
+                      padding: EdgeInsets.symmetric(
+                          horizontal: 16 * scale, vertical: 15 * scale),
+                      child: Row(children: [
+                        LoginReferenceIcon(
+                            region: _providers[i].$3,
+                            width: 33 * scale,
+                            height: 33 * scale),
+                        SizedBox(width: 25 * scale),
+                        Expanded(
+                            child: Text('Đăng nhập với ${_providers[i].$2}',
+                                style: authText(15, scale,
+                                    weight: FontWeight.w600))),
+                        Icon(Icons.chevron_right_rounded,
+                            color: const Color(0xFF7585A2), size: 22 * scale),
+                      ])),
+                ),
+              ),
+            ],
+          ]),
+        ),
+      );
+}

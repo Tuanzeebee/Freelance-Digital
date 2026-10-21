@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
+import { LogoSVG } from '../shared/LogoSVG';
 import { 
   Mail, 
   CheckCircle2, 
@@ -57,9 +58,7 @@ export default function ForgotPasswordView({ lang, onBack, onSuccess }: ForgotPa
 
           {/* Logo element */}
           <div className="flex items-center gap-2 z-10 self-start">
-            <div className="w-6 h-6 rounded-lg bg-indigo-500 flex items-center justify-center font-bold text-white text-xs">
-              P
-            </div>
+            <LogoSVG className="w-6 h-6" />
             <span className="text-xs font-bold tracking-widest text-slate-300 font-mono">Prova</span>
           </div>
 

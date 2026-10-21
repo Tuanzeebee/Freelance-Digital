@@ -13,6 +13,9 @@ const nextConfig = {
     // npm workspaces hoist deps to the repo-root node_modules; trace from there
     // so .next/standalone includes them (apps/web/Dockerfile relies on this).
     outputFileTracingRoot: path.join(path.dirname(fileURLToPath(import.meta.url)), "../../"),
+    // The /api/v1 rewrite gives up after 30s by default and answers 500; a cold
+    // ai-service model load or a large file scan can take longer than that.
+    proxyTimeout: 120_000,
   },
   // Same-origin API: the browser calls /api/v1/* on the web origin and Next
   // proxies to the gateway, so no CORS and the httpOnly refresh cookie
@@ -22,10 +25,11 @@ const nextConfig = {
     return [{ source: "/api/v1/:path*", destination: `${gateway}/api/v1/:path*` }];
   },
   // wagmi connectors pull optional Node/React Native deps we never use
-  // (https://wagmi.sh/react/guides/ssr).
+  // (https://wagmi.sh/react/guides/ssr). Same for Privy's optional
+  // @farcaster/mini-app-solana peer: Prova enables no Farcaster/Solana login.
   webpack: (config) => {
     config.externals.push("pino-pretty", "lokijs", "encoding");
-    config.resolve.fallback = { ...config.resolve.fallback, "@react-native-async-storage/async-storage": false };
+    config.resolve.fallback = { ...config.resolve.fallback, "@react-native-async-storage/async-storage": false, "@farcaster/mini-app-solana": false };
     return config;
   },
 };

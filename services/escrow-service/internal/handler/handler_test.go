@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http/httptest"
 	"strconv"
@@ -111,6 +112,22 @@ func TestPayoutAccount_StepUpFromSignedAMR(t *testing.T) {
 	if code, env := do(t, app, "POST", "/api/v1/admin/payouts/not-a-uuid/mark-executed", `{"executed_ref":"x"}`,
 		signed(uuid.NewString(), "ADMIN", "")); code != 404 || errCode(env) != "NOT_FOUND" {
 		t.Fatalf("bad id: %d %v", code, env)
+	}
+}
+
+// ADR-011: QR is always offered; the wallet demo only where a treasury is configured.
+func TestPaymentMethods_WalletOnlyWithTreasury(t *testing.T) {
+	for treasury, want := range map[string]string{
+		"": "[vietqr]",
+		"0x00000000000000000000000000000000000000aa": "[vietqr avalanche_fuji_native]",
+	} {
+		app := fiber.New()
+		(&Handler{ChainID: 43113, Treasury: treasury}).Register(app, goauth.InternalAuth("hmac"))
+		code, env := do(t, app, "GET", "/api/v1/orders/payment-methods", "", signed(uuid.NewString(), "CLIENT", ""))
+		data, _ := env["data"].(map[string]any)
+		if got := fmt.Sprint(data["methods"]); code != 200 || got != want {
+			t.Fatalf("treasury %q: %d %s, want %s", treasury, code, got, want)
+		}
 	}
 }
 

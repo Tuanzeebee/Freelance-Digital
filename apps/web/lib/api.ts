@@ -145,8 +145,8 @@ export function refreshSession(): Promise<boolean> {
   return refreshing;
 }
 
-/** Full response: status/headers matter for 200 vs 202 and ETags. */
-export async function request<T>(path: string, opts: RequestOptions = {}): Promise<ApiResponse<T>> {
+/** send + one refresh-and-retry on 401. */
+async function sendAuthed(path: string, opts: RequestOptions): Promise<Response> {
   let res = await send(path, opts);
   if (res.status === 401 && !opts.noRefresh) {
     if (await refreshSession()) {
@@ -155,26 +155,99 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
       onSessionEnd?.();
     }
   }
-  return parse<T>(res);
+  return res;
+}
+
+/** Full response: status/headers matter for 200 vs 202 and ETags. */
+export async function request<T>(path: string, opts: RequestOptions = {}): Promise<ApiResponse<T>> {
+  return parse<T>(await sendAuthed(path, opts));
+}
+
+/** The untouched Response for binary bodies (file downloads); errors still throw ApiError. */
+export async function fetchRaw(path: string, opts: RequestOptions = {}): Promise<Response> {
+  const res = await sendAuthed(path, opts);
+  if (!res.ok) await parse<never>(res);
+  return res;
 }
 
 export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   return (await request<T>(path, opts)).data;
 }
 
-/** A human message for an error, in the UI language. */
+const SERVER_TROUBLE = {
+  VN: 'Hệ thống đang gặp trục trặc, vui lòng thử lại sau ít phút.',
+  EN: 'The system is having trouble right now, please try again in a moment.',
+};
+const OFFLINE = {
+  VN: 'Không kết nối được tới máy chủ, hãy kiểm tra mạng rồi thử lại.',
+  EN: 'Could not connect to the server, check your connection and try again.',
+};
+
+// Privy sign-in error codes (PrivyErrorCode) in words an end user can act on.
+const PRIVY_ERRORS: Record<string, { VN: string; EN: string }> = {
+  invalid_captcha: {
+    VN: 'Không xác minh được bạn là người thật. Hãy tắt VPN hoặc tiện ích chặn quảng cáo, tải lại trang rồi thử lại.',
+    EN: 'We could not confirm you are human. Turn off any VPN or ad blocker, reload the page and try again.',
+  },
+  invalid_credentials: {
+    VN: 'Mã xác nhận không đúng hoặc đã hết hạn. Hãy kiểm tra email và nhập lại, hoặc gửi mã mới.',
+    EN: 'The code is wrong or has expired. Check your email and try again, or send a new code.',
+  },
+  too_many_requests: {
+    VN: 'Bạn đã thử quá nhiều lần. Vui lòng đợi vài phút rồi thử lại.',
+    EN: 'Too many attempts. Please wait a few minutes and try again.',
+  },
+  disallowed_login_method: {
+    VN: 'Cách đăng nhập này tạm thời chưa dùng được. Hãy chọn cách đăng nhập khác.',
+    EN: 'This sign-in method is not available right now. Please choose another one.',
+  },
+  disallowed_plus_email: {
+    VN: 'Không dùng được địa chỉ email có dấu "+". Hãy dùng địa chỉ email chính.',
+    EN: 'Email addresses with "+" are not accepted. Please use your main address.',
+  },
+  linked_to_another_user: {
+    VN: 'Tài khoản này đã được liên kết với một người dùng Prova khác.',
+    EN: 'This account is already linked to another Prova user.',
+  },
+  oauth_account_suspended: {
+    VN: 'Tài khoản Google hoặc GitHub của bạn đang bị nhà cung cấp tạm khoá.',
+    EN: 'Your Google or GitHub account is suspended by the provider.',
+  },
+  allowlist_rejected: { VN: 'Tài khoản này chưa được phép đăng nhập vào Prova.', EN: 'This account is not allowed to sign in to Prova yet.' },
+  oauth_user_denied: { VN: 'Bạn đã huỷ đăng nhập.', EN: 'You cancelled the sign-in.' },
+  identity_token_missing: {
+    VN: 'Hệ thống đăng nhập đang được cấu hình. Vui lòng thử lại sau ít phút.',
+    EN: 'Sign-in is being set up. Please try again in a few minutes.',
+  },
+};
+PRIVY_ERRORS.captcha_failure = PRIVY_ERRORS.captcha_timeout = PRIVY_ERRORS.invalid_captcha;
+PRIVY_ERRORS.exited_auth_flow = PRIVY_ERRORS.oauth_user_denied;
+const PRIVY_UNKNOWN = {
+  VN: 'Đăng nhập chưa thành công. Vui lòng thử lại.',
+  EN: 'Sign-in did not go through. Please try again.',
+};
+
+/**
+ * A human message for an error, in the UI language. A plain string is a Privy error code
+ * (login.onError); a thrown Privy error carries the same code in privyErrorCode.
+ */
 export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
+  const privyCode = typeof err === 'string' ? err : (err as { privyErrorCode?: string } | null)?.privyErrorCode;
+  if (privyCode) return (PRIVY_ERRORS[privyCode] ?? PRIVY_UNKNOWN)[lang];
   if (err instanceof ApiError) {
     const vn: Record<string, string> = {
       UNAUTHORIZED: 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.',
       FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
       NOT_FOUND: 'Không tìm thấy dữ liệu.',
-      RATE_LIMITED: 'Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.',
+      // Also the 10 jobs / 24h posting quota (same code), so no "a few minutes" promise.
+      RATE_LIMITED: 'Bạn đã vượt giới hạn thao tác cho phép, vui lòng thử lại sau.',
       WALLET_REQUIRED: 'Cần đăng nhập bằng ví đã liên kết để thực hiện thao tác này.',
+      EMBEDDED_WALLET_USE_PRIVY: 'Ví Prova (ví nhúng) chỉ đăng nhập được bằng Google, GitHub hoặc mã email.',
+      WALLET_NOT_PRIMARY: 'Ví đang kết nối không phải ví chính của tài khoản. Hãy chuyển sang ví chính trong ví của bạn rồi thử lại.',
       SEARCH_UNAVAILABLE: 'Tìm kiếm tạm thời gián đoạn, hãy dùng danh sách Marketplace.',
       PRECONDITION_FAILED: 'Tài sản vừa được thay đổi ở nơi khác, hãy tải lại rồi sửa tiếp.',
       DOWNLOAD_EXPIRED: 'Link tải đã hết hạn hoặc hết lượt, hãy tạo link mới.',
-      SERVER_ERROR: 'Máy chủ đang gặp sự cố, vui lòng thử lại.',
+      SERVER_ERROR: SERVER_TROUBLE.VN,
       // escrow-service checkout
       SELF_PURCHASE: 'Bạn không thể mua tài sản của chính mình.',
       RAIL_UNAVAILABLE: 'Tài sản này chưa hỗ trợ phương thức thanh toán đã chọn.',
@@ -184,10 +257,31 @@ export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
       TX_ALREADY_USED: 'Giao dịch này đã được dùng cho một đơn khác.',
       WRONG_CHAIN: 'Giao dịch không nằm trên mạng Avalanche Fuji.',
       CLAIM_WINDOW_CLOSED: 'Đã hết thời hạn khiếu nại cho đơn này.',
-      INVALID_STATE: 'Đơn hàng đã chuyển sang trạng thái khác, hãy tải lại.',
+      // Shared by orders and jobs, so it names neither.
+      INVALID_STATE: 'Dữ liệu đã chuyển sang trạng thái khác nên không thể thực hiện thao tác này, hãy tải lại.',
+      // job-service
+      POSTING_BLOCKED: 'Bạn tạm thời không thể đăng job vì đã có tệp tải lên bị phát hiện chứa mã độc.',
+      ATTACHMENTS_PENDING: 'Một số tệp đính kèm vẫn đang được quét hoặc chưa tải lên xong.',
+      ATTACHMENT_LIMIT: 'Job này đã đạt số tệp đính kèm tối đa.',
+      SCAN_UNAVAILABLE: 'Hệ thống quét tệp đang bận, vui lòng thử lại sau ít phút.',
+      OWN_JOB: 'Bạn không thể ứng tuyển vào job của chính mình.',
+      ALREADY_APPLIED: 'Bạn đã ứng tuyển vào job này rồi.',
+      // NDA (ADR-014)
+      NDA_REQUIRED: 'Bạn cần ký NDA hiện hành của job này trước.',
+      NDA_CHANGED: 'NDA vừa thay đổi ở nơi khác, hãy xem lại rồi xác nhận.',
+      NDA_UNCHANGED: 'Nội dung NDA mới giống hệt phiên bản hiện hành.',
+      NDA_VERSION_EXISTS: 'Nội dung này trùng một phiên bản NDA cũ.',
+      NDA_FILE_SCANNING: 'File NDA vẫn đang được quét an toàn, hãy đợi rồi thử lại.',
+      NDA_FILE_REJECTED: 'File NDA bị từ chối khi quét an toàn, hãy tải lên file khác.',
     };
-    return (lang === 'VN' && vn[err.code]) || err.message;
+    const known = lang === 'VN' && vn[err.code];
+    if (known) return known;
+    // Raw 5xx text ("internal error", "Bad Gateway") means nothing to a user.
+    if (err.status >= 500) return SERVER_TROUBLE[lang];
+    return err.message;
   }
+  // fetch() rejects with a TypeError when the network or the gateway is unreachable.
+  if (err instanceof TypeError && /fetch|network|load failed/i.test(err.message)) return OFFLINE[lang];
   if (isWalletRejection(err)) return lang === 'VN' ? 'Bạn đã từ chối trong ví.' : 'You rejected the request in your wallet.';
   // viem errors carry a one-line shortMessage; message has the whole stack of details.
   if (err instanceof Error) return (err as Error & { shortMessage?: string }).shortMessage ?? err.message;

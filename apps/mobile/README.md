@@ -2,6 +2,11 @@
 
 Flutter mobile app for Freelance Digital.
 
+Job UI preview: from Home, scroll to **Danh sách Job**, **Đăng job mới**, or
+**AI Matching**. Tap a job to open its application form. These screens use local
+sample data; posting, invitations, verification and uploads are not connected
+to backend services. See [reference analysis and rendered screens](../../docs/ui/FLUTTER_JOBS_REFERENCE.md).
+
 ## Setup
 
 ```bash

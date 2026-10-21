@@ -1,6 +1,7 @@
 """Router pricing — mount tại /api/v1/pricing trong main.py của ai-service.
 
 POST /suggest-price : gợi ý KHOẢNG giá (P25/P50/P75 VND) + confidence + pricing_source.
+POST /job-budget    : ngân sách, ngày công, thời hạn gợi ý cho job client đăng (ADR-013).
 GET  /health        : trạng thái model artifact.
 GET  /test-ui       : trang test end-to-end detection → preset tự điền → suggest-price.
 Giá trả về là GỢI Ý THAM KHẢO (proxy Fiverr/Upwork) — seller quyết định cuối (§2).
@@ -11,7 +12,13 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
-from app.pricing.schemas import SuggestPriceRequest, SuggestPriceResponse
+from app.pricing.job_budget import get_estimator
+from app.pricing.schemas import (
+    JobBudgetRequest,
+    JobBudgetResponse,
+    SuggestPriceRequest,
+    SuggestPriceResponse,
+)
 from app.pricing.service import get_service
 
 router = APIRouter()
@@ -62,3 +69,11 @@ def suggest_price(req: SuggestPriceRequest) -> SuggestPriceResponse:
             detail="model artifact chưa được train — chạy python -m app.pricing.src.models.train",
         ) from exc
     return svc.suggest(req)
+
+
+@router.post("/job-budget", response_model=JobBudgetResponse)
+def job_budget(req: JobBudgetRequest) -> JobBudgetResponse:
+    # Hai bảng commit cùng code (vn_day_rates.json, job_estimate_tables.json): không có nhánh "chưa train".
+    return JobBudgetResponse(
+        **get_estimator().suggest(req.category, req.level, req.title, req.skills, req.effort_days)
+    )

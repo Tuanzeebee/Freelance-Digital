@@ -1,0 +1,180 @@
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+
+import type { Job, JobView } from '../../../lib/jobs';
+import ClientManageJobs from './ClientManageJobs';
+
+const m = vi.hoisted(() => ({
+  items: [] as unknown[],
+  hasNextPage: false,
+  fetchNextPage: vi.fn(),
+  error: null as unknown,
+  stats: undefined as unknown,
+}));
+
+vi.mock('../../../lib/jobs', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../../lib/jobs')>();
+  return {
+    ...real,
+    useMyJobs: () => ({
+      data: { pages: [{ items: m.items }] },
+      isLoading: false,
+      error: m.error,
+      refetch: vi.fn(),
+      fetchNextPage: m.fetchNextPage,
+      hasNextPage: m.hasNextPage,
+      isFetchingNextPage: false,
+    }),
+    useMyJobStats: () => ({ data: m.stats }),
+  };
+});
+
+const job = (over: Partial<Job>): Job => ({
+  id: 'j1', client_id: 'c1', visibility: 'public', summary: '', nda_penalty_vnd: 0, nda_extra_terms: '', nda_template: '', nda_mode: '', nda_articles: null, nda_file_id: null, nda_version: 0, status: 'open', title: 'Thiết kế landing page', category: 'design', project_type: 'one_time',
+  level: 'beginner', skills: ['Figma'], description: '', deliverables: [], target_audience: '', figma_url: '',
+  budget_type: 'range', budget_min_vnd: 1_000_000, budget_max_vnd: 2_000_000, duration_days: 10, deadline: '2030-01-31',
+  close_reason: '', published_at: '2026-10-01T03:00:00Z', closed_at: null, created_at: '2026-10-01T03:00:00Z',
+  updated_at: '2026-10-01T03:00:00Z', ...over,
+});
+const view = (j: Job, applicants_count = 0): JobView => ({ job: j, attachments: [], applicants_count, access: 'full' });
+
+function renderView() {
+  const nav = { post: vi.fn(), close: vi.fn(), ai: vi.fn(), edit: vi.fn(), applicants: vi.fn() };
+  render(
+    <ClientManageJobs lang="VN" theme="light" onNavigateToPostJob={nav.post} onNavigateToCloseJob={nav.close} onNavigateToAISuggest={nav.ai}
+      onEditJob={nav.edit} onOpenApplicants={nav.applicants} />,
+  );
+  return nav;
+}
+
+describe('ClientManageJobs', () => {
+  beforeEach(() => {
+    m.items = [
+      view(job({ id: 'j1', title: 'Thiết kế landing page' }), 3),
+      view(job({ id: 'j2', status: 'draft', title: 'Bản nháp logo thương hiệu', published_at: null })),
+    ];
+    m.hasNextPage = false;
+    m.error = null;
+    m.stats = { draft: 1, open: 2, closed: 3, new_applicants: 4, pending_invitations: 5, nda_open: 1 };
+  });
+  afterEach(cleanup);
+
+  it('all tab lists every job and shows the real applicant count', () => {
+    renderView();
+    expect(screen.getByText('Thiết kế landing page')).toBeTruthy();
+    expect(screen.getByText('Bản nháp logo thương hiệu')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '3 ứng tuyển' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '0 ứng tuyển' })).toBeTruthy();
+    expect(screen.getAllByText(/1\.000\.000.*–.*2\.000\.000/).length).toBeGreaterThan(0);
+  });
+
+  it('draft tab shows only drafts; completed tab shows an empty state', () => {
+    renderView();
+    fireEvent.click(screen.getByRole('tab', { name: /^Nháp/ }));
+    expect(screen.queryByText('Thiết kế landing page')).toBeNull();
+    expect(screen.getByText('Bản nháp logo thương hiệu')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /hoàn thành/i }));
+    expect(screen.getByText('Chưa có job nào hoàn thành')).toBeTruthy();
+    expect(screen.queryByText('Bản nháp logo thương hiệu')).toBeNull();
+  });
+
+  it('the AI price button hands the whole job view to the caller', () => {
+    const nav = renderView();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Phân tích giá với AI' })[0]);
+    expect(nav.ai).toHaveBeenCalledWith(expect.objectContaining({ job: expect.objectContaining({ id: 'j1' }) }));
+  });
+
+  it('search filters loaded jobs by title', () => {
+    renderView();
+    fireEvent.change(screen.getByPlaceholderText('Tìm kiếm job...'), { target: { value: 'logo' } });
+    expect(screen.queryByText('Thiết kế landing page')).toBeNull();
+    expect(screen.getByText('Bản nháp logo thương hiệu')).toBeTruthy();
+  });
+
+  it('the applicants count opens the applicants page of that job', () => {
+    const nav = renderView();
+    fireEvent.click(screen.getByRole('button', { name: '3 ứng tuyển' }));
+    expect(nav.applicants).toHaveBeenCalledWith(m.items[0]);
+    expect(screen.queryByRole('dialog')).toBeNull(); // no drawer any more
+  });
+
+  it('only nda jobs get a "Ai đã xem / tải" button, and it opens the viewers tab of the applicants page', () => {
+    m.items = [view(job({ id: 'j1', visibility: 'nda', title: 'Brief mật' }), 1), view(job({ id: 'j2', title: 'Job công khai' }), 0)];
+    const nav = renderView();
+    const buttons = screen.getAllByRole('button', { name: 'Ai đã xem / tải' });
+    expect(buttons).toHaveLength(1); // the public job has none
+    fireEvent.click(buttons[0]);
+    expect(nav.applicants).toHaveBeenCalledWith(m.items[0], 'viewers');
+  });
+
+  it('trash button hands the JobView to the close screen; load more fetches the next page', () => {
+    m.hasNextPage = true;
+    const nav = renderView();
+    fireEvent.click(screen.getAllByTitle('Đóng / Xóa Job')[0]);
+    expect(nav.close).toHaveBeenCalledWith(m.items[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Xem thêm' }));
+    expect(m.fetchNextPage).toHaveBeenCalled();
+  });
+
+  it('while more pages exist an empty tab says so instead of claiming nothing exists', () => {
+    m.hasNextPage = true;
+    renderView();
+    fireEvent.click(screen.getByRole('tab', { name: /Đã đóng/ }));
+    expect(screen.getByText('Chưa thấy job nào trong các trang đã tải')).toBeTruthy();
+    expect(screen.queryByText('Không tìm thấy Job nào')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Xem thêm' })).toBeTruthy();
+  });
+
+  it('no Load more on the always-empty In progress / Completed tabs', () => {
+    m.hasNextPage = true;
+    renderView();
+    fireEvent.click(screen.getByRole('tab', { name: /thực hiện/ }));
+    expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: /hoàn thành/i }));
+    expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
+  });
+
+  it('a failed background refetch keeps the loaded list and shows a small error', () => {
+    m.error = new Error('boom');
+    renderView();
+    expect(screen.getByText('Thiết kế landing page')).toBeTruthy();
+    expect(screen.getByRole('alert')).toBeTruthy();
+  });
+
+  it('the header cards and the tab counts come from the server stats, not the loaded pages', () => {
+    renderView();
+    const stats = screen.getByRole('region', { name: 'Thống kê job' });
+    for (const [label, value] of [['Đang tuyển', '2'], ['Ứng viên mới', '4'], ['Lời mời chờ trả lời', '5'], ['Job NDA đang mở', '1']]) {
+      const card = within(stats).getByText(label).closest('div')?.parentElement as HTMLElement;
+      expect(within(card).getByText(value)).toBeTruthy();
+    }
+    expect(screen.getByRole('tab', { name: /^Tất cả/ }).textContent).toContain('6');
+    expect(screen.getByRole('tab', { name: /^Đã đóng/ }).textContent).toContain('3');
+  });
+
+  it('without stats the tabs show no count and the cards a dash', () => {
+    m.stats = undefined;
+    renderView();
+    expect(screen.getByRole('tab', { name: /^Tất cả/ }).textContent).toBe('Tất cả');
+    expect(within(screen.getByRole('region', { name: 'Thống kê job' })).getAllByText('—')).toHaveLength(4);
+  });
+
+  it('Sửa is offered on drafts and open jobs, not on closed ones, and hands over the job view', () => {
+    m.items = [...m.items, view(job({ id: 'j3', status: 'closed', title: 'Job đã đóng' }))];
+    const nav = renderView();
+    const edits = screen.getAllByRole('button', { name: 'Sửa' });
+    expect(edits).toHaveLength(2);
+    fireEvent.click(edits[1]);
+    expect(nav.edit).toHaveBeenCalledWith(m.items[1]);
+  });
+
+  it('repeated skills do not produce duplicate React keys', () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    m.items = [view(job({ skills: ['Figma', 'Figma'] }), 0)];
+    renderView();
+    expect(screen.getAllByText('Figma')).toHaveLength(1);
+    expect(err).not.toHaveBeenCalled();
+    err.mockRestore();
+  });
+});

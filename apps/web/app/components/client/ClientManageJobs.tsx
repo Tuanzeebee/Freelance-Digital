@@ -1,324 +1,273 @@
 "use client";
 
 import React, { useState } from 'react';
-import { 
-  Plus, 
-  Search, 
-  Briefcase, 
-  ChevronDown,
-  Trash2,
-  Brain,
-  SlidersHorizontal,
-} from 'lucide-react';
+import { Plus, Search, Briefcase, Trash2, Brain, Pencil, Users, Mail, ShieldCheck, ListChecks } from 'lucide-react';
 
-interface JobItem {
-  id: string;
-  title: string;
-  category: string;
-  tags: string[];
-  postedDate: string;
-  deadline: string;
-  budget: string;
-  applicants: number;
-  status: 'recruiting' | 'in_progress' | 'completed' | 'closed';
-  image: string;
-}
+import { errorMessage } from '../../../lib/api';
+import { formatDate } from '../../../lib/format';
+import { CATEGORY, formatBudget, formatDeadline, useMyJobs, useMyJobStats, type JobView } from '../../../lib/jobs';
+import NdaVersionDialog from '../nda/NdaVersionDialog';
+import { FilterTabs, ProjectCard, StatCard } from '../project-ui';
+
+type TabId = 'all' | 'draft' | 'recruiting' | 'in_progress' | 'completed' | 'closed';
+// Card badge: server status `open` is shown as "recruiting"; in_progress/completed exist only as empty tabs until contracts (wave 2).
+type CardStatus = 'draft' | 'recruiting' | 'closed';
 
 interface ClientManageJobsProps {
   lang: 'VN' | 'EN';
   theme: 'light' | 'dark';
   onNavigateToPostJob: () => void;
-  onNavigateToCloseJob: (job: JobItem) => void;
-  onNavigateToAISuggest: (jobTitle: string) => void;
+  onNavigateToCloseJob: (job: JobView) => void;
+  onNavigateToAISuggest: (job: JobView) => void;
+  /** "Sửa" on a draft or an open job. */
+  onEditJob: (job: JobView) => void;
+  /** The applicants page of a job; `viewers` opens its "who viewed / downloaded" tab (nda jobs). */
+  onOpenApplicants: (job: JobView, tab?: 'applicants' | 'viewers') => void;
 }
 
-export default function ClientManageJobs({ 
-  lang, 
-  onNavigateToPostJob,
-  onNavigateToCloseJob,
-  onNavigateToAISuggest
-}: ClientManageJobsProps) {
+const cardStatus = (v: JobView): CardStatus => (v.job.status === 'open' ? 'recruiting' : v.job.status);
+
+const LINK = 'text-[11px] text-brand-cobalt dark:text-blue-400 font-extrabold hover:underline cursor-pointer';
+
+export default function ClientManageJobs({ lang, onNavigateToPostJob, onNavigateToCloseJob, onNavigateToAISuggest, onEditJob, onOpenApplicants }: ClientManageJobsProps) {
   const isVN = lang === 'VN';
-  const [activeTab, setActiveTab] = useState<'all' | 'recruiting' | 'in_progress' | 'completed' | 'closed'>('all');
-  const [showFilterDropdown, setShowFilterDropdown] = useState(false);
+  const [activeTab, setActiveTab] = useState<TabId>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  // The trigger element is kept so focus can return to it on close (Safari does not focus buttons on click).
+  const [ndaVersionOf, setNdaVersionOf] = useState<{ view: JobView; trigger: HTMLElement } | null>(null);
 
-  // Sample data exactly from the mockup
-  const jobsData: JobItem[] = [
-    {
-      id: '1',
-      title: isVN ? 'Thiết kế Landing Page SaaS' : 'SaaS Landing Page Design',
-      category: 'Web Design / UI/UX',
-      tags: ['Web Design', 'UI/UX'],
-      postedDate: '20/05/2025',
-      deadline: '01/06/2025',
-      budget: '2,500 USDC',
-      applicants: 3,
-      status: 'recruiting',
-      image: 'https://picsum.photos/seed/saas-landing-card/200/200'
-    },
-    {
-      id: '2',
-      title: isVN ? 'Phát triển DApp Staking Platform' : 'DApp Staking Platform Dev',
-      category: 'Blockchain / Solidity',
-      tags: ['Blockchain', 'Solidity'],
-      postedDate: '18/05/2025',
-      deadline: '28/05/2025',
-      budget: '4,000 USDC',
-      applicants: 7,
-      status: 'in_progress',
-      image: 'https://picsum.photos/seed/dapp-staking-platform/200/200'
-    },
-    {
-      id: '3',
-      title: isVN ? 'Thiết kế Logo & Brand Identity' : 'Logo & Brand Identity Design',
-      category: 'Brand Design / Graphic',
-      tags: ['Brand Design', 'Graphic'],
-      postedDate: '15/05/2025',
-      deadline: '25/05/2025',
-      budget: '800 USDC',
-      applicants: 5,
-      status: 'completed',
-      image: 'https://picsum.photos/seed/brand-identity-pack/200/200'
-    },
-    {
-      id: '4',
-      title: isVN ? 'Viết Smart Contract Audit' : 'Smart Contract Audit Report',
-      category: 'Blockchain / Security',
-      tags: ['Blockchain', 'Security'],
-      postedDate: '10/05/2025',
-      deadline: '20/05/2025',
-      budget: '3,200 USDC',
-      applicants: 4,
-      status: 'closed',
-      image: 'https://picsum.photos/seed/smart-contract-audit-shield/200/200'
-    },
-    {
-      id: '5',
-      title: isVN ? 'Xây dựng Mobile Wallet iOS & Android' : 'Build iOS & Android Mobile Wallet',
-      category: 'Mobile / Flutter',
-      tags: ['Mobile App', 'Web3 Wallet'],
-      postedDate: '08/05/2025',
-      deadline: '22/05/2025',
-      budget: '3,500 USDC',
-      applicants: 6,
-      status: 'recruiting',
-      image: 'https://picsum.photos/seed/mobile-wallet-app-dev/200/200'
-    }
-  ];
+  const { data, isLoading, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useMyJobs();
+  // Counts come from the server: the list is paged, so counting the loaded pages would undercount.
+  const { data: stats } = useMyJobStats();
+  const jobsData = data?.pages.flatMap((p) => p.items) ?? [];
 
-  const getStatusBadge = (status: JobItem['status']) => {
-    switch (status) {
-      case 'recruiting':
-        return (
-          <span className="px-3 py-1 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 font-extrabold text-[11px] rounded-full border border-emerald-100 dark:border-emerald-900/30">
-            {isVN ? 'Đang tuyển' : 'Recruiting'}
-          </span>
-        );
-      case 'in_progress':
-        return (
-          <span className="px-3 py-1 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-extrabold text-[11px] rounded-full border border-blue-100 dark:border-blue-900/30">
-            {isVN ? 'Đang thực hiện' : 'In Progress'}
-          </span>
-        );
-      case 'completed':
-        return (
-          <span className="px-3 py-1 bg-violet-50 dark:bg-violet-950/40 text-violet-600 dark:text-violet-400 font-extrabold text-[11px] rounded-full border border-violet-100 dark:border-violet-900/30">
-            {isVN ? 'Đã hoàn thành' : 'Completed'}
-          </span>
-        );
-      case 'closed':
-        return (
-          <span className="px-3 py-1 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-extrabold text-[11px] rounded-full border border-slate-200 dark:border-slate-700/60">
-            {isVN ? 'Đã đóng' : 'Closed'}
-          </span>
-        );
-    }
+  const badge = (status: CardStatus) => {
+    const [cls, vn, en] = {
+      draft: ['bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20', 'Nháp', 'Draft'],
+      recruiting: ['bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20', 'Đang tuyển', 'Recruiting'],
+      closed: ['bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700/60', 'Đã đóng', 'Closed'],
+    }[status];
+    return <span className={`px-3 py-1 rounded-full text-[10px] font-extrabold border uppercase tracking-wide ${cls}`}>{isVN ? vn : en}</span>;
   };
 
-  const filteredJobs = jobsData.filter(job => {
-    const matchesTab = 
-      activeTab === 'all' || 
-      (activeTab === 'recruiting' && job.status === 'recruiting') ||
-      (activeTab === 'in_progress' && job.status === 'in_progress') ||
-      (activeTab === 'completed' && job.status === 'completed') ||
-      (activeTab === 'closed' && job.status === 'closed');
-
-    const matchesSearch = job.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          job.category.toLowerCase().includes(searchQuery.toLowerCase());
-
-    return matchesTab && matchesSearch;
+  const filteredJobs = jobsData.filter((v) => {
+    const matchesTab = activeTab === 'all' || cardStatus(v) === activeTab;
+    return matchesTab && v.job.title.toLowerCase().includes(searchQuery.toLowerCase());
   });
+  const n = (k: keyof NonNullable<typeof stats>) => (stats ? stats[k] : '—');
 
   return (
     <div className="space-y-6">
-      
-      {/* Page Header Area */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border-primary/60 pb-6">
         <div>
-          <h1 className="text-2xl font-extrabold font-heading tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-            <span>{isVN ? 'Quản lý Job đã đăng (Client)' : 'Manage Posted Jobs (Client)'}</span>
+          <h1 className="text-2xl sm:text-3xl font-extrabold font-heading text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
+            <span className="w-10 h-10 rounded-2xl bg-brand-cobalt/10 text-brand-cobalt flex items-center justify-center shrink-0">
+              <Briefcase aria-hidden="true" className="w-5 h-5" />
+            </span>
+            <span>{isVN ? 'Quản lý Job đã đăng' : 'Manage Posted Jobs'}</span>
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-bold mt-1">
-            {isVN ? 'Theo dõi trạng thái tuyển dụng, ngân sách và người ứng tuyển cho các dự án đã đăng.' : 'Track recruitment status, budgets, and applicants for your posted jobs.'}
+          <p className="text-xs text-text-muted mt-2 max-w-2xl leading-relaxed">
+            {isVN
+              ? 'Theo dõi trạng thái tuyển dụng, ngân sách và người ứng tuyển cho các job đã đăng.'
+              : 'Track recruitment status, budgets and applicants for your posted jobs.'}
           </p>
         </div>
-
-        <button 
+        <button
+          type="button"
           onClick={onNavigateToPostJob}
-          className="px-5 py-3 bg-[#0052FF] hover:bg-[#0042D0] text-white font-extrabold text-xs rounded-xl shadow-[0_4px_12px_rgba(0,82,255,0.18)] transition-all flex items-center justify-center gap-2"
+          className="px-5 py-3 bg-[#0052FF] hover:bg-[#0042D0] text-white font-extrabold text-xs rounded-xl shadow-[0_4px_12px_rgba(0,82,255,0.18)] transition-all flex items-center justify-center gap-2 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>{isVN ? 'Đăng Job mới' : 'Post New Job'}</span>
         </button>
       </div>
 
-      {/* Main Filter & Tabs Bar */}
-      <div className="bg-white dark:bg-[#121824] rounded-2xl p-4 border border-slate-200/60 dark:border-slate-800/80 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
-        {/* Navigation Tabs */}
-        <div className="flex items-center gap-1 overflow-x-auto w-full md:w-auto scrollbar-none pb-2 md:pb-0">
-          {([
-            { id: 'all', label: isVN ? 'Tất cả (12)' : 'All (12)' },
-            { id: 'recruiting', label: isVN ? 'Đang tuyển (5)' : 'Recruiting (5)' },
-            { id: 'in_progress', label: isVN ? 'Đang thực hiện (3)' : 'In Progress (3)' },
-            { id: 'completed', label: isVN ? 'Đã hoàn thành (3)' : 'Completed (3)' },
-            { id: 'closed', label: isVN ? 'Đã đóng (1)' : 'Closed (1)' }
-          ] as const).map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-4 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all ${
-                activeTab === tab.id 
-                  ? 'bg-slate-100 dark:bg-slate-800 text-[#0052FF] dark:text-blue-400' 
-                  : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+      <section aria-label={isVN ? 'Thống kê job' : 'Job stats'} className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard label={isVN ? 'Đang tuyển' : 'Recruiting'} value={n('open')} sub={isVN ? 'job đang nhận đề xuất' : 'jobs taking proposals'} icon={ListChecks} tone="emerald" />
+        <StatCard label={isVN ? 'Ứng viên mới' : 'New applicants'} value={n('new_applicants')} sub={isVN ? 'chưa xem' : 'not opened yet'} icon={Users} />
+        <StatCard
+          label={isVN ? 'Lời mời chờ trả lời' : 'Pending invitations'}
+          value={n('pending_invitations')}
+          sub={isVN ? 'đã mời, chưa ứng tuyển' : 'invited, not applied yet'}
+          icon={Mail}
+          tone="amber"
+        />
+        <StatCard label={isVN ? 'Job NDA đang mở' : 'Open NDA jobs'} value={n('nda_open')} sub={isVN ? 'phải ký NDA mới xem' : 'need a signed NDA to read'} icon={ShieldCheck} tone="violet" />
+      </section>
 
-        {/* Search & Sliders */}
-        <div className="flex items-center gap-2.5 w-full md:w-auto justify-end">
-          <div className="relative flex-1 md:flex-initial">
-            <input 
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={isVN ? 'Tìm kiếm job...' : 'Search jobs...'}
-              className="w-full md:w-60 pl-9 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-brand-cobalt focus:bg-white dark:focus:bg-slate-900"
-            />
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          </div>
-
-          <button 
-            onClick={() => setShowFilterDropdown(!showFilterDropdown)}
-            className="p-2.5 bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all flex items-center gap-1.5 text-xs font-bold"
-          >
-            <SlidersHorizontal className="w-4 h-4" />
-            <span>{isVN ? 'Bộ lọc' : 'Filters'}</span>
-            <ChevronDown className="w-3.5 h-3.5" />
-          </button>
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white dark:bg-[#121824] p-3 rounded-2xl border border-border-primary/60 shadow-sm">
+        <FilterTabs<TabId>
+          ariaLabel={isVN ? 'Lọc job theo trạng thái' : 'Filter jobs by status'}
+          active={activeTab}
+          onChange={setActiveTab}
+          tabs={[
+            { id: 'all', label: isVN ? 'Tất cả' : 'All', count: stats && stats.draft + stats.open + stats.closed },
+            { id: 'draft', label: isVN ? 'Nháp' : 'Drafts', count: stats?.draft },
+            { id: 'recruiting', label: isVN ? 'Đang tuyển' : 'Recruiting', count: stats?.open },
+            { id: 'in_progress', label: isVN ? 'Đang thực hiện' : 'In progress', count: 0 },
+            { id: 'completed', label: isVN ? 'Đã hoàn thành' : 'Completed', count: 0 },
+            { id: 'closed', label: isVN ? 'Đã đóng' : 'Closed', count: stats?.closed },
+          ]}
+        />
+        <div className="relative flex-1 sm:max-w-xs">
+          <Search aria-hidden="true" className="w-3.5 h-3.5 text-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={isVN ? 'Tìm kiếm job...' : 'Search jobs...'}
+            className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 dark:bg-slate-900/80 border border-border-primary/60 rounded-xl outline-none focus:border-brand-cobalt text-slate-900 dark:text-white"
+          />
         </div>
       </div>
 
-      {/* List Grid View */}
       <div className="space-y-4">
-        {filteredJobs.length > 0 ? (
-          filteredJobs.map((job) => (
-            <div 
-              key={job.id}
-              className="group bg-white dark:bg-[#121824] rounded-2xl p-5 border border-slate-200/60 dark:border-slate-800/80 shadow-sm hover:shadow-md transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-4 relative"
-            >
-              {/* Job Image Thumbnail & Primary Details */}
-              <div className="flex items-center gap-4">
-                <div className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-2xl overflow-hidden shrink-0 border border-slate-200/80 dark:border-slate-700/80 shadow-sm bg-slate-100 dark:bg-slate-800">
-                  <img
-                    src={job.image}
-                    alt={job.title}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = 'https://picsum.photos/seed/client-job-fallback/200/200';
-                    }}
-                  />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-extrabold text-slate-950 dark:text-white group-hover:text-[#0052FF] transition-colors leading-snug">
-                      {job.title}
-                    </h3>
-                    <button
-                      onClick={() => onNavigateToAISuggest(job.title)}
-                      className="p-1 rounded-md bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400 hover:scale-105 transition-all"
-                      title={isVN ? "Phân tích giá với AI" : "AI Price Suggestion"}
-                    >
-                      <Brain className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 mt-1.5">
-                    {job.tags.map((tag) => (
-                      <span 
-                        key={tag}
-                        className="px-2.5 py-0.5 bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 text-[10px] font-extrabold rounded-md"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                    <span className="text-slate-300 dark:text-slate-700">•</span>
-                    <span className="text-[11px] text-slate-400 dark:text-slate-500 font-bold">
-                      {isVN ? `Đăng ngày: ${job.postedDate}` : `Posted: ${job.postedDate}`}
-                    </span>
-                    <span className="text-slate-300 dark:text-slate-700">•</span>
-                    <span className="text-[11px] text-slate-400 dark:text-slate-500 font-bold">
-                      {isVN ? `Hạn nộp: ${job.deadline}` : `Deadline: ${job.deadline}`}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Status & Options Block */}
-              <div className="flex items-center justify-between md:justify-end w-full md:w-auto gap-8 border-t md:border-t-0 border-slate-100 dark:border-slate-800/40 pt-3 md:pt-0">
-                {/* Applicants Counter */}
-                <div className="text-left md:text-right">
-                  <p className="text-[11px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-wider">{isVN ? 'Ngân sách' : 'Budget'}</p>
-                  <p className="text-xs font-extrabold text-slate-900 dark:text-white mt-0.5">{job.budget}</p>
-                  <p className="text-[10px] text-[#0052FF] dark:text-blue-400 font-extrabold mt-0.5">
-                    {isVN ? `${job.applicants} ứng tuyển` : `${job.applicants} applicants`}
-                  </p>
-                </div>
-
-                {/* Badges and actions */}
-                <div className="flex items-center gap-3">
-                  {getStatusBadge(job.status)}
-
-                  <div className="relative">
-                    <button 
-                      onClick={() => onNavigateToCloseJob(job)}
-                      className="p-2 bg-slate-50 dark:bg-slate-900/40 border border-slate-200/60 dark:border-slate-800 hover:bg-red-50 dark:hover:bg-red-950/20 hover:text-red-600 dark:hover:text-red-400 rounded-xl transition-all"
-                      title={isVN ? "Đóng / Xóa Job" : "Close / Delete Job"}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-            </div>
-          ))
-        ) : (
-          <div className="bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 rounded-2xl p-12 text-center">
-            <Briefcase className="w-12 h-12 text-slate-300 dark:text-slate-700 mx-auto mb-3" />
-            <p className="text-sm font-extrabold text-slate-900 dark:text-white">
-              {isVN ? 'Không tìm thấy Job nào' : 'No jobs found'}
-            </p>
-            <p className="text-xs text-slate-400 mt-1">
-              {isVN ? 'Thay đổi từ khóa tìm kiếm hoặc đăng dự án mới.' : 'Adjust filters or post a brand new project.'}
-            </p>
+        {isLoading ? (
+          <p role="status" className="text-xs font-bold text-slate-400 text-center py-12">
+            {isVN ? 'Đang tải...' : 'Loading...'}
+          </p>
+        ) : error && !data ? (
+          <div role="alert" className="bg-red-50 dark:bg-red-950/20 border border-red-200/60 dark:border-red-900/20 rounded-2xl p-4">
+            <p className="text-xs text-red-600 dark:text-red-400 font-bold">{errorMessage(error, lang)}</p>
+            <button type="button" onClick={() => refetch()} className="mt-2 text-[11px] font-extrabold text-[#0052FF] dark:text-blue-400 hover:underline">
+              {isVN ? 'Thử lại' : 'Try again'}
+            </button>
           </div>
+        ) : filteredJobs.length > 0 ? (
+          <>
+            {error && (
+              <p role="alert" className="text-[11px] font-bold text-red-600 dark:text-red-400">
+                {errorMessage(error, lang)}{' '}
+                <button type="button" onClick={() => refetch()} className="text-[#0052FF] dark:text-blue-400 font-extrabold hover:underline">
+                  {isVN ? 'Thử lại' : 'Try again'}
+                </button>
+              </p>
+            )}
+            {filteredJobs.map((v) => {
+              const { job } = v;
+              const cat = job.category ? CATEGORY[job.category] : null;
+              const CategoryIcon = cat?.icon ?? Briefcase;
+              const tags = [...new Set([...(cat ? [isVN ? cat.vn : cat.en] : []), ...job.skills.slice(0, 2)])];
+              const isNDA = job.visibility === 'nda';
+              return (
+                <ProjectCard
+                  key={job.id}
+                  title={
+                    <span className="flex items-center gap-2">
+                      <CategoryIcon aria-hidden="true" className="w-5 h-5 text-brand-cobalt shrink-0" />
+                      <span>{job.title}</span>
+                      <button
+                        type="button"
+                        onClick={() => onNavigateToAISuggest(v)}
+                        className="p-1 rounded-md bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400 hover:scale-105 transition-all cursor-pointer"
+                        title={isVN ? 'Phân tích giá với AI' : 'AI Price Suggestion'}
+                        aria-label={isVN ? 'Phân tích giá với AI' : 'AI Price Suggestion'}
+                      >
+                        <Brain className="w-3.5 h-3.5" />
+                      </button>
+                    </span>
+                  }
+                  description={job.description || undefined}
+                  badges={badge(cardStatus(v))}
+                  meta={[
+                    { label: isVN ? 'Ngân sách' : 'Budget', value: formatBudget(job) },
+                    { label: isVN ? 'Hạn chót' : 'Deadline', value: job.deadline ? formatDeadline(job.deadline) : '—' },
+                    { label: isVN ? 'Đăng ngày' : 'Posted', value: formatDate(job.published_at ?? job.created_at, lang) },
+                    {
+                      label: isVN ? 'Ứng viên' : 'Applicants',
+                      value: (
+                        <button type="button" onClick={() => onOpenApplicants(v)} className={LINK}>
+                          {isVN ? `${v.applicants_count} ứng tuyển` : `${v.applicants_count} applicants`}
+                        </button>
+                      ),
+                    },
+                  ]}
+                  tags={tags}
+                  actions={
+                    <>
+                      {isNDA && (
+                        <button type="button" onClick={() => onOpenApplicants(v, 'viewers')} className={LINK}>
+                          {isVN ? 'Ai đã xem / tải' : 'Who viewed / downloaded'}
+                        </button>
+                      )}
+                      {isNDA && job.status === 'open' && (
+                        <button type="button" onClick={(e) => setNdaVersionOf({ view: v, trigger: e.currentTarget })} className={LINK}>
+                          {isVN ? `Tạo phiên bản NDA mới (đang v${job.nda_version})` : `New NDA version (now v${job.nda_version})`}
+                        </button>
+                      )}
+                      {job.status !== 'closed' && (
+                        <button
+                          type="button"
+                          onClick={() => onEditJob(v)}
+                          className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
+                        >
+                          <Pencil aria-hidden="true" className="w-3.5 h-3.5" />
+                          <span>{isVN ? 'Sửa' : 'Edit'}</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onNavigateToCloseJob(v)}
+                        className="p-2 bg-slate-50 dark:bg-slate-900/40 border border-slate-200/60 dark:border-slate-800 hover:bg-red-50 dark:hover:bg-red-950/20 hover:text-red-600 dark:hover:text-red-400 rounded-xl transition-all cursor-pointer"
+                        title={isVN ? 'Đóng / Xóa Job' : 'Close / Delete Job'}
+                        aria-label={isVN ? 'Đóng / Xóa Job' : 'Close / Delete Job'}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </>
+                  }
+                />
+              );
+            })}
+          </>
+        ) : (
+          <div className="p-12 text-center rounded-3xl bg-white dark:bg-[#121824] border border-dashed border-border-primary/60">
+            <Briefcase aria-hidden="true" className="w-10 h-10 text-text-muted mx-auto mb-2 opacity-50" />
+            {activeTab === 'in_progress' || activeTab === 'completed' ? (
+              <>
+                <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                  {activeTab === 'in_progress'
+                    ? (isVN ? 'Chưa có job nào đang thực hiện' : 'No jobs in progress')
+                    : (isVN ? 'Chưa có job nào hoàn thành' : 'No completed jobs')}
+                </p>
+                <p className="text-xs text-text-muted mt-1">
+                  {isVN
+                    ? 'Job sẽ xuất hiện ở đây sau khi bạn chọn freelancer. Hiện bạn có thể xem người ứng tuyển ở tab Đang tuyển.'
+                    : 'Jobs appear here once you hire a freelancer. For now, review applicants under the Recruiting tab.'}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                  {hasNextPage
+                    ? (isVN ? 'Chưa thấy job nào trong các trang đã tải' : 'No jobs in the pages loaded so far')
+                    : (isVN ? 'Không tìm thấy Job nào' : 'No jobs found')}
+                </p>
+                <p className="text-xs text-text-muted mt-1">
+                  {hasNextPage
+                    ? (isVN ? 'Bấm Xem thêm để tải các job cũ hơn.' : 'Press Load more to fetch older jobs.')
+                    : (isVN ? 'Thay đổi từ khóa tìm kiếm hoặc đăng dự án mới.' : 'Adjust filters or post a brand new project.')}
+                </p>
+              </>
+            )}
+          </div>
+        )}
+
+        {hasNextPage && activeTab !== 'in_progress' && activeTab !== 'completed' && (
+          <button
+            type="button"
+            onClick={() => fetchNextPage()}
+            disabled={isFetchingNextPage}
+            className="w-full py-3 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl text-xs font-extrabold text-[#0052FF] transition-all disabled:opacity-60"
+          >
+            {isFetchingNextPage ? (isVN ? 'Đang tải...' : 'Loading...') : (isVN ? 'Xem thêm' : 'Load more')}
+          </button>
         )}
       </div>
 
+      {ndaVersionOf && (
+        <NdaVersionDialog lang={lang} job={ndaVersionOf.view.job} returnFocusTo={ndaVersionOf.trigger} onClose={() => setNdaVersionOf(null)} />
+      )}
     </div>
   );
 }

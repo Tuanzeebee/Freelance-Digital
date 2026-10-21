@@ -6,6 +6,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { api, API_BASE, ApiError, AuthPayload, onSessionExpired, refreshSession, setAccessToken, tokenClaims } from './api';
+import { privyLogout } from './privy';
 
 export interface Session {
   accountId: string;
@@ -22,7 +23,7 @@ export interface Session {
 
 type Listener = () => void;
 let current: Session | null = null;
-let restored = false;
+let restoring: Promise<void> | null = null;
 const listeners = new Set<Listener>();
 
 function emit(next: Session | null) {
@@ -104,20 +105,22 @@ async function accept(p: AuthPayload): Promise<Session> {
 
 onSessionExpired(() => emit(null));
 
-/** Restores the session from the refresh cookie once per page load. */
+/**
+ * Restores the session from the refresh cookie once per page load. Every
+ * caller waits for that one attempt (the Privy login gate must not mistake a
+ * restore in flight for "signed out").
+ */
 export async function restoreSession(): Promise<Session | null> {
-  if (restored) return current;
-  restored = true;
-  if (!(await refreshSession())) {
-    emit(null);
-    return null;
-  }
-  try {
-    return await loadMe();
-  } catch {
-    emit(null);
-    return null;
-  }
+  restoring ??= (async () => {
+    if (!(await refreshSession())) return emit(null);
+    try {
+      await loadMe();
+    } catch {
+      emit(null);
+    }
+  })();
+  await restoring;
+  return current;
 }
 
 export type LoginResult = { session: Session } | { mfaToken: string };
@@ -145,6 +148,31 @@ export async function emailVerify(email: string, otp: string): Promise<LoginResu
   return acceptOrMFA(await api<MaybeMFA>('/auth/email/verify', { body: { email: email.trim(), otp }, noRefresh: true }));
 }
 
+/** Privy login: swap a Privy access + identity token for a Prova session. */
+export async function privyExchange(accessToken: string, identityToken: string): Promise<LoginResult> {
+  return acceptOrMFA(
+    await api<MaybeMFA>('/auth/privy/exchange', {
+      body: { access_token: accessToken, identity_token: identityToken },
+      noRefresh: true,
+    }),
+  );
+}
+
+/** Mirrors the Privy account's linked login methods onto the signed-in account. */
+export async function privySync(identityToken: string): Promise<{ type: string; label: string }[]> {
+  const out = await api<{ linked_methods: { type: string; label: string }[] }>('/auth/privy/sync', {
+    body: { identity_token: identityToken },
+  });
+  // A wallet attached by this sync becomes the primary one only in a fresh access token.
+  await refreshSession();
+  await loadMe();
+  return out.linked_methods;
+}
+
+export function isRestrictedError(err: unknown): boolean {
+  return err instanceof ApiError && (err.code === 'ACCOUNT_BANNED' || err.code === 'ACCOUNT_SUSPENDED');
+}
+
 export type OAuthProvider = 'google' | 'github';
 
 /** Full-page redirect target; the backend bounces back to /oauth/callback. */
@@ -162,11 +190,11 @@ export async function verifyMfa(mfaToken: string, code: string): Promise<Session
 
 export type SignMessage = (message: string) => Promise<`0x${string}`>;
 
-/** SIWE login: the backend builds the EIP-4361 message, the wallet signs it. */
-export async function siweLogin(address: string, chainId: number, sign: SignMessage): Promise<Session> {
+/** SIWE login: the backend builds the EIP-4361 message, the wallet signs it. TOTP-enabled accounts get the MFA step. */
+export async function siweLogin(address: string, chainId: number, sign: SignMessage): Promise<LoginResult> {
   const { message } = await api<{ message: string }>('/auth/wallet/nonce', { body: { address, chainId }, noRefresh: true });
   const signature = await sign(message);
-  return accept(await api<AuthPayload>('/auth/wallet/verify', { body: { message, signature }, noRefresh: true }));
+  return acceptOrMFA(await api<MaybeMFA>('/auth/wallet/verify', { body: { message, signature }, noRefresh: true }));
 }
 
 /** Links a wallet to the signed-in account (proof of control by signature). */
@@ -179,24 +207,26 @@ export async function linkWallet(address: string, chainId: number, sign: SignMes
 
 /**
  * Makes the access token carry `wallet` (asset-service needs it to create or
- * register assets): link it to this account if needed, then re-authenticate
- * with SIWE so the gateway can sign X-User-Wallet.
+ * register assets). The claim is always the account's primary wallet: link
+ * this one if needed (the first linked wallet becomes primary), then re-issue
+ * the access token. No second sign-in, so no second TOTP prompt mid-checkout.
  */
 export async function ensureWalletSession(address: string, chainId: number, sign: SignMessage): Promise<Session> {
   const s = current;
   if (!s) throw new ApiError(401, 'UNAUTHORIZED', 'Not signed in');
   const addr = address.toLowerCase();
   if (s.wallet?.toLowerCase() === addr) return s;
+  // Never link a second wallet as a side effect of paying: the primary one is what counts.
+  if (s.wallet) throw notPrimary(s.wallet);
   if (!s.wallets.includes(addr)) await linkWallet(address, chainId, sign);
-  const next = await siweLogin(address, chainId, sign);
-  if (next.accountId !== s.accountId) {
-    // Backstop (linking rejects wallets owned elsewhere): never stay signed
-    // in as a different user.
-    await logout();
-    throw new ApiError(409, 'WALLET_OTHER_ACCOUNT', 'This wallet is linked to a different account.');
-  }
+  if (!(await refreshSession())) throw new ApiError(401, 'UNAUTHORIZED', 'Session expired');
+  const next = await loadMe();
+  if (next.wallet?.toLowerCase() !== addr) throw notPrimary(next.wallet);
   return next;
 }
+
+const notPrimary = (primary?: string) =>
+  new ApiError(409, 'WALLET_NOT_PRIMARY', `This wallet is not the primary wallet of your account (${primary ?? 'none'}).`);
 
 export type Persona = 'CLIENT' | 'FREELANCER' | 'BOTH';
 
@@ -215,4 +245,5 @@ export async function logout(): Promise<void> {
   }
   setAccessToken(null);
   emit(null);
+  await privyLogout();
 }

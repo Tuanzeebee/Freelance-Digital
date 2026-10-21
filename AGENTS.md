@@ -25,7 +25,7 @@
 ### Backend
 - **API Gateway:** Go 1.26 toolchain (`golang:1.26-alpine`, `go.mod` ≥ 1.22) + Fiber v2
 - **Services:** Go 1.26 toolchain + Fiber v2 (user, asset, blockchain, notification) — build/CI/test luôn dùng Go 1.26.x bản vá mới nhất; `go` directive chỉ nâng khi dependency cần (ADR-003 phụ lục)
-- **AI Service:** Python 3.11 + FastAPI + Sentence-BERT + XGBoost
+- **AI Service:** Python 3.11 + FastAPI — matching BM25 + dịch vi→en (SBERT chỉ fallback), similarity tree-sitter + winnowing, pricing baseline median theo subcategory (XGBoost đã benchmark, thua baseline nên không serve)
 - **Message Queue:** RabbitMQ (publish/consume pattern)
 
 ### Data

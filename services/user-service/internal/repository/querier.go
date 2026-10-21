@@ -33,6 +33,7 @@ type Repos struct {
 	Reviews   ReviewRepository
 	Portfolio PortfolioRepository
 	KYC       KYCRepository
+	Privy     PrivyRepository
 }
 
 // NewRepos binds every repository to the given Querier.
@@ -50,6 +51,7 @@ func NewRepos(q Querier) Repos {
 		Reviews:   NewReviewRepository(q),
 		Portfolio: NewPortfolioRepository(q),
 		KYC:       NewKYCRepository(q),
+		Privy:     NewPrivyRepository(q),
 	}
 }
 

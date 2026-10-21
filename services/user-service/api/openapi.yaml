@@ -22,6 +22,7 @@ tags:
   - {name: wallet}
   - {name: mfa}
   - {name: oauth}
+  - {name: privy}
   - {name: profile}
   - {name: admin-rbac}
   - {name: module02-profile}
@@ -151,6 +152,55 @@ paths:
         "401": {description: OTP_INVALID}
         "403": {description: ACCOUNT_BANNED / ACCOUNT_SUSPENDED}
         "429": {$ref: "#/components/responses/RateLimited"}
+  /api/v1/auth/privy/exchange:
+    post:
+      tags: [privy]
+      summary: Exchange Privy access + identity tokens for a Prova session (ADR-010)
+      parameters:
+        - {$ref: "#/components/parameters/ClientType"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [access_token, identity_token]
+              properties:
+                access_token: {type: string, maxLength: 8192}
+                identity_token: {type: string, maxLength: 8192}
+      responses:
+        "200":
+          description: Tokens — or `{mfa_required: true, mfa_token}` when 2FA is enabled.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AuthEnvelope"}
+        "400": {description: VALIDATION_ERROR}
+        "401": {description: TOKEN_INVALID}
+        "403": {description: ACCOUNT_BANNED / ACCOUNT_SUSPENDED}
+        "429": {$ref: "#/components/responses/RateLimited"}
+        "503": {description: PRIVY_NOT_CONFIGURED}
+  /api/v1/auth/privy/sync:
+    post:
+      tags: [privy]
+      summary: Refresh the linked-methods snapshot from a fresh Privy identity token
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identity_token]
+              properties:
+                identity_token: {type: string, maxLength: 8192}
+      responses:
+        "200":
+          description: "`{linked_methods: [{type, label}]}`"
+        "400": {description: VALIDATION_ERROR}
+        "401": {description: TOKEN_INVALID / unauthorized}
+        "403": {description: PRIVY_IDENTITY_MISMATCH}
+        "429": {$ref: "#/components/responses/RateLimited"}
+        "503": {description: PRIVY_NOT_CONFIGURED}
   /api/v1/auth/login:
     post:
       tags: [email-auth]
@@ -287,11 +337,12 @@ paths:
                 signature: {type: string, description: 65-byte hex}
       responses:
         "200":
-          description: Tokens (amr contains "wallet")
+          description: Tokens (amr contains "wallet"), or {mfa_required, mfa_token} when the account has TOTP on (finish at /auth/mfa/verify)
           content:
             application/json:
               schema: {$ref: "#/components/schemas/AuthEnvelope"}
         "401": {description: SIWE_NONCE_INVALID / SIWE_SIGNATURE_INVALID / SIWE_EXPIRED}
+        "403": {description: "ACCOUNT_BANNED / ACCOUNT_SUSPENDED / EMBEDDED_WALLET_USE_PRIVY (a Privy embedded wallet signs in only through /auth/privy/exchange)"}
         "429": {$ref: "#/components/responses/RateLimited"}
   /api/v1/auth/wallets:
     get:
@@ -704,6 +755,17 @@ paths:
       responses:
         "200": {description: Map profile_id → skills}
         "401": {description: Missing/invalid service token}
+  /api/v1/profile-cards:
+    get:
+      tags: [module02-profile]
+      summary: Public cards of up to 50 accounts, private profiles left out unless the caller owns them (wave 1, D5)
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: ids, in: query, required: true, description: comma-separated account ids (1-50), schema: {type: string}}
+      responses:
+        "200": {description: "{cards: [{account_id, username, display_name, headline, avatar_urls, rating_avg, rating_count, kyc_verified, skills}]} in request order"}
+        "400": {description: No ids, more than 50, or a malformed id}
+        "401": {description: No identity}
   /api/v1/username-available:
     get:
       tags: [module02-profile]

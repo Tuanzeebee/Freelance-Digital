@@ -4,6 +4,10 @@
 > **Negative result có giá trị**: thiết kế gốc đề xuất SBERT dense retrieval làm lõi,
 > nhưng benchmark thật (105k job Upwork, qrels theo skill-overlap) đo được BM25 thắng
 > SBERT (NDCG@10 **0.210 vs 0.127**). Đừng mặc định "deep model = tốt hơn" — phải đo.
+> Lần đo lại 03/07/2026 (20k profile, query là cả job posting dài, model
+> `paraphrase-multilingual-MiniLM-L12-v2`) cho kết quả **ngược lại**: SBERT-ANN 0.249 vs
+> BM25 0.201 (Wilcoxon p = 0.0023). Hai lần đo khác kiểu query, model và cỡ corpus — vì sao
+> vẫn giữ BM25 làm lõi và giới hạn của cả hai: [benchmark_results.md](./evaluation/results/benchmark_results.md) mục 5.
 
 ## Flow
 
@@ -38,6 +42,15 @@ python scripts/build_index.py                # mặc định: data/freelancers.c
 python scripts/build_index.py --source app/matching/data/merged_clean.csv --limit 20000
 ```
 
+### Index live từ event `profile.match_card`
+
+Khi có `RABBITMQ_URL`, ai-service consume `profile.match_card` (user-service) và **ghi lại
+index vào `BM25_INDEX_PATH` sau mỗi card** (upsert/remove). Nếu không đặt `BM25_INDEX_PATH`,
+file mặc định `models/bm25_index.pkl` (index Upwork dùng cho benchmark offline) sẽ bị ghi đè.
+Chạy local với `RABBITMQ_URL` thì luôn đặt `BM25_INDEX_PATH` riêng (docker-compose dùng
+`/data/matching/bm25_platform.pkl` trên volume `matching-data`; index production bắt đầu rỗng).
+Dựng lại từ DB: `make matching-backfill`.
+
 ## Test 2 path bằng curl
 
 Query EN (path `bm25`):
@@ -69,6 +82,20 @@ curl -X POST http://localhost:8084/api/v1/matching/freelancer/register \
 ```
 
 Health của riêng module: `GET /api/v1/matching/health` → `{bm25_index_size, sbert_loaded}`.
+
+Chấm điểm cho một danh sách freelancer cho sẵn (Đợt 1, trang ứng viên; tối đa 50 id):
+
+```bash
+curl -X POST http://localhost:8084/api/v1/matching/score   -H 'Content-Type: application/json'   -d '{"title": "React developer for e-commerce dashboard", "required_skills": ["react"],
+       "freelancer_ids": ["<account id>", "<account id>"]}'
+```
+
+- **Trọng số:** dùng chung với `/match`.
+- **Phần nội dung:** điểm BM25 của người đó chia cho **điểm BM25 cao nhất của câu truy vấn trên toàn chỉ mục**, không chuẩn hoá min–max trong nhóm. Nhờ vậy một ứng viên đứng một mình không mặc nhiên được 100%. Không chung từ nào với job thì phần này bằng 0.
+- **Khi dịch vi→en lỗi:** trả `retrieval_method = "skills_only"`; chỉ còn tính kỹ năng và đánh giá.
+- **Freelancer chưa có match card:** trả `indexed: false`, `score: null`.
+- **Thứ tự:** kết quả giữ đúng thứ tự id trong request.
+- **Qua gateway:** `POST /api/v1/matching/score`, cần đăng nhập, mỗi tài khoản 30 lần/phút.
 
 ## Test & evaluate
 

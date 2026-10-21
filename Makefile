@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 
 .PHONY: help up up-assets up-full down logs ps build clean clean-volumes web mobile contracts \
-	gateway user asset escrow blockchain ai notification \
+	gateway user asset escrow job matching-backfill seed-demo blockchain ai notification \
 	lint test fmt health migrate-up migrate-down \
 	jenkins-up jenkins-down jenkins-logs \
 	deploy-staging deploy-production
@@ -29,7 +29,7 @@ ps: ## Show container status
 	docker compose --profile full ps
 
 build: ## Build all docker images
-	docker compose --profile full build
+	docker compose --profile full build --pull
 
 clean: ## Stop and remove containers (keeps DB/MinIO/KYC volumes)
 	docker compose --profile full down --remove-orphans
@@ -53,6 +53,12 @@ gateway: ## Run api-gateway locally
 user: ## Run user-service locally
 	cd services/user-service && go run ./
 
+matching-backfill: ## Emit profile.match_card for every profile (rebuilds the ai-service freelancer index)
+	docker compose -p freelance-digital exec -T postgres psql -U freelance -d freelance < services/user-service/scripts/backfill_match_cards.sql
+
+seed-demo: ## Demo freelancers, clients, jobs and proposals on the local dev stack (password Demo-Password-2026)
+	python scripts/seed_demo.py
+
 asset: ## Run asset-service locally
 	cd services/asset-service && go run ./
 
@@ -61,6 +67,9 @@ escrow: ## Run escrow-service locally (orders, QR + wallet payments)
 
 dispute: ## Run dispute-service locally (Module 06, ADR-006)
 	cd services/dispute-service && go run ./
+
+job: ## Run job-service locally (job posting, ADR-008)
+	cd services/job-service && go run ./
 
 blockchain: ## Run blockchain-service locally
 	cd services/blockchain-service && go run ./

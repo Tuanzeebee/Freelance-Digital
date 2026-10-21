@@ -1,0 +1,147 @@
+package config
+
+import (
+	"encoding/base64"
+	"fmt"
+	"log"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Config holds runtime configuration for job-service. Limits marked
+// [GIẢ ĐỊNH] are research parameters fixed in ADR-008.
+type Config struct {
+	Port        string
+	DatabaseURL string
+	RedisURL    string
+	AppEnv      string
+
+	// InternalHMACSecret verifies the gateway-signed X-User-* identity
+	// headers (packages/go-auth). Must match the gateway's value.
+	InternalHMACSecret string
+
+	// RabbitURL is where the outbox relay publishes events. job-service starts without a reachable
+	// broker; events wait in the outbox.
+	RabbitURL string
+
+	// Attachments: MinIO buckets, clamd, sealing key.
+	MinIOEndpoint       string
+	MinIOPublicEndpoint string // host browsers reach; presigned URLs bind it
+	MinIOAccessKey      string
+	MinIOSecretKey      string
+	MinIOUseSSL         bool
+	StagingBucket       string
+	AttachBucket        string
+	ClamdAddr           string
+	AttachMaxBytes      int64
+	AttachMaxFiles      int
+	UploadTTL           time.Duration
+	RescanAfter         time.Duration // re-scan a file whose last scan is older than this
+	DataKey             []byte
+
+	// Posting lock: StrikeLimit rejected-as-malicious files within
+	// StrikeWindow block a client from posting. JobsPerDay caps new jobs per
+	// client per 24h.
+	StrikeLimit  int
+	StrikeWindow time.Duration
+	JobsPerDay   int
+}
+
+// Load reads configuration from the environment. Production refuses dev
+// defaults for secrets (fail closed).
+func Load() (*Config, error) {
+	cfg := &Config{
+		Port:                getEnv("PORT", "8088"),
+		DatabaseURL:         getEnv("DATABASE_URL", "postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable"),
+		RedisURL:            getEnv("REDIS_URL", "redis://redis:6379/4"),
+		AppEnv:              getEnv("APP_ENV", "development"),
+		InternalHMACSecret:  getEnv("INTERNAL_HMAC_SECRET", "dev-internal-secret"),
+		MinIOEndpoint:       getEnv("MINIO_ENDPOINT", "minio:9000"),
+		MinIOPublicEndpoint: os.Getenv("MINIO_PUBLIC_ENDPOINT"),
+		MinIOAccessKey:      getEnv("MINIO_ACCESS_KEY", "prova"),
+		MinIOSecretKey:      getEnv("MINIO_SECRET_KEY", "prova-dev-secret"),
+		MinIOUseSSL:         os.Getenv("MINIO_USE_SSL") == "true",
+		StagingBucket:       getEnv("JOB_STAGING_BUCKET", "job-staging"),
+		AttachBucket:        getEnv("JOB_ATTACH_BUCKET", "job-attachments"),
+		ClamdAddr:           getEnv("CLAMD_ADDR", "clamav:3310"),
+		RabbitURL:           getEnv("RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/"),
+	}
+	if cfg.StagingBucket == cfg.AttachBucket {
+		// Staging holds unscanned uploads and expires; sharing it would mix them with sealed files.
+		return nil, fmt.Errorf("config.Load: JOB_ATTACH_BUCKET must differ from JOB_STAGING_BUCKET")
+	}
+	var err error
+	if cfg.UploadTTL, err = duration("ATTACH_UPLOAD_TTL", "15m"); err != nil {
+		return nil, err
+	}
+	if cfg.RescanAfter, err = duration("RESCAN_AFTER", "168h"); err != nil {
+		return nil, err
+	}
+	if cfg.StrikeWindow, err = duration("STRIKE_WINDOW", "720h"); err != nil {
+		return nil, err
+	}
+	if cfg.AttachMaxBytes, err = strconv.ParseInt(getEnv("ATTACH_MAX_BYTES", "52428800"), 10, 64); err != nil || cfg.AttachMaxBytes <= 0 {
+		return nil, fmt.Errorf("config.Load: ATTACH_MAX_BYTES must be a positive integer")
+	}
+	for _, n := range []struct {
+		dst           *int
+		key, fallback string
+	}{{&cfg.AttachMaxFiles, "ATTACH_MAX_FILES", "10"}, {&cfg.StrikeLimit, "STRIKE_LIMIT", "2"},
+		{&cfg.JobsPerDay, "JOBS_PER_DAY", "10"}} {
+		if *n.dst, err = strconv.Atoi(getEnv(n.key, n.fallback)); err != nil || *n.dst <= 0 {
+			return nil, fmt.Errorf("config.Load: %s must be a positive integer", n.key)
+		}
+	}
+	prod := cfg.AppEnv == "production"
+	if prod && cfg.InternalHMACSecret == "dev-internal-secret" {
+		return nil, fmt.Errorf("config.Load: INTERNAL_HMAC_SECRET must be set in production")
+	}
+	if prod && cfg.MinIOSecretKey == "prova-dev-secret" {
+		return nil, fmt.Errorf("config.Load: MINIO_SECRET_KEY must be set in production")
+	}
+	if cfg.DataKey, err = loadDataKey(prod); err != nil {
+		return nil, err
+	}
+	if prod && strings.Contains(cfg.RabbitURL, "guest:guest@") {
+		// the message never repeats the URL: it carries the broker password
+		return nil, fmt.Errorf("config.Load: RABBITMQ_URL must not use the default guest login in production")
+	}
+	return cfg, nil
+}
+
+// devDataKey is public: attachments sealed with it are NOT protected.
+// Exactly 32 bytes (AES-256).
+var devDataKey = []byte("prova-dev-job-key-not-for-prod!!")
+
+func loadDataKey(prod bool) ([]byte, error) {
+	v := os.Getenv("JOB_DATA_KEY")
+	if v == "" {
+		if prod {
+			return nil, fmt.Errorf("config.Load: JOB_DATA_KEY must be set in production")
+		}
+		log.Println("WARNING: JOB_DATA_KEY not set — using the public development key")
+		return devDataKey, nil
+	}
+	key, err := base64.StdEncoding.DecodeString(v)
+	if err != nil || len(key) != 32 {
+		return nil, fmt.Errorf("config.Load: JOB_DATA_KEY must be base64 of 32 bytes")
+	}
+	return key, nil
+}
+
+func duration(key, fallback string) (time.Duration, error) {
+	d, err := time.ParseDuration(getEnv(key, fallback))
+	if err != nil || d <= 0 {
+		return 0, fmt.Errorf("config.Load: %s must be a positive duration", key)
+	}
+	return d, nil
+}
+
+func getEnv(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}

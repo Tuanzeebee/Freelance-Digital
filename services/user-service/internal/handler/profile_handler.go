@@ -54,6 +54,8 @@ func (h *ProfileHandler) Register(r fiber.Router, requireIdentity, optionalIdent
 	p.Get("/:username/reviews", optionalIdentity, h.listReviews)
 
 	r.Get("/skills", h.getCatalog)
+	// not under /profiles: "cards" is a valid username there (spec 2026-10-20-dot1 D5)
+	r.Get("/profile-cards", requireIdentity, h.getCards)
 	r.Get("/username-available", h.usernameAvailable)
 	r.Post("/reviews", requireIdentity, h.createReview)
 
@@ -158,7 +160,7 @@ func (h *ProfileHandler) uploadAvatar(c *fiber.Ctx) error {
 		return Fail(c, fiber.StatusBadRequest, "INVALID_BODY", "unreadable upload")
 	}
 
-	urls, err := h.uc.UploadAvatar(c.Context(), ident.AccountID, data)
+	urls, err := h.uc.UploadAvatar(c.Context(), ident.AccountID, ident.Roles, data)
 	if err != nil {
 		return mapProfileError(c, err)
 	}
@@ -180,6 +182,35 @@ func (h *ProfileHandler) getPublic(c *fiber.Ctx) error {
 		c.Set("X-Robots-Tag", "noindex") // §4.2: reachable by link, never indexed
 	}
 	return OK(c, pub)
+}
+
+// ---- wave 1: GET /profile-cards?ids= (applicants, invitations, access log) ----
+
+func (h *ProfileHandler) getCards(c *fiber.Ctx) error {
+	ident, err := identity(c)
+	if ident == nil {
+		return err
+	}
+	raw := strings.Split(c.Query("ids"), ",")
+	if raw[0] == "" {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "ids required")
+	}
+	if len(raw) > usecase.MaxProfileCards {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "at most 50 ids")
+	}
+	ids := make([]uuid.UUID, len(raw))
+	for i, s := range raw {
+		id, err := uuid.Parse(strings.TrimSpace(s))
+		if err != nil {
+			return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "bad uuid in ids")
+		}
+		ids[i] = id
+	}
+	cards, err := h.uc.GetCards(c.Context(), ids, ident.AccountID)
+	if err != nil {
+		return mapProfileError(c, err)
+	}
+	return OK(c, fiber.Map{"cards": cards})
 }
 
 // ---- profile-2: GET /username-available?u= ----

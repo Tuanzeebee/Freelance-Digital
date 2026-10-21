@@ -2,19 +2,28 @@ package proxy
 
 import (
 	"os"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	fiberproxy "github.com/gofiber/fiber/v2/middleware/proxy"
+
+	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
 )
 
 // Config carries the routing dependencies built in main.
 type Config struct {
-	UserServiceURL    string
-	AssetServiceURL   string
-	EscrowServiceURL  string
-	DisputeServiceURL string
-	RequireAuth       fiber.Handler // 401 without a valid access token
-	OptionalAuth      fiber.Handler // guest allowed; invalid token still 401
+	UserServiceURL         string
+	AssetServiceURL        string
+	EscrowServiceURL       string
+	DisputeServiceURL      string
+	JobServiceURL          string
+	AIServiceURL           string
+	NotificationServiceURL string
+	RequireAuth            fiber.Handler // 401 without a valid access token
+	OptionalAuth           fiber.Handler // guest allowed; invalid token still 401
 }
 
 // Register wires the /api/v1 routing table. Identity headers are stripped
@@ -37,6 +46,19 @@ type Config struct {
 //   - GET /evidence-links/:token       dispute-service, public (signed 60s token)
 //   - POST /assets/:id/reports         dispute-service, optional (guests report)
 //   - POST /reports/verify-email       dispute-service, public (one-time email token)
+//   - GET /jobs, /jobs/:id             job-service, optional (open jobs are public)
+//   - other /jobs* (file downloads too), /me/jobs*, /me/proposals*,
+//     /me/invitations*, /moderation/jobs* job-service, require access token
+//   - POST /matching/match,            ai-service, require access token, 30/min per
+//     POST /matching/score,            account each (only these routes; ai-service has
+//     POST /pricing/job-budget
+//     no auth, so /matching/freelancer/register and
+//     /pricing/suggest-price stay closed)
+//   - /me/notifications,               notification-service, require access token,
+//     /me/notifications/*              120/min per account across both (D11)
+//   - GET /ws                          notification-service WebSocket (ws.go): token in a
+//     (D7, D8, D11)                    "bearer." subprotocol, 10 opens/min per account
+//   - GET /profile-cards               user-service, require access token, 120/min per account
 //   - /profiles/me*, /reviews, rest    require access token
 func Register(app *fiber.App, cfg Config) {
 	if cfg.UserServiceURL == "" {
@@ -51,10 +73,22 @@ func Register(app *fiber.App, cfg Config) {
 	if cfg.DisputeServiceURL == "" {
 		cfg.DisputeServiceURL = envOr("DISPUTE_SERVICE_URL", "http://dispute-service:8087")
 	}
+	if cfg.JobServiceURL == "" {
+		cfg.JobServiceURL = envOr("JOB_SERVICE_URL", "http://job-service:8088")
+	}
+	if cfg.AIServiceURL == "" {
+		cfg.AIServiceURL = envOr("AI_SERVICE_URL", "http://ai-service:8084")
+	}
+	if cfg.NotificationServiceURL == "" {
+		cfg.NotificationServiceURL = envOr("NOTIFICATION_SERVICE_URL", "http://notification-service:8085")
+	}
 	user := forward(cfg.UserServiceURL)
 	asset := forward(cfg.AssetServiceURL)
 	escrow := forward(cfg.EscrowServiceURL)
 	dispute := forward(cfg.DisputeServiceURL)
+	job := forward(cfg.JobServiceURL)
+	ai := forward(cfg.AIServiceURL)
+	notif := forward(cfg.NotificationServiceURL)
 
 	// public media (avatar variants)
 	app.Get("/media/*", user)
@@ -77,6 +111,8 @@ func Register(app *fiber.App, cfg Config) {
 	api.Get("/profiles/:username", cfg.OptionalAuth, user)
 	api.Get("/profiles/:username/portfolio", cfg.OptionalAuth, user)
 	api.Get("/profiles/:username/reviews", cfg.OptionalAuth, user)
+	// Wave 1 (D18): cards of up to 50 accounts for the applicants page; one page load can ask several times.
+	api.Get("/profile-cards", cfg.RequireAuth, perAccountLimit(120), user)
 
 	// -- dispute-service violation reports (Module 06 Phase 5): guests may
 	// report (they confirm by email). Before the /assets/* block below.
@@ -117,8 +153,74 @@ func Register(app *fiber.App, cfg Config) {
 	// 60s signed staff evidence links: the token is the credential (audited).
 	api.Get("/evidence-links/:token", dispute)
 
+	// -- job-service (ADR-008): open jobs are public; every other verb and path,
+	// downloading a clean file included (ruling 40), needs a token. Roles are
+	// checked in the service.
+	api.Get("/jobs", cfg.OptionalAuth, job)
+	api.Get("/jobs/:id", cfg.OptionalAuth, job)
+	for _, p := range []string{"/jobs", "/jobs/*", "/me/jobs", "/me/jobs/*", "/me/proposals", "/me/proposals/*",
+		"/me/invitations", "/me/invitations/*", "/moderation/jobs", "/moderation/jobs/*"} {
+		api.All(p, cfg.RequireAuth, job)
+	}
+
+	// -- ai-service: exactly these routes. ai-service has no auth of its own, so
+	// everything else under /matching and /pricing (freelancer/register, health,
+	// suggest-price) falls to the catch-all below and never reaches it.
+	api.Post("/matching/match", cfg.RequireAuth, perAccountLimit(aiPerMinute), ai)
+	api.Post("/matching/score", cfg.RequireAuth, perAccountLimit(aiPerMinute), ai)     // wave 1: fit score of given freelancers
+	api.Post("/pricing/job-budget", cfg.RequireAuth, perAccountLimit(aiPerMinute), ai) // ADR-009
+
+	// -- notification-service (Đợt 0): the bell's REST and its WebSocket. Browsers cannot set
+	// headers on a WebSocket, so wsBearer lifts the token out of the subprotocol for RequireAuth.
+	notifLimit := perAccountLimit(120)
+	api.All("/me/notifications", cfg.RequireAuth, notifLimit, notif)
+	api.All("/me/notifications/*", cfg.RequireAuth, notifLimit, notif)
+	api.Get("/ws", wsBearer, cfg.RequireAuth, perAccountLimit(10),
+		wsProxy(strings.Replace(cfg.NotificationServiceURL, "http", "ws", 1)+"/ws"))
+
 	// -- everything else on user-service (me, wallets, rbac, reviews) --
 	api.All("/*", cfg.RequireAuth, user)
+}
+
+// aiPerMinute caps each ai-service route per account: one Vietnamese match
+// query is ~1s of ai-service CPU, and ai-service also runs the M03 detection consumer.
+const aiPerMinute = 30
+
+// perAccountLimit allows perMinute calls per verified account (RequireAuth
+// runs first), falling back to the client IP, in one fixed window shared by
+// every key (the map never holds more than a minute of callers). fiber's
+// middleware/limiter would pull tinylib/msgp into go.mod, a new module.
+// ponytail: in-memory per gateway pod (N pods allow N x perMinute), bursts up to 2x at a window edge; a Redis window if the gateway scales out
+func perAccountLimit(perMinute int) fiber.Handler {
+	var mu sync.Mutex
+	start, calls := time.Now(), map[string]int{}
+	return func(c *fiber.Ctx) error {
+		key := "ip:" + c.IP()
+		if claims, ok := goauth.ClaimsFromContext(c); ok {
+			key = "acct:" + claims.AccountID.String()
+		}
+		mu.Lock()
+		if time.Since(start) >= time.Minute {
+			start, calls = time.Now(), map[string]int{}
+		}
+		calls[key]++
+		n, left := calls[key], time.Minute-time.Since(start)
+		mu.Unlock()
+		if n > perMinute {
+			c.Set(fiber.HeaderRetryAfter, strconv.Itoa(int(left/time.Second)+1))
+			return fail(c, fiber.StatusTooManyRequests, "RATE_LIMITED", "too many requests; retry in a minute")
+		}
+		return c.Next()
+	}
+}
+
+// fail answers with the platform error envelope.
+func fail(c *fiber.Ctx, status int, code, msg string) error {
+	return c.Status(status).JSON(fiber.Map{
+		"success": false,
+		"data":    nil,
+		"error":   fiber.Map{"code": code, "message": msg},
+	})
 }
 
 // forward proxies the request (path + query) to the given base URL. The

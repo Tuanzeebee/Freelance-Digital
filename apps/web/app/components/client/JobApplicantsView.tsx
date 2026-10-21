@@ -1,0 +1,482 @@
+"use client";
+
+import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { AlertTriangle, Eye, Mail, Users } from 'lucide-react';
+
+import { api, errorMessage } from '../../../lib/api';
+import { formatDate, formatVND } from '../../../lib/format';
+import {
+  formatBudget,
+  formatDeadline,
+  priceVsBudget,
+  sortApplicants,
+  useAccessLogPages,
+  useFitScores,
+  useJobInvitations,
+  useJobMutations,
+  useJobProposals,
+  type AccessEntry,
+  type ClientStatus,
+  type Invitation,
+  type JobView,
+  type Proposal,
+} from '../../../lib/jobs';
+import { toProfileData, useProfileCards, type ProfileCard, type PublicProfile } from '../../../lib/profile';
+import { DetailsLayout, Dialog, DIALOG_BTN, FilterTabs, ProgressBar, ProjectCard } from '../project-ui';
+import ProfileView, { type FreelancerProfileData } from '../workspace/ProfileView';
+import InviteDialog from './InviteDialog';
+
+type PageTab = 'applicants' | 'invited' | 'viewers';
+type SortBy = 'fit' | 'price' | 'newest';
+
+interface JobApplicantsViewProps {
+  lang: 'VN' | 'EN';
+  job: JobView;
+  initialTab?: PageTab;
+  onBack: () => void;
+  theme?: 'light' | 'dark';
+}
+
+const LINK = 'text-[11px] text-brand-cobalt dark:text-blue-400 font-extrabold hover:underline cursor-pointer';
+const BADGE = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border';
+const ROW = 'bg-slate-50 dark:bg-slate-900/20 p-4 rounded-2xl border border-slate-100 dark:border-slate-800/40';
+
+const STATUS: Record<ClientStatus, [string, string, string]> = {
+  new: ['Mới', 'New', 'bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400 border-blue-100 dark:border-blue-900/30'],
+  viewed: ['Đã xem', 'Viewed', 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700/60'],
+  shortlisted: ['Rút gọn', 'Shortlisted', 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'],
+  rejected: ['Đã loại', 'Rejected', 'bg-red-50 dark:bg-red-950/20 text-red-600 dark:text-red-400 border-red-200/60 dark:border-red-900/20'],
+};
+const INVITE_STATUS: Record<Invitation['status'], [string, string]> = {
+  invited: ['Chưa xem', 'Not seen yet'],
+  viewed: ['Đã xem job', 'Viewed the job'],
+  applied: ['Đã ứng tuyển', 'Applied'],
+  declined: ['Đã từ chối', 'Declined'],
+};
+
+// The client's page for one job (spec 2026-10-20-dot1 D10): applicants with profile cards, fit score and triage; the
+// invitations sent; and, for an nda job, who viewed or downloaded what. Names come from profile cards; a private profile
+// shows as "Freelancer (hồ sơ riêng tư)". The server never sends IP or user agent, so none is shown.
+export default function JobApplicantsView({ lang, job: view, initialTab = 'applicants', onBack, theme = 'light' }: JobApplicantsViewProps) {
+  const isVN = lang === 'VN';
+  const t = (vn: string, en: string) => (isVN ? vn : en);
+  const { job } = view;
+  const nda = job.visibility === 'nda';
+  const [tab, setTab] = useState<PageTab>(initialTab === 'viewers' && !nda ? 'applicants' : initialTab);
+  const [sortBy, setSortBy] = useState<SortBy>('fit');
+  const [filter, setFilter] = useState<'all' | ClientStatus>('all');
+  const [action, setAction] = useState<'' | AccessEntry['action']>('');
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const [rejecting, setRejecting] = useState<{ p: Proposal; trigger: HTMLElement } | null>(null);
+  const [profile, setProfile] = useState<FreelancerProfileData | null>(null);
+  const [profileError, setProfileError] = useState('');
+  const [inviteIds, setInviteIds] = useState<string[] | null>(null);
+
+  const proposals = useJobProposals(job.id);
+  const list = proposals.data ?? [];
+  const invitationsQuery = useJobInvitations(job.id);
+  const invitations = invitationsQuery.data ?? [];
+  const log = useAccessLogPages(nda ? job.id : undefined, action || undefined);
+  const entries = log.data?.pages.flatMap((p) => p.items) ?? [];
+  const fit = useFitScores(job, list.map((p) => p.freelancer_id)).data;
+  const cards =
+    useProfileCards([...list.map((p) => p.freelancer_id), ...invitations.map((i) => i.freelancer_id), ...entries.map((e) => e.account_id)]).data ?? {};
+  const { setClientStatus } = useJobMutations();
+  // Marking a proposal viewed is best effort; only a failed shortlist or reject is worth showing.
+  const triageError = setClientStatus.error && setClientStatus.variables?.status !== 'viewed' ? setClientStatus.error : null;
+
+  const invited = new Set(invitations.map((i) => i.freelancer_id));
+  const statusOf = (p: Proposal): ClientStatus => p.client_status ?? 'new';
+  const scoreOf = (id: string) => fit?.[id]?.score ?? null;
+  const shown = sortApplicants(
+    list.filter((p) => filter === 'all' || statusOf(p) === filter),
+    sortBy,
+    Object.fromEntries(list.map((p) => [p.freelancer_id, scoreOf(p.freelancer_id)])),
+  );
+  const nameOf = (id: string) => cards[id]?.display_name || cards[id]?.username || t('Freelancer (hồ sơ riêng tư)', 'Freelancer (private profile)');
+  const setStatus = (p: Proposal, status: ClientStatus) => setClientStatus.mutate({ jobId: job.id, proposalId: p.id, status });
+
+  const openProfile = async (c: ProfileCard) => {
+    setProfileError('');
+    try {
+      const p = await api<PublicProfile>(`/profiles/${encodeURIComponent(c.username)}`);
+      setProfile(toProfileData(p, { id: c.account_id, display_name: c.display_name, avatar_url: c.avatar_urls?.md, title: c.headline, score: scoreOf(c.account_id) ?? undefined }));
+    } catch (err) {
+      setProfileError(errorMessage(err, lang));
+    }
+  };
+
+  const toggle = (p: Proposal) => {
+    const open = expanded.includes(p.id);
+    setExpanded(open ? expanded.filter((id) => id !== p.id) : [...expanded, p.id]);
+    if (!open && statusOf(p) === 'new' && job.status === 'open' && p.status === 'submitted') setStatus(p, 'viewed');
+  };
+
+  // A name that opens the profile when there is a card; plain text for a private profile.
+  const nameLink = (id: string) =>
+    cards[id] ? (
+      <button type="button" onClick={() => openProfile(cards[id])} className="text-sm font-extrabold text-slate-900 dark:text-white hover:underline cursor-pointer text-left break-words">
+        {nameOf(id)}
+      </button>
+    ) : (
+      <span className="text-sm font-extrabold text-slate-500 dark:text-slate-400">{nameOf(id)}</span>
+    );
+
+  const actionLabel = (e: AccessEntry) => {
+    if (e.action === 'view_details') return t('Xem chi tiết', 'Viewed the details');
+    if (e.action === 'download_nda') return t('Tải file NDA', 'Downloaded the NDA file');
+    const file = view.attachments.find((f) => f.id === e.attachment_id);
+    return file ? t(`Tải tệp ${file.filename}`, `Downloaded ${file.filename}`) : t('Tải tệp (đã xoá)', 'Downloaded a file (removed)');
+  };
+
+  const loadError = (error: unknown, retry: () => void) => (
+    <div role="alert" className="bg-red-50 dark:bg-red-950/20 border border-red-200/60 dark:border-red-900/20 rounded-2xl p-4 flex gap-3">
+      <AlertTriangle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
+      <div>
+        <p className="text-xs text-red-600 dark:text-red-400 font-bold">{errorMessage(error, lang)}</p>
+        <button type="button" onClick={retry} className={`mt-2 ${LINK}`}>
+          {t('Thử lại', 'Try again')}
+        </button>
+      </div>
+    </div>
+  );
+  const empty = (Icon: typeof Users, text: string) => (
+    <div className="bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 rounded-2xl p-12 text-center">
+      <Icon className="w-12 h-12 text-slate-300 dark:text-slate-700 mx-auto mb-3" />
+      <p className="text-sm font-extrabold text-slate-900 dark:text-white">{text}</p>
+    </div>
+  );
+
+  const applicantsTab = (
+    <>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <FilterTabs
+          ariaLabel={t('Lọc ứng viên', 'Filter applicants')}
+          tabs={[
+            { id: 'all', label: t('Tất cả', 'All'), count: list.length },
+            ...(Object.keys(STATUS) as ClientStatus[]).map((s) => ({
+              id: s,
+              label: isVN ? STATUS[s][0] : STATUS[s][1],
+              count: list.filter((p) => statusOf(p) === s).length,
+            })),
+          ]}
+          active={filter}
+          onChange={setFilter}
+        />
+        <select
+          aria-label={t('Sắp xếp', 'Sort')}
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value as SortBy)}
+          className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#121824] text-xs font-bold text-slate-700 dark:text-slate-300"
+        >
+          <option value="fit">{t('Độ phù hợp', 'Best fit')}</option>
+          <option value="price">{t('Giá thấp nhất', 'Lowest price')}</option>
+          <option value="newest">{t('Mới nhất', 'Newest')}</option>
+        </select>
+      </div>
+      {triageError && (
+        <p role="alert" className="text-[11px] font-bold text-red-600 dark:text-red-400">
+          {errorMessage(triageError, lang)}
+        </p>
+      )}
+      {proposals.isLoading ? (
+        <p role="status" className="text-xs font-bold text-slate-400 text-center py-10">
+          {t('Đang tải...', 'Loading...')}
+        </p>
+      ) : proposals.error ? (
+        loadError(proposals.error, () => proposals.refetch())
+      ) : shown.length === 0 ? (
+        empty(Users, list.length ? t('Không có ứng viên nào ở mục này.', 'No applicants here.') : t('Chưa có ai ứng tuyển', 'No applicants yet'))
+      ) : (
+        shown.map((p) => {
+          const id = p.freelancer_id;
+          const card = cards[id];
+          const status = statusOf(p);
+          const score = fit?.[id];
+          const vs = priceVsBudget(p.price_vnd, job);
+          const open = expanded.includes(p.id);
+          const canTriage = job.status === 'open' && p.status === 'submitted' && status !== 'rejected';
+          return (
+            <article key={p.id}>
+              <ProjectCard
+                title={nameOf(id)}
+                description={card?.headline || undefined}
+                badges={
+                  <>
+                    {invited.has(id) && (
+                      <span className={`${BADGE} bg-violet-500/10 text-violet-600 dark:text-violet-400 border-violet-500/20`}>{t('Được mời', 'Invited')}</span>
+                    )}
+                    {p.status === 'submitted' && p.reconfirm_revision != null && (
+                      <span className={`${BADGE} bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20`}>{t('Chờ xác nhận lại', 'Awaiting reconfirmation')}</span>
+                    )}
+                    {p.status === 'submitted' && p.reconfirm_revision == null && p.reconfirmed_at && (
+                      <span className={`${BADGE} bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20`}>
+                        {t(`Đã xác nhận lại lúc ${formatDate(p.reconfirmed_at, lang)}`, `Reconfirmed at ${formatDate(p.reconfirmed_at, lang)}`)}
+                      </span>
+                    )}
+                    {p.status === 'withdrawn' ? (
+                      <span className={`${BADGE} ${STATUS.viewed[2]}`}>{t('Đã rút', 'Withdrawn')}</span>
+                    ) : (
+                      <span className={`${BADGE} ${STATUS[status][2]}`}>{isVN ? STATUS[status][0] : STATUS[status][1]}</span>
+                    )}
+                  </>
+                }
+                meta={[
+                  {
+                    label: t('Giá đề xuất', 'Proposed price'),
+                    value: (
+                      <>
+                        <span className="block">{formatVND(p.price_vnd)}</span>
+                        <span className={`block text-[10px] ${vs.kind === 'within' ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                          {vs.kind === 'within'
+                            ? t('Trong ngân sách', 'Within budget')
+                            : vs.kind === 'above'
+                              ? t(`Cao hơn ngân sách ${vs.pct}%`, `${vs.pct}% over budget`)
+                              : t(`Thấp hơn ngân sách ${vs.pct}%`, `${vs.pct}% under budget`)}
+                        </span>
+                      </>
+                    ),
+                  },
+                  { label: t('Thời gian', 'Duration'), value: t(`${p.days} ngày`, `${p.days} days`) },
+                  { label: t('Nộp lúc', 'Sent'), value: formatDate(p.created_at, lang) },
+                ]}
+                actions={
+                  <>
+                    {card && (
+                      <button type="button" onClick={() => openProfile(card)} className={LINK}>
+                        {t('Xem hồ sơ', 'View profile')}
+                      </button>
+                    )}
+                    <button type="button" aria-expanded={open} onClick={() => toggle(p)} className={LINK}>
+                      {open ? t('Thu gọn', 'Hide') : t('Xem chi tiết', 'View details')}
+                    </button>
+                    {canTriage && (
+                      <button
+                        type="button"
+                        onClick={() => setStatus(p, status === 'shortlisted' ? 'viewed' : 'shortlisted')}
+                        disabled={setClientStatus.isPending}
+                        className="px-3 py-1.5 rounded-xl border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        {status === 'shortlisted' ? t('Bỏ rút gọn', 'Unshortlist') : t('Rút gọn', 'Shortlist')}
+                      </button>
+                    )}
+                    {canTriage && (
+                      <button
+                        type="button"
+                        onClick={(e) => setRejecting({ p, trigger: e.currentTarget })}
+                        disabled={setClientStatus.isPending}
+                        className="px-3 py-1.5 rounded-xl border border-red-200 dark:border-red-900/40 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/20 text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        {t('Loại', 'Reject')}
+                      </button>
+                    )}
+                  </>
+                }
+              >
+                {score && score.score != null ? (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] font-bold text-text-muted">
+                      <span>{t('Độ phù hợp', 'Fit')}</span>
+                      <span className="text-slate-900 dark:text-white">{Math.round(score.score * 100)}%</span>
+                    </div>
+                    <ProgressBar value={score.score * 100} label={t('Độ phù hợp', 'Fit')} tone={score.score >= 0.6 ? 'emerald' : 'cobalt'} />
+                    {score.summary && <p className="text-[11px] text-text-muted break-words">{score.summary}</p>}
+                  </div>
+                ) : (
+                  <p className="text-[11px] font-bold text-text-muted">
+                    {t('Độ phù hợp: ', 'Fit: ')}
+                    <span>{t('Chưa có dữ liệu', 'No data yet')}</span>
+                  </p>
+                )}
+                {/* Plain text node: line breaks kept, links never turned into anchors. */}
+                {open && <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-wrap break-words">{p.cover_letter}</p>}
+              </ProjectCard>
+            </article>
+          );
+        })
+      )}
+    </>
+  );
+
+  const invitedTab = invitationsQuery.isLoading ? (
+    <p role="status" className="text-xs font-bold text-slate-400 text-center py-10">
+      {t('Đang tải...', 'Loading...')}
+    </p>
+  ) : invitationsQuery.error ? (
+    loadError(invitationsQuery.error, () => invitationsQuery.refetch())
+  ) : invitations.length === 0 ? (
+    empty(Mail, t('Chưa mời ai ứng tuyển job này.', 'Nobody has been invited to this job yet.'))
+  ) : (
+    <ul className="space-y-3">
+      {invitations.map((i) => (
+        <li key={i.id} className={`${ROW} space-y-1`}>
+          <div className="flex items-center justify-between gap-3">
+            {nameLink(i.freelancer_id)}
+            <span className={`${BADGE} ${STATUS[i.status === 'applied' ? 'shortlisted' : i.status === 'declined' ? 'rejected' : 'viewed'][2]}`}>
+              {isVN ? INVITE_STATUS[i.status][0] : INVITE_STATUS[i.status][1]}
+            </span>
+          </div>
+          {i.message && <p className="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-wrap break-words">{i.message}</p>}
+          <p className="text-[11px] text-slate-400 dark:text-slate-500 font-bold">{formatDate(i.created_at, lang)}</p>
+        </li>
+      ))}
+    </ul>
+  );
+
+  const applied = new Set(list.filter((p) => p.status === 'submitted').map((p) => p.freelancer_id));
+  const offered = new Set<string>();
+  const viewersTab = (
+    <>
+      <FilterTabs
+        ariaLabel={t('Lọc theo hành động', 'Filter by action')}
+        tabs={[
+          { id: '' as const, label: t('Tất cả', 'All') },
+          { id: 'view_details' as const, label: t('Xem', 'Views') },
+          { id: 'download' as const, label: t('Tải tệp', 'Files') },
+          { id: 'download_nda' as const, label: t('Tải NDA', 'NDA file') },
+        ]}
+        active={action}
+        onChange={setAction}
+      />
+      {log.isLoading ? (
+        <p role="status" className="text-xs font-bold text-slate-400 text-center py-10">
+          {t('Đang tải...', 'Loading...')}
+        </p>
+      ) : log.error ? (
+        loadError(log.error, () => log.refetch())
+      ) : entries.length === 0 ? (
+        empty(Eye, t('Chưa ai mở tài liệu của job này.', "Nobody has opened this job's documents yet."))
+      ) : (
+        <ul className="space-y-3">
+          {entries.map((e) => {
+            // One "Mời ứng tuyển" per person, on their newest row, for whoever has no open proposal and no invitation.
+            const invitable = job.status === 'open' && !applied.has(e.account_id) && !invited.has(e.account_id) && !offered.has(e.account_id);
+            if (invitable) offered.add(e.account_id);
+            return (
+              <li key={e.id} className={`${ROW} space-y-1`}>
+                <div className="flex items-center justify-between gap-3">
+                  {nameLink(e.account_id)}
+                  <span className="text-[11px] text-slate-400 dark:text-slate-500 font-bold shrink-0">{formatDate(e.at, lang)}</span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 break-words">{actionLabel(e)}</p>
+                  {invitable && (
+                    <button type="button" onClick={() => setInviteIds([e.account_id])} className={`${LINK} shrink-0`}>
+                      {t('Mời ứng tuyển', 'Invite to apply')}
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {log.hasNextPage && (
+        <button
+          type="button"
+          onClick={() => log.fetchNextPage()}
+          disabled={log.isFetchingNextPage}
+          className="w-full py-3 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl text-xs font-extrabold text-[#0052FF] transition-all disabled:opacity-60"
+        >
+          {log.isFetchingNextPage ? t('Đang tải...', 'Loading...') : t('Tải thêm', 'Load more')}
+        </button>
+      )}
+    </>
+  );
+
+  const submitted = proposals.data ? list.filter((p) => p.status === 'submitted').length : view.applicants_count;
+
+  return (
+    <>
+      <DetailsLayout
+        title={job.title}
+        onBack={onBack}
+        backLabel={t('Quản lý Job', 'Manage Jobs')}
+        tabs={
+          <FilterTabs
+            ariaLabel={t('Mục của job', 'Job sections')}
+            tabs={[
+              { id: 'applicants' as const, label: t('Ứng viên', 'Applicants'), count: proposals.data?.length },
+              { id: 'invited' as const, label: t('Đã mời', 'Invited'), count: invitationsQuery.data?.length },
+              ...(nda ? [{ id: 'viewers' as const, label: t('Ai đã xem / tải', 'Who viewed / downloaded') }] : []),
+            ]}
+            active={tab}
+            onChange={setTab}
+          />
+        }
+        aside={
+          <div className="p-5 rounded-3xl bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 shadow-sm space-y-3 text-left">
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-text-muted">{t('Tóm tắt job', 'Job summary')}</h3>
+            <dl className="space-y-2 text-xs">
+              {[
+                [t('Ngân sách', 'Budget'), formatBudget(job)],
+                [t('Hạn chót', 'Deadline'), formatDeadline(job.deadline)],
+                [t('Đang ứng tuyển', 'Active proposals'), String(submitted)],
+              ].map(([k, v]) => (
+                <div key={k} className="flex justify-between gap-3">
+                  <dt className="font-bold text-text-muted">{k}</dt>
+                  <dd className="font-extrabold text-slate-900 dark:text-white text-right">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        }
+      >
+        {profileError && (
+          <p role="alert" className="text-[11px] font-bold text-red-600 dark:text-red-400">
+            {profileError}
+          </p>
+        )}
+        {tab === 'applicants' ? applicantsTab : tab === 'invited' ? invitedTab : viewersTab}
+      </DetailsLayout>
+
+      {rejecting && (
+        <Dialog
+          title={t(`Loại ${nameOf(rejecting.p.freelancer_id)}?`, `Reject ${nameOf(rejecting.p.freelancer_id)}?`)}
+          returnFocusTo={rejecting.trigger}
+          onClose={() => setRejecting(null)}
+          actions={
+            <>
+              <button type="button" onClick={() => setRejecting(null)} className={DIALOG_BTN.cancel}>
+                {t('Huỷ', 'Cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setStatus(rejecting.p, 'rejected');
+                  setRejecting(null);
+                }}
+                className={DIALOG_BTN.danger}
+              >
+                {t('Loại ứng viên', 'Reject applicant')}
+              </button>
+            </>
+          }
+        >
+          <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 leading-relaxed">
+            {t('Freelancer sẽ được báo là không được chọn. Không hoàn tác được.', 'The freelancer will be told they were not selected. This cannot be undone.')}
+          </p>
+        </Dialog>
+      )}
+
+      {inviteIds && <InviteDialog lang={lang} jobId={job.id} freelancerIds={inviteIds} onClose={() => setInviteIds(null)} />}
+
+      {/* The freelancer's public profile, read-only for the client (same as AI Matching). */}
+      <AnimatePresence>
+        {profile && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 20 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-[120] bg-bg-primary overflow-y-auto flex flex-col"
+          >
+            <ProfileView lang={lang} theme={theme} profileData={profile} isClientViewing onClose={() => setProfile(null)} onBack={() => setProfile(null)} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
+  );
+}
+

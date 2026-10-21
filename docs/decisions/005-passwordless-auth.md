@@ -1,6 +1,6 @@
 # ADR-005: Đăng nhập không cần đăng ký — ví (MetaMask/OKX/Core), Google/GitHub, mã email
 
-- **Trạng thái:** Accepted (2026-09-29). Apple Sign in hoãn.
+- **Trạng thái:** Accepted (2026-09-29). Apple Sign in hoãn. **Một phần bị thay bởi [ADR-010](010-independent-login-privy-wallet.md) (2026-10-16):** đăng nhập Google/GitHub/mã email chuyển sang Privy, và bỏ auto-link theo email (D3). Mục 2.2 và 2.4 vẫn giữ.
 - **Người quyết định:** Tuan (owner), đề xuất bởi Claude Code
 - **Tham chiếu:** [01_AUTH_WALLET.md](../../services/user-service/01_AUTH_WALLET.md), quyết định D1–D6 của Module 01
 

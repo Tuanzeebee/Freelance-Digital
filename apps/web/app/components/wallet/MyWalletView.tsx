@@ -14,7 +14,9 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import DepositFunds from './DepositFunds';
-import WalletBalance from './WalletBalance';
+import { LiveWalletCard, PrivyWalletCard } from './LiveWalletCard';
+import { PRIVY_ENABLED } from '@/lib/privy';
+import { useActiveWallet } from '@/lib/useActiveWallet';
 import TransactionHistory, { TransactionRecord } from './TransactionHistory';
 import CryptoConverter from './CryptoConverter';
 import SecuritySettings from './SecuritySettings';
@@ -36,6 +38,9 @@ interface AssetItem {
   networks: string[];
   isHot?: boolean;
 }
+
+// Privy hooks only exist under PRIVY_ENABLED; the embedded wallet card is the sole user of them here.
+const WalletCard = PRIVY_ENABLED ? PrivyWalletCard : LiveWalletCard;
 
 export default function MyWalletView({ lang = 'VN', theme = 'light' }: MyWalletViewProps) {
   const isVN = lang === 'VN';
@@ -212,8 +217,8 @@ export default function MyWalletView({ lang = 'VN', theme = 'light' }: MyWalletV
   const totalAssetsUSD = assets.reduce((sum, a) => sum + (a.balance * a.priceUSD), 0);
   const ethRate = 3105.25;
 
-  // Wallet address for deposit
-  const currentDepositAddress = "0x71C8A942E16124578a1c8930c2c2f10b8F2c38A9";
+  // The wallet the card shows is the one deposits go to.
+  const activeWallet = useActiveWallet();
 
   // Quick Open Handlers with Asset Prefilled
   const handleOpenDeposit = (selectedSymbol?: string) => {
@@ -531,20 +536,14 @@ export default function MyWalletView({ lang = 'VN', theme = 'light' }: MyWalletV
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         
         {/* ESTIMATED ASSETS SUMMARY CARD (WALLET BALANCE COMPONENT) */}
-        <WalletBalance
+        <WalletCard
+          address={activeWallet.address}
+          embedded={activeWallet.kind === 'embedded'}
           lang={lang}
           theme={theme}
           totalUSD={totalAssetsUSD}
           ethRate={ethRate}
-          walletAddress={currentDepositAddress}
           variant="gradient"
-          onDepositClick={() => handleOpenDeposit()}
-          onWithdrawClick={() => handleOpenWithdraw()}
-          onTransferClick={() => {
-            setTransferAmount('');
-            setTransferRecipient('');
-            setIsTransferModalOpen(true);
-          }}
           className="lg:col-span-2"
         />
 
@@ -761,7 +760,8 @@ export default function MyWalletView({ lang = 'VN', theme = 'light' }: MyWalletV
           lang={lang}
           defaultCurrency={depositAsset}
           defaultNetwork={depositNetwork}
-          depositAddress={currentDepositAddress}
+          depositAddress={activeWallet.address}
+          depositWalletKind={activeWallet.kind}
           isModal={true}
           onClose={() => setIsDepositModalOpen(false)}
           onDepositSuccess={(details) => {

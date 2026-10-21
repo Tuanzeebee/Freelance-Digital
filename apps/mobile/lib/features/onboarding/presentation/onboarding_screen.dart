@@ -191,7 +191,7 @@ class OnboardingScreen extends StatelessWidget {
                             child: SizedBox(
                               height: buttonHeight,
                               child: FilledButton(
-                                onPressed: () => context.go(RouteNames.home),
+                                onPressed: () => context.go(RouteNames.login),
                                 style: FilledButton.styleFrom(
                                   backgroundColor: const Color(0xFF0C68FF),
                                   foregroundColor: Colors.white,
