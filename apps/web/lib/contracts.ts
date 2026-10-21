@@ -1,0 +1,401 @@
+'use client';
+// Types, field rules and TanStack Query hooks for contracts (job-service, spec 2026-10-21-dot2).
+// Shapes follow the server JSON; the rules mirror services/job-service/internal/usecase/contract.go,
+// with the same field keys (milestones.0.amount_vnd), so a 400 from the server lands on the same input.
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { api } from './api';
+import { formatVND } from './format';
+import { addDays, jobKeys, vnToday } from './jobs';
+
+type Lang = 'VN' | 'EN';
+
+export type ContractStatus = 'draft' | 'sent' | 'signed' | 'declined' | 'cancelled';
+export type RightsKind = 'assignment' | 'exclusive_license' | 'non_exclusive_license';
+export type Portfolio = 'none' | 'after_days' | 'allowed';
+export type PartyRole = 'client' | 'freelancer';
+
+export interface MilestoneInput {
+  title: string;
+  amount_vnd: number;
+  /** YYYY-MM-DD */
+  due_date: string;
+  review_days: number;
+  max_revisions: number;
+}
+
+export interface Milestone extends MilestoneInput {
+  id: string;
+  seq: number;
+}
+
+export interface ContractInput {
+  rights_kind: RightsKind;
+  license_term_months: number;
+  territory: string;
+  field: string;
+  portfolio: Portfolio;
+  portfolio_days: number;
+  milestones: MilestoneInput[];
+}
+
+export interface BackgroundItem {
+  name: string;
+  license_or_owner: string;
+}
+
+export interface PartyInput {
+  legal_name: string;
+  address: string;
+  /** Freelancer only. */
+  background?: BackgroundItem[];
+}
+
+export interface ContractParty {
+  role: PartyRole;
+  account_id: string;
+  legal_name: string;
+  address: string;
+  background: BackgroundItem[];
+  updated_at: string;
+}
+
+export interface ContractSignature {
+  contract_id: string;
+  version: number;
+  account_id: string;
+  role: PartyRole;
+  signed_at: string;
+}
+
+export interface Contract {
+  id: string;
+  job_id: string;
+  proposal_id: string;
+  client_id: string;
+  freelancer_id: string;
+  status: ContractStatus;
+  version: number;
+  template: string;
+  rights_kind: RightsKind;
+  license_term_months: number;
+  territory: string;
+  field: string;
+  portfolio: Portfolio;
+  portfolio_days: number;
+  nda_version: number;
+  decline_reason: string;
+  cancel_reason: string;
+  sent_at: string | null;
+  signed_at: string | null;
+  closed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** One version's terms as the server stored them (contract_versions.terms). */
+export interface ContractTerms extends Omit<ContractInput, 'rights_kind' | 'portfolio'> {
+  rights_kind: string;
+  portfolio: string;
+  parties: { role: PartyRole; legal_name: string; address: string; background: BackgroundItem[] | null }[] | null;
+  nda: { version: number; hash: string } | null;
+}
+
+export interface ContractView {
+  contract: Contract;
+  contract_hash: string;
+  milestones: Milestone[];
+  parties: ContractParty[];
+  /** Signatures on the current version only. */
+  signatures: ContractSignature[];
+  terms: ContractTerms;
+  doc_text: string;
+  nda: { version: number; hash: string } | null;
+  previous: { version: number; terms: ContractTerms } | null;
+  job_title: string;
+  my_role: PartyRole | 'moderator';
+}
+
+export interface ContractListItem {
+  contract: Contract;
+  job_title: string;
+  my_role: PartyRole;
+}
+
+export interface ProofEvent {
+  seq: number;
+  kind: string;
+  payload_hash: string;
+  created_at: string;
+  event_hash: string;
+  anchor: { status: 'PENDING' | 'FAILED' | 'ANCHORED'; tx_hash?: string; explorer_url?: string; merkle_root: string } | null;
+}
+
+export interface ContractProof {
+  subject_type: 'contract';
+  subject_id: string;
+  scheme: string;
+  events: ProofEvent[];
+}
+
+/** Must be shown on every contract screen: [vi, en]. */
+export const CONTRACT_NOTICES: [vn: string, en: string][] = [
+  ['Bản demo: Prova chưa thu, giữ hay chi tiền cho hợp đồng này.', 'Demo: Prova does not collect, hold or pay out money for this contract.'],
+  ['Mẫu hợp đồng chưa được luật sư xem.', 'The contract template has not been reviewed by a lawyer.'],
+];
+
+// --- field rules (D5)
+
+const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/;
+const FORMAT = /\p{Cf}/u;
+const runes = (s: string) => [...s.trim()].length;
+
+function validDate(s: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return false;
+  return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toISOString().slice(0, 10) === s;
+}
+
+function checker(lang: Lang) {
+  const e: Record<string, string> = {};
+  const fail = (k: string, vn: string, en: string) => {
+    e[k] ??= lang === 'VN' ? vn : en;
+  };
+  // text that goes into the signed document: no control or invisible formatting characters
+  const signed = (k: string, v: string, lo: number, hi: number) => {
+    const n = runes(v);
+    if (CONTROL.test(v) || FORMAT.test(v)) fail(k, 'Chứa ký tự điều khiển hoặc ký tự định dạng ẩn', 'Contains control or invisible formatting characters');
+    else if (n < lo) fail(k, 'Bắt buộc', 'Required');
+    else if (n > hi) fail(k, `Tối đa ${hi} ký tự`, `At most ${hi} characters`);
+  };
+  const range = (k: string, v: number, lo: number, hi: number) => {
+    if (!Number.isInteger(v) || v < lo || v > hi) fail(k, `Từ ${lo.toLocaleString('vi-VN')} đến ${hi.toLocaleString('vi-VN')}`, `Must be ${lo} to ${hi}`);
+  };
+  return { e, fail, signed, range };
+}
+
+export function validateContract(c: ContractInput, now: Date, lang: Lang): Record<string, string> {
+  const { e, fail, signed, range } = checker(lang);
+  if (c.rights_kind !== 'assignment') range('license_term_months', c.license_term_months, 1, 120);
+  signed('territory', c.territory, 1, 100);
+  signed('field', c.field, 0, 200);
+  if (c.portfolio === 'after_days') range('portfolio_days', c.portfolio_days, 1, 365);
+  if (c.milestones.length < 1 || c.milestones.length > 5) fail('milestones', 'Từ 1 đến 5 milestone', '1 to 5 milestones');
+  const today = vnToday(now);
+  const last = addDays(today, 730);
+  let prev = '';
+  c.milestones.forEach((m, i) => {
+    const k = (f: string) => `milestones.${i}.${f}`;
+    signed(k('title'), m.title, 1, 120);
+    range(k('amount_vnd'), m.amount_vnd, 100_000, 2_000_000_000);
+    if (!validDate(m.due_date)) fail(k('due_date'), 'Ngày không hợp lệ', 'Not a valid date');
+    else if (m.due_date < today || m.due_date > last) fail(k('due_date'), 'Từ hôm nay đến 730 ngày tới', 'From today to 730 days ahead');
+    else if (m.due_date < prev) fail(k('due_date'), 'Không được sớm hơn milestone trước', 'Must not be before the previous milestone');
+    else prev = m.due_date;
+    range(k('review_days'), m.review_days, 3, 14);
+    range(k('max_revisions'), m.max_revisions, 0, 3);
+  });
+  return e;
+}
+
+export function validateParty(p: PartyInput, role: PartyRole, lang: Lang): Record<string, string> {
+  const { e, fail, signed } = checker(lang);
+  signed('legal_name', p.legal_name, 1, 200);
+  signed('address', p.address, 1, 300);
+  const bg = p.background ?? [];
+  if (role !== 'freelancer' && bg.length > 0) fail('background', 'Chỉ freelancer khai thành phần có sẵn', 'Only the freelancer lists background components');
+  else if (bg.length > 30) fail('background', 'Tối đa 30 mục', 'At most 30 items');
+  else bg.forEach((b) => (signed('background', b.name, 1, 120), signed('background', b.license_or_owner, 1, 120)));
+  return e;
+}
+
+/** The terms of a view as the editor sends them back. */
+export function contractInputOf(v: ContractView): ContractInput {
+  const c = v.contract;
+  return {
+    rights_kind: c.rights_kind,
+    license_term_months: c.license_term_months,
+    territory: c.territory,
+    field: c.field,
+    portfolio: c.portfolio,
+    portfolio_days: c.portfolio_days,
+    milestones: v.milestones.map(({ title, amount_vnd, due_date, review_days, max_revisions }) => ({ title, amount_vnd, due_date, review_days, max_revisions })),
+  };
+}
+
+// --- what changed between two versions
+
+export interface TermChange {
+  field: string;
+  before: string;
+  after: string;
+}
+
+const MILESTONE_FIELDS = ['title', 'amount_vnd', 'due_date', 'review_days', 'max_revisions'] as const;
+
+function milestoneText(m: MilestoneInput): string {
+  return `${m.title} · ${formatVND(m.amount_vnd)} · ${m.due_date}`;
+}
+
+/** Each term that differs between prev and cur, in document order. */
+export function termsChanges(prev: ContractTerms, cur: ContractTerms, lang: Lang): TermChange[] {
+  const out: TermChange[] = [];
+  const push = (field: string, a: unknown, b: unknown, show: (v: unknown) => string = (v) => (v === '' || v == null ? '—' : String(v))) => {
+    if (JSON.stringify(a) !== JSON.stringify(b)) out.push({ field, before: show(a), after: show(b) });
+  };
+  push('rights_kind', prev.rights_kind, cur.rights_kind, (v) => rightsLabel(String(v), lang));
+  push('license_term_months', prev.license_term_months || '', cur.license_term_months || '');
+  push('territory', prev.territory, cur.territory);
+  push('field', prev.field, cur.field);
+  push('portfolio', prev.portfolio, cur.portfolio, (v) => portfolioLabel(String(v), lang));
+  push('portfolio_days', prev.portfolio_days || '', cur.portfolio_days || '');
+  const a = prev.milestones ?? [];
+  const b = cur.milestones ?? [];
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if (!a[i] || !b[i]) {
+      out.push({ field: `milestones.${i}`, before: a[i] ? milestoneText(a[i]) : '—', after: b[i] ? milestoneText(b[i]) : '—' });
+      continue;
+    }
+    for (const f of MILESTONE_FIELDS) push(`milestones.${i}.${f}`, a[i][f], b[i][f], f === 'amount_vnd' ? (v) => formatVND(Number(v)) : undefined);
+  }
+  for (const role of ['client', 'freelancer'] as const) {
+    const p = (prev.parties ?? []).find((x) => x.role === role);
+    const q = (cur.parties ?? []).find((x) => x.role === role);
+    push(`parties.${role}.legal_name`, p?.legal_name ?? '', q?.legal_name ?? '');
+    push(`parties.${role}.address`, p?.address ?? '', q?.address ?? '');
+    push(`parties.${role}.background`, p?.background ?? [], q?.background ?? [], (v) =>
+      (v as BackgroundItem[]).map((x) => `${x.name} (${x.license_or_owner})`).join(', ') || '—',
+    );
+  }
+  push('nda', prev.nda, cur.nda, (v) => {
+    const n = v as ContractTerms['nda'];
+    return n ? `${lang === 'VN' ? 'phiên bản' : 'version'} ${n.version}` : '—';
+  });
+  return out;
+}
+
+const LABELS: Record<string, [string, string]> = {
+  rights_kind: ['Quyền', 'Rights'],
+  license_term_months: ['Thời hạn license (tháng)', 'License term (months)'],
+  territory: ['Lãnh thổ', 'Territory'],
+  field: ['Lĩnh vực', 'Field'],
+  portfolio: ['Portfolio', 'Portfolio'],
+  portfolio_days: ['Portfolio sau (ngày)', 'Portfolio after (days)'],
+  title: ['tiêu đề', 'title'],
+  amount_vnd: ['giá trị', 'amount'],
+  due_date: ['hạn', 'due date'],
+  review_days: ['ngày nghiệm thu', 'review days'],
+  max_revisions: ['số lần sửa', 'revisions'],
+  legal_name: ['tên pháp lý', 'legal name'],
+  address: ['địa chỉ', 'address'],
+  background: ['thành phần có sẵn', 'background components'],
+  nda: ['NDA áp dụng', 'NDA'],
+};
+
+export function termLabel(field: string, lang: Lang): string {
+  const pick = (k: string) => (LABELS[k] ? LABELS[k][lang === 'VN' ? 0 : 1] : k);
+  const parts = field.split('.');
+  if (parts[0] === 'milestones') {
+    const head = `Milestone ${Number(parts[1]) + 1}`;
+    return parts[2] ? `${head}: ${pick(parts[2])}` : head;
+  }
+  if (parts[0] === 'parties') return `${parts[1] === 'client' ? 'Client' : 'Freelancer'}: ${pick(parts[2])}`;
+  return pick(field);
+}
+
+export function rightsLabel(kind: string, lang: Lang): string {
+  const m: Record<string, [string, string]> = {
+    assignment: ['Chuyển nhượng quyền tài sản', 'Assignment of economic rights'],
+    exclusive_license: ['License độc quyền', 'Exclusive license'],
+    non_exclusive_license: ['License không độc quyền', 'Non-exclusive license'],
+  };
+  return m[kind] ? m[kind][lang === 'VN' ? 0 : 1] : kind || '—';
+}
+
+export function portfolioLabel(p: string, lang: Lang): string {
+  const m: Record<string, [string, string]> = {
+    none: ['Không được đưa vào portfolio', 'No portfolio use'],
+    after_days: ['Được đưa vào sau một số ngày', 'Allowed after some days'],
+    allowed: ['Được đưa vào portfolio', 'Portfolio use allowed'],
+  };
+  return m[p] ? m[p][lang === 'VN' ? 0 : 1] : p || '—';
+}
+
+export function contractStatusLabel(s: ContractStatus, lang: Lang): string {
+  const m: Record<ContractStatus, [string, string]> = {
+    draft: ['Nháp', 'Draft'],
+    sent: ['Chờ ký', 'Awaiting signatures'],
+    signed: ['Đã ký', 'Signed'],
+    declined: ['Bị từ chối', 'Declined'],
+    cancelled: ['Đã huỷ', 'Cancelled'],
+  };
+  return m[s][lang === 'VN' ? 0 : 1];
+}
+
+// --- queries and mutations
+
+export const contractKeys = {
+  all: ['contracts'] as const,
+  detail: (id: string) => ['contracts', 'detail', id] as const,
+  mine: (role: PartyRole) => ['contracts', 'mine', role] as const,
+  job: (jobId: string) => ['contracts', 'job', jobId] as const,
+  proof: (id: string) => ['contracts', 'proof', id] as const,
+};
+
+export function useContract(id?: string) {
+  return useQuery({ queryKey: contractKeys.detail(id ?? ''), enabled: !!id, queryFn: () => api<ContractView>(`/contracts/${id}`) });
+}
+
+export function useMyContracts(role: PartyRole) {
+  return useQuery({
+    queryKey: contractKeys.mine(role),
+    queryFn: () => api<{ items: ContractListItem[] }>(`/me/contracts?role=${role}`).then((r) => r.items ?? []),
+  });
+}
+
+export function useJobContracts(jobId?: string) {
+  return useQuery({
+    queryKey: contractKeys.job(jobId ?? ''),
+    enabled: !!jobId,
+    queryFn: () => api<{ items: Contract[] }>(`/jobs/${jobId}/contracts`).then((r) => r.items ?? []),
+  });
+}
+
+export function useContractProof(id?: string) {
+  return useQuery({ queryKey: contractKeys.proof(id ?? ''), enabled: !!id, queryFn: () => api<ContractProof>(`/contracts/${id}/proof`) });
+}
+
+/** Every write refreshes the contract caches and the jobs (signing closes the job as hired). */
+export function useContractMutations() {
+  const qc = useQueryClient();
+  const onSuccess = () => Promise.all([qc.invalidateQueries({ queryKey: contractKeys.all }), qc.invalidateQueries({ queryKey: jobKeys.all })]);
+  return {
+    create: useMutation({
+      mutationFn: (v: { jobId: string; proposalId: string }) => api<ContractView>(`/jobs/${v.jobId}/contracts`, { body: { proposal_id: v.proposalId } }),
+      onSuccess,
+    }),
+    update: useMutation({
+      mutationFn: (v: { id: string; input: ContractInput }) => api<ContractView>(`/contracts/${v.id}`, { method: 'PUT', body: v.input }),
+      onSuccess,
+    }),
+    setParty: useMutation({
+      mutationFn: (v: { id: string; input: PartyInput }) => api<ContractView>(`/contracts/${v.id}/party`, { method: 'PUT', body: v.input }),
+      onSuccess,
+    }),
+    send: useMutation({ mutationFn: (id: string) => api<ContractView>(`/contracts/${id}/send`, { method: 'POST' }), onSuccess }),
+    // version and hash are the ones on screen; a newer version is 409 CONTRACT_CHANGED
+    sign: useMutation({
+      mutationFn: (v: { id: string; version: number; hash: string }) =>
+        api<ContractView>(`/contracts/${v.id}/sign`, { body: { version: v.version, contract_hash: v.hash } }),
+      onSuccess,
+    }),
+    decline: useMutation({
+      mutationFn: (v: { id: string; reason: string }) => api<ContractView>(`/contracts/${v.id}/decline`, { body: { reason: v.reason } }),
+      onSuccess,
+    }),
+    cancel: useMutation({
+      mutationFn: (v: { id: string; reason: string }) => api<ContractView>(`/contracts/${v.id}/cancel`, { body: { reason: v.reason } }),
+      onSuccess,
+    }),
+  };
+}

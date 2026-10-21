@@ -160,6 +160,27 @@ export function notificationText(n: AppNotification, lang: Lang): string {
         `Job “${title}” đã bị kiểm duyệt gỡ: ${n.data.reason ?? ''}`,
         `“${title}” was removed by moderation: ${n.data.reason ?? ''}`,
       );
+    case 'job.contract_sent':
+      return t(
+        `Client đã gửi hợp đồng cho job “${title}” (phiên bản ${n.data.version ?? ''}). Hãy đọc, điền thông tin và ký.`,
+        `The client sent you a contract for “${title}” (version ${n.data.version ?? ''}). Read it, fill in your details and sign.`,
+      );
+    case 'job.contract_changed':
+      return t(
+        `Hợp đồng của job “${title}” đã đổi (phiên bản ${n.data.version ?? ''}). Chữ ký cũ không còn hiệu lực, hãy ký lại.`,
+        `The contract for “${title}” changed (version ${n.data.version ?? ''}). Earlier signatures no longer count; sign again.`,
+      );
+    case 'job.contract_party_signed':
+      return t(
+        `Bên kia đã ký hợp đồng của job “${title}” (phiên bản ${n.data.version ?? ''}). Đến lượt bạn ký.`,
+        `The other party signed the contract for “${title}” (version ${n.data.version ?? ''}). Your turn to sign.`,
+      );
+    case 'job.contract_signed':
+      return t(`Hợp đồng của job “${title}” đã được hai bên ký.`, `Both parties signed the contract for “${title}”.`);
+    case 'job.contract_declined':
+      return t(`Freelancer đã từ chối hợp đồng của job “${title}”.`, `The freelancer declined the contract for “${title}”.`);
+    case 'job.contract_cancelled':
+      return t(`Hợp đồng của job “${title}” đã bị huỷ.`, `The contract for “${title}” was cancelled.`);
     case 'asset.detection_completed':
       return t(`Đã có kết quả kiểm tra tài sản (${n.data.verdict ?? ''})`, `Asset check finished (${n.data.verdict ?? ''})`);
     case 'asset.registry_confirmed':
@@ -188,6 +209,17 @@ export function notificationTarget(n: AppNotification): OpenRequest | null {
       return { role: 'freelancer', tab: 'invitations' };
     case 'job.nda_version_created':
       return n.data.job_id ? { role: 'freelancer', tab: 'apply-job', jobId: n.data.job_id } : { role: 'freelancer', tab: 'job-list' };
+    // Contracts open on the contracts tab; only "sent" and "declined" have one side as recipient, the
+    // others reach either party, so they keep the current role.
+    case 'job.contract_sent':
+    case 'job.contract_declined':
+    case 'job.contract_changed':
+    case 'job.contract_party_signed':
+    case 'job.contract_signed':
+    case 'job.contract_cancelled': {
+      const role = n.kind === 'job.contract_sent' ? 'freelancer' : n.kind === 'job.contract_declined' ? 'client' : undefined;
+      return { ...(role && { role }), tab: 'contracts', ...(n.data.contract_id && { contractId: n.data.contract_id }) };
+    }
     case 'asset.detection_completed':
     case 'asset.registry_confirmed':
       return { tab: 'asset-unlist' };

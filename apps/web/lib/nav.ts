@@ -47,6 +47,8 @@ export interface OpenRequest {
   role?: 'client' | 'freelancer';
   tab: string;
   jobId?: string;
+  /** Contract to open on the contracts tab. */
+  contractId?: string;
 }
 
 const OPEN_EVENT = 'prova:open';
