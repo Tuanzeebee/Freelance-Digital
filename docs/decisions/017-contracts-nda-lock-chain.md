@@ -1,6 +1,6 @@
 # ADR-017 — Hợp đồng giữa client và freelancer, khoá NDA theo hợp đồng, hash chain neo lên Avalanche (Đợt 2 phần A)
 
-- **Trạng thái:** Proposed (21/10/2026). Chờ owner duyệt phần A, chạy UAT U36–U42 (HANDOVER job-service mục 9). Phần B (bảng task) chỉ bắt đầu sau khi owner duyệt.
+- **Trạng thái:** Accepted (21/10/2026). Owner duyệt phần A ngày 21/10. UAT U36–U42 (HANDOVER job-service mục 9) chưa chạy. Phần B (bảng task) chưa bắt đầu; [plan phần B](../superpowers/plans/2026-10-21-dot2-phan-b-bang-task.md) chờ owner duyệt.
 - **Người quyết định:** Tuan (owner); đề xuất bởi Claude Code
 - **Spec:** [Đợt 2 design](../superpowers/specs/2026-10-21-dot2-hop-dong-design.md) (D1–D19, §3 phân tích dùng lại code). **Plan:** [Đợt 2 plan](../superpowers/plans/2026-10-21-dot2-hop-dong.md) (T1–T12).
 - **Yêu cầu gốc:** "Đợt 2" trong [backlog 19/10](../backlog/2026-10-19-job-workflow-requests.md) (nút Thuê, mục 4B), spec Luồng A §5 (P1) và câu trả lời Q4, Q8, Q9, Q10 của owner ngày 21/10. Ràng buộc: không escrow, không nạp, giữ hay giải ngân tiền.
@@ -51,4 +51,4 @@ Chạy ngày 21/10/2026 trên nhánh `feature/contracts-dot2` (HEAD `e7219b3`; s
 
 ## Việc mở
 
-Xem HANDOVER job-service mục 8, phần "Đợt 2 phần A". Phần B (bảng task, backlog mục 8, Q4 và Q8) chờ owner duyệt ADR này.
+Xem HANDOVER job-service mục 8, phần "Đợt 2 phần A". Phần B (bảng task, backlog mục 8, Q4 và Q8): plan đã viết, chờ owner duyệt rồi mới làm.
