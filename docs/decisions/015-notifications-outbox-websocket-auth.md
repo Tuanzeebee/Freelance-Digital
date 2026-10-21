@@ -1,6 +1,6 @@
 # ADR-015 — Thông báo thật: outbox trong job-service, lưu Postgres ở notification-service, WebSocket có xác thực qua gateway
 
-- **Trạng thái:** Proposed (20/10/2026). Chờ owner duyệt plan, ADR này và kịch bản UAT U23–U27.
+- **Trạng thái:** Accepted (21/10/2026). Owner duyệt ADR này sau khi UAT U23–U27 đạt 5/5 (mục 9 HANDOVER job-service). Code đã lên `main` qua PR #41 và `develop` qua PR #42.
 - **Người quyết định:** Tuan (owner); đề xuất bởi Claude Code
 - **Spec:** [Đợt 0 design](../superpowers/specs/2026-10-19-dot0-thong-bao-design.md) (D1–D14, commit `2da4c2a`). **Plan:** [Đợt 0 plan](../superpowers/plans/2026-10-19-dot0-thong-bao.md).
 - **Yêu cầu gốc:** "Thứ tự đề xuất / Đợt 0" trong [backlog 19/10](../backlog/2026-10-19-job-workflow-requests.md).
