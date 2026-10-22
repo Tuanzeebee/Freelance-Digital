@@ -51,6 +51,14 @@ const (
 	TopicContractTerminated          = "job.contract_terminated"
 	TopicContractTerminationResponse = "job.contract_termination_response"
 	TopicJobReopened                 = "job.reopened"
+
+	// Đợt 3 part C (plan 2026-10-22-dot3-phan-c, Q9): the freelancer's start plan and progress updates to
+	// the client; a reminder (level 1) to the freelancer and a warning (levels 2-3) to both, as contract
+	// events with the reminder kind, its level and the milestone.
+	TopicContractStartPlanned = "job.contract_start_planned"
+	TopicContractProgress     = "job.contract_progress"
+	TopicContractReminder     = "job.contract_reminder"
+	TopicContractOverdue      = "job.contract_overdue"
 )
 
 // SignalBoardChanged is the socket message type of a board change.
@@ -85,6 +93,10 @@ type jobPayload struct {
 	RecipientIDs  []uuid.UUID `json:"recipient_ids"`
 	// wave 2
 	ContractID uuid.UUID `json:"contract_id"`
+	// Đợt 3 part C
+	Reminder     string `json:"reminder"`
+	Level        int    `json:"level"`
+	MilestoneSeq int    `json:"milestone_seq"`
 }
 
 type assetPayload struct {
@@ -121,7 +133,8 @@ func BuildNotifications(exchange, routingKey string, payload []byte, messageID s
 	case TopicProposalRejected, TopicInvitationCreated, TopicJobUpdated, TopicNDAVersionCreated, TopicJobReopened:
 		out, err = dot1Notifications(routingKey, payload)
 	case TopicContractSent, TopicContractChanged, TopicContractPartySigned, TopicContractSigned,
-		TopicContractDeclined, TopicContractCancelled, TopicContractTerminated, TopicContractTerminationResponse:
+		TopicContractDeclined, TopicContractCancelled, TopicContractTerminated, TopicContractTerminationResponse,
+		TopicContractStartPlanned, TopicContractProgress, TopicContractReminder, TopicContractOverdue:
 		out, err = contractNotifications(routingKey, payload)
 	case TopicBoardChanged: // a signal, not a notification: see BuildSignals
 	default:
@@ -216,7 +229,8 @@ func dot1Notifications(kind string, payload []byte) ([]entity.Notification, erro
 }
 
 // contractNotifications tells each recipient that the contract is at a version; never its terms,
-// amounts or the parties' legal identity (spec 2026-10-21-dot2 D12).
+// amounts or the parties' legal identity (spec 2026-10-21-dot2 D12). A reminder or a warning also names
+// its kind, level and milestone (0 for none), never a date or a note (plan 2026-10-22-dot3-phan-c, Q9).
 func contractNotifications(kind string, payload []byte) ([]entity.Notification, error) {
 	var p jobPayload
 	if err := json.Unmarshal(payload, &p); err != nil {
@@ -225,11 +239,19 @@ func contractNotifications(kind string, payload []byte) ([]entity.Notification, 
 	if p.ContractID == uuid.Nil {
 		return nil, errors.New("no contract_id")
 	}
+	reminder := kind == TopicContractReminder || kind == TopicContractOverdue
+	if reminder && p.Reminder == "" {
+		return nil, errors.New("no reminder")
+	}
 	out := make([]entity.Notification, 0, len(p.RecipientIDs))
 	for _, id := range p.RecipientIDs {
-		out = append(out, entity.Notification{RecipientID: id, Kind: kind, Data: map[string]any{
+		data := map[string]any{
 			"job_id": p.JobID.String(), "job_title": p.JobTitle, "contract_id": p.ContractID.String(), "version": strconv.Itoa(p.Version),
-		}})
+		}
+		if reminder {
+			data["reminder"], data["level"], data["milestone_seq"] = p.Reminder, strconv.Itoa(p.Level), strconv.Itoa(p.MilestoneSeq)
+		}
+		out = append(out, entity.Notification{RecipientID: id, Kind: kind, Data: data})
 	}
 	return out, nil
 }

@@ -55,6 +55,11 @@ var bindings = []struct{ exchange, key string }{
 	{usecase.ExchangePlatformEvents, usecase.TopicContractTerminated},
 	{usecase.ExchangePlatformEvents, usecase.TopicContractTerminationResponse},
 	{usecase.ExchangePlatformEvents, usecase.TopicJobReopened},
+	// Đợt 3 part C: start plan, progress, reminder and warning (bound before job-service emits them)
+	{usecase.ExchangePlatformEvents, usecase.TopicContractStartPlanned},
+	{usecase.ExchangePlatformEvents, usecase.TopicContractProgress},
+	{usecase.ExchangePlatformEvents, usecase.TopicContractReminder},
+	{usecase.ExchangePlatformEvents, usecase.TopicContractOverdue},
 }
 
 // Disposition is what the consumer does with a message after ingest ran.
