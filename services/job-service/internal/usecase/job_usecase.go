@@ -307,6 +307,85 @@ func (u *JobUsecase) Close(ctx context.Context, v Viewer, id uuid.UUID, reason s
 	return out, nil
 }
 
+// Reopen opens again the owner's job that closed as hired when its latest contract was terminated
+// (Đợt 3 B8), with deadline, required and checked as on publishing. In one transaction under the job
+// lock: the job is open without a close reason, the reopening is recorded (job_reopenings), a new
+// deadline becomes a revision that asks the live applicants to reconfirm (but no job.updated), and
+// job.reopened tells the live applicants that were not rejected. Reopening an open job returns it
+// unchanged; any other job is ErrInvalidState.
+func (u *JobUsecase) Reopen(ctx context.Context, v Viewer, id uuid.UUID, deadline string) (*entity.Job, error) {
+	if !v.isClient() {
+		return nil, ErrForbidden
+	}
+	deadline = strings.TrimSpace(deadline)
+	var out *entity.Job
+	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
+		j, err := lockJob(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if j.ClientID != v.AccountID {
+			return ErrNotFound
+		}
+		if j.Status == statusOpen {
+			out = j
+			return nil
+		}
+		if j.Status != statusClosed || j.CloseReason != closeReasonHired {
+			return ErrInvalidState
+		}
+		c, err := tx.LatestContractForJob(ctx, id) // after the job: the lock order of ContractUsecase.locked
+		if errors.Is(err, repository.ErrNotFound) {
+			return ErrInvalidState
+		}
+		if err != nil {
+			return err
+		}
+		if c.Status != contractTerminated {
+			return ErrInvalidState
+		}
+		// close_reason is free text an owner may type too: one terminated contract reopens its job once
+		if again, err := tx.ReopenedAfter(ctx, c.ID); err != nil {
+			return err
+		} else if again {
+			return ErrInvalidState
+		}
+		now := u.now()
+		ch := &checker{f: map[string]string{}, publish: true}
+		if ch.deadline(deadline, now); len(ch.f) > 0 {
+			return &ValidationError{Fields: ch.f}
+		}
+		before := *j
+		j.Status, j.CloseReason, j.ClosedAt, j.Deadline, j.UpdatedAt = statusOpen, "", nil, deadline, now
+		out = j
+		if err = tx.SaveJob(ctx, j); err != nil {
+			return err
+		}
+		if err = tx.InsertJobReopening(ctx, &entity.JobReopening{ID: uuid.New(), JobID: j.ID, ContractID: c.ID,
+			ActorID: v.AccountID, DeadlineBefore: before.Deadline, DeadlineAfter: deadline, At: now}); err != nil {
+			return err
+		}
+		rev, err := addRevision(ctx, tx, v.AccountID, &before, j, now)
+		if err != nil {
+			return err
+		}
+		ids, err := tx.ActiveApplicantIDs(ctx, j.ID)
+		if err != nil || len(ids) == 0 {
+			return err
+		}
+		ev := jobEvent{JobID: j.ID, JobTitle: j.Title, ClientID: j.ClientID, ChangedFields: changedFields(rev),
+			Important: ptr(rev != nil && rev.Important), ApplicantIDs: ids}
+		if rev != nil {
+			ev.Revision = rev.Revision
+		}
+		return enqueueJobEvent(ctx, tx, TopicJobReopened, ev)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("JobUsecase.Reopen: %w", err)
+	}
+	return out, nil
+}
+
 // Delete soft-deletes the owner's job in any state. Deleting an open job that has live proposals
 // also enqueues job.closed, because the applicants lose the job (a closed job told them already).
 func (u *JobUsecase) Delete(ctx context.Context, v Viewer, id uuid.UUID) error {

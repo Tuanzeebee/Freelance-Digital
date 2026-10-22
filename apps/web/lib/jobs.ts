@@ -195,6 +195,8 @@ export interface MyProposal {
   job_status: JobStatus;
   /** The client rejected it; the only client-side state a freelancer sees (spec D4). */
   rejected: boolean;
+  /** Withdrawn because its contract was terminated, not by the freelancer (ADR-019, owner decision 2). */
+  ended_by_termination: boolean;
 }
 
 /** An invitation to apply (spec D7); `applied` once the freelancer sent a proposal. */
@@ -215,7 +217,7 @@ export interface MyInvitation {
   job_status: JobStatus;
 }
 
-/** POST /jobs/:id/invitations. Skipped (not an error): already_invited, already_applied, own_account. */
+/** POST /jobs/:id/invitations. Skipped (not an error): already_invited, already_applied, own_account, former_contractor. */
 export interface InviteResult {
   invited: Invitation[];
   skipped: { freelancer_id: string; reason: string }[];
@@ -390,6 +392,15 @@ export function addDays(ymd: string, days: number): string {
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
+/**
+ * The deadline the reopen form starts from (Đợt 3 B8): the job's own while it is still after today and
+ * within MAX_DAYS, else today + the job's duration (1 to MAX_DAYS days). The server checks it as on publishing.
+ */
+export function reopenDeadline(job: Pick<Job, 'deadline' | 'duration_days'>, today: string): string {
+  if (validDate(job.deadline) && job.deadline > today && job.deadline <= addDays(today, MAX_DAYS)) return job.deadline;
+  return addDays(today, Math.min(Math.max(job.duration_days || 1, 1), MAX_DAYS));
+}
+
 function validDate(s: string): boolean {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
   if (!m) return false;
@@ -557,6 +568,28 @@ export function formatBudget(j: Pick<Job, 'budget_type' | 'budget_min_vnd' | 'bu
   if (!j.budget_min_vnd && !j.budget_max_vnd) return '—';
   if (j.budget_type === 'fixed' || j.budget_min_vnd === j.budget_max_vnd) return formatVND(j.budget_min_vnd);
   return `${formatVND(j.budget_min_vnd)} – ${formatVND(j.budget_max_vnd)}`;
+}
+
+/**
+ * Starting price and days of a proposal (spec Đợt 3 A7): the midpoint of the job's valid budget, or its
+ * one valid bound, and the job's duration; null where the job gives nothing usable. Only a suggestion: the
+ * freelancer edits both and the server checks them as before (proposalTermsError).
+ */
+export function proposalDefaults(
+  j: Pick<Job, 'budget_type' | 'budget_min_vnd' | 'budget_max_vnd' | 'duration_days'>,
+): { priceVND: number | null; days: number | null } {
+  const ok = (n: number) => Number.isInteger(n) && n >= MIN_VND && n <= MAX_VND;
+  const lo = ok(j.budget_min_vnd) ? j.budget_min_vnd : null;
+  const hi = ok(j.budget_max_vnd) ? j.budget_max_vnd : null;
+  let priceVND: number | null = lo ?? hi;
+  if (j.budget_type !== 'fixed' && lo !== null && hi !== null && lo <= hi) priceVND = Math.floor((lo + hi) / 2);
+  const d = j.duration_days;
+  return { priceVND, days: Number.isInteger(d) && d >= 1 && d <= MAX_DAYS ? d : null };
+}
+
+/** base moved by pct percent, rounded to a whole number and kept within [lo, hi]. */
+export function nudge(base: number, pct: -25 | 0 | 25, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, Math.round(base * (1 + pct / 100))));
 }
 
 /** "2030-01-31" → "31/01/2030"; "" → "—". The deadline is a calendar date, not an instant. */
@@ -889,6 +922,11 @@ export function useJobMutations() {
     // The server parses a JSON body even when there is no reason.
     close: useMutation({
       mutationFn: (v: { id: string; reason?: string }) => api<Job>(`/jobs/${v.id}/close`, { body: { reason: v.reason ?? '' } }),
+      onSuccess,
+    }),
+    // a job closed as hired whose contract was terminated opens again with a deadline (Đợt 3 B8)
+    reopen: useMutation({
+      mutationFn: (v: { jobId: string; deadline: string }) => api<Job>(`/jobs/${v.jobId}/reopen`, { body: { deadline: v.deadline } }),
       onSuccess,
     }),
     remove: useMutation({ mutationFn: (id: string) => api<void>(`/jobs/${id}`, { method: 'DELETE' }), onSuccess }),

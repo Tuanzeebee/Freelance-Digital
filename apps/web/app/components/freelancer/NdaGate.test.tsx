@@ -129,6 +129,15 @@ describe('NdaGate', () => {
     expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
+  it('the former contractor of a reopened job is told why signing does not open it (Đợt 3 G2)', async () => {
+    m.accept.mockRejectedValue(new ApiError(409, 'TERMINATED_ON_JOB', 'former'));
+    render(<NdaGate lang="VN" view={view} />);
+    openDialog();
+    fireEvent.click(agree());
+    fireEvent.click(signButton());
+    expect((await screen.findByRole('alert')).textContent).toContain('Hợp đồng của bạn ở job này đã bị chấm dứt nên bạn không thể ứng tuyển lại.');
+  });
+
   it('hides the text and the sign button while the terms are reloading', () => {
     m.nda = { ...m.nda, isFetching: true };
     render(<NdaGate lang="VN" view={view} />);

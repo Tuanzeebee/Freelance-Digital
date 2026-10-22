@@ -84,9 +84,9 @@ func validateInvite(ids []uuid.UUID, message string) error {
 }
 
 // Invite asks freelancers to apply to the owner's open job. Ids repeated in the request count once;
-// someone already invited, with a live proposal, or the owner is skipped. Under the job's row lock,
-// a batch that would pass 20 invitations in 24 hours or 50 in all is refused whole
-// (*InvitationLimitError) and nothing is written. One job.invitation_created names the invited ones.
+// someone already invited, with a live proposal, whose contract on the job was terminated, or the owner
+// is skipped. Under the job's row lock, a batch that would pass 20 invitations in 24 hours or 50 in all
+// is refused whole (*InvitationLimitError) and nothing is written. One job.invitation_created names the invited ones.
 func (u *InvitationUsecase) Invite(ctx context.Context, v Viewer, jobID uuid.UUID, ids []uuid.UUID, message string) (*InviteResult, error) {
 	if !v.isClient() {
 		return nil, ErrForbidden
@@ -116,11 +116,17 @@ func (u *InvitationUsecase) Invite(ctx context.Context, v Viewer, jobID uuid.UUI
 		if err != nil {
 			return err
 		}
+		former, err := tx.TerminatedAmong(ctx, jobID, unique)
+		if err != nil {
+			return err
+		}
 		var fresh []uuid.UUID
 		for _, id := range unique {
 			switch {
 			case id == j.ClientID:
 				out.Skipped = append(out.Skipped, SkippedInvite{id, "own_account"})
+			case former[id]: // their contract on this job was terminated: they never come back to it (Đợt 3 B7)
+				out.Skipped = append(out.Skipped, SkippedInvite{id, "former_contractor"})
 			case invited[id]:
 				out.Skipped = append(out.Skipped, SkippedInvite{id, "already_invited"})
 			case slices.Contains(applicants, id):

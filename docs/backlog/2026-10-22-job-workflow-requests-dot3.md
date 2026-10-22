@@ -2,6 +2,7 @@
 
 - **Người yêu cầu:** owner (Tuan), 22/10/2026, sau khi xong code Đợt 2 phần B (bảng task, [ADR-018](../decisions/018-task-board.md), Proposed).
 - **Mục đích file:** ghi lại 5 yêu cầu để làm sau. **Chưa làm gì.** Khi bắt đầu thì viết plan ở `docs/superpowers/plans/` từ file này, và hỏi owner các câu ở cuối mỗi mục.
+- **Đã chốt (22/10):** owner trả lời mọi câu "Hỏi owner" bên dưới; quyết định nằm ở [spec Đợt 3](../superpowers/specs/2026-10-22-dot3-quy-trinh-hop-dong-design.md), spec thay phần "Đề xuất" của file này ở những chỗ ghi khác.
 - **Nhánh lúc ghi:** `feature/contracts-dot2` (Đợt 2 phần A + B, chưa push, chưa merge).
 - **Ràng buộc vẫn giữ:** hợp đồng **không có tiền** (ADR-017 D1, NĐ 52/2024; escrow đang chờ làm lại). Chưa có email, thông báo chỉ trong ứng dụng (chuông + WebSocket, ADR-015). Mọi thay đổi trạng thái đi qua transaction và outbox (HANDOVER job-service nguyên tắc 29–30).
 
@@ -19,6 +20,8 @@
 
 ## 1. Freelancer không thấy "Yêu cầu chi tiết & Bàn giao"
 
+**Đã làm (22/10, Đợt 3 Phần A).** Xem [plan phần A](../superpowers/plans/2026-10-22-dot3-phan-a-sua-nho-toi-uu-form.md) và HANDOVER job-service.
+
 **Owner:** "Ứng tuyển vào Job thì freelancer chưa thấy được Yêu cầu chi tiết & Bàn giao mà client đã đưa vào (ngoài scope)."
 
 **Code hiện có (đã kiểm 22/10):**
@@ -30,6 +33,8 @@
 **Hỏi owner:** "Yêu cầu chi tiết" có phải là `description` + `target_audience`, hay còn trường nào khác trong wizard?
 
 ## 2. Dấu `*` cho trường bắt buộc; "Lĩnh vực" theo danh mục
+
+**Đã làm (22/10, Đợt 3 Phần A).** Xem [plan phần A](../superpowers/plans/2026-10-22-dot3-phan-a-sua-nho-toi-uu-form.md) và HANDOVER job-service.
 
 **Owner:** "Ở mục hợp đồng trường bắt buộc phải có dấu `*`. Lĩnh vực thì đổi lại category về danh mục client đã chọn."
 
@@ -48,6 +53,8 @@
 
 ## 3. Chưa lưu thông tin pháp lý thì chưa được ký
 
+**Đã làm (22/10, Đợt 3 Phần A).** Xem [plan phần A](../superpowers/plans/2026-10-22-dot3-phan-a-sua-nho-toi-uu-form.md) và HANDOVER job-service.
+
 **Owner:** "Thông tin pháp lý của freelancer chưa ấn lưu thì khi tích vào đồng ý vẫn chưa được ấn ký hợp đồng, có thông báo."
 
 **Code hiện có:**
@@ -57,6 +64,8 @@
 **Đề xuất:** đưa trạng thái "thông tin của tôi đã lưu và đủ" lên `Loaded` rồi truyền xuống `Actions`. Nút ký bị tắt khi (a) chưa có tên pháp lý hoặc địa chỉ đã lưu, hoặc (b) form đang có thay đổi chưa lưu; kèm dòng "Lưu thông tin pháp lý trước khi ký." ngay trên nút. Áp dụng cho cả client (client cũng có thông tin pháp lý). Test Vitest: sửa form không lưu → nút tắt + câu báo; lưu xong → bật.
 
 ## 4. Freelancer huỷ hợp đồng đã ký: client phải tiếp tục được
+
+**Đã làm (22/10, Đợt 3 Phần B).** Xem [plan phần B](../superpowers/plans/2026-10-22-dot3-phan-b-cham-dut-mo-lai.md), [ADR-019](../decisions/019-contract-termination-reopen.md) và HANDOVER job-service (nguyên tắc 52–58).
 
 **Owner:** freelancer đồng ý hợp đồng, đang làm thì huỷ; job đã đóng (`hired`) và đứng luôn ở đó. Cần hướng cho client đăng lại hoặc tiếp tục công việc thay vì job đóng như vậy.
 

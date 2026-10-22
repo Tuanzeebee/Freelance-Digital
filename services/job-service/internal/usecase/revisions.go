@@ -94,33 +94,51 @@ func sameValue(f string, a, b any) bool {
 	return slices.Equal(x, y)
 }
 
-// recordRevision stores an edit of an open job as its next revision (D12), under the job's row lock. An important
-// one asks every live proposal that is not rejected to reconfirm against it (D13), the newest revision winning. The
-// live applicants are told by job.updated, which names the fields, never their values (D15).
+// recordRevision stores an edit of an open job as its next revision (D12), under the job's row lock, through
+// addRevision. The live applicants are told by job.updated, which names the fields, never their values (D15).
 func recordRevision(ctx context.Context, tx *repository.Tx, by uuid.UUID, old, next *entity.Job, now time.Time) error {
-	changed, important := jobChanges(old, next)
-	if len(changed) == 0 {
-		return nil
-	}
-	last, err := tx.MaxRevision(ctx, next.ID)
-	if err != nil {
+	rev, err := addRevision(ctx, tx, by, old, next, now)
+	if err != nil || rev == nil {
 		return err
-	}
-	rev := entity.JobRevision{JobID: next.ID, Revision: last + 1, Changed: changed, Important: important, CreatedBy: by, CreatedAt: now}
-	if err = tx.InsertRevision(ctx, &rev); err != nil {
-		return err
-	}
-	if important {
-		if err = tx.FlagProposalsForReconfirm(ctx, next.ID, rev.Revision); err != nil {
-			return err
-		}
 	}
 	ids, err := tx.ActiveApplicantIDs(ctx, next.ID)
 	if err != nil || len(ids) == 0 {
 		return err
 	}
 	return enqueueJobEvent(ctx, tx, TopicJobUpdated, jobEvent{JobID: next.ID, JobTitle: next.Title, ClientID: next.ClientID,
-		Revision: rev.Revision, ChangedFields: slices.Sorted(maps.Keys(changed)), Important: &important, ApplicantIDs: ids})
+		Revision: rev.Revision, ChangedFields: changedFields(rev), Important: &rev.Important, ApplicantIDs: ids})
+}
+
+// addRevision stores the tracked changes from old to next as the job's next revision, nil when nothing
+// tracked changed. An important one asks every live proposal that is not rejected to reconfirm against it
+// (D13), the newest revision winning. It tells nobody: the caller picks the event.
+func addRevision(ctx context.Context, tx *repository.Tx, by uuid.UUID, old, next *entity.Job, now time.Time) (*entity.JobRevision, error) {
+	changed, important := jobChanges(old, next)
+	if len(changed) == 0 {
+		return nil, nil
+	}
+	last, err := tx.MaxRevision(ctx, next.ID)
+	if err != nil {
+		return nil, err
+	}
+	rev := entity.JobRevision{JobID: next.ID, Revision: last + 1, Changed: changed, Important: important, CreatedBy: by, CreatedAt: now}
+	if err = tx.InsertRevision(ctx, &rev); err != nil {
+		return nil, err
+	}
+	if important {
+		if err = tx.FlagProposalsForReconfirm(ctx, next.ID, rev.Revision); err != nil {
+			return nil, err
+		}
+	}
+	return &rev, nil
+}
+
+// changedFields are the sorted names of the fields rev changed, never nil.
+func changedFields(rev *entity.JobRevision) []string {
+	if rev == nil {
+		return []string{}
+	}
+	return slices.Sorted(maps.Keys(rev.Changed))
 }
 
 // Revisions lists a job's edits, newest first, to whoever may read its details: the owner, a moderator, and

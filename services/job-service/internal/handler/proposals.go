@@ -39,10 +39,11 @@ type ownProposal struct {
 }
 
 type myProposalItem struct {
-	Proposal  any    `json:"proposal"`
-	JobTitle  string `json:"job_title"`
-	JobStatus string `json:"job_status"`
-	Rejected  bool   `json:"rejected"`
+	Proposal           any    `json:"proposal"`
+	JobTitle           string `json:"job_title"`
+	JobStatus          string `json:"job_status"`
+	Rejected           bool   `json:"rejected"`
+	EndedByTermination bool   `json:"ended_by_termination"`
 }
 
 // toOwnProposal is a proposal as its freelancer gets it (submit, withdraw, /me/proposals): never
@@ -63,7 +64,7 @@ func myProposalItems(v usecase.Viewer, rows []usecase.ProposalWithJob) []myPropo
 	items := make([]myProposalItem, len(rows))
 	for i, r := range rows {
 		items[i] = myProposalItem{Proposal: toOwnProposal(v, *r.Proposal), JobTitle: r.JobTitle, JobStatus: r.JobStatus,
-			Rejected: r.Proposal.ClientStatus == "rejected"}
+			Rejected: r.Proposal.ClientStatus == "rejected", EndedByTermination: r.EndedByTermination}
 	}
 	return items
 }

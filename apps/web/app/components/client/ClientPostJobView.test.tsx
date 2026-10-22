@@ -123,6 +123,8 @@ function deferred<T = void>() {
 }
 
 const publishButton = () => screen.getByRole('button', { name: /Xác nhận & Đăng Job/ });
+/** Ticks the commitment box on step 5; it is never pre-ticked. */
+const agree = () => fireEvent.click(screen.getByLabelText(/Tôi cam kết thông tin job/));
 
 describe('ClientPostJobView', () => {
   beforeEach(() => {
@@ -165,9 +167,34 @@ describe('ClientPostJobView', () => {
     const onContinue = renderView();
     await toStep(5);
     await waitFor(() => expect(localStorage.getItem(DRAFT)).not.toBeNull());
+    agree();
     fireEvent.click(publishButton());
     await waitFor(() => expect(onContinue).toHaveBeenCalled());
     expect(localStorage.getItem(DRAFT)).toBeNull();
+  });
+
+  it('TestPostJob_Commitment_NotPreTicked_PublishBlockedUntilTicked', async () => {
+    m.create.mockResolvedValue(job());
+    m.publish.mockResolvedValue(job({ status: 'open' }));
+    const onContinue = renderView();
+    await toStep(5);
+    const box = screen.getByLabelText(/Tôi cam kết thông tin job/) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    fireEvent.click(publishButton());
+    expect((await screen.findByRole('alert')).textContent).toContain('Vui lòng xác nhận điều khoản trước khi đăng job.');
+    expect(m.publish).not.toHaveBeenCalled();
+    agree();
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(onContinue).toHaveBeenCalled());
+  });
+
+  it('TestPostJob_Commitment_WordingHasNoEscrow', async () => {
+    m.create.mockResolvedValue(job());
+    renderView();
+    await toStep(5);
+    const label = document.querySelector('label[for="terms-check"]')?.textContent ?? '';
+    expect(label).toBe('Tôi cam kết thông tin job là chính xác và không vi phạm pháp luật hay quyền của bên thứ ba.');
+    expect(label).not.toMatch(/escrow|ký quỹ/i); // ADR-011
   });
 
   it('TestPostJob_Deliverables_CustomRowAndLimitOfTen', async () => {
@@ -412,6 +439,7 @@ describe('ClientPostJobView', () => {
     fillStep2();
     await from2(5);
 
+    agree();
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận & Đăng Job/ }));
     expect(await screen.findByText(/Xoá tệp này để đăng job/)).toBeTruthy(); // back on step 2, file flagged
     expect(m.update).toHaveBeenCalledWith(expect.objectContaining({ id: 'j1' }));
@@ -436,6 +464,7 @@ describe('ClientPostJobView', () => {
     );
     renderView();
     await toStep(5);
+    agree();
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận & Đăng Job/ }));
     expect(await screen.findByText('Thông tin cơ bản của Job')).toBeTruthy();
     const toast = screen.getByRole('alert').textContent ?? '';
@@ -448,6 +477,7 @@ describe('ClientPostJobView', () => {
     m.publish.mockRejectedValue(new ApiError(409, 'INVALID_STATE', 'job is closed'));
     renderView();
     await toStep(5);
+    agree();
     fireEvent.click(publishButton());
     expect((await screen.findByRole('alert')).textContent).toContain('Job đã đóng hoặc đổi trạng thái, hãy tải lại.');
   });
@@ -813,6 +843,7 @@ describe('ClientPostJobView', () => {
       fillStep2();
       await from2(5);
       m.nda = { data: NDA_TEXT, isFetching: false, error: null };
+      agree();
       fireEvent.click(publishButton());
       const dialog = await screen.findByRole('dialog', { name: 'Xem trước NDA' });
       fireEvent.click(within(dialog).getByLabelText('Tôi đã đọc và xác nhận đúng nội dung NDA này'));
@@ -840,6 +871,7 @@ describe('ClientPostJobView', () => {
       m.publish.mockResolvedValue(job({ status: 'open' }));
       m.nda = { data: NDA_TEXT, isFetching: false, error: null };
       await ndaToStep5();
+      agree();
       fireEvent.click(publishButton());
       const dialog = await screen.findByRole('dialog', { name: 'Xem trước NDA' });
       expect(m.publish).not.toHaveBeenCalled(); // saving the draft is not publishing
@@ -855,6 +887,7 @@ describe('ClientPostJobView', () => {
     it('TestPostJob_PublishNDA_ClosingThePreview_DoesNotPublish', async () => {
       m.nda = { data: NDA_TEXT, isFetching: false, error: null };
       await ndaToStep5();
+      agree();
       fireEvent.click(publishButton());
       const dialog = await screen.findByRole('dialog', { name: 'Xem trước NDA' });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }));

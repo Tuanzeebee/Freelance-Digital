@@ -55,10 +55,11 @@ type BoardView struct {
 	Archived          []BoardCardView     `json:"archived"`
 	Summary           BoardSummary        `json:"summary"`
 	Timeline          []entity.BoardEvent `json:"timeline"`
-	Locked            bool                `json:"locked"` // the contract is cancelled: read-only for both sides
+	Locked            bool                `json:"locked"` // the contract is cancelled or terminated: read-only for both sides
 	MyRole            string              `json:"my_role"`
 	SuggestedTemplate string              `json:"suggested_template"`
 	Milestones        []entity.Milestone  `json:"milestones"`
+	MilestoneProgress []MilestoneProgress `json:"milestone_progress"` // one per milestone, in their order
 }
 
 // boardState is a board as loaded under its lock.
@@ -164,7 +165,7 @@ func (u *BoardUsecase) lockedBoard(ctx context.Context, v Viewer, id uuid.UUID, 
 		}
 		switch c.Status {
 		case contractSigned:
-		case contractCancelled:
+		case contractCancelled, contractTerminated:
 			return ErrBoardLocked
 		default:
 			return ErrInvalidState
@@ -314,11 +315,12 @@ func (u *BoardUsecase) Get(ctx context.Context, v *Viewer, contractID uuid.UUID)
 		return nil, fmt.Errorf("BoardUsecase.Get: %w", err)
 	}
 	out := &BoardView{Columns: []BoardColumnView{}, Archived: []BoardCardView{}, Timeline: []entity.BoardEvent{},
-		Locked: c.Status == contractCancelled, MyRole: role, SuggestedTemplate: SuggestedTemplate(j.Category),
+		Locked: c.Status == contractCancelled || c.Status == contractTerminated, MyRole: role, SuggestedTemplate: SuggestedTemplate(j.Category),
 		Summary: SummarizeBoard(nil, nil, nil, u.now())}
 	if out.Milestones, err = u.store.Milestones(ctx, contractID); err != nil {
 		return nil, fmt.Errorf("BoardUsecase.Get: %w", err)
 	}
+	out.MilestoneProgress = MilestoneSummaries(nil, nil, nil, out.Milestones, u.now())
 	s := &boardState{c: c}
 	err = u.store.InTx(ctx, func(tx *repository.Tx) error {
 		var err error
@@ -342,6 +344,7 @@ func (u *BoardUsecase) Get(ctx context.Context, v *Viewer, contractID uuid.UUID)
 	}
 	out.Board = s.b
 	out.Summary = SummarizeBoard(s.cols, s.cards, s.items, u.now())
+	out.MilestoneProgress = MilestoneSummaries(s.cols, s.cards, s.items, out.Milestones, u.now())
 	for _, col := range s.cols {
 		cv := BoardColumnView{BoardColumn: col, Cards: []BoardCardView{}}
 		for _, card := range s.active(col.ID) {

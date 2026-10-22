@@ -230,7 +230,7 @@ func TestContractDecline_Sent_DeclinedEventToClient_ThenNewContractAllowed(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.cons.Create(ctx, c, jobID, other.ID); err != nil {
+	if _, err := e.cons.Create(ctx, c, jobID, other.ID, nil); err != nil {
 		t.Fatalf("new contract after a decline: %v", err)
 	}
 }
@@ -264,26 +264,6 @@ func TestContractCancel_FreelancerBeforeSign_Forbidden(t *testing.T) {
 	_, f, _, cv := e.sent()
 	if _, err := e.cons.Cancel(context.Background(), f, cv.Contract.ID, "x"); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("freelancer cancels before signing: %v", err)
-	}
-}
-
-func TestContractCancel_EitherAfterSign_Cancelled(t *testing.T) {
-	e := newContractEnv(t)
-	ctx := context.Background()
-	c, f, jobID, cv := e.ready(validInput(tagOf()))
-	if _, err := e.sign(c, cv); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := e.sign(f, cv); err != nil {
-		t.Fatal(err)
-	}
-	got, err := e.cons.Cancel(ctx, f, cv.Contract.ID, "Bên A không gửi tài liệu")
-	if err != nil || got.Contract.Status != contractCancelled {
-		t.Fatalf("freelancer cancels a signed contract: %+v, %v", got, err)
-	}
-	rows := e.outbox(jobID, TopicContractCancelled)
-	if len(rows) != 1 || !slices.Equal(uuidList(t, rows[0], "recipient_ids"), sortedStrings(c.AccountID)) {
-		t.Fatalf("cancelled events = %+v", rows)
 	}
 }
 

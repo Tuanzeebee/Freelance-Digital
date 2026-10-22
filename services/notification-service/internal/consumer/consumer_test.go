@@ -183,6 +183,12 @@ func TestRun_FiveKeysRouted_TransientDeadLetteredOnce_PermanentDropped(t *testin
 		{"fdasmart.events", "job.contract_declined"}, {"fdasmart.events", "job.contract_cancelled"},
 		// wave 2 part B: the board signal (bound before job-service emits it)
 		{"fdasmart.events", "job.board_changed"},
+		// Đợt 3 part B: termination, its reply and reopening (bound before job-service emits them)
+		{"fdasmart.events", "job.contract_terminated"}, {"fdasmart.events", "job.contract_termination_response"},
+		{"fdasmart.events", "job.reopened"},
+		// Đợt 3 part C: start plan, progress, reminder and warning (bound before job-service emits them)
+		{"fdasmart.events", "job.contract_start_planned"}, {"fdasmart.events", "job.contract_progress"},
+		{"fdasmart.events", "job.contract_reminder"}, {"fdasmart.events", "job.contract_overdue"},
 	} {
 		want := delivery{k[0], k[1], "id-" + k[1], "ok"}
 		accepted := false

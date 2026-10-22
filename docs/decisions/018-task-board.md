@@ -23,7 +23,7 @@ Sau phần A hai bên đã ký hợp đồng nhưng không có chỗ nào cho th
 | B7 | **% theo đơn vị:** mỗi mục checklist là một đơn vị, thẻ không checklist là một. Thẻ ở cột "Xong": mọi đơn vị xong; ở cột khác: mục đã tick (thẻ không checklist chưa xong). Làm tròn xuống; thẻ lưu trữ không tính; bảng chưa có thẻ ⇒ 0% kèm "Chưa có thẻ". |
 | B8 | Quá hạn: hạn trước hôm nay (giờ VN), không ở cột "Xong", chưa lưu trữ. |
 | B9 | Chỉ freelancer sửa. Client và moderator chỉ đọc (tóm tắt cộng cả bảng); người khác 404. Không bình luận, không duyệt thẻ (Q4). |
-| B10 | Hợp đồng `signed` bị huỷ ⇒ bảng chỉ đọc với cả hai bên, ghi trả 409 `BOARD_LOCKED`. Hợp đồng chưa `signed` thì không tạo được bảng (409 `INVALID_STATE`). |
+| B10 | Hợp đồng `signed` bị huỷ (từ Đợt 3: bị chấm dứt, [ADR-019](019-contract-termination-reopen.md)) ⇒ bảng chỉ đọc với cả hai bên, ghi trả 409 `BOARD_LOCKED`. Hợp đồng chưa `signed` thì không tạo được bảng (409 `INVALID_STATE`). |
 | B11 | `job.board_events` chỉ ghi thêm, mỗi thao tác ghi một dòng. Dòng thời gian cho client chỉ hiện `card_created`, `card_moved`, `card_done`, `checklist_checked` (50 dòng mới nhất); các thao tác khác vẫn được ghi nhưng không hiện. |
 | B12 | `board_events` là nguồn thứ bảy của hash chain (subject `contract`, kind `board_event`); proof công khai chỉ thêm kind, thời điểm và hash; `verify_contract_proof.py` không đổi. |
 | B13 | Cập nhật gần như tức thời: web làm mới 15 giây; mỗi lượt ghi phát `job.board_changed` (chỉ id); notification-service không lưu, không có chuông, chỉ đẩy tin WebSocket `{"type":"board.changed","contract_id"}`. |

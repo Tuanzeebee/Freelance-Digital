@@ -10,7 +10,7 @@ import { addDays, jobKeys, vnToday } from './jobs';
 
 type Lang = 'VN' | 'EN';
 
-export type ContractStatus = 'draft' | 'sent' | 'signed' | 'declined' | 'cancelled';
+export type ContractStatus = 'draft' | 'sent' | 'signed' | 'declined' | 'cancelled' | 'terminated';
 export type RightsKind = 'assignment' | 'exclusive_license' | 'non_exclusive_license';
 export type Portfolio = 'none' | 'after_days' | 'allowed';
 export type PartyRole = 'client' | 'freelancer';
@@ -86,6 +86,9 @@ export interface Contract {
   nda_version: number;
   decline_reason: string;
   cancel_reason: string;
+  /** Who terminated a terminated contract, and the reason code; "" otherwise. */
+  terminated_by: PartyRole | '';
+  termination_reason: string;
   sent_at: string | null;
   signed_at: string | null;
   closed_at: string | null;
@@ -114,6 +117,54 @@ export interface ContractView {
   previous: { version: number; terms: ContractTerms } | null;
   job_title: string;
   my_role: PartyRole | 'moderator';
+  /** How a terminated contract ended; null for any other status. */
+  termination: TerminationView | null;
+  /** Start plans, progress updates and reminders of a signed or terminated contract; null otherwise. */
+  progress: ProgressView | null;
+}
+
+/** The freelancer's progress on a signed contract (Đợt 3 C1–C7), newest first. */
+export interface ProgressView {
+  plans: StartPlan[];
+  updates: ProgressUpdate[];
+  reminders: ContractReminder[];
+  /** The highest unanswered reminder level, 0–3; 2 and 3 show "Overdue". */
+  level: number;
+  /** The range a start date may take (today in Vietnam to the first milestone's due date). */
+  start_min: string;
+  start_max: string;
+}
+
+export interface StartPlan {
+  start_date: string;
+  note: string;
+  at: string;
+}
+
+export interface ProgressUpdate {
+  note: string;
+  /** Information only: never moves a milestone. */
+  expected_date: string | null;
+  at: string;
+}
+
+export type ReminderKind = 'plan_missing' | 'start_due' | 'start_overdue' | 'start_final' | 'milestone_due_soon' | 'milestone_overdue';
+
+export interface ContractReminder {
+  kind: ReminderKind;
+  level: number;
+  /** 0 when no milestone is meant. */
+  milestone_seq: number;
+  at: string;
+}
+
+/** The termination of a contract and the other party's one reply (Đợt 3 B3–B5). */
+export interface TerminationView {
+  by_role: PartyRole;
+  reason_code: string;
+  explanation: string;
+  at: string;
+  response: { role: PartyRole; text: string; at: string } | null;
 }
 
 export interface ContractListItem {
@@ -122,6 +173,8 @@ export interface ContractListItem {
   my_role: PartyRole;
   /** Progress of the task board; null until the freelancer creates one. */
   board: { percent: number; overdue: number } | null;
+  /** The current reminder level of a signed contract (0–3); 0 for any other status. */
+  progress_level: number;
 }
 
 export interface ProofEvent {
@@ -212,6 +265,29 @@ export function validateParty(p: PartyInput, role: PartyRole, lang: Lang): Recor
 }
 
 /** The terms of a view as the editor sends them back. */
+/** Whether a legal identity form holds exactly what is saved (spec Đợt 3 A4); no background equals an empty one. */
+export function samePartyInput(a: PartyInput, b: PartyInput): boolean {
+  const bgA = a.background ?? [];
+  const bgB = b.background ?? [];
+  return (
+    a.legal_name === b.legal_name &&
+    a.address === b.address &&
+    bgA.length === bgB.length &&
+    bgA.every((x, i) => x.name === bgB[i].name && x.license_or_owner === bgB[i].license_or_owner)
+  );
+}
+
+/** Whether the editor's terms are exactly the saved ones, milestones in order. */
+export function sameContractInput(a: ContractInput, b: ContractInput): boolean {
+  const scalars = ['rights_kind', 'license_term_months', 'territory', 'field', 'portfolio', 'portfolio_days'] as const;
+  const fields = ['title', 'amount_vnd', 'due_date', 'review_days', 'max_revisions'] as const;
+  return (
+    scalars.every((k) => a[k] === b[k]) &&
+    a.milestones.length === b.milestones.length &&
+    a.milestones.every((m, i) => fields.every((k) => m[k] === b.milestones[i][k]))
+  );
+}
+
 export function contractInputOf(v: ContractView): ContractInput {
   const c = v.contract;
   return {
@@ -330,8 +406,195 @@ export function contractStatusLabel(s: ContractStatus, lang: Lang): string {
     signed: ['Đã ký', 'Signed'],
     declined: ['Bị từ chối', 'Declined'],
     cancelled: ['Đã huỷ', 'Cancelled'],
+    terminated: ['Đã chấm dứt', 'Terminated'],
   };
   return m[s][lang === 'VN' ? 0 : 1];
+}
+
+// --- terminating a signed contract (Đợt 3 B4, B12; mirrors services/job-service/internal/usecase/termination.go)
+
+export const MAX_TERMINATION_TEXT = 500;
+
+export interface TerminationReason {
+  code: string;
+  label: [vn: string, en: string];
+  /** Filled into an empty explanation when the reason is picked (A9). */
+  sample: [vn: string, en: string];
+  roles: PartyRole[];
+}
+
+const BOTH: PartyRole[] = ['client', 'freelancer'];
+
+/** In the order the form lists them; late and quality are the client's only. */
+export const TERMINATION_REASONS: TerminationReason[] = [
+  {
+    code: 'personal',
+    label: ['Lý do cá nhân / quá tải', 'Personal reasons / overloaded'],
+    sample: ['Vì lý do cá nhân, tôi không thể tiếp tục thực hiện hợp đồng này.', 'For personal reasons I cannot continue with this contract.'],
+    roles: BOTH,
+  },
+  {
+    code: 'out_of_scope',
+    label: ['Yêu cầu ngoài phạm vi', 'Requests outside the scope'],
+    sample: ['Các yêu cầu mới nằm ngoài phạm vi đã thoả thuận trong hợp đồng.', 'The new requests are outside the scope agreed in the contract.'],
+    roles: BOTH,
+  },
+  {
+    code: 'unreachable',
+    label: ['Không liên lạc được bên kia', 'Cannot reach the other party'],
+    sample: ['Tôi đã nhiều lần liên lạc nhưng không nhận được phản hồi từ bên kia.', 'I tried to reach the other party several times without an answer.'],
+    roles: BOTH,
+  },
+  {
+    code: 'late',
+    label: ['Freelancer không bắt đầu hoặc trễ hạn', 'The freelancer did not start or is late'],
+    sample: ['Freelancer chưa bắt đầu hoặc đã trễ hạn so với kế hoạch đã thoả thuận.', 'The freelancer has not started or is late against the agreed plan.'],
+    roles: ['client'],
+  },
+  {
+    code: 'quality',
+    label: ['Chất lượng không đạt tiêu chí', 'Quality does not meet the criteria'],
+    sample: ['Sản phẩm bàn giao chưa đạt tiêu chí nghiệm thu đã thoả thuận.', 'The delivered work does not meet the agreed acceptance criteria.'],
+    roles: ['client'],
+  },
+  {
+    code: 'other',
+    label: ['Khác', 'Other'],
+    sample: ['Tôi cần chấm dứt hợp đồng vì lý do sau:', 'I need to end the contract for this reason:'],
+    roles: BOTH,
+  },
+];
+
+/** The reasons a party may give. */
+export function reasonsFor(role: PartyRole): TerminationReason[] {
+  return TERMINATION_REASONS.filter((r) => r.roles.includes(role));
+}
+
+export function terminationReasonLabel(code: string, lang: Lang): string {
+  const r = TERMINATION_REASONS.find((x) => x.code === code);
+  return r ? r.label[lang === 'VN' ? 0 : 1] : code;
+}
+
+/** The explanation after picking `code`: the reason's sample when nothing was typed yet, else unchanged. */
+export function withSample(explanation: string, code: string, lang: Lang): string {
+  if (explanation.trim() !== '') return explanation;
+  const r = TERMINATION_REASONS.find((x) => x.code === code);
+  return r ? r.sample[lang === 'VN' ? 0 : 1] : explanation;
+}
+
+export function validateTermination(role: PartyRole, code: string, explanation: string, lang: Lang): Record<string, string> {
+  const { e, fail, signed } = checker(lang);
+  if (!reasonsFor(role).some((r) => r.code === code)) fail('reason_code', 'Chọn một lý do', 'Choose a reason');
+  signed('explanation', explanation, 1, MAX_TERMINATION_TEXT);
+  return e;
+}
+
+/** The other party's one reply to a termination: 1 to 500 characters, as the server checks it. */
+export function validateTerminationReply(text: string, lang: Lang): Record<string, string> {
+  const { e, signed } = checker(lang);
+  signed('text', text, 1, MAX_TERMINATION_TEXT);
+  return e;
+}
+
+// --- start plan, progress updates and reminders (Đợt 3 C1–C7; mirrors services/job-service/internal/usecase/progress.go)
+
+export const MAX_PROGRESS_NOTE = 500;
+const MAX_EXPECTED_DAYS = 365;
+
+export interface StartChip {
+  key: 'today' | 'tomorrow' | 'next_monday';
+  date: string;
+  /** Outside [start_min, start_max]: the chip is off. */
+  disabled: boolean;
+}
+
+/**
+ * Today, tomorrow and next Monday on the calendar in Vietnam (a Monday points to the one after). On a Sunday
+ * tomorrow is that Monday, so there is no third chip for the same day.
+ */
+export function startPlanChips(now: Date, min: string, max: string): StartChip[] {
+  const today = vnToday(now);
+  const [y, m, d] = today.split('-').map(Number);
+  const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  const chip = (key: StartChip['key'], date: string): StartChip => ({ key, date, disabled: date < min || date > max });
+  const chips = [chip('today', today), chip('tomorrow', addDays(today, 1))];
+  return weekday === 0 ? chips : [...chips, chip('next_monday', addDays(today, (8 - weekday) % 7 || 7))];
+}
+
+export function startChipLabel(key: StartChip['key'], lang: Lang): string {
+  const m = { today: ['Hôm nay', 'Today'], tomorrow: ['Ngày mai', 'Tomorrow'], next_monday: ['Thứ Hai tới', 'Next Monday'] } as const;
+  return m[key][lang === 'VN' ? 0 : 1];
+}
+
+/** The start date the form opens on: tomorrow, else the first chip still allowed, else the first allowed day. */
+export function defaultStartDate(chips: StartChip[], min: string): string {
+  const tomorrow = chips.find((c) => c.key === 'tomorrow' && !c.disabled);
+  return (tomorrow ?? chips.find((c) => !c.disabled))?.date ?? min;
+}
+
+export interface ProgressChip {
+  code: 'on_track' | 'late' | 'needs_client';
+  label: [vn: string, en: string];
+  /** Put into an empty note when picked. */
+  text: [vn: string, en: string];
+  /** "Late" shows the expected date, filled with today + this many days. */
+  expectedDays?: number;
+}
+
+export const PROGRESS_CHIPS: ProgressChip[] = [
+  { code: 'on_track', label: ['Đúng tiến độ', 'On track'], text: ['Công việc đang đúng tiến độ.', 'The work is on track.'] },
+  {
+    code: 'late',
+    label: ['Chậm 1–2 ngày', '1–2 days late'],
+    text: ['Công việc chậm khoảng 1–2 ngày so với kế hoạch.', 'The work is about 1–2 days behind the plan.'],
+    expectedDays: 2,
+  },
+  {
+    code: 'needs_client',
+    label: ['Cần client phản hồi', 'Waiting on the client'],
+    text: ['Tôi cần client phản hồi để tiếp tục.', 'I need an answer from the client to go on.'],
+  },
+];
+
+/** The note after picking `chip`: its sentence when nothing was typed yet, else unchanged. */
+export function withChipText(note: string, chip: ProgressChip, lang: Lang): string {
+  return note.trim() === '' ? chip.text[lang === 'VN' ? 0 : 1] : note;
+}
+
+export function validateStartPlan(date: string, note: string, min: string, max: string, lang: Lang): Record<string, string> {
+  const { e, fail, signed } = checker(lang);
+  if (!validDate(date) || date < min || date > max) fail('start_date', `Chọn ngày từ ${min} đến ${max}`, `Choose a day from ${min} to ${max}`);
+  signed('note', note, 0, MAX_PROGRESS_NOTE);
+  return e;
+}
+
+export function validateProgress(note: string, expected: string | null, today: string, lang: Lang): Record<string, string> {
+  const { e, fail, signed } = checker(lang);
+  signed('note', note, 1, MAX_PROGRESS_NOTE);
+  if (expected !== null && (!validDate(expected) || expected < today || expected > addDays(today, MAX_EXPECTED_DAYS))) {
+    fail('expected_date', 'Chọn ngày từ hôm nay tới một năm nữa', 'Choose a day from today to a year from now');
+  }
+  return e;
+}
+
+/** One line for a reminder in the progress panel. */
+export function reminderText(r: Pick<ContractReminder, 'kind' | 'level' | 'milestone_seq'>, lang: Lang): string {
+  const n = r.milestone_seq;
+  const m: Record<ReminderKind, [string, string]> = {
+    plan_missing: ['Chưa xác nhận ngày bắt đầu', 'No start day confirmed yet'],
+    start_due: ['Đã tới ngày bắt đầu mà chưa có cập nhật', 'The start day came with no update'],
+    start_overdue: ['Quá ngày bắt đầu mà chưa có cập nhật', 'Past the start day with no update'],
+    start_final: ['Vẫn chưa phản hồi sau cảnh báo', 'Still no response after the warning'],
+    milestone_due_soon: [`Milestone ${n} sắp đến hạn`, `Milestone ${n} is due soon`],
+    milestone_overdue: [`Milestone ${n} đã quá hạn`, `Milestone ${n} is overdue`],
+  };
+  const [vn, en] = m[r.kind] ?? [r.kind, r.kind];
+  return lang === 'VN' ? `${vn} (cấp ${r.level})` : `${en} (level ${r.level})`;
+}
+
+/** The badge of a reminder level: "Overdue" at 2 and 3 (C7), nothing below. */
+export function progressLevelLabel(level: number, lang: Lang): string | null {
+  return level >= 2 ? (lang === 'VN' ? 'Quá hạn' : 'Overdue') : null;
 }
 
 // --- queries and mutations
@@ -372,8 +635,15 @@ export function useContractMutations() {
   const qc = useQueryClient();
   const onSuccess = () => Promise.all([qc.invalidateQueries({ queryKey: contractKeys.all }), qc.invalidateQueries({ queryKey: jobKeys.all })]);
   return {
+    // copyFrom starts a replacement draft from the job's terminated contract (Đợt 3 B11)
     create: useMutation({
-      mutationFn: (v: { jobId: string; proposalId: string }) => api<ContractView>(`/jobs/${v.jobId}/contracts`, { body: { proposal_id: v.proposalId } }),
+      mutationFn: (v: { jobId: string; proposalId: string; copyFrom?: { contractId: string; milestoneSeqs: number[] } }) =>
+        api<ContractView>(`/jobs/${v.jobId}/contracts`, {
+          body: {
+            proposal_id: v.proposalId,
+            ...(v.copyFrom && { copy_from: { contract_id: v.copyFrom.contractId, milestone_seqs: v.copyFrom.milestoneSeqs } }),
+          },
+        }),
       onSuccess,
     }),
     update: useMutation({
@@ -397,6 +667,26 @@ export function useContractMutations() {
     }),
     cancel: useMutation({
       mutationFn: (v: { id: string; reason: string }) => api<ContractView>(`/contracts/${v.id}/cancel`, { body: { reason: v.reason } }),
+      onSuccess,
+    }),
+    // terminating locks the task board too: ['boards'] is boardKeys.all (boards.ts imports this file)
+    terminate: useMutation({
+      mutationFn: (v: { id: string; reasonCode: string; explanation: string }) =>
+        api<ContractView>(`/contracts/${v.id}/terminate`, { body: { reason_code: v.reasonCode, explanation: v.explanation } }),
+      onSuccess: () => Promise.all([onSuccess(), qc.invalidateQueries({ queryKey: ['boards'] })]),
+    }),
+    respond: useMutation({
+      mutationFn: (v: { id: string; text: string }) => api<ContractView>(`/contracts/${v.id}/termination-response`, { body: { text: v.text } }),
+      onSuccess,
+    }),
+    startPlan: useMutation({
+      mutationFn: (v: { id: string; startDate: string; note: string }) =>
+        api<ContractView>(`/contracts/${v.id}/start-plan`, { body: { start_date: v.startDate, note: v.note } }),
+      onSuccess,
+    }),
+    progress: useMutation({
+      mutationFn: (v: { id: string; note: string; expectedDate: string | null }) =>
+        api<ContractView>(`/contracts/${v.id}/progress`, { body: { note: v.note, ...(v.expectedDate && { expected_date: v.expectedDate }) } }),
       onSuccess,
     }),
   };

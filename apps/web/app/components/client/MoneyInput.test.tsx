@@ -17,6 +17,14 @@ function Harness({ initial = '' }: { initial?: string }) {
 describe('MoneyInput', () => {
   afterEach(cleanup);
 
+  it('a required field says so to assistive tech', () => {
+    render(<MoneyInput value="" onChange={() => {}} ariaLabel="Giá trị milestone 1" required />);
+    expect(screen.getByLabelText('Giá trị milestone 1').getAttribute('aria-required')).toBe('true');
+    cleanup();
+    render(<MoneyInput value="" onChange={() => {}} ariaLabel="Mức phạt" />);
+    expect(screen.getByLabelText('Mức phạt').getAttribute('aria-required')).toBeNull();
+  });
+
   it('groups thousands while typing and keeps the value as plain digits', () => {
     render(<Harness />);
     const input = screen.getByLabelText('Ngân sách cố định') as HTMLInputElement;

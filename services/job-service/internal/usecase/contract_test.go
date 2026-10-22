@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"encoding/hex"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -74,6 +75,37 @@ func TestValidateContract_Rules(t *testing.T) {
 	}
 }
 
+func TestValidateTermination_ReasonByRole(t *testing.T) {
+	ok := "Tôi không thể tiếp tục."
+	for _, tc := range []struct {
+		role, code, text, field string
+	}{
+		{partyFreelancer, "personal", ok, ""},
+		{partyFreelancer, "out_of_scope", ok, ""},
+		{partyFreelancer, "unreachable", ok, ""},
+		{partyFreelancer, "other", ok, ""},
+		{partyClient, "late", ok, ""},
+		{partyClient, "quality", ok, ""},
+		{partyClient, "personal", ok, ""},
+		{partyFreelancer, "late", ok, "reason_code"},
+		{partyFreelancer, "quality", ok, "reason_code"},
+		{partyClient, "fired", ok, "reason_code"},
+		{partyClient, "", ok, "reason_code"},
+		{partyClient, "late", "", "explanation"},
+		{partyClient, "late", strings.Repeat("a", 501), "explanation"},
+		{partyClient, "late", "trễ " + string(rune(0x202e)) + "hạn", "explanation"},
+	} {
+		err := validateTermination(tc.role, tc.code, tc.text)
+		var ve *ValidationError
+		switch {
+		case tc.field == "" && err != nil:
+			t.Errorf("%s %s: %v, want ok", tc.role, tc.code, err)
+		case tc.field != "" && (!errors.As(err, &ve) || ve.Fields[tc.field] == ""):
+			t.Errorf("%s %s %q: %v, want a %s error", tc.role, tc.code, tc.text, err, tc.field)
+		}
+	}
+}
+
 func TestValidateParty_Rules(t *testing.T) {
 	good := PartyInput{LegalName: "Nguyễn Văn A", Address: "1 Lê Lợi, Quận 1, TP.HCM"}
 	if err := validateParty(good, partyFreelancer); err != nil {
@@ -130,6 +162,20 @@ func goldenDoc() contractDoc {
 // contractV1GoldenHash is the SHA-256 of contract-v1 rendered for goldenDoc. Signatures store only the
 // hash, so the text behind it must never change: a wording change is contract-v2.
 const contractV1GoldenHash = "24ff418585f209b8630f1d47e452fcc40353d9437359559153922398e48f19ab"
+
+// The labels must match CATEGORY[..].vn in apps/web/lib/jobs.ts (HANDOVER rule 51).
+func TestCategoryFieldLabels_EveryCategory_HasTheWebLabel(t *testing.T) {
+	want := map[string]string{"design": "Thiết kế", "programming": "Lập trình", "blockchain": "Blockchain",
+		"writing": "Viết lách", "marketing": "Marketing", "music": "Âm nhạc"}
+	if len(categoryFieldLabels) != len(categories) {
+		t.Fatalf("%d labels for %d categories", len(categoryFieldLabels), len(categories))
+	}
+	for _, cat := range categories {
+		if categoryFieldLabels[cat] != want[cat] {
+			t.Errorf("%s: label %q, want %q", cat, categoryFieldLabels[cat], want[cat])
+		}
+	}
+}
 
 func TestRenderContract_V1Golden_HashPinned(t *testing.T) {
 	text, hash, err := RenderContract(goldenDoc())

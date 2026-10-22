@@ -24,6 +24,8 @@ const (
 	TopicInvitationCreated = "job.invitation_created"
 	TopicJobUpdated        = "job.updated"
 	TopicNDAVersionCreated = "job.nda_version_created"
+	// TopicJobReopened tells the live applicants that a job closed as hired is open again (Đợt 3 B9).
+	TopicJobReopened = "job.reopened"
 	// Wave 2 (spec 2026-10-21-dot2 D12): each names its recipients in recipient_ids.
 	TopicContractSent        = "job.contract_sent"
 	TopicContractChanged     = "job.contract_changed"
@@ -31,8 +33,17 @@ const (
 	TopicContractSigned      = "job.contract_signed"
 	TopicContractDeclined    = "job.contract_declined"
 	TopicContractCancelled   = "job.contract_cancelled"
+	TopicContractTerminated  = "job.contract_terminated"
+	// TopicContractTerminationResponse carries the other party's one answer to a termination.
+	TopicContractTerminationResponse = "job.contract_termination_response"
 	// Wave 2 part B: a signal for open board screens, never a notification.
 	TopicBoardChanged = "job.board_changed"
+	// Đợt 3 part C (plan 2026-10-22-dot3-phan-c, Q9): the freelancer's start plan and progress updates to
+	// the client; reminders to the freelancer (level 1) and warnings to both parties (levels 2 and 3).
+	TopicContractStartPlanned = "job.contract_start_planned"
+	TopicContractProgress     = "job.contract_progress"
+	TopicContractReminder     = "job.contract_reminder"
+	TopicContractOverdue      = "job.contract_overdue"
 )
 
 // eventSchemaVersion is the schema_version of every payload below.
@@ -55,11 +66,11 @@ type jobEvent struct {
 	JobTitle      string    `json:"job_title"`
 	ClientID      uuid.UUID `json:"client_id"`
 	// ContractID: the contract events (wave 2); with Version and RecipientIDs, never terms or amounts.
-	ContractID    uuid.UUID `json:"contract_id,omitzero"`
-	ProposalID    uuid.UUID `json:"proposal_id,omitzero"`
-	FreelancerID  uuid.UUID `json:"freelancer_id,omitzero"`
-	ClosedBy      string    `json:"closed_by,omitempty"`
-	Reason        string    `json:"reason,omitempty"`
+	ContractID   uuid.UUID `json:"contract_id,omitzero"`
+	ProposalID   uuid.UUID `json:"proposal_id,omitzero"`
+	FreelancerID uuid.UUID `json:"freelancer_id,omitzero"`
+	ClosedBy     string    `json:"closed_by,omitempty"`
+	Reason       string    `json:"reason,omitempty"`
 	// ApplicantIDs: nil is left out (proposal events), an empty non-nil slice is written as [] so a
 	// job.closed with no applicants still has the key. closedEvent guarantees non-nil.
 	ApplicantIDs []uuid.UUID `json:"applicant_ids,omitzero"`
@@ -74,7 +85,12 @@ type jobEvent struct {
 	// signed or applied yet, since the event is also the record of the version (D16).
 	Version      int         `json:"version,omitempty"`
 	RecipientIDs []uuid.UUID `json:"recipient_ids,omitzero"`
-	OccurredAt   time.Time   `json:"occurred_at"`
+	// job.contract_reminder and job.contract_overdue: the reminder kind, its level and the milestone it is
+	// about (0, left out, when none); never a date or a note.
+	Reminder     string    `json:"reminder,omitempty"`
+	Level        int       `json:"level,omitempty"`
+	MilestoneSeq int       `json:"milestone_seq,omitempty"`
+	OccurredAt   time.Time `json:"occurred_at"`
 }
 
 // proposalEvent is the payload of job.proposal_submitted and job.proposal_withdrawn.

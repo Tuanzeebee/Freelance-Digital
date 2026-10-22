@@ -40,6 +40,16 @@ describe('InProgressView', () => {
     expect(onOpen).toHaveBeenCalledWith('k1');
   });
 
+  it('marks a contract at reminder level 2 or 3 as overdue (Đợt 3 C7)', () => {
+    const at = (id: string, title: string, level: number) => ({ ...item(id, title, 'signed', null), progress_level: level });
+    m.lists = { freelancer: [at('k1', 'Website', 2), at('k2', 'Logo', 1)] };
+    render(<InProgressView lang="VN" role="freelancer" onOpen={vi.fn()} />);
+    const first = screen.getByText('Website').closest('div[class*="rounded-3xl"]') as HTMLElement;
+    expect(within(first).getByText('Quá hạn')).toBeTruthy();
+    const second = screen.getByText('Logo').closest('div[class*="rounded-3xl"]') as HTMLElement;
+    expect(within(second).queryByText('Quá hạn')).toBeNull();
+  });
+
   it('says so when nothing is in progress', () => {
     m.lists = { freelancer: [] };
     render(<InProgressView lang="VN" role="freelancer" onOpen={vi.fn()} />);

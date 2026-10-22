@@ -1,23 +1,33 @@
 'use client';
 // One contract (spec 2026-10-21-dot2 D18): the rendered document, what changed since the previous
-// version, each side's legal identity, signing, decline/cancel and the anchoring status. The client
+// version, each side's legal identity, signing, decline/cancel, terminating a signed contract and what
+// follows (Đợt 3 part B), the freelancer's progress (part C), and the anchoring status. The client
 // edits the terms here while the contract is a draft or sent; Thuê on the applicants page lands here.
-import React, { useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 
 import { ApiError, errorMessage } from '../../../lib/api';
 import {
   CONTRACT_NOTICES,
+  MAX_TERMINATION_TEXT,
   contractInputOf,
   contractStatusLabel,
   portfolioLabel,
+  reasonsFor,
   rightsLabel,
+  sameContractInput,
+  samePartyInput,
   termLabel,
+  terminationReasonLabel,
   termsChanges,
   useContract,
   useContractMutations,
+  useJobContracts,
   useContractProof,
   validateContract,
   validateParty,
+  validateTermination,
+  validateTerminationReply,
+  withSample,
   type BackgroundItem,
   type ContractInput,
   type ContractView,
@@ -27,10 +37,12 @@ import {
   type RightsKind,
 } from '../../../lib/contracts';
 import { formatDate } from '../../../lib/format';
-import { useJob } from '../../../lib/jobs';
+import { addDays, MAX_DAYS, reopenDeadline, useJob, useJobMutations, vnToday } from '../../../lib/jobs';
+import { requestOpen } from '../../../lib/nav';
 import MoneyInput from '../client/MoneyInput';
-import { DetailsLayout, Dialog, DIALOG_BTN, FilterTabs } from '../project-ui';
+import { ChoiceChips, DetailsLayout, Dialog, DIALOG_BTN, FilterTabs } from '../project-ui';
 import BoardTab from './BoardTab';
+import ProgressPanel from './ProgressPanel';
 
 type Lang = 'VN' | 'EN';
 type Errors = Record<string, string>;
@@ -43,6 +55,15 @@ const INPUT =
 const BADGE = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20';
 const ERR = 'text-[11px] font-bold text-red-600 dark:text-red-400';
 
+/** Quick picks of the editor (spec Đợt 3 A8), all within the contract rules (spec Đợt 2 D5). */
+const PICKS = {
+  reviewDays: [3, 5, 7, 14], // 3..14
+  revisions: [0, 1, 2, 3], // 0..3
+  licenseMonths: [12, 24, 36, 60], // 1..120
+  portfolioDays: [30, 60, 90, 180], // 1..365
+};
+const TERRITORIES: [string, string][] = [['Việt Nam', 'Vietnam'], ['Đông Nam Á', 'Southeast Asia'], ['Toàn cầu', 'Worldwide']];
+
 const RIGHTS: [RightsKind, string, string][] = [
   ['assignment', 'Client nắm quyền tài sản với sản phẩm; freelancer giữ quyền nhân thân (đứng tên tác giả).', 'The client owns the economic rights; the freelancer keeps the moral rights (credited as author).'],
   ['exclusive_license', 'Chỉ client được dùng trong thời hạn và lãnh thổ đã ghi; freelancer vẫn là chủ sở hữu.', 'Only the client may use it for the term and territory stated; the freelancer stays the owner.'],
@@ -53,12 +74,23 @@ const RIGHTS: [RightsKind, string, string][] = [
 const serverFields = (err: unknown): Errors | null =>
   err instanceof ApiError && err.code === 'VALIDATION_ERROR' ? ((err.details as { fields?: Errors } | undefined)?.fields ?? null) : null;
 
-function Field({ id, label, error, children }: { id: string; label: string; error?: string; children: React.ReactNode }) {
+/**
+ * A labelled field. `required` puts a visible star next to the label, outside it so the field's accessible
+ * name does not change; the input itself carries aria-required (spec Đợt 3 A2).
+ */
+function Field({ id, label, error, required, children }: { id: string; label: string; error?: string; required?: boolean; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className={LABEL}>
-        {label}
-      </label>
+      <div className="flex items-baseline gap-0.5">
+        <label htmlFor={id} className={LABEL}>
+          {label}
+        </label>
+        {required && (
+          <span aria-hidden="true" className="text-[10px] font-extrabold text-red-600 dark:text-red-400">
+            *
+          </span>
+        )}
+      </div>
       {children}
       {error && (
         <p id={`${id}-err`} className={ERR}>
@@ -102,9 +134,12 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
   const open = c.status === 'draft' || c.status === 'sent';
   const other = v.parties.find((p) => p.role !== party);
   const changes = v.previous ? termsChanges(v.previous.terms, v.terms, lang) : null;
-  // a board can only exist once the contract was signed, and stays readable after it is cancelled
-  const hasBoard = c.status === 'signed' || (c.status === 'cancelled' && c.signed_at !== null);
+  // a board can only exist once the contract was signed, and stays readable after it is cancelled or terminated
+  const hasBoard = c.status === 'signed' || ((c.status === 'cancelled' || c.status === 'terminated') && c.signed_at !== null);
   const onBoard = hasBoard && tab === 'board';
+  // what the forms below hold and is not saved yet; Loaded is keyed by version, so a save that makes a new
+  // version starts clean (spec Đợt 3 A4)
+  const [unsaved, setUnsaved] = useState<Unsaved>({ party: false, terms: false });
 
   return (
     <DetailsLayout
@@ -133,7 +168,7 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
       aside={
         <>
           <Notices lang={lang} />
-          {party && <Actions lang={lang} v={v} party={party} refetch={refetch} />}
+          {party && <Actions lang={lang} v={v} party={party} refetch={refetch} unsaved={unsaved} />}
           {party && (
             <div className={CARD}>
               <h3 className={H3}>{party === 'client' ? 'Freelancer' : 'Client'}</h3>
@@ -150,9 +185,11 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
           {t('Lý do', 'Reason')}: {c.decline_reason || c.cancel_reason}
         </p>
       )}
+      {!onBoard && v.termination && <Termination lang={lang} v={v} party={party} />}
+      {!onBoard && v.progress && <ProgressPanel lang={lang} v={v} />}
       {onBoard && <BoardTab lang={lang} contract={c} myRole={mine} />}
-      {!onBoard && party === 'client' && open && <Editor lang={lang} v={v} />}
-      {!onBoard && party === 'freelancer' && open && <PartyForm lang={lang} v={v} />}
+      {!onBoard && party === 'client' && open && <Editor lang={lang} v={v} onUnsaved={setUnsaved} />}
+      {!onBoard && party === 'freelancer' && open && <PartyForm lang={lang} v={v} onUnsaved={setUnsaved} />}
       {!onBoard && changes && (
         <section aria-label={t(`Thay đổi so với phiên bản ${v.previous!.version}`, `Changes since version ${v.previous!.version}`)} className={CARD}>
           <h3 className={H3}>{t(`Thay đổi so với phiên bản ${v.previous!.version}`, `Changes since version ${v.previous!.version}`)}</h3>
@@ -169,6 +206,7 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
           )}
         </section>
       )}
+      {!onBoard && <JobScope lang={lang} jobId={c.job_id} />}
       {!onBoard && (
         <div className={CARD}>
           <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-slate-800 dark:text-slate-200">{v.doc_text}</pre>
@@ -176,6 +214,50 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
       )}
     </DetailsLayout>
   );
+}
+
+/**
+ * The deliverables and target audience of the job as it is now (spec Đợt 3 A1); the contract text below holds
+ * the scope as agreed. Read through GET /jobs/:id with the viewer's own access: nothing shows when that read
+ * fails (a former freelancer gets a 404) or is only a summary. For an nda job the read is logged like any
+ * other (view_details, at most once an hour per account); the editor shares the same cached query.
+ */
+function JobScope({ lang, jobId }: { lang: Lang; jobId: string }) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const jv = useJob(jobId).data;
+  if (!jv || jv.access === 'summary') return null;
+  const deliverables = jv.job.deliverables ?? [];
+  const audience = jv.job.target_audience?.trim() ?? '';
+  if (deliverables.length === 0 && !audience) return null;
+  return (
+    <section aria-label={t('Yêu cầu của job', 'Job requirements')} className={CARD}>
+      <h3 className={H3}>{t('Yêu cầu của job', 'Job requirements')}</h3>
+      <p className="text-[11px] text-text-muted">
+        {t('Theo job hiện tại. Văn bản hợp đồng bên dưới là bản đã chốt.', 'As the job is now. The contract text below is what was agreed.')}
+      </p>
+      {deliverables.length > 0 && (
+        <div>
+          <p id="scope-deliverables" className={LABEL}>{t('Sản phẩm bàn giao', 'Deliverables')}</p>
+          <ul aria-labelledby="scope-deliverables" className="list-disc pl-4 space-y-0.5 text-xs text-slate-800 dark:text-slate-200">
+            {deliverables.map((d, i) => (
+              <li key={i} className="break-words">{d}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {audience && (
+        <div>
+          <p className={LABEL}>{t('Đối tượng người dùng mục tiêu', 'Target audience')}</p>
+          <p className="text-xs text-slate-800 dark:text-slate-200 break-words">{audience}</p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Said once at the top of a form that has starred fields. */
+function RequiredNote({ lang }: { lang: Lang }) {
+  return <p className="text-[11px] text-text-muted">{lang === 'VN' ? '* là trường bắt buộc' : '* marks a required field'}</p>;
 }
 
 function Notices({ lang }: { lang: Lang }) {
@@ -192,17 +274,33 @@ function Notices({ lang }: { lang: Lang }) {
 
 // --- signing, decline, cancel
 
-function Actions({ lang, v, party, refetch }: { lang: Lang; v: ContractView; party: PartyRole; refetch: () => unknown }) {
+/** Edits on screen that are not saved yet: the legal identity, and (client only) the terms. */
+interface Unsaved {
+  party: boolean;
+  terms: boolean;
+}
+
+function Actions({ lang, v, party, refetch, unsaved }: { lang: Lang; v: ContractView; party: PartyRole; refetch: () => unknown; unsaved: Unsaved }) {
   const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
   const c = v.contract;
-  const { sign, decline, cancel } = useContractMutations();
+  const { sign, decline, cancel, terminate } = useContractMutations();
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState('');
-  const [asking, setAsking] = useState<{ kind: 'decline' | 'cancel'; trigger: HTMLElement } | null>(null);
+  // initial: the reason the termination dialog opens with (late from the level 3 shortcut, Đợt 3 C4)
+  const [asking, setAsking] = useState<{ kind: 'decline' | 'cancel' | 'terminate'; trigger: HTMLElement; initial?: string } | null>(null);
   const signedAt = (r: PartyRole) => v.signatures.find((s) => s.role === r)?.signed_at;
   const canSign = c.status === 'sent' && !signedAt(party);
+  // A4: sign only what is saved: my own saved name and address are there and nothing of them is being edited.
+  // The other side's are the server's to check (400 PARTY_INFO_REQUIRED).
+  const mine = v.parties.find((p) => p.role === party);
+  const identityReady = !!mine?.legal_name.trim() && !!mine.address.trim() && !unsaved.party;
+  const hintId = useId();
   const canDecline = c.status === 'sent' && party === 'freelancer';
-  const canCancel = c.status === 'signed' || (party === 'client' && (c.status === 'draft' || c.status === 'sent'));
+  // before signing the client withdraws the contract; once signed either party terminates it (Đợt 3 B1)
+  const canCancel = party === 'client' && (c.status === 'draft' || c.status === 'sent');
+  const canTerminate = c.status === 'signed';
+  // at level 3 the client's way out comes first, with late already picked (Đợt 3 C4)
+  const shortcut = canTerminate && party === 'client' && (v.progress?.level ?? 0) >= 3;
 
   const doSign = async () => {
     setError('');
@@ -217,6 +315,15 @@ function Actions({ lang, v, party, refetch }: { lang: Lang; v: ContractView; par
   if (c.status !== 'sent' && c.status !== 'signed' && !canCancel) return null;
   return (
     <div className={CARD}>
+      {shortcut && (
+        <button
+          type="button"
+          onClick={(e) => setAsking({ kind: 'terminate', trigger: e.currentTarget, initial: 'late' })}
+          className={`${DIALOG_BTN.danger} w-full`}
+        >
+          {t('Chấm dứt & tìm người khác', 'Terminate & find someone else')}
+        </button>
+      )}
       {(c.status === 'sent' || c.status === 'signed') && (
         <ul className="space-y-1">
           {(['client', 'freelancer'] as const).map((r) => {
@@ -235,7 +342,26 @@ function Actions({ lang, v, party, refetch }: { lang: Lang; v: ContractView; par
             <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5" />
             <span>{t(`Tôi đã đọc và đồng ý với hợp đồng phiên bản ${c.version}`, `I have read and agree to version ${c.version} of the contract`)}</span>
           </label>
-          <button type="button" disabled={!agreed || sign.isPending} onClick={doSign} className={`${DIALOG_BTN.primary} w-full`}>
+          {!identityReady && (
+            <p id={hintId} className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+              {t('Lưu thông tin pháp lý trước khi ký.', 'Save your legal details before signing.')}
+            </p>
+          )}
+          {identityReady && unsaved.terms && (
+            <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+              {t(
+                `Bạn có điều khoản chưa lưu. Ký là ký phiên bản ${c.version} đã gửi, không gồm các thay đổi đó.`,
+                `You have unsaved terms. Signing signs version ${c.version} as sent, without those changes.`,
+              )}
+            </p>
+          )}
+          <button
+            type="button"
+            disabled={!agreed || !identityReady || sign.isPending}
+            onClick={doSign}
+            aria-describedby={identityReady ? undefined : hintId}
+            className={`${DIALOG_BTN.primary} w-full`}
+          >
             {t('Ký hợp đồng', 'Sign the contract')}
           </button>
         </>
@@ -256,8 +382,24 @@ function Actions({ lang, v, party, refetch }: { lang: Lang; v: ContractView; par
             {t('Huỷ hợp đồng', 'Cancel the contract')}
           </button>
         )}
+        {canTerminate && !shortcut && (
+          <button type="button" onClick={(e) => setAsking({ kind: 'terminate', trigger: e.currentTarget })} className={DIALOG_BTN.cancel}>
+            {t('Chấm dứt hợp đồng', 'Terminate the contract')}
+          </button>
+        )}
       </div>
-      {asking && (
+      {asking?.kind === 'terminate' && (
+        <TerminateDialog
+          lang={lang}
+          party={party}
+          initial={asking.initial}
+          trigger={asking.trigger}
+          pending={terminate.isPending}
+          onClose={() => setAsking(null)}
+          onConfirm={(reasonCode, explanation) => terminate.mutateAsync({ id: c.id, reasonCode, explanation })}
+        />
+      )}
+      {asking && asking.kind !== 'terminate' && (
         <ReasonDialog
           lang={lang}
           kind={asking.kind}
@@ -268,6 +410,267 @@ function Actions({ lang, v, party, refetch }: { lang: Lang; v: ContractView; par
         />
       )}
     </div>
+  );
+}
+
+/**
+ * Terminating a signed contract (Đợt 3 B4, B12): a reason of the party's own list and an explanation. Picking a
+ * reason fills its sample sentence in only while the explanation is empty (A9); only the two fields are sent.
+ * `initial` opens it with that reason picked and its sample filled in (the level 3 shortcut, C4).
+ */
+function TerminateDialog({ lang, party, initial = '', trigger, pending, onClose, onConfirm }: {
+  lang: Lang;
+  party: PartyRole;
+  initial?: string;
+  trigger: HTMLElement;
+  pending: boolean;
+  onClose: () => void;
+  onConfirm: (reasonCode: string, explanation: string) => Promise<unknown>;
+}) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const [code, setCode] = useState(initial);
+  const [text, setText] = useState(() => (initial ? withSample('', initial, lang) : ''));
+  const [error, setError] = useState('');
+  const invalid = Object.keys(validateTermination(party, code, text, lang)).length > 0;
+  const pick = (next: string) => {
+    setCode(next);
+    setText((cur) => withSample(cur, next, lang));
+  };
+  const confirm = async () => {
+    setError('');
+    try {
+      await onConfirm(code, text.trim());
+      onClose();
+    } catch (err) {
+      setError(errorMessage(err, lang));
+    }
+  };
+  return (
+    <Dialog
+      title={t('Chấm dứt hợp đồng', 'Terminate the contract')}
+      onClose={onClose}
+      returnFocusTo={trigger}
+      actions={
+        <>
+          <button type="button" onClick={onClose} className={DIALOG_BTN.cancel}>
+            {t('Quay lại', 'Back')}
+          </button>
+          <button type="button" disabled={invalid || pending} onClick={confirm} className={DIALOG_BTN.danger}>
+            {t('Xác nhận chấm dứt', 'Confirm termination')}
+          </button>
+        </>
+      }
+    >
+      <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+        {t(
+          'Chấm dứt có hiệu lực ngay, bảng task sẽ khoá và không hoàn tác được. Bên kia được báo và có thể gửi giải trình một lần.',
+          'Termination takes effect at once and the task board locks; it cannot be undone. The other party is told and may reply once.',
+        )}
+      </p>
+      <Field id="termination-reason" label={t('Lý do chấm dứt', 'Reason for terminating')} required>
+        <select id="termination-reason" aria-required value={code} onChange={(e) => pick(e.target.value)} className={INPUT}>
+          <option value="">{t('Chọn lý do', 'Choose a reason')}</option>
+          {reasonsFor(party).map((r) => (
+            <option key={r.code} value={r.code}>
+              {r.label[lang === 'VN' ? 0 : 1]}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field id="termination-explanation" label={t('Giải thích', 'Explanation')} required>
+        <textarea
+          id="termination-explanation"
+          aria-required
+          value={text}
+          maxLength={MAX_TERMINATION_TEXT}
+          rows={4}
+          onChange={(e) => setText(e.target.value)}
+          className={INPUT}
+        />
+      </Field>
+      {error && (
+        <p role="alert" className={ERR}>
+          {error}
+        </p>
+      )}
+    </Dialog>
+  );
+}
+
+/**
+ * A terminated contract (Đợt 3 B3, B5, B12): who ended it, why and when, to both parties and moderators; the
+ * other party's one reply, or the box to write it; and for the client the way on to a replacement.
+ */
+function Termination({ lang, v, party }: { lang: Lang; v: ContractView; party: PartyRole | null }) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const tv = v.termination!;
+  const who = (r: PartyRole) => (r === 'client' ? 'Client' : 'Freelancer');
+  const title = t('Hợp đồng đã chấm dứt', 'Contract terminated');
+  return (
+    <section aria-label={title} className={CARD}>
+      <h3 className={H3}>{title}</h3>
+      <p className="text-xs font-bold text-slate-900 dark:text-white">
+        {t(`${who(tv.by_role)} đã chấm dứt hợp đồng ngày ${formatDate(tv.at, lang)}.`, `${who(tv.by_role)} terminated the contract on ${formatDate(tv.at, lang)}.`)}
+      </p>
+      <p className="text-xs text-slate-700 dark:text-slate-300">
+        <span className="font-bold">{t('Lý do', 'Reason')}:</span> {terminationReasonLabel(tv.reason_code, lang)}
+      </p>
+      <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-words">{tv.explanation}</p>
+      {tv.response ? (
+        <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-1">
+          <p className="text-xs font-bold text-slate-900 dark:text-white">
+            {t(`Giải trình của ${who(tv.response.role)}`, `Reply from the ${who(tv.response.role).toLowerCase()}`)} · {formatDate(tv.response.at, lang)}
+          </p>
+          <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-words">{tv.response.text}</p>
+        </div>
+      ) : party && party !== tv.by_role ? (
+        <Reply lang={lang} id={v.contract.id} />
+      ) : (
+        <p className="text-[11px] text-text-muted">
+          {party ? t('Bên kia chưa gửi giải trình.', 'No reply from the other party yet.') : t('Chưa có giải trình.', 'No reply yet.')}
+        </p>
+      )}
+      {party === 'client' && <NextSteps lang={lang} jobId={v.contract.job_id} contractId={v.contract.id} />}
+    </section>
+  );
+}
+
+function Reply({ lang, id }: { lang: Lang; id: string }) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const { respond } = useContractMutations();
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  const invalid = Object.keys(validateTerminationReply(text, lang)).length > 0;
+  const send = async () => {
+    setError('');
+    try {
+      await respond.mutateAsync({ id, text: text.trim() });
+    } catch (err) {
+      setError(errorMessage(err, lang));
+    }
+  };
+  return (
+    <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+      <Field id="termination-reply" label={t('Giải trình của bạn', 'Your reply')}>
+        <textarea id="termination-reply" value={text} maxLength={MAX_TERMINATION_TEXT} rows={3} onChange={(e) => setText(e.target.value)} className={INPUT} />
+      </Field>
+      <p className="text-[11px] text-text-muted">
+        {t('Chỉ gửi được một lần và được lưu làm bằng chứng, không sửa được.', 'You can send it once; it is kept as evidence and cannot be edited.')}
+      </p>
+      {error && (
+        <p role="alert" className={ERR}>
+          {error}
+        </p>
+      )}
+      <button type="button" disabled={invalid || respond.isPending} onClick={send} className={DIALOG_BTN.primary}>
+        {t('Gửi giải trình', 'Send the reply')}
+      </button>
+    </div>
+  );
+}
+
+type NextTab = 'job-applicants' | 'ai-matching';
+
+/**
+ * The client's way on (Đợt 3 B8–B10): a job closed as hired is reopened first, with a deadline; once it is
+ * open, the buttons go straight to its applicants or to AI Matching. Only the job's latest contract reopens
+ * it: an older terminated one of a job hired again since offers nothing (the server would answer 409).
+ */
+function NextSteps({ lang, jobId, contractId }: { lang: Lang; jobId: string; contractId: string }) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const job = useJob(jobId).data?.job;
+  const latest = useJobContracts(jobId).data?.[0]; // newest first
+  const [reopening, setReopening] = useState<{ to: NextTab; trigger: HTMLElement } | null>(null);
+  if (!job) return null;
+  const go = (to: NextTab) => requestOpen({ role: 'client', tab: to, jobId });
+  const closedHired = job.status === 'closed' && job.close_reason === 'hired' && latest?.id === contractId;
+  if (!closedHired && job.status !== 'open') return null;
+  const click = (to: NextTab) => (e: React.MouseEvent<HTMLButtonElement>) => (closedHired ? setReopening({ to, trigger: e.currentTarget }) : go(to));
+  return (
+    <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-2">
+      <button type="button" onClick={click('job-applicants')} className={DIALOG_BTN.primary}>
+        {closedHired ? t('Mở lại job để tìm người mới', 'Reopen the job to find someone new') : t('Xem ứng viên của job', 'See the job’s applicants')}
+      </button>
+      <button type="button" onClick={click('ai-matching')} className={DIALOG_BTN.cancel}>
+        {t('Mời người thay thế', 'Invite a replacement')}
+      </button>
+      {reopening && (
+        <ReopenDialog
+          lang={lang}
+          jobId={jobId}
+          initial={reopenDeadline(job, vnToday(new Date()))}
+          trigger={reopening.trigger}
+          onClose={() => setReopening(null)}
+          onDone={() => go(reopening.to)}
+        />
+      )}
+    </div>
+  );
+}
+
+function ReopenDialog({ lang, jobId, initial, trigger, onClose, onDone }: {
+  lang: Lang;
+  jobId: string;
+  initial: string;
+  trigger: HTMLElement;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const { reopen } = useJobMutations();
+  const [deadline, setDeadline] = useState(initial);
+  const [error, setError] = useState('');
+  const today = vnToday(new Date());
+  const confirm = async () => {
+    setError('');
+    try {
+      await reopen.mutateAsync({ jobId, deadline });
+      onClose();
+      onDone();
+    } catch (err) {
+      setError(serverFields(err)?.deadline ?? errorMessage(err, lang));
+    }
+  };
+  return (
+    <Dialog
+      title={t('Mở lại job', 'Reopen the job')}
+      onClose={onClose}
+      returnFocusTo={trigger}
+      actions={
+        <>
+          <button type="button" onClick={onClose} className={DIALOG_BTN.cancel}>
+            {t('Quay lại', 'Back')}
+          </button>
+          <button type="button" disabled={!deadline || reopen.isPending} onClick={confirm} className={DIALOG_BTN.primary}>
+            {t('Mở lại job', 'Reopen the job')}
+          </button>
+        </>
+      }
+    >
+      <p className="text-xs text-text-muted">
+        {t(
+          'Job mở lại cho ứng viên. Những người còn đang ứng tuyển sẽ được báo; nếu đổi hạn chót, họ cần xác nhận lại đề xuất.',
+          'The job opens to applicants again. Those still applying are told; if the deadline changes, they must reconfirm their proposal.',
+        )}
+      </p>
+      <Field id="reopen-deadline" label={t('Hạn chót mới', 'New deadline')} required>
+        <input
+          id="reopen-deadline"
+          type="date"
+          aria-required
+          value={deadline}
+          min={addDays(today, 1)}
+          max={addDays(today, MAX_DAYS)}
+          onChange={(e) => setDeadline(e.target.value)}
+          className={INPUT}
+        />
+      </Field>
+      {error && (
+        <p role="alert" className={ERR}>
+          {error}
+        </p>
+      )}
+    </Dialog>
   );
 }
 
@@ -307,8 +710,8 @@ function ReasonDialog({ lang, kind, trigger, pending, onClose, onConfirm }: {
         </>
       }
     >
-      <Field id="contract-reason" label={t('Lý do', 'Reason')}>
-        <textarea id="contract-reason" value={reason} maxLength={500} rows={3} onChange={(e) => setReason(e.target.value)} className={INPUT} />
+      <Field id="contract-reason" label={t('Lý do', 'Reason')} required>
+        <textarea id="contract-reason" aria-required value={reason} maxLength={500} rows={3} onChange={(e) => setReason(e.target.value)} className={INPUT} />
       </Field>
       {error && (
         <p role="alert" className={ERR}>
@@ -334,11 +737,11 @@ function PartyFields({ lang, role, value, onChange, errors }: {
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Field id="party-name" label={t('Tên pháp lý', 'Legal name')} error={errors.legal_name}>
-          <input id="party-name" value={value.legal_name} maxLength={200} onChange={(e) => onChange({ ...value, legal_name: e.target.value })} className={INPUT} />
+        <Field id="party-name" label={t('Tên pháp lý', 'Legal name')} error={errors.legal_name} required>
+          <input id="party-name" aria-required value={value.legal_name} maxLength={200} onChange={(e) => onChange({ ...value, legal_name: e.target.value })} className={INPUT} />
         </Field>
-        <Field id="party-address" label={t('Địa chỉ', 'Address')} error={errors.address}>
-          <input id="party-address" value={value.address} maxLength={300} onChange={(e) => onChange({ ...value, address: e.target.value })} className={INPUT} />
+        <Field id="party-address" label={t('Địa chỉ', 'Address')} error={errors.address} required>
+          <input id="party-address" aria-required value={value.address} maxLength={300} onChange={(e) => onChange({ ...value, address: e.target.value })} className={INPUT} />
         </Field>
       </div>
       {role === 'freelancer' && (
@@ -375,10 +778,12 @@ function partyOf(v: ContractView, role: PartyRole): PartyInput {
   return role === 'freelancer' ? { ...base, background: p?.background ?? [] } : base;
 }
 
-function PartyForm({ lang, v }: { lang: Lang; v: ContractView }) {
+function PartyForm({ lang, v, onUnsaved }: { lang: Lang; v: ContractView; onUnsaved: (u: Unsaved) => void }) {
   const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
   const { setParty } = useContractMutations();
   const [value, setValue] = useState(() => partyOf(v, 'freelancer'));
+  const partyUnsaved = !samePartyInput(value, partyOf(v, 'freelancer'));
+  useEffect(() => onUnsaved({ party: partyUnsaved, terms: false }), [partyUnsaved, onUnsaved]);
   const [errors, setErrors] = useState<Errors>({});
   const [error, setError] = useState('');
   const save = async () => {
@@ -397,6 +802,7 @@ function PartyForm({ lang, v }: { lang: Lang; v: ContractView }) {
   return (
     <div className={CARD}>
       <h3 className={H3}>{t('Thông tin pháp lý của bạn', 'Your legal identity')}</h3>
+      <RequiredNote lang={lang} />
       <p className="text-[11px] text-text-muted">
         {t('Đổi thông tin này tạo phiên bản hợp đồng mới; chữ ký trên phiên bản cũ hết hiệu lực.', 'Changing this makes a new contract version; signatures on the old one no longer count.')}
       </p>
@@ -424,7 +830,7 @@ interface Row {
   max_revisions: number;
 }
 
-function Editor({ lang, v }: { lang: Lang; v: ContractView }) {
+function Editor({ lang, v, onUnsaved }: { lang: Lang; v: ContractView; onUnsaved: (u: Unsaved) => void }) {
   const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
   const c = v.contract;
   const { update, setParty, send } = useContractMutations();
@@ -439,9 +845,12 @@ function Editor({ lang, v }: { lang: Lang; v: ContractView }) {
   const busy = update.isPending || setParty.isPending || send.isPending;
   const set = (patch: Partial<typeof terms>) => setTerms({ ...terms, ...patch });
   const setRow = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const input: ContractInput = { ...terms, milestones: rows.map(({ amount, ...r }) => ({ ...r, amount_vnd: Number(amount) || 0 })) };
+  const partyUnsaved = !samePartyInput(party, partyOf(v, 'client'));
+  const termsUnsaved = !sameContractInput(input, init);
+  useEffect(() => onUnsaved({ party: partyUnsaved, terms: termsUnsaved }), [partyUnsaved, termsUnsaved, onUnsaved]);
 
   const save = async (sending: boolean) => {
-    const input: ContractInput = { ...terms, milestones: rows.map(({ amount, ...r }) => ({ ...r, amount_vnd: Number(amount) || 0 })) };
     // the identity may wait while drafting, but signing needs it, so sending does too
     const withParty = sending || !!(party.legal_name.trim() || party.address.trim());
     const e = { ...validateContract(input, new Date(), lang), ...(withParty ? validateParty(party, 'client', lang) : {}) };
@@ -459,16 +868,22 @@ function Editor({ lang, v }: { lang: Lang; v: ContractView }) {
     }
   };
 
-  const num = (id: string, label: string, value: number, onChange: (n: number) => void, error?: string) => (
-    <Field id={id} label={label} error={error}>
+  // every number of the editor is required (review days, revisions, license term, portfolio days); each has
+  // quick picks that only fill the field in
+  const num = (id: string, label: string, value: number, onChange: (n: number) => void, error: string | undefined,
+    picks: { values: number[]; unit: [string, string]; ariaLabel: string }) => (
+    <Field id={id} label={label} error={error} required>
       <input id={id} type="number" inputMode="numeric" value={value} onChange={(e) => onChange(Number(e.target.value))} className={INPUT}
-        aria-invalid={!!error} aria-describedby={error ? `${id}-err` : undefined} />
+        aria-required aria-invalid={!!error} aria-describedby={error ? `${id}-err` : undefined} />
+      <ChoiceChips ariaLabel={picks.ariaLabel} value={value} onPick={onChange}
+        options={picks.values.map((n) => ({ value: n, label: `${n} ${t(...picks.unit)}` }))} />
     </Field>
   );
 
   return (
     <div className={CARD}>
       <h3 className={H3}>{t('Soạn hợp đồng', 'Edit the contract')}</h3>
+      <RequiredNote lang={lang} />
       {c.status === 'sent' && (
         <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
           {t(
@@ -492,22 +907,24 @@ function Editor({ lang, v }: { lang: Lang; v: ContractView }) {
           return (
             <div key={i} className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-800 space-y-2">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <Field id={`ms-${i}-title`} label={t(`Tiêu đề milestone ${n}`, `Milestone ${n} title`)} error={errors[k('title')]}>
-                  <input id={`ms-${i}-title`} value={r.title} maxLength={120} onChange={(e) => setRow(i, { title: e.target.value })} className={INPUT}
+                <Field id={`ms-${i}-title`} label={t(`Tiêu đề milestone ${n}`, `Milestone ${n} title`)} error={errors[k('title')]} required>
+                  <input id={`ms-${i}-title`} aria-required value={r.title} maxLength={120} onChange={(e) => setRow(i, { title: e.target.value })} className={INPUT}
                     aria-invalid={!!errors[k('title')]} />
                 </Field>
-                <Field id={`ms-${i}-amount`} label={t(`Giá trị (VND)`, `Amount (VND)`)} error={errors[k('amount_vnd')]}>
-                  <MoneyInput value={r.amount} onChange={(d) => setRow(i, { amount: d })} ariaLabel={t(`Giá trị milestone ${n}`, `Milestone ${n} amount`)}
+                <Field id={`ms-${i}-amount`} label={t(`Giá trị (VND)`, `Amount (VND)`)} error={errors[k('amount_vnd')]} required>
+                  <MoneyInput required value={r.amount} onChange={(d) => setRow(i, { amount: d })} ariaLabel={t(`Giá trị milestone ${n}`, `Milestone ${n} amount`)}
                     invalid={!!errors[k('amount_vnd')]} describedBy={errors[k('amount_vnd')] ? `ms-${i}-amount-err` : undefined} />
                 </Field>
-                <Field id={`ms-${i}-due`} label={t(`Hạn milestone ${n}`, `Milestone ${n} due date`)} error={errors[k('due_date')]}>
-                  <input id={`ms-${i}-due`} type="date" value={r.due_date} onChange={(e) => setRow(i, { due_date: e.target.value })} className={INPUT}
+                <Field id={`ms-${i}-due`} label={t(`Hạn milestone ${n}`, `Milestone ${n} due date`)} error={errors[k('due_date')]} required>
+                  <input id={`ms-${i}-due`} type="date" aria-required value={r.due_date} onChange={(e) => setRow(i, { due_date: e.target.value })} className={INPUT}
                     aria-invalid={!!errors[k('due_date')]} />
                 </Field>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 items-end">
-                {num(`ms-${i}-review`, t(`Ngày nghiệm thu milestone ${n}`, `Milestone ${n} review days`), r.review_days, (x) => setRow(i, { review_days: x }), errors[k('review_days')])}
-                {num(`ms-${i}-rev`, t(`Số lần sửa milestone ${n}`, `Milestone ${n} revisions`), r.max_revisions, (x) => setRow(i, { max_revisions: x }), errors[k('max_revisions')])}
+                {num(`ms-${i}-review`, t(`Ngày nghiệm thu milestone ${n}`, `Milestone ${n} review days`), r.review_days, (x) => setRow(i, { review_days: x }), errors[k('review_days')],
+                  { values: PICKS.reviewDays, unit: ['ngày', 'days'], ariaLabel: t(`Chọn nhanh ngày nghiệm thu milestone ${n}`, `Quick pick: milestone ${n} review days`) })}
+                {num(`ms-${i}-rev`, t(`Số lần sửa milestone ${n}`, `Milestone ${n} revisions`), r.max_revisions, (x) => setRow(i, { max_revisions: x }), errors[k('max_revisions')],
+                  { values: PICKS.revisions, unit: ['lần', 'times'], ariaLabel: t(`Chọn nhanh số lần sửa milestone ${n}`, `Quick pick: milestone ${n} revisions`) })}
                 <button type="button" disabled={rows.length <= 1} onClick={() => setRows(rows.filter((_, j) => j !== i))} className={DIALOG_BTN.cancel}>
                   {t(`Xoá milestone ${n}`, `Remove milestone ${n}`)}
                 </button>
@@ -536,9 +953,12 @@ function Editor({ lang, v }: { lang: Lang; v: ContractView }) {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {terms.rights_kind !== 'assignment' &&
-            num('license-term', t('Thời hạn license (tháng)', 'License term (months)'), terms.license_term_months, (x) => set({ license_term_months: x }), errors.license_term_months)}
-          <Field id="territory" label={t('Lãnh thổ', 'Territory')} error={errors.territory}>
-            <input id="territory" value={terms.territory} maxLength={100} onChange={(e) => set({ territory: e.target.value })} className={INPUT} />
+            num('license-term', t('Thời hạn license (tháng)', 'License term (months)'), terms.license_term_months, (x) => set({ license_term_months: x }), errors.license_term_months,
+              { values: PICKS.licenseMonths, unit: ['tháng', 'months'], ariaLabel: t('Chọn nhanh thời hạn license', 'Quick pick: license term') })}
+          <Field id="territory" label={t('Lãnh thổ', 'Territory')} error={errors.territory} required>
+            <input id="territory" aria-required value={terms.territory} maxLength={100} onChange={(e) => set({ territory: e.target.value })} className={INPUT} />
+            <ChoiceChips ariaLabel={t('Chọn nhanh lãnh thổ', 'Quick pick: territory')} value={terms.territory} onPick={(x) => set({ territory: x })}
+              options={TERRITORIES.map(([vn, en]) => ({ value: vn, label: t(vn, en) }))} />
           </Field>
           <Field id="field" label={t('Lĩnh vực', 'Field')} error={errors.field}>
             <input id="field" value={terms.field} maxLength={200} onChange={(e) => set({ field: e.target.value })} className={INPUT} />
@@ -555,7 +975,8 @@ function Editor({ lang, v }: { lang: Lang; v: ContractView }) {
             </select>
           </Field>
           {terms.portfolio === 'after_days' &&
-            num('portfolio-days', t('Portfolio sau (ngày)', 'Portfolio after (days)'), terms.portfolio_days, (x) => set({ portfolio_days: x }), errors.portfolio_days)}
+            num('portfolio-days', t('Portfolio sau (ngày)', 'Portfolio after (days)'), terms.portfolio_days, (x) => set({ portfolio_days: x }), errors.portfolio_days,
+              { values: PICKS.portfolioDays, unit: ['ngày', 'days'], ariaLabel: t('Chọn nhanh số ngày portfolio', 'Quick pick: portfolio days') })}
         </div>
       </fieldset>
 

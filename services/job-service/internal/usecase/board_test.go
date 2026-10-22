@@ -222,3 +222,27 @@ func TestValidateColumnName(t *testing.T) {
 		}
 	}
 }
+
+func TestMilestoneSummaries_PerMilestone(t *testing.T) {
+	cols, cards, items := board3(t)
+	one, two := 1, 2
+	cards[0].MilestoneSeq, cards[1].MilestoneSeq = &one, &one // A (2 of 2 done) and B (1 of 3)
+	ms := []entity.Milestone{{Seq: 1}, {Seq: 2}, {Seq: 3}}
+	got := MilestoneSummaries(cols, cards, items, ms, time.Now())
+	want := []MilestoneProgress{{Seq: 1, Percent: 60, UnitsTotal: 5}, {Seq: 2}, {Seq: 3}}
+	if len(got) != len(want) {
+		t.Fatalf("got %+v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("milestone %d: got %+v, want %+v (C has no milestone and counts for none)", i, got[i], want[i])
+		}
+	}
+	cards[2].MilestoneSeq = &two
+	if got := MilestoneSummaries(cols, cards, items, ms, time.Now()); got[1] != (MilestoneProgress{Seq: 2, Percent: 0, UnitsTotal: 1}) {
+		t.Fatalf("C on milestone 2: %+v", got[1])
+	}
+	if got := MilestoneSummaries(nil, nil, nil, nil, time.Now()); got == nil || len(got) != 0 {
+		t.Fatalf("no milestones: %#v, want an empty list", got)
+	}
+}

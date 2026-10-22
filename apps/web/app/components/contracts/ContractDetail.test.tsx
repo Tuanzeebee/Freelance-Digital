@@ -14,6 +14,10 @@ const m = vi.hoisted(() => ({
   view: null as unknown as ContractView,
   proof: undefined as ContractProof | undefined,
   visibility: 'public',
+  // what GET /jobs/:id gave the viewer: full or summary, or undefined when it failed (a 404)
+  jobAccess: 'full' as 'full' | 'summary' | undefined,
+  deliverables: [] as string[],
+  audience: '',
   refetch: vi.fn(),
   update: vi.fn(),
   setParty: vi.fn(),
@@ -21,6 +25,15 @@ const m = vi.hoisted(() => ({
   sign: vi.fn(),
   decline: vi.fn(),
   cancel: vi.fn(),
+  terminate: vi.fn(),
+  respond: vi.fn(),
+  reopen: vi.fn(),
+  open: vi.fn(),
+  // the job as its owner reads it (Đợt 3 B8: reopening a job closed as hired), and its contracts, newest first
+  jobContracts: [] as { id: string; status: string }[],
+  jobStatus: 'open',
+  closeReason: '',
+  deadline: '',
 }));
 
 vi.mock('../../../lib/contracts', async (orig) => {
@@ -32,14 +45,26 @@ vi.mock('../../../lib/contracts', async (orig) => {
     useContractProof: () => ({ data: m.proof }),
     useContractMutations: () => ({
       update: mut(m.update), setParty: mut(m.setParty), send: mut(m.send), sign: mut(m.sign), decline: mut(m.decline), cancel: mut(m.cancel),
+      terminate: mut(m.terminate), respond: mut(m.respond), startPlan: mut(vi.fn()), progress: mut(vi.fn()),
     }),
+    useJobContracts: () => ({ data: m.jobContracts }),
   };
 });
 vi.mock('./BoardTab', () => ({ default: (p: { myRole: string }) => <div data-testid="board-tab">{p.myRole}</div> }));
 vi.mock('../../../lib/jobs', async (orig) => ({
   ...(await orig<typeof import('../../../lib/jobs')>()),
-  useJob: () => ({ data: { job: { id: 'j1', visibility: m.visibility } } }),
+  useJob: () => ({
+    data: m.jobAccess && {
+      access: m.jobAccess,
+      job: {
+        id: 'j1', visibility: m.visibility, deliverables: m.deliverables, target_audience: m.audience,
+        status: m.jobStatus, close_reason: m.closeReason, deadline: m.deadline, duration_days: 14,
+      },
+    },
+  }),
+  useJobMutations: () => ({ reopen: { mutateAsync: m.reopen, isPending: false } }),
 }));
+vi.mock('../../../lib/nav', async (orig) => ({ ...(await orig<typeof import('../../../lib/nav')>()), requestOpen: m.open }));
 
 const HASH = 'ab'.repeat(32);
 const milestone = { id: 'm1', seq: 1, title: 'Hoàn thiện', amount_vnd: 5_000_000, due_date: D1, review_days: 5, max_revisions: 2 };
@@ -58,7 +83,7 @@ function view(status: ContractView['contract']['status'], myRole: ContractView['
     contract: {
       id: 'k1', job_id: 'j1', proposal_id: 'p1', client_id: 'c1', freelancer_id: 'f1', status, version: 2, template: 'contract-v1',
       rights_kind: 'assignment', license_term_months: 0, territory: 'Việt Nam', field: '', portfolio: 'allowed', portfolio_days: 0,
-      nda_version: 0, decline_reason: '', cancel_reason: '', sent_at: status === 'draft' ? null : '2026-10-21T01:00:00Z', signed_at: null,
+      nda_version: 0, decline_reason: '', cancel_reason: '', terminated_by: '', termination_reason: '', sent_at: status === 'draft' ? null : '2026-10-21T01:00:00Z', signed_at: null,
       closed_at: null, created_at: '2026-10-21T00:00:00Z', updated_at: '2026-10-21T01:00:00Z',
     },
     contract_hash: HASH,
@@ -74,6 +99,8 @@ function view(status: ContractView['contract']['status'], myRole: ContractView['
     previous: null,
     job_title: 'Website nông sản',
     my_role: myRole,
+    termination: null,
+    progress: null,
     ...over,
   };
 }
@@ -88,7 +115,15 @@ describe('ContractDetail', () => {
   beforeEach(() => {
     m.proof = undefined;
     m.visibility = 'public';
-    for (const f of [m.refetch, m.update, m.setParty, m.send, m.sign, m.decline, m.cancel]) f.mockReset().mockResolvedValue({});
+    m.jobAccess = 'full';
+    m.deliverables = [];
+    m.audience = '';
+    for (const f of [m.refetch, m.update, m.setParty, m.send, m.sign, m.decline, m.cancel, m.terminate, m.respond, m.reopen, m.open]) {
+      f.mockReset().mockResolvedValue({});
+    }
+    m.jobStatus = 'open';
+    m.closeReason = '';
+    m.deadline = '';
   });
   afterEach(cleanup);
 
@@ -101,6 +136,82 @@ describe('ContractDetail', () => {
     expect(screen.getByText('Mẫu hợp đồng chưa được luật sư xem.')).toBeTruthy();
   });
 
+  describe('job requirements (spec Đợt 3 A1)', () => {
+    const scope = () => screen.queryByRole('region', { name: 'Yêu cầu của job' });
+
+    it.each(['client', 'freelancer'] as const)('the %s sees the deliverables and audience above the document, marked as the current job', (role) => {
+      m.deliverables = ['Logo', 'Bộ nhận diện'];
+      m.audience = 'Doanh nghiệp B2B';
+      show(view('sent', role));
+      const box = scope()!;
+      expect(Array.from(box.querySelectorAll('li')).map((li) => li.textContent)).toEqual(['Logo', 'Bộ nhận diện']);
+      expect(within(box).getByText('Doanh nghiệp B2B')).toBeTruthy();
+      expect(within(box).getByText('Theo job hiện tại. Văn bản hợp đồng bên dưới là bản đã chốt.')).toBeTruthy();
+      expect(box.compareDocumentPosition(screen.getByText(/HỢP ĐỒNG DỊCH VỤ/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('hides the job requirements when the job cannot be read in full', () => {
+      m.deliverables = ['Logo'];
+      m.audience = 'Doanh nghiệp B2B';
+      m.jobAccess = undefined; // e.g. the freelancer of a cancelled contract gets a 404
+      show(view('cancelled', 'freelancer'));
+      expect(scope()).toBeNull();
+      cleanup();
+      m.jobAccess = 'summary';
+      show(view('sent', 'freelancer'));
+      expect(scope()).toBeNull();
+    });
+
+    it('has no box when the client left both empty, and none on the task board tab', () => {
+      show(view('sent', 'freelancer'));
+      expect(scope()).toBeNull();
+      cleanup();
+      m.deliverables = ['Logo'];
+      m.view = view('signed', 'client', { contract: { ...view('signed', 'client').contract, signed_at: '2026-10-21T02:00:00Z' } });
+      render(<ContractDetail lang="VN" id="k1" onBack={vi.fn()} initialTab="board" />);
+      expect(screen.getByTestId('board-tab')).toBeTruthy();
+      expect(scope()).toBeNull();
+    });
+  });
+
+  describe('required fields (spec Đợt 3 A2)', () => {
+    /** The visible star sits next to the label, outside it, so the field's accessible name stays the same. */
+    const starred = (label: string) => screen.getByText(label, { selector: 'label' }).nextElementSibling?.textContent === '*';
+    const required = (label: string) => screen.getByLabelText(label).getAttribute('aria-required') === 'true';
+
+    it('the client draft marks every required field, conditional ones only when they apply', () => {
+      show(view('draft', 'client'));
+      expect(screen.getAllByText('* là trường bắt buộc')).toHaveLength(1);
+      for (const l of ['Tiêu đề milestone 1', 'Hạn milestone 1', 'Ngày nghiệm thu milestone 1', 'Số lần sửa milestone 1', 'Lãnh thổ', 'Tên pháp lý', 'Địa chỉ']) {
+        expect([l, starred(l), required(l)]).toEqual([l, true, true]);
+      }
+      expect(starred('Giá trị (VND)')).toBe(true);
+      expect(required('Giá trị milestone 1')).toBe(true);
+      for (const l of ['Lĩnh vực', 'Portfolio']) expect([l, starred(l), required(l)]).toEqual([l, false, false]);
+
+      expect(screen.queryByLabelText('Thời hạn license (tháng)')).toBeNull();
+      fireEvent.click(screen.getAllByRole('radio')[1]); // exclusive license
+      expect([starred('Thời hạn license (tháng)'), required('Thời hạn license (tháng)')]).toEqual([true, true]);
+      expect(screen.queryByLabelText('Portfolio sau (ngày)')).toBeNull();
+      fireEvent.change(screen.getByLabelText('Portfolio'), { target: { value: 'after_days' } });
+      expect([starred('Portfolio sau (ngày)'), required('Portfolio sau (ngày)')]).toEqual([true, true]);
+    });
+
+    it('the freelancer form marks name and address, not the optional background components', () => {
+      show(view('sent', 'freelancer'));
+      expect(screen.getAllByText('* là trường bắt buộc')).toHaveLength(1);
+      expect([starred('Tên pháp lý'), required('Tên pháp lý'), starred('Địa chỉ'), required('Địa chỉ')]).toEqual([true, true, true, true]);
+      fireEvent.click(btn('Thêm thành phần có sẵn'));
+      expect(screen.getByLabelText('Tên thành phần 1').getAttribute('aria-required')).toBeNull();
+    });
+
+    it('the reason of a decline or cancel is marked required', () => {
+      show(view('sent', 'client'));
+      fireEvent.click(btn('Huỷ hợp đồng'));
+      expect([starred('Lý do'), required('Lý do')]).toEqual([true, true]);
+    });
+  });
+
   it('signing needs the tick and sends the version and hash on screen', async () => {
     show(view('sent', 'freelancer'));
     const sign = btn('Ký hợp đồng') as HTMLButtonElement;
@@ -109,6 +220,69 @@ describe('ContractDetail', () => {
     expect(sign.disabled).toBe(false);
     fireEvent.click(sign);
     await waitFor(() => expect(m.sign).toHaveBeenCalledWith({ id: 'k1', version: 2, hash: HASH }));
+  });
+
+  describe('signing waits for a saved legal identity (spec Đợt 3 A4)', () => {
+    const SAVE_FIRST = 'Lưu thông tin pháp lý trước khi ký.';
+    const tick = (version = 2) => fireEvent.click(screen.getByLabelText(`Tôi đã đọc và đồng ý với hợp đồng phiên bản ${version}`));
+    const signBtn = () => btn('Ký hợp đồng') as HTMLButtonElement;
+    const party = (role: 'client' | 'freelancer', legal_name: string, address: string) =>
+      ({ role, account_id: role === 'client' ? 'c1' : 'f1', legal_name, address, background: [], updated_at: '' });
+
+    it.each(['freelancer', 'client'] as const)('the %s: sign is disabled while the legal identity has unsaved edits', (role) => {
+      show(view('sent', role));
+      tick();
+      const saved = (screen.getByLabelText('Địa chỉ') as HTMLInputElement).value;
+      fireEvent.change(screen.getByLabelText('Địa chỉ'), { target: { value: '5 Trần Phú' } });
+      expect(signBtn().disabled).toBe(true);
+      expect(screen.getByText(SAVE_FIRST)).toBeTruthy();
+      expect(signBtn().getAttribute('aria-describedby')).toBe(screen.getByText(SAVE_FIRST).id);
+      fireEvent.click(signBtn());
+      expect(m.sign).not.toHaveBeenCalled();
+      fireEvent.change(screen.getByLabelText('Địa chỉ'), { target: { value: saved } }); // back to what is saved
+      expect(signBtn().disabled).toBe(false);
+      expect(screen.queryByText(SAVE_FIRST)).toBeNull();
+    });
+
+    it('after saving, the new version is signed once read and ticked again', async () => {
+      m.view = view('sent', 'freelancer');
+      const { rerender } = render(<ContractDetail lang="VN" id="k1" onBack={vi.fn()} />);
+      fireEvent.change(screen.getByLabelText('Địa chỉ'), { target: { value: '5 Trần Phú' } });
+      fireEvent.click(btn('Lưu thông tin'));
+      await waitFor(() => expect(m.setParty).toHaveBeenCalled());
+      const next = view('sent', 'freelancer', { parties: [party('client', 'Công ty A', '9 Hai Bà Trưng'), party('freelancer', 'Nguyễn B', '5 Trần Phú')] });
+      m.view = { ...next, contract: { ...next.contract, version: 3 } };
+      rerender(<ContractDetail lang="VN" id="k1" onBack={vi.fn()} />);
+      expect(signBtn().disabled).toBe(true); // not ticked for version 3 yet
+      expect(screen.queryByText(SAVE_FIRST)).toBeNull();
+      tick(3);
+      expect(signBtn().disabled).toBe(false);
+    });
+
+    it('a missing saved name or address of my own blocks signing, even untouched', () => {
+      show(view('sent', 'freelancer', { parties: [party('client', 'Công ty A', '9 Hai Bà Trưng'), party('freelancer', 'Nguyễn B', '  ')] }));
+      tick();
+      expect(signBtn().disabled).toBe(true);
+      expect(screen.getByText(SAVE_FIRST)).toBeTruthy();
+    });
+
+    it('the other side missing details does not block my button; the server still answers PARTY_INFO_REQUIRED', async () => {
+      m.sign.mockRejectedValue(new ApiError(400, 'PARTY_INFO_REQUIRED', 'party info required'));
+      show(view('sent', 'freelancer', { parties: [party('client', 'Công ty A', ''), party('freelancer', 'Nguyễn B', '1 Lê Lợi')] }));
+      tick();
+      expect(signBtn().disabled).toBe(false);
+      fireEvent.click(signBtn());
+      expect(await screen.findByRole('alert')).toBeTruthy();
+    });
+
+    it('unsaved terms of the client do not block signing, but the client is told the signature is on the sent version', () => {
+      show(view('sent', 'client'));
+      tick();
+      expect(screen.queryByText(/điều khoản chưa lưu/)).toBeNull();
+      fireEvent.change(screen.getByLabelText('Lãnh thổ'), { target: { value: 'Toàn cầu' } });
+      expect(signBtn().disabled).toBe(false);
+      expect(screen.getByText('Bạn có điều khoản chưa lưu. Ký là ký phiên bản 2 đã gửi, không gồm các thay đổi đó.')).toBeTruthy();
+    });
   });
 
   it('409 CONTRACT_CHANGED reloads the contract and says it changed', async () => {
@@ -140,16 +314,23 @@ describe('ContractDetail', () => {
     expect(screen.queryByRole('button', { name: 'Từ chối' })).toBeNull();
   });
 
-  it('cancel: the client before signing, either party once signed, nobody once closed', async () => {
+  it('cancel: the client before signing only; a signed contract is terminated instead, by either party', async () => {
     show(view('draft', 'client'));
+    expect(screen.queryByRole('button', { name: 'Chấm dứt hợp đồng' })).toBeNull();
     fireEvent.click(btn('Huỷ hợp đồng'));
     const dialog = screen.getByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText('Lý do'), { target: { value: 'Đổi kế hoạch' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận huỷ' }));
     await waitFor(() => expect(m.cancel).toHaveBeenCalledWith({ id: 'k1', reason: 'Đổi kế hoạch' }));
+    for (const role of ['freelancer', 'client'] as const) {
+      cleanup();
+      show(view('signed', role));
+      expect(screen.queryByRole('button', { name: 'Huỷ hợp đồng' })).toBeNull();
+      expect(btn('Chấm dứt hợp đồng')).toBeTruthy();
+    }
     cleanup();
-    show(view('signed', 'freelancer'));
-    expect(btn('Huỷ hợp đồng')).toBeTruthy();
+    show(view('signed', 'moderator'));
+    expect(screen.queryByRole('button', { name: 'Chấm dứt hợp đồng' })).toBeNull();
     cleanup();
     show(view('cancelled', 'client'));
     expect(screen.queryByRole('button', { name: 'Huỷ hợp đồng' })).toBeNull();
@@ -194,6 +375,53 @@ describe('ContractDetail', () => {
     expect(await screen.findByText('Bắt buộc')).toBeTruthy();
     expect(m.update).not.toHaveBeenCalled();
     expect(m.send).not.toHaveBeenCalled();
+  });
+
+  describe('quick picks in the editor (spec Đợt 3 A8)', () => {
+    const group = (name: string) => screen.getByRole('group', { name });
+    const chip = (g: string, name: string) => within(group(g)).getByRole('button', { name });
+    const pressed = (g: string) =>
+      within(group(g)).getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent);
+
+    it('a chip fills its field and is saved exactly as a typed value would be', async () => {
+      show(view('draft', 'client'));
+      expect(pressed('Chọn nhanh ngày nghiệm thu milestone 1')).toEqual(['5 ngày']);
+      fireEvent.click(chip('Chọn nhanh ngày nghiệm thu milestone 1', '7 ngày'));
+      expect((screen.getByLabelText('Ngày nghiệm thu milestone 1') as HTMLInputElement).value).toBe('7');
+      expect(pressed('Chọn nhanh ngày nghiệm thu milestone 1')).toEqual(['7 ngày']);
+      fireEvent.click(chip('Chọn nhanh số lần sửa milestone 1', '0 lần'));
+      fireEvent.click(chip('Chọn nhanh lãnh thổ', 'Toàn cầu'));
+      fireEvent.click(btn('Lưu nháp'));
+      await waitFor(() => expect(m.update).toHaveBeenCalled());
+      const input = m.update.mock.calls[0][0].input;
+      expect([input.territory, input.milestones[0].review_days, input.milestones[0].max_revisions]).toEqual(['Toàn cầu', 7, 0]);
+    });
+
+    it('a typed value presses no chip and the field stays editable', () => {
+      show(view('draft', 'client'));
+      fireEvent.change(screen.getByLabelText('Lãnh thổ'), { target: { value: 'Việt Nam và Lào' } });
+      expect(pressed('Chọn nhanh lãnh thổ')).toEqual([]);
+      fireEvent.change(screen.getByLabelText('Ngày nghiệm thu milestone 1'), { target: { value: '10' } });
+      expect(pressed('Chọn nhanh ngày nghiệm thu milestone 1')).toEqual([]);
+    });
+
+    it('license and portfolio chips only show when their field does, and stay within the contract rules', () => {
+      show(view('draft', 'client'));
+      expect(screen.queryByRole('group', { name: 'Chọn nhanh thời hạn license' })).toBeNull();
+      expect(screen.queryByRole('group', { name: 'Chọn nhanh số ngày portfolio' })).toBeNull();
+      fireEvent.click(screen.getByLabelText(/License không độc quyền/));
+      fireEvent.click(chip('Chọn nhanh thời hạn license', '24 tháng'));
+      expect((screen.getByLabelText('Thời hạn license (tháng)') as HTMLInputElement).value).toBe('24');
+      fireEvent.change(screen.getByLabelText('Portfolio'), { target: { value: 'after_days' } });
+      fireEvent.click(chip('Chọn nhanh số ngày portfolio', '90 ngày'));
+      expect((screen.getByLabelText('Portfolio sau (ngày)') as HTMLInputElement).value).toBe('90');
+      const names = (g: string) => within(group(g)).getAllByRole('button').map((b) => b.textContent);
+      expect(names('Chọn nhanh ngày nghiệm thu milestone 1')).toEqual(['3 ngày', '5 ngày', '7 ngày', '14 ngày']); // 3..14
+      expect(names('Chọn nhanh số lần sửa milestone 1')).toEqual(['0 lần', '1 lần', '2 lần', '3 lần']); // 0..3
+      expect(names('Chọn nhanh thời hạn license')).toEqual(['12 tháng', '24 tháng', '36 tháng', '60 tháng']); // 1..120
+      expect(names('Chọn nhanh số ngày portfolio')).toEqual(['30 ngày', '60 ngày', '90 ngày', '180 ngày']); // 1..365
+      expect(names('Chọn nhanh lãnh thổ')).toEqual(['Việt Nam', 'Đông Nam Á', 'Toàn cầu']);
+    });
   });
 
   it('client draft: send saves the terms, then the client identity, then sends', async () => {
@@ -293,5 +521,154 @@ describe('ContractDetail', () => {
     expect(screen.getByTestId('board-tab').textContent).toBe('client');
     fireEvent.click(screen.getByRole('tab', { name: 'Văn bản' }));
     expect(onTabChange).toHaveBeenCalledWith('doc');
+  });
+});
+
+// Đợt 3 part B (plan 2026-10-22-dot3-phan-b): terminating a signed contract, the reply, and what the
+// client does next.
+describe('ContractDetail termination', () => {
+  beforeEach(() => {
+    m.jobAccess = 'full';
+    for (const f of [m.terminate, m.respond, m.reopen, m.open]) f.mockReset().mockResolvedValue({});
+    m.jobStatus = 'closed';
+    m.closeReason = 'hired';
+    m.deadline = '';
+    m.jobContracts = [{ id: 'k1', status: 'terminated' }];
+  });
+  afterEach(cleanup);
+
+  const terminated = (myRole: ContractView['my_role'], over: Partial<NonNullable<ContractView['termination']>> = {}) => {
+    const v = view('terminated', myRole, {
+      termination: { by_role: 'client', reason_code: 'late', explanation: 'Trễ hai tuần chưa bắt đầu.', at: '2026-10-22T03:00:00Z', response: null, ...over },
+    });
+    return { ...v, contract: { ...v.contract, signed_at: '2026-10-21T03:00:00Z', terminated_by: 'client' as const, termination_reason: 'late' } };
+  };
+  const reasons = (dialog: HTMLElement) =>
+    Array.from((within(dialog).getByLabelText('Lý do chấm dứt') as HTMLSelectElement).options).map((o) => o.value).filter(Boolean);
+
+  it('shows the progress panel of a signed contract (Đợt 3 C7)', () => {
+    const progress = { plans: [], updates: [], reminders: [], level: 0, start_min: D1, start_max: D1 };
+    show(view('signed', 'freelancer', { progress }));
+    expect(screen.getByRole('region', { name: 'Tiến độ' })).toBeTruthy();
+    expect(btn('Xác nhận kế hoạch bắt đầu')).toBeTruthy();
+  });
+
+  it('level 3: the client gets "Chấm dứt & tìm người khác" first, with late picked and its sample filled (Đợt 3 C4)', async () => {
+    const progress = { plans: [], updates: [], reminders: [], level: 3, start_min: D1, start_max: D1 };
+    show(view('signed', 'client', { progress }));
+    expect(screen.queryByRole('button', { name: 'Chấm dứt hợp đồng' })).toBeNull();
+    fireEvent.click(btn('Chấm dứt & tìm người khác'));
+    const dialog = screen.getByRole('dialog');
+    expect((within(dialog).getByLabelText('Lý do chấm dứt') as HTMLSelectElement).value).toBe('late');
+    const sample = 'Freelancer chưa bắt đầu hoặc đã trễ hạn so với kế hoạch đã thoả thuận.';
+    expect((within(dialog).getByLabelText('Giải thích') as HTMLTextAreaElement).value).toBe(sample);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận chấm dứt' }));
+    await waitFor(() => expect(m.terminate).toHaveBeenCalledWith({ id: 'k1', reasonCode: 'late', explanation: sample }));
+    cleanup();
+    show(view('signed', 'freelancer', { progress }));
+    expect(screen.queryByRole('button', { name: 'Chấm dứt & tìm người khác' })).toBeNull();
+    expect(btn('Chấm dứt hợp đồng')).toBeTruthy();
+  });
+
+  it('lists only the reasons of the role, warns, and sends the reason code and explanation', async () => {
+    show(view('signed', 'freelancer'));
+    fireEvent.click(btn('Chấm dứt hợp đồng'));
+    let dialog = screen.getByRole('dialog');
+    expect(reasons(dialog)).toEqual(['personal', 'out_of_scope', 'unreachable', 'other']);
+    expect(dialog.textContent).toContain('có hiệu lực ngay');
+    expect(dialog.textContent).toContain('bảng task sẽ khoá');
+    const confirm = within(dialog).getByRole('button', { name: 'Xác nhận chấm dứt' }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(within(dialog).getByLabelText('Lý do chấm dứt'), { target: { value: 'personal' } });
+    const text = within(dialog).getByLabelText('Giải thích') as HTMLTextAreaElement;
+    expect(text.value).toBe('Vì lý do cá nhân, tôi không thể tiếp tục thực hiện hợp đồng này.');
+    fireEvent.click(confirm);
+    await waitFor(() =>
+      expect(m.terminate).toHaveBeenCalledWith({ id: 'k1', reasonCode: 'personal', explanation: 'Vì lý do cá nhân, tôi không thể tiếp tục thực hiện hợp đồng này.' }),
+    );
+    cleanup();
+    show(view('signed', 'client'));
+    fireEvent.click(btn('Chấm dứt hợp đồng'));
+    dialog = screen.getByRole('dialog');
+    expect(reasons(dialog)).toEqual(['personal', 'out_of_scope', 'unreachable', 'late', 'quality', 'other']);
+  });
+
+  it('a picked reason never overwrites what was typed', () => {
+    show(view('signed', 'client'));
+    fireEvent.click(btn('Chấm dứt hợp đồng'));
+    const dialog = screen.getByRole('dialog');
+    const text = within(dialog).getByLabelText('Giải thích') as HTMLTextAreaElement;
+    fireEvent.change(text, { target: { value: 'Tôi tự viết' } });
+    fireEvent.change(within(dialog).getByLabelText('Lý do chấm dứt'), { target: { value: 'late' } });
+    expect(text.value).toBe('Tôi tự viết');
+    fireEvent.change(text, { target: { value: '' } });
+    fireEvent.change(within(dialog).getByLabelText('Lý do chấm dứt'), { target: { value: 'quality' } });
+    expect(text.value).toBe('Sản phẩm bàn giao chưa đạt tiêu chí nghiệm thu đã thoả thuận.');
+  });
+
+  it('shows both parties who ended it, why and when; the other party replies once', async () => {
+    show(terminated('freelancer'));
+    const box = screen.getByRole('region', { name: 'Hợp đồng đã chấm dứt' });
+    expect(box.textContent).toContain('Client đã chấm dứt hợp đồng');
+    expect(box.textContent).toContain('Freelancer không bắt đầu hoặc trễ hạn');
+    expect(box.textContent).toContain('Trễ hai tuần chưa bắt đầu.');
+    const send = within(box).getByRole('button', { name: 'Gửi giải trình' }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    fireEvent.change(within(box).getByLabelText('Giải trình của bạn'), { target: { value: '  Tôi đã gửi bản nháp ngày 20.  ' } });
+    fireEvent.click(send);
+    await waitFor(() => expect(m.respond).toHaveBeenCalledWith({ id: 'k1', text: 'Tôi đã gửi bản nháp ngày 20.' }));
+    cleanup();
+    // the party who terminated has no reply box; neither has anyone once there is a reply
+    show(terminated('client'));
+    expect(screen.queryByLabelText('Giải trình của bạn')).toBeNull();
+    cleanup();
+    show(terminated('freelancer', { response: { role: 'freelancer', text: 'Đã gửi bản nháp.', at: '2026-10-22T05:00:00Z' } }));
+    expect(screen.queryByLabelText('Giải trình của bạn')).toBeNull();
+    expect(screen.getByRole('region', { name: 'Hợp đồng đã chấm dứt' }).textContent).toContain('Đã gửi bản nháp.');
+    expect(screen.queryByRole('button', { name: /Mở lại job/ })).toBeNull();
+  });
+
+  it('the client reopens the job with a deadline, then lands on its applicants or on AI Matching', async () => {
+    m.deadline = addDays(vnToday(new Date()), 20);
+    show(terminated('client'));
+    fireEvent.click(btn('Mở lại job để tìm người mới'));
+    let dialog = screen.getByRole('dialog');
+    const date = within(dialog).getByLabelText('Hạn chót mới') as HTMLInputElement;
+    expect(date.value).toBe(m.deadline);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mở lại job' }));
+    await waitFor(() => expect(m.reopen).toHaveBeenCalledWith({ jobId: 'j1', deadline: m.deadline }));
+    await waitFor(() => expect(m.open).toHaveBeenCalledWith({ role: 'client', tab: 'job-applicants', jobId: 'j1' }));
+    cleanup();
+    m.deadline = '2020-01-01'; // passed: the form starts from today + the duration
+    show(terminated('client'));
+    fireEvent.click(btn('Mời người thay thế'));
+    dialog = screen.getByRole('dialog');
+    expect((within(dialog).getByLabelText('Hạn chót mới') as HTMLInputElement).value).toBe(addDays(vnToday(new Date()), 14));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mở lại job' }));
+    await waitFor(() => expect(m.open).toHaveBeenCalledWith({ role: 'client', tab: 'ai-matching', jobId: 'j1' }));
+  });
+
+  it('once the job is open again the buttons go straight to it, without a dialog', () => {
+    m.jobStatus = 'open';
+    m.closeReason = '';
+    show(terminated('client'));
+    fireEvent.click(btn('Xem ứng viên của job'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(m.open).toHaveBeenCalledWith({ role: 'client', tab: 'job-applicants', jobId: 'j1' });
+    fireEvent.click(btn('Mời người thay thế'));
+    expect(m.open).toHaveBeenCalledWith({ role: 'client', tab: 'ai-matching', jobId: 'j1' });
+    expect(m.reopen).not.toHaveBeenCalled();
+  });
+
+  it('an older terminated contract of a job hired again offers no reopening (review fix)', () => {
+    m.jobContracts = [{ id: 'k2', status: 'signed' }, { id: 'k1', status: 'terminated' }];
+    show(terminated('client'));
+    expect(screen.queryByRole('button', { name: 'Mở lại job để tìm người mới' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Mời người thay thế' })).toBeNull();
+  });
+
+  it('a terminated contract keeps its task board tab', () => {
+    show(terminated('freelancer'));
+    expect(screen.getByRole('tab', { name: 'Bảng task' })).toBeTruthy();
   });
 });

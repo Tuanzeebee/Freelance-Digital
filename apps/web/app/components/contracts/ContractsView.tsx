@@ -7,6 +7,7 @@ import { CONTRACT_NOTICES, contractStatusLabel, useMyContracts, type ContractLis
 import { formatDate } from '../../../lib/format';
 import { FilterTabs, ProjectCard } from '../project-ui';
 import ContractDetail, { type ContractTab } from './ContractDetail';
+import { OverdueBadge } from './ProgressPanel';
 
 type Lang = 'VN' | 'EN';
 type Filter = 'all' | 'open' | 'signed' | 'closed';
@@ -15,7 +16,7 @@ const IN: Record<Filter, (s: ContractListItem['contract']['status']) => boolean>
   all: () => true,
   open: (s) => s === 'draft' || s === 'sent',
   signed: (s) => s === 'signed',
-  closed: (s) => s === 'declined' || s === 'cancelled',
+  closed: (s) => s === 'declined' || s === 'cancelled' || s === 'terminated',
 };
 
 interface ContractsViewProps {
@@ -79,9 +80,12 @@ export default function ContractsView({ lang, role, contractId, onOpen, initialT
             key={x.contract.id}
             title={x.job_title}
             badges={
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20">
-                {contractStatusLabel(x.contract.status, lang)}
-              </span>
+              <>
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20">
+                  {contractStatusLabel(x.contract.status, lang)}
+                </span>
+                {x.contract.status === 'signed' && <OverdueBadge level={x.progress_level} lang={lang} />}
+              </>
             }
             meta={[
               { label: t('Phiên bản', 'Version'), value: x.contract.version },

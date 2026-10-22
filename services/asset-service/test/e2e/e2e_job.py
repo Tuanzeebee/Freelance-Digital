@@ -33,6 +33,13 @@ Wave 1 part B (20a-20h): job revisions (important or not), job.updated with fiel
 twice, 409 JOB_CHANGED on a stale revision), revisions under the NDA rights, job.nda_version_created to signers and
 applicants (never the owner), append-only revisions, and on an nda job reconfirm needs the current NDA while reading the
 revisions is logged (20i).
+Dot 3 part B (22k, 23a-23h): a signed contract cannot be cancelled, only terminated with a reason of the party's own list;
+the board locks; the other party is told with ids only and replies once; the former contractor cannot apply again and
+reads the reopened nda job as a summary; reopening needs a valid deadline, tells the live applicants (not the rejected
+one) without job.updated; a replacement draft copies the chosen milestones; the termination notes are anchored.
+Dot 3 part C (24a-24d): only the freelancer of a signed contract plans the start day (today .. the first milestone); the
+client is told with ids only; silence escalates from level 1 (the freelancer) to levels 2 and 3 (both), shown as
+progress.level and progress_level; a progress update ends it; plans, updates and reminders are anchored without text.
 Stdlib only. Needs postgres redis rabbitmq minio minio-init clamav mailhog + user-service,
 job-service, notification-service (up before the job events), api-gateway, ai-service (profile ai). Run from this directory (see README.md)."""
 import base64, datetime, hashlib, io, json, os, re, socket, struct, subprocess, sys, time, urllib.error, urllib.request, uuid, zipfile, zlib
@@ -1147,6 +1154,8 @@ clear_write_limit()
 j21, h21 = open_nda_job("Contract job")
 p21 = apply_signed(j21, h21, f1)
 p21b = apply_signed(j21, h21, f2)
+p21p = apply_signed(j21, h21, priv)  # rejected before the hire: not told when the job reopens (23d)
+api("PUT", f"/jobs/{j21}/proposals/{p21p}/client-status", {"status": "rejected"}, c19)
 
 # 21a. hire: a draft at version 1 from the proposal's price and days
 st, j = api("POST", f"/jobs/{j21}/contracts", {"proposal_id": p21}, c19)
@@ -1156,6 +1165,9 @@ check("21a. C hires F1 -> 201 draft v1, one milestone of the proposal price; a s
       st == 201 and cdata(j)["contract"]["status"] == "draft" and cdata(j)["contract"]["version"] == 1
       and [m["amount_vnd"] for m in cdata(j)["milestones"]] == [6500000] and st2 == 409 and err(j2).get("code") == "CONTRACT_EXISTS",
       (st, j, st2, j2))
+check("21a. the draft's field is the job category (design -> Thiết kế), in the text too (Đợt 3 A3)",
+      cdata(j).get("contract", {}).get("field") == "Thiết kế" and "lĩnh vực Thiết kế." in cdata(j).get("doc_text", ""),
+      (cdata(j).get("contract", {}).get("field"), cdata(j).get("doc_text", "")[-600:]))
 
 # 21b. a draft is the client's alone
 st, _ = api("GET", f"/contracts/{k21}", None, f1)
@@ -1426,12 +1438,22 @@ check("22j. C's websocket gets {type: board.changed, contract_id} after F1 moves
       and page22.get("unread_count") == unread0 and not any(i["kind"] == "job.board_changed" for i in page22.get("items", [])),
       (open22, st_mv, msg22, unread0, page22.get("unread_count")))
 
-# 22k. a cancelled contract locks the board
-st_c, _ = api("POST", f"/contracts/{k21}/cancel", {"reason": "e2e: dừng hợp đồng"}, c19)
+# 22k. a signed contract is terminated, not cancelled (Dot 3 part B): F1 ends it with a reason of its own list; the board locks
+TERM_TEXT = f"Tôi bị ốm dài ngày, không thể tiếp tục {RUN}"
+st_c, j_c = api("POST", f"/contracts/{k21}/cancel", {"reason": "e2e: dừng hợp đồng"}, c19)
+st_r, j_r = api("POST", f"/contracts/{k21}/terminate", {"reason_code": "late", "explanation": TERM_TEXT}, f1)
+st_t, j_t = api("POST", f"/contracts/{k21}/terminate", {"reason_code": "personal", "explanation": TERM_TEXT}, f1)
+st_t2, j_t2 = api("POST", f"/contracts/{k21}/terminate", {"reason_code": "quality", "explanation": "lần hai"}, c19)
 st_w, j_w = api("POST", f"{BOARD}/cards", {"column_id": col0, "title": "muộn"}, f1)
 st_g, j_g = api("GET", BOARD, None, f1)
-check("22k. C cancels the signed contract; F1's write -> 409 BOARD_LOCKED; the board is still readable (200, locked true)",
-      st_c == 200 and st_w == 409 and err(j_w).get("code") == "BOARD_LOCKED" and st_g == 200 and bdata(j_g).get("locked") is True, (st_c, st_w, j_w, st_g))
+check("22k. C cancelling the signed contract -> 409 INVALID_STATE; F1 terminating with the client's reason late -> 400 (fields.reason_code), "
+      "with personal -> 200 terminated; C terminating again -> 200 unchanged (by the freelancer); F1's board write -> 409 BOARD_LOCKED; "
+      "the board is still readable (locked true)",
+      st_c == 409 and err(j_c).get("code") == "INVALID_STATE" and st_r == 400 and "reason_code" in (err(j_r).get("details") or {}).get("fields", {})
+      and st_t == 200 and cdata(j_t)["contract"]["status"] == "terminated" and cdata(j_t)["contract"]["terminated_by"] == "freelancer"
+      and st_t2 == 200 and (cdata(j_t2).get("termination") or {}).get("reason_code") == "personal"
+      and st_w == 409 and err(j_w).get("code") == "BOARD_LOCKED" and st_g == 200 and bdata(j_g).get("locked") is True,
+      (st_c, j_c, st_r, j_r, st_t, st_t2, j_t2, st_w, j_w, st_g))
 
 # 22l. board events join the contract's chain, anchored, and the proof carries no card text
 subprocess.run(["docker", "restart", "p3e2e-job-service-1"], capture_output=True)
@@ -1452,8 +1474,179 @@ check("22l. after an anchoring round the proof of k21 has board_event entries, a
       and r.returncode == 0 and "VERIFIED" in r.stdout and code_d != 0 and "append-only" in out_d,
       (st_p, kinds.count("board_event"), r.returncode, (r.stdout + r.stderr)[-300:], code_d, out_d))
 
+# 23. terminations and reopening, Dot 3 part B (plan 2026-10-22-dot3-phan-b): F1 terminated k21 in 22k
+clear_write_limit()
+REPLY = f"Client chưa gửi tài liệu nên tôi không bắt đầu được {RUN}"
+outbox_n = lambda key, field, val: psql(f"SELECT count(*) FROM job.outbox WHERE routing_key='{key}' AND payload->>'{field}'='{val}'")  # noqa: E731
+
+# 23a. the other party is told, with ids only, once for the two terminate calls
+n_t, _ = notif_wait(c19, "job.contract_terminated", lambda d: d.get("contract_id") == k21)
+check("23a. C gets job.contract_terminated (job_id, job_title, contract_id, version only); one outbox event for the two calls",
+      n_t is not None and set(n_t["data"]) == {"job_id", "job_title", "contract_id", "version"} and TERM_TEXT not in json.dumps(n_t)
+      and outbox_n("job.contract_terminated", "contract_id", k21) == "1", (n_t, outbox_n("job.contract_terminated", "contract_id", k21)))
+
+# 23b. both parties and the moderator read how it ended; the party it was made against replies once
+st, j = api("GET", f"/contracts/{k21}", None, c19)
+st_m, j_m = api("GET", f"/contracts/{k21}", None, mod)
+st_f, j_f = api("POST", f"/contracts/{k21}/termination-response", {"text": "tôi tự trả lời"}, f1)
+st_r, j_r = api("POST", f"/contracts/{k21}/termination-response", {"text": REPLY}, c19)
+st_r2, j_r2 = api("POST", f"/contracts/{k21}/termination-response", {"text": "lần hai"}, c19)
+n_r, _ = notif_wait(f1, "job.contract_termination_response", lambda d: d.get("contract_id") == k21)
+tv = cdata(j).get("termination") or {}
+check("23b. C and the moderator read the termination (freelancer, personal, the explanation); F1 replying -> 403; C replies -> 200, "
+      "again -> 409 ALREADY_RESPONDED; F1 gets job.contract_termination_response without the text",
+      st == 200 and tv.get("by_role") == "freelancer" and tv.get("reason_code") == "personal" and tv.get("explanation") == TERM_TEXT
+      and st_m == 200 and (cdata(j_m).get("termination") or {}).get("explanation") == TERM_TEXT
+      and st_f == 403 and st_r == 200 and ((cdata(j_r).get("termination") or {}).get("response") or {}).get("text") == REPLY
+      and st_r2 == 409 and err(j_r2).get("code") == "ALREADY_RESPONDED" and n_r is not None and REPLY not in json.dumps(n_r),
+      (st, tv, st_m, st_f, j_f, st_r, st_r2, j_r2, n_r))
+
+# 23c. the former contractor never comes back to the job
+st, j = api("POST", f"/jobs/{j21}/proposals", proposal, f1)
+check("23c. F1 applying to the job again -> 409 TERMINATED_ON_JOB", st == 409 and err(j).get("code") == "TERMINATED_ON_JOB", (st, j))
+
+# 23d. reopening: the owner only, a valid deadline, the live applicants told (F2), not the rejected one (priv) nor F1
+st_f, _ = api("POST", f"/jobs/{j21}/reopen", {"deadline": due(45)}, f1)
+st_b, j_b = api("POST", f"/jobs/{j21}/reopen", {"deadline": due(0)}, c19)
+st, j = api("POST", f"/jobs/{j21}/reopen", {"deadline": due(45)}, c19)
+st2, j2 = api("POST", f"/jobs/{j21}/reopen", {"deadline": due(60)}, c19)
+n_o, _ = notif_wait(f2, "job.reopened", lambda d: d.get("job_id") == j21)
+n_p, _ = notif_wait(priv, "job.reopened", lambda d: d.get("job_id") == j21, timeout=3)
+n_1, _ = notif_wait(f1, "job.reopened", lambda d: d.get("job_id") == j21, timeout=1)
+check("23d. F1 reopening -> 403; C with today as deadline -> 400 (fields.deadline); with a new one -> 200 open, no close reason; again -> 200 "
+      "unchanged; F2 gets job.reopened (fields deadline, important), the rejected applicant and F1 do not; no job.updated; one reopening row",
+      st_f == 403 and st_b == 400 and "deadline" in (err(j_b).get("details") or {}).get("fields", {})
+      and st == 200 and cdata(j).get("status") == "open" and cdata(j).get("close_reason") == "" and cdata(j).get("deadline") == due(45)
+      and st2 == 200 and cdata(j2).get("deadline") == due(45)
+      and n_o is not None and n_o["data"].get("fields") == "deadline" and n_o["data"].get("important") == "1" and due(45) not in json.dumps(n_o)
+      and n_p is None and n_1 is None and outbox_n("job.updated", "job_id", j21) == "0"
+      and psql(f"SELECT count(*) FROM job.job_reopenings WHERE job_id='{j21}'") == "1",
+      (st_f, st_b, j_b, st, cdata(j), st2, n_o, n_p, n_1, outbox_n("job.updated", "job_id", j21)))
+
+# 23e. the former contractor reads the reopened nda job as a summary, whatever they signed; F2 in full
+st, j = api("GET", f"/jobs/{j21}", None, f1)
+st2, j2 = api("GET", f"/jobs/{j21}", None, f2)
+st3, j3 = api("POST", f"/jobs/{j21}/nda/accept", {"nda_hash": h21}, f1)
+check("23e. F1 (still holding a signed NDA) reads the reopened nda job as the summary only and signing again is 409 TERMINATED_ON_JOB; "
+      "F2 reads it in full",
+      st == 200 and summary_only(cdata(j)) and st3 == 409 and err(j3).get("code") == "TERMINATED_ON_JOB"
+      and st2 == 200 and cdata(j2).get("access") == "full" and cdata(j2).get("job", {}).get("description"),
+      (st, cdata(j).get("access"), st3, j3, st2, cdata(j2).get("access")))
+
+# 23f. the replacement: F1 skipped when invited; F2 reconfirms, then a draft copies the chosen milestone of k21
+st_i, j_i = api("POST", f"/jobs/{j21}/invitations", {"freelancer_ids": [f1_id]}, c19)
+rev = max((r["revision"] for r in cdata(api("GET", f"/jobs/{j21}/revisions", None, c19)[1]).get("items") or []), default=0)
+st_rc, _ = api("POST", f"/me/proposals/{p21b}/reconfirm", {"revision": rev, "price_vnd": 6500000, "days": 12}, f2)
+prog = bdata(api("GET", BOARD, None, c19)[1]).get("milestone_progress", [])
+st, j = api("POST", f"/jobs/{j21}/contracts", {"proposal_id": p21b, "copy_from": {"contract_id": k21, "milestone_seqs": [2]}}, c19)
+k23 = cdata(j).get("contract", {})
+check("23f. inviting F1 -> skipped former_contractor; F2 reconfirms the new deadline; the old board gives milestone_progress for both milestones; "
+      "C drafts for F2 copying k21's terms and milestone 2 only -> 201, renumbered 1",
+      st_i == 201 and cdata(j_i).get("skipped") == [{"freelancer_id": f1_id, "reason": "former_contractor"}] and st_rc == 200
+      and [p_["seq"] for p_ in prog] == [1, 2] and st == 201 and k23.get("rights_kind") == "exclusive_license" and k23.get("license_term_months") == 24
+      and [(m_["seq"], m_["title"]) for m_ in cdata(j).get("milestones", [])] == [(1, "Hoàn thiện")],
+      (st_i, j_i, rev, st_rc, prog, st, j))
+
+# 23g. the termination notes join k21's chain, anchored, without their text
+subprocess.run(["docker", "restart", "p3e2e-job-service-1"], capture_output=True)
+end, evs, st_p, raw_p = time.time() + 90, [], 0, b""
+while time.time() < end:
+    st_p, jp, raw_p, _ = http("GET", f"{GW}/contracts/{k21}/proof")
+    evs = cdata(jp).get("events", []) if st_p == 200 else []
+    if anchored(evs) and sum(e["kind"] == "termination_note" for e in evs) == 2:
+        break
+    time.sleep(3)
+r = subprocess.run([sys.executable, VERIFY, "--api", GW.rsplit("/api/v1", 1)[0], k21, "--rpc", "http://localhost:8545", "--anchor-address", ANCHOR_ADDR],
+                   capture_output=True, text=True)
+code_d, out_d = psql_err(f"DELETE FROM job.contract_termination_notes WHERE contract_id='{k21}'")
+check("23g. after an anchoring round k21's proof has 2 termination_note entries, all ANCHORED, without the explanation or reply; "
+      "verify_contract_proof.py -> VERIFIED; DELETE on job.contract_termination_notes -> refused by the trigger",
+      st_p == 200 and anchored(evs) and sum(e["kind"] == "termination_note" for e in evs) == 2
+      and TERM_TEXT not in raw_p.decode() and REPLY not in raw_p.decode() and r.returncode == 0 and "VERIFIED" in r.stdout
+      and code_d != 0 and "append-only" in out_d,
+      (st_p, [e["kind"] for e in evs][-4:], r.returncode, (r.stdout + r.stderr)[-300:], code_d, out_d))
+
+# 24. start plan, progress and reminders, Dot 3 part C (plan 2026-10-22-dot3-phan-c): F2 is hired on a public job and plans
+# to start today; compose.e2e.yml runs the reminder round every 3s, and a plan made on its start day gets level 1 one second
+# after it, level 2 one second after level 1 and level 3 six seconds after level 2 (the plan-missing and milestone delays
+# stay 24h, so earlier contracts are untouched)
+clear_write_limit()
+PLAN_NOTE, PROGRESS_NOTE = f"Bắt đầu từ trang chủ {RUN}", f"Đã xong bố cục trang chủ {RUN}"
+j24 = open_job(c19, "Progress job")
+p24 = api("POST", f"/jobs/{j24}/proposals", proposal, f2)[1].get("data", {}).get("id", "")
+k24 = cdata(api("POST", f"/jobs/{j24}/contracts", {"proposal_id": p24}, c19)[1]).get("contract", {}).get("id", "")
+api("PUT", f"/contracts/{k24}", TERMS, c19)
+api("PUT", f"/contracts/{k24}/party", C_PARTY, c19)
+api("POST", f"/contracts/{k24}/send", None, c19)
+cv24 = cdata(api("PUT", f"/contracts/{k24}/party", F_PARTY, f2)[1])
+sign(f2, k24, cv24)
+st_sg, j_sg = sign(c19, k24, cv24)
+reminders24 = lambda: psql(f"SELECT coalesce(string_agg(kind || '/' || level, ',' ORDER BY at), '') FROM job.contract_reminders WHERE contract_id='{k24}'")  # noqa: E731
+
+# 24a. only the freelancer plans, within today .. the first milestone; the client is told with ids only
+st_c, j_c = api("POST", f"/contracts/{k24}/start-plan", {"start_date": due(0)}, c19)
+st_b, j_b = api("POST", f"/contracts/{k24}/start-plan", {"start_date": due(-1)}, f2)
+st, j = api("POST", f"/contracts/{k24}/start-plan", {"start_date": due(0), "note": PLAN_NOTE}, f2)
+n_sp, _ = notif_wait(c19, "job.contract_start_planned", lambda d: d.get("contract_id") == k24)
+pv = cdata(j).get("progress") or {}
+check("24a. on the signed contract C planning -> 403; F2 planning yesterday -> 400 (fields.start_date); today -> 200 with the plan in progress; "
+      "C gets job.contract_start_planned (job_id, job_title, contract_id, version only)",
+      cdata(j_sg).get("contract", {}).get("status") == "signed" and st_c == 403 and st_b == 400
+      and "start_date" in (err(j_b).get("details") or {}).get("fields", {}) and st == 200
+      and [x["start_date"] for x in pv.get("plans", [])] == [due(0)]
+      and n_sp is not None and set(n_sp["data"]) == {"job_id", "job_title", "contract_id", "version"} and PLAN_NOTE not in json.dumps(n_sp),
+      (st_sg, st_c, st_b, j_b, st, pv, n_sp))
+
+# 24b. silence: level 1 to F2, then levels 2 and 3 to both, one step per round; the contract and the lists show level 3
+n_l1, _ = notif_wait(f2, "job.contract_reminder", lambda d: d.get("contract_id") == k24 and d.get("reminder") == "start_due", timeout=30)
+n_l3, _ = notif_wait(c19, "job.contract_overdue", lambda d: d.get("contract_id") == k24 and d.get("level") == "3", timeout=45)
+n_l2f, _ = notif_wait(f2, "job.contract_overdue", lambda d: d.get("contract_id") == k24 and d.get("level") == "2", timeout=5)
+pv = cdata(api("GET", f"/contracts/{k24}", None, c19)[1]).get("progress") or {}
+mine = next((x for x in (cdata(api("GET", "/me/contracts?role=client", None, c19)[1]).get("items") or []) if x["contract"]["id"] == k24), {})
+check("24b. F2 gets job.contract_reminder (start_due, level 1); C and F2 get job.contract_overdue levels 2 and 3 "
+      "(job_id, job_title, contract_id, version, reminder, level, milestone_seq only); progress.level 3 and progress_level 3 in /me/contracts",
+      n_l1 is not None and n_l1["data"].get("level") == "1" and n_l3 is not None and n_l3["data"].get("reminder") == "start_final"
+      and set(n_l3["data"]) == {"job_id", "job_title", "contract_id", "version", "reminder", "level", "milestone_seq"}
+      and n_l2f is not None and pv.get("level") == 3 and mine.get("progress_level") == 3
+      and reminders24() == "start_due/1,start_overdue/2,start_final/3",
+      (n_l1, n_l3, n_l2f, pv.get("level"), mine.get("progress_level"), reminders24()))
+
+# 24c. a progress update is a response: level 0, nothing more is sent; the expected date never moves a milestone
+st, j = api("POST", f"/contracts/{k24}/progress", {"note": PROGRESS_NOTE, "expected_date": due(2)}, f2)
+st_e, j_e = api("POST", f"/contracts/{k24}/progress", {"note": " "}, f2)
+n_pg, _ = notif_wait(c19, "job.contract_progress", lambda d: d.get("contract_id") == k24)
+time.sleep(8)  # two more rounds
+pv = cdata(api("GET", f"/contracts/{k24}", None, f2)[1])
+check("24c. F2's progress update -> 200 (level 0, the update listed, milestones unchanged); an empty note -> 400 (fields.note); "
+      "C gets job.contract_progress without the note; no reminder after it",
+      st == 200 and (cdata(j).get("progress") or {}).get("level") == 0 and [u["note"] for u in (cdata(j).get("progress") or {}).get("updates", [])] == [PROGRESS_NOTE]
+      and [m_["due_date"] for m_ in pv.get("milestones", [])] == [due(10), due(20)] and (pv.get("progress") or {}).get("level") == 0
+      and st_e == 400 and "note" in (err(j_e).get("details") or {}).get("fields", {})
+      and n_pg is not None and PROGRESS_NOTE not in json.dumps(n_pg) and reminders24() == "start_due/1,start_overdue/2,start_final/3",
+      (st, j, st_e, j_e, n_pg, reminders24()))
+
+# 24d. the plan, the update and the reminders join k24's chain, anchored, without the notes; all three tables are append-only
+subprocess.run(["docker", "restart", "p3e2e-job-service-1"], capture_output=True)
+end, evs, st_p, raw_p = time.time() + 90, [], 0, b""
+want24 = {"start_plan": 1, "progress_update": 1, "contract_reminder": 3}
+while time.time() < end:
+    st_p, jp, raw_p, _ = http("GET", f"{GW}/contracts/{k24}/proof")
+    evs = cdata(jp).get("events", []) if st_p == 200 else []
+    if anchored(evs) and all(sum(e["kind"] == k_ for e in evs) == n_ for k_, n_ in want24.items()):
+        break
+    time.sleep(3)
+r = subprocess.run([sys.executable, VERIFY, "--api", GW.rsplit("/api/v1", 1)[0], k24, "--rpc", "http://localhost:8545", "--anchor-address", ANCHOR_ADDR],
+                   capture_output=True, text=True)
+refused = [psql_err(f"DELETE FROM job.{t_} WHERE contract_id='{k24}'") for t_ in ("contract_start_plans", "contract_progress_updates", "contract_reminders")]
+check("24d. after an anchoring round k24's proof has 1 start_plan, 1 progress_update and 3 contract_reminder entries, all ANCHORED, "
+      "without the notes; verify_contract_proof.py -> VERIFIED; DELETE on the three tables -> refused by the trigger",
+      st_p == 200 and anchored(evs) and all(sum(e["kind"] == k_ for e in evs) == n_ for k_, n_ in want24.items())
+      and PLAN_NOTE not in raw_p.decode() and PROGRESS_NOTE not in raw_p.decode() and r.returncode == 0 and "VERIFIED" in r.stdout
+      and all(code_ != 0 and "append-only" in out_ for code_, out_ in refused),
+      (st_p, [e["kind"] for e in evs][-6:], r.returncode, (r.stdout + r.stderr)[-300:], refused))
+
 # keep the persistent test DB tidy for the next run
-for tok, jid in ((client, job), (bad, bj), (both, own), (client, nda_job), (client, tjob), (client, fjob), (nc, jn3), (nc, jn4), (c19, j19), (c19, j20), (c19, n20), (c19, j21b), (c19, j22)):
+for tok, jid in ((client, job), (bad, bj), (both, own), (client, nda_job), (client, tjob), (client, fjob), (nc, jn3), (nc, jn4), (c19, j19), (c19, j20), (c19, n20), (c19, j21b), (c19, j22), (c19, j21)):
     api("POST", f"/jobs/{jid}/close", {"reason": "e2e cleanup"}, tok)
 
 print(f"\n{sum(results)}/{len(results)} passed")

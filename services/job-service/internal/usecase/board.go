@@ -218,6 +218,31 @@ func SummarizeBoard(cols []entity.BoardColumn, cards []entity.BoardCard, items [
 	return s
 }
 
+// MilestoneProgress is the progress of the cards tagged with one milestone (plan 2026-10-22-dot3-phan-b,
+// Q14), counted as SummarizeBoard counts a board.
+type MilestoneProgress struct {
+	Seq        int `json:"seq"`
+	Percent    int `json:"percent"`
+	UnitsTotal int `json:"units_total"`
+}
+
+// MilestoneSummaries sums up the cards of each milestone, in the milestones' order; a milestone without
+// cards is 0 of 0 units and a card without a milestone counts for none.
+func MilestoneSummaries(cols []entity.BoardColumn, cards []entity.BoardCard, items []entity.ChecklistItem, milestones []entity.Milestone, now time.Time) []MilestoneProgress {
+	out := make([]MilestoneProgress, 0, len(milestones))
+	for _, m := range milestones {
+		var mine []entity.BoardCard
+		for _, c := range cards {
+			if c.MilestoneSeq != nil && *c.MilestoneSeq == m.Seq {
+				mine = append(mine, c)
+			}
+		}
+		s := SummarizeBoard(cols, mine, items, now)
+		out = append(out, MilestoneProgress{Seq: m.Seq, Percent: s.Percent, UnitsTotal: s.UnitsTotal})
+	}
+	return out
+}
+
 // boardBriefs reads the boards of the given contracts in one go and sums each up; a contract without a
 // board (no columns) has no entry.
 func (u *ContractUsecase) boardBriefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*BoardBrief, error) {

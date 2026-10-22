@@ -42,11 +42,13 @@ type ProposalInput struct {
 }
 
 // ProposalWithJob is one of a freelancer's own proposals with the title and
-// status of the job it was sent to.
+// status of the job it was sent to. EndedByTermination tells a proposal withdrawn because its
+// contract was terminated from one the freelancer withdrew (ADR-019, owner decision 2).
 type ProposalWithJob struct {
-	Proposal  *entity.Proposal `json:"proposal"`
-	JobTitle  string           `json:"job_title"`
-	JobStatus string           `json:"job_status"`
+	Proposal           *entity.Proposal `json:"proposal"`
+	JobTitle           string           `json:"job_title"`
+	JobStatus          string           `json:"job_status"`
+	EndedByTermination bool             `json:"ended_by_termination"`
 }
 
 // ProposalUsecase runs the minimal proposal flow: apply, withdraw, list.
@@ -109,6 +111,13 @@ func (u *ProposalUsecase) Submit(ctx context.Context, v Viewer, jobID uuid.UUID,
 		}
 		if j.ClientID == v.AccountID {
 			return ErrOwnJob
+		}
+		// a freelancer whose contract on this job was terminated never applies to it again (Q7),
+		// checked before the status: the job is still closed right after the termination
+		if gone, err := tx.TerminatedOn(ctx, jobID, v.AccountID); err != nil {
+			return err
+		} else if gone {
+			return ErrTerminatedOnJob
 		}
 		if j.Status != statusOpen {
 			return ErrInvalidState
@@ -344,7 +353,8 @@ func (u *ProposalUsecase) ListMine(ctx context.Context, v Viewer) ([]ProposalWit
 	}
 	out := make([]ProposalWithJob, len(rows))
 	for i := range rows {
-		out[i] = ProposalWithJob{Proposal: &rows[i].Proposal, JobTitle: rows[i].JobTitle, JobStatus: rows[i].JobStatus}
+		out[i] = ProposalWithJob{Proposal: &rows[i].Proposal, JobTitle: rows[i].JobTitle, JobStatus: rows[i].JobStatus,
+			EndedByTermination: rows[i].EndedByTermination}
 	}
 	return out, nil
 }

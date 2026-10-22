@@ -15,7 +15,7 @@ Sau Đợt 1, client xem và chọn được ứng viên nhưng không có cách
 | # | Quyết định |
 |---|---|
 | D1 | Hợp đồng không có tiền: milestone chỉ là điều khoản (tiêu đề, số tiền VND, hạn, nghiệm thu, số lần sửa). Không `completed` ở Đợt 2. |
-| D2 | Trạng thái `draft → sent → signed`; `draft·sent → cancelled` (client), `sent → declined` (freelancer), `signed → cancelled` (bên nào cũng được). Client sửa điều khoản khi `sent` thì về `draft`. Mỗi job tối đa một hợp đồng sống (unique index, 409 `CONTRACT_EXISTS`). |
+| D2 | Trạng thái `draft → sent → signed`; `draft·sent → cancelled` (client), `sent → declined` (freelancer), `signed → cancelled` (bên nào cũng được; từ Đợt 3 thay bằng `signed → terminated`, xem [ADR-019](019-contract-termination-reopen.md)). Client sửa điều khoản khi `sent` thì về `draft`. Mỗi job tối đa một hợp đồng sống (unique index, 409 `CONTRACT_EXISTS`). |
 | D3 | Mọi thay đổi nội dung tạo version mới (render lại, SHA-256 mới); chữ ký gắn với `(version, contract_hash)`, version mới làm chữ ký cũ hết hiệu lực. Mỗi version là một hàng chỉ ghi thêm. |
 | D4–D5 | Tạo từ đề xuất `submitted`, chưa bị loại, không chờ xác nhận lại; nháp có sẵn một milestone theo giá và số ngày của đề xuất. Luật trường giống nhau ở server và web. |
 | D6 | Freelancer chỉ thấy hợp đồng từ lần gửi đầu; người ngoài 404; không IP hay user agent trong response. |

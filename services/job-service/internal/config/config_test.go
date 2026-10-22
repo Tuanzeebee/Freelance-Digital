@@ -14,7 +14,8 @@ func clearEnv(t *testing.T) {
 		"MINIO_ENDPOINT", "MINIO_PUBLIC_ENDPOINT", "MINIO_ACCESS_KEY", "MINIO_SECRET_KEY", "MINIO_USE_SSL",
 		"CLAMD_ADDR", "JOB_DATA_KEY", "JOB_STAGING_BUCKET", "JOB_ATTACH_BUCKET", "ATTACH_MAX_BYTES",
 		"ATTACH_MAX_FILES", "ATTACH_UPLOAD_TTL", "RESCAN_AFTER", "STRIKE_LIMIT", "STRIKE_WINDOW", "JOBS_PER_DAY", "RABBITMQ_URL",
-		"ANCHOR_INTERVAL", "ANCHOR_RETRY_AFTER", "EXPLORER_URL"} {
+		"ANCHOR_INTERVAL", "ANCHOR_RETRY_AFTER", "EXPLORER_URL", "REMINDER_INTERVAL", "REMINDER_PLAN_AFTER",
+		"REMINDER_OVERDUE_AFTER", "REMINDER_FINAL_AFTER", "REMINDER_MILESTONE_BEFORE"} {
 		t.Setenv(k, "")
 	}
 }
@@ -143,8 +144,21 @@ func TestConfig_AnchorDefaults_Applied(t *testing.T) {
 	}
 }
 
+func TestConfig_ReminderDefaults_Applied(t *testing.T) {
+	clearEnv(t)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.ReminderInterval != 15*time.Minute || cfg.ReminderPlanAfter != 24*time.Hour || cfg.ReminderOverdueAfter != 24*time.Hour ||
+		cfg.ReminderFinalAfter != 48*time.Hour || cfg.ReminderMilestoneBefore != 24*time.Hour {
+		t.Fatalf("reminder settings = %+v", cfg)
+	}
+}
+
 func TestConfig_AnchorDurations_MustBePositive(t *testing.T) {
-	for _, key := range []string{"ANCHOR_INTERVAL", "ANCHOR_RETRY_AFTER"} {
+	for _, key := range []string{"ANCHOR_INTERVAL", "ANCHOR_RETRY_AFTER", "REMINDER_INTERVAL", "REMINDER_PLAN_AFTER",
+		"REMINDER_OVERDUE_AFTER", "REMINDER_FINAL_AFTER", "REMINDER_MILESTONE_BEFORE"} {
 		clearEnv(t)
 		t.Setenv(key, "0s")
 		if _, err := Load(); err == nil {

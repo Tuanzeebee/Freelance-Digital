@@ -130,17 +130,21 @@ func (s *Store) SubmittedProposals(ctx context.Context, jobID uuid.UUID) ([]enti
 	return ps, nil
 }
 
-// ProposalWithJob is a proposal with the title and status of its job.
+// ProposalWithJob is a proposal with the title and status of its job, and whether it ended with a
+// terminated contract.
 type ProposalWithJob struct {
-	Proposal  entity.Proposal
-	JobTitle  string
-	JobStatus string
+	Proposal           entity.Proposal
+	JobTitle           string
+	JobStatus          string
+	EndedByTermination bool
 }
 
 // ProposalsOf lists a freelancer's proposals of every status, newest first, with
-// their job's title and status. Proposals on soft-deleted jobs are left out.
+// their job's title and status. Proposals on soft-deleted jobs are left out. EndedByTermination is
+// derived from job.contracts: Terminate withdraws the freelancer's proposal like a withdrawal of their own.
 func (s *Store) ProposalsOf(ctx context.Context, freelancerID uuid.UUID) ([]ProposalWithJob, error) {
-	rows, err := s.pool.Query(ctx, `SELECT `+proposalCols+`, j.title, j.status
+	rows, err := s.pool.Query(ctx, `SELECT `+proposalCols+`, j.title, j.status,
+		EXISTS (SELECT 1 FROM job.contracts c WHERE c.proposal_id = p.id AND c.status = 'terminated')
 		FROM job.proposals p JOIN job.jobs j ON j.id = p.job_id
 		WHERE p.freelancer_id = $1 AND j.deleted_at IS NULL ORDER BY p.created_at DESC, p.id DESC LIMIT $2`,
 		freelancerID, maxProposalList)
@@ -152,7 +156,7 @@ func (s *Store) ProposalsOf(ctx context.Context, freelancerID uuid.UUID) ([]Prop
 		p := &x.Proposal
 		err := r.Scan(&p.ID, &p.JobID, &p.FreelancerID, &p.PriceVND, &p.Days, &p.CoverLetter, &p.Flags, &p.Status,
 			&p.ClientStatus, &p.ClientStatusAt, &p.ReconfirmRevision, &p.ReconfirmedAt, &p.CreatedAt, &p.UpdatedAt, &p.WithdrawnAt,
-			&x.JobTitle, &x.JobStatus)
+			&x.JobTitle, &x.JobStatus, &x.EndedByTermination)
 		return x, err
 	})
 	if err != nil {

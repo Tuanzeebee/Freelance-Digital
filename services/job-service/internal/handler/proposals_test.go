@@ -38,6 +38,26 @@ func TestHandler_MyProposals_NoClientStatusKey(t *testing.T) {
 	}
 }
 
+// A proposal that ended with a terminated contract says so; a withdrawn one says it was not (ADR-019, owner decision 2).
+func TestHandler_MyProposals_EndedByTermination(t *testing.T) {
+	v := usecase.Viewer{AccountID: uuid.New(), Roles: []string{"FREELANCER"}}
+	rows := []usecase.ProposalWithJob{
+		{Proposal: &entity.Proposal{ID: uuid.New(), Status: "withdrawn"}, EndedByTermination: true},
+		{Proposal: &entity.Proposal{ID: uuid.New(), Status: "withdrawn"}},
+	}
+	raw, err := json.Marshal(myProposalItems(v, rows))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var items []map[string]any
+	if err := json.Unmarshal(raw, &items); err != nil {
+		t.Fatal(err)
+	}
+	if items[0]["ended_by_termination"] != true || items[1]["ended_by_termination"] != false {
+		t.Fatalf("items = %s", raw)
+	}
+}
+
 // Submit and withdraw answer the freelancer with their own proposal: never the client-side status
 // (a withdrawal would otherwise reveal a shortlist), flags only for a moderator.
 func TestHandler_OwnProposal_NeverCarriesClientStatus(t *testing.T) {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  sameContractInput,
+  samePartyInput,
   termLabel,
   termsChanges,
   validateContract,
@@ -125,5 +127,30 @@ describe('termsChanges', () => {
     expect(termLabel('milestones.1.amount_vnd', 'EN')).toBe('Milestone 2: amount');
     expect(termLabel('parties.freelancer.address', 'VN')).toBe('Freelancer: địa chỉ');
     expect(termLabel('rights_kind', 'EN')).toBe('Rights');
+  });
+});
+
+describe('samePartyInput / sameContractInput (spec Đợt 3 A4)', () => {
+  it('a party is the same when name, address and background match; no background equals an empty one', () => {
+    const p: PartyInput = { legal_name: 'Nguyễn B', address: '1 Lê Lợi', background: [{ name: 'Bootstrap', license_or_owner: 'MIT' }] };
+    expect(samePartyInput(p, { ...p, background: [{ name: 'Bootstrap', license_or_owner: 'MIT' }] })).toBe(true);
+    expect(samePartyInput({ legal_name: 'A', address: 'B' }, { legal_name: 'A', address: 'B', background: [] })).toBe(true);
+    expect(samePartyInput(p, { ...p, address: '2 Lê Lợi' })).toBe(false);
+    expect(samePartyInput(p, { ...p, background: [] })).toBe(false);
+    expect(samePartyInput(p, { ...p, background: [{ name: 'Bootstrap', license_or_owner: 'MIT-0' }] })).toBe(false);
+  });
+
+  it('terms are the same field by field, milestones in order', () => {
+    expect(sameContractInput(good(), good())).toBe(true);
+    expect(sameContractInput(good(), { ...good(), territory: 'Toàn cầu' })).toBe(false);
+    const swapped = good();
+    swapped.milestones.reverse();
+    expect(sameContractInput(good(), swapped)).toBe(false);
+    const fewer = good();
+    fewer.milestones.pop();
+    expect(sameContractInput(good(), fewer)).toBe(false);
+    const cheaper = good();
+    cheaper.milestones[0] = { ...cheaper.milestones[0], amount_vnd: 2_900_000 };
+    expect(sameContractInput(good(), cheaper)).toBe(false);
   });
 });

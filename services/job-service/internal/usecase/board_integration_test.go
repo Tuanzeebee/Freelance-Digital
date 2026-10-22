@@ -467,23 +467,24 @@ func TestBoardUpdateCard_ChecklistTick_LogsCheckedEvent(t *testing.T) {
 	}
 }
 
-func TestBoardWrite_ContractCancelled_BoardLocked(t *testing.T) {
+// A signed contract ends by termination now (Đợt 3 Q1); its board locks like a cancelled one did.
+func TestBoardWrite_ContractTerminated_BoardLocked(t *testing.T) {
 	e := newBoardEnv(t)
 	ctx := context.Background()
 	c, f, _, id, v := e.withBoard()
 	card := e.mustCard(f, id, v.Columns[0].ID, "a")
-	if _, err := e.cons.Cancel(ctx, c, id, "changed our mind"); err != nil {
+	if _, err := e.cons.Terminate(ctx, c, id, "late", "Freelancer không phản hồi hai tuần."); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.boards.MoveCard(ctx, f, id, card, v.Columns[1].ID, 0); !errors.Is(err, ErrBoardLocked) {
-		t.Fatalf("move after cancel: %v, want ErrBoardLocked", err)
+		t.Fatalf("move after termination: %v, want ErrBoardLocked", err)
 	}
 	if _, err := e.boards.AddCard(ctx, f, id, v.Columns[0].ID, "b"); !errors.Is(err, ErrBoardLocked) {
-		t.Fatalf("add after cancel: %v", err)
+		t.Fatalf("add after termination: %v", err)
 	}
 	got, err := e.boards.Get(ctx, &c, id)
 	if err != nil || !got.Locked || len(got.Columns[0].Cards) != 1 {
-		t.Fatalf("read after cancel: %v %+v", err, got)
+		t.Fatalf("read after termination: %v %+v", err, got)
 	}
 }
 

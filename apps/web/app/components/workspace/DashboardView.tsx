@@ -199,17 +199,18 @@ export default function DashboardView({
       if (pendingOpen.tab === 'post-job') setEditingJob(true);
     }
   }
-  const openJob = (jobId: string, tab: 'apply-job' | 'job-applicants' | 'edit-job') => {
+  const openJob = (jobId: string, tab: 'apply-job' | 'job-applicants' | 'edit-job' | 'ai-matching') => {
     // Drop the tab's previous job so it never shows while the requested one loads.
     if (tab === 'apply-job') setSelectedJobData(null);
     else if (tab === 'job-applicants') setSelectedApplicantsJob(null);
+    else if (tab === 'ai-matching') setCreatedJob(null); // matching a reopened job for a replacement (Đợt 3 B10)
     else setSelectedEditJob(null);
     setActiveSidebar(tab);
     setPendingOpen({ jobId, tab });
   };
   useOpenRequests((r) => {
     if (r.role) setUserRole(r.role);
-    if (r.jobId && (r.tab === 'apply-job' || r.tab === 'job-applicants')) openJob(r.jobId, r.tab);
+    if (r.jobId && (r.tab === 'apply-job' || r.tab === 'job-applicants' || r.tab === 'ai-matching')) openJob(r.jobId, r.tab);
     else if (r.tab === 'contracts' && r.contractId) openContract(r.contractId, r.contractTab);
     else setActiveSidebar(r.tab);
   });
@@ -1018,8 +1019,10 @@ export default function DashboardView({
                 transition={{ duration: 0.35, ease: "easeInOut" }}
               >
                 {selectedJobData && (
-                  <FreelancerApplyJobView 
-                    lang={lang} 
+                  // keyed by job: the form's prefilled price and days (and anything typed) belong to one job
+                  <FreelancerApplyJobView
+                    key={selectedJobData.job.id}
+                    lang={lang}
                     theme={theme}
                     job={selectedJobData}
                     onBack={() => {

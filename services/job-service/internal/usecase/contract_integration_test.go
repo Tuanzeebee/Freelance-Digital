@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -46,7 +47,7 @@ func (e *contractEnv) applied(in JobInput) (c, f Viewer, jobID uuid.UUID, p *ent
 
 func (e *contractEnv) create(c Viewer, jobID, proposalID uuid.UUID) *ContractView {
 	e.t.Helper()
-	cv, err := e.cons.Create(context.Background(), c, jobID, proposalID)
+	cv, err := e.cons.Create(context.Background(), c, jobID, proposalID, nil)
 	if err != nil {
 		e.t.Fatalf("Create: %v", err)
 	}
@@ -107,6 +108,24 @@ func TestContractCreate_FromSubmittedProposal_DraftWithOneMilestone(t *testing.T
 	}
 }
 
+func TestContractCreate_FieldPrefilledFromCategory_EditableAfter(t *testing.T) {
+	e := newContractEnv(t)
+	c, _, jobID, p := e.applied(validInput(tagOf())) // category design, rights assignment by default
+	cv := e.create(c, jobID, p.ID)
+	if cv.Contract.Field != "Thiết kế" || !strings.Contains(cv.DocText, "lĩnh vực Thiết kế.") {
+		t.Fatalf("field %q, doc text without the category field:\n%s", cv.Contract.Field, cv.DocText)
+	}
+	in := termsOfView(cv)
+	in.Field = "Thiết kế, dùng cho thương mại điện tử"
+	got, err := e.cons.Update(context.Background(), c, cv.Contract.ID, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Contract.Field != in.Field || !strings.Contains(got.DocText, "lĩnh vực "+in.Field+".") {
+		t.Fatalf("edited field %q, want %q", got.Contract.Field, in.Field)
+	}
+}
+
 func TestContractCreate_NDAJob_PortfolioNoneAndNDALine(t *testing.T) {
 	e := newContractEnv(t)
 	c, _, jobID, p := e.applied(templateInput("general-v2"))
@@ -119,10 +138,10 @@ func TestContractCreate_NDAJob_PortfolioNoneAndNDALine(t *testing.T) {
 func TestContractCreate_NotOwner_NotFound(t *testing.T) {
 	e := newContractEnv(t)
 	_, _, jobID, p := e.applied(validInput(tagOf()))
-	if _, err := e.cons.Create(context.Background(), clientViewer(), jobID, p.ID); !errors.Is(err, ErrNotFound) {
+	if _, err := e.cons.Create(context.Background(), clientViewer(), jobID, p.ID, nil); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("stranger: %v, want ErrNotFound", err)
 	}
-	if _, err := e.cons.Create(context.Background(), freelancerViewer(), jobID, p.ID); !errors.Is(err, ErrForbidden) {
+	if _, err := e.cons.Create(context.Background(), freelancerViewer(), jobID, p.ID, nil); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("freelancer role: %v, want ErrForbidden", err)
 	}
 }
@@ -134,18 +153,18 @@ func TestContractCreate_RejectedOrPendingReconfirmProposal_InvalidState(t *testi
 	if _, err := e.props.SetClientStatus(ctx, c, jobID, p.ID, clientRejected); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.cons.Create(ctx, c, jobID, p.ID); !errors.Is(err, ErrInvalidState) {
+	if _, err := e.cons.Create(ctx, c, jobID, p.ID, nil); !errors.Is(err, ErrInvalidState) {
 		t.Fatalf("rejected: %v, want ErrInvalidState", err)
 	}
 	c2, _, job2, p2 := e.applied(validInput(tagOf()))
 	if _, err := e.pool.Exec(ctx, `UPDATE job.proposals SET reconfirm_revision = 1 WHERE id = $1`, p2.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.cons.Create(ctx, c2, job2, p2.ID); !errors.Is(err, ErrInvalidState) {
+	if _, err := e.cons.Create(ctx, c2, job2, p2.ID, nil); !errors.Is(err, ErrInvalidState) {
 		t.Fatalf("pending reconfirm: %v, want ErrInvalidState", err)
 	}
 	c3, _, job3, _ := e.applied(validInput(tagOf()))
-	if _, err := e.cons.Create(ctx, c3, job3, p.ID); !errors.Is(err, ErrNotFound) {
+	if _, err := e.cons.Create(ctx, c3, job3, p.ID, nil); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("proposal of another job: %v, want ErrNotFound", err)
 	}
 }
@@ -159,7 +178,7 @@ func TestContractCreate_SecondLive_ContractExists(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.cons.Create(ctx, c, jobID, other.ID); !errors.Is(err, ErrContractExists) {
+	if _, err := e.cons.Create(ctx, c, jobID, other.ID, nil); !errors.Is(err, ErrContractExists) {
 		t.Fatalf("second contract: %v, want ErrContractExists", err)
 	}
 }
@@ -171,7 +190,7 @@ func TestContractCreate_JobNotOpen_InvalidState(t *testing.T) {
 	if _, err := e.jobs.Close(ctx, c, jobID, "done"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.cons.Create(ctx, c, jobID, p.ID); !errors.Is(err, ErrInvalidState) {
+	if _, err := e.cons.Create(ctx, c, jobID, p.ID, nil); !errors.Is(err, ErrInvalidState) {
 		t.Fatalf("closed job: %v, want ErrInvalidState", err)
 	}
 }

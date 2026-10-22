@@ -94,7 +94,36 @@ UNION ALL
 		'data', b.data, 'at', to_char(b.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'))::text
 	FROM job.board_events b
 	WHERE NOT EXISTS (SELECT 1 FROM job.chain_events e WHERE e.source_key = 'board_event:' || b.id)
-	ORDER BY b.at LIMIT $1)`
+	ORDER BY b.at LIMIT $1)
+UNION ALL
+(SELECT 'contract', n.contract_id, 'termination_note', 'termination_note:' || n.id, n.at,
+	jsonb_build_object('id', n.id, 'kind', n.kind, 'role', n.role, 'account_id', n.account_id, 'reason_code', n.reason_code,
+		'text', n.text, 'at', to_char(n.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'))::text
+	FROM job.contract_termination_notes n
+	WHERE NOT EXISTS (SELECT 1 FROM job.chain_events e WHERE e.source_key = 'termination_note:' || n.id)
+	ORDER BY n.at LIMIT $1)
+UNION ALL
+(SELECT 'contract', p.contract_id, 'start_plan', 'start_plan:' || p.id, p.at,
+	jsonb_build_object('id', p.id, 'account_id', p.account_id, 'start_date', to_char(p.start_date,'YYYY-MM-DD'),
+		'note', p.note, 'at', to_char(p.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'))::text
+	FROM job.contract_start_plans p
+	WHERE NOT EXISTS (SELECT 1 FROM job.chain_events e WHERE e.source_key = 'start_plan:' || p.id)
+	ORDER BY p.at LIMIT $1)
+UNION ALL
+(SELECT 'contract', u.contract_id, 'progress_update', 'progress_update:' || u.id, u.at,
+	jsonb_build_object('id', u.id, 'account_id', u.account_id, 'note', u.note,
+		'expected_date', coalesce(to_char(u.expected_date,'YYYY-MM-DD'),''),
+		'at', to_char(u.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'))::text
+	FROM job.contract_progress_updates u
+	WHERE NOT EXISTS (SELECT 1 FROM job.chain_events e WHERE e.source_key = 'progress_update:' || u.id)
+	ORDER BY u.at LIMIT $1)
+UNION ALL
+(SELECT 'contract', r.contract_id, 'contract_reminder', 'contract_reminder:' || r.id, r.at,
+	jsonb_build_object('id', r.id, 'kind', r.kind, 'level', r.level, 'milestone_seq', r.milestone_seq, 'anchor', r.anchor,
+		'at', to_char(r.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'))::text
+	FROM job.contract_reminders r
+	WHERE NOT EXISTS (SELECT 1 FROM job.chain_events e WHERE e.source_key = 'contract_reminder:' || r.id)
+	ORDER BY r.at LIMIT $1)`
 
 // UnchainedSources returns evidence rows not in a chain yet, at most limitPerSource of each table.
 func (t *Tx) UnchainedSources(ctx context.Context, limitPerSource int) ([]ChainSource, error) {

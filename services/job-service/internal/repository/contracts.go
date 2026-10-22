@@ -25,7 +25,7 @@ const maxContractList = 200
 const contractCols = `c.id, c.job_id, c.proposal_id, c.client_id, c.freelancer_id, c.status, c.version, c.template,
 	c.contract_hash, c.rights_kind, coalesce(c.license_term_months,0), c.territory, c.field, c.portfolio,
 	coalesce(c.portfolio_days,0), coalesce(c.nda_version,0), c.nda_hash, c.decline_reason, c.cancel_reason,
-	c.sent_at, c.signed_at, c.closed_at, c.created_at, c.updated_at`
+	c.sent_at, c.signed_at, c.closed_at, c.created_at, c.updated_at, c.terminated_by, c.termination_reason`
 
 // scanContract reads contractCols, then any extra columns the query selects after them.
 func scanContract(row pgx.Row, extra ...any) (*entity.Contract, error) {
@@ -33,7 +33,7 @@ func scanContract(row pgx.Row, extra ...any) (*entity.Contract, error) {
 	err := row.Scan(append([]any{&c.ID, &c.JobID, &c.ProposalID, &c.ClientID, &c.FreelancerID, &c.Status, &c.Version, &c.Template,
 		&c.ContractHash, &c.RightsKind, &c.LicenseTermMonths, &c.Territory, &c.Field, &c.Portfolio,
 		&c.PortfolioDays, &c.NDAVersion, &c.NDAHash, &c.DeclineReason, &c.CancelReason,
-		&c.SentAt, &c.SignedAt, &c.ClosedAt, &c.CreatedAt, &c.UpdatedAt}, extra...)...)
+		&c.SentAt, &c.SignedAt, &c.ClosedAt, &c.CreatedAt, &c.UpdatedAt, &c.TerminatedBy, &c.TerminationReason}, extra...)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -46,7 +46,8 @@ func scanContract(row pgx.Row, extra ...any) (*entity.Contract, error) {
 func contractArgs(c *entity.Contract) []any {
 	return []any{c.ID, c.JobID, c.ProposalID, c.ClientID, c.FreelancerID, c.Status, c.Version, c.Template,
 		c.ContractHash, c.RightsKind, c.LicenseTermMonths, c.Territory, c.Field, c.Portfolio, c.PortfolioDays,
-		c.NDAVersion, c.NDAHash, c.DeclineReason, c.CancelReason, c.SentAt, c.SignedAt, c.ClosedAt, c.CreatedAt, c.UpdatedAt}
+		c.NDAVersion, c.NDAHash, c.DeclineReason, c.CancelReason, c.SentAt, c.SignedAt, c.ClosedAt, c.CreatedAt, c.UpdatedAt,
+		c.TerminatedBy, c.TerminationReason}
 }
 
 // InsertContract stores a new contract; a second live one on the job fails with ErrContractExists.
@@ -55,7 +56,7 @@ func (t *Tx) InsertContract(ctx context.Context, c *entity.Contract) error {
 			version, template, contract_hash, rights_kind, license_term_months, territory, field, portfolio, portfolio_days,
 			nda_version, nda_hash, decline_reason, cancel_reason, sent_at, signed_at, closed_at, created_at, updated_at)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,nullif($11::int,0),$12,$13,$14,nullif($15::int,0),
-			nullif($16::int,0),$17,$18,$19,$20,$21,$22,$23,$24)`, contractArgs(c)...)
+			nullif($16::int,0),$17,$18,$19,$20,$21,$22,$23,$24)`, contractArgs(c)[:24]...) // a new contract is never terminated
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == "uq_contracts_live_job" {
 		return fmt.Errorf("Tx.InsertContract: %w", ErrContractExists)
@@ -72,7 +73,8 @@ func (t *Tx) SaveContract(ctx context.Context, c *entity.Contract) error {
 			status = $6, version = $7, template = $8, contract_hash = $9, rights_kind = $10,
 			license_term_months = nullif($11::int,0), territory = $12, field = $13, portfolio = $14,
 			portfolio_days = nullif($15::int,0), nda_version = nullif($16::int,0), nda_hash = $17, decline_reason = $18,
-			cancel_reason = $19, sent_at = $20, signed_at = $21, closed_at = $22, created_at = $23, updated_at = $24
+			cancel_reason = $19, sent_at = $20, signed_at = $21, closed_at = $22, created_at = $23, updated_at = $24,
+			terminated_by = $25, termination_reason = $26
 		WHERE id = $1`, contractArgs(c)...)
 	if err != nil {
 		return fmt.Errorf("Tx.SaveContract: %w", err)
@@ -101,6 +103,15 @@ func (s *Store) ContractByID(ctx context.Context, id uuid.UUID) (*entity.Contrac
 	return c, nil
 }
 
+// ContractByID reads one contract inside the transaction, without a lock.
+func (t *Tx) ContractByID(ctx context.Context, id uuid.UUID) (*entity.Contract, error) {
+	c, err := scanContract(t.tx.QueryRow(ctx, `SELECT `+contractCols+` FROM job.contracts c WHERE c.id = $1`, id))
+	if err != nil {
+		return nil, fmt.Errorf("Tx.ContractByID: %w", err)
+	}
+	return c, nil
+}
+
 // LiveContractForJob locks the job's draft, sent or signed contract (ErrNotFound when it has none).
 func (t *Tx) LiveContractForJob(ctx context.Context, jobID uuid.UUID) (*entity.Contract, error) {
 	c, err := scanContract(t.tx.QueryRow(ctx, `SELECT `+contractCols+` FROM job.contracts c
@@ -117,6 +128,112 @@ func (t *Tx) HasSentContract(ctx context.Context, jobID uuid.UUID) (bool, error)
 	if err := t.tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM job.contracts WHERE job_id = $1 AND status = 'sent')`,
 		jobID).Scan(&ok); err != nil {
 		return false, fmt.Errorf("Tx.HasSentContract: %w", err)
+	}
+	return ok, nil
+}
+
+// LatestContractForJob locks the job's most recent contract, whatever its status (ErrNotFound when it has none).
+func (t *Tx) LatestContractForJob(ctx context.Context, jobID uuid.UUID) (*entity.Contract, error) {
+	c, err := scanContract(t.tx.QueryRow(ctx, `SELECT `+contractCols+` FROM job.contracts c
+		WHERE c.job_id = $1 ORDER BY c.created_at DESC, c.id DESC LIMIT 1 FOR UPDATE`, jobID))
+	if err != nil {
+		return nil, fmt.Errorf("Tx.LatestContractForJob: %w", err)
+	}
+	return c, nil
+}
+
+// terminatedOnSQL: accountID was the freelancer of a contract of the job that was terminated.
+const terminatedOnSQL = `SELECT EXISTS (SELECT 1 FROM job.contracts
+	WHERE job_id = $1 AND freelancer_id = $2 AND status = 'terminated')`
+
+// TerminatedOn reports whether accountID was the freelancer of a terminated contract of the job: they
+// may not come back to it (plan 2026-10-22-dot3-phan-b, Q7, Q8).
+func (s *Store) TerminatedOn(ctx context.Context, jobID, accountID uuid.UUID) (bool, error) {
+	var ok bool
+	if err := s.pool.QueryRow(ctx, terminatedOnSQL, jobID, accountID).Scan(&ok); err != nil {
+		return false, fmt.Errorf("Store.TerminatedOn: %w", err)
+	}
+	return ok, nil
+}
+
+// TerminatedOn is Store.TerminatedOn inside a transaction.
+func (t *Tx) TerminatedOn(ctx context.Context, jobID, accountID uuid.UUID) (bool, error) {
+	var ok bool
+	if err := t.tx.QueryRow(ctx, terminatedOnSQL, jobID, accountID).Scan(&ok); err != nil {
+		return false, fmt.Errorf("Tx.TerminatedOn: %w", err)
+	}
+	return ok, nil
+}
+
+// TerminatedAmong returns which of ids were the freelancer of a terminated contract of the job.
+func (t *Tx) TerminatedAmong(ctx context.Context, jobID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+	rows, err := t.tx.Query(ctx, `SELECT DISTINCT freelancer_id FROM job.contracts
+		WHERE job_id = $1 AND status = 'terminated' AND freelancer_id = ANY($2)`, jobID, ids)
+	if err != nil {
+		return nil, fmt.Errorf("Tx.TerminatedAmong: %w", err)
+	}
+	found, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, fmt.Errorf("Tx.TerminatedAmong: %w", err)
+	}
+	out := make(map[uuid.UUID]bool, len(found))
+	for _, id := range found {
+		out[id] = true
+	}
+	return out, nil
+}
+
+// ErrNoteExists is returned by InsertTerminationNote when the contract already has a note of that kind.
+var ErrNoteExists = errors.New("termination note exists")
+
+// InsertTerminationNote appends one termination note; a second of the same kind is ErrNoteExists.
+func (t *Tx) InsertTerminationNote(ctx context.Context, n *entity.TerminationNote) error {
+	_, err := t.tx.Exec(ctx, `INSERT INTO job.contract_termination_notes (id, contract_id, kind, role, account_id,
+		reason_code, text, at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+		n.ID, n.ContractID, n.Kind, n.Role, n.AccountID, n.ReasonCode, n.Text, n.At)
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.Code == "23505" {
+		return fmt.Errorf("Tx.InsertTerminationNote: %w", ErrNoteExists)
+	}
+	if err != nil {
+		return fmt.Errorf("Tx.InsertTerminationNote: %w", err)
+	}
+	return nil
+}
+
+// TerminationNotes lists a contract's termination notes, the termination first.
+func (s *Store) TerminationNotes(ctx context.Context, contractID uuid.UUID) ([]entity.TerminationNote, error) {
+	rows, err := s.pool.Query(ctx, `SELECT id, contract_id, kind, role, account_id, reason_code, text, at
+		FROM job.contract_termination_notes WHERE contract_id = $1 ORDER BY at, kind DESC`, contractID)
+	if err != nil {
+		return nil, fmt.Errorf("Store.TerminationNotes: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (entity.TerminationNote, error) {
+		var n entity.TerminationNote
+		err := r.Scan(&n.ID, &n.ContractID, &n.Kind, &n.Role, &n.AccountID, &n.ReasonCode, &n.Text, &n.At)
+		return n, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("Store.TerminationNotes: %w", err)
+	}
+	return out, nil
+}
+
+// InsertJobReopening appends the record of one reopening.
+func (t *Tx) InsertJobReopening(ctx context.Context, r *entity.JobReopening) error {
+	if _, err := t.tx.Exec(ctx, `INSERT INTO job.job_reopenings (id, job_id, contract_id, actor_id, deadline_before,
+		deadline_after, at) VALUES ($1,$2,$3,$4,nullif($5,'')::date,$6::date,$7)`,
+		r.ID, r.JobID, r.ContractID, r.ActorID, r.DeadlineBefore, r.DeadlineAfter, r.At); err != nil {
+		return fmt.Errorf("Tx.InsertJobReopening: %w", err)
+	}
+	return nil
+}
+
+// ReopenedAfter reports whether the job was already reopened after the terminated contract contractID.
+func (t *Tx) ReopenedAfter(ctx context.Context, contractID uuid.UUID) (bool, error) {
+	var ok bool
+	if err := t.tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM job.job_reopenings WHERE contract_id = $1)`, contractID).Scan(&ok); err != nil {
+		return false, fmt.Errorf("Tx.ReopenedAfter: %w", err)
 	}
 	return ok, nil
 }

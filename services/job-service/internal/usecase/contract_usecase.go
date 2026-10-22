@@ -74,7 +74,9 @@ type ContractView struct {
 	NDA          *ContractNDA               `json:"nda"`
 	Previous     *ContractPrevious          `json:"previous"`
 	JobTitle     string                     `json:"job_title"`
-	MyRole       string                     `json:"my_role"` // client | freelancer | moderator
+	MyRole       string                     `json:"my_role"`     // client | freelancer | moderator
+	Termination  *TerminationView           `json:"termination"` // nil unless terminated
+	Progress     *ProgressView              `json:"progress"`    // nil unless signed or terminated
 }
 
 // ContractListItem is one row of GET /me/contracts.
@@ -83,6 +85,8 @@ type ContractListItem struct {
 	JobTitle string           `json:"job_title"`
 	MyRole   string           `json:"my_role"`
 	Board    *BoardBrief      `json:"board"` // nil until the freelancer creates the task board
+	// ProgressLevel is the current reminder level of a signed contract (0-3, plan 2026-10-22-dot3-phan-c Q7).
+	ProgressLevel int `json:"progress_level"`
 }
 
 // BoardBrief is the progress of a contract's task board, for lists.
@@ -225,8 +229,9 @@ func (u *ContractUsecase) locked(ctx context.Context, id uuid.UUID, fn func(tx *
 	})
 }
 
-// Create drafts a contract from a submitted proposal of the owner's open job (D4).
-func (u *ContractUsecase) Create(ctx context.Context, v Viewer, jobID, proposalID uuid.UUID) (*ContractView, error) {
+// Create drafts a contract from a submitted proposal of the owner's open job (D4). With cp it copies the
+// terms and the chosen milestones of the job's terminated contract (CopyFrom).
+func (u *ContractUsecase) Create(ctx context.Context, v Viewer, jobID, proposalID uuid.UUID, cp *CopyFrom) (*ContractView, error) {
 	if !v.isClient() {
 		return nil, ErrForbidden
 	}
@@ -252,6 +257,13 @@ func (u *ContractUsecase) Create(ctx context.Context, v Viewer, jobID, proposalI
 		if p.Status != proposalSubmitted || p.ClientStatus == clientRejected || p.ReconfirmRevision != nil {
 			return ErrInvalidState
 		}
+		var src *entity.Contract
+		var copied []entity.Milestone
+		if cp != nil {
+			if src, copied, err = copySource(ctx, tx, jobID, cp); err != nil {
+				return err
+			}
+		}
 		now := u.now()
 		portfolio := portfolioAllowed
 		if j.Visibility == visNDA {
@@ -259,7 +271,11 @@ func (u *ContractUsecase) Create(ctx context.Context, v Viewer, jobID, proposalI
 		}
 		c := &entity.Contract{ID: uuid.New(), JobID: jobID, ProposalID: p.ID, ClientID: j.ClientID, FreelancerID: p.FreelancerID,
 			Status: contractDraft, Template: contractTemplateV1, RightsKind: rightsAssignment,
-			Territory: defaultTerritory, Portfolio: portfolio, CreatedAt: now, UpdatedAt: now}
+			Territory: defaultTerritory, Field: categoryFieldLabels[j.Category], Portfolio: portfolio, CreatedAt: now, UpdatedAt: now}
+		if src != nil {
+			c.RightsKind, c.LicenseTermMonths, c.Territory = src.RightsKind, src.LicenseTermMonths, src.Territory
+			c.Field, c.Portfolio, c.PortfolioDays = src.Field, src.Portfolio, src.PortfolioDays
+		}
 		// The milestone and party rows reference the contract, so it is stored first with a zero hash. From
 		// version 0 in memory, revise sees a change and stores version 1.
 		c.Version, c.ContractHash = 1, make([]byte, 32)
@@ -269,10 +285,13 @@ func (u *ContractUsecase) Create(ctx context.Context, v Viewer, jobID, proposalI
 			}
 			return err
 		}
-		y, m, d := now.In(vnLoc).Date()
-		due := time.Date(y, m, d, 0, 0, 0, 0, vnLoc).AddDate(0, 0, p.Days).Format(time.DateOnly)
-		if err := tx.ReplaceMilestones(ctx, c.ID, []entity.Milestone{{ID: uuid.New(), Title: defaultMilestoneTitle,
-			AmountVND: p.PriceVND, DueDate: due, ReviewDays: defaultReviewDays, MaxRevisions: defaultMaxRevisions}}); err != nil {
+		if len(copied) == 0 {
+			y, m, d := now.In(vnLoc).Date()
+			due := time.Date(y, m, d, 0, 0, 0, 0, vnLoc).AddDate(0, 0, p.Days).Format(time.DateOnly)
+			copied = []entity.Milestone{{ID: uuid.New(), Title: defaultMilestoneTitle,
+				AmountVND: p.PriceVND, DueDate: due, ReviewDays: defaultReviewDays, MaxRevisions: defaultMaxRevisions}}
+		}
+		if err := tx.ReplaceMilestones(ctx, c.ID, copied); err != nil {
 			return err
 		}
 		for _, party := range []entity.ContractParty{{Role: partyClient, AccountID: c.ClientID, UpdatedAt: now},
@@ -461,6 +480,18 @@ func (u *ContractUsecase) Get(ctx context.Context, v *Viewer, id uuid.UUID) (*Co
 		}
 		out.Previous = &ContractPrevious{Version: prev.Version, Terms: prev.Terms}
 	}
+	if c.Status == contractTerminated {
+		notes, err := u.store.TerminationNotes(ctx, id)
+		if err != nil {
+			return nil, fmt.Errorf("ContractUsecase.Get: %w", err)
+		}
+		out.Termination = terminationView(notes)
+	}
+	if c.Status == contractSigned || c.Status == contractTerminated {
+		if out.Progress, err = u.progressView(ctx, c, out.Milestones); err != nil {
+			return nil, fmt.Errorf("ContractUsecase.Get: %w", err)
+		}
+	}
 	return out, nil
 }
 
@@ -497,9 +528,20 @@ func (u *ContractUsecase) Mine(ctx context.Context, v Viewer, role string) ([]Co
 	if err != nil {
 		return nil, fmt.Errorf("ContractUsecase.Mine: %w", err)
 	}
+	var signed []uuid.UUID
+	for _, r := range rows {
+		if r.Contract.Status == contractSigned {
+			signed = append(signed, r.Contract.ID)
+		}
+	}
+	levels, err := u.progressLevels(ctx, signed)
+	if err != nil {
+		return nil, fmt.Errorf("ContractUsecase.Mine: %w", err)
+	}
 	out := make([]ContractListItem, len(rows))
 	for i, r := range rows {
-		out[i] = ContractListItem{Contract: r.Contract, JobTitle: r.JobTitle, MyRole: role, Board: briefs[r.Contract.ID]}
+		out[i] = ContractListItem{Contract: r.Contract, JobTitle: r.JobTitle, MyRole: role, Board: briefs[r.Contract.ID],
+			ProgressLevel: levels[r.Contract.ID]}
 	}
 	return out, nil
 }
@@ -644,8 +686,9 @@ func (u *ContractUsecase) Decline(ctx context.Context, v Viewer, id uuid.UUID, r
 	return u.Get(ctx, &v, id)
 }
 
-// Cancel ends a contract: the client before signing, either party after (D2). The other party is told,
-// the freelancer only when they ever saw the contract.
+// Cancel withdraws a draft or sent contract: the client only (D2). A signed contract is terminated
+// instead (Terminate), so cancelling one is ErrInvalidState. The freelancer is told only when they
+// ever saw the contract.
 func (u *ContractUsecase) Cancel(ctx context.Context, v Viewer, id uuid.UUID, reason string) (*ContractView, error) {
 	reason = strings.TrimSpace(reason)
 	err := u.locked(ctx, id, func(tx *repository.Tx, j *entity.Job, c *entity.Contract) error {
@@ -653,9 +696,13 @@ func (u *ContractUsecase) Cancel(ctx context.Context, v Viewer, id uuid.UUID, re
 		switch {
 		case role == "":
 			return ErrNotFound
-		case role == roleModerator, role == partyFreelancer && c.Status != contractSigned:
+		case role == roleModerator:
 			return ErrForbidden
-		case c.Status != contractDraft && c.Status != contractSent && c.Status != contractSigned:
+		case c.Status == contractSigned:
+			return ErrInvalidState
+		case role == partyFreelancer:
+			return ErrForbidden
+		case c.Status != contractDraft && c.Status != contractSent:
 			return ErrInvalidState
 		}
 		if err := checkReason(reason); err != nil {

@@ -13,6 +13,8 @@ interface MoneyInputProps {
   /** Marks the field as failing validation; `describedBy` is the id of the element that says why. */
   invalid?: boolean;
   describedBy?: string;
+  /** A required field: sets aria-required (the visible marker belongs to the field's label). */
+  required?: boolean;
 }
 
 // Same grouping as formatVND (vi-VN uses "." for thousands).
@@ -22,7 +24,7 @@ const MAX_DIGITS = 13;
 
 /** Amount field that groups thousands while typing (8000000 → 8.000.000) and keeps
  * the caret after the digit it was behind, so editing mid-number works. */
-export default function MoneyInput({ value, onChange, placeholder, ariaLabel, currency = 'VND', disabled, invalid, describedBy }: MoneyInputProps) {
+export default function MoneyInput({ value, onChange, placeholder, ariaLabel, currency = 'VND', disabled, invalid, describedBy, required }: MoneyInputProps) {
   const ref = useRef<HTMLInputElement>(null);
   const caretDigits = useRef<number | null>(null);
   const shown = group(value);
@@ -49,6 +51,7 @@ export default function MoneyInput({ value, onChange, placeholder, ariaLabel, cu
         aria-label={ariaLabel}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
+        aria-required={required || undefined}
         disabled={disabled}
         value={shown}
         onChange={(e) => {

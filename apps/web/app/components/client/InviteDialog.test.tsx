@@ -50,6 +50,18 @@ describe('InviteDialog', () => {
     expect(screen.queryByRole('button', { name: 'Gửi lời mời' })).toBeNull();
   });
 
+  it('says apart who was skipped as the former contractor of the job (Đợt 3 B7)', async () => {
+    m.api.mockResolvedValue({
+      invited: [{ id: 'i1' }],
+      skipped: [{ freelancer_id: 'f2', reason: 'already_invited' }, { freelancer_id: 'f3', reason: 'former_contractor' }],
+    });
+    renderDialog();
+    fireEvent.click(send());
+    expect(
+      await screen.findByText('Đã mời 1 người; 1 người đã được mời hoặc đã ứng tuyển trước đó; 1 người từng bị chấm dứt hợp đồng ở job này nên không được mời lại'),
+    ).toBeTruthy();
+  });
+
   it('nothing skipped: only the invited count', async () => {
     m.api.mockResolvedValue({ invited: [{ id: 'i1' }], skipped: [] });
     renderDialog(['f1']);
