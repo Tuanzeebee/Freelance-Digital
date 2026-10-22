@@ -450,6 +450,13 @@ export function validateTermination(role: PartyRole, code: string, explanation: 
   return e;
 }
 
+/** The other party's one reply to a termination: 1 to 500 characters, as the server checks it. */
+export function validateTerminationReply(text: string, lang: Lang): Record<string, string> {
+  const { e, signed } = checker(lang);
+  signed('text', text, 1, MAX_TERMINATION_TEXT);
+  return e;
+}
+
 // --- queries and mutations
 
 export const contractKeys = {

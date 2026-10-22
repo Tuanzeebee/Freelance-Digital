@@ -44,6 +44,15 @@ describe('ContractsView', () => {
     expect(onOpen).toHaveBeenCalledWith('k3');
   });
 
+  it('a terminated contract is listed with the closed ones', () => {
+    m.lists = { client: [item('k4', 'Bộ nhận diện', 'terminated', 'client'), item('k5', 'Website', 'signed', 'client')] };
+    render(<ContractsView lang="VN" role="client" onOpen={vi.fn()} />);
+    expect(screen.getByText('Đã chấm dứt')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /Đã đóng/ }));
+    expect(screen.getByText('Bộ nhận diện')).toBeTruthy();
+    expect(screen.queryByText('Website')).toBeNull();
+  });
+
   it('the freelancer role starts on the contracts they were hired for', () => {
     m.lists = { client: [], freelancer: [item('k3', 'App giao hàng', 'sent', 'freelancer')] };
     render(<ContractsView lang="VN" role="freelancer" onOpen={vi.fn()} />);

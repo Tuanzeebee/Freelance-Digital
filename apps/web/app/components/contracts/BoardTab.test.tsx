@@ -180,7 +180,7 @@ describe('BoardTab: the freelancer edits', () => {
     m.calls.moveCard.mockRejectedValue(new ApiError(409, 'BOARD_LOCKED', 'x'));
     show(boardView());
     fireEvent.click(screen.getByRole('button', { name: 'Chuyển “Thẻ a” sang cột phải' }));
-    expect((await screen.findByRole('alert')).textContent).toContain('Hợp đồng đã huỷ, bảng chỉ còn để xem');
+    expect((await screen.findByRole('alert')).textContent).toContain('Hợp đồng đã kết thúc, bảng chỉ còn để xem');
     expect(screen.getByTestId('card-a').getAttribute('draggable')).not.toBe('true');
     expect(screen.queryByRole('button', { name: 'Thêm cột' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Chuyển “Thẻ a” sang cột phải' })).toBeNull();
@@ -188,7 +188,7 @@ describe('BoardTab: the freelancer edits', () => {
 
   it('a board the server already reports locked is read-only from the start', () => {
     show(boardView({ locked: true }));
-    expect(screen.getByText('Hợp đồng đã huỷ, bảng chỉ còn để xem.')).toBeTruthy();
+    expect(screen.getByText('Hợp đồng đã kết thúc, bảng chỉ còn để xem.')).toBeTruthy();
     expect(screen.getByTestId('card-a').getAttribute('draggable')).not.toBe('true');
   });
 });

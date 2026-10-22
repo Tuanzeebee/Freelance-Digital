@@ -142,6 +142,15 @@ describe('DashboardView post-job wiring', () => {
     await waitFor(() => expect(window.location.search).toBe('?role=client&tab=job-applicants&job=J'));
   });
 
+  it('TestDashboard_OpenRequest_AIMatchingWithJob_OpensMatchingForThatJob', async () => {
+    api.mockResolvedValue({ job: { id: 'J9', title: 'Thay người', status: 'open' }, attachments: [], applicants_count: 2 });
+    render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="contracts" />);
+    act(() => requestOpen({ role: 'client', tab: 'ai-matching', jobId: 'J9' }));
+    await waitFor(() => expect(screen.getByTestId('matching').textContent).toContain('Thay người'));
+    expect(api).toHaveBeenCalledWith('/jobs/J9');
+    await waitFor(() => expect(window.location.search).toBe('?role=client&tab=ai-matching&job=J9'));
+  });
+
   it('TestDashboard_OpenRequest_TabOnly_SwitchesTab', async () => {
     render(<DashboardView lang="VN" theme="light" initialUserRole="freelancer" initialActiveSidebar="settings" />);
     act(() => requestOpen({ role: 'client', tab: 'manage-jobs' }));

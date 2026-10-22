@@ -11,6 +11,7 @@ import {
   terminationReasonLabel,
   useContractMutations,
   validateTermination,
+  validateTerminationReply,
   withSample,
 } from './contracts';
 import { reopenDeadline, useJobMutations, type Job } from './jobs';
@@ -55,6 +56,9 @@ describe('termination reasons', () => {
     expect(validateTermination('client', 'late', 'a'.repeat(501), 'EN')).toEqual({ explanation: 'At most 500 characters' });
     expect(validateTermination('client', 'late', 'ok' + String.fromCodePoint(0x200b), 'EN')).toHaveProperty('explanation');
     expect(validateTermination('client', 'late', 'a'.repeat(500), 'EN')).toEqual({});
+    expect(validateTerminationReply(' ', 'VN')).toEqual({ text: 'Bắt buộc' });
+    expect(validateTerminationReply('a'.repeat(501), 'EN')).toEqual({ text: 'At most 500 characters' });
+    expect(validateTerminationReply('Đã gửi bản nháp', 'VN')).toEqual({});
   });
 });
 

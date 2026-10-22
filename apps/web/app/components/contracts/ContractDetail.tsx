@@ -1,25 +1,32 @@
 'use client';
 // One contract (spec 2026-10-21-dot2 D18): the rendered document, what changed since the previous
-// version, each side's legal identity, signing, decline/cancel and the anchoring status. The client
+// version, each side's legal identity, signing, decline/cancel, terminating a signed contract and what
+// follows (Đợt 3 part B), and the anchoring status. The client
 // edits the terms here while the contract is a draft or sent; Thuê on the applicants page lands here.
 import React, { useEffect, useId, useState } from 'react';
 
 import { ApiError, errorMessage } from '../../../lib/api';
 import {
   CONTRACT_NOTICES,
+  MAX_TERMINATION_TEXT,
   contractInputOf,
   contractStatusLabel,
   portfolioLabel,
+  reasonsFor,
   rightsLabel,
   sameContractInput,
   samePartyInput,
   termLabel,
+  terminationReasonLabel,
   termsChanges,
   useContract,
   useContractMutations,
   useContractProof,
   validateContract,
   validateParty,
+  validateTermination,
+  validateTerminationReply,
+  withSample,
   type BackgroundItem,
   type ContractInput,
   type ContractView,
@@ -29,7 +36,8 @@ import {
   type RightsKind,
 } from '../../../lib/contracts';
 import { formatDate } from '../../../lib/format';
-import { useJob } from '../../../lib/jobs';
+import { addDays, MAX_DAYS, reopenDeadline, useJob, useJobMutations, vnToday } from '../../../lib/jobs';
+import { requestOpen } from '../../../lib/nav';
 import MoneyInput from '../client/MoneyInput';
 import { ChoiceChips, DetailsLayout, Dialog, DIALOG_BTN, FilterTabs } from '../project-ui';
 import BoardTab from './BoardTab';
@@ -124,8 +132,8 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
   const open = c.status === 'draft' || c.status === 'sent';
   const other = v.parties.find((p) => p.role !== party);
   const changes = v.previous ? termsChanges(v.previous.terms, v.terms, lang) : null;
-  // a board can only exist once the contract was signed, and stays readable after it is cancelled
-  const hasBoard = c.status === 'signed' || (c.status === 'cancelled' && c.signed_at !== null);
+  // a board can only exist once the contract was signed, and stays readable after it is cancelled or terminated
+  const hasBoard = c.status === 'signed' || ((c.status === 'cancelled' || c.status === 'terminated') && c.signed_at !== null);
   const onBoard = hasBoard && tab === 'board';
   // what the forms below hold and is not saved yet; Loaded is keyed by version, so a save that makes a new
   // version starts clean (spec Đợt 3 A4)
@@ -175,6 +183,7 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
           {t('Lý do', 'Reason')}: {c.decline_reason || c.cancel_reason}
         </p>
       )}
+      {!onBoard && v.termination && <Termination lang={lang} v={v} party={party} />}
       {onBoard && <BoardTab lang={lang} contract={c} myRole={mine} />}
       {!onBoard && party === 'client' && open && <Editor lang={lang} v={v} onUnsaved={setUnsaved} />}
       {!onBoard && party === 'freelancer' && open && <PartyForm lang={lang} v={v} onUnsaved={setUnsaved} />}
@@ -271,10 +280,10 @@ interface Unsaved {
 function Actions({ lang, v, party, refetch, unsaved }: { lang: Lang; v: ContractView; party: PartyRole; refetch: () => unknown; unsaved: Unsaved }) {
   const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
   const c = v.contract;
-  const { sign, decline, cancel } = useContractMutations();
+  const { sign, decline, cancel, terminate } = useContractMutations();
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState('');
-  const [asking, setAsking] = useState<{ kind: 'decline' | 'cancel'; trigger: HTMLElement } | null>(null);
+  const [asking, setAsking] = useState<{ kind: 'decline' | 'cancel' | 'terminate'; trigger: HTMLElement } | null>(null);
   const signedAt = (r: PartyRole) => v.signatures.find((s) => s.role === r)?.signed_at;
   const canSign = c.status === 'sent' && !signedAt(party);
   // A4: sign only what is saved: my own saved name and address are there and nothing of them is being edited.
@@ -283,7 +292,9 @@ function Actions({ lang, v, party, refetch, unsaved }: { lang: Lang; v: Contract
   const identityReady = !!mine?.legal_name.trim() && !!mine.address.trim() && !unsaved.party;
   const hintId = useId();
   const canDecline = c.status === 'sent' && party === 'freelancer';
-  const canCancel = c.status === 'signed' || (party === 'client' && (c.status === 'draft' || c.status === 'sent'));
+  // before signing the client withdraws the contract; once signed either party terminates it (Đợt 3 B1)
+  const canCancel = party === 'client' && (c.status === 'draft' || c.status === 'sent');
+  const canTerminate = c.status === 'signed';
 
   const doSign = async () => {
     setError('');
@@ -356,8 +367,23 @@ function Actions({ lang, v, party, refetch, unsaved }: { lang: Lang; v: Contract
             {t('Huỷ hợp đồng', 'Cancel the contract')}
           </button>
         )}
+        {canTerminate && (
+          <button type="button" onClick={(e) => setAsking({ kind: 'terminate', trigger: e.currentTarget })} className={DIALOG_BTN.cancel}>
+            {t('Chấm dứt hợp đồng', 'Terminate the contract')}
+          </button>
+        )}
       </div>
-      {asking && (
+      {asking?.kind === 'terminate' && (
+        <TerminateDialog
+          lang={lang}
+          party={party}
+          trigger={asking.trigger}
+          pending={terminate.isPending}
+          onClose={() => setAsking(null)}
+          onConfirm={(reasonCode, explanation) => terminate.mutateAsync({ id: c.id, reasonCode, explanation })}
+        />
+      )}
+      {asking && asking.kind !== 'terminate' && (
         <ReasonDialog
           lang={lang}
           kind={asking.kind}
@@ -368,6 +394,263 @@ function Actions({ lang, v, party, refetch, unsaved }: { lang: Lang; v: Contract
         />
       )}
     </div>
+  );
+}
+
+/**
+ * Terminating a signed contract (Đợt 3 B4, B12): a reason of the party's own list and an explanation. Picking a
+ * reason fills its sample sentence in only while the explanation is empty (A9); only the two fields are sent.
+ */
+function TerminateDialog({ lang, party, trigger, pending, onClose, onConfirm }: {
+  lang: Lang;
+  party: PartyRole;
+  trigger: HTMLElement;
+  pending: boolean;
+  onClose: () => void;
+  onConfirm: (reasonCode: string, explanation: string) => Promise<unknown>;
+}) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const [code, setCode] = useState('');
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  const invalid = Object.keys(validateTermination(party, code, text, lang)).length > 0;
+  const pick = (next: string) => {
+    setCode(next);
+    setText((cur) => withSample(cur, next, lang));
+  };
+  const confirm = async () => {
+    setError('');
+    try {
+      await onConfirm(code, text.trim());
+      onClose();
+    } catch (err) {
+      setError(errorMessage(err, lang));
+    }
+  };
+  return (
+    <Dialog
+      title={t('Chấm dứt hợp đồng', 'Terminate the contract')}
+      onClose={onClose}
+      returnFocusTo={trigger}
+      actions={
+        <>
+          <button type="button" onClick={onClose} className={DIALOG_BTN.cancel}>
+            {t('Quay lại', 'Back')}
+          </button>
+          <button type="button" disabled={invalid || pending} onClick={confirm} className={DIALOG_BTN.danger}>
+            {t('Xác nhận chấm dứt', 'Confirm termination')}
+          </button>
+        </>
+      }
+    >
+      <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+        {t(
+          'Chấm dứt có hiệu lực ngay, bảng task sẽ khoá và không hoàn tác được. Bên kia được báo và có thể gửi giải trình một lần.',
+          'Termination takes effect at once and the task board locks; it cannot be undone. The other party is told and may reply once.',
+        )}
+      </p>
+      <Field id="termination-reason" label={t('Lý do chấm dứt', 'Reason for terminating')} required>
+        <select id="termination-reason" aria-required value={code} onChange={(e) => pick(e.target.value)} className={INPUT}>
+          <option value="">{t('Chọn lý do', 'Choose a reason')}</option>
+          {reasonsFor(party).map((r) => (
+            <option key={r.code} value={r.code}>
+              {r.label[lang === 'VN' ? 0 : 1]}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field id="termination-explanation" label={t('Giải thích', 'Explanation')} required>
+        <textarea
+          id="termination-explanation"
+          aria-required
+          value={text}
+          maxLength={MAX_TERMINATION_TEXT}
+          rows={4}
+          onChange={(e) => setText(e.target.value)}
+          className={INPUT}
+        />
+      </Field>
+      {error && (
+        <p role="alert" className={ERR}>
+          {error}
+        </p>
+      )}
+    </Dialog>
+  );
+}
+
+/**
+ * A terminated contract (Đợt 3 B3, B5, B12): who ended it, why and when, to both parties and moderators; the
+ * other party's one reply, or the box to write it; and for the client the way on to a replacement.
+ */
+function Termination({ lang, v, party }: { lang: Lang; v: ContractView; party: PartyRole | null }) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const tv = v.termination!;
+  const who = (r: PartyRole) => (r === 'client' ? 'Client' : 'Freelancer');
+  const title = t('Hợp đồng đã chấm dứt', 'Contract terminated');
+  return (
+    <section aria-label={title} className={CARD}>
+      <h3 className={H3}>{title}</h3>
+      <p className="text-xs font-bold text-slate-900 dark:text-white">
+        {t(`${who(tv.by_role)} đã chấm dứt hợp đồng ngày ${formatDate(tv.at, lang)}.`, `${who(tv.by_role)} terminated the contract on ${formatDate(tv.at, lang)}.`)}
+      </p>
+      <p className="text-xs text-slate-700 dark:text-slate-300">
+        <span className="font-bold">{t('Lý do', 'Reason')}:</span> {terminationReasonLabel(tv.reason_code, lang)}
+      </p>
+      <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-words">{tv.explanation}</p>
+      {tv.response ? (
+        <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-1">
+          <p className="text-xs font-bold text-slate-900 dark:text-white">
+            {t(`Giải trình của ${who(tv.response.role)}`, `Reply from the ${who(tv.response.role).toLowerCase()}`)} · {formatDate(tv.response.at, lang)}
+          </p>
+          <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-words">{tv.response.text}</p>
+        </div>
+      ) : party && party !== tv.by_role ? (
+        <Reply lang={lang} id={v.contract.id} />
+      ) : (
+        <p className="text-[11px] text-text-muted">
+          {party ? t('Bên kia chưa gửi giải trình.', 'No reply from the other party yet.') : t('Chưa có giải trình.', 'No reply yet.')}
+        </p>
+      )}
+      {party === 'client' && <NextSteps lang={lang} jobId={v.contract.job_id} />}
+    </section>
+  );
+}
+
+function Reply({ lang, id }: { lang: Lang; id: string }) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const { respond } = useContractMutations();
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  const invalid = Object.keys(validateTerminationReply(text, lang)).length > 0;
+  const send = async () => {
+    setError('');
+    try {
+      await respond.mutateAsync({ id, text: text.trim() });
+    } catch (err) {
+      setError(errorMessage(err, lang));
+    }
+  };
+  return (
+    <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+      <Field id="termination-reply" label={t('Giải trình của bạn', 'Your reply')}>
+        <textarea id="termination-reply" value={text} maxLength={MAX_TERMINATION_TEXT} rows={3} onChange={(e) => setText(e.target.value)} className={INPUT} />
+      </Field>
+      <p className="text-[11px] text-text-muted">
+        {t('Chỉ gửi được một lần và được lưu làm bằng chứng, không sửa được.', 'You can send it once; it is kept as evidence and cannot be edited.')}
+      </p>
+      {error && (
+        <p role="alert" className={ERR}>
+          {error}
+        </p>
+      )}
+      <button type="button" disabled={invalid || respond.isPending} onClick={send} className={DIALOG_BTN.primary}>
+        {t('Gửi giải trình', 'Send the reply')}
+      </button>
+    </div>
+  );
+}
+
+type NextTab = 'job-applicants' | 'ai-matching';
+
+/**
+ * The client's way on (Đợt 3 B8–B10): a job closed as hired is reopened first, with a deadline; once it is
+ * open, the buttons go straight to its applicants or to AI Matching.
+ */
+function NextSteps({ lang, jobId }: { lang: Lang; jobId: string }) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const job = useJob(jobId).data?.job;
+  const [reopening, setReopening] = useState<{ to: NextTab; trigger: HTMLElement } | null>(null);
+  if (!job) return null;
+  const go = (to: NextTab) => requestOpen({ role: 'client', tab: to, jobId });
+  const closedHired = job.status === 'closed' && job.close_reason === 'hired';
+  if (!closedHired && job.status !== 'open') return null;
+  const click = (to: NextTab) => (e: React.MouseEvent<HTMLButtonElement>) => (closedHired ? setReopening({ to, trigger: e.currentTarget }) : go(to));
+  return (
+    <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-2">
+      <button type="button" onClick={click('job-applicants')} className={DIALOG_BTN.primary}>
+        {closedHired ? t('Mở lại job để tìm người mới', 'Reopen the job to find someone new') : t('Xem ứng viên của job', 'See the job’s applicants')}
+      </button>
+      <button type="button" onClick={click('ai-matching')} className={DIALOG_BTN.cancel}>
+        {t('Mời người thay thế', 'Invite a replacement')}
+      </button>
+      {reopening && (
+        <ReopenDialog
+          lang={lang}
+          jobId={jobId}
+          initial={reopenDeadline(job, vnToday(new Date()))}
+          trigger={reopening.trigger}
+          onClose={() => setReopening(null)}
+          onDone={() => go(reopening.to)}
+        />
+      )}
+    </div>
+  );
+}
+
+function ReopenDialog({ lang, jobId, initial, trigger, onClose, onDone }: {
+  lang: Lang;
+  jobId: string;
+  initial: string;
+  trigger: HTMLElement;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const { reopen } = useJobMutations();
+  const [deadline, setDeadline] = useState(initial);
+  const [error, setError] = useState('');
+  const today = vnToday(new Date());
+  const confirm = async () => {
+    setError('');
+    try {
+      await reopen.mutateAsync({ jobId, deadline });
+      onClose();
+      onDone();
+    } catch (err) {
+      setError(serverFields(err)?.deadline ?? errorMessage(err, lang));
+    }
+  };
+  return (
+    <Dialog
+      title={t('Mở lại job', 'Reopen the job')}
+      onClose={onClose}
+      returnFocusTo={trigger}
+      actions={
+        <>
+          <button type="button" onClick={onClose} className={DIALOG_BTN.cancel}>
+            {t('Quay lại', 'Back')}
+          </button>
+          <button type="button" disabled={!deadline || reopen.isPending} onClick={confirm} className={DIALOG_BTN.primary}>
+            {t('Mở lại job', 'Reopen the job')}
+          </button>
+        </>
+      }
+    >
+      <p className="text-xs text-text-muted">
+        {t(
+          'Job mở lại cho ứng viên. Những người còn đang ứng tuyển sẽ được báo; nếu đổi hạn chót, họ cần xác nhận lại đề xuất.',
+          'The job opens to applicants again. Those still applying are told; if the deadline changes, they must reconfirm their proposal.',
+        )}
+      </p>
+      <Field id="reopen-deadline" label={t('Hạn chót mới', 'New deadline')} required>
+        <input
+          id="reopen-deadline"
+          type="date"
+          aria-required
+          value={deadline}
+          min={addDays(today, 1)}
+          max={addDays(today, MAX_DAYS)}
+          onChange={(e) => setDeadline(e.target.value)}
+          className={INPUT}
+        />
+      </Field>
+      {error && (
+        <p role="alert" className={ERR}>
+          {error}
+        </p>
+      )}
+    </Dialog>
   );
 }
 

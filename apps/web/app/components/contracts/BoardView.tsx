@@ -110,7 +110,7 @@ export default function BoardView({ lang, view, readOnly }: { lang: Lang; view: 
     <div className="space-y-4">
       {locked && (
         <p role="alert" className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-xs font-bold text-amber-800 dark:text-amber-300">
-          {t('Hợp đồng đã huỷ, bảng chỉ còn để xem.', 'The contract was cancelled; the board is read-only.')}
+          {t('Hợp đồng đã kết thúc, bảng chỉ còn để xem.', 'The contract has ended; the board is read-only.')}
         </p>
       )}
       {error && !locked && (
