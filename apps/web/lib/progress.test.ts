@@ -42,6 +42,10 @@ describe('start plan chips', () => {
     expect(startPlanChips(new Date('2026-10-26T03:00:00Z'), '2026-10-26', '2026-12-01')[2].date).toBe('2026-11-02');
   });
 
+  it('on a Sunday tomorrow is the Monday: no second chip for the same day', () => {
+    expect(startPlanChips(new Date('2026-10-25T03:00:00Z'), '2026-10-25', '2026-12-01').map((c) => c.key)).toEqual(['today', 'tomorrow']);
+  });
+
   it('starts on tomorrow, else the first day still allowed', () => {
     expect(defaultStartDate(startPlanChips(thursday, '2026-10-22', '2026-10-30'), '2026-10-22')).toBe('2026-10-23');
     expect(defaultStartDate(startPlanChips(thursday, '2026-10-22', '2026-10-22'), '2026-10-22')).toBe('2026-10-22');
@@ -134,6 +138,12 @@ describe('notifications', () => {
         { reminder: 'plan_missing', level: '1', milestone_seq: '0' },
         'Hãy xác nhận ngày bắt đầu cho hợp đồng job “Logo”.',
         'Please confirm when you start on “Logo”.',
+      ],
+      [
+        'job.contract_reminder',
+        { reminder: 'start_due', level: '1', milestone_seq: '0' },
+        'Đã tới ngày bắt đầu bạn hẹn cho job “Logo” mà chưa có cập nhật — hãy cập nhật tiến độ.',
+        'Your start day for “Logo” has come with no update yet — please post a progress update.',
       ],
       [
         'job.contract_reminder',

@@ -508,13 +508,17 @@ export interface StartChip {
   disabled: boolean;
 }
 
-/** Today, tomorrow and next Monday on the calendar in Vietnam (a Monday points to the one after). */
+/**
+ * Today, tomorrow and next Monday on the calendar in Vietnam (a Monday points to the one after). On a Sunday
+ * tomorrow is that Monday, so there is no third chip for the same day.
+ */
 export function startPlanChips(now: Date, min: string, max: string): StartChip[] {
   const today = vnToday(now);
   const [y, m, d] = today.split('-').map(Number);
   const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
   const chip = (key: StartChip['key'], date: string): StartChip => ({ key, date, disabled: date < min || date > max });
-  return [chip('today', today), chip('tomorrow', addDays(today, 1)), chip('next_monday', addDays(today, (8 - weekday) % 7 || 7))];
+  const chips = [chip('today', today), chip('tomorrow', addDays(today, 1))];
+  return weekday === 0 ? chips : [...chips, chip('next_monday', addDays(today, (8 - weekday) % 7 || 7))];
 }
 
 export function startChipLabel(key: StartChip['key'], lang: Lang): string {

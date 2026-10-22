@@ -159,7 +159,9 @@ function StartPlanDialog({ lang, id, p, now, trigger, onClose }: {
   const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
   const { startPlan } = useContractMutations();
   const chips = startPlanChips(now, p.start_min, p.start_max);
-  const [date, setDate] = useState(p.plans[0]?.start_date ?? defaultStartDate(chips, p.start_min));
+  // changing a plan keeps its day while it can still be chosen (at level 2 or 3 it usually has passed)
+  const current = p.plans[0]?.start_date;
+  const [date, setDate] = useState(current && current >= p.start_min && current <= p.start_max ? current : defaultStartDate(chips, p.start_min));
   const [note, setNote] = useState(p.plans[0]?.note ?? '');
   const [error, setError] = useState('');
   const dateId = useId();
@@ -280,6 +282,7 @@ function ProgressDialog({ lang, id, today, trigger, onClose }: { lang: Lang; id:
           {t('Ghi chú', 'Note')}
         </label>
         <textarea id={noteId} aria-required value={note} maxLength={MAX_PROGRESS_NOTE} rows={4} onChange={(e) => setNote(e.target.value)} className={INPUT} />
+        {note.trim() !== '' && errors.note && <p className={ERR}>{errors.note}</p>}
       </div>
       {asksDate && (
         <div>

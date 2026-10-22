@@ -59,6 +59,20 @@ describe('ProgressPanel', () => {
     await waitFor(() => expect(m.startPlan).toHaveBeenCalledWith({ id: 'k1', startDate: '2026-10-22', note: 'Bắt đầu từ phác thảo' }));
   });
 
+  it('changing a plan whose day has passed opens on tomorrow, not on that past day', () => {
+    show(view('freelancer', progress({ plans: [{ start_date: '2026-10-20', note: 'cũ', at: '2026-10-19T03:00:00Z' }] })));
+    fireEvent.click(btn('Sửa kế hoạch bắt đầu'));
+    expect((within(screen.getByRole('dialog')).getByLabelText('Ngày bắt đầu') as HTMLInputElement).value).toBe('2026-10-23');
+  });
+
+  it('a note the server would refuse says why', () => {
+    show(view('freelancer', progress()));
+    fireEvent.click(btn('Cập nhật tiến độ'));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Ghi chú'), { target: { value: 'Xong \u200b trang chủ' } });
+    expect(within(dialog).getByText('Chứa ký tự điều khiển hoặc ký tự định dạng ẩn')).toBeTruthy();
+  });
+
   it('shows the plan in force and lets the freelancer change it', () => {
     show(view('freelancer', progress({ plans: [{ start_date: '2026-10-26', note: 'Sau khi nhận tài liệu', at: '2026-10-22T03:00:00Z' }] })));
     expect(screen.getByText(/Bắt đầu ngày 26\/10\/2026/)).toBeTruthy();

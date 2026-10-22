@@ -246,7 +246,10 @@ function reminderNotice(kind: string | undefined, seq: string | undefined, title
     case 'plan_missing':
       return t(`Hãy xác nhận ngày bắt đầu cho hợp đồng job “${title}”.`, `Please confirm when you start on “${title}”.`);
     case 'start_due':
-      return t(`Hôm nay là ngày bắt đầu đã hẹn của job “${title}” — hãy cập nhật tiến độ.`, `Today is the start day you set for “${title}” — please post a progress update.`);
+      return t(
+        `Đã tới ngày bắt đầu bạn hẹn cho job “${title}” mà chưa có cập nhật — hãy cập nhật tiến độ.`,
+        `Your start day for “${title}” has come with no update yet — please post a progress update.`,
+      );
     case 'start_overdue':
       return t(
         `Job “${title}”: chưa có cập nhật nào sau ngày bắt đầu (cấp 2). Freelancer cần phản hồi.`,
