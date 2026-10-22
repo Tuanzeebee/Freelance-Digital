@@ -27,6 +27,7 @@ import { toProfileData, useProfileCards, type ProfileCard, type PublicProfile } 
 import { DetailsLayout, Dialog, DIALOG_BTN, FilterTabs, ProgressBar, ProjectCard } from '../project-ui';
 import ProfileView, { type FreelancerProfileData } from '../workspace/ProfileView';
 import InviteDialog from './InviteDialog';
+import ReplacementDialog, { type CopyChoice } from './ReplacementDialog';
 
 type PageTab = 'applicants' | 'invited' | 'viewers';
 type SortBy = 'fit' | 'price' | 'newest';
@@ -90,14 +91,19 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
   const contracts = useJobContracts(job.id).data ?? [];
   const live = contracts.find((k) => k.status === 'draft' || k.status === 'sent' || k.status === 'signed');
   const contractOf = (p: Proposal): Contract | undefined => contracts.find((k) => k.proposal_id === p.id);
+  // After a termination (Đợt 3 B11) Thuê asks what to copy from the job's latest terminated contract (the list is newest first).
+  const previous = live ? undefined : contracts.find((k) => k.status === 'terminated');
+  const [replacing, setReplacing] = useState<{ p: Proposal; trigger: HTMLElement } | null>(null);
   const { create: createContract } = useContractMutations();
   const [hireError, setHireError] = useState('');
-  const hire = async (p: Proposal) => {
+  const hire = async (p: Proposal, copy?: CopyChoice) => {
     setHireError('');
     try {
-      const cv = await createContract.mutateAsync({ jobId: job.id, proposalId: p.id });
+      const cv = await createContract.mutateAsync({ jobId: job.id, proposalId: p.id, ...(copy && { copyFrom: copy }) });
+      setReplacing(null);
       onOpenContract?.(cv.contract.id);
     } catch (err) {
+      setReplacing(null);
       setHireError(errorMessage(err, lang));
     }
   };
@@ -289,7 +295,7 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
                     {canHire && (
                       <button
                         type="button"
-                        onClick={() => hire(p)}
+                        onClick={(e) => (previous ? setReplacing({ p, trigger: e.currentTarget }) : hire(p))}
                         disabled={createContract.isPending}
                         className="px-3 py-1.5 rounded-xl bg-brand-cobalt text-white hover:opacity-90 text-xs font-bold transition-opacity cursor-pointer disabled:opacity-60"
                       >
@@ -506,6 +512,17 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
       )}
 
       {inviteIds && <InviteDialog lang={lang} jobId={job.id} freelancerIds={inviteIds} onClose={() => setInviteIds(null)} />}
+      {replacing && previous && (
+        <ReplacementDialog
+          lang={lang}
+          previous={previous}
+          name={nameOf(replacing.p.freelancer_id)}
+          pending={createContract.isPending}
+          trigger={replacing.trigger}
+          onClose={() => setReplacing(null)}
+          onConfirm={(copy) => hire(replacing.p, copy)}
+        />
+      )}
 
       {/* The freelancer's public profile, read-only for the client (same as AI Matching). */}
       <AnimatePresence>

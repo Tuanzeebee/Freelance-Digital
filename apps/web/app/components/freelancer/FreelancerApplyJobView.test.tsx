@@ -264,6 +264,8 @@ describe('FreelancerApplyJobView', () => {
   it.each([
     ['ALREADY_APPLIED', 409, 'Bạn đã ứng tuyển vào job này rồi.'],
     ['OWN_JOB', 403, 'Bạn không thể ứng tuyển vào job của chính mình.'],
+    // Đợt 3 B7: the former contractor of a terminated contract on this job
+    ['TERMINATED_ON_JOB', 409, 'Hợp đồng của bạn ở job này đã bị chấm dứt nên bạn không thể ứng tuyển lại.'],
   ])('%s becomes a toast and no success modal', async (code, status, text) => {
     m.submit.mockRejectedValue(new ApiError(status, code, 'server text'));
     renderView();

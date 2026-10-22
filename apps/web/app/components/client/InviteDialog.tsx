@@ -23,6 +23,9 @@ export default function InviteDialog({ lang, jobId, freelancerIds, onClose, onDo
   const [ids] = useState(freelancerIds); // the people the dialog was opened for, even if the caller's selection resets
   const [message, setMessage] = useState('');
   const [result, setResult] = useState<InviteResult | null>(null);
+  // the former contractor of a terminated contract on this job is never invited again (Đợt 3 B7)
+  const skippedFormer = result?.skipped.filter((x) => x.reason === 'former_contractor').length ?? 0;
+  const skippedBefore = (result?.skipped.length ?? 0) - skippedFormer;
   const { invite } = useJobMutations();
   const messageId = useId();
   const length = [...message.trim()].length;
@@ -76,8 +79,12 @@ export default function InviteDialog({ lang, jobId, freelancerIds, onClose, onDo
       {result ? (
         <p role="status" className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
           {t(`Đã mời ${result.invited.length} người`, `Invited ${result.invited.length}`)}
-          {result.skipped.length > 0 &&
-            t(`; ${result.skipped.length} người đã được mời hoặc đã ứng tuyển trước đó`, `; ${result.skipped.length} had already been invited or applied`)}
+          {skippedBefore > 0 && t(`; ${skippedBefore} người đã được mời hoặc đã ứng tuyển trước đó`, `; ${skippedBefore} had already been invited or applied`)}
+          {skippedFormer > 0 &&
+            t(
+              `; ${skippedFormer} người từng bị chấm dứt hợp đồng ở job này nên không được mời lại`,
+              `; ${skippedFormer} had a contract on this job terminated and cannot be invited again`,
+            )}
         </p>
       ) : (
         <>

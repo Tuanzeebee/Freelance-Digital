@@ -20,6 +20,7 @@ const m = vi.hoisted(() => ({
   contracts: [] as unknown[],
   createContract: vi.fn(),
   api: vi.fn(),
+  board: undefined as unknown,
 }));
 
 vi.mock('../../../lib/jobs', async (orig) => {
@@ -41,6 +42,10 @@ vi.mock('../../../lib/contracts', async (orig) => ({
   ...(await orig<typeof import('../../../lib/contracts')>()),
   useJobContracts: () => ({ data: m.contracts }),
   useContractMutations: () => ({ create: { mutateAsync: m.createContract, isPending: false } }),
+}));
+vi.mock('../../../lib/boards', async (orig) => ({
+  ...(await orig<typeof import('../../../lib/boards')>()),
+  useBoard: () => ({ data: m.board }),
 }));
 vi.mock('../../../lib/profile', async (orig) => ({
   ...(await orig<typeof import('../../../lib/profile')>()),
@@ -287,6 +292,48 @@ describe('JobApplicantsView', () => {
   it('a closed job hires nobody', () => {
     renderPage(job({ status: 'closed' }));
     expect(screen.queryByRole('button', { name: 'Thuê' })).toBeNull();
+  });
+
+  // Đợt 3 B11: hiring after a termination starts from the terminated contract
+  describe('after a termination', () => {
+    const ms = (seq: number, title: string, due: string) => ({ id: `m${seq}`, seq, title, amount_vnd: seq * 1_000_000, due_date: due, review_days: 5, max_revisions: 2 });
+    beforeEach(() => {
+      m.contracts = [{ id: 'k0', proposal_id: 'p9', status: 'terminated' }];
+      m.board = {
+        milestones: [ms(1, 'Phác thảo', '2020-01-10'), ms(2, 'Hoàn thiện', '2030-02-01'), ms(3, 'Bàn giao', '2030-03-01')],
+        milestone_progress: [{ seq: 1, percent: 100, units_total: 4 }, { seq: 2, percent: 40, units_total: 5 }, { seq: 3, percent: 0, units_total: 0 }],
+      };
+      m.createContract.mockResolvedValue({ contract: { id: 'k1' } });
+    });
+    const tick = (dialog: HTMLElement, name: RegExp) => within(dialog).getByRole('checkbox', { name }) as HTMLInputElement;
+
+    it('Thuê offers to copy the previous contract, the milestones not done ticked', async () => {
+      const { onOpenContract } = renderPage();
+      fireEvent.click(within(cardOf('Anh Một')).getByRole('button', { name: 'Thuê' }));
+      const dialog = screen.getByRole('dialog', { name: 'Thuê người thay thế' });
+      expect(tick(dialog, /Chép điều khoản và milestone từ hợp đồng trước/).checked).toBe(true);
+      expect(tick(dialog, /Phác thảo/).checked).toBe(false);
+      expect(tick(dialog, /Hoàn thiện/).checked).toBe(true);
+      expect(tick(dialog, /Bàn giao/).checked).toBe(true);
+      expect(dialog.textContent).toContain('40%');
+      fireEvent.click(tick(dialog, /Bàn giao/));
+      fireEvent.click(tick(dialog, /Phác thảo/));
+      expect(dialog.textContent).toContain('Hạn đã qua');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Tạo hợp đồng' }));
+      await vi.waitFor(() => expect(onOpenContract).toHaveBeenCalledWith('k1'));
+      expect(m.createContract).toHaveBeenCalledWith({ jobId: 'j1', proposalId: 'p1', copyFrom: { contractId: 'k0', milestoneSeqs: [1, 2] } });
+    });
+
+    it('without the copy the draft starts from the proposal, as before', async () => {
+      renderPage();
+      fireEvent.click(within(cardOf('Anh Một')).getByRole('button', { name: 'Thuê' }));
+      const dialog = screen.getByRole('dialog', { name: 'Thuê người thay thế' });
+      fireEvent.click(tick(dialog, /Chép điều khoản/));
+      expect(within(dialog).queryByRole('checkbox', { name: /Hoàn thiện/ })).toBeNull();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Tạo hợp đồng' }));
+      await vi.waitFor(() => expect(m.createContract).toHaveBeenCalled());
+      expect(m.createContract.mock.calls[0][0]).toEqual({ jobId: 'j1', proposalId: 'p1' });
+    });
   });
 
   it('shows why hiring failed', async () => {
