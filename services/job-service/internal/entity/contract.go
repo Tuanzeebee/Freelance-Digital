@@ -11,25 +11,29 @@ import (
 // of one proposal (spec 2026-10-21-dot2). Optional numbers read back as 0 when the column is NULL.
 // The handler turns the hashes into hex.
 type Contract struct {
-	ID                uuid.UUID  `json:"id"`
-	JobID             uuid.UUID  `json:"job_id"`
-	ProposalID        uuid.UUID  `json:"proposal_id"`
-	ClientID          uuid.UUID  `json:"client_id"`
-	FreelancerID      uuid.UUID  `json:"freelancer_id"`
-	Status            string     `json:"status"` // draft | sent | signed | declined | cancelled
-	Version           int        `json:"version"`
-	Template          string     `json:"template"`
-	ContractHash      []byte     `json:"-"`
-	RightsKind        string     `json:"rights_kind"` // assignment | exclusive_license | non_exclusive_license
-	LicenseTermMonths int        `json:"license_term_months"`
-	Territory         string     `json:"territory"`
-	Field             string     `json:"field"`
-	Portfolio         string     `json:"portfolio"` // none | after_days | allowed
-	PortfolioDays     int        `json:"portfolio_days"`
-	NDAVersion        int        `json:"nda_version"` // 0: the job has no NDA
-	NDAHash           []byte     `json:"-"`
-	DeclineReason     string     `json:"decline_reason"`
-	CancelReason      string     `json:"cancel_reason"`
+	ID                uuid.UUID `json:"id"`
+	JobID             uuid.UUID `json:"job_id"`
+	ProposalID        uuid.UUID `json:"proposal_id"`
+	ClientID          uuid.UUID `json:"client_id"`
+	FreelancerID      uuid.UUID `json:"freelancer_id"`
+	Status            string    `json:"status"` // draft | sent | signed | declined | cancelled | terminated
+	Version           int       `json:"version"`
+	Template          string    `json:"template"`
+	ContractHash      []byte    `json:"-"`
+	RightsKind        string    `json:"rights_kind"` // assignment | exclusive_license | non_exclusive_license
+	LicenseTermMonths int       `json:"license_term_months"`
+	Territory         string    `json:"territory"`
+	Field             string    `json:"field"`
+	Portfolio         string    `json:"portfolio"` // none | after_days | allowed
+	PortfolioDays     int       `json:"portfolio_days"`
+	NDAVersion        int       `json:"nda_version"` // 0: the job has no NDA
+	NDAHash           []byte    `json:"-"`
+	DeclineReason     string    `json:"decline_reason"`
+	CancelReason      string    `json:"cancel_reason"`
+	// TerminatedBy (client | freelancer) and TerminationReason (a reason code) of a terminated contract;
+	// the explanation is a TerminationNote.
+	TerminatedBy      string     `json:"terminated_by"`
+	TerminationReason string     `json:"termination_reason"`
 	SentAt            *time.Time `json:"sent_at"`
 	SignedAt          *time.Time `json:"signed_at"`
 	ClosedAt          *time.Time `json:"closed_at"`
@@ -120,4 +124,28 @@ type AnchorBatch struct {
 	BlockNumber int64
 	AnchoredBy  string
 	AnchoredAt  *time.Time
+}
+
+// TerminationNote is the evidence of a terminated contract (append-only): kind termination holds who
+// ended it, the reason code and the explanation; kind response the other party's one answer.
+type TerminationNote struct {
+	ID         uuid.UUID `json:"-"`
+	ContractID uuid.UUID `json:"-"`
+	Kind       string    `json:"kind"` // termination | response
+	Role       string    `json:"role"` // client | freelancer
+	AccountID  uuid.UUID `json:"-"`
+	ReasonCode string    `json:"reason_code"`
+	Text       string    `json:"text"`
+	At         time.Time `json:"at"`
+}
+
+// JobReopening records one reopening of a job closed as hired, after its contract was terminated.
+type JobReopening struct {
+	ID             uuid.UUID
+	JobID          uuid.UUID
+	ContractID     uuid.UUID
+	ActorID        uuid.UUID
+	DeadlineBefore string // "" when the job had none
+	DeadlineAfter  string
+	At             time.Time
 }
