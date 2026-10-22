@@ -1,7 +1,7 @@
 'use client';
 // One contract (spec 2026-10-21-dot2 D18): the rendered document, what changed since the previous
 // version, each side's legal identity, signing, decline/cancel, terminating a signed contract and what
-// follows (Đợt 3 part B), and the anchoring status. The client
+// follows (Đợt 3 part B), the freelancer's progress (part C), and the anchoring status. The client
 // edits the terms here while the contract is a draft or sent; Thuê on the applicants page lands here.
 import React, { useEffect, useId, useState } from 'react';
 
@@ -42,6 +42,7 @@ import { requestOpen } from '../../../lib/nav';
 import MoneyInput from '../client/MoneyInput';
 import { ChoiceChips, DetailsLayout, Dialog, DIALOG_BTN, FilterTabs } from '../project-ui';
 import BoardTab from './BoardTab';
+import ProgressPanel from './ProgressPanel';
 
 type Lang = 'VN' | 'EN';
 type Errors = Record<string, string>;
@@ -185,6 +186,7 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
         </p>
       )}
       {!onBoard && v.termination && <Termination lang={lang} v={v} party={party} />}
+      {!onBoard && v.progress && <ProgressPanel lang={lang} v={v} />}
       {onBoard && <BoardTab lang={lang} contract={c} myRole={mine} />}
       {!onBoard && party === 'client' && open && <Editor lang={lang} v={v} onUnsaved={setUnsaved} />}
       {!onBoard && party === 'freelancer' && open && <PartyForm lang={lang} v={v} onUnsaved={setUnsaved} />}
@@ -284,7 +286,8 @@ function Actions({ lang, v, party, refetch, unsaved }: { lang: Lang; v: Contract
   const { sign, decline, cancel, terminate } = useContractMutations();
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState('');
-  const [asking, setAsking] = useState<{ kind: 'decline' | 'cancel' | 'terminate'; trigger: HTMLElement } | null>(null);
+  // initial: the reason the termination dialog opens with (late from the level 3 shortcut, Đợt 3 C4)
+  const [asking, setAsking] = useState<{ kind: 'decline' | 'cancel' | 'terminate'; trigger: HTMLElement; initial?: string } | null>(null);
   const signedAt = (r: PartyRole) => v.signatures.find((s) => s.role === r)?.signed_at;
   const canSign = c.status === 'sent' && !signedAt(party);
   // A4: sign only what is saved: my own saved name and address are there and nothing of them is being edited.
@@ -296,6 +299,8 @@ function Actions({ lang, v, party, refetch, unsaved }: { lang: Lang; v: Contract
   // before signing the client withdraws the contract; once signed either party terminates it (Đợt 3 B1)
   const canCancel = party === 'client' && (c.status === 'draft' || c.status === 'sent');
   const canTerminate = c.status === 'signed';
+  // at level 3 the client's way out comes first, with late already picked (Đợt 3 C4)
+  const shortcut = canTerminate && party === 'client' && (v.progress?.level ?? 0) >= 3;
 
   const doSign = async () => {
     setError('');
@@ -310,6 +315,15 @@ function Actions({ lang, v, party, refetch, unsaved }: { lang: Lang; v: Contract
   if (c.status !== 'sent' && c.status !== 'signed' && !canCancel) return null;
   return (
     <div className={CARD}>
+      {shortcut && (
+        <button
+          type="button"
+          onClick={(e) => setAsking({ kind: 'terminate', trigger: e.currentTarget, initial: 'late' })}
+          className={`${DIALOG_BTN.danger} w-full`}
+        >
+          {t('Chấm dứt & tìm người khác', 'Terminate & find someone else')}
+        </button>
+      )}
       {(c.status === 'sent' || c.status === 'signed') && (
         <ul className="space-y-1">
           {(['client', 'freelancer'] as const).map((r) => {
@@ -368,7 +382,7 @@ function Actions({ lang, v, party, refetch, unsaved }: { lang: Lang; v: Contract
             {t('Huỷ hợp đồng', 'Cancel the contract')}
           </button>
         )}
-        {canTerminate && (
+        {canTerminate && !shortcut && (
           <button type="button" onClick={(e) => setAsking({ kind: 'terminate', trigger: e.currentTarget })} className={DIALOG_BTN.cancel}>
             {t('Chấm dứt hợp đồng', 'Terminate the contract')}
           </button>
@@ -378,6 +392,7 @@ function Actions({ lang, v, party, refetch, unsaved }: { lang: Lang; v: Contract
         <TerminateDialog
           lang={lang}
           party={party}
+          initial={asking.initial}
           trigger={asking.trigger}
           pending={terminate.isPending}
           onClose={() => setAsking(null)}
@@ -401,18 +416,20 @@ function Actions({ lang, v, party, refetch, unsaved }: { lang: Lang; v: Contract
 /**
  * Terminating a signed contract (Đợt 3 B4, B12): a reason of the party's own list and an explanation. Picking a
  * reason fills its sample sentence in only while the explanation is empty (A9); only the two fields are sent.
+ * `initial` opens it with that reason picked and its sample filled in (the level 3 shortcut, C4).
  */
-function TerminateDialog({ lang, party, trigger, pending, onClose, onConfirm }: {
+function TerminateDialog({ lang, party, initial = '', trigger, pending, onClose, onConfirm }: {
   lang: Lang;
   party: PartyRole;
+  initial?: string;
   trigger: HTMLElement;
   pending: boolean;
   onClose: () => void;
   onConfirm: (reasonCode: string, explanation: string) => Promise<unknown>;
 }) {
   const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
-  const [code, setCode] = useState('');
-  const [text, setText] = useState('');
+  const [code, setCode] = useState(initial);
+  const [text, setText] = useState(() => (initial ? withSample('', initial, lang) : ''));
   const [error, setError] = useState('');
   const invalid = Object.keys(validateTermination(party, code, text, lang)).length > 0;
   const pick = (next: string) => {

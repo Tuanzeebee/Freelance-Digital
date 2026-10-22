@@ -45,7 +45,7 @@ vi.mock('../../../lib/contracts', async (orig) => {
     useContractProof: () => ({ data: m.proof }),
     useContractMutations: () => ({
       update: mut(m.update), setParty: mut(m.setParty), send: mut(m.send), sign: mut(m.sign), decline: mut(m.decline), cancel: mut(m.cancel),
-      terminate: mut(m.terminate), respond: mut(m.respond),
+      terminate: mut(m.terminate), respond: mut(m.respond), startPlan: mut(vi.fn()), progress: mut(vi.fn()),
     }),
     useJobContracts: () => ({ data: m.jobContracts }),
   };
@@ -545,6 +545,30 @@ describe('ContractDetail termination', () => {
   };
   const reasons = (dialog: HTMLElement) =>
     Array.from((within(dialog).getByLabelText('Lý do chấm dứt') as HTMLSelectElement).options).map((o) => o.value).filter(Boolean);
+
+  it('shows the progress panel of a signed contract (Đợt 3 C7)', () => {
+    const progress = { plans: [], updates: [], reminders: [], level: 0, start_min: D1, start_max: D1 };
+    show(view('signed', 'freelancer', { progress }));
+    expect(screen.getByRole('region', { name: 'Tiến độ' })).toBeTruthy();
+    expect(btn('Xác nhận kế hoạch bắt đầu')).toBeTruthy();
+  });
+
+  it('level 3: the client gets "Chấm dứt & tìm người khác" first, with late picked and its sample filled (Đợt 3 C4)', async () => {
+    const progress = { plans: [], updates: [], reminders: [], level: 3, start_min: D1, start_max: D1 };
+    show(view('signed', 'client', { progress }));
+    expect(screen.queryByRole('button', { name: 'Chấm dứt hợp đồng' })).toBeNull();
+    fireEvent.click(btn('Chấm dứt & tìm người khác'));
+    const dialog = screen.getByRole('dialog');
+    expect((within(dialog).getByLabelText('Lý do chấm dứt') as HTMLSelectElement).value).toBe('late');
+    const sample = 'Freelancer chưa bắt đầu hoặc đã trễ hạn so với kế hoạch đã thoả thuận.';
+    expect((within(dialog).getByLabelText('Giải thích') as HTMLTextAreaElement).value).toBe(sample);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận chấm dứt' }));
+    await waitFor(() => expect(m.terminate).toHaveBeenCalledWith({ id: 'k1', reasonCode: 'late', explanation: sample }));
+    cleanup();
+    show(view('signed', 'freelancer', { progress }));
+    expect(screen.queryByRole('button', { name: 'Chấm dứt & tìm người khác' })).toBeNull();
+    expect(btn('Chấm dứt hợp đồng')).toBeTruthy();
+  });
 
   it('lists only the reasons of the role, warns, and sends the reason code and explanation', async () => {
     show(view('signed', 'freelancer'));

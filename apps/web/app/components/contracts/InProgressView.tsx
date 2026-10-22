@@ -6,6 +6,7 @@ import React from 'react';
 import { useMyContracts, type PartyRole } from '../../../lib/contracts';
 import { formatDate } from '../../../lib/format';
 import { ProgressBar, ProjectCard } from '../project-ui';
+import { OverdueBadge } from './ProgressPanel';
 
 type Lang = 'VN' | 'EN';
 
@@ -35,6 +36,7 @@ export default function InProgressView({ lang, role, onOpen }: InProgressViewPro
         <ProjectCard
           key={x.contract.id}
           title={x.job_title}
+          badges={<OverdueBadge level={x.progress_level} lang={lang} />}
           meta={[
             { label: t('Ký ngày', 'Signed'), value: formatDate(x.contract.signed_at, lang) },
             { label: t('Phiên bản', 'Version'), value: x.contract.version },

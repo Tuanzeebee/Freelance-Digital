@@ -3,6 +3,8 @@ import React from 'react';
 export interface ChoiceChip<T extends string | number> {
   value: T;
   label: string;
+  /** This chip alone cannot be picked (e.g. a date outside the allowed range). */
+  disabled?: boolean;
 }
 
 interface ChoiceChipsProps<T extends string | number> {
@@ -25,7 +27,7 @@ export default function ChoiceChips<T extends string | number>({ ariaLabel, opti
           <button
             key={String(o.value)}
             type="button"
-            disabled={disabled}
+            disabled={disabled || o.disabled}
             aria-pressed={on}
             onClick={() => onPick(o.value)}
             className={`px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer disabled:cursor-default disabled:opacity-50 ${
