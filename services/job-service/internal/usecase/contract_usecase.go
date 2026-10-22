@@ -226,8 +226,9 @@ func (u *ContractUsecase) locked(ctx context.Context, id uuid.UUID, fn func(tx *
 	})
 }
 
-// Create drafts a contract from a submitted proposal of the owner's open job (D4).
-func (u *ContractUsecase) Create(ctx context.Context, v Viewer, jobID, proposalID uuid.UUID) (*ContractView, error) {
+// Create drafts a contract from a submitted proposal of the owner's open job (D4). With cp it copies the
+// terms and the chosen milestones of the job's terminated contract (CopyFrom).
+func (u *ContractUsecase) Create(ctx context.Context, v Viewer, jobID, proposalID uuid.UUID, cp *CopyFrom) (*ContractView, error) {
 	if !v.isClient() {
 		return nil, ErrForbidden
 	}
@@ -253,6 +254,13 @@ func (u *ContractUsecase) Create(ctx context.Context, v Viewer, jobID, proposalI
 		if p.Status != proposalSubmitted || p.ClientStatus == clientRejected || p.ReconfirmRevision != nil {
 			return ErrInvalidState
 		}
+		var src *entity.Contract
+		var copied []entity.Milestone
+		if cp != nil {
+			if src, copied, err = copySource(ctx, tx, jobID, cp); err != nil {
+				return err
+			}
+		}
 		now := u.now()
 		portfolio := portfolioAllowed
 		if j.Visibility == visNDA {
@@ -261,6 +269,10 @@ func (u *ContractUsecase) Create(ctx context.Context, v Viewer, jobID, proposalI
 		c := &entity.Contract{ID: uuid.New(), JobID: jobID, ProposalID: p.ID, ClientID: j.ClientID, FreelancerID: p.FreelancerID,
 			Status: contractDraft, Template: contractTemplateV1, RightsKind: rightsAssignment,
 			Territory: defaultTerritory, Field: categoryFieldLabels[j.Category], Portfolio: portfolio, CreatedAt: now, UpdatedAt: now}
+		if src != nil {
+			c.RightsKind, c.LicenseTermMonths, c.Territory = src.RightsKind, src.LicenseTermMonths, src.Territory
+			c.Field, c.Portfolio, c.PortfolioDays = src.Field, src.Portfolio, src.PortfolioDays
+		}
 		// The milestone and party rows reference the contract, so it is stored first with a zero hash. From
 		// version 0 in memory, revise sees a change and stores version 1.
 		c.Version, c.ContractHash = 1, make([]byte, 32)
@@ -270,10 +282,13 @@ func (u *ContractUsecase) Create(ctx context.Context, v Viewer, jobID, proposalI
 			}
 			return err
 		}
-		y, m, d := now.In(vnLoc).Date()
-		due := time.Date(y, m, d, 0, 0, 0, 0, vnLoc).AddDate(0, 0, p.Days).Format(time.DateOnly)
-		if err := tx.ReplaceMilestones(ctx, c.ID, []entity.Milestone{{ID: uuid.New(), Title: defaultMilestoneTitle,
-			AmountVND: p.PriceVND, DueDate: due, ReviewDays: defaultReviewDays, MaxRevisions: defaultMaxRevisions}}); err != nil {
+		if len(copied) == 0 {
+			y, m, d := now.In(vnLoc).Date()
+			due := time.Date(y, m, d, 0, 0, 0, 0, vnLoc).AddDate(0, 0, p.Days).Format(time.DateOnly)
+			copied = []entity.Milestone{{ID: uuid.New(), Title: defaultMilestoneTitle,
+				AmountVND: p.PriceVND, DueDate: due, ReviewDays: defaultReviewDays, MaxRevisions: defaultMaxRevisions}}
+		}
+		if err := tx.ReplaceMilestones(ctx, c.ID, copied); err != nil {
 			return err
 		}
 		for _, party := range []entity.ContractParty{{Role: partyClient, AccountID: c.ClientID, UpdatedAt: now},

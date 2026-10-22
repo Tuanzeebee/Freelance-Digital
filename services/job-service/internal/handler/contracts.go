@@ -58,7 +58,7 @@ func (h *Handler) createContract(c *fiber.Ctx) error {
 			return FailWithDetails(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid input",
 				fiber.Map{"fields": map[string]string{"proposal_id": "must be a proposal id"}})
 		}
-		cv, err := h.Contracts.Create(c.Context(), v, jobID, pid)
+		cv, err := h.Contracts.Create(c.Context(), v, jobID, pid, nil)
 		if err != nil {
 			return fail(c, "create contract", err)
 		}

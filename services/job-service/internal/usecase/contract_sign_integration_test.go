@@ -230,7 +230,7 @@ func TestContractDecline_Sent_DeclinedEventToClient_ThenNewContractAllowed(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.cons.Create(ctx, c, jobID, other.ID); err != nil {
+	if _, err := e.cons.Create(ctx, c, jobID, other.ID, nil); err != nil {
 		t.Fatalf("new contract after a decline: %v", err)
 	}
 }

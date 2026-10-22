@@ -299,7 +299,7 @@ func TestJobReopen_ThenHireAgain_NewContract(t *testing.T) {
 	if i < 0 {
 		t.Fatal("no proposal of the live applicant")
 	}
-	cv, err := e.cons.Create(ctx, c, jobID, ps[i].ID)
+	cv, err := e.cons.Create(ctx, c, jobID, ps[i].ID, nil)
 	if err != nil || cv.Contract.Status != contractDraft || cv.Contract.FreelancerID != live.AccountID {
 		t.Fatalf("new contract: %+v, %v", cv, err)
 	}
