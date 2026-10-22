@@ -1,7 +1,7 @@
 # Đợt 3: sửa nhỏ, chấm dứt hợp đồng, nhắc tiến độ, Change Request (yêu cầu đã chốt)
 
 - **Ngày:** 22/10/2026.
-- **Trạng thái:** yêu cầu đã chốt với owner (5 lượt hỏi, 22/10). **Phần A đã làm** theo [plan phần A](../plans/2026-10-22-dot3-phan-a-sua-nho-toi-uu-form.md) (22/10), chờ owner duyệt. Phần B–D chưa có plan; owner duyệt mục "Giả định" §7 trước khi viết plan Phần B.
+- **Trạng thái:** yêu cầu đã chốt với owner (5 lượt hỏi, 22/10). **Phần A đã làm** theo [plan phần A](../plans/2026-10-22-dot3-phan-a-sua-nho-toi-uu-form.md) (22/10), owner đã kiểm. **Phần B đã làm** theo [plan phần B](../plans/2026-10-22-dot3-phan-b-cham-dut-mo-lai.md) và [ADR-019](../../decisions/019-contract-termination-reopen.md) (22/10; owner giữ G1–G8, G2 "chỉ tóm tắt"), chờ owner duyệt. Phần C–D chưa có plan.
 - **Nguồn yêu cầu:** [backlog 22/10](../../backlog/2026-10-22-job-workflow-requests-dot3.md) (5 mục). File này **thay** phần "Đề xuất" và "Hỏi owner" của backlog ở những chỗ ghi khác.
 - **Nhánh:** `feature/contracts-dot2` (đã có Đợt 2 phần A + B).
 - **Ràng buộc vẫn giữ:** hợp đồng không có tiền (ADR-017 D1, NĐ 52/2024); thông báo chỉ trong ứng dụng (chuông + WebSocket, ADR-015), chưa có email; mọi thay đổi trạng thái đi qua transaction + outbox (HANDOVER job-service nguyên tắc 29–30); routing key `job.*` mới phải có binding ở notification-service và được triển khai trước job-service.
@@ -67,6 +67,8 @@ Phần A còn gồm các mục P0 dưới đây. **Chỉ sửa web**: giữ nguy
 Wizard còn nhiều chữ hứa escrow, trái ADR-011: mô tả bước 3 ("Smart Contract Escrow bảo chứng an toàn 100%"), thẻ "Bảo chứng Escrow thông minh", "Tóm tắt Ký quỹ (Escrow)", huy hiệu "Escrow Protected", "Tích hợp Smart Escrow bảo chứng 100%". Ngoài wizard cũng còn: onboarding, header, dashboard, landing. Những chỗ này nằm ngoài A6 vì owner chỉ chốt câu cam kết; cần owner quyết có quét toàn bộ trong một việc riêng hay không.
 
 ## 3. Phần B: chấm dứt hợp đồng và tiếp tục job
+
+**Đã làm 22/10** theo [plan phần B](../plans/2026-10-22-dot3-phan-b-cham-dut-mo-lai.md) (bảng Q1–Q17 chốt chi tiết từng mục dưới đây) và [ADR-019](../../decisions/019-contract-termination-reopen.md). Khác spec một chỗ: freelancer cũ nộp lại đề xuất nhận 409 `TERMINATED_ON_JOB` (mã riêng, thay cho `INVALID_STATE`) để web nói rõ lý do.
 
 | # | Quyết định | Owner chốt |
 |---|---|---|

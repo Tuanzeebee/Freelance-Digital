@@ -65,6 +65,8 @@
 
 ## 4. Freelancer huỷ hợp đồng đã ký: client phải tiếp tục được
 
+**Đã làm (22/10, Đợt 3 Phần B).** Xem [plan phần B](../superpowers/plans/2026-10-22-dot3-phan-b-cham-dut-mo-lai.md), [ADR-019](../decisions/019-contract-termination-reopen.md) và HANDOVER job-service (nguyên tắc 52–58).
+
 **Owner:** freelancer đồng ý hợp đồng, đang làm thì huỷ; job đã đóng (`hired`) và đứng luôn ở đó. Cần hướng cho client đăng lại hoặc tiếp tục công việc thay vì job đóng như vậy.
 
 **Code hiện có:**
