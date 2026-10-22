@@ -212,6 +212,29 @@ export function validateParty(p: PartyInput, role: PartyRole, lang: Lang): Recor
 }
 
 /** The terms of a view as the editor sends them back. */
+/** Whether a legal identity form holds exactly what is saved (spec Đợt 3 A4); no background equals an empty one. */
+export function samePartyInput(a: PartyInput, b: PartyInput): boolean {
+  const bgA = a.background ?? [];
+  const bgB = b.background ?? [];
+  return (
+    a.legal_name === b.legal_name &&
+    a.address === b.address &&
+    bgA.length === bgB.length &&
+    bgA.every((x, i) => x.name === bgB[i].name && x.license_or_owner === bgB[i].license_or_owner)
+  );
+}
+
+/** Whether the editor's terms are exactly the saved ones, milestones in order. */
+export function sameContractInput(a: ContractInput, b: ContractInput): boolean {
+  const scalars = ['rights_kind', 'license_term_months', 'territory', 'field', 'portfolio', 'portfolio_days'] as const;
+  const fields = ['title', 'amount_vnd', 'due_date', 'review_days', 'max_revisions'] as const;
+  return (
+    scalars.every((k) => a[k] === b[k]) &&
+    a.milestones.length === b.milestones.length &&
+    a.milestones.every((m, i) => fields.every((k) => m[k] === b.milestones[i][k]))
+  );
+}
+
 export function contractInputOf(v: ContractView): ContractInput {
   const c = v.contract;
   return {

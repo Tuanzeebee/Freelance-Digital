@@ -196,6 +196,69 @@ describe('ContractDetail', () => {
     await waitFor(() => expect(m.sign).toHaveBeenCalledWith({ id: 'k1', version: 2, hash: HASH }));
   });
 
+  describe('signing waits for a saved legal identity (spec Đợt 3 A4)', () => {
+    const SAVE_FIRST = 'Lưu thông tin pháp lý trước khi ký.';
+    const tick = (version = 2) => fireEvent.click(screen.getByLabelText(`Tôi đã đọc và đồng ý với hợp đồng phiên bản ${version}`));
+    const signBtn = () => btn('Ký hợp đồng') as HTMLButtonElement;
+    const party = (role: 'client' | 'freelancer', legal_name: string, address: string) =>
+      ({ role, account_id: role === 'client' ? 'c1' : 'f1', legal_name, address, background: [], updated_at: '' });
+
+    it.each(['freelancer', 'client'] as const)('the %s: sign is disabled while the legal identity has unsaved edits', (role) => {
+      show(view('sent', role));
+      tick();
+      const saved = (screen.getByLabelText('Địa chỉ') as HTMLInputElement).value;
+      fireEvent.change(screen.getByLabelText('Địa chỉ'), { target: { value: '5 Trần Phú' } });
+      expect(signBtn().disabled).toBe(true);
+      expect(screen.getByText(SAVE_FIRST)).toBeTruthy();
+      expect(signBtn().getAttribute('aria-describedby')).toBe(screen.getByText(SAVE_FIRST).id);
+      fireEvent.click(signBtn());
+      expect(m.sign).not.toHaveBeenCalled();
+      fireEvent.change(screen.getByLabelText('Địa chỉ'), { target: { value: saved } }); // back to what is saved
+      expect(signBtn().disabled).toBe(false);
+      expect(screen.queryByText(SAVE_FIRST)).toBeNull();
+    });
+
+    it('after saving, the new version is signed once read and ticked again', async () => {
+      m.view = view('sent', 'freelancer');
+      const { rerender } = render(<ContractDetail lang="VN" id="k1" onBack={vi.fn()} />);
+      fireEvent.change(screen.getByLabelText('Địa chỉ'), { target: { value: '5 Trần Phú' } });
+      fireEvent.click(btn('Lưu thông tin'));
+      await waitFor(() => expect(m.setParty).toHaveBeenCalled());
+      const next = view('sent', 'freelancer', { parties: [party('client', 'Công ty A', '9 Hai Bà Trưng'), party('freelancer', 'Nguyễn B', '5 Trần Phú')] });
+      m.view = { ...next, contract: { ...next.contract, version: 3 } };
+      rerender(<ContractDetail lang="VN" id="k1" onBack={vi.fn()} />);
+      expect(signBtn().disabled).toBe(true); // not ticked for version 3 yet
+      expect(screen.queryByText(SAVE_FIRST)).toBeNull();
+      tick(3);
+      expect(signBtn().disabled).toBe(false);
+    });
+
+    it('a missing saved name or address of my own blocks signing, even untouched', () => {
+      show(view('sent', 'freelancer', { parties: [party('client', 'Công ty A', '9 Hai Bà Trưng'), party('freelancer', 'Nguyễn B', '  ')] }));
+      tick();
+      expect(signBtn().disabled).toBe(true);
+      expect(screen.getByText(SAVE_FIRST)).toBeTruthy();
+    });
+
+    it('the other side missing details does not block my button; the server still answers PARTY_INFO_REQUIRED', async () => {
+      m.sign.mockRejectedValue(new ApiError(400, 'PARTY_INFO_REQUIRED', 'party info required'));
+      show(view('sent', 'freelancer', { parties: [party('client', 'Công ty A', ''), party('freelancer', 'Nguyễn B', '1 Lê Lợi')] }));
+      tick();
+      expect(signBtn().disabled).toBe(false);
+      fireEvent.click(signBtn());
+      expect(await screen.findByRole('alert')).toBeTruthy();
+    });
+
+    it('unsaved terms of the client do not block signing, but the client is told the signature is on the sent version', () => {
+      show(view('sent', 'client'));
+      tick();
+      expect(screen.queryByText(/điều khoản chưa lưu/)).toBeNull();
+      fireEvent.change(screen.getByLabelText('Lãnh thổ'), { target: { value: 'Toàn cầu' } });
+      expect(signBtn().disabled).toBe(false);
+      expect(screen.getByText('Bạn có điều khoản chưa lưu. Ký là ký phiên bản 2 đã gửi, không gồm các thay đổi đó.')).toBeTruthy();
+    });
+  });
+
   it('409 CONTRACT_CHANGED reloads the contract and says it changed', async () => {
     m.sign.mockRejectedValue(new ApiError(409, 'CONTRACT_CHANGED', 'changed'));
     show(view('sent', 'client'));

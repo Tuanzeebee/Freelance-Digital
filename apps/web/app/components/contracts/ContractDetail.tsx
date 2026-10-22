@@ -2,7 +2,7 @@
 // One contract (spec 2026-10-21-dot2 D18): the rendered document, what changed since the previous
 // version, each side's legal identity, signing, decline/cancel and the anchoring status. The client
 // edits the terms here while the contract is a draft or sent; Thuê on the applicants page lands here.
-import React, { useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 
 import { ApiError, errorMessage } from '../../../lib/api';
 import {
@@ -11,6 +11,8 @@ import {
   contractStatusLabel,
   portfolioLabel,
   rightsLabel,
+  sameContractInput,
+  samePartyInput,
   termLabel,
   termsChanges,
   useContract,
@@ -116,6 +118,9 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
   // a board can only exist once the contract was signed, and stays readable after it is cancelled
   const hasBoard = c.status === 'signed' || (c.status === 'cancelled' && c.signed_at !== null);
   const onBoard = hasBoard && tab === 'board';
+  // what the forms below hold and is not saved yet; Loaded is keyed by version, so a save that makes a new
+  // version starts clean (spec Đợt 3 A4)
+  const [unsaved, setUnsaved] = useState<Unsaved>({ party: false, terms: false });
 
   return (
     <DetailsLayout
@@ -144,7 +149,7 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
       aside={
         <>
           <Notices lang={lang} />
-          {party && <Actions lang={lang} v={v} party={party} refetch={refetch} />}
+          {party && <Actions lang={lang} v={v} party={party} refetch={refetch} unsaved={unsaved} />}
           {party && (
             <div className={CARD}>
               <h3 className={H3}>{party === 'client' ? 'Freelancer' : 'Client'}</h3>
@@ -162,8 +167,8 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
         </p>
       )}
       {onBoard && <BoardTab lang={lang} contract={c} myRole={mine} />}
-      {!onBoard && party === 'client' && open && <Editor lang={lang} v={v} />}
-      {!onBoard && party === 'freelancer' && open && <PartyForm lang={lang} v={v} />}
+      {!onBoard && party === 'client' && open && <Editor lang={lang} v={v} onUnsaved={setUnsaved} />}
+      {!onBoard && party === 'freelancer' && open && <PartyForm lang={lang} v={v} onUnsaved={setUnsaved} />}
       {!onBoard && changes && (
         <section aria-label={t(`Thay đổi so với phiên bản ${v.previous!.version}`, `Changes since version ${v.previous!.version}`)} className={CARD}>
           <h3 className={H3}>{t(`Thay đổi so với phiên bản ${v.previous!.version}`, `Changes since version ${v.previous!.version}`)}</h3>
@@ -248,7 +253,13 @@ function Notices({ lang }: { lang: Lang }) {
 
 // --- signing, decline, cancel
 
-function Actions({ lang, v, party, refetch }: { lang: Lang; v: ContractView; party: PartyRole; refetch: () => unknown }) {
+/** Edits on screen that are not saved yet: the legal identity, and (client only) the terms. */
+interface Unsaved {
+  party: boolean;
+  terms: boolean;
+}
+
+function Actions({ lang, v, party, refetch, unsaved }: { lang: Lang; v: ContractView; party: PartyRole; refetch: () => unknown; unsaved: Unsaved }) {
   const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
   const c = v.contract;
   const { sign, decline, cancel } = useContractMutations();
@@ -257,6 +268,11 @@ function Actions({ lang, v, party, refetch }: { lang: Lang; v: ContractView; par
   const [asking, setAsking] = useState<{ kind: 'decline' | 'cancel'; trigger: HTMLElement } | null>(null);
   const signedAt = (r: PartyRole) => v.signatures.find((s) => s.role === r)?.signed_at;
   const canSign = c.status === 'sent' && !signedAt(party);
+  // A4: sign only what is saved: my own saved name and address are there and nothing of them is being edited.
+  // The other side's are the server's to check (400 PARTY_INFO_REQUIRED).
+  const mine = v.parties.find((p) => p.role === party);
+  const identityReady = !!mine?.legal_name.trim() && !!mine.address.trim() && !unsaved.party;
+  const hintId = useId();
   const canDecline = c.status === 'sent' && party === 'freelancer';
   const canCancel = c.status === 'signed' || (party === 'client' && (c.status === 'draft' || c.status === 'sent'));
 
@@ -291,7 +307,26 @@ function Actions({ lang, v, party, refetch }: { lang: Lang; v: ContractView; par
             <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5" />
             <span>{t(`Tôi đã đọc và đồng ý với hợp đồng phiên bản ${c.version}`, `I have read and agree to version ${c.version} of the contract`)}</span>
           </label>
-          <button type="button" disabled={!agreed || sign.isPending} onClick={doSign} className={`${DIALOG_BTN.primary} w-full`}>
+          {!identityReady && (
+            <p id={hintId} className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+              {t('Lưu thông tin pháp lý trước khi ký.', 'Save your legal details before signing.')}
+            </p>
+          )}
+          {identityReady && unsaved.terms && (
+            <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+              {t(
+                `Bạn có điều khoản chưa lưu. Ký là ký phiên bản ${c.version} đã gửi, không gồm các thay đổi đó.`,
+                `You have unsaved terms. Signing signs version ${c.version} as sent, without those changes.`,
+              )}
+            </p>
+          )}
+          <button
+            type="button"
+            disabled={!agreed || !identityReady || sign.isPending}
+            onClick={doSign}
+            aria-describedby={identityReady ? undefined : hintId}
+            className={`${DIALOG_BTN.primary} w-full`}
+          >
             {t('Ký hợp đồng', 'Sign the contract')}
           </button>
         </>
@@ -431,10 +466,12 @@ function partyOf(v: ContractView, role: PartyRole): PartyInput {
   return role === 'freelancer' ? { ...base, background: p?.background ?? [] } : base;
 }
 
-function PartyForm({ lang, v }: { lang: Lang; v: ContractView }) {
+function PartyForm({ lang, v, onUnsaved }: { lang: Lang; v: ContractView; onUnsaved: (u: Unsaved) => void }) {
   const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
   const { setParty } = useContractMutations();
   const [value, setValue] = useState(() => partyOf(v, 'freelancer'));
+  const partyUnsaved = !samePartyInput(value, partyOf(v, 'freelancer'));
+  useEffect(() => onUnsaved({ party: partyUnsaved, terms: false }), [partyUnsaved, onUnsaved]);
   const [errors, setErrors] = useState<Errors>({});
   const [error, setError] = useState('');
   const save = async () => {
@@ -481,7 +518,7 @@ interface Row {
   max_revisions: number;
 }
 
-function Editor({ lang, v }: { lang: Lang; v: ContractView }) {
+function Editor({ lang, v, onUnsaved }: { lang: Lang; v: ContractView; onUnsaved: (u: Unsaved) => void }) {
   const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
   const c = v.contract;
   const { update, setParty, send } = useContractMutations();
@@ -496,9 +533,12 @@ function Editor({ lang, v }: { lang: Lang; v: ContractView }) {
   const busy = update.isPending || setParty.isPending || send.isPending;
   const set = (patch: Partial<typeof terms>) => setTerms({ ...terms, ...patch });
   const setRow = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const input: ContractInput = { ...terms, milestones: rows.map(({ amount, ...r }) => ({ ...r, amount_vnd: Number(amount) || 0 })) };
+  const partyUnsaved = !samePartyInput(party, partyOf(v, 'client'));
+  const termsUnsaved = !sameContractInput(input, init);
+  useEffect(() => onUnsaved({ party: partyUnsaved, terms: termsUnsaved }), [partyUnsaved, termsUnsaved, onUnsaved]);
 
   const save = async (sending: boolean) => {
-    const input: ContractInput = { ...terms, milestones: rows.map(({ amount, ...r }) => ({ ...r, amount_vnd: Number(amount) || 0 })) };
     // the identity may wait while drafting, but signing needs it, so sending does too
     const withParty = sending || !!(party.legal_name.trim() || party.address.trim());
     const e = { ...validateContract(input, new Date(), lang), ...(withParty ? validateParty(party, 'client', lang) : {}) };
