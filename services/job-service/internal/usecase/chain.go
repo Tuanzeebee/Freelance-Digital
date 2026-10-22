@@ -27,6 +27,9 @@ const (
 	kindContractStatus    = "contract_status"
 	kindBoardEvent        = "board_event"
 	kindTerminationNote   = "termination_note"
+	kindStartPlan         = "start_plan"
+	kindProgressUpdate    = "progress_update"
+	kindContractReminder  = "contract_reminder"
 )
 
 // canonicalChainEvent fixes field order and encodings so anyone can recompute a hash from the public

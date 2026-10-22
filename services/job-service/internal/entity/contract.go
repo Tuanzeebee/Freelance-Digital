@@ -149,3 +149,37 @@ type JobReopening struct {
 	DeadlineAfter  string
 	At             time.Time
 }
+
+// StartPlan is one confirmation (or edit) of the day the freelancer starts work on a signed contract
+// (append-only; the newest row is the plan in force). StartDate is "YYYY-MM-DD".
+type StartPlan struct {
+	ID         uuid.UUID `json:"-"`
+	ContractID uuid.UUID `json:"-"`
+	AccountID  uuid.UUID `json:"-"`
+	StartDate  string    `json:"start_date"`
+	Note       string    `json:"note"`
+	At         time.Time `json:"at"`
+}
+
+// ProgressUpdate is one progress note of the freelancer (append-only). ExpectedDate, "YYYY-MM-DD", is
+// information only and never moves a milestone.
+type ProgressUpdate struct {
+	ID           uuid.UUID `json:"-"`
+	ContractID   uuid.UUID `json:"-"`
+	AccountID    uuid.UUID `json:"-"`
+	Note         string    `json:"note"`
+	ExpectedDate *string   `json:"expected_date"`
+	At           time.Time `json:"at"`
+}
+
+// ContractReminder is one reminder job-service sent about a signed contract (append-only). Anchor
+// names what it is about ("signed", "plan:<id>", "due:<date>"); MilestoneSeq is 0 when none is meant.
+type ContractReminder struct {
+	ID           uuid.UUID `json:"-"`
+	ContractID   uuid.UUID `json:"-"`
+	Kind         string    `json:"kind"`
+	Level        int       `json:"level"`
+	MilestoneSeq int       `json:"milestone_seq"`
+	Anchor       string    `json:"-"`
+	At           time.Time `json:"at"`
+}
