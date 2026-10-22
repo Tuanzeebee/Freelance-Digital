@@ -59,7 +59,7 @@ Các ràng buộc vẫn giữ:
 
 - Go job-service `-p 1 -cover` xanh trên Postgres dùng một lần, kể cả test broker với RabbitMQ thật (usecase 88,0%); `go vet` sạch.
 - notification-service xanh, kể cả test binding với RabbitMQ thật (23 key).
-- Vitest 682/682 khi bỏ `NEXT_PUBLIC_PRIVY_APP_ID`; 676/682 khi có biến (đúng 6 test `DashboardView` hỏng sẵn). `tsc`, lint (0 lỗi), build xanh.
+- Vitest 685/685 khi bỏ `NEXT_PUBLIC_PRIVY_APP_ID`; 679/685 khi có biến (đúng 6 test `DashboardView` hỏng sẵn). `tsc`, lint (0 lỗi), build xanh.
 - E2E `e2e_job.py` đoạn 24 (24a–24d) chỉ `py_compile` ở session cloud; chờ chạy trên máy dev cùng `go test -race`.
 
 ## Việc mở

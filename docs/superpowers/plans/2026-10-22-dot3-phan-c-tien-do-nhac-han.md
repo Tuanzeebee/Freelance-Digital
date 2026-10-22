@@ -1,6 +1,6 @@
 # Đợt 3 Phần C — Kế hoạch bắt đầu, cập nhật tiến độ, nhắc hạn theo cấp: kế hoạch triển khai
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 >
 > Chạy **native, không subagent**, dừng sau Phần C chờ owner duyệt. Owner duyệt Phần B và bảo "bắt đầu Phần C" (22/10). Như Phần B, plan này không có điểm dừng duyệt riêng; owner duyệt plan cùng lúc với code ở checkpoint cuối Phần C.
 
@@ -75,14 +75,14 @@
 - Modify `internal/entity/contract.go`, `internal/repository/{contracts.go,chain.go}`, create `internal/repository/progress.go`
 - Test `internal/usecase/progress_migration_integration_test.go`
 
-- [ ] **Step 1: Test (failing).** `TestProgressMigration_Constraints`:
+- [x] **Step 1: Test (failing).** `TestProgressMigration_Constraints`:
   - CHECK của `kind` và `level`;
   - unique của lần nhắc;
   - ba bảng từ chối UPDATE, DELETE, TRUNCATE (`55000`);
   - `chain_events` nhận ba kind mới;
   - `0013.down` từ chối khi có dữ liệu (chạy trong transaction rồi rollback).
-- [ ] **Step 2–4:** FAIL → code → PASS.
-- [ ] **Step 5: Commit.** `feat(job-service): start plan, progress and reminder tables (migration 0013)`
+- [x] **Step 2–4:** FAIL → code → PASS.
+- [x] **Step 5: Commit.** `feat(job-service): start plan, progress and reminder tables (migration 0013)`
 
 ### Task 2: Kế hoạch bắt đầu, tiến độ, `ContractView.progress`
 
@@ -91,7 +91,7 @@
 - Modify `contract_usecase.go`, `events.go`
 - Test `progress_test.go`, `progress_integration_test.go`
 
-- [ ] **Step 1: Test (failing).**
+- [x] **Step 1: Test (failing).**
   - `TestValidateStartPlan_Range`
   - `TestValidateProgress_Fields`
   - `TestContractStartPlan_Freelancer_RowEventAndView`
@@ -101,8 +101,8 @@
   - `TestContractProgress_NotFreelancer_Forbidden_Stranger404_NotSigned409`
   - `TestContractGet_ProgressVisibleToModerator`
   - `TestContractMine_ProgressLevel`
-- [ ] **Step 2–4:** FAIL → code → PASS.
-- [ ] **Step 5: Commit.** `feat(job-service): start plan and progress updates on a signed contract`
+- [x] **Step 2–4:** FAIL → code → PASS.
+- [x] **Step 5: Commit.** `feat(job-service): start plan and progress updates on a signed contract`
 
 ### Task 3: Vòng nhắc
 
@@ -111,11 +111,11 @@
 - Modify `internal/config/config.go`, `main.go`
 - Test `reminder_test.go`, `reminder_integration_test.go`, `config_test.go`
 
-- [ ] **Step 1: Test (failing).**
+- [x] **Step 1: Test (failing).**
   - Thuần: `TestDueReminders_PlanMissing`, `TestDueReminders_StartChain`, `TestDueReminders_ResponseResets`, `TestDueReminders_Milestones`, `TestProgressLevel`.
   - Tích hợp, đồng hồ giả: `TestReminderRun_Escalates_OneLevelPerRound`, `TestReminderRun_ResponseStopsEscalation`, `TestReminderRun_Concurrent_OneReminderOneEvent`, `TestReminderRun_MilestoneDoneOnBoard_Skipped`, `TestReminderRun_PayloadKeys`.
-- [ ] **Step 2–4:** FAIL → code → PASS.
-- [ ] **Step 5: Commit.** `feat(job-service): remind a silent freelancer by level`
+- [x] **Step 2–4:** FAIL → code → PASS.
+- [x] **Step 5: Commit.** `feat(job-service): remind a silent freelancer by level`
 
 ### Task 4: Handler, route
 
@@ -129,27 +129,27 @@ Route mới:
 
 Cả hai dùng `requireIdentity` và limiter `write`.
 
-- [ ] **Step 1–4:** test → code → PASS.
-- [ ] **Step 5: Commit.** `feat(job-service): start plan and progress routes`
+- [x] **Step 1–4:** test → code → PASS.
+- [x] **Step 5: Commit.** `feat(job-service): start plan and progress routes`
 
 ### Task 5: notification-service
 
-- [ ] **Step 1: Test (failing).**
+- [x] **Step 1: Test (failing).**
   - Bốn key mới, mỗi `recipient_ids` một thông báo.
   - `data` có `reminder`, `level`, `milestone_seq` khi payload có; không có khoá nào khác.
   - Danh sách binding có 23 key.
-- [ ] **Step 2–4:** FAIL → code → PASS.
-- [ ] **Step 5: Commit.** `feat(notification-service): start plan, progress and reminder notifications`
+- [x] **Step 2–4:** FAIL → code → PASS.
+- [x] **Step 5: Commit.** `feat(notification-service): start plan, progress and reminder notifications`
 
 ### Task 6: web — lib
 
 **Files:** `apps/web/lib/{contracts.ts,notifications.ts}` (+ test)
 
-- [ ] Type `ProgressView`, `progress_level`.
-- [ ] Mutation `startPlan` và `progress`.
-- [ ] Hàm thuần `startPlanChips`, `defaultStartDate`, `PROGRESS_CHIPS`, `validateStartPlan`, `validateProgress`.
-- [ ] Chữ và đích cho bốn kind thông báo.
-- [ ] **Commit.** `feat(web): start plan, progress and reminders in the client libraries`
+- [x] Type `ProgressView`, `progress_level`.
+- [x] Mutation `startPlan` và `progress`.
+- [x] Hàm thuần `startPlanChips`, `defaultStartDate`, `PROGRESS_CHIPS`, `validateStartPlan`, `validateProgress`.
+- [x] Chữ và đích cho bốn kind thông báo.
+- [x] **Commit.** `feat(web): start plan, progress and reminders in the client libraries`
 
 ### Task 7: web — màn hợp đồng và danh sách
 
@@ -157,25 +157,25 @@ Cả hai dùng `requireIdentity` và limiter `write`.
 - Create `apps/web/app/components/contracts/ProgressPanel.tsx` (+ test)
 - Modify `ContractDetail.tsx`, `InProgressView.tsx`, `ContractsView.tsx` (+ test)
 
-- [ ] **Commit.** `feat(web): progress panel, reminders and the level 3 shortcut`
+- [x] **Commit.** `feat(web): progress panel, reminders and the level 3 shortcut`
 
 ### Task 8: E2E và kiểm tra toàn bộ
 
-- [ ] Thêm đoạn 24 vào `e2e_job.py`:
+- [x] Thêm đoạn 24 vào `e2e_job.py`:
   - F xác nhận kế hoạch "hôm nay". Client 403, ngày sai 400. C nhận `job.contract_start_planned`.
   - Vòng nhắc ngắn trong `compose.e2e.yml` (`REMINDER_INTERVAL=3s`, `REMINDER_OVERDUE_AFTER=1s`, `REMINDER_FINAL_AFTER=6s`; `PLAN_AFTER`, `MILESTONE_BEFORE` giữ 24h để không chạm hợp đồng của các đoạn trước).
   - Thấy đủ cấp 1 → 2 → 3, `progress.level` 3, `/me/contracts` có `progress_level` 3.
   - F cập nhật tiến độ thì cấp về 0, không có thêm lần nhắc.
   - `DELETE` trên `job.contract_reminders` bị trigger từ chối.
   - Sau khi restart, proof có `start_plan`, `progress_update`, `contract_reminder` ANCHORED, không có chữ.
-- [ ] Chạy những gì chạy được ở session; E2E và `-race` chạy trên máy dev.
-- [ ] **Commit.** `test(job-service): progress and reminder E2E`
+- [x] Chạy những gì chạy được ở session; E2E và `-race` chạy trên máy dev.
+- [x] **Commit.** `test(job-service): progress and reminder E2E`
 
 ### Task 9: Tài liệu, review, dừng
 
-- [ ] ADR-020 (Proposed).
-- [ ] HANDOVER: trạng thái, nguyên tắc 59+, bản đồ code, API, sự kiện, việc còn mở, UAT U68+.
-- [ ] Spec (C đã làm), README notification-service, backlog dữ liệu cá nhân (thêm ghi chú kế hoạch và tiến độ).
-- [ ] Chạy `graphify update .`.
-- [ ] Tự review; sửa lỗi theo TDD.
-- [ ] Push, báo cáo bằng số liệu thật, dừng. Không sang Phần D.
+- [x] ADR-020 (Proposed).
+- [x] HANDOVER: trạng thái, nguyên tắc 59+, bản đồ code, API, sự kiện, việc còn mở, UAT U68+.
+- [x] Spec (C đã làm), README notification-service, backlog dữ liệu cá nhân (thêm ghi chú kế hoạch và tiến độ).
+- [x] Chạy `graphify update .`.
+- [x] Tự review; sửa lỗi theo TDD.
+- [x] Push, báo cáo bằng số liệu thật, dừng. Không sang Phần D.
