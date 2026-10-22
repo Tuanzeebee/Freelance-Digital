@@ -54,7 +54,7 @@
 
 ## Review Focus
 
-1. **Chấm dứt đồng thời với một lượt ghi bảng:** lượt ghi sau trả `BOARD_LOCKED`, không deadlock. → T2 `TestContractTerminate_BoardWriteAfter_BoardLocked`.
+1. **Chấm dứt đồng thời với một lượt ghi bảng:** lượt ghi sau trả `BOARD_LOCKED`, không deadlock. → T2 `TestBoardWrite_ContractTerminated_BoardLocked` (khoá job → hợp đồng → bảng như `lockedBoard`).
 2. **Hai bên cùng bấm chấm dứt:** một lần chuyển trạng thái, một note, một sự kiện. → T2 `TestContractTerminate_Twice_OneNoteOneEvent`.
 3. **Freelancer cũ đọc lại brief job NDA sau khi mở lại:** chỉ tóm tắt. → T3 `TestReadAccess_TerminatedFreelancer_NDAJobReopened_Summary`.
 4. **Mở lại khi còn hợp đồng sống, hoặc job đóng vì lý do khác:** 409, không đổi gì. → T3 `TestJobReopen_NotAfterTermination_InvalidState`.
@@ -129,7 +129,7 @@
 - [ ] **Step 1: Test (failing).**
   - `TestMilestoneSummaries_PerMilestone` (thẻ không gắn milestone không tính; milestone không thẻ → 0/0).
   - `TestContractCreate_CopyFromTerminated_TermsAndChosenMilestones` (đánh số lại, hạn đã qua vẫn tạo được nháp; gửi thì 400 `due_date`).
-  - `TestContractCreate_CopyFrom_NotTerminatedOrOtherJob_400or404`, `TestContractCreate_CopyFrom_BadSeqs_400`.
+  - `TestContractCreate_CopyFrom_NotTerminatedOrOtherJob_400` (khi làm: mọi trường hợp đều 400 `copy_from.contract_id`, không lộ hợp đồng có tồn tại hay không), `TestContractCreate_CopyFrom_BadSeqs_400`.
   - `TestBoardGet_MilestoneProgress`.
 - [ ] **Step 2–4:** FAIL → code → PASS.
 - [ ] **Step 5: Commit.** `feat(job-service): a replacement draft copies the terminated contract`
