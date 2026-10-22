@@ -74,7 +74,8 @@ type ContractView struct {
 	NDA          *ContractNDA               `json:"nda"`
 	Previous     *ContractPrevious          `json:"previous"`
 	JobTitle     string                     `json:"job_title"`
-	MyRole       string                     `json:"my_role"` // client | freelancer | moderator
+	MyRole       string                     `json:"my_role"`     // client | freelancer | moderator
+	Termination  *TerminationView           `json:"termination"` // nil unless terminated
 }
 
 // ContractListItem is one row of GET /me/contracts.
@@ -461,6 +462,13 @@ func (u *ContractUsecase) Get(ctx context.Context, v *Viewer, id uuid.UUID) (*Co
 		}
 		out.Previous = &ContractPrevious{Version: prev.Version, Terms: prev.Terms}
 	}
+	if c.Status == contractTerminated {
+		notes, err := u.store.TerminationNotes(ctx, id)
+		if err != nil {
+			return nil, fmt.Errorf("ContractUsecase.Get: %w", err)
+		}
+		out.Termination = terminationView(notes)
+	}
 	return out, nil
 }
 
@@ -644,8 +652,9 @@ func (u *ContractUsecase) Decline(ctx context.Context, v Viewer, id uuid.UUID, r
 	return u.Get(ctx, &v, id)
 }
 
-// Cancel ends a contract: the client before signing, either party after (D2). The other party is told,
-// the freelancer only when they ever saw the contract.
+// Cancel withdraws a draft or sent contract: the client only (D2). A signed contract is terminated
+// instead (Terminate), so cancelling one is ErrInvalidState. The freelancer is told only when they
+// ever saw the contract.
 func (u *ContractUsecase) Cancel(ctx context.Context, v Viewer, id uuid.UUID, reason string) (*ContractView, error) {
 	reason = strings.TrimSpace(reason)
 	err := u.locked(ctx, id, func(tx *repository.Tx, j *entity.Job, c *entity.Contract) error {
@@ -653,9 +662,13 @@ func (u *ContractUsecase) Cancel(ctx context.Context, v Viewer, id uuid.UUID, re
 		switch {
 		case role == "":
 			return ErrNotFound
-		case role == roleModerator, role == partyFreelancer && c.Status != contractSigned:
+		case role == roleModerator:
 			return ErrForbidden
-		case c.Status != contractDraft && c.Status != contractSent && c.Status != contractSigned:
+		case c.Status == contractSigned:
+			return ErrInvalidState
+		case role == partyFreelancer:
+			return ErrForbidden
+		case c.Status != contractDraft && c.Status != contractSent:
 			return ErrInvalidState
 		}
 		if err := checkReason(reason); err != nil {

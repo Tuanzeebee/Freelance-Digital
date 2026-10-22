@@ -110,6 +110,13 @@ func (u *ProposalUsecase) Submit(ctx context.Context, v Viewer, jobID uuid.UUID,
 		if j.ClientID == v.AccountID {
 			return ErrOwnJob
 		}
+		// a freelancer whose contract on this job was terminated never applies to it again (Q7),
+		// checked before the status: the job is still closed right after the termination
+		if gone, err := tx.TerminatedOn(ctx, jobID, v.AccountID); err != nil {
+			return err
+		} else if gone {
+			return ErrTerminatedOnJob
+		}
 		if j.Status != statusOpen {
 			return ErrInvalidState
 		}

@@ -38,9 +38,11 @@ var (
 	ErrContractChanged     = errors.New("contract changed since that version")
 	ErrPartyInfoRequired   = errors.New("both parties must fill in their legal identity first")
 	ErrNDALockedByContract = errors.New("nda locked by a sent contract")
+	ErrAlreadyResponded    = errors.New("the termination already has a response")
+	ErrTerminatedOnJob     = errors.New("former contractor of this job")
 	// Wave 2 part B (task boards)
 	ErrBoardExists    = errors.New("the contract already has a board")
-	ErrBoardLocked    = errors.New("the board is read-only: the contract is cancelled")
+	ErrBoardLocked    = errors.New("the board is read-only: the contract has ended")
 	ErrColumnNotEmpty = errors.New("the column still has cards")
 )
 

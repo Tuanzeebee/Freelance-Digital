@@ -31,6 +31,9 @@ const (
 	TopicContractSigned      = "job.contract_signed"
 	TopicContractDeclined    = "job.contract_declined"
 	TopicContractCancelled   = "job.contract_cancelled"
+	TopicContractTerminated  = "job.contract_terminated"
+	// TopicContractTerminationResponse carries the other party's one answer to a termination.
+	TopicContractTerminationResponse = "job.contract_termination_response"
 	// Wave 2 part B: a signal for open board screens, never a notification.
 	TopicBoardChanged = "job.board_changed"
 )

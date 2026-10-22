@@ -164,7 +164,7 @@ func (u *BoardUsecase) lockedBoard(ctx context.Context, v Viewer, id uuid.UUID, 
 		}
 		switch c.Status {
 		case contractSigned:
-		case contractCancelled:
+		case contractCancelled, contractTerminated:
 			return ErrBoardLocked
 		default:
 			return ErrInvalidState
@@ -314,7 +314,7 @@ func (u *BoardUsecase) Get(ctx context.Context, v *Viewer, contractID uuid.UUID)
 		return nil, fmt.Errorf("BoardUsecase.Get: %w", err)
 	}
 	out := &BoardView{Columns: []BoardColumnView{}, Archived: []BoardCardView{}, Timeline: []entity.BoardEvent{},
-		Locked: c.Status == contractCancelled, MyRole: role, SuggestedTemplate: SuggestedTemplate(j.Category),
+		Locked: c.Status == contractCancelled || c.Status == contractTerminated, MyRole: role, SuggestedTemplate: SuggestedTemplate(j.Category),
 		Summary: SummarizeBoard(nil, nil, nil, u.now())}
 	if out.Milestones, err = u.store.Milestones(ctx, contractID); err != nil {
 		return nil, fmt.Errorf("BoardUsecase.Get: %w", err)

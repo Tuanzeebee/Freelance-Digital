@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"encoding/hex"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -71,6 +72,37 @@ func TestValidateContract_Rules(t *testing.T) {
 	in.Milestones[0].DueDate = "2026-10-22"
 	if err := validateContract(in, contractNow.Add(time.Hour)); err != nil { // 00:30 on the 22nd in Vietnam
 		t.Fatalf("due today in Vietnam: %v", err)
+	}
+}
+
+func TestValidateTermination_ReasonByRole(t *testing.T) {
+	ok := "Tôi không thể tiếp tục."
+	for _, tc := range []struct {
+		role, code, text, field string
+	}{
+		{partyFreelancer, "personal", ok, ""},
+		{partyFreelancer, "out_of_scope", ok, ""},
+		{partyFreelancer, "unreachable", ok, ""},
+		{partyFreelancer, "other", ok, ""},
+		{partyClient, "late", ok, ""},
+		{partyClient, "quality", ok, ""},
+		{partyClient, "personal", ok, ""},
+		{partyFreelancer, "late", ok, "reason_code"},
+		{partyFreelancer, "quality", ok, "reason_code"},
+		{partyClient, "fired", ok, "reason_code"},
+		{partyClient, "", ok, "reason_code"},
+		{partyClient, "late", "", "explanation"},
+		{partyClient, "late", strings.Repeat("a", 501), "explanation"},
+		{partyClient, "late", "trễ " + string(rune(0x202e)) + "hạn", "explanation"},
+	} {
+		err := validateTermination(tc.role, tc.code, tc.text)
+		var ve *ValidationError
+		switch {
+		case tc.field == "" && err != nil:
+			t.Errorf("%s %s: %v, want ok", tc.role, tc.code, err)
+		case tc.field != "" && (!errors.As(err, &ve) || ve.Fields[tc.field] == ""):
+			t.Errorf("%s %s %q: %v, want a %s error", tc.role, tc.code, tc.text, err, tc.field)
+		}
 	}
 }
 
