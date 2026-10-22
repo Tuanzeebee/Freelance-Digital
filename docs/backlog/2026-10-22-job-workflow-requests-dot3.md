@@ -2,6 +2,7 @@
 
 - **Người yêu cầu:** owner (Tuan), 22/10/2026, sau khi xong code Đợt 2 phần B (bảng task, [ADR-018](../decisions/018-task-board.md), Proposed).
 - **Mục đích file:** ghi lại 5 yêu cầu để làm sau. **Chưa làm gì.** Khi bắt đầu thì viết plan ở `docs/superpowers/plans/` từ file này, và hỏi owner các câu ở cuối mỗi mục.
+- **Đã chốt (22/10):** owner trả lời mọi câu "Hỏi owner" bên dưới; quyết định nằm ở [spec Đợt 3](../superpowers/specs/2026-10-22-dot3-quy-trinh-hop-dong-design.md), spec thay phần "Đề xuất" của file này ở những chỗ ghi khác.
 - **Nhánh lúc ghi:** `feature/contracts-dot2` (Đợt 2 phần A + B, chưa push, chưa merge).
 - **Ràng buộc vẫn giữ:** hợp đồng **không có tiền** (ADR-017 D1, NĐ 52/2024; escrow đang chờ làm lại). Chưa có email, thông báo chỉ trong ứng dụng (chuông + WebSocket, ADR-015). Mọi thay đổi trạng thái đi qua transaction và outbox (HANDOVER job-service nguyên tắc 29–30).
 
