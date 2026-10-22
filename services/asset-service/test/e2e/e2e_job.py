@@ -1156,6 +1156,9 @@ check("21a. C hires F1 -> 201 draft v1, one milestone of the proposal price; a s
       st == 201 and cdata(j)["contract"]["status"] == "draft" and cdata(j)["contract"]["version"] == 1
       and [m["amount_vnd"] for m in cdata(j)["milestones"]] == [6500000] and st2 == 409 and err(j2).get("code") == "CONTRACT_EXISTS",
       (st, j, st2, j2))
+check("21a. the draft's field is the job category (design -> Thiết kế), in the text too (Đợt 3 A3)",
+      cdata(j).get("contract", {}).get("field") == "Thiết kế" and "lĩnh vực Thiết kế." in cdata(j).get("doc_text", ""),
+      (cdata(j).get("contract", {}).get("field"), cdata(j).get("doc_text", "")[-600:]))
 
 # 21b. a draft is the client's alone
 st, _ = api("GET", f"/contracts/{k21}", None, f1)
