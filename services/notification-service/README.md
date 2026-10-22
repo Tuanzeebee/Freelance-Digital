@@ -38,7 +38,10 @@ acked and logged):
 | `fdasmart.events` | `job.invitation_created` (wave 1) | every `freelancer_ids` | `job.invitation_created` |
 | `fdasmart.events` | `job.updated` (wave 1) | every `applicant_ids`; `data.fields` joins `changed_fields` with commas, `data.important` is "1" or "" | `job.updated` |
 | `fdasmart.events` | `job.nda_version_created` (wave 1) | every `recipient_ids`; `data.version` is a string | `job.nda_version_created` |
-| `fdasmart.events` | `job.contract_sent`, `job.contract_changed`, `job.contract_party_signed`, `job.contract_signed`, `job.contract_declined`, `job.contract_cancelled` (Dot 2, ADR-017) | every `recipient_ids`; `data` is `job_id`, `job_title`, `contract_id`, `version` (a string), never terms, amounts or legal identities | same as the routing key |
+| `fdasmart.events` | `job.contract_sent`, `job.contract_changed`, `job.contract_party_signed`, `job.contract_signed`, `job.contract_declined`, `job.contract_cancelled` (Dot 2, ADR-017) | every `recipient_ids`; `data` is `job_id`, `job_title`, `contract_id`, `version` (a string), never terms, amounts or legal identities | same as the routing key |
+
+| `fdasmart.events` | `job.contract_terminated`, `job.contract_termination_response` (Dot 3 part B, ADR-019) | every `recipient_ids` (the other party; for a reply, the party who terminated); `data` as for the contract events above, never the reason code, explanation or reply | same as the routing key |
+| `fdasmart.events` | `job.reopened` (Dot 3 part B) | every `applicant_ids` (live, not rejected); `data.fields` / `data.important` as for `job.updated` (`deadline` and "1" when the reopening moved it), never the deadline itself | `job.reopened` |
 | `fdasmart.events` | `job.board_changed` (Dot 2 part B) | no notification and no bell; a live signal to every `recipient_ids` (client and freelancer), see WebSocket | none |
 
 A transient failure waits 3 seconds before its requeue (prefetch is 1, so the redelivery would

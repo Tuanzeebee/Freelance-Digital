@@ -45,6 +45,12 @@ const (
 	// Wave 2 part B (plan 2026-10-21-dot2-phan-b, B13): a board changed. It makes no notification, only a
 	// Signal for the board screens the two parties have open.
 	TopicBoardChanged = "job.board_changed"
+
+	// Đợt 3 part B (plan 2026-10-22-dot3-phan-b, Q16): a signed contract terminated and the other party's
+	// one reply, as contract events; a job closed as hired open again, to its live applicants.
+	TopicContractTerminated          = "job.contract_terminated"
+	TopicContractTerminationResponse = "job.contract_termination_response"
+	TopicJobReopened                 = "job.reopened"
 )
 
 // SignalBoardChanged is the socket message type of a board change.
@@ -112,10 +118,10 @@ func BuildNotifications(exchange, routingKey string, payload []byte, messageID s
 		out, err = closedNotifications(payload)
 	case TopicDetectionCompleted, TopicRegistryConfirmed:
 		out, err = assetNotifications(routingKey, payload)
-	case TopicProposalRejected, TopicInvitationCreated, TopicJobUpdated, TopicNDAVersionCreated:
+	case TopicProposalRejected, TopicInvitationCreated, TopicJobUpdated, TopicNDAVersionCreated, TopicJobReopened:
 		out, err = dot1Notifications(routingKey, payload)
 	case TopicContractSent, TopicContractChanged, TopicContractPartySigned, TopicContractSigned,
-		TopicContractDeclined, TopicContractCancelled:
+		TopicContractDeclined, TopicContractCancelled, TopicContractTerminated, TopicContractTerminationResponse:
 		out, err = contractNotifications(routingKey, payload)
 	case TopicBoardChanged: // a signal, not a notification: see BuildSignals
 	default:
@@ -169,8 +175,8 @@ func closedNotifications(payload []byte) ([]entity.Notification, error) {
 }
 
 // dot1Notifications maps the wave 1 job events: a rejection tells the freelancer, an invitation each
-// invited freelancer, an edit each applicant (which fields, and whether they must reconfirm), a new
-// NDA version each signer and applicant. Values only, never the content (spec 2026-10-20-dot1 D15).
+// invited freelancer, an edit or a reopening each live applicant (which fields, and whether they must
+// reconfirm), a new NDA version each signer and applicant. Values only, never the content (spec 2026-10-20-dot1 D15).
 func dot1Notifications(kind string, payload []byte) ([]entity.Notification, error) {
 	var p jobPayload
 	if err := json.Unmarshal(payload, &p); err != nil {
@@ -187,7 +193,7 @@ func dot1Notifications(kind string, payload []byte) ([]entity.Notification, erro
 		to = []uuid.UUID{p.FreelancerID}
 	case TopicInvitationCreated:
 		to = p.FreelancerIDs
-	case TopicJobUpdated:
+	case TopicJobUpdated, TopicJobReopened: // a reopening that moved the deadline asks to reconfirm too
 		to = p.ApplicantIDs
 		extra["fields"] = strings.Join(p.ChangedFields, ",")
 		extra["important"] = ""
