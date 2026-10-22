@@ -11,7 +11,7 @@
 - **Hash chain:** `job.chain_events` chỉ lưu `payload_hash`, `prev_hash`, `event_hash`, không lưu chữ. Payload được dựng lại từ bảng nguồn (`unchainedSQL`, nguồn `termination_note`, gồm cả `text`). Proof công khai chỉ có kind, thời điểm, hash.
 - **Ai đọc được:** hai bên của hợp đồng và moderator (`GET /contracts/:id`, trường `termination`). Người khác 404. Payload sự kiện `job.contract_terminated` và `job.contract_termination_response` chỉ có id (nguyên tắc 32, 42), nên chữ không vào RabbitMQ, outbox hay bảng thông báo.
 - **Log truy cập:** chưa ghi riêng ai đã đọc văn bản chấm dứt.
-- **Cùng nhóm dữ liệu:** thông tin pháp lý trong văn bản hợp đồng đã ký (ADR-017) và tiêu đề thẻ trong `board_events` (ADR-018) có cùng tính chất (chỉ-ghi-thêm, vào chain). Nên giải quyết chung một thiết kế.
+- **Cùng nhóm dữ liệu:** thông tin pháp lý trong văn bản hợp đồng đã ký (ADR-017) và tiêu đề thẻ trong `board_events` (ADR-018) có cùng tính chất (chỉ-ghi-thêm, vào chain). Từ Đợt 3 phần C ([ADR-020](../decisions/020-start-plan-progress-reminders.md)) thêm ghi chú kế hoạch bắt đầu và ghi chú cập nhật tiến độ (`job.contract_start_plans`, `job.contract_progress_updates`), cũng chữ tự do, cũng hai bên và moderator đọc. Nên giải quyết chung một thiết kế.
 
 ## Câu hỏi cần trả lời (để spec chốt)
 
