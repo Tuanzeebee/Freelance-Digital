@@ -169,12 +169,52 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
           )}
         </section>
       )}
+      {!onBoard && <JobScope lang={lang} jobId={c.job_id} />}
       {!onBoard && (
         <div className={CARD}>
           <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-slate-800 dark:text-slate-200">{v.doc_text}</pre>
         </div>
       )}
     </DetailsLayout>
+  );
+}
+
+/**
+ * The deliverables and target audience of the job as it is now (spec Đợt 3 A1); the contract text below holds
+ * the scope as agreed. Read through GET /jobs/:id with the viewer's own access: nothing shows when that read
+ * fails (a former freelancer gets a 404) or is only a summary. For an nda job the read is logged like any
+ * other (view_details, at most once an hour per account); the editor shares the same cached query.
+ */
+function JobScope({ lang, jobId }: { lang: Lang; jobId: string }) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const jv = useJob(jobId).data;
+  if (!jv || jv.access === 'summary') return null;
+  const deliverables = jv.job.deliverables ?? [];
+  const audience = jv.job.target_audience?.trim() ?? '';
+  if (deliverables.length === 0 && !audience) return null;
+  return (
+    <section aria-label={t('Yêu cầu của job', 'Job requirements')} className={CARD}>
+      <h3 className={H3}>{t('Yêu cầu của job', 'Job requirements')}</h3>
+      <p className="text-[11px] text-text-muted">
+        {t('Theo job hiện tại. Văn bản hợp đồng bên dưới là bản đã chốt.', 'As the job is now. The contract text below is what was agreed.')}
+      </p>
+      {deliverables.length > 0 && (
+        <div>
+          <p id="scope-deliverables" className={LABEL}>{t('Sản phẩm bàn giao', 'Deliverables')}</p>
+          <ul aria-labelledby="scope-deliverables" className="list-disc pl-4 space-y-0.5 text-xs text-slate-800 dark:text-slate-200">
+            {deliverables.map((d, i) => (
+              <li key={i} className="break-words">{d}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {audience && (
+        <div>
+          <p className={LABEL}>{t('Đối tượng người dùng mục tiêu', 'Target audience')}</p>
+          <p className="text-xs text-slate-800 dark:text-slate-200 break-words">{audience}</p>
+        </div>
+      )}
+    </section>
   );
 }
 

@@ -14,6 +14,10 @@ const m = vi.hoisted(() => ({
   view: null as unknown as ContractView,
   proof: undefined as ContractProof | undefined,
   visibility: 'public',
+  // what GET /jobs/:id gave the viewer: full or summary, or undefined when it failed (a 404)
+  jobAccess: 'full' as 'full' | 'summary' | undefined,
+  deliverables: [] as string[],
+  audience: '',
   refetch: vi.fn(),
   update: vi.fn(),
   setParty: vi.fn(),
@@ -38,7 +42,9 @@ vi.mock('../../../lib/contracts', async (orig) => {
 vi.mock('./BoardTab', () => ({ default: (p: { myRole: string }) => <div data-testid="board-tab">{p.myRole}</div> }));
 vi.mock('../../../lib/jobs', async (orig) => ({
   ...(await orig<typeof import('../../../lib/jobs')>()),
-  useJob: () => ({ data: { job: { id: 'j1', visibility: m.visibility } } }),
+  useJob: () => ({
+    data: m.jobAccess && { access: m.jobAccess, job: { id: 'j1', visibility: m.visibility, deliverables: m.deliverables, target_audience: m.audience } },
+  }),
 }));
 
 const HASH = 'ab'.repeat(32);
@@ -88,6 +94,9 @@ describe('ContractDetail', () => {
   beforeEach(() => {
     m.proof = undefined;
     m.visibility = 'public';
+    m.jobAccess = 'full';
+    m.deliverables = [];
+    m.audience = '';
     for (const f of [m.refetch, m.update, m.setParty, m.send, m.sign, m.decline, m.cancel]) f.mockReset().mockResolvedValue({});
   });
   afterEach(cleanup);
@@ -99,6 +108,44 @@ describe('ContractDetail', () => {
     expect(screen.getByText(/abababab/)).toBeTruthy();
     expect(screen.getByText('Bản demo: Prova chưa thu, giữ hay chi tiền cho hợp đồng này.')).toBeTruthy();
     expect(screen.getByText('Mẫu hợp đồng chưa được luật sư xem.')).toBeTruthy();
+  });
+
+  describe('job requirements (spec Đợt 3 A1)', () => {
+    const scope = () => screen.queryByRole('region', { name: 'Yêu cầu của job' });
+
+    it.each(['client', 'freelancer'] as const)('the %s sees the deliverables and audience above the document, marked as the current job', (role) => {
+      m.deliverables = ['Logo', 'Bộ nhận diện'];
+      m.audience = 'Doanh nghiệp B2B';
+      show(view('sent', role));
+      const box = scope()!;
+      expect(Array.from(box.querySelectorAll('li')).map((li) => li.textContent)).toEqual(['Logo', 'Bộ nhận diện']);
+      expect(within(box).getByText('Doanh nghiệp B2B')).toBeTruthy();
+      expect(within(box).getByText('Theo job hiện tại. Văn bản hợp đồng bên dưới là bản đã chốt.')).toBeTruthy();
+      expect(box.compareDocumentPosition(screen.getByText(/HỢP ĐỒNG DỊCH VỤ/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('hides the job requirements when the job cannot be read in full', () => {
+      m.deliverables = ['Logo'];
+      m.audience = 'Doanh nghiệp B2B';
+      m.jobAccess = undefined; // e.g. the freelancer of a cancelled contract gets a 404
+      show(view('cancelled', 'freelancer'));
+      expect(scope()).toBeNull();
+      cleanup();
+      m.jobAccess = 'summary';
+      show(view('sent', 'freelancer'));
+      expect(scope()).toBeNull();
+    });
+
+    it('has no box when the client left both empty, and none on the task board tab', () => {
+      show(view('sent', 'freelancer'));
+      expect(scope()).toBeNull();
+      cleanup();
+      m.deliverables = ['Logo'];
+      m.view = view('signed', 'client', { contract: { ...view('signed', 'client').contract, signed_at: '2026-10-21T02:00:00Z' } });
+      render(<ContractDetail lang="VN" id="k1" onBack={vi.fn()} initialTab="board" />);
+      expect(screen.getByTestId('board-tab')).toBeTruthy();
+      expect(scope()).toBeNull();
+    });
   });
 
   it('signing needs the tick and sends the version and hash on screen', async () => {
