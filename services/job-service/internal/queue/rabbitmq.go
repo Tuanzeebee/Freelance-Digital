@@ -27,8 +27,9 @@ const (
 // first Publish and reconnects after the connection dies, so job-service starts and serves HTTP
 // while the broker is down; the outbox keeps the events meanwhile.
 //
-// Publish returns nil only when the broker took the message: the channel is in confirm mode, the
-// message is mandatory, so an exchange with no matching queue is an error, not a silent drop.
+// Publish returns nil only when the broker took the message: the channel is in confirm mode, and a
+// job event is mandatory, so an exchange with no matching queue is an error, not a silent drop
+// (anchor requests are best effort, see Mandatory).
 type RabbitPublisher struct {
 	url string
 
@@ -103,7 +104,7 @@ func (p *RabbitPublisher) Publish(ctx context.Context, exchange, routingKey stri
 	}
 	ctx, cancel := context.WithTimeout(ctx, confirmTimeout)
 	defer cancel()
-	dc, err := ch.PublishWithDeferredConfirmWithContext(ctx, exchange, routingKey, true, false, amqp.Publishing{
+	dc, err := ch.PublishWithDeferredConfirmWithContext(ctx, exchange, routingKey, Mandatory(routingKey), false, amqp.Publishing{
 		ContentType:  "application/json",
 		DeliveryMode: amqp.Persistent,
 		MessageId:    messageID,

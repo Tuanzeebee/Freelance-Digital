@@ -53,10 +53,29 @@ vi.mock('../freelancer/MyProposalsView', () => ({
 vi.mock('../freelancer/MyInvitationsView', () => ({ default: () => <div data-testid="my-invitations" /> }));
 vi.mock('../freelancer/FreelancerApplyJobView', () => ({ default: (p: { job: JobView }) => <div data-testid="apply">{p.job.job.title}</div> }));
 vi.mock('../client/JobApplicantsView', () => ({
-  default: (p: { job: JobView; initialTab?: string; onBack: () => void }) => (
+  default: (p: { job: JobView; initialTab?: string; onBack: () => void; onOpenContract?: (id: string) => void }) => (
     <div data-testid="applicants">
       {p.job.job.title}|{p.initialTab ?? ''}
       <button onClick={p.onBack}>stub-back</button>
+      <button onClick={() => p.onOpenContract?.('k1')}>stub-hire</button>
+    </div>
+  ),
+}));
+vi.mock('../contracts/InProgressView', () => ({
+  default: (p: { role: string; onOpen: (id: string) => void }) => (
+    <div data-testid="in-progress">
+      {p.role}
+      <button onClick={() => p.onOpen('k1')}>stub-open-board</button>
+    </div>
+  ),
+}));
+vi.mock('../contracts/ContractsView', () => ({
+  default: (p: { role: string; contractId?: string; initialTab?: string; onOpen: (id: string | null) => void; onTabChange?: (t: string) => void }) => (
+    <div data-testid="contracts">
+      {p.role}|{p.contractId ?? 'list'}|{p.initialTab ?? 'doc'}
+      <button onClick={() => p.onTabChange?.('board')}>stub-board-tab</button>
+      <button onClick={() => p.onOpen('k5')}>stub-open-contract</button>
+      <button onClick={() => p.onOpen(null)}>stub-contract-list</button>
     </div>
   ),
 }));
@@ -118,7 +137,7 @@ describe('DashboardView post-job wiring', () => {
     api.mockResolvedValue({ job: { id: 'J', title: 'Logo', status: 'open' }, attachments: [], applicants_count: 1 });
     render(<DashboardView lang="VN" theme="light" initialUserRole="freelancer" initialActiveSidebar="settings" />);
     act(() => requestOpen({ role: 'client', tab: 'job-applicants', jobId: 'J' }));
-    await waitFor(() => expect(screen.getByTestId('applicants').textContent).toBe('Logo|applicantsstub-back'));
+    await waitFor(() => expect(screen.getByTestId('applicants').textContent).toBe('Logo|applicantsstub-backstub-hire'));
     expect(api).toHaveBeenCalledWith('/jobs/J');
     await waitFor(() => expect(window.location.search).toBe('?role=client&tab=job-applicants&job=J'));
   });
@@ -132,7 +151,7 @@ describe('DashboardView post-job wiring', () => {
   it('TestDashboard_ManageJobs_OpensTheApplicantsPageOnTheAskedTab_BackReturns', async () => {
     render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="manage-jobs" />);
     await tab('stub-open-viewers');
-    await waitFor(() => expect(screen.getByTestId('applicants').textContent).toBe('Brief mật|viewersstub-back'));
+    await waitFor(() => expect(screen.getByTestId('applicants').textContent).toBe('Brief mật|viewersstub-backstub-hire'));
     await waitFor(() => expect(window.location.search).toBe('?role=client&tab=job-applicants&job=j5'));
     await tab('stub-back');
     await screen.findByTestId('manage-jobs');
@@ -218,6 +237,72 @@ describe('DashboardView post-job wiring', () => {
     await tab('stub-edit-open');
     await tab('stub-cancel');
     await screen.findByTestId('manage-jobs');
+  });
+
+  it('TestDashboard_OpenRequest_Contract_OpensItWithTheIdInTheUrl', async () => {
+    render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="settings" />);
+    act(() => requestOpen({ role: 'freelancer', tab: 'contracts', contractId: 'k7' }));
+    await waitFor(() => expect(screen.getByTestId('contracts').textContent).toContain('freelancer|k7'));
+    await waitFor(() => expect(window.location.search).toBe('?role=freelancer&tab=contracts&contract=k7'));
+    await tab('stub-contract-list');
+    await waitFor(() => expect(screen.getByTestId('contracts').textContent).toContain('freelancer|list'));
+    await waitFor(() => expect(window.location.search).toBe('?role=freelancer&tab=contracts'));
+  });
+
+  it('TestDashboard_Reload_Contract_RestoresIt', async () => {
+    window.history.replaceState(null, '', '/?v=dashboard&role=client&tab=contracts&contract=k7');
+    render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="contracts" />);
+    await waitFor(() => expect(screen.getByTestId('contracts').textContent).toContain('client|k7'));
+    await tab('stub-open-contract');
+    await waitFor(() => expect(window.location.search).toBe('?v=dashboard&role=client&tab=contracts&contract=k5'));
+  });
+
+  it('TestDashboard_FreelancerInProgress_OpensTheContractOnItsBoard_AndTheUrlKeepsIt', async () => {
+    render(<DashboardView lang="VN" theme="light" initialUserRole="freelancer" initialActiveSidebar="job-list" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Đang làm' }));
+    expect((await screen.findByTestId('in-progress')).textContent).toContain('freelancer');
+    await tab('stub-open-board');
+    await waitFor(() => expect(screen.getByTestId('contracts').textContent).toContain('freelancer|k1|board'));
+    await waitFor(() => expect(window.location.search).toBe('?role=freelancer&tab=contracts&contract=k1&ctab=board'));
+    await tab('stub-contract-list');
+    await waitFor(() => expect(window.location.search).toBe('?role=freelancer&tab=contracts'));
+  });
+
+  it('TestDashboard_Reload_BoardTab_RestoresIt_AndTabChangesAreMirrored', async () => {
+    window.history.replaceState(null, '', '/?v=dashboard&role=client&tab=contracts&contract=k7&ctab=board');
+    render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="contracts" />);
+    await waitFor(() => expect(screen.getByTestId('contracts').textContent).toContain('client|k7|board'));
+    await tab('stub-open-contract'); // another contract opens on its document, not on the last tab
+    await waitFor(() => expect(screen.getByTestId('contracts').textContent).toContain('client|k5|doc'));
+    await waitFor(() => expect(window.location.search).toBe('?v=dashboard&role=client&tab=contracts&contract=k5'));
+    await tab('stub-board-tab');
+    await waitFor(() => expect(window.location.search).toBe('?v=dashboard&role=client&tab=contracts&contract=k5&ctab=board'));
+  });
+
+  it('TestDashboard_OpenRequest_ContractTab_OpensTheBoard', async () => {
+    render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="settings" />);
+    act(() => requestOpen({ tab: 'contracts', contractId: 'k8', contractTab: 'board' }));
+    await waitFor(() => expect(screen.getByTestId('contracts').textContent).toContain('client|k8|board'));
+  });
+
+  it('TestDashboard_Hire_OpensTheNewContract_MenuReturnsToTheList', async () => {
+    window.history.replaceState(null, '', '/?v=dashboard&role=client&tab=job-applicants&job=j9');
+    api.mockResolvedValue({ job: { id: 'j9', title: 'Website nông sản', status: 'open' }, attachments: [], applicants_count: 1 });
+    render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="job-applicants" />);
+    await tab('stub-hire');
+    await waitFor(() => expect(screen.getByTestId('contracts').textContent).toContain('client|k1'));
+    await tab('Hợp đồng');
+    await waitFor(() => expect(screen.getByTestId('contracts').textContent).toContain('client|list'));
+  });
+
+  it('TestDashboard_ContractsMenu_BothRoles_NoMockupLeft', async () => {
+    for (const [role, lang, label] of [['client', 'VN', 'Hợp đồng'], ['freelancer', 'EN', 'Contracts']] as const) {
+      render(<DashboardView lang={lang} theme="light" initialUserRole={role} initialActiveSidebar="settings" />);
+      fireEvent.click((await screen.findAllByRole('button', { name: label }))[0]); // EN also has the mobile tab
+      await waitFor(() => expect(screen.getByTestId('contracts').textContent).toContain(`${role}|list`));
+      expect(screen.queryByText(/Smart Contracts/)).toBeNull();
+      cleanup();
+    }
   });
 
   it('TestDashboard_MyProjectsMockup_IsGoneForBothRoles', async () => {

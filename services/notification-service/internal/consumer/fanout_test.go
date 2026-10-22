@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/entity"
+	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/usecase"
 )
 
 func sampleNotification() entity.Notification {
@@ -127,4 +129,36 @@ func mustEncode(t *testing.T, n entity.Notification) []byte {
 		t.Fatal(err)
 	}
 	return b
+}
+
+func TestDecodeFanout_BoardChanged_SocketMessage(t *testing.T) {
+	to, contractID := uuid.New(), uuid.New()
+	body, err := encodeSignal(usecase.Signal{RecipientID: to, ContractID: contractID, Type: "board.changed"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	user, payload, err := decodeFanout(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if user != to.String() || string(payload) != `{"type":"board.changed","contract_id":"`+contractID.String()+`"}` {
+		t.Fatalf("user %q payload %s", user, payload)
+	}
+	for _, bad := range []string{`{"type":"board.changed","contract_id":"` + contractID.String() + `"}`,
+		`{"type":"board.changed","recipient_id":"` + to.String() + `"}`,
+		`{"type":"mystery","recipient_id":"` + to.String() + `","contract_id":"` + contractID.String() + `"}`} {
+		if _, _, err := decodeFanout([]byte(bad)); err == nil {
+			t.Errorf("%s: want an error", bad)
+		}
+	}
+}
+
+func TestDecodeFanout_OldNotificationBody_Unchanged(t *testing.T) {
+	n := sampleNotification()
+	raw, _ := json.Marshal(n)
+	old := `{"recipient_id":"` + n.RecipientID.String() + `","notification":` + string(raw) + `}` // no "type" key
+	user, payload, err := decodeFanout([]byte(old))
+	if err != nil || user != n.RecipientID.String() || !strings.HasPrefix(string(payload), `{"type":"notification","notification":`) {
+		t.Fatalf("old body: %q %s %v", user, payload, err)
+	}
 }

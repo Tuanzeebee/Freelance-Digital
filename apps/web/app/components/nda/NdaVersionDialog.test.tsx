@@ -88,6 +88,15 @@ describe('NdaVersionDialog', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Nội dung này trùng phiên bản 1.');
   });
 
+  it('409 NDA_LOCKED_BY_CONTRACT explains how to change the NDA of a sent contract', async () => {
+    m.preview.mockRejectedValue(new ApiError(409, 'NDA_LOCKED_BY_CONTRACT', 'locked'));
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem trước' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Hợp đồng đã gửi cho freelancer. Sửa hợp đồng (đưa về nháp) rồi mới tạo phiên bản NDA mới; hai bên sẽ phải ký lại.',
+    );
+  });
+
   it('file mode: a wrong PDF can be replaced (the old one is deleted) or removed', async () => {
     m.remove.mockReset().mockResolvedValue(undefined);
     for (const id of ['n1', 'n2'])

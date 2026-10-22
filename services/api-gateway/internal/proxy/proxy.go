@@ -47,8 +47,10 @@ type Config struct {
 //   - POST /assets/:id/reports         dispute-service, optional (guests report)
 //   - POST /reports/verify-email       dispute-service, public (one-time email token)
 //   - GET /jobs, /jobs/:id             job-service, optional (open jobs are public)
+//   - GET /contracts/:id/proof         job-service, public (hashes only)
 //   - other /jobs* (file downloads too), /me/jobs*, /me/proposals*,
-//     /me/invitations*, /moderation/jobs* job-service, require access token
+//     /me/invitations*, /moderation/jobs*,
+//     /contracts*, /me/contracts*      job-service, require access token
 //   - POST /matching/match,            ai-service, require access token, 30/min per
 //     POST /matching/score,            account each (only these routes; ai-service has
 //     POST /pricing/job-budget
@@ -158,8 +160,10 @@ func Register(app *fiber.App, cfg Config) {
 	// checked in the service.
 	api.Get("/jobs", cfg.OptionalAuth, job)
 	api.Get("/jobs/:id", cfg.OptionalAuth, job)
+	api.Get("/contracts/:id/proof", job) // anyone can verify a contract's anchored history (hashes only)
 	for _, p := range []string{"/jobs", "/jobs/*", "/me/jobs", "/me/jobs/*", "/me/proposals", "/me/proposals/*",
-		"/me/invitations", "/me/invitations/*", "/moderation/jobs", "/moderation/jobs/*"} {
+		"/me/invitations", "/me/invitations/*", "/moderation/jobs", "/moderation/jobs/*",
+		"/contracts", "/contracts/*", "/me/contracts", "/me/contracts/*"} {
 		api.All(p, cfg.RequireAuth, job)
 	}
 

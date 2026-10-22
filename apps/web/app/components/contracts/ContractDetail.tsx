@@ -1,0 +1,617 @@
+'use client';
+// One contract (spec 2026-10-21-dot2 D18): the rendered document, what changed since the previous
+// version, each side's legal identity, signing, decline/cancel and the anchoring status. The client
+// edits the terms here while the contract is a draft or sent; Thuê on the applicants page lands here.
+import React, { useState } from 'react';
+
+import { ApiError, errorMessage } from '../../../lib/api';
+import {
+  CONTRACT_NOTICES,
+  contractInputOf,
+  contractStatusLabel,
+  portfolioLabel,
+  rightsLabel,
+  termLabel,
+  termsChanges,
+  useContract,
+  useContractMutations,
+  useContractProof,
+  validateContract,
+  validateParty,
+  type BackgroundItem,
+  type ContractInput,
+  type ContractView,
+  type PartyInput,
+  type PartyRole,
+  type Portfolio,
+  type RightsKind,
+} from '../../../lib/contracts';
+import { formatDate } from '../../../lib/format';
+import { useJob } from '../../../lib/jobs';
+import MoneyInput from '../client/MoneyInput';
+import { DetailsLayout, Dialog, DIALOG_BTN, FilterTabs } from '../project-ui';
+import BoardTab from './BoardTab';
+
+type Lang = 'VN' | 'EN';
+type Errors = Record<string, string>;
+
+const CARD = 'p-5 rounded-3xl bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 shadow-sm text-left space-y-3';
+const H3 = 'text-sm font-extrabold text-slate-900 dark:text-white';
+const LABEL = 'block text-[10px] font-extrabold text-text-muted uppercase tracking-wider mb-1';
+const INPUT =
+  'w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white';
+const BADGE = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20';
+const ERR = 'text-[11px] font-bold text-red-600 dark:text-red-400';
+
+const RIGHTS: [RightsKind, string, string][] = [
+  ['assignment', 'Client nắm quyền tài sản với sản phẩm; freelancer giữ quyền nhân thân (đứng tên tác giả).', 'The client owns the economic rights; the freelancer keeps the moral rights (credited as author).'],
+  ['exclusive_license', 'Chỉ client được dùng trong thời hạn và lãnh thổ đã ghi; freelancer vẫn là chủ sở hữu.', 'Only the client may use it for the term and territory stated; the freelancer stays the owner.'],
+  ['non_exclusive_license', 'Client được dùng; freelancer vẫn được cấp phép cho người khác.', 'The client may use it; the freelancer may license it to others too.'],
+];
+
+/** The server's 400 VALIDATION_ERROR carries the same field keys as the local rules. */
+const serverFields = (err: unknown): Errors | null =>
+  err instanceof ApiError && err.code === 'VALIDATION_ERROR' ? ((err.details as { fields?: Errors } | undefined)?.fields ?? null) : null;
+
+function Field({ id, label, error, children }: { id: string; label: string; error?: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id} className={LABEL}>
+        {label}
+      </label>
+      {children}
+      {error && (
+        <p id={`${id}-err`} className={ERR}>
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export type ContractTab = 'doc' | 'board';
+
+interface ContractDetailProps {
+  lang: Lang;
+  id: string;
+  onBack: () => void;
+  /** Tab to open on; "board" is the task board of a signed contract (?ctab=board). */
+  initialTab?: ContractTab;
+  onTabChange?: (tab: ContractTab) => void;
+}
+
+export default function ContractDetail({ lang, id, onBack, initialTab = 'doc', onTabChange }: ContractDetailProps) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const { data: v, refetch } = useContract(id);
+  // held here, not in Loaded: signing or cancelling re-keys Loaded and must not throw the user off their tab
+  const [tab, setTab] = useState<ContractTab>(initialTab);
+  if (!v) return <p className="text-xs text-text-muted">{t('Đang tải hợp đồng…', 'Loading the contract…')}</p>;
+  const choose = (next: ContractTab) => {
+    setTab(next);
+    onTabChange?.(next);
+  };
+  // keyed by version: a new version (saved here or by the other side) resets every form to it
+  return <Loaded key={`${v.contract.id}-${v.contract.version}-${v.contract.status}`} lang={lang} v={v} refetch={refetch} onBack={onBack} tab={tab} onTab={choose} />;
+}
+
+function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: ContractView; refetch: () => unknown; onBack: () => void; tab: ContractTab; onTab: (t: ContractTab) => void }) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const c = v.contract;
+  const mine = v.my_role;
+  const party = mine === 'client' || mine === 'freelancer' ? mine : null;
+  const open = c.status === 'draft' || c.status === 'sent';
+  const other = v.parties.find((p) => p.role !== party);
+  const changes = v.previous ? termsChanges(v.previous.terms, v.terms, lang) : null;
+  // a board can only exist once the contract was signed, and stays readable after it is cancelled
+  const hasBoard = c.status === 'signed' || (c.status === 'cancelled' && c.signed_at !== null);
+  const onBoard = hasBoard && tab === 'board';
+
+  return (
+    <DetailsLayout
+      tabs={
+        hasBoard && (
+          <FilterTabs
+            ariaLabel={t('Phần của hợp đồng', 'Part of the contract')}
+            active={tab}
+            onChange={onTab}
+            tabs={[
+              { id: 'doc', label: t('Văn bản', 'Document') },
+              { id: 'board', label: t('Bảng task', 'Task board') },
+            ]}
+          />
+        )
+      }
+      onBack={onBack}
+      backLabel={t('Danh sách hợp đồng', 'All contracts')}
+      title={v.job_title}
+      badges={<span className={BADGE}>{contractStatusLabel(c.status, lang)}</span>}
+      summary={
+        <p className="text-xs text-text-muted font-medium break-all">
+          {t('Phiên bản', 'Version')} {c.version} · SHA-256 <span className="font-mono">{v.contract_hash.slice(0, 16)}…</span>
+        </p>
+      }
+      aside={
+        <>
+          <Notices lang={lang} />
+          {party && <Actions lang={lang} v={v} party={party} refetch={refetch} />}
+          {party && (
+            <div className={CARD}>
+              <h3 className={H3}>{party === 'client' ? 'Freelancer' : 'Client'}</h3>
+              <p className="text-xs font-bold text-slate-900 dark:text-white">{other?.legal_name || t('Chưa điền tên pháp lý', 'No legal name yet')}</p>
+              <p className="text-xs text-text-muted">{other?.address || t('Chưa điền địa chỉ', 'No address yet')}</p>
+            </div>
+          )}
+          <Anchoring lang={lang} id={c.id} />
+        </>
+      }
+    >
+      {(c.decline_reason || c.cancel_reason) && (
+        <p className="text-xs font-bold text-amber-700 dark:text-amber-400">
+          {t('Lý do', 'Reason')}: {c.decline_reason || c.cancel_reason}
+        </p>
+      )}
+      {onBoard && <BoardTab lang={lang} contract={c} myRole={mine} />}
+      {!onBoard && party === 'client' && open && <Editor lang={lang} v={v} />}
+      {!onBoard && party === 'freelancer' && open && <PartyForm lang={lang} v={v} />}
+      {!onBoard && changes && (
+        <section aria-label={t(`Thay đổi so với phiên bản ${v.previous!.version}`, `Changes since version ${v.previous!.version}`)} className={CARD}>
+          <h3 className={H3}>{t(`Thay đổi so với phiên bản ${v.previous!.version}`, `Changes since version ${v.previous!.version}`)}</h3>
+          {changes.length === 0 ? (
+            <p className="text-xs text-text-muted">{t('Không đổi điều khoản nào.', 'No term changed.')}</p>
+          ) : (
+            <ul className="space-y-1.5">
+              {changes.map((x) => (
+                <li key={x.field} className="text-xs text-slate-700 dark:text-slate-300 break-words">
+                  <span className="font-bold">{termLabel(x.field, lang)}:</span> <s className="text-text-muted">{x.before}</s> → {x.after}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+      {!onBoard && (
+        <div className={CARD}>
+          <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-slate-800 dark:text-slate-200">{v.doc_text}</pre>
+        </div>
+      )}
+    </DetailsLayout>
+  );
+}
+
+function Notices({ lang }: { lang: Lang }) {
+  return (
+    <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 space-y-1">
+      {CONTRACT_NOTICES.map(([vn, en]) => (
+        <p key={vn} className="text-[11px] font-bold text-amber-800 dark:text-amber-300">
+          {lang === 'VN' ? vn : en}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+// --- signing, decline, cancel
+
+function Actions({ lang, v, party, refetch }: { lang: Lang; v: ContractView; party: PartyRole; refetch: () => unknown }) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const c = v.contract;
+  const { sign, decline, cancel } = useContractMutations();
+  const [agreed, setAgreed] = useState(false);
+  const [error, setError] = useState('');
+  const [asking, setAsking] = useState<{ kind: 'decline' | 'cancel'; trigger: HTMLElement } | null>(null);
+  const signedAt = (r: PartyRole) => v.signatures.find((s) => s.role === r)?.signed_at;
+  const canSign = c.status === 'sent' && !signedAt(party);
+  const canDecline = c.status === 'sent' && party === 'freelancer';
+  const canCancel = c.status === 'signed' || (party === 'client' && (c.status === 'draft' || c.status === 'sent'));
+
+  const doSign = async () => {
+    setError('');
+    try {
+      await sign.mutateAsync({ id: c.id, version: c.version, hash: v.contract_hash });
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'CONTRACT_CHANGED') refetch();
+      setError(errorMessage(err, lang));
+    }
+  };
+
+  if (c.status !== 'sent' && c.status !== 'signed' && !canCancel) return null;
+  return (
+    <div className={CARD}>
+      {(c.status === 'sent' || c.status === 'signed') && (
+        <ul className="space-y-1">
+          {(['client', 'freelancer'] as const).map((r) => {
+            const at = signedAt(r);
+            return (
+              <li key={r} className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                {r === 'client' ? 'Client' : 'Freelancer'}: {at ? `${t('đã ký', 'signed')} ${formatDate(at, lang)}` : t('chưa ký', 'not signed')}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {canSign && (
+        <>
+          <label className="flex items-start gap-2 text-xs font-bold text-slate-700 dark:text-slate-300 cursor-pointer">
+            <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5" />
+            <span>{t(`Tôi đã đọc và đồng ý với hợp đồng phiên bản ${c.version}`, `I have read and agree to version ${c.version} of the contract`)}</span>
+          </label>
+          <button type="button" disabled={!agreed || sign.isPending} onClick={doSign} className={`${DIALOG_BTN.primary} w-full`}>
+            {t('Ký hợp đồng', 'Sign the contract')}
+          </button>
+        </>
+      )}
+      {error && (
+        <p role="alert" className={ERR}>
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {canDecline && (
+          <button type="button" onClick={(e) => setAsking({ kind: 'decline', trigger: e.currentTarget })} className={DIALOG_BTN.cancel}>
+            {t('Từ chối', 'Decline')}
+          </button>
+        )}
+        {canCancel && (
+          <button type="button" onClick={(e) => setAsking({ kind: 'cancel', trigger: e.currentTarget })} className={DIALOG_BTN.cancel}>
+            {t('Huỷ hợp đồng', 'Cancel the contract')}
+          </button>
+        )}
+      </div>
+      {asking && (
+        <ReasonDialog
+          lang={lang}
+          kind={asking.kind}
+          trigger={asking.trigger}
+          pending={decline.isPending || cancel.isPending}
+          onClose={() => setAsking(null)}
+          onConfirm={(reason) => (asking.kind === 'decline' ? decline : cancel).mutateAsync({ id: c.id, reason })}
+        />
+      )}
+    </div>
+  );
+}
+
+function ReasonDialog({ lang, kind, trigger, pending, onClose, onConfirm }: {
+  lang: Lang;
+  kind: 'decline' | 'cancel';
+  trigger: HTMLElement;
+  pending: boolean;
+  onClose: () => void;
+  onConfirm: (reason: string) => Promise<unknown>;
+}) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+  const confirm = async () => {
+    setError('');
+    try {
+      await onConfirm(reason.trim());
+      onClose();
+    } catch (err) {
+      setError(errorMessage(err, lang));
+    }
+  };
+  return (
+    <Dialog
+      title={kind === 'decline' ? t('Từ chối hợp đồng', 'Decline the contract') : t('Huỷ hợp đồng', 'Cancel the contract')}
+      onClose={onClose}
+      returnFocusTo={trigger}
+      actions={
+        <>
+          <button type="button" onClick={onClose} className={DIALOG_BTN.cancel}>
+            {t('Quay lại', 'Back')}
+          </button>
+          <button type="button" disabled={!reason.trim() || pending} onClick={confirm} className={DIALOG_BTN.danger}>
+            {kind === 'decline' ? t('Từ chối hợp đồng', 'Decline the contract') : t('Xác nhận huỷ', 'Confirm cancel')}
+          </button>
+        </>
+      }
+    >
+      <Field id="contract-reason" label={t('Lý do', 'Reason')}>
+        <textarea id="contract-reason" value={reason} maxLength={500} rows={3} onChange={(e) => setReason(e.target.value)} className={INPUT} />
+      </Field>
+      {error && (
+        <p role="alert" className={ERR}>
+          {error}
+        </p>
+      )}
+    </Dialog>
+  );
+}
+
+// --- legal identity
+
+function PartyFields({ lang, role, value, onChange, errors }: {
+  lang: Lang;
+  role: PartyRole;
+  value: PartyInput;
+  onChange: (p: PartyInput) => void;
+  errors: Errors;
+}) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const bg = value.background ?? [];
+  const setBg = (next: BackgroundItem[]) => onChange({ ...value, background: next });
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <Field id="party-name" label={t('Tên pháp lý', 'Legal name')} error={errors.legal_name}>
+          <input id="party-name" value={value.legal_name} maxLength={200} onChange={(e) => onChange({ ...value, legal_name: e.target.value })} className={INPUT} />
+        </Field>
+        <Field id="party-address" label={t('Địa chỉ', 'Address')} error={errors.address}>
+          <input id="party-address" value={value.address} maxLength={300} onChange={(e) => onChange({ ...value, address: e.target.value })} className={INPUT} />
+        </Field>
+      </div>
+      {role === 'freelancer' && (
+        <div className="space-y-2">
+          <p className="text-[11px] text-text-muted">
+            {t('Thành phần có sẵn (thư viện, font, mã cũ…) bạn dùng trong sản phẩm, kèm giấy phép hoặc chủ sở hữu.', 'Background components (libraries, fonts, earlier code…) used in the work, with their licence or owner.')}
+          </p>
+          {bg.map((b, i) => (
+            <div key={i} className="grid grid-cols-[1fr_1fr_auto] gap-2 items-center">
+              <input aria-label={t(`Tên thành phần ${i + 1}`, `Component ${i + 1}`)} value={b.name} maxLength={120}
+                onChange={(e) => setBg(bg.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} className={INPUT} />
+              <input aria-label={t(`Giấy phép hoặc chủ sở hữu ${i + 1}`, `Licence or owner ${i + 1}`)} value={b.license_or_owner} maxLength={120}
+                onChange={(e) => setBg(bg.map((x, j) => (j === i ? { ...x, license_or_owner: e.target.value } : x)))} className={INPUT} />
+              <button type="button" onClick={() => setBg(bg.filter((_, j) => j !== i))} className={DIALOG_BTN.cancel}>
+                {t(`Xoá thành phần ${i + 1}`, `Remove component ${i + 1}`)}
+              </button>
+            </div>
+          ))}
+          {errors.background && <p className={ERR}>{errors.background}</p>}
+          {bg.length < 30 && (
+            <button type="button" onClick={() => setBg([...bg, { name: '', license_or_owner: '' }])} className={DIALOG_BTN.cancel}>
+              {t('Thêm thành phần có sẵn', 'Add a background component')}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function partyOf(v: ContractView, role: PartyRole): PartyInput {
+  const p = v.parties.find((x) => x.role === role);
+  const base = { legal_name: p?.legal_name ?? '', address: p?.address ?? '' };
+  return role === 'freelancer' ? { ...base, background: p?.background ?? [] } : base;
+}
+
+function PartyForm({ lang, v }: { lang: Lang; v: ContractView }) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const { setParty } = useContractMutations();
+  const [value, setValue] = useState(() => partyOf(v, 'freelancer'));
+  const [errors, setErrors] = useState<Errors>({});
+  const [error, setError] = useState('');
+  const save = async () => {
+    const e = validateParty(value, 'freelancer', lang);
+    setErrors(e);
+    setError('');
+    if (Object.keys(e).length) return;
+    try {
+      await setParty.mutateAsync({ id: v.contract.id, input: value });
+    } catch (err) {
+      const f = serverFields(err);
+      if (f) setErrors(f);
+      else setError(errorMessage(err, lang));
+    }
+  };
+  return (
+    <div className={CARD}>
+      <h3 className={H3}>{t('Thông tin pháp lý của bạn', 'Your legal identity')}</h3>
+      <p className="text-[11px] text-text-muted">
+        {t('Đổi thông tin này tạo phiên bản hợp đồng mới; chữ ký trên phiên bản cũ hết hiệu lực.', 'Changing this makes a new contract version; signatures on the old one no longer count.')}
+      </p>
+      <PartyFields lang={lang} role="freelancer" value={value} onChange={setValue} errors={errors} />
+      {error && (
+        <p role="alert" className={ERR}>
+          {error}
+        </p>
+      )}
+      <button type="button" onClick={save} disabled={setParty.isPending} className={DIALOG_BTN.primary}>
+        {t('Lưu thông tin', 'Save details')}
+      </button>
+    </div>
+  );
+}
+
+// --- the client's editor
+
+interface Row {
+  title: string;
+  /** digits, as MoneyInput keeps them */
+  amount: string;
+  due_date: string;
+  review_days: number;
+  max_revisions: number;
+}
+
+function Editor({ lang, v }: { lang: Lang; v: ContractView }) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const c = v.contract;
+  const { update, setParty, send } = useContractMutations();
+  const anonymous = useJob(c.job_id).data?.job.visibility === 'anonymous';
+  const init = contractInputOf(v);
+  // terms.milestones is the saved list; the rows below are what is being edited
+  const [terms, setTerms] = useState<ContractInput>(init);
+  const [rows, setRows] = useState<Row[]>(() => init.milestones.map(({ amount_vnd, ...m }) => ({ ...m, amount: String(amount_vnd) })));
+  const [party, setPartyValue] = useState(() => partyOf(v, 'client'));
+  const [errors, setErrors] = useState<Errors>({});
+  const [error, setError] = useState('');
+  const busy = update.isPending || setParty.isPending || send.isPending;
+  const set = (patch: Partial<typeof terms>) => setTerms({ ...terms, ...patch });
+  const setRow = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+
+  const save = async (sending: boolean) => {
+    const input: ContractInput = { ...terms, milestones: rows.map(({ amount, ...r }) => ({ ...r, amount_vnd: Number(amount) || 0 })) };
+    // the identity may wait while drafting, but signing needs it, so sending does too
+    const withParty = sending || !!(party.legal_name.trim() || party.address.trim());
+    const e = { ...validateContract(input, new Date(), lang), ...(withParty ? validateParty(party, 'client', lang) : {}) };
+    setErrors(e);
+    setError('');
+    if (Object.keys(e).length) return;
+    try {
+      await update.mutateAsync({ id: c.id, input });
+      if (withParty) await setParty.mutateAsync({ id: c.id, input: party });
+      if (sending) await send.mutateAsync(c.id);
+    } catch (err) {
+      const f = serverFields(err);
+      if (f) setErrors(f);
+      else setError(errorMessage(err, lang));
+    }
+  };
+
+  const num = (id: string, label: string, value: number, onChange: (n: number) => void, error?: string) => (
+    <Field id={id} label={label} error={error}>
+      <input id={id} type="number" inputMode="numeric" value={value} onChange={(e) => onChange(Number(e.target.value))} className={INPUT}
+        aria-invalid={!!error} aria-describedby={error ? `${id}-err` : undefined} />
+    </Field>
+  );
+
+  return (
+    <div className={CARD}>
+      <h3 className={H3}>{t('Soạn hợp đồng', 'Edit the contract')}</h3>
+      {c.status === 'sent' && (
+        <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+          {t(
+            'Sửa điều khoản sẽ đưa hợp đồng về nháp: chữ ký cũ hết hiệu lực và bạn phải gửi lại. Sửa thông tin pháp lý thì tạo phiên bản mới, hai bên ký lại.',
+            'Editing the terms sends the contract back to draft: earlier signatures no longer count and you must send it again. Editing your identity makes a new version both sides sign again.',
+          )}
+        </p>
+      )}
+      {anonymous && (
+        <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+          {t('Job này ẩn danh: khi ký hợp đồng, hai bên sẽ thấy tên và địa chỉ của nhau.', 'This job is anonymous: once you contract, both sides will see each other’s name and address.')}
+        </p>
+      )}
+
+      <fieldset className="space-y-3">
+        <legend className={LABEL}>{t('Milestone (1–5)', 'Milestones (1–5)')}</legend>
+        {errors.milestones && <p className={ERR}>{errors.milestones}</p>}
+        {rows.map((r, i) => {
+          const k = (f: string) => `milestones.${i}.${f}`;
+          const n = i + 1;
+          return (
+            <div key={i} className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-800 space-y-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <Field id={`ms-${i}-title`} label={t(`Tiêu đề milestone ${n}`, `Milestone ${n} title`)} error={errors[k('title')]}>
+                  <input id={`ms-${i}-title`} value={r.title} maxLength={120} onChange={(e) => setRow(i, { title: e.target.value })} className={INPUT}
+                    aria-invalid={!!errors[k('title')]} />
+                </Field>
+                <Field id={`ms-${i}-amount`} label={t(`Giá trị (VND)`, `Amount (VND)`)} error={errors[k('amount_vnd')]}>
+                  <MoneyInput value={r.amount} onChange={(d) => setRow(i, { amount: d })} ariaLabel={t(`Giá trị milestone ${n}`, `Milestone ${n} amount`)}
+                    invalid={!!errors[k('amount_vnd')]} describedBy={errors[k('amount_vnd')] ? `ms-${i}-amount-err` : undefined} />
+                </Field>
+                <Field id={`ms-${i}-due`} label={t(`Hạn milestone ${n}`, `Milestone ${n} due date`)} error={errors[k('due_date')]}>
+                  <input id={`ms-${i}-due`} type="date" value={r.due_date} onChange={(e) => setRow(i, { due_date: e.target.value })} className={INPUT}
+                    aria-invalid={!!errors[k('due_date')]} />
+                </Field>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 items-end">
+                {num(`ms-${i}-review`, t(`Ngày nghiệm thu milestone ${n}`, `Milestone ${n} review days`), r.review_days, (x) => setRow(i, { review_days: x }), errors[k('review_days')])}
+                {num(`ms-${i}-rev`, t(`Số lần sửa milestone ${n}`, `Milestone ${n} revisions`), r.max_revisions, (x) => setRow(i, { max_revisions: x }), errors[k('max_revisions')])}
+                <button type="button" disabled={rows.length <= 1} onClick={() => setRows(rows.filter((_, j) => j !== i))} className={DIALOG_BTN.cancel}>
+                  {t(`Xoá milestone ${n}`, `Remove milestone ${n}`)}
+                </button>
+              </div>
+            </div>
+          );
+        })}
+        {rows.length < 5 && (
+          <button type="button" className={DIALOG_BTN.cancel}
+            onClick={() => setRows([...rows, { title: '', amount: '', due_date: rows[rows.length - 1]?.due_date ?? '', review_days: 5, max_revisions: 2 }])}>
+            {t('Thêm milestone', 'Add a milestone')}
+          </button>
+        )}
+      </fieldset>
+
+      <fieldset className="space-y-2">
+        <legend className={LABEL}>{t('Quyền với sản phẩm', 'Rights in the work')}</legend>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {RIGHTS.map(([kind, vn, en]) => (
+            <label key={kind} className={`p-3 rounded-2xl border cursor-pointer text-xs ${terms.rights_kind === kind ? 'border-brand-cobalt bg-brand-cobalt/5' : 'border-slate-200 dark:border-slate-700'}`}>
+              <input type="radio" name="rights" checked={terms.rights_kind === kind} onChange={() => set({ rights_kind: kind })} className="mr-1.5" />
+              <span className="font-extrabold text-slate-900 dark:text-white">{rightsLabel(kind, lang)}</span>
+              <span className="block mt-1 text-text-muted">{lang === 'VN' ? vn : en}</span>
+            </label>
+          ))}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {terms.rights_kind !== 'assignment' &&
+            num('license-term', t('Thời hạn license (tháng)', 'License term (months)'), terms.license_term_months, (x) => set({ license_term_months: x }), errors.license_term_months)}
+          <Field id="territory" label={t('Lãnh thổ', 'Territory')} error={errors.territory}>
+            <input id="territory" value={terms.territory} maxLength={100} onChange={(e) => set({ territory: e.target.value })} className={INPUT} />
+          </Field>
+          <Field id="field" label={t('Lĩnh vực', 'Field')} error={errors.field}>
+            <input id="field" value={terms.field} maxLength={200} onChange={(e) => set({ field: e.target.value })} className={INPUT} />
+          </Field>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <Field id="portfolio" label="Portfolio">
+            <select id="portfolio" value={terms.portfolio} onChange={(e) => set({ portfolio: e.target.value as Portfolio })} className={INPUT}>
+              {(['none', 'after_days', 'allowed'] as const).map((p) => (
+                <option key={p} value={p}>
+                  {portfolioLabel(p, lang)}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {terms.portfolio === 'after_days' &&
+            num('portfolio-days', t('Portfolio sau (ngày)', 'Portfolio after (days)'), terms.portfolio_days, (x) => set({ portfolio_days: x }), errors.portfolio_days)}
+        </div>
+      </fieldset>
+
+      <fieldset className="space-y-2">
+        <legend className={LABEL}>{t('Thông tin pháp lý của bạn', 'Your legal identity')}</legend>
+        <PartyFields lang={lang} role="client" value={party} onChange={setPartyValue} errors={errors} />
+      </fieldset>
+
+      {error && (
+        <p role="alert" className={ERR}>
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2 justify-end">
+        <button type="button" disabled={busy} onClick={() => save(false)} className={c.status === 'draft' ? DIALOG_BTN.cancel : DIALOG_BTN.primary}>
+          {c.status === 'draft' ? t('Lưu nháp', 'Save draft') : t('Lưu thay đổi', 'Save changes')}
+        </button>
+        {c.status === 'draft' && (
+          <button type="button" disabled={busy} onClick={() => save(true)} className={DIALOG_BTN.primary}>
+            {t('Gửi cho freelancer', 'Send to the freelancer')}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// --- anchoring (spec D13): every chain event of the contract ends up in a Merkle root on Avalanche Fuji
+
+function Anchoring({ lang, id }: { lang: Lang; id: string }) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const events = useContractProof(id).data?.events ?? [];
+  const anchored = events.filter((e) => e.anchor?.status === 'ANCHORED');
+  const last = anchored[anchored.length - 1]?.anchor;
+  return (
+    <div className={CARD}>
+      <h3 className={H3}>{t('Bằng chứng trên blockchain', 'On-chain proof')}</h3>
+      {events.length === 0 ? (
+        <p className="text-xs text-text-muted">{t('Chưa có sự kiện nào để neo.', 'Nothing to anchor yet.')}</p>
+      ) : anchored.length < events.length ? (
+        <p className="text-xs text-text-muted">
+          {t(`Chưa neo hết: ${anchored.length}/${events.length} sự kiện. Prova neo theo lô định kỳ.`, `Not all anchored: ${anchored.length}/${events.length} events. Prova anchors in periodic batches.`)}
+        </p>
+      ) : (
+        <p className="text-xs text-text-muted">
+          {t('Đã neo lên Avalanche Fuji', 'Anchored on Avalanche Fuji')}
+          {last?.explorer_url && (
+            <>
+              {' · '}
+              <a href={last.explorer_url} target="_blank" rel="noreferrer" className="font-mono text-brand-cobalt hover:underline break-all">
+                {last.tx_hash}
+              </a>
+            </>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}

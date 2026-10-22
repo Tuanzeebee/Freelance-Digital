@@ -21,7 +21,8 @@ import ClientCloseJob from '../client/ClientCloseJob';
 import EscrowView from './EscrowView';
 import DisputeView from '../admin/DisputeView';
 import AdminWorkspaceView from '../admin/AdminWorkspaceView';
-import ContractsManagementView from './ContractsManagementView';
+import ContractsView from '../contracts/ContractsView';
+import InProgressView from '../contracts/InProgressView';
 
 // Asset Hub NFT Marketplace views
 import UploadAssetView from '../marketplace/UploadAssetView';
@@ -76,7 +77,8 @@ import {
   FileSpreadsheet,
   DollarSign,
   Send,
-  Mail
+  Mail,
+  ListChecks
 } from 'lucide-react';
 
 interface DashboardViewProps {
@@ -132,7 +134,17 @@ export default function DashboardView({
   // silently update the published job; "Edit job" re-enters it right after navigating.
   const setActiveSidebar = (id: string) => {
     setEditingJob(false);
+    setContractId(null);
     setActiveSidebarState(id);
+  };
+  // The contract open on the contracts tab (null = the list); from ?contract= on reload.
+  const [contractId, setContractId] = useState<string | null>(() => (initialActiveSidebar === 'contracts' ? readNav().contract ?? null : null));
+  // The tab it is open on: "board" is its task board (?ctab=board), "doc" the document.
+  const [contractTab, setContractTab] = useState<'doc' | 'board'>(() => (initialActiveSidebar === 'contracts' && readNav().ctab === 'board' ? 'board' : 'doc'));
+  const openContract = (id: string, tab: 'doc' | 'board' = 'doc') => {
+    setActiveSidebar('contracts');
+    setContractId(id);
+    setContractTab(tab);
   };
 
   // Store previous props to adjust state during render when props change (official React recommended pattern)
@@ -198,6 +210,7 @@ export default function DashboardView({
   useOpenRequests((r) => {
     if (r.role) setUserRole(r.role);
     if (r.jobId && (r.tab === 'apply-job' || r.tab === 'job-applicants')) openJob(r.jobId, r.tab);
+    else if (r.tab === 'contracts' && r.contractId) openContract(r.contractId, r.contractTab);
     else setActiveSidebar(r.tab);
   });
   // A job tab without its job (old link, job gone) falls back to the list instead of a blank panel.
@@ -218,8 +231,10 @@ export default function DashboardView({
     : undefined;
   const navReady = !pendingOpen;
   useEffect(() => {
-    if (navReady) writeNav({ role: userRole, tab: activeSidebar, job: navJobId ?? '' });
-  }, [navReady, userRole, activeSidebar, navJobId]);
+    const contract = activeSidebar === 'contracts' ? contractId ?? '' : '';
+    const ctab = contract && contractTab === 'board' ? 'board' : '';
+    if (navReady) writeNav({ role: userRole, tab: activeSidebar, job: navJobId ?? '', contract, ctab });
+  }, [navReady, userRole, activeSidebar, navJobId, contractId, contractTab]);
 
 
   // Asset Hub (asset-service): views load their own data; only the selection lives here.
@@ -461,7 +476,7 @@ export default function DashboardView({
             { id: 'manage-jobs', label: lang === 'VN' ? "Quản lý Job" : "Manage Jobs", icon: List },
             { id: 'ai-matching', label: lang === 'VN' ? "AI Matching Engine" : "AI Match Engine", icon: Brain },
             { id: 'close-job', label: lang === 'VN' ? "Đóng / Xóa Job" : "Close / Delete Job", icon: Trash2 },
-            { id: 'contracts', label: lang === 'VN' ? "Quản lý Hợp đồng" : "Smart Contracts", icon: FileText },
+            { id: 'contracts', label: lang === 'VN' ? "Hợp đồng" : "Contracts", icon: FileText },
             { id: 'messages', label: lang === 'VN' ? "Tin nhắn" : "Messages", icon: MessageSquare, badge: "2" },
             { id: 'spending', label: lang === 'VN' ? "Spending Dashboard" : "Spending Dashboard", icon: DollarSign },
             { id: 'wallet', label: lang === 'VN' ? "Ví & Thanh toán" : "Recruiter Wallet", icon: Wallet },
@@ -502,7 +517,8 @@ export default function DashboardView({
             { id: 'job-list', label: lang === 'VN' ? "Danh sách Job" : "Job Board", icon: List },
             { id: 'my-proposals', label: lang === 'VN' ? "Đề xuất của tôi" : "My proposals", icon: Send },
             { id: 'invitations', label: lang === 'VN' ? "Lời mời" : "Invitations", icon: Mail },
-            { id: 'contracts', label: lang === 'VN' ? "Quản lý Hợp đồng" : "Smart Contracts", icon: FileText },
+            { id: 'contracts', label: lang === 'VN' ? "Hợp đồng" : "Contracts", icon: FileText },
+            { id: 'in-progress', label: lang === 'VN' ? "Đang làm" : "In progress", icon: ListChecks },
             { id: 'messages', label: lang === 'VN' ? "Tin nhắn" : "Messages", icon: MessageSquare, badge: "2" },
             { id: 'profile', label: lang === 'VN' ? "Hồ sơ của tôi" : "My Profile", icon: User },
             { id: 'portfolio', label: lang === 'VN' ? "Portfolio" : "Portfolio", icon: Award },
@@ -814,6 +830,7 @@ export default function DashboardView({
                     setApplicantsTab(tab ?? 'applicants');
                     setActiveSidebar('job-applicants');
                   }}
+                  onOpenContract={(id) => openContract(id, 'board')}
                 />
               </motion.div>
             )}
@@ -859,6 +876,7 @@ export default function DashboardView({
                     job={selectedApplicantsJob}
                     initialTab={applicantsTab}
                     onBack={() => setActiveSidebar('manage-jobs')}
+                    onOpenContract={openContract}
                   />
                 )}
               </motion.div>
@@ -1076,12 +1094,33 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <ContractsManagementView 
-                  lang={lang} 
-                  theme={theme} 
-                  onNavigateToEscrow={() => setActiveSidebar('escrow')}
-                  onNavigateToDisputes={() => setActiveSidebar('disputes')}
+                <ContractsView
+                  lang={lang}
+                  role={userRole}
+                  contractId={contractId ?? undefined}
+                  onOpen={(id) => {
+                    setContractTab('doc'); // another contract opens on its document, not on the last tab
+                    setContractId(id);
+                  }}
+                  initialTab={contractTab}
+                  onTabChange={setContractTab}
                 />
+              </motion.div>
+            )}
+
+            {/* SIGNED CONTRACTS WITH THEIR TASK BOARDS (FREELANCER) */}
+            {activeSidebar === 'in-progress' && (
+              <motion.div
+                key="in-progress-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35 }}
+              >
+                <div className="space-y-5 text-left">
+                  <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">{lang === 'VN' ? 'Đang làm' : 'In progress'}</h2>
+                  <InProgressView lang={lang} role="freelancer" onOpen={(id) => openContract(id, 'board')} />
+                </div>
               </motion.div>
             )}
 

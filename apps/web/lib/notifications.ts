@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, getAccessToken, refreshSession } from './api';
+import { boardKeys } from './boards';
 import { fieldLabel } from './jobs';
 import type { OpenRequest } from './nav';
 import { useSession } from './session';
@@ -64,7 +65,8 @@ const HEALTHY_MS = 10_000;
 
 /**
  * Keeps one socket open while `enabled`; every push (and every reconnect, to catch what
- * was missed) just invalidates the REST cache. Keyed on the session's account so it
+ * was missed) just invalidates the REST cache. A `board.changed` signal is not a notification:
+ * it reloads that contract's board and leaves the bell alone. Keyed on the session's account so it
  * connects once a reload restores the session, and follows login/switch/logout.
  * Backoff 1s, 2s, 4s… up to 30s; only a socket that stayed open 10s resets it, so an
  * accept-then-close (1011 upstream down, 4008 too many sockets) keeps backing off.
@@ -83,6 +85,7 @@ export function useNotificationSocket(enabled: boolean) {
     let ws: WebSocket | undefined;
     let connects = 0;
     const sync = () => qc.invalidateQueries({ queryKey: notificationKeys.all });
+    const syncBoards = () => qc.invalidateQueries({ queryKey: boardKeys.all });
 
     const connect = () => {
       const token = getAccessToken();
@@ -93,10 +96,23 @@ export function useNotificationSocket(enabled: boolean) {
       let openedAt: number | undefined;
       sock.onopen = () => {
         openedAt = Date.now();
-        if (reconnect) sync(); // catch up on what was pushed while no socket was open
+        if (reconnect) {
+          sync(); // catch up on what was pushed while no socket was open
+          syncBoards();
+        }
       };
-      sock.onmessage = () => {
+      sock.onmessage = (e) => {
         retried4001 = false;
+        let msg: { type?: string; contract_id?: string } = {};
+        try {
+          msg = JSON.parse(e?.data ?? '') ?? {};
+        } catch {
+          // not JSON: treat it like a notification push
+        }
+        if (msg.type === 'board.changed') {
+          qc.invalidateQueries({ queryKey: msg.contract_id ? boardKeys.detail(msg.contract_id) : boardKeys.all });
+          return;
+        }
         sync();
       };
       sock.onclose = async (e) => {
@@ -160,6 +176,27 @@ export function notificationText(n: AppNotification, lang: Lang): string {
         `Job “${title}” đã bị kiểm duyệt gỡ: ${n.data.reason ?? ''}`,
         `“${title}” was removed by moderation: ${n.data.reason ?? ''}`,
       );
+    case 'job.contract_sent':
+      return t(
+        `Client đã gửi hợp đồng cho job “${title}” (phiên bản ${n.data.version ?? ''}). Hãy đọc, điền thông tin và ký.`,
+        `The client sent you a contract for “${title}” (version ${n.data.version ?? ''}). Read it, fill in your details and sign.`,
+      );
+    case 'job.contract_changed':
+      return t(
+        `Hợp đồng của job “${title}” đã đổi (phiên bản ${n.data.version ?? ''}). Chữ ký cũ không còn hiệu lực, hãy ký lại.`,
+        `The contract for “${title}” changed (version ${n.data.version ?? ''}). Earlier signatures no longer count; sign again.`,
+      );
+    case 'job.contract_party_signed':
+      return t(
+        `Bên kia đã ký hợp đồng của job “${title}” (phiên bản ${n.data.version ?? ''}). Đến lượt bạn ký.`,
+        `The other party signed the contract for “${title}” (version ${n.data.version ?? ''}). Your turn to sign.`,
+      );
+    case 'job.contract_signed':
+      return t(`Hợp đồng của job “${title}” đã được hai bên ký.`, `Both parties signed the contract for “${title}”.`);
+    case 'job.contract_declined':
+      return t(`Freelancer đã từ chối hợp đồng của job “${title}”.`, `The freelancer declined the contract for “${title}”.`);
+    case 'job.contract_cancelled':
+      return t(`Hợp đồng của job “${title}” đã bị huỷ.`, `The contract for “${title}” was cancelled.`);
     case 'asset.detection_completed':
       return t(`Đã có kết quả kiểm tra tài sản (${n.data.verdict ?? ''})`, `Asset check finished (${n.data.verdict ?? ''})`);
     case 'asset.registry_confirmed':
@@ -188,6 +225,17 @@ export function notificationTarget(n: AppNotification): OpenRequest | null {
       return { role: 'freelancer', tab: 'invitations' };
     case 'job.nda_version_created':
       return n.data.job_id ? { role: 'freelancer', tab: 'apply-job', jobId: n.data.job_id } : { role: 'freelancer', tab: 'job-list' };
+    // Contracts open on the contracts tab; only "sent" and "declined" have one side as recipient, the
+    // others reach either party, so they keep the current role.
+    case 'job.contract_sent':
+    case 'job.contract_declined':
+    case 'job.contract_changed':
+    case 'job.contract_party_signed':
+    case 'job.contract_signed':
+    case 'job.contract_cancelled': {
+      const role = n.kind === 'job.contract_sent' ? 'freelancer' : n.kind === 'job.contract_declined' ? 'client' : undefined;
+      return { ...(role && { role }), tab: 'contracts', ...(n.data.contract_id && { contractId: n.data.contract_id }) };
+    }
     case 'asset.detection_completed':
     case 'asset.registry_confirmed':
       return { tab: 'asset-unlist' };

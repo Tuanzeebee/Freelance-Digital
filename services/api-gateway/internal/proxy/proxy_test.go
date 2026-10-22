@@ -270,6 +270,24 @@ func TestRegister_JobRoutes_ForwardToJobService(t *testing.T) {
 		{"GET", "/api/v1/moderation/jobs", false, 401, ""},
 		{"GET", "/api/v1/moderation/jobs", true, 200, "job"},
 		{"POST", "/api/v1/moderation/jobs/7c0a/close", true, 200, "job"},
+		// wave 2 contracts: everything needs a token except the public proof (hashes only)
+		{"POST", "/api/v1/jobs/7c0a/contracts", false, 401, ""},
+		{"POST", "/api/v1/jobs/7c0a/contracts", true, 200, "job"},
+		{"GET", "/api/v1/contracts/5e2f", false, 401, ""},
+		{"GET", "/api/v1/contracts/5e2f", true, 200, "job"},
+		{"POST", "/api/v1/contracts/5e2f/sign", false, 401, ""},
+		{"POST", "/api/v1/contracts/5e2f/sign", true, 200, "job"},
+		{"PUT", "/api/v1/contracts/5e2f/party", true, 200, "job"},
+		{"GET", "/api/v1/contracts/5e2f/proof", false, 200, "job"},
+		{"POST", "/api/v1/contracts/5e2f/proof", false, 401, ""},
+		{"GET", "/api/v1/me/contracts", false, 401, ""},
+		{"GET", "/api/v1/me/contracts?role=client", true, 200, "job"},
+		// wave 2 part B: task boards sit under /contracts/*, nested paths included
+		{"GET", "/api/v1/contracts/5e2f/board", false, 401, ""},
+		{"GET", "/api/v1/contracts/5e2f/board", true, 200, "job"},
+		{"POST", "/api/v1/contracts/5e2f/board/cards/9a1b/move", false, 401, ""},
+		{"POST", "/api/v1/contracts/5e2f/board/cards/9a1b/move", true, 200, "job"},
+		{"DELETE", "/api/v1/contracts/5e2f/board/columns/3c4d", true, 200, "job"},
 		// the rest of the API stays where it was
 		{"GET", "/api/v1/me", true, 200, "user"},
 	} {

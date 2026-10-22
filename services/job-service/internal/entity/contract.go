@@ -1,0 +1,123 @@
+package entity
+
+import (
+	"encoding/json"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// Contract is one row of job.contracts: the current terms of the contract that hires the freelancer
+// of one proposal (spec 2026-10-21-dot2). Optional numbers read back as 0 when the column is NULL.
+// The handler turns the hashes into hex.
+type Contract struct {
+	ID                uuid.UUID  `json:"id"`
+	JobID             uuid.UUID  `json:"job_id"`
+	ProposalID        uuid.UUID  `json:"proposal_id"`
+	ClientID          uuid.UUID  `json:"client_id"`
+	FreelancerID      uuid.UUID  `json:"freelancer_id"`
+	Status            string     `json:"status"` // draft | sent | signed | declined | cancelled
+	Version           int        `json:"version"`
+	Template          string     `json:"template"`
+	ContractHash      []byte     `json:"-"`
+	RightsKind        string     `json:"rights_kind"` // assignment | exclusive_license | non_exclusive_license
+	LicenseTermMonths int        `json:"license_term_months"`
+	Territory         string     `json:"territory"`
+	Field             string     `json:"field"`
+	Portfolio         string     `json:"portfolio"` // none | after_days | allowed
+	PortfolioDays     int        `json:"portfolio_days"`
+	NDAVersion        int        `json:"nda_version"` // 0: the job has no NDA
+	NDAHash           []byte     `json:"-"`
+	DeclineReason     string     `json:"decline_reason"`
+	CancelReason      string     `json:"cancel_reason"`
+	SentAt            *time.Time `json:"sent_at"`
+	SignedAt          *time.Time `json:"signed_at"`
+	ClosedAt          *time.Time `json:"closed_at"`
+	CreatedAt         time.Time  `json:"created_at"`
+	UpdatedAt         time.Time  `json:"updated_at"`
+}
+
+// Milestone is one row of job.contract_milestones. DueDate is "YYYY-MM-DD".
+type Milestone struct {
+	ID           uuid.UUID `json:"id"`
+	Seq          int       `json:"seq"`
+	Title        string    `json:"title"`
+	AmountVND    int64     `json:"amount_vnd"`
+	DueDate      string    `json:"due_date"`
+	ReviewDays   int       `json:"review_days"`
+	MaxRevisions int       `json:"max_revisions"`
+}
+
+// BackgroundItem is a component the freelancer brings that stays theirs (or a third party's) and is
+// only licensed to the client.
+type BackgroundItem struct {
+	Name           string `json:"name"`
+	LicenseOrOwner string `json:"license_or_owner"`
+}
+
+// ContractParty is one side's legal identity (job.contract_parties): personal data that only the two
+// parties and moderators read.
+type ContractParty struct {
+	Role       string           `json:"role"` // client | freelancer
+	AccountID  uuid.UUID        `json:"account_id"`
+	LegalName  string           `json:"legal_name"`
+	Address    string           `json:"address"`
+	Background []BackgroundItem `json:"background"`
+	UpdatedAt  time.Time        `json:"updated_at"`
+}
+
+// ContractVersion is one row of job.contract_versions (append-only): a version's terms as JSON, its
+// rendered text and the hash both parties sign.
+type ContractVersion struct {
+	ContractID    uuid.UUID       `json:"contract_id"`
+	Version       int             `json:"version"`
+	Terms         json.RawMessage `json:"terms"`
+	DocText       string          `json:"doc_text"`
+	ContractHash  []byte          `json:"-"`
+	CreatedByRole string          `json:"created_by_role"`
+	CreatedAt     time.Time       `json:"created_at"`
+}
+
+// ContractSignature is one row of job.contract_signatures (append-only). The hash, IP and user agent
+// are evidence and never leave the service.
+type ContractSignature struct {
+	ContractID   uuid.UUID `json:"contract_id"`
+	Version      int       `json:"version"`
+	ContractHash []byte    `json:"-"`
+	AccountID    uuid.UUID `json:"account_id"`
+	Role         string    `json:"role"`
+	SignedAt     time.Time `json:"signed_at"`
+	IP           string    `json:"-"`
+	UserAgent    string    `json:"-"`
+}
+
+// ChainEvent is one row of job.chain_events (append-only): one evidence row of a job or a contract,
+// linked to the previous one of the same subject by hash.
+type ChainEvent struct {
+	ID          uuid.UUID
+	SubjectType string // job | contract
+	SubjectID   uuid.UUID
+	Seq         int
+	Kind        string
+	SourceKey   string
+	PayloadHash []byte
+	PrevHash    []byte
+	EventHash   []byte
+	CreatedAt   time.Time
+}
+
+// AnchorBatch is a Merkle root of chain events and its anchor transaction (job.anchor_batches).
+type AnchorBatch struct {
+	ID          uuid.UUID
+	MerkleRoot  []byte
+	LeafCount   int
+	Status      string // PENDING | ANCHORED | FAILED
+	Attempts    int
+	RequestedAt time.Time
+	LastError   string
+	ChainID     int64
+	TxHash      string
+	BlockNumber int64
+	AnchoredBy  string
+	AnchoredAt  *time.Time
+}

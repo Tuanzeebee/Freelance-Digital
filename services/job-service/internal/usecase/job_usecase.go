@@ -288,6 +288,13 @@ func (u *JobUsecase) Close(ctx context.Context, v Viewer, id uuid.UUID, reason s
 		if err = tx.SaveJob(ctx, j); err != nil {
 			return err
 		}
+		actor := partyClient
+		if !owner {
+			actor = roleModerator
+		}
+		if err := cancelLiveContract(ctx, tx, j, actor, now); err != nil {
+			return err
+		}
 		applicants, err := tx.SubmittedFreelancerIDs(ctx, id)
 		if err != nil {
 			return err
@@ -317,6 +324,9 @@ func (u *JobUsecase) Delete(ctx context.Context, v Viewer, id uuid.UUID) error {
 		now := u.now()
 		j.DeletedAt, j.UpdatedAt = ptr(now), now
 		if err = tx.SaveJob(ctx, j); err != nil {
+			return err
+		}
+		if err := cancelLiveContract(ctx, tx, j, partyClient, now); err != nil {
 			return err
 		}
 		if j.Status != statusOpen { // a draft has no applicants and a closed job already told them

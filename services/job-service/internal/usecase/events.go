@@ -24,6 +24,15 @@ const (
 	TopicInvitationCreated = "job.invitation_created"
 	TopicJobUpdated        = "job.updated"
 	TopicNDAVersionCreated = "job.nda_version_created"
+	// Wave 2 (spec 2026-10-21-dot2 D12): each names its recipients in recipient_ids.
+	TopicContractSent        = "job.contract_sent"
+	TopicContractChanged     = "job.contract_changed"
+	TopicContractPartySigned = "job.contract_party_signed"
+	TopicContractSigned      = "job.contract_signed"
+	TopicContractDeclined    = "job.contract_declined"
+	TopicContractCancelled   = "job.contract_cancelled"
+	// Wave 2 part B: a signal for open board screens, never a notification.
+	TopicBoardChanged = "job.board_changed"
 )
 
 // eventSchemaVersion is the schema_version of every payload below.
@@ -45,6 +54,8 @@ type jobEvent struct {
 	JobID         uuid.UUID `json:"job_id"`
 	JobTitle      string    `json:"job_title"`
 	ClientID      uuid.UUID `json:"client_id"`
+	// ContractID: the contract events (wave 2); with Version and RecipientIDs, never terms or amounts.
+	ContractID    uuid.UUID `json:"contract_id,omitzero"`
 	ProposalID    uuid.UUID `json:"proposal_id,omitzero"`
 	FreelancerID  uuid.UUID `json:"freelancer_id,omitzero"`
 	ClosedBy      string    `json:"closed_by,omitempty"`
@@ -77,6 +88,19 @@ func closedEvent(j *entity.Job, closedBy, reason string, applicants []uuid.UUID)
 		applicants = []uuid.UUID{}
 	}
 	return jobEvent{JobID: j.ID, JobTitle: j.Title, ClientID: j.ClientID, ClosedBy: closedBy, Reason: reason, ApplicantIDs: applicants}
+}
+
+// contractEvent is the payload of the job.contract_* events, telling recipients that contract c of the
+// job titled title is at its current version.
+func contractEvent(c *entity.Contract, title string, recipients ...uuid.UUID) jobEvent {
+	return jobEvent{JobID: c.JobID, JobTitle: title, ClientID: c.ClientID, ContractID: c.ID, Version: c.Version,
+		RecipientIDs: append([]uuid.UUID{}, recipients...)}
+}
+
+// boardChangedEvent is the payload of job.board_changed: ids only, to both parties of the contract.
+func boardChangedEvent(c *entity.Contract) jobEvent {
+	return jobEvent{JobID: c.JobID, ClientID: c.ClientID, ContractID: c.ID,
+		RecipientIDs: []uuid.UUID{c.ClientID, c.FreelancerID}}
 }
 
 // enqueueJobEvent stamps ev with a fresh event id and the time and writes it to the outbox in tx, so

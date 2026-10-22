@@ -42,6 +42,15 @@ var bindings = []struct{ exchange, key string }{
 	{usecase.ExchangePlatformEvents, usecase.TopicInvitationCreated},
 	{usecase.ExchangePlatformEvents, usecase.TopicJobUpdated},
 	{usecase.ExchangePlatformEvents, usecase.TopicNDAVersionCreated},
+	// wave 2: deployed before the job-service that emits them (HANDOVER job-service rule 30)
+	{usecase.ExchangePlatformEvents, usecase.TopicContractSent},
+	{usecase.ExchangePlatformEvents, usecase.TopicContractChanged},
+	{usecase.ExchangePlatformEvents, usecase.TopicContractPartySigned},
+	{usecase.ExchangePlatformEvents, usecase.TopicContractSigned},
+	{usecase.ExchangePlatformEvents, usecase.TopicContractDeclined},
+	{usecase.ExchangePlatformEvents, usecase.TopicContractCancelled},
+	// wave 2 part B: bound before job-service emits it (rule 30)
+	{usecase.ExchangePlatformEvents, usecase.TopicBoardChanged},
 }
 
 // Disposition is what the consumer does with a message after ingest ran.

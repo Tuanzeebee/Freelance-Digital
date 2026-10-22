@@ -32,7 +32,23 @@ const (
 	TopicInvitationCreated = "job.invitation_created"
 	TopicJobUpdated        = "job.updated"
 	TopicNDAVersionCreated = "job.nda_version_created"
+
+	// Wave 2 contracts (spec 2026-10-21-dot2 D12); the kind is the routing key and the recipients are
+	// named by job-service in recipient_ids.
+	TopicContractSent        = "job.contract_sent"
+	TopicContractChanged     = "job.contract_changed"
+	TopicContractPartySigned = "job.contract_party_signed"
+	TopicContractSigned      = "job.contract_signed"
+	TopicContractDeclined    = "job.contract_declined"
+	TopicContractCancelled   = "job.contract_cancelled"
+
+	// Wave 2 part B (plan 2026-10-21-dot2-phan-b, B13): a board changed. It makes no notification, only a
+	// Signal for the board screens the two parties have open.
+	TopicBoardChanged = "job.board_changed"
 )
+
+// SignalBoardChanged is the socket message type of a board change.
+const SignalBoardChanged = "board.changed"
 
 // Notification kinds. The web keys its text on these (spec section 4).
 const (
@@ -61,6 +77,8 @@ type jobPayload struct {
 	Important     bool        `json:"important"`
 	Version       int         `json:"version"`
 	RecipientIDs  []uuid.UUID `json:"recipient_ids"`
+	// wave 2
+	ContractID uuid.UUID `json:"contract_id"`
 }
 
 type assetPayload struct {
@@ -96,6 +114,10 @@ func BuildNotifications(exchange, routingKey string, payload []byte, messageID s
 		out, err = assetNotifications(routingKey, payload)
 	case TopicProposalRejected, TopicInvitationCreated, TopicJobUpdated, TopicNDAVersionCreated:
 		out, err = dot1Notifications(routingKey, payload)
+	case TopicContractSent, TopicContractChanged, TopicContractPartySigned, TopicContractSigned,
+		TopicContractDeclined, TopicContractCancelled:
+		out, err = contractNotifications(routingKey, payload)
+	case TopicBoardChanged: // a signal, not a notification: see BuildSignals
 	default:
 		err = errors.New("unknown routing key")
 	}
@@ -187,6 +209,25 @@ func dot1Notifications(kind string, payload []byte) ([]entity.Notification, erro
 	return out, nil
 }
 
+// contractNotifications tells each recipient that the contract is at a version; never its terms,
+// amounts or the parties' legal identity (spec 2026-10-21-dot2 D12).
+func contractNotifications(kind string, payload []byte) ([]entity.Notification, error) {
+	var p jobPayload
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, fmt.Errorf("payload: %w", err)
+	}
+	if p.ContractID == uuid.Nil {
+		return nil, errors.New("no contract_id")
+	}
+	out := make([]entity.Notification, 0, len(p.RecipientIDs))
+	for _, id := range p.RecipientIDs {
+		out = append(out, entity.Notification{RecipientID: id, Kind: kind, Data: map[string]any{
+			"job_id": p.JobID.String(), "job_title": p.JobTitle, "contract_id": p.ContractID.String(), "version": strconv.Itoa(p.Version),
+		}})
+	}
+	return out, nil
+}
+
 // assetNotifications tells the asset's owner (spec D10).
 func assetNotifications(routingKey string, payload []byte) ([]entity.Notification, error) {
 	var p assetPayload
@@ -205,4 +246,32 @@ func assetNotifications(routingKey string, payload []byte) ([]entity.Notificatio
 		n.Data = map[string]any{"asset_id": p.AssetID, "tx_hash": p.TxHash, "error": p.Error}
 	}
 	return []entity.Notification{n}, nil
+}
+
+// Signal is a live message for one user's open screens that is not stored and has no bell.
+type Signal struct {
+	RecipientID uuid.UUID
+	ContractID  uuid.UUID
+	Type        string
+}
+
+// BuildSignals maps one event to the live signals it causes: job.board_changed tells both parties of
+// the contract (recipient_ids) that its board changed. Other events cause none. A bad payload or a
+// missing contract_id is ErrPermanent.
+func BuildSignals(exchange, routingKey string, payload []byte) ([]Signal, error) {
+	if routingKey != TopicBoardChanged {
+		return nil, nil
+	}
+	var p jobPayload
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, fmt.Errorf("usecase.BuildSignals %s: %w: payload: %v", routingKey, ErrPermanent, err)
+	}
+	if p.ContractID == uuid.Nil {
+		return nil, fmt.Errorf("usecase.BuildSignals %s: %w: no contract_id", routingKey, ErrPermanent)
+	}
+	out := make([]Signal, 0, len(p.RecipientIDs))
+	for _, id := range p.RecipientIDs {
+		out = append(out, Signal{RecipientID: id, ContractID: p.ContractID, Type: SignalBoardChanged})
+	}
+	return out, nil
 }

@@ -32,6 +32,8 @@ type Store interface {
 // result: the row is already saved, so a failed push only costs the realtime nudge (spec D9).
 type Pusher interface {
 	Push(ctx context.Context, n entity.Notification)
+	// Signal delivers a live message that is not stored (a board changed); like Push it cannot fail.
+	Signal(ctx context.Context, s Signal)
 }
 
 // Page is one page of a user's notifications, newest first.
@@ -59,6 +61,14 @@ func (u *NotificationUsecase) Ingest(ctx context.Context, exchange, routingKey s
 	ns, err := BuildNotifications(exchange, routingKey, payload, messageID)
 	if err != nil {
 		return fmt.Errorf("usecase.Ingest: %w", err)
+	}
+	// signals are not stored, so a redelivered event signals again; the screen just reloads once more
+	sigs, err := BuildSignals(exchange, routingKey, payload)
+	if err != nil {
+		return fmt.Errorf("usecase.Ingest: %w", err)
+	}
+	for _, s := range sigs {
+		u.push.Signal(ctx, s)
 	}
 	if len(ns) == 0 {
 		return nil

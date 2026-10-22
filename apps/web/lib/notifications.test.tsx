@@ -23,7 +23,7 @@ vi.mock('./session', () => ({ useSession: () => m.session }));
 class FakeWS {
   static all: FakeWS[] = [];
   onopen: (() => void) | null = null;
-  onmessage: (() => void) | null = null;
+  onmessage: ((e?: { data: string }) => void) | null = null;
   onclose: ((e: { code: number }) => void) | null = null;
   close = vi.fn();
   constructor(public url: string, public protocols: string[]) {
@@ -56,6 +56,12 @@ describe('notificationText', () => {
     ['job.updated', { job_id: 'J', job_title: 'Logo', fields: 'title', important: '' }, 'Client đã sửa job “Logo”: tiêu đề', 'The client edited “Logo”: title'],
     ['job.closed', { job_title: 'Logo' }, 'Job “Logo” đã đóng, đề xuất của bạn không còn được xét', '“Logo” was closed; your proposal is no longer considered'],
     ['job.removed_by_moderation', { job_title: 'Logo', reason: 'spam' }, 'Job “Logo” đã bị kiểm duyệt gỡ: spam', '“Logo” was removed by moderation: spam'],
+    ['job.contract_sent', { job_title: 'Logo', version: '2' }, 'Client đã gửi hợp đồng cho job “Logo” (phiên bản 2). Hãy đọc, điền thông tin và ký.', 'The client sent you a contract for “Logo” (version 2). Read it, fill in your details and sign.'],
+    ['job.contract_changed', { job_title: 'Logo', version: '3' }, 'Hợp đồng của job “Logo” đã đổi (phiên bản 3). Chữ ký cũ không còn hiệu lực, hãy ký lại.', 'The contract for “Logo” changed (version 3). Earlier signatures no longer count; sign again.'],
+    ['job.contract_party_signed', { job_title: 'Logo', version: '3' }, 'Bên kia đã ký hợp đồng của job “Logo” (phiên bản 3). Đến lượt bạn ký.', 'The other party signed the contract for “Logo” (version 3). Your turn to sign.'],
+    ['job.contract_signed', { job_title: 'Logo', version: '3' }, 'Hợp đồng của job “Logo” đã được hai bên ký.', 'Both parties signed the contract for “Logo”.'],
+    ['job.contract_declined', { job_title: 'Logo' }, 'Freelancer đã từ chối hợp đồng của job “Logo”.', 'The freelancer declined the contract for “Logo”.'],
+    ['job.contract_cancelled', { job_title: 'Logo' }, 'Hợp đồng của job “Logo” đã bị huỷ.', 'The contract for “Logo” was cancelled.'],
     ['asset.detection_completed', { verdict: 'clean' }, 'Đã có kết quả kiểm tra tài sản (clean)', 'Asset check finished (clean)'],
     ['asset.registry_confirmed', { error: '' }, 'Tài sản đã được ghi lên blockchain', 'Asset recorded on chain'],
     ['asset.registry_confirmed', { error: 'revert' }, 'Ghi tài sản lên blockchain thất bại: revert', 'Recording the asset on chain failed: revert'],
@@ -86,6 +92,12 @@ describe('notificationTarget', () => {
     expect(notificationTarget(note('job.nda_version_created', { job_id: '' }))).toEqual({ role: 'freelancer', tab: 'job-list' });
     expect(notificationTarget(note('asset.detection_completed'))).toEqual({ tab: 'asset-unlist' });
     expect(notificationTarget(note('asset.registry_confirmed'))).toEqual({ tab: 'asset-unlist' });
+    expect(notificationTarget(note('job.contract_sent', { contract_id: 'C' }))).toEqual({ role: 'freelancer', tab: 'contracts', contractId: 'C' });
+    expect(notificationTarget(note('job.contract_declined', { contract_id: 'C' }))).toEqual({ role: 'client', tab: 'contracts', contractId: 'C' });
+    for (const k of ['job.contract_changed', 'job.contract_party_signed', 'job.contract_signed', 'job.contract_cancelled']) {
+      expect(notificationTarget(note(k, { contract_id: 'C' }))).toEqual({ tab: 'contracts', contractId: 'C' });
+    }
+    expect(notificationTarget(note('job.contract_signed'))).toEqual({ tab: 'contracts' });
     expect(notificationTarget(note('x.y'))).toBeNull();
   });
 });
@@ -140,6 +152,43 @@ describe('useNotificationSocket', () => {
     expect(FakeWS.all[0].protocols).toEqual(['prova.v1', 'bearer.T']);
     FakeWS.all[0].onmessage?.();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['notifications'] });
+  });
+
+  it('board.changed reloads that board and leaves the bell alone', () => {
+    renderHook(() => useNotificationSocket(true), { wrapper });
+    invalidate.mockClear();
+    FakeWS.all[0].onmessage?.({ data: JSON.stringify({ type: 'board.changed', contract_id: 'c7' }) });
+    expect(invalidate).toHaveBeenCalledTimes(1);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['boards', 'detail', 'c7'] });
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ['notifications'] });
+  });
+
+  it('a notification message still refreshes the bell, and so does one that is not JSON', () => {
+    renderHook(() => useNotificationSocket(true), { wrapper });
+    invalidate.mockClear();
+    FakeWS.all[0].onmessage?.({ data: JSON.stringify({ type: 'notification', notification: { id: 'n1' } }) });
+    FakeWS.all[0].onmessage?.({ data: 'not json' });
+    expect(invalidate).toHaveBeenCalledTimes(2);
+    expect(invalidate).toHaveBeenNthCalledWith(1, { queryKey: ['notifications'] });
+    expect(invalidate).toHaveBeenNthCalledWith(2, { queryKey: ['notifications'] });
+  });
+
+  it('a board.changed without a contract id reloads every board', () => {
+    renderHook(() => useNotificationSocket(true), { wrapper });
+    invalidate.mockClear();
+    FakeWS.all[0].onmessage?.({ data: JSON.stringify({ type: 'board.changed' }) });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['boards'] });
+  });
+
+  it('after a reconnect the boards are reloaded too', async () => {
+    m.refresh.mockResolvedValue(true);
+    renderHook(() => useNotificationSocket(true), { wrapper });
+    FakeWS.all[0].onopen?.();
+    FakeWS.all[0].onclose?.({ code: 4001 });
+    await vi.advanceTimersByTimeAsync(0);
+    invalidate.mockClear();
+    FakeWS.all[1].onopen?.();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['boards'] });
   });
 
   it('does not open a socket without a session or when disabled', () => {

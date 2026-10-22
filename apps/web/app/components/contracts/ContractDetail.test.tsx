@@ -1,0 +1,297 @@
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+
+import { ApiError } from '../../../lib/api';
+import type { ContractView, ContractProof } from '../../../lib/contracts';
+import { addDays, vnToday } from '../../../lib/jobs';
+import ContractDetail from './ContractDetail';
+
+const D1 = addDays(vnToday(new Date()), 10);
+const D2 = addDays(vnToday(new Date()), 40);
+
+const m = vi.hoisted(() => ({
+  view: null as unknown as ContractView,
+  proof: undefined as ContractProof | undefined,
+  visibility: 'public',
+  refetch: vi.fn(),
+  update: vi.fn(),
+  setParty: vi.fn(),
+  send: vi.fn(),
+  sign: vi.fn(),
+  decline: vi.fn(),
+  cancel: vi.fn(),
+}));
+
+vi.mock('../../../lib/contracts', async (orig) => {
+  const real = await orig<typeof import('../../../lib/contracts')>();
+  const mut = (fn: unknown) => ({ mutateAsync: fn, isPending: false });
+  return {
+    ...real,
+    useContract: () => ({ data: m.view, refetch: m.refetch }),
+    useContractProof: () => ({ data: m.proof }),
+    useContractMutations: () => ({
+      update: mut(m.update), setParty: mut(m.setParty), send: mut(m.send), sign: mut(m.sign), decline: mut(m.decline), cancel: mut(m.cancel),
+    }),
+  };
+});
+vi.mock('./BoardTab', () => ({ default: (p: { myRole: string }) => <div data-testid="board-tab">{p.myRole}</div> }));
+vi.mock('../../../lib/jobs', async (orig) => ({
+  ...(await orig<typeof import('../../../lib/jobs')>()),
+  useJob: () => ({ data: { job: { id: 'j1', visibility: m.visibility } } }),
+}));
+
+const HASH = 'ab'.repeat(32);
+const milestone = { id: 'm1', seq: 1, title: 'Hoàn thiện', amount_vnd: 5_000_000, due_date: D1, review_days: 5, max_revisions: 2 };
+const terms = (address = '1 Lê Lợi') => ({
+  rights_kind: 'assignment', license_term_months: 0, territory: 'Việt Nam', field: '', portfolio: 'allowed', portfolio_days: 0,
+  milestones: [{ title: milestone.title, amount_vnd: milestone.amount_vnd, due_date: milestone.due_date, review_days: 5, max_revisions: 2 }],
+  parties: [
+    { role: 'client' as const, legal_name: 'Công ty A', address: '9 Hai Bà Trưng', background: [] },
+    { role: 'freelancer' as const, legal_name: 'Nguyễn B', address, background: [] },
+  ],
+  nda: null,
+});
+
+function view(status: ContractView['contract']['status'], myRole: ContractView['my_role'], over: Partial<ContractView> = {}): ContractView {
+  return {
+    contract: {
+      id: 'k1', job_id: 'j1', proposal_id: 'p1', client_id: 'c1', freelancer_id: 'f1', status, version: 2, template: 'contract-v1',
+      rights_kind: 'assignment', license_term_months: 0, territory: 'Việt Nam', field: '', portfolio: 'allowed', portfolio_days: 0,
+      nda_version: 0, decline_reason: '', cancel_reason: '', sent_at: status === 'draft' ? null : '2026-10-21T01:00:00Z', signed_at: null,
+      closed_at: null, created_at: '2026-10-21T00:00:00Z', updated_at: '2026-10-21T01:00:00Z',
+    },
+    contract_hash: HASH,
+    milestones: [milestone],
+    parties: [
+      { role: 'client', account_id: 'c1', legal_name: 'Công ty A', address: '9 Hai Bà Trưng', background: [], updated_at: '' },
+      { role: 'freelancer', account_id: 'f1', legal_name: 'Nguyễn B', address: '1 Lê Lợi', background: [], updated_at: '' },
+    ],
+    signatures: [],
+    terms: terms(),
+    doc_text: 'HỢP ĐỒNG DỊCH VỤ\nĐiều 1. Phạm vi',
+    nda: null,
+    previous: null,
+    job_title: 'Website nông sản',
+    my_role: myRole,
+    ...over,
+  };
+}
+
+const show = (v: ContractView) => {
+  m.view = v;
+  render(<ContractDetail lang="VN" id="k1" onBack={vi.fn()} />);
+};
+const btn = (name: string | RegExp) => screen.getByRole('button', { name });
+
+describe('ContractDetail', () => {
+  beforeEach(() => {
+    m.proof = undefined;
+    m.visibility = 'public';
+    for (const f of [m.refetch, m.update, m.setParty, m.send, m.sign, m.decline, m.cancel]) f.mockReset().mockResolvedValue({});
+  });
+  afterEach(cleanup);
+
+  it('shows the document, its version and short hash, and both required notices', () => {
+    show(view('sent', 'freelancer'));
+    expect(screen.getByText(/HỢP ĐỒNG DỊCH VỤ/).textContent).toContain('Điều 1. Phạm vi');
+    expect(screen.getByText(/Phiên bản 2/)).toBeTruthy();
+    expect(screen.getByText(/abababab/)).toBeTruthy();
+    expect(screen.getByText('Bản demo: Prova chưa thu, giữ hay chi tiền cho hợp đồng này.')).toBeTruthy();
+    expect(screen.getByText('Mẫu hợp đồng chưa được luật sư xem.')).toBeTruthy();
+  });
+
+  it('signing needs the tick and sends the version and hash on screen', async () => {
+    show(view('sent', 'freelancer'));
+    const sign = btn('Ký hợp đồng') as HTMLButtonElement;
+    expect(sign.disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText('Tôi đã đọc và đồng ý với hợp đồng phiên bản 2'));
+    expect(sign.disabled).toBe(false);
+    fireEvent.click(sign);
+    await waitFor(() => expect(m.sign).toHaveBeenCalledWith({ id: 'k1', version: 2, hash: HASH }));
+  });
+
+  it('409 CONTRACT_CHANGED reloads the contract and says it changed', async () => {
+    m.sign.mockRejectedValue(new ApiError(409, 'CONTRACT_CHANGED', 'changed'));
+    show(view('sent', 'client'));
+    fireEvent.click(screen.getByLabelText('Tôi đã đọc và đồng ý với hợp đồng phiên bản 2'));
+    fireEvent.click(btn('Ký hợp đồng'));
+    expect((await screen.findByRole('alert')).textContent).toBe('Hợp đồng vừa đổi sang phiên bản mới, hãy đọc lại rồi ký.');
+    expect(m.refetch).toHaveBeenCalled();
+  });
+
+  it('a party that already signed this version sees it and no sign button', () => {
+    show(view('sent', 'client', { signatures: [{ contract_id: 'k1', version: 2, account_id: 'c1', role: 'client', signed_at: '2026-10-21T02:00:00Z' }] }));
+    expect(screen.queryByRole('button', { name: 'Ký hợp đồng' })).toBeNull();
+    expect(screen.getByText(/Client: đã ký/)).toBeTruthy();
+    expect(screen.getByText(/Freelancer: chưa ký/)).toBeTruthy();
+  });
+
+  it('the freelancer can decline a sent contract, with a reason; the client cannot', async () => {
+    show(view('sent', 'freelancer'));
+    expect(screen.queryByRole('button', { name: 'Huỷ hợp đồng' })).toBeNull();
+    fireEvent.click(btn('Từ chối'));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Lý do'), { target: { value: 'Giá chưa hợp lý' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Từ chối hợp đồng' }));
+    await waitFor(() => expect(m.decline).toHaveBeenCalledWith({ id: 'k1', reason: 'Giá chưa hợp lý' }));
+    cleanup();
+    show(view('sent', 'client'));
+    expect(screen.queryByRole('button', { name: 'Từ chối' })).toBeNull();
+  });
+
+  it('cancel: the client before signing, either party once signed, nobody once closed', async () => {
+    show(view('draft', 'client'));
+    fireEvent.click(btn('Huỷ hợp đồng'));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Lý do'), { target: { value: 'Đổi kế hoạch' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận huỷ' }));
+    await waitFor(() => expect(m.cancel).toHaveBeenCalledWith({ id: 'k1', reason: 'Đổi kế hoạch' }));
+    cleanup();
+    show(view('signed', 'freelancer'));
+    expect(btn('Huỷ hợp đồng')).toBeTruthy();
+    cleanup();
+    show(view('cancelled', 'client'));
+    expect(screen.queryByRole('button', { name: 'Huỷ hợp đồng' })).toBeNull();
+  });
+
+  it('a reason is required before decline or cancel is sent', () => {
+    show(view('sent', 'client'));
+    fireEvent.click(btn('Huỷ hợp đồng'));
+    expect((within(screen.getByRole('dialog')).getByRole('button', { name: 'Xác nhận huỷ' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('lists what changed since the previous version', () => {
+    show(view('sent', 'client', { previous: { version: 1, terms: terms('5 Trần Phú') } }));
+    const box = screen.getByRole('region', { name: 'Thay đổi so với phiên bản 1' });
+    expect(box.textContent).toContain('Freelancer: địa chỉ');
+    expect(box.textContent).toContain('5 Trần Phú');
+    expect(box.textContent).toContain('1 Lê Lợi');
+  });
+
+  it('the freelancer fills in their identity and background components', async () => {
+    show(view('sent', 'freelancer', { parties: [{ role: 'client', account_id: 'c1', legal_name: 'Công ty A', address: '9 Hai Bà Trưng', background: [], updated_at: '' }, { role: 'freelancer', account_id: 'f1', legal_name: '', address: '', background: [], updated_at: '' }] }));
+    fireEvent.change(screen.getByLabelText('Tên pháp lý'), { target: { value: 'Nguyễn Văn B' } });
+    fireEvent.change(screen.getByLabelText('Địa chỉ'), { target: { value: '2 Trần Phú, Huế' } });
+    fireEvent.click(btn('Thêm thành phần có sẵn'));
+    fireEvent.change(screen.getByLabelText('Tên thành phần 1'), { target: { value: 'Bootstrap' } });
+    fireEvent.change(screen.getByLabelText('Giấy phép hoặc chủ sở hữu 1'), { target: { value: 'MIT' } });
+    fireEvent.click(btn('Lưu thông tin'));
+    await waitFor(() =>
+      expect(m.setParty).toHaveBeenCalledWith({
+        id: 'k1',
+        input: { legal_name: 'Nguyễn Văn B', address: '2 Trần Phú, Huế', background: [{ name: 'Bootstrap', license_or_owner: 'MIT' }] },
+      }),
+    );
+    // the other side is shown read-only
+    expect(screen.getByText('Công ty A')).toBeTruthy();
+  });
+
+  it('client draft: an invalid milestone blocks sending and is shown on its field', async () => {
+    show(view('draft', 'client'));
+    fireEvent.change(screen.getByLabelText('Tiêu đề milestone 1'), { target: { value: ' ' } });
+    fireEvent.click(btn('Gửi cho freelancer'));
+    expect(await screen.findByText('Bắt buộc')).toBeTruthy();
+    expect(m.update).not.toHaveBeenCalled();
+    expect(m.send).not.toHaveBeenCalled();
+  });
+
+  it('client draft: send saves the terms, then the client identity, then sends', async () => {
+    const calls: string[] = [];
+    m.update.mockImplementation(async () => calls.push('update'));
+    m.setParty.mockImplementation(async () => calls.push('party'));
+    m.send.mockImplementation(async () => calls.push('send'));
+    show(view('draft', 'client'));
+    fireEvent.click(btn('Thêm milestone'));
+    fireEvent.change(screen.getByLabelText('Tiêu đề milestone 2'), { target: { value: 'Bảo hành' } });
+    fireEvent.change(screen.getByLabelText('Giá trị milestone 2'), { target: { value: '1000000' } });
+    fireEvent.change(screen.getByLabelText('Hạn milestone 2'), { target: { value: D2 } });
+    fireEvent.click(screen.getByLabelText(/License không độc quyền/));
+    fireEvent.change(screen.getByLabelText('Thời hạn license (tháng)'), { target: { value: '12' } });
+    fireEvent.click(btn('Gửi cho freelancer'));
+    await waitFor(() => expect(calls).toEqual(['update', 'party', 'send']));
+    expect(m.update.mock.calls[0][0]).toEqual({
+      id: 'k1',
+      input: {
+        rights_kind: 'non_exclusive_license', license_term_months: 12, territory: 'Việt Nam', field: '', portfolio: 'allowed', portfolio_days: 0,
+        milestones: [
+          { title: 'Hoàn thiện', amount_vnd: 5_000_000, due_date: D1, review_days: 5, max_revisions: 2 },
+          { title: 'Bảo hành', amount_vnd: 1_000_000, due_date: D2, review_days: 5, max_revisions: 2 },
+        ],
+      },
+    });
+    expect(m.setParty.mock.calls[0][0]).toEqual({ id: 'k1', input: { legal_name: 'Công ty A', address: '9 Hai Bà Trưng' } });
+  });
+
+  it('a 400 from the server lands on the same field', async () => {
+    m.update.mockRejectedValue(new ApiError(400, 'VALIDATION_ERROR', 'invalid', { fields: { 'milestones.0.due_date': 'must be from today' } }));
+    show(view('draft', 'client'));
+    fireEvent.click(btn('Lưu nháp'));
+    expect(await screen.findByText('must be from today')).toBeTruthy();
+  });
+
+  it('an anonymous job warns that both sides will see each other’s name and address', () => {
+    m.visibility = 'anonymous';
+    show(view('draft', 'client'));
+    expect(screen.getByText(/hai bên sẽ thấy tên và địa chỉ của nhau/)).toBeTruthy();
+  });
+
+  it('a sent contract tells the client that editing the terms sends it back to draft', () => {
+    show(view('sent', 'client'));
+    expect(screen.getByText(/về nháp/)).toBeTruthy();
+    expect(btn('Lưu thay đổi')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Gửi cho freelancer' })).toBeNull();
+  });
+
+  it('the freelancer cannot edit the terms', () => {
+    show(view('sent', 'freelancer'));
+    expect(screen.queryByLabelText('Tiêu đề milestone 1')).toBeNull();
+  });
+
+  it('anchoring: pending until every event is anchored, then links the explorer', () => {
+    const ev = (status: 'PENDING' | 'ANCHORED') => ({
+      seq: 1, kind: 'contract.created', payload_hash: HASH, created_at: '', event_hash: HASH,
+      anchor: { status, merkle_root: HASH, ...(status === 'ANCHORED' && { tx_hash: '0xabc', explorer_url: 'https://testnet.snowtrace.io/tx/0xabc' }) },
+    });
+    m.proof = { subject_type: 'contract', subject_id: 'k1', scheme: 's', events: [ev('ANCHORED'), { ...ev('PENDING'), seq: 2, anchor: null }] };
+    show(view('sent', 'client'));
+    expect(screen.getByText(/Chưa neo hết: 1\/2 sự kiện/)).toBeTruthy();
+    cleanup();
+    m.proof = { subject_type: 'contract', subject_id: 'k1', scheme: 's', events: [ev('ANCHORED')] };
+    show(view('sent', 'client'));
+    expect(screen.getByText(/Đã neo lên Avalanche Fuji/)).toBeTruthy();
+    expect((screen.getByRole('link', { name: /0xabc/ }) as HTMLAnchorElement).href).toBe('https://testnet.snowtrace.io/tx/0xabc');
+  });
+
+  it('a sent contract has no task board tab; a signed one has, and it keeps the document tab', () => {
+    show(view('sent', 'freelancer'));
+    expect(screen.queryByRole('tab', { name: 'Bảng task' })).toBeNull();
+    cleanup();
+    show(view('signed', 'freelancer'));
+    expect(screen.getByRole('tab', { name: 'Văn bản' })).toBeTruthy();
+    expect(screen.queryByTestId('board-tab')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Bảng task' }));
+    expect(screen.getByTestId('board-tab').textContent).toBe('freelancer');
+    expect(screen.queryByText(/HỢP ĐỒNG DỊCH VỤ/)).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Văn bản' }));
+    expect(screen.getByText(/HỢP ĐỒNG DỊCH VỤ/)).toBeTruthy();
+  });
+
+  it('a cancelled contract that was signed keeps its board tab; one cancelled before signing has none', () => {
+    const cancelled = view('cancelled', 'client');
+    show({ ...cancelled, contract: { ...cancelled.contract, signed_at: '2026-10-21T03:00:00Z' } });
+    expect(screen.getByRole('tab', { name: 'Bảng task' })).toBeTruthy();
+    cleanup();
+    show(view('cancelled', 'client'));
+    expect(screen.queryByRole('tab', { name: 'Bảng task' })).toBeNull();
+  });
+
+  it('opens on the task board when asked (?ctab=board) and reports tab changes', () => {
+    m.view = view('signed', 'client');
+    const onTabChange = vi.fn();
+    render(<ContractDetail lang="VN" id="k1" onBack={vi.fn()} initialTab="board" onTabChange={onTabChange} />);
+    expect(screen.getByTestId('board-tab').textContent).toBe('client');
+    fireEvent.click(screen.getByRole('tab', { name: 'Văn bản' }));
+    expect(onTabChange).toHaveBeenCalledWith('doc');
+  });
+});

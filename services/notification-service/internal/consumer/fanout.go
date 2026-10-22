@@ -27,10 +27,19 @@ type Broadcaster interface {
 	Broadcast(userID string, payload []byte)
 }
 
-// fanoutMessage is the body of notification.created.
+// fanoutMessage is the body of notification.created. A stored notification has no Type; a live
+// signal (usecase.Signal) has its Type and the ContractID it is about, and no Notification.
 type fanoutMessage struct {
 	RecipientID  uuid.UUID       `json:"recipient_id"`
-	Notification json.RawMessage `json:"notification"`
+	Notification json.RawMessage `json:"notification,omitempty"`
+	Type         string          `json:"type,omitempty"`
+	ContractID   uuid.UUID       `json:"contract_id,omitzero"`
+}
+
+// signalMessage is what a client receives for a signal.
+type signalMessage struct {
+	Type       string    `json:"type"`
+	ContractID uuid.UUID `json:"contract_id"`
 }
 
 // socketMessage is what a client receives.
@@ -50,11 +59,29 @@ func encodeFanout(n entity.Notification) ([]byte, error) {
 	return raw, nil
 }
 
+func encodeSignal(s usecase.Signal) ([]byte, error) {
+	raw, err := json.Marshal(fanoutMessage{RecipientID: s.RecipientID, Type: s.Type, ContractID: s.ContractID})
+	if err != nil {
+		return nil, fmt.Errorf("consumer.encodeSignal: %w", err)
+	}
+	return raw, nil
+}
+
 // decodeFanout returns the recipient and the socket payload of a notification.created body.
 func decodeFanout(body []byte) (string, []byte, error) {
 	var m fanoutMessage
 	if err := json.Unmarshal(body, &m); err != nil {
 		return "", nil, fmt.Errorf("consumer.decodeFanout: %w", err)
+	}
+	if m.Type != "" { // a signal: only the types this service sends
+		if m.RecipientID == uuid.Nil || m.ContractID == uuid.Nil || m.Type != usecase.SignalBoardChanged {
+			return "", nil, errors.New("consumer.decodeFanout: bad signal")
+		}
+		payload, err := json.Marshal(signalMessage{Type: m.Type, ContractID: m.ContractID})
+		if err != nil {
+			return "", nil, fmt.Errorf("consumer.decodeFanout: %w", err)
+		}
+		return m.RecipientID.String(), payload, nil
 	}
 	if m.RecipientID == uuid.Nil || len(m.Notification) == 0 {
 		return "", nil, errors.New("consumer.decodeFanout: recipient_id or notification missing")
@@ -91,6 +118,17 @@ func (p *FanoutPublisher) Push(ctx context.Context, n entity.Notification) {
 	}
 	if err != nil {
 		log.Printf("notification %s not fanned out, live push lost: %v", n.ID, err)
+	}
+}
+
+// Signal publishes s the same way; errors are logged, never returned.
+func (p *FanoutPublisher) Signal(ctx context.Context, s usecase.Signal) {
+	body, err := encodeSignal(s)
+	if err == nil {
+		err = p.publish(ctx, body)
+	}
+	if err != nil {
+		log.Printf("signal %s for contract %s not fanned out: %v", s.Type, s.ContractID, err)
 	}
 }
 

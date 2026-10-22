@@ -17,6 +17,8 @@ const m = vi.hoisted(() => ({
   hasNextAccess: false,
   fetchNextAccess: vi.fn(),
   setStatus: vi.fn(),
+  contracts: [] as unknown[],
+  createContract: vi.fn(),
   api: vi.fn(),
 }));
 
@@ -35,6 +37,11 @@ vi.mock('../../../lib/jobs', async (orig) => {
     useJobMutations: () => ({ setClientStatus: { mutate: m.setStatus, isPending: false } }),
   };
 });
+vi.mock('../../../lib/contracts', async (orig) => ({
+  ...(await orig<typeof import('../../../lib/contracts')>()),
+  useJobContracts: () => ({ data: m.contracts }),
+  useContractMutations: () => ({ create: { mutateAsync: m.createContract, isPending: false } }),
+}));
 vi.mock('../../../lib/profile', async (orig) => ({
   ...(await orig<typeof import('../../../lib/profile')>()),
   useProfileCards: () => ({ data: m.cards }),
@@ -62,8 +69,9 @@ const card = (id: string, name: string): ProfileCard => ({
 
 function renderPage(j: Job = job(), initialTab?: 'applicants' | 'invited' | 'viewers') {
   const onBack = vi.fn();
-  render(<JobApplicantsView lang="VN" job={view(j)} initialTab={initialTab} onBack={onBack} />);
-  return { onBack };
+  const onOpenContract = vi.fn();
+  render(<JobApplicantsView lang="VN" job={view(j)} initialTab={initialTab} onBack={onBack} onOpenContract={onOpenContract} />);
+  return { onBack, onOpenContract };
 }
 const cardOf = (name: string) => screen.getByText(name).closest('article') as HTMLElement;
 
@@ -86,6 +94,8 @@ describe('JobApplicantsView', () => {
     m.setStatus.mockReset();
     m.fetchNextAccess.mockReset();
     m.api.mockReset();
+    m.contracts = [];
+    m.createContract.mockReset();
   });
   afterEach(cleanup);
 
@@ -245,5 +255,45 @@ describe('JobApplicantsView', () => {
     expect(document.querySelector('article img')).toBeNull();
     expect(screen.getByText('<img src=x onerror=alert(1)>')).toBeTruthy();
     expect(screen.getByText('<b>Tên</b>')).toBeTruthy();
+  });
+
+  // spec 2026-10-21-dot2 D4, D18
+  it('Thuê drafts a contract from a submitted proposal and opens it', async () => {
+    m.proposals = [
+      proposal('p1', 'f1', 12_000_000, '2026-10-02T00:00:00Z'),
+      proposal('p2', 'f2', 7_000_000, '2026-10-03T00:00:00Z', { client_status: 'rejected' }),
+      proposal('p3', 'f3', 3_000_000, '2026-10-04T00:00:00Z', { reconfirm_revision: 2 }),
+    ];
+    m.cards = { f1: card('f1', 'Anh Một'), f2: card('f2', 'Chị Hai'), f3: card('f3', 'Cô Ba') };
+    m.createContract.mockResolvedValue({ contract: { id: 'k1' } });
+    const { onOpenContract } = renderPage();
+    expect(within(cardOf('Chị Hai')).queryByRole('button', { name: 'Thuê' })).toBeNull();
+    expect(within(cardOf('Cô Ba')).queryByRole('button', { name: 'Thuê' })).toBeNull();
+    fireEvent.click(within(cardOf('Anh Một')).getByRole('button', { name: 'Thuê' }));
+    await vi.waitFor(() => expect(onOpenContract).toHaveBeenCalledWith('k1'));
+    expect(m.createContract).toHaveBeenCalledWith({ jobId: 'j1', proposalId: 'p1' });
+  });
+
+  it('a proposal with a contract shows its status and opens it; nobody else can be hired meanwhile', () => {
+    m.contracts = [{ id: 'k9', proposal_id: 'p2', status: 'sent' }];
+    const { onOpenContract } = renderPage();
+    const two = cardOf('Chị Hai');
+    expect(within(two).getByText('Chờ ký')).toBeTruthy();
+    fireEvent.click(within(two).getByRole('button', { name: 'Mở hợp đồng' }));
+    expect(onOpenContract).toHaveBeenCalledWith('k9');
+    expect(within(cardOf('Anh Một')).queryByRole('button', { name: 'Thuê' })).toBeNull();
+  });
+
+  it('a closed job hires nobody', () => {
+    renderPage(job({ status: 'closed' }));
+    expect(screen.queryByRole('button', { name: 'Thuê' })).toBeNull();
+  });
+
+  it('shows why hiring failed', async () => {
+    const { ApiError } = await import('../../../lib/api');
+    m.createContract.mockRejectedValue(new ApiError(409, 'CONTRACT_EXISTS', 'exists'));
+    renderPage();
+    fireEvent.click(within(cardOf('Anh Một')).getByRole('button', { name: 'Thuê' }));
+    expect(await screen.findByText('Job này đã có một hợp đồng đang soạn, chờ ký hoặc đã ký.')).toBeTruthy();
   });
 });

@@ -36,6 +36,16 @@ func readAccess(ctx context.Context, s *repository.Store, j *entity.Job, v *View
 		return AccessOwner, nil
 	case v != nil && v.isModerator():
 		return AccessFull, nil
+	case j.Status == statusClosed && v != nil:
+		// the freelancer of the job's signed contract keeps the brief after the job closes as hired (D9)
+		hired, err := s.HiredOn(ctx, j.ID, v.AccountID)
+		if err != nil {
+			return AccessNone, fmt.Errorf("readAccess: %w", err)
+		}
+		if hired {
+			return AccessFull, nil
+		}
+		return AccessNone, nil
 	case j.Status != statusOpen:
 		return AccessNone, nil
 	case j.Visibility != visNDA:

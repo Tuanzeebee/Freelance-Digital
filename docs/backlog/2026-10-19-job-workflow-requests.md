@@ -11,11 +11,11 @@
 | 1 | Danh sách điều khoản NDA chỉ hiện tiêu đề, bấm mới xem chi tiết | **Đã làm** (`549a10b`) | Không |
 | 2 | Dấu `?` giải thích cho "Tóm tắt công khai", "Kiểu NDA", "Mẫu NDA" | **Đã làm** (`549a10b`) | Không |
 | 3 | Ký NDA chỉ để xem, không nhận việc có được không | **Đã trả lời** (mục 3); câu giải thích trong NdaGate **Đã làm** (ADR-016 D3) | Không |
-| 4 | Báo cho freelancer khi có NDA mới; khoá NDA sau khi đã nhận việc | 4A (báo + so sánh với bản đã ký) **Đã làm**, ADR-016 D16–D17; 4B (khoá) chờ Đợt 2 | Phần báo: không. Phần khoá: **có** |
+| 4 | Báo cho freelancer khi có NDA mới; khoá NDA sau khi đã nhận việc | 4A (báo + so sánh với bản đã ký) **Đã làm**, ADR-016 D16–D17; 4B (khoá) **Đã làm** ở Đợt 2 phần A, ADR-017 (Accepted 21/10) | Phần báo: không. Phần khoá: **có** |
 | 5 | Từ AI Matching, client mời ngay vài freelancer ưng ý | **Đã làm**, ADR-016 D7, D11 | Không |
 | 6 | Trang sửa job; đã có người ứng tuyển thì sửa phải báo họ | **Đã làm**, ADR-016 D12–D14 | Không |
-| 7 | Xem ai ứng tuyển, ai đã xem/tải, độ phù hợp; chọn freelancer từ đó | Phần xem **Đã làm**, ADR-016 D4–D6, D10; phần thuê chờ Đợt 2 | Phần xem: không. Phần thuê: **có** |
-| 8 | Bảng task kiểu Trello tối giản: freelancer cấu hình, client xem tiến độ | Chưa làm | **Có** |
+| 7 | Xem ai ứng tuyển, ai đã xem/tải, độ phù hợp; chọn freelancer từ đó | Phần xem **Đã làm**, ADR-016 D4–D6, D10; phần thuê (nút Thuê → hợp đồng) **Đã làm** ở Đợt 2 phần A, ADR-017 (Accepted 21/10) | Phần xem: không. Phần thuê: **có** |
+| 8 | Bảng task kiểu Trello tối giản: freelancer cấu hình, client xem tiến độ | Chưa làm: Đợt 2 phần B, [plan](../superpowers/plans/2026-10-21-dot2-phan-b-bang-task.md) chờ owner duyệt | **Có** |
 | 9 | Tái dùng giao diện trang "Dự án của tôi" rồi xoá trang mockup đó | **Đã làm**, ADR-016 D1–D2 | Không |
 
 **Việc nền phải làm trước:** hệ thống chưa có thông báo thật. Chuông trên header (`DashboardHeader.tsx`) đang là dữ liệu giả. `notification-service` chỉ nghe sự kiện của asset (`asset.events`), còn job-service chưa phát sự kiện nào (không có outbox, không có RabbitMQ). Các mục 4, 5, 6, 7 đều cần "báo cho freelancer", nên phải làm **Đợt 0** trước (xem cuối file).
@@ -131,6 +131,8 @@ Nói cách khác: xem rồi bỏ qua thì được, nhưng không được tiế
 
 ## 8. Bảng task tối giản (kiểu Trello)
 
+**Đã làm (21/10/2026, Đợt 2 phần B, [ADR-018](../decisions/018-task-board.md), Proposed):** bảng task theo hợp đồng đã ký, như đề xuất dưới đây với các chốt của owner: không tệp đính kèm, % theo mục checklist, làm mới 15 giây cộng tin WebSocket, khoá khi hợp đồng huỷ, freelancer chọn mẫu, chỉ xoá cột rỗng, sáu màu nhãn, lưu trữ thay cho xoá. Câu hỏi Q4 trả lời: không bình luận, không duyệt thẻ.
+
 **Hiện có:**
 - Spec P2 §6.3 có bảng task đơn giản: 3 cột cố định, task gắn với milestone của escrow, chỉ có tiêu đề.
 - Escrow đang chờ làm lại vì vướng pháp lý, nên không nên để bảng task phụ thuộc escrow.
@@ -201,10 +203,10 @@ Nói cách khác: xem rồi bỏ qua thì được, nhưng không được tiế
 5. Mục 6: trang sửa job, lịch sử sửa, thông báo, cờ "job đã đổi".
 6. Mục 4A: thông báo khi có phiên bản NDA mới, màn so sánh với bản đã ký.
 
-**Đợt 2 — Cần hợp đồng** (Luồng A P1, theo spec có sẵn):
-1. Nút Thuê → hợp đồng (spec §5). Thêm vào văn bản hợp đồng dòng NDA áp dụng (phiên bản + hash).
-2. Mục 4B: khoá NDA từ lúc hợp đồng `sent`; đổi NDA thì phải ký lại hợp đồng.
-3. Mục 8: bảng task gắn với hợp đồng, không phụ thuộc escrow.
+**Đợt 2 — Cần hợp đồng** (Luồng A P1, theo spec có sẵn; spec riêng [2026-10-21-dot2](../superpowers/specs/2026-10-21-dot2-hop-dong-design.md)):
+1. Nút Thuê → hợp đồng (spec §5). Thêm vào văn bản hợp đồng dòng NDA áp dụng (phiên bản + hash). **Đã làm** (phần A, ADR-017 Accepted 21/10), kèm hash chain và neo lên Fuji (Q9). Không có tiền trong hợp đồng.
+2. Mục 4B: khoá NDA từ lúc hợp đồng `sent`; đổi NDA thì phải ký lại hợp đồng. **Đã làm** (phần A).
+3. Mục 8: bảng task gắn với hợp đồng, không phụ thuộc escrow. Phần B, chưa làm; plan chờ owner duyệt.
 
 **Mỗi đợt:** viết spec ngắn, plan có bảng kiểm tra và test như S2, test cùng code (Go ≥ 80% usecase, E2E trên `p3e2e`, Vitest), thêm UAT vào HANDOVER, ghi ADR, chạy `graphify update .`, rồi dừng cho owner duyệt.
 

@@ -148,6 +148,19 @@ func (u *ProposalUsecase) Withdraw(ctx context.Context, v Viewer, id uuid.UUID) 
 	}
 	var out *entity.Proposal
 	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
+		// The job first, like the contract writes (job, contract, proposal). A soft-deleted job has no
+		// live contract left (Delete cancelled it), so it is not locked.
+		jobID, err := tx.ProposalJobID(ctx, id)
+		if errors.Is(err, repository.ErrNotFound) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		j, err := lockJob(ctx, tx, jobID)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
 		p, err := tx.LockProposal(ctx, id)
 		if errors.Is(err, repository.ErrNotFound) {
 			return ErrNotFound
@@ -166,6 +179,12 @@ func (u *ProposalUsecase) Withdraw(ctx context.Context, v Viewer, id uuid.UUID) 
 		p.Status, p.WithdrawnAt, p.UpdatedAt = proposalWithdrawn, ptr(now), now
 		if err = tx.SaveProposal(ctx, p); err != nil {
 			return err
+		}
+		// a draft or sent contract on this proposal could never be signed now: end it and tell the client
+		if j != nil {
+			if err := cancelContractOfProposal(ctx, tx, j, p.ID, now); err != nil {
+				return err
+			}
 		}
 		// Not lockJob: the job may be soft-deleted by now, and the owner and title are all the event needs.
 		clientID, title, err := tx.JobRef(ctx, p.JobID)

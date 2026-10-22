@@ -13,7 +13,8 @@ func clearEnv(t *testing.T) {
 	for _, k := range []string{"PORT", "DATABASE_URL", "REDIS_URL", "INTERNAL_HMAC_SECRET", "APP_ENV",
 		"MINIO_ENDPOINT", "MINIO_PUBLIC_ENDPOINT", "MINIO_ACCESS_KEY", "MINIO_SECRET_KEY", "MINIO_USE_SSL",
 		"CLAMD_ADDR", "JOB_DATA_KEY", "JOB_STAGING_BUCKET", "JOB_ATTACH_BUCKET", "ATTACH_MAX_BYTES",
-		"ATTACH_MAX_FILES", "ATTACH_UPLOAD_TTL", "RESCAN_AFTER", "STRIKE_LIMIT", "STRIKE_WINDOW", "JOBS_PER_DAY", "RABBITMQ_URL"} {
+		"ATTACH_MAX_FILES", "ATTACH_UPLOAD_TTL", "RESCAN_AFTER", "STRIKE_LIMIT", "STRIKE_WINDOW", "JOBS_PER_DAY", "RABBITMQ_URL",
+		"ANCHOR_INTERVAL", "ANCHOR_RETRY_AFTER", "EXPLORER_URL"} {
 		t.Setenv(k, "")
 	}
 }
@@ -128,5 +129,26 @@ func TestConfig_ProductionGuestRabbitURL_Refused(t *testing.T) {
 	cfg, err := Load()
 	if err != nil || cfg.RabbitURL != "amqp://job:s3cret@rabbitmq:5672/" {
 		t.Fatalf("Load with a real broker login: %v", err)
+	}
+}
+
+func TestConfig_AnchorDefaults_Applied(t *testing.T) {
+	clearEnv(t)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.AnchorInterval != 10*time.Minute || cfg.AnchorRetryAfter != 15*time.Minute || cfg.ExplorerURL != "https://testnet.snowtrace.io" {
+		t.Fatalf("anchor settings = %v / %v / %q", cfg.AnchorInterval, cfg.AnchorRetryAfter, cfg.ExplorerURL)
+	}
+}
+
+func TestConfig_AnchorDurations_MustBePositive(t *testing.T) {
+	for _, key := range []string{"ANCHOR_INTERVAL", "ANCHOR_RETRY_AFTER"} {
+		clearEnv(t)
+		t.Setenv(key, "0s")
+		if _, err := Load(); err == nil {
+			t.Fatalf("%s=0s accepted", key)
+		}
 	}
 }

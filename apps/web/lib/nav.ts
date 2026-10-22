@@ -1,5 +1,5 @@
 // The SPA keeps its screen in React state; mirroring it in the query string
-// (?v=&role=&tab=&job=) lets a reload land on the same screen. Ids only, never
+// (?v=&role=&tab=&job=&contract=) lets a reload land on the same screen. Ids only, never
 // data: the screen refetches what it shows. replaceState, so Back is unchanged.
 import { useEffect, useRef } from 'react';
 
@@ -12,9 +12,13 @@ export interface NavState {
   tab?: string;
   /** Job the tab is about (apply-job, close-job, ai-matching, …). */
   job?: string;
+  /** Contract open on the contracts tab. */
+  contract?: string;
+  /** Tab of the open contract: "board" for its task board. */
+  ctab?: string;
 }
 
-const KEYS = ['v', 'role', 'tab', 'job'] as const;
+const KEYS = ['v', 'role', 'tab', 'job', 'contract', 'ctab'] as const;
 
 export function readNav(): NavState {
   const params = new URLSearchParams(window.location.search);
@@ -47,6 +51,10 @@ export interface OpenRequest {
   role?: 'client' | 'freelancer';
   tab: string;
   jobId?: string;
+  /** Contract to open on the contracts tab. */
+  contractId?: string;
+  /** Tab of that contract; "board" is its task board. */
+  contractTab?: 'board';
 }
 
 const OPEN_EVENT = 'prova:open';

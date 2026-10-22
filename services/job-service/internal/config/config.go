@@ -26,6 +26,12 @@ type Config struct {
 	// broker; events wait in the outbox.
 	RabbitURL string
 
+	// Anchoring of the hash chain (spec 2026-10-21-dot2 D14): how often a round runs, when an
+	// unanchored batch is requested again, and the explorer the proof links to.
+	AnchorInterval   time.Duration
+	AnchorRetryAfter time.Duration
+	ExplorerURL      string
+
 	// Attachments: MinIO buckets, clamd, sealing key.
 	MinIOEndpoint       string
 	MinIOPublicEndpoint string // host browsers reach; presigned URLs bind it
@@ -82,6 +88,13 @@ func Load() (*Config, error) {
 	if cfg.StrikeWindow, err = duration("STRIKE_WINDOW", "720h"); err != nil {
 		return nil, err
 	}
+	if cfg.AnchorInterval, err = duration("ANCHOR_INTERVAL", "10m"); err != nil {
+		return nil, err
+	}
+	if cfg.AnchorRetryAfter, err = duration("ANCHOR_RETRY_AFTER", "15m"); err != nil {
+		return nil, err
+	}
+	cfg.ExplorerURL = getEnv("EXPLORER_URL", "https://testnet.snowtrace.io")
 	if cfg.AttachMaxBytes, err = strconv.ParseInt(getEnv("ATTACH_MAX_BYTES", "52428800"), 10, 64); err != nil || cfg.AttachMaxBytes <= 0 {
 		return nil, fmt.Errorf("config.Load: ATTACH_MAX_BYTES must be a positive integer")
 	}

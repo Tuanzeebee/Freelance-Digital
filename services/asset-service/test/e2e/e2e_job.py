@@ -1108,8 +1108,352 @@ check("20h. psql UPDATE and DELETE on job.job_revisions -> refused by the append
       code_u != 0 and "append-only" in out_u and code_d != 0 and "append-only" in out_d and revs() == "1:true 2:true 3:false",
       (code_u, out_u, code_d, out_d))
 
+# 21. contracts, Dot 2 part A (spec 2026-10-21-dot2): hire from a proposal, sign, NDA lock, decline/cancel, anchored proof
+VN_TODAY = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=7)).date()
+due = lambda d: (VN_TODAY + datetime.timedelta(days=d)).isoformat()  # noqa: E731
+TERMS = {"rights_kind": "exclusive_license", "license_term_months": 24, "territory": "Việt Nam", "field": "thương mại điện tử",
+         "portfolio": "after_days", "portfolio_days": 30,
+         "milestones": [{"title": "Thiết kế", "amount_vnd": 3000000, "due_date": due(10), "review_days": 5, "max_revisions": 2},
+                        {"title": "Hoàn thiện", "amount_vnd": 3500000, "due_date": due(20), "review_days": 5, "max_revisions": 1}]}
+C_PARTY = {"legal_name": f"Công ty TNHH E2E {RUN}", "address": f"1 Lê Lợi, Quận 1, TP.HCM {RUN}"}
+F_PARTY = {"legal_name": f"Nguyễn Văn E2E {RUN}", "address": f"2 Trần Phú, Huế {RUN}", "background": [{"name": "Bootstrap", "license_or_owner": "MIT"}]}
+cdata = lambda j: j.get("data") or {}  # noqa: E731
+
+
+def clear_write_limit():
+    # job-service allows 30 writes a minute per account; this section makes more than that for C
+    subprocess.run(["docker", "exec", "p3e2e-redis-1", "redis-cli", "-n", "4", "EVAL",  # job-service uses Redis DB 4
+                    "for _,k in ipairs(redis.call('keys','job:rl:*')) do redis.call('del',k) end", "0"], capture_output=True)
+
+
+def open_nda_job(title):
+    b = {**nda_body, "title": f"{title} {RUN}", "nda_extra_terms": "", "nda_mode": "template", "nda_template": "software-v1", "nda_articles": sw.get("articles", [])}
+    jid = api("POST", "/jobs", b, c19)[1].get("data", {}).get("id", "")
+    h = api("GET", f"/jobs/{jid}/nda", None, c19)[1].get("data", {}).get("nda_hash", "")
+    api("POST", f"/jobs/{jid}/publish", {"nda_confirmed_hash": h}, c19)
+    return jid, h
+
+
+def apply_signed(jid, h, tok):
+    api("POST", f"/jobs/{jid}/nda/accept", {"nda_hash": h}, tok)
+    return api("POST", f"/jobs/{jid}/proposals", proposal, tok)[1].get("data", {}).get("id", "")
+
+
+def sign(tok, k, cv):
+    return api("POST", f"/contracts/{k}/sign", {"version": cv["contract"]["version"], "contract_hash": cv["contract_hash"]}, tok)
+
+
+clear_write_limit()
+j21, h21 = open_nda_job("Contract job")
+p21 = apply_signed(j21, h21, f1)
+p21b = apply_signed(j21, h21, f2)
+
+# 21a. hire: a draft at version 1 from the proposal's price and days
+st, j = api("POST", f"/jobs/{j21}/contracts", {"proposal_id": p21}, c19)
+k21 = cdata(j).get("contract", {}).get("id", "")
+st2, j2 = api("POST", f"/jobs/{j21}/contracts", {"proposal_id": p21b}, c19)
+check("21a. C hires F1 -> 201 draft v1, one milestone of the proposal price; a second contract on the job -> 409 CONTRACT_EXISTS",
+      st == 201 and cdata(j)["contract"]["status"] == "draft" and cdata(j)["contract"]["version"] == 1
+      and [m["amount_vnd"] for m in cdata(j)["milestones"]] == [6500000] and st2 == 409 and err(j2).get("code") == "CONTRACT_EXISTS",
+      (st, j, st2, j2))
+
+# 21b. a draft is the client's alone
+st, _ = api("GET", f"/contracts/{k21}", None, f1)
+st2, j2 = api("GET", "/me/contracts?role=freelancer", None, f1)
+check("21b. before it is sent F1 gets 404 on the contract and does not list it",
+      st == 404 and st2 == 200 and k21 not in json.dumps(j2), (st, st2, j2))
+
+# 21c. edit the terms and the client identity, then send
+st, j = api("PUT", f"/contracts/{k21}", TERMS, c19)
+st_p, jp = api("PUT", f"/contracts/{k21}/party", C_PARTY, c19)
+st_s, js = api("POST", f"/contracts/{k21}/send", None, c19)
+check("21c. C edits the terms -> v2, fills its identity -> v3, sends -> sent v3; the text names the NDA version and the demo notice",
+      st == 200 and cdata(j)["contract"]["version"] == 2 and st_p == 200 and cdata(jp)["contract"]["version"] == 3
+      and st_s == 200 and cdata(js)["contract"]["status"] == "sent" and cdata(js)["contract"]["version"] == 3
+      and "NDA áp dụng: phiên bản 1" in cdata(js).get("doc_text", "") and "không thu, giữ hay chi tiền" in cdata(js).get("doc_text", ""),
+      (st, st_p, st_s, cdata(js).get("contract"), cdata(js).get("doc_text", "")[-400:]))
+
+# 21d. the freelancer is told and can read it
+n_sent, _ = notif_wait(f1, "job.contract_sent", lambda d: d.get("contract_id") == k21)
+st, j = api("GET", f"/contracts/{k21}", None, f1)
+check("21d. F1 gets job.contract_sent (contract_id, version 3) and reads the contract (my_role freelancer, no IP or user agent)",
+      n_sent is not None and n_sent["data"].get("version") == "3" and st == 200 and cdata(j).get("my_role") == "freelancer"
+      and "user_agent" not in json.dumps(j), (n_sent, st, j))
+
+# 21e. both identities filled; the client signs v4
+st, j = api("PUT", f"/contracts/{k21}/party", F_PARTY, f1)
+cv4 = cdata(j)
+st2, j2 = sign(c19, k21, cv4)
+check("21e. F1 fills its identity -> v4 (still sent); C signs v4 -> 200, one signature, still sent",
+      st == 200 and cv4["contract"]["version"] == 4 and cv4["contract"]["status"] == "sent" and st2 == 200
+      and [s_["role"] for s_ in cdata(j2)["signatures"]] == ["client"] and cdata(j2)["contract"]["status"] == "sent", (st, j, st2, j2))
+
+# 21f. a change makes the old signature void
+st, j = api("PUT", f"/contracts/{k21}/party", {**F_PARTY, "address": f"3 Hùng Vương, Huế {RUN}"}, f1)
+cv5 = cdata(j)
+st2, j2 = sign(c19, k21, cv4)
+n_chg, _ = notif_wait(c19, "job.contract_changed", lambda d: d.get("contract_id") == k21 and d.get("version") == "5")
+check("21f. F1 changes its address -> v5 with no signature; C signing v4 -> 409 CONTRACT_CHANGED; C gets job.contract_changed v5",
+      st == 200 and cv5["contract"]["version"] == 5 and cv5["signatures"] == [] and st2 == 409 and err(j2).get("code") == "CONTRACT_CHANGED"
+      and n_chg is not None, (st, cv5.get("signatures"), st2, j2, n_chg))
+
+# 21g. both sign v5: signed, the job closes as hired
+st, j = sign(f1, k21, cv5)
+n_ps, _ = notif_wait(c19, "job.contract_party_signed", lambda d: d.get("contract_id") == k21)
+st2, j2 = sign(c19, k21, cv5)
+jobv = api("GET", f"/jobs/{j21}", None, c19)[1].get("data", {}).get("job", {})
+n_ok, _ = notif_wait(f1, "job.contract_signed", lambda d: d.get("contract_id") == k21)
+check("21g. F1 then C sign v5 -> signed; C was told job.contract_party_signed, F1 job.contract_signed; job closed, close_reason hired",
+      st == 200 and st2 == 200 and cdata(j2)["contract"]["status"] == "signed" and n_ps is not None and n_ok is not None
+      and jobv.get("status") == "closed" and jobv.get("close_reason") == "hired", (st, st2, cdata(j2).get("contract"), n_ps, n_ok, jobv))
+
+# 21h. the other applicant is told; the hired freelancer still reads the closed nda job in full
+n_cl, _ = notif_wait(f2, "job.closed", lambda d: d.get("job_id") == j21)
+n_cl1, _ = notif_wait(f1, "job.closed", lambda d: d.get("job_id") == j21, timeout=2)
+st, j = api("GET", f"/jobs/{j21}", None, f1)
+st2, j2 = api("GET", f"/jobs/{j21}", None, f2)
+check("21h. F2 gets job.closed, F1 (hired) does not; F1 reads the closed nda job in full (description), F2 does not",
+      n_cl is not None and n_cl1 is None and st == 200 and cdata(j).get("job", {}).get("description")
+      and not (cdata(j2).get("job") or {}).get("description"), (n_cl, n_cl1, st, j, st2, j2))
+
+# 21i. a second job: a sent contract locks its NDA
+clear_write_limit()
+j21b, h21b = open_nda_job("Contract lock job")
+p21c = apply_signed(j21b, h21b, f1)
+k21b = cdata(api("POST", f"/jobs/{j21b}/contracts", {"proposal_id": p21c}, c19)[1]).get("contract", {}).get("id", "")
+api("PUT", f"/contracts/{k21b}", TERMS, c19)
+api("PUT", f"/contracts/{k21b}/party", C_PARTY, c19)
+st_s, _ = api("POST", f"/contracts/{k21b}/send", None, c19)
+nv = {"nda_mode": "template", "nda_template": "software-v1", "nda_penalty_vnd": nda_body["nda_penalty_vnd"],
+      "nda_articles": sw.get("articles", []) + [{"title": "Bổ sung", "body": f"Không chia sẻ mã nguồn {RUN}."}]}
+st, j = api("POST", f"/jobs/{j21b}/nda/versions/preview", nv, c19)
+st2, j2 = api("POST", f"/jobs/{j21b}/nda/versions", {**nv, "base_version": 1, "nda_confirmed_hash": "00" * 32, "confirm": True}, c19)
+check("21i. with a sent contract, NDA preview and create -> 409 NDA_LOCKED_BY_CONTRACT",
+      st_s == 200 and st == 409 and err(j).get("code") == "NDA_LOCKED_BY_CONTRACT" and st2 == 409 and err(j2).get("code") == "NDA_LOCKED_BY_CONTRACT",
+      (st_s, st, j, st2, j2))
+
+# 21j. decline: needs a reason, tells the client, frees the job for a new contract
+st0, j0 = api("POST", f"/contracts/{k21b}/decline", {"reason": " "}, f1)
+st, j = api("POST", f"/contracts/{k21b}/decline", {"reason": "Thời hạn quá gấp"}, f1)
+n_dc, _ = notif_wait(c19, "job.contract_declined", lambda d: d.get("contract_id") == k21b)
+st2, j2 = api("POST", f"/contracts/{k21b}/cancel", {"reason": "x"}, c19)
+check("21j. F1 declines without a reason -> 400, with one -> declined, C gets job.contract_declined; cancelling it after -> 409",
+      st0 == 400 and st == 200 and cdata(j)["contract"]["status"] == "declined" and cdata(j)["contract"]["decline_reason"] == "Thời hạn quá gấp"
+      and n_dc is not None and st2 == 409, (st0, j0, st, j, n_dc, st2, j2))
+
+# 21k. a new contract on the same proposal, sent then cancelled by the client; the freelancer is told
+k21c = cdata(api("POST", f"/jobs/{j21b}/contracts", {"proposal_id": p21c}, c19)[1]).get("contract", {}).get("id", "")
+api("PUT", f"/contracts/{k21c}", TERMS, c19)
+api("PUT", f"/contracts/{k21c}/party", C_PARTY, c19)
+st_s, _ = api("POST", f"/contracts/{k21c}/send", None, c19)
+st_f, _ = api("POST", f"/contracts/{k21c}/cancel", {"reason": "Đổi kế hoạch"}, f1)
+st, j = api("POST", f"/contracts/{k21c}/cancel", {"reason": "Đổi kế hoạch"}, c19)
+n_cc, _ = notif_wait(f1, "job.contract_cancelled", lambda d: d.get("contract_id") == k21c)
+st_n, _ = api("POST", f"/jobs/{j21b}/nda/versions/preview", nv, c19)
+check("21k. after a decline a new contract can be made; F1 cancelling a sent one -> 403, C -> cancelled and F1 told; the NDA unlocks",
+      k21c and st_s == 200 and st_f == 403 and st == 200 and cdata(j)["contract"]["status"] == "cancelled" and n_cc is not None and st_n == 200,
+      (k21c, st_s, st_f, st, j, n_cc, st_n))
+
+# 21l. the public proof: every event anchored on Anvil after one anchoring round
+ANCHOR_ADDR = "0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f"  # Anvil dev account #8 (compose.e2e ANCHOR_PRIVATE_KEY)
+VERIFY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "job-service", "scripts", "verify_contract_proof.py")
+anchored = lambda evs: bool(evs) and all((e.get("anchor") or {}).get("status") == "ANCHORED" for e in evs)  # noqa: E731
+subprocess.run(["docker", "restart", "p3e2e-job-service-1"], capture_output=True)  # ANCHOR_INTERVAL is 1h here; a round runs at start
+end, evs, st_p, jp, raw_p = time.time() + 90, [], 0, {}, b""
+while time.time() < end:
+    st_p, jp, raw_p, _ = http("GET", f"{GW}/contracts/{k21}/proof")
+    evs = cdata(jp).get("events", []) if st_p == 200 else []
+    if anchored(evs):
+        break
+    time.sleep(3)
+kinds = [e["kind"] for e in evs]
+check("21l. GET /contracts/:id/proof without a sign-in -> 200; after a job-service restart every event is ANCHORED (<= 90 s), "
+      "with the 5 versions, all 3 signatures (C's void one on v4 too) and the status changes",
+      st_p == 200 and anchored(evs) and kinds.count("contract_signature") == 3 and kinds.count("contract_version") == 5
+      and "contract_status" in kinds, (st_p, kinds, evs[-1:] if evs else jp))
+
+# 21m. the proof names nobody, and the independent script verifies it against the chain
+raw = raw_p.decode()
+r = subprocess.run([sys.executable, VERIFY, "--api", GW.rsplit("/api/v1", 1)[0], k21, "--rpc", "http://localhost:8545", "--anchor-address", ANCHOR_ADDR],
+                   capture_output=True, text=True)
+check("21m. the proof carries no account id, name or address; verify_contract_proof.py -> VERIFIED (exit 0)",
+      all(x not in raw for x in (c19_id, f1_id, C_PARTY["legal_name"], F_PARTY["legal_name"], C_PARTY["address"], RUN))
+      and r.returncode == 0 and "VERIFIED" in r.stdout, (r.returncode, (r.stdout + r.stderr)[-500:]))
+
+# 21n. signatures and versions are append-only
+code_d, out_d = psql_err(f"DELETE FROM job.contract_signatures WHERE contract_id='{k21}'")
+code_u, out_u = psql_err(f"UPDATE job.contract_versions SET doc_text = 'x' WHERE contract_id='{k21}'")
+check("21n. psql DELETE on job.contract_signatures and UPDATE on job.contract_versions -> refused by the append-only trigger",
+      code_d != 0 and "append-only" in out_d and code_u != 0 and "append-only" in out_u, (code_d, out_d, code_u, out_u))
+
+# 22. task boards, Dot 2 part B (plan 2026-10-21-dot2-phan-b): the freelancer's board on the signed contract k21
+clear_write_limit()
+BOARD = f"/contracts/{k21}/board"
+bdata = lambda j: j.get("data") or {}  # noqa: E731
+
+
+def card_of(view, title):
+    return next((k for c in view.get("columns", []) for k in c["cards"] if k["title"] == title), {})
+
+
+# a second signed contract with its own board, for the "column of another board" check
+j22, h22 = open_nda_job("Board job")
+p22 = apply_signed(j22, h22, f2)
+k22 = cdata(api("POST", f"/jobs/{j22}/contracts", {"proposal_id": p22}, c19)[1]).get("contract", {}).get("id", "")
+api("PUT", f"/contracts/{k22}", TERMS, c19)
+api("PUT", f"/contracts/{k22}/party", C_PARTY, c19)
+api("POST", f"/contracts/{k22}/send", None, c19)
+cv22 = cdata(api("PUT", f"/contracts/{k22}/party", {**F_PARTY, "legal_name": f"Trần Văn E2E {RUN}"}, f2)[1])
+sign(c19, k22, cv22)
+sign(f2, k22, cv22)
+b22 = bdata(api("POST", f"/contracts/{k22}/board", {"template": "uiux", "lang": "VN"}, f2)[1])
+other_col = (b22.get("columns") or [{}])[0].get("id", "")
+
+# 22a. only the freelancer creates the board, from a template
+st_c, j_c = api("POST", BOARD, {"template": "code", "lang": "EN"}, c19)
+st, j = api("POST", BOARD, {"template": "code", "lang": "EN"}, f1)
+v = bdata(j)
+check("22a. C creates the board -> 403; F1 creates it from the code template -> 201 with 4 columns, the last one is_done; a design job suggests uiux",
+      st_c == 403 and st == 201 and [c["name"] for c in v["columns"]] == ["To do", "In progress", "Review", "Done"]
+      and [c["is_done"] for c in v["columns"]] == [False, False, False, True] and v["suggested_template"] == "uiux" and len(v["milestones"]) == 2,  # a design job suggests the uiux template
+      (st_c, st, v.get("columns"), v.get("suggested_template")))
+
+# 22b. who reads, who writes
+st1, j1 = api("POST", BOARD, {"template": "uiux", "lang": "EN"}, f1)
+st2, _ = api("GET", BOARD, None, f2)
+st3, j3 = api("GET", BOARD, None, mod)
+st4, _ = api("POST", f"{BOARD}/cards", {"column_id": v["columns"][0]["id"], "title": "x"}, mod)
+st5, j5 = api("GET", BOARD, None, c19)
+check("22b. a second board -> 409 BOARD_EXISTS; a stranger GET -> 404; the moderator reads (my_role moderator) but cannot write (403); C reads (my_role client)",
+      st1 == 409 and err(j1).get("code") == "BOARD_EXISTS" and st2 == 404 and st3 == 200 and bdata(j3).get("my_role") == "moderator"
+      and st4 == 403 and st5 == 200 and bdata(j5).get("my_role") == "client", (st1, st2, st3, st4, st5))
+
+# 22c. cards, checklists and the percentage by units
+col0, col1, col3 = v["columns"][0]["id"], v["columns"][1]["id"], v["columns"][3]["id"]
+SECRET = f"Thẻ bí mật {RUN}"
+for t_ in (SECRET, f"Thẻ B {RUN}", f"Thẻ C {RUN}"):
+    api("POST", f"{BOARD}/cards", {"column_id": col0, "title": t_}, f1)
+cur = bdata(api("GET", BOARD, None, f1)[1])
+ca, cb, cc = card_of(cur, SECRET), card_of(cur, f"Thẻ B {RUN}"), card_of(cur, f"Thẻ C {RUN}")
+card_in = lambda c, items, **kw: {"title": c["title"], "description": "", "due_date": None, "labels": [], "milestone_seq": None,  # noqa: E731
+                                  "checklist": items, **kw}
+api("PUT", f"{BOARD}/cards/{ca['id']}", card_in(ca, [{"text": "a1", "done": False}, {"text": "a2", "done": False}]), f1)
+st, j = api("PUT", f"{BOARD}/cards/{cb['id']}", card_in(cb, [{"text": "b1", "done": False}, {"text": "b2", "done": False}, {"text": "b3", "done": False}]), f1)
+v0 = bdata(j)
+cb = card_of(v0, f"Thẻ B {RUN}")
+st2, j2 = api("PUT", f"{BOARD}/cards/{cb['id']}", card_in(cb, [{"id": it["id"], "text": it["text"], "done": it["text"] == "b1"} for it in cb["checklist"]]), f1)
+v1 = bdata(j2)
+check("22c. 3 cards (A: 2 items, B: 3, C: none): 0%; ticking B's first item -> 1 of 6 units = 16%",
+      st == 200 and v0["summary"]["percent"] == 0 and v0["summary"]["units_total"] == 6
+      and st2 == 200 and v1["summary"]["percent"] == 16 and v1["summary"]["units_done"] == 1, (v0.get("summary"), v1.get("summary")))
+
+# 22d. A into Done: its two units count, the client's timeline shows progress only
+st, j = api("POST", f"{BOARD}/cards/{ca['id']}/move", {"column_id": col3, "position": 0}, f1)
+api("PUT", f"{BOARD}/cards/{cc['id']}", card_in(cc, [], description="chỉnh sửa chữ"), f1)  # a text edit: recorded, not shown
+vc = bdata(api("GET", BOARD, None, c19)[1])
+acts = [e["action"] for e in vc["timeline"]]
+check("22d. A moved to Done -> 3 of 6 units = 50%; C's timeline has card_done and checklist_checked, only progress actions, no text edit",
+      st == 200 and bdata(j)["summary"]["percent"] == 50 and "card_done" in acts and "checklist_checked" in acts and "card_created" in acts
+      and set(acts) <= {"card_created", "card_moved", "card_done", "checklist_checked"}, (st, acts, bdata(j).get("summary")))
+
+# 22e. overdue
+st, j = api("PUT", f"{BOARD}/cards/{cc['id']}", card_in(cc, [], due_date=due(-1)), f1)
+vo = bdata(api("GET", BOARD, None, c19)[1])
+check("22e. a card due yesterday outside Done is in summary.overdue (C sees it)",
+      st == 200 and [o["card_id"] for o in vo["summary"]["overdue"]] == [cc["id"]], (st, vo["summary"]["overdue"]))
+
+# 22f. column rules
+api("POST", f"{BOARD}/columns", {"name": "QA"}, f1)
+api("POST", f"{BOARD}/columns", {"name": "Deploy"}, f1)
+st7, j7 = api("POST", f"{BOARD}/columns", {"name": "Seventh"}, f1)
+st_d, j_d = api("DELETE", f"{BOARD}/columns/{col0}", None, f1)
+st_x, j_x = api("DELETE", f"{BOARD}/columns/{col3}", None, f1)
+check("22f. a 7th column -> 400; deleting a column that holds cards -> 409 COLUMN_NOT_EMPTY; deleting the Done column -> 409",
+      st7 == 400 and err(j7).get("code") == "VALIDATION_ERROR" and st_d == 409 and err(j_d).get("code") == "COLUMN_NOT_EMPTY"
+      and st_x == 409, (st7, j7, st_d, j_d, st_x, j_x))
+
+# 22g. ids and values that are not this contract's
+st_f, j_f = api("POST", f"{BOARD}/cards/{cc['id']}/move", {"column_id": other_col, "position": 0}, f1)
+st_m, j_m = api("PUT", f"{BOARD}/cards/{cc['id']}", card_in(cc, [], milestone_seq=9), f1)
+st_l, j_l = api("PUT", f"{BOARD}/cards/{cc['id']}", card_in(cc, [], labels=["pink"]), f1)
+check("22g. a column of another board -> 404; milestone seq 9 of 2 -> 400 (fields.milestone_seq); label pink -> 400 (fields.labels)",
+      st_f == 404 and st_m == 400 and "milestone_seq" in (err(j_m).get("details") or {}).get("fields", {})
+      and st_l == 400 and "labels" in (err(j_l).get("details") or {}).get("fields", {}), (st_f, st_m, j_m, st_l, j_l))
+
+# 22h. archive and restore
+st, j = api("POST", f"{BOARD}/cards/{cb['id']}/archive", None, f1)
+va = bdata(j)
+st2, j2 = api("POST", f"{BOARD}/cards/{cb['id']}/restore", None, f1)
+vr = bdata(j2)
+check("22h. archiving B takes its 3 units out (A 2 of 2 + C 0 of 1 = 66%) and lists it under archived; restoring puts it back in its column (50%)",
+      st == 200 and va["summary"]["percent"] == 66 and [k["id"] for k in va["archived"]] == [cb["id"]]
+      and st2 == 200 and card_of(vr, f"Thẻ B {RUN}").get("column_id") == col0 and vr["summary"]["percent"] == 50 and vr["archived"] == [],
+      (st, va.get("summary"), st2, vr.get("summary")))
+
+# 22i. the contract list carries the progress
+st, j = api("GET", "/me/contracts?role=client", None, c19)
+mine = next((x for x in (cdata(j).get("items") or []) if x["contract"]["id"] == k21), {})
+check("22i. /me/contracts?role=client lists k21 with board.percent 50 and 1 overdue card",
+      st == 200 and (mine.get("board") or {}).get("percent") == 50 and (mine.get("board") or {}).get("overdue") == 1, (st, mine.get("board")))
+
+# 22j. the client's open board hears about a change at once, and the bell does not move
+def settled_unread():
+    # earlier sections' events (k22 signed, jobs closed) are still being delivered: wait until the bell stops changing
+    last, stable, end = None, 0, time.time() + 30
+    while time.time() < end and stable < 3:
+        n = api("GET", "/me/notifications?limit=1", None, c19)[1].get("data", {}).get("unread_count")
+        stable = stable + 1 if n == last else 0
+        last = n
+        time.sleep(1)
+    return last
+
+
+unread0 = settled_unread()
+try:
+    sock22, open22 = ws_open(WS_URL, f"prova.v1, bearer.{c19}"), None
+except Exception as e:  # noqa: BLE001 -- reported through the check
+    sock22, open22 = None, e
+msg22, st_mv = None, 0
+if sock22:
+    time.sleep(1)  # let the gateway finish dialling upstream before the change
+    st_mv, _ = api("POST", f"{BOARD}/cards/{cb['id']}/move", {"column_id": col1, "position": 0}, f1)
+    msg22 = ws_wait(sock22, lambda m: m.get("type") == "board.changed")
+    sock22.close()
+time.sleep(2)  # a notification made by the move would have arrived by now
+page22 = api("GET", "/me/notifications?limit=50", None, c19)[1].get("data", {})
+check("22j. C's websocket gets {type: board.changed, contract_id} after F1 moves a card; unread_count is unchanged and no job.board_changed notification exists",
+      sock22 is not None and st_mv == 200 and msg22 is not None and msg22.get("contract_id") == k21 and set(msg22) == {"type", "contract_id"}
+      and page22.get("unread_count") == unread0 and not any(i["kind"] == "job.board_changed" for i in page22.get("items", [])),
+      (open22, st_mv, msg22, unread0, page22.get("unread_count")))
+
+# 22k. a cancelled contract locks the board
+st_c, _ = api("POST", f"/contracts/{k21}/cancel", {"reason": "e2e: dừng hợp đồng"}, c19)
+st_w, j_w = api("POST", f"{BOARD}/cards", {"column_id": col0, "title": "muộn"}, f1)
+st_g, j_g = api("GET", BOARD, None, f1)
+check("22k. C cancels the signed contract; F1's write -> 409 BOARD_LOCKED; the board is still readable (200, locked true)",
+      st_c == 200 and st_w == 409 and err(j_w).get("code") == "BOARD_LOCKED" and st_g == 200 and bdata(j_g).get("locked") is True, (st_c, st_w, j_w, st_g))
+
+# 22l. board events join the contract's chain, anchored, and the proof carries no card text
+subprocess.run(["docker", "restart", "p3e2e-job-service-1"], capture_output=True)
+end, evs, st_p, raw_p = time.time() + 90, [], 0, b""
+while time.time() < end:
+    st_p, jp, raw_p, _ = http("GET", f"{GW}/contracts/{k21}/proof")
+    evs = cdata(jp).get("events", []) if st_p == 200 else []
+    if anchored(evs) and any(e["kind"] == "board_event" for e in evs):
+        break
+    time.sleep(3)
+kinds = [e["kind"] for e in evs]
+r = subprocess.run([sys.executable, VERIFY, "--api", GW.rsplit("/api/v1", 1)[0], k21, "--rpc", "http://localhost:8545", "--anchor-address", ANCHOR_ADDR],
+                   capture_output=True, text=True)
+code_d, out_d = psql_err(f"DELETE FROM job.board_events WHERE contract_id='{k21}'")
+check("22l. after an anchoring round the proof of k21 has board_event entries, all ANCHORED, none naming a card; verify_contract_proof.py -> VERIFIED; "
+      "DELETE on job.board_events -> refused by the trigger",
+      st_p == 200 and anchored(evs) and kinds.count("board_event") >= 10 and SECRET not in raw_p.decode() and "Thẻ" not in raw_p.decode()
+      and r.returncode == 0 and "VERIFIED" in r.stdout and code_d != 0 and "append-only" in out_d,
+      (st_p, kinds.count("board_event"), r.returncode, (r.stdout + r.stderr)[-300:], code_d, out_d))
+
 # keep the persistent test DB tidy for the next run
-for tok, jid in ((client, job), (bad, bj), (both, own), (client, nda_job), (client, tjob), (client, fjob), (nc, jn3), (nc, jn4), (c19, j19), (c19, j20), (c19, n20)):
+for tok, jid in ((client, job), (bad, bj), (both, own), (client, nda_job), (client, tjob), (client, fjob), (nc, jn3), (nc, jn4), (c19, j19), (c19, j20), (c19, n20), (c19, j21b), (c19, j22)):
     api("POST", f"/jobs/{jid}/close", {"reason": "e2e cleanup"}, tok)
 
 print(f"\n{sum(results)}/{len(results)} passed")
