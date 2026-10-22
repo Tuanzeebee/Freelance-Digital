@@ -543,6 +543,8 @@ Ngoài `ponytail:` còn các trần sau (không có comment):
 - **Văn bản chấm dứt và giải trình không xoá được theo yêu cầu** (bảng chỉ-ghi-thêm và payload hash chain): cùng nhóm với thông tin pháp lý và tiêu đề thẻ (NĐ 13/2023), cần thiết kế riêng trước khi có người dùng thật. Proof công khai không lộ chúng.
 - **Ngoài phạm vi Phần B:** client chọn sẵn `late` ở cấp 3 (Phần C); nối giải trình vào dispute-service (spec §4 cấp 4 hoãn); báo cho ứng viên đã bị loại khi job mở lại (owner chọn không báo).
 - **Mở lại job làm mọi đề xuất còn sống phải xác nhận lại khi hạn đổi**, nên client chưa thuê được ai cho tới khi họ xác nhận (luật cũ của `Create`). Giữ hạn cũ thì không ai phải xác nhận lại; hộp thoại điền sẵn hạn cũ khi còn hợp lệ.
+- **Hợp đồng `signed` bị huỷ trước Đợt 3** (trạng thái `cancelled`, job `closed`/`hired`) không mở lại được: `Reopen` chỉ nhận hợp đồng gần nhất là `terminated` (Q1, Q9). Nếu dữ liệu thật có ca này thì cần owner quyết (chuyển tay sang `terminated` hay cho `Reopen` nhận cả `cancelled` có `signed_at`).
+- **Đề xuất của freelancer bị chấm dứt hiện "Đã rút"** ở "Đề xuất của tôi", dù họ không tự rút (Q4 chọn `withdrawn` để họ không còn là ứng viên). Màn hợp đồng ghi rõ ai chấm dứt; nhãn riêng cho đề xuất cần owner quyết.
 - **Hộp "Thuê người thay thế"** đọc bảng cũ qua `GET /contracts/:id/board`; nếu đọc lỗi thì nút "Tạo hợp đồng" tắt khi còn tick "Chép…" (bỏ tick vẫn tạo được nháp thường). Chưa có câu báo lỗi riêng.
 
 **Đợt 3 phần A (nhánh `feature/contracts-dot2`), việc còn mở:**
@@ -703,7 +705,7 @@ Kịch bản này là Phụ lục A của [plan P0](../../docs/superpowers/plans
 | U46 | A | Giữ màn bảng mở trong lúc F1 làm việc | A thấy bảng đổi trong vài giây mà không tải lại (tin đẩy, hoặc tối đa 15 giây); chuông không có thông báo mới; A không có nút sửa hay kéo, mở thẻ chỉ đọc | |
 | U47 | F1, A | F1 đặt hạn hôm qua cho một thẻ chưa xong; làm vài thao tác | A thấy thẻ trong mục "Quá hạn" (và hạn đỏ trên thẻ); dòng thời gian của A chỉ có tạo thẻ, chuyển cột, hoàn thành, tick checklist, không có lần sửa chữ | |
 | U48 | F1, A | F1 lưu trữ một thẻ rồi khôi phục | Khi lưu trữ, thẻ rời bảng và không còn trong %; mục "Đã lưu trữ" hiện nó cho cả A; khôi phục đưa nó về cuối cột cũ | |
-| U49 | A, F1 | F1 mở bảng; A huỷ hợp đồng đã ký; F1 thử kéo một thẻ | F1 thấy "Hợp đồng đã huỷ, bảng chỉ còn để xem." và mọi nút sửa biến mất; hai bên vẫn xem được bảng | |
+| U49 | A, F1 | F1 mở bảng; A huỷ hợp đồng đã ký (từ Đợt 3 phần B là "Chấm dứt hợp đồng", xem U59, U62); F1 thử kéo một thẻ | F1 thấy "Hợp đồng đã huỷ, bảng chỉ còn để xem." (từ Đợt 3: "Hợp đồng đã kết thúc, …") và mọi nút sửa biến mất; hai bên vẫn xem được bảng | |
 | U50 | A, F1 | A: Quản lý job, tab "Đang thực hiện". F1: menu "Đang làm". Bấm vào một hợp đồng; tải lại trang | Mỗi hợp đồng đã ký là một thẻ có % và số thẻ quá hạn (hoặc "Chưa có bảng"); bấm mở đúng tab bảng; URL có `contract=…&ctab=board` và tải lại vẫn ở tab đó | |
 | U51 | F1 | Mở trang ứng tuyển của một job công khai có bàn giao và đối tượng; rồi một job NDA trước và sau khi ký NDA | Job công khai và job NDA đã ký: "Sản phẩm bàn giao" (danh sách) và "Đối tượng người dùng mục tiêu" ngay dưới mô tả. Job NDA chưa ký: không thấy hai khối này | |
 | U52 | F1 | Mở trang ứng tuyển của job ngân sách 2.000.000–3.000.000, 14 ngày; bấm các chip; sửa tay; gửi | Ô giá có sẵn 2.500.000, ô ngày có sẵn 14; −25% ra 1.875.000, "Bằng" về 2.500.000, +25% số ngày ra 18; sửa tay được; gửi thành công với số đang hiện | |
