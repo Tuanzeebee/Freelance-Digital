@@ -559,6 +559,28 @@ export function formatBudget(j: Pick<Job, 'budget_type' | 'budget_min_vnd' | 'bu
   return `${formatVND(j.budget_min_vnd)} – ${formatVND(j.budget_max_vnd)}`;
 }
 
+/**
+ * Starting price and days of a proposal (spec Đợt 3 A7): the midpoint of the job's valid budget, or its
+ * one valid bound, and the job's duration; null where the job gives nothing usable. Only a suggestion: the
+ * freelancer edits both and the server checks them as before (proposalTermsError).
+ */
+export function proposalDefaults(
+  j: Pick<Job, 'budget_type' | 'budget_min_vnd' | 'budget_max_vnd' | 'duration_days'>,
+): { priceVND: number | null; days: number | null } {
+  const ok = (n: number) => Number.isInteger(n) && n >= MIN_VND && n <= MAX_VND;
+  const lo = ok(j.budget_min_vnd) ? j.budget_min_vnd : null;
+  const hi = ok(j.budget_max_vnd) ? j.budget_max_vnd : null;
+  let priceVND: number | null = lo ?? hi;
+  if (j.budget_type !== 'fixed' && lo !== null && hi !== null && lo <= hi) priceVND = Math.floor((lo + hi) / 2);
+  const d = j.duration_days;
+  return { priceVND, days: Number.isInteger(d) && d >= 1 && d <= MAX_DAYS ? d : null };
+}
+
+/** base moved by pct percent, rounded to a whole number and kept within [lo, hi]. */
+export function nudge(base: number, pct: -25 | 0 | 25, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, Math.round(base * (1 + pct / 100))));
+}
+
 /** "2030-01-31" → "31/01/2030"; "" → "—". The deadline is a calendar date, not an instant. */
 export function formatDeadline(ymd: string): string {
   return ymd ? ymd.split('-').reverse().join('/') : '—';

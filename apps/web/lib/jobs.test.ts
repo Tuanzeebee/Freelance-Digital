@@ -18,6 +18,11 @@ import {
   type Job,
   demoPriceTiers,
   formatBudget,
+  proposalDefaults,
+  nudge,
+  MIN_VND,
+  MAX_VND,
+  MAX_DAYS,
   formatDeadline,
   downloadAttachment,
   draftDescription,
@@ -711,5 +716,47 @@ describe('invitations (spec 2026-10-20-dot1 D7)', () => {
     const { result } = renderHook(() => useMyInvitations(), { wrapper: setup() });
     await waitFor(() => expect(result.current.data).toEqual([item]));
     expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/me/invitations');
+  });
+});
+
+describe('proposalDefaults (spec Đợt 3 A7)', () => {
+  const j = (budget_type: 'range' | 'fixed', budget_min_vnd: number, budget_max_vnd: number, duration_days = 14) =>
+    ({ budget_type, budget_min_vnd, budget_max_vnd, duration_days });
+
+  it('the price is the midpoint of a valid range, rounded down to the dong', () => {
+    expect(proposalDefaults(j('range', 2_000_000, 3_000_001)).priceVND).toBe(2_500_000);
+  });
+
+  it('one valid bound is used as is; a fixed budget is its amount', () => {
+    expect(proposalDefaults(j('range', 0, 3_000_000)).priceVND).toBe(3_000_000);
+    expect(proposalDefaults(j('range', 2_000_000, 0)).priceVND).toBe(2_000_000);
+    expect(proposalDefaults(j('fixed', 4_000_000, 4_000_000)).priceVND).toBe(4_000_000);
+  });
+
+  it('no valid budget leaves the price empty', () => {
+    expect(proposalDefaults(j('range', 0, 0)).priceVND).toBeNull();
+    expect(proposalDefaults(j('range', 50_000, MAX_VND + 1)).priceVND).toBeNull();
+  });
+
+  it('min above max with both in range: the server never publishes it, the minimum is used', () => {
+    expect(proposalDefaults(j('range', 3_000_000, 2_000_000)).priceVND).toBe(3_000_000);
+  });
+
+  it('the days are the job duration when within 1..MAX_DAYS, else empty', () => {
+    expect(proposalDefaults(j('range', 0, 0, 14)).days).toBe(14);
+    expect(proposalDefaults(j('range', 0, 0, 0)).days).toBeNull();
+    expect(proposalDefaults(j('range', 0, 0, MAX_DAYS + 35)).days).toBeNull();
+  });
+});
+
+describe('nudge', () => {
+  it('moves a base by ±25% and keeps it within the server limits', () => {
+    expect(nudge(2_500_000, -25, MIN_VND, MAX_VND)).toBe(1_875_000);
+    expect(nudge(2_500_000, 0, MIN_VND, MAX_VND)).toBe(2_500_000);
+    expect(nudge(2_500_000, 25, MIN_VND, MAX_VND)).toBe(3_125_000);
+    expect(nudge(MIN_VND, -25, MIN_VND, MAX_VND)).toBe(MIN_VND);
+    expect(nudge(MAX_DAYS, 25, 1, MAX_DAYS)).toBe(MAX_DAYS);
+    expect(nudge(1, -25, 1, MAX_DAYS)).toBe(1);
+    expect(nudge(14, -25, 1, MAX_DAYS)).toBe(11); // 10.5 rounds up
   });
 });

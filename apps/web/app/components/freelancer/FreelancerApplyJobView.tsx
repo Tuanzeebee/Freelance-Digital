@@ -21,10 +21,14 @@ import {
   CATEGORY,
   MAX_DAYS,
   MAX_LETTER,
+  MAX_VND,
   MIN_LETTER,
+  MIN_VND,
   downloadAttachment,
   formatBudget,
   normalizeFigmaUrl,
+  nudge,
+  proposalDefaults,
   proposalTermsError,
   useJob,
   useJobMutations,
@@ -32,6 +36,7 @@ import {
   type JobView,
 } from '../../../lib/jobs';
 import { useMyProfile } from '../../../lib/profile';
+import { ChoiceChips } from '../project-ui';
 import NdaGate from './NdaGate';
 
 interface FreelancerApplyJobViewProps {
@@ -41,6 +46,19 @@ interface FreelancerApplyJobViewProps {
   onSubmitSuccess: () => void;
   theme: 'light' | 'dark';
 }
+
+/** The chips around a suggested value; −25% and +25% are relative to the suggestion, never to what is typed. */
+const STEPS = [-25, 0, 25] as const;
+/** At a limit two steps land on the same value; only "same" is kept then, so no value shows twice. */
+function stepChips(base: number, lo: number, hi: number, same: string) {
+  const at = (pct: (typeof STEPS)[number]) => nudge(base, pct, lo, hi);
+  return STEPS.filter((pct) => pct === 0 || at(pct) !== at(0)).map((pct) => ({
+    value: at(pct),
+    label: pct === 0 ? same : pct < 0 ? `−${-pct}%` : `+${pct}%`,
+  }));
+}
+/** 2500000 → "2.500.000", as a freelancer would type it (parseVND reads it back). */
+const groupVND = (n: number) => n.toLocaleString('vi-VN');
 
 export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSubmitSuccess }: FreelancerApplyJobViewProps) {
   const isVN = lang === 'VN';
@@ -61,9 +79,11 @@ export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSu
   const documents = view.attachments.filter((a) => a.scan_status === 'clean');
   const figmaHref = job.figma_url ? normalizeFigmaUrl(job.figma_url) : null;
 
-  // Forms start empty: the freelancer writes their own offer.
-  const [proposedPrice, setProposedPrice] = useState('');
-  const [proposedDays, setProposedDays] = useState('');
+  // Price and days start from the job's budget and duration (spec Đợt 3 A7), worked out once when the page
+  // opens: even an nda summary carries both, so a detail arriving later never overwrites what was typed.
+  const [start] = useState(() => proposalDefaults(listed.job));
+  const [proposedPrice, setProposedPrice] = useState(() => (start.priceVND === null ? '' : groupVND(start.priceVND)));
+  const [proposedDays, setProposedDays] = useState(() => (start.days === null ? '' : String(start.days)));
   const [coverLetter, setCoverLetter] = useState('');
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [sent, setSent] = useState<{ price: number; days: number } | null>(null);
@@ -126,6 +146,10 @@ export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSu
       profileError: "Không tải được hồ sơ của bạn.",
       noSkills: "Hồ sơ chưa có kỹ năng nào.",
       pricePreview: "Bạn sẽ đề xuất",
+      priceChips: "Gợi ý giá",
+      daysChips: "Gợi ý thời gian",
+      chipsHint: "Chỉ là gợi ý theo ngân sách và thời gian của job, bạn sửa được.",
+      chipSame: "Bằng",
       btnFullProfile: "Xem hồ sơ đầy đủ",
 
       successTitle: "Đã gửi Proposal thành công!",
@@ -169,6 +193,10 @@ export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSu
       profileError: "Could not load your profile.",
       noSkills: "Your profile has no skills yet.",
       pricePreview: "You will offer",
+      priceChips: "Price suggestions",
+      daysChips: "Time suggestions",
+      chipsHint: "Only suggestions from the job's budget and duration; edit them freely.",
+      chipSame: "Same",
       btnFullProfile: "View Full Profile",
 
       successTitle: "Proposal Submitted!",
@@ -458,6 +486,14 @@ export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSu
                     {t.pricePreview}: <span className="text-slate-800 dark:text-slate-200 font-extrabold">{formatVND(priceValue)}</span>
                   </p>
                 )}
+                {start.priceVND !== null && (
+                  <ChoiceChips
+                    ariaLabel={t.priceChips}
+                    options={stepChips(start.priceVND, MIN_VND, MAX_VND, t.chipSame)}
+                    value={priceValue}
+                    onPick={(n) => setProposedPrice(groupVND(n))}
+                  />
+                )}
               </div>
 
               {/* Duration */}
@@ -474,6 +510,15 @@ export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSu
                   placeholder={t.deliveryPlaceholder}
                   className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs font-extrabold text-slate-900 dark:text-white outline-none focus:bg-white dark:focus:bg-[#121824]"
                 />
+                {start.days !== null && (
+                  <ChoiceChips
+                    ariaLabel={t.daysChips}
+                    options={stepChips(start.days, 1, MAX_DAYS, t.chipSame)}
+                    value={/^\d+$/.test(proposedDays.trim()) ? Number(proposedDays) : null}
+                    onPick={(n) => setProposedDays(String(n))}
+                  />
+                )}
+                {(start.priceVND !== null || start.days !== null) && <p className="text-[11px] font-semibold text-slate-400">{t.chipsHint}</p>}
               </div>
 
               {/* Message/Cover letter */}

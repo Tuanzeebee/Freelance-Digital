@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { ApiError } from '../../../lib/api';
 import type { Attachment, Job, JobView } from '../../../lib/jobs';
@@ -130,11 +130,84 @@ describe('FreelancerApplyJobView', () => {
 
   it('previews the typed price in VND and counts the trimmed cover letter', () => {
     renderView();
-    expect(screen.queryByText(/Bạn sẽ đề xuất/)).toBeNull();
+    expect(screen.getByText(/Bạn sẽ đề xuất/).textContent).toContain('1.500.000'); // the prefilled midpoint
     fireEvent.change(screen.getByLabelText(/Giá bạn đề xuất/), { target: { value: '1500000.00' } });
     expect(screen.getByText(/Bạn sẽ đề xuất/).textContent).toContain('150.000.000');
     fireEvent.change(screen.getByLabelText(/Lời nhắn đến client/), { target: { value: '   abc   ' } });
     expect(screen.getByText('3/1000')).toBeTruthy();
+  });
+
+  describe('prefilled price and days (spec Đợt 3 A7)', () => {
+    const price = () => screen.getByLabelText(/Giá bạn đề xuất/) as HTMLInputElement;
+    const days = () => screen.getByLabelText(/Thời gian hoàn thành/) as HTMLInputElement;
+    const withBudget = (min: number, max: number, duration = 10) => {
+      const v = jobView();
+      v.job = { ...v.job, budget_min_vnd: min, budget_max_vnd: max, duration_days: duration };
+      return v;
+    };
+    const renderJob = (v: JobView) =>
+      render(<FreelancerApplyJobView lang="VN" theme="light" job={v} onBack={vi.fn()} onSubmitSuccess={vi.fn()} />);
+
+    it('starts from the midpoint of the budget and the job duration', () => {
+      renderJob(withBudget(2_000_000, 3_000_001, 14));
+      expect(price().value).toBe('2.500.000');
+      expect(days().value).toBe('14');
+    });
+
+    it('the chips move the price and days from those starting values, not from what is typed', () => {
+      renderJob(withBudget(2_000_000, 3_000_000, 14));
+      const priceChips = screen.getByRole('group', { name: 'Gợi ý giá' });
+      fireEvent.click(within(priceChips).getByRole('button', { name: '−25%' }));
+      expect(price().value).toBe('1.875.000');
+      expect(within(priceChips).getByRole('button', { name: '−25%' }).getAttribute('aria-pressed')).toBe('true');
+      fireEvent.click(within(priceChips).getByRole('button', { name: '−25%' }));
+      expect(price().value).toBe('1.875.000'); // not compounded
+      fireEvent.click(within(priceChips).getByRole('button', { name: 'Bằng' }));
+      expect(price().value).toBe('2.500.000');
+      const dayChips = screen.getByRole('group', { name: 'Gợi ý thời gian' });
+      fireEvent.click(within(dayChips).getByRole('button', { name: '+25%' }));
+      expect(days().value).toBe('18'); // 17.5 rounds up
+    });
+
+    it('at a server limit a chip that would repeat a value is left out', () => {
+      renderJob(withBudget(100_000, 100_000, 1));
+      const names = (g: string) => within(screen.getByRole('group', { name: g })).getAllByRole('button').map((b) => b.textContent);
+      expect(names('Gợi ý giá')).toEqual(['Bằng', '+25%']);
+      expect(names('Gợi ý thời gian')).toEqual(['Bằng']); // 1 day ±25% rounds back to 1
+    });
+
+    it('a typed value presses no chip', () => {
+      renderJob(withBudget(2_000_000, 3_000_000));
+      fireEvent.change(price(), { target: { value: '2.600.000' } });
+      const pressed = within(screen.getByRole('group', { name: 'Gợi ý giá' })).getAllByRole('button')
+        .filter((b) => b.getAttribute('aria-pressed') === 'true');
+      expect(pressed).toHaveLength(0);
+    });
+
+    it('no valid budget: the price stays empty and has no chips; the days still start from the duration', () => {
+      renderJob(withBudget(0, 0, 7));
+      expect(price().value).toBe('');
+      expect(screen.queryByRole('group', { name: 'Gợi ý giá' })).toBeNull();
+      expect(days().value).toBe('7');
+    });
+
+    it('prefill never overwrites what the freelancer typed, even when the job detail arrives later', () => {
+      const v = withBudget(2_000_000, 3_000_000);
+      const { rerender } = renderJob(v);
+      fireEvent.change(price(), { target: { value: '3.100.000' } });
+      fireEvent.change(days(), { target: { value: '9' } });
+      m.detail = withBudget(2_000_000, 3_000_000);
+      rerender(<FreelancerApplyJobView lang="VN" theme="light" job={{ ...v }} onBack={vi.fn()} onSubmitSuccess={vi.fn()} />);
+      expect(price().value).toBe('3.100.000');
+      expect(days().value).toBe('9');
+    });
+
+    it('sends the prefilled values as numbers, as before', async () => {
+      renderJob(withBudget(2_000_000, 3_000_000, 14));
+      fireEvent.change(screen.getByLabelText(/Lời nhắn đến client/), { target: { value: LETTER } });
+      fireEvent.click(screen.getByRole('button', { name: /Gửi proposal/ }));
+      await waitFor(() => expect(m.submit).toHaveBeenCalledWith({ jobId: 'j1', price_vnd: 2_500_000, days: 14, cover_letter: LETTER }));
+    });
   });
 
   it('no longer asks the freelancer to attach a file', () => {
