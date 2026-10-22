@@ -119,6 +119,43 @@ export interface ContractView {
   my_role: PartyRole | 'moderator';
   /** How a terminated contract ended; null for any other status. */
   termination: TerminationView | null;
+  /** Start plans, progress updates and reminders of a signed or terminated contract; null otherwise. */
+  progress: ProgressView | null;
+}
+
+/** The freelancer's progress on a signed contract (Đợt 3 C1–C7), newest first. */
+export interface ProgressView {
+  plans: StartPlan[];
+  updates: ProgressUpdate[];
+  reminders: ContractReminder[];
+  /** The highest unanswered reminder level, 0–3; 2 and 3 show "Overdue". */
+  level: number;
+  /** The range a start date may take (today in Vietnam to the first milestone's due date). */
+  start_min: string;
+  start_max: string;
+}
+
+export interface StartPlan {
+  start_date: string;
+  note: string;
+  at: string;
+}
+
+export interface ProgressUpdate {
+  note: string;
+  /** Information only: never moves a milestone. */
+  expected_date: string | null;
+  at: string;
+}
+
+export type ReminderKind = 'plan_missing' | 'start_due' | 'start_overdue' | 'start_final' | 'milestone_due_soon' | 'milestone_overdue';
+
+export interface ContractReminder {
+  kind: ReminderKind;
+  level: number;
+  /** 0 when no milestone is meant. */
+  milestone_seq: number;
+  at: string;
 }
 
 /** The termination of a contract and the other party's one reply (Đợt 3 B3–B5). */
@@ -136,6 +173,8 @@ export interface ContractListItem {
   my_role: PartyRole;
   /** Progress of the task board; null until the freelancer creates one. */
   board: { percent: number; overdue: number } | null;
+  /** The current reminder level of a signed contract (0–3); 0 for any other status. */
+  progress_level: number;
 }
 
 export interface ProofEvent {
@@ -457,6 +496,103 @@ export function validateTerminationReply(text: string, lang: Lang): Record<strin
   return e;
 }
 
+// --- start plan, progress updates and reminders (Đợt 3 C1–C7; mirrors services/job-service/internal/usecase/progress.go)
+
+export const MAX_PROGRESS_NOTE = 500;
+const MAX_EXPECTED_DAYS = 365;
+
+export interface StartChip {
+  key: 'today' | 'tomorrow' | 'next_monday';
+  date: string;
+  /** Outside [start_min, start_max]: the chip is off. */
+  disabled: boolean;
+}
+
+/** Today, tomorrow and next Monday on the calendar in Vietnam (a Monday points to the one after). */
+export function startPlanChips(now: Date, min: string, max: string): StartChip[] {
+  const today = vnToday(now);
+  const [y, m, d] = today.split('-').map(Number);
+  const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  const chip = (key: StartChip['key'], date: string): StartChip => ({ key, date, disabled: date < min || date > max });
+  return [chip('today', today), chip('tomorrow', addDays(today, 1)), chip('next_monday', addDays(today, (8 - weekday) % 7 || 7))];
+}
+
+export function startChipLabel(key: StartChip['key'], lang: Lang): string {
+  const m = { today: ['Hôm nay', 'Today'], tomorrow: ['Ngày mai', 'Tomorrow'], next_monday: ['Thứ Hai tới', 'Next Monday'] } as const;
+  return m[key][lang === 'VN' ? 0 : 1];
+}
+
+/** The start date the form opens on: tomorrow, else the first chip still allowed, else the first allowed day. */
+export function defaultStartDate(chips: StartChip[], min: string): string {
+  const tomorrow = chips.find((c) => c.key === 'tomorrow' && !c.disabled);
+  return (tomorrow ?? chips.find((c) => !c.disabled))?.date ?? min;
+}
+
+export interface ProgressChip {
+  code: 'on_track' | 'late' | 'needs_client';
+  label: [vn: string, en: string];
+  /** Put into an empty note when picked. */
+  text: [vn: string, en: string];
+  /** "Late" shows the expected date, filled with today + this many days. */
+  expectedDays?: number;
+}
+
+export const PROGRESS_CHIPS: ProgressChip[] = [
+  { code: 'on_track', label: ['Đúng tiến độ', 'On track'], text: ['Công việc đang đúng tiến độ.', 'The work is on track.'] },
+  {
+    code: 'late',
+    label: ['Chậm 1–2 ngày', '1–2 days late'],
+    text: ['Công việc chậm khoảng 1–2 ngày so với kế hoạch.', 'The work is about 1–2 days behind the plan.'],
+    expectedDays: 2,
+  },
+  {
+    code: 'needs_client',
+    label: ['Cần client phản hồi', 'Waiting on the client'],
+    text: ['Tôi cần client phản hồi để tiếp tục.', 'I need an answer from the client to go on.'],
+  },
+];
+
+/** The note after picking `chip`: its sentence when nothing was typed yet, else unchanged. */
+export function withChipText(note: string, chip: ProgressChip, lang: Lang): string {
+  return note.trim() === '' ? chip.text[lang === 'VN' ? 0 : 1] : note;
+}
+
+export function validateStartPlan(date: string, note: string, min: string, max: string, lang: Lang): Record<string, string> {
+  const { e, fail, signed } = checker(lang);
+  if (!validDate(date) || date < min || date > max) fail('start_date', `Chọn ngày từ ${min} đến ${max}`, `Choose a day from ${min} to ${max}`);
+  signed('note', note, 0, MAX_PROGRESS_NOTE);
+  return e;
+}
+
+export function validateProgress(note: string, expected: string | null, today: string, lang: Lang): Record<string, string> {
+  const { e, fail, signed } = checker(lang);
+  signed('note', note, 1, MAX_PROGRESS_NOTE);
+  if (expected !== null && (!validDate(expected) || expected < today || expected > addDays(today, MAX_EXPECTED_DAYS))) {
+    fail('expected_date', 'Chọn ngày từ hôm nay tới một năm nữa', 'Choose a day from today to a year from now');
+  }
+  return e;
+}
+
+/** One line for a reminder in the progress panel. */
+export function reminderText(r: Pick<ContractReminder, 'kind' | 'level' | 'milestone_seq'>, lang: Lang): string {
+  const n = r.milestone_seq;
+  const m: Record<ReminderKind, [string, string]> = {
+    plan_missing: ['Chưa xác nhận ngày bắt đầu', 'No start day confirmed yet'],
+    start_due: ['Đã tới ngày bắt đầu mà chưa có cập nhật', 'The start day came with no update'],
+    start_overdue: ['Quá ngày bắt đầu mà chưa có cập nhật', 'Past the start day with no update'],
+    start_final: ['Vẫn chưa phản hồi sau cảnh báo', 'Still no response after the warning'],
+    milestone_due_soon: [`Milestone ${n} sắp đến hạn`, `Milestone ${n} is due soon`],
+    milestone_overdue: [`Milestone ${n} đã quá hạn`, `Milestone ${n} is overdue`],
+  };
+  const [vn, en] = m[r.kind] ?? [r.kind, r.kind];
+  return lang === 'VN' ? `${vn} (cấp ${r.level})` : `${en} (level ${r.level})`;
+}
+
+/** The badge of a reminder level: "Overdue" at 2 and 3 (C7), nothing below. */
+export function progressLevelLabel(level: number, lang: Lang): string | null {
+  return level >= 2 ? (lang === 'VN' ? 'Quá hạn' : 'Overdue') : null;
+}
+
 // --- queries and mutations
 
 export const contractKeys = {
@@ -537,6 +673,16 @@ export function useContractMutations() {
     }),
     respond: useMutation({
       mutationFn: (v: { id: string; text: string }) => api<ContractView>(`/contracts/${v.id}/termination-response`, { body: { text: v.text } }),
+      onSuccess,
+    }),
+    startPlan: useMutation({
+      mutationFn: (v: { id: string; startDate: string; note: string }) =>
+        api<ContractView>(`/contracts/${v.id}/start-plan`, { body: { start_date: v.startDate, note: v.note } }),
+      onSuccess,
+    }),
+    progress: useMutation({
+      mutationFn: (v: { id: string; note: string; expectedDate: string | null }) =>
+        api<ContractView>(`/contracts/${v.id}/progress`, { body: { note: v.note, ...(v.expectedDate && { expected_date: v.expectedDate }) } }),
       onSuccess,
     }),
   };

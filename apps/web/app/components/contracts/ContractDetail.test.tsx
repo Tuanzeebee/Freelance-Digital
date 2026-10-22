@@ -100,6 +100,7 @@ function view(status: ContractView['contract']['status'], myRole: ContractView['
     job_title: 'Website nông sản',
     my_role: myRole,
     termination: null,
+    progress: null,
     ...over,
   };
 }

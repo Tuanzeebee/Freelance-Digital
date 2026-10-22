@@ -207,6 +207,13 @@ export function notificationText(n: AppNotification, lang: Lang): string {
         `Bên kia đã gửi giải trình về việc chấm dứt hợp đồng của job “${title}”.`,
         `The other party replied to the termination of the contract for “${title}”.`,
       );
+    case 'job.contract_start_planned':
+      return t(`Freelancer đã xác nhận ngày bắt đầu cho job “${title}”.`, `The freelancer confirmed the start day for “${title}”.`);
+    case 'job.contract_progress':
+      return t(`Freelancer đã cập nhật tiến độ job “${title}”.`, `The freelancer posted a progress update for “${title}”.`);
+    case 'job.contract_reminder':
+    case 'job.contract_overdue':
+      return reminderNotice(n.data.reminder, n.data.milestone_seq, title, t);
     case 'job.reopened': {
       const fields = [...new Set((n.data.fields ?? '').split(',').filter(Boolean).map((f) => fieldLabel(f, lang)))].join(', ');
       return n.data.important
@@ -221,6 +228,44 @@ export function notificationText(n: AppNotification, lang: Lang): string {
         : t('Tài sản đã được ghi lên blockchain', 'Asset recorded on chain');
     default:
       return t('Bạn có thông báo mới', 'You have a new notification');
+  }
+}
+
+// The side a contract notification was sent to, when only one side gets it.
+const CONTRACT_SIDE: Record<string, 'client' | 'freelancer' | undefined> = {
+  'job.contract_sent': 'freelancer',
+  'job.contract_declined': 'client',
+  'job.contract_start_planned': 'client',
+  'job.contract_progress': 'client',
+  'job.contract_reminder': 'freelancer',
+};
+
+// A reminder (level 1, to the freelancer) or a warning (levels 2–3, to both): what it is about, never a date.
+function reminderNotice(kind: string | undefined, seq: string | undefined, title: string, t: (vn: string, en: string) => string): string {
+  switch (kind) {
+    case 'plan_missing':
+      return t(`Hãy xác nhận ngày bắt đầu cho hợp đồng job “${title}”.`, `Please confirm when you start on “${title}”.`);
+    case 'start_due':
+      return t(`Hôm nay là ngày bắt đầu đã hẹn của job “${title}” — hãy cập nhật tiến độ.`, `Today is the start day you set for “${title}” — please post a progress update.`);
+    case 'start_overdue':
+      return t(
+        `Job “${title}”: chưa có cập nhật nào sau ngày bắt đầu (cấp 2). Freelancer cần phản hồi.`,
+        `“${title}”: no update since the start day (level 2). The freelancer needs to respond.`,
+      );
+    case 'start_final':
+      return t(
+        `Job “${title}”: freelancer vẫn chưa phản hồi sau ngày bắt đầu (cấp 3). Client có thể chấm dứt hợp đồng và tìm người khác.`,
+        `“${title}”: the freelancer still has not responded after the start day (level 3). The client may terminate and hire someone else.`,
+      );
+    case 'milestone_due_soon':
+      return t(`Milestone ${seq} của job “${title}” sắp đến hạn — hãy cập nhật tiến độ.`, `Milestone ${seq} of “${title}” is due soon — please post a progress update.`);
+    case 'milestone_overdue':
+      return t(
+        `Milestone ${seq} của job “${title}” đã quá hạn. Freelancer hãy ghi lý do trong một lần cập nhật tiến độ.`,
+        `Milestone ${seq} of “${title}” is overdue. The freelancer should give the reason in a progress update.`,
+      );
+    default:
+      return t(`Có nhắc nhở về tiến độ job “${title}”.`, `A progress reminder for “${title}”.`);
   }
 }
 
@@ -251,8 +296,12 @@ export function notificationTarget(n: AppNotification): OpenRequest | null {
     case 'job.contract_signed':
     case 'job.contract_cancelled':
     case 'job.contract_terminated':
-    case 'job.contract_termination_response': {
-      const role = n.kind === 'job.contract_sent' ? 'freelancer' : n.kind === 'job.contract_declined' ? 'client' : undefined;
+    case 'job.contract_termination_response':
+    case 'job.contract_start_planned':
+    case 'job.contract_progress':
+    case 'job.contract_reminder':
+    case 'job.contract_overdue': {
+      const role = CONTRACT_SIDE[n.kind];
       return { ...(role && { role }), tab: 'contracts', ...(n.data.contract_id && { contractId: n.data.contract_id }) };
     }
     case 'asset.detection_completed':
