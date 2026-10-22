@@ -76,6 +76,11 @@ services:
       # e2e_job.py 21l restarts job-service to run one (a round runs at start)
       ANCHOR_INTERVAL: 1h
       ANCHOR_RETRY_AFTER: 15s
+      # e2e_job.py 24b: a reminder round every 3s, level 2 one second after the start day began, level 3 six seconds
+      # after level 2; the plan-missing and milestone delays keep their 24h default so no other contract is reminded
+      REMINDER_INTERVAL: 3s
+      REMINDER_OVERDUE_AFTER: 1s
+      REMINDER_FINAL_AFTER: 6s
   notification-service:
     # published only so e2e_job.py can prove the gateway-signed HMAC check: an unsigned /ws is 401, /ws/<id> is 404
     ports: !override ["28085:8085"]
