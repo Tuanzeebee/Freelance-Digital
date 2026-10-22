@@ -41,6 +41,11 @@ const (
 var (
 	rightsKinds = []string{rightsAssignment, rightsExclusiveLicense, rightsNonExclusiveLicense}
 	portfolios  = []string{portfolioNone, portfolioAfterDays, portfolioAllowed}
+
+	// categoryFieldLabels is the default field of a new contract: the job's category as the contract
+	// text names it (always Vietnamese). Same labels as CATEGORY[..].vn in apps/web/lib/jobs.ts.
+	categoryFieldLabels = map[string]string{"design": "Thiết kế", "programming": "Lập trình", "blockchain": "Blockchain",
+		"writing": "Viết lách", "marketing": "Marketing", "music": "Âm nhạc"}
 )
 
 // Field limits (D5).

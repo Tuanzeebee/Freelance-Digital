@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -104,6 +105,24 @@ func TestContractCreate_FromSubmittedProposal_DraftWithOneMilestone(t *testing.T
 	}
 	if e.versions(k.ID) != 1 || cv.DocText == "" || cv.Previous != nil {
 		t.Fatalf("versions %d, doc %q, previous %+v", e.versions(k.ID), cv.DocText, cv.Previous)
+	}
+}
+
+func TestContractCreate_FieldPrefilledFromCategory_EditableAfter(t *testing.T) {
+	e := newContractEnv(t)
+	c, _, jobID, p := e.applied(validInput(tagOf())) // category design, rights assignment by default
+	cv := e.create(c, jobID, p.ID)
+	if cv.Contract.Field != "Thiết kế" || !strings.Contains(cv.DocText, "lĩnh vực Thiết kế.") {
+		t.Fatalf("field %q, doc text without the category field:\n%s", cv.Contract.Field, cv.DocText)
+	}
+	in := termsOfView(cv)
+	in.Field = "Thiết kế, dùng cho thương mại điện tử"
+	got, err := e.cons.Update(context.Background(), c, cv.Contract.ID, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Contract.Field != in.Field || !strings.Contains(got.DocText, "lĩnh vực "+in.Field+".") {
+		t.Fatalf("edited field %q, want %q", got.Contract.Field, in.Field)
 	}
 }
 

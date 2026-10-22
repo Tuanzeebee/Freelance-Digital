@@ -259,7 +259,7 @@ func (u *ContractUsecase) Create(ctx context.Context, v Viewer, jobID, proposalI
 		}
 		c := &entity.Contract{ID: uuid.New(), JobID: jobID, ProposalID: p.ID, ClientID: j.ClientID, FreelancerID: p.FreelancerID,
 			Status: contractDraft, Template: contractTemplateV1, RightsKind: rightsAssignment,
-			Territory: defaultTerritory, Portfolio: portfolio, CreatedAt: now, UpdatedAt: now}
+			Territory: defaultTerritory, Field: categoryFieldLabels[j.Category], Portfolio: portfolio, CreatedAt: now, UpdatedAt: now}
 		// The milestone and party rows reference the contract, so it is stored first with a zero hash. From
 		// version 0 in memory, revise sees a change and stores version 1.
 		c.Version, c.ContractHash = 1, make([]byte, 32)

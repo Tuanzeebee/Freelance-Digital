@@ -131,6 +131,20 @@ func goldenDoc() contractDoc {
 // hash, so the text behind it must never change: a wording change is contract-v2.
 const contractV1GoldenHash = "24ff418585f209b8630f1d47e452fcc40353d9437359559153922398e48f19ab"
 
+// The labels must match CATEGORY[..].vn in apps/web/lib/jobs.ts (HANDOVER rule 51).
+func TestCategoryFieldLabels_EveryCategory_HasTheWebLabel(t *testing.T) {
+	want := map[string]string{"design": "Thiết kế", "programming": "Lập trình", "blockchain": "Blockchain",
+		"writing": "Viết lách", "marketing": "Marketing", "music": "Âm nhạc"}
+	if len(categoryFieldLabels) != len(categories) {
+		t.Fatalf("%d labels for %d categories", len(categoryFieldLabels), len(categories))
+	}
+	for _, cat := range categories {
+		if categoryFieldLabels[cat] != want[cat] {
+			t.Errorf("%s: label %q, want %q", cat, categoryFieldLabels[cat], want[cat])
+		}
+	}
+}
+
 func TestRenderContract_V1Golden_HashPinned(t *testing.T) {
 	text, hash, err := RenderContract(goldenDoc())
 	if err != nil {
