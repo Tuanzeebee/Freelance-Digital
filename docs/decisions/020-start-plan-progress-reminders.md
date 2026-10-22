@@ -1,9 +1,9 @@
 # ADR-020 — Kế hoạch bắt đầu, cập nhật tiến độ, nhắc hạn theo cấp (Đợt 3 phần C)
 
-- **Trạng thái:** Proposed (22/10/2026).
+- **Trạng thái:** Accepted (owner duyệt Phần C ngày 22/10/2026, gồm cả các điểm tự quyết Q5, Q9, Q14, Q15).
   - Code xong và đã kiểm ở session cloud.
   - E2E và `-race` chờ chạy trên máy dev.
-  - Chờ owner duyệt và chạy tay UAT U68–U75 (HANDOVER job-service mục 9).
+  - UAT U68–U75 (HANDOVER job-service mục 9) chưa chạy.
 - **Người quyết định:** Tuan (owner); đề xuất bởi Claude Code.
 - **Spec:** [Đợt 3 design](../superpowers/specs/2026-10-22-dot3-quy-trinh-hop-dong-design.md) §4 (C1–C7), §6, §7 (G5–G8).
 - **Plan:** [Đợt 3 phần C](../superpowers/plans/2026-10-22-dot3-phan-c-tien-do-nhac-han.md) (T1–T9). Bảng Q1–Q15 của plan là nguồn của bảng dưới đây.
