@@ -53,12 +53,23 @@ const RIGHTS: [RightsKind, string, string][] = [
 const serverFields = (err: unknown): Errors | null =>
   err instanceof ApiError && err.code === 'VALIDATION_ERROR' ? ((err.details as { fields?: Errors } | undefined)?.fields ?? null) : null;
 
-function Field({ id, label, error, children }: { id: string; label: string; error?: string; children: React.ReactNode }) {
+/**
+ * A labelled field. `required` puts a visible star next to the label, outside it so the field's accessible
+ * name does not change; the input itself carries aria-required (spec Đợt 3 A2).
+ */
+function Field({ id, label, error, required, children }: { id: string; label: string; error?: string; required?: boolean; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className={LABEL}>
-        {label}
-      </label>
+      <div className="flex items-baseline gap-0.5">
+        <label htmlFor={id} className={LABEL}>
+          {label}
+        </label>
+        {required && (
+          <span aria-hidden="true" className="text-[10px] font-extrabold text-red-600 dark:text-red-400">
+            *
+          </span>
+        )}
+      </div>
       {children}
       {error && (
         <p id={`${id}-err`} className={ERR}>
@@ -218,6 +229,11 @@ function JobScope({ lang, jobId }: { lang: Lang; jobId: string }) {
   );
 }
 
+/** Said once at the top of a form that has starred fields. */
+function RequiredNote({ lang }: { lang: Lang }) {
+  return <p className="text-[11px] text-text-muted">{lang === 'VN' ? '* là trường bắt buộc' : '* marks a required field'}</p>;
+}
+
 function Notices({ lang }: { lang: Lang }) {
   return (
     <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 space-y-1">
@@ -347,8 +363,8 @@ function ReasonDialog({ lang, kind, trigger, pending, onClose, onConfirm }: {
         </>
       }
     >
-      <Field id="contract-reason" label={t('Lý do', 'Reason')}>
-        <textarea id="contract-reason" value={reason} maxLength={500} rows={3} onChange={(e) => setReason(e.target.value)} className={INPUT} />
+      <Field id="contract-reason" label={t('Lý do', 'Reason')} required>
+        <textarea id="contract-reason" aria-required value={reason} maxLength={500} rows={3} onChange={(e) => setReason(e.target.value)} className={INPUT} />
       </Field>
       {error && (
         <p role="alert" className={ERR}>
@@ -374,11 +390,11 @@ function PartyFields({ lang, role, value, onChange, errors }: {
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Field id="party-name" label={t('Tên pháp lý', 'Legal name')} error={errors.legal_name}>
-          <input id="party-name" value={value.legal_name} maxLength={200} onChange={(e) => onChange({ ...value, legal_name: e.target.value })} className={INPUT} />
+        <Field id="party-name" label={t('Tên pháp lý', 'Legal name')} error={errors.legal_name} required>
+          <input id="party-name" aria-required value={value.legal_name} maxLength={200} onChange={(e) => onChange({ ...value, legal_name: e.target.value })} className={INPUT} />
         </Field>
-        <Field id="party-address" label={t('Địa chỉ', 'Address')} error={errors.address}>
-          <input id="party-address" value={value.address} maxLength={300} onChange={(e) => onChange({ ...value, address: e.target.value })} className={INPUT} />
+        <Field id="party-address" label={t('Địa chỉ', 'Address')} error={errors.address} required>
+          <input id="party-address" aria-required value={value.address} maxLength={300} onChange={(e) => onChange({ ...value, address: e.target.value })} className={INPUT} />
         </Field>
       </div>
       {role === 'freelancer' && (
@@ -437,6 +453,7 @@ function PartyForm({ lang, v }: { lang: Lang; v: ContractView }) {
   return (
     <div className={CARD}>
       <h3 className={H3}>{t('Thông tin pháp lý của bạn', 'Your legal identity')}</h3>
+      <RequiredNote lang={lang} />
       <p className="text-[11px] text-text-muted">
         {t('Đổi thông tin này tạo phiên bản hợp đồng mới; chữ ký trên phiên bản cũ hết hiệu lực.', 'Changing this makes a new contract version; signatures on the old one no longer count.')}
       </p>
@@ -499,16 +516,18 @@ function Editor({ lang, v }: { lang: Lang; v: ContractView }) {
     }
   };
 
+  // every number of the editor is required (review days, revisions, license term, portfolio days)
   const num = (id: string, label: string, value: number, onChange: (n: number) => void, error?: string) => (
-    <Field id={id} label={label} error={error}>
+    <Field id={id} label={label} error={error} required>
       <input id={id} type="number" inputMode="numeric" value={value} onChange={(e) => onChange(Number(e.target.value))} className={INPUT}
-        aria-invalid={!!error} aria-describedby={error ? `${id}-err` : undefined} />
+        aria-required aria-invalid={!!error} aria-describedby={error ? `${id}-err` : undefined} />
     </Field>
   );
 
   return (
     <div className={CARD}>
       <h3 className={H3}>{t('Soạn hợp đồng', 'Edit the contract')}</h3>
+      <RequiredNote lang={lang} />
       {c.status === 'sent' && (
         <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
           {t(
@@ -532,16 +551,16 @@ function Editor({ lang, v }: { lang: Lang; v: ContractView }) {
           return (
             <div key={i} className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-800 space-y-2">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <Field id={`ms-${i}-title`} label={t(`Tiêu đề milestone ${n}`, `Milestone ${n} title`)} error={errors[k('title')]}>
-                  <input id={`ms-${i}-title`} value={r.title} maxLength={120} onChange={(e) => setRow(i, { title: e.target.value })} className={INPUT}
+                <Field id={`ms-${i}-title`} label={t(`Tiêu đề milestone ${n}`, `Milestone ${n} title`)} error={errors[k('title')]} required>
+                  <input id={`ms-${i}-title`} aria-required value={r.title} maxLength={120} onChange={(e) => setRow(i, { title: e.target.value })} className={INPUT}
                     aria-invalid={!!errors[k('title')]} />
                 </Field>
-                <Field id={`ms-${i}-amount`} label={t(`Giá trị (VND)`, `Amount (VND)`)} error={errors[k('amount_vnd')]}>
-                  <MoneyInput value={r.amount} onChange={(d) => setRow(i, { amount: d })} ariaLabel={t(`Giá trị milestone ${n}`, `Milestone ${n} amount`)}
+                <Field id={`ms-${i}-amount`} label={t(`Giá trị (VND)`, `Amount (VND)`)} error={errors[k('amount_vnd')]} required>
+                  <MoneyInput required value={r.amount} onChange={(d) => setRow(i, { amount: d })} ariaLabel={t(`Giá trị milestone ${n}`, `Milestone ${n} amount`)}
                     invalid={!!errors[k('amount_vnd')]} describedBy={errors[k('amount_vnd')] ? `ms-${i}-amount-err` : undefined} />
                 </Field>
-                <Field id={`ms-${i}-due`} label={t(`Hạn milestone ${n}`, `Milestone ${n} due date`)} error={errors[k('due_date')]}>
-                  <input id={`ms-${i}-due`} type="date" value={r.due_date} onChange={(e) => setRow(i, { due_date: e.target.value })} className={INPUT}
+                <Field id={`ms-${i}-due`} label={t(`Hạn milestone ${n}`, `Milestone ${n} due date`)} error={errors[k('due_date')]} required>
+                  <input id={`ms-${i}-due`} type="date" aria-required value={r.due_date} onChange={(e) => setRow(i, { due_date: e.target.value })} className={INPUT}
                     aria-invalid={!!errors[k('due_date')]} />
                 </Field>
               </div>
@@ -577,8 +596,8 @@ function Editor({ lang, v }: { lang: Lang; v: ContractView }) {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {terms.rights_kind !== 'assignment' &&
             num('license-term', t('Thời hạn license (tháng)', 'License term (months)'), terms.license_term_months, (x) => set({ license_term_months: x }), errors.license_term_months)}
-          <Field id="territory" label={t('Lãnh thổ', 'Territory')} error={errors.territory}>
-            <input id="territory" value={terms.territory} maxLength={100} onChange={(e) => set({ territory: e.target.value })} className={INPUT} />
+          <Field id="territory" label={t('Lãnh thổ', 'Territory')} error={errors.territory} required>
+            <input id="territory" aria-required value={terms.territory} maxLength={100} onChange={(e) => set({ territory: e.target.value })} className={INPUT} />
           </Field>
           <Field id="field" label={t('Lĩnh vực', 'Field')} error={errors.field}>
             <input id="field" value={terms.field} maxLength={200} onChange={(e) => set({ field: e.target.value })} className={INPUT} />

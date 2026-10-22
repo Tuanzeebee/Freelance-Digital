@@ -148,6 +148,44 @@ describe('ContractDetail', () => {
     });
   });
 
+  describe('required fields (spec Đợt 3 A2)', () => {
+    /** The visible star sits next to the label, outside it, so the field's accessible name stays the same. */
+    const starred = (label: string) => screen.getByText(label, { selector: 'label' }).nextElementSibling?.textContent === '*';
+    const required = (label: string) => screen.getByLabelText(label).getAttribute('aria-required') === 'true';
+
+    it('the client draft marks every required field, conditional ones only when they apply', () => {
+      show(view('draft', 'client'));
+      expect(screen.getAllByText('* là trường bắt buộc')).toHaveLength(1);
+      for (const l of ['Tiêu đề milestone 1', 'Hạn milestone 1', 'Ngày nghiệm thu milestone 1', 'Số lần sửa milestone 1', 'Lãnh thổ', 'Tên pháp lý', 'Địa chỉ']) {
+        expect([l, starred(l), required(l)]).toEqual([l, true, true]);
+      }
+      expect(starred('Giá trị (VND)')).toBe(true);
+      expect(required('Giá trị milestone 1')).toBe(true);
+      for (const l of ['Lĩnh vực', 'Portfolio']) expect([l, starred(l), required(l)]).toEqual([l, false, false]);
+
+      expect(screen.queryByLabelText('Thời hạn license (tháng)')).toBeNull();
+      fireEvent.click(screen.getAllByRole('radio')[1]); // exclusive license
+      expect([starred('Thời hạn license (tháng)'), required('Thời hạn license (tháng)')]).toEqual([true, true]);
+      expect(screen.queryByLabelText('Portfolio sau (ngày)')).toBeNull();
+      fireEvent.change(screen.getByLabelText('Portfolio'), { target: { value: 'after_days' } });
+      expect([starred('Portfolio sau (ngày)'), required('Portfolio sau (ngày)')]).toEqual([true, true]);
+    });
+
+    it('the freelancer form marks name and address, not the optional background components', () => {
+      show(view('sent', 'freelancer'));
+      expect(screen.getAllByText('* là trường bắt buộc')).toHaveLength(1);
+      expect([starred('Tên pháp lý'), required('Tên pháp lý'), starred('Địa chỉ'), required('Địa chỉ')]).toEqual([true, true, true, true]);
+      fireEvent.click(btn('Thêm thành phần có sẵn'));
+      expect(screen.getByLabelText('Tên thành phần 1').getAttribute('aria-required')).toBeNull();
+    });
+
+    it('the reason of a decline or cancel is marked required', () => {
+      show(view('sent', 'client'));
+      fireEvent.click(btn('Huỷ hợp đồng'));
+      expect([starred('Lý do'), required('Lý do')]).toEqual([true, true]);
+    });
+  });
+
   it('signing needs the tick and sends the version and hash on screen', async () => {
     show(view('sent', 'freelancer'));
     const sign = btn('Ký hợp đồng') as HTMLButtonElement;
