@@ -195,6 +195,8 @@ export interface MyProposal {
   job_status: JobStatus;
   /** The client rejected it; the only client-side state a freelancer sees (spec D4). */
   rejected: boolean;
+  /** Withdrawn because its contract was terminated, not by the freelancer (ADR-019, owner decision 2). */
+  ended_by_termination: boolean;
 }
 
 /** An invitation to apply (spec D7); `applied` once the freelancer sent a proposal. */

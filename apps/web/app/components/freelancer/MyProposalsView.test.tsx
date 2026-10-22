@@ -27,7 +27,10 @@ vi.mock('../../../lib/jobs', async (orig) => ({
 
 const item = (
   id: string,
-  over: { status?: Proposal['status']; rejected?: boolean; job_status?: MyProposal['job_status']; reconfirm_revision?: number | null } = {},
+  over: {
+    status?: Proposal['status']; rejected?: boolean; job_status?: MyProposal['job_status']; reconfirm_revision?: number | null;
+    ended_by_termination?: boolean;
+  } = {},
 ): MyProposal => ({
   proposal: {
     id, job_id: `job-${id}`, freelancer_id: 'me', price_vnd: 7_000_000, days: 5, cover_letter: 'Thư', status: over.status ?? 'submitted',
@@ -37,6 +40,7 @@ const item = (
   job_title: `Job ${id}`,
   job_status: over.job_status ?? 'open',
   rejected: over.rejected ?? false,
+  ended_by_termination: over.ended_by_termination ?? false,
 });
 
 function renderView() {
@@ -69,6 +73,21 @@ describe('MyProposalsView', () => {
     expect(screen.queryByRole('button', { name: 'Rút đề xuất' })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: /^Đã rút/ }));
     expect(titles()).toEqual(['Job 3']);
+  });
+
+  it('a proposal that ended with a terminated contract is not shown as withdrawn by the freelancer', () => {
+    m.items = [item('1', { status: 'withdrawn' }), item('2', { status: 'withdrawn', ended_by_termination: true, job_status: 'closed', rejected: true })];
+    renderView();
+    expect(screen.getByRole('tab', { name: /^Đã rút/ }).textContent).toContain('1');
+    fireEvent.click(screen.getByRole('tab', { name: /^Hợp đồng đã chấm dứt/ }));
+    expect(titles()).toEqual(['Job 2']);
+    expect(screen.queryByText('Đã rút đề xuất')).toBeNull();
+    expect(screen.queryByText('Không được chọn')).toBeNull();
+    expect(screen.getAllByText('Hợp đồng đã chấm dứt').length).toBeGreaterThan(1);
+    expect(screen.queryByRole('button', { name: 'Rút đề xuất' })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: /^Đã rút/ }));
+    expect(titles()).toEqual(['Job 1']);
+    expect(screen.getByText('Đã rút đề xuất')).toBeTruthy();
   });
 
   it('a card shows the price, the days and when it was sent', () => {

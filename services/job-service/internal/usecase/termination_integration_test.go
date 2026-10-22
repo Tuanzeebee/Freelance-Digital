@@ -240,3 +240,31 @@ func TestContractTerminate_BoardSignalToBoth(t *testing.T) {
 		t.Fatalf("board_changed after termination = %+v", rows)
 	}
 }
+
+// A freelancer's own list tells a proposal that ended with a terminated contract from one they withdrew
+// themselves: both are withdrawn, only the first is ended_by_termination (ADR-019, owner decision 2, A).
+func TestProposalListMine_TerminatedContract_EndedByTermination(t *testing.T) {
+	e := newContractEnv(t)
+	ctx := context.Background()
+	_, f, live, _, jobID, _ := e.terminatedJob(validInput(tagOf()))
+	mine := func(v Viewer) ProposalWithJob {
+		t.Helper()
+		rows, err := e.props.ListMine(ctx, v)
+		if err != nil || len(rows) != 1 || rows[0].Proposal.JobID != jobID {
+			t.Fatalf("ListMine = %+v, %v", rows, err)
+		}
+		return rows[0]
+	}
+	if x := mine(f); x.Proposal.Status != "withdrawn" || !x.EndedByTermination {
+		t.Fatalf("former contractor's proposal = %+v ended_by_termination=%v", x.Proposal, x.EndedByTermination)
+	}
+	if x := mine(live); x.EndedByTermination {
+		t.Fatal("a live applicant's proposal is ended_by_termination")
+	}
+	if _, err := e.props.Withdraw(ctx, live, mine(live).Proposal.ID); err != nil {
+		t.Fatal(err)
+	}
+	if x := mine(live); x.Proposal.Status != "withdrawn" || x.EndedByTermination {
+		t.Fatalf("a proposal withdrawn by its freelancer = %+v ended_by_termination=%v", x.Proposal, x.EndedByTermination)
+	}
+}

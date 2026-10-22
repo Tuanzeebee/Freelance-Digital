@@ -17,7 +17,7 @@ import {
 } from '../../../lib/jobs';
 import { Dialog, DIALOG_BTN, FilterTabs, ProjectCard } from '../project-ui';
 
-type Tab = 'pending' | 'reconfirm' | 'rejected' | 'withdrawn';
+type Tab = 'pending' | 'reconfirm' | 'rejected' | 'withdrawn' | 'terminated';
 type Lang = 'VN' | 'EN';
 
 interface MyProposalsViewProps {
@@ -31,11 +31,14 @@ const TONE: Record<Tab | 'closed', string> = {
   reconfirm: 'bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400 border-amber-200/60 dark:border-amber-900/30',
   rejected: 'bg-red-50 dark:bg-red-950/20 text-red-600 dark:text-red-400 border-red-200/60 dark:border-red-900/20',
   withdrawn: 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700/60',
+  terminated: 'bg-rose-50 dark:bg-rose-950/20 text-rose-700 dark:text-rose-400 border-rose-200/60 dark:border-rose-900/30',
   closed: 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700/60',
 };
 
+// A terminated contract also withdraws the proposal (ADR-019 Q4); the freelancer did not, so it has its own tab.
 const tabOf = (x: MyProposal): Tab =>
-  x.proposal.status === 'withdrawn' ? 'withdrawn'
+  x.ended_by_termination ? 'terminated'
+    : x.proposal.status === 'withdrawn' ? 'withdrawn'
     : x.rejected ? 'rejected'
     : x.proposal.reconfirm_revision != null && x.job_status === 'open' ? 'reconfirm'
     : 'pending';
@@ -58,12 +61,14 @@ export default function MyProposalsView({ lang, onOpenJob }: MyProposalsViewProp
     reconfirm: ['Cần xác nhận lại', 'To reconfirm'],
     rejected: ['Bị loại', 'Not selected'],
     withdrawn: ['Đã rút', 'Withdrawn'],
+    terminated: ['Hợp đồng đã chấm dứt', 'Contract terminated'],
   };
   const badge: Record<Tab, [string, string]> = {
     pending: ['Đang chờ xét', 'Under review'],
     reconfirm: ['Cần xác nhận lại', 'Reconfirm needed'],
     rejected: ['Không được chọn', 'Not selected'],
     withdrawn: ['Đã rút đề xuất', 'Withdrawn'],
+    terminated: ['Hợp đồng đã chấm dứt', 'Contract terminated'],
   };
 
   return (

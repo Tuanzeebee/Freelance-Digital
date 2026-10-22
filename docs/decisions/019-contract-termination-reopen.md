@@ -1,6 +1,6 @@
 # ADR-019 — Chấm dứt hợp đồng đã ký, mở lại job, người thay thế (Đợt 3 phần B)
 
-- **Trạng thái:** Proposed (22/10/2026). Code xong và kiểm ở session cloud; E2E và `-race` chờ chạy trên máy dev; chờ owner duyệt và chạy tay UAT U59–U67 (HANDOVER job-service mục 9).
+- **Trạng thái:** Accepted (owner duyệt Phần B ngày 22/10/2026). Code xong và kiểm ở session cloud; E2E và `-race` chờ chạy trên máy dev; UAT U59–U67 (HANDOVER job-service mục 9) chưa chạy.
 - **Người quyết định:** Tuan (owner); đề xuất bởi Claude Code
 - **Spec:** [Đợt 3 design](../superpowers/specs/2026-10-22-dot3-quy-trinh-hop-dong-design.md) §3 (B1–B12), §6, §7 (G1–G8). **Plan:** [Đợt 3 phần B](../superpowers/plans/2026-10-22-dot3-phan-b-cham-dut-mo-lai.md) (T1–T11; bảng Q1–Q17 là nguồn của bảng dưới đây).
 - **Yêu cầu gốc:** mục 4 của [backlog Đợt 3](../backlog/2026-10-22-job-workflow-requests-dot3.md); câu trả lời của owner ngày 22/10/2026: G1–G8 giữ như spec, G2 "chỉ tóm tắt", mở lại job bắt nhập hạn mới khi cần, không báo ứng viên đã bị loại.
@@ -34,17 +34,17 @@ Trước Đợt 3, một hợp đồng đã ký chỉ có một lối ra là "Hu
 
 ## Quyết định của owner sau review (22/10/2026)
 
-Owner xem báo cáo Phần B và tạm chốt ba hướng. Mục này chỉ ghi hướng và đánh giá; chưa có code nào đổi theo nó.
+Owner xem báo cáo Phần B và tạm chốt ba hướng, rồi khi duyệt Phần B chọn (c) cho điểm 1 và A cho điểm 2 (cuối mỗi điểm).
 
 1. **Hợp đồng `signed` bị huỷ trước Đợt 3.** Mặc định **không** chuyển hàng loạt `cancelled` sang `terminated`. Trước khi làm gì phải kiểm dữ liệu thật bằng truy vấn chỉ-đọc (HANDOVER job-service mục 8), rồi owner chọn cho từng ca cần khôi phục. Đặc điểm của các ca này theo code trước Đợt 3: cả client lẫn freelancer đều huỷ được hợp đồng đã ký, lý do là chữ tự do trong `cancel_reason` và dòng `signed → cancelled` của `contract_status_log`; đề xuất của freelancer vẫn `submitted` (không bị rút) và job vẫn `closed`/`hired`. Các hướng để owner chọn:
    - (a) Không có ca nào, hoặc không ca nào cần mở lại: không làm gì.
    - (b) `Reopen` nhận thêm hợp đồng gần nhất là `cancelled` có `signed_at`. Không sửa dữ liệu nên audit giữ nguyên; nhưng freelancer cũ vẫn là ứng viên còn sống và vẫn ứng tuyển, đọc job được, vì `TERMINATED_ON_JOB` và G2 chỉ xét `terminated`.
    - (c) Chuyển từng hợp đồng do owner duyệt theo id, bằng migration hoặc script có điều kiện: chỉ đổi khi hàng còn `cancelled`, `signed_at` khác null, là hợp đồng gần nhất của job; số hàng đổi phải đúng số id đã duyệt, không thì rollback. Mỗi hàng ghi một dòng `contract_status_log` mới (`cancelled → terminated`, actor `system`, lý do nêu rõ là chuyển dữ liệu cũ); dòng cũ giữ nguyên. Không tạo `contract_termination_notes` giả, vì văn bản chấm dứt là lời của một bên. Việc rút đề xuất của freelancer cũ là quyết định riêng trong cùng bước.
-   Chọn (b) hay (c) cần owner duyệt riêng, có test, trước khi có code.
-2. **Nhãn "Đã rút" cho freelancer bị chấm dứt hợp đồng.** Hướng: nhãn phải cho thấy hợp đồng bị chấm dứt, không để người đọc hiểu là freelancer tự rút. Đánh giá backend: **chưa phân biệt đủ**. Đề xuất chỉ có `status = withdrawn` và `withdrawn_at`, không có lý do; Q4 đặt `withdrawn` khi chấm dứt nên "tự rút" và "rút do hợp đồng bị chấm dứt" giống nhau trên hàng đề xuất. Chỉ suy ra được khi JOIN với `job.contracts` (`proposal_id = p.id AND status = 'terminated'`, mỗi đề xuất tối đa một hợp đồng như vậy). Trang ứng viên của client đã tải hợp đồng của job (`useJobContracts`) nên web tự phân biệt được ở đó; còn "Đề xuất của tôi" của freelancer đọc `GET /me/proposals` (`ProposalWithJob`), không có thông tin hợp đồng, nên không phân biệt được. Hai hướng để owner chọn:
-   - (A, đề xuất) Không đổi schema: `GET /me/proposals` trả thêm một trường suy ra từ hợp đồng (vd. `ended_by_termination`); web hiện "Hợp đồng đã chấm dứt" thay cho "Đã rút" ở "Đề xuất của tôi", và ở trang ứng viên dùng hợp đồng đã tải.
+   **Owner chọn (c)** khi duyệt Phần B: trước hết chạy truy vấn chỉ-đọc trên DB thật và gửi owner kết quả cùng danh sách id; **không sửa dữ liệu** trước khi owner duyệt danh sách id cụ thể. Không có hàng nào phù hợp thì không cần migration dữ liệu. Chưa có code hay migration cho bước này.
+2. **Nhãn "Đã rút" cho freelancer bị chấm dứt hợp đồng.** Hướng: nhãn phải cho thấy hợp đồng bị chấm dứt, không để người đọc hiểu là freelancer tự rút. Đánh giá backend: **chưa phân biệt đủ**. Đề xuất chỉ có `status = withdrawn` và `withdrawn_at`, không có lý do; Q4 đặt `withdrawn` khi chấm dứt nên "tự rút" và "rút do hợp đồng bị chấm dứt" giống nhau trên hàng đề xuất. Chỉ suy ra được khi JOIN với `job.contracts` (`proposal_id = p.id AND status = 'terminated'`, mỗi đề xuất tối đa một hợp đồng như vậy). `GET /jobs/:id/proposals` chỉ trả đề xuất `submitted`, nên đề xuất của freelancer bị chấm dứt không có trong trang ứng viên của client (hợp đồng của họ vẫn hiện "Đã chấm dứt" trong danh sách hợp đồng). Chỗ hiện sai là "Đề xuất của tôi" của freelancer: `GET /me/proposals` (`ProposalWithJob`) không có thông tin hợp đồng. Hai hướng để owner chọn:
+   - (A, đề xuất) Không đổi schema: `GET /me/proposals` trả thêm một trường suy ra từ hợp đồng (vd. `ended_by_termination`); web hiện "Hợp đồng đã chấm dứt" thay cho "Đã rút" ở "Đề xuất của tôi".
    - (B) Migration thêm lý do rút vào đề xuất (`freelancer` | `contract_terminated`), backfill có điều kiện từ `job.contracts`; `Terminate` ghi lý do.
-   Cả hai thuộc một bước sửa sau, chưa làm ở Phần B.
+   **Owner chọn A** khi duyệt Phần B; đã làm: mỗi mục của `GET /me/proposals` có `ended_by_termination` (`EXISTS` trên `job.contracts` với `proposal_id` và `status = 'terminated'`, dùng index `idx_contracts_proposal`; không thêm cột). "Đề xuất của tôi" có tab và huy hiệu riêng "Hợp đồng đã chấm dứt", ưu tiên trước "Đã rút" và "Bị loại"; đề xuất tự rút vẫn là "Đã rút đề xuất". Test: `TestProposalListMine_TerminatedContract_EndedByTermination`, `TestHandler_MyProposals_EndedByTermination`, Vitest `MyProposalsView`.
 3. **Lý do, giải thích, giải trình.** Giữ nguyên tính toàn vẹn của audit trong phạm vi hiện tại (Q2, Q3 không đổi). Quyền truy cập, thời hạn lưu trữ và bảo vệ dữ liệu cá nhân là đầu việc riêng: [backlog 2026-10-22](../backlog/2026-10-22-du-lieu-cham-dut-truy-cap-luu-tru.md). Không kết luận rằng các văn bản này phải lưu vĩnh viễn; Nghị định 13/2023/NĐ-CP là một nguồn cần xét, không phải căn cứ duy nhất.
 
 ## Hệ quả
@@ -66,5 +66,4 @@ Owner xem báo cáo Phần B và tạm chốt ba hướng. Mục này chỉ ghi 
 - Chấm dứt cấp 3 (client chọn sẵn `late` khi freelancer quá hạn) thuộc Phần C.
 - Chưa nối dispute-service: giải trình chỉ được ghi lại (spec §4 cấp 4 hoãn).
 - Quyền truy cập, thời hạn lưu trữ và bảo vệ dữ liệu cá nhân của văn bản chấm dứt và giải trình: [backlog 2026-10-22](../backlog/2026-10-22-du-lieu-cham-dut-truy-cap-luu-tru.md) (quyết định 3 ở trên).
-- Hợp đồng `signed` bị huỷ trước Đợt 3: chờ kết quả truy vấn trên dữ liệu thật và lựa chọn (a), (b) hay (c) của owner (quyết định 1).
-- Nhãn đề xuất của freelancer bị chấm dứt: chờ owner chọn hướng A hay B (quyết định 2).
+- Hợp đồng `signed` bị huỷ trước Đợt 3 (quyết định 1, hướng c): chờ kết quả truy vấn chỉ-đọc trên DB thật và owner duyệt danh sách id; chưa sửa dữ liệu.
