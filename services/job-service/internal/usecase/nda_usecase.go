@@ -476,6 +476,12 @@ func (u *JobUsecase) AcceptNDA(ctx context.Context, v Viewer, jobID uuid.UUID, h
 	case !bytes.Equal(hash, j.NDAHash):
 		return nil, ErrNDAChanged
 	}
+	// the former contractor reads the job as a summary whatever they sign (Đợt 3 G2): say why instead
+	if gone, err := u.store.TerminatedOn(ctx, j.ID, v.AccountID); err != nil {
+		return nil, fmt.Errorf("JobUsecase.AcceptNDA: %w", err)
+	} else if gone {
+		return nil, ErrTerminatedOnJob
+	}
 	a, err := u.store.InsertNDAAcceptance(ctx, &entity.NDAAcceptance{JobID: j.ID, AccountID: v.AccountID, NDAHash: hash,
 		AcceptedAt: u.now(), IP: cleanIP(v.IP), UserAgent: cleanUserAgent(userAgent)})
 	if err != nil {

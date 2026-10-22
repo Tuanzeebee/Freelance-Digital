@@ -322,3 +322,37 @@ func TestInvite_FormerContractor_Skipped(t *testing.T) {
 		t.Fatalf("invite = %+v", got)
 	}
 }
+
+// Review fix: a job the owner closes again with the free-text reason "hired" is not a hire; one
+// terminated contract reopens its job once.
+func TestJobReopen_ClosedAgainByOwnerAsHired_InvalidState(t *testing.T) {
+	e := newContractEnv(t)
+	ctx := context.Background()
+	c, _, _, _, jobID, _ := e.terminatedJob(validInput(tagOf()))
+	if _, err := e.jobs.Reopen(ctx, c, jobID, e.stored(jobID).Deadline); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.jobs.Close(ctx, c, jobID, closeReasonHired); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.jobs.Reopen(ctx, c, jobID, dayFromNow(50)); !errors.Is(err, ErrInvalidState) {
+		t.Fatalf("reopen a job closed by its owner with reason hired: %v, want ErrInvalidState", err)
+	}
+	if e.reopenings(jobID) != 1 {
+		t.Fatal("a second reopening was recorded")
+	}
+}
+
+// Review fix: the former contractor cannot sign the reopened job's NDA again (the gate would never
+// open); they are told why instead.
+func TestAcceptNDA_FormerContractor_TerminatedOnJob(t *testing.T) {
+	e := newContractEnv(t)
+	ctx := context.Background()
+	c, f, _, _, jobID, _ := e.terminatedJob(ndaInput(tagOf()))
+	if _, err := e.jobs.Reopen(ctx, c, jobID, e.stored(jobID).Deadline); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.jobs.AcceptNDA(ctx, f, jobID, e.ndaHashOf(jobID), "ua"); !errors.Is(err, ErrTerminatedOnJob) {
+		t.Fatalf("former contractor signs the NDA again: %v, want ErrTerminatedOnJob", err)
+	}
+}

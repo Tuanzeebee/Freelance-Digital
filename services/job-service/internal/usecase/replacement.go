@@ -23,11 +23,13 @@ type CopyFrom struct {
 	MilestoneSeqs []int     `json:"milestone_seqs"`
 }
 
-// copySource reads what cp copies, under the job lock the caller holds: the terminated contract and the
+// copySource reads what cp copies, under the job lock the caller holds (no lock of its own): the terminated contract and the
 // chosen milestones with fresh ids (nil when none is chosen). Values are copied as they are; a due date
 // in the past is the client's to fix, and validateContract refuses it on save and on send.
 func copySource(ctx context.Context, tx *repository.Tx, jobID uuid.UUID, cp *CopyFrom) (*entity.Contract, []entity.Milestone, error) {
-	src, err := tx.LockContract(ctx, cp.ContractID) // after the job: the lock order of ContractUsecase.locked
+	// a terminated contract never changes, so it is read without a lock: no lock on another job's
+	// contract, and none taken after the proposal's
+	src, err := tx.ContractByID(ctx, cp.ContractID)
 	if errors.Is(err, repository.ErrNotFound) || err == nil && (src.JobID != jobID || src.Status != contractTerminated) {
 		return nil, nil, &ValidationError{Fields: map[string]string{"copy_from.contract_id": "must be a terminated contract of this job"}}
 	}

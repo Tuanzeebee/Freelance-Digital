@@ -344,6 +344,12 @@ func (u *JobUsecase) Reopen(ctx context.Context, v Viewer, id uuid.UUID, deadlin
 		if c.Status != contractTerminated {
 			return ErrInvalidState
 		}
+		// close_reason is free text an owner may type too: one terminated contract reopens its job once
+		if again, err := tx.ReopenedAfter(ctx, c.ID); err != nil {
+			return err
+		} else if again {
+			return ErrInvalidState
+		}
 		now := u.now()
 		ch := &checker{f: map[string]string{}, publish: true}
 		if ch.deadline(deadline, now); len(ch.f) > 0 {

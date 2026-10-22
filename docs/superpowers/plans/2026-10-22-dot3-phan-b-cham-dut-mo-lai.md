@@ -1,6 +1,6 @@
 # Đợt 3 Phần B — Chấm dứt hợp đồng đã ký, mở lại job, người thay thế: kế hoạch triển khai
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 >
 > Chạy **native, không subagent**, dừng sau Phần B chờ owner duyệt. Owner chọn "viết plan rồi làm luôn" (22/10), nên plan này không có điểm dừng duyệt riêng.
 
@@ -72,11 +72,11 @@
 - `entity.TerminationNote{ID, ContractID, AccountID uuid.UUID; Kind, Role, ReasonCode, Text string; At time.Time}`; `entity.JobReopening{ID, JobID, ContractID, ActorID uuid.UUID; DeadlineBefore, DeadlineAfter string; At time.Time}`.
 - `*repository.Tx`: `InsertTerminationNote` (`ErrAlreadyResponded` khi trùng `(contract, kind)`), `WithdrawProposal(ctx, id, now)`, `LatestContractForJob(ctx, jobID)`, `InsertJobReopening`; `*repository.Store`: `TerminationNotes(ctx, contractID)`, `TerminatedOn(ctx, jobID, accountID) (bool, error)`; `*repository.Tx.TerminatedOn` (cùng câu, trong transaction).
 
-- [ ] **Step 1: Test (failing).** `TestTerminationMigration_Constraints`: `contracts.status` nhận `terminated`; note kind lạ bị CHECK; note thứ hai cùng `(contract, kind)` bị unique; `contract_termination_notes` và `job_reopenings` từ chối UPDATE, DELETE, TRUNCATE (`55000`); `chain_events` nhận kind `termination_note`; `0012.down` từ chối khi có note (transaction rồi rollback).
-- [ ] **Step 2:** chạy trên `job-test-pg` chưa migrate 0012. Expected: FAIL.
-- [ ] **Step 3: Code.** Migration (nới CHECK `contracts.status`, hai cột mới có CHECK, hai bảng, index FK, trigger, nới `chain_events_kind_check`; down trả lại như cũ khi rỗng), entity, repository, nguồn chuỗi thứ tám trong `unchainedSQL`.
-- [ ] **Step 4:** migrate lên 12, PASS.
-- [ ] **Step 5: Commit.** `feat(job-service): termination and reopening tables (migration 0012)`
+- [x] **Step 1: Test (failing).** `TestTerminationMigration_Constraints`: `contracts.status` nhận `terminated`; note kind lạ bị CHECK; note thứ hai cùng `(contract, kind)` bị unique; `contract_termination_notes` và `job_reopenings` từ chối UPDATE, DELETE, TRUNCATE (`55000`); `chain_events` nhận kind `termination_note`; `0012.down` từ chối khi có note (transaction rồi rollback).
+- [x] **Step 2:** chạy trên `job-test-pg` chưa migrate 0012. Expected: FAIL.
+- [x] **Step 3: Code.** Migration (nới CHECK `contracts.status`, hai cột mới có CHECK, hai bảng, index FK, trigger, nới `chain_events_kind_check`; down trả lại như cũ khi rỗng), entity, repository, nguồn chuỗi thứ tám trong `unchainedSQL`.
+- [x] **Step 4:** migrate lên 12, PASS.
+- [x] **Step 5: Commit.** `feat(job-service): termination and reopening tables (migration 0012)`
 
 ### Task 2: `Terminate`, `RespondToTermination`, các chỗ chặn liên quan
 
@@ -88,7 +88,7 @@
 - Lỗi: `ErrAlreadyResponded`, `ErrTerminatedOnJob`. Topic: `TopicContractTerminated`, `TopicContractTerminationResponse`.
 - `validateTermination(role, code, text) error` (thuần).
 
-- [ ] **Step 1: Test (failing).**
+- [x] **Step 1: Test (failing).**
   - `TestValidateTermination_ReasonByRole` (client `late` được, freelancer `late` 400; mã lạ 400; giải thích 0/501 ký tự, RLO 400).
   - `TestContractTerminate_Freelancer_TerminatedProposalWithdrawnClientTold` (trạng thái, `terminated_by`, log `signed → terminated`, note, đề xuất `withdrawn`, một `job.contract_terminated` cho client; payload chỉ khoá cho phép; job vẫn `closed/hired`).
   - `TestContractTerminate_Client_FreelancerTold`.
@@ -99,10 +99,10 @@
   - `TestTerminationResponse_OtherPartyOnce_TerminatorToldAndRefused` (bên chấm dứt 403, lần hai `ErrAlreadyResponded`, một sự kiện).
   - `TestProposalSubmit_FormerContractor_TerminatedOnJob`; `TestInvite_FormerContractor_Skipped`.
   - `TestContractGet_TerminationVisibleToBothAndModerator`.
-- [ ] **Step 2:** chạy. Expected: FAIL.
-- [ ] **Step 3: Code.** `lockedBoard` và `BoardView.Locked` coi `terminated` như `cancelled`.
-- [ ] **Step 4:** PASS; cả bộ `-p 1 -cover`.
-- [ ] **Step 5: Commit.** `feat(job-service): terminate a signed contract, with a reason and a reply`
+- [x] **Step 2:** chạy. Expected: FAIL.
+- [x] **Step 3: Code.** `lockedBoard` và `BoardView.Locked` coi `terminated` như `cancelled`.
+- [x] **Step 4:** PASS; cả bộ `-p 1 -cover`.
+- [x] **Step 5: Commit.** `feat(job-service): terminate a signed contract, with a reason and a reply`
 
 ### Task 3: `Reopen` và G2
 
@@ -110,15 +110,15 @@
 
 **Interfaces:** `JobUsecase.Reopen(ctx, v Viewer, id uuid.UUID, deadline string) (*entity.Job, error)`; `TopicJobReopened = "job.reopened"`; `addRevision(...)` tách từ `recordRevision` để ghi revision và cờ xác nhận lại mà không phát `job.updated`.
 
-- [ ] **Step 1: Test (failing).**
+- [x] **Step 1: Test (failing).**
   - `TestJobReopen_AfterTermination_OpenAndApplicantsTold` (job `open`, `close_reason` rỗng, một `job_reopenings`, `job.reopened` tới ứng viên còn sống chưa bị loại, không tới người bị loại và freelancer cũ).
   - `TestJobReopen_NewDeadline_RevisionAndReconfirm_NoJobUpdated`; `TestJobReopen_SameDeadline_NoRevision`.
   - `TestJobReopen_NotAfterTermination_InvalidState` (job `open`, đóng bởi client, đóng `hired` còn hợp đồng `signed`, hợp đồng gần nhất `cancelled`).
   - `TestJobReopen_BadDeadline_400`, `TestJobReopen_NotOwner_NotFound`, `TestJobReopen_Twice_NoSecondEvent`.
   - `TestReadAccess_TerminatedFreelancer_NDAJobReopened_Summary` (người khác đã ký NDA vẫn đọc đầy đủ).
   - `TestJobReopen_ThenHireAgain_NewContract` (tạo hợp đồng mới cho đề xuất khác được).
-- [ ] **Step 2–4:** FAIL → code → PASS.
-- [ ] **Step 5: Commit.** `feat(job-service): reopen a job after its contract was terminated`
+- [x] **Step 2–4:** FAIL → code → PASS.
+- [x] **Step 5: Commit.** `feat(job-service): reopen a job after its contract was terminated`
 
 ### Task 4: Nháp thay thế và tiến độ theo milestone
 
@@ -126,13 +126,13 @@
 
 **Interfaces:** `ContractUsecase.Create(ctx, v, jobID, proposalID uuid.UUID, copy *CopyFrom)`; `CopyFrom{ContractID uuid.UUID; MilestoneSeqs []int}`; `BoardView.MilestoneProgress []MilestoneProgress` (`{seq, percent, units_total}`); `MilestoneSummaries(cols, cards, items, milestones, now) []MilestoneProgress` (thuần).
 
-- [ ] **Step 1: Test (failing).**
+- [x] **Step 1: Test (failing).**
   - `TestMilestoneSummaries_PerMilestone` (thẻ không gắn milestone không tính; milestone không thẻ → 0/0).
   - `TestContractCreate_CopyFromTerminated_TermsAndChosenMilestones` (đánh số lại, hạn đã qua vẫn tạo được nháp; gửi thì 400 `due_date`).
   - `TestContractCreate_CopyFrom_NotTerminatedOrOtherJob_400` (khi làm: mọi trường hợp đều 400 `copy_from.contract_id`, không lộ hợp đồng có tồn tại hay không), `TestContractCreate_CopyFrom_BadSeqs_400`.
   - `TestBoardGet_MilestoneProgress`.
-- [ ] **Step 2–4:** FAIL → code → PASS.
-- [ ] **Step 5: Commit.** `feat(job-service): a replacement draft copies the terminated contract`
+- [x] **Step 2–4:** FAIL → code → PASS.
+- [x] **Step 5: Commit.** `feat(job-service): a replacement draft copies the terminated contract`
 
 ### Task 5: Handler, route, mã lỗi
 
@@ -140,16 +140,16 @@
 
 **Route:** `POST /contracts/:id/terminate {reason_code, explanation}`, `POST /contracts/:id/termination-response {text}`, `POST /jobs/:id/reopen {deadline}` (đều `requireIdentity`, limiter `write`); `POST /jobs/:id/contracts` nhận `copy_from`. Lỗi: `ALREADY_RESPONDED` 409, `TERMINATED_ON_JOB` 409.
 
-- [ ] **Step 1–4:** test handler (route có limiter, body sai 400, lỗi map đúng mã) → code → PASS.
-- [ ] **Step 5: Commit.** `feat(job-service): terminate, reply and reopen routes`
+- [x] **Step 1–4:** test handler (route có limiter, body sai 400, lỗi map đúng mã) → code → PASS.
+- [x] **Step 5: Commit.** `feat(job-service): terminate, reply and reopen routes`
 
 ### Task 6: notification-service
 
 **Files:** Modify `services/notification-service/internal/usecase/build.go`, `internal/consumer/consumer.go`, `README.md`; Test `internal/usecase/build_dot3_test.go`, `internal/consumer/consumer_test.go`
 
-- [ ] **Step 1: Test (failing).** `job.contract_terminated` / `job.contract_termination_response` → mỗi `recipient_ids` một thông báo, `data` đúng khoá `job_id, job_title, contract_id, version`; `job.reopened` → mỗi `applicant_ids` một thông báo, `data` = `job_id, job_title, fields, important`; payload thiếu `contract_id` → `ErrPermanent`; danh sách binding có ba key.
-- [ ] **Step 2–4:** FAIL → code → PASS.
-- [ ] **Step 5: Commit.** `feat(notification-service): termination, reply and reopen notifications`
+- [x] **Step 1: Test (failing).** `job.contract_terminated` / `job.contract_termination_response` → mỗi `recipient_ids` một thông báo, `data` đúng khoá `job_id, job_title, contract_id, version`; `job.reopened` → mỗi `applicant_ids` một thông báo, `data` = `job_id, job_title, fields, important`; payload thiếu `contract_id` → `ErrPermanent`; danh sách binding có ba key.
+- [x] **Step 2–4:** FAIL → code → PASS.
+- [x] **Step 5: Commit.** `feat(notification-service): termination, reply and reopen notifications`
 
 ### Task 7: web — lib
 
@@ -159,8 +159,8 @@
 - `useJobMutations().reopen({jobId, deadline})`; `reopenDeadline(job, today)` (hạn cũ nếu còn hợp lệ, không thì hôm nay + `duration_days`, kẹp 365).
 - Chuông: ba kind mới (chữ + nơi mở). Mã lỗi `TERMINATED_ON_JOB`, `ALREADY_RESPONDED`; `BOARD_LOCKED` đổi chữ (Q15). Lý do bỏ qua lời mời `former_contractor`.
 
-- [ ] **Step 1–4:** test thuần (`reasonsFor`, `reopenDeadline`, chữ và đích của ba kind) → code → PASS.
-- [ ] **Step 5: Commit.** `feat(web): termination, reopen and replacement in the client libraries`
+- [x] **Step 1–4:** test thuần (`reasonsFor`, `reopenDeadline`, chữ và đích của ba kind) → code → PASS.
+- [x] **Step 5: Commit.** `feat(web): termination, reopen and replacement in the client libraries`
 
 ### Task 8: web — màn hợp đồng
 
@@ -170,8 +170,8 @@
 - Hợp đồng `terminated`: khung "Đã chấm dứt" (ai, lý do, giải thích, thời điểm, giải trình hoặc ô giải trình cho bên bị chấm dứt); với client: "Mở lại job để tìm người mới" và "Mời người thay thế", cùng mở `ReopenDialog` (hạn chót điền sẵn), xong thì mở trang ứng viên hoặc AI Matching của job.
 - Tab bảng vẫn có khi `terminated`; chữ khoá theo Q15. Danh sách hợp đồng: `terminated` vào nhóm "Đã đóng".
 
-- [ ] **Step 1–4:** test (nút theo trạng thái và vai, lý do theo vai, câu mẫu không ghi đè, payload; khung đã chấm dứt cho hai bên; giải trình một lần; mở lại gửi `deadline` và điều hướng đúng) → code → PASS.
-- [ ] **Step 5: Commit.** `feat(web): terminate a contract and continue the job`
+- [x] **Step 1–4:** test (nút theo trạng thái và vai, lý do theo vai, câu mẫu không ghi đè, payload; khung đã chấm dứt cho hai bên; giải trình một lần; mở lại gửi `deadline` và điều hướng đúng) → code → PASS.
+- [x] **Step 5: Commit.** `feat(web): terminate a contract and continue the job`
 
 ### Task 9: web — thuê người thay thế, ứng tuyển, lời mời
 
@@ -180,23 +180,23 @@
 - "Thuê" trên job có hợp đồng `terminated` gần nhất: hộp "Chép từ hợp đồng trước" (mặc định bật), danh sách milestone cũ kèm % (Q14), tick sẵn theo Q14 → `create({copyFrom})`.
 - Trang ứng tuyển: 409 `TERMINATED_ON_JOB` hiện câu rõ ràng. Lời mời: lý do bỏ qua `former_contractor`.
 
-- [ ] **Step 1–4:** test → code → PASS.
-- [ ] **Step 5: Commit.** `feat(web): hire a replacement from the terminated contract`
+- [x] **Step 1–4:** test → code → PASS.
+- [x] **Step 5: Commit.** `feat(web): hire a replacement from the terminated contract`
 
 ### Task 10: E2E và kiểm tra toàn bộ
 
 **Files:** Modify `services/asset-service/test/e2e/e2e_job.py` (đoạn 23), README E2E; các test cũ đang huỷ hợp đồng đã ký (21, 22k) chuyển sang chấm dứt.
 
-- [ ] **Step 1:** Viết đoạn 23 nối tiếp 22: F1 chấm dứt (lý do sai vai 400; đúng 200; lần hai 200 không thêm sự kiện); bảng 409 `BOARD_LOCKED`; C nhận `job.contract_terminated`; giải trình của C (bên bị chấm dứt) một lần; F1 nộp lại 409 `TERMINATED_ON_JOB`; mở lại với hạn cũ đã qua 400, hạn mới 200; ứng viên còn sống nhận `job.reopened`, người bị loại không; F1 đọc job NDA chỉ tóm tắt; thuê F2 với `copy_from`; proof có `termination_note` ANCHORED, không chữ giải thích.
-- [ ] **Step 2: Chạy** những gì chạy được ở session: Go job-service và notification-service (`-p 1 -cover`), Vitest, `tsc`, lint, build; `py_compile` cho E2E. E2E và `-race` chạy trên máy dev (session cloud không build được image, xem HANDOVER).
-- [ ] **Step 3: Commit.** `test(job-service): termination and reopen E2E`
+- [x] **Step 1:** Viết đoạn 23 nối tiếp 22: F1 chấm dứt (lý do sai vai 400; đúng 200; lần hai 200 không thêm sự kiện); bảng 409 `BOARD_LOCKED`; C nhận `job.contract_terminated`; giải trình của C (bên bị chấm dứt) một lần; F1 nộp lại 409 `TERMINATED_ON_JOB`; mở lại với hạn cũ đã qua 400, hạn mới 200; ứng viên còn sống nhận `job.reopened`, người bị loại không; F1 đọc job NDA chỉ tóm tắt; thuê F2 với `copy_from`; proof có `termination_note` ANCHORED, không chữ giải thích.
+- [x] **Step 2: Chạy** những gì chạy được ở session: Go job-service và notification-service (`-p 1 -cover`), Vitest, `tsc`, lint, build; `py_compile` cho E2E. E2E và `-race` chạy trên máy dev (session cloud không build được image, xem HANDOVER).
+- [x] **Step 3: Commit.** `test(job-service): termination and reopen E2E`
 
 ### Task 11: Tài liệu, review, dừng
 
 **Files:** Create `docs/decisions/019-contract-termination-reopen.md` (Proposed); Modify `services/job-service/HANDOVER.md` (trạng thái, nguyên tắc 52+, bản đồ code, API, việc còn mở, UAT U59+), spec Đợt 3 (B đã làm), backlog mục 4, `services/notification-service/README.md`.
 
-- [ ] **Step 1:** Viết tài liệu. UAT đề xuất: U59 freelancer chấm dứt; U60 client chấm dứt và lý do riêng; U61 giải trình; U62 bảng khoá; U63 mở lại và hạn chót; U64 thông báo ứng viên (người bị loại không nhận); U65 mời người thay thế; U66 nháp chép milestone; U67 freelancer cũ không ứng tuyển lại và chỉ thấy tóm tắt job NDA.
-- [ ] **Step 2:** `graphify update .` (bản 0.9.61).
-- [ ] **Step 3:** Commit `docs(job-service): Đợt 3 part B, ADR-019 proposed` và `chore(graph): refresh graphify`.
-- [ ] **Step 4:** Tự review cả Phần B. Lỗi Critical/Important sửa theo TDD; Minor ghi lại.
-- [ ] **Step 5:** Push, báo cáo owner bằng số liệu thật, dừng. Không sang Phần C.
+- [x] **Step 1:** Viết tài liệu. UAT đề xuất: U59 freelancer chấm dứt; U60 client chấm dứt và lý do riêng; U61 giải trình; U62 bảng khoá; U63 mở lại và hạn chót; U64 thông báo ứng viên (người bị loại không nhận); U65 mời người thay thế; U66 nháp chép milestone; U67 freelancer cũ không ứng tuyển lại và chỉ thấy tóm tắt job NDA.
+- [x] **Step 2:** `graphify update .` (bản 0.9.61).
+- [x] **Step 3:** Commit `docs(job-service): Đợt 3 part B, ADR-019 proposed` và `chore(graph): refresh graphify`.
+- [x] **Step 4:** Tự review cả Phần B. Lỗi Critical/Important sửa theo TDD; Minor ghi lại.
+- [x] **Step 5:** Push, báo cáo owner bằng số liệu thật, dừng. Không sang Phần C.

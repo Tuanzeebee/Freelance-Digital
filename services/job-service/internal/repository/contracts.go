@@ -103,6 +103,15 @@ func (s *Store) ContractByID(ctx context.Context, id uuid.UUID) (*entity.Contrac
 	return c, nil
 }
 
+// ContractByID reads one contract inside the transaction, without a lock.
+func (t *Tx) ContractByID(ctx context.Context, id uuid.UUID) (*entity.Contract, error) {
+	c, err := scanContract(t.tx.QueryRow(ctx, `SELECT `+contractCols+` FROM job.contracts c WHERE c.id = $1`, id))
+	if err != nil {
+		return nil, fmt.Errorf("Tx.ContractByID: %w", err)
+	}
+	return c, nil
+}
+
 // LiveContractForJob locks the job's draft, sent or signed contract (ErrNotFound when it has none).
 func (t *Tx) LiveContractForJob(ctx context.Context, jobID uuid.UUID) (*entity.Contract, error) {
 	c, err := scanContract(t.tx.QueryRow(ctx, `SELECT `+contractCols+` FROM job.contracts c
@@ -218,6 +227,15 @@ func (t *Tx) InsertJobReopening(ctx context.Context, r *entity.JobReopening) err
 		return fmt.Errorf("Tx.InsertJobReopening: %w", err)
 	}
 	return nil
+}
+
+// ReopenedAfter reports whether the job was already reopened after the terminated contract contractID.
+func (t *Tx) ReopenedAfter(ctx context.Context, contractID uuid.UUID) (bool, error) {
+	var ok bool
+	if err := t.tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM job.job_reopenings WHERE contract_id = $1)`, contractID).Scan(&ok); err != nil {
+		return false, fmt.Errorf("Tx.ReopenedAfter: %w", err)
+	}
+	return ok, nil
 }
 
 // HiredOn reports whether accountID is the freelancer of the job's signed contract.

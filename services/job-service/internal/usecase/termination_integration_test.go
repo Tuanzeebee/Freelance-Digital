@@ -229,3 +229,14 @@ func TestProposalSubmit_FormerContractor_TerminatedOnJob(t *testing.T) {
 		t.Fatalf("former contractor applies again: %v, want ErrTerminatedOnJob", err)
 	}
 }
+
+// Review fix: the other party's open board hears that it is locked now (job.board_changed, ids only).
+func TestContractTerminate_BoardSignalToBoth(t *testing.T) {
+	e := newContractEnv(t)
+	c, f, jobID, cv := e.hired(validInput(tagOf()))
+	e.terminate(c, cv.Contract.ID, "quality")
+	rows := e.outbox(jobID, TopicBoardChanged)
+	if len(rows) != 1 || !slices.Equal(uuidList(t, rows[0], "recipient_ids"), sortedStrings(c.AccountID, f.AccountID)) {
+		t.Fatalf("board_changed after termination = %+v", rows)
+	}
+}

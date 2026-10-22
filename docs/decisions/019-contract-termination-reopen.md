@@ -42,8 +42,8 @@ Trước Đợt 3, một hợp đồng đã ký chỉ có một lối ra là "Hu
 
 ## Kiểm chứng
 
-- Go job-service `-p 1 -cover` xanh trên Postgres dùng một lần (usecase 88,2%), `go vet` sạch; notification-service xanh, kể cả test binding với RabbitMQ thật (19 key).
-- Vitest 650/656 trong env có `NEXT_PUBLIC_PRIVY_APP_ID` (đúng 6 test `DashboardView` hỏng sẵn), 656/656 khi bỏ biến; `tsc`, lint (0 lỗi), build xanh.
+- Go job-service `-p 1 -cover` xanh trên Postgres dùng một lần (usecase 88,1%), `go vet` sạch; notification-service xanh, kể cả test binding với RabbitMQ thật (19 key).
+- Vitest 652/658 trong env có `NEXT_PUBLIC_PRIVY_APP_ID` (đúng 6 test `DashboardView` hỏng sẵn), 658/658 khi bỏ biến; `tsc`, lint (0 lỗi), build xanh.
 - E2E `e2e_job.py`: 22k viết lại, thêm 23a–23g; chỉ `py_compile` ở session cloud. Chờ chạy trên máy dev, cùng `go test -race`.
 
 ## Việc mở

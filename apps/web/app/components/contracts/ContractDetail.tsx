@@ -21,6 +21,7 @@ import {
   termsChanges,
   useContract,
   useContractMutations,
+  useJobContracts,
   useContractProof,
   validateContract,
   validateParty,
@@ -512,7 +513,7 @@ function Termination({ lang, v, party }: { lang: Lang; v: ContractView; party: P
           {party ? t('Bên kia chưa gửi giải trình.', 'No reply from the other party yet.') : t('Chưa có giải trình.', 'No reply yet.')}
         </p>
       )}
-      {party === 'client' && <NextSteps lang={lang} jobId={v.contract.job_id} />}
+      {party === 'client' && <NextSteps lang={lang} jobId={v.contract.job_id} contractId={v.contract.id} />}
     </section>
   );
 }
@@ -555,15 +556,17 @@ type NextTab = 'job-applicants' | 'ai-matching';
 
 /**
  * The client's way on (Đợt 3 B8–B10): a job closed as hired is reopened first, with a deadline; once it is
- * open, the buttons go straight to its applicants or to AI Matching.
+ * open, the buttons go straight to its applicants or to AI Matching. Only the job's latest contract reopens
+ * it: an older terminated one of a job hired again since offers nothing (the server would answer 409).
  */
-function NextSteps({ lang, jobId }: { lang: Lang; jobId: string }) {
+function NextSteps({ lang, jobId, contractId }: { lang: Lang; jobId: string; contractId: string }) {
   const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
   const job = useJob(jobId).data?.job;
+  const latest = useJobContracts(jobId).data?.[0]; // newest first
   const [reopening, setReopening] = useState<{ to: NextTab; trigger: HTMLElement } | null>(null);
   if (!job) return null;
   const go = (to: NextTab) => requestOpen({ role: 'client', tab: to, jobId });
-  const closedHired = job.status === 'closed' && job.close_reason === 'hired';
+  const closedHired = job.status === 'closed' && job.close_reason === 'hired' && latest?.id === contractId;
   if (!closedHired && job.status !== 'open') return null;
   const click = (to: NextTab) => (e: React.MouseEvent<HTMLButtonElement>) => (closedHired ? setReopening({ to, trigger: e.currentTarget }) : go(to));
   return (

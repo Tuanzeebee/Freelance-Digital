@@ -90,7 +90,7 @@ func terminationView(notes []entity.TerminationNote) *TerminationView {
 // explanation. In one transaction, under the job and contract locks: the contract becomes terminated,
 // its status change and the note are logged, the freelancer's proposal is withdrawn (no
 // job.proposal_withdrawn: the client hears of the termination) and the other party gets
-// job.contract_terminated. The job stays closed as hired until its client reopens it. Terminating a
+// job.contract_terminated, with job.board_changed so open boards lock. The job stays closed as hired until its client reopens it. Terminating a
 // terminated contract again returns it unchanged, whoever asks.
 func (u *ContractUsecase) Terminate(ctx context.Context, v Viewer, id uuid.UUID, reasonCode, explanation string) (*ContractView, error) {
 	reasonCode, explanation = strings.TrimSpace(reasonCode), strings.TrimSpace(explanation)
@@ -131,7 +131,11 @@ func (u *ContractUsecase) Terminate(ctx context.Context, v Viewer, id uuid.UUID,
 				return err
 			}
 		}
-		return enqueueJobEvent(ctx, tx, TopicContractTerminated, contractEvent(c, j.Title, otherParty(c, role)))
+		if err := enqueueJobEvent(ctx, tx, TopicContractTerminated, contractEvent(c, j.Title, otherParty(c, role))); err != nil {
+			return err
+		}
+		// the board is read-only from now on: open board screens of both parties reload (a signal, no bell)
+		return enqueueJobEvent(ctx, tx, TopicBoardChanged, boardChangedEvent(c))
 	})
 	if err != nil {
 		return nil, fmt.Errorf("ContractUsecase.Terminate: %w", err)

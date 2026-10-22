@@ -29,7 +29,8 @@ const m = vi.hoisted(() => ({
   respond: vi.fn(),
   reopen: vi.fn(),
   open: vi.fn(),
-  // the job as its owner reads it (Đợt 3 B8: reopening a job closed as hired)
+  // the job as its owner reads it (Đợt 3 B8: reopening a job closed as hired), and its contracts, newest first
+  jobContracts: [] as { id: string; status: string }[],
   jobStatus: 'open',
   closeReason: '',
   deadline: '',
@@ -46,6 +47,7 @@ vi.mock('../../../lib/contracts', async (orig) => {
       update: mut(m.update), setParty: mut(m.setParty), send: mut(m.send), sign: mut(m.sign), decline: mut(m.decline), cancel: mut(m.cancel),
       terminate: mut(m.terminate), respond: mut(m.respond),
     }),
+    useJobContracts: () => ({ data: m.jobContracts }),
   };
 });
 vi.mock('./BoardTab', () => ({ default: (p: { myRole: string }) => <div data-testid="board-tab">{p.myRole}</div> }));
@@ -530,6 +532,7 @@ describe('ContractDetail termination', () => {
     m.jobStatus = 'closed';
     m.closeReason = 'hired';
     m.deadline = '';
+    m.jobContracts = [{ id: 'k1', status: 'terminated' }];
   });
   afterEach(cleanup);
 
@@ -630,6 +633,13 @@ describe('ContractDetail termination', () => {
     fireEvent.click(btn('Mời người thay thế'));
     expect(m.open).toHaveBeenCalledWith({ role: 'client', tab: 'ai-matching', jobId: 'j1' });
     expect(m.reopen).not.toHaveBeenCalled();
+  });
+
+  it('an older terminated contract of a job hired again offers no reopening (review fix)', () => {
+    m.jobContracts = [{ id: 'k2', status: 'signed' }, { id: 'k1', status: 'terminated' }];
+    show(terminated('client'));
+    expect(screen.queryByRole('button', { name: 'Mở lại job để tìm người mới' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Mời người thay thế' })).toBeNull();
   });
 
   it('a terminated contract keeps its task board tab', () => {

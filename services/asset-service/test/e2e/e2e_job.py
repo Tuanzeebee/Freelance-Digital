@@ -1523,9 +1523,12 @@ check("23d. F1 reopening -> 403; C with today as deadline -> 400 (fields.deadlin
 # 23e. the former contractor reads the reopened nda job as a summary, whatever they signed; F2 in full
 st, j = api("GET", f"/jobs/{j21}", None, f1)
 st2, j2 = api("GET", f"/jobs/{j21}", None, f2)
-check("23e. F1 (still holding a signed NDA) reads the reopened nda job as the summary only; F2 reads it in full",
-      st == 200 and summary_only(cdata(j)) and st2 == 200 and cdata(j2).get("access") == "full" and cdata(j2).get("job", {}).get("description"),
-      (st, cdata(j).get("access"), st2, cdata(j2).get("access")))
+st3, j3 = api("POST", f"/jobs/{j21}/nda/accept", {"nda_hash": h21}, f1)
+check("23e. F1 (still holding a signed NDA) reads the reopened nda job as the summary only and signing again is 409 TERMINATED_ON_JOB; "
+      "F2 reads it in full",
+      st == 200 and summary_only(cdata(j)) and st3 == 409 and err(j3).get("code") == "TERMINATED_ON_JOB"
+      and st2 == 200 and cdata(j2).get("access") == "full" and cdata(j2).get("job", {}).get("description"),
+      (st, cdata(j).get("access"), st3, j3, st2, cdata(j2).get("access")))
 
 # 23f. the replacement: F1 skipped when invited; F2 reconfirms, then a draft copies the chosen milestone of k21
 st_i, j_i = api("POST", f"/jobs/{j21}/invitations", {"freelancer_ids": [f1_id]}, c19)
