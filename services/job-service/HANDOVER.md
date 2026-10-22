@@ -511,6 +511,7 @@ Ngoài `ponytail:` còn các trần sau (không có comment):
 - **Audit khi xem màn hợp đồng (P3):** khung "Yêu cầu của job" đọc `GET /jobs/:id` bằng quyền của người xem. Với job NDA, đọc của freelancer được ghi `view_details` như mọi lần đọc (tối đa một dòng mỗi giờ mỗi tài khoản, `viewLogDedupe`, fail-closed); không thêm quyền đọc nào. Trình soạn của client dùng chung cache React Query.
 - **P1/P2 của [tối ưu form](../../docs/backlog/2026-10-22-toi-uu-form.md)** chưa làm (thông tin pháp lý điền sẵn chờ [hồ sơ pháp lý](../../docs/backlog/2026-10-22-ho-so-phap-ly.md) ở user-service; "Chia nhanh" milestone…). Chip mức phạt NDA hoãn tới khi mẫu NDA được rà soát pháp lý.
 - **Chữ escrow còn trong wizard và các màn khác** (spec Đợt 3 §2.3): chỉ câu cam kết đã sửa; các chỗ còn lại chờ owner quyết.
+- **Review cuối Phần A:** một lỗi Important đã sửa: `DashboardView` render trang ứng tuyển không có `key`, nên mở job khác (vd. từ thông báo) khi đang ở màn ứng tuyển sẽ giữ giá, số ngày và lời nhắn của job cũ; nay `key={job.id}`. Chưa có test cho chỗ này vì `DashboardView.test.tsx` đang có 6 test hỏng sẵn (hook Privy không có provider, việc riêng); thêm test khi file đó xanh lại.
 
 **Đợt 2 phần B (ADR-018, nhánh `feature/contracts-dot2`), việc còn mở:**
 - **Chờ owner:** duyệt ADR-018 (Proposed), chạy tay UAT U43–U50 (mục 9), chọn một PR cho cả Đợt 2 (nhánh `feature/contracts-dot2` đã chứa cả phần A và B).

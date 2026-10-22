@@ -1018,8 +1018,10 @@ export default function DashboardView({
                 transition={{ duration: 0.35, ease: "easeInOut" }}
               >
                 {selectedJobData && (
-                  <FreelancerApplyJobView 
-                    lang={lang} 
+                  // keyed by job: the form's prefilled price and days (and anything typed) belong to one job
+                  <FreelancerApplyJobView
+                    key={selectedJobData.job.id}
+                    lang={lang}
                     theme={theme}
                     job={selectedJobData}
                     onBack={() => {
