@@ -90,6 +90,25 @@ func main() {
 			}
 		}
 	}()
+	// Reminder round (plan 2026-10-22-dot3-phan-c, Q10): every ReminderInterval, safe on many pods.
+	reminders := usecase.NewReminderUsecase(store, usecase.ReminderTimings{PlanAfter: cfg.ReminderPlanAfter,
+		OverdueAfter: cfg.ReminderOverdueAfter, FinalAfter: cfg.ReminderFinalAfter, MilestoneBefore: cfg.ReminderMilestoneBefore})
+	reminderDone := make(chan struct{})
+	go func() {
+		defer close(reminderDone)
+		for {
+			if n, err := reminders.Run(ctx); err != nil {
+				log.Printf("reminder round: %v", err)
+			} else if n > 0 {
+				log.Printf("reminder round: %d reminder(s) sent", n)
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(cfg.ReminderInterval):
+			}
+		}
+	}()
 	go queue.RunConsumer(ctx, cfg.RabbitURL, map[string]queue.Handler{
 		queue.TopicAnchorConfirmed: chain.ApplyConfirmed,
 		queue.TopicAnchorFailed:    chain.ApplyFailed,
@@ -125,8 +144,8 @@ func main() {
 	<-sig
 	log.Println("shutting down...")
 	_ = app.ShutdownWithTimeout(10 * time.Second)
-	cancel() // stop the relay and the anchor rounds before the deferred pool and publisher close under them
-	for name, done := range map[string]chan struct{}{"outbox relay": relayDone, "anchor rounds": anchorDone} {
+	cancel() // stop the relay and the rounds before the deferred pool and publisher close under them
+	for name, done := range map[string]chan struct{}{"outbox relay": relayDone, "anchor rounds": anchorDone, "reminder rounds": reminderDone} {
 		select {
 		case <-done:
 		case <-time.After(10 * time.Second):

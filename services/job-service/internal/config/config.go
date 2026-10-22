@@ -32,6 +32,14 @@ type Config struct {
 	AnchorRetryAfter time.Duration
 	ExplorerURL      string
 
+	// Reminder round (plan 2026-10-22-dot3-phan-c, Q5, Q10): how often it runs and the delays of the
+	// levels, the same for every contract.
+	ReminderInterval        time.Duration
+	ReminderPlanAfter       time.Duration
+	ReminderOverdueAfter    time.Duration
+	ReminderFinalAfter      time.Duration
+	ReminderMilestoneBefore time.Duration
+
 	// Attachments: MinIO buckets, clamd, sealing key.
 	MinIOEndpoint       string
 	MinIOPublicEndpoint string // host browsers reach; presigned URLs bind it
@@ -95,6 +103,20 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 	cfg.ExplorerURL = getEnv("EXPLORER_URL", "https://testnet.snowtrace.io")
+	for _, d := range []struct {
+		to            *time.Duration
+		key, fallback string
+	}{
+		{&cfg.ReminderInterval, "REMINDER_INTERVAL", "15m"},
+		{&cfg.ReminderPlanAfter, "REMINDER_PLAN_AFTER", "24h"},
+		{&cfg.ReminderOverdueAfter, "REMINDER_OVERDUE_AFTER", "24h"},
+		{&cfg.ReminderFinalAfter, "REMINDER_FINAL_AFTER", "48h"},
+		{&cfg.ReminderMilestoneBefore, "REMINDER_MILESTONE_BEFORE", "24h"},
+	} {
+		if *d.to, err = duration(d.key, d.fallback); err != nil {
+			return nil, err
+		}
+	}
 	if cfg.AttachMaxBytes, err = strconv.ParseInt(getEnv("ATTACH_MAX_BYTES", "52428800"), 10, 64); err != nil || cfg.AttachMaxBytes <= 0 {
 		return nil, fmt.Errorf("config.Load: ATTACH_MAX_BYTES must be a positive integer")
 	}
