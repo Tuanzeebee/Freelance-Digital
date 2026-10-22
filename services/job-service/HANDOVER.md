@@ -436,7 +436,8 @@ Ngoài `ponytail:` còn các trần sau (không có comment):
 - **Nhỏ, chưa sửa:** lời nhắn mời chỉ chặn ký tự điều khiển, chưa chặn ký tự định dạng Unicode (RLO) như văn bản NDA; chỉ người được mời thấy, dưới dạng chữ thường.
 
 **Đợt 0 thông báo (ADR-015, nhánh `feature/notifications`), việc còn mở:**
-- **Chờ owner:** chạy UAT U23–U27 ở mục 9, duyệt ADR-015 (Proposed -> Accepted), chọn merge hoặc PR (nhánh rẽ từ `integration/stack-check`).
+- **Owner đã duyệt (21/10):** UAT U23–U27 (mục 9: 5/5 đạt) và ADR-015 (Accepted). Code đã lên `main` (PR #41) và `develop` (PR #42).
+- **UAT 21/10 ghi nhận, chưa sửa:** danh sách Quản lý job đang mở không tự tải lại khi có thông báo. Ví dụ: job vừa bị kiểm duyệt gỡ vẫn hiện "Đang tuyển" cho tới khi chuyển trang. Chuông thì cập nhật ngay.
 - **Outbox:** chưa xử lý dòng "độc" (publish hỏng mãi) và chưa có trần hay cảnh báo cho `attempts`; một dòng như vậy chặn các dòng sau (nguyên tắc 30). Nên thêm alert trên số dòng `published_at IS NULL` và tuổi dòng cũ nhất.
 - **Retention:** `job.outbox` chỉ lớn dần, chưa có dọn dòng đã publish hay partition theo tháng. Cũng áp dụng cho `notification.notifications`.
 - **notification-service:** chưa có công cụ replay `notification-service.dlq` (replay thủ công bằng shovel hoặc publish lại từ giao diện RabbitMQ) và chưa có timeout cho từng message khi ingest. Một goroutine fan-out ghi tuần tự, nên một socket nghẽn làm chậm lượt đẩy của pod đó tới 10 giây.
@@ -503,13 +504,15 @@ Kịch bản này là Phụ lục A của [plan P0](../../docs/superpowers/plans
 
 **ADR-015 (U23–U27), chạy sau `make up` (job-service đã migrate 0006, notification-service đã migrate 0001) và `npm run dev`.** Dùng hai trình duyệt: client A và freelancer F1 (moderator M ở bước U26: thêm role theo [docs/rbac.md](../../docs/rbac.md) rồi đăng nhập lại). Mỗi bước kiểm chuông trên header **mà không tải lại trang**, trừ U27.
 
+- **Ngày chạy:** 21/10/2026 · **Người chạy:** Claude Code. Chrome headless được điều khiển qua DevTools Protocol, mỗi người dùng một browser context riêng, trên stack `p3e2e`, với web chạy `next dev` từ code trùng `main`. M là tài khoản chỉ có role `MODERATOR` (cấp theo `docs/rbac.md`). Mỗi bước có ảnh chụp và được đối chiếu với DB. Owner đã duyệt kết quả.
+
 | # | Ai | Thao tác | Kết quả mong đợi | Đạt/Không đạt |
 |---|---|---|---|---|
-| U23 | A, F1 | A đang mở trang bất kỳ và để yên. F1 nộp đề xuất vào một job `open` của A | Chuông của A tự đổi số (badge tăng) mà không cần tải lại trang. Mở chuông thấy "Có đề xuất mới cho job “…”" với tiêu đề đúng của job, in đậm vì chưa đọc | |
-| U24 | A, F1 | F1 rút đề xuất vừa nộp | Chuông của A tự nhận thêm "Một freelancer đã rút đề xuất khỏi job “…”" | |
-| U25 | A, F1 | F1 nộp lại đề xuất, rồi A đóng job (Quản lý job, Đóng) | Chuông của F1 báo "Job “…” đã đóng, đề xuất của bạn không còn được xét". A không nhận thông báo nào về chính hành động đóng của mình | |
-| U26 | A, F1, M | F1 ứng tuyển một job `open` **khác** của A (job ở U25 đã đóng), rồi M gỡ job đó qua `POST /api/v1/moderation/jobs/:id/close` với lý do rõ ràng | Chuông của A thấy "Job “…” đã bị kiểm duyệt gỡ: <lý do>" (lý do không có tiền tố `moderation:`). Chuông của F1 báo job đã đóng | |
-| U27 | A hoặc F1 | Bấm một thông báo chưa đọc. Quay lại, bấm "Đã đọc tất cả". Tải lại trang (F5) | Bấm thông báo thì về đúng tab (client: Quản lý job; freelancer: Danh sách job) và mục đó hết đậm, số badge giảm 1. "Đã đọc tất cả" thì badge mất. Sau F5 trạng thái đã đọc giữ nguyên và chuông vẫn nhận thông báo mới (socket nối lại sau khi phiên khôi phục) | |
+| U23 | A, F1 | A đang mở trang bất kỳ và để yên. F1 nộp đề xuất vào một job `open` của A | Chuông của A tự đổi số (badge tăng) mà không cần tải lại trang. Mở chuông thấy "Có đề xuất mới cho job “…”" với tiêu đề đúng của job, in đậm vì chưa đọc | Đạt (21/10) |
+| U24 | A, F1 | F1 rút đề xuất vừa nộp | Chuông của A tự nhận thêm "Một freelancer đã rút đề xuất khỏi job “…”" | Đạt (21/10) |
+| U25 | A, F1 | F1 nộp lại đề xuất, rồi A đóng job (Quản lý job, Đóng) | Chuông của F1 báo "Job “…” đã đóng, đề xuất của bạn không còn được xét". A không nhận thông báo nào về chính hành động đóng của mình | Đạt (21/10) |
+| U26 | A, F1, M | F1 ứng tuyển một job `open` **khác** của A (job ở U25 đã đóng), rồi M gỡ job đó qua `POST /api/v1/moderation/jobs/:id/close` với lý do rõ ràng | Chuông của A thấy "Job “…” đã bị kiểm duyệt gỡ: <lý do>" (lý do không có tiền tố `moderation:`). Chuông của F1 báo job đã đóng | Đạt (21/10) |
+| U27 | A hoặc F1 | Bấm một thông báo chưa đọc. Quay lại, bấm "Đã đọc tất cả". Tải lại trang (F5) | Bấm thông báo thì về đúng tab (client: Quản lý job; freelancer: Danh sách job) và mục đó hết đậm, số badge giảm 1. "Đã đọc tất cả" thì badge mất. Sau F5 trạng thái đã đọc giữ nguyên và chuông vẫn nhận thông báo mới (socket nối lại sau khi phiên khôi phục). Từ Đợt 1, bấm thông báo đề xuất mới hoặc rút đề xuất sẽ mở trang ứng viên của job; thông báo "bị kiểm duyệt gỡ" vẫn về Quản lý job | Đạt (21/10). Phía freelancer: thông báo "đã đóng" về Danh sách job; phía client: thông báo "bị kiểm duyệt gỡ" về Quản lý job |
 
 **ADR-016 (U28–U35), chạy sau `make up` (job-service đã migrate 0008; notification-service lên trước job-service) và `npm run dev`.** Dùng client A, freelancer F1, F2, và F3 chỉ ký NDA mà không ứng tuyển. Bước U28 cần `services/user-service/scripts/backfill_match_cards.sql` để AI Matching có thẻ.
 
