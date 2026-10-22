@@ -1529,14 +1529,14 @@ check("23e. F1 (still holding a signed NDA) reads the reopened nda job as the su
 
 # 23f. the replacement: F1 skipped when invited; F2 reconfirms, then a draft copies the chosen milestone of k21
 st_i, j_i = api("POST", f"/jobs/{j21}/invitations", {"freelancer_ids": [f1_id]}, c19)
-rev = max((r["revision"] for r in cdata(api("GET", f"/jobs/{j21}/revisions", None, c19)[1]) or []), default=0)
+rev = max((r["revision"] for r in cdata(api("GET", f"/jobs/{j21}/revisions", None, c19)[1]).get("items") or []), default=0)
 st_rc, _ = api("POST", f"/me/proposals/{p21b}/reconfirm", {"revision": rev, "price_vnd": 6500000, "days": 12}, f2)
 prog = bdata(api("GET", BOARD, None, c19)[1]).get("milestone_progress", [])
 st, j = api("POST", f"/jobs/{j21}/contracts", {"proposal_id": p21b, "copy_from": {"contract_id": k21, "milestone_seqs": [2]}}, c19)
 k23 = cdata(j).get("contract", {})
 check("23f. inviting F1 -> skipped former_contractor; F2 reconfirms the new deadline; the old board gives milestone_progress for both milestones; "
       "C drafts for F2 copying k21's terms and milestone 2 only -> 201, renumbered 1",
-      st_i == 200 and cdata(j_i).get("skipped") == [{"freelancer_id": f1_id, "reason": "former_contractor"}] and st_rc == 200
+      st_i == 201 and cdata(j_i).get("skipped") == [{"freelancer_id": f1_id, "reason": "former_contractor"}] and st_rc == 200
       and [p_["seq"] for p_ in prog] == [1, 2] and st == 201 and k23.get("rights_kind") == "exclusive_license" and k23.get("license_term_months") == 24
       and [(m_["seq"], m_["title"]) for m_ in cdata(j).get("milestones", [])] == [(1, "Hoàn thiện")],
       (st_i, j_i, rev, st_rc, prog, st, j))
