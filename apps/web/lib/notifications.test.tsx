@@ -62,6 +62,25 @@ describe('notificationText', () => {
     ['job.contract_signed', { job_title: 'Logo', version: '3' }, 'Hợp đồng của job “Logo” đã được hai bên ký.', 'Both parties signed the contract for “Logo”.'],
     ['job.contract_declined', { job_title: 'Logo' }, 'Freelancer đã từ chối hợp đồng của job “Logo”.', 'The freelancer declined the contract for “Logo”.'],
     ['job.contract_cancelled', { job_title: 'Logo' }, 'Hợp đồng của job “Logo” đã bị huỷ.', 'The contract for “Logo” was cancelled.'],
+    [
+      'job.contract_terminated',
+      { job_title: 'Logo' },
+      'Bên kia đã chấm dứt hợp đồng của job “Logo”. Bạn có thể gửi giải trình.',
+      'The other party terminated the contract for “Logo”. You may send a reply.',
+    ],
+    [
+      'job.contract_termination_response',
+      { job_title: 'Logo' },
+      'Bên kia đã gửi giải trình về việc chấm dứt hợp đồng của job “Logo”.',
+      'The other party replied to the termination of the contract for “Logo”.',
+    ],
+    ['job.reopened', { job_title: 'Logo', fields: '', important: '' }, 'Job “Logo” đã mở lại, đề xuất của bạn vẫn đang được xét.', '“Logo” is open again; your proposal is still being considered.'],
+    [
+      'job.reopened',
+      { job_title: 'Logo', fields: 'deadline', important: '1' },
+      'Job “Logo” đã mở lại với hạn chót mới — hãy xác nhận lại đề xuất',
+      '“Logo” is open again with a new deadline — please reconfirm your proposal',
+    ],
     ['asset.detection_completed', { verdict: 'clean' }, 'Đã có kết quả kiểm tra tài sản (clean)', 'Asset check finished (clean)'],
     ['asset.registry_confirmed', { error: '' }, 'Tài sản đã được ghi lên blockchain', 'Asset recorded on chain'],
     ['asset.registry_confirmed', { error: 'revert' }, 'Ghi tài sản lên blockchain thất bại: revert', 'Recording the asset on chain failed: revert'],
@@ -98,6 +117,10 @@ describe('notificationTarget', () => {
       expect(notificationTarget(note(k, { contract_id: 'C' }))).toEqual({ tab: 'contracts', contractId: 'C' });
     }
     expect(notificationTarget(note('job.contract_signed'))).toEqual({ tab: 'contracts' });
+    for (const k of ['job.contract_terminated', 'job.contract_termination_response']) {
+      expect(notificationTarget(note(k, { contract_id: 'C' }))).toEqual({ tab: 'contracts', contractId: 'C' });
+    }
+    expect(notificationTarget(note('job.reopened', { job_id: 'J' }))).toEqual({ role: 'freelancer', tab: 'my-proposals' });
     expect(notificationTarget(note('x.y'))).toBeNull();
   });
 });

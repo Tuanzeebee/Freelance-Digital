@@ -215,7 +215,7 @@ export interface MyInvitation {
   job_status: JobStatus;
 }
 
-/** POST /jobs/:id/invitations. Skipped (not an error): already_invited, already_applied, own_account. */
+/** POST /jobs/:id/invitations. Skipped (not an error): already_invited, already_applied, own_account, former_contractor. */
 export interface InviteResult {
   invited: Invitation[];
   skipped: { freelancer_id: string; reason: string }[];
@@ -388,6 +388,15 @@ export function vnToday(now: Date): string {
 export function addDays(ymd: string, days: number): string {
   const [y, m, d] = ymd.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+/**
+ * The deadline the reopen form starts from (Đợt 3 B8): the job's own while it is still after today and
+ * within MAX_DAYS, else today + the job's duration (1 to MAX_DAYS days). The server checks it as on publishing.
+ */
+export function reopenDeadline(job: Pick<Job, 'deadline' | 'duration_days'>, today: string): string {
+  if (validDate(job.deadline) && job.deadline > today && job.deadline <= addDays(today, MAX_DAYS)) return job.deadline;
+  return addDays(today, Math.min(Math.max(job.duration_days || 1, 1), MAX_DAYS));
 }
 
 function validDate(s: string): boolean {
@@ -911,6 +920,11 @@ export function useJobMutations() {
     // The server parses a JSON body even when there is no reason.
     close: useMutation({
       mutationFn: (v: { id: string; reason?: string }) => api<Job>(`/jobs/${v.id}/close`, { body: { reason: v.reason ?? '' } }),
+      onSuccess,
+    }),
+    // a job closed as hired whose contract was terminated opens again with a deadline (Đợt 3 B8)
+    reopen: useMutation({
+      mutationFn: (v: { jobId: string; deadline: string }) => api<Job>(`/jobs/${v.jobId}/reopen`, { body: { deadline: v.deadline } }),
       onSuccess,
     }),
     remove: useMutation({ mutationFn: (id: string) => api<void>(`/jobs/${id}`, { method: 'DELETE' }), onSuccess }),

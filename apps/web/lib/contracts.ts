@@ -10,7 +10,7 @@ import { addDays, jobKeys, vnToday } from './jobs';
 
 type Lang = 'VN' | 'EN';
 
-export type ContractStatus = 'draft' | 'sent' | 'signed' | 'declined' | 'cancelled';
+export type ContractStatus = 'draft' | 'sent' | 'signed' | 'declined' | 'cancelled' | 'terminated';
 export type RightsKind = 'assignment' | 'exclusive_license' | 'non_exclusive_license';
 export type Portfolio = 'none' | 'after_days' | 'allowed';
 export type PartyRole = 'client' | 'freelancer';
@@ -86,6 +86,9 @@ export interface Contract {
   nda_version: number;
   decline_reason: string;
   cancel_reason: string;
+  /** Who terminated a terminated contract, and the reason code; "" otherwise. */
+  terminated_by: PartyRole | '';
+  termination_reason: string;
   sent_at: string | null;
   signed_at: string | null;
   closed_at: string | null;
@@ -114,6 +117,17 @@ export interface ContractView {
   previous: { version: number; terms: ContractTerms } | null;
   job_title: string;
   my_role: PartyRole | 'moderator';
+  /** How a terminated contract ended; null for any other status. */
+  termination: TerminationView | null;
+}
+
+/** The termination of a contract and the other party's one reply (Đợt 3 B3–B5). */
+export interface TerminationView {
+  by_role: PartyRole;
+  reason_code: string;
+  explanation: string;
+  at: string;
+  response: { role: PartyRole; text: string; at: string } | null;
 }
 
 export interface ContractListItem {
@@ -353,8 +367,87 @@ export function contractStatusLabel(s: ContractStatus, lang: Lang): string {
     signed: ['Đã ký', 'Signed'],
     declined: ['Bị từ chối', 'Declined'],
     cancelled: ['Đã huỷ', 'Cancelled'],
+    terminated: ['Đã chấm dứt', 'Terminated'],
   };
   return m[s][lang === 'VN' ? 0 : 1];
+}
+
+// --- terminating a signed contract (Đợt 3 B4, B12; mirrors services/job-service/internal/usecase/termination.go)
+
+export const MAX_TERMINATION_TEXT = 500;
+
+export interface TerminationReason {
+  code: string;
+  label: [vn: string, en: string];
+  /** Filled into an empty explanation when the reason is picked (A9). */
+  sample: [vn: string, en: string];
+  roles: PartyRole[];
+}
+
+const BOTH: PartyRole[] = ['client', 'freelancer'];
+
+/** In the order the form lists them; late and quality are the client's only. */
+export const TERMINATION_REASONS: TerminationReason[] = [
+  {
+    code: 'personal',
+    label: ['Lý do cá nhân / quá tải', 'Personal reasons / overloaded'],
+    sample: ['Vì lý do cá nhân, tôi không thể tiếp tục thực hiện hợp đồng này.', 'For personal reasons I cannot continue with this contract.'],
+    roles: BOTH,
+  },
+  {
+    code: 'out_of_scope',
+    label: ['Yêu cầu ngoài phạm vi', 'Requests outside the scope'],
+    sample: ['Các yêu cầu mới nằm ngoài phạm vi đã thoả thuận trong hợp đồng.', 'The new requests are outside the scope agreed in the contract.'],
+    roles: BOTH,
+  },
+  {
+    code: 'unreachable',
+    label: ['Không liên lạc được bên kia', 'Cannot reach the other party'],
+    sample: ['Tôi đã nhiều lần liên lạc nhưng không nhận được phản hồi từ bên kia.', 'I tried to reach the other party several times without an answer.'],
+    roles: BOTH,
+  },
+  {
+    code: 'late',
+    label: ['Freelancer không bắt đầu hoặc trễ hạn', 'The freelancer did not start or is late'],
+    sample: ['Freelancer chưa bắt đầu hoặc đã trễ hạn so với kế hoạch đã thoả thuận.', 'The freelancer has not started or is late against the agreed plan.'],
+    roles: ['client'],
+  },
+  {
+    code: 'quality',
+    label: ['Chất lượng không đạt tiêu chí', 'Quality does not meet the criteria'],
+    sample: ['Sản phẩm bàn giao chưa đạt tiêu chí nghiệm thu đã thoả thuận.', 'The delivered work does not meet the agreed acceptance criteria.'],
+    roles: ['client'],
+  },
+  {
+    code: 'other',
+    label: ['Khác', 'Other'],
+    sample: ['Tôi cần chấm dứt hợp đồng vì lý do sau:', 'I need to end the contract for this reason:'],
+    roles: BOTH,
+  },
+];
+
+/** The reasons a party may give. */
+export function reasonsFor(role: PartyRole): TerminationReason[] {
+  return TERMINATION_REASONS.filter((r) => r.roles.includes(role));
+}
+
+export function terminationReasonLabel(code: string, lang: Lang): string {
+  const r = TERMINATION_REASONS.find((x) => x.code === code);
+  return r ? r.label[lang === 'VN' ? 0 : 1] : code;
+}
+
+/** The explanation after picking `code`: the reason's sample when nothing was typed yet, else unchanged. */
+export function withSample(explanation: string, code: string, lang: Lang): string {
+  if (explanation.trim() !== '') return explanation;
+  const r = TERMINATION_REASONS.find((x) => x.code === code);
+  return r ? r.sample[lang === 'VN' ? 0 : 1] : explanation;
+}
+
+export function validateTermination(role: PartyRole, code: string, explanation: string, lang: Lang): Record<string, string> {
+  const { e, fail, signed } = checker(lang);
+  if (!reasonsFor(role).some((r) => r.code === code)) fail('reason_code', 'Chọn một lý do', 'Choose a reason');
+  signed('explanation', explanation, 1, MAX_TERMINATION_TEXT);
+  return e;
 }
 
 // --- queries and mutations
@@ -395,8 +488,15 @@ export function useContractMutations() {
   const qc = useQueryClient();
   const onSuccess = () => Promise.all([qc.invalidateQueries({ queryKey: contractKeys.all }), qc.invalidateQueries({ queryKey: jobKeys.all })]);
   return {
+    // copyFrom starts a replacement draft from the job's terminated contract (Đợt 3 B11)
     create: useMutation({
-      mutationFn: (v: { jobId: string; proposalId: string }) => api<ContractView>(`/jobs/${v.jobId}/contracts`, { body: { proposal_id: v.proposalId } }),
+      mutationFn: (v: { jobId: string; proposalId: string; copyFrom?: { contractId: string; milestoneSeqs: number[] } }) =>
+        api<ContractView>(`/jobs/${v.jobId}/contracts`, {
+          body: {
+            proposal_id: v.proposalId,
+            ...(v.copyFrom && { copy_from: { contract_id: v.copyFrom.contractId, milestone_seqs: v.copyFrom.milestoneSeqs } }),
+          },
+        }),
       onSuccess,
     }),
     update: useMutation({
@@ -420,6 +520,16 @@ export function useContractMutations() {
     }),
     cancel: useMutation({
       mutationFn: (v: { id: string; reason: string }) => api<ContractView>(`/contracts/${v.id}/cancel`, { body: { reason: v.reason } }),
+      onSuccess,
+    }),
+    // terminating locks the task board too: ['boards'] is boardKeys.all (boards.ts imports this file)
+    terminate: useMutation({
+      mutationFn: (v: { id: string; reasonCode: string; explanation: string }) =>
+        api<ContractView>(`/contracts/${v.id}/terminate`, { body: { reason_code: v.reasonCode, explanation: v.explanation } }),
+      onSuccess: () => Promise.all([onSuccess(), qc.invalidateQueries({ queryKey: ['boards'] })]),
+    }),
+    respond: useMutation({
+      mutationFn: (v: { id: string; text: string }) => api<ContractView>(`/contracts/${v.id}/termination-response`, { body: { text: v.text } }),
       onSuccess,
     }),
   };

@@ -64,7 +64,7 @@ function view(status: ContractView['contract']['status'], myRole: ContractView['
     contract: {
       id: 'k1', job_id: 'j1', proposal_id: 'p1', client_id: 'c1', freelancer_id: 'f1', status, version: 2, template: 'contract-v1',
       rights_kind: 'assignment', license_term_months: 0, territory: 'Việt Nam', field: '', portfolio: 'allowed', portfolio_days: 0,
-      nda_version: 0, decline_reason: '', cancel_reason: '', sent_at: status === 'draft' ? null : '2026-10-21T01:00:00Z', signed_at: null,
+      nda_version: 0, decline_reason: '', cancel_reason: '', terminated_by: '', termination_reason: '', sent_at: status === 'draft' ? null : '2026-10-21T01:00:00Z', signed_at: null,
       closed_at: null, created_at: '2026-10-21T00:00:00Z', updated_at: '2026-10-21T01:00:00Z',
     },
     contract_hash: HASH,
@@ -80,6 +80,7 @@ function view(status: ContractView['contract']['status'], myRole: ContractView['
     previous: null,
     job_title: 'Website nông sản',
     my_role: myRole,
+    termination: null,
     ...over,
   };
 }

@@ -90,6 +90,7 @@ const view = (over: Partial<BoardView> = {}): BoardView => ({
   my_role: 'freelancer',
   suggested_template: 'code',
   milestones: [],
+  milestone_progress: [],
   ...over,
 });
 

@@ -281,8 +281,11 @@ export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
         'Hợp đồng đã gửi cho freelancer. Sửa hợp đồng (đưa về nháp) rồi mới tạo phiên bản NDA mới; hai bên sẽ phải ký lại.',
       // task boards (plan 2026-10-21-dot2-phan-b)
       BOARD_EXISTS: 'Hợp đồng này đã có bảng task.',
-      BOARD_LOCKED: 'Hợp đồng đã huỷ, bảng chỉ còn để xem.',
+      BOARD_LOCKED: 'Hợp đồng đã kết thúc, bảng chỉ còn để xem.',
       COLUMN_NOT_EMPTY: 'Chuyển hết thẻ sang cột khác trước (kể cả thẻ đã lưu trữ).',
+      // terminations (plan 2026-10-22-dot3-phan-b)
+      TERMINATED_ON_JOB: 'Hợp đồng của bạn ở job này đã bị chấm dứt nên bạn không thể ứng tuyển lại.',
+      ALREADY_RESPONDED: 'Bạn đã gửi giải trình cho lần chấm dứt này rồi.',
     };
     const known = lang === 'VN' && vn[err.code];
     if (known) return known;

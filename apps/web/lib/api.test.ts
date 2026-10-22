@@ -96,7 +96,7 @@ describe('api', () => {
     expect(errorMessage(new ApiError(400, 'WALLET_REQUIRED', 'x'), 'VN')).toMatch(/ví/);
     expect(errorMessage(new ApiError(400, 'WALLET_REQUIRED', 'raw'), 'EN')).toBe('raw');
     expect(errorMessage(new ApiError(409, 'ALREADY_PURCHASED', 'x'), 'VN')).toMatch(/đã mua/);
-    expect(errorMessage(new ApiError(409, 'BOARD_LOCKED', 'x'), 'VN')).toBe('Hợp đồng đã huỷ, bảng chỉ còn để xem.');
+    expect(errorMessage(new ApiError(409, 'BOARD_LOCKED', 'x'), 'VN')).toBe('Hợp đồng đã kết thúc, bảng chỉ còn để xem.');
     expect(errorMessage(new ApiError(409, 'COLUMN_NOT_EMPTY', 'x'), 'VN')).toMatch(/Chuyển hết thẻ sang cột khác trước/);
     expect(errorMessage(new ApiError(409, 'BOARD_EXISTS', 'x'), 'VN')).toMatch(/đã có bảng task/);
     expect(errorMessage(new ApiError(403, 'EMBEDDED_WALLET_USE_PRIVY', 'x'), 'VN')).toMatch(/Google, GitHub/);

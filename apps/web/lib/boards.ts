@@ -93,11 +93,24 @@ export interface BoardView {
   archived: BoardCard[];
   summary: BoardSummary;
   timeline: BoardEvent[];
-  /** The contract is cancelled: read-only for both sides. */
+  /** The contract is cancelled or terminated: read-only for both sides. */
   locked: boolean;
   my_role: PartyRole | 'moderator';
   suggested_template: BoardTemplate;
   milestones: Milestone[];
+  /** One per milestone, in their order: the progress of the cards tagged with it (Đợt 3 B11). */
+  milestone_progress: MilestoneProgress[];
+}
+
+export interface MilestoneProgress {
+  seq: number;
+  percent: number;
+  units_total: number;
+}
+
+/** The milestones a replacement draft copies by default: those not done, and those without cards. */
+export function defaultCopySeqs(progress: MilestoneProgress[]): number[] {
+  return progress.filter((p) => p.percent < 100 || p.units_total === 0).map((p) => p.seq);
 }
 
 export interface ChecklistInput {

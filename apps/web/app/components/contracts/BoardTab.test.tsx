@@ -47,6 +47,7 @@ function boardView(over: Partial<BoardView> = {}): BoardView {
     my_role: 'freelancer',
     suggested_template: 'uiux',
     milestones: [{ id: 'm1', seq: 1, title: 'Giai đoạn 1', amount_vnd: 5_000_000, due_date: '2030-01-01', review_days: 5, max_revisions: 2 }],
+    milestone_progress: [{ seq: 1, percent: 0, units_total: 0 }],
     ...over,
   };
 }
