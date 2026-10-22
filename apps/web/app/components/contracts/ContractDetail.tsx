@@ -31,7 +31,7 @@ import {
 import { formatDate } from '../../../lib/format';
 import { useJob } from '../../../lib/jobs';
 import MoneyInput from '../client/MoneyInput';
-import { DetailsLayout, Dialog, DIALOG_BTN, FilterTabs } from '../project-ui';
+import { ChoiceChips, DetailsLayout, Dialog, DIALOG_BTN, FilterTabs } from '../project-ui';
 import BoardTab from './BoardTab';
 
 type Lang = 'VN' | 'EN';
@@ -44,6 +44,15 @@ const INPUT =
   'w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white';
 const BADGE = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20';
 const ERR = 'text-[11px] font-bold text-red-600 dark:text-red-400';
+
+/** Quick picks of the editor (spec Đợt 3 A8), all within the contract rules (spec Đợt 2 D5). */
+const PICKS = {
+  reviewDays: [3, 5, 7, 14], // 3..14
+  revisions: [0, 1, 2, 3], // 0..3
+  licenseMonths: [12, 24, 36, 60], // 1..120
+  portfolioDays: [30, 60, 90, 180], // 1..365
+};
+const TERRITORIES: [string, string][] = [['Việt Nam', 'Vietnam'], ['Đông Nam Á', 'Southeast Asia'], ['Toàn cầu', 'Worldwide']];
 
 const RIGHTS: [RightsKind, string, string][] = [
   ['assignment', 'Client nắm quyền tài sản với sản phẩm; freelancer giữ quyền nhân thân (đứng tên tác giả).', 'The client owns the economic rights; the freelancer keeps the moral rights (credited as author).'],
@@ -556,11 +565,15 @@ function Editor({ lang, v, onUnsaved }: { lang: Lang; v: ContractView; onUnsaved
     }
   };
 
-  // every number of the editor is required (review days, revisions, license term, portfolio days)
-  const num = (id: string, label: string, value: number, onChange: (n: number) => void, error?: string) => (
+  // every number of the editor is required (review days, revisions, license term, portfolio days); each has
+  // quick picks that only fill the field in
+  const num = (id: string, label: string, value: number, onChange: (n: number) => void, error: string | undefined,
+    picks: { values: number[]; unit: [string, string]; ariaLabel: string }) => (
     <Field id={id} label={label} error={error} required>
       <input id={id} type="number" inputMode="numeric" value={value} onChange={(e) => onChange(Number(e.target.value))} className={INPUT}
         aria-required aria-invalid={!!error} aria-describedby={error ? `${id}-err` : undefined} />
+      <ChoiceChips ariaLabel={picks.ariaLabel} value={value} onPick={onChange}
+        options={picks.values.map((n) => ({ value: n, label: `${n} ${t(...picks.unit)}` }))} />
     </Field>
   );
 
@@ -605,8 +618,10 @@ function Editor({ lang, v, onUnsaved }: { lang: Lang; v: ContractView; onUnsaved
                 </Field>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 items-end">
-                {num(`ms-${i}-review`, t(`Ngày nghiệm thu milestone ${n}`, `Milestone ${n} review days`), r.review_days, (x) => setRow(i, { review_days: x }), errors[k('review_days')])}
-                {num(`ms-${i}-rev`, t(`Số lần sửa milestone ${n}`, `Milestone ${n} revisions`), r.max_revisions, (x) => setRow(i, { max_revisions: x }), errors[k('max_revisions')])}
+                {num(`ms-${i}-review`, t(`Ngày nghiệm thu milestone ${n}`, `Milestone ${n} review days`), r.review_days, (x) => setRow(i, { review_days: x }), errors[k('review_days')],
+                  { values: PICKS.reviewDays, unit: ['ngày', 'days'], ariaLabel: t(`Chọn nhanh ngày nghiệm thu milestone ${n}`, `Quick pick: milestone ${n} review days`) })}
+                {num(`ms-${i}-rev`, t(`Số lần sửa milestone ${n}`, `Milestone ${n} revisions`), r.max_revisions, (x) => setRow(i, { max_revisions: x }), errors[k('max_revisions')],
+                  { values: PICKS.revisions, unit: ['lần', 'times'], ariaLabel: t(`Chọn nhanh số lần sửa milestone ${n}`, `Quick pick: milestone ${n} revisions`) })}
                 <button type="button" disabled={rows.length <= 1} onClick={() => setRows(rows.filter((_, j) => j !== i))} className={DIALOG_BTN.cancel}>
                   {t(`Xoá milestone ${n}`, `Remove milestone ${n}`)}
                 </button>
@@ -635,9 +650,12 @@ function Editor({ lang, v, onUnsaved }: { lang: Lang; v: ContractView; onUnsaved
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {terms.rights_kind !== 'assignment' &&
-            num('license-term', t('Thời hạn license (tháng)', 'License term (months)'), terms.license_term_months, (x) => set({ license_term_months: x }), errors.license_term_months)}
+            num('license-term', t('Thời hạn license (tháng)', 'License term (months)'), terms.license_term_months, (x) => set({ license_term_months: x }), errors.license_term_months,
+              { values: PICKS.licenseMonths, unit: ['tháng', 'months'], ariaLabel: t('Chọn nhanh thời hạn license', 'Quick pick: license term') })}
           <Field id="territory" label={t('Lãnh thổ', 'Territory')} error={errors.territory} required>
             <input id="territory" aria-required value={terms.territory} maxLength={100} onChange={(e) => set({ territory: e.target.value })} className={INPUT} />
+            <ChoiceChips ariaLabel={t('Chọn nhanh lãnh thổ', 'Quick pick: territory')} value={terms.territory} onPick={(x) => set({ territory: x })}
+              options={TERRITORIES.map(([vn, en]) => ({ value: vn, label: t(vn, en) }))} />
           </Field>
           <Field id="field" label={t('Lĩnh vực', 'Field')} error={errors.field}>
             <input id="field" value={terms.field} maxLength={200} onChange={(e) => set({ field: e.target.value })} className={INPUT} />
@@ -654,7 +672,8 @@ function Editor({ lang, v, onUnsaved }: { lang: Lang; v: ContractView; onUnsaved
             </select>
           </Field>
           {terms.portfolio === 'after_days' &&
-            num('portfolio-days', t('Portfolio sau (ngày)', 'Portfolio after (days)'), terms.portfolio_days, (x) => set({ portfolio_days: x }), errors.portfolio_days)}
+            num('portfolio-days', t('Portfolio sau (ngày)', 'Portfolio after (days)'), terms.portfolio_days, (x) => set({ portfolio_days: x }), errors.portfolio_days,
+              { values: PICKS.portfolioDays, unit: ['ngày', 'days'], ariaLabel: t('Chọn nhanh số ngày portfolio', 'Quick pick: portfolio days') })}
         </div>
       </fieldset>
 

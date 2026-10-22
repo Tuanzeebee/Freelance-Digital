@@ -344,6 +344,53 @@ describe('ContractDetail', () => {
     expect(m.send).not.toHaveBeenCalled();
   });
 
+  describe('quick picks in the editor (spec Đợt 3 A8)', () => {
+    const group = (name: string) => screen.getByRole('group', { name });
+    const chip = (g: string, name: string) => within(group(g)).getByRole('button', { name });
+    const pressed = (g: string) =>
+      within(group(g)).getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent);
+
+    it('a chip fills its field and is saved exactly as a typed value would be', async () => {
+      show(view('draft', 'client'));
+      expect(pressed('Chọn nhanh ngày nghiệm thu milestone 1')).toEqual(['5 ngày']);
+      fireEvent.click(chip('Chọn nhanh ngày nghiệm thu milestone 1', '7 ngày'));
+      expect((screen.getByLabelText('Ngày nghiệm thu milestone 1') as HTMLInputElement).value).toBe('7');
+      expect(pressed('Chọn nhanh ngày nghiệm thu milestone 1')).toEqual(['7 ngày']);
+      fireEvent.click(chip('Chọn nhanh số lần sửa milestone 1', '0 lần'));
+      fireEvent.click(chip('Chọn nhanh lãnh thổ', 'Toàn cầu'));
+      fireEvent.click(btn('Lưu nháp'));
+      await waitFor(() => expect(m.update).toHaveBeenCalled());
+      const input = m.update.mock.calls[0][0].input;
+      expect([input.territory, input.milestones[0].review_days, input.milestones[0].max_revisions]).toEqual(['Toàn cầu', 7, 0]);
+    });
+
+    it('a typed value presses no chip and the field stays editable', () => {
+      show(view('draft', 'client'));
+      fireEvent.change(screen.getByLabelText('Lãnh thổ'), { target: { value: 'Việt Nam và Lào' } });
+      expect(pressed('Chọn nhanh lãnh thổ')).toEqual([]);
+      fireEvent.change(screen.getByLabelText('Ngày nghiệm thu milestone 1'), { target: { value: '10' } });
+      expect(pressed('Chọn nhanh ngày nghiệm thu milestone 1')).toEqual([]);
+    });
+
+    it('license and portfolio chips only show when their field does, and stay within the contract rules', () => {
+      show(view('draft', 'client'));
+      expect(screen.queryByRole('group', { name: 'Chọn nhanh thời hạn license' })).toBeNull();
+      expect(screen.queryByRole('group', { name: 'Chọn nhanh số ngày portfolio' })).toBeNull();
+      fireEvent.click(screen.getByLabelText(/License không độc quyền/));
+      fireEvent.click(chip('Chọn nhanh thời hạn license', '24 tháng'));
+      expect((screen.getByLabelText('Thời hạn license (tháng)') as HTMLInputElement).value).toBe('24');
+      fireEvent.change(screen.getByLabelText('Portfolio'), { target: { value: 'after_days' } });
+      fireEvent.click(chip('Chọn nhanh số ngày portfolio', '90 ngày'));
+      expect((screen.getByLabelText('Portfolio sau (ngày)') as HTMLInputElement).value).toBe('90');
+      const names = (g: string) => within(group(g)).getAllByRole('button').map((b) => b.textContent);
+      expect(names('Chọn nhanh ngày nghiệm thu milestone 1')).toEqual(['3 ngày', '5 ngày', '7 ngày', '14 ngày']); // 3..14
+      expect(names('Chọn nhanh số lần sửa milestone 1')).toEqual(['0 lần', '1 lần', '2 lần', '3 lần']); // 0..3
+      expect(names('Chọn nhanh thời hạn license')).toEqual(['12 tháng', '24 tháng', '36 tháng', '60 tháng']); // 1..120
+      expect(names('Chọn nhanh số ngày portfolio')).toEqual(['30 ngày', '60 ngày', '90 ngày', '180 ngày']); // 1..365
+      expect(names('Chọn nhanh lãnh thổ')).toEqual(['Việt Nam', 'Đông Nam Á', 'Toàn cầu']);
+    });
+  });
+
   it('client draft: send saves the terms, then the client identity, then sends', async () => {
     const calls: string[] = [];
     m.update.mockImplementation(async () => calls.push('update'));
