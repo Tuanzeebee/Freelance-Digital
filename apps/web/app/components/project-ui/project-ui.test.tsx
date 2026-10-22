@@ -3,10 +3,35 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Users } from 'lucide-react';
 
-import { DetailsLayout, FilterTabs, ProgressBar, ProjectCard, StatCard } from '.';
+import { ChoiceChips, DetailsLayout, FilterTabs, ProgressBar, ProjectCard, StatCard } from '.';
 
 describe('project-ui', () => {
   afterEach(cleanup);
+
+  it('ChoiceChips: a labelled group of plain buttons, the matching one pressed, picking calls onPick', () => {
+    const onPick = vi.fn();
+    const onSubmit = vi.fn((e: React.FormEvent) => e.preventDefault());
+    const { rerender } = render(
+      <form onSubmit={onSubmit}>
+        <ChoiceChips ariaLabel="Chọn nhanh ngày nghiệm thu" options={[3, 5, 7].map((n) => ({ value: n, label: `${n} ngày` }))} value={5} onPick={onPick} />
+      </form>,
+    );
+    const group = screen.getByRole('group', { name: 'Chọn nhanh ngày nghiệm thu' });
+    const chips = Array.from(group.querySelectorAll('button'));
+    expect(chips.map((b) => b.getAttribute('type'))).toEqual(['button', 'button', 'button']);
+    expect(chips.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
+    fireEvent.click(screen.getByRole('button', { name: '7 ngày' }));
+    expect(onPick).toHaveBeenCalledWith(7);
+    expect(onSubmit).not.toHaveBeenCalled();
+    rerender(
+      <form onSubmit={onSubmit}>
+        <ChoiceChips ariaLabel="Chọn nhanh ngày nghiệm thu" options={[{ value: 3, label: '3 ngày' }]} value={null} onPick={onPick} disabled />
+      </form>,
+    );
+    const only = screen.getByRole('button', { name: '3 ngày' }) as HTMLButtonElement;
+    expect(only.disabled).toBe(true);
+    expect(only.getAttribute('aria-pressed')).toBe('false');
+  });
 
   it('FilterTabs: a tablist whose active tab is selected, with counts, calling onChange', () => {
     const onChange = vi.fn();

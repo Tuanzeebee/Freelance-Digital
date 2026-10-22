@@ -5,3 +5,4 @@ export { default as ProgressBar } from './ProgressBar';
 export { default as ProjectCard, type CardMeta } from './ProjectCard';
 export { default as DetailsLayout } from './DetailsLayout';
 export { default as Dialog, DIALOG_BTN } from './Dialog';
+export { default as ChoiceChips, type ChoiceChip } from './ChoiceChips';
