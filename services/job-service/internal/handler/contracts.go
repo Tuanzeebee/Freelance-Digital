@@ -26,6 +26,9 @@ func (h *Handler) registerContracts(api fiber.Router, requireIdentity, optionalI
 	// Đợt 3 part B: a signed contract is terminated, and the other party may answer once
 	api.Post("/contracts/:id/terminate", requireIdentity, write, h.terminateContract)
 	api.Post("/contracts/:id/termination-response", requireIdentity, write, h.respondToTermination)
+	// Đợt 3 part C: the freelancer's start plan and progress updates on a signed contract
+	api.Post("/contracts/:id/start-plan", requireIdentity, write, h.startPlan)
+	api.Post("/contracts/:id/progress", requireIdentity, write, h.updateProgress)
 	api.Post("/jobs/:id/reopen", requireIdentity, write, h.reopenJob)
 }
 
@@ -251,6 +254,40 @@ func (h *Handler) respondToTermination(c *fiber.Ctx) error {
 		cv, err := h.Contracts.RespondToTermination(c.Context(), v, id, req.Text)
 		if err != nil {
 			return fail(c, "termination response", err)
+		}
+		return OK(c, cv)
+	})
+}
+
+func (h *Handler) startPlan(c *fiber.Ctx) error {
+	return withContract(c, func(v usecase.Viewer, id uuid.UUID) error {
+		var req struct {
+			StartDate string `json:"start_date"`
+			Note      string `json:"note"`
+		}
+		if !parsed(c, &req) {
+			return nil
+		}
+		cv, err := h.Contracts.StartPlan(c.Context(), v, id, req.StartDate, req.Note)
+		if err != nil {
+			return fail(c, "start plan", err)
+		}
+		return OK(c, cv)
+	})
+}
+
+func (h *Handler) updateProgress(c *fiber.Ctx) error {
+	return withContract(c, func(v usecase.Viewer, id uuid.UUID) error {
+		var req struct {
+			Note         string  `json:"note"`
+			ExpectedDate *string `json:"expected_date"`
+		}
+		if !parsed(c, &req) {
+			return nil
+		}
+		cv, err := h.Contracts.UpdateProgress(c.Context(), v, id, req.Note, req.ExpectedDate)
+		if err != nil {
+			return fail(c, "progress update", err)
 		}
 		return OK(c, cv)
 	})
