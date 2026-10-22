@@ -458,7 +458,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
   const [appliedAISuggestion, setAppliedAISuggestion] = useState(false);
 
   // Step 5: Xem trước & Đăng
-  const [agreedTerms, setAgreedTerms] = useState(true);
+  const [agreedTerms, setAgreedTerms] = useState(false); // consent is never pre-ticked
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Notification Toast
@@ -701,7 +701,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       
       step5Title: "Xem trước & Xác nhận Đăng Job",
       step5Desc: "Kiểm tra lại toàn bộ thông tin dự án trước khi phát hành lên sàn đấu thầu.",
-      termsLabel: "Tôi cam kết thông tin chính xác và đồng ý với điều khoản Smart Escrow của Prova.",
+      termsLabel: "Tôi cam kết thông tin job là chính xác và không vi phạm pháp luật hay quyền của bên thứ ba.",
       readyToMatch: "AI Matching Engine sẽ tìm kiếm freelancer phù hợp ngay sau khi đăng."
     },
     EN: {
@@ -884,7 +884,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       
       step5Title: "Preview & Confirm Publication",
       step5Desc: "Review all project specifications before broadcasting to the decentralized talent pool.",
-      termsLabel: "I confirm the job details are accurate and agree to Prova Smart Escrow terms.",
+      termsLabel: "I confirm the job details are accurate and do not infringe the law or anyone else's rights.",
       readyToMatch: "AI Matching Engine is primed to identify top matching candidates immediately."
     }
   }[lang];
