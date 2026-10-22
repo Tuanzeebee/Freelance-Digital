@@ -66,11 +66,11 @@ type jobEvent struct {
 	JobTitle      string    `json:"job_title"`
 	ClientID      uuid.UUID `json:"client_id"`
 	// ContractID: the contract events (wave 2); with Version and RecipientIDs, never terms or amounts.
-	ContractID    uuid.UUID `json:"contract_id,omitzero"`
-	ProposalID    uuid.UUID `json:"proposal_id,omitzero"`
-	FreelancerID  uuid.UUID `json:"freelancer_id,omitzero"`
-	ClosedBy      string    `json:"closed_by,omitempty"`
-	Reason        string    `json:"reason,omitempty"`
+	ContractID   uuid.UUID `json:"contract_id,omitzero"`
+	ProposalID   uuid.UUID `json:"proposal_id,omitzero"`
+	FreelancerID uuid.UUID `json:"freelancer_id,omitzero"`
+	ClosedBy     string    `json:"closed_by,omitempty"`
+	Reason       string    `json:"reason,omitempty"`
 	// ApplicantIDs: nil is left out (proposal events), an empty non-nil slice is written as [] so a
 	// job.closed with no applicants still has the key. closedEvent guarantees non-nil.
 	ApplicantIDs []uuid.UUID `json:"applicant_ids,omitzero"`
@@ -87,10 +87,10 @@ type jobEvent struct {
 	RecipientIDs []uuid.UUID `json:"recipient_ids,omitzero"`
 	// job.contract_reminder and job.contract_overdue: the reminder kind, its level and the milestone it is
 	// about (0, left out, when none); never a date or a note.
-	Reminder     string `json:"reminder,omitempty"`
-	Level        int    `json:"level,omitempty"`
-	MilestoneSeq int    `json:"milestone_seq,omitempty"`
-	OccurredAt   time.Time   `json:"occurred_at"`
+	Reminder     string    `json:"reminder,omitempty"`
+	Level        int       `json:"level,omitempty"`
+	MilestoneSeq int       `json:"milestone_seq,omitempty"`
+	OccurredAt   time.Time `json:"occurred_at"`
 }
 
 // proposalEvent is the payload of job.proposal_submitted and job.proposal_withdrawn.

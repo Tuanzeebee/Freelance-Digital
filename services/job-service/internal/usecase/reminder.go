@@ -103,4 +103,3 @@ func hasMilestoneReminder(ds []dueReminder) bool {
 	}
 	return false
 }
-

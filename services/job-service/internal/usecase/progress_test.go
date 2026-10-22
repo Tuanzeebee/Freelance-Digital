@@ -10,7 +10,9 @@ import (
 )
 
 // vnTime is a wall-clock time in Vietnam.
-func vnTime(y int, m time.Month, d, h, min int) time.Time { return time.Date(y, m, d, h, min, 0, 0, vnLoc) }
+func vnTime(y int, m time.Month, d, h, min int) time.Time {
+	return time.Date(y, m, d, h, min, 0, 0, vnLoc)
+}
 
 func wantField(t *testing.T, err error, field, name string) {
 	t.Helper()
