@@ -139,12 +139,13 @@ type ReminderFacts struct {
 	LastResponse *time.Time
 }
 
-// SignedReminderFacts reads the facts of every signed contract with four queries, oldest signature
-// first. It takes no lock: the round re-reads a contract under its locks before writing anything.
-func (s *Store) SignedReminderFacts(ctx context.Context, actions []string) ([]ReminderFacts, error) {
+// SignedReminderFacts reads the facts of the signed contracts among ids (every signed contract when ids
+// is nil) with four queries, oldest signature first. It takes no lock: the reminder round re-reads a
+// contract under its locks before writing anything.
+func (s *Store) SignedReminderFacts(ctx context.Context, actions []string, ids []uuid.UUID) ([]ReminderFacts, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+contractCols+`, j.title, `+responseSQL+`
 		FROM job.contracts c JOIN job.jobs j ON j.id = c.job_id
-		WHERE c.status = 'signed' ORDER BY c.signed_at, c.id`, actions)
+		WHERE c.status = 'signed' AND ($2::uuid[] IS NULL OR c.id = ANY($2)) ORDER BY c.signed_at, c.id`, actions, ids)
 	if err != nil {
 		return nil, fmt.Errorf("Store.SignedReminderFacts: %w", err)
 	}
@@ -160,7 +161,7 @@ func (s *Store) SignedReminderFacts(ctx context.Context, actions []string) ([]Re
 	if len(facts) == 0 {
 		return nil, nil
 	}
-	ids := make([]uuid.UUID, len(facts))
+	ids = make([]uuid.UUID, len(facts))
 	at := make(map[uuid.UUID]*ReminderFacts, len(facts))
 	for i := range facts {
 		ids[i], at[facts[i].Contract.ID] = facts[i].Contract.ID, &facts[i]

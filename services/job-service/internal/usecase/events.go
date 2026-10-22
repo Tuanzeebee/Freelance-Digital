@@ -38,6 +38,12 @@ const (
 	TopicContractTerminationResponse = "job.contract_termination_response"
 	// Wave 2 part B: a signal for open board screens, never a notification.
 	TopicBoardChanged = "job.board_changed"
+	// Đợt 3 part C (plan 2026-10-22-dot3-phan-c, Q9): the freelancer's start plan and progress updates to
+	// the client; reminders to the freelancer (level 1) and warnings to both parties (levels 2 and 3).
+	TopicContractStartPlanned = "job.contract_start_planned"
+	TopicContractProgress     = "job.contract_progress"
+	TopicContractReminder     = "job.contract_reminder"
+	TopicContractOverdue      = "job.contract_overdue"
 )
 
 // eventSchemaVersion is the schema_version of every payload below.
@@ -79,6 +85,11 @@ type jobEvent struct {
 	// signed or applied yet, since the event is also the record of the version (D16).
 	Version      int         `json:"version,omitempty"`
 	RecipientIDs []uuid.UUID `json:"recipient_ids,omitzero"`
+	// job.contract_reminder and job.contract_overdue: the reminder kind, its level and the milestone it is
+	// about (0, left out, when none); never a date or a note.
+	Reminder     string `json:"reminder,omitempty"`
+	Level        int    `json:"level,omitempty"`
+	MilestoneSeq int    `json:"milestone_seq,omitempty"`
 	OccurredAt   time.Time   `json:"occurred_at"`
 }
 

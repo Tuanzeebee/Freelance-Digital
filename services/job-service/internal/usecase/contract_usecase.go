@@ -76,6 +76,7 @@ type ContractView struct {
 	JobTitle     string                     `json:"job_title"`
 	MyRole       string                     `json:"my_role"`     // client | freelancer | moderator
 	Termination  *TerminationView           `json:"termination"` // nil unless terminated
+	Progress     *ProgressView              `json:"progress"`    // nil unless signed or terminated
 }
 
 // ContractListItem is one row of GET /me/contracts.
@@ -84,6 +85,8 @@ type ContractListItem struct {
 	JobTitle string           `json:"job_title"`
 	MyRole   string           `json:"my_role"`
 	Board    *BoardBrief      `json:"board"` // nil until the freelancer creates the task board
+	// ProgressLevel is the current reminder level of a signed contract (0-3, plan 2026-10-22-dot3-phan-c Q7).
+	ProgressLevel int `json:"progress_level"`
 }
 
 // BoardBrief is the progress of a contract's task board, for lists.
@@ -484,6 +487,11 @@ func (u *ContractUsecase) Get(ctx context.Context, v *Viewer, id uuid.UUID) (*Co
 		}
 		out.Termination = terminationView(notes)
 	}
+	if c.Status == contractSigned || c.Status == contractTerminated {
+		if out.Progress, err = u.progressView(ctx, c, out.Milestones); err != nil {
+			return nil, fmt.Errorf("ContractUsecase.Get: %w", err)
+		}
+	}
 	return out, nil
 }
 
@@ -520,9 +528,20 @@ func (u *ContractUsecase) Mine(ctx context.Context, v Viewer, role string) ([]Co
 	if err != nil {
 		return nil, fmt.Errorf("ContractUsecase.Mine: %w", err)
 	}
+	var signed []uuid.UUID
+	for _, r := range rows {
+		if r.Contract.Status == contractSigned {
+			signed = append(signed, r.Contract.ID)
+		}
+	}
+	levels, err := u.progressLevels(ctx, signed)
+	if err != nil {
+		return nil, fmt.Errorf("ContractUsecase.Mine: %w", err)
+	}
 	out := make([]ContractListItem, len(rows))
 	for i, r := range rows {
-		out[i] = ContractListItem{Contract: r.Contract, JobTitle: r.JobTitle, MyRole: role, Board: briefs[r.Contract.ID]}
+		out[i] = ContractListItem{Contract: r.Contract, JobTitle: r.JobTitle, MyRole: role, Board: briefs[r.Contract.ID],
+			ProgressLevel: levels[r.Contract.ID]}
 	}
 	return out, nil
 }
