@@ -64,23 +64,28 @@ func TestReminderRun_Escalates_OneLevelPerRound(t *testing.T) {
 	c, f, jobID, id := e.startToday()
 	now := time.Now()
 	e.round(now)
-	e.round(now)
+	if got := e.reminderKinds(id); len(got) != 0 {
+		t.Fatalf("right after planning to start today: %v", got)
+	}
+	e.round(now.Add(25 * time.Hour))
+	e.round(now.Add(25 * time.Hour))
 	if got := e.reminderKinds(id); !slices.Equal(got, []string{"start_due/1"}) {
-		t.Fatalf("after the start day began: %v", got)
+		t.Fatalf("a day after the plan: %v", got)
 	}
 	rows := e.outbox(jobID, TopicContractReminder)
 	if len(rows) != 1 || !slices.Equal(uuidList(t, rows[0], "recipient_ids"), sortedStrings(f.AccountID)) ||
 		rows[0].Fields["reminder"] != reminderStartDue || rows[0].Fields["level"] != float64(1) {
 		t.Fatalf("reminder events = %+v", rows)
 	}
-	e.round(now.Add(25 * time.Hour))
-	e.round(now.Add(25 * time.Hour))
+	e.round(now.Add(25*time.Hour + time.Millisecond)) // another pod right after: nothing more
+	e.round(now.Add(49 * time.Hour))
+	e.round(now.Add(49 * time.Hour))
 	if got := e.reminderKinds(id); !slices.Equal(got, []string{"start_due/1", "start_overdue/2"}) {
-		t.Fatalf("a day after the start day: %v", got)
+		t.Fatalf("a day after level 1: %v", got)
 	}
-	e.round(now.Add(25*time.Hour + 47*time.Hour))
-	e.round(now.Add(25*time.Hour + 48*time.Hour))
-	e.round(now.Add(25*time.Hour + 48*time.Hour))
+	e.round(now.Add(49*time.Hour + 47*time.Hour))
+	e.round(now.Add(49*time.Hour + 48*time.Hour))
+	e.round(now.Add(49*time.Hour + 48*time.Hour))
 	if got := e.reminderKinds(id); !slices.Equal(got, []string{"start_due/1", "start_overdue/2", "start_final/3"}) {
 		t.Fatalf("48 hours after level 2: %v", got)
 	}
@@ -103,8 +108,8 @@ func TestReminderRun_PayloadKeys(t *testing.T) {
 	e := newContractEnv(t)
 	_, _, jobID, id := e.startToday()
 	now := time.Now()
-	e.round(now)
 	e.round(now.Add(25 * time.Hour))
+	e.round(now.Add(50 * time.Hour))
 	r := e.outbox(jobID, TopicContractReminder)[0]
 	wantEnvelope(t, r)
 	wantKeys(t, r, append(slices.Clone(contractEventKeys), "reminder", "level")...)
@@ -118,7 +123,7 @@ func TestReminderRun_PayloadKeys(t *testing.T) {
 		id, dayFromNow(-1)); err != nil {
 		t.Fatal(err)
 	}
-	e.round(now.Add(26 * time.Hour))
+	e.round(now.Add(51 * time.Hour))
 	m := e.outbox(jobID, TopicContractOverdue)
 	last := m[len(m)-1]
 	wantKeys(t, last, append(slices.Clone(contractEventKeys), "reminder", "level", "milestone_seq")...)
@@ -144,17 +149,31 @@ func TestReminderRun_PlanMissing_FreelancerOnly(t *testing.T) {
 	}
 }
 
+// plannedYesterday hires a freelancer whose plan, made a day ago, starts today: level 1 is due right now.
+func (e *contractEnv) plannedYesterday() (c, f Viewer, id uuid.UUID) {
+	e.t.Helper()
+	c, f, _, cv := e.hired(validInput(tagOf()))
+	if _, err := e.pool.Exec(context.Background(), `INSERT INTO job.contract_start_plans (id, contract_id, account_id, start_date, note, at)
+		VALUES ($1,$2,$3,$4::date,'',now() - interval '25 hours')`, uuid.New(), cv.Contract.ID, f.AccountID, dayFromNow(0)); err != nil {
+		e.t.Fatal(err)
+	}
+	return c, f, cv.Contract.ID
+}
+
 func TestReminderRun_ResponseStopsEscalation(t *testing.T) {
 	e := newContractEnv(t)
 	ctx := context.Background()
-	c, f, _, id := e.startToday()
+	c, f, id := e.plannedYesterday()
 	now := time.Now()
 	e.round(now)
+	if got := e.reminderKinds(id); !slices.Equal(got, []string{"start_due/1"}) {
+		t.Fatalf("on the start day of a plan made before it: %v", got)
+	}
 	if _, err := e.cons.UpdateProgress(ctx, f, id, "Đã bắt đầu, đang phác thảo.", nil); err != nil {
 		t.Fatal(err)
 	}
-	e.round(now.Add(25 * time.Hour))
-	e.round(now.Add(80 * time.Hour))
+	e.round(now.Add(50 * time.Hour))
+	e.round(now.Add(150 * time.Hour))
 	if got := e.reminderKinds(id); !slices.Equal(got, []string{"start_due/1"}) {
 		t.Fatalf("after a response: %v", got)
 	}
@@ -168,10 +187,9 @@ func TestReminderRun_BoardActivityCountsAsResponse(t *testing.T) {
 	_, f, _, id, bv := e.withBoard()
 	e.startPlan(f, id, dayFromNow(0))
 	now := time.Now()
-	e.round(now)
-	time.Sleep(time.Millisecond) // the card must come after the reminder
-	e.mustCard(f, id, bv.Columns[0].ID, "Phác thảo trang chủ")
 	e.round(now.Add(25 * time.Hour))
+	e.mustCard(f, id, bv.Columns[0].ID, "Phác thảo trang chủ")
+	e.round(now.Add(50 * time.Hour))
 	if got := e.reminderKinds(id); !slices.Equal(got, []string{"start_due/1"}) {
 		t.Fatalf("after board activity: %v", got)
 	}
@@ -187,7 +205,7 @@ func TestReminderRun_Concurrent_OneReminderOneEvent(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, errs[i] = e.reminderAt(now).Run(context.Background())
+			_, errs[i] = e.reminderAt(now.Add(25*time.Hour + time.Duration(i)*time.Millisecond)).Run(context.Background())
 		}()
 	}
 	wg.Wait()

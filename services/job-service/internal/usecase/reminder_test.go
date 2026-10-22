@@ -77,8 +77,9 @@ func TestDueReminders_StartChain(t *testing.T) {
 		t.Fatalf("start_due = %+v", d[0])
 	}
 	sent(f, d[0], vnTime(2026, 10, 24, 0, 5))
-	wantDue(t, f, nil, vnTime(2026, 10, 24, 23, 59))
-	d = wantDue(t, f, nil, vnTime(2026, 10, 25, 0, 0), reminderStartOverdue)
+	// level 2 counts 24 hours from when level 1 was really sent
+	wantDue(t, f, nil, vnTime(2026, 10, 25, 0, 4))
+	d = wantDue(t, f, nil, vnTime(2026, 10, 25, 0, 5), reminderStartOverdue)
 	if d[0].Level != 2 {
 		t.Fatalf("start_overdue = %+v", d[0])
 	}
@@ -102,9 +103,25 @@ func TestDueReminders_LateRound_OneLevelAtATime(t *testing.T) {
 	now := vnTime(2026, 10, 30, 9, 0) // the service was down for a week
 	d := wantDue(t, f, nil, now, reminderStartDue)
 	sent(f, d[0], now)
-	d = wantDue(t, f, nil, now.Add(15*time.Minute), reminderStartOverdue)
-	sent(f, d[0], now.Add(15*time.Minute))
-	wantDue(t, f, nil, now.Add(30*time.Minute))
+	// the freelancer still gets a full day after the late level 1 (another pod's round right after sends nothing)
+	wantDue(t, f, nil, now.Add(time.Millisecond))
+	wantDue(t, f, nil, now.Add(24*time.Hour-time.Minute))
+	wantDue(t, f, nil, now.Add(24*time.Hour), reminderStartOverdue)
+}
+
+func TestDueReminders_PlanOnTheStartDay_CountsFromTheConfirmation(t *testing.T) {
+	signed := vnTime(2026, 10, 20, 9, 0)
+	f := signedFacts(signed, "2026-12-31")
+	confirmed := vnTime(2026, 10, 22, 23, 50) // "today", ten minutes before midnight
+	f.Plan = &entity.StartPlan{ID: uuid.New(), StartDate: "2026-10-22", At: confirmed}
+	f.LastResponse = &confirmed
+	wantDue(t, f, nil, vnTime(2026, 10, 22, 23, 55))
+	wantDue(t, f, nil, vnTime(2026, 10, 23, 0, 10))
+	wantDue(t, f, nil, confirmed.Add(24*time.Hour-time.Minute))
+	d := wantDue(t, f, nil, confirmed.Add(24*time.Hour), reminderStartDue)
+	sent(f, d[0], confirmed.Add(24*time.Hour))
+	wantDue(t, f, nil, confirmed.Add(48*time.Hour-time.Minute))
+	wantDue(t, f, nil, confirmed.Add(48*time.Hour), reminderStartOverdue)
 }
 
 func TestDueReminders_ResponseResets(t *testing.T) {

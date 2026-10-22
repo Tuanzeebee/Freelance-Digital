@@ -33,7 +33,7 @@ func vnDayStart(date string) time.Time {
 
 // dueReminders lists the reminders f is due at now. A milestone's deadline is the end of its due date
 // in Vietnam; done holds the milestones finished on the board, which are never reminded of. The start
-// series moves one level per call, so a round after a long outage sends level 1, the next one level 2.
+// series moves one level per call and each level waits its delay after the previous one was sent.
 func dueReminders(f *repository.ReminderFacts, done map[int]bool, now time.Time, tm ReminderTimings) []dueReminder {
 	sentAt := func(kind string, seq int, anchor string) (time.Time, bool) {
 		for _, r := range f.Reminders {
@@ -50,14 +50,20 @@ func dueReminders(f *repository.ReminderFacts, done map[int]bool, now time.Time,
 			out = append(out, dueReminder{Kind: reminderPlanMissing, Level: 1, Anchor: anchorSigned})
 		}
 	} else if f.LastResponse == nil || !f.LastResponse.After(p.At) {
-		a, begin := planAnchor(p), vnDayStart(p.StartDate)
-		_, l1 := sentAt(reminderStartDue, 0, a)
+		// level 1 at the start day's beginning, or a full delay after a plan made on the start day itself;
+		// each later level counts from when the one before was really sent, so a late round or a second pod
+		// right behind it never sends two levels at once
+		a, first := planAnchor(p), vnDayStart(p.StartDate)
+		if !p.At.Before(first) {
+			first = p.At.Add(tm.OverdueAfter)
+		}
+		l1At, l1 := sentAt(reminderStartDue, 0, a)
 		l2At, l2 := sentAt(reminderStartOverdue, 0, a)
 		_, l3 := sentAt(reminderStartFinal, 0, a)
 		switch {
-		case !l1 && reached(begin):
+		case !l1 && reached(first):
 			out = append(out, dueReminder{Kind: reminderStartDue, Level: 1, Anchor: a})
-		case l1 && !l2 && reached(begin.Add(tm.OverdueAfter)):
+		case l1 && !l2 && reached(l1At.Add(tm.OverdueAfter)):
 			out = append(out, dueReminder{Kind: reminderStartOverdue, Level: 2, Anchor: a})
 		case l2 && !l3 && reached(l2At.Add(tm.FinalAfter)):
 			out = append(out, dueReminder{Kind: reminderStartFinal, Level: 3, Anchor: a})
