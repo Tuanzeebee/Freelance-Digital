@@ -5550,9 +5550,9 @@
     "semantic_hash": ""
   },
   "services/job-service/HANDOVER.md": {
-    "mtime": 1792655581.0880427,
-    "seen": 1792655618.0532682,
-    "ast_hash": "17baa836eb82107b644d41d80780b51e",
+    "mtime": 1792662253.3939545,
+    "seen": 1792662297.750925,
+    "ast_hash": "2e47ac24990d8f12291a0ce2c8d6ecea",
     "semantic_hash": ""
   },
   "apps/web/app/components/client/MoneyInput.test.tsx": {
@@ -7104,15 +7104,21 @@
     "semantic_hash": ""
   },
   "docs/decisions/019-contract-termination-reopen.md": {
-    "mtime": 1792655577.5462854,
-    "seen": 1792655618.0474648,
-    "ast_hash": "98ab08781320806a8c833d152134267d",
+    "mtime": 1792662206.2454436,
+    "seen": 1792662297.7470152,
+    "ast_hash": "d736331591fb818ae1983c7e22fde77c",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-10-22-dot3-phan-b-cham-dut-mo-lai.md": {
     "mtime": 1792655581.0919557,
     "seen": 1792655618.0490904,
     "ast_hash": "6fd316cc7dad1e1f93c0029007712d85",
+    "semantic_hash": ""
+  },
+  "docs/backlog/2026-10-22-du-lieu-cham-dut-truy-cap-luu-tru.md": {
+    "mtime": 1792662126.8356068,
+    "seen": 1792662297.7464733,
+    "ast_hash": "2d50bc5bdf60864e49b6af17c5b11406",
     "semantic_hash": ""
   }
 }
