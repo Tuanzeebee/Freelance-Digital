@@ -24,6 +24,8 @@ const (
 	TopicInvitationCreated = "job.invitation_created"
 	TopicJobUpdated        = "job.updated"
 	TopicNDAVersionCreated = "job.nda_version_created"
+	// TopicJobReopened tells the live applicants that a job closed as hired is open again (Đợt 3 B9).
+	TopicJobReopened = "job.reopened"
 	// Wave 2 (spec 2026-10-21-dot2 D12): each names its recipients in recipient_ids.
 	TopicContractSent        = "job.contract_sent"
 	TopicContractChanged     = "job.contract_changed"

@@ -61,6 +61,20 @@ func migratedDB(t *testing.T, upTo int) *pgxpool.Pool {
 
 // runMigration executes one migration file. The simple protocol runs the whole file
 // as one implicit transaction, so a RAISE in a guard rolls every statement back.
+// migrateRest runs every up migration from n on, so the current usecases can run on a database that a
+// test brought to an older version first.
+func migrateRest(t *testing.T, pool *pgxpool.Pool, n int) {
+	t.Helper()
+	for ; ; n++ {
+		if files, _ := filepath.Glob(filepath.Join("..", "..", "migrations", fmt.Sprintf("%04d_*.up.sql", n))); len(files) == 0 {
+			return
+		}
+		if err := runMigration(pool, n, "up"); err != nil {
+			t.Fatalf("%04d up: %v", n, err)
+		}
+	}
+}
+
 func runMigration(pool *pgxpool.Pool, n int, dir string) error {
 	files, err := filepath.Glob(filepath.Join("..", "..", "migrations", fmt.Sprintf("%04d_*.%s.sql", n, dir)))
 	if err != nil || len(files) != 1 {
@@ -139,7 +153,8 @@ func TestMigration0005_LegacySigner_KeepsAccessAndMapsToVersion1(t *testing.T) {
 	if vs, err := store.SignedVersions(ctx, j.ID, f.AccountID); err != nil || len(vs) != 1 || vs[0] != 1 {
 		t.Fatalf("signed versions = %v, %v; want [1]", vs, err)
 	}
-	// and the read gate still gives the signer the full job
+	// and the read gate still gives the signer the full job, on the schema the code runs on
+	migrateRest(t, pool, 6)
 	uc := NewJobUsecase(store, JobSettings{JobsPerDay: 1000, StrikeLimit: 2, StrikeWindow: time.Hour, RescanAfter: time.Hour})
 	jv, err := uc.Get(ctx, &f, j.ID)
 	if err != nil || jv.Access != viewFull {
