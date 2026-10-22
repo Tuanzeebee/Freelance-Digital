@@ -1567,8 +1567,9 @@ check("23g. after an anchoring round k21's proof has 2 termination_note entries,
       (st_p, [e["kind"] for e in evs][-4:], r.returncode, (r.stdout + r.stderr)[-300:], code_d, out_d))
 
 # 24. start plan, progress and reminders, Dot 3 part C (plan 2026-10-22-dot3-phan-c): F2 is hired on a public job and plans
-# to start today; compose.e2e.yml runs the reminder round every 3s with level 2 one second after the start day began
-# and level 3 six seconds after level 2 (the plan-missing and milestone delays stay 24h, so earlier contracts are untouched)
+# to start today; compose.e2e.yml runs the reminder round every 3s, and a plan made on its start day gets level 1 one second
+# after it, level 2 one second after level 1 and level 3 six seconds after level 2 (the plan-missing and milestone delays
+# stay 24h, so earlier contracts are untouched)
 clear_write_limit()
 PLAN_NOTE, PROGRESS_NOTE = f"Bắt đầu từ trang chủ {RUN}", f"Đã xong bố cục trang chủ {RUN}"
 j24 = open_job(c19, "Progress job")
@@ -1592,7 +1593,7 @@ check("24a. on the signed contract C planning -> 403; F2 planning yesterday -> 4
       "C gets job.contract_start_planned (job_id, job_title, contract_id, version only)",
       cdata(j_sg).get("contract", {}).get("status") == "signed" and st_c == 403 and st_b == 400
       and "start_date" in (err(j_b).get("details") or {}).get("fields", {}) and st == 200
-      and [x["start_date"] for x in pv.get("plans", [])] == [due(0)] and pv.get("level") == 0
+      and [x["start_date"] for x in pv.get("plans", [])] == [due(0)]
       and n_sp is not None and set(n_sp["data"]) == {"job_id", "job_title", "contract_id", "version"} and PLAN_NOTE not in json.dumps(n_sp),
       (st_sg, st_c, st_b, j_b, st, pv, n_sp))
 
