@@ -265,7 +265,11 @@ func fail(c *fiber.Ctx, op string, err error) error {
 	case errors.Is(err, usecase.ErrBoardExists):
 		return Fail(c, fiber.StatusConflict, "BOARD_EXISTS", "this contract already has a task board")
 	case errors.Is(err, usecase.ErrBoardLocked):
-		return Fail(c, fiber.StatusConflict, "BOARD_LOCKED", "the contract was cancelled; the board is read-only")
+		return Fail(c, fiber.StatusConflict, "BOARD_LOCKED", "the contract has ended; the board is read-only")
+	case errors.Is(err, usecase.ErrAlreadyResponded):
+		return Fail(c, fiber.StatusConflict, "ALREADY_RESPONDED", "the termination already has a response")
+	case errors.Is(err, usecase.ErrTerminatedOnJob):
+		return Fail(c, fiber.StatusConflict, "TERMINATED_ON_JOB", "your contract on this job was terminated; you cannot apply to it again")
 	case errors.Is(err, usecase.ErrColumnNotEmpty):
 		return Fail(c, fiber.StatusConflict, "COLUMN_NOT_EMPTY", "move the cards to another column first")
 	case errors.Is(err, usecase.ErrJobChanged):

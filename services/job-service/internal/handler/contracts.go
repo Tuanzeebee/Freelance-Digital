@@ -23,6 +23,10 @@ func (h *Handler) registerContracts(api fiber.Router, requireIdentity, optionalI
 	api.Post("/contracts/:id/sign", requireIdentity, write, h.signContract)
 	api.Post("/contracts/:id/decline", requireIdentity, write, h.declineContract)
 	api.Post("/contracts/:id/cancel", requireIdentity, write, h.cancelContract)
+	// Đợt 3 part B: a signed contract is terminated, and the other party may answer once
+	api.Post("/contracts/:id/terminate", requireIdentity, write, h.terminateContract)
+	api.Post("/contracts/:id/termination-response", requireIdentity, write, h.respondToTermination)
+	api.Post("/jobs/:id/reopen", requireIdentity, write, h.reopenJob)
 }
 
 // withContract resolves the caller and the :id contract, then runs fn.
@@ -49,6 +53,11 @@ func (h *Handler) createContract(c *fiber.Ctx) error {
 	return withJob(c, func(v usecase.Viewer, jobID uuid.UUID) error {
 		var req struct {
 			ProposalID string `json:"proposal_id"`
+			// CopyFrom starts a replacement draft from the job's terminated contract (Đợt 3 B11)
+			CopyFrom *struct {
+				ContractID    string `json:"contract_id"`
+				MilestoneSeqs []int  `json:"milestone_seqs"`
+			} `json:"copy_from"`
 		}
 		if !parsed(c, &req) {
 			return nil
@@ -58,7 +67,16 @@ func (h *Handler) createContract(c *fiber.Ctx) error {
 			return FailWithDetails(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid input",
 				fiber.Map{"fields": map[string]string{"proposal_id": "must be a proposal id"}})
 		}
-		cv, err := h.Contracts.Create(c.Context(), v, jobID, pid, nil)
+		var cp *usecase.CopyFrom
+		if req.CopyFrom != nil {
+			cid, err := uuid.Parse(req.CopyFrom.ContractID)
+			if err != nil {
+				return FailWithDetails(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid input",
+					fiber.Map{"fields": map[string]string{"copy_from.contract_id": "must be a contract id"}})
+			}
+			cp = &usecase.CopyFrom{ContractID: cid, MilestoneSeqs: req.CopyFrom.MilestoneSeqs}
+		}
+		cv, err := h.Contracts.Create(c.Context(), v, jobID, pid, cp)
 		if err != nil {
 			return fail(c, "create contract", err)
 		}
@@ -202,5 +220,54 @@ func (h *Handler) cancelContract(c *fiber.Ctx) error {
 			return fail(c, "cancel contract", err)
 		}
 		return OK(c, cv)
+	})
+}
+
+func (h *Handler) terminateContract(c *fiber.Ctx) error {
+	return withContract(c, func(v usecase.Viewer, id uuid.UUID) error {
+		var req struct {
+			ReasonCode  string `json:"reason_code"`
+			Explanation string `json:"explanation"`
+		}
+		if !parsed(c, &req) {
+			return nil
+		}
+		cv, err := h.Contracts.Terminate(c.Context(), v, id, req.ReasonCode, req.Explanation)
+		if err != nil {
+			return fail(c, "terminate contract", err)
+		}
+		return OK(c, cv)
+	})
+}
+
+func (h *Handler) respondToTermination(c *fiber.Ctx) error {
+	return withContract(c, func(v usecase.Viewer, id uuid.UUID) error {
+		var req struct {
+			Text string `json:"text"`
+		}
+		if !parsed(c, &req) {
+			return nil
+		}
+		cv, err := h.Contracts.RespondToTermination(c.Context(), v, id, req.Text)
+		if err != nil {
+			return fail(c, "termination response", err)
+		}
+		return OK(c, cv)
+	})
+}
+
+func (h *Handler) reopenJob(c *fiber.Ctx) error {
+	return withJob(c, func(v usecase.Viewer, id uuid.UUID) error {
+		var req struct {
+			Deadline string `json:"deadline"`
+		}
+		if !parsed(c, &req) {
+			return nil
+		}
+		j, err := h.Jobs.Reopen(c.Context(), v, id, req.Deadline)
+		if err != nil {
+			return fail(c, "reopen job", err)
+		}
+		return OK(c, j)
 	})
 }
