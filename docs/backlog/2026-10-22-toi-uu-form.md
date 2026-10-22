@@ -1,7 +1,7 @@
 # Đề xuất tối ưu form: giảm nhập tay bằng combobox, chip và điền sẵn (22/10/2026)
 
 - **Người yêu cầu:** owner (Tuan), 22/10/2026: "Những trường nào cần nhập, có thể tối ưu hoá combobox để chọn hoặc đã nhập sẵn các thông tin, giảm thời gian người dùng nhập."
-- **Trạng thái:** đề xuất, **chưa làm**. Cần owner chọn ở §5 trước khi đưa vào plan Đợt 3 ([spec](../superpowers/specs/2026-10-22-dot3-quy-trinh-hop-dong-design.md)).
+- **Trạng thái:** owner đã chốt §5 (22/10, xem §6). P0 nằm trong Phần A của Đợt 3 ([spec](../superpowers/specs/2026-10-22-dot3-quy-trinh-hop-dong-design.md) §2.1, kèm tiêu chí nghiệm thu); P1 và P2 làm riêng theo mức ưu tiên.
 - **Phạm vi:** các form của luồng job, đối chiếu code ngày 22/10: wizard đăng job (`ClientPostJobView.tsx`), ứng tuyển (`FreelancerApplyJobView.tsx`), mời (`InviteDialog.tsx`), đóng job (`ClientCloseJob.tsx`), trình soạn hợp đồng và thông tin pháp lý (`ContractDetail.tsx`), thẻ task (`CardDialog.tsx`), và các form mới của Đợt 3.
 
 ## 1. Nguyên tắc
@@ -16,7 +16,7 @@
 
 | # | Chỗ | Vấn đề | Sửa |
 |---|---|---|---|
-| F1 | Wizard bước 5, `agreedTerms` | Ô cam kết **đã tick sẵn** (`useState(true)`) | Mặc định `false`; nút Đăng tắt cho tới khi tick |
+| F1 | Wizard bước 5, `agreedTerms` | Ô cam kết **đã tick sẵn** (`useState(true)`) | Mặc định `false`; bấm Đăng khi chưa tick thì báo như hiện có, không gọi API |
 | F2 | Wizard bước 5, `termsLabel` | Câu cam kết nhắc "Smart Escrow", trái ADR-011 (đã ghi ở HANDOVER, UAT 21/10) | Đổi câu, bỏ chữ escrow |
 
 ## 3. Đề xuất theo từng form
@@ -71,16 +71,16 @@ Ký hiệu cột **Cách:** **Có** = đã có trong code, giữ nguyên · **Đ
 | Lãnh thổ | ✔ | Chữ, mặc định "Việt Nam" | Combo: Việt Nam / Đông Nam Á / Toàn cầu + tự nhập | Combo | Không |
 | Lĩnh vực | | Trống | Điền sẵn danh mục job (spec Đợt 3 A3) | Điền sẵn | Có (A3, đã chốt) |
 | Portfolio, số ngày | ✔ khi "sau một số ngày" | Select + ô số | Chip số ngày 30 / 60 / 90 / 180 | Chip | Không |
-| Tên pháp lý, địa chỉ | ✔ | Trống ở mỗi hợp đồng mới | Điền sẵn từ lần lưu gần nhất của chính tài khoản (xem §5 Q2) | Điền sẵn | Có |
+| Tên pháp lý, địa chỉ | ✔ | Trống ở mỗi hợp đồng mới | Điền sẵn từ hồ sơ pháp lý của user-service (owner chọn Q2 (b), [backlog riêng](2026-10-22-ho-so-phap-ly.md)) | Điền sẵn | Có (user-service) |
 
 ### 3.5 Thông tin pháp lý và thành phần có sẵn (freelancer)
 
 | Trường | Đề xuất | Cách | Đổi server |
 |---|---|---|---|
-| Tên pháp lý, địa chỉ | Như 3.4 | Điền sẵn | Có |
+| Tên pháp lý, địa chỉ | Như 3.4 | Điền sẵn | Có (user-service) |
 | Thành phần có sẵn: tên | Combo gợi ý: Google Fonts, bộ icon, thư viện mã nguồn mở, ảnh stock | Combo | Không |
 | Thành phần có sẵn: giấy phép/chủ sở hữu | Chip: MIT, Apache-2.0, CC BY 4.0, SIL OFL, Đã mua bản quyền + tự nhập | Chip | Không |
-| *(mới)* Chép thành phần từ hợp đồng trước | Nút "Dùng danh sách lần trước" | Điền sẵn | Có (cùng route với Q2) |
+| *(mới)* Chép thành phần từ hợp đồng trước | Nút "Dùng danh sách lần trước" | Điền sẵn | Có (cùng hồ sơ pháp lý, P1) |
 
 ### 3.6 Từ chối, huỷ hợp đồng; thẻ task
 
@@ -116,3 +116,14 @@ Ký hiệu cột **Cách:** **Có** = đã có trong code, giữ nguyên · **Đ
   - (b) Hồ sơ pháp lý riêng ở user-service, người dùng nhập một lần trong Hồ sơ. Việc lớn hơn, chạm Module 01.
 - **Q3:** giá điền sẵn khi ứng tuyển: giữa khoảng ngân sách, mức tối thiểu, hay để trống và chỉ có chip?
 - **Q4:** chip mức phạt NDA theo % ngân sách: có làm không? Đây là gợi ý có hệ quả pháp lý; mẫu NDA chưa qua luật sư.
+
+## 6. Owner chốt (22/10/2026)
+
+| # | Quyết định |
+|---|---|
+| Q1 | P0 gộp vào **Phần A** của Đợt 3. P0 = F1 (ô cam kết chưa tick), F2 (câu cam kết theo ADR-011), điền sẵn giá và số ngày ở trang ứng tuyển, chip của trình soạn hợp đồng (3.4, trừ thông tin pháp lý), form mới của Đợt 3 theo 3.7. Form 3.7 giao cùng Phần B, C, D vì cần API của các phần đó. P1 và P2 **không** gộp vào P0. Chỉ sửa web với các mục đã xác định là web-only; không mở rộng API khi không cần. |
+| Q2 | Phương án **(b)**: hồ sơ pháp lý riêng trong user-service, lập kế hoạch riêng ([backlog](2026-10-22-ho-so-phap-ly.md)), **không chặn P0**. Người dùng chủ động lưu và cập nhật; hồ sơ **không** tự sửa hợp đồng đã ký. |
+| Q3 | Giá = trung điểm khoảng ngân sách hợp lệ; chỉ một mức thì dùng mức đó; không có ngân sách hợp lệ thì để trống. Freelancer luôn sửa được. Chip −25% / Bằng / +25% chỉ là gợi ý, không đổi luật kiểm tra của server. |
+| Q4 | Chip mức phạt NDA theo % ngân sách: **chưa làm**, hoãn tới khi mẫu NDA được rà soát pháp lý. |
+
+**Diễn giải khi ghi spec:** chip −25% / Bằng / +25% áp cho cả giá (so với giá điền sẵn) và số ngày (so với `duration_days`). Chip "Mức thấp / Giữa / Cao" của 3.2 bỏ, thay bằng chip này.

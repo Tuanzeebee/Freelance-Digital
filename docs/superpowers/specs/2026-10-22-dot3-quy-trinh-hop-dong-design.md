@@ -10,7 +10,7 @@
 
 | Phần | Nội dung | Mục backlog | Cần ADR |
 |---|---|---|---|
-| A | Sửa nhỏ: hiện "Bàn giao" và "Đối tượng"; dấu `*`; "Lĩnh vực" điền sẵn; chặn ký khi thông tin pháp lý chưa lưu | 1, 2, 3 | Không |
+| A | Sửa nhỏ: hiện "Bàn giao" và "Đối tượng"; dấu `*`; "Lĩnh vực" điền sẵn; chặn ký khi thông tin pháp lý chưa lưu. P0 tối ưu form (§2.1): ô cam kết chưa tick, câu cam kết theo ADR-011, điền sẵn giá và số ngày khi ứng tuyển, chip hợp đồng | 1, 2, 3 + [tối ưu form](../../backlog/2026-10-22-toi-uu-form.md) P0 | Không |
 | B | Chấm dứt hợp đồng đã ký, mở lại job, mời người thay thế, nháp thay thế chép từ hợp đồng cũ | 4 | ADR-019 (sửa ADR-017 D2) |
 | C | Xác nhận kế hoạch bắt đầu, cập nhật tiến độ, bộ nhắc hạn theo cấp | 5A | ADR-019 |
 | D | Change Request → phụ lục hợp đồng ký riêng | 5B | ADR-019 |
@@ -39,6 +39,33 @@ Mỗi phần có plan, checkpoint và UAT riêng. Owner duyệt phần trước 
 
 Test: Vitest cho A1 (job mở / job NDA chưa ký / trường rỗng), A2 (có `*` và `aria-required` đúng ô, kể cả ô có điều kiện), A4 (sửa không lưu → nút tắt + câu báo; lưu xong → bật; thiếu địa chỉ đã lưu → tắt). Go: test `Create` điền `field` theo danh mục.
 
+### 2.1 P0 tối ưu form (owner chốt 22/10, từ [đề xuất tối ưu form](../../backlog/2026-10-22-toi-uu-form.md))
+
+Phần A còn gồm các mục P0 dưới đây. **Chỉ sửa web**: giữ nguyên kiểu dữ liệu gửi server, luật kiểm tra, API và văn bản `contract-v1`. **Không có migration.** P1 và P2 của đề xuất **không** nằm trong Phần A (§2.2).
+
+Đã kiểm backend trước khi chốt "chỉ web" (22/10):
+- Giá đề xuất 100.000–2.000.000.000 VND, số ngày 1–365 (`checkTerms`). Trùng khoảng của ngân sách và thời gian job (`validate.go`), nên giá trị điền sẵn từ job luôn hợp lệ.
+- Ngân sách `fixed` khi đăng thì `budget_min_vnd = budget_max_vnd`. Nháp có thể để 0, nhưng freelancer chỉ thấy job đã đăng.
+- Luật hợp đồng (D5): nghiệm thu 3–14 ngày, sửa 0–3 lần, license 1–120 tháng, portfolio 1–365 ngày, lãnh thổ ≤ 100 ký tự. Mọi chip dưới đây nằm trong các khoảng này.
+
+| # | Yêu cầu | Tiêu chí nghiệm thu |
+|---|---|---|
+| A5 | **Ô cam kết khi đăng job mặc định chưa tick** (`agreedTerms = false`). Nút Đăng giữ hành vi hiện có: chưa tick thì báo "Vui lòng xác nhận điều khoản trước khi đăng job." và không gọi API. Không áp dụng cho "Lưu thay đổi" của job đã đăng (`handleSaveEdit`). | Mở bước 5 thì ô chưa tick. Bấm Đăng khi chưa tick → có thông báo, `publish` không được gọi. Tick rồi bấm → `publish` được gọi. Khôi phục bản nháp cục bộ cũng không tick sẵn. |
+| A6 | **Câu cam kết theo ADR-011**, không nhắc escrow, ký quỹ hay thanh toán: "Tôi cam kết thông tin job là chính xác và không vi phạm pháp luật hay quyền của bên thứ ba." (EN: "I confirm the job details are accurate and do not infringe the law or anyone else's rights."). | Bước 5 không còn chữ "Escrow" trong câu cam kết (test). Các chỗ khác của wizard còn nhắc escrow nằm ngoài A6 (§2.3). |
+| A7 | **Trang ứng tuyển điền sẵn giá và số ngày:**<ul><li>**Giá** = trung điểm `floor((min + max) / 2)` khi cả hai mức hợp lệ (mỗi mức 100.000–2.000.000.000, min ≤ max). Chỉ một mức hợp lệ thì dùng mức đó; `fixed` thì là mức cố định. Không có mức hợp lệ thì để trống.</li><li>**Số ngày** = `duration_days` của job khi nằm trong 1–365, không thì để trống.</li><li>Chip **−25% / Bằng / +25%** cho cả giá (so với giá điền sẵn) và số ngày (so với `duration_days`). Kết quả làm tròn tới đồng / ngày gần nhất và kẹp trong khoảng của server (100.000–2.000.000.000; 1–365). Chip không có khi giá trị gốc trống.</li><li>Chỉ điền **một lần** khi dữ liệu job đã có. Không ghi đè số freelancer đã sửa, kể cả khi chi tiết job tải xong sau (job NDA vừa ký).</li><li>Freelancer luôn sửa được. Gửi đi vẫn là `price_vnd`, `days` như hiện nay, server kiểm như cũ.</li></ul> | Vitest: khoảng 2.000.000–3.000.001 → 2.500.000; chỉ max → max; `fixed` → mức đó; ngân sách 0 hoặc ngoài khoảng → trống; `duration_days` 14 → 14; chip −25% trên 2.500.000 → 1.875.000; giá trị kẹp ở biên; đã sửa tay rồi dữ liệu job tải lại thì không bị ghi đè; payload `submit` không đổi kiểu. |
+| A8 | **Chip của trình soạn hợp đồng** (chỉ phần client soạn điều khoản; không gồm thông tin pháp lý, "Chia nhanh" hay gợi ý tiêu đề milestone, các mục đó thuộc P1):<ul><li>Ngày nghiệm thu: 3 / 5 / 7 / 14</li><li>Số lần sửa: 0 / 1 / 2 / 3</li><li>Thời hạn license: 12 / 24 / 36 / 60 tháng (chỉ khi chọn license)</li><li>Số ngày portfolio: 30 / 60 / 90 / 180 (chỉ khi "sau một số ngày")</li><li>Lãnh thổ: Việt Nam / Đông Nam Á / Toàn cầu</li></ul>Ô nhập cũ vẫn còn để tự nhập; bấm chip chỉ đặt giá trị vào ô. Chip đang trùng giá trị hiện tại thì hiện là đang chọn (`aria-pressed`). Chip là `button type="button"`, dùng được bằng bàn phím. | Vitest: bấm chip → ô đổi giá trị và `PUT /contracts/:id` gửi đúng số/chuỗi như khi gõ tay; chip license và portfolio chỉ hiện khi đúng lựa chọn; `aria-pressed` đúng; golden hash `contract-v1` không đổi (test Go có sẵn vẫn xanh vì không đụng server). |
+| A9 | **Form mới của Đợt 3 làm theo [đề xuất §3.7](../../backlog/2026-10-22-toi-uu-form.md) ngay từ đầu.** Đây là P0 nhưng **giao cùng phần có API**: hộp thoại chấm dứt ở Phần B, kế hoạch bắt đầu và cập nhật tiến độ ở Phần C, Change Request ở Phần D. Tiêu chí nằm ở B12, C7, D9. | Xem B12, C7, D9 |
+
+### 2.2 Không thuộc Phần A
+
+- **P1** (đợt sau, plan riêng): điền sẵn thông tin pháp lý (chờ hồ sơ pháp lý ở user-service, [backlog riêng](../../backlog/2026-10-22-ho-so-phap-ly.md), không chặn P0); "Chia nhanh" milestone; gợi ý tiêu đề milestone từ bàn giao; chip đối tượng và thời gian ở wizard; danh mục lọc catalog; tóm tắt công khai tự sinh; tạo thẻ từ milestone; chip lý do từ chối/huỷ hợp đồng; lời mời điền sẵn.
+- **P2:** đăng job tương tự; mẫu tiêu đề; khung mô tả và lời nhắn; chip giấy phép thành phần có sẵn.
+- **Hoãn:** chip mức phạt NDA theo % ngân sách, chờ mẫu NDA qua rà soát pháp lý.
+
+### 2.3 Ghi nhận khi kiểm A6, chưa xử lý
+
+Wizard còn nhiều chữ hứa escrow, trái ADR-011: mô tả bước 3 ("Smart Contract Escrow bảo chứng an toàn 100%"), thẻ "Bảo chứng Escrow thông minh", "Tóm tắt Ký quỹ (Escrow)", huy hiệu "Escrow Protected", "Tích hợp Smart Escrow bảo chứng 100%". Ngoài wizard cũng còn: onboarding, header, dashboard, landing. Những chỗ này nằm ngoài A6 vì owner chỉ chốt câu cam kết; cần owner quyết có quét toàn bộ trong một việc riêng hay không.
+
 ## 3. Phần B: chấm dứt hợp đồng và tiếp tục job
 
 | # | Quyết định | Owner chốt |
@@ -54,7 +81,7 @@ Test: Vitest cho A1 (job mở / job NDA chưa ký / trường rỗng), A2 (có `
 | B9 | **Báo ứng viên cũ khi mở lại:** mọi ứng viên còn đề xuất `submitted` (trừ người đã chấm dứt, vì đề xuất đã `withdrawn`) nhận `job.reopened`. Đề xuất của họ vẫn còn trong danh sách ứng viên của client. | Giữ đề xuất, báo tất cả |
 | B10 | **Mời người thay thế** dùng chung thao tác mở lại: job mở lại bình thường (hiện lại trên bảng job), rồi web dẫn sang màn gợi ý AI Matching / mời có sẵn của Đợt 1. Không có chế độ "chỉ mời". | Mở lại bình thường + màn mời |
 | B11 | **Nháp thay thế:** khi client tạo hợp đồng mới cho job đã có hợp đồng `terminated`, web cho chọn "Chép từ hợp đồng trước": điều khoản (quyền, lãnh thổ, lĩnh vực, portfolio) và các milestone được **client tick chọn**. Mỗi milestone hiện kèm % tiến độ từ bảng cũ (`SummarizeBoard` theo milestone); mặc định tick những milestone chưa đạt 100% hoặc chưa có thẻ. Hạn đã qua thì client phải sửa mới gửi được (luật D5 Đợt 2 giữ nguyên). Hợp đồng mới có id, lịch sử, chữ ký và **bảng task mới trống**; không chép thẻ của người cũ. | Chép điều khoản + milestone, client tick chọn |
-| B12 | **Web:** trên hợp đồng `signed`, nút "Chấm dứt hợp đồng" mở hộp thoại (chọn lý do + giải thích + câu cảnh báo "có hiệu lực ngay, bảng task sẽ khoá"). Hợp đồng `terminated` hiện lý do, người chấm dứt, ô giải trình (cho bên bị chấm dứt) và, với client, hai nút **"Mở lại job để tìm người mới"** và **"Mời người thay thế"**. Chuông: các loại thông báo mới (§6). | Ruling |
+| B12 | **Web:** trên hợp đồng `signed`, nút "Chấm dứt hợp đồng" mở hộp thoại (chọn lý do + giải thích + câu cảnh báo "có hiệu lực ngay, bảng task sẽ khoá"). Hợp đồng `terminated` hiện lý do, người chấm dứt, ô giải trình (cho bên bị chấm dứt) và, với client, hai nút **"Mở lại job để tìm người mới"** và **"Mời người thay thế"**. Chuông: các loại thông báo mới (§6).<br>**Tối ưu form (A9, P0):** ô chọn lý do chỉ hiện các mã của vai mình (B4). Chọn lý do thì điền một câu mẫu vào ô giải thích **chỉ khi ô còn trống**, không ghi đè chữ đã gõ. Ở cấp 3 (C4), client mở hộp thoại thì `late` được chọn sẵn. **Tiêu chí:** Vitest kiểm danh sách lý do theo vai, câu mẫu không ghi đè, `late` chọn sẵn ở cấp 3, payload chỉ có `reason_code` + `explanation`. | Ruling |
 
 Ngoài phạm vi phần B (ghi vào "Việc còn mở"): job tiếp nối (phương án C của backlog), huỷ hẳn dự án như một hướng riêng (client chỉ cần không mở lại), nối dispute-service, tiền và escrow.
 
@@ -68,7 +95,7 @@ Ngoài phạm vi phần B (ghi vào "Việc còn mở"): job tiếp nối (phư�
 | C4 | **Vòng nền** trong job-service (mặc định mỗi 15 phút, cấu hình env, chạy như `ChainUsecase.Run`, an toàn khi nhiều pod chạy cùng lúc) quét hợp đồng `signed` và áp các mốc:<ul><li>Ký xong 24h chưa xác nhận kế hoạch → **cấp 1**: nhắc freelancer.</li><li>Tới ngày bắt đầu đã xác nhận mà chưa có phản hồi (C3) → **cấp 1**: nhắc freelancer.</li><li>Quá ngày bắt đầu 24h vẫn chưa phản hồi → **cấp 2**: đánh dấu quá hạn, báo cả hai bên, freelancer có **48h** để phản hồi.</li><li>Hết 48h đó → **cấp 3**: báo cả hai bên; ở màn hợp đồng của client, nút "Chấm dứt & tìm người khác" được đưa lên đầu, điền sẵn lý do `late`; freelancer được báo và có ô giải trình (B5).</li><li>Trước hạn milestone 24h → nhắc freelancer cập nhật tiến độ.</li><li>Milestone quá hạn (hạn trước hôm nay giờ VN) → cảnh báo hai bên, freelancer được mời ghi lý do (một lần cập nhật tiến độ).</li></ul>Mọi số giờ (24h, 24h, 48h, 24h) là mặc định cố định cho mọi hợp đồng, đọc từ env của job-service. | Mặc định cố định + env; 48h |
 | C5 | **Không nhắc trùng:** mỗi lần nhắc là một dòng chỉ-ghi-thêm (`contract_id`, loại mốc, milestone nếu có, thời điểm), có unique key theo `(contract, loại, milestone, mốc)` nên vòng chạy lại hay nhiều pod không gửi hai lần. Dòng nhắc là bằng chứng và vào hash chain. Phản hồi (C3) làm cấp hiện tại về 0; lần trễ sau bắt đầu lại từ cấp 1. | Ruling |
 | C6 | **Cấp 4 (tranh chấp) hoãn:** không tự kết luận ai có lỗi. Chỉ hiện câu "Nếu hai bên bất đồng, hãy ghi giải trình; chức năng tranh chấp cho hợp đồng job sẽ có sau." | Hoãn |
-| C7 | **Web:** khung "Tiến độ" ở màn hợp đồng: kế hoạch bắt đầu, các lần cập nhật, cấp nhắc hiện tại (huy hiệu "Quá hạn" ở cấp 2–3, cả trong danh sách "Đang làm"). Freelancer có nút "Xác nhận kế hoạch bắt đầu" và "Cập nhật tiến độ". | Ruling |
+| C7 | **Web:** khung "Tiến độ" ở màn hợp đồng: kế hoạch bắt đầu, các lần cập nhật, cấp nhắc hiện tại (huy hiệu "Quá hạn" ở cấp 2–3, cả trong danh sách "Đang làm"). Freelancer có nút "Xác nhận kế hoạch bắt đầu" và "Cập nhật tiến độ".<br>**Tối ưu form (A9, P0):**<ul><li>Kế hoạch bắt đầu: chip Hôm nay / Ngày mai / Thứ Hai tới (giờ VN), mặc định **ngày mai**. Chip nào ra ngày ngoài khoảng của C1 thì bị tắt.</li><li>Cập nhật tiến độ: chip "Đúng tiến độ", "Chậm 1–2 ngày", "Cần client phản hồi". Chip chèn câu vào ghi chú (bắt buộc) khi ô trống, sửa được. Ô "Hạn mới dự kiến" chỉ hiện khi chọn "Chậm 1–2 ngày" và được điền sẵn hôm nay + 2.</li></ul>**Tiêu chí:** Vitest kiểm ngày mặc định, chip tắt khi ra ngoài khoảng, chèn câu không ghi đè, ô hạn mới ẩn hay hiện đúng, payload đúng kiểu C1/C2. | Ruling |
 
 ## 5. Phần D: Change Request và phụ lục
 
@@ -82,6 +109,7 @@ Ngoài phạm vi phần B (ghi vào "Việc còn mở"): job tiếp nối (phư�
 | D6 | **Milestone hiệu lực** được dùng ở mọi chỗ cần hạn hay số tiền: màn hợp đồng, bộ nhắc hạn (phần C), chọn milestone cho thẻ trên bảng, chép sang nháp thay thế (B11). Bảng phụ lục, chữ ký phụ lục và log trạng thái CR đều chỉ-ghi-thêm và vào hash chain (subject `contract`). | Ruling |
 | D7 | **Hợp đồng bị chấm dứt** khi còn CR mở thì mọi CR `draft·pending·approved` chuyển `withdrawn` trong cùng transaction. | Ruling |
 | D8 | **Câu chữ ở web** (hướng dẫn, không phải luật của server): "Sửa trong phạm vi và trong số lần sửa đã thoả thuận thì không tính thêm. Sửa lỗi do làm sai tiêu chí nghiệm thu không phải Change Request." | Backlog 5B |
+| D9 | **Tối ưu form (A9, P0):**<ul><li>Chọn milestone trong ô chọn (milestone hiệu lực, D6) thì điền sẵn số tiền, hạn và số lần sửa hiện hành; người dùng chỉ sửa phần đổi.</li><li>Web tự tính và hiện chênh lệch tiền và ngày so với bản hiện hành.</li><li>Chip số ngày phát sinh +1 / +3 / +7.</li><li>Ký phụ lục không bắt nhập lại thông tin pháp lý.</li></ul>**Tiêu chí:** Vitest kiểm giá trị điền sẵn đúng milestone hiệu lực, chênh lệch hiện đúng, payload chỉ chứa trường thay đổi theo D2. | Owner (P0) |
 
 "Thêm tiền" chỉ là điều khoản trong văn bản. Prova không thu hay chi gì (ADR-017 D1); nối với thanh toán thật cần ADR mới.
 
