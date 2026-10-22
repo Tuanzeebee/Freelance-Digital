@@ -98,6 +98,8 @@ export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSu
       budgetLabel: "Ngân sách",
       timeLabel: "Thời gian",
       skillsLabel: "Kỹ năng yêu cầu",
+      deliverablesLabel: "Sản phẩm bàn giao",
+      audienceLabel: "Đối tượng người dùng mục tiêu",
 
       docsTitle: "Tài liệu của client",
       docsEmpty: "Client chưa đính kèm tài liệu nào.",
@@ -139,6 +141,8 @@ export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSu
       budgetLabel: "Budget Estimate",
       timeLabel: "Duration",
       skillsLabel: "Skills Required",
+      deliverablesLabel: "Deliverables",
+      audienceLabel: "Target audience",
 
       docsTitle: "Client documents",
       docsEmpty: "The client has not attached any documents.",
@@ -288,6 +292,24 @@ export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSu
               <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold leading-relaxed whitespace-pre-line break-words">
                 {job.description}
               </p>
+            )}
+
+            {!locked && job.deliverables?.length > 0 && (
+              <div className="space-y-1">
+                <span id="apply-deliverables" className="text-[10px] text-slate-400 font-semibold block">{t.deliverablesLabel}</span>
+                <ul aria-labelledby="apply-deliverables" className="list-disc pl-4 space-y-0.5 text-xs text-slate-700 dark:text-slate-300 font-semibold">
+                  {job.deliverables.map((d, i) => (
+                    <li key={i} className="break-words">{d}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {!locked && job.target_audience && (
+              <div className="space-y-0.5">
+                <span className="text-[10px] text-slate-400 font-semibold block">{t.audienceLabel}</span>
+                <p className="text-xs text-slate-700 dark:text-slate-300 font-semibold break-words">{job.target_audience}</p>
+              </div>
             )}
 
             <div className="space-y-3 pt-2 text-xs font-semibold">

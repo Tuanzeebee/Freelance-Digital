@@ -80,6 +80,22 @@ describe('FreelancerApplyJobView', () => {
   });
   afterEach(cleanup);
 
+  it('shows the deliverables and the target audience under the description when the job is readable in full', () => {
+    const v = jobView();
+    v.job = { ...v.job, deliverables: ['Logo', 'Bộ nhận diện'], target_audience: 'Doanh nghiệp B2B' };
+    render(<FreelancerApplyJobView lang="VN" theme="light" job={v} onBack={vi.fn()} onSubmitSuccess={vi.fn()} />);
+    const list = screen.getByRole('list', { name: 'Sản phẩm bàn giao' });
+    expect(Array.from(list.querySelectorAll('li')).map((li) => li.textContent)).toEqual(['Logo', 'Bộ nhận diện']);
+    expect(screen.getByText('Đối tượng người dùng mục tiêu')).toBeTruthy();
+    expect(screen.getByText('Doanh nghiệp B2B')).toBeTruthy();
+  });
+
+  it('leaves out the deliverables and audience blocks when the client left them empty', () => {
+    renderView(); // deliverables [] and target_audience ''
+    expect(screen.queryByText('Sản phẩm bàn giao')).toBeNull();
+    expect(screen.queryByText('Đối tượng người dùng mục tiêu')).toBeNull();
+  });
+
   it('lists only clean attachments with a download button, and a Figma link that opens safely', () => {
     renderView();
     expect(screen.getByRole('button', { name: /brief\.pdf/ })).toBeTruthy();
@@ -202,11 +218,13 @@ describe('FreelancerApplyJobView', () => {
     it('shows the NDA gate and none of the confidential parts, even if the view still carries them', () => {
       // A summary that wrongly still carries description, files and Figma link: the screen must not show them.
       const leaky = { ...jobView(), access: 'summary' as const };
-      leaky.job = { ...leaky.job, visibility: 'nda', summary: 'Tóm tắt công khai của job bảo mật' };
+      leaky.job = { ...leaky.job, visibility: 'nda', summary: 'Tóm tắt công khai của job bảo mật', deliverables: ['Logo mật'], target_audience: 'Khách hàng mật' };
       renderWith(leaky);
       expect(screen.getByRole('heading', { name: 'Ký NDA để xem chi tiết' })).toBeTruthy();
       expect(screen.getByText('Tóm tắt công khai của job bảo mật')).toBeTruthy();
       expect(screen.queryByText('Mô tả chi tiết của dự án')).toBeNull();
+      expect(screen.queryByText('Logo mật')).toBeNull();
+      expect(screen.queryByText('Khách hàng mật')).toBeNull();
       expect(screen.queryByText(/Tài liệu của client/)).toBeNull();
       expect(screen.queryByRole('button', { name: /brief\.pdf/ })).toBeNull();
       expect(screen.queryByRole('link', { name: /Figma/ })).toBeNull();
