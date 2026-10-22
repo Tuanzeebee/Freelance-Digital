@@ -20,6 +20,8 @@
 
 ## 1. Freelancer không thấy "Yêu cầu chi tiết & Bàn giao"
 
+**Đã làm (22/10, Đợt 3 Phần A).** Xem [plan phần A](../superpowers/plans/2026-10-22-dot3-phan-a-sua-nho-toi-uu-form.md) và HANDOVER job-service.
+
 **Owner:** "Ứng tuyển vào Job thì freelancer chưa thấy được Yêu cầu chi tiết & Bàn giao mà client đã đưa vào (ngoài scope)."
 
 **Code hiện có (đã kiểm 22/10):**
@@ -31,6 +33,8 @@
 **Hỏi owner:** "Yêu cầu chi tiết" có phải là `description` + `target_audience`, hay còn trường nào khác trong wizard?
 
 ## 2. Dấu `*` cho trường bắt buộc; "Lĩnh vực" theo danh mục
+
+**Đã làm (22/10, Đợt 3 Phần A).** Xem [plan phần A](../superpowers/plans/2026-10-22-dot3-phan-a-sua-nho-toi-uu-form.md) và HANDOVER job-service.
 
 **Owner:** "Ở mục hợp đồng trường bắt buộc phải có dấu `*`. Lĩnh vực thì đổi lại category về danh mục client đã chọn."
 
@@ -48,6 +52,8 @@
 - Nếu khoá cứng thì có nên đổi thành ô chọn danh mục (6 giá trị) không? Đổi kiểu hiển thị trong văn bản thì phải thêm `contract-v2`.
 
 ## 3. Chưa lưu thông tin pháp lý thì chưa được ký
+
+**Đã làm (22/10, Đợt 3 Phần A).** Xem [plan phần A](../superpowers/plans/2026-10-22-dot3-phan-a-sua-nho-toi-uu-form.md) và HANDOVER job-service.
 
 **Owner:** "Thông tin pháp lý của freelancer chưa ấn lưu thì khi tích vào đồng ý vẫn chưa được ấn ký hợp đồng, có thông báo."
 

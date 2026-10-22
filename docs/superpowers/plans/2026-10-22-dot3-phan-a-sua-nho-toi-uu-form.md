@@ -19,6 +19,8 @@
 
 **Spec:** [Đợt 3 design](../specs/2026-10-22-dot3-quy-trinh-hop-dong-design.md) §2 (A1–A4) và §2.1 (A5–A9, kèm tiêu chí nghiệm thu). Nguồn: [backlog Đợt 3](../../backlog/2026-10-22-job-workflow-requests-dot3.md) mục 1–3, [đề xuất tối ưu form](../../backlog/2026-10-22-toi-uu-form.md) §6.
 
+**Trạng thái (22/10/2026):** owner duyệt plan với P1–P10 và hai lưu ý (P3: giữ audit NDA, tránh log trùng nếu được; P7: UI không để người dùng nhầm phần chưa lưu là đã chốt). T1–T10 đã làm; kết quả ở HANDOVER job-service (dòng trạng thái Đợt 3 phần A, mục 8). Thêm ngoài plan, theo lưu ý P7: câu nhắc khi client có điều khoản chưa lưu (không chặn ký). E2E chưa chạy được ở session cloud.
+
 **Điều kiện bắt đầu:** owner duyệt plan này. A5 và A6 (ô cam kết, câu cam kết) **đã làm** ở `2eb2425`, không nằm trong các task dưới.
 
 ## Phạm vi
@@ -75,14 +77,14 @@
 
 **Interfaces:** `categoryFieldLabels = map[string]string{"design": "Thiết kế", "programming": "Lập trình", "blockchain": "Blockchain", "writing": "Viết lách", "marketing": "Marketing", "music": "Âm nhạc"}`. Danh mục lạ thì chuỗi rỗng, như hiện nay.
 
-- [ ] **Step 1: Viết test (failing).**
+- [x] **Step 1: Viết test (failing).**
   - `TestCategoryFieldLabels_EveryCategory_HasTheWebLabel`: mọi giá trị trong `categories` (`validate.go`) có nhãn, đúng 6 chuỗi ở trên.
   - `TestContractCreate_FieldPrefilledFromCategory_EditableAfter`: job `design` → nháp có `field = "Thiết kế"`, `doc_text` chứa "Lĩnh vực: Thiết kế"; `Update` đổi `field` thành chuỗi khác thì lưu được (vẫn ≤ 200).
   - Xem lại `TestContractCreate_FromSubmittedProposal_DraftWithOneMilestone`: nếu nó kiểm `field` rỗng thì sửa thành nhãn danh mục.
-- [ ] **Step 2: Chạy.** Container `golang:1.26-alpine` trên `job-test-pg` (HANDOVER mục 5): `go test -count=1 -run 'CategoryFieldLabels|TestContractCreate' ./internal/usecase/`. Expected: FAIL (undefined / field rỗng).
-- [ ] **Step 3: Code.** `Create` đặt `Field: categoryFieldLabels[j.Category]` khi tạo `entity.Contract`.
-- [ ] **Step 4: Chạy lại, rồi cả bộ** `go test -race -p 1 -cover ./...`. Expected: PASS, kể cả `TestRenderContract_V1Golden_HashPinned`; usecase ≥ 80%.
-- [ ] **Step 5: Commit.** `feat(job-service): prefill the contract field with the job category`
+- [x] **Step 2: Chạy.** Container `golang:1.26-alpine` trên `job-test-pg` (HANDOVER mục 5): `go test -count=1 -run 'CategoryFieldLabels|TestContractCreate' ./internal/usecase/`. Expected: FAIL (undefined / field rỗng).
+- [x] **Step 3: Code.** `Create` đặt `Field: categoryFieldLabels[j.Category]` khi tạo `entity.Contract`.
+- [x] **Step 4: Chạy lại, rồi cả bộ** `go test -race -p 1 -cover ./...`. Expected: PASS, kể cả `TestRenderContract_V1Golden_HashPinned`; usecase ≥ 80%.
+- [x] **Step 5: Commit.** `feat(job-service): prefill the contract field with the job category`
 
 ### Task 2: web — `ChoiceChips` dùng chung (P9)
 
@@ -90,24 +92,24 @@
 
 **Interfaces:** `ChoiceChips<T extends string | number>({ ariaLabel: string; options: { value: T; label: string }[]; value?: T | null; onPick: (v: T) => void; disabled?: boolean })`.
 
-- [ ] **Step 1: Viết test (failing).** `role="group"` có `aria-label`; chip trùng `value` có `aria-pressed="true"`, các chip khác `false`; bấm gọi `onPick(value)`; `disabled` tắt mọi chip; chip là `type="button"` (không submit form cha).
-- [ ] **Step 2:** `npx vitest run app/components/project-ui`. Expected: FAIL.
-- [ ] **Step 3: Code.** Class theo nút nhãn của `CardDialog`.
-- [ ] **Step 4:** PASS.
-- [ ] **Step 5: Commit.** `feat(web): shared choice chips`
+- [x] **Step 1: Viết test (failing).** `role="group"` có `aria-label`; chip trùng `value` có `aria-pressed="true"`, các chip khác `false`; bấm gọi `onPick(value)`; `disabled` tắt mọi chip; chip là `type="button"` (không submit form cha).
+- [x] **Step 2:** `npx vitest run app/components/project-ui`. Expected: FAIL.
+- [x] **Step 3: Code.** Class theo nút nhãn của `CardDialog`.
+- [x] **Step 4:** PASS.
+- [x] **Step 5: Commit.** `feat(web): shared choice chips`
 
 ### Task 3: web — bàn giao và đối tượng ở trang ứng tuyển (A1)
 
 **Files:** Modify `apps/web/app/components/freelancer/FreelancerApplyJobView.tsx` (ngay dưới khối `job.description`, khoảng dòng 287); Test `FreelancerApplyJobView.test.tsx`
 
-- [ ] **Step 1: Viết test (failing).**
+- [x] **Step 1: Viết test (failing).**
   - Job đọc đầy đủ có `deliverables: ['Logo', 'Bộ nhận diện']` và `target_audience` → hiện tiêu đề "Sản phẩm bàn giao" kèm hai mục dạng danh sách, và "Đối tượng người dùng mục tiêu" kèm chữ.
   - Job NDA chưa ký (`access: 'summary'`) → không có hai khối này.
   - `deliverables` rỗng → không có khối bàn giao; `target_audience` rỗng → không có khối đối tượng.
-- [ ] **Step 2:** `npx vitest run app/components/freelancer/FreelancerApplyJobView.test.tsx`. Expected: FAIL.
-- [ ] **Step 3: Code.** Điều kiện `!locked` như mô tả. Chữ VN/EN theo nhãn của wizard ("Sản phẩm bàn giao" / "Deliverables", "Đối tượng người dùng mục tiêu" / "Target audience"). Chữ do client nhập hiện bằng text thường (`break-words`), không HTML.
-- [ ] **Step 4:** PASS.
-- [ ] **Step 5: Commit.** `feat(web): show deliverables and audience on the apply page`
+- [x] **Step 2:** `npx vitest run app/components/freelancer/FreelancerApplyJobView.test.tsx`. Expected: FAIL.
+- [x] **Step 3: Code.** Điều kiện `!locked` như mô tả. Chữ VN/EN theo nhãn của wizard ("Sản phẩm bàn giao" / "Deliverables", "Đối tượng người dùng mục tiêu" / "Target audience"). Chữ do client nhập hiện bằng text thường (`break-words`), không HTML.
+- [x] **Step 4:** PASS.
+- [x] **Step 5: Commit.** `feat(web): show deliverables and audience on the apply page`
 
 ### Task 4: web — điền sẵn giá và số ngày khi ứng tuyển (A7)
 
@@ -122,7 +124,7 @@
   - `days` = `duration_days` khi nằm trong `1..MAX_DAYS`, không thì `null`.
 - `nudge(base: number, pct: -25 | 0 | 25, lo: number, hi: number): number` = `Math.round(base * (1 + pct / 100))`, kẹp trong `[lo, hi]`.
 
-- [ ] **Step 1: Viết test (failing).**
+- [x] **Step 1: Viết test (failing).**
   - `lib/jobs.test.ts`, theo tiêu chí A7:
     - Khoảng 2.000.000–3.000.001 → 2.500.000; chỉ có max → max; `fixed` 4.000.000 → 4.000.000.
     - Min 0 và max 0, hoặc min > max mà không mức nào dùng được → `null`. Min > max mà cả hai hợp lệ: dùng min (ghi rõ trong test; server không cho đăng job như vậy).
@@ -135,27 +137,27 @@
     - **Không ghi đè:** gõ 3.100.000, rồi render lại với cùng job (rerender, hoặc chi tiết tải xong) → ô vẫn 3.100.000.
     - Gửi đi vẫn là `{price_vnd, days, cover_letter}` kiểu số như test "submits a valid proposal…" hiện có.
   - Sửa các test cũ đang giả định ô trống (ví dụ "previews the typed price…" nếu nó kiểm lúc chưa gõ).
-- [ ] **Step 2:** `npx vitest run lib/jobs.test.ts app/components/freelancer/FreelancerApplyJobView.test.tsx`. Expected: FAIL.
-- [ ] **Step 3: Code.**
+- [x] **Step 2:** `npx vitest run lib/jobs.test.ts app/components/freelancer/FreelancerApplyJobView.test.tsx`. Expected: FAIL.
+- [x] **Step 3: Code.**
   - `useState(() => …)` từ `listed.job`, nên điền đúng một lần (P8).
   - Hai `ChoiceChips` ("Gợi ý giá", "Gợi ý thời gian"), `value` là chip đang khớp với số trong ô (nếu có).
   - Câu phụ dưới chip: "Chỉ là gợi ý theo ngân sách của job, bạn sửa được."
   - `proposalTermsError` và luồng gửi giữ nguyên.
-- [ ] **Step 4:** PASS.
-- [ ] **Step 5: Commit.** `feat(web): prefill the proposal price and days from the job budget`
+- [x] **Step 4:** PASS.
+- [x] **Step 5: Commit.** `feat(web): prefill the proposal price and days from the job budget`
 
 ### Task 5: web — khung "Yêu cầu của job" ở màn hợp đồng (A1, P1–P3)
 
 **Files:** Modify `apps/web/app/components/contracts/ContractDetail.tsx` (component `JobScope`, render trong `Loaded` trên khối `doc_text`); Test `ContractDetail.test.tsx` (mock `useJob` đã có, mở rộng để trả `deliverables`, `target_audience`, `access`, hoặc lỗi)
 
-- [ ] **Step 1: Viết test (failing).**
+- [x] **Step 1: Viết test (failing).**
   - Hai vai thấy "Yêu cầu của job" với danh sách bàn giao, đối tượng và câu "Theo job hiện tại. Văn bản hợp đồng bên dưới là bản đã chốt."
   - **hides the job requirements when the job cannot be read in full:** `useJob` lỗi, `access: 'summary'`, hoặc hai trường trống → không có khung.
   - Tab "Bảng task" không có khung.
-- [ ] **Step 2:** `npx vitest run app/components/contracts/ContractDetail.test.tsx`. Expected: FAIL.
-- [ ] **Step 3: Code.** `JobScope({lang, jobId})` gọi `useJob(jobId)`. React Query dùng chung cache với `Editor`, nên client không tải thêm lần nào.
-- [ ] **Step 4:** PASS.
-- [ ] **Step 5: Commit.** `feat(web): job requirements on the contract page`
+- [x] **Step 2:** `npx vitest run app/components/contracts/ContractDetail.test.tsx`. Expected: FAIL.
+- [x] **Step 3: Code.** `JobScope({lang, jobId})` gọi `useJob(jobId)`. React Query dùng chung cache với `Editor`, nên client không tải thêm lần nào.
+- [x] **Step 4:** PASS.
+- [x] **Step 5: Commit.** `feat(web): job requirements on the contract page`
 
 ### Task 6: web — dấu `*` cho trường bắt buộc (A2, P4)
 
@@ -166,7 +168,7 @@
 - `num(…, required?)`.
 - `MoneyInput({…, required?})` → `aria-required`.
 
-- [ ] **Step 1: Viết test (failing).**
+- [x] **Step 1: Viết test (failing).**
   - Trình soạn nháp: các ô có `*` và `aria-required="true"`: lãnh thổ; tiêu đề, giá trị, hạn, ngày nghiệm thu, số lần sửa của **mỗi** milestone; tên pháp lý, địa chỉ.
   - Ô có điều kiện: thời hạn license chỉ có (và có `*`) khi chọn license; số ngày portfolio chỉ khi "sau một số ngày".
   - "Lĩnh vực" và "Portfolio" (ô chọn luôn có giá trị) không có `*`.
@@ -174,10 +176,10 @@
   - Ô "Lý do" của hộp thoại từ chối/huỷ có `*` và `aria-required`.
   - Câu "* là trường bắt buộc" xuất hiện đúng một lần ở đầu trình soạn và một lần ở đầu form của freelancer.
   - `MoneyInput` có `required` → `aria-required="true"`.
-- [ ] **Step 2:** chạy hai file test. Expected: FAIL.
-- [ ] **Step 3: Code.** Quyền với sản phẩm (radio, luôn có giá trị) cũng không cần `*`.
-- [ ] **Step 4:** PASS.
-- [ ] **Step 5: Commit.** `feat(web): mark required contract fields`
+- [x] **Step 2:** chạy hai file test. Expected: FAIL.
+- [x] **Step 3: Code.** Quyền với sản phẩm (radio, luôn có giá trị) cũng không cần `*`.
+- [x] **Step 4:** PASS.
+- [x] **Step 5: Commit.** `feat(web): mark required contract fields`
 
 ### Task 7: web — chặn ký khi thông tin pháp lý chưa lưu (A4, P6–P7)
 
@@ -188,17 +190,17 @@
 - `PartyForm` và `Editor` nhận `onPartyDirty(dirty: boolean)` và gọi trong `useEffect` khi giá trị suy ra thay đổi.
 - `Loaded` giữ `partyDirty`. `Actions` nhận `partyReady = savedComplete && !partyDirty`, với `savedComplete` = hàng `v.parties` của vai mình có `legal_name` và `address` khác rỗng sau trim.
 
-- [ ] **Step 1: Viết test (failing).** Tiêu chí của spec A4, cho freelancer **và** client:
+- [x] **Step 1: Viết test (failing).** Tiêu chí của spec A4, cho freelancer **và** client:
   - **sign is disabled while the legal identity has unsaved edits:** sửa địa chỉ không lưu, tick "Tôi đã đọc…" → nút Ký tắt, ngay trên nút có "Lưu thông tin pháp lý trước khi ký.", `sign` không được gọi.
   - Sửa lại đúng như bản đã lưu → nút bật lại.
   - Bấm lưu (mock trả version mới, refetch) → form mới, nút bật sau khi tick lại.
   - Bản đã lưu của mình thiếu địa chỉ → nút tắt + câu báo, dù form không sửa.
   - Bên kia thiếu thông tin thì nút **không** bị tắt vì A4; server vẫn trả 400 `PARTY_INFO_REQUIRED` như cũ, và lỗi hiện ở `role="alert"` (test hiện có).
   - Test "signing needs the tick…" hiện có vẫn xanh (fixture đủ thông tin).
-- [ ] **Step 2:** `npx vitest run app/components/contracts/ContractDetail.test.tsx`. Expected: FAIL.
-- [ ] **Step 3: Code.** Câu báo nằm trong `Actions`, chỉ khi `canSign` và `!partyReady`.
-- [ ] **Step 4:** PASS.
-- [ ] **Step 5: Commit.** `fix(web): no signing while the legal identity is unsaved or missing`
+- [x] **Step 2:** `npx vitest run app/components/contracts/ContractDetail.test.tsx`. Expected: FAIL.
+- [x] **Step 3: Code.** Câu báo nằm trong `Actions`, chỉ khi `canSign` và `!partyReady`.
+- [x] **Step 4:** PASS.
+- [x] **Step 5: Commit.** `fix(web): no signing while the legal identity is unsaved or missing`
 
 ### Task 8: web — chip của trình soạn hợp đồng (A8)
 
@@ -211,27 +213,27 @@
 - Số ngày portfolio: 30 / 60 / 90 / 180
 - Lãnh thổ: "Việt Nam" / "Đông Nam Á" / "Toàn cầu"
 
-- [ ] **Step 1: Viết test (failing).**
+- [x] **Step 1: Viết test (failing).**
   - Bấm chip "7" của milestone 1 → ô ngày nghiệm thu = 7, chip có `aria-pressed="true"`.
   - "Lưu nháp" → `update` nhận `review_days: 7` (số), giống khi gõ tay.
   - Chip lãnh thổ "Toàn cầu" → `territory: 'Toàn cầu'` (chuỗi). Gõ tay giá trị khác → không chip nào `aria-pressed`.
   - Chip license chỉ có khi chọn license; chip portfolio chỉ có khi "sau một số ngày".
   - Ô nhập cũ vẫn gõ được.
-- [ ] **Step 2:** chạy file test. Expected: FAIL.
-- [ ] **Step 3: Code.** Mỗi `ChoiceChips` đặt ngay dưới ô của nó, `aria-label` nêu rõ ô (vd. "Chọn nhanh ngày nghiệm thu milestone 1").
-- [ ] **Step 4:** PASS.
-- [ ] **Step 5: Commit.** `feat(web): quick picks in the contract editor`
+- [x] **Step 2:** chạy file test. Expected: FAIL.
+- [x] **Step 3: Code.** Mỗi `ChoiceChips` đặt ngay dưới ô của nó, `aria-label` nêu rõ ô (vd. "Chọn nhanh ngày nghiệm thu milestone 1").
+- [x] **Step 4:** PASS.
+- [x] **Step 5: Commit.** `feat(web): quick picks in the contract editor`
 
 ### Task 9: Kiểm tra toàn bộ và E2E
 
 **Files:** Modify `services/asset-service/test/e2e/e2e_job.py` (21a), `services/asset-service/test/e2e/README.md` nếu đổi số assert
 
-- [ ] **Step 1: E2E 21a.** Thêm assert: nháp mới có `field = "Thiết kế"` (job E2E là `design`), và `doc_text` có dòng "Lĩnh vực: Thiết kế". 21a đến 21g còn lại không đổi (21x đặt `TERMS.field` riêng).
-- [ ] **Step 2: Chạy.**
+- [x] **Step 1: E2E 21a.** Thêm assert: nháp mới có `field = "Thiết kế"` (job E2E là `design`), và `doc_text` có dòng "Lĩnh vực: Thiết kế". 21a đến 21g còn lại không đổi (21x đặt `TERMS.field` riêng).
+- [ ] **Step 2: Chạy.** *(Một phần: Go và web đã chạy; E2E chưa chạy được ở session cloud, `-race` chưa chạy vì image không có gcc. Xem HANDOVER mục 8.)*
   - Build lại job-service; stack E2E job; `e2e_job.py` cả bộ. Ghi số assert thật.
   - Go: job-service `go test -race -p 1 -cover ./...`.
   - Web: `npx vitest run`, `npx tsc --noEmit`, `npm run lint`, `npm run build`. Số test hỏng không vượt mốc 6 test `DashboardView` có sẵn.
-- [ ] **Step 3: Commit.** `test(job-service): contract field prefilled in E2E`
+- [x] **Step 3: Commit.** `test(job-service): contract field prefilled in E2E`
 
 ### Task 10: Tài liệu, review cuối và dừng
 
@@ -240,7 +242,7 @@
 - `docs/superpowers/specs/2026-10-22-dot3-quy-trinh-hop-dong-design.md`: đánh dấu A1–A4, A7, A8 đã làm
 - `docs/backlog/2026-10-22-job-workflow-requests-dot3.md`: mục 1–3 "Đã làm"
 
-- [ ] **Step 1: Viết tài liệu.** UAT đề xuất:
+- [x] **Step 1: Viết tài liệu.** UAT đề xuất:
   - U51: freelancer xem job công khai và job NDA (trước và sau khi ký NDA) ở trang ứng tuyển; bàn giao và đối tượng chỉ hiện khi đọc đầy đủ.
   - U52: giá và số ngày có sẵn, chip −25% / Bằng / +25%, sửa tay được, gửi được.
   - U53: job không có ngân sách hợp lệ thì ô giá trống, không có chip.
@@ -249,10 +251,10 @@
   - U56: freelancer sửa địa chỉ không lưu → không ký được, có câu báo; lưu xong → ký được bản mới.
   - U57: client làm như U56 trên hợp đồng `sent`.
   - U58: chip trong trình soạn, lưu, mở lại thấy đúng giá trị.
-- [ ] **Step 2:** `graphify update .`
-- [ ] **Step 3: Commit.** `docs(job-service): Đợt 3 part A done` và `chore(graph): refresh graphify`.
-- [ ] **Step 4:** Tự review cả Phần A theo `code-reviewer.md` (không subagent). Lỗi Critical hoặc Important thì sửa theo TDD; Minor thì ghi lại.
-- [ ] **Step 5:** Push lên `feature/contracts-dot2`, báo cáo owner bằng số liệu thật, rồi dừng. Không merge.
+- [x] **Step 2:** `graphify update .`
+- [x] **Step 3: Commit.** `docs(job-service): Đợt 3 part A done` và `chore(graph): refresh graphify`.
+- [x] **Step 4:** Tự review cả Phần A theo `code-reviewer.md` (không subagent). Lỗi Critical hoặc Important thì sửa theo TDD; Minor thì ghi lại.
+- [x] **Step 5:** Push lên `feature/contracts-dot2`, báo cáo owner bằng số liệu thật, rồi dừng. Không merge.
 
 ## Thứ tự và phụ thuộc
 
