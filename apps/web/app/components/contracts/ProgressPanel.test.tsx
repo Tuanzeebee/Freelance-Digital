@@ -123,10 +123,15 @@ describe('ProgressPanel', () => {
     expect(screen.getByText(/Hãy cập nhật tiến độ ngay/)).toBeTruthy();
   });
 
-  it('an overdue milestone asks the freelancer for the reason in a progress update', () => {
-    show(view('freelancer', progress(), 'signed', '2026-10-20'));
+  it('an overdue milestone the server warned about asks the freelancer for the reason in a progress update', () => {
+    const warned = progress({ reminders: [{ kind: 'milestone_overdue', level: 2, milestone_seq: 1, at: '2026-10-21T17:05:00Z' }] });
+    show(view('freelancer', warned, 'signed', '2026-10-20'));
     expect(screen.getByText(/Milestone 1 đã quá hạn \(20\/10\/2026\)/)).toBeTruthy();
     expect(screen.getByText(/ghi lý do trong một lần cập nhật tiến độ/)).toBeTruthy();
+    cleanup();
+    // past its date but done on the board: the server sent no warning, so neither does the panel
+    show(view('freelancer', progress(), 'signed', '2026-10-20'));
+    expect(screen.queryByText(/đã quá hạn/)).toBeNull();
   });
 
   it('a terminated contract keeps its history without any action', () => {

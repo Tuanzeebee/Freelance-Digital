@@ -57,7 +57,9 @@ export default function ProgressPanel({ lang, v, now = new Date() }: ProgressPan
   const writer = v.my_role === 'freelancer' && v.contract.status === 'signed';
   const plan = p.plans[0];
   const today = vnToday(now);
-  const overdue = v.contract.status === 'signed' ? v.milestones.filter((m) => m.due_date < today) : [];
+  // a milestone past its date that the server warned about (it skips one done on the board)
+  const warned = new Set(p.reminders.filter((r) => r.kind === 'milestone_overdue').map((r) => r.milestone_seq));
+  const overdue = v.contract.status === 'signed' ? v.milestones.filter((m) => m.due_date < today && warned.has(m.seq)) : [];
   const [editing, setEditing] = useState<{ kind: 'plan' | 'progress'; trigger: HTMLElement } | null>(null);
   const title = t('Tiến độ', 'Progress');
   return (
