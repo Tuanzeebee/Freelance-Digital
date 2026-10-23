@@ -7,8 +7,9 @@ import React, { useState } from 'react';
 import { errorMessage } from '../../../lib/api';
 import { TEMPLATES, useBoard, useBoardMutations, type BoardTemplate } from '../../../lib/boards';
 import type { Contract } from '../../../lib/contracts';
-import BoardProgress from './BoardProgress';
+import BoardProgress, { BoardActivity } from './BoardProgress';
 import BoardView from './BoardView';
+import styles from './board.module.css';
 
 type Lang = 'VN' | 'EN';
 
@@ -28,9 +29,12 @@ export default function BoardTab({ lang, contract, myRole }: { lang: Lang; contr
     return <p className="text-xs text-text-muted">{t('Freelancer chưa tạo bảng task.', 'The freelancer has not created a task board yet.')}</p>;
   }
   return (
-    <div className="space-y-4">
-      <BoardProgress lang={lang} summary={view.summary} columns={view.columns} timeline={view.timeline} />
-      <BoardView lang={lang} view={view} readOnly={myRole !== 'freelancer'} />
+    <div className={styles.workspace}>
+      <div className={styles.workMain}>
+        <BoardProgress lang={lang} summary={view.summary} columns={view.columns} />
+        <BoardView lang={lang} view={view} readOnly={myRole !== 'freelancer'} />
+      </div>
+      <BoardActivity lang={lang} summary={view.summary} timeline={view.timeline} />
     </div>
   );
 }

@@ -149,30 +149,31 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
 
   return (
     <div className={styles.detail}>
-      <button type="button" onClick={onBack} className={styles.back} aria-label={t('Danh sách hợp đồng', 'All contracts')}>
-        <ArrowLeft size={17} aria-hidden="true" />{t('Quay lại danh sách hợp đồng', 'Back to all contracts')}
+      <button type="button" onClick={onBoard ? () => onTab('doc') : onBack} className={styles.back} aria-label={onBoard ? t('Quay lại chi tiết hợp đồng', 'Back to contract details') : t('Danh sách hợp đồng', 'All contracts')}>
+        <ArrowLeft size={17} aria-hidden="true" />{onBoard ? t('Quay lại chi tiết hợp đồng', 'Back to contract details') : t('Quay lại danh sách hợp đồng', 'Back to all contracts')}
       </button>
       <header className={styles.header}>
         <div className="min-w-0">
-          <div className={styles.heading}><h2>{v.job_title}</h2>{badge}</div>
+          <div className={styles.heading}><h2>{v.job_title}</h2>{badge}{onBoard && c.status === 'signed' && <span className={styles.badge} data-status="sent">{t('Đang thực hiện', 'In progress')}</span>}</div>
           <div className={styles.metadata}>
             {other?.legal_name && <span>{other.legal_name}</span>}
             {c.field && <span>{c.field}</span>}
             <span>{t('Phiên bản', 'Version')} {c.version}</span>
-            <span>{t('Cập nhật', 'Updated')} {date(c.updated_at)}</span>
+            <span>{onBoard ? t('Ký ngày', 'Signed on') : t('Cập nhật', 'Updated')} {date(onBoard ? c.signed_at : c.updated_at)}</span>
           </div>
         </div>
         <button type="button" className={styles.headerAction} onClick={() => {
+          if (onBoard) return onTab('doc');
           const files = document.getElementById(filesId);
           files?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           files?.querySelector('button')?.focus({ preventScroll: true });
-        }}><Download size={18} aria-hidden="true" />{t('Tải xuống', 'Download')}</button>
+        }}>{onBoard ? <FileText size={18} aria-hidden="true" /> : <Download size={18} aria-hidden="true" />}{onBoard ? t('Xem văn bản hợp đồng', 'View contract document') : t('Tải xuống', 'Download')}</button>
       </header>
       <div className={styles.tabs} role="tablist" aria-label={t('Phần của hợp đồng', 'Part of the contract')}>
         <button type="button" role="tab" aria-selected={!onBoard} aria-label={t('Văn bản', 'Document')} onClick={() => onTab('doc')}><FileText size={19} aria-hidden="true" />{t('Văn bản hợp đồng', 'Contract document')}</button>
-        {hasBoard && <button type="button" role="tab" aria-selected={onBoard} aria-label={t('Bảng task', 'Task board')} onClick={() => onTab('board')}><PanelsTopLeft size={19} aria-hidden="true" />{t('Bảng công việc', 'Task board')}</button>}
+        {hasBoard && <button type="button" role="tab" aria-selected={onBoard} aria-label={t('Bảng task', 'Task board')} onClick={() => onTab('board')}><PanelsTopLeft size={19} aria-hidden="true" />{t('Bảng task', 'Task board')}</button>}
       </div>
-      <div className={styles.columns}>
+      <div className={onBoard ? styles.boardColumns : styles.columns}>
         <div className={styles.main}>
           {(c.decline_reason || c.cancel_reason) && (
             <p className="text-xs font-bold text-amber-700 dark:text-amber-400">
@@ -180,6 +181,7 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
             </p>
           )}
           {onBoard && <BoardTab lang={lang} contract={c} myRole={mine} />}
+          {onBoard && <Notices lang={lang} />}
           {!onBoard && <JobScope lang={lang} jobId={c.job_id} />}
           {!onBoard && <ContractDocument v={v} lang={lang} />}
           {!onBoard && v.termination && <Termination lang={lang} v={v} party={party} />}
@@ -203,7 +205,7 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
             </section>
           )}
         </div>
-        <aside className={styles.aside} aria-label={t('Thông tin hợp đồng', 'Contract information')}>
+        {!onBoard && <aside className={styles.aside} aria-label={t('Thông tin hợp đồng', 'Contract information')}>
           <section aria-label={t('Trạng thái hợp đồng', 'Contract status')} className={styles.card}>
             <h3>{t('Trạng thái hợp đồng', 'Contract status')}</h3>
             {badge}
@@ -232,7 +234,7 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
           </section>}
           <Anchoring lang={lang} id={c.id} />
           <p className={styles.hash}>SHA-256 <span className="font-mono">{v.contract_hash.slice(0, 16)}…</span></p>
-        </aside>
+        </aside>}
       </div>
     </div>
   );

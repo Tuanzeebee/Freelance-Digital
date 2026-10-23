@@ -6702,15 +6702,15 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/contracts/ContractDetail.test.tsx": {
-    "mtime": 1792749869.1985955,
-    "seen": 1792750098.4042635,
-    "ast_hash": "cde39796a1f5510be7db129dfe4946e8",
+    "mtime": 1792750955.184535,
+    "seen": 1792751035.5265858,
+    "ast_hash": "dc3d86499efaef45b067f03b3480356e",
     "semantic_hash": ""
   },
   "apps/web/app/components/contracts/ContractDetail.tsx": {
-    "mtime": 1792750041.143335,
-    "seen": 1792750098.4042635,
-    "ast_hash": "d14bd8dcb5bc3f9c23dd33d13bb99b68",
+    "mtime": 1792750846.1475325,
+    "seen": 1792751035.5265858,
+    "ast_hash": "0b0e75cd79a3ac5ab6f4774096861b1b",
     "semantic_hash": ""
   },
   "apps/web/app/components/contracts/ContractsView.test.tsx": {
@@ -6888,33 +6888,33 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/contracts/BoardProgress.tsx": {
-    "mtime": 1792748476.1251695,
-    "seen": 1792748794.7987733,
-    "ast_hash": "5bd1d69ac6716143afdec0c21d4029d6",
+    "mtime": 1792750954.8612103,
+    "seen": 1792751035.5265858,
+    "ast_hash": "f0b0065fc95eda897d795871e497a99a",
     "semantic_hash": ""
   },
   "apps/web/app/components/contracts/BoardTab.test.tsx": {
-    "mtime": 1792662720.1600025,
-    "seen": 1792748794.7987733,
-    "ast_hash": "2c95a7984825edea79706ab0d0e806c9",
+    "mtime": 1792750955.104653,
+    "seen": 1792751035.5265858,
+    "ast_hash": "24f36e02adf06792e819ebc87433c4f4",
     "semantic_hash": ""
   },
   "apps/web/app/components/contracts/BoardTab.tsx": {
-    "mtime": 1792748476.1236627,
-    "seen": 1792748794.7987733,
-    "ast_hash": "ab7f355d2026c076e215ea4c31804953",
+    "mtime": 1792750704.1061487,
+    "seen": 1792751035.5265858,
+    "ast_hash": "14d837b0b9e478263548c4bfd991b070",
     "semantic_hash": ""
   },
   "apps/web/app/components/contracts/BoardView.tsx": {
-    "mtime": 1792662720.1610014,
-    "seen": 1792748794.7987733,
-    "ast_hash": "fddaec7035a177615de01f0bf71a8588",
+    "mtime": 1792750954.939664,
+    "seen": 1792751035.5265858,
+    "ast_hash": "75f942377432e877d6cf4180fa263959",
     "semantic_hash": ""
   },
   "apps/web/app/components/contracts/CardDialog.tsx": {
-    "mtime": 1792585899.2225852,
-    "seen": 1792748794.7987733,
-    "ast_hash": "5ce1c085281be8529ebd4db1f6479570",
+    "mtime": 1792750816.9033484,
+    "seen": 1792751035.5265858,
+    "ast_hash": "4fb011d0ee5004746f3fcdfe885802a5",
     "semantic_hash": ""
   },
   "apps/web/app/components/contracts/InProgressView.test.tsx": {
@@ -7253,10 +7253,10 @@
     "ast_hash": "8553fb72dadc97a76f64e58b2fef91e7",
     "semantic_hash": ""
   },
-  "Hopdongdetailview.png": {
-    "mtime": 1792749342.4474876,
-    "seen": 1792750098.5042446,
-    "ast_hash": "d0dc161b7be446ecf044d89bc93c8769",
+  "BangTask.png": {
+    "mtime": 1792749820.2469895,
+    "seen": 1792751035.6185138,
+    "ast_hash": "5796b29bab69661dcadea9c45a13b3ae",
     "semantic_hash": ""
   }
 }

@@ -529,8 +529,11 @@ describe('ContractDetail', () => {
     const onTabChange = vi.fn();
     render(<ContractDetail lang="VN" id="k1" onBack={vi.fn()} initialTab="board" onTabChange={onTabChange} />);
     expect(screen.getByTestId('board-tab').textContent).toBe('client');
-    fireEvent.click(screen.getByRole('tab', { name: 'Văn bản' }));
+    expect(screen.queryByRole('complementary', { name: 'Thông tin hợp đồng' })).toBeNull();
+    expect(screen.getByText('Bản demo: Prova chưa thu, giữ hay chi tiền cho hợp đồng này.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem văn bản hợp đồng' }));
     expect(onTabChange).toHaveBeenCalledWith('doc');
+    expect(screen.getByRole('complementary', { name: 'Thông tin hợp đồng' })).toBeTruthy();
   });
 });
 

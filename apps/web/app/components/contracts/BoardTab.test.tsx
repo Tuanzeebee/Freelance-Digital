@@ -82,6 +82,33 @@ describe('BoardTab: the freelancer edits', () => {
   beforeEach(() => Object.values(m.calls).forEach((f) => f.mockReset().mockResolvedValue({})));
   afterEach(cleanup);
 
+  it('shows card descriptions and named labels, and filters cards without changing totals', () => {
+    const v = boardView();
+    v.columns[0].cards[0].description = 'Thiết kế luồng đăng ký';
+    v.columns[0].cards[0].labels = ['red'];
+    show(v);
+    expect(within(screen.getByTestId('card-a')).getByText('Thiết kế luồng đăng ký')).toBeTruthy();
+    expect(within(screen.getByTestId('card-a')).getByText('Gấp')).toBeTruthy();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Tìm thẻ' }), { target: { value: 'LUỒNG ĐĂNG KÝ' } });
+    expect(screen.queryByTestId('card-b')).toBeNull();
+    expect(screen.getByTestId('card-a')).toBeTruthy();
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('40');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Tìm thẻ' }), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Lọc theo nhãn'), { target: { value: 'red' } });
+    expect(screen.queryByTestId('card-b')).toBeNull();
+    expect(screen.getByTestId('card-a')).toBeTruthy();
+  });
+
+  it('preserves server positions when dragging cards inside a filtered column', async () => {
+    show(boardView({ columns: [column('col1', 'Việc cần làm', 0, [
+      card('a', 'col1', 0), card('b', 'col1', 1, { labels: ['blue'] }), card('e', 'col1', 2, { labels: ['blue'] }),
+    ])] }));
+    fireEvent.change(screen.getByLabelText('Lọc theo nhãn'), { target: { value: 'blue' } });
+    fireEvent.dragStart(screen.getByTestId('card-b'));
+    fireEvent.drop(screen.getByTestId('card-e'));
+    await waitFor(() => expect(m.calls.moveCard).toHaveBeenCalledWith({ contractId: 'k1', cardId: 'b', columnId: 'col1', position: 1 }));
+  });
+
   it('dragging a card onto another column moves it to the bottom of that column', async () => {
     show(boardView());
     const tile = screen.getByTestId('card-a');
@@ -211,7 +238,7 @@ describe('BoardTab: the client reads', () => {
   it('sees the progress, the cards per column, the overdue cards and the timeline', () => {
     show(clientView(), 'client');
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('40');
-    expect(screen.getByText(/40%/)).toBeTruthy();
+    expect(screen.getAllByText(/40%/).length).toBeGreaterThan(0);
     expect(screen.getByText('Quá hạn')).toBeTruthy();
     expect(screen.getAllByText(/Thẻ a/).length).toBeGreaterThan(0);
     expect(screen.getByText(/“Thẻ c” hoàn thành/)).toBeTruthy();
@@ -235,5 +262,17 @@ describe('BoardTab: the client reads', () => {
   it('an empty board reads "no cards yet" rather than 0%', () => {
     show(boardView({ my_role: 'client', summary: { percent: 0, units_done: 0, units_total: 0, cards_per_column: {}, overdue: [] } }), 'client');
     expect(screen.getByText('Chưa có thẻ')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Thẻ quá hạn' }).textContent).toContain('Không có thẻ quá hạn.');
+    expect(screen.getByRole('region', { name: 'Dòng thời gian' }).textContent).toContain('Chưa có hoạt động.');
+  });
+
+  it('lets the client search and filter while retaining read-only permissions', () => {
+    show(clientView(), 'client');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Tìm thẻ' }), { target: { value: 'Thẻ a' } });
+    expect(screen.queryByTestId('card-b')).toBeNull();
+    expect(screen.getByTestId('card-a').getAttribute('draggable')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: 'Chi tiết thẻ “Thẻ a”' }));
+    expect((within(screen.getByRole('dialog')).getByLabelText('Tiêu đề') as HTMLInputElement).disabled).toBe(true);
+    expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Lưu' })).toBeNull();
   });
 });

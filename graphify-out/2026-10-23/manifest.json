@@ -6702,15 +6702,15 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/contracts/ContractDetail.test.tsx": {
-    "mtime": 1792680325.7810473,
-    "seen": 1792748794.7987733,
-    "ast_hash": "7e5b1b636c7e07ce5c802ff07c719f7c",
+    "mtime": 1792749869.1985955,
+    "seen": 1792750098.4042635,
+    "ast_hash": "cde39796a1f5510be7db129dfe4946e8",
     "semantic_hash": ""
   },
   "apps/web/app/components/contracts/ContractDetail.tsx": {
-    "mtime": 1792748476.1226625,
-    "seen": 1792748794.7987733,
-    "ast_hash": "ef938563919cbcbf41947dfc8f70c97c",
+    "mtime": 1792750041.143335,
+    "seen": 1792750098.4042635,
+    "ast_hash": "d14bd8dcb5bc3f9c23dd33d13bb99b68",
     "semantic_hash": ""
   },
   "apps/web/app/components/contracts/ContractsView.test.tsx": {
@@ -7241,10 +7241,22 @@
     "ast_hash": "206c6abd184db9a4fb3d44de66d065f0",
     "semantic_hash": ""
   },
-  "HopdongProvaUI.png": {
-    "mtime": 1792748081.9907749,
-    "seen": 1792748794.7997732,
-    "ast_hash": "3819017b4a6eeb1a069744924bff3008",
+  "apps/web/app/components/contracts/ContractDocument.test.tsx": {
+    "mtime": 1792749969.3071387,
+    "seen": 1792750098.4042635,
+    "ast_hash": "3a49747c931eca50d2c6a30dfea08c61",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/contracts/ContractDocument.tsx": {
+    "mtime": 1792750040.970461,
+    "seen": 1792750098.4042635,
+    "ast_hash": "8553fb72dadc97a76f64e58b2fef91e7",
+    "semantic_hash": ""
+  },
+  "Hopdongdetailview.png": {
+    "mtime": 1792749342.4474876,
+    "seen": 1792750098.5042446,
+    "ast_hash": "d0dc161b7be446ecf044d89bc93c8769",
     "semantic_hash": ""
   }
 }

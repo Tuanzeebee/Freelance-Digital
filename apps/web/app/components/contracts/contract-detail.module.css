@@ -31,6 +31,7 @@
 .tabs button { display: inline-flex; align-items: center; gap: .65rem; padding: .75rem .75rem 1rem; border-bottom: 2px solid transparent; white-space: nowrap; font-size: .9rem; color: var(--text-muted); }
 .tabs button[aria-selected='true'], .tabs button[aria-current='page'] { color: var(--brand-cobalt); border-color: var(--brand-cobalt); font-weight: 600; }
 .columns { display: grid; grid-template-columns: minmax(0, 1.72fr) minmax(300px, 1fr); align-items: start; gap: 1.25rem; }
+.boardColumns { min-width: 0; }
 .main, .aside { display: flex; flex-direction: column; min-width: 0; gap: .75rem; }
 .card { padding: 1.15rem 1.2rem; border: 1px solid var(--contract-border); border-radius: .85rem; background: var(--bg-card); min-width: 0; }
 .card h3 { font-size: 1rem; font-weight: 700; letter-spacing: -.025em; margin-bottom: .65rem; }
