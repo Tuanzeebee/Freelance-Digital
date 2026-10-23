@@ -6402,15 +6402,15 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/client/JobApplicantsView.test.tsx": {
-    "mtime": 1792662720.1590016,
-    "seen": 1792748794.7987733,
-    "ast_hash": "62d95a6c1b726a31c60abb88c936c3cf",
+    "mtime": 1792774498.7088559,
+    "seen": 1792774580.5202246,
+    "ast_hash": "7fc82ad47bf668906978ec15a30f615d",
     "semantic_hash": ""
   },
   "apps/web/app/components/client/JobApplicantsView.tsx": {
-    "mtime": 1792662720.1600025,
-    "seen": 1792748794.7987733,
-    "ast_hash": "16ddeb67870fb733ff489f7e0fd4ff68",
+    "mtime": 1792774317.0102956,
+    "seen": 1792774580.5202246,
+    "ast_hash": "f6869d21204fc5cc2dae7b40fa266305",
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/MyInvitationsView.test.tsx": {
@@ -7205,18 +7205,6 @@
     "ast_hash": "04e5221e2f516a2ff8e11bddd67163e2",
     "semantic_hash": ""
   },
-  "BackGround_QuanLyJobDaDang.png": {
-    "mtime": 1792759847.5518827,
-    "seen": 1792770848.5074432,
-    "ast_hash": "d247c7a5b1d810d7773603114b49b535",
-    "semantic_hash": ""
-  },
-  "QuanLyJobDaDang.png": {
-    "mtime": 1792759837.8814125,
-    "seen": 1792770848.5074432,
-    "ast_hash": "553f0932c910320cf6ccb49e6b6836b9",
-    "semantic_hash": ""
-  },
   "apps/web/public/images/jobs/manage-background.png": {
     "mtime": 1792759847.5518827,
     "seen": 1792770848.5084543,
@@ -7229,22 +7217,46 @@
     "ast_hash": "9efad7a92db9d5990f97da3a77598577",
     "semantic_hash": ""
   },
-  "BackGrounddark.png": {
-    "mtime": 1792772305.4988325,
-    "seen": 1792772686.3116007,
-    "ast_hash": "4df07a034d9dd2776215609b67bbf65c",
-    "semantic_hash": ""
-  },
   "apps/web/public/images/jobs/manage-header-dark.png": {
     "mtime": 1792772293.2146862,
     "seen": 1792772686.3166106,
     "ast_hash": "b8dafe2cd7cc88e2482ecb869ee95769",
     "semantic_hash": ""
   },
-  "themnight.png": {
-    "mtime": 1792772293.2146862,
-    "seen": 1792772686.3230247,
-    "ast_hash": "b8dafe2cd7cc88e2482ecb869ee95769",
+  "apps/web/app/components/client/ApplicantRow.tsx": {
+    "mtime": 1792774046.5659888,
+    "seen": 1792774580.5182238,
+    "ast_hash": "6167f27302cae6162b36e276e49f64e7",
+    "semantic_hash": ""
+  },
+  "Backgroundtrai_UngVienchoduan.png": {
+    "mtime": 1792761017.376339,
+    "seen": 1792774580.6870024,
+    "ast_hash": "86934965aac876ef087a89208b04d06a",
+    "semantic_hash": ""
+  },
+  "Backgroundtren_UngVienchoduan.png": {
+    "mtime": 1792761007.3376617,
+    "seen": 1792774580.6870024,
+    "ast_hash": "1727d2dbd8153263dd946365a8283dda",
+    "semantic_hash": ""
+  },
+  "UngVienchoduan.png": {
+    "mtime": 1792760996.7448924,
+    "seen": 1792774580.6870024,
+    "ast_hash": "18bfd96a3d0e177dccf11e781d2629a8",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/jobs/applicants-header.png": {
+    "mtime": 1792761007.3376617,
+    "seen": 1792774580.6880138,
+    "ast_hash": "1727d2dbd8153263dd946365a8283dda",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/jobs/applicants-promo.png": {
+    "mtime": 1792761017.376339,
+    "seen": 1792774580.6880138,
+    "ast_hash": "86934965aac876ef087a89208b04d06a",
     "semantic_hash": ""
   }
 }

@@ -2445,7 +2445,7 @@
       "file_type": "code",
       "norm_label": "view",
       "source_file": "apps/web/app/components/shared/ClientLayout.tsx",
-      "source_location": "L35"
+      "source_location": "L36"
     },
     {
       "id": "apps_web_app_components_shared_floatingscrollbutton_floatingscrollbuttonprops",
@@ -15524,7 +15524,7 @@
       "file_type": "code",
       "norm_label": "clientlayout()",
       "source_file": "apps/web/app/components/shared/ClientLayout.tsx",
-      "source_location": "L40"
+      "source_location": "L41"
     },
     {
       "id": "apps_web_app_components_shared_floatingscrollbutton_floatingscrollbutton",
@@ -121185,7 +121185,7 @@
       "file_type": "code",
       "norm_label": "nav_views",
       "source_file": "apps/web/app/components/shared/ClientLayout.tsx",
-      "source_location": "L37"
+      "source_location": "L38"
     },
     {
       "id": "apps_web_app_components_shared_clientlayout_signed_in_views",
@@ -121196,7 +121196,7 @@
       "file_type": "code",
       "norm_label": "signed_in_views",
       "source_file": "apps/web/app/components/shared/ClientLayout.tsx",
-      "source_location": "L38"
+      "source_location": "L39"
     },
     {
       "id": "apps_web_app_components_shared_floatingscrollbutton",
@@ -121496,7 +121496,7 @@
       "source_location": "L18"
     },
     {
-      "id": "apps_web_app_components_shared_clientlayout_rationale_225",
+      "id": "apps_web_app_components_shared_clientlayout_rationale_226",
       "label": "NOTE: Keep connected_wallets and wallet_provider_map intact so the user does\u2026",
       "_origin": "ast",
       "community": 537,
@@ -121504,7 +121504,7 @@
       "file_type": "rationale",
       "norm_label": "note: keep connected_wallets and wallet_provider_map intact so the user does...",
       "source_file": "apps/web/app/components/shared/ClientLayout.tsx",
-      "source_location": "L225"
+      "source_location": "L226"
     },
     {
       "id": "proxy_closereason",
@@ -150960,7 +150960,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "apps/web/app/components/shared/ClientLayout.tsx",
-      "source_location": "L182",
+      "source_location": "L183",
       "weight": 1.0
     },
     {
@@ -150972,7 +150972,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "apps/web/app/components/shared/ClientLayout.tsx",
-      "source_location": "L187",
+      "source_location": "L188",
       "weight": 1.0
     },
     {
@@ -150984,7 +150984,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "apps/web/app/components/shared/ClientLayout.tsx",
-      "source_location": "L193",
+      "source_location": "L194",
       "weight": 1.0
     },
     {
@@ -150996,7 +150996,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "apps/web/app/components/shared/ClientLayout.tsx",
-      "source_location": "L198",
+      "source_location": "L199",
       "weight": 1.0
     },
     {
@@ -151008,7 +151008,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "apps/web/app/components/shared/ClientLayout.tsx",
-      "source_location": "L199",
+      "source_location": "L200",
       "weight": 1.0
     },
     {
@@ -151020,7 +151020,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "apps/web/app/components/shared/ClientLayout.tsx",
-      "source_location": "L205",
+      "source_location": "L206",
       "weight": 1.0
     },
     {
@@ -151032,7 +151032,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "apps/web/app/components/shared/ClientLayout.tsx",
-      "source_location": "L223",
+      "source_location": "L224",
       "weight": 1.0
     },
     {
@@ -151044,7 +151044,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "apps/web/app/components/shared/ClientLayout.tsx",
-      "source_location": "L240",
+      "source_location": "L241",
       "weight": 1.0
     },
     {
@@ -151056,7 +151056,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "apps/web/app/components/shared/ClientLayout.tsx",
-      "source_location": "L241",
+      "source_location": "L242",
       "weight": 1.0
     },
     {
@@ -151068,7 +151068,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "apps/web/app/components/shared/ClientLayout.tsx",
-      "source_location": "L42",
+      "source_location": "L43",
       "weight": 1.0
     },
     {
@@ -350488,7 +350488,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/web/app/components/shared/ClientLayout.tsx",
-      "source_location": "L35",
+      "source_location": "L36",
       "weight": 1.0
     },
     {
@@ -350499,7 +350499,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/web/app/components/shared/ClientLayout.tsx",
-      "source_location": "L37",
+      "source_location": "L38",
       "weight": 1.0
     },
     {
@@ -350510,7 +350510,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/web/app/components/shared/ClientLayout.tsx",
-      "source_location": "L38",
+      "source_location": "L39",
       "weight": 1.0
     },
     {
@@ -350521,7 +350521,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/web/app/components/shared/ClientLayout.tsx",
-      "source_location": "L40",
+      "source_location": "L41",
       "weight": 1.0
     },
     {
@@ -456893,14 +456893,14 @@
       "weight": 1.0
     },
     {
-      "source": "apps_web_app_components_shared_clientlayout_rationale_225",
+      "source": "apps_web_app_components_shared_clientlayout_rationale_226",
       "target": "apps_web_app_components_shared_clientlayout",
       "relation": "rationale_for",
       "_origin": "ast",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/web/app/components/shared/ClientLayout.tsx",
-      "source_location": "L225",
+      "source_location": "L226",
       "weight": 1.0
     },
     {

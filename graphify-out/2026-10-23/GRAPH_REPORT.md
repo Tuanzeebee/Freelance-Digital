@@ -1,9 +1,9 @@
 # Graph Report - Freelance-Digital  (2026-10-23)
 
 ## Corpus Check
-- 1185 files · ~2,272,051 words
+- 1185 files · ~2,272,104 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 73 file(s) not represented in the graph (top: (none) 25, .xml 10, .ipynb 8)
+- Unclassified: 74 file(s) not represented in the graph (top: (none) 25, .xml 10, .ipynb 8)
 
 ## Summary
 - 12658 nodes · 30531 edges · 581 communities (509 shown, 42 thin omitted)
