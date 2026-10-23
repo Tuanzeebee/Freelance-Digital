@@ -7211,12 +7211,6 @@
     "ast_hash": "d247c7a5b1d810d7773603114b49b535",
     "semantic_hash": ""
   },
-  "CompentBagbackBackGround_QuanLyJobDaDang.png": {
-    "mtime": 1792759866.0153162,
-    "seen": 1792770848.5074432,
-    "ast_hash": "cd9d3a834ac99ccbf6a85f92a9409018",
-    "semantic_hash": ""
-  },
   "QuanLyJobDaDang.png": {
     "mtime": 1792759837.8814125,
     "seen": 1792770848.5074432,
@@ -7230,9 +7224,27 @@
     "semantic_hash": ""
   },
   "apps/web/public/images/jobs/manage-header.png": {
-    "mtime": 1792759866.0153162,
-    "seen": 1792770848.5084543,
-    "ast_hash": "cd9d3a834ac99ccbf6a85f92a9409018",
+    "mtime": 1792771955.351351,
+    "seen": 1792772686.3166106,
+    "ast_hash": "9efad7a92db9d5990f97da3a77598577",
+    "semantic_hash": ""
+  },
+  "BackGrounddark.png": {
+    "mtime": 1792772305.4988325,
+    "seen": 1792772686.3116007,
+    "ast_hash": "4df07a034d9dd2776215609b67bbf65c",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/jobs/manage-header-dark.png": {
+    "mtime": 1792772293.2146862,
+    "seen": 1792772686.3166106,
+    "ast_hash": "b8dafe2cd7cc88e2482ecb869ee95769",
+    "semantic_hash": ""
+  },
+  "themnight.png": {
+    "mtime": 1792772293.2146862,
+    "seen": 1792772686.3230247,
+    "ast_hash": "b8dafe2cd7cc88e2482ecb869ee95769",
     "semantic_hash": ""
   }
 }

@@ -10,6 +10,8 @@
 
 .shell:has([data-workspace-page='client/manage-jobs']) {
   --workspace-image-url: url('/images/jobs/manage-background.png');
+  --workspace-header-art: url('/images/jobs/manage-header.png');
+  --workspace-header-art-dark: url('/images/jobs/manage-header-dark.png');
   --workspace-image: var(--workspace-image-url);
   --workspace-canvas: transparent;
   --workspace-nav: rgb(255 255 255 / 65%);
