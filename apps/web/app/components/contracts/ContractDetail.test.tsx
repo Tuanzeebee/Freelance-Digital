@@ -131,9 +131,19 @@ describe('ContractDetail', () => {
     show(view('sent', 'freelancer'));
     expect(screen.getByText(/HỢP ĐỒNG DỊCH VỤ/).textContent).toContain('Điều 1. Phạm vi');
     expect(screen.getByText(/Phiên bản 2/)).toBeTruthy();
-    expect(screen.getByText(/abababab/)).toBeTruthy();
+    expect(screen.getAllByText(/abababab/).length).toBeGreaterThan(0);
     expect(screen.getByText('Bản demo: Prova chưa thu, giữ hay chi tiền cho hợp đồng này.')).toBeTruthy();
     expect(screen.getByText('Mẫu hợp đồng chưa được luật sư xem.')).toBeTruthy();
+  });
+
+  it('shows the document workspace, real file exports and related job navigation', () => {
+    show(view('signed', 'client'));
+    expect(screen.getByRole('region', { name: 'Trạng thái hợp đồng' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Tệp hợp đồng' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tải văn bản hợp đồng (TXT)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tải dữ liệu hợp đồng (JSON)' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem dự án' }));
+    expect(m.open).toHaveBeenCalledWith({ role: 'client', tab: 'job-applicants', jobId: 'j1' });
   });
 
   describe('job requirements (spec Đợt 3 A1)', () => {
@@ -365,7 +375,7 @@ describe('ContractDetail', () => {
       }),
     );
     // the other side is shown read-only
-    expect(screen.getByText('Công ty A')).toBeTruthy();
+    expect(within(screen.getByRole('complementary', { name: 'Thông tin hợp đồng' })).getByText('Công ty A')).toBeTruthy();
   });
 
   it('client draft: an invalid milestone blocks sending and is shown on its field', async () => {

@@ -4,6 +4,7 @@
 // follows (Đợt 3 part B), the freelancer's progress (part C), and the anchoring status. The client
 // edits the terms here while the contract is a draft or sent; Thuê on the applicants page lands here.
 import React, { useEffect, useId, useState } from 'react';
+import { ArrowLeft, BriefcaseBusiness, Download, ExternalLink, FileText, PanelsTopLeft } from 'lucide-react';
 
 import { ApiError, errorMessage } from '../../../lib/api';
 import {
@@ -40,19 +41,20 @@ import { formatDate } from '../../../lib/format';
 import { addDays, MAX_DAYS, reopenDeadline, useJob, useJobMutations, vnToday } from '../../../lib/jobs';
 import { requestOpen } from '../../../lib/nav';
 import MoneyInput from '../client/MoneyInput';
-import { ChoiceChips, DetailsLayout, Dialog, DIALOG_BTN, FilterTabs } from '../project-ui';
+import { ChoiceChips, Dialog, DIALOG_BTN } from '../project-ui';
 import BoardTab from './BoardTab';
+import ContractDocument, { ContractFiles } from './ContractDocument';
 import ProgressPanel from './ProgressPanel';
+import styles from './contract-detail.module.css';
 
 type Lang = 'VN' | 'EN';
 type Errors = Record<string, string>;
 
-const CARD = 'p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#121824] border border-slate-200/80 dark:border-slate-800 text-left space-y-4';
+const CARD = `${styles.card} space-y-4`;
 const H3 = 'text-base font-bold tracking-tight text-slate-900 dark:text-white';
 const LABEL = 'block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5';
 const INPUT =
   'w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500';
-const BADGE = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20';
 const ERR = 'text-[11px] font-bold text-red-600 dark:text-red-400';
 
 /** Quick picks of the editor (spec Đợt 3 A8), all within the contract rules (spec Đợt 2 D5). */
@@ -140,79 +142,99 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
   // what the forms below hold and is not saved yet; Loaded is keyed by version, so a save that makes a new
   // version starts clean (spec Đợt 3 A4)
   const [unsaved, setUnsaved] = useState<Unsaved>({ party: false, terms: false });
+  const filesId = useId();
+  const statusLabel = contractStatusLabel(c.status, lang);
+  const badge = <span className={styles.badge} data-status={c.status}>{statusLabel}</span>;
+  const date = (value: string | null) => value ? new Date(value).toLocaleDateString(lang === 'VN' ? 'vi-VN' : 'en-GB') : '—';
 
   return (
-    <DetailsLayout
-      tabs={
-        hasBoard && (
-          <FilterTabs
-            ariaLabel={t('Phần của hợp đồng', 'Part of the contract')}
-            active={tab}
-            onChange={onTab}
-            tabs={[
-              { id: 'doc', label: t('Văn bản', 'Document') },
-              { id: 'board', label: t('Bảng task', 'Task board') },
-            ]}
-          />
-        )
-      }
-      onBack={onBack}
-      backLabel={t('Danh sách hợp đồng', 'All contracts')}
-      title={v.job_title}
-      badges={<span className={BADGE}>{contractStatusLabel(c.status, lang)}</span>}
-      summary={
-        <p className="text-xs text-text-muted font-medium break-all">
-          {t('Phiên bản', 'Version')} {c.version} · SHA-256 <span className="font-mono">{v.contract_hash.slice(0, 16)}…</span>
-        </p>
-      }
-      aside={
-        <>
-          <Notices lang={lang} />
-          {party && <Actions lang={lang} v={v} party={party} refetch={refetch} unsaved={unsaved} />}
-          {party && (
-            <div className={CARD}>
-              <h3 className={H3}>{party === 'client' ? 'Freelancer' : 'Client'}</h3>
-              <p className="text-xs font-bold text-slate-900 dark:text-white">{other?.legal_name || t('Chưa điền tên pháp lý', 'No legal name yet')}</p>
-              <p className="text-xs text-text-muted">{other?.address || t('Chưa điền địa chỉ', 'No address yet')}</p>
-            </div>
-          )}
-          <Anchoring lang={lang} id={c.id} />
-        </>
-      }
-    >
-      {(c.decline_reason || c.cancel_reason) && (
-        <p className="text-xs font-bold text-amber-700 dark:text-amber-400">
-          {t('Lý do', 'Reason')}: {c.decline_reason || c.cancel_reason}
-        </p>
-      )}
-      {!onBoard && v.termination && <Termination lang={lang} v={v} party={party} />}
-      {!onBoard && v.progress && <ProgressPanel lang={lang} v={v} />}
-      {onBoard && <BoardTab lang={lang} contract={c} myRole={mine} />}
-      {!onBoard && party === 'client' && open && <Editor lang={lang} v={v} onUnsaved={setUnsaved} />}
-      {!onBoard && party === 'freelancer' && open && <PartyForm lang={lang} v={v} onUnsaved={setUnsaved} />}
-      {!onBoard && changes && (
-        <section aria-label={t(`Thay đổi so với phiên bản ${v.previous!.version}`, `Changes since version ${v.previous!.version}`)} className={CARD}>
-          <h3 className={H3}>{t(`Thay đổi so với phiên bản ${v.previous!.version}`, `Changes since version ${v.previous!.version}`)}</h3>
-          {changes.length === 0 ? (
-            <p className="text-xs text-text-muted">{t('Không đổi điều khoản nào.', 'No term changed.')}</p>
-          ) : (
-            <ul className="space-y-1.5">
-              {changes.map((x) => (
-                <li key={x.field} className="text-xs text-slate-700 dark:text-slate-300 break-words">
-                  <span className="font-bold">{termLabel(x.field, lang)}:</span> <s className="text-text-muted">{x.before}</s> → {x.after}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
-      {!onBoard && <JobScope lang={lang} jobId={c.job_id} />}
-      {!onBoard && (
-        <div className={CARD}>
-          <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-slate-800 dark:text-slate-200">{v.doc_text}</pre>
+    <div className={styles.detail}>
+      <button type="button" onClick={onBack} className={styles.back} aria-label={t('Danh sách hợp đồng', 'All contracts')}>
+        <ArrowLeft size={17} aria-hidden="true" />{t('Quay lại danh sách hợp đồng', 'Back to all contracts')}
+      </button>
+      <header className={styles.header}>
+        <div className="min-w-0">
+          <div className={styles.heading}><h2>{v.job_title}</h2>{badge}</div>
+          <div className={styles.metadata}>
+            {other?.legal_name && <span>{other.legal_name}</span>}
+            {c.field && <span>{c.field}</span>}
+            <span>{t('Phiên bản', 'Version')} {c.version}</span>
+            <span>{t('Cập nhật', 'Updated')} {date(c.updated_at)}</span>
+          </div>
         </div>
-      )}
-    </DetailsLayout>
+        <button type="button" className={styles.headerAction} onClick={() => {
+          const files = document.getElementById(filesId);
+          files?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          files?.querySelector('button')?.focus({ preventScroll: true });
+        }}><Download size={18} aria-hidden="true" />{t('Tải xuống', 'Download')}</button>
+      </header>
+      <div className={styles.tabs} role="tablist" aria-label={t('Phần của hợp đồng', 'Part of the contract')}>
+        <button type="button" role="tab" aria-selected={!onBoard} aria-label={t('Văn bản', 'Document')} onClick={() => onTab('doc')}><FileText size={19} aria-hidden="true" />{t('Văn bản hợp đồng', 'Contract document')}</button>
+        {hasBoard && <button type="button" role="tab" aria-selected={onBoard} aria-label={t('Bảng task', 'Task board')} onClick={() => onTab('board')}><PanelsTopLeft size={19} aria-hidden="true" />{t('Bảng công việc', 'Task board')}</button>}
+      </div>
+      <div className={styles.columns}>
+        <div className={styles.main}>
+          {(c.decline_reason || c.cancel_reason) && (
+            <p className="text-xs font-bold text-amber-700 dark:text-amber-400">
+              {t('Lý do', 'Reason')}: {c.decline_reason || c.cancel_reason}
+            </p>
+          )}
+          {onBoard && <BoardTab lang={lang} contract={c} myRole={mine} />}
+          {!onBoard && <JobScope lang={lang} jobId={c.job_id} />}
+          {!onBoard && <ContractDocument v={v} lang={lang} />}
+          {!onBoard && v.termination && <Termination lang={lang} v={v} party={party} />}
+          {!onBoard && v.progress && <ProgressPanel lang={lang} v={v} />}
+          {!onBoard && party === 'client' && open && <Editor lang={lang} v={v} onUnsaved={setUnsaved} />}
+          {!onBoard && party === 'freelancer' && open && <PartyForm lang={lang} v={v} onUnsaved={setUnsaved} />}
+          {!onBoard && changes && (
+            <section aria-label={t(`Thay đổi so với phiên bản ${v.previous!.version}`, `Changes since version ${v.previous!.version}`)} className={CARD}>
+              <h3 className={H3}>{t(`Thay đổi so với phiên bản ${v.previous!.version}`, `Changes since version ${v.previous!.version}`)}</h3>
+              {changes.length === 0 ? (
+                <p className="text-xs text-text-muted">{t('Không đổi điều khoản nào.', 'No term changed.')}</p>
+              ) : (
+                <ul className="space-y-1.5">
+                  {changes.map((x) => (
+                    <li key={x.field} className="text-xs text-slate-700 dark:text-slate-300 break-words">
+                      <span className="font-bold">{termLabel(x.field, lang)}:</span> <s className="text-text-muted">{x.before}</s> → {x.after}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+        </div>
+        <aside className={styles.aside} aria-label={t('Thông tin hợp đồng', 'Contract information')}>
+          <section aria-label={t('Trạng thái hợp đồng', 'Contract status')} className={styles.card}>
+            <h3>{t('Trạng thái hợp đồng', 'Contract status')}</h3>
+            {badge}
+            <p className={styles.statusDescription}>{c.status === 'signed' ? t('Hợp đồng đã được ký bởi cả hai bên.', 'The contract has been signed by both parties.') : statusLabel}</p>
+            <dl className={styles.statusMeta}>
+              <div><dt>{t('Phiên bản', 'Version')}</dt><dd>v{c.version}</dd></div>
+              <div><dt>{t('Cập nhật lần cuối', 'Last updated')}</dt><dd>{date(c.updated_at)}</dd></div>
+              <div><dt>{t('Ngày ký', 'Signed on')}</dt><dd>{date(c.signed_at)}</dd></div>
+            </dl>
+          </section>
+          <div id={filesId}><ContractFiles v={v} lang={lang} /></div>
+          <section className={styles.card} aria-label={t('Thông tin dự án liên quan', 'Related project')}>
+            <h3>{t('Thông tin dự án liên quan', 'Related project')}</h3>
+            <div className={styles.related}>
+              <span className={styles.fileIcon}><BriefcaseBusiness size={22} aria-hidden="true" /></span>
+              <div className={styles.relatedTitle}>{v.job_title}{c.field && <small>{c.field}</small>}</div>
+              {party && <button type="button" onClick={() => requestOpen({ role: party, tab: party === 'client' ? 'job-applicants' : 'apply-job', jobId: c.job_id })}>{t('Xem dự án', 'View project')}<ExternalLink size={14} aria-hidden="true" /></button>}
+            </div>
+          </section>
+          {party && <Actions lang={lang} v={v} party={party} refetch={refetch} unsaved={unsaved} />}
+          <Notices lang={lang} />
+          {party && <section className={styles.card}>
+            <h3>{party === 'client' ? 'Freelancer' : 'Client'}</h3>
+            <p className="text-sm font-semibold">{other?.legal_name || t('Chưa điền tên pháp lý', 'No legal name yet')}</p>
+            <p className="mt-1 text-xs text-text-muted">{other?.address || t('Chưa điền địa chỉ', 'No address yet')}</p>
+          </section>}
+          <Anchoring lang={lang} id={c.id} />
+          <p className={styles.hash}>SHA-256 <span className="font-mono">{v.contract_hash.slice(0, 16)}…</span></p>
+        </aside>
+      </div>
+    </div>
   );
 }
 
@@ -315,6 +337,7 @@ function Actions({ lang, v, party, refetch, unsaved }: { lang: Lang; v: Contract
   if (c.status !== 'sent' && c.status !== 'signed' && !canCancel) return null;
   return (
     <div className={CARD}>
+      <h3 className={H3}>{t('Thao tác', 'Actions')}</h3>
       {shortcut && (
         <button
           type="button"
