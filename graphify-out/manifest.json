@@ -4835,12 +4835,6 @@
     "ast_hash": "4b9f5966f125279c7db3bc8179ee8b59",
     "semantic_hash": ""
   },
-  "backgroundwelcome.png": {
-    "mtime": 1791738044.7656567,
-    "seen": 1792748794.7997732,
-    "ast_hash": "4b9f5966f125279c7db3bc8179ee8b59",
-    "semantic_hash": ""
-  },
   "apps/mobile/lib/features/home/presentation/widgets/home_artwork.dart": {
     "mtime": 1791784844.504176,
     "seen": 1792748794.7987733,
@@ -5051,12 +5045,6 @@
     "ast_hash": "5667eec994b6dd1cb5b2a27bd18c1abc",
     "semantic_hash": ""
   },
-  "Login.png": {
-    "mtime": 1791824250.9244916,
-    "seen": 1792748794.7997732,
-    "ast_hash": "55cb467230a037e1cbcbb6b296b92b32",
-    "semantic_hash": ""
-  },
   "apps/mobile/assets/images/backgroundlogin.png": {
     "mtime": 1791825987.5399892,
     "seen": 1792748794.7997732,
@@ -5067,12 +5055,6 @@
     "mtime": 1791824250.9244916,
     "seen": 1792748794.7997732,
     "ast_hash": "55cb467230a037e1cbcbb6b296b92b32",
-    "semantic_hash": ""
-  },
-  "backgroundlogin.png": {
-    "mtime": 1791825987.5399892,
-    "seen": 1792748794.7997732,
-    "ast_hash": "b15a291b7d4e6ad0553e90fa975136bc",
     "semantic_hash": ""
   },
   "docs/ui/login-preview/login.png": {
@@ -5133,48 +5115,6 @@
     "mtime": 1791828550.8715541,
     "seen": 1792748794.7997732,
     "ast_hash": "d17405c830f7c420af93d6095ef18eff",
-    "semantic_hash": ""
-  },
-  "prova_auth_3_screens_rieng/00_prova_3_screens_5_5x3.png": {
-    "mtime": 1791784354.0,
-    "seen": 1792748794.7997732,
-    "ast_hash": "83d66de720def832e6a3a32e84338c8c",
-    "semantic_hash": ""
-  },
-  "prova_auth_3_screens_rieng/01_dang_nhap_email_otp_co_khung.png": {
-    "mtime": 1791784356.0,
-    "seen": 1792748794.7997732,
-    "ast_hash": "2d1b09f6f7a27312ca8a527569d94c45",
-    "semantic_hash": ""
-  },
-  "prova_auth_3_screens_rieng/01_dang_nhap_email_otp_khong_khung.png": {
-    "mtime": 1791784356.0,
-    "seen": 1792748794.7997732,
-    "ast_hash": "f716bd0005e0895af5a7c5e37ba69f85",
-    "semantic_hash": ""
-  },
-  "prova_auth_3_screens_rieng/02_dang_nhap_wallet_co_khung.png": {
-    "mtime": 1791784358.0,
-    "seen": 1792748794.7997732,
-    "ast_hash": "996d937bdb03854bca927a5587c593b9",
-    "semantic_hash": ""
-  },
-  "prova_auth_3_screens_rieng/02_dang_nhap_wallet_khong_khung.png": {
-    "mtime": 1791784360.0,
-    "seen": 1792748794.7997732,
-    "ast_hash": "b6c75d542e97bb212a45b2ae06beff13",
-    "semantic_hash": ""
-  },
-  "prova_auth_3_screens_rieng/03_dang_nhap_google_github_co_khung.png": {
-    "mtime": 1791784360.0,
-    "seen": 1792748794.7997732,
-    "ast_hash": "56a8c8030c0d0780e449b573920e53d7",
-    "semantic_hash": ""
-  },
-  "prova_auth_3_screens_rieng/03_dang_nhap_google_github_khong_khung.png": {
-    "mtime": 1791784362.0,
-    "seen": 1792748794.7997732,
-    "ast_hash": "58ecf69385f53a73629ea9ff7c76c1d1",
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientAIMatchingView.test.tsx": {
@@ -6702,15 +6642,15 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/contracts/ContractDetail.test.tsx": {
-    "mtime": 1792750955.184535,
-    "seen": 1792751035.5265858,
-    "ast_hash": "dc3d86499efaef45b067f03b3480356e",
+    "mtime": 1792758430.5610056,
+    "seen": 1792758601.0938103,
+    "ast_hash": "c51e1e32a0fc47e880f3989b9a0fef82",
     "semantic_hash": ""
   },
   "apps/web/app/components/contracts/ContractDetail.tsx": {
-    "mtime": 1792750846.1475325,
-    "seen": 1792751035.5265858,
-    "ast_hash": "0b0e75cd79a3ac5ab6f4774096861b1b",
+    "mtime": 1792758299.7840252,
+    "seen": 1792758601.0938103,
+    "ast_hash": "a4977f0365fd28349f296a65d8feb2e9",
     "semantic_hash": ""
   },
   "apps/web/app/components/contracts/ContractsView.test.tsx": {
@@ -7253,10 +7193,16 @@
     "ast_hash": "8553fb72dadc97a76f64e58b2fef91e7",
     "semantic_hash": ""
   },
-  "BangTask.png": {
-    "mtime": 1792749820.2469895,
-    "seen": 1792751035.6185138,
-    "ast_hash": "5796b29bab69661dcadea9c45a13b3ae",
+  "apps/web/app/components/contracts/ContractDraftPreview.tsx": {
+    "mtime": 1792758430.3462381,
+    "seen": 1792758601.0953383,
+    "ast_hash": "9f59e7ebe6057c97b4f4bc8491deea7f",
+    "semantic_hash": ""
+  },
+  "SoanHopDongDetail.png": {
+    "mtime": 1792757904.315065,
+    "seen": 1792758601.3856254,
+    "ast_hash": "7d8c5c1212b73d1082fbb77eb5c957bd",
     "semantic_hash": ""
   }
 }

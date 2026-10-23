@@ -4,7 +4,7 @@
 // follows (Đợt 3 part B), the freelancer's progress (part C), and the anchoring status. The client
 // edits the terms here while the contract is a draft or sent; Thuê on the applicants page lands here.
 import React, { useEffect, useId, useState } from 'react';
-import { ArrowLeft, BriefcaseBusiness, Download, ExternalLink, FileText, PanelsTopLeft } from 'lucide-react';
+import { ArrowLeft, BriefcaseBusiness, CheckCircle2, ClipboardList, Crown, Download, ExternalLink, FileText, PanelsTopLeft, PlusCircle, Save, Send, ShieldCheck, Trash2, Users } from 'lucide-react';
 
 import { ApiError, errorMessage } from '../../../lib/api';
 import {
@@ -44,8 +44,10 @@ import MoneyInput from '../client/MoneyInput';
 import { ChoiceChips, Dialog, DIALOG_BTN } from '../project-ui';
 import BoardTab from './BoardTab';
 import ContractDocument, { ContractFiles } from './ContractDocument';
+import ContractDraftPreview from './ContractDraftPreview';
 import ProgressPanel from './ProgressPanel';
 import styles from './contract-detail.module.css';
+import compose from './contract-compose.module.css';
 
 type Lang = 'VN' | 'EN';
 type Errors = Record<string, string>;
@@ -80,9 +82,9 @@ const serverFields = (err: unknown): Errors | null =>
  * A labelled field. `required` puts a visible star next to the label, outside it so the field's accessible
  * name does not change; the input itself carries aria-required (spec Đợt 3 A2).
  */
-function Field({ id, label, error, required, children }: { id: string; label: string; error?: string; required?: boolean; children: React.ReactNode }) {
+function Field({ id, label, error, required, children, className = '' }: { id: string; label: string; error?: string; required?: boolean; children: React.ReactNode; className?: string }) {
   return (
-    <div className="min-w-0">
+    <div className={`min-w-0 ${className}`}>
       <div className="flex items-baseline gap-0.5">
         <label htmlFor={id} className={LABEL}>
           {label}
@@ -142,39 +144,42 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
   // what the forms below hold and is not saved yet; Loaded is keyed by version, so a save that makes a new
   // version starts clean (spec Đợt 3 A4)
   const [unsaved, setUnsaved] = useState<Unsaved>({ party: false, terms: false });
+  const [composeOpen, setComposeOpen] = useState(party === 'client' && c.status === 'draft');
+  const composing = composeOpen && party === 'client' && open && !onBoard;
   const filesId = useId();
   const statusLabel = contractStatusLabel(c.status, lang);
   const badge = <span className={styles.badge} data-status={c.status}>{statusLabel}</span>;
   const date = (value: string | null) => value ? new Date(value).toLocaleDateString(lang === 'VN' ? 'vi-VN' : 'en-GB') : '—';
 
   return (
-    <div className={styles.detail}>
-      <button type="button" onClick={onBoard ? () => onTab('doc') : onBack} className={styles.back} aria-label={onBoard ? t('Quay lại chi tiết hợp đồng', 'Back to contract details') : t('Danh sách hợp đồng', 'All contracts')}>
-        <ArrowLeft size={17} aria-hidden="true" />{onBoard ? t('Quay lại chi tiết hợp đồng', 'Back to contract details') : t('Quay lại danh sách hợp đồng', 'Back to all contracts')}
+    <div className={`${styles.detail} ${composing ? compose.page : ''}`}>
+      <button type="button" onClick={composing ? () => setComposeOpen(false) : onBoard ? () => onTab('doc') : onBack} className={styles.back} aria-label={composing || onBoard ? t('Quay lại chi tiết hợp đồng', 'Back to contract details') : t('Danh sách hợp đồng', 'All contracts')}>
+        <ArrowLeft size={17} aria-hidden="true" />{composing || onBoard ? t('Quay lại chi tiết hợp đồng', 'Back to contract details') : t('Quay lại danh sách hợp đồng', 'Back to all contracts')}
       </button>
       <header className={styles.header}>
         <div className="min-w-0">
-          <div className={styles.heading}><h2>{v.job_title}</h2>{badge}{onBoard && c.status === 'signed' && <span className={styles.badge} data-status="sent">{t('Đang thực hiện', 'In progress')}</span>}</div>
-          <div className={styles.metadata}>
+          <div className={styles.heading}><h2>{composing ? t('Soạn hợp đồng', 'Compose contract') : v.job_title}</h2>{!composing && badge}{onBoard && c.status === 'signed' && <span className={styles.badge} data-status="sent">{t('Đang thực hiện', 'In progress')}</span>}</div>
+          {composing ? <p className={compose.subtitle}>{t('Thiết lập các điều khoản, milestone và thông tin pháp lý cho hợp đồng.', 'Set the terms, milestones and legal details for the contract.')}</p> : <div className={styles.metadata}>
             {other?.legal_name && <span>{other.legal_name}</span>}
             {c.field && <span>{c.field}</span>}
             <span>{t('Phiên bản', 'Version')} {c.version}</span>
             <span>{onBoard ? t('Ký ngày', 'Signed on') : t('Cập nhật', 'Updated')} {date(onBoard ? c.signed_at : c.updated_at)}</span>
-          </div>
+          </div>}
         </div>
-        <button type="button" className={styles.headerAction} onClick={() => {
+        {!composing && party === 'client' && open && <button type="button" className={styles.headerAction} onClick={() => setComposeOpen(true)}><FileText size={18} aria-hidden="true" />{t('Soạn hợp đồng', 'Compose contract')}</button>}
+        {!composing && <button type="button" className={styles.headerAction} onClick={() => {
           if (onBoard) return onTab('doc');
           const files = document.getElementById(filesId);
           files?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           files?.querySelector('button')?.focus({ preventScroll: true });
-        }}>{onBoard ? <FileText size={18} aria-hidden="true" /> : <Download size={18} aria-hidden="true" />}{onBoard ? t('Xem văn bản hợp đồng', 'View contract document') : t('Tải xuống', 'Download')}</button>
+        }}>{onBoard ? <FileText size={18} aria-hidden="true" /> : <Download size={18} aria-hidden="true" />}{onBoard ? t('Xem văn bản hợp đồng', 'View contract document') : t('Tải xuống', 'Download')}</button>}
       </header>
-      <div className={styles.tabs} role="tablist" aria-label={t('Phần của hợp đồng', 'Part of the contract')}>
+      {!composing && <div className={styles.tabs} role="tablist" aria-label={t('Phần của hợp đồng', 'Part of the contract')}>
         <button type="button" role="tab" aria-selected={!onBoard} aria-label={t('Văn bản', 'Document')} onClick={() => onTab('doc')}><FileText size={19} aria-hidden="true" />{t('Văn bản hợp đồng', 'Contract document')}</button>
         {hasBoard && <button type="button" role="tab" aria-selected={onBoard} aria-label={t('Bảng task', 'Task board')} onClick={() => onTab('board')}><PanelsTopLeft size={19} aria-hidden="true" />{t('Bảng task', 'Task board')}</button>}
-      </div>
-      <div className={onBoard ? styles.boardColumns : styles.columns}>
-        <div className={styles.main}>
+      </div>}
+      <div className={composing ? compose.contents : onBoard ? styles.boardColumns : styles.columns}>
+        <div className={composing ? compose.contents : styles.main}>
           {(c.decline_reason || c.cancel_reason) && (
             <p className="text-xs font-bold text-amber-700 dark:text-amber-400">
               {t('Lý do', 'Reason')}: {c.decline_reason || c.cancel_reason}
@@ -182,11 +187,12 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
           )}
           {onBoard && <BoardTab lang={lang} contract={c} myRole={mine} />}
           {onBoard && <Notices lang={lang} />}
-          {!onBoard && <JobScope lang={lang} jobId={c.job_id} />}
-          {!onBoard && <ContractDocument v={v} lang={lang} />}
+          {!onBoard && <JobScope lang={lang} jobId={c.job_id} composing={composing} />}
+          {!onBoard && !composing && <ContractDocument v={v} lang={lang} />}
           {!onBoard && v.termination && <Termination lang={lang} v={v} party={party} />}
           {!onBoard && v.progress && <ProgressPanel lang={lang} v={v} />}
-          {!onBoard && party === 'client' && open && <Editor lang={lang} v={v} onUnsaved={setUnsaved} />}
+          {!onBoard && party === 'client' && open && <Editor lang={lang} v={v} onUnsaved={setUnsaved} composing={composing} />}
+          {composing && <div className={compose.afterForm}><Actions lang={lang} v={v} party="client" refetch={refetch} unsaved={unsaved} /><Notices lang={lang} /></div>}
           {!onBoard && party === 'freelancer' && open && <PartyForm lang={lang} v={v} onUnsaved={setUnsaved} />}
           {!onBoard && changes && (
             <section aria-label={t(`Thay đổi so với phiên bản ${v.previous!.version}`, `Changes since version ${v.previous!.version}`)} className={CARD}>
@@ -205,7 +211,7 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
             </section>
           )}
         </div>
-        {!onBoard && <aside className={styles.aside} aria-label={t('Thông tin hợp đồng', 'Contract information')}>
+        {!onBoard && !composing && <aside className={styles.aside} aria-label={t('Thông tin hợp đồng', 'Contract information')}>
           <section aria-label={t('Trạng thái hợp đồng', 'Contract status')} className={styles.card}>
             <h3>{t('Trạng thái hợp đồng', 'Contract status')}</h3>
             {badge}
@@ -246,7 +252,7 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
  * fails (a former freelancer gets a 404) or is only a summary. For an nda job the read is logged like any
  * other (view_details, at most once an hour per account); the editor shares the same cached query.
  */
-function JobScope({ lang, jobId }: { lang: Lang; jobId: string }) {
+function JobScope({ lang, jobId, composing = false }: { lang: Lang; jobId: string; composing?: boolean }) {
   const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
   const jv = useJob(jobId).data;
   if (!jv || jv.access === 'summary') return null;
@@ -254,27 +260,29 @@ function JobScope({ lang, jobId }: { lang: Lang; jobId: string }) {
   const audience = jv.job.target_audience?.trim() ?? '';
   if (deliverables.length === 0 && !audience) return null;
   return (
-    <section aria-label={t('Yêu cầu của job', 'Job requirements')} className={CARD}>
-      <h3 className={H3}>{t('Yêu cầu của job', 'Job requirements')}</h3>
+    <section aria-label={t('Yêu cầu của job', 'Job requirements')} className={composing ? compose.jobScope : CARD}>
+      <div className={compose.scopeHeading}>{composing && <span className={compose.scopeIcon}><FileText size={26} aria-hidden="true" /></span>}<h3 className={H3}>{t('Yêu cầu của job', 'Job requirements')}</h3>{composing && <span className={compose.scopeBadge}>{t('Đối chiếu trước khi soạn', 'Review before drafting')}</span>}</div>
       <p className="text-[11px] text-text-muted">
         {t('Theo job hiện tại. Văn bản hợp đồng bên dưới là bản đã chốt.', 'As the job is now. The contract text below is what was agreed.')}
       </p>
+      <div className={composing ? compose.scopeColumns : 'space-y-3'}>
       {deliverables.length > 0 && (
         <div>
-          <p id="scope-deliverables" className={LABEL}>{t('Sản phẩm bàn giao', 'Deliverables')}</p>
+          <p id="scope-deliverables" className={LABEL}>{composing && <ClipboardList size={19} aria-hidden="true" />}{t('Sản phẩm bàn giao', 'Deliverables')}</p>
           <ul aria-labelledby="scope-deliverables" className="list-disc pl-4 space-y-0.5 text-xs text-slate-800 dark:text-slate-200">
             {deliverables.map((d, i) => (
-              <li key={i} className="break-words">{d}</li>
+              <li key={i} className="break-words">{composing && <CheckCircle2 size={15} aria-hidden="true" />}{d}</li>
             ))}
           </ul>
         </div>
       )}
       {audience && (
         <div>
-          <p className={LABEL}>{t('Đối tượng người dùng mục tiêu', 'Target audience')}</p>
+          <p className={LABEL}>{composing && <Users size={20} aria-hidden="true" />}{t('Đối tượng người dùng mục tiêu', 'Target audience')}</p>
           <p className="text-xs text-slate-800 dark:text-slate-200 break-words">{audience}</p>
         </div>
       )}
+      </div>
     </section>
   );
 }
@@ -855,7 +863,7 @@ interface Row {
   max_revisions: number;
 }
 
-function Editor({ lang, v, onUnsaved }: { lang: Lang; v: ContractView; onUnsaved: (u: Unsaved) => void }) {
+function Editor({ lang, v, onUnsaved, composing = false }: { lang: Lang; v: ContractView; onUnsaved: (u: Unsaved) => void; composing?: boolean }) {
   const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
   const c = v.contract;
   const { update, setParty, send } = useContractMutations();
@@ -897,7 +905,7 @@ function Editor({ lang, v, onUnsaved }: { lang: Lang; v: ContractView; onUnsaved
   // quick picks that only fill the field in
   const num = (id: string, label: string, value: number, onChange: (n: number) => void, error: string | undefined,
     picks: { values: number[]; unit: [string, string]; ariaLabel: string }) => (
-    <Field id={id} label={label} error={error} required>
+    <Field id={id} label={label} error={error} required className={compose.numericField}>
       <input id={id} type="number" inputMode="numeric" value={value} onChange={(e) => onChange(Number(e.target.value))} className={INPUT}
         aria-required aria-invalid={!!error} aria-describedby={error ? `${id}-err` : undefined} />
       <ChoiceChips ariaLabel={picks.ariaLabel} value={value} onPick={onChange}
@@ -906,8 +914,9 @@ function Editor({ lang, v, onUnsaved }: { lang: Lang; v: ContractView; onUnsaved
   );
 
   return (
-    <div className={CARD}>
-      <h3 className={H3}>{t('Soạn hợp đồng', 'Edit the contract')}</h3>
+    <div className={composing ? compose.contents : ''}>
+      <div className={compose.editor}>
+      {!composing && <h3 className={H3}>{t('Soạn hợp đồng', 'Edit the contract')}</h3>}
       <RequiredNote lang={lang} />
       {c.status === 'sent' && (
         <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
@@ -923,17 +932,23 @@ function Editor({ lang, v, onUnsaved }: { lang: Lang; v: ContractView; onUnsaved
         </p>
       )}
 
-      <fieldset className="space-y-3">
-        <legend className={LABEL}>{t('Milestone (1–5)', 'Milestones (1–5)')}</legend>
+      <fieldset className={compose.panel}>
+        <legend>{t('Milestone (1–5)', 'Milestones (1–5)')} <span aria-hidden="true">*</span></legend>
+        <p className={compose.helper}>{t('Chia nhỏ công việc thành các milestone để theo dõi và nghiệm thu.', 'Break the work into milestones to track and review delivery.')}</p>
         {errors.milestones && <p className={ERR}>{errors.milestones}</p>}
+        <div className={compose.milestoneList}>
         {rows.map((r, i) => {
           const k = (f: string) => `milestones.${i}.${f}`;
           const n = i + 1;
           return (
-            <div key={i} className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-800 space-y-2">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div key={i} className={compose.milestone}>
+              <span className={compose.milestoneNumber} aria-hidden="true">{n}</span>
+              <div className={compose.milestoneHeading}><h4>Milestone {n}</h4>
+                <button type="button" disabled={rows.length <= 1} aria-label={t(`Xoá milestone ${n}`, `Remove milestone ${n}`)} onClick={() => setRows(rows.filter((_, j) => j !== i))} className={compose.removeMilestone}><Trash2 size={15} aria-hidden="true" />{t('Xoá milestone', 'Remove milestone')}</button>
+              </div>
+              <div className={compose.milestoneGrid}>
                 <Field id={`ms-${i}-title`} label={t(`Tiêu đề milestone ${n}`, `Milestone ${n} title`)} error={errors[k('title')]} required>
-                  <input id={`ms-${i}-title`} aria-required value={r.title} maxLength={120} onChange={(e) => setRow(i, { title: e.target.value })} className={INPUT}
+                  <input id={`ms-${i}-title`} aria-required value={r.title} placeholder={t('Ví dụ: Thiết kế giao diện trang chủ', 'e.g. Design the homepage')} maxLength={120} onChange={(e) => setRow(i, { title: e.target.value })} className={INPUT}
                     aria-invalid={!!errors[k('title')]} />
                 </Field>
                 <Field id={`ms-${i}-amount`} label={t(`Giá trị (VND)`, `Amount (VND)`)} error={errors[k('amount_vnd')]} required>
@@ -944,35 +959,34 @@ function Editor({ lang, v, onUnsaved }: { lang: Lang; v: ContractView; onUnsaved
                   <input id={`ms-${i}-due`} type="date" aria-required value={r.due_date} onChange={(e) => setRow(i, { due_date: e.target.value })} className={INPUT}
                     aria-invalid={!!errors[k('due_date')]} />
                 </Field>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 items-end">
+              <div className={compose.reviewFields}>
                 {num(`ms-${i}-review`, t(`Ngày nghiệm thu milestone ${n}`, `Milestone ${n} review days`), r.review_days, (x) => setRow(i, { review_days: x }), errors[k('review_days')],
                   { values: PICKS.reviewDays, unit: ['ngày', 'days'], ariaLabel: t(`Chọn nhanh ngày nghiệm thu milestone ${n}`, `Quick pick: milestone ${n} review days`) })}
                 {num(`ms-${i}-rev`, t(`Số lần sửa milestone ${n}`, `Milestone ${n} revisions`), r.max_revisions, (x) => setRow(i, { max_revisions: x }), errors[k('max_revisions')],
                   { values: PICKS.revisions, unit: ['lần', 'times'], ariaLabel: t(`Chọn nhanh số lần sửa milestone ${n}`, `Quick pick: milestone ${n} revisions`) })}
-                <button type="button" disabled={rows.length <= 1} onClick={() => setRows(rows.filter((_, j) => j !== i))} className={DIALOG_BTN.cancel}>
-                  {t(`Xoá milestone ${n}`, `Remove milestone ${n}`)}
-                </button>
+              </div>
               </div>
             </div>
           );
         })}
+        </div>
         {rows.length < 5 && (
-          <button type="button" className={DIALOG_BTN.cancel}
+          <button type="button" className={compose.addMilestone} aria-label={t('Thêm milestone', 'Add a milestone')}
             onClick={() => setRows([...rows, { title: '', amount: '', due_date: rows[rows.length - 1]?.due_date ?? '', review_days: 5, max_revisions: 2 }])}>
-            {t('Thêm milestone', 'Add a milestone')}
+            <PlusCircle size={23} aria-hidden="true" /><span>{t('Thêm milestone', 'Add a milestone')}<small>{t('Tối đa 5 milestone', 'Up to 5 milestones')}</small></span>
           </button>
         )}
       </fieldset>
 
-      <fieldset className="space-y-2">
-        <legend className={LABEL}>{t('Quyền với sản phẩm', 'Rights in the work')}</legend>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+      <fieldset className={compose.panel}>
+        <legend>{t('Quyền với sản phẩm', 'Rights in the work')} <span aria-hidden="true">*</span></legend>
+        <p className={compose.helper}>{t('Chọn cách thức sử dụng và sở hữu sản phẩm sau khi hoàn thành công việc.', 'Choose how the work may be used and owned after delivery.')}</p>
+        <div className={compose.rightsChoices}>
           {RIGHTS.map(([kind, vn, en]) => (
-            <label key={kind} className={`p-3 rounded-2xl border cursor-pointer text-xs ${terms.rights_kind === kind ? 'border-brand-cobalt bg-brand-cobalt/5' : 'border-slate-200 dark:border-slate-700'}`}>
+            <label key={kind} className={compose.rightsChoice} data-selected={terms.rights_kind === kind}>
               <input type="radio" name="rights" checked={terms.rights_kind === kind} onChange={() => set({ rights_kind: kind })} className="mr-1.5" />
-              <span className="font-extrabold text-slate-900 dark:text-white">{rightsLabel(kind, lang)}</span>
-              <span className="block mt-1 text-text-muted">{lang === 'VN' ? vn : en}</span>
+              {kind === 'assignment' ? <Crown size={19} aria-hidden="true" /> : kind === 'exclusive_license' ? <ShieldCheck size={19} aria-hidden="true" /> : <Users size={19} aria-hidden="true" />}
+              <span><strong>{rightsLabel(kind, lang)}</strong><small>{lang === 'VN' ? vn : en}</small></span>
             </label>
           ))}
         </div>
@@ -1005,8 +1019,8 @@ function Editor({ lang, v, onUnsaved }: { lang: Lang; v: ContractView; onUnsaved
         </div>
       </fieldset>
 
-      <fieldset className="space-y-2">
-        <legend className={LABEL}>{t('Thông tin pháp lý của bạn', 'Your legal identity')}</legend>
+      <fieldset className={compose.panel}>
+        <legend>{t('Thông tin pháp lý của bạn', 'Your legal identity')}</legend>
         <PartyFields lang={lang} role="client" value={party} onChange={setPartyValue} errors={errors} />
       </fieldset>
 
@@ -1015,16 +1029,20 @@ function Editor({ lang, v, onUnsaved }: { lang: Lang; v: ContractView; onUnsaved
           {error}
         </p>
       )}
-      <div className="flex flex-wrap gap-2 justify-end">
+      <div className={compose.footer}>
         <button type="button" disabled={busy} onClick={() => save(false)} className={c.status === 'draft' ? DIALOG_BTN.cancel : DIALOG_BTN.primary}>
+          <Save size={17} aria-hidden="true" />
           {c.status === 'draft' ? t('Lưu nháp', 'Save draft') : t('Lưu thay đổi', 'Save changes')}
         </button>
         {c.status === 'draft' && (
           <button type="button" disabled={busy} onClick={() => save(true)} className={DIALOG_BTN.primary}>
+            <Send size={17} aria-hidden="true" />
             {t('Gửi cho freelancer', 'Send to the freelancer')}
           </button>
         )}
       </div>
+      </div>
+      {composing && <ContractDraftPreview v={v} input={input} party={party} lang={lang} />}
     </div>
   );
 }

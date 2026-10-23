@@ -146,6 +146,43 @@ describe('ContractDetail', () => {
     expect(m.open).toHaveBeenCalledWith({ role: 'client', tab: 'job-applicants', jobId: 'j1' });
   });
 
+  it('opens drafts in the composing workspace and previews edits without saving', () => {
+    show(view('draft', 'client'));
+    const preview = screen.getByRole('complementary', { name: 'Xem trước hợp đồng' });
+    expect(within(preview).getByText(/Chưa lưu/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Tiêu đề milestone 1'), { target: { value: 'Bàn giao bộ UI' } });
+    expect(within(preview).getByText('Bàn giao bộ UI')).toBeTruthy();
+    expect(m.update).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại chi tiết hợp đồng' }));
+    expect(screen.queryByRole('complementary', { name: 'Xem trước hợp đồng' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Soạn hợp đồng' }));
+    expect((screen.getByLabelText('Tiêu đề milestone 1') as HTMLInputElement).value).toBe('Bàn giao bộ UI');
+  });
+
+  it('previews money, legal identity and rights locally while keeping the saved text separate', () => {
+    show(view('draft', 'client'));
+    const preview = screen.getByRole('complementary', { name: 'Xem trước hợp đồng' });
+    fireEvent.change(screen.getByLabelText('Giá trị milestone 1'), { target: { value: '9500000' } });
+    fireEvent.change(screen.getByLabelText('Tên pháp lý'), { target: { value: 'Công ty thiết kế mới' } });
+    fireEvent.click(screen.getAllByRole('radio')[1]);
+    fireEvent.change(screen.getByLabelText('Thời hạn license (tháng)'), { target: { value: '24' } });
+    expect(within(preview).getAllByText(/9\.500\.000/)).toHaveLength(2);
+    expect(within(preview).getByText('Công ty thiết kế mới')).toBeTruthy();
+    expect(within(preview).getByText(/24 tháng/)).toBeTruthy();
+    const compact = within(preview).getByRole('button', { name: 'Dạng thu gọn' }) as HTMLButtonElement;
+    fireEvent.click(compact);
+    expect(compact.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(within(preview).getByRole('button', { name: 'Văn bản đã lưu' }));
+    expect(within(preview).getByText(/HỢP ĐỒNG DỊCH VỤ/).textContent).toContain('Điều 1. Phạm vi');
+    expect(within(preview).queryByText('Công ty thiết kế mới')).toBeNull();
+    expect(compact.disabled).toBe(true);
+    fireEvent.click(within(preview).getByRole('button', { name: 'Xem trước', exact: true }));
+    expect(within(preview).getByText('Công ty thiết kế mới')).toBeTruthy();
+    expect(m.update).not.toHaveBeenCalled();
+    expect(m.setParty).not.toHaveBeenCalled();
+    expect(m.send).not.toHaveBeenCalled();
+  });
+
   describe('job requirements (spec Đợt 3 A1)', () => {
     const scope = () => screen.queryByRole('region', { name: 'Yêu cầu của job' });
 
