@@ -121,6 +121,44 @@ describe('ClientManageJobs', () => {
     expect(screen.getByText('Bản nháp logo thương hiệu')).toBeTruthy();
   });
 
+  it('search includes skills and category while filters preserve the server counts', () => {
+    m.items = [
+      view(job({ id: 'a', title: 'Ứng dụng', category: 'programming', skills: ['React'], budget_min_vnd: 8_000_000 })),
+      view(job({ id: 'b', title: 'Bộ nhận diện', category: 'design', skills: ['Figma'], deadline: '' })),
+    ];
+    renderView();
+    const search = screen.getByRole('searchbox');
+    fireEvent.change(search, { target: { value: ' react ' } });
+    expect(screen.getByRole('article', { name: 'Ứng dụng' })).toBeTruthy();
+    expect(screen.queryByRole('article', { name: 'Bộ nhận diện' })).toBeNull();
+    fireEvent.change(search, { target: { value: 'Thiết kế' } });
+    expect(screen.getByRole('article', { name: 'Bộ nhận diện' })).toBeTruthy();
+    fireEvent.change(search, { target: { value: '' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Danh mục' }), { target: { value: 'programming' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Ngân sách tối thiểu' }), { target: { value: 'mid' } });
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Hạn chót' }), { target: { value: 'none' } });
+    expect(screen.queryByRole('article')).toBeNull();
+    expect(screen.getByRole('tab', { name: /^Tất cả/ }).textContent).toContain('6');
+  });
+
+  it('sorts loaded jobs by date and deadline without mutating the source or losing edit actions', () => {
+    m.items = [
+      view(job({ id: 'a', title: 'Job cũ', published_at: '2026-01-01T00:00:00Z', deadline: '2030-01-02' })),
+      view(job({ id: 'b', title: 'Job mới', published_at: '2026-02-01T00:00:00Z', deadline: '' })),
+    ];
+    const nav = renderView();
+    expect(screen.getAllByRole('article')[0].getAttribute('aria-label')).toBe('Job mới');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sắp xếp' }), { target: { value: 'oldest' } });
+    expect(screen.getAllByRole('article')[0].getAttribute('aria-label')).toBe('Job cũ');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sắp xếp' }), { target: { value: 'deadline' } });
+    fireEvent.click(within(screen.getAllByRole('article')[0]).getByRole('button', { name: 'Sửa' }));
+    expect(nav.edit).toHaveBeenCalledWith(m.items[0]);
+    expect((m.items[0] as JobView).job.id).toBe('a');
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng Job mới' }));
+    expect(nav.post).toHaveBeenCalledOnce();
+  });
+
   it('the applicants count opens the applicants page of that job', () => {
     const nav = renderView();
     fireEvent.click(screen.getByRole('button', { name: '3 ứng tuyển' }));

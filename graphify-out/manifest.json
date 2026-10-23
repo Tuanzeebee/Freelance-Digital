@@ -354,9 +354,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientManageJobs.tsx": {
-    "mtime": 1792586137.4718072,
-    "seen": 1792748794.7987733,
-    "ast_hash": "7e3fc1d4236f869b76d1e1db9737e280",
+    "mtime": 1792770764.7223945,
+    "seen": 1792770848.270341,
+    "ast_hash": "18db83c6ea002e92d0a7eb55d4894c0b",
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientPostJobView.tsx": {
@@ -552,9 +552,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/ClientLayout.tsx": {
-    "mtime": 1792224218.3424766,
-    "seen": 1792748794.7987733,
-    "ast_hash": "b83967eeebf8a1b23ed2bdc15163d18c",
+    "mtime": 1792771348.155216,
+    "seen": 1792771421.9327962,
+    "ast_hash": "91f9045cd7da5cfd9725695db52b95a6",
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/FloatingScrollButton.tsx": {
@@ -618,15 +618,15 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/DashboardHeader.tsx": {
-    "mtime": 1792567250.6508296,
-    "seen": 1792748794.7987733,
-    "ast_hash": "4cb661987c7f46f0f1c9874954590a2b",
+    "mtime": 1792771348.3964772,
+    "seen": 1792771421.935314,
+    "ast_hash": "b99d413162862925674aff026bacc5ba",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/DashboardView.tsx": {
-    "mtime": 1792662720.2062087,
-    "seen": 1792748794.7987733,
-    "ast_hash": "d65845d180d73ed5ee2f264d182cc6f9",
+    "mtime": 1792771348.2725933,
+    "seen": 1792771421.935314,
+    "ast_hash": "2f08101052d879c42b4476bda106cc3a",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/EscrowView.tsx": {
@@ -5136,9 +5136,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientManageJobs.test.tsx": {
-    "mtime": 1792586104.2459025,
-    "seen": 1792748794.7987733,
-    "ast_hash": "4ea23f3fc9a0290de4f22773c02b4d56",
+    "mtime": 1792770699.6347406,
+    "seen": 1792770848.270341,
+    "ast_hash": "037db56f4fb94cc4d9e113e9dc0d51be",
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientPostJobView.test.tsx": {
@@ -5166,9 +5166,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/DashboardView.test.tsx": {
-    "mtime": 1792662720.2052102,
-    "seen": 1792748794.7987733,
-    "ast_hash": "a6655485e2b61f2f27db9d5ff8044185",
+    "mtime": 1792771348.7007003,
+    "seen": 1792771421.935314,
+    "ast_hash": "23b5da0d5390ff7afc446e41a8b6da0a",
     "semantic_hash": ""
   },
   "apps/web/lib/jobs.test.ts": {
@@ -6642,9 +6642,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/contracts/ContractDetail.test.tsx": {
-    "mtime": 1792758430.5610056,
-    "seen": 1792758601.0938103,
-    "ast_hash": "c51e1e32a0fc47e880f3989b9a0fef82",
+    "mtime": 1792770768.7916028,
+    "seen": 1792770848.2723377,
+    "ast_hash": "bb037c4580599277e809d9b447857a65",
     "semantic_hash": ""
   },
   "apps/web/app/components/contracts/ContractDetail.tsx": {
@@ -7199,10 +7199,40 @@
     "ast_hash": "9f59e7ebe6057c97b4f4bc8491deea7f",
     "semantic_hash": ""
   },
-  "SoanHopDongDetail.png": {
-    "mtime": 1792757904.315065,
-    "seen": 1792758601.3856254,
-    "ast_hash": "7d8c5c1212b73d1082fbb77eb5c957bd",
+  "brief/product-insights.md": {
+    "mtime": 1792763223.4627566,
+    "seen": 1792770848.4639652,
+    "ast_hash": "04e5221e2f516a2ff8e11bddd67163e2",
+    "semantic_hash": ""
+  },
+  "BackGround_QuanLyJobDaDang.png": {
+    "mtime": 1792759847.5518827,
+    "seen": 1792770848.5074432,
+    "ast_hash": "d247c7a5b1d810d7773603114b49b535",
+    "semantic_hash": ""
+  },
+  "CompentBagbackBackGround_QuanLyJobDaDang.png": {
+    "mtime": 1792759866.0153162,
+    "seen": 1792770848.5074432,
+    "ast_hash": "cd9d3a834ac99ccbf6a85f92a9409018",
+    "semantic_hash": ""
+  },
+  "QuanLyJobDaDang.png": {
+    "mtime": 1792759837.8814125,
+    "seen": 1792770848.5074432,
+    "ast_hash": "553f0932c910320cf6ccb49e6b6836b9",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/jobs/manage-background.png": {
+    "mtime": 1792759847.5518827,
+    "seen": 1792770848.5084543,
+    "ast_hash": "d247c7a5b1d810d7773603114b49b535",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/jobs/manage-header.png": {
+    "mtime": 1792759866.0153162,
+    "seen": 1792770848.5084543,
+    "ast_hash": "cd9d3a834ac99ccbf6a85f92a9409018",
     "semantic_hash": ""
   }
 }

@@ -176,7 +176,7 @@ describe('ContractDetail', () => {
     expect(within(preview).getByText(/HỢP ĐỒNG DỊCH VỤ/).textContent).toContain('Điều 1. Phạm vi');
     expect(within(preview).queryByText('Công ty thiết kế mới')).toBeNull();
     expect(compact.disabled).toBe(true);
-    fireEvent.click(within(preview).getByRole('button', { name: 'Xem trước', exact: true }));
+    fireEvent.click(within(preview).getByRole('button', { name: /^Xem trước$/ }));
     expect(within(preview).getByText('Công ty thiết kế mới')).toBeTruthy();
     expect(m.update).not.toHaveBeenCalled();
     expect(m.setParty).not.toHaveBeenCalled();

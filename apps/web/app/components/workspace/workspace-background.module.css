@@ -1,0 +1,42 @@
+/* Page backgrounds live on the shell shared by the header, navigation and content.
+   Register another role/page selector here; PNG and WebP use the same URL syntax. */
+.shell {
+  background-image: var(--workspace-image, none);
+  background-position: center top;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+.shell:has([data-workspace-page='client/manage-jobs']) {
+  --workspace-image-url: url('/images/jobs/manage-background.png');
+  --workspace-image: var(--workspace-image-url);
+  --workspace-canvas: transparent;
+  --workspace-nav: rgb(255 255 255 / 65%);
+  --workspace-header: rgb(255 255 255 / 50%);
+}
+
+.shell [data-workspace-surface='canvas'] {
+  background-color: var(--workspace-canvas, #f4f6f9);
+}
+.shell [data-workspace-surface='nav'] {
+  background-color: var(--workspace-nav, white);
+}
+.shell [data-workspace-surface='header'] {
+  background-color: var(--workspace-header, white);
+}
+
+:global(.dark) .shell [data-workspace-surface='canvas'] {
+  background-color: var(--workspace-canvas, #0d111a);
+}
+:global(.dark) .shell [data-workspace-surface='nav'] {
+  background-color: var(--workspace-nav, #121824);
+}
+:global(.dark) .shell [data-workspace-surface='header'] {
+  background-color: var(--workspace-header, #121824);
+}
+:global(.dark) .shell:has([data-workspace-page='client/manage-jobs']) {
+  --workspace-image: linear-gradient(rgb(13 17 26 / 85%), rgb(13 17 26 / 85%)), var(--workspace-image-url);
+  --workspace-nav: rgb(18 24 36 / 75%);
+  --workspace-header: rgb(18 24 36 / 75%);
+}
