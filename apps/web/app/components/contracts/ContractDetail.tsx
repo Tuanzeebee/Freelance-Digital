@@ -47,11 +47,11 @@ import ProgressPanel from './ProgressPanel';
 type Lang = 'VN' | 'EN';
 type Errors = Record<string, string>;
 
-const CARD = 'p-5 rounded-3xl bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 shadow-sm text-left space-y-3';
-const H3 = 'text-sm font-extrabold text-slate-900 dark:text-white';
-const LABEL = 'block text-[10px] font-extrabold text-text-muted uppercase tracking-wider mb-1';
+const CARD = 'p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#121824] border border-slate-200/80 dark:border-slate-800 text-left space-y-4';
+const H3 = 'text-base font-bold tracking-tight text-slate-900 dark:text-white';
+const LABEL = 'block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5';
 const INPUT =
-  'w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white';
+  'w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500';
 const BADGE = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20';
 const ERR = 'text-[11px] font-bold text-red-600 dark:text-red-400';
 

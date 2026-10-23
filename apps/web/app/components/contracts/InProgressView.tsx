@@ -4,9 +4,8 @@
 import React from 'react';
 
 import { useMyContracts, type PartyRole } from '../../../lib/contracts';
-import { formatDate } from '../../../lib/format';
-import { ProgressBar, ProjectCard } from '../project-ui';
-import { OverdueBadge } from './ProgressPanel';
+import { ProgressBar } from '../project-ui';
+import ContractListCard from './ContractListCard';
 
 type Lang = 'VN' | 'EN';
 
@@ -33,24 +32,12 @@ export default function InProgressView({ lang, role, onOpen }: InProgressViewPro
   return (
     <div className="space-y-4">
       {signed.map((x) => (
-        <ProjectCard
+        <ContractListCard
           key={x.contract.id}
-          title={x.job_title}
-          badges={<OverdueBadge level={x.progress_level} lang={lang} />}
-          meta={[
-            { label: t('Ký ngày', 'Signed'), value: formatDate(x.contract.signed_at, lang) },
-            { label: t('Phiên bản', 'Version'), value: x.contract.version },
-          ]}
-          actions={
-            <button
-              type="button"
-              aria-label={t(`Mở bảng task của ${x.job_title}`, `Open the task board of ${x.job_title}`)}
-              onClick={() => onOpen(x.contract.id)}
-              className="px-3 py-1.5 rounded-xl bg-brand-cobalt text-white hover:opacity-90 text-xs font-bold cursor-pointer"
-            >
-              {t('Mở bảng task', 'Open task board')}
-            </button>
-          }
+          item={x}
+          lang={lang}
+          onOpen={onOpen}
+          board
         >
           {x.board ? (
             <div className="space-y-1.5">
@@ -65,7 +52,7 @@ export default function InProgressView({ lang, role, onOpen }: InProgressViewPro
           ) : (
             <p className="text-xs text-text-muted">{t('Chưa có bảng', 'No board yet')}</p>
           )}
-        </ProjectCard>
+        </ContractListCard>
       ))}
     </div>
   );

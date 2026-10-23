@@ -71,6 +71,16 @@ describe('ContractsView', () => {
     expect(screen.getByText(/Chưa có hợp đồng/)).toBeTruthy();
   });
 
+  it('presents named contract rows with a version and an in-progress status for signed contracts', () => {
+    m.lists = { client: [item('k8', 'Thiết kế landing page', 'signed', 'client')] };
+    render(<ContractsView lang="VN" role="client" onOpen={vi.fn()} />);
+    const row = screen.getByRole('article', { name: 'Thiết kế landing page' });
+    expect(row.textContent).toContain('v1');
+    expect(row.textContent).toContain('Đang thực hiện');
+    expect(screen.getByText('Vui lòng đọc kỹ các điều khoản trước khi ký.')).toBeTruthy();
+    expect(screen.getByText(/Bản demo: Prova/)).toBeTruthy();
+  });
+
   it('with a contract id it shows that contract; back returns to the list', () => {
     const onOpen = vi.fn();
     render(<ContractsView lang="VN" role="client" contractId="k9" onOpen={onOpen} />);

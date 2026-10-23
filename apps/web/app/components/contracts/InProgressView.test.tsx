@@ -30,11 +30,11 @@ describe('InProgressView', () => {
     render(<InProgressView lang="VN" role="client" onOpen={onOpen} />);
     expect(screen.queryByText('App giao hàng')).toBeNull();
     expect(screen.queryByText('Banner')).toBeNull();
-    const first = screen.getByText('Website nông sản').closest('div[class*="rounded-3xl"]') as HTMLElement;
+    const first = screen.getByRole('article', { name: 'Website nông sản' });
     expect(within(first).getByRole('progressbar').getAttribute('aria-valuenow')).toBe('40');
     expect(within(first).getByText(/40%/)).toBeTruthy();
     expect(within(first).getByText(/2 thẻ quá hạn/)).toBeTruthy();
-    const second = screen.getByText('Logo').closest('div[class*="rounded-3xl"]') as HTMLElement;
+    const second = screen.getByRole('article', { name: 'Logo' });
     expect(within(second).getByText('Chưa có bảng')).toBeTruthy();
     fireEvent.click(within(first).getByRole('button', { name: /Mở bảng task/ }));
     expect(onOpen).toHaveBeenCalledWith('k1');
@@ -44,9 +44,9 @@ describe('InProgressView', () => {
     const at = (id: string, title: string, level: number) => ({ ...item(id, title, 'signed', null), progress_level: level });
     m.lists = { freelancer: [at('k1', 'Website', 2), at('k2', 'Logo', 1)] };
     render(<InProgressView lang="VN" role="freelancer" onOpen={vi.fn()} />);
-    const first = screen.getByText('Website').closest('div[class*="rounded-3xl"]') as HTMLElement;
+    const first = screen.getByRole('article', { name: 'Website' });
     expect(within(first).getByText('Quá hạn')).toBeTruthy();
-    const second = screen.getByText('Logo').closest('div[class*="rounded-3xl"]') as HTMLElement;
+    const second = screen.getByRole('article', { name: 'Logo' });
     expect(within(second).queryByText('Quá hạn')).toBeNull();
   });
 

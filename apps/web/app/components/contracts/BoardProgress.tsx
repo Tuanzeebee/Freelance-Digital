@@ -9,8 +9,8 @@ import { ProgressBar } from '../project-ui';
 
 type Lang = 'VN' | 'EN';
 
-const CARD = 'p-5 rounded-3xl bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 shadow-sm text-left space-y-3';
-const H3 = 'text-sm font-extrabold text-slate-900 dark:text-white';
+const CARD = 'p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#121824] border border-slate-200/80 dark:border-slate-800 text-left space-y-4';
+const H3 = 'text-base font-bold tracking-tight text-slate-900 dark:text-white';
 
 /** One timeline line; the actions are the four the server lets through. */
 export function eventText(e: BoardEvent, lang: Lang): string {

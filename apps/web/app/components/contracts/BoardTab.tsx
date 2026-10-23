@@ -12,7 +12,7 @@ import BoardView from './BoardView';
 
 type Lang = 'VN' | 'EN';
 
-const CARD = 'p-5 rounded-3xl bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 shadow-sm text-left space-y-3';
+const CARD = 'p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#121824] border border-slate-200/80 dark:border-slate-800 text-left space-y-4';
 const TEMPLATE_LABEL: Record<BoardTemplate, [string, string]> = {
   code: ['Code: Việc cần làm → Đang làm → Review → Xong', 'Code: To do → In progress → Review → Done'],
   uiux: ['UI/UX: Ý tưởng → Phác thảo → Chỉnh sửa → Duyệt', 'UI/UX: Ideas → Sketch → Revise → Approved'],
@@ -61,7 +61,7 @@ function Picker({ lang, contractId, suggested }: { lang: Lang; contractId: strin
         id="board-template"
         value={template}
         onChange={(e) => setTemplate(e.target.value as BoardTemplate)}
-        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white"
+        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
       >
         {TEMPLATES.map((id) => (
           <option key={id} value={id}>
