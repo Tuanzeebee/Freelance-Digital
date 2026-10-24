@@ -14,12 +14,14 @@ import {
 import { errorMessage } from '../../../lib/api';
 import { CATEGORY, LEVEL_OPTIONS, MAX_SEARCH_SKILLS, formatBudget, formatDeadline, useOpenJobs, type JobView } from '../../../lib/jobs';
 import { useMyProfile } from '../../../lib/profile';
+import styles from './job-list.module.css';
 
 interface FreelancerRecommendationsProps {
   lang: 'VN' | 'EN';
   theme: 'light' | 'dark';
   onSelectJob: (job: JobView) => void;
   onViewAllJobs: () => void;
+  compact?: boolean;
 }
 
 const lower = (s: string) => s.trim().toLowerCase();
@@ -27,7 +29,8 @@ const lower = (s: string) => s.trim().toLowerCase();
 export default function FreelancerRecommendations({
   lang,
   onSelectJob,
-  onViewAllJobs
+  onViewAllJobs,
+  compact = false,
 }: FreelancerRecommendationsProps) {
   const isVN = lang === 'VN';
   const [savedJobs, setSavedJobs] = useState<string[]>([]);
@@ -63,6 +66,20 @@ export default function FreelancerRecommendations({
       setSavedJobs([...savedJobs, id]);
     }
   };
+
+  if (compact) {
+    return <section className={styles.sidePanel} aria-label={isVN ? 'Gợi ý cho bạn' : 'Suggested for you'}>
+      <h2>{isVN ? 'Gợi ý cho bạn' : 'Suggested for you'}</h2>
+      {isLoading ? <p role="status">{isVN ? 'Đang tải...' : 'Loading...'}</p>
+        : error ? <p role="alert">{errorMessage(error, lang)} <button type="button" onClick={retry}>{isVN ? 'Thử lại' : 'Retry'}</button></p>
+        : !hasSkills ? <p>{isVN ? 'Thêm kỹ năng vào hồ sơ để nhận gợi ý job phù hợp.' : 'Add skills to your profile to get matching jobs.'}</p>
+        : jobs.length === 0 ? <p>{isVN ? 'Chưa có job khớp với kỹ năng của bạn.' : 'No jobs match your skills yet.'}</p>
+        : jobs.slice(0, 3).map(view => <div className={styles.suggestion} key={view.job.id}>
+          <div className={styles.suggestionCover} aria-hidden="true" />
+          <div><button type="button" onClick={() => onSelectJob(view)}>{view.job.title}</button><p>{formatBudget(view.job)}</p><p><Clock aria-hidden="true" />{view.job.duration_days} {isVN ? 'ngày' : 'days'}</p></div>
+        </div>)}
+    </section>;
+  }
 
   return (
     <div className="space-y-6">

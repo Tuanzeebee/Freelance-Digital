@@ -19,6 +19,14 @@
   --workspace-header: rgb(255 255 255 / 50%);
 }
 
+.shell:has([data-workspace-page='freelancer/job-list']) {
+  --workspace-image-url: url('/images/jobs/job-list-background.png');
+  --workspace-image: var(--workspace-image-url);
+  --workspace-canvas: transparent;
+  --workspace-nav: rgb(255 255 255 / 65%);
+  --workspace-header: rgb(255 255 255 / 50%);
+}
+
 .shell [data-workspace-surface='canvas'] {
   background-color: var(--workspace-canvas, #f4f6f9);
 }
@@ -39,6 +47,7 @@
   background-color: var(--workspace-header, #121824);
 }
 :global(.dark) .shell:has([data-workspace-page='client/manage-jobs']),
+:global(.dark) .shell:has([data-workspace-page='freelancer/job-list']),
 :global(.dark) .shell:has([data-workspace-page='client/job-applicants']) {
   --workspace-image: linear-gradient(rgb(13 17 26 / 85%), rgb(13 17 26 / 85%)), var(--workspace-image-url);
   --workspace-nav: rgb(18 24 36 / 75%);
