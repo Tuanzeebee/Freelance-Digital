@@ -372,15 +372,15 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerJobListView.tsx": {
-    "mtime": 1792840128.8034935,
-    "seen": 1792840262.6371894,
-    "ast_hash": "0770176cd9b4a087b7c602c207a6c007",
+    "mtime": 1792840298.9747243,
+    "seen": 1792840376.2300828,
+    "ast_hash": "99aeef55d31d593e0db89b8e4ec34dff",
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerRecommendations.tsx": {
-    "mtime": 1792040134.9754617,
-    "seen": 1792748794.7987733,
-    "ast_hash": "f648c3d5df1f2be1ed1178352a473817",
+    "mtime": 1792840298.7796183,
+    "seen": 1792840376.2300828,
+    "ast_hash": "95694e57576d9c5ae2bb6b0aa9648189",
     "semantic_hash": ""
   },
   "apps/web/app/components/landing/DocsView.tsx": {
@@ -5154,15 +5154,15 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerJobListView.test.tsx": {
-    "mtime": 1792840190.7754369,
-    "seen": 1792840262.6371894,
-    "ast_hash": "f19293e332964ad67507bd9f57e77427",
+    "mtime": 1792840299.1927476,
+    "seen": 1792840376.2300828,
+    "ast_hash": "7c3ac70a8c5865d698ec9027eef0a55a",
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerRecommendations.test.tsx": {
-    "mtime": 1792409845.4858797,
-    "seen": 1792748794.7987733,
-    "ast_hash": "7b0cc9af12cd2d007819f1f90c946ff2",
+    "mtime": 1792840315.8086703,
+    "seen": 1792840376.2300828,
+    "ast_hash": "b933f60d26e68baf880a2869e3f3c404",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/DashboardView.test.tsx": {

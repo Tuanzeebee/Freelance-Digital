@@ -1025,6 +1025,7 @@ export default function DashboardView({
                     lang={lang}
                     theme={theme}
                     job={selectedJobData}
+                    onViewProfile={() => setActiveSidebar('profile')}
                     onBack={() => {
                       setActiveSidebar('job-list');
                     }}
