@@ -13,7 +13,7 @@
 .page :is(button, input, select) { font-family: inherit; }
 .page :is(button, input, select):focus-visible { outline: 2px solid var(--market-blue); outline-offset: 3px; }
 .hero { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr) 19rem; align-items: center; gap: 2rem; padding: .5rem .1rem 1.8rem; min-height: 21rem; }
-.hero::before { content: ''; position: absolute; z-index: -1; pointer-events: none; inset: -3rem 15rem -1rem 26%; background: url('/images/jobs/marketplace-header.png') center / contain no-repeat; }
+.hero::before { content: ''; position: absolute; z-index: -1; pointer-events: none; inset: -3rem 15rem -1rem 26%; background: url('/images/jobs/marketplace-header.webp') center / contain no-repeat; }
 .intro { min-width: 0; max-width: 40rem; }
 .eyebrow { color: var(--market-blue); font-size: .8rem; font-weight: 750; text-transform: uppercase; margin-bottom: .7rem; }
 .title { font-size: clamp(1.8rem, 2.8vw, 2.4rem); font-weight: 800; line-height: 1.2; letter-spacing: -.035em; }

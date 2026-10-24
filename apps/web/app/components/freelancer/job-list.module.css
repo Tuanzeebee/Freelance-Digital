@@ -18,7 +18,7 @@
 .page :is(button, input, select):focus-visible { outline: 2px solid #327dff; outline-offset: 3px; }
 .page svg { width: 1rem; height: 1rem; flex-shrink: 0; }
 .hero { position: relative; isolation: isolate; min-height: 10.5rem; padding: .1rem .5rem .25rem; }
-.hero::before { content: ''; position: absolute; z-index: -1; inset: -1.5rem 0 -.8rem 43%; background: url('/images/jobs/job-list-header.png') right center / contain no-repeat; pointer-events: none; filter: hue-rotate(-12deg); }
+.hero::before { content: ''; position: absolute; z-index: -1; inset: -1.5rem 0 -.8rem 43%; background: url('/images/jobs/job-list-header.webp') right center / contain no-repeat; pointer-events: none; filter: hue-rotate(-12deg); }
 .eyebrow { color: var(--list-blue); font-size: .8rem; font-weight: 700; }
 .hero h1 { font-size: clamp(1.8rem, 3vw, 2.7rem); font-weight: 800; line-height: 1.15; letter-spacing: -.04em; margin: .25rem 0; }
 .subtitle { font-size: .95rem; color: var(--list-muted); max-width: 36rem; }

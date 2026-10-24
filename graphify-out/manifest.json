@@ -510,9 +510,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/marketplace/UploadAssetView.tsx": {
-    "mtime": 1790590158.8007598,
-    "seen": 1792748794.7987733,
-    "ast_hash": "0871ccce8d47b96ec36d94eb84e33343",
+    "mtime": 1792866631.7555783,
+    "seen": 1792866687.094037,
+    "ast_hash": "1560001a9edd09d61530abd09720fd74",
     "semantic_hash": ""
   },
   "apps/web/app/components/marketplace/VerifyNFTOwnershipView.tsx": {
@@ -3552,9 +3552,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/marketplace/ui.tsx": {
-    "mtime": 1792224218.3414733,
-    "seen": 1792748794.7987733,
-    "ast_hash": "9cba905b254c6a76c464939d81cde121",
+    "mtime": 1792865889.9060614,
+    "seen": 1792865987.3093376,
+    "ast_hash": "182193bcf1d78af6ae5cc4b8dc115486",
     "semantic_hash": ""
   },
   "apps/web/app/providers.tsx": {
@@ -7277,22 +7277,100 @@
     "ast_hash": "bc14cd6958535d380655ce9b158a8c64",
     "semantic_hash": ""
   },
-  "BackgroundassetsTop_MarketplaceUI.png": {
-    "mtime": 1792858092.9282913,
-    "seen": 1792859171.507821,
-    "ast_hash": "eda1910fee9bf11e7ac4cb5f65eebf8e",
-    "semantic_hash": ""
-  },
-  "MarketplaceUI.png": {
-    "mtime": 1792858158.8335252,
-    "seen": 1792859171.507821,
-    "ast_hash": "e3df1afaafe005a8f1deec36c5f6444f",
-    "semantic_hash": ""
-  },
   "apps/web/public/images/jobs/marketplace-header.png": {
     "mtime": 1792858092.9282913,
     "seen": 1792859171.5123472,
     "ast_hash": "eda1910fee9bf11e7ac4cb5f65eebf8e",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/marketplace/UploadAssetView.test.tsx": {
+    "mtime": 1792865883.299364,
+    "seen": 1792865987.3083436,
+    "ast_hash": "266954c5913a5ca2ad9885b3e21f141a",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/marketplace/upload-header.png": {
+    "mtime": 1792865541.9062872,
+    "seen": 1792865987.6951323,
+    "ast_hash": "60aacb52d30114f8cd7a4753dc3f8dac",
+    "semantic_hash": ""
+  },
+  "asset-upload.png": {
+    "mtime": 1792865530.918395,
+    "seen": 1792865987.6981301,
+    "ast_hash": "c130251122203a0f6cde04ee3bb4d3c5",
+    "semantic_hash": ""
+  },
+  "backgroundtop_asset-upload.png": {
+    "mtime": 1792865541.9062872,
+    "seen": 1792865987.6981301,
+    "ast_hash": "60aacb52d30114f8cd7a4753dc3f8dac",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/jobs/applicants-header.webp": {
+    "mtime": 1792866396.714327,
+    "seen": 1792866517.007615,
+    "ast_hash": "76bdc101a204c689c654462c2fe4a1de",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/jobs/applicants-promo.webp": {
+    "mtime": 1792866396.839443,
+    "seen": 1792866517.007615,
+    "ast_hash": "2ae5fde55692c9673b6a7a4107de1d05",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/jobs/apply-background.webp": {
+    "mtime": 1792866397.009345,
+    "seen": 1792866517.007615,
+    "ast_hash": "6c6e07b94618e6dd63df1ff8720d7762",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/jobs/apply-header.webp": {
+    "mtime": 1792866405.4603896,
+    "seen": 1792866517.0086164,
+    "ast_hash": "49e2d32df65d524eb1214a0f060cb00f",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/jobs/job-list-background.webp": {
+    "mtime": 1792866405.6820278,
+    "seen": 1792866517.0086164,
+    "ast_hash": "2644ff69f79af14e0a76406bc4e7c08e",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/jobs/job-list-header.webp": {
+    "mtime": 1792866416.6831977,
+    "seen": 1792866517.0086164,
+    "ast_hash": "a0b5dfb16649fb14a44708622f82de33",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/jobs/manage-background.webp": {
+    "mtime": 1792866416.9719334,
+    "seen": 1792866517.0086164,
+    "ast_hash": "c04dddc44a2227aca57228400c7e97ef",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/jobs/manage-header-dark.webp": {
+    "mtime": 1792866425.2699094,
+    "seen": 1792866517.0086164,
+    "ast_hash": "8a656618813cac9ea96fd81028fe49b4",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/jobs/manage-header.webp": {
+    "mtime": 1792866432.0651512,
+    "seen": 1792866517.0086164,
+    "ast_hash": "97c186d726e28aabfe6801c077d614b6",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/jobs/marketplace-header.webp": {
+    "mtime": 1792866437.8464274,
+    "seen": 1792866517.0086164,
+    "ast_hash": "b1a3d3acfd425193d048c868a29cad4d",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/marketplace/upload-header.webp": {
+    "mtime": 1792866446.5718608,
+    "seen": 1792866517.0086164,
+    "ast_hash": "097f91847cf362cbb7103b8db6e5d44f",
     "semantic_hash": ""
   }
 }

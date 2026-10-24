@@ -64,7 +64,7 @@ export function Button({
 
 export function BackLink({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
   return (
-    <button onClick={onClick} className="group inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 hover:text-[#0A2540] dark:hover:text-white cursor-pointer transition-colors">
+    <button type="button" onClick={onClick} className="group inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 hover:text-[#0A2540] dark:hover:text-white cursor-pointer transition-colors">
       <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" strokeWidth={2} /> {children}
     </button>
   );
