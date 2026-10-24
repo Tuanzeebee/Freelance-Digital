@@ -486,9 +486,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/marketplace/AssetMarketplaceView.tsx": {
-    "mtime": 1790577104.3630512,
-    "seen": 1792748794.7987733,
-    "ast_hash": "28f7629154b452d98bc614edef789b08",
+    "mtime": 1792859080.7893074,
+    "seen": 1792859171.2346265,
+    "ast_hash": "349592e633a3b041058ea71a10854c98",
     "semantic_hash": ""
   },
   "apps/web/app/components/marketplace/AssetSearchView.tsx": {
@@ -3546,9 +3546,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/marketplace/AssetMarketplaceView.test.tsx": {
-    "mtime": 1790516989.9108188,
-    "seen": 1792748794.7987733,
-    "ast_hash": "bcd7c818984f970d02a67711f7940b66",
+    "mtime": 1792859112.4596512,
+    "seen": 1792859171.2346265,
+    "ast_hash": "2b2be4b48e12e06174dcc89f9aa41c68",
     "semantic_hash": ""
   },
   "apps/web/app/components/marketplace/ui.tsx": {
@@ -7259,24 +7259,6 @@
     "ast_hash": "b3b1f1c911feb118a2966dea099b88ba",
     "semantic_hash": ""
   },
-  "Background_UngTuyenVaoJob.png": {
-    "mtime": 1792854997.4789474,
-    "seen": 1792858350.4262936,
-    "ast_hash": "ce46109295f50fe51f79f67ab27eedb1",
-    "semantic_hash": ""
-  },
-  "ComponentTop_UngTuyenVaoJob.png": {
-    "mtime": 1792855225.141207,
-    "seen": 1792858350.4262936,
-    "ast_hash": "c2adfbd329932c3ecf90422792a8153f",
-    "semantic_hash": ""
-  },
-  "UngTuyenVaoJob.png": {
-    "mtime": 1792854983.647587,
-    "seen": 1792858350.4262936,
-    "ast_hash": "ae6d1cdc153845b114223432c0913f5c",
-    "semantic_hash": ""
-  },
   "apps/web/public/images/jobs/apply-background.png": {
     "mtime": 1792854997.4789474,
     "seen": 1792858350.4311385,
@@ -7287,6 +7269,30 @@
     "mtime": 1792855225.141207,
     "seen": 1792858350.4311385,
     "ast_hash": "c2adfbd329932c3ecf90422792a8153f",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/marketplace/MarketplaceAssetCard.tsx": {
+    "mtime": 1792859080.23939,
+    "seen": 1792859171.235624,
+    "ast_hash": "bc14cd6958535d380655ce9b158a8c64",
+    "semantic_hash": ""
+  },
+  "BackgroundassetsTop_MarketplaceUI.png": {
+    "mtime": 1792858092.9282913,
+    "seen": 1792859171.507821,
+    "ast_hash": "eda1910fee9bf11e7ac4cb5f65eebf8e",
+    "semantic_hash": ""
+  },
+  "MarketplaceUI.png": {
+    "mtime": 1792858158.8335252,
+    "seen": 1792859171.507821,
+    "ast_hash": "e3df1afaafe005a8f1deec36c5f6444f",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/jobs/marketplace-header.png": {
+    "mtime": 1792858092.9282913,
+    "seen": 1792859171.5123472,
+    "ast_hash": "eda1910fee9bf11e7ac4cb5f65eebf8e",
     "semantic_hash": ""
   }
 }

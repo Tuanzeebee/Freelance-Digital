@@ -366,9 +366,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerApplyJobView.tsx": {
-    "mtime": 1792648246.7739882,
-    "seen": 1792748794.7987733,
-    "ast_hash": "448e59a8ef4559518c450c3aaffc6889",
+    "mtime": 1792858263.2998655,
+    "seen": 1792858350.0255551,
+    "ast_hash": "3d5d670578c2b59a9aad9c273389cba7",
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerJobListView.tsx": {
@@ -624,9 +624,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/DashboardView.tsx": {
-    "mtime": 1792771348.2725933,
-    "seen": 1792771421.935314,
-    "ast_hash": "2f08101052d879c42b4476bda106cc3a",
+    "mtime": 1792858170.8852346,
+    "seen": 1792858350.0557034,
+    "ast_hash": "a6e50769cb5bfbc5d81774c89effd5db",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/EscrowView.tsx": {
@@ -5148,9 +5148,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerApplyJobView.test.tsx": {
-    "mtime": 1792662720.2042072,
-    "seen": 1792748794.7987733,
-    "ast_hash": "da47b71b1699196aa7d85d46aef074ff",
+    "mtime": 1792858319.0553281,
+    "seen": 1792858350.0255551,
+    "ast_hash": "bc331868e9f0e4484d75b0a1fd17f1d2",
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerJobListView.test.tsx": {
@@ -6948,9 +6948,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/project-ui/ChoiceChips.tsx": {
-    "mtime": 1792680325.7864382,
-    "seen": 1792748794.7987733,
-    "ast_hash": "33b8aa06434473e656ca34d66b557800",
+    "mtime": 1792858318.7661252,
+    "seen": 1792858350.0435557,
+    "ast_hash": "6b8d0a6cc8c4ebc27abd83870abb4ec1",
     "semantic_hash": ""
   },
   "docs/backlog/2026-10-22-ho-so-phap-ly.md": {
@@ -7247,24 +7247,6 @@
     "ast_hash": "076004023834a23406d31008b579870c",
     "semantic_hash": ""
   },
-  "Background_DanhSachJob.png": {
-    "mtime": 1792839773.0710592,
-    "seen": 1792840262.8306367,
-    "ast_hash": "809371343f40603e5f0d401d65f1a7d2",
-    "semantic_hash": ""
-  },
-  "ComponentTop_DanhSachJob.png": {
-    "mtime": 1792839800.8348243,
-    "seen": 1792840262.8306367,
-    "ast_hash": "b3b1f1c911feb118a2966dea099b88ba",
-    "semantic_hash": ""
-  },
-  "DanhSachJob.png": {
-    "mtime": 1792839734.653387,
-    "seen": 1792840262.8306367,
-    "ast_hash": "74b7358781ca9b8b7caeee33ea13658d",
-    "semantic_hash": ""
-  },
   "apps/web/public/images/jobs/job-list-background.png": {
     "mtime": 1792839773.0710592,
     "seen": 1792840262.8326333,
@@ -7275,6 +7257,36 @@
     "mtime": 1792839800.8348243,
     "seen": 1792840262.8326333,
     "ast_hash": "b3b1f1c911feb118a2966dea099b88ba",
+    "semantic_hash": ""
+  },
+  "Background_UngTuyenVaoJob.png": {
+    "mtime": 1792854997.4789474,
+    "seen": 1792858350.4262936,
+    "ast_hash": "ce46109295f50fe51f79f67ab27eedb1",
+    "semantic_hash": ""
+  },
+  "ComponentTop_UngTuyenVaoJob.png": {
+    "mtime": 1792855225.141207,
+    "seen": 1792858350.4262936,
+    "ast_hash": "c2adfbd329932c3ecf90422792a8153f",
+    "semantic_hash": ""
+  },
+  "UngTuyenVaoJob.png": {
+    "mtime": 1792854983.647587,
+    "seen": 1792858350.4262936,
+    "ast_hash": "ae6d1cdc153845b114223432c0913f5c",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/jobs/apply-background.png": {
+    "mtime": 1792854997.4789474,
+    "seen": 1792858350.4311385,
+    "ast_hash": "ce46109295f50fe51f79f67ab27eedb1",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/jobs/apply-header.png": {
+    "mtime": 1792855225.141207,
+    "seen": 1792858350.4311385,
+    "ast_hash": "c2adfbd329932c3ecf90422792a8153f",
     "semantic_hash": ""
   }
 }

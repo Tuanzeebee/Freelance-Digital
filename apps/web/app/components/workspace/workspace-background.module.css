@@ -35,6 +35,19 @@
   --workspace-header: rgb(255 255 255 / 50%);
 }
 
+.shell:has([data-workspace-page$='/asset-marketplace']) {
+  --workspace-image: linear-gradient(125deg, #f4f9ff, #edf5ff 55%, #fcfdff);
+  --workspace-canvas: transparent;
+  --workspace-nav: rgb(255 255 255 / 75%);
+  --workspace-header: rgb(255 255 255 / 65%);
+}
+
+:global(.dark) .shell:has([data-workspace-page$='/asset-marketplace']) {
+  --workspace-image: linear-gradient(125deg, #0d111a, #122039 55%, #0d111a);
+  --workspace-nav: rgb(18 24 36 / 90%);
+  --workspace-header: rgb(18 24 36 / 85%);
+}
+
 .shell [data-workspace-surface='canvas'] {
   background-color: var(--workspace-canvas, #f4f6f9);
 }
