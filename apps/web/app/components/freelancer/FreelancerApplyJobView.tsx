@@ -12,13 +12,16 @@ import {
   ExternalLink,
   Send,
   Lock,
-  Briefcase,
+  Banknote,
+  CalendarDays,
+  UserRound,
+  ArrowRight,
+  Lightbulb,
 } from 'lucide-react';
 
 import { errorMessage } from '../../../lib/api';
 import { formatBytes, formatVND, parseVND } from '../../../lib/format';
 import {
-  CATEGORY,
   MAX_DAYS,
   MAX_LETTER,
   MAX_VND,
@@ -38,12 +41,14 @@ import {
 import { useMyProfile } from '../../../lib/profile';
 import { ChoiceChips } from '../project-ui';
 import NdaGate from './NdaGate';
+import styles from './apply-job.module.css';
 
 interface FreelancerApplyJobViewProps {
   lang: 'VN' | 'EN';
   job: JobView;
   onBack: () => void;
   onSubmitSuccess: () => void;
+  onViewProfile?: () => void;
   theme: 'light' | 'dark';
 }
 
@@ -60,7 +65,7 @@ function stepChips(base: number, lo: number, hi: number, same: string) {
 /** 2500000 → "2.500.000", as a freelancer would type it (parseVND reads it back). */
 const groupVND = (n: number) => n.toLocaleString('vi-VN');
 
-export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSubmitSuccess }: FreelancerApplyJobViewProps) {
+export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSubmitSuccess, onViewProfile }: FreelancerApplyJobViewProps) {
   const isVN = lang === 'VN';
   // Lists always carry an nda job as a summary; the detail is full once the freelancer has signed.
   const { data: detail } = useJob(listed.access === 'summary' ? listed.job.id : undefined);
@@ -74,7 +79,6 @@ export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSu
   const budgetMinMax = formatBudget(job);
   const durationDays = isVN ? `${job.duration_days} ngày` : `${job.duration_days} days`;
   const skillsList = job.skills;
-  const CategoryIcon = (job.category && CATEGORY[job.category]?.icon) || Briefcase;
   // Only files the scanner passed are ever offered to a freelancer.
   const documents = view.attachments.filter((a) => a.scan_status === 'clean');
   const figmaHref = job.figma_url ? normalizeFigmaUrl(job.figma_url) : null;
@@ -251,7 +255,7 @@ export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSu
   };
 
   return (
-    <div id="freelancer-apply-job-view" className="space-y-6">
+    <div id="freelancer-apply-job-view" className={styles.page}>
 
       {/* Toast Notification */}
       <AnimatePresence>
@@ -271,352 +275,83 @@ export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSu
         )}
       </AnimatePresence>
 
-      {/* HEADER BAR */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/60 dark:border-slate-800/60 pb-5">
-        <div className="flex items-center gap-3.5 text-left">
-          <button
-            onClick={onBack}
-            aria-label={isVN ? 'Quay lại' : 'Back'}
-            className="p-2.5 rounded-xl bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white transition-all cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-          <div>
-            <h1 className="text-xl md:text-2xl font-extrabold font-heading tracking-tight text-slate-900 dark:text-white">
-              {t.title}
-            </h1>
-            <p className="text-xs text-slate-400 font-bold mt-0.5">
-              {t.desc}
-            </p>
-          </div>
+      <header className={styles.header}>
+        <button type="button" onClick={onBack} aria-label={isVN ? 'Quay lại' : 'Back'} className={styles.back}><ArrowLeft aria-hidden="true" />{isVN ? 'Quay lại danh sách job' : 'Back to job list'}</button>
+        <h1>{t.title}</h1>
+        <p>{isVN ? 'Gửi đề xuất của bạn và thể hiện bạn là ứng viên phù hợp nhất cho dự án này.' : 'Send your proposal and show why you are a great fit for this project.'}</p>
+      </header>
+
+      <div className={styles.columns}>
+        <div className={styles.projectColumn}>
+          <section className={styles.panel} aria-label={t.projectInfo}>
+            <h2>{isVN ? 'Chi tiết dự án' : 'Project details'}</h2>
+            <div className={styles.projectHeading}>
+              <div className={styles.projectCover} aria-hidden="true" />
+              <div><span className={styles.escrow}><Lock aria-hidden="true" />Escrow Protected</span><h3>{jobTitle}</h3></div>
+            </div>
+            {!locked && job.description && <p className={styles.description}>{job.description}</p>}
+            <dl className={styles.details}>
+              {!locked && job.deliverables?.length > 0 && <div><dt><FileText aria-hidden="true" /><span id="apply-deliverables">{t.deliverablesLabel}</span></dt><dd><ul aria-labelledby="apply-deliverables">{job.deliverables.map((d, i) => <li key={i}>{d}</li>)}</ul></dd></div>}
+              {!locked && job.target_audience && <div><dt><UserRound aria-hidden="true" />{t.audienceLabel}</dt><dd>{job.target_audience}</dd></div>}
+              <div><dt><UserRound aria-hidden="true" />{t.clientLabel}</dt><dd>{clientName}</dd></div>
+              <div><dt><Banknote aria-hidden="true" />{t.budgetLabel}</dt><dd className={styles.budget}>{budgetMinMax}</dd></div>
+              <div><dt><CalendarDays aria-hidden="true" />{t.timeLabel}</dt><dd>{durationDays}</dd></div>
+              <div><dt><FileText aria-hidden="true" />{t.skillsLabel}</dt><dd className={styles.skills}>{skillsList.map(skill => <span key={skill}>{skill}</span>)}</dd></div>
+            </dl>
+          </section>
+
+          {!locked && <section className={styles.panel} aria-label={t.docsTitle}>
+            <div className={styles.sectionHeading}><h2>{t.docsTitle}</h2><span>{documents.length} {isVN ? 'tệp' : 'files'}</span></div>
+            {documents.length === 0 && !figmaHref && <p className={styles.muted}>{t.docsEmpty}</p>}
+            <ul className={styles.documents}>{documents.map(a => <li key={a.id}>
+              <FileText aria-hidden="true" /><div><strong title={a.filename}>{a.filename}</strong><small>{formatBytes(a.size_bytes)}</small></div>
+              <button type="button" onClick={() => handleDownload(a)} disabled={downloading !== null} aria-label={`${t.download} ${a.filename}`}><Download aria-hidden="true" /></button>
+            </li>)}</ul>
+            {figmaHref && <a className={styles.figma} href={figmaHref} target="_blank" rel="nofollow noopener noreferrer ugc"><ExternalLink aria-hidden="true" /><span>{t.figmaLink}</span><ArrowRight aria-hidden="true" /></a>}
+          </section>}
+
+          <section className={styles.panel}><h2>{t.aboutClient}</h2><div className={styles.client}><div aria-hidden="true" className={styles.clientAvatar} /><strong>{clientName}</strong></div></section>
         </div>
 
-      </div>
-
-      {/* CORE LAYOUT GRID (3 columns: Project detail, Form input, Profile overview) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-
-        {/* Column 1: Project details (span 3) */}
-        <div className="lg:col-span-3 space-y-6">
-          {/* Project card */}
-          <div className="bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-3xl p-5 space-y-4 shadow-sm text-left">
-            <div className="flex items-center gap-3">
-              <div className="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-slate-200/80 dark:border-slate-700/80 shadow-sm bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
-                <CategoryIcon className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="text-xs font-extrabold text-slate-400 uppercase tracking-wider">
-                  {t.projectInfo}
-                </h3>
-                <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400">Escrow Protected</span>
-              </div>
+        {locked ? <div className={styles.gate}><NdaGate lang={lang} view={view} /></div> : <section className={`${styles.panel} ${styles.proposal}`} aria-label={t.yourProposal}>
+          <h2>{t.yourProposal}</h2>
+          <p className={styles.formIntro}>{isVN ? 'Hãy đưa ra đề xuất chi tiết, rõ ràng và thuyết phục để tăng cơ hội được chọn.' : 'Make your proposal clear and specific to help the client choose.'}</p>
+          <form onSubmit={handleApply} className={styles.form}>
+            <div className={styles.field}>
+              <label htmlFor="proposal-price">{t.priceLabel}<span aria-hidden="true"> *</span></label>
+              <div className={styles.inputWrap}><Banknote aria-hidden="true" /><input id="proposal-price" type="text" inputMode="numeric" aria-required="true" value={proposedPrice} onChange={e => setProposedPrice(e.target.value)} placeholder={t.pricePlaceholder} /><span>VND</span></div>
+              <p className={styles.budgetHint}>{t.budgetLabel}: {budgetMinMax}</p>
+              {start.priceVND !== null && <ChoiceChips ariaLabel={t.priceChips} options={stepChips(start.priceVND, MIN_VND, MAX_VND, t.chipSame).map(o => ({ ...o, description: formatVND(o.value) }))} value={priceValue} onPick={n => setProposedPrice(groupVND(n))} />}
+              {proposedPrice.trim() !== '' && <p className={styles.hint}><Lightbulb aria-hidden="true" /><span>{t.pricePreview}: <strong>{formatVND(priceValue)}</strong></span></p>}
             </div>
 
-            <h4 className="text-base font-extrabold text-slate-900 dark:text-white font-heading leading-snug">
-              {jobTitle}
-            </h4>
-
-            {!locked && job.description && (
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold leading-relaxed whitespace-pre-line break-words">
-                {job.description}
-              </p>
-            )}
-
-            {!locked && job.deliverables?.length > 0 && (
-              <div className="space-y-1">
-                <span id="apply-deliverables" className="text-[10px] text-slate-400 font-semibold block">{t.deliverablesLabel}</span>
-                <ul aria-labelledby="apply-deliverables" className="list-disc pl-4 space-y-0.5 text-xs text-slate-700 dark:text-slate-300 font-semibold">
-                  {job.deliverables.map((d, i) => (
-                    <li key={i} className="break-words">{d}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {!locked && job.target_audience && (
-              <div className="space-y-0.5">
-                <span className="text-[10px] text-slate-400 font-semibold block">{t.audienceLabel}</span>
-                <p className="text-xs text-slate-700 dark:text-slate-300 font-semibold break-words">{job.target_audience}</p>
-              </div>
-            )}
-
-            <div className="space-y-3 pt-2 text-xs font-semibold">
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[10px] text-slate-400">{t.clientLabel}</span>
-                <span className="text-slate-800 dark:text-slate-200 font-extrabold flex items-center gap-1.5">
-                  {clientName}
-                </span>
-              </div>
-
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[10px] text-slate-400">{t.budgetLabel}</span>
-                <span className="text-slate-800 dark:text-slate-200 font-extrabold">{budgetMinMax}</span>
-              </div>
-
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[10px] text-slate-400">{t.timeLabel}</span>
-                <span className="text-slate-800 dark:text-slate-200 font-extrabold">{durationDays}</span>
-              </div>
+            <div className={styles.field}>
+              <label htmlFor="proposal-days">{t.deliveryLabel}<span aria-hidden="true"> *</span></label>
+              <div className={styles.inputWrap}><CalendarDays aria-hidden="true" /><input id="proposal-days" type="text" inputMode="numeric" aria-required="true" value={proposedDays} onChange={e => setProposedDays(e.target.value)} placeholder={t.deliveryPlaceholder} /><span>{t.deliveryUnit}</span></div>
+              {start.days !== null && <ChoiceChips ariaLabel={t.daysChips} options={stepChips(start.days, 1, MAX_DAYS, t.chipSame).map(o => ({ ...o, description: `${o.value} ${t.deliveryUnit}` }))} value={/^\d+$/.test(proposedDays.trim()) ? Number(proposedDays) : null} onPick={n => setProposedDays(String(n))} />}
+              {(start.priceVND !== null || start.days !== null) && <p className={styles.hint}><Lightbulb aria-hidden="true" /><span>{t.chipsHint}</span></p>}
             </div>
 
-            {/* Required Skills tags */}
-            <div className="space-y-1.5 pt-2">
-              <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">
-                {t.skillsLabel}
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {skillsList.map(skill => (
-                  <span
-                    key={skill}
-                    className="px-2.5 py-1 bg-slate-50 dark:bg-slate-900/40 text-slate-600 dark:text-slate-400 text-[10px] font-bold rounded-lg border border-slate-100 dark:border-slate-800/40"
-                  >
-                    {skill}
-                  </span>
-                ))}
-              </div>
+            <div className={styles.field}>
+              <label htmlFor="proposal-letter">{t.letterLabel}<span aria-hidden="true"> *</span></label>
+              <div className={styles.letter}><textarea id="proposal-letter" aria-required="true" value={coverLetter} onChange={e => setCoverLetter(e.target.value)} placeholder={t.letterPlaceholder} rows={6} maxLength={MAX_LETTER} /><p aria-live="polite">{[...coverLetter.trim()].length}/{MAX_LETTER}</p></div>
             </div>
-          </div>
+            <div className={styles.actions}><button type="button" onClick={onBack}>{t.btnCancel}</button><button type="submit" disabled={submitProposal.isPending} className={styles.submit}><Send aria-hidden="true" />{t.btnSubmit}</button></div>
+          </form>
+        </section>}
 
-          {/* Client documents: clean files + Figma link (replaces the freelancer upload box); behind the NDA for a confidential job */}
-          {!locked && (
-            <div className="bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-3xl p-5 space-y-3 shadow-sm text-left">
-              <h4 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
-                {t.docsTitle}
-              </h4>
-
-              {documents.length === 0 && !figmaHref && (
-                <p className="text-[11px] font-bold text-slate-400">{t.docsEmpty}</p>
-              )}
-
-              {documents.length > 0 && (
-                <ul className="space-y-2">
-                  {documents.map((a) => (
-                    <li
-                      key={a.id}
-                      className="p-2.5 bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 rounded-xl flex items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-500 flex items-center justify-center shrink-0">
-                          <FileText className="w-4 h-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-xs font-extrabold text-slate-800 dark:text-slate-200 leading-none truncate" title={a.filename}>{a.filename}</p>
-                          <p className="text-[10px] text-slate-400 font-semibold mt-1">{formatBytes(a.size_bytes)}</p>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDownload(a)}
-                        disabled={downloading !== null}
-                        aria-label={`${t.download} ${a.filename}`}
-                        className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-600 transition-colors cursor-pointer disabled:opacity-50 shrink-0"
-                      >
-                        <Download className="w-4 h-4" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              {figmaHref && (
-                <a
-                  href={figmaHref}
-                  target="_blank"
-                  rel="nofollow noopener noreferrer ugc"
-                  className="flex items-center justify-between gap-2 px-3 py-2.5 bg-slate-50 dark:bg-slate-900/40 hover:bg-slate-100 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-extrabold text-[#0052FF] dark:text-blue-400 transition-colors"
-                >
-                  <span>{t.figmaLink}</span>
-                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                </a>
-              )}
+        <aside className={`${styles.panel} ${styles.profile}`} aria-label={t.yourProfile}>
+          <h2>{t.yourProfile}</h2>
+          {profile.isLoading ? <p role="status" className={styles.muted}>{t.profileLoading}</p> : profile.error ? <p role="alert" className={styles.error}>{t.profileError}</p> : <>
+            <div className={styles.identity}>
+              <div className={styles.avatar} aria-hidden="true">{(me?.display_name?.trim() || '?').slice(0, 1).toUpperCase()}</div>
+              <div><h3>{me?.display_name || '—'}</h3>{me?.headline && <p>{me.headline}</p>}</div>
             </div>
-          )}
-
-          {/* Client summary Card: no client stats exist yet, so only the identity */}
-          <div className="bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-3xl p-5 space-y-4 shadow-sm text-left">
-            <h4 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
-              {t.aboutClient}
-            </h4>
-            <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900 dark:text-white">
-              <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center font-extrabold text-[10px] text-[#0052FF]">
-                C
-              </div>
-              <span>{clientName}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Column 2: Proposal Form (span 6) */}
-        {locked ? (
-          <div className="lg:col-span-6">
-            <NdaGate lang={lang} view={view} />
-          </div>
-        ) : (
-          <div className="lg:col-span-6 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-[2.5rem] p-6 md:p-8 space-y-6 shadow-sm">
-            <div className="border-b border-slate-100 dark:border-slate-800/60 pb-4">
-              <h2 className="text-base font-extrabold text-slate-900 dark:text-white uppercase tracking-wider text-left">
-                {t.yourProposal}
-              </h2>
-            </div>
-
-            <form onSubmit={handleApply} className="space-y-5 text-left">
-              {/* Price Proposal */}
-              <div className="space-y-2">
-                <label htmlFor="proposal-price" className="text-xs font-extrabold text-slate-800 dark:text-slate-200 block">
-                  {t.priceLabel}
-                </label>
-                <div className="flex items-center gap-3">
-                  <div className="relative flex-1">
-                    <input
-                      id="proposal-price"
-                      type="text"
-                      inputMode="numeric"
-                      value={proposedPrice}
-                      onChange={(e) => setProposedPrice(e.target.value)}
-                      placeholder={t.pricePlaceholder}
-                      className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs font-extrabold text-slate-900 dark:text-white outline-none focus:bg-white dark:focus:bg-[#121824]"
-                    />
-                  </div>
-                  <span className="text-xs font-bold text-slate-400 shrink-0">
-                    {lang === 'VN' ? `Ngân sách: ${budgetMinMax}` : `Budget range: ${budgetMinMax}`}
-                  </span>
-                </div>
-                {proposedPrice.trim() !== '' && (
-                  <p className="text-[11px] font-bold text-slate-400">
-                    {t.pricePreview}: <span className="text-slate-800 dark:text-slate-200 font-extrabold">{formatVND(priceValue)}</span>
-                  </p>
-                )}
-                {start.priceVND !== null && (
-                  <ChoiceChips
-                    ariaLabel={t.priceChips}
-                    options={stepChips(start.priceVND, MIN_VND, MAX_VND, t.chipSame)}
-                    value={priceValue}
-                    onPick={(n) => setProposedPrice(groupVND(n))}
-                  />
-                )}
-              </div>
-
-              {/* Duration */}
-              <div className="space-y-2">
-                <label htmlFor="proposal-days" className="text-xs font-extrabold text-slate-800 dark:text-slate-200 block">
-                  {t.deliveryLabel}
-                </label>
-                <input
-                  id="proposal-days"
-                  type="text"
-                  inputMode="numeric"
-                  value={proposedDays}
-                  onChange={(e) => setProposedDays(e.target.value)}
-                  placeholder={t.deliveryPlaceholder}
-                  className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs font-extrabold text-slate-900 dark:text-white outline-none focus:bg-white dark:focus:bg-[#121824]"
-                />
-                {start.days !== null && (
-                  <ChoiceChips
-                    ariaLabel={t.daysChips}
-                    options={stepChips(start.days, 1, MAX_DAYS, t.chipSame)}
-                    value={/^\d+$/.test(proposedDays.trim()) ? Number(proposedDays) : null}
-                    onPick={(n) => setProposedDays(String(n))}
-                  />
-                )}
-                {(start.priceVND !== null || start.days !== null) && <p className="text-[11px] font-semibold text-slate-400">{t.chipsHint}</p>}
-              </div>
-
-              {/* Message/Cover letter */}
-              <div className="space-y-2">
-                <div className="flex justify-between items-center">
-                  <label htmlFor="proposal-letter" className="text-xs font-extrabold text-slate-800 dark:text-slate-200 block">
-                    {t.letterLabel}
-                  </label>
-                  <span className="text-[10px] font-bold text-slate-400">{[...coverLetter.trim()].length}/{MAX_LETTER}</span>
-                </div>
-                <textarea
-                  id="proposal-letter"
-                  value={coverLetter}
-                  onChange={(e) => setCoverLetter(e.target.value)}
-                  placeholder={t.letterPlaceholder}
-                  rows={6}
-                  maxLength={MAX_LETTER}
-                  className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white leading-relaxed focus:bg-white dark:focus:bg-[#121824] outline-none resize-none"
-                />
-              </div>
-
-              {/* Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800/60">
-                <button
-                  type="button"
-                  onClick={onBack}
-                  className="px-5 py-3 text-xs font-extrabold text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl cursor-pointer transition-colors"
-                >
-                  {t.btnCancel}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitProposal.isPending}
-                  className="px-8 py-3.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-extrabold rounded-2xl shadow-lg shadow-blue-500/10 cursor-pointer active:scale-95 transition-all flex items-center gap-2"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>{t.btnSubmit}</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
-
-        {/* Column 3: Your profile overview (span 3) */}
-        <div className="lg:col-span-3 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-3xl p-5 md:p-6 space-y-6 shadow-sm text-left">
-          {profile.isLoading ? (
-            <p role="status" className="text-xs font-bold text-slate-400">{t.profileLoading}</p>
-          ) : profile.error ? (
-            <p role="alert" className="text-xs font-bold text-red-600 dark:text-red-400">{t.profileError}</p>
-          ) : (
-            <>
-              <div className="flex items-center gap-3 border-b border-slate-100 dark:border-slate-800/60 pb-4">
-                {/* Procedural Avatar (no photo) */}
-                <div className="w-12 h-12 rounded-full bg-gradient-to-br from-teal-500 to-emerald-500 text-white font-extrabold text-base flex items-center justify-center border border-white/10 shrink-0">
-                  {(me?.display_name?.trim() || '?').slice(0, 1).toUpperCase()}
-                </div>
-                <div className="text-left min-w-0">
-                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white font-heading leading-tight">
-                    {me?.display_name || '—'}
-                  </h3>
-                  {me?.headline && <p className="text-[11px] text-slate-400 font-bold mt-0.5">{me.headline}</p>}
-                  {!!me?.rating_count && (
-                    <div className="flex items-center gap-1 text-[11px] text-amber-500 mt-1">
-                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                      <span className="font-extrabold text-slate-900 dark:text-white">{me.rating_avg}</span>
-                      <span className="text-slate-400">({me.rating_count} {t.ratingSub})</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Your Skills tag list */}
-              <div className="space-y-2 pt-2">
-                <h4 className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">
-                  {t.skillsTag}
-                </h4>
-                {mySkills.length === 0 ? (
-                  <p className="text-[11px] font-bold text-slate-400">{t.noSkills}</p>
-                ) : (
-                  <div className="flex flex-wrap gap-1.5">
-                    {mySkills.map((skill) => (
-                      <span
-                        key={skill}
-                        className="px-2.5 py-1 bg-slate-50 dark:bg-slate-900/40 text-slate-600 dark:text-slate-400 text-[10px] font-extrabold rounded-lg border border-slate-100 dark:border-slate-800/40"
-                      >
-                        {skill}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-
-          <button className="w-full py-3 bg-slate-50 dark:bg-slate-800/40 hover:bg-slate-100 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-xs font-extrabold rounded-xl transition-all cursor-pointer">
-            {t.btnFullProfile}
-          </button>
-        </div>
+            {!!me?.rating_count && <div className={styles.rating}><Star aria-hidden="true" /><strong>{me.rating_avg}</strong><span>({me.rating_count} {t.ratingSub})</span></div>}
+            <section className={styles.profileSkills}><h3>{t.skillsTag}</h3>{mySkills.length === 0 ? <p className={styles.muted}>{t.noSkills}</p> : <div className={styles.skills}>{mySkills.map(skill => <span key={skill}>{skill}</span>)}</div>}</section>
+          </>}
+          {onViewProfile && <button type="button" onClick={onViewProfile} className={styles.fullProfile}><UserRound aria-hidden="true" />{t.btnFullProfile}<ArrowRight aria-hidden="true" /></button>}
+        </aside>
       </div>
 
       {/* SUCCESS CONFIRMATION MODAL WITH ESCROW AND SMART CONTRACT SETUP DETAIL */}

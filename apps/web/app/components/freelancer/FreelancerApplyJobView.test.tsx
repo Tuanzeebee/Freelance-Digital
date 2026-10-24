@@ -80,6 +80,20 @@ describe('FreelancerApplyJobView', () => {
   });
   afterEach(cleanup);
 
+  it('names the three page panels and keeps back/profile actions separate from submitting', () => {
+    const onBack = vi.fn();
+    const onViewProfile = vi.fn();
+    render(<FreelancerApplyJobView lang="VN" theme="light" job={jobView()} onBack={onBack} onViewProfile={onViewProfile} onSubmitSuccess={vi.fn()} />);
+    expect(screen.getByRole('region', { name: 'Thông tin dự án' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Đề xuất của bạn' })).toBeTruthy();
+    expect(screen.getByRole('complementary', { name: 'Hồ sơ của bạn' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Xem hồ sơ đầy đủ/ }));
+    expect(onViewProfile).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(m.submit).not.toHaveBeenCalled();
+  });
+
   it('shows the deliverables and the target audience under the description when the job is readable in full', () => {
     const v = jobView();
     v.job = { ...v.job, deliverables: ['Logo', 'Bộ nhận diện'], target_audience: 'Doanh nghiệp B2B' };
@@ -157,6 +171,8 @@ describe('FreelancerApplyJobView', () => {
     it('the chips move the price and days from those starting values, not from what is typed', () => {
       renderJob(withBudget(2_000_000, 3_000_000, 14));
       const priceChips = screen.getByRole('group', { name: 'Gợi ý giá' });
+      const descriptionId = within(priceChips).getByRole('button', { name: '−25%' }).getAttribute('aria-describedby');
+      expect(document.getElementById(descriptionId!)?.textContent).toContain('1.875.000');
       fireEvent.click(within(priceChips).getByRole('button', { name: '−25%' }));
       expect(price().value).toBe('1.875.000');
       expect(within(priceChips).getByRole('button', { name: '−25%' }).getAttribute('aria-pressed')).toBe('true');
@@ -171,7 +187,7 @@ describe('FreelancerApplyJobView', () => {
 
     it('at a server limit a chip that would repeat a value is left out', () => {
       renderJob(withBudget(100_000, 100_000, 1));
-      const names = (g: string) => within(screen.getByRole('group', { name: g })).getAllByRole('button').map((b) => b.textContent);
+      const names = (g: string) => within(screen.getByRole('group', { name: g })).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
       expect(names('Gợi ý giá')).toEqual(['Bằng', '+25%']);
       expect(names('Gợi ý thời gian')).toEqual(['Bằng']); // 1 day ±25% rounds back to 1
     });

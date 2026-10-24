@@ -45,11 +45,11 @@ const view: JobView = {
   } as Job,
 };
 
-function renderView(onSelectJob = vi.fn()) {
+function renderView(onSelectJob = vi.fn(), compact = false) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <FreelancerRecommendations lang="VN" theme="light" onSelectJob={onSelectJob} onViewAllJobs={vi.fn()} />
+      <FreelancerRecommendations lang="VN" theme="light" onSelectJob={onSelectJob} onViewAllJobs={vi.fn()} compact={compact} />
     </QueryClientProvider>,
   );
   return onSelectJob;
@@ -62,6 +62,25 @@ describe('FreelancerRecommendations', () => {
     m.api.mockReset();
   });
   afterEach(cleanup);
+
+  it('reuses skill matching for the compact sidebar and opens one of at most three real jobs', async () => {
+    m.api.mockResolvedValue({ skills: [{ name: 'Figma' }] });
+    m.items = Array.from({ length: 4 }, (_, i) => ({ ...view, job: { ...view.job, id: `j${i}`, title: `Dự án ${i}` } }));
+    const select = renderView(vi.fn(), true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Dự án 0' }));
+    expect(select).toHaveBeenCalledWith(m.items[0]);
+    expect(screen.getAllByRole('button')).toHaveLength(3);
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(m.calls.at(-1)).toEqual({ f: { skills: ['Figma'] }, enabled: true });
+  });
+
+  it('keeps the compact sidebar empty without invented suggestions when skills are missing', async () => {
+    m.api.mockResolvedValue({ skills: [] });
+    renderView(vi.fn(), true);
+    expect(await screen.findByText('Thêm kỹ năng vào hồ sơ để nhận gợi ý job phù hợp.')).toBeTruthy();
+    expect(screen.queryByText(view.job.title)).toBeNull();
+    expect(m.calls.every(c => c.enabled === false)).toBe(true);
+  });
 
   it('asks for open jobs matching the skills of my profile and opens the chosen one', async () => {
     m.api.mockResolvedValue({ skills: [{ name: 'Figma' }, { name: 'Sketch' }] });

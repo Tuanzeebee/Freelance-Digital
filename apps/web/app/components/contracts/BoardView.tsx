@@ -4,6 +4,7 @@
 // and phones. Everyone else, and everyone once the contract is cancelled, reads. Drag and drop is the
 // browser's own (draggable, dragstart, dragover, drop): no library.
 import React, { useRef, useState } from 'react';
+import { CalendarDays, Check, CircleAlert, CircleCheck, ListChecks, MoreHorizontal, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 
 import { ApiError, errorMessage } from '../../../lib/api';
 import {
@@ -17,9 +18,10 @@ import {
   type CardInput,
   type LabelColor,
 } from '../../../lib/boards';
-import { vnToday } from '../../../lib/jobs';
+import { formatDeadline, vnToday } from '../../../lib/jobs';
 import { Dialog, DIALOG_BTN } from '../project-ui';
 import CardDialog, { LABEL_BG, labelName } from './CardDialog';
+import styles from './board.module.css';
 
 type Lang = 'VN' | 'EN';
 
@@ -43,6 +45,8 @@ export default function BoardView({ lang, view, readOnly }: { lang: Lang; view: 
   const [newColumn, setNewColumn] = useState('');
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [labelsOpen, setLabelsOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [labelFilter, setLabelFilter] = useState<LabelColor | ''>('');
   const locked = view.locked || lockedByServer;
   const ro = readOnly || locked;
 
@@ -63,6 +67,7 @@ export default function BoardView({ lang, view, readOnly }: { lang: Lang; view: 
   const allCards = [...cols.flatMap((c) => c.cards), ...view.archived];
   const openCard = allCards.find((c) => c.id === open);
   const today = vnToday(new Date());
+  const matches = (card: BoardCard) => (!labelFilter || card.labels.includes(labelFilter)) && `${card.title} ${card.description}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
 
   const moveCard = (cardId: string, columnId: string, position: number) => run(() => mut.moveCard.mutateAsync({ contractId, cardId, columnId, position }));
 
@@ -107,7 +112,7 @@ export default function BoardView({ lang, view, readOnly }: { lang: Lang; view: 
   };
 
   return (
-    <div className="space-y-4">
+    <div className={styles.board}>
       {locked && (
         <p role="alert" className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-xs font-bold text-amber-800 dark:text-amber-300">
           {t('Hợp đồng đã kết thúc, bảng chỉ còn để xem.', 'The contract has ended; the board is read-only.')}
@@ -118,23 +123,28 @@ export default function BoardView({ lang, view, readOnly }: { lang: Lang; view: 
           {error}
         </p>
       )}
-      {!ro && (
-        <div className="flex flex-wrap items-end gap-3">
+        <div className={styles.boardToolbar}>
+          <label className={styles.search}><Search size={16} aria-hidden="true" /><input type="search" aria-label={t('Tìm thẻ', 'Search cards')} placeholder={t('Tìm thẻ...', 'Search cards...')} value={search} onChange={(e) => setSearch(e.target.value)} /></label>
+          <select className={styles.filter} aria-label={t('Lọc theo nhãn', 'Filter by label')} value={labelFilter} onChange={(e) => setLabelFilter(e.target.value as LabelColor | '')}>
+            <option value="">{t('Tất cả nhãn', 'All labels')}</option>
+            {LABEL_COLORS.map((color) => <option key={color} value={color}>{labelName(board.label_names, color, lang)}</option>)}
+          </select>
+          {!ro && <>
           {cols.length < BOARD_LIMITS.columns && (
-            <div className="flex items-end gap-2">
-              <input aria-label={t('Tên cột mới', 'New column name')} className={`${INPUT} w-44`} value={newColumn} onChange={(e) => setNewColumn(e.target.value)} />
-              <button type="button" onClick={addColumn} className={SMALL_BTN}>
-                {t('Thêm cột', 'Add column')}
+            <div className={styles.addColumn}>
+              <input aria-label={t('Tên cột mới', 'New column name')} placeholder={t('Tên cột mới', 'New column name')} className={INPUT} value={newColumn} onChange={(e) => setNewColumn(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void addColumn()} maxLength={BOARD_LIMITS.columnName} />
+              <button type="button" onClick={addColumn} className={styles.primary}>
+                <Plus size={15} aria-hidden="true" />{t('Thêm cột', 'Add column')}
               </button>
             </div>
           )}
-          <button type="button" onClick={() => setLabelsOpen(true)} className={SMALL_BTN}>
+          <button type="button" onClick={() => setLabelsOpen(true)} className={styles.labelNames}>
             {t('Tên nhãn', 'Label names')}
           </button>
+          </>}
         </div>
-      )}
 
-      <div className="flex gap-4 overflow-x-auto pb-2 items-start">
+      <div className={styles.columns} tabIndex={0} aria-label={t('Các cột của bảng task', 'Task board columns')}>
         {cols.map((col, ci) => (
           <section
             key={col.id}
@@ -145,13 +155,14 @@ export default function BoardView({ lang, view, readOnly }: { lang: Lang; view: 
               e.preventDefault();
               dropOnColumn(col, ci);
             }}
-            className="w-72 shrink-0 p-3 rounded-2xl bg-slate-100 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-2"
+            className={styles.column}
+            data-tone={col.is_done ? 'done' : ['neutral', 'active', 'review'][ci % 3]}
           >
             <div
               data-testid={`column-head-${col.id}`}
               draggable={!ro && renaming?.id !== col.id}
               onDragStart={() => (drag.current = { kind: 'column', id: col.id })}
-              className="flex items-center justify-between gap-2"
+              className={styles.columnHead}
             >
               {renaming?.id === col.id ? (
                 <input
@@ -163,20 +174,19 @@ export default function BoardView({ lang, view, readOnly }: { lang: Lang; view: 
                   onKeyDown={(e) => (e.key === 'Enter' ? void saveRename() : e.key === 'Escape' && setRenaming(null))}
                 />
               ) : (
-                <h4 className="text-xs font-extrabold text-slate-900 dark:text-white break-words min-w-0">
-                  {col.name} <span className="text-text-muted font-bold">({col.cards.length})</span>
-                  {col.is_done && <span className="ml-1.5 text-emerald-600 dark:text-emerald-400">✓ {t('Xong', 'Done')}</span>}
+                <h4>
+                  <span className={styles.columnDot} aria-hidden="true" />{col.name} <span className={styles.columnCount}>{col.cards.length}</span>
                 </h4>
               )}
               {!ro && (
-                <div className="flex gap-1 shrink-0">
+                <div className={styles.columnActions}>
                   {renaming?.id === col.id ? (
                     <button type="button" className={SMALL_BTN} onClick={saveRename}>
                       {t('Lưu tên', 'Save name')}
                     </button>
                   ) : (
                     <button type="button" className={SMALL_BTN} aria-label={`${t('Đổi tên cột', 'Rename column')} ${col.name}`} onClick={() => setRenaming({ id: col.id, name: col.name })}>
-                      ✎
+                      <Pencil size={13} aria-hidden="true" />
                     </button>
                   )}
                   {!col.is_done && (
@@ -187,7 +197,7 @@ export default function BoardView({ lang, view, readOnly }: { lang: Lang; view: 
                         aria-label={t(`Đặt ${col.name} làm cột Xong`, `Make ${col.name} the Done column`)}
                         onClick={() => void run(() => mut.markDone.mutateAsync({ contractId, columnId: col.id }))}
                       >
-                        ✓
+                        <Check size={13} aria-hidden="true" />
                       </button>
                       <button
                         type="button"
@@ -195,7 +205,7 @@ export default function BoardView({ lang, view, readOnly }: { lang: Lang; view: 
                         aria-label={`${t('Xoá cột', 'Delete column')} ${col.name}`}
                         onClick={() => void run(() => mut.deleteColumn.mutateAsync({ contractId, columnId: col.id }))}
                       >
-                        🗑
+                        <Trash2 size={13} aria-hidden="true" />
                       </button>
                     </>
                   )}
@@ -203,7 +213,20 @@ export default function BoardView({ lang, view, readOnly }: { lang: Lang; view: 
               )}
             </div>
 
-            {col.cards.map((card, i) => (
+            {!ro && (
+              <div className={styles.addCard}>
+                <input
+                  aria-label={t(`Tiêu đề thẻ mới ở ${col.name}`, `New card title in ${col.name}`)}
+                  placeholder={t('+ Thêm thẻ', '+ Add card')}
+                  maxLength={BOARD_LIMITS.title}
+                  value={drafts[col.id] ?? ''}
+                  onChange={(e) => setDrafts((d) => ({ ...d, [col.id]: e.target.value }))}
+                  onKeyDown={(e) => e.key === 'Enter' && void addCard(col)}
+                />
+                <button type="button" aria-label={t(`Thêm thẻ vào ${col.name}`, `Add a card to ${col.name}`)} onClick={() => void addCard(col)}><Plus size={16} aria-hidden="true" /></button>
+              </div>
+            )}
+            {col.cards.map((card, i) => matches(card) ? (
               <article
                 key={card.id}
                 data-testid={`card-${card.id}`}
@@ -218,32 +241,36 @@ export default function BoardView({ lang, view, readOnly }: { lang: Lang; view: 
                   e.stopPropagation();
                   dropOnCard(col, i);
                 }}
-                className="p-3 rounded-xl bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 shadow-sm space-y-1.5"
+                className={styles.taskCard}
+                data-overdue={!col.is_done && !!card.due_date && card.due_date < today}
               >
+                <div className={styles.cardHead}>
+                  <button type="button" onClick={() => setOpen(card.id)} className={styles.cardTitle}>{card.title}</button>
+                  <button type="button" onClick={() => setOpen(card.id)} className={styles.cardMore} aria-label={t(`Chi tiết thẻ “${card.title}”`, `Details of “${card.title}”`)}><MoreHorizontal size={17} aria-hidden="true" /></button>
+                </div>
+                {card.description && <p className={styles.description}>{card.description}</p>}
                 {card.labels.length > 0 && (
-                  <div className="flex flex-wrap gap-1">
+                  <div className={styles.labels}>
                     {card.labels.map((l) => (
-                      <span key={l} title={labelName(board.label_names, l, lang)} className={`h-2 w-8 rounded-full ${LABEL_BG[l]}`} />
+                      <span key={l} data-label={l}>{labelName(board.label_names, l, lang)}</span>
                     ))}
                   </div>
                 )}
-                <button type="button" onClick={() => setOpen(card.id)} className="text-left text-xs font-bold text-slate-900 dark:text-white break-words cursor-pointer">
-                  {card.title}
-                </button>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] font-bold text-text-muted">
+                <div className={styles.cardMeta}>
                   {card.due_date && (
                     <span className={!col.is_done && card.due_date < today ? 'text-red-600 dark:text-red-400' : ''}>
-                      {t('Hạn', 'Due')} {card.due_date}
+                      <CalendarDays size={15} aria-hidden="true" /><time dateTime={card.due_date}>{formatDeadline(card.due_date)}</time>
                     </span>
                   )}
                   {card.checklist.length > 0 && (
                     <span>
-                      ☑ {card.checklist.filter((x) => x.done).length}/{card.checklist.length}
+                      <ListChecks size={15} aria-hidden="true" />{card.checklist.filter((x) => x.done).length}/{card.checklist.length}
                     </span>
                   )}
+                  {col.is_done ? <CircleCheck className={styles.doneIcon} size={16} aria-label={t('Đã hoàn thành', 'Completed')} /> : card.due_date && card.due_date < today && <CircleAlert className={styles.overdueIcon} size={16} aria-label={t('Thẻ quá hạn', 'Overdue card')} />}
                 </div>
                 {!ro && (
-                  <div className="flex gap-1">
+                  <div className={styles.cardMoves}>
                     <button
                       type="button"
                       className={SMALL_BTN}
@@ -265,22 +292,8 @@ export default function BoardView({ lang, view, readOnly }: { lang: Lang; view: 
                   </div>
                 )}
               </article>
-            ))}
-
-            {!ro && (
-              <div className="flex gap-1.5">
-                <input
-                  aria-label={t(`Tiêu đề thẻ mới ở ${col.name}`, `New card title in ${col.name}`)}
-                  className={INPUT}
-                  value={drafts[col.id] ?? ''}
-                  onChange={(e) => setDrafts((d) => ({ ...d, [col.id]: e.target.value }))}
-                  onKeyDown={(e) => e.key === 'Enter' && void addCard(col)}
-                />
-                <button type="button" className={SMALL_BTN} aria-label={t(`Thêm thẻ vào ${col.name}`, `Add a card to ${col.name}`)} onClick={() => void addCard(col)}>
-                  +
-                </button>
-              </div>
-            )}
+            ) : null)}
+            {!col.cards.some(matches) && (search || labelFilter) && <p className={styles.empty}>{t('Không có thẻ phù hợp.', 'No matching cards.')}</p>}
           </section>
         ))}
       </div>

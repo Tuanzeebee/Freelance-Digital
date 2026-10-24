@@ -2,7 +2,7 @@ SHELL := /bin/bash
 
 .PHONY: help up up-assets up-full down logs ps build clean clean-volumes web mobile contracts \
 	gateway user asset escrow job matching-backfill seed-demo blockchain ai notification \
-	lint test fmt health migrate-up migrate-down \
+	lint test fmt health mem migrate-up migrate-down \
 	jenkins-up jenkins-down jenkins-logs \
 	deploy-staging deploy-production
 
@@ -93,6 +93,9 @@ test: ## Test everything via turbo
 # ---------- Health & deploy ----------
 health: ## Health-check every service (uses scripts/health-check.sh)
 	bash scripts/health-check.sh
+
+mem: ## Read-only RAM snapshot to mem-audit/ (LABEL=name; Windows side: scripts/mem-snapshot.ps1)
+	bash scripts/mem-snapshot.sh "$(or $(LABEL),snapshot)"
 
 # ---------- Database migrations ----------
 # Migrations are run with golang-migrate (see CLAUDE.md). Each Go service that

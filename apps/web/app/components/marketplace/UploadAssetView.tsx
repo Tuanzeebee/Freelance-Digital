@@ -17,6 +17,7 @@ import {
   BackLink, Button, EmptyState, ErrorBox, Field, Lang, PageHeader, PipelineTrack, PriceFields, ReasonCard, RegisterOnChain, Shimmer, StatusBadge, WalletGate,
   assetTypeIcon, assetTypeLabel, card, heading, input, licenseDetail, licenseText, t, trustChecks,
 } from './ui';
+import styles from './upload-asset.module.css';
 
 interface UploadAssetViewProps {
   lang: Lang;
@@ -69,28 +70,22 @@ function validate(lang: Lang, f: Form, file: File | null): string | null {
 
 function Steps({ lang, at }: { lang: Lang; at: number }) {
   const names = [t(lang, 'Thông tin', 'Details'), t(lang, 'Tải lên', 'Upload'), t(lang, 'Kiểm định', 'Verification'), t(lang, 'Đăng ký on-chain', 'On-chain')];
-  return (
-    <ol className="grid grid-cols-4 gap-2" aria-label={t(lang, 'Các bước', 'Steps')}>
-      {names.map((n, i) => (
-        <li key={n} className="space-y-2" aria-current={i === at ? 'step' : undefined}>
-          <span className={`block h-1 rounded-full transition-colors duration-500 ${i < at ? 'bg-emerald-500' : i === at ? 'bg-brand-cobalt' : 'bg-slate-200 dark:bg-white/10'}`} />
-          <span className={`flex items-center gap-1.5 text-xs font-semibold ${i <= at ? heading : 'text-slate-400'}`}>
-            <span className="font-mono text-[11px] text-slate-400">0{i + 1}</span> <span className="truncate">{n}</span>
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
+  const notes = [t(lang, 'Mô tả & phân loại', 'Describe & categorize'), t(lang, 'Đóng gói & kiểm tra', 'Bundle & upload'), t(lang, 'Quét mã độc & AI', 'Scan & AI checks'), t(lang, 'Ghi quyền sở hữu', 'Record ownership')];
+  return <ol className={styles.steps} aria-label={t(lang, 'Các bước', 'Steps')}>
+    {names.map((n, i) => <li key={n} aria-current={i === at ? 'step' : undefined} data-done={i < at}>
+      <span className={styles.stepNumber}>{String(i + 1).padStart(2, '0')}</span><div><strong>{n}</strong><small>{notes[i]}</small></div>
+    </li>)}
+  </ol>;
 }
 
 function Section({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
-    <section className={`${card} p-6 md:p-7 space-y-5`}>
+    <section className={styles.section} aria-label={title} data-section={n}>
       <h2 className={`flex items-center gap-3 text-base font-bold ${heading}`}>
         <span className="w-7 h-7 rounded-full grid place-items-center bg-slate-100 dark:bg-white/[0.06] text-xs font-bold text-slate-500">{n}</span>
         {title}
       </h2>
-      {children}
+      <div className={styles.sectionBody}>{children}</div>
     </section>
   );
 }
@@ -100,12 +95,13 @@ function Tiles<T extends string>({
   name, value, onChange, options, cols,
 }: { name: string; value: T; onChange: (v: T) => void; options: { value: T; title: string; body?: string; icon?: React.ElementType }[]; cols: string }) {
   return (
-    <div className={`grid gap-2 ${cols}`}>
+    <div className={`${styles.tiles} grid gap-2 ${cols}`}>
       {options.map((o) => {
         const on = o.value === value;
         return (
           <label
             key={o.value}
+            data-selected={on}
             className={`relative flex gap-3 p-3.5 rounded-2xl border cursor-pointer transition-all has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-brand-cobalt/15 ${
               on ? 'border-brand-cobalt bg-blue-50/60 dark:bg-brand-cobalt/[0.08]' : 'border-slate-200 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20'
             }`}
@@ -299,7 +295,7 @@ export default function UploadAssetView({ lang, parentAssetId, onNavigateToMarke
   if (!canSell(session)) return <BecomeSeller lang={lang} keepBuying={session.roles.includes('CLIENT')} />;
   if (assetId) {
     return (
-      <div className="max-w-4xl mx-auto pb-16">
+      <div className={styles.page}>
         <Progress lang={lang} assetId={assetId} onOpenAsset={onOpenAsset} onReset={() => { setAssetId(undefined); setFile(null); setPhase('form'); }} />
       </div>
     );
@@ -367,37 +363,29 @@ export default function UploadAssetView({ lang, parentAssetId, onNavigateToMarke
 
   return (
     <WalletGate lang={lang}>
-      <form onSubmit={submit} className="max-w-6xl mx-auto space-y-8 pb-16" noValidate>
+      <form onSubmit={submit} className={styles.page} noValidate>
+        <div className={styles.header}>
         <PageHeader
-          back={<BackLink onClick={onNavigateToMarketplace}>{t(lang, 'Quay lại', 'Back')}</BackLink>}
+          back={<BackLink onClick={onNavigateToMarketplace}>{t(lang, 'Quay lại marketplace', 'Back to marketplace')}</BackLink>}
           kicker={parentAssetId ? t(lang, 'Phiên bản mới', 'New version') : t(lang, 'Đăng bán', 'Sell')}
           title={parentAssetId ? t(lang, 'Đăng phiên bản mới', 'Publish a new version') : t(lang, 'Đăng bán tài sản số', 'Sell a digital asset')}
           subtitle={parentAssetId && p
             ? <>{t(lang, 'Kế thừa thông tin từ', 'Inherits details from')} <b className={heading}>{p.title}</b> (v{p.version}). {t(lang, 'Tải gói mới để kiểm định lại.', 'Upload the new bundle to re-verify.')}</>
-            : t(lang, 'Gói .zip được mã hoá khi lưu trữ; người mua chỉ thấy cấu trúc thư mục và README trước khi mua.', 'Bundles are encrypted at rest; buyers only see the file tree and README before buying.')}
+            : t(lang, 'Biến sản phẩm của bạn thành giá trị. Được kiểm định, bảo vệ và phân phối trên Prova.', 'Turn your product into value. Verified, protected and distributed on Prova.')}
         />
-        <Steps lang={lang} at={phase === 'form' ? 0 : 1} />
+        </div>
 
-        <div className="grid lg:grid-cols-[1fr_320px] gap-6 items-start">
-          <div className="space-y-5 min-w-0">
-          <fieldset disabled={busy} className="space-y-5 min-w-0">
+        <div className={styles.columns}>
+          <div className={styles.main}>
+          <Steps lang={lang} at={phase === 'form' ? 0 : 1} />
+          <fieldset disabled={busy} className={styles.mainFields}>
             <Section n={1} title={t(lang, 'Thông tin tài sản', 'Asset details')}>
-              <Field label={<>{t(lang, 'Tiêu đề', 'Title')} <span className="text-rose-500">*</span></>} hint={`${form.title.trim().length}/120`}>
+              <p className={styles.sectionIntro}>{t(lang, 'Cung cấp thông tin chi tiết để giúp khách hàng hiểu rõ về sản phẩm của bạn.', 'Help buyers understand your product with clear details.')}</p>
+              <div className={styles.basicFields}>
+              <Field className={styles.titleField} label={<>{t(lang, 'Tiêu đề', 'Title')} <span className="text-rose-500">*</span></>} hint={`${form.title.trim().length}/120`}>
                 <input className={input} value={form.title} onChange={set('title')} maxLength={120} required placeholder={t(lang, 'VD: Bộ dashboard quản trị kho hàng Next.js 14', 'e.g. Inventory admin dashboard in Next.js 14')} />
               </Field>
-              <AIDescriptionField lang={lang} assist={assist} value={form.description} onChange={(v) => setForm((f) => ({ ...f, description: v }))} />
-              <div className="space-y-1.5">
-                <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">{t(lang, 'Loại tài sản', 'Asset type')} <span className="text-rose-500">*</span></span>
-                <Tiles
-                  name="asset_type"
-                  cols="grid-cols-2 md:grid-cols-4"
-                  value={form.asset_type}
-                  onChange={(v) => setForm({ ...form, asset_type: v })}
-                  options={TYPES.map((ty) => ({ value: ty, title: assetTypeLabel(lang, ty), icon: assetTypeIcon(ty) }))}
-                />
-              </div>
-              <div className="grid sm:grid-cols-[1fr_1.4fr] gap-4 items-start">
-                <div className="flex flex-col gap-1.5">
+                <div className={styles.categoryField}>
                   <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">{t(lang, 'Danh mục', 'Category')} <span className="text-rose-500">*</span></span>
                   <CategoryCombobox
                     lang={lang}
@@ -408,7 +396,20 @@ export default function UploadAssetView({ lang, parentAssetId, onNavigateToMarke
                   />
                   <span className="text-xs text-slate-500">{t(lang, 'Không có trong danh sách? Gõ tên và nhấn Enter.', 'Not listed? Type a name and press Enter.')}</span>
                 </div>
-                <div className="flex flex-col gap-1.5">
+              <div className={styles.typeField}>
+                <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">{t(lang, 'Loại tài sản', 'Asset type')} <span className="text-rose-500">*</span></span>
+                <Tiles
+                  name="asset_type"
+                  cols="grid-cols-2 md:grid-cols-4"
+                  value={form.asset_type}
+                  onChange={(v) => setForm({ ...form, asset_type: v })}
+                  options={TYPES.map((ty) => ({ value: ty, title: assetTypeLabel(lang, ty), icon: assetTypeIcon(ty) }))}
+                />
+              </div>
+              <div className={styles.descriptionField}>
+                <AIDescriptionField lang={lang} assist={assist} value={form.description} onChange={(v) => setForm((f) => ({ ...f, description: v }))} />
+              </div>
+                <div className={styles.tagsField}>
                   <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">Tags</span>
                   <TagCombobox lang={lang} assist={assist} value={form.tags} onChange={(tags) => setForm((f) => ({ ...f, tags }))} />
                   <span className="text-xs text-slate-500">{t(lang, 'Chọn từ gợi ý hoặc tự nhập; giúp người mua tìm thấy tài sản.', 'Pick suggestions or type your own; helps buyers find you.')}</span>
@@ -416,35 +417,7 @@ export default function UploadAssetView({ lang, parentAssetId, onNavigateToMarke
               </div>
             </Section>
 
-            <Section n={2} title={t(lang, 'Giá & giấy phép', 'Price & license')}>
-              <div className="space-y-1.5">
-                <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">{t(lang, 'Giấy phép cho người mua', 'Buyer license')}</span>
-                <Tiles
-                  name="license"
-                  cols="grid-cols-1 md:grid-cols-3"
-                  value={form.license}
-                  onChange={(v) => setForm({ ...form, license: v })}
-                  options={LICENSES.map((l) => ({ value: l, title: licenseText(lang, l), body: licenseDetail(lang, l) }))}
-                />
-              </div>
-              <PriceFields
-                lang={lang}
-                required
-                vnd={form.price_vnd}
-                avax={form.price_avax}
-                onChange={(p) => setForm((f) => ({ ...f, price_vnd: p.vnd, price_avax: p.avax }))}
-              />
-              <PriceRecommendationPanel
-                lang={lang}
-                assist={assist}
-                onApply={(p) => setForm((f) => ({ ...f, price_vnd: p.vnd, price_avax: p.avax || f.price_avax }))}
-              />
-              <p className="text-xs text-slate-500">
-                {t(lang, 'Người mua trả bằng VNPay (giá VND) hoặc escrow on-chain (giá AVAX).', 'Buyers pay via VNPay (VND price) or on-chain escrow (AVAX price).')}
-              </p>
-            </Section>
-
-            <Section n={3} title={t(lang, 'Gói mã nguồn', 'Source bundle')}>
+            <Section n={4} title={t(lang, 'Gói mã nguồn', 'Source bundle')}>
               <label
                 onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
                 onDragLeave={() => setDrag(false)}
@@ -472,7 +445,7 @@ export default function UploadAssetView({ lang, parentAssetId, onNavigateToMarke
                     <span className="block text-xs text-slate-500">{t(lang, 'hoặc bấm để chọn · tối đa 500 MB', 'or click to browse · up to 500 MB')}</span>
                   </span>
                 )}
-                <input type="file" accept=".zip,application/zip" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                <input type="file" aria-label={t(lang, 'Gói mã nguồn ZIP', 'ZIP source bundle')} accept=".zip,application/zip" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
               </label>
             </Section>
           </fieldset>
@@ -493,7 +466,40 @@ export default function UploadAssetView({ lang, parentAssetId, onNavigateToMarke
             )}
           </div>
 
-          <aside className="space-y-4 lg:sticky lg:top-4">
+          <aside className={styles.sidebar} aria-label={t(lang, 'Thiết lập bán tài sản', 'Sale settings')}>
+            <fieldset disabled={busy} className={styles.sideFields}>
+              <Section n={2} title={t(lang, 'Giấy phép sử dụng', 'Usage license')}>
+              <div className="space-y-1.5">
+                <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">{t(lang, 'Giấy phép cho người mua', 'Buyer license')}</span>
+                <Tiles
+                  name="license"
+                  cols="grid-cols-1"
+                  value={form.license}
+                  onChange={(v) => setForm({ ...form, license: v })}
+                  options={LICENSES.map((l) => ({ value: l, title: licenseText(lang, l), body: licenseDetail(lang, l) }))}
+                />
+              </div>
+              </Section>
+              <Section n={3} title={t(lang, 'Thiết lập giá bán', 'Sale price')}>
+              <PriceFields
+                lang={lang}
+                required
+                vnd={form.price_vnd}
+                avax={form.price_avax}
+                onChange={(p) => setForm((f) => ({ ...f, price_vnd: p.vnd, price_avax: p.avax }))}
+              />
+              <div className={styles.assist}>
+                <PriceRecommendationPanel
+                  lang={lang}
+                  assist={assist}
+                  onApply={(p) => setForm((f) => ({ ...f, price_vnd: p.vnd, price_avax: p.avax || f.price_avax }))}
+                />
+              </div>
+              <p className="text-xs text-slate-500">
+                {t(lang, 'Người mua trả bằng VNPay (giá VND) hoặc escrow on-chain (giá AVAX).', 'Buyers pay via VNPay (VND price) or on-chain escrow (AVAX price).')}
+              </p>
+              </Section>
+            </fieldset>
             <div className={`${card} p-6 space-y-5`}>
               <p className={`text-sm font-bold ${heading}`}>{t(lang, 'Sau khi bạn tải lên', 'After you upload')}</p>
               <ol className="relative space-y-5 before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-px before:bg-slate-200 dark:before:bg-white/10">

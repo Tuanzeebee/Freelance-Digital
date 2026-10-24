@@ -2,12 +2,13 @@
 // The "Hợp đồng" menu item of both roles (spec 2026-10-21-dot2 D18): my contracts by side and status,
 // or one contract when the dashboard holds its id (?contract= in the URL, a notification, Thuê).
 import React, { useState } from 'react';
+import { Info, FileText } from 'lucide-react';
 
-import { CONTRACT_NOTICES, contractStatusLabel, useMyContracts, type ContractListItem, type PartyRole } from '../../../lib/contracts';
-import { formatDate } from '../../../lib/format';
-import { FilterTabs, ProjectCard } from '../project-ui';
+import { CONTRACT_NOTICES, useMyContracts, type ContractListItem, type PartyRole } from '../../../lib/contracts';
+import { FilterTabs } from '../project-ui';
 import ContractDetail, { type ContractTab } from './ContractDetail';
-import { OverdueBadge } from './ProgressPanel';
+import ContractListCard from './ContractListCard';
+import styles from './contracts.module.css';
 
 type Lang = 'VN' | 'EN';
 type Filter = 'all' | 'open' | 'signed' | 'closed';
@@ -39,16 +40,17 @@ export default function ContractsView({ lang, role, contractId, onOpen, initialT
 
   const shown = items.filter((x) => IN[filter](x.contract.status));
   return (
-    <div className="space-y-5 text-left">
-      <div className="space-y-1">
-        <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">{t('Hợp đồng', 'Contracts')}</h2>
+    <div className="min-w-0 text-left">
+      <div className="space-y-2">
+        <h2 className="text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl dark:text-white">{t('Hợp đồng', 'Contracts')}</h2>
+        <p className="flex items-start gap-2 text-sm text-amber-600 dark:text-amber-400"><Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />{t('Vui lòng đọc kỹ các điều khoản trước khi ký.', 'Please read the terms carefully before signing.')}</p>
         {CONTRACT_NOTICES.map(([vn, en]) => (
-          <p key={vn} className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+          <p key={vn} className="text-xs text-slate-500 dark:text-slate-400">
             {lang === 'VN' ? vn : en}
           </p>
         ))}
       </div>
-      <div className="flex flex-wrap gap-3">
+      <div className={styles.filters}>
         <FilterTabs
           ariaLabel={t('Vai trong hợp đồng', 'Side of the contract')}
           active={side}
@@ -73,36 +75,12 @@ export default function ContractsView({ lang, role, contractId, onOpen, initialT
         />
       </div>
       {shown.length === 0 ? (
-        <p className="text-xs text-text-muted">{t('Chưa có hợp đồng nào ở đây.', 'No contracts here yet.')}</p>
+        <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-6 py-16 text-center dark:border-slate-700 dark:bg-[#121824]">
+          <FileText aria-hidden="true" className="mx-auto mb-3 size-9 text-blue-400" />
+          <p className="text-sm text-text-muted">{t('Chưa có hợp đồng nào ở đây.', 'No contracts here yet.')}</p>
+        </div>
       ) : (
-        shown.map((x) => (
-          <ProjectCard
-            key={x.contract.id}
-            title={x.job_title}
-            badges={
-              <>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20">
-                  {contractStatusLabel(x.contract.status, lang)}
-                </span>
-                {x.contract.status === 'signed' && <OverdueBadge level={x.progress_level} lang={lang} />}
-              </>
-            }
-            meta={[
-              { label: t('Phiên bản', 'Version'), value: x.contract.version },
-              { label: t('Cập nhật', 'Updated'), value: formatDate(x.contract.updated_at, lang) },
-            ]}
-            actions={
-              <button
-                type="button"
-                aria-label={t(`Mở hợp đồng ${x.job_title}`, `Open the contract ${x.job_title}`)}
-                onClick={() => onOpen(x.contract.id)}
-                className="px-3 py-1.5 rounded-xl bg-brand-cobalt text-white hover:opacity-90 text-xs font-bold cursor-pointer"
-              >
-                {t('Mở hợp đồng', 'Open contract')}
-              </button>
-            }
-          />
-        ))
+        <div className="space-y-3">{shown.map((x) => <ContractListCard key={x.contract.id} item={x} lang={lang} onOpen={onOpen} />)}</div>
       )}
     </div>
   );

@@ -31,6 +31,7 @@ import { PRIVY_ENABLED } from '@/lib/privy';
 import { readNav, writeNav } from '@/lib/nav';
 import FloatingScrollButton from './FloatingScrollButton';
 import DashboardHeader from '../workspace/DashboardHeader';
+import workspaceBackground from '../workspace/workspace-background.module.css';
 
 type View = 'landing' | 'login' | 'register' | 'products' | 'pricing' | 'aimatching' | 'escrow' | 'profile' | 'docs' | 'dashboard' | 'admin' | 'onboarding';
 // Screens a reload may land on (?v=); login/register open as a modal instead.
@@ -528,7 +529,7 @@ export default function ClientLayout() {
   return (
     <div
       id="prova-root"
-      className="relative w-full min-h-screen bg-bg-primary text-text-primary overflow-x-hidden flex flex-col transition-colors duration-350"
+      className={`${workspaceBackground.shell} relative w-full min-h-screen bg-bg-primary text-text-primary overflow-x-hidden flex flex-col transition-colors duration-350`}
     >
       {/* Animated Top Progress Bar */}
       <motion.div

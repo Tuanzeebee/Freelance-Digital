@@ -93,6 +93,17 @@ const wizardIs = (re: RegExp) => waitFor(() => expect(screen.getByTestId('wizard
 const tab = async (label: string) => fireEvent.click(await screen.findByRole('button', { name: label }));
 
 describe('DashboardView post-job wiring', () => {
+  it('identifies the current role/page for the shell background and updates it on navigation', async () => {
+    const { container } = render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="manage-jobs" />);
+    const workspace = container.querySelector('[data-workspace-page]');
+    expect(workspace?.getAttribute('data-workspace-page')).toBe('client/manage-jobs');
+    expect(workspace?.getAttribute('data-workspace-surface')).toBe('canvas');
+    expect(container.querySelector('aside')?.getAttribute('data-workspace-surface')).toBe('nav');
+    await tab('Đăng Job mới');
+    await wizardIs(/new/);
+    expect(workspace?.getAttribute('data-workspace-page')).toBe('client/post-job');
+  });
+
   afterEach(() => {
     cleanup();
     api.mockReset();

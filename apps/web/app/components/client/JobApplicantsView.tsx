@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { AlertTriangle, Eye, Mail, Users } from 'lucide-react';
+import Image from 'next/image';
+import { ArrowLeft, AlertTriangle, CalendarDays, Clock3, Eye, FileText, LayoutGrid, List, Mail, Search, ShieldCheck, Star, Users, X } from 'lucide-react';
 
 import { api, errorMessage } from '../../../lib/api';
 import { contractStatusLabel, useContractMutations, useJobContracts, type Contract } from '../../../lib/contracts';
@@ -24,9 +25,11 @@ import {
   type Proposal,
 } from '../../../lib/jobs';
 import { toProfileData, useProfileCards, type ProfileCard, type PublicProfile } from '../../../lib/profile';
-import { DetailsLayout, Dialog, DIALOG_BTN, FilterTabs, ProgressBar, ProjectCard } from '../project-ui';
+import { Dialog, DIALOG_BTN, FilterTabs } from '../project-ui';
 import ProfileView, { type FreelancerProfileData } from '../workspace/ProfileView';
 import InviteDialog from './InviteDialog';
+import ApplicantRow from './ApplicantRow';
+import styles from './job-applicants.module.css';
 import ReplacementDialog, { type CopyChoice } from './ReplacementDialog';
 
 type PageTab = 'applicants' | 'invited' | 'viewers';
@@ -71,6 +74,9 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
   const [sortBy, setSortBy] = useState<SortBy>('fit');
   const [filter, setFilter] = useState<'all' | ClientStatus>('all');
   const [action, setAction] = useState<'' | AccessEntry['action']>('');
+  const [search, setSearch] = useState('');
+  const [layout, setLayout] = useState<'list' | 'grid'>('list');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string[]>([]);
   const [rejecting, setRejecting] = useState<{ p: Proposal; trigger: HTMLElement } | null>(null);
   const [profile, setProfile] = useState<FreelancerProfileData | null>(null);
@@ -114,7 +120,7 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
   const statusOf = (p: Proposal): ClientStatus => p.client_status ?? 'new';
   const scoreOf = (id: string) => fit?.[id]?.score ?? null;
   const shown = sortApplicants(
-    list.filter((p) => filter === 'all' || statusOf(p) === filter),
+    list.filter((p) => (filter === 'all' || statusOf(p) === filter) && [cards[p.freelancer_id]?.display_name, cards[p.freelancer_id]?.username, cards[p.freelancer_id]?.headline, ...(cards[p.freelancer_id]?.skills ?? []), p.cover_letter].join(' ').toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())),
     sortBy,
     Object.fromEntries(list.map((p) => [p.freelancer_id, scoreOf(p.freelancer_id)])),
   );
@@ -132,6 +138,7 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
   };
 
   const toggle = (p: Proposal) => {
+    setSelectedId(p.id);
     const open = expanded.includes(p.id);
     setExpanded(open ? expanded.filter((id) => id !== p.id) : [...expanded, p.id]);
     if (!open && statusOf(p) === 'new' && job.status === 'open' && p.status === 'submitted') setStatus(p, 'viewed');
@@ -174,7 +181,7 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
 
   const applicantsTab = (
     <>
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className={styles.statusFilters}>
         <FilterTabs
           ariaLabel={t('Lọc ứng viên', 'Filter applicants')}
           tabs={[
@@ -188,6 +195,13 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
           active={filter}
           onChange={setFilter}
         />
+      </div>
+      <div className={styles.filters}>
+        <label className={styles.search}><Search aria-hidden="true" /><input type="search" aria-label={t('Tìm kiếm ứng viên', 'Search applicants')} placeholder={t('Tìm kiếm theo tên, kỹ năng, mô tả...', 'Search by name, skill, description...')} value={search} onChange={e => setSearch(e.target.value)} /></label>
+        <select aria-label={t('Trạng thái ứng viên', 'Applicant status')} value={filter} onChange={e => setFilter(e.target.value as typeof filter)}>
+          <option value="all">{t('Tất cả trạng thái', 'All statuses')}</option>
+          {(Object.keys(STATUS) as ClientStatus[]).map(status => <option key={status} value={status}>{isVN ? STATUS[status][0] : STATUS[status][1]}</option>)}
+        </select>
         <select
           aria-label={t('Sắp xếp', 'Sort')}
           value={sortBy}
@@ -198,6 +212,8 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
           <option value="price">{t('Giá thấp nhất', 'Lowest price')}</option>
           <option value="newest">{t('Mới nhất', 'Newest')}</option>
         </select>
+        <button type="button" aria-label={t('Dạng danh sách', 'List view')} aria-pressed={layout === 'list'} onClick={() => setLayout('list')}><List aria-hidden="true" /></button>
+        <button type="button" aria-label={t('Dạng lưới', 'Grid view')} aria-pressed={layout === 'grid'} onClick={() => setLayout('grid')}><LayoutGrid aria-hidden="true" /></button>
       </div>
       {hireError && (
         <p role="alert" className="text-[11px] font-bold text-red-600 dark:text-red-400">
@@ -218,7 +234,7 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
       ) : shown.length === 0 ? (
         empty(Users, list.length ? t('Không có ứng viên nào ở mục này.', 'No applicants here.') : t('Chưa có ai ứng tuyển', 'No applicants yet'))
       ) : (
-        shown.map((p) => {
+        shown.map((p, index) => {
           const id = p.freelancer_id;
           const card = cards[id];
           const status = statusOf(p);
@@ -229,8 +245,16 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
           const contract = contractOf(p);
           const canHire = canTriage && !live && p.reconfirm_revision == null;
           return (
-            <article key={p.id}>
-              <ProjectCard
+            <article key={p.id} aria-label={nameOf(id)}>
+              <ApplicantRow
+                index={index}
+                card={card}
+                score={score?.score ?? null}
+                summary={score?.summary}
+                selected={selectedId === p.id}
+                fitLabel={t('Độ phù hợp', 'Fit')}
+                noData={t('Chưa có dữ liệu', 'No data yet')}
+                tags={[...new Set(card?.skills ?? [])]}
                 title={nameOf(id)}
                 description={card?.headline || undefined}
                 badges={
@@ -325,24 +349,9 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
                   </>
                 }
               >
-                {score && score.score != null ? (
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px] font-bold text-text-muted">
-                      <span>{t('Độ phù hợp', 'Fit')}</span>
-                      <span className="text-slate-900 dark:text-white">{Math.round(score.score * 100)}%</span>
-                    </div>
-                    <ProgressBar value={score.score * 100} label={t('Độ phù hợp', 'Fit')} tone={score.score >= 0.6 ? 'emerald' : 'cobalt'} />
-                    {score.summary && <p className="text-[11px] text-text-muted break-words">{score.summary}</p>}
-                  </div>
-                ) : (
-                  <p className="text-[11px] font-bold text-text-muted">
-                    {t('Độ phù hợp: ', 'Fit: ')}
-                    <span>{t('Chưa có dữ liệu', 'No data yet')}</span>
-                  </p>
-                )}
                 {/* Plain text node: line breaks kept, links never turned into anchors. */}
                 {open && <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-wrap break-words">{p.cover_letter}</p>}
-              </ProjectCard>
+              </ApplicantRow>
             </article>
           );
         })
@@ -440,47 +449,63 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
 
   return (
     <>
-      <DetailsLayout
-        title={job.title}
-        onBack={onBack}
-        backLabel={t('Quản lý Job', 'Manage Jobs')}
-        tabs={
-          <FilterTabs
-            ariaLabel={t('Mục của job', 'Job sections')}
-            tabs={[
-              { id: 'applicants' as const, label: t('Ứng viên', 'Applicants'), count: proposals.data?.length },
-              { id: 'invited' as const, label: t('Đã mời', 'Invited'), count: invitationsQuery.data?.length },
-              ...(nda ? [{ id: 'viewers' as const, label: t('Ai đã xem / tải', 'Who viewed / downloaded') }] : []),
-            ]}
-            active={tab}
-            onChange={setTab}
-          />
-        }
-        aside={
-          <div className="p-5 rounded-3xl bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 shadow-sm space-y-3 text-left">
-            <h3 className="text-xs font-extrabold uppercase tracking-wider text-text-muted">{t('Tóm tắt job', 'Job summary')}</h3>
-            <dl className="space-y-2 text-xs">
-              {[
-                [t('Ngân sách', 'Budget'), formatBudget(job)],
-                [t('Hạn chót', 'Deadline'), formatDeadline(job.deadline)],
-                [t('Đang ứng tuyển', 'Active proposals'), String(submitted)],
-              ].map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-3">
-                  <dt className="font-bold text-text-muted">{k}</dt>
-                  <dd className="font-extrabold text-slate-900 dark:text-white text-right">{v}</dd>
-                </div>
-              ))}
-            </dl>
+      <div className={styles.page}>
+        <header className={styles.header}>
+          <button type="button" onClick={onBack} className={styles.back}><ArrowLeft aria-hidden="true" />{t('Quay lại danh sách job', 'Back to jobs')}</button>
+          <div className={styles.heading}><h1>{t('Ứng viên cho dự án', 'Project applicants')}</h1><span className={styles.jobStatus}>{job.status === 'open' ? t('Đang tuyển', 'Recruiting') : job.status === 'draft' ? t('Nháp', 'Draft') : t('Đã đóng', 'Closed')}</span></div>
+          <p>{t('Xem và quản lý các ứng viên gửi đề xuất cho dự án của bạn.', 'Review and manage proposals for your project.')}</p>
+        </header>
+        <div className={styles.columns}>
+          <div className={styles.main}>
+            <section className={styles.jobSummary} aria-label={t('Tóm tắt job', 'Job summary')}>
+              <div className={styles.jobImage} aria-hidden="true" />
+              <div className={styles.jobInfo}>
+                <h2>{job.title}</h2>
+                <div className={styles.skills}>{[...new Set(job.skills)].map(skill => <span key={skill}>{skill}</span>)}</div>
+                <p className={styles.description}>{job.description}</p>
+                <dl className={styles.jobMeta}>
+                  {[
+                    { icon: FileText, label: t('Ngân sách', 'Budget'), value: formatBudget(job) },
+                    { icon: CalendarDays, label: t('Hạn chót', 'Deadline'), value: job.deadline ? formatDeadline(job.deadline) : '—' },
+                    { icon: Clock3, label: t('Đăng ngày', 'Posted'), value: formatDate(job.published_at ?? job.created_at, lang) },
+                    { icon: Users, label: t('Đang ứng tuyển', 'Active proposals'), value: submitted },
+                  ].map(({ icon: Icon, label, value }) => <div key={label}><Icon aria-hidden="true" /><div><dt>{label}</dt><dd>{value}</dd></div></div>)}
+                </dl>
+                <details className={styles.jobDetails}><summary>{t('Xem chi tiết job', 'View job details')}</summary><p>{job.description}</p>{job.deliverables.length > 0 && <ul>{job.deliverables.map((item, i) => <li key={i}>{item}</li>)}</ul>}</details>
+              </div>
+            </section>
+            <div className={styles.tabs}>
+              <FilterTabs ariaLabel={t('Mục của job', 'Job sections')} tabs={[
+                { id: 'applicants' as const, label: t('Ứng viên', 'Applicants'), count: proposals.data?.length },
+                { id: 'invited' as const, label: t('Đã mời', 'Invited'), count: invitationsQuery.data?.length },
+                ...(nda ? [{ id: 'viewers' as const, label: t('Ai đã xem / tải', 'Who viewed / downloaded') }] : []),
+              ]} active={tab} onChange={setTab} />
+            </div>
+            {profileError && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{profileError}</p>}
+            <div className={styles.results} data-layout={layout}>{tab === 'applicants' ? applicantsTab : tab === 'invited' ? invitedTab : viewersTab}</div>
           </div>
-        }
-      >
-        {profileError && (
-          <p role="alert" className="text-[11px] font-bold text-red-600 dark:text-red-400">
-            {profileError}
-          </p>
-        )}
-        {tab === 'applicants' ? applicantsTab : tab === 'invited' ? invitedTab : viewersTab}
-      </DetailsLayout>
+          <aside className={styles.preview} aria-label={t('Hồ sơ ứng viên', 'Applicant profile')}>
+            <div className={styles.previewTitle}><h2>{t('Hồ sơ ứng viên', 'Applicant profile')}</h2>{selectedId && <button type="button" aria-label={t('Đóng xem nhanh', 'Close preview')} onClick={() => setSelectedId(null)}><X aria-hidden="true" /></button>}</div>
+            {(() => {
+              const p = list.find(item => item.id === selectedId);
+              const card = p && cards[p.freelancer_id];
+              return p ? <>
+                <div className={styles.cover} aria-hidden="true" />
+                <div className={styles.previewIdentity}>
+                  <div className={styles.avatar}>{card?.avatar_urls?.md && <Image src={card.avatar_urls.md} alt="" width={64} height={64} unoptimized />}</div>
+                  <h3>{nameOf(p.freelancer_id)}{card?.kyc_verified && <ShieldCheck aria-label={t('Đã xác minh danh tính', 'Identity verified')} />}</h3>
+                  {card?.headline && <p>{card.headline}</p>}
+                  {card && <button type="button" className={LINK} onClick={() => openProfile(card)}>{t('Xem hồ sơ đầy đủ', 'View full profile')}</button>}
+                </div>
+                <section><h3>{t('Kỹ năng nổi bật', 'Skills')}</h3><div className={styles.skills}>{[...new Set(card?.skills ?? [])].map(skill => <span key={skill}>{skill}</span>)}</div></section>
+                <section><h3>{t('Đề xuất', 'Proposal')}</h3><dl className={styles.previewMeta}><div><dt>{t('Giá đề xuất', 'Proposed price')}</dt><dd>{formatVND(p.price_vnd)}</dd></div><div><dt>{t('Thời gian', 'Duration')}</dt><dd>{t(`${p.days} ngày`, `${p.days} days`)}</dd></div></dl></section>
+                <section><h3>{t('Dự án tiêu biểu', 'Featured projects')}</h3><div className={styles.portfolio}><span /><span /><span /></div></section>
+                <section><h3>{t('Đánh giá từ client', 'Client ratings')}</h3>{card && card.rating_count > 0 && <p className={styles.rating}><Star aria-hidden="true" />{card.rating_avg} · {card.rating_count} {t('đánh giá', 'ratings')}</p>}</section>
+              </> : <><div className={styles.cover} aria-hidden="true" /><p className={styles.selectHint}>{t('Chọn “Xem chi tiết” để xem nhanh thông tin ứng viên.', 'Choose “View details” to preview an applicant.')}</p></>;
+            })()}
+          </aside>
+        </div>
+      </div>
 
       {rejecting && (
         <Dialog

@@ -1,9 +1,10 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import type { Job, JobView, OpenFilter } from '../../../lib/jobs';
 import FreelancerJobListView from './FreelancerJobListView';
+vi.mock('./FreelancerRecommendations', () => ({ default: () => <section aria-label="Gợi ý cho bạn" /> }));
 
 const m = vi.hoisted(() => ({
   calls: [] as unknown[],
@@ -101,9 +102,41 @@ describe('FreelancerJobListView', () => {
     expect(last().skills).toEqual(['Figma']);
   });
 
+  it('debounces and trims the search sent to the API', async () => {
+    render(<FreelancerJobListView lang="VN" theme="light" onSelectJob={vi.fn()} />);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Tìm kiếm job' }), { target: { value: '  React  ' } });
+    expect(last().q).toBeUndefined();
+    await waitFor(() => expect(last().q).toBe('React'));
+  });
+
   it('labels the bookmark button "Lưu job"', () => {
     render(<FreelancerJobListView lang="VN" theme="light" onSelectJob={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Lưu job' })).toBeTruthy();
+  });
+
+  it('keeps bookmarking separate from applying and exposes advanced filters', () => {
+    const select = vi.fn();
+    render(<FreelancerJobListView lang="VN" theme="light" onSelectJob={select} />);
+    const bookmark = screen.getByRole('button', { name: 'Lưu job' });
+    fireEvent.click(bookmark);
+    expect(bookmark.getAttribute('aria-pressed')).toBe('true');
+    expect(select).not.toHaveBeenCalled();
+    const filters = screen.getByRole('button', { name: 'Bộ lọc nâng cao' });
+    fireEvent.click(filters);
+    expect(filters.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.change(screen.getByLabelText('Thời gian tối đa (ngày)'), { target: { value: '5' } });
+    expect(screen.queryByRole('heading', { name: view.job.title })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Đặt lại bộ lọc' }));
+    expect(screen.getByRole('heading', { name: view.job.title })).toBeTruthy();
+  });
+
+  it('sorts loaded jobs without changing the API filters and leaves missing covers empty', () => {
+    m.items = [view, { ...view, job: { ...view.job, id: 'j2', title: 'Job ngân sách cao', budget_max_vnd: 9_000_000 } }];
+    render(<FreelancerJobListView lang="EN" theme="dark" onSelectJob={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Sort jobs'), { target: { value: 'budget' } });
+    expect(screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(['Job ngân sách cao', view.job.title]);
+    expect(last().category).toBeUndefined();
+    expect(screen.queryByRole('img')).toBeNull();
   });
 
   it('shows the empty state, the error with retry, and load-more', () => {
@@ -128,12 +161,13 @@ describe('FreelancerJobListView', () => {
     const nda: JobView = {
       ...view,
       access: 'summary',
-      job: { ...view.job, id: 'j2', title: 'Job bảo mật', visibility: 'nda', summary: 'Tóm tắt công khai', description: '', nda_penalty_vnd: 5_000_000, nda_template: 'nda-v1' },
+      job: { ...view.job, id: 'j2', title: 'Job bảo mật', visibility: 'nda', summary: 'Tóm tắt công khai', description: 'Nội dung chỉ dành cho người đã ký', nda_penalty_vnd: 5_000_000, nda_template: 'nda-v1' },
     };
     m.items = [view, nda];
     render(<FreelancerJobListView lang="VN" theme="light" onSelectJob={vi.fn()} />);
     expect(screen.getAllByText('Bảo mật (NDA)')).toHaveLength(1);
     expect(screen.getByText('Tóm tắt công khai')).toBeTruthy();
+    expect(screen.queryByText('Nội dung chỉ dành cho người đã ký')).toBeNull();
     expect(screen.getByText('Mô tả')).toBeTruthy(); // the public job keeps its description
     const mark = screen.getByText('Bảo mật (NDA)').closest('div');
     expect(mark?.textContent).toContain('Job bảo mật');

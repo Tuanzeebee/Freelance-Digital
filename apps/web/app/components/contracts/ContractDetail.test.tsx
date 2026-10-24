@@ -131,9 +131,56 @@ describe('ContractDetail', () => {
     show(view('sent', 'freelancer'));
     expect(screen.getByText(/HỢP ĐỒNG DỊCH VỤ/).textContent).toContain('Điều 1. Phạm vi');
     expect(screen.getByText(/Phiên bản 2/)).toBeTruthy();
-    expect(screen.getByText(/abababab/)).toBeTruthy();
+    expect(screen.getAllByText(/abababab/).length).toBeGreaterThan(0);
     expect(screen.getByText('Bản demo: Prova chưa thu, giữ hay chi tiền cho hợp đồng này.')).toBeTruthy();
     expect(screen.getByText('Mẫu hợp đồng chưa được luật sư xem.')).toBeTruthy();
+  });
+
+  it('shows the document workspace, real file exports and related job navigation', () => {
+    show(view('signed', 'client'));
+    expect(screen.getByRole('region', { name: 'Trạng thái hợp đồng' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Tệp hợp đồng' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tải văn bản hợp đồng (TXT)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tải dữ liệu hợp đồng (JSON)' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem dự án' }));
+    expect(m.open).toHaveBeenCalledWith({ role: 'client', tab: 'job-applicants', jobId: 'j1' });
+  });
+
+  it('opens drafts in the composing workspace and previews edits without saving', () => {
+    show(view('draft', 'client'));
+    const preview = screen.getByRole('complementary', { name: 'Xem trước hợp đồng' });
+    expect(within(preview).getByText(/Chưa lưu/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Tiêu đề milestone 1'), { target: { value: 'Bàn giao bộ UI' } });
+    expect(within(preview).getByText('Bàn giao bộ UI')).toBeTruthy();
+    expect(m.update).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại chi tiết hợp đồng' }));
+    expect(screen.queryByRole('complementary', { name: 'Xem trước hợp đồng' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Soạn hợp đồng' }));
+    expect((screen.getByLabelText('Tiêu đề milestone 1') as HTMLInputElement).value).toBe('Bàn giao bộ UI');
+  });
+
+  it('previews money, legal identity and rights locally while keeping the saved text separate', () => {
+    show(view('draft', 'client'));
+    const preview = screen.getByRole('complementary', { name: 'Xem trước hợp đồng' });
+    fireEvent.change(screen.getByLabelText('Giá trị milestone 1'), { target: { value: '9500000' } });
+    fireEvent.change(screen.getByLabelText('Tên pháp lý'), { target: { value: 'Công ty thiết kế mới' } });
+    fireEvent.click(screen.getAllByRole('radio')[1]);
+    fireEvent.change(screen.getByLabelText('Thời hạn license (tháng)'), { target: { value: '24' } });
+    expect(within(preview).getAllByText(/9\.500\.000/)).toHaveLength(2);
+    expect(within(preview).getByText('Công ty thiết kế mới')).toBeTruthy();
+    expect(within(preview).getByText(/24 tháng/)).toBeTruthy();
+    const compact = within(preview).getByRole('button', { name: 'Dạng thu gọn' }) as HTMLButtonElement;
+    fireEvent.click(compact);
+    expect(compact.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(within(preview).getByRole('button', { name: 'Văn bản đã lưu' }));
+    expect(within(preview).getByText(/HỢP ĐỒNG DỊCH VỤ/).textContent).toContain('Điều 1. Phạm vi');
+    expect(within(preview).queryByText('Công ty thiết kế mới')).toBeNull();
+    expect(compact.disabled).toBe(true);
+    fireEvent.click(within(preview).getByRole('button', { name: /^Xem trước$/ }));
+    expect(within(preview).getByText('Công ty thiết kế mới')).toBeTruthy();
+    expect(m.update).not.toHaveBeenCalled();
+    expect(m.setParty).not.toHaveBeenCalled();
+    expect(m.send).not.toHaveBeenCalled();
   });
 
   describe('job requirements (spec Đợt 3 A1)', () => {
@@ -365,7 +412,7 @@ describe('ContractDetail', () => {
       }),
     );
     // the other side is shown read-only
-    expect(screen.getByText('Công ty A')).toBeTruthy();
+    expect(within(screen.getByRole('complementary', { name: 'Thông tin hợp đồng' })).getByText('Công ty A')).toBeTruthy();
   });
 
   it('client draft: an invalid milestone blocks sending and is shown on its field', async () => {
@@ -519,8 +566,11 @@ describe('ContractDetail', () => {
     const onTabChange = vi.fn();
     render(<ContractDetail lang="VN" id="k1" onBack={vi.fn()} initialTab="board" onTabChange={onTabChange} />);
     expect(screen.getByTestId('board-tab').textContent).toBe('client');
-    fireEvent.click(screen.getByRole('tab', { name: 'Văn bản' }));
+    expect(screen.queryByRole('complementary', { name: 'Thông tin hợp đồng' })).toBeNull();
+    expect(screen.getByText('Bản demo: Prova chưa thu, giữ hay chi tiền cho hợp đồng này.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem văn bản hợp đồng' }));
     expect(onTabChange).toHaveBeenCalledWith('doc');
+    expect(screen.getByRole('complementary', { name: 'Thông tin hợp đồng' })).toBeTruthy();
   });
 });
 

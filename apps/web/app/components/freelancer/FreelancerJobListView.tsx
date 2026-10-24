@@ -1,17 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { motion } from 'motion/react';
-import { 
-  Search, 
-  ChevronDown, 
-  SlidersHorizontal, 
-  Bookmark, 
-  ShieldCheck, 
-  Layers,
-  Briefcase,
-  Lock,
-} from 'lucide-react';
+import { Search, SlidersHorizontal, Bookmark, ShieldCheck, Layers, Lock, Users, Zap, ArrowRight, Banknote, Clock3, CalendarDays, ListFilter, BriefcaseBusiness } from 'lucide-react';
+import styles from './job-list.module.css';
+import FreelancerRecommendations from './FreelancerRecommendations';
 
 import { errorMessage } from '../../../lib/api';
 import { formatDate } from '../../../lib/format';
@@ -32,7 +24,7 @@ const BUDGET_RANGES: Record<string, [number, number]> = {
   high: [20_000_000, Infinity],
 };
 
-export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJobListViewProps) {
+export default function FreelancerJobListView({ lang, theme, onSelectJob }: FreelancerJobListViewProps) {
   const isVN = lang === 'VN';
 
   // Filters state
@@ -41,6 +33,11 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
   const [bookmarkedJobs, setBookmarkedJobs] = useState<string[]>([]);
   const [selectedBudget, setSelectedBudget] = useState('');
   const [selectedSkill, setSelectedSkill] = useState('');
+
+  const [advanced, setAdvanced] = useState(false);
+  const [maxDays, setMaxDays] = useState('');
+  const [onlyNda, setOnlyNda] = useState(false);
+  const [sort, setSort] = useState('newest');
 
   // Search hits the server, so wait for a pause in typing.
   const [q, setQ] = useState('');
@@ -56,9 +53,15 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
   });
   // ponytail: the budget filter only applies to the pages loaded so far; move it server-side (budget_min/max params) if lists get long
   const range = BUDGET_RANGES[selectedBudget];
-  const jobs = (data?.pages.flatMap((p) => p.items) ?? []).filter(
-    (v) => !range || (v.job.budget_min_vnd <= range[1] && v.job.budget_max_vnd >= range[0]),
-  );
+  const loaded = data?.pages.flatMap((p) => p.items) ?? [];
+  const jobs = loaded.filter(
+    (v) => (!range || (v.job.budget_min_vnd <= range[1] && v.job.budget_max_vnd >= range[0]))
+      && (!maxDays || v.job.duration_days <= Number(maxDays))
+      && (!onlyNda || v.job.visibility === 'nda'),
+  ).sort((a, b) => sort === 'budget'
+    ? b.job.budget_max_vnd - a.job.budget_max_vnd
+    : sort === 'duration' ? a.job.duration_days - b.job.duration_days
+    : (Date.parse(b.job.published_at ?? b.job.created_at) || 0) - (Date.parse(a.job.published_at ?? a.job.created_at) || 0));
 
   const t = {
     VN: {
@@ -132,267 +135,113 @@ export default function FreelancerJobListView({ lang, onSelectJob }: FreelancerJ
     }
   };
 
+  const categories = [
+    { id: 'all', label: t.tabAll, icon: ListFilter },
+    ...Object.entries(CATEGORY).map(([id, category]) => ({ id: id as JobCategory, label: ({ design: t.tabDesign, programming: t.tabProgramming, blockchain: t.tabBlockchain, writing: t.tabWriting, marketing: t.tabMarketing, music: t.tabMusic })[id as JobCategory], icon: category.icon })),
+  ];
+  const resetFilters = () => {
+    setSearchTerm(''); setActiveTab('all'); setSelectedBudget(''); setSelectedSkill(''); setMaxDays(''); setOnlyNda(false);
+  };
+
   return (
-    <div id="freelancer-job-list-view" className="space-y-6">
-      {/* HEADER SECTION */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/60 dark:border-slate-800/60 pb-5">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-extrabold font-heading tracking-tight text-slate-900 dark:text-white">
-            {t.title}
-          </h1>
-          <p className="text-xs md:text-sm text-slate-500 dark:text-slate-400 font-semibold mt-1">
-            {t.desc}
-          </p>
-        </div>
-      </div>
-
-      {/* FILTER PANEL */}
-      <div className="bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-2xl p-4 md:p-5 space-y-4 shadow-sm">
-        {/* Row 1: Search Inputs & Dropdowns */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-          {/* Search bar */}
-          <div className="md:col-span-5 relative">
-            <Search className="w-4.5 h-4.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input 
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder={t.searchPlaceholder}
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 transition-all outline-none"
-            />
-          </div>
-
-          {/* Category Dropdown */}
-          <div className="md:col-span-2 relative">
-            <select 
-              value={activeTab === 'all' ? '' : activeTab} 
-              onChange={(e) => setActiveTab((e.target.value || 'all') as JobTab)}
-              className="w-full appearance-none pl-3.5 pr-8 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs font-extrabold text-slate-700 dark:text-slate-300 outline-none"
-            >
-              <option value="">{t.catSelect}</option>
-              <option value="design">{isVN ? "Thiết kế & Đồ họa" : "Design & Creative"}</option>
-              <option value="programming">{isVN ? "Lập trình & CNTT" : "Programming & Tech"}</option>
-              <option value="blockchain">Blockchain</option>
-            </select>
-            <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          </div>
-
-          {/* Skills dropdown */}
-          <div className="md:col-span-2 relative">
-            <select
-              value={selectedSkill}
-              onChange={(e) => setSelectedSkill(e.target.value)}
-              className="w-full appearance-none pl-3.5 pr-8 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs font-extrabold text-slate-700 dark:text-slate-300 outline-none"
-            >
-              <option value="">{t.skillsSelect}</option>
-              <option value="Figma">Figma</option>
-              <option value="Solidity">Solidity</option>
-              <option value="Branding">Branding</option>
-            </select>
-            <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          </div>
-
-          {/* Budget dropdown */}
-          <div className="md:col-span-2 relative">
-            <select 
-              value={selectedBudget}
-              onChange={(e) => setSelectedBudget(e.target.value)}
-              className="w-full appearance-none pl-3.5 pr-8 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs font-extrabold text-slate-700 dark:text-slate-300 outline-none"
-            >
-              <option value="">{t.budgetSelect}</option>
-              <option value="low">{isVN ? "Dưới 5 triệu" : "Under 5M VND"}</option>
-              <option value="mid">{isVN ? "5 – 20 triệu" : "5 – 20M VND"}</option>
-              <option value="high">{isVN ? "Trên 20 triệu" : "Over 20M VND"}</option>
-            </select>
-            <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          </div>
-
-          {/* Filter toggle button */}
-          <div className="md:col-span-1">
-            <button className="w-full py-2.5 bg-blue-50 dark:bg-blue-900/10 hover:bg-blue-100 dark:hover:bg-blue-900/20 border border-blue-100 dark:border-blue-900/20 text-blue-600 dark:text-blue-400 text-xs font-extrabold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer">
-              <SlidersHorizontal className="w-4.5 h-4.5" />
-              <span className="md:hidden lg:inline">{t.filterBtn}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Row 2: Sub-tabs Category Pills */}
-        <div className="flex items-center justify-between gap-4 border-t border-slate-100 dark:border-slate-800/60 pt-4 overflow-x-auto scrollbar-none">
-          <div className="flex items-center gap-1.5">
-            {([
-              { id: 'all', label: t.tabAll },
-              { id: 'design', label: t.tabDesign },
-              { id: 'programming', label: t.tabProgramming },
-              { id: 'blockchain', label: t.tabBlockchain },
-              { id: 'writing', label: t.tabWriting },
-              { id: 'marketing', label: t.tabMarketing },
-              { id: 'music', label: t.tabMusic }
-            ] as const).map((tab) => {
-              const isActive = activeTab === tab.id;
-              return (
-                <button 
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap ${
-                    isActive 
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-500/15' 
-                      : 'bg-slate-50 dark:bg-slate-900/40 text-slate-500 hover:text-slate-800 hover:bg-slate-100'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0 text-xs font-extrabold text-slate-500">
-            <span>{t.sortBy}</span>
-            <ChevronDown className="w-4 h-4 text-slate-400" />
-          </div>
-        </div>
-      </div>
-
-      {/* JOBS BOARD LISTING */}
-      <div className="space-y-4">
-        {isLoading ? (
-          <p role="status" className="text-xs font-bold text-slate-400 text-center py-12">{t.loading}</p>
-        ) : error && !data ? (
-          <div role="alert" className="bg-red-50 dark:bg-red-950/20 border border-red-200/60 dark:border-red-900/20 rounded-2xl p-4">
-            <p className="text-xs text-red-600 dark:text-red-400 font-bold">{errorMessage(error, lang)}</p>
-            <button type="button" onClick={() => refetch()} className="mt-2 text-[11px] font-extrabold text-[#0052FF] dark:text-blue-400 hover:underline cursor-pointer">
-              {t.retry}
-            </button>
-          </div>
-        ) : jobs.length > 0 ? (
-          <>
-          {error && (
-            <p role="alert" className="text-[11px] font-bold text-red-600 dark:text-red-400">
-              {errorMessage(error, lang)}{' '}
-              <button type="button" onClick={() => refetch()} className="text-[#0052FF] dark:text-blue-400 font-extrabold hover:underline cursor-pointer">
-                {t.retry}
-              </button>
-            </p>
-          )}
-          {jobs.map((view) => {
-            const { job } = view;
-            const isBookmarked = bookmarkedJobs.includes(job.id);
-            const cat = job.category ? CATEGORY[job.category] : null;
-            const CategoryIcon = cat?.icon ?? Briefcase;
-            return (
-              <motion.div
-                key={job.id}
-                onClick={() => onSelectJob(view)}
-                className="group bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700 rounded-3xl p-5 md:p-6 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-sm transition-all cursor-pointer hover:shadow-md relative overflow-hidden"
-              >
-                <div className="flex items-start gap-4">
-                  {/* Category icon (jobs have no cover image) */}
-                  <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl overflow-hidden shrink-0 border border-slate-200/80 dark:border-slate-700/80 shadow-sm mt-1 md:mt-0 bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
-                    <CategoryIcon className="w-7 h-7" />
-                  </div>
-
-                  <div className="text-left space-y-1.5">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-base font-extrabold font-heading text-slate-900 dark:text-white hover:text-blue-600 transition-colors">
-                        {job.title}
-                      </h3>
-                      {job.visibility === 'nda' && (
-                        <span className="flex items-center gap-1 px-2 py-0.5 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 text-[10px] font-extrabold rounded-lg border border-amber-200/60 dark:border-amber-900/30">
-                          <Lock className="w-3 h-3" />
-                          {t.confidential}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* A confidential job's description stays behind the NDA; the list only has its summary. */}
-                    <p className="text-xs text-slate-500 dark:text-slate-400 font-bold max-w-[65ch] leading-relaxed line-clamp-2">
-                      {job.visibility === 'nda' ? job.summary : job.description}
-                    </p>
-
-                    {/* Skill Tags */}
-                    <div className="flex flex-wrap gap-1.5 pt-1.5">
-                      {job.skills.map(skill => (
-                        <span
-                          key={skill}
-                          className="px-2.5 py-1 bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 text-[10px] font-bold rounded-lg border border-slate-100 dark:border-slate-800/30"
-                        >
-                          {skill}
-                        </span>
-                      ))}
-                    </div>
-
-                    {/* Verification standard */}
-                    <div className="flex items-center gap-4 pt-2.5 text-[10px] font-extrabold text-slate-400">
-                      <div className="flex items-center gap-1 text-blue-600 dark:text-blue-400">
-                        <ShieldCheck className="w-3.5 h-3.5" />
-                        <span>{t.guaranteed}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Right side specs */}
-                <div className="flex flex-row md:flex-col items-end justify-between md:justify-center gap-4 pt-4 md:pt-0 border-t md:border-t-0 border-slate-100 dark:border-slate-800/60">
-                  <div className="text-left md:text-right text-[11px] font-bold text-slate-400 space-y-1 md:space-y-1.5">
-                    <div className="flex items-center md:justify-end gap-1.5">
-                      <span className="font-bold text-slate-400">{t.budgetLabel}:</span>
-                      <span className="font-extrabold text-slate-900 dark:text-slate-100">{formatBudget(job)}</span>
-                    </div>
-                    <div className="flex items-center md:justify-end gap-1.5">
-                      <span className="font-bold text-slate-400">{t.timeLabel}:</span>
-                      <span className="font-extrabold text-slate-900 dark:text-slate-100">{isVN ? `${job.duration_days} ngày` : `${job.duration_days} days`}</span>
-                    </div>
-                    <div className="flex items-center md:justify-end gap-1.5 text-[10px]">
-                      <span className="font-bold text-slate-400">{t.postedLabel}:</span>
-                      <span className="font-extrabold text-slate-800 dark:text-slate-300">{formatDate(job.published_at, lang)}</span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={(e) => toggleBookmark(job.id, e)}
-                      aria-label={t.bookmark}
-                      aria-pressed={isBookmarked}
-                      className={`p-2.5 rounded-xl border transition-all ${
-                        isBookmarked
-                          ? 'bg-rose-50 border-rose-200 text-rose-500'
-                          : 'bg-white dark:bg-[#121824] border-slate-200 dark:border-slate-800 text-slate-400 hover:text-rose-500'
-                      }`}
-                    >
-                      <Bookmark className={`w-4 h-4 ${isBookmarked ? 'fill-rose-500' : ''}`} />
-                    </button>
-
-                    <button
-                      onClick={(e) => { e.stopPropagation(); onSelectJob(view); }}
-                      className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold rounded-xl transition-all shadow-sm active:scale-95 cursor-pointer"
-                    >
-                      {t.applyNow}
-                    </button>
-                  </div>
-                </div>
-              </motion.div>
-            );
+    <div id="freelancer-job-list-view" className={styles.page}>
+      <header className={styles.hero}>
+        <p className={styles.eyebrow}>FREELANCER</p>
+        <h1>{t.title}</h1>
+        <p className={styles.subtitle}>{t.desc}</p>
+        <ul className={styles.benefits}>
+          {[
+            [ShieldCheck, isVN ? 'Dự án uy tín' : 'Trusted projects', isVN ? 'Thanh toán qua escrow' : 'Escrow payments'],
+            [Users, isVN ? 'Nhiều cơ hội' : 'More opportunities', isVN ? 'Khám phá dự án mới' : 'Discover new projects'],
+            [Zap, isVN ? 'Linh hoạt làm việc' : 'Flexible work', isVN ? 'Làm việc mọi nơi' : 'Work from anywhere'],
+          ].map(([Icon, title, description]) => {
+            const BenefitIcon = Icon as typeof ShieldCheck;
+            return <li key={String(title)}><BenefitIcon aria-hidden="true" /><div><strong>{String(title)}</strong><span>{String(description)}</span></div></li>;
           })}
-          {hasNextPage && (
-            <div className="flex justify-center pt-2">
-              <button
-                type="button"
-                onClick={() => fetchNextPage()}
-                disabled={isFetchingNextPage}
-                className="px-6 py-2.5 bg-white dark:bg-[#121824] border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-extrabold hover:bg-slate-50 transition-all shadow-sm cursor-pointer disabled:opacity-60"
-              >
-                {isFetchingNextPage ? t.loading : t.loadMore}
-              </button>
-            </div>
-          )}
-          </>
-        ) : (
-          <div className="text-center p-12 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-3xl space-y-3">
-            <Layers className="w-10 h-10 text-slate-300 mx-auto" />
-            <p className="text-xs font-bold text-slate-400">
-              {isVN ? "Không tìm thấy công việc nào phù hợp." : "No jobs found matching your criteria."}
-            </p>
+        </ul>
+      </header>
+
+      <section className={styles.filters} aria-label={isVN ? 'Lọc dự án' : 'Filter projects'}>
+        <div className={styles.filterBar}>
+          <label className={styles.search}><Search aria-hidden="true" /><input aria-label={isVN ? 'Tìm kiếm job' : 'Search jobs'} value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder={t.searchPlaceholder} /></label>
+          <select aria-label={t.catSelect} value={activeTab} onChange={e => setActiveTab(e.target.value as JobTab)}>
+            <option value="all">{t.catSelect}</option>
+            {categories.filter(c => c.id !== 'all').map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </select>
+          <select aria-label={t.skillsSelect} value={selectedSkill} onChange={e => setSelectedSkill(e.target.value)}>
+            <option value="">{t.skillsSelect}</option>
+            {['Figma', 'Solidity', 'Branding'].map(skill => <option key={skill}>{skill}</option>)}
+          </select>
+          <select aria-label={t.budgetSelect} value={selectedBudget} onChange={e => setSelectedBudget(e.target.value)}>
+            <option value="">{t.budgetSelect}</option><option value="low">{isVN ? 'Dưới 5 triệu' : 'Under 5M VND'}</option><option value="mid">{isVN ? '5 – 20 triệu' : '5 – 20M VND'}</option><option value="high">{isVN ? 'Trên 20 triệu' : 'Over 20M VND'}</option>
+          </select>
+          <button type="button" className={styles.primary} aria-expanded={advanced} aria-controls="job-advanced-filters" onClick={() => setAdvanced(!advanced)}><SlidersHorizontal aria-hidden="true" />{isVN ? 'Bộ lọc nâng cao' : 'Advanced filters'}</button>
+        </div>
+        {advanced && <div id="job-advanced-filters" className={styles.advanced}>
+          <label>{isVN ? 'Thời gian tối đa (ngày)' : 'Maximum duration (days)'}<input type="number" min="1" step="1" value={maxDays} onChange={e => setMaxDays(e.target.value)} /></label>
+          <label><input type="checkbox" checked={onlyNda} onChange={e => setOnlyNda(e.target.checked)} />{isVN ? 'Chỉ dự án có NDA' : 'NDA projects only'}</label>
+          <button type="button" onClick={resetFilters}>{isVN ? 'Đặt lại bộ lọc' : 'Reset filters'}</button>
+        </div>}
+      </section>
+
+      <nav className={styles.categories} aria-label={t.catSelect}>
+        {categories.map(({ id, label, icon: Icon }) => <button type="button" key={id} aria-pressed={activeTab === id} onClick={() => setActiveTab(id as JobTab)}><Icon aria-hidden="true" />{label}</button>)}
+      </nav>
+
+      <div className={styles.columns}>
+        <section className={styles.results} aria-label={isVN ? 'Danh sách dự án' : 'Project list'}>
+          <div className={styles.resultBar}>
+            <p>{isVN ? 'Tìm thấy' : 'Showing'} <strong>{jobs.length}{hasNextPage ? '+' : ''} {isVN ? 'dự án' : 'projects'}</strong>{hasNextPage && <small> ({isVN ? 'đã tải' : 'loaded'})</small>}</p>
+            <label className={styles.sort}><ListFilter aria-hidden="true" /><select aria-label={isVN ? 'Sắp xếp job' : 'Sort jobs'} value={sort} onChange={e => setSort(e.target.value)}><option value="newest">{t.sortBy}</option><option value="budget">{isVN ? 'Ngân sách cao nhất' : 'Highest budget'}</option><option value="duration">{isVN ? 'Thời gian ngắn nhất' : 'Shortest duration'}</option></select></label>
           </div>
-        )}
+          {isLoading ? <p role="status" className={styles.message}>{t.loading}</p> : <>
+            {error && <div role="alert" className={styles.error}>{errorMessage(error, lang)} <button type="button" onClick={() => refetch()}>{t.retry}</button></div>}
+            {jobs.map(view => {
+              const { job } = view;
+              const saved = bookmarkedJobs.includes(job.id);
+              return <article key={job.id} className={styles.job} aria-label={job.title} onClick={() => onSelectJob(view)}>
+                <div className={styles.cover} aria-hidden="true" />
+                <div className={styles.jobContent}>
+                  <div className={styles.jobHeading}><h3><button type="button" onClick={e => { e.stopPropagation(); onSelectJob(view); }}>{job.title}</button></h3>
+                    {job.visibility === 'nda' && <span className={styles.badge}><Lock aria-hidden="true" />{t.confidential}</span>}
+                    <span className={styles.badge}><ShieldCheck aria-hidden="true" />{t.guaranteed}</span>
+                  </div>
+                  <p className={styles.description}>{job.visibility === 'nda' ? job.summary : job.description}</p>
+                  <div className={styles.skills}>{job.skills.map(skill => <span key={skill}>{skill}</span>)}</div>
+                </div>
+                <dl className={styles.meta}>
+                  <div><dt><Banknote aria-hidden="true" /><span className="sr-only">{t.budgetLabel}</span></dt><dd>{formatBudget(job)}</dd></div>
+                  <div><dt><Clock3 aria-hidden="true" /><span className="sr-only">{t.timeLabel}</span></dt><dd>{job.duration_days} {isVN ? 'ngày' : 'days'}</dd></div>
+                  <div><dt><CalendarDays aria-hidden="true" /><span className="sr-only">{t.postedLabel}</span></dt><dd>{formatDate(job.published_at, lang)}</dd></div>
+                </dl>
+                <div className={styles.actions}>
+                  <button type="button" className={styles.bookmark} onClick={e => toggleBookmark(job.id, e)} aria-label={t.bookmark} aria-pressed={saved}><Bookmark aria-hidden="true" /></button>
+                  <button type="button" className={styles.primary} onClick={e => { e.stopPropagation(); onSelectJob(view); }}>{t.applyNow}<ArrowRight aria-hidden="true" /></button>
+                </div>
+              </article>;
+            })}
+            {!error && jobs.length === 0 && <div className={styles.message}><Layers aria-hidden="true" /><p>{isVN ? 'Không tìm thấy công việc nào phù hợp.' : 'No jobs found matching your criteria.'}</p></div>}
+            {hasNextPage && <div className={styles.loadMore}><button type="button" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>{isFetchingNextPage ? t.loading : t.loadMore}</button></div>}
+          </>}
+        </section>
+
+        <aside className={styles.sidebar}>
+          <FreelancerRecommendations compact lang={lang} theme={theme} onSelectJob={onSelectJob} onViewAllJobs={resetFilters} />
+          <section className={styles.tip}><Zap aria-hidden="true" /><div><h2>{isVN ? 'Tạo hồ sơ ấn tượng' : 'Make your profile stand out'}</h2><p>{isVN ? 'Hoàn chỉnh hồ sơ để nhà tuyển dụng hiểu rõ kỹ năng của bạn.' : 'Complete your profile to help clients understand your skills.'}</p></div></section>
+          <section className={styles.sidePanel}><h2>{isVN ? 'Thống kê Job' : 'Job overview'}</h2><p className={styles.scope}>{isVN ? 'Trong kết quả đã tải' : 'In loaded results'}</p>
+            <dl className={styles.stats}>
+              {[
+                [BriefcaseBusiness, loaded.length, isVN ? 'Dự án' : 'Projects'],
+                [Bookmark, loaded.filter(v => bookmarkedJobs.includes(v.job.id)).length, isVN ? 'Đã lưu' : 'Saved'],
+                [Lock, loaded.filter(v => v.job.visibility === 'nda').length, isVN ? 'Có NDA' : 'With NDA'],
+                [Layers, new Set(loaded.map(v => v.job.category).filter(Boolean)).size, isVN ? 'Danh mục' : 'Categories'],
+              ].map(([Icon, count, label]) => {
+                const StatIcon = Icon as typeof Layers;
+                return <div key={String(label)}><StatIcon aria-hidden="true" /><dt>{String(label)}</dt><dd>{String(count)}</dd></div>;
+              })}
+            </dl>
+          </section>
+        </aside>
       </div>
     </div>
   );
