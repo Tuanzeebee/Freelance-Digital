@@ -135,6 +135,12 @@ describe('api', () => {
     expect(errorMessage(wrapped, 'VN')).toMatch(/từ chối/);
     expect(errorMessage(Object.assign(new Error('long details'), { shortMessage: 'short' }))).toBe('short');
   });
+  it('explains pending wallet permission requests even when wrapped by wagmi/viem', () => {
+    for (const pending of [{code:-32002},{cause:{cause:{code:-32002}}},{code:'-32002'}]) {
+      expect(errorMessage(pending,'VN')).toContain('Ví đang có yêu cầu chờ xử lý');
+      expect(errorMessage(pending,'EN')).toContain('already pending');
+    }
+  });
 });
 
 describe('fetchRaw', () => {

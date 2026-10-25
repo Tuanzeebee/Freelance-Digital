@@ -25,3 +25,7 @@ Wallet login previously relied exclusively on exact EIP-6963 connector IDs. The 
 TypeScript and lint of changed frontend files pass. Targeted tests cover selected MetaMask/OKX/Core connectors, legacy discovery without provider collision, persisted profile edits, failed save drafts, Chat @username search and Dashboard regressions. Go notification-service suites pass including PostgreSQL Chat integration.
 
 scripts/e2e_wallet_profile_chat.mjs passed against the local stack: two in-memory test wallets logged in via normal nonce/signature verification; profile names persisted and mirrored to /me; the other user was found by the new name; send/retry/history, RabbitMQ/WebSocket push and read receipt passed. This sends no blockchain transaction and never prints keys/tokens. Real installed browser extensions and browser-to-browser UI interaction remain unverified; browser Playwright packages are not installed.
+
+## Pending wallet requests
+
+AuthView uses a synchronous ref guard for repeated actions and a tab-scoped module guard for an in-flight wallet sign-in, including closing/reopening the modal. Both release in finally. Closing the modal cannot cancel an extension RPC. A wrapped provider error -32002 is translated into instructions to approve or reject the existing extension request; there is no automatic permission retry, timeout-based unlock or cross-tab coordination. Users must resolve a request already pending outside this page inside the wallet. Tests cover repeated clicks, modal remounts, lock release and wrapped provider errors.

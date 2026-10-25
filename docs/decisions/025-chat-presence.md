@@ -17,6 +17,16 @@ removes only its own socket. Reading presence also prunes stale scores, so a pod
 crash requires neither a disconnect callback nor Redis keyspace notifications.
 Redis server time is not used: service hosts must have synchronized clocks.
 
+Local Compose readiness: notification-service depends on Redis with
+`condition: service_healthy`, so Redis must declare its `redis-cli ping`
+healthcheck. Without it, Compose leaves notification-service and its dependent
+API Gateway in Created state. Next's API rewrite then returns 500 because port
+8080 refuses connections, including on wallet nonce and refresh routes. On
+2026-10-25 this failure was reproduced, the healthcheck added, and Redis,
+notification-service and Gateway successfully started. A full SIWE login,
+refresh-cookie rotation, authenticated /me and logout through localhost:3000
+all returned 200. No auth or migration schema change was necessary.
+
 ## Persistence and ownership
 
 Migration user-service `0011_account_last_seen` adds nullable

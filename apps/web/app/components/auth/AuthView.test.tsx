@@ -61,6 +61,38 @@ describe('AuthView closing', () => {
 });
 
 describe('AuthView wallet sign-in', () => {
+  it('does not issue another connection on repeated clicks while the first prompt is pending',async()=>{
+    let resolve!:(value:unknown)=>void;
+    w.connectAsync.mockImplementationOnce(()=>new Promise(r=>{resolve=r;}));
+    vi.mocked(siweLogin).mockResolvedValue({session:{accountId:'real',displayName:'User',email:'',roles:['CLIENT'],wallets:[],createdAt:0}});
+    render(<AuthView lang="EN" onBack={vi.fn()}/>);
+    const button=screen.getByRole('button',{name:/MetaMask/});
+    act(()=>{fireEvent.click(button);fireEvent.click(button);});
+    expect(w.connectAsync).toHaveBeenCalledTimes(1);
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    await act(async()=>resolve({accounts:['0xabc0000000000000000000000000000000000001'],chainId:43113}));
+  });
+  it('does not reopen a permission prompt when the modal is remounted before the first request finishes',async()=>{
+    let resolve!:(value:unknown)=>void;
+    w.connectAsync.mockImplementationOnce(()=>new Promise(r=>{resolve=r;}));
+    vi.mocked(siweLogin).mockResolvedValue({session:{accountId:'real',displayName:'User',email:'',roles:['CLIENT'],wallets:[],createdAt:0}});
+    const first=render(<AuthView lang="EN" onBack={vi.fn()}/>);
+    fireEvent.click(screen.getByRole('button',{name:/MetaMask/}));first.unmount();
+    render(<AuthView lang="EN" onBack={vi.fn()}/>);
+    fireEvent.click(screen.getByRole('button',{name:/MetaMask/}));
+    expect((await screen.findByRole('alert')).textContent).toContain('already pending');
+    expect(w.connectAsync).toHaveBeenCalledTimes(1);
+    await act(async()=>resolve({accounts:['0xabc0000000000000000000000000000000000001'],chainId:43113}));
+    fireEvent.click(screen.getByRole('button',{name:/MetaMask/}));
+    await waitFor(()=>expect(w.connectAsync).toHaveBeenCalledTimes(2));
+  });
+  it('shows how to resolve a request already pending in the extension without retrying automatically',async()=>{
+    w.connectAsync.mockRejectedValueOnce(Object.assign(new Error('wagmi connect failed'),{cause:{code:-32002}}));
+    render(<AuthView lang="EN" onBack={vi.fn()}/>);
+    fireEvent.click(screen.getByRole('button',{name:/MetaMask/}));
+    expect((await screen.findByRole('alert')).textContent).toContain('approve or reject the previous request');
+    expect(w.connectAsync).toHaveBeenCalledTimes(1);expect(siweLogin).not.toHaveBeenCalled();
+  });
   it('replaces Install with Detected when OKX injects after installation, without reloading', async () => {
     vi.useFakeTimers();
     w.connectors.splice(0,w.connectors.length,{id:'prova-okx',name:'OKX Wallet'});

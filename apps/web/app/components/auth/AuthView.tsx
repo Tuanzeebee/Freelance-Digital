@@ -4,7 +4,7 @@
 // SIWE), or Google / GitHub / a 6-digit email code through Privy (ADR-010,
 // state in PrivyLoginGate; wallets only when Privy is off). The first sign-in
 // creates the account; TOTP-enabled accounts get the MFA step.
-import React, { useCallback, useContext, useEffect, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { ArrowLeft, Download, Loader2, Mail, ShieldCheck, Wallet, X } from 'lucide-react';
 import { useAccount, useConnect, useSignMessage, useSwitchChain } from 'wagmi';
@@ -45,6 +45,9 @@ interface AuthViewProps {
 type Step = 'email' | 'otp' | 'mfa';
 
 const RESEND_COOLDOWN_S = 60;
+// Keep a wallet prompt single-flight across closing/reopening the modal in this
+// tab. Closing a React component does not cancel the extension's pending RPC.
+let walletLoginInFlight = false;
 
 const inputCls =
   'w-full px-4 py-3 text-sm bg-bg-secondary border border-border-primary rounded-xl focus:border-blue-600 focus:outline-none text-text-primary';
@@ -93,6 +96,7 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
   const [code, setCode] = useState('');
   const [cooldown, setCooldown] = useState(0);
   const [busyKey, setBusy] = useState<string | null>(null);
+  const actionInFlight = useRef(false);
   const busy = busyKey ?? (privy?.status === 'exchanging' ? 'verify' : null);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -132,6 +136,8 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
   const done = (s: Session) => onAuthSuccess?.(toAuthUserData(s));
 
   async function run(key: string, fn: () => Promise<void>) {
+    if (actionInFlight.current) return;
+    actionInFlight.current = true;
     setBusy(key);
     setError(null);
     setInfo(null);
@@ -140,27 +146,34 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
     } catch (e) {
       setError(errorMessage(e, lang));
     } finally {
+      actionInFlight.current = false;
       setBusy(null);
     }
   }
 
   const walletLogin = (w: SupportedWallet, connector: (typeof connectors)[number]) =>
     run(w.id, async () => {
-      let addr = activeConnector?.id === connector.id ? address : undefined;
-      if (!addr) {
-        const res = await connectAsync({ connector, chainId: CHAIN.id });
-        addr = res.accounts[0];
-        if (res.chainId !== CHAIN.id) await switchChainAsync({ connector, chainId: CHAIN.id });
-      } else {
-        await switchChainAsync({ connector, chainId: CHAIN.id });
-      }
-      const account = addr;
-      const out = await siweLogin(account, CHAIN.id, (message) => signMessageAsync({ message, account, connector }));
-      if ('mfaToken' in out) {
-        setCode('');
-        setWalletMfaToken(out.mfaToken);
-      } else {
-        done(out.session);
+      if (walletLoginInFlight) throw Object.assign(new Error('Wallet request pending'), { code: -32002 });
+      walletLoginInFlight = true;
+      try {
+        let addr = activeConnector?.id === connector.id ? address : undefined;
+        if (!addr) {
+          const res = await connectAsync({ connector, chainId: CHAIN.id });
+          addr = res.accounts[0];
+          if (res.chainId !== CHAIN.id) await switchChainAsync({ connector, chainId: CHAIN.id });
+        } else {
+          await switchChainAsync({ connector, chainId: CHAIN.id });
+        }
+        const account = addr;
+        const out = await siweLogin(account, CHAIN.id, (message) => signMessageAsync({ message, account, connector }));
+        if ('mfaToken' in out) {
+          setCode('');
+          setWalletMfaToken(out.mfaToken);
+        } else {
+          done(out.session);
+        }
+      } finally {
+        walletLoginInFlight = false;
       }
     });
 

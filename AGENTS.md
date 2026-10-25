@@ -272,6 +272,7 @@ make logs service=api-gateway # Xem logs
 Chat User–User: see `docs/decisions/021-user-chat.md`. Text chat is owned by a separate module inside notification-service (schema `chat`); Gateway routes `/api/v1/chat/*`. Messages commit before best-effort RabbitMQ/WebSocket fan-out; REST polling recovers missed nudges. Never treat the socket as durable storage or expose confidential Job metadata through chat.
 
 Wallet/profile identity: see `docs/decisions/022-wallet-profile-identity.md`. Prefer EIP-6963 and dedicated OKX/Core providers; never open a generic wallet for another brand. Own profile reads/writes `/profiles/me`, synchronizes the session after a successful save, and uses account-scoped cache keys. Never substitute sample personal details for missing API data.
+Wallet sign-in is single-flight within a tab, including modal remounts. Treat wrapped RPC -32002 as a pending wallet request; guide the user to resolve it in the extension and never automatically retry permission requests.
 
 Profile statistics/history: see `docs/decisions/023-profile-statistics-history.md`. Keep these sections visible with real empty states. Reuse profiles/reviews/review_eligibility/portfolio_items/audit_logs. Reputation uses verified visible reviews; no reviews means unknown. Money stays integer strings grouped by currency; audit history must never expose private authentication/KYC data.
 

@@ -107,20 +107,28 @@ mem: ## Read-only RAM snapshot to mem-audit/ (LABEL=name; Windows side: scripts/
 # version numbers of different services collide and migrations are silently
 # skipped. $DATABASE_URL must already carry a '?' query string.
 migrate-up: ## Apply all up migrations across every service
+ifneq ($(filter Windows_NT,$(OS))$(findstring cmd.exe,$(COMSPEC)$(ComSpec)),)
+	powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/migrate.ps1 -Direction up
+else
 	@for dir in services/*/migrations; do \
 	  [ -d "$$dir" ] || continue; \
 	  table=$$(basename $$(dirname "$$dir") | tr - _)_schema_migrations; \
 	  echo "==> migrate up: $$dir ($$table)"; \
 	  migrate -path "$$dir" -database "$${DATABASE_URL:-postgres://freelance:freelance@localhost:5432/freelance?sslmode=disable}&x-migrations-table=$$table" up || exit 1; \
 	done
+endif
 
 migrate-down: ## Roll back the most recent migration in every service
+ifneq ($(filter Windows_NT,$(OS))$(findstring cmd.exe,$(COMSPEC)$(ComSpec)),)
+	powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/migrate.ps1 -Direction down
+else
 	@for dir in services/*/migrations; do \
 	  [ -d "$$dir" ] || continue; \
 	  table=$$(basename $$(dirname "$$dir") | tr - _)_schema_migrations; \
 	  echo "==> migrate down: $$dir ($$table)"; \
 	  migrate -path "$$dir" -database "$${DATABASE_URL:-postgres://freelance:freelance@localhost:5432/freelance?sslmode=disable}&x-migrations-table=$$table" down 1 || exit 1; \
 	done
+endif
 
 deploy-staging: ## docker compose up the freelance-staging project (needs .env.staging)
 	docker compose --profile full -p freelance-staging --env-file .env.staging up -d --build --remove-orphans

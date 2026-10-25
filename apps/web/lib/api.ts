@@ -296,10 +296,22 @@ export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
   }
   // fetch() rejects with a TypeError when the network or the gateway is unreachable.
   if (err instanceof TypeError && /fetch|network|load failed/i.test(err.message)) return OFFLINE[lang];
+  if (isWalletRequestPending(err)) return lang === 'VN'
+    ? 'Ví đang có yêu cầu chờ xử lý. Hãy mở tiện ích ví để xác nhận hoặc hủy yêu cầu trước đó, rồi thử lại.'
+    : 'A wallet request is already pending. Open your wallet extension to approve or reject the previous request, then try again.';
   if (isWalletRejection(err)) return lang === 'VN' ? 'Bạn đã từ chối trong ví.' : 'You rejected the request in your wallet.';
   // viem errors carry a one-line shortMessage; message has the whole stack of details.
   if (err instanceof Error) return (err as Error & { shortMessage?: string }).shortMessage ?? err.message;
   return lang === 'VN' ? 'Đã có lỗi xảy ra.' : 'Something went wrong.';
+}
+
+/** A pending wallet RPC (-32002), possibly wrapped by wagmi/viem. */
+export function isWalletRequestPending(err: unknown): boolean {
+  let e = err as { code?: number | string; cause?: unknown } | undefined;
+  for (let depth = 0; e && depth < 10; depth++, e = e.cause as typeof e) {
+    if (e.code === -32002 || e.code === '-32002') return true;
+  }
+  return false;
 }
 
 /** The user pressed "Reject" in the wallet (EIP-1193 4001, viem UserRejectedRequestError). */
