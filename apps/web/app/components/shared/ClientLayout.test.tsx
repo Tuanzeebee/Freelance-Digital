@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Session } from '../../../lib/session';
 import ClientLayout from './ClientLayout';
+import workspaceBackground from '../workspace/workspace-background.module.css';
 
 const m=vi.hoisted(()=>({session:null as Session|null,restore:vi.fn()}));
 vi.mock('../../../lib/session',async original=>({
@@ -33,6 +34,12 @@ beforeEach(()=>{
 });
 afterEach(()=>{cleanup();vi.restoreAllMocks();localStorage.clear();window.history.replaceState(null,'','/');});
 describe('homepage Get started',()=>{
+ it('keeps the background shell on the hydration-safe application root',()=>{
+  const {container}=render(<ClientLayout/>);
+  const root=container.querySelector('#prova-root');
+  expect(root?.tagName).toBe('SECTION');
+  expect(root?.classList.contains(workspaceBackground.shell)).toBe(true);
+ });
  it('opens the existing login popup when signed out',async()=>{
   render(<ClientLayout/>);fireEvent.click(screen.getByRole('link',{name:/Bắt đầu ngay/}));
   expect(await screen.findByRole('dialog',{name:'Đăng nhập'})).toBeTruthy();

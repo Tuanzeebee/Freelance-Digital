@@ -542,7 +542,7 @@ export default function ClientLayout() {
     <section
       id="prova-root"
       aria-label="Prova"
-      className="relative w-full min-h-screen bg-bg-primary text-text-primary overflow-x-hidden flex flex-col transition-colors duration-350"
+      className={`${workspaceBackground.shell} relative w-full min-h-screen bg-bg-primary text-text-primary overflow-x-hidden flex flex-col transition-colors duration-350`}
     >
       {/* Animated Top Progress Bar */}
       <motion.div
