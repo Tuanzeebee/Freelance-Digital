@@ -321,7 +321,7 @@ export default function DashboardHeader({
 
   return (
     <>
-      <header className="sticky top-0 z-50 w-full bg-white dark:bg-[#121824] border-b border-border-primary/60 transition-colors duration-250 select-none">
+      <header data-workspace-surface="header" className="sticky top-0 z-50 w-full bg-white dark:bg-[#121824] border-b border-border-primary/60 transition-colors duration-250 select-none">
         <div className="w-full px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           
           {/* Left Section: Brand Logo & Workspace Title */}

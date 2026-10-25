@@ -78,7 +78,7 @@ function renderPage(j: Job = job(), initialTab?: 'applicants' | 'invited' | 'vie
   render(<JobApplicantsView lang="VN" job={view(j)} initialTab={initialTab} onBack={onBack} onOpenContract={onOpenContract} />);
   return { onBack, onOpenContract };
 }
-const cardOf = (name: string) => screen.getByText(name).closest('article') as HTMLElement;
+const cardOf = (name: string) => screen.getByRole('article', { name });
 
 describe('JobApplicantsView', () => {
   beforeEach(() => {
@@ -259,7 +259,40 @@ describe('JobApplicantsView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết' }));
     expect(document.querySelector('article img')).toBeNull();
     expect(screen.getByText('<img src=x onerror=alert(1)>')).toBeTruthy();
-    expect(screen.getByText('<b>Tên</b>')).toBeTruthy();
+    expect(within(cardOf('<b>Tên</b>')).getByText('<b>Tên</b>')).toBeTruthy();
+  });
+
+  it('searches names, skills and proposal text without changing status totals', () => {
+    m.cards = { ...m.cards, f2: { ...card('f2', 'Chị Hai'), skills: ['React'] } };
+    renderPage();
+    const search = screen.getByRole('searchbox', { name: 'Tìm kiếm ứng viên' });
+    fireEvent.change(search, { target: { value: ' react ' } });
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(cardOf('Chị Hai')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /^Tất cả/ }).textContent).toContain('3');
+    fireEvent.change(search, { target: { value: 'Thư của f1' } });
+    expect(cardOf('Anh Một')).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'không tìm thấy' } });
+    expect(screen.queryByRole('article')).toBeNull();
+  });
+
+  it('switches layouts and previews real profile data while absent images stay empty', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Dạng lưới' }));
+    expect(screen.getByRole('button', { name: 'Dạng lưới' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getAllByRole('article')[0].parentElement?.getAttribute('data-layout')).toBe('grid');
+    fireEvent.click(within(cardOf('Anh Một')).getByRole('button', { name: 'Xem chi tiết' }));
+    const preview = screen.getByRole('complementary', { name: 'Hồ sơ ứng viên' });
+    expect(within(preview).getByText('Anh Một')).toBeTruthy();
+    expect(within(preview).getByText('Designer')).toBeTruthy();
+    expect(within(preview).getByText('4.50 · 2 đánh giá')).toBeTruthy();
+    expect(preview.querySelector('img')).toBeNull();
+    expect(m.createContract).not.toHaveBeenCalled();
+    fireEvent.click(within(preview).getByRole('button', { name: 'Đóng xem nhanh' }));
+    expect(within(preview).queryByText('Anh Một')).toBeNull();
+    expect(within(preview).getByText(/Chọn “Xem chi tiết”/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Dạng danh sách' }));
+    expect(screen.getByRole('button', { name: 'Dạng danh sách' }).getAttribute('aria-pressed')).toBe('true');
   });
 
   // spec 2026-10-21-dot2 D4, D18

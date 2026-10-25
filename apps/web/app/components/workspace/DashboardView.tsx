@@ -415,10 +415,10 @@ export default function DashboardView({
   // Class .dark chỉ nằm trên <html> (do ClientLayout + inline script quản lý).
   // Không add thêm ở wrapper này để mọi variant dark: ăn theo một nguồn duy nhất.
   return (
-    <div className="flex w-full min-h-screen bg-[#F4F6F9] dark:bg-[#0D111A] text-text-primary transition-colors duration-350">
+    <div data-workspace-page={`${userRole}/${activeSidebar}`} data-workspace-surface="canvas" className="flex w-full min-h-screen bg-[#F4F6F9] dark:bg-[#0D111A] text-text-primary transition-colors duration-350">
       
       {/* ---------------- SIDBAR CONTAINER (Matching exact mock branding and font) ---------------- */}
-      <aside className="w-64 hidden lg:flex flex-col bg-white dark:bg-[#121824] border-r border-border-primary/60 transition-colors duration-300">
+      <aside data-workspace-surface="nav" className="w-64 hidden lg:flex flex-col bg-white dark:bg-[#121824] border-r border-border-primary/60 transition-colors duration-300">
         {/* ROLE TOGGLE SWITCHER (🏢 Client Mode vs 💻 Freelancer Mode) */}
         <div className="p-4 border-b border-border-primary/40">
           <div className="bg-slate-50 dark:bg-slate-900/40 border border-slate-200/60 dark:border-slate-800 rounded-xl p-1 relative flex items-center gap-1">
@@ -585,7 +585,7 @@ export default function DashboardView({
 
       {/* ---------------- MOBILE ROLE SWITCHER & TABS BAR (for small screens) ---------------- */}
       <div className="flex-1 flex flex-col min-w-0">
-        <div className="lg:hidden w-full bg-white dark:bg-[#121824] border-b border-border-primary/60 px-4 py-2.5 space-y-2">
+        <div data-workspace-surface="nav" className="lg:hidden w-full bg-white dark:bg-[#121824] border-b border-border-primary/60 px-4 py-2.5 space-y-2">
           {/* CLIENT / FREE Role Switcher on Mobile */}
           <div className="bg-slate-100/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-xl p-1 flex items-center gap-1">
             <button 
@@ -921,6 +921,7 @@ export default function DashboardView({
                     lang={lang}
                     theme={theme}
                     job={selectedJobData}
+                    onViewProfile={() => setActiveSidebar('profile')}
                     onBack={() => {
                       setActiveSidebar('job-list');
                     }}

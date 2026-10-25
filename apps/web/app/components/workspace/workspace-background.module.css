@@ -1,0 +1,93 @@
+/* Page backgrounds live on the shell shared by the header, navigation and content.
+   Register another role/page selector here; PNG and WebP use the same URL syntax. */
+.shell {
+  background-image: var(--workspace-image, none);
+  background-position: center top;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: scroll;
+}
+
+.shell:has([data-workspace-page='client/manage-jobs']),
+.shell:has([data-workspace-page='client/job-applicants']) {
+  --workspace-image-url: url('/images/jobs/manage-background.webp');
+  --workspace-header-art: url('/images/jobs/manage-header.webp');
+  --workspace-header-art-dark: url('/images/jobs/manage-header-dark.webp');
+  --workspace-image: var(--workspace-image-url);
+  --workspace-canvas: transparent;
+  --workspace-nav: rgb(255 255 255 / 65%);
+  --workspace-header: rgb(255 255 255 / 50%);
+}
+
+.shell:has([data-workspace-page='freelancer/job-list']) {
+  --workspace-image-url: url('/images/jobs/job-list-background.webp');
+  --workspace-image: var(--workspace-image-url);
+  --workspace-canvas: transparent;
+  --workspace-nav: rgb(255 255 255 / 65%);
+  --workspace-header: rgb(255 255 255 / 50%);
+}
+
+.shell:has([data-workspace-page='freelancer/apply-job']) {
+  --workspace-image-url: url('/images/jobs/apply-background.webp');
+  --workspace-image: var(--workspace-image-url);
+  --workspace-canvas: transparent;
+  --workspace-nav: rgb(255 255 255 / 65%);
+  --workspace-header: rgb(255 255 255 / 50%);
+}
+
+.shell:has([data-workspace-page$='/asset-marketplace']),
+.shell:has([data-workspace-page$='/asset-upload']) {
+  --workspace-image: linear-gradient(125deg, #f4f9ff, #edf5ff 55%, #fcfdff);
+  --workspace-canvas: transparent;
+  --workspace-nav: rgb(255 255 255 / 75%);
+  --workspace-header: rgb(255 255 255 / 65%);
+}
+
+:global(.dark) .shell:has([data-workspace-page$='/asset-marketplace']),
+:global(.dark) .shell:has([data-workspace-page$='/asset-upload']) {
+  --workspace-image: linear-gradient(125deg, #0d111a, #122039 55%, #0d111a);
+  --workspace-nav: rgb(18 24 36 / 90%);
+  --workspace-header: rgb(18 24 36 / 85%);
+}
+
+.shell [data-workspace-surface='canvas'] {
+  background-color: var(--workspace-canvas, #f4f6f9);
+}
+.shell [data-workspace-surface='nav'] {
+  background-color: var(--workspace-nav, white);
+}
+.shell [data-workspace-surface='header'] {
+  background-color: var(--workspace-header, white);
+}
+
+:global(.dark) .shell [data-workspace-surface='canvas'] {
+  background-color: var(--workspace-canvas, #0d111a);
+}
+:global(.dark) .shell [data-workspace-surface='nav'] {
+  background-color: var(--workspace-nav, #121824);
+}
+:global(.dark) .shell [data-workspace-surface='header'] {
+  background-color: var(--workspace-header, #121824);
+}
+:global(.dark) .shell:has([data-workspace-page='client/manage-jobs']),
+:global(.dark) .shell:has([data-workspace-page='freelancer/job-list']),
+:global(.dark) .shell:has([data-workspace-page='freelancer/apply-job']),
+:global(.dark) .shell:has([data-workspace-page='client/job-applicants']) {
+  --workspace-image: linear-gradient(rgb(13 17 26 / 85%), rgb(13 17 26 / 85%)), var(--workspace-image-url);
+  --workspace-nav: rgb(18 24 36 / 75%);
+  --workspace-header: rgb(18 24 36 / 75%);
+}
+
+.shell:has([data-workspace-page='client/job-applicants']) aside[data-workspace-surface='nav']::after {
+  content: '';
+  display: block;
+  min-height: 11rem;
+  margin: 1rem;
+  border-radius: 1rem;
+  background: url('/images/jobs/applicants-promo.webp') center / contain no-repeat;
+  mix-blend-mode: multiply;
+}
+:global(.dark) .shell:has([data-workspace-page='client/job-applicants']) aside[data-workspace-surface='nav']::after {
+  opacity: .2;
+  mix-blend-mode: luminosity;
+}

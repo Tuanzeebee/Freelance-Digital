@@ -31,6 +31,7 @@ import { PRIVY_ENABLED } from '@/lib/privy';
 import { readNav, writeNav } from '@/lib/nav';
 import FloatingScrollButton from './FloatingScrollButton';
 import DashboardHeader from '../workspace/DashboardHeader';
+import workspaceBackground from '../workspace/workspace-background.module.css';
 
 type View = 'landing' | 'login' | 'register' | 'products' | 'pricing' | 'aimatching' | 'escrow' | 'profile' | 'docs' | 'dashboard' | 'admin' | 'onboarding';
 // Screens a reload may land on (?v=); login/register open as a modal instead.
@@ -416,7 +417,8 @@ export default function ClientLayout() {
             lang={lang} 
             setLang={setLang}
             theme={theme}
-            setTheme={setTheme}            initialActiveSidebar="escrow"
+            setTheme={setTheme}
+            initialActiveSidebar="escrow"
             onBack={() => setCurrentView('landing')}
           />
         );
@@ -478,7 +480,8 @@ export default function ClientLayout() {
             theme={theme}
             setTheme={setTheme}
             currentUser={currentUser}
-            onLogout={handleLogout}            initialUserRole={onboardingInitialRole}
+            onLogout={handleLogout}
+            initialUserRole={onboardingInitialRole}
             initialActiveSidebar={onboardingInitialTab}
             onBack={() => setCurrentView('landing')}
           />
@@ -492,7 +495,8 @@ export default function ClientLayout() {
               theme={theme}
               setTheme={setTheme}
               currentUser={currentUser}
-              onLogout={handleLogout}              initialUserRole={onboardingInitialRole || currentUser?.role || 'freelancer'}
+              onLogout={handleLogout}
+              initialUserRole={onboardingInitialRole || currentUser?.role || 'freelancer'}
               onBack={() => setCurrentView('landing')}
             />
           );
@@ -504,7 +508,8 @@ export default function ClientLayout() {
             theme={theme}
             setTheme={setTheme}
             currentUser={currentUser}
-            onLogout={handleLogout}            initialActiveSidebar="verify"
+            onLogout={handleLogout}
+            initialActiveSidebar="verify"
             initialUserRole="admin"
             onBack={() => setCurrentView('landing')}
           />

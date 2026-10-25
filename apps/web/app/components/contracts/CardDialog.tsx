@@ -3,6 +3,7 @@
 // milestone, label colours and a checklist. Read-only for the client and moderators, and for everyone
 // once the contract is cancelled.
 import React, { useState } from 'react';
+import styles from './board.module.css';
 
 import { ApiError, errorMessage } from '../../../lib/api';
 import {
@@ -124,7 +125,7 @@ export default function CardDialog({ lang, card, milestones, labelNames, readOnl
 
   return (
     <Dialog title={card.title} onClose={onClose} actions={actions}>
-      <div className="space-y-3 max-h-[65vh] overflow-y-auto pr-1">
+      <div className={`${styles.cardEditor} space-y-4`}>
         <div>
           <label htmlFor="card-title" className={LABEL}>{t('Tiêu đề', 'Title')}</label>
           <input id="card-title" className={INPUT} disabled={ro} value={input.title} onChange={(e) => set({ title: e.target.value })} />

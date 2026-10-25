@@ -1,0 +1,78 @@
+.page {
+  --upload-ink: var(--text-primary, #0a2540);
+  --upload-blue: var(--brand-cobalt, #0052ff);
+  --upload-muted: #6379a2;
+  --upload-surface: rgb(255 255 255 / 92%);
+  --upload-soft: #f0f5ff;
+  --upload-line: #e0e9fb;
+  color: var(--upload-ink);
+  min-width: 0;
+  padding-bottom: 3rem;
+  /* The header artwork can extend beyond its box while staying behind the form. */
+  isolation: isolate;
+}
+:global(.dark) .page { --upload-muted: #a5b5d2; --upload-surface: rgb(18 28 45 / 94%); --upload-soft: #1c2b45; --upload-line: #2b3b59; }
+.page :is(input, textarea, select, button) { font-family: inherit; }
+.page :is(input, textarea, select, button):focus-visible { outline: 2px solid var(--upload-blue); outline-offset: 3px; }
+.header { position: relative; min-height: 10.6rem; padding: .5rem 1.2rem 1.5rem; }
+.header > header { position: relative; min-width: 0; }
+.header::before { content: ''; position: absolute; z-index: -1; pointer-events: none; inset: -4rem -1.5rem -2rem 25%; background: url('/images/marketplace/upload-header.webp') right center / cover no-repeat; }
+.header header > div > div { max-width: 40rem; }
+.header header > div > div > p:first-child:not(:last-child) { display: none; }
+.header h1 { font-size: clamp(1.8rem, 3vw, 2.65rem); letter-spacing: -.035em; line-height: 1.25; }
+.header header > div > div > p:last-child { color: var(--upload-muted); font-size: .9rem; line-height: 1.6; }
+.header header { gap: .8rem; }
+.columns { display: grid; grid-template-columns: minmax(0, 2.05fr) minmax(19rem, 1fr); gap: .9rem; align-items: start; }
+.main, .mainFields, .sideFields { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.sidebar { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; padding: 1.2rem; border: 1px solid var(--upload-line); border-radius: 1rem; background: var(--upload-surface); list-style: none; }
+.steps li { display: flex; align-items: center; gap: .7rem; min-width: 0; position: relative; }
+.steps li:not(:last-child)::after { content: ''; border-top: 2px dotted #a7c4ff; width: 1.3rem; position: absolute; right: -.5rem; top: 1.2rem; }
+.stepNumber { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; flex-shrink: 0; border-radius: 50%; background: #e4ebff; font-size: .9rem; font-weight: 750; color: #172c5d; }
+.steps [aria-current='step'] .stepNumber { color: white; background: #0052ff; box-shadow: 0 3px 12px rgb(0 82 255 / 15%); }
+.steps [data-done='true'] .stepNumber { background: #d9f5e8; color: #007c55; }
+.steps [aria-current='step'] strong { color: var(--upload-blue); }
+.steps strong { display: block; font-size: .78rem; font-weight: 650; line-height: 1.5; }
+.steps small { display: block; color: var(--upload-muted); font-size: .65rem; line-height: 1.5; }
+.section { border: 1px solid var(--upload-line); border-radius: 1rem; padding: 1.3rem; background: var(--upload-surface); min-width: 0; }
+.section > h2 { font-size: 1rem; margin-bottom: .9rem; color: var(--upload-ink); }
+.section > h2 > span { width: 2.3rem; height: 2.3rem; color: var(--upload-blue); background: #e6edff; }
+.sectionBody { display: flex; flex-direction: column; gap: .9rem; min-width: 0; }
+.sectionIntro { color: var(--upload-muted); font-size: .76rem; line-height: 1.6; margin-top: -.5rem; margin-bottom: .2rem; }
+.basicFields { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1.1rem; align-items: start; }
+.titleField, .categoryField, .tagsField { min-width: 0; display: flex; flex-direction: column; gap: .4rem; }
+.typeField, .descriptionField, .tagsField { grid-column: 1 / -1; }
+.typeField { display: flex; flex-direction: column; gap: .5rem; }
+.basicFields input, .basicFields textarea, .sideFields input { border-color: var(--upload-line); border-radius: .6rem; background-color: var(--upload-surface); color: var(--upload-ink); font-size: .78rem; }
+.basicFields input::placeholder, .basicFields textarea::placeholder { color: var(--upload-muted); }
+.basicFields :is(label, div) > span { line-height: 1.6; }
+.basicFields label > span:first-child, .categoryField > span:first-child, .tagsField > span:first-child, .typeField > span:first-child { font-size: .78rem; color: var(--upload-ink); }
+.categoryField > span:last-child, .tagsField > span:last-child { color: var(--upload-muted); font-size: .65rem; }
+.tiles > label { border-color: var(--upload-line); border-radius: .65rem; background: var(--upload-surface); padding: .8rem; }
+.tiles > label[data-selected='true'] { border-color: var(--upload-blue); background: var(--upload-soft); }
+.tiles > label > span > span:first-child { font-size: .75rem; }
+.tiles > label > span > span:last-child:not(:first-child) { font-size: .68rem; color: var(--upload-muted); }
+.typeField .tiles > label { flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 6rem; gap: .7rem; }
+.typeField .tiles > label > svg:first-of-type { width: 1.6rem; height: 1.6rem; color: var(--upload-blue); }
+.descriptionField textarea { min-height: 7rem; }
+.descriptionField > div > div:first-child { flex-wrap: wrap; }
+.descriptionField > div > div:last-child { font-size: .65rem; }
+.assist > div { padding: 1rem; border: 1px solid var(--upload-line); border-radius: 1rem; background: var(--upload-surface); }
+.assist > div > div:first-child { gap: .7rem; }
+.assist > div > div:first-child > div { min-width: 0; }
+.assist > div > div:first-child > button { width: 100%; justify-content: center; background: var(--upload-soft); color: var(--upload-blue); border: 0; }
+.assist [role='radiogroup'] { grid-template-columns: 1fr; }
+.sideFields .section > h2 { font-size: .88rem; }
+.sideFields .section > h2 > span { width: 2rem; height: 2rem; font-size: .75rem; }
+.sideFields .sectionBody > div > span { font-size: .74rem; }
+.sideFields .tiles { grid-template-columns: 1fr; }
+.sideFields .sectionBody > p { color: var(--upload-muted); font-size: .7rem; line-height: 1.7; padding: .7rem; background: var(--upload-soft); border-radius: .6rem; }
+.sideFields .section[data-section='3'] .sectionBody > div > div:first-child { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: .4rem; }
+.sideFields .section[data-section='3'] .sectionBody > div > div:first-child > label { min-width: 0; }
+.sidebar > div { border-color: var(--upload-line); background: var(--upload-surface); border-radius: 1rem; }
+.sidebar > button[type='submit'] { background: #0052ff; color: white; border-radius: .7rem; }
+:global(.dark) .header::before { opacity: .25; }
+:global(.dark) .section > h2 > span { background: var(--upload-soft); }
+@media (max-width: 1250px) { .columns { grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 1fr); } .steps { gap: .5rem; padding: 1rem .8rem; } .steps li { gap: .4rem; } .steps small { display: none; } .steps li:not(:last-child)::after { display: none; } .steps strong { font-size: .68rem; } .stepNumber { width: 2rem; height: 2rem; } .section { padding: 1rem; } }
+@media (max-width: 950px) { .columns { grid-template-columns: 1fr; } .header { padding-inline: .2rem; } .header::before { display: none; } .sidebar { position: static; } .sideFields { display: grid; grid-template-columns: 1fr 1fr; align-items: start; } .assist { grid-column: 1 / -1; } .steps small { display: block; } }
+@media (max-width: 600px) { .basicFields, .sideFields { grid-template-columns: 1fr; } .assist { grid-column: auto; } .typeField .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .steps { grid-template-columns: 1fr 1fr; gap: 1rem; } .steps strong { font-size: .75rem; } .header header > div > div > p:last-child { font-size: .8rem; } .sectionIntro { font-size: .7rem; } }

@@ -52,3 +52,6 @@ contracts/cache/
 .DS_Store
 Thumbs.db
 docker-compose.override.yml
+
+# make mem / scripts/mem-snapshot.* output (local measurements)
+mem-audit/
