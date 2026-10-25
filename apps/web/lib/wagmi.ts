@@ -5,12 +5,15 @@ import { avalancheFuji } from 'wagmi/chains';
 import { injected } from 'wagmi/connectors';
 
 import { privyConnector } from './privyWallet';
+import { walletProvider, SUPPORTED_WALLETS } from './wallets';
 
 export const CHAIN = avalancheFuji;
 
 export const wagmiConfig = createConfig({
   chains: [avalancheFuji],
-  connectors: [injected(), privyConnector],
+  connectors: [injected(), ...SUPPORTED_WALLETS.map(wallet => injected({
+    target: () => ({ id: `prova-${wallet.id}`, name: wallet.name, provider: () => walletProvider(wallet.id) as never }),
+  })), privyConnector],
   transports: {
     [avalancheFuji.id]: http(process.env.NEXT_PUBLIC_FUJI_RPC || undefined),
   },

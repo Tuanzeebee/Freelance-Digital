@@ -118,6 +118,21 @@ describe('DashboardView post-job wiring', () => {
     expect(api).toHaveBeenCalledWith('/jobs/j9');
     expect(window.location.search).toBe('?v=dashboard&role=client&tab=ai-matching&job=j9');
   });
+  it('opens a chat notification conversation and preserves its ID in the URL', async () => {
+    render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="settings" />);
+    act(()=>requestOpen({tab:'messages',conversationId:'chat-123'}));
+    await waitFor(()=>{
+      const nav=new URLSearchParams(window.location.search);
+      expect(nav.get('role')).toBe('client');expect(nav.get('tab')).toBe('messages');expect(nav.get('conversation')).toBe('chat-123');
+    });
+  });
+  it('keeps duplicate theme and account widgets out of the desktop sidebar', () => {
+    const {container}=render(<DashboardView lang="EN" theme="dark" initialUserRole="client" initialActiveSidebar="settings" />);
+    const sidebar=container.querySelector('aside');expect(sidebar).toBeTruthy();
+    expect(sidebar?.querySelector('#sidebar-theme-toggle-btn')).toBeNull();
+    expect(sidebar?.textContent).not.toContain('Theme display');
+    expect(sidebar?.textContent).not.toContain('Guest / Client');
+  });
 
   it('TestDashboard_Reload_JobGone_FallsBackToTheList', async () => {
     window.history.replaceState(null, '', '/?v=dashboard&role=freelancer&tab=apply-job&job=gone');

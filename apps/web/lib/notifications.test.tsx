@@ -177,6 +177,22 @@ describe('useNotificationSocket', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['notifications'] });
   });
 
+  it('chat.changed refreshes only the signed-in account chat', () => {
+    renderHook(() => useNotificationSocket(true), { wrapper });
+    invalidate.mockClear();
+    FakeWS.all[0].onmessage?.({ data: JSON.stringify({ type: 'chat.changed', conversation_id: 'c7' }) });
+    expect(invalidate).toHaveBeenCalledTimes(1);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['chat', 'a1'] });
+  });
+  it('notification read changes refresh the bell across tabs', () => {
+    renderHook(()=>useNotificationSocket(true),{wrapper});invalidate.mockClear();
+    FakeWS.all[0].onmessage?.({data:JSON.stringify({type:'notifications.changed'})});
+    expect(invalidate).toHaveBeenCalledWith({queryKey:['notifications']});
+    expect(notificationTarget(note('chat.message',{conversation_id:'c1'}))).toEqual({tab:'messages',conversationId:'c1'});
+    expect(notificationText(note('chat.message',{sender_name:'Minh'}),'VN')).toBe('Minh đã gửi tin nhắn cho bạn');
+    expect(notificationText(note('chat.message',{sender_name:'Minh'}),'EN')).toBe('Minh sent you a message');
+  });
+
   it('board.changed reloads that board and leaves the bell alone', () => {
     renderHook(() => useNotificationSocket(true), { wrapper });
     invalidate.mockClear();

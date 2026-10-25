@@ -19,6 +19,11 @@ describe('nav (screen mirrored in the URL so a reload lands on it)', () => {
     writeNav({ contract: '', ctab: '' });
     expect(readNav()).toEqual({ tab: 'contracts' });
   });
+  it('preserves a conversation opened from the notification bell across reload', () => {
+    writeNav({tab:'messages',conversation:'c-1'});
+    expect(readNav()).toEqual({tab:'messages',conversation:'c-1'});
+    writeNav({tab:'profile',conversation:''});expect(readNav()).toEqual({tab:'profile'});
+  });
 
   it('merges a patch, and an empty value removes the key', () => {
     writeNav({ v: 'dashboard', role: 'client', tab: 'apply-job', job: 'j-1' });

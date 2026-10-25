@@ -49,6 +49,16 @@ describe('NotificationBell', () => {
     expect(await screen.findByText('9+')).toBeTruthy();
   });
 
+  it('shows a new chat notification and opens its conversation without changing roles', async () => {
+    page={items:[item({kind:'chat.message',data:{sender_name:'Minh',conversation_id:'conversation-1'}})],unread_count:1};
+    const {opened,stop}=renderBell();
+    expect(await screen.findByText('1')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button',{name:'Notifications'}));
+    fireEvent.click(await screen.findByText('Minh đã gửi tin nhắn cho bạn'));
+    await waitFor(()=>expect(m.api).toHaveBeenCalledWith('/me/notifications/n1/read',{method:'POST'}));
+    expect(opened).toHaveBeenCalledWith({tab:'messages',conversationId:'conversation-1'});stop();
+  });
+
   it('does not call the API when disabled', () => {
     renderBell({ enabled: false });
     expect(m.api).not.toHaveBeenCalled();

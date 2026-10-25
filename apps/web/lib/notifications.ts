@@ -32,10 +32,12 @@ export const notificationKeys = {
 };
 
 export function useNotifications(enabled: boolean) {
+  const accountId = useSession()?.accountId;
   return useQuery({
-    queryKey: notificationKeys.list,
+    queryKey: [...notificationKeys.list, accountId ?? ''],
     queryFn: () => api<NotificationPage>('/me/notifications?limit=20'),
     enabled,
+    refetchInterval: 15000,
   });
 }
 
@@ -85,6 +87,7 @@ export function useNotificationSocket(enabled: boolean) {
     let ws: WebSocket | undefined;
     let connects = 0;
     const sync = () => qc.invalidateQueries({ queryKey: notificationKeys.all });
+    const syncChats = () => qc.invalidateQueries({ queryKey: ['chat', accountId] });
     const syncBoards = () => qc.invalidateQueries({ queryKey: boardKeys.all });
 
     const connect = () => {
@@ -99,6 +102,7 @@ export function useNotificationSocket(enabled: boolean) {
         if (reconnect) {
           sync(); // catch up on what was pushed while no socket was open
           syncBoards();
+          syncChats();
         }
       };
       sock.onmessage = (e) => {
@@ -109,6 +113,7 @@ export function useNotificationSocket(enabled: boolean) {
         } catch {
           // not JSON: treat it like a notification push
         }
+        if (msg.type === 'chat.changed') { syncChats(); return; }
         if (msg.type === 'board.changed') {
           qc.invalidateQueries({ queryKey: msg.contract_id ? boardKeys.detail(msg.contract_id) : boardKeys.all });
           return;
@@ -146,6 +151,8 @@ export function notificationText(n: AppNotification, lang: Lang): string {
   const title = n.data.job_title ?? '';
   const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
   switch (n.kind) {
+    case 'chat.message':
+      return t(`${n.data.sender_name || 'Một người dùng'} đã gửi tin nhắn cho bạn`, `${n.data.sender_name || 'Someone'} sent you a message`);
     case 'job.proposal_submitted':
       return t(`Có đề xuất mới cho job “${title}”`, `New proposal for “${title}”`);
     case 'job.proposal_withdrawn':
@@ -274,6 +281,8 @@ function reminderNotice(kind: string | undefined, seq: string | undefined, title
 
 export function notificationTarget(n: AppNotification): OpenRequest | null {
   switch (n.kind) {
+    case 'chat.message':
+      return { tab: 'messages', ...(n.data.conversation_id && { conversationId: n.data.conversation_id }) };
     case 'job.proposal_submitted':
     case 'job.proposal_withdrawn':
       // A row without a job id falls back to the list instead of a page that cannot load.

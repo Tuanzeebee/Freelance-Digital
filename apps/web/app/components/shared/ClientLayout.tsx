@@ -35,7 +35,7 @@ import workspaceBackground from '../workspace/workspace-background.module.css';
 
 type View = 'landing' | 'login' | 'register' | 'products' | 'pricing' | 'aimatching' | 'escrow' | 'profile' | 'docs' | 'dashboard' | 'admin' | 'onboarding';
 // Screens a reload may land on (?v=); login/register open as a modal instead.
-const NAV_VIEWS: View[] = ['products', 'pricing', 'aimatching', 'escrow', 'docs', 'dashboard', 'admin', 'onboarding'];
+const NAV_VIEWS: View[] = ['login', 'register', 'products', 'pricing', 'aimatching', 'escrow', 'docs', 'dashboard', 'admin', 'onboarding'];
 const SIGNED_IN_VIEWS: View[] = ['dashboard', 'admin', 'onboarding'];
 
 export default function ClientLayout() {
@@ -48,9 +48,6 @@ export default function ClientLayout() {
   // useEffect mount (sau hydration) nên không gây mismatch.
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
 
-  const handleToggleTheme = () => {
-    setTheme(prev => (prev === 'light' ? 'dark' : 'light'));
-  };
   
   // User session state — init null để khớp server, sync sau mount.
   const [currentUser, setCurrentUser] = useState<{ email: string; fullName: string; walletAddress?: string; role?: string } | null>(null);
@@ -111,6 +108,27 @@ export default function ClientLayout() {
       setCurrentView(targetView);
       setIsLoading(false);
     }, 450); // short beat: the overlay floats over the page instead of replacing it
+  };
+
+  const handleGetStarted = async () => {
+    // A reload may still be restoring the httpOnly-cookie session. A saved
+    // display profile alone does not prove that the account is signed in.
+    const session = getSession() ?? await restoreSession();
+    if (!session) {
+      setIsAuthModalOpen(true);
+      return;
+    }
+    const profile = legacyProfile(session);
+    const role = profile.role as 'client' | 'freelancer' | 'admin';
+    setCurrentUser(profile);
+    setIsAuthModalOpen(false);
+    setOnboardingInitialRole(role);
+    setOnboardingInitialTab(role === 'admin' ? 'verify' : role === 'client' ? 'post-job' : 'job-recommendations');
+    navigateWithLoading(
+      role === 'admin' ? 'admin' : 'dashboard',
+      'Đang mở bảng điều khiển của bạn...',
+      'Opening your dashboard...',
+    );
   };
 
   // Handles authentication callback - triggers mandatory onboarding ONLY for first-time login or new accounts
@@ -359,9 +377,7 @@ export default function ClientLayout() {
             {/* Main Interactive Hero View */}
             <HeroSection 
               lang={lang} 
-              onGetStarted={() => {
-                setIsAuthModalOpen(true);
-              }}
+              onGetStarted={handleGetStarted}
               onLearnMore={() => scrollToSection('solutions')}
             />
 
@@ -402,7 +418,6 @@ export default function ClientLayout() {
             setLang={setLang}
             theme={theme}
             setTheme={setTheme}
-            toggleTheme={handleToggleTheme}
             initialActiveSidebar="escrow"
             onBack={() => setCurrentView('landing')}
           />
@@ -466,7 +481,6 @@ export default function ClientLayout() {
             setTheme={setTheme}
             currentUser={currentUser}
             onLogout={handleLogout}
-            toggleTheme={handleToggleTheme}
             initialUserRole={onboardingInitialRole}
             initialActiveSidebar={onboardingInitialTab}
             onBack={() => setCurrentView('landing')}
@@ -482,7 +496,6 @@ export default function ClientLayout() {
               setTheme={setTheme}
               currentUser={currentUser}
               onLogout={handleLogout}
-              toggleTheme={handleToggleTheme}
               initialUserRole={onboardingInitialRole || currentUser?.role || 'freelancer'}
               onBack={() => setCurrentView('landing')}
             />
@@ -496,7 +509,6 @@ export default function ClientLayout() {
             setTheme={setTheme}
             currentUser={currentUser}
             onLogout={handleLogout}
-            toggleTheme={handleToggleTheme}
             initialActiveSidebar="verify"
             initialUserRole="admin"
             onBack={() => setCurrentView('landing')}
@@ -527,9 +539,10 @@ export default function ClientLayout() {
   );
 
   return (
-    <div
+    <section
       id="prova-root"
-      className={`${workspaceBackground.shell} relative w-full min-h-screen bg-bg-primary text-text-primary overflow-x-hidden flex flex-col transition-colors duration-350`}
+      aria-label="Prova"
+      className="relative w-full min-h-screen bg-bg-primary text-text-primary overflow-x-hidden flex flex-col transition-colors duration-350"
     >
       {/* Animated Top Progress Bar */}
       <motion.div
@@ -636,6 +649,6 @@ export default function ClientLayout() {
 
       {/* Landing Page Floating Scroll Navigation Button */}
       {currentView === 'landing' && <FloatingScrollButton lang={lang} />}
-    </div>
+    </section>
   );
 }

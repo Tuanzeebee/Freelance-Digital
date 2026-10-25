@@ -224,6 +224,7 @@ func main() {
 
 		// Module 02 §5: consume cross-service events (idempotent handlers).
 		consumer := event.NewConsumer(cfg.RabbitMQURL, "user-service.profile")
+		consumer.Handle("user.presence_seen", usecase.NewPresenceUsecase(repository.NewPresenceRepository(pool)).HandleSeen)
 		consumer.Handle("escrow.completed", reviewUC.HandleEscrowCompleted)
 		consumer.Handle("moderation.review_hidden", reviewUC.HandleReviewHidden)
 		consumer.Handle("asset.listed", portfolioUC.HandleAssetListed)
@@ -293,6 +294,7 @@ func main() {
 	requireIdentity := goauth.InternalAuth(cfg.InternalHMACSecret)
 	optionalIdentity := goauth.InternalAuth(cfg.InternalHMACSecret, goauth.InternalAuthOptions{Optional: true})
 	requireService := goauth.ServiceAuth(cfg.InternalHMACSecret)
+	handler.RegisterProfileOverview(api, requireIdentity, usecase.NewOverviewUsecase(repository.NewOverviewRepository(pool)))
 	handler.NewProfileHandler(profileUC, reviewUC, portfolioUC, kycUC).Register(api, requireIdentity, optionalIdentity, requireService)
 
 	// §6.1 TEMPORARY cron fallback for portfolio NFTs. TODO(M13): delete when

@@ -293,12 +293,13 @@ func (u *SettleUsecase) complete(ctx context.Context, tx *repository.Tx, o *enti
 	return enqueue(ctx, tx, TopicEscrowCompleted, escrowCompleted{
 		EventID: uuid.NewString(), SchemaVersion: eventSchemaVersion, EscrowID: o.ID.String(),
 		BuyerID: o.BuyerID.String(), SellerID: o.SellerID.String(), AssetID: o.AssetID.String(),
-		PaymentRail: string(o.Rail), Currency: string(o.Currency), Amount: o.Amount.String(), CompletedAt: now})
+		PaymentRail: string(o.Rail), Currency: string(o.Currency), Amount: o.Amount.String(), SellerNet: o.SellerNet.String(), CompletedAt: now})
 }
 
 // escrowCompleted is the M02 §12 / M03 §16 contract (user-service opens the
 // review gate on escrow_id). amount is a decimal string in `currency`.
 type escrowCompleted struct {
+	SellerNet     string    `json:"seller_net"`
 	EventID       string    `json:"event_id"`
 	SchemaVersion int       `json:"schema_version"`
 	EscrowID      string    `json:"escrow_id"`

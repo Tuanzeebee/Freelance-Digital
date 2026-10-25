@@ -176,6 +176,8 @@ func Register(app *fiber.App, cfg Config) {
 
 	// -- notification-service (Đợt 0): the bell's REST and its WebSocket. Browsers cannot set
 	// headers on a WebSocket, so wsBearer lifts the token out of the subprotocol for RequireAuth.
+	chatLimit := perAccountLimit(120)
+	api.All("/chat/*", cfg.RequireAuth, chatLimit, notif)
 	notifLimit := perAccountLimit(120)
 	api.All("/me/notifications", cfg.RequireAuth, notifLimit, notif)
 	api.All("/me/notifications/*", cfg.RequireAuth, notifLimit, notif)

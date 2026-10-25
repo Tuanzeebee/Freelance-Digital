@@ -4,7 +4,8 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import MyWalletView from '../wallet/MyWalletView';
 import ChatMessagesView from './ChatMessagesView';
-import ProfileView from './ProfileView';
+import { useConversations } from '@/lib/chat';
+import MyProfileView from './MyProfileView';
 import PortfolioView from './PortfolioView';
 import SettingsView from '../shared/SettingsView';
 import ClientPostJobView from '../client/ClientPostJobView';
@@ -56,7 +57,6 @@ import {
   Award, 
   ShoppingBag, 
   Settings, 
-  ChevronDown, 
   TrendingUp, 
   Eye, 
   Clock, 
@@ -72,8 +72,6 @@ import {
   Trash2,
   ShieldAlert,
   FileText,
-  Sun,
-  Moon,
   FileSpreadsheet,
   DollarSign,
   Send,
@@ -89,7 +87,6 @@ interface DashboardViewProps {
   onLogout?: () => void;
   theme: 'light' | 'dark';
   setTheme?: (theme: 'light' | 'dark') => void;
-  toggleTheme?: () => void;
   initialActiveSidebar?: string;
   initialUserRole?: 'client' | 'freelancer' | 'admin';
 }
@@ -99,35 +96,15 @@ export default function DashboardView({
   onBack, 
   theme,
   setTheme,
-  toggleTheme,
   initialActiveSidebar,
   initialUserRole
 }: DashboardViewProps) {
-  // Handle dark mode toggle across both global state & direct DOM/localStorage fallback
-  const handleToggleTheme = () => {
-    if (toggleTheme) {
-      toggleTheme();
-      return;
-    }
-    const nextTheme = theme === 'light' ? 'dark' : 'light';
-    if (setTheme) {
-      setTheme(nextTheme);
-    } else {
-      const root = document.documentElement;
-      if (nextTheme === 'dark') {
-        root.classList.add('dark');
-      } else {
-        root.classList.remove('dark');
-      }
-      localStorage.setItem('theme', nextTheme);
-    }
-  };
-
   // Dual-role selection: 'client', 'freelancer', or 'admin' matching mockup roles
   const [userRole, setUserRole] = useState<'client' | 'freelancer' | 'admin'>(initialUserRole || 'client');
   
   // Active sub-page tab state. Default depends on the active role
   const [activeSidebar, setActiveSidebarState] = useState<string>(initialActiveSidebar || (initialUserRole === 'freelancer' ? 'job-recommendations' : 'post-job'));
+  const [conversationId, setConversationId] = useState<string | undefined>(() => initialActiveSidebar === 'messages' ? readNav().conversation : undefined);
   // true only after "Edit job" on the matching screen: the wizard re-opens createdJob instead of an empty form.
   const [editingJob, setEditingJob] = useState(false);
   // Any navigation (sidebar, mobile tabs, "post a new job" buttons) leaves edit mode, so the wizard can't
@@ -212,7 +189,10 @@ export default function DashboardView({
     if (r.role) setUserRole(r.role);
     if (r.jobId && (r.tab === 'apply-job' || r.tab === 'job-applicants' || r.tab === 'ai-matching')) openJob(r.jobId, r.tab);
     else if (r.tab === 'contracts' && r.contractId) openContract(r.contractId, r.contractTab);
-    else setActiveSidebar(r.tab);
+    else {
+      if (r.tab === 'messages') setConversationId(r.conversationId);
+      setActiveSidebar(r.tab);
+    }
   });
   // A job tab without its job (old link, job gone) falls back to the list instead of a blank panel.
   if (
@@ -234,12 +214,14 @@ export default function DashboardView({
   useEffect(() => {
     const contract = activeSidebar === 'contracts' ? contractId ?? '' : '';
     const ctab = contract && contractTab === 'board' ? 'board' : '';
-    if (navReady) writeNav({ role: userRole, tab: activeSidebar, job: navJobId ?? '', contract, ctab });
-  }, [navReady, userRole, activeSidebar, navJobId, contractId, contractTab]);
+    if (navReady) writeNav({ role: userRole, tab: activeSidebar, job: navJobId ?? '', contract, ctab, conversation: activeSidebar === 'messages' ? conversationId ?? '' : '' });
+  }, [navReady, userRole, activeSidebar, navJobId, contractId, contractTab, conversationId]);
 
 
   // Asset Hub (asset-service): views load their own data; only the selection lives here.
   const session = useSession();
+  const chatConversations = useConversations(session?.accountId ?? "");
+  const chatUnread = chatConversations.data?.reduce((total, c) => total + c.unread, 0) ?? 0;
   const seller = canSell(session);
   const [selectedAssetId, setSelectedAssetId] = useState<string>('');
   const [assetSearchQuery, setAssetSearchQuery] = useState<string>('');
@@ -478,7 +460,7 @@ export default function DashboardView({
             { id: 'ai-matching', label: lang === 'VN' ? "AI Matching Engine" : "AI Match Engine", icon: Brain },
             { id: 'close-job', label: lang === 'VN' ? "Đóng / Xóa Job" : "Close / Delete Job", icon: Trash2 },
             { id: 'contracts', label: lang === 'VN' ? "Hợp đồng" : "Contracts", icon: FileText },
-            { id: 'messages', label: lang === 'VN' ? "Tin nhắn" : "Messages", icon: MessageSquare, badge: "2" },
+            { id: 'messages', label: lang === 'VN' ? "Tin nhắn" : "Messages", icon: MessageSquare, badge: chatUnread ? String(chatUnread) : undefined },
             { id: 'spending', label: lang === 'VN' ? "Spending Dashboard" : "Spending Dashboard", icon: DollarSign },
             { id: 'wallet', label: lang === 'VN' ? "Ví & Thanh toán" : "Recruiter Wallet", icon: Wallet },
             { id: 'financial-report', label: lang === 'VN' ? "Export Báo cáo tài chính" : "Financial Report", icon: FileSpreadsheet },
@@ -520,7 +502,7 @@ export default function DashboardView({
             { id: 'invitations', label: lang === 'VN' ? "Lời mời" : "Invitations", icon: Mail },
             { id: 'contracts', label: lang === 'VN' ? "Hợp đồng" : "Contracts", icon: FileText },
             { id: 'in-progress', label: lang === 'VN' ? "Đang làm" : "In progress", icon: ListChecks },
-            { id: 'messages', label: lang === 'VN' ? "Tin nhắn" : "Messages", icon: MessageSquare, badge: "2" },
+            { id: 'messages', label: lang === 'VN' ? "Tin nhắn" : "Messages", icon: MessageSquare, badge: chatUnread ? String(chatUnread) : undefined },
             { id: 'profile', label: lang === 'VN' ? "Hồ sơ của tôi" : "My Profile", icon: User },
             { id: 'portfolio', label: lang === 'VN' ? "Portfolio" : "Portfolio", icon: Award },
             { id: 'wallet', label: lang === 'VN' ? "Thu nhập & Ví" : "Earnings & Wallet", icon: Wallet },
@@ -599,92 +581,6 @@ export default function DashboardView({
           </div>
         </nav>
 
-        {/* Theme Switcher Widget inside Desktop Sidebar */}
-        <div className="px-4 py-3 border-t border-border-primary/40">
-          <div className="flex items-center justify-between p-2.5 rounded-xl bg-bg-secondary/60 border border-border-primary/30">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-bg-card border border-border-primary/40 flex items-center justify-center text-text-primary shadow-xs">
-                {theme === 'light' ? (
-                  <Sun className="w-4 h-4 text-amber-500" />
-                ) : (
-                  <Moon className="w-4 h-4 text-blue-400" />
-                )}
-              </div>
-              <div className="text-left">
-                <p className="text-[11px] font-bold text-text-primary leading-none font-heading">
-                  {theme === 'light' ? (lang === 'VN' ? 'Chế độ Sáng' : 'Light Mode') : (lang === 'VN' ? 'Chế độ Tối' : 'Dark Mode')}
-                </p>
-                <p className="text-[9px] text-text-muted mt-0.5">
-                  {lang === 'VN' ? 'Giao diện nền tảng' : 'Theme display'}
-                </p>
-              </div>
-            </div>
-
-            {/* Toggle Switch */}
-            <button
-              id="sidebar-theme-toggle-btn"
-              type="button"
-              onClick={handleToggleTheme}
-              className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                theme === 'dark' ? 'bg-brand-cobalt' : 'bg-slate-300 dark:bg-slate-700'
-              }`}
-              title={theme === 'light' ? (lang === 'VN' ? 'Chuyển sang Chế độ Tối' : 'Switch to Dark Mode') : (lang === 'VN' ? 'Chuyển sang Chế độ Sáng' : 'Switch to Light Mode')}
-              aria-label="Toggle Theme"
-            >
-              <span
-                className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                  theme === 'dark' ? 'translate-x-4' : 'translate-x-0'
-                }`}
-              />
-            </button>
-          </div>
-        </div>
-
-        {/* User profile section matching mockup at the bottom of sidebar */}
-        <div className="p-4 border-t border-border-primary/40">
-          <div className="flex items-center justify-between p-2 rounded-xl bg-bg-secondary/40 border border-border-primary/20 text-left">
-            <div className="flex items-center gap-2.5">
-              {['asset-preview-watermark', 'asset-verify-ownership'].includes(activeSidebar) ? (
-                <>
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-slate-400 to-slate-600 text-white font-extrabold text-xs flex items-center justify-center shrink-0 border border-white/10">
-                    K
-                  </div>
-                  <div className="text-left">
-                    <p className="text-xs font-extrabold text-text-primary leading-tight font-heading">
-                      {lang === 'VN' ? "Khách" : "Guest"}
-                    </p>
-                    <p className="text-[9px] font-bold text-text-muted">
-                      {lang === 'VN' ? "Khách vãng lai" : "Guest / Client"}
-                    </p>
-                  </div>
-                </>
-              ) : ['asset-update', 'asset-unlist', 'asset-upload', 'portfolio', 'profile'].includes(activeSidebar) || userRole === 'freelancer' ? (
-                <>
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-teal-500 to-emerald-500 text-white font-extrabold text-xs flex items-center justify-center shrink-0 border border-white/10">
-                    MA
-                  </div>
-                  <div className="text-left">
-                    <p className="text-xs font-extrabold text-text-primary leading-tight font-heading">Nguyễn Minh Anh</p>
-                    <p className="text-[9px] font-bold text-text-muted">
-                      {lang === 'VN' ? "Freelancer" : "Freelancer"}
-                    </p>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-500 to-blue-500 text-white font-extrabold text-xs flex items-center justify-center shrink-0 border border-white/10">
-                    TH
-                  </div>
-                  <div className="text-left">
-                    <p className="text-xs font-extrabold text-text-primary leading-tight font-heading">Trần Quang Huy</p>
-                    <p className="text-[9px] font-bold text-text-muted">Client / Recruiter</p>
-                  </div>
-                </>
-              )}
-            </div>
-            <ChevronDown className="w-4 h-4 text-text-muted" />
-          </div>
-        </div>
       </aside>
 
       {/* ---------------- MOBILE ROLE SWITCHER & TABS BAR (for small screens) ---------------- */}
@@ -1137,7 +1033,7 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <ChatMessagesView lang={lang} theme={theme} />
+                <ChatMessagesView lang={lang} theme={theme} conversationId={conversationId} onConversationChange={setConversationId} />
               </motion.div>
             )}
 
@@ -1150,7 +1046,7 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <ProfileView lang={lang} theme={theme} />
+                <MyProfileView lang={lang} theme={theme} />
               </motion.div>
             )}
 

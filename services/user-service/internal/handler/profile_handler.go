@@ -99,6 +99,13 @@ func (h *ProfileHandler) getOwn(c *fiber.Ctx) error {
 // ---- profile-2: PATCH /profiles/me ----
 
 type updateProfileRequest struct {
+	Location     *string   `json:"location"`
+	Timezone     *string   `json:"timezone"`
+	ContactEmail *string   `json:"contact_email"`
+	Github       *string   `json:"github"`
+	Twitter      *string   `json:"twitter"`
+	Telegram     *string   `json:"telegram"`
+	PortfolioURL *string   `json:"portfolio_url"`
 	Username     *string   `json:"username"`
 	DisplayName  *string   `json:"display_name"`
 	Bio          *string   `json:"bio"`
@@ -120,6 +127,13 @@ func (h *ProfileHandler) updateOwn(c *fiber.Ctx) error {
 		return Fail(c, fiber.StatusBadRequest, "INVALID_BODY", "malformed JSON")
 	}
 	p, err := h.uc.UpdateOwn(c.Context(), ident.AccountID, ident.Roles, usecase.UpdateProfileInput{
+		Location:     req.Location,
+		Timezone:     req.Timezone,
+		ContactEmail: req.ContactEmail,
+		Github:       req.Github,
+		Twitter:      req.Twitter,
+		Telegram:     req.Telegram,
+		PortfolioURL: req.PortfolioURL,
 		Username:     req.Username,
 		DisplayName:  req.DisplayName,
 		Bio:          req.Bio,

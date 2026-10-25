@@ -1,0 +1,165 @@
+'use client';
+import React, { useState } from 'react';
+import Image from 'next/image';
+import { motion, AnimatePresence } from 'motion/react';
+import { ChevronDown, CheckCircle2, Sparkles, ArrowRight, LogOut } from 'lucide-react';
+import { useSession } from '@/lib/session';
+import { initialsOf, useMyProfile } from '@/lib/profile';
+import { dashboardHref } from '@/lib/nav';
+
+type Role = 'client' | 'freelancer' | 'admin';
+interface Props {
+  lang: 'VN' | 'EN';
+  userRole?: Role;
+  currentUser?: { fullName: string; email: string; role?: string } | null;
+  onNavigate?: (tab: string) => void;
+  onLogout?: () => void;
+  setUserRole?: (role: Role) => void;
+  setActiveSidebar?: (tab: string) => void;
+}
+export default function UserProfileDropdown({
+  lang, userRole: selectedRole, currentUser, onNavigate, onLogout,
+  setUserRole, setActiveSidebar,
+}: Props) {
+  const session = useSession();
+  const sessionRole: Role = session?.roles?.includes('ADMIN') ? 'admin'
+    : session?.roles?.some(r => r === 'FREELANCER' || r === 'BOTH') ? 'freelancer' : 'client';
+  const fallbackRole = currentUser?.role === 'freelancer' || currentUser?.role === 'admin' ? currentUser.role : 'client';
+  const userRole = selectedRole ?? (session ? sessionRole : fallbackRole);
+  const ownProfile = useMyProfile();
+  const avatarUrl = session?.avatarUrl;
+  const [failedAvatar, setFailedAvatar] = useState<string>();
+  const openMenuLink = (event: React.MouseEvent<HTMLAnchorElement>, tab: string) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!onNavigate) return;
+    event.preventDefault();
+    onNavigate(tab);
+    setIsProfileMenuOpen(false);
+  };
+  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const getUserDisplayName = () => session?.displayName || session?.username || currentUser?.fullName || (lang === 'VN' ? 'Tài khoản' : 'Account');
+  const getUserInitial = () => initialsOf(getUserDisplayName());
+  const getUserEmail = () => session ? (session.email || session.wallet || session.wallets?.[0] || '') : currentUser?.email || '';
+ return (
+          <div className="relative pl-1">
+            <button
+              type="button"
+              aria-label={lang === 'VN' ? 'Menu tài khoản' : 'Account menu'}
+              aria-expanded={isProfileMenuOpen}
+              onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
+              className="flex items-center gap-2 p-1.5 sm:px-3 sm:py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-blue-500/10 border border-border-primary/60 hover:border-brand-cobalt/30 transition-all cursor-pointer active:scale-95"
+            >
+              <div className="w-7 h-7 shrink-0 overflow-hidden rounded-lg bg-gradient-to-tr from-brand-cobalt to-[#0042D0] text-white flex items-center justify-center text-xs font-extrabold shadow-sm">
+                {avatarUrl && failedAvatar !== avatarUrl ? <Image key={avatarUrl} src={avatarUrl} alt={lang === 'VN' ? 'Ảnh đại diện của bạn' : 'Your profile photo'} width={28} height={28} unoptimized className="w-full h-full object-cover" onError={() => setFailedAvatar(avatarUrl)} /> : getUserInitial()}
+              </div>
+              <div className="hidden md:flex flex-col text-left">
+                <span className="text-xs font-bold text-text-primary leading-tight max-w-[110px] truncate">
+                  {getUserDisplayName()}
+                </span>
+                <span className="text-[10px] font-semibold text-text-muted capitalize leading-none">
+                  {userRole}
+                </span>
+              </div>
+              <ChevronDown className={`w-3.5 h-3.5 text-text-muted transition-transform duration-200 hidden sm:block ${isProfileMenuOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            <AnimatePresence>
+              {isProfileMenuOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setIsProfileMenuOpen(false)} />
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 8, scale: 0.95 }}
+                    transition={{ duration: 0.15, ease: 'easeOut' }}
+                    className="absolute right-0 mt-2 z-50 w-64 bg-white dark:bg-[#121824] border border-border-primary/70 rounded-2xl shadow-2xl overflow-hidden p-2 text-left"
+                  >
+                    {/* User Info Header */}
+                    <div className="p-3 bg-slate-50 dark:bg-slate-900/50 rounded-xl mb-2">
+                      <p className="text-xs font-extrabold text-text-primary truncate">{getUserDisplayName()}</p>
+                      <p className="text-[11px] text-text-muted truncate mt-0.5">{getUserEmail()}</p>
+                      <div className="mt-2 flex items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded text-[9px] font-extrabold uppercase bg-brand-cobalt text-white">
+                          {userRole}
+                        </span>
+                        {ownProfile.data?.kyc_status === 'approved' && <a href={dashboardHref('profile',userRole)} onClick={e=>openMenuLink(e,'profile')} className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> KYC Verified</a>}
+                      </div>
+                    </div>
+
+                    {/* Switch Roles quick selector */}
+                    {setUserRole && (
+                      <div className="px-2 py-1.5">
+                        <p className="text-[10px] font-extrabold uppercase text-text-muted tracking-wider mb-1.5">
+                          {lang === 'VN' ? 'Đổi vai trò làm việc' : 'Switch Workspace'}
+                        </p>
+                        <div className="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-slate-900/60 p-1 rounded-xl">
+                          <button
+                            onClick={() => {
+                              setUserRole('client');
+                              if (setActiveSidebar) setActiveSidebar('post-job');
+                              setIsProfileMenuOpen(false);
+                            }}
+                            className={`py-1 rounded-lg text-[9px] font-extrabold uppercase transition-all cursor-pointer ${userRole === 'client' ? 'bg-blue-600 text-white shadow-xs' : 'text-text-muted hover:text-text-primary'}`}
+                          >
+                            Client
+                          </button>
+                          <button
+                            onClick={() => {
+                              setUserRole('freelancer');
+                              if (setActiveSidebar) setActiveSidebar('job-recommendations');
+                              setIsProfileMenuOpen(false);
+                            }}
+                            className={`py-1 rounded-lg text-[9px] font-extrabold uppercase transition-all cursor-pointer ${userRole === 'freelancer' ? 'bg-blue-600 text-white shadow-xs' : 'text-text-muted hover:text-text-primary'}`}
+                          >
+                            Free
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="my-1.5 h-[1px] bg-border-primary/50" />
+
+                    {/* Navigation shortcuts inside Dashboard */}
+                    <div className="space-y-0.5">
+                      <a href={dashboardHref('profile',userRole)}
+                        onClick={event => openMenuLink(event, 'profile')}
+                        className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold text-text-primary hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                      >
+                        <span>{lang === 'VN' ? 'Hồ sơ cá nhân' : 'My Profile'}</span>
+                        <Sparkles className="w-3.5 h-3.5 text-brand-cobalt" />
+                      </a>
+                      <a href={dashboardHref('wallet',userRole)}
+                        onClick={event => openMenuLink(event, 'wallet')}
+                        className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold text-text-primary hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                      >
+                        <span>{lang === 'VN' ? 'Ví & Doanh thu' : 'Wallet & Earnings'}</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </a>
+                      <a href={dashboardHref('settings',userRole)}
+                        onClick={event => openMenuLink(event, 'settings')}
+                        className="w-full flex items-center px-3 py-2 rounded-xl text-xs font-bold text-text-primary hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                      >
+                        {lang === 'VN' ? 'Cài đặt tài khoản' : 'Account Settings'}
+                      </a>
+                    </div>
+
+                    <div className="my-1.5 h-[1px] bg-border-primary/50" />
+
+                    {/* Logout Button */}
+                    <button
+                      onClick={() => {
+                        setIsProfileMenuOpen(false);
+                        onLogout?.();
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>{lang === 'VN' ? 'Đăng xuất an toàn' : 'Sign Out Securely'}</span>
+                    </button>
+                  </motion.div>
+                </>
+              )}
+            </AnimatePresence>
+          </div>
+ );
+}

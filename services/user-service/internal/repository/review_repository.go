@@ -56,21 +56,21 @@ func NewReviewRepository(db Querier) ReviewRepository {
 
 func (r *pgReviewRepository) InsertEligibility(ctx context.Context, e *entity.ReviewEligibility) error {
 	_, err := r.db.Exec(ctx, `
-		INSERT INTO review_eligibility (escrow_id, buyer_id, seller_id, completed_at, review_deadline)
+		INSERT INTO review_eligibility (escrow_id, buyer_id, seller_id, completed_at, review_deadline, currency, amount, seller_net)
 		VALUES ($1, $2, $3, $4, $5)
 		ON CONFLICT (escrow_id) DO NOTHING`,
-		e.EscrowID, e.BuyerID, e.SellerID, e.CompletedAt, e.ReviewDeadline)
+		e.EscrowID, e.BuyerID, e.SellerID, e.CompletedAt, e.ReviewDeadline, e.Currency, e.Amount, e.SellerNet)
 	if err != nil {
 		return fmt.Errorf("pgReviewRepository.InsertEligibility: %w", err)
 	}
 	return nil
 }
 
-const eligibilityColumns = `escrow_id, buyer_id, seller_id, completed_at, buyer_reviewed, seller_reviewed, review_deadline`
+const eligibilityColumns = `escrow_id, buyer_id, seller_id, completed_at, buyer_reviewed, seller_reviewed, review_deadline,COALESCE(currency,''),COALESCE(amount::text,''),COALESCE(seller_net::text,'')`
 
 func scanEligibility(row pgx.Row) (*entity.ReviewEligibility, error) {
 	var e entity.ReviewEligibility
-	err := row.Scan(&e.EscrowID, &e.BuyerID, &e.SellerID, &e.CompletedAt, &e.BuyerReviewed, &e.SellerReviewed, &e.ReviewDeadline)
+	err := row.Scan(&e.EscrowID, &e.BuyerID, &e.SellerID, &e.CompletedAt, &e.BuyerReviewed, &e.SellerReviewed, &e.ReviewDeadline, &e.Currency, &e.Amount, &e.SellerNet)
 	if err != nil {
 		return nil, err
 	}

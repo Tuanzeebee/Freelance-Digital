@@ -1,6 +1,7 @@
 "use client";
 
-import { motion, useReducedMotion } from 'motion/react';
+import React from 'react';
+import { motion } from 'motion/react';
 import { Loader2 } from 'lucide-react';
 
 interface LoadingOverlayProps {
@@ -10,21 +11,12 @@ interface LoadingOverlayProps {
 /** Floats over the current screen while a view switches or the session is restored:
  * a thin bar on top and a status chip, the page stays visible underneath. */
 export default function LoadingOverlay({ message }: LoadingOverlayProps) {
-  const reduceMotion = useReducedMotion();
   return (
     // Transparent shield: no click lands on the screen that is being left.
     <div className="fixed inset-0 z-[9999] cursor-progress">
       <div className="absolute top-0 inset-x-0 h-[3px] overflow-hidden bg-brand-cobalt/15">
-        {reduceMotion ? (
-          <div className="h-full w-full bg-brand-cobalt/70" />
-        ) : (
-          <motion.div
-            className="h-full w-1/3 bg-brand-cobalt"
-            initial={{ x: '-100%' }}
-            animate={{ x: '300%' }}
-            transition={{ duration: 1.1, ease: 'easeInOut', repeat: Infinity }}
-          />
-        )}
+        {/* CSS honors reduced motion without changing the server/client DOM. */}
+        <div className="h-full w-1/3 bg-brand-cobalt motion-safe:animate-[prova-loading-slide_1.1s_ease-in-out_infinite] motion-reduce:w-full motion-reduce:bg-brand-cobalt/70" />
       </div>
       <motion.div
         role="status"

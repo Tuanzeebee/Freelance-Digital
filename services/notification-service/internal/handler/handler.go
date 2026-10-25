@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -29,14 +30,16 @@ const (
 
 // Handler maps HTTP and websocket requests onto the notification usecase and the hub.
 type Handler struct {
-	uc  *usecase.NotificationUsecase
-	hub *websocket.Hub
+	uc       *usecase.NotificationUsecase
+	hub      *websocket.Hub
+	presence *usecase.PresenceUsecase
 }
 
 // New returns a Handler.
 func New(uc *usecase.NotificationUsecase, hub *websocket.Hub) *Handler {
 	return &Handler{uc: uc, hub: hub}
 }
+func (h *Handler) WithPresence(p *usecase.PresenceUsecase) *Handler { h.presence = p; return h }
 
 // Register attaches the routes. requireIdentity is goauth.InternalAuth; on /ws it runs before the
 // upgrade, so an unsigned request gets 401 and is never upgraded.
@@ -129,6 +132,38 @@ func (h *Handler) ws(conn *fiberws.Conn) {
 		return
 	}
 	defer h.hub.Unregister(user, c)
+	if h.presence != nil {
+		connection := uuid.NewString()
+		h.presence.Change(id, connection, false)
+		defer h.presence.Change(id, connection, true)
+		// The gateway answers control pings and closes upstream when its browser
+		// heartbeat expires. Only confirmed pongs renew this Redis socket lease.
+		_ = conn.SetReadDeadline(time.Now().Add(90 * time.Second))
+		conn.SetPongHandler(func(string) error {
+			h.presence.Change(id, connection, false)
+			return conn.SetReadDeadline(time.Now().Add(90 * time.Second))
+		})
+		stop := make(chan struct{})
+		var wg sync.WaitGroup
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			ticker := time.NewTicker(30 * time.Second)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-stop:
+					return
+				case <-ticker.C:
+					if err := conn.WriteControl(fiberws.PingMessage, nil, time.Now().Add(writeTimeout)); err != nil {
+						_ = conn.SetReadDeadline(time.Now())
+						return
+					}
+				}
+			}
+		}()
+		defer func() { close(stop); wg.Wait() }()
+	}
 	for {
 		if _, _, err := conn.ReadMessage(); err != nil {
 			return

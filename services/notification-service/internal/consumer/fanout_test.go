@@ -24,6 +24,18 @@ func sampleNotification() entity.Notification {
 		CreatedAt:     time.Date(2026, 10, 19, 8, 30, 0, 123456789, time.UTC),
 	}
 }
+func TestFanout_NotificationReadChange_RecipientOnly(t *testing.T) {
+	id := uuid.New()
+	raw, _ := json.Marshal(fanoutMessage{Type: "notifications.changed", RecipientID: id})
+	recipient, body, err := decodeFanout(raw)
+	if err != nil || recipient != id.String() || string(body) != `{"type":"notifications.changed"}` {
+		t.Fatal("bad notification read fanout")
+	}
+	raw, _ = json.Marshal(fanoutMessage{Type: "notifications.changed"})
+	if _, _, err := decodeFanout(raw); err == nil {
+		t.Fatal("missing recipient accepted")
+	}
+}
 
 func TestFanout_PayloadRoundTrip(t *testing.T) {
 	n := sampleNotification()
