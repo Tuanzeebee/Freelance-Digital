@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/redis/go-redis/v9"
 
 	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
 
@@ -37,6 +38,20 @@ func main() {
 	defer pool.Close()
 
 	hub := websocket.NewHub()
+	redisOptions, err := redis.ParseURL(cfg.RedisURL)
+	if err != nil {
+		log.Fatal("invalid presence REDIS_URL")
+	}
+	redisOptions.DialTimeout = 2 * time.Second
+	redisOptions.ReadTimeout = time.Second
+	redisOptions.WriteTimeout = time.Second
+	redisOptions.ContextTimeoutEnabled = true
+	rdb := redis.NewClient(redisOptions)
+	defer rdb.Close()
+	store := repository.NewStore(pool)
+	cache := repository.NewPresenceCache(rdb)
+	publisher := consumer.NewFanoutPublisher(cfg.RabbitURL)
+	presence := usecase.NewPresenceUsecase(cache, store, publisher)
 	// Stored notifications go out as notification.created; every pod's RunFanout pushes them to the
 	// sockets it holds (spec D9).
 	uc := usecase.NewNotificationUsecase(repository.NewStore(pool), consumer.NewFanoutPublisher(cfg.RabbitURL))
@@ -55,7 +70,8 @@ func main() {
 	app.Get("/health", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"status": "ok", "service": "notification-service"})
 	})
-	handler.New(uc, hub).Register(app, goauth.InternalAuth(cfg.InternalHMACSecret))
+	handler.New(uc, hub).WithPresence(presence).Register(app, goauth.InternalAuth(cfg.InternalHMACSecret))
+	handler.RegisterChat(app, goauth.InternalAuth(cfg.InternalHMACSecret), usecase.NewChatUsecase(store, publisher).WithPresence(cache).WithNotifications(publisher))
 
 	go func() {
 		log.Printf("notification-service listening on :%s", cfg.Port)

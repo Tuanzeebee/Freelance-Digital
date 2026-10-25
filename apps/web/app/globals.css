@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+@keyframes prova-loading-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+
 /* Tailwind v4: dark: variant mặc định nghe prefers-color-scheme của OS.
    Khai báo custom variant để dark: ăn theo class .dark trên <html>,
    do app toggle theme thủ công qua localStorage. */

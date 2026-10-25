@@ -1,0 +1,2 @@
+DROP INDEX chat_accounts_display_name_search;
+DROP INDEX chat_accounts_username_search;

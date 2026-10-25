@@ -44,7 +44,7 @@ const profileColumns = `
 	id, username, username_changed, display_name, avatar_url, cover_url, bio,
 	headline, country, languages, hourly_rate::text, rate_currency, availability,
 	email_verified, kyc_status, visibility, rating_avg::text, rating_count,
-	created_at, updated_at`
+	created_at, updated_at, location, timezone, contact_email, github, twitter, telegram, portfolio_url`
 
 func (r *pgProfileRepository) scan(row pgx.Row) (*entity.Profile, error) {
 	var p entity.Profile
@@ -56,7 +56,7 @@ func (r *pgProfileRepository) scan(row pgx.Row) (*entity.Profile, error) {
 		&p.ID, &p.Username, &p.UsernameChanged, &displayName, &avatarURL, &coverURL, &bio,
 		&headline, &country, &p.Languages, &hourlyRate, &p.RateCurrency, &avail,
 		&p.EmailVerified, &p.KYCStatus, &p.Visibility, &p.RatingAvg, &p.RatingCount,
-		&p.CreatedAt, &p.UpdatedAt,
+		&p.CreatedAt, &p.UpdatedAt, &p.Location, &p.Timezone, &p.ContactEmail, &p.Github, &p.Twitter, &p.Telegram, &p.PortfolioURL,
 	)
 	if err != nil {
 		return nil, err
@@ -138,10 +138,17 @@ func (r *pgProfileRepository) Update(ctx context.Context, p *entity.Profile) err
 			hourly_rate      = NULLIF($9,'')::numeric,
 			availability     = NULLIF($10,''),
 			visibility       = $11,
+location = $12,
+timezone = $13,
+contact_email = $14,
+github = $15,
+twitter = $16,
+telegram = $17,
+portfolio_url = $18,
 			updated_at       = NOW()
 		WHERE id = $1`,
 		p.ID, p.Username, p.UsernameChanged, p.DisplayName, p.Bio, p.Headline,
-		p.Country, p.Languages, p.HourlyRate, p.Availability, p.Visibility,
+		p.Country, p.Languages, p.HourlyRate, p.Availability, p.Visibility, p.Location, p.Timezone, p.ContactEmail, p.Github, p.Twitter, p.Telegram, p.PortfolioURL,
 	)
 	if isUniqueViolation(err) {
 		return fmt.Errorf("pgProfileRepository.Update: %w", ErrDuplicate)

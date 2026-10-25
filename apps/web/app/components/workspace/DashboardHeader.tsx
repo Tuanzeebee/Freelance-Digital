@@ -9,11 +9,8 @@ import {
   Globe, 
   Moon, 
   Sun, 
-  Home, 
-  LogOut, 
   CheckCircle2, 
   Layers, 
-  ChevronDown,
   X,
   Sparkles,
   ArrowRight,
@@ -27,6 +24,9 @@ import {
 } from 'lucide-react';
 import { LogoSVG } from '../shared/LogoSVG';
 import NotificationBell from '../notifications/NotificationBell';
+import { useSession } from '@/lib/session';
+import { requestOpen } from '@/lib/nav';
+import UserProfileDropdown from '../shared/UserProfileDropdown';
 
 interface DashboardHeaderProps {
   lang: 'VN' | 'EN';
@@ -55,7 +55,7 @@ export default function DashboardHeader({
   onHomeClick,
   onLogout
 }: DashboardHeaderProps) {
-  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const session = useSession();
   const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [cartItems, setCartItems] = useState([
@@ -317,26 +317,7 @@ export default function DashboardHeader({
     }
   };
 
-  const getUserInitial = () => {
-    if (currentUser?.fullName) {
-      return currentUser.fullName.charAt(0).toUpperCase();
-    }
-    return userRole === 'freelancer' ? 'M' : 'H';
-  };
 
-  const getUserDisplayName = () => {
-    if (currentUser?.fullName) return currentUser.fullName;
-    if (userRole === 'freelancer') return 'Nguyễn Minh Anh';
-    if (userRole === 'admin') return 'Admin Moderator';
-    return 'Trần Quang Huy';
-  };
-
-  const getUserEmail = () => {
-    if (currentUser?.email) return currentUser.email;
-    if (userRole === 'freelancer') return 'freelancer@prova.network';
-    if (userRole === 'admin') return 'security@prova.network';
-    return 'client@prova.network';
-  };
 
   return (
     <>
@@ -526,18 +507,7 @@ export default function DashboardHeader({
             <span className="px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase bg-emerald-500/20">L2 Sync</span>
           </div>
 
-          {/* Direct Return to Home Button */}
-          <button
-            type="button"
-            onClick={onHomeClick}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-700 border border-border-primary/50 text-text-muted hover:text-text-primary text-xs font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
-            title={lang === 'VN' ? 'Về Trang chủ' : 'Back to Home'}
-          >
-            <Home className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">{lang === 'VN' ? 'Trang chủ' : 'Home'}</span>
-          </button>
-
-          <NotificationBell lang={lang} enabled={!!currentUser} />
+          <NotificationBell lang={lang} enabled={!!session} />
 
           {/* Shopping Cart Dropdown (Nút Giỏ hàng đặt giữa nút chuông và nút đổi theme) */}
           <div className="relative">
@@ -758,148 +728,9 @@ export default function DashboardHeader({
             </AnimatePresence>
           </div>
 
-          {/* User Account Profile Menu Dropdown */}
-          <div className="relative pl-1">
-            <button
-              type="button"
-              onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
-              className="flex items-center gap-2 p-1.5 sm:px-3 sm:py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-blue-500/10 border border-border-primary/60 hover:border-brand-cobalt/30 transition-all cursor-pointer active:scale-95"
-            >
-              <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-brand-cobalt to-[#0042D0] text-white flex items-center justify-center text-xs font-extrabold shadow-sm">
-                {getUserInitial()}
-              </div>
-              <div className="hidden md:flex flex-col text-left">
-                <span className="text-xs font-bold text-text-primary leading-tight max-w-[110px] truncate">
-                  {getUserDisplayName()}
-                </span>
-                <span className="text-[10px] font-semibold text-text-muted capitalize leading-none">
-                  {userRole}
-                </span>
-              </div>
-              <ChevronDown className={`w-3.5 h-3.5 text-text-muted transition-transform duration-200 hidden sm:block ${isProfileMenuOpen ? 'rotate-180' : ''}`} />
-            </button>
-
-            <AnimatePresence>
-              {isProfileMenuOpen && (
-                <>
-                  <div className="fixed inset-0 z-40" onClick={() => setIsProfileMenuOpen(false)} />
-                  <motion.div
-                    initial={{ opacity: 0, y: 8, scale: 0.95 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 8, scale: 0.95 }}
-                    transition={{ duration: 0.15, ease: 'easeOut' }}
-                    className="absolute right-0 mt-2 z-50 w-64 bg-white dark:bg-[#121824] border border-border-primary/70 rounded-2xl shadow-2xl overflow-hidden p-2 text-left"
-                  >
-                    {/* User Info Header */}
-                    <div className="p-3 bg-slate-50 dark:bg-slate-900/50 rounded-xl mb-2">
-                      <p className="text-xs font-extrabold text-text-primary truncate">{getUserDisplayName()}</p>
-                      <p className="text-[11px] text-text-muted truncate mt-0.5">{getUserEmail()}</p>
-                      <div className="mt-2 flex items-center gap-1.5">
-                        <span className="px-2 py-0.5 rounded text-[9px] font-extrabold uppercase bg-brand-cobalt text-white">
-                          {userRole}
-                        </span>
-                        <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
-                          <CheckCircle2 className="w-3 h-3" /> KYC Verified
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Switch Roles quick selector */}
-                    {setUserRole && (
-                      <div className="px-2 py-1.5">
-                        <p className="text-[10px] font-extrabold uppercase text-text-muted tracking-wider mb-1.5">
-                          {lang === 'VN' ? 'Đổi vai trò làm việc' : 'Switch Workspace'}
-                        </p>
-                        <div className="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-slate-900/60 p-1 rounded-xl">
-                          <button
-                            onClick={() => {
-                              setUserRole('client');
-                              if (setActiveSidebar) setActiveSidebar('post-job');
-                              setIsProfileMenuOpen(false);
-                            }}
-                            className={`py-1 rounded-lg text-[9px] font-extrabold uppercase transition-all cursor-pointer ${userRole === 'client' ? 'bg-blue-600 text-white shadow-xs' : 'text-text-muted hover:text-text-primary'}`}
-                          >
-                            Client
-                          </button>
-                          <button
-                            onClick={() => {
-                              setUserRole('freelancer');
-                              if (setActiveSidebar) setActiveSidebar('job-recommendations');
-                              setIsProfileMenuOpen(false);
-                            }}
-                            className={`py-1 rounded-lg text-[9px] font-extrabold uppercase transition-all cursor-pointer ${userRole === 'freelancer' ? 'bg-blue-600 text-white shadow-xs' : 'text-text-muted hover:text-text-primary'}`}
-                          >
-                            Free
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="my-1.5 h-[1px] bg-border-primary/50" />
-
-                    {/* Navigation shortcuts inside Dashboard */}
-                    <div className="space-y-0.5">
-                      <button
-                        onClick={() => {
-                          if (setActiveSidebar) setActiveSidebar('profile');
-                          setIsProfileMenuOpen(false);
-                        }}
-                        className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold text-text-primary hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                      >
-                        <span>{lang === 'VN' ? 'Hồ sơ cá nhân' : 'My Profile'}</span>
-                        <Sparkles className="w-3.5 h-3.5 text-brand-cobalt" />
-                      </button>
-                      <button
-                        onClick={() => {
-                          if (setActiveSidebar) setActiveSidebar('wallet');
-                          setIsProfileMenuOpen(false);
-                        }}
-                        className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold text-text-primary hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                      >
-                        <span>{lang === 'VN' ? 'Ví & Doanh thu' : 'Wallet & Earnings'}</span>
-                        <span className="text-[10px] font-mono text-emerald-500 font-bold">2.500 USDC</span>
-                      </button>
-                      <button
-                        onClick={() => {
-                          if (setActiveSidebar) setActiveSidebar('settings');
-                          setIsProfileMenuOpen(false);
-                        }}
-                        className="w-full flex items-center px-3 py-2 rounded-xl text-xs font-bold text-text-primary hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                      >
-                        {lang === 'VN' ? 'Cài đặt tài khoản' : 'Account Settings'}
-                      </button>
-                    </div>
-
-                    <div className="my-1.5 h-[1px] bg-border-primary/50" />
-
-                    {/* Exit to Landing Page */}
-                    <button
-                      onClick={() => {
-                        setIsProfileMenuOpen(false);
-                        onHomeClick();
-                      }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-text-muted hover:text-text-primary hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                    >
-                      <Home className="w-3.5 h-3.5" />
-                      <span>{lang === 'VN' ? 'Quay lại Trang chủ' : 'Return to Landing Page'}</span>
-                    </button>
-
-                    {/* Logout Button */}
-                    <button
-                      onClick={() => {
-                        setIsProfileMenuOpen(false);
-                        onLogout();
-                      }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
-                    >
-                      <LogOut className="w-3.5 h-3.5" />
-                      <span>{lang === 'VN' ? 'Đăng xuất an toàn' : 'Sign Out Securely'}</span>
-                    </button>
-                  </motion.div>
-                </>
-              )}
-            </AnimatePresence>
-          </div>
+          <UserProfileDropdown lang={lang} userRole={userRole} currentUser={currentUser}
+            onNavigate={userRole === 'admin' ? undefined : tab => { if (setActiveSidebar) setActiveSidebar(tab); else requestOpen({tab}); }}
+            setUserRole={setUserRole} setActiveSidebar={setActiveSidebar} onLogout={onLogout} />
 
         </div>
 

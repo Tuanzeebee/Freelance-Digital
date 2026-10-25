@@ -191,6 +191,9 @@ func (u *ReviewUsecase) RatingSummary(ctx context.Context, accountIDs []uuid.UUI
 // EscrowCompletedEvent is the M05 contract (02 spec §12): all five fields are
 // required for the gate + portfolio to work.
 type EscrowCompletedEvent struct {
+	Currency    string    `json:"currency"`
+	Amount      string    `json:"amount"`
+	SellerNet   string    `json:"seller_net"`
 	EscrowID    uuid.UUID `json:"escrow_id"`
 	BuyerID     uuid.UUID `json:"buyer_id"`
 	SellerID    uuid.UUID `json:"seller_id"`
@@ -209,13 +212,16 @@ func (u *ReviewUsecase) HandleEscrowCompleted(ctx context.Context, body []byte) 
 	if evt.EscrowID == uuid.Nil || evt.BuyerID == uuid.Nil || evt.SellerID == uuid.Nil {
 		return fmt.Errorf("HandleEscrowCompleted: missing ids in payload (M05 contract §12)")
 	}
+	if err := validateEscrowAmounts(evt); err != nil {
+		return err
+	}
 	if evt.CompletedAt.IsZero() {
 		evt.CompletedAt = u.now()
 	}
 
 	return u.tx.WithinTx(ctx, func(r repository.Repos) error {
 		if err := r.Reviews.InsertEligibility(ctx, &entity.ReviewEligibility{
-			EscrowID: evt.EscrowID, BuyerID: evt.BuyerID, SellerID: evt.SellerID,
+			EscrowID: evt.EscrowID, BuyerID: evt.BuyerID, SellerID: evt.SellerID, Currency: evt.Currency, Amount: evt.Amount, SellerNet: evt.SellerNet,
 			CompletedAt: evt.CompletedAt, ReviewDeadline: evt.CompletedAt.Add(u.window),
 		}); err != nil {
 			return err

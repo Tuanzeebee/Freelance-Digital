@@ -5,18 +5,35 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import type { FreelancerProfileData } from '../app/components/workspace/ProfileView';
 import { api } from './api';
+import { useSession } from './session';
 
 export interface MyProfile {
+  id: string;
+  username: string;
+  avatar_url?: string;
+  bio?: string;
+  country?: string;
+  location?: string;
+  timezone?: string;
+  contact_email?: string;
+  github?: string;
+  twitter?: string;
+  telegram?: string;
+  portfolio_url?: string;
+  hourly_rate?: string;
+  kyc_status?: string;
+  updated_at?: string;
   display_name?: string;
   headline?: string;
   /** NUMERIC(3,2) as a string, e.g. "4.80". */
   rating_avg?: string;
   rating_count?: number;
-  skills?: { name?: string }[];
+  skills?: { name?: string; skill_id?: string; level?: string; years?: number }[];
 }
 
 /** GET /profiles/:username, the public view (user-service PublicProfile). */
 export interface PublicProfile {
+ location?:string; timezone?:string; contact_email?:string; github?:string; twitter?:string; telegram?:string; portfolio_url?:string;
   username: string;
   display_name?: string;
   headline?: string;
@@ -33,7 +50,37 @@ export interface PublicProfile {
 export const MY_PROFILE_KEY = ['profiles', 'me'] as const;
 
 export function useMyProfile() {
-  return useQuery({ queryKey: MY_PROFILE_KEY, queryFn: () => api<MyProfile>('/profiles/me') });
+  const accountId = useSession()?.accountId;
+  return useQuery({ queryKey: [...MY_PROFILE_KEY, accountId], queryFn: () => api<MyProfile>('/profiles/me'), enabled: !!accountId });
+}
+
+export interface ProfileUpdate { username?: string; display_name?: string; headline?: string; bio?: string; country?: string; location?: string; timezone?: string; contact_email?: string; github?: string; twitter?: string; telegram?: string; portfolio_url?: string }
+export function updateMyProfile(body: ProfileUpdate) {
+  return api<MyProfile>('/profiles/me', { method: 'PATCH', body });
+}
+
+export interface ProfileActivity { id: string; kind: string; title: string; at: string; tx_hash?: string; chain_id?: number }
+export interface ProfileOverview {
+ rating_average: string; review_count: number; completed_projects: number; nfts_owned: number;
+ linked_wallets: number; totp_enabled: boolean; reputation_score: number | null;
+ reputation_method: string; reputation_history: { at: string; score: number }[];
+ earnings: { currency: string; amount: string }[]; unknown_earnings: number;
+ activities: ProfileActivity[]; next_cursor?: string;
+}
+export function profileExplorer(chain: number | undefined, tx: string | undefined) {
+ if (!tx || !/^0x[0-9a-fA-F]{64}$/.test(tx)) return undefined;
+ const base = chain === 43113 ? 'https://testnet.snowtrace.io/tx/' : chain === 43114 ? 'https://snowtrace.io/tx/' : undefined;
+ return base ? base + tx : undefined;
+}
+export function formatProfileMoney(currency: string, amount: string) {
+ if (!/^\d+$/.test(amount)) return '—';
+ const value = BigInt(amount);
+ if (currency === 'AVAX_WEI') {
+  const digits = value.toString().padStart(19, '0');
+  const fraction = digits.slice(-18).replace(/0+$/, '');
+  return digits.slice(0,-18) + (fraction ? '.' + fraction : '') + ' AVAX';
+ }
+ return value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' ' + currency;
 }
 
 /** GET /profile-cards (user-service ProfileCard). A private profile has no card, except for its owner. */
@@ -98,7 +145,7 @@ export function toProfileData(p: PublicProfile, fb: ProfileFallback): Freelancer
     handle: `@${p.username}`,
     role: p.headline || fb.title || '',
     bio: p.bio ?? '',
-    location: p.country,
+    location: p.location || p.country, timezone:p.timezone, email:p.contact_email, github:p.github, twitter:p.twitter, telegram:p.telegram, portfolioUrl:p.portfolio_url,
     avatarUrl: fb.avatar_url,
     avatarInitials: initialsOf(name),
     skills: (p.skills ?? []).map((s) => s.name ?? '').filter(Boolean),

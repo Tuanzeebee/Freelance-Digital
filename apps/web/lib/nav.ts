@@ -16,9 +16,10 @@ export interface NavState {
   contract?: string;
   /** Tab of the open contract: "board" for its task board. */
   ctab?: string;
+  conversation?: string;
 }
 
-const KEYS = ['v', 'role', 'tab', 'job', 'contract', 'ctab'] as const;
+const KEYS = ['v', 'role', 'tab', 'job', 'contract', 'ctab', 'conversation'] as const;
 
 export function readNav(): NavState {
   const params = new URLSearchParams(window.location.search);
@@ -55,9 +56,14 @@ export interface OpenRequest {
   contractId?: string;
   /** Tab of that contract; "board" is its task board. */
   contractTab?: 'board';
+  conversationId?: string;
 }
 
 const OPEN_EVENT = 'prova:open';
+
+export function dashboardHref(tab: string, role: 'client' | 'freelancer' | 'admin' = 'client'): string {
+  return '/?' + new URLSearchParams({ v: role === 'admin' ? 'admin' : 'dashboard', role, tab });
+}
 
 /** Asks the mounted dashboard to open a screen. The header sits outside the dashboard's state, so it cannot set it directly. */
 export function requestOpen(r: OpenRequest): void {

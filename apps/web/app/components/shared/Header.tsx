@@ -2,10 +2,10 @@
 
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Moon, Sun, Menu, X, ChevronRight, LogOut, ShieldCheck, Sparkles } from 'lucide-react';
-import { useActiveWallet } from '@/lib/useActiveWallet';
+import { Moon, Sun, Menu, X, ChevronRight, ShieldCheck } from 'lucide-react';
 
 import { LogoSVG } from './LogoSVG';
+import UserProfileDropdown from './UserProfileDropdown';
 
 export function VietnamFlagSVG({ className = "w-4 h-3" }: { className?: string }) {
   return (
@@ -154,9 +154,6 @@ export default function Header({
   // effectiveUser = null cho tới khi mounted → nav bản logged-out khớp server.
   // KHÔNG đọc localStorage trong render (từng là nguyên nhân hydration error).
   const effectiveUser = mounted ? (eventUser ?? currentUser ?? null) : null;
-  // Same wallet as the wallet page (primary, else the Privy embedded wallet).
-  const activeWallet = useActiveWallet().address;
-  const walletAddress = effectiveUser ? (activeWallet ?? effectiveUser.walletAddress) : undefined;
 
   React.useEffect(() => {
     const sections = ['service', 'solutions', 'pricing', 'docs'];
@@ -187,7 +184,7 @@ export default function Header({
 
   const navLinks = [
     { label: lang === 'EN' ? 'AI Matching' : 'AI Matching', href: '#aimatching', viewId: 'aimatching' },
-    ...(effectiveUser ? [{ label: lang === 'EN' ? 'Dashboard' : 'Bảng điều khiển', href: '#dashboard', viewId: 'dashboard' }] : []),
+    ...(effectiveUser && currentView !== 'landing' ? [{ label: lang === 'EN' ? 'Dashboard' : 'Bảng điều khiển', href: '#dashboard', viewId: 'dashboard' }] : []),
     { label: lang === 'EN' ? 'Products' : 'Sản phẩm', href: '#products', viewId: 'products' },
     { label: lang === 'EN' ? 'Solutions' : 'Giải pháp', href: '#solutions' },
     { label: lang === 'EN' ? 'Pricing' : 'Bảng giá', href: '#pricing', viewId: 'pricing' },
@@ -407,49 +404,7 @@ export default function Header({
           </div>
 
           {effectiveUser ? (
-            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 max-w-[210px] sm:max-w-[280px]">
-              {/* User Profile Pill */}
-              <button
-                onClick={onDashboardClick}
-                className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-full bg-brand-cobalt/10 hover:bg-brand-cobalt/20 border border-brand-cobalt/25 text-[13px] font-semibold text-brand-cobalt dark:text-blue-400 transition-all cursor-pointer select-none active:scale-95 shadow-xs overflow-hidden max-w-[150px] sm:max-w-[200px]"
-                title={effectiveUser.email}
-              >
-                <div className="relative shrink-0">
-                  <div className="w-6 h-6 rounded-full bg-brand-cobalt text-white flex items-center justify-center text-[10px] font-extrabold shadow-xs">
-                    {effectiveUser.fullName ? effectiveUser.fullName.charAt(0).toUpperCase() : 'W'}
-                  </div>
-                  <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 border border-bg-card" />
-                </div>
-                <div className="flex flex-col text-left overflow-hidden min-w-0">
-                  <span className="truncate text-xs font-bold leading-tight text-text-primary">
-                    {effectiveUser.fullName}
-                  </span>
-                  {walletAddress && (
-                    <span className="text-[9px] font-mono text-emerald-600 dark:text-emerald-400 leading-none truncate">
-                      {walletAddress.slice(0, 6)}...{walletAddress.slice(-4)}
-                    </span>
-                  )}
-                </div>
-              </button>
-
-              {/* Star Dashboard Button: Completely removed when scaled down / compact. Only shown on ultra-wide 2xl screens */}
-              <button
-                onClick={onDashboardClick}
-                className="hidden 2xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-bold transition-all cursor-pointer shadow-xs active:scale-95 whitespace-nowrap shrink-0"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                <span>{lang === 'VN' ? 'Bảng điều khiển' : 'Dashboard'}</span>
-              </button>
-
-              {/* Logout button */}
-              <button
-                onClick={onLogout}
-                className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-text-muted hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer shrink-0"
-                title={lang === 'VN' ? 'Đăng xuất phiên làm việc' : 'Logout session'}
-              >
-                <LogOut className="w-3.5 h-3.5" />
-              </button>
-            </div>
+            <UserProfileDropdown lang={lang} currentUser={effectiveUser} onLogout={onLogout} />
           ) : (
             <div className="hidden sm:flex items-center gap-2 sm:gap-3 shrink-0">
               <button
@@ -650,42 +605,7 @@ export default function Header({
                   </button>
                 )}
 
-                {effectiveUser ? (
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-3 p-3 rounded-2xl bg-bg-secondary border border-border-primary">
-                      <div className="relative shrink-0">
-                        <div className="w-9 h-9 rounded-full bg-brand-cobalt text-white flex items-center justify-center text-xs font-extrabold shadow-xs">
-                          {effectiveUser.fullName ? effectiveUser.fullName.charAt(0).toUpperCase() : 'W'}
-                        </div>
-                        <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-bg-card" />
-                      </div>
-                      <div className="overflow-hidden">
-                        <div className="text-xs font-extrabold text-text-primary truncate">{effectiveUser.fullName}</div>
-                        <div className="text-[10px] text-text-muted truncate">{effectiveUser.email}</div>
-                        {walletAddress && (
-                          <div className="text-[9px] font-mono text-emerald-600 dark:text-emerald-400 truncate mt-0.5">
-                            {walletAddress.slice(0, 8)}...{walletAddress.slice(-6)}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <button
-                      onClick={() => { setIsMobileMenuOpen(false); if (onDashboardClick) onDashboardClick(); }}
-                      className="w-full flex items-center justify-center bg-brand-cobalt hover:bg-[#0042D0] py-3 text-white font-bold text-sm rounded-xl transition-all shadow-md shadow-[#0052FF]/10 cursor-pointer"
-                    >
-                      {lang === 'EN' ? 'Open Dashboard' : 'Mở Bảng Điều Khiển'}
-                    </button>
-
-                    <button
-                      onClick={() => { setIsMobileMenuOpen(false); if (onLogout) onLogout(); }}
-                      className="w-full flex items-center justify-center gap-2 text-xs font-bold text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 py-2.5 rounded-xl transition-all cursor-pointer"
-                    >
-                      <LogOut className="w-3.5 h-3.5" />
-                      <span>{lang === 'EN' ? 'Sign Out (Retain Wallets)' : 'Đăng xuất tài khoản'}</span>
-                    </button>
-                  </div>
-                ) : (
+                {!effectiveUser && (
                   <>
                     <button
                       onClick={() => { setIsMobileMenuOpen(false); if (onAuthClick) onAuthClick('login'); }}

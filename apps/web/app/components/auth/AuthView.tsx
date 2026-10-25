@@ -13,7 +13,8 @@ import { errorMessage } from '@/lib/api';
 import { privyLogout } from '@/lib/privy';
 import { Session, isFreshAccount, legacyProfile, siweLogin, verifyMfa } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
-import { SupportedWallet, pickWallets } from '@/lib/wallets';
+import { SupportedWallet, SUPPORTED_WALLETS, pickWallets, installedWalletProviders } from '@/lib/wallets';
+import { useWalletDiscovery } from '@/lib/walletDiscovery';
 import { CoreWalletLogo, MetaMaskLogo, OkxLogo } from '@/app/components/shared/WalletLogos';
 import WalletOnlyView from '@/app/components/wallet/WalletOnlyView';
 import { PrivyLoginContext } from './PrivyLoginGate';
@@ -95,6 +96,12 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
   const busy = busyKey ?? (privy?.status === 'exchanging' ? 'verify' : null);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [installing, setInstalling] = useState<SupportedWallet | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const requested = new URLSearchParams(window.location.search).get('wallet');
+    return SUPPORTED_WALLETS.find(wallet=>wallet.id===requested) || null;
+  });
+  useWalletDiscovery(installedWalletProviders);
 
   const { address, connector: activeConnector } = useAccount();
   const { connectAsync, connectors } = useConnect();
@@ -240,16 +247,30 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
                 )}
               </button>
             ) : (
-              <a key={w.id} href={w.installUrl} target="_blank" rel="noopener noreferrer" className={rowBtn}>
+              <a key={w.id} href={w.installUrl} target="_blank" rel="noopener noreferrer" className={rowBtn}
+                onClick={event => {
+                  const fresh = pickWallets(connectors).find(choice=>choice.wallet.id===w.id)?.connector;
+                  if (fresh) { event.preventDefault(); void walletLogin(w,fresh); return; }
+                  if (installing?.id===w.id) { event.preventDefault(); window.dispatchEvent(new Event('eip6963:requestProvider')); return; }
+                  setInstalling(w);
+                }}>
                 {walletLogo[w.id]}
                 <span className="flex-1 text-sm font-extrabold text-text-primary">{w.name}</span>
                 <span className="text-[10px] font-bold uppercase text-text-muted inline-flex items-center gap-1">
-                  <Download className="w-3.5 h-3.5" /> {tr('Cài đặt', 'Install')}
+                  <Download className="w-3.5 h-3.5" /> {installing?.id===w.id ? tr('Đang chờ ví', 'Waiting for wallet') : tr('Cài đặt', 'Install')}
                 </span>
               </a>
             ),
           )}
           {errorAlert}
+          {installing && !wallets.find(choice=>choice.wallet.id===installing.id)?.connector && <div role="status" className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950 text-sm space-y-2">
+            <p>{tr('Đang chờ '+installing.name+'. Sau khi cài, hãy hoàn tất tạo ví và mở khóa tiện ích. Prova đang tự kiểm tra kết nối.', 'Waiting for '+installing.name+'. Finish creating and unlocking the extension. Prova is checking automatically.')}</p>
+            <p>{tr('Nếu trình duyệt chưa cấp quyền cho tab này, tiếp tục ở tab Prova mới; không cần xóa cache.', 'If this browser has not injected the wallet into this tab, continue in a new Prova tab. No cache clearing is needed.')}</p>
+            <a className="block font-bold text-blue-600" href={'/?v=login&wallet='+installing.id} target="_blank" rel="noopener noreferrer">{tr('Tiếp tục kết nối ví trong tab Prova mới', 'Continue connecting in a new Prova tab')}</a>
+          </div>}
+          <p className="text-[11px] text-text-muted">
+            {tr('Cài tiện ích ví, tạo hoặc mở khóa ví, rồi quay lại Prova. Trạng thái tự cập nhật khi ví kết nối với trang; sau đó chọn ví và ký thông điệp để đăng nhập.', 'Install the extension, create or unlock your wallet, then return to Prova. Its status updates when the wallet becomes available; select it and sign a message to log in.')}
+          </p>
           <p className="text-[11px] text-text-muted pt-1">
             {tr(
               'Ký một thông điệp (EIP-4361) trên Avalanche — miễn phí, không có giao dịch.',

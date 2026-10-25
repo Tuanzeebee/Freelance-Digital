@@ -26,26 +26,33 @@ const (
 // table: id == accounts.id (1-1) and the row is created in the SAME
 // transaction as the account (CP0 D0), so no account exists without one.
 type Profile struct {
-	ID              uuid.UUID  `json:"id"`
-	Username        string     `json:"username"`
-	UsernameChanged bool       `json:"-"` // D5: one rename allowed, then immutable
-	DisplayName     string     `json:"display_name,omitempty"`
-	AvatarURL       string     `json:"avatar_url,omitempty"`
-	CoverURL        string     `json:"cover_url,omitempty"`
-	Bio             string     `json:"bio,omitempty"`
-	Headline        string     `json:"headline,omitempty"`
-	Country         string     `json:"country,omitempty"`
-	Languages       []string   `json:"languages"`
-	HourlyRate      string     `json:"hourly_rate,omitempty"` // NUMERIC as string; D2: USD only
-	RateCurrency    string     `json:"rate_currency"`
-	Availability    string     `json:"availability,omitempty"`
-	EmailVerified   bool       `json:"email_verified"`
-	KYCStatus       string     `json:"kyc_status"`
-	Visibility      string     `json:"visibility"`
-	RatingAvg       string     `json:"rating_avg"` // NUMERIC(3,2) as string
-	RatingCount     int        `json:"rating_count"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
+	Location        string    `json:"location"`
+	Timezone        string    `json:"timezone"`
+	ContactEmail    string    `json:"contact_email"`
+	Github          string    `json:"github"`
+	Twitter         string    `json:"twitter"`
+	Telegram        string    `json:"telegram"`
+	PortfolioURL    string    `json:"portfolio_url"`
+	ID              uuid.UUID `json:"id"`
+	Username        string    `json:"username"`
+	UsernameChanged bool      `json:"-"` // D5: one rename allowed, then immutable
+	DisplayName     string    `json:"display_name,omitempty"`
+	AvatarURL       string    `json:"avatar_url,omitempty"`
+	CoverURL        string    `json:"cover_url,omitempty"`
+	Bio             string    `json:"bio,omitempty"`
+	Headline        string    `json:"headline,omitempty"`
+	Country         string    `json:"country,omitempty"`
+	Languages       []string  `json:"languages"`
+	HourlyRate      string    `json:"hourly_rate,omitempty"` // NUMERIC as string; D2: USD only
+	RateCurrency    string    `json:"rate_currency"`
+	Availability    string    `json:"availability,omitempty"`
+	EmailVerified   bool      `json:"email_verified"`
+	KYCStatus       string    `json:"kyc_status"`
+	Visibility      string    `json:"visibility"`
+	RatingAvg       string    `json:"rating_avg"` // NUMERIC(3,2) as string
+	RatingCount     int       `json:"rating_count"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
 
 	// Skills is populated on read paths (JOIN profile_skills), not a column.
 	Skills []ProfileSkill `json:"skills"`

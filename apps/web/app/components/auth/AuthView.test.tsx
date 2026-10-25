@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { privyLogout } from '../../../lib/privy';
@@ -61,6 +61,37 @@ describe('AuthView closing', () => {
 });
 
 describe('AuthView wallet sign-in', () => {
+  it('replaces Install with Detected when OKX injects after installation, without reloading', async () => {
+    vi.useFakeTimers();
+    w.connectors.splice(0,w.connectors.length,{id:'prova-okx',name:'OKX Wallet'});
+    const done=vi.fn();
+    vi.mocked(siweLogin).mockResolvedValue({session:{accountId:'okx',email:'',displayName:'OKX User',roles:['CLIENT'],wallets:[],createdAt:0}});
+    const descriptor=Object.getOwnPropertyDescriptor(window,'okxwallet');
+    try {
+      render(<AuthView lang="EN" onBack={vi.fn()} onAuthSuccess={done}/>);
+      fireEvent.click(screen.getByRole('link',{name:/OKX Wallet/}));
+      expect(screen.getByRole('status').textContent).toContain('Waiting for OKX Wallet');
+      Object.defineProperty(window,'okxwallet',{configurable:true,value:{request:vi.fn()}});
+      act(()=>vi.advanceTimersByTime(1000));
+      const connect=screen.getByRole('button',{name:/OKX Wallet.*Detected/});
+      expect(screen.queryByRole('link',{name:/OKX Wallet/})).toBeNull();
+      await act(async()=>{fireEvent.click(connect);});
+      expect(done).toHaveBeenCalledTimes(1);
+      expect(w.connectAsync).toHaveBeenCalledWith({connector:expect.objectContaining({id:'prova-okx'}),chainId:43113});
+    } finally {
+      if(descriptor)Object.defineProperty(window,'okxwallet',descriptor);else Reflect.deleteProperty(window,'okxwallet');
+      cleanup();vi.useRealTimers();
+    }
+  });
+  it.each([['com.okex.wallet', 'OKX Wallet'], ['app.core.extension', 'Core']])('connects and signs with the selected %s provider', async (id, name) => {
+    w.connectors.splice(0, w.connectors.length, { id, name });
+    vi.mocked(siweLogin).mockResolvedValue({ session: { accountId: 'real', displayName: name, email: '', roles: ['CLIENT'], wallets: [], createdAt: 0 } });
+    const done = vi.fn();
+    render(<AuthView lang="EN" onBack={vi.fn()} onAuthSuccess={done} />);
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(name) }));
+    await waitFor(() => expect(done).toHaveBeenCalledTimes(1));
+    expect(w.connectAsync).toHaveBeenCalledWith({ connector: expect.objectContaining({ id }), chainId: 43113 });
+  });
   beforeEach(() => {
     vi.clearAllMocks();
     w.connectors.splice(0, w.connectors.length, { id: 'io.metamask', name: 'MetaMask' });

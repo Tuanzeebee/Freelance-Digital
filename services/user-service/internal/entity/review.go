@@ -35,6 +35,9 @@ type Review struct {
 // ReviewEligibility is the anti-fraud gate row written ONLY by the
 // escrow.completed consumer (§2.4, §4.4). POST /reviews trusts nothing else.
 type ReviewEligibility struct {
+	Currency       string    `json:"currency,omitempty"`
+	Amount         string    `json:"amount,omitempty"`
+	SellerNet      string    `json:"seller_net,omitempty"`
 	EscrowID       uuid.UUID `json:"escrow_id"`
 	BuyerID        uuid.UUID `json:"buyer_id"`
 	SellerID       uuid.UUID `json:"seller_id"`

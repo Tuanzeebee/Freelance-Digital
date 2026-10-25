@@ -143,6 +143,13 @@ func (u *ProfileUsecase) skillsOf(ctx context.Context, id uuid.UUID) ([]entity.P
 // UpdateProfileInput is a PATCH body: nil pointer = leave unchanged; empty
 // value = clear (where the column is nullable).
 type UpdateProfileInput struct {
+	Location     *string
+	Timezone     *string
+	ContactEmail *string
+	Github       *string
+	Twitter      *string
+	Telegram     *string
+	PortfolioURL *string
 	Username     *string
 	DisplayName  *string
 	Bio          *string
@@ -188,6 +195,13 @@ func (u *ProfileUsecase) UpdateOwn(ctx context.Context, accountID uuid.UUID, rol
 			p.UsernameChanged = true
 			changed = append(changed, "username")
 		}
+		applyString(&p.Location, in.Location, "location", &changed)
+		applyString(&p.Timezone, in.Timezone, "timezone", &changed)
+		applyString(&p.ContactEmail, in.ContactEmail, "contact_email", &changed)
+		applyString(&p.Github, in.Github, "github", &changed)
+		applyString(&p.Twitter, in.Twitter, "twitter", &changed)
+		applyString(&p.Telegram, in.Telegram, "telegram", &changed)
+		applyString(&p.PortfolioURL, in.PortfolioURL, "portfolio_url", &changed)
 		applyString(&p.DisplayName, in.DisplayName, "display_name", &changed)
 		applyString(&p.Bio, in.Bio, "bio", &changed)
 		applyString(&p.Headline, in.Headline, "headline", &changed)
@@ -246,6 +260,9 @@ func applyString(dst *string, src *string, name string, changed *[]string) {
 // validateProfileInput normalizes and validates a PATCH body up front, before
 // any row is locked.
 func validateProfileInput(in *UpdateProfileInput, roles []string) error {
+	if err := validateProfileContacts(in); err != nil {
+		return err
+	}
 	if in.Username != nil {
 		uname := strings.ToLower(strings.TrimSpace(*in.Username))
 		if !usernameRe.MatchString(uname) {
@@ -324,6 +341,13 @@ func isFreelancer(roles []string) bool {
 
 // PublicProfile is the §4.2 public view of a profile.
 type PublicProfile struct {
+	Location      string            `json:"location,omitempty"`
+	Timezone      string            `json:"timezone,omitempty"`
+	ContactEmail  string            `json:"contact_email,omitempty"`
+	Github        string            `json:"github,omitempty"`
+	Twitter       string            `json:"twitter,omitempty"`
+	Telegram      string            `json:"telegram,omitempty"`
+	PortfolioURL  string            `json:"portfolio_url,omitempty"`
 	Username      string            `json:"username"`
 	DisplayName   string            `json:"display_name,omitempty"`
 	Headline      string            `json:"headline,omitempty"`
@@ -374,6 +398,13 @@ func (u *ProfileUsecase) GetPublic(ctx context.Context, username string, viewerI
 
 	out := &PublicProfile{
 		Username:      p.Username,
+		Location:      p.Location,
+		Timezone:      p.Timezone,
+		ContactEmail:  p.ContactEmail,
+		Github:        p.Github,
+		Twitter:       p.Twitter,
+		Telegram:      p.Telegram,
+		PortfolioURL:  p.PortfolioURL,
 		DisplayName:   p.DisplayName,
 		Headline:      p.Headline,
 		Bio:           p.Bio,

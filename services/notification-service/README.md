@@ -6,6 +6,14 @@ new ones to the recipient's open sockets. Design: `docs/superpowers/specs/2026-1
 Every route except `/health` requires the gateway's HMAC-signed `X-User-*` headers
 (`goauth.InternalAuth`). Browsers never call this service directly; they go through the api-gateway.
 
+Chat presence uses `REDIS_URL` (default `redis://redis:6379/5`). Apply user-service
+migration `0011_account_last_seen` before deploying this version. Each WebSocket
+has an independent Redis lease; control pings run every 30s and expire after 90s.
+Conversation peers receive `online: true|false|null` and nullable `last_seen_at`
+through the existing chat list endpoint. Null means unavailable, never offline.
+Last-seen checkpoints reach user-service through RabbitMQ. See
+[`ADR-025`](../../docs/decisions/025-chat-presence.md) for failure behavior and tests.
+
 ## REST
 
 Responses use the standard envelope `{success, data, error, meta{timestamp, request_id}}`. The

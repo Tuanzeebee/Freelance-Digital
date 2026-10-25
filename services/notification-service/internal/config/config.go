@@ -19,6 +19,7 @@ type Config struct {
 	// RabbitURL is where the consumer reads job and asset events. The service starts without a
 	// reachable broker and keeps retrying; events wait in the queue (and in the producers' outboxes).
 	RabbitURL string
+	RedisURL  string
 }
 
 // Load reads configuration from the environment. Production refuses the dev HMAC secret and the
@@ -29,6 +30,7 @@ func Load() (*Config, error) {
 		DatabaseURL: getEnv("DATABASE_URL", "postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable"),
 		AppEnv:      getEnv("APP_ENV", "development"),
 		RabbitURL:   getEnv("RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/"),
+		RedisURL:    getEnv("REDIS_URL", "redis://redis:6379/5"),
 
 		InternalHMACSecret: getEnv("INTERNAL_HMAC_SECRET", "dev-internal-secret"),
 	}

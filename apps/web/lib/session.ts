@@ -12,6 +12,8 @@ export interface Session {
   accountId: string;
   email: string;
   displayName: string;
+  username?: string;
+  avatarUrl?: string;
   roles: string[];
   /** Wallet claim of the current access token (set after SIWE login). */
   wallet?: string;
@@ -77,7 +79,7 @@ export function isModerator(s: Session | null) {
 }
 
 interface MeResponse {
-  account: { id: string; email: string; username?: string; display_name?: string; created_at?: string };
+  account: { id: string; email: string; username?: string; display_name?: string; avatar_url?: string; created_at?: string };
   roles: { code: string }[] | string[];
   wallets: { wallet_address: string }[] | null;
 }
@@ -89,6 +91,8 @@ export async function loadMe(): Promise<Session> {
     accountId: me.account.id,
     email: me.account.email ?? '',
     displayName: me.account.display_name || me.account.username || me.account.email?.split('@')[0] || '',
+    username: me.account.username,
+    avatarUrl: me.account.avatar_url,
     roles: (me.roles ?? []).map((r) => (typeof r === 'string' ? r : r.code)),
     wallet: claims?.wallet,
     wallets: (me.wallets ?? []).map((w) => w.wallet_address.toLowerCase()),
@@ -96,6 +100,13 @@ export async function loadMe(): Promise<Session> {
   };
   emit(s);
   return s;
+}
+
+/** Accept only a profile saved by the server for the account still signed in. */
+export function syncSessionProfile(accountId: string, profile: { username: string; display_name?: string; avatar_url?: string }) {
+  if (current?.accountId !== accountId) return;
+  emit({ ...current, username: profile.username, displayName: profile.display_name || profile.username,
+    avatarUrl: profile.avatar_url?.match(/^https?:\/\//) ? profile.avatar_url : current.avatarUrl });
 }
 
 async function accept(p: AuthPayload): Promise<Session> {

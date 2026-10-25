@@ -269,7 +269,21 @@ make logs service=api-gateway # Xem logs
 
 ## graphify
 
+Chat User–User: see `docs/decisions/021-user-chat.md`. Text chat is owned by a separate module inside notification-service (schema `chat`); Gateway routes `/api/v1/chat/*`. Messages commit before best-effort RabbitMQ/WebSocket fan-out; REST polling recovers missed nudges. Never treat the socket as durable storage or expose confidential Job metadata through chat.
+
+Wallet/profile identity: see `docs/decisions/022-wallet-profile-identity.md`. Prefer EIP-6963 and dedicated OKX/Core providers; never open a generic wallet for another brand. Own profile reads/writes `/profiles/me`, synchronizes the session after a successful save, and uses account-scoped cache keys. Never substitute sample personal details for missing API data.
+
+Profile statistics/history: see `docs/decisions/023-profile-statistics-history.md`. Keep these sections visible with real empty states. Reuse profiles/reviews/review_eligibility/portfolio_items/audit_logs. Reputation uses verified visible reviews; no reviews means unknown. Money stays integer strings grouped by currency; audit history must never expose private authentication/KYC data.
+
+Account navigation/discovery/search: see `docs/decisions/024-account-navigation-wallet-discovery.md`. Account menu links must have real URLs and use requestOpen when the header has no sidebar setter. Detect late wallet providers without reload; never infer installation from opening a store. Chat supports Vietnamese name words and wallet addresses while excluding self/deleted/banned accounts.
+The homepage Get started CTA checks the real session (waiting for restore when needed): signed out opens login, signed in opens the role's dashboard directly. Cached display profiles alone must never trigger signed-in navigation.
+
 This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+Chat presence: see `docs/decisions/025-chat-presence.md`. Notification-service tracks each authenticated socket in Redis (30s ping, 90s expiry); never use a process-local boolean for account presence. User-service owns `accounts.last_seen_at`, updated monotonically from throttled RabbitMQ checkpoints. Only conversation participants see presence; Redis failures mean unknown, not offline.
+Header/chat notifications: see `docs/decisions/026-header-avatar-chat-notifications.md`. Render the real session avatar. New message and recipient bell notification commit atomically; retries never duplicate notifications. Chat reads clear only matching notifications up to the read sequence. Bell clicks open the conversation ID, including older threads, without switching roles.
+Public and workspace headers share UserProfileDropdown; keep logout inside that menu rather than adding a separate landing logout icon.
+Hydration: see `docs/decisions/027-hydration-safe-loading.md`. Keep initial server/client markup identical. Loading animations use CSS motion-safe/motion-reduce variants; never branch the initial DOM on a browser-only reduced-motion preference.
+Keep the application root as `<section id="prova-root">`: the bundled React runtime can mistake an externally prepended body div for a generic div root. Header and page remain server-rendered; preserve the foreign-node hydration regression test. Navbar owns the theme switch and account summary; do not duplicate those widgets in the workspace sidebar.
 
 When the user types `/graphify`, use the installed graphify skill or instructions before doing anything else.
 

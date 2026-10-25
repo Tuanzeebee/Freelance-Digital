@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log"
 	"sync"
+	"time"
 
 	"github.com/google/uuid"
 	amqp "github.com/rabbitmq/amqp091-go"
@@ -30,10 +31,11 @@ type Broadcaster interface {
 // fanoutMessage is the body of notification.created. A stored notification has no Type; a live
 // signal (usecase.Signal) has its Type and the ContractID it is about, and no Notification.
 type fanoutMessage struct {
-	RecipientID  uuid.UUID       `json:"recipient_id"`
-	Notification json.RawMessage `json:"notification,omitempty"`
-	Type         string          `json:"type,omitempty"`
-	ContractID   uuid.UUID       `json:"contract_id,omitzero"`
+	RecipientID    uuid.UUID       `json:"recipient_id"`
+	Notification   json.RawMessage `json:"notification,omitempty"`
+	Type           string          `json:"type,omitempty"`
+	ContractID     uuid.UUID       `json:"contract_id,omitzero"`
+	ConversationID uuid.UUID       `json:"conversation_id,omitzero"`
 }
 
 // signalMessage is what a client receives for a signal.
@@ -72,6 +74,25 @@ func decodeFanout(body []byte) (string, []byte, error) {
 	var m fanoutMessage
 	if err := json.Unmarshal(body, &m); err != nil {
 		return "", nil, fmt.Errorf("consumer.decodeFanout: %w", err)
+	}
+	if m.Type == "chat.changed" {
+		if m.RecipientID == uuid.Nil || m.ConversationID == uuid.Nil {
+			return "", nil, errors.New("consumer.decodeFanout: bad chat signal")
+		}
+		payload, err := json.Marshal(struct {
+			Type           string    `json:"type"`
+			ConversationID uuid.UUID `json:"conversation_id"`
+		}{m.Type, m.ConversationID})
+		if err != nil {
+			return "", nil, fmt.Errorf("consumer.decodeFanout: %w", err)
+		}
+		return m.RecipientID.String(), payload, nil
+	}
+	if m.Type == "notifications.changed" {
+		if m.RecipientID == uuid.Nil {
+			return "", nil, errors.New("consumer.decodeFanout: missing notification recipient")
+		}
+		return m.RecipientID.String(), []byte(`{"type":"notifications.changed"}`), nil
 	}
 	if m.Type != "" { // a signal: only the types this service sends
 		if m.RecipientID == uuid.Nil || m.ContractID == uuid.Nil || m.Type != usecase.SignalBoardChanged {
@@ -133,6 +154,21 @@ func (p *FanoutPublisher) Signal(ctx context.Context, s usecase.Signal) {
 }
 
 func (p *FanoutPublisher) publish(ctx context.Context, body []byte) error {
+	return p.publishTopic(ctx, TopicNotificationCreated, body)
+}
+
+func (p *FanoutPublisher) PresenceSeen(ctx context.Context, id uuid.UUID, at time.Time) error {
+	body, err := json.Marshal(struct {
+		AccountID uuid.UUID `json:"account_id"`
+		At        time.Time `json:"at"`
+	}{id, at})
+	if err != nil {
+		return fmt.Errorf("consumer.PresenceSeen: %w", err)
+	}
+	return p.publishTopic(ctx, "user.presence_seen", body)
+}
+
+func (p *FanoutPublisher) publishTopic(ctx context.Context, topic string, body []byte) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.ch == nil || p.ch.IsClosed() {
@@ -149,8 +185,8 @@ func (p *FanoutPublisher) publish(ctx context.Context, body []byte) error {
 		}
 		p.ch = ch
 	}
-	err := p.ch.PublishWithContext(ctx, usecase.ExchangePlatformEvents, TopicNotificationCreated, false, false,
-		amqp.Publishing{ContentType: "application/json", Body: body})
+	err := p.ch.PublishWithContext(ctx, usecase.ExchangePlatformEvents, topic, false, false,
+		amqp.Publishing{ContentType: "application/json", DeliveryMode: amqp.Persistent, Body: body})
 	if err != nil {
 		return fmt.Errorf("consumer.FanoutPublisher: publish: %w", err)
 	}
@@ -205,5 +241,26 @@ func fanout(ctx context.Context, url string, b Broadcaster) error {
 			}
 			b.Broadcast(user, payload)
 		}
+	}
+}
+
+// ChatChanged nudges every pod; REST recovers durable messages after reconnect.
+func (p *FanoutPublisher) ChatChanged(ctx context.Context, recipient, conversation uuid.UUID) {
+	body, err := json.Marshal(fanoutMessage{RecipientID: recipient, Type: "chat.changed", ConversationID: conversation})
+	if err == nil {
+		err = p.publish(ctx, body)
+	}
+	if err != nil {
+		log.Printf("chat live push failed: %v", err)
+	}
+}
+
+func (p *FanoutPublisher) NotificationsChanged(ctx context.Context, recipient uuid.UUID) {
+	body, err := json.Marshal(fanoutMessage{RecipientID: recipient, Type: "notifications.changed"})
+	if err == nil {
+		err = p.publish(ctx, body)
+	}
+	if err != nil {
+		log.Printf("notification read push failed: %v", err)
 	}
 }
