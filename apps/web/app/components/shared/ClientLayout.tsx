@@ -545,11 +545,11 @@ export default function ClientLayout() {
       className={`${workspaceBackground.shell} relative w-full min-h-screen bg-bg-primary text-text-primary overflow-x-hidden flex flex-col transition-colors duration-350`}
     >
       {/* Animated Top Progress Bar */}
-      <motion.div
+      {currentView !== 'onboarding' && <motion.div
         id="scroll-progress-bar"
         className="fixed top-0 left-0 right-0 h-[3px] bg-brand-cobalt origin-left z-[100] pointer-events-none"
         style={{ scaleX }}
-      />
+      />}
 
       {/* Conditional Header: Dedicated DashboardHeader when in dashboard/admin workspace, standard corporate Header elsewhere */}
       {currentView === 'dashboard' || currentView === 'admin' ? (
@@ -612,7 +612,7 @@ export default function ClientLayout() {
       )}
 
       {/* Main Content Area */}
-      <main className={`flex-grow ${currentView === 'onboarding' ? 'h-[100dvh] max-h-[100dvh] overflow-hidden' : ''}`}>
+      <main className="flex-grow">
         {renderContent()}
       </main>
 
