@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: help up up-assets up-full up-dev down logs ps build clean clean-volumes web mobile contracts \
+.PHONY: help up up-assets up-full up-dev ai-artifacts down logs ps build clean clean-volumes web mobile contracts \
 	gateway user asset escrow job matching-backfill seed-demo blockchain ai notification \
 	lint test fmt health mem migrate-up migrate-down \
 	jenkins-up jenkins-down jenkins-logs \
@@ -13,16 +13,21 @@ help: ## Show this help
 up: ## Start core services only (see profiles in docker-compose.yml)
 	docker compose up -d --build
 
-up-assets: ## Core + asset pipeline (asset-worker, ClamAV, ai-service): needed for uploads
+up-assets: ai-artifacts ## Core + asset pipeline (asset-worker, ClamAV, ai-service): needed for uploads
 	docker compose --profile worker --profile ai up -d --build
 
-up-full: ## Start every service (all compose profiles)
+up-full: ai-artifacts ## Start every service (all compose profiles)
 	docker compose --profile full up -d --build
+
+# ai-service's index, pricing models and vi->en model: the release pinned by
+# services/ai-service/artifacts.lock (no download when .artifacts/ai-service already matches).
+ai-artifacts: ## Fetch + verify the ai-service runtime artifacts (needs gh auth login)
+	bash scripts/ai-artifacts.sh fetch
 
 # Everything except obs (prometheus/grafana/loki) and the web container (~0.75GB less):
 # run the UI with `make web`. Reuses existing images — the --build of up-full is what
 # fills WSL with page cache — so pass BUILD=1 after changing service code.
-up-dev: ## Dev stack: up-full minus obs + web container, no rebuild (BUILD=1 to rebuild)
+up-dev: ai-artifacts ## Dev stack: up-full minus obs + web container, no rebuild (BUILD=1 to rebuild)
 	docker compose --profile worker --profile ai --profile chain up -d $(if $(BUILD),--build)
 
 down: ## Stop all services
@@ -34,7 +39,7 @@ logs: ## Tail logs from all services
 ps: ## Show container status
 	docker compose --profile full ps
 
-build: ## Build all docker images
+build: ai-artifacts ## Build all docker images
 	docker compose --profile full build --pull
 
 clean: ## Stop and remove containers (keeps DB/MinIO/KYC volumes)
@@ -143,7 +148,7 @@ endif
 IMAGES_COMPOSE := docker compose -f docker-compose.yml -f docker-compose.images.yml --profile full
 PROD_COMPOSE := docker compose -f docker-compose.yml -f docker-compose.images.yml -f docker-compose.prod.yml --profile full
 
-images-push: ## Build + push release images, NOT on the server (IMAGE_REGISTRY=ghcr.io/<owner> IMAGE_TAG=<sha>)
+images-push: ai-artifacts ## Build + push release images, NOT on the server (IMAGE_REGISTRY=ghcr.io/<owner> IMAGE_TAG=<sha>)
 	$(IMAGES_COMPOSE) build --pull
 	$(IMAGES_COMPOSE) push
 

@@ -467,7 +467,12 @@ services:
 
   ai-service:
     profiles: ["ai", "full"]
-    build: ./services/ai-service
+    build:
+      context: ./services/ai-service
+      # Index, pricing models and vi->en model: the release pinned by
+      # services/ai-service/artifacts.lock, fetched and verified by `make ai-artifacts`.
+      additional_contexts:
+        ai-artifacts: ./.artifacts/ai-service
     ports: ["8084:8084"]
     environment:
       # Without it the detection consumer (asset.uploaded → detection.completed)
