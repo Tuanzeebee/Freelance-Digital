@@ -1,0 +1,81 @@
+name: Deploy
+
+# Called by cd-staging.yml (every push to main) and cd-production.yml (manual). Uploads
+# the commit's release files to the environment's server and runs scripts/deploy.sh,
+# which rolls back to the previous release when the new one fails its health check.
+#
+# Per GitHub Environment (staging, production): secrets DEPLOY_HOST, DEPLOY_USER,
+# DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS; optional variable PUBLIC_WEB_URL. Production gets
+# required reviewers. Server setup: docs/runbooks/deploy.md.
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      sha:
+        type: string
+        required: true
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ vars.PUBLIC_WEB_URL }}
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false # never stop a deploy halfway
+    permissions:
+      contents: read
+      packages: read # the server pulls with this job's token
+    env:
+      ENV_NAME: ${{ inputs.environment }}
+      SHA: ${{ inputs.sha }}
+    steps:
+      - name: Check input
+        run: |
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be a full 40-character commit SHA"; exit 1; }
+          [[ "$ENV_NAME" =~ ^[a-z][a-z0-9-]*$ ]] || { echo "::error::bad environment name"; exit 1; }
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+
+      # Host key pinned (DEPLOY_KNOWN_HOSTS): no trust-on-first-use.
+      - name: SSH
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host deploy\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n  ServerAliveInterval 30\n' \
+            "$DEPLOY_HOST" "$DEPLOY_USER" > ~/.ssh/config
+
+      # Only what the production compose project reads from disk. ('services/*/migrations'
+      # without the trailing /* matches no file: a glob pathspec is not a directory prefix.)
+      - name: Upload release files
+        run: |
+          git archive --format=tar.gz HEAD \
+            docker-compose.yml docker-compose.images.yml docker-compose.prod.yml \
+            infrastructure/docker monitoring 'services/*/migrations/*' \
+            scripts/deploy.sh scripts/health-check.sh \
+            | ssh deploy "set -e; d=/opt/fdasmart/$ENV_NAME/releases/$SHA; rm -rf \$d.tmp; mkdir -p \$d.tmp; tar -xzf - -C \$d.tmp; rm -rf \$d; mv \$d.tmp \$d"
+
+      # The job token goes over stdin to docker login on the server and is logged out
+      # after: no registry credential stays there.
+      - name: Deploy
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          printf '%s\n' "$REGISTRY_TOKEN" | ssh deploy "docker login ghcr.io -u '$GITHUB_ACTOR' --password-stdin > /dev/null \
+            && trap 'docker logout ghcr.io > /dev/null' EXIT \
+            && IMAGE_REGISTRY='$registry' bash /opt/fdasmart/$ENV_NAME/releases/$SHA/scripts/deploy.sh $ENV_NAME $SHA"
