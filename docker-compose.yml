@@ -476,8 +476,10 @@ services:
       # Live freelancer index (profile.match_card events); starts empty and survives
       # restarts. The Upwork pickle stays offline benchmark data only.
       BM25_INDEX_PATH: /data/matching/bm25_platform.pkl
-      # Load the vi->en model at startup, not on the first Vietnamese match.
-      TRANSLATOR_WARMUP: "1"
+      # Dev: the vi->en model (+torch, ~600MB measured) loads on the first Vietnamese
+      # match instead of at startup. Production keeps it resident (docker-compose.prod.yml,
+      # k8s): set TRANSLATOR_WARMUP=1 in .env to do the same locally.
+      TRANSLATOR_WARMUP: ${TRANSLATOR_WARMUP:-0}
     volumes:
       - matching-data:/data/matching
       # HF model cache: the ~300MB vi->en model downloads once, not on every rebuild.
