@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# ai-service runtime artifacts (similarity index, pricing models, vi->en model), versioned as
+# GitHub releases of this repo and pinned by services/ai-service/artifacts.lock (sha256 of the
+# bundle and of every file). The ai-service image is built ONLY from a fetched, verified copy
+# (build context "ai-artifacts"); the Dockerfile re-checks it against the lock of the same commit.
+#
+#   scripts/ai-artifacts.sh fetch [dir]      download the locked release into dir (default
+#                                            .artifacts/ai-service) unless it already verifies
+#   scripts/ai-artifacts.sh verify [dir]     check dir against the lock
+#   scripts/ai-artifacts.sh pack <version>   new version from this working copy + pinned HF
+#                                            revisions; writes the tar and a new lock
+#   scripts/ai-artifacts.sh publish          create the release named in the lock, upload the
+#                                            tar, then fetch it back and verify
+#
+# fetch/publish use the GitHub CLI (gh auth login; GH_TOKEN in CI): the repo is private.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SVC="$ROOT/services/ai-service"
+LOCK="$SVC/artifacts.lock"
+WORK="$ROOT/.artifacts"
+DEST_DEFAULT="$WORK/ai-service"
+
+# vi->en model, pinned by commit AND sha256: config/tokenizer from main, weights from HF's
+# safetensors conversion (refs/pr/3) — the files transformers loaded when the matching baseline
+# was recorded (2026-10-27). "<revision> <sha256> <file>"; any source must produce these bytes.
+HF_REPO="Helsinki-NLP/opus-mt-vi-en"
+HF_PINS="
+c8d2853e77f5fae31124d993e0b35176b1c8914e 190952e8f4572e178fcadb653ed67d6fbd5a576e411b1e69b5628f3a287d40e4 config.json
+c8d2853e77f5fae31124d993e0b35176b1c8914e bdf35ed0c2adac39290be99dc3111f704270425875f4a15b21403f15c2429161 generation_config.json
+c8d2853e77f5fae31124d993e0b35176b1c8914e 9deb4f9e7bebd3876f4bf238a9eb52f2f95a1fba2210a4a8239167c55c15e67d source.spm
+c8d2853e77f5fae31124d993e0b35176b1c8914e 629182070d11db929990c603779345a11743b749f6586f224829303fa979c138 target.spm
+c8d2853e77f5fae31124d993e0b35176b1c8914e 8209e0a7ea4e8b8da5172e4c260320ab0bfd485d5735c722a084148e6e60274f tokenizer_config.json
+c8d2853e77f5fae31124d993e0b35176b1c8914e 07a5fc1c8250a0e3c503933c7e9145a9b5eee83afde59408deb640d85d79dd35 vocab.json
+5611f34634b72de0608b1238a4e02845ca285f3e a76be921841367e1a5a0db52e573a119fd5c582696d3a12ad7cc35e5437c0617 model.safetensors
+"
+
+die() { echo "ai-artifacts: $*" >&2; exit 1; }
+lock_field() { sed -n "s/^# $1: //p" "$LOCK" | head -1; }
+lock_files() { grep -v '^#' "$LOCK" | grep -c .; }
+
+verify() {
+  local dir="$1"
+  [ -f "$LOCK" ] || die "no lock file $LOCK"
+  [ -d "$dir" ] || return 1
+  local n; n=$(find "$dir" -type f | wc -l | tr -d ' ')
+  [ "$n" = "$(lock_files)" ] || { echo "ai-artifacts: $dir has $n files, lock lists $(lock_files)" >&2; return 1; }
+  (cd "$dir" && grep -v '^#' "$LOCK" | sha256sum -c --strict --quiet -)
+}
+
+fetch() {
+  local dest="${1:-$DEST_DEFAULT}" release bundle sum tmp
+  release=$(lock_field release); bundle=$(lock_field bundle); sum=$(lock_field bundle-sha256)
+  [ -n "$release" ] && [ -n "$bundle" ] && [ -n "$sum" ] || die "lock has no release/bundle/bundle-sha256"
+  if verify "$dest" 2>/dev/null; then echo "ai-artifacts: $dest matches $release"; return 0; fi
+  command -v gh >/dev/null || die "GitHub CLI (gh) not found: install it and run gh auth login"
+  mkdir -p "$WORK"; tmp=$(mktemp -d "$WORK/fetch.XXXXXX"); trap 'rm -rf "$tmp"' RETURN
+  gh release download "$release" --repo "$(repo)" --pattern "$bundle" --dir "$tmp"
+  echo "$sum  $tmp/$bundle" | sha256sum -c --strict --quiet - || die "$bundle does not match the lock"
+  rm -rf "$dest"; mkdir -p "$dest"
+  tar -xf "$tmp/$bundle" -C "$dest"
+  verify "$dest" || die "extracted files do not match the lock"
+  echo "ai-artifacts: $release -> $dest"
+}
+
+repo() { git -C "$ROOT" remote get-url origin | sed -E 's#(git@github.com:|https://github.com/)##; s#\.git$##'; }
+
+pack() {
+  local version="$1" stage tar
+  [[ "$version" =~ ^ai-artifacts-v[0-9]+$ ]] || die "version must look like ai-artifacts-v<N>"
+  [ "$(lock_field release 2>/dev/null)" != "$version" ] || die "$version is already the locked release"
+  stage="$WORK/staging/$version"; tar="$WORK/out/$version.tar"
+  [ ! -e "$tar" ] || die "$tar exists"
+  rm -rf "$stage"; mkdir -p "$stage/similarity/index" "$stage/pricing/models" "$stage/translator/opus-mt-vi-en" "$WORK/out"
+
+  # Working copy, explicit list only: what the services read at runtime.
+  cp "$SVC/app/similarity/module3_code/data/index/lsh.pkl" "$SVC/app/similarity/module3_code/data/index/docs.pkl" "$stage/similarity/index/"
+  for f in feature_pipeline.joblib metadata.json mismatch_stats.json model_p25.json model_p50.json model_p75.json model_point.json; do
+    cp "$SVC/app/pricing/models/$f" "$stage/pricing/models/"
+  done
+  # Hugging Face by commit; HF_SNAPSHOTS=<hf cache>/models--Helsinki-NLP--opus-mt-vi-en/snapshots
+  # is the fallback when the download fails. Either way the bytes must match the pinned sha256.
+  local rev sum f out
+  while read -r rev sum f; do
+    [ -n "$f" ] || continue
+    out="$stage/translator/opus-mt-vi-en/$f"
+    curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 "https://huggingface.co/$HF_REPO/resolve/$rev/$f" -o "$out" \
+      || { [ -n "${HF_SNAPSHOTS:-}" ] && cp -L "$HF_SNAPSHOTS/$rev/$f" "$out" && echo "ai-artifacts: $f from HF_SNAPSHOTS"; } \
+      || die "cannot get $f@$rev (set HF_SNAPSHOTS to a local HF cache to use it instead)"
+    echo "$sum  $out" | sha256sum -c --strict --quiet - || die "$f@$rev is not the pinned file"
+  done <<< "$HF_PINS"
+
+  # Deterministic tar: same files -> same bundle sha.
+  tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf "$tar" -C "$stage" .
+  {
+    echo "# ai-service runtime artifacts — scripts/ai-artifacts.sh. Do not edit by hand."
+    echo "# release: $version"
+    echo "# bundle: $version.tar"
+    echo "# bundle-sha256: $(sha256sum "$tar" | cut -d' ' -f1)"
+    echo "# translator: $HF_REPO main@c8d2853, model.safetensors@5611f34 (refs/pr/3), sha256-pinned in this script"
+    (cd "$stage" && find . -type f | sed 's#^\./##' | LC_ALL=C sort | xargs sha256sum | sed 's/ [*]/  /')
+  } > "$LOCK"
+  echo "ai-artifacts: packed $version ($(du -h "$tar" | cut -f1)) -> $tar; lock written:"
+  grep -v '^#' "$LOCK" | sed 's/^/  /'
+}
+
+publish() {
+  local release bundle tar check
+  release=$(lock_field release); bundle=$(lock_field bundle); tar="$WORK/out/$bundle"
+  [ -f "$tar" ] || die "$tar not found: run pack first"
+  echo "$(lock_field bundle-sha256)  $tar" | sha256sum -c --strict --quiet - || die "$tar does not match the lock"
+  command -v gh >/dev/null || die "GitHub CLI (gh) not found: install it and run gh auth login"
+  gh release create "$release" "$tar" --repo "$(repo)" --title "$release" \
+    --notes "ai-service runtime artifacts. Pinned by services/ai-service/artifacts.lock; $(lock_field translator)."
+  check="$WORK/publish-check"; rm -rf "$check"
+  fetch "$check"; rm -rf "$check"
+  echo "ai-artifacts: $release published and verified; commit services/ai-service/artifacts.lock"
+}
+
+case "${1:-}" in
+  fetch)   fetch "${2:-}" ;;
+  verify)  verify "${2:-$DEST_DEFAULT}" && echo "ai-artifacts: ${2:-$DEST_DEFAULT} matches $(lock_field release)" ;;
+  pack)    [ -n "${2:-}" ] || die "usage: pack <version>"; pack "$2" ;;
+  publish) publish ;;
+  *) sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac
