@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: help up up-assets up-full down logs ps build clean clean-volumes web mobile contracts \
+.PHONY: help up up-assets up-full up-dev down logs ps build clean clean-volumes web mobile contracts \
 	gateway user asset escrow job matching-backfill seed-demo blockchain ai notification \
 	lint test fmt health mem migrate-up migrate-down \
 	jenkins-up jenkins-down jenkins-logs \
@@ -18,6 +18,12 @@ up-assets: ## Core + asset pipeline (asset-worker, ClamAV, ai-service): needed f
 
 up-full: ## Start every service (all compose profiles)
 	docker compose --profile full up -d --build
+
+# Everything except obs (prometheus/grafana/loki) and the web container (~0.75GB less):
+# run the UI with `make web`. Reuses existing images — the --build of up-full is what
+# fills WSL with page cache — so pass BUILD=1 after changing service code.
+up-dev: ## Dev stack: up-full minus obs + web container, no rebuild (BUILD=1 to rebuild)
+	docker compose --profile worker --profile ai --profile chain up -d $(if $(BUILD),--build)
 
 down: ## Stop all services
 	docker compose --profile full down
