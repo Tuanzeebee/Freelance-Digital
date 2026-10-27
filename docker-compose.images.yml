@@ -1,0 +1,40 @@
+# Release image names, the same as CI's (cd-staging.yml): <registry>/fdasmart-<component>:<tag>.
+#   make images-push IMAGE_REGISTRY=ghcr.io/<owner> IMAGE_TAG=<git sha>   # build + push, NOT on the server
+#   make deploy-production                                               # pull + up --no-build
+# The server never builds: measured 2026-10-27, `up --build` peaks at ~2GB anon plus
+# GBs of page cache — on an 8GB VPS that competes with the running stack.
+# Kept apart from docker-compose.prod.yml so building needs no production secrets.
+# Workers reuse their service's image (one image, two entrypoints): build reset.
+
+services:
+  web:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-web:${IMAGE_TAG:?set IMAGE_TAG}
+  api-gateway:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-api-gateway:${IMAGE_TAG:?set IMAGE_TAG}
+  user-service:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-user-service:${IMAGE_TAG:?set IMAGE_TAG}
+  asset-service:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-asset-service:${IMAGE_TAG:?set IMAGE_TAG}
+  asset-worker:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-asset-service:${IMAGE_TAG:?set IMAGE_TAG}
+    build: !reset null
+  escrow-service:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-escrow-service:${IMAGE_TAG:?set IMAGE_TAG}
+  escrow-worker:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-escrow-service:${IMAGE_TAG:?set IMAGE_TAG}
+    build: !reset null
+  dispute-service:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-dispute-service:${IMAGE_TAG:?set IMAGE_TAG}
+  dispute-worker:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-dispute-service:${IMAGE_TAG:?set IMAGE_TAG}
+    build: !reset null
+  job-service:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-job-service:${IMAGE_TAG:?set IMAGE_TAG}
+  notification-service:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-notification-service:${IMAGE_TAG:?set IMAGE_TAG}
+  blockchain-service:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-blockchain-service:${IMAGE_TAG:?set IMAGE_TAG}
+  # Needs the gitignored runtime artifacts (BM25/similarity index, pricing models) in
+  # services/ai-service: build it where they exist — a CI checkout does not have them.
+  ai-service:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-ai-service:${IMAGE_TAG:?set IMAGE_TAG}
