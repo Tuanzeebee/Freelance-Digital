@@ -136,11 +136,15 @@ else
 	done
 endif
 
+# Server deploys add docker-compose.prod.yml (restart policies, private ports, prod env;
+# variables in .env.production.example).
+PROD_COMPOSE := docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile full
+
 deploy-staging: ## docker compose up the freelance-staging project (needs .env.staging)
-	docker compose --profile full -p freelance-staging --env-file .env.staging up -d --build --remove-orphans
+	$(PROD_COMPOSE) -p freelance-staging --env-file .env.staging up -d --build --remove-orphans
 
 deploy-production: ## docker compose up the freelance-prod project (needs .env.production)
-	docker compose --profile full -p freelance-prod --env-file .env.production up -d --build --remove-orphans
+	$(PROD_COMPOSE) -p freelance-prod --env-file .env.production up -d --build --remove-orphans
 
 # ---------- Jenkins (self-hosted) ----------
 jenkins-up: ## Start self-hosted Jenkins controller + agent

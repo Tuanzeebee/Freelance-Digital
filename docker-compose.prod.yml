@@ -1,0 +1,195 @@
+# Staging / production overlay for one VPS, on top of docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml \
+#     --env-file .env.production -p freelance-prod --profile full <cmd>
+#
+# (make deploy-production / deploy-staging; variables: .env.production.example).
+# Needs Docker Compose >= 2.24.4 for !override.
+#
+# - Every long-running service restarts on crash or reboot; one-shots (migrate,
+#   minio-init) keep restart "no" — unless-stopped would rerun them forever.
+# - Only web (3000), api-gateway (8080) and the MinIO S3 API (9000: browsers PUT
+#   presigned uploads) listen publicly. Everything else binds 127.0.0.1, reachable
+#   on the VPS itself (scripts/health-check.sh) or through an ssh tunnel.
+# - APP_ENV=production makes the Go services refuse dev secrets at startup; the
+#   ${VAR:?} entries below make compose refuse to start without the rest.
+# - mailhog is dev-only: real SMTP is required.
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+x-run: &run
+  <<: *logging
+  restart: unless-stopped
+
+services:
+  postgres:
+    <<: *run
+    stop_grace_period: 30s
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    ports: !override ["127.0.0.1:5432:5432"]
+
+  rabbitmq:
+    <<: *run
+    stop_grace_period: 30s
+    environment:
+      # Applied when the rabbitmq-data volume is first created.
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?set RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD}
+    ports: !override ["127.0.0.1:5672:5672", "127.0.0.1:15672:15672"]
+
+  redis:
+    <<: *run
+    ports: !override ["127.0.0.1:6379:6379"]
+
+  mailhog:
+    profiles: ["mail-dev"]
+
+  web:
+    <<: *run
+
+  api-gateway:
+    <<: *run
+
+  user-service:
+    <<: *run
+    environment:
+      APP_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      RABBITMQ_URL: ${RABBITMQ_URL:?set RABBITMQ_URL}
+      SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST}
+      APP_URL: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}
+      SIWE_URI: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}
+      SIWE_DOMAIN: ${PUBLIC_WEB_HOST:?set PUBLIC_WEB_HOST}
+      MEDIA_BASE_URL: ${PUBLIC_API_URL:?set PUBLIC_API_URL}/media
+    ports: !override ["127.0.0.1:8081:8081"]
+    depends_on:
+      mailhog: { condition: service_started, required: false }
+
+  asset-service:
+    <<: *run
+    environment: &asset-prod-env
+      APP_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      RABBITMQ_URL: ${RABBITMQ_URL:?set RABBITMQ_URL}
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:?set MINIO_PUBLIC_ENDPOINT}
+    ports: !override ["127.0.0.1:8082:8082"]
+
+  asset-worker:
+    <<: *run
+    environment: *asset-prod-env
+
+  escrow-service:
+    <<: *run
+    environment: &escrow-prod-env
+      APP_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      RABBITMQ_URL: ${RABBITMQ_URL:?set RABBITMQ_URL}
+    ports: !override ["127.0.0.1:8086:8086"]
+
+  escrow-worker:
+    <<: *run
+    environment: *escrow-prod-env
+
+  dispute-service:
+    <<: *run
+    environment: &dispute-prod-env
+      APP_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      RABBITMQ_URL: ${RABBITMQ_URL:?set RABBITMQ_URL}
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:?set MINIO_PUBLIC_ENDPOINT}
+      SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST}
+      PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}
+    ports: !override ["127.0.0.1:8087:8087"]
+    depends_on:
+      mailhog: { condition: service_started, required: false }
+
+  dispute-worker:
+    <<: *run
+    environment: *dispute-prod-env
+
+  job-service:
+    <<: *run
+    environment:
+      APP_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      RABBITMQ_URL: ${RABBITMQ_URL:?set RABBITMQ_URL}
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:?set MINIO_PUBLIC_ENDPOINT}
+    ports: !override ["127.0.0.1:8088:8088"]
+
+  notification-service:
+    <<: *run
+    environment:
+      APP_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      RABBITMQ_URL: ${RABBITMQ_URL:?set RABBITMQ_URL}
+    ports: !override ["127.0.0.1:8085:8085"]
+
+  blockchain-service:
+    <<: *run
+    environment:
+      RABBITMQ_URL: ${RABBITMQ_URL:?set RABBITMQ_URL}
+    ports: !override ["127.0.0.1:8083:8083"]
+
+  ai-service:
+    <<: *run
+    environment:
+      RABBITMQ_URL: ${RABBITMQ_URL:?set RABBITMQ_URL}
+      # Keep the vi->en model resident: a cold load takes tens of seconds.
+      TRANSLATOR_WARMUP: "1"
+    ports: !override ["127.0.0.1:8084:8084"]
+
+  minio:
+    <<: *run
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+      MINIO_API_CORS_ALLOW_ORIGIN: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}
+    ports: !override ["9000:9000", "127.0.0.1:9001:9001"]
+
+  minio-init:
+    <<: *logging
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+
+  migrate:
+    <<: *logging
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+    command:
+      - |
+        set -e
+        for dir in /services/*/migrations; do
+          svc=$$(basename $$(dirname "$$dir"))
+          echo "==> $$svc"
+          migrate -path "$$dir" -database "$$DATABASE_URL&x-migrations-table=$$(echo "$$svc" | tr - _)_schema_migrations" up
+        done
+
+  meilisearch:
+    <<: *run
+    environment:
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?set MEILI_MASTER_KEY}
+      MEILI_ENV: production
+    ports: !override ["127.0.0.1:7700:7700"]
+
+  clamav:
+    <<: *run
+    ports: !override ["127.0.0.1:3310:3310"]
+
+  prometheus:
+    <<: *run
+    ports: !override ["127.0.0.1:9090:9090"]
+
+  grafana:
+    <<: *run
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD}
+    ports: !override ["127.0.0.1:3001:3000"]
+
+  loki:
+    <<: *run
+    ports: !override ["127.0.0.1:3100:3100"]
