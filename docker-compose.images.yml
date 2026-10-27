@@ -34,7 +34,7 @@ services:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-notification-service:${IMAGE_TAG:?set IMAGE_TAG}
   blockchain-service:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-blockchain-service:${IMAGE_TAG:?set IMAGE_TAG}
-  # Needs the gitignored runtime artifacts (BM25/similarity index, pricing models) in
-  # services/ai-service: build it where they exist — a CI checkout does not have them.
+  # Runtime artifacts: `make ai-artifacts` (CI: scripts/ai-artifacts.sh fetch) first;
+  # the build context "ai-artifacts" comes from docker-compose.yml.
   ai-service:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-ai-service:${IMAGE_TAG:?set IMAGE_TAG}
