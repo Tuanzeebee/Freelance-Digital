@@ -2,3 +2,5 @@ infrastructure/docker/clamav/*.conf text eol=lf
 infrastructure/docker/rabbitmq/*.conf text eol=lf
 services/ai-service/artifacts.lock text eol=lf
 scripts/ai-artifacts.sh text eol=lf
+scripts/deploy.sh text eol=lf
+scripts/health-check.sh text eol=lf
