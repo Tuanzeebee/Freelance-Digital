@@ -49,16 +49,21 @@ verify() {
 }
 
 fetch() {
-  local dest="${1:-$DEST_DEFAULT}" release bundle sum tmp
+  local dest="${1:-$DEST_DEFAULT}" release bundle sum i
   release=$(lock_field release); bundle=$(lock_field bundle); sum=$(lock_field bundle-sha256)
   [ -n "$release" ] && [ -n "$bundle" ] && [ -n "$sum" ] || die "lock has no release/bundle/bundle-sha256"
   if verify "$dest" 2>/dev/null; then echo "ai-artifacts: $dest matches $release"; return 0; fi
   command -v gh >/dev/null || die "GitHub CLI (gh) not found: install it and run gh auth login"
-  mkdir -p "$WORK"; tmp=$(mktemp -d "$WORK/fetch.XXXXXX"); trap 'rm -rf "$tmp"' RETURN
-  gh release download "$release" --repo "$(repo)" --pattern "$bundle" --dir "$tmp"
-  echo "$sum  $tmp/$bundle" | sha256sum -c --strict --quiet - || die "$bundle does not match the lock"
+  # Global + EXIT trap: the partial download is removed on failure too.
+  mkdir -p "$WORK"; FETCH_TMP=$(mktemp -d "$WORK/fetch.XXXXXX"); trap 'rm -rf "$FETCH_TMP"' EXIT
+  for i in 1 2 3; do
+    gh release download "$release" --repo "$(repo)" --pattern "$bundle" --dir "$FETCH_TMP" --clobber && break
+    [ "$i" != 3 ] || die "cannot download $bundle from $release"
+    echo "ai-artifacts: download failed, retrying ($i/2)" >&2; sleep $((i * 5))
+  done
+  echo "$sum  $FETCH_TMP/$bundle" | sha256sum -c --strict --quiet - || die "$bundle does not match the lock"
   rm -rf "$dest"; mkdir -p "$dest"
-  tar -xf "$tmp/$bundle" -C "$dest"
+  tar -xf "$FETCH_TMP/$bundle" -C "$dest"
   verify "$dest" || die "extracted files do not match the lock"
   echo "ai-artifacts: $release -> $dest"
 }
