@@ -1,14 +1,14 @@
 name: CD - Production
 
+# Manual only. (A `release: published` trigger also fired on ai-service artifact
+# releases, which are GitHub releases too.)
 on:
   workflow_dispatch:
     inputs:
       image_tag:
-        description: "Git SHA (from staging) to promote to production"
+        description: "Full commit SHA on main whose images (built by CD - Staging) go to production"
         required: true
         type: string
-  release:
-    types: [published]
 
 concurrency:
   group: cd-production
@@ -19,38 +19,30 @@ env:
 
 jobs:
   # ─────────────────────────────────────────────
-  # Promote images: staging → production
+  # Promote images: :<sha> → :production, all or none
   # ─────────────────────────────────────────────
   promote-images:
-    name: Promote images — ${{ matrix.component }}
+    name: Promote images
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
 
-    strategy:
-      fail-fast: false
-      matrix:
-        component:
-          - api-gateway
-          - user-service
-          - asset-service
-          - blockchain-service
-          - notification-service
-          - ai-service
-          - web
-
     outputs:
-      image_sha: ${{ steps.resolve.outputs.sha }}
+      image_sha: ${{ steps.promote.outputs.sha }}
 
     steps:
+      - name: Check input
+        env:
+          SHA: ${{ inputs.image_tag }}
+        run: |
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::image_tag must be a full 40-character commit SHA"; exit 1; }
+
+      # The image list comes from that commit's compose files: exactly what its deploy pulls.
       - name: Checkout
         uses: actions/checkout@v4
-
-      # 🔑 FIX: GHCR repository MUST be lowercase
-      - name: Normalize repository owner
-        run: |
-          echo "OWNER_LC=${GITHUB_REPOSITORY_OWNER,,}" >> $GITHUB_ENV
+        with:
+          ref: ${{ inputs.image_tag }}
 
       - name: Login to GHCR
         uses: docker/login-action@v3
@@ -59,26 +51,25 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Resolve image tag
-        id: resolve
+      # Registry-side retag (manifest list + attestations kept, nothing pulled). Every
+      # image is checked before any tag moves, so production never mixes two commits.
+      - name: Promote
+        id: promote
+        env:
+          SHA: ${{ inputs.image_tag }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "sha=${{ inputs.image_tag }}" >> $GITHUB_OUTPUT
-          else
-            echo "sha=${{ github.sha }}" >> $GITHUB_OUTPUT
-          fi
-
-      - name: Promote staging image → production
-        run: |
-          SOURCE=ghcr.io/${{ env.OWNER_LC }}/fdasmart-${{ matrix.component }}:${{ steps.resolve.outputs.sha }}
-          TARGET_PROD=ghcr.io/${{ env.OWNER_LC }}/fdasmart-${{ matrix.component }}:production
-          TARGET_VER=ghcr.io/${{ env.OWNER_LC }}/fdasmart-${{ matrix.component }}:${{ github.ref_name }}
-
-          docker pull $SOURCE
-          docker tag  $SOURCE $TARGET_PROD
-          docker tag  $SOURCE $TARGET_VER
-          docker push $TARGET_PROD
-          docker push $TARGET_VER
+          set -o pipefail
+          export IMAGE_REGISTRY="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" IMAGE_TAG="$SHA"
+          images=$(docker compose -f docker-compose.yml -f docker-compose.images.yml --profile full config --images | grep "^$IMAGE_REGISTRY/" | sort -u)
+          echo "$images"
+          [ -n "$images" ] || { echo "::error::no release images in docker-compose.images.yml"; exit 1; }
+          for img in $images; do
+            docker buildx imagetools inspect "$img" > /dev/null || { echo "::error::$img not found: was CD - Staging green for $SHA?"; exit 1; }
+          done
+          for img in $images; do
+            docker buildx imagetools create --tag "${img%:*}:production" "$img"
+          done
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
 
   # ─────────────────────────────────────────────
   # Deploy to Production (Helm)
