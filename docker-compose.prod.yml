@@ -31,6 +31,9 @@ services:
     mem_limit: 2g
     oom_score_adj: -500
     stop_grace_period: 30s
+    # Replaces the base command: keep max_connections. 512MB cache on an 8GB box
+    # shared with every other service (the dev default is ~128MB).
+    command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=512MB"]
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
     ports: !override ["127.0.0.1:5432:5432"]
@@ -47,6 +50,14 @@ services:
   redis:
     <<: *run
     mem_limit: 384m
+    # Redis holds state, not just cache: JWT denylist, OTP/MFA/reset tokens, SIWE
+    # nonces, download grants, rate-limit counters. All carry TTLs, so ANY eviction
+    # policy (volatile-* included) could silently drop them: keep noeviction — at
+    # the cap writes fail loudly while reads keep working. ~1MB used (2026-10-27).
+    # AOF (fsync every second) + a volume: a restart keeps revoked tokens revoked.
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction", "--appendonly", "yes", "--appendfsync", "everysec"]
+    volumes:
+      - redis-data:/data
     ports: !override ["127.0.0.1:6379:6379"]
 
   mailhog:
@@ -216,3 +227,6 @@ services:
   loki:
     <<: *run
     ports: !override ["127.0.0.1:3100:3100"]
+
+volumes:
+  redis-data:
