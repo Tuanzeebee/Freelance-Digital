@@ -1,9 +1,10 @@
 # Staging / production overlay for one VPS, on top of docker-compose.yml:
 #
-#   docker compose -f docker-compose.yml -f docker-compose.prod.yml \
-#     --env-file .env.production -p freelance-prod --profile full <cmd>
+#   docker compose -f docker-compose.yml -f docker-compose.images.yml -f docker-compose.prod.yml \
+#     --env-file /opt/fdasmart/<env>/.env -p freelance-<env> --profile full <cmd>
 #
-# (make deploy-production / deploy-staging; variables: .env.production.example).
+# (scripts/deploy.sh runs exactly this, docs/runbooks/deploy.md; variables:
+# .env.production.example).
 # Needs Docker Compose >= 2.24.4 for !override.
 #
 # - Every long-running service restarts on crash or reboot; one-shots (migrate,

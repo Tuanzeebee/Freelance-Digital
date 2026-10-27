@@ -1,6 +1,6 @@
 # Release image names, the same as CI's (cd-staging.yml): <registry>/fdasmart-<component>:<tag>.
 #   make images-push IMAGE_REGISTRY=ghcr.io/<owner> IMAGE_TAG=<git sha>   # build + push, NOT on the server
-#   make deploy-production                                               # pull + up --no-build
+#   scripts/deploy.sh on the server (CI: deploy.yml)                     # pull + up --no-build
 # The server never builds: measured 2026-10-27, `up --build` peaks at ~2GB anon plus
 # GBs of page cache — on an 8GB VPS that competes with the running stack.
 # Kept apart from docker-compose.prod.yml so building needs no production secrets.

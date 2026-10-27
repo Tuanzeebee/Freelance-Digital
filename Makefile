@@ -3,8 +3,7 @@ SHELL := /bin/bash
 .PHONY: help up up-assets up-full up-dev ai-artifacts down logs ps build clean clean-volumes web mobile contracts \
 	gateway user asset escrow job matching-backfill seed-demo blockchain ai notification \
 	lint test fmt health mem migrate-up migrate-down \
-	jenkins-up jenkins-down jenkins-logs \
-	deploy-staging deploy-production
+	jenkins-up jenkins-down jenkins-logs
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
@@ -142,23 +141,13 @@ else
 	done
 endif
 
-# Release images are built off the server and pulled there (docker-compose.images.yml);
-# server deploys add docker-compose.prod.yml (restart policies, private ports, prod env;
-# variables in .env.production.example, plus IMAGE_REGISTRY and IMAGE_TAG).
+# Release images are built off the server (CI: cd-staging.yml) and pulled there. Deploys
+# are GitHub Actions over SSH running scripts/deploy.sh: docs/runbooks/deploy.md.
 IMAGES_COMPOSE := docker compose -f docker-compose.yml -f docker-compose.images.yml --profile full
-PROD_COMPOSE := docker compose -f docker-compose.yml -f docker-compose.images.yml -f docker-compose.prod.yml --profile full
 
 images-push: ai-artifacts ## Build + push release images, NOT on the server (IMAGE_REGISTRY=ghcr.io/<owner> IMAGE_TAG=<sha>)
 	$(IMAGES_COMPOSE) build --pull
 	$(IMAGES_COMPOSE) push
-
-deploy-staging: ## Pull + start the freelance-staging project, no build (needs .env.staging)
-	$(PROD_COMPOSE) -p freelance-staging --env-file .env.staging pull
-	$(PROD_COMPOSE) -p freelance-staging --env-file .env.staging up -d --no-build --remove-orphans
-
-deploy-production: ## Pull + start the freelance-prod project, no build (needs .env.production)
-	$(PROD_COMPOSE) -p freelance-prod --env-file .env.production pull
-	$(PROD_COMPOSE) -p freelance-prod --env-file .env.production up -d --no-build --remove-orphans
 
 # ---------- Jenkins (self-hosted) ----------
 jenkins-up: ## Start self-hosted Jenkins controller + agent
