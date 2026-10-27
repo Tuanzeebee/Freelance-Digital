@@ -15,6 +15,9 @@ services:
   # ---------- Backing infra ----------
   postgres:
     image: postgres:16-alpine
+    # 9 pgx pools (6 services + 3 workers) x MaxConns 20 = 180 > the default 100:
+    # a burst would get "too many clients". Each idle slot costs a few KB.
+    command: ["postgres", "-c", "max_connections=200"]
     environment:
       POSTGRES_USER: freelance
       POSTGRES_PASSWORD: freelance
