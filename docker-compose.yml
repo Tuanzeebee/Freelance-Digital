@@ -480,6 +480,9 @@ services:
       # match instead of at startup. Production keeps it resident (docker-compose.prod.yml,
       # k8s): set TRANSLATOR_WARMUP=1 in .env to do the same locally.
       TRANSLATOR_WARMUP: ${TRANSLATOR_WARMUP:-0}
+      # Same for the pricing artifacts (pandas/sklearn/xgboost, ~150MB): first
+      # /suggest-price loads them. Production warms both at startup.
+      PRICING_WARMUP: ${PRICING_WARMUP:-0}
     volumes:
       - matching-data:/data/matching
       # HF model cache: the ~300MB vi->en model downloads once, not on every rebuild.

@@ -7,6 +7,7 @@ GET  /test-ui       : trang test end-to-end detection → preset tự điền �
 Giá trả về là GỢI Ý THAM KHẢO (proxy Fiverr/Upwork) — seller quyết định cuối (§2).
 """
 
+import os
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
@@ -19,18 +20,27 @@ from app.pricing.schemas import (
     SuggestPriceRequest,
     SuggestPriceResponse,
 )
-from app.pricing.service import get_service
 
 router = APIRouter()
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
+def get_service():
+    # pandas/sklearn/xgboost (~150MB resident, đo 2026-10-27) chỉ import khi cần.
+    from app.pricing.service import get_service as _get
+
+    return _get()
+
+
 @router.on_event("startup")
 def _warmup() -> None:
     """Load artifact lúc app khởi động thay vì lười ở request đầu tiên (~4,5s import
     + init) — production nhiều replica thì mỗi pod nóng máy trước khi nhận traffic.
-    Thiếu artifact → app vẫn lên, /health báo degraded."""
+    Thiếu artifact → app vẫn lên, /health báo degraded.
+    PRICING_WARMUP=0 (compose dev) bỏ warmup: ~150MB RAM tới request đầu tiên."""
+    if os.getenv("PRICING_WARMUP", "1") == "0":
+        return
     try:
         get_service()
     except FileNotFoundError:
