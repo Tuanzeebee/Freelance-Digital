@@ -195,7 +195,7 @@ services:
     command:
       - |
         set -e
-        for dir in /services/*/migrations; do
+        for dir in /services/user-service/migrations $$(ls -d /services/*/migrations | grep -v /user-service/); do
           svc=$$(basename $$(dirname "$$dir"))
           echo "==> $$svc"
           migrate -path "$$dir" -database "$$DATABASE_URL&x-migrations-table=$$(echo "$$svc" | tr - _)_schema_migrations" up

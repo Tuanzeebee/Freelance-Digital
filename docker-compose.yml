@@ -403,6 +403,8 @@ services:
     # Applies every services/*/migrations (each with its own version table, same as
     # `make migrate-up`) before the services start; "no change" when the DB is current.
     # Without it a fresh or older DB answers 500 "relation does not exist".
+    # user-service first: it owns accounts, which other services reference
+    # (notification-service chat); alphabetical order fails on a fresh DB.
     image: migrate/migrate:v4.18.1
     volumes:
       - ./services:/services:ro
@@ -410,7 +412,7 @@ services:
     command:
       - |
         set -e
-        for dir in /services/*/migrations; do
+        for dir in /services/user-service/migrations $$(ls -d /services/*/migrations | grep -v /user-service/); do
           svc=$$(basename $$(dirname "$$dir"))
           echo "==> $$svc"
           migrate -path "$$dir" -database "postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable&x-migrations-table=$$(echo "$$svc" | tr - _)_schema_migrations" up

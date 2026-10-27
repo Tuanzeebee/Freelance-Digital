@@ -112,11 +112,12 @@ mem: ## Read-only RAM snapshot to mem-audit/ (LABEL=name; Windows side: scripts/
 # (<service>_schema_migrations). With the default shared schema_migrations the
 # version numbers of different services collide and migrations are silently
 # skipped. $DATABASE_URL must already carry a '?' query string.
+# user-service goes first: it owns accounts, which other services reference.
 migrate-up: ## Apply all up migrations across every service
 ifneq ($(filter Windows_NT,$(OS))$(findstring cmd.exe,$(COMSPEC)$(ComSpec)),)
 	powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/migrate.ps1 -Direction up
 else
-	@for dir in services/*/migrations; do \
+	@for dir in services/user-service/migrations $$(ls -d services/*/migrations | grep -v /user-service/); do \
 	  [ -d "$$dir" ] || continue; \
 	  table=$$(basename $$(dirname "$$dir") | tr - _)_schema_migrations; \
 	  echo "==> migrate up: $$dir ($$table)"; \
