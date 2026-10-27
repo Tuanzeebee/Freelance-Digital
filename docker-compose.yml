@@ -36,6 +36,8 @@ services:
     hostname: rabbitmq
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
+      # Memory watermark below mem_limit (the default is computed from host RAM).
+      - ./infrastructure/docker/rabbitmq/20-memory.conf:/etc/rabbitmq/conf.d/20-memory.conf:ro
     ports: ["5672:5672", "15672:15672"]
     mem_limit: 1g
     # Dependents wait for AMQP to accept connections, not just container start
