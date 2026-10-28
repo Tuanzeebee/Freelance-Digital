@@ -27,7 +27,9 @@ vi.mock('../landing/ReviewsSection',()=>({default:()=>null}));
 vi.mock('../landing/MetricsSection',()=>({default:()=>null}));
 vi.mock('../landing/Footer',()=>({default:()=>null}));
 
-const session=(role:string):Session=>({accountId:'self',email:'',displayName:'Real User',roles:[role],wallets:[],createdAt:Date.now()});
+// A returning account by default; fresh() is one the server has not seen finish the survey.
+const session=(role:string):Session=>({accountId:'self',email:'',displayName:'Real User',roles:[role],wallets:[],createdAt:Date.now(),onboardingCompletedAt:Date.now()});
+const fresh=(role:string):Session=>({...session(role),onboardingCompletedAt:undefined});
 beforeEach(()=>{
  m.session=null;m.restore.mockReset().mockImplementation(async()=>m.session);m.complete.mockReset();
  window.history.replaceState(null,'','/');localStorage.clear();vi.spyOn(window,'scrollTo').mockImplementation(()=>{});
@@ -66,11 +68,11 @@ describe('homepage Get started',()=>{
   expect(screen.queryByRole('heading',{name:'Bạn tham gia Prova với tư cách nào?'})).toBeNull();
  });
  it('shows the survey to an older account the server has not seen finish it',async()=>{
-  m.session={...session('FREELANCER'),createdAt:Date.now()-3_600_000};window.history.replaceState(null,'','/?v=onboarding');render(<ClientLayout/>);
+  m.session={...fresh('FREELANCER'),createdAt:Date.now()-3_600_000};window.history.replaceState(null,'','/?v=onboarding');render(<ClientLayout/>);
   expect(await screen.findByRole('heading',{name:'Bạn tham gia Prova với tư cách nào?'})).toBeTruthy();
  });
  it('saves the survey on the server before opening the workspace',async()=>{
-  m.session=session('FREELANCER');window.history.replaceState(null,'','/?v=onboarding');render(<ClientLayout/>);
+  m.session=fresh('FREELANCER');window.history.replaceState(null,'','/?v=onboarding');render(<ClientLayout/>);
   await screen.findByRole('heading',{name:'Bạn tham gia Prova với tư cách nào?'});
   for(let i=0;i<4;i++)fireEvent.click(screen.getByRole('button',{name:'Tiếp tục'}));
   let saved!:()=>void;m.complete.mockReturnValue(new Promise<void>(r=>{saved=r;}));
@@ -78,11 +80,23 @@ describe('homepage Get started',()=>{
   expect(m.complete).toHaveBeenCalledWith({role:'freelancer',source:'youtube',domains:['web3_blockchain','ui_ux_design'],primaryGoal:'smart_escrow'});
   await new Promise(r=>setTimeout(r,600));
   expect(screen.queryByTestId('dashboard')).toBeNull();
-  await act(async()=>saved());
+  // Like the real completeOnboarding: /me now carries the completion time.
+  await act(async()=>{m.session=session('FREELANCER');saved();});
   expect((await screen.findByTestId('dashboard')).textContent).toBe('freelancer:job-recommendations');
  });
  it('keeps a brand-new account on ?v=onboarding until it finishes the survey',async()=>{
-  m.session=session('FREELANCER');window.history.replaceState(null,'','/?v=onboarding');render(<ClientLayout/>);
+  m.session=fresh('FREELANCER');window.history.replaceState(null,'','/?v=onboarding');render(<ClientLayout/>);
+  expect(await screen.findByRole('heading',{name:'Bạn tham gia Prova với tư cách nào?'})).toBeTruthy();
+  expect(screen.queryByTestId('dashboard')).toBeNull();
+ });
+ it.each([['dashboard','FREELANCER'],['admin','ADMIN']])('sends an account that has not finished the survey from ?v=%s to the survey',async(view,role)=>{
+  m.session=fresh(role);window.history.replaceState(null,'',`/?v=${view}`);render(<ClientLayout/>);
+  expect(await screen.findByRole('heading',{name:'Bạn tham gia Prova với tư cách nào?'})).toBeTruthy();
+  expect(screen.queryByTestId('dashboard')).toBeNull();
+ });
+ it('Get started opens the survey for an account that has not finished it',async()=>{
+  m.session=fresh('CLIENT');render(<ClientLayout/>);
+  fireEvent.click(screen.getByRole('link',{name:/Bắt đầu ngay/}));
   expect(await screen.findByRole('heading',{name:'Bạn tham gia Prova với tư cách nào?'})).toBeTruthy();
   expect(screen.queryByTestId('dashboard')).toBeNull();
  });

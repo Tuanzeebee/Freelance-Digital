@@ -76,7 +76,13 @@ export default function ClientLayout() {
   }, []);
 
   // SPA view state - includes dedicated 'onboarding' page
-  const [currentView, setCurrentView] = useState<View>('landing');
+  const [currentView, setViewState] = useState<View>('landing');
+  // The one gate into the workspace (links, buttons, ?v= reloads): an account
+  // that has not finished the first-sign-in survey gets the survey instead.
+  const setCurrentView = (view: View) => {
+    const s = getSession();
+    setViewState((view === 'dashboard' || view === 'admin') && s && needsOnboarding(s) ? 'onboarding' : view);
+  };
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
   const [onboardingInitialRole, setOnboardingInitialRole] = useState<'client' | 'freelancer' | 'admin'>('freelancer');
@@ -581,14 +587,7 @@ export default function ClientLayout() {
             onHomeClick={() => navigateWithLoading('landing', 'Đang quay lại trang chủ an toàn...', 'Routing safely back to homepage...')}
             onAIMatchingClick={() => navigateWithLoading('aimatching', 'Đang khởi tạo hệ thống ghép cặp AI...', 'Initializing secure AI matchmaking metrics...')}
             onEscrowClick={() => navigateWithLoading('escrow', 'Đang thiết lập cổng giao dịch ký quỹ bảo chứng...', 'Establishing decentralized smart escrow gateway...')}
-            onDashboardClick={() => {
-              const session = getSession();
-              if (session && needsOnboarding(session)) {
-                navigateWithLoading('onboarding', 'Vui lòng hoàn thành khảo sát để mở khóa Bảng điều khiển...', 'Please complete mandatory survey to unlock Dashboard...');
-              } else {
-                navigateWithLoading('dashboard', 'Đang đồng bộ dữ liệu hoạt động...', 'Synchronizing secure performance and balance metrics...');
-              }
-            }}
+            onDashboardClick={() => navigateWithLoading('dashboard', 'Đang đồng bộ dữ liệu hoạt động...', 'Synchronizing secure performance and balance metrics...')}
             onAdminClick={() => {
               if (currentUser?.role === 'admin') {
                 navigateWithLoading('admin', 'Đang kết nối trung tâm kiểm duyệt admin...', 'Connecting secure admin audit center...');
@@ -598,14 +597,7 @@ export default function ClientLayout() {
             }}
             onProductsClick={() => navigateWithLoading('products', 'Đang tải danh mục sản phẩm và giải pháp...', 'Loading technology products and solutions portfolio...')}
             onDocsClick={() => navigateWithLoading('docs', 'Đang truy xuất tài liệu kỹ thuật...', 'Compiling secure documentation and developer guides...')}
-            onProfileClick={() => {
-              const session = getSession();
-              if (session && needsOnboarding(session)) {
-                navigateWithLoading('onboarding', 'Vui lòng hoàn thành khảo sát để mở khóa Bảng điều khiển...', 'Please complete mandatory survey to unlock Dashboard...');
-              } else {
-                navigateWithLoading('dashboard', 'Đang truy cập tài liệu hồ sơ của bạn...', 'Accessing secure client profile metrics...');
-              }
-            }}
+            onProfileClick={() => navigateWithLoading('dashboard', 'Đang truy cập tài liệu hồ sơ của bạn...', 'Accessing secure client profile metrics...')}
             onPricingClick={() => navigateWithLoading('pricing', 'Đang tải bảng giá và các gói dịch vụ...', 'Loading pricing plans and escrow tiers...')}
             onAuthClick={() => setIsAuthModalOpen(true)}
           />
