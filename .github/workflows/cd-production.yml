@@ -1,14 +1,15 @@
 name: CD - Production
 
+# Manual only. (A `release: published` trigger also fired on ai-service artifact
+# releases, which are GitHub releases too.) Rolling back = running this again with the
+# earlier SHA. Docs: docs/runbooks/deploy.md, ADR-029.
 on:
   workflow_dispatch:
     inputs:
       image_tag:
-        description: "Git SHA (from staging) to promote to production"
+        description: "Full commit SHA on main whose images (built by CD - Staging) go to production"
         required: true
         type: string
-  release:
-    types: [published]
 
 concurrency:
   group: cd-production
@@ -18,39 +19,35 @@ env:
   REGISTRY: ghcr.io
 
 jobs:
+  # Waits for the production Environment's reviewers, then deploys <sha> over SSH;
+  # scripts/deploy.sh rolls back to the previous release if it fails.
+  deploy:
+    name: Deploy
+    uses: ./.github/workflows/deploy.yml
+    permissions:
+      contents: read
+      packages: read
+    with:
+      environment: production
+      sha: ${{ inputs.image_tag }}
+
   # ─────────────────────────────────────────────
-  # Promote images: staging → production
+  # Mark what runs in production: :<sha> → :production, after a good deploy only
   # ─────────────────────────────────────────────
-  promote-images:
-    name: Promote images — ${{ matrix.component }}
+  mark-production:
+    name: Tag images :production
+    needs: deploy
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
 
-    strategy:
-      fail-fast: false
-      matrix:
-        component:
-          - api-gateway
-          - user-service
-          - asset-service
-          - blockchain-service
-          - notification-service
-          - ai-service
-          - web
-
-    outputs:
-      image_sha: ${{ steps.resolve.outputs.sha }}
-
     steps:
+      # The image list comes from that commit's compose files: exactly what its deploy pulled.
       - name: Checkout
         uses: actions/checkout@v4
-
-      # 🔑 FIX: GHCR repository MUST be lowercase
-      - name: Normalize repository owner
-        run: |
-          echo "OWNER_LC=${GITHUB_REPOSITORY_OWNER,,}" >> $GITHUB_ENV
+        with:
+          ref: ${{ inputs.image_tag }}
 
       - name: Login to GHCR
         uses: docker/login-action@v3
@@ -59,109 +56,15 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Resolve image tag
-        id: resolve
+      # Registry-side retag (manifest list + attestations kept, nothing pulled).
+      - name: Retag
+        env:
+          SHA: ${{ inputs.image_tag }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "sha=${{ inputs.image_tag }}" >> $GITHUB_OUTPUT
-          else
-            echo "sha=${{ github.sha }}" >> $GITHUB_OUTPUT
-          fi
-
-      - name: Promote staging image → production
-        run: |
-          SOURCE=ghcr.io/${{ env.OWNER_LC }}/fdasmart-${{ matrix.component }}:${{ steps.resolve.outputs.sha }}
-          TARGET_PROD=ghcr.io/${{ env.OWNER_LC }}/fdasmart-${{ matrix.component }}:production
-          TARGET_VER=ghcr.io/${{ env.OWNER_LC }}/fdasmart-${{ matrix.component }}:${{ github.ref_name }}
-
-          docker pull $SOURCE
-          docker tag  $SOURCE $TARGET_PROD
-          docker tag  $SOURCE $TARGET_VER
-          docker push $TARGET_PROD
-          docker push $TARGET_VER
-
-  # ─────────────────────────────────────────────
-  # Deploy to Production (Helm)
-  # ─────────────────────────────────────────────
-  deploy-production:
-    name: Deploy to production (skipped — no cluster)
-    if: false  # Skip until K8s cluster is provisioned
-    runs-on: ubuntu-latest
-    needs: promote-images
-
-    environment:
-      name: production
-      url: https://fdasmart.io
-
-    permissions:
-      contents: read
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Normalize repository owner
-        run: |
-          echo "OWNER_LC=${GITHUB_REPOSITORY_OWNER,,}" >> $GITHUB_ENV
-
-      - name: Set up kubectl
-        uses: azure/setup-kubectl@v4
-
-      - name: Set up Helm
-        uses: azure/setup-helm@v4
-
-      - name: Install jq
-        run: sudo apt-get update && sudo apt-get install -y jq
-
-      - name: Configure kubeconfig
-        run: |
-          mkdir -p ~/.kube
-          echo "${{ secrets.PROD_KUBECONFIG }}" | base64 -d > ~/.kube/config
-
-      - name: Snapshot rollback revision
-        id: rollback
-        run: |
-          REVISION=$(helm history fdasmart-production -n production \
-            --max 1 -o json | jq -r '.[0].revision // "0"')
-          echo "revision=$REVISION" >> $GITHUB_OUTPUT
-
-      - name: Deploy via Helm (production)
-        run: |
-          helm upgrade --install fdasmart-production ./deploy/helm/fdasmart \
-            --namespace production \
-            --create-namespace \
-            --set global.registry=ghcr.io/${{ env.OWNER_LC }} \
-            --set global.imageTag=${{ needs.promote-images.outputs.image_sha }} \
-            --values ./deploy/helm/fdasmart/values-production.yaml \
-            --wait \
-            --timeout 10m \
-            --atomic
-
-      - name: Smoke test
-        run: |
-          for i in {1..10}; do
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-              https://api.fdasmart.io/health)
-            if [ "$STATUS" = "200" ]; then
-              echo "Health check passed"
-              exit 0
-            fi
-            echo "Attempt $i failed ($STATUS), retrying in 15s..."
-            sleep 15
+          set -o pipefail
+          export IMAGE_REGISTRY="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" IMAGE_TAG="$SHA"
+          images=$(docker compose -f docker-compose.yml -f docker-compose.images.yml --profile full config --images | grep "^$IMAGE_REGISTRY/" | sort -u)
+          [ -n "$images" ] || { echo "::error::no release images in docker-compose.images.yml"; exit 1; }
+          for img in $images; do
+            docker buildx imagetools create --tag "${img%:*}:production" "$img"
           done
-          echo "Health check failed"
-          exit 1
-
-      - name: Rollback on failure
-        if: failure()
-        run: |
-          helm rollback fdasmart-production \
-            ${{ steps.rollback.outputs.revision }} \
-            -n production \
-            --wait
-
-      - name: Tag git release as deployed
-        if: success()
-        run: |
-          git tag "deployed/production/${{ github.ref_name }}"
-          git push origin "deployed/production/${{ github.ref_name }}"

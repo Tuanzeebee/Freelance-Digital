@@ -11,7 +11,7 @@ import time
 
 import pytest
 
-from app.matching.services.translator import TranslationError, Translator
+from app.matching.services.translator import TranslationError, Translator, model_source
 
 
 def test_translate_returns_pipeline_text():
@@ -87,3 +87,11 @@ def test_warm_failure_is_swallowed_and_requests_still_fall_back(monkeypatch):
     t.warm()  # must not raise: the service still starts
     with pytest.raises(TranslationError):
         t.translate_vi_to_en("Xây dựng ứng dụng di động")
+
+
+def test_model_source_prefers_the_bundled_model(monkeypatch):
+    # The image sets TRANSLATOR_MODEL_DIR to the pinned copy from artifacts.lock.
+    monkeypatch.setenv("TRANSLATOR_MODEL_DIR", "/opt/ai-artifacts/translator/opus-mt-vi-en")
+    assert model_source() == "/opt/ai-artifacts/translator/opus-mt-vi-en"
+    monkeypatch.delenv("TRANSLATOR_MODEL_DIR")
+    assert model_source() == "Helsinki-NLP/opus-mt-vi-en"

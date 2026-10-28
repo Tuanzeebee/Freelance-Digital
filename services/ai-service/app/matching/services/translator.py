@@ -13,12 +13,19 @@ on any failure — router.py only depends on that.
 from __future__ import annotations
 
 import logging
+import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeoutError
 
 _MODEL_NAME = "Helsinki-NLP/opus-mt-vi-en"
 _MAX_LENGTH = 512
+
+
+def model_source() -> str:
+    """The image ships the pinned model (TRANSLATOR_MODEL_DIR, artifacts.lock) so it never
+    reaches the Hugging Face Hub; without it (local dev, tests) the hub name is used."""
+    return os.getenv("TRANSLATOR_MODEL_DIR") or _MODEL_NAME
 
 
 class TranslationError(Exception):
@@ -64,8 +71,9 @@ class Translator:
         import torch  # heavy deps, imported only when needed
         from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
-        tokenizer = AutoTokenizer.from_pretrained(_MODEL_NAME)
-        model = AutoModelForSeq2SeqLM.from_pretrained(_MODEL_NAME)
+        source = model_source()
+        tokenizer = AutoTokenizer.from_pretrained(source)
+        model = AutoModelForSeq2SeqLM.from_pretrained(source)
         model.eval()
 
         def translate(text: str, max_length: int = _MAX_LENGTH) -> list[dict]:

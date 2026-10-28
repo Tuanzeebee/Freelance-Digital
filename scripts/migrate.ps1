@@ -16,7 +16,8 @@ if ([string]::IsNullOrWhiteSpace($databaseUrl)) {
 $separator = if ($databaseUrl.Contains('?')) { '&' } else { '?' }
 $servicesPath = Join-Path (Split-Path $PSScriptRoot -Parent) 'services'
 
-Get-ChildItem -LiteralPath $servicesPath -Directory | Sort-Object Name | ForEach-Object {
+# user-service first: it owns accounts, which other services reference (notification-service chat).
+Get-ChildItem -LiteralPath $servicesPath -Directory | Sort-Object @{ Expression = { $_.Name -ne 'user-service' } }, Name | ForEach-Object {
     $migrationPath = Join-Path $_.FullName 'migrations'
     if (Test-Path -LiteralPath $migrationPath -PathType Container) {
         $table = $_.Name.Replace('-', '_') + '_schema_migrations'

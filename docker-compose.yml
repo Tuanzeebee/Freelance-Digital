@@ -15,6 +15,9 @@ services:
   # ---------- Backing infra ----------
   postgres:
     image: postgres:16-alpine
+    # 9 pgx pools (6 services + 3 workers) x MaxConns 20 = 180 > the default 100:
+    # a burst would get "too many clients". Each idle slot costs a few KB.
+    command: ["postgres", "-c", "max_connections=200"]
     environment:
       POSTGRES_USER: freelance
       POSTGRES_PASSWORD: freelance
@@ -36,6 +39,8 @@ services:
     hostname: rabbitmq
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
+      # Memory watermark below mem_limit (the default is computed from host RAM).
+      - ./infrastructure/docker/rabbitmq/20-memory.conf:/etc/rabbitmq/conf.d/20-memory.conf:ro
     ports: ["5672:5672", "15672:15672"]
     mem_limit: 1g
     # Dependents wait for AMQP to accept connections, not just container start
@@ -398,6 +403,8 @@ services:
     # Applies every services/*/migrations (each with its own version table, same as
     # `make migrate-up`) before the services start; "no change" when the DB is current.
     # Without it a fresh or older DB answers 500 "relation does not exist".
+    # user-service first: it owns accounts, which other services reference
+    # (notification-service chat); alphabetical order fails on a fresh DB.
     image: migrate/migrate:v4.18.1
     volumes:
       - ./services:/services:ro
@@ -405,7 +412,7 @@ services:
     command:
       - |
         set -e
-        for dir in /services/*/migrations; do
+        for dir in /services/user-service/migrations $$(ls -d /services/*/migrations | grep -v /user-service/); do
           svc=$$(basename $$(dirname "$$dir"))
           echo "==> $$svc"
           migrate -path "$$dir" -database "postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable&x-migrations-table=$$(echo "$$svc" | tr - _)_schema_migrations" up
@@ -460,7 +467,12 @@ services:
 
   ai-service:
     profiles: ["ai", "full"]
-    build: ./services/ai-service
+    build:
+      context: ./services/ai-service
+      # Index, pricing models and vi->en model: the release pinned by
+      # services/ai-service/artifacts.lock, fetched and verified by `make ai-artifacts`.
+      additional_contexts:
+        ai-artifacts: ./.artifacts/ai-service
     ports: ["8084:8084"]
     environment:
       # Without it the detection consumer (asset.uploaded → detection.completed)
@@ -469,8 +481,13 @@ services:
       # Live freelancer index (profile.match_card events); starts empty and survives
       # restarts. The Upwork pickle stays offline benchmark data only.
       BM25_INDEX_PATH: /data/matching/bm25_platform.pkl
-      # Load the vi->en model at startup, not on the first Vietnamese match.
-      TRANSLATOR_WARMUP: "1"
+      # Dev: the vi->en model (+torch, ~600MB measured) loads on the first Vietnamese
+      # match instead of at startup. Production keeps it resident (docker-compose.prod.yml,
+      # k8s): set TRANSLATOR_WARMUP=1 in .env to do the same locally.
+      TRANSLATOR_WARMUP: ${TRANSLATOR_WARMUP:-0}
+      # Same for the pricing artifacts (pandas/sklearn/xgboost, ~150MB): first
+      # /suggest-price loads them. Production warms both at startup.
+      PRICING_WARMUP: ${PRICING_WARMUP:-0}
     volumes:
       - matching-data:/data/matching
       # HF model cache: the ~300MB vi->en model downloads once, not on every rebuild.

@@ -1,10 +1,9 @@
 SHELL := /bin/bash
 
-.PHONY: help up up-assets up-full down logs ps build clean clean-volumes web mobile contracts \
+.PHONY: help up up-assets up-full up-dev ai-artifacts down logs ps build clean clean-volumes web mobile contracts \
 	gateway user asset escrow job matching-backfill seed-demo blockchain ai notification \
 	lint test fmt health mem migrate-up migrate-down \
-	jenkins-up jenkins-down jenkins-logs \
-	deploy-staging deploy-production
+	jenkins-up jenkins-down jenkins-logs
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
@@ -13,11 +12,22 @@ help: ## Show this help
 up: ## Start core services only (see profiles in docker-compose.yml)
 	docker compose up -d --build
 
-up-assets: ## Core + asset pipeline (asset-worker, ClamAV, ai-service): needed for uploads
+up-assets: ai-artifacts ## Core + asset pipeline (asset-worker, ClamAV, ai-service): needed for uploads
 	docker compose --profile worker --profile ai up -d --build
 
-up-full: ## Start every service (all compose profiles)
+up-full: ai-artifacts ## Start every service (all compose profiles)
 	docker compose --profile full up -d --build
+
+# ai-service's index, pricing models and vi->en model: the release pinned by
+# services/ai-service/artifacts.lock (no download when .artifacts/ai-service already matches).
+ai-artifacts: ## Fetch + verify the ai-service runtime artifacts (needs gh auth login)
+	bash scripts/ai-artifacts.sh fetch
+
+# Everything except obs (prometheus/grafana/loki) and the web container (~0.75GB less):
+# run the UI with `make web`. Reuses existing images — the --build of up-full is what
+# fills WSL with page cache — so pass BUILD=1 after changing service code.
+up-dev: ai-artifacts ## Dev stack: up-full minus obs + web container, no rebuild (BUILD=1 to rebuild)
+	docker compose --profile worker --profile ai --profile chain up -d $(if $(BUILD),--build)
 
 down: ## Stop all services
 	docker compose --profile full down
@@ -28,7 +38,7 @@ logs: ## Tail logs from all services
 ps: ## Show container status
 	docker compose --profile full ps
 
-build: ## Build all docker images
+build: ai-artifacts ## Build all docker images
 	docker compose --profile full build --pull
 
 clean: ## Stop and remove containers (keeps DB/MinIO/KYC volumes)
@@ -106,11 +116,12 @@ mem: ## Read-only RAM snapshot to mem-audit/ (LABEL=name; Windows side: scripts/
 # (<service>_schema_migrations). With the default shared schema_migrations the
 # version numbers of different services collide and migrations are silently
 # skipped. $DATABASE_URL must already carry a '?' query string.
+# user-service goes first: it owns accounts, which other services reference.
 migrate-up: ## Apply all up migrations across every service
 ifneq ($(filter Windows_NT,$(OS))$(findstring cmd.exe,$(COMSPEC)$(ComSpec)),)
 	powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/migrate.ps1 -Direction up
 else
-	@for dir in services/*/migrations; do \
+	@for dir in services/user-service/migrations $$(ls -d services/*/migrations | grep -v /user-service/); do \
 	  [ -d "$$dir" ] || continue; \
 	  table=$$(basename $$(dirname "$$dir") | tr - _)_schema_migrations; \
 	  echo "==> migrate up: $$dir ($$table)"; \
@@ -130,11 +141,13 @@ else
 	done
 endif
 
-deploy-staging: ## docker compose up the freelance-staging project (needs .env.staging)
-	docker compose --profile full -p freelance-staging --env-file .env.staging up -d --build --remove-orphans
+# Release images are built off the server (CI: cd-staging.yml) and pulled there. Deploys
+# are GitHub Actions over SSH running scripts/deploy.sh: docs/runbooks/deploy.md.
+IMAGES_COMPOSE := docker compose -f docker-compose.yml -f docker-compose.images.yml --profile full
 
-deploy-production: ## docker compose up the freelance-prod project (needs .env.production)
-	docker compose --profile full -p freelance-prod --env-file .env.production up -d --build --remove-orphans
+images-push: ai-artifacts ## Build + push release images, NOT on the server (IMAGE_REGISTRY=ghcr.io/<owner> IMAGE_TAG=<sha>)
+	$(IMAGES_COMPOSE) build --pull
+	$(IMAGES_COMPOSE) push
 
 # ---------- Jenkins (self-hosted) ----------
 jenkins-up: ## Start self-hosted Jenkins controller + agent

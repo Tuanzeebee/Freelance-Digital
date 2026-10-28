@@ -1,0 +1,21 @@
+# ai-service runtime artifacts — scripts/ai-artifacts.sh. Do not edit by hand.
+# release: ai-artifacts-v1
+# bundle: ai-artifacts-v1.tar
+# bundle-sha256: 8098455111b7e9d5c37cd773a0cab962c8782b8ae93403daac93446beb63430e
+# translator: Helsinki-NLP/opus-mt-vi-en main@c8d2853, model.safetensors@5611f34 (refs/pr/3), sha256-pinned in this script
+182119200015e4302825fe485deb83f987adea9fefdeac8b0c16e3c3619e2a33  pricing/models/feature_pipeline.joblib
+59bf39eba1167eedfbc5f3ac9f838d09d3ab2fd6ec44f659b2d47cf3eeca8144  pricing/models/metadata.json
+d87ce907b5d6659b5dd77158b905819d17d9ffc7d613ddb8bb9fb0490f32f6a6  pricing/models/mismatch_stats.json
+288f607b1370c65c79d10da7c92128360bf2e42ecad0c116f5450800fb0748ff  pricing/models/model_p25.json
+40ec93d42dba6580708b61c0fc4485f663ccf32e2092412e0ca0bde0f11e6074  pricing/models/model_p50.json
+2f5dda57b46b104d33fe967dcfa8f57b0681622d321c9128576de77c1cf946c4  pricing/models/model_p75.json
+0fa2eab721d7d2b72d4f298058808b3e4ef78b6ef82742ea29da0352ae93ccda  pricing/models/model_point.json
+a05f8d2e25dd934e7fa8e068adfc1385563b3d431cd95bc7777fe9e814e7d419  similarity/index/docs.pkl
+c1db33e4ee1ade5f6e760e5d55b098a47696c7a8939a6e465220d6ba79c0a132  similarity/index/lsh.pkl
+190952e8f4572e178fcadb653ed67d6fbd5a576e411b1e69b5628f3a287d40e4  translator/opus-mt-vi-en/config.json
+bdf35ed0c2adac39290be99dc3111f704270425875f4a15b21403f15c2429161  translator/opus-mt-vi-en/generation_config.json
+a76be921841367e1a5a0db52e573a119fd5c582696d3a12ad7cc35e5437c0617  translator/opus-mt-vi-en/model.safetensors
+9deb4f9e7bebd3876f4bf238a9eb52f2f95a1fba2210a4a8239167c55c15e67d  translator/opus-mt-vi-en/source.spm
+629182070d11db929990c603779345a11743b749f6586f224829303fa979c138  translator/opus-mt-vi-en/target.spm
+8209e0a7ea4e8b8da5172e4c260320ab0bfd485d5735c722a084148e6e60274f  translator/opus-mt-vi-en/tokenizer_config.json
+07a5fc1c8250a0e3c503933c7e9145a9b5eee83afde59408deb640d85d79dd35  translator/opus-mt-vi-en/vocab.json
