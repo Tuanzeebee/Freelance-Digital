@@ -22,9 +22,10 @@
 .header > header { max-width: var(--onboarding-max-width); min-height: 64px; padding: 8px 3.45%; }
 .headerNavigation { display: flex; align-items: center; gap: 22px; flex: 1; min-width: 0; }
 .onboardingBadge, .surveyBadge { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; background: #0052ff0d; color: #0052ff; font-size: 13px; font-weight: 600; padding: 8px 14px; white-space: nowrap; }
-.headerSteps { display: flex; align-items: center; gap: 22px; margin: auto; }
+.headerSteps { --step-gap: 22px; display: flex; align-items: center; gap: var(--step-gap); margin: auto; }
 .headerSteps > span { position: relative; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #eaf0fa; color: #59668f; font-weight: 600; font-size: 13px; }
-.headerSteps > span + span::before { content: ''; position: absolute; right: calc(100% + 9px); width: 18px; height: 1px; background: #dbe6fa; }
+/* Connector sits centred in the gap between two badges, whatever the gap is. */
+.headerSteps > span + span::before { content: ''; position: absolute; top: 50%; right: calc(100% + 4px); width: calc(var(--step-gap) - 8px); height: 2px; margin-top: -1px; border-radius: 1px; background: #d3def3; }
 .headerSteps > .activeStep { background: #0052ff; color: white; }
 .headerSteps > .activeStep + .activeStep::before { background: #0052ff; }
 .canvas { max-width: var(--onboarding-max-width); margin: 0 auto; padding: 16px 3.45% 20px; }
@@ -66,7 +67,7 @@
 .panel { display: flex; flex-direction: column; height: 100%; min-height: var(--onboarding-panel-height); padding: 22px 26px 16px; border: 1px solid var(--onboarding-line); background: var(--onboarding-surface); border-radius: 24px; }
 .content { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .roleStep { display: flex; flex-direction: column; flex: 1; }
-.intro > span { font-size: 12px; font-weight: 600; letter-spacing: 1px; color: var(--onboarding-muted); }
+.intro > span { font-size: 14px; font-weight: 650; letter-spacing: .8px; color: var(--onboarding-muted); }
 .intro :is(h1, h2) { font-size: clamp(25px, 2.1vw, 34px); font-weight: 750; line-height: 1.1; letter-spacing: -1px; margin: 10px 0 6px; }
 .intro p { font-size: 16px; line-height: 1.4; color: var(--onboarding-muted); }
 .roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 18px 0; flex: 0 0 auto; }
@@ -100,7 +101,7 @@
 .sourceDescription { margin-top: 6px; font-size: 14px; line-height: 1.3; color: var(--onboarding-muted); max-width: 21ch; grid-column: 1 / -1; }
 .domainStep { display: flex; flex-direction: column; flex: 1; }
 .domainHeading { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-.domainHeading > span:first-child { font-size: 12px; font-weight: 600; letter-spacing: .6px; color: var(--onboarding-muted); }
+.domainHeading > span:first-child { font-size: 14px; font-weight: 650; letter-spacing: .8px; color: var(--onboarding-muted); }
 .domainHint { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 6px 10px; background: #eef3ff; color: #40548b; font-size: 12px; white-space: nowrap; line-height: 1.3; }
 .domainIntro h2 { margin-top: 10px; font-size: clamp(25px, 2.1vw, 34px); }
 .domainIntro p { font-size: 16px; }
@@ -141,7 +142,7 @@
 .summaryLayout { display: grid; grid-template-columns: minmax(0, 1.13fr) minmax(0, 1fr); gap: 16px; min-height: 320px; margin: 20px 0; }
 .summaryProfile { display: flex; flex-direction: column; min-width: 0; min-height: 320px; border: 1px solid var(--onboarding-line); border-radius: 16px; }
 .summaryProfile h3 { padding: 10px 14px; border-bottom: 1px solid var(--onboarding-line); font-size: 15px; font-weight: 700; line-height: 1.3; }
-.summaryProfile dl { display: grid; grid-template-rows: repeat(5, minmax(50px, auto)); flex: 1; margin: 0; padding: 0 14px 12px; }
+.summaryProfile dl { display: grid; grid-template-rows: repeat(4, minmax(50px, auto)); flex: 1; margin: 0; padding: 0 14px 12px; }
 .summaryRow { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-content: center; align-items: center; min-width: 0; padding: 7px 0 7px 50px; border-bottom: 1px solid var(--onboarding-line); }
 .summaryRow:last-child { border-bottom: 0; }
 .summaryRow dt { grid-column: 1; grid-row: 1; color: var(--onboarding-muted); font-size: 12px; line-height: 1.35; }
@@ -174,7 +175,11 @@
 .continueButton svg { width: 20px; height: 20px; }
 .continueButton:hover { background: #0046df; }
 .page button:focus-visible, .page a:focus-visible { outline: 3px solid #548cff; outline-offset: 4px; }
-:global(.dark) .roleIcon { color: #b5ceff; background: #223655; }
+:global(.dark) .roleIcon { color: #b5ceff; background: #223655; box-shadow: none; }
+:global(.dark) .headerSteps > span { background: #22314b; color: #a7b5d6; }
+:global(.dark) .headerSteps > span + span::before { background: #2f4366; }
+:global(.dark) .headerSteps > .activeStep { background: #0052ff; color: white; }
+:global(.dark) .headerSteps > .activeStep + .activeStep::before { background: #0052ff; }
 :global(.dark) .roleCard[aria-pressed='true'] .roleIcon { background: #243c68; }
 :global(.dark) .roleBadge, :global(.dark) .onboardingBadge, :global(.dark) .surveyBadge { color: #96bdff; background: #376bcc25; }
 :global(.dark) .sourceIcon { background: #22314b; color: #d5e2ff; }
@@ -197,8 +202,7 @@
 .goalIcon > svg { width: 38px; height: 38px; }
 @media (max-width: 1400px) {
   .surveyBadge { display: none; }
-  .headerSteps { gap: 18px; }
-  .headerSteps > span + span::before { width: 10px; right: calc(100% + 4px); }
+  .headerSteps { --step-gap: 18px; }
 }
 @media (max-width: 1023px) {
   .layout { grid-template-columns: 230px minmax(0, 1fr); }
@@ -299,4 +303,18 @@
   .domainDescription { grid-column: 2 / -1; grid-row: 2; margin-top: 0; }
   .domainCard .selection { grid-column: 3; width: 18px; height: 18px; }
 }
+/* Desktop: the survey fills the viewport height instead of leaving an empty band below it. */
+@media (min-width: 1024px) {
+  .page { display: flex; flex-direction: column; }
+  .canvas { flex: 1 0 auto; display: flex; width: 100%; }
+  .layout { flex: 1; }
+}
+/* The layout is tuned for a ~1536x730 viewport (1080p laptop at 125%). Bigger screens
+   (27" 1440p, 4K) scale it up as a whole so it keeps the same proportions.
+   Each step needs height >= 730 x zoom and width >= 1400 x zoom. */
+@media (min-width: 1610px) and (min-height: 840px) { .header, .canvas { zoom: 1.15; } }
+@media (min-width: 1820px) and (min-height: 950px) { .header, .canvas { zoom: 1.3; } }
+@media (min-width: 2100px) and (min-height: 1095px) { .header, .canvas { zoom: 1.5; } }
+@media (min-width: 2450px) and (min-height: 1280px) { .header, .canvas { zoom: 1.75; } }
+@media (min-width: 2800px) and (min-height: 1460px) { .header, .canvas { zoom: 2; } }
 @media (prefers-reduced-motion: reduce) { .page *, .page *::before, .page *::after { transition: none !important; animation: none !important; } }

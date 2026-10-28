@@ -142,6 +142,28 @@ export function isFreshAccount(s: Session, now = Date.now()) {
   return s.createdAt > 0 && now - s.createdAt < 5 * 60_000;
 }
 
+// ponytail: completion is remembered per account in this browser only; the
+// backend plan (onboarding_completed_at on /me) makes it exact across devices.
+const onboardedKey = (s: Session) => `prova_onboarded:${s.accountId}`;
+
+/** The survey is for an account's first sign-in only, and never again once finished. */
+export function needsOnboarding(s: Session, now = Date.now()) {
+  try {
+    if (localStorage.getItem(onboardedKey(s))) return false;
+  } catch {
+    // storage blocked: fall back to the account age alone
+  }
+  return isFreshAccount(s, now);
+}
+
+export function markOnboarded(s: Session) {
+  try {
+    localStorage.setItem(onboardedKey(s), '1');
+  } catch {
+    // storage blocked: the account ages out of onboarding after 5 minutes anyway
+  }
+}
+
 type MaybeMFA = AuthPayload & { mfa_required?: boolean; mfa_token?: string };
 
 async function acceptOrMFA(out: MaybeMFA): Promise<LoginResult> {

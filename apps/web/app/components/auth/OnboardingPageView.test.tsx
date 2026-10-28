@@ -8,13 +8,13 @@ vi.mock('../../../lib/profile', async original => ({
   ...await original<typeof import('../../../lib/profile')>(), useMyProfile: () => ({ data: null }),
 }));
 
-afterEach(() => { cleanup(); localStorage.clear(); });
+afterEach(cleanup);
 
 describe('OnboardingPageView', () => {
   it('summarizes real preferences, edits every section and completes only on submission', async () => {
     const complete = vi.fn();
     render(<OnboardingPageView lang="EN" currentUser={{ fullName: 'Test Member', email: 'member@example.com' }} onComplete={complete} />);
-    const headings = ['How did you hear about Prova?', 'What domains do you work in?', 'What matters most to you on Prova?', 'Preferred settlement channel', 'You’re all set, Test Member!'];
+    const headings = ['How did you hear about Prova?', 'What domains do you work in?', 'What matters most to you on Prova?', 'You’re all set, Test Member!'];
     const advance = async (from: number) => {
       for (const heading of headings.slice(from - 1)) {
         fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -28,10 +28,8 @@ describe('OnboardingPageView', () => {
     expect(within(summary).getByText('Web3 & Blockchain')).toBeTruthy();
     expect(within(summary).getByText('UI/UX & Product Design')).toBeTruthy();
     expect(within(summary).getByText('100% Smart Escrow Protection')).toBeTruthy();
-    expect(within(summary).getByText('Web3 Wallet (AVAX, USDT)')).toBeTruthy();
     expect(complete).not.toHaveBeenCalled();
-    expect(localStorage.getItem('prova_onboarding_completed')).toBeNull();
-    for (const [section, step] of [['Role', 1], ['Source', 2], ['Domains', 3], ['Primary Goal', 4], ['Settlement Preference', 5]] as const) {
+    for (const [section, step] of [['Role', 1], ['Source', 2], ['Domains', 3], ['Primary Goal', 4]] as const) {
       fireEvent.click(screen.getByRole('button', { name: `Edit ${section}` }));
       await screen.findByRole('heading', { name: step === 1 ? 'What brings you to Prova today?' : headings[step - 2] });
       if (step === 4) fireEvent.click(screen.getByRole('button', { name: /Instant Global Payouts/ }));
@@ -41,8 +39,7 @@ describe('OnboardingPageView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Complete Onboarding' }));
     expect(complete).toHaveBeenCalledTimes(1);
     expect(complete).toHaveBeenCalledWith(expect.objectContaining({ primaryGoal: 'instant_payout', domains: ['web3_blockchain', 'ui_ux_design'] }));
-    expect(localStorage.getItem('prova_onboarding_completed')).toBe('true');
-  });
+  }, 15_000); // walks the whole survey five times
 
   it.each([
     ['100% Smart Escrow Protection', 'smart_escrow'],
@@ -67,11 +64,8 @@ describe('OnboardingPageView', () => {
     const restored = await screen.findByRole('group', { name: 'What matters most to you on Prova?' });
     expect(within(restored).getByRole('button', { name: new RegExp(title) }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    await screen.findByText('Preferred settlement channel');
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     fireEvent.click(await screen.findByRole('button', { name: /Complete Onboarding/ }));
     expect(complete).toHaveBeenCalledWith(expect.objectContaining({ primaryGoal }));
-    expect(JSON.parse(localStorage.getItem('prova_user_preferences')!).primaryGoal).toBe(primaryGoal);
   });
 
   it('renders Vietnamese copy and uses an account empty state', () => {
@@ -82,11 +76,20 @@ describe('OnboardingPageView', () => {
     expect(screen.getByRole('progressbar', { name: 'Tiến độ hoàn thành' })).toBeTruthy();
   });
 
+  it('numbers the survey as five steps with no settlement step', async () => {
+    render(<OnboardingPageView lang="EN" onComplete={vi.fn()} />);
+    expect(screen.getByText('STEP 1/5 • DEFINE YOUR ROLE')).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Onboarding progress' }).children).toHaveLength(5);
+    for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText('STEP 5/5 • COMPLETE SETUP')).toBeTruthy();
+    expect(screen.queryByText(/settlement/i)).toBeNull();
+  });
+
   it('exposes the selected role, shared account menu and survey progress', () => {
     render(<OnboardingPageView lang="EN" theme="light" currentUser={{ fullName: 'Test Member', email: 'member@example.com' }} onComplete={vi.fn()} />);
     expect(screen.getByRole('button', { name: /Freelancer \/ Talent/ }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: 'Account menu' })).toBeTruthy();
-    expect(screen.getByRole('progressbar', { name: 'Survey Progress' }).getAttribute('aria-valuenow')).toBe('17');
+    expect(screen.getByRole('progressbar', { name: 'Survey Progress' }).getAttribute('aria-valuenow')).toBe('20');
   });
 
   it('shows all seven discovery sources and an accessible selected state', async () => {
@@ -98,10 +101,10 @@ describe('OnboardingPageView', () => {
     fireEvent.click(within(sources).getByRole('button', { name: /Other/ }));
     expect(within(sources).getByRole('button', { name: /Other/ }).getAttribute('aria-pressed')).toBe('true');
     expect(within(sources).getByRole('button', { name: /YouTube/ }).getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getByRole('progressbar', { name: 'Onboarding Progress' }).getAttribute('aria-valuenow')).toBe('33');
+    expect(screen.getByRole('progressbar', { name: 'Onboarding Progress' }).getAttribute('aria-valuenow')).toBe('40');
   });
 
-  it.each(['tiktok', 'other'] as const)('preserves %s through back navigation and submits all six steps', async source => {
+  it.each(['tiktok', 'other'] as const)('preserves %s through back navigation and submits all five steps', async source => {
     const complete = vi.fn();
     render(<OnboardingPageView lang="EN" onComplete={complete} />);
     fireEvent.click(screen.getByRole('button', { name: /Digital Creator/ }));
@@ -116,11 +119,8 @@ describe('OnboardingPageView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await screen.findByText('What matters most to you on Prova?');
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    await screen.findByText('Preferred settlement channel');
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     fireEvent.click(await screen.findByRole('button', { name: /Complete Onboarding/ }));
-    expect(complete).toHaveBeenCalledWith({ role: 'creator', source, domains: ['web3_blockchain', 'ui_ux_design'], primaryGoal: 'smart_escrow', walletPreference: 'web3_wallet' });
-    expect(localStorage.getItem('prova_onboarding_completed')).toBe('true');
+    expect(complete).toHaveBeenCalledWith({ role: 'creator', source, domains: ['web3_blockchain', 'ui_ux_design'], primaryGoal: 'smart_escrow' });
   });
 
   it('offers twelve domains, retains at least one and submits changed selections', async () => {
@@ -144,10 +144,7 @@ describe('OnboardingPageView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await screen.findByText('What matters most to you on Prova?');
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    await screen.findByText('Preferred settlement channel');
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     fireEvent.click(await screen.findByRole('button', { name: /Complete Onboarding/ }));
     expect(complete).toHaveBeenCalledWith(expect.objectContaining({ domains: ['web3_blockchain', 'mobile_app'] }));
-    expect(JSON.parse(localStorage.getItem('prova_user_preferences')!).domains).toEqual(['web3_blockchain', 'mobile_app']);
   });
 });

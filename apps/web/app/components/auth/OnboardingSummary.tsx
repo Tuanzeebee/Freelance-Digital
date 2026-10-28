@@ -22,7 +22,7 @@ export default function OnboardingSummary({ lang, name, rows, onEdit }: Props) {
   return (
     <div className={styles.summaryStep}>
       <div className={`${styles.intro} ${styles.summaryIntro}`}>
-        <span>{lang === 'VN' ? 'BƯỚC 6/6 • HOÀN TẤT THIẾT LẬP' : 'STEP 6/6 • COMPLETE SETUP'}</span>
+        <span>{lang === 'VN' ? 'BƯỚC 5/5 • HOÀN TẤT THIẾT LẬP' : 'STEP 5/5 • COMPLETE SETUP'}</span>
         <h2>{lang === 'VN'
           ? `Bạn đã sẵn sàng${displayName ? `, ${displayName}` : ''}!`
           : `You’re all set${displayName ? `, ${displayName}` : ''}!`}</h2>

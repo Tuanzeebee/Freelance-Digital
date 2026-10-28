@@ -25,7 +25,7 @@ import LoadingOverlay from './LoadingOverlay';
 import OnboardingPageView, { OnboardingData } from '../auth/OnboardingPageView';
 import { AuthUserData, toAuthUserData } from '../auth/AuthView';
 import PrivyLoginGate from '../auth/PrivyLoginGate';
-import { canSell, getSession, legacyProfile, logout, restoreSession, selectRole } from '@/lib/session';
+import { canSell, getSession, legacyProfile, logout, markOnboarded, needsOnboarding, restoreSession, selectRole } from '@/lib/session';
 import { setApiLang } from '@/lib/api';
 import { PRIVY_ENABLED } from '@/lib/privy';
 import { readNav, writeNav } from '@/lib/nav';
@@ -217,8 +217,14 @@ export default function ClientLayout() {
         const allowed = { admin: s.roles.includes('ADMIN'), freelancer: canSell(s), client: s.roles.some((r) => r === 'CLIENT' || r === 'BOTH') };
         const role = nav.role && allowed[nav.role as keyof typeof allowed] ? (nav.role as keyof typeof allowed) : (legacyProfile(s).role as keyof typeof allowed);
         setOnboardingInitialRole(role);
-        if (nav.tab && role === nav.role) setOnboardingInitialTab(nav.tab);
-        setCurrentView(view === 'admin' && role !== 'admin' ? 'dashboard' : view);
+        if (view === 'onboarding' && !needsOnboarding(s)) {
+          // The survey is first-sign-in only: a stale ?v=onboarding lands in the workspace.
+          setOnboardingInitialTab(role === 'admin' ? 'verify' : role === 'client' ? 'post-job' : 'job-recommendations');
+          setCurrentView(role === 'admin' ? 'admin' : 'dashboard');
+        } else {
+          if (nav.tab && role === nav.role) setOnboardingInitialTab(nav.tab);
+          setCurrentView(view === 'admin' && role !== 'admin' ? 'dashboard' : view);
+        }
       } else if (view && SIGNED_IN_VIEWS.includes(view)) {
         // Signed out meanwhile: ask to sign in instead of showing an empty workspace.
         writeNav({ v: '', role: '', tab: '', job: '' });
@@ -256,12 +262,11 @@ export default function ClientLayout() {
   const handleOnboardingComplete = (data: OnboardingData) => {
     // Persist the marketplace persona server-side (roles gate selling).
     // Freelancers/creators sell and buy → BOTH. Failure keeps the current role.
-    if (getSession()) {
+    const session = getSession();
+    if (session) {
+      markOnboarded(session);
       void selectRole(data.role === 'client' || data.role === 'enterprise' ? 'CLIENT' : 'BOTH').catch(() => undefined);
     }
-    // Record permanent completion flag
-    localStorage.setItem('prova_onboarding_completed', 'true');
-    localStorage.setItem('prova_user_preferences', JSON.stringify(data));
 
     if (data.role === 'client') {
       setOnboardingInitialRole('client');
@@ -581,8 +586,8 @@ export default function ClientLayout() {
             onAIMatchingClick={() => navigateWithLoading('aimatching', 'Đang khởi tạo hệ thống ghép cặp AI...', 'Initializing secure AI matchmaking metrics...')}
             onEscrowClick={() => navigateWithLoading('escrow', 'Đang thiết lập cổng giao dịch ký quỹ bảo chứng...', 'Establishing decentralized smart escrow gateway...')}
             onDashboardClick={() => {
-              const isDone = localStorage.getItem('prova_onboarding_completed') === 'true';
-              if (!isDone && currentUser) {
+              const session = getSession();
+              if (session && needsOnboarding(session)) {
                 navigateWithLoading('onboarding', 'Vui lòng hoàn thành khảo sát để mở khóa Bảng điều khiển...', 'Please complete mandatory survey to unlock Dashboard...');
               } else {
                 navigateWithLoading('dashboard', 'Đang đồng bộ dữ liệu hoạt động...', 'Synchronizing secure performance and balance metrics...');
@@ -598,8 +603,8 @@ export default function ClientLayout() {
             onProductsClick={() => navigateWithLoading('products', 'Đang tải danh mục sản phẩm và giải pháp...', 'Loading technology products and solutions portfolio...')}
             onDocsClick={() => navigateWithLoading('docs', 'Đang truy xuất tài liệu kỹ thuật...', 'Compiling secure documentation and developer guides...')}
             onProfileClick={() => {
-              const isDone = localStorage.getItem('prova_onboarding_completed') === 'true';
-              if (!isDone && currentUser) {
+              const session = getSession();
+              if (session && needsOnboarding(session)) {
                 navigateWithLoading('onboarding', 'Vui lòng hoàn thành khảo sát để mở khóa Bảng điều khiển...', 'Please complete mandatory survey to unlock Dashboard...');
               } else {
                 navigateWithLoading('dashboard', 'Đang truy cập tài liệu hồ sơ của bạn...', 'Accessing secure client profile metrics...');

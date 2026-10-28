@@ -57,6 +57,19 @@ describe('homepage Get started',()=>{
   expect((await screen.findByTestId('dashboard')).textContent).toBe(target);
   expect(screen.queryByRole('dialog',{name:'Đăng nhập'})).toBeNull();
  });
+ it.each([
+  ['a returning account',()=>{m.session={...session('FREELANCER'),createdAt:Date.now()-3_600_000};}],
+  ['a new account that already finished it',()=>{m.session=session('FREELANCER');localStorage.setItem('prova_onboarded:self','1');}],
+ ])('sends %s from ?v=onboarding straight to its workspace',async(_,arrange)=>{
+  arrange();window.history.replaceState(null,'','/?v=onboarding');render(<ClientLayout/>);
+  expect((await screen.findByTestId('dashboard')).textContent).toBe('freelancer:job-recommendations');
+  expect(screen.queryByRole('heading',{name:'Bạn tham gia Prova với tư cách nào?'})).toBeNull();
+ });
+ it('keeps a brand-new account on ?v=onboarding until it finishes the survey',async()=>{
+  m.session=session('FREELANCER');window.history.replaceState(null,'','/?v=onboarding');render(<ClientLayout/>);
+  expect(await screen.findByRole('heading',{name:'Bạn tham gia Prova với tư cách nào?'})).toBeTruthy();
+  expect(screen.queryByTestId('dashboard')).toBeNull();
+ });
  it('waits for session restoration before deciding whether to ask for login',async()=>{
   let complete!:(value:Session|null)=>void;
   m.restore.mockReturnValue(new Promise<Session|null>(resolve=>{complete=resolve;}));
