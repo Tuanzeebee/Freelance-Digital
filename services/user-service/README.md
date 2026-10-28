@@ -227,6 +227,12 @@ client ─→ api-gateway (verify JWT, ký HMAC X-User-*) ─→ user-service
   lời mời và nhật ký truy cập. Dùng đúng luật hiển thị của `GET /profiles/:username`: hồ sơ private
   bị bỏ qua, trừ khi người gọi là chủ hồ sơ. Gateway bắt đăng nhập và giới hạn 120 lần/phút mỗi tài khoản.
   Không đặt ở `/profiles/cards`, vì "cards" là một username hợp lệ.
+- **`PUT /me/onboarding`** (28/10/2026): khảo sát lần đăng nhập đầu, nộp **một lần**. Một transaction:
+  đặt `accounts.onboarding_completed_at`, lưu câu trả lời vào `account_onboarding`, đặt persona
+  (`client`/`enterprise` → `CLIENT`, `freelancer`/`creator` → `BOTH`). Lần nộp sau → `409 ONBOARDING_ALREADY_DONE`;
+  câu trả lời sai → `400 VALIDATION_ERROR`; 10 lần/giờ mỗi tài khoản. `/me` trả `account.onboarding_completed_at`
+  (null = chưa làm); web chỉ hiện khảo sát khi null. Migration 0012 backfill `= created_at` cho tài khoản có sẵn.
+  Client phải refresh access token sau đó (token mang role). Plan: `docs/superpowers/plans/2026-10-28-onboarding-backend.md`.
 - **Consume**: `escrow.completed`, `moderation.review_hidden`, `asset.listed`,
   `asset.delisted`, `nft.transferred`, `kyc.ocr_completed`, `admin.kyc_reviewed`
   — tất cả idempotent (dedupe bằng natural key), poison message drop sau 1 redelivery.
