@@ -269,6 +269,8 @@ make logs service=api-gateway # Xem logs
 
 ## graphify
 
+Mobile onboarding: see `docs/decisions/030-mobile-onboarding-review-draft.md`. Keep the five-step draft local to one flow; reuse selection screens for review edits. Unsaved edits are discarded. These UI preferences never grant an account role or create an authenticated session.
+
 Chat User–User: see `docs/decisions/021-user-chat.md`. Text chat is owned by a separate module inside notification-service (schema `chat`); Gateway routes `/api/v1/chat/*`. Messages commit before best-effort RabbitMQ/WebSocket fan-out; REST polling recovers missed nudges. Never treat the socket as durable storage or expose confidential Job metadata through chat.
 
 Wallet/profile identity: see `docs/decisions/022-wallet-profile-identity.md`. Prefer EIP-6963 and dedicated OKX/Core providers; never open a generic wallet for another brand. Own profile reads/writes `/profiles/me`, synchronizes the session after a successful save, and uses account-scoped cache keys. Never substitute sample personal details for missing API data.

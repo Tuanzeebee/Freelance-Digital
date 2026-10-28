@@ -4,6 +4,11 @@ class RouteNames {
   RouteNames._();
 
   static const String onboarding = '/';
+  static const String onboardingRole = '/onboarding/role';
+  static const String onboardingSource = '/onboarding/source';
+  static const String onboardingInterest = '/onboarding/interest';
+  static const String onboardingGoal = '/onboarding/goal';
+  static const String onboardingReview = '/onboarding/review';
   static const String login = '/login';
   static const String loginEmail = '/login/email';
   static const String loginWallet = '/login/wallet';

@@ -19,7 +19,7 @@ Widget _harness(Widget screen) {
 }
 
 void main() {
-  testWidgets('Welcome matches reference content and opens login',
+  testWidgets('Welcome matches reference content and opens role selection',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(359, 817);
     tester.view.devicePixelRatio = 1;
@@ -32,8 +32,8 @@ void main() {
           builder: (_, __) => const OnboardingScreen(),
         ),
         GoRoute(
-          path: RouteNames.login,
-          builder: (_, __) => const Scaffold(body: Text('Login destination')),
+          path: RouteNames.onboardingRole,
+          builder: (_, __) => const Scaffold(body: Text('Role destination')),
         ),
       ],
     );
@@ -60,7 +60,7 @@ void main() {
     expect(find.byType(Scrollable), findsNothing);
     await tester.tap(find.text('Bắt đầu'));
     await tester.pumpAndSettle();
-    expect(find.text('Login destination'), findsOneWidget);
+    expect(find.text('Role destination'), findsOneWidget);
   });
 
   for (final Size size in <Size>[
