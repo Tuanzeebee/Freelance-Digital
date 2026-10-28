@@ -54,7 +54,8 @@ interface OnboardingPageViewProps {
   theme?: 'light' | 'dark';
   setTheme?: (theme: 'light' | 'dark') => void;
   currentUser?: { email: string; fullName: string } | null;
-  onComplete: (data: OnboardingData) => void;
+  /** Saves the answers; a rejection keeps the survey open with an error. */
+  onComplete: (data: OnboardingData) => Promise<void>;
   onLogout?: () => void;
 }
 
@@ -101,7 +102,7 @@ export default function OnboardingPageView({
     if (currentStep < totalSteps) {
       setCurrentStep(prev => prev + 1);
     } else {
-      handleFinish();
+      void handleFinish();
     }
   };
 
@@ -112,7 +113,20 @@ export default function OnboardingPageView({
   };
 
   // ClientLayout records completion for the signed-in account.
-  const handleFinish = () => onComplete({ role, source, domains: selectedDomains, primaryGoal });
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const handleFinish = async () => {
+    if (saving) return;
+    setSaving(true);
+    setSaveFailed(false);
+    try {
+      await onComplete({ role, source, domains: selectedDomains, primaryGoal });
+    } catch {
+      setSaveFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   // Step 1: Role Selection
   const roles = [
@@ -550,6 +564,10 @@ export default function OnboardingPageView({
                 </AnimatePresence>
               </div>
 
+              {saveFailed && <p role="alert" className={styles.saveError}>
+                {lang === 'VN' ? 'Chưa lưu được khảo sát. Vui lòng thử lại.' : 'Could not save your answers. Please try again.'}
+              </p>}
+
               {/* Shared controls for moving between steps and completing setup. */}
               <div className={styles.footer}>
                 <div>
@@ -590,6 +608,8 @@ export default function OnboardingPageView({
                     <button
                       type="button"
                       onClick={handleFinish}
+                      disabled={saving}
+                      aria-busy={saving}
                       className={styles.completeButton}
                     >
                       <span>{lang === 'VN' ? 'Hoàn tất thiết lập' : 'Complete Onboarding'}</span>

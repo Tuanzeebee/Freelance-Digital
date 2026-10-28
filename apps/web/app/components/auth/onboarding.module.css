@@ -162,6 +162,9 @@
 .summaryWelcome p { font-size: 12px; line-height: 1.45; color: var(--onboarding-muted); }
 .completeButton { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 44px; padding: 9px 16px; border: 1px solid #1661ff; border-radius: 14px; color: white; background: #0052ff; font-size: 14px; font-weight: 500; cursor: pointer; }
 .completeButton:hover { background: #0046df; }
+.completeButton:disabled { opacity: .6; cursor: progress; }
+.saveError { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: #fdecec; color: #b42318; font-size: 14px; }
+:global(.dark) .saveError { background: #3a1a1d; color: #ffb4ab; }
 .completeSparkles { width: 26px; height: 26px; color: #0052ff; }
 
 .backButton { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 9px 16px; min-height: 44px; margin-left: 0; border: 1px solid var(--onboarding-line); border-radius: 14px; font-size: 14px; font-weight: 500; color: var(--onboarding-muted); cursor: pointer; }

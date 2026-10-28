@@ -5,10 +5,10 @@ import type { Session } from '../../../lib/session';
 import ClientLayout from './ClientLayout';
 import workspaceBackground from '../workspace/workspace-background.module.css';
 
-const m=vi.hoisted(()=>({session:null as Session|null,restore:vi.fn()}));
+const m=vi.hoisted(()=>({session:null as Session|null,restore:vi.fn(),complete:vi.fn()}));
 vi.mock('../../../lib/session',async original=>({
  ...await original<typeof import('../../../lib/session')>(),
- getSession:()=>m.session,restoreSession:()=>m.restore(),logout:vi.fn(),
+ getSession:()=>m.session,restoreSession:()=>m.restore(),logout:vi.fn(),completeOnboarding:(d:unknown)=>m.complete(d),
 }));
 vi.mock('motion/react',async original=>{
  const motion=await original<typeof import('motion/react')>();
@@ -29,7 +29,7 @@ vi.mock('../landing/Footer',()=>({default:()=>null}));
 
 const session=(role:string):Session=>({accountId:'self',email:'',displayName:'Real User',roles:[role],wallets:[],createdAt:Date.now()});
 beforeEach(()=>{
- m.session=null;m.restore.mockReset().mockImplementation(async()=>m.session);
+ m.session=null;m.restore.mockReset().mockImplementation(async()=>m.session);m.complete.mockReset();
  window.history.replaceState(null,'','/');localStorage.clear();vi.spyOn(window,'scrollTo').mockImplementation(()=>{});
 });
 afterEach(()=>{cleanup();vi.restoreAllMocks();localStorage.clear();window.history.replaceState(null,'','/');});
@@ -58,12 +58,28 @@ describe('homepage Get started',()=>{
   expect(screen.queryByRole('dialog',{name:'Đăng nhập'})).toBeNull();
  });
  it.each([
-  ['a returning account',()=>{m.session={...session('FREELANCER'),createdAt:Date.now()-3_600_000};}],
-  ['a new account that already finished it',()=>{m.session=session('FREELANCER');localStorage.setItem('prova_onboarded:self','1');}],
+  ['a returning account',()=>{m.session={...session('FREELANCER'),createdAt:Date.now()-3_600_000,onboardingCompletedAt:Date.now()-3_000_000};}],
+  ['a new account that already finished it',()=>{m.session={...session('FREELANCER'),onboardingCompletedAt:Date.now()};}],
  ])('sends %s from ?v=onboarding straight to its workspace',async(_,arrange)=>{
   arrange();window.history.replaceState(null,'','/?v=onboarding');render(<ClientLayout/>);
   expect((await screen.findByTestId('dashboard')).textContent).toBe('freelancer:job-recommendations');
   expect(screen.queryByRole('heading',{name:'Bạn tham gia Prova với tư cách nào?'})).toBeNull();
+ });
+ it('shows the survey to an older account the server has not seen finish it',async()=>{
+  m.session={...session('FREELANCER'),createdAt:Date.now()-3_600_000};window.history.replaceState(null,'','/?v=onboarding');render(<ClientLayout/>);
+  expect(await screen.findByRole('heading',{name:'Bạn tham gia Prova với tư cách nào?'})).toBeTruthy();
+ });
+ it('saves the survey on the server before opening the workspace',async()=>{
+  m.session=session('FREELANCER');window.history.replaceState(null,'','/?v=onboarding');render(<ClientLayout/>);
+  await screen.findByRole('heading',{name:'Bạn tham gia Prova với tư cách nào?'});
+  for(let i=0;i<4;i++)fireEvent.click(screen.getByRole('button',{name:'Tiếp tục'}));
+  let saved!:()=>void;m.complete.mockReturnValue(new Promise<void>(r=>{saved=r;}));
+  fireEvent.click(await screen.findByRole('button',{name:/Hoàn tất thiết lập/}));
+  expect(m.complete).toHaveBeenCalledWith({role:'freelancer',source:'youtube',domains:['web3_blockchain','ui_ux_design'],primaryGoal:'smart_escrow'});
+  await new Promise(r=>setTimeout(r,600));
+  expect(screen.queryByTestId('dashboard')).toBeNull();
+  await act(async()=>saved());
+  expect((await screen.findByTestId('dashboard')).textContent).toBe('freelancer:job-recommendations');
  });
  it('keeps a brand-new account on ?v=onboarding until it finishes the survey',async()=>{
   m.session=session('FREELANCER');window.history.replaceState(null,'','/?v=onboarding');render(<ClientLayout/>);

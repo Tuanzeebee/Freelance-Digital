@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import OnboardingPageView from './OnboardingPageView';
 
@@ -83,6 +83,33 @@ describe('OnboardingPageView', () => {
     for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(await screen.findByText('STEP 5/5 • COMPLETE SETUP')).toBeTruthy();
     expect(screen.queryByText(/settlement/i)).toBeNull();
+  });
+
+  const toSummary = async () => {
+    for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    return screen.findByRole('button', { name: /Complete Onboarding/ });
+  };
+
+  it('shows an error and stays on the summary when saving fails', async () => {
+    const complete = vi.fn().mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce(undefined);
+    render(<OnboardingPageView lang="EN" onComplete={complete} />);
+    fireEvent.click(await toSummary());
+    expect((await screen.findByRole('alert')).textContent).toBe('Could not save your answers. Please try again.');
+    expect(screen.getByText('STEP 5/5 • COMPLETE SETUP')).toBeTruthy();
+    const retry = screen.getByRole('button', { name: /Complete Onboarding/ }) as HTMLButtonElement;
+    expect(retry.disabled).toBe(false);
+    fireEvent.click(retry);
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(complete).toHaveBeenCalledTimes(2);
+  });
+
+  it('disables Complete while the answers are being saved', async () => {
+    render(<OnboardingPageView lang="EN" onComplete={() => new Promise<void>(() => {})} />);
+    const button = await toSummary() as HTMLButtonElement;
+    fireEvent.click(button);
+    await waitFor(() => expect(button.disabled).toBe(true));
+    fireEvent.click(button);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('exposes the selected role, shared account menu and survey progress', () => {

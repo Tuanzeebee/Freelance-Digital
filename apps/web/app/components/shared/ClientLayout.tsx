@@ -25,7 +25,7 @@ import LoadingOverlay from './LoadingOverlay';
 import OnboardingPageView, { OnboardingData } from '../auth/OnboardingPageView';
 import { AuthUserData, toAuthUserData } from '../auth/AuthView';
 import PrivyLoginGate from '../auth/PrivyLoginGate';
-import { canSell, getSession, legacyProfile, logout, markOnboarded, needsOnboarding, restoreSession, selectRole } from '@/lib/session';
+import { canSell, completeOnboarding, getSession, legacyProfile, logout, needsOnboarding, restoreSession } from '@/lib/session';
 import { setApiLang } from '@/lib/api';
 import { PRIVY_ENABLED } from '@/lib/privy';
 import { readNav, writeNav } from '@/lib/nav';
@@ -259,14 +259,10 @@ export default function ClientLayout() {
     );
   };
 
-  const handleOnboardingComplete = (data: OnboardingData) => {
-    // Persist the marketplace persona server-side (roles gate selling).
-    // Freelancers/creators sell and buy → BOTH. Failure keeps the current role.
-    const session = getSession();
-    if (session) {
-      markOnboarded(session);
-      void selectRole(data.role === 'client' || data.role === 'enterprise' ? 'CLIENT' : 'BOTH').catch(() => undefined);
-    }
+  const handleOnboardingComplete = async (data: OnboardingData) => {
+    // Saved once server-side (it also sets the persona, which gates selling).
+    // A failure throws back to the survey, which shows it and stays put.
+    await completeOnboarding(data);
 
     if (data.role === 'client') {
       setOnboardingInitialRole('client');
