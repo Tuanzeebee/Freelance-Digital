@@ -47,6 +47,9 @@ type Account struct {
 	UpdatedAt   time.Time  `json:"updated_at"`
 	LastLoginAt *time.Time `json:"last_login_at,omitempty"`
 	DeletedAt   *time.Time `json:"deleted_at,omitempty"`
+	// Nil until the first-sign-in survey is submitted (accounts created before
+	// it existed were backfilled with created_at).
+	OnboardingCompletedAt *time.Time `json:"onboarding_completed_at,omitempty"`
 }
 
 // AccountWallet is one of many wallets owned by an account.

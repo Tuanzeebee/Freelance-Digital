@@ -141,6 +141,15 @@ func (f *fakeAccountRepo) SetTOTPEnabled(_ context.Context, id uuid.UUID, enable
 	return nil
 }
 
+func (f *fakeAccountRepo) MarkOnboarded(_ context.Context, id uuid.UUID, at time.Time) (bool, error) {
+	a, ok := f.accounts[id]
+	if !ok || a.OnboardingCompletedAt != nil {
+		return false, nil
+	}
+	a.OnboardingCompletedAt = &at
+	return true, nil
+}
+
 type fakeRBACRepo struct {
 	roles       []entity.Role
 	permissions []entity.Permission
