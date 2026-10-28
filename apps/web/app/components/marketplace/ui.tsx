@@ -988,7 +988,17 @@ export function WalletGate({ lang, children }: { lang: Lang; children: React.Rea
  * PASSED → register(): fetch the attestation, let the seller's own wallet send
  * the tx, report the hash; blockchain-service verifies the receipt.
  */
-export function RegisterOnChain({ lang, asset, onSubmitted }: { lang: Lang; asset: Asset; onSubmitted?: () => void }) {
+export interface RegistrationControls {
+  step: 'idle' | 'attestation' | 'wallet' | 'reporting';
+  address?: `0x${string}`;
+  hash?: `0x${string}`;
+  onRegister: () => Promise<void>;
+}
+
+export function RegisterOnChain({ lang, asset, onSubmitted, render }: {
+  lang: Lang; asset: Asset; onSubmitted?: () => void;
+  render?: (controls: RegistrationControls) => React.ReactNode;
+}) {
   const { writeContractAsync } = useWriteContract();
   const { address } = useAccount();
   const { submitTx } = useAssetMutations();
@@ -1033,6 +1043,12 @@ export function RegisterOnChain({ lang, asset, onSubmitted }: { lang: Lang; asse
     { key: 'reporting', text: t(lang, 'Hệ thống kiểm tra biên nhận trên chain', 'We verify the receipt on-chain') },
   ];
   const activeIdx = stages.findIndex((s) => s.key === step);
+
+  if (render) return <WalletGate lang={lang}>
+    {render({ step, address, hash, onRegister: run })}
+    {!!err && <ErrorBox lang={lang} error={err} />}
+    <TxStatus lang={lang} hash={hash} explorer={params?.explorer_base ?? 'https://testnet.snowtrace.io'} />
+  </WalletGate>;
 
   return (
     <WalletGate lang={lang}>
