@@ -804,9 +804,9 @@
     "semantic_hash": ""
   },
   "scripts/health-check.sh": {
-    "mtime": 1790592933.1273575,
-    "seen": 1792748794.7987733,
-    "ast_hash": "cf5aca69b3ee3f59703ad155d28396fa",
+    "mtime": 1793080338.7840357,
+    "seen": 1793114972.585395,
+    "ast_hash": "669f768b661ece696330f718ea0e30f6",
     "semantic_hash": ""
   },
   "services/ai-service/app/__init__.py": {
@@ -888,9 +888,9 @@
     "semantic_hash": ""
   },
   "services/ai-service/app/matching/services/translator.py": {
-    "mtime": 1792041680.0146208,
-    "seen": 1792748794.7987733,
-    "ast_hash": "57d20a6f3ccaed24b82492212adaf439",
+    "mtime": 1793109607.7415783,
+    "seen": 1793114972.5904279,
+    "ast_hash": "f0bccb7edabc1a267fd1b979e29db0c5",
     "semantic_hash": ""
   },
   "services/ai-service/app/matching/tests/__init__.py": {
@@ -942,9 +942,9 @@
     "semantic_hash": ""
   },
   "services/ai-service/app/matching/tests/test_translator.py": {
-    "mtime": 1792041669.1194665,
-    "seen": 1792748794.7987733,
-    "ast_hash": "dd024e7f9fd2e455382dbb3d3bcae356",
+    "mtime": 1793109615.9688666,
+    "seen": 1793114972.5931187,
+    "ast_hash": "285c48c8a77a7cb718493c4046ea1fe9",
     "semantic_hash": ""
   },
   "services/ai-service/app/pricing/__init__.py": {
@@ -990,9 +990,9 @@
     "semantic_hash": ""
   },
   "services/ai-service/app/pricing/router.py": {
-    "mtime": 1792345934.8882458,
-    "seen": 1792748794.7987733,
-    "ast_hash": "1cca5cdfb8f9d45b0e3fdebf34e62a8f",
+    "mtime": 1793081120.2984486,
+    "seen": 1793114972.5956528,
+    "ast_hash": "7498fc853b82d3cc02a3468fb0f28cb4",
     "semantic_hash": ""
   },
   "services/ai-service/app/pricing/schemas.py": {
@@ -1440,9 +1440,9 @@
     "semantic_hash": ""
   },
   "services/ai-service/app/similarity/module3_code/tests/test_zip_check.py": {
-    "mtime": 1783498570.2588608,
-    "seen": 1792748794.7987733,
-    "ast_hash": "1bf021a81002c5a0aaf64ac49f35ebad",
+    "mtime": 1793113486.9335613,
+    "seen": 1793114972.6157784,
+    "ast_hash": "f1d5c0e64b2b424a466e4218f28afa5e",
     "semantic_hash": ""
   },
   "services/ai-service/app/similarity/router.py": {
@@ -1518,9 +1518,9 @@
     "semantic_hash": ""
   },
   "services/api-gateway/main.go": {
-    "mtime": 1784309273.0346465,
-    "seen": 1792748794.7987733,
-    "ast_hash": "05378763590764aa907bd6cfe5f9a0bd",
+    "mtime": 1793081609.218564,
+    "seen": 1793114972.6206567,
+    "ast_hash": "b87392488ebc73cb923f0276df0a5f8a",
     "semantic_hash": ""
   },
   "services/asset-service/go.mod": {
@@ -2586,21 +2586,21 @@
     "semantic_hash": ""
   },
   ".github/workflows/cd-production.yml": {
-    "mtime": 1782968077.6847837,
-    "seen": 1792748794.7997732,
-    "ast_hash": "d511534b24357da651f89bea6af210bf",
+    "mtime": 1793114106.33242,
+    "seen": 1793114972.7633133,
+    "ast_hash": "75b052e66d07242a73d94b8625035357",
     "semantic_hash": ""
   },
   ".github/workflows/cd-staging.yml": {
-    "mtime": 1792567250.5779898,
-    "seen": 1792748794.7997732,
-    "ast_hash": "3874d03743610edcd06cfa4772e89c01",
+    "mtime": 1793114106.459246,
+    "seen": 1793114972.7633133,
+    "ast_hash": "ca1c30beb2d8bfd33d0f72bc51c0c7dc",
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1792567250.5794969,
-    "seen": 1792748794.7997732,
-    "ast_hash": "63aa9ad249499243c07d17816393a575",
+    "mtime": 1793113536.213117,
+    "seen": 1793114972.7633133,
+    "ast_hash": "989a79cbee0ed09e67413b9c1d50542e",
     "semantic_hash": ""
   },
   "AGENTS.md": {
@@ -2610,9 +2610,9 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1792588380.64016,
-    "seen": 1792748794.7997732,
-    "ast_hash": "4ac357749b771993471f1d64a1f44355",
+    "mtime": 1793114301.2972584,
+    "seen": 1793114972.7633133,
+    "ast_hash": "d3d2c91500ee9991c027a377c9b017b1",
     "semantic_hash": ""
   },
   "DESIGN.md": {
@@ -2682,9 +2682,9 @@
     "semantic_hash": ""
   },
   "docker-compose.yml": {
-    "mtime": 1792932831.738459,
-    "seen": 1792994391.4696128,
-    "ast_hash": "d10c6d436d19d4e388d466388ed0a23f",
+    "mtime": 1793109635.1996236,
+    "seen": 1793114972.7677,
+    "ast_hash": "4c2a856c75f406e650f7da2ca08aefbd",
     "semantic_hash": ""
   },
   "docs/FLOWCHART.md": {
@@ -7506,9 +7506,9 @@
     "semantic_hash": ""
   },
   "scripts/migrate.ps1": {
-    "mtime": 1792932831.7394595,
-    "seen": 1792994391.4025128,
-    "ast_hash": "b9bca37861a85d29c05f3a7057f0b376",
+    "mtime": 1793081010.2248702,
+    "seen": 1793114972.585395,
+    "ast_hash": "c16126a647332cdd328a38744e17be10",
     "semantic_hash": ""
   },
   "scripts/test-migrate.ps1": {
@@ -7715,1564 +7715,64 @@
     "ast_hash": "8cca75ccf3c3b4bb678adb486c56952e",
     "semantic_hash": ""
   },
-  "artifacts/onboarding-before-compact/layout-metrics.json": {
-    "mtime": 1793022206.8460386,
-    "seen": 1793022422.1534176,
-    "ast_hash": "c789312e99b8b2ad5ccfc6527595cffc",
+  "scripts/ai-artifacts.sh": {
+    "mtime": 1793112332.9508348,
+    "seen": 1793114972.585395,
+    "ast_hash": "c4106cfd08c3ce8833a373a3522bae0a",
     "semantic_hash": ""
   },
-  "artifacts/onboarding-compact/layout-metrics.json": {
-    "mtime": 1793022498.429478,
-    "seen": 1793023278.9862225,
-    "ast_hash": "1f47236df3ee2c64523c4459c2dfca34",
+  "scripts/deploy.sh": {
+    "mtime": 1793114220.7080536,
+    "seen": 1793114972.585395,
+    "ast_hash": "e29edc5a41ed2885ef3fae637b956c96",
     "semantic_hash": ""
   },
-  "artifacts/onboarding-before-compact/1366.png": {
-    "mtime": 1793022186.901164,
-    "seen": 1793022422.262297,
-    "ast_hash": "a468e4e3daf527e6c9902315d6da0d46",
+  "services/ai-service/app/pricing/tests/test_lazy_import.py": {
+    "mtime": 1793081120.4685895,
+    "seen": 1793114972.6053157,
+    "ast_hash": "87415d83ed2b9dce083c098ffb776d6b",
     "semantic_hash": ""
   },
-  "artifacts/onboarding-before-compact/1672.png": {
-    "mtime": 1793022186.6014366,
-    "seen": 1793022422.262297,
-    "ast_hash": "0c320c7c558fbc2ea56ca91a8944c257",
+  ".github/workflows/deploy.yml": {
+    "mtime": 1793114463.2897751,
+    "seen": 1793114972.7633133,
+    "ast_hash": "2f3df3fb8c666ff63fbdc01256cc05f4",
     "semantic_hash": ""
   },
-  "artifacts/onboarding-before-compact/390.png": {
-    "mtime": 1793022187.6205904,
-    "seen": 1793022422.262297,
-    "ast_hash": "4c612d9c7bd97dca5117f1d293691306",
+  "docker-compose.images.yml": {
+    "mtime": 1793114301.5934172,
+    "seen": 1793114972.7677,
+    "ast_hash": "438c3acb25a24cba4b4c88e408be8c17",
     "semantic_hash": ""
   },
-  "artifacts/onboarding-before-compact/768.png": {
-    "mtime": 1793022187.1532488,
-    "seen": 1793022422.262297,
-    "ast_hash": "0c57bad04bed4fc1f0181c4666b03f65",
+  "docker-compose.prod.yml": {
+    "mtime": 1793114301.3913653,
+    "seen": 1793114972.7677,
+    "ast_hash": "b96570ed3ed87179c0dc7963f87ae0bc",
     "semantic_hash": ""
   },
-  "artifacts/onboarding-before-compact/desktop.png": {
-    "mtime": 1793022186.191496,
-    "seen": 1793022422.262297,
-    "ast_hash": "0c320c7c558fbc2ea56ca91a8944c257",
+  "docs/decisions/028-docker-memory-dev-prod.md": {
+    "mtime": 1793114880.4771023,
+    "seen": 1793114972.7770758,
+    "ast_hash": "b9c42ba0c94635bf0876a61007e6ff33",
     "semantic_hash": ""
   },
-  "artifacts/onboarding-before-compact/launch-mobile.png": {
-    "mtime": 1793022201.6688502,
-    "seen": 1793022422.262297,
-    "ast_hash": "4f56cd6409e1ae2b475164ccba24a9da",
+  "docs/decisions/029-ci-cd-artifacts-ssh-compose.md": {
+    "mtime": 1793114855.5033934,
+    "seen": 1793114972.7770758,
+    "ast_hash": "2879d8fc129484597bf4745c23cfc165",
     "semantic_hash": ""
   },
-  "artifacts/onboarding-before-compact/mobile-dark.png": {
-    "mtime": 1793022187.956002,
-    "seen": 1793022422.262297,
-    "ast_hash": "4934ec6e8c5e225d6da5d9e548019924",
+  "docs/runbooks/deploy.md": {
+    "mtime": 1793114378.0418,
+    "seen": 1793114972.785631,
+    "ast_hash": "a40b96e02e0e1285afb0635206874b4e",
     "semantic_hash": ""
   },
-  "artifacts/onboarding-before-compact/step2-1366.png": {
-    "mtime": 1793022189.88514,
-    "seen": 1793022422.262297,
-    "ast_hash": "5f7d26b89572b0dbf6b7e5ec51be4969",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-before-compact/step2-1672.png": {
-    "mtime": 1793022189.7159894,
-    "seen": 1793022422.262297,
-    "ast_hash": "66cc4c6ade94ef868ac9114361fe4de8",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-before-compact/step2-390.png": {
-    "mtime": 1793022190.2976885,
-    "seen": 1793022422.262297,
-    "ast_hash": "acaf32126c1bb7e43a9646879c017d5f",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-before-compact/step2-768.png": {
-    "mtime": 1793022190.1091015,
-    "seen": 1793022422.262297,
-    "ast_hash": "b2946bebaf91a115b555354cb4f58eba",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-before-compact/step2-mobile-dark.png": {
-    "mtime": 1793022190.4861183,
-    "seen": 1793022422.262297,
-    "ast_hash": "92f2ed7e476fa40dba4e0dbd08d5403c",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-before-compact/step3-1366.png": {
-    "mtime": 1793022192.4668314,
-    "seen": 1793022422.262297,
-    "ast_hash": "d2707f113b30a2ac170b7fff70208337",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-before-compact/step3-1672-dark.png": {
-    "mtime": 1793022192.0968337,
-    "seen": 1793022422.262297,
-    "ast_hash": "6912c9dcf00a66ede754330a37bccd4b",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-before-compact/step3-1672.png": {
-    "mtime": 1793022191.4335332,
-    "seen": 1793022422.262297,
-    "ast_hash": "f10cb5ab564f2a1f04aee2c8fe7ad5b0",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-before-compact/step3-390-dark.png": {
-    "mtime": 1793022193.5993874,
-    "seen": 1793022422.262297,
-    "ast_hash": "c4d418ce6484e52d84f4fabc2debca55",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-before-compact/step3-390.png": {
-    "mtime": 1793022193.0631845,
-    "seen": 1793022422.262297,
-    "ast_hash": "2333a991e6248634358f8395b800a7ff",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-before-compact/step3-768.png": {
-    "mtime": 1793022192.7521203,
-    "seen": 1793022422.262297,
-    "ast_hash": "b20a888ef1b8143db56b86e4283ab9b6",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-before-compact/step4-1366.png": {
-    "mtime": 1793022196.0699146,
-    "seen": 1793022422.262297,
-    "ast_hash": "6acf50637f9e4441f38a0ff5fa28cb09",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-before-compact/step4-1672-dark.png": {
-    "mtime": 1793022195.647964,
-    "seen": 1793022422.262297,
-    "ast_hash": "f0dcfd45c8622469b9826273e23efc70",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-before-compact/step4-1672.png": {
-    "mtime": 1793022194.8993084,
-    "seen": 1793022422.262297,
-    "ast_hash": "385539674d546d1465400b99cc4e45ff",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-before-compact/step4-390-dark.png": {
-    "mtime": 1793022197.0737288,
-    "seen": 1793022422.262297,
-    "ast_hash": "1bf8cfbdd4b78f657964cb071b077bc0",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-before-compact/step4-390.png": {
-    "mtime": 1793022196.5213282,
-    "seen": 1793022422.262297,
-    "ast_hash": "8cf1a02c83a23b0421601537786c29d0",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-before-compact/step4-768.png": {
-    "mtime": 1793022196.3367858,
-    "seen": 1793022422.262297,
-    "ast_hash": "4a681788b26648009af6cd917a2d2ed3",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-before-compact/step6-1366.png": {
-    "mtime": 1793022202.985528,
-    "seen": 1793022422.262297,
-    "ast_hash": "951581a502ddd810f433eeccaafaac1a",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-before-compact/step6-1672-dark.png": {
-    "mtime": 1793022202.645203,
-    "seen": 1793022422.262297,
-    "ast_hash": "f4820226c0f1107522b9a418c869100b",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-before-compact/step6-1672.png": {
-    "mtime": 1793022202.045993,
-    "seen": 1793022422.262297,
-    "ast_hash": "19cd79989556058a44e2ebd58bb0fe37",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-before-compact/step6-390-dark.png": {
-    "mtime": 1793022203.9097579,
-    "seen": 1793022422.262297,
-    "ast_hash": "63f3d4abe22ccac4dcb9566cc646be87",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-before-compact/step6-390.png": {
-    "mtime": 1793022203.3931208,
-    "seen": 1793022422.262297,
-    "ast_hash": "2abb74c78af7706318039325bac513b7",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-before-compact/step6-768.png": {
-    "mtime": 1793022203.2205153,
-    "seen": 1793022422.262297,
-    "ast_hash": "887fa706507419b0500346558cb165a0",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/1366.png": {
-    "mtime": 1793022479.9409008,
-    "seen": 1793023279.1016169,
-    "ast_hash": "ab9b7da8eda884d123e69532fe10f09b",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/1672.png": {
-    "mtime": 1793022479.6338482,
-    "seen": 1793023279.1016169,
-    "ast_hash": "0c1bba1c36ae1bb47f122e8dc623c6cb",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/390.png": {
-    "mtime": 1793022480.407895,
-    "seen": 1793023279.1016169,
-    "ast_hash": "8247f7595c28a60ecfb7e58572660aec",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/768.png": {
-    "mtime": 1793022480.212514,
-    "seen": 1793023279.1016169,
-    "ast_hash": "7e96720c3a5d445e8c04cd69b152fefa",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/desktop.png": {
-    "mtime": 1793022479.1292274,
-    "seen": 1793023279.1016169,
-    "ast_hash": "feec412899195333e6ea57484f2e85f8",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/launch-mobile.png": {
-    "mtime": 1793022492.398626,
-    "seen": 1793023279.1016169,
-    "ast_hash": "d453e9a4fd70f8f794d09f7c05ea32e0",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/mobile-dark.png": {
-    "mtime": 1793022480.6733463,
-    "seen": 1793023279.1016169,
-    "ast_hash": "ea3799c3b73d2424a7930e06eb41e856",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step2-1366.png": {
-    "mtime": 1793022482.2721806,
-    "seen": 1793023279.1016169,
-    "ast_hash": "0d7f113b780fd6745b9ea5b292e819ed",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step2-1672.png": {
-    "mtime": 1793022481.9047716,
-    "seen": 1793023279.1016169,
-    "ast_hash": "e317c9f8e16417c6eeb6af88f7c80125",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step2-390.png": {
-    "mtime": 1793022482.6321466,
-    "seen": 1793023279.1016169,
-    "ast_hash": "36979c874a22a74d4049ef6f7f548b92",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step2-768.png": {
-    "mtime": 1793022482.4265895,
-    "seen": 1793023279.1016169,
-    "ast_hash": "bbf5fc2a190cd4a50c09dfd759ecfa87",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step2-mobile-dark.png": {
-    "mtime": 1793022482.7931921,
-    "seen": 1793023279.1016169,
-    "ast_hash": "f0553bbb61fd8e03095bf69100b04729",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step3-1366.png": {
-    "mtime": 1793022484.381416,
-    "seen": 1793023279.1016169,
-    "ast_hash": "6eaecb3ef0c92acc79577981945e61c2",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step3-1672-dark.png": {
-    "mtime": 1793022484.0823212,
-    "seen": 1793023279.1016169,
-    "ast_hash": "216c8d1320e82c7824fbe6418ee6f911",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step3-1672.png": {
-    "mtime": 1793022483.5658584,
-    "seen": 1793023279.1016169,
-    "ast_hash": "82edc8202da888f9b0061917e5b3e9bc",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step3-390-dark.png": {
-    "mtime": 1793022485.3858006,
-    "seen": 1793023279.1016169,
-    "ast_hash": "7493f5ce0d783db6e3b60cca019dc18c",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step3-390.png": {
-    "mtime": 1793022484.8650012,
-    "seen": 1793023279.1016169,
-    "ast_hash": "1f6f66120995bdba86e563e93ffc0e4b",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step3-768.png": {
-    "mtime": 1793022484.6671953,
-    "seen": 1793023279.1016169,
-    "ast_hash": "3447161eb3fee16ac359512ad53892b7",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step4-1366.png": {
-    "mtime": 1793022487.1659722,
-    "seen": 1793023279.1016169,
-    "ast_hash": "81aa3251b323f4d755ab259d9179e357",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step4-1672-dark.png": {
-    "mtime": 1793022486.8168566,
-    "seen": 1793023279.1016169,
-    "ast_hash": "3f2bd2ad76190f79541dba16b4fde130",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step4-1672.png": {
-    "mtime": 1793022486.3051097,
-    "seen": 1793023279.1016169,
-    "ast_hash": "89cc1dc41423423234d526aaf3e03d0a",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step4-390-dark.png": {
-    "mtime": 1793022488.0279531,
-    "seen": 1793023279.1016169,
-    "ast_hash": "ab9f41147c49293c3b67e74416d5b028",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step4-390.png": {
-    "mtime": 1793022487.5076902,
-    "seen": 1793023279.1016169,
-    "ast_hash": "56d976c46e3e2688d39681d74f9d9da1",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step4-768.png": {
-    "mtime": 1793022487.3413358,
-    "seen": 1793023279.1016169,
-    "ast_hash": "136f4f65c48a48c4f76f7760880e28e9",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step6-1366.png": {
-    "mtime": 1793022494.3215368,
-    "seen": 1793023279.1016169,
-    "ast_hash": "f1d4a85f358336abfaa351318dd33198",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step6-1672-dark.png": {
-    "mtime": 1793022493.614672,
-    "seen": 1793023279.1016169,
-    "ast_hash": "7cc017b476c98be6371716d6d9d10340",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step6-1672.png": {
-    "mtime": 1793022492.953605,
-    "seen": 1793023279.1016169,
-    "ast_hash": "2d199163015eccd3a0202d093f0fbff3",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step6-390-dark.png": {
-    "mtime": 1793022495.3115366,
-    "seen": 1793023279.1016169,
-    "ast_hash": "a4b2746e49f67834cc774e4bd1d9a4cb",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step6-390.png": {
-    "mtime": 1793022494.7879436,
-    "seen": 1793023279.1016169,
-    "ast_hash": "2a7b6f767b65e61834a3b6a0fa13892f",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step6-768.png": {
-    "mtime": 1793022494.5690653,
-    "seen": 1793023279.1016169,
-    "ast_hash": "3cdaad8c84b38ba3a76448be07e21884",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/layout-metrics.json": {
-    "mtime": 1793023216.4407697,
-    "seen": 1793023278.9862225,
-    "ast_hash": "07cdc35d18961a634dd14e6000a1d10c",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/layout-metrics.json": {
-    "mtime": 1793022954.4593904,
-    "seen": 1793023278.9862225,
-    "ast_hash": "01a57eaf9f4eb05d6b5a3bcb21378b52",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step5-1366.png": {
-    "mtime": 1793022488.780761,
-    "seen": 1793023279.1016169,
-    "ast_hash": "524922a64ceed22fca9cc766cde7c739",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step5-1672.png": {
-    "mtime": 1793022488.6496997,
-    "seen": 1793023279.1016169,
-    "ast_hash": "04f1d70a11ec1655d91d4e30bfdf0944",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step5-390.png": {
-    "mtime": 1793022489.0166566,
-    "seen": 1793023279.1016169,
-    "ast_hash": "46269b45d1219ac2c3ded30c03c83279",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-compact/step5-768.png": {
-    "mtime": 1793022488.8813648,
-    "seen": 1793023279.1016169,
-    "ast_hash": "f0bfd81e3024483d3b40fde66dfd6336",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/1024.png": {
-    "mtime": 1793023171.8797207,
-    "seen": 1793023279.1016169,
-    "ast_hash": "e87d1d26c212c57863b5c8f89226677c",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/1280.png": {
-    "mtime": 1793023171.6427042,
-    "seen": 1793023279.1016169,
-    "ast_hash": "9f7f419b9b752401aa1466e357a21ca1",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/1366.png": {
-    "mtime": 1793023171.4271543,
-    "seen": 1793023279.1016169,
-    "ast_hash": "660b6ebde6269ac637f5e3b5a30f4407",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/1672.png": {
-    "mtime": 1793023171.1018171,
-    "seen": 1793023279.1016169,
-    "ast_hash": "ca54f48d1793436218ba10ced3405159",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/360.png": {
-    "mtime": 1793023172.9987571,
-    "seen": 1793023279.1016169,
-    "ast_hash": "d18b373c2115fa5422659f7c502d85c7",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/390.png": {
-    "mtime": 1793023172.4197078,
-    "seen": 1793023279.1016169,
-    "ast_hash": "17c36359d99efe28367004629a260f4c",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/768.png": {
-    "mtime": 1793023172.1635077,
-    "seen": 1793023279.1016169,
-    "ast_hash": "075b1111b54da3f9e0b68f4896866996",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/desktop.png": {
-    "mtime": 1793023170.341327,
-    "seen": 1793023279.1016169,
-    "ast_hash": "ca54f48d1793436218ba10ced3405159",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/launch-mobile.png": {
-    "mtime": 1793023187.1518972,
-    "seen": 1793023279.1016169,
-    "ast_hash": "07a2f6bf73be3189860740adcb2b81d3",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/mobile-dark.png": {
-    "mtime": 1793023173.2087498,
-    "seen": 1793023279.1016169,
-    "ast_hash": "8b953ef983fb48bc7e11187fe79ab995",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step1-1672-vn.png": {
-    "mtime": 1793023212.7353551,
-    "seen": 1793023279.1016169,
-    "ast_hash": "d50f8ac20a01806a3847e545c7b9a9f0",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step1-390-vn.png": {
-    "mtime": 1793023214.4149334,
-    "seen": 1793023279.1016169,
-    "ast_hash": "3a5934426d75280b95682800bc5ffd3d",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step2-1024.png": {
-    "mtime": 1793023174.5257237,
-    "seen": 1793023279.1016169,
-    "ast_hash": "40291427208e24c2c93a761d31d41568",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step2-1280.png": {
-    "mtime": 1793023174.3470955,
-    "seen": 1793023279.1016169,
-    "ast_hash": "5db1830a421899ccedb5ba16302477e4",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step2-1366.png": {
-    "mtime": 1793023174.1835728,
-    "seen": 1793023279.1016169,
-    "ast_hash": "4a9e32adf78abc28e4e7bfd395356f67",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step2-1672-vn.png": {
-    "mtime": 1793023208.7083395,
-    "seen": 1793023279.1016169,
-    "ast_hash": "72495c948085df926f96b5c488dc1d7a",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step2-1672.png": {
-    "mtime": 1793023173.9957426,
-    "seen": 1793023279.1016169,
-    "ast_hash": "34872736a39ef9e813f44226005500e3",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step2-360.png": {
-    "mtime": 1793023174.983299,
-    "seen": 1793023279.1016169,
-    "ast_hash": "ab3f0b99fae8377af0271a7d87861853",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step2-390-vn.png": {
-    "mtime": 1793023211.4401758,
-    "seen": 1793023279.1016169,
-    "ast_hash": "7808fefa61ef5268d1b17694e94dc584",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step2-390.png": {
-    "mtime": 1793023174.8528,
-    "seen": 1793023279.1016169,
-    "ast_hash": "6af418cfbfb4f0470701912553354624",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step2-768.png": {
-    "mtime": 1793023174.6688428,
-    "seen": 1793023279.1016169,
-    "ast_hash": "d07087a092def68e608e41fde828beef",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step2-mobile-dark.png": {
-    "mtime": 1793023175.1481886,
-    "seen": 1793023279.1016169,
-    "ast_hash": "268034bc8b85ed264ee6b8c915d12802",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step3-1024.png": {
-    "mtime": 1793023177.3178158,
-    "seen": 1793023279.1016169,
-    "ast_hash": "7ac20ffd7190370733b6690b1af93d10",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step3-1280.png": {
-    "mtime": 1793023177.1248171,
-    "seen": 1793023279.1016169,
-    "ast_hash": "6ebab179c7aa137669a795f1df0c52d8",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step3-1366.png": {
-    "mtime": 1793023176.92823,
-    "seen": 1793023279.1016169,
-    "ast_hash": "a1a6710fe8fdfd0e582cf2c79faedda5",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step3-1672-dark.png": {
-    "mtime": 1793023176.6532848,
-    "seen": 1793023279.1016169,
-    "ast_hash": "dcb179ed6dbd86f8702d46b614ab4cba",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step3-1672-vn.png": {
-    "mtime": 1793023200.035368,
-    "seen": 1793023279.1016169,
-    "ast_hash": "9252c02f50bd08a9b09fee2058e390fe",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step3-1672.png": {
-    "mtime": 1793023176.1107793,
-    "seen": 1793023279.1016169,
-    "ast_hash": "f74b4c2aec497d87944f4dd21612f333",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step3-360.png": {
-    "mtime": 1793023178.6984134,
-    "seen": 1793023279.1016169,
-    "ast_hash": "53da07e751d2b8e8aa855904435ec6c2",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step3-390-dark.png": {
-    "mtime": 1793023178.2786107,
-    "seen": 1793023279.1016169,
-    "ast_hash": "6d30cac86bb3e52edd58d04b63abf37e",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step3-390-vn.png": {
-    "mtime": 1793023206.221859,
-    "seen": 1793023279.1016169,
-    "ast_hash": "8cdf67ef9f3143d35b4eaba7b0ba4580",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step3-390.png": {
-    "mtime": 1793023177.723021,
-    "seen": 1793023279.1016169,
-    "ast_hash": "1dbb29449ca06df692315fb63428df80",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step3-768.png": {
-    "mtime": 1793023177.5083518,
-    "seen": 1793023279.1016169,
-    "ast_hash": "fb3c65e2d8a2823eff815aa6dc679c67",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step4-1024.png": {
-    "mtime": 1793023181.1775408,
-    "seen": 1793023279.1016169,
-    "ast_hash": "2328d6b06ac4e28d06a575e6afb2bdfb",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step4-1280.png": {
-    "mtime": 1793023181.0027833,
-    "seen": 1793023279.1016169,
-    "ast_hash": "882b37b560576ec420c172fe9b6618f4",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step4-1366.png": {
-    "mtime": 1793023180.7950723,
-    "seen": 1793023279.1016169,
-    "ast_hash": "75ceb672492ed0e88ff8eca513ef0da6",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step4-1672-dark.png": {
-    "mtime": 1793023180.2318192,
-    "seen": 1793023279.1016169,
-    "ast_hash": "5e1f0cea9abec5cfe779ebf51b51ad82",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step4-1672-vn.png": {
-    "mtime": 1793023196.0958524,
-    "seen": 1793023279.1016169,
-    "ast_hash": "beffe15b4c470aa62e5f54e9fc305a96",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step4-1672.png": {
-    "mtime": 1793023179.5691726,
-    "seen": 1793023279.1016169,
-    "ast_hash": "2cbb500bef97d589c9f870f5666dbbe5",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step4-360.png": {
-    "mtime": 1793023182.408879,
-    "seen": 1793023279.1016169,
-    "ast_hash": "450537aa46a0c0093b73976de0e4ea28",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step4-390-dark.png": {
-    "mtime": 1793023182.0759263,
-    "seen": 1793023279.1016169,
-    "ast_hash": "1f9c2290095786d96d48f1354b6321ec",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step4-390-vn.png": {
-    "mtime": 1793023197.9230072,
-    "seen": 1793023279.1016169,
-    "ast_hash": "909d914c3eb4bd05fad0424992313bd0",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step4-390.png": {
-    "mtime": 1793023181.5519657,
-    "seen": 1793023279.1016169,
-    "ast_hash": "afac7d625bb12f6ee59a5ca493015c90",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step4-768.png": {
-    "mtime": 1793023181.3417842,
-    "seen": 1793023279.1016169,
-    "ast_hash": "6ddbc7f37d7e32581ee6d1308b127129",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step5-1024.png": {
-    "mtime": 1793023183.4588554,
-    "seen": 1793023279.1016169,
-    "ast_hash": "3d01f29bacecae78bbc60eb5be51b753",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step5-1280.png": {
-    "mtime": 1793023183.336901,
-    "seen": 1793023279.1016169,
-    "ast_hash": "70f6a030c3423d65cc8d6d331c2288c3",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step5-1366.png": {
-    "mtime": 1793023183.1929526,
-    "seen": 1793023279.1016169,
-    "ast_hash": "239e23cbc6480bb0a2c27f0a58b8d3ec",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step5-1672-vn.png": {
-    "mtime": 1793023194.865569,
-    "seen": 1793023279.1016169,
-    "ast_hash": "7dfa296c60a2b4626d5c4f729be4fa1e",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step5-1672.png": {
-    "mtime": 1793023183.0340288,
-    "seen": 1793023279.1031904,
-    "ast_hash": "845ffddc56fe3d78a953b6fa570093a6",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step5-360.png": {
-    "mtime": 1793023183.8783925,
-    "seen": 1793023279.1031904,
-    "ast_hash": "4fd9bd403d384bc2e02a7d40ec13c437",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step5-390-vn.png": {
-    "mtime": 1793023195.0891604,
-    "seen": 1793023279.1031904,
-    "ast_hash": "635e0435638b5afff42b6b62485ecde9",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step5-390.png": {
-    "mtime": 1793023183.752032,
-    "seen": 1793023279.1031904,
-    "ast_hash": "14d49c9e3a61fc19fa7a309a3c9ef8e7",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step5-768.png": {
-    "mtime": 1793023183.599869,
-    "seen": 1793023279.1031904,
-    "ast_hash": "2c7601e938664f3e299c9f43fc96742f",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step6-1024.png": {
-    "mtime": 1793023189.1371899,
-    "seen": 1793023279.1031904,
-    "ast_hash": "3d7e945500daaf0382114c2acf9cc8ca",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step6-1280.png": {
-    "mtime": 1793023188.926332,
-    "seen": 1793023279.1031904,
-    "ast_hash": "76614ab3388043c9dc82be2d4db5a02e",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step6-1366.png": {
-    "mtime": 1793023188.6948912,
-    "seen": 1793023279.1031904,
-    "ast_hash": "37cbe27d6793dcea0abaa308d9426721",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step6-1672-dark.png": {
-    "mtime": 1793023188.3693142,
-    "seen": 1793023279.1031904,
-    "ast_hash": "4d1bf9c5f7877e61366490e0d7d5d763",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step6-1672-vn.png": {
-    "mtime": 1793023194.1298318,
-    "seen": 1793023279.1031904,
-    "ast_hash": "01ec11687ee06f8967f5a07404080aaf",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step6-1672.png": {
-    "mtime": 1793023187.7585547,
-    "seen": 1793023279.1031904,
-    "ast_hash": "2a5b958e268dd680a9a15842fe2e1360",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step6-360.png": {
-    "mtime": 1793023190.7351813,
-    "seen": 1793023279.1031904,
-    "ast_hash": "aa15890f55b2f7af0e24a1a07f2c3399",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step6-390-dark.png": {
-    "mtime": 1793023190.1393862,
-    "seen": 1793023279.1031904,
-    "ast_hash": "7a9fa8ac125cd1ffceb0cdab8907fe1d",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step6-390-vn.png": {
-    "mtime": 1793023194.3645208,
-    "seen": 1793023279.1031904,
-    "ast_hash": "4f4a44147702eebe93393861c8ff8cfe",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step6-390.png": {
-    "mtime": 1793023189.5210073,
-    "seen": 1793023279.1031904,
-    "ast_hash": "45bb6aaddb7f68e0aabb960fc51abd32",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-dense/step6-768.png": {
-    "mtime": 1793023189.295244,
-    "seen": 1793023279.1031904,
-    "ast_hash": "b370c9d27a4abffa1aacf180036632f5",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/1024.png": {
-    "mtime": 1793022929.8140366,
-    "seen": 1793023279.1031904,
-    "ast_hash": "2dbcb6a20f943f1fa79d83718717b30f",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/1280.png": {
-    "mtime": 1793022929.4934497,
-    "seen": 1793023279.1031904,
-    "ast_hash": "3ac2a3c3aaf79d90d25ca76022982953",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/1366.png": {
-    "mtime": 1793022929.209949,
-    "seen": 1793023279.1031904,
-    "ast_hash": "b6d84bd7e3b1f416f60f0be7403bfbba",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/1672.png": {
-    "mtime": 1793022928.93982,
-    "seen": 1793023279.1031904,
-    "ast_hash": "787f1ef64a6f200578cad25f4ca6932f",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/360.png": {
-    "mtime": 1793022931.3874435,
-    "seen": 1793023279.1031904,
-    "ast_hash": "131a85e3d8ec822b4a045cb5732c3139",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/390.png": {
-    "mtime": 1793022931.16527,
-    "seen": 1793023279.1031904,
-    "ast_hash": "353648bc784442be4028f8d3490e6855",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/768.png": {
-    "mtime": 1793022930.9149933,
-    "seen": 1793023279.1031904,
-    "ast_hash": "7e96720c3a5d445e8c04cd69b152fefa",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/desktop.png": {
-    "mtime": 1793022928.0085,
-    "seen": 1793023279.1031904,
-    "ast_hash": "51be149614ce94b1f95d7a42e214366a",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/launch-mobile.png": {
-    "mtime": 1793022947.6342094,
-    "seen": 1793023279.1031904,
-    "ast_hash": "cb91e2c83e1858571b002cc792b7e7b3",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/mobile-dark.png": {
-    "mtime": 1793022931.6658976,
-    "seen": 1793023279.1031904,
-    "ast_hash": "078869a89f4597daee813337efb09d1e",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step2-1024.png": {
-    "mtime": 1793022933.3118854,
-    "seen": 1793023279.1031904,
-    "ast_hash": "ebcbb82eef11ac60f7f603262b6ca6f0",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step2-1280.png": {
-    "mtime": 1793022933.0228794,
-    "seen": 1793023279.1031904,
-    "ast_hash": "b15a00afcf020890646398191bf6c629",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step2-1366.png": {
-    "mtime": 1793022932.8238626,
-    "seen": 1793023279.1031904,
-    "ast_hash": "bfc9509e973c270c1147e933b8199a2d",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step2-1672.png": {
-    "mtime": 1793022932.5759223,
-    "seen": 1793023279.1031904,
-    "ast_hash": "d7f8fc935c8e2e713d3373da78715643",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step2-360.png": {
-    "mtime": 1793022933.9339569,
-    "seen": 1793023279.1031904,
-    "ast_hash": "66a655bb61790daeb5459c8370d3b814",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step2-390.png": {
-    "mtime": 1793022933.7782953,
-    "seen": 1793023279.1031904,
-    "ast_hash": "3ad0194dc51f91776bffbfe06c299922",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step2-768.png": {
-    "mtime": 1793022933.5416942,
-    "seen": 1793023279.1031904,
-    "ast_hash": "bbf5fc2a190cd4a50c09dfd759ecfa87",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step2-mobile-dark.png": {
-    "mtime": 1793022934.2229435,
-    "seen": 1793023279.1031904,
-    "ast_hash": "2c966b61bdd4a9623835179b9684cbdd",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step3-1024.png": {
-    "mtime": 1793022936.6882415,
-    "seen": 1793023279.1031904,
-    "ast_hash": "f17601260b47ca43ac26c1de080be7ab",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step3-1280.png": {
-    "mtime": 1793022936.4660473,
-    "seen": 1793023279.1031904,
-    "ast_hash": "fc60127207d8ce69894abcee33712db9",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step3-1366.png": {
-    "mtime": 1793022936.2187018,
-    "seen": 1793023279.1031904,
-    "ast_hash": "535d8e998c3666f51d01988778c2d80c",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step3-1672-dark.png": {
-    "mtime": 1793022935.779473,
-    "seen": 1793023279.1031904,
-    "ast_hash": "2caa41fd5e46e9a58ac52f46059812b3",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step3-1672.png": {
-    "mtime": 1793022935.2294004,
-    "seen": 1793023279.1031904,
-    "ast_hash": "0b8e6f7143d36a5cc851ebd20ed63e84",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step3-360.png": {
-    "mtime": 1793022938.181785,
-    "seen": 1793023279.1031904,
-    "ast_hash": "ff69b9371ae39459c9233f0f5407268b",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step3-390-dark.png": {
-    "mtime": 1793022937.8860667,
-    "seen": 1793023279.1031904,
-    "ast_hash": "5a915b749bc14d3edc0bcc27cfc62764",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step3-390.png": {
-    "mtime": 1793022937.2649996,
-    "seen": 1793023279.1031904,
-    "ast_hash": "622184f6500a74b4e3d8d86465a5a7e1",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step3-768.png": {
-    "mtime": 1793022937.008056,
-    "seen": 1793023279.1031904,
-    "ast_hash": "2b9604f8ff6bcfc06b1192c3297777fd",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step4-1024.png": {
-    "mtime": 1793022940.723394,
-    "seen": 1793023279.1031904,
-    "ast_hash": "4b9ce9c6f762917280bdb30bd570767e",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step4-1280.png": {
-    "mtime": 1793022940.5246387,
-    "seen": 1793023279.1031904,
-    "ast_hash": "5e56129bfa49c2393d3f1b5efaba8a49",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step4-1366.png": {
-    "mtime": 1793022940.0735147,
-    "seen": 1793023279.1031904,
-    "ast_hash": "2e25bd71cf456d67a4118e83ad59623e",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step4-1672-dark.png": {
-    "mtime": 1793022939.5979738,
-    "seen": 1793023279.1031904,
-    "ast_hash": "afc6b3d22e2fb91c968d650db8b3162f",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step4-1672.png": {
-    "mtime": 1793022939.0236795,
-    "seen": 1793023279.1031904,
-    "ast_hash": "c3dbed24e27eaeef6353a150e387da0e",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step4-360.png": {
-    "mtime": 1793022942.0256684,
-    "seen": 1793023279.1031904,
-    "ast_hash": "ad4c5b40cb6394d48ac84c3f10848918",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step4-390-dark.png": {
-    "mtime": 1793022941.7529325,
-    "seen": 1793023279.1031904,
-    "ast_hash": "867f62b6f87cba2dc840605168e4056a",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step4-390.png": {
-    "mtime": 1793022941.1049976,
-    "seen": 1793023279.1031904,
-    "ast_hash": "b05beb47aad8c2924dc0b8d927068f64",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step4-768.png": {
-    "mtime": 1793022940.9277792,
-    "seen": 1793023279.1031904,
-    "ast_hash": "2ef3f64e1f8b917d452b8be9983424bb",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step5-1024.png": {
-    "mtime": 1793022943.7217488,
-    "seen": 1793023279.1031904,
-    "ast_hash": "682cbc082885c476c9ffb4ab00659503",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step5-1280.png": {
-    "mtime": 1793022943.1978693,
-    "seen": 1793023279.1031904,
-    "ast_hash": "24f0c47119cea10fa8e48495f4b4bf47",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step5-1366.png": {
-    "mtime": 1793022942.9275863,
-    "seen": 1793023279.1031904,
-    "ast_hash": "68dfdc4c82098292616ccba1786d1a5d",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step5-1672.png": {
-    "mtime": 1793022942.7093563,
-    "seen": 1793023279.1031904,
-    "ast_hash": "96f8d83b651e3683f2b7008bd6f08752",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step5-360.png": {
-    "mtime": 1793022944.203029,
-    "seen": 1793023279.1031904,
-    "ast_hash": "7b8643a6352942487c2d31ffada7b236",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step5-390.png": {
-    "mtime": 1793022944.082651,
-    "seen": 1793023279.1031904,
-    "ast_hash": "1e404a0e0e557bf8d72930c2c459b92c",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step5-768.png": {
-    "mtime": 1793022943.930735,
-    "seen": 1793023279.1031904,
-    "ast_hash": "f0bfd81e3024483d3b40fde66dfd6336",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step6-1024.png": {
-    "mtime": 1793022949.7207563,
-    "seen": 1793023279.1031904,
-    "ast_hash": "48b67148615f1dbd1bc95a4341f3cfdb",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step6-1280.png": {
-    "mtime": 1793022949.4660113,
-    "seen": 1793023279.1031904,
-    "ast_hash": "273932df3c36826a6229c7757944d15d",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step6-1366.png": {
-    "mtime": 1793022949.254165,
-    "seen": 1793023279.1031904,
-    "ast_hash": "37b3623be775b84b52860f0a3d246e52",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step6-1672-dark.png": {
-    "mtime": 1793022948.8584151,
-    "seen": 1793023279.1031904,
-    "ast_hash": "0d64ee4d2de46aaeea18eda565a437de",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step6-1672.png": {
-    "mtime": 1793022948.250078,
-    "seen": 1793023279.1031904,
-    "ast_hash": "2e53763af1838ec8712c772d06f2465d",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step6-360.png": {
-    "mtime": 1793022951.285093,
-    "seen": 1793023279.1031904,
-    "ast_hash": "767fda8039a73344d91f7ace78e24625",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step6-390-dark.png": {
-    "mtime": 1793022950.9300046,
-    "seen": 1793023279.1031904,
-    "ast_hash": "83fe3b3f7178f00493e20ca0b77bf5d7",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step6-390.png": {
-    "mtime": 1793022950.401884,
-    "seen": 1793023279.1031904,
-    "ast_hash": "4c96f0f79612b2d940ac44a28f8177f8",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-overlap-before/step6-768.png": {
-    "mtime": 1793022950.048604,
-    "seen": 1793023279.1031904,
-    "ast_hash": "1b7d420485a68b46349f8ae9b3dbb06a",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/layout-metrics.json": {
-    "mtime": 1793023604.601001,
-    "seen": 1793023712.7550473,
-    "ast_hash": "9754124b817f2e15b740cbfa4842c584",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage-before/1280.png": {
-    "mtime": 1793023355.8338122,
-    "seen": 1793023713.0616226,
-    "ast_hash": "37d4e8ff0c02a381727558d2c7710e99",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage-before/1366.png": {
-    "mtime": 1793023355.681874,
-    "seen": 1793023713.0616226,
-    "ast_hash": "20292686c180845062e0c50cc2db4b0e",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage-before/1672.png": {
-    "mtime": 1793023355.5045989,
-    "seen": 1793023713.0616226,
-    "ast_hash": "2825580c1c0c743ba138fbbf7f4848b1",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage-before/desktop.png": {
-    "mtime": 1793023354.9647243,
-    "seen": 1793023713.0616226,
-    "ast_hash": "c0824e809e2fc15cc3a92dd43a6b6df3",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage-before/failure.png": {
-    "mtime": 1793023356.2680464,
-    "seen": 1793023713.0616226,
-    "ast_hash": "e87d1d26c212c57863b5c8f89226677c",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/1024.png": {
-    "mtime": 1793023554.7708569,
-    "seen": 1793023713.0616226,
-    "ast_hash": "eea1dd85bf7d9b4979971c1629adebda",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/1280.png": {
-    "mtime": 1793023553.8561866,
-    "seen": 1793023713.0616226,
-    "ast_hash": "660634bfa85ebff55cfc323e7cecbcb7",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/1366.png": {
-    "mtime": 1793023553.677359,
-    "seen": 1793023713.0616226,
-    "ast_hash": "2550c4bec7428d5dbd107ac393ac3097",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/1440.png": {
-    "mtime": 1793023553.4765768,
-    "seen": 1793023713.0616226,
-    "ast_hash": "3094d2bab9e45ff6becd740fbbc42210",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/1672.png": {
-    "mtime": 1793023553.260859,
-    "seen": 1793023713.0616226,
-    "ast_hash": "168b261702ec215664e56ab0bd910dd1",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/360.png": {
-    "mtime": 1793023555.787345,
-    "seen": 1793023713.0616226,
-    "ast_hash": "08d6f91161e48ea553b2e6358bd704a9",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/390.png": {
-    "mtime": 1793023555.5179112,
-    "seen": 1793023713.0616226,
-    "ast_hash": "420636ebff6c3f690e845212f8cf17b3",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/768.png": {
-    "mtime": 1793023554.9860072,
-    "seen": 1793023713.0616226,
-    "ast_hash": "c828aa52c994dcb3d27894cb3dddaac7",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/desktop.png": {
-    "mtime": 1793023553.0157516,
-    "seen": 1793023713.0616226,
-    "ast_hash": "168b261702ec215664e56ab0bd910dd1",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/launch-mobile.png": {
-    "mtime": 1793023572.3177838,
-    "seen": 1793023713.0616226,
-    "ast_hash": "eb49db53b359d03b883e69de2d778ba1",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/mobile-dark.png": {
-    "mtime": 1793023556.0545511,
-    "seen": 1793023713.0616226,
-    "ast_hash": "38a69481a6723cc76206970dc9c9beb4",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step1-1672-vn.png": {
-    "mtime": 1793023600.7109332,
-    "seen": 1793023713.0616226,
-    "ast_hash": "f12b6165909207b5cd7dd228c86fe995",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step1-390-vn.png": {
-    "mtime": 1793023602.5568118,
-    "seen": 1793023713.0616226,
-    "ast_hash": "a1d95ef7de8899e4009e7f6be23914b9",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step2-1024.png": {
-    "mtime": 1793023557.5649362,
-    "seen": 1793023713.0616226,
-    "ast_hash": "ad5b3a46fffef3506db56ec370861523",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step2-1280.png": {
-    "mtime": 1793023557.4019616,
-    "seen": 1793023713.0616226,
-    "ast_hash": "f6a9787647934759e76ddfd844dd27d2",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step2-1366.png": {
-    "mtime": 1793023557.1971476,
-    "seen": 1793023713.0616226,
-    "ast_hash": "4470928d16606502e1c473e8fe3a37c1",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step2-1440.png": {
-    "mtime": 1793023557.00098,
-    "seen": 1793023713.0616226,
-    "ast_hash": "460dc833b3054ebd56204f008f797d63",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step2-1672-vn.png": {
-    "mtime": 1793023597.003248,
-    "seen": 1793023713.0616226,
-    "ast_hash": "f91cd7584754a71e14ccba3af9f4e0fb",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step2-1672.png": {
-    "mtime": 1793023556.8214056,
-    "seen": 1793023713.0616226,
-    "ast_hash": "1aa720eff906029b240bcd56f1b5f15c",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step2-360.png": {
-    "mtime": 1793023558.11509,
-    "seen": 1793023713.0616226,
-    "ast_hash": "5860f9c565aae9e60b02df2428647ff1",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step2-390-vn.png": {
-    "mtime": 1793023599.4824207,
-    "seen": 1793023713.0616226,
-    "ast_hash": "5ec5928099f31527172cf8e2d31c889c",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step2-390.png": {
-    "mtime": 1793023557.9370053,
-    "seen": 1793023713.0616226,
-    "ast_hash": "31996d256fb5b1df9ff2b52015762756",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step2-768.png": {
-    "mtime": 1793023557.7361014,
-    "seen": 1793023713.0616226,
-    "ast_hash": "19ffe67e710dfd4b22bd21a06e900a0a",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step2-mobile-dark.png": {
-    "mtime": 1793023558.3675237,
-    "seen": 1793023713.0616226,
-    "ast_hash": "5bb5fee96723fd08a4369737a29ffad5",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step3-1024.png": {
-    "mtime": 1793023561.3574352,
-    "seen": 1793023713.0616226,
-    "ast_hash": "2fe99b403742a7bd9b005d97ce1fae97",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step3-1280.png": {
-    "mtime": 1793023561.1723845,
-    "seen": 1793023713.0616226,
-    "ast_hash": "5607b897fdf7614e29144de9dea4cc62",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step3-1366.png": {
-    "mtime": 1793023560.9071727,
-    "seen": 1793023713.0616226,
-    "ast_hash": "9bc55809cbc3e654f8b160d75ccf9d9b",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step3-1440.png": {
-    "mtime": 1793023560.5488813,
-    "seen": 1793023713.0616226,
-    "ast_hash": "737fd9ddaa40336587db44b2dbef098e",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step3-1672-dark.png": {
-    "mtime": 1793023559.8918512,
-    "seen": 1793023713.0616226,
-    "ast_hash": "152ad2f83984deec3263c30c15544601",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step3-1672-vn.png": {
-    "mtime": 1793023586.5861254,
-    "seen": 1793023713.0616226,
-    "ast_hash": "c4353faff5c1036d6ecd5c69857d3eab",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step3-1672.png": {
-    "mtime": 1793023559.3257248,
-    "seen": 1793023713.0616226,
-    "ast_hash": "0aa6b2561b3efe4b02eb4a4b2653a847",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step3-360.png": {
-    "mtime": 1793023562.859267,
-    "seen": 1793023713.0616226,
-    "ast_hash": "706ed3dba0b065263c9666c9e12f09fe",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step3-390-dark.png": {
-    "mtime": 1793023562.4430256,
-    "seen": 1793023713.0616226,
-    "ast_hash": "3ff0515deba756cb96bedd14222aba4d",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step3-390-vn.png": {
-    "mtime": 1793023594.7001274,
-    "seen": 1793023713.0616226,
-    "ast_hash": "a61ad85dce18cc5b1c675184436022fb",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step3-390.png": {
-    "mtime": 1793023561.7942095,
-    "seen": 1793023713.0616226,
-    "ast_hash": "ee41aaec9c4c5ef662fa141185742787",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step3-768.png": {
-    "mtime": 1793023561.5445125,
-    "seen": 1793023713.0616226,
-    "ast_hash": "b5121ff944836b1173bef043ec777816",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step4-1024.png": {
-    "mtime": 1793023565.3539038,
-    "seen": 1793023713.0616226,
-    "ast_hash": "dbc62cb0cd35d6170f50f5f6a683416e",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step4-1280.png": {
-    "mtime": 1793023565.1776502,
-    "seen": 1793023713.0616226,
-    "ast_hash": "68b7a6b2366d67318b5eb6a48e23d738",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step4-1366.png": {
-    "mtime": 1793023564.9673316,
-    "seen": 1793023713.0616226,
-    "ast_hash": "b61d68b2108d69b8dc1e33057e0375b6",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step4-1440.png": {
-    "mtime": 1793023564.7267952,
-    "seen": 1793023713.0616226,
-    "ast_hash": "b6c444f56e5be26cf3914e1efaacf6d2",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step4-1672-dark.png": {
-    "mtime": 1793023564.3875291,
-    "seen": 1793023713.0616226,
-    "ast_hash": "1d2f84bfaa3ea96f4e4c872a0f52dc32",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step4-1672-vn.png": {
-    "mtime": 1793023582.5473697,
-    "seen": 1793023713.0616226,
-    "ast_hash": "fd4c37ef5c0779955ca50a3ac9fd31e6",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step4-1672.png": {
-    "mtime": 1793023563.8070965,
-    "seen": 1793023713.0616226,
-    "ast_hash": "5b88e25bdf230c3189b0fded002dd13a",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step4-360.png": {
-    "mtime": 1793023567.086361,
-    "seen": 1793023713.0616226,
-    "ast_hash": "05b7312d2b52d314d4b34e98e5343e41",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step4-390-dark.png": {
-    "mtime": 1793023566.3961718,
-    "seen": 1793023713.0616226,
-    "ast_hash": "2bf06a4e858b4c06d0d0ddfee5c01717",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step4-390-vn.png": {
-    "mtime": 1793023584.4175258,
-    "seen": 1793023713.0616226,
-    "ast_hash": "58e5d436c255eabdf5cfd245234b006e",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step4-390.png": {
-    "mtime": 1793023565.835238,
-    "seen": 1793023713.0616226,
-    "ast_hash": "c5cf856d4170be966341ce7597f98020",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step4-768.png": {
-    "mtime": 1793023565.530207,
-    "seen": 1793023713.0616226,
-    "ast_hash": "ed8debe7dfeea44469b1b8cf36302428",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step5-1024.png": {
-    "mtime": 1793023568.4297695,
-    "seen": 1793023713.0616226,
-    "ast_hash": "664356847aa672f22accf438af20b6a9",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step5-1280.png": {
-    "mtime": 1793023568.3135538,
-    "seen": 1793023713.0616226,
-    "ast_hash": "4eb022eef952ab46e26b9f559e1ef173",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step5-1366.png": {
-    "mtime": 1793023568.1881905,
-    "seen": 1793023713.0616226,
-    "ast_hash": "1323ab97b1796596f5cd8356157a1ec9",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step5-1440.png": {
-    "mtime": 1793023568.0531585,
-    "seen": 1793023713.0616226,
-    "ast_hash": "7c32456500604e2ecfd98e020095514a",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step5-1672-vn.png": {
-    "mtime": 1793023580.9923937,
-    "seen": 1793023713.0616226,
-    "ast_hash": "d04a516fb34be59b658da2ced1e85a99",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step5-1672.png": {
-    "mtime": 1793023567.8352165,
-    "seen": 1793023713.0616226,
-    "ast_hash": "3489ce809450f7809e9287b08288a3aa",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step5-360.png": {
-    "mtime": 1793023568.8890681,
-    "seen": 1793023713.0616226,
-    "ast_hash": "d3ea61b7706b2760ec5d23e0a1c3af23",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step5-390-vn.png": {
-    "mtime": 1793023581.5394855,
-    "seen": 1793023713.0616226,
-    "ast_hash": "89cc91de71ccdd2dcd4d62f878add2f1",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step5-390.png": {
-    "mtime": 1793023568.749328,
-    "seen": 1793023713.0616226,
-    "ast_hash": "47902f69f092221aa40524b4ec2d97f1",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step5-768.png": {
-    "mtime": 1793023568.56962,
-    "seen": 1793023713.0616226,
-    "ast_hash": "7e0721abe49adc1d5bacff058766e1cc",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step6-1024.png": {
-    "mtime": 1793023574.7510054,
-    "seen": 1793023713.0616226,
-    "ast_hash": "de58ec53d8d80433f9d9380518f4fa87",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step6-1280.png": {
-    "mtime": 1793023574.573802,
-    "seen": 1793023713.0616226,
-    "ast_hash": "f27733a67b89fa46540e2288b05bd32e",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step6-1366.png": {
-    "mtime": 1793023574.3700595,
-    "seen": 1793023713.0616226,
-    "ast_hash": "820fa72d36bb9e019ba9903f7719a9e2",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step6-1440.png": {
-    "mtime": 1793023574.151645,
-    "seen": 1793023713.0616226,
-    "ast_hash": "7a7435d81ef30b510be9c847f8822c9e",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step6-1672-dark.png": {
-    "mtime": 1793023573.540174,
-    "seen": 1793023713.0616226,
-    "ast_hash": "f5afd4fd07dd49f8eac2a2eae2daeb8c",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step6-1672-vn.png": {
-    "mtime": 1793023579.9556456,
-    "seen": 1793023713.0616226,
-    "ast_hash": "a84495cab5fc89b3207e833d365ba41b",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step6-1672.png": {
-    "mtime": 1793023572.9028325,
-    "seen": 1793023713.0616226,
-    "ast_hash": "f80f29ee4c1476811ba62e601de95a55",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step6-360.png": {
-    "mtime": 1793023576.0231304,
-    "seen": 1793023713.0616226,
-    "ast_hash": "3754478a05edc074088fb724d2f74031",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step6-390-dark.png": {
-    "mtime": 1793023575.7050283,
-    "seen": 1793023713.0616226,
-    "ast_hash": "e066c9616b09d6879162d1c28bf55d4d",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step6-390-vn.png": {
-    "mtime": 1793023580.2934246,
-    "seen": 1793023713.0616226,
-    "ast_hash": "5253b562d48ffc8778c3d12229a33928",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step6-390.png": {
-    "mtime": 1793023575.1576416,
-    "seen": 1793023713.0616226,
-    "ast_hash": "f8783a88dcb767d697b946f1dac7812c",
-    "semantic_hash": ""
-  },
-  "artifacts/onboarding-onepage/step6-768.png": {
-    "mtime": 1793023574.9433358,
-    "seen": 1793023713.0616226,
-    "ast_hash": "d52f156a064dc06fbca8625beddff6ee",
+  "services/ai-service/constraints.txt": {
+    "mtime": 1793081574.5298054,
+    "seen": 1793114972.8102589,
+    "ast_hash": "261aedb51b5c588073d432784899d768",
     "semantic_hash": ""
   }
 }
