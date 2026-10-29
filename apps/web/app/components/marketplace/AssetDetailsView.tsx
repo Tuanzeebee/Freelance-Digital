@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import {
-  BadgeCheck, Check, Download, Edit3, ExternalLink, Eye, FileArchive, GitBranch, KeyRound, Link2, Pause, Play,
+  BadgeCheck, Check, Download, Edit3, ExternalLink, Eye, FileArchive, GitBranch, KeyRound, Link2, Pause, Play, ShieldCheck,
 } from 'lucide-react';
 
 import { isFull, track, useAsset, useAssetMutations, useCategories } from '@/lib/assets';
@@ -11,6 +11,7 @@ import { CHAIN } from '@/lib/wagmi';
 
 import { CheckoutPanel, DownloadButton } from './CheckoutPanel';
 import { OwnershipCard } from './VerifyNFTOwnershipView';
+import styles from './AssetDetailsView.module.css';
 import {
   BackLink, Button, Chip, CopyValue, ErrorBox, Lang, PipelineTrack, PreviewPanel, Price, ReasonCard, RegisterOnChain, Shimmer, StatusBadge, WalletAvatar,
   TypeIcon, assetTypeLabel, card, heading, licenseDetail, licenseText, t, trustChecks,
@@ -48,7 +49,7 @@ export function Description({ lang, text }: { lang: Lang; text: string }) {
   const [open, setOpen] = useState(false);
   const long = text.length > 280 || text.split('\n').length > 4;
   return (
-    <div className="max-w-[70ch]">
+    <div className={styles.description}>
       <p className={`text-[15px] text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-wrap break-words ${long && !open ? 'line-clamp-3' : ''}`}>{text}</p>
       {long && (
         <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="mt-1.5 text-[13px] font-semibold text-brand-cobalt hover:underline cursor-pointer">
@@ -88,12 +89,12 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
   ];
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8 pb-16">
+    <div className={styles.details}>
       <BackLink onClick={onBack}>Marketplace</BackLink>
 
-      <div className="grid lg:grid-cols-[1fr_380px] gap-8 items-start">
-        <div className="space-y-8 min-w-0">
-          <header className="space-y-4">
+      <div className={styles.layout}>
+        <div className={styles.content}>
+          <header className={styles.intro}>
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-blue-50 dark:bg-brand-cobalt/10 text-brand-cobalt text-[11px] font-semibold">
                 <TypeIcon type={a.asset_type} className="w-3.5 h-3.5" /> {assetTypeLabel(lang, a.asset_type)}
@@ -106,10 +107,10 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
               {!owner && registered && <Chip tone="success">{t(lang, 'Đã đăng ký on-chain', 'Registered')}</Chip>}
               {!owner && a.listed_at && <Chip tone="success">{t(lang, 'Đang bán', 'Listed')}</Chip>}
             </div>
-            <h1 className={`text-3xl md:text-[2.5rem] font-extrabold tracking-tight leading-[1.1] break-words ${heading}`}>{a.title}</h1>
+            <h1 className={styles.title}>{a.title}</h1>
             {a.description && <Description lang={lang} text={a.description} />}
             {a.tags.length > 0 && (
-              <div className="flex flex-wrap gap-2">
+              <div className={styles.tags}>
                 {a.tags.map((tag) => <span key={tag} className={`h-8 inline-flex items-center px-3 rounded-lg border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-white/[0.03] text-[13px] font-medium ${heading}`}>{tag}</span>)}
               </div>
             )}
@@ -122,14 +123,15 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
               <PipelineTrack lang={lang} status={owner.status} />
             </section>
           ) : (
-            <section className={`${card} p-6`}>
-              <div className="flex items-center justify-between gap-3 mb-5">
-                <p className={`text-sm font-bold ${heading}`}>{t(lang, 'Báo cáo kiểm định', 'Verification report')}</p>
+            <section className={`${card} ${styles.verification}`} aria-labelledby="asset-verification-title">
+              <div className={styles.sectionHeading}>
+                <ShieldCheck className={styles.reportIcon} aria-hidden="true" />
+                <h2 id="asset-verification-title">{t(lang, 'Báo cáo kiểm định', 'Verification report')}</h2>
                 <Chip tone="success">{t(lang, '4/4 đạt', '4/4 passed')}</Chip>
               </div>
-              <ul className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+              <ul className={styles.checks}>
                 {trustChecks(lang).map((c) => (
-                  <li key={c.title} className="relative flex flex-col items-center text-center gap-2 px-3 pt-5 pb-4 rounded-2xl border border-slate-100 dark:border-white/[0.06]">
+                  <li key={c.title} className={styles.check}>
                     <Check className="absolute top-3 right-3 w-3.5 h-3.5 text-emerald-600" strokeWidth={2.5} aria-label={t(lang, 'Đạt', 'Passed')} />
                     <span className="w-11 h-11 rounded-full grid place-items-center bg-blue-50 dark:bg-brand-cobalt/10 text-brand-cobalt">
                       <c.icon className="w-5 h-5" strokeWidth={1.75} />
@@ -142,14 +144,15 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
             </section>
           )}
 
-          <div id="asset-preview" className="scroll-mt-4">
+          <div id="asset-preview" className={`${styles.preview} scroll-mt-4`}>
+            <h2>{t(lang, 'Xem trước', 'Preview')}</h2>
             <PreviewPanel lang={lang} preview={a.preview} assetId={a.id} />
           </div>
           {registered && <OwnershipCard lang={lang} assetId={a.id} />}
         </div>
 
-        <aside className="space-y-4 lg:sticky lg:top-4">
-          <div className={`${card} p-6 space-y-5`}>
+        <aside className={styles.sidebar} aria-label={t(lang, 'Mua và thông tin tài sản', 'Purchase and asset information')}>
+          <div className={`${card} ${styles.priceCard}`}>
             <div className="flex items-center justify-between gap-3">
               <p className="text-sm font-medium text-slate-500">{t(lang, 'Giá', 'Price')}</p>
               {registered && (
@@ -158,7 +161,7 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
                 </span>
               )}
             </div>
-            <Price vnd={a.price_vnd} wei={a.price_avax_wei} size="lg" />
+            <div className={styles.priceValue}><Price vnd={a.price_vnd} wei={a.price_avax_wei} size="lg" /></div>
 
             {/* Buyers download through their paid order; the owner always can. */}
             {owner ? (
@@ -173,7 +176,7 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
             )}
           </div>
 
-          <div className={`${card} p-6 space-y-4`}>
+          <div className={`${card} ${styles.sideCard}`}>
             <p className={sideTitle}>{t(lang, 'Bạn nhận được', 'What you get')}</p>
             <ul className="space-y-4">
               {includes.map((i) => (
@@ -190,7 +193,7 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
             </ul>
           </div>
 
-          <div className={`${card} p-6 space-y-4`}>
+          <div className={`${card} ${styles.sideCard}`}>
             <p className={sideTitle}>{t(lang, 'Người bán', 'Seller')}</p>
             <div className="flex items-center gap-3">
               <WalletAvatar address={a.seller_wallet} size={44} />
