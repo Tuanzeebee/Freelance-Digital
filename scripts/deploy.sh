@@ -10,7 +10,7 @@
 #   current           sha of the last release that passed the health check
 #
 # Pull failure: nothing changed, exit 1. Start or health-check failure: redeploy
-# `current`, exit 1. Migrations are not rolled back (ADR-029: expand/contract only).
+# `current`, exit 1. Migrations are not rolled back (ADR-031: expand/contract only).
 set -euo pipefail
 
 env_name="${1:?usage: deploy.sh <env> <sha>}"

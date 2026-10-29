@@ -16,7 +16,7 @@ Cập nhật file này khi có quyết định kiến trúc mới. Chi tiết t�
 - **Queue:** RabbitMQ (publish/consume)
 - **Data:** PostgreSQL 16 (ACID) · Redis 7 (TTL cache, pub/sub) · MongoDB (metadata linh hoạt) · IPFS qua Pinata SDK
 - **Blockchain:** Solidity ^0.8.20, Hardhat + OpenZeppelin, Slither (audit), Foundry (advanced testing). Avalanche Fuji Testnet → Mainnet
-- **Infra:** Docker Compose (local; staging/prod: compose qua SSH, ADR-029) · GitHub Actions · Terraform (Hetzner VPS) · Prometheus/Grafana/Loki/Jaeger · Cloudflare WAF · HashiCorp Vault
+- **Infra:** Docker Compose (local; staging/prod: compose qua SSH, ADR-031) · GitHub Actions · Terraform (Hetzner VPS) · Prometheus/Grafana/Loki/Jaeger · Cloudflare WAF · HashiCorp Vault
 
 ## Monorepo
 

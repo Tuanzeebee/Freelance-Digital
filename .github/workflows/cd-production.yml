@@ -2,7 +2,7 @@ name: CD - Production
 
 # Manual only. (A `release: published` trigger also fired on ai-service artifact
 # releases, which are GitHub releases too.) Rolling back = running this again with the
-# earlier SHA. Docs: docs/runbooks/deploy.md, ADR-029.
+# earlier SHA. Docs: docs/runbooks/deploy.md, ADR-031.
 on:
   workflow_dispatch:
     inputs:

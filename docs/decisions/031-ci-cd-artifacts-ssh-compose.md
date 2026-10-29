@@ -1,6 +1,6 @@
-# ADR-029: CI/CD — versioned ai-service artifacts, compose deploys over SSH
+# ADR-031: CI/CD — versioned ai-service artifacts, compose deploys over SSH
 
-Status: Proposed (2026-10-27; plan approved by the owner, awaiting review). Builds on ADR-028 (production compose overlay).
+Status: Proposed (2026-10-27; plan approved by the owner, awaiting review). Builds on ADR-030 (production compose overlay).
 Replaces the k3s + Helm plan for staging/production: the Helm jobs never ran (`if:
 false`, no cluster, chart path `deploy/helm` did not exist).
 
@@ -12,7 +12,7 @@ false`, no cluster, chart path `deploy/helm` did not exist).
   complete `:<sha>` set; promotion pulled per image and failed on the first gap.
 - `cd-production.yml` also ran on every published GitHub release — including the
   ai-service artifact release (27/10: failed at `docker pull`, nothing tagged).
-- Each environment is one 8 GB VPS running `docker-compose.prod.yml` (ADR-028).
+- Each environment is one 8 GB VPS running `docker-compose.prod.yml` (ADR-030).
 
 ## Decision
 
