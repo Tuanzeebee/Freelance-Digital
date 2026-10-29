@@ -1,12 +1,16 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
-  BadgeCheck, Check, Download, Edit3, ExternalLink, Eye, FileArchive, GitBranch, KeyRound, Link2, Pause, Play, ShieldCheck,
+  BadgeCheck, Check, Download, Edit3, ExternalLink, Eye, FileArchive, GitBranch, KeyRound, Link2, MessageSquare, Pause, Play, ShieldCheck,
 } from 'lucide-react';
 
 import { isFull, track, useAsset, useAssetMutations, useCategories } from '@/lib/assets';
+import { openConversation } from '@/lib/chat';
 import { formatBytes, formatDate, shortAddress } from '@/lib/format';
+import { requestOpen } from '@/lib/nav';
+import { useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
 
 import { CheckoutPanel, DownloadButton } from './CheckoutPanel';
@@ -61,6 +65,37 @@ export function Description({ lang, text }: { lang: Lang; text: string }) {
 }
 
 const sideTitle = `text-[15px] font-bold ${heading}`;
+
+/** Opens (or reuses) the chat with the seller and switches the dashboard to it. */
+function MessageSellerButton({ lang, sellerId }: { lang: Lang; sellerId: string }) {
+  const session = useSession();
+  const [opening, setOpening] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (!session) {
+    return (
+      <Link href="/?v=login" className="flex items-center justify-center gap-2 w-full h-10 rounded-xl border border-slate-200 dark:border-white/[0.08] text-[13px] font-semibold text-[#0A2540] dark:text-slate-100 hover:border-slate-300">
+        <MessageSquare className="w-4 h-4" strokeWidth={2} /> {t(lang, 'Đăng nhập để nhắn tin', 'Sign in to message')}
+      </Link>
+    );
+  }
+  if (session.accountId === sellerId) return null;
+  const open = async () => {
+    setOpening(true); setFailed(false);
+    try {
+      const c = await openConversation(sellerId);
+      requestOpen({ tab: 'messages', conversationId: c.id });
+    } catch { setFailed(true); }
+    finally { setOpening(false); }
+  };
+  return (
+    <>
+      <Button variant="secondary" className="w-full" loading={opening} onClick={open}>
+        <MessageSquare className="w-4 h-4" strokeWidth={2} /> {t(lang, 'Nhắn tin với người bán', 'Message seller')}
+      </Button>
+      {failed && <p role="alert" className="text-xs text-rose-600">{t(lang, 'Không mở được cuộc trò chuyện. Vui lòng thử lại.', 'Could not open the chat. Please try again.')}</p>}
+    </>
+  );
+}
 
 export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewVersion, onOpenAsset }: AssetDetailsViewProps) {
   const q = useAsset(assetId);
@@ -208,6 +243,7 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
                 </a>
               )}
             </div>
+            {!isFull(a) && <MessageSellerButton lang={lang} sellerId={a.seller_id} />}
             <dl className="grid grid-cols-2 gap-3 pt-4 border-t border-slate-100 dark:border-white/[0.06]">
               <div>
                 <dt className="text-xs text-slate-500">{t(lang, 'Niêm yết', 'Listed')}</dt>

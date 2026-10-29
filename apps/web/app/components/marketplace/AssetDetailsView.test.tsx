@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 vi.mock('@/lib/wagmi', () => ({ CHAIN: { id: 43113, name: 'Avalanche Fuji' } }));
 vi.mock('./CheckoutPanel', () => ({ CheckoutPanel: () => null, DownloadButton: () => null }));
@@ -16,6 +16,20 @@ const fixture = vi.hoisted(() => ({
     preview: { tree: [{ path: 'src/app.tsx', size: 1024 }], languages: { tsx: 1 }, readme: { path: 'README.md', text: 'Setup instructions' } },
   } as import('@/lib/assets').PublicAsset | import('@/lib/assets').Asset,
   list: vi.fn(), unlist: vi.fn(),
+  session: { accountId: 'buyer-ui' } as { accountId: string } | null,
+  openConversation: vi.fn(), requestOpen: vi.fn(),
+}));
+vi.mock('@/lib/session', async (original) => ({
+  ...await original<typeof import('@/lib/session')>(),
+  useSession: () => fixture.session,
+}));
+vi.mock('@/lib/chat', async (original) => ({
+  ...await original<typeof import('@/lib/chat')>(),
+  openConversation: fixture.openConversation,
+}));
+vi.mock('@/lib/nav', async (original) => ({
+  ...await original<typeof import('@/lib/nav')>(),
+  requestOpen: fixture.requestOpen,
 }));
 vi.mock('@/lib/assets', async (original) => ({
   ...await original<typeof import('@/lib/assets')>(),
@@ -60,7 +74,38 @@ describe('AssetDetailsView', () => {
       expect(edit).toHaveBeenCalledWith('asset-ui');
       fireEvent.click(screen.getByRole('button', { name: 'Publish new version' }));
       expect(version).toHaveBeenCalledWith('asset-ui');
+      expect(screen.queryByRole('button', { name: 'Message seller' })).toBeNull();
     } finally { fixture.asset = publicAsset; }
+  });
+
+  it('opens a chat with the seller on the messages tab', async () => {
+    fixture.openConversation.mockResolvedValueOnce({ id: 'conv-1' });
+    render(<AssetDetailsView lang="EN" assetId="asset-ui" onBack={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Message seller' }));
+    await waitFor(() => expect(fixture.requestOpen).toHaveBeenCalledWith({ tab: 'messages', conversationId: 'conv-1' }));
+    expect(fixture.openConversation).toHaveBeenCalledWith('seller-ui');
+  });
+
+  it('says so when the chat cannot be opened', async () => {
+    fixture.openConversation.mockRejectedValueOnce(new Error('down'));
+    fixture.requestOpen.mockClear();
+    render(<AssetDetailsView lang="EN" assetId="asset-ui" onBack={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Message seller' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Could not open the chat');
+    expect(fixture.requestOpen).not.toHaveBeenCalled();
+  });
+
+  it('asks guests to sign in and hides the button on your own listing', () => {
+    const session = fixture.session;
+    try {
+      fixture.session = null;
+      render(<AssetDetailsView lang="EN" assetId="asset-ui" onBack={vi.fn()} />);
+      expect(screen.getByRole('link', { name: 'Sign in to message' }).getAttribute('href')).toBe('/?v=login');
+      cleanup();
+      fixture.session = { accountId: 'seller-ui' };
+      render(<AssetDetailsView lang="EN" assetId="asset-ui" onBack={vi.fn()} />);
+      expect(screen.queryByRole('button', { name: 'Message seller' })).toBeNull();
+    } finally { fixture.session = session; }
   });
 });
 
