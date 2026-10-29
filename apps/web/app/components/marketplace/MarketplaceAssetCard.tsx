@@ -28,6 +28,8 @@ export default function MarketplaceAssetCard({ lang, asset, onOpen }: {
       <div className={styles.assetFooter}>
         <span className={styles.seller}><WalletAvatar address={asset.seller_wallet} size={21} /><span>{shortAddress(asset.seller_wallet)}</span></span>
         <Price vnd={asset.price_vnd} wei={asset.price_avax_wei} />
+        {/* The whole card is the button; this only makes buying discoverable. */}
+        <span className={styles.buyCta}>{t(lang, 'Xem & mua', 'View & buy')}</span>
       </div>
     </button>
   );

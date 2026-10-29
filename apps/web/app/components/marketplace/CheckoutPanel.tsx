@@ -4,6 +4,7 @@
 // The page never decides an order is paid — it only shows what escrow-service
 // reports (webhook / chain verifier).
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { AlertTriangle, CheckCircle2, Clock, Download, Landmark, Loader2, QrCode, ShieldCheck, ShoppingCart, Wallet } from 'lucide-react';
 import { useSendTransaction } from 'wagmi';
 
@@ -67,7 +68,11 @@ export function CheckoutPanel({ lang, assetId, priceVnd, priceWei }: {
   const order = q.data ?? (picked ? undefined : listed ?? undefined);
 
   if (!session) {
-    return <p className="text-[13px] text-slate-500">{t(lang, 'Đăng nhập để mua giấy phép.', 'Sign in to buy a license.')}</p>;
+    return (
+      <Link href="/?v=login" className="flex items-center justify-center gap-2 w-full h-11 rounded-xl bg-brand-cobalt text-white text-sm font-semibold hover:brightness-110">
+        <ShoppingCart className="w-4 h-4" strokeWidth={2} /> {t(lang, 'Đăng nhập để mua', 'Sign in to buy')}
+      </Link>
+    );
   }
   if (mine.isLoading || (picked && q.isLoading)) return <Shimmer className="h-12" />;
   if (mine.error || (!order && q.error)) {
