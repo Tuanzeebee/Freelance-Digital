@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  Check, Download, Edit3, ExternalLink, FileArchive, GitBranch, KeyRound, Link2, Pause, Play, ShieldCheck,
+  BadgeCheck, Check, Download, Edit3, ExternalLink, Eye, FileArchive, GitBranch, KeyRound, Link2, Pause, Play,
 } from 'lucide-react';
 
 import { isFull, track, useAsset, useAssetMutations, useCategories } from '@/lib/assets';
@@ -12,7 +12,7 @@ import { CHAIN } from '@/lib/wagmi';
 import { CheckoutPanel, DownloadButton } from './CheckoutPanel';
 import { OwnershipCard } from './VerifyNFTOwnershipView';
 import {
-  BackLink, Button, Chip, ErrorBox, Lang, PipelineTrack, PreviewPanel, Price, ReasonCard, RegisterOnChain, Shimmer, StatusBadge, WalletAvatar,
+  BackLink, Button, Chip, CopyValue, ErrorBox, Lang, PipelineTrack, PreviewPanel, Price, ReasonCard, RegisterOnChain, Shimmer, StatusBadge, WalletAvatar,
   TypeIcon, assetTypeLabel, card, heading, licenseDetail, licenseText, t, trustChecks,
 } from './ui';
 
@@ -43,6 +43,24 @@ function DetailsSkeleton() {
   );
 }
 
+/** Long descriptions start clamped to three lines with a toggle to read the rest. */
+export function Description({ lang, text }: { lang: Lang; text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 280 || text.split('\n').length > 4;
+  return (
+    <div className="max-w-[70ch]">
+      <p className={`text-[15px] text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-wrap break-words ${long && !open ? 'line-clamp-3' : ''}`}>{text}</p>
+      {long && (
+        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="mt-1.5 text-[13px] font-semibold text-brand-cobalt hover:underline cursor-pointer">
+          {open ? t(lang, 'Thu gọn', 'Show less') : t(lang, 'Xem thêm', 'Show more')}
+        </button>
+      )}
+    </div>
+  );
+}
+
+const sideTitle = `text-[15px] font-bold ${heading}`;
+
 export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewVersion, onOpenAsset }: AssetDetailsViewProps) {
   const q = useAsset(assetId);
   const categories = useCategories();
@@ -63,10 +81,10 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
   const registered = owner ? owner.status === 'REGISTERED' : !!a.onchain_asset_id;
 
   const includes = [
-    { icon: FileArchive, text: t(lang, `Gói .zip đầy đủ · ${a.file_count} file · ${formatBytes(a.size_bytes)}`, `Full .zip bundle · ${a.file_count} files · ${formatBytes(a.size_bytes)}`) },
-    { icon: KeyRound, text: `${t(lang, 'Giấy phép', 'License')} ${licenseText(lang, a.license)} — ${licenseDetail(lang, a.license)}` },
-    { icon: Download, text: t(lang, 'Tải qua liên kết riêng, có thời hạn, giải mã khi tải', 'Private, time-limited download, decrypted on the fly') },
-    { icon: Link2, text: t(lang, 'Bản ghi sở hữu công khai trên Avalanche', 'Public ownership record on Avalanche') },
+    { icon: FileArchive, title: t(lang, 'Gói mã nguồn đầy đủ (.zip)', 'Full source bundle (.zip)'), body: `${a.file_count} file, ${formatBytes(a.size_bytes)}` },
+    { icon: KeyRound, title: `${t(lang, 'Giấy phép', 'License')} ${licenseText(lang, a.license)}`, body: licenseDetail(lang, a.license) },
+    { icon: Download, title: t(lang, 'Tải xuống bảo mật, có thời hạn', 'Secure, time-limited download'), body: t(lang, 'Liên kết riêng dùng trong 5 phút, giải mã khi tải', 'Private link valid for 5 minutes, decrypted as it streams') },
+    { icon: Link2, title: t(lang, 'Bản ghi sở hữu công khai', 'Public ownership record'), body: t(lang, 'Đăng ký trên blockchain Avalanche', 'Registered on the Avalanche blockchain') },
   ];
 
   return (
@@ -85,12 +103,14 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
               {owner && <StatusBadge lang={lang} status={owner.status} />}
               {owner?.sale_status === 'LISTED' && <Chip tone="success">{t(lang, 'Đang bán', 'Listed')}</Chip>}
               {owner?.sale_status === 'PAUSED' && <Chip tone="warn">{t(lang, 'Tạm ngừng bán', 'Paused')}</Chip>}
+              {!owner && registered && <Chip tone="success">{t(lang, 'Đã đăng ký on-chain', 'Registered')}</Chip>}
+              {!owner && a.listed_at && <Chip tone="success">{t(lang, 'Đang bán', 'Listed')}</Chip>}
             </div>
             <h1 className={`text-3xl md:text-[2.5rem] font-extrabold tracking-tight leading-[1.1] break-words ${heading}`}>{a.title}</h1>
-            {a.description && <p className="text-[15px] text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-wrap break-words max-w-[70ch]">{a.description}</p>}
+            {a.description && <Description lang={lang} text={a.description} />}
             {a.tags.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {a.tags.map((tag) => <span key={tag} className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-white/[0.05] text-xs font-medium text-slate-500">#{tag}</span>)}
+              <div className="flex flex-wrap gap-2">
+                {a.tags.map((tag) => <span key={tag} className={`h-8 inline-flex items-center px-3 rounded-lg border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-white/[0.03] text-[13px] font-medium ${heading}`}>{tag}</span>)}
               </div>
             )}
             {owner && owner.status !== 'PASSED' && <ReasonCard lang={lang} asset={owner} onOpenAsset={onOpenAsset} />}
@@ -107,36 +127,38 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
                 <p className={`text-sm font-bold ${heading}`}>{t(lang, 'Báo cáo kiểm định', 'Verification report')}</p>
                 <Chip tone="success">{t(lang, '4/4 đạt', '4/4 passed')}</Chip>
               </div>
-              <ul className="grid sm:grid-cols-2 gap-x-8 gap-y-4">
+              <ul className="grid grid-cols-2 xl:grid-cols-4 gap-3">
                 {trustChecks(lang).map((c) => (
-                  <li key={c.title} className="grid grid-cols-[auto_1fr] gap-3">
-                    <span className="w-8 h-8 rounded-full grid place-items-center bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600">
-                      <Check className="w-4 h-4" strokeWidth={2.25} />
+                  <li key={c.title} className="relative flex flex-col items-center text-center gap-2 px-3 pt-5 pb-4 rounded-2xl border border-slate-100 dark:border-white/[0.06]">
+                    <Check className="absolute top-3 right-3 w-3.5 h-3.5 text-emerald-600" strokeWidth={2.5} aria-label={t(lang, 'Đạt', 'Passed')} />
+                    <span className="w-11 h-11 rounded-full grid place-items-center bg-blue-50 dark:bg-brand-cobalt/10 text-brand-cobalt">
+                      <c.icon className="w-5 h-5" strokeWidth={1.75} />
                     </span>
-                    <div>
-                      <p className={`text-[13px] font-semibold ${heading}`}>{c.title}</p>
-                      <p className="text-xs text-slate-500 leading-relaxed">{c.body}</p>
-                    </div>
+                    <p className={`text-[13px] font-semibold ${heading}`}>{c.title}</p>
+                    <p className="text-xs text-slate-500 leading-relaxed">{c.body}</p>
                   </li>
                 ))}
               </ul>
             </section>
           )}
 
-          <PreviewPanel lang={lang} preview={a.preview} assetId={a.id} />
+          <div id="asset-preview" className="scroll-mt-4">
+            <PreviewPanel lang={lang} preview={a.preview} assetId={a.id} />
+          </div>
           {registered && <OwnershipCard lang={lang} assetId={a.id} />}
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-4">
           <div className={`${card} p-6 space-y-5`}>
-            <div className="flex items-start justify-between gap-3">
-              <Price vnd={a.price_vnd} wei={a.price_avax_wei} size="lg" />
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm font-medium text-slate-500">{t(lang, 'Giá', 'Price')}</p>
               {registered && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 mt-2">
-                  <ShieldCheck className="w-4 h-4" strokeWidth={2} /> On-chain
+                <span className="inline-flex items-center gap-1 h-6 px-2.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                  <BadgeCheck className="w-3.5 h-3.5" strokeWidth={2} /> {t(lang, 'Sở hữu đã xác minh', 'Verified ownership')}
                 </span>
               )}
             </div>
+            <Price vnd={a.price_vnd} wei={a.price_avax_wei} size="lg" />
 
             {/* Buyers download through their paid order; the owner always can. */}
             {owner ? (
@@ -144,40 +166,60 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
             ) : (
               <CheckoutPanel lang={lang} assetId={a.id} priceVnd={a.price_vnd} priceWei={a.price_avax_wei} />
             )}
+            {a.preview && (
+              <Button variant="secondary" className="w-full" onClick={() => document.getElementById('asset-preview')?.scrollIntoView({ behavior: 'smooth' })}>
+                <Eye className="w-4 h-4" strokeWidth={2} /> {t(lang, 'Xem trước file', 'Preview files')}
+              </Button>
+            )}
+          </div>
 
-            <div className="pt-5 border-t border-slate-100 dark:border-white/[0.06] space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">{t(lang, 'Bạn nhận được', 'What you get')}</p>
-              <ul className="space-y-2.5">
-                {includes.map((i) => (
-                  <li key={i.text} className="grid grid-cols-[auto_1fr] gap-2.5 text-[13px] text-slate-600 dark:text-slate-300 leading-snug">
-                    <i.icon className="w-4 h-4 mt-0.5 text-slate-400" strokeWidth={1.75} /> {i.text}
-                  </li>
-                ))}
-              </ul>
-            </div>
+          <div className={`${card} p-6 space-y-4`}>
+            <p className={sideTitle}>{t(lang, 'Bạn nhận được', 'What you get')}</p>
+            <ul className="space-y-4">
+              {includes.map((i) => (
+                <li key={i.title} className="grid grid-cols-[auto_1fr] items-center gap-3">
+                  <span className="w-10 h-10 rounded-xl grid place-items-center bg-blue-50 dark:bg-brand-cobalt/10 text-brand-cobalt">
+                    <i.icon className="w-[18px] h-[18px]" strokeWidth={1.75} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className={`text-[13px] font-semibold ${heading}`}>{i.title}</p>
+                    <p className="text-xs text-slate-500 leading-snug">{i.body}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
 
-            <div className="pt-5 border-t border-slate-100 dark:border-white/[0.06] space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">{t(lang, 'Người bán', 'Seller')}</p>
-              <div className="flex items-center gap-3">
-                <WalletAvatar address={a.seller_wallet} size={36} />
-                <div className="min-w-0 flex-1">
-                  <p className={`text-[13px] font-mono font-semibold ${heading}`}>{shortAddress(a.seller_wallet)}</p>
-                  <p className="text-xs text-slate-500">
-                    {a.listed_at ? `${t(lang, 'Niêm yết', 'Listed')} ${formatDate(a.listed_at, lang)}` : t(lang, 'Ví đã xác thực SIWE', 'SIWE-verified wallet')}
-                  </p>
-                </div>
-                {explorer && a.seller_wallet && (
-                  <a href={`${explorer}/address/${a.seller_wallet}`} target="_blank" rel="noreferrer" className="text-slate-400 hover:text-brand-cobalt" title="Snowtrace">
-                    <ExternalLink className="w-4 h-4" strokeWidth={2} />
-                  </a>
-                )}
+          <div className={`${card} p-6 space-y-4`}>
+            <p className={sideTitle}>{t(lang, 'Người bán', 'Seller')}</p>
+            <div className="flex items-center gap-3">
+              <WalletAvatar address={a.seller_wallet} size={44} />
+              <div className="min-w-0 flex-1">
+                {a.seller_wallet
+                  ? <CopyValue lang={lang} value={a.seller_wallet} display={shortAddress(a.seller_wallet)} />
+                  : <p className="text-[13px] text-slate-500">{t(lang, 'Ví đã xác thực SIWE', 'SIWE-verified wallet')}</p>}
               </div>
+              {explorer && a.seller_wallet && (
+                <a href={`${explorer}/address/${a.seller_wallet}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 dark:border-white/[0.08] text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-cobalt">
+                  Snowtrace <ExternalLink className="w-3.5 h-3.5" strokeWidth={2} />
+                </a>
+              )}
             </div>
+            <dl className="grid grid-cols-2 gap-3 pt-4 border-t border-slate-100 dark:border-white/[0.06]">
+              <div>
+                <dt className="text-xs text-slate-500">{t(lang, 'Niêm yết', 'Listed')}</dt>
+                <dd className={`text-[13px] font-semibold mt-0.5 ${heading}`}>{a.listed_at ? formatDate(a.listed_at, lang) : '—'}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">{t(lang, 'Mạng', 'Network')}</dt>
+                <dd className={`text-[13px] font-semibold mt-0.5 ${heading}`}>{CHAIN.name}</dd>
+              </div>
+            </dl>
           </div>
 
           {owner && (
             <div className={`${card} p-6 space-y-3`}>
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">{t(lang, 'Quản lý tài sản', 'Manage asset')}</p>
+              <p className={sideTitle}>{t(lang, 'Quản lý tài sản', 'Manage asset')}</p>
               {owner.status === 'REGISTERED' && (
                 owner.sale_status === 'LISTED' ? (
                   <Button variant="secondary" className="w-full" loading={unlist.isPending} onClick={() => unlist.mutate(a.id)}>
