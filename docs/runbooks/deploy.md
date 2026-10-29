@@ -1,6 +1,6 @@
 # Runbook: deploys (staging, production)
 
-How it works: ADR-029. Workflows: `.github/workflows/cd-staging.yml` (push to main →
+How it works: ADR-031. Workflows: `.github/workflows/cd-staging.yml` (push to main →
 images → staging), `cd-production.yml` (manual), `deploy.yml` (shared). Server side:
 `scripts/deploy.sh`.
 
@@ -83,7 +83,7 @@ IMAGE_REGISTRY=ghcr.io/<owner> bash /opt/fdasmart/<env>/releases/<sha>/scripts/d
 docker logout ghcr.io
 ```
 
-Database: migrations are never rolled back by a deploy (ADR-029, expand/contract). If a
+Database: migrations are never rolled back by a deploy (ADR-031, expand/contract). If a
 migration itself must be undone, do it by hand with `migrate … down 1` for that service's
 table (`<service>_schema_migrations`) after taking a backup.
 
