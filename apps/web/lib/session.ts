@@ -19,8 +19,10 @@ export interface Session {
   wallet?: string;
   /** Every wallet linked to the account. */
   wallets: string[];
-  /** Account creation time (ms) — a just-created account goes to onboarding. */
+  /** Account creation time (ms). */
   createdAt: number;
+  /** When the first-sign-in survey was saved (ms); unset = not done yet. */
+  onboardingCompletedAt?: number;
 }
 
 type Listener = () => void;
@@ -79,7 +81,7 @@ export function isModerator(s: Session | null) {
 }
 
 interface MeResponse {
-  account: { id: string; email: string; username?: string; display_name?: string; avatar_url?: string; created_at?: string };
+  account: { id: string; email: string; username?: string; display_name?: string; avatar_url?: string; created_at?: string; onboarding_completed_at?: string };
   roles: { code: string }[] | string[];
   wallets: { wallet_address: string }[] | null;
 }
@@ -97,6 +99,7 @@ export async function loadMe(): Promise<Session> {
     wallet: claims?.wallet,
     wallets: (me.wallets ?? []).map((w) => w.wallet_address.toLowerCase()),
     createdAt: me.account.created_at ? Date.parse(me.account.created_at) : 0,
+    onboardingCompletedAt: me.account.onboarding_completed_at ? Date.parse(me.account.onboarding_completed_at) : undefined,
   };
   emit(s);
   return s;
@@ -136,10 +139,40 @@ export async function restoreSession(): Promise<Session | null> {
 
 export type LoginResult = { session: Session } | { mfaToken: string };
 
-// ponytail: "new" = created in the last 5 minutes; add an explicit is_new
-// flag to the auth response if onboarding ever needs to be exact.
+// ponytail: "new" = created in the last 5 minutes (only labels the sign-in;
+// onboarding goes by the server's onboarding_completed_at).
 export function isFreshAccount(s: Session, now = Date.now()) {
   return s.createdAt > 0 && now - s.createdAt < 5 * 60_000;
+}
+
+/** The first-sign-in survey shows until the server records it as done (any device). */
+export function needsOnboarding(s: Session) {
+  return !s.onboardingCompletedAt;
+}
+
+export interface OnboardingAnswers {
+  role: string;
+  source: string;
+  domains: readonly string[];
+  primaryGoal: string;
+}
+
+/**
+ * Saves the survey once (the server also sets the persona from it), then
+ * re-issues the access token, which carries roles. 409 means another tab
+ * already finished it: that is done too.
+ */
+export async function completeOnboarding(a: OnboardingAnswers): Promise<Session> {
+  try {
+    await api('/me/onboarding', {
+      method: 'PUT',
+      body: { persona: a.role, source: a.source, domains: a.domains, primary_goal: a.primaryGoal },
+    });
+  } catch (err) {
+    if (!(err instanceof ApiError && err.status === 409)) throw err;
+  }
+  if (!(await refreshSession())) throw new ApiError(401, 'UNAUTHORIZED', 'Session expired');
+  return loadMe();
 }
 
 type MaybeMFA = AuthPayload & { mfa_required?: boolean; mfa_token?: string };

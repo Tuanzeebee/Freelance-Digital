@@ -13,11 +13,8 @@ import {
   Building2, 
   ShieldCheck, 
   Shield,
-  Coins, 
-  Wallet, 
-  Building, 
-  CreditCard, 
-  Code2, 
+  Coins,
+  Code2,
   Music, 
   Megaphone, 
   FileBadge,
@@ -49,7 +46,6 @@ export interface OnboardingData {
   source: 'youtube' | 'tiktok' | 'facebook_x' | 'google' | 'friend_referral' | 'tech_news' | 'other';
   domains: string[];
   primaryGoal: 'smart_escrow' | 'ai_matching' | 'nft_copyright' | 'instant_payout';
-  walletPreference: 'web3_wallet' | 'vietnam_bank' | 'global_card';
 }
 
 interface OnboardingPageViewProps {
@@ -58,7 +54,8 @@ interface OnboardingPageViewProps {
   theme?: 'light' | 'dark';
   setTheme?: (theme: 'light' | 'dark') => void;
   currentUser?: { email: string; fullName: string } | null;
-  onComplete: (data: OnboardingData) => void;
+  /** Saves the answers; a rejection keeps the survey open with an error. */
+  onComplete: (data: OnboardingData) => Promise<void>;
   onLogout?: () => void;
 }
 
@@ -71,16 +68,15 @@ export default function OnboardingPageView({
   onComplete,
   onLogout
 }: OnboardingPageViewProps) {
-  // Step state: 1 to 6
+  // Step state: 1 to 5
   const [currentStep, setCurrentStep] = useState<number>(1);
-  const totalSteps = 6;
+  const totalSteps = 5;
 
   // Selections
   const [role, setRole] = useState<'client' | 'freelancer' | 'creator' | 'enterprise'>('freelancer');
   const [source, setSource] = useState<'youtube' | 'tiktok' | 'facebook_x' | 'google' | 'friend_referral' | 'tech_news' | 'other'>('youtube');
   const [selectedDomains, setSelectedDomains] = useState<string[]>(['web3_blockchain', 'ui_ux_design']);
   const [primaryGoal, setPrimaryGoal] = useState<'smart_escrow' | 'ai_matching' | 'nft_copyright' | 'instant_payout'>('smart_escrow');
-  const [walletPreference, setWalletPreference] = useState<'web3_wallet' | 'vietnam_bank' | 'global_card'>('web3_wallet');
 
   // Random Genesis Member ID for the summary card
   const [genesisId, setGenesisId] = useState('PROVA-0000');
@@ -106,7 +102,7 @@ export default function OnboardingPageView({
     if (currentStep < totalSteps) {
       setCurrentStep(prev => prev + 1);
     } else {
-      handleFinish();
+      void handleFinish();
     }
   };
 
@@ -116,17 +112,20 @@ export default function OnboardingPageView({
     }
   };
 
-  const handleFinish = () => {
-    const data: OnboardingData = {
-      role,
-      source,
-      domains: selectedDomains,
-      primaryGoal,
-      walletPreference
-    };
-    localStorage.setItem('prova_onboarding_completed', 'true');
-    localStorage.setItem('prova_user_preferences', JSON.stringify(data));
-    onComplete(data);
+  // ClientLayout records completion for the signed-in account.
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const handleFinish = async () => {
+    if (saving) return;
+    setSaving(true);
+    setSaveFailed(false);
+    try {
+      await onComplete({ role, source, domains: selectedDomains, primaryGoal });
+    } catch {
+      setSaveFailed(true);
+    } finally {
+      setSaving(false);
+    }
   };
 
   // Step 1: Role Selection
@@ -324,45 +323,13 @@ export default function OnboardingPageView({
     }
   ];
 
-  // Step 5: Payment Channel
-  const paymentMethods = [
-    {
-      id: 'web3_wallet' as const,
-      icon: Wallet,
-      title: lang === 'VN' ? 'Ví Web3 (Avalanche / Arbitrum / MetaMask)' : 'Web3 Crypto Wallet (AVAX / USDT / Arbitrum)',
-      badge: 'Decentralized • Gas < $0.01',
-      desc: lang === 'VN'
-        ? 'Thanh toán trực tiếp bằng token USDC, USDT, AVAX với tốc độ giải ngân on-chain tức thì.'
-        : 'Pay and withdraw directly using stablecoins and tokens with instantaneous settlement.'
-    },
-    {
-      id: 'vietnam_bank' as const,
-      icon: Building,
-      title: lang === 'VN' ? 'Ngân hàng Việt Nam (VietQR 24/7 / MoMo / VNĐ)' : 'Vietnam Local Banks & VietQR 24/7',
-      badge: 'Napas 24/7 • Miễn phí nạp rút',
-      desc: lang === 'VN'
-        ? 'Chuyển khoản liên ngân hàng quét mã VietQR tự động khớp lệnh trong 3 giây, hỗ trợ mọi ngân hàng VN.'
-        : 'Instant domestic bank QR code settlement with 24/7 automated reconciliation.'
-    },
-    {
-      id: 'global_card' as const,
-      icon: CreditCard,
-      title: lang === 'VN' ? 'Thẻ quốc tế (Visa / MasterCard / Stripe)' : 'International Cards (Visa / MasterCard / Stripe)',
-      badge: 'Global 180+ Countries',
-      desc: lang === 'VN'
-        ? 'Dành cho khách hàng doanh nghiệp nước ngoài thanh toán thuận tiện bằng thẻ tín dụng quốc tế.'
-        : 'Seamless corporate card billing for cross-border enterprise clients.'
-    }
-  ];
-
   // Step metadata
   const stepMeta = [
     { step: 1, title: lang === 'VN' ? 'Vai trò' : 'Role' },
     { step: 2, title: lang === 'VN' ? 'Kênh biết' : 'Source' },
     { step: 3, title: lang === 'VN' ? 'Lĩnh vực' : 'Domains' },
     { step: 4, title: lang === 'VN' ? 'Mục tiêu' : 'Objective' },
-    { step: 5, title: lang === 'VN' ? 'Thanh toán' : 'Settlement' },
-    { step: 6, title: lang === 'VN' ? 'Kích hoạt' : 'Launch' }
+    { step: 5, title: lang === 'VN' ? 'Kích hoạt' : 'Launch' }
   ];
 
   const summaryRows: OnboardingSummaryRow[] = [
@@ -370,7 +337,6 @@ export default function OnboardingPageView({
     { step: 2, label: lang === 'VN' ? 'Nguồn giới thiệu' : 'Source', icon: <DiscoverySourceIcon source={source} />, value: sources.find(item => item.id === source)?.title },
     { step: 3, label: lang === 'VN' ? 'Lĩnh vực' : 'Domains', icon: <Layers />, value: <div className={styles.summaryDomains}>{selectedDomains.map(id => <span key={id}>{domains.find(item => item.id === id)?.name ?? id}</span>)}</div> },
     { step: 4, label: lang === 'VN' ? 'Mục tiêu chính' : 'Primary Goal', icon: <Target />, value: goals.find(item => item.id === primaryGoal)?.title },
-    { step: 5, label: lang === 'VN' ? 'Phương thức thanh toán' : 'Settlement Preference', icon: <Wallet />, value: walletPreference === 'web3_wallet' ? 'Web3 Wallet (AVAX, USDT)' : walletPreference === 'vietnam_bank' ? 'VietQR (VNĐ)' : 'Visa / Mastercard / Stripe' },
   ];
 
   return (
@@ -405,26 +371,25 @@ export default function OnboardingPageView({
                   { icon: UserRound, label: lang === 'VN' ? 'Thành viên' : 'Member', value: currentUser?.fullName || (lang === 'VN' ? 'Tài khoản' : 'Account') },
                   { icon: Briefcase, label: lang === 'VN' ? 'Vai trò' : 'Role', value: role === 'client' ? 'Client / Hiring' : role === 'freelancer' ? 'Freelancer Expert' : role === 'creator' ? 'NFT Creator' : 'Enterprise Studio' },
                   { icon: Layers, label: lang === 'VN' ? 'Lĩnh vực' : 'Domains', value: `${selectedDomains.length} ${lang === 'VN' ? 'lĩnh vực' : 'domains'}` },
-                  { icon: CreditCard, label: lang === 'VN' ? 'Thanh toán' : 'Settlement', value: walletPreference === 'web3_wallet' ? 'Web3 (AVAX/USDT)' : walletPreference === 'vietnam_bank' ? 'VietQR (VNĐ)' : 'Visa / Stripe' },
                 ].map(({ icon: Icon, label, value }) => <div key={label}><span className={styles.passIcon}><Icon size={23} /></span><div><dt>{label}</dt><dd>{value}</dd></div></div>)}
               </dl>
               <div className={styles.passBenefits}><span><Percent size={25} />{lang === 'VN' ? '0% phí Escrow hợp đồng đầu' : '0% fee on first escrow'}</span><span><LogoSVG variant="white" className="w-5 h-5" />Avalanche Fuji</span></div>
             </section>
             <section className={styles.progress}>
-              <div className={styles.progressHeading}><h2>{lang === 'VN' ? 'Tiến độ hoàn thành' : currentStep === 1 ? 'Survey Progress' : 'Onboarding Progress'}</h2><strong>{currentStep === 1 ? '17%' : `${currentStep}/${totalSteps}`}</strong></div>
+              <div className={styles.progressHeading}><h2>{lang === 'VN' ? 'Tiến độ hoàn thành' : currentStep === 1 ? 'Survey Progress' : 'Onboarding Progress'}</h2><strong>{currentStep}/{totalSteps}</strong></div>
               <div className={styles.progressTrack} role="progressbar" aria-label={lang === 'VN' ? 'Tiến độ hoàn thành' : currentStep === 1 ? 'Survey Progress' : 'Onboarding Progress'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(currentStep / totalSteps * 100)}><div style={{ width: `${currentStep / totalSteps * 100}%` }} /></div>
               <ol className={styles.progressSteps}>{stepMeta.map(s => <li key={s.step} data-complete={currentStep > s.step || undefined} aria-current={currentStep === s.step ? 'step' : undefined}><span>{currentStep > s.step ? <Check size={16} /> : s.step}</span><span>{s.title}</span><ChevronRight size={18} /></li>)}</ol>
               <div className={styles.security}><ShieldCheck size={25} /><span>{lang === 'VN' ? 'Bảo mật hợp đồng Smart Escrow' : 'Smart Escrow Protocol Security'}</span><ChevronRight size={18} /></div>
             </section>
           </aside>
           <div className={styles.workstation}>
-            <div className={`${styles.panel} ${currentStep === 3 ? styles.domainPanel : ''} ${currentStep === 4 ? styles.goalPanel : ''} ${currentStep === 6 ? styles.summaryPanel : ''}`}>
+            <div className={`${styles.panel} ${currentStep === 3 ? styles.domainPanel : ''} ${currentStep === 4 ? styles.goalPanel : ''} ${currentStep === totalSteps ? styles.summaryPanel : ''}`}>
               <div className={styles.content}>
                 <AnimatePresence mode="wait">
                   {currentStep === 1 && (
                     <motion.div key="step-1" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} className={styles.roleStep}>
                       <div className={styles.intro}>
-                        <span>{lang === 'VN' ? 'BƯỚC 1/6 • XÁC ĐỊNH VAI TRÒ' : 'STEP 1/6 • DEFINE YOUR ROLE'}</span>
+                        <span>{lang === 'VN' ? 'BƯỚC 1/5 • XÁC ĐỊNH VAI TRÒ' : 'STEP 1/5 • DEFINE YOUR ROLE'}</span>
                         <h1>{lang === 'VN' ? 'Bạn tham gia Prova với tư cách nào?' : 'What brings you to Prova today?'}</h1>
                         <p>{lang === 'VN' ? 'Chọn vai trò chính để cá nhân hóa quy trình hợp đồng và cơ hội dành cho bạn.' : 'Select a primary role to tailor your contract workflows and opportunities.'}</p>
                       </div>
@@ -453,7 +418,7 @@ export default function OnboardingPageView({
                     >
                       <div className={`${styles.intro} ${styles.sourceIntro}`}>
                         <span>
-                          {lang === 'VN' ? 'BƯỚC 2/6 • KÊNH TIẾP CẬN' : 'STEP 2/6 • DISCOVERY'}
+                          {lang === 'VN' ? 'BƯỚC 2/5 • KÊNH TIẾP CẬN' : 'STEP 2/5 • DISCOVERY'}
                         </span>
                         <h2 id="onboarding-source-title">
                           {lang === 'VN' ? 'Bạn biết đến Prova qua kênh nào?' : 'How did you hear about Prova?'}
@@ -498,7 +463,7 @@ export default function OnboardingPageView({
                       <div className={`${styles.intro} ${styles.domainIntro}`}>
                         <div className={styles.domainHeading}>
                           <span>
-                            {lang === 'VN' ? 'BƯỚC 3/6 • LĨNH VỰC CHUYÊN MÔN' : 'STEP 3/6 • EXPERTISE DOMAINS'}
+                            {lang === 'VN' ? 'BƯỚC 3/5 • LĨNH VỰC CHUYÊN MÔN' : 'STEP 3/5 • EXPERTISE DOMAINS'}
                           </span>
                           <span id="onboarding-domain-hint" className={styles.domainHint}>
                             <Info size={15} aria-hidden="true" />{lang === 'VN' ? 'Chọn ít nhất 1 lĩnh vực' : 'Select at least 1 domain'}
@@ -547,7 +512,7 @@ export default function OnboardingPageView({
                     >
                       <div className={`${styles.intro} ${styles.goalIntro}`}>
                         <span>
-                          {lang === 'VN' ? 'BƯỚC 4/6 • MỤC TIÊU TRỌNG TÂM' : 'STEP 4/6 • PRIMARY OBJECTIVE'}
+                          {lang === 'VN' ? 'BƯỚC 4/5 • MỤC TIÊU TRỌNG TÂM' : 'STEP 4/5 • PRIMARY OBJECTIVE'}
                         </span>
                         <h2 id="onboarding-goal-title">
                           {lang === 'VN' ? 'Điều gì quan trọng nhất với bạn trên Prova?' : 'What matters most to you on Prova?'}
@@ -583,79 +548,10 @@ export default function OnboardingPageView({
                     </motion.div>
                   )}
 
-                  {/* STEP 5: PAYMENT & ESCROW PREFERENCE */}
-                  {currentStep === 5 && (
+                  {/* STEP 5: VERIFICATION SUMMARY & WORKSPACE LAUNCH */}
+                  {currentStep === totalSteps && (
                     <motion.div
                       key="step-5"
-                      initial={{ opacity: 0, scale: 0.98 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.98 }}
-                      transition={{ duration: 0.2 }}
-                      className="h-full flex flex-col justify-between"
-                    >
-                      <div className="mb-2 sm:mb-3">
-                        <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#0052FF] dark:text-blue-400">
-                          {lang === 'VN' ? 'BƯỚC 5/6 • CỔNG THANH TOÁN & KÝ QUỸ' : 'STEP 5/6 • PAYMENT & ESCROW'}
-                        </span>
-                        <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-0.5">
-                          {lang === 'VN' ? 'Phương thức nạp rút & nhận thù lao ưa thích?' : 'Preferred settlement channel'}
-                        </h2>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                          {lang === 'VN' ? 'Bạn có thể linh hoạt liên kết thêm các phương thức khác bất kỳ lúc nào trong Ví của tôi.' : 'You can attach additional channels in My Wallet anytime.'}
-                        </p>
-                      </div>
-
-                      <div className="space-y-2 sm:space-y-2.5 my-auto">
-                        {paymentMethods.map((item) => {
-                          const isSelected = walletPreference === item.id;
-                          const IconComponent = item.icon;
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              onClick={() => setWalletPreference(item.id)}
-                              className={`w-full text-left p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition-all duration-150 flex items-center justify-between cursor-pointer ${
-                                isSelected
-                                  ? 'bg-blue-50/80 dark:bg-blue-950/30 border-blue-600 dark:border-blue-500 shadow-sm ring-2 ring-blue-500/20'
-                                  : 'bg-white dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
-                              }`}
-                            >
-                              <div className="flex items-center gap-3 overflow-hidden">
-                                <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${
-                                  isSelected ? 'bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                                }`}>
-                                  <IconComponent className="w-4.5 h-4.5" />
-                                </div>
-                                <div className="truncate">
-                                  <div className="flex items-center gap-2">
-                                    <h4 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm truncate">
-                                      {item.title}
-                                    </h4>
-                                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 hidden sm:inline">
-                                      {item.badge}
-                                    </span>
-                                  </div>
-                                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                                    {item.desc}
-                                  </p>
-                                </div>
-                              </div>
-                              <div className={`w-4 h-4 rounded-full flex items-center justify-center border flex-shrink-0 ml-2 ${
-                                isSelected ? 'bg-blue-600 border-blue-600 text-white' : 'border-slate-300 dark:border-slate-700'
-                              }`}>
-                                {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </motion.div>
-                  )}
-
-                  {/* STEP 6: VERIFICATION SUMMARY & WORKSPACE LAUNCH */}
-                  {currentStep === 6 && (
-                    <motion.div
-                      key="step-6"
                       initial={{ opacity: 0, scale: 0.98 }}
                       animate={{ opacity: 1, scale: 1 }}
                       exit={{ opacity: 0, scale: 0.98 }}
@@ -667,6 +563,10 @@ export default function OnboardingPageView({
                   )}
                 </AnimatePresence>
               </div>
+
+              {saveFailed && <p role="alert" className={styles.saveError}>
+                {lang === 'VN' ? 'Chưa lưu được khảo sát. Vui lòng thử lại.' : 'Could not save your answers. Please try again.'}
+              </p>}
 
               {/* Shared controls for moving between steps and completing setup. */}
               <div className={styles.footer}>
@@ -708,6 +608,8 @@ export default function OnboardingPageView({
                     <button
                       type="button"
                       onClick={handleFinish}
+                      disabled={saving}
+                      aria-busy={saving}
                       className={styles.completeButton}
                     >
                       <span>{lang === 'VN' ? 'Hoàn tất thiết lập' : 'Complete Onboarding'}</span>

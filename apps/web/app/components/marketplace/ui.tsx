@@ -925,7 +925,7 @@ export function useWalletGate() {
     await ensureWalletSession(addr, CHAIN.id, (message) => signMessageAsync({ message, account: addr }));
     return addr;
   }
-  return { ready, address, sessionWallet: session?.wallet, ensure };
+  return { ready, address, ensure };
 }
 
 export function WalletGate({ lang, children }: { lang: Lang; children: React.ReactNode }) {
@@ -955,12 +955,6 @@ export function WalletGate({ lang, children }: { lang: Lang; children: React.Rea
             </li>
           ))}
         </ul>
-        {gate.address && gate.sessionWallet && (
-          <p className="text-[13px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 rounded-xl px-3 py-2">
-            {t(lang, 'Ví đang kết nối khác ví trong phiên:', 'Connected wallet differs from session wallet:')}{' '}
-            <span className="font-mono">{shortAddress(gate.address)} ≠ {shortAddress(gate.sessionWallet)}</span>
-          </p>
-        )}
         {!!err && <ErrorBox lang={lang} error={err} />}
         <Button
           size="lg"
@@ -988,7 +982,17 @@ export function WalletGate({ lang, children }: { lang: Lang; children: React.Rea
  * PASSED → register(): fetch the attestation, let the seller's own wallet send
  * the tx, report the hash; blockchain-service verifies the receipt.
  */
-export function RegisterOnChain({ lang, asset, onSubmitted }: { lang: Lang; asset: Asset; onSubmitted?: () => void }) {
+export interface RegistrationControls {
+  step: 'idle' | 'attestation' | 'wallet' | 'reporting';
+  address?: `0x${string}`;
+  hash?: `0x${string}`;
+  onRegister: () => Promise<void>;
+}
+
+export function RegisterOnChain({ lang, asset, onSubmitted, render }: {
+  lang: Lang; asset: Asset; onSubmitted?: () => void;
+  render?: (controls: RegistrationControls) => React.ReactNode;
+}) {
   const { writeContractAsync } = useWriteContract();
   const { address } = useAccount();
   const { submitTx } = useAssetMutations();
@@ -1033,6 +1037,12 @@ export function RegisterOnChain({ lang, asset, onSubmitted }: { lang: Lang; asse
     { key: 'reporting', text: t(lang, 'Hệ thống kiểm tra biên nhận trên chain', 'We verify the receipt on-chain') },
   ];
   const activeIdx = stages.findIndex((s) => s.key === step);
+
+  if (render) return <WalletGate lang={lang}>
+    {render({ step, address, hash, onRegister: run })}
+    {!!err && <ErrorBox lang={lang} error={err} />}
+    <TxStatus lang={lang} hash={hash} explorer={params?.explorer_base ?? 'https://testnet.snowtrace.io'} />
+  </WalletGate>;
 
   return (
     <WalletGate lang={lang}>
