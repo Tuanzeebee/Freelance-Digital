@@ -57,7 +57,7 @@ func NewReviewRepository(db Querier) ReviewRepository {
 func (r *pgReviewRepository) InsertEligibility(ctx context.Context, e *entity.ReviewEligibility) error {
 	_, err := r.db.Exec(ctx, `
 		INSERT INTO review_eligibility (escrow_id, buyer_id, seller_id, completed_at, review_deadline, currency, amount, seller_net)
-		VALUES ($1, $2, $3, $4, $5)
+		VALUES ($1, $2, $3, $4, $5, nullif($6, ''), nullif($7, '')::numeric, nullif($8, '')::numeric)
 		ON CONFLICT (escrow_id) DO NOTHING`,
 		e.EscrowID, e.BuyerID, e.SellerID, e.CompletedAt, e.ReviewDeadline, e.Currency, e.Amount, e.SellerNet)
 	if err != nil {
