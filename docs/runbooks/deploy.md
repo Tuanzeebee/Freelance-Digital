@@ -4,6 +4,9 @@ How it works: ADR-031. Workflows: `.github/workflows/cd-staging.yml` (push to ma
 images → staging), `cd-production.yml` (manual), `deploy.yml` (shared). Server side:
 `scripts/deploy.sh`.
 
+**Staging deploy is off** until the setup below is done: the deploy job runs only when
+repository variable `STAGING_DEPLOY_ENABLED` is `true` (images are still built on every push).
+
 ## One-time setup per environment (`staging`, `production`)
 
 Each environment is its own VPS (8 GB / 4 vCPU; two stacks do not fit on one).

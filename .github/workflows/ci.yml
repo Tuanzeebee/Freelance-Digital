@@ -170,7 +170,9 @@ jobs:
           cache-dependency-path: ${{ matrix.dir || format('services/{0}', matrix.service) }}/go.mod
       - run: go mod tidy
       - run: go vet ./...
-      - run: go test ./... -race -timeout 60s
+      # Hang guard, not a speed budget: user-service usecase runs ~55s under -race
+      # (fixed-cost argon2id per test user), so 60s flaked on slower runners.
+      - run: go test ./... -race -timeout 5m
       - run: go build ./...
 
   # ─────────────────────────────────────────────
