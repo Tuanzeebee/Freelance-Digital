@@ -7,24 +7,24 @@
 .steps li[data-done='true']::after { background: var(--upload-blue); }
 .steps li > span { width: 2.1rem; height: 2.1rem; border: 0; background: #dce5f7; color: #6c80ac; }
 .steps li[data-done='true'] > span, .steps li[aria-current] > span { background: var(--upload-blue); color: white; box-shadow: 0 0 0 5px var(--upload-soft); }
-.steps strong { display: grid; grid-template-columns: 2.1rem 1fr; gap: .25rem .9rem; font-size: .85rem; font-weight: 650; }
-.steps b { grid-row: span 2; color: #2559df; text-align: center; font-size: .95rem; }
-.steps small { grid-column: 2; font-size: .8rem; color: var(--upload-muted); font-weight: 400; }
+.steps strong { display: grid; grid-template-columns: 2.1rem 1fr; gap: .25rem .9rem; font-size: .875rem; font-weight: 700; }
+.steps b { grid-row: span 2; color: #2559df; text-align: center; font-size: 1rem; }
+.steps small { grid-column: 2; font-size: .8125rem; color: var(--upload-muted); font-weight: 400; }
 .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: stretch; }
 .panel { background: var(--upload-surface); border: 1px solid var(--upload-line); border-radius: .9rem; padding: 1.25rem 1.6rem; min-width: 0; }
 .panelTop { display: flex; justify-content: space-between; gap: .75rem; align-items: center; margin-bottom: .5rem; }
-.stepBadge, .chainStatus { display: inline-flex; align-items: center; border-radius: 2rem; padding: .3rem .9rem; font-size: .8rem; line-height: 1.3; font-weight: 600; }
+.stepBadge, .chainStatus { display: inline-flex; align-items: center; border-radius: 2rem; padding: .3rem .9rem; font-size: .8125rem; line-height: 1.3; font-weight: 600; }
 .stepBadge { background: #e9efff; color: #064bff; }
 .chainStatus { background: #fff5e6; color: #c87a00; }
 .chainStatus[data-ready='true'] { background: #e6f8f0; color: #008359; }
-.panel h2 { font-size: 1.4rem; line-height: 1.3; letter-spacing: -.03em; font-weight: 750; margin-bottom: .25rem; }
-.subtitle { font-size: .85rem; line-height: 1.6; color: var(--upload-muted); }
+.panel h2 { font-size: 1.4rem; line-height: 1.3; letter-spacing: -.03em; font-weight: 800; margin-bottom: .25rem; }
+.subtitle { font-size: .875rem; line-height: 1.6; color: var(--upload-muted); }
 .scanOverview { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); align-items: center; gap: 1.4rem; padding: 1.7rem 0 1.3rem; }
 .scanRing { width: 10.5rem; height: 10.5rem; border-radius: 50%; padding: .9rem; background: conic-gradient(from 15deg, #7394ff, #075aff 42%, #27b5ff 63%, #e9efff 64%); }
 .scanRing > div { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35rem; text-align: center; background: var(--upload-surface); border-radius: 50%; padding: .8rem; }
 .scanRing svg { color: var(--upload-blue); }
-.scanRing strong { font-size: 1.1rem; font-weight: 750; line-height: 1.2; }
-.scanRing small { font-size: .7rem; line-height: 1.4; color: var(--upload-muted); }
+.scanRing strong { font-size: 1.1rem; font-weight: 800; line-height: 1.2; }
+.scanRing small { font-size: .75rem; line-height: 1.4; color: var(--upload-muted); }
 .scanRing[data-complete='true'] { background: var(--progress-success); }
 .scanRing[data-complete='true'] svg { color: var(--progress-success); }
 .scanRing[data-blocked='true'] { background: #f5c56b; }
@@ -47,16 +47,16 @@
 .checks li > span { display: grid; place-items: center; width: 1.55rem; height: 1.55rem; border-radius: 50%; border: 4px solid #d1daed; flex-shrink: 0; color: var(--upload-blue); }
 .checks li[aria-current] > span { border: 2px solid var(--upload-blue); }
 .checks li[data-done='true'] > span { background: var(--progress-success); border: 0; color: white; }
-.checks strong { font-size: .8rem; font-weight: 600; }
+.checks strong { font-size: .8125rem; font-weight: 600; }
 .checks p { color: var(--upload-muted); font-size: .75rem; line-height: 1.5; margin-top: .2rem; }
 .scanDetails { border-radius: .7rem; padding: .9rem 1rem .5rem; background: linear-gradient(115deg, var(--upload-soft), var(--upload-surface)); }
-.scanDetails h3 { font-weight: 650; font-size: .9rem; margin-bottom: .65rem; }
+.scanDetails h3 { font-weight: 700; font-size: .875rem; margin-bottom: .65rem; }
 .scanDetails dl > div { display: grid; grid-template-columns: 1fr 1.4fr; gap: .75rem; padding: .4rem .4rem; border-bottom: 1px solid var(--upload-line); font-size: .75rem; color: var(--upload-muted); }
 .scanDetails dl > div:last-child { border-bottom: 0; }
 .scanDetails dt { display: flex; align-items: center; gap: .5rem; }
 .scanDetails dd { min-width: 0; overflow-wrap: anywhere; }
 .hash { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.elapsed { display: flex; align-items: center; gap: .5rem; font-size: .72rem; color: var(--upload-muted); margin-top: .85rem; }
+.elapsed { display: flex; align-items: center; gap: .5rem; font-size: .75rem; color: var(--upload-muted); margin-top: .85rem; }
 .elapsed time { margin-left: auto; font-variant-numeric: tabular-nums; }
 .chainArt { min-height: 12.5rem; display: flex; justify-content: center; align-items: center; gap: 1.5rem; padding: 2rem 0 1.5rem; color: var(--upload-blue); }
 .document { width: 7rem; height: 8rem; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; background: linear-gradient(125deg, #eff7ff 20%, #c6d6ff 75%, #9b8eff); border-radius: .5rem .5rem 1.3rem .5rem; box-shadow: -12px 12px 0 -4px #eaf2ff, 0 10px 30px #d7e9ff; transform: perspective(400px) rotateY(-12deg); }
@@ -71,17 +71,17 @@
 .chainSteps li > span { display: grid; place-items: center; width: 1.65rem; height: 1.65rem; border-radius: 50%; background: #dce5f7; color: white; margin-bottom: .6rem; }
 .chainSteps li[data-done='true'] > span { background: var(--progress-success); }
 .chainSteps li[aria-current] > span { background: white; border: 6px solid var(--upload-blue); }
-.chainSteps strong { display: block; font-size: .8rem; font-weight: 600; }
+.chainSteps strong { display: block; font-size: .8125rem; font-weight: 600; }
 .chainSteps small { display: block; color: var(--upload-muted); font-size: .75rem; margin-top: .3rem; line-height: 1.5; }
 .registrationNote { display: flex; gap: .8rem; background: var(--upload-soft); padding: 1rem; border-radius: .7rem; margin-top: 1rem; }
 .registrationNote > svg { color: var(--upload-blue); flex-shrink: 0; }
-.registrationNote strong { color: var(--upload-blue); font-size: .83rem; }
-.registrationNote p { color: var(--upload-muted); font-size: .8rem; line-height: 1.65; margin-top: .35rem; }
-.notice { border-radius: .6rem; background: var(--upload-soft); padding: .8rem; font-size: .8rem; line-height: 1.6; margin-top: 1rem; color: var(--upload-muted); }
-.success { display: flex; gap: .5rem; align-items: center; color: #00986a; font-size: .85rem; margin-top: 1rem; }
+.registrationNote strong { color: var(--upload-blue); font-size: .875rem; }
+.registrationNote p { color: var(--upload-muted); font-size: .8125rem; line-height: 1.65; margin-top: .35rem; }
+.notice { border-radius: .6rem; background: var(--upload-soft); padding: .8rem; font-size: .8125rem; line-height: 1.6; margin-top: 1rem; color: var(--upload-muted); }
+.success { display: flex; gap: .5rem; align-items: center; color: #00986a; font-size: .875rem; margin-top: 1rem; }
 :global(.dark) .stepBadge { background: #203460; color: #a9c6ff; }
 :global(.dark) .document { background: linear-gradient(125deg, #263c65, #3c57a4); box-shadow: -12px 12px 0 -4px #1b3153, 0 10px 30px #10223e; }
 :global(.dark) .chainNode { background: #18385d; box-shadow: 0 0 0 12px #182d48, inset 0 0 0 12px #244e7b; }
-@media (max-width: 1200px) { .scanOverview { grid-template-columns: 8rem minmax(0, 1fr); gap: 1rem; } .scanRing { width: 8rem; height: 8rem; padding: .65rem; } .scanRing strong { font-size: .9rem; } .panel { padding: 1.1rem; } .chainArt { gap: 1rem; } }
-@media (max-width: 950px) { .columns { grid-template-columns: 1fr; } .steps { padding: 1rem; gap: .6rem; } .steps strong { grid-template-columns: 1fr; font-size: .75rem; } .steps b { display: none; } .steps small { grid-column: 1; font-size: .65rem; } .scanOverview { grid-template-columns: 10.5rem minmax(0, 1fr); } .scanRing { width: 10rem; height: 10rem; } }
-@media (max-width: 480px) { .page > div:first-child h1 { font-size: 1.6rem; } .panel h2 { font-size: 1.25rem; } .subtitle { font-size: .8rem; } .steps { gap: .4rem; padding: 1rem .75rem; } .steps li:not(:last-child)::after { left: 2.5rem; } .steps strong { font-size: .65rem; } .steps small { display: none; } .scanOverview { grid-template-columns: 1fr; justify-items: center; padding-top: 1.2rem; } .checks { justify-self: stretch; width: 100%; } .scanDetails { padding-inline: .6rem; } .scanDetails dl > div { grid-template-columns: 1fr 1fr; font-size: .65rem; } .chainArt { gap: .8rem; } .chainConnector { width: 2rem; } .chainSteps { gap: .6rem; padding-bottom: 1rem; } .chainSteps strong { font-size: .72rem; } .chainSteps small { font-size: .65rem; } }
+@media (max-width: 1200px) { .scanOverview { grid-template-columns: 8rem minmax(0, 1fr); gap: 1rem; } .scanRing { width: 8rem; height: 8rem; padding: .65rem; } .scanRing strong { font-size: .875rem; } .panel { padding: 1.1rem; } .chainArt { gap: 1rem; } }
+@media (max-width: 950px) { .columns { grid-template-columns: 1fr; } .steps { padding: 1rem; gap: .6rem; } .steps strong { grid-template-columns: 1fr; font-size: .75rem; } .steps b { display: none; } .steps small { grid-column: 1; font-size: .75rem; } .scanOverview { grid-template-columns: 10.5rem minmax(0, 1fr); } .scanRing { width: 10rem; height: 10rem; } }
+@media (max-width: 480px) { .page > div:first-child h1 { font-size: 1.6rem; } .panel h2 { font-size: 1.25rem; } .subtitle { font-size: .8125rem; } .steps { gap: .4rem; padding: 1rem .75rem; } .steps li:not(:last-child)::after { left: 2.5rem; } .steps strong { font-size: .75rem; } .steps small { display: none; } .scanOverview { grid-template-columns: 1fr; justify-items: center; padding-top: 1.2rem; } .checks { justify-self: stretch; width: 100%; } .scanDetails { padding-inline: .6rem; } .scanDetails dl > div { grid-template-columns: 1fr 1fr; font-size: .75rem; } .chainArt { gap: .8rem; } .chainConnector { width: 2rem; } .chainSteps { gap: .6rem; padding-bottom: 1rem; } .chainSteps strong { font-size: .75rem; } .chainSteps small { font-size: .75rem; } }
