@@ -80,6 +80,14 @@ describe('AssetMarketplaceView', () => {
     expect(onSelect).toHaveBeenCalledWith('a1');
   });
 
+  it('shows a buy call to action on each card that opens the asset page', async () => {
+    vi.stubGlobal('fetch', vi.fn((url: string) =>
+      Promise.resolve(url.startsWith('/api/v1/categories') ? ok([]) : ok({ items: [asset] }))));
+    const onSelect = renderView();
+    fireEvent.click(await screen.findByText('Xem & mua'));
+    expect(onSelect).toHaveBeenCalledWith('a1');
+  });
+
   it('shows the empty state and a retryable error', async () => {
     vi.stubGlobal('fetch', vi.fn((url: string) =>
       Promise.resolve(url.startsWith('/api/v1/categories') ? ok([]) : new Response('{}', { status: 503 }))));

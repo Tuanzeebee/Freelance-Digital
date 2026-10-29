@@ -70,6 +70,8 @@
 .assetFooter > div { text-align: right; margin-left: auto; }
 .assetFooter > div > div:first-child { font-size: .85rem; }
 .assetFooter > div > div:last-child { font-size: .65rem; margin-top: .3rem; color: var(--market-muted); }
+.buyCta { width: 100%; padding: .45rem .8rem; border-radius: .6rem; background: var(--market-blue); color: #fff; font-size: .75rem; font-weight: 600; text-align: center; transition: filter .2s; }
+.assetCard:hover .buyCta { filter: brightness(1.08); }
 .seller { display: inline-flex; align-items: center; gap: .4rem; min-width: 0; color: var(--market-muted); font-size: .65rem; }
 .seller > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 :global(.dark) .hero::before { opacity: .35; }

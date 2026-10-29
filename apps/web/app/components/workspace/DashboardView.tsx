@@ -665,7 +665,7 @@ export default function DashboardView({
         </div>
 
         {/* ---------------- MAIN DYNAMIC WRAPPER ---------------- */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto max-w-[1280px] w-full mx-auto">
+        <main className={`flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto ${activeSidebar === 'asset-details' ? 'max-w-[1600px]' : 'max-w-[1280px]'} w-full mx-auto`}>
           
           <AnimatePresence mode="wait">
             

@@ -1,0 +1,62 @@
+.details {
+  --details-ink: #0b1243;
+  --details-muted: #586d9b;
+  --details-line: #e5edf9;
+  --details-surface: #fff;
+  --details-tint: #f8fbff;
+  color: var(--details-ink);
+  padding-bottom: 4rem;
+}
+
+:global(.dark) .details {
+  --details-ink: #eef3ff;
+  --details-muted: #9caecb;
+  --details-line: #253149;
+  --details-surface: #0f1522;
+  --details-tint: #131d2e;
+}
+
+.layout { display: grid; gap: 1rem; align-items: start; margin-top: .65rem; }
+.content { min-width: 0; display: grid; gap: .75rem; }
+.intro { display: grid; gap: .65rem; padding: 0 .375rem .25rem; }
+.title { color: var(--details-ink); font-size: clamp(1.5rem, 2vw, 2rem); font-weight: 750; line-height: 1.2; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.description p { color: var(--details-muted); font-size: 1rem; line-height: 1.35; }
+.tags { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .15rem; }
+.tags > span { border-color: var(--details-line); color: var(--details-ink); height: 2.2rem; background: var(--details-surface); font-size: .875rem; }
+.verification, .sideCard, .priceCard { border-radius: .875rem; border-color: var(--details-line); box-shadow: none; background: var(--details-surface); }
+.verification { padding: .8rem 1.1rem; }
+.sectionHeading { display: flex; align-items: center; gap: .875rem; margin-bottom: .65rem; flex-wrap: wrap; }
+.sectionHeading h2, .preview > h2 { font-size: 1.125rem; font-weight: 700; letter-spacing: -.025em; }
+.reportIcon { color: #0560ff; width: 2.25rem; height: 2.25rem; }
+.checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .875rem; }
+.check { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: .25rem; padding: .5rem .65rem .65rem; border: 1px solid var(--details-line); border-radius: .8rem; background: var(--details-tint); }
+.check > p:first-of-type { color: var(--details-ink); font-size: .875rem; line-height: 1.25; }
+.check > p:last-child { color: var(--details-muted); font-size: .8125rem; line-height: 1.35; }
+.preview { border: 1px solid var(--details-line); border-radius: .875rem; background: var(--details-surface); overflow: hidden; }
+.preview > h2 { padding: .75rem 1.25rem 0; }
+.preview > section { border: 0; box-shadow: none; border-radius: 0; background: transparent; }
+.sidebar { min-width: 0; display: grid; gap: .875rem; }
+.priceCard { padding: 1.25rem 1.4rem; display: grid; gap: .75rem; }
+.priceValue > div > :first-child { color: var(--details-ink); font-size: clamp(1.5rem, 2vw, 2rem); line-height: 1.2; }
+.priceValue > div > :last-child { color: var(--details-muted); font-family: inherit; font-size: 1.125rem; }
+.priceCard > button { min-height: 3rem; border-radius: .65rem; }
+.sideCard { padding: 1rem 1.25rem; display: grid; gap: 1rem; }
+.sideCard > p { color: var(--details-ink); font-size: 1.125rem; letter-spacing: -.025em; }
+.sideCard li p:first-child { color: var(--details-ink); font-size: .875rem; font-weight: 500; }
+.sideCard li p:last-child { color: var(--details-muted); font-size: .8125rem; line-height: 1.45; margin-top: .1rem; }
+.sideCard a { flex-shrink: 0; }
+
+@media (min-width: 1100px) {
+  .layout { grid-template-columns: minmax(0, 1fr) 22rem; }
+  .sidebar { margin-top: -1rem; position: sticky; top: 1rem; }
+  .checks { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 599px) {
+  .intro { padding-inline: 0; }
+  .verification { padding: .75rem; }
+  .sectionHeading { gap: .5rem; }
+  .sectionHeading h2 { font-size: 1rem; }
+  .check { padding-inline: .4rem; }
+  .sideCard, .priceCard { padding: 1rem; }
+}
