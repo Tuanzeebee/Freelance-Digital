@@ -1,10 +1,12 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import UploadAssetView, { UploadProgress } from './UploadAssetView';
 
 const m = vi.hoisted(() => ({
-  session: { roles: ['FREELANCER'] } as { roles: string[] } | null,
+  session: { roles: ['FREELANCER'], accountId: 'acc-1' } as { roles: string[]; accountId?: string } | null,
+  update: vi.fn(),
+  isZip: vi.fn(),
   create: vi.fn(), complete: vi.fn(), remove: vi.fn(), hash: vi.fn(), upload: vi.fn(), api: vi.fn(), request: vi.fn(),
   parent: undefined as unknown,
   progress: undefined as unknown, refetch: vi.fn(), list: vi.fn(), register: vi.fn(), walletStep: 'idle' as 'idle' | 'wallet',
@@ -14,9 +16,9 @@ vi.mock('@/lib/api', async original => ({ ...await original<typeof import('@/lib
 vi.mock('@/lib/assets', async original => ({
   ...await original<typeof import('@/lib/assets')>(),
   useCategories: () => ({ data: [{ slug: 'web', name_vi: 'Web', name_en: 'Web' }] }),
-  useAsset: (id?: string) => ({ data: id === 'parent' ? { asset: m.parent } : id ? { asset: m.progress } : undefined, refetch: m.refetch }),
-  useAssetMutations: () => ({ create: { mutateAsync: m.create }, completeUpload: { mutateAsync: m.complete }, remove: { mutate: m.remove }, list: { mutate: m.list } }),
-  sha256Hex: m.hash, uploadParts: m.upload,
+  useAsset: (id?: string) => ({ data: id === 'parent' ? { asset: m.parent } : id ? { asset: m.progress, etag: 'v2' } : undefined, refetch: m.refetch }),
+  useAssetMutations: () => ({ create: { mutateAsync: m.create }, update: { mutateAsync: m.update }, completeUpload: { mutateAsync: m.complete }, remove: { mutate: (id: string, o?: { onSettled?: () => void }) => { m.remove(id); o?.onSettled?.(); }, mutateAsync: m.remove }, list: { mutate: m.list } }),
+  sha256Hex: m.hash, uploadParts: m.upload, isZipFile: m.isZip,
 }));
 vi.mock('@/lib/rate', () => ({ useAvaxVndRate: () => ({ data: undefined, isLoading: false, refetch: vi.fn() }) }));
 vi.mock('./ui', async original => ({ ...await original<typeof import('./ui')>(), WalletGate: ({ children }: { children: React.ReactNode }) => <>{children}</>, RegisterOnChain: ({ onSubmitted, render: renderContent }: { onSubmitted: () => void; render?: (controls: import('./ui').RegistrationControls) => React.ReactNode }) => <>{renderContent?.({ step: m.walletStep, address: '0x1111111111111111111111111111111111111111', onRegister: m.register })}<button onClick={onSubmitted}>Sign registration</button></> }));
@@ -35,13 +37,15 @@ function fill() {
   fireEvent.keyDown(category, { key: 'Enter' });
   fireEvent.change(screen.getByLabelText(/^Giá \(VND\)/), { target: { value: '1.500.000' } });
   fireEvent.change(screen.getByLabelText(/^Giá \(AVAX\)/), { target: { value: '0.5' } });
+  fireEvent.click(screen.getByRole('radio', { name: /^Thương mại/ }));
 }
 const pickFile = (file: File) => fireEvent.change(screen.getByLabelText('Gói mã nguồn ZIP'), { target: { files: [file] } });
 const submit = () => fireEvent.click(screen.getByRole('button', { name: /Tải lên & kiểm định/ }));
 
 describe('UploadAssetView', () => {
   beforeEach(() => {
-    m.session = { roles: ['FREELANCER'] };
+    m.session = { roles: ['FREELANCER'], accountId: 'acc-1' };
+    m.update.mockReset().mockResolvedValue({});
     m.parent = undefined;
     m.progress = undefined;
     m.refetch.mockReset();
@@ -52,11 +56,12 @@ describe('UploadAssetView', () => {
     m.complete.mockReset().mockResolvedValue({});
     m.remove.mockReset();
     m.hash.mockReset().mockResolvedValue('abc123');
+    m.isZip.mockReset().mockResolvedValue(true);
     m.upload.mockReset().mockResolvedValue([{ n: 1, etag: 'part' }]);
     m.api.mockReset().mockResolvedValue({});
     m.request.mockReset().mockResolvedValue({ headers: new Headers({ ETag: 'v1' }) });
   });
-  afterEach(cleanup);
+  afterEach(() => { cleanup(); localStorage.clear(); });
 
   it('keeps the login gate', () => {
     m.session = null;
@@ -65,12 +70,13 @@ describe('UploadAssetView', () => {
     expect(screen.queryByRole('button', { name: /Tải lên & kiểm định/ })).toBeNull();
   });
 
-  it('shows the form, sale settings and four steps with the existing commercial default', () => {
+  it('shows the form, sale settings and four steps with no license preselected', () => {
     const back = renderView();
     expect(screen.getByRole('region', { name: 'Thông tin tài sản' })).toBeTruthy();
     expect(screen.getByRole('complementary', { name: 'Thiết lập bán tài sản' })).toBeTruthy();
     expect(screen.getByRole('list', { name: 'Các bước' }).children).toHaveLength(4);
-    expect((screen.getByRole('radio', { name: /^Thương mại/ }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getAllByRole('radio') as HTMLInputElement[]).filter((r) => r.name === 'license' && r.checked)).toHaveLength(0);
+    expect(screen.getByText(/Bắt buộc: chọn cách người mua/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Quay lại marketplace' }));
     expect(back).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('alert')).toBeNull();
@@ -78,7 +84,7 @@ describe('UploadAssetView', () => {
   });
 
   it('keeps the seller role gate for a client account', () => {
-    m.session = { roles: ['CLIENT'] };
+    m.session = { roles: ['CLIENT'], accountId: 'acc-1' };
     renderView();
     expect(screen.getByRole('button', { name: /Trở thành người bán/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Tải lên & kiểm định/ })).toBeNull();
@@ -161,7 +167,7 @@ describe('UploadAssetView', () => {
     m.progress = { id: 'created', title: 'Uploaded asset', status: 'UPLOAD_FAILED', size_bytes: 100, updated_at: new Date().toISOString() };
     const reset = vi.fn();
     render(<UploadProgress lang="EN" assetId="created" onBack={vi.fn()} onReset={reset} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Upload another asset' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit & re-upload' }));
     expect(reset).toHaveBeenCalledOnce();
     expect(screen.queryByRole('button', { name: 'Sign registration' })).toBeNull();
   });
@@ -226,5 +232,315 @@ describe('UploadAssetView', () => {
     expect(m.remove).toHaveBeenCalledWith('created');
     expect(m.complete).not.toHaveBeenCalled();
     expect((screen.getByLabelText(/Tiêu đề/) as HTMLInputElement).value).toBe('Bộ dashboard Next.js');
+  });
+
+  describe('draft kept in this browser', () => {
+    const KEY = 'prova_asset_draft:acc-1:new';
+    const stored = () => JSON.parse(localStorage.getItem(KEY) ?? 'null');
+
+    it('restores what was typed after a reload and asks for the .zip again', async () => {
+      renderView();
+      fill();
+      await waitFor(() => expect(stored()?.form.title).toBe('Bộ dashboard Next.js'));
+      expect(stored().assetId).toBeNull();
+      cleanup(); // reload
+      renderView();
+      expect((screen.getByLabelText(/Tiêu đề/) as HTMLInputElement).value).toBe('Bộ dashboard Next.js');
+      expect(screen.getByRole('status').textContent).toContain('Hãy chọn lại file .zip.');
+      fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu lại' }));
+      expect((screen.getByLabelText(/Tiêu đề/) as HTMLInputElement).value).toBe('');
+      await new Promise((r) => setTimeout(r, 500)); // past the save debounce
+      expect(localStorage.getItem(KEY)).toBeNull();
+    });
+
+    const FORM = { title: 'Bộ dashboard Next.js', description: '', category: 'web', asset_type: 'source_code', license: 'commercial', tags: [], customCategory: '', price_vnd: '1.500.000', price_avax: '0.5' };
+    /** A draft whose bundle (hash abc123) was uploaded as asset "created", now in `status`. */
+    function seed(status: string, extra: Record<string, unknown> = {}) {
+      localStorage.setItem(KEY, JSON.stringify({ v: 1, savedAt: Date.now(), assetId: 'created', bundle: { name: 'source.zip', size: 3, lastModified: 1, hash: 'abc123' }, form: FORM }));
+      m.progress = { id: 'created', title: 'Bộ dashboard Next.js', status, asset_type: 'source_code', license: 'commercial', tags: [], price_vnd: 1500000, price_avax_wei: '500000000000000000', size_bytes: 100, updated_at: new Date().toISOString(), ...extra };
+    }
+    const step = (n: number, name: string) => fireEvent.click(screen.getByRole('button', { name: `Xem bước ${n}: ${name}` }));
+
+    it('reopens an uploaded asset at its checks after a reload, without uploading or scanning again', async () => {
+      renderView();
+      fill();
+      pickFile(new File(['zip'], 'source.zip'));
+      submit();
+      await waitFor(() => expect(stored()?.assetId).toBe('created'));
+      expect(stored().bundle).toMatchObject({ name: 'source.zip', size: 3, hash: 'abc123' });
+      m.progress = { id: 'created', title: 'Bộ dashboard Next.js', status: 'DETECTING', size_bytes: 100, updated_at: new Date().toISOString() };
+      cleanup(); // reload
+      m.create.mockClear(); m.hash.mockClear(); m.upload.mockClear(); m.complete.mockClear();
+      renderView();
+      expect(screen.getByRole('region', { name: 'Kiểm định tài sản' })).toBeTruthy();
+      expect(screen.getByText('source.zip')).toBeTruthy();
+      expect(m.create).not.toHaveBeenCalled();
+      expect(m.hash).not.toHaveBeenCalled();
+      expect(m.upload).not.toHaveBeenCalled();
+      expect(m.complete).not.toHaveBeenCalled();
+    });
+
+    it('moves between step 1 and step 3 from the stepper while scanning, without calling anything', () => {
+      seed('DETECTING');
+      renderView();
+      expect(screen.queryByRole('button', { name: /Xem bước 4/ })).toBeNull(); // not reached yet
+      step(1, 'Thông tin');
+      expect((screen.getByLabelText(/Tiêu đề/) as HTMLInputElement).value).toBe('Bộ dashboard Next.js');
+      expect(screen.getByText('source.zip')).toBeTruthy();
+      const types = (screen.getAllByRole('radio') as HTMLInputElement[]).filter((r) => r.name === 'asset_type');
+      expect(types.every((r) => r.matches(':disabled'))).toBe(true);
+      step(3, 'Kiểm định');
+      expect(screen.getByRole('region', { name: 'Kiểm định tài sản' })).toBeTruthy();
+      expect(m.update).not.toHaveBeenCalled();
+      expect(m.create).not.toHaveBeenCalled();
+      expect(m.remove).not.toHaveBeenCalled();
+    });
+
+    it('shows the finished checks again after verification and goes on to the on-chain step', () => {
+      seed('PASSED');
+      renderView();
+      expect(screen.getByRole('region', { name: 'Tài sản đăng ký' })).toBeTruthy();
+      step(3, 'Kiểm định');
+      expect(screen.getByRole('region', { name: 'Kiểm định tài sản' })).toBeTruthy();
+      expect(screen.getAllByText('Đã xác minh').length).toBeGreaterThan(0);
+      fireEvent.click(screen.getByRole('button', { name: /Tiếp tục đăng ký on-chain/ }));
+      expect(screen.getByRole('region', { name: 'Tài sản đăng ký' })).toBeTruthy();
+    });
+
+    it('saves edited details with PATCH and returns to the finished checks', async () => {
+      seed('PASSED');
+      renderView();
+      step(1, 'Thông tin');
+      fireEvent.change(screen.getByLabelText(/Tiêu đề/), { target: { value: 'Dashboard đã sửa' } });
+      fireEvent.click(screen.getByRole('button', { name: /Lưu & tiếp tục/ }));
+      await waitFor(() => expect(m.update).toHaveBeenCalledWith({ id: 'created', etag: 'v2', patch: expect.objectContaining({ title: 'Dashboard đã sửa', price_vnd: 1500000, price_avax_wei: '500000000000000000' }) }));
+      expect(await screen.findByRole('region', { name: 'Kiểm định tài sản' })).toBeTruthy();
+      expect(m.create).not.toHaveBeenCalled();
+      expect(m.remove).not.toHaveBeenCalled();
+    });
+
+    it('re-picking the same bundle keeps the scan result instead of uploading it again', async () => {
+      seed('PASSED');
+      renderView();
+      step(1, 'Thông tin');
+      fireEvent.click(screen.getByRole('button', { name: /Xoá & thay gói khác/ }));
+      pickFile(new File(['zip'], 'source.zip'));
+      fireEvent.click(screen.getByRole('button', { name: /Tải lên & kiểm định/ }));
+      expect(await screen.findByRole('region', { name: 'Kiểm định tài sản' })).toBeTruthy();
+      expect(m.update).not.toHaveBeenCalled(); // nothing was edited either
+      expect(m.remove).not.toHaveBeenCalled();
+      expect(m.create).not.toHaveBeenCalled();
+      expect(m.upload).not.toHaveBeenCalled();
+    });
+
+    it('a different bundle is uploaded and scanned; the old asset goes once the new one passes', async () => {
+      seed('PASSED');
+      m.hash.mockResolvedValue('def456');
+      m.create.mockResolvedValue({ asset: { id: 'replaced' }, upload: { part_size: 1024, parts: [] } });
+      renderView();
+      step(1, 'Thông tin');
+      fireEvent.click(screen.getByRole('button', { name: /Xoá & thay gói khác/ }));
+      pickFile(new File(['zip v2'], 'source-v2.zip'));
+      fireEvent.click(screen.getByRole('button', { name: /Tải lên & kiểm định/ }));
+      await waitFor(() => expect(m.complete).toHaveBeenCalledWith({ id: 'replaced', parts: [{ n: 1, etag: 'part' }] }));
+      expect(m.create).toHaveBeenCalledWith(expect.objectContaining({ file_name: 'source-v2.zip', sha256: 'def456', title: 'Bộ dashboard Next.js' }));
+      await waitFor(() => expect(m.remove).toHaveBeenCalledWith('created'), { timeout: 3000 });
+      expect(m.create.mock.invocationCallOrder[0]).toBeLessThan(m.remove.mock.invocationCallOrder[0]);
+      await waitFor(() => expect(stored()).toMatchObject({ assetId: 'replaced', bundle: { name: 'source-v2.zip', hash: 'def456' }, previous: null }));
+    });
+
+    it('after failed checks keeps the details and re-scans even the same bundle (old asset removed first)', async () => {
+      seed('UPLOAD_FAILED', { status_reason: 'TIMEOUT' });
+      renderView();
+      fireEvent.click(screen.getByRole('button', { name: 'Sửa & tải lại' }));
+      expect((screen.getByLabelText(/Tiêu đề/) as HTMLInputElement).value).toBe('Bộ dashboard Next.js');
+      pickFile(new File(['zip'], 'source.zip'));
+      fireEvent.click(screen.getByRole('button', { name: /Tải lên & kiểm định/ }));
+      await waitFor(() => expect(m.complete).toHaveBeenCalled());
+      expect(m.remove).toHaveBeenCalledWith('created');
+      expect(m.create).toHaveBeenCalledOnce();
+    });
+
+    it('refuses to re-upload a bundle already found to contain malware', async () => {
+      seed('UPLOAD_FAILED', { status_reason: 'MALWARE: Eicar' });
+      renderView();
+      fireEvent.click(screen.getByRole('button', { name: 'Sửa & tải lại' }));
+      pickFile(new File(['zip'], 'source.zip'));
+      fireEvent.click(screen.getByRole('button', { name: /Tải lên & kiểm định/ }));
+      expect((await screen.findByRole('alert')).textContent).toContain('mã độc');
+      expect(m.remove).not.toHaveBeenCalled();
+      expect(m.create).not.toHaveBeenCalled();
+    });
+
+    it('locks the bundle once the asset is registered on-chain', () => {
+      seed('REGISTERED', { sale_status: 'DRAFT' });
+      renderView();
+      step(1, 'Thông tin');
+      expect(screen.queryByLabelText('Gói mã nguồn ZIP')).toBeNull();
+      expect(screen.getByText(/đăng phiên bản mới/)).toBeTruthy();
+    });
+
+    it('shows the upload inside the bundle section, then "Tải lên thành công", then the checks', async () => {
+      let finish!: () => void;
+      m.upload.mockImplementation(async (_f: File, _p: unknown, onProgress: (x: number) => void) => {
+        onProgress(0.5);
+        await new Promise<void>((r) => { finish = r; });
+        return [{ n: 1, etag: 'part' }];
+      });
+      m.progress = { id: 'created', title: 'Bộ dashboard Next.js', status: 'DETECTING', size_bytes: 100, updated_at: new Date().toISOString() };
+      renderView();
+      fill();
+      pickFile(new File(['zip'], 'source.zip'));
+      submit();
+      const bundle = within(screen.getByRole('region', { name: 'Gói mã nguồn' }));
+      await waitFor(() => expect(bundle.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('50'), { timeout: 2000 });
+      expect(bundle.getByText('Đang tải lên (mã hoá TLS)…')).toBeTruthy();
+      expect(bundle.getByRole('button', { name: /Huỷ tải lên/ })).toBeTruthy();
+      expect(bundle.queryByLabelText('Gói mã nguồn ZIP')).toBeNull();
+      finish();
+      expect(await bundle.findByText('Tải lên thành công')).toBeTruthy();
+      expect(screen.queryByRole('region', { name: 'Kiểm định tài sản' })).toBeNull(); // held a moment
+      expect(await screen.findByRole('region', { name: 'Kiểm định tài sản' }, { timeout: 3000 })).toBeTruthy();
+    });
+
+    it('removing the uploaded bundle asks for a new one and can be undone', async () => {
+      seed('PASSED');
+      renderView();
+      step(1, 'Thông tin');
+      expect(screen.queryByLabelText('Gói mã nguồn ZIP')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: /Xoá & thay gói khác/ }));
+      expect(screen.getByLabelText('Gói mã nguồn ZIP')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: /^Tiếp tục/ }));
+      expect((await screen.findByRole('alert')).textContent).toContain('Hãy chọn gói .zip mới');
+      fireEvent.click(screen.getByRole('button', { name: 'Huỷ thay gói' }));
+      expect(screen.queryByLabelText('Gói mã nguồn ZIP')).toBeNull();
+      expect(m.remove).not.toHaveBeenCalled(); // nothing is deleted until a new bundle passes
+    });
+
+    it('"Xoá hết & nhập lại" clears the form after confirming', async () => {
+      renderView();
+      fill();
+      fireEvent.click(screen.getByRole('button', { name: /Xoá hết & nhập lại/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Huỷ' }));
+      expect((screen.getByLabelText(/Tiêu đề/) as HTMLInputElement).value).toBe('Bộ dashboard Next.js');
+      fireEvent.click(screen.getByRole('button', { name: /Xoá hết & nhập lại/ }));
+      expect(screen.getByRole('dialog', { name: 'Xoá hết và nhập lại?' }).textContent).toContain('file đã chọn sẽ bị xoá');
+      fireEvent.click(screen.getByRole('button', { name: 'Xoá hết' }));
+      await waitFor(() => expect((screen.getByLabelText(/Tiêu đề/) as HTMLInputElement).value).toBe(''));
+      expect(screen.queryByRole('button', { name: /Xoá hết & nhập lại/ })).toBeNull();
+      expect(m.remove).not.toHaveBeenCalled();
+    });
+
+    it('"Xoá hết" also deletes an uploaded asset that is not on-chain', async () => {
+      seed('PASSED');
+      renderView();
+      step(1, 'Thông tin');
+      fireEvent.click(screen.getByRole('button', { name: /Xoá hết & nhập lại/ }));
+      expect(screen.getByRole('dialog', { name: 'Xoá hết và nhập lại?' }).textContent).toContain('tài sản đã tải lên');
+      fireEvent.click(screen.getByRole('button', { name: 'Xoá hết' }));
+      await waitFor(() => expect(m.remove).toHaveBeenCalledWith('created'));
+      await waitFor(() => expect((screen.getByLabelText(/Tiêu đề/) as HTMLInputElement).value).toBe(''));
+      expect(screen.getByLabelText('Gói mã nguồn ZIP')).toBeTruthy();
+      expect(localStorage.getItem(KEY)).toBeNull();
+    });
+
+    it('"Xoá hết" keeps an on-chain asset and only forgets the draft', async () => {
+      seed('REGISTERED', { sale_status: 'DRAFT' });
+      renderView();
+      step(1, 'Thông tin');
+      fireEvent.click(screen.getByRole('button', { name: /Xoá hết & nhập lại/ }));
+      expect(screen.getByRole('dialog', { name: 'Xoá hết và nhập lại?' }).textContent).toContain('vẫn nằm trong Tài sản của tôi');
+      fireEvent.click(screen.getByRole('button', { name: 'Xoá hết' }));
+      await waitFor(() => expect((screen.getByLabelText(/Tiêu đề/) as HTMLInputElement).value).toBe(''));
+      expect(m.remove).not.toHaveBeenCalled();
+    });
+
+    it('a picked file loads in the bundle section, then shows "Sẵn sàng tải lên"', async () => {
+      let read!: (h: string) => void;
+      m.hash.mockImplementation((_f: File, _max: unknown, onProgress?: (x: number) => void) => {
+        onProgress?.(0.4);
+        return new Promise((r) => { read = r; });
+      });
+      renderView();
+      pickFile(new File(['zip'], 'source.zip'));
+      const bundle = within(screen.getByRole('region', { name: 'Gói mã nguồn' }));
+      expect(bundle.getByText('Đang đọc & kiểm tra file…')).toBeTruthy();
+      await waitFor(() => expect(bundle.getByRole('progressbar', { name: 'Tiến độ đọc file' }).getAttribute('aria-valuenow')).toBe('40'));
+      expect(bundle.queryByLabelText('Gói mã nguồn ZIP')).toBeNull();
+      read('abc123');
+      expect(await bundle.findByText('Sẵn sàng tải lên', {}, { timeout: 2000 })).toBeTruthy();
+      expect(bundle.getByText('Đúng định dạng .zip')).toBeTruthy();
+      expect(m.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects a picked file that is not really a zip, before any upload', async () => {
+      m.isZip.mockResolvedValue(false);
+      renderView();
+      pickFile(new File(['not a zip'], 'source.zip'));
+      expect((await screen.findByRole('alert', {}, { timeout: 2000 })).textContent).toContain('không phải tệp .zip hợp lệ');
+      expect(screen.getByLabelText('Gói mã nguồn ZIP')).toBeTruthy();
+      expect(screen.queryByText('source.zip')).toBeNull();
+      expect(m.hash).not.toHaveBeenCalled();
+    });
+
+    it('requires a license before uploading', async () => {
+      renderView();
+      fireEvent.change(screen.getByLabelText(/Tiêu đề/), { target: { value: 'Bộ dashboard Next.js' } });
+      const category = screen.getByRole('combobox', { name: 'Danh mục' });
+      fireEvent.change(category, { target: { value: 'Web' } });
+      fireEvent.keyDown(category, { key: 'Enter' });
+      pickFile(new File(['zip'], 'source.zip'));
+      submit();
+      expect((await screen.findByRole('alert')).textContent).toContain('Hãy chọn giấy phép sử dụng');
+      expect(m.create).not.toHaveBeenCalled();
+    });
+
+    it('keeps the old asset while the replacement is scanned, and goes back to it when the replacement fails', async () => {
+      seed('PASSED');
+      m.hash.mockResolvedValue('def456');
+      m.create.mockResolvedValue({ asset: { id: 'replaced' }, upload: { part_size: 1024, parts: [] } });
+      renderView();
+      step(1, 'Thông tin');
+      fireEvent.click(screen.getByRole('button', { name: /Xoá & thay gói khác/ }));
+      pickFile(new File(['zip v2'], 'source-v2.zip'));
+      m.progress = { id: 'replaced', title: 'Bộ dashboard Next.js', status: 'DETECTING', size_bytes: 100, updated_at: new Date().toISOString() };
+      fireEvent.click(screen.getByRole('button', { name: /Tải lên & kiểm định/ }));
+      expect(await screen.findByText(/Gói trước \(source\.zip\) vẫn được giữ/, {}, { timeout: 4000 })).toBeTruthy();
+      expect(m.remove).not.toHaveBeenCalled();
+      expect(stored()).toMatchObject({ assetId: 'replaced', previous: { assetId: 'created', bundle: { name: 'source.zip' } } });
+
+      // The new bundle fails its checks: go back to the one it replaced.
+      cleanup(); // reload while it is failed
+      m.progress = { id: 'replaced', title: 'Bộ dashboard Next.js', status: 'UPLOAD_FAILED', status_reason: 'INVALID_BUNDLE', size_bytes: 100, updated_at: new Date().toISOString() };
+      renderView();
+      fireEvent.click(screen.getByRole('button', { name: /Dùng lại gói trước \(source\.zip\)/ }));
+      await waitFor(() => expect(m.remove).toHaveBeenCalledWith('replaced'));
+      await waitFor(() => expect(stored()).toMatchObject({ assetId: 'created', bundle: { name: 'source.zip' }, previous: null }));
+      expect(m.remove).not.toHaveBeenCalledWith('created');
+    });
+
+    it('a reload while the replacement uploads goes back to the asset being kept', async () => {
+      seed('PASSED');
+      m.hash.mockResolvedValue('def456');
+      m.create.mockResolvedValue({ asset: { id: 'replaced' }, upload: { part_size: 1024, parts: [] } });
+      m.upload.mockImplementation(() => new Promise(() => {})); // still uploading
+      renderView();
+      step(1, 'Thông tin');
+      fireEvent.click(screen.getByRole('button', { name: /Xoá & thay gói khác/ }));
+      pickFile(new File(['zip v2'], 'source-v2.zip'));
+      fireEvent.click(screen.getByRole('button', { name: /Tải lên & kiểm định/ }));
+      await waitFor(() => expect(m.upload).toHaveBeenCalled(), { timeout: 2000 });
+      await new Promise((r) => setTimeout(r, 500)); // past the draft debounce
+      expect(stored()).toMatchObject({ assetId: 'created', bundle: { name: 'source.zip' } });
+      expect(stored().previous ?? null).toBeNull();
+      expect(m.remove).not.toHaveBeenCalled();
+    });
+
+    it('forgets the draft once the asset is listed', async () => {
+      localStorage.setItem(KEY, JSON.stringify({ v: 1, savedAt: Date.now(), assetId: 'created', form: {} }));
+      m.progress = { id: 'created', title: 'Uploaded asset', status: 'REGISTERED', sale_status: 'LISTED', asset_type: 'template_web', license: 'commercial', tags: [], size_bytes: 100, updated_at: new Date().toISOString() };
+      renderView();
+      await waitFor(() => expect(localStorage.getItem(KEY)).toBeNull());
+    });
   });
 });

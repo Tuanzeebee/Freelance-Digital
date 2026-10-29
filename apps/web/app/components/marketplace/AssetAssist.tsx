@@ -388,7 +388,7 @@ const tierText = (lang: Lang, id: PriceTier['id']) =>
   })[id];
 
 /**
- * "Suggest a price" panel: three tiers, the factors behind them, and one click
+ * "Suggest a price" panel: three compact tiers and one click
  * to fill both price fields (AVAX from the live rate when available).
  */
 export function PriceRecommendationPanel({
@@ -439,8 +439,9 @@ export function PriceRecommendationPanel({
 
       <AnimatePresence initial={false}>
         {rec && (
-          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="space-y-4 overflow-hidden">
-            <div role="radiogroup" aria-label={t(lang, 'Mức giá', 'Price tier')} className="grid sm:grid-cols-3 gap-2">
+          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="space-y-3 overflow-hidden">
+            {/* Compact rows: the panel sits in the narrow sale column. */}
+            <div role="radiogroup" aria-label={t(lang, 'Mức giá', 'Price tier')} className="space-y-1.5">
               {rec.tiers.map((tier) => {
                 const on = pick === tier.id;
                 const txt = tierText(lang, tier.id);
@@ -450,43 +451,25 @@ export function PriceRecommendationPanel({
                     type="button"
                     role="radio"
                     aria-checked={on}
+                    title={txt.note}
                     onClick={() => setPick(tier.id)}
-                    className={`relative text-left p-3.5 rounded-2xl border bg-white dark:bg-[#0F1522] cursor-pointer transition-all ${
-                      on ? 'border-brand-cobalt ring-4 ring-brand-cobalt/10' : 'border-slate-200 dark:border-white/[0.08] hover:border-slate-300'
+                    className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl border bg-white dark:bg-[#0F1522] text-left cursor-pointer transition-colors ${
+                      on ? 'border-brand-cobalt ring-2 ring-brand-cobalt/10' : 'border-slate-200 dark:border-white/[0.08] hover:border-slate-300'
                     }`}
                   >
-                    <span className={`text-[11px] font-semibold uppercase tracking-wider ${tier.id === 'recommended' ? 'text-brand-cobalt' : 'text-slate-500'}`}>{txt.name}</span>
-                    <span className={`block mt-1 text-lg font-extrabold tabular-nums ${heading}`}>{formatVND(tier.vnd)}</span>
-                    {rate.data && <span className="block text-[11px] font-mono text-slate-500">≈ {vndToAvaxInput(String(tier.vnd), rate.data.vndPerAvax)} AVAX</span>}
-                    <span className="block mt-2 text-xs text-slate-500 leading-snug">{txt.note}</span>
-                    {applied === tier.id && <Check className="absolute top-3 right-3 w-4 h-4 text-emerald-600" strokeWidth={2.5} />}
+                    <span className={`flex-1 text-xs font-semibold ${tier.id === 'recommended' ? 'text-brand-cobalt' : 'text-slate-500'}`}>{txt.name}</span>
+                    <span className="text-right">
+                      <span className={`block text-sm font-bold tabular-nums ${heading}`}>{formatVND(tier.vnd)}</span>
+                      {rate.data && <span className="block text-[11px] text-slate-500 tabular-nums">≈ {vndToAvaxInput(String(tier.vnd), rate.data.vndPerAvax)} AVAX</span>}
+                    </span>
+                    {applied === tier.id && <Check className="w-4 h-4 text-emerald-600 shrink-0" strokeWidth={2.5} />}
                   </button>
                 );
               })}
             </div>
-
-            <div className="grid md:grid-cols-[1fr_auto] gap-4 items-end">
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-slate-500">
-                  {t(lang, 'Yếu tố ảnh hưởng', 'What moved the price')} · {t(lang, 'độ tin cậy', 'confidence')} <b className={`tabular-nums ${heading}`}>{rec.confidence}%</b>
-                </p>
-                <ul className="flex flex-wrap gap-1.5">
-                  {rec.factors.length === 0 && <li className="text-xs text-slate-500">{t(lang, 'Giá nền theo loại tài sản.', 'Base price for the asset type.')}</li>}
-                  {rec.factors.map((f) => {
-                    const pct = Math.round((f.effect - 1) * 100);
-                    return (
-                      <li key={f.en} className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg bg-white dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/[0.06] text-xs text-slate-600 dark:text-slate-300">
-                        {lang === 'VN' ? f.vn : f.en}
-                        <b className={`tabular-nums ${pct >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>{pct >= 0 ? '+' : ''}{pct}%</b>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-              <Button type="button" onClick={() => apply(rec.tiers.find((x) => x.id === pick)!)}>
-                <Check className="w-4 h-4" strokeWidth={2} /> {applied === pick ? t(lang, 'Đã áp dụng', 'Applied') : t(lang, 'Áp dụng mức giá này', 'Use this price')}
-              </Button>
-            </div>
+            <Button type="button" size="sm" className="w-full" onClick={() => apply(rec.tiers.find((x) => x.id === pick)!)}>
+              <Check className="w-4 h-4" strokeWidth={2} /> {applied === pick ? t(lang, 'Đã áp dụng', 'Applied') : t(lang, 'Áp dụng mức giá này', 'Use this price')}
+            </Button>
             <p className="text-[11px] text-slate-500">{t(lang, 'Đây chỉ là gợi ý — bạn vẫn có thể sửa giá ở trên bất cứ lúc nào.', 'This is only a suggestion — you can edit the price above at any time.')}</p>
           </motion.div>
         )}

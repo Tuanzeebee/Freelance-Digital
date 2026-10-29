@@ -372,9 +372,25 @@ export async function uploadParts(
   return results.sort((a, b) => a.n - b.n);
 }
 
-/** Optional upload checksum; skipped for very large files (memory). */
-export async function sha256Hex(file: Blob, maxBytes = 100 << 20): Promise<string | undefined> {
+function readWithProgress(file: Blob, onProgress: (fraction: number) => void): Promise<ArrayBuffer> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    r.onload = () => resolve(r.result as ArrayBuffer);
+    r.onerror = () => reject(r.error);
+    r.readAsArrayBuffer(file);
+  });
+}
+
+/** Starts with a ZIP signature (a local file header, or the end record of an empty archive): reads 4 bytes. */
+export async function isZipFile(file: Blob): Promise<boolean> {
+  const b = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+  return b[0] === 0x50 && b[1] === 0x4b && ((b[2] === 3 && b[3] === 4) || (b[2] === 5 && b[3] === 6));
+}
+
+/** Optional upload checksum; skipped for very large files (memory). `onProgress` reports the file read. */
+export async function sha256Hex(file: Blob, maxBytes = 100 << 20, onProgress?: (fraction: number) => void): Promise<string | undefined> {
   if (file.size > maxBytes || typeof crypto === 'undefined' || !crypto.subtle) return undefined;
-  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+  const digest = await crypto.subtle.digest('SHA-256', onProgress ? await readWithProgress(file, onProgress) : await file.arrayBuffer());
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
