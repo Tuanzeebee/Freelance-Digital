@@ -7,6 +7,17 @@ import { useSyncExternalStore } from 'react';
 
 import { api, API_BASE, ApiError, AuthPayload, onSessionExpired, refreshSession, setAccessToken, tokenClaims } from './api';
 import { privyLogout } from './privy';
+import type { WalletBrand, WalletKind } from './walletBrand';
+
+/** account_wallets row as /me returns it; no type until the wallet software was observed. */
+export interface LinkedWalletInfo {
+  id: string;
+  type?: WalletKind;
+  /** The account's primary wallet: the one an access token carries as `wallet`. */
+  primary?: boolean;
+  /** ISO time it was linked. */
+  linkedAt?: string;
+}
 
 export interface Session {
   accountId: string;
@@ -19,7 +30,9 @@ export interface Session {
   wallet?: string;
   /** Every wallet linked to the account. */
   wallets: string[];
-  /** Account creation time (ms). */
+  /** Linked wallet id and stored wallet software (ADR-028), by lowercase address. */
+  walletInfo?: Record<string, LinkedWalletInfo>;
+  /** Account creation time (ms) — a just-created account goes to onboarding. */
   createdAt: number;
   /** When the first-sign-in survey was saved (ms); unset = not done yet. */
   onboardingCompletedAt?: number;
@@ -83,8 +96,10 @@ export function isModerator(s: Session | null) {
 interface MeResponse {
   account: { id: string; email: string; username?: string; display_name?: string; avatar_url?: string; created_at?: string; onboarding_completed_at?: string };
   roles: { code: string }[] | string[];
-  wallets: { wallet_address: string }[] | null;
+  wallets: { id: string; wallet_address: string; wallet_type?: string; is_primary?: boolean; created_at?: string }[] | null;
 }
+
+const WALLET_KINDS: readonly string[] = ['metamask', 'okx', 'core', 'embedded'];
 
 export async function loadMe(): Promise<Session> {
   const me = await api<MeResponse>('/me');
@@ -98,6 +113,10 @@ export async function loadMe(): Promise<Session> {
     roles: (me.roles ?? []).map((r) => (typeof r === 'string' ? r : r.code)),
     wallet: claims?.wallet,
     wallets: (me.wallets ?? []).map((w) => w.wallet_address.toLowerCase()),
+    walletInfo: Object.fromEntries((me.wallets ?? []).map((w) => [w.wallet_address.toLowerCase(), {
+      id: w.id, type: WALLET_KINDS.includes(w.wallet_type ?? '') ? w.wallet_type as WalletKind : undefined,
+      primary: w.is_primary === true, linkedAt: w.created_at,
+    }])),
     createdAt: me.account.created_at ? Date.parse(me.account.created_at) : 0,
     onboardingCompletedAt: me.account.onboarding_completed_at ? Date.parse(me.account.onboarding_completed_at) : undefined,
   };
@@ -235,18 +254,36 @@ export async function verifyMfa(mfaToken: string, code: string): Promise<Session
 export type SignMessage = (message: string) => Promise<`0x${string}`>;
 
 /** SIWE login: the backend builds the EIP-4361 message, the wallet signs it. TOTP-enabled accounts get the MFA step. */
-export async function siweLogin(address: string, chainId: number, sign: SignMessage): Promise<LoginResult> {
+// walletType: the wallet software signing (stored for its icon), omitted when unknown.
+export async function siweLogin(address: string, chainId: number, sign: SignMessage, walletType?: WalletBrand): Promise<LoginResult> {
   const { message } = await api<{ message: string }>('/auth/wallet/nonce', { body: { address, chainId }, noRefresh: true });
   const signature = await sign(message);
-  return acceptOrMFA(await api<MaybeMFA>('/auth/wallet/verify', { body: { message, signature }, noRefresh: true }));
+  return acceptOrMFA(await api<MaybeMFA>('/auth/wallet/verify', { body: { message, signature, wallet_type: walletType }, noRefresh: true }));
 }
 
 /** Links a wallet to the signed-in account (proof of control by signature). */
-export async function linkWallet(address: string, chainId: number, sign: SignMessage): Promise<void> {
+export async function linkWallet(address: string, chainId: number, sign: SignMessage, walletType?: WalletBrand): Promise<void> {
   const { message } = await api<{ message: string }>('/auth/wallets/nonce', { body: { address, chainId } });
   const signature = await sign(message);
-  await api('/auth/wallets', { body: { message, signature } });
+  await api('/auth/wallets', { body: { message, signature, wallet_type: walletType } });
   await loadMe();
+}
+
+/** Records which wallet software holds an already-linked external wallet (display only). */
+export async function setWalletType(walletId: string, walletType: WalletBrand): Promise<void> {
+  await api(`/auth/wallets/${encodeURIComponent(walletId)}`, { method: 'PATCH', body: { wallet_type: walletType } });
+}
+
+/**
+ * Unlinks one of the account's wallets. When it was the wallet the access token carries, the
+ * token is re-issued so `wallet` follows the promoted primary (or disappears) right away.
+ */
+export async function unlinkWallet(walletId: string, address: string): Promise<Session> {
+  await api(`/auth/wallets/${encodeURIComponent(walletId)}`, { method: 'DELETE' });
+  if (current?.wallet?.toLowerCase() === address.toLowerCase() && !(await refreshSession())) {
+    throw new ApiError(401, 'UNAUTHORIZED', 'Session expired');
+  }
+  return loadMe();
 }
 
 /**
@@ -255,14 +292,14 @@ export async function linkWallet(address: string, chainId: number, sign: SignMes
  * this one if needed (the first linked wallet becomes primary), then re-issue
  * the access token. No second sign-in, so no second TOTP prompt mid-checkout.
  */
-export async function ensureWalletSession(address: string, chainId: number, sign: SignMessage): Promise<Session> {
+export async function ensureWalletSession(address: string, chainId: number, sign: SignMessage, walletType?: WalletBrand): Promise<Session> {
   const s = current;
   if (!s) throw new ApiError(401, 'UNAUTHORIZED', 'Not signed in');
   const addr = address.toLowerCase();
   if (s.wallet?.toLowerCase() === addr) return s;
   // Never link a second wallet as a side effect of paying: the primary one is what counts.
   if (s.wallet) throw notPrimary(s.wallet);
-  if (!s.wallets.includes(addr)) await linkWallet(address, chainId, sign);
+  if (!s.wallets.includes(addr)) await linkWallet(address, chainId, sign, walletType);
   if (!(await refreshSession())) throw new ApiError(401, 'UNAUTHORIZED', 'Session expired');
   const next = await loadMe();
   if (next.wallet?.toLowerCase() !== addr) throw notPrimary(next.wallet);

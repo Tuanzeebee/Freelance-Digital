@@ -32,6 +32,9 @@ type WalletRepository interface {
 	CountByAccount(ctx context.Context, accountID uuid.UUID) (int, error)
 	Delete(ctx context.Context, id uuid.UUID) error
 	SetPrimary(ctx context.Context, accountID, walletID uuid.UUID) error
+	// SetType records the wallet software of an external wallet; an embedded
+	// wallet keeps its type (ErrNotFound, like a wallet of another account).
+	SetType(ctx context.Context, accountID, walletID uuid.UUID, walletType string) error
 }
 
 type pgWalletRepository struct {
@@ -167,6 +170,20 @@ func (r *pgWalletRepository) SetPrimary(ctx context.Context, accountID, walletID
 	if _, err := r.db.Exec(ctx,
 		`UPDATE account_wallets SET is_primary = TRUE WHERE id = $1 AND account_id = $2`, walletID, accountID); err != nil {
 		return fmt.Errorf("pgWalletRepository.SetPrimary set: %w", err)
+	}
+	return nil
+}
+
+func (r *pgWalletRepository) SetType(ctx context.Context, accountID, walletID uuid.UUID, walletType string) error {
+	tag, err := r.db.Exec(ctx, `
+		UPDATE account_wallets SET wallet_type = $3
+		WHERE id = $1 AND account_id = $2 AND wallet_type IS DISTINCT FROM 'embedded'`,
+		walletID, accountID, walletType)
+	if err != nil {
+		return fmt.Errorf("pgWalletRepository.SetType: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
 	}
 	return nil
 }

@@ -31,3 +31,37 @@ export function pickWallets<C extends { id: string }>(connectors: readonly C[]) 
     (walletProvider(w.id) ? connectors.find(c => c.id === `prova-${w.id}`) : undefined),
   }));
 }
+
+/*
+ * Browsers inject a newly installed extension only into pages loaded after the install, so a tab
+ * opened before it never sees the wallet. The install guide reloads the page with one of these
+ * parameters, which brings the user back to the same chooser for that wallet (ADR-029):
+ * `?wallet=<id>` the sign-in modal, `?linkWallet=<id>` the profile wallet tab.
+ */
+export const LOGIN_WALLET_PARAM = 'wallet';
+export const LINK_WALLET_PARAM = 'linkWallet';
+type WalletParam = typeof LOGIN_WALLET_PARAM | typeof LINK_WALLET_PARAM;
+
+/** The supported wallet the URL asks for, if any. */
+export function walletFromUrl(param: WalletParam): SupportedWallet | undefined {
+  if (typeof window === 'undefined') return undefined;
+  const id = new URLSearchParams(window.location.search).get(param);
+  return SUPPORTED_WALLETS.find(w => w.id === id);
+}
+
+/** This page with the parameter set: navigating to it is the reload that comes back. */
+export function urlWithWallet(param: WalletParam, wallet: SupportedWallet): string {
+  if (typeof window === 'undefined') return '';
+  const url = new URL(window.location.href);
+  url.searchParams.set(param, wallet.id);
+  return url.toString();
+}
+
+/** Consumes the request once read, so a later reload is not sent back to the chooser. */
+export function dropWalletParam(param: WalletParam): void {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has(param)) return;
+  url.searchParams.delete(param);
+  window.history.replaceState(window.history.state, '', url.toString());
+}

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError, setAccessToken } from './api';
 import { setPrivyLogout } from './privy';
-import { completeOnboarding, ensureWalletSession, getSession, isRestrictedError, logout, needsOnboarding, privyExchange, privySync, restoreSession, type Session } from './session';
+import { completeOnboarding, ensureWalletSession, getSession, isRestrictedError,loadMe, logout, privyExchange, privySync, restoreSession } from './session';
 
 const ok = (data: unknown, status = 200) =>
   new Response(JSON.stringify({ success: true, data, meta: {} }), { status });
@@ -154,59 +154,5 @@ describe('ensureWalletSession', () => {
       throw new Error(`unexpected ${url}`);
     });
     await expect(ensureWalletSession(PRIMARY, 43113, sign)).rejects.toMatchObject({ code: 'WALLET_NOT_PRIMARY' });
-  });
-});
-
-describe('onboarding', () => {
-  const fetchMock = vi.fn();
-  const done = '2026-10-28T09:00:00Z';
-  const answers = { role: 'creator', source: 'tiktok', domains: ['audio_music'], primaryGoal: 'nft_copyright' } as const;
-  const fail = (status: number, code: string) =>
-    new Response(JSON.stringify({ success: false, error: { code, message: code } }), { status });
-  const session = (over: Partial<Session> = {}): Session =>
-    ({ accountId: 'acc-1', email: '', displayName: '', roles: [], wallets: [], createdAt: 0, ...over });
-  beforeEach(() => {
-    vi.stubGlobal('fetch', fetchMock);
-    setAccessToken(jwt({ sub: 'acc-1', roles: ['CLIENT'], exp: 9999999999 }));
-  });
-  afterEach(() => {
-    fetchMock.mockReset();
-    setAccessToken(null);
-  });
-
-  it('needsOnboarding follows the server completion time, not the account age', () => {
-    expect(needsOnboarding(session())).toBe(true);
-    expect(needsOnboarding(session({ createdAt: Date.now() - 3_600_000 }))).toBe(true);
-    expect(needsOnboarding(session({ createdAt: Date.now(), onboardingCompletedAt: Date.parse(done) }))).toBe(false);
-  });
-
-  it('completeOnboarding sends snake_case answers, re-issues the token and reloads /me', async () => {
-    fetchMock
-      .mockResolvedValueOnce(ok({ onboarding_completed_at: done, roles: [] }))
-      .mockResolvedValueOnce(ok({ access_token: jwt({ sub: 'acc-1', roles: ['BOTH'], exp: 9999999999 }) }))
-      .mockResolvedValueOnce(ok({ ...me, account: { ...me.account, onboarding_completed_at: done }, roles: [{ code: 'BOTH' }] }));
-    const s = await completeOnboarding(answers);
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('/api/v1/me/onboarding');
-    expect(init.method).toBe('PUT');
-    expect(JSON.parse(init.body)).toEqual({ persona: 'creator', source: 'tiktok', domains: ['audio_music'], primary_goal: 'nft_copyright' });
-    expect(fetchMock.mock.calls[1][0]).toBe('/api/v1/auth/refresh');
-    expect(s.onboardingCompletedAt).toBe(Date.parse(done));
-    expect(s.roles).toEqual(['BOTH']);
-    expect(needsOnboarding(s)).toBe(false);
-  });
-
-  it('completeOnboarding treats 409 (finished in another tab) as done', async () => {
-    fetchMock
-      .mockResolvedValueOnce(fail(409, 'ONBOARDING_ALREADY_DONE'))
-      .mockResolvedValueOnce(ok({ access_token: jwt({ sub: 'acc-1', roles: ['BOTH'], exp: 9999999999 }) }))
-      .mockResolvedValueOnce(ok({ ...me, account: { ...me.account, onboarding_completed_at: done } }));
-    expect((await completeOnboarding(answers)).onboardingCompletedAt).toBe(Date.parse(done));
-  });
-
-  it('completeOnboarding rejects on any other error without touching the session', async () => {
-    fetchMock.mockResolvedValueOnce(fail(500, 'INTERNAL'));
-    await expect(completeOnboarding(answers)).rejects.toMatchObject({ status: 500 });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

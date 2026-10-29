@@ -41,9 +41,22 @@ func NewPortfolioUsecase(d PortfolioDeps) *PortfolioUsecase {
 	}
 }
 
+// PortfolioPage is one page of a profile's portfolio plus its totals per kind,
+// so every tab shows its own count and pages through its own items.
+type PortfolioPage struct {
+	Items  []entity.PortfolioItem `json:"items"`
+	Counts map[string]int         `json:"counts"`
+}
+
 // ListPortfolio serves GET /profiles/:username/portfolio — a plain SELECT on
 // the materialized table. Visibility follows §4.2 (private → 404 for others).
-func (u *PortfolioUsecase) ListPortfolio(ctx context.Context, username string, viewerID uuid.UUID, limit, offset int) ([]entity.PortfolioItem, error) {
+// kind ("" for all) filters in SQL, so a tab never misses items on later pages.
+func (u *PortfolioUsecase) ListPortfolio(ctx context.Context, username string, viewerID uuid.UUID, kind string, limit, offset int) (*PortfolioPage, error) {
+	switch kind {
+	case "", entity.PortfolioNFTOwned, entity.PortfolioAssetSold, entity.PortfolioAssetListed:
+	default:
+		return nil, fmt.Errorf("%w: kind must be nft_owned, asset_sold or asset_listed", ErrValidation)
+	}
 	p, err := u.profiles.GetByUsername(ctx, strings.ToLower(strings.TrimSpace(username)))
 	if errors.Is(err, repository.ErrNotFound) {
 		return nil, ErrProfileNotFound
@@ -60,14 +73,23 @@ func (u *PortfolioUsecase) ListPortfolio(ctx context.Context, username string, v
 	if offset < 0 {
 		offset = 0
 	}
-	items, err := u.portfolio.ListByProfile(ctx, p.ID, limit, offset)
+	items, err := u.portfolio.List(ctx, p.ID, kind, limit, offset)
 	if err != nil {
 		return nil, fmt.Errorf("PortfolioUsecase.ListPortfolio: %w", err)
 	}
-	if items == nil {
-		items = []entity.PortfolioItem{}
+	counts, err := u.portfolio.CountByKind(ctx, p.ID)
+	if err != nil {
+		return nil, fmt.Errorf("PortfolioUsecase.ListPortfolio: %w", err)
 	}
-	return items, nil
+	page := &PortfolioPage{Items: items, Counts: map[string]int{}}
+	if page.Items == nil {
+		page.Items = []entity.PortfolioItem{}
+	}
+	// Every kind is present, zero included, so clients need no defaults.
+	for _, k := range []string{entity.PortfolioNFTOwned, entity.PortfolioAssetSold, entity.PortfolioAssetListed} {
+		page.Counts[k] = counts[k]
+	}
+	return page, nil
 }
 
 // ---- event consumers (§5; all idempotent) ----

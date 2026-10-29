@@ -19,10 +19,12 @@ interface DialogProps {
   onClose: () => void;
   /** The element that opened it; focus goes back there on close. */
   returnFocusTo?: HTMLElement | null;
+  /** 'wide' for a list to read (default: a small confirmation). */
+  size?: 'default' | 'wide';
 }
 
 /** A small centred modal: focus moves in and is kept inside, Escape and a click outside close it. */
-export default function Dialog({ title, children, actions, onClose, returnFocusTo }: DialogProps) {
+export default function Dialog({ title, children, actions, onClose, returnFocusTo, size = 'default' }: DialogProps) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useDialogFocus(ref, onClose, returnFocusTo);
@@ -34,7 +36,7 @@ export default function Dialog({ title, children, actions, onClose, returnFocusT
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="w-full max-w-md outline-none bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800 rounded-3xl shadow-xl p-6 space-y-4 text-left"
+        className={`w-full ${size === 'wide' ? 'max-w-2xl' : 'max-w-md'} outline-none bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800 rounded-3xl shadow-xl p-6 space-y-4 text-left`}
       >
         <h2 id={titleId} className="text-base font-extrabold text-slate-950 dark:text-white font-heading break-words">
           {title}

@@ -29,3 +29,9 @@ scripts/e2e_wallet_profile_chat.mjs passed against the local stack: two in-memor
 ## Pending wallet requests
 
 AuthView uses a synchronous ref guard for repeated actions and a tab-scoped module guard for an in-flight wallet sign-in, including closing/reopening the modal. Both release in finally. Closing the modal cannot cancel an extension RPC. A wrapped provider error -32002 is translated into instructions to approve or reject the existing extension request; there is no automatic permission retry, timeout-based unlock or cross-tab coordination. Users must resolve a request already pending outside this page inside the wallet. Tests cover repeated clicks, modal remounts, lock release and wrapped provider errors.
+
+## Profile wallet brand logos
+
+Profile wallet logos reuse the existing MetaMask, OKX and Core assets. A dedicated connector is matched to a real linked address; the active connector takes precedence when an address exists in multiple wallet apps. A browser cache scoped by account and lowercase address retains only observed supported brands after successful SIWE/MFA or an authenticated linked connection. This is cosmetic metadata, never proof of wallet ownership, installation or authorization. Other accounts and unlinked addresses are filtered out; unknown brands keep a generic wallet icon.
+
+The legacy backend `wallet_type` currently hardcodes MetaMask for external wallets, so the interface must not use it to infer a brand. No database change or invented backfill is needed for these presentation hints. A new browser learns a brand when the corresponding linked wallet connects or signs in. Storage failures never prevent authentication.

@@ -110,3 +110,26 @@ describe('homepage Get started',()=>{
   expect(screen.queryByRole('dialog',{name:'Đăng nhập'})).toBeNull();
  });
 });
+
+describe('back from the wallet install guide reload (?wallet=)',()=>{
+ it('reopens the sign-in popup over the same page when signed out',async()=>{
+  window.history.replaceState(null,'','/?v=pricing&wallet=okx');
+  render(<ClientLayout/>);
+  expect(await screen.findByRole('dialog',{name:'Đăng nhập'})).toBeTruthy();
+  expect(new URLSearchParams(window.location.search).get('v')).toBe('pricing');
+ });
+ it('only drops the request when already signed in',async()=>{
+  m.session=session('CLIENT');
+  window.history.replaceState(null,'','/?wallet=okx');
+  render(<ClientLayout/>);
+  await act(async()=>{});
+  expect(new URLSearchParams(window.location.search).has('wallet')).toBe(false);
+  expect(screen.queryByRole('dialog',{name:'Đăng nhập'})).toBeNull();
+ });
+ it('ignores an unknown wallet id',async()=>{
+  window.history.replaceState(null,'','/?wallet=phantom');
+  render(<ClientLayout/>);
+  await act(async()=>{});
+  expect(screen.queryByRole('dialog',{name:'Đăng nhập'})).toBeNull();
+ });
+});

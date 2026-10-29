@@ -1,7 +1,7 @@
 'use client';
 // The signed-in user's own profile (user-service GET /profiles/me). One shared query key so every
 // screen that needs it hits the same cache entry.
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
 import type { FreelancerProfileData } from '../app/components/workspace/ProfileView';
 import { api } from './api';
@@ -66,6 +66,18 @@ export interface ProfileOverview {
  reputation_method: string; reputation_history: { at: string; score: number }[];
  earnings: { currency: string; amount: string }[]; unknown_earnings: number;
  activities: ProfileActivity[]; next_cursor?: string;
+}
+
+/** The hero and overview share one account-scoped statistics/history snapshot. */
+export function useMyProfileOverview(account: string) {
+  return useInfiniteQuery({
+    queryKey: ['profiles', 'overview', account],
+    enabled: !!account,
+    initialPageParam: '',
+    queryFn: ({ pageParam }) => api<ProfileOverview>('/profiles/me/overview' + (pageParam ? '?cursor=' + encodeURIComponent(pageParam) : '')),
+    getNextPageParam: page => page.next_cursor || undefined,
+    refetchInterval: 30_000,
+  });
 }
 export function profileExplorer(chain: number | undefined, tx: string | undefined) {
  if (!tx || !/^0x[0-9a-fA-F]{64}$/.test(tx)) return undefined;
@@ -145,7 +157,7 @@ export function toProfileData(p: PublicProfile, fb: ProfileFallback): Freelancer
     handle: `@${p.username}`,
     role: p.headline || fb.title || '',
     bio: p.bio ?? '',
-    location: p.location || p.country, timezone:p.timezone, email:p.contact_email, github:p.github, twitter:p.twitter, telegram:p.telegram, portfolioUrl:p.portfolio_url,
+    location: p.location, country: p.country, timezone:p.timezone, email:p.contact_email, github:p.github, twitter:p.twitter, telegram:p.telegram, portfolioUrl:p.portfolio_url,
     avatarUrl: fb.avatar_url,
     avatarInitials: initialsOf(name),
     skills: (p.skills ?? []).map((s) => s.name ?? '').filter(Boolean),
