@@ -551,6 +551,34 @@ paths:
         "400": {description: "ROLE_NOT_SELECTABLE (ADMIN, MODERATOR... are admin-granted only)"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "429": {description: RATE_LIMITED}
+  /api/v1/me/onboarding:
+    put:
+      tags: [profile]
+      summary: Submit the first-sign-in survey once; sets the persona (client/enterprise → CLIENT, freelancer/creator → BOTH); refresh the access token afterwards
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [persona, source, domains, primary_goal]
+              properties:
+                persona: {type: string, enum: [client, freelancer, creator, enterprise]}
+                source: {type: string, enum: [youtube, tiktok, facebook_x, google, friend_referral, tech_news, other]}
+                domains:
+                  type: array
+                  minItems: 1
+                  maxItems: 12
+                  uniqueItems: true
+                  items: {type: string, enum: [web3_blockchain, fullstack_dev, ui_ux_design, ai_ml, mobile_app, templates_no_code, audio_3d, audio_music, digital_marketing, writing_translation, education_coaching, other]}
+                primary_goal: {type: string, enum: [smart_escrow, ai_matching, nft_copyright, instant_payout]}
+      responses:
+        "200": {description: "onboarding_completed_at and the active roles"}
+        "400": {description: VALIDATION_ERROR}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "409": {description: ONBOARDING_ALREADY_DONE}
+        "429": {description: RATE_LIMITED}
 
   /api/v1/admin/rbac/roles:
     get:

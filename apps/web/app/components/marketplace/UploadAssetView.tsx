@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, CheckCircle2, Clock, Eye, FileArchive, Lock, Store, UploadCloud, X } from 'lucide-react';
+import { ArrowRight, Building2, Check, CheckCircle2, Clock, Box, FileArchive, FileLock2, History, Info, Link2, Loader2, Lock, RotateCcw, ShieldCheck, Store, Trash2, UploadCloud, UserRound, X } from 'lucide-react';
 
-import { api, request } from '@/lib/api';
+import { ApiError, api, request } from '@/lib/api';
+import { DraftBundle, assetDraftKey, clearAssetDraft, loadAssetDraft, sameBundle, saveAssetDraft } from '@/lib/assetDraft';
 import {
-  Asset, AssetType, License, isFull, sha256Hex, uploadParts, useAsset, useAssetMutations, useCategories,
+  Asset, AssetType, License, isFull, isZipFile, sha256Hex, uploadParts, useAsset, useAssetMutations, useCategories,
 } from '@/lib/assets';
 import { formatBytes, parseAVAX, parseVND } from '@/lib/format';
 import { canSell, selectRole, useSession } from '@/lib/session';
@@ -14,10 +15,13 @@ import type { AssistInput } from '@/lib/assist';
 import { AIDescriptionField, CategoryCombobox, MAX_TAGS, PriceRecommendationPanel, TagCombobox, normalizeTag } from './AssetAssist';
 
 import {
-  BackLink, Button, EmptyState, ErrorBox, Field, Lang, PageHeader, PipelineTrack, PriceFields, ReasonCard, RegisterOnChain, Shimmer, StatusBadge, WalletGate,
+  BackLink, Button, EmptyState, ErrorBox, Field, Lang, PageHeader, PriceFields, ReasonCard, Shimmer, StatusBadge, WalletGate,
   assetTypeIcon, assetTypeLabel, card, heading, input, licenseDetail, licenseText, t, trustChecks,
 } from './ui';
 import styles from './upload-asset.module.css';
+import progressStyles from './upload-progress.module.css';
+import UploadRegistration from './UploadRegistration';
+import { DIALOG_BTN, Dialog } from '../project-ui';
 
 interface UploadAssetViewProps {
   lang: Lang;
@@ -38,7 +42,8 @@ interface Form {
   description: string;
   category: string;
   asset_type: AssetType;
-  license: License;
+  /** '' until the seller picks one: never preselected, so it can't be skipped by accident. */
+  license: License | '';
   tags: string[];
   /** Typed category that isn't in the server list: saved as "other" + a tag. */
   customCategory: string;
@@ -53,27 +58,53 @@ function finalTags(f: Pick<Form, 'tags' | 'customCategory'>): string[] {
   return all.slice(0, MAX_TAGS);
 }
 
-function validate(lang: Lang, f: Form, file: File | null): string | null {
+const BLANK: Form = {
+  title: '', description: '', category: '', asset_type: 'source_code', license: '', tags: [], customCategory: '', price_vnd: '', price_avax: '',
+};
+/** How long "Tải lên thành công" stays on the bundle before the checks open. */
+const SUCCESS_HOLD_MS = 1200;
+/** Shortest time a picked file shows as loading, so even a tiny file reads as a step. */
+const PREP_MIN_MS = 600;
+/** Draft state of an empty form with nothing uploaded: nothing worth keeping. */
+const BLANK_JSON = JSON.stringify([BLANK, null, null, null]);
+
+/** `needFile` is false when only the metadata of an uploaded asset is being edited. */
+function validate(lang: Lang, f: Form, file: File | null, needFile = true): string | null {
   const title = f.title.trim();
   if (title.length < 5 || title.length > 120) return t(lang, 'Tiêu đề cần 5–120 ký tự.', 'Title must be 5–120 characters.');
   if (f.description.length > 5000) return t(lang, 'Mô tả tối đa 5000 ký tự.', 'Description is at most 5000 characters.');
   if (!f.category) return t(lang, 'Hãy chọn danh mục.', 'Choose a category.');
+  if (!f.license) return t(lang, 'Hãy chọn giấy phép sử dụng.', 'Choose a usage license.');
   const tags = finalTags(f);
   if (tags.length > MAX_TAGS || tags.some((x) => !x || x.length > 32)) return t(lang, 'Tối đa 10 tag, mỗi tag ≤ 32 ký tự.', 'Up to 10 tags, 32 characters each.');
   if (!parseVND(f.price_vnd)) return t(lang, 'Giá VND không hợp lệ.', 'Invalid VND price.');
   if (!parseAVAX(f.price_avax)) return t(lang, 'Giá AVAX không hợp lệ.', 'Invalid AVAX price.');
+  if (!needFile) return null;
   if (!file) return t(lang, 'Hãy chọn file .zip.', 'Choose a .zip file.');
   if (!file.name.toLowerCase().endsWith('.zip')) return t(lang, 'Chỉ nhận file .zip.', 'Only .zip files are accepted.');
   if (file.size === 0 || file.size > MAX_BYTES) return t(lang, 'File phải nhỏ hơn 500 MB.', 'File must be under 500 MB.');
   return null;
 }
 
-function Steps({ lang, at }: { lang: Lang; at: number }) {
+/** Steps an asset has completed: details + upload (2), + verification (3), + on-chain (4). */
+const stepsDone = (status: string) =>
+  status === 'REGISTERED' ? 4 : ['PASSED', 'REGISTERING'].includes(status) ? 3 : 2;
+
+/**
+ * `at` is the step on screen, `done` how many are completed. With `onPick`, any
+ * completed or reached step other than the current one can be clicked (like the
+ * post-job wizard): looking back never re-runs anything.
+ */
+function Steps({ lang, at, done = at, detailed = false, onPick }: { lang: Lang; at: number; done?: number; detailed?: boolean; onPick?: (step: number) => void }) {
   const names = [t(lang, 'Thông tin', 'Details'), t(lang, 'Tải lên', 'Upload'), t(lang, 'Kiểm định', 'Verification'), t(lang, 'Đăng ký on-chain', 'On-chain')];
-  const notes = [t(lang, 'Mô tả & phân loại', 'Describe & categorize'), t(lang, 'Đóng gói & kiểm tra', 'Bundle & upload'), t(lang, 'Quét mã độc & AI', 'Scan & AI checks'), t(lang, 'Ghi quyền sở hữu', 'Record ownership')];
-  return <ol className={styles.steps} aria-label={t(lang, 'Các bước', 'Steps')}>
-    {names.map((n, i) => <li key={n} aria-current={i === at ? 'step' : undefined} data-done={i < at}>
-      <span className={styles.stepNumber}>{String(i + 1).padStart(2, '0')}</span><div><strong>{n}</strong><small>{notes[i]}</small></div>
+  const notes = [t(lang, 'Mô tả & phân loại', 'Describe & categorize'), t(lang, 'Đóng gói & tải lên', 'Bundle & upload'), t(lang, 'Quét & kiểm tra AI', 'Scan & AI checks'), t(lang, 'Ghi quyền sở hữu', 'Record ownership')];
+  return <ol className={detailed ? progressStyles.steps : styles.steps} aria-label={t(lang, 'Các bước', 'Steps')}>
+    {names.map((n, i) => <li key={n} aria-current={i === at ? 'step' : undefined} data-done={i < done}>
+      <span className={styles.stepNumber}>{detailed ? i < done && i !== at ? <Check size={18} /> : i === at ? <ShieldCheck size={18} /> : <Check size={16} /> : i + 1}</span>
+      <strong>{detailed && <b>{String(i + 1).padStart(2, '0')}</b>}{n}{detailed && <small>{notes[i]}</small>}</strong>
+      {onPick && i !== at && i <= done && (
+        <button type="button" className={styles.stepLink} onClick={() => onPick(i)} aria-label={`${t(lang, 'Xem bước', 'Go to step')} ${i + 1}: ${n}`} />
+      )}
     </li>)}
   </ol>;
 }
@@ -82,7 +113,6 @@ function Section({ n, title, children }: { n: number; title: string; children: R
   return (
     <section className={styles.section} aria-label={title} data-section={n}>
       <h2 className={`flex items-center gap-3 text-base font-bold ${heading}`}>
-        <span className="w-7 h-7 rounded-full grid place-items-center bg-slate-100 dark:bg-white/[0.06] text-xs font-bold text-slate-500">{n}</span>
         {title}
       </h2>
       <div className={styles.sectionBody}>{children}</div>
@@ -107,7 +137,7 @@ function Tiles<T extends string>({
             }`}
           >
             <input type="radio" name={name} value={o.value} checked={on} onChange={() => onChange(o.value)} className="sr-only" />
-            {o.icon && <o.icon className={`w-5 h-5 shrink-0 ${on ? 'text-brand-cobalt' : 'text-slate-400'}`} strokeWidth={1.75} />}
+            {o.icon && <span className={styles.tileIcon}><o.icon className="w-6 h-6" strokeWidth={1.75} /></span>}
             <span className="space-y-0.5 min-w-0">
               <span className={`block text-[13px] font-semibold ${heading}`}>{o.title}</span>
               {o.body && <span className="block text-xs text-slate-500 leading-snug">{o.body}</span>}
@@ -185,10 +215,72 @@ const formatElapsed = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-/** Steps 3–4: watch the pipeline, then register on-chain and list. */
-function Progress({ lang, assetId, onOpenAsset, onReset }: { lang: Lang; assetId: string; onOpenAsset?: (id: string) => void; onReset: () => void }) {
+/**
+ * The picked bundle as one card, in its own section. On step 1 it loads when
+ * picked (real read progress, zip check, hash) and turns green "Sẵn sàng tải lên";
+ * on upload the bar fills again (indeterminate while the server assembles the
+ * parts), then "Tải lên thành công" holds a moment before the checks open.
+ */
+function BundleUpload({ lang, file, phase, progress, onCancel }: {
+  lang: Lang; file: File; phase: 'reading' | 'ready' | 'hashing' | 'uploading' | 'done'; progress: number;
+  /** Removes the picked file (step 1) or aborts the upload. */
+  onCancel: () => void;
+}) {
+  const green = phase === 'ready' || phase === 'done';
+  const finishing = phase === 'uploading' && progress >= 1;
+  // Over 100 MB the file isn't read in the browser (no hash), so there is no read progress to show.
+  const indeterminate = phase === 'hashing' || finishing || (phase === 'reading' && file.size > 100 << 20);
+  const pct = Math.round(progress * 100);
+  const status = {
+    reading: t(lang, 'Đang đọc & kiểm tra file…', 'Reading & checking the file…'),
+    ready: t(lang, 'Sẵn sàng tải lên', 'Ready to upload'),
+    hashing: t(lang, 'Đang chuẩn bị gói…', 'Preparing the bundle…'),
+    uploading: finishing ? t(lang, 'Đang hoàn tất & gửi kiểm định…', 'Finishing & sending for checks…') : t(lang, 'Đang tải lên (mã hoá TLS)…', 'Uploading over TLS…'),
+    done: t(lang, 'Tải lên thành công', 'Upload complete'),
+  }[phase];
+  const note = phase === 'ready' ? t(lang, 'Đúng định dạng .zip', 'Valid .zip archive') : phase === 'done' ? t(lang, 'Đang mở bước kiểm định…', 'Opening verification…') : null;
+  const local = phase === 'reading' || phase === 'ready';
+  return (
+    <div className={styles.bundleCard} data-state={green ? 'done' : 'busy'} role="status" aria-live="polite">
+      <span className={styles.bundleIcon}>{green ? <Check size={20} strokeWidth={2.5} /> : <FileArchive size={20} />}</span>
+      <div className={styles.bundleMeta}>
+        <span className={styles.fileName}>{file.name}</span>
+        <span>{formatBytes(file.size)}</span>
+      </div>
+      {phase !== 'done' && (local
+        ? <button type="button" className={styles.bundleAction} aria-label={t(lang, 'Xoá file đã chọn', 'Remove selected file')} onClick={onCancel}><X className="w-3.5 h-3.5" />{t(lang, 'Xoá file', 'Remove')}</button>
+        : <button type="button" className={styles.bundleAction} onClick={onCancel}><X className="w-3.5 h-3.5" />{t(lang, 'Huỷ tải lên', 'Cancel upload')}</button>)}
+      <p className={styles.bundleStatus}>
+        <strong>{status}</strong>
+        {note ? <span>{note}</span> : !indeterminate && <span className="tabular-nums">{pct}%</span>}
+      </p>
+      <div className={styles.bundleBar} data-indeterminate={indeterminate} role="progressbar"
+        aria-label={local ? t(lang, 'Tiến độ đọc file', 'File read progress') : t(lang, 'Tiến độ tải lên', 'Upload progress')}
+        aria-valuemin={0} aria-valuemax={100} aria-valuenow={indeterminate ? undefined : green ? 100 : pct}>
+        <span style={{ width: `${green ? 100 : indeterminate ? 35 : pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Steps 3–4: watch the pipeline, then register on-chain and list. Only polls
+ * GET /assets/:id, so coming back here never re-runs the scan.
+ */
+export function UploadProgress({ lang, assetId, bundle, onBack, onOpenAsset, onReset, view, onStep, previousName, onRestore }: {
+  lang: Lang; assetId: string; bundle?: { name: string; size: number; hash?: string };
+  onBack: () => void; onOpenAsset?: (id: string) => void;
+  /** Failed checks: back to the form, keeping what was typed, to upload a fixed bundle. */
+  onReset: () => void;
+  /** 2 = keep showing the (finished) verification step; otherwise it follows the asset. */
+  view?: number;
+  /** Stepper click: 0–1 back to the form, 2–3 between verification and on-chain. */
+  onStep?: (step: number) => void;
+  /** This asset replaces another one (kept until this passes): its bundle name, and going back to it. */
+  previousName?: string;
+  onRestore?: () => void;
+}) {
   const q = useAsset(assetId);
-  const { list } = useAssetMutations();
   const a = q.data?.asset;
   const now = useNow(1000);
   const waited = isFull(a) ? Math.max(0, now - new Date(a.updated_at).getTime()) : 0;
@@ -196,90 +288,199 @@ function Progress({ lang, assetId, onOpenAsset, onReset }: { lang: Lang; assetId
   if (!isFull(a)) return <Shimmer className="h-72 rounded-[1.25rem]" />;
   const asset: Asset = a;
   const live = ['PENDING', 'DETECTING', 'REGISTERING'].includes(asset.status);
+  const verified = ['PASSED', 'REGISTERING', 'REGISTERED'].includes(asset.status);
+  const registered = asset.status === 'REGISTERED';
+  const blocked = FAILED.includes(asset.status) || asset.status === 'HOLD';
+  const scanning = ['PENDING', 'DETECTING'].includes(asset.status);
+  const showChecks = !verified || view === 2;
+  const checks = [
+    [t(lang, 'Kiểm tra tính toàn vẹn', 'File integrity check'), t(lang, 'Xác minh mã băm SHA-256', 'Verify SHA-256 checksum')],
+    [t(lang, 'Quét mã độc & bảo mật', 'Malware & security scan'), t(lang, 'Quét mã độc và cấu trúc gói', 'Scan for threats and unsafe archive paths')],
+    [t(lang, 'Phân tích nội dung AI', 'AI content analysis'), t(lang, 'Kiểm tra cấu trúc và tính nguyên bản', 'Analyze structure and originality')],
+    [t(lang, 'Kiểm định nội dung', 'Content verification'), t(lang, 'Chờ kết quả kiểm định từ hệ thống', 'Await the verification result')],
+  ];
 
   return (
-    <div className="space-y-6">
-      <Steps lang={lang} at={asset.status === 'REGISTERED' ? 4 : asset.status === 'PASSED' || asset.status === 'REGISTERING' ? 3 : 2} />
-      <section className={`${card} p-6 md:p-8 space-y-7`}>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
-            <p className="text-xs text-slate-500">{t(lang, 'Tài sản', 'Asset')}</p>
-            <h2 className={`text-xl font-bold truncate ${heading}`}>{asset.title}</h2>
-          </div>
+    <div className={`${styles.page} ${progressStyles.page}`}>
+      <div className={styles.header}>
+        <PageHeader back={<BackLink onClick={onBack}>{t(lang, 'Quay lại marketplace', 'Back to marketplace')}</BackLink>}
+          title={t(lang, 'Đăng tải tài sản mới', 'Upload New Asset')}
+          subtitle={t(lang, 'Đưa tài sản số của bạn lên Prova marketplace', 'Publish your digital asset to the Prova marketplace')} />
+      </div>
+      <Steps lang={lang} at={showChecks ? 2 : registered ? 4 : verified ? 3 : 2} done={stepsDone(asset.status)} detailed onPick={onStep} />
+      {verified && !showChecks ? <UploadRegistration lang={lang} asset={asset} bundle={bundle} onSubmitted={() => q.refetch()} onOpenAsset={onOpenAsset} /> : <div className={progressStyles.columns}>
+      <section className={progressStyles.panel} aria-label={t(lang, 'Kiểm định tài sản', 'Asset verification')}>
+        <div className={progressStyles.panelTop}>
+          <span className={progressStyles.stepBadge}>{t(lang, 'Bước 3', 'Step 3')}</span>
           <StatusBadge lang={lang} status={asset.status} />
         </div>
-
-        <PipelineTrack lang={lang} status={asset.status} />
-
-        {live && (
-          <div className="flex items-center gap-3 rounded-2xl bg-slate-50 dark:bg-white/[0.03] px-4 py-3">
-            <Clock className="w-4 h-4 text-slate-400 shrink-0" strokeWidth={2} />
-            <p className="text-[13px] text-slate-600 dark:text-slate-300 flex-1">
-              {asset.status === 'REGISTERING'
-                ? t(lang, 'Đang chờ giao dịch được xác nhận trên chain…', 'Waiting for the transaction to be confirmed…')
-                : t(lang, 'Quét virus, kiểm tra cấu trúc và so trùng lặp bằng AI — vài giây với gói nhỏ, gói lớn có thể 1–2 phút.', 'Virus scan, structure checks and AI duplicate detection — seconds for small bundles, up to 1–2 minutes for large ones.')}
-            </p>
-            <span className={`font-mono tabular-nums text-sm font-semibold ${heading}`}>{formatElapsed(waited)}</span>
+        <h2>{t(lang, 'Kiểm định tài sản của bạn', 'Verifying Your Asset')}</h2>
+        <p className={progressStyles.subtitle}>{t(lang, 'Chúng tôi quét bảo mật và phân tích nội dung tệp bằng AI.', "We’re scanning your file for security issues and analyzing its content with AI.")}</p>
+        <div className={progressStyles.scanOverview} data-scanning={scanning}>
+          <div className={progressStyles.scanRing} data-scanning={scanning} data-complete={verified} data-blocked={blocked} role="status">
+            <div>{verified ? <CheckCircle2 size={38} /> : blocked ? <Info size={38} /> : <Loader2 size={38} className="motion-safe:animate-spin" />}
+              <strong>{verified ? t(lang, 'Đã xác minh', 'Verified') : blocked ? t(lang, 'Cần xem xét', 'Needs review') : t(lang, 'Đang quét', 'Scanning')}</strong>
+              <small>{verified ? t(lang, 'Kiểm định hoàn tất', 'Checks completed') : t(lang, 'Phân tích & kiểm tra…', 'Scanning & analyzing…')}</small>
+            </div>
           </div>
+          <ol className={progressStyles.checks}>
+            {checks.map(([title, body], i) => <li key={title} data-done={verified} aria-current={!verified && !blocked && i === 0 ? 'step' : undefined}>
+              <span>{verified ? <Check size={16} /> : i === 0 && !blocked ? <Loader2 size={16} className="motion-safe:animate-spin" /> : null}</span>
+              <div><strong>{title}</strong><p>{verified ? t(lang, 'Đã kiểm định', 'Verified') : body}</p></div>
+            </li>)}
+          </ol>
+        </div>
+        <div className={progressStyles.scanDetails}>
+          <h3>{t(lang, 'Thông tin kiểm định', 'Scanning details')}</h3>
+          <dl>
+            <div><dt><FileArchive size={14} />{t(lang, 'Tên tệp', 'File name')}</dt><dd>{bundle?.name ?? asset.title}</dd></div>
+            <div><dt><Box size={14} />{t(lang, 'Dung lượng', 'File size')}</dt><dd>{formatBytes(bundle?.size ?? asset.size_bytes)}</dd></div>
+            <div><dt><FileArchive size={14} />{t(lang, 'Loại tệp', 'File type')}</dt><dd>ZIP Archive</dd></div>
+            <div><dt><ShieldCheck size={14} />Checksum (SHA-256)</dt><dd className={progressStyles.hash} title={asset.content_hash || bundle?.hash}>{asset.content_hash || bundle?.hash || t(lang, 'Đang chờ xác minh', 'Awaiting verification')}</dd></div>
+          </dl>
+        </div>
+        {live && (
+          <div className={progressStyles.elapsed} aria-live="off"><Clock size={15} />{t(lang, 'Thời gian ở trạng thái hiện tại', 'Time in current status')}<time>{formatElapsed(waited)}</time></div>
         )}
         {['PENDING', 'DETECTING'].includes(asset.status) && waited > SLOW_AFTER_MS && (
-          <p className="text-[13px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 rounded-2xl px-4 py-3">
-            {t(
-              lang,
-              'Đang lâu hơn bình thường (hệ thống kiểm định bận hoặc vừa khởi động lại). Hệ thống sẽ tự gửi lại yêu cầu — bạn có thể rời trang và theo dõi trong "Tài sản của tôi".',
-              'Taking longer than usual (the verification pipeline is busy or restarting). It will be retried automatically — you can leave and follow it in "My assets".',
-            )}
-          </p>
+          <p className={progressStyles.notice}>{t(lang, 'Kiểm định lâu hơn bình thường. Hệ thống sẽ tự thử lại; bạn có thể theo dõi trong Tài sản của tôi.', 'Verification is taking longer than usual. The system retries automatically; follow it in My assets.')}</p>
         )}
+        {previousName && scanning && <p className={progressStyles.notice}>
+          {t(lang, `Gói trước (${previousName}) vẫn được giữ cho tới khi gói mới qua kiểm định.`, `The previous bundle (${previousName}) is kept until the new one passes.`)}
+        </p>}
         {asset.status === 'HOLD' && <ReasonCard lang={lang} asset={asset} onOpenAsset={onOpenAsset} />}
-        {FAILED.includes(asset.status) && (
-          <div className="space-y-3">
-            <ReasonCard lang={lang} asset={asset} onOpenAsset={onOpenAsset} />
-            <Button variant="secondary" onClick={onReset}>{t(lang, 'Tải tài sản khác', 'Upload another asset')}</Button>
+        {FAILED.includes(asset.status) && <div className="space-y-3">
+          <ReasonCard lang={lang} asset={asset} onOpenAsset={onOpenAsset} />
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={onReset}>{t(lang, 'Sửa & tải lại', 'Edit & re-upload')}</Button>
+            {previousName && onRestore && <Button variant="ghost" onClick={onRestore}>
+              <RotateCcw className="w-4 h-4" />{t(lang, 'Dùng lại gói trước', 'Use the previous bundle')} ({previousName})
+            </Button>}
           </div>
-        )}
-        {asset.status === 'REGISTERED' && (
-          <div className="space-y-4">
-            <p className="text-[13px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 rounded-2xl px-4 py-3 flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4" strokeWidth={2} /> {t(lang, 'Đã đăng ký quyền sở hữu on-chain dưới ví của bạn.', 'Ownership registered on-chain to your wallet.')}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {asset.sale_status !== 'LISTED' ? (
-                <Button loading={list.isPending} onClick={() => list.mutate(asset.id)}>{t(lang, 'Niêm yết lên Marketplace', 'List on marketplace')}</Button>
-              ) : (
-                <span className="text-[13px] font-semibold text-emerald-600 self-center">{t(lang, 'Đang bán trên Marketplace', 'Listed on marketplace')}</span>
-              )}
-              {onOpenAsset && <Button variant="secondary" onClick={() => onOpenAsset(asset.id)}>{t(lang, 'Xem chi tiết', 'View details')}</Button>}
-            </div>
-            {list.error && <ErrorBox lang={lang} error={list.error} />}
-          </div>
-        )}
+        </div>}
       </section>
-      {asset.status === 'PASSED' && <RegisterOnChain lang={lang} asset={asset} onSubmitted={() => q.refetch()} />}
+      <section className={progressStyles.panel} aria-label={t(lang, 'Đăng ký blockchain', 'Blockchain registration')}>
+        <div className={progressStyles.panelTop}>
+          <span className={progressStyles.stepBadge}>{t(lang, 'Bước 4', 'Step 4')}</span>
+          <span className={progressStyles.chainStatus} data-ready={verified}>{registered ? t(lang, 'Hoàn tất', 'Complete') : asset.status === 'REGISTERING' ? t(lang, 'Chờ xác nhận', 'Confirming') : verified ? t(lang, 'Sẵn sàng ký', 'Ready to sign') : t(lang, 'Đang chờ', 'Waiting')}</span>
+        </div>
+        <h2>{t(lang, 'Đăng ký trên Blockchain', 'Registering on Blockchain')}</h2>
+        <p className={progressStyles.subtitle}>{t(lang, 'Sau khi kiểm định, ký bằng ví để ghi nhận quyền sở hữu on-chain.', 'After verification, sign with your wallet to register asset ownership on-chain.')}</p>
+        <div className={progressStyles.chainArt} aria-hidden="true">
+          <div className={progressStyles.document}><span /><FileLock2 size={56} strokeWidth={1.4} /><span /></div>
+          <div className={progressStyles.chainConnector}><span /><ArrowRight size={18} /></div>
+          <div className={progressStyles.chainNode}><Link2 size={48} strokeWidth={2} /></div>
+        </div>
+        <ol className={progressStyles.chainSteps}>
+          {[t(lang, 'Chuẩn bị dữ liệu', 'Prepare asset data'), t(lang, 'Tạo bản ghi on-chain', 'Create on-chain record'), t(lang, 'Xác nhận giao dịch', 'Confirm transaction')].map((title, i) => {
+            const done = i === 0 || registered || (i === 1 && asset.status === 'REGISTERING');
+            return <li key={title} data-done={done} aria-current={!registered && (asset.status === 'REGISTERING' ? i === 2 : i === 1) ? 'step' : undefined}>
+              <span>{done ? <Check size={16} /> : null}</span><strong>{title}</strong>
+              <small>{i === 0 ? t(lang, 'Metadata sẵn sàng', 'Metadata ready') : i === 1 ? registered || asset.status === 'REGISTERING' ? t(lang, 'Đã gửi giao dịch', 'Transaction submitted') : t(lang, 'Chờ kiểm định & chữ ký', 'Awaiting verification & signature') : registered ? t(lang, 'Đã xác nhận', 'Confirmed') : t(lang, 'Chờ xác nhận trên mạng', 'Awaiting network confirmation')}</small>
+            </li>;
+          })}
+        </ol>
+        <div className={progressStyles.registrationNote}><Info size={24} /><div>
+          <strong>{t(lang, 'Quyền sở hữu được đăng ký bằng ví của bạn', 'Register ownership with your wallet')}</strong>
+          <p>{t(lang, 'Khi kiểm định thành công, bạn xác nhận giao dịch trên Avalanche Fuji. Nền tảng không giữ khoá riêng của bạn.', 'Once verification is complete, confirm the transaction on Avalanche Fuji. The platform never holds your private keys.')}</p>
+        </div></div>
+        {verified && onStep && <Button className="mt-4 w-full" onClick={() => onStep(3)}>
+          {registered ? t(lang, 'Xem bước on-chain', 'View on-chain step') : t(lang, 'Tiếp tục đăng ký on-chain', 'Continue to on-chain registration')} <ArrowRight className="w-4 h-4" strokeWidth={2} />
+        </Button>}
+      </section>
+      </div>}
     </div>
   );
 }
 
-export default function UploadAssetView({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsset }: UploadAssetViewProps) {
+export default function UploadAssetView(props: UploadAssetViewProps) {
   const session = useSession();
+  if (!session) return <EmptyState icon={Lock} title={t(props.lang, 'Hãy đăng nhập để đăng bán tài sản', 'Sign in to sell assets')} />;
+  if (!canSell(session)) return <BecomeSeller lang={props.lang} keepBuying={session.roles.includes('CLIENT')} />;
+  const draftKey = assetDraftKey(session.accountId, props.parentAssetId);
+  return <UploadWizard key={draftKey} {...props} draftKey={draftKey} />;
+}
+
+function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsset, draftKey }: UploadAssetViewProps & { draftKey: string }) {
   const categories = useCategories();
   const parent = useAsset(parentAssetId);
-  const { create, completeUpload, remove } = useAssetMutations();
-  const [form, setForm] = useState<Form>({
-    title: '', description: '', category: '', asset_type: 'source_code', license: 'commercial', tags: [], customCategory: '', price_vnd: '', price_avax: '',
+  const { create, completeUpload, remove, update } = useAssetMutations();
+  // What the seller typed survives a reload (lib/assetDraft); an uploaded bundle
+  // is reopened at its checks instead of being uploaded and scanned again.
+  const [restored] = useState(() => {
+    const d = loadAssetDraft(draftKey, BLANK);
+    if (!d) return null;
+    const f = d.form; // the loader only checks these are strings
+    return { ...d, form: { ...f, asset_type: TYPES.includes(f.asset_type) ? f.asset_type : BLANK.asset_type, license: LICENSES.includes(f.license as License) ? f.license : BLANK.license } };
   });
+  const [showRestored, setShowRestored] = useState(!!restored && !restored.assetId);
+  const [form, setForm] = useState<Form>(restored?.form ?? BLANK);
   const [file, setFile] = useState<File | null>(null);
+  /** The picked file being read and checked in the browser (real read progress, then its SHA-256). */
+  const [prep, setPrep] = useState<{ progress: number; ready: boolean } | null>(null);
+  /** Resolves to the picked file's SHA-256 (undefined over 100 MB); rejects when it isn't a zip. */
+  const prepHash = useRef<Promise<string | undefined> | undefined>(undefined);
+  const prepSeq = useRef(0);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [phase, setPhase] = useState<'form' | 'hashing' | 'uploading'>('form');
+  const [phase, setPhase] = useState<'form' | 'hashing' | 'uploading' | 'done' | 'saving'>('form');
   const [progress, setProgress] = useState(0);
-  const [assetId, setAssetId] = useState<string>();
+  const [assetId, setAssetId] = useState<string | undefined>(restored?.assetId ?? undefined);
+  /** The .zip behind `assetId`, as this browser uploaded it. */
+  const [bundle, setBundle] = useState<DraftBundle | null>(restored?.bundle ?? null);
+  /** The asset a replacement is checked against: deleted once the new bundle passes, restorable if it fails. */
+  const [previous, setPrevious] = useState<{ assetId: string; bundle: DraftBundle | null } | null>(restored?.previous ?? null);
+  /** Step 1 reopened for an uploaded asset (details saved with PATCH; a new bundle replaces it). */
+  const [reviewing, setReviewing] = useState(false);
+  /** The form as it was when step 1 was reopened: tells "Tiếp tục" whether there is anything to save. */
+  const [reviewBase, setReviewBase] = useState('');
+  /** Step shown by UploadProgress when the seller clicked one (2 = finished verification). */
+  const [progressView, setProgressView] = useState<number>();
+  /** Reviewing: the seller removed the uploaded bundle and is picking another. */
+  const [replacing, setReplacing] = useState(false);
+  /** The "clear everything" dialog is open. */
+  const [confirmReset, setConfirmReset] = useState(false);
   const draftRef = useRef<string | undefined>(undefined);
   const abort = useRef<AbortController | undefined>(undefined);
 
-  // New version: start from the parent's metadata (adjust-state-during-render, once per parent).
+  // Same query (and cache) UploadProgress polls; read here for the ETag and to know when we're done.
+  const tracked = useAsset(assetId);
+  const uploaded = tracked.data?.asset;
+  const listed = isFull(uploaded) && uploaded.sale_status === 'LISTED';
+  const uploadedStatus = isFull(uploaded) ? uploaded.status : undefined;
+  const verified = ['PASSED', 'REGISTERING', 'REGISTERED'].includes(uploadedStatus ?? '');
+  /** On-chain already (or being registered): the asset can't be deleted, the bundle only changes through a new version. */
+  const onChain = ['REGISTERING', 'REGISTERED'].includes(uploadedStatus ?? '');
+  // The asset behind a stored id is gone (deleted elsewhere): back to the form, keeping the input.
+  if (assetId && tracked.error instanceof ApiError && tracked.error.status === 404) setAssetId(undefined);
+
+  // The replacement passed its checks: the asset it replaces is no longer needed.
+  const removeAsset = remove.mutate;
+  useEffect(() => {
+    if (!previous || !verified) return;
+    // Settled either way: an asset already gone elsewhere needs no second try.
+    removeAsset(previous.assetId, { onSettled: () => setPrevious(null) });
+  }, [previous, verified, removeAsset]);
+
+  const draftJson = JSON.stringify([form, assetId ?? null, assetId ? bundle : null, assetId ? previous : null]);
+  const [mountJson] = useState(draftJson);
+  useEffect(() => {
+    if (listed || draftJson === BLANK_JSON) {
+      clearAssetDraft(draftKey);
+      return;
+    }
+    if (draftJson === mountJson) return; // nothing is written for an untouched form
+    const timer = setTimeout(() => {
+      const [f, id, b, prev] = JSON.parse(draftJson);
+      saveAssetDraft(draftKey, { v: 1, savedAt: Date.now(), assetId: id, bundle: b, previous: prev, form: f });
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [draftKey, draftJson, mountJson, listed]);
+  // New version: start from the parent's metadata (adjust-state-during-render, once per parent),
+  // unless a restored draft already holds the seller's own edits.
   const p = parent.data?.asset;
-  const [prefilled, setPrefilled] = useState<string>();
+  const [prefilled, setPrefilled] = useState<string | undefined>(restored ? parentAssetId : undefined);
   if (p && prefilled !== p.id) {
     setPrefilled(p.id);
     setForm((f) => ({
@@ -291,34 +492,198 @@ export default function UploadAssetView({ lang, parentAssetId, onNavigateToMarke
 
   useEffect(() => () => abort.current?.abort(), []);
 
-  if (!session) return <EmptyState icon={Lock} title={t(lang, 'Hãy đăng nhập để đăng bán tài sản', 'Sign in to sell assets')} />;
-  if (!canSell(session)) return <BecomeSeller lang={lang} keepBuying={session.roles.includes('CLIENT')} />;
-  if (assetId) {
+  /**
+   * A file was picked (or dropped): read it with real progress, check it is a zip
+   * and hash it now, so the seller sees it load and "Tải lên" has nothing left to prepare.
+   */
+  function pickFile(f: File | null) {
+    const seq = ++prepSeq.current;
+    setFile(f);
+    setError(null);
+    if (!f) {
+      setPrep(null);
+      prepHash.current = undefined;
+      if (fileInput.current) fileInput.current.value = '';
+      return;
+    }
+    setPrep({ progress: 0, ready: false });
+    const current = () => seq === prepSeq.current;
+    const work = Promise.all([
+      (async () => {
+        if (!(await isZipFile(f))) throw new Error(t(lang, 'File này không phải tệp .zip hợp lệ.', 'This file is not a valid .zip archive.'));
+        return sha256Hex(f, undefined, (x) => current() && setPrep({ progress: x, ready: false }));
+      })(),
+      new Promise((r) => setTimeout(r, PREP_MIN_MS)), // long enough to read as a step, even for a tiny file
+    ]).then(([hash]) => hash);
+    prepHash.current = work;
+    work.then(
+      () => current() && setPrep({ progress: 1, ready: true }),
+      (err) => {
+        if (!current()) return;
+        pickFile(null);
+        setError(err);
+      },
+    );
+  }
+
+  // Moving between steps only switches views: nothing is uploaded or scanned again.
+  const toForm = () => { setError(null); setReviewBase(JSON.stringify(form)); setReviewing(true); };
+  const toProgress = (step?: number) => { setError(null); pickFile(null); setReplacing(false); setReviewing(false); setProgressView(step); };
+
+  /** The replacement failed (or the seller re-picked the old bundle): drop it and go back to the asset it replaced. */
+  async function restorePrevious() {
+    if (!previous || !assetId) return;
+    setError(null);
+    setPhase('saving');
+    try {
+      await remove.mutateAsync(assetId);
+    } catch (err) {
+      setError(err);
+      setPhase('form');
+      return;
+    }
+    setAssetId(previous.assetId);
+    setBundle(previous.bundle);
+    setPrevious(null);
+    setPhase('form');
+    toProgress(2);
+  }
+
+  /** "Xoá hết & nhập lại": empty form, no draft; uploaded assets not yet on-chain are deleted too. */
+  async function resetAll() {
+    setError(null);
+    const doomed = [assetId && !onChain ? assetId : null, previous?.assetId ?? null].filter((x): x is string => !!x);
+    if (doomed.length) {
+      setPhase('saving');
+      try {
+        await Promise.all(doomed.map((id) => remove.mutateAsync(id)));
+      } catch (err) {
+        setError(err);
+        setConfirmReset(false);
+        return;
+      } finally {
+        setPhase('form');
+      }
+    }
+    clearAssetDraft(draftKey);
+    setForm(BLANK);
+    pickFile(null);
+    setAssetId(undefined);
+    setBundle(null);
+    setPrevious(null);
+    setReviewing(false);
+    setReplacing(false);
+    setProgressView(undefined);
+    setConfirmReset(false);
+    setShowRestored(false);
+    setPrefilled(undefined); // a new version starts from its parent again
+  }
+
+  // During an upload (and its success hold) the form stays on screen, even once assetId points at the new asset.
+  if (assetId && !reviewing && (phase === 'form' || phase === 'saving')) {
     return (
-      <div className={styles.page}>
-        <Progress lang={lang} assetId={assetId} onOpenAsset={onOpenAsset} onReset={() => { setAssetId(undefined); setFile(null); setPhase('form'); }} />
-      </div>
+      <UploadProgress lang={lang} assetId={assetId} bundle={bundle ?? undefined}
+        onBack={onNavigateToMarketplace} onOpenAsset={onOpenAsset} view={progressView}
+        onStep={(step) => (step <= 1 ? toForm() : setProgressView(step))}
+        onReset={() => { toForm(); setReplacing(true); }}
+        previousName={previous ? previous.bundle?.name ?? t(lang, 'gói trước', 'previous bundle') : undefined}
+        onRestore={restorePrevious} />
     );
   }
 
   const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setForm({ ...form, [k]: e.target.value });
+  const bundleLocked = reviewing && onChain;
+  /** Anything worth clearing: typed input, a picked file or an uploaded asset. */
+  const dirty = JSON.stringify(form) !== JSON.stringify(BLANK) || !!file || !!assetId;
+  /** Dropzone shown: a new asset, or the seller chose to replace the uploaded bundle. */
+  const picking = !reviewing || (replacing && !bundleLocked);
+  const detailsChanged = reviewing && JSON.stringify(form) !== reviewBase;
+
+  /** Reviewing an uploaded asset: save the edited details (if any), then show its checks again. */
+  async function saveDetails() {
+    const invalid = validate(lang, form, null, false);
+    if (invalid) return showInvalid(invalid);
+    if (!detailsChanged) return toProgress(2);
+    const etag = tracked.data?.etag;
+    if (!assetId || !etag) return;
+    setError(null);
+    setPhase('saving');
+    try {
+      await update.mutateAsync({
+        id: assetId, etag,
+        patch: {
+          title: form.title.trim(), description: form.description.trim(), category: form.category, tags: finalTags(form), license: form.license as License,
+          price_vnd: parseVND(form.price_vnd) ?? undefined, price_avax_wei: parseAVAX(form.price_avax) ?? undefined,
+        },
+      });
+      toProgress(2);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setPhase('form');
+    }
+  }
+
+  /** A missing license is the field people skip: bring it into view. */
+  function showInvalid(message: string) {
+    setError(new Error(message));
+    if (!form.license) document.querySelector('[data-section="2"]')?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (reviewing && replacing && !file) {
+      return setError(new Error(t(lang, 'Hãy chọn gói .zip mới, hoặc bấm "Huỷ thay gói".', 'Choose the new .zip, or click "Cancel replacing".')));
+    }
+    if (reviewing && !file) return saveDetails();
     const invalid = validate(lang, form, file);
-    if (invalid || !file) return setError(new Error(invalid ?? ''));
+    if (invalid || !file) return showInvalid(invalid ?? '');
     setError(null);
     abort.current = new AbortController();
+    let keep = previous;
+    let replaced = false;
     try {
       setPhase('hashing');
-      const sha256 = await sha256Hex(file);
+      const sha256 = await (prepHash.current ?? sha256Hex(file));
+      const picked: DraftBundle = { name: file.name, size: file.size, lastModified: file.lastModified, hash: sha256 };
+      if (reviewing && assetId) {
+        const failed = !!uploadedStatus && FAILED.includes(uploadedStatus);
+        if (previous?.bundle && sameBundle(previous.bundle, picked)) {
+          // The bundle this one replaced: go back to it instead of uploading it again.
+          return await restorePrevious();
+        }
+        const same = !!bundle && sameBundle(bundle, picked);
+        if (same && !failed) {
+          // The bundle already checked: keep its result, nothing to upload or scan.
+          setPhase('form');
+          pickFile(null);
+          setReplacing(false);
+          return saveDetails();
+        }
+        if (same && isFull(uploaded) && uploaded.status_reason?.startsWith('MALWARE')) {
+          throw new Error(t(lang, 'Gói này đã bị phát hiện mã độc. Hãy chọn gói khác.', 'Malware was found in this bundle. Choose another one.'));
+        }
+        // The new bundle is uploaded as a new asset. The current one stays as `previous` until the new
+        // one passes (so a failed replacement can go back to it), unless it failed itself or another
+        // asset already holds that place. A same-bundle retry deletes first: the server's duplicate
+        // check would otherwise match the old copy.
+        keep = previous ?? (failed || same ? null : { assetId, bundle });
+        if (keep?.assetId !== assetId) await remove.mutateAsync(assetId);
+        // While the new bundle uploads, the draft points at the asset being kept: a reload
+        // mid-upload goes back to it (the half-uploaded one is swept as an abandoned draft).
+        setAssetId(keep?.assetId);
+        setBundle(keep?.bundle ?? null);
+        setPrevious(null);
+        setReviewing(false);
+        replaced = true;
+      }
       const { asset, upload } = await create.mutateAsync({
         title: form.title.trim(),
         description: form.description.trim() || undefined,
         category: form.category,
         asset_type: form.asset_type,
-        license: form.license,
+        license: form.license as License, // validate() ensured one was picked
         tags: finalTags(form),
         file_name: file.name,
         file_size: file.size,
@@ -337,22 +702,44 @@ export default function UploadAssetView({ lang, parentAssetId, onNavigateToMarke
       const parts = await uploadParts(file, upload, setProgress, abort.current.signal);
       await completeUpload.mutateAsync({ id: asset.id, parts });
       draftRef.current = undefined;
+      // Switched now, not after the success hold below: a reload from here on must reopen the
+      // checks, never re-upload (the form stays on screen while phase is 'done').
+      saveAssetDraft(draftKey, { v: 1, savedAt: Date.now(), assetId: asset.id, bundle: picked, previous: keep, form });
       setAssetId(asset.id);
+      setBundle(picked);
+      setPrevious(keep);
+      setShowRestored(false);
+      // Let the seller see the bundle land before the view moves on to the checks.
+      setPhase('done');
+      await new Promise((r) => setTimeout(r, SUCCESS_HOLD_MS));
+      pickFile(null);
+      setReplacing(false);
+      setPhase('form');
+      setProgress(0);
+      setProgressView(undefined);
     } catch (err) {
       setError(err);
       setPhase('form');
       // Leave no half-created draft behind (the sweep would abandon it after 24h anyway).
       if (draftRef.current) remove.mutate(draftRef.current);
       draftRef.current = undefined;
+      // A replacement that never finished uploading: still on the asset it was replacing, file still picked.
+      if (replaced && keep) {
+        setReviewing(true);
+        setReplacing(true);
+      }
     }
   }
 
   const busy = phase !== 'form';
+  /** What the bundle card shows: the upload when one runs, else the picked file loading / ready. */
+  const cardPhase = phase === 'hashing' || phase === 'uploading' || phase === 'done' ? phase
+    : prep ? (prep.ready ? 'ready' as const : 'reading' as const) : null;
   const cat = categories.data?.find((c) => c.slug === form.category);
   const assist: AssistInput = {
     lang, title: form.title, asset_type: form.asset_type, category: form.category,
     categoryName: form.customCategory || (cat ? (lang === 'VN' ? cat.name_vi : cat.name_en) : undefined),
-    tags: finalTags(form), description: form.description, license: form.license, fileSize: file?.size,
+    tags: finalTags(form), description: form.description, license: form.license || undefined, fileSize: file?.size,
   };
   const after = [
     { title: t(lang, 'Quét & kiểm tra cấu trúc', 'Scan & structure check'), body: t(lang, 'ClamAV + chặn zip-bomb, đường dẫn độc hại.', 'ClamAV plus zip-bomb and path-traversal guards.') },
@@ -367,7 +754,7 @@ export default function UploadAssetView({ lang, parentAssetId, onNavigateToMarke
         <div className={styles.header}>
         <PageHeader
           back={<BackLink onClick={onNavigateToMarketplace}>{t(lang, 'Quay lại marketplace', 'Back to marketplace')}</BackLink>}
-          kicker={parentAssetId ? t(lang, 'Phiên bản mới', 'New version') : t(lang, 'Đăng bán', 'Sell')}
+          kicker={parentAssetId ? t(lang, 'Phiên bản mới', 'New version') : undefined}
           title={parentAssetId ? t(lang, 'Đăng phiên bản mới', 'Publish a new version') : t(lang, 'Đăng bán tài sản số', 'Sell a digital asset')}
           subtitle={parentAssetId && p
             ? <>{t(lang, 'Kế thừa thông tin từ', 'Inherits details from')} <b className={heading}>{p.title}</b> (v{p.version}). {t(lang, 'Tải gói mới để kiểm định lại.', 'Upload the new bundle to re-verify.')}</>
@@ -375,14 +762,37 @@ export default function UploadAssetView({ lang, parentAssetId, onNavigateToMarke
         />
         </div>
 
+        {/* Restored from this browser after a reload or a dropped connection */}
+        {showRestored && restored && (
+          <div role="status" className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-900/50 text-xs md:text-sm font-bold text-indigo-700 dark:text-indigo-300">
+            <span className="flex items-center gap-2">
+              <History className="w-4 h-4 shrink-0" aria-hidden />
+              {t(lang, 'Đã khôi phục bản nháp lúc', 'Draft restored from')} {new Date(restored.savedAt).toLocaleTimeString(lang === 'VN' ? 'vi-VN' : 'en-GB', { hour: '2-digit', minute: '2-digit' })}.{' '}
+              {t(lang, 'Hãy chọn lại file .zip.', 'Pick your .zip file again.')}
+            </span>
+            <div className="flex items-center gap-1.5 self-end sm:self-auto">
+              <button type="button" onClick={resetAll} className="px-3 py-1 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/40 cursor-pointer">
+                {t(lang, 'Bắt đầu lại', 'Start over')}
+              </button>
+              <button type="button" onClick={() => setShowRestored(false)} aria-label={t(lang, 'Ẩn thông báo', 'Dismiss')} className="p-1 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/40 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className={styles.columns}>
           <div className={styles.main}>
-          <Steps lang={lang} at={phase === 'form' ? 0 : 1} />
+          <Steps lang={lang} at={phase === 'hashing' || phase === 'uploading' ? 1 : 0}
+            done={reviewing && uploadedStatus ? stepsDone(uploadedStatus) : phase === 'hashing' || phase === 'uploading' ? 1 : 0}
+            onPick={reviewing && !busy ? (step) => (step === 1
+              ? document.querySelector('[data-section="4"]')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+              : toProgress(step)) : undefined} />
           <fieldset disabled={busy} className={styles.mainFields}>
             <Section n={1} title={t(lang, 'Thông tin tài sản', 'Asset details')}>
               <p className={styles.sectionIntro}>{t(lang, 'Cung cấp thông tin chi tiết để giúp khách hàng hiểu rõ về sản phẩm của bạn.', 'Help buyers understand your product with clear details.')}</p>
               <div className={styles.basicFields}>
-              <Field className={styles.titleField} label={<>{t(lang, 'Tiêu đề', 'Title')} <span className="text-rose-500">*</span></>} hint={`${form.title.trim().length}/120`}>
+              <Field className={styles.titleField} label={<>{t(lang, 'Tiêu đề', 'Title')} <span className="text-rose-500">*</span></>}>
                 <input className={input} value={form.title} onChange={set('title')} maxLength={120} required placeholder={t(lang, 'VD: Bộ dashboard quản trị kho hàng Next.js 14', 'e.g. Inventory admin dashboard in Next.js 14')} />
               </Field>
                 <div className={styles.categoryField}>
@@ -398,13 +808,16 @@ export default function UploadAssetView({ lang, parentAssetId, onNavigateToMarke
                 </div>
               <div className={styles.typeField}>
                 <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">{t(lang, 'Loại tài sản', 'Asset type')} <span className="text-rose-500">*</span></span>
+                {/* The server doesn't let the type change after upload; a replacement bundle is a new asset. */}
+                <fieldset disabled={reviewing && !file} className="min-w-0">
                 <Tiles
                   name="asset_type"
                   cols="grid-cols-2 md:grid-cols-4"
                   value={form.asset_type}
                   onChange={(v) => setForm({ ...form, asset_type: v })}
-                  options={TYPES.map((ty) => ({ value: ty, title: assetTypeLabel(lang, ty), icon: assetTypeIcon(ty) }))}
+                  options={TYPES.map((ty, i) => ({ value: ty, title: assetTypeLabel(lang, ty), icon: assetTypeIcon(ty), body: [t(lang, 'Toàn bộ mã nguồn và tệp dự án', 'Full source code and project files'), t(lang, 'Giao diện website sẵn dùng', 'Ready-to-use website template'), t(lang, 'Mã nguồn ứng dụng di động', 'Mobile application source code'), t(lang, 'Luồng tự động và cấu hình', 'Automation flow and configuration')][i] }))}
                 />
+                </fieldset>
               </div>
               <div className={styles.descriptionField}>
                 <AIDescriptionField lang={lang} assist={assist} value={form.description} onChange={(v) => setForm((f) => ({ ...f, description: v }))} />
@@ -416,8 +829,39 @@ export default function UploadAssetView({ lang, parentAssetId, onNavigateToMarke
                 </div>
               </div>
             </Section>
+          </fieldset>
 
             <Section n={4} title={t(lang, 'Gói mã nguồn', 'Source bundle')}>
+              <div className={styles.bundleFields}>
+              {reviewing && bundle && <div className={styles.fileRow} data-replacing={replacing}>
+                {replacing ? <FileArchive className="w-5 h-5" /> : <CheckCircle2 className="w-5 h-5 text-emerald-600" />}
+                <span className={styles.fileName}>{bundle.name}</span>
+                <span>{formatBytes(bundle.size)}</span>
+                {!bundleLocked && (replacing
+                  ? <button type="button" className={styles.bundleAction} disabled={busy} onClick={() => { setReplacing(false); pickFile(null); }}>{t(lang, 'Huỷ thay gói', 'Cancel replacing')}</button>
+                  : <button type="button" className={styles.bundleAction} data-tone="danger" disabled={busy} onClick={() => { setReplacing(true); setError(null); }}>
+                    <Trash2 className="w-3.5 h-3.5" />{t(lang, 'Xoá & thay gói khác', 'Remove & replace')}
+                  </button>)}
+              </div>}
+              {reviewing && previous && <div className={styles.fileRow}>
+                <History className="w-5 h-5 text-brand-cobalt" />
+                <span>{t(lang, 'Gói trước', 'Previous bundle')}: <span className={styles.fileName}>{previous.bundle?.name ?? '—'}</span></span>
+                <button type="button" className={styles.bundleAction} disabled={busy} onClick={restorePrevious}>{t(lang, 'Dùng lại gói này', 'Use this bundle')}</button>
+              </div>}
+              {bundleLocked && <p className={styles.sectionIntro}>
+                {t(lang, 'Tài sản đã đăng ký on-chain nên không thay gói được. Muốn đổi gói, hãy đăng phiên bản mới.', 'This asset is registered on-chain, so its bundle can’t change. Publish a new version to use another bundle.')}
+              </p>}
+              {reviewing && !replacing && !bundleLocked && <p className={styles.sectionIntro}>
+                {t(lang, 'Gói này đã tải lên. Muốn dùng gói khác, bấm "Xoá & thay gói khác".', 'This bundle is uploaded. To use another one, click "Remove & replace".')}
+              </p>}
+              {picking && <>
+              <p className={styles.sectionIntro}>{reviewing
+                ? t(lang, 'Chọn gói mới. Gói hiện tại vẫn được giữ cho tới khi gói mới qua kiểm định; nếu gói mới lỗi, bạn quay lại được gói hiện tại.', 'Choose the new bundle. The current one is kept until the new one passes its checks; if the new one fails, you can go back to it.')
+                : t(lang, 'Tải dự án dưới dạng một tệp .zip, bao gồm mã nguồn, tài liệu và tài nguyên.', 'Upload your project files as a single .zip archive. Make sure to include source code, documentation and assets.')}</p>
+              {file && cardPhase ? (
+                <BundleUpload lang={lang} file={file} phase={cardPhase} progress={cardPhase === 'reading' ? prep?.progress ?? 0 : progress}
+                  onCancel={cardPhase === 'reading' || cardPhase === 'ready' ? () => pickFile(null) : () => abort.current?.abort()} />
+              ) : (
               <label
                 onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
                 onDragLeave={() => setDrag(false)}
@@ -425,62 +869,38 @@ export default function UploadAssetView({ lang, parentAssetId, onNavigateToMarke
                   e.preventDefault();
                   setDrag(false);
                   const f = e.dataTransfer.files?.[0];
-                  if (f) setFile(f);
+                  if (f && !busy) pickFile(f);
                 }}
-                className={`flex flex-col items-center justify-center gap-3 px-6 py-10 rounded-2xl border-2 border-dashed cursor-pointer text-center transition-colors has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-brand-cobalt/15 ${
-                  drag ? 'border-brand-cobalt bg-blue-50/60 dark:bg-brand-cobalt/[0.08]' : file ? 'border-emerald-300 dark:border-emerald-500/40 bg-emerald-50/40 dark:bg-emerald-500/[0.04]' : 'border-slate-200 dark:border-white/10 hover:border-slate-300'
-                }`}
+                className={styles.dropzone}
+                data-dragging={drag}
               >
-                <span className={`w-12 h-12 rounded-2xl grid place-items-center ${file ? 'bg-emerald-100 dark:bg-emerald-500/10 text-emerald-600' : 'bg-slate-100 dark:bg-white/[0.05] text-slate-500'}`}>
-                  {file ? <FileArchive className="w-5 h-5" strokeWidth={1.75} /> : <UploadCloud className="w-5 h-5" strokeWidth={1.75} />}
-                </span>
-                {file ? (
-                  <span className="space-y-0.5">
-                    <span className={`block text-sm font-semibold break-all ${heading}`}>{file.name}</span>
-                    <span className="block text-xs text-slate-500">{formatBytes(file.size)} · {t(lang, 'bấm để đổi file', 'click to change')}</span>
-                  </span>
-                ) : (
-                  <span className="space-y-0.5">
-                    <span className={`block text-sm font-semibold ${heading}`}>{t(lang, 'Kéo thả file .zip vào đây', 'Drop your .zip here')}</span>
-                    <span className="block text-xs text-slate-500">{t(lang, 'hoặc bấm để chọn · tối đa 500 MB', 'or click to browse · up to 500 MB')}</span>
-                  </span>
-                )}
-                <input type="file" aria-label={t(lang, 'Gói mã nguồn ZIP', 'ZIP source bundle')} accept=".zip,application/zip" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                <UploadCloud className="w-6 h-6" strokeWidth={1.75} />
+                <span>{t(lang, 'Kéo thả file .zip hoặc bấm để chọn · tối đa 500 MB', 'Drop your .zip here or click to browse · up to 500 MB')}</span>
+                <span>{t(lang, 'Chỉ chấp nhận tệp .zip.', 'Only .zip files are accepted.')}</span>
+                <input ref={fileInput} type="file" disabled={busy} aria-label={t(lang, 'Gói mã nguồn ZIP', 'ZIP source bundle')} accept=".zip,application/zip" className="sr-only" onChange={(e) => pickFile(e.target.files?.[0] ?? null)} />
               </label>
-            </Section>
-          </fieldset>
-
-            {phase !== 'form' && (
-              <div className={`${card} p-5 space-y-3`} aria-live="polite">
-                <div className="flex justify-between text-[13px] font-semibold">
-                  <span className={heading}>{phase === 'hashing' ? t(lang, 'Đang tính mã băm SHA-256…', 'Computing SHA-256…') : t(lang, 'Đang tải lên (mã hoá TLS)…', 'Uploading over TLS…')}</span>
-                  <span className="tabular-nums text-slate-500">{Math.round(progress * 100)}%</span>
-                </div>
-                <div className="h-2 rounded-full bg-slate-100 dark:bg-white/[0.06] overflow-hidden">
-                  <div className="h-full rounded-full bg-brand-cobalt transition-[width] duration-300" style={{ width: `${progress * 100}%` }} />
-                </div>
-                <Button type="button" variant="ghost" size="sm" onClick={() => abort.current?.abort()}>
-                  <X className="w-3.5 h-3.5" strokeWidth={2} /> {t(lang, 'Huỷ tải lên', 'Cancel upload')}
-                </Button>
+              )}
+              </>}
               </div>
-            )}
+            </Section>
           </div>
 
           <aside className={styles.sidebar} aria-label={t(lang, 'Thiết lập bán tài sản', 'Sale settings')}>
             <fieldset disabled={busy} className={styles.sideFields}>
               <Section n={2} title={t(lang, 'Giấy phép sử dụng', 'Usage license')}>
-              <div className="space-y-1.5">
-                <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">{t(lang, 'Giấy phép cho người mua', 'Buyer license')}</span>
+              <p className={styles.sectionIntro} data-required={!form.license}>{t(lang, 'Bắt buộc: chọn cách người mua được sử dụng tài sản của bạn.', 'Required: choose how buyers can use your asset.')}</p>
+              <div>
                 <Tiles
                   name="license"
                   cols="grid-cols-1"
                   value={form.license}
                   onChange={(v) => setForm({ ...form, license: v })}
-                  options={LICENSES.map((l) => ({ value: l, title: licenseText(lang, l), body: licenseDetail(lang, l) }))}
+                  options={LICENSES.map((l, i) => ({ value: l, title: licenseText(lang, l), body: licenseDetail(lang, l), icon: [UserRound, Building2, Box][i] }))}
                 />
               </div>
               </Section>
               <Section n={3} title={t(lang, 'Thiết lập giá bán', 'Sale price')}>
+              <p className={styles.sectionIntro}>{t(lang, 'Đặt giá bằng Việt Nam Đồng (VND) và AVAX.', 'Set your price in Vietnamese Dong (VND) and AVAX.')}</p>
               <PriceFields
                 lang={lang}
                 required
@@ -500,8 +920,9 @@ export default function UploadAssetView({ lang, parentAssetId, onNavigateToMarke
               </p>
               </Section>
             </fieldset>
-            <div className={`${card} p-6 space-y-5`}>
+            <div className={styles.afterUpload}>
               <p className={`text-sm font-bold ${heading}`}>{t(lang, 'Sau khi bạn tải lên', 'After you upload')}</p>
+              <p className={styles.sectionIntro}>{t(lang, 'Tài sản sẽ trải qua các bước tự động để đảm bảo an toàn và chất lượng.', 'Your asset will go through a series of automated processes to ensure safety and quality.')}</p>
               <ol className="relative space-y-5 before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-px before:bg-slate-200 dark:before:bg-white/10">
                 {after.map((s, i) => (
                   <li key={s.title} className="relative grid grid-cols-[auto_1fr] gap-3">
@@ -514,15 +935,41 @@ export default function UploadAssetView({ lang, parentAssetId, onNavigateToMarke
                 ))}
               </ol>
               <p className="flex items-start gap-2 text-xs text-slate-500 pt-4 border-t border-slate-100 dark:border-white/[0.06]">
-                <Eye className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-                {t(lang, 'Bạn có thể sửa giá, mô tả bất cứ lúc nào. Nội dung file thì cần đăng phiên bản mới.', 'Price and description can change any time; file content needs a new version.')}
+                <Info className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                {t(lang, 'Người mua chỉ có thể xem cây thư mục và README trước khi mua. Mã nguồn của bạn được mã hoá và bảo mật.', 'Buyers can only preview the folder tree and README file until purchase. Your source code remains encrypted and secure.')}
               </p>
-            </div>
 
             {!!error && <ErrorBox lang={lang} error={error} />}
+            {/* One action: what it does follows what changed (new bundle, edited details, or nothing). */}
             <Button type="submit" size="lg" loading={busy} className="w-full">
-              {t(lang, 'Tải lên & kiểm định', 'Upload & verify')} <ArrowRight className="w-4 h-4" strokeWidth={2} />
+              {file || !reviewing ? t(lang, 'Tải lên & kiểm định', 'Upload & verify')
+                : detailsChanged ? t(lang, 'Lưu & tiếp tục', 'Save & continue') : t(lang, 'Tiếp tục', 'Continue')}
+              <ArrowRight className="w-4 h-4" strokeWidth={2} />
             </Button>
+            {dirty && (
+              <button type="button" className={styles.resetButton} disabled={busy} onClick={() => setConfirmReset(true)}>
+                <RotateCcw className="w-3.5 h-3.5" /> {t(lang, 'Xoá hết & nhập lại', 'Clear all & start over')}
+              </button>
+            )}
+            {confirmReset && (
+              <Dialog
+                title={t(lang, 'Xoá hết và nhập lại?', 'Clear everything and start over?')}
+                onClose={() => phase !== 'saving' && setConfirmReset(false)}
+                actions={<>
+                  <button type="button" className={DIALOG_BTN.cancel} disabled={phase === 'saving'} onClick={() => setConfirmReset(false)}>{t(lang, 'Huỷ', 'Cancel')}</button>
+                  <button type="button" className={DIALOG_BTN.danger} disabled={phase === 'saving'} onClick={resetAll}>
+                    {phase === 'saving' ? t(lang, 'Đang xoá…', 'Clearing…') : t(lang, 'Xoá hết', 'Clear all')}
+                  </button>
+                </>}
+              >
+                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">{!assetId
+                  ? t(lang, 'Toàn bộ thông tin đã nhập và file đã chọn sẽ bị xoá.', 'Everything you entered and the selected file will be cleared.')
+                  : onChain
+                    ? t(lang, 'Thông tin đã nhập ở trang này sẽ bị xoá. Tài sản đã đăng ký on-chain vẫn nằm trong Tài sản của tôi.', 'What you entered here will be cleared. The on-chain asset stays in My assets.')
+                    : t(lang, 'Toàn bộ thông tin đã nhập và cả tài sản đã tải lên sẽ bị xoá. Gói đã quét không khôi phục được.', 'Everything you entered and the uploaded asset will be deleted. The scanned bundle can’t be restored.')}</p>
+              </Dialog>
+            )}
+            </div>
           </aside>
         </div>
       </form>

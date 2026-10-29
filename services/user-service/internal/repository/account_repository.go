@@ -38,6 +38,9 @@ type AccountRepository interface {
 	SetFailedLogin(ctx context.Context, id uuid.UUID, count int, lockedUntil *time.Time) error
 	SetPrimaryWallet(ctx context.Context, id uuid.UUID, address string) error
 	SetTOTPEnabled(ctx context.Context, id uuid.UUID, enabled bool) error
+	// MarkOnboarded records the first-sign-in survey as done; false when it
+	// already was (a second submit, or another tab won the race).
+	MarkOnboarded(ctx context.Context, id uuid.UUID, at time.Time) (bool, error)
 }
 
 type pgAccountRepository struct {
@@ -55,7 +58,7 @@ const accountColumns = `
 	primary_wallet, nonce, is_active, is_banned, ban_reason, ban_until,
 	on_chain_banned, violation_count, stake_amount,
 	status, email_verified_at, totp_enabled, failed_login_count, locked_until, token_version,
-	created_at, updated_at, last_login_at, deleted_at`
+	created_at, updated_at, last_login_at, deleted_at, onboarding_completed_at`
 
 func (r *pgAccountRepository) scan(row pgx.Row) (*entity.Account, error) {
 	var a entity.Account
@@ -64,14 +67,14 @@ func (r *pgAccountRepository) scan(row pgx.Row) (*entity.Account, error) {
 		passwordHash, avatarURL, displayName, bio *string
 		primaryWallet, nonce, banReason, stakeAmt *string
 		banUntil, lastLogin, deletedAt            *time.Time
-		emailVerifiedAt, lockedUntil              *time.Time
+		emailVerifiedAt, lockedUntil, onboardedAt *time.Time
 	)
 	err := row.Scan(
 		&a.ID, &username, &email, &passwordHash, &avatarURL, &displayName, &bio,
 		&primaryWallet, &nonce, &a.IsActive, &a.IsBanned, &banReason, &banUntil,
 		&a.OnChainBanned, &a.ViolationCnt, &stakeAmt,
 		&a.Status, &emailVerifiedAt, &a.TOTPEnabled, &a.FailedLoginCount, &lockedUntil, &a.TokenVersion,
-		&a.CreatedAt, &a.UpdatedAt, &lastLogin, &deletedAt,
+		&a.CreatedAt, &a.UpdatedAt, &lastLogin, &deletedAt, &onboardedAt,
 	)
 	if err != nil {
 		return nil, err
@@ -91,6 +94,7 @@ func (r *pgAccountRepository) scan(row pgx.Row) (*entity.Account, error) {
 	a.LockedUntil = lockedUntil
 	a.LastLoginAt = lastLogin
 	a.DeletedAt = deletedAt
+	a.OnboardingCompletedAt = onboardedAt
 	return &a, nil
 }
 
@@ -270,4 +274,15 @@ func (r *pgAccountRepository) SetTOTPEnabled(ctx context.Context, id uuid.UUID, 
 		return fmt.Errorf("pgAccountRepository.SetTOTPEnabled: %w", err)
 	}
 	return nil
+}
+
+func (r *pgAccountRepository) MarkOnboarded(ctx context.Context, id uuid.UUID, at time.Time) (bool, error) {
+	tag, err := r.db.Exec(ctx,
+		`UPDATE accounts SET onboarding_completed_at = $2, updated_at = NOW()
+		 WHERE id = $1 AND onboarding_completed_at IS NULL AND deleted_at IS NULL`,
+		id, at)
+	if err != nil {
+		return false, fmt.Errorf("pgAccountRepository.MarkOnboarded: %w", err)
+	}
+	return tag.RowsAffected() == 1, nil
 }

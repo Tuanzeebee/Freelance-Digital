@@ -1,0 +1,49 @@
+{
+  "errors": [],
+  "measurements": [
+    {
+      "width": 1672,
+      "theme": "light",
+      "viewport": 1672,
+      "scrollWidth": 1672,
+      "formWidth": 1384,
+      "mainX": 272,
+      "sideX": 972,
+      "sideY": 405.765625,
+      "mainBottom": 1012.96875
+    },
+    {
+      "width": 1366,
+      "theme": "light",
+      "viewport": 1366,
+      "scrollWidth": 1366,
+      "formWidth": 1078,
+      "mainX": 272,
+      "sideX": 819,
+      "sideY": 405.765625,
+      "mainBottom": 1019.1875
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "viewport": 390,
+      "scrollWidth": 390,
+      "formWidth": 358,
+      "mainX": 16,
+      "sideX": 16,
+      "sideY": 1221.296875,
+      "mainBottom": 1205.296875
+    },
+    {
+      "width": 1672,
+      "theme": "dark",
+      "viewport": 1672,
+      "scrollWidth": 1672,
+      "formWidth": 1384,
+      "mainX": 272,
+      "sideX": 972,
+      "sideY": 405.765625,
+      "mainBottom": 1012.96875
+    }
+  ]
+}

@@ -1,0 +1,235 @@
+# Staging / production overlay for one VPS, on top of docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.images.yml -f docker-compose.prod.yml \
+#     --env-file /opt/fdasmart/<env>/.env -p freelance-<env> --profile full <cmd>
+#
+# (scripts/deploy.sh runs exactly this, docs/runbooks/deploy.md; variables:
+# .env.production.example).
+# Needs Docker Compose >= 2.24.4 for !override.
+#
+# - Every long-running service restarts on crash or reboot; one-shots (migrate,
+#   minio-init) keep restart "no" — unless-stopped would rerun them forever.
+# - Only web (3000), api-gateway (8080) and the MinIO S3 API (9000: browsers PUT
+#   presigned uploads) listen publicly. Everything else binds 127.0.0.1, reachable
+#   on the VPS itself (scripts/health-check.sh) or through an ssh tunnel.
+# - APP_ENV=production makes the Go services refuse dev secrets at startup; the
+#   ${VAR:?} entries below make compose refuse to start without the rest.
+# - mailhog is dev-only: real SMTP is required.
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+x-run: &run
+  <<: *logging
+  restart: unless-stopped
+
+services:
+  postgres:
+    <<: *run
+    # Cap a runaway query; the host OOM killer picks other containers first.
+    mem_limit: 2g
+    oom_score_adj: -500
+    stop_grace_period: 30s
+    # Replaces the base command: keep max_connections. 512MB cache on an 8GB box
+    # shared with every other service (the dev default is ~128MB).
+    command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=512MB"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    ports: !override ["127.0.0.1:5432:5432"]
+
+  rabbitmq:
+    <<: *run
+    stop_grace_period: 30s
+    environment:
+      # Applied when the rabbitmq-data volume is first created.
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?set RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD}
+    ports: !override ["127.0.0.1:5672:5672", "127.0.0.1:15672:15672"]
+
+  redis:
+    <<: *run
+    mem_limit: 384m
+    # Redis holds state, not just cache: JWT denylist, OTP/MFA/reset tokens, SIWE
+    # nonces, download grants, rate-limit counters. All carry TTLs, so ANY eviction
+    # policy (volatile-* included) could silently drop them: keep noeviction — at
+    # the cap writes fail loudly while reads keep working. ~1MB used (2026-10-27).
+    # AOF (fsync every second) + a volume: a restart keeps revoked tokens revoked.
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction", "--appendonly", "yes", "--appendfsync", "everysec"]
+    volumes:
+      - redis-data:/data
+    ports: !override ["127.0.0.1:6379:6379"]
+
+  mailhog:
+    profiles: ["mail-dev"]
+
+  web:
+    <<: *run
+    mem_limit: 512m
+
+  api-gateway:
+    <<: *run
+    # fiberproxy buffers whole bodies (job attachments up to 50MB).
+    mem_limit: 1g
+
+  user-service:
+    <<: *run
+    mem_limit: 512m
+    environment:
+      APP_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      RABBITMQ_URL: ${RABBITMQ_URL:?set RABBITMQ_URL}
+      SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST}
+      APP_URL: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}
+      SIWE_URI: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}
+      SIWE_DOMAIN: ${PUBLIC_WEB_HOST:?set PUBLIC_WEB_HOST}
+      MEDIA_BASE_URL: ${PUBLIC_API_URL:?set PUBLIC_API_URL}/media
+    ports: !override ["127.0.0.1:8081:8081"]
+    depends_on:
+      mailhog: { condition: service_started, required: false }
+
+  asset-service:
+    <<: *run
+    mem_limit: 1g
+    environment: &asset-prod-env
+      APP_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      RABBITMQ_URL: ${RABBITMQ_URL:?set RABBITMQ_URL}
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:?set MINIO_PUBLIC_ENDPOINT}
+    ports: !override ["127.0.0.1:8082:8082"]
+
+  asset-worker:
+    <<: *run
+    mem_limit: 1g
+    environment: *asset-prod-env
+
+  escrow-service:
+    <<: *run
+    mem_limit: 256m
+    environment: &escrow-prod-env
+      APP_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      RABBITMQ_URL: ${RABBITMQ_URL:?set RABBITMQ_URL}
+    ports: !override ["127.0.0.1:8086:8086"]
+
+  escrow-worker:
+    <<: *run
+    mem_limit: 256m
+    environment: *escrow-prod-env
+
+  dispute-service:
+    <<: *run
+    # Evidence is read and sealed in memory.
+    mem_limit: 1g
+    environment: &dispute-prod-env
+      APP_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      RABBITMQ_URL: ${RABBITMQ_URL:?set RABBITMQ_URL}
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:?set MINIO_PUBLIC_ENDPOINT}
+      SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST}
+      PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}
+    ports: !override ["127.0.0.1:8087:8087"]
+    depends_on:
+      mailhog: { condition: service_started, required: false }
+
+  dispute-worker:
+    <<: *run
+    mem_limit: 256m
+    environment: *dispute-prod-env
+
+  job-service:
+    <<: *run
+    # 4 downloads + 2 scans of <=50MB files in memory (HANDOVER 5b), same as k8s.
+    mem_limit: 1g
+    environment:
+      GOMEMLIMIT: 900MiB
+      APP_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      RABBITMQ_URL: ${RABBITMQ_URL:?set RABBITMQ_URL}
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:?set MINIO_PUBLIC_ENDPOINT}
+    ports: !override ["127.0.0.1:8088:8088"]
+
+  notification-service:
+    <<: *run
+    mem_limit: 256m
+    environment:
+      APP_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      RABBITMQ_URL: ${RABBITMQ_URL:?set RABBITMQ_URL}
+    ports: !override ["127.0.0.1:8085:8085"]
+
+  blockchain-service:
+    <<: *run
+    mem_limit: 256m
+    environment:
+      RABBITMQ_URL: ${RABBITMQ_URL:?set RABBITMQ_URL}
+    ports: !override ["127.0.0.1:8083:8083"]
+
+  ai-service:
+    <<: *run
+    environment:
+      RABBITMQ_URL: ${RABBITMQ_URL:?set RABBITMQ_URL}
+      # Warm before traffic: the vi->en model and the pricing artifacts (dev loads
+      # them on first use).
+      TRANSLATOR_WARMUP: "1"
+      PRICING_WARMUP: "1"
+    ports: !override ["127.0.0.1:8084:8084"]
+
+  minio:
+    <<: *run
+    mem_limit: 1g
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+      MINIO_API_CORS_ALLOW_ORIGIN: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}
+    ports: !override ["9000:9000", "127.0.0.1:9001:9001"]
+
+  minio-init:
+    <<: *logging
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+
+  migrate:
+    <<: *logging
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+    command:
+      - |
+        set -e
+        for dir in /services/user-service/migrations $$(ls -d /services/*/migrations | grep -v /user-service/); do
+          svc=$$(basename $$(dirname "$$dir"))
+          echo "==> $$svc"
+          migrate -path "$$dir" -database "$$DATABASE_URL&x-migrations-table=$$(echo "$$svc" | tr - _)_schema_migrations" up
+        done
+
+  meilisearch:
+    <<: *run
+    environment:
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?set MEILI_MASTER_KEY}
+      MEILI_ENV: production
+      # Meilisearch sizes indexing memory from host RAM, not from its 1g mem_limit.
+      MEILI_MAX_INDEXING_MEMORY: 512Mb
+    ports: !override ["127.0.0.1:7700:7700"]
+
+  clamav:
+    <<: *run
+    ports: !override ["127.0.0.1:3310:3310"]
+
+  prometheus:
+    <<: *run
+    ports: !override ["127.0.0.1:9090:9090"]
+
+  grafana:
+    <<: *run
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD}
+    ports: !override ["127.0.0.1:3001:3000"]
+
+  loki:
+    <<: *run
+    ports: !override ["127.0.0.1:3100:3100"]
+
+volumes:
+  redis-data:

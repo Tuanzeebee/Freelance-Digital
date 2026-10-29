@@ -128,7 +128,10 @@ def test_zip_job_end_to_end(client):
         if doc["lang"] == "java" and 300 <= len(doc["tok"]) <= 2000 and p.is_file():
             corpus_file = p.read_text(encoding="utf-8", errors="replace")
             break
-    assert corpus_file, "no indexed java file on disk"
+    if not corpus_file:
+        # The index ships as a runtime artifact; the CodeNet corpus it was built from is
+        # raw data that only exists on a dev machine.
+        pytest.skip("no indexed java file on disk (CodeNet corpus is local raw data)")
 
     payload = make_zip(
         {

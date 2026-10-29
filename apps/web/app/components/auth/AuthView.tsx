@@ -11,7 +11,7 @@ import { useAccount, useConnect, useSignMessage, useSwitchChain } from 'wagmi';
 
 import { errorMessage } from '@/lib/api';
 import { privyLogout } from '@/lib/privy';
-import { Session, isFreshAccount, legacyProfile, siweLogin, verifyMfa } from '@/lib/session';
+import { Session, isFreshAccount, legacyProfile, needsOnboarding, siweLogin, verifyMfa } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
 import { dropWalletParam, installedWalletProviders, LOGIN_WALLET_PARAM, pickWallets, SupportedWallet, urlWithWallet, walletFromUrl } from '@/lib/wallets';
 import { rememberWalletBrand, type WalletBrand } from '@/lib/walletBrand';
@@ -33,8 +33,7 @@ export interface AuthUserData {
 /** Maps a session to the payload ClientLayout routes on (onboarding if new). */
 export function toAuthUserData(s: Session): AuthUserData {
   const p = legacyProfile(s);
-  const fresh = isFreshAccount(s);
-  return { ...p, role: p.role as AuthUserData['role'], isNewUser: fresh, needsOnboarding: fresh };
+  return { ...p, role: p.role as AuthUserData['role'], isNewUser: isFreshAccount(s), needsOnboarding: needsOnboarding(s) };
 }
 
 interface AuthViewProps {

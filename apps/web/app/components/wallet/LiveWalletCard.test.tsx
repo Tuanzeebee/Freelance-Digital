@@ -11,7 +11,7 @@ const MOCK_ADDR = /0x71C8/;
 const state = vi.hoisted(() => ({ session: null as Session | null }));
 
 vi.mock('@privy-io/react-auth', () => ({ usePrivy: () => ({}), useWallets: () => ({ ready: true, wallets: [] }) }));
-vi.mock('wagmi', () => ({ useBalance: () => ({ data: { value: BigInt('1500000000000000000') } }) }));
+vi.mock('wagmi', async (orig) => ({ ...(await orig<typeof import('wagmi')>()), useBalance: () => ({ data: { value: BigInt('1500000000000000000') } }) }));
 vi.mock('../../../lib/session', async () => {
   const actual = await vi.importActual<typeof import('../../../lib/session')>('../../../lib/session');
   return { ...actual, useSession: () => state.session };

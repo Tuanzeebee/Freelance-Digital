@@ -34,6 +34,7 @@ type Repos struct {
 	Portfolio PortfolioRepository
 	KYC       KYCRepository
 	Privy     PrivyRepository
+	Onboarding OnboardingRepository
 }
 
 // NewRepos binds every repository to the given Querier.
@@ -52,6 +53,7 @@ func NewRepos(q Querier) Repos {
 		Portfolio: NewPortfolioRepository(q),
 		KYC:       NewKYCRepository(q),
 		Privy:     NewPrivyRepository(q),
+		Onboarding: NewOnboardingRepository(q),
 	}
 }
 

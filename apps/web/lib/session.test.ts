@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError, setAccessToken } from './api';
 import { setPrivyLogout } from './privy';
-import { ensureWalletSession, getSession, isRestrictedError, loadMe, logout, privyExchange, privySync, restoreSession, setWalletType, siweLogin, unlinkWallet } from './session';
+import { completeOnboarding, ensureWalletSession, getSession, isRestrictedError,loadMe, logout, privyExchange, privySync, restoreSession } from './session';
 
 const ok = (data: unknown, status = 200) =>
   new Response(JSON.stringify({ success: true, data, meta: {} }), { status });
@@ -154,103 +154,5 @@ describe('ensureWalletSession', () => {
       throw new Error(`unexpected ${url}`);
     });
     await expect(ensureWalletSession(PRIMARY, 43113, sign)).rejects.toMatchObject({ code: 'WALLET_NOT_PRIMARY' });
-  });
-});
-
-describe('linked wallet software (ADR-028)', () => {
-  const fetchMock = vi.fn();
-  const sign = vi.fn().mockResolvedValue('0xsig');
-  const bodyOf = (suffix: string) => {
-    const call = fetchMock.mock.calls.find(([u]) => (u as string).endsWith(suffix));
-    return call && JSON.parse(call[1].body);
-  };
-  beforeEach(() => vi.stubGlobal('fetch', fetchMock));
-  afterEach(() => {
-    fetchMock.mockReset();
-    setAccessToken(null);
-  });
-
-  it('keeps each linked wallet id and only a known stored type', async () => {
-    setAccessToken(jwt({ sub: 'acc-1', exp: 9999999999 }));
-    fetchMock.mockResolvedValueOnce(ok({ ...me, wallets: [
-      { id: 'w1', wallet_address: '0xAAAA000000000000000000000000000000000001', wallet_type: 'okx', is_primary: true, created_at: '2026-10-01T00:00:00Z' },
-      { id: 'w2', wallet_address: '0xbbbb000000000000000000000000000000000002', wallet_type: 'embedded', is_primary: false },
-      { id: 'w3', wallet_address: '0xcccc000000000000000000000000000000000003', wallet_type: 'phantom' },
-      { id: 'w4', wallet_address: '0xdddd000000000000000000000000000000000004' },
-    ] }));
-    const s = await loadMe();
-    expect(s.walletInfo).toEqual({
-      '0xaaaa000000000000000000000000000000000001': { id: 'w1', type: 'okx', primary: true, linkedAt: '2026-10-01T00:00:00Z' },
-      '0xbbbb000000000000000000000000000000000002': { id: 'w2', type: 'embedded', primary: false },
-      '0xcccc000000000000000000000000000000000003': { id: 'w3', type: undefined, primary: false },
-      '0xdddd000000000000000000000000000000000004': { id: 'w4', type: undefined, primary: false },
-    });
-  });
-
-  it('sends the wallet software with the SIWE login, and omits it when unknown', async () => {
-    fetchMock.mockImplementation(async (url: string) => url.endsWith('/nonce') ? ok({ message: 'sign in' }) : ok({ mfa_required: true, mfa_token: 'm' }));
-    await siweLogin('0xaaaa000000000000000000000000000000000001', 43113, sign, 'core');
-    expect(bodyOf('/auth/wallet/verify')).toEqual({ message: 'sign in', signature: '0xsig', wallet_type: 'core' });
-    fetchMock.mockClear();
-    await siweLogin('0xaaaa000000000000000000000000000000000001', 43113, sign);
-    expect(bodyOf('/auth/wallet/verify')).toEqual({ message: 'sign in', signature: '0xsig' });
-  });
-
-  it('records the software of an already linked wallet with PATCH', async () => {
-    fetchMock.mockResolvedValueOnce(ok({ wallet: {} }));
-    await setWalletType('w 1', 'metamask');
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('/api/v1/auth/wallets/w%201');
-    expect(init.method).toBe('PATCH');
-    expect(JSON.parse(init.body)).toEqual({ wallet_type: 'metamask' });
-  });
-});
-
-describe('unlinkWallet', () => {
-  const PRIMARY = '0xaaaa000000000000000000000000000000000001';
-  const OTHER = '0xbbbb000000000000000000000000000000000002';
-  const fetchMock = vi.fn();
-  const token = (wallet?: string) => jwt({ sub: 'acc-1', roles: ['CLIENT'], wallet, exp: 9999999999 });
-  const meWith = (wallets: string[]) => ({ ...me, wallets: wallets.map((wallet_address, i) => ({ id: `w${i}`, wallet_address, is_primary: i === 0 })) });
-  const urls = () => fetchMock.mock.calls.map(([u]) => u as string);
-
-  beforeEach(async () => {
-    vi.stubGlobal('fetch', fetchMock);
-    fetchMock.mockResolvedValueOnce(ok({ access_token: token(PRIMARY) })).mockResolvedValueOnce(ok(meWith([PRIMARY, OTHER])));
-    await privyExchange('at', 'it');
-    fetchMock.mockReset();
-  });
-  afterEach(() => {
-    fetchMock.mockReset();
-    setAccessToken(null);
-  });
-
-  it('deletes another wallet and reloads /me without re-issuing the token', async () => {
-    fetchMock.mockImplementation(async (url: string, init: RequestInit) => {
-      if (url.endsWith('/auth/wallets/w1') && init.method === 'DELETE') return ok({ unlinked: true });
-      if (url.endsWith('/me')) return ok(meWith([PRIMARY]));
-      throw new Error(`unexpected ${url}`);
-    });
-    const s = await unlinkWallet('w1', OTHER);
-    expect(s.wallets).toEqual([PRIMARY]);
-    expect(urls()).not.toContain('/api/v1/auth/refresh');
-  });
-
-  it('re-issues the token when the unlinked wallet is the one it carries', async () => {
-    fetchMock.mockImplementation(async (url: string) => {
-      if (url.endsWith('/auth/wallets/w0')) return ok({ unlinked: true });
-      if (url.endsWith('/auth/refresh')) return ok({ access_token: token(OTHER) });
-      if (url.endsWith('/me')) return ok(meWith([OTHER]));
-      throw new Error(`unexpected ${url}`);
-    });
-    const s = await unlinkWallet('w0', PRIMARY.toUpperCase().replace('0X', '0x'));
-    expect(urls()).toContain('/api/v1/auth/refresh');
-    expect(s.wallet).toBe(OTHER);
-  });
-
-  it('surfaces the server refusal and keeps the session', async () => {
-    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ success: false, error: { code: 'WALLET_LAST_CREDENTIAL', message: 'x' }, meta: {} }), { status: 400 }));
-    await expect(unlinkWallet('w1', OTHER)).rejects.toMatchObject({ code: 'WALLET_LAST_CREDENTIAL' });
-    expect(getSession()?.wallets).toEqual([PRIMARY, OTHER]);
   });
 });

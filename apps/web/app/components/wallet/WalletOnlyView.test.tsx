@@ -16,14 +16,15 @@ const privy = vi.hoisted(() => ({
 vi.mock('@privy-io/react-auth', () => ({
   usePrivy: () => ({ exportWallet: privy.exportWallet, logout: privy.logout }),
   useWallets: () => ({ ready: true, wallets: privy.wallets }),
+  useCreateWallet: () => ({ createWallet: vi.fn() }),
   getIdentityToken: async () => 'id-1',
 }));
-vi.mock('../../../lib/privyWallet', () => ({ setPrivyProvider: vi.fn() }));
+vi.mock('../../../lib/privyWallet', async (orig) => ({ ...(await orig<typeof import('../../../lib/privyWallet')>()), setPrivyProvider: vi.fn() }));
 vi.mock('../../../lib/useEmbeddedWallet', async () => {
   const actual = await vi.importActual<typeof import('../../../lib/useEmbeddedWallet')>('../../../lib/useEmbeddedWallet');
   return { useEmbeddedWallet: () => (privy.real ? actual.useEmbeddedWallet() : { address: privy.address, ready: true }) };
 });
-vi.mock('wagmi', () => ({ useBalance: () => ({ data: { value: BigInt('1500000000000000000') } }) }));
+vi.mock('wagmi', async (orig) => ({ ...(await orig<typeof import('wagmi')>()), useBalance: () => ({ data: { value: BigInt('1500000000000000000') } }) }));
 
 describe('WalletOnlyView', () => {
   beforeEach(() => {

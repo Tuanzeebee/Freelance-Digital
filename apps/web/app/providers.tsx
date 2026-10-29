@@ -13,7 +13,8 @@ import { wagmiConfig } from '@/lib/wagmi';
 
 const privyConfig: PrivyClientConfig = {
   loginMethods: ['email', 'google', 'github'],
-  embeddedWallets: { ethereum: { createOnLogin: 'users-without-wallets' } },
+  // No embeddedWallets.createOnLogin: it only runs for Privy's modal, and login
+  // here is headless. useEmbeddedWallet creates the wallet instead.
   defaultChain: avalancheFuji,
   supportedChains: [avalancheFuji],
 };

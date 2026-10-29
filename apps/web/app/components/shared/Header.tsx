@@ -48,6 +48,7 @@ export function UKFlagSVG({ className = "w-4 h-3" }: { className?: string }) {
 }
 
 interface HeaderProps {
+  onboardingNavigation?: React.ReactNode;
   lang: 'VN' | 'EN';
   setLang: (lang: 'VN' | 'EN') => void;
   isLangMenuOpen: boolean;
@@ -92,6 +93,7 @@ export default function Header({
   onAdminClick,
   currentUser,
   onLogout,
+  onboardingNavigation,
   currentView = 'landing'
 }: HeaderProps) {
   const [activeSection, setActiveSection] = React.useState('');
@@ -197,7 +199,7 @@ export default function Header({
   return (
     <>
       {/* Top Banner */}
-      <div className="w-full bg-[#0A2540] text-white/95 text-center py-2.5 px-4 text-[13px] font-medium tracking-normal flex items-center justify-center gap-2 relative z-40 select-none antialiased">
+      {!onboardingNavigation && <div className="w-full bg-[#0A2540] text-white/95 text-center py-2.5 px-4 text-[13px] font-medium tracking-normal flex items-center justify-center gap-2 relative z-40 select-none antialiased">
         <span className="inline-block px-2 py-0.5 bg-[#0052FF] text-white text-[10px] font-bold rounded-md tracking-wide mr-0.5">UPDATE</span>
         <span>
           {lang === 'EN' 
@@ -217,7 +219,7 @@ export default function Header({
         >
           {lang === 'EN' ? 'Try now' : 'Thử ngay'} <ChevronRight className="w-3.5 h-3.5" />
         </a>
-      </div>
+      </div>}
 
       {/* Main Header / Navbar */}
       <header className="relative z-30 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-5 flex items-center justify-between gap-3 sm:gap-5 lg:gap-6 select-none antialiased">
@@ -240,7 +242,7 @@ export default function Header({
         </a>
 
         {/* Central Nav Links with balanced spacing */}
-        <nav className="hidden lg:flex items-center gap-5 xl:gap-7 justify-center flex-1">
+        {onboardingNavigation || <nav className="hidden lg:flex items-center gap-5 xl:gap-7 justify-center flex-1">
           {navLinks.map((link) => {
             const isActive = link.viewId 
               ? currentView === link.viewId 
@@ -312,7 +314,7 @@ export default function Header({
               </a>
             );
           })}
-        </nav>
+        </nav>}
 
         {/* Right Switcher & Profile Controls */}
         <div className="flex items-center gap-2 sm:gap-3 lg:gap-3.5 shrink-0 ml-auto">
@@ -416,14 +418,14 @@ export default function Header({
             </div>
           )}
 
-          <button
+          {!onboardingNavigation && <button
             id="mobile-nav-toggle-btn"
             onClick={() => setIsMobileMenuOpen(true)}
             className="flex lg:hidden items-center justify-center p-2 rounded-full hover:bg-bg-secondary transition-colors cursor-pointer text-text-primary"
             aria-label="Open Mobile Menu"
           >
             <Menu className="w-6 h-6" />
-          </button>
+          </button>}
         </div>
       </header>
 
