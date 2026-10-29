@@ -89,6 +89,9 @@ jobs:
   deploy-staging:
     name: Deploy
     needs: images
+    # Off until the staging VPS and its secrets (DEPLOY_HOST/USER/SSH_KEY/KNOWN_HOSTS)
+    # exist: set repository variable STAGING_DEPLOY_ENABLED=true to turn it on.
+    if: vars.STAGING_DEPLOY_ENABLED == 'true'
     uses: ./.github/workflows/deploy.yml
     permissions:
       contents: read
