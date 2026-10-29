@@ -12,6 +12,8 @@ const m = vi.hoisted(() => ({
   items: [] as unknown[],
 }));
 
+// useMyProfile only loads for a signed-in account.
+vi.mock('../../../lib/session', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../../lib/session')>()), useSession: () => ({ accountId: 'self' }) }));
 vi.mock('../../../lib/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../../lib/api')>()), api: m.api }));
 vi.mock('../../../lib/jobs', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../lib/jobs')>();
