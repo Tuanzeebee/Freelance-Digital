@@ -184,7 +184,7 @@ export default function Header({
 
   const navLinks = [
     { label: lang === 'EN' ? 'AI Matching' : 'AI Matching', href: '#aimatching', viewId: 'aimatching' },
-    ...(effectiveUser && currentView !== 'landing' ? [{ label: lang === 'EN' ? 'Dashboard' : 'Bảng điều khiển', href: '#dashboard', viewId: 'dashboard' }] : []),
+    ...(effectiveUser ? [{ label: lang === 'EN' ? 'Dashboard' : 'Bảng điều khiển', href: '#dashboard', viewId: 'dashboard' }] : []),
     { label: lang === 'EN' ? 'Products' : 'Sản phẩm', href: '#products', viewId: 'products' },
     { label: lang === 'EN' ? 'Solutions' : 'Giải pháp', href: '#solutions' },
     { label: lang === 'EN' ? 'Pricing' : 'Bảng giá', href: '#pricing', viewId: 'pricing' },

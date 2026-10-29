@@ -285,7 +285,7 @@ func validateProfileInput(in *UpdateProfileInput, roles []string) error {
 	if in.Country != nil && *in.Country != "" {
 		cc := strings.ToUpper(strings.TrimSpace(*in.Country))
 		if len(cc) != 2 || cc[0] < 'A' || cc[0] > 'Z' || cc[1] < 'A' || cc[1] > 'Z' {
-			return fmt.Errorf("%w: country must be ISO 3166-1 alpha-2", ErrValidation)
+			return ErrInvalidCountry // ISO 3166-1 alpha-2
 		}
 		*in.Country = cc
 	}

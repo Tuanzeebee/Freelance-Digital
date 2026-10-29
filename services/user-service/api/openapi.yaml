@@ -335,6 +335,7 @@ paths:
               properties:
                 message: {type: string, description: EIP-4361 message}
                 signature: {type: string, description: 65-byte hex}
+                wallet_type: {type: string, enum: [metamask, okx, core], description: "Wallet software the client connected through (ADR-028); omit when unknown. Updates an existing external wallet."}
       responses:
         "200":
           description: Tokens (amr contains "wallet"), or {mfa_required, mfa_token} when the account has TOTP on (finish at /auth/mfa/verify)
@@ -367,8 +368,10 @@ paths:
                 message: {type: string}
                 signature: {type: string}
                 label: {type: string}
+                wallet_type: {type: string, enum: [metamask, okx, core], description: "Wallet software the client connected through (ADR-028); omit when unknown"}
       responses:
         "201": {description: Wallet linked}
+        "400": {description: WALLET_TYPE_INVALID}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "409": {description: WALLET_ALREADY_LINKED}
   /api/v1/auth/wallets/nonce:
@@ -397,10 +400,33 @@ paths:
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
-        "200": {description: Unlinked (another wallet promoted to primary when needed)}
+        "200": {description: "Unlinked (another wallet promoted to primary when needed); publishes auth.wallet.unlinked"}
+        "400": {description: WALLET_LAST_CREDENTIAL}
         "401": {$ref: "#/components/responses/Unauthorized"}
-        "404": {description: WALLET_NOT_FOUND}
-        "409": {description: WALLET_LAST_CREDENTIAL}
+        "404": {description: NOT_FOUND}
+        "409": {description: "WALLET_EMBEDDED_LOCKED (a Privy embedded wallet is re-attached at the next Privy login)"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+    patch:
+      tags: [wallet]
+      summary: Record the wallet software of one of the caller's external wallets (display metadata, ADR-028)
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [wallet_type]
+              properties:
+                wallet_type: {type: string, enum: [metamask, okx, core]}
+      responses:
+        "200": {description: "{wallet} with the stored wallet_type"}
+        "400": {description: "VALIDATION_ERROR / WALLET_TYPE_INVALID (an embedded wallet keeps its type)"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {description: NOT_FOUND (unknown wallet or another account's)}
+        "429": {$ref: "#/components/responses/RateLimited"}
 
   /api/v1/auth/mfa/verify:
     post:
@@ -599,6 +625,7 @@ paths:
       security: [{bearerAuth: []}]
       responses:
         "200": {description: Updated profile}
+        "400": {description: "One invalid field has its own code (ADR-023): INVALID_LOCATION, INVALID_CONTACT_EMAIL, INVALID_GITHUB, INVALID_TWITTER, INVALID_TELEGRAM, INVALID_PORTFOLIO_URL, INVALID_TIMEZONE, INVALID_COUNTRY; github/twitter/telegram are bare usernames. Other invalid input: VALIDATION_ERROR"}
         "501": {description: Not implemented yet (Phase 2)}
   /api/v1/profiles/me/avatar:
     post:
@@ -710,8 +737,13 @@ paths:
       summary: On-chain portfolio from the materialized table, never RPC (profile-3) — Phase 5
       parameters:
         - {name: username, in: path, required: true, schema: {type: string}}
+        - {name: kind, in: query, required: false, schema: {type: string, enum: [nft_owned, asset_sold, asset_listed]}, description: "Only this kind (filtered in SQL, so each kind pages on its own); omit for every kind"}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+        - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
       responses:
-        "200": {description: Paginated portfolio items}
+        "200": {description: "{items, counts: {nft_owned, asset_sold, asset_listed}, kind, limit, offset}; counts are totals per kind, zero included"}
+        "400": {description: VALIDATION_ERROR (unknown kind)}
+        "404": {description: PROFILE_NOT_FOUND (unknown, or private to another viewer)}
         "501": {description: Not implemented yet (Phase 5)}
   /api/v1/profiles/{username}/reviews:
     get:

@@ -592,7 +592,7 @@ func TestWalletVerify_EmbeddedWallet_ReturnsErrEmbeddedWalletUsePrivy(t *testing
 		if err != nil {
 			t.Fatal(err)
 		}
-		res, err := fx.uc.WalletVerify(context.Background(), msg, signSIWE(t, msg, key1), privyMeta)
+		res, err := fx.uc.WalletVerify(context.Background(), msg, signSIWE(t, msg, key1), "", privyMeta)
 		if !errors.Is(err, ErrEmbeddedWalletUsePrivy) || res != nil {
 			t.Fatalf("totp=%v: session=%v err=%v; want ErrEmbeddedWalletUsePrivy", totp, res != nil, err)
 		}

@@ -221,6 +221,37 @@ func (f *fakePortfolioRepo) ListByProfile(_ context.Context, profileID uuid.UUID
 	return out, nil
 }
 
+func (f *fakePortfolioRepo) List(_ context.Context, profileID uuid.UUID, kind string, limit, offset int) ([]entity.PortfolioItem, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []entity.PortfolioItem
+	for _, it := range f.items {
+		if it.ProfileID == profileID && (kind == "" || it.Kind == kind) {
+			out = append(out, it)
+		}
+	}
+	if offset >= len(out) {
+		return nil, nil
+	}
+	out = out[offset:]
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
+func (f *fakePortfolioRepo) CountByKind(_ context.Context, profileID uuid.UUID) (map[string]int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := map[string]int{}
+	for _, it := range f.items {
+		if it.ProfileID == profileID {
+			out[it.Kind]++
+		}
+	}
+	return out, nil
+}
+
 // ---- fixture ----
 
 type reviewFixture struct {

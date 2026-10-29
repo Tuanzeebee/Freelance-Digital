@@ -19,15 +19,23 @@ type walletNonceRequest struct {
 	ChainID int64  `json:"chainId" validate:"required,gt=0"`
 }
 
+// WalletType is the wallet software the client connected through (ADR-028),
+// omitted when it could not tell.
 type walletVerifyRequest struct {
-	Message   string `json:"message" validate:"required"`
-	Signature string `json:"signature" validate:"required,startswith=0x"`
+	Message    string `json:"message" validate:"required"`
+	Signature  string `json:"signature" validate:"required,startswith=0x"`
+	WalletType string `json:"wallet_type" validate:"omitempty,oneof=metamask okx core"`
 }
 
 type walletLinkRequest struct {
-	Message   string `json:"message" validate:"required"`
-	Signature string `json:"signature" validate:"required,startswith=0x"`
-	Label     string `json:"label" validate:"omitempty,max=100"`
+	Message    string `json:"message" validate:"required"`
+	Signature  string `json:"signature" validate:"required,startswith=0x"`
+	Label      string `json:"label" validate:"omitempty,max=100"`
+	WalletType string `json:"wallet_type" validate:"omitempty,oneof=metamask okx core"`
+}
+
+type walletTypeRequest struct {
+	WalletType string `json:"wallet_type" validate:"required,oneof=metamask okx core"`
 }
 
 // registerWalletRoutes wires the §4 wallet endpoints. Rate limits per §7.
@@ -37,9 +45,10 @@ func (h *AuthHandler) registerWalletRoutes(g fiber.Router, requireAuth fiber.Han
 	g.Post("/wallet/verify", rl(RouteLimit{"wallet-verify", 20, 15 * time.Minute}), h.walletVerify)
 	// auth-8: multi-wallet management (access token required)
 	g.Get("/wallets", requireAuth, h.listWallets)
-	g.Post("/wallets/nonce", requireAuth, h.walletLinkNonce)
-	g.Post("/wallets", requireAuth, h.walletLink)
-	g.Delete("/wallets/:id", requireAuth, h.walletUnlink)
+	g.Post("/wallets/nonce", requireAuth, rl(RouteLimit{"wallet-link-nonce", 30, 15 * time.Minute}), h.walletLinkNonce)
+	g.Post("/wallets", requireAuth, rl(RouteLimit{"wallet-link", 20, 15 * time.Minute}), h.walletLink)
+	g.Delete("/wallets/:id", requireAuth, rl(RouteLimit{"wallet-unlink", 20, 15 * time.Minute}), h.walletUnlink)
+	g.Patch("/wallets/:id", requireAuth, rl(RouteLimit{"wallet-type", 30, 15 * time.Minute}), h.walletSetType)
 }
 
 func (h *AuthHandler) walletNonce(c *fiber.Ctx) error {
@@ -63,7 +72,7 @@ func (h *AuthHandler) walletVerify(c *fiber.Ctx) error {
 	if !parseBody(c, &req) {
 		return nil
 	}
-	out, err := h.uc.WalletVerify(c.Context(), req.Message, req.Signature, sessionMeta(c))
+	out, err := h.uc.WalletVerify(c.Context(), req.Message, req.Signature, req.WalletType, sessionMeta(c))
 	if err != nil {
 		return mapAuthError(c, err)
 	}
@@ -114,7 +123,7 @@ func (h *AuthHandler) walletLink(c *fiber.Ctx) error {
 	if !parseBody(c, &req) {
 		return nil
 	}
-	wallet, err := h.uc.WalletLink(c.Context(), accountID, req.Message, req.Signature, req.Label, sessionMeta(c))
+	wallet, err := h.uc.WalletLink(c.Context(), accountID, req.Message, req.Signature, req.Label, req.WalletType, sessionMeta(c))
 	if err != nil {
 		return mapAuthError(c, err)
 	}
@@ -134,4 +143,24 @@ func (h *AuthHandler) walletUnlink(c *fiber.Ctx) error {
 		return mapAuthError(c, err)
 	}
 	return OK(c, fiber.Map{"unlinked": true})
+}
+
+func (h *AuthHandler) walletSetType(c *fiber.Ctx) error {
+	accountID, ok := middleware.AccountIDFromContext(c)
+	if !ok {
+		return Fail(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "missing account context")
+	}
+	walletID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid wallet id")
+	}
+	var req walletTypeRequest
+	if !parseBody(c, &req) {
+		return nil
+	}
+	wallet, err := h.uc.SetWalletType(c.Context(), accountID, walletID, req.WalletType)
+	if err != nil {
+		return mapAuthError(c, err)
+	}
+	return OK(c, fiber.Map{"wallet": wallet})
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
+import Image from 'next/image';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   LayoutGrid, 
@@ -23,13 +24,23 @@ import {
   ArrowLeft,
   Send,
   Edit3,
+  Briefcase,
+  Clock,
+  LocateFixed,
 } from 'lucide-react';
 import TwoFactorAuthView from '../auth/TwoFactorAuthView';
 import ProfileKycPanel from './ProfileKycPanel';
 import ProfileSkillsEditor from './ProfileSkillsEditor';
 import ProfileOverviewPanel from './ProfileOverviewPanel';
 import ProfilePortfolioPanel from './ProfilePortfolioPanel';
-import { errorMessage } from '../../../lib/api';
+import LinkedWalletsPanel from './LinkedWalletsPanel';
+import { ApiError, errorMessage } from '../../../lib/api';
+import { browserTimezone, countryChoices, countryName, formatUtcOffset, localTime, timezoneChoices, timezoneCity, utcOffsetMinutes, VN_PROVINCES } from '../../../lib/geo';
+import { contactErrors, FIELD_FOR_CODE, fieldMessage, normalizeHandle, SOCIAL_PREFIX, socialUrl, type ProfileField, type SocialKind } from '../../../lib/profileFields';
+import SearchSelect from '../shared/SearchSelect';
+import type { ProfileOverview } from '../../../lib/profile';
+import type { WalletKind } from '../../../lib/walletBrand';
+import WalletBrandIcon from '../shared/WalletBrandIcon';
 
 export interface FreelancerProjectItem {
   id: number | string;
@@ -56,7 +67,10 @@ export interface FreelancerProfileData {
   handle: string;
   role: string;
   email?: string;
+  /** City or province (free text; one of VN_PROVINCES when the country is VN). */
   location?: string;
+  /** ISO 3166-1 alpha-2. */
+  country?: string;
   timezone?: string;
   bio: string;
   github?: string;
@@ -93,6 +107,9 @@ export interface ProfileViewProps {
   onSaveProfile?: (profile: Partial<FreelancerProfileData>) => Promise<void>;
   linkedWallets?: string[];
   onUploadAvatar?: (file: File) => Promise<void>;
+  ownOverview?: ProfileOverview;
+  kycStatus?: string;
+  walletBrands?: Record<string, WalletKind>;
 }
 
 export type ProfileMainTab = 'overview' | 'portfolio' | 'edit' | 'wallets' | 'skills' | 'security' | 'kyc';
@@ -110,11 +127,15 @@ export default function ProfileView({
   onSaveProfile,
   linkedWallets = [],
   onUploadAvatar,
+  ownOverview,
+  kycStatus,
+  walletBrands = {},
 }: ProfileViewProps) {
   const [activeTab, setActiveTab] = useState<ProfileMainTab>(initialTab);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editModalTab, setEditModalTab] = useState<EditModalTab>('basic');
-  const [saveSuccessToast, setSaveSuccessToast] = useState(false);
+  // The success toast's text; null hides it.
+  const [saveSuccessToast, setSaveSuccessToast] = useState<string | null>(null);
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [inviteSentToast, setInviteSentToast] = useState(false);
   const [isFavorite, setIsFavorite] = useState(false);
@@ -124,24 +145,65 @@ export default function ProfileView({
   const avatarInput = useRef<HTMLInputElement>(null);
 
   // The API/caller owns identity. Never substitute a sample person.
-  const [profile, setProfile] = useState<FreelancerProfileData>({
-    id: '', name: '', handle: '', role: '', bio: '', email: '', location: '',
+  const fromData = (data: Partial<FreelancerProfileData> | undefined): FreelancerProfileData => ({
+    id: '', name: '', handle: '', role: '', bio: '', email: '', location: '', country: '',
     timezone: '', github: '', twitter: '', telegram: '', portfolioUrl: '', walletAddress: '',
-    avatarUrl: '', avatarInitials: '?', ...profileData,
+    avatarUrl: '', avatarInitials: '?', ...data,
   });
+  const [profile, setProfile] = useState<FreelancerProfileData>(() => fromData(profileData));
 
   const [editForm, setEditForm] = useState({ ...profile });
 
+  // Fresh data from the caller (after a save, an avatar upload, a refetch) updates this view in
+  // place, so the open tab and a pending toast survive. Unsaved edits are kept, except while
+  // saving: then the new data is that save's result.
+  const dataKey = JSON.stringify(profileData ?? {});
+  const [syncedKey, setSyncedKey] = useState(dataKey);
+  if (dataKey !== syncedKey) {
+    setSyncedKey(dataKey);
+    const next = fromData(profileData);
+    if (saving || JSON.stringify(editForm) === JSON.stringify(profile)) setEditForm({ ...next });
+    setProfile(next);
+  }
+  // Read after an awaited save: did the caller's fresh data already arrive?
+  const latestDataKey = useRef(dataKey);
+  useEffect(() => { latestDataKey.current = dataKey; }, [dataKey]);
+
   // Skill tags state synced across profile and skill tag setup
   const skills = profileData?.skills || [];
-  const walletList = <div className="space-y-3 p-4 bg-bg-card rounded-2xl border border-border-primary">
-    <h3>{lang === 'VN' ? 'Ví đã liên kết với tài khoản' : 'Wallets linked to your account'}</h3>
-    {linkedWallets.map(address => <p key={address} className="font-mono text-sm break-all">{address}</p>)}
-    {!linkedWallets.length && <p>{lang === 'VN' ? 'Chưa có ví liên kết.' : 'No linked wallets.'}</p>}
-  </div>;
+  const walletList = <LinkedWalletsPanel lang={lang} walletBrands={walletBrands} />;
   const skillList = <div className="p-4 flex flex-wrap gap-2">{skills.map(skill => <span key={skill} className="px-3 py-2 rounded-xl bg-bg-secondary">{skill}</span>)}</div>;
 
   const portfolioProjectsList = profileData?.portfolioProjects || [];
+  const walletCount = ownOverview?.linked_wallets ?? linkedWallets.length;
+  const portfolioCount = ownOverview?.nfts_owned;
+
+  // Hero facts: "Hà Nội, Việt Nam", "UTC+07:00 · 14:05", and the networks as links.
+  const place = [profile.location, countryName(profile.country, lang)].filter(Boolean).join(', ');
+  const zoneOffset = profile.timezone ? utcOffsetMinutes(profile.timezone) : undefined;
+  const zone = profile.timezone && zoneOffset !== undefined
+    ? `${formatUtcOffset(zoneOffset)} · ${localTime(profile.timezone, lang) ?? ''} ${lang === 'VN' ? 'giờ địa phương' : 'local time'}`.trim()
+    : '';
+  const socialBadges = [
+    ...(['github', 'twitter', 'telegram'] as const).filter(kind => profile[kind]).map(kind => {
+      const href = socialUrl(kind, profile[kind]);
+      return { key: kind, Icon: { github: Github, twitter: Twitter, telegram: Send }[kind], text: href ? href.replace('https://', '') : profile[kind]!, href };
+    }),
+    ...(profile.portfolioUrl ? [{ key: 'portfolio', Icon: Globe, text: profile.portfolioUrl.replace(/^https?:\/\//, ''), href: /^https?:\/\//.test(profile.portfolioUrl) ? profile.portfolioUrl : undefined }] : []),
+  ];
+
+  // Errors under each field: from the submit check or the server's per-field code (ADR-023).
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<ProfileField, string>>>({});
+  const [touched, setTouched] = useState<Partial<Record<ProfileField, boolean>>>({});
+  const liveErrors = contactErrors(editForm, profile, lang);
+  const errorFor = (field: ProfileField) => fieldErrors[field] ?? (touched[field] ? liveErrors[field] : undefined);
+  const setField = (patch: Partial<FreelancerProfileData>) => {
+    setEditForm(form => ({ ...form, ...patch }));
+    setFieldErrors(errors => { const next = { ...errors }; for (const k of Object.keys(patch)) delete next[k as ProfileField]; return next; });
+    setSaveError('');
+  };
+  const touch = (field: ProfileField) => setTouched(t => ({ ...t, [field]: true }));
+  const focusField = (scope: string, field: ProfileField) => document.getElementById(`${scope}-${field}`)?.focus();
 
   // Detect whether user has modified any fields in the edit form
   const hasProfileChanges = useMemo(() => {
@@ -150,27 +212,47 @@ export default function ProfileView({
 
   const handleCancelEdit = () => {
     setEditForm({ ...profile });
+    setFieldErrors({}); setTouched({}); setSaveError('');
   };
 
   const saveProfile = async (e: React.SyntheticEvent, closeModal: boolean) => {
     e.preventDefault();
     if (!onSaveProfile || saving) return;
+    const scope = closeModal ? 'profile-modal' : 'profile-edit';
+    // Check before sending, and point at the first wrong field.
+    const invalid = Object.keys(liveErrors) as ProfileField[];
+    if (invalid.length) {
+      setFieldErrors(liveErrors);
+      focusField(scope, invalid[0]);
+      return;
+    }
     setSaving(true); setSaveError('');
     try {
+      const before = latestDataKey.current;
       await onSaveProfile(editForm);
-      setProfile({ ...editForm });
+      // The caller's saved data replaces the draft when it arrives; until then show the draft.
+      if (latestDataKey.current === before) setProfile({ ...editForm });
+      setFieldErrors({}); setTouched({});
       if (closeModal) setIsEditModalOpen(false);
       showToast();
-    } catch (err) { setSaveError(errorMessage(err, lang)); }
+    } catch (err) {
+      const field = err instanceof ApiError ? FIELD_FOR_CODE[err.code] : undefined;
+      if (field) {
+        setFieldErrors({ [field]: fieldMessage(field, lang) });
+        focusField(scope, field);
+      } else {
+        setSaveError(errorMessage(err, lang));
+      }
+    }
     finally { setSaving(false); }
   };
   const handleEditSubmit = (e: React.SyntheticEvent) => saveProfile(e, true);
   const handleDirectSave = (e: React.SyntheticEvent) => saveProfile(e, false);
 
-  const showToast = () => {
-    setSaveSuccessToast(true);
+  const showToast = (message: string = t.saveSuccess) => {
+    setSaveSuccessToast(message);
     setTimeout(() => {
-      setSaveSuccessToast(false);
+      setSaveSuccessToast(null);
     }, 3000);
   };
 
@@ -230,10 +312,20 @@ export default function ProfileView({
       // Edit form labels
       editName: "Họ và tên",
       editHandle: "Username / Handle",
+      editHandleNote: "Tên và username giúp người khác tìm bạn trong Chat. Username chỉ được đổi một lần.",
       editRole: "Vị trí chuyên môn / Role",
       editEmail: "Email hiển thị công khai",
       editLocation: "Địa điểm / Thành phố",
       editTimezone: "Múi giờ làm việc",
+      editCountry: "Quốc gia",
+      placeSection: "Vị trí & múi giờ",
+      pickCountry: "Chọn quốc gia",
+      pickProvince: "Chọn tỉnh/thành phố",
+      typeCity: "Nhập tỉnh/thành phố",
+      pickTimezone: "Chọn múi giờ",
+      useBrowserTz: "Dùng múi giờ của trình duyệt",
+      clearValue: "Xoá lựa chọn",
+      noResults: "Không có kết quả phù hợp.",
       editBio: "Tiểu sử & Giới thiệu",
       editGithub: "Tài khoản GitHub",
       editTwitter: "Tài khoản X (Twitter)",
@@ -288,10 +380,20 @@ export default function ProfileView({
       // Edit form labels
       editName: "Full Name",
       editHandle: "Username / Handle",
+      editHandleNote: "People can find you in Chat by name or username. Your username can be changed once.",
       editRole: "Professional Title / Role",
       editEmail: "Public Contact Email",
       editLocation: "Location / City",
       editTimezone: "Working Timezone",
+      editCountry: "Country",
+      placeSection: "Location & timezone",
+      pickCountry: "Choose a country",
+      pickProvince: "Choose a province or city",
+      typeCity: "Enter your city",
+      pickTimezone: "Choose a timezone",
+      useBrowserTz: "Use this browser's timezone",
+      clearValue: "Clear selection",
+      noResults: "No matching results.",
       editBio: "Biography / Summary",
       editGithub: "GitHub Username",
       editTwitter: "X (Twitter) Handle",
@@ -309,6 +411,65 @@ export default function ProfileView({
     }
   }[lang];
 
+  // Form pieces shared by the edit tab ("profile-edit") and the quick-edit modal ("profile-modal").
+  const countryOptions = useMemo(() => countryChoices(lang), [lang]);
+  const provinceOptions = useMemo(() => VN_PROVINCES.map(p => ({ value: p, label: p })), []);
+  const timezoneOptions = useMemo(() => timezoneChoices(editForm.timezone || undefined), [editForm.timezone]);
+  const detectedTimezone = useMemo(() => browserTimezone(), []);
+  const inputCls = (invalid: boolean) => `w-full px-4 py-2.5 rounded-xl border bg-bg-secondary text-xs font-bold text-text-primary focus:outline-none ${invalid ? 'border-rose-500' : 'border-border-primary focus:border-brand-cobalt/50'}`;
+  const labelCls = 'block text-xs font-bold text-text-muted mb-1.5';
+  const errorText = (scope: string, field: ProfileField) => {
+    const message = errorFor(field);
+    return message ? <p id={`${scope}-${field}-error`} className="mt-1.5 text-[11px] font-bold text-rose-600">{message}</p> : null;
+  };
+  const a11y = (scope: string, field: ProfileField) => ({
+    id: `${scope}-${field}`,
+    'aria-invalid': errorFor(field) ? true : undefined,
+    'aria-describedby': errorFor(field) ? `${scope}-${field}-error` : undefined,
+  });
+  const placeFields = (scope: string, withTimezone: boolean) => <>
+    <div>
+      <label htmlFor={`${scope}-country`} className={labelCls}>{t.editCountry}</label>
+      <SearchSelect id={`${scope}-country`} value={editForm.country || ''} options={countryOptions} placeholder={t.pickCountry} clearLabel={t.clearValue} noResults={t.noResults}
+        invalid={!!errorFor('country')} describedBy={errorFor('country') ? `${scope}-country-error` : undefined}
+        // A Vietnamese province means nothing once another country is chosen.
+        onChange={country => setField({ country, ...(country !== 'VN' && (VN_PROVINCES as readonly string[]).includes(editForm.location || '') ? { location: '' } : {}) })} />
+      {errorText(scope, 'country')}
+    </div>
+    <div>
+      <label htmlFor={`${scope}-location`} className={labelCls}>{t.editLocation}</label>
+      {editForm.country === 'VN'
+        ? <SearchSelect id={`${scope}-location`} value={editForm.location || ''} options={provinceOptions} placeholder={t.pickProvince} clearLabel={t.clearValue} noResults={t.noResults}
+            invalid={!!errorFor('location')} onChange={location => setField({ location })} />
+        : <input type="text" {...a11y(scope, 'location')} value={editForm.location || ''} maxLength={120} placeholder={t.typeCity}
+            onChange={e => setField({ location: e.target.value })} onBlur={() => touch('location')} className={inputCls(!!errorFor('location'))} />}
+      {errorText(scope, 'location')}
+    </div>
+    {withTimezone && <div>
+      <label htmlFor={`${scope}-timezone`} className={labelCls}>{t.editTimezone}</label>
+      <SearchSelect id={`${scope}-timezone`} value={editForm.timezone || ''} options={timezoneOptions} placeholder={t.pickTimezone} clearLabel={t.clearValue} noResults={t.noResults}
+        invalid={!!errorFor('timezone')} describedBy={errorFor('timezone') ? `${scope}-timezone-error` : undefined} onChange={timezone => setField({ timezone })} />
+      {detectedTimezone && detectedTimezone !== editForm.timezone && utcOffsetMinutes(detectedTimezone) !== undefined && (
+        <button type="button" onClick={() => setField({ timezone: detectedTimezone })} className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-brand-cobalt hover:underline cursor-pointer">
+          <LocateFixed className="w-3.5 h-3.5" />{t.useBrowserTz}: ({formatUtcOffset(utcOffsetMinutes(detectedTimezone)!)}) {timezoneCity(detectedTimezone)}
+        </button>
+      )}
+      {errorText(scope, 'timezone')}
+    </div>}
+  </>;
+  const socialField = (scope: string, kind: SocialKind, Icon: typeof Github, label: string) => <div>
+    <label htmlFor={`${scope}-${kind}`} className={`${labelCls} flex items-center gap-1.5`}><Icon className="w-3.5 h-3.5" /> {label}</label>
+    <div className={`flex items-center rounded-xl border bg-bg-secondary ${errorFor(kind) ? 'border-rose-500' : 'border-border-primary focus-within:border-brand-cobalt/50'}`}>
+      <span aria-hidden className="pl-4 text-xs font-semibold text-text-muted select-none">{SOCIAL_PREFIX[kind]}</span>
+      <input type="text" {...a11y(scope, kind)} value={editForm[kind] || ''} placeholder="username" autoComplete="off"
+        // A pasted profile link or "@name" keeps only the username.
+        onChange={e => setField({ [kind]: normalizeHandle(kind, e.target.value) })} onBlur={() => touch(kind)}
+        className="flex-1 min-w-0 pr-4 py-2.5 bg-transparent text-xs font-bold text-text-primary focus:outline-none" />
+    </div>
+    {errorText(scope, kind)}
+  </div>;
+  const formError = saveError && <p role="alert" className="text-xs font-bold text-rose-600">{saveError}</p>;
+
   const uploadAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file=e.target.files?.[0];if(!file||!onUploadAvatar)return;
     setSaving(true);setSaveError('');try{await onUploadAvatar(file);}catch(err){setSaveError(errorMessage(err,lang));}finally{setSaving(false);e.target.value='';}
@@ -317,7 +478,8 @@ export default function ProfileView({
   return (
     <div className="w-full min-h-[90dvh] bg-bg-primary text-text-primary flex flex-col font-sans transition-colors duration-300">
 
-      {saveError && <p role="alert" className="p-4 text-rose-600">{saveError}</p>}
+      {/* The edit tab and the modal show their own error next to Save. */}
+      {saveError && activeTab !== 'edit' && !isEditModalOpen && <p role="alert" className="p-4 text-rose-600">{saveError}</p>}
       <input ref={avatarInput} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" aria-label="Upload avatar" onChange={uploadAvatar} />
       {/* Toast notification: Save Profile */}
       <AnimatePresence>
@@ -329,7 +491,7 @@ export default function ProfileView({
             className="fixed top-20 right-6 z-50 bg-emerald-600 text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-xs font-extrabold"
           >
             <CheckCircle2 className="w-4 h-4" />
-            <span>{t.saveSuccess}</span>
+            <span>{saveSuccessToast}</span>
           </motion.div>
         )}
 
@@ -394,14 +556,17 @@ export default function ProfileView({
 
           <div className="flex flex-col lg:flex-row items-center lg:items-start justify-between gap-6 relative z-10">
             {/* User Identity Column */}
-            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 text-center sm:text-left flex-1">
+            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 text-center sm:text-left flex-1 min-w-0">
               {/* Avatar with live status ring */}
               <div className="relative group">
                 <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl border-4 border-bg-secondary overflow-hidden shadow-lg flex items-center justify-center bg-brand-cobalt/5 transition-transform duration-300 group-hover:scale-105">
                   {profile.avatarUrl ? (
-                    <img
+                    <Image
                       src={profile.avatarUrl}
                       alt={profile.name}
+                      width={112}
+                      height={112}
+                      unoptimized
                       className="w-full h-full object-cover scale-105"
                       referrerPolicy="no-referrer"
                     />
@@ -409,13 +574,13 @@ export default function ProfileView({
                     <span className="text-3xl font-extrabold text-brand-cobalt">{profile.avatarInitials}</span>
                   )}
                 </div>
-                {!isClientViewing && (
+                {!isClientViewing && (profile.verified || walletCount > 0) && (
                   <div
                     className="absolute -bottom-1 -right-1 px-2 py-0.5 bg-emerald-500 border-2 border-bg-card rounded-full text-[9px] font-extrabold text-white shadow-sm flex items-center gap-1"
-                    title="Online & Verified on Avalanche"
+                    title={profile.verified ? (lang === 'VN' ? 'Đã xác minh danh tính' : 'Identity verified') : (lang === 'VN' ? 'Tài khoản đã liên kết ví' : 'Account linked to a wallet')}
                   >
-                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
-                    <span>ON-CHAIN</span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                    <span>{profile.verified ? 'KYC VERIFIED' : 'WEB3'}</span>
                   </div>
                 )}
               </div>
@@ -432,11 +597,11 @@ export default function ProfileView({
 
                   {profile.reputationScore != null && (
                     <span className="px-3 py-1 rounded-full bg-brand-cobalt/10 text-brand-cobalt text-[11px] font-extrabold border border-brand-cobalt/20">
-                      {t.reputationLevel}
+                      {profile.reputationScore}/100
                     </span>
                   )}
 
-                  {isClientViewing && profile.rating && (
+                  {profile.rating && (
                     <span className="px-3 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[11px] font-bold border border-amber-500/20 inline-flex items-center gap-1">
                       <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
                       {profile.rating}{profile.reviewsCount ? ` (${profile.reviewsCount})` : ''}
@@ -450,23 +615,26 @@ export default function ProfileView({
                   )}
                 </div>
 
-                {/* Subtitle location / handle / role */}
-                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 text-xs text-text-muted font-semibold">
+                {/* Handle, then one item per fact, each with its own icon so none reads as another's when the row wraps */}
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-1.5 text-xs text-text-muted font-semibold">
                   <span className="text-text-primary font-bold">{profile.handle}</span>
                   {profile.role && (
-                    <>
-                      <span className="w-1 h-1 rounded-full bg-text-muted/45 hidden sm:inline-block" />
-                      <span className="text-brand-cobalt font-medium">{profile.role}</span>
-                    </>
+                    <span className="inline-flex items-center gap-1.5 text-brand-cobalt font-medium" title={t.editRole}>
+                      <Briefcase className="w-3.5 h-3.5 shrink-0" />
+                      {profile.role}
+                    </span>
                   )}
-                  {profile.location && (
-                    <>
-                      <span className="w-1 h-1 rounded-full bg-text-muted/45 hidden sm:inline-block" />
-                      <span className="flex items-center gap-1.5">
-                        <MapPin className="w-3.5 h-3.5 text-text-muted/70" />
-                        {profile.location}
-                      </span>
-                    </>
+                  {place && (
+                    <span className="inline-flex items-center gap-1.5" title={t.editLocation}>
+                      <MapPin className="w-3.5 h-3.5 shrink-0 text-text-muted/70" />
+                      {place}
+                    </span>
+                  )}
+                  {zone && (
+                    <span className="inline-flex items-center gap-1.5" title={profile.timezone}>
+                      <Clock className="w-3.5 h-3.5 shrink-0 text-text-muted/70" />
+                      {zone}
+                    </span>
                   )}
                 </div>
 
@@ -478,32 +646,20 @@ export default function ProfileView({
 
                 {/* Social & Web3 badges row */}
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-2">
-                  {profile.github && (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-bg-secondary border border-border-primary text-[11px] font-bold text-text-muted hover:text-text-primary transition-colors">
-                      <Github className="w-3.5 h-3.5" />
-                      <span>{profile.github}</span>
-                    </span>
-                  )}
-                  {profile.twitter && (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-bg-secondary border border-border-primary text-[11px] font-bold text-text-muted hover:text-text-primary transition-colors">
-                      <Twitter className="w-3.5 h-3.5" />
-                      <span>{profile.twitter}</span>
-                    </span>
-                  )}
-                  {profile.portfolioUrl && (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-bg-secondary border border-border-primary text-[11px] font-bold text-text-muted hover:text-text-primary transition-colors">
-                      <Globe className="w-3.5 h-3.5" />
-                      <span>{profile.portfolioUrl.replace('https://', '')}</span>
-                    </span>
-                  )}
-                  {!isClientViewing && (
+                  {socialBadges.map(({ key, Icon, text, href }) => {
+                    const cls = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-bg-secondary border border-border-primary text-[11px] font-bold text-text-muted hover:text-text-primary transition-colors';
+                    return href
+                      ? <a key={key} href={href} target="_blank" rel="noopener noreferrer" className={`${cls} hover:border-brand-cobalt/40`}><Icon className="w-3.5 h-3.5" /><span>{text}</span></a>
+                      : <span key={key} className={cls}><Icon className="w-3.5 h-3.5" /><span>{text}</span></span>;
+                  })}
+                  {!isClientViewing && profile.walletAddress && (
                     <button
                       onClick={() => setActiveTab('wallets')}
                       className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition-colors cursor-pointer"
-                      title={lang === 'VN' ? "Xem danh sách ví liên kết" : "View linked wallets"}
+                      title={profile.walletAddress}
                     >
-                      <Wallet className="w-3.5 h-3.5" />
-                      <span>{profile.walletAddress}</span>
+                      <WalletBrandIcon brand={walletBrands[profile.walletAddress.toLowerCase()]} className="w-3.5 h-3.5" />
+                      <span>{profile.walletAddress.length > 16 ? `${profile.walletAddress.slice(0, 6)}…${profile.walletAddress.slice(-4)}` : profile.walletAddress}</span>
                       <ChevronRight className="w-3 h-3 text-emerald-500/70" />
                     </button>
                   )}
@@ -512,11 +668,11 @@ export default function ProfileView({
             </div>
 
             {/* Quick Action Buttons (Steam/GitHub Style) */}
-            <div className="flex flex-wrap lg:flex-col items-center gap-2.5 shrink-0 self-center lg:self-start">
+            <div className="flex flex-wrap lg:flex-col items-stretch justify-center gap-2.5 shrink-0 self-center lg:self-start">
               {!isClientViewing && (
                 <button
                   onClick={() => setIsEditModalOpen(true)}
-                  className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-brand-cobalt hover:bg-brand-cobalt/90 text-white font-bold text-xs shadow-md shadow-brand-cobalt/20 cursor-pointer transition-all active:scale-95"
+                  className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-brand-cobalt hover:bg-brand-cobalt/90 text-white font-bold text-xs shadow-md shadow-brand-cobalt/20 cursor-pointer transition-all active:scale-95"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
                   <span>{t.editProfile}</span>
@@ -531,7 +687,7 @@ export default function ProfileView({
                     title={lang === 'VN' ? "Xem các sản phẩm trong Portfolio" : "View Portfolio projects"}
                   >
                     <Award className="w-3.5 h-3.5 text-amber-500" />
-                    <span>{portfolioProjectsList.length} {lang === 'VN' ? 'Dự án on-chain' : 'On-Chain Projects'}</span>
+                    <span>{portfolioCount === undefined ? t.portfolioOnChain : `${portfolioCount} ${lang === 'VN' ? 'NFT trong portfolio' : 'Portfolio NFTs'}`}</span>
                   </button>
 
                   <button
@@ -540,7 +696,7 @@ export default function ProfileView({
                     title={t.walletsTab}
                   >
                     <Wallet className="w-3.5 h-3.5 text-brand-cobalt" />
-                    <span>{t.walletsTab}</span>
+                    <span>{walletCount} {lang === 'VN' ? 'Ví Web3 đã liên kết' : 'Linked Web3 Wallets'}</span>
                   </button>
 
                   <button
@@ -549,7 +705,7 @@ export default function ProfileView({
                     title={t.securityTab}
                   >
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                    <span>{t.securityTab}</span>
+                    <span>{ownOverview ? (ownOverview.totp_enabled ? (lang === 'VN' ? '2FA Đang kích hoạt' : '2FA Active') : (lang === 'VN' ? '2FA Chưa kích hoạt' : '2FA Not enabled')) : t.securityTab}</span>
                   </button>
                 </>
               )}
@@ -584,7 +740,7 @@ export default function ProfileView({
           >
             <Award className="w-4 h-4" />
             <span>{t.portfolioOnChain}</span>
-
+            {portfolioCount !== undefined && <span className={`min-w-5 rounded-md px-1 py-0.5 text-[9px] ${activeTab === 'portfolio' ? 'bg-white/20' : 'bg-bg-secondary border border-border-primary'}`}>{portfolioCount}</span>}
           </button>
 
           {/* Tab 3: Edit Profile (Only shown when not client viewing) */}
@@ -658,10 +814,10 @@ export default function ProfileView({
 
         {/* ================= TAB 1: OVERVIEW (STEAM / GITHUB SHOWCASE) ================= */}
         {activeTab === 'overview' && <div className="space-y-6">
-          {!isClientViewing && <ProfileOverviewPanel account={profile.id} lang={lang} onOpen={setActiveTab} />}
-          <section className="p-6 rounded-3xl border border-border-primary bg-bg-card"><h2 className="font-bold">{t.featuredSkills}</h2>{skillList}</section>
+          {!isClientViewing && <ProfileOverviewPanel account={profile.id} lang={lang} onOpen={setActiveTab} skills={skills} kycStatus={kycStatus} walletBrands={walletBrands} />}
+          {isClientViewing && <section className="p-6 rounded-3xl border border-border-primary bg-bg-card"><h2 className="font-bold flex items-center gap-2"><Sparkles className="w-5 h-5 text-brand-cobalt" />{t.featuredSkills}</h2>{skillList}</section>}
         </div>}
-        {activeTab === 'portfolio' && <ProfilePortfolioPanel account={profile.id} username={profile.handle.replace(/^@/,'')} lang={lang} />}
+        {activeTab === 'portfolio' && <ProfilePortfolioPanel account={profile.id} username={profile.handle.replace(/^@/,'')} lang={lang} isOwn={!isClientViewing} rating={profile.rating} reviewCount={profile.reviewsCount} />}
 
         {/* ================= TAB 2: EDIT PROFILE (GITHUB SETTINGS STYLE) ================= */}
         {activeTab === 'edit' && (
@@ -711,6 +867,7 @@ export default function ProfileView({
                 </button>
               </div>
             </div>
+            {formError && <div className="-mt-3 mb-5">{formError}</div>}
 
             <form onSubmit={handleDirectSave} className="space-y-6">
               {/* Avatar Changer Section */}
@@ -732,79 +889,50 @@ export default function ProfileView({
                 </button>
               </div>
 
-              {/* Basic Details Grid */}
-              <label className="block text-xs">Telegram<input aria-label="Telegram" value={editForm.telegram || ''} onChange={e=>setEditForm({...editForm,telegram:e.target.value})} className="block w-full p-3 rounded-xl bg-bg-secondary border border-border-primary" /></label>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {/* General information */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
-                  <label className="block text-xs font-bold text-text-muted mb-1.5">{t.editName}</label>
-                  <input 
-                    type="text" 
-                    value={editForm.name} maxLength={100}
-                    onChange={e => setEditForm({...editForm, name: e.target.value})}
-                    className="w-full px-4 py-2.5 rounded-xl border border-border-primary bg-bg-secondary text-xs font-bold text-text-primary focus:outline-none focus:border-brand-cobalt/50"
-                    required
-                  />
+                  <label htmlFor="profile-edit-name" className={labelCls}>{t.editName}</label>
+                  <input id="profile-edit-name" type="text" value={editForm.name} maxLength={100} required
+                    onChange={e => setField({ name: e.target.value })} className={inputCls(false)} />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-text-muted mb-1.5">{t.editHandle}</label>
-                  <input 
-                    type="text" 
-                    value={editForm.handle} maxLength={31}
-                    onChange={e => setEditForm({...editForm, handle: e.target.value})}
-                    className="w-full px-4 py-2.5 rounded-xl border border-border-primary bg-bg-secondary text-xs font-bold text-text-primary focus:outline-none focus:border-brand-cobalt/50"
-                    required
-                  />
+                  <label htmlFor="profile-edit-handle" className={labelCls}>{t.editHandle}</label>
+                  <input id="profile-edit-handle" type="text" value={editForm.handle} maxLength={31} required
+                    onChange={e => setField({ handle: e.target.value })} className={inputCls(false)} />
+                  <p className="mt-1.5 text-[11px] text-text-muted leading-relaxed">{t.editHandleNote}</p>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-text-muted mb-1.5">{t.editRole}</label>
-                  <input 
-                    type="text" 
-                    value={editForm.role}
-                    onChange={e => setEditForm({...editForm, role: e.target.value})}
-                    className="w-full px-4 py-2.5 rounded-xl border border-border-primary bg-bg-secondary text-xs font-bold text-text-primary focus:outline-none focus:border-brand-cobalt/50"
-                  />
+                  <label htmlFor="profile-edit-role" className={`${labelCls} flex items-center gap-1.5`}><Briefcase className="w-3.5 h-3.5" /> {t.editRole}</label>
+                  <input id="profile-edit-role" type="text" value={editForm.role}
+                    onChange={e => setField({ role: e.target.value })} className={inputCls(false)} />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-text-muted mb-1.5">{t.editEmail}</label>
-                  <input 
-                    type="email" 
-                    value={editForm.email || ''}
-                    onChange={e => setEditForm({...editForm, email: e.target.value})}
-                    className="w-full px-4 py-2.5 rounded-xl border border-border-primary bg-bg-secondary text-xs font-bold text-text-primary focus:outline-none focus:border-brand-cobalt/50"
-                  />
+                  <label htmlFor="profile-edit-email" className={labelCls}>{t.editEmail}</label>
+                  <input type="text" inputMode="email" autoComplete="email" {...a11y('profile-edit', 'email')} value={editForm.email || ''}
+                    onChange={e => setField({ email: e.target.value })} onBlur={() => touch('email')} className={inputCls(!!errorFor('email'))} />
+                  {errorText('profile-edit', 'email')}
                 </div>
+              </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-text-muted mb-1.5">{t.editLocation}</label>
-                  <input 
-                    type="text" 
-                    value={editForm.location || ''} maxLength={120}
-                    onChange={e => setEditForm({...editForm, location: e.target.value})}
-                    className="w-full px-4 py-2.5 rounded-xl border border-border-primary bg-bg-secondary text-xs font-bold text-text-primary focus:outline-none focus:border-brand-cobalt/50"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-text-muted mb-1.5">{t.editTimezone}</label>
-                  <input 
-                    type="text" 
-                    value={editForm.timezone || ''} placeholder="Asia/Ho_Chi_Minh"
-                    onChange={e => setEditForm({...editForm, timezone: e.target.value})}
-                    className="w-full px-4 py-2.5 rounded-xl border border-border-primary bg-bg-secondary text-xs font-bold text-text-primary focus:outline-none focus:border-brand-cobalt/50"
-                  />
+              {/* Location & timezone */}
+              <div className="pt-4 border-t border-border-primary/60">
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-text-primary mb-4 flex items-center gap-2">
+                  <MapPin className="w-3.5 h-3.5 text-brand-cobalt" />{t.placeSection}
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                  {placeFields('profile-edit', true)}
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-text-muted mb-1.5">{t.editBio}</label>
-                <textarea 
-                  value={editForm.bio}
-                  onChange={e => setEditForm({...editForm, bio: e.target.value})}
-                  className="w-full px-4 py-2.5 rounded-xl border border-border-primary bg-bg-secondary text-xs font-bold text-text-primary focus:outline-none focus:border-brand-cobalt/50 h-28 resize-none leading-relaxed"
-                />
+                <label htmlFor="profile-edit-bio" className={labelCls}>{t.editBio}</label>
+                <textarea id="profile-edit-bio" value={editForm.bio}
+                  onChange={e => setField({ bio: e.target.value })}
+                  className={`${inputCls(false)} h-28 resize-none leading-relaxed`} />
               </div>
 
               {/* Social & Web3 Links */}
@@ -813,53 +941,22 @@ export default function ProfileView({
                   {lang === 'VN' ? 'Liên kết mạng xã hội & Ví Web3' : 'Social Profiles & Web3 Wallets'}
                 </h3>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-text-muted mb-1.5 flex items-center gap-1.5">
-                      <Github className="w-3.5 h-3.5" /> {t.editGithub}
-                    </label>
-                    <input 
-                      type="text" 
-                      value={editForm.github || ''}
-                      onChange={e => setEditForm({...editForm, github: e.target.value})}
-                      className="w-full px-4 py-2.5 rounded-xl border border-border-primary bg-bg-secondary text-xs font-bold text-text-primary focus:outline-none focus:border-brand-cobalt/50"
-                    />
-                  </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {socialField('profile-edit', 'github', Github, t.editGithub)}
+                  {socialField('profile-edit', 'twitter', Twitter, t.editTwitter)}
+                  {socialField('profile-edit', 'telegram', Send, t.editTelegram)}
 
                   <div>
-                    <label className="block text-xs font-bold text-text-muted mb-1.5 flex items-center gap-1.5">
-                      <Twitter className="w-3.5 h-3.5" /> {t.editTwitter}
-                    </label>
-                    <input 
-                      type="text" 
-                      value={editForm.twitter || ''}
-                      onChange={e => setEditForm({...editForm, twitter: e.target.value})}
-                      className="w-full px-4 py-2.5 rounded-xl border border-border-primary bg-bg-secondary text-xs font-bold text-text-primary focus:outline-none focus:border-brand-cobalt/50"
-                    />
+                    <label htmlFor="profile-edit-portfolioUrl" className={`${labelCls} flex items-center gap-1.5`}><Globe className="w-3.5 h-3.5" /> {t.editPortfolio}</label>
+                    <input type="text" inputMode="url" {...a11y('profile-edit', 'portfolioUrl')} value={editForm.portfolioUrl || ''} placeholder="https://"
+                      onChange={e => setField({ portfolioUrl: e.target.value.trim() })} onBlur={() => touch('portfolioUrl')} className={inputCls(!!errorFor('portfolioUrl'))} />
+                    {errorText('profile-edit', 'portfolioUrl')}
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-bold text-text-muted mb-1.5 flex items-center gap-1.5">
-                      <Globe className="w-3.5 h-3.5" /> {t.editPortfolio}
-                    </label>
-                    <input 
-                      type="text" 
-                      value={editForm.portfolioUrl || ''}
-                      onChange={e => setEditForm({...editForm, portfolioUrl: e.target.value})}
-                      className="w-full px-4 py-2.5 rounded-xl border border-border-primary bg-bg-secondary text-xs font-bold text-text-primary focus:outline-none focus:border-brand-cobalt/50"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-text-muted mb-1.5 flex items-center gap-1.5">
-                      <Wallet className="w-3.5 h-3.5" /> {t.editWallet}
-                    </label>
-                    <input 
-                      type="text" 
-                      value={editForm.walletAddress || ''} readOnly aria-readonly="true"
-                      onChange={e => setEditForm({...editForm, walletAddress: e.target.value})}
-                      className="w-full px-4 py-2.5 rounded-xl border border-border-primary bg-bg-secondary text-xs font-bold text-text-primary focus:outline-none focus:border-brand-cobalt/50"
-                    />
+                  <div className="sm:col-span-2">
+                    <label htmlFor="profile-edit-wallet" className={`${labelCls} flex items-center gap-1.5`}><Wallet className="w-3.5 h-3.5" /> {t.editWallet}</label>
+                    <input id="profile-edit-wallet" type="text" value={editForm.walletAddress || ''} readOnly aria-readonly="true"
+                      className={`${inputCls(false)} font-mono text-text-muted cursor-default`} />
                   </div>
                 </div>
               </div>
@@ -885,7 +982,7 @@ export default function ProfileView({
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.2 }}
           >
-            <ProfileSkillsEditor lang={lang} />
+            <ProfileSkillsEditor lang={lang} onSaved={showToast} />
           </motion.div>
         )}
 
@@ -1062,29 +1159,18 @@ export default function ProfileView({
                         className="w-full px-4 py-2.5 rounded-xl border border-border-primary bg-bg-secondary text-xs font-bold text-text-primary focus:outline-none focus:border-brand-cobalt/50"
                         required
                       />
+                      <p className="mt-1.5 text-[11px] text-text-muted leading-relaxed">{t.editHandleNote}</p>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold text-text-muted mb-1.5">{t.editRole}</label>
-                      <input 
-                        type="text" 
-                        value={editForm.role}
-                        onChange={e => setEditForm({...editForm, role: e.target.value})}
-                        className="w-full px-4 py-2.5 rounded-xl border border-border-primary bg-bg-secondary text-xs font-bold text-text-primary focus:outline-none focus:border-brand-cobalt/50"
-                      />
-                    </div>
+                  <div>
+                    <label htmlFor="profile-modal-role" className={`${labelCls} flex items-center gap-1.5`}><Briefcase className="w-3.5 h-3.5" /> {t.editRole}</label>
+                    <input id="profile-modal-role" type="text" value={editForm.role}
+                      onChange={e => setField({ role: e.target.value })} className={inputCls(false)} />
+                  </div>
 
-                    <div>
-                      <label className="block text-xs font-bold text-text-muted mb-1.5">{t.editLocation}</label>
-                      <input 
-                        type="text" 
-                        value={editForm.location || ''} maxLength={120}
-                        onChange={e => setEditForm({...editForm, location: e.target.value})}
-                        className="w-full px-4 py-2.5 rounded-xl border border-border-primary bg-bg-secondary text-xs font-bold text-text-primary focus:outline-none focus:border-brand-cobalt/50"
-                      />
-                    </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {placeFields('profile-modal', false)}
                   </div>
 
                   <div>
@@ -1096,9 +1182,10 @@ export default function ProfileView({
                     />
                   </div>
 
+                  {formError}
                   <div className="flex gap-3 justify-end pt-4 border-t border-border-primary/50">
-                    <button 
-                      type="button" 
+                    <button
+                      type="button"
                       onClick={() => setIsEditModalOpen(false)}
                       className="px-5 py-2.5 rounded-xl bg-bg-secondary text-xs font-bold text-text-primary hover:bg-border-primary/20 cursor-pointer"
                     >
@@ -1125,7 +1212,7 @@ export default function ProfileView({
               {/* MODAL TAB 3: SKILL TAGS */}
               {editModalTab === 'skills' && (
                 <div className="space-y-4">
-                  <ProfileSkillsEditor lang={lang} />
+                  <ProfileSkillsEditor lang={lang} onSaved={showToast} />
                 </div>
               )}
 

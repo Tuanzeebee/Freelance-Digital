@@ -17,6 +17,10 @@ type PortfolioRepository interface {
 	// (nft / asset) and become no-ops.
 	Insert(ctx context.Context, it *entity.PortfolioItem) error
 	ListByProfile(ctx context.Context, profileID uuid.UUID, limit, offset int) ([]entity.PortfolioItem, error)
+	// List is ListByProfile restricted to one kind; an empty kind lists every kind.
+	List(ctx context.Context, profileID uuid.UUID, kind string, limit, offset int) ([]entity.PortfolioItem, error)
+	// CountByKind returns the number of items per kind (kinds without items are absent).
+	CountByKind(ctx context.Context, profileID uuid.UUID) (map[string]int, error)
 	// DeleteAsset removes an asset-kind row (asset.delisted). Idempotent.
 	DeleteAsset(ctx context.Context, profileID, assetID uuid.UUID, kind string) error
 	// DeleteNFT removes an nft_owned row when the token leaves the wallet.
@@ -80,16 +84,38 @@ func (r *pgPortfolioRepository) DeleteNFT(ctx context.Context, profileID uuid.UU
 }
 
 func (r *pgPortfolioRepository) ListByProfile(ctx context.Context, profileID uuid.UUID, limit, offset int) ([]entity.PortfolioItem, error) {
+	return r.List(ctx, profileID, "", limit, offset)
+}
+
+func (r *pgPortfolioRepository) CountByKind(ctx context.Context, profileID uuid.UUID) (map[string]int, error) {
+	rows, err := r.db.Query(ctx, `SELECT kind, count(*) FROM portfolio_items WHERE profile_id = $1 GROUP BY kind`, profileID)
+	if err != nil {
+		return nil, fmt.Errorf("pgPortfolioRepository.CountByKind: %w", err)
+	}
+	defer rows.Close()
+	out := map[string]int{}
+	for rows.Next() {
+		var kind string
+		var n int
+		if err := rows.Scan(&kind, &n); err != nil {
+			return nil, fmt.Errorf("pgPortfolioRepository.CountByKind scan: %w", err)
+		}
+		out[kind] = n
+	}
+	return out, rows.Err()
+}
+
+func (r *pgPortfolioRepository) List(ctx context.Context, profileID uuid.UUID, kind string, limit, offset int) ([]entity.PortfolioItem, error) {
 	rows, err := r.db.Query(ctx, `
 		SELECT id, profile_id, kind, asset_id, COALESCE(nft_contract,''), COALESCE(token_id,''),
 		       COALESCE(title,''), COALESCE(thumbnail_url,''), COALESCE(tx_hash,''),
 		       COALESCE(chain_id,0), occurred_at, metadata
 		FROM portfolio_items
-		WHERE profile_id = $1
+		WHERE profile_id = $1 AND ($4 = '' OR kind = $4)
 		ORDER BY occurred_at DESC NULLS LAST, id DESC
-		LIMIT $2 OFFSET $3`, profileID, limit, offset)
+		LIMIT $2 OFFSET $3`, profileID, limit, offset, kind)
 	if err != nil {
-		return nil, fmt.Errorf("pgPortfolioRepository.ListByProfile: %w", err)
+		return nil, fmt.Errorf("pgPortfolioRepository.List: %w", err)
 	}
 	defer rows.Close()
 	var out []entity.PortfolioItem
@@ -98,7 +124,7 @@ func (r *pgPortfolioRepository) ListByProfile(ctx context.Context, profileID uui
 		var occurred *time.Time
 		if err := rows.Scan(&it.ID, &it.ProfileID, &it.Kind, &it.AssetID, &it.NFTContract, &it.TokenID,
 			&it.Title, &it.ThumbnailURL, &it.TxHash, &it.ChainID, &occurred, &it.Metadata); err != nil {
-			return nil, fmt.Errorf("pgPortfolioRepository.ListByProfile scan: %w", err)
+			return nil, fmt.Errorf("pgPortfolioRepository.List scan: %w", err)
 		}
 		it.OccurredAt = occurred
 		out = append(out, it)

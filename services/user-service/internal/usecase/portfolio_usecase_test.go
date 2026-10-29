@@ -179,10 +179,10 @@ func TestListPortfolio_PrivateProfile_404ForOthers(t *testing.T) {
 	}
 	stranger, _ := uuid.NewV7()
 
-	if _, err := fx.uc.ListPortfolio(context.Background(), "nft-holder", stranger, 20, 0); !errors.Is(err, ErrProfileNotFound) {
+	if _, err := fx.uc.ListPortfolio(context.Background(), "nft-holder", stranger, "", 20, 0); !errors.Is(err, ErrProfileNotFound) {
 		t.Fatalf("stranger err = %v, want ErrProfileNotFound", err)
 	}
-	if _, err := fx.uc.ListPortfolio(context.Background(), "nft-holder", fx.owner.ID, 20, 0); err != nil {
+	if _, err := fx.uc.ListPortfolio(context.Background(), "nft-holder", fx.owner.ID, "", 20, 0); err != nil {
 		t.Fatalf("owner err = %v, want nil", err)
 	}
 }

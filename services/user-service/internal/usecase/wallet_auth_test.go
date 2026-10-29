@@ -142,6 +142,15 @@ func (f *fakeWalletRepo) SetPrimary(_ context.Context, accountID, walletID uuid.
 	return nil
 }
 
+func (f *fakeWalletRepo) SetType(_ context.Context, accountID, walletID uuid.UUID, walletType string) error {
+	w, ok := f.wallets[walletID]
+	if !ok || w.AccountID != accountID || w.WalletType == entity.WalletTypeEmbedded {
+		return repository.ErrNotFound
+	}
+	w.WalletType = walletType
+	return nil
+}
+
 // walletLogin runs the full nonce → sign → verify flow for a key pair.
 func (fx *authFixture) walletLogin(t *testing.T, address, privKey string) *AuthOutput {
 	t.Helper()
@@ -149,7 +158,7 @@ func (fx *authFixture) walletLogin(t *testing.T, address, privKey string) *AuthO
 	if err != nil {
 		t.Fatalf("nonce: %v", err)
 	}
-	out, err := fx.uc.WalletVerify(context.Background(), msg, signSIWE(t, msg, privKey), SessionMeta{IP: "1.2.3.4"})
+	out, err := fx.uc.WalletVerify(context.Background(), msg, signSIWE(t, msg, privKey), "", SessionMeta{IP: "1.2.3.4"})
 	if err != nil {
 		t.Fatalf("verify: %v", err)
 	}
@@ -217,10 +226,10 @@ func TestWalletVerify_NonceReuse_Rejected(t *testing.T) {
 	msg, _ := fx.uc.WalletNonce(context.Background(), addr1, 43113)
 	sig := signSIWE(t, msg, key1)
 
-	if _, err := fx.uc.WalletVerify(context.Background(), msg, sig, SessionMeta{}); err != nil {
+	if _, err := fx.uc.WalletVerify(context.Background(), msg, sig, "", SessionMeta{}); err != nil {
 		t.Fatalf("first verify: %v", err)
 	}
-	_, err := fx.uc.WalletVerify(context.Background(), msg, sig, SessionMeta{})
+	_, err := fx.uc.WalletVerify(context.Background(), msg, sig, "", SessionMeta{})
 	if !errors.Is(err, ErrSIWENonceInvalid) {
 		t.Fatalf("replay must fail with ErrSIWENonceInvalid; got %v", err)
 	}
@@ -237,7 +246,7 @@ func TestWalletVerify_ExpiredMessage_Rejected(t *testing.T) {
 	sig := signSIWE(t, msg, key1)
 
 	fx.uc.now = func() time.Time { return t0.Add(6 * time.Minute) } // TTL is 5m
-	_, err := fx.uc.WalletVerify(context.Background(), msg, sig, SessionMeta{})
+	_, err := fx.uc.WalletVerify(context.Background(), msg, sig, "", SessionMeta{})
 	if !errors.Is(err, ErrSIWEExpired) {
 		t.Fatalf("want ErrSIWEExpired; got %v", err)
 	}
@@ -249,7 +258,7 @@ func TestWalletVerify_WrongSigner_Rejected(t *testing.T) {
 	fx := newAuthFixture(t)
 	msg, _ := fx.uc.WalletNonce(context.Background(), addr1, 43113)
 
-	_, err := fx.uc.WalletVerify(context.Background(), msg, signSIWE(t, msg, key2), SessionMeta{})
+	_, err := fx.uc.WalletVerify(context.Background(), msg, signSIWE(t, msg, key2), "", SessionMeta{})
 	if !errors.Is(err, ErrSIWEBadSignature) {
 		t.Fatalf("want ErrSIWEBadSignature; got %v", err)
 	}
@@ -273,7 +282,7 @@ func TestWalletVerify_UnsupportedChainInMessage_Rejected(t *testing.T) {
 		t.Fatalf("init: %v", err)
 	}
 	raw := msg.String()
-	_, err = fx.uc.WalletVerify(context.Background(), raw, signSIWE(t, raw, key1), SessionMeta{})
+	_, err = fx.uc.WalletVerify(context.Background(), raw, signSIWE(t, raw, key1), "", SessionMeta{})
 	if !errors.Is(err, ErrSIWEChainUnsupported) {
 		t.Fatalf("want ErrSIWEChainUnsupported; got %v", err)
 	}
@@ -287,7 +296,7 @@ func TestWalletVerify_DomainMismatch_Rejected(t *testing.T) {
 		t.Fatalf("init: %v", err)
 	}
 	raw := msg.String()
-	_, err = fx.uc.WalletVerify(context.Background(), raw, signSIWE(t, raw, key1), SessionMeta{})
+	_, err = fx.uc.WalletVerify(context.Background(), raw, signSIWE(t, raw, key1), "", SessionMeta{})
 	if !errors.Is(err, ErrSIWEDomainMismatch) {
 		t.Fatalf("want ErrSIWEDomainMismatch; got %v", err)
 	}
@@ -308,7 +317,7 @@ func TestWalletVerify_BannedAccount_Rejected(t *testing.T) {
 	fx.accounts.accounts[out.Account.ID].Status = entity.StatusBanned
 
 	msg, _ := fx.uc.WalletNonce(context.Background(), addr1, 43113)
-	_, err := fx.uc.WalletVerify(context.Background(), msg, signSIWE(t, msg, key1), SessionMeta{})
+	_, err := fx.uc.WalletVerify(context.Background(), msg, signSIWE(t, msg, key1), "", SessionMeta{})
 	if !errors.Is(err, ErrAccountBanned) {
 		t.Fatalf("guardAccountLoginable must run on wallet verify; got %v", err)
 	}
@@ -367,7 +376,7 @@ func (fx *authFixture) linkWallet(t *testing.T, accountID uuid.UUID, address, pr
 	if err != nil {
 		t.Fatalf("link nonce: %v", err)
 	}
-	return fx.uc.WalletLink(context.Background(), accountID, msg, signSIWE(t, msg, privKey), "my wallet", SessionMeta{})
+	return fx.uc.WalletLink(context.Background(), accountID, msg, signSIWE(t, msg, privKey), "my wallet", "", SessionMeta{})
 }
 
 func TestWalletLink_Success_FirstWalletBecomesPrimary(t *testing.T) {
@@ -411,7 +420,7 @@ func TestWalletLink_LoginNonce_Rejected(t *testing.T) {
 	// A LOGIN message (no Resources binding, login nonce keyspace) must never
 	// link a wallet — separate keyspaces make the nonce invalid here.
 	msg, _ := fx.uc.WalletNonce(context.Background(), addr2, 43113)
-	_, err := fx.uc.WalletLink(context.Background(), acct.ID, msg, signSIWE(t, msg, key2), "", SessionMeta{})
+	_, err := fx.uc.WalletLink(context.Background(), acct.ID, msg, signSIWE(t, msg, key2), "", "", SessionMeta{})
 	if !errors.Is(err, ErrSIWENonceInvalid) {
 		t.Fatalf("login nonce on link endpoint must fail; got %v", err)
 	}
@@ -427,7 +436,7 @@ func TestWalletLink_BindingForOtherAccount_Rejected(t *testing.T) {
 	if err != nil {
 		t.Fatalf("link nonce: %v", err)
 	}
-	_, err = fx.uc.WalletLink(context.Background(), acctB.ID, msg, signSIWE(t, msg, key2), "", SessionMeta{})
+	_, err = fx.uc.WalletLink(context.Background(), acctB.ID, msg, signSIWE(t, msg, key2), "", "", SessionMeta{})
 	if !errors.Is(err, ErrSIWEBindingMismatch) {
 		t.Fatalf("want ErrSIWEBindingMismatch; got %v", err)
 	}

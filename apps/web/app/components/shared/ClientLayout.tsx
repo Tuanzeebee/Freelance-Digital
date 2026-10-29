@@ -29,6 +29,7 @@ import { canSell, getSession, legacyProfile, logout, restoreSession, selectRole 
 import { setApiLang } from '@/lib/api';
 import { PRIVY_ENABLED } from '@/lib/privy';
 import { readNav, writeNav } from '@/lib/nav';
+import { dropWalletParam, LOGIN_WALLET_PARAM, walletFromUrl } from '@/lib/wallets';
 import FloatingScrollButton from './FloatingScrollButton';
 import DashboardHeader from '../workspace/DashboardHeader';
 import workspaceBackground from '../workspace/workspace-background.module.css';
@@ -203,6 +204,8 @@ export default function ClientLayout() {
     // After hydration on purpose: the static first render must match the server (landing).
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (view && !SIGNED_IN_VIEWS.includes(view)) setCurrentView(view);
+    // Back from the wallet install guide's reload (?wallet=): reopen sign-in over this same page.
+    const loginWallet = walletFromUrl(LOGIN_WALLET_PARAM);
     void restoreSession().then((s) => {
       setIsLoading(false);
       // Back from /oauth/callback: route the fresh session like a modal sign-in.
@@ -223,6 +226,10 @@ export default function ClientLayout() {
         // Signed out meanwhile: ask to sign in instead of showing an empty workspace.
         writeNav({ v: '', role: '', tab: '', job: '' });
         setIsAuthModalOpen(true);
+      }
+      if (loginWallet) {
+        if (s) dropWalletParam(LOGIN_WALLET_PARAM); // already signed in (e.g. in another tab)
+        else setIsAuthModalOpen(true); // AuthView reads and drops the parameter
       }
       navReady.current = true;
     });
