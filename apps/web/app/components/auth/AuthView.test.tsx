@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { privyLogout } from '../../../lib/privy';
 import { siweLogin, verifyMfa, type Session } from '../../../lib/session';
+import { readWalletBrands } from '../../../lib/walletBrand';
 import AuthView from './AuthView';
 import { PrivyLoginContext, type PrivyLogin } from './PrivyLoginGate';
 
@@ -71,6 +72,8 @@ describe('AuthView wallet sign-in', () => {
     expect(w.connectAsync).toHaveBeenCalledTimes(1);
     expect((button as HTMLButtonElement).disabled).toBe(true);
     await act(async()=>resolve({accounts:['0xabc0000000000000000000000000000000000001'],chainId:43113}));
+    // ADR-028: the wallet software is sent so every device shows its icon.
+    await waitFor(()=>expect(siweLogin).toHaveBeenCalledWith('0xabc0000000000000000000000000000000000001',43113,expect.any(Function),'metamask'));
   });
   it('does not reopen a permission prompt when the modal is remounted before the first request finishes',async()=>{
     let resolve!:(value:unknown)=>void;
@@ -92,6 +95,14 @@ describe('AuthView wallet sign-in', () => {
     fireEvent.click(screen.getByRole('button',{name:/MetaMask/}));
     expect((await screen.findByRole('alert')).textContent).toContain('approve or reject the previous request');
     expect(w.connectAsync).toHaveBeenCalledTimes(1);expect(siweLogin).not.toHaveBeenCalled();
+    expect(readWalletBrands('real')).toEqual({});
+  });
+  it('does not remember a brand when the server rejects the signed wallet login',async()=>{
+    vi.mocked(siweLogin).mockRejectedValueOnce(new Error('Login rejected'));
+    render(<AuthView lang="EN" onBack={vi.fn()}/>);
+    fireEvent.click(screen.getByRole('button',{name:/MetaMask/}));
+    await screen.findByRole('alert');
+    expect(readWalletBrands('real')).toEqual({});
   });
   it('replaces Install with Detected when OKX injects after installation, without reloading', async () => {
     vi.useFakeTimers();
@@ -123,9 +134,11 @@ describe('AuthView wallet sign-in', () => {
     fireEvent.click(screen.getByRole('button', { name: new RegExp(name) }));
     await waitFor(() => expect(done).toHaveBeenCalledTimes(1));
     expect(w.connectAsync).toHaveBeenCalledWith({ connector: expect.objectContaining({ id }), chainId: 43113 });
+    expect(readWalletBrands('real')).toEqual({ '0xabc0000000000000000000000000000000000001': id === 'com.okex.wallet' ? 'okx' : 'core' });
   });
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     w.connectors.splice(0, w.connectors.length, { id: 'io.metamask', name: 'MetaMask' });
     w.connectAsync.mockResolvedValue({ accounts: ['0xabc0000000000000000000000000000000000001'], chainId: 43113 });
   });
@@ -147,10 +160,18 @@ describe('AuthView wallet sign-in', () => {
     fireEvent.click(screen.getByRole('button', { name: /MetaMask/ }));
     const input = await screen.findByLabelText('Verification code');
     expect(onAuthSuccess).not.toHaveBeenCalled();
+    expect(readWalletBrands('acc-1')).toEqual({});
+    vi.mocked(verifyMfa).mockRejectedValueOnce(new Error('Incorrect code'));
     fireEvent.change(input, { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await screen.findByRole('alert');
+    expect(readWalletBrands('acc-1')).toEqual({});
+    expect(onAuthSuccess).not.toHaveBeenCalled();
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Confirm' }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(verifyMfa).toHaveBeenCalledWith('mfa-wallet', '123456'));
     await waitFor(() => expect(onAuthSuccess).toHaveBeenCalledTimes(1));
+    expect(readWalletBrands('acc-1')).toEqual({ '0xabc0000000000000000000000000000000000001': 'metamask' });
   });
 
   it('signs in directly when the account has no TOTP', async () => {
@@ -164,7 +185,43 @@ describe('AuthView wallet sign-in', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /MetaMask/ }));
     await waitFor(() => expect(onAuthSuccess).toHaveBeenCalledTimes(1));
+    expect(readWalletBrands('acc-1')).toEqual({ '0xabc0000000000000000000000000000000000001': 'metamask' });
     expect(screen.queryByLabelText('Verification code')).toBeNull();
     expect(verifyMfa).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthView wallet being installed (ADR-029)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    w.connectors.splice(0, w.connectors.length);
+    window.history.replaceState(null, '', '/?v=pricing');
+  });
+  afterEach(() => {
+    cleanup();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('guides in three steps with one same-tab reload back to this page, instead of a new tab', () => {
+    render(<AuthView lang="EN" onBack={vi.fn()} />);
+    fireEvent.click(screen.getByRole('link', { name: /OKX Wallet/ }));
+    const guide = screen.getByRole('status');
+    expect(guide.textContent).toContain('Waiting for OKX Wallet');
+    expect(guide.querySelectorAll('li')).toHaveLength(3);
+    const links = guide.querySelectorAll('a');
+    expect(links).toHaveLength(1);
+    expect(links[0].textContent).toBe('Reload to detect the wallet');
+    expect(links[0].getAttribute('target')).toBeNull();
+    const target = new URL(links[0].getAttribute('href')!);
+    expect(target.searchParams.get('v')).toBe('pricing'); // the page the user was on, not a login page
+    expect(target.searchParams.get('wallet')).toBe('okx');
+    expect(screen.queryByText(/new Prova tab/)).toBeNull();
+  });
+
+  it('comes back from the reload waiting for that wallet and drops the request from the URL', () => {
+    window.history.replaceState(null, '', '/?v=pricing&wallet=core');
+    render(<AuthView lang="EN" onBack={vi.fn()} />);
+    expect(screen.getByRole('status').textContent).toContain('Waiting for Core');
+    expect(window.location.search).toBe('?v=pricing');
   });
 });

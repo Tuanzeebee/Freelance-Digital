@@ -21,6 +21,7 @@ import { assetRegistryAbi } from '@/lib/registry';
 import { PRIVY_CONNECTOR_ID, privyWalletAddress } from '@/lib/privyWallet';
 import { ensureWalletSession, useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
+import { walletBrandForConnector } from '@/lib/walletBrand';
 
 export type Lang = 'VN' | 'EN';
 export const t = (lang: Lang, vn: string, en: string) => (lang === 'VN' ? vn : en);
@@ -892,7 +893,7 @@ export function TxStatus({ lang, hash, explorer }: { lang: Lang; hash?: `0x${str
  * extension needed; any other wallet through the injected one.
  */
 export function useWalletGate() {
-  const { address, chainId, isConnected } = useAccount();
+  const { address, chainId, isConnected, connector: activeConnector } = useAccount();
   const { connectAsync, connectors } = useConnect();
   const { switchAccountAsync } = useSwitchAccount();
   const { switchChainAsync } = useSwitchChain();
@@ -917,12 +918,14 @@ export function useWalletGate() {
     const target = session?.wallet?.toLowerCase() ?? (embedded && session?.wallets.includes(embedded) ? embedded : undefined);
     const connector = (target && target === embedded && connectors.find((c) => c.id === PRIVY_CONNECTOR_ID)) || connectors[0];
     let addr = address;
+    let used = activeConnector;
     if (!isConnected || !addr || (target && addr.toLowerCase() !== target)) {
       if (!connector) throw new Error('No browser wallet found. Install MetaMask.');
       addr = await connect(connector);
+      used = connector;
     }
     if (chainId !== CHAIN.id) await switchChainAsync({ chainId: CHAIN.id });
-    await ensureWalletSession(addr, CHAIN.id, (message) => signMessageAsync({ message, account: addr }));
+    await ensureWalletSession(addr, CHAIN.id, (message) => signMessageAsync({ message, account: addr }), used && walletBrandForConnector(used.id));
     return addr;
   }
   return { ready, address, ensure };

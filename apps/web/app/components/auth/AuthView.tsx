@@ -13,10 +13,12 @@ import { errorMessage } from '@/lib/api';
 import { privyLogout } from '@/lib/privy';
 import { Session, isFreshAccount, legacyProfile, needsOnboarding, siweLogin, verifyMfa } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
-import { SupportedWallet, SUPPORTED_WALLETS, pickWallets, installedWalletProviders } from '@/lib/wallets';
+import { dropWalletParam, installedWalletProviders, LOGIN_WALLET_PARAM, pickWallets, SupportedWallet, urlWithWallet, walletFromUrl } from '@/lib/wallets';
+import { rememberWalletBrand, type WalletBrand } from '@/lib/walletBrand';
 import { useWalletDiscovery } from '@/lib/walletDiscovery';
 import { CoreWalletLogo, MetaMaskLogo, OkxLogo } from '@/app/components/shared/WalletLogos';
 import WalletOnlyView from '@/app/components/wallet/WalletOnlyView';
+import WalletInstallGuide from '@/app/components/shared/WalletInstallGuide';
 import { PrivyLoginContext } from './PrivyLoginGate';
 
 export interface AuthUserData {
@@ -88,6 +90,7 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
   const [formStep, setStep] = useState<'email' | 'otp'>('email');
   // A wallet (SIWE) sign-in on a TOTP-enabled account; the Privy one lives in its context.
   const [walletMfaToken, setWalletMfaToken] = useState<string | null>(null);
+  const pendingWalletBrand = useRef<{ address: string; brand: WalletBrand } | null>(null);
   const step: Step = privy?.status === 'mfa' || walletMfaToken ? 'mfa' : formStep;
   const restricted = privy?.status === 'restricted';
   const picking = step !== 'mfa' && !restricted;
@@ -99,11 +102,9 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
   const busy = busyKey ?? (privy?.status === 'exchanging' ? 'verify' : null);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
-  const [installing, setInstalling] = useState<SupportedWallet | null>(() => {
-    if (typeof window === 'undefined') return null;
-    const requested = new URLSearchParams(window.location.search).get('wallet');
-    return SUPPORTED_WALLETS.find(wallet=>wallet.id===requested) || null;
-  });
+  // The wallet whose install page was opened, or the one ?wallet= names after the guide's reload.
+  const [installing, setInstalling] = useState<SupportedWallet | null>(() => walletFromUrl(LOGIN_WALLET_PARAM) ?? null);
+  useEffect(() => dropWalletParam(LOGIN_WALLET_PARAM), []);
   useWalletDiscovery(installedWalletProviders);
 
   const { address, connector: activeConnector } = useAccount();
@@ -123,6 +124,7 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
     // Closing the TOTP step abandons the half-done Privy login; closing wallet-only
     // mode ends it too, or the next person on this computer gets Export key.
     if (mfaPending || restricted) void privyLogout();
+    pendingWalletBrand.current = null;
     onBack();
   }, [mfaPending, restricted, onBack]);
 
@@ -154,6 +156,7 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
     run(w.id, async () => {
       if (walletLoginInFlight) throw Object.assign(new Error('Wallet request pending'), { code: -32002 });
       walletLoginInFlight = true;
+      pendingWalletBrand.current = null;
       try {
         let addr = activeConnector?.id === connector.id ? address : undefined;
         if (!addr) {
@@ -164,11 +167,13 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
           await switchChainAsync({ connector, chainId: CHAIN.id });
         }
         const account = addr;
-        const out = await siweLogin(account, CHAIN.id, (message) => signMessageAsync({ message, account, connector }));
+        const out = await siweLogin(account, CHAIN.id, (message) => signMessageAsync({ message, account, connector }), w.id);
         if ('mfaToken' in out) {
+          pendingWalletBrand.current = { address: account, brand: w.id };
           setCode('');
           setWalletMfaToken(out.mfaToken);
         } else {
+          rememberWalletBrand(out.session.accountId, account, w.id);
           done(out.session);
         }
       } finally {
@@ -191,7 +196,13 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
     if (step === 'email') sendCode();
     // Signs in to Privy only: PrivyLoginGate then exchanges it for a Prova session.
     if (step === 'otp') run('verify', async () => { await privy?.verifyEmailCode(code); setCode(''); });
-    if (step === 'mfa') run('verify', async () => done(await verifyMfa(walletMfaToken ?? privy?.mfaToken ?? '', code)));
+    if (step === 'mfa') run('verify', async () => {
+      const session = await verifyMfa(walletMfaToken ?? privy?.mfaToken ?? '', code);
+      const observed = pendingWalletBrand.current;
+      if (walletMfaToken && observed) rememberWalletBrand(session.accountId, observed.address, observed.brand);
+      pendingWalletBrand.current = null;
+      done(session);
+    });
   };
 
   const title = restricted
@@ -275,11 +286,9 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
             ),
           )}
           {errorAlert}
-          {installing && !wallets.find(choice=>choice.wallet.id===installing.id)?.connector && <div role="status" className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950 text-sm space-y-2">
-            <p>{tr('Đang chờ '+installing.name+'. Sau khi cài, hãy hoàn tất tạo ví và mở khóa tiện ích. Prova đang tự kiểm tra kết nối.', 'Waiting for '+installing.name+'. Finish creating and unlocking the extension. Prova is checking automatically.')}</p>
-            <p>{tr('Nếu trình duyệt chưa cấp quyền cho tab này, tiếp tục ở tab Prova mới; không cần xóa cache.', 'If this browser has not injected the wallet into this tab, continue in a new Prova tab. No cache clearing is needed.')}</p>
-            <a className="block font-bold text-blue-600" href={'/?v=login&wallet='+installing.id} target="_blank" rel="noopener noreferrer">{tr('Tiếp tục kết nối ví trong tab Prova mới', 'Continue connecting in a new Prova tab')}</a>
-          </div>}
+          {/* Only on the wallet picker, so never in the middle of the TOTP step. */}
+          {installing && !wallets.find(choice=>choice.wallet.id===installing.id)?.connector &&
+            <WalletInstallGuide wallet={installing} reloadHref={urlWithWallet(LOGIN_WALLET_PARAM, installing)} lang={lang} />}
           <p className="text-[11px] text-text-muted">
             {tr('Cài tiện ích ví, tạo hoặc mở khóa ví, rồi quay lại Prova. Trạng thái tự cập nhật khi ví kết nối với trang; sau đó chọn ví và ký thông điệp để đăng nhập.', 'Install the extension, create or unlock your wallet, then return to Prova. Its status updates when the wallet becomes available; select it and sign a message to log in.')}
           </p>

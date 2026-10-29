@@ -402,6 +402,10 @@ func mapAuthError(c *fiber.Ctx, err error) error {
 		return Fail(c, fiber.StatusForbidden, "EMBEDDED_WALLET_USE_PRIVY", "ví nhúng chỉ đăng nhập được bằng Google, GitHub hoặc mã email")
 	case errors.Is(err, usecase.ErrWalletNotFound):
 		return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "không tìm thấy ví")
+	case errors.Is(err, usecase.ErrWalletTypeInvalid):
+		return Fail(c, fiber.StatusBadRequest, "WALLET_TYPE_INVALID", "loại ví phải là metamask, okx hoặc core; ví nhúng không đổi được")
+	case errors.Is(err, usecase.ErrEmbeddedWalletUnlink):
+		return Fail(c, fiber.StatusConflict, "WALLET_EMBEDDED_LOCKED", "ví nhúng gắn với phương thức đăng nhập Privy nên không gỡ được")
 	case errors.Is(err, usecase.ErrEmailTaken):
 		return Fail(c, fiber.StatusConflict, "EMAIL_TAKEN", "email đã được đăng ký")
 	case errors.Is(err, usecase.ErrUsernameTaken):

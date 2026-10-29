@@ -372,11 +372,11 @@ func (h *ProfileHandler) listPortfolio(c *fiber.Ctx) error {
 	}
 	limit := c.QueryInt("limit", 20)
 	offset := c.QueryInt("offset", 0)
-	items, err := h.portfolio.ListPortfolio(c.Context(), c.Params("username"), viewer, limit, offset)
+	page, err := h.portfolio.ListPortfolio(c.Context(), c.Params("username"), viewer, c.Query("kind"), limit, offset)
 	if err != nil {
 		return mapProfileError(c, err)
 	}
-	return OK(c, fiber.Map{"items": items, "limit": limit, "offset": offset})
+	return OK(c, fiber.Map{"items": page.Items, "counts": page.Counts, "kind": c.Query("kind"), "limit": limit, "offset": offset})
 }
 
 // ---- internal: GET /internal/public-profiles?account_ids= (notification/dispute) ----
@@ -536,6 +536,11 @@ func (h *ProfileHandler) internalKYCImage(c *fiber.Ctx) error {
 // ---- error mapping (02 spec §3 note: reuse Module 01 §8 format) ----
 
 func mapProfileError(c *fiber.Ctx, err error) error {
+	// One invalid field: its own code, so the client shows the message under that field.
+	var field *usecase.FieldError
+	if errors.As(err, &field) {
+		return Fail(c, fiber.StatusBadRequest, field.Code, field.Field+" is invalid")
+	}
 	switch {
 	case errors.Is(err, usecase.ErrProfileNotFound):
 		return Fail(c, fiber.StatusNotFound, "PROFILE_NOT_FOUND", "profile not found")

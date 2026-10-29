@@ -57,10 +57,19 @@ type AccountWallet struct {
 	ID            uuid.UUID  `json:"id"`
 	AccountID     uuid.UUID  `json:"account_id"`
 	WalletAddress string     `json:"wallet_address"`
-	WalletType    string     `json:"wallet_type"`
+	WalletType    string     `json:"wallet_type"` // WalletType* below; empty = not yet observed
 	ChainID       int64      `json:"chain_id"`
 	Label         string     `json:"label,omitempty"`
 	IsPrimary     bool       `json:"is_primary"`
 	VerifiedAt    *time.Time `json:"verified_at,omitempty"`
 	CreatedAt     time.Time  `json:"created_at"`
 }
+
+// account_wallets.wallet_type: the wallet software holding the address
+// (display metadata, ADR-028). Embedded is set by Privy only and never changes.
+const (
+	WalletTypeMetaMask = "metamask"
+	WalletTypeOKX      = "okx"
+	WalletTypeCore     = "core"
+	WalletTypeEmbedded = "embedded"
+)

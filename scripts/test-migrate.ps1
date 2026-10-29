@@ -36,8 +36,39 @@ try {
     $failed = $false
     try { & "$PSScriptRoot/migrate.ps1" } catch { $failed = $_.Exception.Message -like '*exit code 7*' }
     if (-not $failed) { throw 'Migration failure was not propagated.' }
-    Write-Host 'Migration argument and failure checks passed (no database accessed).'
+
+    # Without DATABASE_URL: localhost:5432 belongs to another PostgreSQL, the container is also on 5433.
+    $env:DATABASE_URL = ''
+    function global:docker {
+        if ($args[0] -eq 'compose') { return 'pg-container' }
+        if ($args[0] -eq 'port') { return @('0.0.0.0:5432', '0.0.0.0:5433', '[::]:5432', '[::]:5433') }
+    }
+    function global:migrate {
+        if ($args[-1] -eq 'version') {
+            $global:migrationTestProbes += ,$args[3]
+            if ($args[3] -like '*@localhost:5433/*') { $global:LASTEXITCODE = 1; return 'error: no migration' }
+            $global:LASTEXITCODE = 1; return 'error: failed to open database: pq: password authentication failed for user "freelance"'
+        }
+        $global:migrationTestCalls += ,@($args)
+        $global:LASTEXITCODE = 0
+    }
+    $global:migrationTestCalls = @(); $global:migrationTestProbes = @()
+    & "$PSScriptRoot/migrate.ps1" -Direction up
+    if ($global:migrationTestProbes.Count -ne 2) { throw 'Each published port must be probed once, in order, until one logs in.' }
+    if ($global:migrationTestCalls.Count -ne $expectedCount) { throw 'Not every service was migrated after the port probe.' }
+    foreach ($call in $global:migrationTestCalls) {
+        if ($call[3] -notlike 'postgres://freelance:freelance@localhost:5433/freelance?sslmode=disable&x-migrations-table=*') {
+            throw 'Migrations must use the published port that accepted the login.'
+        }
+    }
+
+    function global:migrate { $global:LASTEXITCODE = 1; 'error: failed to open database' }
+    $failed = $false
+    try { & "$PSScriptRoot/migrate.ps1" } catch { $failed = $_.Exception.Message -like "*Cannot log in*5432, 5433*" }
+    if (-not $failed) { throw 'An unreachable database must name the ports it tried.' }
+    Write-Host 'Migration argument, port discovery and failure checks passed (no database accessed).'
 } finally {
     $env:DATABASE_URL = $originalUrl
-    Remove-Item Function:migrate
+    Remove-Item Function:migrate -ErrorAction SilentlyContinue
+    Remove-Item Function:docker -ErrorAction SilentlyContinue
 }

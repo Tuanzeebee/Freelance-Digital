@@ -10,7 +10,7 @@ const injected = { id: 'injected', name: 'Injected' };
 const privy = { id: 'privy', name: 'Prova Wallet' };
 
 const s = vi.hoisted(() => ({
-  account: {} as { address?: string; chainId?: number; isConnected?: boolean },
+  account: {} as { address?: string; chainId?: number; isConnected?: boolean; connector?: { id: string } },
   session: null as Session | null,
   embedded: undefined as string | undefined,
   connectAsync: vi.fn(),
@@ -48,7 +48,16 @@ describe('useWalletGate', () => {
     s.session = session(EMBEDDED, [EMBEDDED]);
     expect(await renderHook(() => useWalletGate()).result.current.ensure()).toBe(EMBEDDED);
     expect(s.connectAsync).toHaveBeenCalledWith(expect.objectContaining({ connector: privy }));
-    expect(ensureWalletSession).toHaveBeenCalledWith(EMBEDDED, 43113, expect.any(Function));
+    // The Privy connector is no extension brand; its embedded type is set by the server.
+    expect(ensureWalletSession).toHaveBeenCalledWith(EMBEDDED, 43113, expect.any(Function), undefined);
+  });
+
+  it('links an extension wallet together with the wallet software it is connected through', async () => {
+    s.account = { address: METAMASK, chainId: 43113, isConnected: true, connector: { id: 'io.metamask' } };
+    s.session = session(undefined, []);
+    await renderHook(() => useWalletGate()).result.current.ensure();
+    expect(s.connectAsync).not.toHaveBeenCalled();
+    expect(ensureWalletSession).toHaveBeenCalledWith(METAMASK, 43113, expect.any(Function), 'metamask');
   });
 
   it('a Prova wallet attached after the token was minted is still the one to connect', async () => {

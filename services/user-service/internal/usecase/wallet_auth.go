@@ -38,6 +38,8 @@ var (
 	// ErrEmbeddedWalletUsePrivy: a Privy embedded wallet never signs in by SIWE;
 	// only /auth/privy/exchange, which has the TOTP gate, logs it in (R23).
 	ErrEmbeddedWalletUsePrivy = errors.New("embedded wallet signs in through Privy only")
+	ErrWalletTypeInvalid      = errors.New("wallet type must be metamask, okx or core")
+	ErrEmbeddedWalletUnlink   = errors.New("embedded wallet cannot be unlinked")
 )
 
 const (
@@ -50,6 +52,16 @@ const (
 
 func loginNonceKey(addr, nonce string) string { return "auth:nonce:" + addr + ":" + nonce }
 func linkNonceKey(addr, nonce string) string  { return "auth:noncelink:" + addr + ":" + nonce }
+
+// checkWalletType accepts the wallet software a client reports for an external
+// wallet: empty (unknown) or a supported brand. Embedded is Privy's alone.
+func checkWalletType(walletType string) error {
+	switch walletType {
+	case "", entity.WalletTypeMetaMask, entity.WalletTypeOKX, entity.WalletTypeCore:
+		return nil
+	}
+	return ErrWalletTypeInvalid
+}
 
 func (u *AuthUsecase) chainAllowed(chainID int64) bool {
 	for _, id := range u.siweChainIDs {
@@ -164,7 +176,11 @@ func (u *AuthUsecase) WalletNonce(ctx context.Context, address string, chainID i
 // the default role (decision D2). guardAccountLoginable gates existing
 // accounts (§6.3), and a TOTP-enabled account gets the MFA step like every
 // other login method: the wallet signature is the first factor only.
-func (u *AuthUsecase) WalletVerify(ctx context.Context, message, signature string, meta SessionMeta) (*AuthOutput, error) {
+// walletType is the reported wallet software (display only), "" when unknown.
+func (u *AuthUsecase) WalletVerify(ctx context.Context, message, signature, walletType string, meta SessionMeta) (*AuthOutput, error) {
+	if err := checkWalletType(walletType); err != nil {
+		return nil, fmt.Errorf("AuthUsecase.WalletVerify: %w", err)
+	}
 	msg, lowerAddr, err := u.verifySIWE(ctx, message, signature, loginNonceKey)
 	if err != nil {
 		return nil, fmt.Errorf("AuthUsecase.WalletVerify: %w", err)
@@ -187,6 +203,12 @@ func (u *AuthUsecase) WalletVerify(ctx context.Context, message, signature strin
 		if err := u.guardAccountLoginable(acct); err != nil {
 			return nil, err
 		}
+		if walletType != "" && walletType != wallet.WalletType {
+			// Display metadata: a failed write must never block the login.
+			if err := u.wallets.SetType(ctx, acct.ID, wallet.ID, walletType); err != nil {
+				log.Printf("AuthUsecase.WalletVerify: set wallet type: %v", err)
+			}
+		}
 		if acct.TOTPEnabled {
 			mfaToken, err := u.issueMFAToken(ctx, acct.ID)
 			if err != nil {
@@ -202,7 +224,7 @@ func (u *AuthUsecase) WalletVerify(ctx context.Context, message, signature strin
 		return u.issueSession(ctx, acct, []string{"wallet"}, meta)
 
 	case errors.Is(err, repository.ErrNotFound):
-		acct, err := u.autoRegisterWalletAccount(ctx, lowerAddr, int64(msg.GetChainID()), meta)
+		acct, err := u.autoRegisterWalletAccount(ctx, lowerAddr, int64(msg.GetChainID()), walletType, meta)
 		if err != nil {
 			return nil, fmt.Errorf("AuthUsecase.WalletVerify: %w", err)
 		}
@@ -215,7 +237,7 @@ func (u *AuthUsecase) WalletVerify(ctx context.Context, message, signature strin
 
 // autoRegisterWalletAccount implements D2: connect-wallet-is-enough UX, but
 // the account starts as pending_profile until an email is added (Module 02).
-func (u *AuthUsecase) autoRegisterWalletAccount(ctx context.Context, lowerAddr string, chainID int64, meta SessionMeta) (*entity.Account, error) {
+func (u *AuthUsecase) autoRegisterWalletAccount(ctx context.Context, lowerAddr string, chainID int64, walletType string, meta SessionMeta) (*entity.Account, error) {
 	id, err := uuid.NewV7()
 	if err != nil {
 		return nil, fmt.Errorf("autoRegisterWalletAccount: id: %w", err)
@@ -245,7 +267,7 @@ func (u *AuthUsecase) autoRegisterWalletAccount(ctx context.Context, lowerAddr s
 		if err := r.Wallets.Create(ctx, &entity.AccountWallet{
 			AccountID:     acct.ID,
 			WalletAddress: lowerAddr,
-			WalletType:    "metamask",
+			WalletType:    walletType,
 			ChainID:       chainID,
 			IsPrimary:     true,
 			VerifiedAt:    &now,
@@ -282,7 +304,10 @@ func (u *AuthUsecase) WalletLinkNonce(ctx context.Context, accountID uuid.UUID, 
 
 // WalletLink verifies the signed link message and attaches the wallet to the
 // calling account. The message's Resources binding must name that account.
-func (u *AuthUsecase) WalletLink(ctx context.Context, accountID uuid.UUID, message, signature, label string, meta SessionMeta) (*entity.AccountWallet, error) {
+func (u *AuthUsecase) WalletLink(ctx context.Context, accountID uuid.UUID, message, signature, label, walletType string, meta SessionMeta) (*entity.AccountWallet, error) {
+	if err := checkWalletType(walletType); err != nil {
+		return nil, fmt.Errorf("AuthUsecase.WalletLink: %w", err)
+	}
 	msg, lowerAddr, err := u.verifySIWE(ctx, message, signature, linkNonceKey)
 	if err != nil {
 		return nil, fmt.Errorf("AuthUsecase.WalletLink: %w", err)
@@ -306,7 +331,7 @@ func (u *AuthUsecase) WalletLink(ctx context.Context, accountID uuid.UUID, messa
 	wallet := &entity.AccountWallet{
 		AccountID:     accountID,
 		WalletAddress: lowerAddr,
-		WalletType:    "metamask",
+		WalletType:    walletType,
 		ChainID:       int64(msg.GetChainID()),
 		Label:         label,
 		IsPrimary:     existing == 0,
@@ -350,6 +375,7 @@ func (u *AuthUsecase) ListWallets(ctx context.Context, accountID uuid.UUID) ([]e
 
 // UnlinkWallet removes a wallet. A wallet-only account (no password) may
 // never drop its last wallet — that would strand it with zero credentials.
+// A Privy embedded wallet stays: the next Privy login would re-attach it.
 func (u *AuthUsecase) UnlinkWallet(ctx context.Context, accountID, walletID uuid.UUID, meta SessionMeta) error {
 	wallet, err := u.wallets.GetByID(ctx, walletID)
 	if errors.Is(err, repository.ErrNotFound) {
@@ -360,6 +386,9 @@ func (u *AuthUsecase) UnlinkWallet(ctx context.Context, accountID, walletID uuid
 	}
 	if wallet.AccountID != accountID {
 		return ErrWalletNotFound // never reveal other accounts' wallet ids
+	}
+	if wallet.WalletType == entity.WalletTypeEmbedded {
+		return ErrEmbeddedWalletUnlink
 	}
 
 	acct, err := u.accounts.GetByID(ctx, accountID)
@@ -378,6 +407,7 @@ func (u *AuthUsecase) UnlinkWallet(ctx context.Context, accountID, walletID uuid
 		if err := r.Wallets.Delete(ctx, wallet.ID); err != nil {
 			return err
 		}
+		newPrimary := ""
 		if wallet.IsPrimary {
 			// Promote the oldest remaining wallet, or clear the cached column.
 			remaining, err := r.Wallets.ListByAccount(ctx, accountID)
@@ -388,11 +418,17 @@ func (u *AuthUsecase) UnlinkWallet(ctx context.Context, accountID, walletID uuid
 				if err := r.Wallets.SetPrimary(ctx, accountID, remaining[0].ID); err != nil {
 					return err
 				}
-				return r.Accounts.SetPrimaryWallet(ctx, accountID, remaining[0].WalletAddress)
+				newPrimary = remaining[0].WalletAddress
 			}
-			return r.Accounts.SetPrimaryWallet(ctx, accountID, "")
+			if err := r.Accounts.SetPrimaryWallet(ctx, accountID, newPrimary); err != nil {
+				return err
+			}
 		}
-		return nil
+		// Mirrors auth.wallet.linked so consumers drop the address in the same commit.
+		return r.Outbox.Insert(ctx, "auth.wallet.unlinked", map[string]any{
+			"account_id": accountID, "address": wallet.WalletAddress, "was_primary": wallet.IsPrimary,
+			"new_primary": newPrimary, "at": u.now(),
+		})
 	})
 	if err != nil {
 		return fmt.Errorf("AuthUsecase.UnlinkWallet: %w", err)
@@ -407,4 +443,38 @@ func (u *AuthUsecase) logSIWEConfig() {
 		log.Printf("WARNING: SIWE config incomplete (domain=%q uri=%q chains=%v) — wallet auth will reject requests",
 			u.siweDomain, u.siweURI, u.siweChainIDs)
 	}
+}
+
+// SetWalletType records the wallet software of one of the caller's external
+// wallets: wallets linked before it was captured, or later opened in another
+// wallet app. Display metadata only, so no signature; embedded never changes.
+func (u *AuthUsecase) SetWalletType(ctx context.Context, accountID, walletID uuid.UUID, walletType string) (*entity.AccountWallet, error) {
+	if walletType == "" {
+		return nil, fmt.Errorf("AuthUsecase.SetWalletType: %w", ErrWalletTypeInvalid)
+	}
+	if err := checkWalletType(walletType); err != nil {
+		return nil, fmt.Errorf("AuthUsecase.SetWalletType: %w", err)
+	}
+	wallet, err := u.wallets.GetByID(ctx, walletID)
+	if errors.Is(err, repository.ErrNotFound) || (err == nil && wallet.AccountID != accountID) {
+		return nil, ErrWalletNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("AuthUsecase.SetWalletType: %w", err)
+	}
+	if wallet.WalletType == entity.WalletTypeEmbedded {
+		return nil, fmt.Errorf("AuthUsecase.SetWalletType: %w", ErrWalletTypeInvalid)
+	}
+	if wallet.WalletType == walletType {
+		return wallet, nil
+	}
+	if err := u.wallets.SetType(ctx, accountID, walletID, walletType); err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, ErrWalletNotFound
+		}
+		return nil, fmt.Errorf("AuthUsecase.SetWalletType: %w", err)
+	}
+	updated := *wallet
+	updated.WalletType = walletType
+	return &updated, nil
 }

@@ -39,13 +39,23 @@ describe('homepage header avatar',()=>{
  });
  it.each([false,true])('uses the real photo with the mobile menu open=%s',mobile=>{
   const {rerender}=render(<Header {...props} isMobileMenuOpen={mobile}/>);
-  expect(screen.queryByRole('link',{name:'Dashboard'})).toBeNull();
+  expect(screen.getAllByRole('link',{name:'Dashboard'}).length).toBe(mobile?2:1);
   expect(screen.queryByRole('button',{name:/^(Dashboard|Open Dashboard)$/})).toBeNull();
   const photos=screen.getAllByRole('img',{name:'Your profile photo'});
   expect(photos.length).toBe(1);
   for(const photo of photos) expect(photo.getAttribute('src')).toBe(m.avatar);
   m.avatar='https://example.com/updated.jpg';rerender(<Header {...props} isMobileMenuOpen={mobile}/>);
   for(const photo of screen.getAllByRole('img',{name:'Your profile photo'})) expect(photo.getAttribute('src')).toBe(m.avatar);
+ });
+ it.each(['landing','aimatching','products'] as const)('opens the dashboard from the %s navbar',currentView=>{
+  const openDashboard=vi.fn();
+  render(<Header {...props} currentView={currentView} onDashboardClick={openDashboard}/>);
+  fireEvent.click(screen.getByRole('link',{name:'Dashboard'}));
+  expect(openDashboard).toHaveBeenCalledOnce();
+ });
+ it('hides the dashboard on the landing page when signed out',()=>{
+  render(<Header {...props} currentUser={null} currentView="landing"/>);
+  expect(screen.queryByRole('link',{name:'Dashboard'})).toBeNull();
  });
  it('keeps the account menu usable if the avatar is missing or fails',()=>{
   const {rerender}=render(<Header {...props}/>);

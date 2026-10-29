@@ -15,7 +15,7 @@ import (
 
 func TestWalletVerify_MalformedMessage_Rejected(t *testing.T) {
 	fx := newAuthFixture(t)
-	_, err := fx.uc.WalletVerify(context.Background(), "not a siwe message at all", "0x00", SessionMeta{})
+	_, err := fx.uc.WalletVerify(context.Background(), "not a siwe message at all", "0x00", "", SessionMeta{})
 	if !errors.Is(err, ErrSIWEBadMessage) {
 		t.Fatalf("want ErrSIWEBadMessage; got %v", err)
 	}
@@ -24,7 +24,7 @@ func TestWalletVerify_MalformedMessage_Rejected(t *testing.T) {
 func TestWalletVerify_EmptySignature_Rejected(t *testing.T) {
 	fx := newAuthFixture(t)
 	msg, _ := fx.uc.WalletNonce(context.Background(), addr1, 43113)
-	_, err := fx.uc.WalletVerify(context.Background(), msg, "0xdeadbeef", SessionMeta{})
+	_, err := fx.uc.WalletVerify(context.Background(), msg, "0xdeadbeef", "", SessionMeta{})
 	if !errors.Is(err, ErrSIWEBadSignature) {
 		t.Fatalf("want ErrSIWEBadSignature; got %v", err)
 	}
@@ -59,7 +59,7 @@ func TestWalletLink_ExpiredLinkMessage_Rejected(t *testing.T) {
 	sig := signSIWE(t, msg, key2)
 
 	fx.uc.now = func() time.Time { return t0.Add(6 * time.Minute) } // TTL is 5m
-	_, err = fx.uc.WalletLink(context.Background(), acct.ID, msg, sig, "", SessionMeta{})
+	_, err = fx.uc.WalletLink(context.Background(), acct.ID, msg, sig, "", "", SessionMeta{})
 	if !errors.Is(err, ErrSIWEExpired) {
 		t.Fatalf("want ErrSIWEExpired; got %v", err)
 	}
@@ -114,7 +114,7 @@ func TestWalletVerify_StatusDeleted_LooksLikeInvalidCredentials(t *testing.T) {
 	fx.accounts.accounts[out.Account.ID].Status = entity.StatusDeleted
 
 	msg, _ := fx.uc.WalletNonce(context.Background(), addr1, 43113)
-	_, err := fx.uc.WalletVerify(context.Background(), msg, signSIWE(t, msg, key1), SessionMeta{})
+	_, err := fx.uc.WalletVerify(context.Background(), msg, signSIWE(t, msg, key1), "", SessionMeta{})
 	if !errors.Is(err, ErrInvalidCredentials) {
 		t.Fatalf("want ErrInvalidCredentials for deleted account; got %v", err)
 	}

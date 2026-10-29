@@ -17,7 +17,7 @@ describe('profile API forms',()=>{
    return {id:'self',username:'self',skills:[]};
   });
   mount(<ProfileSkillsEditor lang="EN"/>);await screen.findByText('React');
-  fireEvent.click(screen.getByRole('checkbox',{name:'React'}));fireEvent.click(screen.getByText('Save skills'));
+  fireEvent.click(screen.getByRole('button',{name:'React'}));fireEvent.click(screen.getByRole('button',{name:'Save skills'}));
   await waitFor(()=>expect(api).toHaveBeenCalledWith('/profiles/me/skills',{method:'PUT',body:{skills:[{skill_id:'skill-react',level:'beginner',years:0}]}}));
  });
  it('submits the actual KYC file and refreshes the real submission status',async()=>{
