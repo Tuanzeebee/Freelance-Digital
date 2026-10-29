@@ -1,4 +1,4 @@
-# ADR-028: Docker memory — dev on WSL2, production on one 8 GB VPS
+# ADR-030: Docker memory — dev on WSL2, production on one 8 GB VPS
 
 Measured 2026-10-27 on the dev machine (Windows 11, 16 GB, WSL 2.7.3 capped at
 6 GB, Docker Desktop engine 29.8). Same timeline each run: Docker idle → start →
@@ -35,9 +35,9 @@ Dev (`make up-full` unchanged):
 
 Production (`docker-compose.prod.yml` + `docker-compose.images.yml`, Compose ≥ 2.24.4):
 - The server never builds: `make images-push` (or CI) builds and pushes
-  `<registry>/fdasmart-<component>:<tag>`; the deploy (ADR-029: `scripts/deploy.sh`) pulls and runs
+  `<registry>/fdasmart-<component>:<tag>`; the deploy (ADR-031: `scripts/deploy.sh`) pulls and runs
   `up -d --no-build`. ai-service's artifacts come from a versioned release
-  (ADR-029), so CI builds it too.
+  (ADR-031), so CI builds it too.
 - `restart: unless-stopped` (one-shots keep "no"), logs 3×10 MB, 30 s stop grace
   for Postgres/RabbitMQ; only web 3000, gateway 8080 and MinIO 9000 public, the rest
   on 127.0.0.1; `APP_ENV=production`, no dev credential fallbacks, mailhog off.

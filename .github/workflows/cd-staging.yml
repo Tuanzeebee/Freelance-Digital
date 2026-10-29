@@ -85,7 +85,7 @@ jobs:
             *.cache-to=type=gha,mode=max,scope=${{ matrix.component }}
 
   # Deploys this commit over SSH; scripts/deploy.sh rolls back to the previous release
-  # if it fails. Docs: docs/runbooks/deploy.md, ADR-029.
+  # if it fails. Docs: docs/runbooks/deploy.md, ADR-031.
   deploy-staging:
     name: Deploy
     needs: images
