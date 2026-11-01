@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import UserManagementView from './UserManagementView';
+import KycReviewView from './KycReviewView';
 import {  
   ShieldAlert, 
   Brain, 
@@ -34,8 +35,8 @@ interface AdminWorkspaceViewProps {
 }
 
 export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspaceViewProps) {
-  // Current active sub-flow: 'verify' | 'slash' | 'reject' | 'dispute' | 'users'
-  const [activeFlow, setActiveFlow] = useState<'verify' | 'slash' | 'reject' | 'dispute' | 'users'>('verify');
+  // Current active sub-flow: 'verify' | 'slash' | 'reject' | 'dispute' | 'users' | 'kyc'
+  const [activeFlow, setActiveFlow] = useState<'verify' | 'slash' | 'reject' | 'dispute' | 'users' | 'kyc'>('verify');
   
   // Custom states for interactivity
   const [rejectReason, setRejectReason] = useState<string>('Bằng chứng không đủ thuyết phục');
@@ -190,6 +191,7 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                 { id: 'verify', label: lang === 'VN' ? 'AI Verify Vi phạm' : 'AI Verify Vi phạm', icon: Brain, flowId: 'verify' },
                 { id: 'disputes', label: lang === 'VN' ? 'Tranh chấp' : 'Tranh chấp', icon: Gavel, flowId: 'dispute' },
                 { id: 'users', label: lang === 'VN' ? 'Quản lý người dùng' : 'User Management', icon: User, flowId: 'users' },
+                { id: 'kyc', label: lang === 'VN' ? 'Duyệt KYC' : 'KYC Review', icon: Shield, flowId: 'kyc' },
                 { id: 'assets', label: lang === 'VN' ? 'Quản lý Asset' : 'Quản lý Asset', icon: FolderGit, disabled: true },
                 { id: 'escrow', label: lang === 'VN' ? 'Quản lý Escrow' : 'Quản lý Escrow', icon: Wallet, disabled: true },
                 { id: 'reports-stat', label: lang === 'VN' ? 'Báo cáo' : 'Báo cáo', icon: TrendingUp, disabled: true },
@@ -200,7 +202,8 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                 const isItemActive = 
                   (item.flowId === 'verify' && activeFlow === 'verify') || 
                   (item.flowId === 'dispute' && ['slash', 'reject', 'dispute'].includes(activeFlow)) ||
-                  (item.flowId === 'users' && activeFlow === 'users');
+                  (item.flowId === 'users' && activeFlow === 'users') ||
+                  (item.flowId === 'kyc' && activeFlow === 'kyc');
                 
                 return (
                   <button
@@ -1302,6 +1305,12 @@ export default function AdminWorkspaceView({ lang, theme, onBack }: AdminWorkspa
                   lang={lang} 
                   theme={theme} 
                 />
+              </motion.div>
+            )}
+
+            {activeFlow === 'kyc' && (
+              <motion.div key="flow-kyc" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }}>
+                <KycReviewView lang={lang} />
               </motion.div>
             )}
           </AnimatePresence>

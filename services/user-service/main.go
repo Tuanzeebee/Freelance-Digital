@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"log"
 	"os"
 	"os/signal"
@@ -200,7 +202,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("kyc cipher: %v", err)
 	}
-	kycStore, err := storage.NewDisk(cfg.KYCDir, "") // no public URL — never served
+	kycStore, err := newKYCStore(cfg)
 	if err != nil {
 		log.Fatalf("kyc storage: %v", err)
 	}
@@ -210,6 +212,8 @@ func main() {
 		Tx:            txRunner,
 		Store:         kycStore,
 		Cipher:        kycCipher,
+		NumberKey:     deriveKYCNumberKey(kycKey),
+		AppURL:        cfg.AppURL,
 		Audit:         auditWriter,
 		ConfThreshold: cfg.KYCConfThreshold,
 		MaxPerDay:     cfg.KYCMaxPerDay,
@@ -231,7 +235,6 @@ func main() {
 		consumer.Handle("asset.delisted", portfolioUC.HandleAssetDelisted)
 		consumer.Handle("nft.transferred", portfolioUC.HandleNFTTransferred)
 		consumer.Handle("kyc.ocr_completed", kycUC.HandleOCRCompleted)
-		consumer.Handle("admin.kyc_reviewed", kycUC.HandleAdminReviewed)
 		// Module 06 (ADR-006 Q9): strikes reached the threshold.
 		consumer.Handle("account.suspend_requested", authUC.HandleSuspendRequested)
 		go consumer.Run(ctx)
@@ -296,6 +299,14 @@ func main() {
 	requireService := goauth.ServiceAuth(cfg.InternalHMACSecret)
 	handler.RegisterProfileOverview(api, requireIdentity, usecase.NewOverviewUsecase(repository.NewOverviewRepository(pool)))
 	handler.NewProfileHandler(profileUC, reviewUC, portfolioUC, kycUC).Register(api, requireIdentity, optionalIdentity, requireService)
+	requireKYCReview := middleware.RequirePermission("KYC_REVIEW_ALL", middleware.RequirePermissionOptions{
+		RBAC:   rbacUC,
+		Audit:  auditWriter,
+		Action: "KYC_REVIEW",
+	})
+	kycAdmin := handler.NewKYCAdminHandler(kycUC)
+	kycAdmin.Register(api, requireAuth, requireKYCReview)
+	kycAdmin.RegisterHandoff(api, rl)
 
 	// §6.1 TEMPORARY cron fallback for portfolio NFTs. TODO(M13): delete when
 	// the indexer publishes nft.transferred — never run both.
@@ -321,6 +332,7 @@ func main() {
 		}, cfg.NFTFallbackInterval)
 		go syncer.Run(ctx)
 	}
+	go kycUC.RunSweep(ctx)
 	app.Static("/media", cfg.MediaDir) // public media (avatars); KYC docs never land here
 
 	// --- Run with graceful shutdown
@@ -336,4 +348,23 @@ func main() {
 	<-sig
 	log.Println("shutting down...")
 	_ = app.ShutdownWithTimeout(10 * time.Second)
+}
+
+// newKYCStore picks the private document store. Neither has a public URL.
+func newKYCStore(cfg *config.Config) (storage.Private, error) {
+	if cfg.KYCStorage == "minio" {
+		return storage.NewMinIO(storage.MinIOConfig{
+			Endpoint: cfg.MinIOEndpoint, AccessKey: cfg.MinIOAccessKey, SecretKey: cfg.MinIOSecretKey,
+			Bucket: cfg.KYCBucket, UseSSL: cfg.MinIOUseSSL,
+		})
+	}
+	return storage.NewDisk(cfg.KYCDir, "")
+}
+
+// deriveKYCNumberKey gives document-number hashing its own key, so a leak of
+// the hashes reveals nothing about the key encrypting the documents.
+func deriveKYCNumberKey(encKey string) []byte {
+	mac := hmac.New(sha256.New, []byte(encKey))
+	mac.Write([]byte("kyc-doc-number-hmac"))
+	return mac.Sum(nil)
 }

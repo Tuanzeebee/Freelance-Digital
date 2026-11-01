@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // vendor pdf.js worker copied by predev/prebuild
     "public/pdf.worker.min.mjs",
+    // OCR engine copied by predev/prebuild
+    "public/ocr/**",
   ]),
   {
     rules: {

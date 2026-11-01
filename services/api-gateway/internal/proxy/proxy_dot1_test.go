@@ -102,3 +102,32 @@ func TestProxy_MeInvitations_RoutedToJobService(t *testing.T) {
 		}
 	}
 }
+
+func TestProxy_KYC_ReviewAndSubmitRequireAuth(t *testing.T) {
+	app := dot1App(t)
+	for _, r := range []struct{ method, path string }{
+		{"GET", "/api/v1/admin/kyc"},
+		{"GET", "/api/v1/admin/kyc/abc/image?side=front"},
+		{"POST", "/api/v1/admin/kyc/abc/review"},
+		{"POST", "/api/v1/profiles/me/kyc"},
+	} {
+		if status, _ := call(t, app, r.method, r.path, ""); status != 401 {
+			t.Fatalf("%s %s without a token: %d, want 401", r.method, r.path, status)
+		}
+		if status, body := call(t, app, r.method, r.path, "Bearer a"); status != 200 || body != "user" {
+			t.Fatalf("%s %s: %d %q, want user-service", r.method, r.path, status, body)
+		}
+	}
+}
+
+func TestProxy_KYCSubmit_LimitedPerAccount(t *testing.T) {
+	app := dot1App(t)
+	for i := range 10 {
+		if status, _ := call(t, app, "POST", "/api/v1/profiles/me/kyc", "Bearer a"); status != 200 {
+			t.Fatalf("attempt %d: %d, want 200", i+1, status)
+		}
+	}
+	if status, _ := call(t, app, "POST", "/api/v1/profiles/me/kyc", "Bearer a"); status != 429 {
+		t.Fatalf("over the limit: %d, want 429", status)
+	}
+}

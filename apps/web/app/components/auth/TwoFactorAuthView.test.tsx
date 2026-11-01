@@ -43,6 +43,14 @@ describe('TwoFactorAuthView', () => {
     expect(api).toHaveBeenCalledWith('/auth/2fa/confirm', { body: { code: '123456' } });
   });
 
+  it('says any TOTP app works and lists the three apps as suggestions', async () => {
+    route(() => setupBody);
+    render(<TwoFactorAuthView lang="EN" />);
+    expect(await screen.findByText(/any authenticator app that supports TOTP/)).toBeTruthy();
+    expect(screen.getByText('Suggested apps')).toBeTruthy();
+    ['Google Authenticator', 'Microsoft Authenticator', 'Authy'].forEach((name) => expect(screen.getByText(name)).toBeTruthy());
+  });
+
   it('shows the API error and stays on the code step when the code is wrong', async () => {
     route(() => setupBody, () => Promise.reject(new ApiError(400, 'INVALID_CODE', 'Mã không đúng')));
     render(<TwoFactorAuthView lang="VN" />);

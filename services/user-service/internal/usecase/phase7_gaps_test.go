@@ -110,7 +110,7 @@ func TestMaskID_ShortValues(t *testing.T) {
 
 func TestKYCListPending_RedactsAndPages(t *testing.T) {
 	fx := newKYCFixture(t)
-	sub, err := fx.uc.Submit(context.Background(), fx.owner.ID, SubmitInput{DocType: "cccd", Front: fx.docPNG})
+	sub, err := fx.uc.Submit(context.Background(), fx.owner.ID, fx.validInput())
 	if err != nil {
 		t.Fatalf("submit: %v", err)
 	}
@@ -141,7 +141,7 @@ func TestKYCGetOwn_NoSubmission_NotFound(t *testing.T) {
 
 func TestKYCAdminImage_MissingSide_NotFound(t *testing.T) {
 	fx := newKYCFixture(t)
-	sub, err := fx.uc.Submit(context.Background(), fx.owner.ID, SubmitInput{DocType: "cccd", Front: fx.docPNG})
+	sub, err := fx.uc.Submit(context.Background(), fx.owner.ID, fx.passportInput())
 	if err != nil {
 		t.Fatalf("submit: %v", err)
 	}
@@ -156,10 +156,14 @@ func TestKYCAdminImage_MissingSide_NotFound(t *testing.T) {
 
 func TestKYCSubmit_BadDocTypeAndMissingFront(t *testing.T) {
 	fx := newKYCFixture(t)
-	if _, err := fx.uc.Submit(context.Background(), fx.owner.ID, SubmitInput{DocType: "drivers-license", Front: fx.docPNG}); !errors.Is(err, ErrKYCBadDocType) {
+	in := fx.validInput()
+	in.DocType = "drivers-license"
+	if _, err := fx.uc.Submit(context.Background(), fx.owner.ID, in); !errors.Is(err, ErrKYCBadDocType) {
 		t.Fatalf("doc type err = %v", err)
 	}
-	if _, err := fx.uc.Submit(context.Background(), fx.owner.ID, SubmitInput{DocType: "cccd"}); !errors.Is(err, ErrValidation) {
+	in = fx.validInput()
+	in.Front = nil
+	if _, err := fx.uc.Submit(context.Background(), fx.owner.ID, in); !errors.Is(err, ErrKYCMissingImage) {
 		t.Fatalf("missing front err = %v", err)
 	}
 }
@@ -196,9 +200,6 @@ func TestHandleEvents_BadPayloads(t *testing.T) {
 	kfx := newKYCFixture(t)
 	if err := kfx.uc.HandleOCRCompleted(context.Background(), []byte("{bad")); err == nil {
 		t.Error("ocr_completed: bad json must error")
-	}
-	if err := kfx.uc.HandleAdminReviewed(context.Background(), []byte("{bad")); err == nil {
-		t.Error("admin_reviewed: bad json must error")
 	}
 }
 

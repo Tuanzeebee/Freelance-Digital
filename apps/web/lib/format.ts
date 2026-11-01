@@ -74,6 +74,19 @@ export function formatBytes(n: number): string {
   return `${v.toFixed(v < 10 ? 1 : 0)} ${units[i]}`;
 }
 
+/** dd/MM/yyyy in any browser language. The date part is used as written, so no time zone can move it. */
+export function formatDay(iso: string): string {
+  const [year, month, day] = iso.slice(0, 10).split('-');
+  return `${day}/${month}/${year}`;
+}
+
+/** dd/MM/yyyy HH:mm in local time, in any browser language. */
+export function formatDayTime(iso: string): string {
+  const d = new Date(iso);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${two(d.getDate())}/${two(d.getMonth() + 1)}/${d.getFullYear()} ${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
 export function formatDate(iso: string | null | undefined, lang: 'VN' | 'EN' = 'VN'): string {
   if (!iso) return '—';
   return new Date(iso).toLocaleString(lang === 'VN' ? 'vi-VN' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' });

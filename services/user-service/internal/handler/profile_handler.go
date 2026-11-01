@@ -48,6 +48,9 @@ func (h *ProfileHandler) Register(r fiber.Router, requireIdentity, optionalIdent
 	p.Get("/me/review-eligibility", requireIdentity, h.myEligibility)
 	p.Get("/me/kyc", requireIdentity, h.getKYC)
 	p.Post("/me/kyc", requireIdentity, h.postKYC)
+	p.Post("/me/kyc/challenge", requireIdentity, h.postKYCChallenge)
+	p.Get("/me/kyc/challenge/:id", requireIdentity, h.getKYCChallenge)
+	p.Post("/me/kyc/challenge/:id/selfie", requireIdentity, h.postKYCChallengeSelfie)
 
 	p.Get("/:username", optionalIdentity, h.getPublic)
 	p.Get("/:username/portfolio", optionalIdentity, h.listPortfolio)
@@ -64,12 +67,6 @@ func (h *ProfileHandler) Register(r fiber.Router, requireIdentity, optionalIdent
 	r.Get("/internal/profile-skills", requireService, h.internalListSkills)
 	r.Get("/internal/rating-summary", requireService, h.internalRatingSummary)
 	r.Get("/internal/public-profiles", requireService, h.internalPublicProfiles)
-
-	// spec §12 "gRPC profile.AdminListKyc / AdminReviewKyc" — internal HTTP
-	// for the M11 admin queue. Blocked at the gateway like every /internal/*.
-	r.Get("/internal/kyc/pending", requireService, h.internalKYCPending)
-	r.Post("/internal/kyc/review", requireService, h.internalKYCReview)
-	r.Get("/internal/kyc/:id/image", requireService, h.internalKYCImage)
 }
 
 // identity pulls the gateway-verified caller (set by goauth.InternalAuth).
@@ -459,26 +456,24 @@ func (h *ProfileHandler) postKYC(c *fiber.Ctx) error {
 	if ident == nil {
 		return err
 	}
-	in := usecase.SubmitInput{DocType: c.FormValue("doc_type")}
+	challengeID, err := uuid.Parse(c.FormValue("challenge_id"))
+	if err != nil {
+		return Fail(c, fiber.StatusBadRequest, "KYC_CHALLENGE_INVALID", "take the selfie first")
+	}
+	in := usecase.SubmitInput{
+		DocType: c.FormValue("doc_type"), ChallengeID: challengeID,
+		DeclaredName: c.FormValue("declared_name"), DeclaredDOB: c.FormValue("declared_dob"),
+		DeclaredNumber: c.FormValue("declared_number"), DeclaredExpiry: c.FormValue("declared_expiry"),
+		DeclaredNoExpiry: c.FormValue("declared_no_expiry") == "true",
+		NoQR:             c.FormValue("no_qr") == "true",
+	}
 	for _, part := range []struct {
 		field string
 		dst   *[]byte
-	}{{"front", &in.Front}, {"back", &in.Back}, {"selfie", &in.Selfie}} {
-		fh, err := c.FormFile(part.field)
-		if err != nil {
-			continue // optional parts; usecase enforces front
-		}
-		if fh.Size > imaging.MaxUploadBytes {
-			return Fail(c, fiber.StatusBadRequest, "IMAGE_TOO_LARGE", "max 5MB per document")
-		}
-		f, err := fh.Open()
-		if err != nil {
-			return Fail(c, fiber.StatusBadRequest, "INVALID_BODY", "unreadable upload")
-		}
-		data, err := io.ReadAll(io.LimitReader(f, imaging.MaxUploadBytes+1))
-		_ = f.Close()
-		if err != nil {
-			return Fail(c, fiber.StatusBadRequest, "INVALID_BODY", "unreadable upload")
+	}{{"front", &in.Front}, {"back", &in.Back}} {
+		data, failed := kycPhoto(c, part.field)
+		if failed {
+			return nil
 		}
 		*part.dst = data
 	}
@@ -492,45 +487,83 @@ func (h *ProfileHandler) postKYC(c *fiber.Ctx) error {
 
 // ---- internal: M11 admin queue ----
 
-func (h *ProfileHandler) internalKYCPending(c *fiber.Ctx) error {
-	items, err := h.kyc.ListPending(c.Context(), c.QueryInt("limit", 20), c.QueryInt("offset", 0))
+// kycPhoto reads one multipart image. failed means the response is already written.
+func kycPhoto(c *fiber.Ctx, field string) (data []byte, failed bool) {
+	fh, err := c.FormFile(field)
 	if err != nil {
-		return mapProfileError(c, err)
+		return nil, false // the usecase decides which parts are required
 	}
-	return OK(c, fiber.Map{"pending": items})
+	if fh.Size > imaging.MaxUploadBytes {
+		_ = Fail(c, fiber.StatusBadRequest, "IMAGE_TOO_LARGE", "max 5MB per document")
+		return nil, true
+	}
+	f, err := fh.Open()
+	if err != nil {
+		_ = Fail(c, fiber.StatusBadRequest, "INVALID_BODY", "unreadable upload")
+		return nil, true
+	}
+	defer f.Close()
+	data, err = io.ReadAll(io.LimitReader(f, imaging.MaxUploadBytes+1))
+	if err != nil {
+		_ = Fail(c, fiber.StatusBadRequest, "INVALID_BODY", "unreadable upload")
+		return nil, true
+	}
+	return data, false
 }
 
-type kycReviewRequest struct {
-	SubmissionID uuid.UUID `json:"submission_id"`
-	Approved     bool      `json:"approved"`
-	ReviewedBy   uuid.UUID `json:"reviewed_by"`
-	Reason       string    `json:"reason"`
+type kycChallengeRequest struct {
+	ConsentVersion string `json:"consent_version"`
 }
 
-func (h *ProfileHandler) internalKYCReview(c *fiber.Ctx) error {
-	var req kycReviewRequest
+func (h *ProfileHandler) postKYCChallenge(c *fiber.Ctx) error {
+	ident, err := identity(c)
+	if ident == nil {
+		return err
+	}
+	var req kycChallengeRequest
 	if err := c.BodyParser(&req); err != nil {
 		return Fail(c, fiber.StatusBadRequest, "INVALID_BODY", "malformed JSON")
 	}
-	sub, err := h.kyc.Review(c.Context(), req.SubmissionID, req.Approved, req.ReviewedBy, req.Reason)
+	start, err := h.kyc.StartChallenge(c.Context(), ident.AccountID, req.ConsentVersion)
 	if err != nil {
 		return mapProfileError(c, err)
 	}
-	return OK(c, fiber.Map{"submission_id": sub.ID, "status": sub.Status})
+	return OK(c, start)
 }
 
-func (h *ProfileHandler) internalKYCImage(c *fiber.Ctx) error {
+func (h *ProfileHandler) getKYCChallenge(c *fiber.Ctx) error {
+	ident, err := identity(c)
+	if ident == nil {
+		return err
+	}
 	id, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "bad submission id")
+		return mapProfileError(c, usecase.ErrKYCChallengeInvalid)
 	}
-	img, err := h.kyc.AdminImage(c.Context(), id, c.Query("side", "front"), c.Get("X-Admin-Id"))
+	state, err := h.kyc.ChallengeState(c.Context(), ident.AccountID, id)
 	if err != nil {
 		return mapProfileError(c, err)
 	}
-	c.Set(fiber.HeaderContentType, "image/jpeg")
-	c.Set(fiber.HeaderCacheControl, "no-store") // PII: never cache
-	return c.Send(img)
+	return OK(c, state)
+}
+
+func (h *ProfileHandler) postKYCChallengeSelfie(c *fiber.Ctx) error {
+	ident, err := identity(c)
+	if ident == nil {
+		return err
+	}
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return mapProfileError(c, usecase.ErrKYCChallengeInvalid)
+	}
+	photo, failed := kycPhoto(c, "selfie")
+	if failed {
+		return nil
+	}
+	if err := h.kyc.UploadChallengeSelfie(c.Context(), ident.AccountID, id, photo); err != nil {
+		return mapProfileError(c, err)
+	}
+	return OK(c, fiber.Map{"captured": true})
 }
 
 // ---- error mapping (02 spec §3 note: reuse Module 01 §8 format) ----
@@ -570,6 +603,26 @@ func mapProfileError(c *fiber.Ctx, err error) error {
 		return Fail(c, fiber.StatusTooManyRequests, "KYC_RATE_LIMITED", "max 3 submissions per 24h")
 	case errors.Is(err, usecase.ErrKYCBadDocType):
 		return Fail(c, fiber.StatusBadRequest, "KYC_BAD_DOC_TYPE", "doc_type must be cccd, cmnd or passport")
+	case errors.Is(err, usecase.ErrKYCAlreadyPending):
+		return Fail(c, fiber.StatusConflict, "KYC_ALREADY_PENDING", "a submission is already under review")
+	case errors.Is(err, usecase.ErrKYCAlreadyApproved):
+		return Fail(c, fiber.StatusConflict, "KYC_ALREADY_APPROVED", "identity already verified")
+	case errors.Is(err, usecase.ErrKYCConsentRequired):
+		return Fail(c, fiber.StatusBadRequest, "KYC_CONSENT_REQUIRED", "accept the current terms to continue")
+	case errors.Is(err, usecase.ErrKYCCooldown):
+		return Fail(c, fiber.StatusTooManyRequests, "KYC_COOLDOWN", "too many rejected submissions, try again later")
+	case errors.Is(err, usecase.ErrKYCChallengeLimit):
+		return Fail(c, fiber.StatusTooManyRequests, "KYC_CHALLENGE_LIMIT", "too many attempts today")
+	case errors.Is(err, usecase.ErrKYCChallengeInvalid):
+		return Fail(c, fiber.StatusBadRequest, "KYC_CHALLENGE_INVALID", "the selfie step expired, start it again")
+	case errors.Is(err, usecase.ErrKYCDocInUse):
+		return Fail(c, fiber.StatusConflict, "KYC_DOC_IN_USE", "this document belongs to another account")
+	case errors.Is(err, usecase.ErrKYCMissingImage):
+		return Fail(c, fiber.StatusBadRequest, "KYC_IMAGE_REQUIRED", "a required document image is missing")
+	case errors.Is(err, usecase.ErrKYCSelfReview):
+		return Fail(c, fiber.StatusForbidden, "KYC_SELF_REVIEW", "you cannot review your own submission")
+	case errors.Is(err, usecase.ErrKYCAlreadyReviewed):
+		return Fail(c, fiber.StatusConflict, "KYC_ALREADY_REVIEWED", "this submission was already reviewed")
 	case errors.Is(err, usecase.ErrKYCNotFound):
 		return Fail(c, fiber.StatusNotFound, "KYC_NOT_FOUND", "no kyc submission")
 	case errors.Is(err, usecase.ErrValidation):

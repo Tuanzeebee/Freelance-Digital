@@ -88,6 +88,16 @@ func (f *fakeRefreshRepo) RevokeFamily(_ context.Context, familyID uuid.UUID) er
 	return nil
 }
 
+func (f *fakeRefreshRepo) RevokeOtherFamilies(_ context.Context, accountID, keepFamily uuid.UUID) error {
+	for _, t := range f.tokens {
+		if t.AccountID == accountID && t.FamilyID != keepFamily && t.RevokedAt == nil {
+			now := time.Now()
+			t.RevokedAt = &now
+		}
+	}
+	return nil
+}
+
 func (f *fakeRefreshRepo) RevokeAllForAccount(_ context.Context, accountID uuid.UUID) error {
 	now := time.Now().UTC()
 	for _, t := range f.tokens {

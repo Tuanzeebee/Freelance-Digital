@@ -7,8 +7,7 @@ import { ApiError } from '../../../lib/api';
 import ProfileView, { type FreelancerProfileData } from './ProfileView';
 
 vi.mock('../../../lib/session', () => ({ useSession: () => ({ accountId: 'me', email: '', displayName: 'Me', roles: [], wallets: [] }), canSell: () => true }));
-vi.mock('../auth/TwoFactorAuthView', () => ({ default: () => null }));
-vi.mock('../auth/KycVerificationView', () => ({ default: () => null }));
+vi.mock('./ProfileSecurityPanel', () => ({ default: () => null }));
 vi.mock('./ProfileOverviewPanel', () => ({ default: () => null }));
 vi.mock('./LinkedWalletsPanel', () => ({ default: () => null }));
 vi.mock('./ProfileSkillsEditor', () => ({ default: () => null }));

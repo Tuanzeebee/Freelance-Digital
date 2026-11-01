@@ -16,13 +16,19 @@ import { ApiError, errorMessage } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { pendingTotpSetup, totpConfirm } from '@/lib/twofa';
 
+import RecoveryCodesList from './RecoveryCodesList';
+
 interface TwoFactorAuthViewProps {
   lang: 'VN' | 'EN';
   theme?: 'light' | 'dark';
   isEmbedded?: boolean;
+  /** 2FA just turned on; the recovery codes are still on screen. */
+  onEnabled?: () => void;
+  /** The user has dealt with the recovery codes. */
+  onDone?: () => void;
 }
 
-export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: TwoFactorAuthViewProps) {
+export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false, onEnabled, onDone }: TwoFactorAuthViewProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1); // 1: QR & Install, 2: Enter Code, 3: Success
   const [totpCode, setTotpCode] = useState<string[]>(['', '', '', '', '', '']);
   const [errorMsg, setErrorMsg] = useState('');
@@ -30,7 +36,6 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
   const [setupError, setSetupError] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
-  const [copied, setCopied] = useState(false);
   const [alreadyOn, setAlreadyOn] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const accountId = useSession()?.accountId ?? '';
@@ -58,11 +63,12 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
     VN: {
       title: "Xác thực 2 lớp (2FA)",
       desc: "Tăng cường bảo mật cho tài khoản của bạn bằng xác thực 2 lớp.",
-      step1: "Cài đặt ứng dụng",
+      step1: "Chọn ứng dụng",
       step2: "Quét mã QR",
       step3: "Xác minh & Kích hoạt",
-      stepIntro: "Bước 1: Cài đặt ứng dụng Authenticator",
-      stepIntroDesc: "Tải xuống và cài đặt một trong các ứng dụng xác thực TOTP bên dưới.",
+      stepIntro: "Bước 1: Chọn ứng dụng xác thực",
+      stepIntroDesc: "Bạn có thể dùng bất kỳ ứng dụng xác thực nào hỗ trợ TOTP, kể cả app Mật khẩu trên iPhone (iOS 18 trở lên). Nếu chưa có, hãy cài một ứng dụng gợi ý bên dưới.",
+      suggestedApps: "Ứng dụng gợi ý",
       stepQr: "Bước 2: Quét mã QR",
       stepQrDesc: "Mở ứng dụng và quét mã QR bên dưới để thêm tài khoản Prova.",
       totpNotice: "TOTP (Time-based One-Time Password) là một phương thức xác thực an toàn dựa trên thời gian thực.",
@@ -77,7 +83,7 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
       recoveryTitle: "Mã khôi phục",
       recoveryDesc: "Lưu các mã này ở nơi an toàn. Mỗi mã dùng được một lần và chỉ hiển thị lúc này.",
       copy: "Sao chép mã khôi phục",
-      copied: "Đã sao chép",
+      doneBtn: "Tôi đã lưu mã khôi phục",
       successTitle: "Đã kích hoạt 2FA thành công!",
       successDesc: "Tài khoản của bạn hiện đã được bảo vệ tối đa với lớp xác thực 2FA thời gian thực.",
       backBtn: "Quay lại"
@@ -85,11 +91,12 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
     EN: {
       title: "2-Factor Authentication (2FA)",
       desc: "Strengthen your account security by activating two-factor authentication.",
-      step1: "Install App",
+      step1: "Choose App",
       step2: "Scan QR Code",
       step3: "Verify & Activate",
-      stepIntro: "Step 1: Install Authenticator App",
-      stepIntroDesc: "Download and install one of the supported TOTP authenticator apps below.",
+      stepIntro: "Step 1: Choose an Authenticator App",
+      stepIntroDesc: "You can use any authenticator app that supports TOTP, including the Passwords app on iPhone (iOS 18 or later). If you do not have one, install a suggested app below.",
+      suggestedApps: "Suggested apps",
       stepQr: "Step 2: Scan QR Code",
       stepQrDesc: "Open your app and scan the QR code below to bind Prova account.",
       totpNotice: "TOTP (Time-based One-Time Password) is a secure, time-based dynamic verification protocol.",
@@ -104,7 +111,7 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
       recoveryTitle: "Recovery codes",
       recoveryDesc: "Keep these codes somewhere safe. Each works once and they are shown only now.",
       copy: "Copy recovery codes",
-      copied: "Copied",
+      doneBtn: "I have saved my recovery codes",
       successTitle: "2FA Enabled Successfully!",
       successDesc: "Your Prova account is now cryptographically fortified with real-time TOTP.",
       backBtn: "Back"
@@ -175,19 +182,11 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
       setErrorMsg('');
       setRecoveryCodes(out.recoveryCodes);
       setStep(3);
+      onEnabled?.();
     } catch (e) {
       setErrorMsg(errorMessage(e, lang));
     } finally {
       setVerifying(false);
-    }
-  };
-
-  const copyCodes = async () => {
-    try {
-      await navigator.clipboard.writeText(recoveryCodes.join('\n'));
-      setCopied(true);
-    } catch {
-      // clipboard blocked: the codes are selectable on screen
     }
   };
 
@@ -272,7 +271,8 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
                   {t.stepIntroDesc}
                 </p>
 
-                {/* App list */}
+                {/* Suggested apps: any TOTP app works */}
+                <p className="text-[11px] font-extrabold text-slate-700 dark:text-slate-300 text-left mb-2.5">{t.suggestedApps}</p>
                 <div className="space-y-3">
                   {apps.map((app) => (
                     <div 
@@ -454,17 +454,14 @@ export default function TwoFactorAuthView({ lang = 'VN', isEmbedded = false }: T
 
             <p className="text-xs font-extrabold text-slate-800 dark:text-slate-200 mt-6">{t.recoveryTitle}</p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bold mt-1">{t.recoveryDesc}</p>
-            <ul className="grid grid-cols-2 gap-2 mt-4 font-mono text-xs text-slate-800 dark:text-slate-100">
-              {recoveryCodes.map((c) => (
-                <li key={c} className="py-1.5 rounded-lg bg-slate-50 dark:bg-[#1C2534] select-all">{c}</li>
-              ))}
-            </ul>
-            <button
-              onClick={copyCodes}
-              className="w-full mt-6 py-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-extrabold rounded-xl transition-all cursor-pointer"
-            >
-              {copied ? t.copied : t.copy}
-            </button>
+            <div className="mt-4">
+              <RecoveryCodesList codes={recoveryCodes} lang={lang} />
+            </div>
+            {onDone && (
+              <button onClick={onDone} className="w-full mt-3 py-3 bg-brand-cobalt hover:opacity-90 text-white text-xs font-extrabold rounded-xl transition-all cursor-pointer">
+                {t.doneBtn}
+              </button>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

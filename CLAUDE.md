@@ -6,7 +6,7 @@ Cập nhật file này khi có quyết định kiến trúc mới. Chi tiết t�
 
 ## Tech stack — KHÔNG tự ý thay đổi, KHÔNG thêm dependency khi chưa hỏi
 
-- **Web:** Next.js 14 (App Router), TypeScript, TailwindCSS, shadcn/ui. Web3: wagmi v2 + viem, KHÔNG dùng ethers.js trực tiếp trong app
+- **Web:** Next.js 14 (App Router), TypeScript, TailwindCSS, shadcn/ui. Web3: wagmi v2 + viem, KHÔNG dùng ethers.js trực tiếp trong app. OCR giấy tờ KYC: tesseract.js chạy trên trình duyệt người duyệt; đọc QR: zxing-wasm trên trình duyệt (ADR-033)
 - **Mobile:** Flutter 3.x, Dart, Riverpod
 - **Go services:** Go 1.26 toolchain (`golang:1.26-alpine`) + Fiber v2. Build/CI/test luôn dùng bản vá 1.26.x mới nhất; `go.mod` ≥ 1.22, chỉ nâng `go` directive khi dependency cần (ADR-003 phụ lục)
 - **AI service:** Python 3.11 + FastAPI

@@ -453,6 +453,26 @@ paths:
         "401": {description: MFA_TOKEN_INVALID / MFA_INVALID_CODE}
         "423": {description: ACCOUNT_LOCKED (5 wrong codes / 15m)}
         "429": {$ref: "#/components/responses/RateLimited"}
+  /api/v1/auth/2fa/recovery-codes:
+    post:
+      tags: [mfa]
+      summary: Replace all recovery codes (step-up — requires a current TOTP/recovery code)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: {type: string}
+      responses:
+        "200": {description: "`{recovery_codes: [...]}` — shown once, the old codes stop working"}
+        "400": {description: TOTP_NOT_SETUP / MFA_INVALID_CODE}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "423": {description: "ACCOUNT_LOCKED — more than 5 wrong codes in 15 minutes, shared with /auth/mfa/verify"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /api/v1/auth/2fa/setup:
     post:
       tags: [mfa]
@@ -462,6 +482,7 @@ paths:
         "200": {description: "`{secret, otpauth_url, qr_png_base64}` (pending until confirmed)"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "409": {description: TOTP_ALREADY_ENABLED}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /api/v1/auth/2fa/confirm:
     post:
       tags: [mfa]
@@ -478,12 +499,22 @@ paths:
                 code: {type: string, pattern: "^[0-9]{6}$"}
       responses:
         "200": {description: "`{recovery_codes: [...]}` — store them now"}
-        "400": {description: TOTP_CODE_INVALID}
+        "400": {description: MFA_INVALID_CODE}
         "401": {$ref: "#/components/responses/Unauthorized"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /api/v1/auth/2fa:
+    get:
+      tags: [mfa]
+      summary: 2FA status of the signed-in account
+      security: [{bearerAuth: []}]
+      responses:
+        "200": {description: "`{enabled, enabled_at?, recovery_codes_remaining}`"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "429": {$ref: "#/components/responses/RateLimited"}
     delete:
       tags: [mfa]
       summary: Disable 2FA (step-up — requires a current TOTP/recovery code)
+      description: Also signs out every other session. The caller's session stays when its refresh token (cookie or body) is valid.
       security: [{bearerAuth: []}]
       requestBody:
         required: true
@@ -495,8 +526,11 @@ paths:
               properties:
                 code: {type: string}
       responses:
-        "200": {description: 2FA disabled, recovery codes purged}
+        "200": {description: 2FA disabled, recovery codes purged, other sessions revoked}
+        "400": {description: TOTP_NOT_SETUP / MFA_INVALID_CODE}
         "401": {$ref: "#/components/responses/Unauthorized"}
+        "423": {description: "ACCOUNT_LOCKED — more than 5 wrong codes in 15 minutes, shared with /auth/mfa/verify"}
+        "429": {$ref: "#/components/responses/RateLimited"}
 
   /api/v1/auth/oauth/{provider}:
     get:
@@ -720,34 +754,145 @@ paths:
               properties:
                 doc_type: {type: string, enum: [cccd, cmnd, passport]}
                 front: {type: string, format: binary}
-                back: {type: string, format: binary}
-                selfie: {type: string, format: binary}
+                back: {type: string, format: binary, description: Required for cccd and cmnd}
+                challenge_id: {type: string, format: uuid, description: A captured selfie challenge}
+                declared_name: {type: string, maxLength: 150, description: As on the document; private}
+                declared_dob: {type: string, format: date, description: As on the document; private}
+                declared_number: {type: string, description: As on the document; private. Warns about a duplicate; the number kept after approval comes from the document or the reviewer}
+                declared_expiry: {type: string, format: date, description: As on the document and in the future; required unless declared_no_expiry is true}
+                declared_no_expiry: {type: boolean, description: The document has no expiry date}
+                no_qr: {type: boolean, description: The user says their card has no QR; the reviewer checks}
       responses:
-        "202": {description: Submission accepted, OCR runs async}
-        "400": {description: IMAGE_INVALID / KYC_BAD_DOC_TYPE}
-        "429": {description: KYC_RATE_LIMITED (3 / 24h)}
-  /api/v1/internal/kyc/pending:
-    get:
-      tags: [module02-profile]
-      summary: KYC submissions awaiting admin decision (M11 queue; X-Internal-Token, gateway-blocked)
-      responses:
-        "200": {description: Redacted pending submissions}
-  /api/v1/internal/kyc/review:
+        "202": {description: Submission accepted, waits for a reviewer}
+        "400": {description: IMAGE_INVALID / KYC_BAD_DOC_TYPE / KYC_IMAGE_REQUIRED / KYC_CHALLENGE_INVALID / KYC_INVALID_DECLARED_NAME / KYC_INVALID_DECLARED_DOB / KYC_INVALID_DECLARED_NUMBER / KYC_INVALID_DECLARED_EXPIRY}
+        "409": {description: KYC_ALREADY_PENDING / KYC_ALREADY_APPROVED}
+        "429": {description: KYC_RATE_LIMITED (3 / 24h) / KYC_COOLDOWN (3 rejections in 30 days pause submissions for 7 days)}
+  /api/v1/profiles/me/kyc/challenge:
     post:
       tags: [module02-profile]
-      summary: Finalize a KYC decision — status + badge in one tx, originals deleted (M11)
+      summary: Record consent and issue the one-time selfie code, with a phone link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [consent_version]
+              properties:
+                consent_version: {type: string, description: Version of the consent text the user accepted}
       responses:
-        "200": {description: Final status}
-        "404": {description: Unknown or already finalized}
-  /api/v1/internal/kyc/{id}/image:
+        "200": {description: "`{challenge_id, code, expires_at, handoff_url, qr_png_base64}`"}
+        "400": {description: KYC_CONSENT_REQUIRED}
+        "409": {description: KYC_ALREADY_PENDING / KYC_ALREADY_APPROVED}
+        "429": {description: KYC_COOLDOWN / KYC_CHALLENGE_LIMIT (10 / 24h)}
+  /api/v1/profiles/me/kyc/challenge/{id}:
     get:
       tags: [module02-profile]
-      summary: Decrypt one document image for an admin — every read is audited (M11)
+      summary: Whether the selfie has been taken, polled while the phone is in use
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: "`{code, captured, expires_at}`"}
+        "400": {description: KYC_CHALLENGE_INVALID}
+  /api/v1/profiles/me/kyc/challenge/{id}/selfie:
+    post:
+      tags: [module02-profile]
+      summary: Upload the selfie from the signed-in browser, once per challenge
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                selfie: {type: string, format: binary}
+      responses:
+        "200": {description: "`{captured: true}`"}
+        "400": {description: IMAGE_INVALID / KYC_CHALLENGE_INVALID}
+  /api/v1/kyc/handoff/{token}:
+    get:
+      tags: [module02-profile]
+      summary: The selfie code for a phone link; reveals nothing about the person
+      parameters:
+        - {name: token, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "`{code, captured, expires_at}`"}
+        "400": {description: KYC_CHALLENGE_INVALID}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /api/v1/kyc/handoff/{token}/selfie:
+    post:
+      tags: [module02-profile]
+      summary: Upload the selfie from a phone link, which works once
+      parameters:
+        - {name: token, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                selfie: {type: string, format: binary}
+      responses:
+        "200": {description: "`{captured: true}`"}
+        "400": {description: IMAGE_INVALID / KYC_CHALLENGE_INVALID}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /api/v1/admin/kyc:
+    get:
+      tags: [module02-profile]
+      summary: Submissions awaiting a reviewer, oldest first (permission KYC_REVIEW_ALL)
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, maximum: 100}}
+        - {name: offset, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: "`{pending: [...]}`, clean submissions first, with what was declared, what the document gave, flags, the verified accounts behind those flags and the selfie code"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: FORBIDDEN}
+  /api/v1/admin/kyc/{id}/review:
+    post:
+      tags: [module02-profile]
+      summary: Approve or reject — status + badge in one tx, originals deleted
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approved]
+              properties:
+                approved: {type: boolean}
+                full_name: {type: string, description: Required to approve; the name printed on the document}
+                doc_expires_on: {type: string, format: date, description: Optional; must be in the future}
+                doc_number: {type: string, description: Required to approve when nothing read it from the document; only its HMAC is kept}
+                old_doc_number: {type: string, description: Optional; the earlier CMND number listed in the QR; only its HMAC is kept}
+                checks_confirmed: {type: boolean, description: Required to approve; the reviewer compared the face, the document in the selfie and the code}
+                reject_code: {type: string, enum: [blurry, doc_expired, doc_invalid, selfie_mismatch, suspected_fake, other, doc_in_use]}
+                reason: {type: string, maxLength: 300, description: Required when reject_code is other}
+      responses:
+        "200": {description: Final status}
+        "400": {description: KYC_INVALID_NAME / KYC_INVALID_EXPIRY / KYC_INVALID_REJECT_CODE / KYC_INVALID_REASON / KYC_INVALID_DOC_NUMBER / KYC_CHECKS_REQUIRED}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: FORBIDDEN / KYC_SELF_REVIEW}
+        "404": {description: KYC_NOT_FOUND}
+        "409": {description: KYC_ALREADY_REVIEWED / KYC_DOC_IN_USE}
+  /api/v1/admin/kyc/{id}/image:
+    get:
+      tags: [module02-profile]
+      summary: Decrypt one document image for a reviewer — every read is audited
+      security: [{bearerAuth: []}]
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
         - {name: side, in: query, schema: {type: string, enum: [front, back, selfie]}}
       responses:
         "200": {description: JPEG bytes, Cache-Control no-store}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: FORBIDDEN}
         "404": {description: Absent side or already deleted after review}
   /api/v1/profiles/{username}:
     get:
