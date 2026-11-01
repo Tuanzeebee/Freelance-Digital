@@ -104,10 +104,15 @@ func Register(app *fiber.App, cfg Config) {
 
 	// -- public --
 	api.All("/auth/*", user)
+	// The phone link of the KYC selfie: a one-time token instead of a session.
+	api.All("/kyc/handoff/*", user)
 	api.Get("/skills", user)
 	api.Get("/username-available", user)
 
 	// -- profiles: literal "me" before the :username wildcard --
+	// Before /profiles/me/*: documents are the most sensitive upload, and the usecase's
+	// 3-per-24h limit only counts accepted submissions.
+	api.Post("/profiles/me/kyc", cfg.RequireAuth, perAccountLimit(10), user)
 	api.All("/profiles/me", cfg.RequireAuth, user)
 	api.All("/profiles/me/*", cfg.RequireAuth, user)
 	api.Get("/profiles/:username", cfg.OptionalAuth, user)
@@ -115,6 +120,9 @@ func Register(app *fiber.App, cfg Config) {
 	api.Get("/profiles/:username/reviews", cfg.OptionalAuth, user)
 	// Wave 1 (D18): cards of up to 50 accounts for the applicants page; one page load can ask several times.
 	api.Get("/profile-cards", cfg.RequireAuth, perAccountLimit(120), user)
+	// KYC reviewers: user-service checks the KYC_REVIEW_ALL permission itself.
+	api.All("/admin/kyc", cfg.RequireAuth, perAccountLimit(120), user)
+	api.All("/admin/kyc/*", cfg.RequireAuth, perAccountLimit(120), user)
 
 	// -- dispute-service violation reports (Module 06 Phase 5): guests may
 	// report (they confirm by email). Before the /assets/* block below.

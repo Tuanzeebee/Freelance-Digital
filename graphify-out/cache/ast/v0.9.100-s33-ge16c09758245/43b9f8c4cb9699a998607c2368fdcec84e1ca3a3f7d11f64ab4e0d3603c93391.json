@@ -1,0 +1,1 @@
+{"nodes": [{"id": "$graphify-root$_services_job_service_migrations_0006_outbox_down_sql", "label": "0006_outbox.down.sql", "file_type": "code", "source_file": "services/job-service/migrations/0006_outbox.down.sql", "source_location": null}], "edges": []}

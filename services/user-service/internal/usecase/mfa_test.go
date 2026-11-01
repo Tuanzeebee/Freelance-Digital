@@ -374,13 +374,13 @@ func TestTOTPDisable_RequiresStepUp(t *testing.T) {
 	acct, secret, _ := fx.enroll2FA(t, "alice@example.com")
 
 	// Wrong code → refused (step-up §6.5).
-	if err := fx.uc.TOTPDisable(context.Background(), acct.ID, "000000", SessionMeta{}); !errors.Is(err, ErrMFACodeInvalid) {
+	if err := fx.uc.TOTPDisable(context.Background(), acct.ID, "000000", "", SessionMeta{}); !errors.Is(err, ErrMFACodeInvalid) {
 		t.Fatalf("want ErrMFACodeInvalid; got %v", err)
 	}
 
 	base := time.Now().UTC()
 	fx.uc.now = func() time.Time { return base.Add(totpPeriod * time.Second) }
-	if err := fx.uc.TOTPDisable(context.Background(), acct.ID, fx.totpCode(t, secret, 0), SessionMeta{}); err != nil {
+	if err := fx.uc.TOTPDisable(context.Background(), acct.ID, fx.totpCode(t, secret, 0), "", SessionMeta{}); err != nil {
 		t.Fatalf("disable: %v", err)
 	}
 	if fx.accounts.accounts[acct.ID].TOTPEnabled {
@@ -402,7 +402,7 @@ func TestTOTPDisable_RequiresStepUp(t *testing.T) {
 func TestTOTPDisable_NotEnabled_Rejected(t *testing.T) {
 	fx := newAuthFixture(t)
 	acct := fx.registerAndVerify(t, "alice@example.com")
-	if err := fx.uc.TOTPDisable(context.Background(), acct.ID, "123456", SessionMeta{}); !errors.Is(err, ErrTOTPNotSetup) {
+	if err := fx.uc.TOTPDisable(context.Background(), acct.ID, "123456", "", SessionMeta{}); !errors.Is(err, ErrTOTPNotSetup) {
 		t.Fatalf("want ErrTOTPNotSetup; got %v", err)
 	}
 }

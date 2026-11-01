@@ -1,0 +1,1 @@
+{"nodes": [{"id": "$graphify-root$_services_asset_service_internal_repository_queries_outbox_sql", "label": "outbox.sql", "file_type": "code", "source_file": "services/asset-service/internal/repository/queries/outbox.sql", "source_location": null}], "edges": []}

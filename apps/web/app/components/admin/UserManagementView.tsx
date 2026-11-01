@@ -35,7 +35,6 @@ export interface ManagedUser {
   completedJobs: number;
   totalVolume: string;
   reputation: number;
-  kycTier: string;
   banReason?: string;
 }
 
@@ -67,7 +66,6 @@ export default function UserManagementView({
       completedJobs: 24,
       totalVolume: '14.8 ETH',
       reputation: 98,
-      kycTier: 'Tier 3 Verified'
     },
     {
       id: 'usr-2',
@@ -85,7 +83,6 @@ export default function UserManagementView({
       completedJobs: 15,
       totalVolume: '32.5 ETH',
       reputation: 99,
-      kycTier: 'Enterprise Verified'
     },
     {
       id: 'usr-3',
@@ -103,7 +100,6 @@ export default function UserManagementView({
       completedJobs: 18,
       totalVolume: '9.2 ETH',
       reputation: 94,
-      kycTier: 'Tier 2 Verified'
     },
     {
       id: 'usr-4',
@@ -121,7 +117,6 @@ export default function UserManagementView({
       completedJobs: 8,
       totalVolume: '16.4 ETH',
       reputation: 96,
-      kycTier: 'Tier 3 Verified'
     },
     {
       id: 'usr-5',
@@ -139,7 +134,6 @@ export default function UserManagementView({
       completedJobs: 42,
       totalVolume: '150.0 ETH',
       reputation: 100,
-      kycTier: 'SuperAdmin Master Key'
     },
     {
       id: 'usr-6',
@@ -157,7 +151,6 @@ export default function UserManagementView({
       completedJobs: 3,
       totalVolume: '1.2 ETH',
       reputation: 62,
-      kycTier: 'Suspended',
       banReason: 'Vi phạm chính sách bảo mật giao dịch và tranh chấp hợp đồng'
     }
   ]);
@@ -482,9 +475,6 @@ export default function UserManagementView({
                   <div className="flex items-center gap-2 mt-1.5">
                     <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
                       {viewingUser.role}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
-                      {viewingUser.kycTier}
                     </span>
                   </div>
                 </div>

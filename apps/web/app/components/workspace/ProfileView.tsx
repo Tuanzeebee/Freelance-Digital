@@ -28,7 +28,7 @@ import {
   Clock,
   LocateFixed,
 } from 'lucide-react';
-import TwoFactorAuthView from '../auth/TwoFactorAuthView';
+import ProfileSecurityPanel from './ProfileSecurityPanel';
 import ProfileKycPanel from './ProfileKycPanel';
 import ProfileSkillsEditor from './ProfileSkillsEditor';
 import ProfileOverviewPanel from './ProfileOverviewPanel';
@@ -118,7 +118,6 @@ type EditModalTab = 'basic' | 'wallets' | 'skills' | 'security' | 'kyc';
 export default function ProfileView({ 
   lang, 
   onBack, 
-  theme, 
   profileData, 
   isClientViewing = false, 
   onInvite,
@@ -993,11 +992,7 @@ export default function ProfileView({
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.2 }}
           >
-            <TwoFactorAuthView 
-              lang={lang} 
-              theme={theme}
-              isEmbedded={false}
-            />
+            <ProfileSecurityPanel lang={lang} onToast={showToast} onOpenWallets={() => setActiveTab('wallets')} />
           </motion.div>
         )}
 
@@ -1219,11 +1214,7 @@ export default function ProfileView({
               {/* MODAL TAB 4: 2FA SECURITY */}
               {editModalTab === 'security' && (
                 <div className="space-y-4">
-                  <TwoFactorAuthView 
-                    lang={lang} 
-                    theme={theme}
-                    isEmbedded={true}
-                  />
+                  <ProfileSecurityPanel lang={lang} onToast={showToast} onOpenWallets={() => setEditModalTab('wallets')} />
                 </div>
               )}
 

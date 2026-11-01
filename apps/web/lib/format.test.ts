@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
-import { avaxToVndInput, formatAVAX, formatVND, parseAVAX, parseVND, shortAddress, vndToAvaxInput } from './format';
+import { avaxToVndInput, formatAVAX, formatDay, formatDayTime, formatVND, parseAVAX, parseVND, shortAddress, vndToAvaxInput } from './format';
 import { partRanges } from './assets';
 
 describe('format', () => {
+  it('writes a date as dd/MM/yyyy, as stored', () => {
+    expect(formatDay('1999-02-01')).toBe('01/02/1999');
+    expect(formatDay('2099-01-31T00:00:00Z')).toBe('31/01/2099');
+  });
+
+  it('writes a time as dd/MM/yyyy HH:mm in local time', () => {
+    const local = new Date(2026, 9, 5, 7, 9);
+    expect(formatDayTime(local.toISOString())).toBe('05/10/2026 07:09');
+  });
+
   it('formats VND without decimals', () => {
     expect(formatVND(250000).replace(/\s/g, ' ')).toMatch(/250\.000/);
     expect(formatVND(null)).toBe('—');

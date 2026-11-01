@@ -1,0 +1,1 @@
+{"nodes": [{"id": "$graphify-root$_services_notification_service_migrations_0005_chat_notifications_down_sql", "label": "0005_chat_notifications.down.sql", "file_type": "code", "source_file": "services/notification-service/migrations/0005_chat_notifications.down.sql", "source_location": null}], "edges": []}

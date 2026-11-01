@@ -21,6 +21,8 @@ type RefreshTokenRepository interface {
 	Revoke(ctx context.Context, id uuid.UUID) error
 	RevokeFamily(ctx context.Context, familyID uuid.UUID) error
 	RevokeAllForAccount(ctx context.Context, accountID uuid.UUID) error
+	// RevokeOtherFamilies signs out every session of the account but keepFamily.
+	RevokeOtherFamilies(ctx context.Context, accountID, keepFamily uuid.UUID) error
 }
 
 type pgRefreshTokenRepository struct {
@@ -115,6 +117,16 @@ func (r *pgRefreshTokenRepository) RevokeAllForAccount(ctx context.Context, acco
 		 WHERE account_id = $1 AND revoked_at IS NULL`, accountID)
 	if err != nil {
 		return fmt.Errorf("pgRefreshTokenRepository.RevokeAllForAccount: %w", err)
+	}
+	return nil
+}
+
+func (r *pgRefreshTokenRepository) RevokeOtherFamilies(ctx context.Context, accountID, keepFamily uuid.UUID) error {
+	_, err := r.db.Exec(ctx,
+		`UPDATE refresh_tokens SET revoked_at = NOW()
+		 WHERE account_id = $1 AND family_id <> $2 AND revoked_at IS NULL`, accountID, keepFamily)
+	if err != nil {
+		return fmt.Errorf("pgRefreshTokenRepository.RevokeOtherFamilies: %w", err)
 	}
 	return nil
 }

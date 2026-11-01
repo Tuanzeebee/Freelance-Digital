@@ -144,13 +144,18 @@ services:
       # Avatars are served through the gateway so clients only see one origin.
       MEDIA_BASE_URL: http://localhost:8080/media
       # KYC: private encrypted store — separate volume, never behind /media.
-      KYC_DIR: /data/kyc-docs
+      KYC_STORAGE: minio
+      KYC_BUCKET: kyc-documents
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-prova}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-prova-dev-secret}
       KYC_ENC_KEY: ${KYC_ENC_KEY:-}
       APP_ENV: development
     volumes:
       - media-data:/data/media
-      - kyc-data:/data/kyc-docs
     depends_on:
+      minio-init:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       redis:
@@ -387,13 +392,15 @@ services:
     entrypoint: >
       /bin/sh -c "
       mc alias set local http://minio:9000 $${MINIO_ROOT_USER:-prova} $${MINIO_ROOT_PASSWORD:-prova-dev-secret} &&
-      mc mb --ignore-existing local/asset-staging local/asset-originals local/dispute-staging local/dispute-evidence local/job-staging local/job-attachments &&
+      mc mb --ignore-existing local/asset-staging local/asset-originals local/dispute-staging local/dispute-evidence local/job-staging local/job-attachments local/kyc-documents &&
       mc anonymous set none local/asset-staging &&
       mc anonymous set none local/asset-originals &&
       mc anonymous set none local/dispute-staging &&
       mc anonymous set none local/dispute-evidence &&
       mc anonymous set none local/job-staging &&
       mc anonymous set none local/job-attachments &&
+      mc anonymous set none local/kyc-documents &&
+      mc ilm rule add --expire-days 45 local/kyc-documents &&
       mc ilm rule add --expire-days 1 local/asset-staging &&
       mc ilm rule add --expire-days 1 local/dispute-staging &&
       mc ilm rule add --expire-days 1 local/job-staging || true
@@ -557,7 +564,6 @@ volumes:
   postgres-data:
   rabbitmq-data:
   media-data:
-  kyc-data:
   minio-data:
   meili-data:
   clamav-data:

@@ -25,6 +25,7 @@ import (
 
 	appcrypto "github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/crypto"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/repository"
+	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/token"
 )
 
 var (
@@ -89,18 +90,11 @@ func (u *AuthUsecase) MFAVerify(ctx context.Context, mfaToken, code string, meta
 		return nil, fmt.Errorf("AuthUsecase.MFAVerify: %w", err)
 	}
 
-	attempts, err := u.codes.Incr(ctx, mfaAttemptsKey(acct.ID), mfaAttemptsWindow)
-	if err != nil {
-		return nil, fmt.Errorf("AuthUsecase.MFAVerify: attempts: %w", err)
-	}
-	if attempts > mfaMaxAttempts {
-		until := u.now().Add(lockDuration)
-		if err := u.accounts.SetFailedLogin(ctx, acct.ID, 0, &until); err != nil {
-			return nil, fmt.Errorf("AuthUsecase.MFAVerify: lock: %w", err)
+	if err := u.countMFAAttempt(ctx, acct.ID, meta); err != nil {
+		if errors.Is(err, ErrAccountLocked) {
+			_ = u.codes.Del(ctx, mfaTokenKey(hashCode(mfaToken)))
 		}
-		_ = u.codes.Del(ctx, mfaTokenKey(hashCode(mfaToken)))
-		u.enqueueAudit(acct.ID, "mfa.locked", meta, "too many mfa attempts")
-		return nil, ErrAccountLocked
+		return nil, fmt.Errorf("AuthUsecase.MFAVerify: %w", err)
 	}
 
 	if err := u.guardAccountLoginable(acct); err != nil {
@@ -127,6 +121,38 @@ func (u *AuthUsecase) MFAVerify(ctx context.Context, mfaToken, code string, meta
 	})
 	u.enqueueAudit(acct.ID, "login.success", meta, "mfa")
 	return u.issueSession(ctx, acct, amr, meta)
+}
+
+// countMFAAttempt spends one of the §7 attempts and locks the account past the
+// limit. Login and step-up share the counter, so guesses cannot move between them.
+func (u *AuthUsecase) countMFAAttempt(ctx context.Context, accountID uuid.UUID, meta SessionMeta) error {
+	attempts, err := u.codes.Incr(ctx, mfaAttemptsKey(accountID), mfaAttemptsWindow)
+	if err != nil {
+		return fmt.Errorf("countMFAAttempt: %w", err)
+	}
+	if attempts <= mfaMaxAttempts {
+		return nil
+	}
+	until := u.now().Add(lockDuration)
+	if err := u.accounts.SetFailedLogin(ctx, accountID, 0, &until); err != nil {
+		return fmt.Errorf("countMFAAttempt: lock: %w", err)
+	}
+	u.enqueueAudit(accountID, "mfa.locked", meta, "too many mfa attempts")
+	return ErrAccountLocked
+}
+
+// stepUp asks a signed-in user for a second factor before a sensitive change:
+// a stolen access token alone must not be able to guess its way past it.
+func (u *AuthUsecase) stepUp(ctx context.Context, accountID uuid.UUID, code string, meta SessionMeta) error {
+	if err := u.countMFAAttempt(ctx, accountID, meta); err != nil {
+		return err
+	}
+	if _, err := u.checkSecondFactor(ctx, accountID, code); err != nil {
+		u.enqueueAudit(accountID, "mfa.failed", meta, "step-up")
+		return err
+	}
+	_ = u.codes.Del(ctx, mfaAttemptsKey(accountID))
+	return nil
 }
 
 // checkSecondFactor validates a 6-digit TOTP (with replay protection) or a
@@ -326,8 +352,10 @@ func (u *AuthUsecase) TOTPConfirm(ctx context.Context, accountID uuid.UUID, code
 }
 
 // TOTPDisable turns 2FA off. Step-up required (§6.5): the caller must present
-// a currently-valid TOTP or recovery code, not just a bearer token.
-func (u *AuthUsecase) TOTPDisable(ctx context.Context, accountID uuid.UUID, code string, meta SessionMeta) error {
+// a currently-valid TOTP or recovery code, not just a bearer token. The account
+// loses a layer of protection, so every other session is signed out too;
+// rawRefresh identifies the caller's own session, which stays.
+func (u *AuthUsecase) TOTPDisable(ctx context.Context, accountID uuid.UUID, code, rawRefresh string, meta SessionMeta) error {
 	acct, err := u.accounts.GetByID(ctx, accountID)
 	if err != nil {
 		return fmt.Errorf("AuthUsecase.TOTPDisable: %w", err)
@@ -335,8 +363,12 @@ func (u *AuthUsecase) TOTPDisable(ctx context.Context, accountID uuid.UUID, code
 	if !acct.TOTPEnabled {
 		return ErrTOTPNotSetup
 	}
-	if _, err := u.checkSecondFactor(ctx, accountID, code); err != nil {
-		return err
+	if err := u.stepUp(ctx, accountID, code, meta); err != nil {
+		return fmt.Errorf("AuthUsecase.TOTPDisable: %w", err)
+	}
+	keep, err := u.ownFamily(ctx, accountID, rawRefresh)
+	if err != nil {
+		return fmt.Errorf("AuthUsecase.TOTPDisable: %w", err)
 	}
 	now := u.now()
 	err = u.tx.WithinTx(ctx, func(r repository.Repos) error {
@@ -349,6 +381,13 @@ func (u *AuthUsecase) TOTPDisable(ctx context.Context, accountID uuid.UUID, code
 		if err := r.Accounts.SetTOTPEnabled(ctx, accountID, false); err != nil {
 			return err
 		}
+		if keep != nil {
+			if err := r.Refresh.RevokeOtherFamilies(ctx, accountID, *keep); err != nil {
+				return err
+			}
+		} else if err := r.Refresh.RevokeAllForAccount(ctx, accountID); err != nil {
+			return err
+		}
 		return r.Outbox.Insert(ctx, "auth.2fa.disabled", map[string]any{
 			"account_id": accountID, "at": now,
 		})
@@ -358,6 +397,89 @@ func (u *AuthUsecase) TOTPDisable(ctx context.Context, accountID uuid.UUID, code
 	}
 	u.enqueueAudit(accountID, "2fa.disabled", meta, "")
 	return nil
+}
+
+// ownFamily resolves the refresh token of the caller's session to its family.
+// nil when it cannot be told (no cookie, stale or foreign token): the caller
+// then loses this session as well, the safe side.
+func (u *AuthUsecase) ownFamily(ctx context.Context, accountID uuid.UUID, rawRefresh string) (*uuid.UUID, error) {
+	if rawRefresh == "" {
+		return nil, nil
+	}
+	tok, err := u.refresh.GetByHash(ctx, token.HashRefreshToken(rawRefresh))
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("ownFamily: %w", err)
+	}
+	if tok.AccountID != accountID || tok.UsedAt != nil || tok.RevokedAt != nil || !tok.ExpiresAt.After(u.now()) {
+		return nil, nil
+	}
+	return &tok.FamilyID, nil
+}
+
+// TOTPStatus is what the security page shows about the account's 2FA.
+type TOTPStatus struct {
+	Enabled                bool       `json:"enabled"`
+	EnabledAt              *time.Time `json:"enabled_at,omitempty"`
+	RecoveryCodesRemaining int        `json:"recovery_codes_remaining"`
+}
+
+// GetTOTPStatus reports whether 2FA is on, since when, and the unused recovery codes left.
+func (u *AuthUsecase) GetTOTPStatus(ctx context.Context, accountID uuid.UUID) (*TOTPStatus, error) {
+	acct, err := u.accounts.GetByID(ctx, accountID)
+	if err != nil {
+		return nil, fmt.Errorf("AuthUsecase.GetTOTPStatus: %w", err)
+	}
+	if !acct.TOTPEnabled {
+		return &TOTPStatus{}, nil
+	}
+	sec, err := u.totp.GetSecret(ctx, accountID)
+	if err != nil {
+		return nil, fmt.Errorf("AuthUsecase.GetTOTPStatus: %w", err)
+	}
+	unused, err := u.totp.ListUnusedRecoveryCodes(ctx, accountID)
+	if err != nil {
+		return nil, fmt.Errorf("AuthUsecase.GetTOTPStatus: %w", err)
+	}
+	return &TOTPStatus{Enabled: true, EnabledAt: sec.ConfirmedAt, RecoveryCodesRemaining: len(unused)}, nil
+}
+
+// RegenerateRecoveryCodes replaces all recovery codes behind the same step-up
+// as disabling 2FA. The old codes stop working; the new ones are shown once.
+func (u *AuthUsecase) RegenerateRecoveryCodes(ctx context.Context, accountID uuid.UUID, code string, meta SessionMeta) ([]string, error) {
+	acct, err := u.accounts.GetByID(ctx, accountID)
+	if err != nil {
+		return nil, fmt.Errorf("AuthUsecase.RegenerateRecoveryCodes: %w", err)
+	}
+	if !acct.TOTPEnabled {
+		return nil, ErrTOTPNotSetup
+	}
+	if err := u.stepUp(ctx, accountID, code, meta); err != nil {
+		return nil, fmt.Errorf("AuthUsecase.RegenerateRecoveryCodes: %w", err)
+	}
+	plain, hashes, err := generateRecoveryCodes()
+	if err != nil {
+		return nil, fmt.Errorf("AuthUsecase.RegenerateRecoveryCodes: %w", err)
+	}
+	now := u.now()
+	err = u.tx.WithinTx(ctx, func(r repository.Repos) error {
+		if err := r.TOTP.DeleteRecoveryCodes(ctx, accountID); err != nil {
+			return err
+		}
+		if err := r.TOTP.InsertRecoveryCodes(ctx, accountID, hashes); err != nil {
+			return err
+		}
+		return r.Outbox.Insert(ctx, "auth.2fa.recovery_regenerated", map[string]any{
+			"account_id": accountID, "at": now,
+		})
+	})
+	if err != nil {
+		return nil, fmt.Errorf("AuthUsecase.RegenerateRecoveryCodes: %w", err)
+	}
+	u.enqueueAudit(accountID, "2fa.recovery_regenerated", meta, "")
+	return plain, nil
 }
 
 // generateRecoveryCodes returns 10 plaintext base32 codes and their argon2id

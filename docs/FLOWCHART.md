@@ -335,7 +335,6 @@ graph LR
         RK_F4["asset.delisted"]
         RK_F5["nft.transferred"]
         RK_F6["kyc.ocr_completed"]
-        RK_F7["admin.kyc_reviewed"]
     end
 
     subgraph "Consumers"
@@ -346,10 +345,10 @@ graph LR
     FUTURE_PUB -.->|"future"| EX2
 
     EX2 --> RK_U1 & RK_U2 & RK_U3 & RK_U4
-    EX2 --> RK_F1 & RK_F2 & RK_F3 & RK_F4 & RK_F5 & RK_F6 & RK_F7
+    EX2 --> RK_F1 & RK_F2 & RK_F3 & RK_F4 & RK_F5 & RK_F6
 
     RK_U1 & RK_U2 & RK_U3 & RK_U4 --> US_CON
-    RK_F1 & RK_F2 & RK_F3 & RK_F4 & RK_F5 & RK_F6 & RK_F7 -.->|"future"| US_CON
+    RK_F1 & RK_F2 & RK_F3 & RK_F4 & RK_F5 & RK_F6 -.->|"future"| US_CON
 ```
 
 | Routing Key | Publisher | Consumer | Mục đích |

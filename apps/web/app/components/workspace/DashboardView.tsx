@@ -21,6 +21,7 @@ import FreelancerRecommendations from '../freelancer/FreelancerRecommendations';
 import ClientCloseJob from '../client/ClientCloseJob';
 import EscrowView from './EscrowView';
 import DisputeView from '../admin/DisputeView';
+import KycReviewView from '../admin/KycReviewView';
 import AdminWorkspaceView from '../admin/AdminWorkspaceView';
 import ContractsView from '../contracts/ContractsView';
 import InProgressView from '../contracts/InProgressView';
@@ -28,7 +29,7 @@ import InProgressView from '../contracts/InProgressView';
 // Asset Hub NFT Marketplace views
 import UploadAssetView from '../marketplace/UploadAssetView';
 import AssetMarketplaceView from '../marketplace/AssetMarketplaceView';
-import { canSell, useSession } from '@/lib/session';
+import { canSell, isModerator, useSession } from '@/lib/session';
 import AssetDetailsView from '../marketplace/AssetDetailsView';
 import MyOrdersView from '../marketplace/MyOrdersView';
 import AssetSearchView from '../marketplace/AssetSearchView';
@@ -223,6 +224,7 @@ export default function DashboardView({
   const chatConversations = useConversations(session?.accountId ?? "");
   const chatUnread = chatConversations.data?.reduce((total, c) => total + c.unread, 0) ?? 0;
   const seller = canSell(session);
+  const kycReviewItem: { id: string; label: string; icon: typeof ShieldCheck; badge?: string }[] = isModerator(session) ? [{ id: 'kyc-review', label: lang === 'VN' ? "Duyệt KYC" : "KYC Review", icon: ShieldCheck }] : [];
   const [selectedAssetId, setSelectedAssetId] = useState<string>('');
   const [assetSearchQuery, setAssetSearchQuery] = useState<string>('');
 
@@ -467,6 +469,7 @@ export default function DashboardView({
             { id: 'escrow', label: lang === 'VN' ? "Giao dịch bảo chứng" : "Escrow Security", icon: ShieldCheck },
             { id: 'transactions', label: lang === 'VN' ? "Lịch sử giao dịch" : "Transaction History", icon: Clock },
             { id: 'disputes', label: lang === 'VN' ? "Tranh chấp & Bản quyền" : "Disputes & Copyright", icon: ShieldAlert },
+            ...kycReviewItem,
             { id: 'settings', label: lang === 'VN' ? "Cài đặt" : "Settings", icon: Settings }
           ].map((item) => {
             const isActive = activeSidebar === item.id || (item.id === 'manage-jobs' && (activeSidebar === 'job-applicants' || activeSidebar === 'edit-job'));
@@ -510,6 +513,7 @@ export default function DashboardView({
             { id: 'escrow', label: lang === 'VN' ? "Giao dịch bảo chứng" : "Escrow Security", icon: ShieldCheck },
             { id: 'transactions', label: lang === 'VN' ? "Lịch sử giao dịch" : "Transaction History", icon: Clock },
             { id: 'disputes', label: lang === 'VN' ? "Tranh chấp & Bản quyền" : "Disputes & Copyright", icon: ShieldAlert },
+            ...kycReviewItem,
             { id: 'settings', label: lang === 'VN' ? "Cài đặt" : "Settings", icon: Settings }
           ].map((item) => {
             const isActive = activeSidebar === item.id || (item.id === 'job-list' && activeSidebar === 'apply-job');
@@ -985,6 +989,18 @@ export default function DashboardView({
               </motion.div>
             )}
 
+            {activeSidebar === 'kyc-review' && (
+              <motion.div
+                key="kyc-review-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35 }}
+              >
+                <KycReviewView lang={lang} />
+              </motion.div>
+            )}
+
             {/* CONTRACTS LIFECYCLE MANAGEMENT VIEW */}
             {activeSidebar === 'contracts' && (
               <motion.div
@@ -1360,7 +1376,7 @@ export default function DashboardView({
             )}
 
             {/* FALLBACK GENERAL SUBVIEWS FOR PLACEHOLDER TABS */}
-            {(!['wallet', 'messages', 'profile', 'portfolio', 'settings', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'job-applicants', 'edit-job', 'my-proposals', 'invitations', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-orders', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'forgot-password', 'transactions', 'disputes', 'escrow', 'spending', 'stake-overview', 'financial-report', 'user-management'].includes(activeSidebar)) && (
+            {(!['wallet', 'messages', 'profile', 'portfolio', 'settings', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'job-applicants', 'edit-job', 'my-proposals', 'invitations', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-orders', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'forgot-password', 'transactions', 'disputes', 'kyc-review', 'escrow', 'spending', 'stake-overview', 'financial-report', 'user-management'].includes(activeSidebar)) && (
               <motion.div
                 key="fallback-placeholder"
                 initial={{ opacity: 0, scale: 0.98 }}

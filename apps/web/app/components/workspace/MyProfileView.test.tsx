@@ -8,8 +8,7 @@ import { syncSessionProfile } from '../../../lib/session';
 
 vi.mock('../../../lib/api', async original => ({ ...await original<typeof import('../../../lib/api')>(), api: vi.fn() }));
 vi.mock('../../../lib/session', () => ({ useSession: () => ({ accountId: 'wallet-account', email: '', displayName: 'Wallet User', wallets: ['0x1234'] }), syncSessionProfile: vi.fn() }));
-vi.mock('../auth/TwoFactorAuthView', () => ({ default: () => null }));
-vi.mock('../auth/KycVerificationView', () => ({ default: () => null }));
+vi.mock('./ProfileSecurityPanel', () => ({ default: () => null }));
 vi.mock('./ProfileOverviewPanel', () => ({ default: () => null }));
 vi.mock('./LinkedWalletsPanel', () => ({ default: () => 'Linked wallets panel' }));
 vi.mock('./ProfileSkillsEditor', () => ({ default: ({ onSaved }: { onSaved?: (message: string) => void }) => <button onClick={() => onSaved?.('Skills saved successfully!')}>Fake skills save</button> }));

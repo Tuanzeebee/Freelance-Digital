@@ -64,7 +64,14 @@ type Config struct {
 	// KYC (02 spec §6.4). Documents live in a separate PRIVATE dir, encrypted
 	// with AES-256-GCM under KYCEncKey (32 bytes, base64) — never served by
 	// the /media static route.
-	KYCDir           string
+	KYCDir string
+	// KYCStorage is "minio", or "disk" for local work without MinIO.
+	KYCStorage       string
+	KYCBucket        string
+	MinIOEndpoint    string
+	MinIOAccessKey   string
+	MinIOSecretKey   string
+	MinIOUseSSL      bool
 	KYCEncKey        string
 	KYCConfThreshold float64
 	KYCMaxPerDay     int
@@ -140,6 +147,12 @@ func Load() (*Config, error) {
 		ReviewWindow: getEnvDuration("REVIEW_WINDOW", 14*24*time.Hour),
 
 		KYCDir:           getEnv("KYC_DIR", "./data/kyc-docs"),
+		KYCStorage:       getEnv("KYC_STORAGE", "disk"),
+		KYCBucket:        getEnv("KYC_BUCKET", "kyc-documents"),
+		MinIOEndpoint:    os.Getenv("MINIO_ENDPOINT"),
+		MinIOAccessKey:   os.Getenv("MINIO_ACCESS_KEY"),
+		MinIOSecretKey:   os.Getenv("MINIO_SECRET_KEY"),
+		MinIOUseSSL:      os.Getenv("MINIO_USE_SSL") == "true",
 		KYCEncKey:        os.Getenv("KYC_ENC_KEY"),
 		KYCConfThreshold: getEnvFloat("KYC_CONF_THRESHOLD", 0.85),
 		KYCMaxPerDay:     getEnvInt("KYC_MAX_PER_DAY", 3),
@@ -184,6 +197,13 @@ func Load() (*Config, error) {
 	// An ephemeral KYC key would brick every stored document on restart.
 	if cfg.KYCEncKey == "" && cfg.AppEnv != "development" {
 		return nil, fmt.Errorf("config.Load: KYC_ENC_KEY is required outside development")
+	}
+	// A container disk is neither backed up nor shared between replicas.
+	if cfg.KYCStorage != "minio" && cfg.AppEnv == "production" {
+		return nil, fmt.Errorf("config.Load: KYC_STORAGE must be minio in production")
+	}
+	if cfg.KYCStorage == "minio" && (cfg.MinIOEndpoint == "" || cfg.MinIOAccessKey == "" || cfg.MinIOSecretKey == "") {
+		return nil, fmt.Errorf("config.Load: KYC_STORAGE=minio needs MINIO_ENDPOINT, MINIO_ACCESS_KEY and MINIO_SECRET_KEY")
 	}
 	// The dev default would let anyone forge identity headers in production.
 	if cfg.InternalHMACSecret == "dev-internal-secret" && cfg.AppEnv == "production" {

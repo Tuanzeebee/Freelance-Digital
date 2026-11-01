@@ -37,3 +37,20 @@ export async function totpConfirm(code: string): Promise<{ recoveryCodes: string
 export async function totpDisable(code: string): Promise<void> {
   await api('/auth/2fa', { method: 'DELETE', body: { code } });
 }
+
+export interface TotpStatus {
+  enabled: boolean;
+  enabledAt?: string;
+  recoveryCodesRemaining: number;
+}
+
+export async function totpStatus(): Promise<TotpStatus> {
+  const out = await api<{ enabled: boolean; enabled_at?: string; recovery_codes_remaining: number }>('/auth/2fa');
+  return { enabled: out.enabled, enabledAt: out.enabled_at, recoveryCodesRemaining: out.recovery_codes_remaining };
+}
+
+/** Replaces every recovery code; like enrolment, the new ones are returned once. */
+export async function regenerateRecoveryCodes(code: string): Promise<{ recoveryCodes: string[] }> {
+  const out = await api<{ recovery_codes: string[] }>('/auth/2fa/recovery-codes', { body: { code } });
+  return { recoveryCodes: out.recovery_codes };
+}
