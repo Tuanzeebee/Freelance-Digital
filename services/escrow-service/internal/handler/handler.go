@@ -443,16 +443,18 @@ func (h *Handler) webhook(c *fiber.Ctx) error {
 		return Fail(c, fiber.StatusUnauthorized, "BAD_SIGNATURE", "invalid webhook signature")
 	}
 	if errors.Is(err, provider.ErrIgnored) {
+		log.Printf("webhook %s ignored", audit) // value-free: never log body, account, payer, amount
 		return webhookIgnored(c)
 	}
 	if err != nil {
+		log.Printf("webhook %s bad payload", audit)
 		return Fail(c, fiber.StatusBadRequest, "BAD_PAYLOAD", "invalid webhook payload")
 	}
 	return h.fund(c, in)
 }
 
 // webhookIgnored acknowledges a signed delivery that is not a credit to us, so
-// the provider stops retrying. D14: reply shape not confirmed; change it here only.
+// the provider stops retrying. E3 (ADR-034) confirmed SePay accepts the standard envelope; change the reply here only.
 func webhookIgnored(c *fiber.Ctx) error { return OK(c, fiber.Map{"ignored": true}) }
 
 func (h *Handler) fund(c *fiber.Ctx, in entity.IncomingPayment) error {

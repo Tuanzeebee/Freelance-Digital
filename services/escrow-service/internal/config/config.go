@@ -78,15 +78,17 @@ func (c *Config) SandboxWebhook() bool { return c.AppEnv == "development" || c.A
 // Load reads configuration from the environment. Production refuses dev
 // defaults for secrets (fail closed).
 func Load() (*Config, error) {
+	// AppEnv is the raw APP_ENV on purpose: unset/empty must NOT mean development,
+	// or the sandbox webhook (public default secret) and /dev routes would be on by default.
 	cfg := &Config{
 		Port:               getEnv("PORT", "8086"),
 		DatabaseURL:        getEnv("DATABASE_URL", "postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable"),
 		RabbitURL:          getEnv("RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/"),
 		RedisURL:           getEnv("REDIS_URL", "redis://redis:6379/2"),
 		InternalHMACSecret: getEnv("INTERNAL_HMAC_SECRET", "dev-internal-secret"),
-		AppEnv:             getEnv("APP_ENV", "development"),
+		AppEnv:             os.Getenv("APP_ENV"),
 		VietQRBankBIN:      getEnv("VIETQR_BANK_BIN", "970422"),
-		VietQRAccountNo:    getEnv("VIETQR_ACCOUNT_NO", "0000000000"),
+		VietQRAccountNo:    strings.TrimSpace(getEnv("VIETQR_ACCOUNT_NO", "0000000000")),
 		VietQRAccountName:  getEnv("VIETQR_ACCOUNT_NAME", "FDASMART SANDBOX"),
 		SandboxSecret:      getEnv("SANDBOX_WEBHOOK_SECRET", "dev-sandbox-webhook-secret"),
 		SePaySecret:        os.Getenv("SEPAY_WEBHOOK_SECRET"),

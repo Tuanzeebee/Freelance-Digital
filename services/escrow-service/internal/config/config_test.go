@@ -2,6 +2,7 @@ package config
 
 import (
 	"encoding/base64"
+	"os"
 	"testing"
 )
 
@@ -93,5 +94,43 @@ func TestConfig_SandboxWebhook_OnlyDevelopmentOrTest(t *testing.T) {
 		if got := c.DevRoutes(); got != want {
 			t.Errorf("DevRoutes APP_ENV=%q: %v, want %v", env, got, want)
 		}
+	}
+}
+
+// FI1: unset or empty APP_ENV must not enable the sandbox webhook (public default
+// secret) or /dev/simulate-payment, and must not stop the service from starting.
+func TestLoad_AppEnvUnset_SandboxAndDevRoutesOff(t *testing.T) {
+	t.Setenv("ESCROW_DATA_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	for name, set := range map[string]func(){
+		"empty": func() { t.Setenv("APP_ENV", "") },
+		"unset": func() { t.Setenv("APP_ENV", "x"); os.Unsetenv("APP_ENV") },
+	} {
+		set()
+		c, err := Load()
+		if err != nil {
+			t.Fatalf("%s: Load failed: %v", name, err)
+		}
+		if c.SandboxWebhook() || c.DevRoutes() {
+			t.Errorf("%s APP_ENV: sandbox=%v dev=%v, want both off", name, c.SandboxWebhook(), c.DevRoutes())
+		}
+	}
+	t.Setenv("APP_ENV", "development")
+	if c, err := Load(); err != nil || !c.SandboxWebhook() || !c.DevRoutes() {
+		t.Fatalf("explicit development must enable both: %v", err)
+	}
+}
+
+// FI3: trailing whitespace on the account would make every credit "not our account".
+func TestLoad_SePayAccountWithWhitespace_Trimmed(t *testing.T) {
+	prodEnv(t)
+	t.Setenv("SEPAY_WEBHOOK_SECRET", "x")
+	t.Setenv("VIETQR_ACCOUNT_NAME", "Cong Ty ABC")
+	t.Setenv("VIETQR_ACCOUNT_NO", "123456789 \t")
+	c, err := Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if c.VietQRAccountNo != "123456789" {
+		t.Errorf("account = %q, want trimmed", c.VietQRAccountNo)
 	}
 }

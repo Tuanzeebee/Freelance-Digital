@@ -100,7 +100,11 @@ func main() {
 		if cfg.Treasury != "" {
 			wallet = "enabled"
 		}
-		return c.JSON(fiber.Map{"status": "ok", "service": "escrow-service", "rail_qr": "sandbox", "rail_wallet": wallet})
+		railQR := "sandbox"
+		if sepay != nil {
+			railQR = "sepay"
+		}
+		return c.JSON(fiber.Map{"status": "ok", "service": "escrow-service", "rail_qr": railQR, "rail_wallet": wallet})
 	})
 	app.Get("/metrics", handler.MetricsEndpoint)
 	app.Use(handler.Metrics)
