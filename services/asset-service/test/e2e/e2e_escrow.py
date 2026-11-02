@@ -42,6 +42,23 @@ def webhook(txn, amount, content, secret=SANDBOX_SECRET):
     return st, json.loads(b) if b else {}
 
 
+SEPAY_SECRET = b"dev-sepay-webhook-secret"
+
+
+def sepay_webhook(txn_id, amount, content, transfer_type="in", account="0000000000", sign=True, at=None):
+    # SePay shape: integer id/transferAmount, transactionDate in Vietnam time (UTC+7), signature over "<ts>.<raw body>"
+    at = at or time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(time.time() + 7 * 3600))
+    body = json.dumps({"id": txn_id, "gateway": "MBBank", "transactionDate": at, "accountNumber": account,
+                       "content": content, "transferType": transfer_type, "transferAmount": amount,
+                       "referenceCode": f"FT{txn_id}"}).encode()
+    ts = str(int(time.time()))
+    hdrs = {"Content-Type": "application/json", "X-SePay-Timestamp": ts}
+    if sign:
+        hdrs["X-SePay-Signature"] = "sha256=" + hmac.new(SEPAY_SECRET, ts.encode() + b"." + body, hashlib.sha256).hexdigest()
+    st, b, _ = req("POST", ESCROW + "/payments/webhook/sepay", body, hdrs, raw=True)
+    return st, json.loads(b) if b else {}
+
+
 def until(fn, timeout=40, step=1):
     end = time.time() + timeout
     while time.time() < end:
@@ -403,6 +420,29 @@ gauges = dict(l.split(" ", 1) for l in body.decode().splitlines() if l.startswit
 check("escrow-worker /metrics: DB ops gauges (unmatched, anchor lag, money-out queues, outbox)",
       st == 200 and float(gauges.get("escrow_unmatched_payments", 0)) >= 1 and "escrow_anchor_lag_seconds" in gauges
       and "escrow_refunds_requested" in gauges and "escrow_outbox_backlog" in gauges, gauges)
+
+# ---------------- SePay bank-transfer webhook (ADR-032) ----------------
+sbuyer = str(uuid.uuid4())
+st, b = escrow("POST", "/orders", {"asset_id": aid, "payment_method": "vietqr"}, sbuyer)
+so = b.get("data", {})
+soid = so["order_id"]
+sid = uuid.uuid4().int % 10**12 + 10**9  # SePay transaction ids are integers
+sat = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(time.time() + 7 * 3600))
+st, b = sepay_webhook(sid, PRICE_VND, so["order_code"], sign=False)
+check("s1 SePay webhook without a signature -> 401", st == 401 and b["error"]["code"] == "BAD_SIGNATURE", (st, b))
+st, b = sepay_webhook(sid + 1, PRICE_VND, so["order_code"], transfer_type="out")
+check("s2 outgoing transfer -> 200 ignored, order still AWAITING_PAYMENT, nothing recorded", st == 200
+      and b["data"]["ignored"] is True and order_status(sbuyer, soid)["status"] == "AWAITING_PAYMENT"
+      and psql(f"SELECT count(*) FROM escrow.payments WHERE provider_txn_id='{sid + 1}'") == "0", (st, b))
+st, b = sepay_webhook(sid, PRICE_VND, "CT tu NGUYEN VAN A " + so["order_code"], at=sat)
+check("s3 incoming transfer with the order code -> matched, CLAIM_WINDOW, no payer account stored", st == 200
+      and b["data"]["match_status"] == "matched" and order_status(sbuyer, soid)["status"] == "CLAIM_WINDOW"
+      and psql(f"SELECT payer_account_enc IS NULL FROM escrow.payments WHERE provider_txn_id='{sid}'") == "t", (st, b))
+st, b = sepay_webhook(sid, PRICE_VND, "CT tu NGUYEN VAN A " + so["order_code"], at=sat)  # SePay retry: same id, fresh signature
+check("s4 SePay retry (same id, re-signed) -> duplicate, one payment row", st == 200 and b["data"]["duplicate"] is True
+      and psql(f"SELECT count(*) FROM escrow.payments WHERE provider_txn_id='{sid}'") == "1", (st, b))
+st, body = until(lambda: (lambda r: r if r[0] == 200 else None)(download(sbuyer)), 30) or (0, b"")
+check("s5 SePay-funded order -> entitlement -> buyer downloads the original", st == 200 and body == original, (st, len(body)))
 
 passed = sum(bool(ok) for _, ok in results)
 print(f"\n{passed}/{len(results)} passed")

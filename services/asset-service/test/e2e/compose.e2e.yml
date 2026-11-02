@@ -42,6 +42,8 @@ services:
   escrow-service:
     ports: !override ["28086:8086"]
     environment:
+      # test-only value (public, no value anywhere): turns the SePay webhook route on
+      SEPAY_WEBHOOK_SECRET: "dev-sepay-webhook-secret"
       PAYMENT_TREASURY_ADDRESS: "0xa0Ee7A142d267C1f36714E4a8F75612F20a79720"
   escrow-worker:
     ports: ["29091:9090"]
