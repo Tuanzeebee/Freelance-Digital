@@ -90,7 +90,7 @@ Chi tiết trong file bằng chứng. Những điều làm thay đổi giả đ�
 
 ## 6. Checklist production (trước khi nhận tiền thật)
 
-**Kỹ thuật:** D1, D2', D14 chốt bằng bằng chứng (xong) · Phần 2B–5 xong, migration `0011` đã chạy · đối soát tự động (D13) · secret Live + `ESCROW_DATA_KEYS` trong Vault, Live ≠ Test · HTTPS chứng chỉ hợp lệ · cảnh báo: delivery Failed, `unmatched`, payload mismatch, chữ ký sai tăng đột biến, refund `EXECUTING` > 24h · Q14 đã quyết · Q17 đã hỏi SePay · E2, E4, E6, E8 đã chạy (hoặc lý do bỏ).
+**Kỹ thuật:** D1, D2', D14 chốt bằng bằng chứng (xong) · Phần 2B–5 xong, migration `0011` đã chạy · đối soát tự động (D13) · secret Live + `ESCROW_DATA_KEYS` trong Vault, Live ≠ Test · HTTPS chứng chỉ hợp lệ · cảnh báo: delivery Failed, `unmatched`, payload mismatch, chữ ký sai tăng đột biến, refund `EXECUTING` > 24h · Q14 đã quyết · Q17 đã hỏi SePay · E2, E4, E6, E8 đã chạy (hoặc lý do bỏ). · trusted client IP (`X-Forwarded-For` từ gateway) hoặc rate limit webhook theo IP ở gateway, để traffic rác không làm 429 các delivery SePay thật (SePay chỉ retry 1 lần ở Test mode; hiện `c.IP()` là IP container gateway nên bucket 600/phút dùng chung và dòng AUDIT ghi IP gateway) · Live dùng database chưa từng chứa dòng `sepay` của Test mode (khoá dedup là `(provider, id)`; id Live trùng id Test đã lưu sẽ bị trả `duplicate` và không bao giờ được ghi nhận tiền).
 
 **Vận hành:** IP allowlist WAF có người phụ trách · webhook Money in + HMAC + Auto retry + tắt Skip-without-code · diễn tập RUNBOOK (đổi secret, replay, hoàn tiền theo nguồn, `EXECUTING` treo, xoay khoá) · đối soát tay hằng ngày (bổ sung).
 

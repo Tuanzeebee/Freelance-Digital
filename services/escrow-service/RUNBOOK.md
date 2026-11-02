@@ -68,16 +68,16 @@ increase(escrow_queue_messages_total{result="dead"}[15m]) > 0
 ## 3. Playbooks
 
 ### Webhooks stopped / all rejected
-- `401 BAD_SIGNATURE` spike: the webhook secret differs from the provider's (`SEPAY_WEBHOOK_SECRET` for `sepay`, `SANDBOX_WEBHOOK_SECRET` for `sandbox`), or the delivery timestamp is more than 300 s from the server clock (SePay re-signs every retry, so a stale timestamp means clock drift or a replayed capture). Rejected webhooks are logged as `AUDIT webhook <provider> rejected` with the source IP. See "Rotate the SePay webhook secret".
+- `401 BAD_SIGNATURE` spike: the webhook secret differs from the provider's (`SEPAY_WEBHOOK_SECRET` for `sepay`, `SANDBOX_WEBHOOK_SECRET` for `sandbox`), or the delivery timestamp is more than 300 s from the server clock (SePay re-signs every retry, so a stale timestamp means clock drift or a replayed capture). Rejected webhooks are logged as `AUDIT webhook <provider> rejected` with the gateway-side IP (the app sees the gateway container, not the real caller, until trusted client IP is wired; ADR-034 §6). See "Rotate the SePay webhook secret".
 - No webhooks at all: check the provider dashboard and that the gateway route `POST /api/v1/payments/webhook/:provider` is reachable (it is public; only the signature authenticates it).
-- 5xx: the provider retries. Webhooks are idempotent per `(provider, txn_id)`, so redelivery is safe.
+- 5xx: do not rely on a retry (see the next item: Test mode retried once, ~61 s later). Webhooks are idempotent per `(provider, txn_id)`, so a redelivery, whenever it comes, is safe.
 - **Do not count on SePay auto-retry.** The docs promise 8 attempts over ~33 minutes, but in Test mode (02/11/2026, evidence E1) SePay retried **once, ~61 s after the first attempt**, then stopped. Live is unverified (ADR-034 Q17). Any outage of the endpoint longer than ~1 minute therefore needs a **manual Replay** from the SePay delivery log (my.sepay.vn) or reconciliation. Replays and retries keep the same transaction `id`, so they are safe (`duplicate`). Whether a manual Replay is re-signed is not yet verified (experiment E2): a replay of an old delivery signed with its original timestamp would be rejected as stale (`401`) by the 300 s window, so record the outcome of E2 before relying on Replay.
 - Money that reached the bank while webhooks were down arrives only if the provider redelivers. There is no automatic statement reconcile yet (ADR-034 D13, separate plan; it is mandatory before real money). Until then, compare the SePay transaction list with `escrow.payments` by hand (see "Daily manual reconciliation").
 
 ### Enable SePay Test mode (dev/staging only)
 Test mode means SePay's virtual account; no real money. It does **not** permit real money (ADR-034, ADR-011 §3).
 1. In my.sepay.vn Test mode, create a webhook: event **Money in** only, JSON, authentication **HMAC-SHA256**, **Auto retry** on, **Skip transactions without payment code off** (our order code `FDA…` is found in the transfer content by escrow itself, not by SePay's `code`). URL `https://<host>/api/v1/payments/webhook/sepay` (public HTTPS; use a tunnel only while testing and close it afterwards).
-2. Put the Test secret in the environment of escrow-service (`SEPAY_WEBHOOK_SECRET`; never in git) and set `VIETQR_ACCOUNT_NO` to the account SePay watches. The service refuses to start if the secret is set and `VIETQR_ACCOUNT_NO` is not set explicitly.
+2. Put the Test secret in the environment of escrow-service (`SEPAY_WEBHOOK_SECRET`; never in git) and set `VIETQR_ACCOUNT_NO` to the account SePay watches. The service refuses to start if the secret is set and `VIETQR_ACCOUNT_NO` is not set explicitly. The dev compose default is the placeholder `0000000000`: override it with the Test-mode bank account number (e.g. the SePay Test account), or every delivery is ignored (`200 ignored`, no funding) because the account does not match. Surrounding whitespace is trimmed.
 3. Restart escrow-service. Check: `POST` an unsigned body to the route returns `401 BAD_SIGNATURE` (404 `UNKNOWN_PROVIDER` means the secret did not load). A "Test send" from the dashboard has `id = 0` and returns `400 BAD_PAYLOAD`: that is expected.
 4. **Production keeps `SEPAY_WEBHOOK_SECRET` empty** until a new ADR allows real money. The Live secret lives only in Vault and must differ from the Test secret. Nothing in the payload or headers says Test or Live, so the secret is the only separation.
 
@@ -85,7 +85,7 @@ Test mode means SePay's virtual account; no real money. It does **not** permit r
 The app accepts one secret at a time, so there is a window in which a delivery signed with the other secret gets `401`. SePay will not reliably retry it (see above). Behaviour of the SePay side during a change (experiment E8) is **not yet verified**.
 1. Pick a quiet period and watch `increase(http_requests_total{route=".../:provider",status="401"})`.
 2. Change the secret on the SePay side and in escrow-secrets (Vault in production), then restart escrow-service, back to back. Keep the gap as short as you can.
-3. Afterwards open the SePay delivery log for the gap and **Replay every failed delivery by hand**. Replays are idempotent per transaction `id`.
+3. Afterwards open the SePay delivery log for the gap and **Replay every failed delivery by hand**. Replays are idempotent per transaction `id`. Caveat (experiment E2, not yet run): a manual Replay may carry its original timestamp and be rejected `401` by the 300 s window. If Replay returns `401`, do not read it as "secret still wrong"; fall back to reconciliation (compare the SePay transaction list with `escrow.payments`).
 4. Confirm with one signed test delivery (`200`), then compare the day's SePay transactions with `escrow.payments`.
 Do not rely on a ~33-minute auto-retry window to catch the gap.
 
@@ -153,7 +153,7 @@ Run `verify_proof.py` on the order. Exit 1 means a stored event no longer matche
 | Secret | Where | Notes |
 |---|---|---|
 | `INTERNAL_HMAC_SECRET` | escrow-secrets | same value as api-gateway; identity + step-up (`X-User-AMR`) headers |
-| `SANDBOX_WEBHOOK_SECRET` | escrow-secrets | sandbox webhook HMAC; the sandbox webhook is served only when `APP_ENV` is `development` or `test`, so production does not need it |
+| `SANDBOX_WEBHOOK_SECRET` | escrow-secrets | sandbox webhook HMAC; the sandbox webhook and `/dev/*` are served only when `APP_ENV` is explicitly `development` or `test` (unset or empty = off), so production does not need it |
 | `SEPAY_WEBHOOK_SECRET` | escrow-secrets | SePay webhook HMAC. **Empty in production** (route off, 404) until a new ADR allows real money. Test secret for dev/staging; the Live secret only in Vault and different from Test |
 | `ESCROW_DATA_KEY` | escrow-secrets | AES-256-GCM key sealing payer and seller bank accounts. No rotation in v1. Losing it means refunds to bank payers need the account re-collected by hand |
 | `ANCHOR_PRIVATE_KEY` | blockchain-secrets | pays gas for anchor self-transfers only; keep a small balance |

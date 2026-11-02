@@ -59,8 +59,8 @@
 
 | # | Nội dung | Trạng thái |
 |---|---|---|
-| D1 | HMAC-SHA256 trên raw body, chuỗi ký `{timestamp}.{raw_body}`, header `X-SePay-Signature: sha256=<hex>` + `X-SePay-Timestamp`, so sánh `hmac.Equal`. Chỉ nhận HMAC. Secret Test và Live tách riêng; Live nằm trong Vault | Chờ Task 2.0 E1 xác nhận chữ ký thật khớp |
-| D2' | Cửa sổ timestamp | **Chờ bằng chứng** (Task 2.0 E1/E2 hoặc văn bản SePay). Không chọn trước |
+| D1 | HMAC-SHA256 trên raw body, chuỗi ký `{timestamp}.{raw_body}`, header `X-SePay-Signature: sha256=<hex>` + `X-SePay-Timestamp`, so sánh `hmac.Equal`. Chỉ nhận HMAC. Secret Test và Live tách riêng; Live nằm trong Vault | **Đã xác nhận** (E1) (ADR-034, bằng chứng 02/11) |
+| D2' | Cửa sổ timestamp | **±300 s** (retry được ký lại, E1) (ADR-034, bằng chứng 02/11) |
 | D3 | Chữ ký trước; sau đó `transferType != "in"` hoặc `accountNumber` khác STK nhận → 200 ignored, không ghi gì. Cấu hình SePay chỉ "Money in" | Đã chốt |
 | D4 | Mã đơn lấy từ `content` bằng `FindOrderCodes`; tắt Skip-without-code; giao dịch không khớp vào `unmatched`. Rủi ro dùng chung STK ghi ở RUNBOOK | Đã chốt |
 | D5 | `transactionDate` parse theo `FixedZone("ICT", 7*3600)` → UTC | Đã chốt |
@@ -72,11 +72,11 @@
 | D11 | ADR-034 (Proposed) tuyên bố không cho phép tiền thật, không thay thế ADR-011 | Đã chốt |
 | D12 | Chỉ thêm `provider_ref` (= `referenceCode`); không lưu toàn bộ payload | Đã chốt hướng; migration S1 chờ duyệt |
 | D13 | Đối soát tự động là điều kiện bắt buộc trước tiền thật; đối soát tay chỉ bổ sung | Đã chốt; plan riêng |
-| D14 | Body trả về cho SePay; nếu cần ngoại lệ thì chỉ cho route `/payments/webhook/sepay` | **Chờ bằng chứng** (Task 2.0 E3/E4) |
+| D14 | Body trả về cho SePay; nếu cần ngoại lệ thì chỉ cho route `/payments/webhook/sepay` | **Giữ envelope chuẩn** (E3) (ADR-034, bằng chứng 02/11) |
 | D15 | Trùng `id` mà payload khác → log `ALERT` + metric, không đổi tiền/trạng thái | Đề xuất, chạy ở Phần 3 |
 | D16 | Không lưu request chưa xác thực vào DB; log metadata tối thiểu + metric `escrow_webhook_rejected_total{provider,reason}` | Đề xuất, chạy ở Phần 3 |
 
-Câu hỏi còn mở: Q3 (ID webhook ↔ API đối soát), Q4 (cờ Test/Live), Q5 (ngân hàng có gửi webhook tiền ra), Q6 (STK đứng tên ai — chặn production), Q10 (SePay giữ delivery log bao lâu), Q14 (áp S2 cho payout seller?), Q15 (refund AVAX demo luôn cần hai người?), Q16 (`payout_accounts` vào S3?).
+Câu hỏi còn mở: Q3 (ID webhook ↔ API đối soát), Q4 (cờ Test/Live), Q5 (ngân hàng có gửi webhook tiền ra), Q6 (STK đứng tên ai — chặn production), Q10 (SePay giữ delivery log bao lâu), Q14 (áp S2 cho payout seller?), Q15 (refund AVAX demo luôn cần hai người?), Q17 (Live có retry 1 lần như Test mode không?), Q16 (`payout_accounts` vào S3?).
 
 ## Review Focus
 

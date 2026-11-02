@@ -111,7 +111,7 @@ escrow-worker mỗi ANCHOR_INTERVAL ──▶ Merkle root ──▶ anchor.reque
 ## 4. API & sự kiện (tóm tắt; nguồn chuẩn là openapi.yaml)
 
 **API:**
-- Public: `POST /payments/webhook/:provider` (xác thực bằng chữ ký; `sepay` 404 khi `SEPAY_WEBHOOK_SECRET` rỗng; `sandbox` chỉ bật khi `APP_ENV` là `development` hoặc `test`, còn lại 404, ADR-034 D8), `GET /orders/:id/proof` (chỉ trả hash).
+- Public: `POST /payments/webhook/:provider` (xác thực bằng chữ ký; `sepay` 404 khi `SEPAY_WEBHOOK_SECRET` rỗng; `sandbox` chỉ bật khi `APP_ENV` được đặt tường minh là `development` hoặc `test` (để trống = tắt), còn lại 404, ADR-034 D8), `GET /orders/:id/proof` (chỉ trả hash).
 - Buyer/seller: `POST /orders`, `GET /orders/payment-methods` (rail đang bật; ví chỉ có khi đặt treasury, ADR-011), `GET /orders/:id`, `GET /orders/:id/timeline`, `POST /orders/:id/{cancel,chain-submission,confirm,dispute}`, `GET /me/orders?role=&asset_id=&status=`, `GET /me/escrow-summary`, `GET|POST|DELETE /me/payout-accounts` (POST cần step-up).
 - Admin: `GET /admin/payments/unmatched`, `POST /admin/orders/:id/{resolve,clawback}`, `GET /admin/{payouts,refunds}[?status=]`, `GET /admin/{payouts,refunds}/:id/instructions` (có audit), `POST /admin/{payouts,refunds}/:id/mark-executed`.
 - Dev (chỉ `APP_ENV` = `development`/`test`, cùng allow-list với webhook sandbox; tắt ở staging và production): `POST /dev/simulate-payment`.
