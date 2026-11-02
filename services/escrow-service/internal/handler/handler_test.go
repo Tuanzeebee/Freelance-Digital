@@ -135,9 +135,9 @@ func TestPaymentMethods_WalletOnlyWithTreasury(t *testing.T) {
 	}
 }
 
-func TestSimulatePayment_OnlyOutsideProduction(t *testing.T) {
+func TestSimulatePayment_OnlyWhenDevRouteEnabled(t *testing.T) {
 	if code, _ := do(t, newApp(false, nil), "POST", "/api/v1/dev/simulate-payment", `{}`, nil); code != 404 {
-		t.Fatalf("production must not serve /dev: %d", code)
+		t.Fatalf("DevRoute off must not serve /dev: %d", code)
 	}
 	if code, _ := do(t, newApp(true, nil), "POST", "/api/v1/dev/simulate-payment", `{}`, nil); code != 401 {
 		t.Fatalf("dev route still needs identity: %d", code)

@@ -65,8 +65,10 @@ type Config struct {
 	WorkerMetricsPort string
 }
 
-// DevRoutes reports whether /dev/* endpoints (simulate payment) are served.
-func (c *Config) DevRoutes() bool { return c.AppEnv != "production" }
+// DevRoutes reports whether /dev/* endpoints (simulate payment) are served:
+// same allow-list as the sandbox webhook, because /dev/simulate-payment funds
+// an order without a provider-signed webhook.
+func (c *Config) DevRoutes() bool { return c.SandboxWebhook() }
 
 // SandboxWebhook reports whether the sandbox webhook is served: only in
 // development and test, so a leaked sandbox secret can never fund an order

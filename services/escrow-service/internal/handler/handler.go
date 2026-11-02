@@ -427,16 +427,19 @@ func (h *Handler) webhook(c *fiber.Ctx) error {
 	name := c.Params("provider")
 	var in entity.IncomingPayment
 	var err error
+	var audit string // constant provider name for the log, never the raw path param
 	switch {
 	case name == provider.SandboxName && h.SandboxWebhook:
+		audit = provider.SandboxName
 		in, err = h.Sandbox.Parse(c.Body(), c.Get(provider.SignatureHeader))
 	case name == provider.SePayName && h.SePay != nil:
+		audit = provider.SePayName
 		in, err = h.SePay.Parse(c.Body(), c.Get(provider.SePaySignatureHeader), c.Get(provider.SePayTimestampHeader))
 	default:
 		return Fail(c, fiber.StatusNotFound, "UNKNOWN_PROVIDER", "unknown payment provider")
 	}
 	if errors.Is(err, provider.ErrBadSignature) {
-		log.Printf("AUDIT webhook %s rejected: bad signature from %s", name, c.IP())
+		log.Printf("AUDIT webhook %s rejected: bad signature from %s", audit, c.IP())
 		return Fail(c, fiber.StatusUnauthorized, "BAD_SIGNATURE", "invalid webhook signature")
 	}
 	if errors.Is(err, provider.ErrIgnored) {

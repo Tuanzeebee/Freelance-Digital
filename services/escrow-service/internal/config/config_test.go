@@ -85,8 +85,13 @@ func TestLoad_ProductionWithoutSandboxSecret_Starts(t *testing.T) {
 func TestConfig_SandboxWebhook_OnlyDevelopmentOrTest(t *testing.T) {
 	for env, want := range map[string]bool{"development": true, "test": true,
 		"staging": false, "production": false, "": false, "prod": false, "dev2": false} {
-		if got := (&Config{AppEnv: env}).SandboxWebhook(); got != want {
-			t.Errorf("APP_ENV=%q: %v, want %v", env, got, want)
+		c := &Config{AppEnv: env}
+		if got := c.SandboxWebhook(); got != want {
+			t.Errorf("SandboxWebhook APP_ENV=%q: %v, want %v", env, got, want)
+		}
+		// /dev/simulate-payment funds an order unsigned, so it shares the allow-list.
+		if got := c.DevRoutes(); got != want {
+			t.Errorf("DevRoutes APP_ENV=%q: %v, want %v", env, got, want)
 		}
 	}
 }
