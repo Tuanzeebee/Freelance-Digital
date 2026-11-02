@@ -27,16 +27,18 @@ type Limiter interface {
 
 // Handler serves the escrow endpoints (spec §9, ADR-004).
 type Handler struct {
-	Orders   *usecase.OrderUsecase
-	Funding  *usecase.FundingUsecase
-	Settle   *usecase.SettleUsecase
-	Payouts  *usecase.PayoutUsecase
-	Anchors  *usecase.AnchorUsecase
-	Sandbox  *provider.Sandbox
-	Limiter  Limiter
-	DevRoute bool   // serve /dev/simulate-payment (never in production)
-	ChainID  int64  // wallet rail chain (43113)
-	Treasury string // wallet rail destination, for simulated confirmations
+	Orders         *usecase.OrderUsecase
+	Funding        *usecase.FundingUsecase
+	Settle         *usecase.SettleUsecase
+	Payouts        *usecase.PayoutUsecase
+	Anchors        *usecase.AnchorUsecase
+	Sandbox        *provider.Sandbox
+	SePay          *provider.SePay // nil = SePay webhook off (no secret configured)
+	Limiter        Limiter
+	SandboxWebhook bool   // serve /payments/webhook/sandbox (development and test only)
+	DevRoute       bool   // serve /dev/simulate-payment (never in production)
+	ChainID        int64  // wallet rail chain (43113)
+	Treasury       string // wallet rail destination, for simulated confirmations
 }
 
 // Register attaches routes. requireIdentity is goauth.InternalAuth: identity
@@ -422,19 +424,33 @@ func (h *Handler) resolveOrder(c *fiber.Ctx) error {
 // --- payments
 
 func (h *Handler) webhook(c *fiber.Ctx) error {
-	if c.Params("provider") != provider.SandboxName {
+	name := c.Params("provider")
+	var in entity.IncomingPayment
+	var err error
+	switch {
+	case name == provider.SandboxName && h.SandboxWebhook:
+		in, err = h.Sandbox.Parse(c.Body(), c.Get(provider.SignatureHeader))
+	case name == provider.SePayName && h.SePay != nil:
+		in, err = h.SePay.Parse(c.Body(), c.Get(provider.SePaySignatureHeader), c.Get(provider.SePayTimestampHeader))
+	default:
 		return Fail(c, fiber.StatusNotFound, "UNKNOWN_PROVIDER", "unknown payment provider")
 	}
-	in, err := h.Sandbox.Parse(c.Body(), c.Get(provider.SignatureHeader))
 	if errors.Is(err, provider.ErrBadSignature) {
-		log.Printf("AUDIT webhook %s rejected: bad signature from %s", provider.SandboxName, c.IP())
+		log.Printf("AUDIT webhook %s rejected: bad signature from %s", name, c.IP())
 		return Fail(c, fiber.StatusUnauthorized, "BAD_SIGNATURE", "invalid webhook signature")
+	}
+	if errors.Is(err, provider.ErrIgnored) {
+		return webhookIgnored(c)
 	}
 	if err != nil {
 		return Fail(c, fiber.StatusBadRequest, "BAD_PAYLOAD", "invalid webhook payload")
 	}
 	return h.fund(c, in)
 }
+
+// webhookIgnored acknowledges a signed delivery that is not a credit to us, so
+// the provider stops retrying. D14: reply shape not confirmed; change it here only.
+func webhookIgnored(c *fiber.Ctx) error { return OK(c, fiber.Map{"ignored": true}) }
 
 func (h *Handler) fund(c *fiber.Ctx, in entity.IncomingPayment) error {
 	res, err := h.Funding.Fund(c.Context(), in)

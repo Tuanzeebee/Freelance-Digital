@@ -243,6 +243,8 @@ services:
       VIETQR_ACCOUNT_NO: ${VIETQR_ACCOUNT_NO:-0000000000}
       VIETQR_ACCOUNT_NAME: ${VIETQR_ACCOUNT_NAME:-FDASMART SANDBOX}
       SANDBOX_WEBHOOK_SECRET: ${SANDBOX_WEBHOOK_SECRET:-dev-sandbox-webhook-secret}
+      # SePay bank-transfer webhook. Empty = route off. Chỉ Test mode; tiền thật cần ADR mới.
+      SEPAY_WEBHOOK_SECRET: ${SEPAY_WEBHOOK_SECRET:-}
       ESCROW_DATA_KEY: ${ESCROW_DATA_KEY:-}
       # ONCHAIN_WALLET: public Fuji treasury address (no key anywhere). Empty = QR only.
       PAYMENT_TREASURY_ADDRESS: ${PAYMENT_TREASURY_ADDRESS:-}
