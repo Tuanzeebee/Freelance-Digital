@@ -144,7 +144,7 @@ HTTP status theo chuẩn REST (200, 201, 400, 401, 403, 404, 500). Quy ước ri
 | Module | Handover | Quyết định |
 |--------|----------|------------|
 | 03 Asset Management | `services/asset-service/HANDOVER.md` | `docs/decisions/003-asset-management-v2.md` |
-| 05 Escrow & Transactions (VietQR thật, ví crypto demo) | `services/escrow-service/HANDOVER.md` | `docs/decisions/004-escrow-dual-rail.md`, `011-payment-vietqr-primary-crypto-demo.md` |
+| 05 Escrow & Transactions (VietQR thật, ví crypto demo; provider SePay chỉ Test mode, chưa cho phép tiền thật) | `services/escrow-service/HANDOVER.md` | `docs/decisions/004-escrow-dual-rail.md`, `011-payment-vietqr-primary-crypto-demo.md`, `034-sepay-bank-transfer-provider.md` |
 | 06 Dispute & Violation (tranh chấp, báo cáo vi phạm, appeal) | `services/dispute-service/HANDOVER.md` (+ `RUNBOOK.md`) | `docs/decisions/006-dispute-violation.md` |
 | Job Posting & quy trình job (đăng job, NDA, đề xuất, mời ứng tuyển, sửa job, thông báo, hợp đồng, bảng task) | `services/job-service/HANDOVER.md` | `docs/decisions/008-job-posting.md`, `012-job-confidentiality.md`, `014-nda-templates-versions.md`, `015-notifications-outbox-websocket-auth.md`, `016-job-workflow-dot1.md`, `017-contracts-nda-lock-chain.md`, `018-task-board.md` |
 
