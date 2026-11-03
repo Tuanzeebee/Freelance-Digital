@@ -495,6 +495,9 @@ services:
       # Same for the pricing artifacts (pandas/sklearn/xgboost, ~150MB): first
       # /suggest-price loads them. Production warms both at startup.
       PRICING_WARMUP: ${PRICING_WARMUP:-0}
+      # Image moderation (ADR-035): score >= threshold => nsfw. The model loads at
+      # startup with the consumer; without it images stay pending (fail-closed).
+      NSFW_THRESHOLD: ${NSFW_THRESHOLD:-0.8}
     volumes:
       - matching-data:/data/matching
       # HF model cache: the ~300MB vi->en model downloads once, not on every rebuild.

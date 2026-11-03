@@ -13,17 +13,21 @@ from app.similarity.router import router as similarity_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Detection consumer (asset.uploaded → detection.completed) starts only
-    # when a broker is configured; the HTTP API works without it.
+    # Detection consumer (asset.uploaded → detection.completed) and image
+    # moderation (image.moderate → image.moderated.<kind>, ADR-035) start only
+    # when a broker is configured; the HTTP API works without them.
     task: asyncio.Task | None = None
     profile_task: asyncio.Task | None = None
+    moderation_task: asyncio.Task | None = None
     rabbit_url = os.getenv("RABBITMQ_URL")
     if rabbit_url:
         from app.matching.consumer import run_profile_consumer
+        from app.moderation.consumer import run_consumer as run_moderation_consumer
         from app.similarity.detection.consumer import run_consumer
 
         task = asyncio.create_task(run_consumer(rabbit_url))
         profile_task = asyncio.create_task(run_profile_consumer(rabbit_url))
+        moderation_task = asyncio.create_task(run_moderation_consumer(rabbit_url))
     else:
         logging.getLogger("similarity.consumer").info(
             "RABBITMQ_URL not set — detection consumer disabled"
@@ -36,7 +40,7 @@ async def lifespan(app: FastAPI):
 
         threading.Thread(target=_translator.warm, name="translator-warmup", daemon=True).start()
     yield
-    for t in (task, profile_task):
+    for t in (task, profile_task, moderation_task):
         if t is not None:
             t.cancel()
             with suppress(asyncio.CancelledError, Exception):

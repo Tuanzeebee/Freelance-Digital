@@ -39,12 +39,15 @@ Hiện trạng: đính kèm job đã nhận `png/jpg/webp` nhưng chỉ tải v�
 
 **Ngoài phạm vi:** app Flutter; màn admin duyệt tay ảnh nghi ngờ; đổi thứ tự ảnh tuỳ ý (chỉ có "đặt làm ảnh bìa"); chuyển avatar của user-service sang `go-imaging` và cho avatar qua kiểm duyệt.
 
-## 3. Số liệu (điền ở Checkpoint 0)
+## 3. Số liệu (đo ngày 03/11/2026)
 
-- Model: _chưa chốt_
-- Ngưỡng `NSFW_THRESHOLD`: _chưa đo_
-- Tỉ lệ báo nhầm trên ảnh hợp lệ của nền tảng: _chưa đo_
-- RAM ai-service sau khi nạp model: _chưa đo_
+- **Model:** `Falconsai/nsfw_image_detection` (ViT-base, Apache-2.0), revision `96cb0d0342c7afb80cab76ecc58b265fa44da256`. Nhãn `normal`/`nsfw`. Ba file `config.json`, `preprocessor_config.json` và `model.safetensors` (343MB) được ghim sha256 trong `scripts/ai-artifacts.sh` và đóng gói vào `ai-artifacts-v2`.
+- **Thư viện:** thêm `pillow==12.3.0` vào ai-service (owner duyệt 03/11/2026). Image cũ không có Pillow.
+- **Ngưỡng `NSFW_THRESHOLD`:** 0.8.
+- **Tỉ lệ báo nhầm:** 0/241 ảnh hợp lệ ở mọi ngưỡng 0.5, 0.7, 0.8 và 0.9 (`scripts/eval_nsfw_fpr.py`). Bộ ảnh gồm ảnh UI và frame video ra mắt Prova (194), ảnh public của web (26), docs (12), asset mobile (7) và ảnh tham khảo (2); không commit. Điểm cao nhất 0.0169 (logo), p95 0.0041.
+- **Recall chưa đo:** repo không giữ ảnh NSFW. Owner có thể tự chạy `eval_nsfw_fpr.py <ảnh hợp lệ> --nsfw <thư mục ảnh NSFW>` trên máy mình.
+- **RAM:** ai-service lúc rảnh (đã nạp index similarity, chưa warm translator) là 654MiB với image cũ và 1.017GiB với image mới, tức thêm khoảng 370MiB. Production theo ADR-030 là 1.74GB + 0.37GB ≈ 2.1GB, dưới giới hạn 3g.
+- **Thử đầu-cuối** (RabbitMQ tạm + image mới): `image.moderate` → `image.moderated.asset`/`.job` với verdict `safe`; URL hỏng trả `error`; `kind` lạ bị bỏ, không có kết quả.
 
 ## 4. Hệ quả
 
