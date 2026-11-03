@@ -83,6 +83,7 @@ services:
       REMINDER_INTERVAL: 3s
       REMINDER_OVERDUE_AFTER: 1s
       REMINDER_FINAL_AFTER: 6s
+      MODERATION_RETRY_AFTER: 10s # e2e_job.py 25d: images left pending while ai-service was down are asked for again quickly
   notification-service:
     # published only so e2e_job.py can prove the gateway-signed HMAC check: an unsigned /ws is 401, /ws/<id> is 404
     ports: !override ["28085:8085"]

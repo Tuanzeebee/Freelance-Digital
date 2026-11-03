@@ -13,6 +13,7 @@ Cập nhật file này khi có quyết định kiến trúc mới. Chi tiết t�
   - Matching: BM25 + dịch vi→en (SBERT chỉ là fallback)
   - Similarity: tree-sitter + winnowing
   - Pricing: baseline median theo subcategory (XGBoost đã benchmark, thua baseline nên không serve)
+  - Moderation: model NSFW local qua RabbitMQ (ADR-035)
 - **Queue:** RabbitMQ (publish/consume)
 - **Data:** PostgreSQL 16 (ACID) · Redis 7 (TTL cache, pub/sub) · MongoDB (metadata linh hoạt) · IPFS qua Pinata SDK
 - **Blockchain:** Solidity ^0.8.20, Hardhat + OpenZeppelin, Slither (audit), Foundry (advanced testing). Avalanche Fuji Testnet → Mainnet

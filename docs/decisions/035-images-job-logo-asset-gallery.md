@@ -48,6 +48,12 @@ Hiện trạng: đính kèm job đã nhận `png/jpg/webp` nhưng chỉ tải v�
 - **Recall chưa đo:** repo không giữ ảnh NSFW. Owner có thể tự chạy `eval_nsfw_fpr.py <ảnh hợp lệ> --nsfw <thư mục ảnh NSFW>` trên máy mình.
 - **RAM:** ai-service lúc rảnh (đã nạp index similarity, chưa warm translator) là 654MiB với image cũ và 1.017GiB với image mới, tức thêm khoảng 370MiB. Production theo ADR-030 là 1.74GB + 0.37GB ≈ 2.1GB, dưới giới hạn 3g.
 - **Thử đầu-cuối** (RabbitMQ tạm + image mới): `image.moderate` → `image.moderated.asset`/`.job` với verdict `safe`; URL hỏng trả `error`; `kind` lạ bị bỏ, không có kết quả.
+- **Kiểm thử khi code xong (04/11/2026, nhánh `feature/media-images`):**
+  - `packages/go-imaging`: 11 test, coverage 88%. ai-service: 249 passed, 44 skipped.
+  - asset-service: usecase coverage 85.3%; E2E `e2e_images.py` 29/29 (chạy hai lần), `e2e_p5.py` 31/31.
+  - job-service: toàn bộ `go test -p 1` xanh, usecase coverage 87.7%, `-race` sạch trên 29 test mới; api-gateway `go test` xanh.
+  - E2E `e2e_job.py` 142/142 (đoạn 25 thêm 8 assert, ai-service thật với model NSFW).
+  - Web: 100 file, 1193 test xanh; typecheck và build sạch.
 
 ## 4. Hệ quả
 
