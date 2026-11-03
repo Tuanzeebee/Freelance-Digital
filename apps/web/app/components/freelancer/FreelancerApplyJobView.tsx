@@ -28,6 +28,7 @@ import {
   MIN_LETTER,
   MIN_VND,
   downloadAttachment,
+  isImageAttachment,
   formatBudget,
   normalizeFigmaUrl,
   nudge,
@@ -42,6 +43,7 @@ import { useMyProfile } from '../../../lib/profile';
 import { ChoiceChips } from '../project-ui';
 import NdaGate from './NdaGate';
 import { JobLogo } from '../shared/JobLogo';
+import { AttachmentImages } from '../shared/AttachmentImages';
 import styles from './apply-job.module.css';
 
 interface FreelancerApplyJobViewProps {
@@ -82,6 +84,9 @@ export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSu
   const skillsList = job.skills;
   // Only files the scanner passed are ever offered to a freelancer.
   const documents = view.attachments.filter((a) => a.scan_status === 'clean');
+  // Images show inline (the server only lists approved ones to a freelancer, ADR-035); other files stay a download list.
+  const images = documents.filter(isImageAttachment);
+  const files = documents.filter((a) => !isImageAttachment(a));
   const figmaHref = job.figma_url ? normalizeFigmaUrl(job.figma_url) : null;
 
   // Price and days start from the job's budget and duration (spec Đợt 3 A7), worked out once when the page
@@ -304,7 +309,8 @@ export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSu
           {!locked && <section className={styles.panel} aria-label={t.docsTitle}>
             <div className={styles.sectionHeading}><h2>{t.docsTitle}</h2><span>{documents.length} {isVN ? 'tệp' : 'files'}</span></div>
             {documents.length === 0 && !figmaHref && <p className={styles.muted}>{t.docsEmpty}</p>}
-            <ul className={styles.documents}>{documents.map(a => <li key={a.id}>
+            <AttachmentImages lang={lang} jobId={job.id} items={images} onDownload={handleDownload} />
+            <ul className={styles.documents} aria-label={t.docsTitle}>{files.map(a => <li key={a.id}>
               <FileText aria-hidden="true" /><div><strong title={a.filename}>{a.filename}</strong><small>{formatBytes(a.size_bytes)}</small></div>
               <button type="button" onClick={() => handleDownload(a)} disabled={downloading !== null} aria-label={`${t.download} ${a.filename}`}><Download aria-hidden="true" /></button>
             </li>)}</ul>

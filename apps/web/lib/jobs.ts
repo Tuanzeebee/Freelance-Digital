@@ -4,7 +4,7 @@
 // unset enums/numbers come back as ""/0, unset times as null, and `flags` is
 // only present for the job owner and moderators.
 import { Boxes, Code2, Megaphone, Music, Palette, PenLine, type LucideIcon } from 'lucide-react';
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 
 import { api, fetchRaw } from './api';
 import { sha256Hex } from './assets';
@@ -1035,6 +1035,26 @@ export async function uploadAttachment(
       await sleep(COMPLETE_RETRY_MS[attempt]);
     }
   }
+}
+
+/** A brief file the browser can show inline (ADR-035). */
+export const isImageAttachment = (a: Attachment) => /^image\/(png|jpeg|webp)$/.test(a.mime_type);
+
+/**
+ * An image attachment as an object URL, fetched like a download (so an nda job's read is logged) and kept
+ * for the session. Its own key root: invalidating the job never refetches it. SCAN_UNAVAILABLE (all
+ * download slots busy, or a re-scan pending) is retried 5 times, 0.5s to 8s apart.
+ */
+export function useAttachmentImage(jobId: string, a: Attachment, enabled: boolean): UseQueryResult<string> {
+  return useQuery({
+    queryKey: ['attachment-image', jobId, a.id],
+    enabled,
+    queryFn: async () => URL.createObjectURL(await (await fetchRaw(`/jobs/${jobId}/attachments/${a.id}/content`)).blob()),
+    staleTime: Infinity,
+    gcTime: Infinity,
+    retry: (n, err) => (err as { code?: string }).code === 'SCAN_UNAVAILABLE' && n < 5,
+    retryDelay: (n) => 500 * 2 ** n,
+  });
 }
 
 /** Authenticated download of a clean file: fetch → blob → <a download>. */

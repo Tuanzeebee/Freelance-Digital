@@ -42,6 +42,7 @@ import NdaVersionDialog from '../nda/NdaVersionDialog';
 import { DetailsLayout } from '../project-ui';
 import EditJobConfirmDialog from './EditJobConfirmDialog';
 import JobLogoField from './JobLogoField';
+import { AttachmentThumb } from '../shared/AttachmentImages';
 import HelpTip from '../shared/HelpTip';
 import { clearJobDraft, jobDraftKey, loadJobDraft, saveJobDraft } from '../../../lib/jobDraft';
 import { useSession } from '../../../lib/session';
@@ -141,12 +142,17 @@ interface UploadItem {
   error?: string;
   /** Named in an ATTACHMENTS_PENDING error: blocks publishing until removed. */
   stuck?: boolean;
+  mime?: string;
+  /** AI check of an image (ADR-035). */
+  moderation?: Attachment['moderation'];
+  /** Object URL of an image picked in this tab. */
+  preview?: string;
 }
 
 // A server file still `pending` with no upload running in this tab (e.g. the tab was closed mid-upload) blocks publishing.
 const toItem = (a: Attachment): UploadItem => ({
   key: a.id, id: a.id, name: a.filename, size: a.size_bytes, status: a.scan_status, uploading: false,
-  reason: a.reject_reason || undefined, stuck: a.scan_status === 'pending',
+  reason: a.reject_reason || undefined, stuck: a.scan_status === 'pending', mime: a.mime_type, moderation: a.moderation,
 });
 
 const amountInput = (n: number | undefined) => (n && n > 0 ? String(n) : '');
@@ -621,7 +627,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       deliverablesMax: "Tối đa 10 sản phẩm bàn giao.",
       targetAudienceLabel: "Đối tượng người dùng mục tiêu",
       targetAudiencePlaceholder: "VD: Người dùng Web3, doanh nghiệp B2B SaaS",
-      attachmentsLabel: "Tài liệu / File đính kèm tham khảo",
+      attachmentsLabel: "Ảnh minh hoạ hoặc tài liệu (không bắt buộc)",
       dropzoneText: "Kéo thả tài liệu đặc tả, brief hoặc file thiết kế vào đây (PDF, PNG, JPG, WEBP, DOCX, ZIP)",
       dropzoneSub: "hoặc nhấp để chọn tệp từ máy tính (Tối đa 50MB)",
       fileRefused: "Không nhận tệp (chỉ PDF, PNG, JPG, WEBP, DOCX, ZIP, tối đa 50MB):",
@@ -629,6 +635,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       scanScanning: "Đang quét",
       scanClean: "An toàn",
       scanRejected: "Bị từ chối",
+      moderationPending: "Đang kiểm duyệt",
       scanStuck: "Chưa quét xong",
       uploadFailed: "Tải lên thất bại",
       scanBusyToast: "Đang quét tệp, vui lòng đợi.",
@@ -805,7 +812,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       deliverablesMax: "Up to 10 deliverables.",
       targetAudienceLabel: "Target Audience",
       targetAudiencePlaceholder: "e.g. Web3 users, B2B SaaS teams",
-      attachmentsLabel: "Reference Files & Briefs",
+      attachmentsLabel: "Illustrations or documents (optional)",
       dropzoneText: "Drag & drop project specs, briefs, or design files here (PDF, PNG, JPG, WEBP, DOCX, ZIP)",
       dropzoneSub: "or click to browse from computer (Max 50MB)",
       fileRefused: "Not accepted (PDF, PNG, JPG, WEBP, DOCX, ZIP only, max 50MB):",
@@ -813,6 +820,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       scanScanning: "Scanning",
       scanClean: "Safe",
       scanRejected: "Rejected",
+      moderationPending: "Under review",
       scanStuck: "Scan not finished",
       uploadFailed: "Upload failed",
       scanBusyToast: "Files are still being scanned, please wait.",
@@ -1155,7 +1163,8 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
             ]);
           });
         };
-        setAttachments((prev) => [...prev, { key, name: file.name, size: file.size, status: 'pending', uploading: true }]);
+        const preview = /(png|jpe?g|webp)$/i.test(file.name) ? URL.createObjectURL?.(file) : undefined; // optional nicety
+        setAttachments((prev) => [...prev, { key, name: file.name, size: file.size, status: 'pending', uploading: true, preview }]);
         try {
           await uploadAttachment(id, file, (s) => {
             serverId ??= s.id;
@@ -1164,6 +1173,8 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
               ...(s.id && { id: s.id }),
               ...(s.scan_status && { status: s.scan_status }),
               ...(s.reject_reason && { reason: s.reject_reason }),
+              ...(s.mime_type && { mime: s.mime_type }),
+              ...(s.moderation !== undefined && { moderation: s.moderation }),
               uploading: s.progress === 0,
             });
           });
@@ -2570,7 +2581,9 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
                       const stuck = file.stuck && file.status === 'pending';
                       const amber = 'bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400';
                       const chip =
-                        file.status === 'clean'
+                        file.status === 'clean' && file.moderation === 'pending'
+                          ? { label: t.moderationPending, cls: amber, Icon: Loader2, spin: true }
+                        : file.status === 'clean'
                           ? { label: t.scanClean, cls: 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400', Icon: ShieldCheck, spin: false }
                           : file.status === 'rejected'
                             ? { label: t.scanRejected, cls: 'bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400', Icon: AlertCircle, spin: false }
@@ -2594,9 +2607,15 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
                           }`}
                         >
                           <div className="flex items-center gap-2.5 truncate pr-2">
-                            <div className="w-7 h-7 rounded-lg bg-blue-100/70 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                              <FileIcon className="w-4 h-4" />
-                            </div>
+                            {file.status !== 'rejected' && file.preview ? (
+                              <img src={file.preview} alt="" className="w-10 h-10 rounded-lg object-cover shrink-0" />
+                            ) : file.status === 'clean' && file.moderation === 'approved' && file.id && jobId && !!file.mime?.startsWith('image/') ? (
+                              <AttachmentThumb jobId={jobId} id={file.id} mime={file.mime!} />
+                            ) : (
+                              <div className="w-7 h-7 rounded-lg bg-blue-100/70 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                                <FileIcon className="w-4 h-4" />
+                              </div>
+                            )}
                             {/* Live region: scan results (especially a rejection) are announced with the file name. */}
                             <div className="truncate" role="status" aria-live="polite" aria-atomic="true">
                               <p className="truncate text-xs text-slate-800 dark:text-slate-200 font-bold">{file.name}</p>

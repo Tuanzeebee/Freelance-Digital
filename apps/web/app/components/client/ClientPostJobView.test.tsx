@@ -52,6 +52,7 @@ vi.mock('../../../lib/jobs', async (importOriginal) => {
     }),
     uploadAttachment: m.upload,
     getJobView: m.getJob,
+    useAttachmentImage: () => ({ data: undefined, isError: false }),
     useJobBudgetSuggestion: () => m.budgetAI,
     useNdaTemplates: () => ({ data: m.templates }),
     // Only a mounted preview asks for the text.
@@ -1064,6 +1065,27 @@ describe('ClientPostJobView', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Huỷ' }));
       expect(onCancel).toHaveBeenCalled();
     });
+  });
+
+  it("owner sees 'Đang kiểm duyệt' on a pending image and the rejected label on an inappropriate one", async () => {
+    m.create.mockResolvedValue(job());
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:local', revokeObjectURL: () => undefined }));
+    m.upload.mockImplementation(async (_id: string, file: File, onState: (a: object) => void) => {
+      const id = file.name === 'mock.png' ? 'a1' : 'a2';
+      onState({ id, scan_status: 'pending', progress: 0 });
+      onState(file.name === 'mock.png'
+        ? { id, scan_status: 'clean', mime_type: 'image/png', moderation: 'pending', progress: 1 }
+        : { id, scan_status: 'rejected', reject_reason: 'inappropriate', moderation: 'rejected', progress: 1 });
+    });
+    renderView();
+    await toStep2();
+    expect(screen.getByText(/Ảnh minh hoạ hoặc tài liệu/).textContent).toContain('(không bắt buộc)');
+    fireEvent.change(fileInput(), { target: { files: [new File(['p'], 'mock.png'), new File(['b'], 'bad.png')] } });
+    const row = async (name: string) => (await screen.findAllByRole('status')).find((el) => el.textContent?.includes(name))!;
+    await waitFor(async () => expect((await row('mock.png')).textContent).toContain('Đang kiểm duyệt'));
+    await waitFor(async () => expect((await row('bad.png')).textContent).toContain('Ảnh không phù hợp, đã bị từ chối'));
+    expect(document.querySelector('img[src="blob:local"]')).toBeTruthy();
+    vi.unstubAllGlobals();
   });
 
   describe('job logo (ADR-035)', () => {
