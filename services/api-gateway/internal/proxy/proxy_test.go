@@ -307,6 +307,34 @@ func TestRegister_JobRoutes_ForwardToJobService(t *testing.T) {
 	}
 }
 
+// A job card's logo is an <img>, which sends no token (ADR-035 D8); only GET is public.
+func TestProxy_JobLogo_NoAuthRequired(t *testing.T) {
+	user, job := upstream("user"), upstream("job")
+	defer user.Close()
+	defer job.Close()
+	app := fiber.New()
+	Register(app, Config{UserServiceURL: user.URL, AssetServiceURL: user.URL, EscrowServiceURL: user.URL,
+		DisputeServiceURL: user.URL, JobServiceURL: job.URL, RequireAuth: requireAuth, OptionalAuth: optionalAuth})
+	for _, tc := range []struct {
+		method string
+		authed bool
+		want   int
+	}{{"GET", false, 200}, {"GET", true, 200}, {"POST", false, 401}, {"DELETE", false, 401}} {
+		req := httptest.NewRequest(tc.method, "/api/v1/jobs/7c0a/logo", nil)
+		if tc.authed {
+			req.Header.Set("Authorization", "Bearer x")
+		}
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != tc.want || (tc.want == 200 && string(body) != "job") {
+			t.Errorf("%s logo authed=%v: %d %q, want %d", tc.method, tc.authed, resp.StatusCode, body, tc.want)
+		}
+	}
+}
+
 func TestRegister_MatchingOnlyMatchRoute(t *testing.T) {
 	user, ai := upstream("user"), upstream("ai")
 	defer user.Close()

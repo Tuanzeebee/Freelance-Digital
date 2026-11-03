@@ -93,6 +93,8 @@ func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fib
 	api.Post("/jobs/:id/attachments/:aid/complete", requireIdentity, upload, h.completeAttachment)
 	api.Delete("/jobs/:id/attachments/:aid", requireIdentity, write, h.removeAttachment)
 	api.Get("/jobs/:id/attachments/:aid/content", optionalIdentity, read, h.attachmentContent)
+	// one request per job card of a list page, cached by the browser: an image-sized budget (ADR-035)
+	api.Get("/jobs/:id/logo", optionalIdentity, h.rateLimit("logo", 600, time.Minute), h.jobLogo)
 
 	api.Post("/jobs/:id/proposals", requireIdentity, write, h.submitProposal)
 	api.Get("/jobs/:id/proposals", requireIdentity, read, h.jobProposals)
@@ -329,6 +331,7 @@ type jobView struct {
 	Attachments     []entity.Attachment `json:"attachments"`
 	ApplicantsCount int                 `json:"applicants_count"`
 	Access          string              `json:"access"`
+	Logo            *entity.Attachment  `json:"logo,omitempty"` // the owner's, any moderation state
 }
 
 // publicJob is a job as strangers see it. The nil omitempty fields shadow the
@@ -346,6 +349,8 @@ func toView(v *usecase.Viewer, jv usecase.JobView) jobView {
 	out := jobView{Job: jv.Job, Attachments: jv.Attachments, ApplicantsCount: jv.ApplicantsCount, Access: jv.Access}
 	if v == nil || (v.AccountID != jv.Job.ClientID && !v.IsModerator()) {
 		out.Job = publicJob{Job: *jv.Job}
+	} else if v.AccountID == jv.Job.ClientID {
+		out.Logo = jv.Logo
 	}
 	return out
 }
@@ -705,7 +710,29 @@ func (h *Handler) attachmentContent(c *fiber.Ctx) error {
 	return sendAttachment(c, a, data)
 }
 
-const docxMIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+// jobLogo serves the approved logo of a public job to anyone (ADR-035 D8).
+func (h *Handler) jobLogo(c *fiber.Ctx) error {
+	id, ok := paramID(c, "id")
+	if !ok {
+		return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "logo not found")
+	}
+	_, data, err := h.Files.Logo(c.Context(), id)
+	if err != nil {
+		return fail(c, "job logo", err)
+	}
+	return sendLogo(c, data)
+}
+
+// sendLogo returns a logo PNG the server made; the web adds ?v=<logo_id>, so an hour of caching is safe.
+func sendLogo(c *fiber.Ctx, data []byte) error {
+	c.Set(fiber.HeaderContentType, "image/png")
+	c.Set(fiber.HeaderCacheControl, "public, max-age=3600")
+	c.Set(fiber.HeaderXContentTypeOptions, "nosniff")
+	c.Set(fiber.HeaderContentSecurityPolicy, "default-src 'none'")
+	return c.Send(data)
+}
+
+const docxMIME ="application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 // sendAttachment returns a file as a download the browser never renders
 // inline. A .docx is a zip to the content sniffer, so its name decides the type.

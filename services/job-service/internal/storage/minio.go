@@ -63,6 +63,16 @@ func (m *MinIO) PresignPut(ctx context.Context, bucket, key string, ttl time.Dur
 	return u.String(), nil
 }
 
+// PresignGet returns a GET URL on the internal endpoint, for services inside the stack
+// (ai-service fetches the moderation copy of an image, ADR-035).
+func (m *MinIO) PresignGet(ctx context.Context, bucket, key string, ttl time.Duration) (string, error) {
+	u, err := m.client.PresignedGetObject(ctx, bucket, key, ttl, nil)
+	if err != nil {
+		return "", fmt.Errorf("storage.PresignGet: %w", err)
+	}
+	return u.String(), nil
+}
+
 // Get reads a whole object, refusing anything larger than max bytes.
 func (m *MinIO) Get(ctx context.Context, bucket, key string, max int64) ([]byte, error) {
 	obj, err := m.client.GetObject(ctx, bucket, key, minio.GetObjectOptions{})

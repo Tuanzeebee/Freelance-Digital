@@ -47,6 +47,8 @@ type JobView struct {
 	Attachments     []entity.Attachment `json:"attachments"`
 	ApplicantsCount int                 `json:"applicants_count"`
 	Access          string              `json:"access"`
+	// Logo is the owner's newest logo file in any moderation state (Get only), for the wizard (ADR-035).
+	Logo *entity.Attachment `json:"logo,omitempty"`
 }
 
 // Page is one keyset page; NextCursor is empty on the last page.
@@ -439,6 +441,13 @@ func (u *JobUsecase) Get(ctx context.Context, v *Viewer, id uuid.UUID) (*JobView
 	}
 	if access == AccessSummary {
 		views[0] = summaryView(views[0])
+	}
+	if access == AccessOwner {
+		logo, err := u.store.LatestLogo(ctx, j.ID)
+		if err != nil && !errors.Is(err, repository.ErrNotFound) {
+			return nil, fmt.Errorf("JobUsecase.Get: %w", err)
+		}
+		views[0].Logo = logo
 	}
 	if err := logRead(ctx, u.store, j, access, v, nil, u.now()); err != nil {
 		return nil, fmt.Errorf("JobUsecase.Get: %w", err)

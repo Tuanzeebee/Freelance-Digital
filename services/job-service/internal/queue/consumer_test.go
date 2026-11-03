@@ -33,6 +33,9 @@ func TestMandatory_AnchorRequestedBestEffort_JobEventsMandatory(t *testing.T) {
 	if Mandatory("anchor.requested") {
 		t.Fatal("anchor.requested is mandatory")
 	}
+	if Mandatory("image.moderate") { // a stack without ai-service; the moderation sweep re-sends it
+		t.Fatal("image.moderate is mandatory")
+	}
 	for _, key := range []string{"job.closed", "job.contract_signed", "job.proposal_submitted"} {
 		if !Mandatory(key) {
 			t.Fatalf("%s is not mandatory", key)

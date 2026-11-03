@@ -56,7 +56,8 @@ func main() {
 	files := usecase.NewAttachmentUsecase(store, blob, &filescan.Clamd{Addr: cfg.ClamdAddr, Timeout: 2 * time.Minute},
 		usecase.AttachmentSettings{StagingBucket: cfg.StagingBucket, AttachBucket: cfg.AttachBucket,
 			MaxBytes: cfg.AttachMaxBytes, MaxFiles: cfg.AttachMaxFiles, UploadTTL: cfg.UploadTTL,
-			RescanAfter: cfg.RescanAfter, StrikeWindow: cfg.StrikeWindow, StrikeLimit: cfg.StrikeLimit, DataKey: cfg.DataKey})
+			RescanAfter: cfg.RescanAfter, StrikeWindow: cfg.StrikeWindow, StrikeLimit: cfg.StrikeLimit, DataKey: cfg.DataKey,
+			ModerationRetryAfter: cfg.ModerationRetryAfter})
 
 	proposals := usecase.NewProposalUsecase(store)
 	invitations := usecase.NewInvitationUsecase(store)
@@ -109,9 +110,27 @@ func main() {
 			}
 		}
 	}()
+	// Image moderation sweep (ADR-035): images still pending after ModerationRetryAfter are asked about again.
+	sweepDone := make(chan struct{})
+	go func() {
+		defer close(sweepDone)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(cfg.ModerationRetryAfter):
+			}
+			if n, err := files.SweepPending(ctx, time.Now().UTC()); err != nil {
+				log.Printf("moderation sweep: %v", err)
+			} else if n > 0 {
+				log.Printf("moderation sweep: %d image(s) sent again", n)
+			}
+		}
+	}()
 	go queue.RunConsumer(ctx, cfg.RabbitURL, map[string]queue.Handler{
-		queue.TopicAnchorConfirmed: chain.ApplyConfirmed,
-		queue.TopicAnchorFailed:    chain.ApplyFailed,
+		queue.TopicAnchorConfirmed:   chain.ApplyConfirmed,
+		queue.TopicAnchorFailed:      chain.ApplyFailed,
+		queue.TopicImageModeratedJob: files.HandleModerated,
 	})
 
 	app := fiber.New(fiber.Config{
@@ -145,7 +164,8 @@ func main() {
 	log.Println("shutting down...")
 	_ = app.ShutdownWithTimeout(10 * time.Second)
 	cancel() // stop the relay and the rounds before the deferred pool and publisher close under them
-	for name, done := range map[string]chan struct{}{"outbox relay": relayDone, "anchor rounds": anchorDone, "reminder rounds": reminderDone} {
+	for name, done := range map[string]chan struct{}{"outbox relay": relayDone, "anchor rounds": anchorDone,
+		"reminder rounds": reminderDone, "moderation sweep": sweepDone} {
 		select {
 		case <-done:
 		case <-time.After(10 * time.Second):

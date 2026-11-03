@@ -23,6 +23,10 @@ func (b *fakeBlob) PresignPut(_ context.Context, bucket, key string, _ time.Dura
 	return "https://minio.test/" + bucket + "/" + key + "?X-Amz-Signature=x", nil
 }
 
+func (b *fakeBlob) PresignGet(_ context.Context, bucket, key string, _ time.Duration) (string, error) {
+	return "http://minio.internal/" + bucket + "/" + key + "?X-Amz-Signature=g", nil
+}
+
 func (b *fakeBlob) Get(_ context.Context, bucket, key string, max int64) ([]byte, error) {
 	if b.onGet != nil {
 		b.onGet()

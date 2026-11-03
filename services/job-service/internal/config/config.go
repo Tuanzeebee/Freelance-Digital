@@ -38,6 +38,8 @@ type Config struct {
 	ReminderPlanAfter       time.Duration
 	ReminderOverdueAfter    time.Duration
 	ReminderFinalAfter      time.Duration
+	// ModerationRetryAfter: an image still pending this long gets a new moderation request (ADR-035).
+	ModerationRetryAfter time.Duration
 	ReminderMilestoneBefore time.Duration
 
 	// Attachments: MinIO buckets, clamd, sealing key.
@@ -112,6 +114,7 @@ func Load() (*Config, error) {
 		{&cfg.ReminderOverdueAfter, "REMINDER_OVERDUE_AFTER", "24h"},
 		{&cfg.ReminderFinalAfter, "REMINDER_FINAL_AFTER", "48h"},
 		{&cfg.ReminderMilestoneBefore, "REMINDER_MILESTONE_BEFORE", "24h"},
+		{&cfg.ModerationRetryAfter, "MODERATION_RETRY_AFTER", "5m"},
 	} {
 		if *d.to, err = duration(d.key, d.fallback); err != nil {
 			return nil, err

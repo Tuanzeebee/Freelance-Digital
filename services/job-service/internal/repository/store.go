@@ -75,7 +75,8 @@ const jobColumns = `id, client_id, status, title, coalesce(category,''), coalesc
 	published_at, closed_at, created_at, updated_at, deleted_at,
 	visibility, summary, coalesce(nda_penalty_vnd,0), nda_extra_terms, coalesce(nda_template,''), nda_hash,
 	coalesce(nda_mode,''), nda_articles, nda_file_id,
-	coalesce((SELECT v.version FROM job.nda_versions v WHERE v.job_id = jobs.id AND v.hash = jobs.nda_hash), 0)`
+	coalesce((SELECT v.version FROM job.nda_versions v WHERE v.job_id = jobs.id AND v.hash = jobs.nda_hash), 0),
+	CASE WHEN visibility = 'public' THEN logo_id END`
 
 func scanJob(row pgx.Row) (*entity.Job, error) {
 	var j entity.Job
@@ -84,7 +85,7 @@ func scanJob(row pgx.Row) (*entity.Job, error) {
 		&j.BudgetMinVND, &j.BudgetMaxVND, &j.DurationDays, &j.Deadline, &j.Flags, &j.FlaggedAt, &j.CloseReason,
 		&j.PublishedAt, &j.ClosedAt, &j.CreatedAt, &j.UpdatedAt, &j.DeletedAt,
 		&j.Visibility, &j.Summary, &j.NDAPenaltyVND, &j.NDAExtraTerms, &j.NDATemplate, &j.NDAHash,
-		&j.NDAMode, &j.NDAArticles, &j.NDAFileID, &j.NDAVersion)
+		&j.NDAMode, &j.NDAArticles, &j.NDAFileID, &j.NDAVersion, &j.LogoID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -311,21 +312,23 @@ func (s *Store) FlaggedJobs(ctx context.Context, after *Cursor, limit int) ([]*e
 // --- attachments
 
 const attachmentColumns = `id, job_id, uploaded_by, filename, size_bytes, content_hash, coalesce(mime_type,''),
-	scan_status, coalesce(reject_reason,''), storage_key, scanned_at, created_at, deleted_at, purpose`
+	scan_status, coalesce(reject_reason,''), storage_key, scanned_at, created_at, deleted_at, purpose,
+	coalesce(moderation,''), moderation_requested_at`
 
 func scanAttachment(row pgx.Row) (entity.Attachment, error) {
 	var a entity.Attachment
 	err := row.Scan(&a.ID, &a.JobID, &a.UploadedBy, &a.Filename, &a.SizeBytes, &a.ContentHash, &a.MimeType,
-		&a.ScanStatus, &a.RejectReason, &a.StorageKey, &a.ScannedAt, &a.CreatedAt, &a.DeletedAt, &a.Purpose)
+		&a.ScanStatus, &a.RejectReason, &a.StorageKey, &a.ScannedAt, &a.CreatedAt, &a.DeletedAt, &a.Purpose,
+		&a.Moderation, &a.ModerationRequestedAt)
 	return a, err
 }
 
 // AttachmentsFor returns the not-removed brief files of the given jobs, oldest first,
-// grouped by job. cleanOnly hides everything but scan_status = 'clean'. An NDA file
-// (purpose 'nda') is never listed with the brief (ADR-014).
+// grouped by job. cleanOnly hides everything but clean files that are not images or are
+// approved images (ADR-035). An NDA file (purpose 'nda') and a logo are never listed with the brief.
 func (s *Store) AttachmentsFor(ctx context.Context, jobIDs []uuid.UUID, cleanOnly bool) (map[uuid.UUID][]entity.Attachment, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+attachmentColumns+` FROM job.attachments
-		WHERE job_id = ANY($1) AND deleted_at IS NULL AND purpose = 'brief' AND (NOT $2::boolean OR scan_status = 'clean')
+		WHERE job_id = ANY($1) AND deleted_at IS NULL AND purpose = 'brief' AND (NOT $2::boolean OR (scan_status = 'clean' AND (moderation IS NULL OR moderation = 'approved')))
 		ORDER BY created_at, id`, jobIDs, cleanOnly)
 	if err != nil {
 		return nil, fmt.Errorf("Store.AttachmentsFor: %w", err)

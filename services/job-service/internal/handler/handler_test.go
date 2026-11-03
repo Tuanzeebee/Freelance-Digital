@@ -267,6 +267,7 @@ func TestRateLimit_GroupsAndKeys(t *testing.T) {
 		{"nda accept has its own limit", "POST", "/api/v1/jobs/" + jobID + "/nda/accept", signed(acct, "FREELANCER"), "nda:acct:" + acct, 10},
 		{"access log is a read", "GET", "/api/v1/jobs/" + jobID + "/access-log", signed(acct, "CLIENT"), "read:acct:" + acct, 120},
 		{"download is a read", "GET", "/api/v1/jobs/" + jobID + "/attachments/" + jobID + "/content", nil, "read:ip:", 120},
+		{"logo has its own image-sized limit", "GET", "/api/v1/jobs/" + jobID + "/logo", nil, "logo:ip:", 600},
 	} {
 		lim := &denyAll{}
 		req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(`{}`))
@@ -281,7 +282,7 @@ func TestRateLimit_GroupsAndKeys(t *testing.T) {
 		if resp.StatusCode != 429 || resp.Header.Get("Retry-After") != "8" {
 			t.Errorf("%s: %d Retry-After=%q, want 429 and 8", tc.name, resp.StatusCode, resp.Header.Get("Retry-After"))
 		}
-		keyOK := lim.key == tc.wantKey || (tc.wantKey == "read:ip:" && strings.HasPrefix(lim.key, tc.wantKey))
+		keyOK := lim.key == tc.wantKey || (strings.HasSuffix(tc.wantKey, ":ip:") && strings.HasPrefix(lim.key, tc.wantKey))
 		if !keyOK || lim.limit != tc.wantLimit {
 			t.Errorf("%s: key %q limit %d, want %q %d", tc.name, lim.key, lim.limit, tc.wantKey, tc.wantLimit)
 		}
@@ -411,6 +412,40 @@ func TestSendAttachment_Headers(t *testing.T) {
 			t.Errorf("%s: %d %q type=%q disp=%q nosniff=%q cache=%q", tc.name, resp.StatusCode, body, hdr.Get("Content-Type"),
 				hdr.Get("Content-Disposition"), hdr.Get("X-Content-Type-Options"), hdr.Get("Cache-Control"))
 		}
+	}
+}
+
+func TestSendLogo_Headers_PublicCacheNosniffCSP(t *testing.T) {
+	app := fiber.New()
+	app.Get("/", func(c *fiber.Ctx) error { return sendLogo(c, []byte("png")) })
+	resp, err := app.Test(httptest.NewRequest("GET", "/", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	h := resp.Header
+	if resp.StatusCode != 200 || string(body) != "png" || h.Get("Content-Type") != "image/png" ||
+		h.Get("Cache-Control") != "public, max-age=3600" || h.Get("X-Content-Type-Options") != "nosniff" ||
+		h.Get("Content-Security-Policy") != "default-src 'none'" || h.Get("Content-Disposition") != "" {
+		t.Fatalf("logo response: %d %v", resp.StatusCode, h)
+	}
+}
+
+func TestJobLogo_BadIDWithoutIdentity_404NotUnauthorized(t *testing.T) {
+	code, env := do(t, newApp(New(nil, nil, nil, nil, nil)), "GET", "/api/v1/jobs/nope/logo", "", nil)
+	if code != 404 || errCode(env) != "NOT_FOUND" {
+		t.Fatalf("GET /jobs/nope/logo: %d %v", code, env)
+	}
+}
+
+func TestJobView_OwnerLogo_OnlyForOwner(t *testing.T) {
+	owner := uuid.New()
+	jv := usecase.JobView{Job: &entity.Job{ID: uuid.New(), ClientID: owner}, Logo: &entity.Attachment{ID: uuid.New()}}
+	if got := toView(&usecase.Viewer{AccountID: owner}, jv); got.Logo == nil {
+		t.Fatal("owner lost the logo")
+	}
+	if got := toView(nil, jv); got.Logo != nil {
+		t.Fatal("a guest got the owner's logo file")
 	}
 }
 
