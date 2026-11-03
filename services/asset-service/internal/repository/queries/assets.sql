@@ -215,3 +215,19 @@ WHERE id = @id AND deleted_at IS NOT NULL AND content_hash IS NOT NULL;
 
 -- name: DeleteAssetFreezes :exec
 DELETE FROM asset_freezes WHERE asset_id = @asset_id;
+
+-- name: LockAsset :one
+-- Serialises edits of the preview images (ADR-035).
+SELECT id FROM assets WHERE id = @id AND deleted_at IS NULL FOR UPDATE;
+
+-- name: SetAssetImages :exec
+-- Leaves updated_at alone: it is the PATCH ETag, and adding a photo must not
+-- make the seller's open edit form stale.
+UPDATE assets SET images = @images WHERE id = @id;
+
+-- name: ListAssetsWithPendingImages :many
+-- Moderation sweep source (ADR-035 D10).
+SELECT * FROM asset_rows
+WHERE deleted_at IS NULL AND images @> '[{"status":"pending"}]'::jsonb
+ORDER BY id
+LIMIT @batch_size;

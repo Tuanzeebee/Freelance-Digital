@@ -185,6 +185,7 @@ services:
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-prova-dev-secret}
       MINIO_BUCKET_STAGING: asset-staging
       MINIO_BUCKET_ORIGINALS: asset-originals
+      MINIO_BUCKET_MEDIA: asset-media
       MEILI_URL: http://meilisearch:7700
       MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:-prova-dev-meili-key}
       CLAMD_ADDR: clamav:3310
@@ -392,9 +393,10 @@ services:
     entrypoint: >
       /bin/sh -c "
       mc alias set local http://minio:9000 $${MINIO_ROOT_USER:-prova} $${MINIO_ROOT_PASSWORD:-prova-dev-secret} &&
-      mc mb --ignore-existing local/asset-staging local/asset-originals local/dispute-staging local/dispute-evidence local/job-staging local/job-attachments local/kyc-documents &&
+      mc mb --ignore-existing local/asset-staging local/asset-originals local/asset-media local/dispute-staging local/dispute-evidence local/job-staging local/job-attachments local/kyc-documents &&
       mc anonymous set none local/asset-staging &&
       mc anonymous set none local/asset-originals &&
+      mc anonymous set none local/asset-media &&
       mc anonymous set none local/dispute-staging &&
       mc anonymous set none local/dispute-evidence &&
       mc anonymous set none local/job-staging &&

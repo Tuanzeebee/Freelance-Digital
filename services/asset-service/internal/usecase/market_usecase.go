@@ -177,9 +177,17 @@ func (u *MarketUsecase) listedPayload(a *entity.Asset) map[string]any {
 	now := u.now().UTC()
 	return map[string]any{
 		"event_id": uuid.NewString(), "schema_version": 1, "asset_id": a.ID, "seller_id": a.OwnerID,
-		"title": a.Title, "thumbnail_url": nil, "asset_version": a.Version,
+		"title": a.Title, "thumbnail_url": thumbnailURL(a), "asset_version": a.Version,
 		"price_vnd": a.PriceVND, "price_avax_wei": a.PriceAVAXWei, "occurred_at": now, "at": now,
 	}
+}
+
+// thumbnailURL is the cover's thumb path (first approved image), or nil.
+func thumbnailURL(a *entity.Asset) any {
+	if imgs := a.PublicImages(); len(imgs) > 0 {
+		return ImagePath(a.ID, imgs[0].ID, "thumb")
+	}
+	return nil
 }
 
 func platformEvent(topic string, payload any) repository.OutboxEvent {

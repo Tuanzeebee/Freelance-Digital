@@ -50,6 +50,7 @@ type Asset struct {
 	ParentAssetID    *uuid.UUID
 	Attestation      []byte
 	Popularity       int64
+	Images           []byte
 }
 
 type AssetCategory struct {
@@ -124,6 +125,7 @@ type AssetRow struct {
 	ParentAssetID    *uuid.UUID
 	Attestation      []byte
 	Popularity       int64
+	Images           []byte
 }
 
 type AssetStatsDaily struct {

@@ -443,3 +443,74 @@ func TestRemoveForViolation_SoftDeleteKeepsHashOnce(t *testing.T) {
 		t.Fatalf("owner-deleted asset must stay deleted: %v %v", ok, err)
 	}
 }
+
+func TestRepository_UpdateImages_StoresImagesAndEventsWithoutBumpingETag(t *testing.T) {
+	pool := testPool(t)
+	repo := NewAssetRepository(pool)
+	ctx := context.Background()
+	a := newAsset(entity.StatusRegistered)
+	if err := repo.Create(ctx, a, "user"); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := repo.GetByID(ctx, a.ID)
+	if before.Images == nil || len(before.Images) != 0 {
+		t.Fatalf("new asset images = %#v, want []", before.Images)
+	}
+	img := entity.AssetImage{ID: uuid.New(), W: 800, H: 600, Status: entity.ImagePending, RequestedAt: time.Now().UTC().Truncate(time.Microsecond)}
+	got, err := repo.UpdateImages(ctx, a.ID, func(x *entity.Asset) ([]OutboxEvent, error) {
+		x.Images = append(x.Images, img)
+		return []OutboxEvent{{Exchange: ExchangePlatformEvents, RoutingKey: "image.moderate", Payload: map[string]string{"k": "img-" + a.ID.String()}}}, nil
+	})
+	if err != nil || len(got.Images) != 1 {
+		t.Fatalf("UpdateImages: %v %+v", err, got)
+	}
+	after, _ := repo.GetByID(ctx, a.ID)
+	if len(after.Images) != 1 || after.Images[0] != img {
+		t.Fatalf("stored images = %+v, want %+v", after.Images, img)
+	}
+	if !after.UpdatedAt.Equal(before.UpdatedAt) {
+		t.Error("UpdateImages bumped updated_at (the PATCH ETag)")
+	}
+	if n := pendingOutbox(t, pool, "img-"+a.ID.String()); n != 1 {
+		t.Errorf("outbox rows = %d, want 1", n)
+	}
+
+	pending, err := repo.ListPendingImages(ctx, 1000)
+	if err != nil || !containsAsset(pending, a.ID) {
+		t.Fatalf("ListPendingImages: %v, found=%v", err, containsAsset(pending, a.ID))
+	}
+
+	// An error from fn rolls everything back.
+	boom := errors.New("boom")
+	if _, err := repo.UpdateImages(ctx, a.ID, func(x *entity.Asset) ([]OutboxEvent, error) {
+		x.Images[0].Status = entity.ImageApproved
+		return nil, boom
+	}); !errors.Is(err, boom) {
+		t.Fatalf("err = %v, want boom", err)
+	}
+	if again, _ := repo.GetByID(ctx, a.ID); again.Images[0].Status != entity.ImagePending {
+		t.Error("failed update was not rolled back")
+	}
+
+	if _, err := repo.UpdateImages(ctx, a.ID, func(x *entity.Asset) ([]OutboxEvent, error) {
+		x.Images[0].Status = entity.ImageApproved
+		return nil, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if pending, _ := repo.ListPendingImages(ctx, 1000); containsAsset(pending, a.ID) {
+		t.Error("approved-only asset still listed as pending")
+	}
+	if _, err := repo.UpdateImages(ctx, uuid.New(), func(*entity.Asset) ([]OutboxEvent, error) { return nil, nil }); !errors.Is(err, ErrNotFound) {
+		t.Errorf("missing asset: err = %v", err)
+	}
+}
+
+func containsAsset(rows []*entity.Asset, id uuid.UUID) bool {
+	for _, r := range rows {
+		if r.ID == id {
+			return true
+		}
+	}
+	return false
+}

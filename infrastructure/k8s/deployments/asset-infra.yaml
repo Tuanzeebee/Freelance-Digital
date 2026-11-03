@@ -82,9 +82,10 @@ spec:
           args:
             - >-
               mc alias set local http://minio:9000 "$MINIO_USER" "$MINIO_PASS" &&
-              mc mb --ignore-existing local/asset-staging local/asset-originals local/dispute-staging local/dispute-evidence local/job-staging local/job-attachments &&
+              mc mb --ignore-existing local/asset-staging local/asset-originals local/asset-media local/dispute-staging local/dispute-evidence local/job-staging local/job-attachments &&
               mc anonymous set none local/asset-staging &&
               mc anonymous set none local/asset-originals &&
+              mc anonymous set none local/asset-media &&
               mc anonymous set none local/dispute-staging &&
               mc anonymous set none local/dispute-evidence &&
               mc anonymous set none local/job-staging &&

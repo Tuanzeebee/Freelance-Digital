@@ -105,6 +105,16 @@ func (m *MinIO) PresignParts(ctx context.Context, bucket, key, uploadID string, 
 	return urls, nil
 }
 
+// PresignPut returns a single-PUT URL on the public host (small objects such
+// as preview images; bundles use multipart).
+func (m *MinIO) PresignPut(ctx context.Context, bucket, key string, ttl time.Duration) (string, error) {
+	u, err := m.signer.PresignedPutObject(ctx, bucket, key, ttl)
+	if err != nil {
+		return "", fmt.Errorf("storage.PresignPut: %w", err)
+	}
+	return u.String(), nil
+}
+
 // CompleteMultipart stitches the uploaded parts into the final object.
 func (m *MinIO) CompleteMultipart(ctx context.Context, bucket, key, uploadID string, parts []Part) error {
 	cp := make([]minio.CompletePart, len(parts))

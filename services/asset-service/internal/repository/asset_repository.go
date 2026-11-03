@@ -141,6 +141,13 @@ type AssetRepository interface {
 	// it does not exist, is not theirs, or is (being) registered.
 	SoftDelete(ctx context.Context, id, ownerID uuid.UUID) error
 	ListStale(ctx context.Context, status string, olderThan time.Time, limit int32) ([]*entity.Asset, error)
+
+	// UpdateImages locks a live asset, lets fn edit a.Images and pick the
+	// events, then stores both in one transaction (ADR-035). An error from fn
+	// rolls back; ErrNotFound when the asset is gone.
+	UpdateImages(ctx context.Context, id uuid.UUID, fn func(a *entity.Asset) ([]OutboxEvent, error)) (*entity.Asset, error)
+	// ListPendingImages returns live assets with an image awaiting moderation.
+	ListPendingImages(ctx context.Context, limit int32) ([]*entity.Asset, error)
 }
 
 type pgAssetRepository struct {
@@ -187,6 +194,9 @@ func withDefaults(a *entity.Asset) {
 	}
 	if a.Tags == nil {
 		a.Tags = []string{}
+	}
+	if a.Images == nil {
+		a.Images = []entity.AssetImage{}
 	}
 }
 
@@ -282,6 +292,12 @@ func toEntity(r sqlcdb.AssetRow, err error, op string) (*entity.Asset, error) {
 	if tags == nil {
 		tags = []string{}
 	}
+	images := []entity.AssetImage{}
+	if len(r.Images) > 0 {
+		if err := json.Unmarshal(r.Images, &images); err != nil {
+			return nil, fmt.Errorf("pgAssetRepository.%s: images: %w", op, err)
+		}
+	}
 	return &entity.Asset{
 		ID: r.ID, OwnerID: r.OwnerID,
 		ContentHash: str(r.ContentHash), CID: str(r.Cid), Title: str(r.Title),
@@ -295,6 +311,7 @@ func toEntity(r sqlcdb.AssetRow, err error, op string) (*entity.Asset, error) {
 		DetectionVerdict: str(r.DetectionVerdict), DetectionLevel: str(r.DetectionLevel),
 		DetectionReport: r.DetectionReport, Preview: r.Preview,
 		TxHash: str(r.TxHash), OnchainAssetID: str(r.OnchainAssetID), RegisteredAt: r.RegisteredAt,
+		Images:    images,
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, DeletedAt: r.DeletedAt,
 		StagingKey: str(r.StagingKey), OriginalKey: str(r.OriginalKey),
 		DEKEncrypted: r.DekEncrypted, Attestation: r.Attestation, Popularity: r.Popularity,
@@ -398,6 +415,49 @@ func (r *pgAssetRepository) SoftDelete(ctx context.Context, id, ownerID uuid.UUI
 func (r *pgAssetRepository) ListStale(ctx context.Context, status string, olderThan time.Time, limit int32) ([]*entity.Asset, error) {
 	rows, err := r.q.ListStaleAssets(ctx, sqlcdb.ListStaleAssetsParams{Status: status, OlderThan: olderThan, BatchSize: limit})
 	return toEntities(rows, err, "ListStale")
+}
+
+func (r *pgAssetRepository) UpdateImages(ctx context.Context, id uuid.UUID,
+	fn func(a *entity.Asset) ([]OutboxEvent, error)) (*entity.Asset, error) {
+	var out *entity.Asset
+	err := r.inTx(ctx, func(q *sqlcdb.Queries) error {
+		if _, err := q.LockAsset(ctx, id); err != nil {
+			return err
+		}
+		row, err := q.GetAsset(ctx, id)
+		a, err := toEntity(row, err, "UpdateImages")
+		if err != nil {
+			return err
+		}
+		events, err := fn(a)
+		if err != nil {
+			return err
+		}
+		if a.Images == nil {
+			a.Images = []entity.AssetImage{}
+		}
+		b, err := json.Marshal(a.Images)
+		if err != nil {
+			return err
+		}
+		if err := q.SetAssetImages(ctx, sqlcdb.SetAssetImagesParams{ID: id, Images: b}); err != nil {
+			return err
+		}
+		out = a
+		return insertEvents(ctx, q, events)
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("pgAssetRepository.UpdateImages: %w", err)
+	}
+	return out, nil
+}
+
+func (r *pgAssetRepository) ListPendingImages(ctx context.Context, limit int32) ([]*entity.Asset, error) {
+	rows, err := r.q.ListAssetsWithPendingImages(ctx, limit)
+	return toEntities(rows, err, "ListPendingImages")
 }
 
 func isUniqueViolation(err error, constraint string) bool {
