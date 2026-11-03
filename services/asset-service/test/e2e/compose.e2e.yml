@@ -23,6 +23,7 @@ services:
     ports: !override ["28082:8082"]
     environment:
       MINIO_PUBLIC_ENDPOINT: localhost:29000
+      MODERATION_RETRY_AFTER: 10s # e2e_images.py: a pending image is asked for again quickly
   asset-worker:
     ports: ["29090:9090"]
     environment:
