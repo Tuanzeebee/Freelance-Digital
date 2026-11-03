@@ -41,6 +41,7 @@ import NdaArticleEditor from '../nda/NdaArticleEditor';
 import NdaVersionDialog from '../nda/NdaVersionDialog';
 import { DetailsLayout } from '../project-ui';
 import EditJobConfirmDialog from './EditJobConfirmDialog';
+import JobLogoField from './JobLogoField';
 import HelpTip from '../shared/HelpTip';
 import { clearJobDraft, jobDraftKey, loadJobDraft, saveJobDraft } from '../../../lib/jobDraft';
 import { useSession } from '../../../lib/session';
@@ -1624,6 +1625,15 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 focus:border-blue-500 dark:focus:border-blue-500 focus:bg-white dark:focus:bg-[#121824] text-sm font-bold text-slate-900 dark:text-white transition-all outline-none"
                   />
                 </div>
+
+                <JobLogoField
+                  lang={lang}
+                  visible={visibility === 'public'}
+                  jobId={jobId}
+                  initial={savedJob?.logo}
+                  ensureJob={async () => jobId ?? (await createDraft()).id}
+                  onRemove={async (id, attachmentId) => { await removeAttachment.mutateAsync({ jobId: id, attachmentId }); }}
+                />
 
                 {/* Category & Level */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-left">

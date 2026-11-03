@@ -6,7 +6,8 @@ import { Plus, Search, Briefcase, Trash2, Brain, Pencil, Users, Mail, ShieldChec
 import { errorMessage } from '../../../lib/api';
 import { useMyContracts } from '../../../lib/contracts';
 import { formatDate } from '../../../lib/format';
-import { CATEGORY, formatBudget, formatDeadline, useMyJobs, useMyJobStats, type JobView } from '../../../lib/jobs';
+import { JobLogo } from '../shared/JobLogo';
+import { CATEGORY, formatBudget, formatDeadline, jobLogoUrl, useMyJobs, useMyJobStats, type JobView } from '../../../lib/jobs';
 import InProgressView from '../contracts/InProgressView';
 import NdaVersionDialog from '../nda/NdaVersionDialog';
 import { FilterTabs } from '../project-ui';
@@ -198,7 +199,7 @@ export default function ClientManageJobs({ lang, onNavigateToPostJob, onNavigate
               const isNDA = job.visibility === 'nda';
               return (
                 <article key={job.id} aria-label={job.title} className={styles.job}>
-                  <div className={styles.thumbnail} data-category={job.category}><CategoryIcon aria-hidden="true" /><span>{cat ? (isVN ? cat.vn : cat.en) : 'Job'}</span></div>
+                  <div className={styles.thumbnail} data-category={job.category}>{jobLogoUrl(job) ? <JobLogo job={job} size={56} /> : <CategoryIcon aria-hidden="true" />}<span>{cat ? (isVN ? cat.vn : cat.en) : 'Job'}</span></div>
                   <div className={styles.jobContent}>
                     <div className={styles.badges}>
                       {badge(cardStatus(v))}

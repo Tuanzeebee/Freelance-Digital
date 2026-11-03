@@ -12,6 +12,7 @@ const m = vi.hoisted(() => ({
   publish: vi.fn(),
   removeAttachment: vi.fn(),
   upload: vi.fn(),
+  getJob: vi.fn(),
   jobView: undefined as unknown,
   proposals: undefined as unknown,
   budgetAI: {} as { data?: unknown; isFetching: boolean; isError: boolean },
@@ -50,6 +51,7 @@ vi.mock('../../../lib/jobs', async (importOriginal) => {
       createNdaVersion: mut(vi.fn()),
     }),
     uploadAttachment: m.upload,
+    getJobView: m.getJob,
     useJobBudgetSuggestion: () => m.budgetAI,
     useNdaTemplates: () => ({ data: m.templates }),
     // Only a mounted preview asks for the text.
@@ -1061,6 +1063,64 @@ describe('ClientPostJobView', () => {
       const { onCancel } = renderEdit();
       fireEvent.click(screen.getByRole('button', { name: 'Huỷ' }));
       expect(onCancel).toHaveBeenCalled();
+    });
+  });
+
+  describe('job logo (ADR-035)', () => {
+    const logoInput = () => screen.queryByLabelText('Chọn logo') as HTMLInputElement | null;
+    const pickLogo = () => fireEvent.change(logoInput()!, { target: { files: [new File(['png'], 'logo.png', { type: 'image/png' })] } });
+    const pendingLogo = { id: 'l1', job_id: 'j1', filename: 'logo.png', size_bytes: 3, mime_type: 'image/png', scan_status: 'clean', reject_reason: '', scanned_at: null, created_at: '', purpose: 'logo', moderation: 'pending' } as const;
+    beforeEach(() => {
+      m.create.mockResolvedValue(job());
+      m.upload.mockResolvedValue(pendingLogo);
+      vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:logo', revokeObjectURL: () => undefined }));
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('logo field is hidden with a note when visibility is nda', () => {
+      renderView();
+      expect(logoInput()).toBeTruthy();
+      expect(logoInput()!.closest('div')!.textContent).toContain('(không bắt buộc)');
+      fireEvent.click(screen.getByRole('radio', { name: 'Bảo mật (NDA)' }));
+      expect(logoInput()).toBeNull();
+      expect(screen.getByText(/Logo chỉ hiện với job Công khai/)).toBeTruthy();
+    });
+
+    it('picking a logo uploads with purpose logo', async () => {
+      m.getJob.mockResolvedValue({ job: job(), attachments: [], applicants_count: 0, access: 'full', logo: pendingLogo });
+      renderView();
+      pickLogo();
+      await waitFor(() => expect(m.upload).toHaveBeenCalled());
+      const [id, file, , , purpose] = m.upload.mock.calls[0];
+      expect([id, (file as File).name, purpose]).toEqual(['j1', 'logo.png', 'logo']);
+      expect(m.create).toHaveBeenCalledTimes(1);
+      expect(document.querySelector('img[src="blob:logo"]')).toBeTruthy();
+      expect(m.removeAttachment).not.toHaveBeenCalled();
+    });
+
+    it("a pending logo shows 'Đang kiểm duyệt'", async () => {
+      m.getJob.mockResolvedValue({ job: job(), attachments: [], applicants_count: 0, access: 'full', logo: pendingLogo });
+      renderView();
+      pickLogo();
+      expect(await screen.findByText('Đang kiểm duyệt')).toBeTruthy();
+      await waitFor(() => expect(m.getJob).toHaveBeenCalledWith('j1'));
+      expect(screen.getByText('Đang kiểm duyệt')).toBeTruthy();
+    });
+
+    it('a rejected logo asks for another image', async () => {
+      m.getJob.mockResolvedValue({ job: job(), attachments: [], applicants_count: 0, access: 'full',
+        logo: { ...pendingLogo, scan_status: 'rejected', moderation: 'rejected', reject_reason: 'inappropriate' } });
+      renderView();
+      pickLogo();
+      expect(await screen.findByText('Logo không phù hợp, đã bị từ chối. Hãy chọn ảnh khác.')).toBeTruthy();
+      expect(screen.queryByText('Đang kiểm duyệt')).toBeNull();
+    });
+
+    it('refuses a 3MB logo before uploading', async () => {
+      renderView();
+      fireEvent.change(logoInput()!, { target: { files: [new File([new Uint8Array(3 << 20)], 'big.png')] } });
+      expect((await screen.findByRole('alert')).textContent).toBe('Logo phải là ảnh PNG, JPG hoặc WebP, tối đa 2 MB.');
+      expect(m.upload).not.toHaveBeenCalled();
     });
   });
 });

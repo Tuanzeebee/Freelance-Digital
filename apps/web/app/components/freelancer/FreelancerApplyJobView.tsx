@@ -41,6 +41,7 @@ import {
 import { useMyProfile } from '../../../lib/profile';
 import { ChoiceChips } from '../project-ui';
 import NdaGate from './NdaGate';
+import { JobLogo } from '../shared/JobLogo';
 import styles from './apply-job.module.css';
 
 interface FreelancerApplyJobViewProps {
@@ -286,7 +287,7 @@ export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSu
           <section className={styles.panel} aria-label={t.projectInfo}>
             <h2>{isVN ? 'Chi tiết dự án' : 'Project details'}</h2>
             <div className={styles.projectHeading}>
-              <div className={styles.projectCover} aria-hidden="true" />
+              <JobLogo job={job} size={70} />
               <div><span className={styles.escrow}><Lock aria-hidden="true" />Escrow Protected</span><h3>{jobTitle}</h3></div>
             </div>
             {!locked && job.description && <p className={styles.description}>{job.description}</p>}

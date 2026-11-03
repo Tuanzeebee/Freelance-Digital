@@ -7,6 +7,7 @@ import FreelancerRecommendations from './FreelancerRecommendations';
 
 import { errorMessage } from '../../../lib/api';
 import { formatDate } from '../../../lib/format';
+import { JobLogo } from '../shared/JobLogo';
 import { CATEGORY, formatBudget, useOpenJobs, type JobCategory, type JobView } from '../../../lib/jobs';
 
 interface FreelancerJobListViewProps {
@@ -200,7 +201,7 @@ export default function FreelancerJobListView({ lang, theme, onSelectJob }: Free
               const { job } = view;
               const saved = bookmarkedJobs.includes(job.id);
               return <article key={job.id} className={styles.job} aria-label={job.title} onClick={() => onSelectJob(view)}>
-                <div className={styles.cover} aria-hidden="true" />
+                <div className={styles.cover}><JobLogo job={job} size={74} fill /></div>
                 <div className={styles.jobContent}>
                   <div className={styles.jobHeading}><h3><button type="button" onClick={e => { e.stopPropagation(); onSelectJob(view); }}>{job.title}</button></h3>
                     {job.visibility === 'nda' && <span className={styles.badge}><Lock aria-hidden="true" />{t.confidential}</span>}

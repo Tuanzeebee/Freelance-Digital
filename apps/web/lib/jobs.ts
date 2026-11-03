@@ -53,6 +53,8 @@ export interface Job {
   nda_file_id: string | null;
   /** The current published NDA version, 0 before publish. */
   nda_version: number;
+  /** The approved logo (ADR-035); null unless the job is public. */
+  logo_id?: string | null;
   /** Absent for anyone but the owner and moderators. */
   flags?: string[];
   flagged_at?: string | null;
@@ -73,8 +75,10 @@ export interface Attachment {
   reject_reason: string;
   scanned_at: string | null;
   created_at: string;
-  /** "nda" = the PDF of a file-mode NDA, never listed with the brief files. */
-  purpose?: 'brief' | 'nda';
+  /** "nda" = the PDF of a file-mode NDA, never listed with the brief files; "logo" likewise (ADR-035). */
+  purpose?: 'brief' | 'nda' | 'logo';
+  /** AI check of an image (ADR-035): only `approved` images are shown to anyone but the owner. */
+  moderation?: 'pending' | 'approved' | 'rejected' | null;
 }
 
 export interface JobView {
@@ -83,7 +87,17 @@ export interface JobView {
   applicants_count: number;
   /** "summary": an nda job the viewer has not signed; description, files and Figma link are left out. */
   access: 'full' | 'summary';
+  /** The owner's newest logo file in any moderation state (GET /jobs/:id only). */
+  logo?: Attachment;
 }
+
+/** URL of a job's approved logo; `?v=` changes with the logo, so the browser cache never shows an old one. */
+export function jobLogoUrl(job: Pick<Job, 'id' | 'logo_id'>): string | null {
+  return job.logo_id ? `/api/v1/jobs/${job.id}/logo?v=${job.logo_id}` : null;
+}
+
+export const LOGO_ACCEPT = '.png,.jpg,.jpeg,.webp';
+export const MAX_LOGO_BYTES = 2 << 20;
 
 export type NdaMode = '' | 'template' | 'file';
 
@@ -316,6 +330,7 @@ const REJECT_TEXT: Record<string, [string, string]> = {
     'File blocked because it could not be safety-checked (encrypted/macro/scan limit exceeded)',
   ],
   size: ['Tệp vượt quá dung lượng cho phép', 'File exceeds the size limit'],
+  inappropriate: ['Ảnh không phù hợp, đã bị từ chối', 'Inappropriate image, rejected'],
 };
 
 export function rejectReasonText(reason: string | undefined, lang: Lang): string {
@@ -785,8 +800,10 @@ export function useOpenJobs(f: OpenFilter, opts: { enabled?: boolean } = {}) {
   });
 }
 
+export const getJobView = (id: string) => api<JobView>(`/jobs/${id}`);
+
 export function useJob(id?: string) {
-  return useQuery({ queryKey: jobKeys.detail(id ?? ''), enabled: !!id, queryFn: () => api<JobView>(`/jobs/${id}`) });
+  return useQuery({ queryKey: jobKeys.detail(id ?? ''), enabled: !!id, queryFn: () => getJobView(id!) });
 }
 
 export function useJobProposals(id?: string) {
@@ -986,19 +1003,19 @@ const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
  * 1. sha256, 2. declare the file, 3. PUT the bytes straight to storage (no auth, no cookies),
  * 4. complete (the server scans). `complete` is retried on SCAN_UNAVAILABLE after 2s, 4s, 8s;
  * after that the error is thrown and the file stays `pending` (the owner can delete it).
- * `sleep` is injectable for tests. `purpose: 'nda'` uploads the PDF of a file-mode NDA (ADR-014).
+ * `sleep` is injectable for tests. `purpose: 'nda'` uploads the PDF of a file-mode NDA (ADR-014), `'logo'` the job's logo (ADR-035).
  */
 export async function uploadAttachment(
   jobId: string,
   file: File,
   onState: (a: Partial<Attachment> & { progress?: number }) => void,
   sleep: (ms: number) => Promise<void> = wait,
-  purpose: 'brief' | 'nda' = 'brief',
+  purpose: 'brief' | 'nda' | 'logo' = 'brief',
 ): Promise<Attachment> {
   const sha256 = await sha256Hex(file);
   if (!sha256) throw new Error('Cannot hash this file in the browser');
   const plan = await api<{ attachment: Attachment; upload_url: string; expires_at: string }>(`/jobs/${jobId}/attachments`, {
-    body: { filename: file.name, size: file.size, sha256, ...(purpose === 'nda' && { purpose }) },
+    body: { filename: file.name, size: file.size, sha256, ...(purpose !== 'brief' && { purpose }) },
   });
   const id = plan.attachment.id;
   onState({ ...plan.attachment, progress: 0 });
