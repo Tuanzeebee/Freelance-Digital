@@ -3,6 +3,7 @@
 Nền tảng giao dịch tài sản số phi tập trung: AI Matching + Smart Contract Escrow + NFT Ownership.
 Trạng thái: Active Development · Mục tiêu: production-grade, người dùng thật, Eureka 2025.
 Cập nhật file này khi có quyết định kiến trúc mới. Chi tiết từng quyết định nằm trong `docs/decisions/`.
+`AGENTS.md` là bản sao của file này cho Codex: sửa ở đây xong thì chép sang.
 
 ## Tech stack — KHÔNG tự ý thay đổi, KHÔNG thêm dependency khi chưa hỏi
 
@@ -21,8 +22,8 @@ Cập nhật file này khi có quyết định kiến trúc mới. Chi tiết t�
 ## Monorepo
 
 ```
-apps/web/                       Next.js
-apps/mobile/                    Flutter
+apps/web/                       Next.js — quy tắc riêng: apps/web/AGENTS.md, giao diện: apps/web/DESIGN.md
+apps/mobile/                    Flutter — quy tắc riêng: apps/mobile/AGENTS.md, giao diện: apps/mobile/DESIGN.md
 services/api-gateway/           Go + Fiber — cửa vào duy nhất cho request bên ngoài
 services/user-service/          Go + Fiber
 services/asset-service/         Go + Fiber

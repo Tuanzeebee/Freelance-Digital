@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-/// Border-radius scale. Mirrors `DESIGNMobile.md` § 5.
+/// Border-radius scale. Documented in `apps/mobile/DESIGN.md`.
 class AppRadius {
   AppRadius._();
 
