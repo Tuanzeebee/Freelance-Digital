@@ -17,6 +17,15 @@ export interface Preview {
   languages: Record<string, number>;
 }
 
+/** A preview image (ADR-035). The public view carries only approved ones, without `status`. */
+export interface AssetImage {
+  id: string;
+  w: number;
+  h: number;
+  status?: 'pending' | 'approved' | 'rejected';
+  requested_at?: string;
+}
+
 /** What anyone sees of a LISTED asset. */
 export interface PublicAsset {
   id: string;
@@ -39,6 +48,7 @@ export interface PublicAsset {
   listed_at?: string;
   version: number;
   parent_asset_id?: string | null;
+  images?: AssetImage[];
 }
 
 /** The owner's full view. */
@@ -189,6 +199,17 @@ export function useSearch(f: SearchFilters, enabled = true) {
 
 const PROCESSING: AssetStatus[] = ['DRAFT', 'PENDING', 'DETECTING', 'REGISTERING'];
 
+/** Images anyone may see, in order: the first is the cover. */
+export const shownImages = (a: { images?: AssetImage[] }) => (a.images ?? []).filter((i) => !i.status || i.status === 'approved');
+export const assetImageUrl = (assetId: string, imageId: string, size: 'thumb' | 'lg') => `/api/v1/assets/${assetId}/images/${imageId}/${size}`;
+export const MAX_ASSET_IMAGES = 8;
+export const MAX_IMAGE_BYTES = 5 << 20;
+export const IMAGE_ACCEPT = '.png,.jpg,.jpeg,.webp';
+/** How long the owner's view keeps polling an image that waits for moderation. */
+const MODERATION_POLL_MS = 2 * 60_000;
+const awaitingModeration = (a: Asset) =>
+  (a.images ?? []).some((i) => i.status === 'pending' && Date.now() - Date.parse(i.requested_at ?? '') < MODERATION_POLL_MS);
+
 /** Detail + ETag. Polls while the pipeline is working on the asset. */
 export function useAsset(id: string | undefined) {
   return useQuery({
@@ -200,7 +221,7 @@ export function useAsset(id: string | undefined) {
     },
     refetchInterval: (q) => {
       const a = q.state.data?.asset;
-      return isFull(a) && PROCESSING.includes(a.status) && a.status !== 'DRAFT' ? 3000 : false;
+      return isFull(a) && ((PROCESSING.includes(a.status) && a.status !== 'DRAFT') || awaitingModeration(a)) ? 3000 : false;
     },
   });
 }
@@ -281,10 +302,45 @@ export function useAssetMutations() {
       mutationFn: (v: { id: string; txHash: string }) => api<Asset>(`/assets/${v.id}/register-tx`, { body: { tx_hash: v.txHash } }),
       onSuccess: done,
     }),
+    uploadImage: useMutation({
+      mutationFn: (v: { id: string; file: File }) => uploadAssetImage(v.id, v.file),
+      onSuccess: done,
+    }),
+    removeImage: useMutation({
+      mutationFn: (v: { id: string; imageId: string }) => api<Asset>(`/assets/${v.id}/images/${v.imageId}`, { method: 'DELETE' }),
+      onSuccess: done,
+    }),
+    setCover: useMutation({
+      mutationFn: (v: { id: string; imageId: string }) => api<Asset>(`/assets/${v.id}/images/${v.imageId}/cover`, { method: 'POST' }),
+      onSuccess: done,
+    }),
     download: useMutation({
       mutationFn: (id: string) => api<{ url: string; expires_at: string; max_uses: number }>(`/assets/${id}/download`, { method: 'POST' }),
     }),
   };
+}
+
+const IMAGE_BUSY_RETRY_MS = [1000, 2000, 4000];
+
+/** One preview image: presigned PUT straight to storage, then complete (re-encode + queue moderation).
+ * IMAGE_BUSY (every decode slot taken) is retried with backoff. */
+export async function uploadAssetImage(
+  assetId: string,
+  file: File,
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+): Promise<{ asset: Asset; imageId: string }> {
+  const up = await api<{ image_id: string; upload_url: string; expires_at: string }>(`/assets/${assetId}/images`, { method: 'POST' });
+  const put = await fetch(up.upload_url, { method: 'PUT', body: file, credentials: 'omit' });
+  if (!put.ok) throw new Error(`Upload failed (${put.status})`);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const asset = await api<Asset>(`/assets/${assetId}/images/${up.image_id}/complete`, { method: 'POST' });
+      return { asset, imageId: up.image_id };
+    } catch (err) {
+      if ((err as { code?: string }).code !== 'IMAGE_BUSY' || attempt >= IMAGE_BUSY_RETRY_MS.length) throw err;
+      await sleep(IMAGE_BUSY_RETRY_MS[attempt]);
+    }
+  }
 }
 
 /** register-params: 200 = ready, 202 = attestation being signed → poll. */

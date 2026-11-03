@@ -8,6 +8,7 @@ import { ApiError } from '@/lib/api';
 import { Asset, AssetPatch, License, PublicAsset, isFull, useAsset, useAssetMutations, useCategories } from '@/lib/assets';
 import { formatDate, parseAVAX, parseVND, shortAddress } from '@/lib/format';
 
+import { AssetImagesManager } from './AssetImages';
 import {
   AssetCard, BackLink, Button, CopyValue, ErrorBox, Field, Lang, MyAssetPicker, PageHeader, PriceFields, Shimmer, card, heading, input, licenseDetail,
   licenseText, t,
@@ -125,6 +126,14 @@ function EditForm({ lang, asset, etag, onReload }: { lang: Lang; asset: Asset; e
           {asset.sale_status === 'LISTED' && (
             <p className="text-xs text-slate-500">{t(lang, 'Giá mới áp dụng ngay cho người mua tiếp theo; đơn đã thanh toán giữ nguyên giá cũ.', 'New prices apply to the next buyer; paid orders keep their price.')}</p>
           )}
+        </section>
+
+        <section className={`${card} p-6 md:p-7 space-y-4`} aria-label={t(lang, 'Ảnh xem trước', 'Preview images')}>
+          <div className="space-y-1">
+            <h2 className={`text-base font-bold ${heading}`}>{t(lang, 'Ảnh xem trước', 'Preview images')}</h2>
+            <p className="text-xs text-slate-500">{t(lang, 'Ảnh được lưu ngay khi tải lên, không cần bấm "Lưu thay đổi".', 'Images are saved as soon as they upload; no need to click "Save changes".')}</p>
+          </div>
+          <AssetImagesManager lang={lang} asset={asset} />
         </section>
 
         <div className={`${card} p-4 flex flex-wrap items-center gap-3 sticky bottom-4`}>

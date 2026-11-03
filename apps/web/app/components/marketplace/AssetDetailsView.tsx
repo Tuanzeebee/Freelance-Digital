@@ -13,6 +13,7 @@ import { requestOpen } from '@/lib/nav';
 import { useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
 
+import { AssetGallery } from './AssetImages';
 import { CheckoutPanel, DownloadButton } from './CheckoutPanel';
 import { OwnershipCard } from './VerifyNFTOwnershipView';
 import styles from './AssetDetailsView.module.css';
@@ -151,6 +152,8 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
             )}
             {owner && owner.status !== 'PASSED' && <ReasonCard lang={lang} asset={owner} onOpenAsset={onOpenAsset} />}
           </header>
+
+          <AssetGallery lang={lang} asset={a} />
 
           {owner ? (
             <section className={`${card} p-6 space-y-5`}>

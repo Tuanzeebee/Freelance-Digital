@@ -22,6 +22,7 @@ import styles from './upload-asset.module.css';
 import progressStyles from './upload-progress.module.css';
 import UploadRegistration from './UploadRegistration';
 import { DIALOG_BTN, Dialog } from '../project-ui';
+import { AssetImagesManager, ImagePicker } from './AssetImages';
 
 interface UploadAssetViewProps {
   lang: Lang;
@@ -267,7 +268,7 @@ function BundleUpload({ lang, file, phase, progress, onCancel }: {
  * Steps 3–4: watch the pipeline, then register on-chain and list. Only polls
  * GET /assets/:id, so coming back here never re-runs the scan.
  */
-export function UploadProgress({ lang, assetId, bundle, onBack, onOpenAsset, onReset, view, onStep, previousName, onRestore }: {
+export function UploadProgress({ lang, assetId, bundle, onBack, onOpenAsset, onReset, view, onStep, previousName, onRestore, queuedImages }: {
   lang: Lang; assetId: string; bundle?: { name: string; size: number; hash?: string };
   onBack: () => void; onOpenAsset?: (id: string) => void;
   /** Failed checks: back to the form, keeping what was typed, to upload a fixed bundle. */
@@ -279,6 +280,8 @@ export function UploadProgress({ lang, assetId, bundle, onBack, onOpenAsset, onR
   /** This asset replaces another one (kept until this passes): its bundle name, and going back to it. */
   previousName?: string;
   onRestore?: () => void;
+  /** Preview images picked in step 1, uploaded now that the asset exists. */
+  queuedImages?: File[];
 }) {
   const q = useAsset(assetId);
   const a = q.data?.asset;
@@ -389,6 +392,11 @@ export function UploadProgress({ lang, assetId, bundle, onBack, onOpenAsset, onR
         </Button>}
       </section>
       </div>}
+      <section className={progressStyles.panel} aria-label={t(lang, 'Ảnh xem trước', 'Preview images')}>
+        <h2>{t(lang, 'Ảnh xem trước', 'Preview images')}</h2>
+        <p className={progressStyles.subtitle}>{t(lang, 'Trong lúc chờ kiểm định, thêm ảnh xem trước để người mua thấy sản phẩm của bạn.', 'While the checks run, add preview images so buyers can see your product.')}</p>
+        <AssetImagesManager lang={lang} asset={asset} queued={queuedImages} />
+      </section>
     </div>
   );
 }
@@ -427,6 +435,8 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
   const [phase, setPhase] = useState<'form' | 'hashing' | 'uploading' | 'done' | 'saving'>('form');
   const [progress, setProgress] = useState(0);
   const [assetId, setAssetId] = useState<string | undefined>(restored?.assetId ?? undefined);
+  /** Preview images picked before the asset exists; uploaded by the progress view (not kept across reloads). */
+  const [images, setImages] = useState<File[]>([]);
   /** The .zip behind `assetId`, as this browser uploaded it. */
   const [bundle, setBundle] = useState<DraftBundle | null>(restored?.bundle ?? null);
   /** The asset a replacement is checked against: deleted once the new bundle passes, restorable if it fails. */
@@ -571,6 +581,7 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
     setAssetId(undefined);
     setBundle(null);
     setPrevious(null);
+    setImages([]);
     setReviewing(false);
     setReplacing(false);
     setProgressView(undefined);
@@ -587,7 +598,7 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
         onStep={(step) => (step <= 1 ? toForm() : setProgressView(step))}
         onReset={() => { toForm(); setReplacing(true); }}
         previousName={previous ? previous.bundle?.name ?? t(lang, 'gói trước', 'previous bundle') : undefined}
-        onRestore={restorePrevious} />
+        onRestore={restorePrevious} queuedImages={images} />
     );
   }
 
@@ -882,6 +893,12 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
               )}
               </>}
               </div>
+            </Section>
+
+            <Section n={5} title={t(lang, 'Ảnh xem trước (không bắt buộc)', 'Preview images (optional)')}>
+              {reviewing && isFull(uploaded)
+                ? <AssetImagesManager lang={lang} asset={uploaded} />
+                : <ImagePicker lang={lang} files={images} onChange={setImages} disabled={busy} />}
             </Section>
           </div>
 
