@@ -177,20 +177,18 @@ func (r *pgAccountRepository) UpdateLastLogin(ctx context.Context, id uuid.UUID,
 	return nil
 }
 
+// SetBanned writes the ban fields only. status is left alone so a ban with a
+// ban_until expires by itself (ADR-036 D11, accountIsBanned) and unbanning
+// never reactivates a suspended account.
 func (r *pgAccountRepository) SetBanned(ctx context.Context, id uuid.UUID, banned bool, reason string, until *time.Time) error {
-	status := entity.StatusActive
-	if banned {
-		status = entity.StatusBanned
-	}
 	_, err := r.db.Exec(ctx, `
 		UPDATE accounts SET
 			is_banned  = $1,
-			status     = $2,
-			ban_reason = NULLIF($3, ''),
-			ban_until  = $4,
+			ban_reason = NULLIF($2, ''),
+			ban_until  = $3,
 			updated_at = NOW()
-		WHERE id = $5`,
-		banned, status, reason, until, id)
+		WHERE id = $4`,
+		banned, reason, until, id)
 	if err != nil {
 		return fmt.Errorf("pgAccountRepository.SetBanned: %w", err)
 	}

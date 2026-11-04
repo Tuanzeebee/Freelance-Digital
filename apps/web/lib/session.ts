@@ -26,6 +26,8 @@ export interface Session {
   username?: string;
   avatarUrl?: string;
   roles: string[];
+  /** Permission codes from GET /me; missing = none. The server still checks every call. */
+  permissions?: string[];
   /** Wallet claim of the current access token (set after SIWE login). */
   wallet?: string;
   /** Every wallet linked to the account. */
@@ -66,7 +68,7 @@ export function legacyProfile(s: Session) {
     email: s.email,
     fullName: s.displayName,
     walletAddress: s.wallet ?? s.wallets[0],
-    role: s.roles.includes('ADMIN') ? 'admin' : canSell(s) ? 'freelancer' : 'client',
+    role: isAdmin(s) ? 'admin' : canSell(s) ? 'freelancer' : 'client',
   };
 }
 
@@ -90,12 +92,22 @@ export function canSell(s: Session | null) {
 }
 
 export function isModerator(s: Session | null) {
-  return !!s && s.roles.some((r) => r === 'MODERATOR' || r === 'ADMIN');
+  return isAdmin(s) || !!s?.roles?.includes('MODERATOR');
+}
+
+/** The one place that decides who sees Prova Admin (ADR-036 D12). */
+export function isAdmin(s: Session | null) {
+  return !!s?.roles?.some((r) => r === 'ADMIN' || r === 'SUPER_ADMIN');
+}
+
+export function hasPermission(s: Session | null, code: string) {
+  return !!s?.permissions?.includes(code);
 }
 
 interface MeResponse {
   account: { id: string; email: string; username?: string; display_name?: string; avatar_url?: string; created_at?: string; onboarding_completed_at?: string };
   roles: { code: string }[] | string[];
+  permissions?: { code: string }[] | string[];
   wallets: { id: string; wallet_address: string; wallet_type?: string; is_primary?: boolean; created_at?: string }[] | null;
 }
 
@@ -111,6 +123,7 @@ export async function loadMe(): Promise<Session> {
     username: me.account.username,
     avatarUrl: me.account.avatar_url,
     roles: (me.roles ?? []).map((r) => (typeof r === 'string' ? r : r.code)),
+    permissions: (me.permissions ?? []).map((p) => (typeof p === 'string' ? p : p.code)),
     wallet: claims?.wallet,
     wallets: (me.wallets ?? []).map((w) => w.wallet_address.toLowerCase()),
     walletInfo: Object.fromEntries((me.wallets ?? []).map((w) => [w.wallet_address.toLowerCase(), {

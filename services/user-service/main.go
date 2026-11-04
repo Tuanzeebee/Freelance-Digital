@@ -291,6 +291,16 @@ func main() {
 	handler.NewAuthHandler(authUC, rlBackend, cfg.AppURL).Register(api, requireAuth, rl)
 	handler.NewMeHandler(accountRepo, rbacUC, walletRepo, usecase.NewOnboardingUsecase(txRunner, time.Now)).Register(api, requireAuth, rl)
 	handler.NewRBACHandler(rbacUC).Register(api, requireAuth, requireAdmin)
+	// Prova Admin (ADR-036): queries over the admin_read views and shared dashboards.
+	handler.NewAdminHandler(usecase.NewAdminQueryUsecase(repository.NewAdminRepository(pool), time.Now), auditWriter).
+		Register(api, requireAuth, requireAdmin)
+	requireBan := middleware.RequirePermission("ADMIN_BAN_USER_ALL", middleware.RequirePermissionOptions{
+		RBAC:   rbacUC,
+		Audit:  auditWriter,
+		Action: "ADMIN_BAN_USER",
+	})
+	handler.NewAdminUserHandler(usecase.NewAdminUserUsecase(accountRepo, rbacUC, txRunner, auditWriter, time.Now)).
+		Register(api, requireAuth, requireBan)
 
 	// Module 02: profile routes trust the gateway-verified identity (D6 HMAC
 	// headers), NOT a locally re-verified JWT — direct calls must come signed.

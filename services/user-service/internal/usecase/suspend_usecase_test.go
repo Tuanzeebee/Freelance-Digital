@@ -61,7 +61,8 @@ func TestHandleSuspendRequested_BannedOrUnknown_Untouched(t *testing.T) {
 	fx := newAuthFixture(t)
 	ctx := context.Background()
 	acct := fx.registerAndVerify(t, "banned@example.com")
-	_ = fx.accounts.SetBanned(ctx, acct.ID, true, "x", nil)
+	// a legacy status=banned account; SetBanned no longer touches status (ADR-036 D11)
+	fx.accounts.accounts[acct.ID].Status = entity.StatusBanned
 	for _, p := range [][]byte{suspendEvent(acct.ID), suspendEvent(uuid.New()), suspendEvent("x"), []byte("{")} {
 		if err := fx.uc.HandleSuspendRequested(ctx, p); err != nil {
 			t.Fatalf("%s: %v", p, err)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -176,7 +177,7 @@ func (u *RBACUsecase) CheckPermission(
 	if err != nil {
 		return PermissionDecision{}, fmt.Errorf("RBACUsecase.CheckPermission: account: %w", err)
 	}
-	if acct.IsBanned || acct.OnChainBanned {
+	if accountIsBanned(acct, time.Now()) || acct.OnChainBanned {
 		return PermissionDecision{Reason: "account banned (on-chain or DB)"}, nil
 	}
 	if acct.Status == entity.StatusSuspended {

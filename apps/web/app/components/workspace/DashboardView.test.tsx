@@ -348,4 +348,8 @@ describe('DashboardView post-job wiring', () => {
       cleanup();
     }
   });
+  it('TestDashboard_Sidebar_HasNoAdminUserManagementItem', () => {
+    render(<DashboardView lang="VN" theme="light" initialUserRole="client" />);
+    expect(screen.queryByText('Quản lý User (Admin)')).toBeNull();
+  });
 });
