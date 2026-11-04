@@ -6,7 +6,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Asset, AssetImage, PublicAsset } from '@/lib/assets';
 import { assetImageUrl, uploadAssetImage } from '@/lib/assets';
 
-import { AssetGallery, AssetImagesManager } from './AssetImages';
+import { AssetImageGrid, AssetImagesManager } from './AssetImages';
+import MarketplaceAssetCard from './MarketplaceAssetCard';
 import { AssetCard } from './ui';
 
 const base = {
@@ -47,35 +48,38 @@ describe('asset card cover', () => {
     expect(screen.getByText('Web template')).toBeTruthy();
   });
 
+  it('the marketplace card shows the approved cover, nothing without one', () => {
+    const { container } = render(<MarketplaceAssetCard lang="VN" asset={publicAsset([img('i1'), img('i2')])} onOpen={() => undefined} />);
+    expect(container.querySelector('img')?.getAttribute('src')).toBe(assetImageUrl('a1', 'i1', 'thumb'));
+    cleanup();
+    const none = render(<MarketplaceAssetCard lang="VN" asset={{ ...publicAsset(), seller_wallet: '0x1' } as PublicAsset} onOpen={() => undefined} />);
+    expect(none.container.querySelector('img')).toBeNull();
+  });
+
   it('skips pending and rejected images', () => {
     const { container } = render(<AssetCard lang="EN" asset={ownerAsset([img('p', 'pending'), img('r', 'rejected')]) as unknown as PublicAsset} onOpen={() => undefined} />);
     expect(container.querySelector('img')).toBeNull();
   });
 });
 
-describe('AssetGallery', () => {
-  it('opens the dialog on click and ArrowRight shows the next image', () => {
-    render(<AssetGallery lang="EN" asset={publicAsset([img('i1'), img('i2'), img('i3')])} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open image 1 of 3' }));
+describe('AssetImageGrid', () => {
+  it('opens the dialog on a thumbnail and ArrowRight shows the next image', () => {
+    render(<AssetImageGrid lang="EN" asset={publicAsset([img('i1'), img('i2'), img('i3')])} />);
+    expect(screen.getAllByRole('button', { name: /^Open image/ })).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Open image 2 of 3' }));
     const dialog = screen.getByRole('dialog');
     const shown = () => dialog.querySelector('img')?.getAttribute('src');
-    expect(shown()).toBe(assetImageUrl('a1', 'i1', 'lg'));
-    fireEvent.keyDown(document, { key: 'ArrowRight' });
     expect(shown()).toBe(assetImageUrl('a1', 'i2', 'lg'));
+    fireEvent.keyDown(document, { key: 'ArrowRight' });
+    expect(shown()).toBe(assetImageUrl('a1', 'i3', 'lg'));
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('switches the main image from the thumbnail strip', () => {
-    const { container } = render(<AssetGallery lang="EN" asset={publicAsset([img('i1'), img('i2')])} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Show image 2' }));
-    expect(container.querySelector('button[aria-label^="Open image"] img')?.getAttribute('src')).toBe(assetImageUrl('a1', 'i2', 'lg'));
-  });
-
-  it('renders nothing without images', () => {
-    const { container } = render(<AssetGallery lang="EN" asset={publicAsset([])} />);
+  it('renders nothing without approved images', () => {
+    const { container } = render(<AssetImageGrid lang="EN" asset={publicAsset([])} />);
     expect(container.innerHTML).toBe('');
-    const pendingOnly = render(<AssetGallery lang="EN" asset={ownerAsset([img('p', 'pending')])} />);
+    const pendingOnly = render(<AssetImageGrid lang="EN" asset={ownerAsset([img('p', 'pending')])} />);
     expect(pendingOnly.container.innerHTML).toBe('');
   });
 });
@@ -118,8 +122,10 @@ describe('AssetImagesManager', () => {
     vi.stubGlobal('fetch', fetchMock);
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:local', revokeObjectURL: () => undefined }));
     const file = new File([new Uint8Array(10)], 'shot.png', { type: 'image/png' });
-    const { rerender } = withQuery(<AssetImagesManager lang="EN" asset={ownerAsset([])} queued={[file]} />);
+    const onSaved = vi.fn();
+    const { rerender } = withQuery(<AssetImagesManager lang="EN" asset={ownerAsset([])} queued={[file]} onSaved={onSaved} />);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/assets/a1/images/new/complete', expect.anything()));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
     rerender(<QueryClientProvider client={new QueryClient()}><AssetImagesManager lang="EN" asset={after} queued={[file]} /></QueryClientProvider>);
     expect(screen.getByText('Under review')).toBeTruthy();
     expect(fetchMock.mock.calls.filter(([u]) => u === '/api/v1/assets/a1/images')).toHaveLength(1);

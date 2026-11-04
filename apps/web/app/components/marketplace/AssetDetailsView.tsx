@@ -6,14 +6,14 @@ import {
   BadgeCheck, Check, Download, Edit3, ExternalLink, Eye, FileArchive, GitBranch, KeyRound, Link2, MessageSquare, Pause, Play, ShieldCheck,
 } from 'lucide-react';
 
-import { isFull, track, useAsset, useAssetMutations, useCategories } from '@/lib/assets';
+import { isFull, shownImages, track, useAsset, useAssetMutations, useCategories } from '@/lib/assets';
 import { openConversation } from '@/lib/chat';
 import { formatBytes, formatDate, shortAddress } from '@/lib/format';
 import { requestOpen } from '@/lib/nav';
 import { useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
 
-import { AssetGallery } from './AssetImages';
+import { AssetImageGrid } from './AssetImages';
 import { CheckoutPanel, DownloadButton } from './CheckoutPanel';
 import { OwnershipCard } from './VerifyNFTOwnershipView';
 import styles from './AssetDetailsView.module.css';
@@ -153,8 +153,6 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
             {owner && owner.status !== 'PASSED' && <ReasonCard lang={lang} asset={owner} onOpenAsset={onOpenAsset} />}
           </header>
 
-          <AssetGallery lang={lang} asset={a} />
-
           {owner ? (
             <section className={`${card} p-6 space-y-5`}>
               <p className={`text-sm font-bold ${heading}`}>{t(lang, 'Tiến trình kiểm định', 'Verification progress')}</p>
@@ -184,7 +182,8 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
 
           <div id="asset-preview" className={`${styles.preview} scroll-mt-4`}>
             <h2>{t(lang, 'Xem trước', 'Preview')}</h2>
-            <PreviewPanel lang={lang} preview={a.preview} assetId={a.id} />
+            <PreviewPanel lang={lang} preview={a.preview} assetId={a.id}
+              images={{ count: shownImages(a).length, node: <AssetImageGrid lang={lang} asset={a} /> }} />
           </div>
           {registered && <OwnershipCard lang={lang} assetId={a.id} />}
         </div>

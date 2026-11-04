@@ -8,6 +8,7 @@ import { ApiError } from '@/lib/api';
 import { Asset, AssetPatch, License, PublicAsset, isFull, useAsset, useAssetMutations, useCategories } from '@/lib/assets';
 import { formatDate, parseAVAX, parseVND, shortAddress } from '@/lib/format';
 
+import { TagCombobox } from './AssetAssist';
 import { AssetImagesManager } from './AssetImages';
 import {
   AssetCard, BackLink, Button, CopyValue, ErrorBox, Field, Lang, MyAssetPicker, PageHeader, PriceFields, Shimmer, card, heading, input, licenseDetail,
@@ -22,7 +23,6 @@ interface AssetUpdateViewProps {
 }
 
 const LICENSES: License[] = ['personal', 'commercial', 'extended'];
-const splitTags = (s: string) => s.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
 
 /** Edits keep their state across refetches; saves always use the latest ETag. */
 function EditForm({ lang, asset, etag, onReload }: { lang: Lang; asset: Asset; etag: string; onReload: () => void }) {
@@ -33,11 +33,12 @@ function EditForm({ lang, asset, etag, onReload }: { lang: Lang; asset: Asset; e
     description: asset.description ?? '',
     category: asset.category,
     license: asset.license,
-    tags: asset.tags.join(', '),
+    tags: asset.tags,
     price_vnd: asset.price_vnd ? String(asset.price_vnd) : '',
     price_avax: asset.price_avax_wei ? formatEther(BigInt(asset.price_avax_wei)) : '',
   });
   const [err, setErr] = useState<string | null>(null);
+  const [imagesSaved, setImagesSaved] = useState(false); // images save on upload, apart from the form
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setF({ ...f, [k]: e.target.value });
 
@@ -47,8 +48,7 @@ function EditForm({ lang, asset, etag, onReload }: { lang: Lang; asset: Asset; e
     if (f.description.trim() !== (asset.description ?? '')) patch.description = f.description.trim();
     if (f.category !== asset.category) patch.category = f.category;
     if (f.license !== asset.license) patch.license = f.license as License;
-    const tags = splitTags(f.tags);
-    if (tags.join(',') !== asset.tags.join(',')) patch.tags = tags;
+    if (f.tags.join(',') !== asset.tags.join(',')) patch.tags = f.tags;
     if (f.price_vnd) {
       const v = parseVND(f.price_vnd);
       if (!v) return t(lang, 'Giá VND không hợp lệ.', 'Invalid VND price.');
@@ -79,7 +79,7 @@ function EditForm({ lang, asset, etag, onReload }: { lang: Lang; asset: Asset; e
     seller_id: asset.owner_id,
     title: f.title.trim() || asset.title,
     description: f.description.trim() || undefined,
-    tags: splitTags(f.tags),
+    tags: f.tags,
     license: f.license as License,
     price_vnd: parseVND(f.price_vnd),
     price_avax_wei: parseAVAX(f.price_avax),
@@ -109,9 +109,14 @@ function EditForm({ lang, asset, etag, onReload }: { lang: Lang; asset: Asset; e
                 {categories.data?.map((c) => <option key={c.slug} value={c.slug}>{lang === 'VN' ? c.name_vi : c.name_en}</option>)}
               </select>
             </Field>
-            <Field label="Tags" hint={t(lang, 'Phân cách bằng dấu phẩy.', 'Comma separated.')}>
-              <input className={input} value={f.tags} onChange={set('tags')} />
-            </Field>
+            {/* not a <label>: the combobox holds buttons a label click would trigger */}
+            <div className="flex flex-col gap-1.5 min-w-0">
+              <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">Tags</span>
+              <TagCombobox lang={lang} value={f.tags} onChange={(tags) => setF({ ...f, tags })} assist={{
+                lang, title: f.title, asset_type: asset.asset_type, category: f.category, tags: f.tags, description: f.description, license: f.license,
+              }} />
+              <span className="text-xs text-slate-500">{t(lang, 'Chọn từ gợi ý hoặc tự nhập.', 'Pick suggestions or type your own.')}</span>
+            </div>
           </div>
         </section>
 
@@ -133,13 +138,13 @@ function EditForm({ lang, asset, etag, onReload }: { lang: Lang; asset: Asset; e
             <h2 className={`text-base font-bold ${heading}`}>{t(lang, 'Ảnh xem trước', 'Preview images')}</h2>
             <p className="text-xs text-slate-500">{t(lang, 'Ảnh được lưu ngay khi tải lên, không cần bấm "Lưu thay đổi".', 'Images are saved as soon as they upload; no need to click "Save changes".')}</p>
           </div>
-          <AssetImagesManager lang={lang} asset={asset} />
+          <AssetImagesManager lang={lang} asset={asset} onSaved={() => setImagesSaved(true)} />
         </section>
 
         <div className={`${card} p-4 flex flex-wrap items-center gap-3 sticky bottom-4`}>
           <p className="text-[13px] text-slate-500 mr-auto">
-            {update.isSuccess && changed === 0 ? (
-              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-600"><CheckCircle2 className="w-4 h-4" strokeWidth={2} /> {t(lang, 'Đã lưu.', 'Saved.')}</span>
+            {(update.isSuccess || imagesSaved) && changed === 0 ? (
+              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-600"><CheckCircle2 className="w-4 h-4" strokeWidth={2} /> {update.isSuccess ? t(lang, 'Đã lưu.', 'Saved.') : t(lang, 'Ảnh đã được lưu.', 'Images saved.')}</span>
             ) : changed > 0 ? (
               t(lang, `${changed} thay đổi chưa lưu`, `${changed} unsaved change${changed > 1 ? 's' : ''}`)
             ) : (

@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import {
   AlertCircle, AlertTriangle, ArrowLeft, Check, CheckCircle2, Code2, Copy, ExternalLink, FileText,
-  Fingerprint, Folder, Link2, Loader2, Lock, RefreshCw, ScanLine, ShieldCheck, Smartphone, UploadCloud, Wallet,
+  Fingerprint, Folder, ImageIcon, Link2, Loader2, Lock, RefreshCw, ScanLine, ShieldCheck, Smartphone, UploadCloud, Wallet,
   Workflow, XCircle, LayoutTemplate, Unlink, Info,
 } from 'lucide-react';
 import { useAccount, useConnect, useSignMessage, useSwitchAccount, useSwitchChain, useWaitForTransactionReceipt, useWriteContract } from 'wagmi';
@@ -779,9 +779,13 @@ export function AssetCard({ lang, asset, onOpen }: { lang: Lang; asset: PublicAs
 
 /* ---------- preview ---------- */
 
-/** File tree + README excerpt (plain text — never rendered as HTML). */
-export function PreviewPanel({ lang, preview, assetId }: { lang: Lang; preview?: Preview | null; assetId?: string }) {
-  const [tab, setTab] = useState<'tree' | 'readme'>('tree');
+/** File tree + README excerpt (plain text — never rendered as HTML), and the seller's preview images when given. */
+export function PreviewPanel({ lang, preview, assetId, images }: {
+  lang: Lang; preview?: Preview | null; assetId?: string;
+  /** The image tab: how many approved images, and what to show (AssetImageGrid). Left out with none. */
+  images?: { count: number; node: React.ReactNode };
+}) {
+  const [tab, setTab] = useState<'tree' | 'readme' | 'images'>('tree');
   const [showAll, setShowAll] = useState(false);
   if (!preview) {
     return <EmptyState icon={FileText} title={t(lang, 'Chưa có bản xem trước', 'No preview yet')} body={t(lang, 'Bản xem trước được tạo sau khi gói qua bước quét.', 'The preview is generated once the bundle passes scanning.')} />;
@@ -802,6 +806,7 @@ export function PreviewPanel({ lang, preview, assetId }: { lang: Lang; preview?:
           options={[
             { value: 'tree', label: <span className="inline-flex items-center gap-1.5"><Folder className="w-3.5 h-3.5" strokeWidth={2} />{t(lang, 'Cấu trúc', 'Files')} <span className="font-mono text-slate-400">{preview.tree.length}</span></span> },
             { value: 'readme', label: <span className="inline-flex items-center gap-1.5"><FileText className="w-3.5 h-3.5" strokeWidth={2} />README</span> },
+            ...(images?.count ? [{ value: 'images' as const, label: <span className="inline-flex items-center gap-1.5"><ImageIcon className="w-3.5 h-3.5" strokeWidth={2} />Preview <span className="font-mono text-slate-400">{images.count}</span></span> }] : []),
           ]}
         />
         <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
@@ -829,7 +834,7 @@ export function PreviewPanel({ lang, preview, assetId }: { lang: Lang; preview?:
       )}
 
       <div className="mt-4 border-t border-slate-100 dark:border-white/[0.06] bg-[#FAFBFD] dark:bg-[#0B111C]">
-        {tab === 'tree' ? (
+        {tab === 'images' && images ? images.node : tab === 'tree' ? (
           <>
             <ul className="font-mono text-[12px] max-h-[26rem] overflow-auto divide-y divide-slate-100/70 dark:divide-white/[0.03]">
               {tree.map((f) => {

@@ -1,5 +1,5 @@
 'use client';
-// Asset preview images (ADR-035): the buyer-facing gallery, the step-1 picker
+// Asset preview images (ADR-035): the buyer-facing thumbnails (preview panel), the step-1 picker
 // (files kept in the browser until the asset exists) and the owner's manager.
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, ImageIcon, ImagePlus, Loader2, ShieldAlert, Star, Trash2, X } from 'lucide-react';
@@ -69,10 +69,14 @@ function PickButton({ lang, disabled, count, onPick }: { lang: Lang; disabled?: 
 
 function Hint({ lang }: { lang: Lang }) {
   return (
-    <p className="text-xs text-slate-500 leading-relaxed">
-      {t(lang,
-        'Không bắt buộc. Ảnh chụp màn hình hoặc ảnh sản phẩm giúp người mua thấy trước tài sản. PNG, JPEG, WebP, tối đa 5 MB, tối đa 8 ảnh; ảnh đầu tiên là ảnh bìa. Ảnh được kiểm duyệt tự động trước khi hiển thị, ảnh không phù hợp sẽ bị từ chối.',
-        'Optional. Screenshots or product shots let buyers see the asset first. PNG, JPEG, WebP, up to 5 MB, up to 8 images; the first is the cover. Images are checked automatically before they show; inappropriate ones are rejected.')}
+    <p className="text-[13px] text-slate-600 dark:text-slate-400 leading-relaxed">
+      {lang === 'VN' ? <>
+        Không bắt buộc. Ảnh chụp màn hình hoặc ảnh sản phẩm giúp người mua thấy trước tài sản. PNG, JPEG, WebP, tối đa 5 MB, tối đa 8 ảnh;{' '}
+        <b className="font-bold text-slate-900 dark:text-white">ảnh đầu tiên là ảnh bìa</b>. Ảnh được kiểm duyệt tự động trước khi hiển thị, ảnh không phù hợp sẽ bị từ chối.
+      </> : <>
+        Optional. Screenshots or product shots let buyers see the asset first. PNG, JPEG, WebP, up to 5 MB, up to 8 images;{' '}
+        <b className="font-bold text-slate-900 dark:text-white">the first is the cover</b>. Images are checked automatically before they show; inappropriate ones are rejected.
+      </>}
     </p>
   );
 }
@@ -122,8 +126,8 @@ export function ImagePicker({ lang, files, onChange, disabled }: { lang: Lang; f
 // (stepping between views) or React runs an effect twice.
 const started = new WeakSet<File>();
 
-/** The owner's images of an existing asset: upload, review state, cover, removal. */
-export function AssetImagesManager({ lang, asset, queued = [] }: { lang: Lang; asset: Asset; queued?: File[] }) {
+/** The owner's images of an existing asset: upload, review state, cover, removal. `onSaved` runs after each change the server took. */
+export function AssetImagesManager({ lang, asset, queued = [], onSaved }: { lang: Lang; asset: Asset; queued?: File[]; onSaved?: () => void }) {
   const { removeImage, setCover, uploadImage } = useAssetMutations();
   const [local, setLocal] = useState<Record<string, string>>({}); // image id → preview of what this browser uploaded
   const [uploading, setUploading] = useState<{ key: string; name: string }[]>([]);
@@ -139,6 +143,7 @@ export function AssetImagesManager({ lang, asset, queued = [] }: { lang: Lang; a
       try {
         const { imageId } = await uploadImage.mutateAsync({ id: asset.id, file });
         setLocal((l) => ({ ...l, [imageId]: previewUrl(file) }));
+        onSaved?.();
       } catch (err) {
         setErrors((e) => [...e, `${file.name}: ${uploadError(lang, err)}`]);
       } finally {
@@ -182,13 +187,13 @@ export function AssetImagesManager({ lang, asset, queued = [] }: { lang: Lang; a
                 {im.status === 'approved' && im.id !== coverId && (
                   <button type="button" className={iconButton} disabled={busy}
                     aria-label={t(lang, `Đặt ảnh ${n} làm ảnh bìa`, `Make image ${n} the cover`)}
-                    onClick={() => setCover.mutate({ id: asset.id, imageId: im.id })}>
+                    onClick={() => setCover.mutate({ id: asset.id, imageId: im.id }, { onSuccess: onSaved })}>
                     <Star className="w-4 h-4" />
                   </button>
                 )}
                 <button type="button" className={iconButton} disabled={busy}
                   aria-label={t(lang, `Xoá ảnh ${n}`, `Remove image ${n}`)}
-                  onClick={() => removeImage.mutate({ id: asset.id, imageId: im.id })}>
+                  onClick={() => removeImage.mutate({ id: asset.id, imageId: im.id }, { onSuccess: onSaved })}>
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
@@ -251,32 +256,25 @@ function Lightbox({ lang, asset, images, index, onIndex, onClose }: {
   );
 }
 
-/** Buyer-facing gallery: the large image opens a full-screen viewer (arrows to move, Esc to close). */
-export function AssetGallery({ lang, asset }: { lang: Lang; asset: PublicAsset | Asset }) {
+/** Buyer-facing thumbnails for the preview panel's image tab: each opens the full-screen viewer. */
+export function AssetImageGrid({ lang, asset }: { lang: Lang; asset: PublicAsset | Asset }) {
   const images = shownImages(asset);
-  const [index, setIndex] = useState(0);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<number | null>(null);
   if (!images.length) return null;
-  const at = Math.min(index, images.length - 1);
-  const n = images.length;
   return (
-    <section aria-label={t(lang, 'Ảnh xem trước', 'Preview images')} className="space-y-3">
-      <button type="button" onClick={() => setOpen(true)} aria-label={t(lang, `Mở ảnh ${at + 1}/${n}`, `Open image ${at + 1} of ${n}`)}
-        className="block w-full aspect-[16/9] overflow-hidden rounded-[1.25rem] border border-slate-200 dark:border-white/[0.08] bg-slate-100 dark:bg-white/[0.03] cursor-zoom-in">
-        <img src={assetImageUrl(asset.id, images[at].id, 'lg')} alt="" className="w-full h-full object-contain" />
-      </button>
-      {n > 1 && (
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {images.map((im, k) => (
-            <button key={im.id} type="button" onClick={() => setIndex(k)} aria-label={t(lang, `Xem ảnh ${k + 1}`, `Show image ${k + 1}`)} aria-current={k === at}
-              className={`shrink-0 w-24 aspect-[4/3] overflow-hidden rounded-lg border-2 cursor-pointer ${k === at ? 'border-brand-cobalt' : 'border-transparent opacity-70 hover:opacity-100'}`}>
+    <>
+      <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 p-5">
+        {images.map((im, k) => (
+          <li key={im.id}>
+            <button type="button" onClick={() => setOpen(k)} aria-label={t(lang, `Mở ảnh ${k + 1}/${images.length}`, `Open image ${k + 1} of ${images.length}`)}
+              className={`${tile} block w-full cursor-zoom-in hover:border-brand-cobalt/50`}>
               <img src={assetImageUrl(asset.id, im.id, 'thumb')} alt="" loading="lazy" className="w-full h-full object-cover" />
+              {k === 0 && <span className={`${badge} bg-brand-cobalt text-white`}><Star className="w-3 h-3" />{t(lang, 'Ảnh bìa', 'Cover')}</span>}
             </button>
-          ))}
-        </div>
-      )}
-      {open && <Lightbox lang={lang} asset={asset} images={images} index={at} onIndex={setIndex} onClose={() => setOpen(false)} />}
-    </section>
+          </li>
+        ))}
+      </ul>
+      {open !== null && <Lightbox lang={lang} asset={asset} images={images} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />}
+    </>
   );
 }
-

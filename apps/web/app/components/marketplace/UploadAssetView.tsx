@@ -409,6 +409,9 @@ export default function UploadAssetView(props: UploadAssetViewProps) {
   return <UploadWizard key={draftKey} {...props} draftKey={draftKey} />;
 }
 
+/** The "draft restored" notice hides itself after this long. */
+const RESTORED_NOTICE_MS = 10_000;
+
 function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsset, draftKey }: UploadAssetViewProps & { draftKey: string }) {
   const categories = useCategories();
   const parent = useAsset(parentAssetId);
@@ -422,6 +425,11 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
     return { ...d, form: { ...f, asset_type: TYPES.includes(f.asset_type) ? f.asset_type : BLANK.asset_type, license: LICENSES.includes(f.license as License) ? f.license : BLANK.license } };
   });
   const [showRestored, setShowRestored] = useState(!!restored && !restored.assetId);
+  useEffect(() => {
+    if (!showRestored) return;
+    const id = setTimeout(() => setShowRestored(false), RESTORED_NOTICE_MS);
+    return () => clearTimeout(id);
+  }, [showRestored]);
   const [form, setForm] = useState<Form>(restored?.form ?? BLANK);
   const [file, setFile] = useState<File | null>(null);
   /** The picked file being read and checked in the browser (real read progress, then its SHA-256). */
