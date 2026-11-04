@@ -13,7 +13,7 @@ export type Viz = 'kpi' | 'line' | 'bar' | 'table';
 type Zone = 'dimensions' | 'measures' | 'filters' | 'columns';
 
 // Server limits (admin_query_build.go).
-const MAX: Record<Zone, number> = { dimensions: 3, measures: 5, filters: 10, columns: 50 };
+const MAX: Record<Zone, number> = { dimensions: 3, measures: 5, filters: 10, columns: 30 };
 const MONEY = new Set(['amount', 'platform_fee', 'seller_net']);
 const OPS: Record<ColumnType, FilterOp[]> = {
   number: ['eq', 'neq', 'in', 'gt', 'gte', 'lt', 'lte', 'between', 'is_null', 'not_null'],

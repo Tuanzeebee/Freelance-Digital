@@ -78,7 +78,11 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
   // "Sửa truy vấn" on a widget opens the Query tab on it; a save goes back to that dashboard.
   const [queryEdit, setQueryEdit] = useState<{ n: number; edit?: QueryEdit }>({ n: 0 });
   const [dashboardId, setDashboardId] = useState<string>();
+  const [dashboardUnsaved, setDashboardUnsaved] = useState(false);
   const setTab = (id: string) => {
+    if (dashboardUnsaved && id !== 'admin-dashboard'
+      && !window.confirm(t('Dashboard có thay đổi chưa lưu. Bỏ thay đổi và rời đi?', 'This dashboard has unsaved changes. Discard them and leave?'))) return;
+    setDashboardUnsaved(false);
     setTabState(id);
     setDrawer(null);
     setUserId(undefined);
@@ -128,6 +132,7 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
             <AdminDashboardView
               lang={lang}
               initialId={dashboardId}
+              onUnsavedChange={setDashboardUnsaved}
               onEditWidget={(widget, id) => {
                 setQueryEdit({ n: queryEdit.n + 1, edit: { spec: widget.query, target: { dashboardId: id, widget } } });
                 setTab('admin-query');

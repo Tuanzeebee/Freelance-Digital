@@ -143,6 +143,15 @@ describe('QueryBuilder', () => {
   });
 });
 
+describe('QueryBuilder limits', () => {
+  it('TestQueryBuilder_Columns_CapAt30LikeTheServer', async () => {
+    setup({ dataset: 'jobs', columns: Array.from({ length: 30 }, (_, i) => `c${i}`) });
+    await screen.findByText('Trạng thái');
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm Trạng thái' }));
+    expect((screen.getByRole('menuitem', { name: 'Cột (chế độ bảng)' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
 describe('defaultViz and runnable', () => {
   it('TestDefaultViz_FourCases', () => {
     expect(defaultViz({ dataset: 'jobs', measures: [{ agg: 'count' }] }, JOBS)).toBe('kpi');

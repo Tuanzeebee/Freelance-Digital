@@ -1,5 +1,5 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, GripVertical, LayoutDashboard, Pencil, Plus, Trash2 } from 'lucide-react';
 
 import {
@@ -36,13 +36,15 @@ interface AdminDashboardViewProps {
   lang: Lang;
   /** "Sửa truy vấn": open the Query tab on this widget. */
   onEditWidget: (w: Widget, dashboardId: string | null) => void;
+  /** Told whenever the draft starts or stops differing from the saved dashboard. */
+  onUnsavedChange?: (unsaved: boolean) => void;
   initialId?: string;
 }
 
 type Draft = { name: string; widgets: Widget[] };
 
 /** Shared admin dashboards: one batch for every widget, edits saved against the version read. */
-export default function AdminDashboardView({ lang, onEditWidget, initialId }: AdminDashboardViewProps) {
+export default function AdminDashboardView({ lang, onEditWidget, onUnsavedChange, initialId }: AdminDashboardViewProps) {
   const dashboards = useDashboards();
   const [selected, setSelected] = useState<string | undefined>(initialId);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -59,6 +61,15 @@ export default function AdminDashboardView({ lang, onEditWidget, initialId }: Ad
   // Placeholder items answer another dashboard's widgets: show nothing from them.
   const byId = new Map(base.map((w, i) => [w.id, isPlaceholderData ? undefined : items?.[i]]));
   const shown = draft ?? { name: current?.name ?? t(lang, 'Tổng quan', 'Overview'), widgets: base };
+  // Unsaved edits: the Query tab, other tabs and leaving the page all wait for Save or Cancel.
+  const unsaved = !!draft && !!current && JSON.stringify(draft) !== JSON.stringify({ name: current.name, widgets: current.widgets });
+  useEffect(() => {
+    onUnsavedChange?.(unsaved);
+    if (!unsaved) return;
+    const guard = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', guard);
+    return () => window.removeEventListener('beforeunload', guard);
+  }, [unsaved, onUnsavedChange]);
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -82,8 +93,6 @@ export default function AdminDashboardView({ lang, onEditWidget, initialId }: Ad
   if (!dashboards.data) return <div aria-busy="true" className="grid grid-cols-1 lg:grid-cols-3 gap-4"><Shimmer className="h-40" /><Shimmer className="h-40 lg:col-span-2" /></div>;
 
   const edit = (fn: (w: Widget[]) => Widget[]) => setDraft({ ...shown, widgets: fn([...shown.widgets]) });
-  // Leaving for the Query tab would drop unsaved edits, so it waits for Save or Cancel.
-  const unsaved = !!draft && !!current && JSON.stringify(draft) !== JSON.stringify({ name: current.name, widgets: current.widgets });
   const move = (from: number, to: number) => edit((w) => {
     if (to < 0 || to >= w.length) return w;
     const [x] = w.splice(from, 1);

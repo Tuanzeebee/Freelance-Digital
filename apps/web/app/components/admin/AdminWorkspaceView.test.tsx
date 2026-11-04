@@ -20,10 +20,13 @@ vi.mock('./AdminQueryView', () => ({
   ),
 }));
 vi.mock('./AdminDashboardView', () => ({
-  default: (p: { initialId?: string; onEditWidget: (w: unknown, id: string | null) => void }) => (
-    <button data-testid="admin-dashboard" onClick={() => p.onEditWidget({ id: 'w', title: 'W', viz: 'kpi', size: 1, query: { dataset: 'orders' } }, 'd1')}>
-      {p.initialId ?? 'none'}
-    </button>
+  default: (p: { initialId?: string; onEditWidget: (w: unknown, id: string | null) => void; onUnsavedChange?: (u: boolean) => void }) => (
+    <>
+      <button data-testid="admin-dashboard" onClick={() => p.onEditWidget({ id: 'w', title: 'W', viz: 'kpi', size: 1, query: { dataset: 'orders' } }, 'd1')}>
+        {p.initialId ?? 'none'}
+      </button>
+      <button data-testid="make-unsaved" onClick={() => p.onUnsavedChange?.(true)}>dirty</button>
+    </>
   ),
 }));
 vi.mock('./RowDrawer', () => ({
@@ -132,5 +135,19 @@ describe('AdminWorkspaceView (Prova Admin)', () => {
     expect(q.textContent).toBe('orders');
     fireEvent.click(q);
     expect((await screen.findByTestId('admin-dashboard')).textContent).toBe('d9');
+  });
+
+  it('TestAdminWorkspace_LeavingADashboardWithUnsavedEdits_AsksFirst', async () => {
+    m.session = admin(['ADMIN_VIEW_ALL']);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<AdminWorkspaceView lang="VN" theme="light" />);
+    fireEvent.click(await screen.findByTestId('make-unsaved'));
+    fireEvent.click(screen.getAllByRole('button', { name: /Người dùng/ })[0]);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('admin-dashboard')).toBeTruthy();
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getAllByRole('button', { name: /Người dùng/ })[0]);
+    expect(await screen.findByTestId('list-users')).toBeTruthy();
+    confirm.mockRestore();
   });
 });

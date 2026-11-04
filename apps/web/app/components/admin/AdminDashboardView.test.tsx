@@ -138,4 +138,21 @@ describe('AdminDashboardView', () => {
     const edit = screen.getByRole('button', { name: 'Sửa truy vấn Một' }) as HTMLButtonElement;
     expect(edit.disabled).toBe(true);
   });
+
+  it('TestDashboard_UnsavedEdits_AreReportedAndGuardThePage', async () => {
+    serve({ dashboards: [board([kpi('a', 'Một'), kpi('b', 'Hai')])] });
+    const onUnsavedChange = vi.fn();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={qc}><AdminDashboardView lang="VN" onEditWidget={() => {}} onUnsavedChange={onUnsavedChange} /></QueryClientProvider>);
+    await screen.findByText('Một');
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa' }));
+    const unload = () => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; };
+    expect(unload()).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Chuyển Một xuống' }));
+    expect(onUnsavedChange).toHaveBeenLastCalledWith(true);
+    expect(unload()).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Huỷ' }));
+    expect(onUnsavedChange).toHaveBeenLastCalledWith(false);
+    expect(unload()).toBe(false);
+  });
 });
