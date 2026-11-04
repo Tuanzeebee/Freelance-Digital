@@ -167,13 +167,13 @@ export default function QueryBuilder({ value, onChange, lang }: QueryBuilderProp
           removeAt(z, i);
         }
       }}
-      className="p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+      className="p-0.5 rounded hover:bg-adm-line-strong cursor-pointer"
     >
       <X className="w-3 h-3" aria-hidden />
     </button>
   );
 
-  const chip = 'inline-flex items-center gap-1.5 pl-2.5 pr-1 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-semibold';
+  const chip = 'inline-flex items-center gap-1.5 pl-2.5 pr-1 py-1 rounded-lg bg-adm-raised border border-adm-line text-xs font-semibold';
   const select = 'bg-transparent text-xs font-bold outline-none cursor-pointer';
 
   const renderZone = (z: Zone) => {
@@ -197,18 +197,18 @@ export default function QueryBuilder({ value, onChange, lang }: QueryBuilderProp
           setDrag(null);
           if (name) add(z, name);
         }}
-        className={`min-h-[64px] rounded-2xl border-2 border-dashed p-3 space-y-2 transition-colors ${
-          over === z && valid ? 'border-brand-cobalt bg-brand-cobalt/5' : valid ? 'border-brand-cobalt/40' : 'border-slate-200 dark:border-slate-700'
+        className={`min-h-[64px] rounded-2xl border-[1.5px] border-dashed p-3 space-y-2 transition-colors ${
+          over === z && valid ? 'border-adm-accent bg-adm-accent-soft' : valid ? 'border-adm-accent/50' : 'border-adm-line-strong'
         }`}
       >
         <div className="flex items-center justify-between gap-2">
-          <p className="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">{zoneNames[z]}</p>
+          <p className="text-[12px] font-semibold text-adm-muted">{zoneNames[z]}</p>
           {z === 'measures' && (
             <button
               type="button"
               disabled={count('measures') >= MAX.measures}
               onClick={() => emit({ ...value, measures: [...(value.measures ?? []), { agg: 'count' }] })}
-              className="text-[11px] font-bold text-brand-cobalt hover:underline cursor-pointer disabled:opacity-40"
+              className="text-[11px] font-bold text-adm-accent-ink hover:underline cursor-pointer disabled:opacity-40"
             >
               {t(lang, 'Đếm số dòng', 'Count rows')}
             </button>
@@ -289,7 +289,7 @@ export default function QueryBuilder({ value, onChange, lang }: QueryBuilderProp
           ))}
         </div>
         {z === 'columns' && count('measures') > 0 && count('columns') > 0 && (
-          <p className="text-[11px] text-slate-500">{t(lang, 'Bỏ qua khi đã có Đo lường.', 'Ignored while there are measures.')}</p>
+          <p className="text-[11px] text-adm-muted">{t(lang, 'Bỏ qua khi đã có Đo lường.', 'Ignored while there are measures.')}</p>
         )}
       </div>
     );
@@ -309,7 +309,7 @@ export default function QueryBuilder({ value, onChange, lang }: QueryBuilderProp
               setEditing(null);
               onChange({ dataset: e.target.value });
             }}
-            className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#121824] p-2 text-sm"
+            className="w-full rounded-xl border border-adm-line bg-adm-surface p-2 text-sm"
           >
             <option value="">{t(lang, 'Chọn dữ liệu…', 'Pick a dataset…')}</option>
             {sorted.map((d) => <option key={d.name} value={d.name}>{datasetLabel(d.name, lang)}</option>)}
@@ -329,10 +329,10 @@ export default function QueryBuilder({ value, onChange, lang }: QueryBuilderProp
                     setDrag(c.name);
                   }}
                   onDragEnd={() => { setDrag(null); setOver(null); }}
-                  className="relative flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#121824] border border-slate-200/70 dark:border-slate-800 text-xs font-semibold cursor-grab"
+                  className="relative flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-adm-surface border border-adm-line hover:border-adm-line-strong text-xs font-semibold cursor-grab"
                 >
                   <span className="inline-flex items-center gap-2 min-w-0">
-                    <Icon className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden />
+                    <Icon className="w-3.5 h-3.5 text-adm-muted shrink-0" aria-hidden />
                     <span className="truncate">{label(c.name)}</span>
                   </span>
                   <button
@@ -341,7 +341,7 @@ export default function QueryBuilder({ value, onChange, lang }: QueryBuilderProp
                     aria-haspopup="menu"
                     aria-expanded={menu === c.name}
                     onClick={() => setMenu(menu === c.name ? null : c.name)}
-                    className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    className="p-1 rounded hover:bg-adm-raised cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" aria-hidden />
                   </button>
@@ -349,7 +349,7 @@ export default function QueryBuilder({ value, onChange, lang }: QueryBuilderProp
                     <div
                       role="menu"
                       onKeyDown={(e) => e.key === 'Escape' && setMenu(null)}
-                      className="absolute right-0 top-full z-20 mt-1 w-44 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161F2E] shadow-lg p-1"
+                      className="absolute right-0 top-full z-20 mt-1 w-44 rounded-xl border border-adm-line bg-adm-surface shadow-lg p-1"
                     >
                       {(['dimensions', 'measures', 'filters', 'columns'] as Zone[]).map((z) => (
                         <button
@@ -358,7 +358,7 @@ export default function QueryBuilder({ value, onChange, lang }: QueryBuilderProp
                           role="menuitem"
                           disabled={!accepts(z, c.name)}
                           onClick={() => { setMenu(null); add(z, c.name); }}
-                          className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold hover:bg-adm-raised cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                           {zoneNames[z]}
                         </button>
@@ -384,7 +384,7 @@ export default function QueryBuilder({ value, onChange, lang }: QueryBuilderProp
           )}
         </div>
       ) : (
-        <p className="text-sm text-slate-500 self-center">{t(lang, 'Chọn một bộ dữ liệu để bắt đầu.', 'Pick a dataset to start.')}</p>
+        <p className="text-sm text-adm-muted self-center">{t(lang, 'Chọn một bộ dữ liệu để bắt đầu.', 'Pick a dataset to start.')}</p>
       )}
     </div>
   );
@@ -400,12 +400,12 @@ function FilterEditor({ filter, type, lang, onChange, onDone }: {
     next[i] = v;
     onChange({ ...filter, values: next });
   };
-  const input = 'rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#121824] px-2 py-1 text-xs';
+  const input = 'rounded-lg border border-adm-line bg-adm-surface px-2 py-1 text-xs';
   const one = (i: number, text: string) => {
     const fid = `${id}-${i}`;
     return (
       <span key={i} className="inline-flex items-center gap-1">
-        <label htmlFor={fid} className="text-[11px] text-slate-500">{text}</label>
+        <label htmlFor={fid} className="text-[11px] text-adm-muted">{text}</label>
         {type === 'time' ? (
           <DateField id={fid} value={values[i] ?? ''} onChange={(iso, valid) => setValue(i, valid ? iso : '')} className={`${input} w-28`} />
         ) : type === 'bool' ? (
@@ -436,7 +436,7 @@ function FilterEditor({ filter, type, lang, onChange, onDone }: {
       {filter.op === 'between' && <>{one(0, t(lang, 'Từ', 'From'))}{one(1, t(lang, 'Đến', 'To'))}</>}
       {filter.op === 'in' && (
         <span className="inline-flex items-center gap-1">
-          <label htmlFor={`${id}-in`} className="text-[11px] text-slate-500">{t(lang, 'Các giá trị, cách nhau bởi dấu phẩy', 'Values, comma separated')}</label>
+          <label htmlFor={`${id}-in`} className="text-[11px] text-adm-muted">{t(lang, 'Các giá trị, cách nhau bởi dấu phẩy', 'Values, comma separated')}</label>
           <input
             id={`${id}-in`}
             defaultValue={values.join(', ')}
@@ -446,7 +446,7 @@ function FilterEditor({ filter, type, lang, onChange, onDone }: {
         </span>
       )}
       {!['between', 'in', 'is_null', 'not_null'].includes(filter.op) && one(0, t(lang, 'Giá trị', 'Value'))}
-      <button type="button" onClick={onDone} className="text-[11px] font-bold text-brand-cobalt hover:underline cursor-pointer">{t(lang, 'Xong', 'Done')}</button>
+      <button type="button" onClick={onDone} className="text-[11px] font-bold text-adm-accent-ink hover:underline cursor-pointer">{t(lang, 'Xong', 'Done')}</button>
     </div>
   );
 }

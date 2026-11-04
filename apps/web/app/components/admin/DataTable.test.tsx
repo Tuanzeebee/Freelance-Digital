@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 import { ApiError } from '../../../lib/api';
 import type { QueryResult } from '../../../lib/adminQuery';
-import DataTable from './DataTable';
+import DataTable, { toneOf } from './DataTable';
 
 afterEach(cleanup);
 
@@ -60,5 +60,25 @@ describe('DataTable', () => {
     expect(screen.getByRole('alert').textContent).toContain('Bạn không có quyền thực hiện thao tác này');
     fireEvent.click(screen.getByText('Thử lại'));
     expect(onRetry).toHaveBeenCalled();
+  });
+
+  it('TestToneOf_StatusValues', () => {
+    expect(['active', 'LISTED', 'COMPLETED'].map(toneOf)).toEqual(['ok', 'ok', 'ok']);
+    expect(['pending_verification', 'AWAITING_PAYMENT', 'APPEAL_WINDOW', 'draft'].map(toneOf)).toEqual(['wait', 'wait', 'wait', 'wait']);
+    expect(['DISPUTED', 'APPEALED', 'banned'].map(toneOf)).toEqual(['rose', 'rose', 'rose']);
+    expect(['CLOSED', 'REFUNDED', 'whatever'].map(toneOf)).toEqual(['idle', 'idle', 'idle']);
+  });
+
+  it('TestDataTable_StatusIsAPill_RowOpensWithEnterButNotFromItsButtons', () => {
+    const onRowClick = vi.fn();
+    const withStatus: QueryResult = { ...result, columns: [...result.columns, { key: 'status', column: 'status', type: 'text' }], rows: [[...result.rows[0], 'open']] };
+    render(<DataTable result={withStatus} spec={spec} dataset="jobs" lang="VN" onRowClick={onRowClick} onOpenUser={() => {}} userNames={new Map([[CLIENT, 'Chị An']])} />);
+    expect(screen.getByText('open').className).toContain('emerald');
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Chị An' }), { key: 'Enter' });
+    expect(onRowClick).not.toHaveBeenCalled();
+    const row = screen.getAllByRole('row')[1];
+    expect(row.tabIndex).toBe(0);
+    fireEvent.keyDown(row, { key: 'Enter' });
+    expect(onRowClick).toHaveBeenCalledTimes(1);
   });
 });

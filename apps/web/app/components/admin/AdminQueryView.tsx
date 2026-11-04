@@ -55,7 +55,7 @@ export default function AdminQueryView({ lang, initial, onSaved }: AdminQueryVie
             </div>
           )}
           {item?.data && viz !== 'table' ? (
-            <div className="rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-white dark:bg-[#121824] p-4">
+            <div className="rounded-2xl border border-adm-line bg-adm-surface p-4">
               <AdminChart viz={viz} result={item.data} spec={run} lang={lang} />
             </div>
           ) : (
@@ -130,7 +130,7 @@ function SaveWidgetDialog({ lang, spec, viz, target, onClose, onSaved }: {
     }
   };
 
-  const field = 'w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-1.5 text-sm';
+  const field = 'w-full rounded-xl border border-adm-line bg-adm-surface px-3 py-1.5 text-sm';
   return (
     <Dialog
       title={t(lang, 'Lưu vào dashboard', 'Save to dashboard')}

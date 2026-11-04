@@ -1,12 +1,24 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import type { Session } from '../../../lib/session';
 import AdminWorkspaceView from './AdminWorkspaceView';
 
-const m = vi.hoisted(() => ({ session: null as Session | null }));
+const m = vi.hoisted(() => ({
+  session: null as Session | null,
+  queues: null as null | { kyc: number | null; oldestKyc: string | null; disputes: number | null; violations: number | null; overdue: number | null; overdueDisputes?: number | null; overdueViolations?: number | null; disputedOrders: number | null },
+}));
 vi.mock('../../../lib/session', async (orig) => ({ ...(await orig<typeof import('../../../lib/session')>()), useSession: () => m.session }));
+vi.mock('../../../lib/adminQuery', async (orig) => ({
+  ...(await orig<typeof import('../../../lib/adminQuery')>()),
+  useAdminQueues: () => ({ queues: m.queues, isLoading: false, error: null, refetch: () => {} }),
+  useUserSearch: (q: string) => ({
+    hits: q.length >= 2 ? [{ id: 'u-7', name: 'Lâm Khuê', email: 'khue@prova.vn', banned: false }] : [],
+    searching: false,
+    error: null,
+  }),
+}));
 vi.mock('./KycReviewView', () => ({ default: () => <div data-testid="kyc-review" /> }));
 vi.mock('./AdminDemoFlows', () => ({ default: () => <div data-testid="demo-flows" /> }));
 vi.mock('./EntityListView', () => ({
@@ -39,6 +51,7 @@ const admin = (permissions: string[], roles = ['ADMIN']): Session =>
 
 afterEach(() => {
   cleanup();
+  m.queues = null;
   window.history.replaceState(null, '', '/');
 });
 
@@ -46,16 +59,16 @@ describe('AdminWorkspaceView (Prova Admin)', () => {
   it('TestAdminWorkspace_Sidebar_ThreeGroupsAndDashboardByDefault', () => {
     m.session = admin(['ADMIN_VIEW_ALL', 'KYC_REVIEW_ALL']);
     render(<AdminWorkspaceView lang="VN" theme="light" />);
-    for (const t of ['TỔNG QUAN', 'QUẢN LÝ', 'DEMO (MÔ PHỎNG)']) expect(screen.getByText(t)).toBeTruthy();
+    for (const t of ['Tổng quan', 'Quản lý', 'Demo (mô phỏng)']) expect(screen.getByText(t)).toBeTruthy();
     expect(document.querySelector('[data-workspace-page="admin/admin-dashboard"]')).toBeTruthy();
-    expect(screen.getByText('Prova Admin')).toBeTruthy();
+    expect(screen.getAllByText('Prova Admin').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Người dùng').length).toBeGreaterThan(0);
   });
 
   it('TestAdminWorkspace_English_Labels', () => {
     m.session = admin(['ADMIN_VIEW_ALL']);
     render(<AdminWorkspaceView lang="EN" theme="light" />);
-    for (const t of ['OVERVIEW', 'MANAGE', 'DEMO (SIMULATED)']) expect(screen.getByText(t)).toBeTruthy();
+    for (const t of ['Overview', 'Manage', 'Demo (simulated)']) expect(screen.getByText(t)).toBeTruthy();
   });
 
   it('TestAdminWorkspace_KycTab_NeedsThePermission', () => {
@@ -149,5 +162,53 @@ describe('AdminWorkspaceView (Prova Admin)', () => {
     fireEvent.click(screen.getAllByRole('button', { name: /Người dùng/ })[0]);
     expect(await screen.findByTestId('list-users')).toBeTruthy();
     confirm.mockRestore();
+  });
+
+  it('TestAdminWorkspace_NavCounts_ShowWaitingWork', () => {
+    m.session = admin(['ADMIN_VIEW_ALL', 'KYC_REVIEW_ALL']);
+    m.queues = { kyc: 7, oldestKyc: null, disputes: 2, violations: 1, overdue: 1, disputedOrders: 0 };
+    render(<AdminWorkspaceView lang="VN" theme="light" />);
+    expect(screen.getByRole('button', { name: /Duyệt KYC\s*7/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Tranh chấp & vi phạm\s*3/ })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /^Đơn hàng & thanh toán$/ }).length).toBe(2);
+  });
+
+  it('TestAdminWorkspace_CtrlK_FindsAUserAndOpensTheirPage', async () => {
+    m.session = admin(['ADMIN_VIEW_ALL']);
+    render(<AdminWorkspaceView lang="VN" theme="light" />);
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    const box = await screen.findByRole('combobox');
+    fireEvent.change(box, { target: { value: 'khue' } });
+    expect(await screen.findByText('Lâm Khuê')).toBeTruthy();
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect((await screen.findByTestId('user-detail')).textContent).toBe('u-7');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('TestAdminWorkspace_Palette_JumpsToAScreenAndEscCloses', async () => {
+    m.session = admin(['ADMIN_VIEW_ALL']);
+    render(<AdminWorkspaceView lang="VN" theme="light" />);
+    fireEvent.click(screen.getAllByRole('button', { name: /Tìm user hoặc chuyển màn/ })[0]);
+    const box = await screen.findByRole('combobox');
+    fireEvent.change(box, { target: { value: 'truy' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(await screen.findByTestId('admin-query')).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: /Tìm user hoặc chuyển màn/ })[0]);
+    await screen.findByRole('dialog');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('TestAdminWorkspace_Rail_CollapsesAndIsRemembered', () => {
+    m.session = admin(['ADMIN_VIEW_ALL']);
+    localStorage.removeItem('prova_admin_rail');
+    render(<AdminWorkspaceView lang="VN" theme="light" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Thu gọn thanh bên' }));
+    expect(localStorage.getItem('prova_admin_rail')).toBe('1');
+    expect(screen.getByRole('button', { name: 'Mở rộng thanh bên' })).toBeTruthy();
+    cleanup();
+    render(<AdminWorkspaceView lang="VN" theme="light" />);
+    expect(screen.getByRole('button', { name: 'Mở rộng thanh bên' })).toBeTruthy();
+    localStorage.removeItem('prova_admin_rail');
   });
 });

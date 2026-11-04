@@ -17,10 +17,11 @@ const SERIES = [
   { stroke: 'stroke-[#eda100] dark:stroke-[#c98500]', fill: 'fill-[#eda100] dark:fill-[#c98500]', bg: 'bg-[#eda100] dark:bg-[#c98500]' },
   { stroke: 'stroke-[#e87ba4] dark:stroke-[#d55181]', fill: 'fill-[#e87ba4] dark:fill-[#d55181]', bg: 'bg-[#e87ba4] dark:bg-[#d55181]' },
 ];
-const RING = 'stroke-white dark:stroke-[#121824]';
-const GRID = 'stroke-slate-200 dark:stroke-slate-800';
-const MUTED = 'fill-slate-500 dark:fill-slate-400';
-const INK = 'fill-slate-700 dark:fill-slate-200';
+// Admin surface tokens (globals.css [data-admin]); the dark steps keep their contrast on the darker #0F1626.
+const RING = 'stroke-adm-surface';
+const GRID = 'stroke-adm-line';
+const MUTED = 'fill-adm-muted';
+const INK = 'fill-adm-ink';
 const MAX_BARS = 30;
 const MAX_LINES = 5;
 
@@ -73,7 +74,7 @@ export default function AdminChart({ viz, result, spec, lang }: AdminChartProps)
       </div>
     );
   }
-  if (result.rows.length === 0) return <p className="text-sm text-slate-500 py-6 text-center">{t(lang, 'Không có dữ liệu', 'No data')}</p>;
+  if (result.rows.length === 0) return <p className="text-sm text-adm-muted py-6 text-center">{t(lang, 'Không có dữ liệu', 'No data')}</p>;
 
   const cols = result.columns;
   const mi = Math.max(0, cols.findIndex((c) => c.agg));
@@ -82,9 +83,9 @@ export default function AdminChart({ viz, result, spec, lang }: AdminChartProps)
   if (viz === 'kpi') {
     const row = result.rows[0];
     return (
-      <div className="py-2">
-        <p className="text-sm text-slate-500">{resultLabel(dataset, cols[mi], lang)}</p>
-        <p className="text-3xl font-semibold text-slate-950 dark:text-white">{cell(mi, row)}</p>
+      <div className="py-1 space-y-2">
+        <p className="font-mono text-[34px] leading-none font-semibold tracking-[-0.03em] text-adm-ink">{cell(mi, row)}</p>
+        <p className="text-[12px] text-adm-muted">{resultLabel(dataset, cols[mi], lang)}</p>
       </div>
     );
   }
@@ -104,7 +105,7 @@ export default function AdminChart({ viz, result, spec, lang }: AdminChartProps)
     <div className="space-y-2">
       {facets.map((f) => (
         <div key={f.key} className="space-y-1">
-          {f.key && <p className="text-xs font-bold text-slate-600 dark:text-slate-300">{f.key}</p>}
+          {f.key && <p className="text-xs font-bold text-adm-muted">{f.key}</p>}
           {draw(f)}
         </div>
       ))}
@@ -115,7 +116,7 @@ export default function AdminChart({ viz, result, spec, lang }: AdminChartProps)
 
 function Toggle({ lang, table, onClick }: { lang: Lang; table: boolean; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="text-[11px] font-bold text-brand-cobalt hover:underline cursor-pointer">
+    <button type="button" onClick={onClick} className="text-[12px] font-semibold text-adm-accent-ink hover:underline underline-offset-2 cursor-pointer">
       {table ? t(lang, 'Xem biểu đồ', 'Show chart') : t(lang, 'Xem bảng', 'Show table')}
     </button>
   );
@@ -173,7 +174,7 @@ function BarChart({ cols, rows: all, facet, spec, lang, cell, dims, mi }: PartPr
         })}
       </svg>
       {rest > 0 && (
-        <p className="text-[11px] text-slate-500">
+        <p className="text-[11px] text-adm-muted">
           {t(lang, `và ${rest} nhóm khác — bấm "Xem bảng" để thấy đủ.`, `and ${rest} more groups — use "Show table" to see them all.`)}
         </p>
       )}
@@ -231,7 +232,7 @@ function LineChart({ cols, rows, facet, spec, lang, cell, dims }: PartProps) {
   return (
     <div ref={ref} className="space-y-2">
       {series.length > 1 && (
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-slate-600 dark:text-slate-300">
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-adm-muted">
           {series.map((s, k) => (
             <li key={s.key} className="inline-flex items-center gap-1.5"><span aria-hidden className={`inline-block w-3 h-0.5 rounded ${SERIES[k].bg}`} />{s.label}</li>
           ))}
@@ -279,7 +280,7 @@ function LineChart({ cols, rows, facet, spec, lang, cell, dims }: PartProps) {
         })}
       </svg>
       {dropped > 0 && (
-        <p className="text-[11px] text-slate-500">{t(lang, `và ${dropped} chuỗi khác — bấm "Xem bảng" để thấy đủ.`, `and ${dropped} more series — use "Show table" to see them all.`)}</p>
+        <p className="text-[11px] text-adm-muted">{t(lang, `và ${dropped} chuỗi khác — bấm "Xem bảng" để thấy đủ.`, `and ${dropped} more series — use "Show table" to see them all.`)}</p>
       )}
     </div>
   );

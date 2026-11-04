@@ -288,9 +288,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/AdminWorkspaceView.tsx": {
-    "mtime": 1793789648.1977425,
-    "seen": 1793789883.0789282,
-    "ast_hash": "8705e7cd999a627efb5feb858e6e5825",
+    "mtime": 1793799460.3407485,
+    "seen": 1793799902.2224834,
+    "ast_hash": "3a1be9869f0986fc537c2dcc99795071",
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/DisputeView.tsx": {
@@ -702,9 +702,9 @@
     "semantic_hash": ""
   },
   "apps/web/package.json": {
-    "mtime": 1793709229.1958592,
-    "seen": 1793770224.2360272,
-    "ast_hash": "7463125b1fcc8ed2e83f8c0e8826b35d",
+    "mtime": 1793793118.6737676,
+    "seen": 1793794077.2402747,
+    "ast_hash": "cbffacdf02dbc756148af7888f1a44d1",
     "semantic_hash": ""
   },
   "apps/web/postcss.config.mjs": {
@@ -8952,9 +8952,9 @@
     "semantic_hash": ""
   },
   "apps/web/DESIGN.md": {
-    "mtime": 1793709997.338529,
-    "seen": 1793770224.2370274,
-    "ast_hash": "25dd62bb14a7ed053b539a5e34fac724",
+    "mtime": 1793799697.7743707,
+    "seen": 1793799902.3249888,
+    "ast_hash": "b1b5c0124dbb7d951e5b25666feaa2da",
     "semantic_hash": ""
   },
   "docs/backlog/2026-11-02-sepay-test-mode-evidence.md": {
@@ -10740,9 +10740,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/AdminWorkspaceView.test.tsx": {
-    "mtime": 1793789622.540308,
-    "seen": 1793789883.0789282,
-    "ast_hash": "bf615782581181a1511f13dbedda4119",
+    "mtime": 1793793179.809705,
+    "seen": 1793794077.2146933,
+    "ast_hash": "2ea44416163e0981802774b7554133a9",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/WorkspaceShell.test.tsx": {
@@ -10758,27 +10758,27 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/DataTable.test.tsx": {
-    "mtime": 1793785266.2388978,
-    "seen": 1793786097.5384293,
-    "ast_hash": "e971802dfd665bc15610b1a04fd5b36c",
+    "mtime": 1793799546.1934185,
+    "seen": 1793799902.223502,
+    "ast_hash": "3f2c94fdd2199ef0817905d34b3751b1",
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/DataTable.tsx": {
-    "mtime": 1793786283.5351174,
-    "seen": 1793788013.9801075,
-    "ast_hash": "f1de7ed9641240e577c07cb96941bdc9",
+    "mtime": 1793799636.424663,
+    "seen": 1793799902.223502,
+    "ast_hash": "0ef2e750e014488e739ee73a95f3e56b",
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/EntityListView.test.tsx": {
-    "mtime": 1793785266.267073,
-    "seen": 1793786097.5384293,
-    "ast_hash": "69ce4886cba75ed8d07e412935241722",
+    "mtime": 1793799546.1943815,
+    "seen": 1793799902.223502,
+    "ast_hash": "9e99ed6cc0146d61f9eb78c82c67a135",
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/EntityListView.tsx": {
-    "mtime": 1793785344.742952,
-    "seen": 1793786097.5384293,
-    "ast_hash": "447d53bddc011b9fcb900ef04d4419da",
+    "mtime": 1793799399.5643084,
+    "seen": 1793799902.223502,
+    "ast_hash": "c281b1ab328890fe5f43373f35ad8022",
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/RowDrawer.test.tsx": {
@@ -10788,9 +10788,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/RowDrawer.tsx": {
-    "mtime": 1793785699.0160537,
-    "seen": 1793786097.5389614,
-    "ast_hash": "8a9e77079145e910d431ebb3564b4220",
+    "mtime": 1793799661.887822,
+    "seen": 1793799902.2246544,
+    "ast_hash": "1883c7189da4e46b408f9f65ef0a71b5",
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/UserDetailView.test.tsx": {
@@ -10800,21 +10800,21 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/UserDetailView.tsx": {
-    "mtime": 1793785991.2321353,
-    "seen": 1793786097.5389614,
-    "ast_hash": "4f89bbdbbae1e5e947eee568c4f5a318",
+    "mtime": 1793799430.3162732,
+    "seen": 1793799902.2246544,
+    "ast_hash": "3f9c932d8be2eba0b1a2cba11cbb10ff",
     "semantic_hash": ""
   },
   "apps/web/lib/adminQuery.test.ts": {
-    "mtime": 1793781529.35831,
-    "seen": 1793786097.5577788,
-    "ast_hash": "4899bf0ac8cb59bfebfcb83c342d32b7",
+    "mtime": 1793793179.809705,
+    "seen": 1793794077.2336814,
+    "ast_hash": "648cc36258c42dc7d806846967270980",
     "semantic_hash": ""
   },
   "apps/web/lib/adminQuery.ts": {
-    "mtime": 1793788186.5556214,
-    "seen": 1793788422.7361722,
-    "ast_hash": "aa8da461cfa3e01f78406cd516d54461",
+    "mtime": 1793793259.7707264,
+    "seen": 1793794077.2336814,
+    "ast_hash": "a98a1af9075d05796cc2adeb2a42bfe4",
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/AdminChart.test.tsx": {
@@ -10824,9 +10824,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/AdminChart.tsx": {
-    "mtime": 1793788137.7114184,
-    "seen": 1793788422.7181404,
-    "ast_hash": "68002cebc1e22e319284b747cf235fd1",
+    "mtime": 1793793383.5496025,
+    "seen": 1793794077.2146933,
+    "ast_hash": "bfb72df09c3ab864fbe05e9bb0e60504",
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/AdminDashboardView.test.tsx": {
@@ -10836,9 +10836,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/AdminDashboardView.tsx": {
-    "mtime": 1793789648.1977425,
-    "seen": 1793789883.0789282,
-    "ast_hash": "5301b0f5d0f0795fc9eec818fe020562",
+    "mtime": 1793793613.255308,
+    "seen": 1793794077.2146933,
+    "ast_hash": "d8c8296d899246d0ddedd3c4e54a7fb4",
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/AdminQueryView.test.tsx": {
@@ -10848,9 +10848,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/AdminQueryView.tsx": {
-    "mtime": 1793788207.4987924,
-    "seen": 1793788422.7181404,
-    "ast_hash": "1ee60a0b2884d434fcdd60e23128f9bb",
+    "mtime": 1793799487.78622,
+    "seen": 1793799902.2214935,
+    "ast_hash": "1f2f2b1d82247275d363b3cf7af471fe",
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/QueryBuilder.test.tsx": {
@@ -10860,15 +10860,15 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/QueryBuilder.tsx": {
-    "mtime": 1793789648.1977425,
-    "seen": 1793789883.0799434,
-    "ast_hash": "2ea9825a51adda30c05c52027e8e4104",
+    "mtime": 1793799487.78622,
+    "seen": 1793799902.2246544,
+    "ast_hash": "cbd8b0d3e38ab680e8ae59fcb8406760",
     "semantic_hash": ""
   },
   "docs/admin/HANDOVER.md": {
-    "mtime": 1793791391.9006712,
-    "seen": 1793791496.874712,
-    "ast_hash": "c22b2950cacac9ac1393709bb229ae9e",
+    "mtime": 1793799697.777148,
+    "seen": 1793799902.3249888,
+    "ast_hash": "e0e838a9975c829ffc5d32bed9fe8851",
     "semantic_hash": ""
   },
   "scripts/seed_admin.py": {
@@ -10877,10 +10877,64 @@
     "ast_hash": "cf85f4e0ff11534182ab0656a0f4de1e",
     "semantic_hash": ""
   },
+  "apps/web/app/components/admin/AdminShell.tsx": {
+    "mtime": 1793799675.6407702,
+    "seen": 1793799902.2214935,
+    "ast_hash": "aa50c091a17a721eabbdc50d80640ce7",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/admin/CommandPalette.tsx": {
+    "mtime": 1793792405.217189,
+    "seen": 1793792935.0667746,
+    "ast_hash": "19c837536f547312b79e6e5ddea8e050",
+    "semantic_hash": ""
+  },
+  "apps/web/PRODUCT.md": {
+    "mtime": 1793792024.1509178,
+    "seen": 1793792935.1708474,
+    "ast_hash": "477ffe18eadc9642f90717c444a8f55c",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/plans/2026-11-04-admin-redesign.md": {
+    "mtime": 1793799855.4011455,
+    "seen": 1793799902.3319972,
+    "ast_hash": "ddc979c29e69f434ed3d2a533252bfaf",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/admin/ChainScene.test.tsx": {
+    "mtime": 1793793461.6941864,
+    "seen": 1793794077.2146933,
+    "ast_hash": "af17c5dcd67dc63ba8d9969061336ef6",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/admin/ChainScene.tsx": {
+    "mtime": 1793793656.0676515,
+    "seen": 1793794077.2146933,
+    "ast_hash": "4e845fbcd873d0ecbc0bd1c5a884588e",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/admin/ControlRoom.test.tsx": {
+    "mtime": 1793793472.3534155,
+    "seen": 1793794077.2146933,
+    "ast_hash": "abc3268ee9f143c97d2dfed0a728ec25",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/admin/ControlRoom.tsx": {
+    "mtime": 1793793700.1549735,
+    "seen": 1793794077.2146933,
+    "ast_hash": "78747cc227432317fb7a73c5717c7214",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/admin/AdminTabs.tsx": {
+    "mtime": 1793799359.307178,
+    "seen": 1793799902.2214935,
+    "ast_hash": "27252d216b0055511d582b8f9282efa5",
+    "semantic_hash": ""
+  },
   "package-lock.json": {
-    "mtime": 1793709230.2544553,
-    "seen": 1793770224.2380257,
-    "ast_hash": "b1ee6ce7663a4e8190c4e41e1361ee20",
+    "mtime": 1793793119.5708318,
+    "seen": 1793794077.3631225,
+    "ast_hash": "1a51b374001f1020428cc1353adce5c7",
     "semantic_hash": ""
   }
 }
