@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 
 import { hasPermission, useSession } from '@/lib/session';
-import { ADMIN_LIST_PRESETS } from '@/lib/adminQuery';
+import { ADMIN_LIST_PRESETS, type ResultColumn, type Row } from '@/lib/adminQuery';
 import { readNav, writeNav } from '@/lib/nav';
 import WorkspaceShell, { type ShellNavGroup } from '../workspace/WorkspaceShell';
 import { EmptyState } from '../marketplace/ui';
@@ -25,6 +25,7 @@ import KycReviewView from './KycReviewView';
 import AdminDemoFlows from './AdminDemoFlows';
 import EntityListView from './EntityListView';
 import UserDetailView from './UserDetailView';
+import RowDrawer from './RowDrawer';
 
 interface AdminWorkspaceViewProps {
   lang: 'VN' | 'EN';
@@ -34,6 +35,7 @@ interface AdminWorkspaceViewProps {
 }
 
 const DEFAULT_TAB = 'admin-dashboard';
+const LIST_TABS = { 'admin-jobs': 'jobs', 'admin-assets': 'assets', 'admin-orders': 'orders', 'admin-cases': 'cases' } as const;
 
 /** Prova Admin: the Workspace frame with admin tabs (ADR-036 D12). ClientLayout only mounts it for isAdmin(session). */
 export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWorkspaceViewProps) {
@@ -70,8 +72,10 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
     return want && tabs.has(want) ? want : DEFAULT_TAB;
   });
   const [userId, setUserId] = useState<string | undefined>(() => readNav().user);
+  const [drawer, setDrawer] = useState<{ row: Row; cols: ResultColumn[] } | null>(null);
   const setTab = (id: string) => {
     setTabState(id);
+    setDrawer(null);
     setUserId(undefined);
     writeNav({ tab: id, user: '' });
   };
@@ -85,6 +89,7 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
   const label = visible === 'admin-user'
     ? t('Chi tiết người dùng', 'User detail')
     : groups.flatMap((g) => g.items).find((i) => i.id === visible)?.label ?? visible;
+  const listPreset = visible in LIST_TABS ? ADMIN_LIST_PRESETS[LIST_TABS[visible as keyof typeof LIST_TABS]] : null;
   const pick = (id: string) => groups.flatMap((g) => g.items).find((i) => i.id === id)!;
 
   const placeholder = (
@@ -131,11 +136,23 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
               </button>
               <UserDetailView key={userId} userId={userId} lang={lang} onOpenUser={openUser} />
             </div>
+          ) : listPreset ? (
+            <EntityListView key={visible} preset={listPreset} lang={lang} onOpenUser={openUser} onRowClick={(row, cols) => setDrawer({ row, cols })} />
           ) : visible === 'kyc-review' ? <KycReviewView lang={lang} />
             : visible === 'demo-flows' ? <AdminDemoFlows lang={lang} theme={theme} />
             : placeholder}
         </motion.div>
       </AnimatePresence>
+      {drawer && listPreset && (
+        <RowDrawer
+          dataset={listPreset.dataset}
+          row={drawer.row}
+          columns={drawer.cols}
+          spec={{ dataset: listPreset.dataset, columns: listPreset.columns }}
+          lang={lang}
+          onClose={() => setDrawer(null)}
+        />
+      )}
     </WorkspaceShell>
   );
 }

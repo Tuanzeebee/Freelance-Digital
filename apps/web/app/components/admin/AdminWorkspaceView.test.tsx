@@ -10,9 +10,12 @@ vi.mock('../../../lib/session', async (orig) => ({ ...(await orig<typeof import(
 vi.mock('./KycReviewView', () => ({ default: () => <div data-testid="kyc-review" /> }));
 vi.mock('./AdminDemoFlows', () => ({ default: () => <div data-testid="demo-flows" /> }));
 vi.mock('./EntityListView', () => ({
-  default: (p: { preset: { dataset: string }; onOpenUser: (id: string) => void }) => (
-    <button data-testid={`list-${p.preset.dataset}`} onClick={() => p.onOpenUser('u-1')}>open</button>
+  default: (p: { preset: { dataset: string }; onRowClick?: (row: string[], cols: { key: string; type: string }[]) => void }) => (
+    <button data-testid={`list-${p.preset.dataset}`} onClick={() => p.onRowClick?.(['u-1'], [{ key: 'id', type: 'id' }])}>open</button>
   ),
+}));
+vi.mock('./RowDrawer', () => ({
+  default: (p: { dataset: string; onClose: () => void }) => <button data-testid="row-drawer" onClick={p.onClose}>{p.dataset}</button>,
 }));
 vi.mock('./UserDetailView', () => ({ default: (p: { userId: string }) => <div data-testid="user-detail">{p.userId}</div> }));
 
@@ -88,5 +91,18 @@ describe('AdminWorkspaceView (Prova Admin)', () => {
     m.session = admin(['ADMIN_VIEW_ALL']);
     render(<AdminWorkspaceView lang="VN" theme="light" initialTab="admin-user" />);
     expect(await screen.findByTestId('list-users')).toBeTruthy();
+  });
+
+  it('TestAdminWorkspace_ListTabs_RowOpensTheDrawer', async () => {
+    m.session = admin(['ADMIN_VIEW_ALL']);
+    for (const [tab, dataset] of [['admin-jobs', 'jobs'], ['admin-assets', 'assets'], ['admin-orders', 'orders'], ['admin-cases', 'cases']]) {
+      render(<AdminWorkspaceView lang="VN" theme="light" initialTab={tab} />);
+      fireEvent.click(await screen.findByTestId(`list-${dataset}`));
+      const drawer = await screen.findByTestId('row-drawer');
+      expect(drawer.textContent).toBe(dataset);
+      fireEvent.click(drawer);
+      expect(screen.queryByTestId('row-drawer')).toBeNull();
+      cleanup();
+    }
   });
 });
