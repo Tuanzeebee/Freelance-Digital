@@ -176,9 +176,48 @@ def check_query():
           and (res[1].get("error") or {}).get("code") == "VALIDATION_ERROR", res)
 
 
+# --- ban / unban (Task 5) ---
+def check_ban():
+    _, v_email, v_id, v_cookie = new_account("adm-victim")
+    _, m_email, m_id, _ = new_account("adm-mod")
+    grant(m_id, "MODERATOR", m_email)
+
+    st, j = api("POST", f"/admin/users/{v_id}/ban", {"reason": "spam"}, admin_tok)
+    check("ban: admin bans a user", st == 200 and (j.get("data") or {}).get("is_banned") is True, (st, j))
+    st, _, _ = http("POST", GW + "/auth/refresh", headers={"Cookie": v_cookie})
+    check("ban: the banned user cannot refresh (401)", st == 401, st)
+    tok, _ = login(v_email)
+    check("ban: the banned user cannot log in", not tok, "got a token")
+    st, j = query([{"dataset": "users", "columns": ["is_banned", "ban_reason"],
+                    "filters": [{"column": "id", "op": "eq", "values": [v_id]}]}])
+    check("ban: users.is_banned reads true", (((items(j) or [{}])[0].get("data") or {}).get("rows")) == [["true", "spam"]], j)
+
+    st, j = api("POST", f"/admin/users/{v_id}/unban", None, admin_tok)
+    tok, _ = login(v_email)
+    check("unban: the user logs in again", st == 200 and tok, (st, j))
+
+    st, j = api("POST", f"/admin/users/{admin_id}/ban", {"reason": "x"}, admin_tok)
+    check("ban: banning yourself is 400 CANNOT_BAN_SELF", st == 400 and err(j).get("code") == "CANNOT_BAN_SELF", (st, j))
+    st, j = api("POST", f"/admin/users/{m_id}/ban", {"reason": "x"}, admin_tok)
+    check("ban: a MODERATOR is 403 PROTECTED_ACCOUNT", st == 403 and err(j).get("code") == "PROTECTED_ACCOUNT", (st, j))
+    st, j = api("POST", f"/admin/users/{v_id}/ban", {"reason": "x"}, user_tok)
+    check("ban: a normal user cannot ban (403)", st == 403, (st, j))
+
+    until = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 5))
+    st, j = api("POST", f"/admin/users/{v_id}/ban", {"reason": "cool off", "until": until}, admin_tok)
+    tok_during, _ = login(v_email)
+    time.sleep(7)
+    tok_after, _ = login(v_email)
+    st2, j2 = query([{"dataset": "users", "columns": ["is_banned"], "filters": [{"column": "id", "op": "eq", "values": [v_id]}]}])
+    check("ban: a timed ban blocks, then expires by itself",
+          st == 200 and not tok_during and tok_after
+          and (((items(j2) or [{}])[0].get("data") or {}).get("rows")) == [["false"]], (st, j, bool(tok_during), bool(tok_after), j2))
+
+
 check_catalog()
 check_private_job_title()
 check_query()
+check_ban()
 
 print(f"\n{sum(results)}/{len(results)} passed")
 sys.exit(0 if all(results) else 1)

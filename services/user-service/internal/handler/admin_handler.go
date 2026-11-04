@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"sort"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -183,4 +184,63 @@ func (h *AdminHandler) dashboardError(c *fiber.Ctx, err error) error {
 		return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "dashboard not found")
 	}
 	return internalError(c, "dashboard", err)
+}
+
+// AdminUserHandler bans and unbans accounts (ADR-036 D11).
+type AdminUserHandler struct{ u *usecase.AdminUserUsecase }
+
+func NewAdminUserHandler(u *usecase.AdminUserUsecase) *AdminUserHandler {
+	return &AdminUserHandler{u: u}
+}
+
+// Register adds the routes one by one with their guards, as AdminHandler does.
+func (h *AdminUserHandler) Register(r fiber.Router, guards ...fiber.Handler) {
+	with := func(fn fiber.Handler) []fiber.Handler { return append(append([]fiber.Handler{}, guards...), fn) }
+	r.Post("/admin/users/:id/ban", with(h.ban)...)
+	r.Post("/admin/users/:id/unban", with(h.unban)...)
+}
+
+func (h *AdminUserHandler) ban(c *fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "id must be a UUID")
+	}
+	var b struct {
+		Reason string     `json:"reason"`
+		Until  *time.Time `json:"until"`
+	}
+	if err := json.Unmarshal(c.Body(), &b); err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "body must be {reason, until?} with until in RFC 3339")
+	}
+	actor, _ := middleware.AccountIDFromContext(c)
+	if err := h.u.Ban(c.Context(), actor, id, b.Reason, b.Until); err != nil {
+		return banError(c, err)
+	}
+	return OK(c, fiber.Map{"account_id": id, "is_banned": true})
+}
+
+func (h *AdminUserHandler) unban(c *fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "id must be a UUID")
+	}
+	actor, _ := middleware.AccountIDFromContext(c)
+	if err := h.u.Unban(c.Context(), actor, id); err != nil {
+		return banError(c, err)
+	}
+	return OK(c, fiber.Map{"account_id": id, "is_banned": false})
+}
+
+func banError(c *fiber.Ctx, err error) error {
+	switch {
+	case errors.Is(err, usecase.ErrInvalidBan):
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", err.Error())
+	case errors.Is(err, usecase.ErrCannotBanSelf):
+		return Fail(c, fiber.StatusBadRequest, "CANNOT_BAN_SELF", err.Error())
+	case errors.Is(err, usecase.ErrProtectedAccount):
+		return Fail(c, fiber.StatusForbidden, "PROTECTED_ACCOUNT", err.Error())
+	case errors.Is(err, usecase.ErrAccountNotFound):
+		return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "account not found")
+	}
+	return internalError(c, "ban", err)
 }
