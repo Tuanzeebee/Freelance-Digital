@@ -1,6 +1,6 @@
 # ADR-036: Prova Admin — dữ liệu admin qua view `admin_read` và query engine trong user-service
 
-- **Trạng thái:** Proposed (2026-11-04)
+- **Trạng thái:** Accepted (2026-11-04, owner duyệt sau Phần D)
 - **Người quyết định:** Tuan (owner). Plan đã chốt sau review của owner ngày 04/11/2026.
 - **Tham chiếu:**
   - Kế hoạch: [2026-11-03-prova-admin.md](../superpowers/plans/2026-11-03-prova-admin.md)

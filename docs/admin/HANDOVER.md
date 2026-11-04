@@ -1,6 +1,6 @@
 # Prova Admin: Handover
 
-> **Trạng thái (04/11/2026):** code và kiểm chứng XONG trên nhánh `feature/admin` (Phần A–D của [plan](../superpowers/plans/2026-11-03-prova-admin.md)). [ADR-036](../decisions/036-prova-admin-query.md) vẫn **Proposed** tới khi owner duyệt. Chưa push, chưa merge. Sửa dòng này mỗi khi xong một phần.
+> **Trạng thái (04/11/2026):** code và kiểm chứng XONG trên nhánh `feature/admin` (Phần A–D của [plan](../superpowers/plans/2026-11-03-prova-admin.md)). Owner duyệt cả bốn phần, [ADR-036](../decisions/036-prova-admin-query.md) **Accepted** ngày 04/11/2026. Nhánh mở PR vào `feature/media-images`. Sửa dòng này mỗi khi xong một phần.
 > **Đọc file này trước** khi sửa view `admin_read.*`, query engine trong user-service, khoá/mở khoá tài khoản, hay màn Prova Admin trên web, dù người sửa là người hay AI.
 > Tài liệu liên quan: [ADR-036](../decisions/036-prova-admin-query.md) (D1–D12, phần nào xung đột thì ADR thắng), [plan](../superpowers/plans/2026-11-03-prova-admin.md), E2E [`e2e_admin.py`](../../services/asset-service/test/e2e/README.md).
 
@@ -108,7 +108,6 @@ Giới hạn `QuerySpec`: ≤ 3 nhóm theo, ≤ 5 đo lường, ≤ 10 lọc, �
 
 ## 9. Việc còn mở
 
-- Owner duyệt ADR-036 và chạy UAT Phần C, Phần D (mục 10).
 - Nối `DisputeView`/flow mock với `/staff/*` thật của dispute-service (plan riêng); khi đó bỏ `AdminDemoFlows`.
 - Ngoài phạm vi (ADR-036): xuất CSV, phân quyền theo dashboard, dọn job/tài sản của người bị khoá, app Flutter.
 
