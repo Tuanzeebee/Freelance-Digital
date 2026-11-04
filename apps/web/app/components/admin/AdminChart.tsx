@@ -63,10 +63,12 @@ function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
 export default function AdminChart({ viz, result, spec, lang }: AdminChartProps) {
   const [table, setTable] = useState(false);
   const dataset = spec.dataset;
-  if (viz === 'table' || table) {
+  // A raw result (no aggregate column) has nothing to plot: it is always a table.
+  const plottable = result.columns.some((c) => c.agg);
+  if (viz === 'table' || table || !plottable) {
     return (
       <div className="space-y-2">
-        {viz !== 'table' && <Toggle lang={lang} table onClick={() => setTable(false)} />}
+        {viz !== 'table' && plottable && <Toggle lang={lang} table onClick={() => setTable(false)} />}
         <DataTable result={result} spec={spec} dataset={dataset} lang={lang} />
       </div>
     );

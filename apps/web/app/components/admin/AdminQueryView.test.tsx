@@ -85,4 +85,20 @@ describe('AdminQueryView', () => {
     const put = m.api.mock.calls.find((c) => c[0] === '/admin/dashboards/d1')![1].body;
     expect(put.widgets).toEqual([{ ...A, query: spec }]);
   });
+
+  it('TestAdminQuery_NewSpecRunning_DoesNotShowTheOldAnswer', async () => {
+    let calls = 0;
+    m.api.mockImplementation(async (path: string, o?: { body: { queries: QuerySpec[] } }) => {
+      if (path === '/admin/datasets') return { datasets: [{ name: 'jobs', columns: [{ name: 'id', type: 'id' }, { name: 'status', type: 'text' }] }] };
+      if (path === '/admin/dashboards') return { dashboards: [] };
+      const mine = ++calls;
+      if (mine > 1) await new Promise(() => {});
+      return { results: o!.body.queries.map(() => ({ data: { columns: [{ key: 'm0', agg: 'count', type: 'number' }], rows: [['777']], truncated: false } })) };
+    });
+    renderView({ initial: { spec: { dataset: 'jobs', measures: [{ agg: 'count' }] } } });
+    await screen.findByText('777', {}, { timeout: 2000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Đếm số dòng' }));
+    await waitFor(() => expect(calls).toBe(2), { timeout: 2000 });
+    expect(screen.queryByText('777')).toBeNull();
+  });
 });

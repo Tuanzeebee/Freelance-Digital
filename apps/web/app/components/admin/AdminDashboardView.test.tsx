@@ -104,4 +104,38 @@ describe('AdminDashboardView', () => {
     await waitFor(() => expect(calls('/admin/dashboards', 'POST')).toHaveLength(1));
     expect(calls('/admin/dashboards', 'POST')[0][1].body.name).toBe('Vận hành (bản của tôi)');
   });
+
+  it('TestDashboard_SwitchDashboard_NeverShowsTheOtherDashboardsResults', async () => {
+    const zeta: Widget = { ...kpi('z', 'Zeta'), query: { dataset: 'jobs', measures: [{ agg: 'count' }] } };
+    const d2: Dashboard = { id: 'd2', name: 'Khác', widgets: [zeta], version: 1, updated_at: '' };
+    let calls = 0;
+    let release: () => void = () => {};
+    m.api.mockImplementation(async (path: string, o?: { body?: { queries?: QuerySpec[] } }) => {
+      if (path === '/admin/dashboards') return { dashboards: [board([kpi('a', 'Một')]), d2] };
+      const mine = ++calls;
+      if (mine > 1) await new Promise<void>((r) => { release = r; });
+      return { results: o!.body!.queries!.map(() => ({ data: { columns: [{ key: 'm0', agg: 'count', type: 'number' }], rows: [[mine === 1 ? '111' : '222']], truncated: false } })) };
+    });
+    renderView();
+    expect(await screen.findByText('111')).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Dashboard' }), { target: { value: 'd2' } });
+    const card = (await screen.findByText('Zeta')).closest('[data-widget]') as HTMLElement;
+    expect(within(card).queryByText('111')).toBeNull();
+    release();
+    expect(await within(card).findByText('222')).toBeTruthy();
+  });
+
+  it('TestDashboard_EditQueryWithUnsavedChanges_IsBlocked', async () => {
+    serve({ dashboards: [board([kpi('a', 'Một'), kpi('b', 'Hai')])] });
+    const onEditWidget = vi.fn();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={qc}><AdminDashboardView lang="VN" onEditWidget={onEditWidget} /></QueryClientProvider>);
+    await screen.findByText('Một');
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa truy vấn Một' }));
+    expect(onEditWidget).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Chuyển Một xuống' }));
+    const edit = screen.getByRole('button', { name: 'Sửa truy vấn Một' }) as HTMLButtonElement;
+    expect(edit.disabled).toBe(true);
+  });
 });

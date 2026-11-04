@@ -74,4 +74,11 @@ describe('AdminChart', () => {
     expect(nbsp(document.body.textContent)).toContain('1.800.000 ₫');
     expect(document.body.textContent).toContain('1400 (demo)');
   });
+
+  it('TestAdminChart_RawResultAsAChart_FallsBackToTheTable', () => {
+    const result: QueryResult = { columns: [{ key: 'status', column: 'status', type: 'text' }], rows: [['open']], truncated: false };
+    render(<AdminChart viz="line" result={result} spec={{ dataset: 'jobs', columns: ['status'] }} lang="VN" />);
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.getByRole('table')).toBeTruthy();
+  });
 });

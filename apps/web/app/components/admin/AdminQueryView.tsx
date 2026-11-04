@@ -34,7 +34,10 @@ export default function AdminQueryView({ lang, initial, onSaved }: AdminQueryVie
     const id = setTimeout(() => setRun(runnable(spec)), 400);
     return () => clearTimeout(id);
   }, [spec]);
-  const { item, isLoading, error, refetch } = useAdminQuery(run);
+  const q = useAdminQuery(run);
+  const { isLoading, error, refetch } = q;
+  // While the new spec runs, the previous answer would be drawn with the new spec: wait instead.
+  const item = q.isPlaceholderData ? undefined : q.item;
   const ds = useDatasets().data?.find((d) => d.name === run?.dataset);
   const viz: Viz = run && ds ? defaultViz(run, ds) : 'table';
 
@@ -58,7 +61,7 @@ export default function AdminQueryView({ lang, initial, onSaved }: AdminQueryVie
           ) : (
             <DataTable
               result={item?.data}
-              loading={isLoading}
+              loading={isLoading || q.isPlaceholderData}
               error={error}
               onRetry={() => refetch()}
               spec={run}

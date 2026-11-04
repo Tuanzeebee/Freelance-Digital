@@ -55,8 +55,9 @@ export default function AdminDashboardView({ lang, onEditWidget, initialId }: Ad
   const current: Dashboard | null = list.find((d) => d.id === selected) ?? list[0] ?? null;
   const base = current ? current.widgets : OVERVIEW_TEMPLATE;
   // The draft only reorders, resizes, renames or drops widgets, so results are looked up by widget id.
-  const { items, isLoading, error, refetch } = useAdminQueries(dashboards.data ? base.map((w) => w.query) : []);
-  const byId = new Map(base.map((w, i) => [w.id, items?.[i]]));
+  const { items, isLoading, isPlaceholderData, error, refetch } = useAdminQueries(dashboards.data ? base.map((w) => w.query) : []);
+  // Placeholder items answer another dashboard's widgets: show nothing from them.
+  const byId = new Map(base.map((w, i) => [w.id, isPlaceholderData ? undefined : items?.[i]]));
   const shown = draft ?? { name: current?.name ?? t(lang, 'Tổng quan', 'Overview'), widgets: base };
 
   const run = async (fn: () => Promise<void>) => {
@@ -81,6 +82,8 @@ export default function AdminDashboardView({ lang, onEditWidget, initialId }: Ad
   if (!dashboards.data) return <div aria-busy="true" className="grid grid-cols-1 lg:grid-cols-3 gap-4"><Shimmer className="h-40" /><Shimmer className="h-40 lg:col-span-2" /></div>;
 
   const edit = (fn: (w: Widget[]) => Widget[]) => setDraft({ ...shown, widgets: fn([...shown.widgets]) });
+  // Leaving for the Query tab would drop unsaved edits, so it waits for Save or Cancel.
+  const unsaved = !!draft && !!current && JSON.stringify(draft) !== JSON.stringify({ name: current.name, widgets: current.widgets });
   const move = (from: number, to: number) => edit((w) => {
     if (to < 0 || to >= w.length) return w;
     const [x] = w.splice(from, 1);
@@ -188,7 +191,8 @@ export default function AdminDashboardView({ lang, onEditWidget, initialId }: Ad
                         className="bg-transparent text-xs font-bold cursor-pointer">
                         {SIZES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                       </select>
-                      <button type="button" className={icon} aria-label={t(lang, `Sửa truy vấn ${w.title}`, `Edit the query of ${w.title}`)} onClick={() => onEditWidget(w, current?.id ?? null)}><Pencil className="w-3.5 h-3.5" aria-hidden /></button>
+                      <button type="button" className={icon} disabled={unsaved} title={unsaved ? t(lang, 'Lưu hoặc huỷ thay đổi trước', 'Save or cancel your changes first') : undefined}
+                        aria-label={t(lang, `Sửa truy vấn ${w.title}`, `Edit the query of ${w.title}`)} onClick={() => onEditWidget(w, current?.id ?? null)}><Pencil className="w-3.5 h-3.5" aria-hidden /></button>
                       <button type="button" className={icon} aria-label={t(lang, `Xoá ${w.title}`, `Remove ${w.title}`)} onClick={() => edit((ws) => ws.filter((_, j) => j !== i))}><Trash2 className="w-3.5 h-3.5" aria-hidden /></button>
                     </div>
                   )}

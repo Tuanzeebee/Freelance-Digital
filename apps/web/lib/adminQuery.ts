@@ -69,7 +69,8 @@ export function useAdminQueries(specs: QuerySpec[]) {
     refetchOnWindowFocus: false,
     staleTime: 60_000,
   });
-  return { items: q.data, isLoading: q.isLoading, error: q.error, refetch: q.refetch };
+  // isPlaceholderData: items are still the previous specs' answers (keepPreviousData).
+  return { items: q.data, isLoading: q.isLoading, isPlaceholderData: q.isPlaceholderData, error: q.error, refetch: q.refetch };
 }
 
 export function useAdminQuery(spec: QuerySpec | null) {
