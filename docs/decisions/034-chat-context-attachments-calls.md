@@ -65,5 +65,8 @@ Nút nhắn tin có chủ đề chọn sẵn: trang tài sản, từng đơn mua
 - Go: `go test ./...` của notification-service pass; usecase coverage 91,3%. Test tích hợp với PostgreSQL tạm (`CHAT_TEST_DATABASE_URL`) pass: chủ đề tài sản/đơn, job công khai/ẩn danh/NDA, lưu trữ, tìm người kia, tài khoản không username, vòng đời đính kèm, cuộc gọi (trả lời, hết chuông, bị thay thế, nhỡ, từ chối).
 - Web: 1198 test Vitest pass, `tsc` sạch, ESLint không lỗi mới.
 - Migration 0006–0009 đã chạy local; notification-service, api-gateway và web đã build lại; coturn chạy.
-- `scripts/e2e_chat_context.mjs` qua gateway thật pass (chủ đề rỗng, chủ đề không chung bị từ chối, "đang nhập" tới đúng người, lưu trữ theo người).
-- Chưa kiểm bằng hai trình duyệt thật cho cuộc gọi và đính kèm qua UI.
+- `scripts/e2e_chat_context.mjs` qua gateway thật pass:
+  - chủ đề rỗng, chủ đề không chung bị từ chối, "đang nhập" tới đúng người, lưu trữ theo người;
+  - PNG thật được kiểm tra, quét, gửi một lần và người kia tải về đúng byte; file chạy đổi đuôi `.pdf` bị chặn ở bước kiểm tra loại; zip chứa EICAR bị ClamAV chặn (`Eicar-Test-Signature`);
+  - TURN credential đúng dạng, mời/trả lời/kết thúc tới đúng người qua socket, người gọi không tự trả lời được, tin nhắn cuộc gọi và chuông gọi nhỡ.
+- Smoke test chỉ thử tín hiệu cuộc gọi, không thử âm thanh/hình ảnh thật. Chưa kiểm bằng hai trình duyệt thật cho cuộc gọi và đính kèm qua giao diện.
