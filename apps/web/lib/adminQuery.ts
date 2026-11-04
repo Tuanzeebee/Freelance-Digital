@@ -274,6 +274,20 @@ export function columnLabel(dataset: string, column: string, lang: Lang): string
 
 const MONEY = new Set(['amount', 'platform_fee', 'seller_net']);
 
+/** Columns that hold an account id: shown as the person's name, linked to their page. */
+export const USER_ID_COLUMNS = new Set([
+  'client_id', 'freelancer_id', 'owner_id', 'buyer_id', 'seller_id', 'opener_id', 'reporter_id',
+  'account_id', 'profile_id', 'assigned_to', 'reviewed_by',
+]);
+
+/** Roles an admin may ban; anyone with another role is staff (ADR-036 D11, same list as the server). */
+export const BANNABLE_ROLES = new Set(['GUEST', 'CLIENT', 'FREELANCER', 'BOTH']);
+
+/** A Postgres array as text ("{A,B}") → its items. */
+export function parseArray(v: string | null): string[] {
+  return (v ?? '').replace(/^\{|\}$/g, '').split(',').filter(Boolean);
+}
+
 /** The currency of a money cell: the row's currency column, else a single-value currency filter of the spec. */
 export function currencyOf(spec: QuerySpec, cols: ResultColumn[], row: Row): string | null {
   const i = cols.findIndex((c) => c.column === 'currency' && !c.agg);
@@ -325,7 +339,7 @@ export function formatCell(
     case 'time':
       return formatTime(value, col.bucket);
     case 'array':
-      return value.replace(/^\{|\}$/g, '').split(',').filter(Boolean).join(', ');
+      return parseArray(value).join(', ');
     case 'number':
       return formatNumber(value, lang);
   }
@@ -338,7 +352,8 @@ export interface ListChip { label: [string, string]; where: Filter[] }
 export interface ListPreset {
   dataset: string;
   columns: string[];
-  search: string;
+  /** Text column the search box matches with contains; no box without one. */
+  search?: string;
   searchNote?: [string, string];
   filters: ListChip[];
 }

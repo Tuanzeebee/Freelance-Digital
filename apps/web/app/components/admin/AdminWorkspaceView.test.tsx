@@ -9,6 +9,12 @@ const m = vi.hoisted(() => ({ session: null as Session | null }));
 vi.mock('../../../lib/session', async (orig) => ({ ...(await orig<typeof import('../../../lib/session')>()), useSession: () => m.session }));
 vi.mock('./KycReviewView', () => ({ default: () => <div data-testid="kyc-review" /> }));
 vi.mock('./AdminDemoFlows', () => ({ default: () => <div data-testid="demo-flows" /> }));
+vi.mock('./EntityListView', () => ({
+  default: (p: { preset: { dataset: string }; onOpenUser: (id: string) => void }) => (
+    <button data-testid={`list-${p.preset.dataset}`} onClick={() => p.onOpenUser('u-1')}>open</button>
+  ),
+}));
+vi.mock('./UserDetailView', () => ({ default: (p: { userId: string }) => <div data-testid="user-detail">{p.userId}</div> }));
 
 const admin = (permissions: string[], roles = ['ADMIN']): Session =>
   ({ accountId: 'a', email: '', displayName: 'Ad', roles, wallets: [], createdAt: 0, permissions });
@@ -64,5 +70,23 @@ describe('AdminWorkspaceView (Prova Admin)', () => {
     m.session = admin(['ADMIN_VIEW_ALL'], ['CLIENT', 'SUPER_ADMIN']);
     render(<AdminWorkspaceView lang="VN" theme="light" />);
     expect(screen.getByText('SUPER_ADMIN')).toBeTruthy();
+  });
+
+  it('TestAdminWorkspace_UsersTab_OpensAUserAndMirrorsTheUrl', async () => {
+    m.session = admin(['ADMIN_VIEW_ALL']);
+    render(<AdminWorkspaceView lang="VN" theme="light" initialTab="admin-users" />);
+    fireEvent.click(await screen.findByTestId('list-users'));
+    expect((await screen.findByTestId('user-detail')).textContent).toBe('u-1');
+    const q = new URLSearchParams(window.location.search);
+    expect([q.get('tab'), q.get('user')]).toEqual(['admin-user', 'u-1']);
+    fireEvent.click(screen.getAllByRole('button', { name: /Người dùng/ })[0]);
+    expect(await screen.findByTestId('list-users')).toBeTruthy();
+    expect(new URLSearchParams(window.location.search).get('user')).toBeNull();
+  });
+
+  it('TestAdminWorkspace_UserTabWithoutId_FallsBackToTheUserList', async () => {
+    m.session = admin(['ADMIN_VIEW_ALL']);
+    render(<AdminWorkspaceView lang="VN" theme="light" initialTab="admin-user" />);
+    expect(await screen.findByTestId('list-users')).toBeTruthy();
   });
 });

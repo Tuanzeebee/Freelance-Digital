@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
+  ArrowLeft,
   Briefcase,
   Construction,
   FlaskConical,
@@ -16,11 +17,14 @@ import {
 } from 'lucide-react';
 
 import { hasPermission, useSession } from '@/lib/session';
+import { ADMIN_LIST_PRESETS } from '@/lib/adminQuery';
 import { readNav, writeNav } from '@/lib/nav';
 import WorkspaceShell, { type ShellNavGroup } from '../workspace/WorkspaceShell';
 import { EmptyState } from '../marketplace/ui';
 import KycReviewView from './KycReviewView';
 import AdminDemoFlows from './AdminDemoFlows';
+import EntityListView from './EntityListView';
+import UserDetailView from './UserDetailView';
 
 interface AdminWorkspaceViewProps {
   lang: 'VN' | 'EN';
@@ -68,11 +72,19 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
   const [userId, setUserId] = useState<string | undefined>(() => readNav().user);
   const setTab = (id: string) => {
     setTabState(id);
-    if (id !== 'admin-user') setUserId(undefined);
-    writeNav({ tab: id, user: id === 'admin-user' ? userId : '' });
+    setUserId(undefined);
+    writeNav({ tab: id, user: '' });
   };
-  const visible = tabs.has(tab) ? tab : DEFAULT_TAB;
-  const label = groups.flatMap((g) => g.items).find((i) => i.id === visible)?.label ?? visible;
+  const openUser = (id: string) => {
+    setTabState('admin-user');
+    setUserId(id);
+    writeNav({ tab: 'admin-user', user: id });
+  };
+  // A user page without a user id is the user list.
+  const visible = !tabs.has(tab) ? DEFAULT_TAB : tab === 'admin-user' && !userId ? 'admin-users' : tab;
+  const label = visible === 'admin-user'
+    ? t('Chi tiết người dùng', 'User detail')
+    : groups.flatMap((g) => g.items).find((i) => i.id === visible)?.label ?? visible;
   const pick = (id: string) => groups.flatMap((g) => g.items).find((i) => i.id === id)!;
 
   const placeholder = (
@@ -102,7 +114,24 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
           exit={{ opacity: 0, y: -15 }}
           transition={{ duration: 0.35, ease: 'easeInOut' }}
         >
-          {visible === 'kyc-review' ? <KycReviewView lang={lang} />
+          {visible === 'admin-users' ? (
+            <EntityListView
+              preset={ADMIN_LIST_PRESETS.users}
+              lang={lang}
+              onOpenUser={openUser}
+              onRowClick={(row, cols) => {
+                const id = row[cols.findIndex((c) => c.key === 'id')];
+                if (id) openUser(id);
+              }}
+            />
+          ) : visible === 'admin-user' && userId ? (
+            <div className="space-y-4">
+              <button type="button" onClick={() => setTab('admin-users')} className="inline-flex items-center gap-1.5 text-xs font-bold text-text-muted hover:text-text-primary cursor-pointer">
+                <ArrowLeft className="w-3.5 h-3.5" aria-hidden />{t('Người dùng', 'Users')}
+              </button>
+              <UserDetailView key={userId} userId={userId} lang={lang} onOpenUser={openUser} />
+            </div>
+          ) : visible === 'kyc-review' ? <KycReviewView lang={lang} />
             : visible === 'demo-flows' ? <AdminDemoFlows lang={lang} theme={theme} />
             : placeholder}
         </motion.div>
