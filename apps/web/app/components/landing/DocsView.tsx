@@ -24,7 +24,6 @@ import {
   Globe,
   Settings,
   Flame,
-  ExternalLink,
   Moon,
   Sun,
   X
@@ -133,9 +132,9 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({
     intro: true,
     getting_started: true,
-    ai_matching: false,
-    escrow: false,
-    guides: false,
+    matching: false,
+    payment: false,
+    ownership: false,
     dev: false,
     faq: false,
   });
@@ -157,6 +156,7 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // Content must match the running system (ADR-003, ADR-011, escrow HANDOVER). No invented numbers or addresses.
   const docStructure = [
     {
       id: 'intro',
@@ -165,8 +165,7 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
       icon: BookOpen,
       articles: [
         { id: 'overview', titleVN: 'Tổng quan Prova', titleEN: 'Prova Overview' },
-        { id: 'philosophy', titleVN: 'Triết lý sản phẩm', titleEN: 'Product Philosophy' },
-        { id: 'why_web3', titleVN: 'Tại sao chọn Web3 Freelance?', titleEN: 'Why Web3 Freelance?' }
+        { id: 'principles', titleVN: 'Nguyên tắc vận hành', titleEN: 'Operating Principles' }
       ]
     },
     {
@@ -175,64 +174,60 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
       titleEN: 'Getting Started',
       icon: Flame,
       articles: [
-        { id: 'access', titleVN: 'Cách truy cập và điều hướng', titleEN: 'Access & Navigation' },
-        { id: 'account_setup', titleVN: 'Thiết lập tài khoản', titleEN: 'Account Setup' },
-        { id: 'connect_wallet', titleVN: 'Liên kết ví điện tử', titleEN: 'Connecting Wallet' },
-        { id: 'app_flow', titleVN: 'Quy trình giao dịch mẫu', titleEN: 'Core Transaction Flow' }
+        { id: 'account_setup', titleVN: 'Tạo tài khoản', titleEN: 'Create an Account' },
+        { id: 'list_asset', titleVN: 'Đăng tài sản số', titleEN: 'List a Digital Asset' },
+        { id: 'post_job', titleVN: 'Đăng job và thuê freelancer', titleEN: 'Post a Job and Hire' }
       ]
     },
     {
-      id: 'ai_matching',
-      titleVN: 'Hệ thống đối sánh dự án',
-      titleEN: 'Matching Engine',
+      id: 'matching',
+      titleVN: 'AI Matching',
+      titleEN: 'AI Matching',
       icon: GitMerge,
       articles: [
-        { id: 'matching_logic', titleVN: 'Thuật toán đối sánh ngữ nghĩa', titleEN: 'Semantic Matching Logic' },
-        { id: 'fairness', titleVN: 'Đảm bảo sự minh bạch', titleEN: 'Unbiased Fairness & SLA' }
+        { id: 'matching_logic', titleVN: 'Cách xếp hạng freelancer', titleEN: 'How Freelancers Are Ranked' },
+        { id: 'price_suggestion', titleVN: 'Gợi ý giá', titleEN: 'Price Suggestions' }
       ]
     },
     {
-      id: 'escrow',
-      titleVN: 'Ký quỹ Smart Contract',
-      titleEN: 'Escrow Smart Contract',
+      id: 'payment',
+      titleVN: 'Thanh toán',
+      titleEN: 'Payments',
       icon: Lock,
       articles: [
-        { id: 'lifecycle', titleVN: 'Chu kỳ ký quỹ Escrow', titleEN: 'Escrow Lifecycle States' },
-        { id: 'security', titleVN: 'Độ an toàn mật mã học', titleEN: 'Cryptographic Security & Audits' },
-        { id: 'dispute', titleVN: 'Xử lý kháng nghị & Trọng tài', titleEN: 'Disputes & Arbitrations' },
-        { id: 'nft_ownership', titleVN: 'Đúc NFT bản quyền số', titleEN: 'Ownership NFT Minting' }
+        { id: 'payment_flow', titleVN: 'Vòng đời một đơn hàng', titleEN: 'Order Lifecycle' },
+        { id: 'fees', titleVN: 'Phí nền tảng', titleEN: 'Platform Fee' },
+        { id: 'dispute', titleVN: 'Tranh chấp và vi phạm', titleEN: 'Disputes and Violations' },
+        { id: 'wallet_demo', titleVN: 'Ví crypto (bản demo)', titleEN: 'Crypto Wallet (Demo)' }
       ]
     },
     {
-      id: 'guides',
-      titleVN: 'Cẩm nang người dùng',
-      titleEN: 'User Handbooks',
-      icon: Users,
+      id: 'ownership',
+      titleVN: 'Bản ghi sở hữu on-chain',
+      titleEN: 'On-chain Ownership Records',
+      icon: Award,
       articles: [
-        { id: 'freelancer_guide', titleVN: 'Hướng dẫn cho Freelancer', titleEN: 'Freelancer Playbook' },
-        { id: 'buyer_guide', titleVN: 'Hướng dẫn cho Startup/Buyer', titleEN: 'Buyer & Startup Playbook' },
-        { id: 'dao_seats', titleVN: 'Sử dụng cho Workspace và DAO', titleEN: 'Workspace & Corporate DAOs' }
+        { id: 'onchain_record', titleVN: 'Bản ghi chứa gì', titleEN: 'What a Record Holds' },
+        { id: 'verify', titleVN: 'Tự kiểm chứng', titleEN: 'Verify It Yourself' }
       ]
     },
     {
       id: 'dev',
-      titleVN: 'Tài liệu cho Nhà phát triển',
+      titleVN: 'Tài liệu cho nhà phát triển',
       titleEN: 'Developer Portal',
       icon: Code,
       articles: [
-        { id: 'api_overview', titleVN: 'Tổng quan API kết nối', titleEN: 'API Integration Overview' },
-        { id: 'eip712_auth', titleVN: 'Chữ ký EIP-712 & Xác thực', titleEN: 'EIP-712 Auth & Signatures' },
-        { id: 'addresses', titleVN: 'Địa chỉ Smart Contract', titleEN: 'Smart Contract Registries' },
-        { id: 'code_examples', titleVN: 'Ví dụ lập trình mẫu', titleEN: 'Programmatic Code Examples' }
+        { id: 'api_overview', titleVN: 'Định dạng API', titleEN: 'API Format' },
+        { id: 'code_examples', titleVN: 'Đọc AssetRegistry bằng viem', titleEN: 'Reading AssetRegistry with viem' }
       ]
     },
     {
       id: 'faq',
-      titleVN: 'Hỏi đáp & Xử lý sự cố',
-      titleEN: 'FAQ & Troubleshooting',
+      titleVN: 'Hỏi đáp',
+      titleEN: 'FAQ',
       icon: HelpCircle,
       articles: [
-        { id: 'troubleshoot', titleVN: 'Các vấn đề phổ biến nhất', titleEN: 'Frequently Answered Questions' }
+        { id: 'troubleshoot', titleVN: 'Câu hỏi thường gặp', titleEN: 'Frequently Asked Questions' }
       ]
     }
   ];
@@ -241,493 +236,398 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
     {
       id: 'overview',
       category: 'intro',
-      titleVN: 'Tổng quan về nền tảng Prova',
-      titleEN: 'Prova Platform Overview',
-      subVN: 'Tìm hiểu về hạ tầng kết nối tài năng kỹ thuật số hàng đầu thông qua Smart Contract và AI Matching.',
-      subEN: 'Discover the advanced non-custodial software designed for secure web3 freelancing.',
+      titleVN: 'Tổng quan về Prova',
+      titleEN: 'Prova Overview',
+      subVN: 'Sàn mua bán tài sản số và job freelance, thanh toán bằng VND, quyền sở hữu ghi lên Avalanche.',
+      subEN: 'A marketplace for digital assets and freelance jobs, paid in VND, with ownership recorded on Avalanche.',
       icon: BookOpen,
       content: [
         {
-          sectionTitleVN: 'Khởi nguyên và Tầm nhìn',
-          sectionTitleEN: 'Origin & Core Vision',
+          sectionTitleVN: 'Prova làm gì',
+          sectionTitleEN: 'What Prova does',
           paragraphsVN: [
-            'Prova là giải pháp trung gian giao dịch tài sản số và dịch vụ freelance thế hệ mới. Nền tảng được thiết kế với mục tiêu kiến tạo một môi trường không cần niềm tin trước (trustless), nơi mà quyền lợi của cả Lập trình viên (Freelancer) và Doanh nghiệp (Buyer) được bảo chứng tuyệt đối bằng mật mã học và hợp đồng thông minh thay vì những lời hứa hẹn suông.',
-            'Bằng cách kết hợp giữa Ký quỹ phi tập trung (Escrow Smart Contract), Đánh giá năng lực mã nguồn bằng AI (Semantic Candidate Scoring) và Đúc chứng chỉ quyền sở hữu vĩnh viễn (ERC-721 NFT), Prova loại bỏ 100% rủi ro lừa đảo thanh toán hoặc không bàn giao đúng cam kết.'
+            'Prova là nơi người sáng tạo bán tài sản số (source code, thiết kế, âm thanh, mô hình 3D) và nơi khách hàng đăng job để thuê freelancer.',
+            'Prova đang chạy thử nghiệm: thanh toán VietQR ở chế độ test và chưa nhận tiền thật, ví crypto là bản demo trên Avalanche Fuji testnet.'
           ],
           paragraphsEN: [
-            'Prova is a next-generation decentralized marketplace and escrow layer for freelance digital goods and software development. Built with a focus on trustless transparency, the platform safeguards both creators and employers using cryptographic state-machines rather than standard legal promises.',
-            'By linking decentralized smart contracts, AI-powered developer code vector matching, and non-fungible proof of copyright ownership (ERC-721 tokenization), Prova removes payment default risks and intellectual property leaks.'
-          ]
-        },
-        {
-          sectionTitleVN: 'Các thành phần cốt lõi của hệ sinh thái',
-          sectionTitleEN: 'Core Ecosystem Coordinates',
-          paragraphsVN: [
-            'Hệ sinh thái Prova vận hành dựa trên ba trụ cột kỹ thuật chính, hoạt động đồng bộ:',
-          ],
-          paragraphsEN: [
-            'The Prova system is constructed around three highly robust engineering facets:',
+            'Prova is where creators sell digital assets (source code, designs, audio, 3D models) and where clients post jobs to hire freelancers.',
+            'Prova is in testing: VietQR payments run in test mode and take no real money yet, and the crypto wallet is a demo on the Avalanche Fuji testnet.'
           ],
           bulletPointsVN: [
-            'Hợp đồng Ký quỹ Độc lập (Non-custodial Escrow): Tiền chuyển khoản (bằng stablecoin USDC, USDT hoặc VNĐ quy đổi) được khóa an toàn bên trong hợp đồng thông minh cho đến khi mọi tiêu chuẩn bàn giao được thông qua.',
-            'Hệ thống AI Đánh giá: Đối khớp tự động dựa trên độ tương đồng ngữ nghĩa (Semantic Similarity Index), đánh giá khách quan hồ sơ năng lực thực tế của lập trình viên thay vì điểm số ảo.',
-            'Chứng nhận Quyền Sở hữu NFT: Mỗi khi dự án hoàn thành, toàn bộ mã nguồn hoặc thiết kế được đóng gói băm SHA-256 đưa lên IPFS và đúc thành một NFT bản quyền cấp thẳng cho người mua.'
+            'AI Matching: xếp hạng freelancer phù hợp với job, hiểu cả tiếng Việt lẫn tiếng Anh.',
+            'Thanh toán VND qua VietQR: tiền được giữ trong thời gian khiếu nại, rồi mới trả cho người bán.',
+            'Bản ghi sở hữu on-chain: hash nội dung, dấu vân tay và CID IPFS của tài sản được đăng ký trong contract AssetRegistry trên Avalanche.',
+            'Kiểm trùng lặp: tài sản mới được so dấu vân tay với kho có sẵn trước khi đăng.'
           ],
           bulletPointsEN: [
-            'Autonomous Smart Escrow: Payment assets (USDC, USDT, or localized fiat values) are locked securely inside non-custodial smart contracts, un-releasable without digital delivery acceptance.',
-            'Semantic AI Broker: Intelligent indexing that parses high-resolution developer profiles, matching requirements with past code structures, preventing candidate fraud.',
-            'Decentralized NFT Certification: Deliverables are hashed via SHA-256, permanently published to IPFS, and represented by an ERC-721 proof of possession sent directly to the employer.'
+            'AI Matching: ranks freelancers who fit a job, in Vietnamese or English.',
+            'VND payments via VietQR: money is held through the claim window before the seller is paid.',
+            "On-chain ownership records: an asset's content hash, fingerprint and IPFS CID are registered in the AssetRegistry contract on Avalanche.",
+            'Duplicate check: new assets are fingerprinted and compared with existing ones before listing.'
           ]
         }
       ]
     },
     {
-      id: 'philosophy',
+      id: 'principles',
       category: 'intro',
-      titleVN: 'Triết lý sản phẩm Prova',
-      titleEN: 'Prova Product Philosophy',
-      subVN: 'Lấy mật mã làm niềm tin, lấy AI làm thước đo chất lượng khách quan.',
-      subEN: 'Relying on code as truth, and leveraging semantic intelligence as an objective filter.',
+      titleVN: 'Nguyên tắc vận hành',
+      titleEN: 'Operating Principles',
+      subVN: 'Những điều Prova giữ đúng, kể cả khi không ai kiểm tra.',
+      subEN: 'What Prova holds to, even when nobody is checking.',
       icon: Book,
       content: [
         {
-          sectionTitleVN: 'Quy tắc Không Tin Tưởng (Zero-Trust Logic)',
-          sectionTitleEN: 'Zero-Trust Operations Architecture',
+          sectionTitleVN: 'Kiểm chứng được thay vì phải tin',
+          sectionTitleEN: 'Verifiable instead of trusted',
           paragraphsVN: [
-            'Trong thị trường phát triển phần mềm truyền thống, rủi ro luôn thuộc về bên yếu thế: freelancer sợ bị bùng tiền sau khi gửi file, còn buyer sợ chuyển tiền cọc xong lập trình viên biến mất hoặc bàn giao code lỗi, kém chất lượng.',
-            'Triết lý của chúng tôi rất đơn giản: Không tin tưởng bất kỳ ai - Hãy tin tưởng vào Smart Contract (Trust the Code). Mọi tiến trình từ thanh toán, bàn giao đến phân xử tranh chấp đều được viết sẵn trên blockchain Arbitrum hoặc Avalanche và tự động thực thi tùy theo các điều kiện được mã hóa rõ ràng.'
+            'Thứ gì kiểm chứng được thì Prova công bố để bạn tự kiểm: hash nội dung tài sản nằm trên Avalanche, còn lịch sử trạng thái mỗi đơn hàng được nối hash và neo gốc Merkle lên chuỗi.'
           ],
           paragraphsEN: [
-            'Traditional freelance platforms are plagued with asymmetric risks: freelancers fear contract defaults after sending source bundles, while startup buyers worry developers will vanish with downpayments or provide broken layouts.',
-            'Our fundamental design principle is: Trust the Code. Every single action—from locking budget, submitting metadata packets, resolving milestone splits, to initiating refunds—is predetermined in smart contracts, compiled, and executed automatically under public validator oversight.'
-          ]
-        },
-        {
-          sectionTitleVN: 'Bảo vệ giá trị lao động chất lượng cao',
-          sectionTitleEN: 'Empowering Quality Deliverables',
-          paragraphsVN: [
-            'Chúng tôi không hướng tới việc xây dựng một chợ giá rẻ, phá giá sức lao động. AI Matching của Prova trân trọng kỹ năng thật sự, định giá tài sản số đúng với giá trị trí tuệ của người Việt Nam trên thị trường quốc tế.'
-          ],
-          paragraphsEN: [
-            'We do not aim to build a race-to-the-bottom freelancing directory. Prova AI models prioritize true engineering skill and fair pay, ensuring developers are rewarded proportionately for specialized web3 development.'
-          ]
-        }
-      ]
-    },
-    {
-      id: 'why_web3',
-      category: 'intro',
-      titleVN: 'Tại sao lại là Web3 Digital Assets?',
-      titleEN: 'Why Web3 Digital Assets Platform?',
-      subVN: 'So sánh lợi thế vượt trội của giải pháp phi tập trung so với các nền tảng Web2 truyền thống.',
-      subEN: 'Comparing the superior efficiency of non-custodial networks compared to legacy Web2 systems.',
-      icon: Globe,
-      content: [
-        {
-          sectionTitleVN: 'Rào cản của nền tảng Web2 truyền thống',
-          sectionTitleEN: 'The Friction points of Web2 Platforms',
-          paragraphsVN: [
-            'Các nền tảng trung gia Web2 (Upwork, Fiverr) đang thu phí cắt cổ (lên đến 10% - 20% mỗi giao dịch), giữ tiền của lập trình viên hàng tuần liền, và quy trình phân giải tranh chấp cực kỳ quan liêu, thường ưu tiên dòng tiền lớn của doanh nghiệp một cách thiếu công bằng.',
-            'Với Prova, phí vận hành tối đa chỉ ở mức cực thấp (chỉ từ 1% - 2%) để tài trợ phí duy trì mạng lưới. Tiền của bạn không nằm trong ví của một công ty mẹ, mà lưu trữ cô lập ở smart contract độc lập.'
-          ],
-          paragraphsEN: [
-            'Traditional freelance websites extract immense commissions (up to 20%), enforce arbitrary multi-week holding periods on withdrawal, and run opaque dispute resolution systems that favor legacy corporate capital.',
-            'On Prova, transaction overhead is compressed to a mere 1% - 2% necessary to power gas consumption. Funds are held in isolated vaults, fully automated and transparent.'
-          ]
-        },
-        {
-          sectionTitleVN: 'Bảng so sánh chi tiết quyền lợi',
-          sectionTitleEN: 'Feature Comparison Matrix',
-          paragraphsVN: [
-            'Dưới đây là so sánh trực quan:',
-          ],
-          paragraphsEN: [
-            'Here is a direct head-to-head comparison:'
+            "Anything that can be verified is published so you can check it: asset content hashes live on Avalanche, and each order's state history is hash-chained with its Merkle root anchored on-chain."
           ],
           bulletPointsVN: [
-            'Phí trung gian: Web2 Platform (10% - 20%) vs Prova Web3 (1% - 2%)',
-            'Tốc độ thanh toán: Web2 (Khóa ví 7-14 ngày) vs Prova (Tức thời on-chain khi buyer duyệt)',
-            'Quyền sở hữu file: Web2 (Tranh chấp bản quyền mập mờ) vs Prova (NFT bảo chứng tác giả vĩnh viễn trên IPFS)',
-            'Tính chất sở hữu tài chính: Web2 (Giam tiền tập trung) vs Prova (Ví Non-custodial bảo mật tuyệt đối)'
+            'Tiền thật chỉ đi qua VietQR bằng VND. Ví crypto chỉ chạy trên testnet và không bao giờ quy đổi ra VND.',
+            'Không service nào giữ private key của kho tiền. Mọi khoản chi trả do người duyệt thực hiện và ghi lại mã giao dịch.',
+            'Giá, người bán và tài khoản nhận tiền luôn lấy từ dữ liệu phía server, không lấy từ trình duyệt.',
+            'Sổ cái và lịch sử đơn hàng chỉ ghi thêm, không sửa, không xoá.'
           ],
           bulletPointsEN: [
-            'Platform Overhead: Legacy Web2 (10% - 20%) vs Prova Smart Contract (1% - 2%)',
-            'Payout Velocity: Legacy Web2 (7 to 14 days delay) vs Prova (Instant network clearance)',
-            'Copyright Safety: Legacy Web2 (Vague legal templates) vs Prova (Verifiable on-chain IPFS + ERC-721 proof)',
-            'Liquidity Protection: Legacy Web2 (Custodial bank holding) vs Prova (Autonomous smart contract vault)'
+            'Real money only moves via VietQR in VND. The crypto wallet only runs on testnet and is never converted to VND.',
+            'No service holds the treasury private key. Every payout is made by a reviewer who records the transaction reference.',
+            'Price, seller and payout account always come from server-side data, never from the browser.',
+            'The ledger and order history are append-only: nothing is edited or deleted.'
           ]
         }
       ]
     },
     {
-      id: 'access',
+      id: 'account_setup',
       category: 'getting_started',
-      titleVN: 'Cách Truy Cập và Điều Hướng Trang Tài Liệu',
-      titleEN: 'Access & Documentation Navigation',
-      subVN: 'Hướng dẫn liên kết độc lập, lưu giữ định danh thương hiệu và quay về trang chủ nhanh chóng.',
-      subEN: 'Understand how the documentation layer is mapped and linked from the core landing application.',
-      icon: ExternalLink,
-      content: [
-        {
-          sectionTitleVN: 'Truy cập thông qua liên kết chuyển hướng độc lập',
-          sectionTitleEN: 'Routing to the Independent Docs Path',
-          paragraphsVN: [
-            'Trang Tài liệu (Docs) được phân bổ hoạt động hoàn toàn độc lập với luồng thao tác dự án hằng ngày của Dashboard tài khoản, giúp nhà phát triển dễ dàng tra cứu mà không cần đăng nhập ví hầm hố hay thao tác bất kỳ giao dịch ký quỹ nào.',
-            'Bạn có thể truy cập trực tiếp từ nút "Tài liệu" hoặc "Docs" đặt tại thanh tiêu đề (Header) của website chính. Docs bảo toàn hoàn chỉnh nhận diện thương hiệu với phông chữ cao cấp và bảng phối màu Slate-Cobalt đặc quyền.'
-          ],
-          paragraphsEN: [
-            'The Docs layer is completely independent of the logged-in dashboard workflow, letting developers lookup APIs and integration patterns with no upfront smart contract locks or gas spending.',
-            'You can access it directly via the "Tài liệu" or "Docs" button on the main website Header. The Docs page preserves the brand identity with high-end typography and Slate-Cobalt color schemes.'
-          ]
-        }
-      ]
-    },
-    {
-      id: 'profile',
-      category: 'getting_started',
-      titleVN: 'Thiết Lập Hồ Sơ Độc Lập (Profile Setup)',
-      titleEN: 'User Profile Setup',
-      subVN: 'Cách đăng ký hồ sơ Freelancer chuyên nghiệp hoặc đăng tải yêu cầu dự án/công việc.',
-      subEN: 'Learn how to generate and verify your identity as either a software Creator or a Client.',
-      icon: Settings,
-      content: [
-        {
-          sectionTitleVN: 'Quy trình cho nhà phát triển (Freelancer / Creator)',
-          sectionTitleEN: 'Creator Profiles Configuration',
-          paragraphsVN: [
-            'Để bắt đầu hiển thị trên bảng xếp hạng và tham gia thuật toán ghép cặp AI của Prova, lập trình viên cần:',
-            '1. Tạo hồ sơ cá nhân bằng cách khai báo kỹ năng cốt lõi (Solidity, TypeScript, Web3 UI, Rust, Figma).',
-            '2. Đồng bộ hóa với GitHub cá nhân gần nhất hoặc tải lên tệp zip chứa các đoạn code chất lượng (Proof of Work) để AI tiến hành lập chỉ mục dữ liệu ngữ nghĩa.'
-          ],
-          paragraphsEN: [
-            'To achieve high rankings and qualify for smart contract matches, developers need to:',
-            '1. Register a profile specifying key programming competencies (Solidity, Next.js, Rust, Auditing).',
-            '2. Authenticate their GitHub repository footprints or upload select zip packages representing their actual "Proofs of Work" for our vector indexing model.'
-          ]
-        },
-        {
-          sectionTitleVN: 'Yêu cầu dự án / công việc từ phía khách hàng (Client / Buyer)',
-          sectionTitleEN: 'Client Job & Project Configuration',
-          paragraphsVN: [
-            'Khách hàng (Client/Buyer) cần chuẩn bị đầy đủ mô tả công việc/dự án bao gồm: Phạm vi bàn giao (Scope), Ngân sách ký quỹ ước tính bằng coin, và các ràng buộc về lịch sử hoạt động để AI tự lọc hồ sơ.'
-          ],
-          paragraphsEN: [
-            'Client buyers must prepare comprehensive job milestone criteria outlining deliverables, maximum stablecoin allocations, and preferred candidate trust limits.'
-          ]
-        }
-      ]
-    },
-    {
-      id: 'connect_wallet',
-      category: 'getting_started',
-      titleVN: 'Liên kết ví điện tử (Web3 Wallet Connect)',
-      titleEN: 'Web3 Wallet Connectivity',
-      subVN: 'Hướng dẫn cài đặt, kết nối và quản lý ví an toàn với các mạng blockchain được hỗ trợ.',
-      subEN: 'Complete guide to security setup, gas requirements, and linking decentralized non-custodial wallets.',
+      titleVN: 'Tạo tài khoản',
+      titleEN: 'Create an Account',
+      subVN: 'Đăng nhập không cần mật khẩu, không cần cài ví.',
+      subEN: 'Passwordless sign-in, no wallet install.',
       icon: Key,
       content: [
         {
-          sectionTitleVN: 'Các ví điện tử được hỗ trợ chính thức',
-          sectionTitleEN: 'Supported Non-Custodial Wallets',
+          sectionTitleVN: 'Đăng nhập',
+          sectionTitleEN: 'Signing in',
           paragraphsVN: [
-            'Prova hoàn toàn tương thích với chuẩn ví EVM phổ biến thông qua bộ thư viện hợp nhất. Bạn có thể sử dụng:',
-            '- MetaMask: Tiêu chuẩn vàng cho người dùng máy tính.',
-            '- Rabby Wallet: Đề xuất khuyên dùng vì khả năng mô phỏng giao dịch (Transaction Preview) cực tốt và an toàn.',
-            '- Coinbase Wallet & WalletConnect: Giải pháp tuyệt đối cho người dùng di động.'
+            'Bạn đăng nhập bằng Google, GitHub hoặc mã gửi qua email. Lần đầu đăng nhập, Prova tạo sẵn một ví nhúng cho tài khoản, nên bạn không phải cài hay quản lý ví riêng.',
+            'Bạn có thể liên kết thêm phương thức đăng nhập trong phần Cài đặt để có đường dự phòng. Tài khoản phải giữ ít nhất một phương thức.'
           ],
           paragraphsEN: [
-            'Prova maps directly into industry-standard EVM wallets using unified providers. Supported clients include:',
-            '- MetaMask: The gold standard browser extension.',
-            '- Rabby Wallet: Highly recommended due to integrated Transaction Simulations and visual warning structures.',
-            '- Coinbase Wallet & WalletConnect: Complete compatibility for secure phone logins.'
+            "Sign in with Google, GitHub or a code sent by email. On first sign-in Prova creates an embedded wallet for the account, so there's no wallet to install or manage.",
+            'You can link more login methods in Settings as a backup. An account must keep at least one.'
           ]
         },
         {
-          sectionTitleVN: 'Phí mạng lưới (Gas Fee) và các chain được tích hợp',
-          sectionTitleEN: 'Network Feeds & Active Blockchains',
+          sectionTitleVN: 'Xác minh danh tính',
+          sectionTitleEN: 'Identity verification',
           paragraphsVN: [
-            'Để tiết kiệm chi phí cho cộng đồng lập trình viên Việt Nam, Prova ưu tiên tích hợp trên các lớp mạng có tốc độ cao và phí gas cực rẻ:',
-            '1. Arbitrum One: Phí giao dịch chỉ ~0.01$ một lệnh khóa quỹ.',
-            '2. Avalanche C-Chain: Đảm bảo đúc chứng chỉ NFT bản quyền tức thì, độ tin cậy tuyệt đối.',
-            '3. Polygon PoS & Kroma L2: Mở rộng thanh khoản dồi dào.'
+            'Prova có bước xác minh danh tính (KYC): bạn gửi giấy tờ và ảnh chân dung, nhân viên Prova duyệt thủ công.'
           ],
           paragraphsEN: [
-            'To minimize overhead for developers, Prova integrates clean, low-latency blockchains with negligible transaction fees:',
-            '1. Arbitrum One: Sub-cent execution costs (~$0.01 per lock request).',
-            '2. Avalanche C-Chain: Ideal for immediate and secure NFT copyright tokenization.',
-            '3. Polygon PoS: Deep stablecoin liquidity.'
+            'Prova has an identity check (KYC): you submit an ID document and a selfie, and Prova staff review them by hand.'
           ]
         }
       ]
     },
     {
-      id: 'app_flow',
+      id: 'list_asset',
       category: 'getting_started',
-      titleVN: 'Quy trình Giao dịch & Ký quỹ mẫu',
-      titleEN: 'Core Milestone Transaction Flow',
-      subVN: 'Mô hình 4 bước từ khi đăng dự án cho đến khi tiền được chuyển và NFT được trao tay.',
-      subEN: 'Step-by-step transaction walkthrough mapping deposits, AI audit checks, and final settlement.',
-      icon: Activity,
+      titleVN: 'Đăng tài sản số',
+      titleEN: 'List a Digital Asset',
+      subVN: 'Từ lúc tải file lên đến khi có bản ghi sở hữu.',
+      subEN: 'From upload to ownership record.',
+      icon: FileText,
       content: [
         {
-          sectionTitleVN: 'Kịch bản giao dịch lý tưởng (Happy Path)',
-          sectionTitleEN: 'Standard Milestone Framework',
-          paragraphsVN: [
-            'Vận hành chuẩn của một giao dịch trên Prova diễn ra như sau:',
-            'Bước 1: Hai bên thống nhất công việc. Người mua tiến hành Khoá tiền (Escrow Lock) vào Smart Contract. Tiền được lưu trữ độc lập trên blockchain, không bên nào tự ý rút ra được nếu chưa đạt điều kiện rẽ nhánh.',
-            'Bước 2: Lập trình viên thiết kế, code sản phẩm và thực hiện lệnh "Bàn giao" (Deliver). Code được lưu dưới dạng băm SHA-256 an toàn trên mạng IPFS phi tập trung.',
-            'Bước 3: AI Matching kiểm tra cơ bản chất lượng code và trùng khớp thông số bàn giao, phát tín hiệu đạt yêu cầu cho người mua.',
-            'Bước 4: Người mua đồng ý phê duyệt -> Hợp đồng tự động giải ngân USDC sang ví Freelancer, đồng thời đúc một NFT quyền sở hữu chuyển tiếp thẳng vào ví của Buyer.'
+          sectionTitleVN: 'Các bước',
+          sectionTitleEN: 'Steps',
+          paragraphsVN: ['Khi bạn đăng một tài sản, hệ thống làm lần lượt:'],
+          paragraphsEN: ['When you list an asset, the system does the following in order:'],
+          bulletPointsVN: [
+            'Kiểm tra loại file thật từ nội dung, không tin phần đuôi hay header.',
+            'Tính hash SHA-256 của gói tài sản đã chuẩn hoá, và dấu vân tay nội dung (tree-sitter + winnowing với source code).',
+            'So dấu vân tay với kho có sẵn. Nếu quá giống một tài sản đã đăng, tài sản bị chặn hoặc chuyển cho người duyệt.',
+            'Mã hoá gói tài sản và lưu lên IPFS qua Pinata.',
+            'Đăng ký hash, gốc dấu vân tay và CID vào contract AssetRegistry trên Avalanche.',
+            'Bạn đặt giá bằng VND và mở bán.'
           ],
-          paragraphsEN: [
-            'A standard transaction flow utilizes pre-agreed smart-contract phases:',
-            'Phase 1 - Escrow Lock: Candidate accepts task details, and the Buyer lock-deposits the stablecoin milestones or VND equivalent rate directly into the neutral smart contract.',
-            'Phase 2 - Deliver Proposal: Freelancer builds the asset, compiles, and registers a cryptographically signed file bundle via decentralized IPFS servers.',
-            'Phase 3 - AI Verification: AI models verify source code footprint matching contractual specifications to validate basic code performance.',
-            'Phase 4 - Automatic Release: Buyer confirms work delivery. Funds release instantly from the smart authority to the freelancer wallet while a perpetual copyright NFT is minted for the employer.'
+          bulletPointsEN: [
+            'Checks the real file type from its content, not the extension or header.',
+            "Computes a SHA-256 hash of the normalised asset bundle, plus a content fingerprint (tree-sitter + winnowing for source code).",
+            'Compares the fingerprint with existing assets. If it is too close to a listed one, it is blocked or sent to a reviewer.',
+            'Encrypts the bundle and stores it on IPFS through Pinata.',
+            'Registers the hash, fingerprint root and CID in the AssetRegistry contract on Avalanche.',
+            'You set a price in VND and publish.'
+          ]
+        }
+      ]
+    },
+    {
+      id: 'post_job',
+      category: 'getting_started',
+      titleVN: 'Đăng job và thuê freelancer',
+      titleEN: 'Post a Job and Hire',
+      subVN: 'Đăng job, nhận đề xuất, ký hợp đồng, theo dõi công việc.',
+      subEN: 'Post a job, receive proposals, sign a contract, track the work.',
+      icon: Users,
+      content: [
+        {
+          sectionTitleVN: 'Quy trình',
+          sectionTitleEN: 'Workflow',
+          paragraphsVN: ['Một job đi qua các bước:'],
+          paragraphsEN: ['A job goes through these steps:'],
+          bulletPointsVN: [
+            'Đăng job với mô tả, kỹ năng và ngân sách bằng VND. Job bảo mật có thể yêu cầu freelancer ký NDA trước khi xem chi tiết.',
+            'AI Matching gợi ý freelancer phù hợp. Bạn có thể mời họ ứng tuyển, hoặc chờ đề xuất.',
+            'Chọn đề xuất và ký hợp đồng trên Prova.',
+            'Theo dõi công việc trên bảng task của hợp đồng.'
+          ],
+          bulletPointsEN: [
+            'Post the job with a description, skills and a budget in VND. Confidential jobs can require freelancers to sign an NDA before seeing details.',
+            'AI Matching suggests freelancers who fit. You can invite them to apply, or wait for proposals.',
+            'Pick a proposal and sign a contract on Prova.',
+            "Track the work on the contract's task board."
           ]
         }
       ]
     },
     {
       id: 'matching_logic',
-      category: 'ai_matching',
-      titleVN: 'Thuật toán tìm kiếm & Ghép cặp ngữ nghĩa',
-      titleEN: 'Semantic Vector Matching System',
-      subVN: 'Hiểu chiều sâu khoa học giúp kết nối chính xác yêu cầu dự án / công việc với mã nguồn thực tế.',
-      subEN: 'Technical overview of how semantic models map employers directly to verified skill sets.',
+      category: 'matching',
+      titleVN: 'Cách xếp hạng freelancer',
+      titleEN: 'How Freelancers Are Ranked',
+      subVN: 'Tìm kiếm văn bản BM25, hỗ trợ tiếng Việt.',
+      subEN: 'BM25 text retrieval with Vietnamese support.',
       icon: GitMerge,
       content: [
         {
-          sectionTitleVN: 'Vượt xa phương pháp tìm kiếm từ khóa thông thường',
-          sectionTitleEN: 'Beyond basic keyword string matches',
+          sectionTitleVN: 'Thuật toán',
+          sectionTitleEN: 'Algorithm',
           paragraphsVN: [
-            'Các nền tảng cũ thường khớp nối freelancer qua việc lạm dụng nhồi nhét từ khóa (SEO spam). Prova sử dụng cơ chế nhúng mã nguồn sâu (Semantic Source Embedding using Transformer Models).',
-            'Mô hình xử lý ngôn ngữ tự nhiên phân tích cấu trúc mã nguồn thực tế, tệp tin thiết kế, cấu trúc logic hợp đồng thông minh mà freelancer từng viết để so sánh trực tiếp với mô tả công việc (Job Spec) của người thuê.'
+            'Prova xếp hạng hồ sơ freelancer theo mức khớp với mô tả job bằng BM25, một thuật toán tìm kiếm văn bản. Nội dung tiếng Việt được dịch sang tiếng Anh trước khi so khớp, nên job viết bằng tiếng nào cũng tìm được người phù hợp.',
+            'Mô hình embedding câu (SBERT) chỉ dùng làm phương án dự phòng. Kết quả là gợi ý: bạn vẫn là người chọn.'
           ],
           paragraphsEN: [
-            'Legacy directories connect profiles by simple, easily-manipulated text labels. Prova implements an advanced AI pipeline utilizing semantic source and documentation embeddings.',
-            'These LLMs evaluate the syntactic structures, coding habits, Solidity architectures, or Figma configurations in verified portfolio archives to calculate factual overlap with the project spec.'
-          ]
-        },
-        {
-          sectionTitleVN: 'Chỉ số tương đồng Vector (Cosine Similarity Score)',
-          sectionTitleEN: 'Calculating the Cosine Similarity Metric',
-          paragraphsVN: [
-            'Hệ thống chuyển đổi dữ liệu thành các vector toán học đa chiều. Khi điểm số Cosine Similarity vượt ngưỡng 0.78, AI sẽ đưa hồ sơ đó vào luồng Ưu tiên Ghép cặp (VIP Recommended Suite), tiết kiệm hàng chục giờ phỏng vấn và trao đổi công việc.'
-          ],
-          paragraphsEN: [
-            'Task specifications are converted to multi-dimensional vector inputs. When the Cosine Similarity exceeds a mathematical threshold of 0.78, candidates are instantly highlighted for VIP selection.'
+            'Prova ranks freelancer profiles by how well they match the job description using BM25, a text retrieval algorithm. Vietnamese text is translated to English before matching, so a job written in either language finds the right people.',
+            'A sentence-embedding model (SBERT) is only a fallback. Results are suggestions: you still make the choice.'
           ]
         }
       ]
     },
     {
-      id: 'fairness',
-      category: 'ai_matching',
-      titleVN: 'Đảm bảo sự khách quan và SLA',
-      titleEN: 'Unbiased Algorithms & SLA Metrics',
-      subVN: 'Tính trung thực của AI và cam kết đáp ứng tốc độ phản hồi tối ưu cho mọi người dùng.',
-      subEN: 'Ensuring fair, decentralized review streams free from artificial platform biases.',
-      icon: ShieldAlert,
+      id: 'price_suggestion',
+      category: 'matching',
+      titleVN: 'Gợi ý giá',
+      titleEN: 'Price Suggestions',
+      subVN: 'Giá gợi ý dựa trên các tài sản cùng loại.',
+      subEN: 'Suggested prices come from similar assets.',
+      icon: Activity,
       content: [
         {
-          sectionTitleVN: 'Cam kết Chống Gian Lận (Anti-Slop & Anti-Bias)',
-          sectionTitleEN: 'Eliminating Algorithmic Biases',
+          sectionTitleVN: 'Cách tính',
+          sectionTitleEN: 'How it works',
           paragraphsVN: [
-            'Để bảo vệ các bạn sinh viên tài năng và lập trình viên Việt Nam mới khởi nghiệp, hệ thống ghép cặp AI hoàn toàn loại bỏ các yếu tố can thiệp thương mại. Không có vị trí "Mua quảng cáo" hay tài trợ tài chính để đẩy hồ sơ lên đầu.',
-            'Mọi điểm số đều dựa trên dữ liệu thật, gồm: Số dự án Đã bàn giao thành công, phản hồi đánh giá on-chain từ người mua trước, và đánh giá code trực tiếp.'
+            'Giá gợi ý lấy trung vị giá của các tài sản trong cùng danh mục con. Đây chỉ là điểm tham khảo, bạn tự quyết giá bán.'
           ],
           paragraphsEN: [
-            'To protect student builders and junior devs, commercial rankings are forbidden. There are no paid placements or sponsored listings to float unqualified developers to top-tier feeds.',
-            'Recommender indexes are purely performance-based—determined by historic delivery rates, signed cryptographic client reviews, and direct source code validation.'
+            'The suggested price is the median price of assets in the same subcategory. It is only a reference point: you set the final price.'
           ]
         }
       ]
     },
     {
-      id: 'lifecycle',
-      category: 'escrow',
-      titleVN: 'Chu kỳ năm trạng thái của Smart Contract ký quỹ',
-      titleEN: 'The 5 States of Smart Escrow Locks',
-      subVN: 'Tìm hiểu cặn kẽ về cơ chế mã hóa trạng thái bảo vệ ngân sách giao dịch.',
-      subEN: 'An in-depth look at state-machine design keeping project assets secure at all times.',
+      id: 'payment_flow',
+      category: 'payment',
+      titleVN: 'Vòng đời một đơn hàng',
+      titleEN: 'Order Lifecycle',
+      subVN: 'Từ lúc quét VietQR đến khi người bán nhận tiền.',
+      subEN: 'From scanning VietQR to the seller getting paid.',
       icon: Lock,
       content: [
         {
-          sectionTitleVN: 'Biểu đồ chuyển đổi trạng thái (State-Machine Diagram)',
-          sectionTitleEN: 'FSM Transition Logistics',
+          sectionTitleVN: 'Các trạng thái',
+          sectionTitleEN: 'States',
+          paragraphsVN: ['Mỗi đơn đi qua các trạng thái sau:'],
+          paragraphsEN: ['Each order moves through these states:'],
+          bulletPointsVN: [
+            'Tạo đơn: Prova hiện mã VietQR có sẵn số tiền và mã đơn.',
+            'Thanh toán: bạn quét mã bằng app ngân hàng. Đơn chỉ được ghi nhận đã trả khi ngân hàng gửi webhook có chữ ký.',
+            'CLAIM_WINDOW: bạn tải file ngay, và có một khoảng thời gian để kiểm tra, khiếu nại nếu có vấn đề.',
+            'COMPLETED: bạn xác nhận, hoặc hết thời gian khiếu nại. Người bán được trả tiền, một phần giữ lại thêm một thời gian ngắn (holdback) rồi trả nốt.',
+            'DISPUTED: nếu bạn khiếu nại, nhân viên Prova phân xử. Kết quả là hoàn tiền về đúng nguồn đã trả, hoặc trả cho người bán.'
+          ],
+          bulletPointsEN: [
+            'Created: Prova shows a VietQR code with the amount and order code filled in.',
+            'Payment: you scan the code with your bank app. The order only counts as paid when the bank sends a signed webhook.',
+            'CLAIM_WINDOW: you can download the files right away and have a period to check them and complain if something is wrong.',
+            'COMPLETED: you confirm, or the window ends. The seller is paid, with a portion held back briefly (holdback) and released afterwards.',
+            'DISPUTED: if you complain, Prova staff decide. The outcome is a refund to the original source, or payment to the seller.'
+          ]
+        },
+        {
+          sectionTitleVN: 'Bằng chứng công khai',
+          sectionTitleEN: 'Public proof',
           paragraphsVN: [
-            'Hợp đồng ký quỹ `prova.escrow.sol` được xây dựng dưới dạng máy trạng thái hữu hạn (Finite State Machine) nghiêm ngặt gồm 5 mức:',
-            '1. `AWAITING_DEPOSIT` (Chờ nạp quỹ): Thỏa thuận được lập, chờ Buyer chuyển tài sản khóa vào ví hợp đồng.',
-            '2. `FUNDS_LOCKED` (Trong trạng thái khóa): Tiền đã yên vị bên trong tủ két blockchain, sẵn sàng bảo vệ an toàn cho cả hai bên.',
-            '3. `DELIVERABLE_SUBMITTED` (Đã lưu trữ file bàn giao): Freelancer đẩy mã băm file nguồn (IPFS Hash) lên Hợp đồng.',
-            '4. `REVIEW_AND_VERIFICATION` (Khớp lệnh AI và Duyệt): Buyer kiểm thử, AI hỗ trợ quét bảo mật và cấu trúc code.',
-            '5. `SETTLED` (Hoàn thành & Giải ngân) hoặc `REFUNDED` (Kháng nghị hoàn tiền thành công).'
+            'Mọi thay đổi trạng thái được nối hash, và gốc Merkle được neo lên Avalanche theo định kỳ. Endpoint công khai GET /orders/:id/proof trả bằng chứng, và script verify_proof.py trong repo giúp bạn tự kiểm mà không cần tin Prova.'
           ],
           paragraphsEN: [
-            'The compiled `prova.escrow.sol` smart contract operates as a secure finite state machine preventing arbitrary withdrawals:',
-            '1. `AWAITING_DEPOSIT`: Agreement initialized, await stablecoin deployment coordinates.',
-            '2. `FUNDS_LOCKED`: Capital successfully deposited and locked within the vault bytecodes.',
-            '3. `DELIVERABLE_SUBMITTED`: Creator registers cryptographic proof hashes of deliverables.',
-            '4. `REVIEW_AND_VERIFICATION`: Interactive testing window aided by AI structure analysis.',
-            '5. `SETTLED` & `REFUNDED`: The terminal states—assets flow to developer or revert to buyer.'
+            'Every state change is hash-chained, and the Merkle root is anchored on Avalanche periodically. The public endpoint GET /orders/:id/proof returns the proof, and the verify_proof.py script in the repo lets you check it without trusting Prova.'
           ]
         }
       ]
     },
     {
-      id: 'security',
-      category: 'escrow',
-      titleVN: 'Bảo mật Mật mã học & Kiểm định hợp đồng thông minh',
-      titleEN: 'Cryptographic Security & System Audits',
-      subVN: 'Nền tảng vững chắc cam kết ngăn chặn các cuộc tấn công chiếm đoạt hoặc rò rỉ mã nguồn.',
-      subEN: 'Rigorous engineering benchmarks engineered to insulate contract assets from external threats.',
-      icon: Key,
+      id: 'fees',
+      category: 'payment',
+      titleVN: 'Phí nền tảng',
+      titleEN: 'Platform Fee',
+      subVN: 'Không thu phí tháng. Chỉ thu khi đơn hoàn tất.',
+      subEN: 'No monthly fee. Charged only when an order completes.',
+      icon: Settings,
       content: [
         {
-          sectionTitleVN: 'Kiểm toán Hợp đồng thông minh (Smart Contract Audit)',
-          sectionTitleEN: 'Audited & Verified Safe',
+          sectionTitleVN: 'Mức phí',
+          sectionTitleEN: 'Rate',
           paragraphsVN: [
-            'Chúng tôi hiểu rằng tính an toàn của tài sản là tối thượng. Hợp đồng ký quỹ prova-escrow đã vượt qua các bài kiểm định bảo mật gắt gao tránh các lỗi Re-entrancy, Overflow, hay Logic rò rỉ quỹ từ các nhà kiểm toán bảo mật hàng đầu Việt Nam và quốc tế.',
-            'Bản thân nền tảng hoạt động phi lưu ký (Non-custodial). Đội ngũ sáng lập không giữ Private Key, không có quyền rút tiền hay can thiệp đơn phương vào ngân mã của bạn.'
+            'Prova thu 8% giá trị mỗi đơn hoàn tất, trừ vào tiền người bán nhận. Người mua trả đúng giá niêm yết. Tạo tài khoản, đăng tài sản và đăng job đều miễn phí.',
+            'Ví dụ: đơn 1.000.000 ₫ thì phí là 80.000 ₫, người bán nhận 920.000 ₫.'
           ],
           paragraphsEN: [
-            'Asset protection is non-negotiable. The compiled prova-escrow codebase undergoes continuous fuzzing and formal verification with top auditors to defend against re-entrancy exploits, oracle manipulation, or access bypasses.',
-            'Because we operate as a strictly non-custodial gateway, no private keys or administrative backdoors reside on our servers. The platform team cannot seize or touch locked assets.'
+            'Prova charges 8% of each completed order, deducted from what the seller receives. The buyer pays the listed price. Creating an account, listing assets and posting jobs are free.',
+            'Example: on a 1,000,000 ₫ order the fee is 80,000 ₫ and the seller receives 920,000 ₫.'
           ]
         }
       ]
     },
     {
       id: 'dispute',
-      category: 'escrow',
-      titleVN: 'Cơ chế giải quyết tranh chấp & Trọng tài phi tập trung',
-      titleEN: 'Dispute Handling & Decentralized Arbitration',
-      subVN: 'Phương pháp bảo vệ hai đầu khi xảy ra sự cố trễ kỳ hạn bàn giao hoặc sản phẩm không đạt chuẩn.',
-      subEN: 'Transparent conflict resolution mechanisms mediated by code and neutral DAO consensus.',
+      category: 'payment',
+      titleVN: 'Tranh chấp và vi phạm',
+      titleEN: 'Disputes and Violations',
+      subVN: 'Có người xử lý, có quyền kháng nghị.',
+      subEN: 'Handled by people, with the right to appeal.',
       icon: ShieldAlert,
       content: [
         {
-          sectionTitleVN: 'Bảo chứng thời gian và Hoàn tiền (Time-locked Refund)',
-          sectionTitleEN: 'Time-locked Refund Safety Nets',
+          sectionTitleVN: 'Tranh chấp đơn hàng',
+          sectionTitleEN: 'Order disputes',
           paragraphsVN: [
-            'Mỗi hợp đồng ký quỹ luôn có cấu hình `deadline` (ngày bàn giao khóa). Nếu đến hạn mà Freelancer không thể nộp file và không đưa ra lý do chính đáng, hệ thống cho phép Buyer tự động kích hoạt tiến trình Hoàn trả quỹ (Auto-Refund) mà không mất bất kỳ khoản phí phạt nào.',
-            'Điều này triệt tiêu hoàn toàn rủi ro bị "ngâm tiền" vô thời hạn bởi các đối tác thiếu chuyên nghiệp.'
+            'Trong thời gian khiếu nại, người mua mở tranh chấp kèm lý do và bằng chứng. Nhân viên Prova xem xét hai phía rồi quyết định hoàn tiền hay trả cho người bán. Bên không đồng ý có thể kháng nghị.'
           ],
           paragraphsEN: [
-            'Every block project has an immutable timestamped `deadline`. If a freelancer misses this deadline without presenting logical delays, buyers can execute an automatic one-click rollback refund, restoring 100% of the locked assets.',
-            'This guarantees buyers are never kept waiting indefinitely for delayed assets.'
+            "During the claim window the buyer opens a dispute with a reason and evidence. Prova staff hear both sides and decide whether to refund or pay the seller. Either side can appeal the decision."
           ]
         },
         {
-          sectionTitleVN: 'Trọng tài DAO trung lập (Consensus Arbitration)',
-          sectionTitleEN: 'Decentralized DAO Mediation',
+          sectionTitleVN: 'Báo cáo vi phạm bản quyền',
+          sectionTitleEN: 'Copyright reports',
           paragraphsVN: [
-            'Trong trường hợp hai bên xảy ra tranh chấp về mặt chất lượng kỹ thuật, vụ việc được kết nối với Arbitrator panel - là các chuyên gia nhiều năm kinh nghiệm được bầu chọn từ cộng đồng DAO. Họ sẽ xem xét log bàn giao, IPFS file và đưa ra quyết định đa chữ ký (Multi-sig consensus) khách quan nhất.'
+            'Nếu bạn thấy tài sản sao chép của mình, hãy gửi báo cáo vi phạm. Trong lúc xử lý, bản ghi on-chain của tài sản bị gắn trạng thái DISPUTED.'
           ],
           paragraphsEN: [
-            'If qualitative disagreements manifest, disputes are escalated to a decentralized arbitration panel. These trusted DAO community representatives evaluate IPFS files to execute secure multi-sig voting decisions.'
+            "If you find a copy of your work, file a violation report. While it is reviewed, the asset's on-chain record is marked DISPUTED."
           ]
         }
       ]
     },
     {
-      id: 'nft_ownership',
-      category: 'escrow',
-      titleVN: 'Đúc NFT Chứng minh Quyền sở hữu Tài sản số',
-      titleEN: 'Copyright NFT Licensing Mechanics',
-      subVN: 'Phương pháp lưu trữ file phi tập trung và chuyển nhượng sở hữu vĩnh viễn không thể sao chép.',
-      subEN: 'Learn how decentralized storage transforms deliveries into non-fungible on-chain metadata.',
+      id: 'wallet_demo',
+      category: 'payment',
+      titleVN: 'Ví crypto (bản demo)',
+      titleEN: 'Crypto Wallet (Demo)',
+      subVN: 'Chỉ để trình diễn trên testnet, không có giá trị thật.',
+      subEN: 'For demonstration on testnet only, with no real value.',
+      icon: Globe,
+      content: [
+        {
+          sectionTitleVN: 'Phạm vi',
+          sectionTitleEN: 'Scope',
+          paragraphsVN: [
+            'Kênh thanh toán bằng ví chỉ chạy trên Avalanche Fuji testnet (chain 43113) với AVAX thử nghiệm, không có giá trị và không quy đổi ra VND. Ở môi trường có người dùng thật, kênh này tắt.',
+            'Theo pháp luật Việt Nam hiện hành, tiền mã hoá không được dùng làm phương tiện thanh toán. Prova chỉ mở kênh này cho tiền thật khi luật cho phép.'
+          ],
+          paragraphsEN: [
+            'The wallet payment rail only runs on the Avalanche Fuji testnet (chain 43113) with test AVAX that has no value and is never converted to VND. It is turned off wherever real users are.',
+            'Under current Vietnamese law, crypto cannot be used as a means of payment. Prova will only open this rail to real money once the law allows it.'
+          ]
+        }
+      ]
+    },
+    {
+      id: 'onchain_record',
+      category: 'ownership',
+      titleVN: 'Bản ghi sở hữu chứa gì',
+      titleEN: 'What an Ownership Record Holds',
+      subVN: 'Contract AssetRegistry chỉ lưu cam kết 32 byte, không lưu nội dung.',
+      subEN: 'The AssetRegistry contract stores 32-byte commitments, never content.',
       icon: Award,
       content: [
         {
-          sectionTitleVN: 'Cách đính kèm metadata tệp tin lên Blockchain',
-          sectionTitleEN: 'IPFS Decoupling & Metadata Mapping',
+          sectionTitleVN: 'Các trường',
+          sectionTitleEN: 'Fields',
           paragraphsVN: [
-            'Khi buyer bấm phê duyệt dự án, nền tảng sẽ tự động kích hoạt hợp đồng đúc NFT bản quyền: ',
-            '1. Tệp tin bàn giao (Mã nguồn zip, Thiết kế figma, tệp nén audio) được nén và băm thành mã SHA-256 mã hóa.',
-            '2. Tệp được đẩy thẳng lên mạng lưu trữ dữ liệu vĩnh cửu Web3 IPFS.',
-            '3. Một token ERC-721 với đường dẫn metadata trỏ tới mã băm IPFS được đúc ra, tự động chuyển vào ví của buyer. NFT này đóng vai trò Chứng chỉ Quyền sở hữu bất biến, có giá trị pháp lý số tuyệt đối.'
+            'Mỗi tài sản đã qua kiểm trùng lặp có một bản ghi trong AssetRegistry trên Avalanche. Bản ghi không chứa file hay điểm số, chỉ chứa:'
           ],
           paragraphsEN: [
-            'Upon project clearance, the platform automatically triggers our digital copyright NFT minting sequences:',
-            '1. Deliverables (source archives, Figma layouts, master tracks) are hashed into a cryptographic fingerprint.',
-            '2. The package is preserved permanently across decentralized, distributed IPFS nodes.',
-            '3. An ERC-721 NFT payload linking to the IPFS path is generated on-chain into the employer wallet. This acts as a perpetual digital proof-of-copyright, non-transferable without permission.'
-          ]
-        }
-      ]
-    },
-    {
-      id: 'freelancer_guide',
-      category: 'guides',
-      titleVN: 'Cẩm nang cốt lõi cho Freelancer & Creators',
-      titleEN: 'The Ultimate Playbook for Freelancers & Creators',
-      subVN: 'Cách thức xây dựng uy tín, bàn giao file hợp lệ và rút stablecoin không bị lạm phát tỷ giá.',
-      subEN: 'Instructions on establishing clean on-chain history, submitting proof-of-work, and cash-outs.',
-      icon: Users,
-      content: [
-        {
-          sectionTitleVN: 'Xây dựng hồ sơ thông thạo với mã nguồn sạch',
-          sectionTitleEN: 'Publishing Factual Proofs of Work',
-          paragraphsVN: [
-            'AI Matching lọc hồ sơ của bạn bằng cách đọc thử cấu trúc code bạn đưa lên. Vì vậy, hãy đảm bảo GitHub liên kết của bạn chứa mã nguồn sạch, có tổ chức khoa học, và có tài liệu hướng dẫn cụ thể. Kỹ năng thực tế quan trọng hơn bất kỳ lời quảng cáo tự phong nào.'
+            'Every asset that passes the duplicate check gets a record in AssetRegistry on Avalanche. The record holds no files or scores, only:'
           ],
-          paragraphsEN: [
-            'Our AI broker matches candidate capabilities by directly parsing code configurations. Ensure your connected GitHub indexes host clean, modular, documented source blocks to earn top relevancy points.'
+          bulletPointsVN: [
+            'owner: địa chỉ ví của chủ sở hữu.',
+            'contentHash: SHA-256 của gói tài sản đã chuẩn hoá.',
+            'fingerprintRoot: gốc Merkle của tập dấu vân tay winnowing.',
+            'cid: đường dẫn IPFS tới gói tài sản đã mã hoá.',
+            'committedAt, registeredAt: thời điểm cam kết và thời điểm đăng ký.',
+            'status: ACTIVE, DISPUTED hoặc REVOKED.'
+          ],
+          bulletPointsEN: [
+            "owner: the owner's wallet address.",
+            'contentHash: SHA-256 of the normalised asset bundle.',
+            'fingerprintRoot: Merkle root of the winnowing fingerprint set.',
+            'cid: IPFS pointer to the encrypted bundle.',
+            'committedAt, registeredAt: commit time and registration time.',
+            'status: ACTIVE, DISPUTED or REVOKED.'
           ]
         },
         {
-          sectionTitleVN: 'Bàn giao file đúng đặc quyền mã hóa',
-          sectionTitleEN: 'Submitting Digital Deliveries',
+          sectionTitleVN: 'Vì sao có bước cam kết',
+          sectionTitleEN: 'Why there is a commit step',
           paragraphsVN: [
-            'Hãy nén tệp tin code hoặc file thiết kế của bạn kỹ càng trước khi tải lên. Khi tải hoàn tất, hãy lưu lại IPFS CID (mã băm) hiển thị trong log console phòng khi cần sử dụng làm bằng chứng hòa giải.'
+            'Trước khi công khai, Prova gửi một cam kết (commit) lên chuỗi để khoá mốc thời gian ưu tiên mà chưa lộ nội dung. Khi đăng ký, mốc thời gian này là bằng chứng sớm nhất bạn sở hữu tài sản.'
           ],
           paragraphsEN: [
-            'Compile and archive your asset files fully prior to submission. Once uploaded, take note of the IPFS CID from the active logs for unified records.'
+            'Before anything is public, Prova sends a commitment on-chain to lock a priority timestamp without revealing the content. Once registered, that timestamp is the earliest proof that you owned the asset.'
           ]
         }
       ]
     },
     {
-      id: 'buyer_guide',
-      category: 'guides',
-      titleVN: 'Cẩm nang quản lý dự án dành cho Buyer & Founders',
-      titleEN: 'Project Management Core for Buyers & Founders',
-      subVN: 'Tìm kiếm đối tác, lập trình viên chất lượng nhờ trí tuệ nhân tạo, kiểm duyệt thông minh và phê duyệt giải ngân.',
-      subEN: 'Accelerating startup hire pipelines, using AI verification, is the key to cost-effective scaling.',
-      icon: Award,
+      id: 'verify',
+      category: 'ownership',
+      titleVN: 'Tự kiểm chứng',
+      titleEN: 'Verify It Yourself',
+      subVN: 'Kiểm tra một file có đúng là bản đã đăng ký hay không.',
+      subEN: 'Check whether a file is the registered copy.',
+      icon: Terminal,
       content: [
         {
-          sectionTitleVN: 'Nghệ thuật Viết Job Spec tối ưu cho AI ghép cặp',
-          sectionTitleEN: 'Designing Specifications for AI Matching',
-          paragraphsVN: [
-            'Khi đăng bài viết cần thuê, bạn nên ghi cụ thể những yêu cầu kỹ thuật: ví dụ: "Cần code hợp đồng ERC-20 staking, tối ưu hóa gas, hỗ trợ ví đa chữ ký" thay vì chỉ viết chung chung "Cần tìm lập trình viên blockchain". AI Matching sử dụng các từ ngữ kỹ thuật đặc tả để phân tích ngữ nghĩa, độ tương đồng nâng cao.'
+          sectionTitleVN: 'Ba bước',
+          sectionTitleEN: 'Three steps',
+          paragraphsVN: ['Bạn không cần tin Prova để kiểm tra quyền sở hữu:'],
+          paragraphsEN: ["You don't need to trust Prova to check ownership:"],
+          bulletPointsVN: [
+            'Lấy gói tài sản từ người bán, hoặc từ IPFS theo CID.',
+            'Tính SHA-256 của gói.',
+            'Gọi verifyOwnership(assetId, contentHash) trên AssetRegistry. Nếu khớp, contract trả về chủ sở hữu và mốc thời gian sớm nhất. Nếu không khớp, contract trả về địa chỉ 0.'
           ],
-          paragraphsEN: [
-            'Provide explicit technical parameters within your job posts (e.g., "Require standard ERC-20 staking, gas optimizations, and multi-sig integration") rather than vague summaries. This allows the semantic embeddings to return perfect matches.'
-          ]
-        }
-      ]
-    },
-    {
-      id: 'dao_seats',
-      category: 'guides',
-      titleVN: 'Giải pháp nâng cao dành cho Team Workspace & DAOs',
-      titleEN: 'Enterprise Workspaces & Multi-sig DAO Seats',
-      subVN: 'Cấu hình phê duyệt ngân quỹ tập thể thông qua cơ cấu ví đa tài khoản an toàn bậc nhất.',
-      subEN: 'Collaborative stablecoin allocation managed through multi-signature approval controls.',
-      icon: Settings,
-      content: [
-        {
-          sectionTitleVN: 'Liên kết Ví tổ chức Đa chữ ký (Gnosis Safe / Multi-sig)',
-          sectionTitleEN: 'Autonomous Multi-signature Coordination',
-          paragraphsVN: [
-            'Nền tảng hỗ trợ đắc lực cho các doanh nghiệp và tổ chức DAO lớn khi cho phép liên kết trực tiếp với ví đa chữ ký Gnosis Safe. Quy trình giải phóng tiền ký quỹ hoặc kháng nghị sẽ yêu cầu ít nhất 2 trên 3 (hoặc tùy cấu hình) thành viên ban điều hành ký số xác nhận trên thiết bị phần cứng, giảm thiểu tuyệt đối nguy cơ thất thoát ngân quý tập thể.'
-          ],
-          paragraphsEN: [
-            'Prova provides native integrations with multi-signature organizations (e.g., Gnosis Safe). Escrow releases, adjustments, or dispute approvals are bound to customizable quorum ratios (e.g., 2-of-3 signatures required), safeguarding institutional capital.'
+          bulletPointsEN: [
+            'Get the asset bundle from the seller, or from IPFS using the CID.',
+            'Compute its SHA-256.',
+            'Call verifyOwnership(assetId, contentHash) on AssetRegistry. On a match it returns the owner and the earliest timestamp; otherwise it returns the zero address.'
           ]
         }
       ]
@@ -735,101 +635,49 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
     {
       id: 'api_overview',
       category: 'dev',
-      titleVN: 'Tổng quan về API Tích hợp Sản phẩm',
-      titleEN: 'Programmatic API Integration',
-      subVN: 'Khai thác sức mạnh của AI Matching và truy vấn Smart Contract ngay từ hệ thống của riêng bạn.',
-      subEN: 'Harness the matching power and contract states directly inside your own server-side services.',
-      icon: Terminal,
+      titleVN: 'Định dạng API',
+      titleEN: 'API Format',
+      subVN: 'Mọi request đi qua API Gateway, trả về cùng một dạng.',
+      subEN: 'Every request goes through the API Gateway and returns the same shape.',
+      icon: Code,
       content: [
         {
-          sectionTitleVN: 'Kiến trúc Giao diện Nhập xuất Dữ liệu',
-          sectionTitleEN: 'Structured API Architecture',
+          sectionTitleVN: 'Response envelope',
+          sectionTitleEN: 'Response envelope',
           paragraphsVN: [
-            'Hệ thống API RESTful và GraphQL bảo mật tuyệt đối cho phép các dự án đối tác truy vấn dữ liệu dự án, kiểm tra trạng thái dòng tiền ký quỹ của bất kỳ smart contract escrow nào mà không cần tương tác trực tiếp với RPC node.',
-            'Endpoint API chính: `https://api.prova.xyz/v1/`'
+            'Mọi endpoint trả JSON theo cùng một dạng. Mã trạng thái theo chuẩn REST, cộng thêm 202 khi tác vụ bất đồng bộ đã được nhận, 409 khi trùng, 429 khi vượt rate limit.'
           ],
           paragraphsEN: [
-            'Our robust RESTful and GraphQL API layer allows external platform nodes to query project details, verify escrow balances, and pull user trust logs without manually pinging RPC nodes.',
-            'Primary Endpoint URL: `https://api.prova.xyz/v1/`'
-          ]
-        }
-      ]
-    },
-    {
-      id: 'eip712_auth',
-      category: 'dev',
-      titleVN: 'Cơ chế xác thực không tốn gas với Chữ ký EIP-712',
-      titleEN: 'EIP-712 Gasless Crypto Authentication',
-      subVN: 'Cấu trúc chữ ký dữ liệu số giúp bảo vệ dữ liệu người dùng tuyệt đối mà không mất phí gas.',
-      subEN: 'Sign and verify application actions with standard typed data structures.',
-      icon: Key,
-      content: [
-        {
-          sectionTitleVN: 'Xác thực không tốn phí (Gasless Auth)',
-          sectionTitleEN: 'Safe Typed Signatures',
-          paragraphsVN: [
-            'Mỗi khi đăng nhập hoặc thay đổi cài đặt hồ sơ, bạn không cần trả phí gas mạng lưới. Prova áp dụng chữ ký số theo chuẩn EIP-712, cho phép bạn chứng minh quyền sở hữu địa chỉ ví bằng một lệnh ký trực quan, an toàn trên trình duyệt.',
-            'Hệ thống máy chủ backend sau đó phân tích chữ ký này để cấp mã định danh JWT.'
+            'Every endpoint returns JSON in the same shape. Status codes follow REST, plus 202 when an async task is accepted, 409 on duplicates and 429 when rate limited.'
           ],
-          paragraphsEN: [
-            'Configuring profiles and submitting documents does not consume network gas. We utilize EIP-712 typed-data signatures to let users authenticate ownership of their wallets via simple, secure pop-ups.',
-            'Our backend servers decode the signature payload to issue encrypted session tokens.'
-          ]
-        }
-      ]
-    },
-    {
-      id: 'addresses',
-      category: 'dev',
-      titleVN: 'Registry Địa chỉ Smart Contract đã xác minh',
-      titleEN: 'Verified Smart Contract Addresses',
-      subVN: 'Danh sách địa chỉ Hợp đồng đã xác minh trên các scan explorer chính thức.',
-      subEN: 'Official verified contracts across active blockchain networks.',
-      icon: FileText,
-      content: [
-        {
-          sectionTitleVN: 'Arbitrum và Avalanche Mainnet',
-          sectionTitleEN: 'Core Mainnet Contracts',
-          paragraphsVN: [
-            'Hãy luôn đối chiếu chính xác địa chỉ hợp đồng thông minh để tránh các web mạo danh. Dưới đây là các registry chính thức:',
-          ],
-          paragraphsEN: [
-            'Always inspect network hashes prior to executing code calls. Official verified contracts include:'
-          ],
-          bulletPointsVN: [
-            'Arbitrum Escrow Engine: `0x5b38da6a701c568545dcfcb03fcb875f56beddc4` (Đã xác minh Vyper/Solidity code)',
-            'Avalanche Royalty NFT Mint: `0xbc602b662362b10f27129f12dfcecd0ba7bc201a` (ERC-721 Proof-of-Copyright)',
-            'Arbitrator DAO Consensus Multichain Hub: `0xfda98b5fb11995eb44fe11350548b97ddfca2012`'
-          ],
-          bulletPointsEN: [
-            'Arbitrum One Escrow Engine: `0x5b38da6a701c568545dcfcb03fcb875f56beddc4` (Solidity Verified Bytecode)',
-            'Avalanche C-Chain NFT Proofs: `0xbc602b662362b10f27129f12dfcecd0ba7bc201a` (ERC-721 perpetual royalty standard)',
-            'DAO Arbitration Conciliator Node: `0xfda98b5fb11995eb44fe11350548b97ddfca2012`'
-          ]
+          codeBlock: {
+            language: 'json',
+            code: `{\n  "success": true,\n  "data": {},\n  "error": null,\n  "meta": { "timestamp": "2026-11-04T00:00:00Z", "request_id": "uuid" }\n}`
+          }
         }
       ]
     },
     {
       id: 'code_examples',
       category: 'dev',
-      titleVN: 'Ví dụ lập trình & Tương tác mẫu',
-      titleEN: 'Developer Code Snippets',
-      subVN: 'Mã nguồn trực quan bằng TypeScript giúp lập trình viên viết script tự động tương tác ký quỹ.',
-      subEN: 'Practical coding samples for quick integration with our decentralized framework.',
-      icon: Code,
+      titleVN: 'Đọc AssetRegistry bằng viem',
+      titleEN: 'Reading AssetRegistry with viem',
+      subVN: 'Kiểm tra quyền sở hữu trực tiếp từ chuỗi.',
+      subEN: 'Check ownership straight from the chain.',
+      icon: Terminal,
       content: [
         {
-          sectionTitleVN: 'Truy vấn thông tin ký quỹ qua Ethers/Viem (TypeScript)',
-          sectionTitleEN: 'Fetching Contract Balances via Viem or Ethers.js',
+          sectionTitleVN: 'Ví dụ',
+          sectionTitleEN: 'Example',
           paragraphsVN: [
-            'Đoạn mã mẫu dưới đây thể hiện cách bắt chuỗi sự kiện, kiểm tra số dư và tình trạng khóa quỹ của một Smart Contract tự động:'
+            'Địa chỉ contract khác nhau theo từng môi trường (biến ASSET_REGISTRY_ADDRESS). Thay giá trị bên dưới bằng địa chỉ của môi trường bạn dùng.'
           ],
           paragraphsEN: [
-            'The following production-ready snippet enables developers to fetch milestone balance states programmatically using JavaScript/TypeScript:'
+            'The contract address differs per environment (the ASSET_REGISTRY_ADDRESS variable). Replace the value below with the address for your environment.'
           ],
           codeBlock: {
             language: 'typescript',
-            code: `import { createPublicClient, http, formatUnits } from 'viem';\nimport { arbitrum } from 'viem/chains';\n\nconst ESCROW_ABI = [\n  "function getEscrowDetails(uint256 agreementId) view returns (address buyer, address freelancer, uint256 amount, uint8 state)"\n];\nconst CONTRACT_ADDRESS = "0x5b38da6a701c568545dcfcb03fcb875f56beddc4";\n\nasync function fetchEscrowMilestone(agreementId: number) {\n  const client = createPublicClient({\n    chain: arbitrum,\n    transport: http('https://arb1.etherscan.io/rpc')\n  });\n\n  const details = await client.readContract({\n    address: CONTRACT_ADDRESS,\n    abi: ESCROW_ABI,\n    functionName: 'getEscrowDetails',\n    args: [BigInt(agreementId)]\n  }) as [string, string, bigint, number];\n\n  console.log({ \n    buyer: details[0],\n    freelancer: details[1],\n    amountLocked: formatUnits(details[2], 6) + " USDC",\n    stateIndex: details[3] // 1: FUNDS_LOCKED, 2: DELIVERED, 4: COMPLETED\n  });\n}`
+            code: `import { createPublicClient, http, parseAbi } from 'viem';\nimport { avalancheFuji } from 'viem/chains';\n\nconst REGISTRY = '0x...'; // ASSET_REGISTRY_ADDRESS\nconst abi = parseAbi([\n  'function verifyOwnership(bytes32 assetId, bytes32 contentHash) view returns (address owner, uint64 since)',\n]);\n\nconst client = createPublicClient({ chain: avalancheFuji, transport: http() });\n\nexport async function verify(assetId: \`0x\${string}\`, contentHash: \`0x\${string}\`) {\n  const [owner, since] = await client.readContract({\n    address: REGISTRY, abi, functionName: 'verifyOwnership', args: [assetId, contentHash],\n  });\n  return owner === '0x0000000000000000000000000000000000000000' ? null : { owner, since };\n}`
           }
         }
       ]
@@ -837,26 +685,40 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
     {
       id: 'troubleshoot',
       category: 'faq',
-      titleVN: 'Các thắc mắc thường gặp nhất (FAQ)',
-      titleEN: 'Frequently Answered Questions (FAQ)',
-      subVN: 'Tuyển tập hướng dẫn tự sửa chữa các sự cố giao dịch, ví blockchain hoặc lỗi rớt mạng.',
-      subEN: 'Self-help playbook containing logical responses for transactional warnings.',
+      titleVN: 'Câu hỏi thường gặp',
+      titleEN: 'Frequently Asked Questions',
+      subVN: 'Những câu hỏi hay gặp nhất.',
+      subEN: 'The questions we hear most.',
       icon: HelpCircle,
       content: [
         {
-          sectionTitleVN: 'Hỏi chuyên sâu về nền tảng',
-          sectionTitleEN: 'Platform Deep-dives',
+          sectionTitleVN: 'File của tôi có bị công khai trên IPFS không?',
+          sectionTitleEN: 'Is my file public on IPFS?',
           paragraphsVN: [
-            'Q: Tại sao tôi thấy lỗi "Gas Fee Spike" khi thực hiện ký quỹ vào giờ cao điểm?',
-            'A: Do mạng lưới blockchain đang có lượng giao dịch lớn. Hãy cài đặt thủ công mức phí ga (Gas Limit) cao hơn một chút trong Rabby/MetaMask để lệnh của bạn được thợ đào ưu tiên xác nhận nhanh nhất.',
-            'Q: Code bàn giao của tôi có bị rò rỉ cho bên thứ 3 không?',
-            'A: Không! Tệp tin bàn giao của bạn được băm và mã hóa ở phía client (Client-side Encrypted) trước khi đẩy lên IPFS. Chỉ có người mua nắm giữ giấy chứng nhận bản quyền NFT đích thực mới có thể giải mã khóa để tải file.'
+            'Không. Gói tài sản được mã hoá trước khi lưu lên IPFS. Trên chuỗi chỉ có hash và CID, không có nội dung.'
           ],
           paragraphsEN: [
-            'Q: Why do I encounter a "Gas Limit Reached" error during high network traffic?',
-            'A: Blockchains process transactions dynamically. We recommend temporarily increasing your transaction priority level inside Rabby or MetaMask to accelerate the locking sequence.',
-            'Q: Will my custom intellectual property or source code be leaked on public servers?',
-            'A: Absolutely not! Files are encrypted client-side using industry-leading AES-256 protocols preceding IPFS publication. Only the dedicated employer wallet holding the correct copyright ERC-721 NFT can unlock the decryption keys.'
+            'No. The asset bundle is encrypted before it is stored on IPFS. Only the hash and CID are on-chain, never the content.'
+          ]
+        },
+        {
+          sectionTitleVN: 'Tôi có cần ví crypto không?',
+          sectionTitleEN: 'Do I need a crypto wallet?',
+          paragraphsVN: [
+            'Không. Prova tạo ví nhúng khi bạn đăng nhập, và thanh toán dùng VietQR bằng VND.'
+          ],
+          paragraphsEN: [
+            'No. Prova creates an embedded wallet when you sign in, and payments use VietQR in VND.'
+          ]
+        },
+        {
+          sectionTitleVN: 'Vì sao chưa thanh toán bằng tiền thật được?',
+          sectionTitleEN: "Why can't I pay real money yet?",
+          paragraphsVN: [
+            'Prova đang chạy thử nghiệm. Nhà cung cấp chuyển khoản đang ở chế độ test cho đến khi hoàn tất các yêu cầu pháp lý về trung gian thanh toán.'
+          ],
+          paragraphsEN: [
+            'Prova is in testing. The bank-transfer provider stays in test mode until the legal requirements for payment intermediaries are met.'
           ]
         }
       ]
@@ -941,7 +803,7 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
                 ref={docsSearchInputRef}
                 id="input-docs-search-bar"
                 type="text"
-                placeholder={lang === 'VN' ? "Tìm kiếm tài liệu mật mã, API, hướng dẫn..." : "Search crypto specs, APIs, guides..."}
+                placeholder={lang === 'VN' ? "Tìm tài liệu, API, hướng dẫn..." : "Search docs, APIs, guides..."}
                 value={searchQuery}
                 onFocus={() => setIsDocsSearchFocused(true)}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -1170,7 +1032,7 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
             ref={mobileDocsSearchInputRef}
             id="mobile-input-docs-search"
             type="text"
-            placeholder={lang === 'VN' ? "Tìm kiếm tài liệu mật mã, API..." : "Search docs, APIs, guides..."}
+            placeholder={lang === 'VN' ? "Tìm tài liệu, API, hướng dẫn..." : "Search docs, APIs, guides..."}
             value={searchQuery}
             onFocus={() => setIsDocsSearchFocused(true)}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -1555,12 +1417,12 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
               </div>
               <div>
                 <span className="text-xs font-bold text-text-primary block">
-                  {lang === 'VN' ? 'Mọi điều khoản được thực thi tự động on-chain' : 'Security specifications programmatically isolated'}
+                  {lang === 'VN' ? 'Bản thử nghiệm trên testnet' : 'Testnet beta'}
                 </span>
                 <span className="text-[11px] text-text-muted leading-normal mt-0.5 block max-w-xl">
                   {lang === 'VN' 
-                    ? 'Bạn không bao giờ phải lo lắng về việc giữ quỹ hay nộp sai tài sản, hệ thống hợp đồng thông minh tự động kiểm duyệt bảo vệ quyền lợi minh bạch cho thị trường Freelance.' 
-                    : 'Smart authority bytecode manages escrowed crypto coins entirely, preventing physical team hacks or system downtime limits.'}
+                    ? 'VietQR đang ở chế độ test và ví crypto chỉ là demo trên Avalanche Fuji. Tài liệu này mô tả đúng hệ thống đang chạy; chỗ nào thay đổi sẽ được cập nhật tại đây.' 
+                    : 'VietQR runs in test mode and the crypto wallet is a demo on Avalanche Fuji. These docs describe the running system and are updated here when it changes.'}
                 </span>
               </div>
             </div>
