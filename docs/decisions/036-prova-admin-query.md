@@ -49,7 +49,7 @@ Bốn phần của plan đã code xong, owner duyệt từng phần. Sổ tay: [
 |---|---|
 | user-service, mọi package (cả test tích hợp với Postgres thật) | xanh, usecase 84,3% |
 | api-gateway | xanh |
-| Web `npx vitest run` | 1322/1322; `tsc`, lint (0 lỗi), `next build` xanh |
+| Web `npx vitest run` | 1326/1326 (sau đợt sửa của review cuối); `tsc`, lint (0 lỗi), `next build` xanh |
 | `e2e_admin.py` (stack p3e2e) | 28/28: catalog, job bảo mật, query engine, khoá/mở khoá, dashboard (version, 409), mẫu Tổng quan chạy một lô |
 | `e2e_persona.py` | 10/10 (không giảm) |
 | Gửi đúng các spec web dựng (mọi preset, chip, tìm, trang 2, sort từng cột, trang user, đóng job) lên backend thật | 10/10 |
