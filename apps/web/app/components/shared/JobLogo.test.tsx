@@ -15,16 +15,20 @@ describe('JobLogo', () => {
     expect(img?.getAttribute('width')).toBe('48');
   });
 
-  it('falls back to the initial on error', () => {
-    const { container } = render(<JobLogo job={{ id: 'j1', title: 'landing page', logo_id: 'l1' }} />);
+  it('falls back to the category icon on error', () => {
+    const { container } = render(<JobLogo job={{ id: 'j1', title: 'landing page', logo_id: 'l1', category: 'design' }} />);
     fireEvent.error(container.querySelector('img')!);
     expect(container.querySelector('img')).toBeNull();
-    expect(container.textContent).toBe('L');
+    expect(container.querySelector('svg.lucide-palette')).not.toBeNull();
   });
 
-  it('renders the initial without logo_id', () => {
-    const { container } = render(<JobLogo job={{ id: 'j1', title: '  ứng dụng', logo_id: null }} />);
+  it('renders the category icon without logo_id, a briefcase without a category', () => {
+    const { container } = render(<JobLogo job={{ id: 'j1', title: '  ứng dụng', logo_id: null, category: 'programming' }} />);
     expect(container.querySelector('img')).toBeNull();
-    expect(container.textContent).toBe('Ứ');
+    expect(container.querySelector('svg.lucide-code-xml, svg.lucide-code2, svg.lucide-code-2')).not.toBeNull();
+    cleanup();
+    const bare = render(<JobLogo job={{ id: 'j2', title: 'x', logo_id: null }} />);
+    expect(bare.container.querySelector('svg.lucide-briefcase')).not.toBeNull();
+    expect(bare.container.textContent).toBe('');
   });
 });

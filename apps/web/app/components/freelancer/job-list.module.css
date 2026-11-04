@@ -73,9 +73,6 @@
 .bookmark { display: grid; place-items: center; width: 2.3rem; height: 2.4rem; border-radius: .6rem; border: 1px solid #9ac0ff; color: var(--list-blue); }
 .bookmark[aria-pressed='true'] { background: var(--list-soft); }
 .bookmark[aria-pressed='true'] svg { fill: currentColor; }
-.loadMore { display: flex; justify-content: center; margin: 1rem; }
-.loadMore button { background: var(--list-surface); border: 1px solid var(--list-line); border-radius: .6rem; padding: .6rem 1.5rem; font-size: .8125rem; }
-.loadMore button:disabled { opacity: .6; cursor: wait; }
 .message { display: grid; place-items: center; gap: .7rem; background: var(--list-surface); padding: 3rem 1rem; border-radius: .8rem; font-size: .8rem; color: var(--list-muted); }
 .error { padding: 1rem; background: var(--list-surface); border: 1px solid #dc5b64; border-radius: .7rem; color: #cc334a; font-size: .8rem; margin-bottom: .5rem; }
 .error button { text-decoration: underline; }

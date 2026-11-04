@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Search, SlidersHorizontal, Bookmark, ShieldCheck, Layers, Lock, Users, Zap, ArrowRight, Banknote, Clock3, CalendarDays, ListFilter, BriefcaseBusiness } from 'lucide-react';
 import styles from './job-list.module.css';
 import FreelancerRecommendations from './FreelancerRecommendations';
+import { Pager, usePager } from '../project-ui';
 
 import { errorMessage } from '../../../lib/api';
 import { formatDate } from '../../../lib/format';
@@ -63,6 +64,8 @@ export default function FreelancerJobListView({ lang, theme, onSelectJob }: Free
     ? b.job.budget_max_vnd - a.job.budget_max_vnd
     : sort === 'duration' ? a.job.duration_days - b.job.duration_days
     : (Date.parse(b.job.published_at ?? b.job.created_at) || 0) - (Date.parse(a.job.published_at ?? a.job.created_at) || 0));
+  const pager = usePager(jobs, { hasNextPage, fetchNextPage, isFetchingNextPage },
+    [activeTab, q, selectedSkill, selectedBudget, maxDays, onlyNda, sort].join('|'));
 
   const t = {
     VN: {
@@ -83,7 +86,6 @@ export default function FreelancerJobListView({ lang, theme, onSelectJob }: Free
       tabMusic: "Âm nhạc & Âm thanh",
       
       sortBy: "Sắp xếp: Mới nhất",
-      loadMore: "Xem thêm",
       retry: "Thử lại",
       loading: "Đang tải...",
       guaranteed: "Thanh toán bảo đảm",
@@ -113,7 +115,6 @@ export default function FreelancerJobListView({ lang, theme, onSelectJob }: Free
       tabMusic: "Music & Audio",
       
       sortBy: "Sort by: Newest",
-      loadMore: "Load more",
       retry: "Try again",
       loading: "Loading...",
       guaranteed: "Secure Escrow Payment",
@@ -197,7 +198,7 @@ export default function FreelancerJobListView({ lang, theme, onSelectJob }: Free
           </div>
           {isLoading ? <p role="status" className={styles.message}>{t.loading}</p> : <>
             {error && <div role="alert" className={styles.error}>{errorMessage(error, lang)} <button type="button" onClick={() => refetch()}>{t.retry}</button></div>}
-            {jobs.map(view => {
+            {pager.pageItems.map(view => {
               const { job } = view;
               const saved = bookmarkedJobs.includes(job.id);
               return <article key={job.id} className={styles.job} aria-label={job.title} onClick={() => onSelectJob(view)}>
@@ -222,7 +223,7 @@ export default function FreelancerJobListView({ lang, theme, onSelectJob }: Free
               </article>;
             })}
             {!error && jobs.length === 0 && <div className={styles.message}><Layers aria-hidden="true" /><p>{isVN ? 'Không tìm thấy công việc nào phù hợp.' : 'No jobs found matching your criteria.'}</p></div>}
-            {hasNextPage && <div className={styles.loadMore}><button type="button" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>{isFetchingNextPage ? t.loading : t.loadMore}</button></div>}
+            <Pager pager={pager} lang={lang} />
           </>}
         </section>
 

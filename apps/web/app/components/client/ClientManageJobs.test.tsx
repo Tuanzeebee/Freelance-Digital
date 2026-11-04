@@ -175,12 +175,12 @@ describe('ClientManageJobs', () => {
     expect(nav.applicants).toHaveBeenCalledWith(m.items[0], 'viewers');
   });
 
-  it('trash button hands the JobView to the close screen; load more fetches the next page', () => {
+  it('trash button hands the JobView to the close screen; next page fetches the next server page', () => {
     m.hasNextPage = true;
     const nav = renderView();
     fireEvent.click(screen.getAllByTitle('Đóng / Xóa Job')[0]);
     expect(nav.close).toHaveBeenCalledWith(m.items[0]);
-    fireEvent.click(screen.getByRole('button', { name: 'Xem thêm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
     expect(m.fetchNextPage).toHaveBeenCalled();
   });
 
@@ -190,16 +190,29 @@ describe('ClientManageJobs', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Đã đóng/ }));
     expect(screen.getByText('Chưa thấy job nào trong các trang đã tải')).toBeTruthy();
     expect(screen.queryByText('Không tìm thấy Job nào')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Xem thêm' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Trang sau' })).toBeTruthy();
   });
 
-  it('no Load more on the always-empty In progress / Completed tabs', () => {
+  it('shows 7 jobs a page; another tab goes back to page 1', () => {
+    m.items = Array.from({ length: 8 }, (_, i) => view(job({ id: `p${i}`, title: `Job số ${i + 1}`, created_at: `2026-10-${String(20 - i).padStart(2, '0')}T03:00:00Z` })));
+    renderView();
+    expect(screen.getByText('Job số 7')).toBeTruthy();
+    expect(screen.queryByText('Job số 8')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '2' }));
+    expect(screen.getByText('Job số 8')).toBeTruthy();
+    expect(screen.queryByText('Job số 1')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: /Nháp/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Tất cả/ }));
+    expect(screen.getByText('Job số 1')).toBeTruthy();
+  });
+
+  it('no pager on the always-empty In progress / Completed tabs', () => {
     m.hasNextPage = true;
     renderView();
     fireEvent.click(screen.getByRole('tab', { name: /thực hiện/ }));
-    expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Trang sau' })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: /hoàn thành/i }));
-    expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Trang sau' })).toBeNull();
   });
 
   it('a failed background refetch keeps the loaded list and shows a small error', () => {
