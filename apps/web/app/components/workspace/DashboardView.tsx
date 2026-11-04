@@ -23,7 +23,6 @@ import ClientCloseJob from '../client/ClientCloseJob';
 import EscrowView from './EscrowView';
 import DisputeView from '../admin/DisputeView';
 import KycReviewView from '../admin/KycReviewView';
-import AdminWorkspaceView from '../admin/AdminWorkspaceView';
 import WorkspaceShell from './WorkspaceShell';
 import ContractsView from '../contracts/ContractsView';
 import InProgressView from '../contracts/InProgressView';
@@ -89,19 +88,18 @@ interface DashboardViewProps {
   theme: 'light' | 'dark';
   setTheme?: (theme: 'light' | 'dark') => void;
   initialActiveSidebar?: string;
-  initialUserRole?: 'client' | 'freelancer' | 'admin';
+  initialUserRole?: 'client' | 'freelancer';
 }
 
 export default function DashboardView({ 
   lang, 
-  onBack, 
   theme,
   setTheme,
   initialActiveSidebar,
   initialUserRole
 }: DashboardViewProps) {
-  // Dual-role selection: 'client', 'freelancer', or 'admin' matching mockup roles
-  const [userRole, setUserRole] = useState<'client' | 'freelancer' | 'admin'>(initialUserRole || 'client');
+  // Dual-role selection; Prova Admin is its own view (ClientLayout, isAdmin).
+  const [userRole, setUserRole] = useState<'client' | 'freelancer'>(initialUserRole || 'client');
   
   // Active sub-page tab state. Default depends on the active role
   const [activeSidebar, setActiveSidebarState] = useState<string>(initialActiveSidebar || (initialUserRole === 'freelancer' ? 'job-recommendations' : 'post-job'));
@@ -402,20 +400,6 @@ export default function DashboardView({
       }
     }
   }[lang];
-
-  if (userRole === 'admin') {
-    return (
-      <AdminWorkspaceView 
-        lang={lang} 
-        theme={theme} 
-        setTheme={setTheme}
-        onBack={onBack ? onBack : () => {
-          setUserRole('client');
-          setActiveSidebar('post-job');
-        }} 
-      />
-    );
-  }
 
   const roleSwitch = (mobile: boolean) => (
     <div className={mobile

@@ -6,6 +6,11 @@ import { readNav, requestOpen, useOpenRequests, writeNav } from './nav';
 describe('nav (screen mirrored in the URL so a reload lands on it)', () => {
   afterEach(() => window.history.replaceState(null, '', '/'));
 
+  it('TestNav_AdminUserDetail_RoundTripsTheUser', () => {
+    writeNav({ v: 'admin', tab: 'admin-user', user: 'u-1' });
+    expect(readNav()).toEqual({ v: 'admin', tab: 'admin-user', user: 'u-1' });
+  });
+
   it('round-trips the screen through the query string', () => {
     writeNav({ v: 'dashboard', role: 'client', tab: 'apply-job', job: 'j-1' });
     expect(window.location.search).toBe('?v=dashboard&role=client&tab=apply-job&job=j-1');

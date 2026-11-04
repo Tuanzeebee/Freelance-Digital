@@ -1,0 +1,68 @@
+import React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+
+import type { Session } from '../../../lib/session';
+import AdminWorkspaceView from './AdminWorkspaceView';
+
+const m = vi.hoisted(() => ({ session: null as Session | null }));
+vi.mock('../../../lib/session', async (orig) => ({ ...(await orig<typeof import('../../../lib/session')>()), useSession: () => m.session }));
+vi.mock('./KycReviewView', () => ({ default: () => <div data-testid="kyc-review" /> }));
+vi.mock('./AdminDemoFlows', () => ({ default: () => <div data-testid="demo-flows" /> }));
+
+const admin = (permissions: string[], roles = ['ADMIN']): Session =>
+  ({ accountId: 'a', email: '', displayName: 'Ad', roles, wallets: [], createdAt: 0, permissions });
+
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, '', '/');
+});
+
+describe('AdminWorkspaceView (Prova Admin)', () => {
+  it('TestAdminWorkspace_Sidebar_ThreeGroupsAndDashboardByDefault', () => {
+    m.session = admin(['ADMIN_VIEW_ALL', 'KYC_REVIEW_ALL']);
+    render(<AdminWorkspaceView lang="VN" theme="light" />);
+    for (const t of ['TỔNG QUAN', 'QUẢN LÝ', 'DEMO (MÔ PHỎNG)']) expect(screen.getByText(t)).toBeTruthy();
+    expect(document.querySelector('[data-workspace-page="admin/admin-dashboard"]')).toBeTruthy();
+    expect(screen.getByText('Prova Admin')).toBeTruthy();
+    expect(screen.getAllByText('Người dùng').length).toBeGreaterThan(0);
+  });
+
+  it('TestAdminWorkspace_English_Labels', () => {
+    m.session = admin(['ADMIN_VIEW_ALL']);
+    render(<AdminWorkspaceView lang="EN" theme="light" />);
+    for (const t of ['OVERVIEW', 'MANAGE', 'DEMO (SIMULATED)']) expect(screen.getByText(t)).toBeTruthy();
+  });
+
+  it('TestAdminWorkspace_KycTab_NeedsThePermission', () => {
+    m.session = admin(['ADMIN_VIEW_ALL', 'KYC_REVIEW_ALL']);
+    render(<AdminWorkspaceView lang="VN" theme="light" initialTab="kyc-review" />);
+    expect(screen.getByTestId('kyc-review')).toBeTruthy();
+    cleanup();
+    m.session = admin(['ADMIN_VIEW_ALL']);
+    render(<AdminWorkspaceView lang="VN" theme="light" initialTab="kyc-review" />);
+    expect(screen.queryByTestId('kyc-review')).toBeNull();
+    expect(screen.queryByText('Duyệt KYC')).toBeNull();
+    expect(document.querySelector('[data-workspace-page="admin/admin-dashboard"]')).toBeTruthy();
+  });
+
+  it('TestAdminWorkspace_DemoTab_IsLabelledAndMirrorsTheUrl', async () => {
+    m.session = admin(['ADMIN_VIEW_ALL']);
+    render(<AdminWorkspaceView lang="VN" theme="light" />);
+    fireEvent.click(screen.getAllByText('Luồng mô phỏng')[0]);
+    expect(await screen.findByTestId('demo-flows')).toBeTruthy();
+    expect(new URLSearchParams(window.location.search).get('tab')).toBe('demo-flows');
+  });
+
+  it('TestAdminWorkspace_UnknownTab_FallsBackToTheDashboard', () => {
+    m.session = admin(['ADMIN_VIEW_ALL']);
+    render(<AdminWorkspaceView lang="VN" theme="light" initialTab="verify" />);
+    expect(document.querySelector('[data-workspace-page="admin/admin-dashboard"]')).toBeTruthy();
+  });
+
+  it('TestAdminWorkspace_RoleBadge_ShowsSuperAdmin', () => {
+    m.session = admin(['ADMIN_VIEW_ALL'], ['CLIENT', 'SUPER_ADMIN']);
+    render(<AdminWorkspaceView lang="VN" theme="light" />);
+    expect(screen.getByText('SUPER_ADMIN')).toBeTruthy();
+  });
+});
