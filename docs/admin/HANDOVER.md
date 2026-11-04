@@ -18,7 +18,7 @@
 8. **Audit chỉ ghi dataset và tên cột**, không ghi giá trị lọc (có thể là email).
 9. **Route admin đăng ký từng cái kèm guard**, không bao giờ `Group("/admin", guards...)`: Fiber sẽ gắn guard lên mọi `/admin/*`, kể cả `/admin/kyc` (quyền `KYC_REVIEW_ALL`).
 10. **Khoá tài khoản chỉ với user thường** (mọi role thuộc `{GUEST, CLIENT, FREELANCER, BOTH}`), không tự khoá mình. Mọi chỗ đọc trạng thái khoá dùng `accountIsBanned(acct, now)`, không đọc `acct.IsBanned` trần.
-11. **Dashboard sửa theo `version`:** `PUT` gửi `version` đang giữ, sai thì 409 `DASHBOARD_CONFLICT`. Web không có nút ghi đè.
+11. **Dashboard sửa theo `version`:** `PUT` gửi `version` đang giữ, sai thì 409 `DASHBOARD_CONFLICT`. Web không có nút ghi đè. Đang có thay đổi chưa lưu thì rời tab hay đóng trang đều được hỏi lại; "Sửa truy vấn" bị khoá tới khi lưu hoặc huỷ.
 12. **Web: `isAdmin(session)` (`lib/session.ts`) là nơi duy nhất quyết định ai vào Prova Admin.** Ẩn nút theo `permissions` chỉ là giao diện; server luôn kiểm quyền thật.
 
 ## 2. Bản đồ code
@@ -65,7 +65,7 @@ Không phải sửa query engine. View mới hiện trong catalog sau tối đa 
 - **Thêm cột ở cuối view:** `CREATE OR REPLACE VIEW` được.
 - **Bỏ, đổi tên, đổi kiểu hoặc đổi thứ tự cột:** Postgres không cho `CREATE OR REPLACE`. Phải `DROP VIEW` rồi `CREATE VIEW` lại **kèm GRANT** trong cùng một migration; migration down phải tạo lại view cũ (cũng kèm GRANT).
 - **Đổi bảng gốc mà view đang dùng** (xoá/đổi tên cột): migration của service đó fail. Đây là chủ đích, sửa view trong cùng migration.
-- Widget đã lưu mà dùng cột bị bỏ: chỉ widget đó báo lỗi (`results[i].error`), dashboard vẫn hiện các widget khác. Sửa bằng nút "Sửa truy vấn" trên widget ở chế độ *Sửa*. Lưu dashboard với widget hỏng sẽ bị 400 (server kiểm lại từng widget).
+- Widget đã lưu mà dùng cột bị bỏ: chỉ widget đó báo lỗi (`results[i].error`), dashboard vẫn hiện các widget khác. Sửa bằng nút "Sửa truy vấn" trên widget ở chế độ *Sửa*. Khi lưu, server chỉ kiểm query của widget mới hoặc vừa đổi; widget cũ giữ nguyên id và query thì không chặn việc đổi tên, đổi thứ tự (mỗi lần chạy vẫn kiểm lại).
 
 ## 5. API
 
