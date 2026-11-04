@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Elevation shadows. Mirrors `DESIGNMobile.md` § 6.
+/// Elevation shadows. Documented in `apps/mobile/DESIGN.md`.
 class AppShadows {
   AppShadows._();
 

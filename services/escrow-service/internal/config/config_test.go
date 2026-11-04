@@ -2,6 +2,7 @@ package config
 
 import (
 	"encoding/base64"
+	"os"
 	"testing"
 )
 
@@ -25,5 +26,111 @@ func TestLoad_PaymentChain_ProductionFujiOnly(t *testing.T) {
 	t.Setenv("PAYMENT_CHAIN_ID", "31337") // a local Anvil
 	if _, err := Load(); err != nil {
 		t.Fatalf("development rejected a local chain: %v", err)
+	}
+}
+
+// prodEnv sets the minimum environment production needs to start.
+func prodEnv(t *testing.T) {
+	t.Helper()
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("INTERNAL_HMAC_SECRET", "s")
+	t.Setenv("ESCROW_DATA_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
+}
+
+func TestLoad_ProductionSePayWithPlaceholderAccount_Refused(t *testing.T) {
+	prodEnv(t)
+	t.Setenv("SEPAY_WEBHOOK_SECRET", "x")
+	t.Setenv("VIETQR_ACCOUNT_NAME", "Cong Ty ABC")
+	t.Setenv("VIETQR_ACCOUNT_NO", "0000000000")
+	if _, err := Load(); err == nil {
+		t.Fatal("production accepted the placeholder account number")
+	}
+	t.Setenv("VIETQR_ACCOUNT_NO", "123456789")
+	if _, err := Load(); err != nil {
+		t.Fatalf("production rejected a real account: %v", err)
+	}
+}
+
+func TestLoad_ProductionSePayWithDefaultAccountName_Refused(t *testing.T) {
+	prodEnv(t)
+	t.Setenv("SEPAY_WEBHOOK_SECRET", "x")
+	t.Setenv("VIETQR_ACCOUNT_NO", "123456789")
+	t.Setenv("VIETQR_ACCOUNT_NAME", "FDASMART SANDBOX")
+	if _, err := Load(); err == nil {
+		t.Fatal("production accepted the default account name")
+	}
+}
+
+func TestLoad_SePayWithEmptyAccount_Refused(t *testing.T) {
+	// A SePay provider built with an empty account would match any payload's empty accountNumber.
+	for _, env := range []string{"development", "production"} {
+		prodEnv(t)
+		t.Setenv("APP_ENV", env)
+		t.Setenv("SEPAY_WEBHOOK_SECRET", "x")
+		t.Setenv("VIETQR_ACCOUNT_NAME", "Cong Ty ABC")
+		t.Setenv("VIETQR_ACCOUNT_NO", "") // unset must not fall back to the placeholder
+		if _, err := Load(); err == nil {
+			t.Fatalf("%s: SePay started with a blank account", env)
+		}
+	}
+}
+
+func TestLoad_ProductionWithoutSandboxSecret_Starts(t *testing.T) {
+	prodEnv(t)
+	t.Setenv("SANDBOX_WEBHOOK_SECRET", "")
+	if _, err := Load(); err != nil {
+		t.Fatalf("production needs no sandbox secret: %v", err)
+	}
+}
+
+func TestConfig_SandboxWebhook_OnlyDevelopmentOrTest(t *testing.T) {
+	for env, want := range map[string]bool{"development": true, "test": true,
+		"staging": false, "production": false, "": false, "prod": false, "dev2": false} {
+		c := &Config{AppEnv: env}
+		if got := c.SandboxWebhook(); got != want {
+			t.Errorf("SandboxWebhook APP_ENV=%q: %v, want %v", env, got, want)
+		}
+		// /dev/simulate-payment funds an order unsigned, so it shares the allow-list.
+		if got := c.DevRoutes(); got != want {
+			t.Errorf("DevRoutes APP_ENV=%q: %v, want %v", env, got, want)
+		}
+	}
+}
+
+// FI1: unset or empty APP_ENV must not enable the sandbox webhook (public default
+// secret) or /dev/simulate-payment, and must not stop the service from starting.
+func TestLoad_AppEnvUnset_SandboxAndDevRoutesOff(t *testing.T) {
+	t.Setenv("ESCROW_DATA_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	for name, set := range map[string]func(){
+		"empty": func() { t.Setenv("APP_ENV", "") },
+		"unset": func() { t.Setenv("APP_ENV", "x"); os.Unsetenv("APP_ENV") },
+	} {
+		set()
+		c, err := Load()
+		if err != nil {
+			t.Fatalf("%s: Load failed: %v", name, err)
+		}
+		if c.SandboxWebhook() || c.DevRoutes() {
+			t.Errorf("%s APP_ENV: sandbox=%v dev=%v, want both off", name, c.SandboxWebhook(), c.DevRoutes())
+		}
+	}
+	t.Setenv("APP_ENV", "development")
+	if c, err := Load(); err != nil || !c.SandboxWebhook() || !c.DevRoutes() {
+		t.Fatalf("explicit development must enable both: %v", err)
+	}
+}
+
+// FI3: trailing whitespace on the account would make every credit "not our account".
+func TestLoad_SePayAccountWithWhitespace_Trimmed(t *testing.T) {
+	prodEnv(t)
+	t.Setenv("SEPAY_WEBHOOK_SECRET", "x")
+	t.Setenv("VIETQR_ACCOUNT_NAME", "Cong Ty ABC")
+	t.Setenv("VIETQR_ACCOUNT_NO", "123456789 \t")
+	c, err := Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if c.VietQRAccountNo != "123456789" {
+		t.Errorf("account = %q, want trimmed", c.VietQRAccountNo)
 	}
 }

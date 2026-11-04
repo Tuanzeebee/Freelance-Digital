@@ -20,10 +20,14 @@ import (
 )
 
 // These paths are decided before any usecase runs, so no DB is needed.
-func newApp(dev bool) *fiber.App {
+func newApp(dev bool, sepay *provider.SePay) *fiber.App {
+	return newAppSandbox(dev, true, sepay)
+}
+
+func newAppSandbox(dev, sandboxWebhook bool, sepay *provider.SePay) *fiber.App {
 	app := fiber.New()
-	(&Handler{Sandbox: provider.NewSandbox("secret", "970422", "1", "X"), DevRoute: dev, ChainID: 43113}).
-		Register(app, goauth.InternalAuth("hmac"))
+	(&Handler{Sandbox: provider.NewSandbox("secret", "970422", "1", "X"), SePay: sepay, SandboxWebhook: sandboxWebhook,
+		DevRoute: dev, ChainID: 43113}).Register(app, goauth.InternalAuth("hmac"))
 	return app
 }
 
@@ -52,7 +56,7 @@ func errCode(env map[string]any) string {
 }
 
 func TestWebhook_BadSignatureOrProvider_RejectedBeforeAnyWrite(t *testing.T) {
-	app := newApp(false)
+	app := newApp(false, nil)
 	body := `{"txn_id":"T","amount":1,"content":"x","received_at":"2026-09-28T10:00:00Z"}`
 	if code, env := do(t, app, "POST", "/api/v1/payments/webhook/sandbox", body,
 		map[string]string{provider.SignatureHeader: "00"}); code != 401 || errCode(env) != "BAD_SIGNATURE" {
@@ -73,7 +77,7 @@ func TestWebhook_BadSignatureOrProvider_RejectedBeforeAnyWrite(t *testing.T) {
 }
 
 func TestOrders_WithoutSignedIdentity_Unauthorized(t *testing.T) {
-	app := newApp(true)
+	app := newApp(true, nil)
 	// forged raw identity header without the gateway HMAC
 	if code, _ := do(t, app, "POST", "/api/v1/orders", `{}`, map[string]string{"X-User-ID": "6f1c1f5e-0b0a-4c1e-9a53-0b1d2f3a4b5c"}); code != 401 {
 		t.Fatalf("forged identity: %d", code)
@@ -131,11 +135,84 @@ func TestPaymentMethods_WalletOnlyWithTreasury(t *testing.T) {
 	}
 }
 
-func TestSimulatePayment_OnlyOutsideProduction(t *testing.T) {
-	if code, _ := do(t, newApp(false), "POST", "/api/v1/dev/simulate-payment", `{}`, nil); code != 404 {
-		t.Fatalf("production must not serve /dev: %d", code)
+func TestSimulatePayment_OnlyWhenDevRouteEnabled(t *testing.T) {
+	if code, _ := do(t, newApp(false, nil), "POST", "/api/v1/dev/simulate-payment", `{}`, nil); code != 404 {
+		t.Fatalf("DevRoute off must not serve /dev: %d", code)
 	}
-	if code, _ := do(t, newApp(true), "POST", "/api/v1/dev/simulate-payment", `{}`, nil); code != 401 {
+	if code, _ := do(t, newApp(true, nil), "POST", "/api/v1/dev/simulate-payment", `{}`, nil); code != 401 {
 		t.Fatalf("dev route still needs identity: %d", code)
+	}
+}
+
+const sepayAccount = "0123456789"
+
+// sepayHeaders signs body the way SePay does, now.
+func sepayHeaders(sp *provider.SePay, body string) map[string]string {
+	ts := strconv.FormatInt(time.Now().Unix(), 10)
+	return map[string]string{provider.SePaySignatureHeader: sp.Sign(ts, []byte(body)), provider.SePayTimestampHeader: ts}
+}
+
+const sepayOutgoing = `{"id":1,"accountNumber":"` + sepayAccount + `","transactionDate":"2026-10-29 10:00:00","content":"x","transferType":"out","transferAmount":1000}`
+
+func TestWebhook_SePayDisabled_NotFound(t *testing.T) {
+	code, env := do(t, newApp(false, nil), "POST", "/api/v1/payments/webhook/sepay", sepayOutgoing, nil)
+	if code != 404 || errCode(env) != "UNKNOWN_PROVIDER" {
+		t.Fatalf("sepay not configured: %d %v", code, env)
+	}
+}
+
+func TestWebhook_SePayBadSignature_Unauthorized(t *testing.T) {
+	app := newApp(false, provider.NewSePay("s3cret", sepayAccount))
+	hdr := map[string]string{provider.SePaySignatureHeader: "sha256=00", provider.SePayTimestampHeader: strconv.FormatInt(time.Now().Unix(), 10)}
+	if code, env := do(t, app, "POST", "/api/v1/payments/webhook/sepay", sepayOutgoing, hdr); code != 401 || errCode(env) != "BAD_SIGNATURE" {
+		t.Fatalf("bad signature: %d %v", code, env)
+	}
+	if code, _ := do(t, app, "POST", "/api/v1/payments/webhook/sepay", sepayOutgoing, nil); code != 401 {
+		t.Fatalf("unsigned: %d", code)
+	}
+}
+
+// Funding is nil: reaching Fund would panic.
+func TestWebhook_SePayOutgoing_200IgnoredBeforeAnyWrite(t *testing.T) {
+	sp := provider.NewSePay("s3cret", sepayAccount)
+	code, env := do(t, newApp(false, sp), "POST", "/api/v1/payments/webhook/sepay", sepayOutgoing, sepayHeaders(sp, sepayOutgoing))
+	data, _ := env["data"].(map[string]any)
+	if code != 200 || env["success"] != true || data["ignored"] != true {
+		t.Fatalf("outgoing: %d %v", code, env)
+	}
+}
+
+func TestWebhook_SePayOutgoingBadSignature_Unauthorized(t *testing.T) {
+	sp := provider.NewSePay("s3cret", sepayAccount)
+	hdr := sepayHeaders(provider.NewSePay("other", sepayAccount), sepayOutgoing)
+	if code, env := do(t, newApp(false, sp), "POST", "/api/v1/payments/webhook/sepay", sepayOutgoing, hdr); code != 401 || errCode(env) != "BAD_SIGNATURE" {
+		t.Fatalf("outgoing with a bad signature must not look ignored: %d %v", code, env)
+	}
+}
+
+func TestWebhook_SePaySignedBadPayload_BadRequest(t *testing.T) {
+	sp := provider.NewSePay("s3cret", sepayAccount)
+	body := `not json`
+	if code, env := do(t, newApp(false, sp), "POST", "/api/v1/payments/webhook/sepay", body, sepayHeaders(sp, body)); code != 400 || errCode(env) != "BAD_PAYLOAD" {
+		t.Fatalf("signed garbage: %d %v", code, env)
+	}
+}
+
+func TestWebhook_SandboxInStagingProductionOrUnknownEnv_NotFound(t *testing.T) {
+	body := `{"txn_id":"T","amount":1,"content":"x","received_at":"2026-09-28T10:00:00Z"}`
+	sig := provider.NewSandbox("secret", "", "", "").Sign([]byte(body))
+	hdr := map[string]string{provider.SignatureHeader: sig}
+	// The Config.SandboxWebhook table covers which envs turn this off; here the handler honours the flag.
+	if code, env := do(t, newAppSandbox(false, false, nil), "POST", "/api/v1/payments/webhook/sandbox", body, hdr); code != 404 || errCode(env) != "UNKNOWN_PROVIDER" {
+		t.Fatalf("sandbox off: %d %v", code, env)
+	}
+}
+
+// Sandbox off must not take SePay down with it; "out" is answered without a DB.
+func TestWebhook_SePayWorksWhenSandboxOff(t *testing.T) {
+	sp := provider.NewSePay("s3cret", sepayAccount)
+	code, env := do(t, newAppSandbox(false, false, sp), "POST", "/api/v1/payments/webhook/sepay", sepayOutgoing, sepayHeaders(sp, sepayOutgoing))
+	if data, _ := env["data"].(map[string]any); code != 200 || data["ignored"] != true {
+		t.Fatalf("sepay with sandbox off: %d %v", code, env)
 	}
 }

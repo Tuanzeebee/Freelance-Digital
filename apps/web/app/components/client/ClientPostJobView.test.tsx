@@ -129,7 +129,8 @@ const publishButton = () => screen.getByRole('button', { name: /Xác nhận & Đ
 /** Ticks the commitment box on step 5; it is never pre-ticked. */
 const agree = () => fireEvent.click(screen.getByLabelText(/Tôi cam kết thông tin job/));
 
-describe('ClientPostJobView', () => {
+// Multi-step wizard flows take ~1s alone but blow past the 5s default under full-suite load.
+describe('ClientPostJobView', { timeout: 20_000 }, () => {
   beforeEach(() => {
     vi.clearAllMocks();
     m.jobView = undefined;

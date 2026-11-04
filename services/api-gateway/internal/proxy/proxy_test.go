@@ -119,6 +119,7 @@ func TestRegister_RoutesEscrowPathsToEscrowService(t *testing.T) {
 	}{
 		// provider webhook: no JWT, the provider signature is checked downstream
 		{"POST", "/api/v1/payments/webhook/sandbox", false, 200, "escrow"},
+		{"POST", "/api/v1/payments/webhook/sepay", false, 200, "escrow"},
 		{"GET", "/api/v1/orders/123/proof", false, 200, "escrow"},
 		{"POST", "/api/v1/orders/123/proof", false, 401, ""},
 		{"POST", "/api/v1/orders", false, 401, ""},

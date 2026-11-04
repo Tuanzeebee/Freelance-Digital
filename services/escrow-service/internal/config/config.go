@@ -7,6 +7,7 @@ import (
 	"os"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -42,6 +43,10 @@ type Config struct {
 	VietQRAccountName string
 	SandboxSecret     string
 
+	// SePaySecret verifies SePay bank-transfer webhooks (HMAC). Empty disables the
+	// route. Test mode only until a new ADR allows real money.
+	SePaySecret string
+
 	// ONCHAIN_WALLET (demo only, ADR-011): public treasury address on Fuji.
 	// Empty disables the rail; keep it empty wherever real users pay.
 	ChainID  int64
@@ -60,23 +65,33 @@ type Config struct {
 	WorkerMetricsPort string
 }
 
-// DevRoutes reports whether /dev/* endpoints (simulate payment) are served.
-func (c *Config) DevRoutes() bool { return c.AppEnv != "production" }
+// DevRoutes reports whether /dev/* endpoints (simulate payment) are served:
+// same allow-list as the sandbox webhook, because /dev/simulate-payment funds
+// an order without a provider-signed webhook.
+func (c *Config) DevRoutes() bool { return c.SandboxWebhook() }
+
+// SandboxWebhook reports whether the sandbox webhook is served: only in
+// development and test, so a leaked sandbox secret can never fund an order
+// anywhere else.
+func (c *Config) SandboxWebhook() bool { return c.AppEnv == "development" || c.AppEnv == "test" }
 
 // Load reads configuration from the environment. Production refuses dev
 // defaults for secrets (fail closed).
 func Load() (*Config, error) {
+	// AppEnv is the raw APP_ENV on purpose: unset/empty must NOT mean development,
+	// or the sandbox webhook (public default secret) and /dev routes would be on by default.
 	cfg := &Config{
 		Port:               getEnv("PORT", "8086"),
 		DatabaseURL:        getEnv("DATABASE_URL", "postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable"),
 		RabbitURL:          getEnv("RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/"),
 		RedisURL:           getEnv("REDIS_URL", "redis://redis:6379/2"),
 		InternalHMACSecret: getEnv("INTERNAL_HMAC_SECRET", "dev-internal-secret"),
-		AppEnv:             getEnv("APP_ENV", "development"),
+		AppEnv:             os.Getenv("APP_ENV"),
 		VietQRBankBIN:      getEnv("VIETQR_BANK_BIN", "970422"),
-		VietQRAccountNo:    getEnv("VIETQR_ACCOUNT_NO", "0000000000"),
+		VietQRAccountNo:    strings.TrimSpace(getEnv("VIETQR_ACCOUNT_NO", "0000000000")),
 		VietQRAccountName:  getEnv("VIETQR_ACCOUNT_NAME", "FDASMART SANDBOX"),
 		SandboxSecret:      getEnv("SANDBOX_WEBHOOK_SECRET", "dev-sandbox-webhook-secret"),
+		SePaySecret:        os.Getenv("SEPAY_WEBHOOK_SECRET"),
 		Treasury:           os.Getenv("PAYMENT_TREASURY_ADDRESS"),
 		ExplorerURL:        getEnv("EXPLORER_URL", "https://testnet.snowtrace.io"),
 		WorkerMetricsPort:  getEnv("WORKER_METRICS_PORT", "9090"),
@@ -116,8 +131,14 @@ func Load() (*Config, error) {
 	if prod && cfg.InternalHMACSecret == "dev-internal-secret" {
 		return nil, fmt.Errorf("config.Load: INTERNAL_HMAC_SECRET must be set in production")
 	}
-	if prod && cfg.SandboxSecret == "dev-sandbox-webhook-secret" {
-		return nil, fmt.Errorf("config.Load: SANDBOX_WEBHOOK_SECRET must be set in production")
+	if cfg.SePaySecret != "" {
+		// getEnv would turn an unset account into the placeholder; SePay must be told which account it guards.
+		if strings.TrimSpace(os.Getenv("VIETQR_ACCOUNT_NO")) == "" {
+			return nil, fmt.Errorf("config.Load: VIETQR_ACCOUNT_NO must be set when SEPAY_WEBHOOK_SECRET is set")
+		}
+		if prod && (cfg.VietQRAccountNo == "0000000000" || cfg.VietQRAccountName == "FDASMART SANDBOX") {
+			return nil, fmt.Errorf("config.Load: VIETQR_ACCOUNT_NO and VIETQR_ACCOUNT_NAME must be the real receiving account in production")
+		}
 	}
 	// ADR-011 D4/D5: the wallet rail is a demo; mainnet needs a new ADR, not an env change.
 	if prod && cfg.ChainID != fujiChainID {

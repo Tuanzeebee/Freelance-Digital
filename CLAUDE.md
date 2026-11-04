@@ -3,6 +3,7 @@
 Nền tảng giao dịch tài sản số phi tập trung: AI Matching + Smart Contract Escrow + NFT Ownership.
 Trạng thái: Active Development · Mục tiêu: production-grade, người dùng thật, Eureka 2025.
 Cập nhật file này khi có quyết định kiến trúc mới. Chi tiết từng quyết định nằm trong `docs/decisions/`.
+`AGENTS.md` là bản sao của file này cho Codex: sửa ở đây xong thì chép sang.
 
 ## Tech stack — KHÔNG tự ý thay đổi, KHÔNG thêm dependency khi chưa hỏi
 
@@ -22,8 +23,8 @@ Cập nhật file này khi có quyết định kiến trúc mới. Chi tiết t�
 ## Monorepo
 
 ```
-apps/web/                       Next.js
-apps/mobile/                    Flutter
+apps/web/                       Next.js — quy tắc riêng: apps/web/AGENTS.md, giao diện: apps/web/DESIGN.md
+apps/mobile/                    Flutter — quy tắc riêng: apps/mobile/AGENTS.md, giao diện: apps/mobile/DESIGN.md
 services/api-gateway/           Go + Fiber — cửa vào duy nhất cho request bên ngoài
 services/user-service/          Go + Fiber
 services/asset-service/         Go + Fiber
@@ -145,7 +146,7 @@ HTTP status theo chuẩn REST (200, 201, 400, 401, 403, 404, 500). Quy ước ri
 | Module | Handover | Quyết định |
 |--------|----------|------------|
 | 03 Asset Management | `services/asset-service/HANDOVER.md` | `docs/decisions/003-asset-management-v2.md` |
-| 05 Escrow & Transactions (VietQR thật, ví crypto demo) | `services/escrow-service/HANDOVER.md` | `docs/decisions/004-escrow-dual-rail.md`, `011-payment-vietqr-primary-crypto-demo.md` |
+| 05 Escrow & Transactions (VietQR thật, ví crypto demo; provider SePay chỉ Test mode, chưa cho phép tiền thật) | `services/escrow-service/HANDOVER.md` | `docs/decisions/004-escrow-dual-rail.md`, `011-payment-vietqr-primary-crypto-demo.md`, `034-sepay-bank-transfer-provider.md` |
 | 06 Dispute & Violation (tranh chấp, báo cáo vi phạm, appeal) | `services/dispute-service/HANDOVER.md` (+ `RUNBOOK.md`) | `docs/decisions/006-dispute-violation.md` |
 | Job Posting & quy trình job (đăng job, NDA, đề xuất, mời ứng tuyển, sửa job, thông báo, hợp đồng, bảng task) | `services/job-service/HANDOVER.md` | `docs/decisions/008-job-posting.md`, `012-job-confidentiality.md`, `014-nda-templates-versions.md`, `015-notifications-outbox-websocket-auth.md`, `016-job-workflow-dot1.md`, `017-contracts-nda-lock-chain.md`, `018-task-board.md` |
 

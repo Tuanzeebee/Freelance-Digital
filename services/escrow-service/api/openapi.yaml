@@ -390,16 +390,25 @@ paths:
       security: [{}]
       summary: Bank-transfer notification (public; authenticated by provider signature)
       description: |
-        `sandbox` only until D1/D2. Signature: header X-Sandbox-Signature = hex(HMAC-SHA256(secret, raw body)).
+        Providers (ADR-034): `sandbox` and `sepay`.
+        `sandbox` is served only when APP_ENV is `development` or `test` (404 otherwise). Signature: header
+        X-Sandbox-Signature = hex(HMAC-SHA256(secret, raw body)); body is the JSON below.
+        `sepay` is served only when SEPAY_WEBHOOK_SECRET is set (404 when empty; production keeps it empty, Test mode only).
+        Signature: header X-SePay-Signature = `sha256=` + hex(HMAC-SHA256(secret, "<X-SePay-Timestamp>.<raw body>")),
+        and |now - X-SePay-Timestamp| must be <= 300 s. The body is SePay's own payload (id, accountNumber,
+        transactionDate, content, transferType, transferAmount, referenceCode, ...), not the schema below.
+        A signed `transferType` other than `in`, or an `accountNumber` that is not the platform account, is acknowledged
+        with `200 {ignored: true}` and nothing is recorded. The reply is the standard envelope (D14, confirmed by evidence E3).
         Idempotent per (provider, txn_id). 5xx means "retry".
       parameters:
-        - { name: provider, in: path, required: true, schema: { type: string, enum: [sandbox] } }
+        - { name: provider, in: path, required: true, schema: { type: string, enum: [sandbox, sepay] } }
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              description: sandbox payload. For `sepay` send SePay's webhook payload instead.
               required: [txn_id, amount, received_at]
               properties:
                 txn_id: { type: string, maxLength: 128 }
@@ -410,18 +419,29 @@ paths:
                 received_at: { type: string, format: date-time }
       responses:
         "200":
-          description: Recorded
+          description: |
+            Recorded (envelope; `data` has match_status/order_id/duplicate), or acknowledged and ignored
+            (`data` is `{ignored: true}`, sepay only).
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  match_status: { type: string, enum: [matched, amount_mismatch, late_accepted, late_after_expiry, duplicate_for_order, unmatched] }
-                  order_id: { type: string, format: uuid, nullable: true }
-                  duplicate: { type: boolean }
-        "401": { description: BAD_SIGNATURE }
-        "400": { description: BAD_PAYLOAD }
-        "404": { description: UNKNOWN_PROVIDER }
+                  success: { type: boolean }
+                  data:
+                    oneOf:
+                      - type: object
+                        properties:
+                          match_status: { type: string, enum: [matched, amount_mismatch, late_accepted, late_after_expiry, duplicate_for_order, unmatched] }
+                          order_id: { type: string, format: uuid, nullable: true }
+                          duplicate: { type: boolean }
+                      - type: object
+                        required: [ignored]
+                        properties:
+                          ignored: { type: boolean, enum: [true] }
+        "401": { description: "BAD_SIGNATURE (wrong signature, missing or non-numeric timestamp, or timestamp outside 300 s)" }
+        "400": { description: "BAD_PAYLOAD (signed but malformed: not JSON, id/transferAmount not a positive integer, bad transactionDate)" }
+        "404": { description: "UNKNOWN_PROVIDER (unknown name, sandbox outside development/test, sepay without SEPAY_WEBHOOK_SECRET)" }
   /admin/payments/unmatched:
     get:
       x-phase: 2
@@ -432,7 +452,7 @@ paths:
   /dev/simulate-payment:
     post:
       x-phase: 2
-      summary: Dev/demo only (never in production) — run the real pipeline for the caller's order
+      summary: Dev/demo only (served only when APP_ENV is development or test, ADR-034 D8; 404 elsewhere) — run the real pipeline for the caller's order
       description: |
         FIAT_QR: builds and signs a sandbox webhook. ONCHAIN_WALLET: synthesizes a payment.chain_confirmed.
         `amount` / `content` overrides let demos show mismatches.
