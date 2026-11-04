@@ -21,6 +21,7 @@ import { ADMIN_LIST_PRESETS, useAdminQueues, type ResultColumn, type Row } from 
 import { readNav, writeNav } from '@/lib/nav';
 import AdminShell, { type AdminNavGroup } from './AdminShell';
 import CommandPalette from './CommandPalette';
+import ControlRoom from './ControlRoom';
 import { EmptyState } from '../marketplace/ui';
 import KycReviewView from './KycReviewView';
 import AdminDemoFlows from './AdminDemoFlows';
@@ -44,7 +45,7 @@ const LIST_TABS = { 'admin-jobs': 'jobs', 'admin-assets': 'assets', 'admin-order
 export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWorkspaceViewProps) {
   const session = useSession();
   const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
-  const { queues } = useAdminQueues();
+  const { queues, isLoading: queuesLoading, isFetching: queuesFetching, updatedAt, error: queuesError, refetch: refetchQueues } = useAdminQueues();
   const openCases = queues && queues.disputes !== null && queues.violations !== null ? queues.disputes + queues.violations : null;
 
   const groups: AdminNavGroup[] = [
@@ -140,15 +141,31 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
           exit={{ opacity: 0, transition: { duration: 0.1 } }}
         >
           {visible === 'admin-dashboard' ? (
-            <AdminDashboardView
-              lang={lang}
-              initialId={dashboardId}
-              onUnsavedChange={setDashboardUnsaved}
-              onEditWidget={(widget, id) => {
-                setQueryEdit({ n: queryEdit.n + 1, edit: { spec: widget.query, target: { dashboardId: id, widget } } });
-                setTab('admin-query');
-              }}
-            />
+            <div className="space-y-8">
+              <ControlRoom
+                lang={lang}
+                dark={theme === 'dark'}
+                name={session?.displayName || session?.username || 'admin'}
+                queues={queues}
+                loading={queuesLoading}
+                fetching={queuesFetching}
+                updatedAt={updatedAt}
+                error={queuesError}
+                onRefresh={() => void refetchQueues()}
+                canKyc={hasPermission(session, 'KYC_REVIEW_ALL')}
+                onOpen={setTab}
+                onFind={() => setPalette(true)}
+              />
+              <AdminDashboardView
+                lang={lang}
+                initialId={dashboardId}
+                onUnsavedChange={setDashboardUnsaved}
+                onEditWidget={(widget, id) => {
+                  setQueryEdit({ n: queryEdit.n + 1, edit: { spec: widget.query, target: { dashboardId: id, widget } } });
+                  setTab('admin-query');
+                }}
+              />
+            </div>
           ) : visible === 'admin-query' ? (
             <AdminQueryView
               key={queryEdit.n}

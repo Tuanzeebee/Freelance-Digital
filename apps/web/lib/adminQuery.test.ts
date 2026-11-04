@@ -178,10 +178,13 @@ describe('work queues', () => {
     const q = readQueues([
       { data: { columns: [], rows: [['7', '2026-11-01 08:30:00']], truncated: false } },
       { data: { columns: [], rows: [['order_dispute', '2'], ['system_dispute', '1'], ['violation', '4']], truncated: false } },
-      { data: { columns: [], rows: [['1']], truncated: false } },
+      { data: { columns: [], rows: [['order_dispute', '1'], ['violation', '2']], truncated: false } },
       { data: { columns: [], rows: [['5']], truncated: false } },
     ]);
-    expect(q).toEqual({ kyc: 7, oldestKyc: '2026-11-01 08:30:00', disputes: 3, violations: 4, overdue: 1, disputedOrders: 5 });
+    expect(q).toEqual({
+      kyc: 7, oldestKyc: '2026-11-01 08:30:00', disputes: 3, violations: 4,
+      overdue: 3, overdueDisputes: 1, overdueViolations: 2, disputedOrders: 5,
+    });
   });
 
   it('TestReadQueues_FailedItemIsNullNotZero', () => {

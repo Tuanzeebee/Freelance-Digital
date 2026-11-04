@@ -70,7 +70,7 @@ export function useAdminQueries(specs: QuerySpec[]) {
     staleTime: 60_000,
   });
   // isPlaceholderData: items are still the previous specs' answers (keepPreviousData).
-  return { items: q.data, isLoading: q.isLoading, isPlaceholderData: q.isPlaceholderData, error: q.error, refetch: q.refetch };
+  return { items: q.data, isLoading: q.isLoading, isPlaceholderData: q.isPlaceholderData, isFetching: q.isFetching, updatedAt: q.dataUpdatedAt, error: q.error, refetch: q.refetch };
 }
 
 export function useAdminQuery(spec: QuerySpec | null) {
@@ -464,8 +464,10 @@ export interface AdminQueues {
   oldestKyc: string | null;
   disputes: number | null;
   violations: number | null;
-  /** Open cases past their SLA. */
+  /** Open cases past their SLA, all kinds and per lane. */
   overdue: number | null;
+  overdueDisputes: number | null;
+  overdueViolations: number | null;
   disputedOrders: number | null;
 }
 
@@ -476,7 +478,7 @@ export function queueSpecs(now: string): QuerySpec[] {
   return [
     { dataset: 'kyc_submissions', measures: [...count, { agg: 'min', column: 'submitted_at' }], filters: [{ column: 'status', op: 'eq', values: ['pending'] }] },
     { dataset: 'cases', dimensions: [{ column: 'kind' }], measures: count, filters: [openCases] },
-    { dataset: 'cases', measures: count, filters: [openCases, { column: 'sla_due_at', op: 'lt', values: [now] }] },
+    { dataset: 'cases', dimensions: [{ column: 'kind' }], measures: count, filters: [openCases, { column: 'sla_due_at', op: 'lt', values: [now] }] },
     { dataset: 'orders', measures: count, filters: [{ column: 'status', op: 'eq', values: ['DISPUTED'] }] },
   ];
 }
@@ -485,14 +487,21 @@ export function readQueues(items: BatchItem[] | undefined): AdminQueues | null {
   if (!items) return null;
   const rows = (i: number) => (items[i]?.data ? items[i].data!.rows : null);
   const num = (i: number) => (rows(i) ? Number(rows(i)![0]?.[0] ?? 0) : null);
-  const kinds = rows(1);
-  const byKind = (k: string[]) => (kinds ? kinds.filter((r) => k.includes(r[0] ?? '')).reduce((s, r) => s + Number(r[1] ?? 0), 0) : null);
+  const byKind = (i: number, k: string[]) => {
+    const r = rows(i);
+    return r ? r.filter((x) => k.includes(x[0] ?? '')).reduce((s, x) => s + Number(x[1] ?? 0), 0) : null;
+  };
+  const DISPUTE = ['order_dispute', 'system_dispute'];
+  const overdueDisputes = byKind(2, DISPUTE);
+  const overdueViolations = byKind(2, ['violation']);
   return {
     kyc: num(0),
     oldestKyc: rows(0)?.[0]?.[1] ?? null,
-    disputes: byKind(['order_dispute', 'system_dispute']),
-    violations: byKind(['violation']),
-    overdue: num(2),
+    disputes: byKind(1, DISPUTE),
+    violations: byKind(1, ['violation']),
+    overdue: overdueDisputes === null || overdueViolations === null ? null : overdueDisputes + overdueViolations,
+    overdueDisputes,
+    overdueViolations,
     disputedOrders: num(3),
   };
 }
@@ -501,8 +510,8 @@ export function readQueues(items: BatchItem[] | undefined): AdminQueues | null {
 export function useAdminQueues() {
   const [now] = useState(() => new Date().toISOString());
   const specs = useMemo(() => queueSpecs(now), [now]);
-  const { items, isLoading, error, refetch } = useAdminQueries(specs);
-  return { queues: readQueues(items), isLoading, error, refetch };
+  const { items, isLoading, isFetching, updatedAt, error, refetch } = useAdminQueries(specs);
+  return { queues: readQueues(items), isLoading, isFetching, updatedAt, error, refetch };
 }
 
 export interface UserHit { id: string; name: string; email: string; banned: boolean }

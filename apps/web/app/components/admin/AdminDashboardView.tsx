@@ -1,5 +1,6 @@
 'use client';
 import React, { useEffect, useState } from 'react';
+import { motion } from 'motion/react';
 import { ArrowDown, ArrowUp, GripVertical, LayoutDashboard, Pencil, Plus, Trash2 } from 'lucide-react';
 
 import {
@@ -29,7 +30,8 @@ export const OVERVIEW_TEMPLATE: Widget[] = [
     } },
 ];
 
-const SPAN: Record<number, string> = { 1: 'lg:col-span-1', 2: 'lg:col-span-2', 3: 'lg:col-span-3' };
+// Three columns only from xl: with the sidebar, a third of a 1024px screen is too narrow for a chart.
+const SPAN: Record<number, string> = { 1: 'xl:col-span-1', 2: 'xl:col-span-2', 3: 'xl:col-span-3' };
 const SIZES: [number, string][] = [[1, 'S'], [2, 'M'], [3, 'L']];
 
 interface AdminDashboardViewProps {
@@ -110,24 +112,25 @@ export default function AdminDashboardView({ lang, onEditWidget, onUnsavedChange
     await reloadTo(d.id);
   });
 
-  const btn = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40';
-  const icon = 'p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-30';
+  const btn = 'inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-adm-line bg-adm-surface text-[13px] font-semibold cursor-pointer transition-colors hover:bg-adm-raised hover:border-adm-line-strong disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-adm-accent';
+  const icon = 'p-1.5 rounded-lg text-adm-muted hover:text-adm-ink hover:bg-adm-raised cursor-pointer disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-adm-accent';
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
+        <h2 className="mr-1 text-[17px] font-bold tracking-[-0.01em]">{t(lang, 'Số liệu', 'Metrics')}</h2>
         {current ? (
           <select
             aria-label={t(lang, 'Dashboard', 'Dashboard')}
             value={current.id}
             disabled={!!draft}
             onChange={(e) => setSelected(e.target.value)}
-            className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#121824] px-3 py-1.5 text-sm font-bold"
+            className="h-9 rounded-xl border border-adm-line bg-adm-surface px-3 text-[13px] font-semibold cursor-pointer disabled:opacity-60"
           >
             {list.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
         ) : (
-          <p className="text-sm font-bold">{t(lang, 'Mẫu tổng quan', 'Overview template')}</p>
+          <p className="text-[13px] font-semibold text-adm-muted">{t(lang, 'Mẫu tổng quan', 'Overview template')}</p>
         )}
         <div className="flex-1" />
         {!current && (
@@ -157,9 +160,9 @@ export default function AdminDashboardView({ lang, onEditWidget, onUnsavedChange
 
       {draft && (
         <label className="block max-w-md space-y-1">
-          <span className="text-xs font-bold">{t(lang, 'Tên dashboard', 'Dashboard name')}</span>
+          <span className="text-[12px] font-semibold text-adm-muted">{t(lang, 'Tên dashboard', 'Dashboard name')}</span>
           <input value={draft.name} maxLength={100} onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-            className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-1.5 text-sm" />
+            className="w-full h-10 rounded-xl border border-adm-line bg-adm-surface px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-adm-accent" />
         </label>
       )}
       {err !== undefined && <ErrorBox lang={lang} error={err} />}
@@ -169,48 +172,49 @@ export default function AdminDashboardView({ lang, onEditWidget, onUnsavedChange
         <EmptyState icon={LayoutDashboard} title={t(lang, 'Dashboard chưa có widget', 'This dashboard has no widgets')}
           body={t(lang, 'Dựng một truy vấn ở tab Truy vấn rồi bấm "Lưu vào dashboard".', 'Build a query in the Query tab, then use "Save to dashboard".')} />
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
           {shown.widgets.map((w, i) => {
             const item = byId.get(w.id);
             return (
-              <section
-                key={w.id}
-                data-widget={w.id}
-                draggable={!!draft}
-                onDragStart={() => setDragFrom(i)}
-                onDragOver={(e) => draft && dragFrom !== null && e.preventDefault()}
-                onDrop={() => { if (dragFrom !== null) move(dragFrom, i); setDragFrom(null); }}
-                className={`${SPAN[w.size] ?? SPAN[1]} rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-white dark:bg-[#121824] p-4 space-y-3 min-w-0`}
-              >
-                <div className="flex items-center gap-2">
-                  {draft && <GripVertical className="w-4 h-4 text-slate-400 cursor-grab shrink-0" aria-hidden />}
-                  {draft ? (
-                    <input aria-label={t(lang, 'Tên widget', 'Widget title')} value={w.title} maxLength={100}
-                      onChange={(e) => edit((ws) => { ws[i] = { ...w, title: e.target.value }; return ws; })}
-                      className="flex-1 min-w-0 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent px-2 py-1 text-sm font-bold" />
-                  ) : (
-                    <h3 className="flex-1 min-w-0 text-sm font-extrabold truncate">{w.title}</h3>
-                  )}
-                  {draft && (
-                    <div className="flex items-center gap-0.5 shrink-0">
-                      <button type="button" className={icon} disabled={i === 0} aria-label={t(lang, `Chuyển ${w.title} lên`, `Move ${w.title} up`)} onClick={() => move(i, i - 1)}><ArrowUp className="w-3.5 h-3.5" aria-hidden /></button>
-                      <button type="button" className={icon} disabled={i === shown.widgets.length - 1} aria-label={t(lang, `Chuyển ${w.title} xuống`, `Move ${w.title} down`)} onClick={() => move(i, i + 1)}><ArrowDown className="w-3.5 h-3.5" aria-hidden /></button>
-                      <select aria-label={t(lang, `Cỡ ${w.title}`, `Size of ${w.title}`)} value={w.size}
-                        onChange={(e) => edit((ws) => { ws[i] = { ...w, size: Number(e.target.value) }; return ws; })}
-                        className="bg-transparent text-xs font-bold cursor-pointer">
-                        {SIZES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                      </select>
-                      <button type="button" className={icon} disabled={unsaved} title={unsaved ? t(lang, 'Lưu hoặc huỷ thay đổi trước', 'Save or cancel your changes first') : undefined}
-                        aria-label={t(lang, `Sửa truy vấn ${w.title}`, `Edit the query of ${w.title}`)} onClick={() => onEditWidget(w, current?.id ?? null)}><Pencil className="w-3.5 h-3.5" aria-hidden /></button>
-                      <button type="button" className={icon} aria-label={t(lang, `Xoá ${w.title}`, `Remove ${w.title}`)} onClick={() => edit((ws) => ws.filter((_, j) => j !== i))}><Trash2 className="w-3.5 h-3.5" aria-hidden /></button>
-                    </div>
-                  )}
-                </div>
-                {item?.error ? <ErrorBox lang={lang} error={new Error(item.error.message)} />
-                  : item?.data ? <AdminChart viz={w.viz} result={item.data} spec={w.query} lang={lang} />
-                  : isLoading || !item ? <Shimmer className="h-24" />
-                  : null}
-              </section>
+              <motion.div key={w.id} layout transition={{ type: 'spring', stiffness: 380, damping: 36 }} className={`${SPAN[w.size] ?? SPAN[1]} min-w-0`}>
+                <section
+                  data-widget={w.id}
+                  draggable={!!draft}
+                  onDragStart={() => setDragFrom(i)}
+                  onDragOver={(e) => draft && dragFrom !== null && e.preventDefault()}
+                  onDrop={() => { if (dragFrom !== null) move(dragFrom, i); setDragFrom(null); }}
+                  className={`rounded-2xl border bg-adm-surface p-5 space-y-4 min-w-0 transition-colors ${draft ? 'border-dashed border-adm-line-strong' : 'border-adm-line'} ${dragFrom === i ? 'opacity-60' : ''}`}
+                >
+                  <div className="flex items-center gap-2">
+                    {draft && <GripVertical className="w-4 h-4 text-adm-muted cursor-grab shrink-0" aria-hidden />}
+                    {draft ? (
+                      <input aria-label={t(lang, 'Tên widget', 'Widget title')} value={w.title} maxLength={100}
+                        onChange={(e) => edit((ws) => { ws[i] = { ...w, title: e.target.value }; return ws; })}
+                        className="flex-1 min-w-0 h-8 rounded-lg border border-adm-line bg-adm-surface px-2 text-[13px] font-semibold" />
+                    ) : (
+                      <h3 className="flex-1 min-w-0 text-[13px] font-semibold text-adm-muted truncate">{w.title}</h3>
+                    )}
+                    {draft && (
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button type="button" className={icon} disabled={i === 0} aria-label={t(lang, `Chuyển ${w.title} lên`, `Move ${w.title} up`)} onClick={() => move(i, i - 1)}><ArrowUp className="w-3.5 h-3.5" aria-hidden /></button>
+                        <button type="button" className={icon} disabled={i === shown.widgets.length - 1} aria-label={t(lang, `Chuyển ${w.title} xuống`, `Move ${w.title} down`)} onClick={() => move(i, i + 1)}><ArrowDown className="w-3.5 h-3.5" aria-hidden /></button>
+                        <select aria-label={t(lang, `Cỡ ${w.title}`, `Size of ${w.title}`)} value={w.size}
+                          onChange={(e) => edit((ws) => { ws[i] = { ...w, size: Number(e.target.value) }; return ws; })}
+                          className="h-7 rounded-md bg-transparent text-[12px] font-semibold text-adm-muted cursor-pointer">
+                          {SIZES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                        </select>
+                        <button type="button" className={icon} disabled={unsaved} title={unsaved ? t(lang, 'Lưu hoặc huỷ thay đổi trước', 'Save or cancel your changes first') : undefined}
+                          aria-label={t(lang, `Sửa truy vấn ${w.title}`, `Edit the query of ${w.title}`)} onClick={() => onEditWidget(w, current?.id ?? null)}><Pencil className="w-3.5 h-3.5" aria-hidden /></button>
+                        <button type="button" className={icon} aria-label={t(lang, `Xoá ${w.title}`, `Remove ${w.title}`)} onClick={() => edit((ws) => ws.filter((_, j) => j !== i))}><Trash2 className="w-3.5 h-3.5" aria-hidden /></button>
+                      </div>
+                    )}
+                  </div>
+                  {item?.error ? <ErrorBox lang={lang} error={new Error(item.error.message)} />
+                    : item?.data ? <AdminChart viz={w.viz} result={item.data} spec={w.query} lang={lang} />
+                    : isLoading || !item ? <Shimmer className="h-24" />
+                    : null}
+                </section>
+              </motion.div>
             );
           })}
         </div>

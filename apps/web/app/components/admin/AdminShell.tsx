@@ -188,24 +188,24 @@ export default function AdminShell(p: AdminShellProps) {
         </div>
 
         <div className="hidden lg:flex items-center gap-4 h-14 px-8 bg-adm-surface border-b border-adm-line">
-          <nav aria-label={t(p.lang, 'Vị trí', 'Breadcrumb')} className="flex items-center gap-1.5 text-[13px] text-adm-muted min-w-0">
+          <nav aria-label={t(p.lang, 'Vị trí', 'Breadcrumb')} className="flex items-center gap-1.5 text-[13px] text-adm-muted min-w-0 whitespace-nowrap">
             <span>Prova Admin</span>
             <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden />
             <span className="font-bold text-adm-ink truncate">{p.breadcrumb}</span>
           </nav>
-          <span className="px-2 py-0.5 rounded-md border border-adm-line font-mono text-[11px] text-adm-muted">{p.roleLabel}</span>
+          <span className="shrink-0 px-2 py-0.5 rounded-md border border-adm-line font-mono text-[11px] text-adm-muted">{p.roleLabel}</span>
           <div className="flex-1" />
           <button
             type="button"
             onClick={onOpenPalette}
-            className={`group flex items-center gap-2 w-72 h-9 pl-3 pr-1.5 rounded-xl border border-adm-line bg-adm-raised text-[13px] text-adm-muted hover:border-adm-line-strong cursor-pointer transition-colors ${focusRing}`}
+            className={`group shrink-0 flex items-center gap-2 xl:w-72 h-9 pl-3 pr-1.5 whitespace-nowrap rounded-xl border border-adm-line bg-adm-raised text-[13px] text-adm-muted hover:border-adm-line-strong cursor-pointer transition-colors ${focusRing}`}
           >
             <Search className="w-4 h-4" aria-hidden />
             <span className="flex-1 text-left">{t(p.lang, 'Tìm user hoặc chuyển màn', 'Find a user or jump')}</span>
             <kbd className="px-1.5 py-0.5 rounded-md border border-adm-line bg-adm-surface font-mono text-[11px]">{shortcut}</kbd>
           </button>
           {p.wallet && (
-            <div className="flex items-center gap-2 h-9 pl-1.5 pr-3 rounded-xl border border-adm-line">
+            <div className="hidden xl:flex shrink-0 items-center gap-2 h-9 pl-1.5 pr-3 rounded-xl border border-adm-line whitespace-nowrap">
               <WalletAvatar address={p.wallet} size={22} />
               <CopyValue value={p.wallet} display={shortAddress(p.wallet)} lang={p.lang} />
               <span

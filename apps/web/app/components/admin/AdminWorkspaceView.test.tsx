@@ -7,7 +7,7 @@ import AdminWorkspaceView from './AdminWorkspaceView';
 
 const m = vi.hoisted(() => ({
   session: null as Session | null,
-  queues: null as null | { kyc: number | null; oldestKyc: string | null; disputes: number | null; violations: number | null; overdue: number | null; disputedOrders: number | null },
+  queues: null as null | { kyc: number | null; oldestKyc: string | null; disputes: number | null; violations: number | null; overdue: number | null; overdueDisputes?: number | null; overdueViolations?: number | null; disputedOrders: number | null },
 }));
 vi.mock('../../../lib/session', async (orig) => ({ ...(await orig<typeof import('../../../lib/session')>()), useSession: () => m.session }));
 vi.mock('../../../lib/adminQuery', async (orig) => ({
