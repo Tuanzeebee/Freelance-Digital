@@ -67,4 +67,16 @@ describe('EntityListView', () => {
     await waitFor(() => expect(lastSpecs().at(-1)).toMatchObject({ limit: 50, offset: 50 }));
     expect(screen.getByText(/Trang 2/)).toBeTruthy();
   });
+
+  it('TestEntityList_Slash_FocusesSearchUnlessTyping', async () => {
+    serve();
+    renderList();
+    await screen.findByText('Chủ An');
+    const box = screen.getByRole('searchbox');
+    fireEvent.keyDown(document.body, { key: '/' });
+    expect(document.activeElement).toBe(box);
+    fireEvent.change(box, { target: { value: 'a' } });
+    fireEvent.keyDown(box, { key: '/' });
+    expect(document.activeElement).toBe(box);
+  });
 });

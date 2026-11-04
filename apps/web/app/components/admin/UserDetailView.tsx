@@ -9,11 +9,11 @@ import {
 } from '../../../lib/adminQuery';
 import { hasPermission, useSession } from '../../../lib/session';
 import Dialog, { DIALOG_BTN } from '../project-ui/Dialog';
-import FilterTabs from '../project-ui/FilterTabs';
 import DateField from '../shared/DateField';
-import { ErrorBox, Shimmer, t, type Lang } from '../marketplace/ui';
+import { CopyValue, ErrorBox, Shimmer, t, type Lang } from '../marketplace/ui';
+import AdminTabs from './AdminTabs';
 import EntityListView from './EntityListView';
-import { shownError } from './DataTable';
+import { TONE, shownError, toneOf } from './DataTable';
 
 const HEADER = ['id', 'display_name', 'username', 'email', 'status', 'is_banned', 'ban_reason', 'ban_until', 'roles', 'kyc_status', 'created_at', 'last_login_at', 'deleted_at'];
 
@@ -117,39 +117,51 @@ export default function UserDetailView({ userId, lang, onOpenUser }: UserDetailV
   };
 
   const fact = (label: string, value: React.ReactNode) => (
-    <div><dt className="text-[11px] uppercase tracking-wide text-slate-500 font-bold">{label}</dt><dd className="text-sm font-semibold break-words">{value}</dd></div>
+    <div className="space-y-1"><dt className="text-[12px] text-adm-muted">{label}</dt><dd className="text-[14px] font-semibold break-words">{value}</dd></div>
   );
+  const name = v('display_name') || v('username') || userId;
+  const initials = name.split(/\s+/).filter(Boolean).slice(-2).map((w) => w[0]).join('').toUpperCase();
+  const tone = isBanned ? 'rose' : v('deleted_at') ? 'idle' : toneOf(v('status') ?? '');
 
   return (
     <div className="space-y-5">
-      <section className="rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-white dark:bg-[#121824] p-5 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-extrabold font-heading">{v('display_name') || v('username') || userId}</h2>
-            <p className="text-sm text-slate-500"><span>{v('email')}</span>{v('username') && <span> · @{v('username')}</span>}</p>
+      <section className="rounded-2xl border border-adm-line bg-adm-surface p-6 space-y-5">
+        <div className="flex flex-wrap items-start gap-4">
+          <span aria-hidden className="grid place-items-center w-12 h-12 shrink-0 rounded-2xl bg-adm-accent-soft text-adm-accent-ink text-[15px] font-bold">{initials || '?'}</span>
+          <div className="flex-1 min-w-0">
+            <h2 className="text-[22px] leading-tight font-bold tracking-[-0.02em] break-words">{name}</h2>
+            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-adm-muted">
+              <span>{v('email')}</span>
+              {v('username') && <span className="font-mono text-[12px]">@{v('username')}</span>}
+              <CopyValue value={userId} display={userId.slice(0, 8)} lang={lang} />
+            </p>
           </div>
           <div className="flex items-center gap-2">
-            <span className={`px-2.5 py-1 rounded-lg text-xs font-extrabold ${isBanned ? 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}`}>{status}</span>
+            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[12px] font-semibold ${TONE[tone].pill}`}>{status}</span>
             {canBan && (isBanned
               ? <button type="button" className={DIALOG_BTN.cancel} onClick={() => setDialog('unban')}><LockOpen className="inline w-3.5 h-3.5 mr-1" aria-hidden />{t(lang, 'Mở khoá', 'Unban')}</button>
               : <button type="button" className={DIALOG_BTN.danger} onClick={() => setDialog('ban')}><Lock className="inline w-3.5 h-3.5 mr-1" aria-hidden />{t(lang, 'Khoá', 'Ban')}</button>)}
           </div>
         </div>
-        <dl className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {isBanned && banned === undefined && v('ban_reason') && (
+          <p role="status" className="px-4 py-3 rounded-xl bg-rose-500/10 text-[13px] text-rose-800 dark:text-rose-200">
+            <span className="font-semibold">{t(lang, 'Lý do khoá', 'Ban reason')}:</span> {show('ban_reason')}
+            {v('ban_until') && <span className="text-rose-700/80 dark:text-rose-300/80"> {t(lang, `(đến ${show('ban_until')})`, `(until ${show('ban_until')})`)}</span>}
+          </p>
+        )}
+        <dl className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-5 pt-5 border-t border-adm-line">
           {fact(t(lang, 'Vai trò', 'Roles'), roles.join(', ') || '—')}
           {fact('KYC', show('kyc_status'))}
           {fact(t(lang, 'Ngày tạo', 'Created'), show('created_at'))}
           {fact(t(lang, 'Đăng nhập gần nhất', 'Last login'), show('last_login_at'))}
-          {isBanned && banned === undefined && fact(t(lang, 'Lý do khoá', 'Ban reason'), show('ban_reason'))}
-          {isBanned && banned === undefined && v('ban_until') && fact(t(lang, 'Khoá đến', 'Banned until'), show('ban_until'))}
         </dl>
       </section>
 
-      <FilterTabs tabs={tabs} active={tab} onChange={setTab} ariaLabel={t(lang, 'Dữ liệu của người dùng', 'User data')} />
+      <AdminTabs tabs={tabs} active={tab} onChange={setTab} ariaLabel={t(lang, 'Dữ liệu của người dùng', 'User data')} />
       <div className="space-y-6">
         {active.parts.map((pt) => (
           <div key={`${active.id}-${pt.column}`} className="space-y-2">
-            {pt.title && <h3 className="text-sm font-extrabold">{lang === 'VN' ? pt.title[0] : pt.title[1]}</h3>}
+            {pt.title && <h3 className="text-[13px] font-semibold text-adm-muted">{lang === 'VN' ? pt.title[0] : pt.title[1]}</h3>}
             <EntityListView preset={pt.preset} lang={lang} extraFilters={own(pt.column, userId)} onOpenUser={onOpenUser} />
           </div>
         ))}

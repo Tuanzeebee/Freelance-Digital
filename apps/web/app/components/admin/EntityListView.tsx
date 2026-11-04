@@ -1,13 +1,13 @@
 'use client';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 
 import {
   USER_ID_COLUMNS, useAdminQuery, useUserNames,
   type Filter, type ListPreset, type QuerySpec, type ResultColumn, type Row, type Sort,
 } from '../../../lib/adminQuery';
-import FilterTabs from '../project-ui/FilterTabs';
 import { t, type Lang } from '../marketplace/ui';
+import AdminTabs from './AdminTabs';
 import DataTable from './DataTable';
 
 const PAGE = 50;
@@ -28,6 +28,21 @@ export default function EntityListView({ preset, lang, extraFilters, onOpenUser,
   const [chip, setChip] = useState('all');
   const [page, setPage] = useState(0);
   const [sort, setSort] = useState<Sort>(() => ({ key: preset.columns.includes('created_at') ? 'created_at' : preset.columns[0], desc: true }));
+  const box = useRef<HTMLInputElement>(null);
+
+  // "/" jumps to the search box unless the admin is already typing somewhere.
+  const hasSearch = !!preset.search;
+  useEffect(() => {
+    if (!hasSearch) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || el?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      e.preventDefault();
+      box.current?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [hasSearch]);
 
   useEffect(() => {
     const id = setTimeout(() => {
@@ -58,7 +73,7 @@ export default function EntityListView({ preset, lang, extraFilters, onOpenUser,
 
   const tabs = [{ id: 'all', label: t(lang, 'Tất cả', 'All') }, ...preset.filters.map((f, i) => ({ id: String(i), label: lang === 'VN' ? f.label[0] : f.label[1] }))];
   const itemError = item?.error ? Object.assign(new Error(item.error.message), { code: item.error.code }) : undefined;
-  const pager = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed';
+  const pager = 'inline-flex items-center gap-1 h-8 px-3 rounded-lg border border-adm-line bg-adm-surface text-[12px] font-semibold text-adm-ink cursor-pointer hover:bg-adm-raised disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-adm-accent';
 
   return (
     <div className="space-y-3">
@@ -66,21 +81,23 @@ export default function EntityListView({ preset, lang, extraFilters, onOpenUser,
         {preset.search && (
           <div className="flex-1 min-w-0">
             <label className="relative block">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-adm-muted" aria-hidden />
               <input
+                ref={box}
                 type="search"
                 value={typed}
                 onChange={(e) => setTyped(e.target.value)}
                 placeholder={t(lang, 'Tìm…', 'Search…')}
                 aria-label={t(lang, 'Tìm', 'Search')}
-                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#121824] text-sm outline-none focus:border-brand-cobalt"
+                className="peer w-full h-10 pl-9 pr-10 rounded-xl border border-adm-line bg-adm-surface text-sm placeholder:text-adm-muted outline-none focus:border-adm-accent focus:ring-4 focus:ring-adm-accent-soft transition-[border-color,box-shadow]"
               />
+              <kbd aria-hidden className="absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 rounded-md border border-adm-line font-mono text-[11px] text-adm-muted peer-focus:hidden">/</kbd>
             </label>
-            {preset.searchNote && <p className="mt-1 text-[11px] text-slate-500">{lang === 'VN' ? preset.searchNote[0] : preset.searchNote[1]}</p>}
+            {preset.searchNote && <p className="mt-1 text-[11px] text-adm-muted">{lang === 'VN' ? preset.searchNote[0] : preset.searchNote[1]}</p>}
           </div>
         )}
         {preset.filters.length > 0 && (
-          <FilterTabs tabs={tabs} active={chip} onChange={(id) => { setChip(id); setPage(0); }} ariaLabel={t(lang, 'Lọc', 'Filter')} />
+          <AdminTabs tabs={tabs} active={chip} onChange={(id) => { setChip(id); setPage(0); }} ariaLabel={t(lang, 'Lọc', 'Filter')} />
         )}
       </div>
 
@@ -99,7 +116,7 @@ export default function EntityListView({ preset, lang, extraFilters, onOpenUser,
         userNames={names}
       />
 
-      <div className="flex items-center justify-end gap-2 text-xs text-slate-500">
+      <div className="flex items-center justify-end gap-2 text-[12px] text-adm-muted">
         <span>{t(lang, `Trang ${page + 1}`, `Page ${page + 1}`)}</span>
         <button type="button" className={pager} disabled={page === 0} onClick={() => setPage(page - 1)}>
           <ChevronLeft className="w-3.5 h-3.5" aria-hidden />{t(lang, 'Trang trước', 'Previous')}

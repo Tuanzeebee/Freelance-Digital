@@ -201,16 +201,18 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
             : placeholder}
         </motion.div>
       </AnimatePresence>
-      {drawer && listPreset && (
-        <RowDrawer
-          dataset={listPreset.dataset}
-          row={drawer.row}
-          columns={drawer.cols}
-          spec={{ dataset: listPreset.dataset, columns: listPreset.columns }}
-          lang={lang}
-          onClose={() => setDrawer(null)}
-        />
-      )}
+      <AnimatePresence>
+        {drawer && listPreset && (
+          <RowDrawer
+            dataset={listPreset.dataset}
+            row={drawer.row}
+            columns={drawer.cols}
+            spec={{ dataset: listPreset.dataset, columns: listPreset.columns }}
+            lang={lang}
+            onClose={() => setDrawer(null)}
+          />
+        )}
+      </AnimatePresence>
       <AnimatePresence>
         {palette && (
           <CommandPalette

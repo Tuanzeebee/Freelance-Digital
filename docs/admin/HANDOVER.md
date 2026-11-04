@@ -38,9 +38,10 @@
 | Route + audit `ADMIN_QUERY` | `services/user-service/internal/handler/admin_handler.go`; nối dây ở `main.go` |
 | Rate limit `/admin/query` (120/phút mỗi admin) | `services/api-gateway/internal/proxy/proxy.go` |
 | Client query, nhãn VN/EN, định dạng ô, preset danh sách | `apps/web/lib/adminQuery.ts` |
-| Khung sidebar dùng chung với Workspace | `apps/web/app/components/workspace/WorkspaceShell.tsx` |
+| Khung Admin (sidebar thu gọn, số việc chờ, Ctrl/⌘+K, ví) | `apps/web/app/components/admin/AdminShell.tsx`, `CommandPalette.tsx`; token `[data-admin]` trong `apps/web/app/globals.css`, quy tắc ở `apps/web/DESIGN.md` mục Prova Admin |
+| Phòng điều khiển đầu tab Dashboard (câu tóm tắt, 4 làn, cảnh three.js) | `admin/ControlRoom.tsx`, `admin/ChainScene.tsx`; số đếm `useAdminQueues` trong `apps/web/lib/adminQuery.ts` |
 | Các tab Prova Admin | `apps/web/app/components/admin/AdminWorkspaceView.tsx` |
-| Bảng, danh sách, trang user, panel dòng | `admin/DataTable.tsx`, `EntityListView.tsx`, `UserDetailView.tsx`, `RowDrawer.tsx` |
+| Bảng, danh sách, trang user, panel dòng | `admin/DataTable.tsx` (pill trạng thái `toneOf`/`TONE`), `EntityListView.tsx`, `UserDetailView.tsx`, `RowDrawer.tsx`, `AdminTabs.tsx` |
 | Bộ dựng kéo thả, `runnable`, `defaultViz` | `admin/QueryBuilder.tsx`; tab Truy vấn `admin/AdminQueryView.tsx` |
 | Biểu đồ SVG (màu theo skill `dataviz`) | `admin/AdminChart.tsx` |
 | Dashboard, mẫu `OVERVIEW_TEMPLATE` | `admin/AdminDashboardView.tsx` (đổi mẫu thì chép lại JSON vào `e2e_admin.py`) |
@@ -99,6 +100,7 @@ Giới hạn `QuerySpec`: ≤ 3 nhóm theo, ≤ 5 đo lường, ≤ 10 lọc, �
 - **Ban không đá access token đang sống:** refresh bị thu hồi ngay, nhưng access token đã cấp còn dùng được tối đa 15 phút.
 - **`kyc_submissions` không có `created_at`:** sort mặc định theo `submitted_at`.
 - **Giờ trong ô kết quả là chuỗi server viết theo giờ VN;** web hiển thị nguyên giờ đó, không qua `Date` (múi giờ trình duyệt sẽ làm lệch).
+- **"Đang mở" của case** là mọi trạng thái trừ `CLOSED`, `FINAL`, `REJECTED`, `WITHDRAWN` (`OPEN_CASE_STATUSES` trong `lib/adminQuery.ts`); thêm trạng thái mới ở dispute-service thì sửa danh sách này. Mốc "quá hạn SLA" cố định theo lúc mở trang, bấm Làm mới vẫn dùng mốc đó.
 - **HTML5 drag and drop:** không đọc được `dataTransfer` trong `dragover`, nên trường đang kéo nằm ở state của component.
 
 ## 8. Trần đã biết

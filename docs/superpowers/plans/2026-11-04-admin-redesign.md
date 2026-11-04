@@ -2,6 +2,7 @@
 
 > Nhánh `feature/admin-redesign` (từ `feature/admin`, PR #64). Làm từng phần, dừng sau mỗi phần chờ owner duyệt.
 > Owner chốt 04/11/2026: phạm vi là các màn thật (màn mock chỉ ăn theo khung), three.js một cảnh lazy, tối là chính, trang chủ ưu tiên cả bốn việc: KYC, tranh chấp/vi phạm, tra cứu/khoá user, số liệu/truy vấn.
+> **Trạng thái 04/11/2026:** Phần 1–3 code xong (Phần 1, 2 owner đã duyệt); `impeccable detect` không có phát hiện; web vitest 1348/1348, build xanh. Chưa nhìn với dữ liệu thật (stack docker tắt khi làm).
 > Product truth: `apps/web/PRODUCT.md`. Quy tắc admin không được phá: `docs/admin/HANDOVER.md` §1.
 
 ## Direction contract

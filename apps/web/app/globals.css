@@ -116,6 +116,19 @@
   --adm-accent: #0052FF;
   --adm-accent-ink: #0042D0;
   --adm-accent-soft: rgba(0, 82, 255, 0.08);
+
+  /* Shared components (KYC review, ErrorBox, shadcn) inside Admin sit on the
+     admin surfaces. The values resolve here, so they follow .dark below. */
+  --bg-primary: var(--adm-canvas);
+  --bg-secondary: var(--adm-raised);
+  --bg-card: var(--adm-surface);
+  --text-primary: var(--adm-ink);
+  --text-muted: var(--adm-ink-muted);
+  --border-primary: var(--adm-line);
+  --background: var(--adm-canvas);
+  --card: var(--adm-surface);
+  --popover: var(--adm-surface);
+  --border: var(--adm-line);
 }
 
 .dark [data-admin] {

@@ -1,6 +1,6 @@
 'use client';
 import React, { useEffect, useRef, useSyncExternalStore } from 'react';
-import { motion } from 'motion/react';
+import { MotionConfig, motion } from 'motion/react';
 import { ChevronRight, PanelLeftClose, PanelLeftOpen, Search, type LucideIcon } from 'lucide-react';
 
 import { shortAddress } from '../../../lib/format';
@@ -124,105 +124,108 @@ export default function AdminShell(p: AdminShellProps) {
   }, []);
   const onOpenPalette = () => p.onOpenPalette();
 
+  // Reduced motion: motion drops transform animations (sliding indicators, the drawer) and keeps fades.
   return (
-    <div data-admin data-workspace-page={p.page} data-workspace-surface="canvas" className="flex w-full min-h-screen bg-adm-canvas text-adm-ink">
-      <aside
-        data-workspace-surface="nav"
-        className={`hidden lg:block shrink-0 bg-adm-surface border-r border-adm-line transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${rail ? 'w-[72px]' : 'w-[272px]'}`}
-      >
-        <div className="sticky top-16 flex flex-col max-h-[calc(100dvh-4rem)] overflow-y-auto overflow-x-hidden">
-          <div className={`flex items-center h-14 border-b border-adm-line ${rail ? 'justify-center' : 'justify-between pl-5 pr-3'}`}>
-            {!rail && <span className="text-[13px] font-bold tracking-[-0.01em]">Prova Admin</span>}
+    <MotionConfig reducedMotion="user">
+      <div data-admin data-workspace-page={p.page} data-workspace-surface="canvas" className="flex w-full min-h-screen bg-adm-canvas text-adm-ink">
+        <aside
+          data-workspace-surface="nav"
+          className={`hidden lg:block shrink-0 bg-adm-surface border-r border-adm-line transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${rail ? 'w-[72px]' : 'w-[272px]'}`}
+        >
+          <div className="sticky top-16 flex flex-col max-h-[calc(100dvh-4rem)] overflow-y-auto overflow-x-hidden">
+            <div className={`flex items-center h-14 border-b border-adm-line ${rail ? 'justify-center' : 'justify-between pl-5 pr-3'}`}>
+              {!rail && <span className="text-[13px] font-bold tracking-[-0.01em]">Prova Admin</span>}
+              <button
+                type="button"
+                onClick={toggleRail}
+                aria-label={rail ? t(p.lang, 'Mở rộng thanh bên', 'Expand sidebar') : t(p.lang, 'Thu gọn thanh bên', 'Collapse sidebar')}
+                aria-expanded={!rail}
+                className={`grid place-items-center w-8 h-8 rounded-lg text-adm-muted hover:text-adm-ink hover:bg-adm-raised cursor-pointer ${focusRing}`}
+              >
+                {rail ? <PanelLeftOpen className="w-4 h-4" aria-hidden /> : <PanelLeftClose className="w-4 h-4" aria-hidden />}
+              </button>
+            </div>
+  
+            <nav aria-label="Prova Admin" className="flex-1 px-3 py-4 space-y-5">
+              {p.groups.map((g, gi) => (
+                <div key={g.title} className="space-y-0.5">
+                  {rail
+                    ? gi > 0 && <div aria-hidden className="mx-3 mb-2 h-px bg-adm-line" />
+                    : <p className="px-3 pb-1.5 text-[11px] font-semibold text-adm-muted">{g.title}</p>}
+                  {g.items.map((item) => (
+                    <NavButton key={item.id} item={item} active={p.isActive(item.id)} rail={rail} onSelect={p.onSelect} />
+                  ))}
+                </div>
+              ))}
+            </nav>
+          </div>
+        </aside>
+  
+        <div className="flex-1 flex flex-col min-w-0">
+          {/* Mobile: palette + scrolling tabs. */}
+          <div data-workspace-surface="nav" className="lg:hidden bg-adm-surface border-b border-adm-line px-4 py-2.5 space-y-2.5">
             <button
               type="button"
-              onClick={toggleRail}
-              aria-label={rail ? t(p.lang, 'Mở rộng thanh bên', 'Expand sidebar') : t(p.lang, 'Thu gọn thanh bên', 'Collapse sidebar')}
-              aria-expanded={!rail}
-              className={`grid place-items-center w-8 h-8 rounded-lg text-adm-muted hover:text-adm-ink hover:bg-adm-raised cursor-pointer ${focusRing}`}
+              onClick={onOpenPalette}
+              className={`w-full flex items-center gap-2 h-10 px-3 rounded-xl border border-adm-line bg-adm-raised text-[13px] text-adm-muted cursor-pointer ${focusRing}`}
             >
-              {rail ? <PanelLeftOpen className="w-4 h-4" aria-hidden /> : <PanelLeftClose className="w-4 h-4" aria-hidden />}
+              <Search className="w-4 h-4" aria-hidden />
+              {t(p.lang, 'Tìm user hoặc chuyển màn', 'Find a user or jump to a screen')}
             </button>
-          </div>
-
-          <nav aria-label="Prova Admin" className="flex-1 px-3 py-4 space-y-5">
-            {p.groups.map((g, gi) => (
-              <div key={g.title} className="space-y-0.5">
-                {rail
-                  ? gi > 0 && <div aria-hidden className="mx-3 mb-2 h-px bg-adm-line" />
-                  : <p className="px-3 pb-1.5 text-[11px] font-semibold text-adm-muted">{g.title}</p>}
-                {g.items.map((item) => (
-                  <NavButton key={item.id} item={item} active={p.isActive(item.id)} rail={rail} onSelect={p.onSelect} />
-                ))}
-              </div>
-            ))}
-          </nav>
-        </div>
-      </aside>
-
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Mobile: palette + scrolling tabs. */}
-        <div data-workspace-surface="nav" className="lg:hidden bg-adm-surface border-b border-adm-line px-4 py-2.5 space-y-2.5">
-          <button
-            type="button"
-            onClick={onOpenPalette}
-            className={`w-full flex items-center gap-2 h-10 px-3 rounded-xl border border-adm-line bg-adm-raised text-[13px] text-adm-muted cursor-pointer ${focusRing}`}
-          >
-            <Search className="w-4 h-4" aria-hidden />
-            {t(p.lang, 'Tìm user hoặc chuyển màn', 'Find a user or jump to a screen')}
-          </button>
-          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
-            {p.mobileTabs.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => p.onSelect(item.id)}
-                aria-current={p.isActive(item.id) ? 'page' : undefined}
-                className={`shrink-0 h-8 px-3 rounded-lg text-[12px] font-semibold whitespace-nowrap cursor-pointer ${
-                  p.isActive(item.id) ? 'bg-adm-accent-soft text-adm-accent-ink' : 'bg-adm-raised text-adm-muted'
-                } ${focusRing}`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="hidden lg:flex items-center gap-4 h-14 px-8 bg-adm-surface border-b border-adm-line">
-          <nav aria-label={t(p.lang, 'Vị trí', 'Breadcrumb')} className="flex items-center gap-1.5 text-[13px] text-adm-muted min-w-0 whitespace-nowrap">
-            <span>Prova Admin</span>
-            <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden />
-            <span className="font-bold text-adm-ink truncate">{p.breadcrumb}</span>
-          </nav>
-          <span className="shrink-0 px-2 py-0.5 rounded-md border border-adm-line font-mono text-[11px] text-adm-muted">{p.roleLabel}</span>
-          <div className="flex-1" />
-          <button
-            type="button"
-            onClick={onOpenPalette}
-            className={`group shrink-0 flex items-center gap-2 xl:w-72 h-9 pl-3 pr-1.5 whitespace-nowrap rounded-xl border border-adm-line bg-adm-raised text-[13px] text-adm-muted hover:border-adm-line-strong cursor-pointer transition-colors ${focusRing}`}
-          >
-            <Search className="w-4 h-4" aria-hidden />
-            <span className="flex-1 text-left">{t(p.lang, 'Tìm user hoặc chuyển màn', 'Find a user or jump')}</span>
-            <kbd className="px-1.5 py-0.5 rounded-md border border-adm-line bg-adm-surface font-mono text-[11px]">{shortcut}</kbd>
-          </button>
-          {p.wallet && (
-            <div className="hidden xl:flex shrink-0 items-center gap-2 h-9 pl-1.5 pr-3 rounded-xl border border-adm-line whitespace-nowrap">
-              <WalletAvatar address={p.wallet} size={22} />
-              <CopyValue value={p.wallet} display={shortAddress(p.wallet)} lang={p.lang} />
-              <span
-                title={t(p.lang, 'Ví crypto chỉ chạy demo trên Avalanche Fuji (ADR-011)', 'The crypto wallet rail is a demo on Avalanche Fuji (ADR-011)')}
-                className="flex items-center gap-1.5 pl-2 border-l border-adm-line text-[11px] font-semibold text-adm-muted"
-              >
-                <span aria-hidden className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                Fuji · demo
-              </span>
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+              {p.mobileTabs.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => p.onSelect(item.id)}
+                  aria-current={p.isActive(item.id) ? 'page' : undefined}
+                  className={`shrink-0 h-8 px-3 rounded-lg text-[12px] font-semibold whitespace-nowrap cursor-pointer ${
+                    p.isActive(item.id) ? 'bg-adm-accent-soft text-adm-accent-ink' : 'bg-adm-raised text-adm-muted'
+                  } ${focusRing}`}
+                >
+                  {item.label}
+                </button>
+              ))}
             </div>
-          )}
+          </div>
+  
+          <div className="hidden lg:flex items-center gap-4 h-14 px-8 bg-adm-surface border-b border-adm-line">
+            <nav aria-label={t(p.lang, 'Vị trí', 'Breadcrumb')} className="flex items-center gap-1.5 text-[13px] text-adm-muted min-w-0 whitespace-nowrap">
+              <span>Prova Admin</span>
+              <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden />
+              <span className="font-bold text-adm-ink truncate">{p.breadcrumb}</span>
+            </nav>
+            <span className="shrink-0 px-2 py-0.5 rounded-md border border-adm-line font-mono text-[11px] text-adm-muted">{p.roleLabel}</span>
+            <div className="flex-1" />
+            <button
+              type="button"
+              onClick={onOpenPalette}
+              className={`group shrink-0 flex items-center gap-2 xl:w-72 h-9 pl-3 pr-1.5 whitespace-nowrap rounded-xl border border-adm-line bg-adm-raised text-[13px] text-adm-muted hover:border-adm-line-strong cursor-pointer transition-colors ${focusRing}`}
+            >
+              <Search className="w-4 h-4" aria-hidden />
+              <span className="flex-1 text-left">{t(p.lang, 'Tìm user hoặc chuyển màn', 'Find a user or jump')}</span>
+              <kbd className="px-1.5 py-0.5 rounded-md border border-adm-line bg-adm-surface font-mono text-[11px]">{shortcut}</kbd>
+            </button>
+            {p.wallet && (
+              <div className="hidden xl:flex shrink-0 items-center gap-2 h-9 pl-1.5 pr-3 rounded-xl border border-adm-line whitespace-nowrap">
+                <WalletAvatar address={p.wallet} size={22} />
+                <CopyValue value={p.wallet} display={shortAddress(p.wallet)} lang={p.lang} />
+                <span
+                  title={t(p.lang, 'Ví crypto chỉ chạy demo trên Avalanche Fuji (ADR-011)', 'The crypto wallet rail is a demo on Avalanche Fuji (ADR-011)')}
+                  className="flex items-center gap-1.5 pl-2 border-l border-adm-line text-[11px] font-semibold text-adm-muted"
+                >
+                  <span aria-hidden className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                  Fuji · demo
+                </span>
+              </div>
+            )}
+          </div>
+  
+          <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+            {p.children}
+          </main>
         </div>
-
-        <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
-          {p.children}
-        </main>
       </div>
-    </div>
+    </MotionConfig>
   );
 }

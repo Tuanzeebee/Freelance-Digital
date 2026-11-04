@@ -21,6 +21,7 @@ Dùng utility sinh từ token; màu mới thì thêm token vào `globals.css` tr
 - Token là *vai trò*: `brand-navy` chuyển gần trắng ở dark, nên nó là màu chữ brand. Dải navy cố định (announcement, Trust, Footer) viết `bg-[#0A2540]`.
 - Trạng thái chưa có token, dùng Tailwind: emerald = thành công/verified, amber = chờ/cảnh báo, rose = lỗi/destructive. Mẫu: `bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400`.
 - Workspace có bề mặt riêng: card dark `#121824`, canvas `#F4F6F9` / `#0D111A`; cobalt hover `#0042D0`. Sửa màn cũ thì giữ palette của vùng đó; chuẩn hóa toàn app là một thay đổi riêng.
+- Prova Admin có bề mặt riêng, xem mục *Prova Admin* bên dưới.
 
 ## Font
 
@@ -67,6 +68,18 @@ Thêm component: `cd apps/web && npx shadcn@latest add <tên>`, rồi trước k
 3. Chạy `npm run typecheck` và `npx vitest run components`.
 
 Tùy biến ở chỗ dùng bằng `className` / `variant`; file trong `components/ui` chỉ sửa cho bước 2. Component shadcn mang bo góc mặc định (Button `rounded-md`); để khớp Prova truyền `className="rounded-xl"`.
+
+## Prova Admin
+
+Hướng "sổ cái đang chạy" (plan `docs/superpowers/plans/2026-11-04-admin-redesign.md`): việc chờ xử lý đứng trước số liệu, tối là chính, một màu nhấn cobalt.
+
+- Token chỉ có hiệu lực trong `[data-admin]` (khung `admin/AdminShell.tsx`; panel và palette dạng `fixed` tự gắn `data-admin`). Utility: `bg-adm-canvas` / `bg-adm-surface` / `bg-adm-raised`, `border-adm-line` / `border-adm-line-strong`, `text-adm-ink` / `text-adm-muted`, `bg-adm-accent` / `text-adm-accent-ink` / `bg-adm-accent-soft`. Tối: canvas `#0A0F1C`, surface `#0F1626`, raised `#141D30`.
+- Trong `[data-admin]`, token chung (`bg-card`, `border-primary`, `text-muted`… và token shadcn) trỏ sang token admin, nên component dùng chung (KYC, `ErrorBox`) tự khớp nền. Màn admin mới thì viết bằng utility `adm-*`.
+- Trạng thái: pill có chấm màu theo `toneOf` + `TONE` (`admin/DataTable.tsx`): emerald xong, amber đang chờ, rose lỗi/tranh chấp/bị khoá, còn lại trung tính.
+- Số, id, địa chỉ: `font-mono` (trong admin tự `tabular-nums`). Nhãn nhóm, tiêu đề cột, `dt` viết chữ thường, không IN HOA.
+- Motion: nền tab trượt bằng `layoutId`, panel dòng trượt spring, số đếm chạy lên ở phòng điều khiển; khung bọc `MotionConfig reducedMotion="user"`. Hoạt cảnh lặp duy nhất là cảnh three.js (`admin/ChainScene.tsx`, tải bằng `next/dynamic`) và chấm "đang chờ" (`motion-safe:`).
+- Ctrl/⌘+K mở `admin/CommandPalette.tsx` (bắt trên `document` nên Ctrl+K của header chung không chạy ở Admin); `/` nhảy vào ô tìm của danh sách.
+- Lưới widget 3 cột chỉ từ `xl`: ở 1024px có sidebar, widget một cột quá hẹp cho biểu đồ.
 
 ## Checklist trước khi giao UI
 
