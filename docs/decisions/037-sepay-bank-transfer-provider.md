@@ -50,6 +50,8 @@ Merge code hay chạy SePay Test mode không làm thay đổi gì về pháp lý
 - Thứ tự kiểm: chữ ký (+ timestamp) → JSON → chiều giao dịch/STK → trường bắt buộc. Sai chữ ký hoặc timestamp quá cửa sổ: 401 `BAD_SIGNATURE`. Payload ký đúng nhưng hỏng: 400 `BAD_PAYLOAD`. Tiền ra hoặc STK khác: 200 `{ignored:true}`. Còn lại đi qua `Fund()`: 200 `{match_status, order_id, duplicate}`. Lỗi ghi DB: 500 để SePay retry (idempotent theo `UNIQUE(provider, provider_txn_id)`).
 - Response luôn là envelope chuẩn (D14). Log không ghi body, `content`, STK, tên, secret; chỉ ghi tên provider và IP khi từ chối.
 
+> **Số migration (ghi chú 05/11/2026, [ADR-038](038-verified-escrow-workflow.md) D12):** các số `0008–0011` nhắc trong ADR này không dùng được vì escrow đã có `0012`; số thật cấp lúc tạo (số lớn nhất + 1).
+
 ## 3. Bằng chứng Test mode (02/11/2026)
 
 Chi tiết trong file bằng chứng. Những điều làm thay đổi giả định của plan:
