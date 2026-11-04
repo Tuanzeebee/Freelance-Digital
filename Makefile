@@ -69,8 +69,8 @@ matching-backfill: ## Emit profile.match_card for every profile (rebuilds the ai
 seed-demo: ## Demo freelancers, clients, jobs and proposals on the local dev stack (password Demo-Password-2026)
 	python scripts/seed_demo.py
 
-seed-admin: ## Prova Admin accounts admin@ (ADMIN + SUPER_ADMIN) and admin2@ (ADMIN) on the local dev stack (password Demo-Password-2026)
-	python scripts/seed_admin.py
+seed-admin: ## Local dev: EMAIL=<your Privy email> makes your web account ADMIN + SUPER_ADMIN; without EMAIL, password accounts admin@/admin2@example.com for scripts only
+	python scripts/seed_admin.py $(if $(EMAIL),--email "$(EMAIL)",)
 
 asset: ## Run asset-service locally
 	cd services/asset-service && go run ./

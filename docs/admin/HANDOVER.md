@@ -81,7 +81,8 @@ Giới hạn `QuerySpec`: ≤ 3 nhóm theo, ≤ 5 đo lường, ≤ 10 lọc, �
 
 ## 6. Chạy kiểm tra
 
-- Tài khoản thử trên stack dev: `make seed-admin` tạo `admin@example.com` (ADMIN + SUPER_ADMIN, đủ mọi quyền) và `admin2@example.com` (ADMIN), mật khẩu `Demo-Password-2026`. Script chỉ chạy với gateway `localhost`; không bao giờ đưa tài khoản này vào migration.
+- Vào admin trên web ở stack dev: đăng nhập web một lần (mã email, Google hay ví), rồi `make seed-admin EMAIL=<email Privy của bạn>` gán ADMIN + SUPER_ADMIN cho tài khoản đó; đăng xuất, đăng nhập lại, mở `http://localhost:3000/?v=admin`. Privy chỉ nhận tài khoản theo DID, không theo email (ADR-010 Q1), nên không có cách "tạo sẵn" tài khoản admin để đăng nhập web.
+- `make seed-admin` không có `EMAIL` tạo `admin@example.com` (ADMIN + SUPER_ADMIN) và `admin2@example.com` (ADMIN), mật khẩu `Demo-Password-2026`, **chỉ dùng cho script/API** (`/auth/login`): web không có ô mật khẩu. Script chỉ chạy với gateway `localhost`; không bao giờ đưa tài khoản này vào migration.
 
 - Go (AppControl chặn `go test` trên Windows, chạy trong docker, mount gốc repo vì cần `packages/go-auth`):
   `MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W):/src" -v gomodcache:/go/pkg/mod -w /src/services/user-service -e GOTOOLCHAIN=local golang:1.26-alpine go test ./...`
