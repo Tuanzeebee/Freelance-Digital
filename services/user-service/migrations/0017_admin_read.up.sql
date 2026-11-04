@@ -51,11 +51,10 @@ CREATE OR REPLACE VIEW admin_read.kyc_submissions AS
 SELECT id, profile_id, doc_type, status, reject_code, submitted_at, reviewed_at, reviewed_by
   FROM kyc_submissions;
 
-DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'admin_reader') THEN
-    GRANT SELECT ON admin_read.users, admin_read.user_roles, admin_read.kyc_submissions TO admin_reader;
-  END IF;
-END $$;
+-- Every view already in the schema, ours and those of services migrated before
+-- this one (no role existed then, so their own GRANT was skipped). Views made
+-- later grant themselves.
+GRANT SELECT ON ALL TABLES IN SCHEMA admin_read TO admin_reader;
 
 -- Shared admin dashboards; version guards against two admins overwriting
 -- each other (ADR-036 D10).
