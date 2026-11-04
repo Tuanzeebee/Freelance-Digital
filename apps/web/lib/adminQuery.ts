@@ -1,7 +1,7 @@
 'use client';
 // Client for Prova Admin's query engine (ADR-036). Types mirror the Go
 // entities in services/user-service/internal/entity/admin_query.go one to one.
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { api, ApiError } from './api';
@@ -448,3 +448,89 @@ export const ADMIN_LIST_PRESETS: Record<'users' | 'jobs' | 'assets' | 'orders' |
     ],
   },
 };
+
+// --- work queues and user search (Prova Admin shell) ---
+
+/** Case statuses still in progress (ADR-006): all but CLOSED, FINAL, REJECTED, WITHDRAWN. */
+export const OPEN_CASE_STATUSES = [
+  'AWAITING_SELLER', 'NEGOTIATING', 'ANALYZING', 'IN_REVIEW', 'AWAITING_APPROVAL', 'AWAITING_INFO',
+  'CONFIRMED', 'ENFORCED', 'APPEAL_WINDOW', 'APPEALED', 'IN_APPEAL_REVIEW',
+];
+
+/** Counts of work waiting for staff; null where that query failed (e.g. a missing permission). */
+export interface AdminQueues {
+  kyc: number | null;
+  /** Server wall clock (VN) of the oldest pending KYC submission. */
+  oldestKyc: string | null;
+  disputes: number | null;
+  violations: number | null;
+  /** Open cases past their SLA. */
+  overdue: number | null;
+  disputedOrders: number | null;
+}
+
+const openCases: Filter = { column: 'status', op: 'in', values: OPEN_CASE_STATUSES };
+const count: Measure[] = [{ agg: 'count' }];
+
+export function queueSpecs(now: string): QuerySpec[] {
+  return [
+    { dataset: 'kyc_submissions', measures: [...count, { agg: 'min', column: 'submitted_at' }], filters: [{ column: 'status', op: 'eq', values: ['pending'] }] },
+    { dataset: 'cases', dimensions: [{ column: 'kind' }], measures: count, filters: [openCases] },
+    { dataset: 'cases', measures: count, filters: [openCases, { column: 'sla_due_at', op: 'lt', values: [now] }] },
+    { dataset: 'orders', measures: count, filters: [{ column: 'status', op: 'eq', values: ['DISPUTED'] }] },
+  ];
+}
+
+export function readQueues(items: BatchItem[] | undefined): AdminQueues | null {
+  if (!items) return null;
+  const rows = (i: number) => (items[i]?.data ? items[i].data!.rows : null);
+  const num = (i: number) => (rows(i) ? Number(rows(i)![0]?.[0] ?? 0) : null);
+  const kinds = rows(1);
+  const byKind = (k: string[]) => (kinds ? kinds.filter((r) => k.includes(r[0] ?? '')).reduce((s, r) => s + Number(r[1] ?? 0), 0) : null);
+  return {
+    kyc: num(0),
+    oldestKyc: rows(0)?.[0]?.[1] ?? null,
+    disputes: byKind(['order_dispute', 'system_dispute']),
+    violations: byKind(['violation']),
+    overdue: num(2),
+    disputedOrders: num(3),
+  };
+}
+
+/** One batch for every queue count; "now" for the SLA cut-off is fixed per mount so the query key stays stable. */
+export function useAdminQueues() {
+  const [now] = useState(() => new Date().toISOString());
+  const specs = useMemo(() => queueSpecs(now), [now]);
+  const { items, isLoading, error, refetch } = useAdminQueries(specs);
+  return { queues: readQueues(items), isLoading, error, refetch };
+}
+
+export interface UserHit { id: string; name: string; email: string; banned: boolean }
+
+const HIT_COLUMNS = ['id', 'display_name', 'username', 'email', 'is_banned'];
+
+/** An id finds that account; other text matches email, username or display name (filters AND, so one spec each). */
+export function userSearchSpecs(text: string): QuerySpec[] {
+  const q = text.trim();
+  if (UUID.test(q)) return [{ dataset: 'users', columns: HIT_COLUMNS, filters: [{ column: 'id', op: 'eq', values: [q] }], limit: 1 }];
+  if (q.length < 2) return [];
+  return ['email', 'username', 'display_name'].map((column) => ({
+    dataset: 'users', columns: HIT_COLUMNS, filters: [{ column, op: 'contains' as const, values: [q] }], limit: 6,
+  }));
+}
+
+export function useUserSearch(text: string) {
+  const specs = useMemo(() => userSearchSpecs(text), [text]);
+  const { items, isLoading, isPlaceholderData, error } = useAdminQueries(specs);
+  const hits = useMemo(() => {
+    const seen = new Map<string, UserHit>();
+    if (specs.length === 0) return [];
+    for (const it of items ?? []) {
+      for (const [id, display, username, email, banned] of it.data?.rows ?? []) {
+        if (id && !seen.has(id)) seen.set(id, { id, name: display || username || email || id.slice(0, 8), email: email ?? '', banned: banned === 'true' });
+      }
+    }
+    return Array.from(seen.values()).slice(0, 8);
+  }, [items, specs.length]);
+  return { hits, searching: specs.length > 0 && (isLoading || isPlaceholderData), error };
+}

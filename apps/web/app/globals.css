@@ -102,6 +102,41 @@
 }
 
 /* ===============================
+   PROVA ADMIN (chỉ trong [data-admin], xem
+   docs/superpowers/plans/2026-11-04-admin-redesign.md)
+================================ */
+[data-admin] {
+  --adm-canvas: #F3F5F9;
+  --adm-surface: #FFFFFF;
+  --adm-raised: #F7F9FC;
+  --adm-line: rgba(10, 37, 64, 0.09);
+  --adm-line-strong: rgba(10, 37, 64, 0.16);
+  --adm-ink: #0A2540;
+  --adm-ink-muted: #51627A;
+  --adm-accent: #0052FF;
+  --adm-accent-ink: #0042D0;
+  --adm-accent-soft: rgba(0, 82, 255, 0.08);
+}
+
+.dark [data-admin] {
+  --adm-canvas: #0A0F1C;
+  --adm-surface: #0F1626;
+  --adm-raised: #141D30;
+  --adm-line: rgba(148, 163, 184, 0.12);
+  --adm-line-strong: rgba(148, 163, 184, 0.22);
+  --adm-ink: #E6ECF5;
+  --adm-ink-muted: #8A97AD;
+  --adm-accent: #3B82F6;
+  --adm-accent-ink: #7CB0FF;
+  --adm-accent-soft: rgba(59, 130, 246, 0.14);
+}
+
+[data-admin] ::selection { background: var(--adm-accent); color: #FFFFFF; }
+[data-admin] { caret-color: var(--adm-accent); }
+[data-admin] .font-mono { font-variant-numeric: tabular-nums; }
+[data-admin] ::-webkit-scrollbar-thumb { background: var(--adm-line-strong); }
+
+/* ===============================
    TAILWIND THEME TOKENS
 ================================ */
 @theme {
@@ -206,6 +241,17 @@ p {
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+
+  --color-adm-canvas: var(--adm-canvas);
+  --color-adm-surface: var(--adm-surface);
+  --color-adm-raised: var(--adm-raised);
+  --color-adm-line: var(--adm-line);
+  --color-adm-line-strong: var(--adm-line-strong);
+  --color-adm-ink: var(--adm-ink);
+  --color-adm-muted: var(--adm-ink-muted);
+  --color-adm-accent: var(--adm-accent);
+  --color-adm-accent-ink: var(--adm-accent-ink);
+  --color-adm-accent-soft: var(--adm-accent-soft);
 }
 
 /* Viền không kèm màu (`border`) lấy màu --border thay vì currentColor. */

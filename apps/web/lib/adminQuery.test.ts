@@ -12,6 +12,10 @@ import {
   datasetLabel,
   formatCell,
   isForbidden,
+  queueSpecs,
+  readQueues,
+  userSearchSpecs,
+  useUserSearch,
   saveDashboard,
   useAdminQueries,
   useUserNames,
@@ -166,5 +170,51 @@ describe('dashboards and errors', () => {
     expect(isForbidden(new ApiError(403, 'FORBIDDEN', 'no'))).toBe(true);
     expect(isForbidden(new ApiError(401, 'UNAUTHORIZED', 'no'))).toBe(false);
     expect(isForbidden(new Error('x'))).toBe(false);
+  });
+});
+
+describe('work queues', () => {
+  it('TestReadQueues_CountsByKindAndOldestKyc', () => {
+    const q = readQueues([
+      { data: { columns: [], rows: [['7', '2026-11-01 08:30:00']], truncated: false } },
+      { data: { columns: [], rows: [['order_dispute', '2'], ['system_dispute', '1'], ['violation', '4']], truncated: false } },
+      { data: { columns: [], rows: [['1']], truncated: false } },
+      { data: { columns: [], rows: [['5']], truncated: false } },
+    ]);
+    expect(q).toEqual({ kyc: 7, oldestKyc: '2026-11-01 08:30:00', disputes: 3, violations: 4, overdue: 1, disputedOrders: 5 });
+  });
+
+  it('TestReadQueues_FailedItemIsNullNotZero', () => {
+    const q = readQueues([{ error: { code: 'FORBIDDEN', message: '' } }, { data: { columns: [], rows: [], truncated: false } }, {}, {}]);
+    expect([q?.kyc, q?.oldestKyc, q?.disputes, q?.violations, q?.overdue]).toEqual([null, null, 0, 0, null]);
+    expect(readQueues(undefined)).toBeNull();
+  });
+
+  it('TestQueueSpecs_SlaCutOffIsTheGivenNow', () => {
+    const specs = queueSpecs('2026-11-04T10:00:00.000Z');
+    expect(specs[2].filters?.[1]).toEqual({ column: 'sla_due_at', op: 'lt', values: ['2026-11-04T10:00:00.000Z'] });
+    expect(specs.map((s) => s.dataset)).toEqual(['kyc_submissions', 'cases', 'cases', 'orders']);
+  });
+});
+
+describe('user search', () => {
+  it('TestUserSearchSpecs_IdShortAndText', () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    expect(userSearchSpecs(` ${id} `)[0].filters).toEqual([{ column: 'id', op: 'eq', values: [id] }]);
+    expect(userSearchSpecs('a')).toEqual([]);
+    expect(userSearchSpecs('an').map((s) => s.filters?.[0].column)).toEqual(['email', 'username', 'display_name']);
+  });
+
+  it('TestUseUserSearch_MergesHitsById', async () => {
+    m.api.mockResolvedValue({
+      results: [
+        { data: { columns: [], rows: [['u1', 'Lâm Khuê', 'khue', 'khue@prova.vn', 'false']], truncated: false } },
+        { data: { columns: [], rows: [['u1', 'Lâm Khuê', 'khue', 'khue@prova.vn', 'false'], ['u2', null, 'khuong', 'k@x.vn', 'true']], truncated: false } },
+        { data: { columns: [], rows: [], truncated: false } },
+      ],
+    });
+    const { result } = renderHook(() => useUserSearch('khu'), { wrapper: wrapper() });
+    await waitFor(() => expect(result.current.hits).toHaveLength(2));
+    expect(result.current.hits[1]).toEqual({ id: 'u2', name: 'khuong', email: 'k@x.vn', banned: true });
   });
 });

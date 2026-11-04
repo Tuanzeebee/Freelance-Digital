@@ -17,9 +17,10 @@ import {
 } from 'lucide-react';
 
 import { hasPermission, useSession } from '@/lib/session';
-import { ADMIN_LIST_PRESETS, type ResultColumn, type Row } from '@/lib/adminQuery';
+import { ADMIN_LIST_PRESETS, useAdminQueues, type ResultColumn, type Row } from '@/lib/adminQuery';
 import { readNav, writeNav } from '@/lib/nav';
-import WorkspaceShell, { type ShellNavGroup } from '../workspace/WorkspaceShell';
+import AdminShell, { type AdminNavGroup } from './AdminShell';
+import CommandPalette from './CommandPalette';
 import { EmptyState } from '../marketplace/ui';
 import KycReviewView from './KycReviewView';
 import AdminDemoFlows from './AdminDemoFlows';
@@ -43,28 +44,30 @@ const LIST_TABS = { 'admin-jobs': 'jobs', 'admin-assets': 'assets', 'admin-order
 export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWorkspaceViewProps) {
   const session = useSession();
   const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const { queues } = useAdminQueues();
+  const openCases = queues && queues.disputes !== null && queues.violations !== null ? queues.disputes + queues.violations : null;
 
-  const groups: ShellNavGroup[] = [
+  const groups: AdminNavGroup[] = [
     {
-      title: t('TỔNG QUAN', 'OVERVIEW'),
+      title: t('Tổng quan', 'Overview'),
       items: [
         { id: 'admin-dashboard', label: 'Dashboard', icon: LayoutDashboard },
         { id: 'admin-query', label: t('Truy vấn', 'Query'), icon: SlidersHorizontal },
       ],
     },
     {
-      title: t('QUẢN LÝ', 'MANAGE'),
+      title: t('Quản lý', 'Manage'),
       items: [
         { id: 'admin-users', label: t('Người dùng', 'Users'), icon: Users },
         { id: 'admin-jobs', label: 'Job', icon: Briefcase },
         { id: 'admin-assets', label: t('Tài sản', 'Assets'), icon: FolderGit },
-        { id: 'admin-orders', label: t('Đơn hàng & thanh toán', 'Orders & payments'), icon: Receipt },
-        { id: 'admin-cases', label: t('Tranh chấp & vi phạm', 'Disputes & violations'), icon: ShieldAlert },
-        ...(hasPermission(session, 'KYC_REVIEW_ALL') ? [{ id: 'kyc-review', label: t('Duyệt KYC', 'KYC review'), icon: ShieldCheck }] : []),
+        { id: 'admin-orders', label: t('Đơn hàng & thanh toán', 'Orders & payments'), icon: Receipt, count: queues?.disputedOrders },
+        { id: 'admin-cases', label: t('Tranh chấp & vi phạm', 'Disputes & violations'), icon: ShieldAlert, count: openCases, tone: queues?.overdue ? 'rose' : 'amber' },
+        ...(hasPermission(session, 'KYC_REVIEW_ALL') ? [{ id: 'kyc-review', label: t('Duyệt KYC', 'KYC review'), icon: ShieldCheck, count: queues?.kyc }] : []),
       ],
     },
     {
-      title: t('DEMO (MÔ PHỎNG)', 'DEMO (SIMULATED)'),
+      title: t('Demo (mô phỏng)', 'Demo (simulated)'),
       items: [{ id: 'demo-flows', label: t('Luồng mô phỏng', 'Simulated flows'), icon: FlaskConical }],
     },
   ];
@@ -79,16 +82,23 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
   const [queryEdit, setQueryEdit] = useState<{ n: number; edit?: QueryEdit }>({ n: 0 });
   const [dashboardId, setDashboardId] = useState<string>();
   const [dashboardUnsaved, setDashboardUnsaved] = useState(false);
-  const setTab = (id: string) => {
+  const [palette, setPalette] = useState(false);
+  const mayLeave = (id: string) => {
     if (dashboardUnsaved && id !== 'admin-dashboard'
-      && !window.confirm(t('Dashboard có thay đổi chưa lưu. Bỏ thay đổi và rời đi?', 'This dashboard has unsaved changes. Discard them and leave?'))) return;
+      && !window.confirm(t('Dashboard có thay đổi chưa lưu. Bỏ thay đổi và rời đi?', 'This dashboard has unsaved changes. Discard them and leave?'))) return false;
     setDashboardUnsaved(false);
+    return true;
+  };
+  const setTab = (id: string) => {
+    if (!mayLeave(id)) return;
     setTabState(id);
     setDrawer(null);
     setUserId(undefined);
     writeNav({ tab: id, user: '' });
   };
   const openUser = (id: string) => {
+    if (!mayLeave('admin-user')) return;
+    setDrawer(null);
     setTabState('admin-user');
     setUserId(id);
     writeNav({ tab: 'admin-user', user: id });
@@ -110,23 +120,24 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
   );
 
   return (
-    <WorkspaceShell
+    <AdminShell
+      lang={lang}
       page={`admin/${visible}`}
-      section="Prova Admin"
       breadcrumb={label}
       roleLabel={session?.roles.includes('SUPER_ADMIN') ? 'SUPER_ADMIN' : 'ADMIN'}
       groups={groups}
       mobileTabs={['admin-dashboard', 'admin-users', 'admin-jobs', 'admin-assets', 'admin-orders'].map(pick)}
       isActive={(id) => id === visible || (id === 'admin-users' && visible === 'admin-user')}
       onSelect={setTab}
+      onOpenPalette={() => setPalette(true)}
+      wallet={session?.wallet ?? session?.wallets[0]}
     >
       <AnimatePresence mode="wait">
         <motion.div
           key={visible}
-          initial={{ opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -15 }}
-          transition={{ duration: 0.35, ease: 'easeInOut' }}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0, transition: { duration: 0.22, ease: [0.16, 1, 0.3, 1] } }}
+          exit={{ opacity: 0, transition: { duration: 0.1 } }}
         >
           {visible === 'admin-dashboard' ? (
             <AdminDashboardView
@@ -183,6 +194,17 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
           onClose={() => setDrawer(null)}
         />
       )}
-    </WorkspaceShell>
+      <AnimatePresence>
+        {palette && (
+          <CommandPalette
+            lang={lang}
+            screens={groups.flatMap((g) => g.items)}
+            onClose={() => setPalette(false)}
+            onScreen={setTab}
+            onUser={openUser}
+          />
+        )}
+      </AnimatePresence>
+    </AdminShell>
   );
 }
