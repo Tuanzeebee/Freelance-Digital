@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, Lock, Table2 } from 'lucide-react';
 
 import { ApiError } from '../../../lib/api';
 import {
-  USER_ID_COLUMNS, columnLabel, formatCell, isForbidden,
+  USER_ID_COLUMNS, formatCell, isForbidden, resultLabel,
   type QueryResult, type QuerySpec, type ResultColumn, type Row, type Sort,
 } from '../../../lib/adminQuery';
 import { CopyValue, EmptyState, ErrorBox, Shimmer, t, type Lang } from '../marketplace/ui';
@@ -77,7 +77,7 @@ export default function DataTable(p: DataTableProps) {
           <tr className="text-left text-[11px] uppercase tracking-wide text-slate-500 border-b border-slate-200/70 dark:border-slate-800">
             {cols.map((c) => {
               const on = p.sort?.key === c.key;
-              const label = columnLabel(p.dataset, c.column ?? c.key, lang);
+              const label = resultLabel(p.dataset, c, lang);
               return (
                 <th key={c.key} scope="col" aria-sort={on ? (p.sort!.desc ? 'descending' : 'ascending') : 'none'} className="px-3 py-2.5 font-extrabold whitespace-nowrap">
                   {p.onSort ? (

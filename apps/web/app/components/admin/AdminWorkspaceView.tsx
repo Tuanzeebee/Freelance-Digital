@@ -26,6 +26,7 @@ import AdminDemoFlows from './AdminDemoFlows';
 import EntityListView from './EntityListView';
 import UserDetailView from './UserDetailView';
 import RowDrawer from './RowDrawer';
+import AdminQueryView from './AdminQueryView';
 
 interface AdminWorkspaceViewProps {
   lang: 'VN' | 'EN';
@@ -119,7 +120,9 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
           exit={{ opacity: 0, y: -15 }}
           transition={{ duration: 0.35, ease: 'easeInOut' }}
         >
-          {visible === 'admin-users' ? (
+          {visible === 'admin-query' ? (
+            <AdminQueryView lang={lang} />
+          ) : visible === 'admin-users' ? (
             <EntityListView
               preset={ADMIN_LIST_PRESETS.users}
               lang={lang}

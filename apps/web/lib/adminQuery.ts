@@ -270,6 +270,33 @@ export function columnLabel(dataset: string, column: string, lang: Lang): string
   return l ? l[lang === 'VN' ? 0 : 1] : column;
 }
 
+const AGGS: Record<Measure['agg'], [string, string]> = {
+  count: ['Số dòng', 'Rows'],
+  count_distinct: ['Số giá trị khác nhau', 'Distinct'],
+  sum: ['Tổng', 'Sum'],
+  avg: ['Trung bình', 'Average'],
+  min: ['Nhỏ nhất', 'Min'],
+  max: ['Lớn nhất', 'Max'],
+};
+const BUCKETS: Record<string, [string, string]> = { day: ['theo ngày', 'by day'], week: ['theo tuần', 'by week'], month: ['theo tháng', 'by month'] };
+
+export function aggLabel(agg: Measure['agg'], lang: Lang): string {
+  return AGGS[agg]?.[lang === 'VN' ? 0 : 1] ?? agg;
+}
+
+export function bucketLabel(bucket: string, lang: Lang): string {
+  return BUCKETS[bucket]?.[lang === 'VN' ? 0 : 1] ?? bucket;
+}
+
+/** Header of a result column: "Tổng Số tiền", "Ngày tạo theo tháng", or the column label. */
+export function resultLabel(dataset: string, col: ResultColumn, lang: Lang): string {
+  if (col.agg === 'count') return aggLabel('count', lang);
+  const name = columnLabel(dataset, col.column ?? col.key, lang);
+  if (col.agg) return `${aggLabel(col.agg as Measure['agg'], lang)} ${name}`;
+  if (col.bucket) return `${name} ${bucketLabel(col.bucket, lang)}`;
+  return name;
+}
+
 // --- formatting ---
 
 const MONEY = new Set(['amount', 'platform_fee', 'seller_net']);

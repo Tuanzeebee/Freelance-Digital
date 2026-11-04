@@ -14,6 +14,7 @@ vi.mock('./EntityListView', () => ({
     <button data-testid={`list-${p.preset.dataset}`} onClick={() => p.onRowClick?.(['u-1'], [{ key: 'id', type: 'id' }])}>open</button>
   ),
 }));
+vi.mock('./AdminQueryView', () => ({ default: () => <div data-testid="admin-query" /> }));
 vi.mock('./RowDrawer', () => ({
   default: (p: { dataset: string; onClose: () => void }) => <button data-testid="row-drawer" onClick={p.onClose}>{p.dataset}</button>,
 }));
@@ -104,5 +105,11 @@ describe('AdminWorkspaceView (Prova Admin)', () => {
       expect(screen.queryByTestId('row-drawer')).toBeNull();
       cleanup();
     }
+  });
+
+  it('TestAdminWorkspace_QueryTab_ShowsTheBuilder', async () => {
+    m.session = admin(['ADMIN_VIEW_ALL']);
+    render(<AdminWorkspaceView lang="VN" theme="light" initialTab="admin-query" />);
+    expect(await screen.findByTestId('admin-query')).toBeTruthy();
   });
 });
