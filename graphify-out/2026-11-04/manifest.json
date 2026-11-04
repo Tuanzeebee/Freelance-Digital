@@ -288,9 +288,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/AdminWorkspaceView.tsx": {
-    "mtime": 1793785734.2598262,
-    "seen": 1793786097.5384293,
-    "ast_hash": "270023b5f26ad7ac4d876c990546ac8d",
+    "mtime": 1793786859.3785748,
+    "seen": 1793788013.9801075,
+    "ast_hash": "fd89709f036d06ac649c818bb509f7e6",
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/DisputeView.tsx": {
@@ -3588,9 +3588,9 @@
     "semantic_hash": ""
   },
   "services/asset-service/test/e2e/README.md": {
-    "mtime": 1793773040.6362846,
-    "seen": 1793776397.6702702,
-    "ast_hash": "10f0fdd4f9917dbc225d0989544caa1e",
+    "mtime": 1793787835.498373,
+    "seen": 1793788014.3022244,
+    "ast_hash": "477614686513f551d9cf13c41b36f6c8",
     "semantic_hash": ""
   },
   "services/asset-service/test/e2e/compose.e2e.yml": {
@@ -10590,9 +10590,9 @@
     "semantic_hash": ""
   },
   "services/asset-service/test/e2e/e2e_admin.py": {
-    "mtime": 1793776299.1633887,
-    "seen": 1793776397.596558,
-    "ast_hash": "74c73a582cc0409126d4cd1d643b68b2",
+    "mtime": 1793787806.7948453,
+    "seen": 1793788014.1132245,
+    "ast_hash": "0a9ccf9e40e5018c2ec4d464ceab7a46",
     "semantic_hash": ""
   },
   "services/dispute-service/migrations/0007_admin_read.down.sql": {
@@ -10722,9 +10722,9 @@
     "semantic_hash": ""
   },
   "docs/decisions/036-prova-admin-query.md": {
-    "mtime": 1793774565.880702,
-    "seen": 1793776397.6611717,
-    "ast_hash": "5770e24d626b70961b5762cbd09d9d09",
+    "mtime": 1793787922.7049148,
+    "seen": 1793788014.2865994,
+    "ast_hash": "3907f487162421cf33758531bbd58cd1",
     "semantic_hash": ""
   },
   "docs/decisions/037-sepay-bank-transfer-provider.md": {
@@ -10740,9 +10740,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/AdminWorkspaceView.test.tsx": {
-    "mtime": 1793785714.6979077,
-    "seen": 1793786097.5384293,
-    "ast_hash": "80e445922baab855902c55fdc2d531cb",
+    "mtime": 1793786859.380083,
+    "seen": 1793788013.9801075,
+    "ast_hash": "ead2f8acb38088e76af3cdd2c1e45a44",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/WorkspaceShell.test.tsx": {
@@ -10764,9 +10764,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/DataTable.tsx": {
-    "mtime": 1793785325.8280318,
-    "seen": 1793786097.5384293,
-    "ast_hash": "d14d527b1d718dc9854311f5c6deac02",
+    "mtime": 1793786283.5351174,
+    "seen": 1793788013.9801075,
+    "ast_hash": "f1de7ed9641240e577c07cb96941bdc9",
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/EntityListView.test.tsx": {
@@ -10812,9 +10812,63 @@
     "semantic_hash": ""
   },
   "apps/web/lib/adminQuery.ts": {
-    "mtime": 1793785303.6326275,
-    "seen": 1793786097.5577788,
-    "ast_hash": "fa914bae30d8e20531730e3286db06bc",
+    "mtime": 1793786283.5351174,
+    "seen": 1793788014.0339825,
+    "ast_hash": "dd48a4c2998ac4cd2a9d5d6f70d65e00",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/admin/AdminChart.test.tsx": {
+    "mtime": 1793787195.6647513,
+    "seen": 1793788013.9801075,
+    "ast_hash": "e3adfb615b550578781516945ffcf642",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/admin/AdminChart.tsx": {
+    "mtime": 1793787455.5917115,
+    "seen": 1793788013.9801075,
+    "ast_hash": "74eb71730687646b4f77763f6286ca8b",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/admin/AdminDashboardView.test.tsx": {
+    "mtime": 1793786652.0909238,
+    "seen": 1793788013.9801075,
+    "ast_hash": "006318173ff30841291f0df1ad238d67",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/admin/AdminDashboardView.tsx": {
+    "mtime": 1793787455.5917115,
+    "seen": 1793788013.9801075,
+    "ast_hash": "f8328f14de7da048ca25518e4b7d3a5a",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/admin/AdminQueryView.test.tsx": {
+    "mtime": 1793786807.7308297,
+    "seen": 1793788013.9801075,
+    "ast_hash": "b75599feee866b2a5a71c537d14cff41",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/admin/AdminQueryView.tsx": {
+    "mtime": 1793786842.4023526,
+    "seen": 1793788013.9801075,
+    "ast_hash": "930edef60564bdd23b2c403169a4dd44",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/admin/QueryBuilder.test.tsx": {
+    "mtime": 1793786428.345758,
+    "seen": 1793788013.9821084,
+    "ast_hash": "d0f50d75900cded68f13aa3cb172f3c6",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/admin/QueryBuilder.tsx": {
+    "mtime": 1793786444.9517267,
+    "seen": 1793788013.9821084,
+    "ast_hash": "2f028e6af7e882a431d81f3c159dc328",
+    "semantic_hash": ""
+  },
+  "docs/admin/HANDOVER.md": {
+    "mtime": 1793787905.0136628,
+    "seen": 1793788014.2785807,
+    "ast_hash": "68fe87058afd4712bac230def6242bbf",
     "semantic_hash": ""
   },
   "package-lock.json": {

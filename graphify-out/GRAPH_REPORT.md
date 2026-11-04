@@ -1,7 +1,7 @@
 # Graph Report - Freelance-Digital  (2026-11-04)
 
 ## Corpus Check
-- 1715 files · ~2,106,130 words
+- 1715 files · ~2,106,659 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 168 file(s) not represented in the graph (top: .csv 75, (none) 24, .css 16)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `9b586261`
+- Built from commit: `e6e55ccb`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -2975,16 +2975,16 @@ Nodes (37): _detect_page_type(), format_page_override_md(), _generate_intelligen
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `data()` connect `json` to `lucide-react`, `jobs.ts`, `RenderContract`, `Đợt 0: nền thông báo và vá xác thực WebSocket`, `board_test.go`, `ADR-004: Module 05 Escrow & Transactions — thanh toán hai luồng (QR + ví) trên một state machine escrow`, `.Fund`, `board_integration_test.go`, `Contract`, `Prova Admin: Handover`, `ĐẶC TẢ THỰC THI ĐÃ THẨM ĐỊNH — M19/M20/M21 DUAL-RAIL CHECKOUT`, `json`, `ADR-015 — Thông báo thật: outbox trong job-service, lưu Postgres ở notification-service, WebSocket có xác thực qua gateway`, `3. KYC: lưu trữ`, `Đợt 1: quy trình job không cần hợp đồng`, `newContractEnv`, `Review Focus`?**
-  _High betweenness centrality (0.112) - this node is a cross-community bridge._
+  _High betweenness centrality (0.111) - this node is a cross-community bridge._
 - **What connects `@anthropic/mcp-github`, `GITHUB_TOKEN`, `@anthropic/mcp-postgres` to the rest of the system?**
   _541 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `api` be split into smaller, more focused modules?**
   _Cohesion score 0.035093167701863354 - nodes in this community are weakly interconnected._
 - **Why does `1. Nguyên tắc không được phá` connect `newContractEnv` to `json`, `jobs.ts`, `job-service/internal/handler/handler_test.go`, `newProposalEnv`, `fail`, `Contract`, `proxy_test.go`, `migratedDB`, `.fail`, `dueReminders`, `RenderContract`, `BuildNotifications`, `board_test.go`, `Attachment`, `board_integration_test.go`, `job-service/internal/queue/consumer.go`, `context.Context`, `render`, `1. Nguyên tắc không được phá`, `clientViewer`, `Inspect`, `imaging_test.go`, `time.Duration`, `go_pkg_github_com_google_uuid`, `newStore`, `github.com/google/uuid.UUID`?**
-  _High betweenness centrality (0.085) - this node is a cross-community bridge._
+  _High betweenness centrality (0.084) - this node is a cross-community bridge._
 - **Should `lucide-react` be split into smaller, more focused modules?**
   _Cohesion score 0.029192253188474255 - nodes in this community are weakly interconnected._
 - **Why does `3. Bản đồ code` connect `1. Nguyên tắc không được phá` to `api`, `lucide-react`, `jobs.ts`, `job-service/internal/handler/handler_test.go`, `fail`, `Contract`, `migratedDB`, `.fail`, `job-service/internal/usecase/merkle.go`, `notification-service/internal/repository/store_integration_test.go`, `dueReminders`, `ADR-015 — Thông báo thật: outbox trong job-service, lưu Postgres ở notification-service, WebSocket có xác thực qua gateway`, `RenderContract`, `matching/router.py`, `BuildNotifications`, `validate_test.go`, `board_test.go`, `Attachment`, `api.ts`, `job-service/internal/queue/consumer.go`, `contracts.ts`, `github.com/rabbitmq/amqp091-go.Channel`, `render`, `time.Duration`, `github.com/google/uuid.UUID`?**
-  _High betweenness centrality (0.068) - this node is a cross-community bridge._
+  _High betweenness centrality (0.070) - this node is a cross-community bridge._
 - **Should `jobs.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.012410970118706508 - nodes in this community are weakly interconnected._
