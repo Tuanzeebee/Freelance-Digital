@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, getAccessToken, refreshSession } from './api';
 import { boardKeys } from './boards';
+import { emitChatEvent, type ChatSocketEvent } from './chat';
 import { fieldLabel } from './jobs';
 import type { OpenRequest } from './nav';
 import { useSession } from './session';
@@ -107,13 +108,15 @@ export function useNotificationSocket(enabled: boolean) {
       };
       sock.onmessage = (e) => {
         retried4001 = false;
-        let msg: { type?: string; contract_id?: string } = {};
+        let msg: { type?: string; contract_id?: string; conversation_id?: string; from?: string; data?: unknown } = {};
         try {
           msg = JSON.parse(e?.data ?? '') ?? {};
         } catch {
           // not JSON: treat it like a notification push
         }
         if (msg.type === 'chat.changed') { syncChats(); return; }
+        // live-only chat events (typing, call signalling): never stored, so nothing to refetch
+        if (msg.type?.startsWith('chat.') && msg.conversation_id && msg.from) { emitChatEvent(msg as ChatSocketEvent); return; }
         if (msg.type === 'board.changed') {
           qc.invalidateQueries({ queryKey: msg.contract_id ? boardKeys.detail(msg.contract_id) : boardKeys.all });
           return;
@@ -151,8 +154,14 @@ export function notificationText(n: AppNotification, lang: Lang): string {
   const title = n.data.job_title ?? '';
   const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
   switch (n.kind) {
+    case 'chat.call_missed':
+      return n.data.media === 'video'
+        ? t(`Cuộc gọi video nhỡ từ ${n.data.caller_name || 'một người dùng'}`, `Missed video call from ${n.data.caller_name || 'someone'}`)
+        : t(`Cuộc gọi nhỡ từ ${n.data.caller_name || 'một người dùng'}`, `Missed call from ${n.data.caller_name || 'someone'}`);
     case 'chat.message':
-      return t(`${n.data.sender_name || 'Một người dùng'} đã gửi tin nhắn cho bạn`, `${n.data.sender_name || 'Someone'} sent you a message`);
+      return n.data.context_title
+        ? t(`${n.data.sender_name || 'Một người dùng'} nhắn tin về "${n.data.context_title}"`, `${n.data.sender_name || 'Someone'} messaged you about "${n.data.context_title}"`)
+        : t(`${n.data.sender_name || 'Một người dùng'} đã gửi tin nhắn cho bạn`, `${n.data.sender_name || 'Someone'} sent you a message`);
     case 'job.proposal_submitted':
       return t(`Có đề xuất mới cho job “${title}”`, `New proposal for “${title}”`);
     case 'job.proposal_withdrawn':
@@ -281,8 +290,10 @@ function reminderNotice(kind: string | undefined, seq: string | undefined, title
 
 export function notificationTarget(n: AppNotification): OpenRequest | null {
   switch (n.kind) {
-    case 'chat.message':
+    case 'chat.call_missed':
       return { tab: 'messages', ...(n.data.conversation_id && { conversationId: n.data.conversation_id }) };
+    case 'chat.message':
+      return { tab: 'messages', ...(n.data.conversation_id && { conversationId: n.data.conversation_id }), ...(n.data.context_kind && n.data.context_id && { chatContext: `${n.data.context_kind}:${n.data.context_id}` }) };
     case 'job.proposal_submitted':
     case 'job.proposal_withdrawn':
       // A row without a job id falls back to the list instead of a page that cannot load.

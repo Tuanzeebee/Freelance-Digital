@@ -16,6 +16,8 @@ import {
   type MyProposal,
 } from '../../../lib/jobs';
 import { Dialog, DIALOG_BTN, FilterTabs, ProjectCard } from '../project-ui';
+import ChatOpenError from '../workspace/chat/ChatOpenError';
+import { useOpenChatAbout } from '../workspace/chat/useOpenChatAbout';
 
 type Tab = 'pending' | 'reconfirm' | 'rejected' | 'withdrawn' | 'terminated';
 type Lang = 'VN' | 'EN';
@@ -52,6 +54,7 @@ export default function MyProposalsView({ lang, onOpenJob }: MyProposalsViewProp
   const [withdrawing, setWithdrawing] = useState<{ x: MyProposal; trigger: HTMLElement } | null>(null);
   const { data, isLoading, error, refetch } = useMyProposals();
   const { withdrawProposal } = useJobMutations();
+  const chat = useOpenChatAbout();
   const items = data ?? [];
   // A proposal the client's edit put on hold opens first: it is the one that needs an answer (D13).
   const tab = picked ?? (items.some((x) => tabOf(x) === 'reconfirm') ? 'reconfirm' : 'pending');
@@ -73,6 +76,7 @@ export default function MyProposalsView({ lang, onOpenJob }: MyProposalsViewProp
 
   return (
     <div className="space-y-6 text-left">
+      <ChatOpenError lang={lang} failed={chat.failed} hidden={chat.hidden} />
       <div className="border-b border-slate-200/60 dark:border-slate-800/60 pb-5">
         <h1 className="text-2xl md:text-3xl font-extrabold font-heading tracking-tight text-slate-900 dark:text-white">{t('Đề xuất của tôi', 'My proposals')}</h1>
         <p className="text-xs md:text-sm text-slate-500 dark:text-slate-400 font-semibold mt-1">
@@ -142,6 +146,9 @@ export default function MyProposalsView({ lang, onOpenJob }: MyProposalsViewProp
                         {t('Xem job', 'View job')}
                       </button>
                     )}
+                    <button type="button" disabled={chat.opening} onClick={() => chat.open({ kind: 'job', id: p.job_id })} className="text-[11px] text-brand-cobalt dark:text-blue-400 font-extrabold hover:underline cursor-pointer disabled:opacity-60">
+                      {t('Nhắn khách hàng', 'Message client')}
+                    </button>
                     {open && (state === 'pending' || state === 'reconfirm') && (
                       <button
                         type="button"

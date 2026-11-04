@@ -36,6 +36,9 @@ type fanoutMessage struct {
 	Type           string          `json:"type,omitempty"`
 	ContractID     uuid.UUID       `json:"contract_id,omitzero"`
 	ConversationID uuid.UUID       `json:"conversation_id,omitzero"`
+	Event          string          `json:"event,omitempty"`
+	From           uuid.UUID       `json:"from,omitzero"`
+	Data           json.RawMessage `json:"data,omitempty"`
 }
 
 // signalMessage is what a client receives for a signal.
@@ -74,6 +77,21 @@ func decodeFanout(body []byte) (string, []byte, error) {
 	var m fanoutMessage
 	if err := json.Unmarshal(body, &m); err != nil {
 		return "", nil, fmt.Errorf("consumer.decodeFanout: %w", err)
+	}
+	if m.Type == "chat.event" {
+		if m.RecipientID == uuid.Nil || m.ConversationID == uuid.Nil || m.From == uuid.Nil || !usecase.ChatEventAllowed(m.Event) {
+			return "", nil, errors.New("consumer.decodeFanout: bad chat event")
+		}
+		payload, err := json.Marshal(struct {
+			Type           string          `json:"type"`
+			ConversationID uuid.UUID       `json:"conversation_id"`
+			From           uuid.UUID       `json:"from"`
+			Data           json.RawMessage `json:"data,omitempty"`
+		}{m.Event, m.ConversationID, m.From, m.Data})
+		if err != nil {
+			return "", nil, fmt.Errorf("consumer.decodeFanout: %w", err)
+		}
+		return m.RecipientID.String(), payload, nil
 	}
 	if m.Type == "chat.changed" {
 		if m.RecipientID == uuid.Nil || m.ConversationID == uuid.Nil {
@@ -262,5 +280,17 @@ func (p *FanoutPublisher) NotificationsChanged(ctx context.Context, recipient uu
 	}
 	if err != nil {
 		log.Printf("notification read push failed: %v", err)
+	}
+}
+
+// ChatEvent publishes an ephemeral chat event (typing, call signalling) for recipient's sockets.
+// Nothing is stored: a lost publish only loses the live event.
+func (p *FanoutPublisher) ChatEvent(ctx context.Context, recipient, conversation, from uuid.UUID, event string, data json.RawMessage) {
+	body, err := json.Marshal(fanoutMessage{RecipientID: recipient, Type: "chat.event", ConversationID: conversation, From: from, Event: event, Data: data})
+	if err == nil {
+		err = p.publish(ctx, body)
+	}
+	if err != nil {
+		log.Printf("chat event %s not fanned out: %v", event, err)
 	}
 }

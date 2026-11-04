@@ -9,12 +9,13 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
 type chatDeniedStore struct{ usecase.ChatStore }
 
-func (chatDeniedStore) ChatHistory(context.Context, uuid.UUID, uuid.UUID, int64) ([]entity.ChatMessage, error) {
+func (chatDeniedStore) ChatHistory(context.Context, uuid.UUID, uuid.UUID, int64, *entity.ChatContextRef) ([]entity.ChatMessage, error) {
 	return nil, repository.ErrNotFound
 }
 func (chatDeniedStore) ChatConversation(context.Context, uuid.UUID, uuid.UUID) (*entity.Conversation, error) {
@@ -49,5 +50,44 @@ func TestChatHandler_NoIdentity_Unauthorized(t *testing.T) {
 	defer res.Body.Close()
 	if res.StatusCode != 401 {
 		t.Fatal(res.StatusCode)
+	}
+}
+
+type chatMemberStore struct{ usecase.ChatStore }
+
+func (chatMemberStore) ChatPeer(context.Context, uuid.UUID, uuid.UUID) (uuid.UUID, error) {
+	return uuid.New(), nil
+}
+func (chatMemberStore) ArchiveChat(context.Context, uuid.UUID, uuid.UUID, bool) error { return nil }
+func (chatMemberStore) ChatContexts(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, *entity.ChatContextRef) ([]entity.ChatContext, error) {
+	return []entity.ChatContext{}, nil
+}
+
+func TestChatHandler_NewRoutes_Status(t *testing.T) {
+	app := fiber.New()
+	auth := func(c *fiber.Ctx) error { c.Locals(goauth.LocalAccountID, uuid.New()); return c.Next() }
+	RegisterChat(app, auth, usecase.NewChatUsecase(chatMemberStore{}, nil))
+	base := "/api/v1/chat/conversations/" + uuid.NewString()
+	for _, tc := range []struct {
+		method, path, body string
+		status             int
+	}{
+		{"POST", base + "/archive", `{}`, 400},
+		{"POST", base + "/archive", `{"archived":true}`, 200},
+		{"POST", base + "/typing", ``, 202},
+		{"GET", base + "/contexts", ``, 200},
+		{"GET", base + "/messages?context_kind=asset&context_id=bad", ``, 400},
+		{"POST", "/api/v1/chat/conversations", `{"context":{"kind":"bad","id":"` + uuid.NewString() + `"}}`, 400},
+	} {
+		req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+		req.Header.Set("Content-Type", "application/json")
+		res, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != tc.status {
+			t.Fatalf("%s %s: got %d want %d", tc.method, tc.path, res.StatusCode, tc.status)
+		}
 	}
 }

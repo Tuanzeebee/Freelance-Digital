@@ -16,7 +16,7 @@ Cập nhật file này khi có quyết định kiến trúc mới. Chi tiết t�
 - **Queue:** RabbitMQ (publish/consume)
 - **Data:** PostgreSQL 16 (ACID) · Redis 7 (TTL cache, pub/sub) · MongoDB (metadata linh hoạt) · IPFS qua Pinata SDK
 - **Blockchain:** Solidity ^0.8.20, Hardhat + OpenZeppelin, Slither (audit), Foundry (advanced testing). Avalanche Fuji Testnet → Mainnet
-- **Infra:** Docker Compose (local; staging/prod: compose qua SSH, ADR-031) · GitHub Actions · Terraform (Hetzner VPS) · Prometheus/Grafana/Loki/Jaeger · Cloudflare WAF · HashiCorp Vault
+- **Infra:** Docker Compose (local; staging/prod: compose qua SSH, ADR-031) · coturn (TURN cho gọi chat, ADR-034) · GitHub Actions · Terraform (Hetzner VPS) · Prometheus/Grafana/Loki/Jaeger · Cloudflare WAF · HashiCorp Vault
 
 ## Monorepo
 
@@ -30,7 +30,7 @@ services/blockchain-service/    Go + Fiber
 services/escrow-service/        Go + Fiber — Module 05 (xem HANDOVER)
 services/dispute-service/       Go + Fiber — Module 06 (xem HANDOVER)
 services/job-service/           Go + Fiber — đăng job (ADR-008, xem HANDOVER)
-services/notification-service/  Go + Fiber — WebSocket real-time, thông báo lưu Postgres + WS qua gateway (ADR-015)
+services/notification-service/  Go + Fiber — WebSocket real-time, thông báo lưu Postgres + WS qua gateway (ADR-015); chat theo dự án, đính kèm, gọi thoại/video WebRTC + coturn (ADR-034)
 services/ai-service/            Python + FastAPI
 contracts/                      Solidity
 infrastructure/{k8s,helm,docker,terraform}/

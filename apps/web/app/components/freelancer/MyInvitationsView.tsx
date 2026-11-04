@@ -7,6 +7,8 @@ import { errorMessage } from '../../../lib/api';
 import { formatDate } from '../../../lib/format';
 import { useJobMutations, useMyInvitations, type Invitation } from '../../../lib/jobs';
 import { ProjectCard } from '../project-ui';
+import ChatOpenError from '../workspace/chat/ChatOpenError';
+import { useOpenChatAbout } from '../workspace/chat/useOpenChatAbout';
 
 interface MyInvitationsViewProps {
   lang: 'VN' | 'EN';
@@ -29,10 +31,13 @@ export default function MyInvitationsView({ lang, onOpenJob }: MyInvitationsView
   const t = (vn: string, en: string) => (isVN ? vn : en);
   const { data, isLoading, error, refetch } = useMyInvitations();
   const { declineInvitation } = useJobMutations();
+  // The client invited this freelancer, so the job can be the chat topic without revealing anything (ADR-034).
+  const chat = useOpenChatAbout();
   const items = data ?? [];
 
   return (
     <div className="space-y-6 text-left">
+      <ChatOpenError lang={lang} failed={chat.failed} hidden={chat.hidden} />
       <div className="border-b border-slate-200/60 dark:border-slate-800/60 pb-5">
         <h1 className="text-2xl md:text-3xl font-extrabold font-heading tracking-tight text-slate-900 dark:text-white">{t('Lời mời', 'Invitations')}</h1>
         <p className="text-xs md:text-sm text-slate-500 dark:text-slate-400 font-semibold mt-1">
@@ -87,6 +92,9 @@ export default function MyInvitationsView({ lang, onOpenJob }: MyInvitationsView
                         {t('Xem job & ứng tuyển', 'View job & apply')}
                       </button>
                     )}
+                    <button type="button" disabled={chat.opening} onClick={() => chat.open({ kind: 'job', id: i.job_id })} className="text-[11px] text-brand-cobalt dark:text-blue-400 font-extrabold hover:underline cursor-pointer disabled:opacity-60">
+                      {t('Nhắn khách hàng', 'Message client')}
+                    </button>
                     {(i.status === 'invited' || i.status === 'viewed') && (
                       <button
                         type="button"

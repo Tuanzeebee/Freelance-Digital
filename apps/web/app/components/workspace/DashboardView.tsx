@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import MyWalletView from '../wallet/MyWalletView';
 import ChatMessagesView from './ChatMessagesView';
+import CallLayer from './chat/CallLayer';
 import { useConversations } from '@/lib/chat';
 import MyProfileView from './MyProfileView';
 import PortfolioView from './PortfolioView';
@@ -106,6 +107,9 @@ export default function DashboardView({
   // Active sub-page tab state. Default depends on the active role
   const [activeSidebar, setActiveSidebarState] = useState<string>(initialActiveSidebar || (initialUserRole === 'freelancer' ? 'job-recommendations' : 'post-job'));
   const [conversationId, setConversationId] = useState<string | undefined>(() => initialActiveSidebar === 'messages' ? readNav().conversation : undefined);
+  const [chatContext, setChatContext] = useState<string | undefined>(() => initialActiveSidebar === 'messages' ? readNav().cctx : undefined);
+  // Asset Hub selection; declared before the open-request handler, which can set it.
+  const [selectedAssetId, setSelectedAssetId] = useState<string>('');
   // true only after "Edit job" on the matching screen: the wizard re-opens createdJob instead of an empty form.
   const [editingJob, setEditingJob] = useState(false);
   // Any navigation (sidebar, mobile tabs, "post a new job" buttons) leaves edit mode, so the wizard can't
@@ -191,7 +195,8 @@ export default function DashboardView({
     if (r.jobId && (r.tab === 'apply-job' || r.tab === 'job-applicants' || r.tab === 'ai-matching')) openJob(r.jobId, r.tab);
     else if (r.tab === 'contracts' && r.contractId) openContract(r.contractId, r.contractTab);
     else {
-      if (r.tab === 'messages') setConversationId(r.conversationId);
+      if (r.tab === 'messages') { setConversationId(r.conversationId); setChatContext(r.chatContext); }
+      if (r.tab === 'asset-details' && r.assetId) setSelectedAssetId(r.assetId);
       setActiveSidebar(r.tab);
     }
   });
@@ -215,8 +220,8 @@ export default function DashboardView({
   useEffect(() => {
     const contract = activeSidebar === 'contracts' ? contractId ?? '' : '';
     const ctab = contract && contractTab === 'board' ? 'board' : '';
-    if (navReady) writeNav({ role: userRole, tab: activeSidebar, job: navJobId ?? '', contract, ctab, conversation: activeSidebar === 'messages' ? conversationId ?? '' : '' });
-  }, [navReady, userRole, activeSidebar, navJobId, contractId, contractTab, conversationId]);
+    if (navReady) writeNav({ role: userRole, tab: activeSidebar, job: navJobId ?? '', contract, ctab, conversation: activeSidebar === 'messages' ? conversationId ?? '' : '', cctx: activeSidebar === 'messages' ? chatContext ?? '' : '' });
+  }, [navReady, userRole, activeSidebar, navJobId, contractId, contractTab, conversationId, chatContext]);
 
 
   // Asset Hub (asset-service): views load their own data; only the selection lives here.
@@ -225,7 +230,6 @@ export default function DashboardView({
   const chatUnread = chatConversations.data?.reduce((total, c) => total + c.unread, 0) ?? 0;
   const seller = canSell(session);
   const kycReviewItem: { id: string; label: string; icon: typeof ShieldCheck; badge?: string }[] = isModerator(session) ? [{ id: 'kyc-review', label: lang === 'VN' ? "Duyệt KYC" : "KYC Review", icon: ShieldCheck }] : [];
-  const [selectedAssetId, setSelectedAssetId] = useState<string>('');
   const [assetSearchQuery, setAssetSearchQuery] = useState<string>('');
 
   // Translations matching Vietnamese exactly from mockup and high quality English equivalents
@@ -418,6 +422,8 @@ export default function DashboardView({
   // Không add thêm ở wrapper này để mọi variant dark: ăn theo một nguồn duy nhất.
   return (
     <div data-workspace-page={`${userRole}/${activeSidebar}`} data-workspace-surface="canvas" className="flex w-full min-h-screen bg-[#F4F6F9] dark:bg-[#0D111A] text-text-primary transition-colors duration-350">
+      {/* calls ring on every tab, not only while the messages tab is open (ADR-034) */}
+      {session && <CallLayer lang={lang} />}
       
       {/* ---------------- SIDBAR CONTAINER (Matching exact mock branding and font) ---------------- */}
       <aside data-workspace-surface="nav" className="w-64 hidden lg:flex flex-col bg-white dark:bg-[#121824] border-r border-border-primary/60 transition-colors duration-300">
@@ -1049,7 +1055,7 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <ChatMessagesView lang={lang} theme={theme} conversationId={conversationId} onConversationChange={setConversationId} />
+                <ChatMessagesView lang={lang} theme={theme} conversationId={conversationId} onConversationChange={(id) => { setConversationId(id); setChatContext(undefined); }} chatContext={chatContext} onChatContextChange={setChatContext} />
               </motion.div>
             )}
 

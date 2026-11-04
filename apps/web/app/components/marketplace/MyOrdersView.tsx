@@ -3,16 +3,18 @@
 // from escrow-service (GET /me/orders). Paying, confirming and disputing live
 // on the asset page's checkout panel — a row opens it.
 import React, { useState } from 'react';
-import { ChevronRight, QrCode, Receipt, Wallet } from 'lucide-react';
+import { ChevronRight, MessageSquare, QrCode, Receipt, Wallet } from 'lucide-react';
 
 import { formatAVAX, formatDate, formatVND } from '@/lib/format';
 import { orderStatusLabel, useMyOrders } from '@/lib/orders';
+import { useOpenChatAbout } from '../workspace/chat/useOpenChatAbout';
 
 import { Chip, EmptyState, ErrorBox, Lang, PageHeader, Segmented, Shimmer, card, heading, t } from './ui';
 
 export default function MyOrdersView({ lang, onOpenAsset }: { lang: Lang; onOpenAsset: (assetId: string) => void }) {
   const [role, setRole] = useState<'buyer' | 'seller'>('buyer');
   const q = useMyOrders(role);
+  const chat = useOpenChatAbout();
 
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-16">
@@ -32,6 +34,7 @@ export default function MyOrdersView({ lang, onOpenAsset }: { lang: Lang; onOpen
         ]}
       />
 
+      {chat.failed && <p role="alert" className="text-xs text-rose-600">{t(lang, 'Không mở được cuộc trò chuyện. Vui lòng thử lại.', 'Could not open the chat. Please try again.')}</p>}
       {q.isLoading ? (
         <div className="space-y-2">{[0, 1, 2].map((i) => <Shimmer key={i} className="h-16" />)}</div>
       ) : q.error ? (
@@ -48,11 +51,11 @@ export default function MyOrdersView({ lang, onOpenAsset }: { lang: Lang; onOpen
             const s = orderStatusLabel(lang, o.status);
             const Rail = o.payment_rail === 'FIAT_QR' ? QrCode : Wallet;
             return (
-              <li key={o.order_id}>
+              <li key={o.order_id} className="flex items-stretch">
                 <button
                   type="button"
                   onClick={() => onOpenAsset(o.asset_id)}
-                  className="w-full grid grid-cols-[auto_1fr_auto_auto] items-center gap-4 px-5 py-4 text-left hover:bg-slate-50 dark:hover:bg-white/[0.02] cursor-pointer"
+                  className="flex-1 min-w-0 grid grid-cols-[auto_1fr_auto_auto] items-center gap-4 px-5 py-4 text-left hover:bg-slate-50 dark:hover:bg-white/[0.02] cursor-pointer"
                 >
                   <Rail className="w-5 h-5 text-slate-400" strokeWidth={1.75} aria-label={o.payment_rail} />
                   <span className="min-w-0">
@@ -68,6 +71,17 @@ export default function MyOrdersView({ lang, onOpenAsset }: { lang: Lang; onOpen
                     <Chip tone={s.tone}>{s.text}</Chip>
                   </span>
                   <ChevronRight className="w-4 h-4 text-slate-300" strokeWidth={2} />
+                </button>
+                {/* the order is the chat topic: the other side knows which sale this is about (ADR-034) */}
+                <button
+                  type="button"
+                  disabled={chat.opening}
+                  onClick={() => chat.open({ kind: 'order', id: o.order_id })}
+                  aria-label={role === 'buyer' ? t(lang, 'Nhắn người bán về đơn này', 'Message the seller about this order') : t(lang, 'Nhắn người mua về đơn này', 'Message the buyer about this order')}
+                  title={role === 'buyer' ? t(lang, 'Nhắn người bán', 'Message seller') : t(lang, 'Nhắn người mua', 'Message buyer')}
+                  className="px-4 border-l border-slate-100 dark:border-white/[0.06] text-slate-400 hover:text-[#0052FF] hover:bg-slate-50 dark:hover:bg-white/[0.02] cursor-pointer disabled:opacity-50"
+                >
+                  <MessageSquare className="w-4 h-4" strokeWidth={2} />
                 </button>
               </li>
             );

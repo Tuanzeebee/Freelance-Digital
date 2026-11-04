@@ -75,7 +75,7 @@ type presenceChatStore struct {
 	seen *time.Time
 }
 
-func (f presenceChatStore) Chats(context.Context, uuid.UUID) ([]entity.Conversation, error) {
+func (f presenceChatStore) Chats(context.Context, uuid.UUID, bool) ([]entity.Conversation, error) {
 	return []entity.Conversation{{Peer: entity.ChatUser{ID: f.peer, LastSeenAt: f.seen}}}, nil
 }
 func TestChatList_PresenceAndRedisFailure_PreservesMessages(t *testing.T) {
@@ -95,7 +95,7 @@ func TestChatList_PresenceAndRedisFailure_PreservesMessages(t *testing.T) {
 			if tc.failure {
 				f.statesErr = errors.New("redis unavailable")
 			}
-			got, err := NewChatUsecase(presenceChatStore{peer: id, seen: &old}, nil).WithPresence(f).List(context.Background(), uuid.New())
+			got, err := NewChatUsecase(presenceChatStore{peer: id, seen: &old}, nil).WithPresence(f).List(context.Background(), uuid.New(), false)
 			if err != nil || len(got) != 1 {
 				t.Fatal("presence outage broke chat")
 			}

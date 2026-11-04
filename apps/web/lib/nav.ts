@@ -17,9 +17,11 @@ export interface NavState {
   /** Tab of the open contract: "board" for its task board. */
   ctab?: string;
   conversation?: string;
+  /** Chat context "kind:id" selected in that conversation. */
+  cctx?: string;
 }
 
-const KEYS = ['v', 'role', 'tab', 'job', 'contract', 'ctab', 'conversation'] as const;
+const KEYS = ['v', 'role', 'tab', 'job', 'contract', 'ctab', 'conversation', 'cctx'] as const;
 
 export function readNav(): NavState {
   const params = new URLSearchParams(window.location.search);
@@ -57,6 +59,10 @@ export interface OpenRequest {
   /** Tab of that contract; "board" is its task board. */
   contractTab?: 'board';
   conversationId?: string;
+  /** Chat context "kind:id" to preselect in that conversation. */
+  chatContext?: string;
+  /** Asset to show on the asset-details tab. */
+  assetId?: string;
 }
 
 const OPEN_EVENT = 'prova:open';

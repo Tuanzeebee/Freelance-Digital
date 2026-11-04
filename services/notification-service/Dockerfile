@@ -1,9 +1,10 @@
 # syntax=docker/dockerfile:1.7
-# Build context = repo root (go.mod replaces ../../packages/go-auth, same as job-service).
+# Build context = repo root (go.mod replaces ../../packages/go-auth and go-filescan, same as job-service).
 FROM golang:1.26-alpine AS builder
 ENV GOTOOLCHAIN=local
 WORKDIR /src
 COPY packages/go-auth/ packages/go-auth/
+COPY packages/go-filescan/ packages/go-filescan/
 COPY services/notification-service/go.mod services/notification-service/go.sum services/notification-service/
 WORKDIR /src/services/notification-service
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
