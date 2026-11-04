@@ -134,8 +134,51 @@ def check_private_job_title():
           st == 200 and len(rows) == 3 and rows.get(ids["nda"]) is None and rows.get(ids["anonymous"]) is None, rows)
 
 
+def items(j):
+    return (j.get("data") or {}).get("results") or []
+
+
+# --- query engine (Task 4) ---
+def check_query():
+    st, j = api("GET", "/admin/datasets", token=user_tok)
+    check("query: a normal user is refused the catalog (403)", st == 403, (st, j))
+    st, j = query([{"dataset": "users", "measures": [{"agg": "count"}]}], user_tok)
+    check("query: a normal user is refused queries (403)", st == 403, (st, j))
+
+    for i in range(3):
+        psql(f"INSERT INTO job.jobs(id, client_id, status, title, created_at, updated_at) "
+             f"VALUES ('{uuid.uuid4()}', '{user_id}', '{'open' if i else 'closed'}', 'q {RUN}', now(), now())")
+    want = dict(r.split("|") for r in psql(
+        f"SELECT status, count(*) FROM job.jobs WHERE client_id='{user_id}' GROUP BY status").splitlines())
+    st, j = query([{"dataset": "jobs", "dimensions": [{"column": "status"}], "measures": [{"agg": "count"}],
+                    "filters": [{"column": "client_id", "op": "eq", "values": [user_id]}]}])
+    got = {r[0]: r[1] for r in ((items(j) or [{}])[0].get("data") or {}).get("rows", [])}
+    check("query: jobs counted by status match the database", st == 200 and got == want and want, (got, want))
+
+    st, j = query([{"dataset": "users", "measures": [{"agg": "count"}]},
+                   {"dataset": "users", "columns": ["password_hash"]},
+                   {"dataset": "users", "columns": ["id"], "filters": [{"column": "id", "op": "eq", "values": [user_id]}]}])
+    res = items(j)
+    check("query: a batch answers each query on its own", st == 200 and len(res) == 3 and res[0].get("data")
+          and (res[1].get("error") or {}).get("code") == "VALIDATION_ERROR"
+          and (res[2].get("data") or {}).get("rows") == [[user_id]], res)
+
+    st, j = query([{"dataset": "users", "columns": ["id"], "filters": [{"column": "email", "op": "contains", "values": ["%"]}]}])
+    rows = ((items(j) or [{}])[0].get("data") or {}).get("rows")
+    check("query: contains \"%\" is a literal, not a wildcard", st == 200 and rows == [], (st, j))
+
+    st, j = query([{"dataset": "jobs", "measures": [{"agg": "count"}],
+                    "filters": [{"column": "created_at", "op": "between", "values": ["2000-01-01", "2000-01-02"]}]},
+                   {"dataset": "orders", "measures": [{"agg": "sum", "column": "amount"}]}])
+    res = items(j)
+    check("query: a date range with no rows counts 0, money without a currency is refused",
+          st == 200 and (res[0].get("data") or {}).get("rows") == [["0"]]
+          and (res[1].get("error") or {}).get("code") == "VALIDATION_ERROR", res)
+
+
 check_catalog()
 check_private_job_title()
+check_query()
 
 print(f"\n{sum(results)}/{len(results)} passed")
 sys.exit(0 if all(results) else 1)
