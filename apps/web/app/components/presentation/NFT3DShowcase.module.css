@@ -1,0 +1,137 @@
+.showcase {
+  /* Fixed artwork colors keep the supplied blue-glass scene consistent in both themes. */
+  --scene-ink: #051338;
+  --scene-blue: #0052ff;
+  --scene-ice: #a6e6ff;
+  --scene-white: #f4f9ff;
+  --scene-muted: #c2d6fa;
+  width: 100%;
+  margin-top: 12px;
+}
+.stage { position: relative; height: 490px; isolation: isolate; }
+.deck {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  perspective: 1200px;
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+}
+.deck:active { cursor: grabbing; }
+.slot {
+  position: absolute;
+  width: 340px;
+  height: 370px;
+  margin-top: -24px;
+  transform-style: preserve-3d;
+}
+.asset {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--scene-ice);
+  border-radius: 24px;
+  background: var(--scene-ink);
+  color: var(--scene-white);
+  text-align: left;
+  cursor: inherit;
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--scene-blue) 55%, transparent),
+    5px 7px 0 -2px color-mix(in srgb, var(--scene-blue) 75%, var(--scene-ink)),
+    0 22px 40px -22px color-mix(in srgb, var(--scene-blue) 60%, transparent);
+  transition: border-color 200ms;
+  -webkit-tap-highlight-color: transparent;
+}
+.asset[data-active='true'] {
+  border-color: var(--scene-white);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--scene-ice) 65%, transparent),
+    0 20px 45px -15px color-mix(in srgb, var(--scene-blue) 55%, transparent);
+}
+.asset:focus-visible { outline: 3px solid var(--brand-cobalt); outline-offset: 7px; }
+.asset:hover { border-color: var(--scene-white); }
+.artwork { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(ellipse at 80% 75%, var(--scene-blue), transparent 70%), var(--scene-ink); }
+.artwork img { object-fit: cover; pointer-events: none; }
+.cardBottom {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 44px 23px 24px;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--scene-ink) 92%, transparent) 35%, var(--scene-ink));
+}
+.category { display: flex; align-items: center; gap: 6px; color: var(--scene-muted); font-size: 11px; }
+.category > span { margin-left: auto; font-family: var(--font-jetbrains-mono), monospace; font-size: 10px; }
+.title { font-size: 23px; font-weight: 800; line-height: 1.25; letter-spacing: -.035em; }
+.ownership { display: flex; align-items: center; gap: 7px; color: var(--scene-muted); font-size: 12px; }
+.ownership > svg { color: var(--scene-ice); }
+.reflection { position: absolute; inset: 0; pointer-events: none; border-radius: inherit; }
+
+/* Elliptical glass plinth: a rim, shallow side wall and concentric inlays. */
+.platform {
+  position: absolute;
+  top: 74%;
+  left: 50%;
+  width: min(94%, 1080px);
+  height: 120px;
+  transform: translateX(-50%);
+  border: 2px solid color-mix(in srgb, var(--scene-white) 95%, transparent);
+  border-radius: 50%;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--scene-blue) 25%, transparent), color-mix(in srgb, var(--scene-white) 65%, transparent) 28%, color-mix(in srgb, var(--scene-blue) 22%, transparent) 70%, color-mix(in srgb, var(--scene-white) 55%, transparent));
+  box-shadow: 0 18px 0 -2px color-mix(in srgb, var(--scene-blue) 20%, transparent), 0 20px 0 -1px color-mix(in srgb, var(--scene-ice) 70%, transparent), 0 40px 42px -18px color-mix(in srgb, var(--scene-blue) 35%, transparent);
+  pointer-events: none;
+}
+.platform > div { position: absolute; inset: 12px 11%; border: 1px solid color-mix(in srgb, var(--scene-white) 85%, transparent); border-radius: 50%; }
+.platform > div + div { inset: -14px -4%; opacity: .35; }
+
+.codeArt { position: absolute; inset: 88px 30px 100px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--scene-ice); }
+.codeToolbar { width: 100%; display: flex; gap: 5px; align-items: center; padding-bottom: 17px; }
+.codeToolbar > i { width: 5px; height: 5px; border-radius: 50%; background: var(--scene-ice); opacity: .65; }
+.codeToolbar > span { margin-left: 8px; font-family: var(--font-jetbrains-mono), monospace; font-size: 11px; }
+.codeLines { display: flex; flex-direction: column; gap: 8px; width: 80%; margin-top: 12px; }
+.codeLines > i { width: 90%; height: 3px; border-radius: 2px; background: var(--scene-blue); }
+.codeLines > i:nth-child(2n) { width: 65%; margin-left: 16%; background: var(--scene-ice); opacity: .55; }
+.codeLines > i:last-child { width: 48%; }
+.codeCaption { margin-top: 16px; color: var(--scene-muted); font-family: var(--font-jetbrains-mono), monospace; font-size: 10px; }
+
+.geometryArt { position: absolute; inset: 95px 35px 100px; perspective: 700px; }
+.cube { position: absolute; top: 28px; left: 85px; width: 96px; height: 96px; transform: rotateX(-24deg) rotateY(35deg); transform-style: preserve-3d; }
+.cube > i { position: absolute; inset: 0; border: 1px solid var(--scene-ice); background: linear-gradient(135deg, color-mix(in srgb, var(--scene-ice) 65%, transparent), color-mix(in srgb, var(--scene-blue) 45%, transparent)); }
+.cube > i:nth-child(1) { transform: translateZ(48px); }
+.cube > i:nth-child(2) { transform: rotateY(90deg) translateZ(48px); background-color: color-mix(in srgb, var(--scene-blue) 50%, transparent); }
+.cube > i:nth-child(3) { transform: rotateX(90deg) translateZ(48px); }
+.smallCube { top: 90px; left: 20px; transform: scale(.55) rotateX(-24deg) rotateY(35deg); }
+
+.audioArt { position: absolute; inset: 90px 25px 110px; display: flex; align-items: center; justify-content: center; }
+.audioOrbit { position: absolute; width: 180px; height: 180px; border: 1px solid color-mix(in srgb, var(--scene-ice) 25%, transparent); border-radius: 50%; }
+.audioOrbit::after { content: ''; position: absolute; inset: 14px; border: inherit; border-radius: inherit; }
+.waveform { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 95px; }
+.waveform > i { width: 5px; border-radius: 4px; background: linear-gradient(var(--scene-white), var(--scene-ice) 40%, var(--scene-blue)); }
+.audioCaption { position: absolute; bottom: -6px; font-family: var(--font-jetbrains-mono), monospace; font-size: 10px; color: var(--scene-muted); }
+
+:global(.dark) .platform { opacity: .6; }
+@media (max-width: 639px) {
+  .showcase { margin-top: 8px; }
+  .stage { height: 405px; }
+  .slot { width: 250px; height: 310px; margin-top: -16px; }
+  .asset { border-radius: 20px; }
+  .cardBottom { padding: 36px 18px 20px; gap: 8px; }
+  .title { font-size: 19px; }
+  .ownership { font-size: 10px; }
+  .platform { top: 76%; width: 125%; height: 75px; }
+  .codeArt { inset: 75px 22px 100px; }
+  .codeArt > svg { width: 48px; height: 48px; }
+  .codeCaption { display: none; }
+  .geometryArt { inset: 65px 5px 100px; transform: scale(.8); }
+  .audioArt { inset: 75px 22px 95px; }
+  .audioOrbit { width: 135px; height: 135px; }
+  .waveform { gap: 5px; height: 72px; }
+  .waveform > i { width: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .asset { transition: none; }
+}
