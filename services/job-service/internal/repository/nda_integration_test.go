@@ -285,6 +285,27 @@ func TestStore_SaveJob_NDAColumns_RoundTrip(t *testing.T) {
 	}
 }
 
+func TestStore_EffortDays_RoundTrip(t *testing.T) {
+	s, ctx := newStore(t), context.Background()
+	j := insertJob(t, s, &entity.Job{EffortDays: 12})
+	if got, err := s.JobByID(ctx, j.ID); err != nil || got.EffortDays != 12 {
+		t.Fatalf("after insert = %+v, %v", got, err)
+	}
+	for _, want := range []int{5, 0} { // 0 goes back to NULL
+		err := s.InTx(ctx, func(tx *Tx) error {
+			l, err := tx.LockJob(ctx, j.ID)
+			if err != nil {
+				return err
+			}
+			l.EffortDays = want
+			return tx.SaveJob(ctx, l)
+		})
+		if got, gerr := s.JobByID(ctx, j.ID); err != nil || gerr != nil || got.EffortDays != want {
+			t.Fatalf("after save %d = %+v, %v %v", want, got, err, gerr)
+		}
+	}
+}
+
 func TestStore_InsertJob_BadNDAValues_RejectedByCheck(t *testing.T) {
 	s := newStore(t)
 	for name, j := range map[string]entity.Job{

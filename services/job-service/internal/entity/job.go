@@ -26,6 +26,7 @@ type Job struct {
 	BudgetMinVND   int64        `json:"budget_min_vnd"`
 	BudgetMaxVND   int64        `json:"budget_max_vnd"`
 	DurationDays   int          `json:"duration_days"`
+	EffortDays     int          `json:"effort_days"` // the client's work-day estimate (ADR-013), 0 = not set
 	Deadline       string       `json:"deadline"`
 	Visibility     string       `json:"visibility"` // public | anonymous | nda
 	Summary        string       `json:"summary"`

@@ -37,6 +37,8 @@ export interface Job {
   budget_min_vnd: number;
   budget_max_vnd: number;
   duration_days: number;
+  /** The client's work-day estimate behind the AI budget (ADR-013); 0 = not set. */
+  effort_days?: number;
   /** YYYY-MM-DD or "". */
   deadline: string;
   visibility: JobVisibility;
@@ -542,6 +544,7 @@ export function toJobInput(d: WizardState): Record<string, unknown> {
     budget_min_vnd: min,
     budget_max_vnd: max,
     duration_days: Number.isInteger(days) ? days : 0,
+    effort_days: daysOrUndefined(d.effortDays) ?? 0,
     deadline: d.deadline,
     visibility: d.visibility,
     summary: nda ? d.summary.trim() : '',

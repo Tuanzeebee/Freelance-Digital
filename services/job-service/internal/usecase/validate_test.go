@@ -229,6 +229,8 @@ func TestValidateDraft_UpperBoundsAndEnums_FieldError(t *testing.T) {
 		{"budget min > max (db check)", func(j *JobInput) { j.BudgetMinVND, j.BudgetMaxVND = 5, 3 }, "budget_max_vnd"},
 		{"duration 366", func(j *JobInput) { j.DurationDays = 366 }, "duration_days"},
 		{"duration negative", func(j *JobInput) { j.DurationDays = -1 }, "duration_days"},
+		{"effort 366", func(j *JobInput) { j.EffortDays = 366 }, "effort_days"},
+		{"effort negative", func(j *JobInput) { j.EffortDays = -1 }, "effort_days"},
 		{"deadline not a date", func(j *JobInput) { j.Deadline = "tomorrow" }, "deadline"},
 	}
 	for _, c := range cases {

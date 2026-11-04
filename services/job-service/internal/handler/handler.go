@@ -311,6 +311,7 @@ type jobRequest struct {
 	BudgetMinVND   int64    `json:"budget_min_vnd"`
 	BudgetMaxVND   int64    `json:"budget_max_vnd"`
 	DurationDays   int      `json:"duration_days"`
+	EffortDays     int      `json:"effort_days"`
 	Deadline       string   `json:"deadline"`
 	Visibility     string   `json:"visibility"`
 	Summary        string   `json:"summary"`

@@ -56,6 +56,13 @@ func migratedDB(t *testing.T, upTo int) *pgxpool.Pool {
 			t.Fatalf("migration %d up: %v", n, err)
 		}
 	}
+	// The current usecases write effort_days; 0015 only adds that column (IF NOT EXISTS), so an older
+	// schema gets it too and its own up/down guards are tested unchanged.
+	if upTo < 15 {
+		if err := runMigration(pool, 15, "up"); err != nil {
+			t.Fatalf("migration 15 up: %v", err)
+		}
+	}
 	return pool
 }
 

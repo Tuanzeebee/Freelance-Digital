@@ -176,7 +176,7 @@ function initialWizard(job: Job | undefined, now: Date): WizardState {
     budgetMin: fixed ? '' : amountInput(job?.budget_min_vnd),
     budgetMax: fixed ? '' : amountInput(job?.budget_max_vnd),
     fixedBudget: fixed ? amountInput(job?.budget_min_vnd) : '',
-    effortDays: '',
+    effortDays: job?.effort_days ? String(job.effort_days) : '',
     durationDays: days,
     deadline: job?.deadline || addDays(vnToday(now), Number(days)),
     visibility: job?.visibility || 'public',

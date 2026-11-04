@@ -362,13 +362,13 @@ func TestJobView_ThroughEnvelope_GuestSeesNoFlagKeys(t *testing.T) {
 func TestJobRequest_KeysMatchJobEntity(t *testing.T) {
 	raw, _ := json.Marshal(entity.Job{Title: "t", Category: "c", ProjectType: "p", Level: "l", Description: "d", TargetAudience: "a",
 		FigmaURL: "f", BudgetType: "b", Skills: []string{"s"}, Deliverables: []string{"x"}, BudgetMinVND: 1, BudgetMaxVND: 2,
-		DurationDays: 3, Deadline: "2026-12-01", Visibility: "nda", Summary: "sum", NDAPenaltyVND: 5, NDAExtraTerms: "terms"})
+		DurationDays: 3, EffortDays: 4, Deadline: "2026-12-01", Visibility: "nda", Summary: "sum", NDAPenaltyVND: 5, NDAExtraTerms: "terms"})
 	var job, req map[string]any
 	_ = json.Unmarshal(raw, &job)
 	reqRaw, _ := json.Marshal(jobRequest{})
 	_ = json.Unmarshal(reqRaw, &req)
-	if len(req) != 22 { // 18 in P0 + nda_mode, nda_template, nda_articles, nda_file_id (ADR-014)
-		t.Fatalf("jobRequest has %d keys, want 22", len(req))
+	if len(req) != 23 { // 18 in P0 + nda_mode, nda_template, nda_articles, nda_file_id (ADR-014) + effort_days
+		t.Fatalf("jobRequest has %d keys, want 23", len(req))
 	}
 	for k := range req {
 		if _, ok := job[k]; !ok {
@@ -377,7 +377,7 @@ func TestJobRequest_KeysMatchJobEntity(t *testing.T) {
 	}
 	var back jobRequest
 	if err := json.Unmarshal(raw, &back); err != nil || back.Title != "t" || back.ProjectType != "p" || back.BudgetMaxVND != 2 ||
-		back.TargetAudience != "a" || back.FigmaURL != "f" || back.DurationDays != 3 || back.Deadline != "2026-12-01" || len(back.Deliverables) != 1 ||
+		back.TargetAudience != "a" || back.FigmaURL != "f" || back.DurationDays != 3 || back.EffortDays != 4 || back.Deadline != "2026-12-01" || len(back.Deliverables) != 1 ||
 		back.Visibility != "nda" || back.Summary != "sum" || back.NDAPenaltyVND != 5 || back.NDAExtraTerms != "terms" {
 		t.Errorf("round trip lost fields: %+v, %v", back, err)
 	}

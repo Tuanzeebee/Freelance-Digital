@@ -349,6 +349,23 @@ describe('ClientPostJobView', { timeout: 20_000 }, () => {
     expect(field('Tối thiểu (Min)')).toBe('2.000.000');
   });
 
+  it('TestPostJob_EditJob_KeepsSavedWorkDays', async () => {
+    m.budgetAI = { data: AI, isFetching: false, isError: false };
+    const saved = job({
+      title: 'Thiết kế logo cho quán cà phê', category: 'design', level: 'beginner', skills: ['Logo'],
+      description: 'Cần thiết kế bộ nhận diện logo cho quán cà phê nhỏ ở trung tâm thành phố, phong cách tối giản.',
+      deliverables: ['Logo'], budget_type: 'fixed', budget_min_vnd: 3_000_000, budget_max_vnd: 3_000_000,
+      duration_days: 10, deadline: '2099-01-01', effort_days: 5,
+    });
+    m.jobView = { job: saved, applicants_count: 0, access: 'full', attachments: [] };
+    render(<ClientPostJobView lang="VN" theme="light" initialJob={saved} onContinueToMatching={vi.fn()} />);
+    next();
+    await screen.findByText('Yêu cầu chi tiết & Bàn giao');
+    next();
+    await screen.findByText('Thiết lập Ngân sách & Thời hạn');
+    expect(field(EFFORT)).toBe('5'); // not the AI's 8
+  });
+
   it('TestPostJob_Step3_DurationShorterThanWorkDays_Warns', async () => {
     m.budgetAI = { data: AI, isFetching: false, isError: false };
     renderView();

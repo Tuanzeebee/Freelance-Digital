@@ -747,7 +747,7 @@ func applyInput(j *entity.Job, in JobInput) error {
 	j.Title, j.Category, j.ProjectType, j.Level = in.Title, in.Category, in.ProjectType, in.Level
 	j.Skills, j.Description, j.Deliverables, j.TargetAudience = in.Skills, in.Description, in.Deliverables, in.TargetAudience
 	j.BudgetType, j.BudgetMinVND, j.BudgetMaxVND = in.BudgetType, in.BudgetMinVND, in.BudgetMaxVND
-	j.DurationDays, j.Deadline = in.DurationDays, in.Deadline
+	j.DurationDays, j.EffortDays, j.Deadline = in.DurationDays, in.EffortDays, in.Deadline
 	j.Visibility, j.Summary, j.NDAPenaltyVND, j.NDAExtraTerms = in.Visibility, in.Summary, in.NDAPenaltyVND, in.NDAExtraTerms
 	j.NDAMode, j.NDAArticles, j.NDAFileID = in.NDAMode, in.NDAArticles, in.NDAFileID
 	// A published P0 job keeps nda-v1; a draft gets its template from the input ("" for P0, set at publish).
@@ -770,7 +770,7 @@ func inputOf(j *entity.Job) JobInput {
 	return JobInput{Title: j.Title, Category: j.Category, ProjectType: j.ProjectType, Level: j.Level, Description: j.Description,
 		TargetAudience: j.TargetAudience, FigmaURL: j.FigmaURL, BudgetType: j.BudgetType, Skills: j.Skills,
 		Deliverables: j.Deliverables, BudgetMinVND: j.BudgetMinVND, BudgetMaxVND: j.BudgetMaxVND,
-		DurationDays: j.DurationDays, Deadline: j.Deadline,
+		DurationDays: j.DurationDays, EffortDays: j.EffortDays, Deadline: j.Deadline,
 		Visibility: j.Visibility, Summary: j.Summary, NDAExtraTerms: j.NDAExtraTerms, NDAPenaltyVND: j.NDAPenaltyVND,
 		NDAMode: j.NDAMode, NDATemplate: j.NDATemplate, NDAArticles: j.NDAArticles, NDAFileID: j.NDAFileID}
 }
