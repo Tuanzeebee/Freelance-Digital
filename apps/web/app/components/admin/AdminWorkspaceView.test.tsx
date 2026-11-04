@@ -14,7 +14,18 @@ vi.mock('./EntityListView', () => ({
     <button data-testid={`list-${p.preset.dataset}`} onClick={() => p.onRowClick?.(['u-1'], [{ key: 'id', type: 'id' }])}>open</button>
   ),
 }));
-vi.mock('./AdminQueryView', () => ({ default: () => <div data-testid="admin-query" /> }));
+vi.mock('./AdminQueryView', () => ({
+  default: (p: { initial?: { spec: { dataset: string } }; onSaved?: (id: string) => void }) => (
+    <button data-testid="admin-query" onClick={() => p.onSaved?.('d9')}>{p.initial?.spec.dataset ?? 'empty'}</button>
+  ),
+}));
+vi.mock('./AdminDashboardView', () => ({
+  default: (p: { initialId?: string; onEditWidget: (w: unknown, id: string | null) => void }) => (
+    <button data-testid="admin-dashboard" onClick={() => p.onEditWidget({ id: 'w', title: 'W', viz: 'kpi', size: 1, query: { dataset: 'orders' } }, 'd1')}>
+      {p.initialId ?? 'none'}
+    </button>
+  ),
+}));
 vi.mock('./RowDrawer', () => ({
   default: (p: { dataset: string; onClose: () => void }) => <button data-testid="row-drawer" onClick={p.onClose}>{p.dataset}</button>,
 }));
@@ -111,5 +122,15 @@ describe('AdminWorkspaceView (Prova Admin)', () => {
     m.session = admin(['ADMIN_VIEW_ALL']);
     render(<AdminWorkspaceView lang="VN" theme="light" initialTab="admin-query" />);
     expect(await screen.findByTestId('admin-query')).toBeTruthy();
+  });
+
+  it('TestAdminWorkspace_EditWidget_OpensTheQueryAndSavesBackToTheDashboard', async () => {
+    m.session = admin(['ADMIN_VIEW_ALL']);
+    render(<AdminWorkspaceView lang="VN" theme="light" />);
+    fireEvent.click(await screen.findByTestId('admin-dashboard'));
+    const q = await screen.findByTestId('admin-query');
+    expect(q.textContent).toBe('orders');
+    fireEvent.click(q);
+    expect((await screen.findByTestId('admin-dashboard')).textContent).toBe('d9');
   });
 });

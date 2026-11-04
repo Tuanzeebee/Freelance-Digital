@@ -26,7 +26,8 @@ import AdminDemoFlows from './AdminDemoFlows';
 import EntityListView from './EntityListView';
 import UserDetailView from './UserDetailView';
 import RowDrawer from './RowDrawer';
-import AdminQueryView from './AdminQueryView';
+import AdminQueryView, { type QueryEdit } from './AdminQueryView';
+import AdminDashboardView from './AdminDashboardView';
 
 interface AdminWorkspaceViewProps {
   lang: 'VN' | 'EN';
@@ -74,6 +75,9 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
   });
   const [userId, setUserId] = useState<string | undefined>(() => readNav().user);
   const [drawer, setDrawer] = useState<{ row: Row; cols: ResultColumn[] } | null>(null);
+  // "Sửa truy vấn" on a widget opens the Query tab on it; a save goes back to that dashboard.
+  const [queryEdit, setQueryEdit] = useState<{ n: number; edit?: QueryEdit }>({ n: 0 });
+  const [dashboardId, setDashboardId] = useState<string>();
   const setTab = (id: string) => {
     setTabState(id);
     setDrawer(null);
@@ -120,8 +124,26 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
           exit={{ opacity: 0, y: -15 }}
           transition={{ duration: 0.35, ease: 'easeInOut' }}
         >
-          {visible === 'admin-query' ? (
-            <AdminQueryView lang={lang} />
+          {visible === 'admin-dashboard' ? (
+            <AdminDashboardView
+              lang={lang}
+              initialId={dashboardId}
+              onEditWidget={(widget, id) => {
+                setQueryEdit({ n: queryEdit.n + 1, edit: { spec: widget.query, target: { dashboardId: id, widget } } });
+                setTab('admin-query');
+              }}
+            />
+          ) : visible === 'admin-query' ? (
+            <AdminQueryView
+              key={queryEdit.n}
+              lang={lang}
+              initial={queryEdit.edit}
+              onSaved={(id) => {
+                setDashboardId(id);
+                setQueryEdit({ n: queryEdit.n + 1 });
+                setTab('admin-dashboard');
+              }}
+            />
           ) : visible === 'admin-users' ? (
             <EntityListView
               preset={ADMIN_LIST_PRESETS.users}
