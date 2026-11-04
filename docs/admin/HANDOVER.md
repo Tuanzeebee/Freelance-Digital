@@ -81,6 +81,8 @@ Giới hạn `QuerySpec`: ≤ 3 nhóm theo, ≤ 5 đo lường, ≤ 10 lọc, �
 
 ## 6. Chạy kiểm tra
 
+- Tài khoản thử trên stack dev: `make seed-admin` tạo `admin@example.com` (ADMIN + SUPER_ADMIN, đủ mọi quyền) và `admin2@example.com` (ADMIN), mật khẩu `Demo-Password-2026`. Script chỉ chạy với gateway `localhost`; không bao giờ đưa tài khoản này vào migration.
+
 - Go (AppControl chặn `go test` trên Windows, chạy trong docker, mount gốc repo vì cần `packages/go-auth`):
   `MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W):/src" -v gomodcache:/go/pkg/mod -w /src/services/user-service -e GOTOOLCHAIN=local golang:1.26-alpine go test ./...`
   Test tích hợp (`admin_integration_test.go`) cần thêm `--network p3e2e_default -e PROFILE_TEST_DATABASE_URL=postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable`.
