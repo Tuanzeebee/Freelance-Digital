@@ -1,31 +1,46 @@
 # P1 — Thiết kế: Verified Escrow Workflow (bản chốt để code)
 
-> **Đối tượng:** owner duyệt; AI agent dùng file này làm nguồn sự thật cho P2–P11. Khi file này lệch với [ESCROW_VERIFIED_WORKFLOW_PLAN.md](../../ESCROW_VERIFIED_WORKFLOW_PLAN.md), file này thắng; khi lệch với code, xem lại [00_GAP_REPORT.md](00_GAP_REPORT.md) rồi hỏi.
-> **Ngày:** 05/11/2026 · **Nhánh:** `feature/escrow` (từ `main` `026bae9`) · **ADR:** [ADR-038](../decisions/038-verified-escrow-workflow.md) (Proposed).
-> **Nguyên tắc chung:** mở rộng M05/M06 (và M03 ở phase cuối), không viết lại; tôn trọng 8 nguyên tắc HANDOVER escrow §1 và 8 nguyên tắc HANDOVER dispute §1.
+> **Đối tượng:** owner duyệt; AI agent dùng file này làm nguồn sự thật cho P2–P12. Khi file này lệch với [ESCROW_VERIFIED_WORKFLOW_PLAN.md](../../ESCROW_VERIFIED_WORKFLOW_PLAN.md), file này thắng; khi lệch với code, xem lại [00_GAP_REPORT.md](00_GAP_REPORT.md) rồi hỏi.
+> **Ngày:** 05/11/2026, bản 2 (sau "OK P1" và trả lời O1–O6, yêu cầu (a)(b)) · **Nhánh:** `feature/escrow` · **ADR:** [ADR-038](../decisions/038-verified-escrow-workflow.md) (Proposed).
+> **Nguyên tắc chung:** mở rộng M05/M06 (và M03 ở P6, P8, P11), không viết lại; tôn trọng 8 nguyên tắc HANDOVER escrow §1 và 8 nguyên tắc HANDOVER dispute §1.
 
 ---
 
-## 1. Quyết định của owner (05/11/2026)
+## 1. Quyết định của owner
+
+**Vòng 1 (P0, 05/11/2026)**
 
 | # | Quyết định | Áp dụng ở |
 |---|---|---|
 | Q1 | Giữ tên trạng thái hiện có; có bảng đối chiếu tên (mục 2) | toàn bộ |
-| Q2 | Giữ anchor self-transfer `data=root`; `EvidenceAnchor.sol` vào backlog | P7, [backlog](../backlog/2026-11-05-evidence-anchor-contract.md) |
+| Q2 | Giữ anchor self-transfer `data=root`; `EvidenceAnchor.sol` vào backlog | P8, [backlog](../backlog/2026-11-05-evidence-anchor-contract.md) |
 | Q3 | Workflow chỉ áp cho `FIAT_QR`; rail ví giữ nguyên, ngoài phạm vi | toàn bộ |
-| Q4 | Bỏ `Hold`. ADR-038 ghi: SePay/sandbox chỉ cho demo; production cần provider có giấy phép giữ tiền, khi đó xem lại `Hold` | P3, ADR-038 |
-| Q5 | Giữ offer fix hiện tại (không upload); chốt S3/S9 ở mục 8 | P5, P7 |
-| Q6 | Hoãn hoàn tiền một phần do staff chọn số tiền | — |
-| Q7 | Có khiếu nại sau hoàn tất, trong cửa sổ N ngày (7–14), tối đa bằng holdback | P6 |
-| Q8 | Có, bản tối thiểu: code + slide, xem chỉ đọc có watermark, tải sau khi hoàn tất; phase cuối, cắt được | P10 |
-| Q9 | Không Playwright | P9 |
-| Q10 | Tắt anchor-before-release; thêm cảnh báo khi anchor chậm | P7 |
+| Q4 | Bỏ `Hold`; SePay/sandbox chỉ cho demo, production cần provider có giấy phép giữ tiền, khi đó xem lại `Hold` | P3, ADR-038 |
+| Q5 | Không mở thêm vòng "REVISE" do staff ra lệnh; dùng offer fix có sẵn (đã mở rộng theo (a)) | P6 |
+| Q6 | Hoãn hoàn tiền một phần cho dispute thường | — |
+| Q7 | Khiếu nại sau hoàn tất, cửa sổ 7–14 ngày, tối đa bằng holdback | P7 |
+| Q8 | Giao hàng tối thiểu: code + slide, xem chỉ đọc có watermark, tải sau khi hoàn tất; phase cuối, cắt được | P11 |
+| Q9 | Không Playwright | P10 |
+| Q10 | Tắt anchor-before-release; có cảnh báo khi anchor chậm | P8 |
+
+**Vòng 2 (P1, 05/11/2026)**
+
+| # | Quyết định | Áp dụng ở |
+|---|---|---|
+| O1 | Chỉ dùng go-ethereum vì repo đã có, **pin cùng version với module anchor (blockchain-service `v1.17.6`)**. Domain có chainId + tên service; ký trên case id, kết quả, số tiền, hash bằng chứng, có nonce + deadline. **Địa chỉ khôi phục từ chữ ký phải khớp ví staff lưu trong DB; `X-User-Wallet` không thay được chữ ký** | P5, mục 6 |
+| O2 | Slide = PDF trong gói. Thêm: đếm `ppt/slides/slideN.xml` của `.pptx` so với số trang PDF cùng tên, lệch thì cảnh báo buyer. Render pptx trên server: backlog | P11, mục 11 |
+| O3 | Số tiền buyer nhập khi khiếu nại sau hoàn tất chỉ là **yêu cầu**; số cuối do staff quyết, **luôn hai người duyệt**, tối đa bằng holdback | P7, mục 8 |
+| O4 | Đồng ý nguyên tắc (executor thay bước thực thi refund của S2); chờ owner chốt Checkpoint 2B | sau 2B |
+| O5 | Mặc định `manual`. Service **từ chối khởi động** khi `APP_ENV=production` mà `ESCROW_PROVIDER=sandbox`; có test mọi `/dev/*` trả 404 ở production | P2 (route hiện có), P3, P4 |
+| O6 | Staff có ví chỉ tạo trong script seed/demo | P10 |
+| (a) | Buyer chấp nhận offer fix thì case **không đóng**: chờ bản sửa có hạn giao, tiền vẫn giữ; đóng khi bản sửa đã giao và qua kiểm R1; quá hạn thì buyer thắng hoặc chuyển staff | P6, mục 7 |
+| (b) | Executor: idempotency key = `command_id` gửi kèm mọi lệnh provider; timeout gọi provider < lease (30 s / 60 s); lệnh hết lease mà không rõ kết quả → reconcile, **không gửi lại** | P4, mục 4.4 |
 
 ---
 
 ## 2. Bảng đối chiếu tên (plan ↔ code)
 
-Tên bên phải là tên duy nhất được dùng trong code, API, event và test. Tên bên trái chỉ xuất hiện trong tài liệu báo cáo.
+Tên bên phải là tên duy nhất dùng trong code, API, event, test. Tên bên trái chỉ xuất hiện trong tài liệu báo cáo.
 
 | Plan | Code | Ghi chú |
 |---|---|---|
@@ -35,14 +50,15 @@ Tên bên phải là tên duy nhất được dùng trong code, API, event và t
 | — | `CANCELLED` | Buyer huỷ đơn chưa trả |
 | `AMOUNT_MISMATCH` | `payments.match_status = amount_mismatch` + refund `REQUESTED` | Đơn giữ `AWAITING_PAYMENT`; không có cạnh "chấp nhận" |
 | `DISPUTED` | `DISPUTED` | |
-| `REVISION_REQUESTED` | case dispute `NEGOTIATING` (offer fix) | Tối đa 1 lần/case |
-| `RELEASE_PENDING` / `RELEASED` | đơn `COMPLETED` + `payouts` (`main`) + `provider_operations` | Trạng thái giải ngân nằm ở operation, không ở đơn |
+| `REVISION_REQUESTED` | case `NEGOTIATING` (offer) → `AWAITING_FIX` (buyer chấp nhận, mới) | Tối đa 1 offer/case; đơn giữ `DISPUTED` |
+| bản sửa có hash ký mới | phiên bản mới của asset (`NEW_VERSION`), seller đăng ký `contentHash` mới trên `AssetRegistry` | |
+| `RELEASE_PENDING` / `RELEASED` | đơn `COMPLETED` + `payouts` + `provider_operations` | Trạng thái giải ngân nằm ở operation |
 | `RECONCILE_REQUIRED` | `provider_operations.status = UNKNOWN` | |
 | `REFUND_PENDING` / `REFUNDED` | `REFUND_PENDING` / `REFUNDED` | |
-| `PARTIALLY_REFUNDED` | — | Hoãn (Q6) |
+| `PARTIALLY_REFUNDED` | — | Hoãn (Q6); claim sau hoàn tất có số tiền riêng (mục 8) |
 | `POST_RELEASE_CLAIM` | `post_release_claims.status = OPEN` + case `post_release` | Đơn giữ `COMPLETED` |
 | `CLOSED` | holdback `RELEASED` | Suy ra, không lưu trên đơn |
-| reserve (`reserve_pct`, `reserve_hold_days`) | holdback (`claim_window_policy.holdback_bps`, `holdback_days`) | Hiện 10%, 30 ngày |
+| reserve | holdback (`claim_window_policy.holdback_bps`, `holdback_days`) | 10%, 30 ngày |
 | `inspection_window` | `claim_window_policy.claim_window_days` | 7 / 5 / 3 ngày theo mức kiểm định |
 | `dispute_response_deadline` | dispute-service `RESPONSE_WINDOW` | 72h |
 | `escrow_events` | `escrow.order_events` | chain SHA-256 theo đơn |
@@ -52,14 +68,16 @@ Tên bên phải là tên duy nhất được dùng trong code, API, event và t
 | `anchor_batches` | `escrow.anchor_batches` + `anchor_leaves` | |
 | `deliveries`, `license_status` | asset-service `entitlements` (`revoked_at`) | |
 | `Transition()` | `usecase.transition()` dưới `LockOrder … FOR UPDATE` | |
-| arbiter | staff dispute-service (moderator/admin) ký EIP-712 | |
+| arbiter | staff dispute-service (moderator/admin) có ví đã đăng ký (mục 6.3) | |
+| allowlist arbiter | bảng `dispute.arbiter_wallets` | |
+| idempotency key | `command_id` | |
 | `/admin/sandbox/clock`, `/admin/sandbox/faults` | `POST /dev/clock`, `POST /dev/faults` | Cùng allow-list với `/dev/simulate-payment` |
 
 ---
 
 ## 3. State machine đơn hàng
 
-**Không thêm trạng thái mới.** Bảng `edges` trong `services/escrow-service/internal/usecase/state.go` là bảng cuối cùng, dùng chung cho code và `state_test.go`:
+**Không thêm trạng thái đơn.** Bảng `edges` trong `services/escrow-service/internal/usecase/state.go` là bảng cuối cùng, dùng chung cho code và `state_test.go`:
 
 ```
 AWAITING_PAYMENT → CLAIM_WINDOW | EXPIRED | CANCELLED
@@ -69,9 +87,9 @@ DISPUTED         → COMPLETED | REFUND_PENDING | CLAIM_WINDOW   (favor_seller |
 REFUND_PENDING   → REFUNDED
 ```
 
-Thay đổi duy nhất về hành vi: `POST /orders/:id/dispute` trên đơn `COMPLETED` còn trong cửa sổ khiếu nại trả **409 `USE_POST_RELEASE_CLAIM`** thay vì `INVALID_STATE` chung, để web hướng buyer sang khiếu nại sau hoàn tất (lõi S4). Hết cửa sổ thì giữ lỗi cũ.
-
-Sự kiện không đổi trạng thái (mở/đóng khiếu nại sau hoàn tất) ghi vào `order_events` với `from_status = to_status = COMPLETED` và `evidence_hash` = SHA-256 của payload canonical. Hàm mới `appendNote()` gọi `appendEvent()` có sẵn; `transition()` vẫn là nơi duy nhất ghi `orders.status`. P6 kiểm trước rằng không có CHECK/trigger nào chặn `from = to`.
+- Trong lúc chờ bản sửa (mục 7) đơn vẫn `DISPUTED`, nên auto-complete bỏ qua và tiền vẫn giữ.
+- `POST /orders/:id/dispute` trên đơn `COMPLETED` còn trong cửa sổ khiếu nại trả **409 `USE_POST_RELEASE_CLAIM`** thay vì `INVALID_STATE` chung (lõi S4). Hết cửa sổ thì giữ lỗi cũ.
+- Sự kiện không đổi trạng thái (mở/đóng khiếu nại sau hoàn tất) ghi vào `order_events` với `from_status = to_status = COMPLETED` và `evidence_hash` = SHA-256 của payload canonical. Hàm mới `appendNote()` gọi `appendEvent()` có sẵn; `transition()` vẫn là nơi duy nhất ghi `orders.status`. P7 kiểm trước rằng không có CHECK/trigger nào chặn `from = to`.
 
 ---
 
@@ -83,293 +101,379 @@ Sự kiện không đổi trạng thái (mở/đóng khiếu nại sau hoàn t�
 // internal/provider/escrow.go
 type OpKind string // "payout" | "refund"
 
-type Op struct {
-    Key      string    // idempotency key, xem 4.3
+type Command struct {
+    ID       uuid.UUID // command_id = idempotency key, gửi kèm mọi lệnh tới provider
     Kind     OpKind
     OrderID  uuid.UUID
     Amount   *big.Int
     Currency entity.Currency // chỉ VND (Q3)
 }
 
-type OpStatus string // SUCCEEDED | FAILED | UNKNOWN
+type Status string // SUCCEEDED | FAILED | UNKNOWN
 
-type OpResult struct {
-    Status      OpStatus
+type Result struct {
+    Status      Status
     ProviderRef string
 }
 
 var (
     ErrProviderNotConfigured = errors.New("provider: escrow provider not configured")
-    ErrRetryable             = errors.New("provider: temporary failure")      // 5xx
-    ErrRejected              = errors.New("provider: rejected permanently")  // 4xx
+    ErrRetryable             = errors.New("provider: temporary failure, command not executed") // 5xx
+    ErrRejected              = errors.New("provider: rejected permanently")                    // 4xx
 )
 
 type EscrowProvider interface {
-    Execute(ctx context.Context, op Op) (OpResult, error) // gọi lặp cùng Key → cùng kết quả, không làm lần hai
-    Lookup(ctx context.Context, key string) (OpResult, bool, error) // bool = provider có biết Key này không
+    // Execute gửi lệnh. Gửi lặp cùng Command.ID thì trả cùng kết quả, không làm lần hai.
+    // Hết ctx (timeout) → Result{Status: UNKNOWN}.
+    Execute(ctx context.Context, cmd Command) (Result, error)
+    // Lookup hỏi provider về một command_id đã gửi; found=false nghĩa là provider chưa từng nhận lệnh đó.
+    Lookup(ctx context.Context, commandID uuid.UUID) (res Result, found bool, err error)
 }
 ```
 
-Plan gốc có 5 method (`Hold`, `Release`, `Refund`, `ReleaseReserve`, `GetOperation`). Ở đây còn 2: `Hold` bỏ (Q4); `Release`/`ReleaseReserve`/`Refund` khác nhau chỉ ở loại tiền ra, nên gộp thành `Execute` với `Kind` (payout main và payout holdback đều là `payout`, phân biệt bằng `payouts.kind`).
+Plan gốc có 5 thao tác (`Hold`, `Release`, `Refund`, `ReleaseReserve`, `GetOperation`). Còn 2: `Hold` bỏ (Q4); ba thao tác tiền ra chỉ khác loại, nên gộp vào `Execute` với `Kind` (payout main và holdback đều là `payout`, phân biệt bằng `payouts.kind`).
 
 ### 4.2 Ba chế độ, `ESCROW_PROVIDER`
 
 | Giá trị | Hành vi | Được phép ở |
 |---|---|---|
-| `manual` (**mặc định trong code**) | Không chạy executor. Admin chuyển tay rồi `mark-executed` như hiện nay | mọi môi trường |
-| `sandbox` | Executor gọi `SandboxEscrowProvider`; tiền không đi đâu cả, chỉ ghi `sandbox_operations` | chỉ `APP_ENV` ∈ {`development`, `test`}; `config.Load` từ chối ở môi trường khác |
-| `licensed` | `LicensedEscrowProvider`: mọi method trả `ErrProviderNotConfigured`; executor ghi operation `FAILED` + metric | mọi môi trường (stub) |
+| `manual` (**mặc định**) | Không chạy executor; admin chuyển tay rồi `mark-executed` như hiện nay | mọi môi trường |
+| `sandbox` | Executor gọi `SandboxEscrowProvider`; tiền không đi đâu cả, chỉ ghi `sandbox_operations` | chỉ `APP_ENV` ∈ {`development`, `test`}. `config.Load` **từ chối khởi động** ở `production` (và mọi giá trị khác, cùng luật fail-closed với D8 của ADR-037) |
+| `licensed` | `LicensedEscrowProvider`: mọi method trả `ErrProviderNotConfigured`; executor ghi command `FAILED` + metric | mọi môi trường (stub) |
 
-**Lệch so với plan N6 (mặc định `sandbox`):** sandbox đánh dấu payout `PAID` mà không có tiền nào chuyển. Để mặc định trong code là `sandbox` thì một môi trường quên đặt biến sẽ báo đã trả seller trong khi chưa trả. Vì vậy mặc định là `manual`; compose dev và stack demo đặt `sandbox` tường minh. `// DECISION-Q4`.
+Lý do mặc định `manual` (lệch plan N6): sandbox đánh dấu payout `PAID` mà không có tiền chuyển; mặc định `sandbox` có thể báo đã trả seller khi chưa trả. `// DECISION-O5`.
 
-Khi `ESCROW_PROVIDER ≠ manual`, `POST /admin/{payouts,refunds}/:id/mark-executed` trả **409 `PROVIDER_MANAGED`** để không có hai đường chuyển tiền cho cùng một khoản.
+Khi `ESCROW_PROVIDER ≠ manual`, `POST /admin/{payouts,refunds}/:id/mark-executed` trả **409 `PROVIDER_MANAGED`**.
 
-### 4.3 Bảng `escrow.provider_operations`
+**Test bắt buộc (O5):**
+- `TestLoad_ProductionWithSandboxProvider_Refused`, `TestLoad_StagingOrUnknownEnvWithSandboxProvider_Refused` (P3).
+- `TestDevRoutes_ProductionStagingOrUnknownEnv_NotFound`: bảng gồm **mọi** route `/dev/*`. P2 viết cho route hiện có (`/dev/simulate-payment`); P3 thêm `/dev/faults`, P4 thêm `/dev/clock` vào cùng bảng.
+
+### 4.3 Bảng `escrow.provider_commands`
 
 ```sql
-CREATE TABLE escrow.provider_operations (
-    id              UUID PRIMARY KEY,
+CREATE TABLE escrow.provider_commands (
+    command_id      UUID PRIMARY KEY,           -- idempotency key gửi tới provider
     payout_id       UUID REFERENCES escrow.payouts(id),
     refund_id       UUID REFERENCES escrow.refunds(id),
     CHECK ((payout_id IS NULL) <> (refund_id IS NULL)),
     provider        TEXT NOT NULL CHECK (provider IN ('sandbox','licensed')),
-    idempotency_key TEXT NOT NULL UNIQUE,      -- 'payout:<uuid>:<attempt>' | 'refund:<uuid>:<attempt>'
-    attempt         SMALLINT NOT NULL CHECK (attempt >= 1),
-    status          TEXT NOT NULL CHECK (status IN ('PENDING','SUCCEEDED','FAILED','UNKNOWN','NEEDS_ADMIN')),
+    status          TEXT NOT NULL CHECK (status IN ('PENDING','IN_FLIGHT','UNKNOWN','SUCCEEDED','FAILED','NEEDS_ADMIN')),
     provider_ref    TEXT CHECK (length(provider_ref) <= 64),
-    last_error      TEXT CHECK (length(last_error) <= 200),   -- mã lỗi ngắn, không chứa dữ liệu cá nhân
-    tries           SMALLINT NOT NULL DEFAULT 0,               -- số lần gọi provider với key này
+    last_error      TEXT CHECK (length(last_error) <= 200),  -- mã lỗi ngắn, không có dữ liệu cá nhân
+    sends           SMALLINT NOT NULL DEFAULT 0,              -- số lần Execute với command_id này
+    lookups         SMALLINT NOT NULL DEFAULT 0,              -- số lần Lookup
+    lease_until     TIMESTAMPTZ,                              -- chỉ có khi IN_FLIGHT
     next_attempt_at TIMESTAMPTZ NOT NULL,
     created_at      TIMESTAMPTZ NOT NULL,
-    updated_at      TIMESTAMPTZ NOT NULL
+    updated_at      TIMESTAMPTZ NOT NULL,
+    CHECK ((status = 'IN_FLIGHT') = (lease_until IS NOT NULL))
 );
--- tại một thời điểm, mỗi payout/refund có tối đa một operation chưa FAILED
-CREATE UNIQUE INDEX uq_provider_ops_payout ON escrow.provider_operations(payout_id) WHERE status <> 'FAILED';
-CREATE UNIQUE INDEX uq_provider_ops_refund ON escrow.provider_operations(refund_id) WHERE status <> 'FAILED';
-CREATE INDEX idx_provider_ops_due ON escrow.provider_operations(next_attempt_at) WHERE status IN ('PENDING','UNKNOWN');
+-- mỗi payout/refund có tối đa một command chưa FAILED
+CREATE UNIQUE INDEX uq_provider_cmd_payout ON escrow.provider_commands(payout_id) WHERE status <> 'FAILED';
+CREATE UNIQUE INDEX uq_provider_cmd_refund ON escrow.provider_commands(refund_id) WHERE status <> 'FAILED';
+CREATE INDEX idx_provider_cmd_due   ON escrow.provider_commands(next_attempt_at) WHERE status IN ('PENDING','UNKNOWN');
+CREATE INDEX idx_provider_cmd_lease ON escrow.provider_commands(lease_until)     WHERE status = 'IN_FLIGHT';
 ```
 
-- Key cố định cho một `attempt`; retry và reconcile **luôn dùng lại key**. Chỉ khi provider từ chối vĩnh viễn (`FAILED`) thì admin mới tạo được `attempt + 1` (key mới).
-- `SUCCEEDED` là trạng thái cuối; partial unique index cộng row lock bảo đảm không bao giờ có hai operation thành công cho một payout/refund.
+- `command_id` sinh một lần khi tạo command, **không bao giờ đổi**. Mọi lần gửi lại và mọi lần hỏi đều dùng nó.
+- `SUCCEEDED` là trạng thái cuối. Partial unique index + row lock bảo đảm không có hai command thành công cho một payout/refund.
+- Một command mới (command_id mới) cho cùng payout/refund chỉ được tạo sau khi command cũ `FAILED`, tức provider đã nói rõ là không thực hiện.
 
-### 4.4 Executor (escrow-worker, mỗi 10 s) và reconcile
+### 4.4 Executor và reconcile (escrow-worker)
+
+Hằng số: `PROVIDER_CALL_TIMEOUT = 30s`, `PROVIDER_LEASE = 60s`; `config.Load` từ chối nếu timeout ≥ lease. `PROVIDER_MAX_SENDS = 5`, `PROVIDER_MAX_LOOKUPS = 10`.
 
 ```
-1. Nhận việc (một transaction):
-   payout SCHEDULED đã tới hạn + seller có payout account + chưa có operation sống   ┐ tạo operation PENDING
-   refund ở trạng thái "sẵn sàng chuyển" + chưa có operation sống                     ┘ (attempt = 1)
-2. Lấy operation PENDING/UNKNOWN có next_attempt_at ≤ now, FOR UPDATE SKIP LOCKED, LIMIT 20;
-   tries += 1; next_attempt_at = now + 60s (lease: khoá dòng nhả lúc commit, lease giữ cho
-   worker khác không lấy lại operation trong lúc đang gọi provider); commit.
-3. Ngoài transaction:
-   PENDING → provider.Execute(op)
-   UNKNOWN → provider.Lookup(key): biết key → lấy kết quả; không biết → Execute(op) lại cùng key
-4. Ghi kết quả (một transaction, khoá payout/refund FOR UPDATE):
-   SUCCEEDED     → chạy đúng logic mark-executed hiện có (ledger, order_events, outbox,
-                   escrow.refunded / escrow.payout_paid), executed_ref = provider_ref, actor = system
-   ErrRetryable  → PENDING, next_attempt_at = now + backoff(tries) (10s, 30s, 90s, 270s)
-   UNKNOWN/timeout → UNKNOWN, next_attempt_at = now + 30s
-   ErrRejected / ErrProviderNotConfigured → FAILED, last_error
-   tries ≥ PROVIDER_MAX_TRIES (5) mà chưa xong → NEEDS_ADMIN + metric
+Mỗi 10 s:
+
+A. Tạo command (một transaction):
+   payout SCHEDULED đã tới hạn + seller có payout account + chưa có command sống
+   refund "sẵn sàng chuyển" + chưa có command sống
+   → INSERT provider_commands(command_id = uuid mới, status PENDING, next_attempt_at = now)
+
+B. Gửi (mỗi command một transaction ngắn rồi gọi ngoài transaction):
+   1. SELECT … WHERE status = 'PENDING' AND next_attempt_at ≤ now FOR UPDATE SKIP LOCKED LIMIT 20
+      → status IN_FLIGHT, lease_until = now + 60s, sends += 1; commit
+   2. provider.Execute(ctx với timeout 30s, Command{ID: command_id, …})
+   3. Ghi kết quả (transaction, khoá payout/refund FOR UPDATE, chỉ khi command còn IN_FLIGHT):
+      SUCCEEDED     → áp dụng (mục 4.5), status SUCCEEDED
+      ErrRetryable  → PENDING, next_attempt_at = now + backoff(sends): 10s, 30s, 90s, 270s
+                      (provider khẳng định chưa thực hiện, gửi lại cùng command_id là an toàn)
+      UNKNOWN / hết timeout / lỗi mạng → UNKNOWN, next_attempt_at = now
+      ErrRejected / ErrProviderNotConfigured → FAILED, last_error
+      sends ≥ PROVIDER_MAX_SENDS mà vẫn ErrRetryable → NEEDS_ADMIN
+
+C. Thu hồi lease (một câu UPDATE):
+   status = 'IN_FLIGHT' AND lease_until < now → UNKNOWN
+   (worker chết hoặc treo giữa chừng: KHÔNG gửi lại, chuyển cho reconcile)
+
+D. Reconcile:
+   SELECT … WHERE status = 'UNKNOWN' AND next_attempt_at ≤ now FOR UPDATE SKIP LOCKED
+   → provider.Lookup(command_id), lookups += 1
+      found, SUCCEEDED → áp dụng (mục 4.5), SUCCEEDED
+      found, FAILED    → FAILED
+      found=false      → PENDING (provider chưa từng nhận lệnh; gửi lại cùng command_id ở bước B)
+      lỗi Lookup       → giữ UNKNOWN, next_attempt_at = now + 30s
+      lookups ≥ PROVIDER_MAX_LOOKUPS → NEEDS_ADMIN
 ```
 
-- "Sẵn sàng chuyển" của refund hiện là `REQUESTED`. Khi plan SePay Phần 4 (S2, four-eyes) được làm, điều kiện đổi thành `APPROVED`; executor thay bước `claim → EXECUTING → mark-executed` của S2. Bước duyệt hai người của S2 giữ nguyên. Plan SePay Phần 4 sẽ được viết lại theo mục này khi owner chốt Checkpoint 2B (O4).
-- Payout của seller chưa có payout account: không tạo operation, payout giữ `SCHEDULED` (gauge `PayoutsScheduled` đã có). Script demo tạo sẵn account.
-- Bước 4 dùng lại hàm nội bộ của `MarkPayoutPaid`/`MarkRefundExecuted` (tách phần sau kiểm quyền admin thành hàm không export), không viết lại logic ledger.
-- Worker chết giữa chừng: operation giữ `PENDING`, hết lease thì vòng sau gọi lại **cùng key**; provider idempotent nên không chuyển hai lần.
-- `NEEDS_ADMIN`: admin kiểm phía provider rồi chốt `SUCCEEDED` (kèm ref) hoặc `FAILED` qua `POST /admin/provider-operations/:id/resolve` (có audit); `FAILED` mới cho tạo attempt kế tiếp.
-- Metric mới: `escrow_provider_operations{status}` (gauge từ DB), `escrow_provider_calls_total{kind,result}`.
+- Executor (bước B) **không bao giờ** gửi lại một command đã `IN_FLIGHT` hay `UNKNOWN`. Chỉ reconcile, sau khi Lookup trả "chưa nhận", mới đưa command về `PENDING`.
+- Ghi kết quả ở B3 chỉ áp khi command còn `IN_FLIGHT` (`UPDATE … WHERE status = 'IN_FLIGHT'`). Nếu lease đã bị thu hồi trong lúc gọi (không xảy ra khi timeout 30 s < lease 60 s, nhưng vẫn chặn), kết quả muộn bị bỏ qua và reconcile tự hỏi lại.
+- "Sẵn sàng chuyển" của refund hiện là `REQUESTED`; khi S2 (plan SePay Phần 4) được làm thì là `APPROVED` (O4, chờ 2B).
+- Payout của seller chưa có payout account: không tạo command, payout giữ `SCHEDULED`.
+- `NEEDS_ADMIN`: admin kiểm phía provider rồi chốt `SUCCEEDED` (kèm ref) hoặc `FAILED` qua `POST /admin/provider-commands/:id/resolve` (có audit).
+- Metric: `escrow_provider_commands{status}` (gauge từ DB), `escrow_provider_calls_total{op,result}`.
 
-### 4.5 `SandboxEscrowProvider` và fault injection
+### 4.5 Áp dụng kết quả thành công
 
-Provider không chạm DB (quy tắc layer). Sandbox nhận một interface do repository implement:
+Dùng lại phần sau kiểm quyền của `MarkPayoutPaid` / `MarkRefundExecuted` (tách thành hàm nội bộ): ledger, `order_events`, outbox `escrow.payout_paid` / `escrow.refunded`, đổi trạng thái payout/refund. `executed_ref = provider_ref`, actor `system`. Không viết lại logic ledger.
+
+### 4.6 `SandboxEscrowProvider` và fault injection
+
+Provider không chạm DB (quy tắc layer); sandbox nhận interface do repository implement:
 
 ```go
 type SandboxStore interface {
-    RecordExecution(ctx context.Context, key string, kind OpKind, amount *big.Int, ref string) (storedRef string, err error) // ON CONFLICT (key) trả ref cũ
-    FindExecution(ctx context.Context, key string) (ref string, found bool, err error)
-    TakeFault(ctx context.Context, kind OpKind) (Fault, error) // trừ remaining, trả mode "ok" khi hết
+    RecordExecution(ctx context.Context, cmd Command, ref string) (storedRef string, err error) // ON CONFLICT (command_id) trả ref cũ
+    FindExecution(ctx context.Context, commandID uuid.UUID) (ref string, found bool, err error)
+    TakeFault(ctx context.Context, kind OpKind) (Fault, error) // trừ remaining; hết thì mode "ok"
 }
 ```
 
-Bảng (cùng migration với 4.3, có ở mọi môi trường nhưng chỉ sandbox ghi vào):
-`escrow.sandbox_operations(idempotency_key PK, kind, amount NUMERIC(78,0), provider_ref, executed_at)` và `escrow.sandbox_faults(kind PK, mode, remaining, latency_ms)`.
+Bảng (cùng migration với 4.3): `escrow.sandbox_operations(command_id PK, kind, amount NUMERIC(78,0), provider_ref, executed_at)`, `escrow.sandbox_faults(kind PK, mode, remaining, latency_ms)`.
 
 | Mode | `Execute` | `Lookup` sau đó |
 |---|---|---|
-| `ok` | ghi execution, trả SUCCEEDED | biết key |
-| `timeout_then_success` | ghi execution, rồi trả `UNKNOWN` | biết key → SUCCEEDED |
-| `timeout_then_not_done` | không ghi, trả `UNKNOWN` | không biết key |
-| `error_5xx` | không ghi, `ErrRetryable` | không biết key |
-| `reject_4xx` | không ghi, `ErrRejected` | không biết key |
-| `latency:<ms>` | ngủ `ms` (≤ 10 000) rồi như `ok` | biết key |
+| `ok` | ghi execution, SUCCEEDED | found, SUCCEEDED |
+| `timeout_then_success` | ghi execution rồi chờ quá timeout của ctx | found, SUCCEEDED |
+| `timeout_then_not_done` | không ghi, chờ quá timeout | found=false |
+| `error_5xx` | không ghi, `ErrRetryable` | found=false |
+| `reject_4xx` | không ghi, `ErrRejected` | found=false |
+| `latency:<ms>` | ngủ `ms` (≤ 10 000) rồi như `ok` | found, SUCCEEDED |
 
-`POST /dev/faults {kind, mode, count}` (escrow-service; chỉ development/test, 404 ở nơi khác) ghi `sandbox_faults`. Vì service và worker là hai process, fault phải nằm trong DB.
+Hai mode timeout chờ thật tới khi `ctx` hết hạn, để test đi đúng nhánh timeout của executor. Test đặt timeout ngắn (vd. 200 ms / lease 400 ms) qua config.
 
-### 4.6 Bất biến cần test (P2, P4)
+`POST /dev/faults {kind, mode, count}` (escrow-service, chỉ development/test, 404 nơi khác) ghi `sandbox_faults`; fault nằm trong DB vì service và worker là hai process.
+
+### 4.7 Bất biến cần test (P2, P4)
 
 1. Với mọi đơn: tổng payout `PAID` + tổng refund `REFUNDED` ≤ số tiền payment đã nhận.
 2. Mỗi `txn_group` của ledger cân (trigger đã có; test duyệt toàn bộ ledger sau mỗi kịch bản).
-3. Mỗi idempotency key có tối đa một dòng `sandbox_operations` (S5: "không giải ngân hai lần").
+3. Mỗi `command_id` có tối đa một dòng `sandbox_operations`; mỗi payout/refund có tối đa một command `SUCCEEDED` (S5 "không giải ngân hai lần").
 4. `VerifyChain` của mọi đơn trả -1 sau mỗi kịch bản.
 
 ---
 
-## 5. Đồng hồ demo
+## 5. Đồng hồ demo và banner
 
-- `POST /dev/clock {advance_seconds}` (escrow-service, chỉ development/test). Chỉ tiến, không lùi. Offset lưu ở `escrow.dev_clock` (một dòng).
-- `now()` của mọi usecase escrow (service và worker) = `time.Now() + offset`, offset đọc lại từ DB tối đa mỗi giây. Production không có route nên offset luôn 0; `config.Load` không đọc offset khi `APP_ENV` ngoài development/test.
-- dispute-service **không** tua giờ: mọi thời hạn của nó đã là env (`RESPONSE_WINDOW`, `REVIEW_SLA`, `APPEAL_WINDOW`, …). Stack demo đặt các giá trị ngắn (vài phút).
-- Banner N5: `GET /orders/payment-methods` thêm `sandbox: true` khi `ESCROW_PROVIDER = sandbox` hoặc SePay đang dùng secret Test; web hiện banner "Môi trường thử nghiệm — giao dịch mô phỏng, không có tiền thật." ở checkout, đơn hàng và trang staff.
+- `POST /dev/clock {advance_seconds}` (escrow-service, chỉ development/test). Chỉ tiến, không lùi. Offset ở `escrow.dev_clock` (một dòng).
+- `now()` của usecase escrow (service và worker) = `time.Now() + offset`, offset đọc lại từ DB tối đa mỗi giây. Ngoài development/test không có route và không đọc offset.
+- dispute-service không tua giờ: mọi thời hạn đã là env (`RESPONSE_WINDOW`, `REVIEW_SLA`, `APPEAL_WINDOW`, …, cộng `FIX_DELIVERY_MAX` mới ở mục 7). Stack demo đặt vài phút.
+- Banner N5: `GET /orders/payment-methods` thêm `sandbox: true` khi `ESCROW_PROVIDER = sandbox` hoặc SePay dùng secret Test; web hiện "Môi trường thử nghiệm — giao dịch mô phỏng, không có tiền thật." ở checkout, đơn hàng, trang staff.
 
 ---
 
 ## 6. Quyết định dispute có chữ ký EIP-712
 
-Áp cho case `order_dispute`, `system_dispute` và `post_release` (mục 7); case `violation` để backlog.
+Áp cho case `order_dispute`, `system_dispute`, `post_release`; case `violation` để backlog.
 
-**Typed data:**
+### 6.1 Typed data
 
 ```
 EIP712Domain(string name,string version,uint256 chainId)
-  name = "Prova Dispute", version = "1", chainId = 43113        (không có verifyingContract, Q2)
+  name = "Prova dispute-service", version = "1", chainId = 43113
+  (không có contract để làm verifyingContract, Q2; tên service thay vai trò đó)
 
-DisputeDecision(bytes32 caseId,uint8 action,uint8 outcome,bytes32 caseHead,uint256 nonce,uint256 deadline)
-  caseId   = 16 byte UUID của case, đệm 16 byte 0 bên trái
-  action   = 1 decide · 2 approve (four-eyes) · 3 appeal_decide
-  outcome  = 1 favor_buyer · 2 favor_seller
-  caseHead = event_hash của case_events mới nhất mà staff thấy lúc ký
-  nonce    = số ngẫu nhiên 128 bit do client sinh
-  deadline = unix giây, now < deadline ≤ now + 15 phút
+DisputeDecision(bytes32 caseId,uint8 action,uint8 outcome,uint256 amount,string currency,bytes32 evidenceHash,uint256 nonce,uint256 deadline)
+  caseId       = 16 byte UUID của case, đệm 16 byte 0 bên trái
+  action       = 1 decide · 2 approve (four-eyes) · 3 appeal_decide
+  outcome      = 1 favor_buyer · 2 favor_seller
+  amount       = số tiền quyết định chuyển cho buyer, đơn vị nhỏ nhất (VND: đồng):
+                 dispute thường: favor_buyer = số tiền đơn, favor_seller = 0
+                 post_release:   số staff duyệt, 0 ≤ amount ≤ holdback còn lại (mục 8)
+  currency     = "VND"
+  evidenceHash = SHA-256 của danh sách SHA-256 các evidence của case, sắp theo (created_at, id),
+                 nối liền; case chưa có evidence → SHA-256 của chuỗi rỗng
+  nonce        = số ngẫu nhiên 128 bit do client sinh
+  deadline     = unix giây, now < deadline ≤ now + 15 phút
 ```
 
-**Backend (dispute-service, trong `decide`/`approve` hiện có):**
-1. Tính digest, khôi phục địa chỉ từ chữ ký 65 byte.
-2. Địa chỉ phải bằng `X-User-Wallet` của người gọi (ví chính, đã ký HMAC ở gateway) **và** nằm trong `DISPUTE_ARBITERS` (env, danh sách địa chỉ). Sai → 403 `SIGNER_NOT_ALLOWED`.
-3. `caseHead` ≠ head hiện tại → 409 `STALE_CASE` (staff phải tải lại case).
-4. Hết `deadline` → 400 `SIGNATURE_EXPIRED`. `(signer, nonce)` đã dùng → 409 `NONCE_REUSED` (UNIQUE ở DB).
-5. Lưu vào `dispute.decisions`: `signer_address`, `signature` (65 byte), `typed_data_hash` (32 byte); `typed_data_hash` đi vào payload `case_events`, nên được neo cùng Merkle root.
+Struct cố định, hash tự viết theo EIP-712 bằng `crypto.Keccak256` của go-ethereum (không dùng `apitypes` động), nên phần encode nằm gọn trong một file có test vector.
+
+### 6.2 Kiểm ở backend (dispute-service, trong `decide` / `approve` / appeal hiện có)
+
+1. Tính digest; khôi phục địa chỉ từ chữ ký 65 byte (`crypto.SigToPub`, chuẩn hoá `v` 27/28).
+2. Địa chỉ khôi phục phải là ví **đang hoạt động** của chính người gọi trong `dispute.arbiter_wallets` (mục 6.3), khớp theo `X-User-ID`. Không khớp → 403 `SIGNER_NOT_ALLOWED`. `X-User-Wallet` **không** được dùng để quyết định.
+3. `amount`, `outcome`, `currency` trong chữ ký phải khớp đúng body request; `evidenceHash` phải bằng hash tính lại từ DB lúc nhận (có evidence mới → 409 `STALE_CASE`, staff tải lại).
+4. Hết `deadline` → 400 `SIGNATURE_EXPIRED`; `(signer, nonce)` đã dùng → 409 `NONCE_REUSED` (UNIQUE ở DB).
+5. Lưu vào `dispute.decisions`: `signer_address`, `signature` (65 byte), `typed_data_hash` (32 byte), `amount`; `typed_data_hash` vào payload `case_events`, nên được neo cùng Merkle root.
 6. `DISPUTE_DECISION_SIGNATURE = required | off`, mặc định `off` (giữ hành vi M06); stack demo đặt `required`.
-7. Chỉ quyết định của **staff** có chữ ký. Quyết định tự động (luật R1/R2/R3/R7) và đóng case do hai bên đồng ý không có người ký; payload event ghi `signed: false` kèm lý do (`rule`, `agreement`).
+7. Chỉ quyết định của **staff** có chữ ký. Quyết định tự động (R1/R2/R3/R7, R8 mới ở mục 7) và đóng case do hai bên đồng ý ghi `signed: false` kèm lý do (`rule`, `agreement`).
 
-**Web:** `useSignTypedData` của wagmi (đã có trong app), ký bằng ví Privy embedded của staff.
+### 6.3 Ví staff trong DB: `dispute.arbiter_wallets`
 
-**Dependency (O1):** verify cần keccak256 + secp256k1 recover. Đề xuất thêm `github.com/ethereum/go-ethereum` v1.17.x vào `services/dispute-service` (đã dùng ở user-service và blockchain-service; dùng `signer/core/apitypes.TypedDataAndHash` + `crypto.SigToPub`). Phương án khác: tự encode EIP-712 với `x/crypto/sha3` + `decred/secp256k1`, ít code phụ thuộc hơn nhưng tự viết phần encode dễ sai. **Chờ owner duyệt.**
+dispute-service không đọc được DB của user-service, và user-service chỉ ghi audit log khi link ví (không phát event). Vì vậy dispute-service tự giữ danh bạ ví staff:
 
-**Test vector:** một khoá thử cố định ký bằng viem (script trong scratchpad, ngoài repo), ghi digest + chữ ký vào test Go; ghi rõ nguồn sinh vector trong comment.
+```sql
+CREATE TABLE dispute.arbiter_wallets (
+    account_id     UUID NOT NULL,
+    address        TEXT NOT NULL CHECK (address ~ '^0x[0-9a-f]{40}$'),
+    proof_sig      BYTEA NOT NULL,        -- chữ ký ArbiterRegistration
+    registered_at  TIMESTAMPTZ NOT NULL,
+    approved_by    UUID,                  -- admin khác account_id
+    approved_at    TIMESTAMPTZ,
+    revoked_by     UUID,
+    revoked_at     TIMESTAMPTZ,
+    PRIMARY KEY (account_id, address),
+    CHECK (approved_by IS DISTINCT FROM account_id)
+);
+CREATE UNIQUE INDEX uq_arbiter_wallet_active ON dispute.arbiter_wallets(address) WHERE revoked_at IS NULL;
+```
+
+- **Đăng ký:** staff ký `ArbiterRegistration(bytes32 accountId,address wallet,uint256 nonce,uint256 deadline)` (cùng domain 6.1) bằng ví của mình → `POST /staff/arbiter-wallets`. Backend khôi phục địa chỉ, phải bằng `wallet` (chứng minh giữ khoá).
+- **Kích hoạt:** một admin **khác** duyệt (`POST /admin/arbiter-wallets/:account/:address/approve`). Chỉ ví đã duyệt, chưa thu hồi mới ký quyết định được.
+- **Thu hồi:** admin `…/revoke`. Mọi thao tác ghi audit.
+- Phương án khác (để owner biết): user-service phát event `wallet.linked/unlinked` qua outbox để dispute-service chiếu lại. Không chọn vì phải sửa user-service, cần backfill, và link ví không có nghĩa là được phép làm arbiter.
+
+### 6.4 Dependency (O1)
+
+`github.com/ethereum/go-ethereum v1.17.6` (đúng version của blockchain-service, nơi có module anchor) vào `services/dispute-service/go.mod`; chỉ import `crypto`. P5 kiểm `go` directive và `govulncheck` sau khi thêm.
+
+**Web:** `useSignTypedData` của wagmi, ký bằng ví Privy embedded của staff.
+
+**Test vector:** khoá thử cố định, ký bằng viem trong scratchpad (ngoài repo); digest + chữ ký ghi vào test Go kèm comment nguồn sinh.
 
 ---
 
-## 7. Khiếu nại sau hoàn tất (Q7)
+## 7. Giao bản sửa sau offer fix (yêu cầu (a))
 
-| Tham số | Giá trị | Ghi chú |
-|---|---|---|
-| `POST_RELEASE_CLAIM_DAYS` | **14** (`// DECISION-Q7`, khoảng owner cho phép 7–14) | Tính từ `orders.completed_at` |
-| Số tiền | buyer nhập, 1 ≤ amount ≤ holdback còn lại | holdback = `holdbacks.amount − clawed_amount`, trạng thái `HELD` |
-| Số lần | 1 claim cho mỗi đơn | UNIQUE `order_id` |
-| Rail | chỉ `FIAT_QR` | Q3 |
+Hiện tại buyer chấp nhận offer thì case đóng ngay `favor_seller`, trước khi có bản sửa. Thiết kế mới:
 
-Holdback giữ 30 ngày > 14 ngày nên luôn còn khi cửa sổ claim mở. Nếu sau này policy đặt `holdback_days < POST_RELEASE_CLAIM_DAYS`, `holdback_bps = 0`, hoặc holdback đã bị clawback hết, endpoint trả 409 `NO_HOLDBACK` và không mở claim. **Vì số tiền không bao giờ vượt holdback, không cần sổ nợ seller** (plan S7 "ghi nợ seller và chặn rút" không còn xảy ra).
+```
+AWAITING_SELLER ─offer(fix_due_at)─▶ NEGOTIATING ─buyer chấp nhận─▶ AWAITING_FIX   (mới)
+                                                 ─buyer từ chối──▶ ANALYZING      (như cũ)
+AWAITING_FIX ─seller giao phiên bản mới, đã đăng ký on-chain─▶ ANALYZING (kiểm R1 trên phiên bản đó)
+   ANALYZING: R1/R2/R3 qua            → CLOSED favor_seller  (đóng theo "fix_delivered")
+              R1/R2/R3 trượt          → CLOSED favor_buyer   (luật có sẵn)
+AWAITING_FIX ─now > fix_due_at─▶ CLOSED favor_buyer   (luật mới R8_FIX_OVERDUE)
+```
+
+- **Tiền:** đơn giữ `DISPUTED` suốt thời gian chờ; escrow không đổi gì. `dispute.resolved` chỉ phát khi case CLOSED, như cũ.
+- **Hạn giao:** `fix_due_at` seller đặt khi offer (≤ 30 ngày như hiện tại, giới hạn thêm bằng env `FIX_DELIVERY_MAX`, mặc định 30 ngày; demo đặt vài phút).
+- **Quá hạn:** chọn **buyer thắng tự động** (R8, deterministic, đúng hướng duy nhất được tự động hoá theo HANDOVER dispute nguyên tắc 2). Phương án "chuyển staff" bỏ, vì seller đã tự đặt hạn và buyer đã chờ.
+- **Bản sửa là gì:** phiên bản mới của cùng asset qua luồng `NEW_VERSION` có sẵn của asset-service (ClamAV, kiểm zip, similarity), seller ký `register()` cho `contentHash` mới trên `AssetRegistry`. Khi phiên bản đó `REGISTERED`, asset-service phát event (dùng event có sẵn nếu đủ, không thì thêm `asset.version_registered {asset_id, version, content_hash}`). Case `AWAITING_FIX` của đơn mua asset đó chuyển `ANALYZING` và gửi `dispute.analysis_requested` **kèm `version`**.
+- **Kiểm R1 theo phiên bản:** `asset.integrity_checked` và `CheckIntegrity` thêm trường `version` (hiện chỉ kiểm bản gốc của đơn). Thiếu `version` = hành vi cũ.
+- **Quyền tải:** khi case đóng `favor_seller` do `fix_delivered`, asset-service cấp entitlement cho buyer với phiên bản mới (bảng `entitlements` đã có `asset_version`); quyền phiên bản cũ giữ nguyên.
+- **Buyer không vừa ý bản sửa:** vẫn còn khiếu nại sau hoàn tất (mục 8).
+- **Kịch bản S3 (bản chốt):** dispute → seller offer fix → buyer chấp nhận → `AWAITING_FIX` → seller đăng phiên bản mới + ký hash mới → R1 qua → CLOSED favor_seller → đơn `COMPLETED`, buyer có quyền phiên bản mới. Thêm nhánh: quá hạn → favor_buyer → `REFUNDED`.
+
+P6 kiểm trước khi code: cách `NEW_VERSION` gắn asset cha và version; event nào phát khi phiên bản `REGISTERED`; offer hiện có ràng buộc gì với `fix_due_at`.
+
+---
+
+## 8. Khiếu nại sau hoàn tất (Q7, O3)
+
+| Tham số | Giá trị |
+|---|---|
+| `POST_RELEASE_CLAIM_DAYS` | **14** (`// DECISION-Q7`), tính từ `orders.completed_at` |
+| Số tiền yêu cầu | buyer nhập, 1 ≤ requested ≤ holdback còn lại (`holdbacks.amount − clawed_amount`, `HELD`) |
+| Số tiền cuối | staff quyết, **luôn four-eyes** (không theo ngưỡng moderator), 0 ≤ amount ≤ holdback còn lại **tại lúc quyết**; amount = 0 tương đương favor_seller |
+| Số lần | 1 claim cho mỗi đơn |
+| Rail | chỉ `FIAT_QR` |
+
+Holdback giữ 30 ngày > 14 ngày. Nếu `holdback_bps = 0`, holdback đã clawback hết, hoặc policy sau này đặt `holdback_days ≤ POST_RELEASE_CLAIM_DAYS`, endpoint trả 409 `NO_HOLDBACK`. Vì tiền không vượt holdback nên **không cần sổ nợ seller**.
 
 **Luồng:**
-1. `POST /orders/:id/claims {amount, reason, category}` (buyer). Trong một transaction: khoá đơn (`COMPLETED`, còn cửa sổ), khoá holdback (`HELD`, đủ tiền); insert `escrow.post_release_claims(order_id PK, amount, reason, status OPEN, case_id NULL, created_at, resolved_at)`; `appendNote` (mục 3); outbox `escrow.claim_opened` (snapshot đơn + amount + reason + category).
-2. `ReleaseDueHoldbacks` bỏ qua holdback có claim `OPEN` (giống cách đang bỏ qua `clawback_pending`).
-3. dispute-service consume `escrow.claim_opened` → case kind mới `post_release` (đi đúng quy trình case hiện có: seller trả lời, staff quyết, four-eyes theo ngưỡng, appeal) → khi CLOSED/FINAL publish `dispute.resolved` như cũ, thêm trường `case_kind`.
-4. escrow `ApplyDisputeResolved`: đơn `COMPLETED` có claim `OPEN`:
-   - `favor_buyer` → `clawback(amount)` có sẵn (holdback trước) + refund `REQUESTED` (lý do mới `post_release_claim`, `revokes_purchase = false`, buyer giữ quyền tải) → claim `UPHELD`.
-   - `favor_seller` → claim `REJECTED`, holdback được nhả theo lịch cũ.
-   - `dispute.withdrawn` → claim `WITHDRAWN`.
-   Mỗi nhánh `appendNote` + idempotent (claim không còn `OPEN` thì bỏ qua).
+1. `POST /orders/:id/claims {requested_amount, reason, category}` (buyer). Một transaction: khoá đơn (`COMPLETED`, còn cửa sổ) và holdback; insert `escrow.post_release_claims(order_id PK, requested_amount, approved_amount NULL, reason, status OPEN, case_id NULL, created_at, resolved_at)`; `appendNote`; outbox `escrow.claim_opened`.
+2. `ReleaseDueHoldbacks` bỏ qua holdback có claim `OPEN`.
+3. dispute-service: `escrow.claim_opened` → case kind `post_release`, quy trình case như cũ; quyết định có `amount` (ký ở mục 6, cả người quyết và người duyệt ký cùng số). Khi CLOSED/FINAL: `dispute.resolved` thêm `case_kind` và `amount`.
+4. escrow `ApplyDisputeResolved` cho đơn `COMPLETED` có claim `OPEN`:
+   - amount > 0 → `clawback(min(amount, holdback còn lại))` + refund `REQUESTED` (lý do mới `post_release_claim`, `revokes_purchase = false`) → claim `UPHELD`, `approved_amount`.
+   - amount = 0 / favor_seller → claim `REJECTED`; holdback nhả theo lịch.
+   - `dispute.withdrawn` → `WITHDRAWN`.
+   Idempotent: claim không còn `OPEN` thì bỏ qua. Mỗi nhánh `appendNote`.
 
-Migration: escrow (bảng claim + mở rộng CHECK `refunds.reason`), dispute (CHECK `cases.kind` thêm `post_release`).
-
----
-
-## 8. Chốt mâu thuẫn S3 ↔ S9
-
-Gốc mâu thuẫn: bản sửa luôn có hash mới, nên S9 ("hash khác hash đã ký thì chặn") sẽ chặn mọi bản sửa nếu bản sửa được upload. Theo Q5 không có upload bản sửa, nên hai kịch bản được định nghĩa lại cho khớp code:
-
-| | Plan gốc | Bản chốt |
-|---|---|---|
-| **S3** | REVISE → seller nộp bản sửa (hash ký mới) → accept → `revision_count=1` | Dispute → seller `offer` fix (tối đa 1 lần/case) → buyer chấp nhận → case CLOSED `favor_seller` → đơn `COMPLETED`. Bản sửa giao ngoài hệ thống. Nếu bản sửa không tới, buyer dùng khiếu nại sau hoàn tất (mục 7) |
-| **S9** | Seller nộp artifact khác hash đã ký | **Bản lưu trên server** khác `contentHash` seller đã ký trong `AssetRegistry` (bị tráo hoặc hỏng) → không cấp quyền tải, ghi audit. Buyer khiếu nại → luật deterministic `R1_HASH_MISMATCH` có sẵn quyết `favor_buyer` → hoàn tiền |
-
-Kiểm S9 đặt ở asset-service, lúc nhận `payment.completed` và trước khi cấp quyền: dùng lại `CheckIntegrity` (giải mã + so hash). Cache kết quả theo `(asset_id, asset_version)` để không giải mã cả gói ở mỗi lần mua; mỗi lần mua vẫn kiểm lại nếu cache quá 24h.
-
-Upload bản sửa + seller ký lại hash cho phiên bản mới: **backlog** (cần đăng ký phiên bản mới lên `AssetRegistry`).
+Lưu ý: số tiền trên dispute thường vẫn nhị phân (Q6); chỉ case `post_release` có số tiền do staff quyết.
 
 ---
 
-## 9. Anchoring và cảnh báo
+## 9. S9 và toàn vẹn bản giao
 
-- Giữ nguyên SHA-256, Merkle tách miền, self-transfer `data=root`, `GET /orders/:id/proof`, `scripts/verify_proof.py`. Lỗi anchor không chặn luồng tiền (HANDOVER nguyên tắc 7). Anchor-before-release: không làm (Q10).
-- **Cảnh báo anchor chậm (Q10):** thêm `rule_files` vào `monitoring/prometheus/prometheus.yml` và file `monitoring/prometheus/alerts.yml`:
-  `EscrowAnchorLagHigh: escrow_anchor_lag_seconds > 1800 for 10m` (3 × `ANCHOR_INTERVAL` 10 phút), cùng luật cho dispute và job nếu có metric tương ứng (kiểm ở P7). Repo chưa có Alertmanager: cảnh báo hiện ở trang Alerts của Prometheus và panel Grafana có ngưỡng. Gửi thông báo ra ngoài để backlog.
-- **S8:** script `services/escrow-service/scripts/tamper_demo.py` (stdlib) chỉ chạy được khi tên DB/host là stack demo (`p3e2e`), dùng `SET session_replication_role = replica` trong một session superuser để vượt trigger append-only, sửa một dòng `order_events`. `verify_proof.py` được mở rộng để in **seq của event đầu tiên bị lệch và id batch** thay vì chỉ exit 1.
+**S9 (bản chốt):** bản lưu trên server của phiên bản đơn đã mua khác `contentHash` seller đã ký trong `AssetRegistry` (bị tráo hoặc hỏng) → không cấp quyền tải, ghi audit + metric; buyer khiếu nại → luật `R1_HASH_MISMATCH` có sẵn quyết `favor_buyer` → hoàn tiền.
+
+Kiểm ở asset-service lúc nhận `payment.completed`, trước khi cấp quyền: dùng lại `CheckIntegrity` (giải mã + so hash). Cache kết quả theo `(asset_id, asset_version)` 24h. Bản sửa ở mục 7 đi qua cùng kiểm này với phiên bản mới.
 
 ---
 
-## 10. Giao hàng tối thiểu (Q8, phase cuối, cắt được)
+## 10. Anchoring và cảnh báo
+
+- Giữ SHA-256, Merkle tách miền, self-transfer `data=root`, `GET /orders/:id/proof`, `scripts/verify_proof.py`. Lỗi anchor không chặn tiền (HANDOVER nguyên tắc 7). Không anchor-before-release (Q10).
+- **Cảnh báo (Q10):** `rule_files` trong `monitoring/prometheus/prometheus.yml` + `monitoring/prometheus/alerts.yml`: `EscrowAnchorLagHigh: escrow_anchor_lag_seconds > 1800 for 10m` (3 × `ANCHOR_INTERVAL` 10 phút), cùng luật cho dispute/job nếu có metric tương ứng (kiểm ở P8). Chưa có Alertmanager: cảnh báo hiện ở trang Alerts của Prometheus và panel Grafana có ngưỡng; gửi thông báo ra ngoài để backlog.
+- **S8:** `services/escrow-service/scripts/tamper_demo.py` (stdlib) chỉ chạy khi DB/host là stack demo (`p3e2e`), dùng `SET session_replication_role = replica` trong session superuser để vượt trigger append-only, sửa một dòng `order_events`. `verify_proof.py` in **seq của event đầu tiên bị lệch và id batch** thay vì chỉ exit 1.
+
+---
+
+## 11. Giao hàng tối thiểu (Q8, O2 — phase cuối, cắt được)
 
 | Mục | Thiết kế |
 |---|---|
-| Cờ | `DELIVERY_MODE = immediate \| inspect_then_download` ở asset-service; **mặc định `immediate`** (hành vi M03 hiện tại), stack demo đặt `inspect_then_download`. Cắt phase thì không đổi gì |
-| Quyền | `entitlements` thêm `stage` (`inspect` \| `full`), dữ liệu cũ = `full`. `payment.completed` → `inspect`; `escrow.completed` → `full` (asset-service bind thêm routing key); `escrow.refunded{revokes_purchase}` → thu hồi như cũ |
+| Cờ | `DELIVERY_MODE = immediate \| inspect_then_download` ở asset-service; **mặc định `immediate`** (hành vi M03), stack demo đặt `inspect_then_download`. Cắt phase thì không đổi gì |
+| Quyền | `entitlements` thêm `stage` (`inspect` \| `full`), dữ liệu cũ = `full`. `payment.completed` → `inspect`; `escrow.completed` → `full` (asset-service bind thêm routing key); refund thu hồi như cũ |
 | Tải | `IssueDownload` chỉ khi `stage = full` (hoặc chủ asset) |
-| Xem | `GET /assets/:id/inspect/tree` và `GET /assets/:id/inspect/file?path=` cho buyer có quyền `inspect`/`full`. **Code** = file text theo whitelist đuôi, ≤ 512 KB, UTF-8, trả `text/plain` đã chuẩn hoá; **slide** = file `.pdf` trong gói, ≤ 10 MB, `inline`, `Cache-Control: no-store`, render bằng pdf.js (đã có trong web). File khác chỉ hiện tên. Mỗi lượt xem ghi `asset_download_audit` với `reason = inspect` |
-| Watermark | lớp phủ trên web: tên tài khoản buyer + thời điểm, lặp chéo trên vùng xem |
-| Giới hạn ghi rõ | xem được thì sao chép được; watermark chỉ răn đe và truy vết. Không render HTML/Markdown (chống XSS); giới hạn số file/kích thước khi đọc zip, dùng lại `go-filescan` |
-
-**Giả định cần owner xác nhận (O2):** "slide" = file PDF nằm trong gói. `.pptx/.key` chỉ liệt kê tên (render cần thư viện mới).
+| Xem | `GET /assets/:id/inspect/tree`, `GET /assets/:id/inspect/file?path=` cho buyer `inspect`/`full`. **Code:** file text theo whitelist đuôi, ≤ 512 KB, UTF-8, `text/plain`. **Slide:** `.pdf` trong gói, ≤ 10 MB, `inline`, `Cache-Control: no-store`, render bằng pdf.js (đã có). File khác chỉ hiện tên. Mỗi lượt xem ghi `asset_download_audit` `reason = inspect` |
+| Đếm slide (O2) | Với mỗi `X.pptx` trong gói, server mở pptx (zip lồng trong zip, giới hạn kích thước) và đếm entry `ppt/slides/slideN.xml`; tree trả `slide_count` + PDF cùng tên `X.pdf` nếu có. Web lấy số trang PDF từ pdf.js; **lệch, hoặc không có PDF cùng tên → cảnh báo buyer** "Bản PDF có thể không khớp file trình chiếu gốc (N slide / M trang)". Render pptx trên server: backlog |
+| Watermark | lớp phủ trên web: tên tài khoản buyer + thời điểm, lặp chéo vùng xem |
+| Giới hạn ghi rõ | Xem được thì sao chép được; watermark chỉ răn đe, truy vết. Không render HTML/Markdown (chống XSS); giới hạn số file/kích thước khi đọc zip; dùng lại `go-filescan` |
 
 ---
 
-## 11. Migration
+## 12. Migration
 
-Quy tắc mới (R1 của Gap Report): **số migration cấp lúc tạo = số lớn nhất đang có của service + 1**. golang-migrate chỉ áp version lớn hơn version hiện tại của DB, nên không được chèn số nhỏ hơn số đã chạy. Escrow đang ở `0012`, nên các số `0008–0011` mà plan SePay giữ chỗ không dùng được nữa (đã ghi chú trong plan SePay, ADR-037, HANDOVER escrow).
+Quy tắc (ADR-038 D12): **số migration = số lớn nhất đang có của service + 1, cấp lúc tạo**. Escrow đang ở `0012`; dispute `0007`; asset `0009`.
 
 | Phase | Service | Nội dung |
 |---|---|---|
-| P3 | escrow | `provider_operations`, `sandbox_operations`, `sandbox_faults` |
+| P3 | escrow | `provider_commands`, `sandbox_operations`, `sandbox_faults` |
 | P4 | escrow | `dev_clock` |
-| P5 | dispute | `decisions` thêm `signer_address`, `signature`, `typed_data_hash`; `decision_nonces(signer, nonce)` UNIQUE |
-| P6 | escrow + dispute | `post_release_claims`, CHECK `refunds.reason`; CHECK `cases.kind` |
-| P10 | asset | `entitlements.stage` |
+| P5 | dispute | `arbiter_wallets`; `decisions` thêm `signer_address`, `signature`, `typed_data_hash`, `amount`; `decision_nonces(signer, nonce)` UNIQUE |
+| P6 | dispute (+ asset nếu cần event mới) | trạng thái case `AWAITING_FIX`, cột `fix_due_at` nếu chưa có |
+| P7 | escrow + dispute | `post_release_claims`, CHECK `refunds.reason`; CHECK `cases.kind` thêm `post_release` |
+| P8 | asset | cache kết quả toàn vẹn theo `(asset_id, asset_version)` nếu cần bảng |
+| P11 | asset | `entitlements.stage` |
 
-Mỗi migration có `.down.sql`, test up/down/up trên DB test, và câu SQL được trình ở checkpoint của phase đó.
+Mỗi migration có `.down.sql`, test up/down/up trên DB test, và SQL được trình ở checkpoint của phase.
 
 ---
 
-## 12. Phase thực thi
+## 13. Phase thực thi
 
-Mỗi phase: test viết cùng code, test xanh (không skip), commit `<type>(<scope>): …` (Conventional Commits theo CLAUDE.md), ghi `CHECKPOINT_LOG.md`, **dừng** chờ `OK P<n>`. Hồi quy: `e2e_escrow.py`, `e2e_dispute.py`, `e2e_p6.py` chạy lại ở mọi phase sửa service tương ứng.
+Mỗi phase: test viết cùng code, test xanh (không skip), commit Conventional Commits, ghi `CHECKPOINT_LOG.md`, **dừng** chờ `OK P<n>`. Hồi quy `e2e_escrow.py`, `e2e_dispute.py`, `e2e_p6.py` ở mọi phase sửa service tương ứng.
 
 | Phase | Nội dung | Service | Kịch bản / test chính | Ước lượng |
 |---|---|---|---|---|
-| **P2** | Test cho những gì đã có: S4 (dispute ↔ auto-complete, 100 vòng song song, `go test -race`), S6 (7 webhook, có đảo thứ tự, `sandbox` và `sepay`), S10, bất biến 4.6 #1 #2 #4 | escrow (chỉ test) | `TestSettle_DisputeRacesAutoComplete_ExactlyOneWins`, `TestFund_SameWebhookSevenTimesOutOfOrder_FundsOnce`, `TestFund_WrongAmount_RefundRequestedOrderUnchanged` | 1 ngày |
-| **P3** | Interface 4.1, sandbox + fault (4.5), licensed stub, `ESCROW_PROVIDER` (4.2), `POST /dev/faults`, migration | escrow | idempotency cùng key; từng mode; `config` từ chối sandbox ngoài dev/test; `/dev/faults` 404 ở staging/production/rỗng | 1,5 ngày |
-| **P4** | Executor + reconcile (4.4), `PROVIDER_MANAGED`, đồng hồ demo (5), metric | escrow | S1 backend, S5, bất biến 4.6 #3 | 2 ngày |
-| **P5** | Ký EIP-712 (6) — chờ O1 | dispute | S2; chữ ký sai/hết hạn/nonce lặp/ngoài allowlist/không phải ví người gọi/case cũ | 2–3 ngày |
-| **P6** | Khiếu nại sau hoàn tất (7), 409 `USE_POST_RELEASE_CLAIM` | escrow + dispute | S7, S4 nhánh từ chối, S3 bản chốt | 2 ngày |
-| **P7** | S8 + `verify_proof.py` chỉ đúng event/batch; cảnh báo anchor (9); kiểm toàn vẹn trước khi cấp quyền (S9, mục 8) | escrow + asset + monitoring | S8, S9 | 1,5 ngày |
-| **P8** | Web: timeline đơn, đếm ngược, nút theo trạng thái (confirm/dispute/claim), trang staff ký quyết định, trang verify proof, banner N5, bảng fault/clock (dev/test) — theo `apps/web/DESIGN.md` | web | Vitest + UAT tay | 3 ngày |
-| **P9** | `scripts/escrow_demo.py S1..S10` (stdlib, gọi API thật + `/dev/*`), mục mới trong E2E, CI | e2e | S1–S10 | 1,5 ngày |
-| **P10** | Giao hàng tối thiểu (10) — **cắt được** | asset + web | tải bị chặn trước `COMPLETED`; xem được trong window; thu hồi sau refund | 2–3 ngày |
-| **P11** | `docs/escrow/REPORT_NOTES.md` | docs | — | 0,5 ngày |
+| **P2** | Test cho những gì đã có: S4 (dispute ↔ auto-complete, 100 vòng song song, `-race`), S6 (7 webhook, có đảo thứ tự), S10, bất biến 4.7 #1 #2 #4, `/dev/*` 404 ngoài development/test | escrow (chỉ test) | mục P2 trong CHECKPOINT_LOG | 1 ngày |
+| **P3** | Interface 4.1, sandbox + fault (4.6), licensed stub, `ESCROW_PROVIDER` + từ chối khởi động (4.2), `POST /dev/faults`, migration | escrow | idempotency theo command_id; từng mode; config | 1,5 ngày |
+| **P4** | Executor + lease + reconcile (4.4), `PROVIDER_MANAGED`, `/admin/provider-commands/:id/resolve`, đồng hồ demo (5), metric | escrow | S1 backend, S5, lease hết hạn → reconcile không gửi lại, bất biến 4.7 #3 | 2 ngày |
+| **P5** | EIP-712 (6), `arbiter_wallets`, go-ethereum v1.17.6 | dispute | S2; chữ ký sai/hết hạn/nonce lặp/ví chưa duyệt/ví người khác/sửa amount/evidence mới | 3–4 ngày |
+| **P6** | Giao bản sửa (7): `AWAITING_FIX`, R8, R1 theo phiên bản, entitlement phiên bản mới | dispute + asset | S3, S3 quá hạn | 2–3 ngày |
+| **P7** | Khiếu nại sau hoàn tất (8), 409 `USE_POST_RELEASE_CLAIM` | escrow + dispute | S7, S4 nhánh từ chối | 2 ngày |
+| **P8** | S8 + `verify_proof.py`; cảnh báo anchor (10); kiểm toàn vẹn trước cấp quyền (9) | escrow + asset + monitoring | S8, S9 | 1,5 ngày |
+| **P9** | Web: timeline, đếm ngược, nút theo trạng thái (confirm/dispute/claim/chấp nhận offer), trang staff ký quyết định + đăng ký ví, trang verify, banner N5, bảng fault/clock (dev/test) | web | Vitest + UAT tay | 3–4 ngày |
+| **P10** | `scripts/escrow_demo.py S1..S10` (stdlib; tạo staff có ví theo O6), mục E2E mới, CI | e2e | S1–S10 | 1,5 ngày |
+| **P11** | Giao hàng tối thiểu (11) — **cắt được** | asset + web | tải bị chặn trước `COMPLETED`, xem được trong window, thu hồi sau refund, cảnh báo slide lệch | 2–3 ngày |
+| **P12** | `docs/escrow/REPORT_NOTES.md` | docs | — | 0,5 ngày |
 
-Tổng ~17–20 ngày công; bỏ P10 còn ~15–17.
+Tổng ~20–25 ngày công; bỏ P11 còn ~18–22.
 
-**Kịch bản ↔ phase:** S1 P4 (+ proof P7) · S2 P5 · S3 P6 · S4 P2 + P6 · S5 P4 · S6 P2 · S7 P6 · S8 P7 · S9 P7 · S10 P2. Tất cả chạy lại bằng script ở P9.
+**Kịch bản ↔ phase:** S1 P4 (+ proof P8) · S2 P5 · S3 P6 · S4 P2 + P7 · S5 P4 · S6 P2 · S7 P7 · S8 P8 · S9 P8 · S10 P2. Tất cả chạy lại bằng script ở P10.
 
 ---
 
-## 13. Câu hỏi còn mở (cần owner trước phase tương ứng)
+## 14. Câu hỏi còn mở
 
 | # | Câu hỏi | Đề xuất | Chặn |
 |---|---|---|---|
-| O1 | Thêm `go-ethereum` v1.17.x vào dispute-service để verify EIP-712? | Có | P5 |
-| O2 | "Slide" = PDF trong gói; `.pptx` chỉ hiện tên? | Có | P10 |
-| O3 | `POST_RELEASE_CLAIM_DAYS = 14`, buyer tự nhập số tiền ≤ holdback? | Có | P6 |
-| O4 | Khi chốt Checkpoint 2B: thay bước thực thi refund của S2 (claim → EXECUTING → mark-executed) bằng executor ở 4.4, giữ bước duyệt hai người? | Có | Viết lại plan SePay Phần 4 |
-| O5 | Mặc định `ESCROW_PROVIDER = manual` (lệch N6) | Có (lý do ở 4.2) | P3 |
-| O6 | Tạo ≥ 2 staff có ví trong script demo (DB dev hiện chỉ 1/3 staff có ví) | Có | P5, P9 |
+| O4 | Bước thực thi refund của S2 chuyển sang executor | chờ owner chốt Checkpoint 2B | viết lại plan SePay Phần 4 |
+| O7 | Ví staff giữ ở `dispute.arbiter_wallets` (đăng ký bằng chữ ký + admin khác duyệt) thay vì đọc ví từ user-service (mục 6.3) | Có | P5 |
+| O8 | Bản sửa quá hạn → buyer thắng tự động (R8), không chuyển staff (mục 7) | Có | P6 |

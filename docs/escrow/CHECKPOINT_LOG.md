@@ -26,7 +26,7 @@ Owner yêu cầu kiểm hai điểm còn mở của P0 trước khi viết ADR-0
 - dispute-service **chưa có** thư viện secp256k1/keccak. go-ethereum đã có ở user-service (v1.17.0) và blockchain-service (v1.17.6). Thêm vào dispute-service là dependency mới của module này, cần owner duyệt (01_DESIGN O1).
 
 ## P1 — Chốt thiết kế — 2026-11-05
-**Trạng thái:** Chờ duyệt
+**Trạng thái:** Đã duyệt (owner, 05/11/2026: "OK P1", trả lời O1–O6, thêm yêu cầu (a) chờ bản sửa, (b) command_id + lease). 01_DESIGN và ADR-038 sửa thành bản 2 theo các trả lời này; còn mở O4 (chờ 2B), O7 (ví arbiter ở dispute DB), O8 (quá hạn bản sửa → buyer thắng)
 **Đã làm:** [01_DESIGN.md](01_DESIGN.md) (bảng đối chiếu tên, state machine giữ nguyên, `EscrowProvider` 2 thao tác + `provider_operations` + executor/reconcile có lease, sandbox + fault, đồng hồ demo, EIP-712 cho quyết định staff, khiếu nại sau hoàn tất 14 ngày ≤ holdback, chốt S3/S9, cảnh báo anchor, giao hàng tối thiểu, migration theo phase, phase P2–P11); [ADR-038](../decisions/038-verified-escrow-workflow.md) (Proposed); backlog `EvidenceAnchor.sol`; ghi chú số migration (R1) trong plan SePay, ADR-037, HANDOVER escrow.
 **File thay đổi:** `docs/escrow/01_DESIGN.md`, `docs/decisions/038-verified-escrow-workflow.md`, `docs/backlog/2026-11-05-evidence-anchor-contract.md` (mới); `docs/escrow/CHECKPOINT_LOG.md`, `docs/superpowers/plans/2026-10-29-thanh-toan-vietqr-sepay.md`, `docs/decisions/037-sepay-bank-transfer-provider.md`, `services/escrow-service/HANDOVER.md` (chỉ thêm ghi chú). Không sửa code.
 **Test:** không có (phase thiết kế). Bảng `edges` trong `state.go` giữ nguyên, nên `state_test.go` hiện có vẫn là test của bảng chuyển trạng thái.
