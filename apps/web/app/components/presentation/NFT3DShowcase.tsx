@@ -157,7 +157,6 @@ export default function NFT3DShowcase({ lang }: { lang: Lang }) {
                       <span className={styles.codeToolbar}><i /><i /><i /><span>ownership.sol</span></span>
                       <Code2 size={68} strokeWidth={1.2} />
                       <span className={styles.codeLines}><i /><i /><i /><i /><i /></span>
-                      <span className={styles.codeCaption}>function create() public</span>
                     </span>}
                     {item.id === 'geometry' && <span className={styles.geometryArt}>
                       <span className={styles.cube}><i /><i /><i /></span>
@@ -184,7 +183,7 @@ export default function NFT3DShowcase({ lang }: { lang: Lang }) {
 
       <div className="relative z-10 flex flex-col items-center gap-3">
         <div className="flex max-w-[260px] flex-wrap items-center justify-center gap-x-3 sm:max-w-none sm:flex-nowrap sm:gap-5">
-          <Button type="button" variant="outline" size="icon" className="size-11 cursor-pointer rounded-full border-brand-cobalt/20 bg-bg-card/80 text-text-primary backdrop-blur-sm hover:border-brand-cobalt/60" onClick={() => select(active - 1)} aria-label={t('Tài sản trước', 'Previous asset')}><ChevronLeft /></Button>
+          <Button type="button" variant="outline" size="icon" className="size-11 cursor-pointer rounded-full border-brand-cobalt/20 bg-bg-card text-text-primary hover:border-brand-cobalt/60 active:scale-95" onClick={() => select(active - 1)} aria-label={t('Tài sản trước', 'Previous asset')}><ChevronLeft /></Button>
           <div className="order-first flex w-full items-center justify-center gap-0.5 sm:order-none sm:w-auto">
             {ITEMS.map((item, index) => <button
               key={item.id} type="button"
@@ -192,9 +191,9 @@ export default function NFT3DShowcase({ lang }: { lang: Lang }) {
               aria-label={t(`Hiện ${item.title}`, `Show ${item.title}`)}
               aria-pressed={active === index}
               onClick={() => select(index)}
-            ><span className={`h-1.5 rounded-full transition-[width,background-color] duration-200 motion-reduce:transition-none ${active === index ? 'w-7 bg-brand-cobalt' : 'w-1.5 bg-text-muted/40 group-hover:bg-brand-cobalt/70'}`} /></button>)}
+            ><span className={`h-1.5 w-7 rounded-full transition-[transform,background-color] duration-200 motion-reduce:transition-none ${active === index ? 'scale-x-100 bg-brand-cobalt' : 'scale-x-[0.22] bg-text-muted/40 group-hover:bg-brand-cobalt/70'}`} /></button>)}
           </div>
-          <Button type="button" variant="outline" size="icon" className="size-11 cursor-pointer rounded-full border-brand-cobalt/20 bg-bg-card/80 text-text-primary backdrop-blur-sm hover:border-brand-cobalt/60" onClick={() => select(active + 1)} aria-label={t('Tài sản tiếp theo', 'Next asset')}><ChevronRight /></Button>
+          <Button type="button" variant="outline" size="icon" className="size-11 cursor-pointer rounded-full border-brand-cobalt/20 bg-bg-card text-text-primary hover:border-brand-cobalt/60 active:scale-95" onClick={() => select(active + 1)} aria-label={t('Tài sản tiếp theo', 'Next asset')}><ChevronRight /></Button>
         </div>
         <p role="status" aria-live={focused || hovered ? 'polite' : 'off'} aria-atomic="true" className="sr-only">{ITEMS[active].title} · {active + 1} / {ITEMS.length}</p>
       </div>
