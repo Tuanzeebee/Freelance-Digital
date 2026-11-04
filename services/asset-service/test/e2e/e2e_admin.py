@@ -214,10 +214,62 @@ def check_ban():
           and (((items(j2) or [{}])[0].get("data") or {}).get("rows")) == [["false"]], (st, j, bool(tok_during), bool(tok_after), j2))
 
 
+# --- dashboards (Task 13) ---
+# The queries of OVERVIEW_TEMPLATE in apps/web/app/components/admin/AdminDashboardView.tsx; keep in step.
+OVERVIEW = json.loads('''[
+ {"dataset":"users","measures":[{"agg":"count"}],"filters":[{"column":"deleted_at","op":"is_null"}]},
+ {"dataset":"users","dimensions":[{"column":"created_at","bucket":"week"}],"measures":[{"agg":"count"}]},
+ {"dataset":"jobs","dimensions":[{"column":"status"}],"measures":[{"agg":"count"}]},
+ {"dataset":"assets","dimensions":[{"column":"sale_status"}],"measures":[{"agg":"count"}]},
+ {"dataset":"cases","dimensions":[{"column":"kind"}],"measures":[{"agg":"count"}]},
+ {"dataset":"orders","dimensions":[{"column":"completed_at","bucket":"month"}],"measures":[{"agg":"sum","column":"amount"}],
+  "filters":[{"column":"status","op":"eq","values":["COMPLETED"]},{"column":"currency","op":"eq","values":["VND"]}]}
+]''')
+
+
+def widget(query, wid="w1"):
+    return {"id": wid, "title": "E2E", "viz": "bar", "size": 2, "query": query}
+
+
+def check_dashboards():
+    good = {"dataset": "jobs", "dimensions": [{"column": "status"}], "measures": [{"agg": "count"}]}
+    st, j = api("POST", "/admin/dashboards", {"name": f"E2E {RUN}", "widgets": [widget(good)]}, admin_tok)
+    d = j.get("data") or {}
+    check("dashboard: created with one widget at version 1", st == 201 and d.get("version") == 1 and len(d.get("widgets") or []) == 1, (st, j))
+    st, j = api("POST", "/admin/dashboards", {"name": f"E2E bad {RUN}", "widgets": [widget({"dataset": "users", "columns": ["password_hash"]})]}, admin_tok)
+    check("dashboard: a widget with a bad query is 400", st == 400 and err(j).get("code") == "VALIDATION_ERROR", (st, j))
+
+    did = d.get("id")
+    body = {"name": f"E2E {RUN} v2", "widgets": [widget(good), widget(OVERVIEW[0], "w2")], "version": 1}
+    st, j = api("PUT", f"/admin/dashboards/{did}", body, admin_tok)
+    check("dashboard: an edit at version 1 is saved as version 2", st == 200 and (j.get("data") or {}).get("version") == 2, (st, j))
+    st, j = api("PUT", f"/admin/dashboards/{did}", {**body, "name": "stale"}, admin_tok)
+    check("dashboard: a second edit at version 1 is 409 DASHBOARD_CONFLICT", st == 409 and err(j).get("code") == "DASHBOARD_CONFLICT", (st, j))
+    st, j = api("GET", "/admin/dashboards", token=admin_tok)
+    mine = [x for x in (j.get("data") or {}).get("dashboards", []) if x.get("id") == did]
+    check("dashboard: the stale edit changed nothing", mine and mine[0]["name"] == f"E2E {RUN} v2" and mine[0]["version"] == 2, mine)
+    st, j = api("GET", "/admin/dashboards", token=user_tok)
+    check("dashboard: a normal user cannot list dashboards (403)", st == 403, (st, j))
+    st, j = api("DELETE", f"/admin/dashboards/{did}", token=admin_tok)
+    check("dashboard: delete is 200", st == 200, (st, j))
+
+    st, j = query(OVERVIEW)
+    res = items(j)
+    check("dashboard: the overview template runs in one batch, every widget has data",
+          st == 200 and len(res) == len(OVERVIEW) and all(r.get("data") for r in res), [r.get("error") for r in res])
+    # what the builder sends: a month bucket, and a money sum it grouped by currency (D7)
+    st, j = query([{"dataset": "jobs", "dimensions": [{"column": "created_at", "bucket": "month"}], "measures": [{"agg": "count"}]},
+                   {"dataset": "orders", "dimensions": [{"column": "currency"}], "measures": [{"agg": "sum", "column": "amount"}]}])
+    res = items(j)
+    check("dashboard: builder specs (month bucket, money grouped by currency) are accepted",
+          st == 200 and len(res) == 2 and all(r.get("data") for r in res), [r.get("error") for r in res])
+
+
 check_catalog()
 check_private_job_title()
 check_query()
 check_ban()
+check_dashboards()
 
 print(f"\n{sum(results)}/{len(results)} passed")
 sys.exit(0 if all(results) else 1)
