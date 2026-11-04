@@ -288,9 +288,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/AdminWorkspaceView.tsx": {
-    "mtime": 1793786859.3785748,
-    "seen": 1793788013.9801075,
-    "ast_hash": "fd89709f036d06ac649c818bb509f7e6",
+    "mtime": 1793789648.1977425,
+    "seen": 1793789883.0789282,
+    "ast_hash": "8705e7cd999a627efb5feb858e6e5825",
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/DisputeView.tsx": {
@@ -10644,9 +10644,9 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/handler/admin_handler_test.go": {
-    "mtime": 1793775490.4050345,
-    "seen": 1793776397.63219,
-    "ast_hash": "88c3dd94938fc0896b43b4d4854e4e5d",
+    "mtime": 1793789452.9937556,
+    "seen": 1793789883.1583583,
+    "ast_hash": "135baffe11b0517c2a92ae6a5c0a8425",
     "semantic_hash": ""
   },
   "services/user-service/internal/handler/admin_user_handler_test.go": {
@@ -10680,15 +10680,15 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/admin_query_usecase.go": {
-    "mtime": 1793775402.5689476,
-    "seen": 1793776397.6371863,
-    "ast_hash": "7c2a9da4c64544ad2d78d3e563d679dc",
+    "mtime": 1793789419.970141,
+    "seen": 1793789883.1623583,
+    "ast_hash": "057adb555f7b9797743b79312f078eca",
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/admin_query_usecase_test.go": {
-    "mtime": 1793775643.95693,
-    "seen": 1793776397.6371863,
-    "ast_hash": "bccfd3fb7336dfa664a8dab08067f05d",
+    "mtime": 1793789386.3027313,
+    "seen": 1793789883.1623583,
+    "ast_hash": "8085f186b54294eb364f64a924aa6544",
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/admin_user_usecase.go": {
@@ -10722,9 +10722,9 @@
     "semantic_hash": ""
   },
   "docs/decisions/036-prova-admin-query.md": {
-    "mtime": 1793787922.7049148,
-    "seen": 1793788014.2865994,
-    "ast_hash": "3907f487162421cf33758531bbd58cd1",
+    "mtime": 1793789109.017837,
+    "seen": 1793789883.185461,
+    "ast_hash": "249f196e727a2a7e7a523dc8aec7f852",
     "semantic_hash": ""
   },
   "docs/decisions/037-sepay-bank-transfer-provider.md": {
@@ -10740,9 +10740,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/AdminWorkspaceView.test.tsx": {
-    "mtime": 1793786859.380083,
-    "seen": 1793788013.9801075,
-    "ast_hash": "ead2f8acb38088e76af3cdd2c1e45a44",
+    "mtime": 1793789622.540308,
+    "seen": 1793789883.0789282,
+    "ast_hash": "bf615782581181a1511f13dbedda4119",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/WorkspaceShell.test.tsx": {
@@ -10830,15 +10830,15 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/AdminDashboardView.test.tsx": {
-    "mtime": 1793788181.6282363,
-    "seen": 1793788422.7181404,
-    "ast_hash": "479642fcd79705bf419acf7717ddbb88",
+    "mtime": 1793789622.540308,
+    "seen": 1793789883.0789282,
+    "ast_hash": "5b46e280d0d1aecbc1e6a70d270e23d8",
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/AdminDashboardView.tsx": {
-    "mtime": 1793788186.5556214,
-    "seen": 1793788422.7181404,
-    "ast_hash": "5fbaf5a7006d0c211e8e417db9fad372",
+    "mtime": 1793789648.1977425,
+    "seen": 1793789883.0789282,
+    "ast_hash": "5301b0f5d0f0795fc9eec818fe020562",
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/AdminQueryView.test.tsx": {
@@ -10854,21 +10854,21 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/QueryBuilder.test.tsx": {
-    "mtime": 1793786428.345758,
-    "seen": 1793788013.9821084,
-    "ast_hash": "d0f50d75900cded68f13aa3cb172f3c6",
+    "mtime": 1793789622.540308,
+    "seen": 1793789883.0799434,
+    "ast_hash": "d4de8be7e8de70ce05e57678f8b06597",
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/QueryBuilder.tsx": {
-    "mtime": 1793786444.9517267,
-    "seen": 1793788013.9821084,
-    "ast_hash": "2f028e6af7e882a431d81f3c159dc328",
+    "mtime": 1793789648.1977425,
+    "seen": 1793789883.0799434,
+    "ast_hash": "2ea9825a51adda30c05c52027e8e4104",
     "semantic_hash": ""
   },
   "docs/admin/HANDOVER.md": {
-    "mtime": 1793787905.0136628,
-    "seen": 1793788014.2785807,
-    "ast_hash": "68fe87058afd4712bac230def6242bbf",
+    "mtime": 1793789694.1691508,
+    "seen": 1793789883.1824052,
+    "ast_hash": "82c548ed8db182cbab37320344e2b4c3",
     "semantic_hash": ""
   },
   "package-lock.json": {
