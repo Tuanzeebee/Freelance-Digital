@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -20,6 +21,19 @@ type Config struct {
 	// reachable broker and keeps retrying; events wait in the queue (and in the producers' outboxes).
 	RabbitURL string
 	RedisURL  string
+
+	// Chat attachments (ADR-034). An empty MinioEndpoint or ClamdAddr turns file sharing off (503):
+	// a file is never accepted unscanned.
+	MinioEndpoint, MinioPublicEndpoint, MinioAccessKey, MinioSecretKey string
+	MinioUseSSL                                                        bool
+	ChatStagingBucket, ChatAttachmentBucket                            string
+	ChatAttachmentMaxBytes                                             int64
+	ClamdAddr                                                          string
+
+	// Calls (ADR-034): comma-separated ICE URLs. TURN needs both CHAT_TURN_URLS and the coturn
+	// static-auth-secret (Vault in production); without TURN, calls behind strict NAT cannot connect.
+	ChatSTUNURLs, ChatTURNURLs []string
+	ChatTURNSecret             string
 }
 
 // Load reads configuration from the environment. Production refuses the dev HMAC secret and the
@@ -33,7 +47,24 @@ func Load() (*Config, error) {
 		RedisURL:    getEnv("REDIS_URL", "redis://redis:6379/5"),
 
 		InternalHMACSecret: getEnv("INTERNAL_HMAC_SECRET", "dev-internal-secret"),
+
+		MinioEndpoint:        os.Getenv("MINIO_ENDPOINT"),
+		MinioPublicEndpoint:  os.Getenv("MINIO_PUBLIC_ENDPOINT"),
+		MinioAccessKey:       os.Getenv("MINIO_ACCESS_KEY"),
+		MinioSecretKey:       os.Getenv("MINIO_SECRET_KEY"),
+		MinioUseSSL:          os.Getenv("MINIO_USE_SSL") == "true",
+		ChatStagingBucket:    getEnv("CHAT_STAGING_BUCKET", "chat-staging"),
+		ChatAttachmentBucket: getEnv("CHAT_ATTACHMENT_BUCKET", "chat-attachments"),
+		ClamdAddr:            os.Getenv("CLAMD_ADDR"),
+		ChatSTUNURLs:         splitList(getEnv("CHAT_STUN_URLS", "stun:stun.l.google.com:19302")),
+		ChatTURNURLs:         splitList(os.Getenv("CHAT_TURN_URLS")),
+		ChatTURNSecret:       os.Getenv("CHAT_TURN_SECRET"),
 	}
+	max, err := strconv.ParseInt(getEnv("CHAT_ATTACHMENT_MAX_BYTES", "26214400"), 10, 64) // 25 MiB
+	if err != nil || max <= 0 {
+		return nil, fmt.Errorf("config.Load: CHAT_ATTACHMENT_MAX_BYTES must be a positive integer")
+	}
+	cfg.ChatAttachmentMaxBytes = max
 	if cfg.AppEnv == "production" && cfg.InternalHMACSecret == "dev-internal-secret" {
 		return nil, fmt.Errorf("config.Load: INTERNAL_HMAC_SECRET must be set in production")
 	}
@@ -49,4 +80,15 @@ func getEnv(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// splitList splits a comma-separated value, dropping blanks.
+func splitList(s string) []string {
+	out := []string{}
+	for _, p := range strings.Split(s, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }

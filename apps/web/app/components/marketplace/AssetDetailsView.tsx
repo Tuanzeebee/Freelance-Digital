@@ -7,9 +7,8 @@ import {
 } from 'lucide-react';
 
 import { isFull, track, useAsset, useAssetMutations, useCategories } from '@/lib/assets';
-import { openConversation } from '@/lib/chat';
+import { useOpenChatAbout } from '../workspace/chat/useOpenChatAbout';
 import { formatBytes, formatDate, shortAddress } from '@/lib/format';
-import { requestOpen } from '@/lib/nav';
 import { useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
 
@@ -66,11 +65,13 @@ export function Description({ lang, text }: { lang: Lang; text: string }) {
 
 const sideTitle = `text-[15px] font-bold ${heading}`;
 
-/** Opens (or reuses) the chat with the seller and switches the dashboard to it. */
-function MessageSellerButton({ lang, sellerId }: { lang: Lang; sellerId: string }) {
+/**
+ * Opens (or reuses) the chat with the seller about this asset, so a seller with many assets knows
+ * which one the buyer means (ADR-034). Falls back to a plain chat if the asset is not shareable.
+ */
+function MessageSellerButton({ lang, sellerId, assetId }: { lang: Lang; sellerId: string; assetId: string }) {
   const session = useSession();
-  const [opening, setOpening] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const { open: openAbout, opening, failed } = useOpenChatAbout();
   if (!session) {
     return (
       <Link href="/?v=login" className="flex items-center justify-center gap-2 w-full h-10 rounded-xl border border-slate-200 dark:border-white/[0.08] text-[13px] font-semibold text-[#0A2540] dark:text-slate-100 hover:border-slate-300">
@@ -79,14 +80,7 @@ function MessageSellerButton({ lang, sellerId }: { lang: Lang; sellerId: string 
     );
   }
   if (session.accountId === sellerId) return null;
-  const open = async () => {
-    setOpening(true); setFailed(false);
-    try {
-      const c = await openConversation(sellerId);
-      requestOpen({ tab: 'messages', conversationId: c.id });
-    } catch { setFailed(true); }
-    finally { setOpening(false); }
-  };
+  const open = () => openAbout({ kind: 'asset', id: assetId }, { fallbackPeer: sellerId });
   return (
     <>
       <Button variant="secondary" className="w-full" loading={opening} onClick={open}>
@@ -243,7 +237,7 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
                 </a>
               )}
             </div>
-            {!isFull(a) && <MessageSellerButton lang={lang} sellerId={a.seller_id} />}
+            {!isFull(a) && <MessageSellerButton lang={lang} sellerId={a.seller_id} assetId={a.id} />}
             <dl className="grid grid-cols-2 gap-3 pt-4 border-t border-slate-100 dark:border-white/[0.06]">
               <div>
                 <dt className="text-xs text-slate-500">{t(lang, 'Niêm yết', 'Listed')}</dt>

@@ -4,9 +4,11 @@
 // follows (Đợt 3 part B), the freelancer's progress (part C), and the anchoring status. The client
 // edits the terms here while the contract is a draft or sent; Thuê on the applicants page lands here.
 import React, { useEffect, useId, useState } from 'react';
-import { ArrowLeft, BriefcaseBusiness, CheckCircle2, ClipboardList, Crown, Download, ExternalLink, FileText, PanelsTopLeft, PlusCircle, Save, Send, ShieldCheck, Trash2, Users } from 'lucide-react';
+import { ArrowLeft, BriefcaseBusiness, CheckCircle2, ClipboardList, Crown, Download, ExternalLink, MessageSquare, FileText, PanelsTopLeft, PlusCircle, Save, Send, ShieldCheck, Trash2, Users } from 'lucide-react';
 
 import { ApiError, errorMessage } from '../../../lib/api';
+import ChatOpenError from '../workspace/chat/ChatOpenError';
+import { useOpenChatAbout } from '../workspace/chat/useOpenChatAbout';
 import {
   CONTRACT_NOTICES,
   MAX_TERMINATION_TEXT,
@@ -147,6 +149,7 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
   const [composeOpen, setComposeOpen] = useState(party === 'client' && c.status === 'draft');
   const composing = composeOpen && party === 'client' && open && !onBoard;
   const filesId = useId();
+  const chat = useOpenChatAbout();
   const statusLabel = contractStatusLabel(c.status, lang);
   const badge = <span className={styles.badge} data-status={c.status}>{statusLabel}</span>;
   const date = (value: string | null) => value ? new Date(value).toLocaleDateString(lang === 'VN' ? 'vi-VN' : 'en-GB') : '—';
@@ -166,6 +169,7 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
             <span>{onBoard ? t('Ký ngày', 'Signed on') : t('Cập nhật', 'Updated')} {date(onBoard ? c.signed_at : c.updated_at)}</span>
           </div>}
         </div>
+        {!composing && party && <button type="button" className={styles.headerAction} disabled={chat.opening} onClick={() => chat.open({ kind: 'contract', id: c.id })}><MessageSquare size={18} aria-hidden="true" />{party === 'client' ? t('Nhắn freelancer', 'Message freelancer') : t('Nhắn khách hàng', 'Message client')}</button>}
         {!composing && party === 'client' && open && <button type="button" className={styles.headerAction} onClick={() => setComposeOpen(true)}><FileText size={18} aria-hidden="true" />{t('Soạn hợp đồng', 'Compose contract')}</button>}
         {!composing && <button type="button" className={styles.headerAction} onClick={() => {
           if (onBoard) return onTab('doc');
@@ -174,6 +178,7 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
           files?.querySelector('button')?.focus({ preventScroll: true });
         }}>{onBoard ? <FileText size={18} aria-hidden="true" /> : <Download size={18} aria-hidden="true" />}{onBoard ? t('Xem văn bản hợp đồng', 'View contract document') : t('Tải xuống', 'Download')}</button>}
       </header>
+      <ChatOpenError lang={lang} failed={chat.failed} hidden={chat.hidden} />
       {!composing && <div className={styles.tabs} role="tablist" aria-label={t('Phần của hợp đồng', 'Part of the contract')}>
         <button type="button" role="tab" aria-selected={!onBoard} aria-label={t('Văn bản', 'Document')} onClick={() => onTab('doc')}><FileText size={19} aria-hidden="true" />{t('Văn bản hợp đồng', 'Contract document')}</button>
         {hasBoard && <button type="button" role="tab" aria-selected={onBoard} aria-label={t('Bảng task', 'Task board')} onClick={() => onTab('board')}><PanelsTopLeft size={19} aria-hidden="true" />{t('Bảng task', 'Task board')}</button>}

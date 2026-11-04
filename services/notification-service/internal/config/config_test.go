@@ -54,3 +54,20 @@ func TestLoad_ProductionWithGuestBroker_Refused(t *testing.T) {
 		t.Fatalf("a real login must load: %v, %v", cfg, err)
 	}
 }
+
+func TestLoad_ChatAttachments_DefaultsOffAndBadLimitRefused(t *testing.T) {
+	clearEnv(t)
+	for _, k := range []string{"MINIO_ENDPOINT", "CLAMD_ADDR", "CHAT_ATTACHMENT_MAX_BYTES", "CHAT_STAGING_BUCKET", "CHAT_ATTACHMENT_BUCKET"} {
+		t.Setenv(k, "")
+	}
+	cfg, err := Load()
+	if err != nil || cfg.MinioEndpoint != "" || cfg.ClamdAddr != "" || cfg.ChatAttachmentMaxBytes != 25<<20 || cfg.ChatStagingBucket != "chat-staging" || cfg.ChatAttachmentBucket != "chat-attachments" {
+		t.Fatalf("attachment defaults: %+v %v", cfg, err)
+	}
+	for _, bad := range []string{"0", "-1", "lots"} {
+		t.Setenv("CHAT_ATTACHMENT_MAX_BYTES", bad)
+		if _, err := Load(); err == nil {
+			t.Fatalf("limit %q accepted", bad)
+		}
+	}
+}

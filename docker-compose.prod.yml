@@ -152,11 +152,15 @@ services:
 
   notification-service:
     <<: *run
-    mem_limit: 256m
+    # chat attachments (<=25MB) are checked and scanned in memory
+    mem_limit: 512m
     environment:
       APP_ENV: production
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
       RABBITMQ_URL: ${RABBITMQ_URL:?set RABBITMQ_URL}
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:?set MINIO_PUBLIC_ENDPOINT}
+      CHAT_TURN_URLS: turn:${TURN_PUBLIC_HOST:?set TURN_PUBLIC_HOST}:3478?transport=udp,turn:${TURN_PUBLIC_HOST}:3478?transport=tcp
+      CHAT_TURN_SECRET: ${CHAT_TURN_SECRET:?set CHAT_TURN_SECRET}
     ports: !override ["127.0.0.1:8085:8085"]
 
   blockchain-service:
@@ -212,6 +216,34 @@ services:
       # Meilisearch sizes indexing memory from host RAM, not from its 1g mem_limit.
       MEILI_MAX_INDEXING_MEMORY: 512Mb
     ports: !override ["127.0.0.1:7700:7700"]
+
+  coturn:
+    <<: *run
+    # Same flags as dev, but the secret, realm and public IP are required: compose refuses to start
+    # rather than fall back to the dev secret. Open 3478/udp+tcp and 49160-49200/udp on the VPS
+    # firewall; the TURN DNS record must be DNS-only (Cloudflare does not proxy UDP).
+    command: !override
+      - -n
+      - --log-file=stdout
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49200
+      - --use-auth-secret
+      - --static-auth-secret=${CHAT_TURN_SECRET:?set CHAT_TURN_SECRET}
+      - --realm=${TURN_REALM:?set TURN_REALM}
+      - --external-ip=${TURN_EXTERNAL_IP:?set TURN_EXTERNAL_IP}
+      - --fingerprint
+      - --no-cli
+      - --no-tls
+      - --no-dtls
+      - --no-multicast-peers
+      - --no-loopback-peers
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
 
   clamav:
     <<: *run

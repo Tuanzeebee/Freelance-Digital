@@ -29,6 +29,7 @@ import { Dialog, DIALOG_BTN, FilterTabs } from '../project-ui';
 import ProfileView, { type FreelancerProfileData } from '../workspace/ProfileView';
 import InviteDialog from './InviteDialog';
 import ApplicantRow from './ApplicantRow';
+import { useOpenChatAbout } from '../workspace/chat/useOpenChatAbout';
 import styles from './job-applicants.module.css';
 import ReplacementDialog, { type CopyChoice } from './ReplacementDialog';
 
@@ -68,6 +69,13 @@ const INVITE_STATUS: Record<Invitation['status'], [string, string]> = {
 export default function JobApplicantsView({ lang, job: view, initialTab = 'applicants', onBack, onOpenContract, theme = 'light' }: JobApplicantsViewProps) {
   const isVN = lang === 'VN';
   const t = (vn: string, en: string) => (isVN ? vn : en);
+  // A job with many applicants: each chat is about this job, so both sides know which one (ADR-034).
+  const chat = useOpenChatAbout();
+  const messageButton = (freelancerId: string) => (
+    <button type="button" disabled={chat.opening} onClick={() => chat.open({ kind: 'job', id: job.id }, { peer: freelancerId })} className={LINK}>
+      {t('Nhắn tin', 'Message')}
+    </button>
+  );
   const { job } = view;
   const nda = job.visibility === 'nda';
   const [tab, setTab] = useState<PageTab>(initialTab === 'viewers' && !nda ? 'applicants' : initialTab);
@@ -308,6 +316,7 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
                         {t('Xem hồ sơ', 'View profile')}
                       </button>
                     )}
+                    {messageButton(p.freelancer_id)}
                     <button type="button" aria-expanded={open} onClick={() => toggle(p)} className={LINK}>
                       {open ? t('Thu gọn', 'Hide') : t('Xem chi tiết', 'View details')}
                     </button>
@@ -372,7 +381,7 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
       {invitations.map((i) => (
         <li key={i.id} className={`${ROW} space-y-1`}>
           <div className="flex items-center justify-between gap-3">
-            {nameLink(i.freelancer_id)}
+            <span className="flex items-center gap-3">{nameLink(i.freelancer_id)}{messageButton(i.freelancer_id)}</span>
             <span className={`${BADGE} ${STATUS[i.status === 'applied' ? 'shortlisted' : i.status === 'declined' ? 'rejected' : 'viewed'][2]}`}>
               {isVN ? INVITE_STATUS[i.status][0] : INVITE_STATUS[i.status][1]}
             </span>
@@ -454,6 +463,7 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
           <button type="button" onClick={onBack} className={styles.back}><ArrowLeft aria-hidden="true" />{t('Quay lại danh sách job', 'Back to jobs')}</button>
           <div className={styles.heading}><h1>{t('Ứng viên cho dự án', 'Project applicants')}</h1><span className={styles.jobStatus}>{job.status === 'open' ? t('Đang tuyển', 'Recruiting') : job.status === 'draft' ? t('Nháp', 'Draft') : t('Đã đóng', 'Closed')}</span></div>
           <p>{t('Xem và quản lý các ứng viên gửi đề xuất cho dự án của bạn.', 'Review and manage proposals for your project.')}</p>
+          {chat.failed && <p role="alert" className="text-xs text-rose-600">{t('Không mở được cuộc trò chuyện. Vui lòng thử lại.', 'Could not open the chat. Please try again.')}</p>}
         </header>
         <div className={styles.columns}>
           <div className={styles.main}>

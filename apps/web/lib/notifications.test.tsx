@@ -191,6 +191,22 @@ describe('useNotificationSocket', () => {
     expect(notificationTarget(note('chat.message',{conversation_id:'c1'}))).toEqual({tab:'messages',conversationId:'c1'});
     expect(notificationText(note('chat.message',{sender_name:'Minh'}),'VN')).toBe('Minh đã gửi tin nhắn cho bạn');
     expect(notificationText(note('chat.message',{sender_name:'Minh'}),'EN')).toBe('Minh sent you a message');
+    const about = note('chat.message',{sender_name:'Minh',conversation_id:'c1',context_kind:'asset',context_id:'11111111-1111-1111-1111-111111111111',context_title:'Logo A'});
+    expect(notificationText(about,'VN')).toBe('Minh nhắn tin về "Logo A"');
+    expect(notificationText(about,'EN')).toBe('Minh messaged you about "Logo A"');
+    expect(notificationTarget(about)).toEqual({tab:'messages',conversationId:'c1',chatContext:'asset:11111111-1111-1111-1111-111111111111'});
+  });
+
+  it('live chat events go to the chat screen and refetch nothing', () => {
+    renderHook(() => useNotificationSocket(true), { wrapper });
+    invalidate.mockClear();
+    const seen: unknown[] = [];
+    const listen = (e: Event) => seen.push((e as CustomEvent).detail);
+    window.addEventListener('prova:chat-event', listen);
+    FakeWS.all[0].onmessage?.({ data: JSON.stringify({ type: 'chat.typing', conversation_id: 'c1', from: 'peer' }) });
+    window.removeEventListener('prova:chat-event', listen);
+    expect(seen).toEqual([{ type: 'chat.typing', conversation_id: 'c1', from: 'peer' }]);
+    expect(invalidate).not.toHaveBeenCalled();
   });
 
   it('board.changed reloads that board and leaves the bell alone', () => {
