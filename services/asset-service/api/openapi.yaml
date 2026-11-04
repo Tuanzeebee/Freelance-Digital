@@ -287,6 +287,94 @@ paths:
       responses:
         "204": { description: "Recorded (also for unknown/unlisted assets and the owner's own views — no oracle)" }
 
+  /assets/{id}/images:
+    parameters: [{ $ref: "#/components/parameters/AssetID" }]
+    post:
+      x-adr: 35
+      security: [{ bearer: [] }]
+      summary: Start a preview image upload (owner only)
+      description: >-
+        Returns a presigned PUT (15 min) into the staging bucket. Nothing is recorded until
+        /complete. At most 8 images that are not rejected.
+      responses:
+        "201":
+          description: Upload target
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          image_id: { type: string, format: uuid }
+                          upload_url: { type: string, description: "PUT the image bytes here, no credentials" }
+                          expires_at: { type: string, format: date-time }
+        "404": { description: "NOT_FOUND — no such asset of yours" }
+        "409": { description: "IMAGE_LIMIT — already 8 images" }
+
+  /assets/{id}/images/{img}/complete:
+    parameters:
+      - { $ref: "#/components/parameters/AssetID" }
+      - { $ref: "#/components/parameters/ImageID" }
+    post:
+      x-adr: 35
+      security: [{ bearer: [] }]
+      summary: Re-encode the uploaded image and queue it for NSFW moderation
+      description: >-
+        The bytes are sniffed (PNG/JPEG/WebP only, ≤ 5MB, ≤ 4096px a side), decoded and
+        re-encoded (EXIF dropped) into thumb (480 wide) and lg (≤ 1600). The image starts
+        `pending` and only `approved` images are public. Idempotent per image id.
+      responses:
+        "200": { $ref: "#/components/responses/Asset" }
+        "400": { description: "VALIDATION_ERROR — not uploaded, not an image, too large" }
+        "409": { description: "IMAGE_LIMIT" }
+        "503": { description: "IMAGE_BUSY — retry shortly" }
+
+  /assets/{id}/images/{img}/cover:
+    parameters:
+      - { $ref: "#/components/parameters/AssetID" }
+      - { $ref: "#/components/parameters/ImageID" }
+    post:
+      x-adr: 35
+      security: [{ bearer: [] }]
+      summary: Move an image to the front (the first approved image is the cover)
+      responses:
+        "200": { $ref: "#/components/responses/Asset" }
+        "404": { description: NOT_FOUND }
+
+  /assets/{id}/images/{img}:
+    parameters:
+      - { $ref: "#/components/parameters/AssetID" }
+      - { $ref: "#/components/parameters/ImageID" }
+    delete:
+      x-adr: 35
+      security: [{ bearer: [] }]
+      summary: Remove an image and its bytes
+      responses:
+        "200": { $ref: "#/components/responses/Asset" }
+        "404": { description: NOT_FOUND }
+
+  /assets/{id}/images/{img}/{size}:
+    parameters:
+      - { $ref: "#/components/parameters/AssetID" }
+      - { $ref: "#/components/parameters/ImageID" }
+      - { name: size, in: path, required: true, schema: { type: string, enum: [thumb, lg] } }
+    get:
+      x-adr: 35
+      security: [{}]
+      summary: Image bytes (approved images of live assets only)
+      description: >-
+        Not an envelope. Cache-Control public, max-age=3600; nosniff; CSP default-src 'none'.
+        Pending, rejected, unknown images and removed assets are 404.
+      responses:
+        "200":
+          description: JPEG
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+        "404": { description: NOT_FOUND }
+
   /me/assets:
     get:
       x-phase: 5
@@ -354,6 +442,11 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    ImageID:
+      name: img
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
 
   responses:
     Asset:
@@ -403,7 +496,8 @@ components:
               enum: [UNAUTHORIZED, FORBIDDEN, WALLET_REQUIRED, VALIDATION_ERROR, NOT_FOUND,
                      ASSET_ALREADY_EXISTS, INVALID_STATE, ASSET_NOT_REGISTERED, PRICE_REQUIRED,
                      PRECONDITION_FAILED, PRECONDITION_REQUIRED, UPLOAD_INCOMPLETE, RATE_LIMITED,
-                     SEARCH_UNAVAILABLE, DOWNLOAD_EXPIRED, MISSING_FILE, UNREADABLE_FILE, INVALID_BUNDLE, INVALID_ID, INTERNAL]
+                     SEARCH_UNAVAILABLE, DOWNLOAD_EXPIRED, MISSING_FILE, UNREADABLE_FILE, INVALID_BUNDLE, INVALID_ID,
+                     IMAGE_LIMIT, IMAGE_BUSY, INTERNAL]
             message: { type: string }
             details: {}
         meta:
@@ -450,7 +544,18 @@ components:
         registered_at: { type: string, format: date-time, nullable: true }
         listed_at: { type: string, format: date-time, nullable: true }
         created_at: { type: string, format: date-time }
-        updated_at: { type: string, format: date-time, description: also the ETag for PATCH }
+        updated_at: { type: string, format: date-time, description: "also the ETag for PATCH (image edits do not change it)" }
+        images:
+          type: array
+          description: Preview images in order, every moderation state (owner view)
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              w: { type: integer }
+              h: { type: integer }
+              status: { type: string, enum: [pending, approved, rejected] }
+              requested_at: { type: string, format: date-time }
 
     PublicAsset:
       description: What anyone may see of a LISTED asset (no status internals, reports, keys or attestation)
@@ -476,6 +581,15 @@ components:
         listed_at: { type: string, format: date-time }
         version: { type: integer }
         parent_asset_id: { type: string, format: uuid, nullable: true }
+        images:
+          type: array
+          description: Approved preview images only, in order; the first is the cover
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              w: { type: integer }
+              h: { type: integer }
 
     Preview:
       type: object

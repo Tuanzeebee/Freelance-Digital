@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-/// Spacing scale (base unit = 4px). Mirrors `DESIGNMobile.md` § 4.
+/// Spacing scale (base unit = 4px). Documented in `apps/mobile/DESIGN.md`.
 class AppSpacing {
   AppSpacing._();
 

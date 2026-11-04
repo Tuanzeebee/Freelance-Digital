@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"strconv"
+	"time"
 )
 
 // Config holds runtime configuration for asset-service. All fields are loaded
@@ -26,6 +27,11 @@ type Config struct {
 	MinIOUseSSL         bool
 	BucketStaging       string
 	BucketOriginals     string
+	// BucketMedia holds re-encoded preview images (ADR-035 D5), plaintext.
+	BucketMedia string
+	// ModerationRetryAfter: a preview image still pending this long is sent
+	// to ai-service again (ADR-035 D10).
+	ModerationRetryAfter time.Duration
 
 	// KEK wraps each asset's data key (envelope encryption, spec v2 §7.2).
 	KEK       []byte
@@ -65,6 +71,7 @@ func Load() (*Config, error) {
 		MinIOUseSSL:         os.Getenv("MINIO_USE_SSL") == "true",
 		BucketStaging:       getEnv("MINIO_BUCKET_STAGING", "asset-staging"),
 		BucketOriginals:     getEnv("MINIO_BUCKET_ORIGINALS", "asset-originals"),
+		BucketMedia:         getEnv("MINIO_BUCKET_MEDIA", "asset-media"),
 		ClamdAddr:           getEnv("CLAMD_ADDR", "clamav:3310"),
 		ExplorerBase:        getEnv("EXPLORER_BASE", "https://testnet.snowtrace.io"),
 		RedisURL:            getEnv("REDIS_URL", "redis://redis:6379/1"),
@@ -87,6 +94,11 @@ func Load() (*Config, error) {
 	if cfg.MinIOSecretKey == "prova-dev-secret" && cfg.AppEnv == "production" {
 		return nil, fmt.Errorf("config.Load: MINIO_SECRET_KEY must be set in production")
 	}
+	retry, err := time.ParseDuration(getEnv("MODERATION_RETRY_AFTER", "5m"))
+	if err != nil || retry <= 0 {
+		return nil, fmt.Errorf("config.Load: MODERATION_RETRY_AFTER must be a positive duration")
+	}
+	cfg.ModerationRetryAfter = retry
 	kek, err := loadKEK(cfg.AppEnv)
 	if err != nil {
 		return nil, err

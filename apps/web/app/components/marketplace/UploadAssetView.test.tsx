@@ -7,6 +7,7 @@ const m = vi.hoisted(() => ({
   session: { roles: ['FREELANCER'], accountId: 'acc-1' } as { roles: string[]; accountId?: string } | null,
   update: vi.fn(),
   isZip: vi.fn(),
+  uploadImage: vi.fn(),
   create: vi.fn(), complete: vi.fn(), remove: vi.fn(), hash: vi.fn(), upload: vi.fn(), api: vi.fn(), request: vi.fn(),
   parent: undefined as unknown,
   progress: undefined as unknown, refetch: vi.fn(), list: vi.fn(), register: vi.fn(), walletStep: 'idle' as 'idle' | 'wallet',
@@ -17,7 +18,7 @@ vi.mock('@/lib/assets', async original => ({
   ...await original<typeof import('@/lib/assets')>(),
   useCategories: () => ({ data: [{ slug: 'web', name_vi: 'Web', name_en: 'Web' }] }),
   useAsset: (id?: string) => ({ data: id === 'parent' ? { asset: m.parent } : id ? { asset: m.progress, etag: 'v2' } : undefined, refetch: m.refetch }),
-  useAssetMutations: () => ({ create: { mutateAsync: m.create }, update: { mutateAsync: m.update }, completeUpload: { mutateAsync: m.complete }, remove: { mutate: (id: string, o?: { onSettled?: () => void }) => { m.remove(id); o?.onSettled?.(); }, mutateAsync: m.remove }, list: { mutate: m.list } }),
+  useAssetMutations: () => ({ create: { mutateAsync: m.create }, update: { mutateAsync: m.update }, completeUpload: { mutateAsync: m.complete }, remove: { mutate: (id: string, o?: { onSettled?: () => void }) => { m.remove(id); o?.onSettled?.(); }, mutateAsync: m.remove }, list: { mutate: m.list }, uploadImage: { mutateAsync: m.uploadImage }, removeImage: { mutate: vi.fn() }, setCover: { mutate: vi.fn() } }),
   sha256Hex: m.hash, uploadParts: m.upload, isZipFile: m.isZip,
 }));
 vi.mock('@/lib/rate', () => ({ useAvaxVndRate: () => ({ data: undefined, isLoading: false, refetch: vi.fn() }) }));
@@ -232,6 +233,51 @@ describe('UploadAssetView', () => {
     expect(m.remove).toHaveBeenCalledWith('created');
     expect(m.complete).not.toHaveBeenCalled();
     expect((screen.getByLabelText(/Tiêu đề/) as HTMLInputElement).value).toBe('Bộ dashboard Next.js');
+  });
+
+  describe('preview images picked at step 1', () => {
+    beforeEach(() => {
+      URL.createObjectURL = vi.fn(() => 'blob:preview');
+      URL.revokeObjectURL = vi.fn();
+      m.uploadImage.mockReset().mockResolvedValue({ asset: {}, imageId: 'img-1' });
+      m.progress = { id: 'created', title: 'Bộ dashboard Next.js', status: 'DETECTING', size_bytes: 100, updated_at: new Date().toISOString(), images: [] };
+    });
+    const pickImage = (file: File) => fireEvent.change(screen.getByLabelText('Thêm ảnh xem trước'), { target: { files: [file] } });
+
+    it('images picked at step 1 upload after the asset is created', async () => {
+      renderView();
+      fill();
+      expect(screen.getByRole('region', { name: 'Ảnh xem trước (không bắt buộc)' })).toBeTruthy();
+      const shot = new File([new Uint8Array(10)], 'shot.png', { type: 'image/png' });
+      pickImage(shot);
+      expect(screen.getByRole('button', { name: 'Bỏ ảnh shot.png' })).toBeTruthy();
+      pickFile(new File(['zip'], 'source.zip'));
+      submit();
+      await waitFor(() => expect(m.complete).toHaveBeenCalled());
+      expect(m.uploadImage).not.toHaveBeenCalled(); // nothing before the bundle is in
+      await waitFor(() => expect(m.uploadImage).toHaveBeenCalledWith({ id: 'created', file: shot }), { timeout: 4000 });
+      expect(m.uploadImage).toHaveBeenCalledTimes(1);
+    });
+
+    it('a failed image does not block the bundle upload', async () => {
+      m.uploadImage.mockRejectedValue(Object.assign(new Error('bad'), { code: 'VALIDATION_ERROR' }));
+      renderView();
+      fill();
+      pickImage(new File([new Uint8Array(10)], 'broken.png', { type: 'image/png' }));
+      pickFile(new File(['zip'], 'source.zip'));
+      submit();
+      expect(await screen.findByText(/broken\.png: không phải ảnh hợp lệ/, undefined, { timeout: 4000 })).toBeTruthy();
+      expect(m.complete).toHaveBeenCalled();
+      expect(m.remove).not.toHaveBeenCalled();
+      expect(screen.getByRole('region', { name: 'Kiểm định tài sản' })).toBeTruthy();
+    });
+
+    it('refuses a file over 5 MB at step 1', () => {
+      renderView();
+      pickImage(new File([new Uint8Array(6 << 20)], 'huge.png', { type: 'image/png' }));
+      expect(screen.getByText('huge.png lớn hơn 5 MB')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Bỏ ảnh huge.png' })).toBeNull();
+    });
   });
 
   describe('draft kept in this browser', () => {

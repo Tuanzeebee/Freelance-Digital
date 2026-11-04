@@ -4,7 +4,7 @@ import 'app_colors.dart';
 
 /// Gradient presets used throughout the app.
 ///
-/// Sourced from `DESIGNMobile.md`. Do not introduce ad-hoc gradients in widgets.
+/// Documented in `apps/mobile/DESIGN.md`. Add new gradients here, not inline in widgets.
 class AppGradients {
   AppGradients._();
 

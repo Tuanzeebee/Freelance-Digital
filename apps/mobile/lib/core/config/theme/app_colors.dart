@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 /// Color palette for Prova.
 ///
-/// Tokens are sourced from `DESIGNMobile.md` (single source of truth).
-/// Do NOT add new colors here without updating the design doc first.
+/// Tokens are documented in `apps/mobile/DESIGN.md`.
+/// Add a new color here (and to the design doc) before using it in a widget.
 class AppColors {
   AppColors._();
 

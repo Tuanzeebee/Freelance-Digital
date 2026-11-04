@@ -198,6 +198,31 @@ def find(path, job_id, tok=None):
             return None
 
 
+MQ = "http://localhost:25673/api"
+MQ_AUTH = "Basic " + base64.b64encode(b"guest:guest").decode()
+
+
+def owner_file(tok, job_id, aid):
+    """The owner's view of one file (a brief file or the newest logo) -> dict, {} if not there."""
+    d = api("GET", f"/jobs/{job_id}", None, tok)[1].get("data", {})
+    return next((a for a in d.get("attachments", []) + [d.get("logo") or {}] if a.get("id") == aid), {})
+
+
+def wait_moderation(tok, job_id, aid, want="approved", timeout=300):
+    """ADR-035: an image is shown to others once ai-service approves it -> the owner's view of the file."""
+    end = time.time() + timeout
+    while time.time() < end:
+        a = owner_file(tok, job_id, aid)
+        if a.get("moderation") == want:
+            return a
+        time.sleep(1)
+    return owner_file(tok, job_id, aid)
+
+
+def strikes(account_id):
+    return psql(f"SELECT count(*) FROM job.attachments WHERE uploaded_by = '{account_id}' AND reject_reason = 'infected'")
+
+
 def summary_only(v):
     """True when a JobView holds the public part of an nda job and nothing else."""
     job = v.get("job", {})
@@ -232,6 +257,7 @@ check("1. client creates a draft -> 201", st == 201 and j["data"]["status"] == "
 good, marker = png()
 put, st, j = put_and_complete(client, job, "brief.png", good)
 a_png = j.get("data", {})
+wait_moderation(client, job, a_png.get("id"))  # ADR-035: others see an image once ai-service approved it
 check("2. clean PNG: presigned PUT 200, complete -> clean (image/png)",
       put == 200 and st == 200 and a_png.get("scan_status") == "clean" and a_png.get("mime_type") == "image/png", (put, st, j))
 
@@ -420,6 +446,7 @@ nda_job = j.get("data", {}).get("id", "")
 nda_bytes, _ = png()
 put, st_f, jf = put_and_complete(client, nda_job, "brand-book.png", nda_bytes)
 nda_png = jf.get("data", {})
+wait_moderation(client, nda_job, nda_png.get("id"))
 # ADR-014 C2: an nda job publishes only with the hash of the NDA preview the client read
 st0, j0 = api("POST", f"/jobs/{nda_job}/publish", None, client)
 preview_hash = api("GET", f"/jobs/{nda_job}/nda", None, client)[1].get("data", {}).get("nda_hash", "")
@@ -585,6 +612,7 @@ fjob = j.get("data", {}).get("id", "")
 brief_bytes, _ = png()
 put_b, st_b, jb = put_and_complete(client, fjob, "brief.png", brief_bytes)
 brief_id = jb.get("data", {}).get("id")
+wait_moderation(client, fjob, brief_id)
 put, st_f, jf = put_and_complete(client, fjob, "nda.pdf", pdf, purpose="nda")
 ndaf = jf.get("data", {})
 st2, j2 = api("PUT", f"/jobs/{fjob}", {**file_body, "nda_file_id": ndaf.get("id")}, client)
@@ -1645,8 +1673,103 @@ check("24d. after an anchoring round k24's proof has 1 start_plan, 1 progress_up
       and all(code_ != 0 and "append-only" in out_ for code_, out_ in refused),
       (st_p, [e["kind"] for e in evs][-6:], r.returncode, (r.stdout + r.stderr)[-300:], refused))
 
+# ---------------- 25. job logo and image moderation (ADR-035) ----------------
+clear_write_limit()
+cid, fid = claims(client)["sub"], claims(freelancer)["sub"]
+strikes0 = strikes(cid)
+subprocess.run(["docker", "stop", "p3e2e-ai-service-1"], capture_output=True)  # moderation down: images stay pending
+lj = api("POST", "/jobs", job_body("Logo job"), client)[1].get("data", {}).get("id", "")
+_, st_l, jl = put_and_complete(client, lj, "logo.png", png()[0], purpose="logo")
+logo1 = jl.get("data", {})
+shot_bytes, _ = png()
+_, st_s, js = put_and_complete(client, lj, "shot.png", shot_bytes)
+shot = js.get("data", {})
+check("25a. a logo and a brief image complete clean + moderation pending; the logo is stored as image/png",
+      st_l == 200 and logo1.get("purpose") == "logo" and logo1.get("scan_status") == "clean" and logo1.get("moderation") == "pending"
+      and logo1.get("mime_type") == "image/png" and st_s == 200 and shot.get("moderation") == "pending", (st_l, jl, st_s, js))
+
+st_pub = api("POST", f"/jobs/{lj}/publish", None, client)[0]
+fv = api("GET", f"/jobs/{lj}", None, freelancer)[1].get("data", {})
+st_logo = http("GET", f"{GW}/jobs/{lj}/logo")[0]
+st_c = http("GET", f"{GW}/jobs/{lj}/attachments/{shot.get('id')}/content", token=freelancer)[0]
+check("25b. moderation down: the published job shows the freelancer no image, no logo_id, no owner logo; GET /jobs/:id/logo and the image content 404",
+      st_pub == 200 and fv.get("attachments") == [] and fv.get("job", {}).get("logo_id") is None and "logo" not in fv
+      and st_logo == 404 and st_c == 404, (st_pub, fv.get("attachments"), fv.get("job", {}).get("logo_id"), st_logo, st_c))
+
+badimg = put_and_complete(client, lj, "bad.png", png()[0])[2].get("data", {})
+st, j, _, _ = http("POST", MQ + "/exchanges/%2F/fdasmart.events/publish", {
+    "properties": {"content_type": "application/json"}, "routing_key": "image.moderated.job", "payload_encoding": "string",
+    "payload": json.dumps({"ref_id": badimg.get("id"), "parent_id": lj, "kind": "job", "verdict": "nsfw", "score": 0.97, "model": "e2e"})},
+    headers={"Authorization": MQ_AUTH})
+rej = wait_moderation(client, lj, badimg.get("id"), "rejected", 30)
+fv = api("GET", f"/jobs/{lj}", None, freelancer)[1].get("data", {})
+st_sub, jsub = submit(client, lj, "after.pdf", b"%PDF-1.4 after")
+if st_sub == 201:
+    http("DELETE", f"{GW}/jobs/{lj}/attachments/{jsub['data']['attachment']['id']}", token=client)
+check("25c. an nsfw verdict on image.moderated.job -> rejected/inappropriate: the owner sees it, the freelancer does not, "
+      "no strike (count unchanged, the client still uploads)",
+      j.get("routed") is True and rej.get("scan_status") == "rejected" and rej.get("reject_reason") == "inappropriate"
+      and all(a["id"] != badimg.get("id") for a in fv.get("attachments", [])) and strikes(cid) == strikes0 and st_sub == 201,
+      (j, rej, strikes0, strikes(cid), st_sub))
+
+subprocess.run(["docker", "start", "p3e2e-ai-service-1"], capture_output=True)
+a_logo = wait_moderation(client, lj, logo1.get("id"))
+a_shot = wait_moderation(client, lj, shot.get("id"))
+st_logo, _, body_logo, hd_logo = http("GET", f"{GW}/jobs/{lj}/logo")
+item = find(f"/jobs?q={RUN}", lj)
+fv = api("GET", f"/jobs/{lj}", None, freelancer)[1].get("data", {})
+st_c, _, body_c, _ = http("GET", f"{GW}/jobs/{lj}/attachments/{shot.get('id')}/content", token=freelancer)
+time.sleep(5)  # ai-service also answers the queued request for bad.png (safe): that must not undo the rejection
+check("25d. ai-service back: both approved without anyone acting; a guest gets the logo (200 image/png, public cache, nosniff), "
+      "GET /jobs carries logo_id, the freelancer sees and loads the image; the late verdict leaves bad.png rejected",
+      a_logo.get("moderation") == "approved" and a_shot.get("moderation") == "approved" and st_logo == 200
+      and body_logo[:8] == b"\x89PNG\r\n\x1a\n" and hd_logo.get("Content-Type") == "image/png"
+      and hd_logo.get("Cache-Control") == "public, max-age=3600" and hd_logo.get("X-Content-Type-Options") == "nosniff"
+      and (item or {}).get("job", {}).get("logo_id") == logo1.get("id")
+      and [a["id"] for a in fv.get("attachments", [])] == [shot.get("id")] and st_c == 200 and body_c == shot_bytes
+      and owner_file(client, lj, badimg.get("id")).get("moderation") == "rejected",
+      (a_logo, a_shot, st_logo, dict(hd_logo or {}), (item or {}).get("job", {}).get("logo_id"), fv.get("attachments"), st_c))
+
+logo2 = put_and_complete(client, lj, "logo2.png", png()[0], purpose="logo")[2].get("data", {})
+a2 = wait_moderation(client, lj, logo2.get("id"))
+oview = api("GET", f"/jobs/{lj}", None, client)[1].get("data", {})
+old_gone = psql(f"SELECT deleted_at IS NOT NULL FROM job.attachments WHERE id = '{logo1.get('id')}'")
+st_old = http("GET", f"{GW}/jobs/{lj}/attachments/{logo1.get('id')}/content", token=client)[0]
+check("25e. a second logo replaces the first once approved: logo_id is the new one, the old file is removed (404), no logo in the brief list",
+      a2.get("moderation") == "approved" and oview.get("job", {}).get("logo_id") == logo2.get("id") and old_gone == "t" and st_old == 404
+      and all(a.get("purpose") != "logo" for a in oview.get("attachments", [])), (a2, oview.get("job", {}).get("logo_id"), old_gone, st_old))
+
+clear_write_limit()
+_, st_x, jx = put_and_complete(client, lj, "logo.png", b"MZ\x90\x00" + os.urandom(200), purpose="logo")
+x = jx.get("data", {})
+check("25f. an .exe renamed logo.png -> rejected (type_mismatch), no strike, the approved logo stays",
+      st_x == 200 and x.get("scan_status") == "rejected" and x.get("reject_reason") == "type_mismatch" and strikes(cid) == strikes0
+      and http("GET", f"{GW}/jobs/{lj}/logo")[0] == 200, (st_x, jx, strikes(cid)))
+
+nj = api("POST", "/jobs", {**nda_body, "title": f"NDA logo job {RUN}"}, client)[1].get("data", {}).get("id", "")
+nlogo = put_and_complete(client, nj, "logo.png", png()[0], purpose="logo")[2].get("data", {})
+plan_bytes, _ = png()
+nimg = put_and_complete(client, nj, "plan.png", plan_bytes)[2].get("data", {})
+wait_moderation(client, nj, nlogo.get("id"))
+wait_moderation(client, nj, nimg.get("id"))
+nh = api("GET", f"/jobs/{nj}/nda", None, client)[1].get("data", {}).get("nda_hash", "")
+st_np = api("POST", f"/jobs/{nj}/publish", {"nda_confirmed_hash": nh}, client)[0]
+oview = api("GET", f"/jobs/{nj}", None, client)[1].get("data", {})
+col = psql(f"SELECT logo_id FROM job.jobs WHERE id = '{nj}'")
+check("25g. an nda job with an approved logo: logo_id is null in GET /jobs/:id even for the owner (the column holds it), its logo route 404",
+      st_np == 200 and "logo_id" in oview.get("job", {}) and oview["job"]["logo_id"] is None and col == nlogo.get("id")
+      and http("GET", f"{GW}/jobs/{nj}/logo")[0] == 404, (st_np, oview.get("job", {}).get("logo_id"), col))
+
+api("POST", f"/jobs/{nj}/nda/accept", {"nda_hash": nh}, freelancer)
+logged = lambda: psql(f"SELECT count(*) FROM job.access_log WHERE job_id = '{nj}' AND account_id = '{fid}' "
+                      f"AND attachment_id = '{nimg.get('id')}' AND action = 'download'")
+n0 = logged()
+st_d, _, body_d, _ = http("GET", f"{GW}/jobs/{nj}/attachments/{nimg.get('id')}/content", token=freelancer)
+check("25h. a freelancer who signed the NDA loads the approved brief image (the original bytes) and the access log gets one download row",
+      st_d == 200 and body_d == plan_bytes and int(logged() or 0) == int(n0 or 0) + 1, (st_d, n0, logged()))
+
 # keep the persistent test DB tidy for the next run
-for tok, jid in ((client, job), (bad, bj), (both, own), (client, nda_job), (client, tjob), (client, fjob), (nc, jn3), (nc, jn4), (c19, j19), (c19, j20), (c19, n20), (c19, j21b), (c19, j22), (c19, j21)):
+for tok, jid in ((client, lj), (client, nj), (client, job), (bad, bj), (both, own), (client, nda_job), (client, tjob), (client, fjob), (nc, jn3), (nc, jn4), (c19, j19), (c19, j20), (c19, n20), (c19, j21b), (c19, j22), (c19, j21)):
     api("POST", f"/jobs/{jid}/close", {"reason": "e2e cleanup"}, tok)
 
 print(f"\n{sum(results)}/{len(results)} passed")

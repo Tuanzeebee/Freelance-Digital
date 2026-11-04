@@ -42,3 +42,6 @@ transformers>=4.42,<6
 torch
 sentencepiece
 sacremoses
+
+# Image moderation (app/moderation, ADR-035): decode the thumbnail for the NSFW ViT
+pillow>=12,<14

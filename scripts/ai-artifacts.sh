@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ai-service runtime artifacts (similarity index, pricing models, vi->en model), versioned as
+# ai-service runtime artifacts (similarity index, pricing models, vi->en model, NSFW model), versioned as
 # GitHub releases of this repo and pinned by services/ai-service/artifacts.lock (sha256 of the
 # bundle and of every file). The ai-service image is built ONLY from a fetched, verified copy
 # (build context "ai-artifacts"); the Dockerfile re-checks it against the lock of the same commit.
@@ -33,6 +33,13 @@ c8d2853e77f5fae31124d993e0b35176b1c8914e 629182070d11db929990c603779345a11743b74
 c8d2853e77f5fae31124d993e0b35176b1c8914e 8209e0a7ea4e8b8da5172e4c260320ab0bfd485d5735c722a084148e6e60274f tokenizer_config.json
 c8d2853e77f5fae31124d993e0b35176b1c8914e 07a5fc1c8250a0e3c503933c7e9145a9b5eee83afde59408deb640d85d79dd35 vocab.json
 5611f34634b72de0608b1238a4e02845ca285f3e a76be921841367e1a5a0db52e573a119fd5c582696d3a12ad7cc35e5437c0617 model.safetensors
+"
+# NSFW image classifier (ADR-035 D10, Apache-2.0), pinned the same way.
+NSFW_REPO="Falconsai/nsfw_image_detection"
+NSFW_PINS="
+96cb0d0342c7afb80cab76ecc58b265fa44da256 cd8c0a19566f199b5c64da402f1d6a9daf80d094fe6536befb060a2cc59449c2 config.json
+96cb0d0342c7afb80cab76ecc58b265fa44da256 a34861a24e781942424ad790b82bc99348404a2e64ea882de88c40905851698d preprocessor_config.json
+96cb0d0342c7afb80cab76ecc58b265fa44da256 97b2ce64ec146884b37f98ee7944ca4891aa72f6827dc0cb10684a1cbecd5830 model.safetensors
 "
 
 die() { echo "ai-artifacts: $*" >&2; exit 1; }
@@ -70,30 +77,48 @@ fetch() {
 
 repo() { git -C "$ROOT" remote get-url origin | sed -E 's#(git@github.com:|https://github.com/)##; s#\.git$##'; }
 
+# hf_get <repo> <pins> <dir> <snapshots>: download each pinned file by commit, or copy it from
+# <snapshots>/<rev>/<file>, and refuse any byte that is not the pinned sha256.
+hf_get() {
+  local repo="$1" pins="$2" dir="$3" snaps="$4" rev sum f out
+  mkdir -p "$dir"
+  while read -r rev sum f; do
+    [ -n "$f" ] || continue
+    out="$dir/$f"
+    curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 "https://huggingface.co/$repo/resolve/$rev/$f" -o "$out" \
+      || { [ -n "$snaps" ] && cp -L "$snaps/$rev/$f" "$out" && echo "ai-artifacts: $f from $snaps"; } \
+      || die "cannot get $repo $f@$rev (set the snapshots variable to a local HF cache to use it instead)"
+    echo "$sum  $out" | sha256sum -c --strict --quiet - || die "$repo $f@$rev is not the pinned file"
+  done <<< "$pins"
+}
+
 pack() {
   local version="$1" stage tar
   [[ "$version" =~ ^ai-artifacts-v[0-9]+$ ]] || die "version must look like ai-artifacts-v<N>"
   [ "$(lock_field release 2>/dev/null)" != "$version" ] || die "$version is already the locked release"
   stage="$WORK/staging/$version"; tar="$WORK/out/$version.tar"
   [ ! -e "$tar" ] || die "$tar exists"
-  rm -rf "$stage"; mkdir -p "$stage/similarity/index" "$stage/pricing/models" "$stage/translator/opus-mt-vi-en" "$WORK/out"
+  rm -rf "$stage"; mkdir -p "$stage/similarity/index" "$stage/pricing/models" "$WORK/out"
 
-  # Working copy, explicit list only: what the services read at runtime.
-  cp "$SVC/app/similarity/module3_code/data/index/lsh.pkl" "$SVC/app/similarity/module3_code/data/index/docs.pkl" "$stage/similarity/index/"
-  for f in feature_pipeline.joblib metadata.json mismatch_stats.json model_p25.json model_p50.json model_p75.json model_point.json; do
-    cp "$SVC/app/pricing/models/$f" "$stage/pricing/models/"
+  # Working copy, explicit list only: what the services read at runtime. A file the working copy
+  # lacks (a fresh worktree has no index) is carried over from the verified locked release.
+  local carried=0 rel src
+  for rel in similarity/index/lsh.pkl similarity/index/docs.pkl \
+             pricing/models/{feature_pipeline.joblib,metadata.json,mismatch_stats.json,model_p25.json,model_p50.json,model_p75.json,model_point.json}; do
+    case "$rel" in
+      similarity/*) src="$SVC/app/similarity/module3_code/data/index/${rel##*/}" ;;
+      *)            src="$SVC/app/pricing/models/${rel##*/}" ;;
+    esac
+    if [ ! -f "$src" ]; then
+      [ "$carried" = 1 ] || verify "$DEST_DEFAULT" || die "$src missing and $DEST_DEFAULT does not match the lock (run fetch first)"
+      carried=1; src="$DEST_DEFAULT/$rel"; echo "ai-artifacts: $rel from $(lock_field release)"
+    fi
+    cp "$src" "$stage/$rel"
   done
-  # Hugging Face by commit; HF_SNAPSHOTS=<hf cache>/models--Helsinki-NLP--opus-mt-vi-en/snapshots
-  # is the fallback when the download fails. Either way the bytes must match the pinned sha256.
-  local rev sum f out
-  while read -r rev sum f; do
-    [ -n "$f" ] || continue
-    out="$stage/translator/opus-mt-vi-en/$f"
-    curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 "https://huggingface.co/$HF_REPO/resolve/$rev/$f" -o "$out" \
-      || { [ -n "${HF_SNAPSHOTS:-}" ] && cp -L "$HF_SNAPSHOTS/$rev/$f" "$out" && echo "ai-artifacts: $f from HF_SNAPSHOTS"; } \
-      || die "cannot get $f@$rev (set HF_SNAPSHOTS to a local HF cache to use it instead)"
-    echo "$sum  $out" | sha256sum -c --strict --quiet - || die "$f@$rev is not the pinned file"
-  done <<< "$HF_PINS"
+  # Hugging Face by commit. HF_SNAPSHOTS (vi->en) / NSFW_SNAPSHOTS: <hf cache>/models--<org>--<name>/snapshots
+  # are the fallback when the download fails. Either way the bytes must match the pinned sha256.
+  hf_get "$HF_REPO" "$HF_PINS" "$stage/translator/opus-mt-vi-en" "${HF_SNAPSHOTS:-}"
+  hf_get "$NSFW_REPO" "$NSFW_PINS" "$stage/moderation/nsfw" "${NSFW_SNAPSHOTS:-}"
 
   # Deterministic tar: same files -> same bundle sha.
   tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf "$tar" -C "$stage" .
@@ -103,6 +128,7 @@ pack() {
     echo "# bundle: $version.tar"
     echo "# bundle-sha256: $(sha256sum "$tar" | cut -d' ' -f1)"
     echo "# translator: $HF_REPO main@c8d2853, model.safetensors@5611f34 (refs/pr/3), sha256-pinned in this script"
+    echo "# moderation: $NSFW_REPO@96cb0d0, sha256-pinned in this script"
     (cd "$stage" && find . -type f | sed 's#^\./##' | LC_ALL=C sort | xargs sha256sum | sed 's/ [*]/  /')
   } > "$LOCK"
   echo "ai-artifacts: packed $version ($(du -h "$tar" | cut -f1)) -> $tar; lock written:"

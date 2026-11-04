@@ -19,7 +19,7 @@ type JobInput struct {
 	Title, Category, ProjectType, Level, Description, TargetAudience, FigmaURL, BudgetType string
 	Skills, Deliverables                                                                   []string
 	BudgetMinVND, BudgetMaxVND                                                             int64
-	DurationDays                                                                           int
+	DurationDays, EffortDays                                                               int
 	Deadline                                                                               string // "YYYY-MM-DD"; may be empty in a draft
 	// Confidentiality, always last: handler.jobRequest mirrors these fields and converts to JobInput by type.
 	Visibility, Summary, NDAExtraTerms string
@@ -108,6 +108,9 @@ func validate(in JobInput, publish bool, now time.Time) error {
 		c.fail("budget_max_vnd", "must equal budget_min_vnd for a fixed budget")
 	}
 	c.amount("duration_days", int64(in.DurationDays), 1, maxDays)
+	if in.EffortDays < 0 || in.EffortDays > maxDays { // optional even at publish: only the AI estimate uses it
+		c.fail("effort_days", fmt.Sprintf("must be between 1 and %d", maxDays))
+	}
 	c.deadline(in.Deadline, now)
 	c.nda(in)
 	if len(c.f) == 0 {

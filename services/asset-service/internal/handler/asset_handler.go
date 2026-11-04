@@ -30,6 +30,7 @@ type Usecases struct {
 	Market       *usecase.MarketUsecase
 	Commerce     *usecase.CommerceUsecase
 	Moderation   *usecase.ModerationUsecase
+	Images       *usecase.ImageUsecase
 }
 
 // NewAssetHandler constructs an AssetHandler.
@@ -68,6 +69,14 @@ func (h *AssetHandler) Register(app *fiber.App, requireIdentity, optionalIdentit
 	api.Get("/:id/ownership", optionalIdentity, read, h.ownership)
 	api.Post("/:id/download", requireIdentity, write, h.issueDownload)
 	api.Post("/:id/track", optionalIdentity, h.rateLimit("track", 60, time.Minute), h.track)
+
+	// Preview images (ADR-035). GET is public: one marketplace page loads a
+	// thumbnail per card, hence its own, wider bucket.
+	api.Post("/:id/images", requireIdentity, write, h.startImage)
+	api.Post("/:id/images/:img/complete", requireIdentity, write, h.imageEdit("complete image", h.Images.Complete))
+	api.Post("/:id/images/:img/cover", requireIdentity, write, h.imageEdit("set image cover", h.Images.SetCover))
+	api.Delete("/:id/images/:img", requireIdentity, write, h.imageEdit("remove image", h.Images.Remove))
+	api.Get("/:id/images/:img/:size", optionalIdentity, h.rateLimit("image", 600, time.Minute), h.imageContent)
 }
 
 // sellerRoles may create and manage assets (user-service RBAC codes).
@@ -123,6 +132,10 @@ func fail(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusConflict, "ASSET_FROZEN", "the asset is off sale while a violation report is reviewed")
 	case errors.Is(err, usecase.ErrPriceRequired):
 		return Fail(c, fiber.StatusConflict, "PRICE_REQUIRED", "set both price_vnd and price_avax_wei before listing")
+	case errors.Is(err, usecase.ErrImageLimit):
+		return Fail(c, fiber.StatusConflict, "IMAGE_LIMIT", "an asset can have at most 8 preview images")
+	case errors.Is(err, usecase.ErrImageBusy):
+		return Fail(c, fiber.StatusServiceUnavailable, "IMAGE_BUSY", "images are being processed; retry in a moment")
 	case errors.Is(err, search.ErrUnavailable):
 		return Fail(c, fiber.StatusServiceUnavailable, "SEARCH_UNAVAILABLE", "search is temporarily unavailable; browse /assets instead")
 	case errors.Is(err, usecase.ErrTxConflict):

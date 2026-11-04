@@ -43,6 +43,7 @@ func usecases(repo repository.AssetRepository) Usecases {
 		Market:       usecase.NewMarketUsecase(repo, nil, nil),
 		Commerce:     usecase.NewCommerceUsecase(repo, nil, usecase.Buckets{}, nil, nil, nil, ""),
 		Moderation:   usecase.NewModerationUsecase(repo),
+		Images:       usecase.NewImageUsecase(repo, nil, usecase.ImageBuckets{}, nil, time.Minute),
 	}
 }
 

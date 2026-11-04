@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { ShieldCheck } from 'lucide-react';
-import type { PublicAsset } from '@/lib/assets';
+import { assetImageUrl, shownImages, type PublicAsset } from '@/lib/assets';
 import { shortAddress } from '@/lib/format';
 import { Price, WalletAvatar, assetTypeLabel, t, type Lang } from './ui';
 import styles from './marketplace.module.css';
@@ -10,9 +10,12 @@ import styles from './marketplace.module.css';
 export default function MarketplaceAssetCard({ lang, asset, onOpen }: {
   lang: Lang; asset: PublicAsset; onOpen: (id: string) => void;
 }) {
+  const cover = shownImages(asset)[0]; // approved images only, the first is the cover
   return (
     <button type="button" className={styles.assetCard} onClick={() => onOpen(asset.id)}>
-      <div className={styles.cover} aria-hidden="true" />
+      <div className={styles.cover} aria-hidden="true">
+        {cover && <img src={assetImageUrl(asset.id, cover.id, 'thumb')} alt="" loading="lazy" />}
+      </div>
       <div className={styles.assetBody}>
         <div className={styles.assetType} data-type={asset.asset_type}>
           <span>{assetTypeLabel(lang, asset.asset_type)}</span>

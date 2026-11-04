@@ -12,6 +12,7 @@ const m = vi.hoisted(() => ({
   profile: { data: undefined as unknown, isLoading: false, error: null as unknown },
   detail: undefined as JobView | undefined,
   detailIds: [] as (string | undefined)[],
+  imageCalls: [] as string[],
 }));
 
 vi.mock('../../../lib/profile', () => ({ useMyProfile: () => m.profile }));
@@ -26,6 +27,10 @@ vi.mock('../../../lib/jobs', async (importOriginal) => {
     },
     useJobMutations: () => ({ submitProposal: { mutateAsync: m.submit, isPending: false }, acceptNda: { mutateAsync: vi.fn(), isPending: false } }),
     downloadAttachment: m.download,
+    useAttachmentImage: (_jobId: string, a: Attachment) => {
+      m.imageCalls.push(a.id);
+      return { data: `blob:${a.id}`, isError: false };
+    },
     useJobNda: () => ({ data: undefined, isFetching: false, error: null }),
   };
 });
@@ -72,6 +77,7 @@ describe('FreelancerApplyJobView', () => {
     m.download.mockReset().mockResolvedValue(undefined);
     m.detail = undefined;
     m.detailIds = [];
+    m.imageCalls = [];
     m.profile = {
       data: { display_name: 'Minh Anh', headline: 'UI designer', rating_avg: '4.80', rating_count: 12, skills: [{ name: 'Figma' }, { name: 'Prototyping' }] },
       isLoading: false,
@@ -223,6 +229,31 @@ describe('FreelancerApplyJobView', () => {
       fireEvent.change(screen.getByLabelText(/Lời nhắn đến client/), { target: { value: LETTER } });
       fireEvent.click(screen.getByRole('button', { name: /Gửi proposal/ }));
       await waitFor(() => expect(m.submit).toHaveBeenCalledWith({ jobId: 'j1', price_vnd: 2_500_000, days: 14, cover_letter: LETTER }));
+    });
+  });
+
+  describe('image attachments (ADR-035)', () => {
+    const withImage = (): JobView => {
+      const v = jobView();
+      v.attachments = [att({}), att({ id: 'p1', filename: 'mock.png', mime_type: 'image/png', moderation: 'approved' })];
+      return v;
+    };
+
+    it('shows a thumbnail for a png attachment and keeps pdf in the file list', () => {
+      render(<FreelancerApplyJobView lang="VN" theme="light" job={withImage()} onBack={vi.fn()} onSubmitSuccess={vi.fn()} />);
+      expect(screen.getByRole('img', { name: 'mock.png' }).getAttribute('src')).toBe('blob:p1');
+      const list = screen.getByRole('list', { name: /tài liệu|tệp/i });
+      expect(within(list).getByText('brief.pdf')).toBeTruthy();
+      expect(within(list).queryByText('mock.png')).toBeNull();
+      expect(screen.getByText(/2 tệp/)).toBeTruthy();
+    });
+
+    it('summary access (NDA not signed) shows no thumbnails', () => {
+      const v = { ...withImage(), access: 'summary' as const };
+      v.job = { ...v.job, visibility: 'nda', summary: 'Tóm tắt' };
+      render(<FreelancerApplyJobView lang="VN" theme="light" job={v} onBack={vi.fn()} onSubmitSuccess={vi.fn()} />);
+      expect(screen.queryByRole('img', { name: 'mock.png' })).toBeNull();
+      expect(m.imageCalls).toEqual([]);
     });
   });
 

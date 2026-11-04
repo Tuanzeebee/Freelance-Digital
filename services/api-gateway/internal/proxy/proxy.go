@@ -168,6 +168,7 @@ func Register(app *fiber.App, cfg Config) {
 	// checked in the service.
 	api.Get("/jobs", cfg.OptionalAuth, job)
 	api.Get("/jobs/:id", cfg.OptionalAuth, job)
+	api.Get("/jobs/:id/logo", cfg.OptionalAuth, job) // ADR-035: an <img> sends no token; public jobs only
 	api.Get("/contracts/:id/proof", job) // anyone can verify a contract's anchored history (hashes only)
 	for _, p := range []string{"/jobs", "/jobs/*", "/me/jobs", "/me/jobs/*", "/me/proposals", "/me/proposals/*",
 		"/me/invitations", "/me/invitations/*", "/moderation/jobs", "/moderation/jobs/*",

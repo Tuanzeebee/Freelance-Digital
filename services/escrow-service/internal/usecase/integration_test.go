@@ -334,6 +334,29 @@ func TestFund_ValidQRWebhookTwice_FundsExactlyOnce(t *testing.T) {
 	}
 }
 
+// SePay (ADR-037) does not always send the payer account: funding must not need it.
+func TestFund_QRWebhookWithoutPayerAccount_Funds(t *testing.T) {
+	e := newEnv(t)
+	o := e.create(e.buyer(), e.listed().AssetID, MethodVietQR)
+	txn := "TXN" + uuid.NewString()[:8]
+	body, _ := json.Marshal(provider.Webhook{TxnID: txn, Amount: 150000, Content: "CT tu NGUYEN A " + o.OrderCode,
+		ReceivedAt: time.Now().UTC()}) // no AccountNo, no AccountName
+	in, err := e.sandbox.Parse(body, e.sandbox.Sign(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := e.funding.Fund(context.Background(), in)
+	if err != nil || res.Match != entity.MatchMatched || res.Duplicate {
+		t.Fatalf("res = %+v err = %v", res, err)
+	}
+	if got := e.order(o.ID); got.Status != entity.StatusClaimWindow || got.FundedAt == nil {
+		t.Fatalf("order = %+v", got)
+	}
+	if n := e.count(`SELECT count(*) FROM escrow.payments WHERE provider_txn_id = $1 AND payer_account_enc IS NULL`, txn); n != 1 {
+		t.Fatalf("%d payment rows without payer account", n)
+	}
+}
+
 // Ke_hoach TestWebhook_DuplicateConcurrent_NoDoubleCompletion.
 func TestFund_SameWebhookConcurrently_OneCompletion(t *testing.T) {
 	e := newEnv(t)

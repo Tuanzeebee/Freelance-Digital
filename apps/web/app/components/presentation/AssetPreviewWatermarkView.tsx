@@ -3,11 +3,12 @@
 import React, { useState } from 'react';
 import { Check, EyeOff } from 'lucide-react';
 
-import { PublicAsset, isFull, useAsset } from '@/lib/assets';
+import { PublicAsset, isFull, shownImages, useAsset } from '@/lib/assets';
 
 import {
   AssetCard, BackLink, ErrorBox, Lang, MyAssetPicker, PageHeader, PreviewPanel, Shimmer, card, heading, t,
 } from '../marketplace/ui';
+import { AssetImageGrid } from '../marketplace/AssetImages';
 
 interface AssetPreviewWatermarkViewProps {
   lang: Lang;
@@ -16,7 +17,7 @@ interface AssetPreviewWatermarkViewProps {
   onBack: () => void;
 }
 
-/** What buyers see before purchase: file tree + README (the bundle itself stays encrypted). */
+/** What buyers see before purchase: file tree, README and approved preview images (the bundle itself stays encrypted). */
 export default function AssetPreviewWatermarkView({ lang, assetId, onBack }: AssetPreviewWatermarkViewProps) {
   const [id, setId] = useState(assetId ?? '');
   const q = useAsset(id || undefined);
@@ -26,6 +27,7 @@ export default function AssetPreviewWatermarkView({ lang, assetId, onBack }: Ass
   const visible = [
     t(lang, 'Cây thư mục và dung lượng từng file', 'File tree and per-file sizes'),
     t(lang, 'README (dạng văn bản thuần)', 'README (plain text)'),
+    t(lang, 'Ảnh xem trước đã được duyệt (tab Preview)', 'Approved preview images (Preview tab)'),
     t(lang, 'Tỷ lệ ngôn ngữ lập trình', 'Language breakdown'),
     t(lang, 'Tiêu đề, mô tả, giá, giấy phép', 'Title, description, price, license'),
   ];
@@ -51,7 +53,9 @@ export default function AssetPreviewWatermarkView({ lang, assetId, onBack }: Ass
       {q.error && <ErrorBox lang={lang} error={q.error} onRetry={() => q.refetch()} />}
       {a && asCard && (
         <div className="grid lg:grid-cols-[1fr_340px] gap-6 items-start">
-          <PreviewPanel lang={lang} preview={a.preview} assetId={a.id} />
+          {/* shownImages: approved only, so pending or rejected images stay out, as for a real buyer */}
+          <PreviewPanel lang={lang} preview={a.preview} assetId={a.id}
+            images={{ count: shownImages(a).length, node: <AssetImageGrid lang={lang} asset={a} /> }} />
           <aside className="space-y-4 lg:sticky lg:top-4">
             <div className="pointer-events-none">
               <AssetCard lang={lang} asset={asCard} onOpen={() => undefined} />

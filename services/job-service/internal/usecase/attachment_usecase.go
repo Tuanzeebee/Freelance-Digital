@@ -8,16 +8,20 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"encoding/json"
 	"io"
 	"log"
+	"path"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
 	filescan "github.com/Tuanzeebee/Freelance-Digital/packages/go-filescan"
+	imaging "github.com/Tuanzeebee/Freelance-Digital/packages/go-imaging"
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/crypto"
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/entity"
+	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/queue"
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/repository"
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/storage"
 )
@@ -29,9 +33,23 @@ const (
 	scanRejected = "rejected"
 )
 
+// Image moderation (ADR-035): moderation states of an image file and the logo limits.
+const (
+	moderationPending  = "pending"
+	moderationApproved = "approved"
+	moderationRejected = "rejected"
+
+	purposeLogo  = "logo"
+	maxLogoBytes = 2 << 20
+
+	moderationTTL = time.Hour // the presigned GET ai-service fetches the moderation copy with
+	sweepBatch    = 100
+)
+
 // Blob is object storage (storage.MinIO; a fake in tests).
 type Blob interface {
 	PresignPut(ctx context.Context, bucket, key string, ttl time.Duration) (string, error)
+	PresignGet(ctx context.Context, bucket, key string, ttl time.Duration) (string, error) // internal endpoint
 	Get(ctx context.Context, bucket, key string, max int64) ([]byte, error)
 	Put(ctx context.Context, bucket, key string, data []byte) error
 	Remove(ctx context.Context, bucket, key string) error
@@ -52,6 +70,8 @@ type AttachmentSettings struct {
 	StrikeWindow                time.Duration
 	StrikeLimit                 int
 	DataKey                     []byte // AES-256 key sealing files at rest
+	// ModerationRetryAfter: an image still pending this long is sent to moderation again.
+	ModerationRetryAfter time.Duration
 }
 
 // completeWindow is how long after Submit a file may still be completed
@@ -63,7 +83,7 @@ type AttachmentRequest struct {
 	Filename string
 	Size     int64  // bytes
 	SHA256   string // hex digest, verified on Complete
-	Purpose  string // "" or brief: part of the brief; nda: the job's PDF NDA (ADR-014)
+	Purpose  string // "" or brief: part of the brief; nda: the job's PDF NDA (ADR-014); logo (ADR-035)
 }
 
 // AttachmentUpload is a pending file and the presigned URL its bytes are PUT to.
@@ -104,15 +124,21 @@ func (u *AttachmentUsecase) Submit(ctx context.Context, v Viewer, jobID uuid.UUI
 	fields := map[string]string{}
 	purpose := cmp.Or(in.Purpose, purposeBrief)
 	switch {
-	case purpose != purposeBrief && purpose != purposeNDA:
-		fields["purpose"] = "must be one of: brief, nda"
+	case purpose != purposeBrief && purpose != purposeNDA && purpose != purposeLogo:
+		fields["purpose"] = "must be one of: brief, nda, logo"
 	case purpose == purposeNDA && !strings.HasSuffix(strings.ToLower(name), ".pdf"):
 		fields["filename"] = "an NDA file must be a .pdf"
+	case purpose == purposeLogo && !isImageName(name):
+		fields["filename"] = "a logo must end in .png, .jpg, .jpeg or .webp"
 	case name == "" || !filescan.AllowedExt(name):
 		fields["filename"] = "must end in .pdf, .png, .jpg, .jpeg, .webp, .docx or .zip"
 	}
-	if in.Size < 1 || in.Size > u.cfg.MaxBytes {
-		fields["size"] = fmt.Sprintf("must be 1 to %d bytes", u.cfg.MaxBytes)
+	limit := u.cfg.MaxBytes
+	if purpose == purposeLogo {
+		limit = min(limit, maxLogoBytes)
+	}
+	if in.Size < 1 || in.Size > limit {
+		fields["size"] = fmt.Sprintf("must be 1 to %d bytes", limit)
 	}
 	if err != nil || len(digest) != sha256.Size {
 		fields["sha256"] = "must be 64 hex characters"
@@ -139,12 +165,14 @@ func (u *AttachmentUsecase) Submit(ctx context.Context, v Viewer, jobID uuid.UUI
 		if err = checkNotBlocked(ctx, tx, v.AccountID, now, u.cfg.StrikeLimit, u.cfg.StrikeWindow, u.cfg.RescanAfter); err != nil {
 			return err
 		}
-		n, err := tx.CountAttachments(ctx, jobID)
-		if err != nil {
-			return err
-		}
-		if n >= u.cfg.MaxFiles {
-			return ErrAttachmentLimit
+		if purpose != purposeLogo { // a logo is not a brief file
+			n, err := tx.CountAttachments(ctx, jobID)
+			if err != nil {
+				return err
+			}
+			if n >= u.cfg.MaxFiles {
+				return ErrAttachmentLimit
+			}
 		}
 		if err = tx.InsertAttachment(ctx, a); err != nil {
 			return err
@@ -220,10 +248,19 @@ func (u *AttachmentUsecase) Complete(ctx context.Context, v Viewer, jobID, id uu
 			return nil
 		}
 		a = next
-		return tx.SaveAttachment(ctx, a)
+		if err := tx.SaveAttachment(ctx, a); err != nil {
+			return err
+		}
+		if a.Moderation == moderationPending {
+			return u.requestModeration(ctx, tx, a)
+		}
+		return nil
 	})
 	if next.ScanStatus == scanClean && (err != nil || a.ScanStatus != scanClean) {
 		u.drop(ctx, u.cfg.AttachBucket, a) // our sealed copy has no clean row behind it (removed, or lost the race)
+	}
+	if next.Moderation == moderationPending && (err != nil || a.Moderation == "") {
+		u.dropKey(ctx, u.cfg.StagingBucket, moderationKey(id))
 	}
 	if err != nil {
 		return nil, fmt.Errorf("AttachmentUsecase.Complete: %w", err)
@@ -255,7 +292,24 @@ func (u *AttachmentUsecase) verdict(ctx context.Context, a *entity.Attachment, d
 	case res.Infected:
 		next.ScanStatus, next.RejectReason = scanRejected, malware(a, res, "upload")
 	default:
-		sealed, err := crypto.Seal(u.cfg.DataKey, data)
+		stored := data
+		if a.Purpose == purposeLogo || isImageMIME(insp.MIME) {
+			// An image waits for moderation (ADR-035): a logo is stored as the PNG made from it, a brief
+			// image as uploaded; either way ai-service judges a small JPEG copy in staging.
+			thumb, logo, reason := u.imageCopies(a, data)
+			if reason != "" {
+				next.ScanStatus, next.RejectReason = scanRejected, reason
+				return &next, nil
+			}
+			if a.Purpose == purposeLogo {
+				stored, next.MimeType = logo, "image/png"
+			}
+			if err := u.blob.Put(ctx, u.cfg.StagingBucket, moderationKey(a.ID), thumb); err != nil {
+				return nil, err
+			}
+			next.Moderation, next.ModerationRequestedAt = moderationPending, next.ScannedAt
+		}
+		sealed, err := crypto.Seal(u.cfg.DataKey, stored)
 		if err != nil {
 			return nil, err
 		}
@@ -265,6 +319,213 @@ func (u *AttachmentUsecase) verdict(ctx context.Context, a *entity.Attachment, d
 		next.ScanStatus = scanClean
 	}
 	return &next, nil
+}
+
+// imageCopies decodes a clean image into its moderation copy and, for a logo, the stored PNG. An image
+// that does not decode is type_mismatch, one over the pixel or byte caps of go-imaging is size; neither
+// is a strike.
+func (u *AttachmentUsecase) imageCopies(a *entity.Attachment, data []byte) (thumb, logo []byte, reason string) {
+	t, _, err := imaging.Gallery(data)
+	if err == nil && a.Purpose == purposeLogo {
+		var l imaging.Variant
+		l, err = imaging.Logo(data)
+		logo = l.Data
+	}
+	switch {
+	case errors.Is(err, imaging.ErrTooLarge):
+		reason = "size"
+	case err != nil:
+		reason = "type_mismatch"
+	}
+	if reason != "" {
+		log.Printf("attachment %s of job %s rejected: image: %v", a.ID, a.JobID, err)
+	}
+	return t.Data, logo, reason
+}
+
+// requestModeration enqueues image.moderate for a pending image: ai-service fetches the moderation copy
+// with a presigned GET and answers on image.moderated.job.
+func (u *AttachmentUsecase) requestModeration(ctx context.Context, tx *repository.Tx, a *entity.Attachment) error {
+	url, err := u.blob.PresignGet(ctx, u.cfg.StagingBucket, moderationKey(a.ID), moderationTTL)
+	if err != nil {
+		return err
+	}
+	payload, err := json.Marshal(map[string]any{"event_id": uuid.New(), "kind": "job", "ref_id": a.ID,
+		"parent_id": a.JobID, "image_url": url, "occurred_at": u.now()})
+	if err != nil {
+		return err
+	}
+	return tx.Enqueue(ctx, queue.ExchangePlatformEvents, queue.TopicImageModerate, payload)
+}
+
+// HandleModerated is the consumer handler of image.moderated.job; a payload without ids is dropped.
+func (u *AttachmentUsecase) HandleModerated(ctx context.Context, body []byte) error {
+	var m struct {
+		RefID    uuid.UUID `json:"ref_id"`
+		ParentID uuid.UUID `json:"parent_id"`
+		Verdict  string    `json:"verdict"`
+	}
+	if err := json.Unmarshal(body, &m); err != nil || m.RefID == uuid.Nil || m.ParentID == uuid.Nil {
+		return fmt.Errorf("AttachmentUsecase.HandleModerated: %w: bad payload", queue.ErrPermanent)
+	}
+	if err := u.ApplyModeration(ctx, m.ParentID, m.RefID, m.Verdict); err != nil {
+		return fmt.Errorf("AttachmentUsecase.HandleModerated: %w", err)
+	}
+	return nil
+}
+
+// ApplyModeration records ai-service's verdict on a pending image. safe approves it, and an approved
+// logo becomes the job's logo (the one it replaces is removed); nsfw rejects it as inappropriate, no
+// strike, and drops its bytes. error changes nothing: the sweep asks again. A verdict for a file that
+// is removed, unknown or no longer pending is acknowledged and ignored (a redelivery or a late answer).
+func (u *AttachmentUsecase) ApplyModeration(ctx context.Context, jobID, id uuid.UUID, verdict string) error {
+	switch verdict {
+	case "safe", "nsfw":
+	case "error":
+		return nil
+	default:
+		return fmt.Errorf("AttachmentUsecase.ApplyModeration: %w: verdict %q", queue.ErrPermanent, verdict)
+	}
+	var a *entity.Attachment
+	replaced := ""
+	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
+		if _, err := lockJob(ctx, tx, jobID); err != nil { // job first, the lock order of Remove
+			return err
+		}
+		locked, err := lockAttachment(ctx, tx, jobID, id)
+		if err != nil || locked.Moderation != moderationPending {
+			return err
+		}
+		a = locked
+		if verdict == "nsfw" {
+			a.Moderation, a.ScanStatus, a.RejectReason = moderationRejected, scanRejected, "inappropriate"
+		} else if a.Moderation = moderationApproved; a.Purpose == purposeLogo {
+			if replaced, err = tx.SetJobLogo(ctx, jobID, a.ID, u.now()); err != nil {
+				return err
+			}
+		}
+		return tx.SaveAttachment(ctx, a)
+	})
+	if errors.Is(err, ErrNotFound) || (err == nil && a == nil) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("AttachmentUsecase.ApplyModeration: %w", err)
+	}
+	u.dropKey(ctx, u.cfg.StagingBucket, moderationKey(id))
+	if a.Moderation == moderationRejected {
+		log.Printf("attachment %s of job %s rejected by image moderation", a.ID, a.JobID)
+		u.drop(ctx, u.cfg.AttachBucket, a)
+	}
+	if replaced != "" {
+		u.dropKey(ctx, u.cfg.AttachBucket, replaced)
+	}
+	return nil
+}
+
+// SweepPending asks again about images whose moderation request is older than ModerationRetryAfter
+// (ai-service was down, or its answer was lost). The moderation copy is made again from the sealed
+// file if staging expired it. It returns how many requests it sent.
+func (u *AttachmentUsecase) SweepPending(ctx context.Context, now time.Time) (int, error) {
+	n := 0
+	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
+		stale, err := tx.LockStaleModeration(ctx, now.Add(-u.cfg.ModerationRetryAfter), sweepBatch)
+		if err != nil {
+			return err
+		}
+		for i := range stale {
+			a := &stale[i]
+			if err := u.restoreModerationCopy(ctx, a); err != nil {
+				log.Printf("attachment %s: moderation copy: %v", a.ID, err)
+				continue
+			}
+			a.ModerationRequestedAt = ptr(now)
+			if err := tx.SaveAttachment(ctx, a); err != nil {
+				return err
+			}
+			if err := u.requestModeration(ctx, tx, a); err != nil {
+				return err
+			}
+			n++
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, fmt.Errorf("AttachmentUsecase.SweepPending: %w", err)
+	}
+	return n, nil
+}
+
+// restoreModerationCopy puts the moderation copy back into staging if it is gone.
+func (u *AttachmentUsecase) restoreModerationCopy(ctx context.Context, a *entity.Attachment) error {
+	_, err := u.blob.Get(ctx, u.cfg.StagingBucket, moderationKey(a.ID), imaging.MaxBytes)
+	if !errors.Is(err, storage.ErrNotFound) {
+		return err
+	}
+	sealed, err := u.blob.Get(ctx, u.cfg.AttachBucket, a.StorageKey, u.cfg.MaxBytes+64)
+	if err != nil {
+		return err
+	}
+	data, err := crypto.Open(u.cfg.DataKey, sealed)
+	if err != nil {
+		return err
+	}
+	thumb, _, err := imaging.Gallery(data)
+	if err != nil {
+		return err
+	}
+	return u.blob.Put(ctx, u.cfg.StagingBucket, moderationKey(a.ID), thumb.Data)
+}
+
+// Logo returns the approved logo of a public job to anyone (D8): no readAccess, no download slot and
+// no re-scan, the bytes are a PNG the server made. Anything else is ErrNotFound.
+func (u *AttachmentUsecase) Logo(ctx context.Context, jobID uuid.UUID) (*entity.Attachment, []byte, error) {
+	j, err := u.store.JobByID(ctx, jobID)
+	if errors.Is(err, repository.ErrNotFound) || (err == nil && j.LogoID == nil) { // nil unless the job is public
+		return nil, nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("AttachmentUsecase.Logo: %w", err)
+	}
+	a, err := u.store.AttachmentByID(ctx, jobID, *j.LogoID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("AttachmentUsecase.Logo: %w", err)
+	}
+	if a.Purpose != purposeLogo || a.ScanStatus != scanClean || a.Moderation != moderationApproved {
+		return nil, nil, ErrNotFound
+	}
+	sealed, err := u.blob.Get(ctx, u.cfg.AttachBucket, a.StorageKey, maxLogoBytes+64)
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil, nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("AttachmentUsecase.Logo: %w", err)
+	}
+	data, err := crypto.Open(u.cfg.DataKey, sealed)
+	if err != nil {
+		return nil, nil, fmt.Errorf("AttachmentUsecase.Logo: %w", err)
+	}
+	return a, data, nil
+}
+
+// moderationKey is the staging key of an image's moderation copy.
+func moderationKey(id uuid.UUID) string { return "moderation/" + id.String() + ".jpg" }
+
+// isImageName reports whether a file name has an image extension go-imaging decodes.
+func isImageName(name string) bool {
+	switch strings.ToLower(path.Ext(name)) {
+	case ".png", ".jpg", ".jpeg", ".webp":
+		return true
+	}
+	return false
+}
+
+// isImageMIME reports whether a sniffed type is an image go-imaging decodes.
+func isImageMIME(mime string) bool {
+	return mime == "image/png" || mime == "image/jpeg" || mime == "image/webp"
 }
 
 // Remove soft-deletes one of the owner's files in any scan state and drops
@@ -295,9 +556,18 @@ func (u *AttachmentUsecase) Remove(ctx context.Context, v Viewer, jobID, id uuid
 				return ErrInvalidState
 			}
 		}
+		if a.Purpose == purposeLogo {
+			if err = tx.ClearJobLogo(ctx, jobID, a.ID); err != nil {
+				return err
+			}
+		}
 		// Objects go first, inside the tx: a storage error rolls back, so a retry still finds the row.
-		for _, bucket := range []string{u.cfg.StagingBucket, u.cfg.AttachBucket} {
-			if err = u.blob.Remove(ctx, bucket, a.StorageKey); err != nil {
+		objects := [][2]string{{u.cfg.StagingBucket, a.StorageKey}, {u.cfg.AttachBucket, a.StorageKey}}
+		if a.Moderation != "" {
+			objects = append(objects, [2]string{u.cfg.StagingBucket, moderationKey(a.ID)})
+		}
+		for _, o := range objects {
+			if err = u.blob.Remove(ctx, o[0], o[1]); err != nil {
 				return err
 			}
 		}
@@ -345,6 +615,9 @@ func (u *AttachmentUsecase) Content(ctx context.Context, v *Viewer, jobID, id uu
 	}
 	if a.ScanStatus != scanClean || a.Purpose == purposeNDA { // the NDA file is served by NDAFile only
 		return nil, nil, ErrNotFound
+	}
+	if access != AccessOwner && a.Moderation != "" && a.Moderation != moderationApproved {
+		return nil, nil, ErrNotFound // an image not yet approved is the owner's alone (ADR-035)
 	}
 	// ponytail: whole file in memory (≤ 50MB), stream when limits grow
 	sealed, err := u.blob.Get(ctx, u.cfg.AttachBucket, a.StorageKey, u.cfg.MaxBytes+64)
@@ -451,8 +724,12 @@ func lockAttachment(ctx context.Context, tx *repository.Tx, jobID, id uuid.UUID)
 // sealed copy without a clean row is never served. It runs after a commit, so
 // a client hanging up (cancelled ctx) must not skip it.
 func (u *AttachmentUsecase) drop(ctx context.Context, bucket string, a *entity.Attachment) {
-	if err := u.blob.Remove(context.WithoutCancel(ctx), bucket, a.StorageKey); err != nil {
-		log.Printf("attachment %s: remove from %s: %v", a.ID, bucket, err)
+	u.dropKey(ctx, bucket, a.StorageKey)
+}
+
+func (u *AttachmentUsecase) dropKey(ctx context.Context, bucket, key string) {
+	if err := u.blob.Remove(context.WithoutCancel(ctx), bucket, key); err != nil {
+		log.Printf("attachment: remove %s from %s: %v", key, bucket, err)
 	}
 }
 

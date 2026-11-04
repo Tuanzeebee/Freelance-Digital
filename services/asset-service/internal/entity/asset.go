@@ -29,6 +29,30 @@ const (
 	SalePaused = "PAUSED"
 )
 
+// Preview image moderation states (ADR-035 D10): only approved images are
+// shown to anyone but the owner.
+const (
+	ImagePending  = "pending"
+	ImageApproved = "approved"
+	ImageRejected = "rejected"
+)
+
+// AssetImage is one preview image (assets.images, ordered; ADR-035 D4).
+type AssetImage struct {
+	ID          uuid.UUID `json:"id"`
+	W           int       `json:"w"`
+	H           int       `json:"h"`
+	Status      string    `json:"status"`
+	RequestedAt time.Time `json:"requested_at"` // last moderation request
+}
+
+// PublicImage is an approved image as non-owners see it.
+type PublicImage struct {
+	ID uuid.UUID `json:"id"`
+	W  int       `json:"w"`
+	H  int       `json:"h"`
+}
+
 // Asset is a digital asset on the platform (bảng assets). Fields tagged
 // json:"-" never leave the service (storage keys, key material, raw reports).
 type Asset struct {
@@ -62,6 +86,7 @@ type Asset struct {
 	TxHash           string          `json:"tx_hash,omitempty"`
 	OnchainAssetID   string          `json:"onchain_asset_id,omitempty"`
 	RegisteredAt     *time.Time      `json:"registered_at,omitempty"`
+	Images           []AssetImage    `json:"images"`
 
 	CreatedAt time.Time  `json:"created_at"`
 	UpdatedAt time.Time  `json:"updated_at"`
@@ -106,6 +131,18 @@ type PublicAsset struct {
 	ListedAt       *time.Time      `json:"listed_at,omitempty"`
 	Version        int             `json:"version"`
 	ParentAssetID  *uuid.UUID      `json:"parent_asset_id,omitempty"`
+	Images         []PublicImage   `json:"images"` // approved only, first = cover
+}
+
+// PublicImages returns the approved images in order (never nil).
+func (a *Asset) PublicImages() []PublicImage {
+	out := []PublicImage{}
+	for _, img := range a.Images {
+		if img.Status == ImageApproved {
+			out = append(out, PublicImage{ID: img.ID, W: img.W, H: img.H})
+		}
+	}
+	return out
 }
 
 // Public projects the asset for non-owners.
@@ -117,7 +154,7 @@ func (a *Asset) Public() PublicAsset {
 		SizeBytes: a.SizeBytes, DetectionLevel: a.DetectionLevel, SellerID: a.OwnerID,
 		SellerWallet: a.SellerWallet, OnchainAssetID: a.OnchainAssetID,
 		RegisteredAt: a.RegisteredAt, ListedAt: a.ListedAt, Version: a.Version,
-		ParentAssetID: a.ParentAssetID,
+		ParentAssetID: a.ParentAssetID, Images: a.PublicImages(),
 	}
 }
 
