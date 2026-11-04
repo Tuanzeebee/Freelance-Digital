@@ -40,3 +40,25 @@ Hiện trạng: màn admin trên web gần như toàn mock (chỉ duyệt KYC l�
 - Nếu sau này tách database theo service, các view phải thành read-model nuôi bằng event.
 - `violation_reports.reporter_id` hiện cho admin là chủ đích (D4): admin xử lý vi phạm cần biết ai báo, chỉ admin thấy, mọi query đều được audit, và view không lộ ra phía người bị báo cáo.
 - `jobs.title` của job `anonymous`/`nda` là `NULL` trong view: admin không tìm job bảo mật theo tên được, nhưng vẫn quản lý được qua id, trạng thái và ngân sách.
+
+## 4. Kết quả thực hiện (04/11/2026, nhánh `feature/admin`, chưa merge)
+
+Bốn phần của plan đã code xong, owner duyệt từng phần. Sổ tay: [docs/admin/HANDOVER.md](../admin/HANDOVER.md).
+
+| Kiểm tra | Kết quả |
+|---|---|
+| user-service, mọi package (cả test tích hợp với Postgres thật) | xanh, usecase 84,3% |
+| api-gateway | xanh |
+| Web `npx vitest run` | 1322/1322; `tsc`, lint (0 lỗi), `next build` xanh |
+| `e2e_admin.py` (stack p3e2e) | 28/28: catalog, job bảo mật, query engine, khoá/mở khoá, dashboard (version, 409), mẫu Tổng quan chạy một lô |
+| `e2e_persona.py` | 10/10 (không giảm) |
+| Gửi đúng các spec web dựng (mọi preset, chip, tìm, trang 2, sort từng cột, trang user, đóng job) lên backend thật | 10/10 |
+
+Chỗ làm khác lời văn ở mục 2 (ghi lý do trong ledger của plan):
+
+- **D5:** tên người ở các cột `*_id` không đi chung lô với dữ liệu trang (phải có id của trang trước mới biết tra ai): mỗi trang là hai request, một lấy dữ liệu, một tra tên cho mọi cột người dùng.
+- **D7 phía web:** bộ dựng tự thêm *Nhóm theo Tiền tệ* khi đo tiền mà chưa cố định tiền tệ; biểu đồ có nhiều tiền tệ vẽ mỗi tiền tệ một hình riêng, không chung trục.
+- **D11:** chip "Đang hoạt động" lọc `status = active` và `is_banned = false`, vì khoá không còn đổi `status`. Hạn khoá chọn theo ngày là hết ngày đó giờ VN.
+- **D12:** vẫn còn vài chỗ so `role === 'admin'`, nhưng đó là role giao diện mà `legacyProfile` suy ra từ `isAdmin`, nên vẫn một nguồn quyết định; vào màn admin luôn kiểm `isAdmin(getSession())`. Flow mock cũ nằm ở `AdminDemoFlows` với băng "Demo — mô phỏng".
+- **D8:** màu biểu đồ là 5 màu đầu của palette mẫu trong skill `dataviz`, đã chạy bộ kiểm trên nền card Workspace (`#ffffff`, `#121824`): đạt mọi ngưỡng bắt buộc ở cả hai chế độ; ba màu sáng dưới 3:1 nên biểu đồ luôn có chú thích hoặc nhãn giá trị và nút "Xem bảng".
+
