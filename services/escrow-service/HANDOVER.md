@@ -4,7 +4,7 @@
 > **Đọc file này trước** khi sửa bất cứ gì liên quan tới mua bán, thanh toán, hoàn tiền, trả tiền seller hay proof, dù người sửa là người hay AI.
 > Tài liệu liên quan:
 > - Spec: [05_ESCROW_TRANSACTIONS.md](../asset-service/05_ESCROW_TRANSACTIONS.md). Phần nào xung đột thì ADR thắng.
-> - Quyết định: [ADR-004](../../docs/decisions/004-escrow-dual-rail.md), [ADR-011](../../docs/decisions/011-payment-vietqr-primary-crypto-demo.md) (VietQR là kênh tiền thật, ví chỉ demo), [ADR-034](../../docs/decisions/034-sepay-bank-transfer-provider.md) (provider SePay, Proposed: chỉ Test mode, không cho phép tiền thật).
+> - Quyết định: [ADR-004](../../docs/decisions/004-escrow-dual-rail.md), [ADR-011](../../docs/decisions/011-payment-vietqr-primary-crypto-demo.md) (VietQR là kênh tiền thật, ví chỉ demo), [ADR-037](../../docs/decisions/037-sepay-bank-transfer-provider.md) (provider SePay, Proposed: chỉ Test mode, không cho phép tiền thật).
 > - Vận hành: [RUNBOOK.md](RUNBOOK.md).
 > - API: [api/openapi.yaml](api/openapi.yaml).
 > - E2E: [asset-service/test/e2e](../asset-service/test/e2e/README.md) (`e2e_escrow.py`).
@@ -14,7 +14,7 @@
 ## 1. Module này làm gì (30 giây)
 
 Buyer mua một asset và **chọn đúng một trong hai cách trả** (mỗi đơn chỉ một rail, không đổi giữa chừng):
-- **Chuyển khoản QR (`FIAT_QR`), kênh tiền thật duy nhất (ADR-011):** không cần ví. Ảnh VietQR có sẵn số tiền và mã đơn; ngân hàng/provider gọi webhook có chữ ký. Có hai provider: `sandbox` (chỉ development/test, giả lập) và `sepay` (ADR-034, bật khi đặt `SEPAY_WEBHOOK_SECRET`; **chỉ Test mode**, chưa được nhận tiền thật). Cả hai dịch webhook thành `entity.IncomingPayment` rồi đi qua cùng `Fund()`.
+- **Chuyển khoản QR (`FIAT_QR`), kênh tiền thật duy nhất (ADR-011):** không cần ví. Ảnh VietQR có sẵn số tiền và mã đơn; ngân hàng/provider gọi webhook có chữ ký. Có hai provider: `sandbox` (chỉ development/test, giả lập) và `sepay` (ADR-037, bật khi đặt `SEPAY_WEBHOOK_SECRET`; **chỉ Test mode**, chưa được nhận tiền thật). Cả hai dịch webhook thành `entity.IncomingPayment` rồi đi qua cùng `Fund()`.
 - **Ví Web3 (`ONCHAIN_WALLET`), chỉ demo (ADR-011):** AVAX testnet trên Fuji, gửi từ ví của chính buyer tới địa chỉ treasury, kèm mã tham chiếu 32 byte trong `data`. blockchain-service verify receipt. Vẫn giữ và vẫn làm tiếp cho demo, nhưng tắt ở môi trường có người dùng thật.
 
 Sau khi tiền vào, cả hai rail đi chung một state machine:
@@ -111,7 +111,7 @@ escrow-worker mỗi ANCHOR_INTERVAL ──▶ Merkle root ──▶ anchor.reque
 ## 4. API & sự kiện (tóm tắt; nguồn chuẩn là openapi.yaml)
 
 **API:**
-- Public: `POST /payments/webhook/:provider` (xác thực bằng chữ ký; `sepay` 404 khi `SEPAY_WEBHOOK_SECRET` rỗng; `sandbox` chỉ bật khi `APP_ENV` được đặt tường minh là `development` hoặc `test` (để trống = tắt), còn lại 404, ADR-034 D8), `GET /orders/:id/proof` (chỉ trả hash).
+- Public: `POST /payments/webhook/:provider` (xác thực bằng chữ ký; `sepay` 404 khi `SEPAY_WEBHOOK_SECRET` rỗng; `sandbox` chỉ bật khi `APP_ENV` được đặt tường minh là `development` hoặc `test` (để trống = tắt), còn lại 404, ADR-037 D8), `GET /orders/:id/proof` (chỉ trả hash).
 - Buyer/seller: `POST /orders`, `GET /orders/payment-methods` (rail đang bật; ví chỉ có khi đặt treasury, ADR-011), `GET /orders/:id`, `GET /orders/:id/timeline`, `POST /orders/:id/{cancel,chain-submission,confirm,dispute}`, `GET /me/orders?role=&asset_id=&status=`, `GET /me/escrow-summary`, `GET|POST|DELETE /me/payout-accounts` (POST cần step-up).
 - Admin: `GET /admin/payments/unmatched`, `POST /admin/orders/:id/{resolve,clawback}`, `GET /admin/{payouts,refunds}[?status=]`, `GET /admin/{payouts,refunds}/:id/instructions` (có audit), `POST /admin/{payouts,refunds}/:id/mark-executed`.
 - Dev (chỉ `APP_ENV` = `development`/`test`, cùng allow-list với webhook sandbox; tắt ở staging và production): `POST /dev/simulate-payment`.
@@ -177,8 +177,8 @@ Số liệu lần cuối (2026-09-29, Go 1.26.8):
 | **Làm lại escrow theo pháp lý** (owner quyết 2026-10-16) | M05 hiện là **mô hình C** (Prova nhận tiền tập trung rồi phân phối; rail ví = treasury Prova giữ AVAX). NĐ 52/2024/NĐ-CP xếp thu hộ/chi hộ, ví điện tử, cổng thanh toán vào dịch vụ trung gian thanh toán, cần giấy phép. Ba mô hình A/B/C và các lưu ý ở [ADR-010 §3.7](../../docs/decisions/010-independent-login-privy-wallet.md). Cần tư vấn pháp lý trước khi chạy tiền thật. |
 | Giá AVAX phía seller còn lệch ADR-011 D3 | `PriceFields` (`marketplace/ui.tsx`) và `AssetAssist.tsx` tự quy đổi VND ↔ AVAX theo tỉ giá thật (`lib/rate.ts`); `Price` hiện giá AVAX dưới giá VND mà không có nhãn demo. Checkout đã sửa (nhãn demo, ẩn ví khi rail tắt) |
 | Bật rail ví với tiền thật | chờ luật cho phép + luật sư xác nhận + ADR mới (ADR-011 D5) |
-| Provider thật (SePay/Casso/PayOS…) + reconcile sao kê (spec test 12) | SePay **đã code** (`sepay.go`, ADR-034) nhưng **chưa bật tiền thật**: chỉ Test mode, production để trống secret; tiền thật chờ pháp lý + ADR mới. Chưa tách `PaymentProvider`: `handler.webhook` `switch` theo tên (ADR-034 D7); tách khi có provider thứ ba hoặc khi `switch` khó giữ (ADR-004 P10) |
-| **Đối soát tự động** (ADR-034 D13) | Bắt buộc trước tiền thật vì retry SePay yếu. Plan riêng. Khoá ghép: `referenceCode` (webhook) = `reference_number` (API v2) → cần `provider_ref` (S1). Client phải đặt User-Agent riêng |
+| Provider thật (SePay/Casso/PayOS…) + reconcile sao kê (spec test 12) | SePay **đã code** (`sepay.go`, ADR-037) nhưng **chưa bật tiền thật**: chỉ Test mode, production để trống secret; tiền thật chờ pháp lý + ADR mới. Chưa tách `PaymentProvider`: `handler.webhook` `switch` theo tên (ADR-037 D7); tách khi có provider thứ ba hoặc khi `switch` khó giữ (ADR-004 P10) |
+| **Đối soát tự động** (ADR-037 D13) | Bắt buộc trước tiền thật vì retry SePay yếu. Plan riêng. Khoá ghép: `referenceCode` (webhook) = `reference_number` (API v2) → cần `provider_ref` (S1). Client phải đặt User-Agent riêng |
 | **S1** `provider_ref` + cảnh báo trùng `id` khác payload (D15) + log từ chối tối thiểu (D16) | Phần 3 của plan, migration `0008`, chưa code. `IncomingPayment.ProviderRef` đã có nhưng chưa được lưu |
 | **S2** kiểm soát refund (hai người duyệt ≥ 2.000.000 VND, nhận xử lý, chuyển đúng một lần) | Phần 4, migration `0009`, chưa code. Q14 (payout seller), Q15 (refund AVAX demo) mở |
 | **S3** mã hoá có phiên bản cho `description_raw` | Phần 5, migration `0010` rồi `0011`, chưa code. Hiện `description_raw` còn bản rõ. Q16 (`payout_accounts`) mở |

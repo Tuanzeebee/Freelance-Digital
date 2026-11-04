@@ -421,7 +421,7 @@ check("escrow-worker /metrics: DB ops gauges (unmatched, anchor lag, money-out q
       st == 200 and float(gauges.get("escrow_unmatched_payments", 0)) >= 1 and "escrow_anchor_lag_seconds" in gauges
       and "escrow_refunds_requested" in gauges and "escrow_outbox_backlog" in gauges, gauges)
 
-# ---------------- SePay bank-transfer webhook (ADR-034) ----------------
+# ---------------- SePay bank-transfer webhook (ADR-037) ----------------
 sbuyer = str(uuid.uuid4())
 st, b = escrow("POST", "/orders", {"asset_id": aid, "payment_method": "vietqr"}, sbuyer)
 so = b.get("data", {})

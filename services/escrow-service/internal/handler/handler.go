@@ -454,7 +454,7 @@ func (h *Handler) webhook(c *fiber.Ctx) error {
 }
 
 // webhookIgnored acknowledges a signed delivery that is not a credit to us, so
-// the provider stops retrying. E3 (ADR-034) confirmed SePay accepts the standard envelope; change the reply here only.
+// the provider stops retrying. E3 (ADR-037) confirmed SePay accepts the standard envelope; change the reply here only.
 func webhookIgnored(c *fiber.Ctx) error { return OK(c, fiber.Map{"ignored": true}) }
 
 func (h *Handler) fund(c *fiber.Ctx, in entity.IncomingPayment) error {

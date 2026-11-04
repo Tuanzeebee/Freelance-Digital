@@ -1,4 +1,6 @@
-# ADR-034: Provider SePay nhận webhook chuyển khoản ngân hàng (chỉ Test mode)
+# ADR-037: Provider SePay nhận webhook chuyển khoản ngân hàng (chỉ Test mode)
+
+> Đổi số từ ADR-034 ngày 04/11/2026: số 034 trên `main` là [ADR chat](034-chat-context-attachments-calls.md); 035 là ảnh, 036 dành cho admin.
 
 **ADR này không cho phép nhận tiền thật và không thay thế ADR-011.** Điều kiện ADR-011 §3 giữ nguyên: phải có tư vấn pháp lý trước khi chạy tiền thật; bật tiền thật cần một ADR mới.
 

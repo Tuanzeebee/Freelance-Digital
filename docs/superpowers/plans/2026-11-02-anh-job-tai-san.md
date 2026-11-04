@@ -71,7 +71,7 @@
 - Create: `docs/decisions/035-images-job-logo-asset-gallery.md`
 
 - [ ] **Step 1:** Tạo worktree `feature/media-images` từ `main` (skill `superpowers:using-git-worktrees`).
-- [ ] **Step 2:** Viết ADR-035 trạng thái Proposed, chép D1–D13 và mục "Ngoài phạm vi" ở trên, theo khuôn `docs/decisions/034-sepay-bank-transfer-provider.md`.
+- [ ] **Step 2:** Viết ADR-035 trạng thái Proposed, chép D1–D13 và mục "Ngoài phạm vi" ở trên, theo khuôn `docs/decisions/037-sepay-bank-transfer-provider.md`.
 - [ ] **Step 3:** Commit `docs(decisions): ADR-035 images for job logo and asset gallery`.
 
 ### Task 1: `packages/go-imaging`

@@ -9,7 +9,7 @@
 ## 0. Quy tắc cho AI agent (đọc trước khi làm gì)
 
 1. **Phân tích trước, code sau.** Phase 0 chỉ đọc source và viết báo cáo, không sửa bất kỳ file nào ngoài `docs/escrow/`.
-2. **Code hiện có là nguồn sự thật.** Plan này đề xuất tên bảng, interface, endpoint. Nếu repo đã có thứ tương đương (`escrow-service`, `dispute-service`, `AssetRegistry.sol`, tích hợp SePay trên nhánh `feature/payment`, ADR-034, `PROJECT_ROADMAP.md`) thì **tái sử dụng hoặc mở rộng**, không viết lại song song. Mọi chỗ lệch giữa plan và code phải ghi vào Gap Report và hỏi trước khi quyết.
+2. **Code hiện có là nguồn sự thật.** Plan này đề xuất tên bảng, interface, endpoint. Nếu repo đã có thứ tương đương (`escrow-service`, `dispute-service`, `AssetRegistry.sol`, tích hợp SePay trên nhánh `feature/payment`, ADR-037, `PROJECT_ROADMAP.md`) thì **tái sử dụng hoặc mở rộng**, không viết lại song song. Mọi chỗ lệch giữa plan và code phải ghi vào Gap Report và hỏi trước khi quyết.
 3. **Giao thức checkpoint.** Cuối mỗi phase:
    - Thêm một mục vào `docs/escrow/CHECKPOINT_LOG.md` theo mẫu ở §13.
    - In tóm tắt ngắn: đã làm gì, file nào đổi, test nào chạy và kết quả, quyết định nào cần người duyệt.
@@ -419,7 +419,7 @@ Script demo: `scripts/escrow-demo/run.sh <S1..S10>` (hoặc Makefile target) dù
 > Mỗi phase: **Mục tiêu → Việc làm → Đầu ra → Tiêu chí qua → STOP.**
 
 ### P0 — Phân tích source (không sửa code)
-- Đọc cấu trúc monorepo, `PROJECT_ROADMAP.md`, ADR-034 và các ADR liên quan, `escrow-service`, `dispute-service`, `AssetRegistry.sol` cùng bộ test Hardhat, nhánh `feature/payment` (tích hợp SePay), migrations, cách dùng RabbitMQ/Redis, CI.
+- Đọc cấu trúc monorepo, `PROJECT_ROADMAP.md`, ADR-037 và các ADR liên quan, `escrow-service`, `dispute-service`, `AssetRegistry.sol` cùng bộ test Hardhat, nhánh `feature/payment` (tích hợp SePay), migrations, cách dùng RabbitMQ/Redis, CI.
 - **Đầu ra:** `docs/escrow/00_GAP_REPORT.md` gồm:
   1. Hiện trạng từng thành phần: đã có gì, file nào, mức độ hoàn thiện, test hiện có.
   2. Bảng ánh xạ plan ↔ code: tái sử dụng / mở rộng / mới / xung đột.

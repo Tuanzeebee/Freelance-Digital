@@ -176,7 +176,7 @@ Meilisearch (tìm asset) · ClamAV · Mailhog (dev) · Prometheus/Grafana/Loki (
 | Tính năng | Trạng thái | Bằng chứng / ghi chú |
 |---|---|---|
 | Đơn hai rail, claim window, xác nhận, tự hoàn tất, dispute → M06, payout/refund tay, holdback/clawback, hash chain + anchor + proof | `CODE` `CI` `DOC` | [HANDOVER §8](services/escrow-service/HANDOVER.md), E2E 80/80 |
-| Provider SePay (chỉ Test mode) | `CODE` `OWNER` | Chỉ có trên `feature/payment`, **chưa push, chưa có CI**; [ADR-034](docs/decisions/034-sepay-bank-transfer-provider.md) Proposed; chờ Checkpoint 2B |
+| Provider SePay (chỉ Test mode) | `CODE` `OWNER` | Chỉ có trên `feature/payment`, **chưa push, chưa có CI**; [ADR-037](docs/decisions/037-sepay-bank-transfer-provider.md) Proposed; chờ Checkpoint 2B |
 | Giả lập thanh toán `/dev/simulate-payment` | `CODE` | Chỉ có ở development/test (`e1dbb3e`) |
 | S1 `provider_ref` (mig 0008), S2 kiểm soát refund (0009), S3 mã hoá `description_raw` (0010/0011), đối soát tự động | `PLAN` | [plan thanh toán](docs/superpowers/plans/2026-10-29-thanh-toan-vietqr-sepay.md) Phần 3–5 |
 | Thí nghiệm SePay E2/E4/E6/E8; UAT TT1–TT9 | `OWNER` | [bằng chứng SePay](docs/backlog/2026-11-02-sepay-test-mode-evidence.md), [smoke](docs/backlog/2026-10-29-thanh-toan-smoke.md) |
@@ -311,7 +311,7 @@ Việc còn mở khác: `/metrics` mới là stub, chưa có UI kiểm duyệt j
 
 - **Tiền thật:** mô hình C (Prova nhận rồi chi) thuộc diện trung gian thanh toán theo NĐ 52/2024. Cần luật sư kết luận bằng văn bản, có ADR mới thay ADR-011, và xong checklist production ([plan thanh toán](docs/superpowers/plans/2026-10-29-thanh-toan-vietqr-sepay.md) mục cuối). Owner đã quyết làm lại escrow theo pháp lý.
 - **Văn bản cần luật sư:** content policy `v1-draft`, mẫu `nda-v1` và 4 mẫu NDA DEMO, `contract-v1`.
-- **Nghĩa vụ mới chỉ có trong ghi chú nội bộ** (đăng ký sàn, lưu dữ liệu tại VN, seller liên kết VNeID): cần xác minh nguồn chính thức ([ADR-034:97](docs/decisions/034-sepay-bank-transfer-provider.md#L97), [docs/rules and regulations](<docs/rules and regulations>)).
+- **Nghĩa vụ mới chỉ có trong ghi chú nội bộ** (đăng ký sàn, lưu dữ liệu tại VN, seller liên kết VNeID): cần xác minh nguồn chính thức ([ADR-037:97](docs/decisions/037-sepay-bank-transfer-provider.md#L97), [docs/rules and regulations](<docs/rules and regulations>)).
 
 ---
 
@@ -356,7 +356,7 @@ Theo yêu cầu, chưa sửa hay xoá file nào. Cột cuối là đề xuất, 
 
 Danh sách đầy đủ nằm ở mục "nguyên tắc không được phá" của mỗi HANDOVER. Đây là những điều cắt ngang nhiều module:
 
-1. **Thanh toán (ADR-011):** chỉ VietQR là tiền thật, tính bằng VND. Ví crypto chỉ chạy Fuji 43113, có nhãn demo, không quy đổi ra VND, và tắt ở môi trường có người dùng thật. SePay chỉ ở Test mode (ADR-034); production để trống `SEPAY_WEBHOOK_SECRET`.
+1. **Thanh toán (ADR-011):** chỉ VietQR là tiền thật, tính bằng VND. Ví crypto chỉ chạy Fuji 43113, có nhãn demo, không quy đổi ra VND, và tắt ở môi trường có người dùng thật. SePay chỉ ở Test mode (ADR-037); production để trống `SEPAY_WEBHOOK_SECRET`.
 2. **Không custody:** backend không bao giờ gửi tx thay seller; không service nào giữ key treasury. Tiền ra do admin chuyển tay rồi `mark-executed`. Key duy nhất gửi tx là anchor key, chỉ để trả gas.
 3. **Chỉ webhook có chữ ký hoặc receipt đã verify mới fund được đơn.** Giá, seller, địa chỉ nhận luôn lấy từ snapshot phía server.
 4. **dispute-service không chuyển tiền**, chỉ publish `dispute.resolved` đúng một lần. Điểm AI không bao giờ đổi trạng thái case; chỉ verdict tất định mới được tự động xử lý (ADR-006).
@@ -414,7 +414,7 @@ Chat:      nằm trong notification-service; checkpoint presence --> user (accou
 ## 10. Roadmap và thứ tự ưu tiên (đề xuất, owner quyết)
 
 **P0 — Việc ngắn, mở khoá việc khác, ít rủi ro**
-1. `feature/payment`: push 8 commit, chờ CI xanh, owner chạy Checkpoint 2B (E2/E4/E6/E8, UAT TT1–TT9), quyết ADR-034, rồi mở PR vào `main`.
+1. `feature/payment`: push 8 commit, chờ CI xanh, owner chạy Checkpoint 2B (E2/E4/E6/E8, UAT TT1–TT9), quyết ADR-037, rồi mở PR vào `main`.
 2. Sửa R1 (key rate limit của escrow-service đọc X-Forwarded-For như các service khác) kèm test.
 3. Thêm `npm run test` vào job web của CI; sửa 6 test `DashboardView` (R2).
 4. Chốt số ADR-035 cho một trong hai plan (R7).
@@ -445,7 +445,7 @@ Chat:      nằm trong notification-service; checkpoint presence --> user (accou
 
 ## 11. Việc đang chờ owner quyết (gom một chỗ)
 
-- Checkpoint 2B SePay, ADR-034; câu hỏi Q14 (payout seller), Q15 (refund AVAX demo), Q16 (`payout_accounts`) ([HANDOVER M05 §7](services/escrow-service/HANDOVER.md)).
+- Checkpoint 2B SePay, ADR-037; câu hỏi Q14 (payout seller), Q15 (refund AVAX demo), Q16 (`payout_accounts`) ([HANDOVER M05 §7](services/escrow-service/HANDOVER.md)).
 - Duyệt ADR-012/013/014/018 (đang Proposed) và cập nhật trạng thái ADR-003/031.
 - Các UAT liệt kê ở mục 4.7.
 - Hợp đồng `signed` bị huỷ trước Đợt 3: chạy truy vấn trên DB thật rồi duyệt danh sách id (HANDOVER job §8, Đợt 3B).

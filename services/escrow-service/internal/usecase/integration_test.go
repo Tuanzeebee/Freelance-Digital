@@ -334,7 +334,7 @@ func TestFund_ValidQRWebhookTwice_FundsExactlyOnce(t *testing.T) {
 	}
 }
 
-// SePay (ADR-034) does not always send the payer account: funding must not need it.
+// SePay (ADR-037) does not always send the payer account: funding must not need it.
 func TestFund_QRWebhookWithoutPayerAccount_Funds(t *testing.T) {
 	e := newEnv(t)
 	o := e.create(e.buyer(), e.listed().AssetID, MethodVietQR)

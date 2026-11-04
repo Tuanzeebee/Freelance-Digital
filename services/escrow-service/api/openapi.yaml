@@ -390,7 +390,7 @@ paths:
       security: [{}]
       summary: Bank-transfer notification (public; authenticated by provider signature)
       description: |
-        Providers (ADR-034): `sandbox` and `sepay`.
+        Providers (ADR-037): `sandbox` and `sepay`.
         `sandbox` is served only when APP_ENV is `development` or `test` (404 otherwise). Signature: header
         X-Sandbox-Signature = hex(HMAC-SHA256(secret, raw body)); body is the JSON below.
         `sepay` is served only when SEPAY_WEBHOOK_SECRET is set (404 when empty; production keeps it empty, Test mode only).
@@ -452,7 +452,7 @@ paths:
   /dev/simulate-payment:
     post:
       x-phase: 2
-      summary: Dev/demo only (served only when APP_ENV is development or test, ADR-034 D8; 404 elsewhere) — run the real pipeline for the caller's order
+      summary: Dev/demo only (served only when APP_ENV is development or test, ADR-037 D8; 404 elsewhere) — run the real pipeline for the caller's order
       description: |
         FIAT_QR: builds and signs a sandbox webhook. ONCHAIN_WALLET: synthesizes a payment.chain_confirmed.
         `amount` / `content` overrides let demos show mismatches.

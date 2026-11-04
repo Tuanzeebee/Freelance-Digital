@@ -48,4 +48,4 @@ Mỗi dòng có ADR trong `docs/decisions/`; đọc ADR trước khi đổi hàn
 - **Header và thông báo chat (ADR-026):** header hiện avatar thật của session. Đọc chat chỉ xóa thông báo khớp tới read sequence. Bấm chuông mở đúng conversation ID, kể cả thread cũ, không đổi role. Header public và workspace dùng chung `UserProfileDropdown`; logout nằm trong menu đó.
 - **Hydration (ADR-027):** markup đầu tiên của server và client giống hệt nhau. Animation loading dùng biến thể CSS `motion-safe` / `motion-reduce`; DOM ban đầu không rẽ nhánh theo reduced-motion của trình duyệt.
 - **Root của app** là `<section id="prova-root">`: React runtime đóng gói có thể nhầm một `div` bị chèn vào đầu `body` là root. Header và page vẫn server-render; giữ test hồi quy hydration với node lạ. Navbar giữ công tắc theme và tóm tắt tài khoản; sidebar workspace không lặp lại hai widget này.
-- **Khu vực khác:** liên kết/gỡ ví ADR-029 · trang bảo mật, 2FA ADR-032 · KYC duyệt thủ công ADR-033 · thanh toán VietQR, SePay ADR-011, ADR-034.
+- **Khu vực khác:** liên kết/gỡ ví ADR-029 · trang bảo mật, 2FA ADR-032 · KYC duyệt thủ công ADR-033 · thanh toán VietQR, SePay ADR-011, ADR-037.

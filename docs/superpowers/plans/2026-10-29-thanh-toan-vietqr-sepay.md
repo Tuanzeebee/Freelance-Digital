@@ -59,8 +59,8 @@
 
 | # | Nội dung | Trạng thái |
 |---|---|---|
-| D1 | HMAC-SHA256 trên raw body, chuỗi ký `{timestamp}.{raw_body}`, header `X-SePay-Signature: sha256=<hex>` + `X-SePay-Timestamp`, so sánh `hmac.Equal`. Chỉ nhận HMAC. Secret Test và Live tách riêng; Live nằm trong Vault | **Đã xác nhận** (E1) (ADR-034, bằng chứng 02/11) |
-| D2' | Cửa sổ timestamp | **±300 s** (retry được ký lại, E1) (ADR-034, bằng chứng 02/11) |
+| D1 | HMAC-SHA256 trên raw body, chuỗi ký `{timestamp}.{raw_body}`, header `X-SePay-Signature: sha256=<hex>` + `X-SePay-Timestamp`, so sánh `hmac.Equal`. Chỉ nhận HMAC. Secret Test và Live tách riêng; Live nằm trong Vault | **Đã xác nhận** (E1) (ADR-037, bằng chứng 02/11) |
+| D2' | Cửa sổ timestamp | **±300 s** (retry được ký lại, E1) (ADR-037, bằng chứng 02/11) |
 | D3 | Chữ ký trước; sau đó `transferType != "in"` hoặc `accountNumber` khác STK nhận → 200 ignored, không ghi gì. Cấu hình SePay chỉ "Money in" | Đã chốt |
 | D4 | Mã đơn lấy từ `content` bằng `FindOrderCodes`; tắt Skip-without-code; giao dịch không khớp vào `unmatched`. Rủi ro dùng chung STK ghi ở RUNBOOK | Đã chốt |
 | D5 | `transactionDate` parse theo `FixedZone("ICT", 7*3600)` → UTC | Đã chốt |
@@ -69,10 +69,10 @@
 | D8 | Webhook sandbox chỉ bật khi `APP_ENV` ∈ {`development`, `test`}; còn lại 404. Bỏ luật bắt buộc `SANDBOX_WEBHOOK_SECRET` ở production | Đã chốt |
 | D9 | Production + SePay bật mà `VIETQR_ACCOUNT_NO = 0000000000` hoặc `VIETQR_ACCOUNT_NAME = FDASMART SANDBOX` → không khởi động | Đã chốt |
 | D10 | Không lọc IP trong app; allowlist IP SePay trên Cloudflare WAF là điều kiện production; người phụ trách vận hành production giữ danh sách | Đã chốt |
-| D11 | ADR-034 (Proposed) tuyên bố không cho phép tiền thật, không thay thế ADR-011 | Đã chốt |
+| D11 | ADR-037 (Proposed) tuyên bố không cho phép tiền thật, không thay thế ADR-011 | Đã chốt |
 | D12 | Chỉ thêm `provider_ref` (= `referenceCode`); không lưu toàn bộ payload | Đã chốt hướng; migration S1 chờ duyệt |
 | D13 | Đối soát tự động là điều kiện bắt buộc trước tiền thật; đối soát tay chỉ bổ sung | Đã chốt; plan riêng |
-| D14 | Body trả về cho SePay; nếu cần ngoại lệ thì chỉ cho route `/payments/webhook/sepay` | **Giữ envelope chuẩn** (E3) (ADR-034, bằng chứng 02/11) |
+| D14 | Body trả về cho SePay; nếu cần ngoại lệ thì chỉ cho route `/payments/webhook/sepay` | **Giữ envelope chuẩn** (E3) (ADR-037, bằng chứng 02/11) |
 | D15 | Trùng `id` mà payload khác → log `ALERT` + metric, không đổi tiền/trạng thái | Đề xuất, chạy ở Phần 3 |
 | D16 | Không lưu request chưa xác thực vào DB; log metadata tối thiểu + metric `escrow_webhook_rejected_total{provider,reason}` | Đề xuất, chạy ở Phần 3 |
 
@@ -221,15 +221,15 @@ func TestWebhook_SePayWorksWhenSandboxOff(t *testing.T)                // tới 
 - [ ] **Step 3:** Rebuild escrow-service (một mình), chạy `python e2e_escrow.py`. Expected: **85/85**.
 - [ ] **Step 4: Commit** `test(escrow-service): SePay webhook end to end and funding without payer account`.
 
-### Task 6: ADR-034 và tài liệu
+### Task 6: ADR-037 và tài liệu
 
-**Files:** Create `docs/decisions/034-sepay-bank-transfer-provider.md`; Modify `services/escrow-service/HANDOVER.md`, `RUNBOOK.md`, `api/openapi.yaml:392-396`, `CLAUDE.md` (dòng Module 05).
+**Files:** Create `docs/decisions/037-sepay-bank-transfer-provider.md`; Modify `services/escrow-service/HANDOVER.md`, `RUNBOOK.md`, `api/openapi.yaml:392-396`, `CLAUDE.md` (dòng Module 05).
 
-- [ ] **Step 1: ADR-034** (Proposed). Câu mở đầu: "**ADR này không cho phép nhận tiền thật và không thay thế ADR-011.** Điều kiện ADR-011 §3 giữ nguyên: phải có tư vấn pháp lý trước khi chạy tiền thật; bật tiền thật cần một ADR mới." Nội dung: D1–D16, câu hỏi mở, checklist production.
+- [ ] **Step 1: ADR-037** (Proposed). Câu mở đầu: "**ADR này không cho phép nhận tiền thật và không thay thế ADR-011.** Điều kiện ADR-011 §3 giữ nguyên: phải có tư vấn pháp lý trước khi chạy tiền thật; bật tiền thật cần một ADR mới." Nội dung: D1–D16, câu hỏi mở, checklist production.
 - [ ] **Step 2: HANDOVER** §1 (thêm `sepay`), §3 (`sepay.go`), §4 (sandbox chỉ dev/test), §6 (tiền ra, thiếu STK, retry ~33 phút), §7 (provider đã code chưa bật tiền thật; đối soát tự động; S2; S3).
 - [ ] **Step 3: RUNBOOK** playbook: bật SePay Test mode; đổi secret (xong trong ~33 phút, quá thì replay); IP allowlist (người phụ trách vận hành production, kiểm trang IP SePay hằng tháng + khi có thông báo, thêm IP mới trước gỡ cũ sau, ghi nhật ký thay đổi); rủi ro dùng chung STK; đối soát tay hằng ngày (bổ sung).
 - [ ] **Step 4: openapi** `enum: [sandbox, sepay]`, sandbox chỉ dev/test, response `ignored`, body theo D14.
-- [ ] **Step 5: Commit** `docs(escrow-service): ADR-034 SePay provider, handover and runbook`.
+- [ ] **Step 5: Commit** `docs(escrow-service): ADR-037 SePay provider, handover and runbook`.
 - [ ] **Step 6: UAT Test mode** (owner): TT10 khởi động với secret test; TT11 tiền vào đúng → tự "Đã thanh toán", tải được; TT12 sai số tiền → đơn `AWAITING_PAYMENT`, refund `REQUESTED` `amount_mismatch`; TT13 tiền ra → không đổi gì; TT14 đổi secret → 401 rồi retry thành công; TT15 endpoint trả 500 ba lần rồi nhận → trả đúng một lần; TT16 replay giao dịch đã thành công → `duplicate`.
 
 **⏸ Checkpoint 2B.**

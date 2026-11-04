@@ -1,7 +1,7 @@
 # escrow-service / escrow-worker — Runbook
 
 On-call guide for Module 05 (spec: [05_ESCROW_TRANSACTIONS.md](../asset-service/05_ESCROW_TRANSACTIONS.md),
-decisions: [ADR-004](../../docs/decisions/004-escrow-dual-rail.md), SePay provider: [ADR-034](../../docs/decisions/034-sepay-bank-transfer-provider.md)).
+decisions: [ADR-004](../../docs/decisions/004-escrow-dual-rail.md), SePay provider: [ADR-037](../../docs/decisions/037-sepay-bank-transfer-provider.md)).
 Kubernetes: `infrastructure/k8s/deployments/{escrow-service,escrow-worker}.yaml`, config
 `infrastructure/k8s/configmaps/escrow-config.yaml`, secrets `escrow-secrets` + `blockchain-secrets` (Vault).
 Dashboard: Grafana "Freelance Digital - Escrow" (`monitoring/grafana/dashboards/escrow.json`).
@@ -68,14 +68,14 @@ increase(escrow_queue_messages_total{result="dead"}[15m]) > 0
 ## 3. Playbooks
 
 ### Webhooks stopped / all rejected
-- `401 BAD_SIGNATURE` spike: the webhook secret differs from the provider's (`SEPAY_WEBHOOK_SECRET` for `sepay`, `SANDBOX_WEBHOOK_SECRET` for `sandbox`), or the delivery timestamp is more than 300 s from the server clock (SePay re-signs every retry, so a stale timestamp means clock drift or a replayed capture). Rejected webhooks are logged as `AUDIT webhook <provider> rejected` with the gateway-side IP (the app sees the gateway container, not the real caller, until trusted client IP is wired; ADR-034 §6). See "Rotate the SePay webhook secret".
+- `401 BAD_SIGNATURE` spike: the webhook secret differs from the provider's (`SEPAY_WEBHOOK_SECRET` for `sepay`, `SANDBOX_WEBHOOK_SECRET` for `sandbox`), or the delivery timestamp is more than 300 s from the server clock (SePay re-signs every retry, so a stale timestamp means clock drift or a replayed capture). Rejected webhooks are logged as `AUDIT webhook <provider> rejected` with the gateway-side IP (the app sees the gateway container, not the real caller, until trusted client IP is wired; ADR-037 §6). See "Rotate the SePay webhook secret".
 - No webhooks at all: check the provider dashboard and that the gateway route `POST /api/v1/payments/webhook/:provider` is reachable (it is public; only the signature authenticates it).
 - 5xx: do not rely on a retry (see the next item: Test mode retried once, ~61 s later). Webhooks are idempotent per `(provider, txn_id)`, so a redelivery, whenever it comes, is safe.
-- **Do not count on SePay auto-retry.** The docs promise 8 attempts over ~33 minutes, but in Test mode (02/11/2026, evidence E1) SePay retried **once, ~61 s after the first attempt**, then stopped. Live is unverified (ADR-034 Q17). Any outage of the endpoint longer than ~1 minute therefore needs a **manual Replay** from the SePay delivery log (my.sepay.vn) or reconciliation. Replays and retries keep the same transaction `id`, so they are safe (`duplicate`). Whether a manual Replay is re-signed is not yet verified (experiment E2): a replay of an old delivery signed with its original timestamp would be rejected as stale (`401`) by the 300 s window, so record the outcome of E2 before relying on Replay.
-- Money that reached the bank while webhooks were down arrives only if the provider redelivers. There is no automatic statement reconcile yet (ADR-034 D13, separate plan; it is mandatory before real money). Until then, compare the SePay transaction list with `escrow.payments` by hand (see "Daily manual reconciliation").
+- **Do not count on SePay auto-retry.** The docs promise 8 attempts over ~33 minutes, but in Test mode (02/11/2026, evidence E1) SePay retried **once, ~61 s after the first attempt**, then stopped. Live is unverified (ADR-037 Q17). Any outage of the endpoint longer than ~1 minute therefore needs a **manual Replay** from the SePay delivery log (my.sepay.vn) or reconciliation. Replays and retries keep the same transaction `id`, so they are safe (`duplicate`). Whether a manual Replay is re-signed is not yet verified (experiment E2): a replay of an old delivery signed with its original timestamp would be rejected as stale (`401`) by the 300 s window, so record the outcome of E2 before relying on Replay.
+- Money that reached the bank while webhooks were down arrives only if the provider redelivers. There is no automatic statement reconcile yet (ADR-037 D13, separate plan; it is mandatory before real money). Until then, compare the SePay transaction list with `escrow.payments` by hand (see "Daily manual reconciliation").
 
 ### Enable SePay Test mode (dev/staging only)
-Test mode means SePay's virtual account; no real money. It does **not** permit real money (ADR-034, ADR-011 §3).
+Test mode means SePay's virtual account; no real money. It does **not** permit real money (ADR-037, ADR-011 §3).
 1. In my.sepay.vn Test mode, create a webhook: event **Money in** only, JSON, authentication **HMAC-SHA256**, **Auto retry** on, **Skip transactions without payment code off** (our order code `FDA…` is found in the transfer content by escrow itself, not by SePay's `code`). URL `https://<host>/api/v1/payments/webhook/sepay` (public HTTPS; use a tunnel only while testing and close it afterwards).
 2. Put the Test secret in the environment of escrow-service (`SEPAY_WEBHOOK_SECRET`; never in git) and set `VIETQR_ACCOUNT_NO` to the account SePay watches. The service refuses to start if the secret is set and `VIETQR_ACCOUNT_NO` is not set explicitly. The dev compose default is the placeholder `0000000000`: override it with the Test-mode bank account number (e.g. the SePay Test account), or every delivery is ignored (`200 ignored`, no funding) because the account does not match. Surrounding whitespace is trimmed.
 3. Restart escrow-service. Check: `POST` an unsigned body to the route returns `401 BAD_SIGNATURE` (404 `UNKNOWN_PROVIDER` means the secret did not load). A "Test send" from the dashboard has `id = 0` and returns `400 BAD_PAYLOAD`: that is expected.
@@ -89,7 +89,7 @@ The app accepts one secret at a time, so there is a window in which a delivery s
 4. Confirm with one signed test delivery (`200`), then compare the day's SePay transactions with `escrow.payments`.
 Do not rely on a ~33-minute auto-retry window to catch the gap.
 
-### IP allowlist for the webhook (production precondition, ADR-034 D10)
+### IP allowlist for the webhook (production precondition, ADR-037 D10)
 The app does not filter IPs; the allowlist of SePay's source IPs sits on the Cloudflare WAF in front of `/api/v1/payments/webhook/sepay`.
 - Owner: the production operations lead keeps the list.
 - Check the SePay IP page monthly and whenever SePay announces a change.
