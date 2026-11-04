@@ -432,9 +432,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/landing/ShowcaseSection.tsx": {
-    "mtime": 1789580825.597785,
-    "seen": 1793770224.2350256,
-    "ast_hash": "569abaab1d433b9b8385e6409c07ec35",
+    "mtime": 1793807635.0867014,
+    "seen": 1793807742.946756,
+    "ast_hash": "0ad88005508320fe2b964a078e9edcd2",
     "semantic_hash": ""
   },
   "apps/web/app/components/landing/StatTicker.tsx": {
@@ -528,9 +528,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/presentation/NFT3DShowcase.tsx": {
-    "mtime": 1789580857.433325,
-    "seen": 1793770224.2350256,
-    "ast_hash": "74076b48ea037c6f8a47300b274b2832",
+    "mtime": 1793808099.0586736,
+    "seen": 1793808166.4575799,
+    "ast_hash": "f2e707e16ae4ac8446a60f0ae5eddaf3",
     "semantic_hash": ""
   },
   "apps/web/app/components/presentation/UIPresentation.tsx": {
@@ -10929,6 +10929,66 @@
     "mtime": 1793799359.307178,
     "seen": 1793799902.2214935,
     "ast_hash": "27252d216b0055511d582b8f9282efa5",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/presentation/NFT3DShowcase.test.tsx": {
+    "mtime": 1793808099.2336757,
+    "seen": 1793808166.4575799,
+    "ast_hash": "9cb36c7edf07a22d86a70595dceb517a",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/plans/2026-11-04-landing-showcase.md": {
+    "mtime": 1793808145.3584404,
+    "seen": 1793808166.6216824,
+    "ast_hash": "35e6c8a5ac5afa99d53277c9a6c4dc29",
+    "semantic_hash": ""
+  },
+  "BackgroundShowcase.png": {
+    "mtime": 1793806148.769247,
+    "seen": 1793806970.5001209,
+    "ast_hash": "a5ec081fa5098bdcf2e0a06dd6952d08",
+    "semantic_hash": ""
+  },
+  "Showcase.png": {
+    "mtime": 1793806158.6709158,
+    "seen": 1793806970.5001209,
+    "ast_hash": "e7a880234536bc6cc38395099170dd70",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/showcase/background.webp": {
+    "mtime": 1793807643.472716,
+    "seen": 1793807743.2974708,
+    "ast_hash": "b84811168b7a3627debc186240eda0d8",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/showcase/blue-ribbon.webp": {
+    "mtime": 1793807677.4943652,
+    "seen": 1793807743.2974708,
+    "ast_hash": "82697668b6322a1fa97e5a0e46bab7c4",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/showcase/background.webp.json": {
+    "mtime": 1793807718.8794053,
+    "seen": 1793807743.0024326,
+    "ast_hash": "c6f8d3b36624e45c63d9dcc89101fbc7",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/showcase/blue-ribbon.webp.json": {
+    "mtime": 1793807718.8834329,
+    "seen": 1793807743.0024326,
+    "ast_hash": "7904a92a11d26ad8092ac2656ed6a130",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/showcase/crystal-peak.webp.json": {
+    "mtime": 1793807718.887442,
+    "seen": 1793807743.0024326,
+    "ast_hash": "c3913d123d67fa0cc6ae7f3e82d95478",
+    "semantic_hash": ""
+  },
+  "apps/web/public/images/showcase/crystal-peak.webp": {
+    "mtime": 1793807698.6401968,
+    "seen": 1793807743.2974708,
+    "ast_hash": "c5dddc727452e2b384453b93b085967a",
     "semantic_hash": ""
   },
   "package-lock.json": {
