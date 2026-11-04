@@ -19,7 +19,7 @@ const HEADER = ['id', 'display_name', 'username', 'email', 'status', 'is_banned'
 
 const PROPOSALS: ListPreset = { dataset: 'proposals', columns: ['job_id', 'price_vnd', 'days', 'status', 'client_status', 'created_at', 'id'], filters: [] };
 const CONTRACTS: ListPreset = { dataset: 'contracts', columns: ['job_id', 'client_id', 'freelancer_id', 'status', 'rights_kind', 'signed_at', 'created_at', 'id'], filters: [] };
-const KYC: ListPreset = { dataset: 'kyc_submissions', columns: ['doc_type', 'status', 'reject_code', 'submitted_at', 'reviewed_at', 'reviewed_by', 'id'], filters: [] };
+const KYC: ListPreset = { dataset: 'kyc_submissions', columns: ['submitted_at', 'doc_type', 'status', 'reject_code', 'reviewed_at', 'reviewed_by', 'id'], filters: [] };
 
 type TabId = 'jobs' | 'proposals' | 'contracts' | 'assets' | 'orders' | 'cases' | 'kyc';
 interface Part { preset: ListPreset; column: string; title?: [string, string] }
