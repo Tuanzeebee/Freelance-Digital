@@ -23,7 +23,9 @@ install -d -o deploy -g deploy -m 750 /opt/fdasmart/production   # or staging
 As `deploy`: copy `.env.production.example` to `/opt/fdasmart/<env>/.env`, fill
 every value (see its comments; random keys e.g. `openssl rand -hex 32`), `chmod 600`. Leave `IMAGE_REGISTRY` and
 `IMAGE_TAG` empty: `deploy.sh` sets them. Open ports 22, 3000 (web), 8080 (gateway),
-9000 (MinIO); everything else listens on 127.0.0.1.
+9000 (MinIO), and for chat calls (ADR-034) 3478/udp, 3478/tcp and 49160-49200/udp (coturn); the
+TURN host record (`TURN_PUBLIC_HOST`) must be DNS-only, Cloudflare does not proxy UDP. Everything
+else listens on 127.0.0.1.
 
 **SSH key** (on your machine, never on the server or in git):
 

@@ -395,7 +395,7 @@ services:
     entrypoint: >
       /bin/sh -c "
       mc alias set local http://minio:9000 $${MINIO_ROOT_USER:-prova} $${MINIO_ROOT_PASSWORD:-prova-dev-secret} &&
-      mc mb --ignore-existing local/asset-staging local/asset-originals local/asset-media local/dispute-staging local/dispute-evidence local/job-staging local/job-attachments local/kyc-documents &&
+      mc mb --ignore-existing local/asset-staging local/asset-originals local/asset-media local/dispute-staging local/dispute-evidence local/job-staging local/job-attachments local/kyc-documents local/chat-staging local/chat-attachments &&
       mc anonymous set none local/asset-staging &&
       mc anonymous set none local/asset-originals &&
       mc anonymous set none local/asset-media &&
@@ -404,6 +404,9 @@ services:
       mc anonymous set none local/job-staging &&
       mc anonymous set none local/job-attachments &&
       mc anonymous set none local/kyc-documents &&
+      mc anonymous set none local/chat-staging &&
+      mc anonymous set none local/chat-attachments &&
+      mc ilm rule add --expire-days 1 local/chat-staging &&
       mc ilm rule add --expire-days 45 local/kyc-documents &&
       mc ilm rule add --expire-days 1 local/asset-staging &&
       mc ilm rule add --expire-days 1 local/dispute-staging &&
@@ -526,6 +529,17 @@ services:
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
       INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
       APP_ENV: development
+      # Chat attachments (ADR-034): browser PUTs to chat-staging, the service scans and moves clean
+      # files to chat-attachments. Without clamav (profile worker) uploads answer 503, never unscanned.
+      MINIO_ENDPOINT: minio:9000
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-localhost:9000}
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-prova}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-prova-dev-secret}
+      CLAMD_ADDR: clamav:3310
+      # Calls: STUN finds a direct path; the local coturn relays when there is none.
+      CHAT_STUN_URLS: stun:stun.l.google.com:19302
+      CHAT_TURN_URLS: turn:${TURN_PUBLIC_HOST:-localhost}:3478?transport=udp,turn:${TURN_PUBLIC_HOST:-localhost}:3478?transport=tcp
+      CHAT_TURN_SECRET: ${CHAT_TURN_SECRET:-prova-dev-turn-secret}
     depends_on:
       redis:
         condition: service_healthy
@@ -535,6 +549,38 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+      minio-init:
+        condition: service_completed_successfully
+
+  coturn:
+    # TURN relay for chat calls (ADR-034): media between two browsers that cannot reach each other
+    # directly (4G, company NAT). Credentials are short-lived HMACs minted by notification-service
+    # from the shared static-auth-secret; private and loopback peers are refused so the relay cannot
+    # be used to reach internal hosts.
+    image: coturn/coturn:4.6.3
+    mem_limit: 128m
+    ports: ["3478:3478/udp", "3478:3478/tcp", "49160-49200:49160-49200/udp"]
+    command:
+      - -n
+      - --log-file=stdout
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49200
+      - --use-auth-secret
+      - --static-auth-secret=${CHAT_TURN_SECRET:-prova-dev-turn-secret}
+      - --realm=${TURN_REALM:-prova.local}
+      - --external-ip=${TURN_EXTERNAL_IP:-127.0.0.1}
+      - --fingerprint
+      - --no-cli
+      - --no-tls
+      - --no-dtls
+      - --no-multicast-peers
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
 
   # ---------- Observability ----------
   prometheus:

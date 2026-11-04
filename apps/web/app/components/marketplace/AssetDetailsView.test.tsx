@@ -17,7 +17,7 @@ const fixture = vi.hoisted(() => ({
   } as import('@/lib/assets').PublicAsset | import('@/lib/assets').Asset,
   list: vi.fn(), unlist: vi.fn(),
   session: { accountId: 'buyer-ui' } as { accountId: string } | null,
-  openConversation: vi.fn(), requestOpen: vi.fn(),
+  openConversation: vi.fn(), openConversationAbout: vi.fn(), requestOpen: vi.fn(),
 }));
 vi.mock('@/lib/session', async (original) => ({
   ...await original<typeof import('@/lib/session')>(),
@@ -26,6 +26,7 @@ vi.mock('@/lib/session', async (original) => ({
 vi.mock('@/lib/chat', async (original) => ({
   ...await original<typeof import('@/lib/chat')>(),
   openConversation: fixture.openConversation,
+  openConversationAbout: fixture.openConversationAbout,
 }));
 vi.mock('@/lib/nav', async (original) => ({
   ...await original<typeof import('@/lib/nav')>(),
@@ -96,16 +97,26 @@ describe('AssetDetailsView', () => {
     } finally { fixture.asset = publicAsset; }
   });
 
-  it('opens a chat with the seller on the messages tab', async () => {
-    fixture.openConversation.mockResolvedValueOnce({ id: 'conv-1' });
+  it('opens a chat with the seller about this asset on the messages tab', async () => {
+    fixture.openConversationAbout.mockResolvedValueOnce({ id: 'conv-1', context: null });
     render(<AssetDetailsView lang="EN" assetId="asset-ui" onBack={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Message seller' }));
-    await waitFor(() => expect(fixture.requestOpen).toHaveBeenCalledWith({ tab: 'messages', conversationId: 'conv-1' }));
+    await waitFor(() => expect(fixture.requestOpen).toHaveBeenCalledWith({ tab: 'messages', conversationId: 'conv-1', chatContext: 'asset:asset-ui' }));
+    expect(fixture.openConversationAbout).toHaveBeenCalledWith({ kind: 'asset', id: 'asset-ui' }, undefined);
+  });
+
+  it('falls back to a plain chat when the asset cannot be a chat topic', async () => {
+    const { ApiError } = await import('@/lib/api');
+    fixture.openConversationAbout.mockRejectedValueOnce(new ApiError(404, 'NOT_FOUND', 'nope'));
+    fixture.openConversation.mockResolvedValueOnce({ id: 'conv-2' });
+    render(<AssetDetailsView lang="EN" assetId="asset-ui" onBack={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Message seller' }));
+    await waitFor(() => expect(fixture.requestOpen).toHaveBeenCalledWith({ tab: 'messages', conversationId: 'conv-2' }));
     expect(fixture.openConversation).toHaveBeenCalledWith('seller-ui');
   });
 
   it('says so when the chat cannot be opened', async () => {
-    fixture.openConversation.mockRejectedValueOnce(new Error('down'));
+    fixture.openConversationAbout.mockRejectedValueOnce(new Error('down'));
     fixture.requestOpen.mockClear();
     render(<AssetDetailsView lang="EN" assetId="asset-ui" onBack={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Message seller' }));
