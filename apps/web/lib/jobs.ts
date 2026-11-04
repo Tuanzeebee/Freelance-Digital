@@ -1141,3 +1141,8 @@ export function aiPriceTiers(
     ? { economy: [s.p25, s.p25], recommended: [s.p50, s.p50], premium: [s.p75, s.p75] }
     : { economy: [s.p25, s.p50], recommended: [s.p25, s.p75], premium: [s.p50, s.p75] };
 }
+
+/** A moderator or admin closes someone else's job (POST /moderation/jobs/:id/close). */
+export function moderationCloseJob(id: string, reason: string) {
+  return api<Job>(`/moderation/jobs/${id}/close`, { method: 'POST', body: { reason } });
+}

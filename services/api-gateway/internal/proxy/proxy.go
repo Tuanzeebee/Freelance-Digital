@@ -61,6 +61,7 @@ type Config struct {
 //   - GET /ws                          notification-service WebSocket (ws.go): token in a
 //     (D7, D8, D11)                    "bearer." subprotocol, 10 opens/min per account
 //   - GET /profile-cards               user-service, require access token, 120/min per account
+//   - POST /admin/query                user-service, require access token, 120/min per account (ADR-036)
 //   - /profiles/me*, /reviews, rest    require access token
 func Register(app *fiber.App, cfg Config) {
 	if cfg.UserServiceURL == "" {
@@ -123,6 +124,8 @@ func Register(app *fiber.App, cfg Config) {
 	// KYC reviewers: user-service checks the KYC_REVIEW_ALL permission itself.
 	api.All("/admin/kyc", cfg.RequireAuth, perAccountLimit(120), user)
 	api.All("/admin/kyc/*", cfg.RequireAuth, perAccountLimit(120), user)
+	// Prova Admin (ADR-036): one call carries up to 25 queries; user-service checks ADMIN_VIEW_ALL.
+	api.Post("/admin/query", cfg.RequireAuth, perAccountLimit(120), user)
 
 	// -- dispute-service violation reports (Module 06 Phase 5): guests may
 	// report (they confirm by email). Before the /assets/* block below.

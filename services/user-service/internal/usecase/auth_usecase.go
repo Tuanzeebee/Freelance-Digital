@@ -194,7 +194,7 @@ func (u *AuthUsecase) guardAccountLoginable(acct *entity.Account) error {
 	if acct.LockedUntil != nil && u.now().Before(*acct.LockedUntil) {
 		return ErrAccountLocked
 	}
-	if acct.IsBanned || acct.OnChainBanned {
+	if accountIsBanned(acct, u.now()) || acct.OnChainBanned {
 		return ErrAccountBanned
 	}
 	switch acct.Status {

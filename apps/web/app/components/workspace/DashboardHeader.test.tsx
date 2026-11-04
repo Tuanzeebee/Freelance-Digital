@@ -5,7 +5,7 @@ import DashboardHeader from './DashboardHeader';
 import { useOpenRequests } from '../../../lib/nav';
 vi.mock('../notifications/NotificationBell',()=>({default:()=>null}));
 const m=vi.hoisted(()=>({avatar:'https://example.com/avatar.jpg'}));
-vi.mock('../../../lib/session',()=>({useSession:()=>({accountId:'self',displayName:'Real User',email:'',wallets:['0x123'],avatarUrl:m.avatar})}));
+vi.mock('../../../lib/session',async orig=>({...await orig<typeof import('../../../lib/session')>(),useSession:()=>({accountId:'self',displayName:'Real User',email:'',wallets:['0x123'],avatarUrl:m.avatar})}));
 vi.mock('../../../lib/profile',()=>({initialsOf:()=> 'RU',useMyProfile:()=>({data:{kyc_status:'none'}})}));
 afterEach(cleanup);
 describe('account menu links',()=>{

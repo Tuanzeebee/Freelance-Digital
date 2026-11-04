@@ -23,7 +23,7 @@ import ClientCloseJob from '../client/ClientCloseJob';
 import EscrowView from './EscrowView';
 import DisputeView from '../admin/DisputeView';
 import KycReviewView from '../admin/KycReviewView';
-import AdminWorkspaceView from '../admin/AdminWorkspaceView';
+import WorkspaceShell from './WorkspaceShell';
 import ContractsView from '../contracts/ContractsView';
 import InProgressView from '../contracts/InProgressView';
 
@@ -48,7 +48,6 @@ import ForgotPasswordView from '../auth/ForgotPasswordView';
 import SpendingDashboardView from './SpendingDashboardView';
 import StakeOverviewView from '../wallet/StakeOverviewView';
 import FinancialReportExportView from './FinancialReportExportView';
-import UserManagementView from '../admin/UserManagementView';
 import { useJob, type Job, type JobView } from '../../../lib/jobs';
 import { readNav, useOpenRequests, writeNav } from '@/lib/nav';
 
@@ -69,7 +68,6 @@ import {
   Brain,
   List,
   FileCheck,
-  UserCheck,
   Star,
   Trash2,
   ShieldAlert,
@@ -90,19 +88,18 @@ interface DashboardViewProps {
   theme: 'light' | 'dark';
   setTheme?: (theme: 'light' | 'dark') => void;
   initialActiveSidebar?: string;
-  initialUserRole?: 'client' | 'freelancer' | 'admin';
+  initialUserRole?: 'client' | 'freelancer';
 }
 
 export default function DashboardView({ 
   lang, 
-  onBack, 
   theme,
   setTheme,
   initialActiveSidebar,
   initialUserRole
 }: DashboardViewProps) {
-  // Dual-role selection: 'client', 'freelancer', or 'admin' matching mockup roles
-  const [userRole, setUserRole] = useState<'client' | 'freelancer' | 'admin'>(initialUserRole || 'client');
+  // Dual-role selection; Prova Admin is its own view (ClientLayout, isAdmin).
+  const [userRole, setUserRole] = useState<'client' | 'freelancer'>(initialUserRole || 'client');
   
   // Active sub-page tab state. Default depends on the active role
   const [activeSidebar, setActiveSidebarState] = useState<string>(initialActiveSidebar || (initialUserRole === 'freelancer' ? 'job-recommendations' : 'post-job'));
@@ -404,278 +401,111 @@ export default function DashboardView({
     }
   }[lang];
 
-  if (userRole === 'admin') {
-    return (
-      <AdminWorkspaceView 
-        lang={lang} 
-        theme={theme} 
-        setTheme={setTheme}
-        onBack={onBack ? onBack : () => {
-          setUserRole('client');
-          setActiveSidebar('post-job');
-        }} 
-      />
-    );
-  }
+  const roleSwitch = (mobile: boolean) => (
+    <div className={mobile
+      ? 'bg-slate-100/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-xl p-1 flex items-center gap-1'
+      : 'bg-slate-50 dark:bg-slate-900/40 border border-slate-200/60 dark:border-slate-800 rounded-xl p-1 relative flex items-center gap-1'}>
+      {([['client', 'post-job', '🏢 Client'], ['freelancer', 'job-list', '💻 Free']] as const).map(([role, tab, label]) => (
+        <button
+          key={role}
+          onClick={() => {
+            setUserRole(role);
+            setActiveSidebar(tab);
+          }}
+          className={`flex-1 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer text-center ${
+            userRole === role
+              ? (mobile ? 'bg-blue-600 text-white shadow-xs' : 'bg-blue-600 text-white shadow-sm')
+              : (mobile ? 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200' : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200')
+          }`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+  const roleItems = userRole === 'client' ? [
+    { id: 'post-job', label: lang === 'VN' ? "Đăng Job mới" : "Post Job", icon: PlusCircle },
+    { id: 'manage-jobs', label: lang === 'VN' ? "Quản lý Job" : "Manage Jobs", icon: List },
+    { id: 'ai-matching', label: lang === 'VN' ? "AI Matching Engine" : "AI Match Engine", icon: Brain },
+    { id: 'close-job', label: lang === 'VN' ? "Đóng / Xóa Job" : "Close / Delete Job", icon: Trash2 },
+    { id: 'contracts', label: lang === 'VN' ? "Hợp đồng" : "Contracts", icon: FileText },
+    { id: 'messages', label: lang === 'VN' ? "Tin nhắn" : "Messages", icon: MessageSquare, badge: chatUnread ? String(chatUnread) : undefined },
+    { id: 'spending', label: lang === 'VN' ? "Spending Dashboard" : "Spending Dashboard", icon: DollarSign },
+    { id: 'wallet', label: lang === 'VN' ? "Ví & Thanh toán" : "Recruiter Wallet", icon: Wallet },
+    { id: 'financial-report', label: lang === 'VN' ? "Export Báo cáo tài chính" : "Financial Report", icon: FileSpreadsheet },
+    { id: 'escrow', label: lang === 'VN' ? "Giao dịch bảo chứng" : "Escrow Security", icon: ShieldCheck },
+    { id: 'transactions', label: lang === 'VN' ? "Lịch sử giao dịch" : "Transaction History", icon: Clock },
+    { id: 'disputes', label: lang === 'VN' ? "Tranh chấp & Bản quyền" : "Disputes & Copyright", icon: ShieldAlert },
+    ...kycReviewItem,
+    { id: 'settings', label: lang === 'VN' ? "Cài đặt" : "Settings", icon: Settings }
+  ] : [
+    { id: 'job-recommendations', label: lang === 'VN' ? "Job Recommendations" : "Job Recommend", icon: Star },
+    { id: 'job-list', label: lang === 'VN' ? "Danh sách Job" : "Job Board", icon: List },
+    { id: 'my-proposals', label: lang === 'VN' ? "Đề xuất của tôi" : "My proposals", icon: Send },
+    { id: 'invitations', label: lang === 'VN' ? "Lời mời" : "Invitations", icon: Mail },
+    { id: 'contracts', label: lang === 'VN' ? "Hợp đồng" : "Contracts", icon: FileText },
+    { id: 'in-progress', label: lang === 'VN' ? "Đang làm" : "In progress", icon: ListChecks },
+    { id: 'messages', label: lang === 'VN' ? "Tin nhắn" : "Messages", icon: MessageSquare, badge: chatUnread ? String(chatUnread) : undefined },
+    { id: 'profile', label: lang === 'VN' ? "Hồ sơ của tôi" : "My Profile", icon: User },
+    { id: 'portfolio', label: lang === 'VN' ? "Portfolio" : "Portfolio", icon: Award },
+    { id: 'wallet', label: lang === 'VN' ? "Thu nhập & Ví" : "Earnings & Wallet", icon: Wallet },
+    { id: 'financial-report', label: lang === 'VN' ? "Export Báo cáo tài chính" : "Financial Report", icon: FileSpreadsheet },
+    { id: 'escrow', label: lang === 'VN' ? "Giao dịch bảo chứng" : "Escrow Security", icon: ShieldCheck },
+    { id: 'transactions', label: lang === 'VN' ? "Lịch sử giao dịch" : "Transaction History", icon: Clock },
+    { id: 'disputes', label: lang === 'VN' ? "Tranh chấp & Bản quyền" : "Disputes & Copyright", icon: ShieldAlert },
+    ...kycReviewItem,
+    { id: 'settings', label: lang === 'VN' ? "Cài đặt" : "Settings", icon: Settings }
+  ];
+  const assetItems = [
+    { id: 'asset-marketplace', label: lang === 'VN' ? "Marketplace" : "Marketplace", icon: ShoppingBag },
+    { id: 'asset-orders', label: lang === 'VN' ? "Đơn hàng của tôi" : "My orders", icon: FileText },
+    ...(seller ? [
+    { id: 'asset-unlist', label: lang === 'VN' ? "Tài sản của tôi" : "My assets", icon: FolderGit },
+    { id: 'asset-upload', label: lang === 'VN' ? "Đăng bán tài sản" : "Sell an asset", icon: PlusCircle },
+    { id: 'asset-update', label: lang === 'VN' ? "Sửa thông tin & giá" : "Edit details & price", icon: FileCheck },
+    { id: 'asset-preview-watermark', label: lang === 'VN' ? "Xem trước như người mua" : "Buyer preview", icon: Eye },
+    { id: 'asset-analytics', label: lang === 'VN' ? "Thống kê tài sản" : "Asset analytics", icon: TrendingUp },
+    { id: 'asset-duplicate-fork', label: lang === 'VN' ? "Phiên bản mới" : "New version", icon: PlusCircle },
+    ] : []),
+    { id: 'asset-verify-ownership', label: lang === 'VN' ? "Xác minh sở hữu" : "Verify ownership", icon: ShieldCheck },
+    { id: 'forgot-password', label: lang === 'VN' ? "Quên mật khẩu" : "Forgot Password", icon: Clock }
+  ];
+  const mobileTabs = (userRole === 'client'
+    ? [['post-job', 'Post Job'], ['ai-matching', 'AI Match'], ['contracts', 'Contracts'], ['wallet', 'Wallet'], ['transactions', 'Tx History']]
+    : [['job-list', 'Job Board'], ['contracts', 'Contracts'], ['profile', 'Profile'], ['wallet', 'Earnings'], ['transactions', 'Tx History']]
+  ).map(([id, label]) => ({ id, label, icon: List }));
+  // A sub-page keeps its menu entry lit: applicants / edit under Manage Jobs, apply under the Job Board.
+  const isActive = (id: string) => activeSidebar === id
+    || (id === 'manage-jobs' && (activeSidebar === 'job-applicants' || activeSidebar === 'edit-job'))
+    || (id === 'job-list' && activeSidebar === 'apply-job');
 
   // Class .dark chỉ nằm trên <html> (do ClientLayout + inline script quản lý).
   // Không add thêm ở wrapper này để mọi variant dark: ăn theo một nguồn duy nhất.
   return (
-    <div data-workspace-page={`${userRole}/${activeSidebar}`} data-workspace-surface="canvas" className="flex w-full min-h-screen bg-[#F4F6F9] dark:bg-[#0D111A] text-text-primary transition-colors duration-350">
-      {/* calls ring on every tab, not only while the messages tab is open (ADR-034) */}
-      {session && <CallLayer lang={lang} />}
-      
-      {/* ---------------- SIDBAR CONTAINER (Matching exact mock branding and font) ---------------- */}
-      <aside data-workspace-surface="nav" className="w-64 hidden lg:flex flex-col bg-white dark:bg-[#121824] border-r border-border-primary/60 transition-colors duration-300">
-        {/* ROLE TOGGLE SWITCHER (🏢 Client Mode vs 💻 Freelancer Mode) */}
-        <div className="p-4 border-b border-border-primary/40">
-          <div className="bg-slate-50 dark:bg-slate-900/40 border border-slate-200/60 dark:border-slate-800 rounded-xl p-1 relative flex items-center gap-1">
-            <button 
-              onClick={() => {
-                setUserRole('client');
-                setActiveSidebar('post-job');
-              }}
-              className={`flex-1 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer text-center ${
-                userRole === 'client' 
-                  ? 'bg-blue-600 text-white shadow-sm' 
-                  : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
-              }`}
-            >
-              🏢 Client
-            </button>
-            <button 
-              onClick={() => {
-                setUserRole('freelancer');
-                setActiveSidebar('job-list');
-              }}
-              className={`flex-1 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer text-center ${
-                userRole === 'freelancer' 
-                  ? 'bg-blue-600 text-white shadow-sm' 
-                  : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
-              }`}
-            >
-              💻 Free
-            </button>
-          </div>
+    <WorkspaceShell
+      page={`${userRole}/${activeSidebar}`}
+      section={lang === 'VN' ? 'Bảng điều khiển' : 'Dashboard'}
+      breadcrumb={activeSidebar}
+      roleLabel={userRole}
+      // calls ring on every tab, not only while the messages tab is open (ADR-034)
+      before={session && <CallLayer lang={lang} />}
+      top={roleSwitch(false)}
+      mobileTop={roleSwitch(true)}
+      headerRight={
+        <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[10px] font-extrabold">
+          <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+          <span>Arbitrum L2</span>
         </div>
-
-        {/* Sidebar Nav Items */}
-        <nav className="flex-1 px-4 py-4 space-y-1">
-          {/* CLIENT SIDEBAR ITEMS */}
-          {userRole === 'client' && [
-            { id: 'post-job', label: lang === 'VN' ? "Đăng Job mới" : "Post Job", icon: PlusCircle },
-            { id: 'manage-jobs', label: lang === 'VN' ? "Quản lý Job" : "Manage Jobs", icon: List },
-            { id: 'ai-matching', label: lang === 'VN' ? "AI Matching Engine" : "AI Match Engine", icon: Brain },
-            { id: 'close-job', label: lang === 'VN' ? "Đóng / Xóa Job" : "Close / Delete Job", icon: Trash2 },
-            { id: 'contracts', label: lang === 'VN' ? "Hợp đồng" : "Contracts", icon: FileText },
-            { id: 'messages', label: lang === 'VN' ? "Tin nhắn" : "Messages", icon: MessageSquare, badge: chatUnread ? String(chatUnread) : undefined },
-            { id: 'spending', label: lang === 'VN' ? "Spending Dashboard" : "Spending Dashboard", icon: DollarSign },
-            { id: 'wallet', label: lang === 'VN' ? "Ví & Thanh toán" : "Recruiter Wallet", icon: Wallet },
-            { id: 'financial-report', label: lang === 'VN' ? "Export Báo cáo tài chính" : "Financial Report", icon: FileSpreadsheet },
-            { id: 'escrow', label: lang === 'VN' ? "Giao dịch bảo chứng" : "Escrow Security", icon: ShieldCheck },
-            { id: 'transactions', label: lang === 'VN' ? "Lịch sử giao dịch" : "Transaction History", icon: Clock },
-            { id: 'disputes', label: lang === 'VN' ? "Tranh chấp & Bản quyền" : "Disputes & Copyright", icon: ShieldAlert },
-            ...kycReviewItem,
-            { id: 'settings', label: lang === 'VN' ? "Cài đặt" : "Settings", icon: Settings }
-          ].map((item) => {
-            const isActive = activeSidebar === item.id || (item.id === 'manage-jobs' && (activeSidebar === 'job-applicants' || activeSidebar === 'edit-job'));
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setActiveSidebar(item.id)}
-                className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all duration-200 cursor-pointer ${
-                  isActive 
-                    ? 'bg-brand-cobalt text-white shadow-sm' 
-                    : 'text-text-muted hover:text-text-primary hover:bg-bg-secondary/60'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <Icon className={`w-4 h-4 transition-colors ${isActive ? 'text-white' : 'text-text-muted'}`} />
-                  <span>{item.label}</span>
-                </div>
-                {item.badge && (
-                  <span className="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-brand-cobalt text-white border border-white/10">
-                    {item.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-
-          {/* FREELANCER SIDEBAR ITEMS */}
-          {userRole === 'freelancer' && [
-            { id: 'job-recommendations', label: lang === 'VN' ? "Job Recommendations" : "Job Recommend", icon: Star },
-            { id: 'job-list', label: lang === 'VN' ? "Danh sách Job" : "Job Board", icon: List },
-            { id: 'my-proposals', label: lang === 'VN' ? "Đề xuất của tôi" : "My proposals", icon: Send },
-            { id: 'invitations', label: lang === 'VN' ? "Lời mời" : "Invitations", icon: Mail },
-            { id: 'contracts', label: lang === 'VN' ? "Hợp đồng" : "Contracts", icon: FileText },
-            { id: 'in-progress', label: lang === 'VN' ? "Đang làm" : "In progress", icon: ListChecks },
-            { id: 'messages', label: lang === 'VN' ? "Tin nhắn" : "Messages", icon: MessageSquare, badge: chatUnread ? String(chatUnread) : undefined },
-            { id: 'profile', label: lang === 'VN' ? "Hồ sơ của tôi" : "My Profile", icon: User },
-            { id: 'portfolio', label: lang === 'VN' ? "Portfolio" : "Portfolio", icon: Award },
-            { id: 'wallet', label: lang === 'VN' ? "Thu nhập & Ví" : "Earnings & Wallet", icon: Wallet },
-            { id: 'financial-report', label: lang === 'VN' ? "Export Báo cáo tài chính" : "Financial Report", icon: FileSpreadsheet },
-            { id: 'escrow', label: lang === 'VN' ? "Giao dịch bảo chứng" : "Escrow Security", icon: ShieldCheck },
-            { id: 'transactions', label: lang === 'VN' ? "Lịch sử giao dịch" : "Transaction History", icon: Clock },
-            { id: 'disputes', label: lang === 'VN' ? "Tranh chấp & Bản quyền" : "Disputes & Copyright", icon: ShieldAlert },
-            ...kycReviewItem,
-            { id: 'settings', label: lang === 'VN' ? "Cài đặt" : "Settings", icon: Settings }
-          ].map((item) => {
-            const isActive = activeSidebar === item.id || (item.id === 'job-list' && activeSidebar === 'apply-job');
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setActiveSidebar(item.id)}
-                className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all duration-200 cursor-pointer ${
-                  isActive 
-                    ? 'bg-brand-cobalt text-white shadow-sm' 
-                    : 'text-text-muted hover:text-text-primary hover:bg-bg-secondary/60'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <Icon className={`w-4 h-4 transition-colors ${isActive ? 'text-white' : 'text-text-muted'}`} />
-                  <span>{item.label}</span>
-                </div>
-                {item.badge && (
-                  <span className="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-brand-cobalt text-white border border-white/10">
-                    {item.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-
-          {/* SHARED NFT ASSET HUB SECTION CATEGORY */}
-          <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800/60">
-            <p className="px-4 text-[9px] font-extrabold tracking-widest text-text-muted uppercase mb-2">
-              {lang === 'VN' ? "CHỢ TÀI SẢN SỐ" : "ASSET MARKETPLACE"}
-            </p>
-            {[
-              { id: 'asset-marketplace', label: lang === 'VN' ? "Marketplace" : "Marketplace", icon: ShoppingBag },
-              { id: 'asset-orders', label: lang === 'VN' ? "Đơn hàng của tôi" : "My orders", icon: FileText },
-              ...(seller ? [
-                { id: 'asset-unlist', label: lang === 'VN' ? "Tài sản của tôi" : "My assets", icon: FolderGit },
-                { id: 'asset-upload', label: lang === 'VN' ? "Đăng bán tài sản" : "Sell an asset", icon: PlusCircle },
-                { id: 'asset-update', label: lang === 'VN' ? "Sửa thông tin & giá" : "Edit details & price", icon: FileCheck },
-                { id: 'asset-preview-watermark', label: lang === 'VN' ? "Xem trước như người mua" : "Buyer preview", icon: Eye },
-                { id: 'asset-analytics', label: lang === 'VN' ? "Thống kê tài sản" : "Asset analytics", icon: TrendingUp },
-                { id: 'asset-duplicate-fork', label: lang === 'VN' ? "Phiên bản mới" : "New version", icon: PlusCircle },
-              ] : []),
-              { id: 'asset-verify-ownership', label: lang === 'VN' ? "Xác minh sở hữu" : "Verify ownership", icon: ShieldCheck },
-              { id: 'user-management', label: lang === 'VN' ? "Quản lý User (Admin)" : "User Management (Admin)", icon: UserCheck },
-              { id: 'forgot-password', label: lang === 'VN' ? "Quên mật khẩu" : "Forgot Password", icon: Clock }
-            ].map((item) => {
-              const isActive = activeSidebar === item.id;
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    setActiveSidebar(item.id);
-                  }}
-                  className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all duration-200 cursor-pointer ${
-                    isActive 
-                      ? 'bg-brand-cobalt text-white shadow-sm' 
-                      : 'text-text-muted hover:text-text-primary hover:bg-bg-secondary/60'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <Icon className={`w-4 h-4 transition-colors ${isActive ? 'text-white' : 'text-text-muted'}`} />
-                    <span>{item.label}</span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </nav>
-
-      </aside>
-
-      {/* ---------------- MOBILE ROLE SWITCHER & TABS BAR (for small screens) ---------------- */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <div data-workspace-surface="nav" className="lg:hidden w-full bg-white dark:bg-[#121824] border-b border-border-primary/60 px-4 py-2.5 space-y-2">
-          {/* CLIENT / FREE Role Switcher on Mobile */}
-          <div className="bg-slate-100/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-xl p-1 flex items-center gap-1">
-            <button 
-              onClick={() => {
-                setUserRole('client');
-                setActiveSidebar('post-job');
-              }}
-              className={`flex-1 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer text-center ${
-                userRole === 'client' 
-                  ? 'bg-blue-600 text-white shadow-xs' 
-                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-              }`}
-            >
-              🏢 Client
-            </button>
-            <button 
-              onClick={() => {
-                setUserRole('freelancer');
-                setActiveSidebar('job-list');
-              }}
-              className={`flex-1 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer text-center ${
-                userRole === 'freelancer' 
-                  ? 'bg-blue-600 text-white shadow-xs' 
-                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-              }`}
-            >
-              💻 Free
-            </button>
-          </div>
-
-          {/* Quick Select Mobile tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5">
-            {userRole === 'client' ? (
-              <>
-                <button onClick={() => setActiveSidebar('post-job')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'post-job' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Post Job</button>
-                <button onClick={() => setActiveSidebar('ai-matching')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'ai-matching' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>AI Match</button>
-                <button onClick={() => setActiveSidebar('contracts')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'contracts' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Contracts</button>
-                <button onClick={() => setActiveSidebar('wallet')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'wallet' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Wallet</button>
-                <button onClick={() => setActiveSidebar('transactions')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'transactions' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Tx History</button>
-              </>
-            ) : (
-              <>
-                <button onClick={() => setActiveSidebar('job-list')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'job-list' || activeSidebar === 'apply-job' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Job Board</button>
-                <button onClick={() => setActiveSidebar('contracts')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'contracts' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Contracts</button>
-                <button onClick={() => setActiveSidebar('profile')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'profile' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Profile</button>
-                <button onClick={() => setActiveSidebar('wallet')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'wallet' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Earnings</button>
-                <button onClick={() => setActiveSidebar('transactions')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${activeSidebar === 'transactions' ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>Tx History</button>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* ---------------- DESKTOP TOP SUB-HEADER BAR ---------------- */}
-        <div className="hidden lg:flex w-full bg-white dark:bg-[#121824] border-b border-border-primary/60 px-8 py-3.5 items-center justify-between transition-colors duration-300">
-          {/* Left Breadcrumbs & Status */}
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 text-xs font-bold text-text-muted">
-              <span>{lang === 'VN' ? 'Bảng điều khiển' : 'Dashboard'}</span>
-              <span>/</span>
-              <span className="text-text-primary font-extrabold uppercase tracking-wide">
-                {activeSidebar}
-              </span>
-            </div>
-
-            <span className="px-2.5 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-brand-cobalt/10 text-brand-cobalt border border-brand-cobalt/20">
-              {userRole}
-            </span>
-          </div>
-
-          {/* Right Controls: Network Badge */}
-          <div className="flex items-center gap-3">
-            <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[10px] font-extrabold">
-              <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Arbitrum L2</span>
-            </div>
-          </div>
-        </div>
-
-        {/* ---------------- MAIN DYNAMIC WRAPPER ---------------- */}
-        <main className={`flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto ${activeSidebar === 'asset-details' ? 'max-w-[1600px]' : 'max-w-[1280px]'} w-full mx-auto`}>
+      }
+      groups={[
+        { items: roleItems },
+        { title: lang === 'VN' ? "CHỢ TÀI SẢN SỐ" : "ASSET MARKETPLACE", items: assetItems },
+      ]}
+      mobileTabs={mobileTabs}
+      isActive={isActive}
+      onSelect={setActiveSidebar}
+      mainClassName={activeSidebar === 'asset-details' ? 'max-w-[1600px]' : 'max-w-[1280px]'}
+    >
           
           <AnimatePresence mode="wait">
             
@@ -1365,24 +1195,8 @@ export default function DashboardView({
               </motion.div>
             )}
 
-            {/* USER MANAGEMENT (ADMIN) */}
-            {activeSidebar === 'user-management' && (
-              <motion.div
-                key="user-management-screen"
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -15 }}
-                transition={{ duration: 0.35 }}
-              >
-                <UserManagementView 
-                  lang={lang} 
-                  theme={theme} 
-                />
-              </motion.div>
-            )}
-
             {/* FALLBACK GENERAL SUBVIEWS FOR PLACEHOLDER TABS */}
-            {(!['wallet', 'messages', 'profile', 'portfolio', 'settings', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'job-applicants', 'edit-job', 'my-proposals', 'invitations', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-orders', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'forgot-password', 'transactions', 'disputes', 'kyc-review', 'escrow', 'spending', 'stake-overview', 'financial-report', 'user-management'].includes(activeSidebar)) && (
+            {(!['wallet', 'messages', 'profile', 'portfolio', 'settings', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'job-applicants', 'edit-job', 'my-proposals', 'invitations', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-orders', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'forgot-password', 'transactions', 'disputes', 'kyc-review', 'escrow', 'spending', 'stake-overview', 'financial-report'].includes(activeSidebar)) && (
               <motion.div
                 key="fallback-placeholder"
                 initial={{ opacity: 0, scale: 0.98 }}
@@ -1413,8 +1227,6 @@ export default function DashboardView({
             )}
 
           </AnimatePresence>
-        </main>
-      </div>
-    </div>
+    </WorkspaceShell>
   );
 }

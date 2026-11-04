@@ -78,12 +78,7 @@ func (f *fakeAccountRepo) SetBanned(_ context.Context, id uuid.UUID, banned bool
 	if a, ok := f.accounts[id]; ok {
 		a.IsBanned = banned
 		a.BanReason = reason
-		a.BanUntil = until
-		if banned {
-			a.Status = entity.StatusBanned
-		} else {
-			a.Status = entity.StatusActive
-		}
+		a.BanUntil = until // the ban lives in is_banned/ban_until, status is untouched (ADR-036 D11)
 	}
 	return nil
 }

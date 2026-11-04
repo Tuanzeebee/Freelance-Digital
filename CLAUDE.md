@@ -73,6 +73,7 @@ return fmt.Errorf("usecase.CreateAsset: %w", err)
 - Index cho mọi foreign key và field tìm kiếm
 - Schema chỉ đổi qua migration `golang-migrate`, không sửa trực tiếp
 - User, Asset: soft delete (`deleted_at`), KHÔNG hard delete
+- Dữ liệu cho admin chỉ đi qua view `admin_read.*` do service sở hữu bảng định nghĩa và tự GRANT cho `admin_reader` (ADR-036)
 
 ### Blockchain
 - Mọi blockchain call có retry 3 lần, exponential backoff

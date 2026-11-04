@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 
 .PHONY: help up up-assets up-full up-dev ai-artifacts down logs ps build clean clean-volumes web mobile contracts \
-	gateway user asset escrow job matching-backfill seed-demo blockchain ai notification \
+	gateway user asset escrow job matching-backfill seed-demo seed-admin blockchain ai notification \
 	lint test fmt health mem migrate-up migrate-down \
 	jenkins-up jenkins-down jenkins-logs
 
@@ -68,6 +68,9 @@ matching-backfill: ## Emit profile.match_card for every profile (rebuilds the ai
 
 seed-demo: ## Demo freelancers, clients, jobs and proposals on the local dev stack (password Demo-Password-2026)
 	python scripts/seed_demo.py
+
+seed-admin: ## Local dev: EMAIL=<your Privy email> makes your web account ADMIN + SUPER_ADMIN; without EMAIL, password accounts admin@/admin2@example.com for scripts only
+	python scripts/seed_admin.py $(if $(EMAIL),--email "$(EMAIL)",)
 
 asset: ## Run asset-service locally
 	cd services/asset-service && go run ./
