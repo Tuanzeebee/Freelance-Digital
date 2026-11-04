@@ -52,6 +52,10 @@ func (f adminFakeStore) UpdateDashboard(_ context.Context, id uuid.UUID, v int, 
 
 func (f adminFakeStore) DeleteDashboard(context.Context, uuid.UUID) error { return f.deleteErr }
 
+func (adminFakeStore) GetDashboard(context.Context, uuid.UUID) (entity.Dashboard, error) {
+	return entity.Dashboard{}, repository.ErrNotFound
+}
+
 type captureAudit struct {
 	mu   sync.Mutex
 	logs []entity.AuditLog

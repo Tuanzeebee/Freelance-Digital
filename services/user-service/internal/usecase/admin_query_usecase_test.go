@@ -63,6 +63,15 @@ func (f *fakeAdminStore) UpdateDashboard(_ context.Context, id uuid.UUID, v int,
 
 func (f *fakeAdminStore) DeleteDashboard(context.Context, uuid.UUID) error { return nil }
 
+func (f *fakeAdminStore) GetDashboard(_ context.Context, id uuid.UUID) (entity.Dashboard, error) {
+	for _, d := range f.dashboards {
+		if d.ID == id {
+			return d, nil
+		}
+	}
+	return entity.Dashboard{}, fmt.Errorf("fake: %w", repository.ErrNotFound)
+}
+
 func jobsCatalog() []repository.CatalogColumn {
 	return []repository.CatalogColumn{
 		{Table: "jobs", Column: "id", DataType: "uuid"},
@@ -261,5 +270,39 @@ func TestAdminQueryUsecase_ListAndDeleteDashboards_PassThrough(t *testing.T) {
 	}
 	if err := uc.DeleteDashboard(context.Background(), uuid.New()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A widget whose column was later dropped from its view must not block a rename
+// or reorder of its dashboard; it is only checked again when its query changes.
+func TestAdminQueryUsecase_SaveDashboard_UnchangedBrokenWidget_Saved(t *testing.T) {
+	id := uuid.New()
+	broken := validWidget()
+	broken.ID, broken.Query.Columns = "old", []string{"gone"}
+	store := &fakeAdminStore{catalog: jobsCatalog(), dashboards: []entity.Dashboard{{ID: id, Name: "a", Widgets: []entity.Widget{broken}, Version: 2}}}
+	ok := validWidget()
+	ok.ID = "new"
+	d, err := NewAdminQueryUsecase(store, time.Now).SaveDashboard(context.Background(), &id, 2, "renamed", []entity.Widget{ok, broken}, uuid.New())
+	if err != nil || d.Version != 3 {
+		t.Fatalf("d %+v err %v", d, err)
+	}
+}
+
+func TestAdminQueryUsecase_SaveDashboard_ChangedBrokenWidget_ErrInvalidDashboard(t *testing.T) {
+	id := uuid.New()
+	stored := validWidget()
+	stored.ID = "w"
+	store := &fakeAdminStore{catalog: jobsCatalog(), dashboards: []entity.Dashboard{{ID: id, Name: "a", Widgets: []entity.Widget{stored}, Version: 1}}}
+	changed := stored
+	changed.Query.Columns = []string{"gone"}
+	copied := changed
+	copied.ID = "other"
+	uc := NewAdminQueryUsecase(store, time.Now)
+	for name, w := range map[string]entity.Widget{"ChangedQuery": changed, "BrokenUnderANewID": copied} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := uc.SaveDashboard(context.Background(), &id, 1, "a", []entity.Widget{w}, uuid.New()); !errors.Is(err, ErrInvalidDashboard) {
+				t.Fatalf("err %v", err)
+			}
+		})
 	}
 }

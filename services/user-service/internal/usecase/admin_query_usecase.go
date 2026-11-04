@@ -31,6 +31,7 @@ type adminStore interface {
 	LoadCatalog(ctx context.Context) ([]repository.CatalogColumn, error)
 	RunQuery(ctx context.Context, sql string, args []any) ([][]*string, error)
 	ListDashboards(ctx context.Context) ([]entity.Dashboard, error)
+	GetDashboard(ctx context.Context, id uuid.UUID) (entity.Dashboard, error)
 	CreateDashboard(ctx context.Context, name string, widgets json.RawMessage, by uuid.UUID) (entity.Dashboard, error)
 	UpdateDashboard(ctx context.Context, id uuid.UUID, version int, name string, widgets json.RawMessage) (entity.Dashboard, error)
 	DeleteDashboard(ctx context.Context, id uuid.UUID) error
@@ -167,8 +168,11 @@ func invalidDashboard(format string, a ...any) error {
 }
 
 // SaveDashboard creates (id nil) or updates a shared dashboard; an update
-// carries the version it was read at (ADR-036 D10). Every widget query must
-// pass the same checks as a live query.
+// carries the version it was read at (ADR-036 D10). A new or changed widget
+// query must pass the same checks as a live query; a widget saved before with
+// the same id and query is kept as it is, so a column later dropped from a view
+// breaks only that widget (its run reports the error) and never blocks a
+// rename or reorder. Every run checks the query again.
 func (u *AdminQueryUsecase) SaveDashboard(ctx context.Context, id *uuid.UUID, version int, name string, widgets []entity.Widget, by uuid.UUID) (entity.Dashboard, error) {
 	name = strings.TrimSpace(name)
 	if n := len([]rune(name)); n < 1 || n > 100 {
@@ -181,6 +185,17 @@ func (u *AdminQueryUsecase) SaveDashboard(ctx context.Context, id *uuid.UUID, ve
 	if err != nil {
 		return entity.Dashboard{}, fmt.Errorf("AdminQueryUsecase.SaveDashboard: %w", err)
 	}
+	saved := map[string]string{} // widget id -> stored query JSON
+	if id != nil {
+		cur, err := u.store.GetDashboard(ctx, *id)
+		if err != nil && !errors.Is(err, repository.ErrNotFound) {
+			return entity.Dashboard{}, fmt.Errorf("AdminQueryUsecase.SaveDashboard: %w", err)
+		}
+		for _, w := range cur.Widgets {
+			q, _ := json.Marshal(w.Query)
+			saved[w.ID] = string(q)
+		}
+	}
 	for i, w := range widgets {
 		switch {
 		case w.ID == "" || len(w.ID) > 64:
@@ -191,6 +206,9 @@ func (u *AdminQueryUsecase) SaveDashboard(ctx context.Context, id *uuid.UUID, ve
 			return entity.Dashboard{}, invalidDashboard("widget %d: viz must be table, bar, line or kpi", i)
 		case w.Size < 1 || w.Size > 3:
 			return entity.Dashboard{}, invalidDashboard("widget %d: size must be 1..3", i)
+		}
+		if q, _ := json.Marshal(w.Query); saved[w.ID] == string(q) {
+			continue
 		}
 		ds, ok := cat[w.Query.Dataset]
 		if !ok {
