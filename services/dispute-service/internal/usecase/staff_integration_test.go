@@ -22,8 +22,9 @@ func at(d time.Duration) func() time.Time { return func() time.Time { return tim
 // reaches want (the DB is shared, so other cases may be due too).
 func (e *env) advanceUntil(caseNo string, shift time.Duration, want entity.Status) {
 	e.t.Helper()
+	prev := e.cases.now
 	e.cases.now = at(shift)
-	defer func() { e.cases.now = time.Now }()
+	defer func() { e.cases.now = prev }()
 	for i := 0; i < 50 && e.get(caseNo).Status != want; i++ {
 		if _, err := e.cases.AdvanceDue(context.Background()); err != nil {
 			e.t.Fatal(err)

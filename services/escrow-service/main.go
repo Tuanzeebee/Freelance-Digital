@@ -50,6 +50,9 @@ func main() {
 	defer rdb.Close()
 
 	store := repository.NewStore(pool)
+	if cfg.DevRoutes() { // POST /dev/clock moves this clock; must be set before any usecase is built
+		usecase.Clock = usecase.NewDevClock(store).Now
+	}
 	sandbox := provider.NewSandbox(cfg.SandboxSecret, cfg.VietQRBankBIN, cfg.VietQRAccountNo, cfg.VietQRAccountName)
 	offers := usecase.NewOfferUsecase(store)
 	orders := usecase.NewOrderUsecase(store, sandbox, usecase.OrderSettings{
@@ -58,6 +61,11 @@ func main() {
 	funding := usecase.NewFundingUsecase(store, cfg.DataKey, cfg.ChainID, cfg.Treasury)
 	settle := usecase.NewSettleUsecase(store, cfg.ReserveBps)
 	anchors := usecase.NewAnchorUsecase(store, cfg.AnchorRetryAfter, cfg.ExplorerURL)
+	payouts := usecase.NewPayoutUsecase(store, cfg.DataKey)
+	payouts.SetProviderManaged(cfg.EscrowProvider != config.ProviderManual)
+	if p := provider.New(cfg.EscrowProvider, store); p != nil { // admin Lookup before approving "not transferred"
+		payouts.SetProvider(p, cfg.ProviderCallTimeout)
+	}
 
 	// Offer projection: prices are snapshotted from here, never fetched from
 	// asset-service (ADR-004 P2). The outbox relay runs in escrow-worker.
@@ -104,12 +112,14 @@ func main() {
 		if sepay != nil {
 			railQR = "sepay"
 		}
-		return c.JSON(fiber.Map{"status": "ok", "service": "escrow-service", "rail_qr": railQR, "rail_wallet": wallet})
+		return c.JSON(fiber.Map{"status": "ok", "service": "escrow-service", "rail_qr": railQR, "rail_wallet": wallet,
+			"escrow_provider": cfg.EscrowProvider})
 	})
 	app.Get("/metrics", handler.MetricsEndpoint)
 	app.Use(handler.Metrics)
 	(&handler.Handler{
-		Orders: orders, Funding: funding, Settle: settle, Payouts: usecase.NewPayoutUsecase(store, cfg.DataKey), Anchors: anchors,
+		Orders: orders, Funding: funding, Settle: settle, Payouts: payouts, Anchors: anchors,
+		Dev:     usecase.NewDevUsecase(store),
 		Sandbox: sandbox, SePay: sepay, SandboxWebhook: cfg.SandboxWebhook(), Limiter: redisx.NewRateLimiter(rdb),
 		DevRoute: cfg.DevRoutes(), ChainID: cfg.ChainID, Treasury: cfg.Treasury,
 	}).Register(app, goauth.InternalAuth(cfg.InternalHMACSecret))

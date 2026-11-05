@@ -37,7 +37,7 @@ type Config struct {
 //   - GET /assets*, /categories        optional (marketplace browse, guest ok)
 //   - other /assets*, /me/assets*,
 //     /downloads/*                     asset-service; auth decided below
-//   - /orders*, /me/orders*, /admin/{payments,refunds,payouts,orders}/*,
+//   - /orders*, /me/orders*, /admin/{payments,refunds,payouts,orders,provider-commands}/*,
 //     /dev/*                           escrow-service, require access token
 //   - POST /payments/webhook/:provider escrow-service, public (provider-signed)
 //   - GET /orders/:id/proof            escrow-service, public (hashes only)
@@ -153,7 +153,8 @@ func Register(app *fiber.App, cfg Config) {
 	api.Get("/orders/:id/proof", escrow) // anyone can verify an order's anchored history
 	for _, p := range []string{"/orders", "/orders/*", "/me/orders", "/me/orders/*", "/me/escrow-summary",
 		"/me/payout-accounts", "/me/payout-accounts/*", "/admin/payments/*", "/admin/refunds", "/admin/refunds/*",
-		"/admin/payouts", "/admin/payouts/*", "/admin/orders/*", "/dev/*"} {
+		"/admin/payouts", "/admin/payouts/*", "/admin/orders/*",
+		"/admin/provider-commands", "/admin/provider-commands/*", "/dev/*"} {
 		api.All(p, cfg.RequireAuth, escrow)
 	}
 

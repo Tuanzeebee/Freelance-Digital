@@ -39,7 +39,11 @@ def detecting(owner, files, parent=None):
 
 # --- a registered, listed, sealed asset
 owner = str(uuid.uuid4())
-aid, _, original = detecting(owner, {"README.md": "# Six", "src/a.ts": "export const six = 6"})
+RUN = uuid.uuid4().hex  # unique bundle per run: identical content would be rejected as DUPLICATE_EXACT
+# per-run client IPs (198.18.0.0/15, benchmarking range): /track is limited to 60/min per IP, so a
+# fixed IP makes a second run within the minute count nothing
+NET = "198.%d.%d" % (18 + int(RUN[0], 16) % 2, int(RUN[1:3], 16))
+aid, _, original = detecting(owner, {"README.md": "# Six", "src/a.ts": f"export const six = 6  // run {RUN}"})
 publish("detection.completed", {"asset_id": aid, "verdict": "PASS"})
 wait(owner, aid, {"PASSED"})
 tx = "0x" + "c6" * 32
@@ -85,7 +89,7 @@ codes = [req("GET", url, None, {"X-Forwarded-For": "198.51.100.9"})[0] for _ in 
 check("token: 3 uses then 410", codes == [200, 200, 200, 410], codes)
 aud = psql(f"SELECT count(*) || '|' || string_agg(DISTINCT reason, ',') FROM asset_download_audit WHERE asset_id='{aid}'")
 check("audit: 1 owner + 3 buyer downloads recorded with ip", aud in ("4|entitlement,owner", "4|owner,entitlement")
-      and psql(f"SELECT count(*) FROM asset_download_audit WHERE ip='198.51.100.9'") == "3", aud)
+      and psql(f"SELECT count(*) FROM asset_download_audit WHERE asset_id='{aid}' AND ip='198.51.100.9'") == "3", aud)
 st, _, _ = req("GET", ROOT + "/downloads/" + "x" * 43, None, {})
 check("forged token -> 410", st == 410, st)
 raw = subprocess.run(["docker", "exec", "p3e2e-minio-1", "curl", "-s", "-o", "/dev/null", "-w", "%{http_code}",
@@ -94,9 +98,9 @@ check("originals bucket not public", raw == "403", raw)
 
 # --- 23. tracking + analytics + popular
 for _ in range(100):
-    req("POST", f"{API}/{aid}/track", {"event": "view"}, {"X-Forwarded-For": "192.0.2.50", "Content-Type": "application/json"})
+    req("POST", f"{API}/{aid}/track", {"event": "view"}, {"X-Forwarded-For": f"{NET}.50", "Content-Type": "application/json"})
 req("POST", f"{API}/{aid}/track", {"event": "view"}, headers(owner))  # owner: not counted
-req("POST", f"{API}/{aid}/track", {"event": "buy_click"}, {"X-Forwarded-For": "192.0.2.51", "Content-Type": "application/json"})
+req("POST", f"{API}/{aid}/track", {"event": "buy_click"}, {"X-Forwarded-For": f"{NET}.51", "Content-Type": "application/json"})
 r = worker("rollup")
 check("asset-worker rollup", r.returncode == 0, r.stderr[-300:])
 st, b, _ = req("GET", ROOT + "/me/assets/analytics", None, headers(owner))
@@ -105,12 +109,21 @@ check("23. 100 views same viewer -> views 1, unique 1; owner excluded; sale coun
       st == 200 and len(rows) == 1 and rows[0]["views"] == 1 and rows[0]["unique_viewers"] == 1
       and rows[0]["buy_clicks"] == 1 and rows[0]["sales"] == 1, rows)
 check("popularity = 1 view + 10 buy click + 50 sale = 61", psql(f"SELECT popularity FROM assets WHERE id='{aid}'") == "61")
-st, b, _ = req("GET", API + "?sort=popular&limit=3", None, {"X-Forwarded-For": "192.0.2.60"})
-check("/assets?sort=popular puts it first", json.loads(b)["data"]["items"][0]["id"] == aid, b[:200])
+# Other scripts (e2e_escrow, e2e_dispute) leave listed assets with their own popularity in the same DB,
+# so "first" is not the claim: the list is ordered by popularity and ours sits where 61 belongs.
+st, b, _ = req("GET", API + "?sort=popular&limit=50", None, {"X-Forwarded-For": f"{NET}.60"})
+ids = [i["id"] for i in json.loads(b)["data"]["items"]]
+pop = dict(line.split("|") for line in psql("SELECT id, popularity FROM assets WHERE id IN ('%s')" % "','".join(ids)).splitlines()) if ids else {}
+pops = [int(pop.get(i, 0)) for i in ids]
+check("/assets?sort=popular: ordered by popularity, ours among them where 61 belongs",
+      aid in ids and pops == sorted(pops, reverse=True) and pops[ids.index(aid)] == 61, list(zip(ids, pops))[:5])
 time.sleep(1.5)
-st, b, _ = req("GET", API + "/search?sort=popular", None, {"X-Forwarded-For": "192.0.2.61"})
+st, b, _ = req("GET", API + "/search?sort=popular", None, {"X-Forwarded-For": f"{NET}.61"})
 hits = json.loads(b)["data"]["hits"]
-check("search doc carries popularity", hits and hits[0]["id"] == aid and hits[0]["popularity"] == 61, hits[:1])
+mine = [h for h in hits if h["id"] == aid]
+check("search doc carries popularity (ordered, ours = 61)",
+      mine and mine[0]["popularity"] == 61 and [h["popularity"] for h in hits] == sorted((h["popularity"] for h in hits), reverse=True),
+      [(h["id"], h["popularity"]) for h in hits[:5]])
 st, b, _ = req("GET", ROOT + "/me/assets/analytics", None, headers(str(uuid.uuid4())))
 check("analytics only shows own assets", json.loads(b)["data"] == [], b[:200])
 
@@ -118,14 +131,14 @@ check("analytics only shows own assets", json.loads(b)["data"] == [], b[:200])
 other = str(uuid.uuid4())
 _, st, _ = detecting(other, {"x.py": "1"}, parent=aid)
 check("24. new version of someone else's asset -> 403", st == 403, st)
-v2, st, _ = detecting(owner, {"README.md": "# Six v2", "src/a.ts": "export const six = 66"}, parent=aid)
+v2, st, _ = detecting(owner, {"README.md": "# Six v2", "src/a.ts": f"export const six = 66  // run {RUN}"}, parent=aid)
 publish("detection.completed", {"asset_id": v2, "verdict": "NEW_VERSION"})
 a = wait(owner, v2, {"PASSED", "HOLD"})
 check("declared new version + NEW_VERSION verdict -> PASSED (version 2)", a["status"] == "PASSED" and a["version"] == 2
       and a["parent_asset_id"] == aid, (a["status"], a["version"]))
 
 # --- moderation
-held, _, _ = detecting(owner, {"README.md": "# held", "h.go": "package h"})
+held, _, _ = detecting(owner, {"README.md": "# held", "h.go": f"package h // run {RUN}"})
 publish("detection.completed", {"asset_id": held, "verdict": "PENDING_REVIEW", "level": "L2"})
 wait(owner, held, {"HOLD"})
 st, _, _ = req("GET", ROOT + "/moderation/assets", None, headers(owner))
@@ -145,23 +158,25 @@ check("history records moderator", psql(f"SELECT cause FROM asset_status_history
 # --- 25. outbox across a RabbitMQ outage
 mq("PUT", "/queues/%2F/e2e.p6", {"durable": True})
 mq("POST", "/bindings/%2F/e/fdasmart.events/q/e2e.p6", {"routing_key": "asset.delisted"})
+mq("DELETE", "/queues/%2F/e2e.p6/contents")  # the queue outlives runs: drop what other scripts' delists left
 subprocess.run(["docker", "stop", "p3e2e-rabbitmq-1"], capture_output=True)
 st, b, _ = req("POST", f"{API}/{aid}/unlist", None, headers(owner))
 check("25. RabbitMQ down: unlist still commits (200, PAUSED)", st == 200 and json.loads(b)["data"]["sale_status"] == "PAUSED", b[:200])
 pending = psql("SELECT count(*) FROM asset_outbox WHERE published_at IS NULL AND routing_key='asset.delisted'")
 check("event waits in the outbox", pending == "1", pending)
 subprocess.run(["docker", "start", "p3e2e-rabbitmq-1"], capture_output=True)
-got = None
+got = []
 for _ in range(60):
     time.sleep(1)
     try:
-        st, b, _ = mq("POST", "/queues/%2F/e2e.p6/get", {"count": 5, "ackmode": "ack_requeue_false", "encoding": "auto"})
-        if st == 200 and json.loads(b):
-            got = [json.loads(m["payload"]) for m in json.loads(b)]
+        st, b, _ = mq("POST", "/queues/%2F/e2e.p6/get", {"count": 50, "ackmode": "ack_requeue_false", "encoding": "auto"})
+        if st == 200:
+            got += [json.loads(m["payload"]) for m in json.loads(b)]
+        if any(m.get("asset_id") == aid for m in got):
             break
     except Exception:
         pass
-check("asset.delisted delivered after RabbitMQ is back", got and got[0]["asset_id"] == aid, got)
+check("asset.delisted delivered after RabbitMQ is back", any(m.get("asset_id") == aid for m in got), got[-3:])
 st, _, _ = req("GET", f"{API}/{aid}", None, headers(owner))
 check("services survived the outage (no crash, consumers reconnected)", st == 200 and
       "Up" in subprocess.run(["docker", "ps", "--filter", "name=p3e2e-asset", "--format", "{{.Status}}"], capture_output=True, text=True).stdout)

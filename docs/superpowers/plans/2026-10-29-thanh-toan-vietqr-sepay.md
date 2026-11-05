@@ -236,6 +236,8 @@ func TestWebhook_SePayWorksWhenSandboxOff(t *testing.T)                // tới 
 
 ---
 
+> **Số migration (ghi chú 05/11/2026, [ADR-038](../../decisions/038-verified-escrow-workflow.md) D12):** escrow đã có `0012_admin_read`, mà golang-migrate không áp version nhỏ hơn version hiện tại của DB. Vì vậy các số `0008`, `0009`, `0010`, `0011` ở Phần 3–5 dưới đây **không dùng được**. Khi tạo, lấy số lớn nhất đang có + 1 và giữ nguyên thứ tự S1 → S2 → S3. Bước thực thi refund của Phần 4 có thể chuyển sang executor của ADR-038 (01_DESIGN §4.4, câu hỏi O4), chờ owner chốt Checkpoint 2B.
+
 # Phần 3 — S1 + D15 + D16 (migration `0008`, cần duyệt)
 
 ### Task 7

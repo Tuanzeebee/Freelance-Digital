@@ -33,6 +33,9 @@ the window passes with escrow still DISPUTED, a moderator cannot take it, a fres
 overturns -> FINAL -> escrow completes; an enforced violation appealed and overturned ->
 asset back (paused, relistable), strike revoked, tier reset, its R7 order back in the
 claim window, nothing clawed back.
+Verified escrow P5: a staff wallet registered with a cast-signed EIP-712 proof, approved by a
+second admin; a signed ruling (wrong outcome 403, expired 400, another moderator 409) accepted,
+re-verified and chained; revoked later and still valid; escrow's /dev/clock reaches dispute.
 Stdlib only. The offer is seeded straight into escrow's projection (the asset
 pipeline is covered by e2e_p3..p7). Run from this directory (see README.md)."""
 import base64, hashlib, hmac, io, json, os, subprocess, sys, tempfile, time, urllib.error, urllib.request, uuid, zipfile
@@ -733,6 +736,105 @@ check("... escrow resets the seller's tier", until(lambda: psql(
 check("the R7 order is withdrawn back to its claim window, nothing refunded",
       until(lambda: order_status(b14, o14) == "CLAIM_WINDOW", 30) is True and child14().endswith("WITHDRAWN")
       and psql(f"SELECT count(*) FROM escrow.refunds WHERE order_id='{o14}'") == "0", (order_status(b14, o14), child14()))
+
+# ---------------- verified escrow P5: EIP-712 signed decisions, demo clock fan-out ----------------
+# The stack keeps DISPUTE_DECISION_SIGNATURE off (the earlier phases decide unsigned); a signature that
+# is sent is still verified. Signing is done by Foundry's cast, a third implementation next to
+# dispute-service (Go) and the viem vectors in internal/eip712. The wallet key is fresh per run.
+FOUNDRY = ["docker", "run", "--rm", "--entrypoint", "cast", "ghcr.io/foundry-rs/foundry:latest"]
+DOMAIN_TYPE = [{"name": "name", "type": "string"}, {"name": "version", "type": "string"},
+               {"name": "chainId", "type": "uint256"}]
+
+
+def cast(*args):
+    return subprocess.run(FOUNDRY + list(args), capture_output=True, text=True).stdout.strip()
+
+
+def sign_typed(td, key, **message):
+    td = json.loads(json.dumps(td))
+    td["types"]["EIP712Domain"] = DOMAIN_TYPE
+    td["message"].update(message)
+    return cast("wallet", "sign", "--data", json.dumps(td), "--private-key", key)
+
+
+def nonce128():
+    return str(int.from_bytes(os.urandom(16), "big"))
+
+
+key15 = "0x" + os.urandom(32).hex()
+addr15 = cast("wallet", "address", "--private-key", key15)
+arb15, adm15a, adm15b = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())
+st, b = staff("GET", f"/staff/arbiter-wallets/typed-data?wallet={addr15}", None, arb15)
+check("P5: registration typed data for staff (accountId from the gateway identity)", st == 200
+      and b["data"]["primaryType"] == "ArbiterRegistration" and b["data"]["domain"]["name"] == "Prova arbiter-registration", b)
+reg_td, n15, dl15 = b["data"], nonce128(), int(time.time()) + 600
+reg15 = {"wallet": addr15, "nonce": n15, "deadline": dl15, "signature": sign_typed(reg_td, key15, nonce=n15, deadline=dl15)}
+st, b = call(DISPUTE, "POST", "/staff/arbiter-wallets", reg15, str(uuid.uuid4()), "CLIENT")
+check("P5: a non-staff account cannot register a wallet (403)", st == 403, b)
+st, b = staff("POST", "/staff/arbiter-wallets", dict(reg15, wallet="0x" + "11" * 20), arb15)
+check("P5: a proof signed for another wallet -> 403 SIGNER_NOT_ALLOWED", st == 403 and b["error"]["code"] == "SIGNER_NOT_ALLOWED", b)
+st, b = staff("POST", "/staff/arbiter-wallets", reg15, arb15)
+check("P5: staff registers a wallet with a cast-signed EIP-712 proof -> 201 pending",
+      st == 201 and b.get("data", {}).get("state") == "pending" and b["data"]["address"] == addr15.lower(), b)
+wid15 = b.get("data", {}).get("id")
+st, b = staff("POST", "/staff/arbiter-wallets", reg15, arb15)
+check("P5: the same registration again -> 409", st == 409, b)
+st, b = staff("POST", f"/staff/arbiter-wallets/{wid15}/approve", None, arb15, "ADMIN")
+check("P5: nobody approves their own wallet (403)", st == 403, b)
+st, b = staff("POST", f"/staff/arbiter-wallets/{wid15}/approve", None, mod)
+check("P5: a moderator cannot approve wallets (403)", st == 403, b)
+st, b = staff("POST", f"/staff/arbiter-wallets/{wid15}/approve", None, adm15a, "ADMIN")
+check("P5: a second admin approves -> active", st == 200 and b["data"]["state"] == "active" and b["data"]["approved_by"] == adm15a, b)
+
+buyer15, oid15, no15 = contested()
+check("P5: contested case reaches IN_REVIEW", until(lambda: case_status(buyer15, no15) == "IN_REVIEW", 40) is True)
+staff("POST", f"/staff/cases/{no15}/claim", None, arb15)
+st, b = staff("GET", f"/staff/cases/{no15}/typed-data?action=decide&outcome=favor_buyer", None, arb15)
+msg15 = b.get("data", {}).get("message", {})
+case_hex15 = psql(f"SELECT replace(id::text, '-', '') FROM dispute.cases WHERE case_no='{no15}'")
+check("P5: decision typed data binds the case, the order amount and the evidence hash",
+      st == 200 and msg15.get("amount") == str(PRICE_VND) and msg15.get("currency") == "VND"
+      and msg15.get("caseId", "").endswith(case_hex15) and len(case_hex15) == 32, b)
+st, _ = call(DISPUTE, "GET", f"/staff/cases/{no15}/typed-data?action=decide&outcome=favor_buyer", None, buyer15)
+check("P5: a party cannot fetch the staff signing payload (403)", st == 403)
+n, dl = nonce128(), int(time.time()) + 600
+sig15 = {"nonce": n, "deadline": dl, "signature": sign_typed(b["data"], key15, nonce=n, deadline=dl),
+         "evidence_hash": msg15.get("evidenceHash")}
+st, b = staff("POST", f"/staff/cases/{no15}/decide", {"outcome": "favor_seller", "rationale": RATIONALE, "signature": sig15}, arb15)
+check("P5: a buyer ruling's signature sent with favor_seller -> 403 SIGNER_NOT_ALLOWED",
+      st == 403 and b["error"]["code"] == "SIGNER_NOT_ALLOWED", b)
+st, b = staff("POST", f"/staff/cases/{no15}/decide", {"outcome": "favor_buyer", "rationale": RATIONALE,
+              "signature": dict(sig15, deadline=int(time.time()) - 5)}, arb15)
+check("P5: a deadline in the past -> 400 SIGNATURE_EXPIRED", st == 400 and b["error"]["code"] == "SIGNATURE_EXPIRED", b)
+st, b = staff("POST", f"/staff/cases/{no15}/decide", {"outcome": "favor_buyer", "rationale": RATIONALE, "signature": sig15}, mod2)
+check("P5: another moderator holding the signature cannot use it (409 NOT_CLAIMED: role and claim first)",
+      st == 409 and b["error"]["code"] == "NOT_CLAIMED", b)
+st, b = staff("POST", f"/staff/cases/{no15}/decide", {"outcome": "favor_buyer", "rationale": RATIONALE, "signature": sig15}, arb15)
+check("P5: the signed ruling is accepted -> APPEAL_WINDOW", st == 200 and b["data"]["status"] == "APPEAL_WINDOW", b)
+st, b = staff("GET", f"/staff/cases/{no15}/signatures", None, adm15b, "ADMIN")
+sigs15 = b.get("data", {}).get("signatures", [])
+check("P5: the stored signature re-verifies against the arbiter wallet",
+      st == 200 and len(sigs15) == 1 and sigs15[0]["valid"] and sigs15[0]["signer_address"] == addr15.lower(), b)
+th15 = sigs15[0]["typed_data_hash"][2:] if sigs15 else "x"
+check("P5: its typed-data hash is chained (decision_signed event payload)", psql(
+      f"""SELECT count(*) FROM dispute.case_events e JOIN dispute.cases c ON c.id = e.case_id
+          WHERE c.case_no='{no15}' AND e.action='decision_signed' AND encode(e.payload_hash,'hex')='{th15}'""") == "1")
+st, b = staff("POST", f"/staff/arbiter-wallets/{wid15}/revoke", None, adm15b, "ADMIN")
+check("P5: an admin revokes the wallet (the row stays)", st == 200 and b["data"]["state"] == "revoked"
+      and psql(f"SELECT count(*) FROM dispute.arbiter_wallets WHERE id='{wid15}'") == "1", b)
+st, b = staff("GET", f"/staff/cases/{no15}/signatures", None, adm15b, "ADMIN")
+check("P5: revoked after signing: the old decision still verifies", st == 200 and b["data"]["signatures"][0]["valid"], b)
+st, _, _ = req("DELETE", DISPUTE + "/staff/arbiter-wallets/" + str(wid15), None, headers(adm15b, "ADMIN"))
+out = subprocess.run(["docker", "exec", "p3e2e-postgres-1", "psql", "-U", "freelance", "-tAc",
+                      f"DELETE FROM dispute.arbiter_wallets WHERE id='{wid15}'"], capture_output=True, text=True)
+check("P5: no route deletes a wallet and the DB refuses DELETE", st in (404, 405) and "never deleted" in out.stderr, (st, out.stderr))
+
+# escrow's POST /dev/clock reaches dispute-service through dev.clock_advanced (development/test only)
+st, b, _ = req("POST", ESCROW + "/dev/clock", {"advance_seconds": 1}, headers(adm15a, "ADMIN"))
+off15 = json.loads(b).get("data", {}).get("offset_seconds") if st == 200 else None
+check("P5: escrow /dev/clock -> dispute.dev_clock follows the same offset",
+      off15 is not None and until(lambda: psql("SELECT offset_seconds FROM dispute.dev_clock") == str(off15), 20) is True,
+      (st, b[:200], psql("SELECT offset_seconds FROM dispute.dev_clock")))
 
 # ---------------- plumbing ----------------
 check("dispute outbox fully relayed", until(lambda: psql("SELECT count(*) FROM dispute.outbox WHERE published_at IS NULL") == "0", 20) is True)

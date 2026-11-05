@@ -32,6 +32,7 @@ type Handler struct {
 	Settle         *usecase.SettleUsecase
 	Payouts        *usecase.PayoutUsecase
 	Anchors        *usecase.AnchorUsecase
+	Dev            *usecase.DevUsecase // backs /dev/* (served only when DevRoute)
 	Sandbox        *provider.Sandbox
 	SePay          *provider.SePay // nil = SePay webhook off (no secret configured)
 	Limiter        Limiter
@@ -68,6 +69,9 @@ func (h *Handler) Register(app *fiber.App, requireIdentity fiber.Handler) {
 	h.registerPayouts(api, requireIdentity, read, write)
 	if h.DevRoute {
 		api.Post("/dev/simulate-payment", requireIdentity, write, h.simulatePayment)
+		api.Post("/dev/faults", requireIdentity, write, h.setFault)
+		api.Get("/dev/clock", requireIdentity, read, h.devClock)
+		api.Post("/dev/clock", requireIdentity, write, h.advanceClock)
 	}
 }
 
@@ -142,6 +146,20 @@ func fail(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusConflict, "PAYOUT_ACCOUNT_MISSING", "the seller has not added a payout account for this currency")
 	case errors.Is(err, usecase.ErrRefundExceedsPayment):
 		return Fail(c, fiber.StatusConflict, "REFUND_EXCEEDS_PAYMENT", "refunds cannot exceed what the buyer paid")
+	case errors.Is(err, usecase.ErrProviderManaged):
+		return Fail(c, fiber.StatusConflict, "PROVIDER_MANAGED", "payouts are executed by the escrow provider; resolve stuck ones under /admin/provider-commands")
+	case errors.Is(err, usecase.ErrSameActor):
+		return Fail(c, fiber.StatusForbidden, "SAME_ACTOR", "another admin must take this step: not one who caused the command, and not the proposer")
+	case errors.Is(err, usecase.ErrProposalPending):
+		return Fail(c, fiber.StatusConflict, "PROPOSAL_PENDING", "another resolution is waiting for approval")
+	case errors.Is(err, usecase.ErrProposalExpired):
+		return Fail(c, fiber.StatusConflict, "PROPOSAL_EXPIRED", "the proposal expired (24 h) before approval; propose again")
+	case errors.Is(err, usecase.ErrNoProposal):
+		return Fail(c, fiber.StatusConflict, "NO_PROPOSAL", "no resolution is waiting for approval")
+	case errors.Is(err, usecase.ErrLookupRequired):
+		return Fail(c, fiber.StatusConflict, "LOOKUP_REQUIRED", "run a Lookup first: 'not transferred' is approved only when the provider answers 'not found' within the last 10 minutes")
+	case errors.Is(err, usecase.ErrNoProvider):
+		return Fail(c, fiber.StatusConflict, "PROVIDER_NOT_CONFIGURED", "no escrow provider is configured (ESCROW_PROVIDER=manual)")
 	case errors.Is(err, usecase.ErrNotFound):
 		return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "not found")
 	default:
@@ -174,6 +192,7 @@ type orderJSON struct {
 	CreatedAt         time.Time       `json:"created_at"`
 	Payment           any             `json:"payment,omitempty"`
 	ChainSubmission   *chainJSON      `json:"chain_submission,omitempty"`
+	Now               *time.Time      `json:"now,omitempty"` // business clock; list items leave it out
 }
 
 // chainJSON is a reported wallet tx and its verification status.
@@ -199,6 +218,9 @@ func toJSON(v *usecase.OrderView) orderJSON {
 		ClaimWindowDays: o.ClaimWindowDays, PaymentExpiresAt: o.PaymentExpiresAt, FundedAt: o.FundedAt,
 		ClaimWindowEndsAt: o.ClaimWindowEndsAt, CompletedAt: o.CompletedAt, CreatedAt: o.CreatedAt,
 		ChainSubmission: toChainJSON(v.ChainSubmission)}
+	if !v.Now.IsZero() {
+		j.Now = &v.Now
+	}
 	if o.Currency == entity.CurrencyVND {
 		vnd := o.Amount.Int64()
 		j.AmountVND = &vnd
@@ -225,7 +247,9 @@ func (h *Handler) paymentMethods(c *fiber.Ctx) error {
 	if h.Treasury != "" {
 		methods = append(methods, usecase.MethodFujiNative)
 	}
-	return OK(c, fiber.Map{"methods": methods})
+	// sandbox: money here is simulated (development/test: sandbox webhook and
+	// provider); the web shows the N5 banner on it (01_DESIGN §5).
+	return OK(c, fiber.Map{"methods": methods, "sandbox": h.DevRoute})
 }
 
 func (h *Handler) createOrder(c *fiber.Ctx) error {
@@ -544,6 +568,55 @@ func (h *Handler) simulatePayment(c *fiber.Ctx) error {
 		return fail(c, "simulate payment", err)
 	}
 	return h.fund(c, in)
+}
+
+// setFault (dev/test only) injects a sandbox escrow provider fault
+// (ADR-038 D6): the next `count` payouts or refunds behave as `mode`.
+func (h *Handler) setFault(c *fiber.Ctx) error {
+	v, _ := viewer(c)
+	var req struct {
+		Kind      string `json:"kind"`
+		Mode      string `json:"mode"`
+		Count     int    `json:"count"`
+		LatencyMS int    `json:"latency_ms"`
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
+	}
+	in := usecase.FaultRequest{Kind: req.Kind, Mode: req.Mode, Count: req.Count, LatencyMS: req.LatencyMS}
+	if err := h.Dev.SetFault(c.Context(), v, in); err != nil {
+		return fail(c, "set fault", err)
+	}
+	return OK(c, fiber.Map{"kind": req.Kind, "mode": req.Mode, "count": req.Count})
+}
+
+// devClock / advanceClock (dev/test only): the demo clock (ADR-038 D6).
+func (h *Handler) devClock(c *fiber.Ctx) error {
+	v, _ := viewer(c)
+	off, err := h.Dev.ClockOffset(c.Context(), v)
+	if err != nil {
+		return fail(c, "dev clock", err)
+	}
+	return OK(c, clockJSON(off))
+}
+
+func (h *Handler) advanceClock(c *fiber.Ctx) error {
+	v, _ := viewer(c)
+	var req struct {
+		AdvanceSeconds int64 `json:"advance_seconds"`
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
+	}
+	off, err := h.Dev.AdvanceClock(c.Context(), v, req.AdvanceSeconds)
+	if err != nil {
+		return fail(c, "advance clock", err)
+	}
+	return OK(c, clockJSON(off))
+}
+
+func clockJSON(off time.Duration) fiber.Map {
+	return fiber.Map{"offset_seconds": int64(off / time.Second), "demo_now": time.Now().UTC().Add(off)}
 }
 
 func randHex(n int) string {

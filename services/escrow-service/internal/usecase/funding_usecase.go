@@ -32,7 +32,7 @@ type FundingUsecase struct {
 
 // NewFundingUsecase returns a FundingUsecase.
 func NewFundingUsecase(store *repository.Store, dataKey []byte, chainID int64, treasury string) *FundingUsecase {
-	return &FundingUsecase{store: store, dataKey: dataKey, chainID: chainID, treasury: treasury, now: time.Now}
+	return &FundingUsecase{store: store, dataKey: dataKey, chainID: chainID, treasury: treasury, now: Clock}
 }
 
 // FundResult is what happened to one incoming payment.

@@ -265,11 +265,33 @@ def check_dashboards():
           st == 200 and len(res) == 2 and all(r.get("data") for r in res), [r.get("error") for r in res])
 
 
+# The web admin screens of the verified escrow workflow (docs/escrow/01_DESIGN.md §4.8, §5, §6)
+# call these through the gateway; before 05/11 /admin/provider-commands was not forwarded (404).
+def check_escrow_dispute_routes():
+    st, j = api("GET", "/orders/payment-methods", token=user_tok)
+    check("web: payment-methods says sandbox on the test stack (N5 banner)",
+          st == 200 and (j.get("data") or {}).get("sandbox") is True, (st, j))
+    st, j = api("GET", "/admin/provider-commands", token=admin_tok)
+    check("web: GET /admin/provider-commands reaches escrow through the gateway (admin 200)",
+          st == 200 and isinstance((j.get("data") or {}).get("items"), list), (st, j))
+    st, j = api("GET", "/admin/provider-commands", token=user_tok)
+    check("web: provider commands refuse a normal user (403)", st == 403, (st, j))
+    st, j = api("GET", "/staff/arbiter-wallets", token=admin_tok)
+    check("web: GET /staff/arbiter-wallets (admin 200)",
+          st == 200 and isinstance((j.get("data") or {}).get("wallets"), list), (st, j))
+    st, j = api("GET", "/staff/queue?status=IN_REVIEW", token=admin_tok)
+    check("web: GET /staff/queue (admin 200)", st == 200 and "cases" in (j.get("data") or {}), (st, j))
+    st, j = api("GET", "/dev/clock", token=admin_tok)
+    check("web: GET /dev/clock (admin 200, offset >= 0)",
+          st == 200 and (j.get("data") or {}).get("offset_seconds", -1) >= 0, (st, j))
+
+
 check_catalog()
 check_private_job_title()
 check_query()
 check_ban()
 check_dashboards()
+check_escrow_dispute_routes()
 
 print(f"\n{sum(results)}/{len(results)} passed")
 sys.exit(0 if all(results) else 1)

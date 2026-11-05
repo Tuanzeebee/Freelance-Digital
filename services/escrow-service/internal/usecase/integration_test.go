@@ -183,9 +183,13 @@ func TestCreateOrder_QRWithoutWallet_SnapshotsServerPrice(t *testing.T) {
 	if e.order(o.ID).Amount.Int64() != 150000 {
 		t.Fatal("snapshot changed with the offer")
 	}
+	e.orders.now = func() time.Time { return time.Date(2031, 1, 2, 3, 4, 5, 0, time.UTC) } // demo clock ahead
 	v, err := e.orders.Get(context.Background(), Viewer{AccountID: o.BuyerID}, o.ID)
 	if err != nil || v.QR == nil || v.QR.AmountVND != 150000 || v.QR.Content != o.OrderCode || v.Wallet != nil {
 		t.Fatalf("buyer view = %+v, %v", v, err)
+	}
+	if !v.Now.Equal(time.Date(2031, 1, 2, 3, 4, 5, 0, time.UTC)) {
+		t.Fatalf("view now %v: the web counts deadlines down from the business clock", v.Now)
 	}
 }
 

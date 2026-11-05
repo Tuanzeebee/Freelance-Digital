@@ -8,6 +8,9 @@ const nextConfig = {
     ignoreDuringBuilds: true,
   },
   reactStrictMode: true,
+  // A second build next to a running `next dev` (e.g. a UAT build against the
+  // e2e stack) writes elsewhere instead of clobbering .next.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   output: "standalone",
   experimental: {
     // npm workspaces hoist deps to the repo-root node_modules; trace from there

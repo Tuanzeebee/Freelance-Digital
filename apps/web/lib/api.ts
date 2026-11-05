@@ -287,6 +287,22 @@ export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
       // terminations (plan 2026-10-22-dot3-phan-b)
       TERMINATED_ON_JOB: 'Hợp đồng của bạn ở job này đã bị chấm dứt nên bạn không thể ứng tuyển lại.',
       ALREADY_RESPONDED: 'Bạn đã gửi giải trình cho lần chấm dứt này rồi.',
+      // dispute-service: EIP-712 signed rulings and arbiter wallets (docs/escrow/01_DESIGN.md §6)
+      SIGNATURE_REQUIRED: 'Cần ký quyết định bằng ví trọng tài đã được duyệt.',
+      BAD_SIGNATURE: 'Chữ ký không hợp lệ.',
+      SIGNATURE_EXPIRED: 'Chữ ký đã quá hạn (tối đa 15 phút), hãy ký lại.',
+      SIGNER_NOT_ALLOWED: 'Ví vừa ký không phải ví trọng tài đang hiệu lực của bạn.',
+      NONCE_REUSED: 'Chữ ký này đã được dùng, hãy ký lại.',
+      STALE_CASE: 'Bằng chứng của case vừa thay đổi sau khi bạn ký. Tải lại case rồi ký lại.',
+      WALLET_EXISTS: 'Bạn hoặc địa chỉ này đã có một ví trọng tài còn hiệu lực hay đang chờ duyệt. Thu hồi ví đó trước.',
+      CLAIMED: 'Một kiểm duyệt viên khác đang xử lý case này.',
+      NOT_CLAIMED: 'Nhận xử lý case trước khi ra quyết định.',
+      // escrow-service: two-admin resolution (§4.8)
+      SAME_ACTOR: 'Người duyệt phải khác người đề xuất và khác người đã gây ra lệnh này.',
+      PROPOSAL_EXPIRED: 'Đề xuất đã quá 24 giờ, hãy đề xuất lại.',
+      PROPOSAL_PENDING: 'Lệnh này đang có một đề xuất chờ duyệt.',
+      NO_PROPOSAL: 'Lệnh này chưa có đề xuất nào.',
+      LOOKUP_REQUIRED: 'Kết luận "thất bại" cần một lần tra cứu provider sau lúc đề xuất, trong 10 phút gần nhất, và provider trả "không tìm thấy".',
     };
     const known = lang === 'VN' && vn[err.code];
     if (known) return known;

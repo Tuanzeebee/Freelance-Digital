@@ -1,0 +1,100 @@
+// Buyer and seller side of dispute-service (ADR-006): my cases, the thread,
+// evidence, the seller's answer, offers, accepting or appealing a ruling.
+// Staff actions live in ./disputes.
+'use client';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { api, ApiError } from './api';
+import { sha256Hex } from './assets';
+import { disputeKeys, type CaseStatus, type Evidence, type StaffCase } from './disputes';
+
+export type PartyRole = 'buyer' | 'seller' | 'reporter' | string;
+
+/** Steps a party sees, in order; a case jumps straight to the end when withdrawn or settled. */
+export const PARTY_STEPS: { key: string; statuses: CaseStatus[]; vn: string; en: string }[] = [
+  { key: 'seller', statuses: ['AWAITING_SELLER', 'NEGOTIATING'], vn: 'Người bán trả lời', en: 'Seller answers' },
+  { key: 'review', statuses: ['ANALYZING', 'IN_REVIEW', 'AWAITING_INFO', 'AWAITING_APPROVAL'], vn: 'Xét xử', en: 'Review' },
+  { key: 'appeal', statuses: ['APPEAL_WINDOW', 'APPEALED', 'IN_APPEAL_REVIEW'], vn: 'Hạn kháng nghị', en: 'Appeal window' },
+  { key: 'closed', statuses: ['CLOSED', 'FINAL', 'WITHDRAWN', 'REJECTED', 'ENFORCED', 'CONFIRMED'], vn: 'Kết thúc', en: 'Closed' },
+];
+export const partyStep = (s: CaseStatus) => Math.max(0, PARTY_STEPS.findIndex((p) => p.statuses.includes(s)));
+
+const CLOSED: CaseStatus[] = ['CLOSED', 'FINAL', 'WITHDRAWN', 'REJECTED', 'ENFORCED'];
+export const isClosed = (s: CaseStatus) => CLOSED.includes(s);
+
+/** What the viewer may do now; the server re-checks every call. */
+export function partyActions(role: PartyRole, c: Pick<StaffCase, 'status'>, opts: { loserRole?: string; accepted?: boolean; appealed?: boolean } = {}) {
+  const s = c.status;
+  return {
+    withdraw: role === 'buyer' && s === 'AWAITING_SELLER',
+    sellerRespond: role === 'seller' && s === 'AWAITING_SELLER',
+    offerResponse: role === 'buyer' && s === 'NEGOTIATING',
+    acceptDecision: (role === 'buyer' || role === 'seller') && s === 'APPEAL_WINDOW' && !opts.accepted,
+    appeal: (role === 'buyer' || role === 'seller') && s === 'APPEAL_WINDOW' && opts.loserRole === role && !opts.appealed,
+    message: !isClosed(s),
+    evidence: !isClosed(s),
+  };
+}
+
+/** The side a ruling went against (it may appeal). */
+export const loserOf = (outcome: string | undefined) =>
+  outcome === 'favor_buyer' || outcome === 'confirm_violation' ? 'seller' : outcome === 'favor_seller' ? 'buyer' : undefined;
+
+/** Seconds from the server's business clock to a deadline (the demo clock may run ahead of the browser). */
+export function secondsLeft(deadline: string | undefined, serverNow: string | undefined, fetchedAt: number, nowMs = Date.now()): number | null {
+  if (!deadline) return null;
+  const base = serverNow ? new Date(serverNow).getTime() + (nowMs - fetchedAt) : nowMs;
+  return Math.round((new Date(deadline).getTime() - base) / 1000);
+}
+
+/** `waitForCase`: the order is DISPUTED but escrow's event has not opened the case yet, so ask again every 3 s. */
+export function useMyCases(orderId?: string, waitForCase = false) {
+  return useQuery({
+    queryKey: ['disputes', 'mine', orderId ?? ''],
+    queryFn: () => api<{ cases: StaffCase[] | null }>(`/me/cases${orderId ? `?order_id=${orderId}` : ''}`).then((r) => r.cases ?? []),
+    refetchInterval: (q) => (waitForCase && !q.state.data?.length ? 3000 : false),
+  });
+}
+
+const SCAN_RETRY_MS = [2000, 4000, 8000];
+
+/** Declare → PUT bytes straight to storage → complete (virus scan; 503 retried). */
+export async function uploadEvidenceFile(caseNo: string, file: File, sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))): Promise<Evidence> {
+  const sha256 = await sha256Hex(file, 50 << 20);
+  if (!sha256) throw new Error('Cannot hash this file in the browser');
+  const kind = file.type.startsWith('image/') ? 'screenshot' : 'file';
+  const plan = await api<{ evidence: Evidence; upload_url: string }>(`/cases/${caseNo}/evidence`, { body: { kind, filename: file.name, size: file.size, sha256 } });
+  const put = await fetch(plan.upload_url, { method: 'PUT', body: file, credentials: 'omit' });
+  if (!put.ok) throw new Error(`Upload failed (${put.status})`);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await api<Evidence>(`/cases/${caseNo}/evidence/${plan.evidence.id}/complete`, { method: 'POST' });
+    } catch (err) {
+      if (!(err instanceof ApiError && err.status === 503) || attempt >= SCAN_RETRY_MS.length) throw err;
+      await sleep(SCAN_RETRY_MS[attempt]);
+    }
+  }
+}
+
+export function usePartyActions(no: string) {
+  const qc = useQueryClient();
+  const done = () => qc.invalidateQueries({ queryKey: disputeKeys.all });
+  const post = <T,>(path: string, body?: unknown) => api<T>(`/cases/${no}${path}`, body === undefined ? { method: 'POST' } : { body });
+  return {
+    message: useMutation({ mutationFn: (body: string) => post('/messages', { body }), onSuccess: done }),
+    sellerRespond: useMutation({
+      mutationFn: (v: { action: 'accept_refund' | 'offer' | 'contest'; message?: string; fix_due_at?: string }) => post('/seller-response', v),
+      onSuccess: done,
+    }),
+    offerResponse: useMutation({ mutationFn: (v: { decision: 'accept' | 'reject'; message?: string }) => post('/offer-response', v), onSuccess: done }),
+    withdraw: useMutation({ mutationFn: () => post('/withdraw'), onSuccess: done }),
+    acceptDecision: useMutation({ mutationFn: () => post('/accept-decision'), onSuccess: done }),
+    appeal: useMutation({ mutationFn: (v: { reason: string; evidence_ids: string[] }) => post('/appeals', v), onSuccess: done }),
+    evidence: useMutation({
+      mutationFn: (v: { kind: 'text'; text: string } | { kind: 'link'; url: string } | { kind: 'file'; file: File }) =>
+        v.kind === 'file' ? uploadEvidenceFile(no, v.file) : post<{ evidence: Evidence }>('/evidence', v).then((r) => r.evidence),
+      onSuccess: done,
+    }),
+  };
+}

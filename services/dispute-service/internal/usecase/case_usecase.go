@@ -56,6 +56,9 @@ type CaseSettings struct {
 	StrikeTTL       time.Duration // strikes stay active this long (12 months)
 	TierStrikes     int           // weighted active seller strikes that raise the holdback tier (2)
 	SuspendStrikes  int           // ... that suspend the seller (5)
+	// RequireSignature: staff rulings on disputes need an EIP-712 signature
+	// from an approved arbiter wallet (DISPUTE_DECISION_SIGNATURE=required, §6).
+	RequireSignature bool
 }
 
 // CaseUsecase runs a dispute's life: opening from escrow.disputed, the
@@ -70,7 +73,7 @@ type CaseUsecase struct {
 
 // NewCaseUsecase returns a CaseUsecase.
 func NewCaseUsecase(store *repository.Store, cfg CaseSettings) *CaseUsecase {
-	return &CaseUsecase{store: store, cfg: cfg, now: time.Now}
+	return &CaseUsecase{store: store, cfg: cfg, now: Clock}
 }
 
 // toAnalysis moves a case into ANALYZING with the analysis deadline and asks
@@ -459,6 +462,9 @@ type CaseDetail struct {
 	Decisions []*entity.Decision
 	Analyses  []*entity.Analysis // staff only
 	Reports   []*entity.Report   // violations; reporter identity is for staff only (handler)
+	// Now is the business clock (demo clock in development/test): deadlines
+	// are on it, so the web counts down from here, not from the browser.
+	Now time.Time
 }
 
 // Detail returns a case with its thread and the evidence the viewer may see
@@ -496,7 +502,7 @@ func (u *CaseUsecase) Detail(ctx context.Context, v Viewer, caseNo string) (*Cas
 	if err != nil {
 		return nil, fmt.Errorf("CaseUsecase.Detail: %w", err)
 	}
-	d := &CaseDetail{Case: c, Role: role, Messages: msgs, Evidence: ev, Decisions: ds}
+	d := &CaseDetail{Case: c, Role: role, Messages: msgs, Evidence: ev, Decisions: ds, Now: u.now().UTC()}
 	if c.Kind == entity.KindViolation {
 		if d.Reports, err = u.store.Reports(ctx, c.ID); err != nil {
 			return nil, fmt.Errorf("CaseUsecase.Detail: %w", err)

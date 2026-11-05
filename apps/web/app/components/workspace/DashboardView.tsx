@@ -21,7 +21,9 @@ import ClientAISuggest from '../client/ClientAISuggest';
 import FreelancerRecommendations from '../freelancer/FreelancerRecommendations';
 import ClientCloseJob from '../client/ClientCloseJob';
 import EscrowView from './EscrowView';
-import DisputeView from '../admin/DisputeView';
+import MyCasesView from '../marketplace/MyCasesView';
+import DisputeConsoleView from '../admin/DisputeConsoleView';
+import ArbiterWalletsView from '../admin/ArbiterWalletsView';
 import KycReviewView from '../admin/KycReviewView';
 import WorkspaceShell from './WorkspaceShell';
 import ContractsView from '../contracts/ContractsView';
@@ -71,6 +73,8 @@ import {
   Star,
   Trash2,
   ShieldAlert,
+  Gavel,
+  KeyRound,
   FileText,
   FileSpreadsheet,
   DollarSign,
@@ -226,7 +230,14 @@ export default function DashboardView({
   const chatConversations = useConversations(session?.accountId ?? "");
   const chatUnread = chatConversations.data?.reduce((total, c) => total + c.unread, 0) ?? 0;
   const seller = canSell(session);
-  const kycReviewItem: { id: string; label: string; icon: typeof ShieldCheck; badge?: string }[] = isModerator(session) ? [{ id: 'kyc-review', label: lang === 'VN' ? "Duyệt KYC" : "KYC Review", icon: ShieldCheck }] : [];
+  // Moderators rule on disputes from here (admins have Prova Admin); the server checks every call.
+  const kycReviewItem: { id: string; label: string; icon: typeof ShieldCheck; badge?: string }[] = isModerator(session) ? [
+    { id: 'kyc-review', label: lang === 'VN' ? "Duyệt KYC" : "KYC Review", icon: ShieldCheck },
+    { id: 'staff-disputes', label: lang === 'VN' ? "Xét xử tranh chấp" : "Dispute review", icon: Gavel },
+    { id: 'staff-wallets', label: lang === 'VN' ? "Ví trọng tài" : "Arbiter wallets", icon: KeyRound },
+  ] : [];
+  const [openCase, setOpenCase] = useState<{ no: string; n: number }>();
+  const showCase = (no: string) => { setOpenCase((o) => ({ no, n: (o?.n ?? 0) + 1 })); setActiveSidebar('disputes'); };
   const [assetSearchQuery, setAssetSearchQuery] = useState<string>('');
 
   // Translations matching Vietnamese exactly from mockup and high quality English equivalents
@@ -808,7 +819,7 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <EscrowView lang={lang} theme={theme} hideHeaderAndSidebar={true} />
+                <MyOrdersView lang={lang} onOpenCase={showCase} onOpenAsset={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-details'); }} />
               </motion.div>
             )}
 
@@ -821,7 +832,19 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <DisputeView lang={lang} theme={theme} />
+                <MyCasesView key={openCase?.n ?? 0} lang={lang} initialCase={openCase?.no} />
+              </motion.div>
+            )}
+
+            {activeSidebar === 'staff-disputes' && (
+              <motion.div key="staff-disputes-screen" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} transition={{ duration: 0.35 }}>
+                <DisputeConsoleView lang={lang} onOpenWallets={() => setActiveSidebar('staff-wallets')} />
+              </motion.div>
+            )}
+
+            {activeSidebar === 'staff-wallets' && (
+              <motion.div key="staff-wallets-screen" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} transition={{ duration: 0.35 }}>
+                <ArbiterWalletsView lang={lang} />
               </motion.div>
             )}
 
@@ -1033,7 +1056,7 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
-                <MyOrdersView lang={lang} onOpenAsset={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-details'); }} />
+                <MyOrdersView lang={lang} onOpenCase={showCase} onOpenAsset={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-details'); }} />
               </motion.div>
             )}
 

@@ -58,10 +58,18 @@ func main() {
 	}
 
 	store := repository.NewStore(pool)
+	// Demo clock (01_DESIGN §5): only in development/test, and before any
+	// usecase is built. escrow's POST /dev/clock reaches us as dev.clock_advanced.
+	var devClock *usecase.DevClock
+	if cfg.DevClock {
+		devClock = usecase.NewDevClock(store)
+		usecase.Clock = devClock.Now
+	}
 	cases := usecase.NewCaseUsecase(store, usecase.CaseSettings{ResponseWindow: cfg.ResponseWindow,
 		AnalysisTimeout: cfg.AnalysisTimeout, ReviewSLA: cfg.ReviewSLA, AppealWindow: cfg.AppealWindow,
 		ClaimTTL: cfg.ClaimTTL, ModeratorMaxVND: cfg.ModeratorMaxVND, FreezeMax: cfg.FreezeMax,
-		InfoWindow: cfg.InfoWindow, StrikeTTL: cfg.StrikeTTL, TierStrikes: cfg.TierStrikes, SuspendStrikes: cfg.SuspendStrikes})
+		InfoWindow: cfg.InfoWindow, StrikeTTL: cfg.StrikeTTL, TierStrikes: cfg.TierStrikes, SuspendStrikes: cfg.SuspendStrikes,
+		RequireSignature: cfg.RequireDecisionSignature})
 	evidence := usecase.NewEvidenceUsecase(store, blob, &filescan.Clamd{Addr: cfg.ClamdAddr, Timeout: 2 * time.Minute},
 		usecase.EvidenceSettings{StagingBucket: cfg.StagingBucket, EvidenceBucket: cfg.EvidenceBucket,
 			MaxBytes: cfg.EvidenceMaxBytes, MaxFiles: cfg.EvidenceMaxFiles, UploadTTL: cfg.UploadTTL, DataKey: cfg.DataKey})
@@ -100,6 +108,12 @@ func main() {
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAnchorConfirmed, Handle: anchors.ApplyConfirmed},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAnchorFailed, Handle: anchors.ApplyFailed},
 	})
+
+	if devClock != nil {
+		go rabbit.ConsumeForever(ctx, queue.DevQueue, []queue.Binding{
+			{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicDevClockAdvanced, Handle: devClock.ApplyClockAdvanced},
+		})
+	}
 
 	app := fiber.New(fiber.Config{
 		AppName:               "dispute-service",
