@@ -3588,9 +3588,9 @@
     "semantic_hash": ""
   },
   "services/asset-service/test/e2e/README.md": {
-    "mtime": 1793787835.498373,
-    "seen": 1793788014.3022244,
-    "ast_hash": "477614686513f551d9cf13c41b36f6c8",
+    "mtime": 1793853261.7510486,
+    "seen": 1793853453.419105,
+    "ast_hash": "540dd4b62ff708f18ead9116664b4e03",
     "semantic_hash": ""
   },
   "services/asset-service/test/e2e/compose.e2e.yml": {
@@ -3630,9 +3630,9 @@
     "semantic_hash": ""
   },
   "services/escrow-service/cmd/escrow-worker/main.go": {
-    "mtime": 1790821334.077711,
-    "seen": 1793770224.2360272,
-    "ast_hash": "eb4eea33008ad110d1d5825613bca8c6",
+    "mtime": 1793851477.8195884,
+    "seen": 1793853453.3484824,
+    "ast_hash": "7064df7fdf4fcdc3bf007cfefd3b8862",
     "semantic_hash": ""
   },
   "services/escrow-service/go.mod": {
@@ -3642,9 +3642,9 @@
     "semantic_hash": ""
   },
   "services/escrow-service/internal/config/config.go": {
-    "mtime": 1793848479.9433477,
-    "seen": 1793850227.178574,
-    "ast_hash": "5ee85d4804b0201bf0b8afc243402069",
+    "mtime": 1793851128.5339413,
+    "seen": 1793853453.3494875,
+    "ast_hash": "6336b2f1f3388cce36d81943ca4ddf5a",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/db/postgres.go": {
@@ -3756,9 +3756,9 @@
     "semantic_hash": ""
   },
   "services/escrow-service/internal/usecase/state.go": {
-    "mtime": 1790781717.186056,
-    "seen": 1793770224.2360272,
-    "ast_hash": "759d45de023b3f7222e7f2e019922f56",
+    "mtime": 1793851419.057016,
+    "seen": 1793853453.3525033,
+    "ast_hash": "d6698cba418358a09544dacb22819103",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/usecase/state_test.go": {
@@ -3768,9 +3768,9 @@
     "semantic_hash": ""
   },
   "services/escrow-service/main.go": {
-    "mtime": 1793848790.1225877,
-    "seen": 1793850227.183574,
-    "ast_hash": "1e06b3fd474e916ab9a6788468d24e41",
+    "mtime": 1793851477.8195884,
+    "seen": 1793853453.3534858,
+    "ast_hash": "f75f1711b89086c9249338160cd733a2",
     "semantic_hash": ""
   },
   "docs/decisions/004-escrow-dual-rail.md": {
@@ -3816,9 +3816,9 @@
     "semantic_hash": ""
   },
   "services/escrow-service/internal/handler/handler.go": {
-    "mtime": 1793848479.8579698,
-    "seen": 1793850227.1795733,
-    "ast_hash": "77df3ea55e88d61007446ffb17a36ae2",
+    "mtime": 1793851456.8676784,
+    "seen": 1793853453.3494875,
+    "ast_hash": "ad56fd1c51da0e01b579c6c47491053b",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/handler/handler_test.go": {
@@ -3858,9 +3858,9 @@
     "semantic_hash": ""
   },
   "services/escrow-service/internal/usecase/errors.go": {
-    "mtime": 1790601822.207984,
-    "seen": 1793770224.2360272,
-    "ast_hash": "bdac0cd5b5bab91a954b2fd4b699b9bf",
+    "mtime": 1793851420.7387738,
+    "seen": 1793853453.3514872,
+    "ast_hash": "e8eb6ac7565b74dd394746339362d4c5",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/usecase/events.go": {
@@ -3870,9 +3870,9 @@
     "semantic_hash": ""
   },
   "services/escrow-service/internal/usecase/funding_usecase.go": {
-    "mtime": 1793614900.042729,
-    "seen": 1793770224.2360272,
-    "ast_hash": "329d7c526d7192af730efa0959820b87",
+    "mtime": 1793851348.2857006,
+    "seen": 1793853453.3514872,
+    "ast_hash": "8db6229d8fad142e5549f4de989263bc",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/usecase/integration_test.go": {
@@ -3888,9 +3888,9 @@
     "semantic_hash": ""
   },
   "services/escrow-service/internal/usecase/order_usecase.go": {
-    "mtime": 1790821334.0767052,
-    "seen": 1793770224.2360272,
-    "ast_hash": "b5e3c8d843ba58c9a60f9d770641d939",
+    "mtime": 1793851348.3058617,
+    "seen": 1793853453.3525033,
+    "ast_hash": "4c919ec4f226207eff2109cbc112506e",
     "semantic_hash": ""
   },
   "services/escrow-service/api/openapi.yaml": {
@@ -3906,9 +3906,9 @@
     "semantic_hash": ""
   },
   "services/escrow-service/internal/usecase/settle_usecase.go": {
-    "mtime": 1793190863.4996378,
-    "seen": 1793770224.2360272,
-    "ast_hash": "f92f85145c1b785766ba87503ebb5d7e",
+    "mtime": 1793851348.3291242,
+    "seen": 1793853453.3525033,
+    "ast_hash": "fc8434d624d6c0382704dd02c730055b",
     "semantic_hash": ""
   },
   "apps/web/app/components/marketplace/CheckoutPanel.tsx": {
@@ -3936,15 +3936,15 @@
     "semantic_hash": ""
   },
   "services/escrow-service/internal/handler/payout_handler.go": {
-    "mtime": 1790602647.449195,
-    "seen": 1793770224.2360272,
-    "ast_hash": "4b5c286210461ee54dbfa5f001db4abd",
+    "mtime": 1793851456.8671381,
+    "seen": 1793853453.3494875,
+    "ast_hash": "55ac56b8e5d026e30d8b4265c8234fb6",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/repository/payouts.go": {
-    "mtime": 1790822659.0575395,
-    "seen": 1793770224.2360272,
-    "ast_hash": "2ae0b6a1f4a3ed36c19d284b3444fdea",
+    "mtime": 1793851302.804844,
+    "seen": 1793853453.3504863,
+    "ast_hash": "fc4665c8c2273ebc146e9f78b233a0b0",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/usecase/payout_integration_test.go": {
@@ -3954,9 +3954,9 @@
     "semantic_hash": ""
   },
   "services/escrow-service/internal/usecase/payout_usecase.go": {
-    "mtime": 1790822659.0575395,
-    "seen": 1793770224.2360272,
-    "ast_hash": "65be2492bd1068de3bf2860b74d6b707",
+    "mtime": 1793851326.0434368,
+    "seen": 1793853453.3525033,
+    "ast_hash": "b604e0504065fa2c9fec9b368d293468",
     "semantic_hash": ""
   },
   "services/blockchain-service/internal/anchor/anchor.go": {
@@ -4026,9 +4026,9 @@
     "semantic_hash": ""
   },
   "services/escrow-service/internal/metrics/metrics.go": {
-    "mtime": 1790620896.8473775,
-    "seen": 1793770224.2360272,
-    "ast_hash": "51f1f7e9ec2ca19fb3d256c83376f4b5",
+    "mtime": 1793851662.9400597,
+    "seen": 1793853453.3494875,
+    "ast_hash": "3827b1f35935d671c97313f68f784742",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/metrics/metrics_test.go": {
@@ -4080,9 +4080,9 @@
     "semantic_hash": ""
   },
   "services/escrow-service/HANDOVER.md": {
-    "mtime": 1793850122.887555,
-    "seen": 1793850227.277362,
-    "ast_hash": "c25af1cb90ecd8713c7c168cacd92ab3",
+    "mtime": 1793853276.4813561,
+    "seen": 1793853453.419105,
+    "ast_hash": "0f8440996c8ea7d28cb12dc87a31ff82",
     "semantic_hash": ""
   },
   "services/escrow-service/RUNBOOK.md": {
@@ -5424,9 +5424,9 @@
     "semantic_hash": ""
   },
   "services/escrow-service/internal/config/config_test.go": {
-    "mtime": 1793848535.5262008,
-    "seen": 1793850227.178574,
-    "ast_hash": "25bcf5820793e00ac0ce3b07694a3f41",
+    "mtime": 1793851128.5515127,
+    "seen": 1793853453.3494875,
+    "ast_hash": "19428aa415b234049ca876316bf8185b",
     "semantic_hash": ""
   },
   "docs/decisions/010-independent-login-privy-wallet.md": {
@@ -10878,15 +10878,15 @@
     "semantic_hash": ""
   },
   "services/escrow-service/internal/handler/devroutes_test.go": {
-    "mtime": 1793848659.0777197,
-    "seen": 1793850227.1795733,
-    "ast_hash": "e18d3f31258184dd3aaf8cdfee3dd548",
+    "mtime": 1793851963.0471928,
+    "seen": 1793853453.3494875,
+    "ast_hash": "9bad1995453a4f7ae006d41cfd050b51",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/usecase/scenario_integration_test.go": {
-    "mtime": 1793847745.4782233,
-    "seen": 1793850227.183574,
-    "ast_hash": "4c28ad4d8e9b5dcdcf255ac455344a87",
+    "mtime": 1793851711.1197848,
+    "seen": 1793853453.3525033,
+    "ast_hash": "69c275728376688da9e3b98c1ac36e56",
     "semantic_hash": ""
   },
   "docs/backlog/2026-11-05-evidence-anchor-contract.md": {
@@ -10896,9 +10896,9 @@
     "semantic_hash": ""
   },
   "docs/decisions/038-verified-escrow-workflow.md": {
-    "mtime": 1793848221.3019013,
-    "seen": 1793850227.266482,
-    "ast_hash": "904693efdcc0d0ef9af7a87aa5b64ada",
+    "mtime": 1793851005.9670036,
+    "seen": 1793853453.411257,
+    "ast_hash": "16856c31efae20771c29b2f67ebcd2f4",
     "semantic_hash": ""
   },
   "docs/escrow/00_GAP_REPORT.md": {
@@ -10908,39 +10908,39 @@
     "semantic_hash": ""
   },
   "docs/escrow/01_DESIGN.md": {
-    "mtime": 1793848190.7540774,
-    "seen": 1793850227.267474,
-    "ast_hash": "6eb21bee0ddcea6764b22461cd1fe1ad",
+    "mtime": 1793851005.9544947,
+    "seen": 1793853453.411257,
+    "ast_hash": "5079d9d2eb4e50b782f11c3f4ec83654",
     "semantic_hash": ""
   },
   "docs/escrow/CHECKPOINT_LOG.md": {
-    "mtime": 1793850159.091776,
-    "seen": 1793850227.267474,
-    "ast_hash": "712056f61b7b8dcac4abb4a5f658edfe",
+    "mtime": 1793853390.8244271,
+    "seen": 1793853453.411257,
+    "ast_hash": "570b900e7f9ea964028ae955f29ee269",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/provider/escrow.go": {
-    "mtime": 1793848409.8632524,
-    "seen": 1793850227.1795733,
-    "ast_hash": "d430f89fe315a90c7ec1e2132dbe6052",
+    "mtime": 1793851614.733128,
+    "seen": 1793853453.3494875,
+    "ast_hash": "238b91c307f0426bd364e3274204364c",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/provider/escrow_test.go": {
-    "mtime": 1793848582.4262364,
-    "seen": 1793850227.1795733,
-    "ast_hash": "7da17017bd362823523ef9f55b8ba621",
+    "mtime": 1793851662.9416966,
+    "seen": 1793853453.3494875,
+    "ast_hash": "7dcce27b28b1331e80beeafd06ab9813",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/repository/sandbox.go": {
-    "mtime": 1793848437.7259789,
-    "seen": 1793850227.1816182,
-    "ast_hash": "824a4e8e5cc34add2310e8d2e1ee6e3c",
+    "mtime": 1793851086.5699131,
+    "seen": 1793853453.3504863,
+    "ast_hash": "1e13c46fa6a5f83965b8f0d78358e04a",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/repository/sandbox_integration_test.go": {
-    "mtime": 1793848616.8922205,
-    "seen": 1793850227.1816182,
-    "ast_hash": "9b7fb5063deefa6b116ec3b3fc4a77fc",
+    "mtime": 1793851111.458908,
+    "seen": 1793853453.3504863,
+    "ast_hash": "08ef442492e290ca2b8ed8b06f338d8c",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/usecase/dev_integration_test.go": {
@@ -10950,9 +10950,9 @@
     "semantic_hash": ""
   },
   "services/escrow-service/internal/usecase/dev_usecase.go": {
-    "mtime": 1793848467.1599426,
-    "seen": 1793850227.1816182,
-    "ast_hash": "43d3feca40b3ea5c09b9aa085ce5a50a",
+    "mtime": 1793851433.0457373,
+    "seen": 1793853453.3514872,
+    "ast_hash": "d2eddbcde1ab3b5d80b2fc1013c1d11b",
     "semantic_hash": ""
   },
   "services/escrow-service/migrations/0013_provider_commands.down.sql": {
@@ -10965,6 +10965,66 @@
     "mtime": 1793848372.53266,
     "seen": 1793850227.1855795,
     "ast_hash": "3863996679a5408db54a378fe15f46a5",
+    "semantic_hash": ""
+  },
+  "scripts/e2e-reset.sh": {
+    "mtime": 1793851987.208043,
+    "seen": 1793853453.3192124,
+    "ast_hash": "786db2f5f82309665c3ee99e03c12ac3",
+    "semantic_hash": ""
+  },
+  "services/escrow-service/internal/entity/provider_command.go": {
+    "mtime": 1793851295.5549688,
+    "seen": 1793853453.3494875,
+    "ast_hash": "c64eee2f3dead146229d7349ab7152eb",
+    "semantic_hash": ""
+  },
+  "services/escrow-service/internal/handler/provider_handler_test.go": {
+    "mtime": 1793851957.2099895,
+    "seen": 1793853453.3494875,
+    "ast_hash": "c6c329bb03d4c4d54aabc7b6b6952fa0",
+    "semantic_hash": ""
+  },
+  "services/escrow-service/internal/repository/provider_commands.go": {
+    "mtime": 1793851942.6582236,
+    "seen": 1793853453.3504863,
+    "ast_hash": "9944eddbfaf67833cf3c27c2b4763b0d",
+    "semantic_hash": ""
+  },
+  "services/escrow-service/internal/usecase/clock.go": {
+    "mtime": 1793851346.535456,
+    "seen": 1793853453.3514872,
+    "ast_hash": "cc48edc853c7e8708a21510adf240e50",
+    "semantic_hash": ""
+  },
+  "services/escrow-service/internal/usecase/executor_integration_test.go": {
+    "mtime": 1793852127.7513304,
+    "seen": 1793853453.3514872,
+    "ast_hash": "11dc82435cab9311d224e0f6da498fd4",
+    "semantic_hash": ""
+  },
+  "services/escrow-service/internal/usecase/executor_usecase.go": {
+    "mtime": 1793851397.7994387,
+    "seen": 1793853453.3514872,
+    "ast_hash": "104b10033f0f1bdf59c0c3770648b8f7",
+    "semantic_hash": ""
+  },
+  "services/escrow-service/migrations/0014_executor.down.sql": {
+    "mtime": 1793852348.529389,
+    "seen": 1793853453.354485,
+    "ast_hash": "ed3b1ef4c0064c3ff677a3088bb147f4",
+    "semantic_hash": ""
+  },
+  "services/escrow-service/migrations/0014_executor.up.sql": {
+    "mtime": 1793851037.5917277,
+    "seen": 1793853453.354485,
+    "ast_hash": "d0f4cf02fe382720640c951a0a19ce0e",
+    "semantic_hash": ""
+  },
+  "docs/backlog/2026-11-05-dispute-fix-notifications.md": {
+    "mtime": 1793851005.9670036,
+    "seen": 1793853453.4082468,
+    "ast_hash": "b508a2c92a5a04d558cb79431ac9e7b1",
     "semantic_hash": ""
   },
   "package-lock.json": {
