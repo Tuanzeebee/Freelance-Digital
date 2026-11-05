@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'motion/react';
 import { ChevronDown, CheckCircle2, Sparkles, ArrowRight, LogOut } from 'lucide-react';
-import { useSession } from '@/lib/session';
+import { isAdmin, useSession } from '@/lib/session';
 import { initialsOf, useMyProfile } from '@/lib/profile';
 import { dashboardHref } from '@/lib/nav';
 
@@ -22,7 +22,7 @@ export default function UserProfileDropdown({
   setUserRole, setActiveSidebar,
 }: Props) {
   const session = useSession();
-  const sessionRole: Role = session?.roles?.includes('ADMIN') ? 'admin'
+  const sessionRole: Role = isAdmin(session) ? 'admin'
     : session?.roles?.some(r => r === 'FREELANCER' || r === 'BOTH') ? 'freelancer' : 'client';
   const fallbackRole = currentUser?.role === 'freelancer' || currentUser?.role === 'admin' ? currentUser.role : 'client';
   const userRole = selectedRole ?? (session ? sessionRole : fallbackRole);

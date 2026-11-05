@@ -17,8 +17,12 @@ const (
 	TopicAnchorConfirmed = "anchor.confirmed"
 	TopicAnchorFailed    = "anchor.failed"
 
-	// AnchorQueue receives blockchain-service's anchor results.
+	// AnchorQueue receives blockchain-service's anchor results, and ai-service's image verdicts.
 	AnchorQueue = "job-service.anchors"
+
+	// Image moderation (ADR-035): requests to ai-service and its verdicts on job images.
+	TopicImageModerate     = "image.moderate"
+	TopicImageModeratedJob = "image.moderated.job"
 )
 
 // ErrPermanent marks a message no retry can process (bad payload): it is acknowledged and dropped.
@@ -28,7 +32,11 @@ var ErrPermanent = errors.New("permanent failure")
 // consumer, so an unroutable one stays in the outbox (HANDOVER rule 30). An anchor request is best
 // effort: a stack without blockchain-service would otherwise hold every later job event behind it,
 // and a lost request costs only time, because the batch is requested again after ANCHOR_RETRY_AFTER.
-func Mandatory(routingKey string) bool { return routingKey != TopicAnchorRequested }
+// An image moderation request is the same: the image stays pending and is asked about again after
+// MODERATION_RETRY_AFTER.
+func Mandatory(routingKey string) bool {
+	return routingKey != TopicAnchorRequested && routingKey != TopicImageModerate
+}
 
 // Disposition is what the consumer does with a message after its handler ran.
 type Disposition int

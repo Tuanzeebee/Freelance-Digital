@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/eip712"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/repository"
 )
@@ -91,6 +92,13 @@ func cleanRationale(s string) (string, error) {
 // for a second admin. Money never moves here: only CLOSED publishes
 // dispute.resolved (D6).
 func (u *CaseUsecase) Decide(ctx context.Context, v Viewer, caseNo, outcome, rationale string) (*entity.Case, error) {
+	return u.DecideSigned(ctx, v, caseNo, outcome, rationale, nil)
+}
+
+// DecideSigned is Decide with the staff member's EIP-712 signature (01_DESIGN
+// §6), required when DISPUTE_DECISION_SIGNATURE=required. It is checked after
+// role, state and claim, inside the same transaction as the ruling.
+func (u *CaseUsecase) DecideSigned(ctx context.Context, v Viewer, caseNo, outcome, rationale string, sig *Signed) (*entity.Case, error) {
 	if outcome != outcomeFavorBuyer && outcome != outcomeFavorSeller {
 		return nil, fmt.Errorf("%w: outcome must be favor_buyer or favor_seller", ErrValidation)
 	}
@@ -103,7 +111,7 @@ func (u *CaseUsecase) Decide(ctx context.Context, v Viewer, caseNo, outcome, rat
 			return ErrForbidden
 		}
 		if c.Status == entity.StatusInAppealReview && c.Kind != entity.KindViolation {
-			return u.decideAppeal(ctx, tx, v, c, role, outcome, rationale, now)
+			return u.decideAppeal(ctx, tx, v, c, role, outcome, rationale, sig, now)
 		}
 		if c.Status != entity.StatusInReview || c.Kind == entity.KindViolation {
 			return ErrInvalidState
@@ -113,6 +121,9 @@ func (u *CaseUsecase) Decide(ctx context.Context, v Viewer, caseNo, outcome, rat
 		}
 		id := v.AccountID
 		if !u.needsFourEyes(c) {
+			if err := u.verifySigned(ctx, tx, v, c, role, eip712.ActionDecide, outcome, sig, now); err != nil {
+				return err
+			}
 			via := role
 			if v.SuperAdmin {
 				via = "superadmin"
@@ -122,6 +133,9 @@ func (u *CaseUsecase) Decide(ctx context.Context, v Viewer, caseNo, outcome, rat
 		}
 		if role != roleAdmin {
 			return ErrForbidden // above the moderator limit (§10)
+		}
+		if err := u.verifySigned(ctx, tx, v, c, role, eip712.ActionDecide, outcome, sig, now); err != nil {
+			return err
 		}
 		c.ProposedOutcome, c.ProposedRationale, c.ProposedBy, c.ProposedAt = outcome, rationale, &id, &now
 		return transition(ctx, tx, c, entity.StatusAwaitingApproval, Change{Action: "decision_proposed",
@@ -169,6 +183,12 @@ func (u *CaseUsecase) decide(ctx context.Context, tx *repository.Tx, c *entity.C
 // staff_only text evidence, never shown to the parties) and sends a ruling
 // back to review, or leaves the violation CONFIRMED without enforcement.
 func (u *CaseUsecase) Approve(ctx context.Context, v Viewer, caseNo string, approve bool, note string) (*entity.Case, error) {
+	return u.ApproveSigned(ctx, v, caseNo, approve, note, nil)
+}
+
+// ApproveSigned is Approve with the second admin's EIP-712 signature over the
+// proposed ruling (action approve). A rejection moves no money and is not signed.
+func (u *CaseUsecase) ApproveSigned(ctx context.Context, v Viewer, caseNo string, approve bool, note string, sig *Signed) (*entity.Case, error) {
 	note = strings.TrimSpace(note)
 	if !approve && (len([]rune(note)) < 10 || len([]rune(note)) > 2000) {
 		return nil, fmt.Errorf("%w: a rejection needs a 10–2000 character note", ErrValidation)
@@ -189,6 +209,9 @@ func (u *CaseUsecase) Approve(ctx context.Context, v Viewer, caseNo string, appr
 			return u.enforce(ctx, tx, c, id, now)
 		}
 		if approve {
+			if err := u.verifySigned(ctx, tx, v, c, role, eip712.ActionApprove, c.ProposedOutcome, sig, now); err != nil {
+				return err
+			}
 			return u.decide(ctx, tx, c, &entity.Decision{DecidedBy: c.ProposedBy, DecidedVia: roleAdmin,
 				Outcome: c.ProposedOutcome, Rationale: c.ProposedRationale, SecondApprover: &id}, entity.ActorAdmin, now)
 		}

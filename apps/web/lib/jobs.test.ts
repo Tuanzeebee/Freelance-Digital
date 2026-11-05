@@ -634,8 +634,10 @@ describe('AI job budget (ADR-013)', () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ category: 'design', skills: [] });
   });
 
-  it('the work days never reach job-service', () => {
-    expect(JSON.stringify(toJobInput(base))).not.toMatch(/effort/);
+  it('the work days are saved with the job, a bad value as 0 (ADR-013 D4, amended)', () => {
+    expect(toJobInput({ ...base, effortDays: '5' }).effort_days).toBe(5);
+    expect(toJobInput({ ...base, effortDays: '0' }).effort_days).toBe(0);
+    expect(toJobInput({ ...base, effortDays: '' }).effort_days).toBe(0);
   });
 });
 

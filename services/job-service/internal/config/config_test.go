@@ -15,8 +15,20 @@ func clearEnv(t *testing.T) {
 		"CLAMD_ADDR", "JOB_DATA_KEY", "JOB_STAGING_BUCKET", "JOB_ATTACH_BUCKET", "ATTACH_MAX_BYTES",
 		"ATTACH_MAX_FILES", "ATTACH_UPLOAD_TTL", "RESCAN_AFTER", "STRIKE_LIMIT", "STRIKE_WINDOW", "JOBS_PER_DAY", "RABBITMQ_URL",
 		"ANCHOR_INTERVAL", "ANCHOR_RETRY_AFTER", "EXPLORER_URL", "REMINDER_INTERVAL", "REMINDER_PLAN_AFTER",
-		"REMINDER_OVERDUE_AFTER", "REMINDER_FINAL_AFTER", "REMINDER_MILESTONE_BEFORE"} {
+		"REMINDER_OVERDUE_AFTER", "REMINDER_FINAL_AFTER", "REMINDER_MILESTONE_BEFORE", "MODERATION_RETRY_AFTER"} {
 		t.Setenv(k, "")
+	}
+}
+
+func TestConfig_ModerationRetryAfter_DefaultAndPositive(t *testing.T) {
+	clearEnv(t)
+	cfg, err := Load()
+	if err != nil || cfg.ModerationRetryAfter != 5*time.Minute {
+		t.Fatalf("ModerationRetryAfter = %v %v, want 5m", cfg, err)
+	}
+	t.Setenv("MODERATION_RETRY_AFTER", "0s")
+	if _, err := Load(); err == nil {
+		t.Fatal("MODERATION_RETRY_AFTER=0s accepted")
 	}
 }
 

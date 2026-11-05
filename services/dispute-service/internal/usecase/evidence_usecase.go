@@ -64,7 +64,7 @@ type EvidenceUsecase struct {
 func NewEvidenceUsecase(store *repository.Store, blob Blob, scanner Scanner, cfg EvidenceSettings) *EvidenceUsecase {
 	m := hmac.New(sha256.New, cfg.DataKey)
 	m.Write([]byte("dispute-evidence-link-v1"))
-	return &EvidenceUsecase{store: store, blob: blob, scanner: scanner, cfg: cfg, linkKey: m.Sum(nil), now: time.Now}
+	return &EvidenceUsecase{store: store, blob: blob, scanner: scanner, cfg: cfg, linkKey: m.Sum(nil), now: Clock}
 }
 
 // EvidenceRequest is what a party submits.

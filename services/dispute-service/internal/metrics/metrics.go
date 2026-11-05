@@ -265,5 +265,6 @@ var (
 	AnchorLag       = NewGauge("dispute_anchor_lag_seconds", "Age of the oldest case event not yet anchored on chain (0 = all anchored).")
 	AnchorFailed    = NewGauge("dispute_anchor_batches_failed", "Anchor batches currently FAILED (retried automatically).")
 	OutboxBacklog   = NewGauge("dispute_outbox_backlog", "Outbox rows not yet published.")
+	ArbiterWallets  = NewGaugeVec("dispute_arbiter_wallets", "Staff arbiter wallets by state (pending, active, revoked).", "state")
 	OpsScrapeErrors = NewCounter("dispute_ops_scrape_errors_total", "Scrapes whose DB gauge refresh failed (gauges keep last values).")
 )

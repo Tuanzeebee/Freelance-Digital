@@ -161,6 +161,7 @@ type IncomingPayment struct {
 	Content      string // transfer content as the bank delivered it
 	PayerAccount string // sealed before storage
 	PayerName    string
+	ProviderRef  string // bank reference code (SePay referenceCode)
 	// ONCHAIN_WALLET
 	ChainRef []byte // tx data
 	From     string // sender address

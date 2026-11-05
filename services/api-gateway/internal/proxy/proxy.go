@@ -37,7 +37,7 @@ type Config struct {
 //   - GET /assets*, /categories        optional (marketplace browse, guest ok)
 //   - other /assets*, /me/assets*,
 //     /downloads/*                     asset-service; auth decided below
-//   - /orders*, /me/orders*, /admin/{payments,refunds,payouts,orders}/*,
+//   - /orders*, /me/orders*, /admin/{payments,refunds,payouts,orders,provider-commands}/*,
 //     /dev/*                           escrow-service, require access token
 //   - POST /payments/webhook/:provider escrow-service, public (provider-signed)
 //   - GET /orders/:id/proof            escrow-service, public (hashes only)
@@ -61,6 +61,7 @@ type Config struct {
 //   - GET /ws                          notification-service WebSocket (ws.go): token in a
 //     (D7, D8, D11)                    "bearer." subprotocol, 10 opens/min per account
 //   - GET /profile-cards               user-service, require access token, 120/min per account
+//   - POST /admin/query                user-service, require access token, 120/min per account (ADR-036)
 //   - /profiles/me*, /reviews, rest    require access token
 func Register(app *fiber.App, cfg Config) {
 	if cfg.UserServiceURL == "" {
@@ -123,6 +124,8 @@ func Register(app *fiber.App, cfg Config) {
 	// KYC reviewers: user-service checks the KYC_REVIEW_ALL permission itself.
 	api.All("/admin/kyc", cfg.RequireAuth, perAccountLimit(120), user)
 	api.All("/admin/kyc/*", cfg.RequireAuth, perAccountLimit(120), user)
+	// Prova Admin (ADR-036): one call carries up to 25 queries; user-service checks ADMIN_VIEW_ALL.
+	api.Post("/admin/query", cfg.RequireAuth, perAccountLimit(120), user)
 
 	// -- dispute-service violation reports (Module 06 Phase 5): guests may
 	// report (they confirm by email). Before the /assets/* block below.
@@ -150,7 +153,8 @@ func Register(app *fiber.App, cfg Config) {
 	api.Get("/orders/:id/proof", escrow) // anyone can verify an order's anchored history
 	for _, p := range []string{"/orders", "/orders/*", "/me/orders", "/me/orders/*", "/me/escrow-summary",
 		"/me/payout-accounts", "/me/payout-accounts/*", "/admin/payments/*", "/admin/refunds", "/admin/refunds/*",
-		"/admin/payouts", "/admin/payouts/*", "/admin/orders/*", "/dev/*"} {
+		"/admin/payouts", "/admin/payouts/*", "/admin/orders/*",
+		"/admin/provider-commands", "/admin/provider-commands/*", "/dev/*"} {
 		api.All(p, cfg.RequireAuth, escrow)
 	}
 
@@ -168,6 +172,7 @@ func Register(app *fiber.App, cfg Config) {
 	// checked in the service.
 	api.Get("/jobs", cfg.OptionalAuth, job)
 	api.Get("/jobs/:id", cfg.OptionalAuth, job)
+	api.Get("/jobs/:id/logo", cfg.OptionalAuth, job) // ADR-035: an <img> sends no token; public jobs only
 	api.Get("/contracts/:id/proof", job) // anyone can verify a contract's anchored history (hashes only)
 	for _, p := range []string{"/jobs", "/jobs/*", "/me/jobs", "/me/jobs/*", "/me/proposals", "/me/proposals/*",
 		"/me/invitations", "/me/invitations/*", "/moderation/jobs", "/moderation/jobs/*",

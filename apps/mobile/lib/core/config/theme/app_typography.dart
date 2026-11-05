@@ -5,7 +5,7 @@ import 'app_colors.dart';
 
 /// Text styles for Prova.
 ///
-/// Mirrors `DESIGNMobile.md` § 3 (Typography). Always reference these constants
+/// Documented in `apps/mobile/DESIGN.md`. Always reference these constants
 /// from widgets — never hard-code TextStyle.
 class AppTypography {
   AppTypography._();

@@ -17,6 +17,7 @@ import {
 } from '@/lib/orders';
 import { useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
+import SandboxBanner from '../shared/SandboxBanner';
 
 import { Button, Chip, CopyValue, ErrorBox, input, Lang, Shimmer, t, TxStatus, useWalletGate } from './ui';
 
@@ -56,9 +57,19 @@ function useNow(on: boolean) {
   return now;
 }
 
-export function CheckoutPanel({ lang, assetId, priceVnd, priceWei }: {
-  lang: Lang; assetId: string; priceVnd: number | null; priceWei: string | null;
-}) {
+type CheckoutProps = { lang: Lang; assetId: string; priceVnd: number | null; priceWei: string | null };
+
+/** The checkout, under the N5 banner wherever money is simulated. */
+export function CheckoutPanel(props: CheckoutProps) {
+  return (
+    <>
+      <SandboxBanner lang={props.lang} />
+      <Checkout {...props} />
+    </>
+  );
+}
+
+function Checkout({ lang, assetId, priceVnd, priceWei }: CheckoutProps) {
   const session = useSession();
   const mine = useMyOrders('buyer', assetId, !!session);
   const [picked, setPicked] = useState<string | null>(null); // order id chosen in this visit

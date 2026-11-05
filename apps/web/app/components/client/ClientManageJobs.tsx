@@ -6,10 +6,11 @@ import { Plus, Search, Briefcase, Trash2, Brain, Pencil, Users, Mail, ShieldChec
 import { errorMessage } from '../../../lib/api';
 import { useMyContracts } from '../../../lib/contracts';
 import { formatDate } from '../../../lib/format';
-import { CATEGORY, formatBudget, formatDeadline, useMyJobs, useMyJobStats, type JobView } from '../../../lib/jobs';
+import { JobLogo } from '../shared/JobLogo';
+import { CATEGORY, formatBudget, formatDeadline, jobLogoUrl, useMyJobs, useMyJobStats, type JobView } from '../../../lib/jobs';
 import InProgressView from '../contracts/InProgressView';
 import NdaVersionDialog from '../nda/NdaVersionDialog';
-import { FilterTabs } from '../project-ui';
+import { FilterTabs, Pager, usePager } from '../project-ui';
 import styles from './manage-jobs.module.css';
 
 type TabId = 'all' | 'draft' | 'recruiting' | 'in_progress' | 'completed' | 'closed';
@@ -78,6 +79,8 @@ export default function ClientManageJobs({ lang, onNavigateToPostJob, onNavigate
     const order = (a.job.published_at ?? a.job.created_at).localeCompare(b.job.published_at ?? b.job.created_at);
     return sort === 'oldest' ? order : -order;
   });
+  const pager = usePager(filteredJobs, { hasNextPage, fetchNextPage, isFetchingNextPage },
+    [activeTab, searchQuery, category, budget, deadline, sort].join('|'));
   const n = (k: keyof NonNullable<typeof stats>) => (stats ? stats[k] : '—');
 
   return (
@@ -190,7 +193,7 @@ export default function ClientManageJobs({ lang, onNavigateToPostJob, onNavigate
                 </button>
               </p>
             )}
-            {filteredJobs.map((v) => {
+            {pager.pageItems.map((v) => {
               const { job } = v;
               const cat = job.category ? CATEGORY[job.category] : null;
               const CategoryIcon = cat?.icon ?? Briefcase;
@@ -198,7 +201,7 @@ export default function ClientManageJobs({ lang, onNavigateToPostJob, onNavigate
               const isNDA = job.visibility === 'nda';
               return (
                 <article key={job.id} aria-label={job.title} className={styles.job}>
-                  <div className={styles.thumbnail} data-category={job.category}><CategoryIcon aria-hidden="true" /><span>{cat ? (isVN ? cat.vn : cat.en) : 'Job'}</span></div>
+                  <div className={styles.thumbnail} data-category={job.category}>{jobLogoUrl(job) ? <span className={styles.logo}><JobLogo job={job} size={56} fill /></span> : <><CategoryIcon aria-hidden="true" /><span>{cat ? (isVN ? cat.vn : cat.en) : 'Job'}</span></>}</div>
                   <div className={styles.jobContent}>
                     <div className={styles.badges}>
                       {badge(cardStatus(v))}
@@ -252,7 +255,7 @@ export default function ClientManageJobs({ lang, onNavigateToPostJob, onNavigate
                 </p>
                 <p className="text-xs text-text-muted mt-1">
                   {hasNextPage
-                    ? (isVN ? 'Bấm Xem thêm để tải các job cũ hơn.' : 'Press Load more to fetch older jobs.')
+                    ? (isVN ? 'Bấm Trang sau để tải các job cũ hơn.' : 'Press Next page to fetch older jobs.')
                     : (isVN ? 'Thay đổi từ khóa tìm kiếm hoặc đăng dự án mới.' : 'Adjust filters or post a brand new project.')}
                 </p>
               </>
@@ -260,16 +263,7 @@ export default function ClientManageJobs({ lang, onNavigateToPostJob, onNavigate
           </div>
         )}
 
-        {hasNextPage && activeTab !== 'in_progress' && activeTab !== 'completed' && (
-          <button
-            type="button"
-            onClick={() => fetchNextPage()}
-            disabled={isFetchingNextPage}
-            className={styles.loadMore}
-          >
-            {isFetchingNextPage ? (isVN ? 'Đang tải...' : 'Loading...') : (isVN ? 'Xem thêm' : 'Load more')}
-          </button>
-        )}
+        {activeTab !== 'in_progress' && activeTab !== 'completed' && <Pager pager={pager} lang={lang} />}
       </div>
 
       {ndaVersionOf && (

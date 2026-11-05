@@ -22,7 +22,8 @@ import (
 
 var (
 	testKey = bytes.Repeat([]byte{7}, 32)
-	pngData = append([]byte("\x89PNG\r\n\x1a\n"), bytes.Repeat([]byte{0}, 64)...)
+	// pngData is a real (decodable) PNG: brief images are decoded for moderation (ADR-035).
+	pngData = encodePNG(8, 8)
 	// eicarPNG sniffs as a PNG (passes Inspect) and carries the EICAR test string.
 	eicarPNG = append(append([]byte(nil), pngData[:8]...),
 		[]byte(`X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*`)...)
@@ -63,13 +64,14 @@ func (e *attEnv) submit(v Viewer, jobID uuid.UUID, name string, data []byte) *en
 	return up.Attachment
 }
 
-// upload submits, PUTs and completes one file; Complete must not fail.
+// upload submits, PUTs and completes one file; Complete must not fail. An image is
+// approved by moderation as well (completeImage leaves it pending).
 func (e *attEnv) upload(v Viewer, jobID uuid.UUID, name string, data []byte) *entity.Attachment {
 	e.t.Helper()
-	a := e.submit(v, jobID, name, data)
-	got, err := e.att.Complete(context.Background(), v, jobID, a.ID)
-	if err != nil {
-		e.t.Fatalf("Complete %s: %v", name, err)
+	got := e.completeImage(v, jobID, name, data)
+	if got.Moderation == "pending" {
+		e.moderate(jobID, got.ID, "safe")
+		got.Moderation = "approved"
 	}
 	return got
 }
@@ -163,6 +165,7 @@ func TestAttachment_CleanPNG_SealedAndClean(t *testing.T) {
 	if _, err := e.publish(ctx, c, jobID); err != nil {
 		t.Fatal(err)
 	}
+	e.moderate(jobID, a.ID, "safe") // an image is shown to others once approved (ADR-035)
 	for name, v := range map[string]*Viewer{"guest": nil, "owner": &c} {
 		meta, data, err := e.att.Content(ctx, v, jobID, a.ID)
 		if err != nil || !bytes.Equal(data, pngData) || meta.MimeType != "image/png" || meta.Filename != "Brief.png" {

@@ -70,6 +70,9 @@ func TestRoutes_RequireSignedIdentity(t *testing.T) {
 		{"POST", "/api/v1/staff/cases/VIO-2026-000001/request-info"},
 		{"POST", "/api/v1/staff/cases/VIO-2026-000001/enforce"},
 		{"GET", "/api/v1/cases/DSP-2026-000001/timeline"},
+		{"GET", "/api/v1/staff/arbiter-wallets"}, {"POST", "/api/v1/staff/arbiter-wallets"},
+		{"POST", "/api/v1/staff/arbiter-wallets/" + uuid.NewString() + "/approve"},
+		{"GET", "/api/v1/staff/cases/DSP-2026-000001/typed-data"}, {"GET", "/api/v1/staff/cases/DSP-2026-000001/signatures"},
 	} {
 		if code, _ := do(t, app, p.method, p.path, `{}`, forged); code != 401 {
 			t.Errorf("%s %s with forged identity: %d", p.method, p.path, code)
@@ -100,6 +103,11 @@ func TestRoutes_BadInputRejectedBeforeUsecase(t *testing.T) {
 		{"POST", "/api/v1/staff/cases/VIO-2026-000001/enforce", `{`, 400, "VALIDATION_ERROR"},
 		{"POST", "/api/v1/staff/cases/nope/enforce", `{}`, 404, "NOT_FOUND"},
 		{"GET", "/api/v1/cases/nope/timeline", "", 404, "NOT_FOUND"},
+		{"POST", "/api/v1/staff/arbiter-wallets", `{`, 400, "VALIDATION_ERROR"},
+		{"POST", "/api/v1/staff/arbiter-wallets/not-a-uuid/approve", "", 404, "NOT_FOUND"},
+		{"POST", "/api/v1/staff/arbiter-wallets/not-a-uuid/revoke", "", 404, "NOT_FOUND"},
+		{"GET", "/api/v1/staff/cases/nope/typed-data", "", 404, "NOT_FOUND"},
+		{"GET", "/api/v1/staff/cases/nope/signatures", "", 404, "NOT_FOUND"},
 		{"GET", "/api/v1/cases/nope/proof", "", 404, "NOT_FOUND"},
 		{"POST", "/api/v1/assets/not-a-uuid/reports", `{}`, 404, "NOT_FOUND"},
 		{"POST", "/api/v1/assets/" + uuid.NewString() + "/reports", `{`, 400, "VALIDATION_ERROR"},
@@ -130,6 +138,22 @@ func TestFail_MapsUsecaseErrors(t *testing.T) {
 		app := fiber.New()
 		app.Get("/", func(c *fiber.Ctx) error { return fail(c, "t", fmt.Errorf("wrapped: %w", err)) })
 		if code, env := do(t, app, "GET", "/", "", nil); code != want || env["success"] != false {
+			t.Errorf("%v: %d %v", err, code, env)
+		}
+	}
+	// signed decisions (01_DESIGN §6.2): status and the code clients branch on
+	for err, want := range map[error]struct {
+		code int
+		name string
+	}{
+		usecase.ErrSignatureRequired: {400, "SIGNATURE_REQUIRED"}, usecase.ErrBadSignature: {400, "BAD_SIGNATURE"},
+		usecase.ErrSignatureExpired: {400, "SIGNATURE_EXPIRED"}, usecase.ErrSignerNotAllowed: {403, "SIGNER_NOT_ALLOWED"},
+		usecase.ErrNonceReused: {409, "NONCE_REUSED"}, usecase.ErrStaleCase: {409, "STALE_CASE"},
+		usecase.ErrWalletExists: {409, "WALLET_EXISTS"}, usecase.ErrWalletNotFound: {404, "NOT_FOUND"},
+	} {
+		app := fiber.New()
+		app.Get("/", func(c *fiber.Ctx) error { return fail(c, "t", fmt.Errorf("wrapped: %w", err)) })
+		if code, env := do(t, app, "GET", "/", "", nil); code != want.code || errCode(env) != want.name {
 			t.Errorf("%v: %d %v", err, code, env)
 		}
 	}

@@ -60,6 +60,7 @@ payment.completed (tương lai, payment-service) → entitlements → POST /:id/
 | register-params / register-tx / attestation | `internal/usecase/register_usecase.go` |
 | PATCH/ETag, list/unlist, browse, search, categories, search-sync, reindex | `internal/usecase/market_usecase.go` |
 | Ownership, entitlement, download token, track, analytics, rollup, moderation | `internal/usecase/commerce_usecase.go` |
+| Ảnh preview (ADR-035): upload, re-encode, kiểm duyệt NSFW, ảnh bìa, xoá, phục vụ bytes, sweeper | `internal/usecase/image_usecase.go`, `internal/handler/image_handler.go`, `packages/go-imaging` (re-encode dùng chung) |
 | Bảng cạnh trạng thái | `internal/usecase/state.go` |
 | SQL (sqlc) | `internal/repository/queries/*.sql` → regen `internal/repository/sqlcdb` (xem README "Code generation") |
 | Repository | `internal/repository/{asset,market,commerce,outbox}_repository.go` |
@@ -68,14 +69,14 @@ payment.completed (tương lai, payment-service) → entitlements → POST /:id/
 | Mã hoá envelope | `internal/crypto/envelope.go` |
 | Metrics Prometheus (stdlib) | `internal/metrics/metrics.go`, `internal/handler/metrics.go` |
 | Env/config (fail-closed ở production) | `internal/config/config.go` |
-| Migrations | `migrations/0001…0006` (golang-migrate, bảng version `asset_service_schema_migrations`; 0006 = `entitlements.revoked_at`, Module 05) |
+| Migrations | `migrations/0001…0008` (golang-migrate, bảng version `asset_service_schema_migrations`; 0006 = `entitlements.revoked_at`, Module 05; 0008 = `assets.images` JSONB + view `asset_rows`, ADR-035) |
 
 ### Service khác đã sửa vì module này
 | Service | Thay đổi |
 |---|---|
 | `services/blockchain-service` | Viết lại: chỉ **ký** attestation (`internal/registrar`, `internal/wallet`), verify receipt, `ConsumeForever` reconnect; test trên simulated chain với bytecode thật `internal/contract/testdata/AssetRegistry.bin` |
 | `services/api-gateway` | Route `/api/v1/assets*`, `/me/assets*`, `/categories`, `/downloads/*`, `/moderation/*` → asset-service (`internal/proxy/proxy.go`); ghi đè `X-Forwarded-For`; không chạy ở production nếu thiếu `INTERNAL_HMAC_SECRET` |
-| `services/ai-service` | `app/similarity/detection/consumer.py` dùng `bundle_url` trong event |
+| `services/ai-service` | `app/similarity/detection/consumer.py` dùng `bundle_url` trong event; `app/moderation/` chấm NSFW cho ảnh preview (ADR-035) |
 | `services/user-service` | `PUT /api/v1/me/role` — user tự chọn persona `CLIENT/FREELANCER/BOTH` (atomic CTE, 10/giờ); ADMIN/MODERATOR chỉ admin gán |
 | `contracts/` | **Không đổi** — dùng đường `register(..., attestation)` EIP-712 sẵn có |
 
@@ -112,10 +113,13 @@ payment.completed (tương lai, payment-service) → entitlements → POST /:id/
 | `asset.events` | `registry.attestation_issued`, `registry.confirmed` | blockchain-service → asset-service |
 | `fdasmart.events` | `asset.listed/delisted/price_changed/updated` | asset-service (outbox) → user-service, search-sync (`asset-worker.search`), payment-service (tương lai) |
 | `fdasmart.events` | `payment.completed` | escrow-service (Module 05) → asset-service (entitlements) |
+| `fdasmart.events` | `image.moderate` → `image.moderated.asset` | asset-service (outbox, `image_url` presigned 1h tới thumb) → ai-service (queue `ai-service.moderation`) → asset-service (`asset-service.status`, `ImageUsecase.HandleModerated`). `safe` ⇒ `approved` (+ `asset.updated` nếu LISTED), `nsfw` ⇒ `rejected` + xoá bytes, `error` ⇒ giữ `pending`; sweeper gửi lại sau `MODERATION_RETRY_AFTER` (ADR-035) |
 | `fdasmart.events` | `escrow.refunded` | escrow-service → asset-service: `revokes_purchase=true` ⇒ `entitlements.revoked_at` (migration 0006), download 403 |
 | `fdasmart.events` | `violation.frozen`, `violation.unfrozen` | dispute-service (Module 06) → asset-service (`asset-service.status`, `freeze_usecase.go`): freeze = PAUSED + `asset.delisted` nếu đang LISTED; seller không relist được (409 `ASSET_FROZEN`); gỡ freeze relist nếu freeze đã gỡ nó (bảng `asset_freezes`, migration 0007, ADR-006 Phase 5) |
 | `fdasmart.events` | `violation.enforced` | dispute-service (Module 06) → asset-service (`freeze_usecase.go` `ApplyViolationEnforced`): gỡ asset = soft delete **giữ `content_hash`** (không upload lại được gói đó), PAUSED, xoá freeze, `asset.delisted` chỉ khi đang LISTED; idempotent (ADR-006 Phase 6) |
 | `fdasmart.events` | `dispute.analysis_requested` → `asset.integrity_checked` | dispute-service (Module 06) → asset-worker (`asset-worker.integrity`, `integrity_usecase.go`): giải mã bản gốc, ZIP, canonical hash, ClamAV → trả facts. Lỗi KEK/ClamAV ⇒ retry, không bao giờ thành finding (ADR-006 Phase 4) |
+
+**Ảnh preview (ADR-035):** `POST /assets/:id/images` (presigned PUT vào `asset-staging`, 15') → `POST …/:img/complete` (sniff, ≤ 5MB, ≤ 4096px, decode + encode lại thành `thumb`/`lg` JPEG ở bucket `asset-media`, `pending`) → kiểm duyệt → chỉ ảnh `approved` vào `Public()`, browse, Meilisearch, `thumbnail_url` và `GET /assets/:id/images/:img/:size` (không cần đăng nhập, `public, max-age=3600`). Tối đa 8 ảnh chưa bị từ chối; ảnh `approved` đầu tiên là ảnh bìa. `POST …/:img/cover`, `DELETE …/:img`.
 
 Lỗi xử lý 2 lần → `asset-service.dlq` (header `x-original-*`, `x-error`). Mọi handler idempotent (CAS + `processed_events`).
 
@@ -167,6 +171,9 @@ Sau khi sửa code: `graphify update .`; cập nhật `openapi.yaml` nếu đổ
 | `Heuristics.*` có phải malware không? | **Không.** Đó là "không quét được / đáng ngờ", không phải chữ ký malware đã biết (`Result.Heuristic()`). Upload: `UPLOAD_FAILED` lý do `HEURISTIC: <sig>` (malware thật vẫn là `MALWARE: <sig>`). Re-check cho M06 (`integrity_usecase.go`): `scan_ok=true`, `malware=false`, giữ `signature` cho staff đọc ⇒ R3 và freeze `malware_confirmed` không tự kích hoạt. Chữ ký thật đã thấy trên ClamAV 1.4 (E2E `e2e_p3.py`, 2026-10-13): zip bật bit mã hoá ⇒ `Heuristics.Encrypted.Zip`; EICAR ⇒ `Eicar-Test-Signature` |
 | Gói source có file Office chứa macro bị từ chối | `AlertOLE2Macros` báo **mọi** macro VBA (`Heuristics.OLE2.ContainsMacros` theo tài liệu ClamAV, chưa quan sát trong E2E), kể cả `.xlsm/.docm` vô hại trong source bundle. Đánh đổi đã chấp nhận (ADR-008 K3, plan Task 3): seller gỡ macro hoặc bỏ file đó. Asset niêm yết trước 2026-10-13 có macro sẽ ra `Heuristics.*` khi re-check (không bị coi là malware) |
 | Tên file trong preview hiện sai thứ tự / đổi đuôi | Ký tự bidi/zero-width (U+202E…) trong tên member: `zip.go` cho `PreviewEntry.Path` và `PreviewReadme.Path` qua `filescan.StripFormat`. Canonical hash vẫn dùng tên gốc (không đổi hash của asset cũ) |
+| Thêm ảnh làm form sửa báo 412 | Không xảy ra: sửa ảnh **không** đổi `updated_at` (là ETag của PATCH). Đừng "sửa" query `SetAssetImages` cho nó bump `updated_at` |
+| Ảnh tải lên mãi "Đang kiểm duyệt" | ai-service không chạy hoặc model không nạp được (`NSFW model unavailable — moderation consumer disabled` trong log) ⇒ fail-closed, ảnh nằm `pending`. Khi ai-service lên lại, message trong queue durable được xử lý tiếp và sweeper (`MODERATION_RETRY_AFTER`, mặc định 5m) gửi lại yêu cầu |
+| `e2e_p3.py` đỏ 3 check "AI ERROR → FAILED" khi ai-service đang chạy | ai-service thật (có index similarity) cũng trả `detection.completed`, tranh với verdict giả của script. Chạy `e2e_p3.py` khi `p3e2e-ai-service-1` dừng; `e2e_images.py` cần nó chạy (script tự start) |
 | clamav E2E không lên: `Incorrect argument format for option LogTime` | `clamd.conf` bị checkout CRLF (clamd không chấp nhận `yes\r`). Từ 2026-10-14 `.gitattributes` gốc có `infrastructure/docker/clamav/*.conf text eol=lf` nên checkout mới tự ra LF; chỉ worktree cũ cần xoá file rồi `git checkout -- infrastructure/docker/clamav/clamd.conf` (hoặc `sed -i 's/\r$//' infrastructure/docker/clamav/clamd.conf`) rồi restart clamav |
 
 Quirk máy dev Windows: `export GOPATH="$USERPROFILE/go"` trước lệnh `go`; `MSYS_NO_PATHCONV=1` cho `docker run -v`; `core.autocrlf=true` nên `gofmt -l` báo sai do CRLF — kiểm bằng `tr -d '\r' < f | gofmt -l`.
@@ -184,6 +191,8 @@ Quirk máy dev Windows: `export GOPATH="$USERPROFILE/go"` trước lệnh `go`; 
 | Xoay vòng `ASSET_KEK` | Chưa tự động (phải re-wrap `dek_encrypted`); mất KEK = mất toàn bộ file gốc |
 | File gốc của asset bị REJECTED | Vẫn giữ (đã mã hoá); chưa có chính sách purge |
 | Retry FAILED không có trần | `ponytail:` trong `worker_usecase.go` |
+| Ảnh của asset bị owner xoá (soft delete trước khi đăng ký) | Object ở `asset-media` vẫn còn (bytes đã 404); chưa có job dọn |
+| Sweeper ảnh quét cả bảng | `ponytail:` trong `image_usecase.go` (`images @> '[{"status":"pending"}]'`); thêm GIN index khi bảng `assets` lớn |
 | Metrics tự viết (stdlib) | Đổi sang `prometheus/client_golang` nếu cần gauge/process metrics (`ponytail:` trong `metrics.go`) |
 | Storage adapter | Chưa có unit test, chỉ E2E |
 | Google OAuth trên web | Backend có, web chưa có trang `/oauth/callback` |

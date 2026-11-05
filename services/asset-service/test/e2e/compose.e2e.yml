@@ -23,6 +23,7 @@ services:
     ports: !override ["28082:8082"]
     environment:
       MINIO_PUBLIC_ENDPOINT: localhost:29000
+      MODERATION_RETRY_AFTER: 10s # e2e_images.py: a pending image is asked for again quickly
   asset-worker:
     ports: ["29090:9090"]
     environment:
@@ -42,6 +43,8 @@ services:
   escrow-service:
     ports: !override ["28086:8086"]
     environment:
+      # test-only value (public, no value anywhere): turns the SePay webhook route on
+      SEPAY_WEBHOOK_SECRET: "dev-sepay-webhook-secret"
       PAYMENT_TREASURY_ADDRESS: "0xa0Ee7A142d267C1f36714E4a8F75612F20a79720"
   escrow-worker:
     ports: ["29091:9090"]
@@ -82,6 +85,7 @@ services:
       REMINDER_INTERVAL: 3s
       REMINDER_OVERDUE_AFTER: 1s
       REMINDER_FINAL_AFTER: 6s
+      MODERATION_RETRY_AFTER: 10s # e2e_job.py 25d: images left pending while ai-service was down are asked for again quickly
   notification-service:
     # published only so e2e_job.py can prove the gateway-signed HMAC check: an unsigned /ws is 401, /ws/<id> is 404
     ports: !override ["28085:8085"]

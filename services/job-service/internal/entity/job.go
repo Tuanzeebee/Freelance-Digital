@@ -26,6 +26,7 @@ type Job struct {
 	BudgetMinVND   int64        `json:"budget_min_vnd"`
 	BudgetMaxVND   int64        `json:"budget_max_vnd"`
 	DurationDays   int          `json:"duration_days"`
+	EffortDays     int          `json:"effort_days"` // the client's work-day estimate (ADR-013), 0 = not set
 	Deadline       string       `json:"deadline"`
 	Visibility     string       `json:"visibility"` // public | anonymous | nda
 	Summary        string       `json:"summary"`
@@ -37,6 +38,8 @@ type Job struct {
 	NDAArticles    []NDAArticle `json:"nda_articles"`
 	NDAFileID      *uuid.UUID   `json:"nda_file_id"`
 	NDAVersion     int          `json:"nda_version"` // the current published version, 0 before publish
+	// LogoID is the approved logo (ADR-035). It reads as nil unless the job is public, so no view leaks it.
+	LogoID *uuid.UUID `json:"logo_id"`
 	Flags          []string     `json:"flags"`
 	FlaggedAt      *time.Time   `json:"flagged_at"`
 	CloseReason    string       `json:"close_reason"`
@@ -123,10 +126,13 @@ type Attachment struct {
 	ContentHash  []byte     `json:"-"`
 	MimeType     string     `json:"mime_type"`
 	ScanStatus   string     `json:"scan_status"` // pending | clean | rejected
-	Purpose      string     `json:"purpose"`     // brief | nda
+	Purpose      string     `json:"purpose"`     // brief | nda | logo
 	RejectReason string     `json:"reject_reason"`
 	StorageKey   string     `json:"-"`
 	ScannedAt    *time.Time `json:"scanned_at"`
 	CreatedAt    time.Time  `json:"created_at"`
 	DeletedAt    *time.Time `json:"-"`
+	// Moderation is the AI image check of ADR-035: "" (not an image), pending, approved or rejected.
+	Moderation            string     `json:"moderation,omitempty"`
+	ModerationRequestedAt *time.Time `json:"-"`
 }

@@ -245,5 +245,9 @@ var (
 	HoldbacksOverdue   = NewGauge("escrow_holdbacks_overdue", "Held holdbacks more than 1h past release_at (release job stuck).")
 	ClaimWindowOverdue = NewGauge("escrow_claim_windows_overdue", "CLAIM_WINDOW orders more than 1h past their end (auto-complete stuck).")
 	OutboxBacklog      = NewGauge("escrow_outbox_backlog", "Outbox rows not yet published.")
-	OpsScrapeErrors    = NewCounter("escrow_ops_scrape_errors_total", "Scrapes whose DB gauge refresh failed (gauges keep last values).")
+	// ADR-038 provider executor.
+	ProviderCalls             = NewCounter("escrow_provider_calls_total", "Escrow provider calls by op (execute|lookup) and result.", "op", "result")
+	ProviderCommandsNeedAdmin = NewGauge("escrow_provider_commands_needs_admin", "Provider commands stopped for an admin (rejected, not configured, retries or lookups exhausted).")
+	ProviderCommandsUnknown   = NewGauge("escrow_provider_commands_unknown", "Provider commands whose outcome is unknown, waiting for a Lookup.")
+	OpsScrapeErrors           = NewCounter("escrow_ops_scrape_errors_total", "Scrapes whose DB gauge refresh failed (gauges keep last values).")
 )

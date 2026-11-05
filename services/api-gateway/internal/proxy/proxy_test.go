@@ -119,6 +119,7 @@ func TestRegister_RoutesEscrowPathsToEscrowService(t *testing.T) {
 	}{
 		// provider webhook: no JWT, the provider signature is checked downstream
 		{"POST", "/api/v1/payments/webhook/sandbox", false, 200, "escrow"},
+		{"POST", "/api/v1/payments/webhook/sepay", false, 200, "escrow"},
 		{"GET", "/api/v1/orders/123/proof", false, 200, "escrow"},
 		{"POST", "/api/v1/orders/123/proof", false, 401, ""},
 		{"POST", "/api/v1/orders", false, 401, ""},
@@ -133,6 +134,9 @@ func TestRegister_RoutesEscrowPathsToEscrowService(t *testing.T) {
 		{"GET", "/api/v1/admin/refunds", true, 200, "escrow"},
 		{"GET", "/api/v1/admin/payouts", true, 200, "escrow"},
 		{"GET", "/api/v1/admin/payouts/1/instructions", true, 200, "escrow"},
+		{"GET", "/api/v1/admin/provider-commands", true, 200, "escrow"},
+		{"POST", "/api/v1/admin/provider-commands/1/resolution/approve", true, 200, "escrow"},
+		{"GET", "/api/v1/admin/provider-commands", false, 401, ""},
 		{"DELETE", "/api/v1/me/payout-accounts/1", true, 200, "escrow"},
 		{"POST", "/api/v1/admin/orders/1/clawback", true, 200, "escrow"},
 		{"POST", "/api/v1/admin/orders/1/resolve", true, 200, "escrow"},
@@ -303,6 +307,34 @@ func TestRegister_JobRoutes_ForwardToJobService(t *testing.T) {
 		if resp.StatusCode != tc.wantStatus || (tc.wantBody != "" && string(body) != tc.wantBody) {
 			t.Errorf("%s %s authed=%v: got %d %q, want %d %q",
 				tc.method, tc.path, tc.authed, resp.StatusCode, body, tc.wantStatus, tc.wantBody)
+		}
+	}
+}
+
+// A job card's logo is an <img>, which sends no token (ADR-035 D8); only GET is public.
+func TestProxy_JobLogo_NoAuthRequired(t *testing.T) {
+	user, job := upstream("user"), upstream("job")
+	defer user.Close()
+	defer job.Close()
+	app := fiber.New()
+	Register(app, Config{UserServiceURL: user.URL, AssetServiceURL: user.URL, EscrowServiceURL: user.URL,
+		DisputeServiceURL: user.URL, JobServiceURL: job.URL, RequireAuth: requireAuth, OptionalAuth: optionalAuth})
+	for _, tc := range []struct {
+		method string
+		authed bool
+		want   int
+	}{{"GET", false, 200}, {"GET", true, 200}, {"POST", false, 401}, {"DELETE", false, 401}} {
+		req := httptest.NewRequest(tc.method, "/api/v1/jobs/7c0a/logo", nil)
+		if tc.authed {
+			req.Header.Set("Authorization", "Bearer x")
+		}
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != tc.want || (tc.want == 200 && string(body) != "job") {
+			t.Errorf("%s logo authed=%v: %d %q, want %d", tc.method, tc.authed, resp.StatusCode, body, tc.want)
 		}
 	}
 }

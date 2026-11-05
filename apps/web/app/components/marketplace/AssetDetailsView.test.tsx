@@ -62,6 +62,24 @@ describe('AssetDetailsView', () => {
     expect(back).toHaveBeenCalledOnce();
   });
 
+  it('puts the preview images in a Preview tab next to Files and README, not above the page', () => {
+    const publicAsset = fixture.asset;
+    fixture.asset = { ...publicAsset, images: [{ id: 'i1', w: 1600, h: 900 }, { id: 'i2', w: 1600, h: 900 }] } as typeof publicAsset;
+    try {
+      render(<AssetDetailsView lang="EN" assetId="asset-ui" onBack={vi.fn()} />);
+      expect(screen.queryByRole('button', { name: /^Open image/ })).toBeNull();
+      fireEvent.click(screen.getByRole('tab', { name: /Preview/ }));
+      expect(screen.getAllByRole('button', { name: /^Open image/ })).toHaveLength(2);
+    } finally {
+      fixture.asset = publicAsset;
+    }
+  });
+
+  it('has no Preview tab without images', () => {
+    render(<AssetDetailsView lang="EN" assetId="asset-ui" onBack={vi.fn()} />);
+    expect(screen.queryByRole('tab', { name: /^Preview/ })).toBeNull();
+  });
+
   it('preserves owner pause, edit and new-version actions', () => {
     const publicAsset = fixture.asset;
     fixture.asset = { ...publicAsset, owner_id: 'seller-ui', status: 'REGISTERED', sale_status: 'LISTED', created_at: '', updated_at: '' };

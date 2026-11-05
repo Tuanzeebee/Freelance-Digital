@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import OnboardingPageView from './OnboardingPageView';
 
-vi.mock('../../../lib/session', () => ({ useSession: () => null }));
+vi.mock('../../../lib/session', async (orig) => ({ ...(await orig<typeof import('../../../lib/session')>()), useSession: () => null }));
 vi.mock('../../../lib/profile', async original => ({
   ...await original<typeof import('../../../lib/profile')>(), useMyProfile: () => ({ data: null }),
 }));

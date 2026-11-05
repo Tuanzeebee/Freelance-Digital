@@ -6,6 +6,7 @@ ENV GOTOOLCHAIN=local
 WORKDIR /src
 COPY packages/go-auth/ packages/go-auth/
 COPY packages/go-filescan/ packages/go-filescan/
+COPY packages/go-imaging/ packages/go-imaging/
 COPY services/asset-service/go.mod services/asset-service/go.sum services/asset-service/
 WORKDIR /src/services/asset-service
 RUN --mount=type=cache,target=/go/pkg/mod go mod download

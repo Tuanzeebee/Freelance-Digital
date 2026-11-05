@@ -31,7 +31,9 @@ describe('assetDraft (upload form kept in this browser until the asset is listed
     expect(d?.assetId).toBeNull();
     expect(d?.form).toEqual(base);
 
-    saveAssetDraft(key, { v: 1, savedAt: Date.now() - 31 * 86_400_000, assetId: null, form: base });
+    saveAssetDraft(key, { v: 1, savedAt: Date.now() - 29 * 60_000, assetId: null, form: base });
+    expect(loadAssetDraft(key, base)).not.toBeNull();
+    saveAssetDraft(key, { v: 1, savedAt: Date.now() - 31 * 60_000, assetId: null, form: base });
     expect(loadAssetDraft(key, base)).toBeNull();
   });
 

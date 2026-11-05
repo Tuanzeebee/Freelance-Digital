@@ -156,3 +156,40 @@ describe('ensureWalletSession', () => {
     await expect(ensureWalletSession(PRIMARY, 43113, sign)).rejects.toMatchObject({ code: 'WALLET_NOT_PRIMARY' });
   });
 });
+
+describe('admin checks (ADR-036 D12)', () => {
+  const s = (roles: string[], permissions?: string[]) =>
+    ({ accountId: 'a', email: '', displayName: '', roles, wallets: [], createdAt: 0, permissions });
+
+  it('TestIsAdmin_AdminAndSuperAdminOnly', async () => {
+    const { isAdmin } = await import('./session');
+    expect(isAdmin(s(['ADMIN']))).toBe(true);
+    expect(isAdmin(s(['CLIENT', 'SUPER_ADMIN']))).toBe(true);
+    expect(isAdmin(s(['CLIENT']))).toBe(false);
+    expect(isAdmin(s(['MODERATOR']))).toBe(false);
+    expect(isAdmin(null)).toBe(false);
+  });
+
+  it('TestHasPermission_ReadsTheSessionPermissions', async () => {
+    const { hasPermission } = await import('./session');
+    expect(hasPermission(s(['ADMIN'], ['KYC_REVIEW_ALL']), 'KYC_REVIEW_ALL')).toBe(true);
+    expect(hasPermission(s(['ADMIN'], ['ADMIN_VIEW_ALL']), 'KYC_REVIEW_ALL')).toBe(false);
+    expect(hasPermission(s(['ADMIN']), 'KYC_REVIEW_ALL')).toBe(false);
+    expect(hasPermission(null, 'KYC_REVIEW_ALL')).toBe(false);
+  });
+
+  it('TestLegacyProfile_SuperAdminIsAdmin', async () => {
+    const { legacyProfile } = await import('./session');
+    expect(legacyProfile(s(['SUPER_ADMIN'])).role).toBe('admin');
+  });
+
+  it('TestLoadMe_MapsPermissionsFromBothShapes', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(ok({ ...me, permissions: [{ code: 'KYC_REVIEW_ALL' }, 'ADMIN_VIEW_ALL'] })));
+    try {
+      const out = await loadMe();
+      expect(out.permissions).toEqual(['KYC_REVIEW_ALL', 'ADMIN_VIEW_ALL']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

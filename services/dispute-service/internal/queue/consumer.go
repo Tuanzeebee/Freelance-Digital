@@ -21,6 +21,8 @@ const (
 	// AnchorQueue receives blockchain-service's anchor results (escrow's too:
 	// batch ids that are not ours are ignored).
 	AnchorQueue = "dispute-service.anchors"
+	// DevQueue receives escrow's dev.clock_advanced (bound only in development/test).
+	DevQueue = "dispute-service.dev"
 	// deadLetterQueue parks messages that still fail after one redelivery.
 	deadLetterQueue = "dispute-service.dlq"
 )

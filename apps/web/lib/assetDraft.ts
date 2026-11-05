@@ -35,7 +35,8 @@ const isBundle = (x: unknown): x is DraftBundle => {
 export const sameBundle = (a: DraftBundle, b: DraftBundle) =>
   a.hash && b.hash ? a.hash === b.hash : a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
 
-const MAX_AGE_MS = 30 * 86_400_000;
+/** A draft untouched this long is dropped: coming back later starts a fresh form. */
+export const ASSET_DRAFT_MAX_AGE_MS = 30 * 60_000;
 
 export const assetDraftKey = (accountId: string, parentAssetId?: string) =>
   `prova_asset_draft:${accountId}:${parentAssetId ?? 'new'}`;
@@ -48,7 +49,7 @@ export function loadAssetDraft<F extends object>(key: string, base: F): AssetDra
   } catch {
     return null;
   }
-  if (!d || d.v !== 1 || typeof d.savedAt !== 'number' || Date.now() - d.savedAt > MAX_AGE_MS || !d.form || typeof d.form !== 'object') return null;
+  if (!d || d.v !== 1 || typeof d.savedAt !== 'number' || Date.now() - d.savedAt > ASSET_DRAFT_MAX_AGE_MS || !d.form || typeof d.form !== 'object') return null;
   const raw = d.form as Record<string, unknown>;
   const form = { ...base } as Record<string, unknown>;
   for (const [k, fallback] of Object.entries(base)) {

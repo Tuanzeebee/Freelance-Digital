@@ -19,9 +19,11 @@ export interface NavState {
   conversation?: string;
   /** Chat context "kind:id" selected in that conversation. */
   cctx?: string;
+  /** Account open on the Prova Admin user detail tab. */
+  user?: string;
 }
 
-const KEYS = ['v', 'role', 'tab', 'job', 'contract', 'ctab', 'conversation', 'cctx'] as const;
+const KEYS = ['v', 'role', 'tab', 'job', 'contract', 'ctab', 'conversation', 'cctx', 'user'] as const;
 
 export function readNav(): NavState {
   const params = new URLSearchParams(window.location.search);

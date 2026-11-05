@@ -3,7 +3,7 @@ asset listed → escrow offer projection → QR order (signed sandbox webhook) a
 wallet order (real tx on Anvil verified by blockchain-service) → CLAIM_WINDOW →
 payment.completed → asset-service entitlement → download of the original bytes.
 Run from this directory (see README.md)."""
-import hashlib, hmac, json, time, uuid
+import atexit, hashlib, hmac, json, time, uuid
 
 # listed asset `aid` of `owner`; unique content per run (duplicate uploads are rejected by design)
 exec(open("e2e_p6.py").read().split("# --- ownership projection")[0]
@@ -39,6 +39,23 @@ def webhook(txn, amount, content, secret=SANDBOX_SECRET):
     sig = hmac.new(secret, body, hashlib.sha256).hexdigest()
     st, b, _ = req("POST", ESCROW + "/payments/webhook/sandbox", body,
                    {"Content-Type": "application/json", "X-Sandbox-Signature": sig}, raw=True)
+    return st, json.loads(b) if b else {}
+
+
+SEPAY_SECRET = b"dev-sepay-webhook-secret"
+
+
+def sepay_webhook(txn_id, amount, content, transfer_type="in", account="0000000000", sign=True, at=None):
+    # SePay shape: integer id/transferAmount, transactionDate in Vietnam time (UTC+7), signature over "<ts>.<raw body>"
+    at = at or time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(time.time() + 7 * 3600))
+    body = json.dumps({"id": txn_id, "gateway": "MBBank", "transactionDate": at, "accountNumber": account,
+                       "content": content, "transferType": transfer_type, "transferAmount": amount,
+                       "referenceCode": f"FT{txn_id}"}).encode()
+    ts = str(int(time.time()))
+    hdrs = {"Content-Type": "application/json", "X-SePay-Timestamp": ts}
+    if sign:
+        hdrs["X-SePay-Signature"] = "sha256=" + hmac.new(SEPAY_SECRET, ts.encode() + b"." + body, hashlib.sha256).hexdigest()
+    st, b, _ = req("POST", ESCROW + "/payments/webhook/sepay", body, hdrs, raw=True)
     return st, json.loads(b) if b else {}
 
 
@@ -347,6 +364,11 @@ check("event edited by hand in the DB -> proof verification FAILS", rc == 1 and 
 psql(tamper.format(original_actor))
 check("restoring the original row verifies again", verify(oid)[0] == 0)
 
+def reconnect_anvil():  # idempotent: "already exists in network" is fine
+    subprocess.run(["docker", "network", "connect", "p3e2e_default", "anvil"], capture_output=True)
+
+
+atexit.register(reconnect_anvil)  # also when a later step raises or the script is interrupted
 subprocess.run(["docker", "network", "disconnect", "p3e2e_default", "anvil"], capture_output=True)
 try:
     rpcdown = str(uuid.uuid4())
@@ -359,12 +381,19 @@ try:
     check("RPC down: the new batch is marked FAILED (not lost)",
           until(lambda: batch_status(no["order_id"]) == "FAILED", 60, 2) is True, batch_status(no["order_id"]))
 finally:
-    subprocess.run(["docker", "network", "connect", "p3e2e_default", "anvil"], capture_output=True)
+    reconnect_anvil()
 time.sleep(16)  # ANCHOR_RETRY_AFTER = 15s
 anchor_round()
 check("RPC back: the failed batch is retried and anchored",
       until(lambda: batch_status(no["order_id"]) == "ANCHORED", 60, 2) is True, batch_status(no["order_id"]))
 check("retried batch verifies end to end", verify(no["order_id"])[0] == 0, verify(no["order_id"])[1])
+try:  # later scripts verify from the host (e2e_dispute, e2e_job): the RPC-down step must not break that
+    st, b, _ = req("POST", "http://localhost:8545", {"jsonrpc": "2.0", "id": 1, "method": "eth_blockNumber", "params": []},
+                   {"Content-Type": "application/json"})
+    host_rpc = st == 200 and b"result" in b
+except Exception as exc:  # noqa: BLE001 — any failure means the port is gone
+    host_rpc, b = False, str(exc)
+check("after the RPC-down step anvil still answers on host port 8545 (anvil on the bridge network, see README)", host_rpc, b)
 check("attempts recorded on the retried batch", psql(f"""SELECT max(b.attempts) FROM escrow.anchor_batches b
     JOIN escrow.anchor_leaves l ON l.batch_id = b.id JOIN escrow.order_events e ON e.id = l.event_id
     WHERE e.order_id = '{no["order_id"]}'""") not in ("", "1"))
@@ -403,6 +432,29 @@ gauges = dict(l.split(" ", 1) for l in body.decode().splitlines() if l.startswit
 check("escrow-worker /metrics: DB ops gauges (unmatched, anchor lag, money-out queues, outbox)",
       st == 200 and float(gauges.get("escrow_unmatched_payments", 0)) >= 1 and "escrow_anchor_lag_seconds" in gauges
       and "escrow_refunds_requested" in gauges and "escrow_outbox_backlog" in gauges, gauges)
+
+# ---------------- SePay bank-transfer webhook (ADR-037) ----------------
+sbuyer = str(uuid.uuid4())
+st, b = escrow("POST", "/orders", {"asset_id": aid, "payment_method": "vietqr"}, sbuyer)
+so = b.get("data", {})
+soid = so["order_id"]
+sid = uuid.uuid4().int % 10**12 + 10**9  # SePay transaction ids are integers
+sat = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(time.time() + 7 * 3600))
+st, b = sepay_webhook(sid, PRICE_VND, so["order_code"], sign=False)
+check("s1 SePay webhook without a signature -> 401", st == 401 and b["error"]["code"] == "BAD_SIGNATURE", (st, b))
+st, b = sepay_webhook(sid + 1, PRICE_VND, so["order_code"], transfer_type="out")
+check("s2 outgoing transfer -> 200 ignored, order still AWAITING_PAYMENT, nothing recorded", st == 200
+      and b["data"]["ignored"] is True and order_status(sbuyer, soid)["status"] == "AWAITING_PAYMENT"
+      and psql(f"SELECT count(*) FROM escrow.payments WHERE provider_txn_id='{sid + 1}'") == "0", (st, b))
+st, b = sepay_webhook(sid, PRICE_VND, "CT tu NGUYEN VAN A " + so["order_code"], at=sat)
+check("s3 incoming transfer with the order code -> matched, CLAIM_WINDOW, no payer account stored", st == 200
+      and b["data"]["match_status"] == "matched" and order_status(sbuyer, soid)["status"] == "CLAIM_WINDOW"
+      and psql(f"SELECT payer_account_enc IS NULL FROM escrow.payments WHERE provider_txn_id='{sid}'") == "t", (st, b))
+st, b = sepay_webhook(sid, PRICE_VND, "CT tu NGUYEN VAN A " + so["order_code"], at=sat)  # SePay retry: same id, fresh signature
+check("s4 SePay retry (same id, re-signed) -> duplicate, one payment row", st == 200 and b["data"]["duplicate"] is True
+      and psql(f"SELECT count(*) FROM escrow.payments WHERE provider_txn_id='{sid}'") == "1", (st, b))
+st, body = until(lambda: (lambda r: r if r[0] == 200 else None)(download(sbuyer)), 30) or (0, b"")
+check("s5 SePay-funded order -> entitlement -> buyer downloads the original", st == 200 and body == original, (st, len(body)))
 
 passed = sum(bool(ok) for _, ok in results)
 print(f"\n{passed}/{len(results)} passed")

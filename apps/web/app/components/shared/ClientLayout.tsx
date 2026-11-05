@@ -18,6 +18,7 @@ import Footer from '../landing/Footer';
 import AuthView from '../auth/AuthView';
 import AIMatchingView from '../presentation/AIMatchingView';
 import DashboardView from '../workspace/DashboardView';
+import AdminWorkspaceView from '../admin/AdminWorkspaceView';
 import ProductPage from '../landing/ProductPage';
 import DocsView from '../landing/DocsView';
 import PricingPage from '../landing/PricingPage';
@@ -25,7 +26,7 @@ import LoadingOverlay from './LoadingOverlay';
 import OnboardingPageView, { OnboardingData } from '../auth/OnboardingPageView';
 import { AuthUserData, toAuthUserData } from '../auth/AuthView';
 import PrivyLoginGate from '../auth/PrivyLoginGate';
-import { canSell, completeOnboarding, getSession, legacyProfile, logout, needsOnboarding, restoreSession } from '@/lib/session';
+import { canSell, completeOnboarding, getSession, isAdmin, legacyProfile, logout, needsOnboarding, restoreSession } from '@/lib/session';
 import { setApiLang } from '@/lib/api';
 import { PRIVY_ENABLED } from '@/lib/privy';
 import { readNav, writeNav } from '@/lib/nav';
@@ -127,12 +128,13 @@ export default function ClientLayout() {
     }
     const profile = legacyProfile(session);
     const role = profile.role as 'client' | 'freelancer' | 'admin';
+    const admin = isAdmin(session);
     setCurrentUser(profile);
     setIsAuthModalOpen(false);
     setOnboardingInitialRole(role);
-    setOnboardingInitialTab(role === 'admin' ? 'verify' : role === 'client' ? 'post-job' : 'job-recommendations');
+    setOnboardingInitialTab(admin ? 'admin-dashboard' : role === 'client' ? 'post-job' : 'job-recommendations');
     navigateWithLoading(
-      role === 'admin' ? 'admin' : 'dashboard',
+      admin ? 'admin' : 'dashboard',
       'Đang mở bảng điều khiển của bạn...',
       'Opening your dashboard...',
     );
@@ -171,9 +173,9 @@ export default function ClientLayout() {
       );
     } else {
       // Returning user who already completed the onboarding survey previously
-      if (userData.role === 'admin') {
+      if (isAdmin(getSession())) {
         setOnboardingInitialRole('admin');
-        setOnboardingInitialTab('verify');
+        setOnboardingInitialTab('admin-dashboard');
         navigateWithLoading(
           'admin',
           lang === 'VN' ? 'Đăng nhập thành công! Đang tải không gian Quản trị viên...' : 'Login successful! Loading Admin workspace...',
@@ -223,12 +225,12 @@ export default function ClientLayout() {
       }
       if (s && view && SIGNED_IN_VIEWS.includes(view)) {
         // The URL role is a hint: an account only gets a workspace its roles allow.
-        const allowed = { admin: s.roles.includes('ADMIN'), freelancer: canSell(s), client: s.roles.some((r) => r === 'CLIENT' || r === 'BOTH') };
+        const allowed = { admin: isAdmin(s), freelancer: canSell(s), client: s.roles.some((r) => r === 'CLIENT' || r === 'BOTH') };
         const role = nav.role && allowed[nav.role as keyof typeof allowed] ? (nav.role as keyof typeof allowed) : (legacyProfile(s).role as keyof typeof allowed);
         setOnboardingInitialRole(role);
         if (view === 'onboarding' && !needsOnboarding(s)) {
           // The survey is first-sign-in only: a stale ?v=onboarding lands in the workspace.
-          setOnboardingInitialTab(role === 'admin' ? 'verify' : role === 'client' ? 'post-job' : 'job-recommendations');
+          setOnboardingInitialTab(role === 'admin' ? 'admin-dashboard' : role === 'client' ? 'post-job' : 'job-recommendations');
           setCurrentView(role === 'admin' ? 'admin' : 'dashboard');
         } else {
           if (nav.tab && role === nav.role) setOnboardingInitialTab(nav.tab);
@@ -495,13 +497,14 @@ export default function ClientLayout() {
             setTheme={setTheme}
             currentUser={currentUser}
             onLogout={handleLogout}
-            initialUserRole={onboardingInitialRole}
+            initialUserRole={onboardingInitialRole === 'admin' ? 'client' : onboardingInitialRole}
             initialActiveSidebar={onboardingInitialTab}
             onBack={() => setCurrentView('landing')}
           />
         );
       case 'admin':
-        if (currentUser?.role !== 'admin') {
+        // isAdmin is the only admin gate on the web (ADR-036 D12); the server checks every call.
+        if (!isAdmin(getSession())) {
           return (
             <DashboardView 
               lang={lang} 
@@ -510,24 +513,12 @@ export default function ClientLayout() {
               setTheme={setTheme}
               currentUser={currentUser}
               onLogout={handleLogout}
-              initialUserRole={onboardingInitialRole || currentUser?.role || 'freelancer'}
+              initialUserRole={onboardingInitialRole === 'admin' ? 'client' : onboardingInitialRole}
               onBack={() => setCurrentView('landing')}
             />
           );
         }
-        return (
-          <DashboardView 
-            lang={lang} 
-            setLang={setLang}
-            theme={theme}
-            setTheme={setTheme}
-            currentUser={currentUser}
-            onLogout={handleLogout}
-            initialActiveSidebar="verify"
-            initialUserRole="admin"
-            onBack={() => setCurrentView('landing')}
-          />
-        );
+        return <AdminWorkspaceView lang={lang} theme={theme} initialTab={onboardingInitialTab} />;
     }
   };
 
@@ -596,7 +587,7 @@ export default function ClientLayout() {
             onEscrowClick={() => navigateWithLoading('escrow', 'Đang thiết lập cổng giao dịch ký quỹ bảo chứng...', 'Establishing decentralized smart escrow gateway...')}
             onDashboardClick={() => navigateWithLoading('dashboard', 'Đang đồng bộ dữ liệu hoạt động...', 'Synchronizing secure performance and balance metrics...')}
             onAdminClick={() => {
-              if (currentUser?.role === 'admin') {
+              if (isAdmin(getSession())) {
                 navigateWithLoading('admin', 'Đang kết nối trung tâm kiểm duyệt admin...', 'Connecting secure admin audit center...');
               } else {
                 navigateWithLoading('dashboard', 'Tài khoản không có quyền truy cập trang Quản trị.', 'Account does not have admin privileges.');

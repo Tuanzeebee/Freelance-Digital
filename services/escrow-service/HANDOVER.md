@@ -4,7 +4,7 @@
 > **Đọc file này trước** khi sửa bất cứ gì liên quan tới mua bán, thanh toán, hoàn tiền, trả tiền seller hay proof, dù người sửa là người hay AI.
 > Tài liệu liên quan:
 > - Spec: [05_ESCROW_TRANSACTIONS.md](../asset-service/05_ESCROW_TRANSACTIONS.md). Phần nào xung đột thì ADR thắng.
-> - Quyết định: [ADR-004](../../docs/decisions/004-escrow-dual-rail.md), [ADR-011](../../docs/decisions/011-payment-vietqr-primary-crypto-demo.md) (VietQR là kênh tiền thật, ví chỉ demo).
+> - Quyết định: [ADR-004](../../docs/decisions/004-escrow-dual-rail.md), [ADR-011](../../docs/decisions/011-payment-vietqr-primary-crypto-demo.md) (VietQR là kênh tiền thật, ví chỉ demo), [ADR-037](../../docs/decisions/037-sepay-bank-transfer-provider.md) (provider SePay, Proposed: chỉ Test mode, không cho phép tiền thật).
 > - Vận hành: [RUNBOOK.md](RUNBOOK.md).
 > - API: [api/openapi.yaml](api/openapi.yaml).
 > - E2E: [asset-service/test/e2e](../asset-service/test/e2e/README.md) (`e2e_escrow.py`).
@@ -14,7 +14,7 @@
 ## 1. Module này làm gì (30 giây)
 
 Buyer mua một asset và **chọn đúng một trong hai cách trả** (mỗi đơn chỉ một rail, không đổi giữa chừng):
-- **Chuyển khoản QR (`FIAT_QR`), kênh tiền thật duy nhất (ADR-011):** không cần ví. Ảnh VietQR có sẵn số tiền và mã đơn; ngân hàng/provider gọi webhook có chữ ký.
+- **Chuyển khoản QR (`FIAT_QR`), kênh tiền thật duy nhất (ADR-011):** không cần ví. Ảnh VietQR có sẵn số tiền và mã đơn; ngân hàng/provider gọi webhook có chữ ký. Có hai provider: `sandbox` (chỉ development/test, giả lập) và `sepay` (ADR-037, bật khi đặt `SEPAY_WEBHOOK_SECRET`; **chỉ Test mode**, chưa được nhận tiền thật). Cả hai dịch webhook thành `entity.IncomingPayment` rồi đi qua cùng `Fund()`.
 - **Ví Web3 (`ONCHAIN_WALLET`), chỉ demo (ADR-011):** AVAX testnet trên Fuji, gửi từ ví của chính buyer tới địa chỉ treasury, kèm mã tham chiếu 32 byte trong `data`. blockchain-service verify receipt. Vẫn giữ và vẫn làm tiếp cho demo, nhưng tắt ở môi trường có người dùng thật.
 
 Sau khi tiền vào, cả hai rail đi chung một state machine:
@@ -74,6 +74,9 @@ escrow-worker mỗi ANCHOR_INTERVAL ──▶ Merkle root ──▶ anchor.reque
 | SQL (pgx viết tay, parameterized) | `internal/repository/*.go` |
 | HTTP + mapping lỗi | `internal/handler/handler.go`, `payout_handler.go` |
 | Provider sandbox (chữ ký webhook, URL QR) | `internal/provider/sandbox.go` |
+| Provider SePay (HMAC `{timestamp}.{body}`, cửa sổ ±300 s, bỏ tiền ra/STK khác, parse payload) | `internal/provider/sepay.go` (provider không chạm DB; `switch` theo tên provider ở `handler.webhook`) |
+| Provider giải ngân/hoàn tiền (ADR-038): interface `EscrowProvider` (`Execute`/`Lookup`, idempotent theo `command_id`), sandbox có fault injection, stub licensed; `ESCROW_PROVIDER` (`manual` mặc định, `sandbox` chỉ development/test, không thì từ chối khởi động) | `internal/provider/escrow.go`, `internal/repository/sandbox.go` (bảng `sandbox_operations`, `sandbox_faults`, migration 0013), `internal/config/config.go`, `POST /dev/faults` ở `handler.setFault` → `usecase/dev_usecase.go`. Lệnh dùng lại `command_id` bị chặn theo dấu vân tay (`Command.Fingerprint`) |
+| Executor payout (ADR-038 P4): tạo lệnh, lease, gửi, reconcile; `NEEDS_ADMIN` + resolve (lý do, mã tham chiếu, khác người tạo, note vào hash chain); `PROVIDER_MANAGED`; đồng hồ demo `/dev/clock` | `usecase/executor_usecase.go` (cả `ResolveCommand`), `repository/provider_commands.go`, `usecase/clock.go` (`Clock`, `DevClock`), `usecase/state.go` `appendNote`, `usecase/resolution_usecase.go` (resolve hai admin: đề xuất → Lookup → duyệt), migration 0014–0015. **Chỉ payout VND**; refund vẫn admin `mark-executed` tới khi chốt Checkpoint 2B. Executor dùng giờ thật, không dùng đồng hồ demo |
 | Niêm phong STK (AES-256-GCM) | `internal/crypto/seal.go` |
 | Metrics | `internal/metrics`, `internal/handler/metrics.go`; gauge DB nằm trong `cmd/escrow-worker/main.go` |
 | Worker jobs | `cmd/escrow-worker/main.go` |
@@ -110,15 +113,16 @@ escrow-worker mỗi ANCHOR_INTERVAL ──▶ Merkle root ──▶ anchor.reque
 ## 4. API & sự kiện (tóm tắt; nguồn chuẩn là openapi.yaml)
 
 **API:**
-- Public: `POST /payments/webhook/:provider` (xác thực bằng chữ ký), `GET /orders/:id/proof` (chỉ trả hash).
+- Public: `POST /payments/webhook/:provider` (xác thực bằng chữ ký; `sepay` 404 khi `SEPAY_WEBHOOK_SECRET` rỗng; `sandbox` chỉ bật khi `APP_ENV` được đặt tường minh là `development` hoặc `test` (để trống = tắt), còn lại 404, ADR-037 D8), `GET /orders/:id/proof` (chỉ trả hash).
 - Buyer/seller: `POST /orders`, `GET /orders/payment-methods` (rail đang bật; ví chỉ có khi đặt treasury, ADR-011), `GET /orders/:id`, `GET /orders/:id/timeline`, `POST /orders/:id/{cancel,chain-submission,confirm,dispute}`, `GET /me/orders?role=&asset_id=&status=`, `GET /me/escrow-summary`, `GET|POST|DELETE /me/payout-accounts` (POST cần step-up).
 - Admin: `GET /admin/payments/unmatched`, `POST /admin/orders/:id/{resolve,clawback}`, `GET /admin/{payouts,refunds}[?status=]`, `GET /admin/{payouts,refunds}/:id/instructions` (có audit), `POST /admin/{payouts,refunds}/:id/mark-executed`.
-- Dev (tắt ở production): `POST /dev/simulate-payment`.
+- Dev (chỉ `APP_ENV` = `development`/`test`, cùng allow-list với webhook sandbox; tắt ở staging và production): `POST /dev/simulate-payment`.
 
 **Publish** (`fdasmart.events`, qua outbox):
 - `escrow.created`, `escrow.funded`, `escrow.cancelled`, `escrow.expired`, `escrow.completed`, `escrow.disputed`, `escrow.refunded{revokes_purchase}`, `escrow.payout_paid`;
 - `payment.completed` (contract Ke_hoach §10.3, asset-service consume);
-- `payment.chain_submitted`, `anchor.requested`.
+- `payment.chain_submitted`, `anchor.requested`;
+- `dev.clock_advanced {event_id, offset_seconds}` (chỉ development/test, cùng commit với `POST /dev/clock`; offset là tổng, dispute-service giữ giá trị lớn nhất, verified escrow P5).
 
 **Consume:**
 - `asset.listed`, `asset.price_changed`, `asset.delisted` (queue `escrow-service.catalog`);
@@ -151,6 +155,8 @@ Số liệu lần cuối (2026-09-29, Go 1.26.8):
 
 ## 6. Bẫy đã gặp (đừng giẫm lại)
 
+- **Down migration `0014`/`0015` cố ý từ chối khi đã có dữ liệu** (`provider_commands` / `provider_resolutions` có dòng): rollback sẽ mất "đã trả cho ai" và "ai đề xuất, ai duyệt". golang-migrate để version ở `13 dirty` (hoặc `14 dirty`) sau lần từ chối đó; khôi phục bằng `migrate ... force 14` (hoặc `force 15`), schema vẫn nguyên. Muốn rollback thật thì xuất dữ liệu ra trước, có owner duyệt.
+
 - **Kênh AMQP dùng chung giữa các consumer** gây lỗi 503 "unexpected command received" và message kẹt unacked. escrow và blockchain đã chuyển sang mỗi consumer một channel. asset-service vẫn còn lỗi này; lúc stack khởi động thấy log 503 rồi tự nối lại.
 - **Contract `payment.completed`:** sai kiểu (UUID, `payment_rail`, `amount_vnd` là số nguyên / `amount_wei` là chuỗi, `paid_at` RFC3339) thì asset-service **drop im lặng**. Xem `commerce_usecase.go`.
 - **RPC không có timeout:** socket keep-alive chết làm consumer treo vô hạn thay vì fail. Đã sửa bằng `http.Client{Timeout: 15s}`. Đừng quay lại dùng `ethclient.Dial` trần.
@@ -160,6 +166,11 @@ Số liệu lần cuối (2026-09-29, Go 1.26.8):
 - **Sau khi `TRUNCATE assets` trên DB E2E** phải `FLUSHALL` Redis p3e2e; nếu không, rollup của asset-worker fail vì FK.
 - **Chạy thử checkout trên trình duyệt:** Next dev phải chạy ở :3000 (SIWE domain); mỗi buyer dùng một account Anvil riêng (ví chỉ link được với một account); đăng ký tài khoản bị rate limit theo IP.
 - **Fiber handler:** `Fail()` trả `nil` sau khi đã ghi response. Muốn dừng sớm thì `return Fail(...)`, đừng dùng lại error của nó. `withID(c, fn)` đã xử lý chuyện này.
+- **SePay: tiền ra.** Webhook `transferType="out"` (hoặc `accountNumber` khác STK nhận) phải trả 200 `{ignored:true}` và không ghi gì, nhưng chữ ký vẫn kiểm trước (tiền ra mà sai chữ ký là 401). Cấu hình SePay chỉ "Money in". Thử tiền ra (E6) chưa chạy.
+- **SePay: thiếu STK người trả.** Webhook SePay không có STK/tên người gửi. `Fund()` vẫn fund đơn (`payer_account_enc` NULL); hoàn tiền về nguồn phải do admin tra người chuyển theo `referenceCode` trên sao kê/SePay (hiện chưa lưu `referenceCode`: S1; kiểm soát refund: S2, Phần 3–4 của plan).
+- **SePay: retry.** Tài liệu SePay nói retry 8 lần (1-1-2-3-5-8-13 phút, ~33 phút). Quan sát ở Test mode (02/11/2026, E1): **chỉ 1 lần gửi lại sau ~61 s**, rồi không gửi nữa. Mỗi lần retry được ký lại (timestamp mới, chữ ký mới; body và `id` giữ nguyên). Live chưa kiểm (Q17). Đừng thiết kế playbook dựa vào ~33 phút retry: endpoint lỗi quá ~1 phút thì phải replay tay từ delivery log SePay hoặc đối soát.
+- **SePay: `code` và `id`.** `code` đến dưới dạng chuỗi rỗng `""`, không phải `null`; mã đơn `FDA…` do escrow tự tìm trong `content`, không dùng `code`. "Test send" trên dashboard gửi `id = 0` nên bị 400 `BAD_PAYLOAD` (đúng thiết kế). Webhook `id` (số nguyên) ≠ `id` của API v2 (UUID); khớp hai bên bằng `referenceCode` = `reference_number`. Cloudflare của SePay chặn User-Agent mặc định của thư viện (`Error 1010`): client đối soát phải tự đặt User-Agent.
+- **SePay: Test vs Live.** Không có cờ Test/Live trong payload hay header; hai chế độ chỉ tách bằng secret riêng. Production để trống `SEPAY_WEBHOOK_SECRET`; secret Live chỉ ở Vault.
 - **Python sửa file CRLF** (vd `apps/web/lib/api.ts`, `proxy.go`) phải giữ nguyên `\r\n`.
 
 ---
@@ -171,7 +182,13 @@ Số liệu lần cuối (2026-09-29, Go 1.26.8):
 | **Làm lại escrow theo pháp lý** (owner quyết 2026-10-16) | M05 hiện là **mô hình C** (Prova nhận tiền tập trung rồi phân phối; rail ví = treasury Prova giữ AVAX). NĐ 52/2024/NĐ-CP xếp thu hộ/chi hộ, ví điện tử, cổng thanh toán vào dịch vụ trung gian thanh toán, cần giấy phép. Ba mô hình A/B/C và các lưu ý ở [ADR-010 §3.7](../../docs/decisions/010-independent-login-privy-wallet.md). Cần tư vấn pháp lý trước khi chạy tiền thật. |
 | Giá AVAX phía seller còn lệch ADR-011 D3 | `PriceFields` (`marketplace/ui.tsx`) và `AssetAssist.tsx` tự quy đổi VND ↔ AVAX theo tỉ giá thật (`lib/rate.ts`); `Price` hiện giá AVAX dưới giá VND mà không có nhãn demo. Checkout đã sửa (nhãn demo, ẩn ví khi rail tắt) |
 | Bật rail ví với tiền thật | chờ luật cho phép + luật sư xác nhận + ADR mới (ADR-011 D5) |
-| Provider thật (SePay/Casso/PayOS…) + reconcile sao kê (spec test 12) | chờ D1/D2 (pháp lý). Tách `PaymentProvider` khi viết implementation thứ hai (ADR-004 P10) |
+| Provider thật (SePay/Casso/PayOS…) + reconcile sao kê (spec test 12) | SePay **đã code** (`sepay.go`, ADR-037) nhưng **chưa bật tiền thật**: chỉ Test mode, production để trống secret; tiền thật chờ pháp lý + ADR mới. Chưa tách `PaymentProvider`: `handler.webhook` `switch` theo tên (ADR-037 D7); tách khi có provider thứ ba hoặc khi `switch` khó giữ (ADR-004 P10) |
+| **Đối soát tự động** (ADR-037 D13) | Bắt buộc trước tiền thật vì retry SePay yếu. Plan riêng. Khoá ghép: `referenceCode` (webhook) = `reference_number` (API v2) → cần `provider_ref` (S1). Client phải đặt User-Agent riêng |
+| **Verified escrow** ([ADR-038](../../docs/decisions/038-verified-escrow-workflow.md), Proposed) | Thiết kế ở `docs/escrow/01_DESIGN.md`; tiến độ ở `docs/escrow/CHECKPOINT_LOG.md` (P3: provider + sandbox + migration 0013). **Số migration:** golang-migrate không áp version nhỏ hơn `0012` đã có, nên `0008–0011` ở các dòng S1–S3 dưới đây đổi thành số lớn nhất + 1 lúc tạo |
+| **S1** `provider_ref` + cảnh báo trùng `id` khác payload (D15) + log từ chối tối thiểu (D16) | Phần 3 của plan, migration `0008` (đổi số, xem dòng trên), chưa code. `IncomingPayment.ProviderRef` đã có nhưng chưa được lưu |
+| **S2** kiểm soát refund (hai người duyệt ≥ 2.000.000 VND, nhận xử lý, chuyển đúng một lần) | Phần 4, migration `0009`, chưa code. Q14 (payout seller), Q15 (refund AVAX demo) mở |
+| **S3** mã hoá có phiên bản cho `description_raw` | Phần 5, migration `0010` rồi `0011`, chưa code. Hiện `description_raw` còn bản rõ. Q16 (`payout_accounts`) mở |
+| Thí nghiệm SePay chưa chạy: E2 (replay tay), E4, E6 (tiền ra), E8 (đổi secret) | xem [bằng chứng](../../docs/backlog/2026-11-02-sepay-test-mode-evidence.md); hoàn thành trước khi tin playbook RUNBOOK |
 | Không có API xử lý payment `unmatched` | hiện admin hoàn tay qua ngân hàng (RUNBOOK) |
 | UI cho tài khoản nhận tiền / hàng đợi admin / timeline / summary | API đã có |
 | `asset.frozen` / `asset.slashed` → tự mở dispute (D7) | **bỏ** (ADR-006 Q2): chỉ dispute-service tạo case |

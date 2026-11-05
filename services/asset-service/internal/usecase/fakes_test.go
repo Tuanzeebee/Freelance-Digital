@@ -201,6 +201,7 @@ type fakeStore struct {
 	pending map[string][]byte // key → bytes the "client" uploaded
 	aborted []string
 	err     error // returned by Size/Open when set (infra failure)
+	opens   int   // Open calls
 }
 
 func newFakeStore() *fakeStore {
@@ -240,6 +241,7 @@ func (f *fakeStore) Size(_ context.Context, bucket, key string) (int64, error) {
 	return int64(len(d)), nil
 }
 func (f *fakeStore) Open(_ context.Context, bucket, key string) (storage.Object, error) {
+	f.opens++
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -620,4 +622,39 @@ func (m *memTraffic) Snapshot(_ context.Context, day string) ([]redisx.Traffic, 
 		}
 	}
 	return out, nil
+}
+
+func (f *fakeAssetRepo) UpdateImages(_ context.Context, id uuid.UUID, fn func(a *entity.Asset) ([]repository.OutboxEvent, error)) (*entity.Asset, error) {
+	stored, ok := f.byID[id]
+	if !ok {
+		return nil, repository.ErrNotFound
+	}
+	cp := *stored
+	cp.Images = append([]entity.AssetImage{}, stored.Images...)
+	events, err := fn(&cp)
+	if err != nil {
+		return nil, err // rolled back: stored is untouched
+	}
+	stored.Images = cp.Images
+	f.outbox = append(f.outbox, events...)
+	out := *stored
+	return &out, nil
+}
+
+func (f *fakeAssetRepo) ListPendingImages(_ context.Context, _ int32) ([]*entity.Asset, error) {
+	var out []*entity.Asset
+	for _, a := range f.byID {
+		for _, img := range a.Images {
+			if img.Status == entity.ImagePending {
+				cp := *a
+				out = append(out, &cp)
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeStore) PresignPut(_ context.Context, bucket, key string, _ time.Duration) (string, error) {
+	return "https://minio/" + bucket + "/" + key + "?X-Amz-Signature=put", nil
 }

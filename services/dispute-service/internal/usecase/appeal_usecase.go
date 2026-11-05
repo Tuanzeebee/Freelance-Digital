@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/eip712"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/repository"
 )
@@ -147,12 +148,15 @@ func (u *CaseUsecase) claimAppeal(ctx context.Context, tx *repository.Tx, v View
 // upheld → the deferred consequences run (closeEnforced); overturned → the
 // seller's strikes for the case are revoked and the enforcement is undone.
 func (u *CaseUsecase) decideAppeal(ctx context.Context, tx *repository.Tx, v Viewer, c *entity.Case, role,
-	outcome, rationale string, now time.Time) error {
+	outcome, rationale string, sig *Signed, now time.Time) error {
 	if role != roleAdmin {
 		return ErrForbidden
 	}
 	if c.AssignedTo == nil || *c.AssignedTo != v.AccountID {
 		return ErrNotClaimed
+	}
+	if err := u.verifySigned(ctx, tx, v, c, role, eip712.ActionAppealDecide, outcome, sig, now); err != nil {
+		return err // violations are not signable (§6): verifySigned passes them
 	}
 	policy, err := tx.CurrentPolicy(ctx, now)
 	if err != nil {

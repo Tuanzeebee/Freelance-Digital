@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 
 import { errorMessage } from '../../../lib/api';
+import { JobLogo } from '../shared/JobLogo';
 import { CATEGORY, LEVEL_OPTIONS, MAX_SEARCH_SKILLS, formatBudget, formatDeadline, useOpenJobs, type JobView } from '../../../lib/jobs';
 import { useMyProfile } from '../../../lib/profile';
 import styles from './job-list.module.css';
@@ -75,7 +76,7 @@ export default function FreelancerRecommendations({
         : !hasSkills ? <p>{isVN ? 'Thêm kỹ năng vào hồ sơ để nhận gợi ý job phù hợp.' : 'Add skills to your profile to get matching jobs.'}</p>
         : jobs.length === 0 ? <p>{isVN ? 'Chưa có job khớp với kỹ năng của bạn.' : 'No jobs match your skills yet.'}</p>
         : jobs.slice(0, 3).map(view => <div className={styles.suggestion} key={view.job.id}>
-          <div className={styles.suggestionCover} aria-hidden="true" />
+          <JobLogo job={view.job} size={45} />
           <div><button type="button" onClick={() => onSelectJob(view)}>{view.job.title}</button><p>{formatBudget(view.job)}</p><p><Clock aria-hidden="true" />{view.job.duration_days} {isVN ? 'ngày' : 'days'}</p></div>
         </div>)}
     </section>;

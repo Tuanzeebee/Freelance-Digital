@@ -1,8 +1,12 @@
 # ai-service runtime artifacts — scripts/ai-artifacts.sh. Do not edit by hand.
-# release: ai-artifacts-v1
-# bundle: ai-artifacts-v1.tar
-# bundle-sha256: 8098455111b7e9d5c37cd773a0cab962c8782b8ae93403daac93446beb63430e
+# release: ai-artifacts-v2
+# bundle: ai-artifacts-v2.tar
+# bundle-sha256: 7c0f26e6e9b84b6983578f300f45f557f29bb00fada2c56a7162b646242dd3a7
 # translator: Helsinki-NLP/opus-mt-vi-en main@c8d2853, model.safetensors@5611f34 (refs/pr/3), sha256-pinned in this script
+# moderation: Falconsai/nsfw_image_detection@96cb0d0, sha256-pinned in this script
+cd8c0a19566f199b5c64da402f1d6a9daf80d094fe6536befb060a2cc59449c2  moderation/nsfw/config.json
+97b2ce64ec146884b37f98ee7944ca4891aa72f6827dc0cb10684a1cbecd5830  moderation/nsfw/model.safetensors
+a34861a24e781942424ad790b82bc99348404a2e64ea882de88c40905851698d  moderation/nsfw/preprocessor_config.json
 182119200015e4302825fe485deb83f987adea9fefdeac8b0c16e3c3619e2a33  pricing/models/feature_pipeline.joblib
 59bf39eba1167eedfbc5f3ac9f838d09d3ab2fd6ec44f659b2d47cf3eeca8144  pricing/models/metadata.json
 d87ce907b5d6659b5dd77158b905819d17d9ffc7d613ddb8bb9fb0490f32f6a6  pricing/models/mismatch_stats.json

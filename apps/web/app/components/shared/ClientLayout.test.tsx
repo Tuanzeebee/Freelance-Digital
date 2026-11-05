@@ -18,6 +18,7 @@ vi.mock('./Header',()=>({default:()=>null}));
 vi.mock('../workspace/DashboardHeader',()=>({default:()=>null}));
 vi.mock('../auth/AuthView',()=>({default:()=> <div role="dialog" aria-label="Đăng nhập"/>,toAuthUserData:vi.fn()}));
 vi.mock('../workspace/DashboardView',()=>({default:(p:{initialUserRole:string;initialActiveSidebar:string})=><div data-testid="dashboard">{p.initialUserRole}:{p.initialActiveSidebar}</div>}));
+vi.mock('../admin/AdminWorkspaceView',()=>({default:(p:{initialTab?:string})=><div data-testid="dashboard">admin:{p.initialTab}</div>}));
 vi.mock('../landing/StatTicker',()=>({default:()=>null}));
 vi.mock('../landing/PartnersSection',()=>({default:()=>null}));
 vi.mock('../landing/HowItWorksSection',()=>({default:()=>null}));
@@ -53,7 +54,7 @@ describe('homepage Get started',()=>{
   expect(await screen.findByRole('dialog',{name:'Đăng nhập'})).toBeTruthy();
   expect(screen.queryByTestId('dashboard')).toBeNull();
  });
- it.each([['CLIENT','client:post-job'],['FREELANCER','freelancer:job-recommendations'],['ADMIN','admin:verify']])('opens the dashboard for %s without another login or onboarding',async(role,target)=>{
+ it.each([['CLIENT','client:post-job'],['FREELANCER','freelancer:job-recommendations'],['ADMIN','admin:admin-dashboard'],['SUPER_ADMIN','admin:admin-dashboard']])('opens the dashboard for %s without another login or onboarding',async(role,target)=>{
   m.session=session(role);render(<ClientLayout/>);
   fireEvent.click(screen.getByRole('link',{name:/Bắt đầu ngay/}));
   expect((await screen.findByTestId('dashboard')).textContent).toBe(target);
@@ -88,6 +89,16 @@ describe('homepage Get started',()=>{
   m.session=fresh('FREELANCER');window.history.replaceState(null,'','/?v=onboarding');render(<ClientLayout/>);
   expect(await screen.findByRole('heading',{name:'Bạn tham gia Prova với tư cách nào?'})).toBeTruthy();
   expect(screen.queryByTestId('dashboard')).toBeNull();
+ });
+ it('TestClientLayout_AdminUrl_NonAdmin_FallsBackToTheDashboard',async()=>{
+  m.session=session('CLIENT');window.history.replaceState(null,'','/?v=admin&role=admin&tab=admin-users');
+  render(<ClientLayout/>);
+  expect((await screen.findByTestId('dashboard')).textContent).toMatch(/^client:/);
+ });
+ it.each(['ADMIN','SUPER_ADMIN'])('TestClientLayout_AdminUrl_%s_OpensProvaAdminOnTheTab',async(role)=>{
+  m.session=session(role);window.history.replaceState(null,'','/?v=admin&role=admin&tab=admin-users');
+  render(<ClientLayout/>);
+  expect((await screen.findByTestId('dashboard')).textContent).toBe('admin:admin-users');
  });
  it.each([['dashboard','FREELANCER'],['admin','ADMIN']])('sends an account that has not finished the survey from ?v=%s to the survey',async(view,role)=>{
   m.session=fresh(role);window.history.replaceState(null,'',`/?v=${view}`);render(<ClientLayout/>);

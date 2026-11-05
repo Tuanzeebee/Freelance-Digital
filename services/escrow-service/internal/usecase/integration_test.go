@@ -183,9 +183,13 @@ func TestCreateOrder_QRWithoutWallet_SnapshotsServerPrice(t *testing.T) {
 	if e.order(o.ID).Amount.Int64() != 150000 {
 		t.Fatal("snapshot changed with the offer")
 	}
+	e.orders.now = func() time.Time { return time.Date(2031, 1, 2, 3, 4, 5, 0, time.UTC) } // demo clock ahead
 	v, err := e.orders.Get(context.Background(), Viewer{AccountID: o.BuyerID}, o.ID)
 	if err != nil || v.QR == nil || v.QR.AmountVND != 150000 || v.QR.Content != o.OrderCode || v.Wallet != nil {
 		t.Fatalf("buyer view = %+v, %v", v, err)
+	}
+	if !v.Now.Equal(time.Date(2031, 1, 2, 3, 4, 5, 0, time.UTC)) {
+		t.Fatalf("view now %v: the web counts deadlines down from the business clock", v.Now)
 	}
 }
 
@@ -331,6 +335,29 @@ func TestFund_ValidQRWebhookTwice_FundsExactlyOnce(t *testing.T) {
 	evs, _ := e.store.Events(context.Background(), o.ID)
 	if len(evs) != 2 || evs[1].Actor != entity.ActorProviderWebhook || VerifyChain(evs) != -1 {
 		t.Fatalf("events = %+v", evs)
+	}
+}
+
+// SePay (ADR-037) does not always send the payer account: funding must not need it.
+func TestFund_QRWebhookWithoutPayerAccount_Funds(t *testing.T) {
+	e := newEnv(t)
+	o := e.create(e.buyer(), e.listed().AssetID, MethodVietQR)
+	txn := "TXN" + uuid.NewString()[:8]
+	body, _ := json.Marshal(provider.Webhook{TxnID: txn, Amount: 150000, Content: "CT tu NGUYEN A " + o.OrderCode,
+		ReceivedAt: time.Now().UTC()}) // no AccountNo, no AccountName
+	in, err := e.sandbox.Parse(body, e.sandbox.Sign(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := e.funding.Fund(context.Background(), in)
+	if err != nil || res.Match != entity.MatchMatched || res.Duplicate {
+		t.Fatalf("res = %+v err = %v", res, err)
+	}
+	if got := e.order(o.ID); got.Status != entity.StatusClaimWindow || got.FundedAt == nil {
+		t.Fatalf("order = %+v", got)
+	}
+	if n := e.count(`SELECT count(*) FROM escrow.payments WHERE provider_txn_id = $1 AND payer_account_enc IS NULL`, txn); n != 1 {
+		t.Fatalf("%d payment rows without payer account", n)
 	}
 }
 

@@ -153,8 +153,20 @@ describe('FreelancerJobListView', () => {
     m.items = [view];
     m.hasNextPage = true;
     rerender(<FreelancerJobListView lang="VN" theme="light" onSelectJob={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Xem thêm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
     expect(m.fetchNextPage).toHaveBeenCalled();
+  });
+
+  it('shows 7 jobs a page; the page numbers switch, a new filter goes back to page 1', () => {
+    m.items = Array.from({ length: 9 }, (_, i) => ({ ...view, job: { ...view.job, id: `p${i}`, title: `Dự án ${i + 1}`, published_at: `2026-10-${String(20 - i).padStart(2, '0')}T03:00:00Z` } }));
+    render(<FreelancerJobListView lang="VN" theme="light" onSelectJob={vi.fn()} />);
+    expect(screen.getAllByRole('article')).toHaveLength(7);
+    expect(screen.getByRole('button', { name: 'Trang sau' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '2' }));
+    expect(screen.getAllByRole('article').map((a) => a.getAttribute('aria-label'))).toEqual(['Dự án 8', 'Dự án 9']);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sắp xếp job' }), { target: { value: 'budget' } });
+    expect(screen.getAllByRole('article')).toHaveLength(7);
+    expect(screen.getByRole('button', { name: '1' }).getAttribute('aria-current')).toBe('page');
   });
 
   it('marks a confidential job "Bảo mật (NDA)" and shows its summary instead of a description; a public job has no mark', () => {

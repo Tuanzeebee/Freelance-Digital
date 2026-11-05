@@ -75,7 +75,8 @@ const jobColumns = `id, client_id, status, title, coalesce(category,''), coalesc
 	published_at, closed_at, created_at, updated_at, deleted_at,
 	visibility, summary, coalesce(nda_penalty_vnd,0), nda_extra_terms, coalesce(nda_template,''), nda_hash,
 	coalesce(nda_mode,''), nda_articles, nda_file_id,
-	coalesce((SELECT v.version FROM job.nda_versions v WHERE v.job_id = jobs.id AND v.hash = jobs.nda_hash), 0)`
+	coalesce((SELECT v.version FROM job.nda_versions v WHERE v.job_id = jobs.id AND v.hash = jobs.nda_hash), 0),
+	CASE WHEN visibility = 'public' THEN logo_id END, coalesce(effort_days,0)`
 
 func scanJob(row pgx.Row) (*entity.Job, error) {
 	var j entity.Job
@@ -84,7 +85,7 @@ func scanJob(row pgx.Row) (*entity.Job, error) {
 		&j.BudgetMinVND, &j.BudgetMaxVND, &j.DurationDays, &j.Deadline, &j.Flags, &j.FlaggedAt, &j.CloseReason,
 		&j.PublishedAt, &j.ClosedAt, &j.CreatedAt, &j.UpdatedAt, &j.DeletedAt,
 		&j.Visibility, &j.Summary, &j.NDAPenaltyVND, &j.NDAExtraTerms, &j.NDATemplate, &j.NDAHash,
-		&j.NDAMode, &j.NDAArticles, &j.NDAFileID, &j.NDAVersion)
+		&j.NDAMode, &j.NDAArticles, &j.NDAFileID, &j.NDAVersion, &j.LogoID, &j.EffortDays)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -103,7 +104,7 @@ func jobArgs(j *entity.Job) []any {
 		j.BudgetMaxVND, j.DurationDays, j.Deadline, orEmpty(j.Flags), j.FlaggedAt, j.CloseReason, j.PublishedAt,
 		j.ClosedAt, j.CreatedAt, j.UpdatedAt, j.DeletedAt,
 		j.Visibility, j.Summary, j.NDAPenaltyVND, j.NDAExtraTerms, j.NDATemplate, j.NDAHash,
-		j.NDAMode, orEmptyArticles(j.NDAArticles), j.NDAFileID}
+		j.NDAMode, orEmptyArticles(j.NDAArticles), j.NDAFileID, j.EffortDays}
 }
 
 // orEmptyArticles keeps the jsonb array columns away from a JSON null (pgx encodes a nil slice as null).
@@ -121,12 +122,12 @@ func (t *Tx) InsertJob(ctx context.Context, j *entity.Job) error {
 			deliverables, target_audience, figma_url, budget_type, budget_min_vnd, budget_max_vnd, duration_days,
 			deadline, flags, flagged_at, close_reason, published_at, closed_at, created_at, updated_at, deleted_at,
 			visibility, summary, nda_penalty_vnd, nda_extra_terms, nda_template, nda_hash,
-			nda_mode, nda_articles, nda_file_id)
+			nda_mode, nda_articles, nda_file_id, effort_days)
 		VALUES ($1,$2,$3,$4,nullif($5,''),nullif($6,''),nullif($7,''),$8,$9,$10,$11,nullif($12,''),nullif($13,''),
 			nullif($14::bigint,0),nullif($15::bigint,0),nullif($16::int,0),nullif($17,'')::date,$18,$19,
 			nullif($20,''),$21,$22,$23,$24,$25,
 			$26,$27,nullif($28::bigint,0),$29,nullif($30,''),$31,
-			nullif($32,''),$33,$34)`, jobArgs(j)...)
+			nullif($32,''),$33,$34,nullif($35::int,0))`, jobArgs(j)...)
 	if err != nil {
 		return fmt.Errorf("Tx.InsertJob: %w", err)
 	}
@@ -154,7 +155,8 @@ func (t *Tx) SaveJob(ctx context.Context, j *entity.Job) error {
 			close_reason = nullif($20,''), published_at = $21, closed_at = $22, created_at = $23, updated_at = $24,
 			deleted_at = $25, visibility = $26, summary = $27,
 			nda_penalty_vnd = nullif($28::bigint,0), nda_extra_terms = $29, nda_template = nullif($30,''), nda_hash = $31,
-			nda_mode = nullif($32,''), nda_articles = $33, nda_file_id = $34
+			nda_mode = nullif($32,''), nda_articles = $33, nda_file_id = $34,
+			effort_days = nullif($35::int,0)
 		WHERE id = $1`, jobArgs(j)...)
 	if err != nil {
 		return fmt.Errorf("Tx.SaveJob: %w", err)
@@ -311,21 +313,23 @@ func (s *Store) FlaggedJobs(ctx context.Context, after *Cursor, limit int) ([]*e
 // --- attachments
 
 const attachmentColumns = `id, job_id, uploaded_by, filename, size_bytes, content_hash, coalesce(mime_type,''),
-	scan_status, coalesce(reject_reason,''), storage_key, scanned_at, created_at, deleted_at, purpose`
+	scan_status, coalesce(reject_reason,''), storage_key, scanned_at, created_at, deleted_at, purpose,
+	coalesce(moderation,''), moderation_requested_at`
 
 func scanAttachment(row pgx.Row) (entity.Attachment, error) {
 	var a entity.Attachment
 	err := row.Scan(&a.ID, &a.JobID, &a.UploadedBy, &a.Filename, &a.SizeBytes, &a.ContentHash, &a.MimeType,
-		&a.ScanStatus, &a.RejectReason, &a.StorageKey, &a.ScannedAt, &a.CreatedAt, &a.DeletedAt, &a.Purpose)
+		&a.ScanStatus, &a.RejectReason, &a.StorageKey, &a.ScannedAt, &a.CreatedAt, &a.DeletedAt, &a.Purpose,
+		&a.Moderation, &a.ModerationRequestedAt)
 	return a, err
 }
 
 // AttachmentsFor returns the not-removed brief files of the given jobs, oldest first,
-// grouped by job. cleanOnly hides everything but scan_status = 'clean'. An NDA file
-// (purpose 'nda') is never listed with the brief (ADR-014).
+// grouped by job. cleanOnly hides everything but clean files that are not images or are
+// approved images (ADR-035). An NDA file (purpose 'nda') and a logo are never listed with the brief.
 func (s *Store) AttachmentsFor(ctx context.Context, jobIDs []uuid.UUID, cleanOnly bool) (map[uuid.UUID][]entity.Attachment, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+attachmentColumns+` FROM job.attachments
-		WHERE job_id = ANY($1) AND deleted_at IS NULL AND purpose = 'brief' AND (NOT $2::boolean OR scan_status = 'clean')
+		WHERE job_id = ANY($1) AND deleted_at IS NULL AND purpose = 'brief' AND (NOT $2::boolean OR (scan_status = 'clean' AND (moderation IS NULL OR moderation = 'approved')))
 		ORDER BY created_at, id`, jobIDs, cleanOnly)
 	if err != nil {
 		return nil, fmt.Errorf("Store.AttachmentsFor: %w", err)

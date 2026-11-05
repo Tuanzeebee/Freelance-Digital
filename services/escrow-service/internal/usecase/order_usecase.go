@@ -40,7 +40,7 @@ type OrderUsecase struct {
 
 // NewOrderUsecase returns an OrderUsecase.
 func NewOrderUsecase(store *repository.Store, qr *provider.Sandbox, cfg OrderSettings) *OrderUsecase {
-	return &OrderUsecase{store: store, qr: qr, cfg: cfg, now: time.Now}
+	return &OrderUsecase{store: store, qr: qr, cfg: cfg, now: Clock}
 }
 
 // Viewer is the authenticated caller (from gateway-signed identity headers).
@@ -199,6 +199,9 @@ type OrderView struct {
 	QR              *provider.QR            // FIAT_QR, while payable
 	Wallet          *WalletPayment          // ONCHAIN_WALLET, while payable
 	ChainSubmission *entity.ChainSubmission // latest reported tx
+	// Now is the business clock (demo clock in development/test): the
+	// deadlines above are on it, so the web counts down from here.
+	Now time.Time
 }
 
 // WalletPayment is exactly what the browser passes to sendTransaction.
@@ -231,7 +234,7 @@ func (u *OrderUsecase) Get(ctx context.Context, viewer Viewer, id uuid.UUID) (*O
 // View builds what a viewer sees of an order: payment instructions only for
 // its buyer while it is payable.
 func (u *OrderUsecase) View(ctx context.Context, viewer Viewer, o *entity.Order) (*OrderView, error) {
-	v := &OrderView{Order: o}
+	v := &OrderView{Order: o, Now: u.now().UTC()}
 	if viewer.AccountID == o.BuyerID && o.Status == entity.StatusAwaitingPayment {
 		if o.Rail == entity.RailFiatQR {
 			qr := u.qr.QRFor(o.OrderCode, o.Amount.Int64())

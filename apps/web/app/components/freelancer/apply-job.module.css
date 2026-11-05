@@ -27,7 +27,6 @@
 .panel h2 { font-size: .88rem; font-weight: 750; line-height: 1.5; margin-bottom: .6rem; }
 .projectHeading { display: flex; align-items: center; gap: .9rem; }
 .projectHeading h3 { font-size: 1rem; line-height: 1.5; font-weight: 750; margin-top: .3rem; overflow-wrap: anywhere; }
-.projectCover { width: 4.4rem; aspect-ratio: 1; background: var(--apply-soft); border-radius: .7rem; flex-shrink: 0; }
 .escrow { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .4rem; border-radius: .25rem; background: #e7faf3; color: #008768; font-size: .6rem; }
 .escrow svg { width: .75rem; height: .75rem; }
 :global(.dark) .escrow { background: #14392f; color: #68dbc0; }

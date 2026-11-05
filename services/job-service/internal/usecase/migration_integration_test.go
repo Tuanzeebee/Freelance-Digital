@@ -56,6 +56,13 @@ func migratedDB(t *testing.T, upTo int) *pgxpool.Pool {
 			t.Fatalf("migration %d up: %v", n, err)
 		}
 	}
+	// The current usecases write effort_days; 0015 only adds that column (IF NOT EXISTS), so an older
+	// schema gets it too and its own up/down guards are tested unchanged.
+	if upTo < 15 {
+		if err := runMigration(pool, 15, "up"); err != nil {
+			t.Fatalf("migration 15 up: %v", err)
+		}
+	}
 	return pool
 }
 
@@ -126,6 +133,8 @@ func TestMigration0005_LegacySigner_KeepsAccessAndMapsToVersion1(t *testing.T) {
 	if err := runMigration(pool, 5, "up"); err != nil {
 		t.Fatalf("0005 up: %v", err)
 	}
+	// the store reads the columns of the schema the code runs on (0014 added jobs.logo_id)
+	migrateRest(t, pool, 6)
 	store := repository.NewStore(pool)
 	got, err := store.JobByID(ctx, j.ID)
 	if err != nil {
@@ -153,9 +162,8 @@ func TestMigration0005_LegacySigner_KeepsAccessAndMapsToVersion1(t *testing.T) {
 	if vs, err := store.SignedVersions(ctx, j.ID, f.AccountID); err != nil || len(vs) != 1 || vs[0] != 1 {
 		t.Fatalf("signed versions = %v, %v; want [1]", vs, err)
 	}
-	// and the read gate still gives the signer the full job, on the schema the code runs on
-	migrateRest(t, pool, 6)
-	uc := NewJobUsecase(store, JobSettings{JobsPerDay: 1000, StrikeLimit: 2, StrikeWindow: time.Hour, RescanAfter: time.Hour})
+	// and the read gate still gives the signer the full job
+	uc :=NewJobUsecase(store, JobSettings{JobsPerDay: 1000, StrikeLimit: 2, StrikeWindow: time.Hour, RescanAfter: time.Hour})
 	jv, err := uc.Get(ctx, &f, j.ID)
 	if err != nil || jv.Access != viewFull {
 		t.Fatalf("Get by legacy signer = %v, %v; want full", jv, err)

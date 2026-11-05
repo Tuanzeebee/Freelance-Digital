@@ -6,14 +6,15 @@ import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import {
   AlertCircle, AlertTriangle, ArrowLeft, Check, CheckCircle2, Code2, Copy, ExternalLink, FileText,
-  Fingerprint, Folder, Link2, Loader2, Lock, RefreshCw, ScanLine, ShieldCheck, Smartphone, UploadCloud, Wallet,
+  Fingerprint, Folder, ImageIcon, Link2, Loader2, Lock, RefreshCw, ScanLine, ShieldCheck, Smartphone, UploadCloud, Wallet,
   Workflow, XCircle, LayoutTemplate, Unlink, Info,
 } from 'lucide-react';
 import { useAccount, useConnect, useSignMessage, useSwitchAccount, useSwitchChain, useWaitForTransactionReceipt, useWriteContract } from 'wagmi';
 
 import { errorMessage } from '@/lib/api';
 import {
-  Asset, AssetStatus, AssetType, fetchRegisterParams, Preview, PublicAsset, RegisterParams, track, useAssetMutations, useMyAssets,
+  Asset, AssetStatus, AssetType, assetImageUrl, fetchRegisterParams, Preview, PublicAsset, RegisterParams, shownImages, track, useAssetMutations,
+  useMyAssets,
 } from '@/lib/assets';
 import { avaxToVndInput, formatAVAX, formatBytes, formatVND, shortAddress, vndToAvaxInput } from '@/lib/format';
 import { useAvaxVndRate } from '@/lib/rate';
@@ -709,18 +710,22 @@ export function PipelineTrack({ lang, status, compact }: { lang: Lang; status: A
 
 function Cover({ asset, lang }: { asset: PublicAsset; lang: Lang }) {
   const langs = Object.entries(asset.preview?.languages ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const cover = shownImages(asset)[0];
   return (
     <div className="relative h-36 rounded-[0.9rem] overflow-hidden bg-[#F4F7FB] dark:bg-[#0B111C] border border-slate-200/60 dark:border-white/[0.05]">
-      <div
+      {cover ? <>
+        <img src={assetImageUrl(asset.id, cover.id, 'thumb')} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+        <div aria-hidden className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/55 to-transparent" />
+      </> : <div
         aria-hidden
         className="absolute inset-0 opacity-70 dark:opacity-40"
         style={{ backgroundImage: 'radial-gradient(rgba(10,37,64,0.12) 1px, transparent 1px)', backgroundSize: '14px 14px' }}
-      />
+      />}
       <div className="absolute left-4 top-4 flex items-center gap-2">
         <span className="w-10 h-10 rounded-xl grid place-items-center bg-white dark:bg-white/[0.06] border border-slate-200/70 dark:border-white/[0.08] text-brand-cobalt shadow-sm transition-transform duration-500 group-hover:-rotate-6 group-hover:scale-105">
           <TypeIcon type={asset.asset_type} />
         </span>
-        <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">{assetTypeLabel(lang, asset.asset_type)}</span>
+        <span className={`text-[11px] font-semibold ${cover ? 'px-1.5 py-0.5 rounded-md bg-white/90 dark:bg-black/60 ' : ''}text-slate-600 dark:text-slate-300`}>{assetTypeLabel(lang, asset.asset_type)}</span>
       </div>
       <div className="absolute left-4 right-4 bottom-3 flex items-end justify-between gap-2">
         <div className="flex gap-1">
@@ -728,7 +733,7 @@ function Cover({ asset, lang }: { asset: PublicAsset; lang: Lang }) {
             <span key={ext} className="px-1.5 py-0.5 rounded-md bg-white/80 dark:bg-white/[0.06] text-[10px] font-mono text-slate-600 dark:text-slate-300">.{ext}</span>
           ))}
         </div>
-        <span className="text-[11px] font-mono tabular-nums text-slate-500">
+        <span className={`text-[11px] font-mono tabular-nums ${cover ? 'text-white' : 'text-slate-500'}`}>
           v{asset.version} · {asset.file_count} files · {formatBytes(asset.size_bytes)}
         </span>
       </div>
@@ -774,9 +779,13 @@ export function AssetCard({ lang, asset, onOpen }: { lang: Lang; asset: PublicAs
 
 /* ---------- preview ---------- */
 
-/** File tree + README excerpt (plain text — never rendered as HTML). */
-export function PreviewPanel({ lang, preview, assetId }: { lang: Lang; preview?: Preview | null; assetId?: string }) {
-  const [tab, setTab] = useState<'tree' | 'readme'>('tree');
+/** File tree + README excerpt (plain text — never rendered as HTML), and the seller's preview images when given. */
+export function PreviewPanel({ lang, preview, assetId, images }: {
+  lang: Lang; preview?: Preview | null; assetId?: string;
+  /** The image tab: how many approved images, and what to show (AssetImageGrid). Left out with none. */
+  images?: { count: number; node: React.ReactNode };
+}) {
+  const [tab, setTab] = useState<'tree' | 'readme' | 'images'>('tree');
   const [showAll, setShowAll] = useState(false);
   if (!preview) {
     return <EmptyState icon={FileText} title={t(lang, 'Chưa có bản xem trước', 'No preview yet')} body={t(lang, 'Bản xem trước được tạo sau khi gói qua bước quét.', 'The preview is generated once the bundle passes scanning.')} />;
@@ -797,6 +806,7 @@ export function PreviewPanel({ lang, preview, assetId }: { lang: Lang; preview?:
           options={[
             { value: 'tree', label: <span className="inline-flex items-center gap-1.5"><Folder className="w-3.5 h-3.5" strokeWidth={2} />{t(lang, 'Cấu trúc', 'Files')} <span className="font-mono text-slate-400">{preview.tree.length}</span></span> },
             { value: 'readme', label: <span className="inline-flex items-center gap-1.5"><FileText className="w-3.5 h-3.5" strokeWidth={2} />README</span> },
+            ...(images?.count ? [{ value: 'images' as const, label: <span className="inline-flex items-center gap-1.5"><ImageIcon className="w-3.5 h-3.5" strokeWidth={2} />Preview <span className="font-mono text-slate-400">{images.count}</span></span> }] : []),
           ]}
         />
         <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
@@ -824,7 +834,7 @@ export function PreviewPanel({ lang, preview, assetId }: { lang: Lang; preview?:
       )}
 
       <div className="mt-4 border-t border-slate-100 dark:border-white/[0.06] bg-[#FAFBFD] dark:bg-[#0B111C]">
-        {tab === 'tree' ? (
+        {tab === 'images' && images ? images.node : tab === 'tree' ? (
           <>
             <ul className="font-mono text-[12px] max-h-[26rem] overflow-auto divide-y divide-slate-100/70 dark:divide-white/[0.03]">
               {tree.map((f) => {

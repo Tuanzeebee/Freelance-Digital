@@ -69,6 +69,9 @@ func main() {
 	buckets := usecase.Buckets{Staging: cfg.BucketStaging, Originals: cfg.BucketOriginals}
 	commerceUC := usecase.NewCommerceUsecase(assetRepo, store, buckets, cfg.KEK,
 		redisx.NewDownloadTokens(rdb), redisx.NewTracker(rdb), cfg.ExplorerBase)
+	imageUC := usecase.NewImageUsecase(assetRepo, store,
+		usecase.ImageBuckets{Staging: cfg.BucketStaging, Media: cfg.BucketMedia},
+		redisx.NewListCache(rdb, 60*time.Second), cfg.ModerationRetryAfter)
 
 	// State machine consumer: detection + registry outcomes → Postgres. The
 	// outbox relay runs in asset-worker.
@@ -83,7 +86,26 @@ func main() {
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationUnfrozen, Handle: marketUC.ApplyViolationUnfrozen},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationEnforced, Handle: marketUC.ApplyViolationEnforced},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationRestored, Handle: marketUC.ApplyViolationRestored},
+		// ADR-035: NSFW verdicts on preview images.
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicImageModeratedAsset, Handle: imageUC.HandleModerated},
 	})
+	// Images still pending moderation are asked for again (lost message,
+	// ai-service down). Replicas may overlap: each image is re-checked under
+	// its row lock, so one request goes out per period.
+	go func() {
+		t := time.NewTicker(cfg.ModerationRetryAfter)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				if _, err := imageUC.SweepPending(ctx); err != nil {
+					log.Printf("image moderation sweep: %v", err)
+				}
+			}
+		}
+	}()
 
 	// --- HTTP
 	app := fiber.New(fiber.Config{
@@ -101,7 +123,7 @@ func main() {
 	optionalIdentity := goauth.InternalAuth(cfg.InternalHMACSecret, goauth.InternalAuthOptions{Optional: true})
 	handler.NewAssetHandler(handler.Usecases{
 		Uploads: uploadUC, Registration: registrationUC, Market: marketUC,
-		Commerce: commerceUC, Moderation: usecase.NewModerationUsecase(assetRepo),
+		Commerce: commerceUC, Moderation: usecase.NewModerationUsecase(assetRepo), Images: imageUC,
 	}, redisx.NewRateLimiter(rdb)).Register(app, requireIdentity, optionalIdentity)
 
 	// --- Run with graceful shutdown

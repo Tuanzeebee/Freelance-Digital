@@ -1,0 +1,29 @@
+package config
+
+import "testing"
+
+func TestLoad_DecisionSignatureFlag(t *testing.T) {
+	for v, want := range map[string]bool{"": false, "off": false, "required": true} {
+		t.Setenv("DISPUTE_DECISION_SIGNATURE", v)
+		cfg, err := Load()
+		if err != nil || cfg.RequireDecisionSignature != want {
+			t.Errorf("%q: %v %v", v, cfg, err)
+		}
+	}
+	t.Setenv("DISPUTE_DECISION_SIGNATURE", "yes")
+	if _, err := Load(); err == nil {
+		t.Error("an unknown value must refuse to start")
+	}
+}
+
+// The demo clock needs an explicit development/test APP_ENV: unset falls back
+// to "development" for other settings, but must never follow a demo clock.
+func TestLoad_DevClock_OnlyExplicitDevOrTest(t *testing.T) {
+	for v, want := range map[string]bool{"": false, "development": true, "test": true, "staging": false} {
+		t.Setenv("APP_ENV", v)
+		cfg, err := Load()
+		if err != nil || cfg.DevClock != want {
+			t.Errorf("APP_ENV=%q: %v %v", v, cfg.DevClock, err)
+		}
+	}
+}
