@@ -1,7 +1,7 @@
 # P1 — Thiết kế: Verified Escrow Workflow (bản chốt để code)
 
 > **Đối tượng:** owner duyệt; AI agent dùng file này làm nguồn sự thật cho P2–P12. Khi file này lệch với [ESCROW_VERIFIED_WORKFLOW_PLAN.md](../../ESCROW_VERIFIED_WORKFLOW_PLAN.md), file này thắng; khi lệch với code, xem lại [00_GAP_REPORT.md](00_GAP_REPORT.md) rồi hỏi.
-> **Ngày:** 05/11/2026, bản 5 (sau "OK P4": resolve hai admin, đồng hồ demo cho mọi service, E2E không phụ thuộc thứ tự) · **Nhánh:** `feature/escrow` · **ADR:** [ADR-038](../decisions/038-verified-escrow-workflow.md) (Proposed).
+> **Ngày:** 05/11/2026, bản 6 (P5: chữ ký lưu bảng riêng, route ví dưới `/staff`, một đồng hồ cho mọi usecase có mốc thời gian; bản 5 sau "OK P4") · **Nhánh:** `feature/escrow` · **ADR:** [ADR-038](../decisions/038-verified-escrow-workflow.md) (Proposed).
 > **Nguyên tắc chung:** mở rộng M05/M06 (và M03 ở P6, P8, P11), không viết lại; tôn trọng 8 nguyên tắc HANDOVER escrow §1 và 8 nguyên tắc HANDOVER dispute §1.
 
 ---
@@ -71,6 +71,15 @@
 | R3 | E2E không phụ thuộc thứ tự chạy; `e2e_escrow` tự nối lại mạng anvil kể cả khi fail | P4 |
 | R4 | HANDOVER ghi down `0014` cố ý từ chối khi đã có lệnh, khôi phục bằng `migrate force 14` | P4 |
 | 6 | Không vào P6 khi chưa chốt 2B | P6 |
+
+**Bản 6 (lúc code P5, 05/11/2026, chờ owner xác nhận ở Checkpoint P5)**
+
+| # | Thay đổi so với bản 5 | Lý do |
+|---|---|---|
+| V6.1 | Chữ ký lưu ở bảng `dispute.decision_signatures` (một dòng một chữ ký), không thêm cột vào `dispute.decisions` | Quyết định four-eyes có **hai** chữ ký (đề xuất nằm trên case tới lúc duyệt, rồi chữ ký duyệt) cho **một** dòng decision; cột trên `decisions` chỉ giữ được một |
+| V6.2 | Route ví là `/staff/arbiter-wallets/:id/approve|revoke` (role `ADMIN` kiểm trong usecase), không phải `/admin/arbiter-wallets/...` | Gateway chỉ chuyển `/staff/*` tới dispute-service (`/admin/*` thuộc user-service); không phải sửa gateway |
+| V6.3 | Mọi usecase của dispute ghi mốc thời gian được so với mốc của case (case, evidence, report) dùng cùng `Clock`; link evidence 60 s và link email cũng theo đồng hồ đó (phát và kiểm cùng một đồng hồ, tua chỉ làm link ngắn đi) | E2E P5: offset 2 s làm evidence (giờ thật) "trước" quyết định (giờ demo) → appeal 400. Có test hồi quy |
+| V6.4 | Quyết định tự động / thoả thuận không có dòng chữ ký; `decided_via` (`deterministic_rule`, `agreement`) đã cho biết lý do, không thêm cột `signed` | Ít cột hơn, cùng thông tin |
 
 ---
 
@@ -338,7 +347,9 @@ Một command `NEEDS_ADMIN` chỉ được giải quyết qua **hai bước, hai
 - `POST /dev/clock {advance_seconds}` (escrow-service, chỉ development/test, role `ADMIN`), `GET /dev/clock` trả offset + giờ demo. Chỉ tiến, không lùi; một lần tối đa 400 ngày. Offset ở `escrow.dev_clock` (một dòng).
 - `now()` của usecase escrow (service và worker) = `time.Now() + offset`, offset đọc lại từ DB tối đa mỗi giây (đọc lỗi thì giữ offset cũ). Ngoài development/test không có route và không đọc offset. Executor (4.4) và chữ ký webhook dùng giờ thật.
 - **Mọi luật tính theo hạn ở mọi service của workflow đi theo cùng đồng hồ demo (vòng 5).** Hiện trạng sau P4: chỉ escrow-service. P5 làm phần dispute-service: `POST /dev/clock` của escrow ghi offset rồi phát `dev.clock_advanced {offset_seconds}` qua outbox (chỉ development/test); dispute-service (chỉ development/test) nhận event, lưu `dispute.dev_clock` và dùng `DevClock` như escrow cho mọi hạn (`RESPONSE_WINDOW`, `REVIEW_SLA`, `APPEAL_WINDOW`, `FREEZE_MAX`, sau này R8/R9 và ân hạn ở P6). Không service nào đọc DB của service khác. Env thời hạn ngắn vẫn dùng được cho stack demo.
-- **Giờ thật, không tua:** lease, timeout gọi provider, backoff, khoảng chạy của worker, anchoring, cửa sổ ±300 s của chữ ký SePay, `deadline` của chữ ký EIP-712 (mục 6: chữ ký có hiệu lực thật, không theo giờ demo), TTL token.
+- **Giờ thật, không tua:** lease, timeout gọi provider, backoff, khoảng chạy của worker, anchoring, cửa sổ ±300 s của chữ ký SePay, `deadline` của chữ ký EIP-712 (mục 6: chữ ký có hiệu lực thật, không theo giờ demo), TTL access/refresh token, rate limit.
+- **Một service, một đồng hồ nghiệp vụ (bản 6, V6.3):** mọi mốc thời gian được đem so với hạn hay với mốc khác (case, event, evidence, report, quyết định, ví trọng tài) ghi bằng cùng `Clock`. Link ngắn hạn phát và kiểm trong cùng service (evidence 60 s, link email) cũng theo `Clock`. Gauge vận hành tính tại `Clock()`, không dùng `now()` của DB.
+- **Đã làm ở P5:** dispute-service bật `DevClock` khi `APP_ENV` thô là `development`/`test` (APP_ENV trống không bật dù config mặc định là development), bind queue `dispute-service.dev` cho `dev.clock_advanced`, lưu `GREATEST(offset)` nên giao lại hay đảo thứ tự vô hại.
 - Ngoài phạm vi workflow (job-service, asset-service) không theo đồng hồ demo.
 - Banner N5: `GET /orders/payment-methods` thêm `sandbox: true` khi `ESCROW_PROVIDER = sandbox` hoặc SePay dùng secret Test; web hiện "Môi trường thử nghiệm — giao dịch mô phỏng, không có tiền thật." ở checkout, đơn hàng, trang staff.
 
@@ -378,10 +389,10 @@ Struct cố định, hash tự viết theo EIP-712 bằng `crypto.Keccak256` c�
 2. Địa chỉ khôi phục phải là ví **đang hiệu lực** của chính người gọi trong `dispute.arbiter_wallets` (mục 6.3) tại thời điểm nhận, khớp theo `X-User-ID`. Không khớp → 403 `SIGNER_NOT_ALLOWED`. `X-User-Wallet` **không** được dùng để quyết định.
 3. `amount`, `outcome`, `currency` trong chữ ký phải khớp đúng body request; `evidenceHash` phải bằng hash tính lại từ DB lúc nhận (có evidence mới → 409 `STALE_CASE`, staff tải lại).
 4. Hết `deadline` → 400 `SIGNATURE_EXPIRED`; `(signer, nonce)` đã dùng → 409 `NONCE_REUSED` (UNIQUE ở DB).
-5. Lưu vào `dispute.decisions`: `signer_address`, `arbiter_wallet_id`, `signature` (65 byte), `typed_data_hash` (32 byte), `amount`, `nonce`, `deadline`; `decided_at` có sẵn là **thời điểm ký** dùng khi verify lại (chữ ký sống tối đa 15 phút nên lệch so với lúc ký thật ≤ 15 phút). `typed_data_hash` vào payload `case_events`, nên được neo cùng Merkle root.
+5. Lưu vào `dispute.decision_signatures` (bản 6, V6.1; append-only, một dòng một chữ ký): `case_id`, `action`, `signer_account`, `arbiter_wallet_id`, `signer_address`, `outcome`, `amount`, `currency`, `evidence_hash`, `nonce`, `deadline` (unix giây đúng như đã ký), `typed_data_hash`, `signature` (65 byte), `signed_at` = lúc nhận theo đồng hồ nghiệp vụ, dùng khi verify lại (chữ ký sống tối đa 15 phút). Event `decision_signed` mang `typed_data_hash` làm payload, nên được neo cùng Merkle root. Chữ ký kiểm **sau** role, trạng thái, claim, trong cùng transaction với quyết định; bị từ chối thì không ghi gì.
 6. `DISPUTE_DECISION_SIGNATURE = required | off`, mặc định `off` (giữ hành vi M06); stack demo đặt `required`.
-7. Chỉ quyết định của **staff** có chữ ký. Quyết định tự động (R1/R2/R3/R7, R8/R9 mới ở mục 7) và đóng case do hai bên đồng ý ghi `signed: false` kèm lý do (`rule`, `agreement`).
-8. **Verify lại quyết định cũ** (`VerifyStoredDecision`, dùng ở proof của case và test): tính lại digest từ các cột đã lưu, khôi phục địa chỉ, phải bằng `address` của dòng `arbiter_wallet_id`, và `valid_from ≤ decided_at < coalesce(revoked_at, +∞)`. Ví bị thu hồi **sau** khi ký không làm hỏng quyết định cũ; quyết định nhận **sau** lúc thu hồi thì không hợp lệ.
+7. Chỉ quyết định của **staff** có chữ ký. Quyết định tự động (R1/R2/R3/R7, R8/R9 mới ở mục 7) và đóng case do hai bên đồng ý không có dòng chữ ký; `decided_via` cho biết lý do (bản 6, V6.4). Từ chối một đề xuất four-eyes không chuyển tiền nên không ký. Flag `off` mà client vẫn gửi chữ ký thì chữ ký vẫn được kiểm đủ.
+8. **Verify lại quyết định cũ** (`VerifyStoredSignatures`, `GET /staff/cases/:no/signatures`, dùng ở test và E2E): tính lại digest từ các cột đã lưu (phải bằng `typed_data_hash`), khôi phục địa chỉ, phải bằng `address` của dòng `arbiter_wallet_id` và cùng tài khoản, và `valid_from ≤ signed_at < coalesce(revoked_at, +∞)`. Ví bị thu hồi **sau** khi ký không làm hỏng quyết định cũ; quyết định nhận **sau** lúc thu hồi thì không hợp lệ.
 
 ### 6.3 Ví staff trong DB: `dispute.arbiter_wallets` (O7)
 
@@ -414,8 +425,9 @@ CREATE UNIQUE INDEX uq_arbiter_account_live ON dispute.arbiter_wallets(account_i
 
 - **Chữ ký đăng ký, domain riêng:** `EIP712Domain(string name,string version,uint256 chainId)` với `name = "Prova arbiter-registration"`, `version = "1"`, `chainId = 43113`. Domain separator khác domain quyết định (6.1), nên chữ ký đăng ký không bao giờ được chấp nhận như một quyết định và ngược lại. Struct: `ArbiterRegistration(bytes32 accountId,address wallet,uint256 nonce,uint256 deadline)`; `accountId` đệm như `caseId`; `nonce` 128 bit ngẫu nhiên do client sinh; `now < deadline ≤ now + 15 phút`.
 - **Đăng ký:** `POST /staff/arbiter-wallets {wallet, nonce, deadline, signature}`. Role staff (`MODERATOR`/`ADMIN`/`SUPER_ADMIN`) từ auth context gateway; `accountId` lấy từ `X-User-ID`, không từ body. Backend khôi phục địa chỉ, phải bằng `wallet` (chứng minh giữ khoá). Nonce lặp → 409 `NONCE_REUSED`; hết hạn → 400 `SIGNATURE_EXPIRED`.
-- **Duyệt:** `POST /admin/arbiter-wallets/:id/approve`, role `ADMIN`/`SUPER_ADMIN`, người duyệt ≠ `account_id` (usecase trả 403, CHECK ở DB chặn lần nữa). Ghi `valid_from = now`.
-- **Thu hồi / từ chối:** `POST /admin/arbiter-wallets/:id/revoke`, ghi `revoked_at`. Dòng không bị xoá. Staff đổi ví = thu hồi ví cũ rồi đăng ký ví mới.
+- **Duyệt:** `POST /staff/arbiter-wallets/:id/approve` (bản 6, V6.2), role `ADMIN`/`SUPER_ADMIN` kiểm trong usecase, người duyệt ≠ `account_id` (usecase trả 403, CHECK ở DB chặn lần nữa). Ghi `valid_from = now`.
+- **Thu hồi / từ chối:** `POST /staff/arbiter-wallets/:id/revoke`, ghi `revoked_at`. Dòng không bị xoá; đăng ký đã từ chối không duyệt lại được (trigger + CHECK). Staff đổi ví = thu hồi ví cũ rồi đăng ký ví mới.
+- **Đọc:** `GET /staff/arbiter-wallets` (admin thấy tất cả, lọc `?state=pending|active|revoked`; staff khác chỉ thấy ví mình), `GET /staff/arbiter-wallets/typed-data?wallet=` và `GET /staff/cases/:no/typed-data?action=&outcome=` trả payload để ký (client thêm `nonce`, `deadline`).
 - **Hiệu lực:** ví hiệu lực tại thời điểm t khi `valid_from ≤ t < coalesce(revoked_at, +∞)`. Lúc nhận quyết định dùng t = now (6.2 bước 2); lúc verify lại dùng t = `decided_at` (6.2 bước 8).
 - **Nhật ký:** bảng chỉ thêm và điền một lần nên tự nó là nhật ký (ai đăng ký, ai duyệt, ai thu hồi, lúc nào); không thêm bảng audit. Metric `dispute_arbiter_wallets{state}`.
 - Phương án khác (để owner biết): user-service phát event `wallet.linked/unlinked` qua outbox để dispute-service chiếu lại. Không chọn vì phải sửa user-service, cần backfill, và link ví không có nghĩa là được phép làm arbiter.
@@ -575,7 +587,7 @@ Quy tắc (ADR-038 D12): **số migration = số lớn nhất đang có của se
 | P3 | escrow | `provider_commands`, `sandbox_operations`, `sandbox_faults` |
 | P3 | escrow | (đã áp) `0013_provider_commands` |
 | P4 | escrow | `0014`: `dev_clock`; `sandbox_operations.fingerprint`; mode `success_response_lost`; `provider_commands` thêm `account_id`, `created_by`, cột resolve. `0015`: `provider_resolutions` (hai admin), view `admin_read.provider_resolutions`; `created_by` → `caused_by UUID[]`, bỏ cột lý do/mã khỏi `provider_commands`. Down của cả hai **từ chối** khi đã có dữ liệu |
-| P5 | dispute | `dev_clock` (mục 5); `arbiter_wallets` (6.3, có trigger cấm DELETE và chỉ điền một lần); `decisions` thêm `signer_address`, `arbiter_wallet_id`, `signature`, `typed_data_hash`, `amount`, `nonce`, `deadline`; `decision_nonces(signer, nonce)` UNIQUE |
+| P5 | dispute | (đã áp) `0008_signed_decisions`: `dev_clock` (mục 5); `arbiter_wallets` (6.3, trigger cấm DELETE và chỉ điền một lần); `decision_signatures` (append-only, UNIQUE `(signer_address, nonce)`, bản 6 V6.1); view `admin_read.arbiter_wallets`, `admin_read.decision_signatures`. Down **từ chối** khi đã có ví |
 | P6 | dispute | trạng thái `AWAITING_FIX`, `FIX_SUBMITTED`, `FIX_REVIEW`; cột `fix_due_at` (nếu chưa tách khỏi `offer` JSONB), `fix_asset_id`, `fix_uploaded_at`, `fix_ready_at`, `fix_signed_at`, `fix_stage`, `fix_grace_until`, `fix_reminded_at`, `review_due_at`, `four_eyes` |
 | P6 | asset | `entitlements.stage`; `inspect_access_log` (append-only); outbox event `asset.version_progress`, `asset.inspect_summary` |
 | P7 | escrow + dispute | `post_release_claims`, CHECK `refunds.reason`; CHECK `cases.kind` thêm `post_release` |
@@ -615,5 +627,7 @@ Mỗi phase: test viết cùng code, test xanh (không skip), commit Conventiona
 |---|---|---|---|
 | O4 | Bước thực thi refund của S2 chuyển sang executor | chờ owner chốt Checkpoint 2B | viết lại plan SePay Phần 4 |
 | 2B | Refund qua executor (O4) và R8 refund qua executor (O8) chờ Checkpoint 2B; P4 chỉ làm payout | chờ owner | tới khi chốt, refund đi luồng admin |
+| O13 | Bản 6 (V6.1–V6.4): chữ ký ở bảng riêng, route ví dưới `/staff`, một đồng hồ cho mọi usecase có mốc thời gian, quyết định tự động không có dòng chữ ký | giữ như đã code ở P5 | không (đã code; đổi lại thì sửa migration 0008 trước khi lên stack chung) |
+| O14 | Nâng `rabbitmq/amqp091-go` 1.13.0 → 1.14.0 (GO-2026-6700, code có gọi `Dial`) cho cả 7 service Go | PR riêng, ngoài workflow escrow | không |
 
 Đã đóng ở vòng 3: O7 (giữ `arbiter_wallets`, mục 6.3), O8 (R8 có điều kiện, mục 7). Đã đóng ở vòng 4: O9 (mục 7.3), O10 (mục 11). Đã đóng ở vòng 5: O11 = A (mục 4.8), O12 (viewer tối thiểu ở P9). **P6 chỉ bắt đầu sau khi owner chốt 2B.**

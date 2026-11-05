@@ -32,6 +32,15 @@ type Config struct {
 	ClaimTTL        time.Duration
 	ModeratorMaxVND *big.Int
 
+	// RequireDecisionSignature: DISPUTE_DECISION_SIGNATURE=required makes
+	// staff rulings on disputes carry an EIP-712 signature (01_DESIGN §6);
+	// off (default) keeps the M06 behaviour.
+	RequireDecisionSignature bool
+	// DevClock: the raw APP_ENV is development or test, so the demo clock
+	// (dev.clock_advanced) applies. Read raw: an unset APP_ENV defaults to
+	// development elsewhere, and a production box must never follow it.
+	DevClock bool
+
 	// Evidence (ADR-006 [GIẢ ĐỊNH] limits): MinIO buckets, clamd, sealing key.
 	MinIOEndpoint       string
 	MinIOPublicEndpoint string // host browsers reach; presigned URLs bind it
@@ -140,6 +149,15 @@ func Load() (*Config, error) {
 	if cfg.SuspendStrikes, err = strconv.Atoi(getEnv("SELLER_SUSPEND_STRIKES", "5")); err != nil || cfg.SuspendStrikes < cfg.TierStrikes {
 		return nil, fmt.Errorf("config.Load: SELLER_SUSPEND_STRIKES must be an integer >= SELLER_TIER_STRIKES")
 	}
+	switch os.Getenv("DISPUTE_DECISION_SIGNATURE") {
+	case "", "off":
+	case "required":
+		cfg.RequireDecisionSignature = true
+	default:
+		return nil, fmt.Errorf("config.Load: DISPUTE_DECISION_SIGNATURE must be required or off")
+	}
+	raw := os.Getenv("APP_ENV")
+	cfg.DevClock = raw == "development" || raw == "test"
 	prod := cfg.AppEnv == "production"
 	if prod && cfg.InternalHMACSecret == "dev-internal-secret" {
 		return nil, fmt.Errorf("config.Load: INTERNAL_HMAC_SECRET must be set in production")

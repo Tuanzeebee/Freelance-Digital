@@ -39,10 +39,14 @@ func main() {
 	defer rabbit.Close()
 
 	store := repository.NewStore(pool)
+	if cfg.DevClock { // deadlines follow the demo clock (01_DESIGN §5); dispute-service stores the offset
+		usecase.Clock = usecase.NewDevClock(store).Now
+	}
 	cases := usecase.NewCaseUsecase(store, usecase.CaseSettings{ResponseWindow: cfg.ResponseWindow,
 		AnalysisTimeout: cfg.AnalysisTimeout, ReviewSLA: cfg.ReviewSLA, AppealWindow: cfg.AppealWindow,
 		ClaimTTL: cfg.ClaimTTL, ModeratorMaxVND: cfg.ModeratorMaxVND, FreezeMax: cfg.FreezeMax,
-		InfoWindow: cfg.InfoWindow, StrikeTTL: cfg.StrikeTTL, TierStrikes: cfg.TierStrikes, SuspendStrikes: cfg.SuspendStrikes})
+		InfoWindow: cfg.InfoWindow, StrikeTTL: cfg.StrikeTTL, TierStrikes: cfg.TierStrikes, SuspendStrikes: cfg.SuspendStrikes,
+		RequireSignature: cfg.RequireDecisionSignature})
 	// Deadlines: response → analysis → review, info requests, appeal window →
 	// CLOSED (money), and violation freezes that ran out (unfreeze + escalate).
 	go every(ctx, 10*time.Second, "deadlines", cases.AdvanceDue)
@@ -55,7 +59,7 @@ func main() {
 	metrics.BeforeScrape(func() {
 		c, cancel := context.WithTimeout(ctx, 3*time.Second)
 		defer cancel()
-		st, err := store.OpsStats(c)
+		st, err := store.OpsStats(c, usecase.Clock())
 		if err != nil {
 			metrics.OpsScrapeErrors.Inc()
 			log.Printf("metrics: %v", err)
@@ -71,6 +75,9 @@ func main() {
 			metrics.AnchorFailed: float64(st.AnchorFailed), metrics.OutboxBacklog: float64(st.OutboxBacklog),
 		} {
 			g.Set(v)
+		}
+		for state, n := range st.ArbiterWallets {
+			metrics.ArbiterWallets.Set(float64(n), state)
 		}
 	})
 	metricsSrv := &http.Server{Addr: ":" + cfg.WorkerMetricsPort, Handler: metrics.Handler(), ReadHeaderTimeout: 5 * time.Second}

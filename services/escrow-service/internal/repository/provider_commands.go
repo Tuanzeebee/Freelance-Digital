@@ -265,10 +265,11 @@ func (s *Store) DevClockOffset(ctx context.Context) (time.Duration, error) {
 	return time.Duration(sec) * time.Second, nil
 }
 
-// AdvanceDevClock moves the demo clock forward by sec seconds and returns the new offset.
-func (s *Store) AdvanceDevClock(ctx context.Context, sec int64) (time.Duration, error) {
+// AdvanceDevClock moves the demo clock forward by sec seconds and returns the
+// new offset; in a Tx so the dev.clock_advanced outbox row commits with it.
+func (t *Tx) AdvanceDevClock(ctx context.Context, sec int64) (time.Duration, error) {
 	var total int64
-	if err := s.pool.QueryRow(ctx, `INSERT INTO escrow.dev_clock (id, offset_seconds, updated_at) VALUES (TRUE, $1, now())
+	if err := t.tx.QueryRow(ctx, `INSERT INTO escrow.dev_clock (id, offset_seconds, updated_at) VALUES (TRUE, $1, now())
 		ON CONFLICT (id) DO UPDATE SET offset_seconds = escrow.dev_clock.offset_seconds + $1, updated_at = now()
 		RETURNING offset_seconds`, sec).Scan(&total); err != nil {
 		return 0, fmt.Errorf("repository.AdvanceDevClock: %w", err)

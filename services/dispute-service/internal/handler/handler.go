@@ -75,6 +75,16 @@ func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fib
 	api.Post("/staff/cases/:case_no/request-info", requireIdentity, write, h.requestInfo)
 	api.Post("/staff/cases/:case_no/enforce", requireIdentity, write, h.enforce)
 	api.Get("/staff/cases/:case_no/evidence/:id/url", requireIdentity, read, h.evidenceLink)
+	// EIP-712 signed decisions (01_DESIGN §6): payload to sign, stored signatures re-verified.
+	api.Get("/staff/cases/:case_no/typed-data", requireIdentity, read, h.decisionTypedData)
+	api.Get("/staff/cases/:case_no/signatures", requireIdentity, read, h.caseSignatures)
+	// Arbiter wallets (§6.3): staff register, a second admin approves or revokes.
+	// Under /staff because the gateway forwards /staff/* to us; roles are checked in the usecase.
+	api.Get("/staff/arbiter-wallets", requireIdentity, read, h.wallets)
+	api.Get("/staff/arbiter-wallets/typed-data", requireIdentity, read, h.registrationTypedData)
+	api.Post("/staff/arbiter-wallets", requireIdentity, write, h.registerWallet)
+	api.Post("/staff/arbiter-wallets/:id/approve", requireIdentity, write, h.walletAction(true))
+	api.Post("/staff/arbiter-wallets/:id/revoke", requireIdentity, write, h.walletAction(false))
 	// Public: the signed 60s token is the credential; opening it is audited.
 	api.Get("/evidence-links/:token", h.rateLimit("link", 60, time.Minute), h.redeemLink)
 }
@@ -148,6 +158,22 @@ func fail(c *fiber.Ctx, op string, err error) error {
 	switch {
 	case errors.Is(err, usecase.ErrValidation), errors.Is(err, usecase.ErrUploadMismatch):
 		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", err.Error())
+	case errors.Is(err, usecase.ErrSignatureRequired):
+		return Fail(c, fiber.StatusBadRequest, "SIGNATURE_REQUIRED", "sign the decision with your approved arbiter wallet")
+	case errors.Is(err, usecase.ErrBadSignature):
+		return Fail(c, fiber.StatusBadRequest, "BAD_SIGNATURE", err.Error())
+	case errors.Is(err, usecase.ErrSignatureExpired):
+		return Fail(c, fiber.StatusBadRequest, "SIGNATURE_EXPIRED", "the signature deadline must be in the next 15 minutes")
+	case errors.Is(err, usecase.ErrSignerNotAllowed):
+		return Fail(c, fiber.StatusForbidden, "SIGNER_NOT_ALLOWED", "the signer is not your approved arbiter wallet")
+	case errors.Is(err, usecase.ErrNonceReused):
+		return Fail(c, fiber.StatusConflict, "NONCE_REUSED", "this nonce was already used: sign again")
+	case errors.Is(err, usecase.ErrStaleCase):
+		return Fail(c, fiber.StatusConflict, "STALE_CASE", "the evidence changed since you signed: reload the case and sign again")
+	case errors.Is(err, usecase.ErrWalletExists):
+		return Fail(c, fiber.StatusConflict, "WALLET_EXISTS", "you or this address already have a live arbiter wallet: revoke it first")
+	case errors.Is(err, usecase.ErrWalletNotFound):
+		return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "wallet not found")
 	case errors.Is(err, usecase.ErrNotFound):
 		return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "case not found")
 	case errors.Is(err, usecase.ErrForbidden):
@@ -508,12 +534,15 @@ func (h *Handler) decide(c *fiber.Ctx) error {
 		Outcome         string      `json:"outcome"`
 		Rationale       string      `json:"rationale"`
 		BadFaithReports []uuid.UUID `json:"bad_faith_reports"` // violations: reject only
+		Signature       *signedBody `json:"signature"`         // disputes: EIP-712 (§6)
 	}
 	if err := c.BodyParser(&req); err != nil {
 		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
 	}
 	return withCase(c, func(v usecase.Viewer, caseNo string) error {
-		decide := h.Cases.Decide
+		decide := func(ctx context.Context, v usecase.Viewer, caseNo, outcome, rationale string) (*entity.Case, error) {
+			return h.Cases.DecideSigned(ctx, v, caseNo, outcome, rationale, req.Signature.toUsecase())
+		}
 		if strings.HasSuffix(req.Outcome, "_violation") {
 			decide = func(ctx context.Context, v usecase.Viewer, caseNo, outcome, rationale string) (*entity.Case, error) {
 				return h.Cases.DecideViolation(ctx, v, caseNo, outcome, rationale, req.BadFaithReports)
@@ -529,8 +558,9 @@ func (h *Handler) decide(c *fiber.Ctx) error {
 
 func (h *Handler) approve(c *fiber.Ctx) error {
 	var req struct {
-		Decision string `json:"decision"` // approve | reject
-		Note     string `json:"note"`
+		Decision  string      `json:"decision"` // approve | reject
+		Note      string      `json:"note"`
+		Signature *signedBody `json:"signature"` // approving a dispute ruling: EIP-712 (§6)
 	}
 	if err := c.BodyParser(&req); err != nil {
 		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
@@ -539,7 +569,7 @@ func (h *Handler) approve(c *fiber.Ctx) error {
 		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "decision must be approve or reject")
 	}
 	return withCase(c, func(v usecase.Viewer, caseNo string) error {
-		k, err := h.Cases.Approve(c.Context(), v, caseNo, req.Decision == "approve", req.Note)
+		k, err := h.Cases.ApproveSigned(c.Context(), v, caseNo, req.Decision == "approve", req.Note, req.Signature.toUsecase())
 		if err != nil {
 			return fail(c, "approve", err)
 		}

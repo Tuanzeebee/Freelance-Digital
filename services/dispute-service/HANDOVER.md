@@ -21,6 +21,8 @@
 6. Evidence để private, mã hoá AES-256-GCM, quét ClamAV, kiểm MIME thật; mọi lượt xem đều được audit; link cho staff chỉ sống 60s.
 7. Chỉ giao tiếp bằng event (không gọi gRPC, không gọi service-to-service). Tiền lưu `NUMERIC(78,0)` + currency, trong Go dùng `*big.Int`.
 8. Email của khách chỉ lưu dạng HMAC + bản mã AES-GCM. Token xác minh chỉ lưu SHA-256 và dùng được một lần. Không log địa chỉ email và không log link.
+9. **Chữ ký EIP-712 (verified escrow P5):** role và trạng thái kiểm trước, chữ ký sau, trong cùng transaction; `X-User-Wallet` không bao giờ thay chữ ký. `arbiter_wallets` chỉ thêm và điền một lần, không xoá; `decision_signatures` append-only. Struct ký cố định trong `internal/eip712` có test vector viem; đổi struct = đổi domain `version`.
+10. **Một đồng hồ nghiệp vụ:** case, evidence, report dùng `usecase.Clock` (DevClock ở development/test). Không dùng `time.Now()` hay `now()` của DB cho mốc sẽ đem so với hạn; chỉ `deadline` EIP-712, anchoring, khoảng chạy worker, rate limit là giờ thật.
 
 ## 2. Việc từng phase
 
@@ -35,6 +37,7 @@
 | 6 | Enforcement: admin đề xuất + admin khác duyệt (four-eyes) → ENFORCED → strike seller → `violation.enforced` (+ `seller.risk_tier_raised`, `account.suspend_requested` theo ngưỡng) → APPEAL_WINDOW, một transaction. System dispute R7 mở từ `escrow.disputed` có `parent_case_id`. **Sửa M03:** gỡ asset (soft delete giữ hash). **Sửa M05:** consumer `violation.enforced` (dispute đơn trong window / clawback holdback) + `seller.risk_tier_raised` (holdback 30%), migration escrow 0007. **Sửa user-service:** consumer `account.suspend_requested` | CP6 duyệt; E2E 111/111 (hai lần liên tiếp) |
 | 7 | Timeline + anchoring: dispute-worker gom event chưa anchor thành Merkle root → `anchor.requested` → blockchain-service (khoá anchor duy nhất, không sửa) → `anchor.confirmed/failed`. Migration 0005. `GET /cases/:no/timeline` (các bên + staff), `GET /cases/:no/proof` public (gateway mở riêng). `scripts/verify_proof.py` kiểm độc lập | CP7 duyệt; E2E 118/118 (hai lần liên tiếp) |
 | 8 | Appeal: bên thua, 1 lần, evidence mới; admin không phải người quyết ban đầu xét → FINAL. Dispute → `dispute.resolved` theo quyết định mới. Violation giữ nguyên → `closeEnforced`; bị lật → thu hồi strike + `violation.restored` (asset quay lại PAUSED, escrow nhả holdback + đặt lại tier) + R7 về WITHDRAWN. R7 chỉ đóng khi violation cha đã final | CP8 duyệt; E2E 137/137 (hai lần liên tiếp) |
+| VE-P5 | Verified escrow P5 (ADR-038 D6, D7; `docs/escrow/01_DESIGN.md` §5, §6): chữ ký EIP-712 cho decide/approve/appeal của staff trên case dispute (`DISPUTE_DECISION_SIGNATURE=required`, mặc định off), sổ ví trọng tài (đăng ký bằng chữ ký domain riêng, admin khác duyệt, thu hồi không xoá), verify lại theo ví hiệu lực lúc nhận, đồng hồ demo theo `dev.clock_advanced` của escrow. Migration 0008. go-ethereum `v1.17.6` (chỉ `crypto`) | Chờ Checkpoint P5; usecase 85.5%, eip712 96%; E2E 158/158 (hai lần, không reset) |
 | 9 | Hardening: `/metrics` (service + worker, gauge đọc từ DB: backlog theo status, SLA quá hạn, freeze, đồng thuận AI, anchor lag, outbox), dashboard Grafana `dispute.json`, scrape Prometheus, k8s manifest + configmap + secret mẫu, content policy **tạm** `v1-draft` (migration 0006, hash kiểm bằng test), RUNBOOK, k6 đọc, cập nhật spec M05 §6.5/§10 theo event thật | CP9 duyệt; usecase 85.2%, rules 100%; E2E 137/137; k6 200 rps p95 ≤ 3.5 ms; govulncheck 0 reachable; gosec 0 HIGH/MEDIUM |
 
 ### Phase 9 chi tiết (vừa làm)
@@ -171,6 +174,11 @@ Thêm các test: reporter có 3 strike bị bỏ qua, confirm, staff là reporte
 | Anchoring (Run/confirmed/failed), proof public, timeline | `internal/usecase/anchor_usecase.go`, `internal/usecase/merkle.go`, `internal/repository/anchors.go` |
 | Script kiểm proof độc lập | `scripts/verify_proof.py` |
 | Rule deterministic | `internal/rules/rules.go` |
+| Hash EIP-712 (DisputeDecision, ArbiterRegistration), `Recover` (low-s, v 27/28 hoặc 0/1), typed data cho client | `internal/eip712/eip712.go` (+ test vector viem) |
+| Kiểm chữ ký trong decide/approve/appeal (`verifySigned`), payload ký, verify lại, sổ ví | `internal/usecase/signature_usecase.go`; gọi từ `staff_usecase.go` (`DecideSigned`, `ApproveSigned`), `appeal_usecase.go` (`decideAppeal`) |
+| SQL ví, chữ ký, evidence hash, dev clock | `internal/repository/signatures.go` |
+| Đồng hồ nghiệp vụ, `DevClock`, consumer `dev.clock_advanced` | `internal/usecase/clock.go`; bật ở `main.go` + `cmd/dispute-worker` theo `cfg.DevClock` |
+| Route chữ ký + ví | `internal/handler/signatures.go` |
 | SQL case/event/evidence | `internal/repository/store.go` |
 | SQL report, projection, strike, facts để xét freeze | `internal/repository/violation.go` |
 | Gửi mail (SMTP/noop) | `internal/email/sender.go` |
@@ -180,7 +188,7 @@ Thêm các test: reporter có 3 strike bị bỏ qua, confirm, staff là reporte
 | Outbox relay + deadline job + server metrics của worker | `cmd/dispute-worker` |
 | Metrics (counter/gauge/histogram), middleware HTTP | `internal/metrics/metrics.go`, `internal/handler/metrics.go` |
 | Gauge vận hành (backlog, SLA, AI, anchor, outbox) | `internal/repository/ops.go` |
-| Schema | `migrations/0001…0006` (0006 = policy `v1-draft`) |
+| Schema | `migrations/0001…0008` (0006 = policy `v1-draft`, 0007 = view admin, 0008 = ví + chữ ký + dev clock) |
 | Dashboard / scrape / k8s | `monitoring/grafana/dashboards/dispute.json`, `monitoring/prometheus/prometheus.yml`, `infrastructure/k8s/{deployments,services,configmaps}/dispute-*` |
 | Load test | `scripts/k6/dispute_read_load.js` |
 
@@ -203,6 +211,7 @@ Thêm các test: reporter có 3 strike bị bỏ qua, confirm, staff là reporte
 - Staff: `GET /staff/queue` (thêm AWAITING_INFO, CONFIRMED, APPEALED, IN_APPEAL_REVIEW; claim/decide dùng chung cho appeal), `GET /staff/metrics` (admin), `POST /staff/cases/:no/{claim, decide, approve, request-info, enforce}`, `GET /staff/cases/:no/evidence/:id/url`.
   - `decide` với report dùng `outcome=reject_violation|confirm_violation`, kèm `bad_faith_reports: [id]` (chỉ khi reject).
 - Public (có rate limit): `GET /evidence-links/:token`.
+- Chữ ký (P5): `decide` và `approve` nhận thêm `signature: {nonce, deadline, signature, evidence_hash}`. `GET /staff/cases/:no/typed-data?action=decide|approve|appeal_decide&outcome=` (payload để ký), `GET /staff/cases/:no/signatures` (verify lại). Ví: `GET|POST /staff/arbiter-wallets`, `GET /staff/arbiter-wallets/typed-data?wallet=`, `POST /staff/arbiter-wallets/:id/{approve, revoke}` (admin, khác người đăng ký). Lỗi: 400 `SIGNATURE_REQUIRED`/`BAD_SIGNATURE`/`SIGNATURE_EXPIRED`, 403 `SIGNER_NOT_ALLOWED`, 409 `NONCE_REUSED`/`STALE_CASE`/`WALLET_EXISTS`.
 
 **Event** (exchange `fdasmart.events`, outbox):
 - Consume:
@@ -210,6 +219,7 @@ Thêm các test: reporter có 3 strike bị bỏ qua, confirm, staff là reporte
   - Violation: `ai.violation_checked`.
   - Projection: `asset.listed`, `asset.delisted`, `profile.kyc_reviewed`.
   - Anchoring: `anchor.confirmed`, `anchor.failed` (queue `dispute-service.anchors`).
+  - Demo (chỉ development/test): `dev.clock_advanced {offset_seconds}` từ escrow (queue `dispute-service.dev`).
 - Publish:
   - Dispute: `dispute.opened`, `dispute.seller_responded`, `dispute.escalated` (có thêm reason `freeze_expired`), `dispute.analysis_requested`, `dispute.decided`, `dispute.resolved`, `dispute.withdrawn`.
   - Violation: `violation.reported`, `violation.frozen` (có `frozen_until`, `reason`), `violation.unfrozen`, `violation.rejected`, `violation.enforced` (`reason` = claim), `violation.closed` (hết appeal window, hoặc appeal giữ nguyên), `violation.restored` (appeal lật; có `seller_tier`).
@@ -225,6 +235,7 @@ Thêm các test: reporter có 3 strike bị bỏ qua, confirm, staff là reporte
 - Anchoring: `ANCHOR_INTERVAL` 10m, `ANCHOR_RETRY_AFTER` 15m, `EXPLORER_URL` (mặc định snowtrace testnet).
 - Mail: `SMTP_HOST` (bắt buộc ở production), `SMTP_PORT/FROM/USER/PASS`, `PUBLIC_WEB_URL`.
 - Khoá: `DISPUTE_DATA_KEY` (bắt buộc ở production; dẫn xuất ra khoá HMAC cho email/IP và khoá ký link staff).
+- Chữ ký: `DISPUTE_DECISION_SIGNATURE` = `off` (mặc định) | `required`; giá trị khác thì không khởi động. Đồng hồ demo chỉ khi `APP_ENV` (đọc thô) là `development` hoặc `test`.
 
 Các con số trên đều là tham số `[GIẢ ĐỊNH]`, chưa chốt pháp lý.
 
@@ -258,6 +269,9 @@ Các con số trên đều là tham số `[GIẢ ĐỊNH]`, chưa chốt pháp l
 - **clamd bật cờ fail-closed** (`HeuristicAlerts`, `AlertEncrypted`, `AlertOLE2Macros`, `AlertExceedsMax`, `AlertBrokenExecutables`, `MaxRecursion 10` trong `infrastructure/docker/clamav/clamd.conf` + ConfigMap `clamd-config`). File không quét hết được sẽ ra chữ ký `Heuristics.*`, không còn `OK`. Đổi config phải `docker compose … up -d --force-recreate clamav`.
 - **`Heuristics.*` không phải malware xác nhận.** Ở evidence, verdict chỉ có clean/infected, nên mọi `Heuristics.*` đều thành `infected` (`evidence_infected`): PDF/zip có mật khẩu, file Office có macro, file vượt giới hạn quét đều bị từ chối (đúng ADR-008 K3). Bên nộp phải gửi bản không mã hoá hoặc ảnh chụp. Ở `asset.integrity_checked`, asset-worker trả `scan_ok=true`, `malware=false` và vẫn giữ `signature` cho staff đọc. Vì vậy R3 (`rules.go`) và freeze `malware_confirmed` (`freeze_policy.go`) chỉ chạy khi có chữ ký malware thật. Asset cũ có macro sẽ không tự hoàn tiền khi quét lại. Chữ ký thật đã thấy trên ClamAV 1.4: `Heuristics.Encrypted.Zip`, `Eicar-Test-Signature`.
 - **Source bundle chứa macro bị asset-service từ chối** (`HEURISTIC: Heuristics.OLE2.ContainsMacros`, tên theo tài liệu ClamAV, chưa quan sát trong E2E). Đây là đánh đổi đã chấp nhận, xem HANDOVER M03 §6.
+- **Trộn đồng hồ (P5):** quyết định ghi theo giờ demo, evidence ghi theo giờ thật → evidence mới bị coi là "trước quyết định", appeal 400 (E2E, offset chỉ 2 s). Đã sửa: evidence và report cũng dùng `Clock`; test `TestClock_CaseEvidenceReportsShareTheDemoClock`. Helper test `advanceUntil` trả lại đồng hồ cũ, không gán `time.Now`.
+- **Down `0008` cố ý từ chối khi đã có ví** (mất sổ ví thì quyết định đã ký không verify lại được). Lệnh down bị từ chối để DB ở trạng thái dirty; khôi phục bằng `migrate ... force 8`.
+- **Ví E2E sinh mới mỗi lần chạy:** index `uq_arbiter_address_live` chặn cùng địa chỉ còn sống; `e2e_dispute.py` ký bằng `cast` (Foundry) với khoá ngẫu nhiên.
 - **Clawback thủ công trước đó có thể đã vét hết holdback** (→ CLAWED_BACK); khi đó enforcement không clawback nữa (chỉ đơn còn HELD). Test muốn nhánh clawback thì clawback trước ít hơn holdback.
 
 ## 7. Việc còn mở
@@ -272,6 +286,7 @@ Các con số trên đều là tham số `[GIẢ ĐỊNH]`, chưa chốt pháp l
   - Backfill `dispute.assets` cho asset niêm yết trước khi deploy.
   - escrow-service rate limit theo `c.IP()`.
   - Phase 6: đơn AWAITING_PAYMENT của asset bị gỡ (để hết hạn tự nhiên); đơn đang DISPUTED do buyer mở không gắn R7; burn NFT on-chain; buyer đã mua mất quyền tải; access token còn sống ≤ 15' sau suspend; thưởng reporter (D3) → badge M02.
+- **Verified escrow P5 còn mở:** chữ ký cho case `violation` (backlog theo 01_DESIGN §6); trang web ký + đăng ký ví (P9); E2E với `DISPUTE_DECISION_SIGNATURE=required` trên stack (P10); `amqp091-go v1.13.0` có GO-2026-6700 (code có gọi `Dial`), có ở **mọi** service từ trước P5, bản sửa `v1.14.0` cần owner duyệt nâng dependency.
 - **Phải làm trước demo/người dùng thật:** policy đang hiệu lực là `v1-draft` (bản tạm, chưa rà soát pháp lý). Cần bản đã rà soát → `v1` (file mới + migration mới, không sửa bản draft).
 - **Hoãn ở Phase 9:** Helm chart (dùng manifest thuần như M03/M05); alert rules Prometheus (mới có gợi ý trong RUNBOOK); API gỡ suspend (RUNBOOK có SQL thủ công); load test ghi (report/evidence) và load với dataset lớn (k6 chạy trên ~180 case).
 - **Phase 8 chưa xử lý:** seller bị suspend do một vụ *khác* đóng trong lúc vụ này còn tính strike, rồi vụ này bị lật → không tự gỡ suspend (admin gỡ tay); không four-eyes cho appeal vượt ngưỡng tiền.

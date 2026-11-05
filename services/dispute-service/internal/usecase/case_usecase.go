@@ -56,6 +56,9 @@ type CaseSettings struct {
 	StrikeTTL       time.Duration // strikes stay active this long (12 months)
 	TierStrikes     int           // weighted active seller strikes that raise the holdback tier (2)
 	SuspendStrikes  int           // ... that suspend the seller (5)
+	// RequireSignature: staff rulings on disputes need an EIP-712 signature
+	// from an approved arbiter wallet (DISPUTE_DECISION_SIGNATURE=required, §6).
+	RequireSignature bool
 }
 
 // CaseUsecase runs a dispute's life: opening from escrow.disputed, the
@@ -70,7 +73,7 @@ type CaseUsecase struct {
 
 // NewCaseUsecase returns a CaseUsecase.
 func NewCaseUsecase(store *repository.Store, cfg CaseSettings) *CaseUsecase {
-	return &CaseUsecase{store: store, cfg: cfg, now: time.Now}
+	return &CaseUsecase{store: store, cfg: cfg, now: Clock}
 }
 
 // toAnalysis moves a case into ANALYZING with the analysis deadline and asks

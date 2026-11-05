@@ -173,3 +173,119 @@ Owner yêu cầu kiểm hai điểm còn mở của P0 trước khi viết ADR-0
   - DB chặn sửa đề xuất, xoá, tự duyệt, người gây ra lệnh đề xuất; view kiểm toán trả lý do/mã.
 - Migration: DB mới up → down 2 → up ok; DB có resolution → down `0015` bị từ chối.
 - **E2E** (image escrow build lại, `0015` áp lên stack): `make e2e-reset` rồi chạy **escrow trước, dispute sau** → 86/86, 137/137; p6 ngay sau đó, trước khi sửa → 25/28 (ba giả định DB sạch nêu trên). Sau khi sửa, chạy **không reset** p6, p6, dispute, escrow, p6 → 28/28, 28/28, 137/137, 86/86, 28/28.
+
+## P5 — Quyết định dispute ký EIP-712, sổ ví trọng tài, đồng hồ demo ở dispute — 2026-11-05
+**Trạng thái:** Chờ duyệt
+**Đã làm:**
+- Dependency (O1): `github.com/ethereum/go-ethereum v1.17.6` vào `services/dispute-service/go.mod`, chỉ import `crypto`, `common`, `common/math`, `common/hexutil` (test). Directive `go 1.25.0` giữ nguyên. Kéo theo các gói indirect: `x/crypto` 0.55, `x/net` 0.58, `x/sys` 0.47, `holiman/uint256`, `decred secp256k1`.
+- `internal/eip712`:
+  - hash tay hai struct cố định (01_DESIGN §6.1, §6.3), không parser động;
+  - `Recover` bắt buộc 65 byte, chặn s cao (chữ ký thứ hai của cùng thông điệp), nhận `v` 27/28 hoặc 0/1;
+  - typed data JSON cho client (wagmi `useSignTypedData`).
+- Migration dispute **`0008_signed_decisions`** (SQL ở `services/dispute-service/migrations/0008_signed_decisions.up.sql`, trình duyệt ở đây):
+  - `dispute.dev_clock` (một dòng, `offset_seconds ≥ 0`);
+  - `dispute.arbiter_wallets` đúng §6.3:
+    - CHECK địa chỉ thường, `approved_by <> account_id`, cặp approve và cặp revoke đủ hoặc trống, `revoked_at ≥ valid_from`;
+    - UNIQUE `(address, reg_nonce)`; index một phần một địa chỉ còn sống và một ví sống cho mỗi staff;
+    - trigger `arbiter_wallet_fill_once`: cấm DELETE, cột đăng ký bất biến, approve và revoke mỗi thứ điền một lần, đăng ký đã từ chối không duyệt được;
+  - `dispute.decision_signatures`: append-only (`forbid_mutation`), UNIQUE `(signer_address, nonce)`, index theo case và theo ví, CHECK độ dài hash 32, chữ ký 65, `action ∈ {1,2,3}`, `outcome ∈ {1,2}`;
+  - view `admin_read.arbiter_wallets` và `admin_read.decision_signatures` (không có `proof_sig`, chữ ký, nonce), GRANT `admin_reader`;
+  - **down từ chối khi đã có ví.**
+- Kiểm chữ ký (`usecase/signature_usecase.go`, gọi từ `DecideSigned`, `ApproveSigned`, `decideAppeal`):
+  - thứ tự: role, trạng thái, claim, rồi mới chữ ký, trong cùng transaction với quyết định;
+  - `deadline` theo giờ thật (`now < deadline ≤ now + 15'`);
+  - `evidence_hash` client gửi phải bằng hash tính lại từ DB, nếu không → 409 `STALE_CASE`;
+  - digest dựng từ case trong DB: `amount` = số tiền đơn nếu favor_buyer, 0 nếu favor_seller; tiền tệ của case;
+  - địa chỉ khôi phục phải là ví hiệu lực tại giờ nghiệp vụ của **chính người gọi**, nếu không → 403 `SIGNER_NOT_ALLOWED`;
+  - nonce lặp → 409 `NONCE_REUSED` (UNIQUE ở DB);
+  - mỗi chữ ký một dòng + event `decision_signed`, payload = typed-data hash (vào hash chain, được neo);
+  - chỉ case `order_dispute`/`system_dispute`; violation để backlog như §6;
+  - `DISPUTE_DECISION_SIGNATURE=off` (mặc định) mà vẫn gửi chữ ký thì vẫn kiểm đủ.
+- Sổ ví:
+  - đăng ký: role staff, `accountId` lấy từ `X-User-ID`, chữ ký `ArbiterRegistration` phải do chính ví đó ký;
+  - duyệt: admin khác người đăng ký; thu hồi/từ chối: admin, không xoá;
+  - danh sách: admin thấy tất cả, staff thấy ví mình;
+  - endpoint trả payload để ký;
+  - gauge `dispute_arbiter_wallets{state}`.
+- `VerifyStoredSignatures` (`GET /staff/cases/:no/signatures`) tính lại digest từ các cột, khôi phục địa chỉ, so với ví đã ghi (cùng tài khoản), và kiểm `valid_from ≤ signed_at < revoked_at`.
+- Đồng hồ demo:
+  - escrow: `POST /dev/clock` cùng commit ghi outbox `dev.clock_advanced {event_id, offset_seconds}` (tổng offset); `AdvanceDevClock` chuyển thành method của `Tx`;
+  - dispute-service: chỉ khi `APP_ENV` thô là `development`/`test`, bind queue `dispute-service.dev`, lưu `GREATEST`; service và worker dùng `DevClock`;
+  - các hạn đi theo nó: RESPONSE, ANALYSIS, REVIEW, APPEAL, INFO, FREEZE, STRIKE, CLAIM; R8/R9 và ân hạn sẽ theo khi làm P6;
+  - **xác nhận cho câu hỏi của owner ở P4:** sau P5, `/dev/clock` tác động lên mọi luật tính theo hạn của escrow và dispute. Lease, timeout, backoff, `deadline` EIP-712, anchoring, rate limit vẫn theo giờ thật.
+- Route ví nằm dưới `/staff/arbiter-wallets` vì gateway chỉ chuyển `/staff/*` cho dispute; không sửa gateway.
+
+**Lệch so với thiết kế (01_DESIGN bản 6, cần owner xác nhận):**
+- **V6.1:** chữ ký ở bảng riêng `decision_signatures`, không thêm cột vào `decisions`. Lý do: four-eyes có hai chữ ký cho một dòng decision.
+- **V6.2:** route `/staff/arbiter-wallets/:id/approve|revoke` thay cho `/admin/...`.
+- **V6.3:** evidence và report cũng dùng `Clock`; link 60 s và link email theo đồng hồ đó. Lý do: lỗi thật gặp ở E2E, xem Test.
+- **V6.4:** quyết định tự động không có dòng chữ ký; `decided_via` đã cho biết lý do, không thêm cột `signed`.
+
+**Test vector:** sinh độc lập bằng viem 2 (`hashTypedData`, `signTypedData`), khoá Anvil #1 (khoá thử công khai). Script nằm ngoài repo, chép lại ở đây để chạy lại (`node`, từ gốc repo, viem có sẵn trong `node_modules`):
+
+```js
+import { createRequire } from 'node:module'
+const require = createRequire(process.cwd() + '/package.json')
+const { privateKeyToAccount } = require('viem/accounts')
+const { hashTypedData } = require('viem')
+const account = privateKeyToAccount('0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d') // Anvil #1
+const decision = { domain: { name: 'Prova dispute-service', version: '1', chainId: 43113 },
+  types: { DisputeDecision: [{ name: 'caseId', type: 'bytes32' }, { name: 'action', type: 'uint8' }, { name: 'outcome', type: 'uint8' },
+    { name: 'amount', type: 'uint256' }, { name: 'currency', type: 'string' }, { name: 'evidenceHash', type: 'bytes32' },
+    { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] }, primaryType: 'DisputeDecision',
+  message: { caseId: '0x' + '0'.repeat(32) + '0123456789abcdef0123456789abcdef', action: 1, outcome: 1, amount: 150000n, currency: 'VND',
+    evidenceHash: '0xe3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', nonce: 123456789012345678901234567890n, deadline: 1793851200n } }
+const registration = { domain: { name: 'Prova arbiter-registration', version: '1', chainId: 43113 },
+  types: { ArbiterRegistration: [{ name: 'accountId', type: 'bytes32' }, { name: 'wallet', type: 'address' },
+    { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] }, primaryType: 'ArbiterRegistration',
+  message: { accountId: '0x' + '0'.repeat(32) + 'fedcba9876543210fedcba9876543210', wallet: account.address, nonce: 42n, deadline: 1793851200n } }
+for (const td of [decision, registration]) console.log(hashTypedData(td), await account.signTypedData(td))
+```
+
+Kết quả:
+- decision: digest `0x0749a5a7…f7230`, chữ ký `0xfa6568a9…6e9021b`;
+- registration: digest `0x0e839df4…a97bd`, chữ ký `0x227714c6…5e1a51c`.
+
+Bản đầy đủ nằm trong `internal/eip712/eip712_test.go`. `cast wallet sign --data` của Foundry ra **cùng chữ ký** cho vector decision, và E2E ký bằng `cast`. Như vậy có ba bản cài đặt khớp nhau: Go, viem, Foundry.
+
+**Test:**
+- `go test -race -p 1 -count=1 -cover ./...` (dispute) → toàn bộ ok, không có DATA RACE. Coverage: usecase 85.5%, eip712 96.0%, config 65.4% (trước đó không có test), handler 37.0%.
+- Test mới:
+  - eip712: digest và chữ ký khớp viem cho cả hai struct; mỗi trường ký đổi digest; chữ ký đăng ký không khôi phục ra người ký khi dùng làm quyết định; 64 byte, s cao → từ chối; `v` 0/1 → nhận.
+  - Sổ ví:
+    - không phải staff, địa chỉ sai, chữ ký ngắn, deadline quá hạn hay quá 15', khoá khác ký, ký cho tài khoản khác → bị từ chối;
+    - đăng ký → pending; ví sống thứ hai → 409; tự duyệt hay moderator duyệt → 403; id lạ → 404; duyệt → active; duyệt lần hai → 409;
+    - thu hồi → revoked; thu hồi lần hai → 409; phát lại chữ ký đăng ký sau thu hồi → `NONCE_REUSED`; đăng ký đã từ chối → không duyệt được;
+    - DB chặn DELETE, sửa địa chỉ, sửa `revoked_at`, duyệt sau từ chối, tự duyệt bằng SQL.
+  - Decide khi `required` (S2):
+    - không ký → `SIGNATURE_REQUIRED`; ví chỉ pending → 403;
+    - deadline quá hạn hoặc quá 15', chữ ký ngắn, nonce âm → bị từ chối;
+    - ký favor_seller mà gửi favor_buyer, ký như approve, ví của moderator khác, chữ ký đăng ký, số tiền khác → `SIGNER_NOT_ALLOWED`;
+    - mất role → 404 (role kiểm trước); evidence mới sau khi ký → `STALE_CASE`; bị từ chối thì không ghi gì;
+    - chữ ký đúng → APPEAL_WINDOW, có một dòng chữ ký, payload event = typed-data hash, chain nguyên;
+    - cùng nonce ở case khác → `NONCE_REUSED`; verify lại hợp lệ; bên đương sự gọi verify → 403.
+  - Four-eyes: hai chữ ký (đề xuất, duyệt), duyệt không ký → 400, người duyệt ký outcome khác → 403, từ chối không cần ký.
+  - Thu hồi sau khi ký: quyết định cũ vẫn hợp lệ; quyết định sau thu hồi → 403; sửa amount, `signed_at` trước `valid_from`, tài khoản khác → không verify; UPDATE bảng chữ ký bị chặn.
+  - Appeal ký `appeal_decide` (ký như decide thì bị từ chối).
+  - Typed data khớp với thứ backend kiểm.
+  - Dev clock: payload sai → lỗi permanent; offset chỉ tăng (`GREATEST`); `DevClock.Now` +8 ngày; hạn 72h của seller qua theo đồng hồ demo.
+  - Hồi quy V6.3: offset 2 s, nộp evidence ngay sau quyết định → appeal được. Đã thử bỏ bản sửa thì test fail đúng lỗi E2E.
+  - Handler: route mới cần identity, input sai 400/404, map đủ mã lỗi mới.
+  - Config: cờ chữ ký (giá trị lạ → không khởi động); `DevClock` chỉ khi `APP_ENV` ghi rõ development/test.
+- escrow: `go test -race` toàn bộ ok (usecase 83.7%, provider 97.0%); test dev clock thêm assert outbox `dev.clock_advanced` mang đúng tổng offset.
+- Migration 0008: DB mới up → down → up ok; DB có ví → down bị từ chối (`dispute 0008 down refused: arbiter wallets exist`) → `force 8` khôi phục.
+- `govulncheck` (dispute): go-ethereum không có lỗ hổng nào code gọi tới. **Một lỗ hổng code có gọi, có từ trước P5:** GO-2026-6700 ở `rabbitmq/amqp091-go v1.13.0` (`Dial`), cùng bản ở cả 7 service Go, bản sửa `v1.14.0`. Chưa nâng vì nâng dependency cần owner duyệt.
+- **E2E** (image escrow và dispute build lại, `0008` áp lên stack):
+  - `e2e_dispute.py` lần đầu → **158/158** (137 cũ + 21 check P5).
+  - Lần chạy dispute thứ hai, **sau khi offset khác 0**, ra **151/158**: 7 check appeal fail vì lỗi trộn đồng hồ V6.3.
+  - Sau khi sửa, chạy không reset: dispute, escrow, p6, dispute → **158/158, 86/86, 28/28, 158/158**. Offset escrow và dispute khớp nhau (4 s).
+
+**Rủi ro / còn mở:**
+- Stack E2E vẫn để `DISPUTE_DECISION_SIGNATURE` off (các phase trước quyết định không ký). E2E với `required` làm ở P10 cùng script demo; trang ký trên web làm ở P9.
+- Ở stack dev, mọi service dùng chung user DB, nên GRANT của view admin không tách được quyền (như P4).
+- Chữ ký cho case violation vẫn ở backlog.
+- **Chưa vào P6:** chờ owner chốt Checkpoint 2B.
+
+**Câu hỏi cho owner:**
+- **O13:** đồng ý V6.1–V6.4 không?
+- **O14:** có nâng `amqp091-go` lên `v1.14.0` cho cả 7 service (một PR riêng, ngoài workflow escrow) không?

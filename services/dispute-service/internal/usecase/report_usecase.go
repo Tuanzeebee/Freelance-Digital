@@ -61,7 +61,7 @@ func NewReportUsecase(cases *CaseUsecase, mailer Mailer, limiter Limiter, cfg Re
 		return m.Sum(nil)
 	}
 	return &ReportUsecase{cases: cases, mailer: mailer, limiter: limiter, cfg: cfg,
-		emailKey: derive("dispute-reporter-email-v1"), ipKey: derive("dispute-reporter-ip-v1"), now: time.Now}
+		emailKey: derive("dispute-reporter-email-v1"), ipKey: derive("dispute-reporter-ip-v1"), now: Clock}
 }
 
 // ReportInput is POST /assets/:asset_id/reports.

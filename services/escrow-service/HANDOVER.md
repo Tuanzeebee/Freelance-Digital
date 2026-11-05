@@ -121,7 +121,8 @@ escrow-worker mỗi ANCHOR_INTERVAL ──▶ Merkle root ──▶ anchor.reque
 **Publish** (`fdasmart.events`, qua outbox):
 - `escrow.created`, `escrow.funded`, `escrow.cancelled`, `escrow.expired`, `escrow.completed`, `escrow.disputed`, `escrow.refunded{revokes_purchase}`, `escrow.payout_paid`;
 - `payment.completed` (contract Ke_hoach §10.3, asset-service consume);
-- `payment.chain_submitted`, `anchor.requested`.
+- `payment.chain_submitted`, `anchor.requested`;
+- `dev.clock_advanced {event_id, offset_seconds}` (chỉ development/test, cùng commit với `POST /dev/clock`; offset là tổng, dispute-service giữ giá trị lớn nhất, verified escrow P5).
 
 **Consume:**
 - `asset.listed`, `asset.price_changed`, `asset.delisted` (queue `escrow-service.catalog`);

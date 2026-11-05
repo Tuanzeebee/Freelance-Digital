@@ -557,7 +557,7 @@ paths:
         "200": { description: "{offset_seconds, demo_now}" }
     post:
       x-phase: verified-escrow P4
-      summary: Dev/demo only — move the demo clock forward (never back); escrow-service and escrow-worker see it within a second
+      summary: Dev/demo only — move the demo clock forward (never back); escrow-service and escrow-worker see it within a second, and the same commit queues dev.clock_advanced {event_id, offset_seconds} (total offset) for dispute-service
       requestBody:
         content:
           application/json:

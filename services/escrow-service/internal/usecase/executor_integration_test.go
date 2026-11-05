@@ -420,6 +420,12 @@ func TestDevClock_Advance_ForwardOnlyAndSeenByAutoComplete(t *testing.T) {
 	if err != nil || off != before+8*24*time.Hour {
 		t.Fatalf("advance: %v %v", off, err)
 	}
+	// the same commit queued dev.clock_advanced with the total offset (dispute-service follows it)
+	var sec int64
+	if err := e.pool.QueryRow(ctx, `SELECT (payload->>'offset_seconds')::bigint FROM escrow.outbox
+		WHERE routing_key = $1 ORDER BY seq DESC LIMIT 1`, TopicDevClockAdvanced).Scan(&sec); err != nil || sec != int64(off/time.Second) {
+		t.Fatalf("dev.clock_advanced outbox: %d %v", sec, err)
+	}
 	clk := NewDevClock(e.store)
 	if got := clk.Now(); got.Before(time.Now().Add(8*24*time.Hour - time.Minute)) {
 		t.Fatalf("dev clock %v did not move", got)
