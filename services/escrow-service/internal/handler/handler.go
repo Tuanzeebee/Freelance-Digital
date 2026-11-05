@@ -192,6 +192,7 @@ type orderJSON struct {
 	CreatedAt         time.Time       `json:"created_at"`
 	Payment           any             `json:"payment,omitempty"`
 	ChainSubmission   *chainJSON      `json:"chain_submission,omitempty"`
+	Now               *time.Time      `json:"now,omitempty"` // business clock; list items leave it out
 }
 
 // chainJSON is a reported wallet tx and its verification status.
@@ -217,6 +218,9 @@ func toJSON(v *usecase.OrderView) orderJSON {
 		ClaimWindowDays: o.ClaimWindowDays, PaymentExpiresAt: o.PaymentExpiresAt, FundedAt: o.FundedAt,
 		ClaimWindowEndsAt: o.ClaimWindowEndsAt, CompletedAt: o.CompletedAt, CreatedAt: o.CreatedAt,
 		ChainSubmission: toChainJSON(v.ChainSubmission)}
+	if !v.Now.IsZero() {
+		j.Now = &v.Now
+	}
 	if o.Currency == entity.CurrencyVND {
 		vnd := o.Amount.Int64()
 		j.AmountVND = &vnd

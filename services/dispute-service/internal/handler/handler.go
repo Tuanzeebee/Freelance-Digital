@@ -349,7 +349,7 @@ func (h *Handler) getCase(c *fiber.Ctx) error {
 			cv = toStaffView(d.Case)
 		}
 		out := fiber.Map{"case": cv, "your_role": d.Role, "messages": d.Messages, "evidence": d.Evidence,
-			"decisions": decisionViews(d.Decisions, isStaffRole(d.Role))}
+			"decisions": decisionViews(d.Decisions, isStaffRole(d.Role)), "now": d.Now}
 		if isStaffRole(d.Role) {
 			out["analyses"] = d.Analyses // AI + rules, advisory: staff only
 		}

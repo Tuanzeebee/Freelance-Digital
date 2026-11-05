@@ -488,6 +488,10 @@ func TestClock_CaseEvidenceReportsShareTheDemoClock(t *testing.T) {
 		AppealRequest{Reason: reason120, EvidenceIDs: []uuid.UUID{ev}}); err != nil {
 		t.Fatalf("appeal with evidence added after the ruling: %v", err)
 	}
+	// The web counts deadlines down from the business clock it gets with the case.
+	if det, err := e.cases.Detail(context.Background(), d.seller, d.caseNo); err != nil || time.Until(det.Now) < time.Second {
+		t.Fatalf("detail now %v (%v), want the demo clock (+2s)", det.Now, err)
+	}
 	if e.evidence.now == nil || e.reports.now == nil || e.cases.now().Sub(e.evidence.now()) > time.Second ||
 		e.cases.now().Sub(e.reports.now()) > time.Second {
 		t.Fatal("case, evidence and report usecases must start on the same clock")

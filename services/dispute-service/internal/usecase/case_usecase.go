@@ -462,6 +462,9 @@ type CaseDetail struct {
 	Decisions []*entity.Decision
 	Analyses  []*entity.Analysis // staff only
 	Reports   []*entity.Report   // violations; reporter identity is for staff only (handler)
+	// Now is the business clock (demo clock in development/test): deadlines
+	// are on it, so the web counts down from here, not from the browser.
+	Now time.Time
 }
 
 // Detail returns a case with its thread and the evidence the viewer may see
@@ -499,7 +502,7 @@ func (u *CaseUsecase) Detail(ctx context.Context, v Viewer, caseNo string) (*Cas
 	if err != nil {
 		return nil, fmt.Errorf("CaseUsecase.Detail: %w", err)
 	}
-	d := &CaseDetail{Case: c, Role: role, Messages: msgs, Evidence: ev, Decisions: ds}
+	d := &CaseDetail{Case: c, Role: role, Messages: msgs, Evidence: ev, Decisions: ds, Now: u.now().UTC()}
 	if c.Kind == entity.KindViolation {
 		if d.Reports, err = u.store.Reports(ctx, c.ID); err != nil {
 			return nil, fmt.Errorf("CaseUsecase.Detail: %w", err)

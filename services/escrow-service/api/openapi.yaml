@@ -620,6 +620,13 @@ components:
             - $ref: "#/components/schemas/QRPayment"
             - $ref: "#/components/schemas/WalletPayment"
         chain_submission: { $ref: "#/components/schemas/ChainSubmission" }
+        now:
+          type: string
+          format: date-time
+          description: |
+            GET /orders/:id only: the business clock when the server answered (the demo
+            clock in development/test). Deadlines are on it; count down from here, not
+            from the browser clock.
     QRPayment:
       type: object
       properties:
