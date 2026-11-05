@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math/rand"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -33,25 +34,57 @@ func at(t time.Time) func() time.Time { return func() time.Time { return t } }
 // fake hash, the anchor test that edits an event to prove the proof fails).
 func (e *env) assertInvariants(orders ...uuid.UUID) {
 	e.t.Helper()
+	if err := e.checkInvariants(orders...); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+func (e *env) checkInvariants(orders ...uuid.UUID) error {
 	ctx := context.Background()
 	if n := e.count(`SELECT count(*) FROM escrow.orders o WHERE
 		  coalesce((SELECT sum(amount) FROM escrow.payouts p WHERE p.order_id = o.id AND p.status = 'PAID'), 0)
 		+ coalesce((SELECT sum(amount) FROM escrow.refunds r WHERE r.order_id = o.id AND r.status = 'REFUNDED'), 0)
 		> coalesce((SELECT sum(amount) FROM escrow.payments m WHERE m.order_id = o.id), 0)`); n != 0 {
-		e.t.Fatalf("invariant 1: %d orders paid out + refunded more than they received", n)
+		return fmt.Errorf("invariant 1: %d orders paid out + refunded more than they received", n)
 	}
 	if n := e.count(`SELECT count(*) FROM (SELECT 1 FROM escrow.ledger_entries
 		GROUP BY txn_group, currency HAVING sum(amount) <> 0) x`); n != 0 {
-		e.t.Fatalf("invariant 2: %d unbalanced ledger transactions", n)
+		return fmt.Errorf("invariant 2: %d unbalanced ledger transactions", n)
 	}
 	for _, id := range orders {
 		evs, err := e.store.Events(ctx, id)
 		if err != nil {
-			e.t.Fatal(err)
+			return fmt.Errorf("invariant 4: events of %s: %w", id, err)
 		}
 		if i := VerifyChain(evs); i != -1 {
-			e.t.Fatalf("invariant 4: order %s chain broken at event %d", id, i)
+			return fmt.Errorf("invariant 4: order %s chain broken at event %d", id, i)
 		}
+	}
+	return nil
+}
+
+// The chain check must go red on a chain this test broke itself, otherwise
+// the invariant above proves nothing.
+func TestInvariants_TamperedChainOfOwnOrder_Reported(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	o, _ := e.funded()
+	if err := e.checkInvariants(o.ID); err != nil {
+		t.Fatalf("before tampering: %v", err)
+	}
+	if _, err := e.pool.Exec(ctx, `ALTER TABLE escrow.order_events DISABLE TRIGGER order_events_append_only`); err != nil {
+		t.Fatal(err)
+	}
+	_, err := e.pool.Exec(ctx, `UPDATE escrow.order_events SET actor = 'admin' WHERE order_id = $1 AND seq = 2`, o.ID)
+	if _, rerr := e.pool.Exec(ctx, `ALTER TABLE escrow.order_events ENABLE TRIGGER order_events_append_only`); rerr != nil {
+		t.Fatal(rerr)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = e.checkInvariants(o.ID)
+	if err == nil || !strings.Contains(err.Error(), "invariant 4") || !strings.Contains(err.Error(), o.ID.String()) {
+		t.Fatalf("tampered chain: err = %v, want invariant 4 on %s", err, o.ID)
 	}
 }
 

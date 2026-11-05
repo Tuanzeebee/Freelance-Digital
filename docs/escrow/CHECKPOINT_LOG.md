@@ -35,7 +35,7 @@ Owner yêu cầu kiểm hai điểm còn mở của P0 trước khi viết ADR-0
 **Rủi ro/ghi chú:** self-review (không subagent) đã sửa một lỗi thiết kế: executor nhả khoá trước khi gọi provider, nên thêm lease 60 s để hai worker không gọi trùng operation. CLAUDE.md chưa thêm dòng ADR-038 (chờ Accepted).
 
 ## P2 — Test cho những gì đã có (S4, S6, S10, bất biến, /dev/*) — 2026-11-05
-**Trạng thái:** Chờ duyệt
+**Trạng thái:** Đã duyệt (owner, 05/11/2026: "OK P2"; thêm test âm cho bộ kiểm hash chain; chốt O7, O8 có điều kiện; sửa (a); từ P3 chạy E2E sau mỗi phase)
 **Đã làm:** chỉ thêm test, không sửa code production.
 - `TestSettle_DisputeRacesAutoComplete_ExactlyOneWins` (S4): 100 vòng; đồng hồ của buyer ở trước hạn 1 ms, của worker ở sau hạn 1 ms, nên cả hai đều hợp lệ theo đồng hồ của mình. Mỗi vòng kiểm đúng một bên thắng: hoặc `DISPUTED` + 1 `escrow.disputed` + 0 `escrow.completed`, hoặc `COMPLETED` + 1 `escrow.completed` + 0 `escrow.disputed` và dispute nhận `ErrInvalidState`. 1/3 số vòng xuất phát cùng lúc; 2/3 cho một bên đi trước 5 ms. Test bắt buộc cả hai kết quả đều xảy ra.
 - `TestFund_SePaySameTransferSevenTimesOutOfOrder_FundsOnce` (S6): một giao dịch SePay gửi 7 lần. 6 bản chạy song song, mỗi bản ký lại với timestamp khác nhau và thứ tự bị xáo. Bản thứ 7 tới sau khi buyer đã confirm. Kết quả: 1 matched, 6 duplicate, 1 payment, 1 event `CLAIM_WINDOW`, 1 `payment.completed`; đơn vẫn `COMPLETED`.
@@ -54,3 +54,11 @@ Owner yêu cầu kiểm hai điểm còn mở của P0 trước khi viết ADR-0
 - Lần chạy đầu đỏ ở bất biến #4. Lỗi nằm ở phạm vi kiểm của test, không phải ở code (xem dòng "Lệch").
 - Lần chạy `-race` đầu, dispute thắng 100/0, tức nhánh "auto-complete thắng" không được kiểm lần nào. Đã sửa bằng các vòng cho một bên đi trước và bắt buộc cả hai kết quả xảy ra.
 - Worker trong S4 dọn mọi đơn đến hạn của DB dùng chung (đúng hành vi thật), nên có thể đổi trạng thái fixture của test khác chạy trước. Thứ tự hiện tại không làm test nào đỏ.
+
+**Bổ sung sau "OK P2" (05/11/2026):**
+- `TestInvariants_TamperedChainOfOwnOrder_Reported`: tạo đơn, bộ kiểm bất biến xanh; tắt trigger append-only, sửa `actor` của event seq 2, bật lại trigger; bộ kiểm phải trả lỗi "invariant 4" kèm id đơn đó. `assertInvariants` tách thành `checkInvariants` (trả `error`) + wrapper `Fatal`, để test âm gọi được. Chạy với các test S6/S10/bất biến khác trên Postgres 16 dùng một lần: ok.
+- Thiết kế bản 3 (01_DESIGN §1 vòng 3, §6.2, §6.3, §7, §11–§14; ADR-038 D7, D9, D11):
+  - O7: domain EIP-712 riêng `Prova arbiter-registration` có nonce; duyệt khác người; `valid_from`/`revoked_at`, cấm DELETE bằng trigger; `VerifyStoredDecision` verify theo ví hiệu lực lúc `decided_at`; role staff kiểm trước chữ ký.
+  - O8 + (a'): đã kiểm code: bản sửa là **asset con** (`parent_asset_id`), không phải version của cùng asset; `CheckIntegrity` nhận `asset_id` nên không cần trường `version`. Trạng thái mới `AWAITING_FIX` → `FIX_SUBMITTED` → `FIX_REVIEW` (72h); R8 theo `submitted_at` của asset con; R9 khi buyer hết hạn kiểm; buyer từ chối → `four_eyes` luôn bật; nhắc 24h qua notification-service (hiện chỉ nhận event job, phải bind thêm).
+  - Hệ quả: lõi xem chỉ đọc chuyển từ P11 lên P6 (O10); P6 thành 4–5 ngày.
+- Câu hỏi mới: O9 (`FIX_PROCESSING_GRACE` 24h, `FIX_EVENT_LAG` 10 phút), O10 (lõi xem lên P6). Không chặn P3.
