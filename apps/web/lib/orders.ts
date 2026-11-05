@@ -145,12 +145,19 @@ export const orderKeys = {
 };
 
 /** Rails this deployment accepts. QR is always on; the wallet is a Fuji demo, off where real users pay (ADR-011). */
+const methodsQuery = {
+  queryKey: orderKeys.methods,
+  queryFn: () => api<{ methods: PaymentMethod[]; sandbox?: boolean }>('/orders/payment-methods'),
+  staleTime: 5 * 60_000,
+};
+
 export function usePaymentMethods() {
-  return useQuery({
-    queryKey: orderKeys.methods,
-    queryFn: () => api<{ methods: PaymentMethod[] }>('/orders/payment-methods').then((r) => r.methods),
-    staleTime: 5 * 60_000,
-  });
+  return useQuery({ ...methodsQuery, select: (r) => r.methods });
+}
+
+/** true when money here is simulated (sandbox provider, development/test): the UI must say so (N5). */
+export function useSandbox(enabled = true) {
+  return useQuery({ ...methodsQuery, select: (r) => r.sandbox === true, enabled }).data === true;
 }
 
 export function useMyOrders(role: 'buyer' | 'seller', assetId?: string, enabled = true) {

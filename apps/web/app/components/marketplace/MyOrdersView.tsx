@@ -8,6 +8,7 @@ import { ChevronRight, MessageSquare, QrCode, Receipt, Wallet } from 'lucide-rea
 import { formatAVAX, formatDate, formatVND } from '@/lib/format';
 import { orderStatusLabel, useMyOrders } from '@/lib/orders';
 import { useOpenChatAbout } from '../workspace/chat/useOpenChatAbout';
+import SandboxBanner from '../shared/SandboxBanner';
 
 import { Chip, EmptyState, ErrorBox, Lang, PageHeader, Segmented, Shimmer, card, heading, t } from './ui';
 
@@ -23,6 +24,7 @@ export default function MyOrdersView({ lang, onOpenAsset }: { lang: Lang; onOpen
         title={t(lang, 'Đơn hàng của tôi', 'My orders')}
         subtitle={t(lang, 'Tiền được giữ trung gian đến khi người mua xác nhận hoặc hết hạn khiếu nại.', 'Funds are held in escrow until the buyer confirms or the claim window ends.')}
       />
+      <SandboxBanner lang={lang} />
       <Segmented
         id="my-orders-role"
         ariaLabel={t(lang, 'Vai trò', 'Role')}

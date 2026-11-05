@@ -289,3 +289,52 @@ Bản đầy đủ nằm trong `internal/eip712/eip712_test.go`. `cast wallet si
 **Câu hỏi cho owner:**
 - **O13:** đồng ý V6.1–V6.4 không?
 - **O14:** có nâng `amqp091-go` lên `v1.14.0` cho cả 7 service (một PR riêng, ngoài workflow escrow) không?
+
+## P9a — Web cho phần đã có (P3–P5), kéo lên trước theo yêu cầu owner — 2026-11-05
+**Trạng thái:** Chờ duyệt. Đây là một phần của P9 (01_DESIGN §13), làm trước P6–P8 vì owner hỏi "đã có UI chưa, chưa có thì thêm". **P9 chưa xong.** Còn phần buyer/seller (timeline đơn, đếm ngược, nút theo trạng thái, offer, bản sửa), trang verify và trang của moderator.
+
+**Trước đó:** `DisputeView`, `EscrowView`, `AdminDemoFlows` là mock dữ liệu cứng, không gọi API. Không có UI nào cho `/staff/*`, ví trọng tài, chữ ký EIP-712, provider command hay `/dev/clock`.
+
+**Đã làm (apps/web):**
+- Tab mới ở Prova Admin, nhóm "Xét xử & giải ngân":
+  - **Xét xử tranh chấp** (`DisputeConsoleView`):
+    - hàng chờ theo trạng thái, hạn tính theo giờ nghiệp vụ (giờ thật + offset `/dev/clock`);
+    - case: bằng chứng (sha256, mở qua link 60 s), trao đổi, gợi ý phân tích, hash chain kèm trạng thái neo;
+    - claim; quyết định ký EIP-712 (ví ký đúng payload server dựng mà staff đã xem; tiến trình 3 bước);
+    - four-eyes: duyệt có ký đúng outcome đề xuất, người đề xuất không thấy nút duyệt, trả lại có ghi chú 10–2000 ký tự;
+    - vi phạm: quyết định không ký;
+    - chữ ký đã lưu được kiểm lại.
+  - **Ví trọng tài** (`ArbiterWalletsView`): ký `ArbiterRegistration` (domain riêng) để đăng ký; admin khác duyệt (không thấy nút duyệt cho ví của chính mình); thu hồi có xác nhận.
+  - **Lệnh giải ngân** (`ProviderCommandsView`):
+    - đề xuất kết luận (lý do 10–500 ký tự, mã giao dịch bắt buộc khi `succeeded`);
+    - tra cứu provider;
+    - duyệt có xác nhận; "thất bại" chỉ duyệt được khi có lookup ≤ 10 phút, sau lúc đề xuất, trả "không tìm thấy".
+- Nhóm Demo: **Đồng hồ & lỗi demo** (`DemoControlsView`): tua +1 giờ … +7 ngày, đặt fault sandbox. Ngoài development/test hiện "không có bảng điều khiển demo" (`/dev/*` 404).
+- Banner N5 (`SandboxBanner`) ở checkout, "Đơn hàng của tôi" và mọi tab mới, theo `sandbox` của `GET /orders/payment-methods`.
+- `lib/disputes.ts`, `lib/escrowAdmin.ts`; thông báo tiếng Việt cho các mã lỗi mới trong `lib/api.ts`.
+- Ký bằng wagmi `useSignTypedData`; ví được chuyển sang Fuji trước khi ký, vì ví từ chối typed data khác chain.
+
+**Backend (nhỏ, cần cho web):**
+- `api-gateway`: chuyển tiếp `/admin/provider-commands` và `/admin/provider-commands/*` tới escrow-service. P4 thêm route ở escrow nhưng quên gateway, nên qua gateway là 404; E2E P4 gọi thẳng escrow nên không bắt được.
+- `escrow-service`: `GET /orders/payment-methods` trả thêm `sandbox` (= development/test, cùng điều kiện với `/dev/*`), openapi cập nhật (01_DESIGN §5).
+
+**Test:**
+- Web:
+  - `vitest` toàn bộ **122 file / 1349 test** xanh; `tsc` sạch; eslint sạch trên các file đã sửa.
+  - Test mới:
+    - payload sau `toSignable` hash ra **đúng digest vector Go** `0x0749a5a7…f7230`, chữ ký vector recover ra Anvil #1;
+    - console: ký đúng payload và gửi nonce/deadline/evidence_hash, lý do ngắn thì khoá nút, hiện `STALE_CASE`, không tự duyệt đề xuất của mình, duyệt đề xuất của admin khác bằng `action=approve` + outcome đã đề xuất;
+    - ví: đăng ký ký domain registration và body không có `account_id`, chỉ ví người khác có nút duyệt;
+    - `lookupFresh`, `formatOffset`.
+- Go: `api-gateway/internal/proxy` (3 case route mới), `escrow-service/internal/handler` (`TestPaymentMethods_SandboxFlagFollowsDevRoute`) xanh.
+- **E2E** (`p3e2e`, image gateway và escrow build lại, không reset):
+  - `e2e_admin.py` **34/34** (28 + 6 check route web qua gateway: sandbox, provider-commands admin 200 / user 403, arbiter-wallets, queue, dev clock);
+  - `e2e_dispute` **158/158**, `e2e_escrow` **86/86**, `e2e_p6` **28/28**.
+- Xem giao diện: chụp bằng Chromium headless trên `next dev`, API giả lập trong trình duyệt. Đã xem console, ví, lệnh giải ngân, demo, cả sáng/tối, desktop 1440 và mobile 390. Sau lần xem: hạn trong hàng chờ rút còn 2 đơn vị, thêm tab mobile "Xét xử tranh chấp".
+
+**Chưa làm / rủi ro:**
+- Chưa ký thật bằng MetaMask trên stack (UAT tay): test dùng ví giả lập. Payload khớp vector Go nên phía ký đúng chuẩn; cần owner thử một lượt với ví thật.
+- MODERATOR chưa vào được console: `ClientLayout` chỉ mở Prova Admin cho ADMIN, nên quyết định ≤ 2.000.000 ₫ của moderator vẫn chỉ qua API. Làm ở P9 cùng trang moderator.
+- Chưa chạy `next build`: có `next dev` đang chạy ở cổng 3000 (AGENTS.md: dừng dev trước khi build).
+- `DisputeView`, `EscrowView`, `AdminDemoFlows` (mock) vẫn giữ nguyên, thay ở P9.
+

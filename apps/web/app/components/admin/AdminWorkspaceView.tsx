@@ -8,7 +8,11 @@ import {
   Construction,
   FlaskConical,
   FolderGit,
+  Gavel,
+  KeyRound,
   LayoutDashboard,
+  Timer,
+  Waypoints,
   Receipt,
   SlidersHorizontal,
   ShieldAlert,
@@ -23,6 +27,9 @@ import WorkspaceShell, { type ShellNavGroup } from '../workspace/WorkspaceShell'
 import { EmptyState } from '../marketplace/ui';
 import KycReviewView from './KycReviewView';
 import AdminDemoFlows from './AdminDemoFlows';
+import DisputeConsoleView from './DisputeConsoleView';
+import ArbiterWalletsView from './ArbiterWalletsView';
+import { DemoControlsView, ProviderCommandsView } from './EscrowOpsView';
 import EntityListView from './EntityListView';
 import UserDetailView from './UserDetailView';
 import RowDrawer from './RowDrawer';
@@ -64,8 +71,20 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
       ],
     },
     {
+      // Verified escrow workflow (docs/escrow/01_DESIGN.md §4.8, §6): real actions, not mocks.
+      title: t('XÉT XỬ & GIẢI NGÂN', 'RULINGS & PAYOUTS'),
+      items: [
+        { id: 'dispute-console', label: t('Xét xử tranh chấp', 'Dispute review'), icon: Gavel },
+        { id: 'arbiter-wallets', label: t('Ví trọng tài', 'Arbiter wallets'), icon: KeyRound },
+        { id: 'provider-commands', label: t('Lệnh giải ngân', 'Payout commands'), icon: Waypoints },
+      ],
+    },
+    {
       title: t('DEMO (MÔ PHỎNG)', 'DEMO (SIMULATED)'),
-      items: [{ id: 'demo-flows', label: t('Luồng mô phỏng', 'Simulated flows'), icon: FlaskConical }],
+      items: [
+        { id: 'demo-controls', label: t('Đồng hồ & lỗi demo', 'Demo clock & faults'), icon: Timer },
+        { id: 'demo-flows', label: t('Luồng mô phỏng', 'Simulated flows'), icon: FlaskConical },
+      ],
     },
   ];
   const tabs = new Set(groups.flatMap((g) => g.items.map((i) => i.id)).concat('admin-user'));
@@ -116,7 +135,7 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
       breadcrumb={label}
       roleLabel={session?.roles.includes('SUPER_ADMIN') ? 'SUPER_ADMIN' : 'ADMIN'}
       groups={groups}
-      mobileTabs={['admin-dashboard', 'admin-users', 'admin-jobs', 'admin-assets', 'admin-orders'].map(pick)}
+      mobileTabs={['admin-dashboard', 'dispute-console', 'admin-users', 'admin-jobs', 'admin-assets', 'admin-orders'].map(pick)}
       isActive={(id) => id === visible || (id === 'admin-users' && visible === 'admin-user')}
       onSelect={setTab}
     >
@@ -169,6 +188,10 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
           ) : listPreset ? (
             <EntityListView key={visible} preset={listPreset} lang={lang} onOpenUser={openUser} onRowClick={(row, cols) => setDrawer({ row, cols })} />
           ) : visible === 'kyc-review' ? <KycReviewView lang={lang} />
+            : visible === 'dispute-console' ? <DisputeConsoleView lang={lang} onOpenWallets={() => setTab('arbiter-wallets')} />
+            : visible === 'arbiter-wallets' ? <ArbiterWalletsView lang={lang} />
+            : visible === 'provider-commands' ? <ProviderCommandsView lang={lang} />
+            : visible === 'demo-controls' ? <DemoControlsView lang={lang} />
             : visible === 'demo-flows' ? <AdminDemoFlows lang={lang} theme={theme} />
             : placeholder}
         </motion.div>
