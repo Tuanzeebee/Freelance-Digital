@@ -1,7 +1,7 @@
 # P1 — Thiết kế: Verified Escrow Workflow (bản chốt để code)
 
 > **Đối tượng:** owner duyệt; AI agent dùng file này làm nguồn sự thật cho P2–P12. Khi file này lệch với [ESCROW_VERIFIED_WORKFLOW_PLAN.md](../../ESCROW_VERIFIED_WORKFLOW_PLAN.md), file này thắng; khi lệch với code, xem lại [00_GAP_REPORT.md](00_GAP_REPORT.md) rồi hỏi.
-> **Ngày:** 05/11/2026, bản 3 (sau "OK P2": O7, O8, sửa (a), E2E mỗi phase) · **Nhánh:** `feature/escrow` · **ADR:** [ADR-038](../decisions/038-verified-escrow-workflow.md) (Proposed).
+> **Ngày:** 05/11/2026, bản 4 (sau "OK P3": vân tay sandbox, O9, O10, licensed dừng, resolve, chưa đụng refund S2) · **Nhánh:** `feature/escrow` · **ADR:** [ADR-038](../decisions/038-verified-escrow-workflow.md) (Proposed).
 > **Nguyên tắc chung:** mở rộng M05/M06 (và M03 ở P6, P8, P11), không viết lại; tôn trọng 8 nguyên tắc HANDOVER escrow §1 và 8 nguyên tắc HANDOVER dispute §1.
 
 ---
@@ -45,6 +45,20 @@
 | O8 | Quá hạn thì buyer thắng tự động (R8), với điều kiện: hạn tính theo **lúc seller nộp** bản sửa, không theo lúc R1 xong; nhắc seller trước hạn 24h; hoàn tiền đi qua executor; R8 ghi vào hash chain; seller vẫn appeal được | P6, mục 7 |
 | (a') | Qua R1 chỉ chứng minh file nguyên vẹn, không chứng minh lỗi đã sửa. Bản sửa qua R1 → buyer có **3 ngày kiểm** (xem trước theo Q8); đồng ý hoặc hết hạn không phản hồi → seller thắng; từ chối → staff, **luôn hai người duyệt, có chữ ký EIP-712**; không có offer fix lần 2. Bản sửa không qua R1 → coi như chưa giao, seller nộp lại nếu còn hạn | P6, mục 7 |
 | E2E | Từ P3: chạy lại E2E sau mỗi phase | mục 13 |
+
+**Vòng 4 (P3, 05/11/2026)**
+
+| # | Quyết định | Áp dụng ở |
+|---|---|---|
+| F1 | Sandbox chặn `command_id` dùng lại theo **dấu vân tay** (loại lệnh, đơn, số tiền, tiền tệ, người nhận), không chỉ số tiền | P4, 4.6 |
+| F2 | Có mode "provider làm xong nhưng phản hồi mất": `timeout_then_success` (mất do timeout) đã có; thêm `success_response_lost` (làm xong rồi trả lỗi mạng ngay) | P4, 4.6 |
+| F3 | `make e2e-reset`: dọn DB asset, Redis, Meilisearch, queue `e2e.*`, tạo lại anvil + deploy registry | P4 |
+| F4 | Nhắc 24h: dispute-service phát event `dispute.*` qua outbox + UI đếm ngược; notification-service nhận event → backlog | P6, P9, 7.3 |
+| O9 | "Nộp" = upload asset con **và** ký hash; ân hạn 24h chỉ khi phần đang chờ là của hệ thống, hết ân hạn mà hệ thống chưa xong → staff, không R8; chờ 10 phút trước R8 nhưng job đọc lại DB trước khi áp; mốc theo giờ DB lúc API nhận | P6, 7.1, 7.3 |
+| O10 | Lõi inspect (stage + endpoint, code + PDF) lên P6, không cắt được; watermark/UI ở P11; thêm log truy cập (file nào, % đã xem) làm bằng chứng dispute, giới hạn số file/dòng; ADR ghi rõ "xem chỉ đọc vẫn copy được"; ước lượng lại | P6, P11, 11, 13 |
+| P4a | Licensed "chưa cấu hình" = lỗi dừng, chuyển admin, không retry, không đánh dấu đã trả | P4, 4.4 |
+| P4b | Resolve: bắt buộc lý do + mã tham chiếu chuyển khoản, người resolve khác người tạo lệnh, ghi hash chain; đề xuất phương án duyệt hai người (O11) | P4, 4.8 |
+| P4c | Không đụng luồng hoàn tiền S2 cho tới khi chốt Checkpoint 2B | P4: executor chỉ cho payout |
 
 ---
 
@@ -116,8 +130,11 @@ type Command struct {
     Kind     OpKind
     OrderID  uuid.UUID
     Amount   *big.Int
-    Currency entity.Currency // chỉ VND (Q3)
+    Currency  entity.Currency // chỉ VND (Q3)
+    Recipient string          // người nhận, không phải dữ liệu cá nhân: "payout_account:<uuid>" (F1)
 }
+
+// Fingerprint = SHA-256(kind \n order_id \n amount \n currency \n recipient): cùng command_id phải cùng dấu vân tay
 
 type Status string // SUCCEEDED | FAILED | UNKNOWN
 
@@ -186,21 +203,27 @@ CREATE INDEX idx_provider_cmd_due   ON escrow.provider_commands(next_attempt_at)
 CREATE INDEX idx_provider_cmd_lease ON escrow.provider_commands(lease_until)     WHERE status = 'IN_FLIGHT';
 ```
 
+Migration `0014` (P4) thêm: `account_id UUID REFERENCES payout_accounts` (người nhận chốt lúc tạo command, không đọc lại tài khoản đang dùng lúc trả), `created_by UUID` (admin gây ra command; `NULL` = hệ thống), `resolved_by`, `resolved_at`, `resolution_outcome` (`succeeded`|`failed`), `resolution_reason` (≤ 500), `resolution_ref` (≤ 128), CHECK `resolved_by IS DISTINCT FROM created_by`.
+
 - `command_id` sinh một lần khi tạo command, **không bao giờ đổi**. Mọi lần gửi lại và mọi lần hỏi đều dùng nó.
 - `SUCCEEDED` là trạng thái cuối. Partial unique index + row lock bảo đảm không có hai command thành công cho một payout/refund.
-- Một command mới (command_id mới) cho cùng payout/refund chỉ được tạo sau khi command cũ `FAILED`, tức provider đã nói rõ là không thực hiện.
+- **`FAILED` chỉ do admin resolve** (vòng 4): admin xác nhận tiền chưa đi. Mọi kết cục không thành công mà máy không tự hết được (reject, "chưa cấu hình", Lookup báo thất bại, vượt số lần gửi/hỏi) đều vào `NEEDS_ADMIN`. Nhờ đó không có vòng lặp "tạo command → bị từ chối → tạo command mới".
+- Một command mới (command_id mới) cho cùng payout chỉ được tạo sau khi command cũ `FAILED`; command mới mang `created_by` = admin đã resolve `failed`, nên lần resolve sau phải là người khác.
 
 ### 4.4 Executor và reconcile (escrow-worker)
 
-Hằng số: `PROVIDER_CALL_TIMEOUT = 30s`, `PROVIDER_LEASE = 60s`; `config.Load` từ chối nếu timeout ≥ lease. `PROVIDER_MAX_SENDS = 5`, `PROVIDER_MAX_LOOKUPS = 10`.
+Hằng số (env): `PROVIDER_CALL_TIMEOUT = 30s`, `PROVIDER_LEASE = 60s`; `config.Load` từ chối nếu timeout ≥ lease. `PROVIDER_MAX_SENDS = 5`, `PROVIDER_MAX_LOOKUPS = 10`. Executor chỉ chạy khi `ESCROW_PROVIDER ≠ manual`, và dùng **giờ thật** (lease, backoff là chuyện process sống/chết, không phải giờ demo).
+
+**Phạm vi P4 (P4c): chỉ payout VND.** Refund vẫn đi luồng admin `mark-executed` ở mọi chế độ cho tới khi owner chốt Checkpoint 2B (O4).
 
 ```
 Mỗi 10 s:
 
 A. Tạo command (một transaction):
-   payout SCHEDULED đã tới hạn + seller có payout account + chưa có command sống
-   refund "sẵn sàng chuyển" + chưa có command sống
-   → INSERT provider_commands(command_id = uuid mới, status PENDING, next_attempt_at = now)
+   payout SCHEDULED, VND, seller có payout account BANK đang dùng, chưa có command khác FAILED
+   (refund: sau Checkpoint 2B)
+   → INSERT provider_commands(command_id = uuid mới, account_id, status PENDING, next_attempt_at = now)
+     ON CONFLICT DO NOTHING (partial unique index chặn hai worker cùng tạo)
 
 B. Gửi (mỗi command một transaction ngắn rồi gọi ngoài transaction):
    1. SELECT … WHERE status = 'PENDING' AND next_attempt_at ≤ now FOR UPDATE SKIP LOCKED LIMIT 20
@@ -211,33 +234,38 @@ B. Gửi (mỗi command một transaction ngắn rồi gọi ngoài transaction)
       ErrRetryable  → PENDING, next_attempt_at = now + backoff(sends): 10s, 30s, 90s, 270s
                       (provider khẳng định chưa thực hiện, gửi lại cùng command_id là an toàn)
       UNKNOWN / hết timeout / lỗi mạng → UNKNOWN, next_attempt_at = now
-      ErrRejected / ErrProviderNotConfigured → FAILED, last_error
+      ErrRejected / ErrProviderNotConfigured → NEEDS_ADMIN, last_error (dừng, không retry, payout giữ SCHEDULED)
       sends ≥ PROVIDER_MAX_SENDS mà vẫn ErrRetryable → NEEDS_ADMIN
 
 C. Thu hồi lease (một câu UPDATE):
    status = 'IN_FLIGHT' AND lease_until < now → UNKNOWN
    (worker chết hoặc treo giữa chừng: KHÔNG gửi lại, chuyển cho reconcile)
 
-D. Reconcile:
-   SELECT … WHERE status = 'UNKNOWN' AND next_attempt_at ≤ now FOR UPDATE SKIP LOCKED
-   → provider.Lookup(command_id), lookups += 1
+D. Reconcile (nhận việc bằng cách đẩy next_attempt_at, không giữ transaction trong lúc gọi mạng):
+   UPDATE … SET lookups += 1, next_attempt_at = now + 30s WHERE status = 'UNKNOWN' AND next_attempt_at ≤ now
+     (chọn bằng FOR UPDATE SKIP LOCKED) RETURNING …; commit
+   → provider.Lookup(command_id); ghi kết quả chỉ khi command còn UNKNOWN và lookups chưa đổi
       found, SUCCEEDED → áp dụng (mục 4.5), SUCCEEDED
-      found, FAILED    → FAILED
-      found=false      → PENDING (provider chưa từng nhận lệnh; gửi lại cùng command_id ở bước B)
-      lỗi Lookup       → giữ UNKNOWN, next_attempt_at = now + 30s
+      found, FAILED    → NEEDS_ADMIN
+      found=false      → PENDING (provider chưa từng nhận lệnh; gửi lại cùng command_id ở bước B);
+                         sends ≥ PROVIDER_MAX_SENDS → NEEDS_ADMIN
+      ErrProviderNotConfigured → NEEDS_ADMIN
+      lỗi Lookup       → giữ UNKNOWN (đã hẹn lại 30 s ở bước nhận việc)
       lookups ≥ PROVIDER_MAX_LOOKUPS → NEEDS_ADMIN
 ```
 
 - Executor (bước B) **không bao giờ** gửi lại một command đã `IN_FLIGHT` hay `UNKNOWN`. Chỉ reconcile, sau khi Lookup trả "chưa nhận", mới đưa command về `PENDING`.
 - Ghi kết quả ở B3 chỉ áp khi command còn `IN_FLIGHT` (`UPDATE … WHERE status = 'IN_FLIGHT'`). Nếu lease đã bị thu hồi trong lúc gọi (không xảy ra khi timeout 30 s < lease 60 s, nhưng vẫn chặn), kết quả muộn bị bỏ qua và reconcile tự hỏi lại.
-- "Sẵn sàng chuyển" của refund hiện là `REQUESTED`; khi S2 (plan SePay Phần 4) được làm thì là `APPROVED` (O4, chờ 2B).
 - Payout của seller chưa có payout account: không tạo command, payout giữ `SCHEDULED`.
-- `NEEDS_ADMIN`: admin kiểm phía provider rồi chốt `SUCCEEDED` (kèm ref) hoặc `FAILED` qua `POST /admin/provider-commands/:id/resolve` (có audit).
-- Metric: `escrow_provider_commands{status}` (gauge từ DB), `escrow_provider_calls_total{op,result}`.
+- `NEEDS_ADMIN`: admin kiểm phía provider rồi resolve (mục 4.8).
+- Metric: gauge từ DB `escrow_provider_commands_needs_admin`, `escrow_provider_commands_unknown` (package metrics hiện chỉ có gauge không nhãn); counter `escrow_provider_calls_total{op,result}`.
+- Khi `ESCROW_PROVIDER ≠ manual`: `POST /admin/payouts/:id/mark-executed` → 409 `PROVIDER_MANAGED`. Refund `mark-executed` giữ nguyên (P4c).
 
 ### 4.5 Áp dụng kết quả thành công
 
-Dùng lại phần sau kiểm quyền của `MarkPayoutPaid` / `MarkRefundExecuted` (tách thành hàm nội bộ): ledger, `order_events`, outbox `escrow.payout_paid` / `escrow.refunded`, đổi trạng thái payout/refund. `executed_ref = provider_ref`, actor `system`. Không viết lại logic ledger.
+Dùng lại phần sau kiểm quyền của `MarkPayoutPaid` (tách thành hàm nội bộ): ledger, outbox `escrow.payout_paid`, đổi trạng thái payout. `executed_ref = provider_ref`, `executed_by = NULL` (hệ thống), `account_id` = tài khoản chốt trong command. Không viết lại logic ledger.
+
+Thêm vào hash chain của đơn một **event ghi chú** (`from_status = to_status` = trạng thái hiện tại, actor `system`, `evidence_hash` = SHA-256 của JSON chuẩn `{command_id, kind, payout_id, provider_ref}`). Hiện payout trả tay không ghi `order_events`; P4 chỉ ghi cho payout qua provider và cho resolve, không đổi luồng tay.
 
 ### 4.6 `SandboxEscrowProvider` và fault injection
 
@@ -251,7 +279,7 @@ type SandboxStore interface {
 }
 ```
 
-Bảng (cùng migration với 4.3): `escrow.sandbox_operations(command_id PK, kind, amount NUMERIC(78,0), provider_ref, executed_at)`, `escrow.sandbox_faults(kind PK, mode, remaining, latency_ms)`.
+Bảng (cùng migration với 4.3): `escrow.sandbox_operations(command_id PK, kind, amount NUMERIC(78,0), provider_ref, executed_at)`, `escrow.sandbox_faults(kind PK, mode, remaining, latency_ms)`. `0014` thêm `sandbox_operations.fingerprint` (32 byte): gửi lại cùng `command_id` mà dấu vân tay khác → `ErrIdempotencyConflict` (một `ErrRejected`), không thực hiện (F1).
 
 | Mode | `Execute` | `Lookup` sau đó |
 |---|---|---|
@@ -260,7 +288,8 @@ Bảng (cùng migration với 4.3): `escrow.sandbox_operations(command_id PK, ki
 | `timeout_then_not_done` | không ghi, chờ quá timeout | found=false |
 | `error_5xx` | không ghi, `ErrRetryable` | found=false |
 | `reject_4xx` | không ghi, `ErrRejected` | found=false |
-| `latency:<ms>` | ngủ `ms` (≤ 10 000) rồi như `ok` | found, SUCCEEDED |
+| `success_response_lost` (F2) | ghi execution rồi trả lỗi mạng ngay (không phải lỗi sentinel) | found, SUCCEEDED |
+| `latency` + `latency_ms` | ngủ `ms` (≤ 10 000) rồi như `ok`; ctx hết trước thì UNKNOWN, không thực hiện | found, SUCCEEDED / found=false |
 
 Hai mode timeout chờ thật tới khi `ctx` hết hạn, để test đi đúng nhánh timeout của executor. Test đặt timeout ngắn (vd. 200 ms / lease 400 ms) qua config.
 
@@ -273,12 +302,23 @@ Hai mode timeout chờ thật tới khi `ctx` hết hạn, để test đi đúng
 3. Mỗi `command_id` có tối đa một dòng `sandbox_operations`; mỗi payout/refund có tối đa một command `SUCCEEDED` (S5 "không giải ngân hai lần").
 4. `VerifyChain` của mọi đơn trả -1 sau mỗi kịch bản.
 
+### 4.8 Resolve `NEEDS_ADMIN` (P4b)
+
+`POST /admin/provider-commands/:id/resolve {outcome: succeeded|failed, reason, transfer_ref}`, role `ADMIN`; `GET /admin/provider-commands?status=NEEDS_ADMIN` để tìm.
+
+- Chỉ resolve command `NEEDS_ADMIN`; khác → 409 `INVALID_STATE`.
+- `reason` 10–500 ký tự và `transfer_ref` 1–128 ký tự **bắt buộc cho cả hai kết cục**: `succeeded` = mã giao dịch chuyển khoản đã thực hiện; `failed` = mã tra soát/ticket của provider xác nhận chưa chuyển.
+- Người resolve **khác** `created_by` của command (403 `SAME_ACTOR`; CHECK ở DB chặn lần nữa). Command do hệ thống tạo (`created_by NULL`) thì admin nào cũng được.
+- `succeeded` → áp dụng như 4.5 với `executed_by` = người resolve, `executed_ref = transfer_ref`. `failed` → `FAILED`; lượt executor sau tạo command mới với `created_by` = người resolve.
+- Mỗi resolve ghi event ghi chú vào hash chain của đơn (actor `admin`, `evidence_hash` = SHA-256 của JSON chuẩn `{command_id, outcome, reason_sha256, transfer_ref_sha256, resolved_by}`); proof công khai chỉ thấy hash. Lý do và mã tham chiếu không vào log.
+- Duyệt hai người: chưa làm, chờ owner chọn phương án ở CHECKPOINT_LOG P4 (O11).
+
 ---
 
 ## 5. Đồng hồ demo và banner
 
-- `POST /dev/clock {advance_seconds}` (escrow-service, chỉ development/test). Chỉ tiến, không lùi. Offset ở `escrow.dev_clock` (một dòng).
-- `now()` của usecase escrow (service và worker) = `time.Now() + offset`, offset đọc lại từ DB tối đa mỗi giây. Ngoài development/test không có route và không đọc offset.
+- `POST /dev/clock {advance_seconds}` (escrow-service, chỉ development/test, role `ADMIN`), `GET /dev/clock` trả offset + giờ demo. Chỉ tiến, không lùi; một lần tối đa 400 ngày. Offset ở `escrow.dev_clock` (một dòng).
+- `now()` của usecase escrow (service và worker) = `time.Now() + offset`, offset đọc lại từ DB tối đa mỗi giây (đọc lỗi thì giữ offset cũ). Ngoài development/test không có route và không đọc offset. Executor (4.4) và chữ ký webhook dùng giờ thật.
 - dispute-service không tua giờ: mọi thời hạn đã là env (`RESPONSE_WINDOW`, `REVIEW_SLA`, `APPEAL_WINDOW`, …, cộng `FIX_DELIVERY_MAX` mới ở mục 7). Stack demo đặt vài phút.
 - Banner N5: `GET /orders/payment-methods` thêm `sandbox: true` khi `ESCROW_PROVIDER = sandbox` hoặc SePay dùng secret Test; web hiện "Môi trường thử nghiệm — giao dịch mô phỏng, không có tiền thật." ở checkout, đơn hàng, trang staff.
 
@@ -378,7 +418,13 @@ Hiện tại buyer chấp nhận offer thì case đóng ngay `favor_seller`, tr�
 
 Bản sửa là **asset con** do chính seller upload với `parent_asset_id` = asset của đơn (luồng `NEW_VERSION` có sẵn: verdict `NEW_VERSION` có `parent_asset_id` → `PASSED`), rồi seller ký `register()` cho `contentHash` mới trên `AssetRegistry` → `REGISTERED`. Đi qua đủ ClamAV, kiểm zip, similarity như mọi asset. `CheckIntegrity` đã nhận `{case_id, asset_id}` nên kiểm R1 bản sửa chỉ cần gửi `asset_id` của asset con; **không cần thêm trường `version`**.
 
-**Mốc nộp (O8):** `assets.created_at` của asset con, tức lúc seller upload, không phải lúc R1 xong. asset-service phát `asset.version_submitted {asset_id, parent_asset_id, owner_id, submitted_at}` qua outbox trong cùng transaction tạo asset con (chỉ khi có `parent_asset_id`), và `asset.version_registered` / `asset.version_rejected {asset_id, parent_asset_id}` khi asset con tới `REGISTERED` hoặc `REJECTED`/`FAILED`.
+**"Nộp" (O9, vòng 4) = upload asset con + ký hash.** Upload mà chưa ký thì không tính. "Ký" là lúc asset-service nhận tx `register()` của seller qua `POST /assets/:id/register-tx` có sẵn (asset → `REGISTERING`). Mọi mốc là **giờ DB lúc API nhận** (`now()` của Postgres asset-service, không lấy giờ client hay giờ app); P6 kiểm `assets.created_at` có đang lấy giờ DB không, nếu không thì sửa.
+
+asset-service phát một routing key cho asset con (chỉ khi có `parent_asset_id`), qua outbox, cùng transaction với bước đổi trạng thái tương ứng:
+
+`asset.version_progress {asset_id, parent_asset_id, owner_id, stage, uploaded_at, ready_at, signed_at, at}`, `stage` ∈ `uploaded` (tạo asset con) · `ready_to_sign` (`PASSED`, seller ký được) · `signed` (nhận tx, `REGISTERING`) · `registered` · `rejected` (`REJECTED`/`FAILED`/tx revert).
+
+dispute-service chiếu các mốc này vào case (`fix_asset_id`, `fix_uploaded_at`, `fix_ready_at`, `fix_signed_at`, `fix_stage`). Không đọc DB của asset-service.
 
 ### 7.2 Máy trạng thái case
 
@@ -386,14 +432,13 @@ Bản sửa là **asset con** do chính seller upload với `parent_asset_id` = 
 AWAITING_SELLER ─offer(fix_due_at)─▶ NEGOTIATING ─buyer chấp nhận─▶ AWAITING_FIX            (mới)
                                                  ─buyer từ chối──▶ ANALYZING               (như cũ)
 
-AWAITING_FIX  ─asset.version_submitted, submitted_at ≤ fix_due_at─▶ FIX_SUBMITTED          (mới)
-AWAITING_FIX  ─now > fix_due_at + FIX_EVENT_LAG─▶ APPEAL_WINDOW favor_buyer   R8_FIX_OVERDUE
+AWAITING_FIX  ─version_progress signed, đúng hạn (bảng 7.3)─▶ FIX_SUBMITTED              (mới)
+AWAITING_FIX  ─tới fix_due_at + FIX_EVENT_LAG, kiểm lại DB─▶ (bảng 7.3): R8 · ân hạn · staff
 
-FIX_SUBMITTED ─asset.version_registered─▶ gửi dispute.analysis_requested{asset_id = asset con}
+FIX_SUBMITTED ─version_progress registered─▶ gửi dispute.analysis_requested{asset_id = asset con}
 FIX_SUBMITTED ─R1/R2/R3 qua─▶ FIX_REVIEW, review_due_at = now + FIX_REVIEW_WINDOW         (mới)
-FIX_SUBMITTED ─R1/R2/R3 trượt, hoặc asset.version_rejected─▶ AWAITING_FIX  (coi như chưa giao)
-                 (đã quá fix_due_at thì AdvanceDue áp R8 ngay ở lượt sau)
-FIX_SUBMITTED ─now > fix_due_at + FIX_PROCESSING_GRACE─▶ APPEAL_WINDOW favor_buyer   R8 (nộp nhưng không xong)
+FIX_SUBMITTED ─R1/R2/R3 trượt, hoặc version_progress rejected─▶ AWAITING_FIX  (coi như chưa giao)
+FIX_SUBMITTED ─hết ân hạn mà hệ thống chưa xong─▶ IN_REVIEW (staff), không áp R8
 
 FIX_REVIEW ─buyer đồng ý─────────────────▶ CLOSED favor_seller          (agreement "fix_accepted")
 FIX_REVIEW ─now > review_due_at──────────▶ APPEAL_WINDOW favor_seller   R9_FIX_REVIEW_TIMEOUT
@@ -406,19 +451,29 @@ FIX_REVIEW ─buyer từ chối (lý do + ≥ 1 evidence)─▶ IN_REVIEW, four_
 | `FIX_DELIVERY_MAX` (giới hạn `fix_due_at` khi offer, cùng mức 30 ngày hiện có) | 30 ngày | vài phút |
 | `FIX_REVIEW_WINDOW` (buyer kiểm bản sửa) | **72h** | vài phút |
 | `FIX_REMINDER_BEFORE` (nhắc seller) | **24h** | 1 phút |
-| `FIX_EVENT_LAG` (chờ event nộp tới muộn qua queue trước khi áp R8) | 10 phút | 10 giây |
-| `FIX_PROCESSING_GRACE` (đã nộp đúng hạn nhưng chưa `REGISTERED`/R1) | 24h | vài phút |
+| `FIX_EVENT_LAG` (chờ event tới muộn qua queue trước khi quyết) | **10 phút** (O9) | 10 giây |
+| `FIX_PROCESSING_GRACE` (ân hạn khi phần đang chờ là của hệ thống) | **24h** (O9) | vài phút |
 
 ### 7.3 Quy tắc
 
-- **Tiền:** đơn giữ `DISPUTED` suốt thời gian chờ và kiểm; escrow không đổi gì. `dispute.resolved` chỉ phát khi CLOSED/FINAL, như cũ. favor_buyer → escrow tạo refund như mọi dispute; ở stack demo (`ESCROW_PROVIDER=sandbox`) refund **đi qua executor** (P4), ở `manual` admin thực thi như hiện nay. Không có đường tiền riêng cho R8.
-- **Hạn theo lúc nộp (O8):** chỉ `submitted_at ≤ fix_due_at` mới tính là nộp đúng hạn; event tới sau mà `submitted_at` vượt hạn thì bỏ qua và ghi note vào case. `FIX_EVENT_LAG` tránh áp R8 lên một bản nộp sát hạn mà event còn trên queue. Event đúng hạn tới sau khi R8 đã áp (lag lớn hơn mức chờ) → ghi note; seller dùng appeal.
-- **Nộp lại:** bản sửa trượt R1/R2/R3 hoặc bị asset-service từ chối = chưa giao; case về `AWAITING_FIX`, seller upload asset con khác nếu còn hạn. Không giới hạn số lần, hạn đã chặn. Mỗi lần trượt gửi thông báo cho seller kèm hạn còn lại.
-- **Nhắc hạn (O8):** `AdvanceDue` quét `AWAITING_FIX` có `fix_due_at − FIX_REMINDER_BEFORE ≤ now` và `fix_reminded_at IS NULL` → ghi `fix_reminded_at`, outbox `dispute.fix_due_soon {case_no, seller_id, fix_due_at}`. notification-service bind thêm `dispute.fix_due_soon` và `dispute.fix_not_accepted` (hiện chỉ nhận event của job-service) và tạo thông báo cho seller.
-- **Buyer kiểm (a'):** khi vào `FIX_REVIEW`, outbox `dispute.fix_ready {case_id, order_id, buyer_id, fix_asset_id, review_due_at}` → asset-service cấp entitlement `stage = inspect` cho asset con (nguồn = order của đơn), buyer xem chỉ đọc có watermark (mục 11) nhưng **không tải được**. Seller thắng → `dispute.resolved` thêm `fix_asset_id` → asset-service nâng lên `full`. Buyer thắng → refund thu hồi quyền theo order như hiện nay; P6 kiểm việc thu hồi theo order có gồm asset con.
+**Quyết định ở hạn (O9).** Job chạy lúc `fix_due_at + FIX_EVENT_LAG`. Trước khi quyết, nó **đọc lại case từ DB của dispute-service trong transaction có khoá dòng**, không dùng giá trị đã nạp trước đó. Rồi xét asset con tốt nhất (đi xa nhất) có `uploaded_at ≤ fix_due_at`:
+
+| Tại thời điểm `fix_due_at`, phần đang chờ là | Ví dụ | Kết quả |
+|---|---|---|
+| không có asset con nào upload trước hạn | seller không nộp | **R8** |
+| của **seller**: đã `ready_to_sign` trước hạn nhưng chưa ký trước hạn | seller quên ký | **R8** |
+| của **hệ thống**: upload trước hạn nhưng `ready_at > fix_due_at` (ClamAV/similarity còn chạy lúc hạn) | detection chậm | **ân hạn** tới `fix_due_at + FIX_PROCESSING_GRACE`; seller phải ký trong ân hạn |
+| của **hệ thống**: đã ký trước hạn, tx chưa xác nhận hoặc R1 chưa xong | Anvil/Fuji chậm | **ân hạn** |
+
+**Hết ân hạn:** nếu phần đang chờ vẫn là của hệ thống (chưa `ready_to_sign`, `REGISTERING`, R1 chưa có kết quả) → `IN_REVIEW` cho staff, ghi lý do `system_pending`, **không áp R8**. Nếu phần đang chờ đã chuyển sang seller (ready trong ân hạn nhưng không ký) → R8.
+
+- **Tiền:** đơn giữ `DISPUTED` suốt thời gian chờ và kiểm; escrow không đổi gì. `dispute.resolved` chỉ phát khi CLOSED/FINAL, như cũ. favor_buyer → escrow tạo refund như mọi dispute. Refund qua executor chờ Checkpoint 2B (mục 4.4, vòng 4): tới lúc đó R8 refund đi luồng admin hiện tại. Không có đường tiền riêng cho R8.
+- **Nộp lại:** bản sửa trượt R1/R2/R3 hoặc bị asset-service từ chối = chưa giao; case về `AWAITING_FIX`, seller upload asset con khác nếu còn hạn (trượt sau hạn thì không còn hạn → R8 ở lượt quét sau; đây là lỗi của bản nộp, không phải hệ thống chậm). Không giới hạn số lần, hạn đã chặn.
+- **Nhắc hạn (O8, vòng 4):** `AdvanceDue` quét `AWAITING_FIX` có `fix_due_at − FIX_REMINDER_BEFORE ≤ now` và `fix_reminded_at IS NULL` → ghi `fix_reminded_at`, outbox `dispute.fix_due_soon {case_no, seller_id, fix_due_at}`; bản sửa trượt → outbox `dispute.fix_not_accepted {case_no, seller_id, reason, fix_due_at}`. Web hiện **đếm ngược** tới `fix_due_at` (và tới hết ân hạn nếu đang ân hạn) ở trang case của seller và buyer (P9). notification-service nhận các event này: **backlog** ([2026-11-05-dispute-fix-notifications.md](../backlog/2026-11-05-dispute-fix-notifications.md)).
+- **Buyer kiểm (a'):** khi vào `FIX_REVIEW`, outbox `dispute.fix_ready {case_id, order_id, buyer_id, fix_asset_id, review_due_at}` → asset-service cấp entitlement `stage = inspect` cho asset con (nguồn = order của đơn), buyer xem chỉ đọc (mục 11) nhưng **không tải được**. Seller thắng → `dispute.resolved` thêm `fix_asset_id` → asset-service nâng lên `full`. Buyer thắng → refund thu hồi quyền theo order như hiện nay; P6 kiểm việc thu hồi theo order có gồm asset con. Log xem (mục 11) là bằng chứng khi buyer từ chối.
 - **Buyer từ chối (a'):** phải có lý do và ít nhất 1 evidence (cùng giới hạn của appeal). Case sang `IN_REVIEW` với `four_eyes = true`: luôn qua `AWAITING_APPROVAL` dù số tiền dưới ngưỡng moderator; cả người quyết và người duyệt ký EIP-712 (mục 6). **Không có offer fix lần 2:** `SellerRespond` chỉ cho offer ở `AWAITING_SELLER`, và không có cạnh nào quay lại đó (cạnh `AWAITING_SELLER → NEGOTIATING` là đường duy nhất). Test khẳng định điều này.
 - **Appeal (O8):** R8 và R9 đi qua `APPEAL_WINDOW` như mọi luật tự động nên bên thua (seller với R8, buyer với R9) appeal được theo luật có sẵn. Đóng do buyer đồng ý là agreement nên không appeal.
-- **Hash chain (O8):** mọi bước trên đi qua `transition()` nên đều có `case_events` (luật trong `action`/summary, hash payload: `fix_asset_id`, `submitted_at`, kết quả R1), được neo cùng Merkle root của dispute. Phía escrow, refund ghi `order_events` như cũ.
+- **Hash chain (O8):** mọi bước trên đi qua `transition()` nên đều có `case_events` (luật trong `action`/summary, hash payload: `fix_asset_id`, các mốc `uploaded_at`/`ready_at`/`signed_at`, kết quả R1, lý do ân hạn), được neo cùng Merkle root của dispute. Phía escrow, refund ghi `order_events` như cũ.
 - **Nhiều buyer cùng asset:** mỗi case `AWAITING_FIX` của cùng seller và asset cha nhận cùng một asset con, xử lý độc lập.
 - **Buyer không vừa ý sau khi đã đồng ý:** vẫn còn khiếu nại sau hoàn tất (mục 8).
 
@@ -427,7 +482,7 @@ FIX_REVIEW ─buyer từ chối (lý do + ≥ 1 evidence)─▶ IN_REVIEW, four_
 1. dispute → seller offer fix → buyer chấp nhận → `AWAITING_FIX`.
 2. Seller upload asset con + ký hash mới → `FIX_SUBMITTED` → `REGISTERED` → R1 qua → `FIX_REVIEW`; buyer xem chỉ đọc.
 3. Nhánh: buyer đồng ý → CLOSED favor_seller → đơn `COMPLETED`, buyer có quyền `full` trên asset con · hết 72h → R9 → appeal window → CLOSED favor_seller · buyer từ chối → staff hai người ký → kết quả bất kỳ.
-4. Nhánh lỗi: bản sửa trượt R1 → `AWAITING_FIX` → nộp lại đúng hạn → tiếp bước 2 · không nộp → nhắc 24h trước → quá hạn → R8 → appeal window → CLOSED favor_buyer → refund qua executor → `REFUNDED`.
+4. Nhánh lỗi: bản sửa trượt R1 → `AWAITING_FIX` → nộp lại đúng hạn → tiếp bước 2 · không nộp → nhắc 24h trước → quá hạn → R8 → appeal window → CLOSED favor_buyer → refund → `REFUNDED` · upload sát hạn, detection còn chạy lúc hạn → ân hạn → seller ký trong ân hạn → tiếp bước 2 · tx chưa xác nhận hết ân hạn → staff.
 
 ## 8. Khiếu nại sau hoàn tất (Q7, O3)
 
@@ -473,17 +528,21 @@ Kiểm ở asset-service lúc nhận `payment.completed`, trước khi cấp quy
 
 ## 11. Giao hàng tối thiểu (Q8, O2)
 
-**Tách hai phần (vòng 3):** buyer kiểm bản sửa (mục 7, (a')) cần xem chỉ đọc, nên **lõi xem** (`entitlements.stage`, hai endpoint inspect, giới hạn đọc zip) chuyển lên **P6** và không cắt được. Phần còn lại (cờ `DELIVERY_MODE` chặn tải bản gốc trước `escrow.completed`, đếm slide pptx) giữ ở P11, cắt được. Watermark là phần web, ở P9.
+**Tách hai phần (O10, vòng 4):** buyer kiểm bản sửa (mục 7, (a')) cần xem chỉ đọc, nên **lõi xem** (`entitlements.stage`, endpoint inspect cho code + PDF, log truy cập, giới hạn xem) chuyển lên **P6** và **không cắt được**. Watermark, UI xem, cờ `DELIVERY_MODE` (chặn tải bản gốc trước `escrow.completed`) và đếm slide pptx ở P11.
+
+**Hạn chế phải nói rõ (ADR-038 D11):** xem chỉ đọc **vẫn copy được** (chụp màn hình, chép tay, đọc lưu lượng mạng). Inspect, watermark và log chỉ răn đe và để lại bằng chứng; chúng không ngăn được việc lấy nội dung đã xem.
 
 | Mục | Thiết kế |
 |---|---|
 | Cờ | `DELIVERY_MODE = immediate \| inspect_then_download` ở asset-service; **mặc định `immediate`** (hành vi M03), stack demo đặt `inspect_then_download`. Cắt phase thì không đổi gì |
 | Quyền | `entitlements` thêm `stage` (`inspect` \| `full`), dữ liệu cũ = `full` (**P6**). Bản sửa: `dispute.fix_ready` → `inspect`, `dispute.resolved` favor_seller có `fix_asset_id` → `full` (**P6**). Bản gốc khi `inspect_then_download`: `payment.completed` → `inspect`; `escrow.completed` → `full` (asset-service bind thêm routing key) (**P11**); refund thu hồi như cũ |
 | Tải | `IssueDownload` chỉ khi `stage = full` (hoặc chủ asset) |
-| Xem | `GET /assets/:id/inspect/tree`, `GET /assets/:id/inspect/file?path=` cho buyer `inspect`/`full`. **Code:** file text theo whitelist đuôi, ≤ 512 KB, UTF-8, `text/plain`. **Slide:** `.pdf` trong gói, ≤ 10 MB, `inline`, `Cache-Control: no-store`, render bằng pdf.js (đã có). File khác chỉ hiện tên. Mỗi lượt xem ghi `asset_download_audit` `reason = inspect` |
+| Xem (**P6**) | `GET /assets/:id/inspect/tree`, `GET /assets/:id/inspect/file?path=&from=&to=` cho buyer `inspect`/`full`. **Code:** file text theo whitelist đuôi, UTF-8, `text/plain`, trả theo **khoảng dòng** (tối đa 500 dòng một lần), để server đo được đã xem bao nhiêu. **Slide:** `.pdf` trong gói, ≤ 10 MB, `inline`, `Cache-Control: no-store`, render bằng pdf.js (đã có). File khác chỉ hiện tên |
+| Log truy cập (**P6**, O10) | Bảng append-only `asset.inspect_access_log(id, asset_id, account_id, order_id, path, kind code\|pdf, from_line, to_line, total_lines, at)` (trigger cấm UPDATE/DELETE). **% đã xem** do server đo: code = số dòng khác nhau đã trả / tổng số dòng của các file text; PDF = đã trả cả file hay chưa (server không biết trang nào được đọc; số trang web báo về chỉ ghi kèm nhãn `client_reported`, không dùng để quyết). Làm bằng chứng dispute: khi buyer từ chối bản sửa hoặc mở dispute, dispute-service gửi `dispute.inspect_summary_requested {case_id, asset_id, account_id}`; asset-worker trả `asset.inspect_summary {files_viewed, lines_viewed, lines_total, pct, pdf_served, first_at, last_at}`; dispute lưu như evidence hệ thống (hash vào `case_events`). Không đọc chéo DB |
+| Giới hạn xem (**P6**, O10) | Env asset-service: `INSPECT_MAX_FILES` = 200 file khác nhau mỗi (buyer, asset), `INSPECT_MAX_LINES_PER_DAY` = 20 000 dòng mỗi (buyer, asset), `INSPECT_MAX_PDF_PER_DAY` = 20 lượt tải PDF. Vượt → 429 `INSPECT_LIMIT`, có ghi log. Giới hạn đọc zip như M03 (`go-filescan`) |
 | Đếm slide (O2) | Với mỗi `X.pptx` trong gói, server mở pptx (zip lồng trong zip, giới hạn kích thước) và đếm entry `ppt/slides/slideN.xml`; tree trả `slide_count` + PDF cùng tên `X.pdf` nếu có. Web lấy số trang PDF từ pdf.js; **lệch, hoặc không có PDF cùng tên → cảnh báo buyer** "Bản PDF có thể không khớp file trình chiếu gốc (N slide / M trang)". Render pptx trên server: backlog |
-| Watermark | lớp phủ trên web: tên tài khoản buyer + thời điểm, lặp chéo vùng xem |
-| Giới hạn ghi rõ | Xem được thì sao chép được; watermark chỉ răn đe, truy vết. Không render HTML/Markdown (chống XSS); giới hạn số file/kích thước khi đọc zip; dùng lại `go-filescan` |
+| Watermark (**P11**) | lớp phủ trên web: tên tài khoản buyer + thời điểm, lặp chéo vùng xem |
+| An toàn hiển thị | Không render HTML/Markdown (chống XSS); `nosniff`; giới hạn số file/kích thước khi đọc zip |
 
 ---
 
@@ -494,10 +553,11 @@ Quy tắc (ADR-038 D12): **số migration = số lớn nhất đang có của se
 | Phase | Service | Nội dung |
 |---|---|---|
 | P3 | escrow | `provider_commands`, `sandbox_operations`, `sandbox_faults` |
-| P4 | escrow | `dev_clock` |
+| P3 | escrow | (đã áp) `0013_provider_commands` |
+| P4 | escrow | `0014`: `dev_clock`; `sandbox_operations.fingerprint`; mode `success_response_lost`; `provider_commands` thêm `account_id`, `created_by`, cột resolve |
 | P5 | dispute | `arbiter_wallets` (6.3, có trigger cấm DELETE và chỉ điền một lần); `decisions` thêm `signer_address`, `arbiter_wallet_id`, `signature`, `typed_data_hash`, `amount`, `nonce`, `deadline`; `decision_nonces(signer, nonce)` UNIQUE |
-| P6 | dispute | trạng thái `AWAITING_FIX`, `FIX_SUBMITTED`, `FIX_REVIEW`; cột `fix_due_at` (nếu chưa tách khỏi `offer` JSONB), `fix_asset_id`, `fix_submitted_at`, `fix_reminded_at`, `review_due_at`, `four_eyes` |
-| P6 | asset | `entitlements.stage`; outbox event `asset.version_submitted/registered/rejected` (không cần bảng mới nếu outbox có sẵn) |
+| P6 | dispute | trạng thái `AWAITING_FIX`, `FIX_SUBMITTED`, `FIX_REVIEW`; cột `fix_due_at` (nếu chưa tách khỏi `offer` JSONB), `fix_asset_id`, `fix_uploaded_at`, `fix_ready_at`, `fix_signed_at`, `fix_stage`, `fix_grace_until`, `fix_reminded_at`, `review_due_at`, `four_eyes` |
+| P6 | asset | `entitlements.stage`; `inspect_access_log` (append-only); outbox event `asset.version_progress`, `asset.inspect_summary` |
 | P7 | escrow + dispute | `post_release_claims`, CHECK `refunds.reason`; CHECK `cases.kind` thêm `post_release` |
 | P8 | asset | cache kết quả toàn vẹn theo `(asset_id, asset_version)` nếu cần bảng |
 
@@ -513,17 +573,17 @@ Mỗi phase: test viết cùng code, test xanh (không skip), commit Conventiona
 |---|---|---|---|---|
 | **P2** | Test cho những gì đã có: S4 (dispute ↔ auto-complete, 100 vòng song song, `-race`), S6 (7 webhook, có đảo thứ tự), S10, bất biến 4.7 #1 #2 #4, `/dev/*` 404 ngoài development/test | escrow (chỉ test) | mục P2 trong CHECKPOINT_LOG | 1 ngày |
 | **P3** | Interface 4.1, sandbox + fault (4.6), licensed stub, `ESCROW_PROVIDER` + từ chối khởi động (4.2), `POST /dev/faults`, migration | escrow | idempotency theo command_id; từng mode; config | 1,5 ngày |
-| **P4** | Executor + lease + reconcile (4.4), `PROVIDER_MANAGED`, `/admin/provider-commands/:id/resolve`, đồng hồ demo (5), metric | escrow | S1 backend, S5, lease hết hạn → reconcile không gửi lại, bất biến 4.7 #3 | 2 ngày |
+| **P4** | Executor **chỉ cho payout** + lease + reconcile (4.4), `PROVIDER_MANAGED`, resolve có lý do + mã tham chiếu + khác người tạo + hash chain (4.8), fingerprint sandbox, mode `success_response_lost`, đồng hồ demo (5), metric, `make e2e-reset` | escrow | S1 backend, S5, lease hết hạn → reconcile không gửi lại, licensed → admin không retry, bất biến 4.7 #3 | 3 ngày |
 | **P5** | EIP-712 (6), `arbiter_wallets` (domain đăng ký riêng, duyệt khác người, thu hồi không xoá), verify quyết định cũ theo ví hiệu lực lúc ký, go-ethereum v1.17.6 | dispute | S2; chữ ký sai/hết hạn/nonce lặp/ví chưa duyệt/ví đã thu hồi/ví người khác/sửa amount/evidence mới/chữ ký đăng ký dùng làm quyết định/mất role staff; quyết định cũ vẫn verify sau khi thu hồi ví | 3–4 ngày |
-| **P6** | Giao bản sửa (7): `AWAITING_FIX` → `FIX_SUBMITTED` → `FIX_REVIEW`, R8 theo lúc nộp, R9, nhắc 24h (notification-service), buyer từ chối → hai người ký; lõi xem chỉ đọc (11) | dispute + asset + notification | S3 cả 4 nhánh của 7.4; nộp sát hạn event tới muộn; không có offer lần 2; R8 ghi chain + appeal được | 4–5 ngày |
+| **P6** | Giao bản sửa (7): `AWAITING_FIX` → `FIX_SUBMITTED` → `FIX_REVIEW`, "nộp" = upload + ký, bảng quyết định ở hạn + ân hạn → staff, R9, event nhắc 24h qua outbox, buyer từ chối → hai người ký; lõi xem chỉ đọc + log truy cập + giới hạn (11) | dispute + asset | S3 các nhánh của 7.4; event tới muộn; detection chậm → ân hạn; tx kẹt → staff; không có offer lần 2; R8 ghi chain + appeal được; % đã xem; 429 khi vượt giới hạn | 5–6 ngày |
 | **P7** | Khiếu nại sau hoàn tất (8), 409 `USE_POST_RELEASE_CLAIM` | escrow + dispute | S7, S4 nhánh từ chối | 2 ngày |
 | **P8** | S8 + `verify_proof.py`; cảnh báo anchor (10); kiểm toàn vẹn trước cấp quyền (9) | escrow + asset + monitoring | S8, S9 | 1,5 ngày |
-| **P9** | Web: timeline, đếm ngược, nút theo trạng thái (confirm/dispute/claim/chấp nhận offer), trang staff ký quyết định + đăng ký ví, trang verify, banner N5, bảng fault/clock (dev/test) | web | Vitest + UAT tay | 3–4 ngày |
+| **P9** | Web: timeline, đếm ngược (claim window, hạn bản sửa, ân hạn, hạn kiểm), nút theo trạng thái (confirm/dispute/claim/chấp nhận offer/đồng ý hoặc từ chối bản sửa), trang staff ký quyết định + đăng ký ví + resolve provider command, trang verify, banner N5, bảng fault/clock (dev/test) | web | Vitest + UAT tay | 3–4 ngày |
 | **P10** | `scripts/escrow_demo.py S1..S10` (stdlib; tạo staff có ví theo O6), mục E2E mới, CI | e2e | S1–S10 | 1,5 ngày |
-| **P11** | Giao hàng tối thiểu phần còn lại (11): `DELIVERY_MODE`, đếm slide — **cắt được** | asset + web | tải bản gốc bị chặn trước `COMPLETED`, xem được trong window, thu hồi sau refund, cảnh báo slide lệch | 1,5–2 ngày |
+| **P11** | UI xem chỉ đọc + watermark, `DELIVERY_MODE`, đếm slide (11) | asset + web | tải bản gốc bị chặn trước `COMPLETED`, xem được trong window, thu hồi sau refund, cảnh báo slide lệch | 2,5–3 ngày |
 | **P12** | `docs/escrow/REPORT_NOTES.md` | docs | — | 0,5 ngày |
 
-Tổng ~22–27 ngày công; bỏ P11 còn ~20–25.
+**Ước lượng lại (vòng 4):** P2 1 · P3 1,5 · P4 3 · P5 3–4 · P6 5–6 · P7 2 · P8 1,5 · P9 3–4 · P10 1,5 · P11 2,5–3 · P12 0,5 → **~25–29 ngày công** (bản 3: 22–27). Đã xong P2–P3 (2,5). P11 không còn cắt trọn được nếu muốn buyer kiểm bản sửa trên web (O12).
 
 **Kịch bản ↔ phase:** S1 P4 (+ proof P8) · S2 P5 · S3 P6 · S4 P2 + P7 · S5 P4 · S6 P2 · S7 P7 · S8 P8 · S9 P8 · S10 P2. Tất cả chạy lại bằng script ở P10.
 
@@ -534,7 +594,8 @@ Tổng ~22–27 ngày công; bỏ P11 còn ~20–25.
 | # | Câu hỏi | Đề xuất | Chặn |
 |---|---|---|---|
 | O4 | Bước thực thi refund của S2 chuyển sang executor | chờ owner chốt Checkpoint 2B | viết lại plan SePay Phần 4 |
-| O9 | Giá trị mặc định `FIX_PROCESSING_GRACE` = 24h (đã nộp đúng hạn nhưng seller chưa ký `register()` hoặc R1 chưa xong) và `FIX_EVENT_LAG` = 10 phút (mục 7.2). Không có hai mốc này thì một bản nộp kẹt giữ tiền vô hạn, hoặc bản nộp sát hạn bị R8 oan | Đồng ý hai giá trị | P6 |
-| O10 | Lõi xem chỉ đọc (`entitlements.stage` + endpoint inspect) chuyển từ P11 lên P6 và không còn cắt được, vì buyer kiểm bản sửa cần nó (mục 11) | Đồng ý | P6 |
+| O11 | Resolve provider command có cần hai người duyệt không (phương án trong CHECKPOINT_LOG P4) | Phương án A | P4 → P9 |
+| O12 | UI xem chỉ đọc nằm ở P11 (theo vòng 4) nhưng buyer cần nó để kiểm bản sửa (P6). Nếu P11 bị cắt, buyer không có màn hình kiểm. Đề xuất: viewer tối thiểu (cây file + text + pdf.js, chưa watermark) vào P9; watermark, `DELIVERY_MODE`, đếm slide ở P11 vẫn cắt được | Đồng ý đề xuất | P9 |
+| 2B | Refund qua executor (O4) và R8 refund qua executor (O8) chờ Checkpoint 2B; P4 chỉ làm payout | chờ owner | tới khi chốt, refund đi luồng admin |
 
-Đã đóng ở vòng 3: O7 (giữ `arbiter_wallets`, mục 6.3), O8 (R8 có điều kiện, mục 7).
+Đã đóng ở vòng 3: O7 (giữ `arbiter_wallets`, mục 6.3), O8 (R8 có điều kiện, mục 7). Đã đóng ở vòng 4: O9 (mục 7.3), O10 (mục 11).
