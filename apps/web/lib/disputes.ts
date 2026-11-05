@@ -36,6 +36,9 @@ export interface StaffCase {
   amount?: string;
   deadline_at?: string;
   seller_silent: boolean;
+  buyer_accepted_at?: string;
+  seller_accepted_at?: string;
+  awaiting_party?: string;
   policy_version: string;
   created_at: string;
   updated_at: string;
@@ -50,7 +53,7 @@ export interface StaffCase {
 export interface Evidence {
   id: string;
   party: string;
-  kind: 'file' | 'text' | 'url';
+  kind: 'file' | 'screenshot' | 'text' | 'link';
   url?: string;
   text?: string;
   filename?: string;
@@ -76,6 +79,8 @@ export interface CaseDetail {
   evidence: Evidence[] | null;
   decisions: Decision[] | null;
   analyses?: Analysis[] | null;
+  /** The server's business clock when it answered (demo clock in development/test). */
+  now?: string;
 }
 
 export interface TimelineEvent {

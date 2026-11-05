@@ -215,7 +215,7 @@ function EvidenceList({ lang, detail }: { lang: Lang; detail: CaseDetail }) {
               <span className="font-mono text-[11px] text-text-muted pt-0.5">{i + 1}</span>
               <div className="min-w-0 space-y-1">
                 <p className="text-[13px] font-semibold text-text-primary break-words">
-                  {e.kind === 'file' ? e.filename : e.kind === 'url' ? e.url : e.text}
+                  {e.kind === 'file' || e.kind === 'screenshot' ? e.filename : e.kind === 'link' ? e.url : e.text}
                 </p>
                 <p className="text-[11px] text-text-muted">
                   {e.party} · {e.kind} · {formatDayTime(e.created_at)}
@@ -224,7 +224,7 @@ function EvidenceList({ lang, detail }: { lang: Lang; detail: CaseDetail }) {
                 </p>
                 <CopyValue lang={lang} value={b64ToHex(e.content_hash)} display={`sha256 ${shortAddress(b64ToHex(e.content_hash))}`} />
               </div>
-              {e.kind === 'file' && e.scan_status === 'clean' && (
+              {(e.kind === 'file' || e.kind === 'screenshot') && e.scan_status === 'clean' && (
                 <button type="button" aria-label={tr(`Mở ${e.filename}`, `Open ${e.filename}`)} title={tr('Mở qua link 60 giây (được ghi log)', 'Open through a 60 s link (logged)')}
                   onClick={async () => {
                     setErr(null);

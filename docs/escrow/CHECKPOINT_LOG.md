@@ -291,7 +291,7 @@ Bản đầy đủ nằm trong `internal/eip712/eip712_test.go`. `cast wallet si
 - **O14:** có nâng `amqp091-go` lên `v1.14.0` cho cả 7 service (một PR riêng, ngoài workflow escrow) không?
 
 ## P9a — Web cho phần đã có (P3–P5), kéo lên trước theo yêu cầu owner — 2026-11-05
-**Trạng thái:** Chờ duyệt. Đây là một phần của P9 (01_DESIGN §13), làm trước P6–P8 vì owner hỏi "đã có UI chưa, chưa có thì thêm". **P9 chưa xong.** Còn phần buyer/seller (timeline đơn, đếm ngược, nút theo trạng thái, offer, bản sửa), trang verify và trang của moderator.
+**Trạng thái:** Owner duyệt phần 1 (05/11, "Duyệt làm luôn nhé nối api luôn thử nhé") và yêu cầu làm tiếp bốn mục "chưa làm". Phần 2 ở cuối mục này, **chờ duyệt**. Đây là một phần của P9 (01_DESIGN §13), làm trước P6–P8 vì owner hỏi "đã có UI chưa, chưa có thì thêm". **P9 chưa xong.** Còn phần buyer/seller (timeline đơn, đếm ngược, nút theo trạng thái, offer, bản sửa), trang verify và trang của moderator.
 
 **Trước đó:** `DisputeView`, `EscrowView`, `AdminDemoFlows` là mock dữ liệu cứng, không gọi API. Không có UI nào cho `/staff/*`, ví trọng tài, chữ ký EIP-712, provider command hay `/dev/clock`.
 
@@ -337,4 +337,60 @@ Bản đầy đủ nằm trong `internal/eip712/eip712_test.go`. `cast wallet si
 - MODERATOR chưa vào được console: `ClientLayout` chỉ mở Prova Admin cho ADMIN, nên quyết định ≤ 2.000.000 ₫ của moderator vẫn chỉ qua API. Làm ở P9 cùng trang moderator.
 - Chưa chạy `next build`: có `next dev` đang chạy ở cổng 3000 (AGENTS.md: dừng dev trước khi build).
 - `DisputeView`, `EscrowView`, `AdminDemoFlows` (mock) vẫn giữ nguyên, thay ở P9.
+
+### P9a phần 2 — moderator, phía buyer/seller, trang verify, build, UAT trên stack thật — 2026-11-05
+**Đã làm:**
+- **Moderator:** dashboard hiện "Xét xử tranh chấp" và "Ví trọng tài" cho MODERATOR (cùng chỗ với "Duyệt KYC"). ADMIN vẫn dùng Prova Admin.
+- **Buyer/seller:**
+  - "Đơn hàng của tôi" có nút **Chi tiết bảo chứng** (`OrderEscrowDetail`):
+    - tiến trình 3 bước, đếm ngược hạn thanh toán hoặc hạn khiếu nại;
+    - lịch sử hash chain kèm trạng thái neo, dòng tiền (`GET /orders/:id/timeline`);
+    - xác nhận đã nhận, khiếu nại kèm lý do;
+    - link sang case, link "Kiểm chứng trên chain".
+  - Mục "Giao dịch bảo chứng" của dashboard dùng view này thay cho mock `EscrowView`.
+  - "Tranh chấp & Bản quyền" dùng `MyCasesView` thay cho mock `DisputeView`:
+    - danh sách `/me/cases`; trang case có tiến trình 4 bước và đếm ngược;
+    - quyết định, trao đổi, bằng chứng (văn bản, liên kết, tệp qua presigned PUT, quét virus, thử lại khi 503), chuỗi sự kiện;
+    - thao tác theo vai và trạng thái:
+      - seller: hoàn tiền, đề xuất sửa kèm hạn ≤ 29 ngày, hoặc phản đối;
+      - buyer: rút khiếu nại, trả lời đề xuất;
+      - cả hai bên: chấp nhận quyết định;
+      - bên thua: kháng nghị một lần, bắt buộc kèm bằng chứng nộp sau quyết định.
+- **Đồng hồ:** `GET /cases/:no` và `GET /orders/:id` trả thêm `now` theo giờ nghiệp vụ (dispute, escrow; openapi escrow cập nhật). Web đếm ngược từ đó, nên vẫn đúng khi đồng hồ demo chạy trước giờ trình duyệt; buyer/seller không gọi được `/dev/clock`.
+- **Trang `/verify`** (public, ngoài `ClientLayout`): `?order=` / `?case=`.
+  - Trình duyệt tự kiểm cả ba lớp như `verify_proof.py`: hash chain (JSON giống Go, kể cả escape HTML), đường Merkle, tx neo qua RPC người dùng chọn (dữ liệu = root, người gửi = địa chỉ neo, chain id đúng).
+  - Trường địa chỉ neo công bố là tuỳ chọn.
+  - Code: `lib/verifyProof.ts`.
+- **Build:** `next.config` có `distDir` lấy từ `NEXT_DIST_DIR` (mặc định `.next`), để build cạnh `next dev` đang chạy; `.gitignore` bỏ qua `/.next-*/`.
+- Sửa console staff: evidence `link` và `screenshot` hiển thị đúng (backend dùng `link`, không phải `url`).
+
+**Test:**
+- Web: `vitest` **125 file / 1366 test** xanh; `tsc` sạch; eslint sạch trên các file đã sửa.
+- `next build` (production) **thành công**, có route `/verify`.
+- Test mới:
+  - `verifyProof.test.ts`: chạy trên **proof thật** của stack (order 5 sự kiện, case 8 sự kiện, đều đã được `verify_proof.py` báo VERIFIED); sửa một sự kiện → lỗi đúng tại sự kiện đó; tx sai dữ liệu, sai người gửi, revert, sai chain → fail; chưa neo → pending; escape giống Go;
+  - `cases.test.ts`: thao tác theo vai/trạng thái, bên thua, các bước, đếm ngược theo giờ server;
+  - `MyCasesView.test.tsx`: seller phản đối, đếm ngược theo đồng hồ demo, kháng nghị chỉ với bằng chứng mới, bên thắng chỉ chấp nhận được.
+- Go race (Postgres tạm): escrow toàn bộ ok (usecase 83.7%), dispute toàn bộ ok (usecase 85.5%), kèm assert `now` = giờ nghiệp vụ.
+- **UAT trên stack thật** (`services/asset-service/test/e2e/uat_web_escrow.cjs`, bản build production ở :3100 trỏ vào gateway p3e2e, dispute-service chạy `DISPUTE_DECISION_SIGNATURE=required`): **26/26**.
+  - Năm tài khoản thật: buyer, seller, hai admin, một moderator.
+  - Buyer mở chi tiết bảo chứng (banner N5, đếm ngược, timeline) rồi khiếu nại trên UI; case được tạo, link hiện ra.
+  - Seller phản đối trên UI → IN_REVIEW.
+  - Hai admin ký `ArbiterRegistration` bằng ví inject (khoá ngẫu nhiên mỗi lần chạy), rồi duyệt ví của nhau.
+  - Admin A claim và ký quyết định → APPEAL_WINDOW; chữ ký kiểm lại hợp lệ; DB có đúng ví.
+  - Case 3.000.000 ₫: A đề xuất có ký → AWAITING_APPROVAL; B duyệt có ký → APPEAL_WINDOW, **hai chữ ký**, cả hai kiểm lại hợp lệ.
+  - Moderator vào console từ dashboard, hàng chờ tải được.
+  - Buyer thua thấy form kháng nghị và chấp nhận quyết định.
+  - Trang `/verify` (khách): sau lượt neo, **case 10/10 và order "Đã kiểm chứng"** trên Anvil.
+  - Sau UAT: dispute-service trả về `off`, server :3100 đã tắt.
+- UAT bắt được hai lỗi, đều đã sửa:
+  - sau khi khiếu nại, link sang case không hiện, vì case mở bất đồng bộ qua event → web hỏi lại mỗi 3 s tới khi có case;
+  - ví giả lập của UAT đưa `domain.chainId` dạng chuỗi cho viem nên ký sai → đây là lỗi của shim, không phải của web (MetaMask parse số; unit test với vector Go đã khớp).
+- **E2E** sau khi đổi backend (image escrow + dispute build lại, dispute-service đã trả về `off`): `e2e_dispute` **158/158**, `e2e_escrow` **86/86**, `e2e_p6` **28/28**, `e2e_admin` **34/34**.
+
+**Còn mở:**
+- Chưa ký bằng **MetaMask thật bấm tay**: UAT dùng ví inject ký đúng chuẩn EIP-1193. Lần cuối cần owner bấm thử một lượt.
+- `playwright-core` chưa phải dependency của repo (script hướng dẫn cài ngoài repo). Muốn đưa UAT vào CI thì cần owner duyệt thêm devDependency.
+- Mục "Lịch sử giao dịch" (`transactions`) vẫn dùng mock `EscrowView`; `AdminDemoFlows` (mock) vẫn ở nhóm Demo.
+- Phần P9 phụ thuộc P6–P8 chưa làm: đồng ý/từ chối bản sửa, ân hạn, claim sau hoàn tất, cảnh báo anchor.
 

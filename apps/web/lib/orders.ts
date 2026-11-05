@@ -66,6 +66,23 @@ export interface Order {
   created_at: string;
   payment?: QRPayment | WalletPayment;
   chain_submission?: ChainSubmission;
+  /** Business clock when the server answered (demo clock in development/test); GET /orders/:id only. */
+  now?: string;
+}
+
+export interface OrderTimeline {
+  order_id: string;
+  status: OrderStatus;
+  events: { seq: number; from_status: string; to_status: string; actor: string; at: string; anchor_tx?: string }[] | null;
+  money: { kind: string; detail?: string; status: string; currency: string; amount: string; at: string }[] | null;
+}
+
+export function useOrderTimeline(id: string | undefined) {
+  return useQuery({
+    queryKey: ['orders', 'timeline', id ?? ''],
+    queryFn: () => api<OrderTimeline>(`/orders/${id}/timeline`),
+    enabled: !!id,
+  });
 }
 
 export interface OrderListItem {

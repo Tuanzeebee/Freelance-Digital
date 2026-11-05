@@ -3,17 +3,21 @@
 // from escrow-service (GET /me/orders). Paying, confirming and disputing live
 // on the asset page's checkout panel — a row opens it.
 import React, { useState } from 'react';
-import { ChevronRight, MessageSquare, QrCode, Receipt, Wallet } from 'lucide-react';
+import { ChevronDown, ChevronRight, MessageSquare, QrCode, Receipt, ShieldCheck, Wallet } from 'lucide-react';
 
 import { formatAVAX, formatDate, formatVND } from '@/lib/format';
 import { orderStatusLabel, useMyOrders } from '@/lib/orders';
 import { useOpenChatAbout } from '../workspace/chat/useOpenChatAbout';
 import SandboxBanner from '../shared/SandboxBanner';
+import OrderEscrowDetail from './OrderEscrowDetail';
 
 import { Chip, EmptyState, ErrorBox, Lang, PageHeader, Segmented, Shimmer, card, heading, t } from './ui';
 
-export default function MyOrdersView({ lang, onOpenAsset }: { lang: Lang; onOpenAsset: (assetId: string) => void }) {
+export default function MyOrdersView({ lang, onOpenAsset, onOpenCase }: {
+  lang: Lang; onOpenAsset: (assetId: string) => void; onOpenCase?: (caseNo: string) => void;
+}) {
   const [role, setRole] = useState<'buyer' | 'seller'>('buyer');
+  const [open, setOpen] = useState<string>();
   const q = useMyOrders(role);
   const chat = useOpenChatAbout();
 
@@ -53,7 +57,8 @@ export default function MyOrdersView({ lang, onOpenAsset }: { lang: Lang; onOpen
             const s = orderStatusLabel(lang, o.status);
             const Rail = o.payment_rail === 'FIAT_QR' ? QrCode : Wallet;
             return (
-              <li key={o.order_id} className="flex items-stretch">
+              <li key={o.order_id}>
+                <div className="flex items-stretch">
                 <button
                   type="button"
                   onClick={() => onOpenAsset(o.asset_id)}
@@ -85,6 +90,19 @@ export default function MyOrdersView({ lang, onOpenAsset }: { lang: Lang; onOpen
                 >
                   <MessageSquare className="w-4 h-4" strokeWidth={2} />
                 </button>
+                <button
+                  type="button"
+                  aria-expanded={open === o.order_id}
+                  onClick={() => setOpen(open === o.order_id ? undefined : o.order_id)}
+                  aria-label={t(lang, 'Chi tiết bảo chứng', 'Escrow details')}
+                  title={t(lang, 'Chi tiết bảo chứng', 'Escrow details')}
+                  className="px-4 border-l border-slate-100 dark:border-white/[0.06] text-slate-400 hover:text-[#0052FF] hover:bg-slate-50 dark:hover:bg-white/[0.02] cursor-pointer inline-flex items-center gap-1"
+                >
+                  <ShieldCheck className="w-4 h-4" strokeWidth={2} />
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open === o.order_id ? 'rotate-180' : ''}`} strokeWidth={2} />
+                </button>
+                </div>
+                {open === o.order_id && <OrderEscrowDetail lang={lang} orderId={o.order_id} role={role} onOpenCase={onOpenCase} />}
               </li>
             );
           })}
