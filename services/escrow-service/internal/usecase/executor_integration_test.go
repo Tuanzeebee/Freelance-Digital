@@ -86,12 +86,12 @@ type cmdRow struct {
 	ID              uuid.UUID
 	Status, LastErr string
 	Sends, Lookups  int
-	CreatedBy       *uuid.UUID
+	CausedBy        []string
 }
 
 func (e *env) commands(payoutID uuid.UUID) []cmdRow {
 	e.t.Helper()
-	rows, err := e.pool.Query(context.Background(), `SELECT command_id, status, coalesce(last_error,''), sends, lookups, created_by
+	rows, err := e.pool.Query(context.Background(), `SELECT command_id, status, coalesce(last_error,''), sends, lookups, caused_by::text[]
 		FROM escrow.provider_commands WHERE payout_id = $1 ORDER BY created_at, command_id`, payoutID)
 	if err != nil {
 		e.t.Fatal(err)
@@ -100,7 +100,7 @@ func (e *env) commands(payoutID uuid.UUID) []cmdRow {
 	var out []cmdRow
 	for rows.Next() {
 		var c cmdRow
-		if err := rows.Scan(&c.ID, &c.Status, &c.LastErr, &c.Sends, &c.Lookups, &c.CreatedBy); err != nil {
+		if err := rows.Scan(&c.ID, &c.Status, &c.LastErr, &c.Sends, &c.Lookups, &c.CausedBy); err != nil {
 			e.t.Fatal(err)
 		}
 		out = append(out, c)
@@ -143,7 +143,7 @@ func TestExecutor_S1ScheduledPayout_PaidOnceAndOnChain(t *testing.T) {
 	e.run(x)
 
 	c := e.only(pid)
-	if c.Status != entity.CmdSucceeded || c.Sends != 1 || c.CreatedBy != nil || e.sandboxOps(c.ID) != 1 {
+	if c.Status != entity.CmdSucceeded || c.Sends != 1 || len(c.CausedBy) != 0 || e.sandboxOps(c.ID) != 1 {
 		t.Fatalf("command: %+v ops=%d", c, e.sandboxOps(c.ID))
 	}
 	var status, ref string
@@ -369,107 +369,6 @@ func (e *env) stuck() (*entity.Order, *PayoutUsecase, *ExecutorUsecase, *execClo
 		e.t.Fatalf("not stuck: %+v", c)
 	}
 	return o, p, x, clk, pid
-}
-
-// P4b: reason and reference required, admin only, NEEDS_ADMIN only.
-func TestResolve_BadInput_Refused(t *testing.T) {
-	e := newEnv(t)
-	ctx := context.Background()
-	_, p, _, _, pid := e.stuck()
-	id := e.only(pid).ID
-	ok := ResolveInput{Outcome: OutcomeSucceeded, Reason: "chuyển tay qua ngân hàng", TransferRef: "FT2611050001"}
-	for name, in := range map[string]ResolveInput{
-		"outcome":      {Outcome: "paid", Reason: ok.Reason, TransferRef: ok.TransferRef},
-		"short reason": {Outcome: ok.Outcome, Reason: "  ngắn  ", TransferRef: ok.TransferRef},
-		"no ref":       {Outcome: ok.Outcome, Reason: ok.Reason, TransferRef: "   "},
-	} {
-		if _, err := p.ResolveCommand(ctx, admin, id, in); !errors.Is(err, ErrValidation) {
-			t.Fatalf("%s: %v", name, err)
-		}
-	}
-	if _, err := p.ResolveCommand(ctx, Viewer{AccountID: uuid.New()}, id, ok); !errors.Is(err, ErrForbidden) {
-		t.Fatalf("not admin: %v", err)
-	}
-	if _, err := p.ResolveCommand(ctx, admin, uuid.New(), ok); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("unknown id: %v", err)
-	}
-	if _, err := p.ResolveCommand(ctx, admin, id, ok); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.ResolveCommand(ctx, admin, id, ok); !errors.Is(err, ErrInvalidState) {
-		t.Fatalf("resolved twice: %v", err)
-	}
-}
-
-// P4b: "succeeded" pays the payout as the admin's transfer and stamps the chain
-// with hashes only.
-func TestResolve_Succeeded_PaidByAdminOnChain(t *testing.T) {
-	e := newEnv(t)
-	ctx := context.Background()
-	o, p, _, _, pid := e.stuck()
-	id := e.only(pid).ID
-	in := ResolveInput{Outcome: OutcomeSucceeded, Reason: "đã chuyển tay, provider từ chối nhầm", TransferRef: "FT2611050002"}
-	if _, err := p.ResolveCommand(ctx, admin, id, in); err != nil {
-		t.Fatal(err)
-	}
-	var by *uuid.UUID
-	var ref string
-	if err := e.pool.QueryRow(ctx, `SELECT executed_by, executed_ref FROM escrow.payouts WHERE id = $1`, pid).Scan(&by, &ref); err != nil {
-		t.Fatal(err)
-	}
-	if e.payoutStatus(pid) != "PAID" || by == nil || *by != admin.AccountID || ref != in.TransferRef || e.only(pid).Status != entity.CmdSucceeded {
-		t.Fatalf("payout by=%v ref=%q command=%+v", by, ref, e.only(pid))
-	}
-	evs, _ := e.store.Events(ctx, o.ID)
-	last := evs[len(evs)-1]
-	want := noteHash(struct {
-		CommandID         string `json:"command_id"`
-		Outcome           string `json:"outcome"`
-		ReasonSHA256      string `json:"reason_sha256"`
-		TransferRefSHA256 string `json:"transfer_ref_sha256"`
-		ResolvedBy        string `json:"resolved_by"`
-	}{id.String(), OutcomeSucceeded, sha(in.Reason), sha(in.TransferRef), admin.AccountID.String()})
-	if last.Actor != entity.ActorAdmin || last.FromStatus != last.ToStatus || !bytes.Equal(last.EvidenceHash, want) {
-		t.Fatalf("chain note: %+v", last)
-	}
-	e.assertInvariants(o.ID)
-}
-
-// P4b: "failed" lets the executor make a new command, which carries the
-// resolver; that admin cannot resolve it, another admin can.
-func TestResolve_FailedThenNewCommand_ResolverMustDiffer(t *testing.T) {
-	e := newEnv(t)
-	ctx := context.Background()
-	o, p, x, clk, pid := e.stuck()
-	first := e.only(pid).ID
-	adminA, adminB := admin, Viewer{AccountID: uuid.New(), Admin: true}
-	if _, err := p.ResolveCommand(ctx, adminA, first, ResolveInput{Outcome: OutcomeFailed,
-		Reason: "ngân hàng xác nhận chưa chuyển", TransferRef: "TRA-SOAT-01"}); err != nil {
-		t.Fatal(err)
-	}
-	e.setFault(provider.OpPayout, provider.FaultReject4xx, 1)
-	clk.add(time.Second) // the new command is created after the first one
-	e.run(x)
-	cs := e.commands(pid)
-	if len(cs) != 2 || cs[0].Status != entity.CmdFailed || cs[1].ID == first || cs[1].Status != entity.CmdNeedsAdmin ||
-		cs[1].CreatedBy == nil || *cs[1].CreatedBy != adminA.AccountID {
-		t.Fatalf("commands after failed: %+v", cs)
-	}
-	in := ResolveInput{Outcome: OutcomeSucceeded, Reason: "chuyển tay lần hai thành công", TransferRef: "FT2611050003"}
-	if _, err := p.ResolveCommand(ctx, adminA, cs[1].ID, in); !errors.Is(err, ErrSameActor) {
-		t.Fatalf("same admin: %v", err)
-	}
-	if _, err := p.ResolveCommand(ctx, adminB, cs[1].ID, in); err != nil {
-		t.Fatal(err)
-	}
-	if e.payoutStatus(pid) != "PAID" {
-		t.Fatal("not paid")
-	}
-	// the DB refuses it too, whatever the code does
-	if _, err := e.pool.Exec(ctx, `UPDATE escrow.provider_commands SET resolved_by = created_by WHERE command_id = $1`, cs[1].ID); err == nil {
-		t.Fatal("DB accepted resolved_by = created_by")
-	}
-	e.assertInvariants(o.ID)
 }
 
 // With a provider, VND payouts are not marked by hand; refunds still are (P4c).

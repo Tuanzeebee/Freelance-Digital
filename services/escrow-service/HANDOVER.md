@@ -76,7 +76,7 @@ escrow-worker mỗi ANCHOR_INTERVAL ──▶ Merkle root ──▶ anchor.reque
 | Provider sandbox (chữ ký webhook, URL QR) | `internal/provider/sandbox.go` |
 | Provider SePay (HMAC `{timestamp}.{body}`, cửa sổ ±300 s, bỏ tiền ra/STK khác, parse payload) | `internal/provider/sepay.go` (provider không chạm DB; `switch` theo tên provider ở `handler.webhook`) |
 | Provider giải ngân/hoàn tiền (ADR-038): interface `EscrowProvider` (`Execute`/`Lookup`, idempotent theo `command_id`), sandbox có fault injection, stub licensed; `ESCROW_PROVIDER` (`manual` mặc định, `sandbox` chỉ development/test, không thì từ chối khởi động) | `internal/provider/escrow.go`, `internal/repository/sandbox.go` (bảng `sandbox_operations`, `sandbox_faults`, migration 0013), `internal/config/config.go`, `POST /dev/faults` ở `handler.setFault` → `usecase/dev_usecase.go`. Lệnh dùng lại `command_id` bị chặn theo dấu vân tay (`Command.Fingerprint`) |
-| Executor payout (ADR-038 P4): tạo lệnh, lease, gửi, reconcile; `NEEDS_ADMIN` + resolve (lý do, mã tham chiếu, khác người tạo, note vào hash chain); `PROVIDER_MANAGED`; đồng hồ demo `/dev/clock` | `usecase/executor_usecase.go` (cả `ResolveCommand`), `repository/provider_commands.go`, `usecase/clock.go` (`Clock`, `DevClock`), `usecase/state.go` `appendNote`, migration 0014 (down từ chối khi đã có command). **Chỉ payout VND**; refund vẫn admin `mark-executed` tới khi chốt Checkpoint 2B. Executor dùng giờ thật, không dùng đồng hồ demo |
+| Executor payout (ADR-038 P4): tạo lệnh, lease, gửi, reconcile; `NEEDS_ADMIN` + resolve (lý do, mã tham chiếu, khác người tạo, note vào hash chain); `PROVIDER_MANAGED`; đồng hồ demo `/dev/clock` | `usecase/executor_usecase.go` (cả `ResolveCommand`), `repository/provider_commands.go`, `usecase/clock.go` (`Clock`, `DevClock`), `usecase/state.go` `appendNote`, `usecase/resolution_usecase.go` (resolve hai admin: đề xuất → Lookup → duyệt), migration 0014–0015. **Chỉ payout VND**; refund vẫn admin `mark-executed` tới khi chốt Checkpoint 2B. Executor dùng giờ thật, không dùng đồng hồ demo |
 | Niêm phong STK (AES-256-GCM) | `internal/crypto/seal.go` |
 | Metrics | `internal/metrics`, `internal/handler/metrics.go`; gauge DB nằm trong `cmd/escrow-worker/main.go` |
 | Worker jobs | `cmd/escrow-worker/main.go` |
@@ -153,6 +153,8 @@ Số liệu lần cuối (2026-09-29, Go 1.26.8):
 ---
 
 ## 6. Bẫy đã gặp (đừng giẫm lại)
+
+- **Down migration `0014`/`0015` cố ý từ chối khi đã có dữ liệu** (`provider_commands` / `provider_resolutions` có dòng): rollback sẽ mất "đã trả cho ai" và "ai đề xuất, ai duyệt". golang-migrate để version ở `13 dirty` (hoặc `14 dirty`) sau lần từ chối đó; khôi phục bằng `migrate ... force 14` (hoặc `force 15`), schema vẫn nguyên. Muốn rollback thật thì xuất dữ liệu ra trước, có owner duyệt.
 
 - **Kênh AMQP dùng chung giữa các consumer** gây lỗi 503 "unexpected command received" và message kẹt unacked. escrow và blockchain đã chuyển sang mỗi consumer một channel. asset-service vẫn còn lỗi này; lúc stack khởi động thấy log 503 rồi tự nối lại.
 - **Contract `payment.completed`:** sai kiểu (UUID, `payment_rail`, `amount_vnd` là số nguyên / `amount_wei` là chuỗi, `paid_at` RFC3339) thì asset-service **drop im lặng**. Xem `commerce_usecase.go`.

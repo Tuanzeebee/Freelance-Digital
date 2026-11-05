@@ -13,6 +13,7 @@ import (
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/crypto"
 	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/entity"
+	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/provider"
 	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/repository"
 )
 
@@ -31,7 +32,9 @@ type PayoutUsecase struct {
 	store           *repository.Store
 	dataKey         []byte
 	now             func() time.Time
-	providerManaged bool // ESCROW_PROVIDER ≠ manual: VND payouts are executed by the executor only
+	providerManaged bool                    // ESCROW_PROVIDER ≠ manual: VND payouts are executed by the executor only
+	provider        provider.EscrowProvider // admin Lookup of a stuck command (nil in manual mode)
+	lookupTimeout   time.Duration
 }
 
 // NewPayoutUsecase returns a PayoutUsecase.

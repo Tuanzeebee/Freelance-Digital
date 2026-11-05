@@ -88,7 +88,7 @@ Owner yêu cầu kiểm hai điểm còn mở của P0 trước khi viết ADR-0
 - Chưa có code nào gọi provider; E2E chạy với `ESCROW_PROVIDER` mặc định `manual`, nên chứng minh P3 không đổi hành vi hiện có. Đường sandbox được kiểm ở test Go; E2E của nó vào P4/P10.
 
 ## P4 — Executor payout, reconcile, resolve, đồng hồ demo — 2026-11-05
-**Trạng thái:** Chờ duyệt
+**Trạng thái:** Đã duyệt (owner, 05/11/2026: "OK P4"; O11 = A, O12 đồng ý; làm rõ quyền lưu lý do/mã, đồng hồ demo cho mọi service, E2E không phụ thuộc thứ tự, ghi chú down 0014; không vào P6 khi chưa chốt 2B)
 **Đã làm:**
 - Migration escrow `0014_executor`: `provider_commands` thêm `account_id` (người nhận chốt lúc tạo lệnh), `created_by`, cột resolve; CHECK người resolve ≠ `created_by`, CHECK resolve đủ cột; `sandbox_operations.fingerprint`; mode `success_response_lost`; bảng `dev_clock`. Down **từ chối** khi `provider_commands` đã có dòng (xem Rủi ro).
 - Vân tay sandbox (F1): `Command.Recipient` = `payout_account:<uuid>`; `Fingerprint()` = SHA-256 của loại, đơn, số tiền, tiền tệ, người nhận; gửi lại cùng id mà khác vân tay → `ErrIdempotencyConflict`, không thực hiện.
@@ -143,3 +143,33 @@ Owner yêu cầu kiểm hai điểm còn mở của P0 trước khi viết ADR-0
 - Down `0014` bị từ chối thì golang-migrate để version ở `13 dirty`; operator chạy `migrate force 14` để về đúng trạng thái. Chủ ý: down không được âm thầm xoá thông tin "đã trả cho ai".
 - Executor quét mọi payout `SCHEDULED` trong DB; test executor dọn trước bằng sandbox không fault. Trên stack thật đây là hành vi đúng: bật sandbox là trả mọi payout đang chờ có tài khoản ngân hàng (smoke đã trả 32 payout cũ của các lần E2E).
 - Lý do và mã tham chiếu resolve nằm ở DB, không vào log, API hay proof (proof chỉ có hash).
+
+**Bổ sung sau "OK P4" (05/11/2026): resolve hai admin (O11 = A) và các làm rõ**
+- Migration escrow `0015_resolution_approval`:
+  - bảng `provider_resolutions` (đề xuất → duyệt);
+  - `provider_commands.created_by` đổi thành `caused_by UUID[]` (cả hai admin của lần "chưa trả" trước đó); bỏ cột lý do/mã khỏi `provider_commands`;
+  - trigger cấm người trong `caused_by`, cấm sửa nội dung đề xuất, cấm xoá; CHECK cấm tự duyệt, "đã trả" phải có mã, "chưa trả" chỉ `APPROVED` khi có Lookup "không tìm thấy" sau lúc đề xuất;
+  - view `admin_read.provider_resolutions` (GRANT `admin_reader`); `REVOKE ALL … FROM PUBLIC`;
+  - up từ chối nếu còn resolve một người của 0014; down từ chối khi đã có resolution.
+- Endpoint: `POST …/resolutions` (đề xuất), `POST …/resolution/lookup`, `POST …/resolution/approve`, `GET …/resolution` (admin; có lý do, mã, kết quả Lookup cho người duyệt). Bỏ `POST …/resolve` một bước. Lỗi mới: `PROPOSAL_PENDING`, `PROPOSAL_EXPIRED`, `NO_PROPOSAL`, `LOOKUP_REQUIRED`, `PROVIDER_NOT_CONFIGURED`.
+- Quy tắc theo yêu cầu: người duyệt ≠ người đề xuất, cả hai ∉ `caused_by`; "chưa trả" cần Lookup sau lúc đề xuất, ≤ 10 phút, trả "không tìm thấy"; "đã trả" bắt buộc mã; đề xuất quá 24h → `EXPIRED`. Mỗi bước ghi một note vào hash chain (chỉ hash). escrow-service giờ cũng dựng provider (cho Lookup của admin).
+- **Quyền DB, nói thật:** ở stack dev/E2E mọi service dùng chung user DB `freelance`, nên `REVOKE` chưa tách được gì ở đó; giới hạn thật hiện nằm ở API (chỉ endpoint admin trả lý do/mã) và view kiểm toán. Tách hẳn cần role DB riêng cho từng service ở production (ADR-036).
+- `/dev/clock`: **sau P4 chỉ mới tác động lên escrow-service.** Dispute-service (RESPONSE/APPEAL/REVIEW, sau này R8/R9) làm ở P5 qua event `dev.clock_advanced` (01_DESIGN §5). Lease, timeout, backoff, cửa sổ chữ ký SePay, `deadline` EIP-712 vẫn giờ thật.
+- Demo hai admin: `make seed-admin` đã tạo `admin@example.com` + `admin2@example.com`; script P10 dùng cả hai.
+- **E2E không phụ thuộc thứ tự:**
+  - anvil tạo trên mạng `bridge` (giữ cổng host) rồi nối thêm `p3e2e_default`, nên bước "RPC down" của `e2e_escrow` (ngắt `p3e2e_default`) không mất cổng 8545. Đã thử: ngắt → host vẫn trả lời, trong mạng thì không; nối lại → cả hai ok.
+  - `e2e_escrow` nối lại mạng bằng `finally` + `atexit`, và thêm check cuối "cổng host vẫn trả lời" (85 → 86 check).
+  - `e2e_p6` bỏ bốn giả định DB sạch: nội dung bundle riêng mỗi lần chạy (trước đó lần chạy thứ hai bị `DUPLICATE_EXACT`), IP client riêng mỗi lần chạy (`/track` giới hạn 60/phút/IP), purge queue `e2e.p6` trước khi dùng và tìm event theo `asset_id`, kiểm popular theo thứ tự giảm dần thay vì "đứng đầu", đếm download theo asset.
+  - `make e2e-reset` giờ chỉ là tuỳ chọn.
+- HANDOVER escrow §6: down `0014`/`0015` cố ý từ chối khi đã có dữ liệu; khôi phục bằng `migrate force 14`/`force 15`.
+**Test:**
+- `go test -race -p 1 -count=1 -cover ./...` → toàn bộ ok, không có DATA RACE (usecase 83.8%, provider 97.0%). Test resolve mới:
+  - input sai ×4 / không phải admin / id lạ / command không kẹt;
+  - "đã trả": proposer tự duyệt 403, đề xuất thứ hai 409, người khác duyệt → `PAID` bởi người duyệt, hai note hash khớp, chi tiết admin có lý do/mã;
+  - "chưa trả": không Lookup → 409, Lookup cũ hơn 10 phút → 409, Lookup mới "không tìm thấy" → `FAILED` → lệnh mới mang `caused_by = {X, Y}` → X, Y không đề xuất hay duyệt được, người khác được;
+  - provider thật ra đã làm → Lookup thấy `SUCCEEDED` → "chưa trả" bị từ chối;
+  - quá 24h → `EXPIRED`, đề xuất mới được;
+  - manual không có provider → 409;
+  - DB chặn sửa đề xuất, xoá, tự duyệt, người gây ra lệnh đề xuất; view kiểm toán trả lý do/mã.
+- Migration: DB mới up → down 2 → up ok; DB có resolution → down `0015` bị từ chối.
+- **E2E** (image escrow build lại, `0015` áp lên stack): `make e2e-reset` rồi chạy **escrow trước, dispute sau** → 86/86, 137/137; p6 ngay sau đó, trước khi sửa → 25/28 (ba giả định DB sạch nêu trên). Sau khi sửa, chạy **không reset** p6, p6, dispute, escrow, p6 → 28/28, 28/28, 137/137, 86/86, 28/28.

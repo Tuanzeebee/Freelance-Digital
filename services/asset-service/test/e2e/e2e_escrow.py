@@ -3,7 +3,7 @@ asset listed → escrow offer projection → QR order (signed sandbox webhook) a
 wallet order (real tx on Anvil verified by blockchain-service) → CLAIM_WINDOW →
 payment.completed → asset-service entitlement → download of the original bytes.
 Run from this directory (see README.md)."""
-import hashlib, hmac, json, time, uuid
+import atexit, hashlib, hmac, json, time, uuid
 
 # listed asset `aid` of `owner`; unique content per run (duplicate uploads are rejected by design)
 exec(open("e2e_p6.py").read().split("# --- ownership projection")[0]
@@ -364,6 +364,11 @@ check("event edited by hand in the DB -> proof verification FAILS", rc == 1 and 
 psql(tamper.format(original_actor))
 check("restoring the original row verifies again", verify(oid)[0] == 0)
 
+def reconnect_anvil():  # idempotent: "already exists in network" is fine
+    subprocess.run(["docker", "network", "connect", "p3e2e_default", "anvil"], capture_output=True)
+
+
+atexit.register(reconnect_anvil)  # also when a later step raises or the script is interrupted
 subprocess.run(["docker", "network", "disconnect", "p3e2e_default", "anvil"], capture_output=True)
 try:
     rpcdown = str(uuid.uuid4())
@@ -376,12 +381,19 @@ try:
     check("RPC down: the new batch is marked FAILED (not lost)",
           until(lambda: batch_status(no["order_id"]) == "FAILED", 60, 2) is True, batch_status(no["order_id"]))
 finally:
-    subprocess.run(["docker", "network", "connect", "p3e2e_default", "anvil"], capture_output=True)
+    reconnect_anvil()
 time.sleep(16)  # ANCHOR_RETRY_AFTER = 15s
 anchor_round()
 check("RPC back: the failed batch is retried and anchored",
       until(lambda: batch_status(no["order_id"]) == "ANCHORED", 60, 2) is True, batch_status(no["order_id"]))
 check("retried batch verifies end to end", verify(no["order_id"])[0] == 0, verify(no["order_id"])[1])
+try:  # later scripts verify from the host (e2e_dispute, e2e_job): the RPC-down step must not break that
+    st, b, _ = req("POST", "http://localhost:8545", {"jsonrpc": "2.0", "id": 1, "method": "eth_blockNumber", "params": []},
+                   {"Content-Type": "application/json"})
+    host_rpc = st == 200 and b"result" in b
+except Exception as exc:  # noqa: BLE001 — any failure means the port is gone
+    host_rpc, b = False, str(exc)
+check("after the RPC-down step anvil still answers on host port 8545 (anvil on the bridge network, see README)", host_rpc, b)
 check("attempts recorded on the retried batch", psql(f"""SELECT max(b.attempts) FROM escrow.anchor_batches b
     JOIN escrow.anchor_leaves l ON l.batch_id = b.id JOIN escrow.order_events e ON e.id = l.event_id
     WHERE e.order_id = '{no["order_id"]}'""") not in ("", "1"))

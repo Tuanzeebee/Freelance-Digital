@@ -96,6 +96,18 @@ func (c Command) validate() error {
 	return nil
 }
 
+// New is the provider for an ESCROW_PROVIDER mode (config.Load already refused
+// sandbox outside development/test); nil for manual.
+func New(mode string, store SandboxStore) EscrowProvider {
+	switch mode {
+	case "sandbox":
+		return NewEscrowSandbox(store)
+	case "licensed":
+		return EscrowLicensed{}
+	}
+	return nil
+}
+
 // --- licensed (stub) ---
 
 // EscrowLicensed is where a licensed custodian plugs in (ADR-011 model A).

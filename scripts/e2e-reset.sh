@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Reset the isolated E2E stack (compose project p3e2e) between E2E runs:
-#   1. TRUNCATE assets CASCADE   (e2e_p6 needs a clean asset table: same content → DUPLICATE_EXACT)
+# Optional since P4b: the scripts tolerate each other's data and run in any order. Use it to
+# shrink a long-lived stack or to recreate an anvil made the old way (--network p3e2e_default).
+#   1. TRUNCATE assets CASCADE
 #   2. Redis FLUSHALL            (stale counters of deleted assets break the analytics rollup)
 #   3. Meilisearch reindex       (drops documents of the truncated assets)
 #   4. purge RabbitMQ queues e2e.*  (test-declared queues keep messages from older runs)
@@ -28,8 +30,11 @@ for q in $(docker exec p3e2e-rabbitmq-1 rabbitmqctl list_queues -q name | tr -d 
 done
 echo "5/5 anvil"
 docker rm -f anvil >/dev/null 2>&1 || true
-docker run -d --name anvil --network p3e2e_default -p 8545:8545 --entrypoint anvil \
+# The host port lives on the default bridge network; p3e2e_default is a second network, so
+# e2e_escrow.py can disconnect anvil from the stack ("RPC down") without losing port 8545.
+docker run -d --name anvil -p 8545:8545 --entrypoint anvil \
   ghcr.io/foundry-rs/foundry:latest --host 0.0.0.0 --chain-id 43113 >/dev/null
+docker network connect p3e2e_default anvil
 for _ in $(seq 1 20); do
   curl -s -m 2 -X POST -H "Content-Type: application/json" \
     --data '{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber","params":[]}' http://localhost:8545 | grep -q result && break

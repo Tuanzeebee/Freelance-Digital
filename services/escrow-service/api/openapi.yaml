@@ -317,14 +317,11 @@ paths:
       parameters:
         - { name: status, in: query, schema: { type: string, enum: [PENDING, IN_FLIGHT, UNKNOWN, SUCCEEDED, FAILED, NEEDS_ADMIN], default: NEEDS_ADMIN } }
       responses:
-        "200": { description: "Envelope with `{items: [{command_id, payout_id, order_id, provider, status, currency, amount, provider_ref, last_error, sends, lookups, created_by, resolved_by, resolved_at, resolution_outcome}]}`; never the resolution reason or reference" }
-  /admin/provider-commands/{id}/resolve:
+        "200": { description: "Envelope with `{items: [{command_id, payout_id, order_id, provider, status, currency, amount, provider_ref, last_error, sends, lookups, caused_by, resolved_by, resolved_at, resolution_outcome}]}`; never the resolution reason or reference" }
+  /admin/provider-commands/{id}/resolutions:
     post:
-      x-phase: verified-escrow P4
-      summary: Resolve a NEEDS_ADMIN command (ADMIN, not the admin who caused it); stamped on the order hash chain (hashes only)
-      description: |
-        succeeded = the money was transferred outside (transfer_ref = bank transaction id): the payout becomes PAID.
-        failed = confirmed not transferred (transfer_ref = the provider's inquiry ticket): the executor makes a new command.
+      x-phase: verified-escrow P4 (O11 = A)
+      summary: Propose a resolution of a NEEDS_ADMIN command (ADMIN, not an admin who caused it); nothing moves until another admin approves
       parameters: [{ $ref: "#/components/parameters/id" }]
       requestBody:
         required: true
@@ -332,16 +329,44 @@ paths:
           application/json:
             schema:
               type: object
-              required: [outcome, reason, transfer_ref]
+              required: [outcome, reason]
               properties:
-                outcome: { type: string, enum: [succeeded, failed] }
+                outcome: { type: string, enum: [succeeded, failed], description: "succeeded = transferred outside the provider; failed = not transferred" }
                 reason: { type: string, minLength: 10, maxLength: 500 }
-                transfer_ref: { type: string, minLength: 1, maxLength: 128 }
+                transfer_ref: { type: string, maxLength: 128, description: "bank transaction id; required for succeeded" }
       responses:
-        "200": { description: Command (SUCCEEDED or FAILED) }
+        "201": { description: "Resolution {resolution_id, outcome, reason, transfer_ref, proposed_by, expires_at (24 h), status PROPOSED, lookup}" }
         "400": { description: VALIDATION_ERROR }
         "403": { description: "FORBIDDEN | SAME_ACTOR" }
-        "409": { description: "INVALID_STATE (not NEEDS_ADMIN, or the payout is no longer scheduled)" }
+        "409": { description: "INVALID_STATE (not NEEDS_ADMIN) | PROPOSAL_PENDING" }
+  /admin/provider-commands/{id}/resolution:
+    get:
+      x-phase: verified-escrow P4
+      summary: Latest resolution of the command with reason, reference and Lookup result (ADMIN; what the approver reads)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "200": { description: Resolution }
+        "404": { description: NOT_FOUND }
+  /admin/provider-commands/{id}/resolution/lookup:
+    post:
+      x-phase: verified-escrow P4
+      summary: Ask the provider about the command now and record the answer on the waiting proposal (ADMIN)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "200": { description: "Resolution with lookup {at, found, status: SUCCEEDED | FAILED | UNKNOWN | not_found | not_configured | error}" }
+        "409": { description: "NO_PROPOSAL | INVALID_STATE | PROVIDER_NOT_CONFIGURED" }
+  /admin/provider-commands/{id}/resolution/approve:
+    post:
+      x-phase: verified-escrow P4
+      summary: Approve the waiting proposal (ADMIN, not the proposer, not an admin who caused the command); stamped on the order hash chain
+      description: |
+        succeeded: the payout becomes PAID (executed_by = approver, executed_ref = transfer_ref).
+        failed: needs a Lookup made after the proposal, at most 10 minutes ago, answering not found; the executor then makes a new command.
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "200": { description: Resolution (APPROVED) }
+        "403": { description: "FORBIDDEN | SAME_ACTOR" }
+        "409": { description: "NO_PROPOSAL | PROPOSAL_EXPIRED | LOOKUP_REQUIRED | INVALID_STATE" }
   /admin/refunds:
     get:
       x-phase: 5

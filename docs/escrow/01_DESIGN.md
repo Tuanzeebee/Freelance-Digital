@@ -1,7 +1,7 @@
 # P1 — Thiết kế: Verified Escrow Workflow (bản chốt để code)
 
 > **Đối tượng:** owner duyệt; AI agent dùng file này làm nguồn sự thật cho P2–P12. Khi file này lệch với [ESCROW_VERIFIED_WORKFLOW_PLAN.md](../../ESCROW_VERIFIED_WORKFLOW_PLAN.md), file này thắng; khi lệch với code, xem lại [00_GAP_REPORT.md](00_GAP_REPORT.md) rồi hỏi.
-> **Ngày:** 05/11/2026, bản 4 (sau "OK P3": vân tay sandbox, O9, O10, licensed dừng, resolve, chưa đụng refund S2) · **Nhánh:** `feature/escrow` · **ADR:** [ADR-038](../decisions/038-verified-escrow-workflow.md) (Proposed).
+> **Ngày:** 05/11/2026, bản 5 (sau "OK P4": resolve hai admin, đồng hồ demo cho mọi service, E2E không phụ thuộc thứ tự) · **Nhánh:** `feature/escrow` · **ADR:** [ADR-038](../decisions/038-verified-escrow-workflow.md) (Proposed).
 > **Nguyên tắc chung:** mở rộng M05/M06 (và M03 ở P6, P8, P11), không viết lại; tôn trọng 8 nguyên tắc HANDOVER escrow §1 và 8 nguyên tắc HANDOVER dispute §1.
 
 ---
@@ -59,6 +59,18 @@
 | P4a | Licensed "chưa cấu hình" = lỗi dừng, chuyển admin, không retry, không đánh dấu đã trả | P4, 4.4 |
 | P4b | Resolve: bắt buộc lý do + mã tham chiếu chuyển khoản, người resolve khác người tạo lệnh, ghi hash chain; đề xuất phương án duyệt hai người (O11) | P4, 4.8 |
 | P4c | Không đụng luồng hoàn tiền S2 cho tới khi chốt Checkpoint 2B | P4: executor chỉ cho payout |
+
+**Vòng 5 (P4, 05/11/2026)**
+
+| # | Quyết định | Áp dụng ở |
+|---|---|---|
+| O11 = A | Resolve luôn hai bước: người duyệt ≠ người đề xuất, cả hai ∉ người gây ra lệnh; "chưa trả" chỉ duyệt khi vừa Lookup và provider trả "không tìm thấy", kết quả Lookup hiện cho người duyệt; "đã trả" bắt buộc mã tham chiếu; đề xuất quá 24h hết hiệu lực; script demo có đủ 2 admin | P4, 4.8, P10 |
+| O12 | Viewer tối thiểu (cây file + text + pdf.js, chưa watermark) ở P9 | P9 |
+| R1 | Lý do + mã tham chiếu ở bảng giới hạn quyền + view kiểm toán admin; hash chain chỉ giữ hash | P4, 4.8 |
+| R2 | `/dev/clock` tác động mọi luật tính theo hạn ở mọi service của workflow (escrow, dispute); lease/timeout theo giờ thật | P4 (escrow), P5 (dispute), mục 5 |
+| R3 | E2E không phụ thuộc thứ tự chạy; `e2e_escrow` tự nối lại mạng anvil kể cả khi fail | P4 |
+| R4 | HANDOVER ghi down `0014` cố ý từ chối khi đã có lệnh, khôi phục bằng `migrate force 14` | P4 |
+| 6 | Không vào P6 khi chưa chốt 2B | P6 |
 
 ---
 
@@ -302,16 +314,22 @@ Hai mode timeout chờ thật tới khi `ctx` hết hạn, để test đi đúng
 3. Mỗi `command_id` có tối đa một dòng `sandbox_operations`; mỗi payout/refund có tối đa một command `SUCCEEDED` (S5 "không giải ngân hai lần").
 4. `VerifyChain` của mọi đơn trả -1 sau mỗi kịch bản.
 
-### 4.8 Resolve `NEEDS_ADMIN` (P4b)
+### 4.8 Resolve `NEEDS_ADMIN`: hai admin (P4b, O11 = A)
 
-`POST /admin/provider-commands/:id/resolve {outcome: succeeded|failed, reason, transfer_ref}`, role `ADMIN`; `GET /admin/provider-commands?status=NEEDS_ADMIN` để tìm.
+Một command `NEEDS_ADMIN` chỉ được giải quyết qua **hai bước, hai admin**:
 
-- Chỉ resolve command `NEEDS_ADMIN`; khác → 409 `INVALID_STATE`.
-- `reason` 10–500 ký tự và `transfer_ref` 1–128 ký tự **bắt buộc cho cả hai kết cục**: `succeeded` = mã giao dịch chuyển khoản đã thực hiện; `failed` = mã tra soát/ticket của provider xác nhận chưa chuyển.
-- Người resolve **khác** `created_by` của command (403 `SAME_ACTOR`; CHECK ở DB chặn lần nữa). Command do hệ thống tạo (`created_by NULL`) thì admin nào cũng được.
-- `succeeded` → áp dụng như 4.5 với `executed_by` = người resolve, `executed_ref = transfer_ref`. `failed` → `FAILED`; lượt executor sau tạo command mới với `created_by` = người resolve.
-- Mỗi resolve ghi event ghi chú vào hash chain của đơn (actor `admin`, `evidence_hash` = SHA-256 của JSON chuẩn `{command_id, outcome, reason_sha256, transfer_ref_sha256, resolved_by}`); proof công khai chỉ thấy hash. Lý do và mã tham chiếu không vào log.
-- Duyệt hai người: chưa làm, chờ owner chọn phương án ở CHECKPOINT_LOG P4 (O11).
+| Bước | Endpoint (role `ADMIN`) | Quy tắc |
+|---|---|---|
+| Đề xuất | `POST /admin/provider-commands/:id/resolutions {outcome, reason, transfer_ref}` | Admin X **không** nằm trong `caused_by` của command. `reason` 10–500 ký tự. `succeeded` (đã chuyển ngoài provider) **bắt buộc** `transfer_ref` (mã giao dịch ngân hàng); `failed` (chưa chuyển) không bắt buộc. Mỗi command tối đa một đề xuất đang chờ (409 `PROPOSAL_PENDING`). Hết hạn sau **24h** (`expires_at`). Chưa có gì thay đổi về tiền |
+| Lookup | `POST /admin/provider-commands/:id/resolution/lookup` | Hỏi provider ngay lúc đó và ghi kết quả (`lookup_at`, `lookup_found`, `lookup_status`) vào đề xuất đang chờ. `GET /admin/provider-commands/:id/resolution` hiện đề xuất kèm lý do, mã và kết quả Lookup cho người duyệt |
+| Duyệt | `POST /admin/provider-commands/:id/resolution/approve` | Admin Y ≠ X và Y ∉ `caused_by` (403 `SAME_ACTOR`). Quá 24h → đề xuất thành `EXPIRED`, 409 `PROPOSAL_EXPIRED`. `failed` chỉ duyệt được khi có Lookup **sau lúc đề xuất**, **≤ 10 phút** trước lúc duyệt và provider trả **"không tìm thấy"** (409 `LOOKUP_REQUIRED`). `succeeded` → payout `PAID`, `executed_by` = Y, `executed_ref = transfer_ref`. `failed` → command `FAILED`; lượt executor sau tạo command mới với `caused_by = {X, Y}` |
+
+- **Lưu trữ:** lý do, mã tham chiếu và kết quả Lookup ở bảng riêng `escrow.provider_resolutions` (migration `0015`; bỏ hai cột lý do/mã khỏi `provider_commands`). Bảng chỉ thêm; được sửa đúng một lần (`PROPOSED` → `APPROVED`/`EXPIRED`); trigger cấm sửa nội dung đề xuất, cấm xoá, cấm người trong `caused_by`; CHECK cấm tự duyệt, cấm duyệt `failed` không có Lookup "không tìm thấy".
+- **Quyền:** `REVOKE ALL … FROM PUBLIC`; chỉ escrow-service (chủ bảng) đọc ghi; lý do/mã chỉ ra ngoài qua endpoint admin ở trên và view kiểm toán `admin_read.provider_resolutions` (GRANT cho `admin_reader`, ADR-036). Không vào log. **Giới hạn thật:** ở stack dev/E2E mọi service dùng chung user DB `freelance`, nên quyền DB chỉ tách được khi production dùng role riêng cho từng service (ADR-036); trước đó giới hạn nằm ở API và view.
+- **Hash chain:** mỗi bước ghi một note (actor `admin`): đề xuất = hash của `{resolution_id, command_id, step, outcome, reason_sha256, transfer_ref_sha256, proposed_by}`; duyệt = hash của `{resolution_id, command_id, step, outcome, approved_by, lookup_status, lookup_at}`. Proof công khai chỉ thấy hash; ai giữ bản ghi trong bảng thì tính lại được để đối chiếu.
+- **Đồng hồ:** hạn 24h và độ mới 10 phút là hạn nghiệp vụ, đi theo đồng hồ demo (mục 5).
+- **Demo:** script ở P10 dùng hai tài khoản admin có sẵn của `make seed-admin` (`admin@example.com`, `admin2@example.com`) cho hai bước.
+- **Licensed stub:** Lookup trả "chưa cấu hình", nên đề xuất `failed` không bao giờ duyệt được; chỉ `succeeded` (kèm mã chuyển khoản tay) đóng được command. Đúng ý: không ai khẳng định "chưa chuyển" khi provider không trả lời.
 
 ---
 
@@ -319,7 +337,9 @@ Hai mode timeout chờ thật tới khi `ctx` hết hạn, để test đi đúng
 
 - `POST /dev/clock {advance_seconds}` (escrow-service, chỉ development/test, role `ADMIN`), `GET /dev/clock` trả offset + giờ demo. Chỉ tiến, không lùi; một lần tối đa 400 ngày. Offset ở `escrow.dev_clock` (một dòng).
 - `now()` của usecase escrow (service và worker) = `time.Now() + offset`, offset đọc lại từ DB tối đa mỗi giây (đọc lỗi thì giữ offset cũ). Ngoài development/test không có route và không đọc offset. Executor (4.4) và chữ ký webhook dùng giờ thật.
-- dispute-service không tua giờ: mọi thời hạn đã là env (`RESPONSE_WINDOW`, `REVIEW_SLA`, `APPEAL_WINDOW`, …, cộng `FIX_DELIVERY_MAX` mới ở mục 7). Stack demo đặt vài phút.
+- **Mọi luật tính theo hạn ở mọi service của workflow đi theo cùng đồng hồ demo (vòng 5).** Hiện trạng sau P4: chỉ escrow-service. P5 làm phần dispute-service: `POST /dev/clock` của escrow ghi offset rồi phát `dev.clock_advanced {offset_seconds}` qua outbox (chỉ development/test); dispute-service (chỉ development/test) nhận event, lưu `dispute.dev_clock` và dùng `DevClock` như escrow cho mọi hạn (`RESPONSE_WINDOW`, `REVIEW_SLA`, `APPEAL_WINDOW`, `FREEZE_MAX`, sau này R8/R9 và ân hạn ở P6). Không service nào đọc DB của service khác. Env thời hạn ngắn vẫn dùng được cho stack demo.
+- **Giờ thật, không tua:** lease, timeout gọi provider, backoff, khoảng chạy của worker, anchoring, cửa sổ ±300 s của chữ ký SePay, `deadline` của chữ ký EIP-712 (mục 6: chữ ký có hiệu lực thật, không theo giờ demo), TTL token.
+- Ngoài phạm vi workflow (job-service, asset-service) không theo đồng hồ demo.
 - Banner N5: `GET /orders/payment-methods` thêm `sandbox: true` khi `ESCROW_PROVIDER = sandbox` hoặc SePay dùng secret Test; web hiện "Môi trường thử nghiệm — giao dịch mô phỏng, không có tiền thật." ở checkout, đơn hàng, trang staff.
 
 ---
@@ -554,8 +574,8 @@ Quy tắc (ADR-038 D12): **số migration = số lớn nhất đang có của se
 |---|---|---|
 | P3 | escrow | `provider_commands`, `sandbox_operations`, `sandbox_faults` |
 | P3 | escrow | (đã áp) `0013_provider_commands` |
-| P4 | escrow | `0014`: `dev_clock`; `sandbox_operations.fingerprint`; mode `success_response_lost`; `provider_commands` thêm `account_id`, `created_by`, cột resolve |
-| P5 | dispute | `arbiter_wallets` (6.3, có trigger cấm DELETE và chỉ điền một lần); `decisions` thêm `signer_address`, `arbiter_wallet_id`, `signature`, `typed_data_hash`, `amount`, `nonce`, `deadline`; `decision_nonces(signer, nonce)` UNIQUE |
+| P4 | escrow | `0014`: `dev_clock`; `sandbox_operations.fingerprint`; mode `success_response_lost`; `provider_commands` thêm `account_id`, `created_by`, cột resolve. `0015`: `provider_resolutions` (hai admin), view `admin_read.provider_resolutions`; `created_by` → `caused_by UUID[]`, bỏ cột lý do/mã khỏi `provider_commands`. Down của cả hai **từ chối** khi đã có dữ liệu |
+| P5 | dispute | `dev_clock` (mục 5); `arbiter_wallets` (6.3, có trigger cấm DELETE và chỉ điền một lần); `decisions` thêm `signer_address`, `arbiter_wallet_id`, `signature`, `typed_data_hash`, `amount`, `nonce`, `deadline`; `decision_nonces(signer, nonce)` UNIQUE |
 | P6 | dispute | trạng thái `AWAITING_FIX`, `FIX_SUBMITTED`, `FIX_REVIEW`; cột `fix_due_at` (nếu chưa tách khỏi `offer` JSONB), `fix_asset_id`, `fix_uploaded_at`, `fix_ready_at`, `fix_signed_at`, `fix_stage`, `fix_grace_until`, `fix_reminded_at`, `review_due_at`, `four_eyes` |
 | P6 | asset | `entitlements.stage`; `inspect_access_log` (append-only); outbox event `asset.version_progress`, `asset.inspect_summary` |
 | P7 | escrow + dispute | `post_release_claims`, CHECK `refunds.reason`; CHECK `cases.kind` thêm `post_release` |
@@ -574,12 +594,12 @@ Mỗi phase: test viết cùng code, test xanh (không skip), commit Conventiona
 | **P2** | Test cho những gì đã có: S4 (dispute ↔ auto-complete, 100 vòng song song, `-race`), S6 (7 webhook, có đảo thứ tự), S10, bất biến 4.7 #1 #2 #4, `/dev/*` 404 ngoài development/test | escrow (chỉ test) | mục P2 trong CHECKPOINT_LOG | 1 ngày |
 | **P3** | Interface 4.1, sandbox + fault (4.6), licensed stub, `ESCROW_PROVIDER` + từ chối khởi động (4.2), `POST /dev/faults`, migration | escrow | idempotency theo command_id; từng mode; config | 1,5 ngày |
 | **P4** | Executor **chỉ cho payout** + lease + reconcile (4.4), `PROVIDER_MANAGED`, resolve có lý do + mã tham chiếu + khác người tạo + hash chain (4.8), fingerprint sandbox, mode `success_response_lost`, đồng hồ demo (5), metric, `make e2e-reset` | escrow | S1 backend, S5, lease hết hạn → reconcile không gửi lại, licensed → admin không retry, bất biến 4.7 #3 | 3 ngày |
-| **P5** | EIP-712 (6), `arbiter_wallets` (domain đăng ký riêng, duyệt khác người, thu hồi không xoá), verify quyết định cũ theo ví hiệu lực lúc ký, go-ethereum v1.17.6 | dispute | S2; chữ ký sai/hết hạn/nonce lặp/ví chưa duyệt/ví đã thu hồi/ví người khác/sửa amount/evidence mới/chữ ký đăng ký dùng làm quyết định/mất role staff; quyết định cũ vẫn verify sau khi thu hồi ví | 3–4 ngày |
+| **P5** | EIP-712 (6), `arbiter_wallets` (domain đăng ký riêng, duyệt khác người, thu hồi không xoá), verify quyết định cũ theo ví hiệu lực lúc ký, go-ethereum v1.17.6; đồng hồ demo ở dispute-service qua `dev.clock_advanced` (5) | dispute (+ escrow phát event) | S2; chữ ký sai/hết hạn/nonce lặp/ví chưa duyệt/ví đã thu hồi/ví người khác/sửa amount/evidence mới/chữ ký đăng ký dùng làm quyết định/mất role staff; quyết định cũ vẫn verify sau khi thu hồi ví | 3–4 ngày |
 | **P6** | Giao bản sửa (7): `AWAITING_FIX` → `FIX_SUBMITTED` → `FIX_REVIEW`, "nộp" = upload + ký, bảng quyết định ở hạn + ân hạn → staff, R9, event nhắc 24h qua outbox, buyer từ chối → hai người ký; lõi xem chỉ đọc + log truy cập + giới hạn (11) | dispute + asset | S3 các nhánh của 7.4; event tới muộn; detection chậm → ân hạn; tx kẹt → staff; không có offer lần 2; R8 ghi chain + appeal được; % đã xem; 429 khi vượt giới hạn | 5–6 ngày |
 | **P7** | Khiếu nại sau hoàn tất (8), 409 `USE_POST_RELEASE_CLAIM` | escrow + dispute | S7, S4 nhánh từ chối | 2 ngày |
 | **P8** | S8 + `verify_proof.py`; cảnh báo anchor (10); kiểm toàn vẹn trước cấp quyền (9) | escrow + asset + monitoring | S8, S9 | 1,5 ngày |
 | **P9** | Web: timeline, đếm ngược (claim window, hạn bản sửa, ân hạn, hạn kiểm), nút theo trạng thái (confirm/dispute/claim/chấp nhận offer/đồng ý hoặc từ chối bản sửa), trang staff ký quyết định + đăng ký ví + resolve provider command, trang verify, banner N5, bảng fault/clock (dev/test) | web | Vitest + UAT tay | 3–4 ngày |
-| **P10** | `scripts/escrow_demo.py S1..S10` (stdlib; tạo staff có ví theo O6), mục E2E mới, CI | e2e | S1–S10 | 1,5 ngày |
+| **P10** | `scripts/escrow_demo.py S1..S10` (stdlib; tạo staff có ví theo O6; dùng hai admin của `make seed-admin` cho resolve hai bước), mục E2E mới, CI | e2e | S1–S10 | 1,5 ngày |
 | **P11** | UI xem chỉ đọc + watermark, `DELIVERY_MODE`, đếm slide (11) | asset + web | tải bản gốc bị chặn trước `COMPLETED`, xem được trong window, thu hồi sau refund, cảnh báo slide lệch | 2,5–3 ngày |
 | **P12** | `docs/escrow/REPORT_NOTES.md` | docs | — | 0,5 ngày |
 
@@ -594,8 +614,6 @@ Mỗi phase: test viết cùng code, test xanh (không skip), commit Conventiona
 | # | Câu hỏi | Đề xuất | Chặn |
 |---|---|---|---|
 | O4 | Bước thực thi refund của S2 chuyển sang executor | chờ owner chốt Checkpoint 2B | viết lại plan SePay Phần 4 |
-| O11 | Resolve provider command có cần hai người duyệt không (phương án trong CHECKPOINT_LOG P4) | Phương án A | P4 → P9 |
-| O12 | UI xem chỉ đọc nằm ở P11 (theo vòng 4) nhưng buyer cần nó để kiểm bản sửa (P6). Nếu P11 bị cắt, buyer không có màn hình kiểm. Đề xuất: viewer tối thiểu (cây file + text + pdf.js, chưa watermark) vào P9; watermark, `DELIVERY_MODE`, đếm slide ở P11 vẫn cắt được | Đồng ý đề xuất | P9 |
 | 2B | Refund qua executor (O4) và R8 refund qua executor (O8) chờ Checkpoint 2B; P4 chỉ làm payout | chờ owner | tới khi chốt, refund đi luồng admin |
 
-Đã đóng ở vòng 3: O7 (giữ `arbiter_wallets`, mục 6.3), O8 (R8 có điều kiện, mục 7). Đã đóng ở vòng 4: O9 (mục 7.3), O10 (mục 11).
+Đã đóng ở vòng 3: O7 (giữ `arbiter_wallets`, mục 6.3), O8 (R8 có điều kiện, mục 7). Đã đóng ở vòng 4: O9 (mục 7.3), O10 (mục 11). Đã đóng ở vòng 5: O11 = A (mục 4.8), O12 (viewer tối thiểu ở P9). **P6 chỉ bắt đầu sau khi owner chốt 2B.**

@@ -250,3 +250,15 @@ func TestValidFaultMode_KnownModesOnly(t *testing.T) {
 		t.Fatal("bad mode accepted")
 	}
 }
+
+func TestNew_ModeToProvider(t *testing.T) {
+	if _, ok := New("sandbox", newMem()).(*EscrowSandbox); !ok {
+		t.Fatal("sandbox")
+	}
+	if _, ok := New("licensed", nil).(EscrowLicensed); !ok {
+		t.Fatal("licensed")
+	}
+	if New("manual", nil) != nil || New("", nil) != nil {
+		t.Fatal("manual must have no provider")
+	}
+}

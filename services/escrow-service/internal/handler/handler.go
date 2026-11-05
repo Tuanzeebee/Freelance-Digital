@@ -149,7 +149,17 @@ func fail(c *fiber.Ctx, op string, err error) error {
 	case errors.Is(err, usecase.ErrProviderManaged):
 		return Fail(c, fiber.StatusConflict, "PROVIDER_MANAGED", "payouts are executed by the escrow provider; resolve stuck ones under /admin/provider-commands")
 	case errors.Is(err, usecase.ErrSameActor):
-		return Fail(c, fiber.StatusForbidden, "SAME_ACTOR", "another admin must resolve this command")
+		return Fail(c, fiber.StatusForbidden, "SAME_ACTOR", "another admin must take this step: not one who caused the command, and not the proposer")
+	case errors.Is(err, usecase.ErrProposalPending):
+		return Fail(c, fiber.StatusConflict, "PROPOSAL_PENDING", "another resolution is waiting for approval")
+	case errors.Is(err, usecase.ErrProposalExpired):
+		return Fail(c, fiber.StatusConflict, "PROPOSAL_EXPIRED", "the proposal expired (24 h) before approval; propose again")
+	case errors.Is(err, usecase.ErrNoProposal):
+		return Fail(c, fiber.StatusConflict, "NO_PROPOSAL", "no resolution is waiting for approval")
+	case errors.Is(err, usecase.ErrLookupRequired):
+		return Fail(c, fiber.StatusConflict, "LOOKUP_REQUIRED", "run a Lookup first: 'not transferred' is approved only when the provider answers 'not found' within the last 10 minutes")
+	case errors.Is(err, usecase.ErrNoProvider):
+		return Fail(c, fiber.StatusConflict, "PROVIDER_NOT_CONFIGURED", "no escrow provider is configured (ESCROW_PROVIDER=manual)")
 	case errors.Is(err, usecase.ErrNotFound):
 		return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "not found")
 	default:

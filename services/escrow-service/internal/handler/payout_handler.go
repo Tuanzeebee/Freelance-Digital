@@ -27,14 +27,18 @@ func (h *Handler) registerPayouts(api fiber.Router, requireIdentity, read, write
 	api.Post("/admin/orders/:id/clawback", requireIdentity, write, h.clawback)
 	// ADR-038 D5: commands of the provider executor that stopped for an admin.
 	api.Get("/admin/provider-commands", requireIdentity, read, h.listProviderCommands)
-	api.Post("/admin/provider-commands/:id/resolve", requireIdentity, write, h.resolveProviderCommand)
+	// O11 = A: two admins per resolution (propose → lookup → approve).
+	api.Post("/admin/provider-commands/:id/resolutions", requireIdentity, write, h.proposeResolution)
+	api.Get("/admin/provider-commands/:id/resolution", requireIdentity, read, h.latestResolution)
+	api.Post("/admin/provider-commands/:id/resolution/lookup", requireIdentity, write, h.lookupResolution)
+	api.Post("/admin/provider-commands/:id/resolution/approve", requireIdentity, write, h.approveResolution)
 }
 
 // commandJSON carries no resolution reason or reference (they stay in the DB).
 func commandJSON(c *entity.ProviderCommand) fiber.Map {
 	return fiber.Map{"command_id": c.ID, "payout_id": c.PayoutID, "order_id": c.OrderID, "provider": c.Provider,
 		"status": c.Status, "currency": c.Currency, "amount": c.Amount.String(), "provider_ref": c.ProviderRef,
-		"last_error": c.LastError, "sends": c.Sends, "lookups": c.Lookups, "created_by": c.CreatedBy,
+		"last_error": c.LastError, "sends": c.Sends, "lookups": c.Lookups, "caused_by": c.CausedBy,
 		"resolved_by": c.ResolvedBy, "resolved_at": c.ResolvedAt, "resolution_outcome": c.ResolutionOutcome,
 		"created_at": c.CreatedAt, "updated_at": c.UpdatedAt}
 }
@@ -52,7 +56,16 @@ func (h *Handler) listProviderCommands(c *fiber.Ctx) error {
 	return OK(c, fiber.Map{"items": out})
 }
 
-func (h *Handler) resolveProviderCommand(c *fiber.Ctx) error {
+// resolutionJSON carries the reason and reference: admin endpoints only (the
+// approver reads what they approve); never logged.
+func resolutionJSON(r *entity.ProviderResolution) fiber.Map {
+	return fiber.Map{"resolution_id": r.ID, "command_id": r.CommandID, "outcome": r.Outcome, "reason": r.Reason,
+		"transfer_ref": r.TransferRef, "proposed_by": r.ProposedBy, "proposed_at": r.ProposedAt, "expires_at": r.ExpiresAt,
+		"status": r.Status, "approved_by": r.ApprovedBy, "approved_at": r.ApprovedAt,
+		"lookup": fiber.Map{"at": r.LookupAt, "found": r.LookupFound, "status": r.LookupStatus}}
+}
+
+func (h *Handler) proposeResolution(c *fiber.Ctx) error {
 	who, _ := viewer(c)
 	return withID(c, func(id uuid.UUID) error {
 		var req struct {
@@ -63,12 +76,45 @@ func (h *Handler) resolveProviderCommand(c *fiber.Ctx) error {
 		if err := c.BodyParser(&req); err != nil {
 			return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
 		}
-		cmd, err := h.Payouts.ResolveCommand(c.Context(), who, id,
-			usecase.ResolveInput{Outcome: req.Outcome, Reason: req.Reason, TransferRef: req.TransferRef})
+		r, err := h.Payouts.ProposeResolution(c.Context(), who, id,
+			usecase.ProposeInput{Outcome: req.Outcome, Reason: req.Reason, TransferRef: req.TransferRef})
 		if err != nil {
-			return fail(c, "resolve provider command", err)
+			return fail(c, "propose resolution", err)
 		}
-		return OK(c, commandJSON(cmd))
+		return success(c, fiber.StatusCreated, resolutionJSON(r))
+	})
+}
+
+func (h *Handler) latestResolution(c *fiber.Ctx) error {
+	who, _ := viewer(c)
+	return withID(c, func(id uuid.UUID) error {
+		r, err := h.Payouts.LatestResolution(c.Context(), who, id)
+		if err != nil {
+			return fail(c, "get resolution", err)
+		}
+		return OK(c, resolutionJSON(r))
+	})
+}
+
+func (h *Handler) lookupResolution(c *fiber.Ctx) error {
+	who, _ := viewer(c)
+	return withID(c, func(id uuid.UUID) error {
+		r, err := h.Payouts.LookupForResolution(c.Context(), who, id)
+		if err != nil {
+			return fail(c, "lookup for resolution", err)
+		}
+		return OK(c, resolutionJSON(r))
+	})
+}
+
+func (h *Handler) approveResolution(c *fiber.Ctx) error {
+	who, _ := viewer(c)
+	return withID(c, func(id uuid.UUID) error {
+		r, err := h.Payouts.ApproveResolution(c.Context(), who, id)
+		if err != nil {
+			return fail(c, "approve resolution", err)
+		}
+		return OK(c, resolutionJSON(r))
 	})
 }
 

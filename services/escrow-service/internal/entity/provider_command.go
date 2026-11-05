@@ -23,8 +23,8 @@ const (
 type ProviderCommand struct {
 	ID                uuid.UUID
 	PayoutID          uuid.UUID
-	AccountID         uuid.UUID // who is paid, fixed at creation
-	CreatedBy         *uuid.UUID
+	AccountID         uuid.UUID   // who is paid, fixed at creation
+	CausedBy          []uuid.UUID // admins whose "not transferred" resolution caused it; empty = system
 	Provider          string
 	Status            string
 	ProviderRef       string
@@ -41,4 +41,31 @@ type ProviderCommand struct {
 	OrderID  uuid.UUID
 	Amount   *big.Int
 	Currency Currency
+}
+
+// Resolution statuses: a proposal lapses after ResolutionTTL without approval.
+const (
+	ResProposed = "PROPOSED"
+	ResApproved = "APPROVED"
+	ResExpired  = "EXPIRED"
+)
+
+// ProviderResolution is a two-admin resolution of a NEEDS_ADMIN command
+// (ADR-038 D5, O11 = A). Reason and TransferRef stay in the DB and the admin
+// endpoints; the order hash chain keeps their hashes.
+type ProviderResolution struct {
+	ID           uuid.UUID
+	CommandID    uuid.UUID
+	Outcome      string // "succeeded" (transferred outside) | "failed" (not transferred)
+	Reason       string
+	TransferRef  string
+	ProposedBy   uuid.UUID
+	ProposedAt   time.Time
+	ExpiresAt    time.Time
+	Status       string
+	ApprovedBy   *uuid.UUID
+	ApprovedAt   *time.Time
+	LookupAt     *time.Time
+	LookupFound  *bool
+	LookupStatus string // provider answer: SUCCEEDED | FAILED | UNKNOWN | not_found | error code
 }

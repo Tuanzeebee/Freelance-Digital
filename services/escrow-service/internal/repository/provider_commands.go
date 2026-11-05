@@ -15,7 +15,7 @@ import (
 // Payout commands for the escrow provider executor (ADR-038 D5, 01_DESIGN
 // §4.3–4.4). Refund commands come after Checkpoint 2B.
 
-const commandColumns = `c.command_id, c.payout_id, c.account_id, c.created_by, c.provider, c.status,
+const commandColumns = `c.command_id, c.payout_id, c.account_id, c.caused_by::text[], c.provider, c.status,
 	coalesce(c.provider_ref,''), coalesce(c.last_error,''), c.sends, c.lookups, c.lease_until, c.next_attempt_at,
 	c.created_at, c.updated_at, c.resolved_by, c.resolved_at, coalesce(c.resolution_outcome,''),
 	p.order_id, p.amount::text, p.currency
@@ -24,7 +24,8 @@ const commandColumns = `c.command_id, c.payout_id, c.account_id, c.created_by, c
 func scanCommand(row scanner) (*entity.ProviderCommand, error) {
 	var c entity.ProviderCommand
 	var amount string
-	err := row.Scan(&c.ID, &c.PayoutID, &c.AccountID, &c.CreatedBy, &c.Provider, &c.Status, &c.ProviderRef, &c.LastError,
+	var caused []string
+	err := row.Scan(&c.ID, &c.PayoutID, &c.AccountID, &caused, &c.Provider, &c.Status, &c.ProviderRef, &c.LastError,
 		&c.Sends, &c.Lookups, &c.LeaseUntil, &c.NextAttemptAt, &c.CreatedAt, &c.UpdatedAt, &c.ResolvedBy, &c.ResolvedAt,
 		&c.ResolutionOutcome, &c.OrderID, &amount, &c.Currency)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -35,6 +36,13 @@ func scanCommand(row scanner) (*entity.ProviderCommand, error) {
 	}
 	if c.Amount, err = bigOf(amount); err != nil {
 		return nil, err
+	}
+	for _, v := range caused {
+		id, err := uuid.Parse(v)
+		if err != nil {
+			return nil, err
+		}
+		c.CausedBy = append(c.CausedBy, id)
 	}
 	return &c, nil
 }
@@ -58,15 +66,17 @@ func (s *Store) commands(ctx context.Context, where string, args ...any) ([]*ent
 
 // CreatePayoutCommands makes one PENDING command for every scheduled VND
 // payout whose seller has an active bank account and that has no command
-// other than FAILED ones. A command made after a FAILED one carries the admin
-// who resolved it as created_by. Concurrent workers: the partial unique index
+// other than FAILED ones. A command made after a FAILED one carries the two
+// admins of that resolution in caused_by. Concurrent workers: the partial unique index
 // lets one insert win and ON CONFLICT drops the other.
 func (s *Store) CreatePayoutCommands(ctx context.Context, providerName string, now time.Time) (int, error) {
 	tag, err := s.pool.Exec(ctx, `INSERT INTO escrow.provider_commands
-		(command_id, payout_id, account_id, created_by, provider, status, next_attempt_at, created_at, updated_at)
+		(command_id, payout_id, account_id, caused_by, provider, status, next_attempt_at, created_at, updated_at)
 		SELECT gen_random_uuid(), p.id, a.id,
-			(SELECT f.resolved_by FROM escrow.provider_commands f WHERE f.payout_id = p.id AND f.status = 'FAILED'
-			  ORDER BY f.resolved_at DESC LIMIT 1),
+			coalesce((SELECT ARRAY[r.proposed_by, r.approved_by] FROM escrow.provider_resolutions r
+			    JOIN escrow.provider_commands f ON f.command_id = r.command_id
+			   WHERE f.payout_id = p.id AND r.status = 'APPROVED' AND r.outcome = 'failed'
+			   ORDER BY r.approved_at DESC LIMIT 1), '{}'),
 			$1, 'PENDING', $2, $2, $2
 		  FROM escrow.payouts p
 		  JOIN escrow.payout_accounts a ON a.seller_id = p.seller_id AND a.kind = 'BANK' AND a.deleted_at IS NULL
@@ -166,15 +176,78 @@ func (t *Tx) SaveCommand(ctx context.Context, c *entity.ProviderCommand) error {
 	return nil
 }
 
-// ResolveCommand records an admin's resolution of a NEEDS_ADMIN command.
-func (t *Tx) ResolveCommand(ctx context.Context, id uuid.UUID, status string, by uuid.UUID, at time.Time,
-	outcome, reason, ref string) error {
+// ResolveCommand closes a NEEDS_ADMIN command with an approved resolution
+// (by = the approver).
+func (t *Tx) ResolveCommand(ctx context.Context, id uuid.UUID, status string, by uuid.UUID, at time.Time, outcome string) error {
 	if _, err := t.tx.Exec(ctx, `UPDATE escrow.provider_commands SET status = $2, resolved_by = $3, resolved_at = $4,
-		resolution_outcome = $5, resolution_reason = $6, resolution_ref = $7, updated_at = $4 WHERE command_id = $1`,
-		id, status, by, at, outcome, reason, ref); err != nil {
+		resolution_outcome = $5, updated_at = $4 WHERE command_id = $1`, id, status, by, at, outcome); err != nil {
 		return fmt.Errorf("Tx.ResolveCommand: %w", err)
 	}
 	return nil
+}
+
+// --- two-admin resolutions (O11 = A)
+
+const resolutionColumns = `id, command_id, outcome, reason, coalesce(transfer_ref,''), proposed_by, proposed_at, expires_at,
+	status, approved_by, approved_at, lookup_at, lookup_found, coalesce(lookup_status,'') FROM escrow.provider_resolutions`
+
+func scanResolution(row scanner) (*entity.ProviderResolution, error) {
+	var r entity.ProviderResolution
+	err := row.Scan(&r.ID, &r.CommandID, &r.Outcome, &r.Reason, &r.TransferRef, &r.ProposedBy, &r.ProposedAt, &r.ExpiresAt,
+		&r.Status, &r.ApprovedBy, &r.ApprovedAt, &r.LookupAt, &r.LookupFound, &r.LookupStatus)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return &r, err
+}
+
+// LiveResolution is the command's PROPOSED resolution, locked.
+func (t *Tx) LiveResolution(ctx context.Context, commandID uuid.UUID) (*entity.ProviderResolution, error) {
+	r, err := scanResolution(t.tx.QueryRow(ctx, `SELECT `+resolutionColumns+` WHERE command_id = $1 AND status = 'PROPOSED' FOR UPDATE`, commandID))
+	if err != nil {
+		return nil, fmt.Errorf("Tx.LiveResolution: %w", err)
+	}
+	return r, nil
+}
+
+// InsertResolution stores a proposal.
+func (t *Tx) InsertResolution(ctx context.Context, r *entity.ProviderResolution) error {
+	if _, err := t.tx.Exec(ctx, `INSERT INTO escrow.provider_resolutions
+		(id, command_id, outcome, reason, transfer_ref, proposed_by, proposed_at, expires_at, status)
+		VALUES ($1, $2, $3, $4, nullif($5,''), $6, $7, $8, 'PROPOSED')`,
+		r.ID, r.CommandID, r.Outcome, r.Reason, r.TransferRef, r.ProposedBy, r.ProposedAt, r.ExpiresAt); err != nil {
+		return fmt.Errorf("Tx.InsertResolution: %w", err)
+	}
+	return nil
+}
+
+// SaveResolution writes the mutable part of a proposal: status, approval, Lookup.
+func (t *Tx) SaveResolution(ctx context.Context, r *entity.ProviderResolution) error {
+	if _, err := t.tx.Exec(ctx, `UPDATE escrow.provider_resolutions SET status = $2, approved_by = $3, approved_at = $4,
+		lookup_at = $5, lookup_found = $6, lookup_status = nullif($7,'') WHERE id = $1`,
+		r.ID, r.Status, r.ApprovedBy, r.ApprovedAt, r.LookupAt, r.LookupFound, r.LookupStatus); err != nil {
+		return fmt.Errorf("Tx.SaveResolution: %w", err)
+	}
+	return nil
+}
+
+// LatestResolution is the command's most recent proposal (any status).
+func (s *Store) LatestResolution(ctx context.Context, commandID uuid.UUID) (*entity.ProviderResolution, error) {
+	r, err := scanResolution(s.pool.QueryRow(ctx, `SELECT `+resolutionColumns+` WHERE command_id = $1
+		ORDER BY proposed_at DESC, id LIMIT 1`, commandID))
+	if err != nil {
+		return nil, fmt.Errorf("repository.LatestResolution: %w", err)
+	}
+	return r, nil
+}
+
+// Command reads one command (no lock).
+func (s *Store) Command(ctx context.Context, id uuid.UUID) (*entity.ProviderCommand, error) {
+	c, err := scanCommand(s.pool.QueryRow(ctx, `SELECT `+commandColumns+` WHERE c.command_id = $1`, id))
+	if err != nil {
+		return nil, fmt.Errorf("repository.Command: %w", err)
+	}
+	return c, nil
 }
 
 // --- demo clock (development/test only)

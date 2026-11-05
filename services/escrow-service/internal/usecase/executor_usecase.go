@@ -8,8 +8,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/google/uuid"
-
 	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/metrics"
 	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/provider"
@@ -259,94 +257,6 @@ func noteHash(v any) []byte {
 	b, _ := json.Marshal(v) // strings only: cannot fail
 	h := sha256.Sum256(b)
 	return h[:]
-}
-
-// --- admin resolution (01_DESIGN §4.8)
-
-// ResolveInput is an admin's resolution of a NEEDS_ADMIN command.
-type ResolveInput struct {
-	Outcome     string // "succeeded" (transferred outside, transfer_ref = bank txn) | "failed" (not transferred)
-	Reason      string // 10–500 characters
-	TransferRef string // 1–128 characters: bank txn id, or the provider's inquiry ticket for "failed"
-}
-
-const (
-	OutcomeSucceeded = "succeeded"
-	OutcomeFailed    = "failed"
-)
-
-func sha(s string) string {
-	h := sha256.Sum256([]byte(s))
-	return fmt.Sprintf("%x", h)
-}
-
-// ResolveCommand settles a stuck command. The resolver must be an admin other
-// than the one who caused the command; reason and reference are required;
-// the decision is stamped on the order's hash chain (hashes only).
-func (u *PayoutUsecase) ResolveCommand(ctx context.Context, admin Viewer, id uuid.UUID, in ResolveInput) (*entity.ProviderCommand, error) {
-	if !admin.Admin {
-		return nil, ErrForbidden
-	}
-	if in.Outcome != OutcomeSucceeded && in.Outcome != OutcomeFailed {
-		return nil, fmt.Errorf("%w: outcome must be succeeded or failed", ErrValidation)
-	}
-	reason, ref := trimmed(in.Reason), trimmed(in.TransferRef)
-	if n := len([]rune(reason)); n < 10 || n > 500 {
-		return nil, fmt.Errorf("%w: reason must be 10–500 characters", ErrValidation)
-	}
-	if n := len([]rune(ref)); n < 1 || n > 128 {
-		return nil, fmt.Errorf("%w: transfer_ref is required, max 128 characters", ErrValidation)
-	}
-	var out *entity.ProviderCommand
-	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
-		c, err := tx.LockCommand(ctx, id)
-		if errors.Is(err, repository.ErrNotFound) {
-			return ErrNotFound
-		}
-		if err != nil {
-			return err
-		}
-		if c.Status != entity.CmdNeedsAdmin {
-			return ErrInvalidState
-		}
-		if c.CreatedBy != nil && *c.CreatedBy == admin.AccountID {
-			return ErrSameActor
-		}
-		now := u.now().UTC().Truncate(time.Microsecond)
-		status := entity.CmdFailed
-		if in.Outcome == OutcomeSucceeded {
-			p, err := tx.LockPayout(ctx, c.PayoutID)
-			if err != nil {
-				return err
-			}
-			if p.Status != "SCHEDULED" {
-				return ErrInvalidState
-			}
-			if err := payPayout(ctx, tx, p, c.AccountID, &admin.AccountID, ref, now); err != nil {
-				return err
-			}
-			status = entity.CmdSucceeded
-		}
-		if err := tx.ResolveCommand(ctx, c.ID, status, admin.AccountID, now, in.Outcome, reason, ref); err != nil {
-			return err
-		}
-		if err := appendNote(ctx, tx, c.OrderID, entity.ActorAdmin, noteHash(struct {
-			CommandID         string `json:"command_id"`
-			Outcome           string `json:"outcome"`
-			ReasonSHA256      string `json:"reason_sha256"`
-			TransferRefSHA256 string `json:"transfer_ref_sha256"`
-			ResolvedBy        string `json:"resolved_by"`
-		}{c.ID.String(), in.Outcome, sha(reason), sha(ref), admin.AccountID.String()}), now); err != nil {
-			return err
-		}
-		c.Status, c.ResolvedBy, c.ResolvedAt, c.ResolutionOutcome = status, &admin.AccountID, &now, in.Outcome
-		out = c
-		return nil
-	})
-	if err != nil {
-		return nil, fmt.Errorf("PayoutUsecase.ResolveCommand: %w", err)
-	}
-	return out, nil
 }
 
 // ProviderCommands lists commands by status for the admin (default NEEDS_ADMIN).

@@ -18,7 +18,8 @@ func TestProviderCommandsAndClock_NotAdminOrBadInput_Refused(t *testing.T) {
 	(&Handler{Payouts: usecase.NewPayoutUsecase(nil, make([]byte, 32)), Dev: usecase.NewDevUsecase(nil), DevRoute: true}).
 		Register(app, goauth.InternalAuth("hmac"))
 	user, admin := signed(uuid.NewString(), "CLIENT", ""), signed(uuid.NewString(), "ADMIN", "")
-	resolve := "/api/v1/admin/provider-commands/" + uuid.NewString() + "/resolve"
+	cmd := "/api/v1/admin/provider-commands/" + uuid.NewString()
+	resolve := cmd + "/resolutions"
 	good := `{"outcome":"succeeded","reason":"chuyen tay qua ngan hang","transfer_ref":"FT1"}`
 
 	for _, tc := range []struct {
@@ -31,9 +32,13 @@ func TestProviderCommandsAndClock_NotAdminOrBadInput_Refused(t *testing.T) {
 		{"POST", resolve, good, user, 403, "FORBIDDEN"},
 		{"POST", resolve, `{"outcome":"paid","reason":"chuyen tay qua ngan hang","transfer_ref":"FT1"}`, admin, 400, "VALIDATION_ERROR"},
 		{"POST", resolve, `{"outcome":"failed","reason":"short","transfer_ref":"FT1"}`, admin, 400, "VALIDATION_ERROR"},
-		{"POST", resolve, `{"outcome":"failed","reason":"chuyen tay qua ngan hang"}`, admin, 400, "VALIDATION_ERROR"},
+		{"POST", resolve, `{"outcome":"succeeded","reason":"chuyen tay qua ngan hang"}`, admin, 400, "VALIDATION_ERROR"},
+		{"POST", cmd + "/resolution/approve", "", user, 403, "FORBIDDEN"},
+		{"POST", cmd + "/resolution/lookup", "", user, 403, "FORBIDDEN"},
+		{"POST", cmd + "/resolution/lookup", "", admin, 409, "PROVIDER_NOT_CONFIGURED"},
+		{"GET", cmd + "/resolution", "", user, 403, "FORBIDDEN"},
 		{"POST", resolve, `nope`, admin, 400, "VALIDATION_ERROR"},
-		{"POST", "/api/v1/admin/provider-commands/x/resolve", good, admin, 404, "NOT_FOUND"},
+		{"POST", "/api/v1/admin/provider-commands/x/resolutions", good, admin, 404, "NOT_FOUND"},
 		{"GET", "/api/v1/admin/provider-commands", "", user, 403, "FORBIDDEN"},
 		{"GET", "/api/v1/admin/provider-commands?status=DONE", "", admin, 400, "VALIDATION_ERROR"},
 		{"POST", "/api/v1/dev/clock", `{"advance_seconds":60}`, user, 403, "FORBIDDEN"},

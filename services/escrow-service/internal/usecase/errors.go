@@ -25,7 +25,7 @@ var (
 	ErrRefundExceedsPayment = errors.New("refunds would exceed what the buyer paid")
 	// ADR-038 — provider executor
 	ErrProviderManaged = errors.New("payouts are executed by the escrow provider, not marked by hand")
-	ErrSameActor       = errors.New("the admin who caused this command cannot resolve it")
+	ErrSameActor       = errors.New("this admin may not take this step (caused the command, or proposed the resolution)")
 )
 
 func trimmed(s string) string { return strings.TrimSpace(s) }

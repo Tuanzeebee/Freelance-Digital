@@ -58,7 +58,7 @@ func main() {
 
 	// ADR-038 D5: VND payouts through the escrow provider (refunds stay manual
 	// until Checkpoint 2B). manual = nothing runs, the admin marks payouts.
-	if p := escrowProvider(cfg, store); p != nil {
+	if p := provider.New(cfg.EscrowProvider, store); p != nil {
 		exec := usecase.NewExecutorUsecase(store, p, usecase.ExecutorSettings{Provider: cfg.EscrowProvider,
 			CallTimeout: cfg.ProviderCallTimeout, Lease: cfg.ProviderLease, MaxSends: cfg.ProviderMaxSends, MaxLookups: cfg.ProviderMaxLookups})
 		go every(ctx, 10*time.Second, "provider-executor", exec.Run)
@@ -103,18 +103,6 @@ func main() {
 	log.Println("escrow-worker started")
 	queue.RunOutboxRelay(ctx, store, rabbit, time.Second)
 	log.Println("escrow-worker stopped")
-}
-
-// escrowProvider is the provider for ESCROW_PROVIDER (config.Load already
-// refused sandbox outside development/test); nil for manual.
-func escrowProvider(cfg *config.Config, store *repository.Store) provider.EscrowProvider {
-	switch cfg.EscrowProvider {
-	case config.ProviderSandbox:
-		return provider.NewEscrowSandbox(store)
-	case config.ProviderLicensed:
-		return provider.EscrowLicensed{}
-	}
-	return nil
 }
 
 // every runs job on a fixed interval until ctx ends; a failing round is

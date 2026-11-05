@@ -63,6 +63,9 @@ func main() {
 	anchors := usecase.NewAnchorUsecase(store, cfg.AnchorRetryAfter, cfg.ExplorerURL)
 	payouts := usecase.NewPayoutUsecase(store, cfg.DataKey)
 	payouts.SetProviderManaged(cfg.EscrowProvider != config.ProviderManual)
+	if p := provider.New(cfg.EscrowProvider, store); p != nil { // admin Lookup before approving "not transferred"
+		payouts.SetProvider(p, cfg.ProviderCallTimeout)
+	}
 
 	// Offer projection: prices are snapshotted from here, never fetched from
 	// asset-service (ADR-004 P2). The outbox relay runs in escrow-worker.
