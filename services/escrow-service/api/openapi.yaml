@@ -49,16 +49,19 @@ paths:
       summary: payment_method values POST /orders accepts in this deployment
       description: |
         `vietqr` is always listed. `avalanche_fuji_native` is a Fuji demo (ADR-011),
-        listed only when PAYMENT_TREASURY_ADDRESS is set.
+        listed only when PAYMENT_TREASURY_ADDRESS is set. `sandbox` is true in
+        development/test, where money is simulated: the web then shows the banner
+        "Môi trường thử nghiệm — giao dịch mô phỏng, không có tiền thật." (N5).
       responses:
         "200":
-          description: Envelope with `{methods}`
+          description: Envelope with `{methods, sandbox}`
           content:
             application/json:
               schema:
                 type: object
                 properties:
                   methods: { type: array, items: { type: string, enum: [vietqr, avalanche_fuji_native] } }
+                  sandbox: { type: boolean }
   /orders/{id}:
     get:
       x-phase: 2

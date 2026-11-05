@@ -243,7 +243,9 @@ func (h *Handler) paymentMethods(c *fiber.Ctx) error {
 	if h.Treasury != "" {
 		methods = append(methods, usecase.MethodFujiNative)
 	}
-	return OK(c, fiber.Map{"methods": methods})
+	// sandbox: money here is simulated (development/test: sandbox webhook and
+	// provider); the web shows the N5 banner on it (01_DESIGN §5).
+	return OK(c, fiber.Map{"methods": methods, "sandbox": h.DevRoute})
 }
 
 func (h *Handler) createOrder(c *fiber.Ctx) error {

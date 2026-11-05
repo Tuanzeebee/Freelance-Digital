@@ -135,6 +135,17 @@ func TestPaymentMethods_WalletOnlyWithTreasury(t *testing.T) {
 	}
 }
 
+// N5: the web shows the sandbox banner exactly where money is simulated.
+func TestPaymentMethods_SandboxFlagFollowsDevRoute(t *testing.T) {
+	for _, dev := range []bool{false, true} {
+		code, env := do(t, newApp(dev, nil), "GET", "/api/v1/orders/payment-methods", "", signed(uuid.NewString(), "CLIENT", ""))
+		data, _ := env["data"].(map[string]any)
+		if code != 200 || data["sandbox"] != dev {
+			t.Fatalf("DevRoute %v: %d sandbox=%v", dev, code, data["sandbox"])
+		}
+	}
+}
+
 func TestSimulatePayment_OnlyWhenDevRouteEnabled(t *testing.T) {
 	if code, _ := do(t, newApp(false, nil), "POST", "/api/v1/dev/simulate-payment", `{}`, nil); code != 404 {
 		t.Fatalf("DevRoute off must not serve /dev: %d", code)
