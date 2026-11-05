@@ -161,7 +161,8 @@ func (t *Tx) LockPayout(ctx context.Context, id uuid.UUID) (*entity.Payout, erro
 }
 
 // MarkPayoutPaid records the manual execution.
-func (t *Tx) MarkPayoutPaid(ctx context.Context, id, accountID, adminID uuid.UUID, ref string, at time.Time) error {
+// adminID is nil when the provider executor paid it.
+func (t *Tx) MarkPayoutPaid(ctx context.Context, id, accountID uuid.UUID, adminID *uuid.UUID, ref string, at time.Time) error {
 	if _, err := t.tx.Exec(ctx, `UPDATE escrow.payouts SET status = 'PAID', account_id = $2, executed_by = $3,
 		executed_ref = $4, executed_at = $5 WHERE id = $1`, id, accountID, adminID, ref, at); err != nil {
 		return fmt.Errorf("Tx.MarkPayoutPaid: %w", err)

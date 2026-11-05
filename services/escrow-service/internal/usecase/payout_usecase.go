@@ -28,15 +28,20 @@ const (
 // the treasury wallet in MetaMask and records the reference here. No service
 // holds a key or calls a bank.
 type PayoutUsecase struct {
-	store   *repository.Store
-	dataKey []byte
-	now     func() time.Time
+	store           *repository.Store
+	dataKey         []byte
+	now             func() time.Time
+	providerManaged bool // ESCROW_PROVIDER ≠ manual: VND payouts are executed by the executor only
 }
 
 // NewPayoutUsecase returns a PayoutUsecase.
 func NewPayoutUsecase(store *repository.Store, dataKey []byte) *PayoutUsecase {
-	return &PayoutUsecase{store: store, dataKey: dataKey, now: time.Now}
+	return &PayoutUsecase{store: store, dataKey: dataKey, now: Clock}
 }
+
+// SetProviderManaged makes admin mark-executed of VND payouts answer 409
+// PROVIDER_MANAGED (ADR-038 D4). Refunds stay manual until Checkpoint 2B.
+func (u *PayoutUsecase) SetProviderManaged(v bool) { u.providerManaged = v }
 
 // clearingOf is the ledger account money leaves through for a currency.
 func clearingOf(c entity.Currency) string {
@@ -222,6 +227,11 @@ func (u *PayoutUsecase) MarkPayoutPaid(ctx context.Context, admin Viewer, id uui
 		if p.Status != "SCHEDULED" {
 			return ErrInvalidState
 		}
+		// The executor owns VND payouts when a provider is configured (ADR-038 D4);
+		// the wallet rail stays manual.
+		if u.providerManaged && p.Currency == entity.CurrencyVND {
+			return ErrProviderManaged
+		}
 		a, err := tx.ActivePayoutAccount(ctx, p.SellerID, accountKindOf(p.Currency))
 		if errors.Is(err, repository.ErrNotFound) {
 			return ErrPayoutAccountMissing
@@ -229,27 +239,39 @@ func (u *PayoutUsecase) MarkPayoutPaid(ctx context.Context, admin Viewer, id uui
 		if err != nil {
 			return err
 		}
-		now := u.now().UTC().Truncate(time.Microsecond)
-		entries, err := ledgerTxn(&p.OrderID, p.Currency, debit(entity.AccountSellerPayable, p.Amount), credit(clearingOf(p.Currency), p.Amount))
-		if err != nil {
+		if err := payPayout(ctx, tx, p, a.ID, &admin.AccountID, ref, u.now()); err != nil {
 			return err
 		}
-		if err := tx.PostLedger(ctx, entries); err != nil {
-			return err
-		}
-		if err := tx.MarkPayoutPaid(ctx, p.ID, a.ID, admin.AccountID, ref, now); err != nil {
-			return err
-		}
-		p.Status, p.AccountID, p.ExecutedRef, p.ExecutedAt = "PAID", &a.ID, ref, &now
 		out = p
-		return enqueue(ctx, tx, TopicPayoutPaid, payoutPaid{EventID: uuid.NewString(), SchemaVersion: eventSchemaVersion,
-			PayoutID: p.ID.String(), OrderID: p.OrderID.String(), SellerID: p.SellerID.String(), Kind: p.Kind,
-			Currency: string(p.Currency), Amount: p.Amount.String(), PaidAt: now})
+		return nil
 	})
 	if err != nil {
 		return nil, fmt.Errorf("PayoutUsecase.MarkPayoutPaid: %w", err)
 	}
 	return out, nil
+}
+
+// payPayout records a scheduled payout as paid to accountID, once: the ledger
+// moves seller_payable out through the clearing account and
+// escrow.payout_paid is queued. by is nil when the provider executor paid it.
+// The payout must be locked and SCHEDULED.
+func payPayout(ctx context.Context, tx *repository.Tx, p *entity.Payout, accountID uuid.UUID, by *uuid.UUID,
+	ref string, at time.Time) error {
+	now := at.UTC().Truncate(time.Microsecond)
+	entries, err := ledgerTxn(&p.OrderID, p.Currency, debit(entity.AccountSellerPayable, p.Amount), credit(clearingOf(p.Currency), p.Amount))
+	if err != nil {
+		return err
+	}
+	if err := tx.PostLedger(ctx, entries); err != nil {
+		return err
+	}
+	if err := tx.MarkPayoutPaid(ctx, p.ID, accountID, by, ref, now); err != nil {
+		return err
+	}
+	p.Status, p.AccountID, p.ExecutedRef, p.ExecutedAt = "PAID", &accountID, ref, &now
+	return enqueue(ctx, tx, TopicPayoutPaid, payoutPaid{EventID: uuid.NewString(), SchemaVersion: eventSchemaVersion,
+		PayoutID: p.ID.String(), OrderID: p.OrderID.String(), SellerID: p.SellerID.String(), Kind: p.Kind,
+		Currency: string(p.Currency), Amount: p.Amount.String(), PaidAt: now})
 }
 
 // payoutPaid is escrow.payout_paid (spec §10; consumers: notification).

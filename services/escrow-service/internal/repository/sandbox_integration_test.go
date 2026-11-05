@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math/big"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -15,7 +16,8 @@ import (
 )
 
 func sandboxCmd(kind provider.OpKind) provider.Command {
-	return provider.Command{ID: uuid.New(), Kind: kind, OrderID: uuid.New(), Amount: big.NewInt(150000), Currency: entity.CurrencyVND}
+	return provider.Command{ID: uuid.New(), Kind: kind, OrderID: uuid.New(), Amount: big.NewInt(150000), Currency: entity.CurrencyVND,
+		Recipient: "payout_account:" + uuid.NewString()}
 }
 
 func clearFaults(t *testing.T, s *Store) {
@@ -62,7 +64,7 @@ func TestSandboxStore_SameCommandConcurrently_OneRowSameRef(t *testing.T) {
 	}
 }
 
-func TestSandboxStore_CommandIDReusedWithOtherKindOrAmount_Conflict(t *testing.T) {
+func TestSandboxStore_CommandIDReusedWithOtherFingerprint_Conflict(t *testing.T) {
 	s, _ := testStore(t)
 	ctx := context.Background()
 	c := sandboxCmd(provider.OpRefund)
@@ -78,6 +80,19 @@ func TestSandboxStore_CommandIDReusedWithOtherKindOrAmount_Conflict(t *testing.T
 	other.Kind = provider.OpPayout
 	if _, err := s.RecordExecution(ctx, other, "SBX-c"+uuid.NewString()[:8]); !errors.Is(err, provider.ErrIdempotencyConflict) {
 		t.Fatalf("other kind: %v", err)
+	}
+	other = c
+	other.Recipient = "payout_account:" + uuid.NewString()
+	if _, err := s.RecordExecution(ctx, other, "SBX-d"+uuid.NewString()[:8]); !errors.Is(err, provider.ErrIdempotencyConflict) {
+		t.Fatalf("other recipient: %v", err)
+	}
+	other = c
+	other.OrderID = uuid.New()
+	if _, err := s.RecordExecution(ctx, other, "SBX-e"+uuid.NewString()[:8]); !errors.Is(err, provider.ErrIdempotencyConflict) {
+		t.Fatalf("other order: %v", err)
+	}
+	if ref, err := s.RecordExecution(ctx, c, "SBX-f"+uuid.NewString()[:8]); err != nil || !strings.HasPrefix(ref, "SBX-a") {
+		t.Fatalf("same fingerprint resend: %q %v", ref, err)
 	}
 }
 

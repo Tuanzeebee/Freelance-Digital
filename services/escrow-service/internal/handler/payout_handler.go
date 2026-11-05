@@ -25,6 +25,51 @@ func (h *Handler) registerPayouts(api fiber.Router, requireIdentity, read, write
 	api.Get("/admin/refunds/:id/instructions", requireIdentity, read, h.refundInstructions)
 	api.Post("/admin/refunds/:id/mark-executed", requireIdentity, write, h.markRefundExecuted)
 	api.Post("/admin/orders/:id/clawback", requireIdentity, write, h.clawback)
+	// ADR-038 D5: commands of the provider executor that stopped for an admin.
+	api.Get("/admin/provider-commands", requireIdentity, read, h.listProviderCommands)
+	api.Post("/admin/provider-commands/:id/resolve", requireIdentity, write, h.resolveProviderCommand)
+}
+
+// commandJSON carries no resolution reason or reference (they stay in the DB).
+func commandJSON(c *entity.ProviderCommand) fiber.Map {
+	return fiber.Map{"command_id": c.ID, "payout_id": c.PayoutID, "order_id": c.OrderID, "provider": c.Provider,
+		"status": c.Status, "currency": c.Currency, "amount": c.Amount.String(), "provider_ref": c.ProviderRef,
+		"last_error": c.LastError, "sends": c.Sends, "lookups": c.Lookups, "created_by": c.CreatedBy,
+		"resolved_by": c.ResolvedBy, "resolved_at": c.ResolvedAt, "resolution_outcome": c.ResolutionOutcome,
+		"created_at": c.CreatedAt, "updated_at": c.UpdatedAt}
+}
+
+func (h *Handler) listProviderCommands(c *fiber.Ctx) error {
+	who, _ := viewer(c)
+	cs, err := h.Payouts.ProviderCommands(c.Context(), who, c.Query("status"))
+	if err != nil {
+		return fail(c, "list provider commands", err)
+	}
+	out := make([]fiber.Map, 0, len(cs))
+	for _, x := range cs {
+		out = append(out, commandJSON(x))
+	}
+	return OK(c, fiber.Map{"items": out})
+}
+
+func (h *Handler) resolveProviderCommand(c *fiber.Ctx) error {
+	who, _ := viewer(c)
+	return withID(c, func(id uuid.UUID) error {
+		var req struct {
+			Outcome     string `json:"outcome"`
+			Reason      string `json:"reason"`
+			TransferRef string `json:"transfer_ref"`
+		}
+		if err := c.BodyParser(&req); err != nil {
+			return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
+		}
+		cmd, err := h.Payouts.ResolveCommand(c.Context(), who, id,
+			usecase.ResolveInput{Outcome: req.Outcome, Reason: req.Reason, TransferRef: req.TransferRef})
+		if err != nil {
+			return fail(c, "resolve provider command", err)
+		}
+		return OK(c, commandJSON(cmd))
+	})
 }
 
 // accountJSON never carries the full account number.

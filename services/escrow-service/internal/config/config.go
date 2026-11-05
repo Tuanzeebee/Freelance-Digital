@@ -68,6 +68,12 @@ type Config struct {
 	// admin transfers by hand and marks them executed), sandbox (development/test
 	// only, moves no money) or licensed (stub until a licensed custodian).
 	EscrowProvider string
+	// Executor (01_DESIGN §4.4): one provider call must end before its lease,
+	// so a command is never sent twice by two workers.
+	ProviderCallTimeout time.Duration
+	ProviderLease       time.Duration
+	ProviderMaxSends    int
+	ProviderMaxLookups  int
 }
 
 // Escrow provider modes (ADR-038 D4).
@@ -151,6 +157,21 @@ func Load() (*Config, error) {
 	default:
 		return nil, fmt.Errorf("config.Load: ESCROW_PROVIDER must be manual, sandbox or licensed")
 	}
+	if cfg.ProviderCallTimeout, err = time.ParseDuration(getEnv("PROVIDER_CALL_TIMEOUT", "30s")); err != nil || cfg.ProviderCallTimeout <= 0 {
+		return nil, fmt.Errorf("config.Load: PROVIDER_CALL_TIMEOUT must be a positive duration")
+	}
+	if cfg.ProviderLease, err = time.ParseDuration(getEnv("PROVIDER_LEASE", "60s")); err != nil || cfg.ProviderLease <= 0 {
+		return nil, fmt.Errorf("config.Load: PROVIDER_LEASE must be a positive duration")
+	}
+	if cfg.ProviderCallTimeout >= cfg.ProviderLease {
+		return nil, fmt.Errorf("config.Load: PROVIDER_CALL_TIMEOUT must be shorter than PROVIDER_LEASE")
+	}
+	if cfg.ProviderMaxSends, err = count("PROVIDER_MAX_SENDS", 5); err != nil {
+		return nil, err
+	}
+	if cfg.ProviderMaxLookups, err = count("PROVIDER_MAX_LOOKUPS", 10); err != nil {
+		return nil, err
+	}
 	prod := cfg.AppEnv == "production"
 	if prod && cfg.InternalHMACSecret == "dev-internal-secret" {
 		return nil, fmt.Errorf("config.Load: INTERNAL_HMAC_SECRET must be set in production")
@@ -197,6 +218,14 @@ func bps(key string, fallback int64) (int64, error) {
 	v, err := strconv.ParseInt(getEnv(key, strconv.FormatInt(fallback, 10)), 10, 64)
 	if err != nil || v < 0 || v > 10000 {
 		return 0, fmt.Errorf("config.Load: %s must be basis points in [0, 10000]", key)
+	}
+	return v, nil
+}
+
+func count(key string, fallback int) (int, error) {
+	v, err := strconv.Atoi(getEnv(key, strconv.Itoa(fallback)))
+	if err != nil || v < 1 || v > 100 {
+		return 0, fmt.Errorf("config.Load: %s must be an integer in [1, 100]", key)
 	}
 	return v, nil
 }

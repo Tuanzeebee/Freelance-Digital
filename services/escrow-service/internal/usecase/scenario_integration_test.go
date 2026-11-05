@@ -51,6 +51,16 @@ func (e *env) checkInvariants(orders ...uuid.UUID) error {
 		GROUP BY txn_group, currency HAVING sum(amount) <> 0) x`); n != 0 {
 		return fmt.Errorf("invariant 2: %d unbalanced ledger transactions", n)
 	}
+	// 3 (S5): a payout has at most one SUCCEEDED command, and every SUCCEEDED
+	// command's payout is PAID (one sandbox execution per command_id is the PK).
+	if n := e.count(`SELECT count(*) FROM (SELECT payout_id FROM escrow.provider_commands
+		WHERE status = 'SUCCEEDED' GROUP BY payout_id HAVING count(*) > 1) x`); n != 0 {
+		return fmt.Errorf("invariant 3: %d payouts with more than one succeeded command", n)
+	}
+	if n := e.count(`SELECT count(*) FROM escrow.provider_commands c JOIN escrow.payouts p ON p.id = c.payout_id
+		WHERE c.status = 'SUCCEEDED' AND p.status <> 'PAID'`); n != 0 {
+		return fmt.Errorf("invariant 3: %d succeeded commands whose payout is not paid", n)
+	}
 	for _, id := range orders {
 		evs, err := e.store.Events(ctx, id)
 		if err != nil {

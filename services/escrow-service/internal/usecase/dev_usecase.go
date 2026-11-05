@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/provider"
 	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/repository"
@@ -53,4 +54,36 @@ func (u *DevUsecase) SetFault(ctx context.Context, v Viewer, in FaultRequest) er
 		return fmt.Errorf("DevUsecase.SetFault: %w", err)
 	}
 	return nil
+}
+
+// maxClockStep bounds one /dev/clock call (a claim window is 7 days, a
+// holdback 30, a post-release claim 14).
+const maxClockStep = 400 * 24 * 60 * 60
+
+// AdvanceClock moves the demo clock forward (never back) and returns the new
+// offset. escrow-service and escrow-worker see it within a second.
+func (u *DevUsecase) AdvanceClock(ctx context.Context, v Viewer, seconds int64) (time.Duration, error) {
+	if !v.Admin {
+		return 0, ErrForbidden
+	}
+	if seconds < 1 || seconds > maxClockStep {
+		return 0, fmt.Errorf("%w: advance_seconds must be 1–%d (the clock only moves forward)", ErrValidation, maxClockStep)
+	}
+	off, err := u.store.AdvanceDevClock(ctx, seconds)
+	if err != nil {
+		return 0, fmt.Errorf("DevUsecase.AdvanceClock: %w", err)
+	}
+	return off, nil
+}
+
+// ClockOffset is the demo clock's current offset.
+func (u *DevUsecase) ClockOffset(ctx context.Context, v Viewer) (time.Duration, error) {
+	if !v.Admin {
+		return 0, ErrForbidden
+	}
+	off, err := u.store.DevClockOffset(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("DevUsecase.ClockOffset: %w", err)
+	}
+	return off, nil
 }

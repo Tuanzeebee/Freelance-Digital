@@ -50,8 +50,10 @@ func TestDevRoutes_ProductionStagingOrUnknownEnv_NotFound(t *testing.T) {
 			t.Fatalf("APP_ENV=%q must enable dev routes", env)
 		}
 	}
-	if _, ok := paths["POST /api/v1/dev/faults"]; !ok {
-		t.Fatal("/dev/faults is not among the dev routes checked above")
+	for _, r := range []string{"POST /api/v1/dev/faults", "POST /api/v1/dev/clock", "GET /api/v1/dev/clock"} {
+		if _, ok := paths[r]; !ok {
+			t.Fatalf("%s is not among the dev routes checked above", r)
+		}
 	}
 }
 

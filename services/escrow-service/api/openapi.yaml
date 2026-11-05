@@ -309,7 +309,39 @@ paths:
       responses:
         "200": { description: Payout (PAID) }
         "400": { description: VALIDATION_ERROR }
-        "409": { description: "INVALID_STATE (already paid) | PAYOUT_ACCOUNT_MISSING" }
+        "409": { description: "INVALID_STATE (already paid) | PAYOUT_ACCOUNT_MISSING | PROVIDER_MANAGED (ESCROW_PROVIDER is not manual: VND payouts go through the executor)" }
+  /admin/provider-commands:
+    get:
+      x-phase: verified-escrow P4
+      summary: Escrow provider payout commands by status (ADMIN; ADR-038 D5)
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [PENDING, IN_FLIGHT, UNKNOWN, SUCCEEDED, FAILED, NEEDS_ADMIN], default: NEEDS_ADMIN } }
+      responses:
+        "200": { description: "Envelope with `{items: [{command_id, payout_id, order_id, provider, status, currency, amount, provider_ref, last_error, sends, lookups, created_by, resolved_by, resolved_at, resolution_outcome}]}`; never the resolution reason or reference" }
+  /admin/provider-commands/{id}/resolve:
+    post:
+      x-phase: verified-escrow P4
+      summary: Resolve a NEEDS_ADMIN command (ADMIN, not the admin who caused it); stamped on the order hash chain (hashes only)
+      description: |
+        succeeded = the money was transferred outside (transfer_ref = bank transaction id): the payout becomes PAID.
+        failed = confirmed not transferred (transfer_ref = the provider's inquiry ticket): the executor makes a new command.
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [outcome, reason, transfer_ref]
+              properties:
+                outcome: { type: string, enum: [succeeded, failed] }
+                reason: { type: string, minLength: 10, maxLength: 500 }
+                transfer_ref: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "200": { description: Command (SUCCEEDED or FAILED) }
+        "400": { description: VALIDATION_ERROR }
+        "403": { description: "FORBIDDEN | SAME_ACTOR" }
+        "409": { description: "INVALID_STATE (not NEEDS_ADMIN, or the payout is no longer scheduled)" }
   /admin/refunds:
     get:
       x-phase: 5
@@ -484,11 +516,33 @@ paths:
               required: [kind, mode, count]
               properties:
                 kind: { type: string, enum: [payout, refund] }
-                mode: { type: string, enum: [ok, timeout_then_success, timeout_then_not_done, error_5xx, reject_4xx, latency] }
+                mode: { type: string, enum: [ok, timeout_then_success, timeout_then_not_done, success_response_lost, error_5xx, reject_4xx, latency] }
                 count: { type: integer, minimum: 0, maximum: 100 }
                 latency_ms: { type: integer, minimum: 1, maximum: 10000, description: latency mode only }
       responses:
         "200": { description: Fault stored }
+        "400": { description: VALIDATION_ERROR }
+        "403": { description: Not an admin }
+
+  /dev/clock:
+    get:
+      x-phase: verified-escrow P4
+      summary: Dev/demo only (development or test, 404 elsewhere; ADMIN) — the demo clock offset (ADR-038 D6)
+      responses:
+        "200": { description: "{offset_seconds, demo_now}" }
+    post:
+      x-phase: verified-escrow P4
+      summary: Dev/demo only — move the demo clock forward (never back); escrow-service and escrow-worker see it within a second
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [advance_seconds]
+              properties:
+                advance_seconds: { type: integer, minimum: 1, maximum: 34560000 }
+      responses:
+        "200": { description: "{offset_seconds, demo_now}" }
         "400": { description: VALIDATION_ERROR }
         "403": { description: Not an admin }
 

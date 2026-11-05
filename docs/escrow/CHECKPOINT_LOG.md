@@ -64,7 +64,7 @@ Owner yêu cầu kiểm hai điểm còn mở của P0 trước khi viết ADR-0
 - Câu hỏi mới: O9 (`FIX_PROCESSING_GRACE` 24h, `FIX_EVENT_LAG` 10 phút), O10 (lõi xem lên P6). Không chặn P3.
 
 ## P3 — EscrowProvider, sandbox + fault injection, licensed stub, ESCROW_PROVIDER — 2026-11-05
-**Trạng thái:** Chờ duyệt
+**Trạng thái:** Đã duyệt (owner, 05/11/2026: "OK P3"; thêm vân tay sandbox, mode phản hồi mất, `make e2e-reset`; chốt O9, O10 và yêu cầu P4)
 **Đã làm:**
 - Migration escrow `0013_provider_commands` (đúng §4.3 và §4.6): `provider_commands` (partial unique index: tối đa 1 command chưa `FAILED` mỗi payout/refund; CHECK `IN_FLIGHT` ⇔ có `lease_until`), `sandbox_operations` (PK `command_id`, `provider_ref` UNIQUE, chỉ VND), `sandbox_faults`. `provider_commands` mới có bảng; executor dùng nó ở P4.
 - `internal/provider/escrow.go`: `EscrowProvider{Execute, Lookup}`, `Command{ID = command_id, Kind, OrderID, Amount, Currency}`, `ErrProviderNotConfigured` / `ErrRetryable` / `ErrRejected`. Tên `EscrowSandbox` / `EscrowLicensed`, vì `provider.Sandbox` đã là provider webhook thanh toán.
@@ -84,5 +84,62 @@ Owner yêu cầu kiểm hai điểm còn mở của P0 trước khi viết ADR-0
 **Cần quyết định:** không (O9, O10 từ vòng 3 vẫn mở, không chặn P4).
 **Rủi ro/ghi chú:**
 - Lần chạy E2E đầu, `e2e_p6` đỏ 3 check của asset-service (sort popular, popularity trong search, `asset.delisted` sau khi RabbitMQ bật lại). Nguyên nhân là dữ liệu cũ của stack: asset của lần chạy trước có popularity cao hơn, Meilisearch còn document cũ, queue `e2e.p6` còn message ngày 03/11. Dọn theo README (chỉ DB test: `TRUNCATE assets CASCADE`, `FLUSHALL` Redis, reindex, purge queue) rồi chạy một lần → 28/28. Script này cần DB asset sạch mỗi lần chạy (lần chạy liền sau bị `DUPLICATE_EXACT`).
-- Lần chạy `e2e_dispute` đầu, 136/137: `verify_proof.py` chạy trên host không đọc được tx anchor. Từ trong mạng docker anvil vẫn trả lời; chỉ cổng forward ra host trả rỗng, sau khi container anvil cũ được `docker start` lại. Tạo lại anvil + deploy lại `AssetRegistry` + restart blockchain-service → dispute 137/137, chạy lại escrow 85/85.
+- Lần chạy `e2e_dispute` đầu, 136/137: `verify_proof.py` chạy trên host không đọc được tx anchor. Từ trong mạng docker anvil vẫn trả lời; chỉ cổng forward ra host trả rỗng, sau khi container anvil cũ được `docker start` lại. Tạo lại anvil + deploy lại `AssetRegistry` + restart blockchain-service → dispute 137/137, chạy lại escrow 85/85. **Sửa chẩn đoán (P4):** nguyên nhân thật là `e2e_escrow.py` ngắt anvil khỏi mạng rồi nối lại (bước "RPC down"); sau đó Docker Desktop bỏ cổng host 8545. Chính script đã ghi chú điều này (dòng 329). Xem P4.
 - Chưa có code nào gọi provider; E2E chạy với `ESCROW_PROVIDER` mặc định `manual`, nên chứng minh P3 không đổi hành vi hiện có. Đường sandbox được kiểm ở test Go; E2E của nó vào P4/P10.
+
+## P4 — Executor payout, reconcile, resolve, đồng hồ demo — 2026-11-05
+**Trạng thái:** Chờ duyệt
+**Đã làm:**
+- Migration escrow `0014_executor`: `provider_commands` thêm `account_id` (người nhận chốt lúc tạo lệnh), `created_by`, cột resolve; CHECK người resolve ≠ `created_by`, CHECK resolve đủ cột; `sandbox_operations.fingerprint`; mode `success_response_lost`; bảng `dev_clock`. Down **từ chối** khi `provider_commands` đã có dòng (xem Rủi ro).
+- Vân tay sandbox (F1): `Command.Recipient` = `payout_account:<uuid>`; `Fingerprint()` = SHA-256 của loại, đơn, số tiền, tiền tệ, người nhận; gửi lại cùng id mà khác vân tay → `ErrIdempotencyConflict`, không thực hiện.
+- Mode "làm xong nhưng phản hồi mất" (F2): `timeout_then_success` đã có từ P3 (mất do timeout); thêm `success_response_lost` (làm xong rồi trả lỗi mạng ngay). Cả hai có test kết thúc bằng đúng một lần trả.
+- `ExecutorUsecase` (escrow-worker, mỗi 10 s, chỉ khi `ESCROW_PROVIDER ≠ manual`, **chỉ payout VND**): tạo lệnh (`INSERT … SELECT … ON CONFLICT DO NOTHING`) → thu hồi lease hết hạn thành `UNKNOWN` → gửi (claim `FOR UPDATE SKIP LOCKED`, timeout 30 s < lease 60 s) → reconcile (`Lookup`; nhận việc bằng cách đẩy `next_attempt_at`, không giữ transaction trong lúc gọi mạng). Chỉ ghi kết quả khi command vẫn đúng lượt đã nhận (`sends`/`lookups` không đổi). Dùng giờ thật.
+- Kết cục:
+  - thành công → `payPayout` (tách từ `MarkPayoutPaid`, `executed_by = NULL`) + note vào hash chain (actor `system`, hash của `{command_id, kind, payout_id, provider_ref}`);
+  - 5xx → backoff 10/30/90/270 s, cùng `command_id`;
+  - timeout / phản hồi mất / lỗi mạng → `UNKNOWN`;
+  - **reject, licensed "chưa cấu hình", vượt `PROVIDER_MAX_SENDS`/`MAX_LOOKUPS`, Lookup báo thất bại → `NEEDS_ADMIN`**: dừng, không retry, payout giữ `SCHEDULED` (P4a). `FAILED` chỉ do admin.
+- `POST /admin/provider-commands/:id/resolve {outcome, reason, transfer_ref}` + `GET /admin/provider-commands?status=` (P4b):
+  - lý do 10–500 ký tự và mã tham chiếu 1–128 ký tự bắt buộc cho cả hai kết cục;
+  - người resolve ≠ `created_by` (403 `SAME_ACTOR`, CHECK ở DB chặn lần nữa);
+  - `succeeded` → payout `PAID` với `executed_by` = người resolve; `failed` → lượt sau tạo lệnh mới mang `created_by` = người resolve;
+  - mỗi resolve ghi note vào hash chain (actor `admin`, chỉ hash của lý do và mã). API không trả lý do/mã.
+- `PROVIDER_MANAGED`: `mark-executed` của payout VND → 409 khi `ESCROW_PROVIDER ≠ manual`; refund `mark-executed` giữ nguyên (P4c, chưa đụng S2).
+- Đồng hồ demo: `usecase.Clock` (order, funding, settle, payout); `DevClock` = giờ thật + offset đọc từ DB mỗi giây; `GET`/`POST /dev/clock` (admin, chỉ tiến, tối đa 400 ngày một lần). Executor và anchoring dùng giờ thật.
+- Metric: `escrow_provider_calls_total{op,result}`, gauge `escrow_provider_commands_needs_admin`, `escrow_provider_commands_unknown` (package metrics chỉ có gauge không nhãn nên tách hai gauge thay vì `{status}`).
+- `make e2e-reset` (`scripts/e2e-reset.sh`, F3): chỉ đụng container `p3e2e-*` và `anvil`; TRUNCATE assets, FLUSHALL, reindex, purge queue `e2e.*`, tạo lại anvil + deploy registry + restart blockchain-service.
+- Docs: 01_DESIGN bản 4 + ADR-038 (commit `502d02d`): O9, O10 (log inspect, giới hạn, hạn chế copy), ước lượng lại ~25–29 ngày; backlog thông báo hạn bản sửa; openapi; HANDOVER; README E2E (thứ tự chạy).
+**Test:**
+- `go vet` sạch; `go test -race -p 1 -count=1 -cover ./...` → toàn bộ ok, không có DATA RACE. Coverage: usecase 83.9%, provider 96.9%, config 77.8%. Riêng usecase chạy 3 lần liên tiếp trên cùng một DB không dọn: 3/3 ok.
+- Kịch bản mới (`executor_integration_test.go`):
+  - S1: payout trả một lần cho tài khoản đã chốt, hệ thống trả, note đúng hash.
+  - S5: 4 goroutine × 5 lượt → 1 lần trả, 1 lần gửi.
+  - Lease hết sau khi provider đã làm → reconcile trả, **không gửi lại** (`sends` = 1).
+  - Lease hết trước khi provider nhận → gửi lại **cùng** `command_id` (`sends` = 2, 1 execution).
+  - Hai mode phản hồi mất.
+  - 5xx hai lần, backoff đúng 10 s rồi 30 s.
+  - Reject và vượt số lần → `NEEDS_ADMIN`, không retry.
+  - Licensed → `NEEDS_ADMIN`, không ghi ledger.
+  - Resolve: input sai ×3, không phải admin, id lạ, resolve hai lần.
+  - Resolve `succeeded`: note hash khớp.
+  - Resolve `failed` → lệnh mới mang người resolve → cùng người 403, người khác ok; DB từ chối `resolved_by = created_by`.
+  - `PROVIDER_MANAGED`, refund vẫn làm tay.
+  - Đồng hồ demo: chỉ tiến, `AutoCompleteDue` thấy +8 ngày.
+  - Bất biến #3 (mỗi payout tối đa một command `SUCCEEDED`, payout đó `PAID`) thêm vào `checkInvariants`, chạy cuối mỗi kịch bản.
+- **Mutation:** cho lease hết hạn chuyển `PENDING` (tức gửi lại) thay vì `UNKNOWN` → test lease đỏ (`sends` = 2). Đã khôi phục.
+- Handler: resolve/list/clock trả 401/403/400/404 trước khi chạm DB (13 trường hợp); `/dev/clock` nằm trong bảng `/dev/*` trả 404 ngoài development/test.
+- Migration `0014`: DB mới up → down → up ok; DB đã có command → down bị từ chối, cột và dữ liệu còn nguyên.
+- **E2E** (`p3e2e`, image escrow build lại, migration 0014 áp lên DB stack, `make e2e-reset` trước): `e2e_p6` **28/28**, `e2e_escrow` **85/85**, `e2e_dispute` **137/137** (chạy sau `make e2e-reset`, xem Rủi ro).
+- **Smoke process thật:** chạy thêm một escrow-worker trên stack với `ESCROW_PROVIDER=sandbox`. Sau 2 lượt (batch 20) nó trả hết 32 payout VND đang chờ: 32 command `SUCCEEDED`, tổng `sends` 32, 32 dòng sandbox, 32 note `system` trong chain. Trên DB stack, bất biến #1, #2, #3 = 0. Đã gỡ worker phụ.
+**Lệch so với plan:** gauge tách hai tên thay vì nhãn `{status}`; `FAILED` chỉ do admin (thiết kế bản 3 để reject tự động thành `FAILED`, sẽ sinh vòng lặp tạo lệnh). Cả hai đã ghi vào 01_DESIGN bản 4.
+**Cần quyết định:**
+- **O11: resolve có cần hai người duyệt không.** Cả hai kết cục đều nguy hiểm: `succeeded` đánh dấu đã trả khi không có tiền đi; `failed` sai (tiền thật ra đã đi) dẫn tới trả hai lần.
+  - **A (đề xuất).** Mọi resolve đi hai bước. Admin X đề xuất (lý do + mã), chưa có gì thay đổi; admin Y (khác X và khác `created_by`) duyệt thì mới áp dụng. Cả hai bước ghi note vào chain. Cần thêm cột `proposed_by/at/outcome`; khoảng 0,5 ngày, làm ngay trong P4 hoặc đầu P5; UI ở P9.
+  - **B.** Hai người chỉ khi số tiền vượt ngưỡng (vd. ngưỡng moderator của dispute, 2.000.000 VND); dưới ngưỡng một người. Rẻ hơn khi vận hành, nhưng nhiều khoản nhỏ cộng lại không ai duyệt.
+  - **C.** Giữ như hiện tại: một người, khác `created_by`, có lý do + mã + note chain. Đơn giản nhất, nhưng một admin vẫn tự đánh dấu được một payout là đã trả.
+- 2B: refund qua executor và R8 refund qua executor vẫn chờ (P4 không đụng refund).
+**Rủi ro/ghi chú:**
+- **Thứ tự E2E:** `e2e_escrow.py` ngắt anvil khỏi mạng rồi nối lại; sau đó Docker Desktop bỏ cổng host 8545, nên `verify_proof.py` của dispute (chạy từ host) đỏ với "Remote end closed connection". P4 gặp lại đúng như vậy (136/137) khi dispute chạy sau escrow; chạy `make e2e-reset` rồi chạy lại → 137/137. README E2E đã ghi: chạy dispute trước escrow, hoặc `make e2e-reset` ở giữa. Chẩn đoán "do `docker start`" ở P3 là sai, đã sửa ở mục P3.
+- Down `0014` bị từ chối thì golang-migrate để version ở `13 dirty`; operator chạy `migrate force 14` để về đúng trạng thái. Chủ ý: down không được âm thầm xoá thông tin "đã trả cho ai".
+- Executor quét mọi payout `SCHEDULED` trong DB; test executor dọn trước bằng sandbox không fault. Trên stack thật đây là hành vi đúng: bật sandbox là trả mọi payout đang chờ có tài khoản ngân hàng (smoke đã trả 32 payout cũ của các lần E2E).
+- Lý do và mã tham chiếu resolve nằm ở DB, không vào log, API hay proof (proof chỉ có hash).

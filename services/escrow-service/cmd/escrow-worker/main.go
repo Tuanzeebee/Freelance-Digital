@@ -40,6 +40,9 @@ func main() {
 	defer rabbit.Close()
 
 	store := repository.NewStore(pool)
+	if cfg.DevRoutes() { // same demo clock as escrow-service (ADR-038 D6)
+		usecase.Clock = usecase.NewDevClock(store).Now
+	}
 	orders := usecase.NewOrderUsecase(store,
 		provider.NewSandbox(cfg.SandboxSecret, cfg.VietQRBankBIN, cfg.VietQRAccountNo, cfg.VietQRAccountName),
 		usecase.OrderSettings{FeeBps: cfg.FeeBps, QRTTL: cfg.QRTTL, WalletTTL: cfg.WalletTTL, ChainID: cfg.ChainID, Treasury: cfg.Treasury,
@@ -53,6 +56,15 @@ func main() {
 	go every(ctx, 5*time.Minute, "holdback-release", func(ctx context.Context) (int, error) { return payouts.ReleaseDueHoldbacks(ctx) })
 	go every(ctx, cfg.AnchorInterval, "anchor", usecase.NewAnchorUsecase(store, cfg.AnchorRetryAfter, cfg.ExplorerURL).Run)
 
+	// ADR-038 D5: VND payouts through the escrow provider (refunds stay manual
+	// until Checkpoint 2B). manual = nothing runs, the admin marks payouts.
+	if p := escrowProvider(cfg, store); p != nil {
+		exec := usecase.NewExecutorUsecase(store, p, usecase.ExecutorSettings{Provider: cfg.EscrowProvider,
+			CallTimeout: cfg.ProviderCallTimeout, Lease: cfg.ProviderLease, MaxSends: cfg.ProviderMaxSends, MaxLookups: cfg.ProviderMaxLookups})
+		go every(ctx, 10*time.Second, "provider-executor", exec.Run)
+		log.Printf("escrow provider %s: executor on", cfg.EscrowProvider)
+	}
+
 	// Ops gauges come from the DB at scrape time, so any replica reports the
 	// same numbers and nothing drifts between scrapes.
 	metrics.BeforeScrape(func() {
@@ -63,6 +75,12 @@ func main() {
 			metrics.OpsScrapeErrors.Inc()
 			log.Printf("metrics: %v", err)
 			return
+		}
+		if na, unk, err := store.ProviderCommandStats(c); err == nil {
+			metrics.ProviderCommandsNeedAdmin.Set(float64(na))
+			metrics.ProviderCommandsUnknown.Set(float64(unk))
+		} else {
+			metrics.OpsScrapeErrors.Inc()
 		}
 		for g, v := range map[*metrics.Gauge]float64{
 			metrics.Unmatched: float64(st.Unmatched), metrics.AnchorFailed: float64(st.AnchorFailed),
@@ -85,6 +103,18 @@ func main() {
 	log.Println("escrow-worker started")
 	queue.RunOutboxRelay(ctx, store, rabbit, time.Second)
 	log.Println("escrow-worker stopped")
+}
+
+// escrowProvider is the provider for ESCROW_PROVIDER (config.Load already
+// refused sandbox outside development/test); nil for manual.
+func escrowProvider(cfg *config.Config, store *repository.Store) provider.EscrowProvider {
+	switch cfg.EscrowProvider {
+	case config.ProviderSandbox:
+		return provider.NewEscrowSandbox(store)
+	case config.ProviderLicensed:
+		return provider.EscrowLicensed{}
+	}
+	return nil
 }
 
 // every runs job on a fixed interval until ctx ends; a failing round is

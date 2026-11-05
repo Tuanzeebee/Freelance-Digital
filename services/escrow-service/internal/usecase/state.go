@@ -73,6 +73,18 @@ func transition(ctx context.Context, tx OrderTx, o *entity.Order, to entity.Stat
 	return nil
 }
 
+// appendNote stamps an order's hash chain without changing its status
+// (from = to = current status): money leaving through the provider, an
+// admin's resolution. It locks the order first so it serialises with
+// transition(). evidence is the hash of the record behind the note.
+func appendNote(ctx context.Context, tx OrderTx, orderID uuid.UUID, actor entity.Actor, evidence []byte, now time.Time) error {
+	o, err := tx.LockOrder(ctx, orderID)
+	if err != nil {
+		return fmt.Errorf("usecase.appendNote: %w", err)
+	}
+	return appendEvent(ctx, tx, o.ID, o.Status, o.Status, actor, evidence, now)
+}
+
 // appendEvent writes the next hash-chained event of an order.
 func appendEvent(ctx context.Context, tx OrderTx, orderID uuid.UUID, from, to entity.Status,
 	actor entity.Actor, evidence []byte, now time.Time) error {

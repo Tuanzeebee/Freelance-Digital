@@ -2,7 +2,7 @@ SHELL := /bin/bash
 
 .PHONY: help up up-assets up-full up-dev ai-artifacts down logs ps build clean clean-volumes web mobile contracts \
 	gateway user asset escrow job matching-backfill seed-demo seed-admin blockchain ai notification \
-	lint test fmt health mem migrate-up migrate-down \
+	lint test fmt health e2e-reset mem migrate-up migrate-down \
 	jenkins-up jenkins-down jenkins-logs
 
 help: ## Show this help
@@ -104,6 +104,9 @@ test: ## Test everything via turbo
 	npx turbo run test
 
 # ---------- Health & deploy ----------
+e2e-reset: ## E2E stack p3e2e only: truncate assets, flush Redis, reindex, purge e2e.* queues, recreate anvil
+	@bash scripts/e2e-reset.sh
+
 health: ## Health-check every service (uses scripts/health-check.sh)
 	bash scripts/health-check.sh
 

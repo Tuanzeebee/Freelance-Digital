@@ -40,7 +40,7 @@ type OrderUsecase struct {
 
 // NewOrderUsecase returns an OrderUsecase.
 func NewOrderUsecase(store *repository.Store, qr *provider.Sandbox, cfg OrderSettings) *OrderUsecase {
-	return &OrderUsecase{store: store, qr: qr, cfg: cfg, now: time.Now}
+	return &OrderUsecase{store: store, qr: qr, cfg: cfg, now: Clock}
 }
 
 // Viewer is the authenticated caller (from gateway-signed identity headers).

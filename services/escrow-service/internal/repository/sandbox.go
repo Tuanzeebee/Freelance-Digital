@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -17,26 +18,28 @@ import (
 var _ provider.SandboxStore = (*Store)(nil)
 
 // RecordExecution stores cmd once per command id and returns the ref stored
-// first. Two statements on purpose: a conflicting insert committed by another
-// transaction is only visible to a new statement (READ COMMITTED).
+// first; a resend with another fingerprint is refused. Two statements on
+// purpose: a conflicting insert committed by another transaction is only
+// visible to a new statement (READ COMMITTED).
 func (s *Store) RecordExecution(ctx context.Context, cmd provider.Command, ref string) (string, error) {
 	var stored string
+	fp := cmd.Fingerprint()
 	err := s.pool.QueryRow(ctx, `INSERT INTO escrow.sandbox_operations
-		(command_id, kind, currency, amount, provider_ref, executed_at)
-		VALUES ($1, $2, $3, $4::numeric, $5, now()) ON CONFLICT (command_id) DO NOTHING
-		RETURNING provider_ref`, cmd.ID, cmd.Kind, cmd.Currency, cmd.Amount.String(), ref).Scan(&stored)
+		(command_id, kind, currency, amount, provider_ref, fingerprint, executed_at)
+		VALUES ($1, $2, $3, $4::numeric, $5, $6, now()) ON CONFLICT (command_id) DO NOTHING
+		RETURNING provider_ref`, cmd.ID, cmd.Kind, cmd.Currency, cmd.Amount.String(), ref, fp).Scan(&stored)
 	if err == nil {
 		return stored, nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return "", fmt.Errorf("repository.RecordExecution: %w", err)
 	}
-	var kind, amount string
-	if err := s.pool.QueryRow(ctx, `SELECT provider_ref, kind, amount::text FROM escrow.sandbox_operations
-		WHERE command_id = $1`, cmd.ID).Scan(&stored, &kind, &amount); err != nil {
+	var storedFP []byte
+	if err := s.pool.QueryRow(ctx, `SELECT provider_ref, fingerprint FROM escrow.sandbox_operations
+		WHERE command_id = $1`, cmd.ID).Scan(&stored, &storedFP); err != nil {
 		return "", fmt.Errorf("repository.RecordExecution: %w", err)
 	}
-	if kind != string(cmd.Kind) || amount != cmd.Amount.String() {
+	if !bytes.Equal(storedFP, fp) { // a NULL (pre-0014) fingerprint never matches
 		return "", provider.ErrIdempotencyConflict
 	}
 	return stored, nil

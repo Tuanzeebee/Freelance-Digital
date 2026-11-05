@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"os"
 	"testing"
+	"time"
 )
 
 // ADR-011 D4: the wallet rail is a Fuji demo, so production refuses any other chain.
@@ -178,6 +179,32 @@ func TestLoad_EscrowProvider_DefaultManualUnknownRefused(t *testing.T) {
 		t.Setenv("ESCROW_PROVIDER", bad)
 		if _, err := Load(); err == nil {
 			t.Fatalf("ESCROW_PROVIDER=%q accepted", bad)
+		}
+	}
+}
+
+// 01_DESIGN §4.4: a provider call that outlives its lease could be sent again
+// by another worker, so the timeout must be shorter than the lease.
+func TestLoad_ProviderTimeoutNotBelowLease_Refused(t *testing.T) {
+	t.Setenv("APP_ENV", "development")
+	for _, tc := range [][2]string{{"60s", "60s"}, {"90s", "60s"}, {"0s", "60s"}, {"x", "60s"}, {"30s", "-1s"}} {
+		t.Setenv("PROVIDER_CALL_TIMEOUT", tc[0])
+		t.Setenv("PROVIDER_LEASE", tc[1])
+		if _, err := Load(); err == nil {
+			t.Fatalf("timeout %s lease %s accepted", tc[0], tc[1])
+		}
+	}
+	t.Setenv("PROVIDER_CALL_TIMEOUT", "")
+	t.Setenv("PROVIDER_LEASE", "")
+	cfg, err := Load()
+	if err != nil || cfg.ProviderCallTimeout != 30*time.Second || cfg.ProviderLease != 60*time.Second ||
+		cfg.ProviderMaxSends != 5 || cfg.ProviderMaxLookups != 10 {
+		t.Fatalf("defaults: %+v %v", cfg, err)
+	}
+	for _, bad := range []string{"0", "101", "x"} {
+		t.Setenv("PROVIDER_MAX_SENDS", bad)
+		if _, err := Load(); err == nil {
+			t.Fatalf("PROVIDER_MAX_SENDS=%s accepted", bad)
 		}
 	}
 }

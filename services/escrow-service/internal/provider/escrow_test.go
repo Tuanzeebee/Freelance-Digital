@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"math/big"
@@ -34,7 +35,7 @@ func (m *memStore) RecordExecution(_ context.Context, cmd Command, ref string) (
 		return "", m.err
 	}
 	if old, ok := m.ops[cmd.ID]; ok {
-		if old.Kind != cmd.Kind || old.Amount.Cmp(cmd.Amount) != 0 {
+		if !bytes.Equal(old.Fingerprint(), cmd.Fingerprint()) {
 			return "", ErrIdempotencyConflict
 		}
 		return m.refs[cmd.ID], nil
@@ -70,7 +71,8 @@ func (m *memStore) inject(kind OpKind, f Fault, n int) {
 }
 
 func cmd(kind OpKind) Command {
-	return Command{ID: uuid.New(), Kind: kind, OrderID: uuid.New(), Amount: big.NewInt(150000), Currency: entity.CurrencyVND}
+	return Command{ID: uuid.New(), Kind: kind, OrderID: uuid.New(), Amount: big.NewInt(150000), Currency: entity.CurrencyVND,
+		Recipient: "payout_account:" + uuid.NewString()}
 }
 
 func short(t *testing.T) context.Context {
@@ -96,26 +98,63 @@ func TestEscrowSandbox_SameCommandIDTwice_ExecutesOnceSameRef(t *testing.T) {
 	}
 }
 
-func TestEscrowSandbox_CommandIDReusedWithOtherAmount_Rejected(t *testing.T) {
-	s := NewEscrowSandbox(newMem())
-	c := cmd(OpRefund)
+// F1: a command id is bound to its fingerprint; changing any part of it is
+// refused and executes nothing.
+func TestEscrowSandbox_CommandIDReusedWithOtherFingerprint_Rejected(t *testing.T) {
+	m := newMem()
+	s := NewEscrowSandbox(m)
+	c := cmd(OpPayout)
 	if _, err := s.Execute(context.Background(), c); err != nil {
 		t.Fatal(err)
 	}
-	c.Amount = big.NewInt(1)
-	if _, err := s.Execute(context.Background(), c); !errors.Is(err, ErrRejected) {
-		t.Fatalf("reused id with another amount: %v", err)
+	for name, mut := range map[string]func(*Command){
+		"kind":      func(x *Command) { x.Kind = OpRefund },
+		"order":     func(x *Command) { x.OrderID = uuid.New() },
+		"amount":    func(x *Command) { x.Amount = big.NewInt(1) },
+		"recipient": func(x *Command) { x.Recipient = "payout_account:" + uuid.NewString() },
+	} {
+		x := c
+		mut(&x)
+		if _, err := s.Execute(context.Background(), x); !errors.Is(err, ErrIdempotencyConflict) || !errors.Is(err, ErrRejected) {
+			t.Fatalf("%s changed: %v", name, err)
+		}
+	}
+	if len(m.ops) != 1 {
+		t.Fatalf("executions = %d", len(m.ops))
+	}
+}
+
+// The fingerprint covers every field; currency is checked here because a
+// non-VND command never reaches the store.
+func TestCommand_Fingerprint_EveryFieldCounts(t *testing.T) {
+	c := cmd(OpPayout)
+	seen := map[string]bool{string(c.Fingerprint()): true}
+	for _, mut := range []func(*Command){
+		func(x *Command) { x.Kind = OpRefund }, func(x *Command) { x.OrderID = uuid.New() },
+		func(x *Command) { x.Amount = big.NewInt(1) }, func(x *Command) { x.Currency = entity.CurrencyAVAXWei },
+		func(x *Command) { x.Recipient = "payout_account:x" },
+	} {
+		x := c
+		mut(&x)
+		if seen[string(x.Fingerprint())] {
+			t.Fatalf("fingerprint did not change: %+v", x)
+		}
+		seen[string(x.Fingerprint())] = true
+	}
+	if y := c; !bytes.Equal(y.Fingerprint(), c.Fingerprint()) || len(c.Fingerprint()) != 32 {
+		t.Fatal("fingerprint not stable or not 32 bytes")
 	}
 }
 
 func TestEscrowSandbox_InvalidCommand_Rejected(t *testing.T) {
 	s := NewEscrowSandbox(newMem())
 	for name, mut := range map[string]func(*Command){
-		"nil id":      func(c *Command) { c.ID = uuid.Nil },
-		"bad kind":    func(c *Command) { c.Kind = "hold" },
-		"not VND":     func(c *Command) { c.Currency = entity.CurrencyAVAXWei },
-		"nil amount":  func(c *Command) { c.Amount = nil },
-		"zero amount": func(c *Command) { c.Amount = big.NewInt(0) },
+		"nil id":       func(c *Command) { c.ID = uuid.Nil },
+		"bad kind":     func(c *Command) { c.Kind = "hold" },
+		"not VND":      func(c *Command) { c.Currency = entity.CurrencyAVAXWei },
+		"nil amount":   func(c *Command) { c.Amount = nil },
+		"zero amount":  func(c *Command) { c.Amount = big.NewInt(0) },
+		"no recipient": func(c *Command) { c.Recipient = "" },
 	} {
 		c := cmd(OpPayout)
 		mut(&c)
@@ -136,6 +175,7 @@ func TestEscrowSandbox_FaultModes_ExecuteAndLookup(t *testing.T) {
 		{Fault{Mode: FaultOK}, nil, StatusSucceeded, true},
 		{Fault{Mode: FaultTimeoutThenSuccess}, nil, StatusUnknown, true},
 		{Fault{Mode: FaultTimeoutThenNotDone}, nil, StatusUnknown, false},
+		{Fault{Mode: FaultResponseLost}, ErrResponseLost, "", true}, // done, reply lost at once
 		{Fault{Mode: FaultError5xx}, ErrRetryable, "", false},
 		{Fault{Mode: FaultReject4xx}, ErrRejected, "", false},
 		{Fault{Mode: FaultLatency, LatencyMS: 5}, nil, StatusSucceeded, true},
@@ -201,7 +241,7 @@ func TestEscrowLicensed_EveryCall_NotConfigured(t *testing.T) {
 }
 
 func TestValidFaultMode_KnownModesOnly(t *testing.T) {
-	for _, m := range []string{"ok", "timeout_then_success", "timeout_then_not_done", "error_5xx", "reject_4xx", "latency"} {
+	for _, m := range []string{"ok", "timeout_then_success", "timeout_then_not_done", "success_response_lost", "error_5xx", "reject_4xx", "latency"} {
 		if !ValidFaultMode(m) {
 			t.Fatalf("%s invalid", m)
 		}

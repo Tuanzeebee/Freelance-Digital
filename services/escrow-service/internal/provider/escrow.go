@@ -3,10 +3,12 @@ package provider
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"math/big"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -44,6 +46,17 @@ type Command struct {
 	OrderID  uuid.UUID
 	Amount   *big.Int
 	Currency entity.Currency
+	// Recipient names who is paid without personal data, e.g.
+	// "payout_account:<uuid>"; fixed when the command is created.
+	Recipient string
+}
+
+// Fingerprint is what a command id is bound to: a resend must carry the same
+// kind, order, amount, currency and recipient (ADR-038 D5, F1).
+func (c Command) Fingerprint() []byte {
+	sum := sha256.Sum256([]byte(strings.Join([]string{string(c.Kind), c.OrderID.String(), c.Amount.String(),
+		string(c.Currency), c.Recipient}, "\n")))
+	return sum[:]
 }
 
 // Status is a command's outcome as the provider reports it.
@@ -77,6 +90,8 @@ func (c Command) validate() error {
 		return fmt.Errorf("%w: currency must be VND", ErrRejected)
 	case c.Amount == nil || c.Amount.Sign() <= 0:
 		return fmt.Errorf("%w: amount must be positive", ErrRejected)
+	case c.Recipient == "" || len(c.Recipient) > 64:
+		return fmt.Errorf("%w: recipient is required", ErrRejected)
 	}
 	return nil
 }
@@ -102,6 +117,7 @@ const (
 	FaultOK                 = "ok"
 	FaultTimeoutThenSuccess = "timeout_then_success" // executes, then hangs until the caller gives up
 	FaultTimeoutThenNotDone = "timeout_then_not_done"
+	FaultResponseLost       = "success_response_lost" // executes, then the reply is lost (network error at once)
 	FaultError5xx           = "error_5xx"
 	FaultReject4xx          = "reject_4xx"
 	FaultLatency            = "latency" // sleeps LatencyMS, then as ok
@@ -119,22 +135,26 @@ type Fault struct {
 // ValidFaultMode reports whether mode is one of the sandbox fault modes.
 func ValidFaultMode(mode string) bool {
 	switch mode {
-	case FaultOK, FaultTimeoutThenSuccess, FaultTimeoutThenNotDone, FaultError5xx, FaultReject4xx, FaultLatency:
+	case FaultOK, FaultTimeoutThenSuccess, FaultTimeoutThenNotDone, FaultResponseLost, FaultError5xx, FaultReject4xx, FaultLatency:
 		return true
 	}
 	return false
 }
 
-// ErrIdempotencyConflict: a command id already executed with another kind or
-// amount. The provider refuses rather than guess which one was meant.
+// ErrIdempotencyConflict: a command id already executed with another
+// fingerprint. The provider refuses rather than guess which one was meant.
 var ErrIdempotencyConflict = fmt.Errorf("%w: command id reused with different details", ErrRejected)
+
+// ErrResponseLost is the sandbox's "connection reset after the provider acted":
+// not a sentinel, so the caller must treat the outcome as unknown.
+var ErrResponseLost = errors.New("provider: connection reset, response lost")
 
 // SandboxStore is the sandbox's persistence (implemented by the repository,
 // so the provider never touches the DB itself).
 type SandboxStore interface {
 	// RecordExecution stores the execution of cmd once. A second call with the
 	// same command id returns the ref stored first (ErrIdempotencyConflict if
-	// kind or amount differ).
+	// its Fingerprint differs).
 	RecordExecution(ctx context.Context, cmd Command, ref string) (storedRef string, err error)
 	FindExecution(ctx context.Context, commandID uuid.UUID) (ref string, found bool, err error)
 	// TakeFault consumes one injected fault for kind; none left = mode ok.
@@ -176,6 +196,11 @@ func (s *EscrowSandbox) Execute(ctx context.Context, cmd Command) (Result, error
 		}
 		<-ctx.Done()
 		return Result{Status: StatusUnknown}, nil
+	case FaultResponseLost:
+		if _, err := s.record(ctx, cmd); err != nil {
+			return Result{}, err
+		}
+		return Result{}, ErrResponseLost
 	case FaultLatency:
 		d := min(time.Duration(f.LatencyMS)*time.Millisecond, MaxFaultLatency)
 		select {

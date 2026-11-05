@@ -55,7 +55,11 @@ docker compose $F up -d --no-build user-service asset-service asset-worker block
 docker exec -i p3e2e-postgres-1 psql -U freelance -d freelance < services/user-service/scripts/backfill_match_cards.sql   # match cards for ai-service
 
 # 5. tests
+make e2e-reset   # from the repo root: clean asset table + Redis + search + e2e.* queues, fresh anvil (scripts/e2e-reset.sh)
 cd $E2E
+# Order matters: e2e_escrow.py disconnects anvil from the network and back, after which Docker Desktop
+# drops anvil's host port 8545; any later script verifying from the host (e2e_dispute.py's verify_proof)
+# fails with "Remote end closed connection". Run e2e_dispute.py before e2e_escrow.py, or `make e2e-reset` between.
 python e2e_p3.py && python e2e_p4.py && python e2e_p6.py && python e2e_p7.py && python e2e_persona.py && python e2e_escrow.py
 python e2e_job.py       # needs postgres rabbitmq redis mailhog minio clamav + user-service, job-service, notification-service, api-gateway, ai-service, plus anvil + blockchain-service for 21l-21m (no asset/escrow/dispute); it stops and restarts p3e2e-rabbitmq-1 (check 18j) and restarts p3e2e-job-service-1 (21l)
 python e2e_admin.py     # needs every service's migrations applied (the admin_read views live in them) + user-service, api-gateway, mailhog

@@ -54,7 +54,7 @@ type SettleUsecase struct {
 
 // NewSettleUsecase returns a SettleUsecase.
 func NewSettleUsecase(store *repository.Store, reserveBps int64) *SettleUsecase {
-	return &SettleUsecase{store: store, reserveBps: reserveBps, now: time.Now}
+	return &SettleUsecase{store: store, reserveBps: reserveBps, now: Clock}
 }
 
 // Confirm is the buyer releasing the escrow early ("Đã nhận, đúng mô tả").

@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/google/uuid"
 )
@@ -22,7 +23,12 @@ var (
 	ErrStepUpRequired       = errors.New("sign in again with your 2FA code to change payout accounts")
 	ErrPayoutAccountMissing = errors.New("the seller has no payout account for this currency yet")
 	ErrRefundExceedsPayment = errors.New("refunds would exceed what the buyer paid")
+	// ADR-038 — provider executor
+	ErrProviderManaged = errors.New("payouts are executed by the escrow provider, not marked by hand")
+	ErrSameActor       = errors.New("the admin who caused this command cannot resolve it")
 )
+
+func trimmed(s string) string { return strings.TrimSpace(s) }
 
 // OrderOpenError: the buyer has an open order for the asset on another rail.
 // They cancel it or pay it; a rail is never switched on an existing order.

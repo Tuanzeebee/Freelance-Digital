@@ -70,6 +70,8 @@ func (h *Handler) Register(app *fiber.App, requireIdentity fiber.Handler) {
 	if h.DevRoute {
 		api.Post("/dev/simulate-payment", requireIdentity, write, h.simulatePayment)
 		api.Post("/dev/faults", requireIdentity, write, h.setFault)
+		api.Get("/dev/clock", requireIdentity, read, h.devClock)
+		api.Post("/dev/clock", requireIdentity, write, h.advanceClock)
 	}
 }
 
@@ -144,6 +146,10 @@ func fail(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusConflict, "PAYOUT_ACCOUNT_MISSING", "the seller has not added a payout account for this currency")
 	case errors.Is(err, usecase.ErrRefundExceedsPayment):
 		return Fail(c, fiber.StatusConflict, "REFUND_EXCEEDS_PAYMENT", "refunds cannot exceed what the buyer paid")
+	case errors.Is(err, usecase.ErrProviderManaged):
+		return Fail(c, fiber.StatusConflict, "PROVIDER_MANAGED", "payouts are executed by the escrow provider; resolve stuck ones under /admin/provider-commands")
+	case errors.Is(err, usecase.ErrSameActor):
+		return Fail(c, fiber.StatusForbidden, "SAME_ACTOR", "another admin must resolve this command")
 	case errors.Is(err, usecase.ErrNotFound):
 		return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "not found")
 	default:
@@ -566,6 +572,35 @@ func (h *Handler) setFault(c *fiber.Ctx) error {
 		return fail(c, "set fault", err)
 	}
 	return OK(c, fiber.Map{"kind": req.Kind, "mode": req.Mode, "count": req.Count})
+}
+
+// devClock / advanceClock (dev/test only): the demo clock (ADR-038 D6).
+func (h *Handler) devClock(c *fiber.Ctx) error {
+	v, _ := viewer(c)
+	off, err := h.Dev.ClockOffset(c.Context(), v)
+	if err != nil {
+		return fail(c, "dev clock", err)
+	}
+	return OK(c, clockJSON(off))
+}
+
+func (h *Handler) advanceClock(c *fiber.Ctx) error {
+	v, _ := viewer(c)
+	var req struct {
+		AdvanceSeconds int64 `json:"advance_seconds"`
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
+	}
+	off, err := h.Dev.AdvanceClock(c.Context(), v, req.AdvanceSeconds)
+	if err != nil {
+		return fail(c, "advance clock", err)
+	}
+	return OK(c, clockJSON(off))
+}
+
+func clockJSON(off time.Duration) fiber.Map {
+	return fiber.Map{"offset_seconds": int64(off / time.Second), "demo_now": time.Now().UTC().Add(off)}
 }
 
 func randHex(n int) string {
