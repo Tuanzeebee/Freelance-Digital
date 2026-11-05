@@ -469,6 +469,29 @@ paths:
       responses:
         "200": { description: Result of the simulated payment }
 
+  /dev/faults:
+    post:
+      x-phase: verified-escrow P3
+      summary: Dev/demo only (development or test, 404 elsewhere; ADMIN) — inject a sandbox escrow provider fault (ADR-038 D6)
+      description: |
+        The next `count` payouts or refunds executed by the sandbox provider behave as `mode`.
+        `count: 0` clears the fault. Stored in the DB: escrow-service and escrow-worker are separate processes.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, mode, count]
+              properties:
+                kind: { type: string, enum: [payout, refund] }
+                mode: { type: string, enum: [ok, timeout_then_success, timeout_then_not_done, error_5xx, reject_4xx, latency] }
+                count: { type: integer, minimum: 0, maximum: 100 }
+                latency_ms: { type: integer, minimum: 1, maximum: 10000, description: latency mode only }
+      responses:
+        "200": { description: Fault stored }
+        "400": { description: VALIDATION_ERROR }
+        "403": { description: Not an admin }
+
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }

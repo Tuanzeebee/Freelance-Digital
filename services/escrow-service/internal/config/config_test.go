@@ -134,3 +134,50 @@ func TestLoad_SePayAccountWithWhitespace_Trimmed(t *testing.T) {
 		t.Errorf("account = %q, want trimmed", c.VietQRAccountNo)
 	}
 }
+
+// ADR-038 D4 / O5: the sandbox escrow provider marks payouts paid without
+// moving money, so production refuses to start with it.
+func TestLoad_ProductionWithSandboxProvider_Refused(t *testing.T) {
+	prodEnv(t)
+	t.Setenv("ESCROW_PROVIDER", "sandbox")
+	if _, err := Load(); err == nil {
+		t.Fatal("production started with ESCROW_PROVIDER=sandbox")
+	}
+	for _, mode := range []string{"manual", "licensed"} {
+		t.Setenv("ESCROW_PROVIDER", mode)
+		if cfg, err := Load(); err != nil || cfg.EscrowProvider != mode {
+			t.Fatalf("production with %s: %v", mode, err)
+		}
+	}
+}
+
+func TestLoad_StagingOrUnknownEnvWithSandboxProvider_Refused(t *testing.T) {
+	t.Setenv("ESCROW_DATA_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	t.Setenv("ESCROW_PROVIDER", "sandbox")
+	for _, env := range []string{"staging", "", "prod", "dev", "Development", "test2"} {
+		t.Setenv("APP_ENV", env)
+		if _, err := Load(); err == nil {
+			t.Fatalf("APP_ENV=%q started with ESCROW_PROVIDER=sandbox", env)
+		}
+	}
+	for _, env := range []string{"development", "test"} {
+		t.Setenv("APP_ENV", env)
+		if _, err := Load(); err != nil {
+			t.Fatalf("APP_ENV=%q refused the sandbox provider: %v", env, err)
+		}
+	}
+}
+
+func TestLoad_EscrowProvider_DefaultManualUnknownRefused(t *testing.T) {
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("ESCROW_PROVIDER", "")
+	if cfg, err := Load(); err != nil || cfg.EscrowProvider != ProviderManual {
+		t.Fatalf("default provider: %v %v", cfg, err)
+	}
+	for _, bad := range []string{"Sandbox", "sepay", "bank"} {
+		t.Setenv("ESCROW_PROVIDER", bad)
+		if _, err := Load(); err == nil {
+			t.Fatalf("ESCROW_PROVIDER=%q accepted", bad)
+		}
+	}
+}

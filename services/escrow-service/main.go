@@ -110,6 +110,7 @@ func main() {
 	app.Use(handler.Metrics)
 	(&handler.Handler{
 		Orders: orders, Funding: funding, Settle: settle, Payouts: usecase.NewPayoutUsecase(store, cfg.DataKey), Anchors: anchors,
+		Dev:     usecase.NewDevUsecase(store),
 		Sandbox: sandbox, SePay: sepay, SandboxWebhook: cfg.SandboxWebhook(), Limiter: redisx.NewRateLimiter(rdb),
 		DevRoute: cfg.DevRoutes(), ChainID: cfg.ChainID, Treasury: cfg.Treasury,
 	}).Register(app, goauth.InternalAuth(cfg.InternalHMACSecret))

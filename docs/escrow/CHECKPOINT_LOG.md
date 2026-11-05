@@ -62,3 +62,27 @@ Owner yêu cầu kiểm hai điểm còn mở của P0 trước khi viết ADR-0
   - O8 + (a'): đã kiểm code: bản sửa là **asset con** (`parent_asset_id`), không phải version của cùng asset; `CheckIntegrity` nhận `asset_id` nên không cần trường `version`. Trạng thái mới `AWAITING_FIX` → `FIX_SUBMITTED` → `FIX_REVIEW` (72h); R8 theo `submitted_at` của asset con; R9 khi buyer hết hạn kiểm; buyer từ chối → `four_eyes` luôn bật; nhắc 24h qua notification-service (hiện chỉ nhận event job, phải bind thêm).
   - Hệ quả: lõi xem chỉ đọc chuyển từ P11 lên P6 (O10); P6 thành 4–5 ngày.
 - Câu hỏi mới: O9 (`FIX_PROCESSING_GRACE` 24h, `FIX_EVENT_LAG` 10 phút), O10 (lõi xem lên P6). Không chặn P3.
+
+## P3 — EscrowProvider, sandbox + fault injection, licensed stub, ESCROW_PROVIDER — 2026-11-05
+**Trạng thái:** Chờ duyệt
+**Đã làm:**
+- Migration escrow `0013_provider_commands` (đúng §4.3 và §4.6): `provider_commands` (partial unique index: tối đa 1 command chưa `FAILED` mỗi payout/refund; CHECK `IN_FLIGHT` ⇔ có `lease_until`), `sandbox_operations` (PK `command_id`, `provider_ref` UNIQUE, chỉ VND), `sandbox_faults`. `provider_commands` mới có bảng; executor dùng nó ở P4.
+- `internal/provider/escrow.go`: `EscrowProvider{Execute, Lookup}`, `Command{ID = command_id, Kind, OrderID, Amount, Currency}`, `ErrProviderNotConfigured` / `ErrRetryable` / `ErrRejected`. Tên `EscrowSandbox` / `EscrowLicensed`, vì `provider.Sandbox` đã là provider webhook thanh toán.
+  - `EscrowSandbox`: kiểm lệnh (id, kind, chỉ VND, amount > 0), lấy fault, rồi ghi execution **một lần mỗi `command_id`**; dùng lại id với kind/amount khác → `ErrRejected`. Mode `timeout_*` chờ tới khi ctx hết hạn và trả `UNKNOWN`; `latency` mà ctx hết trước thì trả `UNKNOWN` và không thực hiện.
+  - `EscrowLicensed`: mọi lệnh `ErrProviderNotConfigured`.
+- `internal/repository/sandbox.go`: `RecordExecution` (INSERT … ON CONFLICT DO NOTHING rồi SELECT ở **câu lệnh thứ hai**, vì dòng do transaction khác vừa commit chỉ hiện ra với câu lệnh mới), `FindExecution`, `TakeFault` (UPDATE … `remaining > 0` RETURNING, nên hai lời gọi đồng thời không lấy chung một fault), `SetFault`.
+- `config`: `ESCROW_PROVIDER` = `manual` (mặc định) | `sandbox` | `licensed`; `sandbox` ngoài `APP_ENV` development/test → **từ chối khởi động**; giá trị lạ → từ chối.
+- `POST /dev/faults {kind, mode, count, latency_ms}`: chỉ khi `DevRoute`, cần identity + `ADMIN`; `DevUsecase.SetFault` kiểm input. openapi đã cập nhật.
+**File thay đổi:** `migrations/0013_provider_commands.{up,down}.sql`, `internal/provider/escrow.go` (+ `escrow_test.go`), `internal/repository/sandbox.go` (+ `sandbox_integration_test.go`), `internal/usecase/dev_usecase.go` (+ `dev_integration_test.go`), `internal/handler/handler.go`, `internal/handler/devroutes_test.go`, `internal/config/config.go` (+ test), `main.go`, `api/openapi.yaml`, `HANDOVER.md`.
+**Test:**
+- `go vet ./...` sạch; `go test -race -p 1 -count=1 -cover ./...` (golang:1.26, Postgres 16 dùng một lần, migrate tới 0013) → toàn bộ ok, không có DATA RACE. Coverage: provider 97.8%, usecase 85.4%, config 74.1%.
+- Test mới: idempotency (cùng id 2 lần → 1 execution, cùng ref; 20 goroutine cùng id trên Postgres → 1 dòng, cùng ref), id dùng lại với amount/kind khác → reject, lệnh sai → reject, từng fault mode (Execute + Lookup sau đó), fault theo `count` rồi về ok (20 lời gọi đồng thời, count 5 → đúng 5 fault), store lỗi → không thành công cũng không reject (tức "unknown"), `timeout_then_success` trên Postgres → Lookup thấy + gửi lại trả cùng ref, licensed → `ErrProviderNotConfigured`, `TestLoad_ProductionWithSandboxProvider_Refused`, `TestLoad_StagingOrUnknownEnvWithSandboxProvider_Refused`, `/dev/faults` (401/403/400 ×7, nằm trong bảng route `/dev/*` trả 404 ngoài development/test).
+- Migration `0013` up → down 1 → up trên DB test: ok, 3 bảng có lại.
+- Smoke trên image vừa build: `APP_ENV=production` hoặc `staging` + `ESCROW_PROVIDER=sandbox` → exit 1 với thông báo config.
+- **E2E** (stack `p3e2e`, image escrow build lại từ nhánh này, migration 0013 chạy trên DB stack): `e2e_escrow.py` **85/85**, `e2e_dispute.py` **137/137**, `e2e_p6.py` **28/28**.
+**Lệch so với plan:** không. Executor, `PROVIDER_MANAGED`, `/admin/provider-commands/:id/resolve` thuộc P4 như §13.
+**Cần quyết định:** không (O9, O10 từ vòng 3 vẫn mở, không chặn P4).
+**Rủi ro/ghi chú:**
+- Lần chạy E2E đầu, `e2e_p6` đỏ 3 check của asset-service (sort popular, popularity trong search, `asset.delisted` sau khi RabbitMQ bật lại). Nguyên nhân là dữ liệu cũ của stack: asset của lần chạy trước có popularity cao hơn, Meilisearch còn document cũ, queue `e2e.p6` còn message ngày 03/11. Dọn theo README (chỉ DB test: `TRUNCATE assets CASCADE`, `FLUSHALL` Redis, reindex, purge queue) rồi chạy một lần → 28/28. Script này cần DB asset sạch mỗi lần chạy (lần chạy liền sau bị `DUPLICATE_EXACT`).
+- Lần chạy `e2e_dispute` đầu, 136/137: `verify_proof.py` chạy trên host không đọc được tx anchor. Từ trong mạng docker anvil vẫn trả lời; chỉ cổng forward ra host trả rỗng, sau khi container anvil cũ được `docker start` lại. Tạo lại anvil + deploy lại `AssetRegistry` + restart blockchain-service → dispute 137/137, chạy lại escrow 85/85.
+- Chưa có code nào gọi provider; E2E chạy với `ESCROW_PROVIDER` mặc định `manual`, nên chứng minh P3 không đổi hành vi hiện có. Đường sandbox được kiểm ở test Go; E2E của nó vào P4/P10.

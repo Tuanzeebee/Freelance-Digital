@@ -32,6 +32,7 @@ type Handler struct {
 	Settle         *usecase.SettleUsecase
 	Payouts        *usecase.PayoutUsecase
 	Anchors        *usecase.AnchorUsecase
+	Dev            *usecase.DevUsecase // backs /dev/* (served only when DevRoute)
 	Sandbox        *provider.Sandbox
 	SePay          *provider.SePay // nil = SePay webhook off (no secret configured)
 	Limiter        Limiter
@@ -68,6 +69,7 @@ func (h *Handler) Register(app *fiber.App, requireIdentity fiber.Handler) {
 	h.registerPayouts(api, requireIdentity, read, write)
 	if h.DevRoute {
 		api.Post("/dev/simulate-payment", requireIdentity, write, h.simulatePayment)
+		api.Post("/dev/faults", requireIdentity, write, h.setFault)
 	}
 }
 
@@ -544,6 +546,26 @@ func (h *Handler) simulatePayment(c *fiber.Ctx) error {
 		return fail(c, "simulate payment", err)
 	}
 	return h.fund(c, in)
+}
+
+// setFault (dev/test only) injects a sandbox escrow provider fault
+// (ADR-038 D6): the next `count` payouts or refunds behave as `mode`.
+func (h *Handler) setFault(c *fiber.Ctx) error {
+	v, _ := viewer(c)
+	var req struct {
+		Kind      string `json:"kind"`
+		Mode      string `json:"mode"`
+		Count     int    `json:"count"`
+		LatencyMS int    `json:"latency_ms"`
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
+	}
+	in := usecase.FaultRequest{Kind: req.Kind, Mode: req.Mode, Count: req.Count, LatencyMS: req.LatencyMS}
+	if err := h.Dev.SetFault(c.Context(), v, in); err != nil {
+		return fail(c, "set fault", err)
+	}
+	return OK(c, fiber.Map{"kind": req.Kind, "mode": req.Mode, "count": req.Count})
 }
 
 func randHex(n int) string {

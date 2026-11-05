@@ -4,7 +4,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
+
+	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
+
 	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/config"
+	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/usecase"
 )
 
 // devPaths lists every /dev/* route a development app registers, so routes
@@ -42,6 +48,37 @@ func TestDevRoutes_ProductionStagingOrUnknownEnv_NotFound(t *testing.T) {
 	for _, env := range []string{"development", "test"} {
 		if !(&config.Config{AppEnv: env}).DevRoutes() {
 			t.Fatalf("APP_ENV=%q must enable dev routes", env)
+		}
+	}
+	if _, ok := paths["POST /api/v1/dev/faults"]; !ok {
+		t.Fatal("/dev/faults is not among the dev routes checked above")
+	}
+}
+
+// Identity, the admin role and the input are checked before any DB access.
+func TestDevFaults_NotAdminOrBadInput_Refused(t *testing.T) {
+	app := fiber.New()
+	(&Handler{Dev: usecase.NewDevUsecase(nil), DevRoute: true}).Register(app, goauth.InternalAuth("hmac"))
+	const path = "/api/v1/dev/faults"
+	ok := `{"kind":"payout","mode":"error_5xx","count":1}`
+	if code, _ := do(t, app, "POST", path, ok, nil); code != 401 {
+		t.Fatalf("unsigned: %d", code)
+	}
+	if code, env := do(t, app, "POST", path, ok, signed(uuid.NewString(), "CLIENT", "")); code != 403 || errCode(env) != "FORBIDDEN" {
+		t.Fatalf("not admin: %d %v", code, env)
+	}
+	admin := signed(uuid.NewString(), "ADMIN", "")
+	for _, body := range []string{
+		`not json`,
+		`{"kind":"hold","mode":"ok","count":1}`,
+		`{"kind":"payout","mode":"latency:5","count":1}`,
+		`{"kind":"payout","mode":"ok","count":-1}`,
+		`{"kind":"payout","mode":"ok","count":101}`,
+		`{"kind":"refund","mode":"latency","count":1}`,
+		`{"kind":"refund","mode":"latency","count":1,"latency_ms":10001}`,
+	} {
+		if code, env := do(t, app, "POST", path, body, admin); code != 400 || errCode(env) != "VALIDATION_ERROR" {
+			t.Fatalf("%s: %d %v", body, code, env)
 		}
 	}
 }

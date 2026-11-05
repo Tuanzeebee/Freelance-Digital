@@ -63,7 +63,19 @@ type Config struct {
 
 	// WorkerMetricsPort serves escrow-worker's /metrics (ops gauges).
 	WorkerMetricsPort string
+
+	// EscrowProvider executes payouts and refunds (ADR-038 D4): manual (default,
+	// admin transfers by hand and marks them executed), sandbox (development/test
+	// only, moves no money) or licensed (stub until a licensed custodian).
+	EscrowProvider string
 }
+
+// Escrow provider modes (ADR-038 D4).
+const (
+	ProviderManual   = "manual"
+	ProviderSandbox  = "sandbox"
+	ProviderLicensed = "licensed"
+)
 
 // DevRoutes reports whether /dev/* endpoints (simulate payment) are served:
 // same allow-list as the sandbox webhook, because /dev/simulate-payment funds
@@ -95,6 +107,7 @@ func Load() (*Config, error) {
 		Treasury:           os.Getenv("PAYMENT_TREASURY_ADDRESS"),
 		ExplorerURL:        getEnv("EXPLORER_URL", "https://testnet.snowtrace.io"),
 		WorkerMetricsPort:  getEnv("WORKER_METRICS_PORT", "9090"),
+		EscrowProvider:     getEnv("ESCROW_PROVIDER", ProviderManual),
 	}
 	var err error
 	if cfg.FeeBps, err = bps("PLATFORM_FEE_BPS", 800); err != nil {
@@ -126,6 +139,17 @@ func Load() (*Config, error) {
 	}
 	if cfg.Treasury != "" && !addressRe.MatchString(cfg.Treasury) {
 		return nil, fmt.Errorf("config.Load: PAYMENT_TREASURY_ADDRESS is not an address")
+	}
+	switch cfg.EscrowProvider {
+	case ProviderManual, ProviderLicensed:
+	case ProviderSandbox:
+		// The sandbox marks payouts paid without moving money: refuse to start
+		// anywhere it could be mistaken for real settlement (fail closed, O5).
+		if !cfg.SandboxWebhook() {
+			return nil, fmt.Errorf("config.Load: ESCROW_PROVIDER=sandbox is only allowed with APP_ENV development or test, got %q", cfg.AppEnv)
+		}
+	default:
+		return nil, fmt.Errorf("config.Load: ESCROW_PROVIDER must be manual, sandbox or licensed")
 	}
 	prod := cfg.AppEnv == "production"
 	if prod && cfg.InternalHMACSecret == "dev-internal-secret" {
