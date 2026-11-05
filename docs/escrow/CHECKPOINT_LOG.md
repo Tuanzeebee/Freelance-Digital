@@ -175,7 +175,7 @@ Owner yêu cầu kiểm hai điểm còn mở của P0 trước khi viết ADR-0
 - **E2E** (image escrow build lại, `0015` áp lên stack): `make e2e-reset` rồi chạy **escrow trước, dispute sau** → 86/86, 137/137; p6 ngay sau đó, trước khi sửa → 25/28 (ba giả định DB sạch nêu trên). Sau khi sửa, chạy **không reset** p6, p6, dispute, escrow, p6 → 28/28, 28/28, 137/137, 86/86, 28/28.
 
 ## P5 — Quyết định dispute ký EIP-712, sổ ví trọng tài, đồng hồ demo ở dispute — 2026-11-05
-**Trạng thái:** Chờ duyệt
+**Trạng thái:** Chờ duyệt (`OK P5`). Owner chốt O13, O14 ngày 05/11: O13 giữ V6.1–V6.4; O14 nâng `amqp091-go` v1.14.0 ở nhánh riêng `fix/amqp091-1.14`
 **Đã làm:**
 - Dependency (O1): `github.com/ethereum/go-ethereum v1.17.6` vào `services/dispute-service/go.mod`, chỉ import `crypto`, `common`, `common/math`, `common/hexutil` (test). Directive `go 1.25.0` giữ nguyên. Kéo theo các gói indirect: `x/crypto` 0.55, `x/net` 0.58, `x/sys` 0.47, `holiman/uint256`, `decred secp256k1`.
 - `internal/eip712`:

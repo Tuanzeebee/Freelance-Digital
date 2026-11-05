@@ -627,7 +627,5 @@ Mỗi phase: test viết cùng code, test xanh (không skip), commit Conventiona
 |---|---|---|---|
 | O4 | Bước thực thi refund của S2 chuyển sang executor | chờ owner chốt Checkpoint 2B | viết lại plan SePay Phần 4 |
 | 2B | Refund qua executor (O4) và R8 refund qua executor (O8) chờ Checkpoint 2B; P4 chỉ làm payout | chờ owner | tới khi chốt, refund đi luồng admin |
-| O13 | Bản 6 (V6.1–V6.4): chữ ký ở bảng riêng, route ví dưới `/staff`, một đồng hồ cho mọi usecase có mốc thời gian, quyết định tự động không có dòng chữ ký | giữ như đã code ở P5 | không (đã code; đổi lại thì sửa migration 0008 trước khi lên stack chung) |
-| O14 | Nâng `rabbitmq/amqp091-go` 1.13.0 → 1.14.0 (GO-2026-6700, code có gọi `Dial`) cho cả 7 service Go | PR riêng, ngoài workflow escrow | không |
 
-Đã đóng ở vòng 3: O7 (giữ `arbiter_wallets`, mục 6.3), O8 (R8 có điều kiện, mục 7). Đã đóng ở vòng 4: O9 (mục 7.3), O10 (mục 11). Đã đóng ở vòng 5: O11 = A (mục 4.8), O12 (viewer tối thiểu ở P9). **P6 chỉ bắt đầu sau khi owner chốt 2B.**
+Đã đóng ở vòng 3: O7 (giữ `arbiter_wallets`, mục 6.3), O8 (R8 có điều kiện, mục 7). Đã đóng ở vòng 4: O9 (mục 7.3), O10 (mục 11). Đã đóng ở vòng 5: O11 = A (mục 4.8), O12 (viewer tối thiểu ở P9). Đã đóng 05/11 (owner "Chốt O13, O14"): O13 = giữ V6.1–V6.4 như đã code ở P5; O14 = nâng `amqp091-go` lên v1.14.0 cho cả 7 service ở nhánh riêng `fix/amqp091-1.14` (từ `main`), ngoài workflow escrow. **P6 chỉ bắt đầu sau khi owner chốt 2B.**
