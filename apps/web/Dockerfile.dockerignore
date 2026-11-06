@@ -7,4 +7,7 @@
 !contracts/package.json
 **/node_modules
 apps/web/.next
+# second build dirs (NEXT_DIST_DIR, e.g. .next-uat) and local env files: never in an image
+apps/web/.next-*
+apps/web/.env*
 **/*.md
