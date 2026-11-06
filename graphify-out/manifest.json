@@ -4146,9 +4146,9 @@
     "semantic_hash": ""
   },
   "services/dispute-service/internal/config/config.go": {
-    "mtime": 1793966213.8919988,
-    "seen": 1793967962.5217354,
-    "ast_hash": "1891ea1548e7d50682712205e5840bfc",
+    "mtime": 1793974964.571025,
+    "seen": 1793975912.0227616,
+    "ast_hash": "9c9ba4fb423fc8bc426525a858b64022",
     "semantic_hash": ""
   },
   "services/dispute-service/internal/db/postgres.go": {
@@ -4602,9 +4602,9 @@
     "semantic_hash": ""
   },
   "services/dispute-service/HANDOVER.md": {
-    "mtime": 1793966641.0271163,
-    "seen": 1793967962.5906262,
-    "ast_hash": "34f0f2ce901fee502fe7b153583841b6",
+    "mtime": 1793975836.2765977,
+    "seen": 1793975912.104511,
+    "ast_hash": "7fed6d86490eb64fe12c77d1f0fe06c2",
     "semantic_hash": ""
   },
   "services/dispute-service/RUNBOOK.md": {
@@ -10896,9 +10896,9 @@
     "semantic_hash": ""
   },
   "docs/decisions/038-verified-escrow-workflow.md": {
-    "mtime": 1793966625.4594934,
-    "seen": 1793967962.5826273,
-    "ast_hash": "db3335795963e6e5e4f56faed6921b36",
+    "mtime": 1793975797.1536493,
+    "seen": 1793975912.094816,
+    "ast_hash": "094f5d4fca8c62a594d478975e944ad5",
     "semantic_hash": ""
   },
   "docs/escrow/00_GAP_REPORT.md": {
@@ -10908,15 +10908,15 @@
     "semantic_hash": ""
   },
   "docs/escrow/01_DESIGN.md": {
-    "mtime": 1793964590.911194,
-    "seen": 1793964687.3857923,
-    "ast_hash": "4dc64d54effc10e8aa7cdbed260fe872",
+    "mtime": 1793975797.1436112,
+    "seen": 1793975912.0958169,
+    "ast_hash": "b9e9c3729ff0da0a6f6392ea330913dc",
     "semantic_hash": ""
   },
   "docs/escrow/CHECKPOINT_LOG.md": {
-    "mtime": 1793967815.7035277,
-    "seen": 1793967962.5826273,
-    "ast_hash": "641bc0bf91f0540145ed12a51a8087a0",
+    "mtime": 1793975823.5401495,
+    "seen": 1793975912.0958169,
+    "ast_hash": "e07f10bbf087d7fa22ac9c846e1ddad6",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/provider/escrow.go": {
@@ -11028,9 +11028,9 @@
     "semantic_hash": ""
   },
   "services/dispute-service/internal/config/config_test.go": {
-    "mtime": 1793966427.7901738,
-    "seen": 1793967962.5217354,
-    "ast_hash": "877b2a56f5c4ede4b12c745faef77697",
+    "mtime": 1793974990.581998,
+    "seen": 1793975912.0227616,
+    "ast_hash": "3a362df7a1c8f0698b8591bf68e2aeff",
     "semantic_hash": ""
   },
   "services/dispute-service/internal/eip712/eip712.go": {
@@ -11046,9 +11046,9 @@
     "semantic_hash": ""
   },
   "services/dispute-service/internal/entity/signature.go": {
-    "mtime": 1793856663.143461,
-    "seen": 1793870956.0932806,
-    "ast_hash": "8d8521f347cc0911cfb65cd69747429c",
+    "mtime": 1793974964.5700243,
+    "seen": 1793975912.0237598,
+    "ast_hash": "39ac665e137e489ac7407c0d9ffca3ff",
     "semantic_hash": ""
   },
   "services/dispute-service/internal/handler/signatures.go": {
@@ -11058,9 +11058,9 @@
     "semantic_hash": ""
   },
   "services/dispute-service/internal/repository/signatures.go": {
-    "mtime": 1793856664.06516,
-    "seen": 1793870956.0942774,
-    "ast_hash": "9bd50f6350420753c5071bb697f27a6b",
+    "mtime": 1793974964.571025,
+    "seen": 1793975912.0247602,
+    "ast_hash": "f96f960cb45b2430748a53c97b93df94",
     "semantic_hash": ""
   },
   "services/dispute-service/internal/usecase/clock.go": {
@@ -11070,15 +11070,15 @@
     "semantic_hash": ""
   },
   "services/dispute-service/internal/usecase/signature_integration_test.go": {
-    "mtime": 1793967833.4296856,
-    "seen": 1793967962.5257351,
-    "ast_hash": "18107c0a3f537ee3bc7bb2d92ec71830",
+    "mtime": 1793974990.581998,
+    "seen": 1793975912.0288122,
+    "ast_hash": "1f66aa5b04e0a8ba1d4e6f06d483999c",
     "semantic_hash": ""
   },
   "services/dispute-service/internal/usecase/signature_usecase.go": {
-    "mtime": 1793966193.470681,
-    "seen": 1793967962.5257351,
-    "ast_hash": "c54c37286b4fed2a8d2cd4f9ac9fc11d",
+    "mtime": 1793974964.571025,
+    "seen": 1793975912.0288122,
+    "ast_hash": "8528380d376e33b32b387885671a5eef",
     "semantic_hash": ""
   },
   "services/dispute-service/migrations/0008_signed_decisions.down.sql": {
@@ -11301,6 +11301,18 @@
     "mtime": 1793961806.1954136,
     "seen": 1793964687.3857923,
     "ast_hash": "e4beee207e020ece2365cffab09ba8ae",
+    "semantic_hash": ""
+  },
+  "services/dispute-service/migrations/0009_signature_domain.down.sql": {
+    "mtime": 1793974964.4710138,
+    "seen": 1793975912.0309784,
+    "ast_hash": "09eb6a3c752a985d53320a30f59b17bf",
+    "semantic_hash": ""
+  },
+  "services/dispute-service/migrations/0009_signature_domain.up.sql": {
+    "mtime": 1793974964.4497302,
+    "seen": 1793975912.0309784,
+    "ast_hash": "1f8d419f1ba0903d1d108f588df8135b",
     "semantic_hash": ""
   },
   "package-lock.json": {
