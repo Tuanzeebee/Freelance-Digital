@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/eip712"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/queue"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/repository"
@@ -59,6 +60,9 @@ type CaseSettings struct {
 	// RequireSignature: staff rulings on disputes need an EIP-712 signature
 	// from an approved arbiter wallet (DISPUTE_DECISION_SIGNATURE=required, §6).
 	RequireSignature bool
+	// Domains: the EIP-712 signing domains (chain id from config, salt from
+	// APP_ENV). Required: a usecase without them refuses to build.
+	Domains eip712.Domains
 }
 
 // CaseUsecase runs a dispute's life: opening from escrow.disputed, the
@@ -73,6 +77,9 @@ type CaseUsecase struct {
 
 // NewCaseUsecase returns a CaseUsecase.
 func NewCaseUsecase(store *repository.Store, cfg CaseSettings) *CaseUsecase {
+	if cfg.Domains.Decision.ChainID == 0 || cfg.Domains.Registration.ChainID == 0 {
+		panic("usecase.NewCaseUsecase: CaseSettings.Domains not set")
+	}
 	return &CaseUsecase{store: store, cfg: cfg, now: Clock}
 }
 

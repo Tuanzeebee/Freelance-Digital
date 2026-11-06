@@ -12,6 +12,7 @@ import (
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/config"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/db"
+	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/eip712"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/metrics"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/queue"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/repository"
@@ -46,7 +47,7 @@ func main() {
 		AnalysisTimeout: cfg.AnalysisTimeout, ReviewSLA: cfg.ReviewSLA, AppealWindow: cfg.AppealWindow,
 		ClaimTTL: cfg.ClaimTTL, ModeratorMaxVND: cfg.ModeratorMaxVND, FreezeMax: cfg.FreezeMax,
 		InfoWindow: cfg.InfoWindow, StrikeTTL: cfg.StrikeTTL, TierStrikes: cfg.TierStrikes, SuspendStrikes: cfg.SuspendStrikes,
-		RequireSignature: cfg.RequireDecisionSignature})
+		RequireSignature: cfg.RequireDecisionSignature, Domains: eip712.NewDomains(cfg.EIP712ChainID, cfg.AppEnv)})
 	// Deadlines: response → analysis → review, info requests, appeal window →
 	// CLOSED (money), and violation freezes that ran out (unfreeze + escalate).
 	go every(ctx, 10*time.Second, "deadlines", cases.AdvanceDue)

@@ -410,3 +410,40 @@ Bản đầy đủ nằm trong `internal/eip712/eip712_test.go`. `cast wallet si
   - không có id tài khoản, tên, email, số tiền hay nội dung evidence.
 - **`playwright-core`** thành devDependency ở gốc (`2102ae0`, owner duyệt): bản 1.65.0, UAT 26/26.
 - Sửa timing trong UAT: không có ai-service thì case chờ `ANALYSIS_TIMEOUT` 60 s, nên script chờ 120 s.
+
+## P6 phần 1 — Domain EIP-712 theo môi trường, giờ thật cho bảo mật — 2026-11-06
+**Trạng thái:** Chờ duyệt. Đây là 2 việc owner giao kèm "OK P5". Phần còn lại của P6 (fix delivery, refund qua executor) chưa bắt đầu.
+
+**Đã làm:**
+- **Domain:**
+  - `EIP712Domain(string name,string version,uint256 chainId,bytes32 salt)`;
+  - chainId lấy từ `EIP712_CHAIN_ID` (mặc định 43113, giá trị không hợp lệ thì không khởi động);
+  - `salt = keccak256("prova:" + APP_ENV)`, chung cho domain quyết định và domain đăng ký ví;
+  - `eip712.NewDomains(chainID, env)`; mọi `Digest`/typed data nhận domain qua tham số, không còn biến toàn cục;
+  - `CaseSettings.Domains` bắt buộc: thiếu thì `NewCaseUsecase` panic, nên service không chạy lên với domain mặc định;
+  - typed data trả về có `salt`. Web chỉ đổi kiểu `ServerTypedData`, vì viem tự suy `EIP712Domain` từ các trường có mặt. E2E dựng `EIP712Domain` theo đúng các trường server trả.
+- **Đồng hồ** (ADR-038 D6):
+  - `registered_at`, `valid_from`, `revoked_at`, `signed_at` và deadline chữ ký theo **giờ thật** (`realNow`);
+  - đồng hồ demo chỉ dời hạn nghiệp vụ; event `decision_signed` vẫn mang giờ nghiệp vụ như mọi case event.
+  - Trả lời câu hỏi của owner: trước P6, cả ba mốc dùng cùng một đồng hồ, nhưng là **đồng hồ nghiệp vụ**. Giờ cả ba cùng là giờ thật.
+- **Hệ quả:** chữ ký đã lưu trước P6 (domain không có salt) không verify lại được nữa. Chỉ có ở DB dev/E2E, vì staging để `DISPUTE_DECISION_SIGNATURE=off` và chưa có ai ký.
+- ADR-038 D6/D7 và `services/dispute-service/HANDOVER.md` đã cập nhật.
+
+**Test vector** (viem, khoá Anvil #1, chain 43113, salt `test` = `0x1b2d0b1e…0760722a`). Giống script P5, thêm `salt: keccak256(toBytes('prova:test'))` vào cả hai domain:
+- decision: digest `0x196d95c5…510aa8`;
+- registration: digest `0x29a2bfa1…2535d6`.
+
+Ba bản cài đặt khớp nhau: Go (`eip712_test.go`), viem (`apps/web/lib/disputes.test.ts`), Foundry `cast` (E2E).
+
+**Test:**
+- dispute với Postgres: race toàn bộ ok, **0 skip**. Coverage usecase 85.4%, eip712 96.7%, config 66.7%.
+- Test mới:
+  - salt của staging bị từ chối, cả quyết định lẫn đăng ký ví (`SIGNER_NOT_ALLOWED`);
+  - đổi chain, name, version hoặc salt (staging, development) thì digest đổi;
+  - typed data mang chainId và salt;
+  - `EIP712_CHAIN_ID` mặc định 43114 / sai thì không khởi động;
+  - `TestSecurityTimes_RealClock_DemoClockOnlyBusiness`: đồng hồ demo chạy trước 10 ngày mà `registered_at`/`valid_from`/`signed_at`/`revoked_at` vẫn là giờ thật, event là giờ nghiệp vụ, chữ ký cũ vẫn hợp lệ, ví đã thu hồi không ký được.
+- Web: vitest 1366/1366, tsc sạch, `next build` ok.
+- **E2E** trên p3e2e (image dispute build lại; stack có clamav, asset-worker, blockchain-service):
+  - dispute 158/158, escrow 86/86, p6 28/28, admin 34/34;
+  - UAT web 26/26.

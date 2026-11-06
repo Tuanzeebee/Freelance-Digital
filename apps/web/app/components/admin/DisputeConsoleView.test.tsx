@@ -28,7 +28,7 @@ const baseCase = {
   updated_at: '2026-11-05T00:00:00Z', assigned_to: 'me',
 };
 const td = {
-  domain: { name: 'Prova dispute-service', version: '1', chainId: 43113 },
+  domain: { name: 'Prova dispute-service', version: '1', chainId: 43113, salt: '0x1b2d0b1e1e1f92535058c26c3a6dd7a699ab7341a7e919be2e81711d0760722a' },
   types: { DisputeDecision: [
     { name: 'caseId', type: 'bytes32' }, { name: 'action', type: 'uint8' }, { name: 'outcome', type: 'uint8' },
     { name: 'amount', type: 'uint256' }, { name: 'currency', type: 'string' }, { name: 'evidenceHash', type: 'bytes32' },

@@ -26,7 +26,7 @@ vi.mock('../../../lib/session', () => ({
 vi.mock('../../../lib/api', async (original) => ({ ...await original<typeof import('../../../lib/api')>(), api: vi.fn() }));
 
 const regTD = {
-  domain: { name: 'Prova arbiter-registration', version: '1', chainId: 43113 },
+  domain: { name: 'Prova arbiter-registration', version: '1', chainId: 43113, salt: '0x1b2d0b1e1e1f92535058c26c3a6dd7a699ab7341a7e919be2e81711d0760722a' },
   types: { ArbiterRegistration: [
     { name: 'accountId', type: 'bytes32' }, { name: 'wallet', type: 'address' }, { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' },
   ] },

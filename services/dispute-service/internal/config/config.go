@@ -36,6 +36,10 @@ type Config struct {
 	// staff rulings on disputes carry an EIP-712 signature (01_DESIGN §6);
 	// off (default) keeps the M06 behaviour.
 	RequireDecisionSignature bool
+	// EIP712ChainID is the chainId of both EIP-712 domains (EIP712_CHAIN_ID,
+	// default Avalanche Fuji 43113). The salt comes from APP_ENV, so one chain
+	// id across environments still keeps their signatures apart.
+	EIP712ChainID int64
 	// DevClock: the raw APP_ENV is development or test, so the demo clock
 	// (dev.clock_advanced) applies. Read raw: an unset APP_ENV defaults to
 	// development elsewhere, and a production box must never follow it.
@@ -155,6 +159,9 @@ func Load() (*Config, error) {
 		cfg.RequireDecisionSignature = true
 	default:
 		return nil, fmt.Errorf("config.Load: DISPUTE_DECISION_SIGNATURE must be required or off")
+	}
+	if cfg.EIP712ChainID, err = strconv.ParseInt(getEnv("EIP712_CHAIN_ID", "43113"), 10, 64); err != nil || cfg.EIP712ChainID <= 0 {
+		return nil, fmt.Errorf("config.Load: EIP712_CHAIN_ID must be a positive integer")
 	}
 	raw := os.Getenv("APP_ENV")
 	cfg.DevClock = raw == "development" || raw == "test"

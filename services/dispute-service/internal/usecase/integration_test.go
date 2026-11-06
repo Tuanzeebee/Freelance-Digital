@@ -59,7 +59,7 @@ func newEnv(t *testing.T) *env {
 	cases := NewCaseUsecase(store, CaseSettings{ResponseWindow: 72 * time.Hour, AnalysisTimeout: 30 * time.Minute,
 		ReviewSLA: 48 * time.Hour, AppealWindow: 7 * 24 * time.Hour, ClaimTTL: 2 * time.Hour,
 		ModeratorMaxVND: big.NewInt(2_000_000), FreezeMax: 7 * 24 * time.Hour, InfoWindow: 5 * 24 * time.Hour,
-		StrikeTTL: 365 * 24 * time.Hour, TierStrikes: 2, SuspendStrikes: 5})
+		StrikeTTL: 365 * 24 * time.Hour, TierStrikes: 2, SuspendStrikes: 5, Domains: testDomains})
 	return &env{t: t, pool: pool, store: store, blob: blob, scanner: sc, cases: cases, mailer: mailer,
 		reports: NewReportUsecase(cases, mailer, nil, ReportSettings{DataKey: bytes.Repeat([]byte{9}, 32),
 			VerifyTTL: 24 * time.Hour, PerDay: 3, PublicWebURL: "https://web.test/"}),

@@ -27,3 +27,19 @@ func TestLoad_DevClock_OnlyExplicitDevOrTest(t *testing.T) {
 		}
 	}
 }
+
+func TestLoad_EIP712ChainID_DefaultFujiOrConfigured(t *testing.T) {
+	for v, want := range map[string]int64{"": 43113, "43114": 43114} {
+		t.Setenv("EIP712_CHAIN_ID", v)
+		cfg, err := Load()
+		if err != nil || cfg.EIP712ChainID != want {
+			t.Errorf("%q: %v %v", v, cfg, err)
+		}
+	}
+	for _, v := range []string{"0", "-1", "fuji"} {
+		t.Setenv("EIP712_CHAIN_ID", v)
+		if _, err := Load(); err == nil {
+			t.Errorf("EIP712_CHAIN_ID=%q must refuse to start", v)
+		}
+	}
+}

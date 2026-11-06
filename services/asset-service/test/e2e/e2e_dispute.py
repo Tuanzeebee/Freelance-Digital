@@ -742,8 +742,9 @@ check("the R7 order is withdrawn back to its claim window, nothing refunded",
 # is sent is still verified. Signing is done by Foundry's cast, a third implementation next to
 # dispute-service (Go) and the viem vectors in internal/eip712. The wallet key is fresh per run.
 FOUNDRY = ["docker", "run", "--rm", "--entrypoint", "cast", "ghcr.io/foundry-rs/foundry:latest"]
-DOMAIN_TYPE = [{"name": "name", "type": "string"}, {"name": "version", "type": "string"},
-               {"name": "chainId", "type": "uint256"}]
+# EIP712Domain as the server's typed data has it (P6: + the per-environment salt), in EIP-712 field order.
+DOMAIN_FIELDS = [("name", "string"), ("version", "string"), ("chainId", "uint256"), ("verifyingContract", "address"),
+                 ("salt", "bytes32")]
 
 
 def cast(*args):
@@ -752,7 +753,7 @@ def cast(*args):
 
 def sign_typed(td, key, **message):
     td = json.loads(json.dumps(td))
-    td["types"]["EIP712Domain"] = DOMAIN_TYPE
+    td["types"]["EIP712Domain"] = [{"name": n, "type": t} for n, t in DOMAIN_FIELDS if n in td["domain"]]
     td["message"].update(message)
     return cast("wallet", "sign", "--data", json.dumps(td), "--private-key", key)
 
