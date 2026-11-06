@@ -34,6 +34,7 @@ jobs:
       notification-service: ${{ steps.filter.outputs.notification-service }}
       ai-service: ${{ steps.filter.outputs.ai-service }}
       contracts: ${{ steps.filter.outputs.contracts }}
+      integration: ${{ steps.integration.outputs.changes }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -78,6 +79,18 @@ jobs:
             contracts:
               - 'contracts/**'
               - '.github/workflows/ci.yml'
+      # Services with integration tests: one entry per changed service; a change
+      # under packages/ (or to this file) runs them all.
+      - uses: dorny/paths-filter@v3
+        id: integration
+        with:
+          filters: |
+            asset-service: ['services/asset-service/**', 'packages/**', '.github/workflows/ci.yml']
+            dispute-service: ['services/dispute-service/**', 'packages/**', '.github/workflows/ci.yml']
+            escrow-service: ['services/escrow-service/**', 'packages/**', '.github/workflows/ci.yml']
+            job-service: ['services/job-service/**', 'packages/**', '.github/workflows/ci.yml']
+            notification-service: ['services/notification-service/**', 'packages/**', '.github/workflows/ci.yml']
+            user-service: ['services/user-service/**', 'packages/**', '.github/workflows/ci.yml']
 
   # ─────────────────────────────────────────────
   # Web (Next.js) — only if apps/web changed
@@ -178,12 +191,111 @@ jobs:
       - run: go vet ./...
       # Hang guard, not a speed budget: user-service usecase runs ~55s under -race
       # (fixed-cost argon2id per test user), so 60s flaked on slower runners.
+      # Integration tests skip here (no services): they run in go-integration,
+      # where CI=true turns a missing service into a failure.
       - run: go test ./... -race -timeout 5m
+        env:
+          CI: ""
       - run: go build ./...
       # Fails only on vulns in code this module actually calls (symbol-level), same
       # bar as the local check. Pinned so a scanner release can't change the bar
       # unannounced; the vuln DB itself is always live.
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+
+  # ─────────────────────────────────────────────
+  # Go integration tests — beside go-services, per changed service: Postgres at
+  # the production version + the service's migrations, RabbitMQ, Redis, MinIO.
+  # CI=true makes a missing service fail; any skipped test fails the job.
+  # ─────────────────────────────────────────────
+  go-integration:
+    name: Go integration — ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.integration != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.changes.outputs.integration) }}
+    services:
+      # Same images as docker-compose.yml (production runs that file + docker-compose.prod.yml).
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: pg
+          POSTGRES_DB: t
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+      rabbitmq:
+        image: rabbitmq:3.13-management-alpine
+        ports: ["5672:5672"]
+        options: --health-cmd "rabbitmq-diagnostics -q check_port_connectivity" --health-interval 5s --health-timeout 10s --health-retries 30
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      DB_URL: postgres://postgres:pg@localhost:5432/t?sslmode=disable
+      TEST_DATABASE_URL: postgres://postgres:pg@localhost:5432/t?sslmode=disable
+      CHAT_TEST_DATABASE_URL: postgres://postgres:pg@localhost:5432/t?sslmode=disable
+      PROFILE_TEST_DATABASE_URL: postgres://postgres:pg@localhost:5432/t?sslmode=disable
+      TEST_RABBITMQ_URL: amqp://guest:guest@localhost:5672/
+      PRESENCE_TEST_REDIS_URL: redis://localhost:6379/0
+      # Throwaway container credentials, not a secret.
+      MINIO_TEST_ENDPOINT: localhost:9000
+      MINIO_TEST_ACCESS_KEY: ci-minio
+      MINIO_TEST_SECRET_KEY: ci-minio-throwaway
+    defaults:
+      run:
+        shell: bash
+        working-directory: services/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+          check-latest: true
+          cache-dependency-path: services/${{ matrix.service }}/go.mod
+      # Service containers take no command, so MinIO (needs `server /data`) runs here.
+      - name: MinIO
+        if: matrix.service == 'user-service'
+        run: |
+          docker run -d --name minio -p 9000:9000 -e MINIO_ROOT_USER="$MINIO_TEST_ACCESS_KEY" \
+            -e MINIO_ROOT_PASSWORD="$MINIO_TEST_SECRET_KEY" pgsty/minio:RELEASE.2026-08-04T00-00-00Z server /data
+          for _ in $(seq 1 30); do curl -sf http://localhost:9000/minio/health/live && break; sleep 1; done
+          docker run --rm --network host --entrypoint sh pgsty/mc:RELEASE.2026-09-16T00-00-00Z -c \
+            "mc alias set ci http://localhost:9000 $MINIO_TEST_ACCESS_KEY $MINIO_TEST_SECRET_KEY && mc mb ci/kyc-documents"
+      # notification-service's migrations reference user-service's accounts
+      # (one database in production, user-service migrated first), so do the same.
+      - name: Migrate
+        run: |
+          svc="${{ matrix.service }}"
+          if [ "$svc" = notification-service ]; then
+            docker run --rm --network host -v "$GITHUB_WORKSPACE/services/user-service/migrations:/migrations" \
+              migrate/migrate:v4.18.1 -path=/migrations -database "$DB_URL&x-migrations-table=user_service_schema_migrations" up
+          fi
+          docker run --rm --network host -v "$PWD/migrations:/migrations" migrate/migrate:v4.18.1 \
+            -path=/migrations -database "$DB_URL&x-migrations-table=${svc//-/_}_schema_migrations" up
+      # -p 1: the packages of one service share the database.
+      - name: Test
+        run: go test ./... -race -p 1 -count=1 -v -timeout 15m 2>&1 | tee "$RUNNER_TEMP/test.log"
+      - name: No skipped tests
+        run: |
+          pass=$(grep -cE -- '^\s*--- PASS' "$RUNNER_TEMP/test.log" || true)
+          skip=$(grep -cE -- '^\s*--- SKIP' "$RUNNER_TEMP/test.log" || true)
+          echo "${{ matrix.service }}: $pass passed, $skip skipped" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$skip" -ne 0 ]; then grep -E -A1 -- '^\s*--- SKIP' "$RUNNER_TEMP/test.log"; exit 1; fi
+
+  # One stable check name for branch protection, whatever the matrix holds.
+  go-integration-result:
+    name: Go integration
+    runs-on: ubuntu-latest
+    needs: [changes, go-integration]
+    if: always()
+    steps:
+      - run: |
+          echo "changes=${{ needs.changes.result }} go-integration=${{ needs.go-integration.result }}"
+          [ "${{ needs.changes.result }}" = success ] || exit 1
+          case "${{ needs.go-integration.result }}" in success|skipped) ;; *) exit 1 ;; esac
 
   # ─────────────────────────────────────────────
   # AI service (Python) — only if services/ai-service changed

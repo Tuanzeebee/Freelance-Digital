@@ -26,6 +26,10 @@ func chatTestPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	raw := os.Getenv("CHAT_TEST_DATABASE_URL")
 	if raw == "" {
+		// CI=true (GitHub Actions): a missing service is a failure, not a skip.
+		if os.Getenv("CI") != "" {
+			t.Fatal("CHAT_TEST_DATABASE_URL not set")
+		}
 		t.Skip("CHAT_TEST_DATABASE_URL not set")
 	}
 	ctx := context.Background()
