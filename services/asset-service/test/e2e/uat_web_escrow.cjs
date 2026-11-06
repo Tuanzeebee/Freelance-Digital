@@ -4,14 +4,15 @@
 // EIP-1193 providers injected into the page that sign eth_signTypedData_v4 with a
 // fresh random key per run, which is what MetaMask does after the user clicks Sign.
 //
-// Needs (not repo dependencies, like `cast` for e2e_dispute.py):
-//   npm i --prefix <dir> playwright-core   and   PLAYWRIGHT_CORE=<dir>/node_modules/playwright-core
-//   a Chromium (CHROME=<path to chrome.exe>, default: Playwright's chromium-1248)
+// Needs:
+//   playwright-core: a root devDependency (`npm install` at the repo root)
+//   a Chromium (CHROME=<path to chrome.exe>, default: Playwright's chromium-1248;
+//     `npx playwright-core install chromium` fetches one)
 //   the web built against the stack and served on :3100:
 //     cd apps/web && NEXT_DIST_DIR=.next-uat API_PROXY_URL=http://localhost:28080 //       NEXT_PUBLIC_FUJI_RPC=http://localhost:8545 npm run build && NEXT_DIST_DIR=.next-uat npx next start -p 3100
 //   optional, the strict mode: dispute-service with DISPUTE_DECISION_SIGNATURE=required
 // Run: node uat_web_escrow.cjs   (screenshots in $TMPDIR/prova-uat)
-const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const { chromium } = require('playwright-core');
 const { execFileSync } = require('child_process');
 const crypto = require('crypto');
 const path = require('path');
@@ -164,7 +165,8 @@ const has = (page, re, t = 20000) => page.getByText(re).first().waitFor({ timeou
   await ps.getByRole('button', { name: /Phản đối khiếu nại/ }).click();
   await ps.getByLabel(/Vì sao gói đúng mô tả/).fill('Thư mục src nằm trong archive thứ hai, đúng như mô tả listing.');
   await ps.getByRole('button', { name: /Gửi trả lời/ }).click();
-  check('seller: contest from the UI -> the case reaches IN_REVIEW', !!(await until(async () => (await caseStatus(seller, no1)) === 'IN_REVIEW', 50000)), await caseStatus(seller, no1));
+  // Without ai-service the case waits ANALYSIS_TIMEOUT (60 s in compose.e2e) plus one worker tick.
+  check('seller: contest from the UI -> the case reaches IN_REVIEW', !!(await until(async () => (await caseStatus(seller, no1)) === 'IN_REVIEW', 120000)), await caseStatus(seller, no1));
 
   // 3. arbiter wallets: A and B register by signing, each approves the other
   const pa = await browserFor(browser, adminA, keyA);
