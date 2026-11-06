@@ -714,8 +714,8 @@
     "semantic_hash": ""
   },
   "apps/web/tsconfig.json": {
-    "mtime": 1793964095.0128202,
-    "seen": 1793964687.2942824,
+    "mtime": 1793967503.222655,
+    "seen": 1793967962.495727,
     "ast_hash": "35045b3da0843dfe2764a015150d2148",
     "semantic_hash": ""
   },
@@ -750,9 +750,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1793963727.5067518,
-    "seen": 1793964687.2992826,
-    "ast_hash": "d252e5e2e4c671aa52c69c936768a367",
+    "mtime": 1793966089.4990733,
+    "seen": 1793967962.5007246,
+    "ast_hash": "7f9855884bdb418e3fbe72c7c4a14a5f",
     "semantic_hash": ""
   },
   "packages/go-auth/go.mod": {
@@ -4146,9 +4146,9 @@
     "semantic_hash": ""
   },
   "services/dispute-service/internal/config/config.go": {
-    "mtime": 1793856794.0199127,
-    "seen": 1793870956.092296,
-    "ast_hash": "1dd1e212c32d8abc42f12667d98b275c",
+    "mtime": 1793966213.8919988,
+    "seen": 1793967962.5217354,
+    "ast_hash": "1891ea1548e7d50682712205e5840bfc",
     "semantic_hash": ""
   },
   "services/dispute-service/internal/db/postgres.go": {
@@ -4188,9 +4188,9 @@
     "semantic_hash": ""
   },
   "services/dispute-service/main.go": {
-    "mtime": 1793856794.0606742,
-    "seen": 1793870956.09626,
-    "ast_hash": "a658d024063d1bb7298d71d72c541a70",
+    "mtime": 1793967833.3805876,
+    "seen": 1793967962.5257351,
+    "ast_hash": "3cf783e40bea6a5e5d8526f2e84f0245",
     "semantic_hash": ""
   },
   "docs/decisions/006-dispute-violation.md": {
@@ -4206,15 +4206,15 @@
     "semantic_hash": ""
   },
   "services/asset-service/test/e2e/e2e_dispute.py": {
-    "mtime": 1793857720.1383133,
-    "seen": 1793870956.0902472,
-    "ast_hash": "3b3c99012ba315ee3442a9ded009af18",
+    "mtime": 1793966561.3200536,
+    "seen": 1793967962.519734,
+    "ast_hash": "7b43b9d238c7fa30bf538d8458f6235b",
     "semantic_hash": ""
   },
   "services/dispute-service/cmd/dispute-worker/main.go": {
-    "mtime": 1793858796.5894096,
-    "seen": 1793870956.092296,
-    "ast_hash": "559effe93d83018b7e3a9544c3f431dc",
+    "mtime": 1793967833.4276235,
+    "seen": 1793967962.5217354,
+    "ast_hash": "563dc9f4951f798c9346977f05d0b071",
     "semantic_hash": ""
   },
   "services/dispute-service/internal/crypto/seal.go": {
@@ -4290,9 +4290,9 @@
     "semantic_hash": ""
   },
   "services/dispute-service/internal/usecase/case_usecase.go": {
-    "mtime": 1793874968.8286047,
-    "seen": 1793876974.7681215,
-    "ast_hash": "2fe843b05eaff23accf8c300ec5c36d8",
+    "mtime": 1793966204.8241534,
+    "seen": 1793967962.524736,
+    "ast_hash": "395412f6063799bd1ae60bab2d389248",
     "semantic_hash": ""
   },
   "services/dispute-service/internal/usecase/errors.go": {
@@ -4314,9 +4314,9 @@
     "semantic_hash": ""
   },
   "services/dispute-service/internal/usecase/integration_test.go": {
-    "mtime": 1792040135.1051176,
-    "seen": 1793770224.2360272,
-    "ast_hash": "dd76efa4b9f34c77b51730c1680ff1ae",
+    "mtime": 1793966391.910513,
+    "seen": 1793967962.524736,
+    "ast_hash": "41ecbd149608aee0d122644a075a3f6e",
     "semantic_hash": ""
   },
   "services/dispute-service/internal/usecase/staff_integration_test.go": {
@@ -4602,9 +4602,9 @@
     "semantic_hash": ""
   },
   "services/dispute-service/HANDOVER.md": {
-    "mtime": 1793876846.7871237,
-    "seen": 1793876974.8403227,
-    "ast_hash": "f24f055da83821a04e5fd29eb65c1bf1",
+    "mtime": 1793966641.0271163,
+    "seen": 1793967962.5906262,
+    "ast_hash": "34f0f2ce901fee502fe7b153583841b6",
     "semantic_hash": ""
   },
   "services/dispute-service/RUNBOOK.md": {
@@ -10896,9 +10896,9 @@
     "semantic_hash": ""
   },
   "docs/decisions/038-verified-escrow-workflow.md": {
-    "mtime": 1793859906.7200098,
-    "seen": 1793870956.1571822,
-    "ast_hash": "8656982ead8500c700241fac5938018f",
+    "mtime": 1793966625.4594934,
+    "seen": 1793967962.5826273,
+    "ast_hash": "db3335795963e6e5e4f56faed6921b36",
     "semantic_hash": ""
   },
   "docs/escrow/00_GAP_REPORT.md": {
@@ -10914,9 +10914,9 @@
     "semantic_hash": ""
   },
   "docs/escrow/CHECKPOINT_LOG.md": {
-    "mtime": 1793964610.3481433,
-    "seen": 1793964687.3857923,
-    "ast_hash": "5e2c76eb52d3f32905a8578e1497c95f",
+    "mtime": 1793967815.7035277,
+    "seen": 1793967962.5826273,
+    "ast_hash": "641bc0bf91f0540145ed12a51a8087a0",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/provider/escrow.go": {
@@ -11028,21 +11028,21 @@
     "semantic_hash": ""
   },
   "services/dispute-service/internal/config/config_test.go": {
-    "mtime": 1793857427.4590056,
-    "seen": 1793870956.092296,
-    "ast_hash": "e5792c302f0a59b2f5cad572f31d7057",
+    "mtime": 1793966427.7901738,
+    "seen": 1793967962.5217354,
+    "ast_hash": "877b2a56f5c4ede4b12c745faef77697",
     "semantic_hash": ""
   },
   "services/dispute-service/internal/eip712/eip712.go": {
-    "mtime": 1793856193.8677068,
-    "seen": 1793870956.0932806,
-    "ast_hash": "ddd5559c6bce70dd0752bc5dc774bf6e",
+    "mtime": 1793966176.559734,
+    "seen": 1793967962.5217354,
+    "ast_hash": "87a91f97a402a9a9481e328f2bc77461",
     "semantic_hash": ""
   },
   "services/dispute-service/internal/eip712/eip712_test.go": {
-    "mtime": 1793962775.8115187,
-    "seen": 1793964687.3226683,
-    "ast_hash": "89754b9210ba5a07cd2b62e6d6d6b736",
+    "mtime": 1793967815.767345,
+    "seen": 1793967962.5217354,
+    "ast_hash": "918f2c2bde663ce9628c9edb17b4d4f1",
     "semantic_hash": ""
   },
   "services/dispute-service/internal/entity/signature.go": {
@@ -11070,15 +11070,15 @@
     "semantic_hash": ""
   },
   "services/dispute-service/internal/usecase/signature_integration_test.go": {
-    "mtime": 1793962778.2926393,
-    "seen": 1793964687.3265755,
-    "ast_hash": "320a4d2e2940446b5411635e15eab166",
+    "mtime": 1793967833.4296856,
+    "seen": 1793967962.5257351,
+    "ast_hash": "18107c0a3f537ee3bc7bb2d92ec71830",
     "semantic_hash": ""
   },
   "services/dispute-service/internal/usecase/signature_usecase.go": {
-    "mtime": 1793856850.9384713,
-    "seen": 1793870956.09626,
-    "ast_hash": "bdc7d8c2f368587b5fd5b36f8484d891",
+    "mtime": 1793966193.470681,
+    "seen": 1793967962.5257351,
+    "ast_hash": "c54c37286b4fed2a8d2cd4f9ac9fc11d",
     "semantic_hash": ""
   },
   "services/dispute-service/migrations/0008_signed_decisions.down.sql": {
@@ -11148,9 +11148,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/ArbiterWalletsView.test.tsx": {
-    "mtime": 1793873075.384603,
-    "seen": 1793874246.6957035,
-    "ast_hash": "8b59538f7ba2b1b0a589f7ce6c377b5b",
+    "mtime": 1793966585.0565307,
+    "seen": 1793967962.469017,
+    "ast_hash": "ca2eaa3376692ec6a26f4cff8a0aa704",
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/ArbiterWalletsView.tsx": {
@@ -11160,9 +11160,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/DisputeConsoleView.test.tsx": {
-    "mtime": 1793873540.294155,
-    "seen": 1793874246.6957035,
-    "ast_hash": "45893d67a25f40de043e790a2935afbd",
+    "mtime": 1793966585.0565307,
+    "seen": 1793967962.469017,
+    "ast_hash": "803eb59628c775d394ee2a208215744c",
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/DisputeConsoleView.tsx": {
@@ -11184,15 +11184,15 @@
     "semantic_hash": ""
   },
   "apps/web/lib/disputes.test.ts": {
-    "mtime": 1793873540.295206,
-    "seen": 1793874246.723473,
-    "ast_hash": "49c5a28e3227a304a3e03bf07d509486",
+    "mtime": 1793966585.0565307,
+    "seen": 1793967962.491712,
+    "ast_hash": "28bfb241fde459c46198cf44e9db7597",
     "semantic_hash": ""
   },
   "apps/web/lib/disputes.ts": {
-    "mtime": 1793875210.956385,
-    "seen": 1793876974.7285428,
-    "ast_hash": "0f4376674e6acfbe0edae8125a980774",
+    "mtime": 1793966561.1906488,
+    "seen": 1793967962.491712,
+    "ast_hash": "ee524a774dfb628eed13abeb154dcc6f",
     "semantic_hash": ""
   },
   "apps/web/lib/escrowAdmin.test.ts": {
@@ -11280,9 +11280,9 @@
     "semantic_hash": ""
   },
   "services/asset-service/test/e2e/uat_web_escrow.cjs": {
-    "mtime": 1793964339.7997417,
-    "seen": 1793964687.3206666,
-    "ast_hash": "a9e285125c6af18e2289fd44015b271f",
+    "mtime": 1793966085.0394242,
+    "seen": 1793967962.5207372,
+    "ast_hash": "2d6ebe5525a1b7c2ffde3e556d6cb057",
     "semantic_hash": ""
   },
   "services/dispute-service/internal/usecase/proof_fields_test.go": {
@@ -11304,9 +11304,9 @@
     "semantic_hash": ""
   },
   "package-lock.json": {
-    "mtime": 1793963728.191174,
-    "seen": 1793964687.4007924,
-    "ast_hash": "2bbc6d3ee62f9debef64ae5cdba28810",
+    "mtime": 1793966090.1909106,
+    "seen": 1793967962.5987937,
+    "ast_hash": "91aa3baccc01bd3172458feacc722551",
     "semantic_hash": ""
   }
 }
