@@ -42,8 +42,13 @@ jobs:
 
     env:
       IMAGE_TAG: ${{ github.sha }}
-      # Baked into the web bundle at build time (public value, not a secret).
+      # Baked into the web bundle at build time (public values, not secrets).
       NEXT_PUBLIC_PRIVY_APP_ID: ${{ vars.NEXT_PUBLIC_PRIVY_APP_ID }}
+      # Workspace origin (ADR-039): sign-in on any other origin (the landing domain) moves here.
+      NEXT_PUBLIC_APP_URL: ${{ vars.NEXT_PUBLIC_APP_URL }}
+      # The servers' CPU: linux/arm64 for the Oracle A1 host (ADR-039). Go images
+      # cross-compile; web and ai-service run under QEMU (slower).
+      IMAGE_PLATFORMS: ${{ vars.IMAGE_PLATFORMS || 'linux/amd64' }}
 
     steps:
       - name: Checkout source
@@ -60,6 +65,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/ai-artifacts.sh fetch
+
+      - name: Set up QEMU
+        if: env.IMAGE_PLATFORMS != 'linux/amd64'
+        uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -81,6 +90,7 @@ jobs:
           targets: ${{ matrix.component }}
           push: true
           set: |
+            *.platform=${{ env.IMAGE_PLATFORMS }}
             *.cache-from=type=gha,scope=${{ matrix.component }}
             *.cache-to=type=gha,mode=max,scope=${{ matrix.component }}
 

@@ -1,7 +1,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 
-import { readNav, requestOpen, useOpenRequests, writeNav } from './nav';
+import { readNav, requestOpen, useOpenRequests, workspaceRedirect, writeNav } from './nav';
+
+describe('workspaceRedirect (landing domain hands sign-in to the workspace, ADR-039)', () => {
+  const app = 'https://provaspace.app';
+  it('TestWorkspaceRedirect_LandingOrigin_GoesToWorkspace', () => {
+    expect(workspaceRedirect(app, 'https://provaspace.me', true)).toBe('https://provaspace.app/?v=dashboard');
+  });
+  it('TestWorkspaceRedirect_WorkspaceOriginOrPublicScreen_Stays', () => {
+    expect(workspaceRedirect(app, 'https://provaspace.app', true)).toBeNull();
+    expect(workspaceRedirect(`${app}/`, 'https://provaspace.app', true)).toBeNull();
+    expect(workspaceRedirect(app, 'https://provaspace.me', false)).toBeNull();
+  });
+  it('TestWorkspaceRedirect_Unset_StaysOnOneOrigin', () => {
+    expect(workspaceRedirect(undefined, 'http://localhost:3000', true)).toBeNull();
+    expect(workspaceRedirect('', 'http://localhost:3000', true)).toBeNull();
+  });
+});
 
 describe('nav (screen mirrored in the URL so a reload lands on it)', () => {
   afterEach(() => window.history.replaceState(null, '', '/'));

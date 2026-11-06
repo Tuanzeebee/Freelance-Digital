@@ -4,6 +4,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -14,11 +15,23 @@ import (
 	"github.com/Tuanzeebee/Freelance-Digital/services/api-gateway/internal/proxy"
 )
 
+// appConfig: behind Caddy (ADR-039) every request arrives from the proxy, so the client IP
+// (rate limits, X-Forwarded-For to the services) is read from X-Forwarded-For, but only when
+// the TCP peer is in TRUSTED_PROXIES (comma-separated IPs/CIDRs). Unset keeps the peer address,
+// so a direct caller cannot spoof the header.
+func appConfig(trustedProxies string) fiber.Config {
+	cfg := fiber.Config{AppName: "api-gateway", DisableStartupMessage: true}
+	if trusted := strings.FieldsFunc(trustedProxies, func(r rune) bool { return r == ',' || r == ' ' }); len(trusted) > 0 {
+		cfg.ProxyHeader = fiber.HeaderXForwardedFor
+		cfg.EnableTrustedProxyCheck = true
+		cfg.TrustedProxies = trusted
+		cfg.EnableIPValidation = true // first valid address of the header
+	}
+	return cfg
+}
+
 func main() {
-	app := fiber.New(fiber.Config{
-		AppName:               "api-gateway",
-		DisableStartupMessage: true,
-	})
+	app := fiber.New(appConfig(os.Getenv("TRUSTED_PROXIES")))
 
 	middleware.Register(app)
 	health.Register(app)
