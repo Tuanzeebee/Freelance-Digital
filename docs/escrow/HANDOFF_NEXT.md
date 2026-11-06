@@ -35,9 +35,12 @@ For the next AI agent picking up this work. Read this first, then `CLAUDE.md`, `
 1. Check the race tests and `govulncheck` for all 7 services, in docker, from the worktree. Results so far:
    - build and vet: green for all 7 services;
    - asset-service: tests green (7 packages), govulncheck reports no vulnerabilities;
-   - blockchain, dispute, escrow, job, notification and user: **not tested yet**. Docker Desktop crashed during that run (`dockerDesktopLinuxEngine` pipe not found).
-   - Before re-running, restart Docker Desktop and run the services **one at a time**, because Docker tends to hang when builds run in parallel.
-   - The `p3e2e` stack also has to be brought back up after the crash.
+   - 2026-11-06: race tests green for blockchain, dispute, escrow, job, notification and user too (run one at a time). GO-2026-6700 no longer appears in any service.
+   - govulncheck now reports issues that are **outside O14's scope** and were published after the first scan (asset-service was clean on 11-05 and reports this one now):
+     - GO-2026-6888 in all 7 services: `github.com/andybalholm/brotli` v1.1.0, fixed in v1.2.7. It comes in through Fiber/fasthttp.
+     - notification-service also has GO-2026-6629 and GO-2026-5970: `golang.org/x/text` v0.29.0, fixed in v0.41.0.
+     - These are not fixed. **Ask the owner** whether to bump them on this branch or on a separate one.
+   - The `p3e2e` stack is still down after the Docker crash. Bring it up before the next E2E run.
 2. The bump is already committed as `fix(deps): bump rabbitmq/amqp091-go to v1.14.0 (GO-2026-6700) in all Go services`. If a test fails, fix it in a follow-up commit on the same branch.
 3. Optional but recommended: build the images from this branch and run one E2E pass, since `Dial` is the code path that changed.
 4. Do not open the PR until the owner asks. Afterwards, `feature/escrow` needs the same bump, by merge or rebase once the PR has landed on `main`.
