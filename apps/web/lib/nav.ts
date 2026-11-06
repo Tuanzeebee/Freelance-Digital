@@ -51,6 +51,16 @@ export function writeNav(patch: NavState): void {
   }
 }
 
+/**
+ * Two-domain deploy (ADR-039): the landing domain holds no session, so signing in and the
+ * workspace happen on `appUrl`. Where to send the browser, or null to stay on this origin.
+ */
+export function workspaceRedirect(appUrl: string | undefined, origin: string, wantsWorkspace: boolean): string | null {
+  if (!appUrl || !wantsWorkspace) return null;
+  const app = new URL(appUrl).origin;
+  return app === origin ? null : `${app}/?v=dashboard`;
+}
+
 /** A screen to open: a tab, optionally in a role, optionally about one job. */
 export interface OpenRequest {
   role?: 'client' | 'freelancer';

@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/minio/minio-go/v7"
@@ -69,11 +70,15 @@ func New(cfg Config) (*MinIO, error) {
 	if err != nil {
 		return nil, fmt.Errorf("storage.New: %w", err)
 	}
-	public := cfg.PublicEndpoint
+	// "https://host" signs https URLs while the internal hop stays plain (TLS ends at the proxy).
+	public, signOpts := cfg.PublicEndpoint, opts()
+	if host, ok := strings.CutPrefix(public, "https://"); ok {
+		public, signOpts.Secure = host, true
+	}
 	if public == "" {
 		public = cfg.Endpoint
 	}
-	signer, err := minio.New(public, opts())
+	signer, err := minio.New(public, signOpts)
 	if err != nil {
 		return nil, fmt.Errorf("storage.New: signer: %w", err)
 	}

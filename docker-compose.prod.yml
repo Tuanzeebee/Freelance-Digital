@@ -9,9 +9,10 @@
 #
 # - Every long-running service restarts on crash or reboot; one-shots (migrate,
 #   minio-init) keep restart "no" — unless-stopped would rerun them forever.
-# - Only web (3000), api-gateway (8080) and the MinIO S3 API (9000: browsers PUT
-#   presigned uploads) listen publicly. Everything else binds 127.0.0.1, reachable
-#   on the VPS itself (scripts/health-check.sh) or through an ssh tunnel.
+# - Only caddy (80/443, ADR-039) and coturn listen publicly: caddy terminates TLS for the
+#   landing domain, the workspace domain (web + api-gateway) and the MinIO host (browsers PUT
+#   presigned uploads). Everything else binds 127.0.0.1, reachable on the VPS itself
+#   (scripts/health-check.sh) or through an ssh tunnel.
 # - APP_ENV=production makes the Go services refuse dev secrets at startup; the
 #   ${VAR:?} entries below make compose refuse to start without the rest.
 # - mailhog is dev-only: real SMTP is required.
@@ -67,11 +68,35 @@ services:
   web:
     <<: *run
     mem_limit: 512m
+    ports: !override ["127.0.0.1:3000:3000"]
 
   api-gateway:
     <<: *run
     # fiberproxy buffers whole bodies (job attachments up to 50MB).
     mem_limit: 1g
+    environment:
+      # Requests arrive from caddy: the client IP is its X-Forwarded-For, trusted only from
+      # the docker networks (a host-port caller is the bridge gateway, i.e. this VPS).
+      TRUSTED_PROXIES: 172.16.0.0/12,192.168.0.0/16,10.0.0.0/8
+    ports: !override ["127.0.0.1:8080:8080"]
+
+  # TLS + routing for the public domains (ADR-039, infrastructure/docker/caddy/Caddyfile).
+  # Certificates live in caddy-data: keep the volume, Let's Encrypt rate-limits re-issuing.
+  caddy:
+    <<: *run
+    image: caddy:2.10.2-alpine
+    mem_limit: 256m
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
+      LANDING_DOMAIN: ${LANDING_DOMAIN:?set LANDING_DOMAIN}
+      PUBLIC_WEB_HOST: ${PUBLIC_WEB_HOST:?set PUBLIC_WEB_HOST}
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:?set MINIO_PUBLIC_ENDPOINT}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./infrastructure/docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [web, api-gateway, minio]
 
   user-service:
     <<: *run
@@ -187,7 +212,7 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
       MINIO_API_CORS_ALLOW_ORIGIN: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}
-    ports: !override ["9000:9000", "127.0.0.1:9001:9001"]
+    ports: !override ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
 
   minio-init:
     <<: *logging
@@ -247,6 +272,9 @@ services:
 
   clamav:
     <<: *run
+    # Same 1.4 release; the Debian build also ships linux/arm64 (Oracle A1, ADR-039), the
+    # Alpine one only amd64.
+    image: clamav/clamav-debian:1.4
     ports: !override ["127.0.0.1:3310:3310"]
 
   prometheus:
@@ -265,3 +293,5 @@ services:
 
 volumes:
   redis-data:
+  caddy-data:
+  caddy-config:

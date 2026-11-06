@@ -22,10 +22,12 @@ install -d -o deploy -g deploy -m 750 /opt/fdasmart/production   # or staging
 
 As `deploy`: copy `.env.production.example` to `/opt/fdasmart/<env>/.env`, fill
 every value (see its comments; random keys e.g. `openssl rand -hex 32`), `chmod 600`. Leave `IMAGE_REGISTRY` and
-`IMAGE_TAG` empty: `deploy.sh` sets them. Open ports 22, 3000 (web), 8080 (gateway),
-9000 (MinIO), and for chat calls (ADR-034) 3478/udp, 3478/tcp and 49160-49200/udp (coturn); the
+`IMAGE_TAG` empty: `deploy.sh` sets them. Open ports 22, 80/tcp and 443/tcp+udp (caddy, ADR-039),
+and for chat calls (ADR-034) 3478/udp, 3478/tcp and 49160-49200/udp (coturn); the
 TURN host record (`TURN_PUBLIC_HOST`) must be DNS-only, Cloudflare does not proxy UDP. Everything
-else listens on 127.0.0.1.
+else listens on 127.0.0.1. Point the DNS records of `LANDING_DOMAIN`, `PUBLIC_WEB_HOST` and the
+`MINIO_PUBLIC_ENDPOINT` host at the server **before** the first deploy: caddy requests their
+certificates on start.
 
 **SSH key** (on your machine, never on the server or in git):
 
@@ -48,9 +50,58 @@ the scanned key against the server's own `ssh-keygen -lf /etc/ssh/ssh_host_ed255
 | variable | `PUBLIC_WEB_URL` | optional, shown as the deployment link |
 
 `production` only: Required reviewers (the owner), and Deployment branches = `main`.
-Repository variable `NEXT_PUBLIC_PRIVY_APP_ID` (public, baked into the web image).
+
+Repository variables (Settings → Secrets and variables → Actions → Variables), public values
+baked into the images:
+
+| Variable | Value |
+|---|---|
+| `NEXT_PUBLIC_PRIVY_APP_ID` | Privy app id |
+| `NEXT_PUBLIC_APP_URL` | workspace origin, e.g. `https://provaspace.app` (ADR-039; empty = one domain) |
+| `IMAGE_PLATFORMS` | the servers' CPU: `linux/arm64` (Oracle A1), default `linux/amd64` |
+| `STAGING_DEPLOY_ENABLED` | `true` once the `staging` Environment above is filled |
 
 Then delete the local private key copy you no longer need.
+
+## The Oracle A1 host (provaspace, ADR-039)
+
+One Oracle Cloud A1 Flex VM (ARM64, 2 OCPU, 12 GB, 100 GB, Ubuntu 24.04 aarch64) is the
+`staging` Environment: every push to main deploys it. Before the setup above:
+
+1. **DNS** (at the registrar, or Cloudflare with the proxy OFF, i.e. DNS only):
+   `A provaspace.me`, `A provaspace.app` and `A files.provaspace.app` → the VM's public IPv4.
+   `.app` and `.me` are HTTPS-only in browsers (HSTS preload); caddy handles it.
+2. **Oracle firewall**: Networking → VCN → Security List of the VM's subnet (or its NSG) →
+   Ingress rules from `0.0.0.0/0`: TCP 22, 80, 443; UDP 443; TCP+UDP 3478; UDP 49160-49200.
+   Docker's own iptables chains come before the image's `REJECT` rules, so published ports
+   need no `iptables` change. If one still times out, check
+   `sudo iptables -L FORWARD -n --line-numbers` (the DOCKER chains must be listed first).
+3. **`.env`** (besides the secrets):
+
+   ```bash
+   PUBLIC_WEB_URL=https://provaspace.app
+   PUBLIC_WEB_HOST=provaspace.app
+   PUBLIC_API_URL=https://provaspace.app
+   MINIO_PUBLIC_ENDPOINT=https://files.provaspace.app
+   LANDING_DOMAIN=provaspace.me
+   ACME_EMAIL=<your e-mail>
+   TURN_PUBLIC_HOST=<public IPv4>          # an IP needs no DNS record
+   TURN_EXTERNAL_IP=<public IPv4>
+   OAUTH_REDIRECT_URL=https://provaspace.app/api/v1/auth/oauth/google/callback
+   GITHUB_REDIRECT_URL=https://provaspace.app/api/v1/auth/oauth/github/callback
+   ```
+
+4. **Outside consoles**: Privy dashboard → allowed origins `https://provaspace.app`. Google
+   and GitHub OAuth apps → the two redirect URLs above.
+5. **GitHub**: the `staging` Environment's secrets, and repository variables
+   `IMAGE_PLATFORMS=linux/arm64`, `NEXT_PUBLIC_APP_URL=https://provaspace.app`,
+   `STAGING_DEPLOY_ENABLED=true` (tables above). Then push to main, or re-run the last
+   CD - Staging run.
+
+Check after the first deploy: `https://provaspace.me` shows the landing page and its
+"Bắt đầu"/sign-in buttons open `https://provaspace.app`; an upload in the workspace goes to
+`https://files.provaspace.app`; `docker compose -p freelance-staging logs caddy` shows
+`certificate obtained successfully` for all three hosts.
 
 ## Normal flow
 

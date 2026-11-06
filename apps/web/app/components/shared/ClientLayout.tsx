@@ -29,7 +29,7 @@ import PrivyLoginGate from '../auth/PrivyLoginGate';
 import { canSell, completeOnboarding, getSession, isAdmin, legacyProfile, logout, needsOnboarding, restoreSession } from '@/lib/session';
 import { setApiLang } from '@/lib/api';
 import { PRIVY_ENABLED } from '@/lib/privy';
-import { readNav, writeNav } from '@/lib/nav';
+import { readNav, workspaceRedirect, writeNav } from '@/lib/nav';
 import { dropWalletParam, LOGIN_WALLET_PARAM, walletFromUrl } from '@/lib/wallets';
 import FloatingScrollButton from './FloatingScrollButton';
 import DashboardHeader from '../workspace/DashboardHeader';
@@ -257,6 +257,14 @@ export default function ClientLayout() {
       ? { v: currentView }
       : { v: currentView === 'landing' ? '' : currentView, role: '', tab: '', job: '' });
   }, [currentView]);
+
+  // Landing domain (ADR-039): sign-in and every signed-in screen move to the workspace origin,
+  // whose ?v=dashboard opens the workspace or asks to sign in.
+  useEffect(() => {
+    const to = workspaceRedirect(process.env.NEXT_PUBLIC_APP_URL, window.location.origin,
+      isAuthModalOpen || SIGNED_IN_VIEWS.includes(currentView));
+    if (to) window.location.assign(to);
+  }, [isAuthModalOpen, currentView]);
 
   const handleLogout = () => {
     // Revokes the refresh cookie server-side and clears the in-memory token.

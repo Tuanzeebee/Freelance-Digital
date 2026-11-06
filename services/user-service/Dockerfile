@@ -1,7 +1,9 @@
 # syntax=docker/dockerfile:1.7
 # Build context = repo root (go.mod replaces ../../packages/go-auth — same
 # pattern as api-gateway).
-FROM golang:1.26-alpine AS builder
+# Builds on the CI host and cross-compiles (CGO off): no emulation for arm64 images.
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS builder
+ARG TARGETOS TARGETARCH
 WORKDIR /src
 COPY packages/go-auth/ packages/go-auth/
 # go.mod/go.sum first so a code-only change reuses the module download layer.
@@ -10,7 +12,7 @@ WORKDIR /src/services/user-service
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY services/user-service/ ./
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/app ./
+    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/app ./
 # nonroot-owned mount points for the media/KYC volumes (distroless has no shell)
 RUN mkdir -p /out/media /out/kyc && chown 65532:65532 /out/media /out/kyc
 
