@@ -396,7 +396,7 @@ Bản đầy đủ nằm trong `internal/eip712/eip712_test.go`. `cast wallet si
 
 
 ## Bổ sung theo owner 06/11 (trước khi duyệt P5)
-- **Checkpoint 2B duyệt** ("Duyệt luôn"): refund S2 (O4) và R8 refund (O8) đi qua executor. Ghi ở `01_DESIGN.md` §14. Đề xuất code ở đầu P6. P6 vẫn chờ "OK P5".
+- **O4/O8** ("Duyệt luôn", làm rõ 06/11 là phương án (b)): refund S2 và refund R8 đi qua executor. Checkpoint 2B của plan SePay (E2/E4/E6/E8 + UAT) **chưa duyệt**; P6 không đụng E2/E4/E6/E8. Ghi ở `01_DESIGN.md` §14.
 - **P5, test âm bổ sung** (`7a30d2b`):
   - ký trên chainId 31337 (Anvil) hoặc dưới tên domain khác → `SIGNER_NOT_ALLOWED`;
   - khoá chưa đăng ký ví → `SIGNER_NOT_ALLOWED`;
@@ -441,9 +441,19 @@ Ba bản cài đặt khớp nhau: Go (`eip712_test.go`), viem (`apps/web/lib/dis
   - salt của staging bị từ chối, cả quyết định lẫn đăng ký ví (`SIGNER_NOT_ALLOWED`);
   - đổi chain, name, version hoặc salt (staging, development) thì digest đổi;
   - typed data mang chainId và salt;
-  - `EIP712_CHAIN_ID` mặc định 43114 / sai thì không khởi động;
+  - `EIP712_CHAIN_ID`: mặc định 43113, đặt 43114 thì nhận, giá trị sai thì không khởi động;
   - `TestSecurityTimes_RealClock_DemoClockOnlyBusiness`: đồng hồ demo chạy trước 10 ngày mà `registered_at`/`valid_from`/`signed_at`/`revoked_at` vẫn là giờ thật, event là giờ nghiệp vụ, chữ ký cũ vẫn hợp lệ, ví đã thu hồi không ký được.
 - Web: vitest 1366/1366, tsc sạch, `next build` ok.
 - **E2E** trên p3e2e (image dispute build lại; stack có clamav, asset-worker, blockchain-service):
   - dispute 158/158, escrow 86/86, p6 28/28, admin 34/34;
   - UAT web 26/26.
+
+**Bổ sung theo owner 06/11 (vòng 2, vẫn trong P6 phần 1):**
+- `DISPUTE_DECISION_SIGNATURE=required` mà `APP_ENV` rỗng thì service từ chối khởi động (salt lấy từ `APP_ENV`); `off` thì vẫn chạy.
+- Migration `0009`: mỗi dòng `decision_signatures` lưu `chain_id` + `domain_salt` lúc verify; `VerifyStoredSignatures` dựng domain từ giá trị đã lưu, không từ config hiện tại.
+  - Cột thêm không có default nên không ghi lại dòng nào, trigger append-only giữ nguyên. CHECK `NOT VALID` bắt buộc mọi dòng mới phải có đủ hai giá trị; dòng cũ giữ NULL và bị báo "không verify được".
+  - Chữ ký đăng ký ví (`proof_sig`) chỉ kiểm lúc đăng ký, không verify lại, nên không lưu domain.
+- HANDOVER §6: chữ ký dev trước `320266e` không verify được, kèm lệnh dọn DB dev (đã chạy trên p3e2e: xoá 22 dòng).
+- Test mới: `TestVerifyStoredSignatures_StoredDomain_NotCurrentConfig` (đổi config sang 31337/staging thì chữ ký cũ vẫn hợp lệ; sửa salt/chain đã lưu thì hỏng; dòng không có domain không qua; INSERT thiếu domain bị CHECK chặn), `TestLoad_SignatureRequired_EmptyAppEnv_Refused`.
+- dispute với Postgres: race toàn bộ ok, 0 skip, migration 0009 down/up ok. E2E: dispute 158/158, escrow 86/86, p6 28/28, admin 34/34; UAT web 26/26. Dòng ký mới trên stack có `chain_id` 43113 + salt.
+- §14 sửa theo phương án (b): Checkpoint 2B của plan SePay chưa duyệt; P6 chỉ làm executor cho refund.

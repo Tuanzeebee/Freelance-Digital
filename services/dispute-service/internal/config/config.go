@@ -165,6 +165,11 @@ func Load() (*Config, error) {
 	}
 	raw := os.Getenv("APP_ENV")
 	cfg.DevClock = raw == "development" || raw == "test"
+	// The EIP-712 salt comes from APP_ENV: an unset one would sign under the
+	// "development" default wherever the service runs.
+	if cfg.RequireDecisionSignature && raw == "" {
+		return nil, fmt.Errorf("config.Load: APP_ENV must be set when DISPUTE_DECISION_SIGNATURE=required")
+	}
 	prod := cfg.AppEnv == "production"
 	if prod && cfg.InternalHMACSecret == "dev-internal-secret" {
 		return nil, fmt.Errorf("config.Load: INTERNAL_HMAC_SECRET must be set in production")

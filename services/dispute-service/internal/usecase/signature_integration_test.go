@@ -458,6 +458,54 @@ func TestVerifyStoredSignatures_RevokedLater_OldStillValid(t *testing.T) {
 	}
 }
 
+// Each row keeps the domain it was verified under; re-verification uses it,
+// not the current config. A row without one (pre-0009) is reported, not passed.
+func TestVerifyStoredSignatures_StoredDomain_NotCurrentConfig(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	e.cases.cfg.RequireSignature = true
+	d := e.review("VND", "150000")
+	mod, a1 := staff(true), staff(false)
+	arb := e.arbiter(mod, a1)
+	_, _ = e.cases.Claim(ctx, mod, d.caseNo)
+	if _, err := e.cases.DecideSigned(ctx, mod, d.caseNo, "favor_seller", reason60,
+		e.signFor(arb.key, d.caseNo, eip712.ActionDecide, "favor_seller")); err != nil {
+		t.Fatal(err)
+	}
+	sigs, _ := e.store.DecisionSignatures(ctx, e.get(d.caseNo).ID)
+	if len(sigs) != 1 || sigs[0].ChainID != 43113 || string(sigs[0].DomainSalt) != string(testDomains.Decision.Salt[:]) {
+		t.Fatalf("stored domain: %+v", sigs)
+	}
+
+	e.cases.cfg.Domains = eip712.NewDomains(31337, "staging") // config moved on
+	checks, err := e.cases.VerifyStoredSignatures(ctx, a1, d.caseNo)
+	if err != nil || len(checks) != 1 || !checks[0].Valid {
+		t.Fatalf("verified against the current config, not the stored domain: %+v %v", checks, err)
+	}
+	s := *sigs[0]
+	s.DomainSalt = func() []byte { x := eip712.EnvSalt("staging"); return x[:] }()
+	if r, _ := e.cases.verifyOne(ctx, &s); r == "" {
+		t.Fatal("a changed stored salt still verifies")
+	}
+	s = *sigs[0]
+	s.ChainID = 31337
+	if r, _ := e.cases.verifyOne(ctx, &s); r == "" {
+		t.Fatal("a changed stored chain id still verifies")
+	}
+	s = *sigs[0]
+	s.DomainSalt, s.ChainID = nil, 0
+	if r, _ := e.cases.verifyOne(ctx, &s); r == "" {
+		t.Fatal("a row without a recorded domain must not pass")
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO dispute.decision_signatures (id, case_id, action, signer_account,
+		arbiter_wallet_id, signer_address, outcome, amount, currency, evidence_hash, nonce, deadline, typed_data_hash,
+		signature, signed_at) SELECT gen_random_uuid(), case_id, action, signer_account, arbiter_wallet_id, signer_address,
+		outcome, amount, currency, evidence_hash, nonce + 1, deadline, typed_data_hash, signature, signed_at
+		FROM dispute.decision_signatures WHERE id = $1`, sigs[0].ID); err == nil {
+		t.Fatal("a new row without chain_id/domain_salt must be refused")
+	}
+}
+
 // Appeal rulings on disputes are signed with action appeal_decide.
 func TestDecideAppeal_Signed(t *testing.T) {
 	e := newEnv(t)

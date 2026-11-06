@@ -142,7 +142,8 @@ func (u *CaseUsecase) verifySigned(ctx context.Context, tx *repository.Tx, v Vie
 	if err := tx.InsertDecisionSignature(ctx, &entity.DecisionSignature{ID: uuid.New(), CaseID: c.ID, Action: action,
 		SignerAccount: v.AccountID, ArbiterWalletID: w.ID, SignerAddress: w.Address, Outcome: d.Outcome, Amount: d.Amount,
 		Currency: d.Currency, EvidenceHash: evidence[:], Nonce: nonce, Deadline: sig.Deadline, TypedDataHash: h[:],
-		Signature: sigBytes, SignedAt: received}); err != nil {
+		Signature: sigBytes, SignedAt: received, ChainID: u.cfg.Domains.Decision.ChainID,
+		DomainSalt: u.cfg.Domains.Decision.Salt[:]}); err != nil {
 		if errors.Is(err, repository.ErrNonceReused) {
 			return ErrNonceReused
 		}
@@ -228,12 +229,21 @@ func (u *CaseUsecase) VerifyStoredSignatures(ctx context.Context, v Viewer, case
 	return out, nil
 }
 
+// verifyOne checks a stored signature under the domain stored with it (chainId
+// + salt), not the current config: changing EIP712_CHAIN_ID or APP_ENV later
+// must not invalidate past rulings.
 func (u *CaseUsecase) verifyOne(ctx context.Context, s *entity.DecisionSignature) (string, error) {
+	if len(s.DomainSalt) != 32 || s.ChainID <= 0 {
+		return "signed before the domain was recorded (pre-0009 dev data); not verifiable", nil
+	}
+	dom := u.cfg.Domains.Decision // name + version are fixed in code
+	dom.ChainID = s.ChainID
+	copy(dom.Salt[:], s.DomainSalt)
 	var ev [32]byte
 	copy(ev[:], s.EvidenceHash)
 	d := eip712.Decision{CaseID: s.CaseID, Action: s.Action, Outcome: s.Outcome, Amount: s.Amount, Currency: s.Currency,
 		EvidenceHash: ev, Nonce: s.Nonce, Deadline: big.NewInt(s.Deadline)}
-	h := d.Digest(u.cfg.Domains.Decision)
+	h := d.Digest(dom)
 	if string(h[:]) != string(s.TypedDataHash) {
 		return "stored fields do not hash to the stored typed-data hash", nil
 	}

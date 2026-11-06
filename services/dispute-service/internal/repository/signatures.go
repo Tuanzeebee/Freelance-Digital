@@ -154,9 +154,11 @@ func (t *Tx) EvidenceHash(ctx context.Context, caseID uuid.UUID) ([32]byte, erro
 func (t *Tx) InsertDecisionSignature(ctx context.Context, s *entity.DecisionSignature) error {
 	_, err := t.tx.Exec(ctx, `INSERT INTO dispute.decision_signatures (id, case_id, action, signer_account,
 		arbiter_wallet_id, signer_address, outcome, amount, currency, evidence_hash, nonce, deadline, typed_data_hash,
-		signature, signed_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::numeric,$9,$10,$11::numeric,$12,$13,$14,$15)`,
+		signature, signed_at, chain_id, domain_salt)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8::numeric,$9,$10,$11::numeric,$12,$13,$14,$15,$16,$17)`,
 		s.ID, s.CaseID, int16(s.Action), s.SignerAccount, s.ArbiterWalletID, s.SignerAddress, int16(s.Outcome),
-		s.Amount.String(), s.Currency, s.EvidenceHash, s.Nonce.String(), s.Deadline, s.TypedDataHash, s.Signature, s.SignedAt)
+		s.Amount.String(), s.Currency, s.EvidenceHash, s.Nonce.String(), s.Deadline, s.TypedDataHash, s.Signature, s.SignedAt,
+		s.ChainID, s.DomainSalt)
 	if constraintOf(err) == "decision_signatures_signer_address_nonce_key" {
 		return ErrNonceReused
 	}
@@ -169,7 +171,8 @@ func (t *Tx) InsertDecisionSignature(ctx context.Context, s *entity.DecisionSign
 // DecisionSignatures lists a case's signatures, oldest first.
 func (s *Store) DecisionSignatures(ctx context.Context, caseID uuid.UUID) ([]*entity.DecisionSignature, error) {
 	rows, err := s.pool.Query(ctx, `SELECT id, case_id, action, signer_account, arbiter_wallet_id, signer_address,
-		outcome, amount::text, currency, evidence_hash, nonce::text, deadline, typed_data_hash, signature, signed_at
+		outcome, amount::text, currency, evidence_hash, nonce::text, deadline, typed_data_hash, signature, signed_at,
+		COALESCE(chain_id, 0), domain_salt
 		FROM dispute.decision_signatures WHERE case_id = $1 ORDER BY signed_at, id`, caseID)
 	if err != nil {
 		return nil, fmt.Errorf("Store.DecisionSignatures: %w", err)
@@ -179,7 +182,8 @@ func (s *Store) DecisionSignatures(ctx context.Context, caseID uuid.UUID) ([]*en
 		var action, outcome int16
 		var amount, nonce string
 		err := r.Scan(&d.ID, &d.CaseID, &action, &d.SignerAccount, &d.ArbiterWalletID, &d.SignerAddress, &outcome,
-			&amount, &d.Currency, &d.EvidenceHash, &nonce, &d.Deadline, &d.TypedDataHash, &d.Signature, &d.SignedAt)
+			&amount, &d.Currency, &d.EvidenceHash, &nonce, &d.Deadline, &d.TypedDataHash, &d.Signature, &d.SignedAt,
+			&d.ChainID, &d.DomainSalt)
 		d.Action, d.Outcome, d.Amount, d.Nonce = uint8(action), uint8(outcome), bigOf(amount), bigOf(nonce)
 		return &d, err
 	})

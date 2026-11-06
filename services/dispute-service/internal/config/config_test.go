@@ -3,6 +3,7 @@ package config
 import "testing"
 
 func TestLoad_DecisionSignatureFlag(t *testing.T) {
+	t.Setenv("APP_ENV", "test")
 	for v, want := range map[string]bool{"": false, "off": false, "required": true} {
 		t.Setenv("DISPUTE_DECISION_SIGNATURE", v)
 		cfg, err := Load()
@@ -41,5 +42,23 @@ func TestLoad_EIP712ChainID_DefaultFujiOrConfigured(t *testing.T) {
 		if _, err := Load(); err == nil {
 			t.Errorf("EIP712_CHAIN_ID=%q must refuse to start", v)
 		}
+	}
+}
+
+// The domain salt comes from APP_ENV, so required signatures need it set.
+func TestLoad_SignatureRequired_EmptyAppEnv_Refused(t *testing.T) {
+	t.Setenv("DISPUTE_DECISION_SIGNATURE", "required")
+	t.Setenv("APP_ENV", "")
+	if _, err := Load(); err == nil {
+		t.Fatal("required signatures with an empty APP_ENV must refuse to start")
+	}
+	t.Setenv("APP_ENV", "staging")
+	if cfg, err := Load(); err != nil || !cfg.RequireDecisionSignature {
+		t.Fatalf("staging: %v %v", cfg, err)
+	}
+	t.Setenv("DISPUTE_DECISION_SIGNATURE", "off")
+	t.Setenv("APP_ENV", "")
+	if _, err := Load(); err != nil {
+		t.Fatalf("off with an empty APP_ENV still starts: %v", err)
 	}
 }

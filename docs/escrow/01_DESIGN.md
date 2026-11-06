@@ -30,7 +30,7 @@
 | O1 | Chỉ dùng go-ethereum vì repo đã có, **pin cùng version với module anchor (blockchain-service `v1.17.6`)**. Domain có chainId + tên service; ký trên case id, kết quả, số tiền, hash bằng chứng, có nonce + deadline. **Địa chỉ khôi phục từ chữ ký phải khớp ví staff lưu trong DB; `X-User-Wallet` không thay được chữ ký** | P5, mục 6 |
 | O2 | Slide = PDF trong gói. Thêm: đếm `ppt/slides/slideN.xml` của `.pptx` so với số trang PDF cùng tên, lệch thì cảnh báo buyer. Render pptx trên server: backlog | P11, mục 11 |
 | O3 | Số tiền buyer nhập khi khiếu nại sau hoàn tất chỉ là **yêu cầu**; số cuối do staff quyết, **luôn hai người duyệt**, tối đa bằng holdback | P7, mục 8 |
-| O4 | Đồng ý nguyên tắc (executor thay bước thực thi refund của S2); chờ owner chốt Checkpoint 2B | sau 2B |
+| O4 | Executor thay bước thực thi refund của S2 (owner 06/11, tách khỏi Checkpoint 2B của plan SePay, xem §14) | P6 |
 | O5 | Mặc định `manual`. Service **từ chối khởi động** khi `APP_ENV=production` mà `ESCROW_PROVIDER=sandbox`; có test mọi `/dev/*` trả 404 ở production | P2 (route hiện có), P3, P4 |
 | O6 | Staff có ví chỉ tạo trong script seed/demo | P10 |
 | (a) | Buyer chấp nhận offer fix thì case **không đóng**: chờ bản sửa có hạn giao, tiền vẫn giữ; đóng khi bản sửa đã giao và qua kiểm R1; quá hạn thì buyer thắng hoặc chuyển staff | P6, mục 7 |
@@ -58,7 +58,7 @@
 | O10 | Lõi inspect (stage + endpoint, code + PDF) lên P6, không cắt được; watermark/UI ở P11; thêm log truy cập (file nào, % đã xem) làm bằng chứng dispute, giới hạn số file/dòng; ADR ghi rõ "xem chỉ đọc vẫn copy được"; ước lượng lại | P6, P11, 11, 13 |
 | P4a | Licensed "chưa cấu hình" = lỗi dừng, chuyển admin, không retry, không đánh dấu đã trả | P4, 4.4 |
 | P4b | Resolve: bắt buộc lý do + mã tham chiếu chuyển khoản, người resolve khác người tạo lệnh, ghi hash chain; đề xuất phương án duyệt hai người (O11) | P4, 4.8 |
-| P4c | Không đụng luồng hoàn tiền S2 cho tới khi chốt Checkpoint 2B | P4: executor chỉ cho payout |
+| P4c | P4 không đụng luồng hoàn tiền S2; refund qua executor làm ở P6 (O4, §14) | P4: executor chỉ cho payout |
 
 **Vòng 5 (P4, 05/11/2026)**
 
@@ -70,7 +70,7 @@
 | R2 | `/dev/clock` tác động mọi luật tính theo hạn ở mọi service của workflow (escrow, dispute); lease/timeout theo giờ thật | P4 (escrow), P5 (dispute), mục 5 |
 | R3 | E2E không phụ thuộc thứ tự chạy; `e2e_escrow` tự nối lại mạng anvil kể cả khi fail | P4 |
 | R4 | HANDOVER ghi down `0014` cố ý từ chối khi đã có lệnh, khôi phục bằng `migrate force 14` | P4 |
-| 6 | Không vào P6 khi chưa chốt 2B | P6 |
+| 6 | P6 chỉ làm phần executor cho refund (O4/O8), không đụng E2/E4/E6/E8 của Checkpoint 2B (chưa duyệt) | P6 |
 
 **Bản 6 (lúc code P5, 05/11/2026, chờ owner xác nhận ở Checkpoint P5)**
 
@@ -235,14 +235,14 @@ Migration `0014` (P4) thêm: `account_id UUID REFERENCES payout_accounts` (ngư�
 
 Hằng số (env): `PROVIDER_CALL_TIMEOUT = 30s`, `PROVIDER_LEASE = 60s`; `config.Load` từ chối nếu timeout ≥ lease. `PROVIDER_MAX_SENDS = 5`, `PROVIDER_MAX_LOOKUPS = 10`. Executor chỉ chạy khi `ESCROW_PROVIDER ≠ manual`, và dùng **giờ thật** (lease, backoff là chuyện process sống/chết, không phải giờ demo).
 
-**Phạm vi P4 (P4c): chỉ payout VND.** Refund vẫn đi luồng admin `mark-executed` ở mọi chế độ cho tới khi owner chốt Checkpoint 2B (O4).
+**Phạm vi P4 (P4c): chỉ payout VND.** Refund vẫn đi luồng admin `mark-executed` ở mọi chế độ cho tới khi phần executor cho refund (O4) được code ở P6.
 
 ```
 Mỗi 10 s:
 
 A. Tạo command (một transaction):
    payout SCHEDULED, VND, seller có payout account BANK đang dùng, chưa có command khác FAILED
-   (refund: sau Checkpoint 2B)
+   (refund: P6, O4)
    → INSERT provider_commands(command_id = uuid mới, account_id, status PENDING, next_attempt_at = now)
      ON CONFLICT DO NOTHING (partial unique index chặn hai worker cùng tạo)
 
@@ -499,7 +499,7 @@ FIX_REVIEW ─buyer từ chối (lý do + ≥ 1 evidence)─▶ IN_REVIEW, four_
 
 **Hết ân hạn:** nếu phần đang chờ vẫn là của hệ thống (chưa `ready_to_sign`, `REGISTERING`, R1 chưa có kết quả) → `IN_REVIEW` cho staff, ghi lý do `system_pending`, **không áp R8**. Nếu phần đang chờ đã chuyển sang seller (ready trong ân hạn nhưng không ký) → R8.
 
-- **Tiền:** đơn giữ `DISPUTED` suốt thời gian chờ và kiểm; escrow không đổi gì. `dispute.resolved` chỉ phát khi CLOSED/FINAL, như cũ. favor_buyer → escrow tạo refund như mọi dispute. Refund qua executor chờ Checkpoint 2B (mục 4.4, vòng 4): tới lúc đó R8 refund đi luồng admin hiện tại. Không có đường tiền riêng cho R8.
+- **Tiền:** đơn giữ `DISPUTED` suốt thời gian chờ và kiểm; escrow không đổi gì. `dispute.resolved` chỉ phát khi CLOSED/FINAL, như cũ. favor_buyer → escrow tạo refund như mọi dispute. Refund qua executor làm ở P6 (O4/O8, mục 4.4, §14): tới lúc đó R8 refund đi luồng admin hiện tại. Không có đường tiền riêng cho R8.
 - **Nộp lại:** bản sửa trượt R1/R2/R3 hoặc bị asset-service từ chối = chưa giao; case về `AWAITING_FIX`, seller upload asset con khác nếu còn hạn (trượt sau hạn thì không còn hạn → R8 ở lượt quét sau; đây là lỗi của bản nộp, không phải hệ thống chậm). Không giới hạn số lần, hạn đã chặn.
 - **Nhắc hạn (O8, vòng 4):** `AdvanceDue` quét `AWAITING_FIX` có `fix_due_at − FIX_REMINDER_BEFORE ≤ now` và `fix_reminded_at IS NULL` → ghi `fix_reminded_at`, outbox `dispute.fix_due_soon {case_no, seller_id, fix_due_at}`; bản sửa trượt → outbox `dispute.fix_not_accepted {case_no, seller_id, reason, fix_due_at}`. Web hiện **đếm ngược** tới `fix_due_at` (và tới hết ân hạn nếu đang ân hạn) ở trang case của seller và buyer (P9). notification-service nhận các event này: **backlog** ([2026-11-05-dispute-fix-notifications.md](../backlog/2026-11-05-dispute-fix-notifications.md)).
 - **Buyer kiểm (a'):** khi vào `FIX_REVIEW`, outbox `dispute.fix_ready {case_id, order_id, buyer_id, fix_asset_id, review_due_at}` → asset-service cấp entitlement `stage = inspect` cho asset con (nguồn = order của đơn), buyer xem chỉ đọc (mục 11) nhưng **không tải được**. Seller thắng → `dispute.resolved` thêm `fix_asset_id` → asset-service nâng lên `full`. Buyer thắng → refund thu hồi quyền theo order như hiện nay; P6 kiểm việc thu hồi theo order có gồm asset con. Log xem (mục 11) là bằng chứng khi buyer từ chối.
@@ -627,4 +627,4 @@ Mỗi phase: test viết cùng code, test xanh (không skip), commit Conventiona
 |---|---|---|---|
 | — | (không còn câu hỏi mở) | | |
 
-Đã đóng ở vòng 3: O7 (giữ `arbiter_wallets`, mục 6.3), O8 (R8 có điều kiện, mục 7). Đã đóng ở vòng 4: O9 (mục 7.3), O10 (mục 11). Đã đóng ở vòng 5: O11 = A (mục 4.8), O12 (viewer tối thiểu ở P9). Đã đóng 05/11 (owner "Chốt O13, O14"): O13 = giữ V6.1–V6.4 như đã code ở P5; O14 = nâng `amqp091-go` lên v1.14.0 cho cả 7 service ở nhánh riêng `fix/amqp091-1.14` (từ `main`), ngoài workflow escrow. Đã đóng 06/11 (owner "Duyệt luôn"): **Checkpoint 2B duyệt**, O4 = bước thực thi refund của S2 đi qua executor như payout; R8 refund (O8) cũng qua executor. Luồng admin `mark-executed` cho refund chỉ còn tới khi phần này được code. Đề xuất làm ở đầu P6 (P6 vốn chờ 2B). P6 vẫn chỉ bắt đầu sau "OK P5".
+Đã đóng ở vòng 3: O7 (giữ `arbiter_wallets`, mục 6.3), O8 (R8 có điều kiện, mục 7). Đã đóng ở vòng 4: O9 (mục 7.3), O10 (mục 11). Đã đóng ở vòng 5: O11 = A (mục 4.8), O12 (viewer tối thiểu ở P9). Đã đóng 05/11 (owner "Chốt O13, O14"): O13 = giữ V6.1–V6.4 như đã code ở P5; O14 = nâng `amqp091-go` lên v1.14.0 cho cả 7 service ở nhánh riêng `fix/amqp091-1.14` (từ `main`), ngoài workflow escrow. Đã đóng 06/11 (owner chọn (b)): O4/O8: refund S2 và refund R8 đi qua executor. Checkpoint 2B của plan SePay (E2/E4/E6/E8 + UAT) CHƯA duyệt. P6 làm phần executor cho refund và không đụng E2/E4/E6/E8. Luồng admin `mark-executed` cho refund chỉ còn tới khi phần này được code.
