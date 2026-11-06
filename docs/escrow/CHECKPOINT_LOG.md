@@ -394,3 +394,19 @@ Bản đầy đủ nằm trong `internal/eip712/eip712_test.go`. `cast wallet si
 - Mục "Lịch sử giao dịch" (`transactions`) vẫn dùng mock `EscrowView`; `AdminDemoFlows` (mock) vẫn ở nhóm Demo.
 - Phần P9 phụ thuộc P6–P8 chưa làm: đồng ý/từ chối bản sửa, ân hạn, claim sau hoàn tất, cảnh báo anchor.
 
+
+## Bổ sung theo owner 06/11 (trước khi duyệt P5)
+- **Checkpoint 2B duyệt** ("Duyệt luôn"): refund S2 (O4) và R8 refund (O8) đi qua executor. Ghi ở `01_DESIGN.md` §14. Đề xuất code ở đầu P6. P6 vẫn chờ "OK P5".
+- **P5, test âm bổ sung** (`7a30d2b`):
+  - ký trên chainId 31337 (Anvil) hoặc dưới tên domain khác → `SIGNER_NOT_ALLOWED`;
+  - khoá chưa đăng ký ví → `SIGNER_NOT_ALLOWED`;
+  - four-eyes, người đề xuất tự duyệt bằng ví của mình → 403;
+  - người duyệt dùng ví của người đề xuất → `SIGNER_NOT_ALLOWED`;
+  - đổi chain, name hoặc version của domain thì digest đổi.
+  - Integration với Postgres: escrow và dispute ok, coverage usecase 83.6% và 85.5%.
+- **`/verify`** (`f264f57`):
+  - test khoá tập key JSON của `GET /orders/:id/proof` và `GET /cases/:no/proof`;
+  - chỉ có hash, Merkle proof, root, tx, cùng enum trạng thái, role, thời điểm và summary cố định mà event hash phủ;
+  - không có id tài khoản, tên, email, số tiền hay nội dung evidence.
+- **`playwright-core`** thành devDependency ở gốc (`2102ae0`, owner duyệt): bản 1.65.0, UAT 26/26.
+- Sửa timing trong UAT: không có ai-service thì case chờ `ANALYSIS_TIMEOUT` 60 s, nên script chờ 120 s.
