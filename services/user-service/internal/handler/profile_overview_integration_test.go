@@ -19,6 +19,10 @@ import (
 func TestOverviewHandler_Postgres_RealStatsAndIsolation(t *testing.T) {
 	raw := os.Getenv("PROFILE_TEST_DATABASE_URL")
 	if raw == "" {
+		// CI=true (GitHub Actions): a missing service is a failure, not a skip.
+		if os.Getenv("CI") != "" {
+			t.Fatal("PROFILE_TEST_DATABASE_URL not set: disposable migrated DB required")
+		}
 		t.Skip("PROFILE_TEST_DATABASE_URL not set: disposable migrated DB required")
 	}
 	ctx := context.Background()

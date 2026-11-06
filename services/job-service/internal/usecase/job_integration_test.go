@@ -38,6 +38,10 @@ func newEnvWith(t *testing.T, cfg JobSettings) *env {
 	t.Helper()
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
+		// CI=true (GitHub Actions): a missing service is a failure, not a skip.
+		if os.Getenv("CI") != "" {
+			t.Fatal("TEST_DATABASE_URL not set")
+		}
 		t.Skip("TEST_DATABASE_URL not set")
 	}
 	pool, err := pgxpool.New(context.Background(), url)

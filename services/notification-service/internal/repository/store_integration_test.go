@@ -27,6 +27,10 @@ func testURL(t *testing.T) string {
 	t.Helper()
 	raw := os.Getenv("TEST_DATABASE_URL")
 	if raw == "" {
+		// CI=true (GitHub Actions): a missing service is a failure, not a skip.
+		if os.Getenv("CI") != "" {
+			t.Fatal("TEST_DATABASE_URL not set")
+		}
 		t.Skip("TEST_DATABASE_URL not set")
 	}
 	return raw

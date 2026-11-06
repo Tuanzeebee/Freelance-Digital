@@ -13,6 +13,10 @@ import (
 func TestMinIO_PutGetDelete_RoundTrip(t *testing.T) {
 	endpoint := os.Getenv("MINIO_TEST_ENDPOINT")
 	if endpoint == "" {
+		// CI=true (GitHub Actions): a missing service is a failure, not a skip.
+		if os.Getenv("CI") != "" {
+			t.Fatal("MINIO_TEST_ENDPOINT not set")
+		}
 		t.Skip("MINIO_TEST_ENDPOINT not set")
 	}
 	store, err := NewMinIO(MinIOConfig{

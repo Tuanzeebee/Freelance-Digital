@@ -12,6 +12,10 @@ import (
 func TestPresenceRedis_MultipleConnectionsExpiryAndCheckpoint(t *testing.T) {
 	raw := os.Getenv("PRESENCE_TEST_REDIS_URL")
 	if raw == "" {
+		// CI=true (GitHub Actions): a missing service is a failure, not a skip.
+		if os.Getenv("CI") != "" {
+			t.Fatal("PRESENCE_TEST_REDIS_URL not set")
+		}
 		t.Skip("PRESENCE_TEST_REDIS_URL not set")
 	}
 	opts, err := redis.ParseURL(raw)

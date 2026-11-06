@@ -96,6 +96,10 @@ func (f fakeBroadcaster) Broadcast(user string, payload []byte) {
 func TestRunFanout_TwoPods_BothBroadcast(t *testing.T) {
 	url := os.Getenv("TEST_RABBITMQ_URL")
 	if url == "" {
+		// CI=true (GitHub Actions): a missing service is a failure, not a skip.
+		if os.Getenv("CI") != "" {
+			t.Fatal("TEST_RABBITMQ_URL not set")
+		}
 		t.Skip("TEST_RABBITMQ_URL not set")
 	}
 	ctx, cancel := context.WithCancel(context.Background())

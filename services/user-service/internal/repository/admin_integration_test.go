@@ -15,6 +15,10 @@ func adminPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	raw := os.Getenv("PROFILE_TEST_DATABASE_URL")
 	if raw == "" {
+		// CI=true (GitHub Actions): a missing service is a failure, not a skip.
+		if os.Getenv("CI") != "" {
+			t.Fatal("PROFILE_TEST_DATABASE_URL not set")
+		}
 		t.Skip("PROFILE_TEST_DATABASE_URL not set")
 	}
 	pool, err := pgxpool.New(context.Background(), raw)

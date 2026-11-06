@@ -92,6 +92,10 @@ func brokerURL(t *testing.T) string {
 	t.Helper()
 	url := os.Getenv("TEST_RABBITMQ_URL")
 	if url == "" {
+		// CI=true (GitHub Actions): a missing service is a failure, not a skip.
+		if os.Getenv("CI") != "" {
+			t.Fatal("TEST_RABBITMQ_URL not set")
+		}
 		t.Skip("TEST_RABBITMQ_URL not set")
 	}
 	return url
