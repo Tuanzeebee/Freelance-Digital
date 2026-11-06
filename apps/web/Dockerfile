@@ -2,9 +2,11 @@
 # Build context = repo root: installs from the workspace lockfile (npm ci) so the
 # image gets the same dependency versions as local dev. Context filter:
 # apps/web/Dockerfile.dockerignore.
-FROM node:20-alpine AS deps
-# Native addons with no linux-arm64-musl prebuild (bufferutil, used by ws) compile at
-# install time on arm64 images (ADR-039). Build stages only; the runner stays without them.
+# Install and build run on the CI host's own CPU, never under emulation: an arm64 image
+# (ADR-039) took ~40 min through QEMU. Safe because .next/standalone is plain JS (no .node
+# addon is traced into it); only the runner stage below is the target platform.
+FROM --platform=$BUILDPLATFORM node:20-alpine AS deps
+# For native addons without a prebuild for the build host (e.g. bufferutil on arm64-musl).
 RUN apk add --no-cache python3 make g++
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -25,7 +27,11 @@ ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL
 COPY apps/web/ apps/web/
 WORKDIR /app/apps/web
 RUN --mount=type=cache,target=/app/apps/web/.next/cache npm run build
+# A native addon in standalone would be built for the CI host, not the target: refuse it.
+RUN addons=$(find .next/standalone -name '*.node'); \
+    [ -z "$addons" ] || { echo "native addons in standalone (build them on the target platform): $addons"; exit 1; }
 
+# Target platform.
 FROM node:20-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production

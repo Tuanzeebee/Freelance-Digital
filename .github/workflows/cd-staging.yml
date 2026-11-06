@@ -107,6 +107,9 @@ jobs:
     # exist: set repository variable STAGING_DEPLOY_ENABLED=true to turn it on.
     if: vars.STAGING_DEPLOY_ENABLED == 'true'
     uses: ./.github/workflows/deploy.yml
+    # A called workflow gets no secrets otherwise, environment ones included: the
+    # DEPLOY_* secrets of the staging/production Environment arrive empty.
+    secrets: inherit
     permissions:
       contents: read
       packages: read

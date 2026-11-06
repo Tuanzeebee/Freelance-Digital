@@ -24,6 +24,9 @@ jobs:
   deploy:
     name: Deploy
     uses: ./.github/workflows/deploy.yml
+    # A called workflow gets no secrets otherwise, environment ones included: the
+    # DEPLOY_* secrets of the staging/production Environment arrive empty.
+    secrets: inherit
     permissions:
       contents: read
       packages: read
