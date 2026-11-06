@@ -95,8 +95,9 @@ One Oracle Cloud A1 Flex VM (ARM64, 2 OCPU, 12 GB, 100 GB, Ubuntu 24.04 aarch64)
    and GitHub OAuth apps → the two redirect URLs above.
 5. **GitHub**: the `staging` Environment's secrets, and repository variables
    `IMAGE_PLATFORMS=linux/arm64`, `NEXT_PUBLIC_APP_URL=https://provaspace.app`,
-   `STAGING_DEPLOY_ENABLED=true` (tables above). Then push to main, or re-run the last
-   CD - Staging run.
+   `STAGING_DEPLOY_ENABLED=true` (tables above). Then push to main, or Actions →
+   CD - Staging → Run workflow (branch `main`). Variables are read when a run starts, so
+   after changing one, start a new run rather than re-running an old one.
 
 Check after the first deploy: `https://provaspace.me` shows the landing page and its
 "Bắt đầu"/sign-in buttons open `https://provaspace.app`; an upload in the workspace goes to
