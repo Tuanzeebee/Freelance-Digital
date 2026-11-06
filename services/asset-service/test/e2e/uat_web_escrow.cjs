@@ -77,7 +77,14 @@ async function paidOrder(buyer, asset) {
   return until(async () => ((await api('GET', `/orders/${o.order_id}`, undefined, buyer.token)).j.data?.status === 'CLAIM_WINDOW' ? o.order_id : null), 20000);
 }
 const caseOf = (u, oid) => until(async () => (await api('GET', `/me/cases?order_id=${oid}`, undefined, u.token)).j.data?.cases?.[0], 30000);
-const caseStatus = async (u, no) => (await api('GET', `/cases/${no}`, undefined, u.token)).j.data?.case?.status;
+// ANALYSIS_TIMEOUT of the running dispute-worker (Go duration: 60s, 2m, 1m30s) + 60 s for its deadline tick.
+function analysisGuardMs() {
+  const env = execFileSync('docker', ['inspect', 'p3e2e-dispute-worker-1', '--format', '{{range .Config.Env}}{{println .}}{{end}}']).toString();
+  const v = (env.match(/^ANALYSIS_TIMEOUT=(.+)$/m) || [, '30m'])[1].trim();
+  const ms = [...v.matchAll(/(\d+)(h|m|s)/g)].reduce((t, [, n, u]) => t + n * { h: 3600e3, m: 60e3, s: 1e3 }[u], 0);
+  return ms + 60000;
+}
+const caseStatus = async (u, no) =>(await api('GET', `/cases/${no}`, undefined, u.token)).j.data?.case?.status;
 
 let viem;
 async function browserFor(browser, user, key) {
@@ -165,8 +172,10 @@ const has = (page, re, t = 20000) => page.getByText(re).first().waitFor({ timeou
   await ps.getByRole('button', { name: /Phản đối khiếu nại/ }).click();
   await ps.getByLabel(/Vì sao gói đúng mô tả/).fill('Thư mục src nằm trong archive thứ hai, đúng như mô tả listing.');
   await ps.getByRole('button', { name: /Gửi trả lời/ }).click();
-  // Without ai-service the case waits ANALYSIS_TIMEOUT (60 s in compose.e2e) plus one worker tick.
-  check('seller: contest from the UI -> the case reaches IN_REVIEW', !!(await until(async () => (await caseStatus(seller, no1)) === 'IN_REVIEW', 120000)), await caseStatus(seller, no1));
+  // Poll until the case leaves analysis, then require IN_REVIEW. The analysis re-check usually moves it
+  // within seconds; without it the worker's ANALYSIS_TIMEOUT does, so that (plus a tick) is only the hang guard.
+  const left = await until(async () => { const s = await caseStatus(seller, no1); return s && !['AWAITING_SELLER', 'ANALYZING'].includes(s) && s; }, analysisGuardMs());
+  check('seller: contest from the UI -> the case reaches IN_REVIEW', left === 'IN_REVIEW', left || await caseStatus(seller, no1));
 
   // 3. arbiter wallets: A and B register by signing, each approves the other
   const pa = await browserFor(browser, adminA, keyA);
