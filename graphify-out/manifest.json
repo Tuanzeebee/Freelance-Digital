@@ -714,8 +714,8 @@
     "semantic_hash": ""
   },
   "apps/web/tsconfig.json": {
-    "mtime": 1793876496.7204514,
-    "seen": 1793876974.7369227,
+    "mtime": 1793964095.0128202,
+    "seen": 1793964687.2942824,
     "ast_hash": "35045b3da0843dfe2764a015150d2148",
     "semantic_hash": ""
   },
@@ -750,9 +750,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1782228766.5728166,
-    "seen": 1793770224.2360272,
-    "ast_hash": "fa494fcc2d9dc93df5d1dcbf9e62bc12",
+    "mtime": 1793963727.5067518,
+    "seen": 1793964687.2992826,
+    "ast_hash": "d252e5e2e4c671aa52c69c936768a367",
     "semantic_hash": ""
   },
   "packages/go-auth/go.mod": {
@@ -10908,15 +10908,15 @@
     "semantic_hash": ""
   },
   "docs/escrow/01_DESIGN.md": {
-    "mtime": 1793870839.2433188,
-    "seen": 1793870956.1581802,
-    "ast_hash": "4112a816b56d9b3bcadd2cb5eb5435cf",
+    "mtime": 1793964590.911194,
+    "seen": 1793964687.3857923,
+    "ast_hash": "4dc64d54effc10e8aa7cdbed260fe872",
     "semantic_hash": ""
   },
   "docs/escrow/CHECKPOINT_LOG.md": {
-    "mtime": 1793876897.771313,
-    "seen": 1793876974.8325808,
-    "ast_hash": "e16a533e640505d724b7f61e70af4288",
+    "mtime": 1793964610.3481433,
+    "seen": 1793964687.3857923,
+    "ast_hash": "5e2c76eb52d3f32905a8578e1497c95f",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/provider/escrow.go": {
@@ -11040,9 +11040,9 @@
     "semantic_hash": ""
   },
   "services/dispute-service/internal/eip712/eip712_test.go": {
-    "mtime": 1793856315.5995092,
-    "seen": 1793870956.0932806,
-    "ast_hash": "516aa92379545624889f8636d0ca7a55",
+    "mtime": 1793962775.8115187,
+    "seen": 1793964687.3226683,
+    "ast_hash": "89754b9210ba5a07cd2b62e6d6d6b736",
     "semantic_hash": ""
   },
   "services/dispute-service/internal/entity/signature.go": {
@@ -11070,9 +11070,9 @@
     "semantic_hash": ""
   },
   "services/dispute-service/internal/usecase/signature_integration_test.go": {
-    "mtime": 1793874998.9783988,
-    "seen": 1793876974.7691216,
-    "ast_hash": "328429c40a4f34eb191a1f3fb9b738b2",
+    "mtime": 1793962778.2926393,
+    "seen": 1793964687.3265755,
+    "ast_hash": "320a4d2e2940446b5411635e15eab166",
     "semantic_hash": ""
   },
   "services/dispute-service/internal/usecase/signature_usecase.go": {
@@ -11280,15 +11280,33 @@
     "semantic_hash": ""
   },
   "services/asset-service/test/e2e/uat_web_escrow.cjs": {
-    "mtime": 1793876865.1481376,
-    "seen": 1793876974.764121,
-    "ast_hash": "fc3f60d984096819a1cee94cbfd163d4",
+    "mtime": 1793964339.7997417,
+    "seen": 1793964687.3206666,
+    "ast_hash": "a9e285125c6af18e2289fd44015b271f",
+    "semantic_hash": ""
+  },
+  "services/dispute-service/internal/usecase/proof_fields_test.go": {
+    "mtime": 1793963679.3966281,
+    "seen": 1793964687.3265755,
+    "ast_hash": "fd4439408a99e9acf79e15920c34805a",
+    "semantic_hash": ""
+  },
+  "services/escrow-service/internal/usecase/proof_fields_test.go": {
+    "mtime": 1793963689.8673582,
+    "seen": 1793964687.3339758,
+    "ast_hash": "7d888f58c97a22322d1b5a3c5c8105c9",
+    "semantic_hash": ""
+  },
+  "docs/escrow/HANDOFF_NEXT.md": {
+    "mtime": 1793961806.1954136,
+    "seen": 1793964687.3857923,
+    "ast_hash": "e4beee207e020ece2365cffab09ba8ae",
     "semantic_hash": ""
   },
   "package-lock.json": {
-    "mtime": 1793814449.946024,
-    "seen": 1793816072.7142525,
-    "ast_hash": "b1ee6ce7663a4e8190c4e41e1361ee20",
+    "mtime": 1793963728.191174,
+    "seen": 1793964687.4007924,
+    "ast_hash": "2bbc6d3ee62f9debef64ae5cdba28810",
     "semantic_hash": ""
   }
 }
