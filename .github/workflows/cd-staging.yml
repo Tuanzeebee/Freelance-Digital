@@ -3,6 +3,9 @@ name: CD - Staging
 on:
   push:
     branches: ["main"]
+  # Manual rebuild + redeploy of main's head (after changing repository variables, or to
+  # retry): Actions → CD - Staging → Run workflow. Other branches are refused below.
+  workflow_dispatch:
 
 concurrency:
   group: cd-staging
@@ -20,6 +23,7 @@ jobs:
   # same definitions `make images-push` builds; unchanged ones are layer-cache hits.
   images:
     name: Image — ${{ matrix.component }}
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
