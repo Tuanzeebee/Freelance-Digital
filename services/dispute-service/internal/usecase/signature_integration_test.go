@@ -253,6 +253,15 @@ func TestDecideSigned_Required_RejectsEachFaultThenRules(t *testing.T) {
 	ev := e.evidenceHash(d.caseNo)
 	regAsDecision := &Signed{Nonce: "7", Deadline: soon(), EvidenceHash: "0x" + hex.EncodeToString(ev[:]),
 		Signature: registration(t, arb.key, mod.AccountID, arb.addr, big.NewInt(7), soon())}
+	underDomain := func(dom eip712.Domain) *Signed { // the arbiter's own wallet, signing under another domain
+		saved := eip712.DecisionDomain
+		eip712.DecisionDomain = dom
+		defer func() { eip712.DecisionDomain = saved }()
+		return e.signFor(arb.key, d.caseNo, eip712.ActionDecide, "favor_buyer")
+	}
+	anvilChain, renamed := eip712.DecisionDomain, eip712.DecisionDomain
+	anvilChain.ChainID, renamed.Name = 31337, "Prova escrow-service"
+	stranger, _ := newKey(t) // never registered
 	for name, tc := range map[string]struct {
 		v       Viewer
 		outcome string
@@ -267,6 +276,9 @@ func TestDecideSigned_Required_RejectsEachFaultThenRules(t *testing.T) {
 		"signed as approve":                  {mod, "favor_buyer", e.signFor(arb.key, d.caseNo, eip712.ActionApprove, "favor_buyer"), ErrSignerNotAllowed},
 		"another staff member's wallet":      {mod, "favor_buyer", e.signFor(someone.key, d.caseNo, eip712.ActionDecide, "favor_buyer"), ErrSignerNotAllowed},
 		"registration signature as decision": {mod, "favor_buyer", regAsDecision, ErrSignerNotAllowed},
+		"signed on chain 31337 (Anvil)":      {mod, "favor_buyer", underDomain(anvilChain), ErrSignerNotAllowed},
+		"signed under another domain name":   {mod, "favor_buyer", underDomain(renamed), ErrSignerNotAllowed},
+		"key with no arbiter wallet":         {mod, "favor_buyer", e.signFor(stranger, d.caseNo, eip712.ActionDecide, "favor_buyer"), ErrSignerNotAllowed},
 		"role lost (§6.2 step 0)":            {Viewer{AccountID: mod.AccountID}, "favor_buyer", e.signFor(arb.key, d.caseNo, eip712.ActionDecide, "favor_buyer"), ErrNotFound},
 	} {
 		if _, err := e.cases.DecideSigned(ctx, tc.v, d.caseNo, tc.outcome, reason60, tc.sig); !errors.Is(err, tc.want) {
@@ -345,6 +357,15 @@ func TestApproveSigned_FourEyes_TwoSignatures(t *testing.T) {
 	}
 	if _, err := e.cases.Approve(ctx, a2, d.caseNo, true, ""); !errors.Is(err, ErrSignatureRequired) {
 		t.Fatalf("unsigned approval: %v", err)
+	}
+	// one person cannot sign both steps: not with their own wallet, nor the approver with the proposer's
+	if _, err := e.cases.ApproveSigned(ctx, a1, d.caseNo, true, "", e.signFor(p.key, d.caseNo, eip712.ActionApprove,
+		"favor_buyer")); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("proposer approving their own proposal: %v", err)
+	}
+	if _, err := e.cases.ApproveSigned(ctx, a2, d.caseNo, true, "", e.signFor(p.key, d.caseNo, eip712.ActionApprove,
+		"favor_buyer")); !errors.Is(err, ErrSignerNotAllowed) {
+		t.Fatalf("approver signing with the proposer's wallet: %v", err)
 	}
 	if _, err := e.cases.ApproveSigned(ctx, a2, d.caseNo, true, "", e.signFor(q.key, d.caseNo, eip712.ActionApprove,
 		"favor_seller")); !errors.Is(err, ErrSignerNotAllowed) {

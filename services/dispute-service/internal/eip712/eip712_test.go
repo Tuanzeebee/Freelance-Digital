@@ -72,6 +72,17 @@ func TestDigest_EveryFieldAndDomainCounts(t *testing.T) {
 			t.Fatalf("%s does not change the digest", name)
 		}
 	}
+	// the domain binds chain, name and version: Anvil's 31337 or another app's
+	// name gives another digest, so a signature made there never verifies here
+	saved := DecisionDomain
+	for name, dom := range map[string]Domain{"chain 31337": {saved.Name, saved.Version, 31337},
+		"name": {"Prova escrow-service", saved.Version, saved.ChainID}, "version": {saved.Name, "2", saved.ChainID}} {
+		DecisionDomain = dom
+		if vectorDecision().Digest() == base {
+			t.Errorf("domain %s does not change the digest", name)
+		}
+	}
+	DecisionDomain = saved
 	a, err := Recover(vectorDecision().Digest(), hexutil.MustDecode(registrationSig))
 	if err == nil && a == common.HexToAddress(anvil1) {
 		t.Fatal("a registration signature recovered its signer for a decision")
