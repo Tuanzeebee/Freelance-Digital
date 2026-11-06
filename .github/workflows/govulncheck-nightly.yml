@@ -1,0 +1,43 @@
+name: govulncheck (nightly)
+
+# The vuln DB changes daily, the code on main may not: scan every Go module
+# each night so a newly published vuln shows up without waiting for a PR.
+# Scheduled runs always check out the default branch (main).
+on:
+  schedule:
+    - cron: "17 19 * * *" # 02:17 Asia/Ho_Chi_Minh
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  govulncheck:
+    name: govulncheck — ${{ matrix.dir }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dir:
+          - services/api-gateway
+          - services/user-service
+          - services/asset-service
+          - services/escrow-service
+          - services/dispute-service
+          - services/job-service
+          - services/blockchain-service
+          - services/notification-service
+          - packages/go-auth
+          - packages/go-filescan
+          - packages/go-imaging
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+          check-latest: true
+          cache-dependency-path: ${{ matrix.dir }}/go.mod
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...

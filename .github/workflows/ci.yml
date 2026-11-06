@@ -155,6 +155,12 @@ jobs:
           - service: go-filescan
             changed: go-filescan
             dir: packages/go-filescan
+          - service: go-auth
+            changed: go-auth
+            dir: packages/go-auth
+          - service: go-imaging
+            changed: go-imaging
+            dir: packages/go-imaging
         # Filter: only run matrix entries whose service actually changed
         # When go-services filter triggers, individual service filters
         # determine which specific services to build
