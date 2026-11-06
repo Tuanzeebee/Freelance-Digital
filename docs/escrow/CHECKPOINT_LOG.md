@@ -175,7 +175,7 @@ Owner yêu cầu kiểm hai điểm còn mở của P0 trước khi viết ADR-0
 - **E2E** (image escrow build lại, `0015` áp lên stack): `make e2e-reset` rồi chạy **escrow trước, dispute sau** → 86/86, 137/137; p6 ngay sau đó, trước khi sửa → 25/28 (ba giả định DB sạch nêu trên). Sau khi sửa, chạy **không reset** p6, p6, dispute, escrow, p6 → 28/28, 28/28, 137/137, 86/86, 28/28.
 
 ## P5 — Quyết định dispute ký EIP-712, sổ ví trọng tài, đồng hồ demo ở dispute — 2026-11-05
-**Trạng thái:** Chờ duyệt (`OK P5`). Owner chốt O13, O14 ngày 05/11: O13 giữ V6.1–V6.4; O14 nâng `amqp091-go` v1.14.0 ở nhánh riêng `fix/amqp091-1.14`
+**Trạng thái:** **Đã duyệt (`OK P5`, 06/11)**, kèm 2 việc làm ở đầu P6: domain EIP-712 lấy chainId từ config và thêm salt theo môi trường; hiệu lực ví và deadline chữ ký theo giờ thật. Owner chốt O13, O14 ngày 05/11: O13 giữ V6.1–V6.4; O14 nâng `amqp091-go` v1.14.0 ở nhánh riêng `fix/amqp091-1.14` (đã merge, PR #68)
 **Đã làm:**
 - Dependency (O1): `github.com/ethereum/go-ethereum v1.17.6` vào `services/dispute-service/go.mod`, chỉ import `crypto`, `common`, `common/math`, `common/hexutil` (test). Directive `go 1.25.0` giữ nguyên. Kéo theo các gói indirect: `x/crypto` 0.55, `x/net` 0.58, `x/sys` 0.47, `holiman/uint256`, `decred secp256k1`.
 - `internal/eip712`:
@@ -394,3 +394,66 @@ Bản đầy đủ nằm trong `internal/eip712/eip712_test.go`. `cast wallet si
 - Mục "Lịch sử giao dịch" (`transactions`) vẫn dùng mock `EscrowView`; `AdminDemoFlows` (mock) vẫn ở nhóm Demo.
 - Phần P9 phụ thuộc P6–P8 chưa làm: đồng ý/từ chối bản sửa, ân hạn, claim sau hoàn tất, cảnh báo anchor.
 
+
+## Bổ sung theo owner 06/11 (trước khi duyệt P5)
+- **O4/O8** ("Duyệt luôn", làm rõ 06/11 là phương án (b)): refund S2 và refund R8 đi qua executor. Checkpoint 2B của plan SePay (E2/E4/E6/E8 + UAT) **chưa duyệt**; P6 không đụng E2/E4/E6/E8. Ghi ở `01_DESIGN.md` §14.
+- **P5, test âm bổ sung** (`7a30d2b`):
+  - ký trên chainId 31337 (Anvil) hoặc dưới tên domain khác → `SIGNER_NOT_ALLOWED`;
+  - khoá chưa đăng ký ví → `SIGNER_NOT_ALLOWED`;
+  - four-eyes, người đề xuất tự duyệt bằng ví của mình → 403;
+  - người duyệt dùng ví của người đề xuất → `SIGNER_NOT_ALLOWED`;
+  - đổi chain, name hoặc version của domain thì digest đổi.
+  - Integration với Postgres: escrow và dispute ok, coverage usecase 83.6% và 85.5%.
+- **`/verify`** (`f264f57`):
+  - test khoá tập key JSON của `GET /orders/:id/proof` và `GET /cases/:no/proof`;
+  - chỉ có hash, Merkle proof, root, tx, cùng enum trạng thái, role, thời điểm và summary cố định mà event hash phủ;
+  - không có id tài khoản, tên, email, số tiền hay nội dung evidence.
+- **`playwright-core`** thành devDependency ở gốc (`2102ae0`, owner duyệt): bản 1.65.0, UAT 26/26.
+- Sửa timing trong UAT: không có ai-service thì case chờ `ANALYSIS_TIMEOUT` 60 s, nên script chờ 120 s.
+
+## P6 phần 1 — Domain EIP-712 theo môi trường, giờ thật cho bảo mật — 2026-11-06
+**Trạng thái:** Chờ duyệt. Đây là 2 việc owner giao kèm "OK P5". Phần còn lại của P6 (fix delivery, refund qua executor) chưa bắt đầu.
+
+**Đã làm:**
+- **Domain:**
+  - `EIP712Domain(string name,string version,uint256 chainId,bytes32 salt)`;
+  - chainId lấy từ `EIP712_CHAIN_ID` (mặc định 43113, giá trị không hợp lệ thì không khởi động);
+  - `salt = keccak256("prova:" + APP_ENV)`, chung cho domain quyết định và domain đăng ký ví;
+  - `eip712.NewDomains(chainID, env)`; mọi `Digest`/typed data nhận domain qua tham số, không còn biến toàn cục;
+  - `CaseSettings.Domains` bắt buộc: thiếu thì `NewCaseUsecase` panic, nên service không chạy lên với domain mặc định;
+  - typed data trả về có `salt`. Web chỉ đổi kiểu `ServerTypedData`, vì viem tự suy `EIP712Domain` từ các trường có mặt. E2E dựng `EIP712Domain` theo đúng các trường server trả.
+- **Đồng hồ** (ADR-038 D6):
+  - `registered_at`, `valid_from`, `revoked_at`, `signed_at` và deadline chữ ký theo **giờ thật** (`realNow`);
+  - đồng hồ demo chỉ dời hạn nghiệp vụ; event `decision_signed` vẫn mang giờ nghiệp vụ như mọi case event.
+  - Trả lời câu hỏi của owner: trước P6, cả ba mốc dùng cùng một đồng hồ, nhưng là **đồng hồ nghiệp vụ**. Giờ cả ba cùng là giờ thật.
+- **Hệ quả:** chữ ký đã lưu trước P6 (domain không có salt) không verify lại được nữa. Chỉ có ở DB dev/E2E, vì staging để `DISPUTE_DECISION_SIGNATURE=off` và chưa có ai ký.
+- ADR-038 D6/D7 và `services/dispute-service/HANDOVER.md` đã cập nhật.
+
+**Test vector** (viem, khoá Anvil #1, chain 43113, salt `test` = `0x1b2d0b1e…0760722a`). Giống script P5, thêm `salt: keccak256(toBytes('prova:test'))` vào cả hai domain:
+- decision: digest `0x196d95c5…510aa8`;
+- registration: digest `0x29a2bfa1…2535d6`.
+
+Ba bản cài đặt khớp nhau: Go (`eip712_test.go`), viem (`apps/web/lib/disputes.test.ts`), Foundry `cast` (E2E).
+
+**Test:**
+- dispute với Postgres: race toàn bộ ok, **0 skip**. Coverage usecase 85.4%, eip712 96.7%, config 66.7%.
+- Test mới:
+  - salt của staging bị từ chối, cả quyết định lẫn đăng ký ví (`SIGNER_NOT_ALLOWED`);
+  - đổi chain, name, version hoặc salt (staging, development) thì digest đổi;
+  - typed data mang chainId và salt;
+  - `EIP712_CHAIN_ID`: mặc định 43113, đặt 43114 thì nhận, giá trị sai thì không khởi động;
+  - `TestSecurityTimes_RealClock_DemoClockOnlyBusiness`: đồng hồ demo chạy trước 10 ngày mà `registered_at`/`valid_from`/`signed_at`/`revoked_at` vẫn là giờ thật, event là giờ nghiệp vụ, chữ ký cũ vẫn hợp lệ, ví đã thu hồi không ký được.
+- Web: vitest 1366/1366, tsc sạch, `next build` ok.
+- **E2E** trên p3e2e (image dispute build lại; stack có clamav, asset-worker, blockchain-service):
+  - dispute 158/158, escrow 86/86, p6 28/28, admin 34/34;
+  - UAT web 26/26.
+
+**Bổ sung theo owner 06/11 (vòng 2, vẫn trong P6 phần 1):**
+- `DISPUTE_DECISION_SIGNATURE=required` mà `APP_ENV` rỗng thì service từ chối khởi động (salt lấy từ `APP_ENV`); `off` thì vẫn chạy.
+- Migration `0009`: mỗi dòng `decision_signatures` lưu `chain_id` + `domain_salt` lúc verify; `VerifyStoredSignatures` dựng domain từ giá trị đã lưu, không từ config hiện tại.
+  - Cột thêm không có default nên không ghi lại dòng nào, trigger append-only giữ nguyên. CHECK `NOT VALID` bắt buộc mọi dòng mới phải có đủ hai giá trị; dòng cũ giữ NULL và bị báo "không verify được".
+  - Chữ ký đăng ký ví (`proof_sig`) chỉ kiểm lúc đăng ký, không verify lại, nên không lưu domain.
+- HANDOVER §6: chữ ký dev trước `320266e` không verify được, kèm lệnh dọn DB dev (đã chạy trên p3e2e: xoá 22 dòng).
+- Test mới: `TestVerifyStoredSignatures_StoredDomain_NotCurrentConfig` (đổi config sang 31337/staging thì chữ ký cũ vẫn hợp lệ; sửa salt/chain đã lưu thì hỏng; dòng không có domain không qua; INSERT thiếu domain bị CHECK chặn), `TestLoad_SignatureRequired_EmptyAppEnv_Refused`.
+- dispute với Postgres: race toàn bộ ok, 0 skip, migration 0009 down/up ok. E2E: dispute 158/158, escrow 86/86, p6 28/28, admin 34/34; UAT web 26/26. Dòng ký mới trên stack có `chain_id` 43113 + salt.
+- §14 sửa theo phương án (b): Checkpoint 2B của plan SePay chưa duyệt; P6 chỉ làm executor cho refund.

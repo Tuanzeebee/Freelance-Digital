@@ -15,6 +15,7 @@ import (
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/config"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/db"
+	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/eip712"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/email"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/handler"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/queue"
@@ -69,7 +70,7 @@ func main() {
 		AnalysisTimeout: cfg.AnalysisTimeout, ReviewSLA: cfg.ReviewSLA, AppealWindow: cfg.AppealWindow,
 		ClaimTTL: cfg.ClaimTTL, ModeratorMaxVND: cfg.ModeratorMaxVND, FreezeMax: cfg.FreezeMax,
 		InfoWindow: cfg.InfoWindow, StrikeTTL: cfg.StrikeTTL, TierStrikes: cfg.TierStrikes, SuspendStrikes: cfg.SuspendStrikes,
-		RequireSignature: cfg.RequireDecisionSignature})
+		RequireSignature: cfg.RequireDecisionSignature, Domains: eip712.NewDomains(cfg.EIP712ChainID, cfg.AppEnv)})
 	evidence := usecase.NewEvidenceUsecase(store, blob, &filescan.Clamd{Addr: cfg.ClamdAddr, Timeout: 2 * time.Minute},
 		usecase.EvidenceSettings{StagingBucket: cfg.StagingBucket, EvidenceBucket: cfg.EvidenceBucket,
 			MaxBytes: cfg.EvidenceMaxBytes, MaxFiles: cfg.EvidenceMaxFiles, UploadTTL: cfg.UploadTTL, DataKey: cfg.DataKey})

@@ -16,22 +16,38 @@ import (
 	"github.com/google/uuid"
 )
 
-// ChainID is Avalanche Fuji (ADR-011: the chain the platform anchors on).
-const ChainID = 43113
-
-// Domain is an EIP712Domain(string name,string version,uint256 chainId).
+// Domain is an EIP712Domain(string name,string version,uint256 chainId,bytes32 salt).
 // There is no contract, so the name stands in for verifyingContract; each
 // struct has its own domain, so a signature of one is never valid as the other.
+// The salt is per environment (APP_ENV): a signature made on a local/Anvil
+// stack never verifies on staging, even on the same chain id.
 type Domain struct {
 	Name, Version string
 	ChainID       int64
+	Salt          [32]byte
+}
+
+// Domains are the two signing domains of one deployment.
+type Domains struct{ Decision, Registration Domain }
+
+// EnvSalt is the domain salt of an environment: keccak256("prova:" + env).
+func EnvSalt(env string) [32]byte {
+	var s [32]byte
+	copy(s[:], crypto.Keccak256([]byte("prova:"+env)))
+	return s
+}
+
+// NewDomains builds the domains for chainID (config, ADR-011: Fuji 43113) and env (APP_ENV).
+func NewDomains(chainID int64, env string) Domains {
+	salt := EnvSalt(env)
+	return Domains{
+		Decision:     Domain{Name: "Prova dispute-service", Version: "1", ChainID: chainID, Salt: salt},
+		Registration: Domain{Name: "Prova arbiter-registration", Version: "1", ChainID: chainID, Salt: salt},
+	}
 }
 
 var (
-	DecisionDomain     = Domain{Name: "Prova dispute-service", Version: "1", ChainID: ChainID}
-	RegistrationDomain = Domain{Name: "Prova arbiter-registration", Version: "1", ChainID: ChainID}
-
-	domainType       = crypto.Keccak256([]byte("EIP712Domain(string name,string version,uint256 chainId)"))
+	domainType       = crypto.Keccak256([]byte("EIP712Domain(string name,string version,uint256 chainId,bytes32 salt)"))
 	decisionType     = crypto.Keccak256([]byte("DisputeDecision(bytes32 caseId,uint8 action,uint8 outcome,uint256 amount,string currency,bytes32 evidenceHash,uint256 nonce,uint256 deadline)"))
 	registrationType = crypto.Keccak256([]byte("ArbiterRegistration(bytes32 accountId,address wallet,uint256 nonce,uint256 deadline)"))
 )
@@ -74,7 +90,7 @@ func UUIDWord(id uuid.UUID) []byte { return word(id[:]) }
 
 func (d Domain) separator() []byte {
 	return crypto.Keccak256(domainType, crypto.Keccak256([]byte(d.Name)), crypto.Keccak256([]byte(d.Version)),
-		word(big.NewInt(d.ChainID).Bytes()))
+		word(big.NewInt(d.ChainID).Bytes()), d.Salt[:])
 }
 
 func digest(d Domain, structHash []byte) [32]byte {
@@ -83,16 +99,16 @@ func digest(d Domain, structHash []byte) [32]byte {
 	return out
 }
 
-// Digest is the EIP-712 hash a wallet signs for a decision.
-func (x Decision) Digest() [32]byte {
-	return digest(DecisionDomain, crypto.Keccak256(decisionType, UUIDWord(x.CaseID), word([]byte{x.Action}),
+// Digest is the EIP-712 hash a wallet signs for a decision in domain d.
+func (x Decision) Digest(d Domain) [32]byte {
+	return digest(d, crypto.Keccak256(decisionType, UUIDWord(x.CaseID), word([]byte{x.Action}),
 		word([]byte{x.Outcome}), u256(x.Amount), crypto.Keccak256([]byte(x.Currency)), x.EvidenceHash[:],
 		u256(x.Nonce), u256(x.Deadline)))
 }
 
-// Digest is the EIP-712 hash a wallet signs to register as an arbiter.
-func (x Registration) Digest() [32]byte {
-	return digest(RegistrationDomain, crypto.Keccak256(registrationType, UUIDWord(x.AccountID), word(x.Wallet.Bytes()),
+// Digest is the EIP-712 hash a wallet signs to register as an arbiter in domain d.
+func (x Registration) Digest(d Domain) [32]byte {
+	return digest(d, crypto.Keccak256(registrationType, UUIDWord(x.AccountID), word(x.Wallet.Bytes()),
 		u256(x.Nonce), u256(x.Deadline)))
 }
 
@@ -126,14 +142,14 @@ func Lower(a common.Address) string { return strings.ToLower(a.Hex()) }
 // --- typed data for clients (wagmi useSignTypedData)
 
 func domainJSON(d Domain) map[string]any {
-	return map[string]any{"name": d.Name, "version": d.Version, "chainId": d.ChainID}
+	return map[string]any{"name": d.Name, "version": d.Version, "chainId": d.ChainID, "salt": "0x" + common.Bytes2Hex(d.Salt[:])}
 }
 
 // DecisionTypedData is what a staff wallet signs, minus nonce and deadline
 // (the client picks a random 128-bit nonce and a deadline ≤ 15 minutes away).
-func DecisionTypedData(x Decision) map[string]any {
+func DecisionTypedData(d Domain, x Decision) map[string]any {
 	return map[string]any{
-		"domain": domainJSON(DecisionDomain),
+		"domain": domainJSON(d),
 		"types": map[string]any{"DisputeDecision": []map[string]string{
 			{"name": "caseId", "type": "bytes32"}, {"name": "action", "type": "uint8"}, {"name": "outcome", "type": "uint8"},
 			{"name": "amount", "type": "uint256"}, {"name": "currency", "type": "string"}, {"name": "evidenceHash", "type": "bytes32"},
@@ -145,9 +161,9 @@ func DecisionTypedData(x Decision) map[string]any {
 }
 
 // RegistrationTypedData is what a staff wallet signs to register, minus nonce and deadline.
-func RegistrationTypedData(account uuid.UUID, wallet common.Address) map[string]any {
+func RegistrationTypedData(d Domain, account uuid.UUID, wallet common.Address) map[string]any {
 	return map[string]any{
-		"domain": domainJSON(RegistrationDomain),
+		"domain": domainJSON(d),
 		"types": map[string]any{"ArbiterRegistration": []map[string]string{
 			{"name": "accountId", "type": "bytes32"}, {"name": "wallet", "type": "address"},
 			{"name": "nonce", "type": "uint256"}, {"name": "deadline", "type": "uint256"}}},

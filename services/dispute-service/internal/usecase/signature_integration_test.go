@@ -53,9 +53,16 @@ func randNonce() *big.Int {
 
 func soon() int64 { return time.Now().Add(5 * time.Minute).Unix() }
 
+// testDomains are the domains newEnv's usecase verifies against ("test" salt).
+var testDomains = eip712.NewDomains(43113, "test")
+
 // registration signs ArbiterRegistration for account with key.
 func registration(t *testing.T, k *ecdsa.PrivateKey, account uuid.UUID, wallet common.Address, nonce *big.Int, deadline int64) string {
-	return signHex(t, k, eip712.Registration{AccountID: account, Wallet: wallet, Nonce: nonce, Deadline: big.NewInt(deadline)}.Digest())
+	return registrationIn(t, testDomains.Registration, k, account, wallet, nonce, deadline)
+}
+
+func registrationIn(t *testing.T, dom eip712.Domain, k *ecdsa.PrivateKey, account uuid.UUID, wallet common.Address, nonce *big.Int, deadline int64) string {
+	return signHex(t, k, eip712.Registration{AccountID: account, Wallet: wallet, Nonce: nonce, Deadline: big.NewInt(deadline)}.Digest(dom))
 }
 
 // arbiter registers a wallet for v and has approver (another admin) approve it.
@@ -89,11 +96,16 @@ func (e *env) evidenceHash(caseNo string) [32]byte {
 
 // signFor is what a staff wallet sends for a ruling on the case as it stands.
 func (e *env) signFor(k *ecdsa.PrivateKey, caseNo string, action uint8, outcome string) *Signed {
+	return e.signIn(testDomains.Decision, k, caseNo, action, outcome)
+}
+
+// signIn is signFor under domain dom (another chain, app or environment).
+func (e *env) signIn(dom eip712.Domain, k *ecdsa.PrivateKey, caseNo string, action uint8, outcome string) *Signed {
 	e.t.Helper()
 	ev := e.evidenceHash(caseNo)
 	d := decisionFor(e.get(caseNo), action, outcome, ev)
 	d.Nonce, d.Deadline = randNonce(), big.NewInt(soon())
-	return &Signed{Nonce: d.Nonce.String(), Deadline: d.Deadline.Int64(), Signature: signHex(e.t, k, d.Digest()),
+	return &Signed{Nonce: d.Nonce.String(), Deadline: d.Deadline.Int64(), Signature: signHex(e.t, k, d.Digest(dom)),
 		EvidenceHash: "0x" + hex.EncodeToString(ev[:])}
 }
 
@@ -125,6 +137,8 @@ func TestRegisterWallet_ProofNonceApprovalRevocation(t *testing.T) {
 		"deadline > 15 minutes":      {mod, addr.Hex(), time.Now().Add(20 * time.Minute).Unix(), registration(t, k, mod.AccountID, addr, n, time.Now().Add(20*time.Minute).Unix()), ErrSignatureExpired},
 		"another key signed":         {mod, addr.Hex(), soon(), registration(t, other, mod.AccountID, addr, n, soon()), ErrSignerNotAllowed},
 		"signed for another account": {mod, addr.Hex(), soon(), registration(t, k, uuid.New(), addr, n, soon()), ErrSignerNotAllowed},
+		"signed with the staging salt": {mod, addr.Hex(), soon(),
+			registrationIn(t, eip712.NewDomains(43113, "staging").Registration, k, mod.AccountID, addr, n, soon()), ErrSignerNotAllowed},
 	} {
 		if _, err := e.cases.RegisterWallet(ctx, tc.v, tc.wallet, n.String(), tc.deadline, tc.sig); !errors.Is(err, tc.want) {
 			t.Errorf("%s: %v, want %v", name, err, tc.want)
@@ -253,6 +267,13 @@ func TestDecideSigned_Required_RejectsEachFaultThenRules(t *testing.T) {
 	ev := e.evidenceHash(d.caseNo)
 	regAsDecision := &Signed{Nonce: "7", Deadline: soon(), EvidenceHash: "0x" + hex.EncodeToString(ev[:]),
 		Signature: registration(t, arb.key, mod.AccountID, arb.addr, big.NewInt(7), soon())}
+	underDomain := func(dom eip712.Domain) *Signed { // the arbiter's own wallet, signing under another domain
+		return e.signIn(dom, arb.key, d.caseNo, eip712.ActionDecide, "favor_buyer")
+	}
+	anvilChain, renamed := testDomains.Decision, testDomains.Decision
+	anvilChain.ChainID, renamed.Name = 31337, "Prova escrow-service"
+	staging := eip712.NewDomains(43113, "staging").Decision // same chain, another environment's salt
+	stranger, _ := newKey(t)                                // never registered
 	for name, tc := range map[string]struct {
 		v       Viewer
 		outcome string
@@ -267,6 +288,10 @@ func TestDecideSigned_Required_RejectsEachFaultThenRules(t *testing.T) {
 		"signed as approve":                  {mod, "favor_buyer", e.signFor(arb.key, d.caseNo, eip712.ActionApprove, "favor_buyer"), ErrSignerNotAllowed},
 		"another staff member's wallet":      {mod, "favor_buyer", e.signFor(someone.key, d.caseNo, eip712.ActionDecide, "favor_buyer"), ErrSignerNotAllowed},
 		"registration signature as decision": {mod, "favor_buyer", regAsDecision, ErrSignerNotAllowed},
+		"signed on chain 31337 (Anvil)":      {mod, "favor_buyer", underDomain(anvilChain), ErrSignerNotAllowed},
+		"signed under another domain name":   {mod, "favor_buyer", underDomain(renamed), ErrSignerNotAllowed},
+		"signed with the staging salt":       {mod, "favor_buyer", underDomain(staging), ErrSignerNotAllowed},
+		"key with no arbiter wallet":         {mod, "favor_buyer", e.signFor(stranger, d.caseNo, eip712.ActionDecide, "favor_buyer"), ErrSignerNotAllowed},
 		"role lost (§6.2 step 0)":            {Viewer{AccountID: mod.AccountID}, "favor_buyer", e.signFor(arb.key, d.caseNo, eip712.ActionDecide, "favor_buyer"), ErrNotFound},
 	} {
 		if _, err := e.cases.DecideSigned(ctx, tc.v, d.caseNo, tc.outcome, reason60, tc.sig); !errors.Is(err, tc.want) {
@@ -278,7 +303,7 @@ func TestDecideSigned_Required_RejectsEachFaultThenRules(t *testing.T) {
 	forged := decisionFor(c, eip712.ActionDecide, "favor_buyer", ev)
 	forged.Amount, forged.Nonce, forged.Deadline = big.NewInt(1), randNonce(), big.NewInt(soon())
 	if _, err := e.cases.DecideSigned(ctx, mod, d.caseNo, "favor_buyer", reason60, &Signed{Nonce: forged.Nonce.String(),
-		Deadline: forged.Deadline.Int64(), Signature: signHex(t, arb.key, forged.Digest()),
+		Deadline: forged.Deadline.Int64(), Signature: signHex(t, arb.key, forged.Digest(testDomains.Decision)),
 		EvidenceHash: "0x" + hex.EncodeToString(ev[:])}); !errors.Is(err, ErrSignerNotAllowed) {
 		t.Fatalf("other amount: %v", err)
 	}
@@ -316,7 +341,7 @@ func TestDecideSigned_Required_RejectsEachFaultThenRules(t *testing.T) {
 	ev2 := decisionFor(e.get(d2.caseNo), eip712.ActionDecide, "favor_seller", e.evidenceHash(d2.caseNo))
 	ev2.Nonce, _ = new(big.Int).SetString(good.Nonce, 10)
 	ev2.Deadline = big.NewInt(again.Deadline)
-	again.Nonce, again.Signature = good.Nonce, signHex(t, arb.key, ev2.Digest())
+	again.Nonce, again.Signature = good.Nonce, signHex(t, arb.key, ev2.Digest(testDomains.Decision))
 	if _, err := e.cases.DecideSigned(ctx, mod, d2.caseNo, "favor_seller", reason60, again); !errors.Is(err, ErrNonceReused) {
 		t.Fatalf("nonce reused: %v", err)
 	}
@@ -345,6 +370,15 @@ func TestApproveSigned_FourEyes_TwoSignatures(t *testing.T) {
 	}
 	if _, err := e.cases.Approve(ctx, a2, d.caseNo, true, ""); !errors.Is(err, ErrSignatureRequired) {
 		t.Fatalf("unsigned approval: %v", err)
+	}
+	// one person cannot sign both steps: not with their own wallet, nor the approver with the proposer's
+	if _, err := e.cases.ApproveSigned(ctx, a1, d.caseNo, true, "", e.signFor(p.key, d.caseNo, eip712.ActionApprove,
+		"favor_buyer")); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("proposer approving their own proposal: %v", err)
+	}
+	if _, err := e.cases.ApproveSigned(ctx, a2, d.caseNo, true, "", e.signFor(p.key, d.caseNo, eip712.ActionApprove,
+		"favor_buyer")); !errors.Is(err, ErrSignerNotAllowed) {
+		t.Fatalf("approver signing with the proposer's wallet: %v", err)
 	}
 	if _, err := e.cases.ApproveSigned(ctx, a2, d.caseNo, true, "", e.signFor(q.key, d.caseNo, eip712.ActionApprove,
 		"favor_seller")); !errors.Is(err, ErrSignerNotAllowed) {
@@ -421,6 +455,54 @@ func TestVerifyStoredSignatures_RevokedLater_OldStillValid(t *testing.T) {
 	}
 	if _, err := e.pool.Exec(ctx, `UPDATE dispute.decision_signatures SET amount = 1 WHERE id = $1`, sigs[0].ID); err == nil {
 		t.Fatal("decision_signatures must be append-only")
+	}
+}
+
+// Each row keeps the domain it was verified under; re-verification uses it,
+// not the current config. A row without one (pre-0009) is reported, not passed.
+func TestVerifyStoredSignatures_StoredDomain_NotCurrentConfig(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	e.cases.cfg.RequireSignature = true
+	d := e.review("VND", "150000")
+	mod, a1 := staff(true), staff(false)
+	arb := e.arbiter(mod, a1)
+	_, _ = e.cases.Claim(ctx, mod, d.caseNo)
+	if _, err := e.cases.DecideSigned(ctx, mod, d.caseNo, "favor_seller", reason60,
+		e.signFor(arb.key, d.caseNo, eip712.ActionDecide, "favor_seller")); err != nil {
+		t.Fatal(err)
+	}
+	sigs, _ := e.store.DecisionSignatures(ctx, e.get(d.caseNo).ID)
+	if len(sigs) != 1 || sigs[0].ChainID != 43113 || string(sigs[0].DomainSalt) != string(testDomains.Decision.Salt[:]) {
+		t.Fatalf("stored domain: %+v", sigs)
+	}
+
+	e.cases.cfg.Domains = eip712.NewDomains(31337, "staging") // config moved on
+	checks, err := e.cases.VerifyStoredSignatures(ctx, a1, d.caseNo)
+	if err != nil || len(checks) != 1 || !checks[0].Valid {
+		t.Fatalf("verified against the current config, not the stored domain: %+v %v", checks, err)
+	}
+	s := *sigs[0]
+	s.DomainSalt = func() []byte { x := eip712.EnvSalt("staging"); return x[:] }()
+	if r, _ := e.cases.verifyOne(ctx, &s); r == "" {
+		t.Fatal("a changed stored salt still verifies")
+	}
+	s = *sigs[0]
+	s.ChainID = 31337
+	if r, _ := e.cases.verifyOne(ctx, &s); r == "" {
+		t.Fatal("a changed stored chain id still verifies")
+	}
+	s = *sigs[0]
+	s.DomainSalt, s.ChainID = nil, 0
+	if r, _ := e.cases.verifyOne(ctx, &s); r == "" {
+		t.Fatal("a row without a recorded domain must not pass")
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO dispute.decision_signatures (id, case_id, action, signer_account,
+		arbiter_wallet_id, signer_address, outcome, amount, currency, evidence_hash, nonce, deadline, typed_data_hash,
+		signature, signed_at) SELECT gen_random_uuid(), case_id, action, signer_account, arbiter_wallet_id, signer_address,
+		outcome, amount, currency, evidence_hash, nonce + 1, deadline, typed_data_hash, signature, signed_at
+		FROM dispute.decision_signatures WHERE id = $1`, sigs[0].ID); err == nil {
+		t.Fatal("a new row without chain_id/domain_salt must be refused")
 	}
 }
 
@@ -529,5 +611,52 @@ func TestDevClock_ApplyClockAdvanced_ForwardOnly(t *testing.T) {
 	}
 	if e.get(d.caseNo).Status == entity.StatusAwaitingSeller {
 		t.Fatal("72h response window did not pass on the demo clock")
+	}
+}
+
+// ADR-038 D7: security times are real time even when the demo clock is ahead.
+// Wallet validity (registered_at, valid_from, revoked_at), signed_at and the
+// signature deadline follow time.Now; case events follow the business clock.
+func TestSecurityTimes_RealClock_DemoClockOnlyBusiness(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	e.cases.cfg.RequireSignature = true
+	d, d2 := e.review("VND", "150000"), e.review("VND", "150000") // both IN_REVIEW, then the demo clock jumps
+	ahead := 10 * 24 * time.Hour
+	e.cases.now = func() time.Time { return time.Now().Add(ahead) }
+	near := func(at time.Time) bool { return time.Since(at).Abs() < time.Minute }
+
+	mod, a1 := staff(true), staff(false)
+	arb := e.arbiter(mod, a1)
+	if !near(arb.w.RegisteredAt) || !near(*arb.w.ValidFrom) {
+		t.Fatalf("wallet times on the demo clock: registered %s valid_from %s", arb.w.RegisteredAt, arb.w.ValidFrom)
+	}
+	_, _ = e.cases.Claim(ctx, mod, d.caseNo)
+	if _, err := e.cases.DecideSigned(ctx, mod, d.caseNo, "favor_seller", reason60,
+		e.signFor(arb.key, d.caseNo, eip712.ActionDecide, "favor_seller")); err != nil {
+		t.Fatalf("a deadline 5 real minutes ahead is valid whatever the demo clock says: %v", err)
+	}
+	var signedAt, eventAt time.Time
+	if err := e.pool.QueryRow(ctx, `SELECT s.signed_at, ev.created_at FROM dispute.decision_signatures s
+		JOIN dispute.case_events ev ON ev.case_id = s.case_id AND ev.action = 'decision_signed'
+		WHERE s.case_id = $1`, e.get(d.caseNo).ID).Scan(&signedAt, &eventAt); err != nil {
+		t.Fatal(err)
+	}
+	if !near(signedAt) || !near(eventAt.Add(-ahead)) {
+		t.Fatalf("signed_at %s must be real time, the event %s business time", signedAt, eventAt)
+	}
+	w, err := e.cases.RevokeWallet(ctx, a1, arb.w.ID)
+	if err != nil || !near(*w.RevokedAt) {
+		t.Fatalf("revoked_at on the demo clock: %+v %v", w, err)
+	}
+	checks, err := e.cases.VerifyStoredSignatures(ctx, a1, d.caseNo)
+	if err != nil || len(checks) != 1 || !checks[0].Valid {
+		t.Fatalf("signed before the revocation, on one clock: %+v %v", checks, err)
+	}
+	// revoked in real time: no demo jump makes the wallet sign again
+	_, _ = e.cases.Claim(ctx, mod, d2.caseNo)
+	if _, err := e.cases.DecideSigned(ctx, mod, d2.caseNo, "favor_seller", reason60,
+		e.signFor(arb.key, d2.caseNo, eip712.ActionDecide, "favor_seller")); !errors.Is(err, ErrSignerNotAllowed) {
+		t.Fatalf("revoked wallet: %v", err)
 	}
 }

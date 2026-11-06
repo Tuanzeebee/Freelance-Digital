@@ -37,7 +37,7 @@
 | 6 | Enforcement: admin đề xuất + admin khác duyệt (four-eyes) → ENFORCED → strike seller → `violation.enforced` (+ `seller.risk_tier_raised`, `account.suspend_requested` theo ngưỡng) → APPEAL_WINDOW, một transaction. System dispute R7 mở từ `escrow.disputed` có `parent_case_id`. **Sửa M03:** gỡ asset (soft delete giữ hash). **Sửa M05:** consumer `violation.enforced` (dispute đơn trong window / clawback holdback) + `seller.risk_tier_raised` (holdback 30%), migration escrow 0007. **Sửa user-service:** consumer `account.suspend_requested` | CP6 duyệt; E2E 111/111 (hai lần liên tiếp) |
 | 7 | Timeline + anchoring: dispute-worker gom event chưa anchor thành Merkle root → `anchor.requested` → blockchain-service (khoá anchor duy nhất, không sửa) → `anchor.confirmed/failed`. Migration 0005. `GET /cases/:no/timeline` (các bên + staff), `GET /cases/:no/proof` public (gateway mở riêng). `scripts/verify_proof.py` kiểm độc lập | CP7 duyệt; E2E 118/118 (hai lần liên tiếp) |
 | 8 | Appeal: bên thua, 1 lần, evidence mới; admin không phải người quyết ban đầu xét → FINAL. Dispute → `dispute.resolved` theo quyết định mới. Violation giữ nguyên → `closeEnforced`; bị lật → thu hồi strike + `violation.restored` (asset quay lại PAUSED, escrow nhả holdback + đặt lại tier) + R7 về WITHDRAWN. R7 chỉ đóng khi violation cha đã final | CP8 duyệt; E2E 137/137 (hai lần liên tiếp) |
-| VE-P5 | Verified escrow P5 (ADR-038 D6, D7; `docs/escrow/01_DESIGN.md` §5, §6): chữ ký EIP-712 cho decide/approve/appeal của staff trên case dispute (`DISPUTE_DECISION_SIGNATURE=required`, mặc định off), sổ ví trọng tài (đăng ký bằng chữ ký domain riêng, admin khác duyệt, thu hồi không xoá), verify lại theo ví hiệu lực lúc nhận, đồng hồ demo theo `dev.clock_advanced` của escrow. Migration 0008. go-ethereum `v1.17.6` (chỉ `crypto`) | Chờ Checkpoint P5; usecase 85.5%, eip712 96%; E2E 158/158 (hai lần, không reset) |
+| VE-P5 | Verified escrow P5 (ADR-038 D6, D7; `docs/escrow/01_DESIGN.md` §5, §6): chữ ký EIP-712 cho decide/approve/appeal của staff trên case dispute (`DISPUTE_DECISION_SIGNATURE=required`, mặc định off), sổ ví trọng tài (đăng ký bằng chữ ký domain riêng, admin khác duyệt, thu hồi không xoá), verify lại theo ví hiệu lực lúc nhận, đồng hồ demo theo `dev.clock_advanced` của escrow. Migration 0008. go-ethereum `v1.17.6` (chỉ `crypto`) | Duyệt 06/11. Đầu P6 (`320266e` + migration 0009) thêm salt theo môi trường, chainId từ config, domain lưu theo từng chữ ký; hiệu lực ví theo giờ thật |
 | 9 | Hardening: `/metrics` (service + worker, gauge đọc từ DB: backlog theo status, SLA quá hạn, freeze, đồng thuận AI, anchor lag, outbox), dashboard Grafana `dispute.json`, scrape Prometheus, k8s manifest + configmap + secret mẫu, content policy **tạm** `v1-draft` (migration 0006, hash kiểm bằng test), RUNBOOK, k6 đọc, cập nhật spec M05 §6.5/§10 theo event thật | CP9 duyệt; usecase 85.2%, rules 100%; E2E 137/137; k6 200 rps p95 ≤ 3.5 ms; govulncheck 0 reachable; gosec 0 HIGH/MEDIUM |
 
 ### Phase 9 chi tiết (vừa làm)
@@ -188,7 +188,7 @@ Thêm các test: reporter có 3 strike bị bỏ qua, confirm, staff là reporte
 | Outbox relay + deadline job + server metrics của worker | `cmd/dispute-worker` |
 | Metrics (counter/gauge/histogram), middleware HTTP | `internal/metrics/metrics.go`, `internal/handler/metrics.go` |
 | Gauge vận hành (backlog, SLA, AI, anchor, outbox) | `internal/repository/ops.go` |
-| Schema | `migrations/0001…0008` (0006 = policy `v1-draft`, 0007 = view admin, 0008 = ví + chữ ký + dev clock) |
+| Schema | `migrations/0001…0009` (0006 = policy `v1-draft`, 0007 = view admin, 0008 = ví + chữ ký + dev clock, 0009 = domain theo từng chữ ký) |
 | Dashboard / scrape / k8s | `monitoring/grafana/dashboards/dispute.json`, `monitoring/prometheus/prometheus.yml`, `infrastructure/k8s/{deployments,services,configmaps}/dispute-*` |
 | Load test | `scripts/k6/dispute_read_load.js` |
 
@@ -235,7 +235,7 @@ Thêm các test: reporter có 3 strike bị bỏ qua, confirm, staff là reporte
 - Anchoring: `ANCHOR_INTERVAL` 10m, `ANCHOR_RETRY_AFTER` 15m, `EXPLORER_URL` (mặc định snowtrace testnet).
 - Mail: `SMTP_HOST` (bắt buộc ở production), `SMTP_PORT/FROM/USER/PASS`, `PUBLIC_WEB_URL`.
 - Khoá: `DISPUTE_DATA_KEY` (bắt buộc ở production; dẫn xuất ra khoá HMAC cho email/IP và khoá ký link staff).
-- Chữ ký: `DISPUTE_DECISION_SIGNATURE` = `off` (mặc định) | `required`; giá trị khác thì không khởi động. Đồng hồ demo chỉ khi `APP_ENV` (đọc thô) là `development` hoặc `test`.
+- Chữ ký: `DISPUTE_DECISION_SIGNATURE` = `off` (mặc định) | `required`; giá trị khác thì không khởi động. Đồng hồ demo chỉ khi `APP_ENV` (đọc thô) là `development` hoặc `test`. Domain EIP-712: `EIP712_CHAIN_ID` (mặc định 43113; phải trùng chain mà web cho ví ký) và salt `keccak256("prova:" + APP_ENV)`. Chữ ký của môi trường khác không verify được. Mỗi chữ ký lưu `chain_id` + `domain_salt` (migration 0009) và verify lại theo giá trị đã lưu. `required` mà `APP_ENV` rỗng thì không khởi động. Hiệu lực ví, `signed_at` và deadline chữ ký theo giờ thật, không theo đồng hồ demo (ADR-038 D6).
 
 Các con số trên đều là tham số `[GIẢ ĐỊNH]`, chưa chốt pháp lý.
 
@@ -272,6 +272,18 @@ Các con số trên đều là tham số `[GIẢ ĐỊNH]`, chưa chốt pháp l
 - **Trộn đồng hồ (P5):** quyết định ghi theo giờ demo, evidence ghi theo giờ thật → evidence mới bị coi là "trước quyết định", appeal 400 (E2E, offset chỉ 2 s). Đã sửa: evidence và report cũng dùng `Clock`; test `TestClock_CaseEvidenceReportsShareTheDemoClock`. Helper test `advanceUntil` trả lại đồng hồ cũ, không gán `time.Now`.
 - **Down `0008` cố ý từ chối khi đã có ví** (mất sổ ví thì quyết định đã ký không verify lại được). Lệnh down bị từ chối để DB ở trạng thái dirty; khôi phục bằng `migrate ... force 8`.
 - **Ví E2E sinh mới mỗi lần chạy:** index `uq_arbiter_address_live` chặn cùng địa chỉ còn sống; `e2e_dispute.py` ký bằng `cast` (Foundry) với khoá ngẫu nhiên.
+- **Chữ ký dev trước `320266e` không verify được** (domain chưa có salt). Migration `0009` thêm `chain_id`/`domain_salt` cho mỗi chữ ký và verify theo giá trị đã lưu; dòng cũ có NULL nên báo "không verify được". Dọn **chỉ trên DB dev/E2E** (bỏ qua trigger append-only trong một transaction; không bao giờ chạy trên staging/production):
+
+  ```bash
+  docker compose exec -T postgres psql -U freelance -d freelance -v ON_ERROR_STOP=1 <<'SQL'   # stack E2E: docker exec -i p3e2e-postgres-1 ...
+  BEGIN;
+  SET LOCAL session_replication_role = replica;
+  DELETE FROM dispute.decision_signatures WHERE domain_salt IS NULL;
+  COMMIT;
+  SQL
+  ```
+
+  Event `decision_signed` của các case đó vẫn nằm trong hash chain; chỉ dòng chữ ký mất.
 - **Clawback thủ công trước đó có thể đã vét hết holdback** (→ CLAWED_BACK); khi đó enforcement không clawback nữa (chỉ đơn còn HELD). Test muốn nhánh clawback thì clawback trước ít hơn holdback.
 
 ## 7. Việc còn mở
@@ -286,7 +298,7 @@ Các con số trên đều là tham số `[GIẢ ĐỊNH]`, chưa chốt pháp l
   - Backfill `dispute.assets` cho asset niêm yết trước khi deploy.
   - escrow-service rate limit theo `c.IP()`.
   - Phase 6: đơn AWAITING_PAYMENT của asset bị gỡ (để hết hạn tự nhiên); đơn đang DISPUTED do buyer mở không gắn R7; burn NFT on-chain; buyer đã mua mất quyền tải; access token còn sống ≤ 15' sau suspend; thưởng reporter (D3) → badge M02.
-- **Verified escrow P5 còn mở:** chữ ký cho case `violation` (backlog theo 01_DESIGN §6); trang web ký + đăng ký ví đã có (`apps/web/app/components/admin/DisputeConsoleView.tsx`, `ArbiterWalletsView.tsx`: Prova Admin cho ADMIN, dashboard cho MODERATOR), trang của các bên `apps/web/app/components/marketplace/MyCasesView.tsx`, trang kiểm chứng `/verify` (P9a); `GET /cases/:no` trả thêm `now` (giờ nghiệp vụ) để web đếm ngược đúng khi đồng hồ demo chạy trước; E2E với `DISPUTE_DECISION_SIGNATURE=required` trên stack (P10); `amqp091-go v1.13.0` có GO-2026-6700 (code có gọi `Dial`), có ở **mọi** service từ trước P5, bản sửa `v1.14.0` cần owner duyệt nâng dependency.
+- **Verified escrow P5 còn mở:** chữ ký cho case `violation` (backlog theo 01_DESIGN §6); trang web ký + đăng ký ví đã có (`apps/web/app/components/admin/DisputeConsoleView.tsx`, `ArbiterWalletsView.tsx`: Prova Admin cho ADMIN, dashboard cho MODERATOR), trang của các bên `apps/web/app/components/marketplace/MyCasesView.tsx`, trang kiểm chứng `/verify` (P9a); `GET /cases/:no` trả thêm `now` (giờ nghiệp vụ) để web đếm ngược đúng khi đồng hồ demo chạy trước; E2E với `DISPUTE_DECISION_SIGNATURE=required` trên stack (P10); `amqp091-go` đã nâng `v1.14.0` (GO-2026-6700, PR #68).
 - **Phải làm trước demo/người dùng thật:** policy đang hiệu lực là `v1-draft` (bản tạm, chưa rà soát pháp lý). Cần bản đã rà soát → `v1` (file mới + migration mới, không sửa bản draft).
 - **Hoãn ở Phase 9:** Helm chart (dùng manifest thuần như M03/M05); alert rules Prometheus (mới có gợi ý trong RUNBOOK); API gỡ suspend (RUNBOOK có SQL thủ công); load test ghi (report/evidence) và load với dataset lớn (k6 chạy trên ~180 case).
 - **Phase 8 chưa xử lý:** seller bị suspend do một vụ *khác* đóng trong lúc vụ này còn tính strike, rồi vụ này bị lật → không tự gỡ suspend (admin gỡ tay); không four-eyes cho appeal vượt ngưỡng tiền.

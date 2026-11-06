@@ -121,7 +121,7 @@ export interface ArbiterWallet {
 
 /** What the server returns from a typed-data endpoint: everything but nonce and deadline. */
 export interface ServerTypedData {
-  domain: { name: string; version: string; chainId: number };
+  domain: { name: string; version: string; chainId: number; salt: `0x${string}` };
   types: Record<string, { name: string; type: string }[]>;
   primaryType: string;
   message: Record<string, string | number>;

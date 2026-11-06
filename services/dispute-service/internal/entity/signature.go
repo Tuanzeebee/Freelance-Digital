@@ -57,4 +57,8 @@ type DecisionSignature struct {
 	TypedDataHash   []byte
 	Signature       []byte
 	SignedAt        time.Time
+	// ChainID and DomainSalt: the EIP-712 domain the signature was verified
+	// under. DomainSalt is nil on rows signed before migration 0009.
+	ChainID    int64
+	DomainSalt []byte
 }

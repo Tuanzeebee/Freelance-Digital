@@ -4,9 +4,9 @@ import { hashTypedData, recoverTypedDataAddress } from 'viem';
 import { b64ToHex, newNonce, signActionFor, signatureDeadline, toSignable, type ServerTypedData } from './disputes';
 
 // The same vector services/dispute-service/internal/eip712/eip712_test.go pins
-// (digest and Anvil #1 signature produced with viem outside the repo).
+// (chain 43113, the "test" environment salt; digest and Anvil #1 signature produced with viem outside the repo).
 const decisionTD: ServerTypedData = {
-  domain: { name: 'Prova dispute-service', version: '1', chainId: 43113 },
+  domain: { name: 'Prova dispute-service', version: '1', chainId: 43113, salt: '0x1b2d0b1e1e1f92535058c26c3a6dd7a699ab7341a7e919be2e81711d0760722a' },
   types: {
     DisputeDecision: [
       { name: 'caseId', type: 'bytes32' }, { name: 'action', type: 'uint8' }, { name: 'outcome', type: 'uint8' },
@@ -28,10 +28,10 @@ const decisionTD: ServerTypedData = {
 describe('toSignable', () => {
   it('toSignable_GoVector_HashesToTheServerDigest', async () => {
     const td = toSignable(decisionTD, '123456789012345678901234567890', 1793851200);
-    expect(hashTypedData(td as never)).toBe('0x0749a5a70dbaa874758c1d8058c2afddcab6ee5f365897e9cb0f5cabc08f7230');
+    expect(hashTypedData(td as never)).toBe('0x196d95c50f1f382b472a40bfff7c018a34172641d7b8ab7eab22421511510aa8');
     const signer = await recoverTypedDataAddress({
       ...td,
-      signature: '0xfa6568a9156e7757b68428f2aeb92cb550f38a23fa068f7eaf788c1f17a9097467fc00791d6210053590bacbcac1b40047dd529b46a59c26752bc757f5a6e9021b',
+      signature: '0x55ecb6be60bdafc27a867b0ea1454bc38f0a525a4741ac8b528c441cc23dd9b9096ebdb71e7002faba441c2c13581737afa4c006c8431b9a95761dfbcf3bbfbd1b',
     });
     expect(signer).toBe('0x70997970C51812dc3A010C7d01b50e0d17dc79C8');
   });

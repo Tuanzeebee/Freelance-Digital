@@ -32,6 +32,12 @@ var (
 // signatureTTL: a signature's deadline is at most this far ahead (real time).
 const signatureTTL = 15 * time.Minute
 
+// realNow is the clock of everything security-related (ADR-038 D7): wallet
+// validity (registered_at, valid_from, revoked_at), when a signature was
+// received (signed_at) and its deadline. The demo clock only moves business
+// deadlines, so advancing it can never make a revoked wallet valid again.
+func realNow() time.Time { return time.Now().UTC().Truncate(time.Microsecond) }
+
 // Signed is a staff EIP-712 signature as sent with a decide/approve call.
 type Signed struct {
 	Nonce        string // decimal, client-chosen (128-bit random)
@@ -120,12 +126,13 @@ func (u *CaseUsecase) verifySigned(ctx context.Context, tx *repository.Tx, v Vie
 	}
 	d := decisionFor(c, action, outcome, evidence)
 	d.Nonce, d.Deadline = nonce, big.NewInt(sig.Deadline)
-	h := d.Digest()
+	h := d.Digest(u.cfg.Domains.Decision)
 	addr, err := eip712.Recover(h, sigBytes)
 	if err != nil {
 		return ErrBadSignature
 	}
-	w, err := tx.ActiveWallet(ctx, v.AccountID, eip712.Lower(addr), now)
+	received := realNow()
+	w, err := tx.ActiveWallet(ctx, v.AccountID, eip712.Lower(addr), received)
 	if errors.Is(err, repository.ErrNotFound) {
 		return ErrSignerNotAllowed
 	}
@@ -135,7 +142,8 @@ func (u *CaseUsecase) verifySigned(ctx context.Context, tx *repository.Tx, v Vie
 	if err := tx.InsertDecisionSignature(ctx, &entity.DecisionSignature{ID: uuid.New(), CaseID: c.ID, Action: action,
 		SignerAccount: v.AccountID, ArbiterWalletID: w.ID, SignerAddress: w.Address, Outcome: d.Outcome, Amount: d.Amount,
 		Currency: d.Currency, EvidenceHash: evidence[:], Nonce: nonce, Deadline: sig.Deadline, TypedDataHash: h[:],
-		Signature: sigBytes, SignedAt: now}); err != nil {
+		Signature: sigBytes, SignedAt: received, ChainID: u.cfg.Domains.Decision.ChainID,
+		DomainSalt: u.cfg.Domains.Decision.Salt[:]}); err != nil {
 		if errors.Is(err, repository.ErrNonceReused) {
 			return ErrNonceReused
 		}
@@ -171,7 +179,7 @@ func (u *CaseUsecase) DecisionTypedData(ctx context.Context, v Viewer, caseNo, a
 		if err != nil {
 			return err
 		}
-		out = eip712.DecisionTypedData(decisionFor(c, code, outcome, evidence))
+		out = eip712.DecisionTypedData(u.cfg.Domains.Decision, decisionFor(c, code, outcome, evidence))
 		return nil
 	})
 	return out, err
@@ -221,12 +229,21 @@ func (u *CaseUsecase) VerifyStoredSignatures(ctx context.Context, v Viewer, case
 	return out, nil
 }
 
+// verifyOne checks a stored signature under the domain stored with it (chainId
+// + salt), not the current config: changing EIP712_CHAIN_ID or APP_ENV later
+// must not invalidate past rulings.
 func (u *CaseUsecase) verifyOne(ctx context.Context, s *entity.DecisionSignature) (string, error) {
+	if len(s.DomainSalt) != 32 || s.ChainID <= 0 {
+		return "signed before the domain was recorded (pre-0009 dev data); not verifiable", nil
+	}
+	dom := u.cfg.Domains.Decision // name + version are fixed in code
+	dom.ChainID = s.ChainID
+	copy(dom.Salt[:], s.DomainSalt)
 	var ev [32]byte
 	copy(ev[:], s.EvidenceHash)
 	d := eip712.Decision{CaseID: s.CaseID, Action: s.Action, Outcome: s.Outcome, Amount: s.Amount, Currency: s.Currency,
 		EvidenceHash: ev, Nonce: s.Nonce, Deadline: big.NewInt(s.Deadline)}
-	h := d.Digest()
+	h := d.Digest(dom)
 	if string(h[:]) != string(s.TypedDataHash) {
 		return "stored fields do not hash to the stored typed-data hash", nil
 	}
@@ -270,12 +287,12 @@ func (u *CaseUsecase) RegisterWallet(ctx context.Context, v Viewer, wallet, nonc
 	}
 	addr := common.HexToAddress(wallet)
 	signer, err := eip712.Recover(eip712.Registration{AccountID: v.AccountID, Wallet: addr, Nonce: n,
-		Deadline: big.NewInt(deadline)}.Digest(), sigBytes)
+		Deadline: big.NewInt(deadline)}.Digest(u.cfg.Domains.Registration), sigBytes)
 	if err != nil || signer != addr {
 		return nil, ErrSignerNotAllowed // not signed by the wallet being registered
 	}
 	w := &entity.ArbiterWallet{ID: uuid.New(), AccountID: v.AccountID, Address: eip712.Lower(addr), RegNonce: n,
-		RegDeadline: time.Unix(deadline, 0).UTC(), ProofSig: sigBytes, RegisteredAt: u.now().UTC().Truncate(time.Microsecond)}
+		RegDeadline: time.Unix(deadline, 0).UTC(), ProofSig: sigBytes, RegisteredAt: realNow()}
 	err = u.store.InTx(ctx, func(tx *repository.Tx) error { return tx.InsertArbiterWallet(ctx, w) })
 	switch {
 	case errors.Is(err, repository.ErrNonceReused):
@@ -297,7 +314,7 @@ func (u *CaseUsecase) RegistrationTypedData(v Viewer, wallet string) (map[string
 	if !common.IsHexAddress(wallet) {
 		return nil, fmt.Errorf("%w: wallet must be a 0x address", ErrValidation)
 	}
-	return eip712.RegistrationTypedData(v.AccountID, common.HexToAddress(wallet)), nil
+	return eip712.RegistrationTypedData(u.cfg.Domains.Registration, v.AccountID, common.HexToAddress(wallet)), nil
 }
 
 // ApproveWallet is a second admin making a pending wallet valid from now.
@@ -342,7 +359,7 @@ func (u *CaseUsecase) onWallet(ctx context.Context, v Viewer, id uuid.UUID,
 		if err != nil {
 			return err
 		}
-		if err := fn(w, u.now().UTC().Truncate(time.Microsecond)); err != nil {
+		if err := fn(w, realNow()); err != nil {
 			return err
 		}
 		out = w
