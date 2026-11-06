@@ -3,6 +3,9 @@
 # image gets the same dependency versions as local dev. Context filter:
 # apps/web/Dockerfile.dockerignore.
 FROM node:20-alpine AS deps
+# Native addons with no linux-arm64-musl prebuild (bufferutil, used by ws) compile at
+# install time on arm64 images (ADR-039). Build stages only; the runner stays without them.
+RUN apk add --no-cache python3 make g++
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/web/package.json apps/web/
