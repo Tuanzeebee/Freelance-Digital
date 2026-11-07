@@ -10,6 +10,7 @@ import { ArrowLeft, Download, Loader2, Mail, ShieldCheck, Wallet, X } from 'luci
 import { useAccount, useConnect, useSignMessage, useSwitchChain } from 'wagmi';
 
 import { errorMessage } from '@/lib/api';
+import type { LoginHandoff } from '@/lib/nav';
 import { privyLogout } from '@/lib/privy';
 import { Session, isFreshAccount, legacyProfile, needsOnboarding, siweLogin, verifyMfa } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
@@ -41,6 +42,13 @@ interface AuthViewProps {
   onBack: () => void;
   onAuthSuccess?: (user: AuthUserData) => void;
   isModal?: boolean;
+  /**
+   * Landing domain (ADR-039): takes the picked method to the workspace domain and returns
+   * true; false means sign in right here.
+   */
+  onHandoff?: (h: LoginHandoff) => boolean;
+  /** Workspace domain: the method picked on the landing domain, started once on open. */
+  autoStart?: LoginHandoff | null;
 }
 
 type Step = 'email' | 'otp' | 'mfa';
@@ -82,7 +90,7 @@ function GithubIcon() {
   );
 }
 
-export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }: AuthViewProps) {
+export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true, onHandoff, autoStart }: AuthViewProps) {
   const vn = lang === 'VN';
   const tr = (a: string, b: string) => (vn ? a : b);
   const privy = useContext(PrivyLoginContext);
@@ -154,6 +162,7 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
 
   const walletLogin = (w: SupportedWallet, connector: (typeof connectors)[number]) =>
     run(w.id, async () => {
+      if (onHandoff?.({ method: w.id })) return;
       if (walletLoginInFlight) throw Object.assign(new Error('Wallet request pending'), { code: -32002 });
       walletLoginInFlight = true;
       pendingWalletBrand.current = null;
@@ -181,15 +190,47 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
       }
     });
 
-  const sendCode = () =>
+  const sendCode = (to = email.trim()) =>
     run('send', async () => {
-      if (!/^\S+@\S+\.\S+$/.test(email.trim())) throw new Error(tr('Email không hợp lệ.', 'Invalid email address.'));
-      await privy?.sendEmailCode(email.trim());
+      if (!/^\S+@\S+\.\S+$/.test(to)) throw new Error(tr('Email không hợp lệ.', 'Invalid email address.'));
+      if (onHandoff?.({ method: 'email', email: to })) return;
+      await privy?.sendEmailCode(to);
       setCode('');
       setStep('otp');
       setCooldown(RESEND_COOLDOWN_S);
-      setInfo(tr(`Đã gửi mã 6 số tới ${email.trim()}.`, `We sent a 6-digit code to ${email.trim()}.`));
+      setInfo(tr(`Đã gửi mã 6 số tới ${to}.`, `We sent a 6-digit code to ${to}.`));
     });
+
+  const oauthLogin = (p: 'google' | 'github') =>
+    run(p, async () => {
+      if (onHandoff?.({ method: p })) return;
+      await (p === 'google' ? privy?.loginWithGoogle() : privy?.loginWithGithub());
+    });
+
+  // Started once, as soon as what it needs is there: the Privy SDK, or the wallet's connector.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!autoStart || autoStarted.current) return;
+    const m = autoStart.method;
+    if (m === 'google' || m === 'github' || m === 'email') {
+      if (!privy?.ready) return;
+      autoStarted.current = true;
+      if (m === 'email') {
+        // Once, from a URL read after mount: the form shows the address the code went to.
+        /* eslint-disable react-hooks/set-state-in-effect */
+        setTab('email');
+        setEmail(autoStart.email);
+        /* eslint-enable react-hooks/set-state-in-effect */
+        void sendCode(autoStart.email);
+      } else void oauthLogin(m);
+      return;
+    }
+    const pick = wallets.find((c) => c.wallet.id === m && c.connector);
+    if (!pick?.connector) return; // its extension may still be announcing itself
+    autoStarted.current = true;
+    void walletLogin(pick.wallet, pick.connector);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reruns until it has started once
+  }, [autoStart, privy?.ready, connectors]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -337,7 +378,7 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
               <button type="button" onClick={() => { setStep('email'); setError(null); setInfo(null); }} className="inline-flex items-center gap-1 font-bold text-text-muted hover:text-text-primary cursor-pointer">
                 <ArrowLeft className="w-3.5 h-3.5" /> {tr('Đổi email', 'Change email')}
               </button>
-              <button type="button" disabled={!!busy || cooldown > 0} onClick={sendCode} className="font-extrabold text-blue-600 hover:underline disabled:text-text-muted disabled:no-underline cursor-pointer">
+              <button type="button" disabled={!!busy || cooldown > 0} onClick={() => sendCode()}className="font-extrabold text-blue-600 hover:underline disabled:text-text-muted disabled:no-underline cursor-pointer">
                 {cooldown > 0 ? tr(`Gửi lại sau ${cooldown}s`, `Resend in ${cooldown}s`) : tr('Gửi lại mã', 'Resend code')}
               </button>
             </div>
@@ -354,7 +395,7 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true }
           </div>
           <div className="grid grid-cols-2 gap-2">
             {([['google', 'Google', <GoogleIcon key="g" />], ['github', 'GitHub', <GithubIcon key="gh" />]] as const).map(([p, label, icon]) => (
-              <button key={p} onClick={() => run(p, p === 'google' ? privy.loginWithGoogle : privy.loginWithGithub)} disabled={!!busy} className={`${rowBtn} justify-center`}>
+              <button key={p} onClick={() => oauthLogin(p)}disabled={!!busy} className={`${rowBtn} justify-center`}>
                 {busy === p ? <Loader2 className="w-5 h-5 animate-spin" /> : icon}
                 <span className="text-sm font-extrabold text-text-primary">{label}</span>
               </button>

@@ -29,7 +29,7 @@ import PrivyLoginGate from '../auth/PrivyLoginGate';
 import { canSell, completeOnboarding, getSession, isAdmin, legacyProfile, logout, needsOnboarding, restoreSession } from '@/lib/session';
 import { setApiLang } from '@/lib/api';
 import { PRIVY_ENABLED } from '@/lib/privy';
-import { landingRedirect, readNav, workspaceHint, workspaceRedirect, writeNav } from '@/lib/nav';
+import { landingRedirect, loginHandoffUrl, readLoginHandoff, readNav, workspaceHint, workspaceRedirect, writeNav, type LoginHandoff } from '@/lib/nav';
 import { dropWalletParam, LOGIN_WALLET_PARAM, walletFromUrl } from '@/lib/wallets';
 import FloatingScrollButton from './FloatingScrollButton';
 import DashboardHeader from '../workspace/DashboardHeader';
@@ -86,6 +86,8 @@ export default function ClientLayout() {
     setViewState((view === 'dashboard' || view === 'admin') && s && needsOnboarding(s) ? 'onboarding' : view);
   };
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  // Workspace domain: the sign-in method the landing domain handed over (ADR-039).
+  const [loginHandoff, setLoginHandoff] = useState<LoginHandoff | null>(null);
 
   const [onboardingInitialRole, setOnboardingInitialRole] = useState<'client' | 'freelancer' | 'admin'>('freelancer');
   const [onboardingInitialTab, setOnboardingInitialTab] = useState<string>('job-recommendations');
@@ -214,6 +216,8 @@ export default function ClientLayout() {
     if (view && !SIGNED_IN_VIEWS.includes(view)) setCurrentView(view);
     // Back from the wallet install guide's reload (?wallet=): reopen sign-in over this same page.
     const loginWallet = walletFromUrl(LOGIN_WALLET_PARAM);
+    // Workspace domain: the sign-in method picked on the landing domain (ADR-039).
+    const handoff = readLoginHandoff();
     void restoreSession().then((s) => {
       setIsLoading(false);
       // Back from /oauth/callback: route the fresh session like a modal sign-in.
@@ -245,6 +249,10 @@ export default function ClientLayout() {
         if (s) dropWalletParam(LOGIN_WALLET_PARAM); // already signed in (e.g. in another tab)
         else setIsAuthModalOpen(true); // AuthView reads and drops the parameter
       }
+      if (handoff && !s) {
+        setLoginHandoff(handoff);
+        setIsAuthModalOpen(true);
+      }
       navReady.current = true;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -258,13 +266,19 @@ export default function ClientLayout() {
       : { v: currentView === 'landing' ? '' : currentView, role: '', tab: '', job: '' });
   }, [currentView]);
 
-  // Landing domain (ADR-039): sign-in and every signed-in screen move to the workspace origin,
-  // whose ?v=dashboard opens the workspace or asks to sign in.
+  // Landing domain (ADR-039): every signed-in screen moves to the workspace origin, whose
+  // ?v=dashboard opens the workspace or asks to sign in. Sign-in opens here; the method picked
+  // in it moves there (handOffLogin) and starts again (loginHandoff).
   useEffect(() => {
     const to = workspaceRedirect(process.env.NEXT_PUBLIC_APP_URL, window.location.origin,
-      isAuthModalOpen || SIGNED_IN_VIEWS.includes(currentView));
+      SIGNED_IN_VIEWS.includes(currentView));
     if (to) window.location.assign(to);
-  }, [isAuthModalOpen, currentView]);
+  }, [currentView]);
+  const handOffLogin = (h: LoginHandoff) => {
+    const to = loginHandoffUrl(process.env.NEXT_PUBLIC_APP_URL, window.location.origin, h);
+    if (to) window.location.assign(to);
+    return !!to;
+  };
 
   // Workspace domain (ADR-039): the landing page lives on its own domain. URL to go back to it
   // (ws says whether this domain still holds a session), or null when it is this origin.
@@ -556,8 +570,11 @@ export default function ClientLayout() {
         <AuthView
           lang={lang}
           isModal={true}
+          onHandoff={handOffLogin}
+          autoStart={loginHandoff}
           onBack={() => {
             setIsAuthModalOpen(false);
+            setLoginHandoff(null);
             // Workspace domain, signed out: closing sign-in goes back to the landing domain.
             const to = currentView === 'landing' || currentView === 'login' || currentView === 'register' ? landingUrl(false) : null;
             if (to) window.location.assign(to);
@@ -567,6 +584,7 @@ export default function ClientLayout() {
           }}
           onAuthSuccess={(userData) => {
             setIsAuthModalOpen(false);
+            setLoginHandoff(null);
             handleAuthSuccess(userData);
           }}
         />
@@ -628,7 +646,12 @@ export default function ClientLayout() {
             onDocsClick={() => navigateWithLoading('docs', 'Đang truy xuất tài liệu kỹ thuật...', 'Compiling secure documentation and developer guides...')}
             onProfileClick={() => navigateWithLoading('dashboard', 'Đang truy cập tài liệu hồ sơ của bạn...', 'Accessing secure client profile metrics...')}
             onPricingClick={() => navigateWithLoading('pricing', 'Đang tải bảng giá và các gói dịch vụ...', 'Loading pricing plans and escrow tiers...')}
-            onAuthClick={() => setIsAuthModalOpen(true)}
+            onAuthClick={() => {
+              // "Vào workspace": the session is already there, so no sign-in to show.
+              const to = workspaceSignedIn && workspaceRedirect(process.env.NEXT_PUBLIC_APP_URL, window.location.origin, true);
+              if (to) window.location.assign(to);
+              else setIsAuthModalOpen(true);
+            }}
             workspaceSignedIn={workspaceSignedIn}
           />
         )

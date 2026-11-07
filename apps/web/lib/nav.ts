@@ -3,6 +3,8 @@
 // data: the screen refetches what it shows. replaceState, so Back is unchanged.
 import { useEffect, useRef } from 'react';
 
+import { SUPPORTED_WALLETS, type SupportedWallet } from './wallets';
+
 export interface NavState {
   /** ClientLayout view (dashboard, pricing, …). */
   v?: string;
@@ -59,6 +61,37 @@ export function workspaceRedirect(appUrl: string | undefined, origin: string, wa
   if (!appUrl || !wantsWorkspace) return null;
   const app = new URL(appUrl).origin;
   return app === origin ? null : `${app}/?v=dashboard`;
+}
+
+/** A sign-in method picked on the landing domain, started again on the workspace domain. */
+export type LoginHandoff =
+  | { method: 'google' | 'github' }
+  | { method: 'email'; email: string }
+  | { method: SupportedWallet['id'] };
+
+const HANDOFF_METHODS: readonly string[] = ['google', 'github', 'email', ...SUPPORTED_WALLETS.map((w) => w.id)];
+
+/**
+ * Landing domain: where to carry the picked method (`?login=`; the address goes in the
+ * fragment, which never reaches a server log), or null when sign-in happens on this origin.
+ */
+export function loginHandoffUrl(appUrl: string | undefined, origin: string, h: LoginHandoff): string | null {
+  const base = workspaceRedirect(appUrl, origin, true);
+  if (!base) return null;
+  return `${base}&login=${h.method}${h.method === 'email' ? `#email=${encodeURIComponent(h.email)}` : ''}`;
+}
+
+/** Workspace domain: the method the landing domain handed over, consumed from the URL. */
+export function readLoginHandoff(): LoginHandoff | null {
+  const url = new URL(window.location.href);
+  const method = url.searchParams.get('login');
+  if (method === null) return null;
+  const email = new URLSearchParams(url.hash.slice(1)).get('email') ?? '';
+  url.searchParams.delete('login');
+  url.hash = '';
+  window.history.replaceState(window.history.state, '', url.toString());
+  if (!HANDOFF_METHODS.includes(method) || (method === 'email' && !email)) return null;
+  return (method === 'email' ? { method, email } : { method }) as LoginHandoff;
 }
 
 /** Workspace domain's way back to the landing page; ws tells it whether a session is open there. */
