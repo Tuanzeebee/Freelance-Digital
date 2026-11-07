@@ -58,6 +58,8 @@ interface HeaderProps {
   isMobileMenuOpen: boolean;
   setIsMobileMenuOpen: (open: boolean) => void;
   onAuthClick?: (mode: 'login' | 'register') => void;
+  /** Landing domain: the workspace domain has a session, so the sign-in button opens the workspace. */
+  workspaceSignedIn?: boolean;
   onHomeClick?: () => void;
   onProductsClick?: () => void;
   onPricingClick?: () => void;
@@ -82,6 +84,7 @@ export default function Header({
   isMobileMenuOpen,
   setIsMobileMenuOpen,
   onAuthClick,
+  workspaceSignedIn = false,
   onHomeClick,
   onProductsClick,
   onPricingClick,
@@ -413,7 +416,7 @@ export default function Header({
                 onClick={() => { if (onAuthClick) onAuthClick('login'); }}
                 className="text-sm sm:text-[15px] font-bold px-5 py-2 rounded-full transition-all shadow-xs cursor-pointer active:scale-95 tracking-[-0.01em] bg-brand-cobalt hover:bg-[#0042D0] text-white shadow-brand-cobalt/20"
               >
-                {lang === 'EN' ? 'Login' : 'Đăng nhập'}
+                {workspaceSignedIn ? (lang === 'EN' ? 'Open workspace' : 'Vào workspace') : lang === 'EN' ? 'Login' : 'Đăng nhập'}
               </button>
             </div>
           )}
@@ -613,7 +616,7 @@ export default function Header({
                       onClick={() => { setIsMobileMenuOpen(false); if (onAuthClick) onAuthClick('login'); }}
                       className="w-full flex items-center justify-center bg-brand-cobalt hover:bg-[#0042D0] py-3.5 text-white font-bold text-base rounded-xl transition-all shadow-md shadow-[#0052FF]/15 cursor-pointer"
                     >
-                      {lang === 'EN' ? 'Login' : 'Đăng nhập'}
+                      {workspaceSignedIn ? (lang === 'EN' ? 'Open workspace' : 'Vào workspace') : lang === 'EN' ? 'Login' : 'Đăng nhập'}
                     </button>
                   </>
                 )}

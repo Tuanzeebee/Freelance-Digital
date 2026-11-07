@@ -58,6 +58,7 @@ baked into the images:
 |---|---|
 | `NEXT_PUBLIC_PRIVY_APP_ID` | Privy app id |
 | `NEXT_PUBLIC_APP_URL` | workspace origin, e.g. `https://provaspace.app` (ADR-039; empty = one domain) |
+| `NEXT_PUBLIC_LANDING_URL` | landing origin, e.g. `https://provaspace.me`: Home and sign-out on the workspace go back there |
 | `IMAGE_PLATFORMS` | the servers' CPU: `linux/arm64` (Oracle A1), default `linux/amd64` |
 | `STAGING_DEPLOY_ENABLED` | `true` once the `staging` Environment above is filled |
 
@@ -95,6 +96,7 @@ One Oracle Cloud A1 Flex VM (ARM64, 2 OCPU, 12 GB, 100 GB, Ubuntu 24.04 aarch64)
    and GitHub OAuth apps → the two redirect URLs above.
 5. **GitHub**: the `staging` Environment's secrets, and repository variables
    `IMAGE_PLATFORMS=linux/arm64`, `NEXT_PUBLIC_APP_URL=https://provaspace.app`,
+   `NEXT_PUBLIC_LANDING_URL=https://provaspace.me`,
    `STAGING_DEPLOY_ENABLED=true` (tables above). Then push to main, or Actions →
    CD - Staging → Run workflow (branch `main`). Variables are read when a run starts, so
    after changing one, start a new run rather than re-running an old one.

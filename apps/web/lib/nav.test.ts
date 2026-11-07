@@ -1,7 +1,28 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 
-import { readNav, requestOpen, useOpenRequests, workspaceRedirect, writeNav } from './nav';
+import { landingRedirect, readNav, requestOpen, useOpenRequests, workspaceHint, workspaceRedirect, writeNav } from './nav';
+
+describe('landingRedirect + workspaceHint (workspace domain hands Home/logout back, ADR-039)', () => {
+  afterEach(() => { window.history.replaceState(null, '', '/'); localStorage.clear(); });
+  it('TestLandingRedirect_WorkspaceOrigin_GoesToLandingWithHint', () => {
+    expect(landingRedirect('https://provaspace.me', 'https://provaspace.app', true)).toBe('https://provaspace.me/?ws=1');
+    expect(landingRedirect('https://provaspace.me/', 'https://provaspace.app', false)).toBe('https://provaspace.me/?ws=0');
+  });
+  it('TestLandingRedirect_LandingOriginOrUnset_Stays', () => {
+    expect(landingRedirect('https://provaspace.me', 'https://provaspace.me', true)).toBeNull();
+    expect(landingRedirect(undefined, 'http://localhost:3000', true)).toBeNull();
+  });
+  it('TestWorkspaceHint_WsParam_RememberedThenCleared', () => {
+    window.history.replaceState(null, '', '/?ws=1&x=2');
+    expect(workspaceHint()).toBe(true);
+    expect(window.location.search).toBe('?x=2');
+    expect(workspaceHint()).toBe(true); // a reload without the param keeps it
+    window.history.replaceState(null, '', '/?ws=0');
+    expect(workspaceHint()).toBe(false);
+    expect(window.location.search).toBe('');
+  });
+});
 
 describe('workspaceRedirect (landing domain hands sign-in to the workspace, ADR-039)', () => {
   const app = 'https://provaspace.app';
