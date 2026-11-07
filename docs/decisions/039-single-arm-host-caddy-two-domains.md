@@ -38,9 +38,14 @@ and kept in the `caddy-data` volume.
 - web, api-gateway and MinIO now bind 127.0.0.1. coturn stays public (UDP, ADR-034).
 
 **Landing → workspace.** `NEXT_PUBLIC_APP_URL` (repository variable, baked into the web
-image) names the workspace origin. On any other origin, opening sign-in or a signed-in
-screen sends the browser to `<APP_URL>/?v=dashboard` (`workspaceRedirect` in `lib/nav.ts`).
-Unset means one origin, as before (dev, E2E).
+image) names the workspace origin. On any other origin, a signed-in screen sends the browser
+to `<APP_URL>/?v=dashboard` (`workspaceRedirect` in `lib/nav.ts`). Sign-in opens on the
+landing domain. Only the method picked in it moves: `<APP_URL>/?v=dashboard&login=<method>`,
+with an email address in the fragment, which never reaches a server log
+(`loginHandoffUrl`/`readLoginHandoff`). The workspace domain starts that method once:
+Google/GitHub redirect to the provider, an email gets its code sent, a wallet connects as soon
+as its connector is announced. So the user first sees the workspace domain once they are signed
+in, or on the code step, or with a wallet prompt open. Unset means one origin, as before (dev, E2E).
 
 **Workspace → landing.** `NEXT_PUBLIC_LANDING_URL` names the landing origin. On the workspace
 domain, Home, sign-out (after the revoke request finishes) and closing sign-in while signed out

@@ -135,6 +135,8 @@ export function usePrivyLogin(onSession: (s: Session) => void, lang: 'VN' | 'EN'
   const view = authenticated || state.status === 'error' ? state : IDLE;
 
   return {
+    /** The SDK has loaded: a login started before this can fail. */
+    ready,
     status: view.status,
     mfaToken: view.mfaToken,
     error: view.status === 'error' ? errorMessage(view.err, lang) : undefined,

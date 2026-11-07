@@ -225,3 +225,61 @@ describe('AuthView wallet being installed (ADR-029)', () => {
     expect(window.location.search).toBe('?v=pricing');
   });
 });
+
+describe('AuthView across the two domains (ADR-039)', () => {
+  const metamask = { id: 'io.metamask', name: 'MetaMask' };
+  const privyLogin = (ready = true) => ({
+    ready, status: 'idle',
+    loginWithGoogle: vi.fn().mockResolvedValue(undefined),
+    loginWithGithub: vi.fn().mockResolvedValue(undefined),
+    sendEmailCode: vi.fn().mockResolvedValue(undefined),
+  }) as unknown as PrivyLogin;
+  const renderAuth = (privy: PrivyLogin, props: Partial<React.ComponentProps<typeof AuthView>>) =>
+    render(<PrivyLoginContext.Provider value={privy}><AuthView lang="EN" onBack={vi.fn()} {...props} /></PrivyLoginContext.Provider>);
+  beforeEach(() => { vi.clearAllMocks(); w.connectors.splice(0, w.connectors.length, metamask); });
+  afterEach(cleanup);
+
+  it('landing: the picked method is handed over instead of starting here', async () => {
+    const privy = privyLogin();
+    const onHandoff = vi.fn().mockReturnValue(true);
+    renderAuth(privy, { onHandoff });
+    fireEvent.click(screen.getByRole('button', { name: /Google/ }));
+    await waitFor(() => expect(onHandoff).toHaveBeenCalledWith({ method: 'google' }));
+    fireEvent.click(screen.getByRole('button', { name: /MetaMask/ }));
+    await waitFor(() => expect(onHandoff).toHaveBeenCalledWith({ method: 'metamask' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Email' }));
+    fireEvent.change(screen.getByPlaceholderText('email@example.com'), { target: { value: 'not-an-email' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send login code' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Invalid email'); // checked before leaving
+    fireEvent.change(screen.getByPlaceholderText('email@example.com'), { target: { value: 'me@x.vn' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send login code' }));
+    await waitFor(() => expect(onHandoff).toHaveBeenCalledWith({ method: 'email', email: 'me@x.vn' }));
+    expect(privy.loginWithGoogle).not.toHaveBeenCalled();
+    expect(privy.sendEmailCode).not.toHaveBeenCalled();
+    expect(w.connectAsync).not.toHaveBeenCalled();
+  });
+
+  it('workspace: a handed-over Google sign-in waits for the SDK, then starts once', async () => {
+    const notReady = privyLogin(false);
+    const view = renderAuth(notReady, { autoStart: { method: 'google' } });
+    expect(notReady.loginWithGoogle).not.toHaveBeenCalled();
+    const ready = privyLogin(true);
+    view.rerender(<PrivyLoginContext.Provider value={ready}><AuthView lang="EN" onBack={vi.fn()} autoStart={{ method: 'google' }} /></PrivyLoginContext.Provider>);
+    await waitFor(() => expect(ready.loginWithGoogle).toHaveBeenCalledTimes(1));
+    view.rerender(<PrivyLoginContext.Provider value={{ ...ready }}><AuthView lang="EN" onBack={vi.fn()} autoStart={{ method: 'google' }} /></PrivyLoginContext.Provider>);
+    expect(ready.loginWithGoogle).toHaveBeenCalledTimes(1);
+  });
+
+  it('workspace: a handed-over email gets its code sent and the code step shown', async () => {
+    const privy = privyLogin();
+    renderAuth(privy, { autoStart: { method: 'email', email: 'me@x.vn' } });
+    await waitFor(() => expect(privy.sendEmailCode).toHaveBeenCalledWith('me@x.vn'));
+    expect(await screen.findByLabelText('Verification code')).toBeTruthy();
+  });
+
+  it('workspace: a handed-over wallet connects once its connector is there', async () => {
+    w.connectAsync.mockReturnValue(new Promise(() => {}));
+    renderAuth(privyLogin(), { autoStart: { method: 'metamask' } });
+    await waitFor(() => expect(w.connectAsync).toHaveBeenCalledTimes(1));
+  });
+});

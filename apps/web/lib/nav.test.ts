@@ -1,7 +1,38 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 
-import { landingRedirect, readNav, requestOpen, useOpenRequests, workspaceHint, workspaceRedirect, writeNav } from './nav';
+import { landingRedirect, loginHandoffUrl, readLoginHandoff, readNav, requestOpen, useOpenRequests, workspaceHint, workspaceRedirect, writeNav } from './nav';
+
+describe('login handoff (method picked on the landing domain starts on the workspace, ADR-039)', () => {
+  afterEach(() => window.history.replaceState(null, '', '/'));
+  const app = 'https://provaspace.app';
+  it('TestLoginHandoffUrl_LandingOrigin_CarriesMethodAndEmailInFragment', () => {
+    expect(loginHandoffUrl(app, 'https://provaspace.me', { method: 'google' })).toBe('https://provaspace.app/?v=dashboard&login=google');
+    expect(loginHandoffUrl(app, 'https://provaspace.me', { method: 'email', email: 'a+b@x.vn' }))
+      .toBe('https://provaspace.app/?v=dashboard&login=email#email=a%2Bb%40x.vn');
+  });
+  it('TestLoginHandoffUrl_WorkspaceOriginOrUnset_SignsInHere', () => {
+    expect(loginHandoffUrl(app, app, { method: 'metamask' })).toBeNull();
+    expect(loginHandoffUrl(undefined, 'http://localhost:3000', { method: 'github' })).toBeNull();
+  });
+  it('TestReadLoginHandoff_RoundTrip_ConsumesTheUrl', () => {
+    const url = new URL(loginHandoffUrl(app, 'https://provaspace.me', { method: 'email', email: 'a+b@x.vn' })!);
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    expect(readLoginHandoff()).toEqual({ method: 'email', email: 'a+b@x.vn' });
+    expect(window.location.search).toBe('?v=dashboard');
+    expect(window.location.hash).toBe('');
+    expect(readLoginHandoff()).toBeNull();
+  });
+  it('TestReadLoginHandoff_UnknownMethodOrEmailWithoutAddress_Ignored', () => {
+    window.history.replaceState(null, '', '/?login=phantom');
+    expect(readLoginHandoff()).toBeNull();
+    expect(window.location.search).toBe('');
+    window.history.replaceState(null, '', '/?login=email');
+    expect(readLoginHandoff()).toBeNull();
+    window.history.replaceState(null, '', '/?login=okx');
+    expect(readLoginHandoff()).toEqual({ method: 'okx' });
+  });
+});
 
 describe('landingRedirect + workspaceHint (workspace domain hands Home/logout back, ADR-039)', () => {
   afterEach(() => { window.history.replaceState(null, '', '/'); localStorage.clear(); });
