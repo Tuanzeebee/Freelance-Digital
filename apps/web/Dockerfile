@@ -24,6 +24,9 @@ ENV NEXT_PUBLIC_PRIVY_APP_ID=$NEXT_PUBLIC_PRIVY_APP_ID
 # Workspace origin when the landing page has its own domain (ADR-039); empty = one origin.
 ARG NEXT_PUBLIC_APP_URL
 ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL
+# Landing origin: Home and sign-out on the workspace domain go back there; empty = one origin.
+ARG NEXT_PUBLIC_LANDING_URL
+ENV NEXT_PUBLIC_LANDING_URL=$NEXT_PUBLIC_LANDING_URL
 COPY apps/web/ apps/web/
 WORKDIR /app/apps/web
 RUN --mount=type=cache,target=/app/apps/web/.next/cache npm run build

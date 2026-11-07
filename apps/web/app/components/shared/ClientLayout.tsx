@@ -29,7 +29,7 @@ import PrivyLoginGate from '../auth/PrivyLoginGate';
 import { canSell, completeOnboarding, getSession, isAdmin, legacyProfile, logout, needsOnboarding, restoreSession } from '@/lib/session';
 import { setApiLang } from '@/lib/api';
 import { PRIVY_ENABLED } from '@/lib/privy';
-import { readNav, workspaceRedirect, writeNav } from '@/lib/nav';
+import { landingRedirect, readNav, workspaceHint, workspaceRedirect, writeNav } from '@/lib/nav';
 import { dropWalletParam, LOGIN_WALLET_PARAM, walletFromUrl } from '@/lib/wallets';
 import FloatingScrollButton from './FloatingScrollButton';
 import DashboardHeader from '../workspace/DashboardHeader';
@@ -266,15 +266,35 @@ export default function ClientLayout() {
     if (to) window.location.assign(to);
   }, [isAuthModalOpen, currentView]);
 
+  // Workspace domain (ADR-039): the landing page lives on its own domain. URL to go back to it
+  // (ws says whether this domain still holds a session), or null when it is this origin.
+  const landingUrl = (signedIn: boolean) =>
+    landingRedirect(process.env.NEXT_PUBLIC_LANDING_URL, window.location.origin, signedIn);
+  const goHome = () => {
+    const to = landingUrl(!!getSession());
+    if (to) window.location.assign(to);
+    else navigateWithLoading('landing', 'Đang quay lại trang chủ an toàn...', 'Routing safely back to homepage...');
+  };
+  // Landing domain: "Đăng nhập" reads "Vào workspace" while the workspace domain has a session.
+  const [workspaceSignedIn, setWorkspaceSignedIn] = useState(false);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => setWorkspaceSignedIn(workspaceHint()), []);
+
   const handleLogout = () => {
     // Revokes the refresh cookie server-side and clears the in-memory token.
-    void logout();
+    const loggedOut = logout();
     localStorage.removeItem('prova_auth_user');
     // NOTE: Keep connected_wallets and wallet_provider_map intact so the user does NOT lose their linked wallets!
     setCurrentUser(null);
     window.dispatchEvent(new Event('storage'));
     window.dispatchEvent(new CustomEvent('prova_auth_change', { detail: null }));
 
+    const to = landingUrl(false);
+    if (to) {
+      // Leave only once the revoke went out: navigating away would cancel it.
+      void loggedOut.finally(() => window.location.assign(to));
+      return;
+    }
     navigateWithLoading(
       'landing',
       lang === 'VN' ? 'Đang đăng xuất an toàn (Bảo lưu ví)...' : 'Signing out securely (Wallets retained)...',
@@ -538,7 +558,10 @@ export default function ClientLayout() {
           isModal={true}
           onBack={() => {
             setIsAuthModalOpen(false);
-            if (currentView === 'login' || currentView === 'register') {
+            // Workspace domain, signed out: closing sign-in goes back to the landing domain.
+            const to = currentView === 'landing' || currentView === 'login' || currentView === 'register' ? landingUrl(false) : null;
+            if (to) window.location.assign(to);
+            else if (currentView === 'login' || currentView === 'register') {
               setCurrentView('landing');
             }
           }}
@@ -573,7 +596,7 @@ export default function ClientLayout() {
           setTheme={setTheme}
           currentUser={currentUser}
           userRole={currentView === 'admin' ? 'admin' : (onboardingInitialRole || 'client')}
-          onHomeClick={() => navigateWithLoading('landing', 'Đang quay lại trang chủ an toàn...', 'Routing safely back to homepage...')}
+          onHomeClick={goHome}
           onLogout={handleLogout}
         />
       ) : (
@@ -590,7 +613,7 @@ export default function ClientLayout() {
             currentView={currentView}
             currentUser={currentUser}
             onLogout={handleLogout}
-            onHomeClick={() => navigateWithLoading('landing', 'Đang quay lại trang chủ an toàn...', 'Routing safely back to homepage...')}
+            onHomeClick={goHome}
             onAIMatchingClick={() => navigateWithLoading('aimatching', 'Đang khởi tạo hệ thống ghép cặp AI...', 'Initializing secure AI matchmaking metrics...')}
             onEscrowClick={() => navigateWithLoading('escrow', 'Đang thiết lập cổng giao dịch ký quỹ bảo chứng...', 'Establishing decentralized smart escrow gateway...')}
             onDashboardClick={() => navigateWithLoading('dashboard', 'Đang đồng bộ dữ liệu hoạt động...', 'Synchronizing secure performance and balance metrics...')}
@@ -606,6 +629,7 @@ export default function ClientLayout() {
             onProfileClick={() => navigateWithLoading('dashboard', 'Đang truy cập tài liệu hồ sơ của bạn...', 'Accessing secure client profile metrics...')}
             onPricingClick={() => navigateWithLoading('pricing', 'Đang tải bảng giá và các gói dịch vụ...', 'Loading pricing plans and escrow tiers...')}
             onAuthClick={() => setIsAuthModalOpen(true)}
+            workspaceSignedIn={workspaceSignedIn}
           />
         )
       )}

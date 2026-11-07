@@ -42,6 +42,13 @@ image) names the workspace origin. On any other origin, opening sign-in or a sig
 screen sends the browser to `<APP_URL>/?v=dashboard` (`workspaceRedirect` in `lib/nav.ts`).
 Unset means one origin, as before (dev, E2E).
 
+**Workspace → landing.** `NEXT_PUBLIC_LANDING_URL` names the landing origin. On the workspace
+domain, Home, sign-out (after the revoke request finishes) and closing sign-in while signed out
+send the browser to `<LANDING_URL>/?ws=1|0`. The landing page keeps that bit in localStorage
+and labels its sign-in button "Vào workspace" while it is 1. It is only a label hint: the
+button still goes to `<APP_URL>/?v=dashboard`, which opens the workspace when the session is
+there and asks to sign in otherwise.
+
 **HTTPS presigned URLs.** `MINIO_PUBLIC_ENDPOINT` may carry `https://`. asset, dispute, job
 and notification-service then sign https URLs for that host, while their own traffic to
 `minio:9000` stays plain http. A bare `host:port` value behaves as before.

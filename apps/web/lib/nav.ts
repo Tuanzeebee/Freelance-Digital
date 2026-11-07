@@ -61,6 +61,34 @@ export function workspaceRedirect(appUrl: string | undefined, origin: string, wa
   return app === origin ? null : `${app}/?v=dashboard`;
 }
 
+/** Workspace domain's way back to the landing page; ws tells it whether a session is open there. */
+export function landingRedirect(landingUrl: string | undefined, origin: string, signedIn: boolean): string | null {
+  if (!landingUrl) return null;
+  const landing = new URL(landingUrl).origin;
+  return landing === origin ? null : `${landing}/?ws=${signedIn ? 1 : 0}`;
+}
+
+/**
+ * Landing domain: whether the workspace domain has a session, from the last `?ws=` it sent
+ * (strips it from the URL). A hint for the button label only; the workspace still checks.
+ */
+export function workspaceHint(): boolean {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const ws = params.get('ws');
+    if (ws !== null) {
+      if (ws === '1') localStorage.setItem('prova_ws_hint', '1');
+      else localStorage.removeItem('prova_ws_hint');
+      params.delete('ws');
+      const qs = params.toString();
+      window.history.replaceState(window.history.state, '', window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash);
+    }
+    return localStorage.getItem('prova_ws_hint') === '1';
+  } catch {
+    return false;
+  }
+}
+
 /** A screen to open: a tab, optionally in a role, optionally about one job. */
 export interface OpenRequest {
   role?: 'client' | 'freelancer';
