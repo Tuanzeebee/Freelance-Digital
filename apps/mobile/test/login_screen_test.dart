@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
+import 'package:freelance_digital_mobile/core/router/app_router.dart';
+import 'package:freelance_digital_mobile/features/onboarding/presentation/onboarding_review_screen.dart';
 
 import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
 import 'package:freelance_digital_mobile/features/auth/presentation/login_screen.dart';
-import 'package:freelance_digital_mobile/features/onboarding/presentation/onboarding_screen.dart';
+import 'package:freelance_digital_mobile/features/onboarding/presentation/role_selection_screen.dart';
+import 'package:freelance_digital_mobile/features/onboarding/presentation/discovery_source_screen.dart';
+import 'package:freelance_digital_mobile/features/onboarding/presentation/interest_selection_screen.dart';
+import 'package:freelance_digital_mobile/features/onboarding/presentation/goal_selection_screen.dart';
 import 'package:freelance_digital_mobile/features/auth/presentation/email_login_screen.dart';
 
 void main() {
@@ -51,22 +55,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Welcome opens login and Email opens its own form',
+  testWidgets('Welcome opens five onboarding steps then login and Email form',
       (tester) async {
-    final router = GoRouter(routes: [
-      GoRoute(path: '/', builder: (_, __) => const OnboardingScreen()),
-      GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
-      GoRoute(
-          path: '/login/email', builder: (_, __) => const EmailLoginScreen()),
-      GoRoute(
-          path: '/home',
-          builder: (_, __) => const Scaffold(body: Text('Home destination'))),
-    ]);
-    addTearDown(router.dispose);
+    final router = appRouter;
+    router.go('/');
     await tester.pumpWidget(
         MaterialApp.router(theme: AppTheme.light(), routerConfig: router));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bắt đầu'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RoleSelectionScreen), findsOneWidget);
+    await tester.tap(find.text('Tiếp tục'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DiscoverySourceScreen), findsOneWidget);
+    await tester.tap(find.text('Tiếp tục'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InterestSelectionScreen), findsOneWidget);
+    await tester.tap(find.text('Tiếp tục'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GoalSelectionScreen), findsOneWidget);
+    await tester.tap(find.text('Hoàn tất'));
+    await tester.pumpAndSettle();
+    expect(find.byType(OnboardingReviewScreen), findsOneWidget);
+    await tester.tap(find.text('Xác nhận & hoàn tất'));
     await tester.pumpAndSettle();
     expect(find.byType(LoginScreen), findsOneWidget);
     await tester.ensureVisible(find.text('Đăng nhập bằng Email'));

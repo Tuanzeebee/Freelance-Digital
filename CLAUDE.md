@@ -160,6 +160,7 @@ Mỗi HANDOVER có: nguyên tắc không được phá, bản đồ "sửa gì m
 3. Viết test cùng lúc với code
 4. Không thêm dependency mới khi chưa hỏi
 5. Ghi quyết định kiến trúc quan trọng vào `docs/decisions/`
+6. Đối với những chức năng chưa quen thuộc, đừng viết từ con số 0, hãy tìm kiếm các dự án mã nguồn mở trên GitHub để so sánh ý tưởng trước rồi bắt tay vào làm
 
 ## graphify
 

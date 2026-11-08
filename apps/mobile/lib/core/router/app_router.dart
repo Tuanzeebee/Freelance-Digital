@@ -21,6 +21,12 @@ import '../../features/profile/presentation/edit_profile_screen.dart';
 import '../../features/profile/presentation/onchain_portfolio_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/profile/presentation/public_profile_screen.dart';
+import '../../features/onboarding/presentation/role_selection_screen.dart';
+import '../../features/onboarding/presentation/discovery_source_screen.dart';
+import '../../features/onboarding/presentation/interest_selection_screen.dart';
+import '../../features/onboarding/presentation/goal_selection_screen.dart';
+import '../../features/onboarding/presentation/onboarding_draft.dart';
+import '../../features/onboarding/presentation/onboarding_review_screen.dart';
 import '../../features/project/presentation/project_detail_screen.dart';
 import 'route_names.dart';
 
@@ -41,6 +47,96 @@ List<GoRoute> _routes(InboxPreview inbox, ProfilePreview profile) {
     GoRoute(
       path: RouteNames.onboarding,
       builder: (_, __) => const OnboardingScreen(),
+    ),
+    GoRoute(
+      path: RouteNames.onboardingRole,
+      builder: (_, state) => _withDraft(
+          state,
+          (context, draft) => RoleSelectionScreen(
+                initialRole: draft.role,
+                onContinue: (role) {
+                  draft.update(role: role);
+                  _nextOnboarding(
+                      context, state, draft, RouteNames.onboardingSource);
+                },
+              )),
+    ),
+    GoRoute(
+      path: RouteNames.onboardingSource,
+      builder: (_, state) => _withDraft(
+          state,
+          (context, draft) => DiscoverySourceScreen(
+                initialSource: draft.source,
+                onContinue: (source) {
+                  draft.update(source: source);
+                  _nextOnboarding(
+                      context, state, draft, RouteNames.onboardingInterest);
+                },
+              )),
+    ),
+    GoRoute(
+      path: RouteNames.onboardingInterest,
+      builder: (_, state) => _withDraft(
+          state,
+          (context, draft) => InterestSelectionScreen(
+                initialInterest: draft.interest,
+                onContinue: (interest) {
+                  draft.update(interest: interest);
+                  _nextOnboarding(
+                      context, state, draft, RouteNames.onboardingGoal);
+                },
+              )),
+    ),
+    GoRoute(
+      path: RouteNames.onboardingGoal,
+      builder: (_, state) => _withDraft(
+          state,
+          (context, draft) => GoalSelectionScreen(
+                initialGoal: draft.goal,
+                onComplete: (goal) {
+                  draft.update(goal: goal);
+                  _nextOnboarding(
+                      context, state, draft, RouteNames.onboardingReview);
+                },
+              )),
+    ),
+    GoRoute(
+      path: RouteNames.onboardingReview,
+      redirect: (_, state) => state.extra is OnboardingDraft ||
+              OnboardingDraft.isComplete(state.uri.queryParameters)
+          ? null
+          : RouteNames.onboardingRole,
+      builder: (_, state) => _withDraft(
+          state,
+          (context, draft) => OnboardingReviewScreen(
+                draft: draft,
+                onBack: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.push(
+                        _onboardingUri(RouteNames.onboardingGoal, draft),
+                        extra: draft);
+                  }
+                },
+                onConfirm: () =>
+                    context.push(_onboardingUri(RouteNames.login, draft)),
+                onEdit: (section) => context.push(
+                    Uri(
+                      path: switch (section) {
+                        OnboardingReviewSection.role =>
+                          RouteNames.onboardingRole,
+                        OnboardingReviewSection.source =>
+                          RouteNames.onboardingSource,
+                        OnboardingReviewSection.interest =>
+                          RouteNames.onboardingInterest,
+                        OnboardingReviewSection.goal =>
+                          RouteNames.onboardingGoal,
+                      },
+                      queryParameters: {...draft.query, 'edit': 'review'},
+                    ).toString(),
+                    extra: draft),
+              )),
     ),
     GoRoute(
       path: RouteNames.home,
@@ -128,4 +224,27 @@ List<GoRoute> _routes(InboxPreview inbox, ProfilePreview profile) {
                 ? state.extra! as JobPreview
                 : JobPreview.samples.first)),
   ];
+}
+
+Widget _withDraft(GoRouterState state,
+        Widget Function(BuildContext, OnboardingDraft) builder) =>
+    OnboardingDraftView(
+      key: ValueKey(state.uri.toString()),
+      draft: state.extra is OnboardingDraft
+          ? state.extra! as OnboardingDraft
+          : null,
+      initialQuery: state.uri.queryParameters,
+      builder: builder,
+    );
+
+String _onboardingUri(String path, OnboardingDraft draft) =>
+    Uri(path: path, queryParameters: draft.query).toString();
+
+void _nextOnboarding(BuildContext context, GoRouterState state,
+    OnboardingDraft draft, String nextPath) {
+  if (state.uri.queryParameters['edit'] == 'review' && context.canPop()) {
+    context.pop();
+  } else {
+    context.push(_onboardingUri(nextPath, draft), extra: draft);
+  }
 }
