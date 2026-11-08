@@ -48,10 +48,8 @@ jobs:
       IMAGE_TAG: ${{ github.sha }}
       # Baked into the web bundle at build time (public values, not secrets).
       NEXT_PUBLIC_PRIVY_APP_ID: ${{ vars.NEXT_PUBLIC_PRIVY_APP_ID }}
-      # Workspace origin (ADR-039): sign-in on any other origin (the landing domain) moves here.
+      # Site origin (ADR-039, one domain): https://provaspace.app, or unset.
       NEXT_PUBLIC_APP_URL: ${{ vars.NEXT_PUBLIC_APP_URL }}
-      # Landing origin: Home and sign-out on the workspace domain go back here.
-      NEXT_PUBLIC_LANDING_URL: ${{ vars.NEXT_PUBLIC_LANDING_URL }}
       # The servers' CPU: linux/arm64 for the Oracle A1 host (ADR-039). Go images
       # cross-compile; web and ai-service run under QEMU (slower).
       IMAGE_PLATFORMS: ${{ vars.IMAGE_PLATFORMS || 'linux/amd64' }}
