@@ -12,6 +12,11 @@ class RouteNames {
   static const String _chat = '/chat';
   static const String chatThread = '$_chat/:conversationId';
   static const String notifications = '/notifications';
+  static const String profile = '/profile';
+  static const String profileEdit = '/profile/edit';
+  static const String portfolio = '/profile/portfolio';
+  static const String publicProfile = '/profiles/linhdao';
+  static const String publicPortfolio = '/profiles/linhdao/portfolio';
   static const String projectDetail = '/project';
   static const String nftOwnership = '/nft';
   static const String jobs = '/jobs';

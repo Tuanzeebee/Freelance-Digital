@@ -3,6 +3,7 @@ import '../../../../core/config/theme/app_typography.dart';
 
 class HomeBottomNav extends StatelessWidget {
   static const messagesIndex = 3;
+  static const accountIndex = 4;
 
   const HomeBottomNav(
       {super.key,

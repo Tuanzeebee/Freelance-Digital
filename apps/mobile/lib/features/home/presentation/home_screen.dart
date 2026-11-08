@@ -71,7 +71,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final bottomNav = HomeBottomNav(
       scale: scale,
       currentIndex: _navIndex,
-      onTap: (int i) => setState(() => _navIndex = i),
+      onTap: (int i) {
+        if (i == HomeBottomNav.accountIndex) {
+          context.push(RouteNames.profile);
+        } else {
+          setState(() => _navIndex = i);
+        }
+      },
       onFabTap: () => context.go(RouteNames.nftOwnership),
     );
     if (_navIndex == HomeBottomNav.messagesIndex) {

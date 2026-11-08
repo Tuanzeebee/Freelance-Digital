@@ -8,7 +8,7 @@ Brand chung với web: `DESIGN.md` ở gốc repo. Phân tích ảnh mẫu màn 
 | File | Nội dung |
 | --- | --- |
 | `app_colors.dart` | `AppColors`: brand cobalt, nền, chữ, viền, semantic, điểm matching |
-| `app_gradients.dart` | `AppGradients`: `primary`, `heroDark`, `onboarding`, `nftBanner`, `cardAccent` |
+| `app_gradients.dart` | `AppGradients`: `primary`, `cobalt`, `heroDark`, `onboarding`, `nftBanner`, `cardAccent` |
 | `app_typography.dart` | `AppTypography`: display, heading, body, label, price, mono |
 | `app_spacing.dart` | `AppSpacing`: thang 4px, `screenH` 20, `cardPadding`, `sectionGap` 24, `itemGap` 12 |
 | `app_radius.dart` | `AppRadius`: 6 · 8 · 12 · 16 · 20 · 24 · pill; preset `cardMD`, `button`, `chip`, `input` (10) |
@@ -24,6 +24,7 @@ Widget mới lấy màu, chữ, khoảng cách, bo góc từ các class này. To
 - Nền sáng: `backgroundLight` / `surface` `#FFFFFF`, `surfaceSecondary` `#F6F7FB`.
 - Chữ: `textPrimary` `#101426`, `textSecondary` `#6B7280`, `textHint` `#B0B7C3`; trên nền tối dùng `textOnDark`, `textOnDarkSub`.
 - Semantic: `success` `#19C37D`, `warning` `#FFB020`, `error` `#EF4444`. Badge xác minh: `verified` trên `verifiedBg`.
+- Gợi ý AI ở màn cập nhật hồ sơ dùng `aiAccent` trên `aiSurface`. Nút lưu của màn này dùng `AppGradients.cobalt` để khớp ảnh tham chiếu.
 - Điểm matching: `AppColors.matchScoreColor(percent)`: ≥ 95 xanh lá, 80–94 cobalt, dưới 80 cam.
 - Nút chính dùng `AppGradients.primary` (cobalt → cyan, trái sang phải).
 

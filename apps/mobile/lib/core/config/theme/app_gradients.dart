@@ -20,6 +20,10 @@ class AppGradients {
     end: Alignment.centerRight,
   );
 
+  static const LinearGradient cobalt = LinearGradient(
+    colors: <Color>[AppColors.brandCobaltDeep, AppColors.brandCobalt],
+  );
+
   /// Hero card on home screen (dark navy → deep blue, top-left → bottom-right).
   static const LinearGradient heroDark = LinearGradient(
     colors: <Color>[

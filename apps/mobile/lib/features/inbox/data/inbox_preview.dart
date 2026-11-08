@@ -82,6 +82,16 @@ class InboxPreview extends ChangeNotifier {
             isMine: true),
       ],
     ),
+    PreviewConversation(
+      id: 'linhdao',
+      name: 'Linh Đào',
+      initials: 'LĐ',
+      subject: 'Trao đổi về thiết kế UI/UX',
+      messages: const [
+        PreviewMessage(
+            'Chào bạn! Bạn đang cần thiết kế cho sản phẩm nào?', 'Hôm qua'),
+      ],
+    ),
   ];
 
   final notifications = const <PreviewNotification>[

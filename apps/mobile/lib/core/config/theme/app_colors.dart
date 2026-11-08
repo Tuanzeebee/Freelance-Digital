@@ -20,6 +20,8 @@ class AppColors {
 
   static const Color primary = brandCobalt;
   static const Color secondary = brandCobaltLight;
+  static const Color aiAccent = Color(0xFF6842F5);
+  static const Color aiSurface = Color(0xFFF1EEFE);
 
   // ── Gradient stops ─────────────────────────────────
   static const Color gradientStart = brandCobalt;

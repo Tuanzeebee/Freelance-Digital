@@ -16,6 +16,11 @@ import '../../features/jobs/presentation/job_application_screen.dart';
 import '../../features/jobs/presentation/job_list_screen.dart';
 import '../../features/nft/presentation/nft_ownership_screen.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
+import '../../features/profile/data/profile_preview.dart';
+import '../../features/profile/presentation/edit_profile_screen.dart';
+import '../../features/profile/presentation/onchain_portfolio_screen.dart';
+import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/profile/presentation/public_profile_screen.dart';
 import '../../features/project/presentation/project_detail_screen.dart';
 import 'route_names.dart';
 
@@ -28,10 +33,10 @@ final GoRouter appRouter = createAppRouter();
 GoRouter createAppRouter({String initialLocation = RouteNames.onboarding}) =>
     GoRouter(
       initialLocation: initialLocation,
-      routes: _routes(InboxPreview()),
+      routes: _routes(InboxPreview(), ProfilePreview()),
     );
 
-List<GoRoute> _routes(InboxPreview inbox) {
+List<GoRoute> _routes(InboxPreview inbox, ProfilePreview profile) {
   return <GoRoute>[
     GoRoute(
       path: RouteNames.onboarding,
@@ -61,6 +66,28 @@ List<GoRoute> _routes(InboxPreview inbox) {
     GoRoute(
       path: RouteNames.notifications,
       builder: (_, __) => NotificationsScreen(inbox: inbox),
+    ),
+    GoRoute(
+      path: RouteNames.profile,
+      builder: (_, __) => ProfileScreen(profile: profile, inbox: inbox),
+    ),
+    GoRoute(
+      path: RouteNames.profileEdit,
+      builder: (_, __) => EditProfileScreen(profile: profile, inbox: inbox),
+    ),
+    GoRoute(
+      path: RouteNames.portfolio,
+      builder: (_, __) =>
+          OnchainPortfolioScreen(owner: ProfileSample.minh, inbox: inbox),
+    ),
+    GoRoute(
+      path: RouteNames.publicProfile,
+      builder: (_, __) => PublicProfileScreen(profile: profile, inbox: inbox),
+    ),
+    GoRoute(
+      path: RouteNames.publicPortfolio,
+      builder: (_, __) =>
+          OnchainPortfolioScreen(owner: ProfileSample.linh, inbox: inbox),
     ),
     GoRoute(
       path: RouteNames.login,
