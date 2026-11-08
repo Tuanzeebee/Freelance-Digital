@@ -90,8 +90,10 @@ The owner chose a single domain, `provaspace.app`, for the landing and the works
 
 - Caddy serves only `PUBLIC_WEB_HOST` (plus the MinIO host). The bare-`/` redirect to
   `/?v=dashboard` is gone, since `/` is now the landing. `LANDING_DOMAIN` is removed.
-- `NEXT_PUBLIC_APP_URL` and `NEXT_PUBLIC_LANDING_URL` stay unset, so the web app runs on one
-  origin. The landing ↔ workspace handoff code stays and is idle until a second domain returns.
+- `NEXT_PUBLIC_LANDING_URL` is no longer passed to the web build (CI, Dockerfile, compose), so a
+  leftover repository variable cannot send Home or sign-out to another domain.
+  `NEXT_PUBLIC_APP_URL` may stay `https://provaspace.app` (same origin, so no redirects; it also
+  names the canonical URL). The landing ↔ workspace handoff code stays, idle.
 - Why: everything a search engine credits (links, history) builds up on one domain, sign-in
   needs no cross-domain handoff, and Google ranks `.app` and `.me` the same, so the second
   domain bought nothing for SEO.
