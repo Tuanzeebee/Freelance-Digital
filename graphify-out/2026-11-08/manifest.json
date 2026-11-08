@@ -11838,9 +11838,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/presentation/job_status_screen.dart": {
-    "mtime": 1794129564.8661678,
-    "seen": 1794129834.7002048,
-    "ast_hash": "221fec878d74159857955c0962a3756e",
+    "mtime": 1794140212.1624327,
+    "seen": 1794140295.3484213,
+    "ast_hash": "8d0b4ab3bf46b265ef90c6599568d038",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/presentation/manage_jobs_screen.dart": {
@@ -11850,15 +11850,15 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/presentation/widgets/job_workspace_ui.dart": {
-    "mtime": 1794140031.3624337,
-    "seen": 1794140106.5279005,
-    "ast_hash": "71140be0a751398126f7dd6f6c0b87da",
+    "mtime": 1794140218.7595923,
+    "seen": 1794140295.3484213,
+    "ast_hash": "f8654c2d4cd74c13a9301a2fdac00587",
     "semantic_hash": ""
   },
   "apps/mobile/test/job_workspace_flow_test.dart": {
-    "mtime": 1794140030.420141,
-    "seen": 1794140106.5314198,
-    "ast_hash": "3934c23ea356d4fee58fbd4b4a505318",
+    "mtime": 1794140212.1624327,
+    "seen": 1794140295.35233,
+    "ast_hash": "4af75ee0c4bdb105d2100fc3e8ffdfe3",
     "semantic_hash": ""
   },
   "apps/mobile/assets/images/jobs-workspace/khoa.png": {
