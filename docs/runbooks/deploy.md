@@ -25,7 +25,7 @@ every value (see its comments; random keys e.g. `openssl rand -hex 32`), `chmod 
 `IMAGE_TAG` empty: `deploy.sh` sets them. Open ports 22, 80/tcp and 443/tcp+udp (caddy, ADR-039),
 and for chat calls (ADR-034) 3478/udp, 3478/tcp and 49160-49200/udp (coturn); the
 TURN host record (`TURN_PUBLIC_HOST`) must be DNS-only, Cloudflare does not proxy UDP. Everything
-else listens on 127.0.0.1. Point the DNS records of `LANDING_DOMAIN`, `PUBLIC_WEB_HOST` and the
+else listens on 127.0.0.1. Point the DNS records of `PUBLIC_WEB_HOST` and the
 `MINIO_PUBLIC_ENDPOINT` host at the server **before** the first deploy: caddy requests their
 certificates on start.
 
@@ -84,7 +84,6 @@ One Oracle Cloud A1 Flex VM (ARM64, 2 OCPU, 12 GB, 100 GB, Ubuntu 24.04 aarch64)
    PUBLIC_WEB_HOST=provaspace.app
    PUBLIC_API_URL=https://provaspace.app
    MINIO_PUBLIC_ENDPOINT=https://files.provaspace.app
-   LANDING_DOMAIN=provaspace.me
    ACME_EMAIL=<your e-mail>
    TURN_PUBLIC_HOST=<public IPv4>          # an IP needs no DNS record
    TURN_EXTERNAL_IP=<public IPv4>
@@ -95,8 +94,8 @@ One Oracle Cloud A1 Flex VM (ARM64, 2 OCPU, 12 GB, 100 GB, Ubuntu 24.04 aarch64)
 4. **Outside consoles**: Privy dashboard → allowed origins `https://provaspace.app`. Google
    and GitHub OAuth apps → the two redirect URLs above.
 5. **GitHub**: the `staging` Environment's secrets, and repository variables
-   `IMAGE_PLATFORMS=linux/arm64`, `NEXT_PUBLIC_APP_URL=https://provaspace.app`,
-   `NEXT_PUBLIC_LANDING_URL=https://provaspace.me`,
+   `IMAGE_PLATFORMS=linux/arm64` (leave `NEXT_PUBLIC_APP_URL` and `NEXT_PUBLIC_LANDING_URL`
+   unset: one domain, ADR-039 addendum),
    `STAGING_DEPLOY_ENABLED=true` (tables above). Then push to main, or Actions →
    CD - Staging → Run workflow (branch `main`). Variables are read when a run starts, so
    after changing one, start a new run rather than re-running an old one.
