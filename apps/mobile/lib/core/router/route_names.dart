@@ -9,10 +9,16 @@ class RouteNames {
   static const String loginWallet = '/login/wallet';
   static const String loginSocial = '/login/social';
   static const String home = '/home';
+  static const String _chat = '/chat';
+  static const String chatThread = '$_chat/:conversationId';
+  static const String notifications = '/notifications';
   static const String projectDetail = '/project';
   static const String nftOwnership = '/nft';
   static const String jobs = '/jobs';
   static const String jobCreate = '/jobs/new';
   static const String jobMatching = '/jobs/matching';
   static const String jobApply = '/jobs/apply';
+
+  static String chatThreadPath(String id) =>
+      '$_chat/${Uri.encodeComponent(id)}';
 }

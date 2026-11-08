@@ -213,49 +213,28 @@ class ProvaHeroIcon extends StatelessWidget {
   }
 }
 
-/// Small rounded-square notification bell with a red dot indicator,
-/// used inside the home screen app bar.
+/// Notification button with a dot for unread items.
 class NotificationBell extends StatelessWidget {
-  const NotificationBell({super.key, this.hasUnread = true, this.onTap});
+  const NotificationBell({super.key, required this.hasUnread, this.onTap});
 
   final bool hasUnread;
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return InkResponse(
-      onTap: onTap,
-      radius: 24,
-      child: SizedBox(
-        width: 40,
-        height: 40,
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.center,
-          children: <Widget>[
-            const Icon(
-              Icons.notifications_none_rounded,
-              size: 24,
-              color: AppColors.textPrimary,
-            ),
-            if (hasUnread)
-              Positioned(
-                top: 8,
-                right: 9,
-                child: Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: AppColors.error,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.surface, width: 1.5),
-                  ),
-                ),
-              ),
-          ],
+  Widget build(BuildContext context) => Semantics(
+        label: hasUnread
+            ? 'Có thông báo chưa đọc'
+            : 'Không có thông báo chưa đọc',
+        child: IconButton(
+          tooltip: 'Thông báo',
+          onPressed: onTap,
+          icon: Badge(
+            isLabelVisible: hasUnread,
+            smallSize: 8,
+            backgroundColor: AppColors.error,
+            child: const Icon(Icons.notifications_none_rounded,
+                color: AppColors.textPrimary),
+          ),
         ),
-      ),
-    );
-  }
-
+      );
 }

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../../../../core/config/theme/app_typography.dart';
 
 class HomeBottomNav extends StatelessWidget {
+  static const messagesIndex = 3;
+
   const HomeBottomNav(
       {super.key,
       required this.currentIndex,

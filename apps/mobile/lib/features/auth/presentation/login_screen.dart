@@ -200,7 +200,12 @@ class LoginScreen extends StatelessWidget {
                                   const Rect.fromLTWH(387, 1318, 48, 49)),
                             ],
                           ),
-                          SizedBox(height: 15 * scale),
+                          SizedBox(height: 8 * scale),
+                          TextButton(
+                            onPressed: () => context.go(RouteNames.home),
+                            child: const Text('Xem trước Prova'),
+                          ),
+                          SizedBox(height: 8 * scale),
                           Padding(
                             padding:
                                 EdgeInsets.symmetric(horizontal: 35 * scale),

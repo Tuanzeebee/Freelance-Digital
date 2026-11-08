@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
+import '../../inbox/data/inbox_preview.dart';
+import '../../inbox/presentation/inbox_screen.dart';
 import 'widgets/bottom_nav_bar.dart';
 import 'widgets/home_app_bar.dart';
 import 'widgets/hero_card.dart';
@@ -12,15 +14,21 @@ import 'widgets/project_card.dart';
 
 /// Marketplace layout measured from the 354 × 817 reference.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.inbox});
+
+  final InboxPreview? inbox;
+
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  InboxPreview? _localInbox;
+  InboxPreview get _inbox => widget.inbox ?? (_localInbox ??= InboxPreview());
+
   int _navIndex = 0;
   int _categoryIndex = 0;
-  String _search = '';
+  final _search = TextEditingController();
   final Set<int> _favourites = <int>{};
   static const _categories = <String>[
     'Mã nguồn',
@@ -51,16 +59,30 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   @override
+  void dispose() {
+    _search.dispose();
+    _localInbox?.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final scale = MediaQuery.sizeOf(context).width / 354;
+    final bottomNav = HomeBottomNav(
+      scale: scale,
+      currentIndex: _navIndex,
+      onTap: (int i) => setState(() => _navIndex = i),
+      onFabTap: () => context.go(RouteNames.nftOwnership),
+    );
+    if (_navIndex == HomeBottomNav.messagesIndex) {
+      return InboxScreen(inbox: _inbox, bottomNavigationBar: bottomNav);
+    }
+
     final textScale = math.max(1, MediaQuery.textScalerOf(context).scale(1));
+    final query = _search.text.toLowerCase().trim();
     final visible = <int>[
       for (int i = 0; i < _products.length; i++)
-        if (_products[i]
-            .$1
-            .toLowerCase()
-            .contains(_search.toLowerCase().trim()))
-          i,
+        if (_products[i].$1.toLowerCase().contains(query)) i,
     ];
     final inset = EdgeInsets.symmetric(horizontal: 20 * scale);
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -71,6 +93,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Scaffold(
         backgroundColor: Colors.white,
         body: SingleChildScrollView(
+          key: const PageStorageKey('marketplace-scroll'),
           padding: EdgeInsets.only(
               top: math.max(57 * scale, MediaQuery.paddingOf(context).top),
               bottom: 24 * scale),
@@ -82,7 +105,16 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: <Widget>[
-                          HomeAppBar(scale: scale),
+                          ListenableBuilder(
+                            listenable: _inbox,
+                            builder: (context, _) => HomeAppBar(
+                              scale: scale,
+                              hasUnreadNotifications:
+                                  _inbox.unreadNotifications > 0,
+                              onOpenNotifications: () =>
+                                  context.push(RouteNames.notifications),
+                            ),
+                          ),
                           SizedBox(height: 11 * scale),
                           Text('Xin chào!',
                               style: GoogleFonts.inter(
@@ -104,8 +136,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           SizedBox(
                               height: 42 * scale * math.max(1, textScale / 1.5),
                               child: TextField(
-                                onChanged: (String value) =>
-                                    setState(() => _search = value),
+                                controller: _search,
+                                onChanged: (_) => setState(() {}),
                                 style: AppTypography.bodyLG
                                     .copyWith(fontSize: 12 * scale),
                                 decoration: InputDecoration(
@@ -282,11 +314,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ])),
               ]),
         ),
-        bottomNavigationBar: HomeBottomNav(
-            scale: scale,
-            currentIndex: _navIndex,
-            onTap: (int i) => setState(() => _navIndex = i),
-            onFabTap: () => context.go(RouteNames.nftOwnership)),
+        bottomNavigationBar: bottomNav,
       ),
     );
   }

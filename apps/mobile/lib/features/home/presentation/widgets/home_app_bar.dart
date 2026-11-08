@@ -1,15 +1,28 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import '../../../../core/config/theme/app_spacing.dart';
 import '../../../../core/config/theme/app_typography.dart';
 import '../../../../shared/widgets/prova_logo.dart';
 
 class HomeAppBar extends StatelessWidget {
-  const HomeAppBar({super.key, this.scale = 1});
+  const HomeAppBar({
+    super.key,
+    this.scale = 1,
+    required this.hasUnreadNotifications,
+    required this.onOpenNotifications,
+  });
+
   final double scale;
+  final bool hasUnreadNotifications;
+  final VoidCallback onOpenNotifications;
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height:
-            38 * scale * MediaQuery.textScalerOf(context).scale(1).clamp(1, 3),
+        height: math.max(
+          48.0,
+          38 * scale * MediaQuery.textScalerOf(context).scale(1).clamp(1, 3),
+        ),
         child: Row(children: <Widget>[
           ProvaLogoMark(size: 36 * scale),
           SizedBox(width: 5 * scale),
@@ -22,9 +35,11 @@ class HomeAppBar extends StatelessWidget {
                     fontSize: 26 * scale,
                     letterSpacing: -1 * scale,
                   ))),
-          Icon(Icons.notifications_none_rounded,
-              size: 24 * scale, color: const Color(0xFF071330)),
-          SizedBox(width: 19 * scale),
+          NotificationBell(
+            hasUnread: hasUnreadNotifications,
+            onTap: onOpenNotifications,
+          ),
+          const SizedBox(width: AppSpacing.sm),
           Container(
             width: 36 * scale,
             height: 36 * scale,
