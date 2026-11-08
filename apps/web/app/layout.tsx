@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import Providers from './providers';
+import { SITE_URL } from '@/lib/site';
 
 // Nguồn font duy nhất của app (self-host qua next/font, không load CDN trong CSS).
 // Toàn app dùng Plus Jakarta Sans (heading + body, hỗ trợ Vietnamese, max 800
@@ -21,9 +22,17 @@ const jetbrainsMono = JetBrains_Mono({
   display: 'swap',
 });
 
+const title = 'Prova – Nền tảng freelance & giao dịch tài sản số';
+const description =
+  'Prova ghép job với freelancer bằng AI, giữ tiền ký quỹ qua VietQR đến khi nghiệm thu và cấp chứng nhận sở hữu NFT cho tài sản số.';
+
 export const metadata: Metadata = {
-  title: 'Prova - Decentralized Freelance Digital Assets',
-  description: 'Smart Contract, AI Matching and NFT Ownership platform for decentralized freelance digital assets.',
+  metadataBase: new URL(SITE_URL),
+  title,
+  description,
+  applicationName: 'Prova',
+  openGraph: { type: 'website', siteName: 'Prova', locale: 'vi_VN', url: '/', title, description },
+  twitter: { card: 'summary', title, description },
 };
 
 export default function RootLayout({

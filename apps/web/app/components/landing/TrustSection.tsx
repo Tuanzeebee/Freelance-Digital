@@ -30,17 +30,17 @@ const fadeUp: Variants = {
 
 export default function TrustSection({ lang }: TrustSectionProps) {
   const cards_VN = [
-    { icon: <ShieldCheck className="w-5 h-5" />, title: 'Smart Contract Secured', desc: 'Ký quỹ tự động, thanh toán minh bạch, không cần trung gian.' },
-    { icon: <Award className="w-5 h-5" />, title: 'NFT Ownership Verified', desc: 'Bản quyền số hóa thông tin minh bạch, chứng minh nguồn gốc sở hữu.' },
-    { icon: <Cpu className="w-5 h-5" />, title: 'AI Matching Powered', desc: 'Thuật toán ghép cặp tự động dựa trên độ tương thích kỹ năng ngữ nghĩa.' },
-    { icon: <CheckCircle2 className="w-5 h-5" />, title: '10,000+ Completed', desc: 'Dự án hoàn thành thực tế và được xác minh on-chain.' },
+    { icon: <ShieldCheck className="w-5 h-5" />, title: 'Ký quỹ đến khi nghiệm thu', desc: 'Tiền được giữ lại và chỉ chuyển cho người bán khi bạn xác nhận bàn giao.' },
+    { icon: <Award className="w-5 h-5" />, title: 'Bằng chứng sở hữu', desc: 'Mã băm tài sản ghi trên Avalanche, ai cũng kiểm tra được nguồn gốc.' },
+    { icon: <Cpu className="w-5 h-5" />, title: 'AI Matching', desc: 'Gợi ý freelancer theo kỹ năng và kinh nghiệm, hỗ trợ tiếng Việt.' },
+    { icon: <CheckCircle2 className="w-5 h-5" />, title: 'Chống trùng lặp', desc: 'AI so sánh tài sản mới với kho hiện có để phát hiện nội dung sao chép.' },
   ];
 
   const cards_EN = [
-    { icon: <ShieldCheck className="w-5 h-5" />, title: 'Smart Contract Secured', desc: 'Automated escrow, transparent billing without trust intermediaries.' },
-    { icon: <Award className="w-5 h-5" />, title: 'NFT Ownership Verified', desc: 'Immutable design licenses guarantee legal origin of ownership.' },
-    { icon: <Cpu className="w-5 h-5" />, title: 'AI Matching Powered', desc: 'FAISS + Sentence-BERT semantic models pair pure skilled candidates.' },
-    { icon: <CheckCircle2 className="w-5 h-5" />, title: '10,000+ Completed', desc: 'Absolute project deliveries archived on distributed chains.' },
+    { icon: <ShieldCheck className="w-5 h-5" />, title: 'Escrow until acceptance', desc: 'Funds are held and only released to the seller once you accept the delivery.' },
+    { icon: <Award className="w-5 h-5" />, title: 'Proof of ownership', desc: 'Asset hashes are recorded on Avalanche, so anyone can check where an asset came from.' },
+    { icon: <Cpu className="w-5 h-5" />, title: 'AI Matching', desc: 'Suggests freelancers by skills and experience, Vietnamese supported.' },
+    { icon: <CheckCircle2 className="w-5 h-5" />, title: 'Duplicate detection', desc: 'AI compares a new asset with the existing catalogue to catch copied content.' },
   ];
 
   const cards = lang === 'EN' ? cards_EN : cards_VN;

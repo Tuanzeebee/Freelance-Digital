@@ -10,16 +10,16 @@ interface HowItWorksSectionProps {
 
 const HOW_STEPS_EN = [
   { num: '01', icon: <FileText className="w-5 h-5" />, title: 'Publish Digital Assets', desc: 'Upload source code, design, or audio tracking. The system auto-generates cryptographic fingerprints to IPFS registries.' },
-  { num: '02', icon: <Cpu className="w-5 h-5" />, title: 'Automated AI Matching', desc: 'FAISS + Sentence-BERT leverages deep semantic vector similarity to seamlessly pair buyers and sellers.' },
-  { num: '03', icon: <Lock className="w-5 h-5" />, title: 'Smart Contract Escrow', desc: 'Funds are held in custom trust vaults, guaranteeing immediate automated disbursements upon confirmation.' },
-  { num: '04', icon: <Award className="w-5 h-5" />, title: 'NFT Ownership Mint', desc: 'Permanently records pure asset rights as an ERC-721 token on absolute Avalanche ledger registers.' },
+  { num: '02', icon: <Cpu className="w-5 h-5" />, title: 'AI Matching', desc: 'A job is matched to freelancers by skills and experience (BM25 search, Vietnamese supported).' },
+  { num: '03', icon: <Lock className="w-5 h-5" />, title: 'Escrow until acceptance', desc: 'The VietQR payment is held and only released to the seller once you accept the delivery.' },
+  { num: '04', icon: <Award className="w-5 h-5" />, title: 'On-chain proof of ownership', desc: 'The asset hash is recorded in the AssetRegistry contract on Avalanche (Fuji testnet), so anyone can check it.' },
 ];
 
 const HOW_STEPS_VN = [
   { num: '01', icon: <FileText className="w-5 h-5" />, title: 'Đăng tài sản số', desc: 'Upload source code, design, hoặc nhạc. Hệ thống tự sinh fingerprint và lưu hash lên IPFS.' },
-  { num: '02', icon: <Cpu className="w-5 h-5" />, title: 'AI Matching tự động', desc: 'FAISS + Sentence-BERT ghép cặp buyer và seller dựa trên vector tương đồng ngữ nghĩa.' },
-  { num: '03', icon: <Lock className="w-5 h-5" />, title: 'Smart Contract Escrow', desc: 'Thanh toán được khoá trong smart contract. Giải ngân tự động khi cả hai bên xác nhận.' },
-  { num: '04', icon: <Award className="w-5 h-5" />, title: 'NFT Ownership Mint', desc: 'Chứng chỉ ERC-721 được mint trên Avalanche C-Chain, ghi nhận quyền sở hữu vĩnh viễn.' },
+  { num: '02', icon: <Cpu className="w-5 h-5" />, title: 'AI Matching', desc: 'Ghép job với freelancer theo kỹ năng và kinh nghiệm (tìm kiếm BM25, hỗ trợ tiếng Việt).' },
+  { num: '03', icon: <Lock className="w-5 h-5" />, title: 'Ký quỹ đến khi nghiệm thu', desc: 'Tiền thanh toán qua VietQR được giữ lại, chỉ chuyển cho người bán khi bạn nghiệm thu bàn giao.' },
+  { num: '04', icon: <Award className="w-5 h-5" />, title: 'Bằng chứng sở hữu on-chain', desc: 'Mã băm tài sản được ghi vào hợp đồng AssetRegistry trên Avalanche (Fuji testnet), ai cũng kiểm tra được.' },
 ];
 
 const staggerContainer: Variants = {

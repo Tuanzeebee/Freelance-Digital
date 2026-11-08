@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { motion, Variants } from 'motion/react';
-import { AvalancheIcon, ChainlinkIcon, IPFSIcon, OpenZeppelinIcon } from '../shared/LogoSVG';
+import { AvalancheIcon, IPFSIcon, OpenZeppelinIcon } from '../shared/LogoSVG';
 
 interface PartnersSectionProps {
   lang: 'VN' | 'EN';
@@ -45,7 +45,7 @@ export default function PartnersSection({ lang }: PartnersSectionProps) {
           variants={staggerItem}
           className="text-xs font-extrabold uppercase tracking-widest text-[#0052FF] bg-[#0052FF]/8 px-3.5 py-1.5 rounded-full inline-block mb-8"
         >
-          {lang === 'EN' ? 'Security Infrastructure & Core Partners' : 'Hạ tầng bảo mật & Đối tác chiến lược'}
+          {lang === 'EN' ? 'Built with' : 'Công nghệ nền tảng'}
         </motion.span>
 
         <div className="flex flex-wrap items-center justify-center gap-5">
@@ -57,16 +57,6 @@ export default function PartnersSection({ lang }: PartnersSectionProps) {
           >
             <AvalancheIcon className="w-6.5 h-6.5 text-text-primary/70 group-hover:text-[#E84142] transition-colors duration-300" />
             <span className="text-[16px] font-extrabold text-text-primary group-hover:text-brand-cobalt tracking-tight transition-colors duration-300">Avalanche</span>
-          </motion.div>
-
-          <motion.div
-            variants={staggerItem}
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.99 }}
-            className="group flex items-center justify-center gap-4 px-12 h-22 rounded-2xl bg-bg-card border border-border-primary hover:border-brand-cobalt/35 hover:shadow-[0_12px_24px_rgba(0,82,255,0.06)] transition-all duration-300 shrink-0 w-fit cursor-pointer"
-          >
-            <ChainlinkIcon className="w-6.5 h-6.5 text-text-primary/70 group-hover:text-[#375BD2] transition-colors duration-300" />
-            <span className="text-[16px] font-extrabold text-text-primary group-hover:text-brand-cobalt tracking-tight transition-colors duration-300">Chainlink</span>
           </motion.div>
 
           <motion.div

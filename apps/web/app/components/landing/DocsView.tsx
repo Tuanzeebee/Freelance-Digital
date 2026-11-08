@@ -778,7 +778,7 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
                 <span className="text-xl sm:text-2xl font-extrabold bg-gradient-to-r from-text-primary via-brand-cobalt to-[#0042D0] bg-clip-text text-transparent tracking-tight font-heading">
                   Prova
                 </span>
-                <span className="text-[11px] font-bold bg-brand-cobalt/10 text-brand-cobalt border border-brand-cobalt/25 px-2 py-0.5 rounded-md font-mono tracking-wider">
+                <span className="text-[11px] font-bold bg-brand-cobalt/10 text-brand-cobalt border border-brand-cobalt/25 px-2 py-0.5 rounded-md tracking-wider">
                   DOCS
                 </span>
               </div>
@@ -1235,7 +1235,7 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
                   <div className="flex justify-between items-center mb-6 pb-4 border-b border-border-primary/60">
                     <div className="flex items-center gap-2.5">
                       <LogoSVG className="w-6 h-6" />
-                      <span className="text-sm font-bold text-text-primary tracking-tight">Prova <span className="text-[10px] text-brand-cobalt bg-brand-cobalt/10 px-1.5 py-0.5 rounded border border-brand-cobalt/20 font-mono">DOCS</span></span>
+                      <span className="text-sm font-bold text-text-primary tracking-tight">Prova <span className="text-[10px] text-brand-cobalt bg-brand-cobalt/10 px-1.5 py-0.5 rounded border border-brand-cobalt/20">DOCS</span></span>
                     </div>
                     <button 
                       onClick={() => setMobileSidebarOpen(false)} 
@@ -1306,7 +1306,7 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
           {/* Search Query Results warning */}
           {searchQuery && (
             <div className="mb-6 bg-brand-cobalt/5 border border-brand-cobalt/15 p-3 rounded-2xl flex items-center justify-between">
-              <span className="text-xs text-brand-cobalt font-bold font-mono">
+              <span className="text-xs text-brand-cobalt font-bold">
                 {lang === 'VN' 
                   ? `Đang lọc theo mẫu tìm kiếm: "${searchQuery}" (${filteredArticles.length} bài khớp)` 
                   : `Filtering documentation matching: "${searchQuery}" (${filteredArticles.length} fits)`}
