@@ -34,7 +34,7 @@ class _JobStatusScreenState extends State<JobStatusScreen> {
         builder: (context, _) => JobWorkspaceFrame(
           inbox: widget.inbox,
           title: 'Quản lý trạng thái Job',
-          showBack: true,
+          backFallback: RouteNames.jobManage,
           children: [
             ManagedJobSummary(_entry),
             const SizedBox(height: 8),

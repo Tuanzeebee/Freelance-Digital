@@ -55,7 +55,7 @@ void main() {
         find.byKey(const Key('close-job-reason')), 'Đã tuyển');
     await _tap(tester, find.text('Xác nhận đóng'));
     expect(find.text('Job đã được đóng'), findsOneWidget);
-    await _tap(tester, find.text('Quay lại'));
+    await _tap(tester, find.byTooltip('Quay lại'));
     expect(find.text('Đã đóng (2)'), findsOneWidget);
     expect(find.text('Xây dựng marketplace NFT').hitTestable(), findsWidgets);
     await _tap(tester, find.byTooltip('Quản lý trạng thái'));
@@ -90,6 +90,24 @@ void main() {
     expect(find.text('AI Matching Engine'), findsOneWidget);
     await _tap(tester, find.text('Quản lý Job đã đăng'));
     expect(find.text('Thiết kế ví Prova').hitTestable(), findsWidgets);
+  });
+
+  testWidgets('Job screens show Back and return to where they came from',
+      (tester) async {
+    await _open(tester, '/jobs');
+    await _tap(tester, find.text('Job gợi ý'));
+    expect(find.byIcon(Icons.menu_rounded), findsNothing);
+    await _tap(tester, find.byTooltip('Quay lại'));
+    expect(find.text('Danh sách Job'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Back on a job screen opened directly falls back to Explore',
+      (tester) async {
+    await _open(tester, '/jobs/recommendations');
+    expect(find.byIcon(Icons.menu_rounded), findsNothing);
+    await _tap(tester, find.byTooltip('Quay lại'));
+    expect(find.text('Danh sách Job'), findsOneWidget);
   });
 
   testWidgets('Freelancer filters recommendations and opens application',

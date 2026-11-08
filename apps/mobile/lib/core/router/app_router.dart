@@ -11,8 +11,10 @@ import '../../features/auth/presentation/email_login_screen.dart';
 import '../../features/auth/presentation/wallet_login_screen.dart';
 import '../../features/auth/presentation/social_login_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
+import '../../features/home/presentation/main_shell.dart';
 import '../../features/inbox/data/inbox_preview.dart';
 import '../../features/inbox/presentation/conversation_screen.dart';
+import '../../features/inbox/presentation/inbox_screen.dart';
 import '../../features/inbox/presentation/notifications_screen.dart';
 import '../../features/jobs/data/job_preview.dart';
 import '../../features/jobs/data/job_workspace_preview.dart';
@@ -42,8 +44,8 @@ import 'route_names.dart';
 
 /// Top-level `GoRouter` for the Prova mobile app.
 ///
-/// Routes are intentionally flat (no shell route yet) — the bottom navigation
-/// on the home screen is local state for this mockup pass.
+/// The four tab roots live in a `StatefulShellRoute` (bottom nav, per-tab
+/// state); every other route is full-screen on the root navigator.
 final GoRouter appRouter = createAppRouter();
 
 GoRouter createAppRouter({String initialLocation = RouteNames.onboarding}) =>
@@ -53,9 +55,9 @@ GoRouter createAppRouter({String initialLocation = RouteNames.onboarding}) =>
           AccountSettingsPreview(), JobWorkspacePreview()),
     );
 
-List<GoRoute> _routes(InboxPreview inbox, ProfilePreview profile,
+List<RouteBase> _routes(InboxPreview inbox, ProfilePreview profile,
     AccountSettingsPreview settings, JobWorkspacePreview jobs) {
-  return <GoRoute>[
+  return <RouteBase>[
     GoRoute(
       path: RouteNames.onboarding,
       builder: (_, __) => const OnboardingScreen(),
@@ -150,9 +152,19 @@ List<GoRoute> _routes(InboxPreview inbox, ProfilePreview profile,
                     extra: draft),
               )),
     ),
-    GoRoute(
-      path: RouteNames.home,
-      builder: (_, __) => HomeScreen(inbox: inbox),
+    StatefulShellRoute.indexedStack(
+      builder: (_, __, shell) => MainShell(shell: shell),
+      branches: [
+        for (final (path, page) in <(String, Widget)>[
+          (RouteNames.home, HomeScreen(inbox: inbox)),
+          (RouteNames.jobs, const JobListScreen()),
+          (RouteNames.inbox, InboxScreen(inbox: inbox)),
+          (RouteNames.profile, ProfileScreen(profile: profile, inbox: inbox)),
+        ])
+          StatefulShellBranch(routes: [
+            GoRoute(path: path, builder: (_, __) => page),
+          ]),
+      ],
     ),
     GoRoute(
       path: RouteNames.chatThread,
@@ -174,10 +186,6 @@ List<GoRoute> _routes(InboxPreview inbox, ProfilePreview profile,
     GoRoute(
       path: RouteNames.notifications,
       builder: (_, __) => NotificationsScreen(inbox: inbox),
-    ),
-    GoRoute(
-      path: RouteNames.profile,
-      builder: (_, __) => ProfileScreen(profile: profile, inbox: inbox),
     ),
     GoRoute(
       path: RouteNames.profileEdit,
@@ -236,7 +244,6 @@ List<GoRoute> _routes(InboxPreview inbox, ProfilePreview profile,
       path: RouteNames.nftOwnership,
       builder: (_, __) => const NftOwnershipScreen(),
     ),
-    GoRoute(path: RouteNames.jobs, builder: (_, __) => const JobListScreen()),
     GoRoute(
         path: RouteNames.jobCreate,
         builder: (_, state) => CreateJobScreen(

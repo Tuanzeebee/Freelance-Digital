@@ -157,10 +157,50 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     _ => const ProfileStats(profile: sample),
                   },
+                  const SizedBox(height: 20),
+                  Text('Cài đặt tài khoản', style: AppTypography.headingSM),
+                  const SizedBox(height: 8),
+                  const _SettingsList(),
                 ],
               ),
             );
           },
         ),
+      );
+}
+
+class _SettingsList extends StatelessWidget {
+  const _SettingsList();
+
+  static const _items = <(IconData, String, String)>[
+    (Icons.folder_open_outlined, 'Portfolio on-chain', RouteNames.portfolio),
+    (Icons.shield_outlined, 'Xác thực 2 lớp', RouteNames.profileTotp),
+    (Icons.sell_outlined, 'Thiết lập skill tags', RouteNames.profileSkills),
+    (Icons.badge_outlined, 'Xác minh danh tính', RouteNames.profileKyc),
+    (
+      Icons.star_outline_rounded,
+      'Đánh giá & nhận xét',
+      RouteNames.profileReviews
+    ),
+    (
+      Icons.person_search_outlined,
+      'Hồ sơ công khai mẫu (Linh Đào)',
+      RouteNames.publicProfile
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+            color: AppColors.surfaceSecondary, borderRadius: AppRadius.cardSM),
+        child: Column(children: [
+          for (final (icon, label, route) in _items)
+            ListTile(
+              leading: Icon(icon, color: AppColors.primary),
+              title: Text(label, style: AppTypography.bodyMD),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => context.push(route),
+            ),
+        ]),
       );
 }

@@ -17,7 +17,7 @@ class JobWorkspaceFrame extends StatelessWidget {
     required this.children,
     this.subtitle,
     this.footer,
-    this.showBack = false,
+    this.backFallback = RouteNames.jobs,
     this.freelancer = false,
   });
 
@@ -26,7 +26,10 @@ class JobWorkspaceFrame extends StatelessWidget {
   final String? subtitle;
   final List<Widget> children;
   final Widget? footer;
-  final bool showBack, freelancer;
+
+  /// Where Back goes when there is nothing to pop (screen opened directly).
+  final String backFallback;
+  final bool freelancer;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -36,24 +39,11 @@ class JobWorkspaceFrame extends StatelessWidget {
           centerTitle: false,
           scrolledUnderElevation: 0,
           toolbarHeight: 54,
-          leading: PopupMenuButton<String>(
-            tooltip: 'Menu Job',
-            icon: const Icon(Icons.menu_rounded, color: JobsStyle.ink),
-            onSelected: (route) {
-              if (GoRouterState.of(context).uri.path != route) {
-                context.push(route);
-              }
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: RouteNames.home, child: Text('Trang chủ')),
-              PopupMenuItem(
-                  value: RouteNames.jobManage, child: Text('Job đã đăng')),
-              PopupMenuItem(
-                  value: RouteNames.jobPricing, child: Text('AI gợi ý giá')),
-              PopupMenuItem(
-                  value: RouteNames.jobRecommendations,
-                  child: Text('Job gợi ý')),
-            ],
+          leading: IconButton(
+            tooltip: 'Quay lại',
+            icon: const Icon(Icons.arrow_back_rounded, color: JobsStyle.ink),
+            onPressed: () =>
+                context.canPop() ? context.pop() : context.go(backFallback),
           ),
           titleSpacing: 4,
           title: ProvaWordmark(
@@ -70,7 +60,7 @@ class JobWorkspaceFrame extends StatelessWidget {
             ),
             IconButton(
               tooltip: 'Hồ sơ cá nhân',
-              onPressed: () => context.push(RouteNames.profile),
+              onPressed: () => context.go(RouteNames.profile),
               icon: freelancer
                   ? const JobAvatar('khoa', size: 30)
                   : const CircleAvatar(
@@ -100,24 +90,6 @@ class JobWorkspaceFrame extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (showBack)
-                            TextButton.icon(
-                              onPressed: () {
-                                if (context.canPop()) {
-                                  context.pop();
-                                } else {
-                                  context.go(RouteNames.jobManage);
-                                }
-                              },
-                              style: TextButton.styleFrom(
-                                padding: EdgeInsets.zero,
-                                minimumSize: const Size(44, 44),
-                                textStyle:
-                                    workspaceText(context, 11, strong: true),
-                              ),
-                              icon: const Icon(Icons.chevron_left, size: 16),
-                              label: const Text('Quay lại'),
-                            ),
                           Text(title,
                               style: AppTypography.headingXL.copyWith(
                                 color: JobsStyle.ink,

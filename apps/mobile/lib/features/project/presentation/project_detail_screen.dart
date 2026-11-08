@@ -438,12 +438,12 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
             child: Padding(
               padding: inset.add(EdgeInsets.symmetric(vertical: 8 * scale)),
               child: Row(children: <Widget>[
-                // shortcut: enable messaging when a conversation route is available.
                 SizedBox(
                     width: 50 * scale,
                     height: 52 * scale,
                     child: IconButton(
-                      onPressed: null,
+                      onPressed: () =>
+                          context.push(RouteNames.chatThreadPath('devstudio')),
                       tooltip: 'Nhắn tin',
                       icon: Icon(Icons.sms_outlined,
                           size: 22 * scale, color: const Color(0xFF0067FF)),
@@ -456,7 +456,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                 SizedBox(width: 12 * scale),
                 Expanded(
                     child: FilledButton.icon(
-                  onPressed: () => context.go(RouteNames.nftOwnership),
+                  onPressed: () => context.push(RouteNames.nftOwnership),
                   icon: Icon(Icons.shopping_bag_outlined, size: 21 * scale),
                   label: const Text('Mua ngay'),
                   style: FilledButton.styleFrom(

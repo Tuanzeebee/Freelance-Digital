@@ -14,6 +14,10 @@ GoRouter _router() =>
           path: RouteNames.projectDetail,
           builder: (_, __) => const ProjectDetailScreen()),
       GoRoute(
+          path: RouteNames.chatThread,
+          builder: (_, state) => Scaffold(
+              body: Text('Chat ${state.pathParameters['conversationId']}'))),
+      GoRoute(
           path: RouteNames.nftOwnership,
           builder: (_, __) =>
               const Scaffold(body: Text('Purchase destination'))),
@@ -98,6 +102,11 @@ void main() {
     await tester.tap(find.text('Mua ngay'));
     await tester.pumpAndSettle();
     expect(find.text('Purchase destination'), findsOneWidget);
+    router.pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Nhắn tin'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chat devstudio'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -29,9 +29,15 @@ class AccountSettingsFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
-          automaticallyImplyLeading: false,
+          leading: IconButton(
+            tooltip: 'Quay lại',
+            onPressed: () => context.canPop()
+                ? context.pop()
+                : context.go(RouteNames.profile),
+            icon: const Icon(Icons.chevron_left_rounded),
+          ),
           centerTitle: false,
-          titleSpacing: 20,
+          titleSpacing: 0,
           title:
               ProvaWordmark(markSize: 29, textStyle: AppTypography.headingXL),
           actions: [

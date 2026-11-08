@@ -6,8 +6,6 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
 import '../../inbox/data/inbox_preview.dart';
-import '../../inbox/presentation/inbox_screen.dart';
-import 'widgets/bottom_nav_bar.dart';
 import 'widgets/home_app_bar.dart';
 import 'widgets/hero_card.dart';
 import 'widgets/project_card.dart';
@@ -26,7 +24,6 @@ class _HomeScreenState extends State<HomeScreen> {
   InboxPreview? _localInbox;
   InboxPreview get _inbox => widget.inbox ?? (_localInbox ??= InboxPreview());
 
-  int _navIndex = 0;
   int _categoryIndex = 0;
   final _search = TextEditingController();
   final Set<int> _favourites = <int>{};
@@ -68,22 +65,6 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final scale = MediaQuery.sizeOf(context).width / 354;
-    final bottomNav = HomeBottomNav(
-      scale: scale,
-      currentIndex: _navIndex,
-      onTap: (int i) {
-        if (i == HomeBottomNav.accountIndex) {
-          context.push(RouteNames.profile);
-        } else {
-          setState(() => _navIndex = i);
-        }
-      },
-      onFabTap: () => context.go(RouteNames.nftOwnership),
-    );
-    if (_navIndex == HomeBottomNav.messagesIndex) {
-      return InboxScreen(inbox: _inbox, bottomNavigationBar: bottomNav);
-    }
-
     final textScale = math.max(1, MediaQuery.textScalerOf(context).scale(1));
     final query = _search.text.toLowerCase().trim();
     final visible = <int>[
@@ -223,7 +204,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: HeroCard(
                         scale: scale,
                         onExplorePressed: () =>
-                            context.go(RouteNames.projectDetail))),
+                            context.push(RouteNames.projectDetail))),
                 SizedBox(height: 11 * scale),
                 Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -255,7 +236,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   height: 1.375,
                                   letterSpacing: -0.4 * scale))),
                       InkWell(
-                          onTap: () => context.go(RouteNames.projectDetail),
+                          onTap: () => context.push(RouteNames.projectDetail),
                           child: Row(children: <Widget>[
                             Text('Xem tất cả',
                                 style: AppTypography.bodyLG.copyWith(
@@ -291,7 +272,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   favourite: _favourites.contains(i),
                                   scale: scale,
                                   onTap: () =>
-                                      context.go(RouteNames.projectDetail),
+                                      context.push(RouteNames.projectDetail),
                                   onFavouriteTap: () => setState(() {
                                     if (!_favourites.add(i)) {
                                       _favourites.remove(i);
@@ -300,36 +281,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                 )),
                         ]),
                   ),
-                Padding(
-                    padding: inset,
-                    child: Wrap(spacing: 8 * scale, children: [
-                      TextButton.icon(
-                          onPressed: () => context.push(RouteNames.jobs),
-                          icon:
-                              const Icon(Icons.work_outline_rounded, size: 18),
-                          label: const Text('Danh sách Job')),
-                      TextButton.icon(
-                          onPressed: () => context.push(RouteNames.jobCreate),
-                          icon: const Icon(Icons.add_rounded, size: 18),
-                          label: const Text('Đăng job mới')),
-                      TextButton.icon(
-                          onPressed: () => context.push(RouteNames.jobManage),
-                          icon: const Icon(Icons.assignment_outlined, size: 18),
-                          label: const Text('Quản lý Job đã đăng')),
-                      TextButton.icon(
-                          onPressed: () =>
-                              context.push(RouteNames.jobRecommendations),
-                          icon: const Icon(Icons.stars_outlined, size: 18),
-                          label: const Text('Job gợi ý')),
-                      TextButton.icon(
-                          onPressed: () => context.push(RouteNames.jobMatching),
-                          icon:
-                              const Icon(Icons.auto_awesome_rounded, size: 18),
-                          label: const Text('AI Matching')),
-                    ])),
               ]),
         ),
-        bottomNavigationBar: bottomNav,
       ),
     );
   }

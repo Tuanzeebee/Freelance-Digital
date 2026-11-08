@@ -15,6 +15,7 @@ class RouteNames {
   static const String loginSocial = '/login/social';
   static const String home = '/home';
   static const String _chat = '/chat';
+  static const String inbox = _chat;
   static const String chatThread = '$_chat/:conversationId';
   static const String notifications = '/notifications';
   static const String profile = '/profile';

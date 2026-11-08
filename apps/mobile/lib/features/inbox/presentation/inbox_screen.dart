@@ -14,11 +14,9 @@ class InboxScreen extends StatefulWidget {
   const InboxScreen({
     super.key,
     required this.inbox,
-    required this.bottomNavigationBar,
   });
 
   final InboxPreview inbox;
-  final Widget bottomNavigationBar;
 
   @override
   State<InboxScreen> createState() => _InboxScreenState();
@@ -118,7 +116,6 @@ class _InboxScreenState extends State<InboxScreen> {
                 ],
               ),
             ),
-            bottomNavigationBar: widget.bottomNavigationBar,
           );
         },
       );

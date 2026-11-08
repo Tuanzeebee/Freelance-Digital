@@ -59,12 +59,14 @@ class JobsPage extends StatelessWidget {
       required this.subtitle,
       required this.children,
       this.action,
-      this.headingArt});
+      this.headingArt,
+      this.showBack = true});
   final String title;
   final String subtitle;
   final List<Widget> children;
   final Widget? action;
   final Widget? headingArt;
+  final bool showBack;
 
   @override
   Widget build(BuildContext context) {
@@ -103,19 +105,20 @@ class JobsPage extends StatelessWidget {
                               if (headingArt != null)
                                 Positioned(
                                     right: 0, top: 6 * s, child: headingArt!),
-                              Positioned(
-                                  left: 10 * s,
-                                  child: IconButton(
-                                      tooltip: 'Quay lại',
-                                      icon: Icon(Icons.arrow_back_rounded,
-                                          size: 20 * s, color: JobsStyle.ink),
-                                      onPressed: () {
-                                        if (context.canPop()) {
-                                          context.pop();
-                                        } else {
-                                          context.go(RouteNames.home);
-                                        }
-                                      })),
+                              if (showBack)
+                                Positioned(
+                                    left: 10 * s,
+                                    child: IconButton(
+                                        tooltip: 'Quay lại',
+                                        icon: Icon(Icons.arrow_back_rounded,
+                                            size: 20 * s, color: JobsStyle.ink),
+                                        onPressed: () {
+                                          if (context.canPop()) {
+                                            context.pop();
+                                          } else {
+                                            context.go(RouteNames.home);
+                                          }
+                                        })),
                               ProvaWordmark(
                                 markSize: 32 * s,
                                 textStyle: JobsStyle.text(context, 24),

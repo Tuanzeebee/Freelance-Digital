@@ -36,7 +36,28 @@ class _JobListScreenState extends State<JobListScreen> {
     return JobsPage(
         title: 'Danh sách Job',
         subtitle: 'Khám phá các cơ hội freelance phù hợp với kỹ năng của bạn',
+        showBack: false,
         children: [
+          Padding(
+              padding: EdgeInsets.fromLTRB(18 * s, 0, 18 * s, 12 * s),
+              child: Row(children: [
+                Expanded(
+                    child: JobAction(
+                        label: 'Job gợi ý',
+                        icon: Icons.stars_outlined,
+                        outlined: true,
+                        compact: true,
+                        onPressed: () =>
+                            context.push(RouteNames.jobRecommendations))),
+                SizedBox(width: 8 * s),
+                Expanded(
+                    child: JobAction(
+                        label: 'AI Matching',
+                        icon: Icons.auto_awesome_rounded,
+                        outlined: true,
+                        compact: true,
+                        onPressed: () => context.push(RouteNames.jobMatching))),
+              ])),
           Padding(
               padding: EdgeInsets.symmetric(horizontal: 18 * s),
               child: Row(children: [

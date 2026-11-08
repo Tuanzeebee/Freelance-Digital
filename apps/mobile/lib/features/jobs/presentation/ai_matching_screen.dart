@@ -165,7 +165,7 @@ class _AiMatchingScreenState extends State<AiMatchingScreen> {
               child: JobAction(
                   label: 'Khám phá danh sách Job',
                   outlined: true,
-                  onPressed: () => context.push(RouteNames.jobs))),
+                  onPressed: () => context.go(RouteNames.jobs))),
         ]);
   }
 
@@ -385,7 +385,7 @@ class _AiMatchingScreenState extends State<AiMatchingScreen> {
                         label: 'Xem danh sách Job',
                         onPressed: () {
                           Navigator.pop(sheet);
-                          context.push(RouteNames.jobs);
+                          context.go(RouteNames.jobs);
                         }),
                   ]))));
 

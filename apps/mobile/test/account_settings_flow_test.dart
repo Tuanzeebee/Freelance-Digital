@@ -37,11 +37,13 @@ void main() {
   testWidgets('Profile opens TOTP and confirms only the demo code',
       (tester) async {
     await _open(tester, RouteNames.profile);
-    await tester.tap(find.byTooltip('Menu hồ sơ'));
-    await tester.pumpAndSettle();
+    expect(find.byTooltip('Quay lại'), findsNothing);
     await _tap(tester, find.text('Xác thực 2 lớp'));
     expect(find.text('Xác thực 2 lớp (2FA / TOTP)'), findsOneWidget);
     expect(find.byType(ProvaWordmark), findsOneWidget);
+    await _tap(tester, find.byTooltip('Quay lại'));
+    expect(find.text('Cài đặt tài khoản'), findsOneWidget);
+    await _tap(tester, find.text('Xác thực 2 lớp'));
 
     final input = find.byKey(const Key('account-totp-code'));
     await tester.ensureVisible(input);

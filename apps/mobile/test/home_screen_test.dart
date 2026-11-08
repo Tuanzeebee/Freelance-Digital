@@ -2,22 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
+import 'package:freelance_digital_mobile/core/router/app_router.dart';
 import 'package:freelance_digital_mobile/core/router/route_names.dart';
-import 'package:freelance_digital_mobile/features/home/presentation/home_screen.dart';
 import 'package:freelance_digital_mobile/features/home/presentation/widgets/bottom_nav_bar.dart';
 import 'package:freelance_digital_mobile/features/home/presentation/widgets/project_card.dart';
 
-GoRouter _router() =>
-    GoRouter(initialLocation: RouteNames.home, routes: <RouteBase>[
-      GoRoute(path: RouteNames.home, builder: (_, __) => const HomeScreen()),
-      GoRoute(
-          path: RouteNames.projectDetail,
-          builder: (_, __) =>
-              const Scaffold(body: Text('Product destination'))),
-      GoRoute(
-          path: RouteNames.nftOwnership,
-          builder: (_, __) => const Scaffold(body: Text('NFT destination'))),
-    ]);
+GoRouter _router() => createAppRouter(initialLocation: RouteNames.home);
 
 Future<void> _pumpHome(WidgetTester tester, GoRouter router) async {
   tester.view.physicalSize = const Size(354, 817);
@@ -76,23 +66,72 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Home retains product and posting navigation', (tester) async {
+  testWidgets('Bottom nav switches tabs and keeps each tab state',
+      (tester) async {
     final router = _router();
     await _pumpHome(tester, router);
+    HomeBottomNav nav() => tester.widget(find.byType(HomeBottomNav));
+
     await tester.ensureVisible(find.byTooltip('Khám phá ngay'));
     await tester.tap(find.byTooltip('Khám phá ngay'));
     await tester.pumpAndSettle();
-    expect(find.text('Product destination'), findsOneWidget);
+    expect(find.text('Mua ngay'), findsOneWidget);
     router.go(RouteNames.home);
     await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'dashboard');
+    await tester.tap(find.text('Khám phá'));
+    await tester.pumpAndSettle();
+    expect(find.text('Danh sách Job'), findsOneWidget);
+    expect(find.byTooltip('Quay lại'), findsNothing);
+    expect(nav().currentIndex, 1);
+
     await tester.tap(find.text('Tin nhắn'));
     await tester.pumpAndSettle();
-    expect(
-        tester.widget<HomeBottomNav>(find.byType(HomeBottomNav)).currentIndex,
-        3);
+    expect(find.text('Hộp thư'), findsOneWidget);
+    expect(nav().currentIndex, 3);
+
+    await tester.tap(find.text('Tài khoản'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hồ sơ cá nhân'), findsOneWidget);
+    expect(nav().currentIndex, 4);
+
+    await tester.tap(find.text('Trang chủ'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'dashboard');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Đăng bán opens the posting sheet and each entry navigates',
+      (tester) async {
+    await _pumpHome(tester, _router());
     await tester.tap(find.text('Đăng bán'));
     await tester.pumpAndSettle();
-    expect(find.text('NFT destination'), findsOneWidget);
+    expect(find.text('AI gợi ý giá'), findsOneWidget);
+    expect(find.text('Job đã đăng'), findsOneWidget);
+    await tester.tap(find.text('Đăng job mới'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('job-title')), findsOneWidget);
+    expect(find.byType(HomeBottomNav), findsNothing);
+    await tester.tap(find.byTooltip('Quay lại'));
+    await tester.pumpAndSettle();
+    expect(find.text('Xin chào!'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Explore tab links to recommendations and AI matching',
+      (tester) async {
+    final router = createAppRouter(initialLocation: RouteNames.jobs);
+    await _pumpHome(tester, router);
+    await tester.tap(find.text('Job gợi ý'));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, RouteNames.jobRecommendations);
+    router.pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('AI Matching'));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, RouteNames.jobMatching);
     expect(tester.takeException(), isNull);
   });
 
@@ -102,15 +141,17 @@ void main() {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
+      final router = _router();
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(
           theme: AppTheme.light(),
-          home: MediaQuery(
-            data: MediaQueryData(
-                size: size,
-                textScaler: const TextScaler.linear(1.5),
-                padding: const EdgeInsets.only(top: 44, bottom: 34)),
-            child: const HomeScreen(),
-          )));
+          routerConfig: router,
+          builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                    textScaler: const TextScaler.linear(1.5),
+                    padding: const EdgeInsets.only(top: 44, bottom: 34)),
+                child: child!,
+              )));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byType(ProjectCard).first);
       await tester.pumpAndSettle();

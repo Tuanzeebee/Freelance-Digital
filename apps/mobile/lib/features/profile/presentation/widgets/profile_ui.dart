@@ -31,7 +31,7 @@ class ProfileFrame extends StatelessWidget {
         appBar: AppBar(
           title:
               ProvaWordmark(markSize: 27, textStyle: AppTypography.headingLG),
-          leading: editing
+          leading: editing || context.canPop()
               ? IconButton(
                   tooltip: 'Quay lại',
                   onPressed: () => context.canPop()
@@ -39,37 +39,7 @@ class ProfileFrame extends StatelessWidget {
                       : context.go(RouteNames.profile),
                   icon: const Icon(Icons.chevron_left_rounded),
                 )
-              : PopupMenuButton<String>(
-                  tooltip: 'Menu hồ sơ',
-                  icon: const Icon(Icons.menu_rounded),
-                  onSelected: (route) => context.go(route),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(
-                        value: RouteNames.home, child: Text('Trang chủ')),
-                    PopupMenuItem(
-                        value: RouteNames.profile,
-                        child: Text('Hồ sơ cá nhân')),
-                    PopupMenuItem(
-                        value: RouteNames.portfolio,
-                        child: Text('Portfolio on-chain')),
-                    PopupMenuItem(
-                        value: RouteNames.publicProfile,
-                        child: Text('Hồ sơ Linh Đào')),
-                    PopupMenuDivider(),
-                    PopupMenuItem(
-                        value: RouteNames.profileTotp,
-                        child: Text('Xác thực 2 lớp')),
-                    PopupMenuItem(
-                        value: RouteNames.profileSkills,
-                        child: Text('Thiết lập skill tags')),
-                    PopupMenuItem(
-                        value: RouteNames.profileKyc,
-                        child: Text('Xác minh danh tính')),
-                    PopupMenuItem(
-                        value: RouteNames.profileReviews,
-                        child: Text('Đánh giá & nhận xét')),
-                  ],
-                ),
+              : null,
           actions: [
             ListenableBuilder(
               listenable: inbox,

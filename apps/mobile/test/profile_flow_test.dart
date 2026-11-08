@@ -70,6 +70,7 @@ void main() {
     expect(find.text('linhdao'), findsOneWidget);
     await _tapText(tester, 'Theo dõi');
     expect(find.text('Đang theo dõi'), findsOneWidget);
+    expect(find.byTooltip('Quay lại'), findsNothing);
     await _tapText(tester, 'Nhắn tin');
     expect(find.text('Linh Đào'), findsOneWidget);
     await tester.tap(find.byTooltip('Quay lại'));
@@ -80,5 +81,22 @@ void main() {
     await _tapText(tester, 'On-chain');
     expect(find.text('Bằng chứng on-chain'), findsOneWidget);
     expect(find.text('Avalanche Fuji'), findsOneWidget);
+  });
+
+  testWidgets('Account tab lists settings and pushed pages return to it',
+      (tester) async {
+    await _pump(tester, path: RouteNames.profile);
+    expect(find.byTooltip('Quay lại'), findsNothing);
+    await _tapText(tester, 'Hồ sơ công khai mẫu (Linh Đào)');
+    expect(find.text('Hồ sơ người dùng'), findsOneWidget);
+    await tester.tap(find.byTooltip('Quay lại'));
+    await tester.pumpAndSettle();
+    await _tapText(tester, 'Portfolio on-chain');
+    expect(find.text('Portfolio on-chain'), findsOneWidget);
+    expect(find.text('Cài đặt tài khoản'), findsNothing);
+    await tester.tap(find.byTooltip('Quay lại'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cài đặt tài khoản'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
