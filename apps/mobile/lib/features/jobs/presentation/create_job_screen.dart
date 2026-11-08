@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/router/route_names.dart';
 import '../data/job_preview.dart';
+import '../data/job_workspace_preview.dart';
 import 'widgets/jobs_ui.dart';
 
 class CreateJobScreen extends StatefulWidget {
-  const CreateJobScreen({super.key});
+  const CreateJobScreen({super.key, this.workspace, this.initialBudget});
+  final JobWorkspacePreview? workspace;
+  final JobBudget? initialBudget;
   @override
   State<CreateJobScreen> createState() => _CreateJobScreenState();
 }
@@ -26,6 +29,12 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
   String _duration = '1 – 2 tháng';
   String _location = 'Remote';
   String? _budgetError;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialBudget case final budget?) _setBudget(budget);
+  }
 
   @override
   void dispose() {
@@ -83,6 +92,15 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
                             gap,
                             const JobFieldLabel('Ngân sách dự kiến',
                                 required: true),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                onPressed: _suggestBudget,
+                                icon: const Icon(Icons.auto_awesome_rounded,
+                                    size: 16),
+                                label: const Text('AI gợi ý giá'),
+                              ),
+                            ),
                             Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -90,9 +108,10 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
                                       flex: 5,
                                       child: _select(
                                           _currency,
-                                          ['USDT (US\$)', 'AVAX'],
-                                          (value) => setState(
-                                              () => _currency = value))),
+                                          ['USDT (US\$)', 'AVAX', 'VND'],
+                                          (value) =>
+                                              setState(() => _currency = value),
+                                          key: ValueKey(_currency))),
                                   SizedBox(width: 6 * s),
                                   Expanded(
                                       flex: 3,
@@ -262,8 +281,9 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
 
   Widget _select(
           String value, List<String> options, ValueChanged<String> changed,
-          {IconData? icon}) =>
+          {IconData? icon, Key? key}) =>
       DropdownButtonFormField<String>(
+          key: key,
           initialValue: value,
           isExpanded: true,
           style: JobsStyle.text(context, 12, color: JobsStyle.muted),
@@ -297,6 +317,22 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
     }
   }
 
+  Future<void> _suggestBudget() async {
+    final budget = await context.push<JobBudget>(
+      Uri(path: RouteNames.jobPricing, queryParameters: {'draft': '1'})
+          .toString(),
+    );
+    if (!mounted || budget == null) return;
+    setState(() => _setBudget(budget));
+  }
+
+  void _setBudget(JobBudget budget) {
+    _currency = 'VND';
+    _minimum.text = budgetInput(budget.minimum);
+    _maximum.text = budgetInput(budget.maximum);
+    _budgetError = null;
+  }
+
   void _submit() {
     FocusScope.of(context).unfocus();
     final minimum = double.tryParse(_minimum.text.replaceAll(',', '').trim());
@@ -310,23 +346,33 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
         ? 'Nhập ngân sách hợp lệ lớn hơn 0.'
         : maximum < minimum
             ? 'Ngân sách tối đa phải lớn hơn hoặc bằng tối thiểu.'
-            : null);
-    if (!_form.currentState!.validate() || _budgetError != null) return;
+            : _currency == 'VND' && (minimum % 1 != 0 || maximum % 1 != 0)
+                ? 'Ngân sách VND phải là số nguyên.'
+                : null);
+    if (!_form.currentState!.validate() ||
+        _budgetError != null ||
+        minimum == null) {
+      return;
+    }
     if (_skills.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Chọn ít nhất một kỹ năng.')));
       return;
     }
-    context.push(RouteNames.jobMatching,
-        extra: JobPreview(
-            title: _title.text.trim(),
-            company: 'Dự án của bạn',
-            budget:
-                '${_currency == 'AVAX' ? 'AVAX' : 'US\$'} ${_minimum.text} - ${_maximum.text}',
-            duration: _duration,
-            skills: List.of(_skills),
-            description: _description.text.trim(),
-            category: _category));
+    final job = JobPreview(
+      title: _title.text.trim(),
+      company: 'Dự án của bạn',
+      budget: _currency == 'VND'
+          ? '${_minimum.text}–${_maximum.text} ₫'
+          : '${_currency == 'AVAX' ? 'AVAX' : 'US\$'} ${_minimum.text} - ${_maximum.text}',
+      minimumVnd: _currency == 'VND' ? minimum.toInt() : null,
+      duration: _duration,
+      skills: List.of(_skills),
+      description: _description.text.trim(),
+      category: _category,
+    );
+    widget.workspace?.publish(job);
+    context.push(RouteNames.jobMatching, extra: job);
   }
 
   void _attachmentInfo() => showDialog<void>(

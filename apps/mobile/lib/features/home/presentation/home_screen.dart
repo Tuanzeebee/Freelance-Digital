@@ -313,6 +313,15 @@ class _HomeScreenState extends State<HomeScreen> {
                           icon: const Icon(Icons.add_rounded, size: 18),
                           label: const Text('Đăng job mới')),
                       TextButton.icon(
+                          onPressed: () => context.push(RouteNames.jobManage),
+                          icon: const Icon(Icons.assignment_outlined, size: 18),
+                          label: const Text('Quản lý Job đã đăng')),
+                      TextButton.icon(
+                          onPressed: () =>
+                              context.push(RouteNames.jobRecommendations),
+                          icon: const Icon(Icons.stars_outlined, size: 18),
+                          label: const Text('Job gợi ý')),
+                      TextButton.icon(
                           onPressed: () => context.push(RouteNames.jobMatching),
                           icon:
                               const Icon(Icons.auto_awesome_rounded, size: 18),

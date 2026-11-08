@@ -8,6 +8,7 @@ import 'widgets/jobs_ui.dart';
 class AiMatchingScreen extends StatefulWidget {
   const AiMatchingScreen(
       {super.key,
+      this.showManagement = false,
       this.job = const JobPreview(
           title: 'Xây dựng dApp staking\ntrên Ethereum',
           company: 'BlockWave Labs',
@@ -16,6 +17,7 @@ class AiMatchingScreen extends StatefulWidget {
           skills: ['React', 'Smart Contract', 'Next.js', '+1'],
           description: '')});
   final JobPreview job;
+  final bool showManagement;
   @override
   State<AiMatchingScreen> createState() => _AiMatchingScreenState();
 }
@@ -104,6 +106,18 @@ class _AiMatchingScreenState extends State<AiMatchingScreen> {
                         SizedBox(height: 10 * s),
                         JobTags(labels: widget.job.skills.take(4).toList()),
                       ]))),
+          if (widget.showManagement)
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 18 * s),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => context.push(RouteNames.jobManage),
+                  icon: const Icon(Icons.assignment_outlined, size: 17),
+                  label: const Text('Quản lý Job đã đăng'),
+                ),
+              ),
+            ),
           SizedBox(height: 12 * s),
           Row(children: [
             for (final (index, label) in [

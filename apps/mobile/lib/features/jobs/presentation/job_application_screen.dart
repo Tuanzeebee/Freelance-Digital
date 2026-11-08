@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../data/job_preview.dart';
+import '../data/job_workspace_preview.dart';
 import 'widgets/jobs_ui.dart';
 
 class JobApplicationScreen extends StatefulWidget {
@@ -14,11 +15,16 @@ class _JobApplicationScreenState extends State<JobApplicationScreen> {
   final _intro = TextEditingController(
       text:
           'Xin chào,\n\nTôi rất quan tâm đến dự án này. Với 3 năm kinh nghiệm phát triển dApp và smart contract trên Ethereum, tôi tin rằng mình có thể mang lại giải pháp chất lượng và đúng tiến độ cho dự án của bạn...');
-  final _amount = TextEditingController(text: '3,000');
+  late final _amount = TextEditingController(
+    text: switch (widget.job.minimumVnd) {
+      final int value => budgetInput(value),
+      null => '3,000',
+    },
+  );
   final _portfolioInput = TextEditingController();
   final _links = ['my-defi-portfolio.vercel.app', 'staking-protocol-case.pdf'];
   final _skills = ['React', 'Smart Contract', 'Next.js', 'Web3'];
-  String _currency = 'USDT (US\$)';
+  late String _currency = widget.job.minimumVnd == null ? 'USDT (US\$)' : 'VND';
   String _duration = '6 tuần';
   String? _linkError;
 
@@ -106,7 +112,13 @@ class _JobApplicationScreenState extends State<JobApplicationScreen> {
                                                   flex: 5,
                                                   child: _select(
                                                       _currency,
-                                                      ['USDT (US\$)', 'AVAX'],
+                                                      widget.job.minimumVnd ==
+                                                              null
+                                                          ? [
+                                                              'USDT (US\$)',
+                                                              'AVAX'
+                                                            ]
+                                                          : ['VND'],
                                                       (value) => setState(() =>
                                                           _currency = value))),
                                               SizedBox(width: 7 * s),

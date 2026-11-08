@@ -19,6 +19,10 @@ class RouteNames {
   static const String notifications = '/notifications';
   static const String profile = '/profile';
   static const String profileEdit = '/profile/edit';
+  static const String profileTotp = '/profile/security/totp';
+  static const String profileSkills = '/profile/skills';
+  static const String profileKyc = '/profile/kyc';
+  static const String profileReviews = '/profile/reviews';
   static const String portfolio = '/profile/portfolio';
   static const String publicProfile = '/profiles/linhdao';
   static const String publicPortfolio = '/profiles/linhdao/portfolio';
@@ -28,7 +32,15 @@ class RouteNames {
   static const String jobCreate = '/jobs/new';
   static const String jobMatching = '/jobs/matching';
   static const String jobApply = '/jobs/apply';
+  static const String jobManage = '/jobs/manage';
+  static const String jobPricing = '/jobs/price-suggestion';
+  static const String jobRecommendations = '/jobs/recommendations';
+  static const String _jobStatus = '/jobs/status';
+  static const String jobStatus = '$_jobStatus/:jobId';
 
   static String chatThreadPath(String id) =>
       '$_chat/${Uri.encodeComponent(id)}';
+
+  static String jobStatusPath(String id) =>
+      '$_jobStatus/${Uri.encodeComponent(id)}';
 }

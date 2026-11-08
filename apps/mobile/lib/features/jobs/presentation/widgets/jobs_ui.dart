@@ -192,9 +192,11 @@ class JobPanel extends StatelessWidget {
       {super.key,
       required this.child,
       this.highlighted = false,
+      this.color,
       this.padding = 12});
   final Widget child;
   final bool highlighted;
+  final Color? color;
   final double padding;
   @override
   Widget build(BuildContext context) {
@@ -202,7 +204,7 @@ class JobPanel extends StatelessWidget {
     return Container(
         padding: EdgeInsets.all(padding * s),
         decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.88),
+            color: color ?? Colors.white.withValues(alpha: 0.88),
             borderRadius: BorderRadius.circular(15 * s),
             border: Border.all(
                 color: highlighted ? JobsStyle.blue : const Color(0xFFEDF2FA),
@@ -262,27 +264,34 @@ class JobAction extends StatelessWidget {
 }
 
 class JobTags extends StatelessWidget {
-  const JobTags({super.key, required this.labels, this.onRemove});
+  const JobTags(
+      {super.key, required this.labels, this.onRemove, this.dense = false});
   final List<String> labels;
   final ValueChanged<String>? onRemove;
+  final bool dense;
   @override
   Widget build(BuildContext context) {
     final s = JobsStyle.scale(context);
     return Wrap(
-        spacing: 6 * s,
-        runSpacing: 6 * s,
+        spacing: (dense ? 4 : 6) * s,
+        runSpacing: (dense ? 4 : 6) * s,
         children: labels
             .map((label) => Container(
                   decoration: BoxDecoration(
                       color: JobsStyle.tint,
                       borderRadius: BorderRadius.circular(30)),
                   padding: EdgeInsets.symmetric(
-                      horizontal: (onRemove == null ? 12 : 10) * s,
-                      vertical: 5 * s),
+                      horizontal: (dense
+                              ? 8
+                              : onRemove == null
+                                  ? 12
+                                  : 10) *
+                          s,
+                      vertical: (dense ? 3 : 5) * s),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Flexible(
                         child: Text(label,
-                            style: JobsStyle.text(context, 11.5,
+                            style: JobsStyle.text(context, dense ? 10.5 : 11.5,
                                 color: JobsStyle.blue))),
                     if (onRemove != null) ...[
                       SizedBox(width: 5 * s),

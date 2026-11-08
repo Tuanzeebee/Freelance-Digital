@@ -1,6 +1,11 @@
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/account_settings/data/account_settings_preview.dart';
+import '../../features/account_settings/presentation/kyc_settings_screen.dart';
+import '../../features/account_settings/presentation/rating_review_screen.dart';
+import '../../features/account_settings/presentation/skill_tags_screen.dart';
+import '../../features/account_settings/presentation/totp_settings_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/email_login_screen.dart';
 import '../../features/auth/presentation/wallet_login_screen.dart';
@@ -10,10 +15,15 @@ import '../../features/inbox/data/inbox_preview.dart';
 import '../../features/inbox/presentation/conversation_screen.dart';
 import '../../features/inbox/presentation/notifications_screen.dart';
 import '../../features/jobs/data/job_preview.dart';
+import '../../features/jobs/data/job_workspace_preview.dart';
 import '../../features/jobs/presentation/ai_matching_screen.dart';
 import '../../features/jobs/presentation/create_job_screen.dart';
 import '../../features/jobs/presentation/job_application_screen.dart';
 import '../../features/jobs/presentation/job_list_screen.dart';
+import '../../features/jobs/presentation/job_pricing_screen.dart';
+import '../../features/jobs/presentation/job_recommendations_screen.dart';
+import '../../features/jobs/presentation/job_status_screen.dart';
+import '../../features/jobs/presentation/manage_jobs_screen.dart';
 import '../../features/nft/presentation/nft_ownership_screen.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/profile/data/profile_preview.dart';
@@ -39,10 +49,12 @@ final GoRouter appRouter = createAppRouter();
 GoRouter createAppRouter({String initialLocation = RouteNames.onboarding}) =>
     GoRouter(
       initialLocation: initialLocation,
-      routes: _routes(InboxPreview(), ProfilePreview()),
+      routes: _routes(InboxPreview(), ProfilePreview(),
+          AccountSettingsPreview(), JobWorkspacePreview()),
     );
 
-List<GoRoute> _routes(InboxPreview inbox, ProfilePreview profile) {
+List<GoRoute> _routes(InboxPreview inbox, ProfilePreview profile,
+    AccountSettingsPreview settings, JobWorkspacePreview jobs) {
   return <GoRoute>[
     GoRoute(
       path: RouteNames.onboarding,
@@ -172,6 +184,22 @@ List<GoRoute> _routes(InboxPreview inbox, ProfilePreview profile) {
       builder: (_, __) => EditProfileScreen(profile: profile, inbox: inbox),
     ),
     GoRoute(
+      path: RouteNames.profileTotp,
+      builder: (_, __) => TotpSettingsScreen(preview: settings, inbox: inbox),
+    ),
+    GoRoute(
+      path: RouteNames.profileSkills,
+      builder: (_, __) => SkillTagsScreen(profile: profile, inbox: inbox),
+    ),
+    GoRoute(
+      path: RouteNames.profileKyc,
+      builder: (_, __) => KycSettingsScreen(preview: settings, inbox: inbox),
+    ),
+    GoRoute(
+      path: RouteNames.profileReviews,
+      builder: (_, __) => RatingReviewScreen(preview: settings, inbox: inbox),
+    ),
+    GoRoute(
       path: RouteNames.portfolio,
       builder: (_, __) =>
           OnchainPortfolioScreen(owner: ProfileSample.minh, inbox: inbox),
@@ -211,11 +239,44 @@ List<GoRoute> _routes(InboxPreview inbox, ProfilePreview profile) {
     GoRoute(path: RouteNames.jobs, builder: (_, __) => const JobListScreen()),
     GoRoute(
         path: RouteNames.jobCreate,
-        builder: (_, __) => const CreateJobScreen()),
+        builder: (_, state) => CreateJobScreen(
+              workspace: jobs,
+              initialBudget: switch (state.extra) {
+                JobBudget budget => budget,
+                _ => null,
+              },
+            )),
+    GoRoute(
+      path: RouteNames.jobManage,
+      builder: (_, __) => ManageJobsScreen(workspace: jobs, inbox: inbox),
+    ),
+    GoRoute(
+      path: RouteNames.jobPricing,
+      builder: (_, state) => JobPricingScreen(
+        inbox: inbox,
+        returnToDraft: state.uri.queryParameters['draft'] == '1',
+      ),
+    ),
+    GoRoute(
+      path: RouteNames.jobRecommendations,
+      builder: (_, __) => JobRecommendationsScreen(inbox: inbox),
+    ),
+    GoRoute(
+      path: RouteNames.jobStatus,
+      redirect: (_, state) => jobs.find(state.pathParameters['jobId']) == null
+          ? RouteNames.jobManage
+          : null,
+      builder: (_, state) => JobStatusScreen(
+        workspace: jobs,
+        entry: jobs.find(state.pathParameters['jobId'])!,
+        inbox: inbox,
+      ),
+    ),
     GoRoute(
         path: RouteNames.jobMatching,
         builder: (_, state) => state.extra is JobPreview
-            ? AiMatchingScreen(job: state.extra! as JobPreview)
+            ? AiMatchingScreen(
+                job: state.extra! as JobPreview, showManagement: true)
             : const AiMatchingScreen()),
     GoRoute(
         path: RouteNames.jobApply,

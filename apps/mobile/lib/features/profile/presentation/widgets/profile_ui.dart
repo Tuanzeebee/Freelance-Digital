@@ -55,6 +55,19 @@ class ProfileFrame extends StatelessWidget {
                     PopupMenuItem(
                         value: RouteNames.publicProfile,
                         child: Text('Hồ sơ Linh Đào')),
+                    PopupMenuDivider(),
+                    PopupMenuItem(
+                        value: RouteNames.profileTotp,
+                        child: Text('Xác thực 2 lớp')),
+                    PopupMenuItem(
+                        value: RouteNames.profileSkills,
+                        child: Text('Thiết lập skill tags')),
+                    PopupMenuItem(
+                        value: RouteNames.profileKyc,
+                        child: Text('Xác minh danh tính')),
+                    PopupMenuItem(
+                        value: RouteNames.profileReviews,
+                        child: Text('Đánh giá & nhận xét')),
                   ],
                 ),
           actions: [

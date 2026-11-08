@@ -13,6 +13,7 @@ class JobPreview {
     this.icon = Icons.view_in_ar_outlined,
     this.color = const Color(0xFF0065FF),
     this.matched = false,
+    this.minimumVnd,
   });
 
   final String title;
@@ -25,6 +26,7 @@ class JobPreview {
   final IconData icon;
   final Color color;
   final bool matched;
+  final int? minimumVnd;
 
   static const samples = <JobPreview>[
     JobPreview(
