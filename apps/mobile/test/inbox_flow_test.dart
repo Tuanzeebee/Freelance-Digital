@@ -31,10 +31,8 @@ Future<void> _pumpApp(
 void main() {
   testWidgets('Inbox opens a thread and keeps the sent preview on return',
       (tester) async {
-    await _pumpApp(tester, initialLocation: RouteNames.onboarding);
+    await _pumpApp(tester, initialLocation: RouteNames.login);
 
-    await tester.tap(find.text('Bắt đầu'));
-    await tester.pumpAndSettle();
     final preview = find.text('Xem trước Prova');
     await tester.ensureVisible(preview);
     await tester.pumpAndSettle();
