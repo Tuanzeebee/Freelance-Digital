@@ -36,9 +36,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java": {
-    "mtime": 1782803137.553773,
-    "seen": 1793770224.2350256,
-    "ast_hash": "4932fe1dab28d572e69fcface42d7462",
+    "mtime": 1794141006.8641474,
+    "seen": 1794141946.361121,
+    "ast_hash": "5b3b418ce50367c33bded3c0df06d47f",
     "semantic_hash": ""
   },
   "apps/mobile/android/app/src/main/kotlin/com/freelancedigital/mobile/MainActivity.kt": {
@@ -66,212 +66,212 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/app.dart": {
-    "mtime": 1789584541.0581467,
-    "seen": 1793770224.2350256,
+    "mtime": 1794141433.4610953,
+    "seen": 1794141946.3621163,
     "ast_hash": "07563f20422635f27bc40990bbe52463",
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/config/theme/app_colors.dart": {
-    "mtime": 1794125731.427399,
-    "seen": 1794126186.6677375,
+    "mtime": 1794141433.5029948,
+    "seen": 1794141946.3621163,
     "ast_hash": "c75477d561f36791f2a5671073e03ee4",
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/config/theme/app_gradients.dart": {
-    "mtime": 1794125913.121488,
-    "seen": 1794126186.6677375,
+    "mtime": 1794141433.5029948,
+    "seen": 1794141946.3621163,
     "ast_hash": "d5503bb884e53d43d041222d601ad6eb",
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/config/theme/app_radius.dart": {
-    "mtime": 1793710179.81437,
-    "seen": 1793770224.2350256,
+    "mtime": 1794141433.5029948,
+    "seen": 1794141946.3621163,
     "ast_hash": "534ca7c169cab0d65a74cad2883c702c",
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/config/theme/app_shadows.dart": {
-    "mtime": 1793710179.8163698,
-    "seen": 1793770224.2350256,
+    "mtime": 1794141433.5039983,
+    "seen": 1794141946.3621163,
     "ast_hash": "f9b2da82552c0c6b5e8d779c0edb7405",
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/config/theme/app_spacing.dart": {
-    "mtime": 1793710179.818368,
-    "seen": 1793770224.2350256,
+    "mtime": 1794141433.5039983,
+    "seen": 1794141946.3621163,
     "ast_hash": "2fdf4ea41b0e91039b5a32882857a0d0",
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/config/theme/app_theme.dart": {
-    "mtime": 1793710179.8203697,
-    "seen": 1793770224.2350256,
-    "ast_hash": "c6ffcbd04e462cd8e757dd5333645f7c",
+    "mtime": 1794141433.5039983,
+    "seen": 1794141946.3621163,
+    "ast_hash": "6cd979eed3238151534727e19516bba0",
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/config/theme/app_typography.dart": {
-    "mtime": 1793710179.8223693,
-    "seen": 1793770224.2350256,
-    "ast_hash": "9175f2921c9f9b12da5502d915bd0988",
+    "mtime": 1794141433.505008,
+    "seen": 1794141946.3621163,
+    "ast_hash": "641f6c412b79bcb5f38aaaa1f3768076",
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/router/app_router.dart": {
-    "mtime": 1794138864.5800488,
-    "seen": 1794139352.2208383,
+    "mtime": 1794141433.505008,
+    "seen": 1794141946.3621163,
     "ast_hash": "dcce490ff1bde3849e9517949297313c",
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/router/route_names.dart": {
-    "mtime": 1794138864.6623998,
-    "seen": 1794139352.2208383,
+    "mtime": 1794141433.505008,
+    "seen": 1794141946.3621163,
     "ast_hash": "e729c1b2f2c5b08d6187d061eb0d806c",
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/utils/design_scale.dart": {
-    "mtime": 1794138876.7190437,
-    "seen": 1794139352.2208383,
+    "mtime": 1794141738.0588589,
+    "seen": 1794141946.3621163,
     "ast_hash": "6b0dcf63b0d05e81e9995ea29efc9a6b",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/home/presentation/home_screen.dart": {
-    "mtime": 1794139191.8964624,
-    "seen": 1794139352.2208383,
-    "ast_hash": "70c959c1d0eee2b59999bc77753f34eb",
+    "mtime": 1794141434.6206992,
+    "seen": 1794141946.3621163,
+    "ast_hash": "44bd4b1c50f021503a0fa740d6ade3a9",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/home/presentation/widgets/bottom_nav_bar.dart": {
-    "mtime": 1794125713.4657714,
-    "seen": 1794126186.669738,
-    "ast_hash": "14b928d2a051594ed35da37a8cac4b51",
+    "mtime": 1794141434.6262116,
+    "seen": 1794141946.3621163,
+    "ast_hash": "9e0a39b70caed6f8d677ef08f4593d0f",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/home/presentation/widgets/feature_shortcuts.dart": {
-    "mtime": 1782228766.529522,
-    "seen": 1793770224.2350256,
-    "ast_hash": "4ba255adc1814de249de0a2aad5f4ea0",
+    "mtime": 1794141434.6272118,
+    "seen": 1794141946.3621163,
+    "ast_hash": "7414b54a2e85563b5e1eb17c43340cdc",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/home/presentation/widgets/featured_freelancers.dart": {
-    "mtime": 1782228766.529522,
-    "seen": 1793770224.2350256,
-    "ast_hash": "6824f96a0380766bf24150edfc39e37e",
+    "mtime": 1794141434.6282177,
+    "seen": 1794141946.3621163,
+    "ast_hash": "74f3d9614f4a38d09f3541d6a2cf75e0",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/home/presentation/widgets/hero_card.dart": {
-    "mtime": 1791784844.502176,
-    "seen": 1793770224.2350256,
-    "ast_hash": "9983a0a066d6bb147aaba2451dce1dd4",
+    "mtime": 1794141434.629218,
+    "seen": 1794141946.3621163,
+    "ast_hash": "5314988a5674e0c8e61f385173aa7d04",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/home/presentation/widgets/home_app_bar.dart": {
-    "mtime": 1794123185.7539444,
-    "seen": 1794126186.6707366,
-    "ast_hash": "02eff84da2fda9da957c9e649bcd1c5f",
+    "mtime": 1794141434.629218,
+    "seen": 1794141946.3621163,
+    "ast_hash": "017faf049e9efb4baeb1847ce34e1dd0",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/home/presentation/widgets/project_card.dart": {
-    "mtime": 1791784844.506244,
-    "seen": 1793770224.2350256,
-    "ast_hash": "fe48831537a49f1c1d7ac5f22ea49042",
+    "mtime": 1794141434.6322176,
+    "seen": 1794141946.3621163,
+    "ast_hash": "80ec5f429375edcedeb9078ea69cf8d1",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/nft/presentation/nft_ownership_screen.dart": {
-    "mtime": 1794138876.7190437,
-    "seen": 1794139352.2224689,
-    "ast_hash": "931633b420d63641f0e140f8b5d6e195",
+    "mtime": 1794141435.4535968,
+    "seen": 1794141946.3621163,
+    "ast_hash": "130f946e146bcf9ad50594f9d607a266",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/nft/presentation/widgets/nft_banner.dart": {
-    "mtime": 1782228766.5320346,
-    "seen": 1793770224.2350256,
+    "mtime": 1794141433.5292552,
+    "seen": 1794141946.3621163,
     "ast_hash": "65e0d1ea6edd05ccc381eb83dba63307",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/nft/presentation/widgets/nft_hexagon.dart": {
-    "mtime": 1782800398.496148,
-    "seen": 1793770224.2350256,
+    "mtime": 1794141433.5292552,
+    "seen": 1794141946.3621163,
     "ast_hash": "d43a0d6f4ba621544b3bea39819a1efe",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/nft/presentation/widgets/nft_info_row.dart": {
-    "mtime": 1782800394.6438577,
-    "seen": 1793770224.2350256,
-    "ast_hash": "81f28280cf9a6c686f1d08835c148e2d",
+    "mtime": 1794141435.458519,
+    "seen": 1794141946.3621163,
+    "ast_hash": "7880ff8dde2efb96e5a135b97a97092b",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/nft/presentation/widgets/ownership_timeline.dart": {
-    "mtime": 1782228766.5320346,
-    "seen": 1793770224.2350256,
-    "ast_hash": "4286485670871a3d33c110cf3ecad41f",
+    "mtime": 1794141435.4595203,
+    "seen": 1794141946.3621163,
+    "ast_hash": "df17a6d5a77c3e5f64968b62898c5c9c",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/onboarding/presentation/onboarding_screen.dart": {
-    "mtime": 1794126772.2248924,
-    "seen": 1794127089.1471505,
-    "ast_hash": "6025d4d01bd93daf03d8e4125d894182",
+    "mtime": 1794141435.468425,
+    "seen": 1794141946.3621163,
+    "ast_hash": "130f63d2dcb43fe9632f947462033920",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/onboarding/presentation/widgets/nft_pedestal_illustration.dart": {
-    "mtime": 1794138876.7200418,
-    "seen": 1794139352.2242408,
+    "mtime": 1794141738.0588589,
+    "seen": 1794141946.3621163,
     "ast_hash": "11d35cb4be03b63469e4e564120c78eb",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/onboarding/presentation/widgets/pagination_dots.dart": {
-    "mtime": 1791739872.716326,
-    "seen": 1793770224.2350256,
+    "mtime": 1794141433.5363095,
+    "seen": 1794141946.3621163,
     "ast_hash": "18026c3245567e54314a3055265681dd",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/project/presentation/project_detail_screen.dart": {
-    "mtime": 1794139201.0461445,
-    "seen": 1794139352.2248724,
-    "ast_hash": "e7711f388f48769c49cd286c808b0196",
+    "mtime": 1794141778.819826,
+    "seen": 1794141946.3621163,
+    "ast_hash": "b7424970125e5d48f5b4ef78fb4152b6",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/project/presentation/widgets/matching_freelancer_item.dart": {
-    "mtime": 1782228766.5345495,
-    "seen": 1793770224.2350256,
-    "ast_hash": "4872a74ddf9d79a59a79470844e299ff",
+    "mtime": 1794141435.5161345,
+    "seen": 1794141946.3621163,
+    "ast_hash": "220bbe5ebe4e31700ebbaa79d717db34",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/project/presentation/widgets/project_metadata_row.dart": {
-    "mtime": 1794138876.7200418,
-    "seen": 1794139352.2248724,
-    "ast_hash": "4a63ed64f843efdc1b17cda37774513c",
+    "mtime": 1794141450.288829,
+    "seen": 1794141946.3621163,
+    "ast_hash": "e890399c85c09db31d720ab85e56e671",
     "semantic_hash": ""
   },
   "apps/mobile/lib/main.dart": {
-    "mtime": 1789584541.0249825,
-    "seen": 1793770224.2350256,
-    "ast_hash": "eb3fb62037bf09702fdabec9e7c19df6",
+    "mtime": 1794141433.4610953,
+    "seen": 1794141946.3621163,
+    "ast_hash": "b66505d41128fc832555db8da43e2ce4",
     "semantic_hash": ""
   },
   "apps/mobile/lib/shared/widgets/primary_button.dart": {
-    "mtime": 1794126772.2278152,
-    "seen": 1794127089.1491525,
-    "ast_hash": "9f1b36b046579f8e0375349467897e0e",
+    "mtime": 1794141507.1990163,
+    "seen": 1794141946.3621163,
+    "ast_hash": "66baf20a9d1cdbd70b5b086f0a9fa4f8",
     "semantic_hash": ""
   },
   "apps/mobile/lib/shared/widgets/secondary_button.dart": {
-    "mtime": 1782228766.5355492,
-    "seen": 1793770224.2350256,
-    "ast_hash": "f4bcb7634c46974144455f60a503b252",
+    "mtime": 1794141507.1990163,
+    "seen": 1794141946.3621163,
+    "ast_hash": "1e902ca05061d90f7f988188d382026f",
     "semantic_hash": ""
   },
   "apps/mobile/lib/shared/widgets/section_header.dart": {
-    "mtime": 1794138876.7210422,
-    "seen": 1794139352.2248724,
+    "mtime": 1794141738.0608573,
+    "seen": 1794141946.3621163,
     "ast_hash": "6ff5fb29946911612b08cfebb80d9069",
     "semantic_hash": ""
   },
   "apps/mobile/lib/shared/widgets/skill_chip.dart": {
-    "mtime": 1782228766.5355492,
-    "seen": 1793770224.2350256,
+    "mtime": 1794141433.5443141,
+    "seen": 1794141946.3621163,
     "ast_hash": "94cefef9eb42500412b7083fa23acb87",
     "semantic_hash": ""
   },
   "apps/mobile/lib/shared/widgets/verified_badge.dart": {
-    "mtime": 1782228766.5365498,
-    "seen": 1793770224.2350256,
+    "mtime": 1794141433.5443141,
+    "seen": 1794141946.3621163,
     "ast_hash": "7015a3a039ee6e0aa1e29a2410a8f1cf",
     "semantic_hash": ""
   },
@@ -2520,9 +2520,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/pubspec.yaml": {
-    "mtime": 1794129210.4938226,
-    "seen": 1794129834.7081962,
-    "ast_hash": "438b44d6bdee5fa8a4619c45590282e9",
+    "mtime": 1794140930.5014074,
+    "seen": 1794141946.3621163,
+    "ast_hash": "4e668f19f56ac39dfa552f51ed13d5fc",
     "semantic_hash": ""
   },
   "apps/web/AGENTS.md": {
@@ -3132,8 +3132,8 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/shared/widgets/prova_logo.dart": {
-    "mtime": 1794138876.7210422,
-    "seen": 1794139352.2248724,
+    "mtime": 1794141738.0598562,
+    "seen": 1794141946.3621163,
     "ast_hash": "c73f5c383f82ed0c65d4d710a5f7d287",
     "semantic_hash": ""
   },
@@ -4704,8 +4704,8 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/home/presentation/widgets/home_artwork.dart": {
-    "mtime": 1791784844.504176,
-    "seen": 1793770224.2350256,
+    "mtime": 1794141433.5172098,
+    "seen": 1794141946.3621163,
     "ast_hash": "b416afb6567d4474fbc36c9f9cb9b7a4",
     "semantic_hash": ""
   },
@@ -4722,8 +4722,8 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/project/presentation/widgets/product_media.dart": {
-    "mtime": 1791785626.001531,
-    "seen": 1793770224.2350256,
+    "mtime": 1794141433.542314,
+    "seen": 1794141946.3621163,
     "ast_hash": "8877c2b5e183a9ac8bb2410ef412b0f8",
     "semantic_hash": ""
   },
@@ -4746,39 +4746,39 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/data/job_preview.dart": {
-    "mtime": 1794129209.9986207,
-    "seen": 1794129834.7002048,
+    "mtime": 1794141433.5197456,
+    "seen": 1794141946.3621163,
     "ast_hash": "552a1c53461f7c23f71cfe6c2b07d27b",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/presentation/ai_matching_screen.dart": {
-    "mtime": 1794138864.819129,
-    "seen": 1794139352.2224689,
-    "ast_hash": "b607ccd21753d15b699cd690dad1a33b",
+    "mtime": 1794141434.7239263,
+    "seen": 1794141946.3621163,
+    "ast_hash": "261ace88b52fd2d730ead4f1c8b2df7d",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/presentation/create_job_screen.dart": {
-    "mtime": 1794129792.893036,
-    "seen": 1794129834.7002048,
-    "ast_hash": "aeeac0c26e1a52a005f1d7644b802604",
+    "mtime": 1794141434.974968,
+    "seen": 1794141946.3621163,
+    "ast_hash": "0b7118dd1810a23bd675ba1c6395625c",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/presentation/job_application_screen.dart": {
-    "mtime": 1794129564.761068,
-    "seen": 1794129834.7002048,
-    "ast_hash": "de9eefff0da949bbb182e40cd25d0781",
+    "mtime": 1794141683.7902024,
+    "seen": 1794141946.3621163,
+    "ast_hash": "f87dd272bd986597b59fb82ae6703332",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/presentation/job_list_screen.dart": {
-    "mtime": 1794138864.8573606,
-    "seen": 1794139352.2224689,
-    "ast_hash": "1ae32d78830ee872d22a04feaba36009",
+    "mtime": 1794141435.4299414,
+    "seen": 1794141946.3621163,
+    "ast_hash": "9e83a54899305d9e425c779ae641048e",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/presentation/widgets/jobs_ui.dart": {
-    "mtime": 1794138864.958674,
-    "seen": 1794139352.2224689,
-    "ast_hash": "504e56b5377fd44bbc4d3236a3dffd09",
+    "mtime": 1794141682.3539655,
+    "seen": 1794141946.3621163,
+    "ast_hash": "2fbc2fb704799242dbbe57734f0fee7e",
     "semantic_hash": ""
   },
   "apps/mobile/test/jobs_flow_test.dart": {
@@ -4788,9 +4788,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/tool/render_jobs.dart": {
-    "mtime": 1791823761.6681051,
-    "seen": 1793770224.2350256,
-    "ast_hash": "e16701a87f667b767dbd215d4260830e",
+    "mtime": 1794141008.0701537,
+    "seen": 1794141946.366741,
+    "ast_hash": "24d2169836a128618c0234a3d64c2880",
     "semantic_hash": ""
   },
   "docs/ui/PROVA_UI_REFERENCE.md": {
@@ -4806,27 +4806,27 @@
     "semantic_hash": ""
   },
   "docs/ui/jobs-preview/ai-matching.png": {
-    "mtime": 1791824154.8436224,
-    "seen": 1793770224.2380257,
-    "ast_hash": "5466e6da854bf1fdca85045209d28cc6",
+    "mtime": 1794141842.8712041,
+    "seen": 1794141946.7529342,
+    "ast_hash": "bb9b9d042c32b37948aea7c77ddd6ef6",
     "semantic_hash": ""
   },
   "docs/ui/jobs-preview/application.png": {
-    "mtime": 1791824155.2988095,
-    "seen": 1793770224.2380257,
-    "ast_hash": "6f012f555161792854f850e2fb9ca7b7",
+    "mtime": 1794141843.2186272,
+    "seen": 1794141946.7529342,
+    "ast_hash": "0a01ff48642c33a0f9b5c27045e54364",
     "semantic_hash": ""
   },
   "docs/ui/jobs-preview/create-job.png": {
-    "mtime": 1791824154.4712424,
-    "seen": 1793770224.2380257,
-    "ast_hash": "858376a93f1202592e8ac30f1b54c9fa",
+    "mtime": 1794141842.6074505,
+    "seen": 1794141946.7529342,
+    "ast_hash": "e20ef55cb3dec25e2d361653bd3b9ed8",
     "semantic_hash": ""
   },
   "docs/ui/jobs-preview/jobs.png": {
-    "mtime": 1791824155.08295,
-    "seen": 1793770224.2380257,
-    "ast_hash": "857f058d2d42f2f964e0d7f433881ceb",
+    "mtime": 1794141843.0410717,
+    "seen": 1794141946.7529342,
+    "ast_hash": "4d6fb4d95a45c44e20a0eef7d7eee190",
     "semantic_hash": ""
   },
   "docs/ui/FLUTTER_JOBS_REFERENCE.md": {
@@ -4836,14 +4836,14 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/auth/presentation/login_screen.dart": {
-    "mtime": 1794123185.7529452,
-    "seen": 1794126186.669738,
-    "ast_hash": "983ed149a5265525afa64f97d16d3760",
+    "mtime": 1794141434.601164,
+    "seen": 1794141946.3621163,
+    "ast_hash": "13462c187f04648f96741e26b04feaf9",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/auth/presentation/widgets/login_reference_icon.dart": {
-    "mtime": 1791826760.4731138,
-    "seen": 1793770224.2350256,
+    "mtime": 1794141433.514033,
+    "seen": 1794141946.3621163,
     "ast_hash": "e6424fc5cdc0216ba002261ad47009e4",
     "semantic_hash": ""
   },
@@ -4854,9 +4854,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/tool/render_login.dart": {
-    "mtime": 1791828193.8799815,
-    "seen": 1793770224.2350256,
-    "ast_hash": "5667eec994b6dd1cb5b2a27bd18c1abc",
+    "mtime": 1794141008.0745246,
+    "seen": 1794141946.366741,
+    "ast_hash": "f9d496f7b7b43f9af391450298389b31",
     "semantic_hash": ""
   },
   "apps/mobile/assets/images/backgroundlogin.png": {
@@ -4872,33 +4872,33 @@
     "semantic_hash": ""
   },
   "docs/ui/login-preview/login.png": {
-    "mtime": 1791828550.4161637,
-    "seen": 1793770224.2380257,
-    "ast_hash": "9e303b78c5e537d9a5d7a8897176812c",
+    "mtime": 1794141847.2264078,
+    "seen": 1794141946.7539384,
+    "ast_hash": "771a51fa61e26ea1dbd683e43569db77",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/auth/presentation/email_login_screen.dart": {
-    "mtime": 1791828348.6843681,
-    "seen": 1793770224.2350256,
-    "ast_hash": "18e73a9e25dffdcd33eb48c70804961c",
+    "mtime": 1794141434.597158,
+    "seen": 1794141946.3621163,
+    "ast_hash": "425c5756f6de9b76c38a2d57d1517f38",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/auth/presentation/social_login_screen.dart": {
-    "mtime": 1791828087.7416925,
-    "seen": 1793770224.2350256,
-    "ast_hash": "1b400b31c916bde91a40b46f785ba92c",
+    "mtime": 1794141434.603163,
+    "seen": 1794141946.3621163,
+    "ast_hash": "cc63ae27f463de0b45575db7c799291a",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/auth/presentation/wallet_login_screen.dart": {
-    "mtime": 1791828087.7432096,
-    "seen": 1793770224.2350256,
-    "ast_hash": "fc08420b3b5351e1a7618543f8e53b16",
+    "mtime": 1794141434.6050444,
+    "seen": 1794141946.3621163,
+    "ast_hash": "fd8e055a46385519b25183083976d485",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/auth/presentation/widgets/auth_option_scaffold.dart": {
-    "mtime": 1791828546.307555,
-    "seen": 1793770224.2350256,
-    "ast_hash": "e1dacffc05fa66164255683b013fa71e",
+    "mtime": 1794141434.6140537,
+    "seen": 1794141946.3621163,
+    "ast_hash": "73a419219b791d5e8621840c7d669f02",
     "semantic_hash": ""
   },
   "apps/mobile/test/auth_options_test.dart": {
@@ -4914,21 +4914,21 @@
     "semantic_hash": ""
   },
   "docs/ui/login-preview/login-email.png": {
-    "mtime": 1791828550.7188435,
-    "seen": 1793770224.2380257,
-    "ast_hash": "2ffae0399da3009cd333c43f5fc8594a",
+    "mtime": 1794141847.5268662,
+    "seen": 1794141946.7529342,
+    "ast_hash": "39dc017046e177582e3f54d7f524632e",
     "semantic_hash": ""
   },
   "docs/ui/login-preview/login-social.png": {
-    "mtime": 1791828551.006148,
-    "seen": 1793770224.2380257,
-    "ast_hash": "030c74a9a9133200d18fe5bcbf501038",
+    "mtime": 1794141847.7763345,
+    "seen": 1794141946.7539384,
+    "ast_hash": "6b62092d33cf83d510ee3c708fc9189d",
     "semantic_hash": ""
   },
   "docs/ui/login-preview/login-wallet.png": {
-    "mtime": 1791828550.8715541,
-    "seen": 1793770224.2380257,
-    "ast_hash": "d17405c830f7c420af93d6095ef18eff",
+    "mtime": 1794141847.6649513,
+    "seen": 1794141946.7539384,
+    "ast_hash": "684183fe3e15e3123c82fe7bea8e0c18",
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientAIMatchingView.test.tsx": {
@@ -8934,9 +8934,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/AGENTS.md": {
-    "mtime": 1794139283.8880067,
-    "seen": 1794139352.3408973,
-    "ast_hash": "4e5f51e75182728fa589e415f306054f",
+    "mtime": 1794141164.888468,
+    "seen": 1794141946.6877067,
+    "ast_hash": "aab3c01fa0189d1dbc79dba8eef55d16",
     "semantic_hash": ""
   },
   "apps/mobile/CLAUDE.md": {
@@ -8946,9 +8946,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/DESIGN.md": {
-    "mtime": 1794126107.728842,
-    "seen": 1794126186.9593592,
-    "ast_hash": "3c04220dcd8c583d20b45cfa9652467f",
+    "mtime": 1794141821.5403984,
+    "seen": 1794141946.6877067,
+    "ast_hash": "813b02f1ac4060831cdf4687f78c11ed",
     "semantic_hash": ""
   },
   "apps/web/DESIGN.md": {
@@ -11370,26 +11370,26 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/inbox/data/inbox_preview.dart": {
-    "mtime": 1794125732.343597,
-    "seen": 1794126186.6707366,
+    "mtime": 1794141433.518236,
+    "seen": 1794141946.3621163,
     "ast_hash": "ba2be714c6316b01cb279a34e244bce1",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/inbox/presentation/conversation_screen.dart": {
-    "mtime": 1794123185.7549446,
-    "seen": 1794126186.6707366,
-    "ast_hash": "f0a4f166bf0bbb6b0793b5ecf02f5b90",
+    "mtime": 1794141433.518236,
+    "seen": 1794141946.3621163,
+    "ast_hash": "e91d95b17aaa9d2bf83fef63c885a5aa",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/inbox/presentation/inbox_screen.dart": {
-    "mtime": 1794138864.7779348,
-    "seen": 1794139352.2224689,
-    "ast_hash": "6b2b0d5c166bf137d6853d94ef302764",
+    "mtime": 1794141433.518236,
+    "seen": 1794141946.3621163,
+    "ast_hash": "69d756da6f6ff360c772344208572b1e",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/inbox/presentation/notifications_screen.dart": {
-    "mtime": 1794123185.7559454,
-    "seen": 1794126186.6707366,
+    "mtime": 1794141433.5197456,
+    "seen": 1794141946.3621163,
     "ast_hash": "8a9dc7be092402d236354c3a95f4ae17",
     "semantic_hash": ""
   },
@@ -11412,39 +11412,39 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/profile/data/profile_preview.dart": {
-    "mtime": 1794125913.3540263,
-    "seen": 1794126186.6737523,
+    "mtime": 1794141433.5363095,
+    "seen": 1794141946.3621163,
     "ast_hash": "7af89cf2747e369809002f7acb00ed42",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/profile/presentation/edit_profile_screen.dart": {
-    "mtime": 1794126235.0159354,
-    "seen": 1794126360.6449883,
-    "ast_hash": "a43fe0ab444b0cff4cdb3855111bfeae",
+    "mtime": 1794141435.4885755,
+    "seen": 1794141946.3621163,
+    "ast_hash": "491dd5be7d9e2cdc09d50f3aaa8d8115",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/profile/presentation/onchain_portfolio_screen.dart": {
-    "mtime": 1794125944.8232017,
-    "seen": 1794126186.6737523,
-    "ast_hash": "dcd97558ac90f1e066fdb2c1ada39677",
+    "mtime": 1794141433.5383148,
+    "seen": 1794141946.3621163,
+    "ast_hash": "f043f8302102ba676cc40e15bd8853a1",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/profile/presentation/profile_screen.dart": {
-    "mtime": 1794139201.0155632,
-    "seen": 1794139352.2248724,
-    "ast_hash": "8edf3dec11d84bc527c1c43c2c41b3a2",
+    "mtime": 1794141809.188044,
+    "seen": 1794141946.3621163,
+    "ast_hash": "998981104b6f7152d63755ebc968db58",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/profile/presentation/public_profile_screen.dart": {
-    "mtime": 1794126053.2314682,
-    "seen": 1794126186.6737523,
-    "ast_hash": "ec9766c350337a5cc272e56ff73638bf",
+    "mtime": 1794141435.4935548,
+    "seen": 1794141946.3621163,
+    "ast_hash": "271058ed39bc80bf9bd836284a234017",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/profile/presentation/widgets/profile_ui.dart": {
-    "mtime": 1794139191.8964624,
-    "seen": 1794139352.2248724,
-    "ast_hash": "24dd477b873303fa88543bcdfffa6fb5",
+    "mtime": 1794141433.540314,
+    "seen": 1794141946.3621163,
+    "ast_hash": "ea4cc272b72933b538b8d09d94a7c0a4",
     "semantic_hash": ""
   },
   "apps/mobile/test/profile_flow_test.dart": {
@@ -11562,87 +11562,87 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/onboarding/presentation/discovery_source_screen.dart": {
-    "mtime": 1794126772.2238925,
-    "seen": 1794127089.1471505,
+    "mtime": 1794141433.5302546,
+    "seen": 1794141946.3621163,
     "ast_hash": "b912977359e6e90783d91f72d1d27bb5",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/onboarding/presentation/goal_selection_screen.dart": {
-    "mtime": 1794126772.2238925,
-    "seen": 1794127089.1471505,
-    "ast_hash": "7231a5151a6ea3cec41acaa95df920c1",
+    "mtime": 1794141500.5075712,
+    "seen": 1794141946.3621163,
+    "ast_hash": "ff9659283374df46cbab00b02396f3c5",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/onboarding/presentation/interest_selection_screen.dart": {
-    "mtime": 1794126772.2248924,
-    "seen": 1794127089.1471505,
+    "mtime": 1794141433.5302546,
+    "seen": 1794141946.3621163,
     "ast_hash": "d5b67216b09f226469fe6f7083c8244c",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/onboarding/presentation/onboarding_draft.dart": {
-    "mtime": 1794126772.2248924,
-    "seen": 1794127089.1471505,
+    "mtime": 1794141433.5312548,
+    "seen": 1794141946.3621163,
     "ast_hash": "48c11697af92da3187309d080edb7ec0",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/onboarding/presentation/onboarding_review_screen.dart": {
-    "mtime": 1794126772.2248924,
-    "seen": 1794127089.1471505,
-    "ast_hash": "419373acd82637f551e0eb7053b4d79c",
+    "mtime": 1794141500.5561326,
+    "seen": 1794141946.3621163,
+    "ast_hash": "3c094b53c7811f3339312bb72d5e10b1",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/onboarding/presentation/role_selection_screen.dart": {
-    "mtime": 1794126772.2263355,
-    "seen": 1794127089.1471505,
+    "mtime": 1794141433.5322568,
+    "seen": 1794141946.3621163,
     "ast_hash": "5528b2542a1a84575f24bef4e4d4df3b",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/onboarding/presentation/widgets/discovery_source_card.dart": {
-    "mtime": 1794126772.2263355,
-    "seen": 1794127089.1471505,
+    "mtime": 1794141433.5322568,
+    "seen": 1794141946.3621163,
     "ast_hash": "3108bd30fa7d2733528388901da068bd",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/onboarding/presentation/widgets/discovery_source_icon.dart": {
-    "mtime": 1794126772.2263355,
-    "seen": 1794127089.1471505,
+    "mtime": 1794141433.5332563,
+    "seen": 1794141946.3621163,
     "ast_hash": "5be102a2487f24c24773cfc468531267",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/onboarding/presentation/widgets/onboarding_choice_grid.dart": {
-    "mtime": 1794126772.2263355,
-    "seen": 1794127089.1471505,
+    "mtime": 1794141433.5342565,
+    "seen": 1794141946.3621163,
     "ast_hash": "84d1abefac1ecb888c0109e390f4413d",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/onboarding/presentation/widgets/onboarding_choice_surface.dart": {
-    "mtime": 1794126772.2263355,
-    "seen": 1794127089.1471505,
+    "mtime": 1794141433.5342565,
+    "seen": 1794141946.3621163,
     "ast_hash": "538c3677e375607e3ba78823fa1bd4ae",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/onboarding/presentation/widgets/onboarding_grid_card.dart": {
-    "mtime": 1794126772.2263355,
-    "seen": 1794127089.1471505,
-    "ast_hash": "e0b59dcb94cdcf0d8f9cc76eb609b7d5",
+    "mtime": 1794141435.4772818,
+    "seen": 1794141946.3621163,
+    "ast_hash": "975341b27479014f6cc2c892f88e6a07",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/onboarding/presentation/widgets/onboarding_progress.dart": {
-    "mtime": 1794126772.2263355,
-    "seen": 1794127089.1471505,
+    "mtime": 1794141433.5352576,
+    "seen": 1794141946.3621163,
     "ast_hash": "4f382af63dfb945a5e2f9cd1877d3f83",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/onboarding/presentation/widgets/onboarding_role_card.dart": {
-    "mtime": 1794126772.2263355,
-    "seen": 1794127089.1471505,
-    "ast_hash": "176a014dd4db522b08c4375349ff1d7d",
+    "mtime": 1794141435.4795177,
+    "seen": 1794141946.3621163,
+    "ast_hash": "7a56f3af444ba74b84dafbe7808d2667",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/onboarding/presentation/widgets/onboarding_scaffold.dart": {
-    "mtime": 1794126772.2278152,
-    "seen": 1794127089.1471505,
-    "ast_hash": "d63c5258338131f7b77d47206e9de7e1",
+    "mtime": 1794141500.444658,
+    "seen": 1794141946.3621163,
+    "ast_hash": "62884836bc96a99f150f5d9db7a5254b",
     "semantic_hash": ""
   },
   "apps/mobile/test/onboarding_goal_test.dart": {
@@ -11748,39 +11748,39 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/account_settings/data/account_settings_preview.dart": {
-    "mtime": 1794127629.3875115,
-    "seen": 1794127949.110152,
+    "mtime": 1794141433.5060313,
+    "seen": 1794141946.3621163,
     "ast_hash": "a3c5cdbbe7b9e028dc58b27c04c96f37",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/account_settings/presentation/kyc_settings_screen.dart": {
-    "mtime": 1794127838.2974858,
-    "seen": 1794127949.110152,
-    "ast_hash": "45e0c16ffa7b4991ca79670e7e1d37e3",
+    "mtime": 1794141433.5070324,
+    "seen": 1794141946.3621163,
+    "ast_hash": "105051540c4122625a0f734dd4b81686",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/account_settings/presentation/rating_review_screen.dart": {
-    "mtime": 1794127862.4412253,
-    "seen": 1794127949.1111531,
-    "ast_hash": "6251d071e2d6846f609adf441ef83f63",
+    "mtime": 1794141434.573872,
+    "seen": 1794141946.3621163,
+    "ast_hash": "6be942aea3e8afb38d55abf92e026040",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/account_settings/presentation/skill_tags_screen.dart": {
-    "mtime": 1794127838.3034854,
-    "seen": 1794127949.1111531,
-    "ast_hash": "14c7ba5dc79fb3b1ad1c33daa0558987",
+    "mtime": 1794141433.509031,
+    "seen": 1794141946.3621163,
+    "ast_hash": "6b099ebd01b4cc8b038a1bd306398cb8",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/account_settings/presentation/totp_settings_screen.dart": {
-    "mtime": 1794127838.3064847,
-    "seen": 1794127949.1111531,
-    "ast_hash": "adf9c0a8ba72c76fa6d767bbc6588430",
+    "mtime": 1794141434.5783987,
+    "seen": 1794141946.3621163,
+    "ast_hash": "761b1d0d696bd475cfadf5470979898e",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/account_settings/presentation/widgets/account_settings_ui.dart": {
-    "mtime": 1794139191.897432,
-    "seen": 1794139352.2208383,
-    "ast_hash": "54c9ee5b3886bbee3c6751cf8c9cbe04",
+    "mtime": 1794141434.5852811,
+    "seen": 1794141946.3621163,
+    "ast_hash": "804c546890f4cef536852d54e4044c75",
     "semantic_hash": ""
   },
   "apps/mobile/test/account_settings_flow_test.dart": {
@@ -11820,39 +11820,39 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/data/job_workspace_preview.dart": {
-    "mtime": 1794129792.6836843,
-    "seen": 1794129834.7002048,
+    "mtime": 1794141433.5197456,
+    "seen": 1794141946.3621163,
     "ast_hash": "53cc25d6164aa8f8025c0a8c3759797e",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/presentation/job_pricing_screen.dart": {
-    "mtime": 1794129793.1012485,
-    "seen": 1794129834.7002048,
-    "ast_hash": "0edebdc769c250e9f363c4988a0b64a1",
+    "mtime": 1794141435.4329417,
+    "seen": 1794141946.3621163,
+    "ast_hash": "45388557ab5a760bf5664cc98d53e500",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/presentation/job_recommendations_screen.dart": {
-    "mtime": 1794129589.8232684,
-    "seen": 1794129834.7002048,
-    "ast_hash": "25c221d4743d79796343e613b160029e",
+    "mtime": 1794141435.4349408,
+    "seen": 1794141946.3621163,
+    "ast_hash": "742983fcf544073584763cb21dc13bd8",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/presentation/job_status_screen.dart": {
-    "mtime": 1794140212.1624327,
-    "seen": 1794140295.3484213,
-    "ast_hash": "8d0b4ab3bf46b265ef90c6599568d038",
+    "mtime": 1794141435.4364479,
+    "seen": 1794141946.3621163,
+    "ast_hash": "9037d50032d23c72bf5fdfcac97cfe00",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/presentation/manage_jobs_screen.dart": {
-    "mtime": 1794129793.3190906,
-    "seen": 1794129834.7002048,
-    "ast_hash": "0470df11d7ef9f8c3bc03f5e498f7393",
+    "mtime": 1794141435.4384756,
+    "seen": 1794141946.3621163,
+    "ast_hash": "af14c028c0d7e3604e53afb5f03e4b2e",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/presentation/widgets/job_workspace_ui.dart": {
-    "mtime": 1794140218.7595923,
-    "seen": 1794140295.3484213,
-    "ast_hash": "f8654c2d4cd74c13a9301a2fdac00587",
+    "mtime": 1794141435.4434526,
+    "seen": 1794141946.3621163,
+    "ast_hash": "28f4dfb4858a81017b5c29c1485dc464",
     "semantic_hash": ""
   },
   "apps/mobile/test/job_workspace_flow_test.dart": {
@@ -11880,9 +11880,45 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/home/presentation/main_shell.dart": {
-    "mtime": 1794138865.1994677,
-    "seen": 1794139352.2208383,
+    "mtime": 1794141433.5150602,
+    "seen": 1794141946.3621163,
     "ast_hash": "a8da0ee2ba540dac97a2032492edd88f",
+    "semantic_hash": ""
+  },
+  "apps/mobile/lib/shared/widgets/app_text.dart": {
+    "mtime": 1794141537.1059606,
+    "seen": 1794141946.3621163,
+    "ast_hash": "f3596acc76875db9061a9b1c7c5cbcb4",
+    "semantic_hash": ""
+  },
+  "apps/mobile/test/typography_test.dart": {
+    "mtime": 1794141540.230833,
+    "seen": 1794141946.366741,
+    "ast_hash": "eecc34b6c66860930b9ace4405e36384",
+    "semantic_hash": ""
+  },
+  "apps/mobile/tool/preview_fonts.dart": {
+    "mtime": 1794141008.0671449,
+    "seen": 1794141946.366741,
+    "ast_hash": "209c26fb8cd994f985e8fed645de6f94",
+    "semantic_hash": ""
+  },
+  "apps/mobile/assets/fonts/OFL-inter.txt": {
+    "mtime": 1794140890.0863707,
+    "seen": 1794141946.6877067,
+    "ast_hash": "5e95cb23ed621124015c5d23224ba2d3",
+    "semantic_hash": ""
+  },
+  "apps/mobile/assets/fonts/OFL-jetbrainsmono.txt": {
+    "mtime": 1794140891.2020547,
+    "seen": 1794141946.6877067,
+    "ast_hash": "a3c0bd543d9c4224a1af07527a88e497",
+    "semantic_hash": ""
+  },
+  "apps/mobile/assets/fonts/OFL-plusjakartasans.txt": {
+    "mtime": 1794140890.6524389,
+    "seen": 1794141946.6877067,
+    "ast_hash": "028e355944f58645eb2a8d190e6b24f6",
     "semantic_hash": ""
   },
   "package-lock.json": {
