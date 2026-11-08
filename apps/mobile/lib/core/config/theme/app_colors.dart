@@ -21,6 +21,9 @@ class AppColors {
   static const Color primary = brandCobalt;
   static const Color secondary = brandCobaltLight;
   static const Color aiAccent = Color(0xFF6842F5);
+
+  /// Template web accent (marketplace covers); sky between cobalt and cyan.
+  static const Color sky = Color(0xFF0284C7);
   static const Color aiSurface = Color(0xFFF1EEFE);
 
   // ── Gradient stops ─────────────────────────────────

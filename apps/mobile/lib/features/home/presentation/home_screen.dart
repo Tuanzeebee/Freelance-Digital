@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
 import '../../inbox/data/inbox_preview.dart';
+import '../../marketplace/data/marketplace_preview.dart';
 import 'widgets/home_app_bar.dart';
 import 'widgets/hero_card.dart';
 import 'widgets/project_card.dart';
@@ -26,12 +27,17 @@ class _HomeScreenState extends State<HomeScreen> {
   int _categoryIndex = 0;
   final _search = TextEditingController();
   final Set<int> _favourites = <int>{};
-  static const _categories = <String>[
-    'Mã nguồn',
-    'Template',
-    'Ứng dụng',
-    'Dịch vụ'
+
+  /// Short chip labels for the asset types; each opens the Marketplace on it.
+  static const _categories = <(String, AssetKind)>[
+    ('Mã nguồn', AssetKind.sourceCode),
+    ('Template', AssetKind.templateWeb),
+    ('Ứng dụng', AssetKind.mobileApp),
+    ('Workflow', AssetKind.workflow),
   ];
+
+  void _openMarketplace({AssetKind? kind}) => context
+      .push(RouteNames.marketplacePath(query: _search.text, type: kind?.api));
   static const _products = <(String, String, String, Rect)>[
     (
       'Bộ mã nguồn\nwebsite bán hàng',
@@ -125,6 +131,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               child: TextField(
                                 controller: _search,
                                 onChanged: (_) => setState(() {}),
+                                textInputAction: TextInputAction.search,
+                                onSubmitted: (_) => _openMarketplace(),
                                 style: AppTypography.sized(12,
                                     base: AppTypography.bodyLG),
                                 decoration: InputDecoration(
@@ -141,9 +149,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                   prefixIcon: Icon(Icons.search_rounded,
                                       size: 21 * scale,
                                       color: const Color(0xFF68799B)),
-                                  suffixIcon: Icon(Icons.tune_rounded,
-                                      size: 21 * scale,
-                                      color: const Color(0xFF68799B)),
+                                  suffixIcon: IconButton(
+                                      tooltip: 'Tìm trong Marketplace',
+                                      onPressed: _openMarketplace,
+                                      icon: Icon(Icons.tune_rounded,
+                                          size: 21 * scale,
+                                          color: const Color(0xFF68799B))),
                                   enabledBorder: OutlineInputBorder(
                                       borderRadius:
                                           BorderRadius.circular(16 * scale),
@@ -171,7 +182,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         width: (i == 0 ? 86 : 83) * scale,
                         height: 35 * scale * math.max(1, textScale / 1.5),
                         child: TextButton(
-                          onPressed: () => setState(() => _categoryIndex = i),
+                          onPressed: () {
+                            setState(() => _categoryIndex = i);
+                            _openMarketplace(kind: _categories[i].$2);
+                          },
                           style: TextButton.styleFrom(
                             backgroundColor: selected
                                 ? const Color(0xFF0067FF)
@@ -194,7 +208,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   selected ? FontWeight.w600 : FontWeight.w400,
                             ),
                           ),
-                          child: Text(_categories[i]),
+                          child: Text(_categories[i].$1),
                         ),
                       ),
                     );
@@ -238,7 +252,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 height: 1.375,
                               ))),
                       InkWell(
-                          onTap: () => context.push(RouteNames.projectDetail),
+                          onTap: () => context.push(RouteNames.marketplace),
                           child: Row(children: <Widget>[
                             Text('Xem tất cả',
                                 style: AppTypography.sized(12,

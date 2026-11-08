@@ -446,7 +446,8 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                 SizedBox(width: 12 * scale),
                 Expanded(
                     child: FilledButton.icon(
-                  onPressed: () => context.push(RouteNames.nftOwnership),
+                  // The sample product is listing a1 (Laravel + Vue.js source).
+                  onPressed: () => context.push(RouteNames.checkoutPath('a1')),
                   icon: Icon(Icons.shopping_bag_outlined, size: 21 * scale),
                   label: const Text('Mua ngay'),
                   style: FilledButton.styleFrom(

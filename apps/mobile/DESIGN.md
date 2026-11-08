@@ -52,7 +52,8 @@ Widget mới lấy màu, chữ, khoảng cách, bo góc từ các class này. To
 ## Nội dung
 
 - Chữ hiển thị tiếng Việt, giữ thuật ngữ Web3 tiếng Anh khi cần (AI Matching, Smart Contract, NFT Ownership).
-- Tiền thật là VND (ADR-011). Ví crypto chỉ là demo trên Fuji, phải gắn nhãn demo.
+- Tiền thật là VND (ADR-011). Ví crypto chỉ là demo trên Fuji, phải gắn nhãn demo. Giá hiển thị qua `formatVnd` (`lib/core/utils/formatters.dart`): `1.490.000đ`.
+- Tài sản chưa có ảnh xem trước dùng `AssetThumb` (`features/marketplace/presentation/widgets/`): nền `RefTokens.thumbBg`, icon loại tài sản ở giữa màu `RefTokens.hint`, không phóng to ảnh nhỏ. Màn chuyển từ web lấy giá trị từ `RefTokens` / `ref_widgets.dart` (bảng ở `docs/ui/MOBILE_PORT_REFERENCE.md`).
 
 ## Lệch giữa code và quy tắc (sửa khi chạm tới)
 

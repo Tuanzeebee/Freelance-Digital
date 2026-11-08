@@ -45,8 +45,13 @@ void main() {
 
   testWidgets('Home search, categories and favourites respond to input',
       (tester) async {
-    await _pumpHome(tester, _router());
+    final router = _router();
+    await _pumpHome(tester, router);
     await tester.tap(find.text('Template'));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.toString(),
+        RouteNames.marketplacePath(type: 'template_web'));
+    router.pop();
     await tester.pumpAndSettle();
     final category =
         tester.widget<TextButton>(find.widgetWithText(TextButton, 'Template'));
@@ -64,6 +69,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Không tìm thấy sản phẩm.'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Submitting the Home search opens the Marketplace on it',
+      (tester) async {
+    final router = _router();
+    await _pumpHome(tester, router);
+    await tester.enterText(find.byType(TextField), 'dashboard');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(router.state.uri.toString(),
+        RouteNames.marketplacePath(query: 'dashboard'));
+    expect(find.text('Dashboard Admin Template (React + Tailwind)'),
+        findsOneWidget);
   });
 
   testWidgets('Bottom nav switches tabs and keeps each tab state',

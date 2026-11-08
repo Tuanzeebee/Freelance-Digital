@@ -161,9 +161,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     _ => const ProfileStats(profile: sample),
                   },
                   const SizedBox(height: 20),
+                  const AppText.headingSM('Hoạt động của tôi'),
+                  const SizedBox(height: 8),
+                  const _SettingsList(_SettingsList.activity),
+                  const SizedBox(height: 20),
                   const AppText.headingSM('Cài đặt tài khoản'),
                   const SizedBox(height: 8),
-                  const _SettingsList(),
+                  const _SettingsList(_SettingsList.settings),
                 ],
               ),
             );
@@ -173,9 +177,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 }
 
 class _SettingsList extends StatelessWidget {
-  const _SettingsList();
+  const _SettingsList(this.items);
+  final List<(IconData, String, String)> items;
 
-  static const _items = <(IconData, String, String)>[
+  static const activity = <(IconData, String, String)>[
+    (Icons.receipt_long_outlined, 'Đơn hàng', RouteNames.orders),
+  ];
+
+  static const settings = <(IconData, String, String)>[
     (Icons.folder_open_outlined, 'Portfolio on-chain', RouteNames.portfolio),
     (Icons.shield_outlined, 'Xác thực 2 lớp', RouteNames.profileTotp),
     (Icons.sell_outlined, 'Thiết lập skill tags', RouteNames.profileSkills),
@@ -197,7 +206,7 @@ class _SettingsList extends StatelessWidget {
         decoration: BoxDecoration(
             color: AppColors.surfaceSecondary, borderRadius: AppRadius.cardSM),
         child: Column(children: [
-          for (final (icon, label, route) in _items)
+          for (final (icon, label, route) in items)
             ListTile(
               leading: Icon(icon, color: AppColors.primary),
               title: AppText.body(label, color: AppColors.textPrimary),

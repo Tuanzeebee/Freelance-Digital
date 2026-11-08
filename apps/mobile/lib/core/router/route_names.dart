@@ -28,6 +28,11 @@ class RouteNames {
   static const String publicProfile = '/profiles/linhdao';
   static const String publicPortfolio = '/profiles/linhdao/portfolio';
   static const String projectDetail = '/project';
+  static const String marketplace = '/marketplace';
+  static const String _checkout = '/checkout';
+  static const String checkout = '$_checkout/:assetId';
+  static const String orders = '/orders';
+  static const String orderDetail = '$orders/:orderId';
   static const String nftOwnership = '/nft';
   static const String jobs = '/jobs';
   static const String jobCreate = '/jobs/new';
@@ -41,6 +46,21 @@ class RouteNames {
 
   static String chatThreadPath(String id) =>
       '$_chat/${Uri.encodeComponent(id)}';
+
+  /// Marketplace opened on a search and/or asset type (`source_code`…).
+  static String marketplacePath({String query = '', String? type}) => Uri(
+        path: marketplace,
+        queryParameters: {
+          if (query.trim().isNotEmpty) 'q': query.trim(),
+          if (type != null) 'type': type,
+        },
+      ).toString();
+
+  static String checkoutPath(String assetId) =>
+      '$_checkout/${Uri.encodeComponent(assetId)}';
+
+  static String orderDetailPath(String id) =>
+      '$orders/${Uri.encodeComponent(id)}';
 
   static String jobStatusPath(String id) =>
       '$_jobStatus/${Uri.encodeComponent(id)}';

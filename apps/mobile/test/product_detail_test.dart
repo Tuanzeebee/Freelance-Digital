@@ -18,9 +18,9 @@ GoRouter _router() =>
           builder: (_, state) => Scaffold(
               body: Text('Chat ${state.pathParameters['conversationId']}'))),
       GoRoute(
-          path: RouteNames.nftOwnership,
-          builder: (_, __) =>
-              const Scaffold(body: Text('Purchase destination'))),
+          path: RouteNames.checkout,
+          builder: (_, state) => Scaffold(
+              body: Text('Checkout ${state.pathParameters['assetId']}'))),
     ]);
 
 Future<void> _pump(WidgetTester tester, GoRouter router) async {
@@ -101,7 +101,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mua ngay'));
     await tester.pumpAndSettle();
-    expect(find.text('Purchase destination'), findsOneWidget);
+    expect(find.text('Checkout a1'), findsOneWidget);
     router.pop();
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Nhắn tin'));

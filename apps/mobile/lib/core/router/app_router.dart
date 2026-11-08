@@ -26,7 +26,13 @@ import '../../features/jobs/presentation/job_pricing_screen.dart';
 import '../../features/jobs/presentation/job_recommendations_screen.dart';
 import '../../features/jobs/presentation/job_status_screen.dart';
 import '../../features/jobs/presentation/manage_jobs_screen.dart';
+import '../../features/marketplace/data/marketplace_preview.dart';
+import '../../features/marketplace/presentation/marketplace_screen.dart';
 import '../../features/nft/presentation/nft_ownership_screen.dart';
+import '../../features/orders/data/orders_preview.dart';
+import '../../features/orders/presentation/checkout_screen.dart';
+import '../../features/orders/presentation/my_orders_screen.dart';
+import '../../features/orders/presentation/order_detail_screen.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/profile/data/profile_preview.dart';
 import '../../features/profile/presentation/edit_profile_screen.dart';
@@ -48,15 +54,25 @@ import 'route_names.dart';
 /// state); every other route is full-screen on the root navigator.
 final GoRouter appRouter = createAppRouter();
 
-GoRouter createAppRouter({String initialLocation = RouteNames.onboarding}) =>
+GoRouter createAppRouter(
+        {String initialLocation = RouteNames.onboarding,
+        OrdersPreview? orders}) =>
     GoRouter(
       initialLocation: initialLocation,
-      routes: _routes(InboxPreview(), ProfilePreview(),
-          AccountSettingsPreview(), JobWorkspacePreview()),
+      routes: _routes(
+          InboxPreview(),
+          ProfilePreview(),
+          AccountSettingsPreview(),
+          JobWorkspacePreview(),
+          orders ?? OrdersPreview()),
     );
 
-List<RouteBase> _routes(InboxPreview inbox, ProfilePreview profile,
-    AccountSettingsPreview settings, JobWorkspacePreview jobs) {
+List<RouteBase> _routes(
+    InboxPreview inbox,
+    ProfilePreview profile,
+    AccountSettingsPreview settings,
+    JobWorkspacePreview jobs,
+    OrdersPreview orders) {
   return <RouteBase>[
     GoRoute(
       path: RouteNames.onboarding,
@@ -241,6 +257,33 @@ List<RouteBase> _routes(InboxPreview inbox, ProfilePreview profile,
       builder: (_, __) => const ProjectDetailScreen(),
     ),
     GoRoute(
+      path: RouteNames.marketplace,
+      builder: (_, state) => MarketplaceScreen(
+        initialQuery: state.uri.queryParameters['q'] ?? '',
+        initialKind: AssetKind.fromApi(state.uri.queryParameters['type']),
+      ),
+    ),
+    GoRoute(
+      path: RouteNames.checkout,
+      redirect: (_, state) =>
+          _asset(state) == null ? RouteNames.marketplace : null,
+      builder: (_, state) =>
+          CheckoutScreen(orders: orders, asset: _asset(state)!),
+    ),
+    GoRoute(
+      path: RouteNames.orders,
+      builder: (_, __) => MyOrdersScreen(orders: orders),
+    ),
+    GoRoute(
+      path: RouteNames.orderDetail,
+      redirect: (_, state) =>
+          orders.find(state.pathParameters['orderId']) == null
+              ? RouteNames.orders
+              : null,
+      builder: (_, state) => OrderDetailScreen(
+          orders: orders, order: orders.find(state.pathParameters['orderId'])!),
+    ),
+    GoRoute(
       path: RouteNames.nftOwnership,
       builder: (_, __) => const NftOwnershipScreen(),
     ),
@@ -316,3 +359,8 @@ void _nextOnboarding(BuildContext context, GoRouterState state,
     context.push(_onboardingUri(nextPath, draft), extra: draft);
   }
 }
+
+/// Listed asset named by `:assetId`, null when unknown.
+MarketAsset? _asset(GoRouterState state) => MarketplacePreview.assets
+    .where((a) => a.id == state.pathParameters['assetId'])
+    .firstOrNull;
