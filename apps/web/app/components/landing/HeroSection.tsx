@@ -79,8 +79,8 @@ export default function HeroSection({ lang, onGetStarted, onLearnMore }: HeroSec
               <CheckCircle2 className="w-4 h-4 text-brand-cobalt" />
               <span>
                 {lang === 'EN' 
-                  ? 'Independently Audited • ISO 27001 Certified' 
-                  : 'Được kiểm toán độc lập • ISO 27001 Certified'}
+                  ? 'Public beta • Asset hashes on Avalanche'
+                  : 'Bản beta • Mã băm tài sản ghi trên Avalanche'}
               </span>
             </div>
           </motion.div>
@@ -100,7 +100,7 @@ export default function HeroSection({ lang, onGetStarted, onLearnMore }: HeroSec
                 <br />
                 <span className="bg-gradient-to-r from-brand-cobalt to-text-primary bg-clip-text text-transparent transition-all">Transparent. Secure.</span>
                 <br />
-                <span className="text-brand-cobalt">Permanent Ownership.</span>
+                <span className="text-brand-cobalt">Provable Ownership.</span>
               </>
             ) : (
               <>
@@ -108,7 +108,7 @@ export default function HeroSection({ lang, onGetStarted, onLearnMore }: HeroSec
                 <br />
                 <span className="bg-gradient-to-r from-brand-cobalt to-text-primary bg-clip-text text-transparent transition-all">Minh bạch. An toàn.</span>
                 <br />
-                <span className="text-brand-cobalt">Sở hữu vĩnh viễn.</span>
+                <span className="text-brand-cobalt">Sở hữu có bằng chứng.</span>
               </>
             )}
           </motion.h1>
@@ -123,11 +123,11 @@ export default function HeroSection({ lang, onGetStarted, onLearnMore }: HeroSec
           >
             {lang === 'EN' ? (
               <>
-                Asia&apos;s elite decentralized digital asset portal. Programmatically dispatching high-tier talent on-demand via <strong>AI Matching</strong>, reserving project capital via trusted multi-signature <strong>Smart Escrows</strong>, and formalizing immutable <strong>NFT Ownership</strong> intellectual properties.
+                A freelance and digital asset marketplace. <strong>AI Matching</strong> suggests freelancers who fit your job, VietQR payments are held in <strong>escrow</strong> until you accept the delivery, and each asset&apos;s hash is recorded on-chain as <strong>proof of ownership</strong>.
               </>
             ) : (
               <>
-                Nền tảng giao dịch tài sản số phi tập trung ưu việt châu Á. Tự động liên kết tài năng qua bộ máy <strong>AI Matching</strong>, bảo vệ dòng tiền bằng <strong>Smart Contract ký quỹ</strong> tin cậy và cấp chứng chỉ <strong>NFT Ownership</strong> bản quyền chuỗi khối vĩnh viễn.
+                Nền tảng freelance và giao dịch tài sản số. <strong>AI Matching</strong> gợi ý freelancer hợp với job của bạn, tiền thanh toán qua VietQR được <strong>giữ ký quỹ</strong> đến khi bạn nghiệm thu, và mã băm của từng tài sản được ghi lên blockchain làm <strong>bằng chứng sở hữu</strong>.
               </>
             )}
           </motion.p>
@@ -176,8 +176,8 @@ export default function HeroSection({ lang, onGetStarted, onLearnMore }: HeroSec
             </span>
             <span>
               {lang === 'EN' 
-                ? '10,000+ Completed Projects verified on-chain in real-time' 
-                : '10,000+ Completed Projects verified on-chain in real-time'}
+                ? 'Anyone can check an order or a case against the chain, no sign-in needed'
+                : 'Ai cũng tra được lịch sử đơn hàng, vụ việc trên chain, không cần đăng nhập'}
             </span>
           </motion.div>
         </motion.div>

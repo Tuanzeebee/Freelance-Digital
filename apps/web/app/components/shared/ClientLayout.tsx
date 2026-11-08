@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, useScroll, useSpring, AnimatePresence } from 'motion/react';
 
+import dynamic from 'next/dynamic';
 import Header from './Header';
 import HeroSection from '../landing/HeroSection';
 import StatTicker from '../landing/StatTicker';
@@ -10,21 +11,12 @@ import PartnersSection from '../landing/PartnersSection';
 import HowItWorksSection from '../landing/HowItWorksSection';
 import ShowcaseSection from '../landing/ShowcaseSection';
 import TrustSection from '../landing/TrustSection';
-import ReviewsSection from '../landing/ReviewsSection';
-import MetricsSection from '../landing/MetricsSection';
 import Footer from '../landing/Footer';
 
 // Sub-views for SPA routing
-import AuthView from '../auth/AuthView';
-import AIMatchingView from '../presentation/AIMatchingView';
-import DashboardView from '../workspace/DashboardView';
-import AdminWorkspaceView from '../admin/AdminWorkspaceView';
-import ProductPage from '../landing/ProductPage';
-import DocsView from '../landing/DocsView';
-import PricingPage from '../landing/PricingPage';
 import LoadingOverlay from './LoadingOverlay';
-import OnboardingPageView, { OnboardingData } from '../auth/OnboardingPageView';
-import { AuthUserData, toAuthUserData } from '../auth/AuthView';
+import type { OnboardingData } from '../auth/OnboardingPageView';
+import { toAuthUserData, type AuthUserData } from '../auth/authUserData';
 import PrivyLoginGate from '../auth/PrivyLoginGate';
 import { canSell, completeOnboarding, getSession, isAdmin, legacyProfile, logout, needsOnboarding, restoreSession } from '@/lib/session';
 import { setApiLang } from '@/lib/api';
@@ -32,8 +24,18 @@ import { PRIVY_ENABLED } from '@/lib/privy';
 import { landingRedirect, loginHandoffUrl, readLoginHandoff, readNav, workspaceHint, workspaceRedirect, writeNav, type LoginHandoff } from '@/lib/nav';
 import { dropWalletParam, LOGIN_WALLET_PARAM, walletFromUrl } from '@/lib/wallets';
 import FloatingScrollButton from './FloatingScrollButton';
-import DashboardHeader from '../workspace/DashboardHeader';
 import workspaceBackground from '../workspace/workspace-background.module.css';
+
+// Only the landing renders on first load; every other screen loads its code when opened.
+const AuthView = dynamic(() => import('../auth/AuthView'));
+const AIMatchingView = dynamic(() => import('../presentation/AIMatchingView'));
+const DashboardView = dynamic(() => import('../workspace/DashboardView'));
+const AdminWorkspaceView = dynamic(() => import('../admin/AdminWorkspaceView'));
+const ProductPage = dynamic(() => import('../landing/ProductPage'));
+const DocsView = dynamic(() => import('../landing/DocsView'));
+const PricingPage = dynamic(() => import('../landing/PricingPage'));
+const OnboardingPageView = dynamic(() => import('../auth/OnboardingPageView'));
+const DashboardHeader = dynamic(() => import('../workspace/DashboardHeader'));
 
 type View = 'landing' | 'login' | 'register' | 'products' | 'pricing' | 'aimatching' | 'escrow' | 'profile' | 'docs' | 'dashboard' | 'admin' | 'onboarding';
 // Screens a reload may land on (?v=); login/register open as a modal instead.
@@ -453,12 +455,6 @@ export default function ClientLayout() {
 
             {/* Compact Trust Stack */}
             <TrustSection lang={lang} />
-
-            {/* Client Reviews Section */}
-            <ReviewsSection lang={lang} />
-
-            {/* High Performance Metrics Grid */}
-            <MetricsSection lang={lang} />
           </>
         );
       case 'aimatching':

@@ -203,11 +203,11 @@ export default function Header({
     <>
       {/* Top Banner */}
       {!onboardingNavigation && <div className="w-full bg-[#0A2540] text-white/95 text-center py-2.5 px-4 text-[13px] font-medium tracking-normal flex items-center justify-center gap-2 relative z-40 select-none antialiased">
-        <span className="inline-block px-2 py-0.5 bg-[#0052FF] text-white text-[10px] font-bold rounded-md tracking-wide mr-0.5">UPDATE</span>
+        <span className="inline-block px-2 py-0.5 bg-[#0052FF] text-white text-[10px] font-bold rounded-md tracking-wide mr-0.5">BETA</span>
         <span>
           {lang === 'EN' 
-            ? 'Prova has integrated Arbitrum L2 instant settlement and Smart Escrow.' 
-            : 'Prova đã tích hợp nền tảng thanh toán tức thời Arbitrum L2 và Smart Escrow.'}
+            ? 'Prova is in beta: VietQR payments run in test mode, the crypto wallet is a demo on Avalanche Fuji.'
+            : 'Prova đang chạy thử: thanh toán VietQR ở chế độ test, ví crypto là bản demo trên Avalanche Fuji.'}
         </span>
         <a 
           href="#solutions" 
