@@ -38,8 +38,8 @@ class AccountSettingsFrame extends StatelessWidget {
           ),
           centerTitle: false,
           titleSpacing: 0,
-          title:
-              ProvaWordmark(markSize: 29, textStyle: AppTypography.headingXL),
+          title: const ProvaWordmark(
+              markSize: 29, textStyle: AppTypography.headingXL),
           actions: [
             ListenableBuilder(
               listenable: inbox,
@@ -71,12 +71,12 @@ class AccountSettingsFrame extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(title,
-                              style: AppTypography.headingXL
-                                  .copyWith(fontSize: 22)),
+                              style: AppTypography.sized(22,
+                                  base: AppTypography.headingXL)),
                           const SizedBox(height: 4),
                           Text(description,
-                              style:
-                                  AppTypography.bodySM.copyWith(fontSize: 12)),
+                              style: AppTypography.sized(12,
+                                  base: AppTypography.bodySM)),
                           const SizedBox(height: 14),
                           child,
                         ],
@@ -249,8 +249,8 @@ class AccountSteps extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 2),
                             child: Text(step.$1,
                                 textAlign: TextAlign.center,
-                                style: AppTypography.bodySM
-                                    .copyWith(fontSize: 10.5)),
+                                style: AppTypography.sized(10.5,
+                                    base: AppTypography.bodySM)),
                           ),
                         ],
                       ),

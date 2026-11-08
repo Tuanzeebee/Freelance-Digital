@@ -72,10 +72,9 @@ class _FeatureTile extends StatelessWidget {
             feature.label,
             textAlign: TextAlign.center,
             maxLines: 2,
-            style: AppTypography.bodySM.copyWith(
+            style: AppTypography.sized(10, base: AppTypography.bodySM).copyWith(
               color: AppColors.textPrimary,
               height: 1.25,
-              fontSize: context.ss(10),
               fontWeight: FontWeight.w500,
             ),
           ),

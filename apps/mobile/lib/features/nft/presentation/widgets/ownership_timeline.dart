@@ -77,8 +77,9 @@ class _TimelineRow extends StatelessWidget {
                       Expanded(
                         child: Text(
                           event.title,
-                          style: AppTypography.labelLG.copyWith(
-                            fontSize: context.ss(12),
+                          style: AppTypography.sized(12,
+                                  base: AppTypography.labelLG)
+                              .copyWith(
                             height: 1.1,
                           ),
                         ),
@@ -86,9 +87,10 @@ class _TimelineRow extends StatelessWidget {
                       const SizedBox(width: 8),
                       Text(
                         event.timestamp,
-                        style: AppTypography.bodySM.copyWith(
+                        style:
+                            AppTypography.sized(10, base: AppTypography.bodySM)
+                                .copyWith(
                           color: AppColors.textHint,
-                          fontSize: context.ss(10),
                           height: 1.1,
                         ),
                       ),
@@ -97,8 +99,7 @@ class _TimelineRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     event.actor,
-                    style: AppTypography.bodyMD.copyWith(
-                      fontSize: context.ss(11),
+                    style: AppTypography.sized(11).copyWith(
                       height: 1.1,
                     ),
                   ),

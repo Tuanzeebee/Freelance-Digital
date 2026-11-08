@@ -67,11 +67,11 @@ class _WalletLoginScreenState extends State<WalletLoginScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                               Text(_wallets[i].$2,
-                                  style: authText(18, scale,
+                                  style: authText(18,
                                       weight: FontWeight.w700, height: 1.2)),
                               SizedBox(height: 5 * scale),
                               Text(_wallets[i].$3,
-                                  style: authText(13, scale,
+                                  style: authText(13,
                                       color: const Color(0xFF7B8AA8))),
                             ])),
                         Icon(Icons.chevron_right_rounded,
@@ -94,11 +94,11 @@ class _WalletLoginScreenState extends State<WalletLoginScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                     Text('Kết nối ví an toàn',
-                        style: authText(13, scale, weight: FontWeight.w600)),
+                        style: authText(13, weight: FontWeight.w600)),
                     SizedBox(height: 5 * scale),
                     Text(
                         'Chúng tôi chỉ yêu cầu quyền xem địa chỉ ví.\nKhông truy cập và không thể chuyển tài sản của bạn.',
-                        style: authText(12, scale,
+                        style: authText(12,
                             color: const Color(0xFF7B8AA8), height: 1.45)),
                   ])),
             ]),

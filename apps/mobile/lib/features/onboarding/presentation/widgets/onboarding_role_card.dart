@@ -85,15 +85,17 @@ class OnboardingRoleCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(role.title,
-                        style: AppTypography.bodyLG.copyWith(
-                            fontSize: 16 * scale,
-                            height: 1.25,
-                            letterSpacing: -0.6,
-                            fontWeight: FontWeight.w700)),
+                        style:
+                            AppTypography.sized(16, base: AppTypography.bodyLG)
+                                .copyWith(
+                          height: 1.25,
+                          fontWeight: FontWeight.w700,
+                        )),
                     SizedBox(height: 3 * scale),
                     Text(role.description,
-                        style: AppTypography.bodyMD
-                            .copyWith(fontSize: 14 * scale, height: 1.35)),
+                        style: AppTypography.sized(14).copyWith(
+                          height: 1.35,
+                        )),
                   ],
                 ),
               ),

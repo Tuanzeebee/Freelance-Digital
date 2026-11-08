@@ -119,14 +119,14 @@ class _KycSettingsScreenState extends State<KycSettingsScreen> {
           ),
           const SizedBox(height: 20),
           if (submitted)
-            AccountPanel(
+            const AccountPanel(
               tint: AppColors.surfaceSecondary,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('Hồ sơ mẫu đang chờ duyệt',
                       style: AppTypography.headingMD),
-                  const SizedBox(height: 6),
+                  SizedBox(height: 6),
                   Text(
                       'Người duyệt kiểm tra giấy tờ và selfie trước khi cấp huy hiệu.',
                       style: AppTypography.bodySM),
@@ -134,7 +134,7 @@ class _KycSettingsScreenState extends State<KycSettingsScreen> {
               ),
             )
           else ...[
-            Text('Loại giấy tờ tùy thân', style: AppTypography.headingSM),
+            const Text('Loại giấy tờ tùy thân', style: AppTypography.headingSM),
             Wrap(
               spacing: 12,
               children: [
@@ -175,7 +175,8 @@ class _KycSettingsScreenState extends State<KycSettingsScreen> {
               ],
             ),
             const SizedBox(height: 7),
-            Text('Tải lên hình ảnh giấy tờ', style: AppTypography.headingSM),
+            const Text('Tải lên hình ảnh giấy tờ',
+                style: AppTypography.headingSM),
             const SizedBox(height: 8),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -205,7 +206,7 @@ class _KycSettingsScreenState extends State<KycSettingsScreen> {
               ],
             ),
             const SizedBox(height: 14),
-            Text('Ảnh selfie xác thực', style: AppTypography.headingSM),
+            const Text('Ảnh selfie xác thực', style: AppTypography.headingSM),
             const SizedBox(height: 8),
             _UploadTile(
               art: 'selfie',
@@ -236,7 +237,7 @@ class _KycSettingsScreenState extends State<KycSettingsScreen> {
                       Text('Sau khi được duyệt',
                           style: AppTypography.labelMD
                               .copyWith(color: AppColors.textPrimary)),
-                      Text('Hồ sơ sẽ hiển thị huy hiệu Verified.',
+                      const Text('Hồ sơ sẽ hiển thị huy hiệu Verified.',
                           style: AppTypography.bodySM),
                     ],
                   ),

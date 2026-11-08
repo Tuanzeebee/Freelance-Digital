@@ -50,9 +50,9 @@ class _ManageJobsScreenState extends State<ManageJobsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('Đã chọn 1 freelancer',
-                              style: workspaceText(context, 10)),
+                              style: workspaceText(10)),
                           Text(selected.name,
-                              style: workspaceText(context, 12, strong: true)),
+                              style: workspaceText(12, strong: true)),
                         ],
                       ),
                     ),
@@ -117,7 +117,7 @@ class _ManageJobsScreenState extends State<ManageJobsScreen> {
                     child: Row(children: [
                       Expanded(
                         child: Text('Danh sách proposal (${proposals.length})',
-                            style: workspaceText(context, 14, strong: true)),
+                            style: workspaceText(14, strong: true)),
                       ),
                       PopupMenuButton<bool>(
                         tooltip: 'Sắp xếp proposal',
@@ -136,8 +136,7 @@ class _ManageJobsScreenState extends State<ManageJobsScreen> {
                             Flexible(
                               child: Text(
                                   _shortestFirst ? 'Thời gian' : 'Mới nhất',
-                                  style:
-                                      workspaceText(context, 11, strong: true)),
+                                  style: workspaceText(11, strong: true)),
                             ),
                             const Icon(Icons.expand_more, size: 17),
                           ]),
@@ -222,10 +221,9 @@ class _ProposalMetrics extends StatelessWidget {
                   children: [
                     Text(value,
                         textAlign: TextAlign.center,
-                        style: workspaceText(context, 12, strong: true)),
+                        style: workspaceText(12, strong: true)),
                     Text(label,
-                        textAlign: TextAlign.center,
-                        style: workspaceText(context, 10)),
+                        textAlign: TextAlign.center, style: workspaceText(10)),
                   ],
                 ),
               ),
@@ -279,7 +277,7 @@ class _ProposalCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(proposal.name,
-                              style: workspaceText(context, 12, strong: true)),
+                              style: workspaceText(12, strong: true)),
                           WorkspaceMeta(Icons.star_rounded,
                               '${proposal.rating} (${proposal.reviews} đánh giá)',
                               size: 10),
@@ -293,7 +291,7 @@ class _ProposalCard extends StatelessWidget {
                         children: [
                           Text(proposal.price,
                               textAlign: TextAlign.end,
-                              style: workspaceText(context, 12, strong: true)),
+                              style: workspaceText(12, strong: true)),
                           WorkspaceMeta(Icons.schedule, '${proposal.days} ngày',
                               size: 10),
                         ],
@@ -304,7 +302,7 @@ class _ProposalCard extends StatelessWidget {
                   JobTags(labels: proposal.skills, dense: true),
                   const SizedBox(height: 4),
                   Text(proposal.intro,
-                      style: workspaceText(context, 10),
+                      style: workspaceText(10),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis),
                   if (decision == ProposalStatus.pending)

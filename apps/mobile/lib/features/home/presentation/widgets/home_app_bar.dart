@@ -30,10 +30,10 @@ class HomeAppBar extends StatelessWidget {
               child: Text('Prova',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTypography.displayLarge.copyWith(
+                  style:
+                      AppTypography.sized(26, base: AppTypography.displayLarge)
+                          .copyWith(
                     color: const Color(0xFF071330),
-                    fontSize: 26 * scale,
-                    letterSpacing: -1 * scale,
                   ))),
           NotificationBell(
             hasUnread: hasUnreadNotifications,

@@ -29,8 +29,8 @@ class ProfileFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
-          title:
-              ProvaWordmark(markSize: 27, textStyle: AppTypography.headingLG),
+          title: const ProvaWordmark(
+              markSize: 27, textStyle: AppTypography.headingLG),
           leading: editing || context.canPop()
               ? IconButton(
                   tooltip: 'Quay lại',
@@ -498,7 +498,7 @@ class ProfileChainCard extends StatelessWidget {
                 const Icon(Icons.link_rounded,
                     color: AppColors.primary, size: 22),
                 const SizedBox(width: 6),
-                Expanded(
+                const Expanded(
                     flex: 3,
                     child: Text('Bằng chứng on-chain',
                         style: AppTypography.headingSM)),

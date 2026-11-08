@@ -53,9 +53,10 @@ class HomeBottomNav extends StatelessWidget {
                               SizedBox(height: 3 * scale),
                               Text(items[i].$2,
                                   textAlign: TextAlign.center,
-                                  style: AppTypography.bodyLG.copyWith(
+                                  style: AppTypography.sized(9.5,
+                                          base: AppTypography.bodyLG)
+                                      .copyWith(
                                     color: color,
-                                    fontSize: 9.5 * scale,
                                     height: 1.2,
                                     fontWeight: currentIndex == i
                                         ? FontWeight.w600

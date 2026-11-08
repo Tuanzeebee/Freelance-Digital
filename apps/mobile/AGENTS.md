@@ -9,7 +9,7 @@ App đang ở mức UI preview: các màn chạy bằng dữ liệu mẫu tại 
 
 ## Stack đang chạy
 
-`pubspec.yaml` là nguồn: Flutter ≥ 3.27, Dart ≥ 3.6, `go_router`, `http`, `google_fonts`. Riverpod (ghi trong `CLAUDE.md` gốc) và các package skill `flutter` liệt kê (dio, web3dart, freezed, hive…) là stack đích, chưa cài; cần package nào thì hỏi trước khi thêm.
+`pubspec.yaml` là nguồn: Flutter ≥ 3.27, Dart ≥ 3.6, `go_router`, `http`; font đóng gói sẵn trong `assets/fonts/` (không dùng `google_fonts`). Riverpod (ghi trong `CLAUDE.md` gốc) và các package skill `flutter` liệt kê (dio, web3dart, freezed, hive…) là stack đích, chưa cài; cần package nào thì hỏi trước khi thêm.
 
 ## Cấu trúc
 

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/config/theme/app_typography.dart';
 import 'home_artwork.dart';
 
@@ -47,12 +46,10 @@ class HeroCard extends StatelessWidget {
                     Text(
                       'AI Matching\nSmart Escrow\nNFT Ownership',
                       maxLines: 3,
-                      style: GoogleFonts.inter(
-                        textStyle: AppTypography.bodyLG,
+                      style: AppTypography.sized(20, base: AppTypography.bodyLG)
+                          .copyWith(
                         color: Colors.white,
-                        fontSize: 20 * scale,
                         height: 1.22,
-                        letterSpacing: 0,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -61,11 +58,10 @@ class HeroCard extends StatelessWidget {
                       'An toàn hơn. Công bằng hơn.\nGiá trị thật cho tài sản số.',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTypography.bodyLG.copyWith(
+                      style: AppTypography.sized(12, base: AppTypography.bodyLG)
+                          .copyWith(
                         color: const Color(0xFFE3EAF8),
-                        fontSize: 12 * scale,
                         height: 1.5,
-                        letterSpacing: -0.2 * scale,
                       ),
                     ),
                     SizedBox(height: 8 * scale),

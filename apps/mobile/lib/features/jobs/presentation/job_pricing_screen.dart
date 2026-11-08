@@ -75,8 +75,7 @@ class _JobPricingScreenState extends State<JobPricingScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Thông tin job',
-                  style: workspaceText(context, 15, strong: true)),
+              Text('Thông tin job', style: workspaceText(15, strong: true)),
               const SizedBox(height: 9),
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(
@@ -109,8 +108,7 @@ class _JobPricingScreenState extends State<JobPricingScreen> {
                     child: Row(children: [
                       Expanded(
                         child: _skills.isEmpty
-                            ? Text('Chọn kỹ năng',
-                                style: workspaceText(context, 12))
+                            ? Text('Chọn kỹ năng', style: workspaceText(12))
                             : JobTags(labels: _skills.toList(), dense: true),
                       ),
                       const Icon(Icons.expand_more,
@@ -140,13 +138,13 @@ class _JobPricingScreenState extends State<JobPricingScreen> {
                       const SizedBox(width: 7),
                       Expanded(
                           child: Text('Gợi ý từ AI',
-                              style: JobsStyle.text(context, 16,
+                              style: JobsStyle.text(16,
                                   color: JobsStyle.blue,
                                   weight: FontWeight.w800))),
                     ]),
                     const SizedBox(height: 3),
                     Text('Ước tính mẫu theo loại job, độ phức tạp và thời gian',
-                        style: workspaceText(context, 11)),
+                        style: workspaceText(11)),
                   ],
                 ),
               ),
@@ -162,11 +160,11 @@ class _JobPricingScreenState extends State<JobPricingScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text('Khoảng ngân sách đề xuất',
-                                    style: workspaceText(context, 12)),
+                                    style: workspaceText(12)),
                                 const SizedBox(height: 4),
                                 Text(
                                     '${selected.start.round()}–${selected.end.round()} triệu ₫',
-                                    style: JobsStyle.text(context, 22,
+                                    style: JobsStyle.text(22,
                                         weight: FontWeight.w800)),
                               ],
                             ),
@@ -189,10 +187,8 @@ class _JobPricingScreenState extends State<JobPricingScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('${minimum - 6} triệu',
-                            style: workspaceText(context, 10)),
-                        Text('${maximum + 10} triệu',
-                            style: workspaceText(context, 10)),
+                        Text('${minimum - 6} triệu', style: workspaceText(10)),
+                        Text('${maximum + 10} triệu', style: workspaceText(10)),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -219,8 +215,7 @@ class _JobPricingScreenState extends State<JobPricingScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text('So sánh thị trường',
-                                style:
-                                    workspaceText(context, 12, strong: true)),
+                                style: workspaceText(12, strong: true)),
                             const SizedBox(height: 5),
                             WorkspaceMeta(Icons.check_rounded,
                                 'Giá tham chiếu theo loại job: ${_types[_type]}'),
@@ -254,7 +249,7 @@ class _JobPricingScreenState extends State<JobPricingScreen> {
           DropdownButtonFormField<int>(
             initialValue: index,
             isExpanded: true,
-            style: workspaceText(context, 12, strong: true),
+            style: workspaceText(12, strong: true),
             decoration: JobsStyle.input(context,
                 prefix: icon == null
                     ? null
@@ -289,7 +284,7 @@ class _JobPricingScreenState extends State<JobPricingScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text('Kỹ năng yêu cầu (${draft.length}/5)',
-                    style: workspaceText(context, 16, strong: true)),
+                    style: workspaceText(16, strong: true)),
                 const SizedBox(height: 6),
                 Wrap(spacing: 6, children: [
                   for (final skill in _skillOptions)
@@ -341,8 +336,8 @@ class _PricingMetric extends StatelessWidget {
           Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: workspaceText(context, 10)),
-              Text(value, style: workspaceText(context, 13, strong: true)),
+              Text(label, style: workspaceText(10)),
+              Text(value, style: workspaceText(13, strong: true)),
             ]),
           ),
         ]),

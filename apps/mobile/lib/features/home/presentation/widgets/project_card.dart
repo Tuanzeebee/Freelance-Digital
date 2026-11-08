@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/config/theme/app_typography.dart';
 import 'home_artwork.dart';
 
@@ -81,21 +80,21 @@ class ProjectCard extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(title,
-                                style: GoogleFonts.inter(
-                                  textStyle: AppTypography.bodyLG,
+                                style: AppTypography.sized(12.5,
+                                        base: AppTypography.bodyLG)
+                                    .copyWith(
                                   color: const Color(0xFF071330),
-                                  fontSize: 12.5 * scale,
                                   fontWeight: FontWeight.w600,
-                                  letterSpacing: -0.3 * scale,
                                   height: 1.35,
                                 )),
                             SizedBox(height: 4 * scale),
                             Text(priceLabel,
-                                style: AppTypography.price.copyWith(
-                                    color: const Color(0xFF0067FF),
-                                    fontSize: 15 * scale,
-                                    height: 1.4,
-                                    letterSpacing: -0.3 * scale)),
+                                style: AppTypography.sized(15,
+                                        base: AppTypography.price)
+                                    .copyWith(
+                                  color: const Color(0xFF0067FF),
+                                  height: 1.4,
+                                )),
                             SizedBox(height: 5 * scale),
                             Row(children: <Widget>[
                               Icon(Icons.star_rounded,
@@ -104,11 +103,11 @@ class ProjectCard extends StatelessWidget {
                               SizedBox(width: 2 * scale),
                               Flexible(
                                   child: Text(ratingLabel,
-                                      style: AppTypography.bodyLG.copyWith(
+                                      style: AppTypography.sized(12,
+                                              base: AppTypography.bodyLG)
+                                          .copyWith(
                                         color: const Color(0xFF657596),
-                                        fontSize: 12 * scale,
                                         height: 1.3,
-                                        letterSpacing: -0.3 * scale,
                                       ))),
                             ]),
                           ]),

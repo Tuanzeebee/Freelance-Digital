@@ -94,7 +94,7 @@ class _SkillTagsScreenState extends State<SkillTagsScreen> {
                         style: AppTypography.labelLG
                             .copyWith(color: AppColors.primary)),
                     const SizedBox(height: 3),
-                    Text(
+                    const Text(
                         'Kỹ năng giúp AI gợi ý dự án phù hợp với năng lực và kinh nghiệm của Freelancer.',
                         style: AppTypography.bodySM),
                   ],
@@ -127,7 +127,7 @@ class _SkillTagsScreenState extends State<SkillTagsScreen> {
             ],
           ),
           if (_selected.isEmpty)
-            Text('Chưa chọn kỹ năng.', style: AppTypography.bodySM),
+            const Text('Chưa chọn kỹ năng.', style: AppTypography.bodySM),
           Wrap(
             spacing: 6,
             children: [
@@ -154,11 +154,11 @@ class _SkillTagsScreenState extends State<SkillTagsScreen> {
           Text(_query.isEmpty ? 'Kỹ năng gợi ý phổ biến' : 'Kết quả tìm kiếm',
               style: AppTypography.headingSM),
           const SizedBox(height: 4),
-          Text('Chọn từ danh sách kỹ năng chuẩn hóa của Prova.',
+          const Text('Chọn từ danh sách kỹ năng chuẩn hóa của Prova.',
               style: AppTypography.bodySM),
           const SizedBox(height: 5),
           if (suggestions.isEmpty)
-            Text('Không tìm thấy kỹ năng để thêm.',
+            const Text('Không tìm thấy kỹ năng để thêm.',
                 style: AppTypography.bodySM),
           Wrap(
             spacing: 6,

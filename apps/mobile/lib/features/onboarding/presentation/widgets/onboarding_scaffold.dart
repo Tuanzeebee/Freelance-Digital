@@ -20,7 +20,6 @@ class OnboardingScaffold extends StatelessWidget {
       required this.description,
       required this.content,
       this.buttonLabel = 'Tiếp tục',
-      this.titleFontSize = 28,
       this.descriptionFontSize = 16,
       this.footer,
       required this.onContinue});
@@ -28,7 +27,6 @@ class OnboardingScaffold extends StatelessWidget {
   final String title;
   final String description;
   final String buttonLabel;
-  final double titleFontSize;
   final double descriptionFontSize;
   final Widget Function(BuildContext, double)? footer;
   final Widget Function(BuildContext context, double scale) content;
@@ -69,31 +67,31 @@ class OnboardingScaffold extends StatelessWidget {
                                     SizedBox(width: 10 * scale),
                                     Flexible(
                                         child: Text('Prova',
-                                            style: AppTypography.displayLarge
+                                            style: AppTypography.sized(32,
+                                                    base: AppTypography
+                                                        .displayLarge)
                                                 .copyWith(
-                                                    fontSize: 32 * scale,
-                                                    fontWeight:
-                                                        FontWeight.w800))),
+                                              fontWeight: FontWeight.w800,
+                                            ))),
                                   ]),
                               SizedBox(height: 4 * scale),
                               Text('Decentralized Digital Assets Marketplace',
                                   textAlign: TextAlign.center,
-                                  style: AppTypography.bodyMD
-                                      .copyWith(fontSize: 12.5 * scale)),
+                                  style: AppTypography.sized(12.5)),
                               SizedBox(height: 12 * scale),
                               OnboardingProgress(step: step),
                               SizedBox(height: 12 * scale),
                               Text(title,
-                                  style: AppTypography.headingXL.copyWith(
-                                      fontSize: titleFontSize * scale,
-                                      height: 1.15,
-                                      letterSpacing: -1)),
+                                  style: AppTypography.headingXL
+                                      .copyWith(height: 1.15)),
                               SizedBox(height: 8 * scale),
                               Text(description,
-                                  style: AppTypography.bodyLG.copyWith(
-                                      fontSize: descriptionFontSize * scale,
-                                      height: 1.35,
-                                      color: AppColors.textSecondary)),
+                                  style: AppTypography.sized(
+                                          descriptionFontSize,
+                                          base: AppTypography.bodyLG)
+                                      .copyWith(
+                                          height: 1.35,
+                                          color: AppColors.textSecondary)),
                               SizedBox(height: 18 * scale),
                               content(context, scale),
                             ],
@@ -109,7 +107,6 @@ class OnboardingScaffold extends StatelessWidget {
                               label: buttonLabel,
                               height: math.max(52,
                                   52 * scale * math.max(1, textScale / 1.5)),
-                              fontSize: 18 * scale,
                               borderRadius: AppRadius.cardMD,
                               trailingIcon: Icons.arrow_forward_rounded,
                               onPressed: onContinue,

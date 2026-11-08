@@ -65,7 +65,7 @@ class _JobListScreenState extends State<JobListScreen> {
                     child: TextField(
                         key: const Key('job-search'),
                         onChanged: (value) => setState(() => _query = value),
-                        style: JobsStyle.text(context, 12.5),
+                        style: JobsStyle.text(12.5),
                         decoration: JobsStyle.input(context,
                             hint: 'Tìm kiếm job (ví dụ: React, Web3, UI/UX...)',
                             prefix: const Icon(Icons.search_rounded,
@@ -106,7 +106,7 @@ class _JobListScreenState extends State<JobListScreen> {
                                   padding:
                                       EdgeInsets.symmetric(horizontal: 15 * s),
                                   minimumSize: Size(0, 33 * s),
-                                  textStyle: JobsStyle.text(context, 12),
+                                  textStyle: JobsStyle.text(12),
                                   shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(20))),
                               child: Text(category))))
@@ -117,8 +117,7 @@ class _JobListScreenState extends State<JobListScreen> {
                 padding: const EdgeInsets.all(28),
                 child: Text('Không tìm thấy job phù hợp.',
                     textAlign: TextAlign.center,
-                    style:
-                        JobsStyle.text(context, 14, color: JobsStyle.muted))),
+                    style: JobsStyle.text(14, color: JobsStyle.muted))),
           for (final job in jobs)
             Padding(
                 padding: EdgeInsets.fromLTRB(10 * s, 0, 10 * s, 8 * s),
@@ -163,8 +162,8 @@ class _JobListScreenState extends State<JobListScreen> {
                             Text(job.description,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: JobsStyle.text(context, 12,
-                                    color: JobsStyle.muted)),
+                                style:
+                                    JobsStyle.text(12, color: JobsStyle.muted)),
                             SizedBox(height: 8 * s),
                             JobTags(labels: job.skills),
                           ])),
@@ -185,7 +184,7 @@ class _JobListScreenState extends State<JobListScreen> {
           color: matched ? const Color(0xFFCBF7E4) : const Color(0xFFDDF2FF),
           borderRadius: BorderRadius.circular(8)),
       child: Text(label,
-          style: JobsStyle.text(context, 10.5,
+          style: JobsStyle.text(10.5,
               color: matched ? const Color(0xFF087E48) : JobsStyle.blue)));
 
   void _showFilters() => showModalBottomSheet<void>(
@@ -196,8 +195,7 @@ class _JobListScreenState extends State<JobListScreen> {
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Text('Lọc danh sách Job',
-                    style:
-                        JobsStyle.text(context, 18, weight: FontWeight.w700)),
+                    style: JobsStyle.text(18, weight: FontWeight.w700)),
                 SwitchListTile(
                     title: const Text('Chỉ xem job đã lưu'),
                     value: _savedOnly,

@@ -88,8 +88,9 @@ class _TotpSettingsScreenState extends State<TotpSettingsScreen> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                     child: Text(role,
-                        style: AppTypography.labelSM.copyWith(
-                          fontSize: 10,
+                        style:
+                            AppTypography.sized(10, base: AppTypography.labelSM)
+                                .copyWith(
                           color: AppColors.primary,
                         )),
                   ),
@@ -112,7 +113,7 @@ class _TotpSettingsScreenState extends State<TotpSettingsScreen> {
           ),
           const SizedBox(height: 16),
           if (complete)
-            AccountPanel(
+            const AccountPanel(
               tint: AppColors.verifiedBg,
               child:
                   Text('Đã hoàn tất 2FA mẫu', style: AppTypography.headingMD),
@@ -122,10 +123,10 @@ class _TotpSettingsScreenState extends State<TotpSettingsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Quét mã QR bằng Google Authenticator',
+                  const Text('Quét mã QR bằng Google Authenticator',
                       style: AppTypography.headingSM),
                   const SizedBox(height: 5),
-                  Text(
+                  const Text(
                       'Trong luồng thật, quét mã QR hoặc nhập khóa thủ công trong ứng dụng xác thực.',
                       style: AppTypography.bodySM),
                   const SizedBox(height: 8),
@@ -155,7 +156,8 @@ class _TotpSettingsScreenState extends State<TotpSettingsScreen> {
                           ),
                         ),
                         const SizedBox(height: 10),
-                        Text('Khóa bí mật (mẫu)', style: AppTypography.labelMD),
+                        const Text('Khóa bí mật (mẫu)',
+                            style: AppTypography.labelMD),
                         const SizedBox(height: 4),
                         DecoratedBox(
                           decoration: BoxDecoration(
@@ -165,7 +167,7 @@ class _TotpSettingsScreenState extends State<TotpSettingsScreen> {
                           child: Row(
                             children: [
                               const SizedBox(width: 10),
-                              Expanded(
+                              const Expanded(
                                   child: Text(_demoKey,
                                       style: AppTypography.monoSM)),
                               IconButton(
@@ -184,7 +186,7 @@ class _TotpSettingsScreenState extends State<TotpSettingsScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            Text('Nhập mã xác thực 6 số', style: AppTypography.headingSM),
+            const Text('Nhập mã xác thực 6 số', style: AppTypography.headingSM),
             const SizedBox(height: 6),
             _CodeField(
               controller: _code,

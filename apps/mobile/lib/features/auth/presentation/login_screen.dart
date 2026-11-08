@@ -12,17 +12,12 @@ import 'widgets/login_reference_icon.dart';
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
 
-  TextStyle _text(double size, double scale,
+  TextStyle _text(double size,
           {Color color = const Color(0xFF07172F),
           FontWeight weight = FontWeight.w400,
           double height = 1.3}) =>
-      AppTypography.bodyLG.copyWith(
-        fontSize: size * scale,
-        color: color,
-        fontWeight: weight,
-        height: height,
-        letterSpacing: -0.3 * scale,
-      );
+      AppTypography.sized(size)
+          .copyWith(color: color, fontWeight: weight, height: height);
 
   void _select(BuildContext context, String method) {
     final (path, provider) = switch (method) {
@@ -100,14 +95,14 @@ class LoginScreen extends StatelessWidget {
                                               CrossAxisAlignment.start,
                                           children: [
                                         Text('Prova',
-                                            style: _text(29, scale,
+                                            style: _text(29,
                                                 color: Colors.white,
                                                 weight: FontWeight.w700,
                                                 height: 1.2)),
                                         SizedBox(height: 6 * scale),
                                         Text(
                                             'Freelance Digital Assets\non Blockchain',
-                                            style: _text(13, scale,
+                                            style: _text(13,
                                                 color: const Color(0xFFC4CEE0),
                                                 height: 1.22)),
                                       ])),
@@ -121,14 +116,14 @@ class LoginScreen extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text('Chọn cách đăng nhập',
-                                      style: _text(23, scale,
+                                      style: _text(23,
                                           color: Colors.white,
                                           weight: FontWeight.w700,
                                           height: 1.25)),
                                   SizedBox(height: 5 * scale),
                                   Text(
                                       'Tiếp tục với phương thức phù hợp cho bạn',
-                                      style: _text(13.5, scale,
+                                      style: _text(13.5,
                                           color: const Color(0xFFC4CEE0),
                                           height: 1.35)),
                                 ]),
@@ -248,7 +243,7 @@ class LoginScreen extends StatelessWidget {
                               TextSpan(text: ' của Prova.'),
                             ]),
                             textAlign: TextAlign.center,
-                            style: _text(11, scale,
+                            style: _text(11,
                                 color: const Color(0xFF7889A9), height: 1.35),
                           ),
                         ]),
@@ -291,11 +286,11 @@ class LoginScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                       Text(title,
-                          style: _text(17.5, scale,
+                          style: _text(17.5,
                               weight: FontWeight.w700, height: 1.22)),
                       SizedBox(height: 5 * scale),
                       Text(subtitle,
-                          style: _text(13, scale,
+                          style: _text(13,
                               color: const Color(0xFF7B8AA8), height: 1.3)),
                     ])),
                 SizedBox(width: 7 * scale),
@@ -334,8 +329,7 @@ class LoginScreen extends StatelessWidget {
           LoginReferenceIcon(
               region: icon, width: 24 * scale, height: 24 * scale),
           SizedBox(width: 8 * scale),
-          Text(label,
-              style: _text(11.5, scale, color: const Color(0xFF1B365F))),
+          Text(label, style: _text(11.5, color: const Color(0xFF1B365F))),
         ]),
       );
 }

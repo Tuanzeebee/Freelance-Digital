@@ -33,9 +33,9 @@ class _OnchainPortfolioScreenState extends State<OnchainPortfolioScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Portfolio on-chain', style: AppTypography.headingLG),
+            const Text('Portfolio on-chain', style: AppTypography.headingLG),
             const SizedBox(height: 3),
-            Text('Tài sản, NFT và hoạt động blockchain minh bạch',
+            const Text('Tài sản, NFT và hoạt động blockchain minh bạch',
                 style: AppTypography.bodySM),
             const SizedBox(height: 12),
             ProfileStats(
@@ -56,7 +56,7 @@ class _OnchainPortfolioScreenState extends State<OnchainPortfolioScreen> {
               _NftStrip(nfts: owner.nfts),
               const SizedBox(height: 12),
               Row(children: [
-                Expanded(
+                const Expanded(
                     child: Text('Tài sản nổi bật',
                         style: AppTypography.headingSM)),
                 TextButton(
@@ -137,7 +137,7 @@ class _NftStrip extends StatelessWidget {
                         style: AppTypography.labelSM
                             .copyWith(color: AppColors.textPrimary)),
                     Text(nft.token, style: AppTypography.bodySM),
-                    Text('Fuji · Demo', style: AppTypography.labelSM),
+                    const Text('Fuji · Demo', style: AppTypography.labelSM),
                   ],
                 ),
               ),
@@ -184,9 +184,9 @@ class _FeaturedAsset extends StatelessWidget {
                       decoration: BoxDecoration(
                           color: AppColors.verifiedBg,
                           borderRadius: AppRadius.chip),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 3),
+                      child: const Padding(
+                        padding:
+                            EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                         child: Text('Smart Contract',
                             style: AppTypography.labelSM),
                       ),

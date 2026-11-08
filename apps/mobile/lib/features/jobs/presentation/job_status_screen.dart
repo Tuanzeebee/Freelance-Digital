@@ -90,8 +90,8 @@ class _JobStatusScreenState extends State<JobStatusScreen> {
             const SizedBox(height: 12),
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 5),
-              child: Text('Quản lý job',
-                  style: workspaceText(context, 14, strong: true)),
+              child:
+                  Text('Quản lý job', style: workspaceText(14, strong: true)),
             ),
             _StatusAction(
               icon: Icons.lock_outline_rounded,
@@ -203,7 +203,7 @@ class _Overview extends StatelessWidget {
           const SizedBox(height: 10),
           Text(closed ? 'Job đã được đóng' : entry.status.label,
               textAlign: TextAlign.center,
-              style: JobsStyle.text(context, 16,
+              style: JobsStyle.text(16,
                   color: closed ? const Color(0xFF08734B) : JobsStyle.ink,
                   weight: FontWeight.w800)),
           const SizedBox(height: 5),
@@ -212,7 +212,7 @@ class _Overview extends StatelessWidget {
                 ? 'Job đã dừng nhận proposal và được lưu vào archive của bạn.'
                 : 'Bạn có thể quản lý proposal và theo dõi lịch sử của job tại đây.',
             textAlign: TextAlign.center,
-            style: workspaceText(context, 12),
+            style: workspaceText(12),
           ),
           if (date != null) ...[
             const SizedBox(height: 12),
@@ -252,7 +252,7 @@ class _Overview extends StatelessWidget {
                       Expanded(
                         child: Text(
                           'Bạn có thể xem lại danh sách proposal và lý do đóng trong lịch sử của bản xem trước.',
-                          style: workspaceText(context, 11),
+                          style: workspaceText(11),
                         ),
                       ),
                     ]),
@@ -284,9 +284,9 @@ class _ArchiveTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: workspaceText(context, 10)),
-                Text(value, style: workspaceText(context, 12, strong: true)),
-                Text(note, style: workspaceText(context, 9.5)),
+                Text(label, style: workspaceText(10)),
+                Text(value, style: workspaceText(12, strong: true)),
+                Text(note, style: workspaceText(9.5)),
               ],
             ),
           ),
@@ -322,8 +322,8 @@ class _StatusAction extends StatelessWidget {
             ),
             child: Icon(icon, color: AppColors.error, size: 21),
           ),
-          title: Text(title, style: workspaceText(context, 13, strong: true)),
-          subtitle: Text(description, style: workspaceText(context, 11)),
+          title: Text(title, style: workspaceText(13, strong: true)),
+          subtitle: Text(description, style: workspaceText(11)),
           trailing: onTap == null
               ? const WorkspaceBadge('Đã đóng')
               : const Icon(Icons.chevron_right_rounded, size: 19),

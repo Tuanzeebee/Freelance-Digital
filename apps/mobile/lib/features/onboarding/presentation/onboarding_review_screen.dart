@@ -29,7 +29,6 @@ class OnboardingReviewScreen extends StatelessWidget {
   Widget build(BuildContext context) => OnboardingScaffold(
         step: 5,
         title: 'Xem lại lựa chọn\ncủa bạn',
-        titleFontSize: 25,
         description:
             'Kiểm tra thông tin trước khi hoàn tất\nthiết lập trải nghiệm Prova.',
         descriptionFontSize: 14,
@@ -77,7 +76,7 @@ class OnboardingReviewScreen extends StatelessWidget {
               padding: EdgeInsets.symmetric(horizontal: 12 * scale),
               side: const BorderSide(color: AppColors.borderSoft),
               shape: RoundedRectangleBorder(borderRadius: AppRadius.cardMD),
-              textStyle: AppTypography.labelLG.copyWith(fontSize: 13 * scale),
+              textStyle: AppTypography.sized(13, base: AppTypography.labelLG),
             ),
           );
           final confirm = PrimaryButton(
@@ -85,7 +84,7 @@ class OnboardingReviewScreen extends StatelessWidget {
             onPressed: onConfirm,
             trailingIcon: Icons.arrow_forward_rounded,
             borderRadius: AppRadius.cardMD,
-            fontSize: 13 * scale,
+            fontSize: 14,
             height: height,
             wrapLabel: true,
           );
@@ -134,15 +133,15 @@ class OnboardingReviewScreen extends StatelessWidget {
                       child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                        Text(label,
-                            style: AppTypography.bodyMD
-                                .copyWith(fontSize: 12 * scale)),
+                        Text(label, style: AppTypography.sized(12)),
                         SizedBox(height: 5 * scale),
                         Text(value.replaceAll('\n', ' '),
-                            style: AppTypography.bodyLG.copyWith(
-                                fontSize: 14 * scale,
-                                height: 1.4,
-                                fontWeight: FontWeight.w600)),
+                            style: AppTypography.sized(14,
+                                    base: AppTypography.bodyLG)
+                                .copyWith(
+                              height: 1.4,
+                              fontWeight: FontWeight.w600,
+                            )),
                       ])),
                   SizedBox(width: 8 * scale),
                   Icon(Icons.chevron_right_rounded,

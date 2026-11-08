@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
 import '../../inbox/data/inbox_preview.dart';
@@ -104,36 +103,38 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           SizedBox(height: 11 * scale),
                           Text('Xin chào!',
-                              style: GoogleFonts.inter(
-                                  textStyle: AppTypography.bodyLG,
-                                  color: const Color(0xFF071330),
-                                  fontSize: 20 * scale,
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.2,
-                                  letterSpacing: -0.5 * scale)),
+                              style: AppTypography.sized(20,
+                                      base: AppTypography.bodyLG)
+                                  .copyWith(
+                                color: const Color(0xFF071330),
+                                fontWeight: FontWeight.w700,
+                                height: 1.2,
+                              )),
                           SizedBox(height: 3 * scale),
                           Text(
                               'Khám phá tài sản số chất lượng\ncho công việc của bạn.',
-                              style: AppTypography.bodyLG.copyWith(
-                                  color: const Color(0xFF7281A0),
-                                  fontSize: 15 * scale,
-                                  height: 1.33,
-                                  letterSpacing: -0.3 * scale)),
+                              style: AppTypography.sized(15,
+                                      base: AppTypography.bodyLG)
+                                  .copyWith(
+                                color: const Color(0xFF7281A0),
+                                height: 1.33,
+                              )),
                           SizedBox(height: 12 * scale),
                           SizedBox(
                               height: 42 * scale * math.max(1, textScale / 1.5),
                               child: TextField(
                                 controller: _search,
                                 onChanged: (_) => setState(() {}),
-                                style: AppTypography.bodyLG
-                                    .copyWith(fontSize: 12 * scale),
+                                style: AppTypography.sized(12,
+                                    base: AppTypography.bodyLG),
                                 decoration: InputDecoration(
                                   hintText:
                                       'Tìm kiếm mã nguồn, template, ứng dụng...',
-                                  hintStyle: AppTypography.bodyLG.copyWith(
-                                      fontSize: 12 * scale,
-                                      color: const Color(0xFF9DAAC3),
-                                      letterSpacing: -0.3 * scale),
+                                  hintStyle: AppTypography.sized(12,
+                                          base: AppTypography.bodyLG)
+                                      .copyWith(
+                                    color: const Color(0xFF9DAAC3),
+                                  ),
                                   filled: true,
                                   fillColor: const Color(0xFFF8FAFE),
                                   contentPadding: EdgeInsets.zero,
@@ -186,11 +187,12 @@ class _HomeScreenState extends State<HomeScreen> {
                             shape: RoundedRectangleBorder(
                                 borderRadius:
                                     BorderRadius.circular(15 * scale)),
-                            textStyle: AppTypography.bodyLG.copyWith(
-                                fontSize: 12 * scale,
-                                fontWeight: selected
-                                    ? FontWeight.w600
-                                    : FontWeight.w400),
+                            textStyle: AppTypography.sized(12,
+                                    base: AppTypography.bodyLG)
+                                .copyWith(
+                              fontWeight:
+                                  selected ? FontWeight.w600 : FontWeight.w400,
+                            ),
                           ),
                           child: Text(_categories[i]),
                         ),
@@ -228,20 +230,22 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Row(children: <Widget>[
                       Expanded(
                           child: Text('Sản phẩm nổi bật',
-                              style: GoogleFonts.inter(
-                                  textStyle: AppTypography.bodyLG,
-                                  color: const Color(0xFF071330),
-                                  fontSize: 16 * scale,
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.375,
-                                  letterSpacing: -0.4 * scale))),
+                              style: AppTypography.sized(16,
+                                      base: AppTypography.bodyLG)
+                                  .copyWith(
+                                color: const Color(0xFF071330),
+                                fontWeight: FontWeight.w700,
+                                height: 1.375,
+                              ))),
                       InkWell(
                           onTap: () => context.push(RouteNames.projectDetail),
                           child: Row(children: <Widget>[
                             Text('Xem tất cả',
-                                style: AppTypography.bodyLG.copyWith(
-                                    color: const Color(0xFF0067FF),
-                                    fontSize: 12 * scale)),
+                                style: AppTypography.sized(12,
+                                        base: AppTypography.bodyLG)
+                                    .copyWith(
+                                  color: const Color(0xFF0067FF),
+                                )),
                             SizedBox(width: 4 * scale),
                             Icon(Icons.arrow_forward_rounded,
                                 size: 14 * scale,
@@ -252,7 +256,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 if (visible.isEmpty)
                   Padding(
                       padding: EdgeInsets.all(24 * scale),
-                      child: Text('Không tìm thấy sản phẩm.',
+                      child: const Text('Không tìm thấy sản phẩm.',
                           style: AppTypography.bodyMD))
                 else
                   SingleChildScrollView(

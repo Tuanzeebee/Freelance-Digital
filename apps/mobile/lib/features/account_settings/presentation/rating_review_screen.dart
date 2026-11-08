@@ -81,7 +81,7 @@ class _RatingReviewScreenState extends State<RatingReviewScreen> {
                           style: AppTypography.labelSM
                               .copyWith(color: AppColors.textPrimary)),
                       const SizedBox(height: 4),
-                      Text('#PRJ-2024-0012  •  15/06/2024',
+                      const Text('#PRJ-2024-0012  •  15/06/2024',
                           style: AppTypography.bodySM),
                     ],
                   ),
@@ -121,7 +121,7 @@ class _RatingReviewScreenState extends State<RatingReviewScreen> {
           ),
           const SizedBox(height: 16),
           if (saved == null) ...[
-            Text('Đánh giá tổng thể', style: AppTypography.headingSM),
+            const Text('Đánh giá tổng thể', style: AppTypography.headingSM),
             LayoutBuilder(
               builder: (context, constraints) {
                 final stars = Row(
@@ -159,7 +159,7 @@ class _RatingReviewScreenState extends State<RatingReviewScreen> {
               },
             ),
             const SizedBox(height: 8),
-            Text('Nhận xét của bạn', style: AppTypography.headingSM),
+            const Text('Nhận xét của bạn', style: AppTypography.headingSM),
             const SizedBox(height: 6),
             TextField(
               key: const Key('account-review-comment'),
@@ -183,7 +183,8 @@ class _RatingReviewScreenState extends State<RatingReviewScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Đã gửi đánh giá mẫu', style: AppTypography.headingSM),
+                  const Text('Đã gửi đánh giá mẫu',
+                      style: AppTypography.headingSM),
                   const SizedBox(height: 4),
                   Text(
                       '${saved.stars} / 5 sao cho ${_role.partner.displayName}',
@@ -195,7 +196,7 @@ class _RatingReviewScreenState extends State<RatingReviewScreen> {
           const SizedBox(height: 10),
           Row(
             children: [
-              Expanded(
+              const Expanded(
                   child: Text('Đánh giá trên hồ sơ',
                       style: AppTypography.headingSM)),
               TextButton(
@@ -265,8 +266,8 @@ class _RoleCard extends StatelessWidget {
                             style: AppTypography.labelMD
                                 .copyWith(color: AppColors.textPrimary)),
                         Text(selected ? 'Vai của bạn' : 'Bạn đang đánh giá',
-                            style:
-                                AppTypography.bodySM.copyWith(fontSize: 10.5)),
+                            style: AppTypography.sized(10.5,
+                                base: AppTypography.bodySM)),
                       ],
                     ),
                   ),
@@ -295,7 +296,8 @@ class _ReviewSummary extends StatelessWidget {
                 Text.rich(TextSpan(children: [
                   TextSpan(
                       text: '4.9',
-                      style: AppTypography.displayLarge.copyWith(fontSize: 36)),
+                      style: AppTypography.sized(36,
+                          base: AppTypography.displayLarge)),
                   TextSpan(
                       text: ' / 5',
                       style: AppTypography.headingLG
@@ -303,7 +305,7 @@ class _ReviewSummary extends StatelessWidget {
                 ])),
                 const _SmallStars(),
                 const SizedBox(height: 3),
-                Text('Từ 128 đánh giá', style: AppTypography.bodySM),
+                const Text('Từ 128 đánh giá', style: AppTypography.bodySM),
               ],
             ),
           );
@@ -378,28 +380,28 @@ class _SampleReview extends StatelessWidget {
   const _SampleReview();
 
   @override
-  Widget build(BuildContext context) => AccountPanel(
+  Widget build(BuildContext context) => const AccountPanel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                const AccountAvatar('avatar-client', size: 33),
-                const SizedBox(width: 8),
+                AccountAvatar('avatar-client', size: 33),
+                SizedBox(width: 8),
                 Expanded(
                   child: Wrap(
                     spacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text('Lê Hoàng Nam', style: AppTypography.labelLG),
-                      const _SmallStars(),
+                      _SmallStars(),
                       Text('12/06/2024', style: AppTypography.labelSM),
                     ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 5),
+            SizedBox(height: 5),
             Text(
                 'Làm việc rất chuyên nghiệp, hiểu rõ yêu cầu và chủ động đề xuất giải pháp tốt. Sẽ tiếp tục hợp tác trong các dự án sau!',
                 style: AppTypography.bodySM),

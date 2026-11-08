@@ -62,7 +62,7 @@ class _InboxScreenState extends State<InboxScreen> {
                   AppSpacing.xl,
                 ),
                 children: [
-                  Text('Trao đổi về sản phẩm và công việc',
+                  const Text('Trao đổi về sản phẩm và công việc',
                       style: AppTypography.bodyMD),
                   const SizedBox(height: AppSpacing.lg),
                   TextField(

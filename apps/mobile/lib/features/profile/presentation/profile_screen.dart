@@ -7,6 +7,7 @@ import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
 import '../../inbox/data/inbox_preview.dart';
 import '../data/profile_preview.dart';
+import '../../../shared/widgets/app_text.dart';
 import 'widgets/profile_ui.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -40,7 +41,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Hồ sơ cá nhân', style: AppTypography.headingLG),
+                  const Text('Hồ sơ cá nhân', style: AppTypography.headingLG),
                   const SizedBox(height: 12),
                   LayoutBuilder(
                       builder: (context, constraints) => Row(
@@ -113,7 +114,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('$rate ₫/giờ', style: AppTypography.price),
-                          Text('Mức giá dịch vụ', style: AppTypography.bodySM),
+                          const Text('Mức giá dịch vụ',
+                              style: AppTypography.bodySM),
                         ],
                       )),
                       const SizedBox(width: 8),
@@ -124,7 +126,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           Text('● Đang nhận việc',
                               style: AppTypography.labelMD
                                   .copyWith(color: AppColors.verified)),
-                          Text('Sẵn sàng hợp tác', style: AppTypography.bodySM),
+                          const Text('Sẵn sàng hợp tác',
+                              style: AppTypography.bodySM),
                         ],
                       )),
                     ]),
@@ -158,7 +161,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     _ => const ProfileStats(profile: sample),
                   },
                   const SizedBox(height: 20),
-                  Text('Cài đặt tài khoản', style: AppTypography.headingSM),
+                  const AppText.headingSM('Cài đặt tài khoản'),
                   const SizedBox(height: 8),
                   const _SettingsList(),
                 ],
@@ -197,7 +200,7 @@ class _SettingsList extends StatelessWidget {
           for (final (icon, label, route) in _items)
             ListTile(
               leading: Icon(icon, color: AppColors.primary),
-              title: Text(label, style: AppTypography.bodyMD),
+              title: AppText.body(label, color: AppColors.textPrimary),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => context.push(route),
             ),

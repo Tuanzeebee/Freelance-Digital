@@ -30,9 +30,13 @@ Widget mới lấy màu, chữ, khoảng cách, bo góc từ các class này. To
 
 ## Chữ
 
-- Heading, display: **Plus Jakarta Sans**. Body, label, price: **Inter**. Hash, địa chỉ ví, token ID: **JetBrains Mono** (`mono`, `monoSM`). Font tải qua `google_fonts`.
-- Giá luôn `AppTypography.price` / `priceSmall`: màu primary, đậm 700.
-- `AppTheme` map `textTheme` sang `AppTypography`; widget dùng `Theme.of(context).textTheme` hoặc gọi thẳng `AppTypography`.
+- Heading, display: **Plus Jakarta Sans**. Body, label, price: **Inter**. Hash, địa chỉ ví, token ID: **JetBrains Mono** (`mono`, `monoSM`). Font đóng gói trong `assets/fonts/` và khai báo ở `pubspec.yaml` → `fonts:` (không tải lúc chạy); giấy phép OFL đăng ký trong `main.dart`.
+- Thang cỡ chữ cố định: 11 · 12 · 13 · 14 · 15 · 16 · 17 · 20 · 24 · 32 (`AppTypography.ramp`). Từ 17 trở lên dùng Plus Jakarta Sans, dưới 17 dùng Inter. Cỡ chữ **không** nhân theo bề ngang màn hình; chữ theo cài đặt cỡ chữ của hệ thống (`textScaler`).
+- Widget mới dùng `AppText` (`lib/shared/widgets/app_text.dart`): `AppText.headingLG(...)`, `AppText.body(...)`, `AppText.price(...)`…, chỉ chỉnh `color`, `weight`. Cần `TextStyle` (vd. `hintStyle`) thì lấy `AppTypography.<role>`.
+- Màn dựng theo ảnh mẫu truyền cỡ đo được vào `AppTypography.sized(n, base: …)`: nó chọn cỡ gần nhất trên thang, font và letter spacing tương ứng. Không tự đặt `fontSize` hay `letterSpacing` âm.
+- Logo chữ (`ProvaWordmark`, chữ "Prova" ở màn chào) và chữ nằm trong hình minh hoạ được scale theo hình, không theo thang.
+- Giá luôn `AppTypography.price` / `priceSmall`: màu primary, đậm 700, số đều nhau (tabular).
+- `AppTheme` điền đủ mọi slot `textTheme` từ `AppTypography`, nên chữ mặc định của Material (button, TextField, ListTile, SnackBar, dialog) cũng là Inter.
 
 ## Bố cục
 
@@ -43,7 +47,7 @@ Widget mới lấy màu, chữ, khoảng cách, bo góc từ các class này. To
 
 ## Widget dùng chung (`lib/shared/widgets/`)
 
-`PrimaryButton`, `SecondaryButton`, `ProvaLogoMark` / `ProvaWordmark`, `SectionHeader`, `StatusAvatar`, `SkillChip`, `CategoryBadge`, `MatchScoreChip`, `VerifiedBadge`. Dùng lại trước khi viết widget mới; widget chỉ một feature dùng thì đặt trong `lib/features/<feature>/presentation/widgets/`.
+`AppText`, `PrimaryButton`, `SecondaryButton`, `ProvaLogoMark` / `ProvaWordmark`, `SectionHeader`, `StatusAvatar`, `SkillChip`, `CategoryBadge`, `MatchScoreChip`, `VerifiedBadge`. Dùng lại trước khi viết widget mới; widget chỉ một feature dùng thì đặt trong `lib/features/<feature>/presentation/widgets/`.
 
 ## Nội dung
 
@@ -53,5 +57,5 @@ Widget mới lấy màu, chữ, khoảng cách, bo góc từ các class này. To
 ## Lệch giữa code và quy tắc (sửa khi chạm tới)
 
 - Còn sót tím-xanh cũ `#3B5BFF` ở `info`, `borderFocus`, `matchMid` và bóng `cardElevated`, `button`; đích là `brandCobalt`.
-- Nhiều màn trong `lib/features` còn viết `Color(0x…)` và `TextStyle` trực tiếp để khớp ảnh mẫu; khi sửa màn nào thì đưa màu, chữ của màn đó về token.
+- Nhiều màn trong `lib/features` còn viết `Color(0x…)` trực tiếp để khớp ảnh mẫu; khi sửa màn nào thì đưa màu của màn đó về token. Chữ đã theo thang (`AppTypography.sized`); 5 helper chữ riêng của feature (`_text`, `authText`, `JobsStyle.text`, `workspaceText`) chỉ còn là lớp mỏng trên `sized`, khi viết lại màn thì thay bằng `AppText`.
 - Màn Job dùng dữ liệu mẫu tại máy (`lib/features/jobs/data/job_preview.dart`), giá bằng USDT/AVAX; khi nối backend đổi sang VND theo ADR-011.

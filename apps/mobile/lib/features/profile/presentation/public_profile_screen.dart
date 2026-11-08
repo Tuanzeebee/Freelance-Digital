@@ -32,7 +32,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
+          const Padding(
               padding: profileInset,
               child: Text('Hồ sơ người dùng', style: AppTypography.headingLG)),
           const SizedBox(height: 10),
@@ -116,8 +116,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 const ProfileIdentity(profile: sample),
                 const SizedBox(height: 10),
                 Text(sample.details.bio,
-                    style: AppTypography.bodyMD
-                        .copyWith(fontSize: 13, color: AppColors.textPrimary)),
+                    style: AppTypography.sized(13).copyWith(
+                      color: AppColors.textPrimary,
+                    )),
                 const SizedBox(height: 12),
                 ProfileSkills(skills: sample.details.skills, compact: true),
                 const SizedBox(height: 16),

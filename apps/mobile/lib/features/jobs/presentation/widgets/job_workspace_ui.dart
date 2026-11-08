@@ -48,7 +48,7 @@ class JobWorkspaceFrame extends StatelessWidget {
           titleSpacing: 4,
           title: ProvaWordmark(
             markSize: 24,
-            textStyle: AppTypography.headingLG.copyWith(fontSize: 23),
+            textStyle: AppTypography.sized(23, base: AppTypography.headingLG),
           ),
           actions: [
             ListenableBuilder(
@@ -91,14 +91,14 @@ class JobWorkspaceFrame extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(title,
-                              style: AppTypography.headingXL.copyWith(
+                              style: AppTypography.sized(20,
+                                      base: AppTypography.headingXL)
+                                  .copyWith(
                                 color: JobsStyle.ink,
-                                fontSize: 20,
                               )),
                           if (subtitle != null) ...[
                             const SizedBox(height: 3),
-                            Text(subtitle!,
-                                style: workspaceText(context, 12.5)),
+                            Text(subtitle!, style: workspaceText(12.5)),
                           ],
                         ],
                       ),
@@ -131,9 +131,8 @@ class JobWorkspaceFrame extends StatelessWidget {
       );
 }
 
-TextStyle workspaceText(BuildContext context, double size,
-        {bool strong = false}) =>
-    JobsStyle.text(context, size,
+TextStyle workspaceText(double size, {bool strong = false}) =>
+    JobsStyle.text(size,
         color: strong ? JobsStyle.ink : JobsStyle.muted,
         weight: strong ? FontWeight.w700 : FontWeight.w400);
 
@@ -171,7 +170,7 @@ class WorkspaceBadge extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           child: Text(label,
               textAlign: TextAlign.center,
-              style: JobsStyle.text(context, 10,
+              style: JobsStyle.text(10,
                   color: neutral ? Colors.white : const Color(0xFF08734B),
                   weight: FontWeight.w600)),
         ),
@@ -193,8 +192,7 @@ class WorkspaceMeta extends StatelessWidget {
           Icon(icon, color: JobsStyle.muted, size: 14),
           const SizedBox(width: 5),
           Flexible(
-              child: Text(label,
-                  style: workspaceText(context, size, strong: strong))),
+              child: Text(label, style: workspaceText(size, strong: strong))),
         ],
       );
 }
@@ -238,7 +236,7 @@ class WorkspaceTabs extends StatelessWidget {
                       )),
                     ),
                     child: Text(label,
-                        style: JobsStyle.text(context, 11,
+                        style: JobsStyle.text(11,
                             color: selected == index
                                 ? JobsStyle.blue
                                 : JobsStyle.muted,
@@ -287,8 +285,7 @@ class ManagedJobSummary extends StatelessWidget {
                 runSpacing: 4,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(job.title,
-                      style: workspaceText(context, 13, strong: true)),
+                  Text(job.title, style: workspaceText(13, strong: true)),
                   WorkspaceBadge(entry.status.label,
                       neutral: entry.status == ManagedJobStatus.closed),
                 ],
@@ -311,7 +308,7 @@ class ManagedJobSummary extends StatelessWidget {
                   size: 10),
           ]),
           const SizedBox(height: 7),
-          Text(job.description, style: workspaceText(context, 12)),
+          Text(job.description, style: workspaceText(12)),
           if (metrics != null) ...[const SizedBox(height: 9), metrics!],
         ],
       ),

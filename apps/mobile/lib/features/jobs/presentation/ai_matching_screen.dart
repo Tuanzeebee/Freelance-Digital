@@ -141,7 +141,7 @@ class _AiMatchingScreenState extends State<AiMatchingScreen> {
                                   ? JobsStyle.blue
                                   : JobsStyle.muted,
                               padding: EdgeInsets.symmetric(vertical: 13 * s),
-                              textStyle: JobsStyle.text(context, 12.5,
+                              textStyle: JobsStyle.text(12.5,
                                   weight: FontWeight.w600)),
                           child: Text(label)))),
           ]),
@@ -154,8 +154,7 @@ class _AiMatchingScreenState extends State<AiMatchingScreen> {
                         ? 'Bạn chưa lưu freelancer nào.'
                         : 'Bạn chưa mời freelancer nào.',
                     textAlign: TextAlign.center,
-                    style:
-                        JobsStyle.text(context, 13, color: JobsStyle.muted))),
+                    style: JobsStyle.text(13, color: JobsStyle.muted))),
           for (final index in visible)
             Padding(
                 padding: EdgeInsets.fromLTRB(10 * s, 0, 10 * s, 9 * s),
@@ -203,7 +202,7 @@ class _AiMatchingScreenState extends State<AiMatchingScreen> {
                               border:
                                   Border.all(color: Colors.white, width: 2)),
                           child: Text('${index + 1}',
-                              style: JobsStyle.text(context, 13,
+                              style: JobsStyle.text(13,
                                   weight: FontWeight.w700,
                                   color: index == 0
                                       ? Colors.white
@@ -222,16 +221,15 @@ class _AiMatchingScreenState extends State<AiMatchingScreen> {
                   Row(children: [
                     Flexible(
                         child: Text(person.$1,
-                            style: JobsStyle.text(context, 13.5,
-                                weight: FontWeight.w700))),
+                            style:
+                                JobsStyle.text(13.5, weight: FontWeight.w700))),
                     const SizedBox(width: 4),
                     Icon(Icons.verified_rounded,
                         color: const Color(0xFF0BB56A), size: 14 * s)
                   ]),
                   SizedBox(height: 3 * s),
                   Text(person.$2,
-                      style: JobsStyle.text(context, 11.5,
-                          color: JobsStyle.muted)),
+                      style: JobsStyle.text(11.5, color: JobsStyle.muted)),
                   Row(children: [
                     if (index == 0)
                       Flexible(
@@ -242,7 +240,7 @@ class _AiMatchingScreenState extends State<AiMatchingScreen> {
                                   color: const Color(0xFFC9F5E2),
                                   borderRadius: BorderRadius.circular(8)),
                               child: Text('Top match',
-                                  style: JobsStyle.text(context, 10.5,
+                                  style: JobsStyle.text(10.5,
                                       color: const Color(0xFF087E48),
                                       weight: FontWeight.w600)))),
                     SizedBox(
@@ -285,11 +283,10 @@ class _AiMatchingScreenState extends State<AiMatchingScreen> {
                               : JobsStyle.blue)),
                   Column(mainAxisSize: MainAxisSize.min, children: [
                     Text('${person.$3}%',
-                        style: JobsStyle.text(context, 16,
+                        style: JobsStyle.text(16,
                             color: JobsStyle.blue, weight: FontWeight.w800)),
                     Text('Phù hợp',
-                        style: JobsStyle.text(context, 8.5,
-                            color: JobsStyle.muted)),
+                        style: JobsStyle.text(8.5, color: JobsStyle.muted)),
                   ]),
                 ])),
           ]),
@@ -300,15 +297,14 @@ class _AiMatchingScreenState extends State<AiMatchingScreen> {
               SizedBox(width: 4 * s),
               Flexible(
                   child: Text('${person.$4} (${person.$5} đánh giá)',
-                      style:
-                          JobsStyle.text(context, 12, color: JobsStyle.muted)))
+                      style: JobsStyle.text(12, color: JobsStyle.muted)))
             ]),
             Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(Icons.location_on_outlined,
                   size: 15 * s, color: JobsStyle.muted),
               SizedBox(width: 4 * s),
               Text('Việt Nam',
-                  style: JobsStyle.text(context, 12, color: JobsStyle.muted))
+                  style: JobsStyle.text(12, color: JobsStyle.muted))
             ]),
           ]),
           SizedBox(height: 6 * s),
@@ -337,8 +333,7 @@ class _AiMatchingScreenState extends State<AiMatchingScreen> {
                             color: const Color(0xFF19243E),
                             borderRadius: BorderRadius.circular(7)),
                         child: Text(person.$9,
-                            style: JobsStyle.text(context, 13,
-                                color: Colors.white)))),
+                            style: JobsStyle.text(13, color: Colors.white)))),
               ])),
           SizedBox(height: 9 * s),
           Row(children: [
@@ -377,7 +372,7 @@ class _AiMatchingScreenState extends State<AiMatchingScreen> {
                         widget.job.description.isEmpty
                             ? JobPreview.samples.first.description
                             : widget.job.description,
-                        style: JobsStyle.text(context, 14)),
+                        style: JobsStyle.text(14)),
                     const SizedBox(height: 14),
                     JobTags(labels: widget.job.skills),
                     const SizedBox(height: 16),
@@ -400,17 +395,15 @@ class _AiMatchingScreenState extends State<AiMatchingScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(_people[index].$1,
-                        style: JobsStyle.text(context, 20,
-                            weight: FontWeight.w700)),
+                        style: JobsStyle.text(20, weight: FontWeight.w700)),
                     Text(_people[index].$2,
-                        style: JobsStyle.text(context, 14,
-                            color: JobsStyle.muted)),
+                        style: JobsStyle.text(14, color: JobsStyle.muted)),
                     const SizedBox(height: 12),
                     JobTags(labels: _people[index].$6),
                     const SizedBox(height: 12),
                     Text(
                         '${_people[index].$3}% phù hợp · ${_people[index].$4} sao · Việt Nam',
-                        style: JobsStyle.text(context, 14)),
+                        style: JobsStyle.text(14)),
                     const SizedBox(height: 16),
                     JobAction(
                         label: _invited.contains(index)

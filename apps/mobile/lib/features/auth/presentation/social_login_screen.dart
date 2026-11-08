@@ -25,11 +25,10 @@ class _SocialLoginScreenState extends State<SocialLoginScreen> {
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Đăng nhập nhanh',
-                style:
-                    authText(24, scale, weight: FontWeight.w700, height: 1.2)),
+                style: authText(24, weight: FontWeight.w700, height: 1.2)),
             SizedBox(height: 8 * scale),
             Text('Sử dụng tài khoản có sẵn để tiếp tục',
-                style: authText(14, scale, color: const Color(0xFF7B8AA8))),
+                style: authText(14, color: const Color(0xFF7B8AA8))),
             SizedBox(height: 34 * scale),
             for (int i = 0; i < _providers.length; i++) ...[
               if (i != 0) SizedBox(height: 14 * scale),
@@ -59,8 +58,7 @@ class _SocialLoginScreenState extends State<SocialLoginScreen> {
                         SizedBox(width: 25 * scale),
                         Expanded(
                             child: Text('Đăng nhập với ${_providers[i].$2}',
-                                style: authText(15, scale,
-                                    weight: FontWeight.w600))),
+                                style: authText(15, weight: FontWeight.w600))),
                         Icon(Icons.chevron_right_rounded,
                             color: const Color(0xFF7585A2), size: 22 * scale),
                       ])),

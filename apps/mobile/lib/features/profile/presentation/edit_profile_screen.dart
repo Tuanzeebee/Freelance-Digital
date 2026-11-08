@@ -61,7 +61,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       builder: (context) => SafeArea(
         child: Wrap(
           children: [
-            ListTile(
+            const ListTile(
                 title: Text('Chọn ảnh mẫu', style: AppTypography.headingMD)),
             for (final (image, label) in [
               ('minh', 'Ảnh mặc định'),
@@ -134,12 +134,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('AI cập nhật thông tin',
+                        const Text('AI cập nhật thông tin',
                             style: AppTypography.headingLG),
                         const SizedBox(height: 3),
                         Text(
                             'Trợ lý AI giúp bạn tối ưu hồ sơ chuyên nghiệp hơn',
-                            style: AppTypography.bodySM.copyWith(fontSize: 11)),
+                            style: AppTypography.sized(11,
+                                base: AppTypography.bodySM)),
                       ],
                     )),
                     const SizedBox(width: 8),
@@ -149,7 +150,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         child: ProfileImage('assistant')),
                   ],
                 ),
-                Text('Ảnh đại diện', style: AppTypography.headingSM),
+                const Text('Ảnh đại diện', style: AppTypography.headingSM),
                 const SizedBox(height: 7),
                 Row(children: [
                   ProfileAvatar(image: _avatar, size: 76),
@@ -161,13 +162,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       ProfileAction('Thay đổi ảnh', Icons.photo_camera_outlined,
                           _chooseAvatar,
                           neutral: true),
-                      Text('Ảnh có sẵn trong bản xem trước',
+                      const Text('Ảnh có sẵn trong bản xem trước',
                           style: AppTypography.bodySM),
                     ],
                   )),
                 ]),
                 const SizedBox(height: 14),
-                Text('Giới thiệu bản thân', style: AppTypography.headingSM),
+                const Text('Giới thiệu bản thân',
+                    style: AppTypography.headingSM),
                 const SizedBox(height: 5),
                 TextFormField(
                   key: const Key('profile-bio'),
@@ -175,8 +177,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   minLines: 3,
                   maxLines: 5,
                   maxLength: 500,
-                  style: AppTypography.bodyMD
-                      .copyWith(fontSize: 13, color: AppColors.textPrimary),
+                  style: AppTypography.sized(13).copyWith(
+                    color: AppColors.textPrimary,
+                  ),
                   decoration: _field(),
                 ),
                 Container(
@@ -215,7 +218,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                Text('Kỹ năng', style: AppTypography.headingSM),
+                const Text('Kỹ năng', style: AppTypography.headingSM),
                 Wrap(
                   spacing: 4,
                   children: [
@@ -300,7 +303,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 ),
                 const SizedBox(height: 10),
                 Row(children: [
-                  Flexible(
+                  const Flexible(
                       child: Text('Mức giá dịch vụ',
                           style: AppTypography.labelLG)),
                   const SizedBox(width: 12),

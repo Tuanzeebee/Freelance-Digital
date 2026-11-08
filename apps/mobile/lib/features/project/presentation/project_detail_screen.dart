@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
 import 'widgets/product_media.dart';
@@ -38,17 +37,12 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     (Rect.fromLTWH(269, 145, 78, 140), Rect.fromLTWH(269, 145, 78, 140)),
   ];
 
-  TextStyle _text(double size, double scale,
+  TextStyle _text(double size,
           {FontWeight weight = FontWeight.w400,
           Color color = const Color(0xFF071330),
           double height = 1.3}) =>
-      GoogleFonts.inter(
-          textStyle: AppTypography.bodyLG,
-          fontSize: size * scale,
-          fontWeight: weight,
-          color: color,
-          height: height,
-          letterSpacing: -0.3 * scale);
+      AppTypography.sized(size)
+          .copyWith(fontWeight: weight, color: color, height: height);
 
   @override
   Widget build(BuildContext context) {
@@ -131,8 +125,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                                     borderRadius:
                                         BorderRadius.circular(5 * scale)),
                                 child: Text('${_previewIndex + 1}/6',
-                                    style:
-                                        _text(12, scale, color: Colors.white)),
+                                    style: _text(12, color: Colors.white)),
                               )),
                         ]),
                       ),
@@ -186,22 +179,20 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: <Widget>[
                           Text(_title,
-                              style: _text(18, scale,
-                                      weight: FontWeight.w700, height: 1.39)
-                                  .copyWith(letterSpacing: -0.4 * scale)),
+                              style: _text(18,
+                                  weight: FontWeight.w700, height: 1.39)),
                           SizedBox(height: 5 * scale),
                           Wrap(
                               spacing: 18 * scale,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: <Widget>[
                                 Text('1.490.000đ',
-                                    style: _text(20, scale,
-                                            weight: FontWeight.w700,
-                                            color: const Color(0xFF0067FF),
-                                            height: 1.3)
-                                        .copyWith(letterSpacing: -1.3 * scale)),
+                                    style: AppTypography.sized(20,
+                                            base: AppTypography.price)
+                                        .copyWith(
+                                            color: const Color(0xFF0067FF))),
                                 Text('2.000.000đ',
-                                    style: _text(14, scale,
+                                    style: _text(14,
                                             color: const Color(0xFF98A5BF))
                                         .copyWith(
                                             decoration:
@@ -215,7 +206,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                                       borderRadius:
                                           BorderRadius.circular(5 * scale)),
                                   child: Text('-26%',
-                                      style: _text(12, scale,
+                                      style: _text(12,
                                           color: const Color(0xFF00A875),
                                           weight: FontWeight.w600)),
                                 ),
@@ -239,7 +230,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                                         child: Text('DevStudio',
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: _text(14, scale,
+                                            style: _text(14,
                                                 weight: FontWeight.w600))),
                                     SizedBox(width: 4 * scale),
                                     Icon(Icons.verified_rounded,
@@ -248,7 +239,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                                   ]),
                                   SizedBox(height: 4 * scale),
                                   Text('Freelancer • 312 sản phẩm',
-                                      style: _text(12, scale,
+                                      style: _text(12,
                                           color: const Color(0xFF7281A0))),
                                 ])),
                             SizedBox(width: 6 * scale),
@@ -265,8 +256,8 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                                   shape: RoundedRectangleBorder(
                                       borderRadius:
                                           BorderRadius.circular(8 * scale)),
-                                  textStyle: _text(11, scale,
-                                      weight: FontWeight.w600)),
+                                  textStyle:
+                                      _text(11, weight: FontWeight.w600)),
                               child: Text(
                                   _following ? 'Đang theo dõi' : 'Theo dõi'),
                             ),
@@ -282,11 +273,11 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                               Text.rich(TextSpan(children: <TextSpan>[
                                 TextSpan(
                                     text: '4.8',
-                                    style: _text(11.5, scale,
-                                        weight: FontWeight.w600)),
+                                    style:
+                                        _text(11.5, weight: FontWeight.w600)),
                                 TextSpan(
                                     text: ' (124 đánh giá)',
-                                    style: _text(11.5, scale,
+                                    style: _text(11.5,
                                         color: const Color(0xFF7281A0))),
                               ])),
                               _divider(scale),
@@ -295,7 +286,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                                   color: const Color(0xFF7281A0)),
                               SizedBox(width: 4 * scale),
                               Text('Đã bán 320+',
-                                  style: _text(11.5, scale,
+                                  style: _text(11.5,
                                       color: const Color(0xFF7281A0))),
                               _divider(scale),
                               Icon(Icons.schedule_outlined,
@@ -303,7 +294,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                                   color: const Color(0xFF7281A0)),
                               SizedBox(width: 4 * scale),
                               Text('Phản hồi <1h',
-                                  style: _text(11.5, scale,
+                                  style: _text(11.5,
                                       color: const Color(0xFF7281A0))),
                             ]),
                           ),
@@ -322,7 +313,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                                       borderRadius:
                                           BorderRadius.circular(12 * scale)),
                                   child: Text(tag,
-                                      style: _text(10.5, scale,
+                                      style: _text(10.5,
                                           color: const Color(0xFF536589))),
                                 ),
                             ]),
@@ -353,13 +344,12 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                           Row(children: <Widget>[
                             Expanded(
                                 child: Text('Mô tả sản phẩm',
-                                    style: _text(14, scale,
-                                        weight: FontWeight.w700))),
+                                    style: _text(14, weight: FontWeight.w700))),
                             InkWell(
                                 onTap: () =>
                                     setState(() => _expanded = !_expanded),
                                 child: Text(_expanded ? 'Thu gọn' : 'Xem thêm',
-                                    style: _text(12, scale,
+                                    style: _text(12,
                                         weight: FontWeight.w600,
                                         color: const Color(0xFF0067FF)))),
                           ]),
@@ -370,7 +360,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                               maxLines: _expanded ? null : 2,
                               overflow:
                                   _expanded ? null : TextOverflow.ellipsis,
-                              style: _text(12.5, scale,
+                              style: _text(12.5,
                                   color: const Color(0xFF7281A0), height: 1.5)),
                         ])),
               ]),
@@ -416,12 +406,12 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-              Text(title, style: _text(11.5, scale, weight: FontWeight.w700)),
+              Text(title, style: _text(11.5, weight: FontWeight.w700)),
               SizedBox(height: 3 * scale),
               Text(subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: _text(9.5, scale, color: const Color(0xFF7281A0))),
+                  style: _text(9.5, color: const Color(0xFF7281A0))),
             ])),
         SizedBox(width: 4 * scale),
         Icon(Icons.chevron_right_rounded,
@@ -466,7 +456,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                       padding: EdgeInsets.symmetric(vertical: 14 * scale),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(13 * scale)),
-                      textStyle: _text(14, scale, weight: FontWeight.w600)),
+                      textStyle: _text(14, weight: FontWeight.w600)),
                 )),
               ]),
             )),

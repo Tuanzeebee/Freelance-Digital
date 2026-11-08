@@ -85,15 +85,14 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('Đăng nhập bằng Email',
-                          style: authText(24, scale,
+                          style: authText(24,
                               weight: FontWeight.w700, height: 1.2)),
                       SizedBox(height: 8 * scale),
                       Text('Nhập email để nhận mã xác thực',
-                          style: authText(14, scale,
-                              color: const Color(0xFF7B8AA8))),
+                          style: authText(14, color: const Color(0xFF7B8AA8))),
                       SizedBox(height: 24 * scale),
                       Text('Email của bạn',
-                          style: authText(14, scale, weight: FontWeight.w500)),
+                          style: authText(14, weight: FontWeight.w500)),
                       SizedBox(height: 7 * scale),
                       TextFormField(
                         key: const Key('auth-email'),
@@ -102,7 +101,9 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                         textInputAction: TextInputAction.done,
                         autofillHints: const [AutofillHints.email],
                         autocorrect: false,
-                        style: authText(15, scale),
+                        style: authText(
+                          15,
+                        ),
                         onFieldSubmitted: (_) => _send(),
                         validator: (value) =>
                             RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
@@ -111,7 +112,9 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                                 : 'Vui lòng nhập email hợp lệ.',
                         decoration: InputDecoration(
                           hintText: 'nguyenvanan@example.com',
-                          hintStyle: authText(15, scale),
+                          hintStyle: authText(
+                            15,
+                          ),
                           filled: true,
                           fillColor: Colors.white,
                           prefixIcon: Icon(Icons.mail_outline_rounded,
@@ -154,12 +157,12 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('Nhập mã OTP',
-                            style: authText(21, scale,
+                            style: authText(21,
                                 weight: FontWeight.w700, height: 1.2)),
                         SizedBox(height: 7 * scale),
                         Text('Nhập mã 6 số từ email của bạn',
-                            style: authText(13, scale,
-                                color: const Color(0xFF7B8AA8))),
+                            style:
+                                authText(13, color: const Color(0xFF7B8AA8))),
                         SizedBox(height: 24 * scale),
                         Row(children: [
                           for (int i = 0; i < 6; i++) ...[
@@ -183,15 +186,16 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                                   FilteringTextInputFormatter.digitsOnly,
                                   LengthLimitingTextInputFormatter(6)
                                 ],
-                                style: authText(18, scale,
-                                    weight: FontWeight.w500),
+                                style: authText(18, weight: FontWeight.w500),
                                 onChanged: (value) => _changeDigit(i, value),
                                 onSubmitted: (_) => i == 5
                                     ? _confirm()
                                     : _focus[i + 1].requestFocus(),
                                 decoration: InputDecoration(
                                   hintText: '${i + 1}',
-                                  hintStyle: authText(18, scale),
+                                  hintStyle: authText(
+                                    18,
+                                  ),
                                   contentPadding: EdgeInsets.zero,
                                   filled: true,
                                   fillColor: Colors.white,
@@ -217,8 +221,7 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                           Padding(
                               padding: EdgeInsets.only(top: 8 * scale),
                               child: Text(_otpError!,
-                                  style:
-                                      authText(12, scale, color: Colors.red))),
+                                  style: authText(12, color: Colors.red))),
                         SizedBox(height: 8 * scale),
                         Center(
                             child: Wrap(
@@ -226,7 +229,7 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                                 alignment: WrapAlignment.center,
                                 children: [
                               Text('Không nhận được mã?',
-                                  style: authText(12, scale,
+                                  style: authText(12,
                                       color: const Color(0xFF7B8AA8))),
                               TextButton(
                                   onPressed: _send,
@@ -238,7 +241,7 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                                       tapTargetSize:
                                           MaterialTapTargetSize.shrinkWrap),
                                   child: Text('Gửi lại mã',
-                                      style: authText(12, scale,
+                                      style: authText(12,
                                           color: const Color(0xFF005BFF),
                                           weight: FontWeight.w600))),
                             ])),

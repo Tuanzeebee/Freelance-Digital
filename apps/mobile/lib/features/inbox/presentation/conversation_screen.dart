@@ -103,7 +103,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text('Đang trao đổi về',
+                                    const Text('Đang trao đổi về',
                                         style: AppTypography.labelSM),
                                     Text(widget.conversation.subject,
                                         style: AppTypography.labelLG),

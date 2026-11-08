@@ -53,8 +53,8 @@ class FreelancerPill extends StatelessWidget {
                   name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTypography.labelLG.copyWith(
-                    fontSize: context.ss(10),
+                  style: AppTypography.sized(10, base: AppTypography.labelLG)
+                      .copyWith(
                     height: 1,
                   ),
                 ),
@@ -69,9 +69,10 @@ class FreelancerPill extends StatelessWidget {
                     const SizedBox(width: 3),
                     Text(
                       rating.toStringAsFixed(1),
-                      style: AppTypography.labelMD.copyWith(
+                      style:
+                          AppTypography.sized(10, base: AppTypography.labelMD)
+                              .copyWith(
                         color: AppColors.textPrimary,
-                        fontSize: context.ss(10),
                         height: 1,
                       ),
                     ),

@@ -153,24 +153,22 @@ class OnboardingScreen extends StatelessWidget {
                                                 ),
                                               ],
                                             ),
-                                            style:
-                                                AppTypography.bodyLG.copyWith(
-                                              fontSize: 32 * scale,
+                                            style: AppTypography.sized(32,
+                                                    base: AppTypography.bodyLG)
+                                                .copyWith(
                                               fontWeight: FontWeight.w700,
                                               height: 1.22,
-                                              letterSpacing: 0,
                                             ),
                                           ),
                                           SizedBox(height: 10 * scale),
                                           Text(
                                             'Mua bán, trao đổi và phát triển tài sản số\n'
                                             'an toàn cho cộng đồng freelancer Việt Nam.',
-                                            style:
-                                                AppTypography.bodyLG.copyWith(
+                                            style: AppTypography.sized(15,
+                                                    base: AppTypography.bodyLG)
+                                                .copyWith(
                                               color: const Color(0xFFBECADF),
-                                              fontSize: 15 * scale,
                                               height: 1.6,
-                                              letterSpacing: -0.3 * scale,
                                             ),
                                           ),
                                         ],
@@ -202,8 +200,9 @@ class OnboardingScreen extends StatelessWidget {
                                     borderRadius:
                                         BorderRadius.circular(16 * scale),
                                   ),
-                                  textStyle: AppTypography.labelLG.copyWith(
-                                    fontSize: 15 * scale,
+                                  textStyle: AppTypography.sized(15,
+                                          base: AppTypography.labelLG)
+                                      .copyWith(
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),

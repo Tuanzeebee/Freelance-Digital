@@ -66,7 +66,7 @@ class _JobRecommendationsScreenState extends State<JobRecommendationsScreen> {
                       color:
                           filter == _filter ? JobsStyle.blue : JobsStyle.line),
                   shape: const StadiumBorder(),
-                  labelStyle: JobsStyle.text(context, 11.5,
+                  labelStyle: JobsStyle.text(11.5,
                       color: filter == _filter ? Colors.white : JobsStyle.muted,
                       weight: FontWeight.w600),
                   onSelected: (_) => setState(() => _filter = filter),
@@ -154,13 +154,11 @@ class _RecommendationCard extends StatelessWidget {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(job.title,
-                        style: workspaceText(context, 14, strong: true)),
+                    Text(job.title, style: workspaceText(14, strong: true)),
                     const SizedBox(height: 3),
                     Row(children: [
                       Flexible(
-                          child: Text(job.company,
-                              style: workspaceText(context, 12))),
+                          child: Text(job.company, style: workspaceText(12))),
                       const SizedBox(width: 5),
                       const Icon(Icons.verified_rounded,
                           color: JobsStyle.blue, size: 14),
@@ -178,7 +176,7 @@ class _RecommendationCard extends StatelessWidget {
           _Score(entry.score),
         ]),
         const SizedBox(height: 7),
-        Text(job.description, style: workspaceText(context, 12)),
+        Text(job.description, style: workspaceText(12)),
         const SizedBox(height: 7),
         JobTags(labels: job.skills, dense: true),
         const SizedBox(height: 3),
@@ -186,9 +184,9 @@ class _RecommendationCard extends StatelessWidget {
           Expanded(
             child: Wrap(spacing: 10, runSpacing: 2, children: [
               Text('Đăng ${entry.daysAgo} ngày trước',
-                  style: workspaceText(context, 10)),
+                  style: workspaceText(10)),
               Text('${entry.applicants} người đã ứng tuyển',
-                  style: workspaceText(context, 10)),
+                  style: workspaceText(10)),
             ]),
           ),
           const SizedBox(width: 6),
@@ -231,7 +229,7 @@ class _Score extends StatelessWidget {
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text('$score%',
-                            style: workspaceText(context, 14, strong: true)),
+                            style: workspaceText(14, strong: true)),
                       ),
                     ),
                   ),

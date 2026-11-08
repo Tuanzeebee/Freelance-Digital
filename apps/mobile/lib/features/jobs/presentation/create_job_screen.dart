@@ -121,8 +121,8 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
                                   Padding(
                                       padding: EdgeInsets.symmetric(
                                           horizontal: 5 * s, vertical: 10 * s),
-                                      child: Text('–',
-                                          style: JobsStyle.text(context, 13))),
+                                      child:
+                                          Text('–', style: JobsStyle.text(13))),
                                   Expanded(
                                       flex: 3,
                                       child: _input(_maximum,
@@ -133,7 +133,7 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
                               Padding(
                                   padding: const EdgeInsets.only(top: 5),
                                   child: Text(_budgetError!,
-                                      style: JobsStyle.text(context, 11,
+                                      style: JobsStyle.text(11,
                                           color: Colors.red))),
                             gap,
                             Row(
@@ -180,7 +180,7 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
                                 required: true),
                             TextField(
                                 controller: _skillSearch,
-                                style: JobsStyle.text(context, 12.5),
+                                style: JobsStyle.text(12.5),
                                 decoration: JobsStyle.input(context,
                                     hint: 'Tìm hoặc chọn kỹ năng...',
                                     prefix: const Icon(Icons.search_rounded,
@@ -235,20 +235,19 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
                                                                   text:
                                                                       'chọn file',
                                                                   style: JobsStyle.text(
-                                                                      context,
                                                                       11.5,
                                                                       color: JobsStyle
                                                                           .blue))
                                                             ]),
                                                         style: JobsStyle.text(
-                                                            context, 11.5,
+                                                            11.5,
                                                             color: JobsStyle
                                                                 .muted)),
                                                     SizedBox(height: 3 * s),
                                                     Text(
                                                         'Hỗ trợ PDF, DOC, PNG, ZIP (tối đa 50MB)',
                                                         style: JobsStyle.text(
-                                                            context, 10,
+                                                            10,
                                                             color: JobsStyle
                                                                 .muted)),
                                                   ])),
@@ -269,7 +268,7 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
             : maxLines > 1
                 ? TextInputType.multiline
                 : TextInputType.text,
-        style: JobsStyle.text(context, 12.5, color: JobsStyle.muted),
+        style: JobsStyle.text(12.5, color: JobsStyle.muted),
         decoration: JobsStyle.input(context).copyWith(counterText: ''),
         onChanged: (_) => setState(() {}),
         validator: number
@@ -286,7 +285,7 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
           key: key,
           initialValue: value,
           isExpanded: true,
-          style: JobsStyle.text(context, 12, color: JobsStyle.muted),
+          style: JobsStyle.text(12, color: JobsStyle.muted),
           decoration: JobsStyle.input(context,
                   prefix: icon == null
                       ? null

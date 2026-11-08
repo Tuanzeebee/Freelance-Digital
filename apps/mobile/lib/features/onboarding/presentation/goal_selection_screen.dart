@@ -48,7 +48,6 @@ class _GoalSelectionScreenState extends State<GoalSelectionScreen> {
   Widget build(BuildContext context) => OnboardingScaffold(
         step: 4,
         title: 'Bạn hứng thú điều gì ở Prova?',
-        titleFontSize: 24,
         description:
             'Chọn mục tiêu chính để Prova đề xuất trải nghiệm phù hợp.',
         buttonLabel: 'Hoàn tất',

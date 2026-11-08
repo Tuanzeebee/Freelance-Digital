@@ -69,10 +69,8 @@ class OnboardingGridCard extends StatelessWidget {
   Widget _label() => Padding(
       padding: EdgeInsets.only(right: horizontal ? 0 : 18 * scale),
       child: Text(label,
-          style: AppTypography.bodyLG.copyWith(
-            fontSize: 13.5 * scale,
+          style: AppTypography.sized(13.5, base: AppTypography.bodyLG).copyWith(
             height: 1.25,
-            letterSpacing: -0.4,
             color: AppColors.textPrimary,
           )));
 }
