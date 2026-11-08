@@ -11418,9 +11418,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/profile/presentation/edit_profile_screen.dart": {
-    "mtime": 1794126076.1352162,
-    "seen": 1794126186.6737523,
-    "ast_hash": "e7e547811eb5fe6f22422343f4f9640c",
+    "mtime": 1794126235.0159354,
+    "seen": 1794126360.6449883,
+    "ast_hash": "a43fe0ab444b0cff4cdb3855111bfeae",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/profile/presentation/onchain_portfolio_screen.dart": {
@@ -11442,15 +11442,15 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/profile/presentation/widgets/profile_ui.dart": {
-    "mtime": 1794126076.1512163,
-    "seen": 1794126186.6737523,
-    "ast_hash": "ffd04855829509d5894b687ea4621ea0",
+    "mtime": 1794126235.825535,
+    "seen": 1794126360.646985,
+    "ast_hash": "88089802a3e4361aee0a27590f75d628",
     "semantic_hash": ""
   },
   "apps/mobile/test/profile_flow_test.dart": {
-    "mtime": 1794126075.4847884,
-    "seen": 1794126186.6757522,
-    "ast_hash": "e6ca454e88a45aae6ea7abd6dfa51581",
+    "mtime": 1794126197.22466,
+    "seen": 1794126360.656986,
+    "ast_hash": "0fa1b19c17d3a2a6731ff6b192e35911",
     "semantic_hash": ""
   },
   "docs/ui/FLUTTER_PROFILE_REFERENCE.md": {
