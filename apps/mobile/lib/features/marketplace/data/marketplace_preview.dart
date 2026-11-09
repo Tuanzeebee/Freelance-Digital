@@ -222,6 +222,7 @@ abstract final class MarketplacePreview {
       tags: const ['Next.js', 'Landing', 'SEO'],
       seller: 'Linh Đào',
       listedAt: DateTime(2026, 11, 1),
+      coverAsset: 'assets/images/home/landing.png',
       sales: 74,
     ),
     MarketAsset(

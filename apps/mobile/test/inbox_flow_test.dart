@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
 import 'package:freelance_digital_mobile/core/router/app_router.dart';
 import 'package:freelance_digital_mobile/core/router/route_names.dart';
 
-Future<void> _pumpApp(
+Future<GoRouter> _pumpApp(
   WidgetTester tester, {
   String initialLocation = RouteNames.home,
 }) async {
@@ -26,12 +27,13 @@ Future<void> _pumpApp(
     ),
   ));
   await tester.pumpAndSettle();
+  return router;
 }
 
 void main() {
   testWidgets('Inbox opens a thread and keeps the sent preview on return',
       (tester) async {
-    await _pumpApp(tester, initialLocation: RouteNames.login);
+    final router = await _pumpApp(tester, initialLocation: RouteNames.login);
 
     final preview = find.text('Xem trước Prova');
     await tester.ensureVisible(preview);
@@ -39,7 +41,11 @@ void main() {
     await tester.tap(preview);
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byTooltip('Tìm kiếm'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'dashboard');
+    router.pop();
+    await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tin nhắn'));
     await tester.pumpAndSettle();
@@ -75,6 +81,8 @@ void main() {
     expect(find.text('Mình cần bản demo.'), findsOneWidget);
 
     await tester.tap(find.text('Trang chủ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Tìm kiếm'));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
         'dashboard');

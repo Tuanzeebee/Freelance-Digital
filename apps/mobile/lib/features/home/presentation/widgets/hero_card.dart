@@ -1,87 +1,192 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import '../../../../core/config/theme/app_colors.dart';
+import '../../../../core/config/theme/app_gradients.dart';
+import '../../../../core/config/theme/app_radius.dart';
 import '../../../../core/config/theme/app_typography.dart';
 import 'home_artwork.dart';
 
-class HeroCard extends StatelessWidget {
-  const HeroCard({super.key, this.onExplorePressed, this.scale = 1});
-  final VoidCallback? onExplorePressed;
-  final double scale;
+class HeroCard extends StatefulWidget {
+  const HeroCard({super.key, required this.onExplorePressed});
+
+  final ValueChanged<int> onExplorePressed;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(13 * scale),
-        child: Container(
-          height: 190 *
-              scale *
-              MediaQuery.textScalerOf(context).scale(1).clamp(1, 3),
-          decoration: const BoxDecoration(
-              gradient: RadialGradient(
-            center: Alignment(0.6, 0.2),
-            radius: 1.1,
-            colors: <Color>[Color(0xFF032C82), Color(0xFF051738)],
-          )),
-          child: Stack(children: <Widget>[
-            Positioned(
-                right: 0,
-                top: 0,
-                child: ShaderMask(
-                  blendMode: BlendMode.dstIn,
-                  shaderCallback: (Rect bounds) => const LinearGradient(
-                    colors: <Color>[
-                      Colors.transparent,
-                      Colors.white,
-                      Colors.white
-                    ],
-                    stops: <double>[0, 0.08, 1],
-                  ).createShader(bounds),
-                  child: HomeArtwork(
-                      region: const Rect.fromLTWH(210, 287, 144, 190),
-                      scale: scale),
-                )),
-            Padding(
-              padding: EdgeInsets.only(left: 18 * scale, top: 18 * scale),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      'AI Matching\nSmart Escrow\nNFT Ownership',
-                      maxLines: 3,
-                      style: AppTypography.sized(20, base: AppTypography.bodyLG)
-                          .copyWith(
-                        color: Colors.white,
-                        height: 1.22,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    SizedBox(height: 7 * scale),
-                    Text(
-                      'An toàn hơn. Công bằng hơn.\nGiá trị thật cho tài sản số.',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.sized(12, base: AppTypography.bodyLG)
-                          .copyWith(
-                        color: const Color(0xFFE3EAF8),
-                        height: 1.5,
-                      ),
-                    ),
-                    SizedBox(height: 8 * scale),
-                    SizedBox(
-                      width: 32 * scale,
-                      height: 32 * scale,
-                      child: IconButton.filled(
-                        onPressed: onExplorePressed,
-                        tooltip: 'Khám phá ngay',
-                        padding: EdgeInsets.zero,
-                        style: IconButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: const Color(0xFF071330)),
-                        icon:
-                            Icon(Icons.arrow_forward_rounded, size: 20 * scale),
-                      ),
-                    ),
-                  ]),
-            ),
-          ]),
-        ),
+  State<HeroCard> createState() => _HeroCardState();
+}
+
+class _HeroCardState extends State<HeroCard> {
+  static const _slides = [
+    (
+      'AI Matching\nSmart Escrow\nNFT Ownership',
+      'An toàn hơn. Công bằng hơn.\nGiá trị thật cho tài sản số.',
+      'Khám phá ngay',
+    ),
+    (
+      'AI Matching',
+      'Tìm công việc phù hợp\nvới kỹ năng của bạn.',
+      'Xem AI Matching'
+    ),
+    (
+      'Smart Escrow',
+      'Theo dõi đơn hàng\nvà khoản tiền bảo chứng.',
+      'Xem đơn hàng'
+    ),
+    (
+      'NFT Ownership',
+      'Xem tài sản số và\nPortfolio on-chain.',
+      'Xem portfolio'
+    ),
+  ];
+
+  int _active = 0;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) =>
+            _buildHero(context, constraints.maxWidth),
       );
+
+  Widget _buildHero(BuildContext context, double width) {
+    const badge = 'Marketplace tài sản số & Freelance';
+    final badgeStyle =
+        AppTypography.bodySM.copyWith(color: Colors.white, height: 1.15);
+    final titleStyle =
+        AppTypography.headingLG.copyWith(color: Colors.white, height: 1.15);
+    final bodyStyle =
+        AppTypography.bodySM.copyWith(color: Colors.white, height: 1.25);
+    final textWidth = width - 29;
+    final textScaler = MediaQuery.textScalerOf(context);
+    double measure(String text, TextStyle style, double maxWidth) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: textScaler,
+      )..layout(maxWidth: maxWidth);
+      final height = painter.height;
+      painter.dispose();
+      return height;
+    }
+
+    final (headline, description, _) = _slides.first;
+    final height = math.max(
+        190.0,
+        83 +
+            measure(badge, badgeStyle, textWidth - 33) +
+            measure(headline, titleStyle, textWidth) +
+            measure(description, bodyStyle, textWidth));
+    return ClipRRect(
+      borderRadius: AppRadius.cardMD,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(gradient: AppGradients.homeHero),
+        child: SizedBox(
+          height: height,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Align(
+                alignment: Alignment.topRight,
+                child: FractionallySizedBox(
+                  widthFactor: 0.47,
+                  heightFactor: 0.94,
+                  child: ShaderMask(
+                    blendMode: BlendMode.dstIn,
+                    shaderCallback: (bounds) => const LinearGradient(
+                      colors: [Colors.transparent, Colors.white, Colors.white],
+                      stops: [0, 0.19, 1],
+                    ).createShader(bounds),
+                    child: const HomeArtwork('hero', fit: BoxFit.fill),
+                  ),
+                ),
+              ),
+              PageView.builder(
+                itemCount: _slides.length,
+                onPageChanged: (page) => setState(() => _active = page),
+                itemBuilder: (context, index) {
+                  final (title, body, action) = _slides[index];
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(17, 10, 12, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.2),
+                            borderRadius: AppRadius.chip,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
+                            child:
+                                Row(mainAxisSize: MainAxisSize.min, children: [
+                              const Icon(Icons.stars_rounded,
+                                  color: Colors.white, size: 13),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(badge, style: badgeStyle),
+                              ),
+                            ]),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(title, style: titleStyle),
+                        const SizedBox(height: 4),
+                        Text(body, style: bodyStyle),
+                        const Spacer(),
+                        Tooltip(
+                          message: action,
+                          excludeFromSemantics: true,
+                          child: FilledButton(
+                            onPressed: () => widget.onExplorePressed(index),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: AppColors.textPrimary,
+                              minimumSize: const Size(0, 29),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
+                              textStyle: AppTypography.labelSM,
+                            ),
+                            child:
+                                Row(mainAxisSize: MainAxisSize.min, children: [
+                              Text(action),
+                              const SizedBox(width: 7),
+                              const Icon(Icons.arrow_forward_rounded, size: 17),
+                            ]),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              Positioned(
+                bottom: 8,
+                left: 0,
+                right: 0,
+                child: IgnorePointer(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < _slides.length; i++)
+                        Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white
+                                .withValues(alpha: _active == i ? 1 : 0.34),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

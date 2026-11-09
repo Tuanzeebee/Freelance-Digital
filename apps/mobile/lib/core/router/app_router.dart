@@ -172,7 +172,7 @@ List<RouteBase> _routes(
               )),
     ),
     StatefulShellRoute.indexedStack(
-      builder: (_, __, shell) => MainShell(shell: shell),
+      builder: (_, __, shell) => MainShell(shell: shell, inbox: inbox),
       branches: [
         StatefulShellBranch(routes: [
           GoRoute(
@@ -300,6 +300,19 @@ List<RouteBase> _routes(
     GoRoute(
       path: RouteNames.projectDetail,
       builder: (_, __) => const ProjectDetailScreen(),
+    ),
+    GoRoute(
+      path: RouteNames.projectAssetDetail,
+      redirect: (_, state) =>
+          _asset(state) == null ? RouteNames.marketplace : null,
+      builder: (_, state) {
+        final asset = _asset(state)!;
+        return ProjectDetailScreen(
+          key: ValueKey(asset.id),
+          asset: asset,
+          inbox: inbox,
+        );
+      },
     ),
     GoRoute(
       path: RouteNames.marketplace,

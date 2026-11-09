@@ -35,6 +35,7 @@ class RouteNames {
   static const String publicProfile = '/profiles/linhdao';
   static const String publicPortfolio = '/profiles/linhdao/portfolio';
   static const String projectDetail = '/project';
+  static const String projectAssetDetail = '$projectDetail/:assetId';
   static const String marketplace = '/marketplace';
   static const String _checkout = '/checkout';
   static const String checkout = '$_checkout/:assetId';
@@ -65,6 +66,9 @@ class RouteNames {
 
   static String checkoutPath(String assetId) =>
       '$_checkout/${Uri.encodeComponent(assetId)}';
+
+  static String projectDetailPath(String assetId) =>
+      '$projectDetail/${Uri.encodeComponent(assetId)}';
 
   static String orderDetailPath(String id) =>
       '$orders/${Uri.encodeComponent(id)}';

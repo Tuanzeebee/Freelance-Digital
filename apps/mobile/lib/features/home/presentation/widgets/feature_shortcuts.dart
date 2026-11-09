@@ -2,84 +2,86 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/config/theme/app_colors.dart';
 import '../../../../core/config/theme/app_radius.dart';
+import '../../../../core/config/theme/app_shadows.dart';
 import '../../../../core/config/theme/app_typography.dart';
-import '../../../../core/utils/design_scale.dart';
+import '../../../../core/router/route_names.dart';
 
-/// 5-item horizontal feature shortcut row used right under the hero card on
-/// the home screen.
 class FeatureShortcuts extends StatelessWidget {
-  const FeatureShortcuts({super.key});
+  const FeatureShortcuts({super.key, required this.onTap});
 
-  static const List<_Feature> _items = <_Feature>[
-    _Feature(icon: Icons.psychology_outlined, label: 'AI Matching'),
-    _Feature(
-      icon: Icons.lock_outline,
-      label: 'Escrow\nSmart Contract',
-    ),
-    _Feature(icon: Icons.token_outlined, label: 'NFT\nOwnership'),
-    _Feature(icon: Icons.balance_outlined, label: 'Dispute\nResolution'),
-    _Feature(
-      icon: Icons.bar_chart_rounded,
-      label: 'Portfolio\non-chain',
-    ),
+  final ValueChanged<String> onTap;
+
+  static const _items = [
+    (Icons.psychology_outlined, 'AI Matching', RouteNames.jobMatching),
+    (Icons.lock_outline_rounded, 'Smart Contract', RouteNames.orders),
+    (Icons.layers_outlined, 'NFT Ownership', RouteNames.nftOwnership),
+    (Icons.balance_rounded, 'Dispute Resolution', RouteNames.orders),
   ];
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: _items
-          .map(
-            (_Feature f) => Expanded(child: _FeatureTile(feature: f)),
-          )
-          .toList(growable: false),
-    );
-  }
-}
-
-class _Feature {
-  const _Feature({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-}
-
-class _FeatureTile extends StatelessWidget {
-  const _FeatureTile({required this.feature});
-
-  final _Feature feature;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: <Widget>[
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: AppColors.surfaceSecondary,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(
-              color: AppColors.borderSoft,
-            ),
+    return LayoutBuilder(builder: (context, constraints) {
+      const gap = 6.0;
+      final textScale = MediaQuery.textScalerOf(context).scale(1);
+      final minimumWidth = 70.0 * textScale.clamp(1.0, 3.0);
+      final availableWidth =
+          (constraints.maxWidth - (_items.length - 1) * gap) / _items.length;
+      final width =
+          availableWidth < minimumWidth ? minimumWidth : availableWidth;
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: IntrinsicHeight(
+            child:
+                Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final (index, (icon, label, route)) in _items.indexed) ...[
+                if (index > 0) const SizedBox(width: gap),
+                Container(
+                  width: width,
+                  decoration: BoxDecoration(
+                    borderRadius: AppRadius.cardSM,
+                    boxShadow: AppShadows.card,
+                  ),
+                  child: Material(
+                    color: Colors.white.withValues(alpha: 0.74),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: AppRadius.cardSM,
+                      side: BorderSide(
+                          color: AppColors.primary.withValues(alpha: 0.29)),
+                    ),
+                    child: InkWell(
+                      borderRadius: AppRadius.cardSM,
+                      onTap: () => onTap(route),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 77),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 2, vertical: 7),
+                          child: Column(
+                            children: [
+                              Icon(icon, size: 27, color: AppColors.primary),
+                              const SizedBox(height: 5),
+                              Text(
+                                label,
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.labelSM
+                                    .copyWith(color: AppColors.textPrimary),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ]),
           ),
-          child: Icon(feature.icon, size: 22, color: AppColors.primary),
         ),
-        SizedBox(height: context.sy(7)),
-        SizedBox(
-          height: 32,
-          child: Text(
-            feature.label,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            style: AppTypography.sized(10, base: AppTypography.bodySM).copyWith(
-              color: AppColors.textPrimary,
-              height: 1.25,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-      ],
-    );
+      );
+    });
   }
 }

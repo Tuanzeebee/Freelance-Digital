@@ -2,13 +2,22 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
+import '../../../core/utils/formatters.dart';
+import '../../inbox/data/inbox_preview.dart';
+import '../../marketplace/data/marketplace_preview.dart';
+import '../../marketplace/presentation/widgets/asset_thumb.dart';
 import 'widgets/product_media.dart';
 
 /// Product detail measured from the 353 × 817 reference, without device chrome.
 class ProjectDetailScreen extends StatefulWidget {
-  const ProjectDetailScreen({super.key});
+  const ProjectDetailScreen({super.key, this.asset, this.inbox});
+
+  final MarketAsset? asset;
+  final InboxPreview? inbox;
+
   @override
   State<ProjectDetailScreen> createState() => _ProjectDetailScreenState();
 }
@@ -18,9 +27,10 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   bool _following = false;
   bool _expanded = false;
   int _previewIndex = 0;
-  static const _title =
+  static const _referenceAssetId = 'a1';
+  static const _referenceTitle =
       'Bộ mã nguồn website bán hàng\nhiện đại (Laravel + Vue.js)';
-  static const _technologies = <String>[
+  static const _referenceTechnologies = <String>[
     'Laravel',
     'Vue.js',
     'MySQL',
@@ -37,6 +47,11 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     (Rect.fromLTWH(269, 145, 78, 140), Rect.fromLTWH(269, 145, 78, 140)),
   ];
 
+  bool get _isReference =>
+      widget.asset == null || widget.asset!.id == _referenceAssetId;
+
+  String get _title => widget.asset?.title ?? _referenceTitle;
+
   TextStyle _text(double size,
           {FontWeight weight = FontWeight.w400,
           Color color = const Color(0xFF071330),
@@ -48,6 +63,8 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   Widget build(BuildContext context) {
     final scale = MediaQuery.sizeOf(context).width / 353;
     final inset = EdgeInsets.symmetric(horizontal: 20 * scale);
+    final asset = widget.asset;
+    final isReference = _isReference;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(
           statusBarColor: Colors.transparent,
@@ -85,8 +102,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                         SizedBox(width: 6 * scale),
                         _headerButton(Icons.ios_share_rounded, 'Chia sẻ', scale,
                             () async {
-                          await Clipboard.setData(
-                              const ClipboardData(text: _title));
+                          await Clipboard.setData(ClipboardData(text: _title));
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
@@ -103,75 +119,88 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                       height: 200 * scale,
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(10 * scale),
-                        child: Stack(children: <Widget>[
-                          Positioned.fill(
-                              child: Semantics(
-                            image: true,
-                            label: 'Ảnh sản phẩm ${_previewIndex + 1} trên 6',
-                            child: ProductMedia(
-                                region: _previews[_previewIndex].$1,
-                                width: (353 - 40) * scale,
-                                height: 200 * scale),
-                          )),
-                          Positioned(
-                              right: 0,
-                              bottom: 10 * scale,
-                              child: Container(
-                                width: 40 * scale,
-                                height: 27 * scale,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                    color: const Color(0xFF505867),
-                                    borderRadius:
-                                        BorderRadius.circular(5 * scale)),
-                                child: Text('${_previewIndex + 1}/6',
-                                    style: _text(12, color: Colors.white)),
-                              )),
-                        ]),
+                        child: !isReference && asset != null
+                            ? Semantics(
+                                image: true,
+                                label: 'Ảnh sản phẩm',
+                                child: AssetThumb(asset.kind,
+                                    scale: scale,
+                                    coverAsset: asset.coverAsset,
+                                    fit: BoxFit.cover),
+                              )
+                            : Stack(children: <Widget>[
+                                Positioned.fill(
+                                    child: Semantics(
+                                  image: true,
+                                  label:
+                                      'Ảnh sản phẩm ${_previewIndex + 1} trên 6',
+                                  child: ProductMedia(
+                                      region: _previews[_previewIndex].$1,
+                                      width: (353 - 40) * scale,
+                                      height: 200 * scale),
+                                )),
+                                Positioned(
+                                    right: 0,
+                                    bottom: 10 * scale,
+                                    child: Container(
+                                      width: 40 * scale,
+                                      height: 27 * scale,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                          color: const Color(0xFF505867),
+                                          borderRadius:
+                                              BorderRadius.circular(5 * scale)),
+                                      child: Text('${_previewIndex + 1}/6',
+                                          style:
+                                              _text(12, color: Colors.white)),
+                                    )),
+                              ]),
                       ),
                     )),
-                SizedBox(height: 15 * scale),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: inset,
-                  child: Row(
-                      children: List<Widget>.generate(
-                          _previews.length,
-                          (int i) => Padding(
-                                padding: EdgeInsets.only(right: 11 * scale),
-                                child: Semantics(
-                                  selected: i == _previewIndex,
-                                  button: true,
-                                  label: 'Xem ảnh ${i + 1}',
-                                  child: InkWell(
-                                    onTap: () =>
-                                        setState(() => _previewIndex = i),
-                                    borderRadius:
-                                        BorderRadius.circular(6 * scale),
-                                    child: Container(
-                                      width: 54 * scale,
-                                      height: 45 * scale,
-                                      padding: EdgeInsets.all(2 * scale),
-                                      decoration: BoxDecoration(
-                                          borderRadius:
-                                              BorderRadius.circular(6 * scale),
-                                          border: Border.all(
-                                              color: i == _previewIndex
-                                                  ? const Color(0xFF0067FF)
-                                                  : const Color(0xFFE6EBF4),
-                                              width: 1.5 * scale)),
-                                      child: ClipRRect(
-                                          borderRadius:
-                                              BorderRadius.circular(3 * scale),
-                                          child: ProductMedia(
-                                              region: _previews[i].$2,
-                                              width: 50 * scale,
-                                              height: 41 * scale)),
+                if (isReference) ...[
+                  SizedBox(height: 15 * scale),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: inset,
+                    child: Row(
+                        children: List<Widget>.generate(
+                            _previews.length,
+                            (int i) => Padding(
+                                  padding: EdgeInsets.only(right: 11 * scale),
+                                  child: Semantics(
+                                    selected: i == _previewIndex,
+                                    button: true,
+                                    label: 'Xem ảnh ${i + 1}',
+                                    child: InkWell(
+                                      onTap: () =>
+                                          setState(() => _previewIndex = i),
+                                      borderRadius:
+                                          BorderRadius.circular(6 * scale),
+                                      child: Container(
+                                        width: 54 * scale,
+                                        height: 45 * scale,
+                                        padding: EdgeInsets.all(2 * scale),
+                                        decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(
+                                                6 * scale),
+                                            border: Border.all(
+                                                color: i == _previewIndex
+                                                    ? const Color(0xFF0067FF)
+                                                    : const Color(0xFFE6EBF4),
+                                                width: 1.5 * scale)),
+                                        child: ClipRRect(
+                                            borderRadius: BorderRadius.circular(
+                                                3 * scale),
+                                            child: ProductMedia(
+                                                region: _previews[i].$2,
+                                                width: 50 * scale,
+                                                height: 41 * scale)),
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ))),
-                ),
+                                ))),
+                  ),
+                ],
                 SizedBox(height: 14 * scale),
                 Padding(
                     padding: inset,
@@ -186,39 +215,49 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                               spacing: 18 * scale,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: <Widget>[
-                                Text('1.490.000đ',
+                                Text(formatVnd(asset?.priceVnd ?? 1490000),
                                     style: AppTypography.sized(20,
                                             base: AppTypography.price)
                                         .copyWith(
                                             color: const Color(0xFF0067FF))),
-                                Text('2.000.000đ',
-                                    style: _text(14,
-                                            color: const Color(0xFF98A5BF))
-                                        .copyWith(
-                                            decoration:
-                                                TextDecoration.lineThrough)),
-                                Container(
-                                  padding: EdgeInsets.symmetric(
-                                      horizontal: 8 * scale,
-                                      vertical: 3 * scale),
-                                  decoration: BoxDecoration(
-                                      color: const Color(0xFFE4F9EF),
-                                      borderRadius:
-                                          BorderRadius.circular(5 * scale)),
-                                  child: Text('-26%',
-                                      style: _text(12,
-                                          color: const Color(0xFF00A875),
-                                          weight: FontWeight.w600)),
-                                ),
+                                if (isReference) ...[
+                                  Text('2.000.000đ',
+                                      style: _text(14,
+                                              color: const Color(0xFF98A5BF))
+                                          .copyWith(
+                                              decoration:
+                                                  TextDecoration.lineThrough)),
+                                  Container(
+                                    padding: EdgeInsets.symmetric(
+                                        horizontal: 8 * scale,
+                                        vertical: 3 * scale),
+                                    decoration: BoxDecoration(
+                                        color: const Color(0xFFE4F9EF),
+                                        borderRadius:
+                                            BorderRadius.circular(5 * scale)),
+                                    child: Text('-26%',
+                                        style: _text(12,
+                                            color: const Color(0xFF00A875),
+                                            weight: FontWeight.w600)),
+                                  ),
+                                ],
                               ]),
                           SizedBox(height: 17 * scale),
                           Row(children: <Widget>[
-                            ClipOval(
-                                child: ProductMedia(
-                                    region:
-                                        const Rect.fromLTWH(29, 463, 44, 44),
-                                    width: 44 * scale,
-                                    height: 44 * scale)),
+                            if (isReference)
+                              ClipOval(
+                                  child: ProductMedia(
+                                      region:
+                                          const Rect.fromLTWH(29, 463, 44, 44),
+                                      width: 44 * scale,
+                                      height: 44 * scale))
+                            else
+                              CircleAvatar(
+                                radius: 22 * scale,
+                                backgroundColor: AppColors.surfaceSecondary,
+                                foregroundColor: AppColors.primary,
+                                child: const Icon(Icons.storefront_outlined),
+                              ),
                             SizedBox(width: 11 * scale),
                             Expanded(
                                 child: Column(
@@ -227,18 +266,24 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                                     children: <Widget>[
                                   Row(children: <Widget>[
                                     Flexible(
-                                        child: Text('DevStudio',
+                                        child: Text(
+                                            asset?.seller ?? 'DevStudio',
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: _text(14,
                                                 weight: FontWeight.w600))),
-                                    SizedBox(width: 4 * scale),
-                                    Icon(Icons.verified_rounded,
-                                        size: 14 * scale,
-                                        color: const Color(0xFF0067FF)),
+                                    if (isReference) ...[
+                                      SizedBox(width: 4 * scale),
+                                      Icon(Icons.verified_rounded,
+                                          size: 14 * scale,
+                                          color: const Color(0xFF0067FF)),
+                                    ],
                                   ]),
                                   SizedBox(height: 4 * scale),
-                                  Text('Freelancer • 312 sản phẩm',
+                                  Text(
+                                      isReference
+                                          ? 'Freelancer • 312 sản phẩm'
+                                          : 'Người bán',
                                       style: _text(12,
                                           color: const Color(0xFF7281A0))),
                                 ])),
@@ -262,47 +307,51 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                                   _following ? 'Đang theo dõi' : 'Theo dõi'),
                             ),
                           ]),
-                          SizedBox(height: 8 * scale),
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(children: <Widget>[
-                              Icon(Icons.star_rounded,
-                                  color: const Color(0xFFFFB10B),
-                                  size: 16 * scale),
-                              SizedBox(width: 3 * scale),
-                              Text.rich(TextSpan(children: <TextSpan>[
-                                TextSpan(
-                                    text: '4.8',
-                                    style:
-                                        _text(11.5, weight: FontWeight.w600)),
-                                TextSpan(
-                                    text: ' (124 đánh giá)',
+                          if (isReference) ...[
+                            SizedBox(height: 8 * scale),
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(children: <Widget>[
+                                Icon(Icons.star_rounded,
+                                    color: const Color(0xFFFFB10B),
+                                    size: 16 * scale),
+                                SizedBox(width: 3 * scale),
+                                Text.rich(TextSpan(children: <TextSpan>[
+                                  TextSpan(
+                                      text: '4.8',
+                                      style:
+                                          _text(11.5, weight: FontWeight.w600)),
+                                  TextSpan(
+                                      text: ' (124 đánh giá)',
+                                      style: _text(11.5,
+                                          color: const Color(0xFF7281A0))),
+                                ])),
+                                _divider(scale),
+                                Icon(Icons.inventory_2_outlined,
+                                    size: 13 * scale,
+                                    color: const Color(0xFF7281A0)),
+                                SizedBox(width: 4 * scale),
+                                Text('Đã bán 320+',
                                     style: _text(11.5,
                                         color: const Color(0xFF7281A0))),
-                              ])),
-                              _divider(scale),
-                              Icon(Icons.inventory_2_outlined,
-                                  size: 13 * scale,
-                                  color: const Color(0xFF7281A0)),
-                              SizedBox(width: 4 * scale),
-                              Text('Đã bán 320+',
-                                  style: _text(11.5,
-                                      color: const Color(0xFF7281A0))),
-                              _divider(scale),
-                              Icon(Icons.schedule_outlined,
-                                  size: 13 * scale,
-                                  color: const Color(0xFF7281A0)),
-                              SizedBox(width: 4 * scale),
-                              Text('Phản hồi <1h',
-                                  style: _text(11.5,
-                                      color: const Color(0xFF7281A0))),
-                            ]),
-                          ),
+                                _divider(scale),
+                                Icon(Icons.schedule_outlined,
+                                    size: 13 * scale,
+                                    color: const Color(0xFF7281A0)),
+                                SizedBox(width: 4 * scale),
+                                Text('Phản hồi <1h',
+                                    style: _text(11.5,
+                                        color: const Color(0xFF7281A0))),
+                              ]),
+                            ),
+                          ],
                           SizedBox(height: 9 * scale),
                           SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
                             child: Row(children: <Widget>[
-                              for (final tag in _technologies)
+                              for (final tag in (isReference
+                                  ? _referenceTechnologies
+                                  : asset!.tags))
                                 Container(
                                   margin: EdgeInsets.only(right: 5 * scale),
                                   padding: EdgeInsets.symmetric(
@@ -318,50 +367,68 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                                 ),
                             ]),
                           ),
-                          SizedBox(height: 13 * scale),
-                          Container(
-                            padding: EdgeInsets.symmetric(
-                                vertical: 14 * scale, horizontal: 13 * scale),
-                            decoration: BoxDecoration(
-                                color: const Color(0xFFEBF3FF),
-                                borderRadius:
-                                    BorderRadius.circular(13 * scale)),
-                            child: Column(children: <Widget>[
-                              _trustRow(
-                                  Icons.verified_user_outlined,
-                                  'Đã đăng ký trên blockchain',
-                                  'Xác thực quyền sở hữu, minh bạch và không thể giả mạo.',
-                                  scale),
-                              SizedBox(height: 7 * scale),
-                              _trustRow(
-                                  Icons.auto_awesome_rounded,
-                                  'Đã kiểm tra trùng lặp bằng AI',
-                                  'Đảm bảo mã nguồn nguyên bản, an toàn sử dụng.',
-                                  scale),
-                            ]),
-                          ),
+                          if (isReference || (asset?.onchain ?? false)) ...[
+                            SizedBox(height: 13 * scale),
+                            Container(
+                              padding: EdgeInsets.symmetric(
+                                  vertical: 14 * scale, horizontal: 13 * scale),
+                              decoration: BoxDecoration(
+                                  color: const Color(0xFFEBF3FF),
+                                  borderRadius:
+                                      BorderRadius.circular(13 * scale)),
+                              child: Column(children: <Widget>[
+                                _trustRow(
+                                    Icons.verified_user_outlined,
+                                    'Đã đăng ký trên blockchain',
+                                    'Xác thực quyền sở hữu, minh bạch và không thể giả mạo.',
+                                    scale),
+                                if (isReference) ...[
+                                  SizedBox(height: 7 * scale),
+                                  _trustRow(
+                                      Icons.auto_awesome_rounded,
+                                      'Đã kiểm tra trùng lặp bằng AI',
+                                      'Đảm bảo mã nguồn nguyên bản, an toàn sử dụng.',
+                                      scale),
+                                ],
+                              ]),
+                            ),
+                          ],
                           SizedBox(height: 21 * scale),
-                          Row(children: <Widget>[
-                            Expanded(
-                                child: Text('Mô tả sản phẩm',
-                                    style: _text(14, weight: FontWeight.w700))),
-                            InkWell(
-                                onTap: () =>
-                                    setState(() => _expanded = !_expanded),
-                                child: Text(_expanded ? 'Thu gọn' : 'Xem thêm',
-                                    style: _text(12,
-                                        weight: FontWeight.w600,
-                                        color: const Color(0xFF0067FF)))),
-                          ]),
-                          SizedBox(height: 9 * scale),
-                          Text(
-                              'Bộ mã nguồn website bán hàng hiện đại, xây dựng với Laravel và Vue.js. '
-                              'Giao diện đẹp, tối ưu SEO, dễ tùy chỉnh và phù hợp với các cửa hàng trực tuyến.',
-                              maxLines: _expanded ? null : 2,
-                              overflow:
-                                  _expanded ? null : TextOverflow.ellipsis,
-                              style: _text(12.5,
-                                  color: const Color(0xFF7281A0), height: 1.5)),
+                          if (!isReference && asset != null) ...[
+                            Text('Thông tin sản phẩm',
+                                style: _text(14, weight: FontWeight.w700)),
+                            SizedBox(height: 9 * scale),
+                            Text('Loại tài sản · ${asset.kind.label}',
+                                style: _text(12.5)),
+                            SizedBox(height: 4 * scale),
+                            Text('Giấy phép · ${asset.license.label}',
+                                style: _text(12.5)),
+                          ] else ...[
+                            Row(children: <Widget>[
+                              Expanded(
+                                  child: Text('Mô tả sản phẩm',
+                                      style:
+                                          _text(14, weight: FontWeight.w700))),
+                              InkWell(
+                                  onTap: () =>
+                                      setState(() => _expanded = !_expanded),
+                                  child: Text(
+                                      _expanded ? 'Thu gọn' : 'Xem thêm',
+                                      style: _text(12,
+                                          weight: FontWeight.w600,
+                                          color: const Color(0xFF0067FF)))),
+                            ]),
+                            SizedBox(height: 9 * scale),
+                            Text(
+                                'Bộ mã nguồn website bán hàng hiện đại, xây dựng với Laravel và Vue.js. '
+                                'Giao diện đẹp, tối ưu SEO, dễ tùy chỉnh và phù hợp với các cửa hàng trực tuyến.',
+                                maxLines: _expanded ? null : 2,
+                                overflow:
+                                    _expanded ? null : TextOverflow.ellipsis,
+                                style: _text(12.5,
+                                    color: const Color(0xFF7281A0),
+                                    height: 1.5)),
+                          ],
                         ])),
               ]),
         ),
@@ -432,8 +499,9 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                     width: 50 * scale,
                     height: 52 * scale,
                     child: IconButton(
-                      onPressed: () =>
-                          context.push(RouteNames.chatThreadPath('devstudio')),
+                      onPressed: _isReference || widget.inbox != null
+                          ? () => _openChat(context)
+                          : null,
                       tooltip: 'Nhắn tin',
                       icon: Icon(Icons.sms_outlined,
                           size: 22 * scale, color: const Color(0xFF0067FF)),
@@ -446,8 +514,8 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                 SizedBox(width: 12 * scale),
                 Expanded(
                     child: FilledButton.icon(
-                  // The sample product is listing a1 (Laravel + Vue.js source).
-                  onPressed: () => context.push(RouteNames.checkoutPath('a1')),
+                  onPressed: () => context.push(RouteNames.checkoutPath(
+                      widget.asset?.id ?? _referenceAssetId)),
                   icon: Icon(Icons.shopping_bag_outlined, size: 21 * scale),
                   label: const Text('Mua ngay'),
                   style: FilledButton.styleFrom(
@@ -462,4 +530,18 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
               ]),
             )),
       );
+
+  void _openChat(BuildContext context) {
+    if (_isReference) {
+      context.push(RouteNames.chatThreadPath('devstudio'));
+      return;
+    }
+    final asset = widget.asset!;
+    final thread = widget.inbox!.openConversation(
+      id: 'listing-${asset.id}',
+      name: asset.seller,
+      subject: asset.title,
+    );
+    context.push(RouteNames.chatThreadPath(thread.id));
+  }
 }

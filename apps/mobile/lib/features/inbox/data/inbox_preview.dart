@@ -122,6 +122,9 @@ class InboxPreview extends ChangeNotifier {
   int get unreadNotifications =>
       notifications.length - _readNotifications.length;
 
+  int get unreadMessages => _conversations.fold(
+      0, (total, conversation) => total + conversation.unreadCount);
+
   PreviewConversation? conversation(String? id) {
     for (final conversation in _conversations) {
       if (conversation.id == id) return conversation;

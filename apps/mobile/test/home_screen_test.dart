@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
+import 'package:freelance_digital_mobile/core/config/theme/app_typography.dart';
 import 'package:freelance_digital_mobile/core/router/app_router.dart';
 import 'package:freelance_digital_mobile/core/router/route_names.dart';
 import 'package:freelance_digital_mobile/features/home/presentation/widgets/bottom_nav_bar.dart';
+import 'package:freelance_digital_mobile/features/home/presentation/widgets/feature_shortcuts.dart';
 import 'package:freelance_digital_mobile/features/home/presentation/widgets/project_card.dart';
 
 GoRouter _router() => createAppRouter(initialLocation: RouteNames.home);
@@ -20,16 +22,40 @@ Future<void> _pumpHome(WidgetTester tester, GoRouter router) async {
 }
 
 void main() {
-  testWidgets('Home renders marketplace reference content', (tester) async {
+  testWidgets('Home renders the new reference with the supplied background',
+      (tester) async {
     await _pumpHome(tester, _router());
-    expect(find.text('Xin chào!'), findsOneWidget);
-    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.byWidgetPredicate((widget) {
+      return widget is Image &&
+          widget.image is AssetImage &&
+          (widget.image as AssetImage).assetName ==
+              'assets/images/home/background.png';
+    }), findsOneWidget);
     expect(
         find.text('AI Matching\nSmart Escrow\nNFT Ownership'), findsOneWidget);
-    expect(find.text('Sản phẩm nổi bật'), findsOneWidget);
+    final shortcuts = find.byType(FeatureShortcuts);
+    expect(find.descendant(of: shortcuts, matching: find.byType(InkWell)),
+        findsNWidgets(4));
+    final smartContract =
+        find.descendant(of: shortcuts, matching: find.text('Smart Contract'));
+    expect(tester.widget<Text>(smartContract).style!.fontFamily,
+        AppTypography.sans);
+    expect(
+        find.descendant(
+            of: shortcuts, matching: find.textContaining('Portfolio')),
+        findsNothing);
+    expect(find.text('Thuê Freelancer'), findsOneWidget);
+    expect(find.text('Mua tài sản số'), findsOneWidget);
+    expect(find.text('Tài sản số nổi bật'), findsOneWidget);
     expect(find.byType(ProjectCard), findsNWidgets(3));
-    expect(find.text('1.490.000đ'), findsOneWidget);
-    expect(find.text('4.8 (124)'), findsOneWidget);
+    expect(find.text('890.000đ'), findsOneWidget);
+    expect(find.text('4.7 (86)'), findsOneWidget);
+    expect(find.text('On-chain'), findsNWidgets(2));
+    expect(find.text('Freelancer nổi bật'), findsOneWidget);
+    expect(find.text('Ngọc Anh'), findsOneWidget);
+    final nav = tester.widget<HomeBottomNav>(find.byType(HomeBottomNav));
+    expect(nav.unreadMessages, 3);
     for (final label in [
       'Trang chủ',
       'Khám phá',
@@ -39,35 +65,37 @@ void main() {
     ]) {
       expect(find.text(label), findsOneWidget);
     }
-    expect(find.text('Dự án nổi bật'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Home search, categories and favourites respond to input',
+  testWidgets('Home categories open Marketplace and assets open their detail',
       (tester) async {
     final router = _router();
     await _pumpHome(tester, router);
+    await tester.tap(find.byTooltip('Tìm kiếm'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Template'));
     await tester.pumpAndSettle();
     expect(router.state.uri.toString(),
         RouteNames.marketplacePath(type: 'template_web'));
     router.pop();
     await tester.pumpAndSettle();
-    final category =
-        tester.widget<TextButton>(find.widgetWithText(TextButton, 'Template'));
-    expect(category.style!.backgroundColor!.resolve(<WidgetState>{}),
-        const Color(0xFF0067FF));
-    await tester.ensureVisible(find.byTooltip('Yêu thích').first);
-    await tester.tap(find.byTooltip('Yêu thích').first);
+
+    final card = find.byType(ProjectCard).first;
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    await tester
+        .tap(find.descendant(of: card, matching: find.byTooltip('Yêu thích')));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Bỏ yêu thích'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'dashboard');
+    expect(router.state.uri.path, RouteNames.home);
+    await tester.tap(find.text('Landing page SaaS\n(Next.js 14)'));
     await tester.pumpAndSettle();
-    expect(find.byType(ProjectCard), findsOneWidget);
-    expect(find.text('Dashboard Admin\nTemplate'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'does not exist');
-    await tester.pumpAndSettle();
-    expect(find.text('Không tìm thấy sản phẩm.'), findsOneWidget);
+    expect(router.state.uri.path, RouteNames.projectDetailPath('a4'));
+    expect(find.text('Landing page SaaS (Next.js 14)'), findsOneWidget);
+    expect(find.text('Linh Đào'), findsOneWidget);
+    expect(find.text('450.000đ'), findsOneWidget);
+    expect(find.text('Đã đăng ký trên blockchain'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -75,6 +103,8 @@ void main() {
       (tester) async {
     final router = _router();
     await _pumpHome(tester, router);
+    await tester.tap(find.byTooltip('Tìm kiếm'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'dashboard');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
@@ -84,20 +114,47 @@ void main() {
         findsOneWidget);
   });
 
+  testWidgets('Home carousel and header open their existing destinations',
+      (tester) async {
+    final router = _router();
+    await _pumpHome(tester, router);
+    await tester.tap(find.text('Khám phá ngay'));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, RouteNames.marketplace);
+    router.pop();
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.byType(PageView), const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xem AI Matching'));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, RouteNames.jobMatching);
+    router.pop();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Đơn hàng của tôi'));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, RouteNames.orders);
+    router.pop();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Thuê Freelancer'));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, RouteNames.jobCreate);
+  });
+
   testWidgets('Bottom nav switches tabs and keeps each tab state',
       (tester) async {
     final router = _router();
     await _pumpHome(tester, router);
     HomeBottomNav nav() => tester.widget(find.byType(HomeBottomNav));
 
-    await tester.ensureVisible(find.byTooltip('Khám phá ngay'));
-    await tester.tap(find.byTooltip('Khám phá ngay'));
+    await tester.tap(find.byTooltip('Tìm kiếm'));
     await tester.pumpAndSettle();
-    expect(find.text('Mua ngay'), findsOneWidget);
-    router.go(RouteNames.home);
+    await tester.enterText(find.byType(TextField), 'dashboard');
+    router.pop();
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), 'dashboard');
     await tester.tap(find.text('Khám phá'));
     await tester.pumpAndSettle();
     expect(find.text('Danh sách Job'), findsOneWidget);
@@ -115,6 +172,8 @@ void main() {
     expect(nav().currentIndex, 4);
 
     await tester.tap(find.text('Trang chủ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Tìm kiếm'));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
         'dashboard');

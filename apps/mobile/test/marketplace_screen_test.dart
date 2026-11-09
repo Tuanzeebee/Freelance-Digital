@@ -191,21 +191,40 @@ void main() {
     expect(find.text('Giá tăng dần'), findsOneWidget);
   });
 
-  testWidgets('Card opens the product, Back returns to the list',
+  testWidgets(
+      'Home see-all opens Marketplace and the chosen asset can be bought',
       (tester) async {
     final router = await _pump(tester, RouteNames.home);
-    await tester.ensureVisible(find.text('Xem tất cả'));
-    await tester.tap(find.text('Xem tất cả'));
+    final assets = find.text('Xem tất cả').first;
+    await tester.ensureVisible(assets);
+    await tester.tap(assets);
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(MarketAssetCard).first);
+    expect(router.state.uri.path, RouteNames.marketplace);
+    const title = 'Dashboard Admin Template (React + Tailwind)';
+    await tester.tap(find.widgetWithText(MarketAssetCard, title));
     await tester.pumpAndSettle();
-    expect(find.text('Mua ngay'), findsOneWidget);
+    expect(router.state.uri.path, RouteNames.projectDetailPath('a2'));
+    expect(find.text(title), findsOneWidget);
+    expect(find.text('Pixel Hub'), findsOneWidget);
+    expect(find.text('890.000đ'), findsOneWidget);
+    expect(find.text('Đã đăng ký trên blockchain'), findsOneWidget);
+    await tester.tap(find.text('Mua ngay'));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, RouteNames.checkoutPath('a2'));
+    expect(find.text(title), findsOneWidget);
+    router.pop();
+    await tester.pumpAndSettle();
     router.pop();
     await tester.pumpAndSettle();
     expect(find.byType(MarketplaceScreen), findsOneWidget);
     await tester.tap(find.byTooltip('Quay lại'));
     await tester.pumpAndSettle();
-    expect(find.text('Xin chào!'), findsOneWidget);
+    expect(find.text('Tài sản số nổi bật'), findsOneWidget);
+  });
+
+  testWidgets('Unknown product id returns to Marketplace', (tester) async {
+    final router = await _pump(tester, RouteNames.projectDetailPath('unknown'));
+    expect(router.state.uri.path, RouteNames.marketplace);
   });
 
   for (final size in [

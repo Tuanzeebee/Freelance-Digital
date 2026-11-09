@@ -230,7 +230,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
         onFavouriteTap: () => setState(() {
           if (!_favourites.add(asset.id)) _favourites.remove(asset.id);
         }),
-        onTap: () => context.push(RouteNames.projectDetail),
+        onTap: () => context.push(RouteNames.projectDetailPath(asset.id)),
       );
 
   Widget _kindChips(double s, EdgeInsets inset) {

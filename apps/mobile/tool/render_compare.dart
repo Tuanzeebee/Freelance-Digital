@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
 import 'package:freelance_digital_mobile/core/router/app_router.dart';
 import 'package:freelance_digital_mobile/core/router/route_names.dart';
+import 'package:freelance_digital_mobile/features/home/presentation/widgets/hero_card.dart';
 import 'package:freelance_digital_mobile/features/home/presentation/widgets/project_card.dart';
 import 'package:freelance_digital_mobile/features/marketplace/presentation/widgets/market_asset_card.dart';
 import 'package:freelance_digital_mobile/shared/widgets/ref_widgets.dart';
@@ -21,11 +22,11 @@ final _shots = <(String, String, Size, Map<String, Finder>, Finder?)>[
   (
     'home',
     RouteNames.home,
-    const Size(354, 817),
+    const Size(393, 845),
     {
-      'search': find.byType(TextField),
-      'chip0': find.widgetWithText(TextButton, 'Mã nguồn'),
-      'heading': find.text('Sản phẩm nổi bật'),
+      'search': find.byTooltip('Tìm kiếm'),
+      'hero': find.byType(HeroCard),
+      'heading': find.text('Tài sản số nổi bật'),
       'card0': find.byType(ProjectCard).first,
     },
     null,

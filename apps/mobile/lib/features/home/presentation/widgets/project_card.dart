@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/config/theme/app_colors.dart';
+import '../../../../core/config/theme/app_radius.dart';
+import '../../../../core/config/theme/app_shadows.dart';
 import '../../../../core/config/theme/app_typography.dart';
 import 'home_artwork.dart';
 
@@ -8,113 +12,138 @@ class ProjectCard extends StatelessWidget {
     required this.title,
     required this.priceLabel,
     required this.ratingLabel,
-    required this.thumbnailRegion,
+    required this.thumbnail,
+    required this.onChain,
     required this.onTap,
     required this.onFavouriteTap,
     this.favourite = false,
-    this.scale = 1,
   });
+
   final String title;
   final String priceLabel;
   final String ratingLabel;
-  final Rect thumbnailRegion;
+  final String thumbnail;
+  final bool onChain;
   final VoidCallback onTap;
   final VoidCallback onFavouriteTap;
   final bool favourite;
-  final double scale;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        width: 130 * scale,
-        child: Material(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(11 * scale),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Container(
-              decoration: BoxDecoration(
-                  border: Border.all(color: const Color(0xFFEDF0F7)),
-                  borderRadius: BorderRadius.circular(11 * scale)),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    SizedBox(
-                        height: 88 * scale,
-                        child: Stack(children: <Widget>[
-                          Positioned.fill(
-                              child: ColoredBox(
-                            color: const Color(0xFFEDF1FA),
-                            child: Align(
-                                alignment: Alignment.topLeft,
-                                child: HomeArtwork(
-                                    region: thumbnailRegion, scale: scale)),
-                          )),
-                          Positioned(
-                            top: 6 * scale,
-                            right: 4 * scale,
-                            child: SizedBox(
-                              width: 32 * scale,
-                              height: 32 * scale,
-                              child: IconButton.filled(
-                                onPressed: onFavouriteTap,
-                                tooltip:
-                                    favourite ? 'Bỏ yêu thích' : 'Yêu thích',
-                                padding: EdgeInsets.zero,
-                                style: IconButton.styleFrom(
-                                    backgroundColor: Colors.white,
-                                    foregroundColor: const Color(0xFF0067FF)),
-                                icon: Icon(
-                                    favourite
-                                        ? Icons.favorite_rounded
-                                        : Icons.favorite_border_rounded,
-                                    size: 18 * scale),
+  Widget build(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final metadata = <Widget>[
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.star_rounded, size: 12, color: AppColors.warning),
+        const SizedBox(width: 2),
+        Flexible(child: Text(ratingLabel, style: AppTypography.labelSM)),
+      ]),
+      if (onChain)
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: AppColors.surfaceSecondary,
+            borderRadius: AppRadius.badge,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.check_circle,
+                  size: 11, color: AppColors.verified),
+              const SizedBox(width: 2),
+              Flexible(
+                child: Text('On-chain',
+                    style: AppTypography.labelSM
+                        .copyWith(color: AppColors.textPrimary)),
+              ),
+            ]),
+          ),
+        ),
+    ];
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: AppRadius.cardSM,
+        boxShadow: AppShadows.card,
+      ),
+      child: Material(
+        color: Colors.white.withValues(alpha: 0.91),
+        borderRadius: AppRadius.cardSM,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(3),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AspectRatio(
+                  aspectRatio: 1.85,
+                  child: ClipRRect(
+                    borderRadius: AppRadius.cardSM,
+                    child: Stack(children: [
+                      Positioned.fill(child: HomeArtwork(thumbnail)),
+                      Positioned(
+                        top: 0,
+                        right: 0,
+                        child: IconButton(
+                          onPressed: onFavouriteTap,
+                          tooltip: favourite ? 'Bỏ yêu thích' : 'Yêu thích',
+                          icon: DecoratedBox(
+                            decoration: const BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                            ),
+                            child: SizedBox.square(
+                              dimension: 23,
+                              child: Icon(
+                                favourite
+                                    ? Icons.favorite_rounded
+                                    : Icons.favorite_border_rounded,
+                                color: favourite
+                                    ? AppColors.error
+                                    : AppColors.textSecondary,
+                                size: 15,
                               ),
                             ),
                           ),
-                        ])),
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                          6 * scale, 8 * scale, 4 * scale, 10 * scale),
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(title,
-                                style: AppTypography.sized(12.5,
-                                        base: AppTypography.bodyLG)
-                                    .copyWith(
-                                  color: const Color(0xFF071330),
-                                  fontWeight: FontWeight.w600,
-                                  height: 1.35,
-                                )),
-                            SizedBox(height: 4 * scale),
-                            Text(priceLabel,
-                                style: AppTypography.sized(15,
-                                        base: AppTypography.price)
-                                    .copyWith(
-                                  color: const Color(0xFF0067FF),
-                                  height: 1.4,
-                                )),
-                            SizedBox(height: 5 * scale),
-                            Row(children: <Widget>[
-                              Icon(Icons.star_rounded,
-                                  color: const Color(0xFFFFB20A),
-                                  size: 16 * scale),
-                              SizedBox(width: 2 * scale),
-                              Flexible(
-                                  child: Text(ratingLabel,
-                                      style: AppTypography.sized(12,
-                                              base: AppTypography.bodyLG)
-                                          .copyWith(
-                                        color: const Color(0xFF657596),
-                                        height: 1.3,
-                                      ))),
-                            ]),
-                          ]),
-                    ),
-                  ]),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 4, 3, 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: 27 * textScale),
+                        child: Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.labelSM.copyWith(
+                              color: AppColors.textPrimary,
+                              fontWeight: FontWeight.w700,
+                              height: 1.18),
+                        ),
+                      ),
+                      Text(priceLabel,
+                          style:
+                              AppTypography.priceSmall.copyWith(height: 1.2)),
+                      const SizedBox(height: 3),
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 2,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: metadata,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ),
-      );
+      ),
+    );
+  }
 }

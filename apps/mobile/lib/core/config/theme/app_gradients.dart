@@ -24,6 +24,35 @@ class AppGradients {
     colors: <Color>[AppColors.brandCobaltDeep, AppColors.brandCobalt],
   );
 
+  static const LinearGradient homeHero = LinearGradient(
+    colors: [Color(0xFF061C57), Color(0xFF0344BF), Color(0xFF08235F)],
+    begin: Alignment.bottomLeft,
+    end: Alignment.topRight,
+  );
+
+  static const LinearGradient homeBackground = LinearGradient(
+    colors: [Color(0x59FFFFFF), Color(0x35FFFFFF), Color(0x1FFFFFFF)],
+    stops: [0, 0.29, 1],
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+  );
+
+  static const LinearGradient homeHire = LinearGradient(
+    colors: [
+      AppColors.brandCobaltCyan,
+      AppColors.primary,
+      AppColors.brandCobaltDeep
+    ],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  static const LinearGradient homeBuy = LinearGradient(
+    colors: [Color(0xFFF4F8FF), Color(0xFFC9DCF8)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
   static const LinearGradient wallet = LinearGradient(
     colors: [AppColors.walletNavy, AppColors.darkBgMid],
     begin: Alignment.topLeft,

@@ -24,6 +24,7 @@ flutter:
   assets:
     - assets/images/backgroundwelcome.png
     - assets/images/home_reference.png
+    - assets/images/home/
     - assets/images/product_reference.png
     - assets/images/jobs_reference.png
     - assets/images/backgroundlogin.png
