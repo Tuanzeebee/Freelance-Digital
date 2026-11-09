@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/config/theme/app_radius.dart';
+import '../../../../core/config/theme/app_shadows.dart';
 import '../../../../core/config/theme/app_typography.dart';
 import '../../../../core/config/theme/ref_tokens.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../shared/widgets/app_text.dart';
 import '../../data/marketplace_preview.dart';
 import 'asset_thumb.dart';
 
-/// Home's `ProjectCard` laid out for a grid: same radius, border, image
-/// ground, favourite button and text; the last line shows type, licence and
-/// the on-chain tick instead of a rating the API does not have.
 class MarketAssetCard extends StatelessWidget {
   const MarketAssetCard(
     this.asset, {
@@ -18,6 +18,7 @@ class MarketAssetCard extends StatelessWidget {
     required this.favourite,
     required this.onFavouriteTap,
   });
+
   final MarketAsset asset;
   final double scale;
   final VoidCallback onTap;
@@ -27,90 +28,110 @@ class MarketAssetCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = scale;
-    final radius = BorderRadius.circular(11 * s);
-    return Material(
-      color: Colors.white,
-      borderRadius: radius,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          decoration: BoxDecoration(
-              border: Border.all(color: RefTokens.cardBorder),
-              borderRadius: radius),
+    final titleHeight = MediaQuery.textScalerOf(context).scale(14) * 2.5;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: AppRadius.cardMD,
+        boxShadow: AppShadows.card,
+      ),
+      child: Material(
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.cardMD,
+          side: const BorderSide(color: RefTokens.cardBorder),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AspectRatio(
-                aspectRatio: 130 / 88,
+                aspectRatio: 2.14,
                 child: Stack(children: [
-                  Positioned.fill(child: AssetThumb(asset.kind, scale: s)),
+                  Positioned.fill(
+                    child: AssetThumb(asset.kind,
+                        scale: s, coverAsset: asset.coverAsset),
+                  ),
                   Positioned(
-                    top: 6 * s,
-                    right: 4 * s,
-                    child: SizedBox(
-                      width: 32 * s,
-                      height: 32 * s,
-                      child: IconButton.filled(
-                        onPressed: onFavouriteTap,
-                        tooltip: favourite ? 'Bỏ yêu thích' : 'Yêu thích',
-                        padding: EdgeInsets.zero,
-                        style: IconButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: RefTokens.blue),
-                        icon: Icon(
-                            favourite
-                                ? Icons.favorite_rounded
-                                : Icons.favorite_border_rounded,
-                            size: 18 * s),
+                    top: 0,
+                    right: 1 * s,
+                    child: IconButton(
+                      onPressed: onFavouriteTap,
+                      tooltip: favourite ? 'Bỏ yêu thích' : 'Yêu thích',
+                      constraints:
+                          const BoxConstraints.tightFor(width: 44, height: 44),
+                      padding: EdgeInsets.zero,
+                      icon: CircleAvatar(
+                        radius: 16,
+                        backgroundColor: Colors.white,
+                        foregroundColor:
+                            favourite ? RefTokens.blue : RefTokens.ink,
+                        child: Icon(
+                          favourite
+                              ? Icons.favorite_rounded
+                              : Icons.favorite_border_rounded,
+                          size: 18,
+                        ),
                       ),
                     ),
                   ),
                 ]),
               ),
               Padding(
-                padding: EdgeInsets.fromLTRB(6 * s, 8 * s, 4 * s, 10 * s),
+                padding: EdgeInsets.fromLTRB(11 * s, 8 * s, 11 * s, 8 * s),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(asset.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.sized(12.5,
-                                base: AppTypography.bodyLG)
-                            .copyWith(
-                          color: RefTokens.ink,
-                          fontWeight: FontWeight.w600,
-                          height: 1.35,
-                        )),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: titleHeight),
+                      child: Row(children: [
+                        Expanded(
+                          child: AppText(asset.title,
+                              maxLines: 2,
+                              style:
+                                  AppTypography.labelLG.copyWith(height: 1.25),
+                              weight: FontWeight.w700,
+                              color: RefTokens.ink),
+                        ),
+                        if (asset.onchain) ...[
+                          const SizedBox(width: 4),
+                          const Icon(Icons.verified_rounded,
+                              size: 15, color: RefTokens.blue),
+                        ],
+                      ]),
+                    ),
+                    SizedBox(height: 3 * s),
+                    AppText.price(formatVnd(asset.priceVnd),
+                        color: RefTokens.blue),
                     SizedBox(height: 4 * s),
-                    Text(formatVnd(asset.priceVnd),
-                        style:
-                            AppTypography.sized(15, base: AppTypography.price)
-                                .copyWith(color: RefTokens.blue, height: 1.4)),
-                    SizedBox(height: 5 * s),
-                    Row(children: [
-                      Icon(asset.kind.icon,
-                          size: 16 * s, color: RefTokens.cardMeta),
-                      SizedBox(width: 2 * s),
-                      Flexible(
-                        child: Text(
-                            '${asset.kind.shortLabel} • ${asset.license.label}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.sized(12,
-                                    base: AppTypography.bodyLG)
-                                .copyWith(
-                                    color: RefTokens.cardMeta, height: 1.3)),
-                      ),
-                      if (asset.onchain) ...[
-                        SizedBox(width: 4 * s),
-                        Icon(Icons.verified_rounded,
-                            size: 14 * s,
-                            color: RefTokens.blue,
-                            semanticLabel: 'Đã đăng ký on-chain'),
-                      ],
+                    Wrap(spacing: 10 * s, runSpacing: 2, children: [
+                      _AssetMeta(asset.kind.icon, asset.kind.shortLabel),
+                      _AssetMeta(
+                          Icons.description_outlined, asset.license.label),
                     ]),
+                    if (asset.onchain) ...[
+                      SizedBox(height: 6 * s),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: RefTokens.successBg,
+                          borderRadius: AppRadius.badge,
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                              horizontal: 8 * s, vertical: 4 * s),
+                          child: const Row(children: [
+                            Icon(Icons.link_rounded,
+                                size: 14, color: RefTokens.successInk),
+                            SizedBox(width: 5),
+                            Flexible(
+                              child: AppText.labelSM('Đã đăng ký on-chain',
+                                  color: RefTokens.successInk),
+                            ),
+                          ]),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -120,4 +141,26 @@ class MarketAssetCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _AssetMeta extends StatelessWidget {
+  const _AssetMeta(this.icon, this.label);
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: RefTokens.cardMeta),
+          const SizedBox(width: 4),
+          Flexible(
+            child: AppText(label,
+                style: AppTypography.labelSM,
+                weight: FontWeight.w400,
+                color: RefTokens.cardMeta),
+          ),
+        ],
+      );
 }

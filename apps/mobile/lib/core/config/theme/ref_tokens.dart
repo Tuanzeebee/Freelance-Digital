@@ -30,6 +30,7 @@ abstract final class RefTokens {
   static const tagText = Color(0xFF536589);
   static const successBg = Color(0xFFE4F9EF);
   static const successText = Color(0xFF00A875);
+  static const successInk = Color(0xFF087B48);
   static const outlineBorder = Color(0xFF8FBDFF);
   static const statDivider = Color(0xFFE5EAF3);
   static const barBorder = Color(0xFFF0F3F8);

@@ -1,139 +1,13 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/config/theme/app_radius.dart';
+import '../../../../core/config/theme/app_typography.dart';
 import '../../../../core/config/theme/ref_tokens.dart';
-import '../../../../shared/widgets/ref_widgets.dart';
+import '../../../../shared/widgets/app_text.dart';
+import '../../../../shared/widgets/prova_logo.dart';
 import '../../data/orders_preview.dart';
-
-/// Order screens on the Product detail template (frame 353): white page,
-/// round Back + title, content at 20 × scale, template bottom bar.
-class RefOrderScaffold extends StatelessWidget {
-  const RefOrderScaffold({
-    super.key,
-    required this.scale,
-    required this.title,
-    required this.fallback,
-    required this.children,
-    this.actions = const [],
-    this.bottom,
-  });
-  final double scale;
-  final String title;
-  final String fallback;
-  final List<Widget> children;
-  final List<Widget> actions;
-  final Widget? bottom;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = scale;
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: RefTokens.maxWidth),
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(
-                20 * s,
-                math.max(46 * s, MediaQuery.paddingOf(context).top),
-                20 * s,
-                16 * s +
-                    (bottom == null
-                        ? MediaQuery.paddingOf(context).bottom
-                        : 0)),
-            children: [
-              RefHeader(
-                  scale: s, title: title, fallback: fallback, actions: actions),
-              SizedBox(height: 12 * s),
-              ...children,
-            ],
-          ),
-        ),
-      ),
-      bottomNavigationBar:
-          bottom == null ? null : RefBottomBar(scale: s, child: bottom!),
-    );
-  }
-}
-
-/// Status badge in the shape of the template's "-26%" badge.
-class OrderBadge extends StatelessWidget {
-  const OrderBadge(this.status, {super.key, required this.scale, this.label});
-  final OrderStatus status;
-  final double scale;
-
-  /// Overrides the status name (e.g. "Chờ chuyển khoản").
-  final String? label;
-
-  static (Color, Color) colors(OrderTone tone) => switch (tone) {
-        OrderTone.progress || OrderTone.info => (
-            RefTokens.panelBg,
-            RefTokens.blue
-          ),
-        OrderTone.success => (RefTokens.successBg, RefTokens.successText),
-        OrderTone.warn => (RefTokens.warnBg, RefTokens.warnText),
-        OrderTone.neutral => (RefTokens.tagBg, RefTokens.tagText),
-      };
-
-  @override
-  Widget build(BuildContext context) {
-    final (bg, fg) = colors(status.tone);
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 8 * scale, vertical: 3 * scale),
-      decoration: BoxDecoration(
-          color: bg, borderRadius: BorderRadius.circular(5 * scale)),
-      child: Text(label ?? status.label,
-          style: RefTokens.text(12, color: fg, weight: FontWeight.w600)),
-    );
-  }
-}
-
-/// One-line note in the trust-panel ground (or the warning ground).
-class RefNote extends StatelessWidget {
-  const RefNote(this.text,
-      {super.key, required this.icon, required this.scale, this.warn = false});
-  final String text;
-  final IconData icon;
-  final double scale;
-  final bool warn;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = warn ? RefTokens.warnText : RefTokens.ink;
-    return Container(
-      padding:
-          EdgeInsets.symmetric(vertical: 12 * scale, horizontal: 13 * scale),
-      decoration: BoxDecoration(
-          color: warn ? RefTokens.warnBg : RefTokens.panelBg,
-          borderRadius: BorderRadius.circular(13 * scale)),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon,
-            size: 20 * scale,
-            color: warn ? RefTokens.warnText : RefTokens.blue),
-        SizedBox(width: 9 * scale),
-        Expanded(
-            child:
-                Text(text, style: RefTokens.text(12, color: fg, height: 1.5))),
-      ]),
-    );
-  }
-}
-
-/// Section title, as the template's "Mô tả sản phẩm" (14 / w700).
-class RefSectionTitle extends StatelessWidget {
-  const RefSectionTitle(this.text, {super.key, required this.scale});
-  final String text;
-  final double scale;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.only(bottom: 9 * scale),
-        child: Text(text, style: RefTokens.text(14, weight: FontWeight.w700)),
-      );
-}
 
 /// White card with the template card border holding label/value rows.
 class RefInfoCard extends StatelessWidget {
@@ -196,21 +70,46 @@ class RefInfoRow extends StatelessWidget {
             ),
           ),
           if (copy != null)
-            IconButton(
-              tooltip: 'Sao chép ${label.toLowerCase()}',
-              icon: Icon(Icons.content_copy_rounded,
-                  size: 17 * s, color: RefTokens.blue),
-              onPressed: () async {
-                await Clipboard.setData(ClipboardData(text: copy!));
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(SnackBar(
-                      content: Text('Đã sao chép ${label.toLowerCase()}')));
-              },
-            ),
+            OrderCopyButton(label: label, value: copy!, iconSize: 17 * s),
         ]),
       ),
+    );
+  }
+}
+
+class OrderCopyButton extends StatelessWidget {
+  const OrderCopyButton({
+    super.key,
+    required this.label,
+    required this.value,
+    this.iconSize = 20,
+    this.backgroundColor,
+  });
+
+  final String label;
+  final String value;
+  final double iconSize;
+  final Color? backgroundColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final field = label.toLowerCase();
+    return IconButton(
+      tooltip: 'Sao chép $field',
+      icon: Icon(Icons.content_copy_rounded, size: iconSize),
+      style: IconButton.styleFrom(
+        minimumSize: const Size.square(44),
+        padding: EdgeInsets.zero,
+        foregroundColor: RefTokens.blue,
+        backgroundColor: backgroundColor,
+      ),
+      onPressed: () async {
+        await Clipboard.setData(ClipboardData(text: value));
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text('Đã sao chép $field')));
+      },
     );
   }
 }
@@ -245,5 +144,107 @@ class RefTextAction extends StatelessWidget {
           ],
           Flexible(child: Text(label, textAlign: TextAlign.center)),
         ]),
+      );
+}
+
+class OrderPageHeader extends StatelessWidget {
+  const OrderPageHeader(
+      {super.key,
+      required this.title,
+      required this.scale,
+      required this.fallback,
+      this.titleStyle,
+      this.trailing});
+  final String title;
+  final double scale;
+  final String fallback;
+  final TextStyle? titleStyle;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            IconButton(
+              tooltip: 'Quay lại',
+              onPressed: () =>
+                  context.canPop() ? context.pop() : context.go(fallback),
+              style: IconButton.styleFrom(
+                backgroundColor: RefTokens.panelBg,
+                foregroundColor: RefTokens.ink,
+                minimumSize: const Size.square(44),
+                shape: RoundedRectangleBorder(borderRadius: AppRadius.cardSM),
+              ),
+              icon: const Icon(Icons.chevron_left_rounded, size: 26),
+            ),
+            SizedBox(width: 24 * scale),
+            ProvaWordmark(
+              markSize: 32 * scale,
+              textStyle: AppTypography.headingXL,
+            ),
+            if (trailing != null) ...[const Spacer(), trailing!],
+          ]),
+          SizedBox(height: 8 * scale),
+          Semantics(
+            header: true,
+            child: AppText(title,
+                style: (titleStyle ?? AppTypography.displayLarge)
+                    .copyWith(height: 1.05),
+                color: RefTokens.ink),
+          ),
+        ],
+      );
+}
+
+class OrderStatusChip extends StatelessWidget {
+  const OrderStatusChip(this.status,
+      {super.key, this.label, this.icon, this.foregroundColor});
+  final OrderStatus status;
+  final IconData? icon;
+  final Color? foregroundColor;
+
+  /// Overrides the status name (e.g. "Chờ chuyển khoản" on checkout).
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = foregroundColor ?? status.tone.foreground;
+    final text = AppText.labelSM(label ?? status.label, color: fg, maxLines: 2);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: status.tone.background,
+        borderRadius: AppRadius.badge,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: icon == null
+            ? text
+            : Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon, size: 17, color: fg),
+                const SizedBox(width: 5),
+                Flexible(child: text),
+              ]),
+      ),
+    );
+  }
+}
+
+/// Square kind tile used in order lists.
+class KindTile extends StatelessWidget {
+  const KindTile(this.icon, this.color, {super.key, this.size = 48});
+  final IconData icon;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: .1),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        child: Icon(icon, color: color, size: size * .46),
       );
 }

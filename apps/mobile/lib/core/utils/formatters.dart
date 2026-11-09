@@ -13,6 +13,10 @@ String formatDate(DateTime d) => '${_two(d.day)}/${_two(d.month)}/${d.year}';
 String formatDayTime(DateTime d) =>
     '${_two(d.day)}/${_two(d.month)} ${_two(d.hour)}:${_two(d.minute)}';
 
+/// `13/11/2026 14:05`.
+String formatDateTime(DateTime d) =>
+    '${formatDate(d)} ${_two(d.hour)}:${_two(d.minute)}';
+
 /// Payment countdown: `14:52`, or `1:04:09` past an hour; never negative.
 String formatCountdown(Duration left) {
   final s = left.isNegative ? 0 : left.inSeconds;

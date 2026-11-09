@@ -304,6 +304,7 @@ List<RouteBase> _routes(
     GoRoute(
       path: RouteNames.marketplace,
       builder: (_, state) => MarketplaceScreen(
+        inbox: inbox,
         initialQuery: state.uri.queryParameters['q'] ?? '',
         initialKind: AssetKind.fromApi(state.uri.queryParameters['type']),
       ),
@@ -326,7 +327,10 @@ List<RouteBase> _routes(
               ? RouteNames.orders
               : null,
       builder: (_, state) => OrderDetailScreen(
-          orders: orders, order: orders.find(state.pathParameters['orderId'])!),
+        orders: orders,
+        order: orders.find(state.pathParameters['orderId'])!,
+        inbox: inbox,
+      ),
     ),
     GoRoute(
       path: RouteNames.nftOwnership,

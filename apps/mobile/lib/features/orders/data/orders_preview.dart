@@ -82,7 +82,7 @@ class Order {
     this.fundedAt,
     this.completedAt,
     this.caseNo,
-    this.chatId = 'devstudio',
+    this.chatId,
     List<OrderEvent>? events,
   }) : events = events ?? [];
 
@@ -100,8 +100,8 @@ class Order {
   DateTime? completedAt;
   String? caseNo;
 
-  /// Conversation with [counterpart] in the inbox preview.
-  final String chatId;
+  /// Existing conversation with [counterpart], when one is seeded.
+  final String? chatId;
   final List<OrderEvent> events;
 
   static const claimWindowDays = 7;
@@ -151,6 +151,7 @@ class OrdersPreview extends ChangeNotifier {
       counterpart: asset.seller,
       createdAt: now,
       status: OrderStatus.awaitingPayment,
+      chatId: asset.id == 'a1' ? 'devstudio' : null,
       payment: QrPayment(
         bank: 'MB Bank',
         accountNo: '0801 2846 1937',

@@ -1,25 +1,30 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/theme/app_colors.dart';
+import '../../../core/config/theme/app_typography.dart';
 import '../../../core/config/theme/ref_tokens.dart';
 import '../../../core/router/route_names.dart';
+import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/ref_widgets.dart';
+import '../../home/presentation/widgets/bottom_nav_bar.dart';
+import '../../home/presentation/widgets/home_app_bar.dart';
+import '../../inbox/data/inbox_preview.dart';
 import '../data/marketplace_preview.dart';
 import 'widgets/market_asset_card.dart';
 
-/// Browse and search listed assets (web: AssetMarketplaceView +
-/// AssetSearchView), drawn with the Home template (`RefTokens`).
+/// Browse and search listed assets.
 class MarketplaceScreen extends StatefulWidget {
   MarketplaceScreen({
     super.key,
+    required this.inbox,
     this.initialQuery = '',
     this.initialKind,
     List<MarketAsset>? assets,
   }) : assets = assets ?? MarketplacePreview.assets;
 
   final String initialQuery;
+  final InboxPreview inbox;
   final AssetKind? initialKind;
   final List<MarketAsset> assets;
 
@@ -29,13 +34,20 @@ class MarketplaceScreen extends StatefulWidget {
 
 class _MarketplaceScreenState extends State<MarketplaceScreen> {
   late final _search = TextEditingController(text: widget.initialQuery);
-  late var _filter =
-      MarketFilter(query: widget.initialQuery, kind: widget.initialKind);
+  final _scroll = ScrollController();
+  late var _filter = MarketFilter(
+    query: widget.initialQuery,
+    kind: widget.initialKind,
+    sort: widget.initialQuery.trim().isEmpty
+        ? MarketSort.newest
+        : MarketSort.relevance,
+  );
   final _favourites = <String>{};
 
   @override
   void dispose() {
     _search.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -46,94 +58,166 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     _set(MarketFilter(sort: _filter.sort));
   }
 
+  void _openTab(int index) {
+    const paths = [
+      RouteNames.home,
+      RouteNames.marketplace,
+      RouteNames.wallet,
+      RouteNames.inbox,
+      RouteNames.profile,
+    ];
+    if (paths[index] == RouteNames.marketplace) {
+      _scroll.animateTo(0,
+          duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+    } else {
+      context.go(paths[index]);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final s = RefTokens.scale(context);
-    final inset = EdgeInsets.symmetric(horizontal: 20 * s);
+    final s = RefTokens.scale(context, frame: 430);
+    final inset = EdgeInsets.symmetric(horizontal: 17 * s);
+    final gridInset = EdgeInsets.symmetric(horizontal: 12 * s);
     final hits = _filter.apply(widget.assets);
     final rows = (hits.length / 2).ceil();
-    final padding = MediaQuery.paddingOf(context);
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surfaceSecondary,
+      bottomNavigationBar: HomeBottomNav(
+        scale: RefTokens.scale(context),
+        currentIndex: 1,
+        onTap: _openTab,
+      ),
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: RefTokens.maxWidth),
-          child: CustomScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            slivers: [
-              SliverPadding(
-                padding: EdgeInsets.only(top: math.max(46 * s, padding.top)),
-                sliver: SliverToBoxAdapter(
-                  child: Padding(
-                    padding: inset,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        RefHeader(scale: s, fallback: RouteNames.home),
-                        SizedBox(height: 12 * s),
-                        RefSearchField(
-                          controller: _search,
-                          scale: s,
-                          hint: 'Tìm kiếm mã nguồn, template, ứng dụng...',
-                          onChanged: (q) => _set(_filter.copyWith(query: q)),
-                          suffix: IconButton(
-                            tooltip: 'Bộ lọc',
-                            onPressed: () => _openFilters(s),
-                            icon: Icon(Icons.tune_rounded,
-                                size: 21 * s, color: RefTokens.iconMuted),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              SliverToBoxAdapter(child: SizedBox(height: 12 * s)),
-              SliverToBoxAdapter(child: _kindChips(s, inset)),
-              SliverToBoxAdapter(child: SizedBox(height: 17 * s)),
-              SliverToBoxAdapter(child: _resultBar(s, inset, hits.length)),
-              if (hits.isEmpty)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: _Empty(
-                    scale: s,
-                    canClear: _filter.query.isNotEmpty ||
-                        _filter.kind != null ||
-                        _filter.sheetCount > 0,
-                    onClear: _clearAll,
-                  ),
-                )
-              else
+          child: SafeArea(
+            bottom: false,
+            child: CustomScrollView(
+              controller: _scroll,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              slivers: [
                 SliverPadding(
-                  padding: inset.copyWith(
-                      top: 13 * s, bottom: 24 * s + padding.bottom),
-                  sliver: SliverList.builder(
-                    itemCount: rows,
-                    itemBuilder: (context, row) => Padding(
-                      padding:
-                          EdgeInsets.only(bottom: row == rows - 1 ? 0 : 10 * s),
-                      child: IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (var c = 0; c < 2; c++) ...[
-                              if (c > 0) SizedBox(width: 10 * s),
-                              Expanded(
-                                child: row * 2 + c < hits.length
-                                    ? _card(hits[row * 2 + c], s)
-                                    : const SizedBox.shrink(),
-                              ),
-                            ],
-                          ],
-                        ),
+                  padding: EdgeInsets.only(top: 5 * s),
+                  sliver: SliverToBoxAdapter(
+                    child: Padding(
+                      padding: inset,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ListenableBuilder(
+                            listenable: widget.inbox,
+                            builder: (context, _) => HomeAppBar(
+                              scale: s,
+                              hasUnreadNotifications:
+                                  widget.inbox.unreadNotifications > 0,
+                              onOpenNotifications: () =>
+                                  context.push(RouteNames.notifications),
+                              onOpenProfile: () =>
+                                  context.go(RouteNames.profile),
+                              onBack: () => context.canPop()
+                                  ? context.pop()
+                                  : context.go(RouteNames.home),
+                            ),
+                          ),
+                          SizedBox(height: 6 * s),
+                          Semantics(
+                            header: true,
+                            child: const AppText.headingXL('Prova Marketplace',
+                                color: RefTokens.ink, weight: FontWeight.w800),
+                          ),
+                          const AppText.body(
+                            'Chợ tài sản số cho mã nguồn, template, ứng dụng và '
+                            'workflow — xác thực on-chain, giao dịch an toàn.',
+                            color: RefTokens.cardMeta,
+                          ),
+                          SizedBox(height: 10 * s),
+                          _searchField(s),
+                        ],
                       ),
                     ),
                   ),
                 ),
-            ],
+                SliverToBoxAdapter(child: _kindChips(s, inset)),
+                SliverToBoxAdapter(
+                    child: _resultBar(s, gridInset, hits.length)),
+                if (hits.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: _Empty(
+                      scale: s,
+                      canClear: _filter.query.isNotEmpty ||
+                          _filter.kind != null ||
+                          _filter.sheetCount > 0,
+                      onClear: _clearAll,
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: gridInset.copyWith(bottom: 14 * s),
+                    sliver: SliverList.builder(
+                      itemCount: rows,
+                      itemBuilder: (context, row) => Padding(
+                        padding: EdgeInsets.only(
+                            bottom: row == rows - 1 ? 0 : 11 * s),
+                        child: IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (var c = 0; c < 2; c++) ...[
+                                if (c > 0) SizedBox(width: 12 * s),
+                                Expanded(
+                                  child: row * 2 + c < hits.length
+                                      ? _card(hits[row * 2 + c], s)
+                                      : const SizedBox.shrink(),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _searchField(double s) {
+    OutlineInputBorder border(Color color) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(30),
+          borderSide: BorderSide(color: color),
+        );
+    return TextField(
+      controller: _search,
+      textInputAction: TextInputAction.search,
+      onChanged: (query) => _set(_filter.copyWith(query: query)),
+      style: AppTypography.bodyMD,
+      decoration: InputDecoration(
+        isDense: true,
+        filled: true,
+        fillColor: RefTokens.searchFill,
+        hintText: 'Tìm kiếm mã nguồn, template, ứng dụng...',
+        hintStyle: AppTypography.bodyMD.copyWith(color: RefTokens.iconMuted),
+        contentPadding: EdgeInsets.symmetric(vertical: 10 * s),
+        prefixIcon:
+            const Icon(Icons.search_rounded, color: RefTokens.iconMuted),
+        prefixIconConstraints: const BoxConstraints(minWidth: 44),
+        suffixIconConstraints:
+            const BoxConstraints(minWidth: 44, minHeight: 44),
+        suffixIcon: IconButton(
+          tooltip: 'Bộ lọc',
+          onPressed: () => _openFilters(s),
+          icon: Icon(Icons.tune_rounded,
+              size: 22,
+              color: _filter.sheetCount == 0 ? RefTokens.ink : RefTokens.blue),
+        ),
+        enabledBorder: border(RefTokens.searchBorder),
+        focusedBorder: border(RefTokens.blue),
       ),
     );
   }
@@ -157,13 +241,28 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
       child: Row(children: [
         for (final (i, kind) in kinds.indexed)
           Padding(
-            padding: EdgeInsets.only(right: i == kinds.length - 1 ? 0 : 8 * s),
-            child: RefChip(
-              label: kind?.shortLabel ?? 'Tất cả',
-              width: i == 0 ? 86 : 83,
+            padding: EdgeInsets.only(right: i == kinds.length - 1 ? 0 : 6 * s),
+            child: Semantics(
               selected: _filter.kind == kind,
-              scale: s,
-              onTap: () => _set(_filter.copyWith(kind: () => kind)),
+              child: TextButton(
+                onPressed: () => _set(_filter.copyWith(kind: () => kind)),
+                style: TextButton.styleFrom(
+                  minimumSize: Size(56 * s, 32 * s),
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                  visualDensity: VisualDensity.standard,
+                  padding:
+                      EdgeInsets.symmetric(horizontal: 12 * s, vertical: 5),
+                  foregroundColor:
+                      _filter.kind == kind ? Colors.white : RefTokens.ink,
+                  backgroundColor: _filter.kind == kind ? RefTokens.blue : null,
+                  side: BorderSide(
+                      color: _filter.kind == kind
+                          ? Colors.transparent
+                          : RefTokens.searchBorder),
+                  textStyle: AppTypography.bodySM,
+                ),
+                child: Text(kind?.shortLabel ?? 'Tất cả'),
+              ),
             ),
           ),
       ]),
@@ -190,8 +289,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
             child: Semantics(
               liveRegion: true,
               child: Text('$total sản phẩm',
-                  style: RefTokens.text(16,
-                      weight: FontWeight.w700, height: 1.375)),
+                  style: AppTypography.price.copyWith(color: RefTokens.ink)),
             ),
           ),
           Flexible(
@@ -203,11 +301,10 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                   constraints: const BoxConstraints(minHeight: 44),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Flexible(
-                      child: Text(_filter.sort.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: RefTokens.text(12, color: RefTokens.blue)),
-                    ),
+                        child: Wrap(spacing: 4, children: [
+                      const AppText.bodySM('Sắp xếp:', color: RefTokens.ink),
+                      AppText.label(_filter.sort.label, color: RefTokens.blue),
+                    ])),
                     SizedBox(width: 4 * s),
                     Icon(Icons.expand_more_rounded,
                         size: 14 * s, color: RefTokens.blue),
@@ -267,7 +364,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
         ]),
       ),
     );
-    if (sort != null) _set(_filter.copyWith(sort: sort));
+    if (mounted && sort != null) _set(_filter.copyWith(sort: sort));
   }
 
   Future<void> _openFilters(double s) async {
@@ -279,7 +376,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
       builder: (_) =>
           _FilterSheet(filter: _filter, assets: widget.assets, scale: s),
     );
-    if (next != null) _set(next);
+    if (mounted && next != null) _set(next);
   }
 }
 

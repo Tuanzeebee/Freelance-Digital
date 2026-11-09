@@ -116,8 +116,9 @@ class InboxPreview extends ChangeNotifier {
 
   final _readNotifications = <PreviewNotification>{};
 
-  List<PreviewConversation> get conversations =>
-      List.unmodifiable(_conversations);
+  List<PreviewConversation> get conversations => List.unmodifiable(
+        _conversations.where((conversation) => conversation._messages.isNotEmpty),
+      );
   int get unreadNotifications =>
       notifications.length - _readNotifications.length;
 
@@ -126,6 +127,33 @@ class InboxPreview extends ChangeNotifier {
       if (conversation.id == id) return conversation;
     }
     return null;
+  }
+
+  /// Opens a local thread. Draft conversations appear in the inbox on send.
+  PreviewConversation openConversation({
+    required String id,
+    required String name,
+    required String subject,
+  }) {
+    final existing = conversation(id);
+    if (existing != null) return existing;
+
+    final initials = name
+        .split(RegExp(r'\s+'))
+        .where((word) => word.isNotEmpty)
+        .take(2)
+        .map((word) => String.fromCharCode(word.runes.first))
+        .join()
+        .toUpperCase();
+    final thread = PreviewConversation(
+      id: id,
+      name: name,
+      initials: initials,
+      subject: subject,
+      messages: const [],
+    );
+    _conversations.add(thread);
+    return thread;
   }
 
   bool isRead(PreviewNotification notification) =>

@@ -5,9 +5,11 @@ import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
 import 'package:freelance_digital_mobile/core/router/app_router.dart';
 import 'package:freelance_digital_mobile/core/router/route_names.dart';
 import 'package:freelance_digital_mobile/core/utils/formatters.dart';
+import 'package:freelance_digital_mobile/features/home/presentation/widgets/bottom_nav_bar.dart';
 import 'package:freelance_digital_mobile/features/marketplace/data/marketplace_preview.dart';
 import 'package:freelance_digital_mobile/features/marketplace/presentation/marketplace_screen.dart';
 import 'package:freelance_digital_mobile/features/marketplace/presentation/widgets/market_asset_card.dart';
+import 'package:freelance_digital_mobile/shared/widgets/prova_logo.dart';
 
 final _assets = MarketplacePreview.assets;
 
@@ -55,7 +57,7 @@ void main() {
             .id,
         'a6');
     final newest = const MarketFilter(sort: MarketSort.newest).apply(_assets);
-    expect(newest.first.id, 'a8');
+    expect(newest.first.id, 'a1');
     expect(PriceBand.to1m.contains(1000000), isFalse);
     expect(PriceBand.to2m.contains(1000000), isTrue);
     expect(
@@ -72,6 +74,11 @@ void main() {
     await _pump(tester, RouteNames.marketplace);
     expect(find.byType(MarketplaceScreen), findsOneWidget);
     expect(find.byTooltip('Quay lại'), findsOneWidget);
+    expect(find.byType(ProvaLogoMark), findsOneWidget);
+    expect(find.text('Prova Marketplace'), findsOneWidget);
+    expect(find.byTooltip('Thông báo'), findsOneWidget);
+    final nav = tester.widget<HomeBottomNav>(find.byType(HomeBottomNav));
+    expect(nav.currentIndex, 1);
     expect(find.text('${_assets.length} sản phẩm'), findsOneWidget);
     expect(find.byType(MarketAssetCard), findsWidgets);
 
@@ -98,11 +105,49 @@ void main() {
   testWidgets('Card shows type, licence, on-chain tick and toggles favourite',
       (tester) async {
     await _pump(tester, RouteNames.marketplacePath(query: 'laravel'));
-    expect(find.text('Mã nguồn • Thương mại'), findsOneWidget);
+    final card = find.byType(MarketAssetCard);
+    expect(find.descendant(of: card, matching: find.text('Mã nguồn')),
+        findsOneWidget);
+    expect(find.text('Thương mại'), findsOneWidget);
+    expect(find.text('Đã đăng ký on-chain'), findsOneWidget);
     expect(find.byIcon(Icons.verified_rounded), findsOneWidget);
+    expect(tester.getSize(find.byTooltip('Yêu thích')).shortestSide,
+        greaterThanOrEqualTo(44));
     await tester.tap(find.byTooltip('Yêu thích'));
     await tester.pump();
     expect(find.byTooltip('Bỏ yêu thích'), findsOneWidget);
+  });
+
+  testWidgets('Default browse shows the four illustrated covers first',
+      (tester) async {
+    await _pump(tester, RouteNames.marketplace);
+    expect(find.text('Mới nhất'), findsOneWidget);
+    final cards = find.byType(MarketAssetCard);
+    expect(
+        tester
+            .widgetList<MarketAssetCard>(cards)
+            .take(4)
+            .map((c) => c.asset.id),
+        ['a1', 'a2', 'a3', 'a5']);
+    expect(find.descendant(of: cards.at(3), matching: find.byType(Image)),
+        findsOneWidget);
+    expect(
+        tester.getTopLeft(cards.first).dy, tester.getTopLeft(cards.at(1)).dy);
+    expect(tester.getTopLeft(cards.at(2)).dy,
+        greaterThan(tester.getTopLeft(cards.first).dy));
+  });
+
+  testWidgets('Marketplace opens shared notifications and Wallet',
+      (tester) async {
+    final router = await _pump(tester, RouteNames.marketplace);
+    await tester.tap(find.byTooltip('Thông báo'));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, RouteNames.notifications);
+    router.pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ví'));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, RouteNames.wallet);
   });
 
   testWidgets('Deep link opens on the query and type', (tester) async {
@@ -110,6 +155,8 @@ void main() {
         RouteNames.marketplacePath(query: 'fiber', type: 'source_code'));
     expect(find.text('1 sản phẩm'), findsOneWidget);
     expect(find.text('API thanh toán VietQR mẫu (Go + Fiber)'), findsOneWidget);
+    expect(find.byType(Image), findsNothing);
+    expect(find.text('Đã đăng ký on-chain'), findsOneWidget);
   });
 
   testWidgets('Filter sheet previews the count, applies and clears chips',
@@ -124,7 +171,7 @@ void main() {
     await tester.tap(find.text('Xem $onchain kết quả'));
     await tester.pumpAndSettle();
     expect(find.text('$onchain sản phẩm'), findsOneWidget);
-    expect(find.text('Đã đăng ký on-chain'), findsOneWidget);
+    expect(find.text('Đã đăng ký on-chain'), findsWidgets);
 
     await tester.tap(find.byTooltip('Bỏ lọc Đã đăng ký on-chain'));
     await tester.pumpAndSettle();
@@ -134,7 +181,7 @@ void main() {
 
   testWidgets('Sort sheet reorders by price', (tester) async {
     await _pump(tester, RouteNames.marketplace);
-    await tester.tap(find.text('Liên quan nhất'));
+    await tester.tap(find.text('Mới nhất'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Giá tăng dần'));
     await tester.pumpAndSettle();
@@ -167,10 +214,17 @@ void main() {
     const Size(700, 1000)
   ]) {
     testWidgets('No overflow at $size with 1.5× text', (tester) async {
-      await _pump(tester, RouteNames.marketplace, size: size, text: 1.5);
-      await tester.tap(find.byTooltip('Bộ lọc'));
+      final router =
+          await _pump(tester, RouteNames.marketplace, size: size, text: 1.5);
+      tester.view.padding = const FakeViewPadding(top: 47, bottom: 34);
+      await tester.pump();
+      final filters = find.byTooltip('Bộ lọc');
+      await tester.ensureVisible(filters);
       await tester.pumpAndSettle();
-      await tester.tapAt(const Offset(10, 10));
+      await tester.tap(filters);
+      await tester.pumpAndSettle();
+      expect(find.text('Khoảng giá'), findsOneWidget);
+      router.pop();
       await tester.pumpAndSettle();
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -2000));
       await tester.pumpAndSettle();

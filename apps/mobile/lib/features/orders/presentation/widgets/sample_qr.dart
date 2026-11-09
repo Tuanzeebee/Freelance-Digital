@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/config/theme/ref_tokens.dart';
+import '../../../../shared/widgets/prova_logo.dart';
 
 /// Stand-in for the VietQR image (`QRPayment.qr_url`) until checkout calls
 /// escrow-service. It is a decorative pattern seeded by the order code, not a
@@ -20,10 +21,25 @@ class SampleQr extends StatelessWidget {
           padding: EdgeInsets.all(14 * scale),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(11 * scale),
-            border: Border.all(color: RefTokens.cardBorder),
+            borderRadius: BorderRadius.circular(18 * scale),
+            border: Border.all(color: RefTokens.searchBorder),
           ),
-          child: CustomPaint(painter: _QrPainter(seed)),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned.fill(child: CustomPaint(painter: _QrPainter(seed))),
+              Container(
+                width: 64 * scale,
+                height: 64 * scale,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(15 * scale),
+                ),
+                child: ProvaLogoMark(size: 42 * scale),
+              ),
+            ],
+          ),
         ),
       );
 }
@@ -31,7 +47,7 @@ class SampleQr extends StatelessWidget {
 class _QrPainter extends CustomPainter {
   _QrPainter(this.seed);
   final String seed;
-  static const _n = 25;
+  static const _n = 29;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -57,8 +73,8 @@ class _QrPainter extends CustomPainter {
           canvas.drawRRect(
               RRect.fromRectAndRadius(
                   Rect.fromLTWH(x * cell, y * cell, cell, cell)
-                      .deflate(cell * .06),
-                  Radius.circular(cell * .2)),
+                      .deflate(cell * .04),
+                  Radius.circular(cell * .08)),
               ink);
         }
       }
@@ -80,18 +96,6 @@ class _QrPainter extends CustomPainter {
               Radius.circular(cell * .7)),
           ink);
     }
-    // Brand mark in the centre, as VietQR images carry the bank logo.
-    final c = size.center(Offset.zero);
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(
-            Rect.fromCenter(center: c, width: cell * 5.4, height: cell * 5.4),
-            Radius.circular(cell * 1.4)),
-        Paint()..color = Colors.white);
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(
-            Rect.fromCenter(center: c, width: cell * 4, height: cell * 4),
-            Radius.circular(cell)),
-        Paint()..color = RefTokens.blue);
   }
 
   @override

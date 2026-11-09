@@ -17,10 +17,14 @@ import 'preview_fonts.dart';
 final _shots = <(String, String, Finder?)>[
   ('marketplace', RouteNames.marketplace, null),
   ('marketplace-filters', RouteNames.marketplace, find.byTooltip('Bộ lọc')),
-  ('marketplace-sort', RouteNames.marketplace, find.text('Liên quan nhất')),
+  ('marketplace-sort', RouteNames.marketplace, find.text('Mới nhất')),
   ('marketplace-empty', RouteNames.marketplacePath(query: 'blockchain'), null),
   ('checkout', RouteNames.checkoutPath('a1'), null),
-  ('checkout-qr', RouteNames.checkoutPath('a1'), find.text('Tạo mã thanh toán')),
+  (
+    'checkout-qr',
+    RouteNames.checkoutPath('a1'),
+    find.text('Tạo mã thanh toán')
+  ),
   ('orders', RouteNames.orders, null),
   ('order-claim-window', RouteNames.orderDetailPath('o1'), null),
   ('order-disputed', RouteNames.orderDetailPath('o3'), null),
@@ -51,6 +55,13 @@ void main() {
           routerConfig: router,
         ),
       ));
+      await tester.pumpAndSettle();
+      final images = tester.widgetList<Image>(find.byType(Image)).toList();
+      await tester.runAsync(() async {
+        for (final image in images) {
+          await precacheImage(image.image, key.currentContext!);
+        }
+      });
       await tester.pumpAndSettle();
       if (tap != null) {
         await tester.tap(tap);

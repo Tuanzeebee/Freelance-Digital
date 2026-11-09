@@ -76,6 +76,7 @@ class MarketAsset {
     required this.tags,
     required this.seller,
     required this.listedAt,
+    this.coverAsset,
     this.onchain = false,
     this.sales = 0,
   });
@@ -88,6 +89,7 @@ class MarketAsset {
   final List<String> tags;
   final String seller;
   final DateTime listedAt;
+  final String? coverAsset;
 
   /// Registered on Avalanche (`onchain_asset_id` present).
   final bool onchain;
@@ -180,7 +182,8 @@ abstract final class MarketplacePreview {
       priceVnd: 1490000,
       tags: const ['Laravel', 'Vue.js', 'MySQL', 'E-commerce'],
       seller: 'DevStudio',
-      listedAt: DateTime(2026, 10, 2),
+      listedAt: DateTime(2026, 11, 8),
+      coverAsset: 'assets/images/marketplace/storefront.png',
       onchain: true,
       sales: 320,
     ),
@@ -192,7 +195,8 @@ abstract final class MarketplacePreview {
       priceVnd: 890000,
       tags: const ['React', 'Tailwind', 'Dashboard'],
       seller: 'Pixel Hub',
-      listedAt: DateTime(2026, 10, 18),
+      listedAt: DateTime(2026, 11, 7),
+      coverAsset: 'assets/images/marketplace/dashboard.png',
       onchain: true,
       sales: 186,
     ),
@@ -204,7 +208,8 @@ abstract final class MarketplacePreview {
       priceVnd: 1290000,
       tags: const ['Flutter', 'Firebase', 'Kanban'],
       seller: 'Minh Trần',
-      listedAt: DateTime(2026, 9, 21),
+      listedAt: DateTime(2026, 11, 6),
+      coverAsset: 'assets/images/marketplace/mobile.png',
       onchain: true,
       sales: 52,
     ),
@@ -227,7 +232,8 @@ abstract final class MarketplacePreview {
       priceVnd: 690000,
       tags: const ['n8n', 'Zalo', 'CRM'],
       seller: 'AutoFlow',
-      listedAt: DateTime(2026, 10, 27),
+      listedAt: DateTime(2026, 11, 5),
+      coverAsset: 'assets/images/marketplace/workflow.png',
       onchain: true,
       sales: 98,
     ),
