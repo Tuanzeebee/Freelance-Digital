@@ -6,6 +6,7 @@ import '../../../../core/config/theme/app_gradients.dart';
 import '../../../../core/config/theme/app_radius.dart';
 import '../../../../core/config/theme/app_typography.dart';
 import 'home_artwork.dart';
+import 'home_icons.dart';
 
 class HeroCard extends StatefulWidget {
   const HeroCard({super.key, required this.onExplorePressed});
@@ -120,7 +121,7 @@ class _HeroCardState extends State<HeroCard> {
                                 horizontal: 8, vertical: 3),
                             child:
                                 Row(mainAxisSize: MainAxisSize.min, children: [
-                              const Icon(Icons.stars_rounded,
+                              const Icon(HomeIcons.store,
                                   color: Colors.white, size: 13),
                               const SizedBox(width: 4),
                               Flexible(
@@ -151,7 +152,7 @@ class _HeroCardState extends State<HeroCard> {
                                 Row(mainAxisSize: MainAxisSize.min, children: [
                               Text(action),
                               const SizedBox(width: 7),
-                              const Icon(Icons.arrow_forward_rounded, size: 17),
+                              const Icon(HomeIcons.arrowRight, size: 17),
                             ]),
                           ),
                         ),

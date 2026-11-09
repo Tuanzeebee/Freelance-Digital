@@ -5,13 +5,14 @@ import 'package:flutter/services.dart';
 import 'app.dart';
 
 void main() {
-  // Bundled fonts are OFL-licensed; the licence ships with them and shows
-  // on the Flutter licences page.
+  // Show the bundled text and icon font licences on Flutter's licences page.
   LicenseRegistry.addLicense(() async* {
     for (final font in ['inter', 'plusjakartasans', 'jetbrainsmono']) {
       yield LicenseEntryWithLineBreaks(
           [font], await rootBundle.loadString('assets/fonts/OFL-$font.txt'));
     }
+    yield LicenseEntryWithLineBreaks(['lucide-static'],
+        await rootBundle.loadString('assets/fonts/LICENSE-lucide.txt'));
   });
   runApp(const ProvaApp());
 }

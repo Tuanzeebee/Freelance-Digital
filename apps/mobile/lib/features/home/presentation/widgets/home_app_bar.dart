@@ -1,13 +1,15 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
 import '../../../../core/config/theme/app_colors.dart';
-import '../../../../core/config/theme/app_shadows.dart';
+import '../../../../core/config/theme/app_radius.dart';
 import '../../../../core/config/theme/app_spacing.dart';
 import '../../../../core/config/theme/app_typography.dart';
 import '../../../../core/config/theme/ref_tokens.dart';
 import '../../../../shared/widgets/prova_logo.dart';
+import 'home_icons.dart';
 
 class HomeAppBar extends StatelessWidget {
   const HomeAppBar({
@@ -34,44 +36,55 @@ class HomeAppBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (onSearch != null) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(9, 3, 3, 0),
-        child: Row(children: [
-          const Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: ProvaWordmark(
-                  markSize: 35,
-                  textStyle: AppTypography.headingLG,
-                  vaColor: AppColors.textPrimary,
+      return BackdropGroup(
+        child: Padding(
+          padding: const EdgeInsets.only(left: 9),
+          child: Row(children: [
+            const Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: ProvaWordmark(
+                    markSize: 35,
+                    textStyle: AppTypography.headingLG,
+                    vaColor: AppColors.textPrimary,
+                  ),
                 ),
               ),
             ),
-          ),
-          _HomeHeaderAction(
-            icon: Icons.search_rounded,
-            label: 'Tìm kiếm',
-            onTap: onSearch,
-          ),
-          _HomeHeaderAction(
-            icon: Icons.shopping_cart_outlined,
-            label: 'Đơn hàng của tôi',
-            onTap: onOpenOrders,
-          ),
-          _HomeHeaderAction(
-            icon: Icons.notifications_none_rounded,
-            label: 'Thông báo',
-            hasUnread: hasUnreadNotifications,
-            onTap: onOpenNotifications,
-          ),
-          _HomeHeaderAction(
-            icon: Icons.menu_rounded,
-            label: 'Menu Trang chủ',
-            onTap: onOpenMenu,
-          ),
-        ]),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: AppSpacing.sm,
+                children: [
+                  _HomeHeaderAction(
+                    icon: HomeIcons.search,
+                    label: 'Tìm kiếm',
+                    onTap: onSearch,
+                  ),
+                  _HomeHeaderAction(
+                    icon: HomeIcons.shoppingCart,
+                    label: 'Đơn hàng của tôi',
+                    onTap: onOpenOrders,
+                  ),
+                  _HomeHeaderAction(
+                    icon: HomeIcons.bell,
+                    label: 'Thông báo',
+                    hasUnread: hasUnreadNotifications,
+                    onTap: onOpenNotifications,
+                  ),
+                  _HomeHeaderAction(
+                    icon: HomeIcons.menu,
+                    label: 'Menu Trang chủ',
+                    onTap: onOpenMenu,
+                  ),
+                ],
+              ),
+            ),
+          ]),
+        ),
       );
     }
     final wordmark = Row(mainAxisSize: MainAxisSize.min, children: [
@@ -149,6 +162,11 @@ class _HomeHeaderAction extends StatelessWidget {
   final VoidCallback? onTap;
   final bool? hasUnread;
 
+  static const _tileSize = 44.0;
+  static final _blur = ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12);
+  static final _buttonStyle =
+      IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap);
+
   @override
   Widget build(BuildContext context) => Semantics(
         label: switch (hasUnread) {
@@ -159,22 +177,40 @@ class _HomeHeaderAction extends StatelessWidget {
         child: IconButton(
           tooltip: label,
           onPressed: onTap,
-          constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+          constraints: const BoxConstraints.tightFor(
+              width: _tileSize, height: _tileSize),
           padding: EdgeInsets.zero,
-          icon: DecoratedBox(
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.9),
-              shape: BoxShape.circle,
-              boxShadow: AppShadows.card,
-            ),
-            child: SizedBox.square(
-              dimension: 35,
-              child: Center(
-                child: Badge(
-                  isLabelVisible: hasUnread ?? false,
-                  smallSize: 8,
-                  backgroundColor: AppColors.error,
-                  child: Icon(icon, color: AppColors.textPrimary, size: 22),
+          alignment: Alignment.center,
+          style: _buttonStyle,
+          icon: ClipRRect(
+            borderRadius: AppRadius.cardSM,
+            child: BackdropFilter.grouped(
+              filter: _blur,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: AppColors.textOnDark.withValues(alpha: 0.12),
+                  borderRadius: AppRadius.cardSM,
+                  border: Border.all(
+                    color: AppColors.textOnDark.withValues(alpha: 0.32),
+                  ),
+                ),
+                child: SizedBox.square(
+                  dimension: _tileSize,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Icon(icon, color: AppColors.textOnDark, size: 22),
+                      if (hasUnread == true)
+                        const Positioned(
+                          top: 6,
+                          right: 6,
+                          child: Badge(
+                            smallSize: 7,
+                            backgroundColor: AppColors.error,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),

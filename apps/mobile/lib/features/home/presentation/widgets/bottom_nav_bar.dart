@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../../core/config/theme/app_colors.dart';
 import '../../../../core/config/theme/app_radius.dart';
-import '../../../../core/config/theme/app_shadows.dart';
 import '../../../../core/config/theme/app_typography.dart';
+import 'home_icons.dart';
 
 class HomeBottomNav extends StatelessWidget {
   static const messagesIndex = 3;
@@ -24,11 +24,11 @@ class HomeBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const items = <(IconData, String)>[
-      (Icons.home_rounded, 'Trang chủ'),
-      (Icons.search_rounded, 'Khám phá'),
-      (Icons.account_balance_wallet_rounded, 'Ví'),
-      (Icons.sms_outlined, 'Tin nhắn'),
-      (Icons.person_outline_rounded, 'Tài khoản'),
+      (HomeIcons.house, 'Trang chủ'),
+      (HomeIcons.compass, 'Khám phá'),
+      (HomeIcons.wallet, 'Ví'),
+      (HomeIcons.message, 'Tin nhắn'),
+      (HomeIcons.user, 'Tài khoản'),
     ];
     if (homeStyle) return _homeBar(context, items);
     return DecoratedBox(
@@ -79,11 +79,9 @@ class HomeBottomNav extends StatelessWidget {
 
   Widget _homeBar(BuildContext context, List<(IconData, String)> items) =>
       DecoratedBox(
-        decoration: BoxDecoration(
+        decoration: const BoxDecoration(
           color: AppColors.surface,
-          borderRadius:
-              const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-          boxShadow: AppShadows.card,
+          border: Border(top: BorderSide(color: AppColors.borderSoft)),
         ),
         child: SafeArea(
           top: false,

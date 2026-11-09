@@ -7,7 +7,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_gradients.dart';
 import '../../../core/config/theme/app_radius.dart';
-import '../../../core/config/theme/app_shadows.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/utils/formatters.dart';
@@ -18,6 +17,7 @@ import 'widgets/featured_freelancers.dart';
 import 'widgets/hero_card.dart';
 import 'widgets/home_app_bar.dart';
 import 'widgets/home_artwork.dart';
+import 'widgets/home_icons.dart';
 import 'widgets/project_card.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -122,11 +122,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   onSubmitted: (_) => submit(),
                   decoration: InputDecoration(
                     hintText: 'Tìm mã nguồn, template, ứng dụng…',
-                    prefixIcon: const Icon(Icons.search_rounded),
+                    prefixIcon: const Icon(HomeIcons.search),
                     suffixIcon: IconButton(
                       tooltip: 'Tìm trong Marketplace',
                       onPressed: submit,
-                      icon: const Icon(Icons.arrow_forward_rounded),
+                      icon: const Icon(HomeIcons.arrowRight),
                     ),
                   ),
                 ),
@@ -146,47 +146,6 @@ class _HomeScreenState extends State<HomeScreen> {
       },
     );
     if (mounted && location != null) _open(location);
-  }
-
-  Future<void> _openMenu() async {
-    final route = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder: (sheetContext) => SafeArea(
-        top: false,
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          children: [
-            for (final (icon, title, route) in [
-              (
-                Icons.storefront_outlined,
-                'Marketplace',
-                RouteNames.marketplace
-              ),
-              (Icons.work_outline, 'Đăng job mới', RouteNames.jobCreate),
-              (
-                Icons.receipt_long_outlined,
-                'Đơn hàng của tôi',
-                RouteNames.orders
-              ),
-              (
-                Icons.bar_chart_rounded,
-                'Portfolio on-chain',
-                RouteNames.portfolio
-              ),
-            ])
-              ListTile(
-                leading: Icon(icon, color: AppColors.primary),
-                title: Text(title),
-                onTap: () => Navigator.pop(sheetContext, route),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (mounted && route != null) _open(route);
   }
 
   void _openFreelancers() => showModalBottomSheet<void>(
@@ -213,6 +172,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final shellScaffold = Scaffold.maybeOf(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(
           statusBarColor: Colors.transparent,
@@ -246,10 +206,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                 _open(RouteNames.notifications),
                             onSearch: _openSearch,
                             onOpenOrders: () => _open(RouteNames.orders),
-                            onOpenMenu: _openMenu,
+                            onOpenMenu: shellScaffold?.openEndDrawer,
                           ),
                         ),
-                        const SizedBox(height: 8),
                         HeroCard(
                             onExplorePressed: (page) =>
                                 _open(_heroRoutes[page])),
@@ -263,7 +222,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         const SizedBox(height: 8),
                         _HomeSection(
                           title: 'Tài sản số nổi bật',
-                          icon: Icons.code_rounded,
+                          icon: HomeIcons.code,
                           onSeeAll: () => _open(RouteNames.marketplace),
                           children: [
                             for (final item in _featuredAssets)
@@ -287,7 +246,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         const SizedBox(height: 7),
                         _HomeSection(
                           title: 'Freelancer nổi bật',
-                          icon: Icons.groups_rounded,
+                          icon: HomeIcons.users,
                           onSeeAll: _openFreelancers,
                           children: _freelancers,
                         ),
@@ -341,7 +300,7 @@ class _HomeSection extends StatelessWidget {
             ),
             child: const Row(mainAxisSize: MainAxisSize.min, children: [
               Text('Xem tất cả'),
-              Icon(Icons.chevron_right_rounded, size: 17),
+              Icon(HomeIcons.chevronRight, size: 17),
             ]),
           ),
         ]),
@@ -386,14 +345,14 @@ class _HomeActions extends StatelessWidget {
     final hire = _HomeAction(
       title: 'Thuê Freelancer',
       subtitle: 'Đăng dự án, nhận đề xuất',
-      icon: Icons.work_outline_rounded,
+      icon: HomeIcons.briefcase,
       onTap: onHire,
       primary: true,
     );
     final buy = _HomeAction(
       title: 'Mua tài sản số',
       subtitle: 'Source code, template, plugin…',
-      icon: Icons.view_in_ar_outlined,
+      icon: HomeIcons.box,
       onTap: onBuy,
     );
     if (MediaQuery.textScalerOf(context).scale(1) > 1.25) {
@@ -434,58 +393,42 @@ class _HomeAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = primary ? Colors.white : AppColors.textPrimary;
     final accent = primary ? Colors.white : AppColors.primary;
-    return DecoratedBox(
-      decoration: BoxDecoration(
+    return Material(
+      color: primary ? AppColors.primary : AppColors.surface,
+      shape: RoundedRectangleBorder(
         borderRadius: AppRadius.cardMD,
-        boxShadow: AppShadows.card,
+        side: primary
+            ? BorderSide.none
+            : const BorderSide(color: AppColors.border),
       ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: AppRadius.cardMD,
-        clipBehavior: Clip.antiAlias,
-        child: Ink(
-          decoration: BoxDecoration(
-              gradient: primary ? AppGradients.homeHire : AppGradients.homeBuy),
-          child: InkWell(
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 56),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-                child: Row(children: [
-                  Icon(icon, color: accent, size: 25),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(title,
-                            style: AppTypography.labelMD.copyWith(
-                                color: ink, fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 2),
-                        Text(subtitle,
-                            style: AppTypography.labelSM.copyWith(
-                                color: ink, fontWeight: FontWeight.w400)),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 3),
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color:
-                          Colors.white.withValues(alpha: primary ? 0.22 : 0.84),
-                      shape: BoxShape.circle,
-                    ),
-                    child: SizedBox.square(
-                      dimension: 19,
-                      child: Icon(Icons.arrow_forward_rounded,
-                          color: accent, size: 14),
-                    ),
-                  ),
-                ]),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+            child: Row(children: [
+              Icon(icon, color: accent, size: 22),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        style: AppTypography.labelMD
+                            .copyWith(color: ink, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 2),
+                    Text(subtitle,
+                        style: AppTypography.labelSM
+                            .copyWith(color: ink, fontWeight: FontWeight.w400)),
+                  ],
+                ),
               ),
-            ),
+              const SizedBox(width: 3),
+              Icon(HomeIcons.arrowRight, color: accent, size: 16),
+            ]),
           ),
         ),
       ),

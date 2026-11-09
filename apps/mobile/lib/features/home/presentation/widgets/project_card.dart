@@ -5,6 +5,7 @@ import '../../../../core/config/theme/app_radius.dart';
 import '../../../../core/config/theme/app_shadows.dart';
 import '../../../../core/config/theme/app_typography.dart';
 import 'home_artwork.dart';
+import 'home_icons.dart';
 
 class ProjectCard extends StatelessWidget {
   const ProjectCard({
@@ -46,7 +47,7 @@ class ProjectCard extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.check_circle,
+              const Icon(HomeIcons.circleCheck,
                   size: 11, color: AppColors.verified),
               const SizedBox(width: 2),
               Flexible(
@@ -96,7 +97,7 @@ class ProjectCard extends StatelessWidget {
                               child: Icon(
                                 favourite
                                     ? Icons.favorite_rounded
-                                    : Icons.favorite_border_rounded,
+                                    : HomeIcons.heart,
                                 color: favourite
                                     ? AppColors.error
                                     : AppColors.textSecondary,

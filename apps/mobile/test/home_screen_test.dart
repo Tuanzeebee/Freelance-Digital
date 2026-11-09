@@ -1,18 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:freelance_digital_mobile/core/config/theme/app_colors.dart';
 import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
 import 'package:freelance_digital_mobile/core/config/theme/app_typography.dart';
 import 'package:freelance_digital_mobile/core/router/app_router.dart';
 import 'package:freelance_digital_mobile/core/router/route_names.dart';
 import 'package:freelance_digital_mobile/features/home/presentation/widgets/bottom_nav_bar.dart';
 import 'package:freelance_digital_mobile/features/home/presentation/widgets/feature_shortcuts.dart';
+import 'package:freelance_digital_mobile/features/home/presentation/widgets/home_icons.dart';
 import 'package:freelance_digital_mobile/features/home/presentation/widgets/project_card.dart';
 
 GoRouter _router() => createAppRouter(initialLocation: RouteNames.home);
 
-Future<void> _pumpHome(WidgetTester tester, GoRouter router) async {
-  tester.view.physicalSize = const Size(354, 817);
+Future<void> _pumpHome(WidgetTester tester, GoRouter router,
+    {Size size = const Size(354, 817)}) async {
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   addTearDown(router.dispose);
@@ -37,6 +40,16 @@ void main() {
     final shortcuts = find.byType(FeatureShortcuts);
     expect(find.descendant(of: shortcuts, matching: find.byType(InkWell)),
         findsNWidgets(4));
+    final shortcutIcons = tester.widgetList<Icon>(
+        find.descendant(of: shortcuts, matching: find.byType(Icon)));
+    expect(shortcutIcons.map((icon) => icon.icon), [
+      HomeIcons.brainCircuit,
+      HomeIcons.shieldCheck,
+      HomeIcons.layers,
+      HomeIcons.scale,
+    ]);
+    expect(shortcutIcons.map((icon) => icon.color),
+        everyElement(AppColors.primary));
     final smartContract =
         find.descendant(of: shortcuts, matching: find.text('Smart Contract'));
     expect(tester.widget<Text>(smartContract).style!.fontFamily,
@@ -66,6 +79,83 @@ void main() {
       expect(find.text(label), findsOneWidget);
     }
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Home header centers its white icons on matching glass tiles',
+      (tester) async {
+    await _pumpHome(tester, _router(), size: const Size(320, 568));
+    final centers = <Offset>[];
+    for (final (label, icon) in [
+      ('Tìm kiếm', HomeIcons.search),
+      ('Đơn hàng của tôi', HomeIcons.shoppingCart),
+      ('Thông báo', HomeIcons.bell),
+      ('Menu Trang chủ', HomeIcons.menu),
+    ]) {
+      final button = find.byTooltip(label);
+      final glyph = find.descendant(of: button, matching: find.byIcon(icon));
+      final glass =
+          find.descendant(of: button, matching: find.byType(BackdropFilter));
+      final center = tester.getCenter(glyph);
+      centers.add(center);
+      expect(tester.widget<Icon>(glyph).color, AppColors.textOnDark);
+      expect(center, tester.getCenter(glass));
+      expect(center, tester.getCenter(button));
+      expect(tester.getSize(glyph), const Size.square(22));
+      expect(tester.getSize(glass), const Size.square(44));
+      expect(tester.getSize(button), const Size.square(44));
+    }
+    expect(centers.map((center) => center.dy).toSet(), hasLength(1));
+    for (var i = 1; i < centers.length; i++) {
+      expect(centers[i].dx - centers[i - 1].dx, 52);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Home menu slides in from the right and closes on navigation',
+      (tester) async {
+    final router = _router();
+    await _pumpHome(tester, router);
+    final trigger = find.byTooltip('Menu Trang chủ');
+    final drawer = find.byType(Drawer);
+
+    await tester.tap(trigger);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final sliding = tester.getRect(drawer);
+    await tester.pumpAndSettle();
+    final open = tester.getRect(drawer);
+    expect(sliding.left, greaterThan(open.left));
+    expect(open.right, tester.view.physicalSize.width);
+    expect(open.width, closeTo(tester.view.physicalSize.width * 0.85, 0.01));
+    expect(open.bottom, tester.getRect(find.byType(HomeBottomNav)).bottom);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(Drawer), findsNothing);
+    expect(router.state.uri.path, RouteNames.home);
+
+    await tester.tap(trigger);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Đóng menu'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Drawer), findsNothing);
+
+    await tester.tap(trigger);
+    await tester.pumpAndSettle();
+    await tester
+        .tap(find.descendant(of: drawer, matching: find.text('Marketplace')));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, RouteNames.marketplace);
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(Drawer), findsNothing);
+    expect(router.state.uri.path, RouteNames.home);
+
+    tester.view.physicalSize = const Size(440, 817);
+    await tester.pumpAndSettle();
+    await tester.tap(trigger);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(drawer).width, 360);
   });
 
   testWidgets('Home categories open Marketplace and assets open their detail',

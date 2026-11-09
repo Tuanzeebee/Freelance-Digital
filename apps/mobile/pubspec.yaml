@@ -37,6 +37,7 @@ flutter:
     - assets/fonts/OFL-inter.txt
     - assets/fonts/OFL-plusjakartasans.txt
     - assets/fonts/OFL-jetbrainsmono.txt
+    - assets/fonts/LICENSE-lucide.txt
 
   # Bundled so text renders in the right font from the first frame, offline
   # too. Same static files google_fonts used to download; licences are the
@@ -69,3 +70,6 @@ flutter:
         - asset: assets/fonts/JetBrainsMono-Regular.ttf
         - asset: assets/fonts/JetBrainsMono-Medium.ttf
           weight: 500
+    - family: LucideHome
+      fonts:
+        - asset: assets/fonts/LucideHome.ttf
