@@ -11,6 +11,7 @@ class AppColors {
   static const Color darkBgStart = Color(0xFF020617);
   static const Color darkBgMid = Color(0xFF07113A);
   static const Color darkBgEnd = Color(0xFF030712);
+  static const Color walletNavy = Color(0xFF062B65);
 
   static const Color brandCobalt = Color(0xFF0052FF);
   static const Color brandCobaltLight = Color(0xFF3B82F6);

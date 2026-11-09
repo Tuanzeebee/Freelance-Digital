@@ -21,6 +21,7 @@ Widget mới lấy màu, chữ, khoảng cách, bo góc từ các class này. To
 
 - Brand: `brandCobalt` `#0052FF` (= `primary`, trùng cobalt của web), `brandCobaltLight` `#3B82F6` (= `secondary`), `brandCobaltCyan` `#38BDF8`.
 - Nền tối (onboarding, hero, banner NFT): navy `#020617` → `#07113A` → `#030712`; dải `gradientDark` `#0A2540` → `#0F172A` → `#1E293B`.
+- Thẻ số dư Ví dùng `AppGradients.wallet` từ `walletNavy` `#062B65` đến `darkBgMid`.
 - Nền sáng: `backgroundLight` / `surface` `#FFFFFF`, `surfaceSecondary` `#F6F7FB`.
 - Chữ: `textPrimary` `#101426`, `textSecondary` `#6B7280`, `textHint` `#B0B7C3`; trên nền tối dùng `textOnDark`, `textOnDarkSub`.
 - Semantic: `success` `#19C37D`, `warning` `#FFB020`, `error` `#EF4444`. Badge xác minh: `verified` trên `verifiedBg`.

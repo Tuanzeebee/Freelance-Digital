@@ -24,6 +24,12 @@ class AppGradients {
     colors: <Color>[AppColors.brandCobaltDeep, AppColors.brandCobalt],
   );
 
+  static const LinearGradient wallet = LinearGradient(
+    colors: [AppColors.walletNavy, AppColors.darkBgMid],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
   /// Hero card on home screen (dark navy → deep blue, top-left → bottom-right).
   static const LinearGradient heroDark = LinearGradient(
     colors: <Color>[

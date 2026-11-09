@@ -39,6 +39,17 @@ class _JobListScreenState extends State<JobListScreen> {
         showBack: false,
         children: [
           Padding(
+            padding: EdgeInsets.symmetric(horizontal: 18 * s),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => _showPostingSheet(context),
+                icon: const Icon(Icons.add_box_outlined, size: 18),
+                label: const Text('Đăng và quản lý job'),
+              ),
+            ),
+          ),
+          Padding(
               padding: EdgeInsets.fromLTRB(18 * s, 0, 18 * s, 12 * s),
               child: Row(children: [
                 Expanded(
@@ -186,6 +197,50 @@ class _JobListScreenState extends State<JobListScreen> {
       child: Text(label,
           style: JobsStyle.text(10.5,
               color: matched ? const Color(0xFF087E48) : JobsStyle.blue)));
+
+  Future<void> _showPostingSheet(BuildContext context) =>
+      showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (sheet) => SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              for (final (icon, title, detail, route) in const [
+                (
+                  Icons.add_box_outlined,
+                  'Đăng job mới',
+                  'Tuyển freelancer cho dự án của bạn',
+                  RouteNames.jobCreate
+                ),
+                (
+                  Icons.auto_awesome_rounded,
+                  'AI gợi ý giá',
+                  'Ước tính ngân sách trước khi đăng',
+                  RouteNames.jobPricing
+                ),
+                (
+                  Icons.assignment_outlined,
+                  'Job đã đăng',
+                  'Xem đề xuất và trạng thái job',
+                  RouteNames.jobManage
+                ),
+              ])
+                ListTile(
+                  leading: Icon(icon, color: JobsStyle.blue),
+                  title: Text(title),
+                  subtitle: Text(detail),
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    context.push(route);
+                  },
+                ),
+            ]),
+          ),
+        ),
+      );
 
   void _showFilters() => showModalBottomSheet<void>(
       context: context,

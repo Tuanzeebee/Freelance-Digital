@@ -46,12 +46,15 @@ import '../../features/onboarding/presentation/goal_selection_screen.dart';
 import '../../features/onboarding/presentation/onboarding_draft.dart';
 import '../../features/onboarding/presentation/onboarding_review_screen.dart';
 import '../../features/project/presentation/project_detail_screen.dart';
+import '../../features/wallet/data/wallet_preview.dart';
+import '../../features/wallet/presentation/wallet_balance_screen.dart';
+import '../../features/wallet/presentation/wallet_dashboard_screen.dart';
+import '../../features/wallet/presentation/wallet_history_screen.dart';
 import 'route_names.dart';
 
 /// Top-level `GoRouter` for the Prova mobile app.
 ///
-/// The four tab roots live in a `StatefulShellRoute` (bottom nav, per-tab
-/// state); every other route is full-screen on the root navigator.
+/// The tab roots and wallet detail routes share a `StatefulShellRoute`.
 final GoRouter appRouter = createAppRouter();
 
 GoRouter createAppRouter(
@@ -171,15 +174,57 @@ List<RouteBase> _routes(
     StatefulShellRoute.indexedStack(
       builder: (_, __, shell) => MainShell(shell: shell),
       branches: [
-        for (final (path, page) in <(String, Widget)>[
-          (RouteNames.home, HomeScreen(inbox: inbox)),
-          (RouteNames.jobs, const JobListScreen()),
-          (RouteNames.inbox, InboxScreen(inbox: inbox)),
-          (RouteNames.profile, ProfileScreen(profile: profile, inbox: inbox)),
-        ])
-          StatefulShellBranch(routes: [
-            GoRoute(path: path, builder: (_, __) => page),
-          ]),
+        StatefulShellBranch(routes: [
+          GoRoute(
+              path: RouteNames.home,
+              builder: (_, __) => HomeScreen(inbox: inbox)),
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(
+              path: RouteNames.jobs, builder: (_, __) => const JobListScreen()),
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(
+            path: RouteNames.wallet,
+            builder: (_, __) => WalletBalanceScreen(inbox: inbox),
+            routes: [
+              GoRoute(
+                path: RouteNames.walletHistorySegment,
+                builder: (_, state) {
+                  final type = state.uri.queryParameters['type'];
+                  final filter = WalletActivityType.values
+                      .where((value) => value.name == type)
+                      .firstOrNull;
+                  return WalletHistoryScreen(
+                      key: ValueKey(filter),
+                      inbox: inbox,
+                      initialFilter: filter);
+                },
+              ),
+              GoRoute(
+                path: RouteNames.walletEarningsSegment,
+                builder: (_, __) =>
+                    WalletDashboardScreen.earnings(inbox: inbox),
+              ),
+              GoRoute(
+                path: RouteNames.walletSpendingSegment,
+                builder: (_, __) =>
+                    WalletDashboardScreen.spending(inbox: inbox),
+              ),
+            ],
+          ),
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(
+              path: RouteNames.inbox,
+              builder: (_, __) => InboxScreen(inbox: inbox)),
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(
+              path: RouteNames.profile,
+              builder: (_, __) =>
+                  ProfileScreen(profile: profile, inbox: inbox)),
+        ]),
       ],
     ),
     GoRoute(

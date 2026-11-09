@@ -14,6 +14,13 @@ class RouteNames {
   static const String loginWallet = '/login/wallet';
   static const String loginSocial = '/login/social';
   static const String home = '/home';
+  static const String wallet = '/wallet';
+  static const String walletHistorySegment = 'history';
+  static const String walletEarningsSegment = 'earnings';
+  static const String walletSpendingSegment = 'spending';
+  static const String walletHistory = '$wallet/$walletHistorySegment';
+  static const String walletEarnings = '$wallet/$walletEarningsSegment';
+  static const String walletSpending = '$wallet/$walletSpendingSegment';
   static const String _chat = '/chat';
   static const String inbox = _chat;
   static const String chatThread = '$_chat/:conversationId';

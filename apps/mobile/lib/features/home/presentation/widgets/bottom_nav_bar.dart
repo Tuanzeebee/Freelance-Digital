@@ -9,11 +9,9 @@ class HomeBottomNav extends StatelessWidget {
       {super.key,
       required this.currentIndex,
       required this.onTap,
-      this.onFabTap,
       this.scale = 1});
   final int currentIndex;
   final ValueChanged<int> onTap;
-  final VoidCallback? onFabTap;
   final double scale;
 
   @override
@@ -21,7 +19,7 @@ class HomeBottomNav extends StatelessWidget {
     const items = <(IconData, String)>[
       (Icons.home_rounded, 'Trang chủ'),
       (Icons.search_rounded, 'Khám phá'),
-      (Icons.add_box_rounded, 'Đăng bán'),
+      (Icons.account_balance_wallet_rounded, 'Ví'),
       (Icons.sms_outlined, 'Tin nhắn'),
       (Icons.person_outline_rounded, 'Tài khoản'),
     ];
@@ -43,7 +41,7 @@ class HomeBottomNav extends StatelessWidget {
                       child: Semantics(
                     selected: currentIndex == i,
                     child: InkResponse(
-                      onTap: i == 2 ? onFabTap : () => onTap(i),
+                      onTap: () => onTap(i),
                       child: Padding(
                         padding: EdgeInsets.symmetric(vertical: 3 * scale),
                         child: Column(

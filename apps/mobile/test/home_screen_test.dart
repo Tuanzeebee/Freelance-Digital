@@ -33,7 +33,7 @@ void main() {
     for (final label in [
       'Trang chủ',
       'Khám phá',
-      'Đăng bán',
+      'Ví',
       'Tin nhắn',
       'Tài khoản'
     ]) {
@@ -121,20 +121,25 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Đăng bán opens the posting sheet and each entry navigates',
+  testWidgets('Explore opens the posting sheet and its entry navigates',
       (tester) async {
     await _pumpHome(tester, _router());
-    await tester.tap(find.text('Đăng bán'));
+    await tester.tap(find.text('Khám phá'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Đăng và quản lý job'));
     await tester.pumpAndSettle();
     expect(find.text('AI gợi ý giá'), findsOneWidget);
     expect(find.text('Job đã đăng'), findsOneWidget);
-    await tester.tap(find.text('Đăng job mới'));
+    await tester.tap(find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.text('Đăng job mới'),
+    ));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('job-title')), findsOneWidget);
     expect(find.byType(HomeBottomNav), findsNothing);
     await tester.tap(find.byTooltip('Quay lại'));
     await tester.pumpAndSettle();
-    expect(find.text('Xin chào!'), findsOneWidget);
+    expect(find.text('Danh sách Job'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
