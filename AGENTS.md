@@ -18,7 +18,7 @@ File này là bản sao của `CLAUDE.md` cho Codex: sửa `CLAUDE.md` trước 
 - **Queue:** RabbitMQ (publish/consume)
 - **Data:** PostgreSQL 16 (ACID) · Redis 7 (TTL cache, pub/sub) · MongoDB (metadata linh hoạt) · IPFS qua Pinata SDK
 - **Blockchain:** Solidity ^0.8.20, Hardhat + OpenZeppelin, Slither (audit), Foundry (advanced testing). Avalanche Fuji Testnet → Mainnet
-- **Infra:** Docker Compose (local; staging/prod: compose qua SSH, ADR-031; image arm64 cho host Oracle A1, ADR-039) · Caddy (TLS + domain landing/workspace, ADR-039) · coturn (TURN cho gọi chat, ADR-034) · GitHub Actions · Terraform (Hetzner VPS) · Prometheus/Grafana/Loki/Jaeger · Cloudflare WAF · HashiCorp Vault
+- **Infra:** Docker Compose (local; staging/prod: compose qua SSH, ADR-031; image arm64 cho host Oracle A1, ADR-039) · Caddy (TLS, một domain cho landing + workspace, ADR-039) · coturn (TURN cho gọi chat, ADR-034) · GitHub Actions · Terraform (Hetzner VPS) · Prometheus/Grafana/Loki/Jaeger · Cloudflare WAF · HashiCorp Vault
 
 ## Monorepo
 

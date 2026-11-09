@@ -1,14 +1,14 @@
 # Public entry of the single-host deploy (ADR-039): TLS (Let's Encrypt, automatic) and routing
-# for the two domains plus the MinIO host. Mounted by docker-compose.prod.yml; values come from
+# for the site domain plus the MinIO host. Mounted by docker-compose.prod.yml; values come from
 # /opt/fdasmart/<env>/.env. Caddy ignores X-Forwarded-For sent by clients and sets the real one,
 # which api-gateway trusts from the docker network (TRUSTED_PROXIES).
 {
 	email {$ACME_EMAIL}
 }
 
-# Same app on both domains: /api and /media go straight to the gateway (websockets included),
-# the rest to Next.js.
-(prova) {
+# One domain (ADR-039 addendum): the landing at /, the workspace at /?v=dashboard.
+# /api and /media go straight to the gateway (websockets included), the rest to Next.js.
+{$PUBLIC_WEB_HOST} {
 	encode zstd gzip
 	handle /api/* {
 		reverse_proxy api-gateway:8080
@@ -19,21 +19,6 @@
 	handle {
 		reverse_proxy web:3000
 	}
-}
-
-# Landing page. Signing in moves to the workspace domain (NEXT_PUBLIC_APP_URL in the web image).
-{$LANDING_DOMAIN} {
-	import prova
-}
-
-# Workspace. A bare / opens the workspace, or the sign-in when there is no session.
-{$PUBLIC_WEB_HOST} {
-	@root {
-		path /
-		expression {query} == ""
-	}
-	redir @root /?v=dashboard 302
-	import prova
 }
 
 # Presigned uploads/downloads. Host is passed through unchanged: the signatures bind it.

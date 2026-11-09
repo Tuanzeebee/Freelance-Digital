@@ -130,7 +130,7 @@
   --color-lang-btn: var(--lang-btn-bg);
 }
 
-/* Giữ utility font-body (dùng ở HeroSection, ReviewsSection).
+/* Giữ utility font-body (dùng ở HeroSection).
    Dùng @utility thay vì --font-body trong @theme để tránh
    self-reference circular với biến runtime của next/font. */
 @utility font-body {

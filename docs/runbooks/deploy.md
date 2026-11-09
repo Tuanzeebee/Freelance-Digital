@@ -25,7 +25,7 @@ every value (see its comments; random keys e.g. `openssl rand -hex 32`), `chmod 
 `IMAGE_TAG` empty: `deploy.sh` sets them. Open ports 22, 80/tcp and 443/tcp+udp (caddy, ADR-039),
 and for chat calls (ADR-034) 3478/udp, 3478/tcp and 49160-49200/udp (coturn); the
 TURN host record (`TURN_PUBLIC_HOST`) must be DNS-only, Cloudflare does not proxy UDP. Everything
-else listens on 127.0.0.1. Point the DNS records of `LANDING_DOMAIN`, `PUBLIC_WEB_HOST` and the
+else listens on 127.0.0.1. Point the DNS records of `PUBLIC_WEB_HOST` and the
 `MINIO_PUBLIC_ENDPOINT` host at the server **before** the first deploy: caddy requests their
 certificates on start.
 
@@ -57,8 +57,7 @@ baked into the images:
 | Variable | Value |
 |---|---|
 | `NEXT_PUBLIC_PRIVY_APP_ID` | Privy app id |
-| `NEXT_PUBLIC_APP_URL` | workspace origin, e.g. `https://provaspace.app` (ADR-039; empty = one domain) |
-| `NEXT_PUBLIC_LANDING_URL` | landing origin, e.g. `https://provaspace.me`: Home and sign-out on the workspace go back there |
+| `NEXT_PUBLIC_APP_URL` | site origin, `https://provaspace.app`, or unset (ADR-039: one domain) |
 | `IMAGE_PLATFORMS` | the servers' CPU: `linux/arm64` (Oracle A1), default `linux/amd64` |
 | `STAGING_DEPLOY_ENABLED` | `true` once the `staging` Environment above is filled |
 
@@ -70,8 +69,8 @@ One Oracle Cloud A1 Flex VM (ARM64, 2 OCPU, 12 GB, 100 GB, Ubuntu 24.04 aarch64)
 `staging` Environment: every push to main deploys it. Before the setup above:
 
 1. **DNS** (at the registrar, or Cloudflare with the proxy OFF, i.e. DNS only):
-   `A provaspace.me`, `A provaspace.app` and `A files.provaspace.app` → the VM's public IPv4.
-   `.app` and `.me` are HTTPS-only in browsers (HSTS preload); caddy handles it.
+   `A provaspace.app` and `A files.provaspace.app` → the VM's public IPv4.
+   `.app` is HTTPS-only in browsers (HSTS preload); caddy handles it.
 2. **Oracle firewall**: Networking → VCN → Security List of the VM's subnet (or its NSG) →
    Ingress rules from `0.0.0.0/0`: TCP 22, 80, 443; UDP 443; TCP+UDP 3478; UDP 49160-49200.
    Docker's own iptables chains come before the image's `REJECT` rules, so published ports
@@ -84,7 +83,6 @@ One Oracle Cloud A1 Flex VM (ARM64, 2 OCPU, 12 GB, 100 GB, Ubuntu 24.04 aarch64)
    PUBLIC_WEB_HOST=provaspace.app
    PUBLIC_API_URL=https://provaspace.app
    MINIO_PUBLIC_ENDPOINT=https://files.provaspace.app
-   LANDING_DOMAIN=provaspace.me
    ACME_EMAIL=<your e-mail>
    TURN_PUBLIC_HOST=<public IPv4>          # an IP needs no DNS record
    TURN_EXTERNAL_IP=<public IPv4>
@@ -95,16 +93,16 @@ One Oracle Cloud A1 Flex VM (ARM64, 2 OCPU, 12 GB, 100 GB, Ubuntu 24.04 aarch64)
 4. **Outside consoles**: Privy dashboard → allowed origins `https://provaspace.app`. Google
    and GitHub OAuth apps → the two redirect URLs above.
 5. **GitHub**: the `staging` Environment's secrets, and repository variables
-   `IMAGE_PLATFORMS=linux/arm64`, `NEXT_PUBLIC_APP_URL=https://provaspace.app`,
-   `NEXT_PUBLIC_LANDING_URL=https://provaspace.me`,
+   `IMAGE_PLATFORMS=linux/arm64`, `NEXT_PUBLIC_APP_URL=https://provaspace.app` (or unset:
+   one domain, ADR-039 addendum),
    `STAGING_DEPLOY_ENABLED=true` (tables above). Then push to main, or Actions →
    CD - Staging → Run workflow (branch `main`). Variables are read when a run starts, so
    after changing one, start a new run rather than re-running an old one.
 
-Check after the first deploy: `https://provaspace.me` shows the landing page and its
-"Bắt đầu"/sign-in buttons open `https://provaspace.app`; an upload in the workspace goes to
-`https://files.provaspace.app`; `docker compose -p freelance-staging logs caddy` shows
-`certificate obtained successfully` for all three hosts.
+Check after the first deploy: `https://provaspace.app` shows the landing page, Home and the
+header stay on `provaspace.app`, sign-in opens the workspace there; an upload in the workspace
+goes to `https://files.provaspace.app`; `docker compose -p freelance-staging logs caddy` shows
+`certificate obtained successfully` for both hosts.
 
 ## Normal flow
 

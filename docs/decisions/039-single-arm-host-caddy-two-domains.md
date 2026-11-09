@@ -83,3 +83,19 @@ that list. Caddy overwrites any client-sent value. Unset means the TCP peer, as 
 - All base images publish linux/arm64 (`imagetools inspect`). The ai-service wheels resolve
   for aarch64.
 - Not run: an arm64 CD run on GitHub and the real host (no server secrets yet).
+
+## Addendum (2026-11-08): one domain
+
+The owner chose a single domain, `provaspace.app`, for the landing and the workspace.
+
+- Caddy serves only `PUBLIC_WEB_HOST` (plus the MinIO host). The bare-`/` redirect to
+  `/?v=dashboard` is gone, since `/` is now the landing. `LANDING_DOMAIN` is removed.
+- `NEXT_PUBLIC_LANDING_URL` is no longer passed to the web build (CI, Dockerfile, compose), so a
+  leftover repository variable cannot send Home or sign-out to another domain.
+  `NEXT_PUBLIC_APP_URL` may stay `https://provaspace.app` (same origin, so no redirects; it also
+  names the canonical URL). The landing ↔ workspace handoff code stays, idle.
+- Why: everything a search engine credits (links, history) builds up on one domain, sign-in
+  needs no cross-domain handoff, and Google ranks `.app` and `.me` the same, so the second
+  domain bought nothing for SEO.
+- `provaspace.me` stays registered for the brand and has no DNS records on this host. Giving
+  it a site on another server later needs only its own DNS records; nothing here changes.

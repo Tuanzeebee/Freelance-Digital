@@ -24,8 +24,6 @@ vi.mock('../landing/PartnersSection',()=>({default:()=>null}));
 vi.mock('../landing/HowItWorksSection',()=>({default:()=>null}));
 vi.mock('../landing/ShowcaseSection',()=>({default:()=>null}));
 vi.mock('../landing/TrustSection',()=>({default:()=>null}));
-vi.mock('../landing/ReviewsSection',()=>({default:()=>null}));
-vi.mock('../landing/MetricsSection',()=>({default:()=>null}));
 vi.mock('../landing/Footer',()=>({default:()=>null}));
 
 // A returning account by default; fresh() is one the server has not seen finish the survey.

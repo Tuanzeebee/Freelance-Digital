@@ -123,7 +123,7 @@
         ]
       },
       {
-        "matcher": "Write",
+        "matcher": "Write|Edit",
         "hooks": [
           {
             "type": "command",
@@ -152,20 +152,11 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Write",
+        "matcher": "Write|Edit",
         "hooks": [
           {
             "type": "command",
             "command": "bash .claude/hooks/post-write-lint.sh"
-          }
-        ]
-      },
-      {
-        "matcher": "Bash(go *)",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash .claude/hooks/post-go-check.sh"
           }
         ]
       }
@@ -192,6 +183,6 @@
     ]
   },
   "enabledPlugins": {
-    "frontend-design@anthropic-plugin-directory": true
+    "frontend-design@claude-plugins-official": true
   }
 }
