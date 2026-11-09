@@ -4,3 +4,4 @@ services/ai-service/artifacts.lock text eol=lf
 scripts/ai-artifacts.sh text eol=lf
 scripts/deploy.sh text eol=lf
 scripts/health-check.sh text eol=lf
+.claude/hooks/*.sh text eol=lf
