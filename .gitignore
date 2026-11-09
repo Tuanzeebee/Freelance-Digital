@@ -58,3 +58,4 @@ mem-audit/
 
 # scripts/ai-artifacts.sh: fetched/packed ai-service artifacts (versioned by services/ai-service/artifacts.lock)
 .artifacts/
+.claude/session-log.txt
