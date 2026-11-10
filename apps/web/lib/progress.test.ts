@@ -168,9 +168,9 @@ describe('notifications', () => {
   });
 
   it('opens the contract on the side that was told', () => {
-    expect(notificationTarget(note('job.contract_start_planned'))).toEqual({ role: 'client', tab: 'contracts', contractId: 'C' });
-    expect(notificationTarget(note('job.contract_progress'))).toEqual({ role: 'client', tab: 'contracts', contractId: 'C' });
-    expect(notificationTarget(note('job.contract_reminder'))).toEqual({ role: 'freelancer', tab: 'contracts', contractId: 'C' });
-    expect(notificationTarget(note('job.contract_overdue'))).toEqual({ tab: 'contracts', contractId: 'C' });
+    expect(notificationTarget(note('job.contract_start_planned'))).toEqual({ role: 'client', tab: 'contracts', contractId: 'C', contractTab: 'board' });
+    expect(notificationTarget(note('job.contract_progress'))).toEqual({ role: 'client', tab: 'contracts', contractId: 'C', contractTab: 'board' });
+    expect(notificationTarget(note('job.contract_reminder'))).toEqual({ role: 'freelancer', tab: 'contracts', contractId: 'C', contractTab: 'board' });
+    expect(notificationTarget(note('job.contract_overdue'))).toEqual({ tab: 'contracts', contractId: 'C', contractTab: 'board' });
   });
 });

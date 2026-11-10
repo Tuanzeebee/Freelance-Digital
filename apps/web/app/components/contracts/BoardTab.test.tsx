@@ -53,10 +53,11 @@ function boardView(over: Partial<BoardView> = {}): BoardView {
 }
 
 const contract = { id: 'k1', status: 'signed' } as Contract;
-const show = (view: BoardView | undefined, role: 'freelancer' | 'client' | 'moderator' = 'freelancer') => {
+const show = (view: BoardView | undefined, role: 'freelancer' | 'client' | 'moderator' = 'freelancer', progress?: React.ReactNode) => {
   m.view = view;
-  render(<BoardTab lang="VN" contract={contract} myRole={role} />);
+  render(<BoardTab lang="VN" contract={contract} myRole={role} progress={progress} />);
 };
+const PROGRESS = <section aria-label="Tiến độ">Tiến độ</section>;
 
 describe('BoardTab: no board yet', () => {
   beforeEach(() => Object.values(m.calls).forEach((f) => f.mockReset().mockResolvedValue({})));
@@ -75,6 +76,13 @@ describe('BoardTab: no board yet', () => {
     show(boardView({ board: null, columns: [], my_role: 'client' }), 'client');
     expect(screen.getByText('Freelancer chưa tạo bảng task.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Tạo bảng' })).toBeNull();
+  });
+
+  // the progress panel stays reachable before a board exists: the freelancer confirms the start plan there
+  it('shows the progress panel under the picker', () => {
+    show(boardView({ board: null, columns: [] }), 'freelancer', PROGRESS);
+    expect(screen.getByLabelText('Mẫu bảng')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Tiến độ' })).toBeTruthy();
   });
 });
 
@@ -234,6 +242,15 @@ describe('BoardTab: the client reads', () => {
         { id: 'e2', contract_id: 'k1', actor_id: 'f1', action: 'checklist_checked', card_id: 'a', data: { title: 'Thẻ a', checked: ['Bố cục'] }, at: '2026-10-21T01:00:00Z' },
       ],
     });
+
+  // owner 10/11/2026: progress sits right under the timeline, in the board's right column; the board keeps its width
+  it('puts the progress panel right under the timeline, in the right column', () => {
+    show(clientView(), 'client', PROGRESS);
+    const side = screen.getByRole('complementary', { name: 'Theo dõi bảng task' });
+    const timeline = within(side).getByRole('region', { name: 'Dòng thời gian' });
+    const progress = within(side).getByRole('region', { name: 'Tiến độ' });
+    expect(timeline.compareDocumentPosition(progress) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 
   it('sees the progress, the cards per column, the overdue cards and the timeline', () => {
     show(clientView(), 'client');

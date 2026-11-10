@@ -33,6 +33,6 @@ describe('delivery notifications', () => {
     expect(notificationTarget(note('job.contract_reminder', { reminder: 'review_due_soon' }))).toEqual(open('client'));
     expect(notificationTarget(note('job.contract_overdue', { reminder: 'review_overdue' }))).toEqual(open());
     // other reminders keep opening the document
-    expect(notificationTarget(note('job.contract_reminder', { reminder: 'plan_missing' }))).toEqual({ role: 'freelancer', tab: 'contracts', contractId: 'C' });
+    expect(notificationTarget(note('job.contract_reminder', { reminder: 'plan_missing' }))).toEqual({ role: 'freelancer', tab: 'contracts', contractId: 'C', contractTab: 'board' });
   });
 });

@@ -50,7 +50,7 @@ vi.mock('../../../lib/contracts', async (orig) => {
     useJobContracts: () => ({ data: m.jobContracts }),
   };
 });
-vi.mock('./BoardTab', () => ({ default: (p: { myRole: string }) => <div data-testid="board-tab">{p.myRole}</div> }));
+vi.mock('./BoardTab', () => ({ default: (p: { myRole: string; progress?: React.ReactNode }) => <div data-testid="board-tab">{p.myRole}{p.progress}</div> }));
 vi.mock('./DeliveriesTab', () => ({ default: () => <div data-testid="deliveries-tab" /> }));
 vi.mock('../../../lib/jobs', async (orig) => ({
   ...(await orig<typeof import('../../../lib/jobs')>()),
@@ -598,9 +598,12 @@ describe('ContractDetail termination', () => {
   const reasons = (dialog: HTMLElement) =>
     Array.from((within(dialog).getByLabelText('Lý do chấm dứt') as HTMLSelectElement).options).map((o) => o.value).filter(Boolean);
 
-  it('shows the progress panel of a signed contract (Đợt 3 C7)', () => {
+  it('shows the progress panel of a signed contract beside the task board, not under the document (Đợt 3 C7)', () => {
     const progress = { plans: [], updates: [], reminders: [], level: 0, start_min: D1, start_max: D1 };
     show(view('signed', 'freelancer', { progress }));
+    expect(screen.queryByRole('region', { name: 'Tiến độ' })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Bảng task' }));
+    expect(screen.getByTestId('board-tab')).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Tiến độ' })).toBeTruthy();
     expect(btn('Xác nhận kế hoạch bắt đầu')).toBeTruthy();
   });

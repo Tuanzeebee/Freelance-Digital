@@ -280,6 +280,7 @@ const CONTRACT_SIDE: Record<string, 'client' | 'freelancer' | undefined> = {
 
 // Delivery notifications open the contract on its deliveries tab.
 const DELIVERY_KINDS = new Set(['job.delivery_submitted', 'job.delivery_revision_requested', 'job.delivery_accepted', 'job.contract_completed']);
+const PROGRESS_KINDS = new Set(['job.contract_start_planned', 'job.contract_progress', 'job.contract_reminder', 'job.contract_overdue']);
 
 // A reminder (level 1, to the freelancer) or a warning (levels 2–3, to both): what it is about, never a date.
 function reminderNotice(kind: string | undefined, seq: string | undefined, title: string, t: (vn: string, en: string) => string): string {
@@ -368,10 +369,12 @@ export function notificationTarget(n: AppNotification): OpenRequest | null {
       const role =
         n.data.reminder === 'review_due_soon' ? 'client' : n.kind === 'job.delivery_accepted' && !n.data.auto ? 'freelancer' : CONTRACT_SIDE[n.kind];
       const review = DELIVERY_KINDS.has(n.kind) || n.data.reminder?.startsWith('review_');
+      // deliveries open their tab; plans, progress and the other reminders the board tab, where progress sits
+      const ctab = review ? ('deliveries' as const) : PROGRESS_KINDS.has(n.kind) ? ('board' as const) : null;
       return {
         ...(role && { role }),
         tab: 'contracts',
-        ...(n.data.contract_id && { contractId: n.data.contract_id, ...(review && { contractTab: 'deliveries' as const }) }),
+        ...(n.data.contract_id && { contractId: n.data.contract_id, ...(ctab && { contractTab: ctab }) }),
       };
     }
     case 'asset.detection_completed':

@@ -197,13 +197,13 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
             </p>
           )}
           {c.status === 'completed' && !onBoard && <Completed lang={lang} closedAt={c.closed_at} />}
-          {onBoard && <BoardTab lang={lang} contract={c} myRole={mine} />}
+          {/* progress sits under the board's timeline, in its right column (owner, 10/11/2026) */}
+          {onBoard && <BoardTab lang={lang} contract={c} myRole={mine} progress={v.progress && <ProgressPanel lang={lang} v={v} />} />}
           {onDeliveries && <DeliveriesTab lang={lang} v={v} />}
           {away && <Notices lang={lang} />}
           {onDoc && <JobScope lang={lang} jobId={c.job_id} composing={composing} />}
           {onDoc && !composing && <ContractDocument v={v} lang={lang} />}
           {onDoc && v.termination && <Termination lang={lang} v={v} party={party} />}
-          {onDoc && v.progress && <ProgressPanel lang={lang} v={v} />}
           {onDoc && party === 'client' && open && <Editor lang={lang} v={v} onUnsaved={setUnsaved} composing={composing} />}
           {composing && <div className={compose.afterForm}><Actions lang={lang} v={v} party="client" refetch={refetch} unsaved={unsaved} /><Notices lang={lang} /></div>}
           {onDoc && party === 'freelancer' && open && <PartyForm lang={lang} v={v} onUnsaved={setUnsaved} />}

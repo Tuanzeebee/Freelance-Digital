@@ -85,6 +85,7 @@
 .taskCard:hover .cardMoves, .taskCard:focus-within .cardMoves { opacity: 1; }
 
 .activity { display: grid; gap: .75rem; min-width: 0; }
+.activityWide { grid-column: 1 / -1; min-width: 0; } /* the progress panel under the timeline, full width when the cards sit two by two */
 .activityCard { padding: 1.1rem; }
 .activityCard h3 { display: flex; align-items: center; gap: .65rem; font-size: .9rem; font-weight: 700; margin-bottom: 1rem; }
 .activityCard h3 > span { font-size: .7rem; border-radius: 999px; background: var(--bg-secondary); padding: .15rem .5rem; color: var(--text-muted); }

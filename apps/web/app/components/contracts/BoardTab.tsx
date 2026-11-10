@@ -20,13 +20,22 @@ const TEMPLATE_LABEL: Record<BoardTemplate, [string, string]> = {
   assets: ['Nội dung / tài sản: Nội dung → Thiết kế → Hoàn thiện → Xong', 'Content / assets: Content → Design → Polish → Done'],
 };
 
-export default function BoardTab({ lang, contract, myRole }: { lang: Lang; contract: Contract; myRole: 'client' | 'freelancer' | 'moderator' }) {
+/** progress: the contract's progress panel, shown under the timeline (or under the picker before a board exists). */
+export default function BoardTab({ lang, contract, myRole, progress }: { lang: Lang; contract: Contract; myRole: 'client' | 'freelancer' | 'moderator'; progress?: React.ReactNode }) {
   const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
   const { data: view } = useBoard(contract.id);
   if (!view) return <p className="text-xs text-text-muted">{t('Đang tải bảng task…', 'Loading the task board…')}</p>;
   if (!view.board) {
-    if (myRole === 'freelancer' && !view.locked) return <Picker lang={lang} contractId={contract.id} suggested={view.suggested_template} />;
-    return <p className="text-xs text-text-muted">{t('Freelancer chưa tạo bảng task.', 'The freelancer has not created a task board yet.')}</p>;
+    return (
+      <>
+        {myRole === 'freelancer' && !view.locked ? (
+          <Picker lang={lang} contractId={contract.id} suggested={view.suggested_template} />
+        ) : (
+          <p className="text-xs text-text-muted">{t('Freelancer chưa tạo bảng task.', 'The freelancer has not created a task board yet.')}</p>
+        )}
+        {progress}
+      </>
+    );
   }
   return (
     <div className={styles.workspace}>
@@ -34,7 +43,9 @@ export default function BoardTab({ lang, contract, myRole }: { lang: Lang; contr
         <BoardProgress lang={lang} summary={view.summary} columns={view.columns} />
         <BoardView lang={lang} view={view} readOnly={myRole !== 'freelancer'} />
       </div>
-      <BoardActivity lang={lang} summary={view.summary} timeline={view.timeline} />
+      <BoardActivity lang={lang} summary={view.summary} timeline={view.timeline}>
+        {progress}
+      </BoardActivity>
     </div>
   );
 }
