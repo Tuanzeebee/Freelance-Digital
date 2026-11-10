@@ -34,8 +34,9 @@ void main() {
             .widget<DiscoverySourceCard>(find.byType(DiscoverySourceCard).first)
             .selected,
         isTrue);
-    final youtube = tester.getRect(find.text('YouTube'));
-    final tiktok = tester.getRect(find.text('TikTok'));
+    final cards = find.byType(DiscoverySourceCard);
+    final youtube = tester.getRect(cards.at(0));
+    final tiktok = tester.getRect(cards.at(1));
     expect(youtube.top, closeTo(tiktok.top, 0.1));
     expect(youtube.left, lessThan(tiktok.left));
     for (final source in DiscoverySource.values) {
@@ -57,7 +58,7 @@ void main() {
   });
 
   testWidgets(
-      'Real routes retain all four onboarding choices when navigating back',
+      'Real routes carry multiple interests to review and login, and restore them on back',
       (tester) async {
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1;
@@ -88,6 +89,7 @@ void main() {
     await tester.tap(find.text('Hoàn tất'));
     await tester.pumpAndSettle();
     expect(find.byType(OnboardingReviewScreen), findsOneWidget);
+    expect(find.text('Source code Fullstack\nUI/UX'), findsOneWidget);
     await tester.tap(find.text('Xác nhận & hoàn tất'));
     await tester.pumpAndSettle();
     final loginUri =
@@ -96,7 +98,7 @@ void main() {
     expect(loginUri.queryParameters, {
       'role': 'client',
       'source': 'tiktok',
-      'interest': 'uiUx',
+      'interest': 'sourceCode,uiUx',
       'goal': 'trackPortfolio'
     });
     appRouter.pop();
@@ -117,9 +119,8 @@ void main() {
         tester
             .widgetList<OnboardingGridCard>(find.byType(OnboardingGridCard))
             .where((card) => card.selected)
-            .single
-            .label,
-        'UI/UX');
+            .map((card) => card.label),
+        [OnboardingInterest.sourceCode.label, 'UI/UX']);
     appRouter.pop();
     await tester.pumpAndSettle();
     expect(

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:freelance_digital_mobile/app.dart';
 import 'package:freelance_digital_mobile/core/router/app_router.dart';
 import 'package:freelance_digital_mobile/core/router/route_names.dart';
+import 'package:freelance_digital_mobile/features/onboarding/presentation/onboarding_draft.dart';
 import 'package:freelance_digital_mobile/features/onboarding/presentation/onboarding_review_screen.dart';
 import 'package:freelance_digital_mobile/features/onboarding/presentation/widgets/onboarding_grid_card.dart';
 import 'package:freelance_digital_mobile/features/onboarding/presentation/widgets/onboarding_role_card.dart';
@@ -13,6 +14,15 @@ import 'package:freelance_digital_mobile/features/auth/presentation/login_screen
 void main() {
   const reviewUrl =
       '/onboarding/review?role=client&source=tiktok&interest=uiUx&goal=trackPortfolio';
+
+  test('Legacy auditor links are accepted and serialized as Studio', () {
+    final query = {...Uri.parse(reviewUrl).queryParameters, 'role': 'auditor'};
+    final draft = OnboardingDraft.fromQuery(query);
+    addTearDown(draft.dispose);
+    expect(OnboardingDraft.isComplete(query), isTrue);
+    expect(draft.role, OnboardingRole.studio);
+    expect(draft.query['role'], 'studio');
+  });
 
   testWidgets(
       'Review displays real choices, edits them and preserves draft on back',
@@ -45,10 +55,11 @@ void main() {
             .single
             .role,
         OnboardingRole.client);
-    await tester.tap(find.text('Doanh nghiệp'));
+    await tester.ensureVisible(find.text('Studio'));
+    await tester.tap(find.text('Studio'));
     await tester.tap(find.text('Tiếp tục'));
     await tester.pumpAndSettle();
-    expect(find.text('Doanh nghiệp'), findsOneWidget);
+    expect(find.text('Studio'), findsOneWidget);
     await tester.tap(find.byKey(const Key('review-source')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('YouTube'));
@@ -67,7 +78,8 @@ void main() {
     await tester.tap(find.text('Mobile App'));
     await tester.tap(find.text('Tiếp tục'));
     await tester.pumpAndSettle();
-    expect(find.text('Mobile App'), findsOneWidget);
+    expect(find.text('UI/UX\nMobile App'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('review-goal')));
     await tester.tap(find.byKey(const Key('review-goal')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mua source code'));
@@ -84,8 +96,8 @@ void main() {
         'Mua source code');
     await tester.tap(find.text('Hoàn tất'));
     await tester.pumpAndSettle();
-    expect(find.text('Doanh nghiệp'), findsOneWidget);
-    expect(find.text('Mobile App'), findsOneWidget);
+    expect(find.text('Studio'), findsOneWidget);
+    expect(find.text('UI/UX\nMobile App'), findsOneWidget);
     await tester.tap(find.text('Xác nhận & hoàn tất'));
     await tester.pumpAndSettle();
     expect(
@@ -93,9 +105,9 @@ void main() {
             .uri
             .queryParameters,
         {
-          'role': 'business',
+          'role': 'studio',
           'source': 'youtube',
-          'interest': 'mobileApp',
+          'interest': 'uiUx,mobileApp',
           'goal': 'buySourceCode'
         });
     expect(tester.takeException(), isNull);
@@ -167,7 +179,9 @@ void main() {
       (tester) async {
     for (final url in [
       '/onboarding/review',
-      '/onboarding/review?role=invalid&source=tiktok&interest=uiUx&goal=buySourceCode'
+      '/onboarding/review?role=invalid&source=tiktok&interest=uiUx&goal=buySourceCode',
+      '/onboarding/review?role=client&source=tiktok&interest=uiUx,invalid&goal=buySourceCode',
+      '/onboarding/review?role=client&source=tiktok&interest=&goal=buySourceCode',
     ]) {
       appRouter.go(url);
       await tester.pumpWidget(const ProvaApp());

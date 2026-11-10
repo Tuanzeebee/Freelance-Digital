@@ -35,6 +35,7 @@ flutter:
     - assets/images/jobs-workspace/
     - assets/images/marketplace/
     - assets/images/inbox/
+    - assets/images/onboarding/
     - assets/fonts/OFL-inter.txt
     - assets/fonts/OFL-plusjakartasans.txt
     - assets/fonts/OFL-jetbrainsmono.txt

@@ -1,23 +1,21 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/config/theme/app_colors.dart';
-import '../../../core/config/theme/app_gradients.dart';
-import '../../../core/config/theme/app_typography.dart';
 import 'widgets/onboarding_choice_grid.dart';
 import 'widgets/onboarding_grid_card.dart';
+import 'widgets/onboarding_icon_tile.dart';
 import 'widgets/onboarding_scaffold.dart';
 
 enum OnboardingGoal {
-  buySourceCode('Mua source code', Icons.shopping_cart_rounded),
-  sellDigitalAssets('Bán sản phẩm số', Icons.sell_rounded),
-  hireFreelancer('Thuê freelancer', Icons.person_rounded),
-  freelanceJobs('Nhận job freelance', Icons.description_rounded),
-  registerOwnership('Đăng ký quyền\nsở hữu on-chain', Icons.hexagon_outlined),
-  trackPortfolio('Theo dõi portfolio\non-chain', Icons.link_rounded);
+  buySourceCode('Mua source code', OnboardingGlyph.cart),
+  sellDigitalAssets('Bán sản phẩm số', OnboardingGlyph.store),
+  hireFreelancer('Thuê freelancer', OnboardingGlyph.users),
+  freelanceJobs('Nhận job freelance', OnboardingGlyph.briefcase),
+  registerOwnership('Đăng ký quyền\nsở hữu on-chain', OnboardingGlyph.shield),
+  trackPortfolio('Theo dõi portfolio\non-chain', OnboardingGlyph.chart);
 
   const OnboardingGoal(this.label, this.icon);
   final String label;
-  final IconData icon;
+  final OnboardingGlyph icon;
 }
 
 class GoalSelectionScreen extends StatefulWidget {
@@ -56,49 +54,17 @@ class _GoalSelectionScreenState extends State<GoalSelectionScreen> {
           scale: scale,
           children: [
             for (final goal in OnboardingGoal.values)
-              ConstrainedBox(
-                constraints: BoxConstraints(minHeight: 107 * scale),
-                child: OnboardingGridCard(
-                  label: goal.label,
-                  icon: _GoalIcon(goal: goal, size: 44 * scale),
-                  selected: goal == _goal,
-                  onTap: () => setState(() => _goal = goal),
-                  scale: scale,
-                ),
+              OnboardingGridCard(
+                label: goal.label,
+                icon: goal.icon.image(
+                    34 * scale, OnboardingIconTile.foreground(goal == _goal)),
+                selected: goal == _goal,
+                onTap: () => setState(() => _goal = goal),
+                scale: scale,
+                horizontal: false,
+                minHeight: 123,
               ),
           ],
-        ),
-      );
-}
-
-class _GoalIcon extends StatelessWidget {
-  const _GoalIcon({required this.goal, required this.size});
-
-  final OnboardingGoal goal;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-        child: SizedBox.square(
-          dimension: size,
-          child: goal == OnboardingGoal.registerOwnership
-              ? Stack(alignment: Alignment.center, children: [
-                  Icon(goal.icon, size: size, color: AppColors.primary),
-                  Text('NFT',
-                      textScaler: TextScaler.noScaling,
-                      style: AppTypography.labelLG.copyWith(
-                          color: AppColors.primary,
-                          fontSize: size * 0.27,
-                          fontWeight: FontWeight.w800)),
-                ])
-              : ShaderMask(
-                  shaderCallback: (goal == OnboardingGoal.hireFreelancer
-                          ? const LinearGradient(
-                              colors: [Color(0xFF7733FF), Color(0xFF5038FF)])
-                          : AppGradients.primary)
-                      .createShader,
-                  child: Icon(goal.icon, size: size, color: Colors.white),
-                ),
         ),
       );
 }

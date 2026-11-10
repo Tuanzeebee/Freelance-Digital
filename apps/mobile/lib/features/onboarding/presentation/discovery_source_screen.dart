@@ -33,7 +33,7 @@ class _DiscoverySourceScreenState extends State<DiscoverySourceScreen> {
   @override
   Widget build(BuildContext context) => OnboardingScaffold(
         step: 2,
-        title: 'Bạn biết đến Prova\nqua kênh nào?',
+        title: 'Bạn biết đến Prova qua kênh nào?',
         description: 'Giúp chúng tôi hiểu cách bạn tìm thấy nền tảng.',
         onContinue: () => widget.onContinue(_source),
         content: (context, scale) => OnboardingChoiceGrid(

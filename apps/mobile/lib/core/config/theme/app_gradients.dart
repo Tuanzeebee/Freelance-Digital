@@ -24,6 +24,10 @@ class AppGradients {
     colors: <Color>[AppColors.brandCobaltDeep, AppColors.brandCobalt],
   );
 
+  static const LinearGradient onboardingAction = LinearGradient(
+    colors: [AppColors.primary, AppColors.aiAccent],
+  );
+
   static const LinearGradient homeHero = LinearGradient(
     colors: [Color(0xFF061C57), Color(0xFF0344BF), Color(0xFF08235F)],
     begin: Alignment.bottomLeft,

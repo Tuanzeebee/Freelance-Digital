@@ -9,40 +9,59 @@ import 'widgets/onboarding_role_card.dart';
 /// This draft grants no account role and creates no authenticated session.
 class OnboardingDraft extends ChangeNotifier {
   OnboardingDraft.fromQuery(Map<String, String> query)
-      : role = _read(OnboardingRole.values, query['role']),
+      : role = _readRole(query['role']) ?? OnboardingRole.freelancer,
         source = _read(DiscoverySource.values, query['source']),
-        interest = _read(OnboardingInterest.values, query['interest']),
+        _interests = _readInterests(query['interest']),
         goal = _read(OnboardingGoal.values, query['goal']);
 
   OnboardingRole role;
   DiscoverySource source;
-  OnboardingInterest interest;
+  Set<OnboardingInterest> _interests;
+  Set<OnboardingInterest> get interests => _interests;
   OnboardingGoal goal;
 
   static T _read<T extends Enum>(List<T> values, String? name) => values
       .firstWhere((value) => value.name == name, orElse: () => values.first);
 
+  static OnboardingRole? _readRole(String? name) {
+    if (name == 'auditor') return OnboardingRole.studio;
+    return OnboardingRole.values.where((role) => role.name == name).firstOrNull;
+  }
+
+  static Set<OnboardingInterest> _readInterests(String? raw) {
+    final names = raw?.split(',').toSet() ?? const <String>{};
+    final valid =
+        OnboardingInterest.values.where((value) => names.contains(value.name));
+    return Set.unmodifiable(
+        valid.isEmpty ? const [OnboardingInterest.sourceCode] : valid);
+  }
+
   static bool isComplete(Map<String, String> query) =>
-      OnboardingRole.values.any((v) => v.name == query['role']) &&
+      _readRole(query['role']) != null &&
       DiscoverySource.values.any((v) => v.name == query['source']) &&
-      OnboardingInterest.values.any((v) => v.name == query['interest']) &&
+      query['interest']?.split(',').every(
+              (name) => OnboardingInterest.values.any((v) => v.name == name)) ==
+          true &&
       OnboardingGoal.values.any((v) => v.name == query['goal']);
 
   Map<String, String> get query => {
         'role': role.name,
         'source': source.name,
-        'interest': interest.name,
+        'interest': interests.map((value) => value.name).join(','),
         'goal': goal.name,
       };
 
   void update(
       {OnboardingRole? role,
       DiscoverySource? source,
-      OnboardingInterest? interest,
+      Set<OnboardingInterest>? interests,
       OnboardingGoal? goal}) {
     this.role = role ?? this.role;
     this.source = source ?? this.source;
-    this.interest = interest ?? this.interest;
+    if (interests != null && interests.isNotEmpty) {
+      _interests =
+          Set.unmodifiable(OnboardingInterest.values.where(interests.contains));
+    }
     this.goal = goal ?? this.goal;
     notifyListeners();
   }

@@ -32,14 +32,14 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
   @override
   Widget build(BuildContext context) => OnboardingScaffold(
         step: 1,
-        title: 'Bạn tham gia Prova\nvới vai trò nào?',
+        title: 'Bạn tham gia Prova với vai trò nào?',
         description:
             'Chọn vai trò để thiết lập quy trình ký quỹ Smart Escrow và bảng điều khiển phù hợp.',
         onContinue: () => widget.onContinue(_role),
         content: (context, scale) => Column(children: [
           for (final role in OnboardingRole.values)
             Padding(
-              padding: EdgeInsets.only(bottom: 9 * scale),
+              padding: EdgeInsets.only(bottom: 12 * scale),
               child: OnboardingRoleCard(
                   role: role,
                   selected: role == _role,

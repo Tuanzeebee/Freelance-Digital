@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/config/theme/app_colors.dart';
+import '../../../../core/config/theme/app_gradients.dart';
 import '../../../../core/config/theme/app_radius.dart';
 import '../../../../core/config/theme/app_spacing.dart';
 import '../../../../core/config/theme/app_typography.dart';
@@ -13,24 +14,26 @@ import 'onboarding_progress.dart';
 
 /// Shared onboarding chrome with scrollable content and a fixed bottom CTA.
 class OnboardingScaffold extends StatelessWidget {
-  const OnboardingScaffold(
-      {super.key,
-      required this.step,
-      required this.title,
-      required this.description,
-      required this.content,
-      this.buttonLabel = 'Tiếp tục',
-      this.descriptionFontSize = 16,
-      this.footer,
-      required this.onContinue});
+  const OnboardingScaffold({
+    super.key,
+    required this.step,
+    required this.title,
+    required this.description,
+    required this.content,
+    this.buttonLabel = 'Tiếp tục',
+    this.illustration,
+    this.footer,
+    required this.onContinue,
+  });
+
   final int step;
   final String title;
   final String description;
   final String buttonLabel;
-  final double descriptionFontSize;
+  final Widget? illustration;
   final Widget Function(BuildContext, double)? footer;
   final Widget Function(BuildContext context, double scale) content;
-  final VoidCallback onContinue;
+  final VoidCallback? onContinue;
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
@@ -40,84 +43,170 @@ class OnboardingScaffold extends StatelessWidget {
           systemNavigationBarIconBrightness: Brightness.dark,
         ),
         child: Scaffold(
-          backgroundColor: AppColors.surface,
-          body: SafeArea(
-            minimum: const EdgeInsets.only(top: 4),
-            child: LayoutBuilder(builder: (context, constraints) {
-              final width = math.min(430.0, constraints.maxWidth);
-              final scale = width / 393;
-              final textScale = MediaQuery.textScalerOf(context).scale(1);
-              return Center(
-                child: SizedBox(
-                  width: width,
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                        horizontal: AppSpacing.screenH * scale),
-                    child: Column(children: [
-                      Expanded(
-                        child: SingleChildScrollView(
-                          padding: EdgeInsets.only(bottom: 8 * scale),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
+          body: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: const Alignment(-0.7, -0.35),
+                end: Alignment.bottomRight,
+                colors: [
+                  AppColors.surface,
+                  Color.alphaBlend(
+                    AppColors.secondary.withValues(alpha: 0.075),
+                    AppColors.surface,
+                  ),
+                ],
+              ),
+            ),
+            child: Stack(
+              children: [
+                const Positioned(
+                    top: -144,
+                    right: -87,
+                    child:
+                        _BackgroundOrb(width: 315, height: 274, alpha: 0.055)),
+                const Positioned(
+                    top: -115,
+                    right: -145,
+                    child:
+                        _BackgroundOrb(width: 294, height: 274, alpha: 0.055)),
+                const Positioned(
+                    bottom: -148,
+                    left: -102,
+                    child:
+                        _BackgroundOrb(width: 282, height: 252, alpha: 0.045)),
+                SafeArea(
+                  minimum: const EdgeInsets.only(top: 4),
+                  child: LayoutBuilder(builder: (context, constraints) {
+                    final width = math.min(430.0, constraints.maxWidth);
+                    final scale = width / 393;
+                    final textScale = MediaQuery.textScalerOf(context).scale(1);
+                    final showArt = illustration != null &&
+                        width >= 360 &&
+                        textScale <= 1.15;
+                    final compact = constraints.maxHeight < 680;
+                    return Center(
+                      child: SizedBox(
+                        width: width,
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                              horizontal: AppSpacing.screenH * scale),
+                          child: Column(children: [
+                            Expanded(
+                              child: SingleChildScrollView(
+                                padding: EdgeInsets.only(
+                                  top: (compact ? 5 : 14) * scale,
+                                  bottom: 8 * scale,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                   children: [
-                                    ProvaHeroIcon(size: 46 * scale),
-                                    SizedBox(width: 10 * scale),
-                                    Flexible(
-                                        child: Text('Prova',
-                                            style: AppTypography.sized(32,
-                                                    base: AppTypography
-                                                        .displayLarge)
-                                                .copyWith(
-                                              fontWeight: FontWeight.w800,
-                                            ))),
-                                  ]),
-                              SizedBox(height: 4 * scale),
-                              Text('Decentralized Digital Assets Marketplace',
-                                  textAlign: TextAlign.center,
-                                  style: AppTypography.sized(12.5)),
-                              SizedBox(height: 12 * scale),
-                              OnboardingProgress(step: step),
-                              SizedBox(height: 12 * scale),
-                              Text(title,
-                                  style: AppTypography.headingXL
-                                      .copyWith(height: 1.15)),
-                              SizedBox(height: 8 * scale),
-                              Text(description,
-                                  style: AppTypography.sized(
-                                          descriptionFontSize,
-                                          base: AppTypography.bodyLG)
-                                      .copyWith(
-                                          height: 1.35,
-                                          color: AppColors.textSecondary)),
-                              SizedBox(height: 18 * scale),
-                              content(context, scale),
-                            ],
-                          ),
+                                    Row(
+                                      children: [
+                                        ProvaHeroIcon(size: 44 * scale),
+                                        SizedBox(width: 8 * scale),
+                                        const Expanded(child: _BrandLabel()),
+                                      ],
+                                    ),
+                                    SizedBox(
+                                        height: (compact ? 18 : 30) * scale),
+                                    OnboardingProgress(step: step),
+                                    SizedBox(
+                                        height: (compact ? 18 : 29) * scale),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(title,
+                                                  style: AppTypography
+                                                      .displayLarge
+                                                      .copyWith(height: 1.1)),
+                                              const SizedBox(height: 8),
+                                              Text(description,
+                                                  style: AppTypography.bodyMD
+                                                      .copyWith(height: 1.4)),
+                                            ],
+                                          ),
+                                        ),
+                                        if (showArt)
+                                          SizedBox(
+                                              width: 109 * scale,
+                                              child: illustration),
+                                      ],
+                                    ),
+                                    SizedBox(
+                                        height: (compact ? 16 : 26) * scale),
+                                    content(context, scale),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            Padding(
+                              padding: EdgeInsets.only(
+                                  top: 5 * scale, bottom: 8 * scale),
+                              child: footer?.call(context, scale) ??
+                                  Opacity(
+                                    opacity: onContinue == null ? 0.45 : 1,
+                                    child: PrimaryButton(
+                                      key: const Key('onboarding-continue'),
+                                      label: buttonLabel,
+                                      height:
+                                          math.max(48, 48 * scale * textScale),
+                                      fontSize: 17,
+                                      borderRadius: AppRadius.cardMD,
+                                      gradient: AppGradients.onboardingAction,
+                                      trailingIcon: Icons.arrow_forward_rounded,
+                                      onPressed: onContinue,
+                                    ),
+                                  ),
+                            ),
+                          ]),
                         ),
                       ),
-                      Padding(
-                        padding:
-                            EdgeInsets.only(top: 2 * scale, bottom: 8 * scale),
-                        child: footer?.call(context, scale) ??
-                            PrimaryButton(
-                              key: const Key('onboarding-continue'),
-                              label: buttonLabel,
-                              height: math.max(52,
-                                  52 * scale * math.max(1, textScale / 1.5)),
-                              borderRadius: AppRadius.cardMD,
-                              trailingIcon: Icons.arrow_forward_rounded,
-                              onPressed: onContinue,
-                            ),
-                      ),
-                    ]),
-                  ),
+                    );
+                  }),
                 ),
-              );
-            }),
+              ],
+            ),
           ),
+        ),
+      );
+}
+
+class _BrandLabel extends StatelessWidget {
+  const _BrandLabel();
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Prova', style: AppTypography.displayLarge.copyWith(height: 1)),
+          const SizedBox(height: 3),
+          const Text('Decentralized Digital Assets Marketplace',
+              style: AppTypography.bodySM),
+        ],
+      );
+}
+
+class _BackgroundOrb extends StatelessWidget {
+  const _BackgroundOrb(
+      {required this.width, required this.height, required this.alpha});
+
+  final double width;
+  final double height;
+  final double alpha;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          color: AppColors.secondary.withValues(alpha: alpha),
+          borderRadius:
+              BorderRadius.all(Radius.elliptical(width / 2, height / 2)),
         ),
       );
 }

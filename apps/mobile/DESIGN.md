@@ -28,6 +28,7 @@ Widget mới lấy màu, chữ, khoảng cách, bo góc từ các class này. To
 - Gợi ý AI ở màn cập nhật hồ sơ dùng `aiAccent` trên `aiSurface`. Nút lưu của màn này dùng `AppGradients.cobalt` để khớp ảnh tham chiếu.
 - Điểm matching: `AppColors.matchScoreColor(percent)`: ≥ 95 xanh lá, 80–94 cobalt, dưới 80 cam.
 - Nút chính dùng `AppGradients.primary` (cobalt → cyan, trái sang phải).
+- CTA của năm bước onboarding dùng `AppGradients.onboardingAction` (cobalt → tím).
 
 ## Chữ
 

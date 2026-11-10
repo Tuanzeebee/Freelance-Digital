@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:freelance_digital_mobile/core/config/theme/app_colors.dart';
 import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
 import 'package:freelance_digital_mobile/features/onboarding/presentation/role_selection_screen.dart';
 import 'package:freelance_digital_mobile/features/onboarding/presentation/widgets/onboarding_role_card.dart';
@@ -39,6 +40,16 @@ void main() {
       await tester.pump();
       expect(submitted, role);
     }
+    final studioCard = find.ancestor(
+      of: find.text('Studio'),
+      matching: find.byType(OnboardingRoleCard),
+    );
+    final icon = tester.widget<Image>(
+      find.descendant(of: studioCard, matching: find.byType(Image)),
+    );
+    expect((icon.image as AssetImage).assetName,
+        'assets/images/onboarding/icon-users.png');
+    expect(icon.color, AppColors.primary);
     expect(tester.takeException(), isNull);
   });
 
@@ -63,8 +74,8 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text(OnboardingRole.auditor.title));
-      await tester.tap(find.text(OnboardingRole.auditor.title));
+      await tester.ensureVisible(find.text(OnboardingRole.studio.title));
+      await tester.tap(find.text(OnboardingRole.studio.title));
       await tester.pumpAndSettle();
       expect(find.text('Tiếp tục').hitTestable(), findsOneWidget);
       expect(

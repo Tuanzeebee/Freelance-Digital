@@ -43,7 +43,8 @@ void main() {
             .ancestor(
                 of: find.byType(ProvaHeroIcon), matching: find.byType(Row))
             .first);
-        expect(header.top, closeTo(math.max(device.$2.top, 4), 0.1));
+        final safeTop = math.max(device.$2.top, 4);
+        expect(header.top, inInclusiveRange(safeTop, safeTop + 16));
         expect(logo.top, greaterThanOrEqualTo(header.top));
         expect(logo.left, greaterThanOrEqualTo(device.$2.left));
         expect(

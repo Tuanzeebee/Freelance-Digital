@@ -18,6 +18,7 @@ class PrimaryButton extends StatelessWidget {
     this.fontSize = 16,
     this.borderRadius,
     this.wrapLabel = false,
+    this.gradient = AppGradients.primary,
   });
 
   final String label;
@@ -28,6 +29,7 @@ class PrimaryButton extends StatelessWidget {
   final double fontSize;
   final BorderRadius? borderRadius;
   final bool wrapLabel;
+  final Gradient gradient;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +42,7 @@ class PrimaryButton extends StatelessWidget {
           height: height,
           width: fullWidth ? double.infinity : null,
           decoration: BoxDecoration(
-            gradient: AppGradients.primary,
+            gradient: gradient,
             borderRadius: borderRadius ?? AppRadius.button,
             boxShadow: AppShadows.button,
           ),

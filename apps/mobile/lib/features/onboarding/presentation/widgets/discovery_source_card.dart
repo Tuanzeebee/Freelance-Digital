@@ -30,8 +30,12 @@ class DiscoverySourceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => OnboardingGridCard(
         label: source.label,
-        icon: DiscoverySourceIcon(source: source, size: 42 * scale),
-        horizontal: source == DiscoverySource.other,
+        icon: DiscoverySourceIcon(
+          source: source,
+          size: 32 * scale,
+          selected: selected,
+        ),
+        minHeight: source == DiscoverySource.other ? 76 : 92,
         selected: selected,
         onTap: onTap,
         scale: scale,

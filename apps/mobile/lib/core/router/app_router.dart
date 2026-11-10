@@ -112,9 +112,9 @@ List<RouteBase> _routes(
       builder: (_, state) => _withDraft(
           state,
           (context, draft) => InterestSelectionScreen(
-                initialInterest: draft.interest,
-                onContinue: (interest) {
-                  draft.update(interest: interest);
+                initialInterests: draft.interests,
+                onContinue: (interests) {
+                  draft.update(interests: interests);
                   _nextOnboarding(
                       context, state, draft, RouteNames.onboardingGoal);
                 },

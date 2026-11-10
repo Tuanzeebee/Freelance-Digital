@@ -3,22 +3,25 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../core/config/theme/app_colors.dart';
+import '../../../core/config/theme/app_gradients.dart';
 import '../../../core/config/theme/app_radius.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../shared/widgets/primary_button.dart';
 import 'onboarding_draft.dart';
-import 'widgets/discovery_source_icon.dart';
+import 'widgets/discovery_source_card.dart';
+import 'widgets/onboarding_icon_tile.dart';
 import 'widgets/onboarding_scaffold.dart';
 
 enum OnboardingReviewSection { role, source, interest, goal }
 
 class OnboardingReviewScreen extends StatelessWidget {
-  const OnboardingReviewScreen(
-      {super.key,
-      required this.draft,
-      required this.onEdit,
-      required this.onBack,
-      required this.onConfirm});
+  const OnboardingReviewScreen({
+    super.key,
+    required this.draft,
+    required this.onEdit,
+    required this.onBack,
+    required this.onConfirm,
+  });
 
   final OnboardingDraft draft;
   final ValueChanged<OnboardingReviewSection> onEdit;
@@ -28,55 +31,52 @@ class OnboardingReviewScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => OnboardingScaffold(
         step: 5,
-        title: 'Xem lại lựa chọn\ncủa bạn',
+        title: 'Xem lại lựa chọn của bạn',
         description:
-            'Kiểm tra thông tin trước khi hoàn tất\nthiết lập trải nghiệm Prova.',
-        descriptionFontSize: 14,
+            'Kiểm tra thông tin trước khi hoàn tất thiết lập trải nghiệm Prova.',
+        illustration: Image.asset(
+          'assets/images/onboarding/review.png',
+          excludeFromSemantics: true,
+        ),
         onContinue: onConfirm,
         content: (context, scale) => Column(children: [
-          _tile(
-              OnboardingReviewSection.role,
-              'Vai trò',
-              draft.role.title,
-              Icon(draft.role.icon, size: 32 * scale, color: AppColors.primary),
-              scale),
+          _tile(OnboardingReviewSection.role, 'Vai trò', draft.role.title,
+              OnboardingGlyph.user, scale),
           _tile(
               OnboardingReviewSection.source,
               'Kênh biết đến Prova',
               draft.source.label,
-              DiscoverySourceIcon(source: draft.source, size: 30 * scale),
+              draft.source == DiscoverySource.youtube
+                  ? OnboardingGlyph.video
+                  : OnboardingGlyph.share,
               scale),
           _tile(
               OnboardingReviewSection.interest,
               'Lĩnh vực quan tâm',
-              draft.interest.label,
-              Icon(draft.interest.icon,
-                  size: 32 * scale, color: AppColors.primary),
+              draft.interests
+                  .map((interest) => interest.label.replaceAll('\n', ' '))
+                  .join('\n'),
+              draft.interests.first.icon,
               scale),
-          _tile(
-              OnboardingReviewSection.goal,
-              'Mục tiêu chính',
-              draft.goal.label,
-              Icon(draft.goal.icon, size: 32 * scale, color: AppColors.primary),
-              scale),
+          _tile(OnboardingReviewSection.goal, 'Mục tiêu chính',
+              draft.goal.label.replaceAll('\n', ' '), draft.goal.icon, scale),
         ]),
         footer: (context, scale) {
           final textScale = MediaQuery.textScalerOf(context).scale(1);
           final stacked =
-              MediaQuery.sizeOf(context).width < 350 || textScale > 1.3;
-          final height = math.max(50.0, 50 * scale * textScale);
+              MediaQuery.sizeOf(context).width < 360 || textScale > 1.3;
+          final height = math.max(48.0, 48 * scale * textScale);
           final back = OutlinedButton.icon(
             onPressed: onBack,
-            icon: const Icon(Icons.arrow_back_rounded, size: 17),
+            icon: const Icon(Icons.arrow_back_rounded, size: 18),
             label: const Text('Quay lại'),
             style: OutlinedButton.styleFrom(
               foregroundColor: AppColors.primary,
-              backgroundColor: AppColors.primary.withValues(alpha: 0.05),
               minimumSize: Size(0, height),
               padding: EdgeInsets.symmetric(horizontal: 12 * scale),
-              side: const BorderSide(color: AppColors.borderSoft),
+              side: const BorderSide(color: AppColors.primary, width: 1.3),
               shape: RoundedRectangleBorder(borderRadius: AppRadius.cardMD),
-              textStyle: AppTypography.sized(13, base: AppTypography.labelLG),
+              textStyle: AppTypography.labelLG,
             ),
           );
           final confirm = PrimaryButton(
@@ -84,6 +84,7 @@ class OnboardingReviewScreen extends StatelessWidget {
             onPressed: onConfirm,
             trailingIcon: Icons.arrow_forward_rounded,
             borderRadius: AppRadius.cardMD,
+            gradient: AppGradients.onboardingAction,
             fontSize: 14,
             height: height,
             wrapLabel: true,
@@ -93,59 +94,57 @@ class OnboardingReviewScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [back, const SizedBox(height: 8), confirm])
               : Row(children: [
-                  Expanded(child: back),
-                  SizedBox(width: 12 * scale),
-                  Expanded(flex: 2, child: confirm)
+                  Expanded(flex: 38, child: back),
+                  SizedBox(width: 8 * scale),
+                  Expanded(flex: 62, child: confirm),
                 ]);
         },
       );
 
   Widget _tile(OnboardingReviewSection section, String label, String value,
-          Widget icon, double scale) =>
+          OnboardingGlyph icon, double scale) =>
       Padding(
-        padding: EdgeInsets.only(bottom: 12 * scale),
+        padding: EdgeInsets.only(bottom: 11 * scale),
         child: Material(
-          color: AppColors.surface,
+          color: AppColors.surface.withValues(alpha: 0.63),
           shape: RoundedRectangleBorder(
               borderRadius: AppRadius.cardMD,
-              side: const BorderSide(color: AppColors.borderSoft)),
+              side: BorderSide(
+                color: Color.alphaBlend(
+                    AppColors.primary.withValues(alpha: 0.08),
+                    AppColors.border),
+              )),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             key: Key('review-${section.name}'),
             onTap: () => onEdit(section),
             child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: 72 * scale),
+              constraints: BoxConstraints(minHeight: 82 * scale),
               child: Padding(
                 padding: EdgeInsets.symmetric(
-                    horizontal: 16 * scale, vertical: 13 * scale),
+                    horizontal: 15 * scale, vertical: 12 * scale),
                 child: Row(children: [
-                  ExcludeSemantics(
-                      child: Container(
-                    width: 42 * scale,
-                    height: 42 * scale,
-                    decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.05),
-                        borderRadius: AppRadius.cardSM),
-                    child: Center(child: icon),
-                  )),
-                  SizedBox(width: 12 * scale),
+                  OnboardingIconTile(
+                    size: 53 * scale,
+                    child: icon.image(31 * scale, AppColors.textPrimary),
+                  ),
+                  SizedBox(width: 15 * scale),
                   Expanded(
                       child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                        Text(label, style: AppTypography.sized(12)),
-                        SizedBox(height: 5 * scale),
-                        Text(value.replaceAll('\n', ' '),
-                            style: AppTypography.sized(14,
-                                    base: AppTypography.bodyLG)
-                                .copyWith(
-                              height: 1.4,
-                              fontWeight: FontWeight.w600,
-                            )),
+                        Text(label,
+                            style: AppTypography.headingMD.copyWith(
+                                height: 1.2, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 5),
+                        Text(value,
+                            style: AppTypography.bodyLG.copyWith(
+                                height: 1.3, color: AppColors.textSecondary)),
                       ])),
-                  SizedBox(width: 8 * scale),
+                  SizedBox(width: 6 * scale),
                   Icon(Icons.chevron_right_rounded,
-                      size: 22 * scale, color: AppColors.textSecondary),
+                      size: 20 * scale, color: AppColors.textPrimary),
                 ]),
               ),
             ),

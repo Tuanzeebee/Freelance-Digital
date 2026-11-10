@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Two equal columns with content-driven row heights for large text.
+/// Two equal columns, with a full-width final item when the count is odd.
 class OnboardingChoiceGrid extends StatelessWidget {
   const OnboardingChoiceGrid(
       {super.key, required this.children, this.scale = 1});
@@ -9,22 +9,29 @@ class OnboardingChoiceGrid extends StatelessWidget {
   final double scale;
 
   @override
-  Widget build(BuildContext context) => Column(children: [
-        for (int i = 0; i < children.length; i += 2)
-          Padding(
-            padding: EdgeInsets.only(bottom: 8 * scale),
-            child: IntrinsicHeight(
-                child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: children[i]),
-                SizedBox(width: 8 * scale),
-                Expanded(
-                    child: i + 1 < children.length
-                        ? children[i + 1]
-                        : const SizedBox.shrink()),
-              ],
-            )),
-          ),
-      ]);
+  Widget build(BuildContext context) {
+    final singleColumn = MediaQuery.textScalerOf(context).scale(1) > 1.35;
+    final columns = singleColumn ? 1 : 2;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (int i = 0; i < children.length; i += columns) ...[
+          if (i > 0) SizedBox(height: 10 * scale),
+          if (singleColumn || i + 1 == children.length)
+            children[i]
+          else
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: children[i]),
+                  SizedBox(width: 10 * scale),
+                  Expanded(child: children[i + 1]),
+                ],
+              ),
+            ),
+        ],
+      ],
+    );
+  }
 }

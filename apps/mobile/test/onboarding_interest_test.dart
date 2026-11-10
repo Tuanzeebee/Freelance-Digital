@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:freelance_digital_mobile/core/config/theme/app_colors.dart';
 import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
+import 'package:freelance_digital_mobile/shared/widgets/primary_button.dart';
 import 'package:freelance_digital_mobile/features/onboarding/presentation/interest_selection_screen.dart';
 import 'package:freelance_digital_mobile/features/onboarding/presentation/widgets/onboarding_grid_card.dart';
 
 void main() {
-  testWidgets('Interests match reference and submit the selected interest',
+  testWidgets('Interests toggle independently and submit multiple choices',
       (tester) async {
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    OnboardingInterest? submitted;
+    Set<OnboardingInterest>? submitted;
     await tester.pumpWidget(MaterialApp(
         theme: AppTheme.light(),
         home: InterestSelectionScreen(
@@ -28,21 +30,43 @@ void main() {
         tester.getTopLeft(find.text(OnboardingInterest.sourceCode.label)).dx,
         lessThan(
             tester.getTopLeft(find.text(OnboardingInterest.music.label)).dx));
-    for (final interest in OnboardingInterest.values) {
+    await tester.tap(find.text(OnboardingInterest.sourceCode.label));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<PrimaryButton>(find.byKey(const Key('onboarding-continue')))
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(find.text('Tiếp tục'));
+    expect(submitted, isNull);
+    for (final interest in [
+      OnboardingInterest.music,
+      OnboardingInterest.uiUx
+    ]) {
       await tester.ensureVisible(find.text(interest.label));
       await tester.tap(find.text(interest.label));
       await tester.pumpAndSettle();
-      expect(
-          tester
-              .widgetList<OnboardingGridCard>(find.byType(OnboardingGridCard))
-              .where((card) => card.selected)
-              .single
-              .label,
-          interest.label);
-      await tester.tap(find.text('Tiếp tục'));
-      await tester.pump();
-      expect(submitted, interest);
     }
+    final selected = tester
+        .widgetList<OnboardingGridCard>(find.byType(OnboardingGridCard))
+        .where((card) => card.selected)
+        .map((card) => card.label);
+    expect(selected,
+        [OnboardingInterest.music.label, OnboardingInterest.uiUx.label]);
+    final musicCard = find.ancestor(
+      of: find.text(OnboardingInterest.music.label),
+      matching: find.byType(OnboardingGridCard),
+    );
+    final icon = tester.widget<Image>(
+        find.descendant(of: musicCard, matching: find.byType(Image)));
+    expect(icon.color, AppColors.primary);
+    expect(
+        find.descendant(
+            of: musicCard, matching: find.byIcon(Icons.check_rounded)),
+        findsOneWidget);
+    await tester.tap(find.text('Tiếp tục'));
+    expect(submitted, {OnboardingInterest.music, OnboardingInterest.uiUx});
     expect(tester.takeException(), isNull);
   });
 
