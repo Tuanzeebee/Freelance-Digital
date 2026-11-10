@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/account_settings/data/account_settings_preview.dart';
 import '../../features/account_settings/presentation/kyc_settings_screen.dart';
+import '../../features/account_settings/presentation/prova_settings.dart';
 import '../../features/account_settings/presentation/rating_review_screen.dart';
 import '../../features/account_settings/presentation/skill_tags_screen.dart';
 import '../../features/account_settings/presentation/totp_settings_screen.dart';
@@ -177,7 +178,10 @@ List<RouteBase> _routes(
         StatefulShellBranch(routes: [
           GoRoute(
               path: RouteNames.home,
-              builder: (_, __) => HomeScreen(inbox: inbox)),
+              builder: (_, __) => HomeScreen(
+                    inbox: inbox,
+                    illustratedBackground: settings.illustratedHome,
+                  )),
         ]),
         StatefulShellBranch(routes: [
           GoRoute(
@@ -251,6 +255,10 @@ List<RouteBase> _routes(
     GoRoute(
       path: RouteNames.profileEdit,
       builder: (_, __) => EditProfileScreen(profile: profile, inbox: inbox),
+    ),
+    GoRoute(
+      path: RouteNames.settings,
+      builder: (_, __) => ProvaSettings(preview: settings),
     ),
     GoRoute(
       path: RouteNames.profileTotp,

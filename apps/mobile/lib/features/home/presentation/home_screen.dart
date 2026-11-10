@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -21,9 +22,10 @@ import 'widgets/home_tour.dart';
 import 'widgets/project_card.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.inbox});
+  const HomeScreen({super.key, this.inbox, this.illustratedBackground});
 
   final InboxPreview? inbox;
+  final ValueListenable<bool>? illustratedBackground;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -188,10 +190,14 @@ class _HomeScreenState extends State<HomeScreen> {
         body: Stack(
           fit: StackFit.expand,
           children: [
-            const HomeArtwork('background'),
-            const DecoratedBox(
-              decoration: BoxDecoration(gradient: AppGradients.homeBackground),
-            ),
+            if (widget.illustratedBackground case final background?)
+              ValueListenableBuilder<bool>(
+                valueListenable: background,
+                builder: (_, illustrated, __) =>
+                    _HomeBackground(illustrated: illustrated),
+              )
+            else
+              const _HomeBackground(illustrated: true),
             SafeArea(
               bottom: false,
               child: SingleChildScrollView(
@@ -265,6 +271,27 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
+
+class _HomeBackground extends StatelessWidget {
+  const _HomeBackground({required this.illustrated});
+
+  final bool illustrated;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+        fit: StackFit.expand,
+        children: [
+          if (illustrated) const HomeArtwork('background'),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: illustrated
+                  ? AppGradients.homeBackground
+                  : AppGradients.homeBackgroundSimple,
+            ),
+          ),
+        ],
+      );
 }
 
 class _HomeSection extends StatelessWidget {

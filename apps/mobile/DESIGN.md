@@ -29,6 +29,7 @@ Widget mới lấy màu, chữ, khoảng cách, bo góc từ các class này. To
 - Điểm matching: `AppColors.matchScoreColor(percent)`: ≥ 95 xanh lá, 80–94 cobalt, dưới 80 cam.
 - Nút chính dùng `AppGradients.primary` (cobalt → cyan, trái sang phải).
 - CTA của năm bước onboarding dùng `AppGradients.onboardingAction` (cobalt → tím).
+- Nền Xanh tối giản của Trang chủ dùng `AppGradients.homeBackgroundSimple`.
 
 ## Chữ
 

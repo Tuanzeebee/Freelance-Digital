@@ -41,6 +41,13 @@ class AppGradients {
     end: Alignment.bottomCenter,
   );
 
+  static const LinearGradient homeBackgroundSimple = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [AppColors.secondary, AppColors.surfaceSecondary],
+    stops: [0, 0.46],
+  );
+
   static const LinearGradient wallet = LinearGradient(
     colors: [AppColors.walletNavy, AppColors.darkBgMid],
     begin: Alignment.topLeft,

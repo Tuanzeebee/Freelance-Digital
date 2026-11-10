@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 enum ReviewRole {
   freelancer('Freelancer', 'Nguyễn Minh Anh', 'avatar-freelancer'),
   client('Client', 'Trần Quốc Bảo', 'avatar-client');
@@ -16,4 +18,6 @@ class AccountSettingsPreview {
   bool totpCompleted = false;
   bool kycSubmitted = false;
   final reviews = <ReviewRole, PreviewRating>{};
+  bool biometricEnabled = true;
+  final illustratedHome = ValueNotifier(true);
 }
