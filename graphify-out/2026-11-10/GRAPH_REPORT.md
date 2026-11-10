@@ -1,7 +1,7 @@
 # Graph Report - Freelance-Digital  (2026-11-10)
 
 ## Corpus Check
-- 1941 files · ~2,292,231 words
+- 1941 files · ~2,292,240 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 189 file(s) not represented in the graph (top: .csv 75, (none) 25, .css 17)
 
@@ -3310,16 +3310,16 @@ Nodes (3): Global Constraints, Quyết định Phần B, Đợt 2 Phần B — B
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `data()` connect `time` to `BoardUsecase`, `newContractEnv`, `ADR-004: Module 05 Escrow & Transactions — thanh toán hai luồng (QR + ví) trên một state machine escrow`, `Đợt 0: nền thông báo và vá xác thực WebSocket`, `AuthUsecase`, `Order`, `Review Focus`, `jobs.ts`, `newDeliveryEnv`, `ĐẶC TẢ THỰC THI ĐÃ THẨM ĐỊNH — M19/M20/M21 DUAL-RAIL CHECKOUT`, `Contract`, `Module 02 — Profile & Portfolio: Sequence Diagrams & Flow`, `startRange`, `Đợt 2 Phần B — Bảng task theo hợp đồng: kế hoạch triển khai`, `ADR-015 — Thông báo thật: outbox trong job-service, lưu Postgres ở notification-service, WebSocket có xác thực qua gateway`, `Đợt 1: quy trình job không cần hợp đồng`, `@tanstack/react-query`, `newBoardEnv`?**
-  _High betweenness centrality (0.185) - this node is a cross-community bridge._
+  _High betweenness centrality (0.186) - this node is a cross-community bridge._
 - **What connects `@upstash/context7-mcp`, `@playwright/mcp`, `build` to the rest of the system?**
   _1585 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `chat.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.12280701754385964 - nodes in this community are weakly interconnected._
 - **Why does `1. Nguyên tắc không được phá` connect `newDeliveryEnv` to `KYCSubmission`, `newContractEnv`, `job-service/internal/handler/handler_test.go`, `freelancerViewer`, `paramID`, `validate_test.go`, `github.com/jackc/pgx/v5/pgxpool.Pool`, `startRange`, `proxy_test.go`, `imaging_test.go`, `newBoardEnv`, `templateInput`, `context.Context`, `jobs.ts`, `adminQuery.ts`, `enqueueJobEvent`, `Viewer`, `BuildNotifications`, `BoardUsecase`, `Job`, `inspect_test.go`, `Load`, `Attachment`, `clientViewer`, `Contract`, `.fail`, `dueReminders`, `time`, `Milestone`?**
-  _High betweenness centrality (0.126) - this node is a cross-community bridge._
+  _High betweenness centrality (0.125) - this node is a cross-community bridge._
 - **Should `StatelessWidget` be split into smaller, more focused modules?**
   _Cohesion score 0.016086885513637107 - nodes in this community are weakly interconnected._
 - **Why does `3. Bản đồ code` connect `contracts.ts` to `KYCSubmission`, `newContractEnv`, `github.com/google/uuid.UUID`, `job-service/internal/handler/handler_test.go`, `freelancerViewer`, `paramID`, `fail`, `go_pkg_time`, `ClientLayout.tsx`, `lucide-react`, `validate_test.go`, `github.com/jackc/pgx/v5/pgxpool.Pool`, `startRange`, `.Run`, `06 — Bảo mật và lưu trữ`, `newDeliveryEnv`, `RabbitPublisher`, `context.Context`, `jobs.ts`, `adminQuery.ts`, `enqueueJobEvent`, `ADR-015 — Thông báo thật: outbox trong job-service, lưu Postgres ở notification-service, WebSocket có xác thực qua gateway`, `BuildNotifications`, `BoardUsecase`, `Job`, `Attachment`, `Contract`, `CleanFilename`, `Runbook: deploys (staging, production)`, `.fail`, `dueReminders`, `ChainUsecase`, `Milestone`, `matching/router.py`?**
-  _High betweenness centrality (0.056) - this node is a cross-community bridge._
+  _High betweenness centrality (0.054) - this node is a cross-community bridge._
 - **Should `newContractEnv` be split into smaller, more focused modules?**
   _Cohesion score 0.046566460359563806 - nodes in this community are weakly interconnected._
