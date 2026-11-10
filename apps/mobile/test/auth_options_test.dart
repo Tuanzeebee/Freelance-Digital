@@ -6,6 +6,7 @@ import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
 import 'package:freelance_digital_mobile/core/router/app_router.dart';
 import 'package:freelance_digital_mobile/core/router/route_names.dart';
 import 'package:freelance_digital_mobile/features/auth/presentation/email_login_screen.dart';
+import 'package:freelance_digital_mobile/features/auth/presentation/login_screen.dart';
 import 'package:freelance_digital_mobile/features/auth/presentation/wallet_login_screen.dart';
 import 'package:freelance_digital_mobile/features/auth/presentation/social_login_screen.dart';
 
@@ -22,12 +23,9 @@ void main() {
   for (final (label, screen, path) in <(String, Type, String)>[
     ('Đăng nhập bằng Email', EmailLoginScreen, '/login/email'),
     ('Đăng nhập bằng Ví', WalletLoginScreen, '/login/wallet'),
-    ('Đăng nhập nhanh', SocialLoginScreen, '/login/social'),
     ('Core.app', WalletLoginScreen, '/login/wallet'),
     ('MetaMask', WalletLoginScreen, '/login/wallet'),
     ('OKX', WalletLoginScreen, '/login/wallet'),
-    ('Google', SocialLoginScreen, '/login/social'),
-    ('GitHub', SocialLoginScreen, '/login/social'),
   ]) {
     testWidgets('Login choice $label opens $path and back returns to selector',
         (tester) async {
@@ -46,6 +44,22 @@ void main() {
       appRouter.pop();
       await tester.pumpAndSettle();
       expect(find.text('Chọn cách đăng nhập'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final provider in ['Google', 'GitHub']) {
+    testWidgets('$provider responds directly on the login selector',
+        (tester) async {
+      await open(tester, RouteNames.login);
+      final button = find.widgetWithText(OutlinedButton, provider);
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text('Đăng nhập với $provider sẽ sớm khả dụng.'),
+          findsOneWidget);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.byType(SocialLoginScreen), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }

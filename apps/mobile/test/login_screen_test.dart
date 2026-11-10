@@ -12,8 +12,7 @@ import 'package:freelance_digital_mobile/features/onboarding/presentation/goal_s
 import 'package:freelance_digital_mobile/features/auth/presentation/email_login_screen.dart';
 
 void main() {
-  testWidgets(
-      'Login renders all reference methods using the requested background',
+  testWidgets('Login renders Email, Wallet and two standalone social buttons',
       (tester) async {
     tester.view.physicalSize = const Size(384, 784);
     tester.view.devicePixelRatio = 1;
@@ -29,8 +28,6 @@ void main() {
       'Nhận mã OTP qua email',
       'Đăng nhập bằng Ví',
       'Core.app, MetaMask, OKX Wallet',
-      'Đăng nhập nhanh',
-      'Google hoặc GitHub',
       'Core.app',
       'MetaMask',
       'OKX',
@@ -52,6 +49,15 @@ void main() {
     expect(panel.top, closeTo(277, 0.1));
     final email = tester.getRect(find.byKey(const Key('login-email-card')));
     expect(email.left, closeTo(384 - email.right, 0.01));
+    expect(find.text('Đăng nhập nhanh'), findsNothing);
+    final google =
+        tester.getRect(find.widgetWithText(OutlinedButton, 'Google'));
+    final github =
+        tester.getRect(find.widgetWithText(OutlinedButton, 'GitHub'));
+    expect(google.top, closeTo(github.top, 0.01));
+    expect(google.right, lessThan(github.left));
+    expect(google.height, greaterThanOrEqualTo(44));
+    expect(github.height, greaterThanOrEqualTo(44));
     expect(tester.takeException(), isNull);
   });
 
@@ -113,6 +119,7 @@ void main() {
       await tester.pumpAndSettle();
       for (final label in [
         'Đăng nhập bằng Email',
+        'Đăng nhập bằng Ví',
         'Core.app',
         'Google',
         'GitHub'
