@@ -1,0 +1,1 @@
+{"nodes": [{"id": "$graphify-root$_services_user_service_migrations_0017_admin_read_down_sql", "label": "0017_admin_read.down.sql", "file_type": "code", "source_file": "services/user-service/migrations/0017_admin_read.down.sql", "source_location": null}], "edges": []}

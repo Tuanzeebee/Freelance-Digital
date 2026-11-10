@@ -5,12 +5,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from './api';
+import type { DeliveriesView } from './deliveries';
+import { ApiError } from './api';
 import { formatVND } from './format';
 import { addDays, jobKeys, vnToday } from './jobs';
 
 type Lang = 'VN' | 'EN';
 
-export type ContractStatus = 'draft' | 'sent' | 'signed' | 'declined' | 'cancelled' | 'terminated';
+/** completed: every milestone accepted (delivery Phase 1); like terminated, the contract has ended. */
+export type ContractStatus = 'draft' | 'sent' | 'signed' | 'declined' | 'cancelled' | 'terminated' | 'completed';
 export type RightsKind = 'assignment' | 'exclusive_license' | 'non_exclusive_license';
 export type Portfolio = 'none' | 'after_days' | 'allowed';
 export type PartyRole = 'client' | 'freelancer';
@@ -121,6 +124,8 @@ export interface ContractView {
   termination: TerminationView | null;
   /** Start plans, progress updates and reminders of a signed or terminated contract; null otherwise. */
   progress: ProgressView | null;
+  /** Deliveries and acceptance of a contract that was signed; null before signing. */
+  deliveries: DeliveriesView | null;
 }
 
 /** The freelancer's progress on a signed contract (Đợt 3 C1–C7), newest first. */
@@ -145,10 +150,20 @@ export interface ProgressUpdate {
   note: string;
   /** Information only: never moves a milestone. */
   expected_date: string | null;
+  /** Up to 3 https links (O6, delivery Phase 4); [] or absent without. */
+  links?: string[];
   at: string;
 }
 
-export type ReminderKind = 'plan_missing' | 'start_due' | 'start_overdue' | 'start_final' | 'milestone_due_soon' | 'milestone_overdue';
+export type ReminderKind =
+  | 'plan_missing'
+  | 'start_due'
+  | 'start_overdue'
+  | 'start_final'
+  | 'milestone_due_soon'
+  | 'milestone_overdue'
+  | 'review_due_soon'
+  | 'review_overdue';
 
 export interface ContractReminder {
   kind: ReminderKind;
@@ -211,7 +226,8 @@ function validDate(s: string): boolean {
   return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toISOString().slice(0, 10) === s;
 }
 
-function checker(lang: Lang) {
+/** Field rules shared with lib/deliveries.ts: the first message per field wins. */
+export function checker(lang: Lang) {
   const e: Record<string, string> = {};
   const fail = (k: string, vn: string, en: string) => {
     e[k] ??= lang === 'VN' ? vn : en;
@@ -407,6 +423,7 @@ export function contractStatusLabel(s: ContractStatus, lang: Lang): string {
     declined: ['Bị từ chối', 'Declined'],
     cancelled: ['Đã huỷ', 'Cancelled'],
     terminated: ['Đã chấm dứt', 'Terminated'],
+    completed: ['Hoàn tất', 'Completed'],
   };
   return m[s][lang === 'VN' ? 0 : 1];
 }
@@ -499,6 +516,20 @@ export function validateTerminationReply(text: string, lang: Lang): Record<strin
 // --- start plan, progress updates and reminders (Đợt 3 C1–C7; mirrors services/job-service/internal/usecase/progress.go)
 
 export const MAX_PROGRESS_NOTE = 500;
+/** A progress update carries at most this many links (O6). */
+export const MAX_PROGRESS_LINKS = 3;
+const MAX_LINK = 500;
+
+/** A link a party may attach: https with a host, no user:password, at most 500 characters. Never fetched (D19). */
+export function httpsLinkOk(l: string): boolean {
+  if (!l || l.length > MAX_LINK) return false;
+  try {
+    const u = new URL(l);
+    return u.protocol === 'https:' && u.hostname !== '' && !u.username && !u.password;
+  } catch {
+    return false;
+  }
+}
 const MAX_EXPECTED_DAYS = 365;
 
 export interface StartChip {
@@ -568,9 +599,13 @@ export function validateStartPlan(date: string, note: string, min: string, max: 
   return e;
 }
 
-export function validateProgress(note: string, expected: string | null, today: string, lang: Lang): Record<string, string> {
+export function validateProgress(note: string, expected: string | null, today: string, lang: Lang, links: string[] = []): Record<string, string> {
   const { e, fail, signed } = checker(lang);
   signed('note', note, 1, MAX_PROGRESS_NOTE);
+  if (links.length > MAX_PROGRESS_LINKS) fail('links', `Tối đa ${MAX_PROGRESS_LINKS} link`, `At most ${MAX_PROGRESS_LINKS} links`);
+  links.forEach((l, i) => {
+    if (!httpsLinkOk(l)) fail(`links[${i}]`, 'Phải là link https có tên miền', 'Must be an https link with a host');
+  });
   if (expected !== null && (!validDate(expected) || expected < today || expected > addDays(today, MAX_EXPECTED_DAYS))) {
     fail('expected_date', 'Chọn ngày từ hôm nay tới một năm nữa', 'Choose a day from today to a year from now');
   }
@@ -587,6 +622,8 @@ export function reminderText(r: Pick<ContractReminder, 'kind' | 'level' | 'miles
     start_final: ['Vẫn chưa phản hồi sau cảnh báo', 'Still no response after the warning'],
     milestone_due_soon: [`Milestone ${n} sắp đến hạn`, `Milestone ${n} is due soon`],
     milestone_overdue: [`Milestone ${n} đã quá hạn`, `Milestone ${n} is overdue`],
+    review_due_soon: [`Milestone ${n} sắp hết hạn nghiệm thu`, `Milestone ${n}: the review period ends soon`],
+    review_overdue: [`Milestone ${n} đã quá hạn nghiệm thu`, `Milestone ${n}: past the review period`],
   };
   const [vn, en] = m[r.kind] ?? [r.kind, r.kind];
   return lang === 'VN' ? `${vn} (cấp ${r.level})` : `${en} (level ${r.level})`;
@@ -670,10 +707,15 @@ export function useContractMutations() {
       onSuccess,
     }),
     // terminating locks the task board too: ['boards'] is boardKeys.all (boards.ts imports this file)
+    // 409 CONTRACT_COMPLETED: overdue deliveries were accepted first and that completed the contract (D2c);
+    // nothing was terminated, but the contract changed, so it is read again
     terminate: useMutation({
       mutationFn: (v: { id: string; reasonCode: string; explanation: string }) =>
         api<ContractView>(`/contracts/${v.id}/terminate`, { body: { reason_code: v.reasonCode, explanation: v.explanation } }),
       onSuccess: () => Promise.all([onSuccess(), qc.invalidateQueries({ queryKey: ['boards'] })]),
+      onError: (err) => {
+        if (err instanceof ApiError && err.code === 'CONTRACT_COMPLETED') void Promise.all([onSuccess(), qc.invalidateQueries({ queryKey: ['boards'] })]);
+      },
     }),
     respond: useMutation({
       mutationFn: (v: { id: string; text: string }) => api<ContractView>(`/contracts/${v.id}/termination-response`, { body: { text: v.text } }),
@@ -685,8 +727,10 @@ export function useContractMutations() {
       onSuccess,
     }),
     progress: useMutation({
-      mutationFn: (v: { id: string; note: string; expectedDate: string | null }) =>
-        api<ContractView>(`/contracts/${v.id}/progress`, { body: { note: v.note, ...(v.expectedDate && { expected_date: v.expectedDate }) } }),
+      mutationFn: (v: { id: string; note: string; expectedDate: string | null; links?: string[] }) =>
+        api<ContractView>(`/contracts/${v.id}/progress`, {
+          body: { note: v.note, ...(v.expectedDate && { expected_date: v.expectedDate }), ...(v.links?.length && { links: v.links }) },
+        }),
       onSuccess,
     }),
   };

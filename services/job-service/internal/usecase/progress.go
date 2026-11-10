@@ -21,6 +21,8 @@ const (
 	progressListLimit = 50
 	// maxExpectedDays bounds the informative "expected by" date of a progress update.
 	maxExpectedDays = 365
+	// maxProgressLinks: a progress update carries at most this many https links (O6).
+	maxProgressLinks = 3
 )
 
 // Reminder kinds (CHECK of job.contract_reminders) and their levels (Q5).
@@ -87,9 +89,10 @@ func validateStartPlan(startDate, note string, ms []entity.Milestone, now time.T
 }
 
 // validateProgress checks a progress update (Q2): a note, and an expected date from today to a year out.
-func validateProgress(note string, expected *string, now time.Time) error {
+func validateProgress(note string, expected *string, links []string, now time.Time) error {
 	c := &checker{f: map[string]string{}, publish: true}
 	c.signed("note", note, 1, maxProgressNote)
+	c.links(links, maxProgressLinks)
 	if expected != nil {
 		today := vnToday(now)
 		d, err := time.ParseInLocation(time.DateOnly, *expected, vnLoc)
@@ -223,9 +226,10 @@ func (u *ContractUsecase) StartPlan(ctx context.Context, v Viewer, id uuid.UUID,
 }
 
 // UpdateProgress records one progress update of the freelancer (Q2) and tells the client. The expected
-// date is information only and never moves a milestone.
-func (u *ContractUsecase) UpdateProgress(ctx context.Context, v Viewer, id uuid.UUID, note string, expected *string) (*ContractView, error) {
-	note = strings.TrimSpace(note)
+// date is information only and never moves a milestone. Up to three https links go with it (O6); the
+// event names none of them.
+func (u *ContractUsecase) UpdateProgress(ctx context.Context, v Viewer, id uuid.UUID, note string, expected *string, links []string) (*ContractView, error) {
+	note, links = strings.TrimSpace(note), tidyLinks(links)
 	if expected != nil {
 		e := strings.TrimSpace(*expected)
 		expected = &e
@@ -238,11 +242,11 @@ func (u *ContractUsecase) UpdateProgress(ctx context.Context, v Viewer, id uuid.
 			return err
 		}
 		now := u.now()
-		if err := validateProgress(note, expected, now); err != nil {
+		if err := validateProgress(note, expected, links, now); err != nil {
 			return err
 		}
 		if err := tx.InsertProgressUpdate(ctx, &entity.ProgressUpdate{ID: uuid.New(), ContractID: c.ID, AccountID: v.AccountID,
-			Note: note, ExpectedDate: expected, At: now}); err != nil {
+			Note: note, ExpectedDate: expected, Links: links, At: now}); err != nil {
 			return err
 		}
 		return enqueueJobEvent(ctx, tx, TopicContractProgress, contractEvent(c, j.Title, c.ClientID))

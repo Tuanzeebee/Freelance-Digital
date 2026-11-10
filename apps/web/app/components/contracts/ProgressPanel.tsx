@@ -4,9 +4,11 @@
 // changes the start day and posts updates here; the client and moderators read. A terminated contract
 // keeps the history, read-only.
 import React, { useId, useState } from 'react';
+import { ExternalLink, Link2, PlusCircle, Trash2 } from 'lucide-react';
 
 import { errorMessage } from '../../../lib/api';
 import {
+  MAX_PROGRESS_LINKS,
   MAX_PROGRESS_NOTE,
   PROGRESS_CHIPS,
   defaultStartDate,
@@ -22,6 +24,7 @@ import {
   type ProgressChip,
   type ProgressView,
 } from '../../../lib/contracts';
+import { linkHost } from '../../../lib/deliveries';
 import { formatDate } from '../../../lib/format';
 import { addDays, formatDeadline, vnToday } from '../../../lib/jobs';
 import { ChoiceChips, Dialog, DIALOG_BTN } from '../project-ui';
@@ -119,6 +122,20 @@ export default function ProgressPanel({ lang, v, now = new Date() }: ProgressPan
                 <p className="whitespace-pre-wrap break-words">{u.note}</p>
                 {u.expected_date && (
                   <p className="text-text-muted">{t(`Hạn mới dự kiến: ${formatDeadline(u.expected_date)}`, `Expected by: ${formatDeadline(u.expected_date)}`)}</p>
+                )}
+                {(u.links ?? []).length > 0 && (
+                  <ul className="mt-0.5 space-y-0.5" aria-label={t('Link', 'Links')}>
+                    {u.links!.map((l) => (
+                      <li key={l} className="flex items-center gap-1.5 min-w-0">
+                        <Link2 size={12} aria-hidden="true" className="shrink-0" />
+                        <span className="font-bold shrink-0">{linkHost(l)}</span>
+                        <a href={l} target="_blank" rel="noopener noreferrer nofollow" className="text-brand-cobalt underline break-all">
+                          {l}
+                          <ExternalLink size={11} aria-hidden="true" className="inline ml-0.5" />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
                 )}
               </li>
             ))}
@@ -234,12 +251,14 @@ function ProgressDialog({ lang, id, today, trigger, onClose }: { lang: Lang; id:
   const [chip, setChip] = useState<ProgressChip | null>(null);
   const [note, setNote] = useState('');
   const [expected, setExpected] = useState('');
+  const [links, setLinks] = useState<string[]>([]);
   const [error, setError] = useState('');
   const noteId = useId();
   const dateId = useId();
   const asksDate = chip?.expectedDays !== undefined;
   const expectedDate = asksDate ? expected : null;
-  const errors = validateProgress(note, expectedDate, today, lang);
+  const sent = links.map((l) => l.trim()).filter(Boolean);
+  const errors = validateProgress(note, expectedDate, today, lang, sent);
   const pick = (code: ProgressChip['code']) => {
     const next = PROGRESS_CHIPS.find((c) => c.code === code)!;
     setChip(next);
@@ -249,7 +268,7 @@ function ProgressDialog({ lang, id, today, trigger, onClose }: { lang: Lang; id:
   const confirm = async () => {
     setError('');
     try {
-      await progress.mutateAsync({ id, note: note.trim(), expectedDate });
+      await progress.mutateAsync({ id, note: note.trim(), expectedDate, links: sent });
       onClose();
     } catch (err) {
       setError(errorMessage(err, lang));
@@ -296,6 +315,42 @@ function ProgressDialog({ lang, id, today, trigger, onClose }: { lang: Lang; id:
           {errors.expected_date && <p className={ERR}>{errors.expected_date}</p>}
         </div>
       )}
+      <div className="space-y-1.5">
+        <p className={LABEL}>{t(`Link (không bắt buộc, tối đa ${MAX_PROGRESS_LINKS})`, `Links (optional, up to ${MAX_PROGRESS_LINKS})`)}</p>
+        {links.map((l, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <input type="url" value={l} placeholder="https://" aria-label={t(`Link ${i + 1}`, `Link ${i + 1}`)} onChange={(e) => setLinks(links.map((x, j) => (j === i ? e.target.value : x)))} className={INPUT} />
+            <button
+              type="button"
+              onClick={() => setLinks(links.filter((_, j) => j !== i))}
+              aria-label={t(`Xoá link ${i + 1}`, `Remove link ${i + 1}`)}
+              className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-blue-500"
+            >
+              <Trash2 size={13} aria-hidden="true" />
+            </button>
+          </div>
+        ))}
+        {Object.entries(errors)
+          .filter(([k]) => k.startsWith('links'))
+          .map(([k, m]) => (
+            <p key={k} className={ERR}>
+              {m}
+            </p>
+          ))}
+        {links.length < MAX_PROGRESS_LINKS && (
+          <button
+            type="button"
+            onClick={() => setLinks([...links, ''])}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-blue-500"
+          >
+            <PlusCircle size={13} aria-hidden="true" />
+            {t('Thêm link', 'Add a link')}
+          </button>
+        )}
+        <p className="text-[11px] text-text-muted">
+          {t('Ví dụ link commit hoặc bản Figma đang làm. Nội dung tại link có thể thay đổi.', 'For example a commit or the Figma file in progress. What a link shows can change.')}
+        </p>
+      </div>
       {error && (
         <p role="alert" className={ERR}>
           {error}

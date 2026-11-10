@@ -12,7 +12,7 @@ import (
 )
 
 var testTimings = ReminderTimings{PlanAfter: 24 * time.Hour, OverdueAfter: 24 * time.Hour, FinalAfter: 48 * time.Hour,
-	MilestoneBefore: 24 * time.Hour}
+	MilestoneBefore: 24 * time.Hour, ReviewBefore: 24 * time.Hour}
 
 // kinds lists the kinds of due reminders, with the milestone seq for milestone ones ("milestone_overdue/2").
 func dueKinds(ds []dueReminder) []string {

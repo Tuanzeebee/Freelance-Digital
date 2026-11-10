@@ -169,7 +169,7 @@ func TestReminderRun_ResponseStopsEscalation(t *testing.T) {
 	if got := e.reminderKinds(id); !slices.Equal(got, []string{"start_due/1"}) {
 		t.Fatalf("on the start day of a plan made before it: %v", got)
 	}
-	if _, err := e.cons.UpdateProgress(ctx, f, id, "Đã bắt đầu, đang phác thảo.", nil); err != nil {
+	if _, err := e.cons.UpdateProgress(ctx, f, id, "Đã bắt đầu, đang phác thảo.", nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	e.round(now.Add(50 * time.Hour))

@@ -1015,21 +1015,35 @@ export async function uploadAttachment(
   sleep: (ms: number) => Promise<void> = wait,
   purpose: 'brief' | 'nda' | 'logo' = 'brief',
 ): Promise<Attachment> {
+  return uploadFile(`/jobs/${jobId}/attachments`, file, onState, sleep, purpose !== 'brief' ? { purpose } : {});
+}
+
+/**
+ * The upload steps of uploadAttachment for any file collection at `base` (POST base declares, POST
+ * base/:id/complete scans): a job's brief files, or a contract milestone's delivery files.
+ */
+export async function uploadFile<A extends Attachment = Attachment>(
+  base: string,
+  file: File,
+  onState: (a: Partial<A> & { progress?: number }) => void,
+  sleep: (ms: number) => Promise<void> = wait,
+  extra: Record<string, string> = {},
+): Promise<A> {
   const sha256 = await sha256Hex(file);
   if (!sha256) throw new Error('Cannot hash this file in the browser');
-  const plan = await api<{ attachment: Attachment; upload_url: string; expires_at: string }>(`/jobs/${jobId}/attachments`, {
-    body: { filename: file.name, size: file.size, sha256, ...(purpose !== 'brief' && { purpose }) },
+  const plan = await api<{ attachment: A; upload_url: string; expires_at: string }>(base, {
+    body: { filename: file.name, size: file.size, sha256, ...extra },
   });
   const id = plan.attachment.id;
   onState({ ...plan.attachment, progress: 0 });
 
   const put = await fetch(plan.upload_url, { method: 'PUT', body: file, credentials: 'omit' });
   if (!put.ok) throw new Error(`Upload failed (${put.status})`);
-  onState({ id, progress: 1 });
+  onState({ id, progress: 1 } as Partial<A> & { progress: number });
 
   for (let attempt = 0; ; attempt++) {
     try {
-      const done = await api<Attachment>(`/jobs/${jobId}/attachments/${id}/complete`, { method: 'POST' });
+      const done = await api<A>(`${base}/${id}/complete`, { method: 'POST' });
       onState({ ...done, progress: 1 });
       return done;
     } catch (err) {
@@ -1062,11 +1076,16 @@ export function useAttachmentImage(jobId: string, a: Attachment, enabled: boolea
 
 /** Authenticated download of a clean file: fetch → blob → <a download>. */
 export async function downloadAttachment(jobId: string, a: Attachment): Promise<void> {
-  const res = await fetchRaw(`/jobs/${jobId}/attachments/${a.id}/content`);
+  return downloadFrom(`/jobs/${jobId}/attachments/${a.id}/content`, a.filename);
+}
+
+/** Authenticated download of `path` saved as `filename`. */
+export async function downloadFrom(path: string, filename: string): Promise<void> {
+  const res = await fetchRaw(path);
   const url = URL.createObjectURL(await res.blob());
   const link = document.createElement('a');
   link.href = url;
-  link.download = a.filename;
+  link.download = filename;
   document.body.appendChild(link); // Firefox ignores click() on a detached anchor
   link.click();
   link.remove();

@@ -23,7 +23,16 @@ func (e *contractEnv) reopenedForReplacement() (c Viewer, jobID uuid.UUID, old *
 		territory = 'Việt Nam', field = 'Thiết kế web', portfolio = 'after_days', portfolio_days = 30 WHERE id = $1`, old.Contract.ID); err != nil {
 		e.t.Fatal(err)
 	}
-	if _, err := e.pool.Exec(ctx, `DELETE FROM job.contract_milestones WHERE contract_id = $1`, old.Contract.ID); err != nil {
+	// a terminated contract's milestones are frozen (0018); the fixture rewrites them with triggers off
+	tx, err := e.pool.Begin(ctx)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // no-op after Commit
+	if _, err := tx.Exec(ctx, `SET LOCAL session_replication_role = replica`); err != nil {
+		e.t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM job.contract_milestones WHERE contract_id = $1`, old.Contract.ID); err != nil {
 		e.t.Fatal(err)
 	}
 	for i, m := range []entity.Milestone{
@@ -31,11 +40,14 @@ func (e *contractEnv) reopenedForReplacement() (c Viewer, jobID uuid.UUID, old *
 		{Title: "Thiết kế chi tiết", AmountVND: 2_000_000, DueDate: dayFromNow(20), ReviewDays: 5, MaxRevisions: 2},
 		{Title: "Bàn giao", AmountVND: 3_000_000, DueDate: dayFromNow(40), ReviewDays: 7, MaxRevisions: 3},
 	} {
-		if _, err := e.pool.Exec(ctx, `INSERT INTO job.contract_milestones (id, contract_id, seq, title, amount_vnd, due_date,
+		if _, err := tx.Exec(ctx, `INSERT INTO job.contract_milestones (id, contract_id, seq, title, amount_vnd, due_date,
 			review_days, max_revisions) VALUES ($1,$2,$3,$4,$5,$6::date,$7,$8)`, uuid.New(), old.Contract.ID, i+1, m.Title,
 			m.AmountVND, m.DueDate, m.ReviewDays, m.MaxRevisions); err != nil {
 			e.t.Fatal(err)
 		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		e.t.Fatal(err)
 	}
 	if _, err := e.jobs.Reopen(ctx, c, jobID, e.stored(jobID).Deadline); err != nil {
 		e.t.Fatal(err)

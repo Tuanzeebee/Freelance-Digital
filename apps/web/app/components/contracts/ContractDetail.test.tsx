@@ -50,7 +50,8 @@ vi.mock('../../../lib/contracts', async (orig) => {
     useJobContracts: () => ({ data: m.jobContracts }),
   };
 });
-vi.mock('./BoardTab', () => ({ default: (p: { myRole: string }) => <div data-testid="board-tab">{p.myRole}</div> }));
+vi.mock('./BoardTab', () => ({ default: (p: { myRole: string; progress?: React.ReactNode }) => <div data-testid="board-tab">{p.myRole}{p.progress}</div> }));
+vi.mock('./DeliveriesTab', () => ({ default: () => <div data-testid="deliveries-tab" /> }));
 vi.mock('../../../lib/jobs', async (orig) => ({
   ...(await orig<typeof import('../../../lib/jobs')>()),
   useJob: () => ({
@@ -101,6 +102,7 @@ function view(status: ContractView['contract']['status'], myRole: ContractView['
     my_role: myRole,
     termination: null,
     progress: null,
+    deliveries: null,
     ...over,
   };
 }
@@ -596,9 +598,12 @@ describe('ContractDetail termination', () => {
   const reasons = (dialog: HTMLElement) =>
     Array.from((within(dialog).getByLabelText('Lý do chấm dứt') as HTMLSelectElement).options).map((o) => o.value).filter(Boolean);
 
-  it('shows the progress panel of a signed contract (Đợt 3 C7)', () => {
+  it('shows the progress panel of a signed contract beside the task board, not under the document (Đợt 3 C7)', () => {
     const progress = { plans: [], updates: [], reminders: [], level: 0, start_min: D1, start_max: D1 };
     show(view('signed', 'freelancer', { progress }));
+    expect(screen.queryByRole('region', { name: 'Tiến độ' })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Bảng task' }));
+    expect(screen.getByTestId('board-tab')).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Tiến độ' })).toBeTruthy();
     expect(btn('Xác nhận kế hoạch bắt đầu')).toBeTruthy();
   });
@@ -720,5 +725,46 @@ describe('ContractDetail termination', () => {
   it('a terminated contract keeps its task board tab', () => {
     show(terminated('freelancer'));
     expect(screen.getByRole('tab', { name: 'Bảng task' })).toBeTruthy();
+  });
+
+  // deliveries (docs/planning/delivery-milestone, Phase 3)
+  const DELIVERIES = { auto_accept: false, milestones: [], pending_files: [] };
+  const signedWith = (status: ContractView['contract']['status']) => {
+    const v = view(status, 'client', { deliveries: DELIVERIES });
+    return { ...v, contract: { ...v.contract, signed_at: '2026-10-21T03:00:00Z', closed_at: status === 'completed' ? '2026-11-09T03:00:00Z' : null } };
+  };
+
+  it('a signed contract has a deliveries tab; an unsigned one does not', () => {
+    show(signedWith('signed'));
+    fireEvent.click(screen.getByRole('tab', { name: 'Bàn giao' }));
+    expect(screen.getByTestId('deliveries-tab')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Bàn giao' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại chi tiết hợp đồng' }));
+    expect(screen.queryByTestId('deliveries-tab')).toBeNull();
+    cleanup();
+    show(view('sent', 'client'));
+    expect(screen.queryByRole('tab', { name: 'Bàn giao' })).toBeNull();
+  });
+
+  it('a completed contract says so, keeps its board and deliveries, and offers no termination', () => {
+    show(signedWith('completed'));
+    expect(screen.getAllByText('Hoàn tất').length).toBeGreaterThan(0);
+    expect(screen.getByRole('status').textContent).toMatch(/Hợp đồng đã hoàn tất/);
+    expect(screen.getByRole('status').textContent).toMatch(/không chuyển tiền tự động/);
+    expect(screen.getByRole('tab', { name: 'Bảng task' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Bàn giao' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Chấm dứt hợp đồng' })).toBeNull();
+  });
+
+  it('the editor offers a single delivery: with more milestones it asks before keeping milestone 1 (O1)', () => {
+    show(view('draft', 'client'));
+    const single = screen.getByRole('button', { name: 'Bàn giao một lần' });
+    expect(single.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Theo milestone' }));
+    expect(screen.getByLabelText('Tiêu đề milestone 2')).toBeTruthy();
+    fireEvent.click(single);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Chỉ giữ milestone 1' }));
+    expect(screen.queryByLabelText('Tiêu đề milestone 2')).toBeNull();
+    expect((screen.getByLabelText('Tiêu đề milestone 1') as HTMLInputElement).value).toBe('Hoàn thiện');
   });
 });

@@ -15,7 +15,8 @@ func clearEnv(t *testing.T) {
 		"CLAMD_ADDR", "JOB_DATA_KEY", "JOB_STAGING_BUCKET", "JOB_ATTACH_BUCKET", "ATTACH_MAX_BYTES",
 		"ATTACH_MAX_FILES", "ATTACH_UPLOAD_TTL", "RESCAN_AFTER", "STRIKE_LIMIT", "STRIKE_WINDOW", "JOBS_PER_DAY", "RABBITMQ_URL",
 		"ANCHOR_INTERVAL", "ANCHOR_RETRY_AFTER", "EXPLORER_URL", "REMINDER_INTERVAL", "REMINDER_PLAN_AFTER",
-		"REMINDER_OVERDUE_AFTER", "REMINDER_FINAL_AFTER", "REMINDER_MILESTONE_BEFORE", "MODERATION_RETRY_AFTER"} {
+		"REMINDER_OVERDUE_AFTER", "REMINDER_FINAL_AFTER", "REMINDER_MILESTONE_BEFORE", "REVIEW_REMINDER_BEFORE", "MODERATION_RETRY_AFTER",
+		"RETENTION_DRY_RUN", "RETENTION_INTERVAL", "PENDING_FILE_RETENTION", "DELIVERY_RETENTION"} {
 		t.Setenv(k, "")
 	}
 }
@@ -114,6 +115,35 @@ func TestLoad_NonPositiveLimit_Error(t *testing.T) {
 	}
 }
 
+func TestLoad_StrikeLimitOne_Error(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("STRIKE_LIMIT", "1")
+	if _, err := Load(); err == nil {
+		t.Fatal("want error for STRIKE_LIMIT=1 (D16: one strike never locks an account)")
+	}
+}
+
+func TestLoad_Retention_DefaultsDryRun_ProductionRefusesRealPurge(t *testing.T) {
+	clearEnv(t)
+	cfg, err := Load()
+	if err != nil || !cfg.RetentionDryRun || cfg.RetentionInterval != time.Hour ||
+		cfg.PendingFileRetention != 30*24*time.Hour || cfg.DeliveryRetention != 365*24*time.Hour {
+		t.Fatalf("defaults: %+v %v", cfg, err)
+	}
+	t.Setenv("RETENTION_DRY_RUN", "maybe")
+	if _, err := Load(); err == nil {
+		t.Fatal("RETENTION_DRY_RUN=maybe accepted")
+	}
+	t.Setenv("RETENTION_DRY_RUN", "false")
+	if cfg, err := Load(); err != nil || cfg.RetentionDryRun {
+		t.Fatalf("development, false: %+v %v", cfg, err)
+	}
+	t.Setenv("APP_ENV", "production") // R10: no legal holds (D21) yet
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "RETENTION_DRY_RUN") {
+		t.Fatalf("production, false: %v", err)
+	}
+}
+
 func TestLoad_SameStagingAndAttachBucket_Error(t *testing.T) {
 	clearEnv(t)
 	t.Setenv("JOB_STAGING_BUCKET", "job-files")
@@ -163,7 +193,8 @@ func TestConfig_ReminderDefaults_Applied(t *testing.T) {
 		t.Fatal(err)
 	}
 	if cfg.ReminderInterval != 15*time.Minute || cfg.ReminderPlanAfter != 24*time.Hour || cfg.ReminderOverdueAfter != 24*time.Hour ||
-		cfg.ReminderFinalAfter != 48*time.Hour || cfg.ReminderMilestoneBefore != 24*time.Hour {
+		cfg.ReminderFinalAfter != 48*time.Hour || cfg.ReminderMilestoneBefore != 24*time.Hour ||
+		cfg.ReviewReminderBefore != 24*time.Hour {
 		t.Fatalf("reminder settings = %+v", cfg)
 	}
 }

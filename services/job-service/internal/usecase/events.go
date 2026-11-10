@@ -44,10 +44,29 @@ const (
 	TopicContractProgress     = "job.contract_progress"
 	TopicContractReminder     = "job.contract_reminder"
 	TopicContractOverdue      = "job.contract_overdue"
+	// Deliveries (docs/planning/delivery-milestone, 05 §5): schema_version 2, see schemaVersionFor.
+	TopicDeliverySubmitted         = "job.delivery_submitted"
+	TopicDeliveryRevisionRequested = "job.delivery_revision_requested"
+	TopicDeliveryAccepted          = "job.delivery_accepted"
+	TopicContractCompleted         = "job.contract_completed"
 )
 
-// eventSchemaVersion is the schema_version of every payload below.
+// eventSchemaVersion is the schema_version of every payload below except the four delivery events, and of
+// anchor.requested (chain_usecase.go), which blockchain-service reads: it stays 1.
 const eventSchemaVersion = 1
+
+// deliverySchemaVersion is the schema_version of exactly the four delivery events (D28): they add the keys
+// delivery_version and auto. Reminders keep 1 even for the review reminders, which only add new values.
+const deliverySchemaVersion = 2
+
+// schemaVersionFor is the schema_version stamped on an event of routing key key.
+func schemaVersionFor(key string) int {
+	switch key {
+	case TopicDeliverySubmitted, TopicDeliveryRevisionRequested, TopicDeliveryAccepted, TopicContractCompleted:
+		return deliverySchemaVersion
+	}
+	return eventSchemaVersion
+}
 
 // job.closed closed_by values.
 const (
@@ -87,10 +106,15 @@ type jobEvent struct {
 	RecipientIDs []uuid.UUID `json:"recipient_ids,omitzero"`
 	// job.contract_reminder and job.contract_overdue: the reminder kind, its level and the milestone it is
 	// about (0, left out, when none); never a date or a note.
-	Reminder     string    `json:"reminder,omitempty"`
-	Level        int       `json:"level,omitempty"`
-	MilestoneSeq int       `json:"milestone_seq,omitempty"`
-	OccurredAt   time.Time `json:"occurred_at"`
+	Reminder     string `json:"reminder,omitempty"`
+	Level        int    `json:"level,omitempty"`
+	MilestoneSeq int    `json:"milestone_seq,omitempty"`
+	// Delivery events (schema 2): the submission's number within its milestone (version above stays the
+	// contract's version) and, on job.delivery_accepted, whether the system accepted it. Never a note,
+	// a reason, a link or a file name.
+	DeliveryVersion int       `json:"delivery_version,omitempty"`
+	Auto            *bool     `json:"auto,omitempty"`
+	OccurredAt      time.Time `json:"occurred_at"`
 }
 
 // proposalEvent is the payload of job.proposal_submitted and job.proposal_withdrawn.
@@ -122,7 +146,7 @@ func boardChangedEvent(c *entity.Contract) jobEvent {
 // enqueueJobEvent stamps ev with a fresh event id and the time and writes it to the outbox in tx, so
 // the event exists exactly when the change it describes commits.
 func enqueueJobEvent(ctx context.Context, tx *repository.Tx, key string, ev jobEvent) error {
-	ev.EventID, ev.SchemaVersion, ev.OccurredAt = uuid.New(), eventSchemaVersion, time.Now().UTC()
+	ev.EventID, ev.SchemaVersion, ev.OccurredAt = uuid.New(), schemaVersionFor(key), time.Now().UTC()
 	payload, err := json.Marshal(ev)
 	if err != nil {
 		return fmt.Errorf("enqueueJobEvent %s: %w", key, err)

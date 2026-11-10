@@ -129,8 +129,8 @@ export interface OpenRequest {
   jobId?: string;
   /** Contract to open on the contracts tab. */
   contractId?: string;
-  /** Tab of that contract; "board" is its task board. */
-  contractTab?: 'board';
+  /** Tab of that contract; "board" is its task board, "deliveries" its deliveries. */
+  contractTab?: 'board' | 'deliveries';
   conversationId?: string;
   /** Chat context "kind:id" to preselect in that conversation. */
   chatContext?: string;

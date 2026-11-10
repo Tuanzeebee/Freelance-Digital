@@ -91,7 +91,7 @@ describe('ProgressPanel', () => {
     expect((within(dialog).getByLabelText('Hạn mới dự kiến') as HTMLInputElement).value).toBe('2026-10-24');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Gửi cập nhật' }));
     await waitFor(() =>
-      expect(m.progress).toHaveBeenCalledWith({ id: 'k1', note: 'Công việc chậm khoảng 1–2 ngày so với kế hoạch.', expectedDate: '2026-10-24' }),
+      expect(m.progress).toHaveBeenCalledWith({ id: 'k1', note: 'Công việc chậm khoảng 1–2 ngày so với kế hoạch.', expectedDate: '2026-10-24', links: [] }),
     );
   });
 
@@ -107,7 +107,7 @@ describe('ProgressPanel', () => {
     expect((within(dialog).getByLabelText('Ghi chú') as HTMLTextAreaElement).value).toBe('Xong trang chủ');
     expect(within(dialog).queryByLabelText('Hạn mới dự kiến')).toBeNull();
     fireEvent.click(send);
-    await waitFor(() => expect(m.progress).toHaveBeenCalledWith({ id: 'k1', note: 'Xong trang chủ', expectedDate: null }));
+    await waitFor(() => expect(m.progress).toHaveBeenCalledWith({ id: 'k1', note: 'Xong trang chủ', expectedDate: null, links: [] }));
   });
 
   it('the client only reads: updates, reminders and the Overdue badge at level 2', () => {
@@ -146,6 +146,38 @@ describe('ProgressPanel', () => {
     // past its date but done on the board: the server sent no warning, so neither does the panel
     show(view('freelancer', progress(), 'signed', '2026-10-20'));
     expect(screen.queryByText(/đã quá hạn/)).toBeNull();
+  });
+
+  // delivery Phase 4 (O6): up to three https links, shown with their host
+  it('an update takes up to three https links; a bad one blocks sending, an empty one is dropped', async () => {
+    show(view('freelancer', progress()));
+    fireEvent.click(btn('Cập nhật tiến độ'));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Ghi chú'), { target: { value: 'Xong trang chủ' } });
+    const add = () => fireEvent.click(within(dialog).getByRole('button', { name: 'Thêm link' }));
+    add();
+    add();
+    add();
+    expect(within(dialog).queryByRole('button', { name: 'Thêm link' })).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText('Link 1'), { target: { value: 'http://github.com/a/b' } });
+    const send = within(dialog).getByRole('button', { name: 'Gửi cập nhật' }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    expect(within(dialog).getByText('Phải là link https có tên miền')).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText('Link 1'), { target: { value: 'https://github.com/a/b/commit/1a2b' } });
+    fireEvent.change(within(dialog).getByLabelText('Link 2'), { target: { value: ' https://www.figma.com/file/x ' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Xoá link 3' }));
+    fireEvent.click(send);
+    await waitFor(() =>
+      expect(m.progress).toHaveBeenCalledWith({
+        id: 'k1', note: 'Xong trang chủ', expectedDate: null, links: ['https://github.com/a/b/commit/1a2b', 'https://www.figma.com/file/x'],
+      }),
+    );
+  });
+
+  it('an update shows its links with the host they point to', () => {
+    show(view('client', progress({ updates: [{ note: 'Xong trang chủ', expected_date: null, links: ['https://www.figma.com/file/x'], at: '2026-10-22T03:00:00Z' }] })));
+    expect(screen.getByText('www.figma.com')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /figma\.com\/file\/x/ }).getAttribute('rel')).toContain('noopener');
   });
 
   it('a terminated contract keeps its history without any action', () => {

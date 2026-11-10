@@ -12,6 +12,7 @@ const TONES: Record<ContractStatus, string> = {
   declined: 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
   cancelled: 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
   terminated: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+  completed: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
 };
 
 /** List and work-in-progress views share the same contract identity and open action. */

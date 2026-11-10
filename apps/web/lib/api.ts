@@ -287,6 +287,12 @@ export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
       // terminations (plan 2026-10-22-dot3-phan-b)
       TERMINATED_ON_JOB: 'Hợp đồng của bạn ở job này đã bị chấm dứt nên bạn không thể ứng tuyển lại.',
       ALREADY_RESPONDED: 'Bạn đã gửi giải trình cho lần chấm dứt này rồi.',
+      // deliveries (docs/planning/delivery-milestone 05 §4)
+      REVISIONS_EXHAUSTED: 'Milestone này đã hết lượt yêu cầu sửa. Bạn có thể nghiệm thu hoặc chấm dứt hợp đồng.',
+      ALREADY_REVIEWED: 'Lần nộp này đã có quyết định, hãy tải lại.',
+      REVIEW_WINDOW_CLOSED: 'Đã hết hạn nghiệm thu lần nộp này.',
+      CONTRACT_COMPLETED: 'Mọi milestone đã được nghiệm thu, hợp đồng đã hoàn tất.',
+      FILE_EXPIRED: 'File đã hết hạn lưu trữ; tên, dung lượng và mã băm vẫn còn để kiểm chứng.',
       // dispute-service: EIP-712 signed rulings and arbiter wallets (docs/escrow/01_DESIGN.md §6)
       SIGNATURE_REQUIRED: 'Cần ký quyết định bằng ví trọng tài đã được duyệt.',
       BAD_SIGNATURE: 'Chữ ký không hợp lệ.',

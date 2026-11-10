@@ -82,7 +82,7 @@ func TestContractUpdateProgress_ClientTold(t *testing.T) {
 	e := newContractEnv(t)
 	c, f, jobID, cv := e.hired(validInput(tagOf()))
 	expected := dayFromNow(2)
-	got, err := e.cons.UpdateProgress(context.Background(), f, cv.Contract.ID, "Chậm 1–2 ngày vì chờ tài liệu.", &expected)
+	got, err := e.cons.UpdateProgress(context.Background(), f, cv.Contract.ID, "Chậm 1–2 ngày vì chờ tài liệu.", &expected, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestContractUpdateProgress_ClientTold(t *testing.T) {
 		t.Fatalf("the event carries the update: %s", rows[0].Raw)
 	}
 	var ve *ValidationError
-	if _, err := e.cons.UpdateProgress(context.Background(), f, cv.Contract.ID, " ", nil); !errors.As(err, &ve) || ve.Fields["note"] == "" {
+	if _, err := e.cons.UpdateProgress(context.Background(), f, cv.Contract.ID, " ", nil, nil); !errors.As(err, &ve) || ve.Fields["note"] == "" {
 		t.Fatalf("empty note: %v", err)
 	}
 }
@@ -117,7 +117,7 @@ func TestContractProgressWrites_NotFreelancer_Forbidden_Stranger404_NotSigned409
 			return err
 		},
 		"progress": func(v Viewer, id uuid.UUID) error {
-			_, err := e.cons.UpdateProgress(ctx, v, id, "Đúng tiến độ.", nil)
+			_, err := e.cons.UpdateProgress(ctx, v, id, "Đúng tiến độ.", nil, nil)
 			return err
 		},
 	}
@@ -197,7 +197,7 @@ func TestContractMine_ProgressLevel(t *testing.T) {
 	if l, lc := level(f, partyFreelancer), level(c, partyClient); l != 2 || lc != 2 {
 		t.Fatalf("progress_level = %d / %d, want 2", l, lc)
 	}
-	if _, err := e.cons.UpdateProgress(ctx, f, id, "Đã bắt đầu.", nil); err != nil {
+	if _, err := e.cons.UpdateProgress(ctx, f, id, "Đã bắt đầu.", nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if l := level(c, partyClient); l != 0 {

@@ -73,7 +73,7 @@ export default function BoardProgress({ lang, summary, columns }: { lang: Lang; 
   );
 }
 
-export function BoardActivity({ lang, summary, timeline }: { lang: Lang; summary: BoardSummary; timeline: BoardEvent[] }) {
+export function BoardActivity({ lang, summary, timeline, children }: { lang: Lang; summary: BoardSummary; timeline: BoardEvent[]; children?: React.ReactNode }) {
   const t = (vn: string, en: string) => lang === 'VN' ? vn : en;
   return (
     <aside className={styles.activity} aria-label={t('Theo dõi bảng task', 'Board activity')}>
@@ -101,6 +101,7 @@ export function BoardActivity({ lang, summary, timeline }: { lang: Lang; summary
             ))}
           </ul>
         </section>
+        {children && <div className={styles.activityWide}>{children}</div>}
     </aside>
   );
 }

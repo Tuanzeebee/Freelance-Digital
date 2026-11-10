@@ -39,15 +39,15 @@ type Job struct {
 	NDAFileID      *uuid.UUID   `json:"nda_file_id"`
 	NDAVersion     int          `json:"nda_version"` // the current published version, 0 before publish
 	// LogoID is the approved logo (ADR-035). It reads as nil unless the job is public, so no view leaks it.
-	LogoID *uuid.UUID `json:"logo_id"`
-	Flags          []string     `json:"flags"`
-	FlaggedAt      *time.Time   `json:"flagged_at"`
-	CloseReason    string       `json:"close_reason"`
-	PublishedAt    *time.Time   `json:"published_at"`
-	ClosedAt       *time.Time   `json:"closed_at"`
-	CreatedAt      time.Time    `json:"created_at"`
-	UpdatedAt      time.Time    `json:"updated_at"`
-	DeletedAt      *time.Time   `json:"-"`
+	LogoID      *uuid.UUID `json:"logo_id"`
+	Flags       []string   `json:"flags"`
+	FlaggedAt   *time.Time `json:"flagged_at"`
+	CloseReason string     `json:"close_reason"`
+	PublishedAt *time.Time `json:"published_at"`
+	ClosedAt    *time.Time `json:"closed_at"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	DeletedAt   *time.Time `json:"-"`
 }
 
 // JobStats counts a client's live jobs by status. NewApplicants (proposals still "new" to the client)
@@ -109,10 +109,13 @@ type AccessEntry struct {
 	JobID        uuid.UUID  `json:"job_id"`
 	AccountID    uuid.UUID  `json:"account_id"`
 	AttachmentID *uuid.UUID `json:"attachment_id"`
-	Action       string     `json:"action"` // view_details | download | download_nda
+	Action       string     `json:"action"` // view_details | download | download_nda | download_delivery
 	ContentHash  []byte     `json:"-"`
 	At           time.Time  `json:"at"`
 	IP           string     `json:"-"`
+	// ReasonCode and ReasonText: why a moderator downloaded a delivery file (D6b); empty otherwise.
+	ReasonCode string `json:"-"`
+	ReasonText string `json:"-"`
 }
 
 // Attachment is one row of job.attachments. The storage key, content hash,
@@ -126,7 +129,7 @@ type Attachment struct {
 	ContentHash  []byte     `json:"-"`
 	MimeType     string     `json:"mime_type"`
 	ScanStatus   string     `json:"scan_status"` // pending | clean | rejected
-	Purpose      string     `json:"purpose"`     // brief | nda | logo
+	Purpose      string     `json:"purpose"`     // brief | nda | logo | delivery
 	RejectReason string     `json:"reject_reason"`
 	StorageKey   string     `json:"-"`
 	ScannedAt    *time.Time `json:"scanned_at"`
@@ -135,4 +138,21 @@ type Attachment struct {
 	// Moderation is the AI image check of ADR-035: "" (not an image), pending, approved or rejected.
 	Moderation            string     `json:"moderation,omitempty"`
 	ModerationRequestedAt *time.Time `json:"-"`
+	// ContractID and MilestoneSeq place a delivery file; DeliveryID is set once it is submitted, then never changes.
+	ContractID   *uuid.UUID `json:"-"`
+	MilestoneSeq int        `json:"milestone_seq,omitempty"`
+	DeliveryID   *uuid.UUID `json:"delivery_id,omitempty"`
+	// Expired: a delivered file's object was purged at the end of retention (D13); the row and hash stay.
+	Expired bool `json:"expired,omitempty"`
+}
+
+// StrikeReview is a moderator's false positive mark on a file ClamAV called infected (D16b): it is no
+// strike from then on. Append-only.
+type StrikeReview struct {
+	ID           uuid.UUID `json:"id"`
+	AttachmentID uuid.UUID `json:"attachment_id"`
+	Decision     string    `json:"decision"` // false_positive
+	Reason       string    `json:"reason"`
+	ReviewerID   uuid.UUID `json:"reviewer_id"`
+	At           time.Time `json:"at"`
 }

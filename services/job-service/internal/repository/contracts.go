@@ -238,11 +238,12 @@ func (t *Tx) ReopenedAfter(ctx context.Context, contractID uuid.UUID) (bool, err
 	return ok, nil
 }
 
-// HiredOn reports whether accountID is the freelancer of the job's signed contract.
+// HiredOn reports whether accountID is the freelancer of the job's signed or completed contract: a
+// completed contract keeps the brief readable for the freelancer who did the work.
 func (s *Store) HiredOn(ctx context.Context, jobID, accountID uuid.UUID) (bool, error) {
 	var ok bool
 	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM job.contracts
-		WHERE job_id = $1 AND freelancer_id = $2 AND status = 'signed')`, jobID, accountID).Scan(&ok); err != nil {
+		WHERE job_id = $1 AND freelancer_id = $2 AND status IN ('signed','completed'))`, jobID, accountID).Scan(&ok); err != nil {
 		return false, fmt.Errorf("Store.HiredOn: %w", err)
 	}
 	return ok, nil
