@@ -3,7 +3,7 @@
 - **Trạng thái:** Proposed (10/11/2026). Code và kiểm chứng xong Phase 1–6 (Phase 6 không có D21); chờ owner duyệt và chạy tay UAT U76–U88 (HANDOVER job-service mục 9).
 - **Người quyết định:** Tuan (owner, PO); đề xuất bởi Claude Code.
 - **Tài liệu nguồn:** [`docs/planning/delivery-milestone/`](../planning/delivery-milestone/) 01–08. Bảng quyết định đầy đủ ở [`08-open-decisions.md`](../planning/delivery-milestone/08-open-decisions.md); state machine ở `03`, schema ở `04`, API và sự kiện ở `05`, file/audit ở `06`, phase và DoD ở `07`. ADR này chỉ tóm tắt; chỗ nào lệch thì `08` và code thắng.
-- **Nhánh:** `feature/deliveries` (worktree `fd-deliveries`, từ `main` 305eebb9). Chưa commit, chưa push.
+- **Nhánh:** `feature/deliveries` (worktree `fd-deliveries`, từ `main` 305eebb9), đã push, PR vào `main`.
 - **Thay:** plan cũ `docs/superpowers/plans/2026-11-02-ban-giao-nghiem-thu.md` (số migration `0014` → `0018`, ADR-035 → 041).
 
 ## Bối cảnh
@@ -88,7 +88,7 @@ Chưa quyết: **D21** (giữ file khi có tranh chấp, cần luật sư). Owne
 
 ## Kiểm chứng
 
-Ngày 10/11/2026, worktree `fd-deliveries`, chưa commit:
+Ngày 10/11/2026, worktree `fd-deliveries`:
 
 - **Go:** job-service xanh, usecase 87.5%, `-race` xanh; notification-service xanh (kể cả test binding với RabbitMQ thật), usecase 91.4%.
 - **Web:** `tsc` sạch, lint 0 lỗi (10 cảnh báo cũ), Vitest 1413/1413, `next build` qua.
