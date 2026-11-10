@@ -67,8 +67,8 @@ class StatusAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color bg = backgroundColor ??
-        AppColors.primary.withValues(alpha: 0.15);
+    final Color bg =
+        backgroundColor ?? AppColors.primary.withValues(alpha: 0.15);
     return SizedBox(
       width: size,
       height: size,

@@ -290,9 +290,8 @@ class NotificationBell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: hasUnread
-            ? 'Có thông báo chưa đọc'
-            : 'Không có thông báo chưa đọc',
+        label:
+            hasUnread ? 'Có thông báo chưa đọc' : 'Không có thông báo chưa đọc',
         child: IconButton(
           tooltip: 'Thông báo',
           onPressed: onTap,

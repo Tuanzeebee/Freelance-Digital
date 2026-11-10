@@ -20,7 +20,8 @@ class NftPedestalIllustration extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: <Widget>[
-          Positioned.fill(child: CustomPaint(painter: _BlockchainLinesPainter())),
+          Positioned.fill(
+              child: CustomPaint(painter: _BlockchainLinesPainter())),
           // Floor glow.
           Positioned(
             bottom: size * 0.04,
@@ -210,7 +211,9 @@ class _BlockchainLinesPainter extends CustomPainter {
     ];
     for (int i = 0; i < points.length; i++) {
       canvas.drawCircle(points[i], i.isEven ? 2.2 : 1.5, dot);
-      if (i < points.length - 1) canvas.drawLine(points[i], points[i + 1], line);
+      if (i < points.length - 1) {
+        canvas.drawLine(points[i], points[i + 1], line);
+      }
     }
     canvas.drawLine(points.last, points.first, line);
   }
@@ -238,7 +241,8 @@ class _Pedestal extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
             ),
-            borderRadius: BorderRadius.all(Radius.elliptical(size, size * 0.22)),
+            borderRadius:
+                BorderRadius.all(Radius.elliptical(size, size * 0.22)),
           ),
         ),
         Transform.translate(
