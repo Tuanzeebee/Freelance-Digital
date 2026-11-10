@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app.dart';
+import 'features/home/presentation/widgets/home_tour.dart';
 
 void main() {
   // Show the bundled text and icon font licences on Flutter's licences page.
@@ -14,5 +15,6 @@ void main() {
     yield LicenseEntryWithLineBreaks(['lucide-static'],
         await rootBundle.loadString('assets/fonts/LICENSE-lucide.txt'));
   });
+  HomeTour.autoStart = true;
   runApp(const ProvaApp());
 }

@@ -10,6 +10,7 @@ import '../../../../core/config/theme/app_typography.dart';
 import '../../../../core/config/theme/ref_tokens.dart';
 import '../../../../shared/widgets/prova_logo.dart';
 import 'home_icons.dart';
+import 'home_tour.dart';
 
 class HomeAppBar extends StatelessWidget {
   const HomeAppBar({
@@ -48,7 +49,8 @@ class HomeAppBar extends StatelessWidget {
                   child: ProvaWordmark(
                     markSize: 35,
                     textStyle: AppTypography.headingLG,
-                    vaColor: AppColors.textPrimary,
+                    proColor: Colors.white,
+                    vaColor: Colors.white,
                   ),
                 ),
               ),
@@ -60,22 +62,26 @@ class HomeAppBar extends StatelessWidget {
                 spacing: AppSpacing.sm,
                 children: [
                   _HomeHeaderAction(
+                    key: HomeTour.search,
                     icon: HomeIcons.search,
                     label: 'Tìm kiếm',
                     onTap: onSearch,
                   ),
                   _HomeHeaderAction(
+                    key: HomeTour.orders,
                     icon: HomeIcons.shoppingCart,
                     label: 'Đơn hàng của tôi',
                     onTap: onOpenOrders,
                   ),
                   _HomeHeaderAction(
+                    key: HomeTour.bell,
                     icon: HomeIcons.bell,
                     label: 'Thông báo',
                     hasUnread: hasUnreadNotifications,
                     onTap: onOpenNotifications,
                   ),
                   _HomeHeaderAction(
+                    key: HomeTour.menu,
                     icon: HomeIcons.menu,
                     label: 'Menu Trang chủ',
                     onTap: onOpenMenu,
@@ -151,6 +157,7 @@ class HomeAppBar extends StatelessWidget {
 
 class _HomeHeaderAction extends StatelessWidget {
   const _HomeHeaderAction({
+    super.key,
     required this.icon,
     required this.label,
     required this.onTap,

@@ -11,6 +11,7 @@ import '../../../shared/widgets/app_text.dart';
 import '../../inbox/data/inbox_preview.dart';
 import 'widgets/bottom_nav_bar.dart';
 import 'widgets/home_icons.dart';
+import 'widgets/home_tour.dart';
 
 /// Bottom-nav frame for the five tab roots.
 class MainShell extends StatelessWidget {
@@ -32,6 +33,7 @@ class MainShell extends StatelessWidget {
       bottomNavigationBar: ListenableBuilder(
         listenable: inbox,
         builder: (context, _) => HomeBottomNav(
+          key: HomeTour.nav,
           scale: context.responsive.scaleFor(354),
           currentIndex: branch,
           homeStyle: showMessageBadge,
@@ -90,6 +92,15 @@ class _HomeMenuDrawer extends StatelessWidget {
                   context.push(route);
                 },
               ),
+            ListTile(
+              leading: const Icon(Icons.help_outline_rounded,
+                  color: AppColors.primary),
+              title: const Text('Hướng dẫn sử dụng'),
+              onTap: () {
+                close();
+                HomeTour.start(context);
+              },
+            ),
           ],
         ),
       ),

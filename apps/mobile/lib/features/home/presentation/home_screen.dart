@@ -17,6 +17,7 @@ import 'widgets/hero_card.dart';
 import 'widgets/home_app_bar.dart';
 import 'widgets/home_artwork.dart';
 import 'widgets/home_icons.dart';
+import 'widgets/home_tour.dart';
 import 'widgets/project_card.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -83,6 +84,12 @@ class _HomeScreenState extends State<HomeScreen> {
     FreelancerPill(name: 'Ngọc Anh', rating: '4.8', avatar: 'ngoc-anh'),
     FreelancerPill(name: 'Tuấn Duy', rating: '4.9', avatar: 'tuan-duy'),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    HomeTour.maybeAutoStart(context);
+  }
 
   @override
   void dispose() {
@@ -207,9 +214,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       HeroCard(
+                          key: HomeTour.hero,
                           onExplorePressed: (page) => _open(_heroRoutes[page])),
                       const SizedBox(height: 10),
-                      FeatureShortcuts(onTap: _open),
+                      FeatureShortcuts(key: HomeTour.shortcuts, onTap: _open),
                       const SizedBox(height: 11),
                       _HomeActions(
                         onHire: () => _open(RouteNames.jobCreate),
@@ -217,6 +225,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: 8),
                       _HomeSection(
+                        key: HomeTour.featured,
                         title: 'Tài sản số nổi bật',
                         icon: HomeIcons.code,
                         onSeeAll: () => _open(RouteNames.marketplace),
@@ -260,6 +269,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
 class _HomeSection extends StatelessWidget {
   const _HomeSection({
+    super.key,
     required this.title,
     required this.icon,
     required this.onSeeAll,
@@ -321,6 +331,7 @@ class _HomeActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hire = _HomeAction(
+      key: HomeTour.hire,
       title: 'Thuê Freelancer',
       subtitle: 'Đăng dự án, nhận đề xuất',
       icon: HomeIcons.briefcase,
@@ -328,6 +339,7 @@ class _HomeActions extends StatelessWidget {
       primary: true,
     );
     final buy = _HomeAction(
+      key: HomeTour.buy,
       title: 'Mua tài sản số',
       subtitle: 'Source code, template, plugin…',
       icon: HomeIcons.box,
@@ -355,6 +367,7 @@ class _HomeActions extends StatelessWidget {
 
 class _HomeAction extends StatelessWidget {
   const _HomeAction({
+    super.key,
     required this.title,
     required this.subtitle,
     required this.icon,
