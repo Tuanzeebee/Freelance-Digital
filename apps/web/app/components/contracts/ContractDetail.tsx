@@ -4,7 +4,7 @@
 // follows (Đợt 3 part B), the freelancer's progress (part C), and the anchoring status. The client
 // edits the terms here while the contract is a draft or sent; Thuê on the applicants page lands here.
 import React, { useEffect, useId, useState } from 'react';
-import { ArrowLeft, BriefcaseBusiness, CheckCircle2, ClipboardList, Crown, Download, ExternalLink, MessageSquare, FileText, PanelsTopLeft, PlusCircle, Save, Send, ShieldCheck, Trash2, Users } from 'lucide-react';
+import { ArrowLeft, BriefcaseBusiness, CheckCircle2, ClipboardList, Crown, Download, ExternalLink, MessageSquare, FileText, PackageCheck, PanelsTopLeft, PlusCircle, Save, Send, ShieldCheck, Trash2, Users } from 'lucide-react';
 
 import { ApiError, errorMessage } from '../../../lib/api';
 import ChatOpenError from '../workspace/chat/ChatOpenError';
@@ -47,6 +47,7 @@ import { ChoiceChips, Dialog, DIALOG_BTN } from '../project-ui';
 import BoardTab from './BoardTab';
 import ContractDocument, { ContractFiles } from './ContractDocument';
 import ContractDraftPreview from './ContractDraftPreview';
+import DeliveriesTab from './DeliveriesTab';
 import ProgressPanel from './ProgressPanel';
 import styles from './contract-detail.module.css';
 import compose from './contract-compose.module.css';
@@ -107,13 +108,13 @@ function Field({ id, label, error, required, children, className = '' }: { id: s
   );
 }
 
-export type ContractTab = 'doc' | 'board';
+export type ContractTab = 'doc' | 'deliveries' | 'board';
 
 interface ContractDetailProps {
   lang: Lang;
   id: string;
   onBack: () => void;
-  /** Tab to open on; "board" is the task board of a signed contract (?ctab=board). */
+  /** Tab to open on; "board" is the task board of a signed contract (?ctab=board), "deliveries" its deliveries. */
   initialTab?: ContractTab;
   onTabChange?: (tab: ContractTab) => void;
 }
@@ -141,13 +142,17 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
   const other = v.parties.find((p) => p.role !== party);
   const changes = v.previous ? termsChanges(v.previous.terms, v.terms, lang) : null;
   // a board can only exist once the contract was signed, and stays readable after it is cancelled or terminated
-  const hasBoard = c.status === 'signed' || ((c.status === 'cancelled' || c.status === 'terminated') && c.signed_at !== null);
+  const hasBoard = c.status === 'signed' || ((c.status === 'cancelled' || c.status === 'terminated' || c.status === 'completed') && c.signed_at !== null);
   const onBoard = hasBoard && tab === 'board';
+  // deliveries likewise exist from signing on and stay readable after the contract ended (D5)
+  const onDeliveries = v.deliveries != null && tab === 'deliveries';
+  const onDoc = !onBoard && !onDeliveries;
+  const away = onBoard || onDeliveries;
   // what the forms below hold and is not saved yet; Loaded is keyed by version, so a save that makes a new
   // version starts clean (spec Đợt 3 A4)
   const [unsaved, setUnsaved] = useState<Unsaved>({ party: false, terms: false });
   const [composeOpen, setComposeOpen] = useState(party === 'client' && c.status === 'draft');
-  const composing = composeOpen && party === 'client' && open && !onBoard;
+  const composing = composeOpen && party === 'client' && open && onDoc;
   const filesId = useId();
   const chat = useOpenChatAbout();
   const statusLabel = contractStatusLabel(c.status, lang);
@@ -156,8 +161,8 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
 
   return (
     <div className={`${styles.detail} ${composing ? compose.page : ''}`}>
-      <button type="button" onClick={composing ? () => setComposeOpen(false) : onBoard ? () => onTab('doc') : onBack} className={styles.back} aria-label={composing || onBoard ? t('Quay lại chi tiết hợp đồng', 'Back to contract details') : t('Danh sách hợp đồng', 'All contracts')}>
-        <ArrowLeft size={17} aria-hidden="true" />{composing || onBoard ? t('Quay lại chi tiết hợp đồng', 'Back to contract details') : t('Quay lại danh sách hợp đồng', 'Back to all contracts')}
+      <button type="button" onClick={composing ? () => setComposeOpen(false) : away ? () => onTab('doc') : onBack} className={styles.back} aria-label={composing || away ? t('Quay lại chi tiết hợp đồng', 'Back to contract details') : t('Danh sách hợp đồng', 'All contracts')}>
+        <ArrowLeft size={17} aria-hidden="true" />{composing || away ? t('Quay lại chi tiết hợp đồng', 'Back to contract details') : t('Quay lại danh sách hợp đồng', 'Back to all contracts')}
       </button>
       <header className={styles.header}>
         <div className="min-w-0">
@@ -172,34 +177,37 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
         {!composing && party && <button type="button" className={styles.headerAction} disabled={chat.opening} onClick={() => chat.open({ kind: 'contract', id: c.id })}><MessageSquare size={18} aria-hidden="true" />{party === 'client' ? t('Nhắn freelancer', 'Message freelancer') : t('Nhắn khách hàng', 'Message client')}</button>}
         {!composing && party === 'client' && open && <button type="button" className={styles.headerAction} onClick={() => setComposeOpen(true)}><FileText size={18} aria-hidden="true" />{t('Soạn hợp đồng', 'Compose contract')}</button>}
         {!composing && <button type="button" className={styles.headerAction} onClick={() => {
-          if (onBoard) return onTab('doc');
+          if (away) return onTab('doc');
           const files = document.getElementById(filesId);
           files?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           files?.querySelector('button')?.focus({ preventScroll: true });
-        }}>{onBoard ? <FileText size={18} aria-hidden="true" /> : <Download size={18} aria-hidden="true" />}{onBoard ? t('Xem văn bản hợp đồng', 'View contract document') : t('Tải xuống', 'Download')}</button>}
+        }}>{away ? <FileText size={18} aria-hidden="true" /> : <Download size={18} aria-hidden="true" />}{away ? t('Xem văn bản hợp đồng', 'View contract document') : t('Tải xuống', 'Download')}</button>}
       </header>
       <ChatOpenError lang={lang} failed={chat.failed} hidden={chat.hidden} />
       {!composing && <div className={styles.tabs} role="tablist" aria-label={t('Phần của hợp đồng', 'Part of the contract')}>
-        <button type="button" role="tab" aria-selected={!onBoard} aria-label={t('Văn bản', 'Document')} onClick={() => onTab('doc')}><FileText size={19} aria-hidden="true" />{t('Văn bản hợp đồng', 'Contract document')}</button>
+        <button type="button" role="tab" aria-selected={onDoc} aria-label={t('Văn bản', 'Document')} onClick={() => onTab('doc')}><FileText size={19} aria-hidden="true" />{t('Văn bản hợp đồng', 'Contract document')}</button>
+        {v.deliveries && <button type="button" role="tab" aria-selected={onDeliveries} aria-label={t('Bàn giao', 'Deliveries')} onClick={() => onTab('deliveries')}><PackageCheck size={19} aria-hidden="true" />{t('Bàn giao & nghiệm thu', 'Deliveries & acceptance')}</button>}
         {hasBoard && <button type="button" role="tab" aria-selected={onBoard} aria-label={t('Bảng task', 'Task board')} onClick={() => onTab('board')}><PanelsTopLeft size={19} aria-hidden="true" />{t('Bảng task', 'Task board')}</button>}
       </div>}
-      <div className={composing ? compose.contents : onBoard ? styles.boardColumns : styles.columns}>
+      <div className={composing ? compose.contents : away ? styles.boardColumns : styles.columns}>
         <div className={composing ? compose.contents : styles.main}>
           {(c.decline_reason || c.cancel_reason) && (
             <p className="text-xs font-bold text-amber-700 dark:text-amber-400">
               {t('Lý do', 'Reason')}: {c.decline_reason || c.cancel_reason}
             </p>
           )}
+          {c.status === 'completed' && !onBoard && <Completed lang={lang} closedAt={c.closed_at} />}
           {onBoard && <BoardTab lang={lang} contract={c} myRole={mine} />}
-          {onBoard && <Notices lang={lang} />}
-          {!onBoard && <JobScope lang={lang} jobId={c.job_id} composing={composing} />}
-          {!onBoard && !composing && <ContractDocument v={v} lang={lang} />}
-          {!onBoard && v.termination && <Termination lang={lang} v={v} party={party} />}
-          {!onBoard && v.progress && <ProgressPanel lang={lang} v={v} />}
-          {!onBoard && party === 'client' && open && <Editor lang={lang} v={v} onUnsaved={setUnsaved} composing={composing} />}
+          {onDeliveries && <DeliveriesTab lang={lang} v={v} />}
+          {away && <Notices lang={lang} />}
+          {onDoc && <JobScope lang={lang} jobId={c.job_id} composing={composing} />}
+          {onDoc && !composing && <ContractDocument v={v} lang={lang} />}
+          {onDoc && v.termination && <Termination lang={lang} v={v} party={party} />}
+          {onDoc && v.progress && <ProgressPanel lang={lang} v={v} />}
+          {onDoc && party === 'client' && open && <Editor lang={lang} v={v} onUnsaved={setUnsaved} composing={composing} />}
           {composing && <div className={compose.afterForm}><Actions lang={lang} v={v} party="client" refetch={refetch} unsaved={unsaved} /><Notices lang={lang} /></div>}
-          {!onBoard && party === 'freelancer' && open && <PartyForm lang={lang} v={v} onUnsaved={setUnsaved} />}
-          {!onBoard && changes && (
+          {onDoc && party === 'freelancer' && open && <PartyForm lang={lang} v={v} onUnsaved={setUnsaved} />}
+          {onDoc && changes && (
             <section aria-label={t(`Thay đổi so với phiên bản ${v.previous!.version}`, `Changes since version ${v.previous!.version}`)} className={CARD}>
               <h3 className={H3}>{t(`Thay đổi so với phiên bản ${v.previous!.version}`, `Changes since version ${v.previous!.version}`)}</h3>
               {changes.length === 0 ? (
@@ -216,11 +224,11 @@ function Loaded({ lang, v, refetch, onBack, tab, onTab }: { lang: Lang; v: Contr
             </section>
           )}
         </div>
-        {!onBoard && !composing && <aside className={styles.aside} aria-label={t('Thông tin hợp đồng', 'Contract information')}>
+        {onDoc && !composing && <aside className={styles.aside} aria-label={t('Thông tin hợp đồng', 'Contract information')}>
           <section aria-label={t('Trạng thái hợp đồng', 'Contract status')} className={styles.card}>
             <h3>{t('Trạng thái hợp đồng', 'Contract status')}</h3>
             {badge}
-            <p className={styles.statusDescription}>{c.status === 'signed' ? t('Hợp đồng đã được ký bởi cả hai bên.', 'The contract has been signed by both parties.') : statusLabel}</p>
+            <p className={styles.statusDescription}>{c.status === 'signed' ? t('Hợp đồng đã được ký bởi cả hai bên.', 'The contract has been signed by both parties.') : c.status === 'completed' ? t('Mọi milestone đã được nghiệm thu.', 'Every milestone has been accepted.') : statusLabel}</p>
             <dl className={styles.statusMeta}>
               <div><dt>{t('Phiên bản', 'Version')}</dt><dd>v{c.version}</dd></div>
               <div><dt>{t('Cập nhật lần cuối', 'Last updated')}</dt><dd>{date(c.updated_at)}</dd></div>
@@ -287,6 +295,28 @@ function JobScope({ lang, jobId, composing = false }: { lang: Lang; jobId: strin
           <p className="text-xs text-slate-800 dark:text-slate-200 break-words">{audience}</p>
         </div>
       )}
+      </div>
+    </section>
+  );
+}
+
+/** A completed contract (D18): every milestone accepted; nothing more to do, and no money moved. */
+function Completed({ lang, closedAt }: { lang: Lang; closedAt: string | null }) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  return (
+    <section role="status" className="flex items-start gap-3 p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30">
+      <CheckCircle2 size={20} aria-hidden="true" className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+      <div className="space-y-0.5">
+        <p className="text-sm font-extrabold text-emerald-800 dark:text-emerald-300">
+          {t('Hợp đồng đã hoàn tất', 'Contract completed')}
+          {closedAt && ` · ${formatDate(closedAt, lang)}`}
+        </p>
+        <p className="text-xs text-emerald-800 dark:text-emerald-300">
+          {t(
+            'Mọi milestone đã được nghiệm thu. Bảng task chỉ còn để xem; hai bên vẫn tải được file bàn giao. Prova không chuyển tiền tự động.',
+            'Every milestone was accepted. The task board is read-only; both parties can still download the delivered files. Prova moves no money.',
+          )}
+        </p>
       </div>
     </section>
   );
@@ -883,6 +913,9 @@ function Editor({ lang, v, onUnsaved, composing = false }: { lang: Lang; v: Cont
   const busy = update.isPending || setParty.isPending || send.isPending;
   const set = (patch: Partial<typeof terms>) => setTerms({ ...terms, ...patch });
   const setRow = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const addRow = () => setRows([...rows, { title: '', amount: '', due_date: rows[rows.length - 1]?.due_date ?? '', review_days: 5, max_revisions: 2 }]);
+  // O1: one milestone is a single delivery; picking it with more asks before keeping milestone 1 only
+  const [askSingle, setAskSingle] = useState(false);
   const input: ContractInput = { ...terms, milestones: rows.map(({ amount, ...r }) => ({ ...r, amount_vnd: Number(amount) || 0 })) };
   const partyUnsaved = !samePartyInput(party, partyOf(v, 'client'));
   const termsUnsaved = !sameContractInput(input, init);
@@ -940,6 +973,31 @@ function Editor({ lang, v, onUnsaved, composing = false }: { lang: Lang; v: Cont
       <fieldset className={compose.panel}>
         <legend>{t('Milestone (1–5)', 'Milestones (1–5)')} <span aria-hidden="true">*</span></legend>
         <p className={compose.helper}>{t('Chia nhỏ công việc thành các milestone để theo dõi và nghiệm thu.', 'Break the work into milestones to track and review delivery.')}</p>
+        <ChoiceChips
+          ariaLabel={t('Cách bàn giao', 'How the work is delivered')}
+          value={rows.length === 1 ? 'single' : 'milestones'}
+          options={[
+            { value: 'single', label: t('Bàn giao một lần', 'Single delivery') },
+            { value: 'milestones', label: t('Theo milestone', 'By milestone') },
+          ]}
+          onPick={(m) => (m === 'single' ? rows.length > 1 && setAskSingle(true) : rows.length === 1 && addRow())}
+        />
+        {askSingle && (
+          <Dialog
+            title={t('Bàn giao một lần', 'Single delivery')}
+            onClose={() => setAskSingle(false)}
+            actions={
+              <>
+                <button type="button" onClick={() => setAskSingle(false)} className={DIALOG_BTN.cancel}>{t('Quay lại', 'Back')}</button>
+                <button type="button" onClick={() => (setRows(rows.slice(0, 1)), setAskSingle(false))} className={DIALOG_BTN.danger}>{t('Chỉ giữ milestone 1', 'Keep milestone 1 only')}</button>
+              </>
+            }
+          >
+            <p className="text-xs text-slate-700 dark:text-slate-300">
+              {t(`Bàn giao một lần chỉ có một milestone. Milestone 2–${rows.length} sẽ bị xoá khỏi bản nháp.`, `A single delivery has one milestone. Milestones 2–${rows.length} will be removed from the draft.`)}
+            </p>
+          </Dialog>
+        )}
         {errors.milestones && <p className={ERR}>{errors.milestones}</p>}
         <div className={compose.milestoneList}>
         {rows.map((r, i) => {
@@ -977,7 +1035,7 @@ function Editor({ lang, v, onUnsaved, composing = false }: { lang: Lang; v: Cont
         </div>
         {rows.length < 5 && (
           <button type="button" className={compose.addMilestone} aria-label={t('Thêm milestone', 'Add a milestone')}
-            onClick={() => setRows([...rows, { title: '', amount: '', due_date: rows[rows.length - 1]?.due_date ?? '', review_days: 5, max_revisions: 2 }])}>
+            onClick={addRow}>
             <PlusCircle size={23} aria-hidden="true" /><span>{t('Thêm milestone', 'Add a milestone')}<small>{t('Tối đa 5 milestone', 'Up to 5 milestones')}</small></span>
           </button>
         )}

@@ -78,6 +78,10 @@ describe('validation mirrors the server', () => {
     expect(validateProgress('Đúng tiến độ', null, '2026-10-22', 'VN')).toEqual({});
     expect(validateProgress('Chậm', '2026-10-24', '2026-10-22', 'VN')).toEqual({});
     expect(Object.keys(validateProgress(' ', null, '2026-10-22', 'VN'))).toEqual(['note']);
+    // links (O6): up to three, https with a host
+    expect(validateProgress('Xong', null, '2026-10-22', 'VN', ['https://a.com', 'https://b.com', 'https://c.com'])).toEqual({});
+    expect(Object.keys(validateProgress('Xong', null, '2026-10-22', 'VN', Array(4).fill('https://a.com')))).toEqual(['links']);
+    expect(Object.keys(validateProgress('Xong', null, '2026-10-22', 'VN', ['https://a.com', 'ftp://b.com']))).toEqual(['links[1]']);
     expect(Object.keys(validateProgress('Chậm', '2026-10-21', '2026-10-22', 'VN'))).toEqual(['expected_date']);
     expect(Object.keys(validateProgress('Chậm', '2027-10-23', '2026-10-22', 'VN'))).toEqual(['expected_date']);
   });

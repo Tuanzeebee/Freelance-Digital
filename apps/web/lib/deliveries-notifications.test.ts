@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+
+import { notificationTarget, notificationText, type AppNotification } from './notifications';
+
+// Delivery notifications (docs/planning/delivery-milestone 05 §5): text and where the bell opens.
+
+const note = (kind: string, data: Record<string, string> = {}): AppNotification => ({
+  id: '1',
+  kind,
+  data: { job_title: 'Logo', contract_id: 'C', milestone_seq: '2', delivery_version: '1', ...data },
+  created_at: '2026-11-09T03:00:00Z',
+  read_at: null,
+});
+
+describe('delivery notifications', () => {
+  it('name the milestone and the version, and say who accepted', () => {
+    expect(notificationText(note('job.delivery_submitted'), 'VN')).toBe('Freelancer đã nộp milestone 2 (lần 1) của job “Logo”. Hãy xem và nghiệm thu.');
+    expect(notificationText(note('job.delivery_revision_requested'), 'EN')).toBe('The client asked for a revision of milestone 2 (version 1) of “Logo”.');
+    expect(notificationText(note('job.delivery_accepted', { auto: '' }), 'VN')).toBe('Client đã nghiệm thu milestone 2 của job “Logo”.');
+    expect(notificationText(note('job.delivery_accepted', { auto: '1' }), 'VN')).toMatch(/tự nghiệm thu khi hết hạn/);
+    expect(notificationText(note('job.contract_completed'), 'VN')).toBe('Hợp đồng của job “Logo” đã hoàn tất: mọi milestone đã được nghiệm thu.');
+    expect(notificationText(note('job.contract_reminder', { reminder: 'review_due_soon', level: '1' }), 'VN')).toMatch(/sắp hết hạn nghiệm thu/);
+    expect(notificationText(note('job.contract_overdue', { reminder: 'review_overdue', level: '2' }), 'VN')).toMatch(/vẫn có thể nghiệm thu/);
+  });
+
+  it('open the contract on its deliveries tab, in the role that has to act', () => {
+    const open = (role?: 'client' | 'freelancer') => ({ ...(role && { role }), tab: 'contracts', contractId: 'C', contractTab: 'deliveries' });
+    expect(notificationTarget(note('job.delivery_submitted'))).toEqual(open('client'));
+    expect(notificationTarget(note('job.delivery_revision_requested'))).toEqual(open('freelancer'));
+    expect(notificationTarget(note('job.delivery_accepted', { auto: '' }))).toEqual(open('freelancer'));
+    expect(notificationTarget(note('job.delivery_accepted', { auto: '1' }))).toEqual(open());
+    expect(notificationTarget(note('job.contract_completed'))).toEqual(open());
+    expect(notificationTarget(note('job.contract_reminder', { reminder: 'review_due_soon' }))).toEqual(open('client'));
+    expect(notificationTarget(note('job.contract_overdue', { reminder: 'review_overdue' }))).toEqual(open());
+    // other reminders keep opening the document
+    expect(notificationTarget(note('job.contract_reminder', { reminder: 'plan_missing' }))).toEqual({ role: 'freelancer', tab: 'contracts', contractId: 'C' });
+  });
+});

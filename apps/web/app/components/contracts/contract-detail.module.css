@@ -20,12 +20,12 @@
 .metadata > span + span::before { content: '·'; margin-right: .75rem; }
 .headerAction { flex-shrink: 0; display: inline-flex; align-items: center; gap: .75rem; padding: .75rem 1rem; border: 1px solid var(--contract-border); border-radius: .7rem; background: var(--bg-card); font-size: .875rem; }
 .badge { display: inline-block; border-radius: 999px; padding: .3rem 1rem; font-size: .8rem; font-weight: 600; }
-.badge[data-status='signed'] { background: #dcfce7; color: #15803d; }
+.badge[data-status='signed'], .badge[data-status='completed'] { background: #dcfce7; color: #15803d; }
 .badge[data-status='draft'], .badge[data-status='sent'] { background: #e8efff; color: #0052ff; }
 .badge[data-status='declined'], .badge[data-status='cancelled'] { background: #ffe9eb; color: #c5293b; }
 .badge[data-status='terminated'] { background: #eef1f5; color: #53627b; }
 :global(.dark) .badge { background: #1e293b; color: #cbd5e1; }
-:global(.dark) .badge[data-status='signed'] { background: #123c30; color: #86efac; }
+:global(.dark) .badge[data-status='signed'], :global(.dark) .badge[data-status='completed'] { background: #123c30; color: #86efac; }
 
 .tabs { display: flex; gap: 1.5rem; border-bottom: 1px solid var(--contract-border); margin-bottom: 1.1rem; overflow-x: auto; }
 .tabs button { display: inline-flex; align-items: center; gap: .65rem; padding: .75rem .75rem 1rem; border-bottom: 2px solid transparent; white-space: nowrap; font-size: .9rem; color: var(--text-muted); }
