@@ -59,6 +59,14 @@ const (
 	TopicContractProgress     = "job.contract_progress"
 	TopicContractReminder     = "job.contract_reminder"
 	TopicContractOverdue      = "job.contract_overdue"
+
+	// Deliveries (docs/planning/delivery-milestone 05 §5, schema_version 2): a submission to the client,
+	// a revision request to the freelancer, an acceptance (auto: by the system, to both) and the contract
+	// completed, to both. The milestone and the submission number come along, never a note or a reason.
+	TopicDeliverySubmitted         = "job.delivery_submitted"
+	TopicDeliveryRevisionRequested = "job.delivery_revision_requested"
+	TopicDeliveryAccepted          = "job.delivery_accepted"
+	TopicContractCompleted         = "job.contract_completed"
 )
 
 // SignalBoardChanged is the socket message type of a board change.
@@ -97,6 +105,9 @@ type jobPayload struct {
 	Reminder     string `json:"reminder"`
 	Level        int    `json:"level"`
 	MilestoneSeq int    `json:"milestone_seq"`
+	// deliveries
+	DeliveryVersion int   `json:"delivery_version"`
+	Auto            *bool `json:"auto"`
 }
 
 type assetPayload struct {
@@ -134,7 +145,8 @@ func BuildNotifications(exchange, routingKey string, payload []byte, messageID s
 		out, err = dot1Notifications(routingKey, payload)
 	case TopicContractSent, TopicContractChanged, TopicContractPartySigned, TopicContractSigned,
 		TopicContractDeclined, TopicContractCancelled, TopicContractTerminated, TopicContractTerminationResponse,
-		TopicContractStartPlanned, TopicContractProgress, TopicContractReminder, TopicContractOverdue:
+		TopicContractStartPlanned, TopicContractProgress, TopicContractReminder, TopicContractOverdue,
+		TopicDeliverySubmitted, TopicDeliveryRevisionRequested, TopicDeliveryAccepted, TopicContractCompleted:
 		out, err = contractNotifications(routingKey, payload)
 	case TopicBoardChanged: // a signal, not a notification: see BuildSignals
 	default:
@@ -231,6 +243,8 @@ func dot1Notifications(kind string, payload []byte) ([]entity.Notification, erro
 // contractNotifications tells each recipient that the contract is at a version; never its terms,
 // amounts or the parties' legal identity (spec 2026-10-21-dot2 D12). A reminder or a warning also names
 // its kind, level and milestone (0 for none), never a date or a note (plan 2026-10-22-dot3-phan-c, Q9).
+// A delivery event names its milestone and submission number, and an acceptance whether the system made
+// it ("auto" = "1"), never the note, the reason, a link or a file name.
 func contractNotifications(kind string, payload []byte) ([]entity.Notification, error) {
 	var p jobPayload
 	if err := json.Unmarshal(payload, &p); err != nil {
@@ -243,6 +257,10 @@ func contractNotifications(kind string, payload []byte) ([]entity.Notification, 
 	if reminder && p.Reminder == "" {
 		return nil, errors.New("no reminder")
 	}
+	delivery := kind == TopicDeliverySubmitted || kind == TopicDeliveryRevisionRequested || kind == TopicDeliveryAccepted
+	if delivery && (p.MilestoneSeq < 1 || p.DeliveryVersion < 1) {
+		return nil, errors.New("no milestone_seq or delivery_version")
+	}
 	out := make([]entity.Notification, 0, len(p.RecipientIDs))
 	for _, id := range p.RecipientIDs {
 		data := map[string]any{
@@ -250,6 +268,15 @@ func contractNotifications(kind string, payload []byte) ([]entity.Notification, 
 		}
 		if reminder {
 			data["reminder"], data["level"], data["milestone_seq"] = p.Reminder, strconv.Itoa(p.Level), strconv.Itoa(p.MilestoneSeq)
+		}
+		if delivery {
+			data["milestone_seq"], data["delivery_version"] = strconv.Itoa(p.MilestoneSeq), strconv.Itoa(p.DeliveryVersion)
+		}
+		if kind == TopicDeliveryAccepted {
+			data["auto"] = ""
+			if p.Auto != nil && *p.Auto {
+				data["auto"] = "1"
+			}
 		}
 		out = append(out, entity.Notification{RecipientID: id, Kind: kind, Data: data})
 	}

@@ -60,6 +60,11 @@ var bindings = []struct{ exchange, key string }{
 	{usecase.ExchangePlatformEvents, usecase.TopicContractProgress},
 	{usecase.ExchangePlatformEvents, usecase.TopicContractReminder},
 	{usecase.ExchangePlatformEvents, usecase.TopicContractOverdue},
+	// deliveries (docs/planning/delivery-milestone 05 §5): bound before job-service emits them (rule 30)
+	{usecase.ExchangePlatformEvents, usecase.TopicDeliverySubmitted},
+	{usecase.ExchangePlatformEvents, usecase.TopicDeliveryRevisionRequested},
+	{usecase.ExchangePlatformEvents, usecase.TopicDeliveryAccepted},
+	{usecase.ExchangePlatformEvents, usecase.TopicContractCompleted},
 }
 
 // Disposition is what the consumer does with a message after ingest ran.

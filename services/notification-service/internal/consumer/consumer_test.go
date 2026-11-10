@@ -193,6 +193,9 @@ func TestRun_FiveKeysRouted_TransientDeadLetteredOnce_PermanentDropped(t *testin
 		// Đợt 3 part C: start plan, progress, reminder and warning (bound before job-service emits them)
 		{"fdasmart.events", "job.contract_start_planned"}, {"fdasmart.events", "job.contract_progress"},
 		{"fdasmart.events", "job.contract_reminder"}, {"fdasmart.events", "job.contract_overdue"},
+		// deliveries: submission, revision, acceptance and completion (bound before job-service emits them)
+		{"fdasmart.events", "job.delivery_submitted"}, {"fdasmart.events", "job.delivery_revision_requested"},
+		{"fdasmart.events", "job.delivery_accepted"}, {"fdasmart.events", "job.contract_completed"},
 	} {
 		want := delivery{k[0], k[1], "id-" + k[1], "ok"}
 		accepted := false
