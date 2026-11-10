@@ -66,10 +66,16 @@ void main() {
     appRouter.go(RouteNames.onboardingRole);
     await tester.pumpWidget(const ProvaApp());
     await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+    expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
+    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
     await tester.tap(find.text('Khách hàng'));
     await tester.tap(find.text('Tiếp tục'));
     await tester.pumpAndSettle();
     expect(find.byType(DiscoverySourceScreen), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+    expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
+    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
     expect(
         GoRouterState.of(tester.element(find.byType(DiscoverySourceScreen)))
             .uri
@@ -79,16 +85,25 @@ void main() {
     await tester.tap(find.text('Tiếp tục'));
     await tester.pumpAndSettle();
     expect(find.byType(InterestSelectionScreen), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+    expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
     await tester.ensureVisible(find.text('UI/UX'));
     await tester.tap(find.text('UI/UX'));
+    await tester.pump();
+    expect(find.byIcon(Icons.check_rounded), findsNWidgets(2));
     await tester.tap(find.text('Tiếp tục'));
     await tester.pumpAndSettle();
     expect(find.byType(GoalSelectionScreen), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+    expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
+    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
     await tester.ensureVisible(find.text(OnboardingGoal.trackPortfolio.label));
     await tester.tap(find.text(OnboardingGoal.trackPortfolio.label));
     await tester.tap(find.text('Hoàn tất'));
     await tester.pumpAndSettle();
     expect(find.byType(OnboardingReviewScreen), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_right_rounded), findsNWidgets(4));
+    expect(find.byIcon(Icons.arrow_forward_rounded), findsOneWidget);
     expect(find.text('Source code Fullstack\nUI/UX'), findsOneWidget);
     await tester.tap(find.text('Xác nhận & hoàn tất'));
     await tester.pumpAndSettle();

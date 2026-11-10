@@ -55,8 +55,8 @@ class OnboardingRoleCard extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: 91 * scale),
         child: Padding(
-          padding: EdgeInsets.symmetric(
-              horizontal: 14 * scale, vertical: 12 * scale),
+          padding: EdgeInsetsDirectional.fromSTEB(
+              14 * scale, 12 * scale, 40 * scale, 12 * scale),
           child: Row(children: [
             OnboardingIconTile(
               size: 57 * scale,
@@ -78,8 +78,6 @@ class OnboardingRoleCard extends StatelessWidget {
                 ],
               ),
             ),
-            SizedBox(width: 6 * scale),
-            Icon(Icons.chevron_right_rounded, color: color, size: 20 * scale),
           ]),
         ),
       ),

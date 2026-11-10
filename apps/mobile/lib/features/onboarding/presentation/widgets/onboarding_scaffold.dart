@@ -158,7 +158,6 @@ class OnboardingScaffold extends StatelessWidget {
                                       fontSize: 17,
                                       borderRadius: AppRadius.cardMD,
                                       gradient: AppGradients.onboardingAction,
-                                      trailingIcon: Icons.arrow_forward_rounded,
                                       onPressed: onContinue,
                                     ),
                                   ),

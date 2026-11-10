@@ -28,7 +28,6 @@ class OnboardingGridCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = OnboardingIconTile.foreground(selected);
     final tile = OnboardingIconTile(
       size: (horizontal ? 44 : 50) * scale,
       selected: selected,
@@ -38,8 +37,6 @@ class OnboardingGridCard extends StatelessWidget {
         style: AppTypography.sized(horizontal ? 14 : 17,
                 base: AppTypography.labelLG)
             .copyWith(height: 1.18, fontWeight: FontWeight.w800));
-    final chevron =
-        Icon(Icons.chevron_right_rounded, size: 16 * scale, color: color);
     return OnboardingChoiceSurface(
       selected: selected,
       multiple: multiple,
@@ -47,16 +44,17 @@ class OnboardingGridCard extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: minHeight * scale),
         child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: (horizontal ? 9 : 12) * scale,
-            vertical: 10 * scale,
+          padding: EdgeInsetsDirectional.fromSTEB(
+            (horizontal ? 9 : 12) * scale,
+            10 * scale,
+            (horizontal ? 25 : 12) * scale,
+            10 * scale,
           ),
           child: horizontal
               ? Row(children: [
                   tile,
                   SizedBox(width: 7 * scale),
                   Expanded(child: text),
-                  chevron,
                 ])
               : Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -64,10 +62,7 @@ class OnboardingGridCard extends StatelessWidget {
                   children: [
                     tile,
                     SizedBox(height: 7 * scale),
-                    Row(children: [
-                      Expanded(child: text),
-                      chevron,
-                    ]),
+                    text,
                   ],
                 ),
         ),
