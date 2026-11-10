@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_radius.dart';
+import '../../../core/config/theme/app_shadows.dart';
 import '../../../core/config/theme/app_spacing.dart';
 import '../../../core/config/theme/app_typography.dart';
-import '../../../core/router/route_names.dart';
-import '../../../shared/widgets/section_header.dart';
 import '../data/inbox_preview.dart';
+import 'widgets/inbox_ui.dart';
 
 class ConversationScreen extends StatefulWidget {
   const ConversationScreen({
@@ -31,7 +31,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.inbox.markConversationRead(widget.conversation);
+      if (!mounted) return;
+      widget.inbox.markConversationRead(widget.conversation);
+      _scrollToLatest();
     });
   }
 
@@ -42,168 +44,480 @@ class _ConversationScreenState extends State<ConversationScreen> {
     super.dispose();
   }
 
+  void _scrollToLatest() {
+    if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+  }
+
   void _send() {
     final text = _composer.text.trim();
     if (text.isEmpty) return;
     widget.inbox.sendMessage(widget.conversation, text);
     _composer.clear();
-    if (_scroll.hasClients) _scroll.jumpTo(0);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _scrollToLatest();
+    });
   }
+
+  void _showFeedback(String text) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _copySubject() async {
+    await Clipboard.setData(ClipboardData(text: widget.conversation.subject));
+    if (mounted) _showFeedback('Đã sao chép chủ đề');
+  }
+
+  Future<void> _pickEmoji() async {
+    const emojis = ['😊', '👍', '❤️', '🙌', '🎉', '🙏'];
+    final emoji = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Chọn biểu cảm', style: AppTypography.headingLG),
+              const SizedBox(height: AppSpacing.md),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  for (final emoji in emojis)
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(44, 44),
+                        padding: EdgeInsets.zero,
+                        textStyle: AppTypography.headingXL,
+                      ),
+                      onPressed: () => Navigator.of(sheetContext).pop(emoji),
+                      child: Text(emoji),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || emoji == null) return;
+    final value = _composer.value;
+    final selection = value.selection;
+    final start = selection.isValid ? selection.start : value.text.length;
+    final end = selection.isValid ? selection.end : value.text.length;
+    _composer.value = TextEditingValue(
+      text: value.text.replaceRange(start, end, emoji),
+      selection: TextSelection.collapsed(offset: start + emoji.length),
+    );
+  }
+
+  String _day(PreviewMessage message) =>
+      message.time == 'Hôm qua' ? 'Hôm qua' : 'Hôm nay';
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            tooltip: 'Quay lại',
-            onPressed: () =>
-                context.canPop() ? context.pop() : context.go(RouteNames.home),
-            icon: const Icon(Icons.arrow_back_rounded),
-          ),
-          centerTitle: false,
-          titleSpacing: 0,
-          title: Row(children: [
-            StatusAvatar(initials: widget.conversation.initials, size: 36),
-            const SizedBox(width: AppSpacing.md),
-            Flexible(
-              child: Text(widget.conversation.name,
-                  maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-          ]),
-        ),
-        body: SafeArea(
-          top: false,
-          child: Column(children: [
-            Expanded(
-              child: ListenableBuilder(
-                listenable: widget.inbox,
-                builder: (context, _) {
-                  final messages =
-                      widget.conversation.messages.reversed.toList();
-                  return ListView(
-                    controller: _scroll,
-                    reverse: true,
-                    padding: const EdgeInsets.all(AppSpacing.screenH),
-                    children: [
-                      for (final message in messages)
-                        _MessageBubble(message: message),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: AppSpacing.xl),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: AppColors.surfaceSecondary,
-                            borderRadius: AppRadius.cardMD,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(AppSpacing.md),
-                            child: Row(children: [
-                              const Icon(Icons.layers_outlined,
-                                  color: AppColors.primary),
-                              const SizedBox(width: AppSpacing.md),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text('Đang trao đổi về',
-                                        style: AppTypography.labelSM),
-                                    Text(widget.conversation.subject,
-                                        style: AppTypography.labelLG),
-                                  ],
-                                ),
-                              ),
-                            ]),
-                          ),
+        body: DecoratedBox(
+          decoration: BoxDecoration(gradient: InboxUi.background),
+          child: SafeArea(
+            child: Column(
+              children: [
+                _ConversationHeader(
+                  conversation: widget.conversation,
+                  onCall: () =>
+                      _showFeedback('Cuộc gọi chưa có trong bản xem trước.'),
+                  onCopySubject: _copySubject,
+                ),
+                Expanded(
+                  child: ListenableBuilder(
+                    listenable: widget.inbox,
+                    builder: (context, _) {
+                      final messages = widget.conversation.messages;
+                      return ListView(
+                        controller: _scroll,
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.lg,
+                          AppSpacing.lg,
+                          AppSpacing.lg,
+                          AppSpacing.lg,
                         ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
-            const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.screenH,
-                vertical: AppSpacing.sm,
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _composer,
-                      minLines: 1,
-                      maxLines: 3,
-                      keyboardType: TextInputType.multiline,
-                      decoration: InputDecoration(
-                        hintText: 'Nhập tin nhắn…',
-                        filled: true,
-                        fillColor: AppColors.surfaceSecondary,
-                        border: OutlineInputBorder(
-                          borderRadius: AppRadius.cardMD,
-                          borderSide: BorderSide.none,
-                        ),
-                      ),
-                    ),
+                        children: [
+                          _ConversationTopic(
+                              subject: widget.conversation.subject),
+                          const SizedBox(height: AppSpacing.xxl),
+                          for (final (index, message) in messages.indexed) ...[
+                            if (index == 0 ||
+                                _day(messages[index - 1]) != _day(message))
+                              _ConversationDay(label: _day(message)),
+                            _MessageBubble(
+                              message: message,
+                              conversation: widget.conversation,
+                            ),
+                          ],
+                        ],
+                      );
+                    },
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  ValueListenableBuilder<TextEditingValue>(
-                    valueListenable: _composer,
-                    builder: (context, value, _) => IconButton.filled(
-                      tooltip: 'Gửi tin nhắn',
-                      onPressed: value.text.trim().isEmpty ? null : _send,
-                      icon: const Icon(Icons.send_rounded),
+                ),
+                _ConversationComposer(
+                  controller: _composer,
+                  onAttach: () => _showFeedback(
+                    'Đính kèm tệp chưa có trong bản xem trước.',
+                  ),
+                  onEmoji: _pickEmoji,
+                  onSend: _send,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+class _ConversationHeader extends StatelessWidget {
+  const _ConversationHeader({
+    required this.conversation,
+    required this.onCall,
+    required this.onCopySubject,
+  });
+
+  final PreviewConversation conversation;
+  final VoidCallback onCall;
+  final VoidCallback onCopySubject;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.sm,
+          AppSpacing.xs,
+          AppSpacing.md,
+          AppSpacing.xs,
+        ),
+        child: Row(
+          children: [
+            const InboxBackButton(),
+            InboxAvatar(conversation: conversation, size: 46, showStatus: true),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    conversation.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.headingLG,
+                  ),
+                  if (conversation.isOnline)
+                    Text(
+                      'Đang hoạt động',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.bodySM.copyWith(
+                        color: AppColors.darkBgMid,
+                      ),
                     ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            DecoratedBox(
+              decoration: _actionSurface,
+              child: IconButton(
+                tooltip: 'Gọi điện',
+                onPressed: onCall,
+                icon: const Icon(Icons.call_outlined),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            DecoratedBox(
+              decoration: _actionSurface,
+              child: PopupMenuButton<_ConversationAction>(
+                tooltip: 'Tùy chọn hội thoại',
+                icon: const Icon(Icons.more_horiz_rounded),
+                onSelected: (_) => onCopySubject(),
+                itemBuilder: (context) => const [
+                  PopupMenuItem(
+                    value: _ConversationAction.copySubject,
+                    child: Text('Sao chép chủ đề'),
                   ),
                 ],
               ),
             ),
-          ]),
+          ],
+        ),
+      );
+
+  static final _actionSurface = BoxDecoration(
+    color: AppColors.surface,
+    shape: BoxShape.circle,
+    boxShadow: AppShadows.card,
+  );
+}
+
+enum _ConversationAction { copySubject }
+
+class _ConversationTopic extends StatelessWidget {
+  const _ConversationTopic({required this.subject});
+
+  final String subject;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: AppRadius.cardLG,
+          gradient: LinearGradient(
+            colors: [InboxUi.tint(0.045), InboxUi.tint(0.10)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 24,
+                backgroundColor: InboxUi.tint(0.06),
+                foregroundColor: AppColors.primary,
+                child: const Icon(Icons.layers_outlined, size: 28),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Đang trao đổi về',
+                      style: AppTypography.labelLG,
+                    ),
+                    Text(
+                      subject,
+                      style: AppTypography.headingMD.copyWith(
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+class _ConversationDay extends StatelessWidget {
+  const _ConversationDay({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+        child: Center(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: InboxUi.tint(0.03),
+              borderRadius: AppRadius.chip,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.xs,
+              ),
+              child: Text(label, style: AppTypography.labelLG),
+            ),
+          ),
         ),
       );
 }
 
 class _MessageBubble extends StatelessWidget {
-  const _MessageBubble({required this.message});
+  const _MessageBubble({required this.message, required this.conversation});
 
   final PreviewMessage message;
+  final PreviewConversation conversation;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, constraints) => Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.md),
-          child: Align(
-            alignment:
-                message.isMine ? Alignment.centerRight : Alignment.centerLeft,
-            child: ConstrainedBox(
+  Widget build(BuildContext context) {
+    final isMine = message.isMine;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+      child: LayoutBuilder(
+        builder: (context, constraints) => Row(
+          mainAxisAlignment:
+              isMine ? MainAxisAlignment.end : MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (!isMine) ...[
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.sm),
+                child: InboxAvatar(conversation: conversation, size: 34),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+            ],
+            ConstrainedBox(
               constraints:
-                  BoxConstraints(maxWidth: constraints.maxWidth * 0.82),
+                  BoxConstraints(maxWidth: constraints.maxWidth * 0.76),
               child: Column(
-                crossAxisAlignment: message.isMine
-                    ? CrossAxisAlignment.end
-                    : CrossAxisAlignment.start,
+                crossAxisAlignment:
+                    isMine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
                 children: [
                   DecoratedBox(
                     decoration: BoxDecoration(
-                      color: message.isMine
-                          ? AppColors.primary
-                          : AppColors.surfaceSecondary,
-                      borderRadius: AppRadius.cardMD,
+                      color: isMine ? null : InboxUi.tint(0.037),
+                      gradient: isMine ? InboxUi.actionGradient : null,
+                      borderRadius: AppRadius.cardLG,
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.md),
-                      child: Text(message.text,
-                          style: AppTypography.bodyMD.copyWith(
-                            color: message.isMine
-                                ? AppColors.textOnDark
-                                : AppColors.textPrimary,
-                          )),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
+                        vertical: AppSpacing.sm,
+                      ),
+                      child: Text(
+                        message.text,
+                        style: AppTypography.bodyLG.copyWith(
+                          color: isMine
+                              ? AppColors.textOnDark
+                              : AppColors.textPrimary,
+                        ),
+                      ),
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(message.time, style: AppTypography.labelSM),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.sm,
+                      AppSpacing.xs,
+                      AppSpacing.xs,
+                      0,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child:
+                              Text(message.time, style: AppTypography.bodySM),
+                        ),
+                        if (isMine) ...[
+                          const SizedBox(width: AppSpacing.xs),
+                          const Icon(
+                            Icons.check_rounded,
+                            size: 16,
+                            color: AppColors.primary,
+                            semanticLabel: 'Đã gửi',
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ConversationComposer extends StatelessWidget {
+  const _ConversationComposer({
+    required this.controller,
+    required this.onAttach,
+    required this.onEmoji,
+    required this.onSend,
+  });
+
+  final TextEditingController controller;
+  final VoidCallback onAttach;
+  final VoidCallback onEmoji;
+  final VoidCallback onSend;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(AppRadius.xxl),
+          ),
+          border: Border(top: BorderSide(color: InboxUi.tint(0.03))),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.xs,
+            AppSpacing.md,
+            AppSpacing.sm,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              IconButton.filledTonal(
+                tooltip: 'Đính kèm',
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(44, 44),
+                  backgroundColor: InboxUi.tint(0.045),
+                  foregroundColor: AppColors.darkBgMid,
+                ),
+                onPressed: onAttach,
+                icon: const Icon(Icons.add_rounded),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  minLines: 1,
+                  maxLines: 3,
+                  keyboardType: TextInputType.multiline,
+                  style: AppTypography.bodyMD.copyWith(
+                    color: AppColors.textPrimary,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: 'Nhập tin nhắn…',
+                    filled: true,
+                    fillColor: InboxUi.tint(0.037),
+                    contentPadding: const EdgeInsetsDirectional.fromSTEB(
+                      AppSpacing.lg,
+                      AppSpacing.md,
+                      0,
+                      AppSpacing.md,
+                    ),
+                    border: InboxUi.fieldBorder,
+                    enabledBorder: InboxUi.fieldBorder,
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: AppRadius.button,
+                      borderSide: const BorderSide(color: AppColors.primary),
+                    ),
+                    suffixIcon: IconButton(
+                      tooltip: 'Biểu cảm',
+                      onPressed: onEmoji,
+                      icon: const Icon(Icons.sentiment_satisfied_alt_rounded),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: controller,
+                builder: (context, value, _) => IconButton.filled(
+                  tooltip: 'Gửi tin nhắn',
+                  onPressed: value.text.trim().isEmpty ? null : onSend,
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size(44, 44),
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: AppColors.textOnDark,
+                    disabledBackgroundColor: InboxUi.tint(0.12),
+                    disabledForegroundColor: AppColors.primary,
+                  ),
+                  icon: const Icon(Icons.send_rounded),
+                ),
+              ),
+            ],
           ),
         ),
       );

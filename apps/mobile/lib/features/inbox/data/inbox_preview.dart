@@ -16,6 +16,7 @@ class PreviewConversation {
     required this.subject,
     required List<PreviewMessage> messages,
     int unreadCount = 0,
+    this.isOnline = false,
   })  : _messages = List.of(messages),
         _unreadCount = unreadCount;
 
@@ -23,6 +24,7 @@ class PreviewConversation {
   final String name;
   final String initials;
   final String subject;
+  final bool isOnline;
   final List<PreviewMessage> _messages;
   int _unreadCount;
 
@@ -54,6 +56,7 @@ class InboxPreview extends ChangeNotifier {
       initials: 'DS',
       subject: 'Bộ mã nguồn website bán hàng',
       unreadCount: 2,
+      isOnline: true,
       messages: const [
         PreviewMessage(
             'Chào bạn! Mình có thể hỗ trợ gì về bộ mã nguồn?', '10:36'),
@@ -117,7 +120,8 @@ class InboxPreview extends ChangeNotifier {
   final _readNotifications = <PreviewNotification>{};
 
   List<PreviewConversation> get conversations => List.unmodifiable(
-        _conversations.where((conversation) => conversation._messages.isNotEmpty),
+        _conversations
+            .where((conversation) => conversation._messages.isNotEmpty),
       );
   int get unreadNotifications =>
       notifications.length - _readNotifications.length;

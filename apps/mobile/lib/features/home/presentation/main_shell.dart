@@ -21,6 +21,8 @@ class MainShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final branch = shell.currentIndex;
+    final showMessageBadge =
+        branch == 0 || branch == HomeBottomNav.messagesIndex;
     return Scaffold(
       endDrawer: branch == 0 ? const _HomeMenuDrawer() : null,
       endDrawerEnableOpenDragGesture: false,
@@ -31,8 +33,8 @@ class MainShell extends StatelessWidget {
         builder: (context, _) => HomeBottomNav(
           scale: MediaQuery.sizeOf(context).width / 354,
           currentIndex: branch,
-          homeStyle: branch == 0,
-          unreadMessages: branch == 0 ? inbox.unreadMessages : 0,
+          homeStyle: showMessageBadge,
+          unreadMessages: showMessageBadge ? inbox.unreadMessages : 0,
           onTap: (target) {
             // Re-tapping the active tab returns it to its root.
             shell.goBranch(target, initialLocation: target == branch);
