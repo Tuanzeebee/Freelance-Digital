@@ -26,15 +26,34 @@ enum OnboardingGlyph {
   chart,
   user,
   video,
-  share;
+  share,
+  coins;
+
+  String get asset => 'assets/images/onboarding/icon-$name.png';
 
   Widget image(double size, Color color) => Image.asset(
-        'assets/images/onboarding/icon-$name.png',
+        asset,
         width: size,
         height: size,
         color: color,
         excludeFromSemantics: true,
       );
+}
+
+bool _precached = false;
+
+/// Decodes every onboarding image once, so icons do not pop in when a step
+/// first appears.
+void precacheOnboardingImages(BuildContext context) {
+  if (_precached) return;
+  _precached = true;
+  for (final path in [
+    for (final glyph in OnboardingGlyph.values) glyph.asset,
+    for (final name in ['youtube', 'tiktok', 'facebook', 'google', 'review'])
+      'assets/images/onboarding/$name.png',
+  ]) {
+    precacheImage(AssetImage(path), context);
+  }
 }
 
 class OnboardingIconTile extends StatelessWidget {
@@ -54,7 +73,8 @@ class OnboardingIconTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
           width: size,
           height: size,
           alignment: Alignment.center,

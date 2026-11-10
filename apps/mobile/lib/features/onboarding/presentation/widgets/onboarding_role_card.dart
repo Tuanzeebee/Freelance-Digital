@@ -6,27 +6,36 @@ import 'onboarding_icon_tile.dart';
 
 enum OnboardingRole {
   freelancer(
+    'freelancer',
     'Freelancer & Chuyên gia',
     'Đăng bán sản phẩm số, nhận job và xây dựng danh tiếng.',
     OnboardingGlyph.laptop,
   ),
   client(
+    'client',
     'Khách hàng',
     'Mua tài sản số, thuê freelancer và giao dịch an toàn.',
     OnboardingGlyph.bag,
   ),
   business(
+    'enterprise',
     'Doanh nghiệp',
     'Tìm giải pháp, quản lý đội nhóm và mở rộng hợp tác.',
     OnboardingGlyph.building,
   ),
+  // Studios sell products, so they map to `creator` (buyer and seller);
+  // `enterprise` would make the account buy-only.
   studio(
+    'creator',
     'Studio',
     'Cộng tác theo nhóm, nhận dự án và bán sản phẩm số.',
     OnboardingGlyph.users,
   );
 
-  const OnboardingRole(this.title, this.description, this.icon);
+  const OnboardingRole(this.apiValue, this.title, this.description, this.icon);
+
+  /// Value of `entity.OnboardingPersonas` in user-service.
+  final String apiValue;
   final String title;
   final String description;
   final OnboardingGlyph icon;

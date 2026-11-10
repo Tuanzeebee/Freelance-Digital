@@ -7,16 +7,19 @@ import 'widgets/onboarding_icon_tile.dart';
 import 'widgets/onboarding_scaffold.dart';
 
 enum OnboardingInterest {
-  sourceCode('Source code\nFullstack', OnboardingGlyph.code),
-  music('Âm nhạc', OnboardingGlyph.music),
-  gameAssets('Assets game', OnboardingGlyph.game),
-  ai('LLM / AI', OnboardingGlyph.brain),
-  web3('Web3', OnboardingGlyph.box),
-  uiUx('UI/UX', OnboardingGlyph.design),
-  mobileApp('Mobile App', OnboardingGlyph.phone),
-  saasTemplate('SaaS Template', OnboardingGlyph.layers);
+  sourceCode('fullstack_dev', 'Source code\nFullstack', OnboardingGlyph.code),
+  music('audio_music', 'Âm nhạc', OnboardingGlyph.music),
+  gameAssets('audio_3d', 'Assets game', OnboardingGlyph.game),
+  ai('ai_ml', 'LLM / AI', OnboardingGlyph.brain),
+  web3('web3_blockchain', 'Web3', OnboardingGlyph.box),
+  uiUx('ui_ux_design', 'UI/UX', OnboardingGlyph.design),
+  mobileApp('mobile_app', 'Mobile App', OnboardingGlyph.phone),
+  saasTemplate('templates_no_code', 'SaaS Template', OnboardingGlyph.layers);
 
-  const OnboardingInterest(this.label, this.icon);
+  const OnboardingInterest(this.apiValue, this.label, this.icon);
+
+  /// Value of `entity.OnboardingDomains` in user-service.
+  final String apiValue;
   final String label;
   final OnboardingGlyph icon;
 }

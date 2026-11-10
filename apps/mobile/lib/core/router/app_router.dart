@@ -83,7 +83,7 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.onboardingRole,
-      builder: (_, state) => _withDraft(
+      pageBuilder: (_, state) => _onboardingPage(
           state,
           (context, draft) => RoleSelectionScreen(
                 initialRole: draft.role,
@@ -96,7 +96,7 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.onboardingSource,
-      builder: (_, state) => _withDraft(
+      pageBuilder: (_, state) => _onboardingPage(
           state,
           (context, draft) => DiscoverySourceScreen(
                 initialSource: draft.source,
@@ -109,7 +109,7 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.onboardingInterest,
-      builder: (_, state) => _withDraft(
+      pageBuilder: (_, state) => _onboardingPage(
           state,
           (context, draft) => InterestSelectionScreen(
                 initialInterests: draft.interests,
@@ -122,7 +122,7 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.onboardingGoal,
-      builder: (_, state) => _withDraft(
+      pageBuilder: (_, state) => _onboardingPage(
           state,
           (context, draft) => GoalSelectionScreen(
                 initialGoal: draft.goal,
@@ -139,7 +139,7 @@ List<RouteBase> _routes(
               OnboardingDraft.isComplete(state.uri.queryParameters)
           ? null
           : RouteNames.onboardingRole,
-      builder: (_, state) => _withDraft(
+      pageBuilder: (_, state) => _onboardingPage(
           state,
           (context, draft) => OnboardingReviewScreen(
                 draft: draft,
@@ -399,15 +399,34 @@ List<RouteBase> _routes(
   ];
 }
 
-Widget _withDraft(GoRouterState state,
+/// Onboarding steps share the same chrome, so a short cross-fade keeps the
+/// header, progress and CTA visually still while only the content changes.
+Page<void> _onboardingPage(GoRouterState state,
         Widget Function(BuildContext, OnboardingDraft) builder) =>
-    OnboardingDraftView(
-      key: ValueKey(state.uri.toString()),
-      draft: state.extra is OnboardingDraft
-          ? state.extra! as OnboardingDraft
-          : null,
-      initialQuery: state.uri.queryParameters,
-      builder: builder,
+    CustomTransitionPage<void>(
+      key: state.pageKey,
+      transitionDuration: const Duration(milliseconds: 280),
+      reverseTransitionDuration: const Duration(milliseconds: 240),
+      // Slide in from the right on next, back out to the right on back; the
+      // page underneath shifts a little left so the steps read as a carousel.
+      transitionsBuilder: (_, animation, secondary, child) => SlideTransition(
+        position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(
+            CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
+        child: SlideTransition(
+          position: Tween(begin: Offset.zero, end: const Offset(-0.25, 0))
+              .animate(CurvedAnimation(
+                  parent: secondary, curve: Curves.easeOutCubic)),
+          child: child,
+        ),
+      ),
+      child: OnboardingDraftView(
+        key: ValueKey(state.uri.toString()),
+        draft: state.extra is OnboardingDraft
+            ? state.extra! as OnboardingDraft
+            : null,
+        initialQuery: state.uri.queryParameters,
+        builder: builder,
+      ),
     );
 
 String _onboardingUri(String path, OnboardingDraft draft) =>
@@ -415,6 +434,9 @@ String _onboardingUri(String path, OnboardingDraft draft) =>
 
 void _nextOnboarding(BuildContext context, GoRouterState state,
     OnboardingDraft draft, String nextPath) {
+  // A second tap before the next page is built must not push it twice: the
+  // router has already moved on, while this page is still on screen.
+  if (GoRouter.of(context).state.uri.path != state.uri.path) return;
   if (state.uri.queryParameters['edit'] == 'review' && context.canPop()) {
     context.pop();
   } else {

@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:freelance_digital_mobile/core/config/theme/app_colors.dart';
 import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
+import 'package:freelance_digital_mobile/core/router/app_router.dart';
+import 'package:freelance_digital_mobile/core/router/route_names.dart';
 import 'package:freelance_digital_mobile/features/onboarding/presentation/role_selection_screen.dart';
 import 'package:freelance_digital_mobile/features/onboarding/presentation/widgets/onboarding_role_card.dart';
 
@@ -84,4 +86,47 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('Double tap on Continue pushes the next step only once',
+      (tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final router = createAppRouter(initialLocation: RouteNames.onboardingRole);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+        MaterialApp.router(theme: AppTheme.light(), routerConfig: router));
+    await tester.pumpAndSettle();
+
+    // Two taps land before go_router has pushed the next page.
+    await tester.tap(find.text('Tiếp tục'));
+    await tester.tap(find.text('Tiếp tục'));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, RouteNames.onboardingSource);
+
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, RouteNames.onboardingRole);
+    expect(find.text('Bước 1/5'), findsOneWidget);
+  });
+
+  testWidgets('Swipe left goes to the next step, swipe right goes back',
+      (tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final router = createAppRouter(initialLocation: RouteNames.onboardingRole);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+        MaterialApp.router(theme: AppTheme.light(), routerConfig: router));
+    await tester.pumpAndSettle();
+
+    await tester.fling(find.text('Bước 1/5'), const Offset(-300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, RouteNames.onboardingSource);
+
+    await tester.fling(find.text('Bước 2/5'), const Offset(300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, RouteNames.onboardingRole);
+  });
 }

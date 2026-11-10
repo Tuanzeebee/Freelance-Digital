@@ -3,15 +3,20 @@ import 'discovery_source_icon.dart';
 import 'onboarding_grid_card.dart';
 
 enum DiscoverySource {
-  youtube('YouTube'),
-  tiktok('TikTok'),
-  facebook('Facebook'),
-  google('Google Search'),
-  friends('Bạn bè giới thiệu'),
-  web3('Cộng đồng Web3'),
-  other('Khác');
+  youtube('youtube', 'YouTube'),
+  tiktok('tiktok', 'TikTok'),
+  facebook('facebook_x', 'Facebook'),
+  google('google', 'Google Search'),
+  friends('friend_referral', 'Bạn bè giới thiệu'),
+  // ponytail: user-service has no Web3 community source, so it counts as
+  // `other` until the backend adds one.
+  web3('other', 'Cộng đồng Web3'),
+  other('other', 'Khác');
 
-  const DiscoverySource(this.label);
+  const DiscoverySource(this.apiValue, this.label);
+
+  /// Value of `entity.OnboardingSources` in user-service.
+  final String apiValue;
   final String label;
 }
 

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'goal_selection_screen.dart';
 import 'interest_selection_screen.dart';
 import 'widgets/discovery_source_card.dart';
+import 'widgets/onboarding_icon_tile.dart';
 import 'widgets/onboarding_role_card.dart';
 
 /// Local UI preferences, shared only by the routes of one onboarding flow.
@@ -51,6 +52,14 @@ class OnboardingDraft extends ChangeNotifier {
         'goal': goal.name,
       };
 
+  /// Body of `PUT /api/v1/me/onboarding`, sent once after sign-in.
+  Map<String, Object> get apiBody => {
+        'persona': role.apiValue,
+        'source': source.apiValue,
+        'domains': [for (final interest in interests) interest.apiValue],
+        'primary_goal': goal.apiValue,
+      };
+
   void update(
       {OnboardingRole? role,
       DiscoverySource? source,
@@ -92,6 +101,12 @@ class _OnboardingDraftViewState extends State<OnboardingDraftView> {
     super.initState();
     _ownsDraft = widget.draft == null;
     _draft = widget.draft ?? OnboardingDraft.fromQuery(widget.initialQuery);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    precacheOnboardingImages(context);
   }
 
   @override

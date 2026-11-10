@@ -97,8 +97,8 @@ void main() {
     expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
     expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
     expect(find.byIcon(Icons.check_rounded), findsOneWidget);
-    await tester.ensureVisible(find.text(OnboardingGoal.trackPortfolio.label));
-    await tester.tap(find.text(OnboardingGoal.trackPortfolio.label));
+    await tester.ensureVisible(find.text(OnboardingGoal.nftCopyright.label));
+    await tester.tap(find.text(OnboardingGoal.nftCopyright.label));
     await tester.tap(find.text('Hoàn tất'));
     await tester.pumpAndSettle();
     expect(find.byType(OnboardingReviewScreen), findsOneWidget);
@@ -114,7 +114,7 @@ void main() {
       'role': 'client',
       'source': 'tiktok',
       'interest': 'sourceCode,uiUx',
-      'goal': 'trackPortfolio'
+      'goal': 'nftCopyright'
     });
     appRouter.pop();
     await tester.pumpAndSettle();
@@ -127,7 +127,7 @@ void main() {
             .where((card) => card.selected)
             .single
             .label,
-        OnboardingGoal.trackPortfolio.label);
+        OnboardingGoal.nftCopyright.label);
     appRouter.pop();
     await tester.pumpAndSettle();
     expect(

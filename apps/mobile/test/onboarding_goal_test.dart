@@ -19,7 +19,7 @@ void main() {
     expect(find.text('Bước 4/5'), findsOneWidget);
     expect(find.text('Hoàn tất'), findsOneWidget);
     expect(find.text('Tiếp tục'), findsNothing);
-    expect(find.byType(OnboardingGridCard), findsNWidgets(6));
+    expect(find.byType(OnboardingGridCard), findsNWidgets(4));
     expect(
         tester
             .widget<OnboardingGridCard>(find.byType(OnboardingGridCard).first)

@@ -13,7 +13,7 @@ import 'package:freelance_digital_mobile/features/auth/presentation/login_screen
 
 void main() {
   const reviewUrl =
-      '/onboarding/review?role=client&source=tiktok&interest=uiUx&goal=trackPortfolio';
+      '/onboarding/review?role=client&source=tiktok&interest=uiUx&goal=nftCopyright';
 
   test('Legacy auditor links are accepted and serialized as Studio', () {
     final query = {...Uri.parse(reviewUrl).queryParameters, 'role': 'auditor'};
@@ -31,7 +31,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     appRouter.go(
-        '/onboarding/goal?role=client&source=tiktok&interest=uiUx&goal=trackPortfolio');
+        '/onboarding/goal?role=client&source=tiktok&interest=uiUx&goal=nftCopyright');
     await tester.pumpWidget(const ProvaApp());
     await tester.pumpAndSettle();
     await tester.tap(find.text('Hoàn tất'));
@@ -42,7 +42,7 @@ void main() {
       'Khách hàng',
       'TikTok',
       'UI/UX',
-      'Theo dõi portfolio on-chain'
+      'Bảo vệ quyền sở hữu on-chain'
     ]) {
       expect(find.text(label), findsOneWidget);
     }
@@ -82,7 +82,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('review-goal')));
     await tester.tap(find.byKey(const Key('review-goal')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Mua source code'));
+    await tester.tap(find.text('AI Matching\nghép cặp nhanh'));
     await tester.tap(find.text('Hoàn tất'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Quay lại'));
@@ -93,7 +93,7 @@ void main() {
             .where((card) => card.selected)
             .single
             .label,
-        'Mua source code');
+        'AI Matching\nghép cặp nhanh');
     await tester.tap(find.text('Hoàn tất'));
     await tester.pumpAndSettle();
     expect(find.text('Studio'), findsOneWidget);
@@ -108,7 +108,7 @@ void main() {
           'role': 'studio',
           'source': 'youtube',
           'interest': 'uiUx,mobileApp',
-          'goal': 'buySourceCode'
+          'goal': 'aiMatching'
         });
     expect(tester.takeException(), isNull);
   });
@@ -179,9 +179,9 @@ void main() {
       (tester) async {
     for (final url in [
       '/onboarding/review',
-      '/onboarding/review?role=invalid&source=tiktok&interest=uiUx&goal=buySourceCode',
-      '/onboarding/review?role=client&source=tiktok&interest=uiUx,invalid&goal=buySourceCode',
-      '/onboarding/review?role=client&source=tiktok&interest=&goal=buySourceCode',
+      '/onboarding/review?role=invalid&source=tiktok&interest=uiUx&goal=smartEscrow',
+      '/onboarding/review?role=client&source=tiktok&interest=uiUx,invalid&goal=smartEscrow',
+      '/onboarding/review?role=client&source=tiktok&interest=&goal=smartEscrow',
     ]) {
       appRouter.go(url);
       await tester.pumpWidget(const ProvaApp());

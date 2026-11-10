@@ -5,15 +5,19 @@ import 'widgets/onboarding_grid_card.dart';
 import 'widgets/onboarding_icon_tile.dart';
 import 'widgets/onboarding_scaffold.dart';
 
+/// Same four goals as the web and `entity.OnboardingGoals` in user-service.
 enum OnboardingGoal {
-  buySourceCode('Mua source code', OnboardingGlyph.cart),
-  sellDigitalAssets('Bán sản phẩm số', OnboardingGlyph.store),
-  hireFreelancer('Thuê freelancer', OnboardingGlyph.users),
-  freelanceJobs('Nhận job freelance', OnboardingGlyph.briefcase),
-  registerOwnership('Đăng ký quyền\nsở hữu on-chain', OnboardingGlyph.shield),
-  trackPortfolio('Theo dõi portfolio\non-chain', OnboardingGlyph.chart);
+  smartEscrow('smart_escrow', 'Ký quỹ\nSmart Escrow', OnboardingGlyph.shield),
+  aiMatching(
+      'ai_matching', 'AI Matching\nghép cặp nhanh', OnboardingGlyph.brain),
+  nftCopyright(
+      'nft_copyright', 'Bảo vệ quyền\nsở hữu on-chain', OnboardingGlyph.layers),
+  instantPayout('instant_payout', 'Thanh toán\ntức thì', OnboardingGlyph.coins);
 
-  const OnboardingGoal(this.label, this.icon);
+  const OnboardingGoal(this.apiValue, this.label, this.icon);
+
+  /// Value `PUT /me/onboarding` expects in `primary_goal`.
+  final String apiValue;
   final String label;
   final OnboardingGlyph icon;
 }
@@ -22,7 +26,7 @@ class GoalSelectionScreen extends StatefulWidget {
   const GoalSelectionScreen(
       {super.key,
       required this.onComplete,
-      this.initialGoal = OnboardingGoal.buySourceCode});
+      this.initialGoal = OnboardingGoal.smartEscrow});
 
   final ValueChanged<OnboardingGoal> onComplete;
   final OnboardingGoal initialGoal;

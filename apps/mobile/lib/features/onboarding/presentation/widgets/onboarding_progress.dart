@@ -17,19 +17,36 @@ class OnboardingProgress extends StatelessWidget {
         child: ExcludeSemantics(
           child: Row(children: [
             Expanded(
-              child: Row(children: [
-                for (int i = 0; i < total; i++)
-                  Expanded(
-                    child: Container(
-                      height: 8,
-                      margin: EdgeInsets.only(right: i == total - 1 ? 0 : 5),
-                      decoration: BoxDecoration(
-                        color: i < step ? AppColors.primary : AppColors.border,
-                        borderRadius: AppRadius.chip,
+              // Each step is its own route: fill the new segment on arrival.
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: step - 1.0, end: step.toDouble()),
+                duration: const Duration(milliseconds: 380),
+                curve: Curves.easeOutCubic,
+                builder: (context, filled, _) => Row(children: [
+                  for (int i = 0; i < total; i++)
+                    Expanded(
+                      child: Container(
+                        height: 8,
+                        margin: EdgeInsets.only(right: i == total - 1 ? 0 : 5),
+                        decoration: BoxDecoration(
+                          color: AppColors.border,
+                          borderRadius: AppRadius.chip,
+                        ),
+                        alignment: Alignment.centerLeft,
+                        child: FractionallySizedBox(
+                          widthFactor: (filled - i).clamp(0.0, 1.0),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: AppColors.primary,
+                              borderRadius: AppRadius.chip,
+                            ),
+                            child: const SizedBox.expand(),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-              ]),
+                ]),
+              ),
             ),
             const SizedBox(width: 12),
             DecoratedBox(
