@@ -2478,9 +2478,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/pubspec.yaml": {
-    "mtime": 1794235253.812638,
-    "seen": 1794235580.545561,
-    "ast_hash": "92dcb1b6987a57c306eb859cad3d4fad",
+    "mtime": 1794240347.0754354,
+    "seen": 1794240896.4069805,
+    "ast_hash": "af76f37acb9b0fe3a1570819aa2e3d57",
     "semantic_hash": ""
   },
   "apps/web/AGENTS.md": {
@@ -5262,9 +5262,9 @@
     "semantic_hash": ""
   },
   "services/job-service/HANDOVER.md": {
-    "mtime": 1794237587.8831596,
-    "seen": 1794237649.326608,
-    "ast_hash": "4adee5c4815734e9b4bb2a0b7773506c",
+    "mtime": 1794239049.3295755,
+    "seen": 1794240897.353489,
+    "ast_hash": "d4d1c1fb9c8166b04fbbf413e90980ab",
     "semantic_hash": ""
   },
   "apps/web/app/components/client/MoneyInput.test.tsx": {
@@ -11328,33 +11328,33 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/inbox/data/inbox_preview.dart": {
-    "mtime": 1794231420.4246647,
-    "seen": 1794231902.433707,
-    "ast_hash": "0b0d1ee567d0b4eac42e0e7926c13a33",
+    "mtime": 1794240473.6420138,
+    "seen": 1794240896.377602,
+    "ast_hash": "6cd64f0ad07fff9f3bafe5be98c66a61",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/inbox/presentation/conversation_screen.dart": {
-    "mtime": 1794229101.7812762,
-    "seen": 1794231902.433707,
-    "ast_hash": "e91d95b17aaa9d2bf83fef63c885a5aa",
+    "mtime": 1794240561.7364638,
+    "seen": 1794240896.377602,
+    "ast_hash": "17fc0971f8a5f76a236ba42cb391654e",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/inbox/presentation/inbox_screen.dart": {
-    "mtime": 1794229101.7812762,
-    "seen": 1794231902.433707,
-    "ast_hash": "69d756da6f6ff360c772344208572b1e",
+    "mtime": 1794240561.4512172,
+    "seen": 1794240896.377602,
+    "ast_hash": "943e6bf0d6d6e9b412239b6835a61e3a",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/inbox/presentation/notifications_screen.dart": {
-    "mtime": 1794229101.7812762,
-    "seen": 1794231902.433707,
-    "ast_hash": "8a9dc7be092402d236354c3a95f4ae17",
+    "mtime": 1794240653.1369514,
+    "seen": 1794240896.377602,
+    "ast_hash": "38d1b28ada148b42f5fdb95cba6e5584",
     "semantic_hash": ""
   },
   "apps/mobile/test/inbox_flow_test.dart": {
-    "mtime": 1794231674.7635438,
-    "seen": 1794231902.4352612,
-    "ast_hash": "f35e92772eb75c841ceb3e4c10f41438",
+    "mtime": 1794240717.4986203,
+    "seen": 1794240896.4079812,
+    "ast_hash": "b6c109839f2ddfee5c176eef799bc4be",
     "semantic_hash": ""
   },
   ".agents/skills/flutterprova/SKILL.md": {
@@ -11838,9 +11838,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/home/presentation/main_shell.dart": {
-    "mtime": 1794237139.569349,
-    "seen": 1794237395.647226,
-    "ast_hash": "884d44e78c944be07acbfb40d23bbbc1",
+    "mtime": 1794240473.698644,
+    "seen": 1794240896.3726015,
+    "ast_hash": "5a8458f8feaa6f805bf7adcb480b9ecf",
     "semantic_hash": ""
   },
   "apps/mobile/lib/shared/widgets/app_text.dart": {
@@ -12467,52 +12467,22 @@
     "ast_hash": "457562d70a4702c994473da969e9b24b",
     "semantic_hash": ""
   },
-  "docs/planning/delivery-milestone/01-current-state-audit.md": {
-    "mtime": 1794234195.6115108,
-    "seen": 1794235581.25105,
-    "ast_hash": "1e3fa50e7b3c1e20ed14da165e243ebc",
+  "apps/mobile/lib/features/inbox/presentation/widgets/inbox_ui.dart": {
+    "mtime": 1794240473.6815248,
+    "seen": 1794240896.377602,
+    "ast_hash": "f25642f87b4ee6e0e50dfc1fce8260e8",
     "semantic_hash": ""
   },
-  "docs/planning/delivery-milestone/02-business-workflow.md": {
-    "mtime": 1794237524.0605047,
-    "seen": 1794237649.2996566,
-    "ast_hash": "54103223637b4c79551750a03555211c",
+  "apps/mobile/assets/images/inbox/bell.png": {
+    "mtime": 1794240624.2193122,
+    "seen": 1794240897.3686802,
+    "ast_hash": "b1375602cdb0fa7740fc87452c082a85",
     "semantic_hash": ""
   },
-  "docs/planning/delivery-milestone/03-state-machine.md": {
-    "mtime": 1794237532.079162,
-    "seen": 1794237649.2996566,
-    "ast_hash": "c4cf0c90f085c8d1d5fec491cfc23e98",
-    "semantic_hash": ""
-  },
-  "docs/planning/delivery-milestone/04-database-design.md": {
-    "mtime": 1794237524.0615034,
-    "seen": 1794237649.2996566,
-    "ast_hash": "51333242aa24efe97eb1a2b4ece735bd",
-    "semantic_hash": ""
-  },
-  "docs/planning/delivery-milestone/05-api-specification.md": {
-    "mtime": 1794237598.9971364,
-    "seen": 1794237649.2996566,
-    "ast_hash": "42a7f3971716dd09da89df4154bea133",
-    "semantic_hash": ""
-  },
-  "docs/planning/delivery-milestone/06-security-storage-design.md": {
-    "mtime": 1794237532.0801744,
-    "seen": 1794237649.2996566,
-    "ast_hash": "f52eeb5fca7ff8762a5f92bb769c79ff",
-    "semantic_hash": ""
-  },
-  "docs/planning/delivery-milestone/07-implementation-plan.md": {
-    "mtime": 1794237566.9579434,
-    "seen": 1794237649.2996566,
-    "ast_hash": "391f41021f0deb0475a4c4dd000b4251",
-    "semantic_hash": ""
-  },
-  "docs/planning/delivery-milestone/08-open-decisions.md": {
-    "mtime": 1794237457.7511494,
-    "seen": 1794237649.2996566,
-    "ast_hash": "caf3089c802c14ce036a7096cc323810",
+  "apps/mobile/assets/images/inbox/mail.png": {
+    "mtime": 1794240622.8466196,
+    "seen": 1794240897.3686802,
+    "ast_hash": "e70c0a7245a1e1cb78a7662a8788f6cb",
     "semantic_hash": ""
   },
   "package-lock.json": {
