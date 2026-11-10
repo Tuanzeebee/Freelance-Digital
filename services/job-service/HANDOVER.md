@@ -763,7 +763,7 @@ Ngoài `ponytail:` còn các trần sau (không có comment):
 
 Kịch bản này là Phụ lục A của [plan P0](../../docs/superpowers/plans/2026-10-18-luong-a-p0-confidential-jobs.md); **chưa ai chạy** (Task 11 không có trình duyệt, ruling R3). Owner điền bảng ở CHECKPOINT P0.
 
-- **Môi trường:** stack dev (`make up`, `make seed-demo`), web `cd apps/web && npm run dev`. Tài khoản demo `demo.*@example.com`, mật khẩu `Demo-Password-2026`. Dùng 1 client (A), 2 freelancer (F1, F2) và 1 cửa sổ ẩn danh chưa đăng nhập (G). Moderator: thêm role theo [docs/rbac.md](../../docs/rbac.md) rồi đăng nhập lại.
+- **Môi trường:** stack dev (`make up`, `make seed-demo`), web `cd apps/web && npm run dev`. **Đăng nhập web bằng Privy với email thật** (Google, GitHub hoặc mã gửi tới hộp thư thật); hệ thống không dùng mật khẩu (ADR-005, ADR-010). Tài khoản `demo.*@example.com` của `make seed-demo` không đăng nhập web được (địa chỉ không nhận được mã), chỉ là dữ liệu nền. Dùng 1 client (A), 2 freelancer (F1, F2), mỗi vai một email thật, và 1 cửa sổ ẩn danh chưa đăng nhập (G). Moderator: thêm role cho tài khoản Privy theo [docs/rbac.md](../../docs/rbac.md) rồi đăng nhập lại.
 - **Ngày chạy:** ____ · **Người chạy:** ____
 - Không đạt bước nào thì mở `fix/*` và viết test tái hiện trước khi sửa (`superpowers:systematic-debugging`).
 
@@ -871,7 +871,7 @@ Kịch bản này là Phụ lục A của [plan P0](../../docs/superpowers/plans
 
 ### Bàn giao & nghiệm thu (ADR-041), U76–U87
 
-- **Môi trường:** stack dev với nhánh `feature/deliveries`, migration `0018`–`0020`, notification-service khởi động trước job-service. Một client (A), một freelancer (F) với một hợp đồng hai milestone đã ký, một moderator (M). Chưa ai chạy.
+- **Môi trường:** stack dev với nhánh `feature/deliveries`, migration `0018`–`0021`, notification-service khởi động trước job-service. **Đăng nhập web bằng Privy với email thật** (Google, GitHub hoặc mã gửi tới hộp thư thật); hệ thống không dùng mật khẩu (ADR-005, ADR-010). Tài khoản `demo.*@example.com` của `make seed-demo` không đăng nhập web được (địa chỉ không nhận được mã), chỉ là dữ liệu nền. Một client (A), một freelancer (F) với một hợp đồng hai milestone đã ký, một moderator (M). Có thể tạo sẵn hợp đồng cho một email đã đăng nhập Privy (vai trò BOTH) bằng `make seed-deliveries EMAIL=<email>`: hợp đồng A bạn là client và milestone 1 đã được nộp, hợp đồng B bạn là freelancer. Chưa ai chạy.
 
 | # | Ai | Thao tác | Kết quả mong đợi | Đạt/Không đạt |
 |---|---|---|---|---|

@@ -695,7 +695,7 @@ Expected: `N/N passed` cả hai lần (34 assert cũ cộng 10e và 16a–16m).
 
 **Môi trường:**
 - Stack dev: `make up`, `make seed-demo`, rồi chạy web `cd apps/web && npm run dev`.
-- Tài khoản demo: `demo.*@example.com`, mật khẩu `Demo-Password-2026`. Dùng 1 client (A), 2 freelancer (F1, F2) và 1 cửa sổ ẩn danh chưa đăng nhập (G).
+- Đăng nhập: Privy với email thật, không dùng mật khẩu (sửa 10/11/2026; `demo.*@example.com` không đăng nhập web được). Dùng 1 client (A), 2 freelancer (F1, F2), mỗi vai một email thật, và 1 cửa sổ ẩn danh chưa đăng nhập (G).
 - Moderator: thêm role theo [docs/rbac.md](../../rbac.md) rồi đăng nhập lại.
 
 | # | Ai | Thao tác | Kết quả mong đợi |
