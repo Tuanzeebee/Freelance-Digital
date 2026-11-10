@@ -24,8 +24,12 @@ func (t *Tx) InsertStartPlan(ctx context.Context, p *entity.StartPlan) error {
 
 // InsertProgressUpdate appends one progress update.
 func (t *Tx) InsertProgressUpdate(ctx context.Context, u *entity.ProgressUpdate) error {
-	if _, err := t.tx.Exec(ctx, `INSERT INTO job.contract_progress_updates (id, contract_id, account_id, note, expected_date, at)
-		VALUES ($1,$2,$3,$4,$5::date,$6)`, u.ID, u.ContractID, u.AccountID, u.Note, u.ExpectedDate, u.At); err != nil {
+	links := u.Links
+	if links == nil {
+		links = []string{}
+	}
+	if _, err := t.tx.Exec(ctx, `INSERT INTO job.contract_progress_updates (id, contract_id, account_id, note, expected_date, links, at)
+		VALUES ($1,$2,$3,$4,$5::date,$6,$7)`, u.ID, u.ContractID, u.AccountID, u.Note, u.ExpectedDate, links, u.At); err != nil {
 		return fmt.Errorf("Tx.InsertProgressUpdate: %w", err)
 	}
 	return nil
@@ -77,14 +81,14 @@ func progressRecord(ctx context.Context, q querier, contractID uuid.UUID, action
 	}); err != nil {
 		return nil, err
 	}
-	rows, err = q.Query(ctx, `SELECT id, contract_id, account_id, note, to_char(expected_date,'YYYY-MM-DD'), at
+	rows, err = q.Query(ctx, `SELECT id, contract_id, account_id, note, to_char(expected_date,'YYYY-MM-DD'), links, at
 		FROM job.contract_progress_updates WHERE contract_id = $1 ORDER BY at DESC, id DESC LIMIT $2`, contractID, limit)
 	if err != nil {
 		return nil, err
 	}
 	if out.Updates, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (entity.ProgressUpdate, error) {
 		var u entity.ProgressUpdate
-		return u, r.Scan(&u.ID, &u.ContractID, &u.AccountID, &u.Note, &u.ExpectedDate, &u.At)
+		return u, r.Scan(&u.ID, &u.ContractID, &u.AccountID, &u.Note, &u.ExpectedDate, &u.Links, &u.At)
 	}); err != nil {
 		return nil, err
 	}
@@ -137,6 +141,8 @@ type ReminderFacts struct {
 	Milestones   []entity.Milestone
 	Reminders    []entity.ContractReminder
 	LastResponse *time.Time
+	// Deliveries: the submissions and decisions (no files), never nil once read
+	Deliveries *DeliveryRecord
 }
 
 // SignedReminderFacts reads the facts of the signed contracts among ids (every signed contract when ids
@@ -210,6 +216,23 @@ func (s *Store) SignedReminderFacts(ctx context.Context, actions []string, ids [
 	for _, r := range rs {
 		at[r.ContractID].Reminders = append(at[r.ContractID].Reminders, r)
 	}
+	for i := range facts {
+		facts[i].Deliveries = &DeliveryRecord{}
+	}
+	ds, err := scanDeliveries(ctx, s.pool, `WHERE contract_id = ANY($1)`, ids)
+	if err != nil {
+		return nil, fmt.Errorf("Store.SignedReminderFacts: deliveries: %w", err)
+	}
+	for _, d := range ds {
+		at[d.ContractID].Deliveries.Deliveries = append(at[d.ContractID].Deliveries.Deliveries, d)
+	}
+	rvs, err := scanReviews(ctx, s.pool, `WHERE contract_id = ANY($1)`, ids)
+	if err != nil {
+		return nil, fmt.Errorf("Store.SignedReminderFacts: reviews: %w", err)
+	}
+	for _, r := range rvs {
+		at[r.ContractID].Deliveries.Reviews = append(at[r.ContractID].Deliveries.Reviews, r)
+	}
 	return facts, nil
 }
 
@@ -234,6 +257,9 @@ func (t *Tx) ReminderFactsFor(ctx context.Context, c *entity.Contract, title str
 	}
 	f.LastResponse = rec.LastResponse
 	if f.Milestones, err = t.Milestones(ctx, c.ID); err != nil {
+		return nil, fmt.Errorf("Tx.ReminderFactsFor: %w", err)
+	}
+	if f.Deliveries, err = deliveryRecord(ctx, t.tx, c.ID); err != nil {
 		return nil, fmt.Errorf("Tx.ReminderFactsFor: %w", err)
 	}
 	return &f, nil

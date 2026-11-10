@@ -44,6 +44,13 @@ var (
 	ErrBoardExists    = errors.New("the contract already has a board")
 	ErrBoardLocked    = errors.New("the board is read-only: the contract has ended")
 	ErrColumnNotEmpty = errors.New("the column still has cards")
+	// Deliveries (docs/planning/delivery-milestone 05 §4)
+	ErrRevisionsExhausted = errors.New("no revision requests left for this milestone")
+	ErrAlreadyReviewed    = errors.New("the delivery already has a decision")
+	ErrReviewWindowClosed = errors.New("the review period has ended")
+	ErrContractCompleted  = errors.New("the contract is completed")
+	ErrStrikeReviewed     = errors.New("the file already has a false positive mark")
+	ErrFileExpired        = errors.New("the file's retention ended; its hash remains")
 )
 
 // InvitationLimitError is a batch of invitations that would pass the per-job limits; DailyLeft and

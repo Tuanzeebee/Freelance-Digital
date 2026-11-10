@@ -17,7 +17,7 @@ const IN: Record<Filter, (s: ContractListItem['contract']['status']) => boolean>
   all: () => true,
   open: (s) => s === 'draft' || s === 'sent',
   signed: (s) => s === 'signed',
-  closed: (s) => s === 'declined' || s === 'cancelled' || s === 'terminated',
+  closed: (s) => s === 'declined' || s === 'cancelled' || s === 'terminated' || s === 'completed',
 };
 
 interface ContractsViewProps {

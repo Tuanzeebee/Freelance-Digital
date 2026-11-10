@@ -41,6 +41,15 @@ type Config struct {
 	// ModerationRetryAfter: an image still pending this long gets a new moderation request (ADR-035).
 	ModerationRetryAfter time.Duration
 	ReminderMilestoneBefore time.Duration
+	// ReviewReminderBefore: the client is reminded this long before a delivery's review deadline (D3).
+	ReviewReminderBefore time.Duration
+
+	// Retention of delivery files (D13): how often the round runs, how long an unsubmitted file and a
+	// delivered one (from its contract's close) are kept, and whether the round only counts (dry run).
+	RetentionInterval    time.Duration
+	PendingFileRetention time.Duration
+	DeliveryRetention    time.Duration
+	RetentionDryRun      bool
 
 	// Attachments: MinIO buckets, clamd, sealing key.
 	MinIOEndpoint       string
@@ -114,7 +123,11 @@ func Load() (*Config, error) {
 		{&cfg.ReminderOverdueAfter, "REMINDER_OVERDUE_AFTER", "24h"},
 		{&cfg.ReminderFinalAfter, "REMINDER_FINAL_AFTER", "48h"},
 		{&cfg.ReminderMilestoneBefore, "REMINDER_MILESTONE_BEFORE", "24h"},
+		{&cfg.ReviewReminderBefore, "REVIEW_REMINDER_BEFORE", "24h"},
 		{&cfg.ModerationRetryAfter, "MODERATION_RETRY_AFTER", "5m"},
+		{&cfg.RetentionInterval, "RETENTION_INTERVAL", "1h"},
+		{&cfg.PendingFileRetention, "PENDING_FILE_RETENTION", "720h"},
+		{&cfg.DeliveryRetention, "DELIVERY_RETENTION", "8760h"},
 	} {
 		if *d.to, err = duration(d.key, d.fallback); err != nil {
 			return nil, err
@@ -132,7 +145,18 @@ func Load() (*Config, error) {
 			return nil, fmt.Errorf("config.Load: %s must be a positive integer", n.key)
 		}
 	}
+	// one malicious-looking file never locks an account out of posting and delivering (D16)
+	if cfg.StrikeLimit < 2 {
+		return nil, fmt.Errorf("config.Load: STRIKE_LIMIT must be at least 2")
+	}
 	prod := cfg.AppEnv == "production"
+	if cfg.RetentionDryRun, err = strconv.ParseBool(getEnv("RETENTION_DRY_RUN", "true")); err != nil {
+		return nil, fmt.Errorf("config.Load: RETENTION_DRY_RUN must be true or false")
+	}
+	// R10: until legal holds exist (D21), a real purge could delete evidence of a dispute
+	if prod && !cfg.RetentionDryRun {
+		return nil, fmt.Errorf("config.Load: RETENTION_DRY_RUN=false needs retention holds (D21) first")
+	}
 	if prod && cfg.InternalHMACSecret == "dev-internal-secret" {
 		return nil, fmt.Errorf("config.Load: INTERNAL_HMAC_SECRET must be set in production")
 	}

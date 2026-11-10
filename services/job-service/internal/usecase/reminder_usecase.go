@@ -95,8 +95,11 @@ func (u *ReminderUsecase) remind(ctx context.Context, c0 *entity.Contract) (int,
 				continue
 			}
 			key, ev := TopicContractReminder, contractEvent(c, j.Title, c.FreelancerID)
-			if d.Level > 1 {
+			switch {
+			case d.Level > 1:
 				key, ev = TopicContractOverdue, contractEvent(c, j.Title, c.ClientID, c.FreelancerID)
+			case d.Kind == reminderReviewDueSoon: // the client decides (D3)
+				ev = contractEvent(c, j.Title, c.ClientID)
 			}
 			ev.Reminder, ev.Level, ev.MilestoneSeq = d.Kind, d.Level, d.MilestoneSeq
 			if err := enqueueJobEvent(ctx, tx, key, ev); err != nil {

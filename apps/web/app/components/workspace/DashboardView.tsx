@@ -26,6 +26,7 @@ import DisputeConsoleView from '../admin/DisputeConsoleView';
 import ArbiterWalletsView from '../admin/ArbiterWalletsView';
 import KycReviewView from '../admin/KycReviewView';
 import WorkspaceShell from './WorkspaceShell';
+import type { ContractTab } from '../contracts/ContractDetail';
 import ContractsView from '../contracts/ContractsView';
 import InProgressView from '../contracts/InProgressView';
 
@@ -122,9 +123,12 @@ export default function DashboardView({
   };
   // The contract open on the contracts tab (null = the list); from ?contract= on reload.
   const [contractId, setContractId] = useState<string | null>(() => (initialActiveSidebar === 'contracts' ? readNav().contract ?? null : null));
-  // The tab it is open on: "board" is its task board (?ctab=board), "doc" the document.
-  const [contractTab, setContractTab] = useState<'doc' | 'board'>(() => (initialActiveSidebar === 'contracts' && readNav().ctab === 'board' ? 'board' : 'doc'));
-  const openContract = (id: string, tab: 'doc' | 'board' = 'doc') => {
+  // The tab it is open on: "board" is its task board (?ctab=board), "deliveries" its deliveries, "doc" the document.
+  const [contractTab, setContractTab] = useState<ContractTab>(() => {
+    const ctab = initialActiveSidebar === 'contracts' ? readNav().ctab : undefined;
+    return ctab === 'board' || ctab === 'deliveries' ? ctab : 'doc';
+  });
+  const openContract = (id: string, tab: ContractTab = 'doc') => {
     setActiveSidebar('contracts');
     setContractId(id);
     setContractTab(tab);
@@ -220,7 +224,7 @@ export default function DashboardView({
   const navReady = !pendingOpen;
   useEffect(() => {
     const contract = activeSidebar === 'contracts' ? contractId ?? '' : '';
-    const ctab = contract && contractTab === 'board' ? 'board' : '';
+    const ctab = contract && contractTab !== 'doc' ? contractTab : '';
     if (navReady) writeNav({ role: userRole, tab: activeSidebar, job: navJobId ?? '', contract, ctab, conversation: activeSidebar === 'messages' ? conversationId ?? '' : '', cctx: activeSidebar === 'messages' ? chatContext ?? '' : '' });
   }, [navReady, userRole, activeSidebar, navJobId, contractId, contractTab, conversationId, chatContext]);
 

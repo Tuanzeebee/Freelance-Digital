@@ -230,6 +230,26 @@ export function notificationText(n: AppNotification, lang: Lang): string {
     case 'job.contract_reminder':
     case 'job.contract_overdue':
       return reminderNotice(n.data.reminder, n.data.milestone_seq, title, t);
+    // deliveries (docs/planning/delivery-milestone 05 §5): milestone and submission number, never the note
+    case 'job.delivery_submitted':
+      return t(
+        `Freelancer đã nộp milestone ${n.data.milestone_seq} (lần ${n.data.delivery_version}) của job “${title}”. Hãy xem và nghiệm thu.`,
+        `The freelancer delivered milestone ${n.data.milestone_seq} (version ${n.data.delivery_version}) of “${title}”. Please review it.`,
+      );
+    case 'job.delivery_revision_requested':
+      return t(
+        `Client yêu cầu sửa milestone ${n.data.milestone_seq} (lần ${n.data.delivery_version}) của job “${title}”.`,
+        `The client asked for a revision of milestone ${n.data.milestone_seq} (version ${n.data.delivery_version}) of “${title}”.`,
+      );
+    case 'job.delivery_accepted':
+      return n.data.auto
+        ? t(
+            `Milestone ${n.data.milestone_seq} của job “${title}” đã được tự nghiệm thu khi hết hạn nghiệm thu.`,
+            `Milestone ${n.data.milestone_seq} of “${title}” was accepted automatically when the review period ended.`,
+          )
+        : t(`Client đã nghiệm thu milestone ${n.data.milestone_seq} của job “${title}”.`, `The client accepted milestone ${n.data.milestone_seq} of “${title}”.`);
+    case 'job.contract_completed':
+      return t(`Hợp đồng của job “${title}” đã hoàn tất: mọi milestone đã được nghiệm thu.`, `The contract for “${title}” is completed: every milestone was accepted.`);
     case 'job.reopened': {
       const fields = [...new Set((n.data.fields ?? '').split(',').filter(Boolean).map((f) => fieldLabel(f, lang)))].join(', ');
       return n.data.important
@@ -254,7 +274,13 @@ const CONTRACT_SIDE: Record<string, 'client' | 'freelancer' | undefined> = {
   'job.contract_start_planned': 'client',
   'job.contract_progress': 'client',
   'job.contract_reminder': 'freelancer',
+  'job.delivery_submitted': 'client',
+  'job.delivery_revision_requested': 'freelancer',
 };
+
+// Delivery notifications open the contract on its deliveries tab.
+const DELIVERY_KINDS = new Set(['job.delivery_submitted', 'job.delivery_revision_requested', 'job.delivery_accepted', 'job.contract_completed']);
+const PROGRESS_KINDS = new Set(['job.contract_start_planned', 'job.contract_progress', 'job.contract_reminder', 'job.contract_overdue']);
 
 // A reminder (level 1, to the freelancer) or a warning (levels 2–3, to both): what it is about, never a date.
 function reminderNotice(kind: string | undefined, seq: string | undefined, title: string, t: (vn: string, en: string) => string): string {
@@ -282,6 +308,16 @@ function reminderNotice(kind: string | undefined, seq: string | undefined, title
       return t(
         `Milestone ${seq} của job “${title}” đã quá hạn. Freelancer hãy ghi lý do trong một lần cập nhật tiến độ.`,
         `Milestone ${seq} of “${title}” is overdue. The freelancer should give the reason in a progress update.`,
+      );
+    case 'review_due_soon':
+      return t(
+        `Milestone ${seq} của job “${title}” sắp hết hạn nghiệm thu — hãy nghiệm thu hoặc yêu cầu sửa.`,
+        `The review period of milestone ${seq} of “${title}” ends soon — accept it or ask for a revision.`,
+      );
+    case 'review_overdue':
+      return t(
+        `Milestone ${seq} của job “${title}” đã quá hạn nghiệm thu. Client vẫn có thể nghiệm thu hoặc yêu cầu sửa.`,
+        `Milestone ${seq} of “${title}” is past its review period. The client can still accept it or ask for a revision.`,
       );
     default:
       return t(`Có nhắc nhở về tiến độ job “${title}”.`, `A progress reminder for “${title}”.`);
@@ -323,9 +359,23 @@ export function notificationTarget(n: AppNotification): OpenRequest | null {
     case 'job.contract_start_planned':
     case 'job.contract_progress':
     case 'job.contract_reminder':
-    case 'job.contract_overdue': {
-      const role = CONTRACT_SIDE[n.kind];
-      return { ...(role && { role }), tab: 'contracts', ...(n.data.contract_id && { contractId: n.data.contract_id }) };
+    case 'job.contract_overdue':
+    case 'job.delivery_submitted':
+    case 'job.delivery_revision_requested':
+    case 'job.delivery_accepted':
+    case 'job.contract_completed': {
+      // review_due_soon goes to the client; other level 1 reminders to the freelancer; an acceptance by the
+      // client to the freelancer, an automatic one to both
+      const role =
+        n.data.reminder === 'review_due_soon' ? 'client' : n.kind === 'job.delivery_accepted' && !n.data.auto ? 'freelancer' : CONTRACT_SIDE[n.kind];
+      const review = DELIVERY_KINDS.has(n.kind) || n.data.reminder?.startsWith('review_');
+      // deliveries open their tab; plans, progress and the other reminders the board tab, where progress sits
+      const ctab = review ? ('deliveries' as const) : PROGRESS_KINDS.has(n.kind) ? ('board' as const) : null;
+      return {
+        ...(role && { role }),
+        tab: 'contracts',
+        ...(n.data.contract_id && { contractId: n.data.contract_id, ...(ctab && { contractTab: ctab }) }),
+      };
     }
     case 'asset.detection_completed':
     case 'asset.registry_confirmed':

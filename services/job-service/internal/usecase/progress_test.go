@@ -81,6 +81,6 @@ func TestValidateProgress_Fields(t *testing.T) {
 		{"far date", "Chậm.", d("2027-10-23"), "expected_date"},
 		{"bad date", "Chậm.", d("tomorrow"), "expected_date"},
 	} {
-		wantField(t, validateProgress(tc.note, tc.expected, now), tc.field, tc.name)
+		wantField(t, validateProgress(tc.note, tc.expected, nil, now), tc.field, tc.name)
 	}
 }

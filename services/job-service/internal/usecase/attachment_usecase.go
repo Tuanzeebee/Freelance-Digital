@@ -6,9 +6,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"encoding/json"
 	"io"
 	"log"
 	"path"
@@ -72,6 +72,10 @@ type AttachmentSettings struct {
 	DataKey                     []byte // AES-256 key sealing files at rest
 	// ModerationRetryAfter: an image still pending this long is sent to moderation again.
 	ModerationRetryAfter time.Duration
+	// Retention of delivery files (D13): unsubmitted ones go PendingFileRetention after their scan,
+	// delivered ones DeliveryRetention after their contract closed. RetentionDryRun only counts.
+	RetentionDryRun                         bool
+	PendingFileRetention, DeliveryRetention time.Duration
 }
 
 // completeWindow is how long after Submit a file may still be completed
@@ -194,22 +198,32 @@ func (u *AttachmentUsecase) Submit(ctx context.Context, v Viewer, jobID uuid.UUI
 // A rejected file is a normal outcome: its bytes are dropped, its row stays
 // as the strike record. Repeating a finished Complete returns its result.
 func (u *AttachmentUsecase) Complete(ctx context.Context, v Viewer, jobID, id uuid.UUID) (*entity.Attachment, error) {
+	const op = "AttachmentUsecase.Complete"
 	if !v.isClient() {
 		return nil, ErrForbidden
 	}
 	j, a, err := u.find(ctx, jobID, id)
 	if err != nil {
-		return nil, fmt.Errorf("AttachmentUsecase.Complete: %w", err)
+		return nil, fmt.Errorf(op+": %w", err)
 	}
-	if j.ClientID != v.AccountID {
+	// a delivery file is completed through its contract route only (CompleteDeliveryFile)
+	if j.ClientID != v.AccountID || a.Purpose == purposeDelivery {
 		return nil, ErrNotFound
 	}
+	return u.finish(ctx, a, op)
+}
+
+// finish verifies a declared upload against its declaration, inspects and scans it and stores it sealed
+// (the body of Complete, shared with CompleteDeliveryFile once the caller checked who may complete it).
+// op names the caller in errors.
+func (u *AttachmentUsecase) finish(ctx context.Context, a *entity.Attachment, op string) (*entity.Attachment, error) {
+	jobID, id := a.JobID, a.ID
 	if a.ScanStatus != scanPending {
 		return a, nil
 	}
 	// Staging objects expire after a day; an older declaration is a stale tab.
 	if u.now().Sub(a.CreatedAt) > completeWindow {
-		return nil, fmt.Errorf("AttachmentUsecase.Complete: %w: upload window expired", ErrUploadMismatch)
+		return nil, fmt.Errorf(op+": %w: upload window expired", ErrUploadMismatch)
 	}
 	// ponytail: whole file in memory (≤ 50MB), stream when limits grow
 	data, err := u.blob.Get(ctx, u.cfg.StagingBucket, a.StorageKey, u.cfg.MaxBytes)
@@ -220,23 +234,23 @@ func (u *AttachmentUsecase) Complete(ctx context.Context, v Viewer, jobID, id uu
 			return nil, ErrNotFound // removed meanwhile
 		}
 		if err != nil {
-			return nil, fmt.Errorf("AttachmentUsecase.Complete: %w", err)
+			return nil, fmt.Errorf(op+": %w", err)
 		}
 		if done.ScanStatus != scanPending {
 			return done, nil // finished meanwhile, staging already cleaned
 		}
-		return nil, fmt.Errorf("AttachmentUsecase.Complete: %w: nothing was uploaded yet", ErrUploadMismatch)
+		return nil, fmt.Errorf(op+": %w: nothing was uploaded yet", ErrUploadMismatch)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("AttachmentUsecase.Complete: %w", err)
+		return nil, fmt.Errorf(op+": %w", err)
 	}
 	sum := sha256.Sum256(data)
 	if int64(len(data)) != a.SizeBytes || !bytes.Equal(sum[:], a.ContentHash) {
-		return nil, fmt.Errorf("AttachmentUsecase.Complete: %w: got %d bytes, sha256 %x", ErrUploadMismatch, len(data), sum)
+		return nil, fmt.Errorf(op+": %w: got %d bytes, sha256 %x", ErrUploadMismatch, len(data), sum)
 	}
 	next, err := u.verdict(ctx, a, data)
 	if err != nil {
-		return nil, fmt.Errorf("AttachmentUsecase.Complete: %w", err)
+		return nil, fmt.Errorf(op+": %w", err)
 	}
 	err = u.store.InTx(ctx, func(tx *repository.Tx) error {
 		locked, err := lockAttachment(ctx, tx, jobID, id)
@@ -263,7 +277,7 @@ func (u *AttachmentUsecase) Complete(ctx context.Context, v Viewer, jobID, id uu
 		u.dropKey(ctx, u.cfg.StagingBucket, moderationKey(id))
 	}
 	if err != nil {
-		return nil, fmt.Errorf("AttachmentUsecase.Complete: %w", err)
+		return nil, fmt.Errorf(op+": %w", err)
 	}
 	u.drop(ctx, u.cfg.StagingBucket, a)
 	return a, nil
@@ -546,6 +560,9 @@ func (u *AttachmentUsecase) Remove(ctx context.Context, v Viewer, jobID, id uuid
 		if err != nil {
 			return err
 		}
+		if a.Purpose == purposeDelivery { // the freelancer's, removed through its contract route only
+			return ErrNotFound
+		}
 		if a.Purpose == purposeNDA {
 			// a published version's PDF is what freelancers signed; the draft's choice is cleared first
 			inUse, err := tx.NDAFileInUse(ctx, a.ID)
@@ -613,31 +630,42 @@ func (u *AttachmentUsecase) Content(ctx context.Context, v *Viewer, jobID, id uu
 	if err != nil {
 		return nil, nil, fmt.Errorf("AttachmentUsecase.Content: %w", err)
 	}
-	if a.ScanStatus != scanClean || a.Purpose == purposeNDA { // the NDA file is served by NDAFile only
+	// the NDA file is served by NDAFile only, a delivery file by DeliveryFileContent only
+	if a.ScanStatus != scanClean || a.Purpose == purposeNDA || a.Purpose == purposeDelivery {
 		return nil, nil, ErrNotFound
 	}
 	if access != AccessOwner && a.Moderation != "" && a.Moderation != moderationApproved {
 		return nil, nil, ErrNotFound // an image not yet approved is the owner's alone (ADR-035)
 	}
+	a, data, err := u.openClean(ctx, a)
+	if err != nil {
+		return nil, nil, fmt.Errorf("AttachmentUsecase.Content: %w", err)
+	}
+	if err := logRead(ctx, u.store, j, access, v, a, u.now()); err != nil {
+		return nil, nil, fmt.Errorf("AttachmentUsecase.Content: %w", err)
+	}
+	return a, data, nil
+}
+
+// openClean reads and opens the sealed copy of a clean file, scanning it again first when its last
+// scan is older than RescanAfter. A copy gone meanwhile, or rejected by the rescan, is ErrNotFound.
+func (u *AttachmentUsecase) openClean(ctx context.Context, a *entity.Attachment) (*entity.Attachment, []byte, error) {
 	// ponytail: whole file in memory (≤ 50MB), stream when limits grow
 	sealed, err := u.blob.Get(ctx, u.cfg.AttachBucket, a.StorageKey, u.cfg.MaxBytes+64)
 	if errors.Is(err, storage.ErrNotFound) {
 		return nil, nil, ErrNotFound // removed after we read the row
 	}
 	if err != nil {
-		return nil, nil, fmt.Errorf("AttachmentUsecase.Content: %w", err)
+		return nil, nil, err
 	}
 	data, err := crypto.Open(u.cfg.DataKey, sealed)
 	if err != nil {
-		return nil, nil, fmt.Errorf("AttachmentUsecase.Content: %w", err)
+		return nil, nil, err
 	}
 	if now := u.now(); a.ScannedAt == nil || now.Sub(*a.ScannedAt) > u.cfg.RescanAfter {
 		if a, err = u.rescan(ctx, a, data, now); err != nil {
-			return nil, nil, fmt.Errorf("AttachmentUsecase.Content: %w", err)
+			return nil, nil, err
 		}
-	}
-	if err := logRead(ctx, u.store, j, access, v, a, u.now()); err != nil {
-		return nil, nil, fmt.Errorf("AttachmentUsecase.Content: %w", err)
 	}
 	return a, data, nil
 }

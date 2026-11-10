@@ -16,7 +16,7 @@ type Contract struct {
 	ProposalID        uuid.UUID `json:"proposal_id"`
 	ClientID          uuid.UUID `json:"client_id"`
 	FreelancerID      uuid.UUID `json:"freelancer_id"`
-	Status            string    `json:"status"` // draft | sent | signed | declined | cancelled | terminated
+	Status            string    `json:"status"` // draft | sent | signed | declined | cancelled | terminated | completed
 	Version           int       `json:"version"`
 	Template          string    `json:"template"`
 	ContractHash      []byte    `json:"-"`
@@ -169,6 +169,7 @@ type ProgressUpdate struct {
 	AccountID    uuid.UUID `json:"-"`
 	Note         string    `json:"note"`
 	ExpectedDate *string   `json:"expected_date"`
+	Links        []string  `json:"links"` // up to 3 https links, never fetched (O6); [] without
 	At           time.Time `json:"at"`
 }
 
@@ -182,4 +183,30 @@ type ContractReminder struct {
 	MilestoneSeq int       `json:"milestone_seq"`
 	Anchor       string    `json:"-"`
 	At           time.Time `json:"at"`
+}
+
+// Delivery is one submission of a milestone by the freelancer (job.deliveries, append-only). Version counts
+// the milestone's submissions from 1; ManifestHash covers the note, the links and every file (sha256, size, name).
+type Delivery struct {
+	ID           uuid.UUID `json:"id"`
+	ContractID   uuid.UUID `json:"-"`
+	MilestoneSeq int       `json:"milestone_seq"`
+	Version      int       `json:"version"`
+	Note         string    `json:"note"`
+	Links        []string  `json:"links"`
+	ManifestHash []byte    `json:"-"`
+	AccountID    uuid.UUID `json:"-"`
+	At           time.Time `json:"at"`
+}
+
+// DeliveryReview is the one decision on a delivery (job.delivery_reviews, append-only): accepted,
+// revision_requested (with a reason) or auto_accepted (by the system, no account).
+type DeliveryReview struct {
+	ID         uuid.UUID  `json:"-"`
+	DeliveryID uuid.UUID  `json:"-"`
+	ContractID uuid.UUID  `json:"-"`
+	Decision   string     `json:"decision"`
+	Reason     string     `json:"reason"`
+	AccountID  *uuid.UUID `json:"-"`
+	At         time.Time  `json:"at"`
 }

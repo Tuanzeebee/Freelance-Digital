@@ -110,12 +110,15 @@ func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fib
 	api.Get("/jobs/:id/revisions", requireIdentity, read, h.jobRevisions)
 	api.Post("/me/proposals/:pid/reconfirm", requireIdentity, write, h.reconfirmProposal)
 	h.registerContracts(api, requireIdentity, optionalIdentity, read, write)
+	h.registerDeliveries(api, requireIdentity, read, write, upload)
 	// dragging a card is one write per drop, so board writes get a budget of their own
 	h.registerBoards(api, requireIdentity, read, h.rateLimit("board", 120, time.Minute))
 
 	// Roles are checked in the usecase: a moderator closes through the same call as the owner.
 	api.Get("/moderation/jobs", requireIdentity, read, h.flaggedJobs)
 	api.Post("/moderation/jobs/:id/close", requireIdentity, write, h.closeJob)
+	// under /moderation/jobs/*, which the gateway already sends here (D16b)
+	api.Post("/moderation/jobs/attachments/:aid/false-positive", requireIdentity, write, h.markFalsePositive)
 }
 
 func (h *Handler) rateLimit(scope string, limit int, window time.Duration) fiber.Handler {
@@ -268,6 +271,18 @@ func fail(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusConflict, "BOARD_EXISTS", "this contract already has a task board")
 	case errors.Is(err, usecase.ErrBoardLocked):
 		return Fail(c, fiber.StatusConflict, "BOARD_LOCKED", "the contract has ended; the board is read-only")
+	case errors.Is(err, usecase.ErrRevisionsExhausted):
+		return Fail(c, fiber.StatusConflict, "REVISIONS_EXHAUSTED", "no revision requests are left for this milestone")
+	case errors.Is(err, usecase.ErrAlreadyReviewed):
+		return Fail(c, fiber.StatusConflict, "ALREADY_REVIEWED", "this delivery already has a decision")
+	case errors.Is(err, usecase.ErrReviewWindowClosed):
+		return Fail(c, fiber.StatusConflict, "REVIEW_WINDOW_CLOSED", "the review period of this delivery has ended")
+	case errors.Is(err, usecase.ErrContractCompleted):
+		return Fail(c, fiber.StatusConflict, "CONTRACT_COMPLETED", "every milestone is accepted; the contract is completed")
+	case errors.Is(err, usecase.ErrStrikeReviewed):
+		return Fail(c, fiber.StatusConflict, "STRIKE_ALREADY_REVIEWED", "this file already has a false positive mark")
+	case errors.Is(err, usecase.ErrFileExpired):
+		return Fail(c, fiber.StatusGone, "FILE_EXPIRED", "the file's retention ended; its name, size and hash remain")
 	case errors.Is(err, usecase.ErrAlreadyResponded):
 		return Fail(c, fiber.StatusConflict, "ALREADY_RESPONDED", "the termination already has a response")
 	case errors.Is(err, usecase.ErrTerminatedOnJob):

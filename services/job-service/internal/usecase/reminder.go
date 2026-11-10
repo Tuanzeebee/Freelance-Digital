@@ -3,6 +3,8 @@ package usecase
 import (
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/repository"
 )
 
@@ -15,7 +17,20 @@ type ReminderTimings struct {
 	OverdueAfter    time.Duration // from the start day's beginning, no response: level 2
 	FinalAfter      time.Duration // from when level 2 was sent, no response: level 3
 	MilestoneBefore time.Duration // before a milestone's deadline: level 1
+	ReviewBefore    time.Duration // before a delivery's review deadline: the client, level 1 (D3)
 }
+
+// Review reminders (delivery Phase 2). review_due_soon goes to the client before the deadline, for every
+// template. review_overdue goes to both parties only where nothing is accepted automatically (X1-A,
+// contract-v1): exactly twice (D24), at the deadline (level 2) and reviewOverdueRepeat after that one was
+// sent (level 3). Both are anchored on the delivery, so a new version starts its own series.
+const (
+	reminderReviewDueSoon = "review_due_soon"
+	reminderReviewOverdue = "review_overdue"
+	reviewOverdueRepeat   = 7 * 24 * time.Hour
+)
+
+func deliveryAnchor(id uuid.UUID) string { return "delivery:" + id.String() }
 
 // dueReminder is one reminder to send.
 type dueReminder struct {
@@ -32,7 +47,9 @@ func vnDayStart(date string) time.Time {
 }
 
 // dueReminders lists the reminders f is due at now. A milestone's deadline is the end of its due date
-// in Vietnam; done holds the milestones finished on the board, which are never reminded of. The start
+// in Vietnam; done holds the milestones finished on the board, and a milestone in review or accepted is
+// past its deadline reminders too: neither is ever reminded of. A delivery in review gets the review
+// reminders above. The start
 // series moves one level per call and each level waits its delay after the previous one was sent.
 func dueReminders(f *repository.ReminderFacts, done map[int]bool, now time.Time, tm ReminderTimings) []dueReminder {
 	sentAt := func(kind string, seq int, anchor string) (time.Time, bool) {
@@ -69,8 +86,13 @@ func dueReminders(f *repository.ReminderFacts, done map[int]bool, now time.Time,
 			out = append(out, dueReminder{Kind: reminderStartFinal, Level: 3, Anchor: a})
 		}
 	}
+	rec := f.Deliveries
+	if rec == nil {
+		rec = &repository.DeliveryRecord{}
+	}
+	states := milestoneStates(f.Contract, f.Milestones, rec, now)
 	for _, m := range f.Milestones {
-		if done[m.Seq] {
+		if md, _ := stateOf(states, m.Seq); done[m.Seq] || md.State == milestoneInReview || isAccepted(md) {
 			continue
 		}
 		a, deadline := dueAnchor(m), vnDayStart(m.DueDate).AddDate(0, 0, 1)
@@ -83,6 +105,27 @@ func dueReminders(f *repository.ReminderFacts, done map[int]bool, now time.Time,
 			}
 		case reached(deadline.Add(-tm.MilestoneBefore)) && !soon:
 			out = append(out, dueReminder{Kind: reminderMilestoneDueSoon, Level: 1, MilestoneSeq: m.Seq, Anchor: a})
+		}
+	}
+	basis := autoAcceptBasis(f.Contract)
+	for _, md := range states {
+		if md.State != milestoneInReview {
+			continue
+		}
+		a, due := deliveryAnchor(md.latest.ID), *md.ReviewDueAt
+		l2At, l2 := sentAt(reminderReviewOverdue, md.Seq, a)
+		_, l3 := sentAt(reminderReviewOverdue, md.Seq, a+":7d")
+		_, soon := sentAt(reminderReviewDueSoon, md.Seq, a)
+		switch {
+		case !reached(due):
+			if !soon && reached(due.Add(-tm.ReviewBefore)) {
+				out = append(out, dueReminder{Kind: reminderReviewDueSoon, Level: 1, MilestoneSeq: md.Seq, Anchor: a})
+			}
+		case basis: // the auto-accept round decides it
+		case !l2:
+			out = append(out, dueReminder{Kind: reminderReviewOverdue, Level: 2, MilestoneSeq: md.Seq, Anchor: a})
+		case !l3 && reached(l2At.Add(reviewOverdueRepeat)):
+			out = append(out, dueReminder{Kind: reminderReviewOverdue, Level: 3, MilestoneSeq: md.Seq, Anchor: a + ":7d"})
 		}
 	}
 	return out

@@ -40,6 +40,13 @@ one) without job.updated; a replacement draft copies the chosen milestones; the 
 Dot 3 part C (24a-24d): only the freelancer of a signed contract plans the start day (today .. the first milestone); the
 client is told with ids only; silence escalates from level 1 (the freelancer) to levels 2 and 3 (both), shown as
 progress.level and progress_level; a progress update ends it; plans, updates and reminders are anchored without text.
+Deliveries, ADR-041 (26a-26k): the freelancer declares delivery files per milestone (.zip refused, a PDF scans clean and stays
+theirs until submitted), submits v1 (note, https links, files), the client is told with numbers only, downloads are logged as
+download_delivery (a moderator gives a reason), a revision needs a reason, v2 is accepted, the last milestone completes the
+contract (terminate -> 409 CONTRACT_COMPLETED); progress updates carry up to 3 links; a moderator clears a false-positive
+strike once; submissions and decisions are anchored without text and append-only; a completed contract locks its board and its
+milestones; an approved image is delivered, the contract terminated in review, and both parties still download it; a year
+after closing, a retention round purges a delivered file's object (410 FILE_EXPIRED, hash and proof kept).
 Stdlib only. Needs postgres redis rabbitmq minio minio-init clamav mailhog + user-service,
 job-service, notification-service (up before the job events), api-gateway, ai-service (profile ai). Run from this directory (see README.md)."""
 import base64, datetime, hashlib, io, json, os, re, socket, struct, subprocess, sys, time, urllib.error, urllib.request, uuid, zipfile, zlib
@@ -1768,8 +1775,266 @@ st_d, _, body_d, _ = http("GET", f"{GW}/jobs/{nj}/attachments/{nimg.get('id')}/c
 check("25h. a freelancer who signed the NDA loads the approved brief image (the original bytes) and the access log gets one download row",
       st_d == 200 and body_d == plan_bytes and int(logged() or 0) == int(n0 or 0) + 1, (st_d, n0, logged()))
 
+# ---------------- 26. deliveries and acceptance (docs/planning/delivery-milestone, ADR-041) ----------------
+# F2 is hired on a public job (contract-v1: no auto-acceptance); milestone 1 goes v1 (a PDF, a link) -> revision -> v2 ->
+# accepted, milestone 2 (a link only) -> accepted, and the contract is completed. Then progress links (O6) on k24 and a
+# moderator clearing a false-positive strike (D16b)
+clear_write_limit()
+DLV_NOTE, REV_REASON = f"Bản thiết kế trang chủ {RUN}", f"Thiếu bản mobile {RUN}"
+j26 = open_job(c19, "Delivery job")
+p26 = api("POST", f"/jobs/{j26}/proposals", proposal, f2)[1].get("data", {}).get("id", "")
+k26 = cdata(api("POST", f"/jobs/{j26}/contracts", {"proposal_id": p26}, c19)[1]).get("contract", {}).get("id", "")
+api("PUT", f"/contracts/{k26}", TERMS, c19)
+api("PUT", f"/contracts/{k26}/party", C_PARTY, c19)
+api("POST", f"/contracts/{k26}/send", None, c19)
+cv26 = cdata(api("PUT", f"/contracts/{k26}/party", F_PARTY, f2)[1])
+sign(f2, k26, cv26)
+sign(c19, k26, cv26)
+b26 = bdata(api("POST", f"/contracts/{k26}/board", {"template": "code", "lang": "VN"}, f2)[1])  # locked once completed (26i)
+files26 = lambda seq: f"/contracts/{k26}/milestones/{seq}/files"  # noqa: E731
+ms26 = lambda tok, seq: next((m_ for m_ in ((cdata(api("GET", f"/contracts/{k26}", None, tok)[1]).get("deliveries") or {}).get("milestones") or [])  # noqa: E731
+                              if m_["seq"] == seq), {})
+
+
+def deliver_file(tok, seq, name, data):
+    """declare, PUT, complete one delivery file -> (declare status, complete status, body)."""
+    st, j = api("POST", files26(seq), {"filename": name, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}, tok)
+    if st != 201:
+        return st, None, j
+    up = j["data"]
+    http("PUT", up["upload_url"], raw=data, headers={"Content-Type": "application/octet-stream"})
+    end = time.time() + 120
+    while True:
+        st2, j2 = api("POST", f"{files26(seq)}/{up['attachment']['id']}/complete", None, tok)
+        if st2 != 503 or time.time() > end:
+            return st, st2, j2
+        time.sleep(3)
+
+
+# 26a. only the freelancer declares files; a .zip is refused; a PDF scans clean and stays the uploader's until submitted
+dpdf = b"%PDF-1.4\n% " + RUN.encode() + b" delivery\n1 0 obj << /Type /Catalog >> endobj\n%%EOF\n"
+st_cz = api("POST", files26(1), {"filename": "a.pdf", "size": len(dpdf), "sha256": hashlib.sha256(dpdf).hexdigest()}, c19)[0]
+st_z, j_z = api("POST", files26(1), {"filename": "all.zip", "size": 100, "sha256": hashlib.sha256(b"z").hexdigest()}, f2)
+st_d, st_f, j_f = deliver_file(f2, 1, "design.pdf", dpdf)
+f26 = cdata(j_f)
+pend = (cdata(api("GET", f"/contracts/{k26}", None, f2)[1]).get("deliveries") or {}).get("pending_files") or []
+pend_c = (cdata(api("GET", f"/contracts/{k26}", None, c19)[1]).get("deliveries") or {}).get("pending_files")
+st_cd = http("GET", f"{GW}{files26(1)}/{f26.get('id')}/content", token=c19)[0]
+check("26a. the client declaring a delivery file -> 403; F2 declaring a .zip -> 400; F2's PDF -> 201 then clean (milestone_seq 1); "
+      "pending_files lists it for F2 only; the client cannot download it before it is submitted (404)",
+      st_cz == 403 and st_z == 400 and st_d == 201 and st_f == 200 and f26.get("scan_status") == "clean" and f26.get("milestone_seq") == 1
+      and [x["id"] for x in pend] == [f26.get("id")] and pend_c == [] and st_cd == 404,
+      (st_cz, st_z, j_z, st_d, st_f, j_f, pend, pend_c, st_cd))
+
+# 26b. v1: the note, a link and the PDF; the client is told with ids and numbers only
+st_e, j_e = api("POST", f"/contracts/{k26}/milestones/1/deliveries", {"note": DLV_NOTE, "links": ["http://figma.com/x"], "file_ids": [f26.get("id")]}, f2)
+st_c, _ = api("POST", f"/contracts/{k26}/milestones/1/deliveries", {"note": DLV_NOTE, "links": ["https://www.figma.com/file/x"]}, c19)
+st, j = api("POST", f"/contracts/{k26}/milestones/1/deliveries", {"note": DLV_NOTE, "links": ["https://www.figma.com/file/x"], "file_ids": [f26.get("id")]}, f2)
+st_again, _ = api("POST", f"/contracts/{k26}/milestones/1/deliveries", {"note": DLV_NOTE, "links": ["https://a.com"]}, f2)
+n_sub, _ = notif_wait(c19, "job.delivery_submitted", lambda d: d.get("contract_id") == k26)
+m1 = ms26(c19, 1)
+d1 = (m1.get("deliveries") or [{}])[0]
+check("26b. a http link -> 400 (fields.links[0]); the client delivering -> 403; F2's v1 -> 201, milestone 1 in_review with review_due_at, "
+      "the file and the manifest hash shown; a second submission while in review -> 409; the client gets job.delivery_submitted "
+      "(job_id, job_title, contract_id, version, milestone_seq 1, delivery_version 1) without the note",
+      st_e == 400 and "links[0]" in (err(j_e).get("details") or {}).get("fields", {}) and st_c == 403 and st == 201 and st_again == 409
+      and m1.get("state") == "in_review" and m1.get("review_due_at") and m1.get("review_open") is True
+      and d1.get("version") == 1 and d1.get("note") == DLV_NOTE and [x["id"] for x in d1.get("files", [])] == [f26.get("id")]
+      and len(d1.get("manifest_hash", "")) == 64
+      and n_sub is not None and set(n_sub["data"]) == {"job_id", "job_title", "contract_id", "version", "milestone_seq", "delivery_version"}
+      and n_sub["data"]["milestone_seq"] == "1" and n_sub["data"]["delivery_version"] == "1" and DLV_NOTE not in json.dumps(n_sub),
+      (st_e, j_e, st_c, st, st_again, m1, n_sub))
+
+# 26c. downloads: the client reads the bytes (logged as download_delivery); the brief route never serves a delivery file;
+# a moderator needs a reason, which is logged
+dlog = lambda acc: psql(f"SELECT coalesce(string_agg(coalesce(reason_code,'-'), ',' ORDER BY at), '') FROM job.access_log "  # noqa: E731
+                        f"WHERE attachment_id = '{f26.get('id')}' AND account_id = '{acc}' AND action = 'download_delivery'")
+c19id = claims(c19)["sub"]
+st_cl, _, body_cl, hd_cl = http("GET", f"{GW}{files26(1)}/{f26.get('id')}/content", token=c19)
+st_br = http("GET", f"{GW}/jobs/{j26}/attachments/{f26.get('id')}/content", token=c19)[0]
+st_m0, j_m0 = api("GET", f"{files26(1)}/{f26.get('id')}/content", None, mod)
+st_m1, _, body_m1, _ = http("GET", f"{GW}{files26(1)}/{f26.get('id')}/content?reason_code=dispute_review", token=mod)
+st_ms = http("GET", f"{GW}{files26(2)}/{f26.get('id')}/content", token=c19)[0]
+check("26c. the client downloads v1's PDF (200, the original bytes, attachment, nosniff), logged once as download_delivery; the brief "
+      "route -> 404; under the wrong milestone -> 404; a moderator without a reason -> 400 (fields.reason_code), with dispute_review -> 200, logged with it",
+      st_cl == 200 and body_cl == dpdf and "attachment" in (hd_cl.get("Content-Disposition") or "") and hd_cl.get("X-Content-Type-Options") == "nosniff"
+      and dlog(c19id) == "-" and st_br == 404 and st_ms == 404
+      and st_m0 == 400 and "reason_code" in (err(j_m0).get("details") or {}).get("fields", {}) and st_m1 == 200 and body_m1 == dpdf
+      and dlog(mid) == "dispute_review",
+      (st_cl, dict(hd_cl or {}), dlog(c19id), st_br, st_ms, st_m0, j_m0, st_m1, dlog(mid)))
+
+# 26d. a revision needs a reason; F2 is told without it; v2 (a link only) is accepted and F2 is told
+st_r0, j_r0 = api("POST", f"/contracts/{k26}/deliveries/{d1.get('id')}/request-revision", {"reason": " "}, c19)
+st_rf = api("POST", f"/contracts/{k26}/deliveries/{d1.get('id')}/request-revision", {"reason": REV_REASON}, f2)[0]
+st_r, j_r = api("POST", f"/contracts/{k26}/deliveries/{d1.get('id')}/request-revision", {"reason": REV_REASON}, c19)
+n_rev, _ = notif_wait(f2, "job.delivery_revision_requested", lambda d: d.get("contract_id") == k26)
+st_v2, j_v2 = api("POST", f"/contracts/{k26}/milestones/1/deliveries", {"note": DLV_NOTE + " v2", "links": ["https://www.figma.com/file/x2"]}, f2)
+d2 = ((ms26(f2, 1).get("deliveries")) or [{}])[0]
+st_old = api("POST", f"/contracts/{k26}/deliveries/{d1.get('id')}/accept", None, c19)[0]
+st_af = api("POST", f"/contracts/{k26}/deliveries/{d2.get('id')}/accept", None, f2)[0]
+st_a, _ = api("POST", f"/contracts/{k26}/deliveries/{d2.get('id')}/accept", None, c19)
+n_acc, _ = notif_wait(f2, "job.delivery_accepted", lambda d: d.get("contract_id") == k26 and d.get("milestone_seq") == "1")
+m1 = ms26(c19, 1)
+check("26d. an empty reason -> 400 (fields.reason); F2 requesting -> 403; the client's request -> 200 (revision_requested, 1 of 2 used); "
+      "F2 gets job.delivery_revision_requested without the reason; v2 -> 201; accepting the old v1 -> 409; F2 accepting -> 403; the client "
+      "accepts v2 -> 200, milestone 1 accepted; F2 gets job.delivery_accepted (delivery_version 2, auto \"\")",
+      st_r0 == 400 and "reason" in (err(j_r0).get("details") or {}).get("fields", {}) and st_rf == 403 and st_r == 200
+      and n_rev is not None and REV_REASON not in json.dumps(n_rev) and st_v2 == 201 and d2.get("version") == 2
+      and st_old == 409 and st_af == 403 and st_a == 200 and m1.get("state") == "accepted" and m1.get("revisions_used") == 1
+      and [x["version"] for x in m1.get("deliveries", [])] == [2, 1] and m1["deliveries"][1].get("review", {}).get("reason") == REV_REASON
+      and n_acc is not None and n_acc["data"].get("delivery_version") == "2" and n_acc["data"].get("auto") == "",
+      (st_r0, j_r0, st_rf, st_r, n_rev, st_v2, j_v2, d2, st_old, st_af, st_a, m1, n_acc))
+
+# 26e. the last milestone accepted completes the contract: both are told, it ends no other way, and the files stay readable
+st_m2, j_m2 = api("POST", f"/contracts/{k26}/milestones/2/deliveries", {"note": "Hoàn thiện", "links": ["https://github.com/a/b/commit/1a2b"]}, f2)
+d3 = ((ms26(f2, 2).get("deliveries")) or [{}])[0]
+st_a2, j_a2 = api("POST", f"/contracts/{k26}/deliveries/{d3.get('id')}/accept", None, c19)
+n_dc, _ = notif_wait(c19, "job.contract_completed", lambda d: d.get("contract_id") == k26)
+n_df, _ = notif_wait(f2, "job.contract_completed", lambda d: d.get("contract_id") == k26)
+st_t, j_t = api("POST", f"/contracts/{k26}/terminate", {"reason_code": "personal", "explanation": TERM_TEXT}, f2)
+st_pg = api("POST", f"/contracts/{k26}/progress", {"note": "sau khi xong"}, f2)[0]
+mine26 = next((x for x in (cdata(api("GET", "/me/contracts?role=freelancer", None, f2)[1]).get("items") or []) if x["contract"]["id"] == k26), {})
+st_after = http("GET", f"{GW}{files26(1)}/{f26.get('id')}/content", token=c19)[0]
+check("26e. milestone 2 (a link only) -> 201, accepted -> 200 and the contract is completed; C and F2 get job.contract_completed; "
+      "terminating -> 409 CONTRACT_COMPLETED; a progress update -> 409; /me/contracts shows completed; the client still downloads v1's PDF",
+      st_m2 == 201 and st_a2 == 200 and cdata(j_a2).get("contract", {}).get("status") == "completed"
+      and n_dc is not None and n_df is not None and st_t == 409 and err(j_t).get("code") == "CONTRACT_COMPLETED" and st_pg == 409
+      and mine26.get("contract", {}).get("status") == "completed" and st_after == 200,
+      (st_m2, j_m2, st_a2, cdata(j_a2).get("contract", {}).get("status"), n_dc, n_df, st_t, j_t, st_pg, mine26.get("contract"), st_after))
+
+# 26f. progress links (O6): up to three https links ride on an update of k24, never in the event; four -> 400
+LINKS24 = ["https://github.com/a/b/commit/1a2b", "https://www.figma.com/file/x"]
+st_l4, j_l4 = api("POST", f"/contracts/{k24}/progress", {"note": "bốn link", "links": [f"https://a.com/{i}" for i in range(4)]}, f2)
+st_l, j_l = api("POST", f"/contracts/{k24}/progress", {"note": f"Có link {RUN}", "links": [" " + LINKS24[0] + " ", LINKS24[1]]}, f2)
+ev24 = psql(f"SELECT count(*) || '/' || count(*) FILTER (WHERE payload::text LIKE '%figma%') FROM job.outbox "
+            f"WHERE routing_key = 'job.contract_progress' AND payload->>'contract_id' = '{k24}'")
+upd = ((cdata(j_l).get("progress") or {}).get("updates") or [{}])[0]
+check("26f. a progress update with 4 links -> 400 (fields.links); with 2 -> 200, stored trimmed and shown; the event names no link",
+      st_l4 == 400 and "links" in (err(j_l4).get("details") or {}).get("fields", {}) and st_l == 200 and upd.get("links") == LINKS24
+      and ev24 == "2/0",
+      (st_l4, j_l4, st_l, upd, ev24))
+
+# 26g. a moderator clears one of the badclient's two EICAR strikes (D16b): the posting lock lifts; once only; never the owner
+bid = claims(bad)["sub"]
+inf = psql(f"SELECT id FROM job.attachments WHERE uploaded_by = '{bid}' AND reject_reason = 'infected' ORDER BY created_at LIMIT 1")
+st_b0, j_b0 = api("POST", "/jobs", job_body("Still blocked"), bad)
+st_fc = api("POST", f"/moderation/jobs/attachments/{inf}/false-positive", {"reason": "ClamAV nhầm"}, client)[0]
+st_fe, j_fe = api("POST", f"/moderation/jobs/attachments/{inf}/false-positive", {"reason": ""}, mod)
+st_fp, j_fp = api("POST", f"/moderation/jobs/attachments/{inf}/false-positive", {"reason": f"ClamAV nhầm {RUN}"}, mod)
+st_fp2, j_fp2 = api("POST", f"/moderation/jobs/attachments/{inf}/false-positive", {"reason": "lần hai"}, mod)
+st_b1, j_b1 = api("POST", "/jobs", job_body("Unblocked"), bad)
+bj2 = j_b1.get("data", {}).get("id", "")
+check("26g. with two strikes the badclient is 403 POSTING_BLOCKED; a client marking a false positive -> 403; the moderator without a "
+      "reason -> 400, with one -> 201, again -> 409 STRIKE_ALREADY_REVIEWED; one strike left: the badclient posts a draft -> 201",
+      st_b0 == 403 and err(j_b0).get("code") == "POSTING_BLOCKED" and st_fc == 403 and st_fe == 400 and st_fp == 201
+      and st_fp2 == 409 and err(j_fp2).get("code") == "STRIKE_ALREADY_REVIEWED" and st_b1 == 201,
+      (inf, st_b0, j_b0, st_fc, st_fe, j_fe, st_fp, j_fp, st_fp2, j_fp2, st_b1, j_b1))
+
+# 26h. the three submissions and the three decisions join k26's chain, anchored, without the note or the reason;
+# deliveries and decisions are append-only, a submitted file cannot be deleted
+subprocess.run(["docker", "restart", "p3e2e-job-service-1"], capture_output=True)
+end, evs, st_p, raw_p = time.time() + 90, [], 0, b""
+want26 = {"delivery": 3, "delivery_review": 3}
+while time.time() < end:
+    st_p, jp, raw_p, _ = http("GET", f"{GW}/contracts/{k26}/proof")
+    evs = cdata(jp).get("events", []) if st_p == 200 else []
+    if anchored(evs) and all(sum(e["kind"] == k_ for e in evs) == n_ for k_, n_ in want26.items()):
+        break
+    time.sleep(3)
+r = subprocess.run([sys.executable, VERIFY, "--api", GW.rsplit("/api/v1", 1)[0], k26, "--rpc", "http://localhost:8545", "--anchor-address", ANCHOR_ADDR],
+                   capture_output=True, text=True)
+refused = [psql_err(f"DELETE FROM job.{t_} WHERE contract_id='{k26}'") for t_ in ("deliveries", "delivery_reviews")]
+refused.append(psql_err(f"DELETE FROM job.attachments WHERE id='{f26.get('id')}'"))
+check("26h. after an anchoring round k26's proof has 3 delivery and 3 delivery_review entries, all ANCHORED, without the note or the "
+      "reason; verify_contract_proof.py -> VERIFIED; DELETE on deliveries, delivery_reviews and the submitted file -> refused by the trigger",
+      st_p == 200 and anchored(evs) and all(sum(e["kind"] == k_ for e in evs) == n_ for k_, n_ in want26.items())
+      and DLV_NOTE not in raw_p.decode() and REV_REASON not in raw_p.decode() and r.returncode == 0 and "VERIFIED" in r.stdout
+      and all(code_ != 0 for code_, _ in refused),
+      (st_p, [e["kind"] for e in evs][-8:], r.returncode, (r.stdout + r.stderr)[-300:], refused))
+
+# 26i. a completed contract locks its board; F2 still reads the job; the milestones of a sent contract cannot change
+st_w, j_w = api("POST", f"/contracts/{k26}/board/cards", {"column_id": (b26.get("columns") or [{}])[0].get("id"), "title": "sau khi xong"}, f2)
+st_job = api("GET", f"/jobs/{j26}", None, f2)[0]
+frozen = [psql_err(f"UPDATE job.contract_milestones SET review_days = 9 WHERE contract_id='{k26}'"),
+          psql_err(f"DELETE FROM job.contract_milestones WHERE contract_id='{k26}'")]
+check("26i. on the completed contract F2's board write -> 409 BOARD_LOCKED; F2 still reads the job (200); UPDATE and DELETE on "
+      "contract_milestones -> refused by the trigger",
+      b26.get("columns") and st_w == 409 and err(j_w).get("code") == "BOARD_LOCKED" and st_job == 200 and all(code_ != 0 for code_, _ in frozen),
+      (b26.get("columns"), st_w, j_w, st_job, frozen))
+
+# 26j. another contract: an image goes into a submission once ai-service approved it; the client terminates while it is
+# in review; both parties still download it (D5) and nothing more can be decided or delivered
+clear_write_limit()
+j27 = open_job(c19, "Delivery terminate job")
+p27 = api("POST", f"/jobs/{j27}/proposals", proposal, f2)[1].get("data", {}).get("id", "")
+k27 = cdata(api("POST", f"/jobs/{j27}/contracts", {"proposal_id": p27}, c19)[1]).get("contract", {}).get("id", "")
+api("PUT", f"/contracts/{k27}", TERMS, c19)
+api("PUT", f"/contracts/{k27}/party", C_PARTY, c19)
+api("POST", f"/contracts/{k27}/send", None, c19)
+cv27 = cdata(api("PUT", f"/contracts/{k27}/party", F_PARTY, f2)[1])
+sign(f2, k27, cv27)
+sign(c19, k27, cv27)
+img27, _ = png()
+st_id = api("POST", f"/contracts/{k27}/milestones/1/files", {"filename": "screen.png", "size": len(img27), "sha256": hashlib.sha256(img27).hexdigest()}, f2)
+up27 = cdata(st_id[1])
+http("PUT", up27.get("upload_url", "http://invalid"), raw=img27, headers={"Content-Type": "application/octet-stream"})
+_, j_ic = api("POST", f"/contracts/{k27}/milestones/1/files/{(up27.get('attachment') or {}).get('id')}/complete", None, f2)
+i27 = cdata(j_ic)
+end, mod27 = time.time() + 300, ""
+while time.time() < end:
+    pend27 = (cdata(api("GET", f"/contracts/{k27}", None, f2)[1]).get("deliveries") or {}).get("pending_files") or []
+    mod27 = next((x.get("moderation") for x in pend27 if x["id"] == i27.get("id")), "")
+    if mod27 == "approved":
+        break
+    time.sleep(1)
+st_dl, j_dl = api("POST", f"/contracts/{k27}/milestones/1/deliveries", {"note": "Ảnh màn hình", "file_ids": [i27.get("id")]}, f2)
+d27 = ((next((m_ for m_ in ((cdata(j_dl).get("deliveries") or {}).get("milestones") or []) if m_["seq"] == 1), {})).get("deliveries") or [{}])[0]
+img_path = f"{GW}/contracts/{k27}/milestones/1/files/{i27.get('id')}/content"
+st_ci, _, body_ci, hd_ci = http("GET", img_path, token=c19)
+st_tm, j_tm = api("POST", f"/contracts/{k27}/terminate", {"reason_code": "quality", "explanation": TERM_TEXT}, c19)
+st_ca, _, body_ca, _ = http("GET", img_path, token=c19)
+st_fa, _, body_fa, _ = http("GET", img_path, token=f2)
+st_acc = api("POST", f"/contracts/{k27}/deliveries/{d27.get('id')}/accept", None, c19)[0]
+st_rv = api("POST", f"/contracts/{k27}/deliveries/{d27.get('id')}/request-revision", {"reason": "muộn"}, c19)[0]
+st_d2 = api("POST", f"/contracts/{k27}/milestones/2/deliveries", {"note": "sau khi chấm dứt", "links": ["https://a.com"]}, f2)[0]
+m27 = next((m_ for m_ in ((cdata(api("GET", f"/contracts/{k27}", None, c19)[1]).get("deliveries") or {}).get("milestones") or []) if m_["seq"] == 1), {})
+check("26j. a delivery image is approved by ai-service, then submitted (201) and the client loads the original bytes (image/png); "
+      "the client terminates while it is in review -> 200 terminated; afterwards both parties still download it (D5); accept, "
+      "revision and delivering milestone 2 -> 409; milestone 1 shows contract_ended",
+      i27.get("moderation") in ("pending", "approved") and mod27 == "approved" and st_dl == 201 and st_ci == 200 and body_ci == img27
+      and hd_ci.get("Content-Type") == "image/png" and st_tm == 200 and cdata(j_tm).get("contract", {}).get("status") == "terminated"
+      and st_ca == 200 and body_ca == img27 and st_fa == 200 and body_fa == img27
+      and st_acc == 409 and st_rv == 409 and st_d2 == 409 and m27.get("contract_ended") is True,
+      (i27, mod27, st_dl, j_dl, st_ci, dict(hd_ci or {}), st_tm, j_tm, st_ca, st_fa, st_acc, st_rv, st_d2, m27))
+
+# 26k. retention (D13, Phase 6): k26 closed a year ago (backdated); a job-service restart runs a retention round that
+# removes the delivered PDF's object; the row, its size and the delivery hash stay, a download is 410 FILE_EXPIRED,
+# and the anchored proof still verifies
+psql(f"UPDATE job.contracts SET closed_at = closed_at - interval '366 days' WHERE id = '{k26}'")
+hash26 = (ms26(c19, 1).get("deliveries") or [{}])[-1].get("manifest_hash")
+subprocess.run(["docker", "restart", "p3e2e-job-service-1"], capture_output=True)
+end, purged = time.time() + 90, ""
+while time.time() < end:
+    purged = psql(f"SELECT object_purged_at IS NOT NULL FROM job.attachments WHERE id = '{f26.get('id')}'")
+    if purged == "t":
+        break
+    time.sleep(2)
+st_x, j_x = api("GET", f"{files26(1)}/{f26.get('id')}/content", None, c19)
+st_xm, j_xm = api("GET", f"{files26(1)}/{f26.get('id')}/content?reason_code=dispute_review", None, mod)
+v1 = (ms26(c19, 1).get("deliveries") or [{}])[-1]
+fx = next((x for x in v1.get("files", []) if x["id"] == f26.get("id")), {})
+r = subprocess.run([sys.executable, VERIFY, "--api", GW.rsplit("/api/v1", 1)[0], k26, "--rpc", "http://localhost:8545", "--anchor-address", ANCHOR_ADDR],
+                   capture_output=True, text=True)
+check("26k. a year after k26 closed a restart's retention round purges the delivered PDF (object_purged_at set, row kept); the client "
+      "and a moderator get 410 FILE_EXPIRED; the view still lists design.pdf with its size, expired, and the same delivery hash; "
+      "verify_contract_proof.py -> VERIFIED",
+      purged == "t" and st_x == 410 and err(j_x).get("code") == "FILE_EXPIRED" and st_xm == 410
+      and fx.get("expired") is True and fx.get("filename") == "design.pdf" and fx.get("size_bytes") == len(dpdf)
+      and v1.get("manifest_hash") == hash26 and r.returncode == 0 and "VERIFIED" in r.stdout,
+      (purged, st_x, j_x, st_xm, fx, v1.get("manifest_hash"), hash26, r.returncode, (r.stdout + r.stderr)[-300:]))
+
 # keep the persistent test DB tidy for the next run
-for tok, jid in ((client, lj), (client, nj), (client, job), (bad, bj), (both, own), (client, nda_job), (client, tjob), (client, fjob), (nc, jn3), (nc, jn4), (c19, j19), (c19, j20), (c19, n20), (c19, j21b), (c19, j22), (c19, j21)):
+for tok, jid in ((client, lj), (client, nj), (client, job), (bad, bj), (both, own), (client, nda_job), (client, tjob), (client, fjob), (nc, jn3), (nc, jn4), (c19, j19), (c19, j20), (c19, n20), (c19, j21b), (c19, j22), (c19, j21), (c19, j26), (c19, j27), (bad, bj2)):
     api("POST", f"/jobs/{jid}/close", {"reason": "e2e cleanup"}, tok)
 
 print(f"\n{sum(results)}/{len(results)} passed")
