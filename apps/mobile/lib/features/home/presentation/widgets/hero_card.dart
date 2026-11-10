@@ -86,19 +86,20 @@ class _HeroCardState extends State<HeroCard> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Align(
-                alignment: Alignment.topRight,
-                child: FractionallySizedBox(
-                  widthFactor: 0.47,
-                  heightFactor: 0.94,
-                  child: ShaderMask(
-                    blendMode: BlendMode.dstIn,
-                    shaderCallback: (bounds) => const LinearGradient(
-                      colors: [Colors.transparent, Colors.white, Colors.white],
-                      stops: [0, 0.19, 1],
-                    ).createShader(bounds),
-                    child: const HomeArtwork('hero', fit: BoxFit.fill),
-                  ),
+              Positioned(
+                top: 0,
+                right: 0,
+                height: height * 0.94,
+                // The artwork is near square: cap its width on wide screens
+                // so BoxFit.fill does not stretch it.
+                width: math.min(width * 0.47, height * 0.94 * 1.1),
+                child: ShaderMask(
+                  blendMode: BlendMode.dstIn,
+                  shaderCallback: (bounds) => const LinearGradient(
+                    colors: [Colors.transparent, Colors.white, Colors.white],
+                    stops: [0, 0.19, 1],
+                  ).createShader(bounds),
+                  child: const HomeArtwork('hero', fit: BoxFit.fill),
                 ),
               ),
               PageView.builder(

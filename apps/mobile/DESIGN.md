@@ -42,6 +42,7 @@ Widget mới lấy màu, chữ, khoảng cách, bo góc từ các class này. To
 ## Bố cục
 
 - Khung thiết kế 393 × 852 (`lib/core/utils/design_scale.dart`). Màn dựng theo ảnh mẫu scale bằng `context.sx` (ngang), `context.sy` (dọc), `context.ss` (cạnh nhỏ hơn).
+- Responsive dùng chung: `lib/core/utils/responsive.dart`. `context.responsive` cho hạng màn `small` (< 360), `phone` (360–599), `tablet` (≥ 600, gồm điện thoại xoay ngang); `scale` / `s(n)` / `scaleFor(frame)` scale hình học, kẹp trong khoảng 0.85–1.15 (không scale chữ); `pick(phone:, small:, tablet:)` chọn giá trị theo hạng. `ResponsiveCenter` giữ cột nội dung (lề `gutter`, tablet rộng tối đa 840). `AdaptiveRow` chia hàng thành các ô rộng bằng nhau, chuyển sang cuộn ngang khi ô hẹp hơn `minItemWidth`. Màn mới dùng các helper này, không tự viết `MediaQuery.sizeOf(context).width / n`. Trang chủ và thanh điều hướng đã chuyển sang; các màn khác chuyển dần.
 - Lề ngang mỗi màn `AppSpacing.screenH` (20), tôn trọng safe area; vùng chạm tối thiểu 44 × 44.
 - Card: `AppRadius.cardMD` (16) + `AppShadows.card`, nền `surface`. Button và chip bo pill.
 - Điều hướng bằng `go_router`, đường dẫn lấy từ `RouteNames` (`lib/core/router/route_names.dart`).

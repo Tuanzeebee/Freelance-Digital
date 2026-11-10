@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +8,7 @@ import '../../../core/config/theme/app_radius.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/responsive.dart';
 import '../../inbox/data/inbox_preview.dart';
 import '../../marketplace/data/marketplace_preview.dart';
 import 'widgets/feature_shortcuts.dart';
@@ -190,68 +189,64 @@ class _HomeScreenState extends State<HomeScreen> {
               bottom: false,
               child: SingleChildScrollView(
                 key: const PageStorageKey('marketplace-scroll'),
-                padding: const EdgeInsets.fromLTRB(10, 0, 10, 22),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 520),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ListenableBuilder(
-                          listenable: _inbox,
-                          builder: (context, _) => HomeAppBar(
-                            hasUnreadNotifications:
-                                _inbox.unreadNotifications > 0,
-                            onOpenNotifications: () =>
-                                _open(RouteNames.notifications),
-                            onSearch: _openSearch,
-                            onOpenOrders: () => _open(RouteNames.orders),
-                            onOpenMenu: shellScaffold?.openEndDrawer,
-                          ),
+                padding: const EdgeInsets.only(bottom: 22),
+                child: ResponsiveCenter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ListenableBuilder(
+                        listenable: _inbox,
+                        builder: (context, _) => HomeAppBar(
+                          hasUnreadNotifications:
+                              _inbox.unreadNotifications > 0,
+                          onOpenNotifications: () =>
+                              _open(RouteNames.notifications),
+                          onSearch: _openSearch,
+                          onOpenOrders: () => _open(RouteNames.orders),
+                          onOpenMenu: shellScaffold?.openEndDrawer,
                         ),
-                        HeroCard(
-                            onExplorePressed: (page) =>
-                                _open(_heroRoutes[page])),
-                        const SizedBox(height: 10),
-                        FeatureShortcuts(onTap: _open),
-                        const SizedBox(height: 11),
-                        _HomeActions(
-                          onHire: () => _open(RouteNames.jobCreate),
-                          onBuy: () => _open(RouteNames.marketplace),
-                        ),
-                        const SizedBox(height: 8),
-                        _HomeSection(
-                          title: 'Tài sản số nổi bật',
-                          icon: HomeIcons.code,
-                          onSeeAll: () => _open(RouteNames.marketplace),
-                          children: [
-                            for (final item in _featuredAssets)
-                              ProjectCard(
-                                title: item.title,
-                                priceLabel: formatVnd(item.asset.priceVnd),
-                                ratingLabel: item.rating,
-                                thumbnail: item.cover,
-                                onChain: item.asset.onchain,
-                                favourite: _favourites.contains(item.asset.id),
-                                onTap: () => _open(RouteNames.projectDetailPath(
-                                    item.asset.id)),
-                                onFavouriteTap: () => setState(() {
-                                  if (!_favourites.add(item.asset.id)) {
-                                    _favourites.remove(item.asset.id);
-                                  }
-                                }),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 7),
-                        _HomeSection(
-                          title: 'Freelancer nổi bật',
-                          icon: HomeIcons.users,
-                          onSeeAll: _openFreelancers,
-                          children: _freelancers,
-                        ),
-                      ],
-                    ),
+                      ),
+                      HeroCard(
+                          onExplorePressed: (page) => _open(_heroRoutes[page])),
+                      const SizedBox(height: 10),
+                      FeatureShortcuts(onTap: _open),
+                      const SizedBox(height: 11),
+                      _HomeActions(
+                        onHire: () => _open(RouteNames.jobCreate),
+                        onBuy: () => _open(RouteNames.marketplace),
+                      ),
+                      const SizedBox(height: 8),
+                      _HomeSection(
+                        title: 'Tài sản số nổi bật',
+                        icon: HomeIcons.code,
+                        onSeeAll: () => _open(RouteNames.marketplace),
+                        children: [
+                          for (final item in _featuredAssets)
+                            ProjectCard(
+                              title: item.title,
+                              priceLabel: formatVnd(item.asset.priceVnd),
+                              ratingLabel: item.rating,
+                              thumbnail: item.cover,
+                              onChain: item.asset.onchain,
+                              favourite: _favourites.contains(item.asset.id),
+                              onTap: () => _open(
+                                  RouteNames.projectDetailPath(item.asset.id)),
+                              onFavouriteTap: () => setState(() {
+                                if (!_favourites.add(item.asset.id)) {
+                                  _favourites.remove(item.asset.id);
+                                }
+                              }),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 7),
+                      _HomeSection(
+                        title: 'Freelancer nổi bật',
+                        icon: HomeIcons.users,
+                        onSeeAll: _openFreelancers,
+                        children: _freelancers,
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -304,31 +299,14 @@ class _HomeSection extends StatelessWidget {
             ]),
           ),
         ]),
-        LayoutBuilder(builder: (context, constraints) {
-          const gap = 7.0;
-          final textScale = MediaQuery.textScalerOf(context).scale(1);
-          final width = math.max(
-              (constraints.maxWidth - (children.length - 1) * gap) /
-                  children.length,
-              102 * textScale.clamp(1.0, 2.0));
-          return SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 5),
-              child: IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final (index, child) in children.indexed) ...[
-                      if (index > 0) const SizedBox(width: gap),
-                      SizedBox(width: width, child: child),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          );
-        }),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 5),
+          child: AdaptiveRow(
+            minItemWidth:
+                102 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0),
+            children: children,
+          ),
+        ),
       ],
     );
   }
@@ -355,7 +333,8 @@ class _HomeActions extends StatelessWidget {
       icon: HomeIcons.box,
       onTap: onBuy,
     );
-    if (MediaQuery.textScalerOf(context).scale(1) > 1.25) {
+    if (context.responsive.isSmall ||
+        MediaQuery.textScalerOf(context).scale(1) > 1.25) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [hire, const SizedBox(height: 7), buy],

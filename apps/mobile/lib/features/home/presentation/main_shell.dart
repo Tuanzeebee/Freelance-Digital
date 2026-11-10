@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_spacing.dart';
 import '../../../core/router/route_names.dart';
+import '../../../core/utils/responsive.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../inbox/data/inbox_preview.dart';
 import 'widgets/bottom_nav_bar.dart';
@@ -31,7 +32,7 @@ class MainShell extends StatelessWidget {
       bottomNavigationBar: ListenableBuilder(
         listenable: inbox,
         builder: (context, _) => HomeBottomNav(
-          scale: MediaQuery.sizeOf(context).width / 354,
+          scale: context.responsive.scaleFor(354),
           currentIndex: branch,
           homeStyle: showMessageBadge,
           unreadMessages: showMessageBadge ? inbox.unreadMessages : 0,

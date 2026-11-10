@@ -7,6 +7,7 @@ import 'package:freelance_digital_mobile/core/config/theme/app_typography.dart';
 import 'package:freelance_digital_mobile/core/router/app_router.dart';
 import 'package:freelance_digital_mobile/core/router/route_names.dart';
 import 'package:freelance_digital_mobile/features/home/presentation/widgets/bottom_nav_bar.dart';
+import 'package:freelance_digital_mobile/features/home/presentation/widgets/hero_card.dart';
 import 'package:freelance_digital_mobile/features/home/presentation/widgets/feature_shortcuts.dart';
 import 'package:freelance_digital_mobile/features/home/presentation/widgets/home_icons.dart';
 import 'package:freelance_digital_mobile/features/home/presentation/widgets/project_card.dart';
@@ -329,6 +330,41 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.getRect(find.byType(HomeBottomNav)).bottom,
           lessThanOrEqualTo(size.height));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  // Small phone, reference phone, large phone, phone landscape, tablet.
+  for (final size in const [
+    Size(320, 568),
+    Size(393, 852),
+    Size(430, 932),
+    Size(852, 393),
+    Size(800, 1280),
+  ]) {
+    testWidgets('Home fits $size without overflow', (tester) async {
+      await _pumpHome(tester, _router(), size: size);
+      expect(tester.takeException(), isNull);
+
+      // Content column is capped on wide screens and centred.
+      final hero = tester.getRect(find.byType(HeroCard));
+      expect(hero.width, lessThanOrEqualTo(840));
+      expect(hero.center.dx, closeTo(size.width / 2, 0.5));
+
+      // The bottom nav no longer grows with the screen width.
+      final navIcon = tester.getSize(find
+          .descendant(
+              of: find.byType(HomeBottomNav), matching: find.byType(Icon))
+          .first);
+      expect(navIcon.width, lessThanOrEqualTo(24 * 1.15 + 0.01));
+
+      // Hero artwork keeps its near-square shape.
+      final art = tester.getSize(find.descendant(
+          of: find.byType(HeroCard), matching: find.byType(ShaderMask)));
+      expect(art.width / art.height, lessThanOrEqualTo(1.1 + 0.01));
+
+      await tester.ensureVisible(find.byType(ProjectCard).last);
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
   }
