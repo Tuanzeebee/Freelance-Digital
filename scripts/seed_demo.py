@@ -10,7 +10,11 @@ title the client already has is skipped, a repeated proposal is ignored (409).
     python scripts/seed_demo.py [gateway_url]     # default http://localhost:8080
 
 Only for a LOCAL dev stack: it clears user-service's auth:rl:* limiter keys in the
-dev Redis (register is 5/hour/IP). Stdlib only."""
+dev Redis (register is 5/hour/IP). Stdlib only.
+
+The password is internal to this script (the backend still has the password API for
+scripts and E2E, ADR-005). Nobody signs in on the web with these accounts: the web
+signs in with Privy and a real email. For your own account use `make seed-deliveries`."""
 import datetime, json, re, subprocess, sys, time, urllib.error, urllib.request
 
 GW = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8080").rstrip("/") + "/api/v1"
