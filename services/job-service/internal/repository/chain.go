@@ -59,9 +59,12 @@ UNION ALL
 	ORDER BY a.accepted_at LIMIT $1)
 UNION ALL
 (SELECT 'job', l.job_id, 'access', 'access:' || l.id, l.at,
-	jsonb_build_object('id', l.id, 'account_id', l.account_id, 'attachment_id', coalesce(l.attachment_id::text,''),
+	(jsonb_build_object('id', l.id, 'account_id', l.account_id, 'attachment_id', coalesce(l.attachment_id::text,''),
 		'action', l.action, 'content_hash', coalesce(encode(l.content_hash,'hex'),''),
-		'at', to_char(l.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), 'ip', coalesce(host(l.ip),''))::text
+		'at', to_char(l.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), 'ip', coalesce(host(l.ip),''))
+		-- a moderator's reason (0018) only when there is one, so older rows hash as they always did
+		|| CASE WHEN l.reason_code IS NULL THEN '{}'::jsonb
+			ELSE jsonb_build_object('reason_code', l.reason_code, 'reason_text', l.reason_text) END)::text
 	FROM job.access_log l
 	WHERE NOT EXISTS (SELECT 1 FROM job.chain_events e WHERE e.source_key = 'access:' || l.id)
 	ORDER BY l.at LIMIT $1)
@@ -111,9 +114,10 @@ UNION ALL
 	ORDER BY p.at LIMIT $1)
 UNION ALL
 (SELECT 'contract', u.contract_id, 'progress_update', 'progress_update:' || u.id, u.at,
-	jsonb_build_object('id', u.id, 'account_id', u.account_id, 'note', u.note,
+	(jsonb_build_object('id', u.id, 'account_id', u.account_id, 'note', u.note,
 		'expected_date', coalesce(to_char(u.expected_date,'YYYY-MM-DD'),''),
-		'at', to_char(u.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'))::text
+		'at', to_char(u.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'))
+		|| CASE WHEN u.links = '[]'::jsonb THEN '{}'::jsonb ELSE jsonb_build_object('links', u.links) END)::text
 	FROM job.contract_progress_updates u
 	WHERE NOT EXISTS (SELECT 1 FROM job.chain_events e WHERE e.source_key = 'progress_update:' || u.id)
 	ORDER BY u.at LIMIT $1)
@@ -123,7 +127,22 @@ UNION ALL
 		'at', to_char(r.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'))::text
 	FROM job.contract_reminders r
 	WHERE NOT EXISTS (SELECT 1 FROM job.chain_events e WHERE e.source_key = 'contract_reminder:' || r.id)
-	ORDER BY r.at LIMIT $1)`
+	ORDER BY r.at LIMIT $1)
+UNION ALL
+(SELECT 'contract', d.contract_id, 'delivery', 'delivery:' || d.id, d.at,
+	jsonb_build_object('id', d.id, 'account_id', d.account_id, 'milestone_seq', d.milestone_seq, 'version', d.version,
+		'note', d.note, 'links', d.links, 'manifest_hash', encode(d.manifest_hash,'hex'),
+		'at', to_char(d.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'))::text
+	FROM job.deliveries d
+	WHERE NOT EXISTS (SELECT 1 FROM job.chain_events e WHERE e.source_key = 'delivery:' || d.id)
+	ORDER BY d.at LIMIT $1)
+UNION ALL
+(SELECT 'contract', v.contract_id, 'delivery_review', 'delivery_review:' || v.id, v.at,
+	jsonb_build_object('id', v.id, 'delivery_id', v.delivery_id, 'decision', v.decision, 'reason', v.reason,
+		'account_id', coalesce(v.account_id::text,''), 'at', to_char(v.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'))::text
+	FROM job.delivery_reviews v
+	WHERE NOT EXISTS (SELECT 1 FROM job.chain_events e WHERE e.source_key = 'delivery_review:' || v.id)
+	ORDER BY v.at LIMIT $1)`
 
 // UnchainedSources returns evidence rows not in a chain yet, at most limitPerSource of each table.
 func (t *Tx) UnchainedSources(ctx context.Context, limitPerSource int) ([]ChainSource, error) {

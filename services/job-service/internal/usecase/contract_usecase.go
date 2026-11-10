@@ -76,7 +76,9 @@ type ContractView struct {
 	JobTitle     string                     `json:"job_title"`
 	MyRole       string                     `json:"my_role"`     // client | freelancer | moderator
 	Termination  *TerminationView           `json:"termination"` // nil unless terminated
-	Progress     *ProgressView              `json:"progress"`    // nil unless signed or terminated
+	Progress     *ProgressView              `json:"progress"`    // nil unless signed, terminated or completed
+	// Deliveries is nil unless the contract was signed (signed, terminated after signing, completed).
+	Deliveries *DeliveriesView `json:"deliveries"`
 }
 
 // ContractListItem is one row of GET /me/contracts.
@@ -209,14 +211,20 @@ func setStatus(ctx context.Context, tx *repository.Tx, c *entity.Contract, to, a
 
 // locked runs fn with the contract's job and the contract itself locked, in that order.
 func (u *ContractUsecase) locked(ctx context.Context, id uuid.UUID, fn func(tx *repository.Tx, j *entity.Job, c *entity.Contract) error) error {
-	c0, err := u.store.ContractByID(ctx, id)
+	return lockedContract(ctx, u.store, id, fn)
+}
+
+// lockedContract is locked for any usecase (delivery files take the same locks, so an upload and a
+// submission of one milestone serialise).
+func lockedContract(ctx context.Context, store *repository.Store, id uuid.UUID, fn func(tx *repository.Tx, j *entity.Job, c *entity.Contract) error) error {
+	c0, err := store.ContractByID(ctx, id)
 	if errors.Is(err, repository.ErrNotFound) {
 		return ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
-	return u.store.InTx(ctx, func(tx *repository.Tx) error {
+	return store.InTx(ctx, func(tx *repository.Tx) error {
 		j, err := lockJob(ctx, tx, c0.JobID)
 		if err != nil {
 			return err
@@ -487,9 +495,14 @@ func (u *ContractUsecase) Get(ctx context.Context, v *Viewer, id uuid.UUID) (*Co
 		}
 		out.Termination = terminationView(notes)
 	}
-	if c.Status == contractSigned || c.Status == contractTerminated {
+	if c.Status == contractSigned || c.Status == contractTerminated || c.Status == contractCompleted {
 		if out.Progress, err = u.progressView(ctx, c, out.Milestones); err != nil {
 			return nil, fmt.Errorf("ContractUsecase.Get: %w", err)
+		}
+		if c.SignedAt != nil {
+			if out.Deliveries, err = u.deliveriesView(ctx, c, out.Milestones, role); err != nil {
+				return nil, fmt.Errorf("ContractUsecase.Get: %w", err)
+			}
 		}
 	}
 	return out, nil

@@ -28,10 +28,10 @@ func oneAttachment(row pgx.Row) (*entity.Attachment, error) {
 func (t *Tx) InsertAttachment(ctx context.Context, a *entity.Attachment) error {
 	if _, err := t.tx.Exec(ctx, `
 		INSERT INTO job.attachments (id, job_id, uploaded_by, filename, size_bytes, content_hash, mime_type,
-			scan_status, reject_reason, storage_key, scanned_at, created_at, deleted_at, purpose)
-		VALUES ($1,$2,$3,$4,$5,$6,nullif($7,''),$8,nullif($9,''),$10,$11,$12,$13,coalesce(nullif($14,''),'brief'))`,
+			scan_status, reject_reason, storage_key, scanned_at, created_at, deleted_at, purpose, contract_id, milestone_seq)
+		VALUES ($1,$2,$3,$4,$5,$6,nullif($7,''),$8,nullif($9,''),$10,$11,$12,$13,coalesce(nullif($14,''),'brief'),$15,nullif($16,0))`,
 		a.ID, a.JobID, a.UploadedBy, a.Filename, a.SizeBytes, a.ContentHash, a.MimeType,
-		a.ScanStatus, a.RejectReason, a.StorageKey, a.ScannedAt, a.CreatedAt, a.DeletedAt, a.Purpose); err != nil {
+		a.ScanStatus, a.RejectReason, a.StorageKey, a.ScannedAt, a.CreatedAt, a.DeletedAt, a.Purpose, a.ContractID, a.MilestoneSeq); err != nil {
 		return fmt.Errorf("Tx.InsertAttachment: %w", err)
 	}
 	return nil

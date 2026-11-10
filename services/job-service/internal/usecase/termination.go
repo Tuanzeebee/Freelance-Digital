@@ -91,9 +91,15 @@ func terminationView(notes []entity.TerminationNote) *TerminationView {
 // its status change and the note are logged, the freelancer's proposal is withdrawn (no
 // job.proposal_withdrawn: the client hears of the termination) and the other party gets
 // job.contract_terminated, with job.board_changed so open boards lock. The job stays closed as hired until its client reopens it. Terminating a
-// terminated contract again returns it unchanged, whoever asks.
+// terminated contract again returns it unchanged, whoever asks; a completed one is ErrContractCompleted.
+//
+// Deliveries (D2b, D2c): under a template with an auto-accept clause, every delivery already past its
+// review deadline is first accepted by the system in the same transaction, as the round would have done.
+// When that leaves every milestone accepted the contract is completed, not terminated: the catch-up is
+// committed and the caller gets ErrContractCompleted. contract-v1 has no clause, so this never applies to it.
 func (u *ContractUsecase) Terminate(ctx context.Context, v Viewer, id uuid.UUID, reasonCode, explanation string) (*ContractView, error) {
 	reasonCode, explanation = strings.TrimSpace(reasonCode), strings.TrimSpace(explanation)
+	completedByCatchUp := false
 	err := u.locked(ctx, id, func(tx *repository.Tx, j *entity.Job, c *entity.Contract) error {
 		role := contractRole(c, &v)
 		switch {
@@ -103,6 +109,8 @@ func (u *ContractUsecase) Terminate(ctx context.Context, v Viewer, id uuid.UUID,
 			return ErrForbidden
 		case c.Status == contractTerminated:
 			return nil
+		case c.Status == contractCompleted:
+			return ErrContractCompleted
 		case c.Status != contractSigned:
 			return ErrInvalidState
 		}
@@ -110,6 +118,13 @@ func (u *ContractUsecase) Terminate(ctx context.Context, v Viewer, id uuid.UUID,
 			return err
 		}
 		now := u.now()
+		if _, err := autoAcceptOverdue(ctx, tx, j, c, now); err != nil {
+			return err
+		}
+		if c.Status == contractCompleted {
+			completedByCatchUp = true
+			return nil // commit the catch-up; nothing is terminated
+		}
 		c.TerminatedBy, c.TerminationReason, c.ClosedAt = role, reasonCode, ptr(now)
 		if err := setStatus(ctx, tx, c, contractTerminated, role, reasonCode, now); err != nil {
 			return err
@@ -139,6 +154,9 @@ func (u *ContractUsecase) Terminate(ctx context.Context, v Viewer, id uuid.UUID,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("ContractUsecase.Terminate: %w", err)
+	}
+	if completedByCatchUp {
+		return nil, fmt.Errorf("ContractUsecase.Terminate: %w", ErrContractCompleted)
 	}
 	return u.Get(ctx, &v, id)
 }

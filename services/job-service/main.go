@@ -57,7 +57,8 @@ func main() {
 		usecase.AttachmentSettings{StagingBucket: cfg.StagingBucket, AttachBucket: cfg.AttachBucket,
 			MaxBytes: cfg.AttachMaxBytes, MaxFiles: cfg.AttachMaxFiles, UploadTTL: cfg.UploadTTL,
 			RescanAfter: cfg.RescanAfter, StrikeWindow: cfg.StrikeWindow, StrikeLimit: cfg.StrikeLimit, DataKey: cfg.DataKey,
-			ModerationRetryAfter: cfg.ModerationRetryAfter})
+			ModerationRetryAfter: cfg.ModerationRetryAfter, RetentionDryRun: cfg.RetentionDryRun,
+			PendingFileRetention: cfg.PendingFileRetention, DeliveryRetention: cfg.DeliveryRetention})
 
 	proposals := usecase.NewProposalUsecase(store)
 	invitations := usecase.NewInvitationUsecase(store)
@@ -93,7 +94,10 @@ func main() {
 	}()
 	// Reminder round (plan 2026-10-22-dot3-phan-c, Q10): every ReminderInterval, safe on many pods.
 	reminders := usecase.NewReminderUsecase(store, usecase.ReminderTimings{PlanAfter: cfg.ReminderPlanAfter,
-		OverdueAfter: cfg.ReminderOverdueAfter, FinalAfter: cfg.ReminderFinalAfter, MilestoneBefore: cfg.ReminderMilestoneBefore})
+		OverdueAfter: cfg.ReminderOverdueAfter, FinalAfter: cfg.ReminderFinalAfter, MilestoneBefore: cfg.ReminderMilestoneBefore,
+		ReviewBefore: cfg.ReviewReminderBefore})
+	// Auto-acceptance runs right after it (delivery Phase 2): only templates with the clause; none today.
+	autoAccept := usecase.NewContractUsecase(store)
 	reminderDone := make(chan struct{})
 	go func() {
 		defer close(reminderDone)
@@ -102,6 +106,11 @@ func main() {
 				log.Printf("reminder round: %v", err)
 			} else if n > 0 {
 				log.Printf("reminder round: %d reminder(s) sent", n)
+			}
+			if n, err := autoAccept.AutoAccept(ctx); err != nil {
+				log.Printf("auto-accept round: %v", err)
+			} else if n > 0 {
+				log.Printf("auto-accept round: %d delivery(ies) accepted", n)
 			}
 			select {
 			case <-ctx.Done():
@@ -124,6 +133,26 @@ func main() {
 				log.Printf("moderation sweep: %v", err)
 			} else if n > 0 {
 				log.Printf("moderation sweep: %d image(s) sent again", n)
+			}
+		}
+	}()
+	// Retention round (D13): every RetentionInterval, safe on many pods; a dry run only logs counts.
+	retentionDone := make(chan struct{})
+	go func() {
+		defer close(retentionDone)
+		for {
+			if r, err := files.Retention(ctx, time.Now().UTC()); err != nil {
+				log.Printf("retention round: %v", err)
+			} else if r.DryRun && r.Due.Unsubmitted+r.Due.Delivered > 0 {
+				log.Printf("retention dry run: would remove %d unsubmitted delivery file(s) (%d bytes) and purge %d delivered file(s) (%d bytes)",
+					r.Due.Unsubmitted, r.Due.UnsubmittedBytes, r.Due.Delivered, r.Due.DeliveredBytes)
+			} else if r.Removed+r.Purged > 0 {
+				log.Printf("retention round: %d unsubmitted delivery file(s) removed, %d delivered file(s) purged", r.Removed, r.Purged)
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(cfg.RetentionInterval):
 			}
 		}
 	}()
@@ -165,7 +194,7 @@ func main() {
 	_ = app.ShutdownWithTimeout(10 * time.Second)
 	cancel() // stop the relay and the rounds before the deferred pool and publisher close under them
 	for name, done := range map[string]chan struct{}{"outbox relay": relayDone, "anchor rounds": anchorDone,
-		"reminder rounds": reminderDone, "moderation sweep": sweepDone} {
+		"reminder rounds": reminderDone, "moderation sweep": sweepDone, "retention rounds": retentionDone} {
 		select {
 		case <-done:
 		case <-time.After(10 * time.Second):

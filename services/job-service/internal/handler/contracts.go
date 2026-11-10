@@ -279,13 +279,14 @@ func (h *Handler) startPlan(c *fiber.Ctx) error {
 func (h *Handler) updateProgress(c *fiber.Ctx) error {
 	return withContract(c, func(v usecase.Viewer, id uuid.UUID) error {
 		var req struct {
-			Note         string  `json:"note"`
-			ExpectedDate *string `json:"expected_date"`
+			Note         string   `json:"note"`
+			ExpectedDate *string  `json:"expected_date"`
+			Links        []string `json:"links"`
 		}
 		if !parsed(c, &req) {
 			return nil
 		}
-		cv, err := h.Contracts.UpdateProgress(c.Context(), v, id, req.Note, req.ExpectedDate)
+		cv, err := h.Contracts.UpdateProgress(c.Context(), v, id, req.Note, req.ExpectedDate, req.Links)
 		if err != nil {
 			return fail(c, "progress update", err)
 		}

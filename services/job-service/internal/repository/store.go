@@ -194,12 +194,14 @@ func (t *Tx) CountJobsSince(ctx context.Context, clientID uuid.UUID, since time.
 // and is no strike (ruling 39). A re-scan runs only once the last scan is
 // older than rescanAfter, so a verdict that late is a signature update, not a
 // malicious upload, and does not count. Removed files still count; a verdict
-// without a scan time counts (fail-safe).
+// without a scan time counts (fail-safe). A file a moderator marked as a false
+// positive (job.strike_reviews, D16b) does not count.
 func (t *Tx) CountStrikes(ctx context.Context, accountID uuid.UUID, since time.Time, rescanAfter time.Duration) (int, error) {
 	var n int
 	if err := t.tx.QueryRow(ctx, `SELECT count(*) FROM job.attachments
 		WHERE uploaded_by = $1 AND reject_reason = 'infected' AND created_at > $2
-			AND coalesce(scanned_at, created_at) < created_at + $3::interval`,
+			AND coalesce(scanned_at, created_at) < created_at + $3::interval
+			AND NOT EXISTS (SELECT 1 FROM job.strike_reviews r WHERE r.attachment_id = attachments.id)`,
 		accountID, since, rescanAfter).Scan(&n); err != nil {
 		return 0, fmt.Errorf("Tx.CountStrikes: %w", err)
 	}
@@ -314,13 +316,14 @@ func (s *Store) FlaggedJobs(ctx context.Context, after *Cursor, limit int) ([]*e
 
 const attachmentColumns = `id, job_id, uploaded_by, filename, size_bytes, content_hash, coalesce(mime_type,''),
 	scan_status, coalesce(reject_reason,''), storage_key, scanned_at, created_at, deleted_at, purpose,
-	coalesce(moderation,''), moderation_requested_at`
+	coalesce(moderation,''), moderation_requested_at, contract_id, coalesce(milestone_seq,0), delivery_id,
+	object_purged_at IS NOT NULL`
 
 func scanAttachment(row pgx.Row) (entity.Attachment, error) {
 	var a entity.Attachment
 	err := row.Scan(&a.ID, &a.JobID, &a.UploadedBy, &a.Filename, &a.SizeBytes, &a.ContentHash, &a.MimeType,
 		&a.ScanStatus, &a.RejectReason, &a.StorageKey, &a.ScannedAt, &a.CreatedAt, &a.DeletedAt, &a.Purpose,
-		&a.Moderation, &a.ModerationRequestedAt)
+		&a.Moderation, &a.ModerationRequestedAt, &a.ContractID, &a.MilestoneSeq, &a.DeliveryID, &a.Expired)
 	return a, err
 }
 

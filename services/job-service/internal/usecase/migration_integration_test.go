@@ -67,6 +67,18 @@ func migratedDB(t *testing.T, upTo int) *pgxpool.Pool {
 			t.Fatalf("migration 15 up: %v", err)
 		}
 	}
+	// Likewise CountStrikes reads job.strike_reviews (0019, idempotent, needs only 0001 and 0003).
+	if upTo >= 3 && upTo < 19 {
+		if err := runMigration(pool, 19, "up"); err != nil {
+			t.Fatalf("migration 19 up: %v", err)
+		}
+	}
+	// and attachmentColumns reads object_purged_at (0021, idempotent) on the 0018-0020 schemas
+	if upTo >= 18 && upTo < 21 {
+		if err := runMigration(pool, 21, "up"); err != nil {
+			t.Fatalf("migration 21 up: %v", err)
+		}
+	}
 	return pool
 }
 
@@ -76,12 +88,15 @@ func migratedDB(t *testing.T, upTo int) *pgxpool.Pool {
 // test brought to an older version first.
 func migrateRest(t *testing.T, pool *pgxpool.Pool, n int) {
 	t.Helper()
-	for ; ; n++ {
-		if files, _ := filepath.Glob(filepath.Join("..", "..", "migrations", fmt.Sprintf("%04d_*.up.sql", n))); len(files) == 0 {
-			return
+	// every later migration in order; numbers may have gaps (there is no 0016)
+	files, _ := filepath.Glob(filepath.Join("..", "..", "migrations", "*.up.sql"))
+	for _, f := range files { // Glob sorts, and names start with a 4-digit number
+		var m int
+		if _, err := fmt.Sscanf(filepath.Base(f), "%04d_", &m); err != nil || m < n {
+			continue
 		}
-		if err := runMigration(pool, n, "up"); err != nil {
-			t.Fatalf("%04d up: %v", n, err)
+		if err := runMigration(pool, m, "up"); err != nil {
+			t.Fatalf("%04d up: %v", m, err)
 		}
 	}
 }
