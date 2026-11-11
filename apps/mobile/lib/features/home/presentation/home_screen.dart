@@ -15,7 +15,7 @@ import '../../marketplace/data/marketplace_preview.dart';
 import 'widgets/feature_shortcuts.dart';
 import 'widgets/featured_freelancers.dart';
 import 'widgets/hero_card.dart';
-import 'widgets/home_app_bar.dart';
+import 'widgets/home_navigation_header.dart';
 import 'widgets/home_artwork.dart';
 import 'widgets/home_icons.dart';
 import 'widgets/home_tour.dart';
@@ -35,15 +35,7 @@ class _HomeScreenState extends State<HomeScreen> {
   InboxPreview? _localInbox;
   InboxPreview get _inbox => widget.inbox ?? (_localInbox ??= InboxPreview());
 
-  final _search = TextEditingController();
   final _favourites = <String>{};
-
-  static const _categories = [
-    ('Mã nguồn', AssetKind.sourceCode),
-    ('Template', AssetKind.templateWeb),
-    ('Ứng dụng', AssetKind.mobileApp),
-    ('Workflow', AssetKind.workflow),
-  ];
 
   static const _heroRoutes = [
     RouteNames.marketplace,
@@ -95,66 +87,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
-    _search.dispose();
     _localInbox?.dispose();
     super.dispose();
   }
 
   void _open(String route) => context.push(route);
-
-  Future<void> _openSearch() async {
-    final location = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        void submit([AssetKind? kind]) => Navigator.pop(
-              sheetContext,
-              RouteNames.marketplacePath(query: _search.text, type: kind?.api),
-            );
-        return SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-                20, 0, 20, 20 + MediaQuery.viewInsetsOf(sheetContext).bottom),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('Tìm tài sản số', style: AppTypography.headingMD),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _search,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: (_) => submit(),
-                  decoration: InputDecoration(
-                    hintText: 'Tìm mã nguồn, template, ứng dụng…',
-                    prefixIcon: const Icon(HomeIcons.search),
-                    suffixIcon: IconButton(
-                      tooltip: 'Tìm trong Marketplace',
-                      onPressed: submit,
-                      icon: const Icon(HomeIcons.arrowRight),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 7,
-                  children: [
-                    for (final (label, kind) in _categories)
-                      ActionChip(
-                          label: Text(label), onPressed: () => submit(kind)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-    if (mounted && location != null) _open(location);
-  }
 
   void _openFreelancers() => showModalBottomSheet<void>(
         context: context,
@@ -180,7 +117,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final shellScaffold = Scaffold.maybeOf(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(
           statusBarColor: Colors.transparent,
@@ -207,28 +143,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ListenableBuilder(
-                        listenable: _inbox,
-                        builder: (context, _) => HomeAppBar(
-                          hasUnreadNotifications:
-                              _inbox.unreadNotifications > 0,
-                          onOpenNotifications: () =>
-                              _open(RouteNames.notifications),
-                          onSearch: _openSearch,
-                          onOpenOrders: () => _open(RouteNames.orders),
-                          onOpenMenu: shellScaffold?.openEndDrawer,
-                        ),
-                      ),
+                      HomeNavigationHeader(inbox: _inbox, tourTargets: true),
                       HeroCard(
                           key: HomeTour.hero,
                           onExplorePressed: (page) => _open(_heroRoutes[page])),
                       const SizedBox(height: 10),
-                      FeatureShortcuts(key: HomeTour.shortcuts, onTap: _open),
-                      const SizedBox(height: 11),
                       _HomeActions(
                         onHire: () => _open(RouteNames.jobCreate),
                         onBuy: () => _open(RouteNames.marketplace),
                       ),
+                      const SizedBox(height: 11),
+                      FeatureShortcuts(key: HomeTour.shortcuts, onTap: _open),
                       const SizedBox(height: 8),
                       _HomeSection(
                         key: HomeTour.featured,

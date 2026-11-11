@@ -10,7 +10,9 @@ import 'package:freelance_digital_mobile/features/home/presentation/widgets/bott
 import 'package:freelance_digital_mobile/features/home/presentation/widgets/hero_card.dart';
 import 'package:freelance_digital_mobile/features/home/presentation/widgets/feature_shortcuts.dart';
 import 'package:freelance_digital_mobile/features/home/presentation/widgets/home_icons.dart';
+import 'package:freelance_digital_mobile/features/home/presentation/widgets/home_app_bar.dart';
 import 'package:freelance_digital_mobile/features/home/presentation/widgets/project_card.dart';
+import 'package:freelance_digital_mobile/shared/widgets/prova_logo.dart';
 
 GoRouter _router() => createAppRouter(initialLocation: RouteNames.home);
 
@@ -61,6 +63,10 @@ void main() {
         findsNothing);
     expect(find.text('Thuê Freelancer'), findsOneWidget);
     expect(find.text('Mua tài sản số'), findsOneWidget);
+    for (final label in ['Thuê Freelancer', 'Mua tài sản số']) {
+      expect(tester.getRect(find.text(label)).bottom,
+          lessThan(tester.getRect(shortcuts).top));
+    }
     expect(find.text('Tài sản số nổi bật'), findsOneWidget);
     expect(find.byType(ProjectCard), findsNWidgets(3));
     expect(find.text('890.000đ'), findsOneWidget);
@@ -158,6 +164,99 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getSize(drawer).width, 360);
   });
+
+  testWidgets('Home, Explore and Wallet share working glass header actions',
+      (tester) async {
+    final router = _router();
+    await _pumpHome(tester, router);
+    final initialSearchX = tester.getCenter(find.byTooltip('Tìm kiếm')).dx;
+
+    for (final (label, route) in [
+      ('Khám phá', RouteNames.jobs),
+      ('Ví', RouteNames.wallet),
+      ('Trang chủ', RouteNames.home),
+    ]) {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, route);
+      expect(find.byType(HomeAppBar), findsOneWidget);
+      expect(find.byType(ProvaWordmark), findsOneWidget);
+      expect(tester.getCenter(find.byTooltip('Tìm kiếm')).dx, initialSearchX);
+      for (final (tooltip, icon) in [
+        ('Tìm kiếm', HomeIcons.search),
+        ('Đơn hàng của tôi', HomeIcons.shoppingCart),
+        ('Thông báo', HomeIcons.bell),
+        ('Menu Trang chủ', HomeIcons.menu),
+      ]) {
+        final button = find.byTooltip(tooltip);
+        final glyph = find.descendant(of: button, matching: find.byIcon(icon));
+        expect(tester.getSize(button), const Size.square(44));
+        expect(tester.getCenter(button), tester.getCenter(glyph));
+        expect(tester.widget<Icon>(glyph).color, AppColors.textOnDark);
+      }
+
+      await tester.tap(find.byTooltip('Menu Trang chủ'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Drawer), findsOneWidget);
+      expect(tester.getRect(find.byType(Drawer)).right, 354);
+      await tester.tap(find.byTooltip('Đóng menu'));
+      await tester.pumpAndSettle();
+
+      for (final (tooltip, destination) in [
+        ('Đơn hàng của tôi', RouteNames.orders),
+        ('Thông báo', RouteNames.notifications),
+      ]) {
+        await tester.tap(find.byTooltip(tooltip));
+        await tester.pumpAndSettle();
+        expect(router.state.uri.path, destination);
+        router.pop();
+        await tester.pumpAndSettle();
+        expect(router.state.uri.path, route);
+      }
+
+      await tester.tap(find.byTooltip('Tìm kiếm'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.descendant(
+              of: find.byType(BottomSheet), matching: find.byType(TextField)),
+          'workflow');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(router.state.uri.toString(),
+          RouteNames.marketplacePath(query: 'workflow'));
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, route);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  for (final route in [RouteNames.jobs, RouteNames.walletHistory]) {
+    testWidgets('Shared header fits $route on a narrow phone with large text',
+        (tester) async {
+      final router = createAppRouter(initialLocation: route);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _pumpHome(tester, router, size: const Size(320, 568));
+      final header = tester.getRect(find.byType(HomeAppBar));
+      for (final label in [
+        'Tìm kiếm',
+        'Đơn hàng của tôi',
+        'Thông báo',
+        'Menu Trang chủ'
+      ]) {
+        final button = tester.getRect(find.byTooltip(label));
+        expect(button.size, const Size.square(44));
+        expect(header.contains(button.center), isTrue);
+        expect(button.right, lessThanOrEqualTo(320));
+      }
+      await tester.tap(find.byTooltip('Menu Trang chủ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Đóng menu'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('Home categories open Marketplace and assets open their detail',
       (tester) async {

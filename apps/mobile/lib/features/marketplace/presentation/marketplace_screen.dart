@@ -5,7 +5,6 @@ import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/config/theme/ref_tokens.dart';
 import '../../../core/router/route_names.dart';
-import '../../../core/utils/responsive.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/ref_widgets.dart';
 import '../../home/presentation/widgets/bottom_nav_bar.dart';
@@ -84,10 +83,13 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     final rows = (hits.length / 2).ceil();
     return Scaffold(
       backgroundColor: AppColors.surfaceSecondary,
-      bottomNavigationBar: HomeBottomNav(
-        scale: context.responsive.scaleFor(354),
-        currentIndex: 1,
-        onTap: _openTab,
+      bottomNavigationBar: ListenableBuilder(
+        listenable: widget.inbox,
+        builder: (context, _) => HomeBottomNav(
+          currentIndex: 1,
+          unreadMessages: widget.inbox.unreadMessages,
+          onTap: _openTab,
+        ),
       ),
       body: Align(
         alignment: Alignment.topCenter,

@@ -188,7 +188,8 @@ List<RouteBase> _routes(
         ]),
         StatefulShellBranch(routes: [
           GoRoute(
-              path: RouteNames.jobs, builder: (_, __) => const JobListScreen()),
+              path: RouteNames.jobs,
+              builder: (_, __) => JobListScreen(inbox: inbox)),
         ]),
         StatefulShellBranch(routes: [
           GoRoute(

@@ -118,8 +118,12 @@ class ProvaSideRightMenu extends StatelessWidget {
             alignment: AlignmentDirectional.centerStart,
             child: TextButton(
               onPressed: () {
+                final shellContext = Scaffold.of(context).context;
                 close();
-                HomeTour.start(context);
+                context.go(RouteNames.home);
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (shellContext.mounted) HomeTour.start(shellContext);
+                });
               },
               style: TextButton.styleFrom(
                 minimumSize: const Size(44, 44),

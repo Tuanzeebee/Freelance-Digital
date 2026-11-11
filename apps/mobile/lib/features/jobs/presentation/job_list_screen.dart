@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/router/route_names.dart';
 import '../../home/presentation/widgets/home_icons.dart';
+import '../../home/presentation/widgets/home_navigation_header.dart';
+import '../../inbox/data/inbox_preview.dart';
 import '../data/job_preview.dart';
 import 'widgets/jobs_ui.dart';
 
 class JobListScreen extends StatefulWidget {
-  const JobListScreen({super.key});
+  const JobListScreen({super.key, required this.inbox});
+  final InboxPreview inbox;
   @override
   State<JobListScreen> createState() => _JobListScreenState();
 }
@@ -35,6 +38,7 @@ class _JobListScreenState extends State<JobListScreen> {
           (!_savedOnly || _saved.contains(job));
     }).toList();
     return JobsPage(
+        appBar: ProvaTabAppBar(inbox: widget.inbox),
         title: 'Danh sách Job',
         subtitle: 'Khám phá các cơ hội freelance phù hợp với kỹ năng của bạn',
         showBack: false,

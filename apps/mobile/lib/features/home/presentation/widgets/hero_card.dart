@@ -122,7 +122,7 @@ class _HeroCardState extends State<HeroCard> {
                                 horizontal: 8, vertical: 3),
                             child:
                                 Row(mainAxisSize: MainAxisSize.min, children: [
-                              const Icon(HomeIcons.store,
+                              const Icon(HomeIcons.circleCheck,
                                   color: Colors.white, size: 13),
                               const SizedBox(width: 4),
                               Flexible(

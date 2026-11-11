@@ -56,6 +56,7 @@ class JobsPage extends StatelessWidget {
       required this.children,
       this.action,
       this.headingArt,
+      this.appBar,
       this.showBack = true});
   final String title;
   final String subtitle;
@@ -63,6 +64,7 @@ class JobsPage extends StatelessWidget {
   final Widget? action;
   final Widget? headingArt;
   final bool showBack;
+  final PreferredSizeWidget? appBar;
 
   @override
   Widget build(BuildContext context) {
@@ -72,6 +74,7 @@ class JobsPage extends StatelessWidget {
           statusBarColor: Colors.transparent,
           systemNavigationBarColor: Colors.white),
       child: Scaffold(
+        appBar: appBar,
         backgroundColor: Colors.white,
         body: Container(
           decoration: const BoxDecoration(
@@ -85,43 +88,47 @@ class JobsPage extends StatelessWidget {
             child: SingleChildScrollView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: EdgeInsets.only(
-                  top: math.max(48 * s, MediaQuery.paddingOf(context).top),
+                  top: appBar == null
+                      ? math.max(48 * s, MediaQuery.paddingOf(context).top)
+                      : 0,
                   bottom: action == null
                       ? MediaQuery.paddingOf(context).bottom + 18 * s
                       : 16 * s),
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SizedBox(
-                        height: 48 * s,
-                        child: Stack(
-                            clipBehavior: Clip.none,
-                            alignment: Alignment.center,
-                            children: [
-                              if (headingArt != null)
-                                Positioned(
-                                    right: 0, top: 6 * s, child: headingArt!),
-                              if (showBack)
-                                Positioned(
-                                    left: 10 * s,
-                                    child: IconButton(
-                                        tooltip: 'Quay lại',
-                                        icon: Icon(Icons.arrow_back_rounded,
-                                            size: 20 * s, color: JobsStyle.ink),
-                                        onPressed: () {
-                                          if (context.canPop()) {
-                                            context.pop();
-                                          } else {
-                                            context.go(RouteNames.home);
-                                          }
-                                        })),
-                              ProvaWordmark(
-                                markSize: 32 * s,
-                                textStyle: JobsStyle.text(24),
-                                proColor: JobsStyle.ink,
-                                vaColor: JobsStyle.blue,
-                              ),
-                            ])),
+                    if (appBar == null)
+                      SizedBox(
+                          height: 48 * s,
+                          child: Stack(
+                              clipBehavior: Clip.none,
+                              alignment: Alignment.center,
+                              children: [
+                                if (headingArt != null)
+                                  Positioned(
+                                      right: 0, top: 6 * s, child: headingArt!),
+                                if (showBack)
+                                  Positioned(
+                                      left: 10 * s,
+                                      child: IconButton(
+                                          tooltip: 'Quay lại',
+                                          icon: Icon(Icons.arrow_back_rounded,
+                                              size: 20 * s,
+                                              color: JobsStyle.ink),
+                                          onPressed: () {
+                                            if (context.canPop()) {
+                                              context.pop();
+                                            } else {
+                                              context.go(RouteNames.home);
+                                            }
+                                          })),
+                                ProvaWordmark(
+                                  markSize: 32 * s,
+                                  textStyle: JobsStyle.text(24),
+                                  proColor: JobsStyle.ink,
+                                  vaColor: JobsStyle.blue,
+                                ),
+                              ])),
                     Stack(children: [
                       Padding(
                           padding: EdgeInsets.fromLTRB(24 * s, 7 * s,

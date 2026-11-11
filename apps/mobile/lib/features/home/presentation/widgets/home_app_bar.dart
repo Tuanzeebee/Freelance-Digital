@@ -23,6 +23,7 @@ class HomeAppBar extends StatelessWidget {
     this.onSearch,
     this.onOpenOrders,
     this.onOpenMenu,
+    this.tourTargets = true,
   });
 
   final double scale;
@@ -33,6 +34,7 @@ class HomeAppBar extends StatelessWidget {
   final VoidCallback? onSearch;
   final VoidCallback? onOpenOrders;
   final VoidCallback? onOpenMenu;
+  final bool tourTargets;
 
   @override
   Widget build(BuildContext context) {
@@ -62,26 +64,26 @@ class HomeAppBar extends StatelessWidget {
                 spacing: AppSpacing.sm,
                 children: [
                   _HomeHeaderAction(
-                    key: HomeTour.search,
+                    key: tourTargets ? HomeTour.search : null,
                     icon: HomeIcons.search,
                     label: 'Tìm kiếm',
                     onTap: onSearch,
                   ),
                   _HomeHeaderAction(
-                    key: HomeTour.orders,
+                    key: tourTargets ? HomeTour.orders : null,
                     icon: HomeIcons.shoppingCart,
                     label: 'Đơn hàng của tôi',
                     onTap: onOpenOrders,
                   ),
                   _HomeHeaderAction(
-                    key: HomeTour.bell,
+                    key: tourTargets ? HomeTour.bell : null,
                     icon: HomeIcons.bell,
                     label: 'Thông báo',
                     hasUnread: hasUnreadNotifications,
                     onTap: onOpenNotifications,
                   ),
                   _HomeHeaderAction(
-                    key: HomeTour.menu,
+                    key: tourTargets ? HomeTour.menu : null,
                     icon: HomeIcons.menu,
                     label: 'Menu Trang chủ',
                     onTap: onOpenMenu,

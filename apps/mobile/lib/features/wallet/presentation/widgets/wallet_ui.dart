@@ -2,11 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/config/theme/app_radius.dart';
-import '../../../../core/config/theme/app_typography.dart';
 import '../../../../core/config/theme/ref_tokens.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../shared/widgets/app_text.dart';
-import '../../../../shared/widgets/prova_logo.dart';
+import '../../../home/presentation/widgets/home_navigation_header.dart';
 import '../../../inbox/data/inbox_preview.dart';
 
 class WalletFrame extends StatelessWidget {
@@ -29,34 +28,7 @@ class WalletFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: RefTokens.tonalBg,
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          centerTitle: false,
-          titleSpacing: 18,
-          toolbarHeight: 54,
-          scrolledUnderElevation: 0,
-          backgroundColor: RefTokens.tonalBg,
-          title: const ProvaWordmark(
-              markSize: 28, textStyle: AppTypography.headingLG),
-          actions: [
-            ListenableBuilder(
-              listenable: inbox,
-              builder: (_, __) => NotificationBell(
-                hasUnread: inbox.unreadNotifications > 0,
-                onTap: () => context.push(RouteNames.notifications),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Hồ sơ cá nhân',
-              onPressed: () => context.go(RouteNames.profile),
-              icon: const CircleAvatar(
-                radius: 15,
-                backgroundImage: AssetImage('assets/images/profiles/minh.png'),
-              ),
-            ),
-            const SizedBox(width: 6),
-          ],
-        ),
+        appBar: ProvaTabAppBar(inbox: inbox),
         body: SafeArea(
           top: false,
           bottom: false,

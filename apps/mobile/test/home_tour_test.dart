@@ -6,6 +6,32 @@ import 'package:freelance_digital_mobile/core/router/route_names.dart';
 import 'package:freelance_digital_mobile/features/home/presentation/widgets/home_tour.dart';
 
 void main() {
+  for (final route in [RouteNames.jobs, RouteNames.wallet]) {
+    testWidgets('The shared drawer starts the Home tour from $route',
+        (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final router = createAppRouter(initialLocation: route);
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+          MaterialApp.router(theme: AppTheme.light(), routerConfig: router));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Menu Trang chủ'));
+      await tester.pumpAndSettle();
+      final guide = find.text('Hướng dẫn sử dụng');
+      await tester.ensureVisible(guide);
+      await tester.pumpAndSettle();
+      await tester.tap(guide);
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, RouteNames.home);
+      expect(find.text('1/10'), findsOneWidget);
+      await tester.tap(find.text('Bỏ qua'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('Home tour opens once, walks every step and closes',
       (tester) async {
     tester.view.physicalSize = const Size(354, 817);

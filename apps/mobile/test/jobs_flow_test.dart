@@ -17,7 +17,7 @@ Future<void> open(WidgetTester tester, String route,
 }
 
 void main() {
-  for (final route in ['/jobs/new', '/jobs/matching', '/jobs', '/jobs/apply']) {
+  for (final route in ['/jobs/new', '/jobs/matching', '/jobs/apply']) {
     testWidgets('$route displays the shared Prova logo centered in its header',
         (tester) async {
       await open(tester, route);

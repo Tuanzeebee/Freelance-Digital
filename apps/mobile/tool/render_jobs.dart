@@ -1,5 +1,4 @@
 // Run: flutter test --no-pub tool/render_jobs.dart
-import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -7,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freelance_digital_mobile/core/config/theme/app_typography.dart';
+import 'package:freelance_digital_mobile/features/inbox/data/inbox_preview.dart';
 import 'package:freelance_digital_mobile/features/jobs/data/job_preview.dart';
 import 'package:freelance_digital_mobile/features/jobs/presentation/ai_matching_screen.dart';
 import 'package:freelance_digital_mobile/features/jobs/presentation/create_job_screen.dart';
@@ -19,40 +19,28 @@ void main() {
   testWidgets('Render reference screens for visual inspection', (tester) async {
     await loadAppFonts(tester);
     debugPrint('Preview font loaded');
-    final artworkBytes = await tester
-        .runAsync(() => rootBundle.load('assets/images/jobs_reference.png'));
     final iconBytes = await tester
         .runAsync(() => rootBundle.load('fonts/MaterialIcons-Regular.otf'));
-    final manifestBytes =
-        await tester.runAsync(() => rootBundle.load('AssetManifest.bin'));
-    debugPrint('Preview assets loaded');
-    tester.binding.defaultBinaryMessenger
-        .setMockMessageHandler('flutter/assets', (message) {
-      final asset = utf8.decode(message!.buffer.asUint8List());
-      if (asset == 'assets/images/jobs_reference.png') {
-        return Future.value(artworkBytes);
-      }
-      if (asset == 'fonts/MaterialIcons-Regular.otf') {
-        return Future.value(iconBytes);
-      }
-      if (asset == 'AssetManifest.bin') return Future.value(manifestBytes);
-      return Future.value(null);
-    });
     await tester.runAsync(() async {
       // Material glyphs are not automatically loaded by Flutter widget tests.
       final icons = FontLoader('MaterialIcons');
       icons.addFont(Future.value(iconBytes!));
       await icons.load();
+      final lucide = FontLoader('LucideHome')
+        ..addFont(rootBundle.load('assets/fonts/LucideHome.ttf'));
+      await lucide.load();
     });
     debugPrint('Preview icons loaded');
     tester.view.physicalSize = const Size(384, 892);
     tester.view.devicePixelRatio = 1;
     tester.view.padding = const FakeViewPadding(top: 48);
     addTearDown(tester.view.reset);
+    final inbox = InboxPreview();
+    addTearDown(inbox.dispose);
     final screens = <(String, Widget)>[
       ('create-job', const CreateJobScreen()),
       ('ai-matching', const AiMatchingScreen()),
-      ('jobs', const JobListScreen()),
+      ('jobs', JobListScreen(inbox: inbox)),
       ('application', JobApplicationScreen(job: JobPreview.samples.first)),
     ];
     for (final (name, screen) in screens) {
