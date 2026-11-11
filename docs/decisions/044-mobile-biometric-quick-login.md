@@ -1,4 +1,4 @@
-# ADR-043 — Mobile biometric quick login
+# ADR-044 — Mobile biometric quick login
 
 Date: 2026-11-11 · Status: accepted for implementation
 

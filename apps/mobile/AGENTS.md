@@ -5,7 +5,7 @@ Viết hoặc sửa widget: đọc `DESIGN.md` trong thư mục này trước.
 
 ## Trạng thái
 
-Các màn nghiệp vụ vẫn dùng dữ liệu mẫu tại máy; đăng job, mời, xác minh, upload và ví vẫn là UI preview. Riêng đăng nhập email OTP/MFA và đăng nhập nhanh sinh trắc học nối API Gateway khi cấu hình `PROVA_API_BASE_URL` (HTTPS origin). Không có cấu hình thì giữ selector/form preview, không tạo phiên giả. Sửa auth, lưu phiên hoặc đăng xuất: đọc `docs/decisions/043-mobile-biometric-quick-login.md` ở gốc repo và mục Quick login trong `README.md`.
+Các màn nghiệp vụ vẫn dùng dữ liệu mẫu tại máy; đăng job, mời, xác minh, upload và ví vẫn là UI preview. Riêng đăng nhập email OTP/MFA và đăng nhập nhanh sinh trắc học nối API Gateway khi cấu hình `PROVA_API_BASE_URL` (HTTPS origin). Không có cấu hình thì giữ selector/form preview, không tạo phiên giả. Sửa auth, lưu phiên hoặc đăng xuất: đọc `docs/decisions/044-mobile-biometric-quick-login.md` ở gốc repo và mục Quick login trong `README.md`.
 
 ## Stack đang chạy
 

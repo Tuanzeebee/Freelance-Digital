@@ -45,7 +45,7 @@ Android native configuration is included (`FlutterFragmentActivity`, AppCompat t
 
 Checks: `flutter test`, `flutter analyze --no-pub`, `flutter test --no-pub tool/render_quick_login.dart`. Captures are in `output/mobile-quick-login/` at the repo root. Widget tests use a fake Gateway and storage; they do not prove physical fingerprint recognition. Before release, verify OTP delivery, enrollment, cancel, lockout, rotation, expiry and logout on a real Android device with the configured Gateway.
 
-Implementation decision: [ADR-043](../../docs/decisions/043-mobile-biometric-quick-login.md). Package configuration follows the official [local_auth](https://pub.dev/packages/local_auth) and [flutter_secure_storage](https://pub.dev/packages/flutter_secure_storage) documentation.
+Implementation decision: [ADR-044](../../docs/decisions/044-mobile-biometric-quick-login.md). Package configuration follows the official [local_auth](https://pub.dev/packages/local_auth) and [flutter_secure_storage](https://pub.dev/packages/flutter_secure_storage) documentation.
 
 ## Android
 
