@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/common/hexutil"
 	"github.com/ethereum/go-ethereum/core/types"
@@ -126,5 +127,75 @@ func TestAnchor_BadRequestOrShutdown(t *testing.T) {
 	cancel()
 	if _, err := a.Anchor(ctx, Requested{BatchID: "b", MerkleRoot: root(0), LeafCount: 1}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("shutdown must redeliver, got %v", err)
+	}
+}
+
+// staleClient answers PendingNonceAt with a fixed value, like a node whose pool
+// has not promoted the last tx yet, and rejects a reused nonce like geth does.
+type staleClient struct {
+	pending uint64
+	fail    bool
+	sent    map[uint64]bool
+}
+
+func (c *staleClient) PendingNonceAt(context.Context, common.Address) (uint64, error) {
+	return c.pending, nil
+}
+func (c *staleClient) SuggestGasTipCap(context.Context) (*big.Int, error) { return big.NewInt(1), nil }
+func (c *staleClient) HeaderByNumber(context.Context, *big.Int) (*types.Header, error) {
+	return &types.Header{BaseFee: big.NewInt(1)}, nil
+}
+func (c *staleClient) SendTransaction(_ context.Context, tx *types.Transaction) error {
+	if c.fail {
+		return errors.New("nonce too low")
+	}
+	if c.sent[tx.Nonce()] {
+		return errors.New("replacement transaction underpriced")
+	}
+	c.sent[tx.Nonce()] = true
+	return nil
+}
+func (c *staleClient) TransactionReceipt(context.Context, common.Hash) (*types.Receipt, error) {
+	return nil, ethereum.NotFound
+}
+func (c *staleClient) BlockNumber(context.Context) (uint64, error) { return 0, nil }
+
+func newStaleAnchorer(t *testing.T, c *staleClient) *Anchorer {
+	t.Helper()
+	key, _ := crypto.GenerateKey()
+	a, err := New(c, hexutil.Encode(crypto.FromECDSA(key)), big.NewInt(1337), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.RetryBase = time.Millisecond
+	return a
+}
+
+func TestAnchorSend_StalePendingNonce_UsesNextLocalNonce(t *testing.T) {
+	c := &staleClient{pending: 5, sent: map[uint64]bool{}}
+	a := newStaleAnchorer(t, c)
+	for want := uint64(5); want <= 7; want++ {
+		tx, err := a.send(context.Background(), common.FromHex(root(0)))
+		if err != nil || tx.Nonce() != want {
+			t.Fatalf("send with a stale pending nonce: got %v %v, want nonce %d", tx, err, want)
+		}
+	}
+}
+
+func TestAnchorSend_AfterSendError_ResyncsNonceFromNode(t *testing.T) {
+	c := &staleClient{pending: 5, sent: map[uint64]bool{}}
+	a := newStaleAnchorer(t, c)
+	if _, err := a.send(context.Background(), common.FromHex(root(0))); err != nil {
+		t.Fatal(err)
+	}
+	c.fail = true
+	if _, err := a.send(context.Background(), common.FromHex(root(1))); err == nil {
+		t.Fatal("want the send error")
+	}
+	// tx 5 left the pool: the node says 5 again, and the next send must fill that gap, not use 6
+	c.fail, c.sent = false, map[uint64]bool{}
+	tx, err := a.send(context.Background(), common.FromHex(root(2)))
+	if err != nil || tx.Nonce() != 5 {
+		t.Fatalf("after a send error the nonce must come from the node: got %v %v", tx, err)
 	}
 }
