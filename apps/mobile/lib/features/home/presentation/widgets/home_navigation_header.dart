@@ -48,14 +48,18 @@ class _HomeNavigationHeaderState extends State<HomeNavigationHeader> {
       showDragHandle: true,
       builder: (sheetContext) {
         void submit([AssetKind? kind]) => Navigator.pop(
-              sheetContext,
-              RouteNames.marketplacePath(query: _search.text, type: kind?.api),
-            );
+          sheetContext,
+          RouteNames.marketplacePath(query: _search.text, type: kind?.api),
+        );
         return SafeArea(
           top: false,
           child: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(
-                20, 0, 20, 20 + MediaQuery.viewInsetsOf(sheetContext).bottom),
+              20,
+              0,
+              20,
+              20 + MediaQuery.viewInsetsOf(sheetContext).bottom,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
@@ -82,7 +86,9 @@ class _HomeNavigationHeaderState extends State<HomeNavigationHeader> {
                   children: [
                     for (final (label, kind) in _categories)
                       ActionChip(
-                          label: Text(label), onPressed: () => submit(kind)),
+                        label: Text(label),
+                        onPressed: () => submit(kind),
+                      ),
                   ],
                 ),
               ],
@@ -96,21 +102,19 @@ class _HomeNavigationHeaderState extends State<HomeNavigationHeader> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: widget.inbox,
-        builder: (context, _) => HomeAppBar(
-          tourTargets: widget.tourTargets,
-          hasUnreadNotifications: widget.inbox.unreadNotifications > 0,
-          onOpenNotifications: () => context.push(RouteNames.notifications),
-          onSearch: _openSearch,
-          onOpenOrders: () => context.push(RouteNames.orders),
-          onOpenMenu: () {
-            // Nested feature Scaffolds do not own the shell's end drawer.
-            context
-                .findRootAncestorStateOfType<ScaffoldState>()
-                ?.openEndDrawer();
-          },
-        ),
-      );
+    listenable: widget.inbox,
+    builder: (context, _) => HomeAppBar(
+      tourTargets: widget.tourTargets,
+      hasUnreadNotifications: widget.inbox.unreadNotifications > 0,
+      onOpenNotifications: () => context.push(RouteNames.notifications),
+      onSearch: _openSearch,
+      onOpenOrders: () => context.push(RouteNames.orders),
+      onOpenMenu: () {
+        // Nested feature Scaffolds do not own the shell's end drawer.
+        context.findRootAncestorStateOfType<ScaffoldState>()?.openEndDrawer();
+      },
+    ),
+  );
 }
 
 /// Gives white glass actions the same blue backdrop on light feature pages.
@@ -124,23 +128,21 @@ class ProvaTabAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: preferredSize.height + MediaQuery.paddingOf(context).top,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.asset(
-              'assets/images/home/background.png',
-              fit: BoxFit.cover,
-              alignment: Alignment.topCenter,
-              excludeFromSemantics: true,
-            ),
-            SafeArea(
-              bottom: false,
-              child: ResponsiveCenter(
-                child: HomeNavigationHeader(inbox: inbox),
-              ),
-            ),
-          ],
+    height: preferredSize.height + MediaQuery.paddingOf(context).top,
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.asset(
+          'assets/images/home/background.png',
+          fit: BoxFit.cover,
+          alignment: Alignment.topCenter,
+          excludeFromSemantics: true,
         ),
-      );
+        SafeArea(
+          bottom: false,
+          child: ResponsiveCenter(child: HomeNavigationHeader(inbox: inbox)),
+        ),
+      ],
+    ),
+  );
 }

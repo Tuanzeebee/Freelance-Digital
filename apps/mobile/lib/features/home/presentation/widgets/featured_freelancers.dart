@@ -20,20 +20,20 @@ class FreelancerPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        constraints: const BoxConstraints(minHeight: 44),
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.89),
-          borderRadius: AppRadius.cardMD,
-          boxShadow: AppShadows.card,
-        ),
-        child: Row(children: [
-          SizedBox.square(
-            dimension: 33,
-            child: Stack(children: [
-              Positioned.fill(
-                child: ClipOval(child: HomeArtwork(avatar)),
-              ),
+    constraints: const BoxConstraints(minHeight: 44),
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: 0.89),
+      borderRadius: AppRadius.cardMD,
+      boxShadow: AppShadows.card,
+    ),
+    child: Row(
+      children: [
+        SizedBox.square(
+          dimension: 33,
+          child: Stack(
+            children: [
+              Positioned.fill(child: ClipOval(child: HomeArtwork(avatar))),
               Positioned(
                 right: 0,
                 bottom: 0,
@@ -47,26 +47,37 @@ class FreelancerPill extends StatelessWidget {
                   ),
                 ),
               ),
-            ]),
+            ],
           ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(name,
-                    style: AppTypography.labelSM.copyWith(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w600)),
-                Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.star_rounded,
-                      size: 12, color: AppColors.warning),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                name,
+                style: AppTypography.labelSM.copyWith(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.star_rounded,
+                    size: 12,
+                    color: AppColors.warning,
+                  ),
                   const SizedBox(width: 2),
                   Flexible(child: Text(rating, style: AppTypography.labelSM)),
-                ]),
-              ],
-            ),
+                ],
+              ),
+            ],
           ),
-        ]),
-      );
+        ),
+      ],
+    ),
+  );
 }

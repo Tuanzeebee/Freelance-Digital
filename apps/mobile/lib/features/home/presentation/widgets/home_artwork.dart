@@ -10,9 +10,6 @@ class HomeArtwork extends StatelessWidget {
   static const directory = 'assets/images/home';
 
   @override
-  Widget build(BuildContext context) => Image.asset(
-        '$directory/$file.png',
-        fit: fit,
-        excludeFromSemantics: true,
-      );
+  Widget build(BuildContext context) =>
+      Image.asset('$directory/$file.png', fit: fit, excludeFromSemantics: true);
 }

@@ -10,8 +10,12 @@ import 'widgets/prova_side_right_menu.dart';
 
 /// Bottom-nav frame for the five tab roots.
 class MainShell extends StatelessWidget {
-  const MainShell(
-      {super.key, required this.shell, required this.inbox, this.auth});
+  const MainShell({
+    super.key,
+    required this.shell,
+    required this.inbox,
+    this.auth,
+  });
 
   final StatefulNavigationShell shell;
   final InboxPreview inbox;
@@ -35,9 +39,11 @@ class MainShell extends StatelessWidget {
           unreadMessages: inbox.unreadMessages,
           onTap: (target) {
             // Re-tapping the active tab returns it to its root.
-            shell.goBranch(target,
-                initialLocation:
-                    target == branch || target == HomeBottomNav.moreIndex);
+            shell.goBranch(
+              target,
+              initialLocation:
+                  target == branch || target == HomeBottomNav.moreIndex,
+            );
           },
         ),
       ),

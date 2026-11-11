@@ -25,7 +25,11 @@ class FeatureShortcuts extends StatelessWidget {
     final textScale = MediaQuery.textScalerOf(context).scale(1);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xs, 0, AppSpacing.xs, AppSpacing.xs),
+        AppSpacing.xs,
+        0,
+        AppSpacing.xs,
+        AppSpacing.xs,
+      ),
       child: AdaptiveRow(
         gap: AppSpacing.sm,
         minItemWidth: 76.0 * textScale.clamp(1.0, 3.0),
@@ -35,8 +39,9 @@ class FeatureShortcuts extends StatelessWidget {
               color: AppColors.surface.withValues(alpha: 0.88),
               shape: RoundedRectangleBorder(
                 borderRadius: AppRadius.cardSM,
-                side:
-                    BorderSide(color: AppColors.primary.withValues(alpha: 0.2)),
+                side: BorderSide(
+                  color: AppColors.primary.withValues(alpha: 0.2),
+                ),
               ),
               child: InkWell(
                 borderRadius: AppRadius.cardSM,
@@ -45,7 +50,9 @@ class FeatureShortcuts extends StatelessWidget {
                   constraints: const BoxConstraints(minHeight: 80),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.xs, vertical: AppSpacing.sm),
+                      horizontal: AppSpacing.xs,
+                      vertical: AppSpacing.sm,
+                    ),
                     child: Column(
                       children: [
                         Icon(icon, size: 22, color: AppColors.primary),

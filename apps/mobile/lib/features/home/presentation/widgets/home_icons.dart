@@ -7,20 +7,32 @@ import 'package:flutter/widgets.dart';
 abstract final class HomeIcons {
   static const _font = 'LucideHome';
 
-  static const arrowLeft =
-      IconData(0xe04c, fontFamily: _font, matchTextDirection: true);
-  static const arrowRight =
-      IconData(0xe04d, fontFamily: _font, matchTextDirection: true);
+  static const arrowLeft = IconData(
+    0xe04c,
+    fontFamily: _font,
+    matchTextDirection: true,
+  );
+  static const arrowRight = IconData(
+    0xe04d,
+    fontFamily: _font,
+    matchTextDirection: true,
+  );
   static const bell = IconData(0xe05d, fontFamily: _font);
   static const box = IconData(0xe065, fontFamily: _font);
   static const calendar = IconData(0xe067, fontFamily: _font);
   static const brainCircuit = IconData(0xe3ca, fontFamily: _font);
   static const briefcase = IconData(0xe5d9, fontFamily: _font);
   static const chart = IconData(0xe06e, fontFamily: _font);
-  static const chevronLeft =
-      IconData(0xe072, fontFamily: _font, matchTextDirection: true);
-  static const chevronRight =
-      IconData(0xe073, fontFamily: _font, matchTextDirection: true);
+  static const chevronLeft = IconData(
+    0xe072,
+    fontFamily: _font,
+    matchTextDirection: true,
+  );
+  static const chevronRight = IconData(
+    0xe073,
+    fontFamily: _font,
+    matchTextDirection: true,
+  );
   static const circleCheck = IconData(0xe225, fontFamily: _font);
   static const circleX = IconData(0xe088, fontFamily: _font);
   static const clock = IconData(0xe08b, fontFamily: _font);
@@ -36,8 +48,11 @@ abstract final class HomeIcons {
   static const house = IconData(0xe0f8, fontFamily: _font);
   static const image = IconData(0xe0f9, fontFamily: _font);
   static const layers = IconData(0xe52d, fontFamily: _font);
-  static const logOut =
-      IconData(0xe111, fontFamily: _font, matchTextDirection: true);
+  static const logOut = IconData(
+    0xe111,
+    fontFamily: _font,
+    matchTextDirection: true,
+  );
   static const menu = IconData(0xe118, fontFamily: _font);
   static const message = IconData(0xe11a, fontFamily: _font);
   static const messageCircle = IconData(0xe119, fontFamily: _font);

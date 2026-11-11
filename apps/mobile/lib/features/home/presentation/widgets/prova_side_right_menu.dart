@@ -51,9 +51,13 @@ class ProvaSideRightMenu extends StatelessWidget {
           await auth!.signOut();
         } on Object {
           if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
                 content: Text(
-                    auth!.error ?? 'Không thể đăng xuất. Vui lòng thử lại.')));
+                  auth!.error ?? 'Không thể đăng xuất. Vui lòng thử lại.',
+                ),
+              ),
+            );
           }
           return;
         }
@@ -144,8 +148,10 @@ class ProvaSideRightMenu extends StatelessWidget {
                 minimumSize: const Size(44, 44),
                 padding: EdgeInsets.zero,
               ),
-              child: const AppText.bodySM('Hướng dẫn sử dụng',
-                  color: AppColors.textSecondary),
+              child: const AppText.bodySM(
+                'Hướng dẫn sử dụng',
+                color: AppColors.textSecondary,
+              ),
             ),
           ),
           const Divider(height: 10, color: AppColors.borderSoft),
@@ -201,72 +207,86 @@ class _AccountHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color.alphaBlend(AppColors.secondary.withValues(alpha: 0.04),
-                  AppColors.surface),
-              Color.alphaBlend(
-                  AppColors.primary.withValues(alpha: 0.09), AppColors.surface),
-            ],
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          Color.alphaBlend(
+            AppColors.secondary.withValues(alpha: 0.04),
+            AppColors.surface,
           ),
-        ),
-        child: SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 6, 20, 40),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: IconButton(
-                    tooltip: 'Đóng menu',
-                    onPressed: onClose,
-                    icon: const Icon(HomeIcons.x,
-                        color: provaSettingsInk, size: 25),
-                  ),
+          Color.alphaBlend(
+            AppColors.primary.withValues(alpha: 0.09),
+            AppColors.surface,
+          ),
+        ],
+      ),
+    ),
+    child: SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 6, 20, 40),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: IconButton(
+                tooltip: 'Đóng menu',
+                onPressed: onClose,
+                icon: const Icon(
+                  HomeIcons.x,
+                  color: provaSettingsInk,
+                  size: 25,
                 ),
-                const SizedBox(height: 6),
-                InkWell(
-                  onTap: onProfile,
-                  borderRadius: AppRadius.cardMD,
-                  child: const Row(
-                    children: [
-                      _ProvaAvatar(),
-                      SizedBox(width: 11),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+              ),
+            ),
+            const SizedBox(height: 6),
+            InkWell(
+              onTap: onProfile,
+              borderRadius: AppRadius.cardMD,
+              child: const Row(
+                children: [
+                  _ProvaAvatar(),
+                  SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AppText.headingMD(
+                          'Tài khoản Prova',
+                          color: provaSettingsInk,
+                          weight: FontWeight.w800,
+                        ),
+                        SizedBox(height: 3),
+                        Row(
                           children: [
-                            AppText.headingMD('Tài khoản Prova',
-                                color: provaSettingsInk,
-                                weight: FontWeight.w800),
-                            SizedBox(height: 3),
-                            Row(
-                              children: [
-                                Flexible(
-                                  child: AppText.label('Xem hồ sơ của tôi',
-                                      color: AppColors.primary),
-                                ),
-                                SizedBox(width: 4),
-                                Icon(HomeIcons.chevronRight,
-                                    color: AppColors.primary, size: 16),
-                              ],
+                            Flexible(
+                              child: AppText.label(
+                                'Xem hồ sơ của tôi',
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            SizedBox(width: 4),
+                            Icon(
+                              HomeIcons.chevronRight,
+                              color: AppColors.primary,
+                              size: 16,
                             ),
                           ],
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _ProvaAvatar extends StatelessWidget {
@@ -274,49 +294,55 @@ class _ProvaAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-        child: Stack(
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: AppColors.surface, width: 2),
-                boxShadow: AppShadows.card,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color.alphaBlend(
-                        AppColors.brandCobaltVibrant.withValues(alpha: 0.2),
-                        AppColors.surface),
-                    Color.alphaBlend(AppColors.primary.withValues(alpha: 0.18),
-                        AppColors.surface),
-                  ],
+    child: Stack(
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.surface, width: 2),
+            boxShadow: AppShadows.card,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color.alphaBlend(
+                  AppColors.brandCobaltVibrant.withValues(alpha: 0.2),
+                  AppColors.surface,
                 ),
-              ),
-              child: const SizedBox.square(
-                dimension: 56,
-                child: Center(
-                  child: AppText.headingLG('PV',
-                      color: AppColors.primary, weight: FontWeight.w800),
+                Color.alphaBlend(
+                  AppColors.primary.withValues(alpha: 0.18),
+                  AppColors.surface,
                 ),
+              ],
+            ),
+          ),
+          child: const SizedBox.square(
+            dimension: 56,
+            child: Center(
+              child: AppText.headingLG(
+                'PV',
+                color: AppColors.primary,
+                weight: FontWeight.w800,
               ),
             ),
-            PositionedDirectional(
-              end: 2,
-              bottom: 2,
-              child: Container(
-                width: 13,
-                height: 13,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.success,
-                  border: Border.all(color: AppColors.surface, width: 2.5),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
-      );
+        PositionedDirectional(
+          end: 2,
+          bottom: 2,
+          child: Container(
+            width: 13,
+            height: 13,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.success,
+              border: Border.all(color: AppColors.surface, width: 2.5),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _SectionLabel extends StatelessWidget {
@@ -326,14 +352,14 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        header: true,
-        child: Text(
-          label.toUpperCase(),
-          style: AppTypography.sized(11, base: AppTypography.labelSM).copyWith(
-            color: AppColors.textSecondary,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.15,
-          ),
-        ),
-      );
+    header: true,
+    child: Text(
+      label.toUpperCase(),
+      style: AppTypography.sized(11, base: AppTypography.labelSM).copyWith(
+        color: AppColors.textSecondary,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 1.15,
+      ),
+    ),
+  );
 }
