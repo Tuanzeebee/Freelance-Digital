@@ -7,15 +7,17 @@ import 'package:freelance_digital_mobile/features/home/presentation/widgets/home
 
 void main() {
   for (final route in [RouteNames.jobs, RouteNames.wallet]) {
-    testWidgets('The shared drawer starts the Home tour from $route',
-        (tester) async {
+    testWidgets('The shared drawer starts the Home tour from $route', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(393, 852);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final router = createAppRouter(initialLocation: route);
       addTearDown(router.dispose);
       await tester.pumpWidget(
-          MaterialApp.router(theme: AppTheme.light(), routerConfig: router));
+        MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Menu Trang chủ'));
       await tester.pumpAndSettle();
@@ -32,8 +34,9 @@ void main() {
     });
   }
 
-  testWidgets('Home tour opens once, walks every step and closes',
-      (tester) async {
+  testWidgets('Home tour opens once, walks every step and closes', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(354, 817);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -41,11 +44,20 @@ void main() {
     addTearDown(router.dispose);
     HomeTour.autoStart = true;
     await tester.pumpWidget(
-        MaterialApp.router(theme: AppTheme.light(), routerConfig: router));
+      MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    );
     await tester.pumpAndSettle();
 
     expect(HomeTour.autoStart, isFalse);
     expect(find.text('1/10'), findsOneWidget);
+
+    // Tapping the dimmed area or the spotlit widget does nothing: only the
+    // card buttons move the tour.
+    await tester.tapAt(const Offset(20, 600));
+    await tester.tapAt(tester.getCenter(find.byTooltip('Tìm kiếm')));
+    await tester.pumpAndSettle();
+    expect(find.text('1/10'), findsOneWidget);
+    expect(find.text('Tìm tài sản số'), findsNothing);
     for (var i = 2; i <= 10; i++) {
       await tester.tap(find.text('Tiếp'));
       await tester.pumpAndSettle();

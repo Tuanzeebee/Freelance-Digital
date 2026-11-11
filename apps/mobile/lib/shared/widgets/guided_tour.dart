@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/config/theme/app_colors.dart';
@@ -6,8 +8,11 @@ import '../../core/config/theme/app_typography.dart';
 
 /// One stop of a [showGuidedTour]: the widget under [target] is spotlighted.
 class TourStep {
-  const TourStep(
-      {required this.target, required this.title, required this.body});
+  const TourStep({
+    required this.target,
+    required this.title,
+    required this.body,
+  });
 
   final GlobalKey target;
   final String title;
@@ -61,11 +66,22 @@ class _GuidedTourState extends State<_GuidedTour> {
     final target = widget.steps[index].target.currentContext;
     if (target == null) return _go(index + 1);
     if (_hole != null) setState(() => _moving = true);
-    // Bring off-screen targets into view before measuring them.
-    await Scrollable.ensureVisible(target,
-        alignment: 0.35,
-        duration: const Duration(milliseconds: 350),
-        curve: _curve);
+    // Bring off-screen targets into view before measuring them. Tall targets
+    // go to the top so the card still fits underneath.
+    // No MediaQuery here: _go(0) runs from initState.
+    final viewport = target
+        .findAncestorStateOfType<ScrollableState>()
+        ?.position
+        .viewportDimension;
+    final tall =
+        viewport != null &&
+        (target.findRenderObject()! as RenderBox).size.height > viewport / 3;
+    await Scrollable.ensureVisible(
+      target,
+      alignment: tall ? 0.02 : 0.35,
+      duration: const Duration(milliseconds: 350),
+      curve: _curve,
+    );
     if (!mounted || !target.mounted) return;
     final box = target.findRenderObject()! as RenderBox;
     setState(() {
@@ -86,58 +102,78 @@ class _GuidedTourState extends State<_GuidedTour> {
     final size = MediaQuery.sizeOf(context);
     final padding = MediaQuery.paddingOf(context);
     final last = _index == widget.steps.length - 1;
-    final below = hole != null && hole.center.dy < size.height / 2;
+    // The card goes on the roomier side of the spotlight. When neither side
+    // holds it (a very tall target) it overlaps the bottom of the spotlight.
+    final spaceAbove = hole == null ? 0.0 : hole.top - padding.top;
+    final spaceBelow = hole == null
+        ? 0.0
+        : size.height - padding.bottom - hole.bottom;
+    final below = spaceBelow >= spaceAbove;
+    // ponytail: 240 ≈ card height at 1× text; measure the card if it grows.
+    final overlap = math.max(spaceAbove, spaceBelow) < 240;
+    final cardTop = overlap || !below ? padding.top + 16 : hole!.bottom + 14;
+    final cardBottom = overlap || below
+        ? padding.bottom + 16
+        : size.height - hole!.top + 14;
+    final alignTop = below && !overlap;
     return Material(
       type: MaterialType.transparency,
-      child: Stack(children: [
-        Positioned.fill(
-          child: GestureDetector(
-            onTap: () => _step(1),
-            child: hole == null
-                ? CustomPaint(painter: _SpotlightPainter(null))
-                : TweenAnimationBuilder<Rect?>(
-                    tween: RectTween(begin: hole, end: hole),
-                    duration: _move,
-                    curve: _curve,
-                    builder: (_, rect, __) =>
-                        CustomPaint(painter: _SpotlightPainter(rect)),
-                  ),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            // Swallows taps on the dimmed area (and the spotlit widget): only
+            // the card buttons move the tour.
+            child: AbsorbPointer(
+              child: hole == null
+                  ? CustomPaint(painter: _SpotlightPainter(null))
+                  : TweenAnimationBuilder<Rect?>(
+                      tween: RectTween(begin: hole, end: hole),
+                      duration: _move,
+                      curve: _curve,
+                      builder: (_, rect, __) =>
+                          CustomPaint(painter: _SpotlightPainter(rect)),
+                    ),
+            ),
           ),
-        ),
-        if (hole != null)
-          // Both edges stay set so switching above/below the target slides
-          // instead of jumping.
-          AnimatedPositioned(
-            duration: _move,
-            curve: _curve,
-            left: 16,
-            right: 16,
-            top: below ? hole.bottom + 14 : padding.top + 16,
-            bottom: below ? padding.bottom + 16 : size.height - hole.top + 14,
-            child: AnimatedAlign(
+          if (hole != null)
+            // Both edges stay set so switching above/below the target slides
+            // instead of jumping.
+            AnimatedPositioned(
               duration: _move,
               curve: _curve,
-              alignment: below ? Alignment.topCenter : Alignment.bottomCenter,
-              child: AnimatedSlide(
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeOut,
-                offset: _moving ? Offset(0, below ? -0.04 : 0.04) : Offset.zero,
-                child: AnimatedOpacity(
-                  duration: const Duration(milliseconds: 200),
-                  opacity: _moving ? 0 : 1,
-                  child: _TourCard(
-                    step: step,
-                    position: '${_index + 1}/${widget.steps.length}',
-                    last: last,
-                    onSkip: () => Navigator.of(context).pop(),
-                    onBack: _index == 0 ? null : () => _step(-1),
-                    onNext: () => _step(1),
+              left: 16,
+              right: 16,
+              top: cardTop,
+              bottom: cardBottom,
+              child: AnimatedAlign(
+                duration: _move,
+                curve: _curve,
+                alignment: alignTop
+                    ? Alignment.topCenter
+                    : Alignment.bottomCenter,
+                child: AnimatedSlide(
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeOut,
+                  offset: _moving
+                      ? Offset(0, alignTop ? -0.04 : 0.04)
+                      : Offset.zero,
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 200),
+                    opacity: _moving ? 0 : 1,
+                    child: _TourCard(
+                      step: step,
+                      position: '${_index + 1}/${widget.steps.length}',
+                      last: last,
+                      onSkip: () => Navigator.of(context).pop(),
+                      onBack: _index == 0 ? null : () => _step(-1),
+                      onNext: () => _step(1),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-      ]),
+        ],
+      ),
     );
   }
 }
@@ -161,49 +197,55 @@ class _TourCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnimatedSize(
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeInOutCubic,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: AppRadius.cardMD,
-            boxShadow: const [
-              BoxShadow(blurRadius: 24, color: Color(0x33000000)),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Row(children: [
-                  Expanded(
-                      child: Text(step.title, style: AppTypography.headingSM)),
-                  Text(position, style: AppTypography.labelSM),
-                ]),
-              ),
-              const SizedBox(height: 6),
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Text(step.body,
-                    style: AppTypography.bodyMD.copyWith(height: 1.4)),
-              ),
-              // Wraps onto a second line on narrow screens or large text.
-              OverflowBar(alignment: MainAxisAlignment.end, children: [
-                TextButton(onPressed: onSkip, child: const Text('Bỏ qua')),
-                if (onBack != null)
-                  TextButton(onPressed: onBack, child: const Text('Trước')),
-                FilledButton(
-                  onPressed: onNext,
-                  child: Text(last ? 'Xong' : 'Tiếp'),
+    duration: const Duration(milliseconds: 250),
+    curve: Curves.easeInOutCubic,
+    child: Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.cardMD,
+        boxShadow: const [BoxShadow(blurRadius: 24, color: Color(0x33000000))],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(step.title, style: AppTypography.headingSM),
                 ),
-              ]),
+                Text(position, style: AppTypography.labelSM),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Text(
+              step.body,
+              style: AppTypography.bodyMD.copyWith(height: 1.4),
+            ),
+          ),
+          // Wraps onto a second line on narrow screens or large text.
+          OverflowBar(
+            alignment: MainAxisAlignment.end,
+            children: [
+              TextButton(onPressed: onSkip, child: const Text('Bỏ qua')),
+              if (onBack != null)
+                TextButton(onPressed: onBack, child: const Text('Trước')),
+              FilledButton(
+                onPressed: onNext,
+                child: Text(last ? 'Xong' : 'Tiếp'),
+              ),
             ],
           ),
-        ),
-      );
+        ],
+      ),
+    ),
+  );
 }
 
 class _SpotlightPainter extends CustomPainter {
