@@ -198,8 +198,9 @@ services:
     <<: *run
     environment:
       RABBITMQ_URL: ${RABBITMQ_URL:?set RABBITMQ_URL}
-      # Warm before traffic: the vi->en model and the pricing artifacts (dev loads
-      # them on first use).
+      # Warm before traffic: multilingual SBERT (Vietnamese core, ADR-042), the vi->en model
+      # (its fallback) and the pricing artifacts (dev loads them on first use).
+      SBERT_WARMUP: "1"
       TRANSLATOR_WARMUP: "1"
       PRICING_WARMUP: "1"
     ports: !override ["127.0.0.1:8084:8084"]

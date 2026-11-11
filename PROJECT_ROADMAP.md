@@ -43,7 +43,7 @@ Dự án đã đổi hướng nhiều lần. Bảng dưới là các thay đổi
 | Metadata | MongoDB | Không dùng. Mọi dữ liệu ở Postgres, mỗi service một schema | [docker-compose.yml](docker-compose.yml) không có Mongo; không có code Go/Python nào gọi Mongo |
 | Thanh toán | Ví crypto, USDT, nạp tiền | VietQR theo từng đơn là kênh tiền thật; ví chỉ là demo Fuji; không có số dư, nạp hay rút | [ADR-011](docs/decisions/011-payment-vietqr-primary-crypto-demo.md) |
 | Đăng nhập | Email/password + JWT | Ví (SIWE) + Privy (Google/GitHub/email) + mã email dự phòng; password chỉ còn ở backend | [ADR-005](docs/decisions/005-passwordless-auth.md), [ADR-010](docs/decisions/010-independent-login-privy-wallet.md) |
-| Matching | FAISS + SBERT | BM25 + dịch vi→en; SBERT chỉ là fallback | [ai-service README](services/ai-service/README.md) |
+| Matching | FAISS + SBERT | BM25 cho tiếng Anh; SBERT đa ngôn ngữ cho tiếng Việt, dịch vi→en → BM25 chỉ là fallback | [ai-service README](services/ai-service/README.md), [ADR-042](docs/decisions/042-matching-vietnamese-sbert-primary.md) |
 | Pricing | XGBoost | Median theo subcategory; ngân sách job = đơn giá ngày công VN × số ngày | [ADR-009](docs/decisions/009-job-budget-pricing.md), [ADR-013](docs/decisions/013-job-budget-vn-rates-effort.md) |
 | Deploy | k3s + Helm + Terraform | Docker Compose qua SSH lên một VPS 8 GB | [ADR-030](docs/decisions/030-docker-memory-dev-prod.md), [ADR-031](docs/decisions/031-ci-cd-artifacts-ssh-compose.md) |
 | Trọng tâm | Asset marketplace (đóng góp nghiên cứu) | Từ 13/10 phần lớn công sức dồn vào job workflow (Luồng A) | `git log`, [HANDOVER job-service](services/job-service/HANDOVER.md); xung đột định vị C8 trong [00_TONG_HOP](docs/research/00_TONG_HOP_RESEARCH_VA_LO_TRINH.md) |

@@ -1,0 +1,25 @@
+Thí nghiệm,Hệ,NDCG@10,MRR,P@5
+1. Retrieval EN,BM25,0.201 ± 0.034,0.467 ± 0.064,0.308 ± 0.052
+1. Retrieval EN,SBERT-ANN,0.250 ± 0.037,0.540 ± 0.066,0.377 ± 0.053
+1. Retrieval EN,Hybrid,0.242 ± 0.036,0.534 ± 0.064,0.373 ± 0.052
+2. Pipeline (category),Random,0.053 ± 0.017,0.111 ± 0.041,0.048 ± 0.019
+2. Pipeline (category),BM25 top-10,0.218 ± 0.041,0.366 ± 0.064,0.229 ± 0.044
+2. Pipeline (category),BM25 → re-rank (production),0.254 ± 0.046,0.423 ± 0.067,0.263 ± 0.047
+2. Pipeline (category),SBERT top-10,0.230 ± 0.046,0.357 ± 0.066,0.227 ± 0.049
+2. Pipeline (category),SBERT → re-rank (đường VI),0.264 ± 0.050,0.400 ± 0.070,0.274 ± 0.055
+3A. VI dịch máy,BM25 — query EN gốc,0.200 ± 0.034,0.455 ± 0.066,0.300 ± 0.050
+3A. VI dịch máy,BM25 — tiếng Việt trực tiếp,0.018 ± 0.007,0.061 ± 0.027,0.029 ± 0.015
+3A. VI dịch máy,dịch vi→en → BM25 (luồng cũ; nay là fallback),0.093 ± 0.025,0.251 ± 0.059,0.132 ± 0.036
+3A. VI dịch máy,"SBERT đa ngôn ngữ — tiếng Việt (production, ADR-042)",0.150 ± 0.032,0.347 ± 0.065,0.225 ± 0.047
+3A. VI dịch máy,dịch TỪNG CÂU vi→en → BM25 (thử nghiệm),0.090 ± 0.024,0.236 ± 0.056,0.131 ± 0.037
+3B. VI viết tay,BM25 — query EN gốc,0.313 ± 0.072,0.696 ± 0.133,0.480 ± 0.117
+3B. VI viết tay,BM25 — tiếng Việt trực tiếp,0.007 ± 0.006,0.036 ± 0.038,0.020 ± 0.022
+3B. VI viết tay,dịch vi→en → BM25 (luồng cũ; nay là fallback),0.277 ± 0.081,0.592 ± 0.149,0.393 ± 0.130
+3B. VI viết tay,"SBERT đa ngôn ngữ — tiếng Việt (production, ADR-042)",0.358 ± 0.076,0.652 ± 0.135,0.547 ± 0.129
+3B. VI viết tay,dịch TỪNG CÂU vi→en → BM25 (thử nghiệm),0.288 ± 0.071,0.615 ± 0.139,0.393 ± 0.114
+"3C. không dấu, dịch máy",BM25 — query EN gốc,0.200 ± 0.034,0.455 ± 0.066,0.300 ± 0.050
+"3C. không dấu, dịch máy",luồng cũ: nhận nhầm là EN → BM25,0.015 ± 0.005,0.072 ± 0.032,0.031 ± 0.013
+"3C. không dấu, dịch máy",luồng mới: nhận là VI → SBERT (ADR-042),0.041 ± 0.014,0.133 ± 0.045,0.071 ± 0.025
+"3C. không dấu, viết tay",BM25 — query EN gốc,0.313 ± 0.072,0.696 ± 0.133,0.480 ± 0.117
+"3C. không dấu, viết tay",luồng cũ: nhận nhầm là EN → BM25,0.188 ± 0.069,0.405 ± 0.139,0.307 ± 0.115
+"3C. không dấu, viết tay",luồng mới: nhận là VI → SBERT (ADR-042),0.197 ± 0.070,0.483 ± 0.147,0.293 ± 0.101

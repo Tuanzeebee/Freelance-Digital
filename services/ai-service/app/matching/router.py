@@ -1,12 +1,12 @@
-"""Matching API — routing flow per AI_MATCHING_MODULE.md muc 5.6.
+"""Matching API — routing flow (ADR-042, measured in evaluation/nckh_matching_eval.ipynb).
 
     Query EN -> BM25 -> re-rank
-    Query VI -> MT vi->en -> BM25 -> re-rank
-               (translator fails -> SBERT multilingual fallback -> re-rank)
+    Query VI -> multilingual SBERT -> re-rank
+               (SBERT cannot load -> MT vi->en -> BM25 -> re-rank
+                MT fails too      -> BM25 on the raw text, which still matches the English
+                                     tech terms Vietnamese postings keep: "React", "SEO")
 
-BM25 is the core by measured benchmark, NOT by assumption — see muc 1 before
-changing this. Mounted at /api/v1/matching (repo convention; the spec's
-/api/v1/ai/* prefix maps here).
+Mounted at /api/v1/matching (repo convention; the spec's /api/v1/ai/* prefix maps here).
 """
 
 from __future__ import annotations
@@ -67,7 +67,7 @@ def _load_bm25_index() -> FreelancerBM25Index:
 # Module-level singletons (one process-wide index/model set).
 _bm25_index = _load_bm25_index()
 _translator = Translator()
-_sbert_fallback = SBERTFallbackIndex()  # lazy — loads its model only if ever used
+_sbert_fallback = SBERTFallbackIndex()  # Vietnamese core; built from the BM25 profiles on first use
 _reranker = MatchingReRanker()
 
 
@@ -108,24 +108,44 @@ def apply_match_card(card: dict) -> None:
     _bm25_index.save(_INDEX_PATH)
 
 
+def _sbert_search(text: str) -> list[dict] | None:
+    """Top candidates from the multilingual index, or None when it cannot load (no model,
+    no sentence-transformers/faiss) so the caller falls back to MT -> BM25."""
+    try:
+        _sbert_fallback.ensure_built(lambda: _bm25_index.freelancer_data)
+        return _sbert_fallback.search(text, _RETRIEVE_K)
+    except Exception:
+        logging.getLogger(__name__).warning("SBERT unavailable; falling back to vi->en", exc_info=True)
+        return None
+
+
+def warm_sbert() -> None:
+    """Load the model and embed the live profiles before traffic (SBERT_WARMUP=1): a cold
+    load plus a full encode takes longer than the web proxy waits. Failure is only logged;
+    requests retry and fall back to MT -> BM25."""
+    if _sbert_search("warm-up") is None:
+        logging.getLogger(__name__).warning("SBERT warm-up failed; Vietnamese queries use vi->en")
+
+
 @router.post("/match", response_model=MatchResponse)
 def match(req: MatchRequest) -> MatchResponse:
     job_text = " ".join(
         part for part in (req.title, req.description, " ".join(req.required_skills)) if part
     )
 
-    if detect_language(job_text) == "en":
-        query, method = job_text, "bm25"
-    else:
-        try:
-            query, method = _translator.translate_vi_to_en(job_text), "bm25_translated"
-        except TranslationError:
-            query, method = None, "sbert_fallback"
+    candidates: list[dict] | None = None
+    query, method = job_text, "bm25"
+    if detect_language(job_text) == "vi":
+        candidates = _sbert_search(job_text)
+        if candidates is not None:
+            method, score_key = "sbert", "sbert_score"
+        else:
+            try:
+                query, method = _translator.translate_vi_to_en(job_text), "bm25_translated"
+            except TranslationError:
+                logging.getLogger(__name__).warning("SBERT and vi->en both unavailable; BM25 on the raw text")
 
-    if query is None:
-        candidates = _sbert_fallback.search(job_text, _RETRIEVE_K)
-        score_key = "sbert_score"
-    else:
+    if candidates is None:
         # BM25 returns its top-k even when nothing matched; a freelancer sharing no
         # term with the job is no match (the reranker would still show a lone one
         # at retrieval_norm 1.0). SBERT similarity has no such zero, so only here.

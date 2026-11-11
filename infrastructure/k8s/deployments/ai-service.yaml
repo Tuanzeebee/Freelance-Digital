@@ -39,6 +39,9 @@ spec:
             # Load the vi->en model at startup instead of on the first Vietnamese match.
             - name: TRANSLATOR_WARMUP
               value: "1"
+            # Multilingual SBERT, the Vietnamese core (ADR-042): model + profile embeddings at startup.
+            - name: SBERT_WARMUP
+              value: "1"
           volumeMounts:
             - { name: matching-data, mountPath: /data/matching }
           readinessProbe:

@@ -11,7 +11,7 @@ Cập nhật file này khi có quyết định kiến trúc mới. Chi tiết t�
 - **Mobile:** Flutter 3.x, Dart, Riverpod
 - **Go services:** Go 1.26 toolchain (`golang:1.26-alpine`) + Fiber v2. Build/CI/test luôn dùng bản vá 1.26.x mới nhất; `go.mod` ≥ 1.22, chỉ nâng `go` directive khi dependency cần (ADR-003 phụ lục)
 - **AI service:** Python 3.11 + FastAPI
-  - Matching: BM25 + dịch vi→en (SBERT chỉ là fallback)
+  - Matching: BM25 cho query tiếng Anh; SBERT đa ngôn ngữ cho query tiếng Việt có/không dấu, dịch vi→en → BM25 chỉ là fallback (ADR-042)
   - Similarity: tree-sitter + winnowing
   - Pricing: baseline median theo subcategory (XGBoost đã benchmark, thua baseline nên không serve)
   - Moderation: model NSFW local qua RabbitMQ (ADR-035)

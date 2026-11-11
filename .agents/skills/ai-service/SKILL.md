@@ -29,11 +29,12 @@ benchmark của module đó, ghi số vào `reports/` hoặc `evaluation/results
 
 ### Matching — `app/matching/` ([README](../../../services/ai-service/app/matching/README.md))
 ```
-Query EN → BM25 ─────────────────────────┐
-Query VI → dịch vi→en → BM25 ────────────┼→ re-rank có trọng số → top-K + lý do
-           └ dịch lỗi → SBERT đa ngôn ngữ ┘   (skill 0.40, retrieval 0.40,
-                                                rating 0.12, completion 0.08)
+Query EN                → BM25 ─────────────────┐
+Query VI (có/không dấu) → SBERT đa ngôn ngữ ────┼→ re-rank có trọng số → top-K + lý do
+   └ SBERT không nạp được → dịch vi→en → BM25 ──┘   (skill 0.40, retrieval 0.40,
+                                                     rating 0.12, completion 0.08)
 ```
+- Định tuyến tiếng Việt theo ADR-042 (đo trong `evaluation/nckh_matching_eval.ipynb`); `/score` vẫn dịch vi→en → BM25.
 - Index freelancer cập nhật live từ event `profile.match_card` (user-service).
 - Re-ranker là công thức trọng số cố định, không học máy.
 

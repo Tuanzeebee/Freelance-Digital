@@ -4,6 +4,11 @@
 > **Phạm vi**: pipeline retrieval + re-ranking cho matching job ↔ freelancer. **KHÔNG** implement phần sinh dữ liệu bằng LLM (làm sau).
 > **Nguồn căn cứ**: kết hợp (1) tài liệu kiến trúc semantic search do user cung cấp, và (2) kết quả benchmark thực nghiệm thật trong Notion "Capstone — Nền tảng Freelance Digital Assets phi tập trung" (mục 5.A). **(2) override (1) ở phần chọn thuật toán lõi** — đọc kỹ mục 1 trước khi code.
 
+> **Cập nhật 11/11/2026 — ADR-042 thay phần tiếng Việt của mục 1 và luồng định tuyến ở mục 5.6:** khẳng định "dịch vi→en rồi BM25 thắng
+> SBERT đa ngôn ngữ +35%" **không tái lập được** trên code Prova
+> ([nckh_matching_eval.ipynb](./evaluation/nckh_matching_eval.ipynb)). Query tiếng Việt giờ đi
+> SBERT đa ngôn ngữ trước; MT → BM25 là fallback. Phần tiếng Anh (BM25 + re-rank) không đổi.
+
 ---
 
 ## 1. Phát hiện quan trọng — ĐỌC TRƯỚC KHI CODE
