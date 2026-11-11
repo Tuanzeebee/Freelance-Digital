@@ -5,6 +5,7 @@ import '../../../../core/config/theme/app_colors.dart';
 import '../../../../core/config/theme/app_gradients.dart';
 import '../../../../core/config/theme/app_radius.dart';
 import '../../../../core/config/theme/app_typography.dart';
+import '../../../../core/config/theme/app_spacing.dart';
 import 'home_artwork.dart';
 import 'home_icons.dart';
 
@@ -51,14 +52,15 @@ class _HeroCardState extends State<HeroCard> {
 
   Widget _buildHero(BuildContext context, double width) {
     const badge = 'Marketplace tài sản số & Freelance';
-    final badgeStyle =
-        AppTypography.bodySM.copyWith(color: Colors.white, height: 1.15);
+    final badgeStyle = AppTypography.bodySM
+        .copyWith(color: AppColors.textOnDark, height: 1.15);
     final titleStyle =
         AppTypography.headingLG.copyWith(color: Colors.white, height: 1.15);
-    final bodyStyle =
-        AppTypography.bodySM.copyWith(color: Colors.white, height: 1.25);
-    final textWidth = width - 29;
+    final bodyStyle = AppTypography.bodySM
+        .copyWith(color: AppColors.textOnDarkSub, height: 1.25);
     final textScaler = MediaQuery.textScalerOf(context);
+    final compact = width < 340 || textScaler.scale(1) > 1.25;
+    final textWidth = compact ? width - 40 : width * 0.6;
     double measure(String text, TextStyle style, double maxWidth) {
       final painter = TextPainter(
         text: TextSpan(text: text, style: style),
@@ -73,8 +75,10 @@ class _HeroCardState extends State<HeroCard> {
     final (headline, description, _) = _slides.first;
     final height = math.max(
         190.0,
-        83 +
-            measure(badge, badgeStyle, textWidth - 33) +
+        110 +
+            measure(badge, badgeStyle, width - 65) +
+            6 +
+            AppSpacing.sm +
             measure(headline, titleStyle, textWidth) +
             measure(description, bodyStyle, textWidth));
     return ClipRRect(
@@ -99,7 +103,10 @@ class _HeroCardState extends State<HeroCard> {
                     colors: [Colors.transparent, Colors.white, Colors.white],
                     stops: [0, 0.19, 1],
                   ).createShader(bounds),
-                  child: const HomeArtwork('hero', fit: BoxFit.fill),
+                  child: Opacity(
+                    opacity: compact ? 0.2 : 1,
+                    child: const HomeArtwork('hero', fit: BoxFit.fill),
+                  ),
                 ),
               ),
               PageView.builder(
@@ -108,33 +115,35 @@ class _HeroCardState extends State<HeroCard> {
                 itemBuilder: (context, index) {
                   final (title, body, action) = _slides[index];
                   return Padding(
-                    padding: const EdgeInsets.fromLTRB(17, 10, 12, 10),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         DecoratedBox(
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.2),
+                            color: AppColors.surface.withValues(alpha: 0.2),
                             borderRadius: AppRadius.chip,
                           ),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
+                                horizontal: AppSpacing.sm, vertical: 3),
                             child:
                                 Row(mainAxisSize: MainAxisSize.min, children: [
                               const Icon(HomeIcons.circleCheck,
-                                  color: Colors.white, size: 13),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(badge, style: badgeStyle),
-                              ),
+                                  color: AppColors.textOnDark, size: 13),
+                              const SizedBox(width: AppSpacing.xs),
+                              Flexible(child: Text(badge, style: badgeStyle)),
                             ]),
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(title, style: titleStyle),
-                        const SizedBox(height: 4),
-                        Text(body, style: bodyStyle),
+                        const SizedBox(height: AppSpacing.sm),
+                        SizedBox(
+                            width: textWidth,
+                            child: Text(title, style: titleStyle)),
+                        const SizedBox(height: AppSpacing.sm),
+                        SizedBox(
+                            width: textWidth,
+                            child: Text(body, style: bodyStyle)),
                         const Spacer(),
                         Tooltip(
                           message: action,
@@ -144,17 +153,12 @@ class _HeroCardState extends State<HeroCard> {
                             style: FilledButton.styleFrom(
                               backgroundColor: Colors.white,
                               foregroundColor: AppColors.textPrimary,
-                              minimumSize: const Size(0, 29),
+                              minimumSize: const Size(44, 44),
                               padding:
                                   const EdgeInsets.symmetric(horizontal: 12),
-                              textStyle: AppTypography.labelSM,
+                              textStyle: AppTypography.labelLG,
                             ),
-                            child:
-                                Row(mainAxisSize: MainAxisSize.min, children: [
-                              Text(action),
-                              const SizedBox(width: 7),
-                              const Icon(HomeIcons.arrowRight, size: 17),
-                            ]),
+                            child: Text(action),
                           ),
                         ),
                       ],

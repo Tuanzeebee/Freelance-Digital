@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/config/theme/app_colors.dart';
 import '../../../../core/config/theme/app_radius.dart';
-import '../../../../core/config/theme/app_shadows.dart';
-import '../../../../core/config/theme/app_typography.dart';
+import '../../../../core/config/theme/app_spacing.dart';
+import '../../../../core/utils/responsive.dart';
+import '../../../../shared/widgets/app_text.dart';
 import 'home_artwork.dart';
 import 'home_icons.dart';
 
@@ -30,121 +31,106 @@ class ProjectCard extends StatelessWidget {
   final bool favourite;
 
   @override
-  Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1);
-    final metadata = <Widget>[
-      Row(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.star_rounded, size: 12, color: AppColors.warning),
-        const SizedBox(width: 2),
-        Flexible(child: Text(ratingLabel, style: AppTypography.labelSM)),
-      ]),
-      if (onChain)
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: AppColors.surfaceSecondary,
-            borderRadius: AppRadius.badge,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(HomeIcons.circleCheck,
-                  size: 11, color: AppColors.verified),
-              const SizedBox(width: 2),
-              Flexible(
-                child: Text('On-chain',
-                    style: AppTypography.labelSM
-                        .copyWith(color: AppColors.textPrimary)),
-              ),
-            ]),
-          ),
-        ),
-    ];
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: AppRadius.cardSM,
-        boxShadow: AppShadows.card,
-      ),
-      child: Material(
-        color: Colors.white.withValues(alpha: 0.91),
-        borderRadius: AppRadius.cardSM,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(3),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AspectRatio(
-                  aspectRatio: 1.85,
-                  child: ClipRRect(
-                    borderRadius: AppRadius.cardSM,
-                    child: Stack(children: [
-                      Positioned.fill(child: HomeArtwork(thumbnail)),
-                      Positioned(
-                        top: 0,
-                        right: 0,
-                        child: IconButton(
-                          onPressed: onFavouriteTap,
-                          tooltip: favourite ? 'Bỏ yêu thích' : 'Yêu thích',
-                          icon: DecoratedBox(
-                            decoration: const BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                            ),
-                            child: SizedBox.square(
-                              dimension: 23,
-                              child: Icon(
-                                favourite
-                                    ? Icons.favorite_rounded
-                                    : HomeIcons.heart,
-                                color: favourite
-                                    ? AppColors.error
-                                    : AppColors.textSecondary,
-                                size: 15,
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < 360 ||
+              MediaQuery.textScalerOf(context).scale(14) > 17.5;
+          final titleText = AppText.body(title,
+              color: AppColors.textPrimary, weight: FontWeight.w600);
+          final price = AppText.price(priceLabel);
+          return Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Row(children: [
+                  SizedBox(
+                    width: context.responsive.s(80),
+                    height: 72,
+                    child: ClipRRect(
+                      borderRadius: AppRadius.cardSM,
+                      child: Stack(children: [
+                        Positioned.fill(child: HomeArtwork(thumbnail)),
+                        Positioned(
+                          top: 0,
+                          right: 0,
+                          child: IconButton(
+                            onPressed: onFavouriteTap,
+                            tooltip: favourite ? 'Bỏ yêu thích' : 'Yêu thích',
+                            constraints: const BoxConstraints(
+                                minWidth: 44, minHeight: 44),
+                            padding: EdgeInsets.zero,
+                            icon: DecoratedBox(
+                              decoration: const BoxDecoration(
+                                  color: AppColors.surface,
+                                  shape: BoxShape.circle),
+                              child: Padding(
+                                padding: const EdgeInsets.all(AppSpacing.xs),
+                                child: Icon(
+                                  favourite
+                                      ? Icons.favorite_rounded
+                                      : HomeIcons.heart,
+                                  color: favourite
+                                      ? AppColors.error
+                                      : AppColors.textSecondary,
+                                  size: 18,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ]),
+                      ]),
+                    ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 4, 3, 4),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      ConstrainedBox(
-                        constraints: BoxConstraints(minHeight: 27 * textScale),
-                        child: Text(
-                          title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.labelSM.copyWith(
-                              color: AppColors.textPrimary,
-                              fontWeight: FontWeight.w700,
-                              height: 1.18),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (compact) ...[
+                          titleText,
+                          const SizedBox(height: AppSpacing.xs),
+                          price,
+                        ] else
+                          Row(children: [
+                            Expanded(child: titleText),
+                            const SizedBox(width: AppSpacing.md),
+                            price,
+                          ]),
+                        const SizedBox(height: AppSpacing.sm),
+                        Wrap(
+                          spacing: AppSpacing.md,
+                          runSpacing: AppSpacing.xs,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Row(mainAxisSize: MainAxisSize.min, children: [
+                              const Icon(Icons.star_rounded,
+                                  size: 16, color: AppColors.warning),
+                              const SizedBox(width: AppSpacing.xs),
+                              AppText.bodySM(ratingLabel,
+                                  weight: FontWeight.w500),
+                            ]),
+                            if (onChain)
+                              const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(HomeIcons.circleCheck,
+                                        size: 14, color: AppColors.verified),
+                                    SizedBox(width: AppSpacing.xs),
+                                    AppText.bodySM('On-chain',
+                                        color: AppColors.textPrimary,
+                                        weight: FontWeight.w500),
+                                  ]),
+                          ],
                         ),
-                      ),
-                      Text(priceLabel,
-                          style:
-                              AppTypography.priceSmall.copyWith(height: 1.2)),
-                      const SizedBox(height: 3),
-                      Wrap(
-                        spacing: 4,
-                        runSpacing: 2,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: metadata,
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ]),
+              ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
+          );
+        },
+      );
 }

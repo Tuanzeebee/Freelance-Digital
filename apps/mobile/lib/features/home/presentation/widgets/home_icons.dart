@@ -27,6 +27,7 @@ abstract final class HomeIcons {
   static const code = IconData(0xe205, fontFamily: _font);
   static const compass = IconData(0xe09f, fontFamily: _font);
   static const eye = IconData(0xe0be, fontFamily: _font);
+  static const filePenLine = IconData(0xe322, fontFamily: _font);
   static const fingerprint = IconData(0xe2ca, fontFamily: _font);
   static const folderOpen = IconData(0xe246, fontFamily: _font);
   static const gamepad = IconData(0xe0e2, fontFamily: _font);

@@ -57,7 +57,7 @@ class FreelancerPill extends StatelessWidget {
                 Text(name,
                     style: AppTypography.labelSM.copyWith(
                         color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w700)),
+                        fontWeight: FontWeight.w600)),
                 Row(mainAxisSize: MainAxisSize.min, children: [
                   const Icon(Icons.star_rounded,
                       size: 12, color: AppColors.warning),

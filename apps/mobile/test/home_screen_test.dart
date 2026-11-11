@@ -28,6 +28,73 @@ Future<void> _pumpHome(WidgetTester tester, GoRouter router,
 }
 
 void main() {
+  testWidgets('Home uses readable product rows and preserves its brand',
+      (tester) async {
+    await _pumpHome(tester, _router(), size: const Size(393, 852));
+    final cards = find.byType(ProjectCard);
+    final first = tester.getRect(cards.first);
+    final second = tester.getRect(cards.at(1));
+    expect(second.top, greaterThanOrEqualTo(first.bottom));
+    expect(second.left, first.left);
+    expect(first.width, greaterThan(350));
+
+    final wordmark = tester.widget<ProvaWordmark>(find.byType(ProvaWordmark));
+    expect(wordmark.proColor, Colors.white);
+    expect(wordmark.vaColor, Colors.white);
+    expect(find.byType(ProvaLogoMark), findsOneWidget);
+    expect(
+        find.byWidgetPredicate((widget) =>
+            widget is Image &&
+            widget.image is AssetImage &&
+            (widget.image as AssetImage).assetName ==
+                'assets/images/home/background.png'),
+        findsOneWidget);
+
+    for (final label in [
+      'Khám phá ngay',
+      'Thuê Freelancer',
+      'Mua tài sản số'
+    ]) {
+      final action = find
+          .ancestor(
+            of: find.text(label),
+            matching: find.byWidgetPredicate(
+                (widget) => widget is FilledButton || widget is InkWell),
+          )
+          .first;
+      expect(
+          find.descendant(
+              of: action, matching: find.byIcon(HomeIcons.arrowRight)),
+          findsNothing);
+    }
+    final hero = find.byType(HeroCard);
+    expect(
+        find.descendant(
+            of: hero,
+            matching: find.text('Marketplace tài sản số & Freelance')),
+        findsOneWidget);
+    expect(
+        find.descendant(of: hero, matching: find.byIcon(HomeIcons.circleCheck)),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byType(FeatureShortcuts),
+            matching: find.text('AI\nMatching')),
+        findsOneWidget);
+    expect(
+        tester
+            .getSize(find.widgetWithText(FilledButton, 'Khám phá ngay'))
+            .height,
+        greaterThanOrEqualTo(44));
+
+    await tester.ensureVisible(cards.first);
+    await tester.pumpAndSettle();
+    final favourite =
+        find.descendant(of: cards.first, matching: find.byTooltip('Yêu thích'));
+    expect(tester.getSize(favourite).shortestSide, greaterThanOrEqualTo(44));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Home renders the new reference with the supplied background',
       (tester) async {
     await _pumpHome(tester, _router());
@@ -47,7 +114,7 @@ void main() {
         find.descendant(of: shortcuts, matching: find.byType(Icon)));
     expect(shortcutIcons.map((icon) => icon.icon), [
       HomeIcons.brainCircuit,
-      HomeIcons.shieldCheck,
+      const IconData(0xe322, fontFamily: 'LucideHome'),
       HomeIcons.layers,
       HomeIcons.scale,
     ]);
