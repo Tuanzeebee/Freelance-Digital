@@ -1,0 +1,74 @@
+class AuthFailure implements Exception {
+  const AuthFailure(this.message, {this.code = '', this.status});
+  final String message, code;
+  final int? status;
+}
+
+/// Display metadata only. No access token, refresh token, OTP or biometric data.
+class SavedAccount {
+  const SavedAccount(
+      {required this.id,
+      required this.email,
+      required this.displayName,
+      required this.endpoint,
+      required this.refreshExpiresAt});
+  final String id, email, displayName, endpoint;
+  final DateTime refreshExpiresAt;
+
+  factory SavedAccount.fromJson(Map<String, dynamic> json) => SavedAccount(
+      id: json['id'] as String,
+      email: json['email'] as String,
+      displayName: json['display_name'] as String,
+      endpoint: json['endpoint'] as String,
+      refreshExpiresAt: DateTime.parse(json['refresh_expires_at'] as String));
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'email': email,
+        'display_name': displayName,
+        'endpoint': endpoint,
+        'refresh_expires_at': refreshExpiresAt.toUtc().toIso8601String()
+      };
+
+  String get maskedEmail {
+    final parts = email.split('@');
+    if (parts.length != 2 || parts.first.isEmpty) return 'Email đã lưu';
+    return '${parts.first.substring(0, 1)}•••@${parts.last}';
+  }
+}
+
+/// A server-issued session. Access tokens stay in memory.
+class AuthSession {
+  const AuthSession(
+      {required this.account,
+      required this.accessToken,
+      required this.refreshToken,
+      required this.accessExpiresAt});
+  final SavedAccount account;
+  final String accessToken, refreshToken;
+  final DateTime accessExpiresAt;
+
+  factory AuthSession.fromJson(Map<String, dynamic> json, String endpoint) {
+    final account = json['account'] as Map<String, dynamic>;
+    final email = account['email'] as String;
+    final name = (account['display_name'] as String?)?.trim();
+    final result = AuthSession(
+        account: SavedAccount(
+            id: account['id'] as String,
+            email: email,
+            displayName:
+                name?.isNotEmpty == true ? name! : email.split('@').first,
+            endpoint: endpoint,
+            refreshExpiresAt:
+                DateTime.parse(json['refresh_expires_at'] as String)),
+        accessToken: json['access_token'] as String,
+        refreshToken: json['refresh_token'] as String,
+        accessExpiresAt: DateTime.parse(json['access_expires_at'] as String));
+    if (result.account.id.isEmpty ||
+        result.accessToken.isEmpty ||
+        result.refreshToken.isEmpty) {
+      throw const FormatException('Incomplete session');
+    }
+    return result;
+  }
+}

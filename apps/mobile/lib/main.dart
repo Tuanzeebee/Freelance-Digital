@@ -6,6 +6,7 @@ import 'app.dart';
 import 'features/home/presentation/widgets/home_tour.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   // Show the bundled text and icon font licences on Flutter's licences page.
   LicenseRegistry.addLicense(() async* {
     for (final font in ['inter', 'plusjakartasans', 'jetbrainsmono']) {

@@ -3,10 +3,13 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/auth_controller.dart';
 import 'widgets/auth_option_scaffold.dart';
+import 'widgets/complete_sign_in.dart';
 
 class EmailLoginScreen extends StatefulWidget {
-  const EmailLoginScreen({super.key});
+  const EmailLoginScreen({super.key, this.auth});
+  final AuthController? auth;
   @override
   State<EmailLoginScreen> createState() => _EmailLoginScreenState();
 }
@@ -19,7 +22,20 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
   String? _otpError;
 
   @override
+  void initState() {
+    super.initState();
+    widget.auth?.resetChallenge();
+    widget.auth?.initialize();
+    widget.auth?.addListener(_authChanged);
+  }
+
+  void _authChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    widget.auth?.removeListener(_authChanged);
     _email.dispose();
     for (final controller in _digits) {
       controller.dispose();
@@ -30,15 +46,29 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
     super.dispose();
   }
 
-  void _send() {
+  Future<void> _send() async {
+    if (widget.auth?.busy == true) return;
     if (!_form.currentState!.validate()) {
       return;
     }
     FocusScope.of(context).unfocus();
+    final auth = widget.auth;
+    if (auth != null) {
+      final sent = await auth.sendCode(_email.text.trim());
+      if (mounted) {
+        authUnavailable(
+            context,
+            sent
+                ? 'Đã gửi mã xác thực đến email của bạn.'
+                : auth.error ?? 'Chưa gửi được mã xác thực.');
+      }
+      return;
+    }
     authUnavailable(context, 'Gửi mã OTP qua email sẽ sớm khả dụng.');
   }
 
-  void _confirm() {
+  Future<void> _confirm() async {
+    if (widget.auth?.busy == true) return;
     if (!_form.currentState!.validate()) {
       return;
     }
@@ -48,6 +78,25 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
     }
     setState(() => _otpError = null);
     FocusScope.of(context).unfocus();
+    final auth = widget.auth;
+    if (auth != null) {
+      final wasMfa = auth.needsMfa;
+      final verified = await auth.verifyCode(
+          _email.text.trim(), _digits.map((c) => c.text).join());
+      if (!mounted) return;
+      if (verified) {
+        await completeSignIn(context, auth);
+      } else if (auth.needsMfa && !wasMfa) {
+        for (final digit in _digits) {
+          digit.clear();
+        }
+        setState(
+            () => _otpError = 'Nhập mã 6 số từ ứng dụng xác thực của bạn.');
+      } else {
+        setState(() => _otpError = auth.error);
+      }
+      return;
+    }
     authUnavailable(context, 'Xác thực OTP sẽ sớm khả dụng.');
   }
 
@@ -156,7 +205,10 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Nhập mã OTP',
+                        Text(
+                            widget.auth?.needsMfa == true
+                                ? 'Xác thực hai bước'
+                                : 'Nhập mã OTP',
                             style: authText(21,
                                 weight: FontWeight.w700, height: 1.2)),
                         SizedBox(height: 7 * scale),
