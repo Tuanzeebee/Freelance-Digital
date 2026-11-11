@@ -62,9 +62,9 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     const paths = [
       RouteNames.home,
       RouteNames.marketplace,
-      RouteNames.wallet,
       RouteNames.inbox,
       RouteNames.profile,
+      RouteNames.more,
     ];
     if (paths[index] == RouteNames.marketplace) {
       _scroll.animateTo(0,

@@ -146,9 +146,9 @@ void main() {
     for (final label in [
       'Trang chủ',
       'Khám phá',
-      'Ví',
       'Tin nhắn',
-      'Tài khoản'
+      'Tài khoản',
+      'Thêm'
     ]) {
       expect(find.text(label), findsOneWidget);
     }
@@ -238,12 +238,12 @@ void main() {
     await _pumpHome(tester, router);
     final initialSearchX = tester.getCenter(find.byTooltip('Tìm kiếm')).dx;
 
-    for (final (label, route) in [
-      ('Khám phá', RouteNames.jobs),
-      ('Ví', RouteNames.wallet),
-      ('Trang chủ', RouteNames.home),
+    for (final route in [
+      RouteNames.jobs,
+      RouteNames.wallet,
+      RouteNames.home,
     ]) {
-      await tester.tap(find.text(label));
+      router.go(route);
       await tester.pumpAndSettle();
       expect(router.state.uri.path, route);
       expect(find.byType(HomeAppBar), findsOneWidget);
@@ -455,12 +455,12 @@ void main() {
     await tester.tap(find.text('Tin nhắn'));
     await tester.pumpAndSettle();
     expect(find.text('Hộp thư'), findsOneWidget);
-    expect(nav().currentIndex, 3);
+    expect(nav().currentIndex, 2);
 
     await tester.tap(find.text('Tài khoản'));
     await tester.pumpAndSettle();
     expect(find.text('Hồ sơ cá nhân'), findsOneWidget);
-    expect(nav().currentIndex, 4);
+    expect(nav().currentIndex, 3);
 
     await tester.tap(find.text('Trang chủ'));
     await tester.pumpAndSettle();

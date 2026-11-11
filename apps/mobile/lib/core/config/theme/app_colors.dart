@@ -27,6 +27,11 @@ class AppColors {
   static const Color sky = Color(0xFF0284C7);
   static const Color aiSurface = Color(0xFFF1EEFE);
 
+  // Function groups in the More menu, paired with a tint of the same ink.
+  static const Color utilityGreen = Color(0xFF12917A);
+  static const Color utilityAmber = Color(0xFFA65620);
+  static const Color utilityRose = Color(0xFFC94467);
+
   // ── Gradient stops ─────────────────────────────────
   static const Color gradientStart = brandCobalt;
   static const Color gradientEnd = brandCobaltCyan;

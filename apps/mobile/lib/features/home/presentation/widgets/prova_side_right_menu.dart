@@ -11,11 +11,13 @@ import '../../../../core/config/theme/app_typography.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../shared/widgets/app_text.dart';
 import '../../../account_settings/presentation/widgets/prova_settings_widgets.dart';
+import '../../../auth/data/auth_controller.dart';
 import 'home_icons.dart';
 import 'home_tour.dart';
 
 class ProvaSideRightMenu extends StatelessWidget {
-  const ProvaSideRightMenu({super.key});
+  const ProvaSideRightMenu({super.key, this.auth});
+  final AuthController? auth;
 
   static const _workspace = [
     (HomeIcons.store, 'Marketplace', RouteNames.marketplace),
@@ -44,6 +46,19 @@ class ProvaSideRightMenu extends StatelessWidget {
       ),
     );
     if (context.mounted && confirmed == true) {
+      if (auth?.api.configured == true) {
+        try {
+          await auth!.signOut();
+        } on Object {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(
+                    auth!.error ?? 'Không thể đăng xuất. Vui lòng thử lại.')));
+          }
+          return;
+        }
+      }
+      if (!context.mounted) return;
       Scaffold.of(context).closeEndDrawer();
       context.go(RouteNames.login);
     }

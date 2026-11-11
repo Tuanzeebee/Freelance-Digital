@@ -28,6 +28,17 @@ class AppGradients {
     colors: [AppColors.primary, AppColors.aiAccent],
   );
 
+  static const LinearGradient quickLoginBackground = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [
+      AppColors.darkBgStart,
+      AppColors.walletNavy,
+      AppColors.surfaceSecondary
+    ],
+    stops: [0, 0.26, 0.62],
+  );
+
   static const LinearGradient homeHero = LinearGradient(
     colors: [Color(0xFF061C57), Color(0xFF0344BF), Color(0xFF08235F)],
     begin: Alignment.bottomLeft,

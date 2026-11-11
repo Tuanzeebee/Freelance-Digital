@@ -7,7 +7,8 @@ import '../../features/account_settings/presentation/prova_settings.dart';
 import '../../features/account_settings/presentation/rating_review_screen.dart';
 import '../../features/account_settings/presentation/skill_tags_screen.dart';
 import '../../features/account_settings/presentation/totp_settings_screen.dart';
-import '../../features/auth/presentation/login_screen.dart';
+import '../../features/auth/data/auth_controller.dart';
+import '../../features/auth/presentation/login_entry_screen.dart';
 import '../../features/auth/presentation/email_login_screen.dart';
 import '../../features/auth/presentation/wallet_login_screen.dart';
 import '../../features/auth/presentation/social_login_screen.dart';
@@ -31,6 +32,7 @@ import '../../features/jobs/presentation/job_status_screen.dart';
 import '../../features/jobs/presentation/manage_jobs_screen.dart';
 import '../../features/marketplace/data/marketplace_preview.dart';
 import '../../features/marketplace/presentation/marketplace_screen.dart';
+import '../../features/more/presentation/more_screen.dart';
 import '../../features/nft/presentation/nft_ownership_screen.dart';
 import '../../features/orders/data/orders_preview.dart';
 import '../../features/orders/presentation/checkout_screen.dart';
@@ -60,187 +62,226 @@ import 'route_names.dart';
 /// The tab roots and wallet detail routes share a `StatefulShellRoute`.
 final GoRouter appRouter = createAppRouter();
 
-GoRouter createAppRouter(
-        {String initialLocation = RouteNames.onboarding,
-        OrdersPreview? orders}) =>
-    GoRouter(
-      initialLocation: initialLocation,
-      routes: _routes(
-          InboxPreview(),
-          ProfilePreview(),
-          AccountSettingsPreview(),
-          JobWorkspacePreview(),
-          orders ?? OrdersPreview()),
-    );
+GoRouter createAppRouter({
+  String initialLocation = RouteNames.onboarding,
+  OrdersPreview? orders,
+  AuthController? auth,
+}) => GoRouter(
+  initialLocation: initialLocation,
+  routes: _routes(
+    InboxPreview(),
+    ProfilePreview(),
+    AccountSettingsPreview(),
+    JobWorkspacePreview(),
+    orders ?? OrdersPreview(),
+    auth ?? mobileAuth,
+  ),
+);
 
 List<RouteBase> _routes(
-    InboxPreview inbox,
-    ProfilePreview profile,
-    AccountSettingsPreview settings,
-    JobWorkspacePreview jobs,
-    OrdersPreview orders) {
+  InboxPreview inbox,
+  ProfilePreview profile,
+  AccountSettingsPreview settings,
+  JobWorkspacePreview jobs,
+  OrdersPreview orders,
+  AuthController auth,
+) {
   final applications = JobApplicationsPreview();
   return <RouteBase>[
     GoRoute(
       path: RouteNames.onboarding,
+      redirect: (_, __) {
+        if (auth.ready) {
+          return auth.remembered != null ? RouteNames.login : null;
+        }
+        return auth.initialize().then(
+          (_) => auth.remembered != null ? RouteNames.login : null,
+        );
+      },
       builder: (_, __) => const OnboardingScreen(),
     ),
     GoRoute(
       path: RouteNames.onboardingRole,
       pageBuilder: (_, state) => _onboardingPage(
-          state,
-          (context, draft) => RoleSelectionScreen(
-                initialRole: draft.role,
-                onContinue: (role) {
-                  draft.update(role: role);
-                  _nextOnboarding(
-                      context, state, draft, RouteNames.onboardingSource);
-                },
-              )),
+        state,
+        (context, draft) => RoleSelectionScreen(
+          initialRole: draft.role,
+          onContinue: (role) {
+            draft.update(role: role);
+            _nextOnboarding(context, state, draft, RouteNames.onboardingSource);
+          },
+        ),
+      ),
     ),
     GoRoute(
       path: RouteNames.onboardingSource,
       pageBuilder: (_, state) => _onboardingPage(
-          state,
-          (context, draft) => DiscoverySourceScreen(
-                initialSource: draft.source,
-                onContinue: (source) {
-                  draft.update(source: source);
-                  _nextOnboarding(
-                      context, state, draft, RouteNames.onboardingInterest);
-                },
-              )),
+        state,
+        (context, draft) => DiscoverySourceScreen(
+          initialSource: draft.source,
+          onContinue: (source) {
+            draft.update(source: source);
+            _nextOnboarding(
+              context,
+              state,
+              draft,
+              RouteNames.onboardingInterest,
+            );
+          },
+        ),
+      ),
     ),
     GoRoute(
       path: RouteNames.onboardingInterest,
       pageBuilder: (_, state) => _onboardingPage(
-          state,
-          (context, draft) => InterestSelectionScreen(
-                initialInterests: draft.interests,
-                onContinue: (interests) {
-                  draft.update(interests: interests);
-                  _nextOnboarding(
-                      context, state, draft, RouteNames.onboardingGoal);
-                },
-              )),
+        state,
+        (context, draft) => InterestSelectionScreen(
+          initialInterests: draft.interests,
+          onContinue: (interests) {
+            draft.update(interests: interests);
+            _nextOnboarding(context, state, draft, RouteNames.onboardingGoal);
+          },
+        ),
+      ),
     ),
     GoRoute(
       path: RouteNames.onboardingGoal,
       pageBuilder: (_, state) => _onboardingPage(
-          state,
-          (context, draft) => GoalSelectionScreen(
-                initialGoal: draft.goal,
-                onComplete: (goal) {
-                  draft.update(goal: goal);
-                  _nextOnboarding(
-                      context, state, draft, RouteNames.onboardingReview);
-                },
-              )),
+        state,
+        (context, draft) => GoalSelectionScreen(
+          initialGoal: draft.goal,
+          onComplete: (goal) {
+            draft.update(goal: goal);
+            _nextOnboarding(context, state, draft, RouteNames.onboardingReview);
+          },
+        ),
+      ),
     ),
     GoRoute(
       path: RouteNames.onboardingReview,
-      redirect: (_, state) => state.extra is OnboardingDraft ||
+      redirect: (_, state) =>
+          state.extra is OnboardingDraft ||
               OnboardingDraft.isComplete(state.uri.queryParameters)
           ? null
           : RouteNames.onboardingRole,
       pageBuilder: (_, state) => _onboardingPage(
-          state,
-          (context, draft) => OnboardingReviewScreen(
-                draft: draft,
-                onBack: () {
-                  if (context.canPop()) {
-                    context.pop();
-                  } else {
-                    context.push(
-                        _onboardingUri(RouteNames.onboardingGoal, draft),
-                        extra: draft);
-                  }
-                },
-                onConfirm: () =>
-                    context.push(_onboardingUri(RouteNames.login, draft)),
-                onEdit: (section) => context.push(
-                    Uri(
-                      path: switch (section) {
-                        OnboardingReviewSection.role =>
-                          RouteNames.onboardingRole,
-                        OnboardingReviewSection.source =>
-                          RouteNames.onboardingSource,
-                        OnboardingReviewSection.interest =>
-                          RouteNames.onboardingInterest,
-                        OnboardingReviewSection.goal =>
-                          RouteNames.onboardingGoal,
-                      },
-                      queryParameters: {...draft.query, 'edit': 'review'},
-                    ).toString(),
-                    extra: draft),
-              )),
+        state,
+        (context, draft) => OnboardingReviewScreen(
+          draft: draft,
+          onBack: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.push(
+                _onboardingUri(RouteNames.onboardingGoal, draft),
+                extra: draft,
+              );
+            }
+          },
+          onConfirm: () =>
+              context.push(_onboardingUri(RouteNames.login, draft)),
+          onEdit: (section) => context.push(
+            Uri(
+              path: switch (section) {
+                OnboardingReviewSection.role => RouteNames.onboardingRole,
+                OnboardingReviewSection.source => RouteNames.onboardingSource,
+                OnboardingReviewSection.interest =>
+                  RouteNames.onboardingInterest,
+                OnboardingReviewSection.goal => RouteNames.onboardingGoal,
+              },
+              queryParameters: {...draft.query, 'edit': 'review'},
+            ).toString(),
+            extra: draft,
+          ),
+        ),
+      ),
     ),
     StatefulShellRoute.indexedStack(
-      builder: (_, __, shell) => MainShell(shell: shell, inbox: inbox),
+      builder: (_, __, shell) =>
+          MainShell(shell: shell, inbox: inbox, auth: auth),
       branches: [
-        StatefulShellBranch(routes: [
-          GoRoute(
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
               path: RouteNames.home,
               builder: (_, __) => HomeScreen(
-                    inbox: inbox,
-                    illustratedBackground: settings.illustratedHome,
-                  )),
-        ]),
-        StatefulShellBranch(routes: [
-          GoRoute(
+                inbox: inbox,
+                illustratedBackground: settings.illustratedHome,
+              ),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
               path: RouteNames.jobs,
-              builder: (_, __) => JobListScreen(inbox: inbox)),
-        ]),
-        StatefulShellBranch(routes: [
-          GoRoute(
-            path: RouteNames.wallet,
-            builder: (_, __) => WalletBalanceScreen(inbox: inbox),
-            routes: [
-              GoRoute(
-                path: RouteNames.walletHistorySegment,
-                builder: (_, state) {
-                  final type = state.uri.queryParameters['type'];
-                  final filter = WalletActivityType.values
-                      .where((value) => value.name == type)
-                      .firstOrNull;
-                  return WalletHistoryScreen(
+              builder: (_, __) => JobListScreen(inbox: inbox),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: RouteNames.inbox,
+              builder: (_, __) => InboxScreen(inbox: inbox),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: RouteNames.profile,
+              builder: (_, __) => ProfileScreen(profile: profile, inbox: inbox),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          initialLocation: RouteNames.more,
+          routes: [
+            GoRoute(
+              path: RouteNames.more,
+              builder: (_, __) => MoreScreen(inbox: inbox, orders: orders),
+            ),
+            GoRoute(
+              path: RouteNames.wallet,
+              builder: (_, __) => WalletBalanceScreen(inbox: inbox),
+              routes: [
+                GoRoute(
+                  path: RouteNames.walletHistorySegment,
+                  builder: (_, state) {
+                    final type = state.uri.queryParameters['type'];
+                    final filter = WalletActivityType.values
+                        .where((value) => value.name == type)
+                        .firstOrNull;
+                    return WalletHistoryScreen(
                       key: ValueKey(filter),
                       inbox: inbox,
-                      initialFilter: filter);
-                },
-              ),
-              GoRoute(
-                path: RouteNames.walletEarningsSegment,
-                builder: (_, __) =>
-                    WalletDashboardScreen.earnings(inbox: inbox),
-              ),
-              GoRoute(
-                path: RouteNames.walletSpendingSegment,
-                builder: (_, __) =>
-                    WalletDashboardScreen.spending(inbox: inbox),
-              ),
-            ],
-          ),
-        ]),
-        StatefulShellBranch(routes: [
-          GoRoute(
-              path: RouteNames.inbox,
-              builder: (_, __) => InboxScreen(inbox: inbox)),
-        ]),
-        StatefulShellBranch(routes: [
-          GoRoute(
-              path: RouteNames.profile,
-              builder: (_, __) =>
-                  ProfileScreen(profile: profile, inbox: inbox)),
-        ]),
+                      initialFilter: filter,
+                    );
+                  },
+                ),
+                GoRoute(
+                  path: RouteNames.walletEarningsSegment,
+                  builder: (_, __) =>
+                      WalletDashboardScreen.earnings(inbox: inbox),
+                ),
+                GoRoute(
+                  path: RouteNames.walletSpendingSegment,
+                  builder: (_, __) =>
+                      WalletDashboardScreen.spending(inbox: inbox),
+                ),
+              ],
+            ),
+          ],
+        ),
       ],
     ),
     GoRoute(
       path: RouteNames.chatThread,
       redirect: (_, state) =>
           inbox.conversation(state.pathParameters['conversationId']) == null
-              ? RouteNames.home
-              : null,
+          ? RouteNames.home
+          : null,
       builder: (_, state) {
         final conversation = inbox.conversation(
           state.pathParameters['conversationId'],
@@ -262,7 +303,10 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.settings,
-      builder: (_, __) => ProvaSettings(preview: settings),
+      builder: (_, __) => ProvaSettings(
+        preview: settings,
+        auth: auth.api.configured ? auth : null,
+      ),
     ),
     GoRoute(
       path: RouteNames.profileTotp,
@@ -296,19 +340,29 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.login,
-      builder: (_, __) => const LoginScreen(),
+      builder: (_, state) => LoginEntryScreen(
+        key: ValueKey(state.uri.queryParameters['method']),
+        auth: auth,
+        chooseMethod: state.uri.queryParameters['method'] == 'choose',
+      ),
     ),
     GoRoute(
-        path: RouteNames.loginEmail,
-        builder: (_, __) => const EmailLoginScreen()),
+      path: RouteNames.loginEmail,
+      builder: (_, __) =>
+          EmailLoginScreen(auth: auth.api.configured ? auth : null),
+    ),
     GoRoute(
-        path: RouteNames.loginWallet,
-        builder: (_, state) => WalletLoginScreen(
-            initialProvider: state.uri.queryParameters['provider'])),
+      path: RouteNames.loginWallet,
+      builder: (_, state) => WalletLoginScreen(
+        initialProvider: state.uri.queryParameters['provider'],
+      ),
+    ),
     GoRoute(
-        path: RouteNames.loginSocial,
-        builder: (_, state) => SocialLoginScreen(
-            initialProvider: state.uri.queryParameters['provider'])),
+      path: RouteNames.loginSocial,
+      builder: (_, state) => SocialLoginScreen(
+        initialProvider: state.uri.queryParameters['provider'],
+      ),
+    ),
     GoRoute(
       path: RouteNames.projectDetail,
       builder: (_, __) => const ProjectDetailScreen(),
@@ -349,8 +403,8 @@ List<RouteBase> _routes(
       path: RouteNames.orderDetail,
       redirect: (_, state) =>
           orders.find(state.pathParameters['orderId']) == null
-              ? RouteNames.orders
-              : null,
+          ? RouteNames.orders
+          : null,
       builder: (_, state) => OrderDetailScreen(
         orders: orders,
         order: orders.find(state.pathParameters['orderId'])!,
@@ -362,14 +416,15 @@ List<RouteBase> _routes(
       builder: (_, __) => const NftOwnershipScreen(),
     ),
     GoRoute(
-        path: RouteNames.jobCreate,
-        builder: (_, state) => CreateJobScreen(
-              workspace: jobs,
-              initialBudget: switch (state.extra) {
-                JobBudget budget => budget,
-                _ => null,
-              },
-            )),
+      path: RouteNames.jobCreate,
+      builder: (_, state) => CreateJobScreen(
+        workspace: jobs,
+        initialBudget: switch (state.extra) {
+          JobBudget budget => budget,
+          _ => null,
+        },
+      ),
+    ),
     GoRoute(
       path: RouteNames.jobManage,
       builder: (_, __) => ManageJobsScreen(workspace: jobs, inbox: inbox),
@@ -397,61 +452,74 @@ List<RouteBase> _routes(
       ),
     ),
     GoRoute(
-        path: RouteNames.jobMatching,
-        builder: (_, state) => state.extra is JobPreview
-            ? AiMatchingScreen(
-                job: state.extra! as JobPreview, showManagement: true)
-            : const AiMatchingScreen()),
+      path: RouteNames.jobMatching,
+      builder: (_, state) => state.extra is JobPreview
+          ? AiMatchingScreen(
+              job: state.extra! as JobPreview,
+              showManagement: true,
+            )
+          : const AiMatchingScreen(),
+    ),
     GoRoute(
       path: RouteNames.jobApplications,
       builder: (_, __) =>
           JobApplicationsScreen(applications: applications, inbox: inbox),
     ),
     GoRoute(
-        path: RouteNames.jobApply,
-        builder: (_, state) => JobApplicationScreen(
-            applications: applications,
-            job: state.extra is JobPreview
-                ? state.extra! as JobPreview
-                : JobPreview.samples.first)),
+      path: RouteNames.jobApply,
+      builder: (_, state) => JobApplicationScreen(
+        applications: applications,
+        job: state.extra is JobPreview
+            ? state.extra! as JobPreview
+            : JobPreview.samples.first,
+      ),
+    ),
   ];
 }
 
 /// Onboarding steps share the same chrome, so a short cross-fade keeps the
 /// header, progress and CTA visually still while only the content changes.
-Page<void> _onboardingPage(GoRouterState state,
-        Widget Function(BuildContext, OnboardingDraft) builder) =>
-    CustomTransitionPage<void>(
-      key: state.pageKey,
-      transitionDuration: const Duration(milliseconds: 280),
-      reverseTransitionDuration: const Duration(milliseconds: 240),
-      // Slide in from the right on next, back out to the right on back; the
-      // page underneath shifts a little left so the steps read as a carousel.
-      transitionsBuilder: (_, animation, secondary, child) => SlideTransition(
-        position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(
-            CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
-        child: SlideTransition(
-          position: Tween(begin: Offset.zero, end: const Offset(-0.25, 0))
-              .animate(CurvedAnimation(
-                  parent: secondary, curve: Curves.easeOutCubic)),
-          child: child,
-        ),
-      ),
-      child: OnboardingDraftView(
-        key: ValueKey(state.uri.toString()),
-        draft: state.extra is OnboardingDraft
-            ? state.extra! as OnboardingDraft
-            : null,
-        initialQuery: state.uri.queryParameters,
-        builder: builder,
-      ),
-    );
+Page<void> _onboardingPage(
+  GoRouterState state,
+  Widget Function(BuildContext, OnboardingDraft) builder,
+) => CustomTransitionPage<void>(
+  key: state.pageKey,
+  transitionDuration: const Duration(milliseconds: 280),
+  reverseTransitionDuration: const Duration(milliseconds: 240),
+  // Slide in from the right on next, back out to the right on back; the
+  // page underneath shifts a little left so the steps read as a carousel.
+  transitionsBuilder: (_, animation, secondary, child) => SlideTransition(
+    position: Tween(
+      begin: const Offset(1, 0),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
+    child: SlideTransition(
+      position: Tween(
+        begin: Offset.zero,
+        end: const Offset(-0.25, 0),
+      ).animate(CurvedAnimation(parent: secondary, curve: Curves.easeOutCubic)),
+      child: child,
+    ),
+  ),
+  child: OnboardingDraftView(
+    key: ValueKey(state.uri.toString()),
+    draft: state.extra is OnboardingDraft
+        ? state.extra! as OnboardingDraft
+        : null,
+    initialQuery: state.uri.queryParameters,
+    builder: builder,
+  ),
+);
 
 String _onboardingUri(String path, OnboardingDraft draft) =>
     Uri(path: path, queryParameters: draft.query).toString();
 
-void _nextOnboarding(BuildContext context, GoRouterState state,
-    OnboardingDraft draft, String nextPath) {
+void _nextOnboarding(
+  BuildContext context,
+  GoRouterState state,
+  OnboardingDraft draft,
+  String nextPath,
+) {
   // A second tap before the next page is built must not push it twice: the
   // router has already moved on, while this page is still on screen.
   if (GoRouter.of(context).state.uri.path != state.uri.path) return;

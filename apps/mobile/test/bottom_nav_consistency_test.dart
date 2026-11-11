@@ -6,7 +6,7 @@ import 'package:freelance_digital_mobile/core/router/app_router.dart';
 import 'package:freelance_digital_mobile/core/router/route_names.dart';
 import 'package:freelance_digital_mobile/features/home/presentation/widgets/bottom_nav_bar.dart';
 
-const _labels = ['Trang chủ', 'Khám phá', 'Ví', 'Tin nhắn', 'Tài khoản'];
+const _labels = ['Trang chủ', 'Khám phá', 'Tin nhắn', 'Tài khoản', 'Thêm'];
 
 Finder get _nav => find.byType(HomeBottomNav);
 Finder get _icons => find.descendant(of: _nav, matching: find.byType(Icon));
@@ -75,7 +75,7 @@ void main() {
         expectGeometry(index);
       }
 
-      await tester.tap(_label('Ví'));
+      router.go(RouteNames.wallet);
       await tester.pumpAndSettle();
       for (final route in [
         RouteNames.walletHistory,
@@ -84,7 +84,7 @@ void main() {
       ]) {
         router.push(route);
         await tester.pumpAndSettle();
-        expectGeometry(2);
+        expectGeometry(4);
         router.pop();
         await tester.pumpAndSettle();
       }
@@ -116,7 +116,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<HomeBottomNav>(_nav).unreadMessages, 1);
       final badge = tester.widget<Badge>(
-          find.descendant(of: _nav, matching: find.byType(Badge)).at(3));
+          find.descendant(of: _nav, matching: find.byType(Badge)).at(2));
       expect(badge.isLabelVisible, isTrue);
     }
     router.push(RouteNames.marketplace);

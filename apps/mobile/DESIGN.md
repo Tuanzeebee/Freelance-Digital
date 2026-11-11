@@ -26,10 +26,12 @@ Widget mới lấy màu, chữ, khoảng cách, bo góc từ các class này. To
 - Chữ: `textPrimary` `#101426`, `textSecondary` `#6B7280`, `textHint` `#B0B7C3`; trên nền tối dùng `textOnDark`, `textOnDarkSub`.
 - Semantic: `success` `#19C37D`, `warning` `#FFB020`, `error` `#EF4444`. Badge xác minh: `verified` trên `verifiedBg`.
 - Gợi ý AI ở màn cập nhật hồ sơ dùng `aiAccent` trên `aiSurface`. Nút lưu của màn này dùng `AppGradients.cobalt` để khớp ảnh tham chiếu.
+- Icon nhóm chức năng của màn Thêm dùng cobalt, `aiAccent`, `utilityGreen` `#12917A`, `utilityAmber` `#A65620` và `utilityRose` `#C94467`; nền icon là cùng màu với alpha thấp, chữ vẫn dùng `textPrimary` / `textSecondary`.
 - Điểm matching: `AppColors.matchScoreColor(percent)`: ≥ 95 xanh lá, 80–94 cobalt, dưới 80 cam.
 - Nút chính dùng `AppGradients.primary` (cobalt → cyan, trái sang phải).
 - CTA của năm bước onboarding dùng `AppGradients.onboardingAction` (cobalt → tím).
 - Nền Xanh tối giản của Trang chủ dùng `AppGradients.homeBackgroundSimple`.
+- Đăng nhập nhanh dùng artwork `backgroundlogin.png`, `AppGradients.quickLoginBackground` từ navy xuống nền sáng và panel trắng. Tài khoản lấy từ metadata của lần xác thực thật; tên trong công cụ render là dữ liệu minh họa. Nút sinh trắc học luôn có nhãn; OTP là một input autofill/paste có sáu ô hiển thị.
 
 ## Chữ
 
@@ -48,6 +50,7 @@ Widget mới lấy màu, chữ, khoảng cách, bo góc từ các class này. To
 - Lề ngang mỗi màn `AppSpacing.screenH` (20), tôn trọng safe area; vùng chạm tối thiểu 44 × 44.
 - Card: `AppRadius.cardMD` (16) + `AppShadows.card`, nền `surface`. Button và chip bo pill.
 - Điều hướng bằng `go_router`, đường dẫn lấy từ `RouteNames` (`lib/core/router/route_names.dart`).
+- Thanh dưới: Trang chủ, Khám phá, Tin nhắn, Tài khoản, Thêm. Màn Thêm là danh mục chức năng với ô tìm kiếm, nhóm Truy cập nhanh có thể tùy chỉnh trong phiên và nhóm Quản lý & tiện ích. Ví nằm trong nhánh Thêm; lưới chức năng giảm số cột khi chữ lớn, không thu nhỏ chữ để ép bố cục.
 
 ## Widget dùng chung (`lib/shared/widgets/`)
 

@@ -35,10 +35,11 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
 }
 
 void main() {
-  testWidgets('Wallet tab opens balance and its escrow history filter',
+  testWidgets('More opens wallet balance and its escrow history filter',
       (tester) async {
     await _open(tester, '/home');
-    await _tap(tester, find.text('Ví'));
+    await _tap(tester, find.text('Thêm'));
+    await _tap(tester, find.byKey(const ValueKey('more-wallet')));
     expect(find.text('Ví của bạn'), findsOneWidget);
     expect(find.textContaining('Fuji'), findsWidgets);
     expect(find.text('245.80 AVAX'), findsOneWidget);
@@ -47,7 +48,7 @@ void main() {
     expect(find.text('Escrow In'), findsOneWidget);
     expect(find.text('Stake'), findsNothing);
     final nav = tester.widget<HomeBottomNav>(find.byType(HomeBottomNav));
-    expect(nav.currentIndex, 2);
+    expect(nav.currentIndex, 4);
     await _tap(tester, find.text('Staking'));
     expect(find.text('Stake'), findsOneWidget);
     expect(find.text('Escrow In'), findsNothing);

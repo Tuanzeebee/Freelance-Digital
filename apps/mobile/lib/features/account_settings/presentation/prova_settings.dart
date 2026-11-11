@@ -9,13 +9,15 @@ import '../../../core/config/theme/app_spacing.dart';
 import '../../../core/router/route_names.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../home/presentation/widgets/home_icons.dart';
+import '../../auth/data/auth_controller.dart';
 import '../data/account_settings_preview.dart';
 import 'widgets/prova_settings_widgets.dart';
 
 class ProvaSettings extends StatefulWidget {
-  const ProvaSettings({super.key, required this.preview});
+  const ProvaSettings({super.key, required this.preview, this.auth});
 
   final AccountSettingsPreview preview;
+  final AuthController? auth;
 
   @override
   State<ProvaSettings> createState() => _ProvaSettingsState();
@@ -67,7 +69,22 @@ class _ProvaSettingsState extends State<ProvaSettings> {
     }
   }
 
-  void _setBiometrics(bool enabled) {
+  Future<void> _setBiometrics(bool enabled) async {
+    final auth = widget.auth;
+    if (auth != null) {
+      final success = enabled
+          ? await auth.enableBiometrics()
+          : await auth.disableBiometrics();
+      if (!mounted) return;
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(success
+              ? (enabled
+                  ? 'Đã bật đăng nhập sinh trắc học.'
+                  : 'Đã tắt đăng nhập sinh trắc học.')
+              : auth.error ?? 'Chưa thể thay đổi cài đặt.')));
+      return;
+    }
     setState(() => widget.preview.biometricEnabled = enabled);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -159,13 +176,16 @@ class _ProvaSettingsState extends State<ProvaSettings> {
                                         scale: 0.86,
                                         transformHitTests: false,
                                         child: Switch(
-                                          value:
+                                          value: widget
+                                                  .auth?.quickLoginEnabled ??
                                               widget.preview.biometricEnabled,
                                           thumbColor:
                                               const WidgetStatePropertyAll(
                                                   AppColors.surface),
                                           activeTrackColor: AppColors.primary,
-                                          onChanged: _setBiometrics,
+                                          onChanged: widget.auth?.busy == true
+                                              ? null
+                                              : _setBiometrics,
                                         ),
                                       ),
                                     ),

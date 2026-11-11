@@ -68,7 +68,8 @@ abstract final class HomeTour {
             target: nav,
             title: 'Thanh điều hướng',
             body:
-                'Chuyển giữa Trang chủ, Khám phá, Ví, Tin nhắn và Tài khoản.'),
+                'Chuyển giữa Trang chủ, Khám phá, Tin nhắn, Tài khoản và Thêm. '
+                'Mở Thêm để truy cập Ví và các tiện ích.'),
       ];
 
   static Future<void> start(BuildContext context) =>

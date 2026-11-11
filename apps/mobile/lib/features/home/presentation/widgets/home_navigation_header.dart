@@ -9,7 +9,7 @@ import '../../../marketplace/data/marketplace_preview.dart';
 import 'home_app_bar.dart';
 import 'home_icons.dart';
 
-/// Shared logo and actions for Home, Explore and the Wallet branch.
+/// Shared logo and actions for Home, Explore, More and Wallet.
 class HomeNavigationHeader extends StatefulWidget {
   const HomeNavigationHeader({
     super.key,

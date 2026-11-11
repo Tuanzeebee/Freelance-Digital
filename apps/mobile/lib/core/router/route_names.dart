@@ -10,10 +10,12 @@ class RouteNames {
   static const String onboardingGoal = '/onboarding/goal';
   static const String onboardingReview = '/onboarding/review';
   static const String login = '/login';
+  static const String loginMethods = '$login?method=choose';
   static const String loginEmail = '/login/email';
   static const String loginWallet = '/login/wallet';
   static const String loginSocial = '/login/social';
   static const String home = '/home';
+  static const String more = '/more';
   static const String wallet = '/wallet';
   static const String walletHistorySegment = 'history';
   static const String walletEarningsSegment = 'earnings';

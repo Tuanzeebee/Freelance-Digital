@@ -145,7 +145,12 @@ void main() {
     expect(router.state.uri.path, RouteNames.notifications);
     router.pop();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ví'));
+    await tester.tap(find.text('Thêm'));
+    await tester.pumpAndSettle();
+    final wallet = find.byKey(const ValueKey('more-wallet'));
+    await tester.ensureVisible(wallet);
+    await tester.pumpAndSettle();
+    await tester.tap(wallet);
     await tester.pumpAndSettle();
     expect(router.state.uri.path, RouteNames.wallet);
   });
