@@ -39,6 +39,12 @@ async def lifespan(app: FastAPI):
         from app.matching.router import _translator
 
         threading.Thread(target=_translator.warm, name="translator-warmup", daemon=True).start()
+    if os.getenv("SBERT_WARMUP") == "1":
+        # Vietnamese queries go to multilingual SBERT first (ADR-042): load the model and embed
+        # the live profiles now, not on the first Vietnamese match. Opt-in, like the translator.
+        from app.matching.router import warm_sbert
+
+        threading.Thread(target=warm_sbert, name="sbert-warmup", daemon=True).start()
     yield
     for t in (task, profile_task, moderation_task):
         if t is not None:

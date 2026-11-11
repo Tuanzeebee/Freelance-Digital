@@ -1,4 +1,4 @@
-# AI Matching — BM25 core + MT vi→en (SBERT chỉ là fallback)
+# AI Matching — BM25 (tiếng Anh) + SBERT đa ngôn ngữ (tiếng Việt, ADR-042)
 
 > Chi tiết spec & căn cứ benchmark: [AI_MATCHING_MODULE.md](./AI_MATCHING_MODULE.md).
 > **Negative result có giá trị**: thiết kế gốc đề xuất SBERT dense retrieval làm lõi,
@@ -8,17 +8,26 @@
 > `paraphrase-multilingual-MiniLM-L12-v2`) cho kết quả **ngược lại**: SBERT-ANN 0.249 vs
 > BM25 0.201 (Wilcoxon p = 0.0023). Hai lần đo khác kiểu query, model và cỡ corpus — vì sao
 > vẫn giữ BM25 làm lõi và giới hạn của cả hai: [benchmark_results.md](./evaluation/results/benchmark_results.md) mục 5.
+>
+> **ADR-042 (11/11/2026):** câu "dịch vi→en rồi BM25 thắng SBERT đa ngôn ngữ +35%" của spec
+> **không tái lập được** trên code này. Trên tiếng Việt, SBERT thắng: 0.150 vs 0.093 với 150
+> query dịch máy (p = 0.0002) và 0.358 vs 0.277 với 30 tin viết tay. SBERT còn nhanh hơn
+> (~30 ms so với ~1,2 s cho bước dịch). Vì vậy tiếng Việt giờ đi SBERT trước. Bằng chứng:
+> [nckh_matching_eval.ipynb](./evaluation/nckh_matching_eval.ipynb).
 
 ## Flow
 
 ```
-Query EN → BM25 ──────────────────────────┐
-Query VI → MT vi→en → BM25 ───────────────┼→ Re-rank (skill Jaccard 0.40 +
-           └ MT lỗi → SBERT đa ngôn ngữ ──┘   retrieval 0.40 + rating 0.12 +
-             (fallback DUY NHẤT khi MT chết)   completion 0.08) → top-5 + lý do
+Query EN                → BM25 ───────────────────┐
+Query VI (có/không dấu) → SBERT đa ngôn ngữ ──────┼→ Re-rank (skill Jaccard 0.40 +
+   └ SBERT không nạp được → MT vi→en → BM25 ──────┤   retrieval 0.40 + rating 0.12 +
+      └ MT cũng lỗi → BM25 trên câu gốc ──────────┘   completion 0.08) → top-5 + lý do
 ```
 
-Response luôn kèm `retrieval_method`: `bm25` | `bm25_translated` | `sbert_fallback`.
+Response luôn kèm `retrieval_method`: `bm25` | `sbert` | `bm25_translated`.
+Index SBERT được dựng từ hồ sơ của index BM25 ở query tiếng Việt đầu tiên (hoặc lúc khởi
+động nếu `SBERT_WARMUP=1`, như production), sau đó cập nhật theo `profile.match_card`.
+`/score` vẫn dùng dịch vi→en → BM25 cho tiếng Việt (chưa đổi trong ADR-042).
 
 ## Chạy local
 
@@ -62,8 +71,8 @@ curl -X POST http://localhost:8084/api/v1/matching/match \
        "required_skills": ["react", "typescript"], "top_k": 5}'
 ```
 
-Query VI (path `bm25_translated`; nếu MT lỗi/chưa cài transformers thì tự chuyển
-`sbert_fallback` — xem field `retrieval_method` trong response):
+Query VI (path `sbert`; nếu SBERT không nạp được thì tự chuyển `bm25_translated` —
+xem field `retrieval_method` trong response):
 
 ```bash
 curl -X POST http://localhost:8084/api/v1/matching/match \

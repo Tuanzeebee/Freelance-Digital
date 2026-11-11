@@ -80,7 +80,8 @@ type Anchorer struct {
 	RetryBase     time.Duration
 	now           func() time.Time
 
-	sendMu sync.Mutex // one nonce at a time: messages are handled concurrently
+	sendMu    sync.Mutex // one nonce at a time: messages are handled concurrently
+	nextNonce uint64     // guarded by sendMu: nonce after the last accepted send; 0 = ask the node
 }
 
 // New parses the anchor key (hex, with or without 0x). Dev keys come from the
@@ -146,6 +147,7 @@ func (a *Anchorer) Anchor(ctx context.Context, req Requested) (Result, error) {
 			}
 		}
 		if a.now().After(deadline) {
+			a.resyncNonce() // the tx may have left the pool: do not leave a nonce gap behind it
 			return fail("TX_TIMEOUT")
 		}
 		select {
@@ -156,15 +158,25 @@ func (a *Anchorer) Anchor(ctx context.Context, req Requested) (Result, error) {
 	}
 }
 
-// send signs and submits the self-transfer carrying data. The nonce comes
-// from the pending state, so sequential sends never collide.
+// resyncNonce drops the local nonce so the next send asks the node again.
+func (a *Anchorer) resyncNonce() {
+	a.sendMu.Lock()
+	a.nextNonce = 0
+	a.sendMu.Unlock()
+}
+
+// send signs and submits the self-transfer carrying data. The node's pending
+// nonce can lag the tx this key just sent (the pool promotes it asynchronously;
+// a load-balanced RPC may answer from another node), so the nonce is never
+// below the one after our last accepted send.
 func (a *Anchorer) send(ctx context.Context, data []byte) (*types.Transaction, error) {
 	a.sendMu.Lock()
 	defer a.sendMu.Unlock()
-	nonce, err := rpcretry.Do(ctx, a.RetryBase, func() (uint64, error) { return a.client.PendingNonceAt(ctx, a.from) })
+	pending, err := rpcretry.Do(ctx, a.RetryBase, func() (uint64, error) { return a.client.PendingNonceAt(ctx, a.from) })
 	if err != nil {
 		return nil, err
 	}
+	nonce := max(pending, a.nextNonce)
 	tip, err := rpcretry.Do(ctx, a.RetryBase, func() (*big.Int, error) { return a.client.SuggestGasTipCap(ctx) })
 	if err != nil {
 		return nil, err
@@ -189,7 +201,9 @@ func (a *Anchorer) send(ctx context.Context, data []byte) (*types.Transaction, e
 		return struct{}{}, err
 	})
 	if err != nil {
+		a.nextNonce = 0 // e.g. "nonce too low": another sender used the key; resync from the node
 		return nil, err
 	}
+	a.nextNonce = nonce + 1
 	return tx, nil
 }

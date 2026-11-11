@@ -500,6 +500,10 @@ services:
       # match instead of at startup. Production keeps it resident (docker-compose.prod.yml,
       # k8s): set TRANSLATOR_WARMUP=1 in .env to do the same locally.
       TRANSLATOR_WARMUP: ${TRANSLATOR_WARMUP:-0}
+      # Vietnamese matches use multilingual SBERT first (ADR-042): its model (~470MB) loads and
+      # the live profiles are embedded on the first Vietnamese match; SBERT_WARMUP=1 does it at
+      # startup, as production does.
+      SBERT_WARMUP: ${SBERT_WARMUP:-0}
       # Same for the pricing artifacts (pandas/sklearn/xgboost, ~150MB): first
       # /suggest-price loads them. Production warms both at startup.
       PRICING_WARMUP: ${PRICING_WARMUP:-0}
@@ -513,7 +517,7 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
-    # SBERT / MT models load lazily on first fallback request.
+    # SBERT / MT models load lazily on the first Vietnamese request (dev).
     mem_limit: 3g
 
   notification-service:

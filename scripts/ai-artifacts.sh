@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# ai-service runtime artifacts (similarity index, pricing models, vi->en model, NSFW model), versioned as
+# ai-service runtime artifacts (similarity index, pricing models, vi->en model, NSFW model, multilingual
+# SBERT for Vietnamese matching), versioned as
 # GitHub releases of this repo and pinned by services/ai-service/artifacts.lock (sha256 of the
 # bundle and of every file). The ai-service image is built ONLY from a fetched, verified copy
 # (build context "ai-artifacts"); the Dockerfile re-checks it against the lock of the same commit.
@@ -33,6 +34,19 @@ c8d2853e77f5fae31124d993e0b35176b1c8914e 629182070d11db929990c603779345a11743b74
 c8d2853e77f5fae31124d993e0b35176b1c8914e 8209e0a7ea4e8b8da5172e4c260320ab0bfd485d5735c722a084148e6e60274f tokenizer_config.json
 c8d2853e77f5fae31124d993e0b35176b1c8914e 07a5fc1c8250a0e3c503933c7e9145a9b5eee83afde59408deb640d85d79dd35 vocab.json
 5611f34634b72de0608b1238a4e02845ca285f3e a76be921841367e1a5a0db52e573a119fd5c582696d3a12ad7cc35e5437c0617 model.safetensors
+"
+# Multilingual SBERT, the Vietnamese matching core (ADR-042, Apache-2.0), pinned the same way.
+SBERT_REPO="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+SBERT_PINS="
+e8f8c211226b894fcb81acc59f3b34ba3efd5f42 6300193cb75e01cf80c96decef7187dfb33094d97cc1490b7ead6ff134476e4e config.json
+e8f8c211226b894fcb81acc59f3b34ba3efd5f42 b8c64b5cece00d8424b4896ea75b512b6008576088497609dfeb6bd63e6d36b8 config_sentence_transformers.json
+e8f8c211226b894fcb81acc59f3b34ba3efd5f42 8f4b264b80206c830bebbdcae377e137925650a433b689343a63bdc9b3145460 modules.json
+e8f8c211226b894fcb81acc59f3b34ba3efd5f42 70f4448f31320443fe3557cacea5abf2dcc4915dda8c80646bec9f3bb0aa5a1f sentence_bert_config.json
+e8f8c211226b894fcb81acc59f3b34ba3efd5f42 378eb3bf733eb16e65792d7e3fda5b8a4631387ca04d2015199c4d4f22ae554d special_tokens_map.json
+e8f8c211226b894fcb81acc59f3b34ba3efd5f42 2c3387be76557bd40970cec13153b3bbf80407865484b209e655e5e4729076b8 tokenizer.json
+e8f8c211226b894fcb81acc59f3b34ba3efd5f42 5036ea374ffedd706e3bef33e2e0d6953cb868ef8a490e76e32ba0faa37a6b9b tokenizer_config.json
+e8f8c211226b894fcb81acc59f3b34ba3efd5f42 eaa086f0ffee582aeb45b36e34cdd1fe2d6de2bef61f8a559a1bbc9bd955917b model.safetensors
+e8f8c211226b894fcb81acc59f3b34ba3efd5f42 4be450dde3b0273bb9787637cfbd28fe04a7ba6ab9d36ac48e92b11e350ffc23 1_Pooling/config.json
 "
 # NSFW image classifier (ADR-035 D10, Apache-2.0), pinned the same way.
 NSFW_REPO="Falconsai/nsfw_image_detection"
@@ -84,7 +98,7 @@ hf_get() {
   mkdir -p "$dir"
   while read -r rev sum f; do
     [ -n "$f" ] || continue
-    out="$dir/$f"
+    out="$dir/$f"; mkdir -p "$(dirname "$out")"
     curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 "https://huggingface.co/$repo/resolve/$rev/$f" -o "$out" \
       || { [ -n "$snaps" ] && cp -L "$snaps/$rev/$f" "$out" && echo "ai-artifacts: $f from $snaps"; } \
       || die "cannot get $repo $f@$rev (set the snapshots variable to a local HF cache to use it instead)"
@@ -115,10 +129,11 @@ pack() {
     fi
     cp "$src" "$stage/$rel"
   done
-  # Hugging Face by commit. HF_SNAPSHOTS (vi->en) / NSFW_SNAPSHOTS: <hf cache>/models--<org>--<name>/snapshots
+  # Hugging Face by commit. HF_SNAPSHOTS (vi->en) / SBERT_SNAPSHOTS / NSFW_SNAPSHOTS: <hf cache>/models--<org>--<name>/snapshots
   # are the fallback when the download fails. Either way the bytes must match the pinned sha256.
   hf_get "$HF_REPO" "$HF_PINS" "$stage/translator/opus-mt-vi-en" "${HF_SNAPSHOTS:-}"
   hf_get "$NSFW_REPO" "$NSFW_PINS" "$stage/moderation/nsfw" "${NSFW_SNAPSHOTS:-}"
+  hf_get "$SBERT_REPO" "$SBERT_PINS" "$stage/matching/sbert-multilingual" "${SBERT_SNAPSHOTS:-}"
 
   # Deterministic tar: same files -> same bundle sha.
   tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf "$tar" -C "$stage" .
@@ -129,6 +144,7 @@ pack() {
     echo "# bundle-sha256: $(sha256sum "$tar" | cut -d' ' -f1)"
     echo "# translator: $HF_REPO main@c8d2853, model.safetensors@5611f34 (refs/pr/3), sha256-pinned in this script"
     echo "# moderation: $NSFW_REPO@96cb0d0, sha256-pinned in this script"
+    echo "# matching: $SBERT_REPO@e8f8c21, sha256-pinned in this script"
     (cd "$stage" && find . -type f | sed 's#^\./##' | LC_ALL=C sort | xargs sha256sum | sed 's/ [*]/  /')
   } > "$LOCK"
   echo "ai-artifacts: packed $version ($(du -h "$tar" | cut -f1)) -> $tar; lock written:"

@@ -6,7 +6,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
 
-RetrievalMethod = Literal["bm25", "bm25_translated", "sbert_fallback"]
+RetrievalMethod = Literal["bm25", "sbert", "bm25_translated"]  # ADR-042
 
 
 class MatchRequest(BaseModel):

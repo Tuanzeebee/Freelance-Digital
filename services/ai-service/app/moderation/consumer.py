@@ -61,7 +61,7 @@ def handle_image_moderate(event: dict, classifier, fetch=fetch_image, threshold:
     }
     try:
         score = classifier.score(fetch(url))
-    except Exception as exc:  # every failure must become a verdict
+    except Exception as exc:  # noqa: BLE001 — every failure must become a verdict (fail-closed)
         log.warning("moderation failed for %s %s: %s", kind, ref_id, type(exc).__name__)
         return {**base, "verdict": "error", "score": None}
     return {**base, "verdict": "nsfw" if score >= threshold else "safe", "score": round(score, 4)}
