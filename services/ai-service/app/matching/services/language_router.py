@@ -41,16 +41,20 @@ _VIETNAMESE_RE = re.compile(f"[{_VIETNAMESE_CHARS}]", re.IGNORECASE)
 # are common in English text ("the", "an", "do", "so", "to", "con", "ai") are left out; the
 # 25% share rule absorbs the rest ("can", "hang", "ban" also occur in English).
 _UNACCENTED_VI = frozenset(
-    """
-    anh ba bai ban bang bao cac cach can cao cap cau chi chinh cho chon chu chuc chung chuyen
-    cua cuoc cung dai dang danh dat den deu dich dien dinh doanh doi dong duoc duong
-    gia giai gian giao gioi giup gui hang hay hien hieu hinh hoac hoc hoi hon hop huong khach
-    khai khi khoa khong kinh lai lam len lien loai luong minh moi mot muc muon nang nay neu
-    nghe nghiem ngay nghiep ngoai nguoi nhan nhanh nhat nhieu nho nhu nhung noi nua phai phan
-    phat phong quan quang sach sang sinh sua tam tang tao thi thiet thoi thong thu thuc thuong
-    tien tiep tim toan toi tot trang tren trinh trong truoc truong tuan tuong tuyen uu van
-    viec vien viet voi xay xuat yeu
-    """.split()
+    [
+        "anh", "ba", "bai", "ban", "bang", "bao", "cac", "cach", "can", "cao", "cap", "cau", "chi",
+        "chinh", "cho", "chon", "chu", "chuc", "chung", "chuyen", "cua", "cuoc", "cung", "dai",
+        "dang", "danh", "dat", "den", "deu", "dich", "dien", "dinh", "doanh", "doi", "dong", "duoc",
+        "duong", "gia", "giai", "gian", "giao", "gioi", "giup", "gui", "hang", "hay", "hien", "hieu",
+        "hinh", "hoac", "hoc", "hoi", "hon", "hop", "huong", "khach", "khai", "khi", "khoa", "khong",
+        "kinh", "lai", "lam", "len", "lien", "loai", "luong", "minh", "moi", "mot", "muc", "muon",
+        "nang", "nay", "neu", "nghe", "nghiem", "ngay", "nghiep", "ngoai", "nguoi", "nhan", "nhanh",
+        "nhat", "nhieu", "nho", "nhu", "nhung", "noi", "nua", "phai", "phan", "phat", "phong", "quan",
+        "quang", "sach", "sang", "sinh", "sua", "tam", "tang", "tao", "thi", "thiet", "thoi", "thong",
+        "thu", "thuc", "thuong", "tien", "tiep", "tim", "toan", "toi", "tot", "trang", "tren",
+        "trinh", "trong", "truoc", "truong", "tuan", "tuong", "tuyen", "uu", "van", "viec", "vien",
+        "viet", "voi", "xay", "xuat", "yeu",
+    ]
 )
 _UNACCENTED_MIN_HITS = 2
 _UNACCENTED_MIN_SHARE = 0.25

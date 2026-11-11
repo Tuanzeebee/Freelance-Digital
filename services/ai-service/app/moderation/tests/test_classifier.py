@@ -29,7 +29,9 @@ def test_classifier_plain_images_score_low():
 
 
 def test_classifier_rejects_non_image_bytes():
+    from PIL import UnidentifiedImageError
+
     from app.moderation.classifier import NsfwClassifier
 
-    with pytest.raises(Exception):
+    with pytest.raises(UnidentifiedImageError):
         NsfwClassifier(MODEL_DIR).score(b"MZ\x90\x00not an image")
