@@ -1,8 +1,10 @@
-"""vi->en machine translation — the PRIMARY path for Vietnamese queries.
+"""vi->en machine translation — the FALLBACK for Vietnamese queries (ADR-042).
 
-Per AI_MATCHING_MODULE.md muc 1: translating a Vietnamese query to English and
-running BM25 beats multilingual SBERT by +35% relative, so MT->BM25 is the main
-Vietnamese path and SBERT is only the fallback when this translator fails.
+Vietnamese queries go to multilingual SBERT first; this translator (-> BM25) runs only
+when SBERT cannot load. The older claim that MT -> BM25 beats multilingual SBERT by +35%
+(AI_MATCHING_MODULE.md muc 1) was not reproduced on this code: SBERT won on both
+Vietnamese query sets (evaluation/nckh_matching_eval.ipynb). The model also drops the
+first/last sentence when given a whole paragraph.
 
 Wraps the local HF model ``Helsinki-NLP/opus-mt-vi-en`` (same one the benchmark
 used). To swap in an external MT API instead (lighter, no model download), keep

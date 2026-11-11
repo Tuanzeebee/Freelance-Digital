@@ -1,4 +1,4 @@
-"""Integration tests for the matching API (muc 6 step 8) — all 3 routing branches.
+"""Integration tests for the matching API — every routing branch (ADR-042).
 
 Corpus = real rows from merged_clean.csv. Translator/SBERT models are never
 downloaded: the vi branches monkeypatch the singleton instances in router.py,
@@ -51,23 +51,62 @@ def test_english_query_uses_bm25_branch(client, real_profiles):
     assert all(m["explanation"]["summary"] for m in body["matches"])
 
 
-def test_vietnamese_query_translated_then_bm25(client, real_profiles, monkeypatch):
-    target = _target_profile(real_profiles[:200])
-    english_equivalent = target["title"] + " " + " ".join(target["skills"])
+def _sbert_unavailable(monkeypatch):
+    def boom(profiles):
+        raise OSError("model not found")
 
-    monkeypatch.setattr(
-        matching_router._translator,
-        "translate_vi_to_en",
-        lambda text: english_equivalent,
-    )
+    monkeypatch.setattr(matching_router._sbert_fallback, "ensure_built", boom)
+
+
+def _sbert_returns(monkeypatch, candidates):
+    monkeypatch.setattr(matching_router._sbert_fallback, "ensure_built", lambda profiles: None)
+    monkeypatch.setattr(matching_router._sbert_fallback, "search", lambda text, top_k: candidates)
+
+
+FAKE_SBERT = [
+    {"id": "sb-1", "title": "React dev", "skills": ["react"], "sbert_score": 0.91},
+    {"id": "sb-2", "title": "Designer", "skills": ["figma"], "sbert_score": 0.55},
+]
+
+
+def test_vietnamese_query_uses_sbert_first(client, monkeypatch):
+    def must_not_translate(text):
+        raise AssertionError("MT must not run when SBERT is available")
+
+    monkeypatch.setattr(matching_router._translator, "translate_vi_to_en", must_not_translate)
+    _sbert_returns(monkeypatch, FAKE_SBERT)
 
     resp = client.post(
         MATCH_URL,
-        json={
-            "title": "Cần tuyển freelancer gấp cho dự án",
-            "required_skills": target["skills"],
-            "top_k": 5,
-        },
+        json={"title": "Cần lập trình viên React cho dashboard", "required_skills": ["react"], "top_k": 5},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["retrieval_method"] == "sbert"
+    # skill-matching sb-1 must outrank sb-2
+    assert [m["id"] for m in body["matches"]] == ["sb-1", "sb-2"]
+    assert body["matches"][0]["retrieval_score"] == pytest.approx(0.91)
+
+
+def test_unaccented_vietnamese_query_uses_sbert(client, monkeypatch):
+    _sbert_returns(monkeypatch, FAKE_SBERT)
+    resp = client.post(
+        MATCH_URL,
+        json={"title": "Can tuyen lap trinh vien React lam dashboard cho cong ty", "required_skills": ["react"]},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["retrieval_method"] == "sbert"
+
+
+def test_vietnamese_query_falls_back_to_translation_when_sbert_unavailable(client, real_profiles, monkeypatch):
+    target = _target_profile(real_profiles[:200])
+    english_equivalent = target["title"] + " " + " ".join(target["skills"])
+    _sbert_unavailable(monkeypatch)
+    monkeypatch.setattr(matching_router._translator, "translate_vi_to_en", lambda text: english_equivalent)
+
+    resp = client.post(
+        MATCH_URL,
+        json={"title": "Cần tuyển freelancer gấp cho dự án", "required_skills": target["skills"], "top_k": 5},
     )
     assert resp.status_code == 200
     body = resp.json()
@@ -75,35 +114,21 @@ def test_vietnamese_query_translated_then_bm25(client, real_profiles, monkeypatc
     assert target["id"] in [m["id"] for m in body["matches"]]
 
 
-def test_vietnamese_query_falls_back_to_sbert_when_mt_fails(client, monkeypatch):
+def test_vietnamese_query_uses_raw_bm25_when_sbert_and_mt_fail(card_client, monkeypatch):
     def failing_translate(text):
         raise TranslationError("MT service offline")
 
-    fake_candidates = [
-        {"id": "sb-1", "title": "React dev", "skills": ["react"], "sbert_score": 0.91},
-        {"id": "sb-2", "title": "Designer", "skills": ["figma"], "sbert_score": 0.55},
-    ]
+    _sbert_unavailable(monkeypatch)
+    monkeypatch.setattr(matching_router._translator, "translate_vi_to_en", failing_translate)
+    matching_router.apply_match_card(_card("acc-react", headline="React developer", skills=["react", "typescript"]))
+    matching_router.apply_match_card(_card("acc-logo", headline="Logo designer", skills=["illustrator"]))
 
-    monkeypatch.setattr(
-        matching_router._translator, "translate_vi_to_en", failing_translate
-    )
-    monkeypatch.setattr(
-        matching_router._sbert_fallback, "search", lambda text, top_k: fake_candidates
-    )
-
-    resp = client.post(
-        MATCH_URL,
-        json={
-            "title": "Cần lập trình viên React cho dashboard",
-            "required_skills": ["react"],
-            "top_k": 5,
-        },
-    )
+    # Vietnamese postings keep English tech terms: "React" still matches without translation
+    resp = card_client.post(MATCH_URL, json={"title": "Cần dev React làm dashboard", "required_skills": ["react"]})
     assert resp.status_code == 200
     body = resp.json()
-    assert body["retrieval_method"] == "sbert_fallback"
-    # skill-matching sb-1 must outrank sb-2
-    assert [m["id"] for m in body["matches"]] == ["sb-1", "sb-2"]
+    assert body["retrieval_method"] == "bm25"
+    assert [m["id"] for m in body["matches"]] == ["acc-react"]
 
 
 def test_register_then_searchable(client):

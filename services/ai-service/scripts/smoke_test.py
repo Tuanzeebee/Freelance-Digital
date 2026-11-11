@@ -88,7 +88,7 @@ def matching(base: str, write: bool) -> None:
         s, r, ms = call(base, "POST", "/api/v1/matching/match", vi)
         lat.append(ms)
     method = r.get("retrieval_method") if s == 200 else r
-    check("matching VI query", s == 200 and method in ("bm25_translated", "sbert_fallback")
+    check("matching VI query", s == 200 and method in ("sbert", "bm25_translated")
           and len(r.get("matches", [])) > 0, f"{s} method={method}")
     worst = max(lat)
     print(f"       VI latency over 5 warm calls: median {sorted(lat)[2]:.0f} ms, max {worst:.0f} ms"

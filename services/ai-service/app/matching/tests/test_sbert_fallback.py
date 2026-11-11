@@ -76,3 +76,37 @@ def test_add_one_incremental_on_hnsw(index):
 def test_unloaded_index_returns_empty(index):
     assert index.search("anything", top_k=5) == []
     assert index.index_kind == "none"
+
+
+def test_ensure_built_builds_once_from_the_given_profiles(index, monkeypatch):
+    monkeypatch.setattr(index, "_get_model", lambda: None)
+    calls = []
+
+    def profiles():
+        calls.append(1)
+        return _profiles(5)
+
+    index.ensure_built(profiles)
+    index.ensure_built(profiles)
+    assert len(index) == 5 and calls == [1]
+
+
+def test_ensure_built_raises_when_the_model_cannot_load(index, monkeypatch):
+    def no_model():
+        raise OSError("model not found")
+
+    monkeypatch.setattr(index, "_get_model", no_model)
+    with pytest.raises(OSError):
+        index.ensure_built(lambda: _profiles(3))
+    assert not index.loaded
+
+
+def test_model_source_uses_the_bundled_model_only_when_present(tmp_path, monkeypatch):
+    from app.matching.services.sbert_fallback import model_source
+
+    monkeypatch.setenv("SBERT_MODEL_DIR", str(tmp_path))
+    assert model_source() == "paraphrase-multilingual-MiniLM-L12-v2"  # ai-artifacts-v2: no model yet
+    (tmp_path / "modules.json").write_text("[]")
+    assert model_source() == str(tmp_path)
+    monkeypatch.delenv("SBERT_MODEL_DIR")
+    assert model_source() == "paraphrase-multilingual-MiniLM-L12-v2"

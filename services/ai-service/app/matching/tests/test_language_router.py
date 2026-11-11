@@ -41,3 +41,30 @@ def test_empty_and_whitespace_default_to_en():
 
 def test_pure_english_sentence_is_en():
     assert detect_language("Looking for a senior Python engineer") == "en"
+
+
+UNACCENTED_VIETNAMESE = [
+    "Can tuyen lap trinh vien React lam dashboard",
+    "can nguoi thiet ke logo cho quan ca phe",
+    "Tim freelancer viet bai chuan SEO ve du lich",
+    "Quan ly fanpage va Instagram cho nha hang",
+]
+
+
+def test_unaccented_vietnamese_detected_as_vi():
+    for query in UNACCENTED_VIETNAMESE:
+        assert detect_language(query) == "vi", query
+
+
+def test_real_english_postings_never_detected_as_vi(real_profiles):
+    """The unaccented rule on titles AND descriptions: English prose containing "can", "hang",
+    "ban" stays English. (Postings with Latin diacritics, e.g. French "PRÉVAL", are the
+    diacritic rule's known limitation, unchanged here.)"""
+    texts = [t for p in real_profiles if (t := f"{p['title']}. {p['bio']}").isascii()]
+    assert len(texts) > 300
+    assert [t[:80] for t in texts if detect_language(t) == "vi"] == []
+
+
+def test_one_vietnamese_looking_word_is_not_enough():
+    assert detect_language("Toi") == "en"
+    assert detect_language("Need help to hang posters in the office") == "en"
