@@ -22,13 +22,14 @@ const jetbrainsMono = JetBrains_Mono({
   display: 'swap',
 });
 
-const title = 'Prova – Nền tảng freelance & giao dịch tài sản số';
+const title = 'Prova – Thuê freelancer Việt Nam & mua bán tài sản số';
 const description =
-  'Prova ghép job với freelancer bằng AI, giữ tiền ký quỹ qua VietQR đến khi nghiệm thu và cấp chứng nhận sở hữu NFT cho tài sản số.';
+  'Nền tảng freelance Việt Nam: đăng job miễn phí, AI ghép freelancer lập trình, thiết kế, marketing; tiền ký quỹ qua VietQR đến khi nghiệm thu; mua bán source code có bằng chứng sở hữu trên blockchain.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title,
+  // SEO pages (app/[slug]) set their own title; the template adds the brand.
+  title: { default: title, template: '%s | Prova' },
   description,
   applicationName: 'Prova',
   openGraph: { type: 'website', siteName: 'Prova', locale: 'vi_VN', url: '/', title, description },

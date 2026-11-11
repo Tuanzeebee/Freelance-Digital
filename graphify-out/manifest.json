@@ -372,9 +372,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/landing/Footer.tsx": {
-    "mtime": 1794229551.0637033,
-    "seen": 1794231902.4538832,
-    "ast_hash": "8637b3fcb23faaeb2fe883eca808c1c7",
+    "mtime": 1794396943.8247075,
+    "seen": 1794397095.333648,
+    "ast_hash": "c47cfa9a3ec2fa799f84b5d5506440ae",
     "semantic_hash": ""
   },
   "apps/web/app/components/landing/HeroSection.tsx": {
@@ -624,9 +624,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/layout.tsx": {
-    "mtime": 1794229551.0721164,
-    "seen": 1794231902.4910514,
-    "ast_hash": "84cec7e8cc80e638a0398d5efebd18fb",
+    "mtime": 1794396943.8257096,
+    "seen": 1794397095.3637762,
+    "ast_hash": "67ae460a3005418318748b6be0f261f5",
     "semantic_hash": ""
   },
   "apps/web/app/not-found.tsx": {
@@ -636,9 +636,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/page.tsx": {
-    "mtime": 1794229551.0721164,
-    "seen": 1794231902.4920902,
-    "ast_hash": "c0a87789447c5f15b7308d33fc5c4161",
+    "mtime": 1794396943.8257096,
+    "seen": 1794397095.3637762,
+    "ast_hash": "295c801e82a4da57e1ff9feef7630081",
     "semantic_hash": ""
   },
   "apps/web/eslint.config.mjs": {
@@ -12018,9 +12018,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/sitemap.ts": {
-    "mtime": 1794229551.0731158,
-    "seen": 1794231902.4920902,
-    "ast_hash": "569ac9c976503d8b9313aebb45f031bf",
+    "mtime": 1794396943.8267093,
+    "seen": 1794397095.3637762,
+    "ast_hash": "ca1cc5aa5c8f00118ddc5177be3162a3",
     "semantic_hash": ""
   },
   "apps/web/lib/site.ts": {
@@ -22131,6 +22131,30 @@
     "mtime": 1794394283.371275,
     "seen": 1794394502.6563108,
     "ast_hash": "416c98cbe3e8a78b9ab189d576725071",
+    "semantic_hash": ""
+  },
+  "apps/web/app/[slug]/page.tsx": {
+    "mtime": 1794396943.8247075,
+    "seen": 1794397095.3133469,
+    "ast_hash": "e47a8f314e31720e1a3aac2b4d0c1d47",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/seo-pages.test.ts": {
+    "mtime": 1794396943.8267093,
+    "seen": 1794397095.3706484,
+    "ast_hash": "45b996d066a0eef0e463499d2246fd7e",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/seo-pages.ts": {
+    "mtime": 1794396943.8267093,
+    "seen": 1794397095.3706484,
+    "ast_hash": "409b7dc5727ea6fe99dfa23b5794f986",
+    "semantic_hash": ""
+  },
+  "docs/decisions/043-public-seo-pages.md": {
+    "mtime": 1794396943.8267093,
+    "seen": 1794397095.5951252,
+    "ast_hash": "7952f061652bd739cfba283b9f07280b",
     "semantic_hash": ""
   },
   "package-lock.json": {
