@@ -1,6 +1,6 @@
 # ADR-042 — Matching: SBERT đa ngôn ngữ là đường chính cho query tiếng Việt
 
-- **Trạng thái:** Proposed (11/11/2026). Code, test và đo lại xong; chờ owner duyệt và phát hành `ai-artifacts-v3` (mục Triển khai).
+- **Trạng thái:** Accepted (11/11/2026). Code merge vào `main` qua PR #84; model SBERT vào image từ `ai-artifacts-v3` (mục Triển khai).
 - **Người quyết định:** Tuan (owner, PO); đề xuất bởi Claude Code.
 - **Bằng chứng:** [`services/ai-service/app/matching/evaluation/nckh_matching_eval.ipynb`](../../services/ai-service/app/matching/evaluation/nckh_matching_eval.ipynb) (đã chạy, có output).
 - **Thay một phần:** `services/ai-service/app/matching/AI_MATCHING_MODULE.md` mục 1, phần định tuyến tiếng Việt. Phần tiếng Anh (BM25 + re-rank) giữ nguyên.
@@ -43,7 +43,7 @@ Thêm ba phát hiện:
 
 - Code: `app/matching/{router.py,schemas.py}`, `services/{language_router.py,sbert_fallback.py}`, `main.py` (`SBERT_WARMUP`); compose, compose prod và k8s đặt `SBERT_WARMUP=1` cho production.
 - Model trong image: `scripts/ai-artifacts.sh` đã pin `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2@e8f8c21` (9 file, sha256, đã kiểm bằng `hf_get`). Dockerfile đặt `SBERT_MODEL_DIR=/opt/ai-artifacts/matching/sbert-multilingual`.
-- **Việc của owner:** `scripts/ai-artifacts.sh pack ai-artifacts-v3 && scripts/ai-artifacts.sh publish`, rồi commit `artifacts.lock`. Trước bước này, bundle v2 không có model: service tự tải bản Hugging Face (`model_source()` chỉ dùng thư mục bundle khi có `modules.json`); nếu không tải được thì rơi về dịch vi→en như luồng cũ, không lỗi.
+- **Phát hành:** `ai-artifacts-v3` (11/11/2026, `scripts/ai-artifacts.sh pack ai-artifacts-v3 && publish`) mang model SBERT; `artifacts.lock` trỏ v3. Image build từ bundle cũ hơn (v2) không có model: khi đó service tự tải bản Hugging Face (`model_source()` chỉ dùng thư mục bundle khi có `modules.json`), không tải được thì rơi về dịch vi→en như luồng cũ, không lỗi.
 
 ## Giới hạn của bằng chứng
 

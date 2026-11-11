@@ -1,9 +1,19 @@
 # ai-service runtime artifacts — scripts/ai-artifacts.sh. Do not edit by hand.
-# release: ai-artifacts-v2
-# bundle: ai-artifacts-v2.tar
-# bundle-sha256: 7c0f26e6e9b84b6983578f300f45f557f29bb00fada2c56a7162b646242dd3a7
+# release: ai-artifacts-v3
+# bundle: ai-artifacts-v3.tar
+# bundle-sha256: fccd1b94e4b771d69422515e0175c781a9a424b69491f6277d95362fb4343d86
 # translator: Helsinki-NLP/opus-mt-vi-en main@c8d2853, model.safetensors@5611f34 (refs/pr/3), sha256-pinned in this script
 # moderation: Falconsai/nsfw_image_detection@96cb0d0, sha256-pinned in this script
+# matching: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2@e8f8c21, sha256-pinned in this script
+4be450dde3b0273bb9787637cfbd28fe04a7ba6ab9d36ac48e92b11e350ffc23  matching/sbert-multilingual/1_Pooling/config.json
+6300193cb75e01cf80c96decef7187dfb33094d97cc1490b7ead6ff134476e4e  matching/sbert-multilingual/config.json
+b8c64b5cece00d8424b4896ea75b512b6008576088497609dfeb6bd63e6d36b8  matching/sbert-multilingual/config_sentence_transformers.json
+eaa086f0ffee582aeb45b36e34cdd1fe2d6de2bef61f8a559a1bbc9bd955917b  matching/sbert-multilingual/model.safetensors
+8f4b264b80206c830bebbdcae377e137925650a433b689343a63bdc9b3145460  matching/sbert-multilingual/modules.json
+70f4448f31320443fe3557cacea5abf2dcc4915dda8c80646bec9f3bb0aa5a1f  matching/sbert-multilingual/sentence_bert_config.json
+378eb3bf733eb16e65792d7e3fda5b8a4631387ca04d2015199c4d4f22ae554d  matching/sbert-multilingual/special_tokens_map.json
+2c3387be76557bd40970cec13153b3bbf80407865484b209e655e5e4729076b8  matching/sbert-multilingual/tokenizer.json
+5036ea374ffedd706e3bef33e2e0d6953cb868ef8a490e76e32ba0faa37a6b9b  matching/sbert-multilingual/tokenizer_config.json
 cd8c0a19566f199b5c64da402f1d6a9daf80d094fe6536befb060a2cc59449c2  moderation/nsfw/config.json
 97b2ce64ec146884b37f98ee7944ca4891aa72f6827dc0cb10684a1cbecd5830  moderation/nsfw/model.safetensors
 a34861a24e781942424ad790b82bc99348404a2e64ea882de88c40905851698d  moderation/nsfw/preprocessor_config.json
