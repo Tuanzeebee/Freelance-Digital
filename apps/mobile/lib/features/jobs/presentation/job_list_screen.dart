@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/router/route_names.dart';
+import '../../home/presentation/widgets/home_icons.dart';
 import '../data/job_preview.dart';
 import 'widgets/jobs_ui.dart';
 
@@ -40,13 +41,20 @@ class _JobListScreenState extends State<JobListScreen> {
         children: [
           Padding(
             padding: EdgeInsets.symmetric(horizontal: 18 * s),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => _showPostingSheet(context),
-                icon: const Icon(Icons.add_box_outlined, size: 18),
-                label: const Text('Đăng và quản lý job'),
-              ),
+            child: Wrap(
+              spacing: 4,
+              children: [
+                TextButton.icon(
+                  onPressed: () => _showPostingSheet(context),
+                  icon: const Icon(Icons.add_box_outlined, size: 18),
+                  label: const Text('Đăng và quản lý job'),
+                ),
+                TextButton.icon(
+                  onPressed: () => context.push(RouteNames.jobApplications),
+                  icon: const Icon(HomeIcons.briefcase, size: 17),
+                  label: const Text('Job đang ứng tuyển'),
+                ),
+              ],
             ),
           ),
           Padding(

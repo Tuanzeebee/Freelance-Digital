@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
 import 'package:freelance_digital_mobile/core/router/route_names.dart';
 import 'package:freelance_digital_mobile/features/project/presentation/project_detail_screen.dart';
+import 'package:freelance_digital_mobile/features/project/presentation/widgets/product_media.dart';
 
 GoRouter _router() =>
     GoRouter(initialLocation: RouteNames.projectDetail, routes: <RouteBase>[
@@ -44,10 +45,10 @@ void main() {
     for (final label in [
       '1.490.000đ',
       '2.000.000đ',
-      '-26%',
+      '−26%',
       'DevStudio',
       'Theo dõi',
-      '1/6',
+      '1 / 6',
       'Laravel',
       'Vue.js',
       'MySQL',
@@ -71,7 +72,14 @@ void main() {
     await _pump(tester, _router());
     await tester.tap(find.bySemanticsLabel('Xem ảnh 3'));
     await tester.pumpAndSettle();
-    expect(find.text('3/6'), findsOneWidget);
+    expect(find.text('3 / 6'), findsOneWidget);
+    await tester.drag(find.byType(PageView), const Offset(-245, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('4 / 6'), findsOneWidget);
+    expect(
+      tester.widget<ProductMedia>(find.byType(ProductMedia).first).name,
+      'dashboard',
+    );
     await tester.tap(find.byTooltip('Yêu thích'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Bỏ yêu thích'), findsOneWidget);

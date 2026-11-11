@@ -77,6 +77,7 @@ class MarketAsset {
     required this.seller,
     required this.listedAt,
     this.coverAsset,
+    this.description,
     this.onchain = false,
     this.sales = 0,
   });
@@ -90,6 +91,7 @@ class MarketAsset {
   final String seller;
   final DateTime listedAt;
   final String? coverAsset;
+  final String? description;
 
   /// Registered on Avalanche (`onchain_asset_id` present).
   final bool onchain;
@@ -184,6 +186,9 @@ abstract final class MarketplacePreview {
       seller: 'DevStudio',
       listedAt: DateTime(2026, 11, 8),
       coverAsset: 'assets/images/marketplace/storefront.png',
+      description:
+          'Bộ mã nguồn website bán hàng hiện đại xây dựng với Laravel và Vue.js. '
+          'Giao diện tối ưu SEO, dễ tuỳ chỉnh và phù hợp với các cửa hàng trực tuyến.',
       onchain: true,
       sales: 320,
     ),
@@ -197,6 +202,8 @@ abstract final class MarketplacePreview {
       seller: 'Pixel Hub',
       listedAt: DateTime(2026, 11, 7),
       coverAsset: 'assets/images/marketplace/dashboard.png',
+      description:
+          'Mẫu bảng quản trị xây dựng với React và Tailwind, dùng làm nền cho các trang quản lý và báo cáo.',
       onchain: true,
       sales: 186,
     ),
@@ -210,6 +217,8 @@ abstract final class MarketplacePreview {
       seller: 'Minh Trần',
       listedAt: DateTime(2026, 11, 6),
       coverAsset: 'assets/images/marketplace/mobile.png',
+      description:
+          'Ứng dụng Flutter để theo dõi tiến độ và tổ chức công việc theo bảng Kanban, sử dụng Firebase.',
       onchain: true,
       sales: 52,
     ),
@@ -223,6 +232,8 @@ abstract final class MarketplacePreview {
       seller: 'Linh Đào',
       listedAt: DateTime(2026, 11, 1),
       coverAsset: 'assets/images/home/landing.png',
+      description:
+          'Mẫu trang giới thiệu sản phẩm SaaS bằng Next.js 14, có thể tuỳ chỉnh nội dung và thông tin SEO.',
       sales: 74,
     ),
     MarketAsset(
@@ -235,6 +246,8 @@ abstract final class MarketplacePreview {
       seller: 'AutoFlow',
       listedAt: DateTime(2026, 11, 5),
       coverAsset: 'assets/images/marketplace/workflow.png',
+      description:
+          'Workflow n8n cho quy trình chăm sóc khách hàng qua Zalo OA và quản lý thông tin liên hệ.',
       onchain: true,
       sales: 98,
     ),

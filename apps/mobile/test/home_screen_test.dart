@@ -180,13 +180,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byTooltip('Bỏ yêu thích'), findsOneWidget);
     expect(router.state.uri.path, RouteNames.home);
-    await tester.tap(find.text('Landing page SaaS\n(Next.js 14)'));
-    await tester.pumpAndSettle();
-    expect(router.state.uri.path, RouteNames.projectDetailPath('a4'));
-    expect(find.text('Landing page SaaS (Next.js 14)'), findsOneWidget);
-    expect(find.text('Linh Đào'), findsOneWidget);
-    expect(find.text('450.000đ'), findsOneWidget);
-    expect(find.text('Đã đăng ký trên blockchain'), findsNothing);
+    for (final (index, id, title, seller, price, onchain) in [
+      (
+        0,
+        'a2',
+        'Dashboard Admin Template (React + Tailwind)',
+        'Pixel Hub',
+        '890.000đ',
+        true
+      ),
+      (
+        1,
+        'a4',
+        'Landing page SaaS (Next.js 14)',
+        'Linh Đào',
+        '450.000đ',
+        false
+      ),
+      (
+        2,
+        'a3',
+        'Ứng dụng quản lý dự án (Flutter)',
+        'Minh Trần',
+        '1.290.000đ',
+        true
+      ),
+    ]) {
+      final featured = find.byType(ProjectCard).at(index);
+      await tester.ensureVisible(featured);
+      await tester.tap(featured);
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, RouteNames.projectDetailPath(id));
+      expect(find.text(title), findsOneWidget);
+      expect(find.text(seller), findsOneWidget);
+      expect(find.text(price), findsOneWidget);
+      expect(find.text('Đã đăng ký trên blockchain'),
+          onchain ? findsOneWidget : findsNothing);
+      expect(find.text('1 / 6'), findsNothing);
+      await tester.tap(find.byTooltip('Quay lại'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, RouteNames.home);
+    }
     expect(tester.takeException(), isNull);
   });
 

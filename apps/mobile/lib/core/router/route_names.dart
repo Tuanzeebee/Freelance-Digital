@@ -47,6 +47,7 @@ class RouteNames {
   static const String jobCreate = '/jobs/new';
   static const String jobMatching = '/jobs/matching';
   static const String jobApply = '/jobs/apply';
+  static const String jobApplications = '/jobs/applications';
   static const String jobManage = '/jobs/manage';
   static const String jobPricing = '/jobs/price-suggestion';
   static const String jobRecommendations = '/jobs/recommendations';

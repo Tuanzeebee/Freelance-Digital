@@ -18,10 +18,12 @@ import '../../features/inbox/presentation/conversation_screen.dart';
 import '../../features/inbox/presentation/inbox_screen.dart';
 import '../../features/inbox/presentation/notifications_screen.dart';
 import '../../features/jobs/data/job_preview.dart';
+import '../../features/jobs/data/job_applications_preview.dart';
 import '../../features/jobs/data/job_workspace_preview.dart';
 import '../../features/jobs/presentation/ai_matching_screen.dart';
 import '../../features/jobs/presentation/create_job_screen.dart';
 import '../../features/jobs/presentation/job_application_screen.dart';
+import '../../features/jobs/presentation/job_applications_screen.dart';
 import '../../features/jobs/presentation/job_list_screen.dart';
 import '../../features/jobs/presentation/job_pricing_screen.dart';
 import '../../features/jobs/presentation/job_recommendations_screen.dart';
@@ -77,6 +79,7 @@ List<RouteBase> _routes(
     AccountSettingsPreview settings,
     JobWorkspacePreview jobs,
     OrdersPreview orders) {
+  final applications = JobApplicationsPreview();
   return <RouteBase>[
     GoRoute(
       path: RouteNames.onboarding,
@@ -399,8 +402,14 @@ List<RouteBase> _routes(
                 job: state.extra! as JobPreview, showManagement: true)
             : const AiMatchingScreen()),
     GoRoute(
+      path: RouteNames.jobApplications,
+      builder: (_, __) =>
+          JobApplicationsScreen(applications: applications, inbox: inbox),
+    ),
+    GoRoute(
         path: RouteNames.jobApply,
         builder: (_, state) => JobApplicationScreen(
+            applications: applications,
             job: state.extra is JobPreview
                 ? state.extra! as JobPreview
                 : JobPreview.samples.first)),

@@ -1,11 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/router/route_names.dart';
+import '../data/job_applications_preview.dart';
 import '../data/job_preview.dart';
 import '../data/job_workspace_preview.dart';
 import 'widgets/jobs_ui.dart';
 
 class JobApplicationScreen extends StatefulWidget {
-  const JobApplicationScreen({super.key, required this.job});
+  const JobApplicationScreen({
+    super.key,
+    required this.job,
+    this.applications,
+  });
+
   final JobPreview job;
+  final JobApplicationsPreview? applications;
   @override
   State<JobApplicationScreen> createState() => _JobApplicationScreenState();
 }
@@ -339,8 +349,21 @@ class _JobApplicationScreenState extends State<JobApplicationScreen> {
   void _submit() {
     FocusScope.of(context).unfocus();
     if (!_form.currentState!.validate()) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Đã tạo bản xem trước hồ sơ ứng tuyển.')));
+    final applications = widget.applications;
+    final added = applications?.submit(widget.job) ?? true;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(added
+            ? 'Đã tạo bản xem trước hồ sơ ứng tuyển.'
+            : 'Bạn đã ứng tuyển job này.'),
+        action: applications == null
+            ? null
+            : SnackBarAction(
+                label: 'Xem danh sách',
+                onPressed: () => context.push(RouteNames.jobApplications),
+              ),
+      ));
   }
 
   void _addLink() {

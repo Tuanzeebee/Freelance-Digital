@@ -102,10 +102,11 @@ void main() {
   testWidgets('Selected job reaches application and proposal is validated',
       (tester) async {
     await open(tester, '/jobs');
-    await tester.tap(find.text('NFT Marketplace\n(Frontend + Smart Contract)'));
+    await tester.ensureVisible(find.text('Web3 Mobile App'));
+    await tester.tap(find.text('Web3 Mobile App'));
     await tester.pumpAndSettle();
     expect(find.text('Ứng tuyển'), findsOneWidget);
-    expect(find.text('MetaPlay'), findsOneWidget);
+    expect(find.text('ChainTech'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('proposal-amount')));
     await tester.enterText(find.byKey(const Key('proposal-amount')), '-1');
     await tester.tap(find.text('Gửi ứng tuyển'));
@@ -116,6 +117,13 @@ void main() {
     await tester.tap(find.text('Gửi ứng tuyển'));
     await tester.pumpAndSettle();
     expect(find.text('Đã tạo bản xem trước hồ sơ ứng tuyển.'), findsOneWidget);
+    await tester.tap(find.text('Gửi ứng tuyển'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bạn đã ứng tuyển job này.'), findsOneWidget);
+    await tester.tap(find.text('Xem danh sách'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tất cả (4)'), findsOneWidget);
+    expect(find.text('ChainTech'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
