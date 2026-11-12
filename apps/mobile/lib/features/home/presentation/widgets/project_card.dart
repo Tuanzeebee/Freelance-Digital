@@ -13,7 +13,6 @@ class ProjectCard extends StatelessWidget {
     super.key,
     required this.title,
     required this.priceLabel,
-    required this.ratingLabel,
     required this.thumbnail,
     required this.onChain,
     required this.onTap,
@@ -21,7 +20,6 @@ class ProjectCard extends StatelessWidget {
 
   final String title;
   final String priceLabel;
-  final String ratingLabel;
   final String thumbnail;
   final bool onChain;
   final VoidCallback onTap;
@@ -71,46 +69,25 @@ class ProjectCard extends StatelessWidget {
                             price,
                           ],
                         ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Wrap(
-                        spacing: AppSpacing.md,
-                        runSpacing: AppSpacing.xs,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.star_rounded,
-                                size: 16,
-                                color: AppColors.warning,
-                              ),
-                              const SizedBox(width: AppSpacing.xs),
-                              AppText.bodySM(
-                                ratingLabel,
-                                weight: FontWeight.w500,
-                              ),
-                            ],
-                          ),
-                          if (onChain)
-                            const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  HomeIcons.circleCheck,
-                                  size: 14,
-                                  color: AppColors.verified,
-                                ),
-                                SizedBox(width: AppSpacing.xs),
-                                AppText.bodySM(
-                                  'On-chain',
-                                  color: AppColors.textPrimary,
-                                  weight: FontWeight.w500,
-                                ),
-                              ],
+                      if (onChain) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              HomeIcons.circleCheck,
+                              size: 14,
+                              color: AppColors.verified,
                             ),
-                        ],
-                      ),
+                            SizedBox(width: AppSpacing.xs),
+                            AppText.bodySM(
+                              'On-chain',
+                              color: AppColors.textPrimary,
+                              weight: FontWeight.w500,
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),

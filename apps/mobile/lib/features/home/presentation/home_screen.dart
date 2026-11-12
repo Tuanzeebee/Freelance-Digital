@@ -46,35 +46,23 @@ class _HomeScreenState extends State<HomeScreen> {
 
   static final _featuredAssets =
       [
-            (
-              id: 'a2',
-              title: 'Dashboard Admin Template',
-              cover: 'dashboard',
-              rating: '4.7 (86)',
-            ),
+            (id: 'a2', title: 'Dashboard Admin Template', cover: 'dashboard'),
             (
               id: 'a4',
               title: 'Landing page SaaS (Next.js 14)',
               cover: 'landing',
-              rating: '4.8 (156)',
             ),
             (
               id: 'a3',
               title: 'Ứng dụng quản lý dự án (Flutter)',
               cover: 'mobile',
-              rating: '4.9 (52)',
             ),
           ]
           .map((item) {
             final asset = MarketplacePreview.assets.firstWhere(
               (a) => a.id == item.id,
             );
-            return (
-              asset: asset,
-              title: item.title,
-              cover: item.cover,
-              rating: item.rating,
-            );
+            return (asset: asset, title: item.title, cover: item.cover);
           })
           .toList(growable: false);
 
@@ -185,7 +173,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ProjectCard(
                                   title: item.title,
                                   priceLabel: formatVnd(item.asset.priceVnd),
-                                  ratingLabel: item.rating,
                                   thumbnail: item.cover,
                                   onChain: item.asset.onchain,
                                   onTap: () => _open(

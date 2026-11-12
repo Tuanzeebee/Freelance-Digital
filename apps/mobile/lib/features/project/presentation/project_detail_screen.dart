@@ -363,7 +363,7 @@ class _SellerCard extends StatelessWidget {
                 ],
               ),
               AppText.bodySM(
-                reference ? 'Freelancer · 312 sản phẩm' : 'Người bán',
+                reference ? 'Freelancer' : 'Người bán',
                 color: AppColors.textSecondary,
               ),
             ],
@@ -383,32 +383,15 @@ class _SellerCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           seller,
-          const Divider(height: 12, color: AppColors.borderSoft),
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 5,
-              alignment: WrapAlignment.spaceBetween,
-              children: [
-                if (reference)
-                  const _SellerStat(
-                    icon: HomeIcons.star,
-                    iconColor: AppColors.warning,
-                    label: '4.8 (124 đánh giá)',
-                  ),
-                _SellerStat(
-                  icon: HomeIcons.box,
-                  label: 'Đã bán ${asset.sales}${reference ? '+' : ''}',
-                ),
-                if (reference)
-                  const _SellerStat(
-                    icon: HomeIcons.clock,
-                    label: 'Phản hồi <1h',
-                  ),
-              ],
+          // The seller's rating (reviews are per user, not per asset).
+          if (reference) ...[
+            const Divider(height: 12, color: AppColors.borderSoft),
+            const _SellerStat(
+              icon: HomeIcons.star,
+              iconColor: AppColors.warning,
+              label: '4.8 (124 đánh giá)',
             ),
-          ),
+          ],
         ],
       ),
     );

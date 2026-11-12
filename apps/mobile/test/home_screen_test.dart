@@ -168,7 +168,6 @@ void main() {
     expect(find.text('Tài sản số nổi bật'), findsOneWidget);
     expect(find.byType(ProjectCard), findsNWidgets(3));
     expect(find.text('890.000đ'), findsOneWidget);
-    expect(find.text('4.7 (86)'), findsOneWidget);
     expect(find.text('On-chain'), findsNWidgets(2));
     expect(find.text('Freelancer nổi bật'), findsOneWidget);
     expect(find.text('Ngọc Anh'), findsOneWidget);

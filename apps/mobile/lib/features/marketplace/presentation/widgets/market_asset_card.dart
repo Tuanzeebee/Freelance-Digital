@@ -15,15 +15,11 @@ class MarketAssetCard extends StatelessWidget {
     super.key,
     required this.scale,
     required this.onTap,
-    required this.favourite,
-    required this.onFavouriteTap,
   });
 
   final MarketAsset asset;
   final double scale;
   final VoidCallback onTap;
-  final bool favourite;
-  final VoidCallback onFavouriteTap;
 
   @override
   Widget build(BuildContext context) {
@@ -48,42 +44,10 @@ class MarketAssetCard extends StatelessWidget {
             children: [
               AspectRatio(
                 aspectRatio: 2.14,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: AssetThumb(
-                        asset.kind,
-                        scale: s,
-                        coverAsset: asset.coverAsset,
-                      ),
-                    ),
-                    Positioned(
-                      top: 0,
-                      right: 1 * s,
-                      child: IconButton(
-                        onPressed: onFavouriteTap,
-                        tooltip: favourite ? 'Bỏ yêu thích' : 'Yêu thích',
-                        constraints: const BoxConstraints.tightFor(
-                          width: 44,
-                          height: 44,
-                        ),
-                        padding: EdgeInsets.zero,
-                        icon: CircleAvatar(
-                          radius: 16,
-                          backgroundColor: Colors.white,
-                          foregroundColor: favourite
-                              ? RefTokens.blue
-                              : RefTokens.ink,
-                          child: Icon(
-                            favourite
-                                ? Icons.favorite_rounded
-                                : Icons.favorite_border_rounded,
-                            size: 18,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                child: AssetThumb(
+                  asset.kind,
+                  scale: s,
+                  coverAsset: asset.coverAsset,
                 ),
               ),
               Padding(

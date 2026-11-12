@@ -130,35 +130,26 @@ class MarketFilter {
     this.query = '',
     this.kind,
     this.band,
-    this.licenses = const {},
-    this.onchainOnly = false,
     this.sort = MarketSort.relevance,
   });
 
   final String query;
   final AssetKind? kind;
   final PriceBand? band;
-  final Set<AssetLicense> licenses;
-  final bool onchainOnly;
   final MarketSort sort;
 
   /// Filters set in the sheet (type and search have their own controls).
-  int get sheetCount =>
-      (band == null ? 0 : 1) + licenses.length + (onchainOnly ? 1 : 0);
+  int get sheetCount => band == null ? 0 : 1;
 
   MarketFilter copyWith({
     String? query,
     AssetKind? Function()? kind,
     PriceBand? Function()? band,
-    Set<AssetLicense>? licenses,
-    bool? onchainOnly,
     MarketSort? sort,
   }) => MarketFilter(
     query: query ?? this.query,
     kind: kind == null ? this.kind : kind(),
     band: band == null ? this.band : band(),
-    licenses: licenses ?? this.licenses,
-    onchainOnly: onchainOnly ?? this.onchainOnly,
     sort: sort ?? this.sort,
   );
 
@@ -176,9 +167,7 @@ class MarketFilter {
       for (final a in assets)
         if (matches(a) &&
             (kind == null || a.kind == kind) &&
-            (band == null || band!.contains(a.priceVnd)) &&
-            (licenses.isEmpty || licenses.contains(a.license)) &&
-            (!onchainOnly || a.onchain))
+            (band == null || band!.contains(a.priceVnd)))
           a,
     ];
     int titleFirst(MarketAsset a) =>

@@ -42,7 +42,6 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
         ? MarketSort.newest
         : MarketSort.relevance,
   );
-  final _favourites = <String>{};
 
   @override
   void dispose() {
@@ -244,10 +243,6 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     asset,
     key: ValueKey(asset.id),
     scale: s,
-    favourite: _favourites.contains(asset.id),
-    onFavouriteTap: () => setState(() {
-      if (!_favourites.add(asset.id)) _favourites.remove(asset.id);
-    }),
     onTap: () => context.push(RouteNames.projectDetailPath(asset.id)),
   );
 
@@ -301,13 +296,6 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     final active = <(String, MarketFilter)>[
       if (_filter.band case final band?)
         (band.label, _filter.copyWith(band: () => null)),
-      for (final license in _filter.licenses)
-        (
-          'Giấy phép ${license.label.toLowerCase()}',
-          _filter.copyWith(licenses: {..._filter.licenses}..remove(license)),
-        ),
-      if (_filter.onchainOnly)
-        ('Đã đăng ký on-chain', _filter.copyWith(onchainOnly: false)),
     ];
     return Padding(
       padding: inset,
@@ -504,48 +492,6 @@ class _FilterSheetState extends State<_FilterSheet> {
                     ),
                   ),
               ],
-            ),
-            SizedBox(height: 21 * s),
-            label('Giấy phép sử dụng'),
-            Wrap(
-              spacing: 8 * s,
-              runSpacing: 8 * s,
-              children: [
-                for (final license in AssetLicense.values)
-                  RefChip(
-                    label: license.label,
-                    scale: s,
-                    selected: _draft.licenses.contains(license),
-                    onTap: () => setState(() {
-                      final next = {..._draft.licenses};
-                      if (!next.remove(license)) next.add(license);
-                      _draft = _draft.copyWith(licenses: next);
-                    }),
-                  ),
-              ],
-            ),
-            SizedBox(height: 13 * s),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: _draft.onchainOnly,
-              activeTrackColor: RefTokens.blue,
-              inactiveThumbColor: RefTokens.hint,
-              inactiveTrackColor: RefTokens.chipBg,
-              trackOutlineColor: WidgetStateProperty.resolveWith(
-                (states) => states.contains(WidgetState.selected)
-                    ? Colors.transparent
-                    : RefTokens.chipBorder,
-              ),
-              onChanged: (v) =>
-                  setState(() => _draft = _draft.copyWith(onchainOnly: v)),
-              title: Text(
-                'Chỉ tài sản đã đăng ký on-chain',
-                style: RefTokens.text(14, weight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                'Quyền sở hữu được ghi trên Avalanche, không thể làm giả.',
-                style: RefTokens.text(12, color: RefTokens.muted),
-              ),
             ),
             SizedBox(height: 13 * s),
             Row(

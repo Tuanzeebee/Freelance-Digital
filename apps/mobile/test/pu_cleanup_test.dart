@@ -41,6 +41,12 @@ void main() {
       expect(find.byTooltip('Yêu thích'), findsNothing);
     });
 
+    testWidgets('marketplace_cards_have_no_favourite', (tester) async {
+      await open(tester, RouteNames.marketplace);
+      expect(find.text('Prova Marketplace'), findsOneWidget);
+      expect(find.byTooltip('Yêu thích'), findsNothing);
+    });
+
     testWidgets('job_list_has_no_saved_jobs', (tester) async {
       await open(tester, RouteNames.jobList);
       expect(find.byTooltip('Lưu job'), findsNothing);
@@ -54,6 +60,34 @@ void main() {
       expect(find.text('AI Matching Engine'), findsWidgets);
       expect(find.byTooltip('Lưu freelancer'), findsNothing);
       expect(find.textContaining('Đã lưu ('), findsNothing);
+    });
+  });
+
+  group('X4 X14 X24 X25 marketplace data', () {
+    testWidgets('product_seller_card_shows_only_backend_stats', (tester) async {
+      await open(tester, RouteNames.projectDetail);
+      expect(find.text('4.8 (124 đánh giá)'), findsOneWidget);
+      expect(find.text('Phản hồi <1h'), findsNothing);
+      expect(find.textContaining('Đã bán'), findsNothing);
+      expect(find.textContaining('312 sản phẩm'), findsNothing);
+      // N1: the strike-through price and discount stay (owner decision).
+      expect(find.text('−26%'), findsOneWidget);
+    });
+
+    testWidgets('home_asset_cards_have_no_rating', (tester) async {
+      await open(tester, RouteNames.home);
+      for (final rating in ['4.7 (86)', '4.8 (156)', '4.9 (52)']) {
+        expect(find.text(rating), findsNothing);
+      }
+    });
+
+    testWidgets('marketplace_filter_has_no_licence_or_onchain', (tester) async {
+      await open(tester, RouteNames.marketplace);
+      await tester.tap(find.byTooltip('Bộ lọc'));
+      await tester.pumpAndSettle();
+      expect(find.text('Khoảng giá'), findsOneWidget);
+      expect(find.text('Giấy phép sử dụng'), findsNothing);
+      expect(find.text('Chỉ tài sản đã đăng ký on-chain'), findsNothing);
     });
   });
 }
