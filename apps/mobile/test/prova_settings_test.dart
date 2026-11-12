@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -30,7 +31,9 @@ Future<GoRouter> _openApp(
   final router = createAppRouter(initialLocation: path);
   addTearDown(router.dispose);
   await tester.pumpWidget(
-    MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    ProviderScope(
+      child: MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    ),
   );
   await tester.pumpAndSettle();
   return router;

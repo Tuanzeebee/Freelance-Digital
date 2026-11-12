@@ -37,8 +37,15 @@ class RouteNames {
   static const String profileKyc = '/profile/kyc';
   static const String profileReviews = '/profile/reviews';
   static const String portfolio = '/profile/portfolio';
-  static const String publicProfile = '/profiles/linhdao';
-  static const String publicPortfolio = '/profiles/linhdao/portfolio';
+  static const String publicProfile = '/profiles/:username';
+  static const String publicPortfolio = '/profiles/:username/portfolio';
+  static String publicProfileOf(String username) =>
+      '/profiles/${Uri.encodeComponent(username)}';
+  static String publicPortfolioOf(String username) =>
+      '${publicProfileOf(username)}/portfolio';
+
+  /// The sample profile of the demo build.
+  static const String demoPublicProfile = '/profiles/linhdao';
   static const String projectDetail = '/project';
   static const String projectAssetDetail = '$projectDetail/:assetId';
   static const String marketplace = '/marketplace';

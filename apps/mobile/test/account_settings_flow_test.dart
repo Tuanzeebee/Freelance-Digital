@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -13,15 +14,17 @@ Future<void> _open(WidgetTester tester, String path) async {
   final router = createAppRouter(initialLocation: path);
   addTearDown(router.dispose);
   await tester.pumpWidget(
-    MaterialApp.router(
-      routerConfig: router,
-      theme: AppTheme.light(),
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          textScaler: const TextScaler.linear(1.5),
-          padding: const EdgeInsets.only(top: 24, bottom: 24),
+    ProviderScope(
+      child: MaterialApp.router(
+        routerConfig: router,
+        theme: AppTheme.light(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: const TextScaler.linear(1.5),
+            padding: const EdgeInsets.only(top: 24, bottom: 24),
+          ),
+          child: child!,
         ),
-        child: child!,
       ),
     ),
   );

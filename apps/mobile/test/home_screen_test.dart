@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -26,7 +27,9 @@ Future<void> _pumpHome(
   addTearDown(tester.view.reset);
   addTearDown(router.dispose);
   await tester.pumpWidget(
-    MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    ProviderScope(
+      child: MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    ),
   );
   await tester.pumpAndSettle();
 }
@@ -576,15 +579,17 @@ void main() {
       final router = _router();
       addTearDown(router.dispose);
       await tester.pumpWidget(
-        MaterialApp.router(
-          theme: AppTheme.light(),
-          routerConfig: router,
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              textScaler: const TextScaler.linear(1.5),
-              padding: const EdgeInsets.only(top: 44, bottom: 34),
+        ProviderScope(
+          child: MaterialApp.router(
+            theme: AppTheme.light(),
+            routerConfig: router,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(1.5),
+                padding: const EdgeInsets.only(top: 44, bottom: 34),
+              ),
+              child: child!,
             ),
-            child: child!,
           ),
         ),
       );

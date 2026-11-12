@@ -69,6 +69,7 @@ class PreviewProfileRepository implements ProfileRepository {
   @override
   Future<List<CatalogSkill>> catalog() async => [
     for (final name in {
+      ..._sampleCatalog,
       ...ProfileSample.minh.details.skills,
       ...ProfileSample.linh.details.skills,
     })
@@ -129,7 +130,9 @@ class PreviewProfileRepository implements ProfileRepository {
       for (final a in s.assets)
         PortfolioItem(
           id: '${s.username}-${a.image}',
-          kind: PortfolioKind.assetListed,
+          kind: s == ProfileSample.minh
+              ? PortfolioKind.assetSold
+              : PortfolioKind.assetListed,
           title: a.title,
           thumbnailUrl: a.image,
         ),
@@ -144,8 +147,8 @@ class PreviewProfileRepository implements ProfileRepository {
             ],
       counts: {
         PortfolioKind.nftOwned: nfts.length,
-        PortfolioKind.assetSold: 0,
-        PortfolioKind.assetListed: assets.length,
+        PortfolioKind.assetSold: s == ProfileSample.minh ? assets.length : 0,
+        PortfolioKind.assetListed: s == ProfileSample.minh ? 0 : assets.length,
       },
     );
   }
@@ -195,3 +198,29 @@ class PreviewProfileRepository implements ProfileRepository {
     String comment,
   ) async => _reviewed.add(escrowId);
 }
+
+/// The skill suggestions the demo has always offered.
+const _sampleCatalog = [
+  'JavaScript',
+  'TypeScript',
+  'Python',
+  'Node.js',
+  'Figma',
+  'MongoDB',
+  'AWS',
+  'Docker',
+  'Blockchain',
+  'DeFi',
+  'NFT',
+  'Product Design',
+  'React',
+  'Next.js',
+  'Smart Contract',
+  'UI/UX',
+  'Solidity',
+  'Web3',
+  'Tailwind CSS',
+  'Flutter',
+  'Git',
+  'PostgreSQL',
+];

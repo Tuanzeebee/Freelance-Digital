@@ -45,7 +45,6 @@ import '../../features/orders/presentation/checkout_screen.dart';
 import '../../features/orders/presentation/my_orders_screen.dart';
 import '../../features/orders/presentation/order_detail_screen.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
-import '../../features/profile/data/profile_preview.dart';
 import '../../features/profile/presentation/edit_profile_screen.dart';
 import '../../features/profile/presentation/onchain_portfolio_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
@@ -80,7 +79,6 @@ GoRouter createAppRouter({
     redirect: (_, state) => authRedirect(session, state.uri.path),
     routes: _routes(
       InboxPreview(),
-      ProfilePreview(),
       AccountSettingsPreview(),
       JobWorkspacePreview(),
       orders ?? OrdersPreview(),
@@ -124,7 +122,6 @@ class _SessionEnded extends ChangeNotifier {
 
 List<RouteBase> _routes(
   InboxPreview inbox,
-  ProfilePreview profile,
   AccountSettingsPreview settings,
   JobWorkspacePreview jobs,
   OrdersPreview orders,
@@ -308,7 +305,7 @@ List<RouteBase> _routes(
           routes: [
             GoRoute(
               path: RouteNames.profile,
-              builder: (_, __) => ProfileScreen(profile: profile, inbox: inbox),
+              builder: (_, __) => ProfileScreen(inbox: inbox),
             ),
           ],
         ),
@@ -376,7 +373,7 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.profileEdit,
-      builder: (_, __) => EditProfileScreen(profile: profile, inbox: inbox),
+      builder: (_, __) => EditProfileScreen(inbox: inbox),
     ),
     GoRoute(
       path: RouteNames.settings,
@@ -395,7 +392,7 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.profileSkills,
-      builder: (_, __) => SkillTagsScreen(profile: profile, inbox: inbox),
+      builder: (_, __) => SkillTagsScreen(inbox: inbox),
     ),
     GoRoute(
       path: RouteNames.profileKyc,
@@ -407,17 +404,21 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.portfolio,
-      builder: (_, __) =>
-          OnchainPortfolioScreen(owner: ProfileSample.minh, inbox: inbox),
+      builder: (_, __) => OnchainPortfolioScreen(inbox: inbox),
     ),
     GoRoute(
       path: RouteNames.publicProfile,
-      builder: (_, __) => PublicProfileScreen(profile: profile, inbox: inbox),
+      builder: (_, state) => PublicProfileScreen(
+        username: state.pathParameters['username']!,
+        inbox: inbox,
+      ),
     ),
     GoRoute(
       path: RouteNames.publicPortfolio,
-      builder: (_, __) =>
-          OnchainPortfolioScreen(owner: ProfileSample.linh, inbox: inbox),
+      builder: (_, state) => OnchainPortfolioScreen(
+        username: state.pathParameters['username']!,
+        inbox: inbox,
+      ),
     ),
     GoRoute(
       path: RouteNames.login,

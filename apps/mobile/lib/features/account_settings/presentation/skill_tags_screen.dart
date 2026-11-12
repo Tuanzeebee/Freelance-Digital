@@ -1,81 +1,87 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
+import '../../../shared/widgets/async_view.dart';
 import '../../inbox/data/inbox_preview.dart';
-import '../../profile/data/profile_preview.dart';
+import '../../profile/data/profile_models.dart';
+import '../../profile/providers/profile_providers.dart';
 import 'widgets/account_settings_ui.dart';
 
-class SkillTagsScreen extends StatefulWidget {
-  const SkillTagsScreen({
-    super.key,
-    required this.profile,
-    required this.inbox,
-  });
+/// Picks skills from the catalog (`GET /skills`); saving replaces the whole
+/// set (`PUT /profiles/me/skills`).
+class SkillTagsScreen extends ConsumerWidget {
+  const SkillTagsScreen({super.key, required this.inbox});
 
-  final ProfilePreview profile;
   final InboxPreview inbox;
 
   @override
-  State<SkillTagsScreen> createState() => _SkillTagsScreenState();
-}
-
-class _SkillTagsScreenState extends State<SkillTagsScreen> {
-  static const _catalog = [
-    'JavaScript',
-    'TypeScript',
-    'Python',
-    'Node.js',
-    'Figma',
-    'MongoDB',
-    'AWS',
-    'Docker',
-    'Blockchain',
-    'DeFi',
-    'NFT',
-    'Product Design',
-    'React',
-    'Next.js',
-    'Smart Contract',
-    'UI/UX',
-    'Solidity',
-    'Web3',
-    'Tailwind CSS',
-    'Flutter',
-    'Git',
-    'PostgreSQL',
-  ];
-
-  late final _selected = List<String>.of(widget.profile.details.skills);
-  String _query = '';
-
-  void _save() {
-    final previous = widget.profile.details;
-    widget.profile.save(
-      ProfileDetails(
-        avatar: previous.avatar,
-        bio: previous.bio,
-        skills: List.unmodifiable(_selected),
-        hourlyRate: previous.hourlyRate,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profile = ref.watch(myProfileProvider);
+    final catalog = ref.watch(skillCatalogProvider);
+    return AsyncView(
+      value: profile,
+      onRetry: () => ref.read(myProfileProvider.notifier).reload(),
+      data: (p) => AsyncView(
+        value: catalog,
+        onRetry: () => ref.invalidate(skillCatalogProvider),
+        data: (all) => _SkillTags(profile: p, catalog: all, inbox: inbox),
       ),
     );
+  }
+}
+
+class _SkillTags extends ConsumerStatefulWidget {
+  const _SkillTags({
+    required this.profile,
+    required this.catalog,
+    required this.inbox,
+  });
+
+  final Profile profile;
+  final List<CatalogSkill> catalog;
+  final InboxPreview inbox;
+
+  @override
+  ConsumerState<_SkillTags> createState() => _SkillTagsState();
+}
+
+class _SkillTagsState extends ConsumerState<_SkillTags> {
+  late final _selected = [
+    for (final s in widget.profile.skills)
+      CatalogSkill(id: s.skillId, name: s.name, category: s.category ?? ''),
+  ];
+  String _query = '';
+  bool _busy = false;
+
+  Future<void> _save() async {
+    if (_busy) return;
+    setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
-    context.go(RouteNames.profile);
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Đã lưu kỹ năng trong phiên xem trước.')),
-    );
+    try {
+      await ref.read(profileRepositoryProvider).setSkills([
+        for (final s in _selected) s.id,
+      ]);
+      await ref.read(myProfileProvider.notifier).reload();
+      if (!mounted) return;
+      context.go(RouteNames.profile);
+      messenger.showSnackBar(const SnackBar(content: Text('Đã lưu kỹ năng.')));
+    } on Object catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final suggestions = _catalog.where(
+    final suggestions = widget.catalog.where(
       (skill) =>
-          !_selected.any(
-            (selected) => selected.toLowerCase() == skill.toLowerCase(),
-          ) &&
-          skill.toLowerCase().contains(_query),
+          !_selected.any((selected) => selected.id == skill.id) &&
+          skill.name.toLowerCase().contains(_query),
     );
     return AccountSettingsFrame(
       inbox: widget.inbox,
@@ -83,7 +89,7 @@ class _SkillTagsScreenState extends State<SkillTagsScreen> {
       title: 'Thiết lập skill tags',
       description:
           'Chọn các kỹ năng phù hợp để AI có thể đề xuất công việc chính xác hơn cho bạn.',
-      footer: AccountAction('Lưu kỹ năng', onPressed: _save),
+      footer: AccountAction('Lưu kỹ năng', onPressed: _busy ? null : _save),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -155,7 +161,7 @@ class _SkillTagsScreenState extends State<SkillTagsScreen> {
             children: [
               for (final skill in _selected)
                 InputChip(
-                  label: Text(skill),
+                  label: Text(skill.name),
                   labelStyle: AppTypography.labelMD.copyWith(
                     color: AppColors.textOnDark,
                   ),
@@ -193,13 +199,13 @@ class _SkillTagsScreenState extends State<SkillTagsScreen> {
             spacing: 6,
             children: [
               for (final skill in suggestions.take(
-                _query.isEmpty ? 12 : _catalog.length,
+                _query.isEmpty ? 12 : widget.catalog.length,
               ))
                 ActionChip(
                   label: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Flexible(child: Text(skill)),
+                      Flexible(child: Text(skill.name)),
                       const SizedBox(width: 6),
                       const Icon(
                         Icons.add_rounded,

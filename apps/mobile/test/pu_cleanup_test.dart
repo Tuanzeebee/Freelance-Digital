@@ -1,4 +1,5 @@
 // Phase PU: UI the backend cannot serve is gone (docs/planning/2026-11-12-mobile-ui-gap-review.md).
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
@@ -13,7 +14,9 @@ Future<void> open(WidgetTester tester, String path) async {
   final router = createAppRouter(initialLocation: path);
   addTearDown(router.dispose);
   await tester.pumpWidget(
-    MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    ProviderScope(
+      child: MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    ),
   );
   await tester.pumpAndSettle();
 }

@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,7 +10,9 @@ import '../../../../core/router/route_names.dart';
 import '../../../../shared/widgets/prova_logo.dart';
 import '../../../home/presentation/widgets/home_navigation_header.dart';
 import '../../../inbox/data/inbox_preview.dart';
-import '../../data/profile_preview.dart';
+import '../../../../core/utils/formatters.dart';
+import '../../data/profile_models.dart';
+import '../../data/profile_preview.dart' show profileMedia;
 
 const profileInset = EdgeInsets.symmetric(horizontal: 16);
 
@@ -90,51 +93,59 @@ class ProfileAvatar extends StatelessWidget {
   const ProfileAvatar({
     super.key,
     required this.image,
+    required this.name,
     required this.size,
-    this.available = false,
     this.outline = false,
   });
 
-  final String image;
+  /// URL or sample image name; null shows the initials of [name].
+  final String? image;
+  final String name;
   final double size;
-  final bool available, outline;
+  final bool outline;
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
     dimension: size,
-    child: Stack(
-      children: [
-        Positioned.fill(
-          child: DecoratedBox(
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              color: AppColors.surface,
-            ),
-            child: Padding(
-              padding: EdgeInsets.all(outline ? 2 : 0),
-              child: ClipOval(child: ProfileImage(image)),
-            ),
-          ),
+    child: DecoratedBox(
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        color: AppColors.surface,
+      ),
+      child: Padding(
+        padding: EdgeInsets.all(outline ? 2 : 0),
+        child: ClipOval(
+          child: image == null
+              ? ColoredBox(
+                  color: AppColors.surfaceSecondary,
+                  child: Center(
+                    child: Text(
+                      initialsOf(name),
+                      style: AppTypography.headingLG.copyWith(
+                        fontSize: size * .32,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                )
+              : ProfileImage(image!),
         ),
-        if (available)
-          Positioned(
-            bottom: size / 16,
-            right: size / 16,
-            child: Container(
-              width: size * .19,
-              height: size * .19,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.success,
-                border: Border.all(color: AppColors.surface, width: 3),
-              ),
-            ),
-          ),
-      ],
+      ),
     ),
   );
 }
 
+/// `Trọng Vỹ` → `TV`, as web `initialsOf`.
+String initialsOf(String name) {
+  final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+  final letters = [for (final w in words) w[0]];
+  final last = letters.length > 2
+      ? letters.sublist(letters.length - 2)
+      : letters;
+  return last.isEmpty ? '?' : last.join().toUpperCase();
+}
+
+/// A network image (`https://…`) or a bundled sample image by name.
 class ProfileImage extends StatelessWidget {
   const ProfileImage(this.image, {super.key, this.fit = BoxFit.cover});
 
@@ -142,57 +153,78 @@ class ProfileImage extends StatelessWidget {
   final BoxFit fit;
 
   @override
-  Widget build(BuildContext context) => Image.asset(
-    '$profileMedia$image.png',
-    fit: fit,
-    excludeFromSemantics: true,
-  );
+  Widget build(BuildContext context) => image.startsWith('http')
+      ? CachedNetworkImage(
+          imageUrl: image,
+          fit: fit,
+          errorWidget: (_, _, _) =>
+              const ColoredBox(color: AppColors.surfaceSecondary),
+          placeholder: (_, _) =>
+              const ColoredBox(color: AppColors.surfaceSecondary),
+        )
+      : Image.asset(
+          '$profileMedia$image.png',
+          fit: fit,
+          excludeFromSemantics: true,
+          errorBuilder: (_, _, _) =>
+              const ColoredBox(color: AppColors.surfaceSecondary),
+        );
 }
 
 class ProfileIdentity extends StatelessWidget {
   const ProfileIdentity({super.key, required this.profile});
 
-  final ProfileSample profile;
+  final Profile profile;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(
-            child: Text(
-              profile.username,
-              style: AppTypography.headingLG,
-              softWrap: true,
+  Widget build(BuildContext context) {
+    final place = profile.location ?? profile.country;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                profile.name,
+                style: AppTypography.headingLG,
+                softWrap: true,
+              ),
             ),
-          ),
-          const SizedBox(width: 5),
-          const Icon(
-            Icons.verified_rounded,
-            color: AppColors.primary,
-            size: 18,
-            semanticLabel: 'Đã xác minh',
+            if (profile.kycVerified) ...[
+              const SizedBox(width: 5),
+              const Icon(
+                Icons.verified_rounded,
+                color: AppColors.primary,
+                size: 18,
+                semanticLabel: 'Đã xác minh',
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 3),
+        Text(
+          profile.headline ?? '@${profile.username}',
+          style: AppTypography.bodySM,
+        ),
+        if (place != null) ...[
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              const Icon(
+                Icons.location_on_outlined,
+                size: 15,
+                color: AppColors.textSecondary,
+              ),
+              const SizedBox(width: 4),
+              Flexible(child: Text(place, style: AppTypography.bodySM)),
+            ],
           ),
         ],
-      ),
-      const SizedBox(height: 3),
-      Text(profile.role, style: AppTypography.bodySM),
-      const SizedBox(height: 4),
-      Row(
-        children: [
-          const Icon(
-            Icons.location_on_outlined,
-            size: 15,
-            color: AppColors.textSecondary,
-          ),
-          const SizedBox(width: 4),
-          Flexible(child: Text(profile.location, style: AppTypography.bodySM)),
-        ],
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 class ProfileSkills extends StatelessWidget {
@@ -350,214 +382,319 @@ class ProfileTabs extends StatelessWidget {
   );
 }
 
+typedef ProfileStat = ({IconData icon, String value, String label, bool warm});
+
+ProfileStat stat(
+  IconData icon,
+  Object value,
+  String label, {
+  bool warm = false,
+}) => (icon: icon, value: '$value', label: label, warm: warm);
+
+/// `4.80` → `4.8`; `—` before the first review.
+String ratingText(double avg, int count) =>
+    count == 0 ? '—' : avg.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '');
+
+/// VND as `1.500.000đ`; the Fuji demo rail as AVAX with a demo label.
+String moneyText(Money m) {
+  final amount = BigInt.tryParse(m.amount);
+  if (amount == null) return '—';
+  if (m.currency == 'AVAX_WEI') {
+    final digits = amount.toString().padLeft(19, '0');
+    final fraction = digits
+        .substring(digits.length - 18)
+        .replaceFirst(RegExp(r'0+$'), '');
+    final whole = digits.substring(0, digits.length - 18);
+    return '$whole${fraction.isEmpty ? '' : ',${fraction.length > 4 ? fraction.substring(0, 4) : fraction}'} AVAX (demo)';
+  }
+  if (m.currency == 'VND') return formatVnd(amount.toInt());
+  return '$amount ${m.currency}';
+}
+
 class ProfileStats extends StatelessWidget {
   const ProfileStats({
     super.key,
-    required this.profile,
+    required this.stats,
     this.compact = false,
-    this.mintedFirst = false,
+    this.tinted = false,
     this.onSelected,
   });
 
-  final ProfileSample profile;
-  final bool compact, mintedFirst;
+  final List<ProfileStat> stats;
+  final bool compact, tinted;
   final ValueChanged<int>? onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final sold = (Icons.view_in_ar_outlined, profile.sold, 'Tài sản đã bán');
-    final minted = (
-      Icons.token_outlined,
-      profile.minted,
-      mintedFirst ? 'NFT đã sở hữu' : 'NFT đã mint',
-    );
-    final rating = (
-      Icons.star_rounded,
-      profile.rating,
-      'Đánh giá (${profile.reviews})',
-    );
-    final revenue = (Icons.storage_rounded, profile.revenue, 'Tổng doanh thu');
-    final stats = mintedFirst
-        ? [minted, sold, rating, revenue]
-        : [sold, rating, minted, revenue];
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns =
-            compact &&
-                constraints.maxWidth /
-                        MediaQuery.textScalerOf(context).scale(1) >=
-                    300
-            ? 4
-            : 2;
-        final width = (constraints.maxWidth - (columns - 1) * 8) / columns;
-        final tiles = <Widget>[];
-        for (var i = 0; i < stats.length; i++) {
-          final (icon, value, label) = stats[i];
-          final tint =
-              icon == Icons.star_rounded ||
-                  (compact && icon == Icons.storage_rounded)
-              ? AppColors.warning
-              : AppColors.primary;
-          final iconWidget = Icon(icon, size: compact ? 22 : 27, color: tint);
-          final text = Column(
-            crossAxisAlignment: compact
-                ? CrossAxisAlignment.center
-                : CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                value,
-                textAlign: compact ? TextAlign.center : TextAlign.start,
-                style: compact || mintedFirst
-                    ? AppTypography.headingMD
-                    : AppTypography.headingLG,
-              ),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                textAlign: compact ? TextAlign.center : TextAlign.start,
-                style: compact ? AppTypography.labelSM : AppTypography.bodySM,
-              ),
-            ],
-          );
-          tiles.add(
-            SizedBox(
-              width: width,
-              child: Material(
-                color: mintedFirst
-                    ? AppColors.surfaceSecondary
-                    : AppColors.surface,
-                shape: RoundedRectangleBorder(
-                  borderRadius: AppRadius.cardSM,
-                  side: const BorderSide(color: AppColors.borderSoft),
-                ),
-                child: InkWell(
-                  borderRadius: AppRadius.cardSM,
-                  onTap: onSelected == null ? null : () => onSelected!(i),
-                  child: Container(
-                    alignment: Alignment.center,
-                    constraints: BoxConstraints(
-                      minHeight: compact
-                          ? 88
-                          : mintedFirst
-                          ? 61
-                          : 94,
-                    ),
-                    padding: EdgeInsets.all(compact ? 6 : 10),
-                    child: compact
-                        ? Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              iconWidget,
-                              const SizedBox(height: 5),
-                              text,
-                            ],
-                          )
-                        : Row(
-                            children: [
-                              iconWidget,
-                              const SizedBox(width: 8),
-                              Expanded(child: text),
-                              if (onSelected != null)
-                                const Icon(
-                                  Icons.chevron_right_rounded,
-                                  size: 15,
-                                  color: AppColors.textSecondary,
-                                ),
-                            ],
-                          ),
-                  ),
-                ),
-              ),
-            ),
-          );
-        }
-        return Wrap(spacing: 8, runSpacing: 8, children: tiles);
-      },
-    );
-  }
-}
-
-class ProfileAssetStrip extends StatelessWidget {
-  const ProfileAssetStrip({super.key, required this.assets});
-
-  final List<ProfileAsset> assets;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final width = ((constraints.maxWidth - 20) / 3).clamp(104.0, 145.0);
-      return SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      final columns =
+          compact &&
+              constraints.maxWidth /
+                      MediaQuery.textScalerOf(context).scale(1) >=
+                  300
+          ? 4
+          : 2;
+      final width = (constraints.maxWidth - (columns - 1) * 8) / columns;
+      final tiles = <Widget>[];
+      for (var i = 0; i < stats.length; i++) {
+        final s = stats[i];
+        final iconWidget = Icon(
+          s.icon,
+          size: compact ? 22 : 27,
+          color: s.warm ? AppColors.warning : AppColors.primary,
+        );
+        final text = Column(
+          crossAxisAlignment: compact
+              ? CrossAxisAlignment.center
+              : CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            for (final (index, asset) in assets.indexed)
-              Padding(
-                padding: EdgeInsets.only(left: index == 0 ? 0 : 10),
+            Text(
+              s.value,
+              textAlign: compact ? TextAlign.center : TextAlign.start,
+              style: compact || tinted
+                  ? AppTypography.headingMD
+                  : AppTypography.headingLG,
+            ),
+            const SizedBox(height: 3),
+            Text(
+              s.label,
+              textAlign: compact ? TextAlign.center : TextAlign.start,
+              style: compact ? AppTypography.labelSM : AppTypography.bodySM,
+            ),
+          ],
+        );
+        tiles.add(
+          SizedBox(
+            width: width,
+            child: Material(
+              color: tinted ? AppColors.surfaceSecondary : AppColors.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: AppRadius.cardSM,
+                side: const BorderSide(color: AppColors.borderSoft),
+              ),
+              child: InkWell(
+                borderRadius: AppRadius.cardSM,
+                onTap: onSelected == null ? null : () => onSelected!(i),
                 child: Container(
-                  width: width,
-                  decoration: BoxDecoration(
-                    borderRadius: AppRadius.cardSM,
-                    border: Border.all(color: AppColors.borderSoft),
+                  alignment: Alignment.center,
+                  constraints: BoxConstraints(
+                    minHeight: compact
+                        ? 88
+                        : tinted
+                        ? 61
+                        : 94,
                   ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      AspectRatio(
-                        aspectRatio: 1.45,
-                        child: ProfileImage(asset.image),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(5),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                  padding: EdgeInsets.all(compact ? 6 : 10),
+                  child: compact
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              asset.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.bodySM.copyWith(
-                                color: AppColors.textPrimary,
+                            iconWidget,
+                            const SizedBox(height: 5),
+                            text,
+                          ],
+                        )
+                      : Row(
+                          children: [
+                            iconWidget,
+                            const SizedBox(width: 8),
+                            Expanded(child: text),
+                            if (onSelected != null)
+                              const Icon(
+                                Icons.chevron_right_rounded,
+                                size: 15,
+                                color: AppColors.textSecondary,
                               ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(asset.price, style: AppTypography.priceSmall),
-                            if (asset.caption.startsWith('♡'))
-                              Text(asset.caption, style: AppTypography.labelSM),
                           ],
                         ),
-                      ),
-                    ],
-                  ),
                 ),
               ),
-          ],
-        ),
-      );
+            ),
+          ),
+        );
+      }
+      return Wrap(spacing: 8, runSpacing: 8, children: tiles);
     },
   );
 }
 
-class ProfileReview extends StatelessWidget {
-  const ProfileReview(this.profile, {super.key});
+/// `Đang bán` / `Đã bán` / `NFT #7` under a portfolio item.
+String portfolioCaption(PortfolioItem item) => switch (item.kind) {
+  PortfolioKind.assetListed => 'Đang bán',
+  PortfolioKind.assetSold => 'Đã bán',
+  PortfolioKind.nftOwned =>
+    item.tokenId == null ? 'NFT' : 'NFT #${item.tokenId}',
+};
 
-  final ProfileSample profile;
+class ProfileAssetStrip extends StatelessWidget {
+  const ProfileAssetStrip({super.key, required this.items});
+
+  final List<PortfolioItem> items;
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    contentPadding: EdgeInsets.zero,
-    leading: const Icon(Icons.star_rounded, color: AppColors.warning),
-    title: Text('${profile.rating} / 5', style: AppTypography.headingMD),
-    subtitle: Text('${profile.reviews} đánh giá trong dữ liệu mẫu'),
+  Widget build(BuildContext context) => items.isEmpty
+      ? const ProfileEmpty('Chưa có tài sản nào.')
+      : LayoutBuilder(
+          builder: (context, constraints) {
+            final width = ((constraints.maxWidth - 20) / 3).clamp(104.0, 145.0);
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final (index, item) in items.indexed)
+                    Padding(
+                      padding: EdgeInsets.only(left: index == 0 ? 0 : 10),
+                      child: Container(
+                        width: width,
+                        decoration: BoxDecoration(
+                          borderRadius: AppRadius.cardSM,
+                          border: Border.all(color: AppColors.borderSoft),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            AspectRatio(
+                              aspectRatio: 1.45,
+                              child: item.thumbnailUrl == null
+                                  ? const ColoredBox(
+                                      color: AppColors.surfaceSecondary,
+                                      child: Icon(
+                                        Icons.view_in_ar_outlined,
+                                        color: AppColors.primary,
+                                      ),
+                                    )
+                                  : ProfileImage(item.thumbnailUrl!),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.all(5),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item.title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.bodySM.copyWith(
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    portfolioCaption(item),
+                                    style: AppTypography.labelSM,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        );
+}
+
+class ProfileEmpty extends StatelessWidget {
+  const ProfileEmpty(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    child: Text(text, style: AppTypography.bodySM),
   );
 }
 
-class ProfileChainCard extends StatelessWidget {
-  const ProfileChainCard(this.profile, {super.key});
+/// The average, then each review the person received.
+class ProfileReviews extends StatelessWidget {
+  const ProfileReviews({
+    super.key,
+    required this.ratingAvg,
+    required this.ratingCount,
+    required this.reviews,
+  });
 
-  final ProfileSample profile;
+  final double ratingAvg;
+  final int ratingCount;
+  final List<ProfileReview> reviews;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const Icon(Icons.star_rounded, color: AppColors.warning),
+        title: Text(
+          '${ratingText(ratingAvg, ratingCount)} / 5',
+          style: AppTypography.headingMD,
+        ),
+        subtitle: Text('$ratingCount đánh giá'),
+      ),
+      if (reviews.isEmpty) const ProfileEmpty('Chưa có đánh giá nào.'),
+      for (final r in reviews)
+        Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            border: Border.all(color: AppColors.borderSoft),
+            borderRadius: AppRadius.cardSM,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      r.reviewerName,
+                      style: AppTypography.labelMD.copyWith(
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '★' * r.rating,
+                    semanticsLabel: '${r.rating} sao',
+                    style: AppTypography.labelMD.copyWith(
+                      color: AppColors.warning,
+                    ),
+                  ),
+                ],
+              ),
+              if (r.comment != null) ...[
+                const SizedBox(height: 4),
+                Text(r.comment!, style: AppTypography.bodySM),
+              ],
+              const SizedBox(height: 4),
+              Text(
+                formatDate(r.createdAt.toLocal()),
+                style: AppTypography.labelSM,
+              ),
+            ],
+          ),
+        ),
+    ],
+  );
+}
+
+/// Linked wallets and NFTs; "Xem bằng chứng" lists transactions on Fuji.
+class ProfileChainCard extends StatelessWidget {
+  const ProfileChainCard({
+    super.key,
+    required this.facts,
+    this.proofs = const [],
+  });
+
+  final List<(String value, String label)> facts;
+  final List<ProfileActivity> proofs;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -595,7 +732,12 @@ class ProfileChainCard extends StatelessWidget {
                     builder: (context) => AlertDialog(
                       title: const Text('Bằng chứng on-chain'),
                       content: Text(
-                        'Dữ liệu mẫu trên Avalanche Fuji.\nVí ${profile.wallet} • ${profile.transactions} giao dịch.',
+                        proofs.isEmpty
+                            ? 'Chưa có giao dịch on-chain nào.'
+                            : [
+                                for (final p in proofs)
+                                  '${p.title}\n${shortHash(p.txHash!)}',
+                              ].join('\n\n'),
                       ),
                       actions: [
                         TextButton(
@@ -619,9 +761,7 @@ class ProfileChainCard extends StatelessWidget {
           runSpacing: 8,
           children: [
             for (final (value, label) in [
-              (profile.wallet, 'Địa chỉ ví'),
-              (profile.transactions, 'Giao dịch'),
-              (profile.joined, 'Tham gia'),
+              ...facts,
               ('Avalanche Fuji', 'Mạng demo'),
             ])
               Column(
