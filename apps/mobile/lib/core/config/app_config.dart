@@ -1,0 +1,56 @@
+import 'package:flutter/foundation.dart';
+
+/// Build-time settings passed with `--dart-define`. Empty means "not set".
+class AppConfig {
+  const AppConfig({
+    required this.apiOrigin,
+    required this.privyAppId,
+    required this.privyClientId,
+    required this.reownProjectId,
+  });
+
+  factory AppConfig.fromEnvironment() {
+    const origin = String.fromEnvironment('PROVA_API_BASE_URL');
+    return AppConfig(
+      apiOrigin: origin.trim().isEmpty ? '' : validateOrigin(origin),
+      privyAppId: const String.fromEnvironment('PRIVY_APP_ID'),
+      privyClientId: const String.fromEnvironment('PRIVY_CLIENT_ID'),
+      reownProjectId: const String.fromEnvironment('REOWN_PROJECT_ID'),
+    );
+  }
+
+  /// Gateway origin without a trailing slash, e.g. `https://provaspace.app`.
+  final String apiOrigin;
+  final String privyAppId, privyClientId, reownProjectId;
+
+  bool get apiConfigured => apiOrigin.isNotEmpty;
+
+  static const _loopbackHosts = {'localhost', '127.0.0.1', '10.0.2.2'};
+
+  /// Returns [raw] as a bare origin, or throws [ArgumentError].
+  ///
+  /// HTTPS only; plain HTTP is allowed for an emulator/loopback host when
+  /// [allowInsecureLocal] (debug builds) so a local Gateway can be used.
+  static String validateOrigin(
+    String raw, {
+    bool allowInsecureLocal = kDebugMode,
+  }) {
+    final value = raw.trim().replaceFirst(RegExp(r'/$'), '');
+    final uri = Uri.tryParse(value);
+    final secure = uri?.scheme == 'https';
+    final localHttp =
+        allowInsecureLocal &&
+        uri?.scheme == 'http' &&
+        _loopbackHosts.contains(uri?.host);
+    if (uri == null ||
+        !(secure || localHttp) ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.path.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment) {
+      throw ArgumentError('PROVA_API_BASE_URL must be an HTTPS Gateway origin');
+    }
+    return value;
+  }
+}

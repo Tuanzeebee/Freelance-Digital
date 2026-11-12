@@ -3,27 +3,14 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../../core/config/app_config.dart';
 import 'auth_session.dart';
 
 /// Auth traffic goes through the Gateway, using its existing mobile transport.
 class AuthApi {
   AuthApi({required String baseUrl, http.Client? client})
     : _client = client ?? http.Client(),
-      baseUrl = baseUrl.trim().replaceFirst(RegExp(r'/$'), '') {
-    if (this.baseUrl.isNotEmpty) {
-      final uri = Uri.parse(this.baseUrl);
-      if (uri.scheme != 'https' ||
-          uri.host.isEmpty ||
-          uri.userInfo.isNotEmpty ||
-          uri.path.isNotEmpty ||
-          uri.hasQuery ||
-          uri.hasFragment) {
-        throw ArgumentError(
-          'PROVA_API_BASE_URL must be an HTTPS Gateway origin',
-        );
-      }
-    }
-  }
+      baseUrl = baseUrl.trim().isEmpty ? '' : AppConfig.validateOrigin(baseUrl);
 
   final http.Client _client;
   final String baseUrl;
