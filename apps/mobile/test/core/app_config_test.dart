@@ -75,4 +75,31 @@ void main() {
     );
     expect(configured.apiConfigured, isTrue);
   });
+
+  test('oauth_scheme_is_fixed', () {
+    expect(AppConfig.oauthScheme, 'provaspace');
+  });
+
+  test('privy_configured_needs_both_ids', () {
+    AppConfig config(String app, String client) => AppConfig(
+      apiOrigin: 'https://x.app',
+      privyAppId: app,
+      privyClientId: client,
+      reownProjectId: '',
+    );
+    expect(config('app', 'client').privyConfigured, isTrue);
+    expect(config('app', '').privyConfigured, isFalse);
+    expect(config('', 'client').privyConfigured, isFalse);
+  });
+
+  test('wallets_configured_needs_reown_id', () {
+    AppConfig config(String reown) => AppConfig(
+      apiOrigin: 'https://x.app',
+      privyAppId: '',
+      privyClientId: '',
+      reownProjectId: reown,
+    );
+    expect(config('p1').walletsConfigured, isTrue);
+    expect(config('').walletsConfigured, isFalse);
+  });
 }

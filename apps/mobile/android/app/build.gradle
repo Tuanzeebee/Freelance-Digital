@@ -53,6 +53,14 @@ android {
             signingConfig = hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
         }
     }
+
+    // Privy's dependencies ship the same OSGi manifest in two jars (jspecify,
+    // bouncycastle); Android never reads it.
+    packaging {
+        resources {
+            excludes += ["META-INF/versions/9/OSGI-INF/MANIFEST.MF"]
+        }
+    }
 }
 
 flutter {

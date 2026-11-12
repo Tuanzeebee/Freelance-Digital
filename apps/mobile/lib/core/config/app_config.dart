@@ -24,6 +24,12 @@ class AppConfig {
   final String privyAppId, privyClientId, reownProjectId;
 
   bool get apiConfigured => apiOrigin.isNotEmpty;
+  bool get privyConfigured => privyAppId.isNotEmpty && privyClientId.isNotEmpty;
+  bool get walletsConfigured => reownProjectId.isNotEmpty;
+
+  /// Deep-link scheme for the Privy OAuth return and the WalletConnect
+  /// redirect; registered in the Privy dashboard and AndroidManifest.xml.
+  static const oauthScheme = 'provaspace';
 
   static const _loopbackHosts = {'localhost', '127.0.0.1', '10.0.2.2'};
 
