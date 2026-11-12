@@ -315,3 +315,84 @@ Behaviour (web `linkWallet` / `unlinkWallet`): list `Me.wallets` (short address,
 ### Task 1.8: Docs and graph
 
 - [ ] ADR-045 addendum (P1 rulings, versions, `provaspace` scheme, Reown wallet IDs); `apps/mobile/README.md` run section with every `--dart-define`; `apps/mobile/AGENTS.md` state line; `graphify update .`; full `flutter analyze` + `flutter test`; commits; **STOP** for owner approval and device UAT with real IDs.
+
+---
+
+## Phase P2 — Profile & settings
+
+Owner decisions 13/11/2026: hide the hourly-rate box and its edit field (backend `hourly_rate` is USD only, D2; ADR-011 prices are VND); hide the "Hồ sơ công khai mẫu (Linh Đào)" row when the backend is configured (demo keeps it). Approved earlier: X20, X21, T12, T13, T15.
+
+Sources read: `apps/web/lib/{profile,twofa,kyc}.ts`, user-service `handler/profile_handler.go`, `handler/mfa_handler.go`, `entity/{profile,review,profile_overview,kyc}.go`, `usecase/profile_usecase.go` (PublicProfile, validation).
+
+**Data rule (keeps the demo):** each feature gets one repository interface with an API implementation and a preview implementation built from today's sample data, chosen by `appConfigProvider.apiConfigured`. Screens read only the real models through providers, so there is one UI path; `ProfilePreview` / `AccountSettingsPreview` state moves into the preview repositories.
+
+**Packages (listed in ADR-045):** `image_picker` (avatar, KYC photos and selfie; downscale with `maxWidth`/`imageQuality` so a request stays under the Gateway's 4 MB), `cached_network_image` (avatars, portfolio thumbnails). Versions pinned to what Flutter 3.41.6 resolves.
+
+### Task 2.1: Profile data layer
+
+**Files:** `lib/features/profile/data/{profile_models.dart, profile_repository.dart, preview_profile_repository.dart}`, `lib/features/profile/providers/profile_providers.dart`, `ApiException` copy for profile codes; tests `test/profile_repository_test.dart`.
+
+**Interfaces:** freezed models parsed by hand like `Me.fromApi`: `MyProfile` (`GET /profiles/me`: id, username, displayName, headline, bio, country, location, timezone, contactEmail, github, twitter, telegram, portfolioUrl, avatarUrl, kycStatus, ratingAvg, ratingCount, skills, createdAt), `PublicProfile` (`GET /profiles/:username`: + avatarUrls, kycVerified, memberSince), `ProfileSkill {skillId, name, category, level?, years?}`, `CatalogSkill {id, slug, name, category}`, `ProfileOverview` (`GET /profiles/me/overview[?cursor]`: ratingAverage, reviewCount, completedProjects, nftsOwned, linkedWallets, totpEnabled, reputationScore?, earnings `[ {currency, amount} ]`, activities `[ {id, kind, title, at, txHash?, chainId?} ]`, nextCursor?), `PortfolioItem {id, kind: nft_owned|asset_sold|asset_listed, title, thumbnailUrl?, assetId?, tokenId?, txHash?, chainId?, occurredAt?}` + `counts`, `ProfileReview {id, rating, comment, roleOfReviewer, reviewerUsername?, reviewerDisplayName?, createdAt}`, `ReviewEligibility {escrowId, buyerId, sellerId, amount?, currency?, completedAt, buyerReviewed, sellerReviewed, reviewDeadline}`.
+`ProfileRepository`: `me()`, `update(ProfileUpdate)` (PATCH, only changed keys), `uploadAvatar(bytes, filename)` (multipart `file`), `usernameAvailable(u)`, `catalog()`, `setSkills(List<({skillId, level?, years?})>)`, `overview({cursor})`, `public(username)`, `portfolio(username, {kind, offset})`, `reviews(username, {offset})`, `eligibility()`, `createReview(escrowId, rating, comment)`.
+Providers: `profileRepositoryProvider` (API or preview), `myProfileProvider` (keep-alive async notifier, `reload()`), `profileOverviewProvider`, family providers `publicProfileProvider(username)`, `portfolioProvider((username, kind))`, `profileReviewsProvider(username)`, `reviewEligibilityProvider`, `skillCatalogProvider`.
+Error copy: USERNAME_TAKEN "Username đã có người dùng.", USERNAME_INVALID "Username gồm 3–30 chữ thường, số hoặc dấu gạch ngang ở giữa.", USERNAME_RESERVED "Username này không được dùng.", USERNAME_LOCKED "Username chỉ được đổi một lần.", SKILL_LIMIT_EXCEEDED "Tối đa 20 kỹ năng.", SKILL_UNKNOWN "Kỹ năng không có trong danh mục.", PROFILE_NOT_FOUND "Không tìm thấy hồ sơ.", REVIEW_* copy, IMAGE_TOO_LARGE "Ảnh tối đa 5 MB.".
+
+- [ ] Tests: `my_profile_parses_server_shape`, `public_profile_parses_avatar_urls_and_member_since`, `overview_parses_money_and_activity_cursor`, `portfolio_and_reviews_pages`, `update_sends_only_changed_fields`, `avatar_upload_is_multipart_file`, `skills_put_replaces_whole_set`, `review_create_posts_escrow_rating_comment`, `profile_error_codes_have_vietnamese_copy`, `preview_repository_serves_sample_profile`.
+- [ ] RED → implement + build_runner → green → commit `feat(mobile): add the profile data layer`.
+
+### Task 2.2: My profile on real data (X21, T15 tabs, owner decisions)
+
+**Files:** `profile_screen.dart`, `widgets/profile_ui.dart`, `onchain_portfolio_screen.dart`; test `test/profile_real_data_test.dart`.
+
+Header: avatar URL (initials fallback), display name ‖ username, headline, location/country, KYC verified tick. Bio, skills (expand rule kept). Rate box removed (owner) together with "Sẵn sàng hợp tác" (X21). Tabs: Tổng quan = overview stats (rating + review count, completed projects, NFTs owned, linked wallets, earnings per currency in VND / demo AVAX label; reputation score when present); Tài sản = portfolio `asset_listed` + `asset_sold`; Đánh giá = reviews received (T15) with empty state; On-chain = `nft_owned` count + linked wallets, "Xem portfolio đầy đủ" → portfolio screen on `nft_owned` items; new **Hoạt động** tab (T15) = overview activities with "Xem thêm" via cursor. "Giao dịch", "Tham gia" removed (X21). Demo public-profile row hidden when configured. Loading/error/pull-to-refresh.
+
+- [ ] Tests: `header_shows_real_identity`, `stats_come_from_overview`, `no_rate_or_availability_box`, `assets_tab_lists_listed_and_sold`, `reviews_tab_lists_received_reviews`, `activity_tab_pages_with_cursor`, `demo_public_profile_row_hidden_when_configured`, `profile_load_error_offers_retry`.
+- [ ] Commit `feat(mobile): show the signed-in profile from the backend`.
+
+### Task 2.3: Public profile by username
+
+**Files:** `route_names.dart` (`publicProfile = '/profiles/:username'`, `publicPortfolio = '/profiles/:username/portfolio'`, helpers `publicProfileOf(u)`), `public_profile_screen.dart`, router; demo keeps `linhdao`. Test `test/public_profile_test.dart`.
+
+- [ ] Tests: `public_profile_loads_by_username`, `unknown_username_shows_not_found`, `public_portfolio_lists_nfts`, `demo_linhdao_still_opens`.
+- [ ] Commit `feat(mobile): open public profiles by username`.
+
+### Task 2.4: Edit profile (T15) and avatar
+
+**Files:** `edit_profile_screen.dart`, pubspec (`image_picker`, `cached_network_image`), Android manifest only if `image_picker` needs it. Test `test/edit_profile_test.dart`.
+
+Fields: display name, headline, bio, username (one change; live check via `/username-available`, locked after the first change: field disabled with note), country, location, timezone, contact email, GitHub, Twitter, Telegram, portfolio link. No hourly rate (owner), no AI (X19). Avatar: pick → upload → reload. Save sends only changed fields; field errors from the server shown inline/SnackBar.
+
+- [ ] Tests: `edit_prefills_from_profile`, `save_patches_changed_fields_then_reloads`, `username_taken_is_reported`, `avatar_upload_reloads_profile`, `no_rate_field`.
+- [ ] Commit `feat(mobile): edit the profile and avatar`.
+
+### Task 2.5: Skills
+
+**Files:** `skill_tags_screen.dart`; test `test/skills_real_test.dart`. Catalog search by name/category, select up to 20, save = `PUT /profiles/me/skills` with the whole set, reload profile.
+
+- [ ] Tests: `skills_screen_marks_current_skills`, `save_puts_whole_set`, `limit_error_is_shown`.
+- [ ] Commit `feat(mobile): pick skills from the catalog`.
+
+### Task 2.6: Reviews after completed orders (X20)
+
+**Files:** `rating_review_screen.dart`; test `test/review_eligibility_test.dart`. List of `eligible` orders not yet reviewed by me (my side = buyer if `buyer_id == me`), with amount and deadline; pick → stars 1–5 + comment (≤ 2000) → `POST /reviews`; then the order leaves the list. Empty state "Chưa có đơn nào chờ đánh giá.".
+
+- [ ] Tests: `lists_orders_waiting_for_my_review`, `submit_posts_review_and_removes_order`, `already_reviewed_or_closed_errors_are_shown`, `empty_state`.
+- [ ] Commit `feat(mobile): review completed orders`.
+
+### Task 2.7: Two-factor authentication (T13)
+
+**Files:** `lib/features/account_settings/data/totp_repository.dart` (+ preview), `totp_settings_screen.dart`; test `test/totp_real_test.dart`. `GET /auth/2fa` status; setup `POST /auth/2fa/setup` once per screen (the backend replaces the pending secret on every call): show the QR image (base64) and the secret from `otpauth_url` with copy; confirm `POST /auth/2fa/confirm {code}` → recovery codes shown once (copy); when enabled: recovery codes remaining, "Tạo lại mã khôi phục" (`POST /auth/2fa/recovery-codes {code}`), "Tắt 2FA" (`DELETE /auth/2fa {code}`), both asking for a current code. `totpEnabled` refreshes `currentMeProvider`.
+
+- [ ] Tests: `disabled_status_starts_setup_once`, `confirm_shows_recovery_codes_once`, `enabled_status_shows_remaining_codes`, `regenerate_needs_code_and_shows_new_codes`, `disable_needs_code`.
+- [ ] Commit `feat(mobile): set up and manage two-factor authentication`.
+
+### Task 2.8: KYC (T12)
+
+**Files:** `lib/features/account_settings/data/kyc_repository.dart` (+ preview), `kyc_settings_screen.dart`; test `test/kyc_real_test.dart`. Status from `GET /profiles/me/kyc` (404 `KYC_NOT_FOUND` = never submitted): pending / approved (verified name) / rejected (reason, cooldown). Form: doc type (CCCD/CMND/Hộ chiếu, X17), declared full name, date of birth, document number (web `validDocNumber`), expiry or "Không thời hạn", consent checkbox (version `2026-10-30`, as web `KYC_CONSENT_VERSION`); photos front (+ back unless passport) from camera/gallery; challenge `POST /profiles/me/kyc/challenge {consent_version}` → show code → selfie holding the code from the front camera → `POST …/challenge/:id/selfie` (multipart `selfie`); submit `POST /profiles/me/kyc` multipart (`doc_type`, `declared_*`, `challenge_id`, `front`, `back`). Images downscaled to ≤ 2000 px, JPEG 85.
+
+- [ ] Tests: `never_submitted_shows_form`, `pending_and_rejected_states`, `doc_number_validated_per_type`, `passport_needs_no_back`, `submit_sends_challenge_then_multipart`, `consent_required`.
+- [ ] Commit `feat(mobile): verify identity with KYC`.
+
+### Task 2.9: Docs and graph
+
+- [ ] ADR-045 P2 addendum (preview repositories, packages, owner decisions), `apps/mobile/AGENTS.md` state line, `graphify update .`, full analyze + test, **STOP** for owner approval and device UAT.
