@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/account_settings/data/account_settings_preview.dart';
 import '../../features/account_settings/presentation/kyc_settings_screen.dart';
+import '../../features/account_settings/presentation/linked_wallets_screen.dart';
 import '../../features/account_settings/presentation/prova_settings.dart';
 import '../../features/account_settings/presentation/rating_review_screen.dart';
 import '../../features/account_settings/presentation/skill_tags_screen.dart';
@@ -383,6 +384,10 @@ List<RouteBase> _routes(
         preview: settings,
         auth: auth.api.configured ? auth : null,
       ),
+    ),
+    GoRoute(
+      path: RouteNames.settingsWallets,
+      builder: (_, __) => LinkedWalletsScreen(inbox: inbox),
     ),
     GoRoute(
       path: RouteNames.profileTotp,
