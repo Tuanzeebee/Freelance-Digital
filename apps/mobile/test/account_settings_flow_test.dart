@@ -88,14 +88,28 @@ void main() {
       await _tap(tester, find.text('Hộ chiếu'));
       expect(find.text('Mặt sau'), findsNothing);
       await _tap(tester, find.text('Gửi xác minh'));
-      expect(find.text('Vui lòng chọn đủ ảnh mẫu.'), findsOneWidget);
-      for (final label in ['Trang thông tin', 'Chụp ảnh selfie']) {
-        await _tap(tester, find.text(label));
-        await _tap(tester, find.text('Dùng ảnh mẫu'));
+      expect(
+        find.text('Vui lòng chụp đủ ảnh giấy tờ và chân dung.'),
+        findsOneWidget,
+      );
+      for (final (key, text) in [
+        ('kyc-name', 'NGUYEN VAN A'),
+        ('kyc-dob', '03/02/1999'),
+        ('kyc-number', 'B1234567'),
+      ]) {
+        final field = find.byKey(Key(key));
+        await tester.ensureVisible(field);
+        await tester.enterText(field, text);
       }
+      await _tap(tester, find.text('Không thời hạn'));
+      await _tap(tester, find.text('Trang thông tin'));
+      await _tap(tester, find.text('Dùng ảnh mẫu'));
+      await _tap(tester, find.byKey(const Key('kyc-consent')));
+      await _tap(tester, find.text('Chụp chân dung'));
+      expect(find.text('DEMO42'), findsOneWidget);
+      await _tap(tester, find.text('Dùng ảnh mẫu'));
       await _tap(tester, find.text('Gửi xác minh'));
-      await _tap(tester, find.text('Đồng ý gửi mẫu'));
-      expect(find.text('Hồ sơ mẫu đang chờ duyệt'), findsOneWidget);
+      expect(find.text('Hồ sơ đang chờ duyệt'), findsOneWidget);
       expect(find.text('Đã xác minh'), findsNothing);
     },
   );

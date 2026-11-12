@@ -396,7 +396,7 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.profileKyc,
-      builder: (_, __) => KycSettingsScreen(preview: settings, inbox: inbox),
+      builder: (_, __) => KycSettingsScreen(inbox: inbox),
     ),
     GoRoute(
       path: RouteNames.profileReviews,

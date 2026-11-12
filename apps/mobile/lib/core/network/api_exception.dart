@@ -44,42 +44,64 @@ class ApiException implements Exception {
 
   static const _busy = 'Prova đang bận. Vui lòng thử lại sau.';
 
-  static String _messageFor(int status, String code, String server) =>
-      switch (code) {
-        'OTP_INVALID' => 'Mã xác thực không đúng hoặc đã hết hạn.',
-        'MFA_INVALID_CODE' => 'Mã xác thực hai bước không đúng.',
-        'ACCOUNT_BANNED' || 'ACCOUNT_SUSPENDED' =>
-          'Tài khoản đang bị khóa. Vui lòng liên hệ hỗ trợ.',
-        'ACCOUNT_LOCKED' => 'Tài khoản tạm khóa. Vui lòng thử lại sau.',
-        'TOKEN_INVALID' ||
-        'TOKEN_REUSED' => 'Phiên đã hết hạn. Vui lòng đăng nhập lại.',
-        'USERNAME_TAKEN' => 'Username đã có người dùng.',
-        'USERNAME_INVALID' =>
-          'Username gồm 3–30 chữ thường, số hoặc dấu gạch ngang ở giữa.',
-        'USERNAME_RESERVED' => 'Username này không được dùng.',
-        'USERNAME_LOCKED' => 'Username chỉ được đổi một lần.',
-        'FIELD_NOT_ALLOWED' ||
-        'FREELANCER_ONLY' => 'Vai trò của bạn không sửa được mục này.',
-        'SKILL_LIMIT_EXCEEDED' => 'Tối đa 20 kỹ năng.',
-        'SKILL_UNKNOWN' => 'Kỹ năng không có trong danh mục.',
-        'PROFILE_NOT_FOUND' => 'Không tìm thấy hồ sơ.',
-        'IMAGE_TOO_LARGE' => 'Ảnh tối đa 5 MB.',
-        'REVIEW_ALREADY_SUBMITTED' => 'Bạn đã đánh giá đơn hàng này.',
-        'REVIEW_NOT_ELIGIBLE' => 'Đơn hàng này chưa thể đánh giá.',
-        'REVIEW_WINDOW_CLOSED' => 'Đã hết hạn đánh giá đơn hàng này.',
-        _ => switch (status) {
-          400 => server.isNotEmpty ? server : 'Dữ liệu chưa hợp lệ.',
-          401 => 'Phiên đã hết hạn. Vui lòng đăng nhập lại.',
-          403 => 'Bạn không có quyền thực hiện thao tác này.',
-          404 => 'Không tìm thấy dữ liệu.',
-          409 =>
-            server.isNotEmpty
-                ? server
-                : 'Dữ liệu đã tồn tại hoặc vừa thay đổi.',
-          429 => 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.',
-          _ => _busy,
-        },
-      };
+  static String _messageFor(
+    int status,
+    String code,
+    String server,
+  ) => switch (code) {
+    'OTP_INVALID' => 'Mã xác thực không đúng hoặc đã hết hạn.',
+    'MFA_INVALID_CODE' => 'Mã xác thực hai bước không đúng.',
+    'ACCOUNT_BANNED' ||
+    'ACCOUNT_SUSPENDED' => 'Tài khoản đang bị khóa. Vui lòng liên hệ hỗ trợ.',
+    'ACCOUNT_LOCKED' => 'Tài khoản tạm khóa. Vui lòng thử lại sau.',
+    'TOKEN_INVALID' ||
+    'TOKEN_REUSED' => 'Phiên đã hết hạn. Vui lòng đăng nhập lại.',
+    'USERNAME_TAKEN' => 'Username đã có người dùng.',
+    'USERNAME_INVALID' =>
+      'Username gồm 3–30 chữ thường, số hoặc dấu gạch ngang ở giữa.',
+    'USERNAME_RESERVED' => 'Username này không được dùng.',
+    'USERNAME_LOCKED' => 'Username chỉ được đổi một lần.',
+    'FIELD_NOT_ALLOWED' ||
+    'FREELANCER_ONLY' => 'Vai trò của bạn không sửa được mục này.',
+    'SKILL_LIMIT_EXCEEDED' => 'Tối đa 20 kỹ năng.',
+    'SKILL_UNKNOWN' => 'Kỹ năng không có trong danh mục.',
+    'PROFILE_NOT_FOUND' => 'Không tìm thấy hồ sơ.',
+    'IMAGE_TOO_LARGE' => 'Ảnh tối đa 5 MB.',
+    'REVIEW_ALREADY_SUBMITTED' => 'Bạn đã đánh giá đơn hàng này.',
+    'REVIEW_NOT_ELIGIBLE' => 'Đơn hàng này chưa thể đánh giá.',
+    'REVIEW_WINDOW_CLOSED' => 'Đã hết hạn đánh giá đơn hàng này.',
+    'KYC_ALREADY_PENDING' => 'Hồ sơ của bạn đang được duyệt.',
+    'KYC_ALREADY_APPROVED' => 'Danh tính của bạn đã được xác minh.',
+    'KYC_RATE_LIMITED' =>
+      'Bạn đã gửi quá nhiều lần trong 24 giờ. Hãy thử lại sau.',
+    'KYC_COOLDOWN' =>
+      'Hồ sơ bị từ chối nhiều lần nên tạm thời chưa gửi lại được.',
+    'KYC_CHALLENGE_LIMIT' =>
+      'Bạn đã thử quá nhiều lần hôm nay. Hãy thử lại vào ngày mai.',
+    'KYC_CHALLENGE_INVALID' =>
+      'Mã chụp ảnh đã hết hạn. Hãy chụp lại với mã mới.',
+    'KYC_CONSENT_REQUIRED' =>
+      'Nội dung đồng ý vừa được cập nhật. Hãy cập nhật ứng dụng rồi thử lại.',
+    'KYC_INVALID_DECLARED_NAME' => 'Họ tên chưa hợp lệ.',
+    'KYC_INVALID_DECLARED_DOB' => 'Ngày sinh chưa hợp lệ.',
+    'KYC_INVALID_DECLARED_NUMBER' => 'Số giấy tờ chưa đúng định dạng.',
+    'KYC_INVALID_DECLARED_EXPIRY' =>
+      'Giấy tờ đã hết hạn hoặc ngày hết hạn chưa đúng.',
+    'KYC_BAD_DOC_TYPE' => 'Loại giấy tờ chưa đúng.',
+    'KYC_IMAGE_REQUIRED' => 'Vui lòng chụp đủ ảnh giấy tờ và chân dung.',
+    'IMAGE_INVALID' =>
+      'Có ảnh không đọc được. Hãy dùng ảnh JPG, PNG hoặc WebP.',
+    _ => switch (status) {
+      400 => server.isNotEmpty ? server : 'Dữ liệu chưa hợp lệ.',
+      401 => 'Phiên đã hết hạn. Vui lòng đăng nhập lại.',
+      403 => 'Bạn không có quyền thực hiện thao tác này.',
+      404 => 'Không tìm thấy dữ liệu.',
+      409 =>
+        server.isNotEmpty ? server : 'Dữ liệu đã tồn tại hoặc vừa thay đổi.',
+      429 => 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.',
+      _ => _busy,
+    },
+  };
 
   @override
   String toString() => 'ApiException($status, $code)';
