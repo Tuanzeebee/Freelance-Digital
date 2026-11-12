@@ -90,4 +90,33 @@ void main() {
       expect(find.text('Chỉ tài sản đã đăng ký on-chain'), findsNothing);
     });
   });
+
+  group('X5 X6 X10 X26 jobs money and fields', () {
+    testWidgets('create_job_is_vnd_only', (tester) async {
+      await open(tester, RouteNames.jobCreate);
+      expect(find.text('Đăng job mới'), findsWidgets);
+      expect(find.text('AVAX'), findsNothing);
+      expect(find.textContaining('USDT'), findsNothing);
+      expect(find.text('Hình thức làm việc'), findsNothing);
+      expect(find.text('Remote'), findsNothing);
+      expect(find.text('VND'), findsOneWidget);
+    });
+
+    testWidgets('application_is_vnd_only_without_links', (tester) async {
+      await open(tester, RouteNames.jobApply);
+      expect(find.text('Gửi ứng tuyển'), findsWidgets);
+      expect(find.text('AVAX'), findsNothing);
+      expect(find.textContaining('USDT'), findsNothing);
+      expect(find.text('Portfolio / Link sản phẩm (tùy chọn)'), findsNothing);
+      expect(find.text('Thêm link hoặc file khác'), findsNothing);
+      expect(find.text('VND'), findsOneWidget);
+    });
+
+    testWidgets('job_cards_show_vnd_budgets', (tester) async {
+      await open(tester, RouteNames.jobList);
+      expect(find.textContaining('US\$'), findsNothing);
+      expect(find.textContaining('₫'), findsWidgets);
+      expect(find.text('Remote'), findsNothing);
+    });
+  });
 }

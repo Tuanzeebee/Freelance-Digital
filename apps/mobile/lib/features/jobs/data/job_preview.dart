@@ -32,7 +32,8 @@ class JobPreview {
     JobPreview(
       title: 'Xây dựng dApp staking\ntrên Ethereum',
       company: 'BlockWave Labs',
-      budget: 'US\$ 2,000 - 5,000',
+      budget: '50–120 triệu ₫',
+      minimumVnd: 50000000,
       duration: '1 – 2 tháng',
       skills: ['React', 'Smart Contract', 'Next.js', 'UI/UX', '+1'],
       description:
@@ -42,7 +43,8 @@ class JobPreview {
     JobPreview(
       title: 'NFT Marketplace\n(Frontend + Smart Contract)',
       company: 'MetaPlay',
-      budget: 'US\$ 1,500 - 3,000',
+      budget: '35–70 triệu ₫',
+      minimumVnd: 35000000,
       duration: '1 – 2 tháng',
       skills: ['React', 'Solidity', 'TypeScript', 'Tailwind CSS'],
       description:
@@ -53,7 +55,8 @@ class JobPreview {
     JobPreview(
       title: 'Web3 Mobile App',
       company: 'ChainTech',
-      budget: 'US\$ 3,000 - 6,000',
+      budget: '70–140 triệu ₫',
+      minimumVnd: 70000000,
       duration: '2 – 3 tháng',
       skills: ['React Native', 'Web3', 'Firebase', 'UI/UX'],
       description:
@@ -64,7 +67,8 @@ class JobPreview {
     JobPreview(
       title: 'Thiết kế UI/UX cho DeFi Dashboard',
       company: 'DeFiHub',
-      budget: 'US\$ 800 - 1,500',
+      budget: '20–35 triệu ₫',
+      minimumVnd: 20000000,
       duration: '2 – 4 tuần',
       skills: ['Figma', 'UI/UX', 'DeFi', 'Design System'],
       description:

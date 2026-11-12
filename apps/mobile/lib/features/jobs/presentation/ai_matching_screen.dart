@@ -97,7 +97,6 @@ class _AiMatchingScreenState extends State<AiMatchingScreen> {
                 JobSummary(
                   job: widget.job,
                   company: false,
-                  remote: false,
                   trailing: SizedBox(
                     width: 71 * s,
                     child: JobAction(

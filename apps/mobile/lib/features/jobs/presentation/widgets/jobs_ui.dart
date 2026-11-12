@@ -405,11 +405,9 @@ class JobSummary extends StatelessWidget {
     required this.job,
     this.company = true,
     this.trailing,
-    this.remote = true,
   });
   final JobPreview job;
   final bool company;
-  final bool remote;
   final Widget? trailing;
   @override
   Widget build(BuildContext context) {
@@ -470,8 +468,6 @@ class JobSummary extends StatelessWidget {
           children: [
             _metadata(context, Icons.token_outlined, job.budget),
             _metadata(context, Icons.calendar_month_outlined, job.duration),
-            if (remote)
-              _metadata(context, Icons.location_on_outlined, 'Remote'),
           ],
         ),
       ],

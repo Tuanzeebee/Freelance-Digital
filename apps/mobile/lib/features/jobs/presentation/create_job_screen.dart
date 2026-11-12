@@ -18,8 +18,8 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
   final _title = TextEditingController(
     text: 'Xây dựng dApp staking trên Ethereum',
   );
-  final _minimum = TextEditingController(text: '2,000');
-  final _maximum = TextEditingController(text: '5,000');
+  final _minimum = TextEditingController(text: '30,000,000');
+  final _maximum = TextEditingController(text: '45,000,000');
   final _description = TextEditingController(
     text:
         'Chúng tôi cần xây dựng một dApp staking trên Ethereum với giao diện hiện đại, bảo mật cao và tích hợp ví Web3. Ưu tiên ứng viên có kinh nghiệm với smart contract và frontend React/Next.js.',
@@ -27,9 +27,7 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
   final _skillSearch = TextEditingController();
   final _skills = ['React', 'Smart Contract', 'Next.js', 'UI/UX Design'];
   String _category = 'Blockchain & Smart Contract';
-  String _currency = 'USDT (US\$)';
   String _duration = '1 – 2 tháng';
-  String _location = 'Remote';
   String? _budgetError;
 
   @override
@@ -109,11 +107,13 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
                     children: [
                       Expanded(
                         flex: 5,
-                        child: _select(
-                          _currency,
-                          ['USDT (US\$)', 'AVAX', 'VND'],
-                          (value) => setState(() => _currency = value),
-                          key: ValueKey(_currency),
+                        // Real money is VND only (ADR-011).
+                        child: InputDecorator(
+                          decoration: JobsStyle.input(context),
+                          child: Text(
+                            'VND',
+                            style: JobsStyle.text(12.5, color: JobsStyle.muted),
+                          ),
                         ),
                       ),
                       SizedBox(width: 6 * s),
@@ -151,42 +151,12 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
                       ),
                     ),
                   gap,
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const JobFieldLabel(
-                              'Thời gian thực hiện',
-                              required: true,
-                            ),
-                            _select(
-                              _duration,
-                              ['1 – 2 tháng', '2 – 3 tháng', '2 – 4 tuần'],
-                              (value) => setState(() => _duration = value),
-                              icon: Icons.calendar_month_outlined,
-                            ),
-                          ],
-                        ),
-                      ),
-                      SizedBox(width: 16 * s),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const JobFieldLabel('Hình thức làm việc'),
-                            _select(
-                              _location,
-                              ['Remote', 'Hybrid', 'On-site'],
-                              (value) => setState(() => _location = value),
-                              icon: Icons.language_rounded,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                  const JobFieldLabel('Thời gian thực hiện', required: true),
+                  _select(
+                    _duration,
+                    ['1 – 2 tháng', '2 – 3 tháng', '2 – 4 tuần'],
+                    (value) => setState(() => _duration = value),
+                    icon: Icons.calendar_month_outlined,
                   ),
                   gap,
                   const JobFieldLabel('Kỹ năng yêu cầu', required: true),
@@ -380,7 +350,6 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
   }
 
   void _setBudget(JobBudget budget) {
-    _currency = 'VND';
     _minimum.text = budgetInput(budget.minimum);
     _maximum.text = budgetInput(budget.maximum);
     _budgetError = null;
@@ -401,7 +370,7 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
           ? 'Nhập ngân sách hợp lệ lớn hơn 0.'
           : maximum < minimum
           ? 'Ngân sách tối đa phải lớn hơn hoặc bằng tối thiểu.'
-          : _currency == 'VND' && (minimum % 1 != 0 || maximum % 1 != 0)
+          : minimum % 1 != 0 || maximum % 1 != 0
           ? 'Ngân sách VND phải là số nguyên.'
           : null,
     );
@@ -419,10 +388,8 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
     final job = JobPreview(
       title: _title.text.trim(),
       company: 'Dự án của bạn',
-      budget: _currency == 'VND'
-          ? '${_minimum.text}–${_maximum.text} ₫'
-          : '${_currency == 'AVAX' ? 'AVAX' : 'US\$'} ${_minimum.text} - ${_maximum.text}',
-      minimumVnd: _currency == 'VND' ? minimum.toInt() : null,
+      budget: '${_minimum.text}–${_maximum.text} ₫',
+      minimumVnd: minimum.toInt(),
       duration: _duration,
       skills: List.of(_skills),
       description: _description.text.trim(),

@@ -104,7 +104,7 @@ void main() {
         find.byKey(const Key('job-title')),
         'Thiết kế ví Avalanche',
       );
-      await tester.enterText(find.byKey(const Key('budget-min')), '6000');
+      await tester.enterText(find.byKey(const Key('budget-min')), '50000000');
       await tester.tap(find.text('Đăng job'));
       await tester.pumpAndSettle();
       expect(
@@ -112,7 +112,7 @@ void main() {
         findsOneWidget,
       );
       await tester.ensureVisible(find.byKey(const Key('budget-min')));
-      await tester.enterText(find.byKey(const Key('budget-min')), '2000');
+      await tester.enterText(find.byKey(const Key('budget-min')), '30000000');
       await tester.tap(find.text('Đăng job'));
       await tester.pumpAndSettle();
       expect(find.text('AI Matching Engine'), findsOneWidget);
