@@ -170,7 +170,7 @@ export default function Header({
         ([entry]) => {
           if (entry.isIntersecting) {
             setActiveSection(id);
-          }
+          } else setActiveSection(active => active === id ? '' : active);
         },
         { rootMargin: '-30% 0px -65% 0px' }
       );
@@ -202,13 +202,14 @@ export default function Header({
   return (
     <>
       {/* Top Banner */}
-      {!onboardingNavigation && <div className="w-full bg-[#0A2540] text-white/95 text-center py-2.5 px-4 text-[13px] font-medium tracking-normal flex items-center justify-center gap-2 relative z-40 select-none antialiased">
-        <span className="inline-block px-2 py-0.5 bg-[#0052FF] text-white text-[10px] font-bold rounded-md tracking-wide mr-0.5">BETA</span>
-        <span>
+      {!onboardingNavigation && <div data-landing-announcement={['landing', 'login', 'register'].includes(currentView) ? '' : undefined} className="w-full bg-[#0A2540] text-white/95 text-center py-2.5 px-4 text-[13px] font-medium tracking-normal flex items-center justify-center gap-2 relative z-40 select-none antialiased">
+        <span className="inline-block px-2 py-0.5 bg-[#0052FF] text-white text-[11px] font-bold rounded-md tracking-wide mr-0.5">BETA</span>
+        <span data-beta-full>
           {lang === 'EN' 
             ? 'Prova is in beta: VietQR payments run in test mode, the crypto wallet is a demo on Avalanche Fuji.'
             : 'Prova đang chạy thử: thanh toán VietQR ở chế độ test, ví crypto là bản demo trên Avalanche Fuji.'}
         </span>
+        {['landing', 'login', 'register'].includes(currentView) && <span data-beta-compact className="hidden">{lang === 'VN' ? 'VietQR test · Ví crypto demo Fuji' : 'VietQR test · Crypto demo on Fuji'}</span>}
         <a 
           href="#solutions" 
           onClick={(e) => {
@@ -238,7 +239,7 @@ export default function Header({
         >
           <LogoSVG className="w-8 h-8 sm:w-9 sm:h-9 group-hover:scale-105 transition-transform duration-300" />
           <span 
-            className="text-2xl sm:text-[27px] font-extrabold bg-gradient-to-r from-text-primary via-brand-cobalt to-[#0042D0] bg-clip-text text-transparent tracking-tight transition-colors duration-300 font-heading"
+            className="text-2xl sm:text-[27px] font-extrabold text-text-primary tracking-tight transition-colors duration-300 font-heading"
           >
             Prova
           </span>
@@ -344,6 +345,7 @@ export default function Header({
             className="flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-bg-card border border-border-primary text-text-primary shadow-sm hover:border-brand-cobalt/40 transition-all cursor-pointer active:scale-90 shrink-0"
             title={theme === 'light' ? 'Mở Chế độ Tối' : 'Mở Chế độ Sáng'}
             aria-label="Toggle Global Theme"
+              aria-pressed={theme === 'dark'}
           >
             {theme === 'light' ? (
               <Moon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-text-primary" />
@@ -360,6 +362,8 @@ export default function Header({
               className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-bg-card border border-border-primary hover:border-brand-cobalt/35 shadow-sm cursor-pointer text-xs sm:text-sm font-semibold tracking-wide text-text-primary transition-all active:scale-95"
               title={lang === 'VN' ? 'Đổi ngôn ngữ (Hiện tại: Tiếng Việt)' : 'Switch language (Current: English)'}
               aria-label="Select language"
+              aria-expanded={isLangMenuOpen}
+              aria-controls="lang-selector-options"
             >
               {lang === 'VN' ? (
                 <VietnamFlagSVG className="w-4 h-2.5 sm:w-4.5 sm:h-3 rounded-xs shadow-xs" />
@@ -413,6 +417,7 @@ export default function Header({
           ) : (
             <div className="hidden sm:flex items-center gap-2 sm:gap-3 shrink-0">
               <button
+                id="btn-nav-login"
                 onClick={() => { if (onAuthClick) onAuthClick('login'); }}
                 className="text-sm sm:text-[15px] font-bold px-5 py-2 rounded-full transition-all shadow-xs cursor-pointer active:scale-95 tracking-[-0.01em] bg-brand-cobalt hover:bg-[#0042D0] text-white shadow-brand-cobalt/20"
               >
@@ -426,6 +431,8 @@ export default function Header({
             onClick={() => setIsMobileMenuOpen(true)}
             className="flex lg:hidden items-center justify-center p-2 rounded-full hover:bg-bg-secondary transition-colors cursor-pointer text-text-primary"
             aria-label="Open Mobile Menu"
+            aria-expanded={isMobileMenuOpen}
+            aria-controls="prova-mobile-menu"
           >
             <Menu className="w-6 h-6" />
           </button>}
@@ -459,6 +466,7 @@ export default function Header({
                   setIsMobileMenuOpen(false);
                 }
               }}
+              id="prova-mobile-menu"
               className="fixed right-0 top-0 w-[min(88vw,360px)] h-[100dvh] bg-bg-primary border-l border-border-primary shadow-[-12px_0_48px_rgba(0,0,0,0.25)] z-50 p-6 flex flex-col justify-between touch-pan-y"
             >
               {/* Drag vertical affordance pill on mobile to suggest swipe-to-dismiss gesture */}
@@ -469,7 +477,7 @@ export default function Header({
                   <div className="flex items-center gap-3">
                     <LogoSVG className="w-7 h-7" />
                     <span 
-                      className="text-xl font-extrabold bg-gradient-to-r from-text-primary to-brand-cobalt bg-clip-text text-transparent tracking-tight font-heading"
+                      className="text-xl font-extrabold text-text-primary tracking-tight font-heading"
                     >
                       Prova
                     </span>
@@ -613,6 +621,7 @@ export default function Header({
                 {!effectiveUser && (
                   <>
                     <button
+                      id="btn-mobile-login"
                       onClick={() => { setIsMobileMenuOpen(false); if (onAuthClick) onAuthClick('login'); }}
                       className="w-full flex items-center justify-center bg-brand-cobalt hover:bg-[#0042D0] py-3.5 text-white font-bold text-base rounded-xl transition-all shadow-md shadow-[#0052FF]/15 cursor-pointer"
                     >
