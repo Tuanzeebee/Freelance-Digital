@@ -1,0 +1,301 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/config/theme/app_colors.dart';
+import '../../../core/config/theme/app_spacing.dart';
+import '../../../core/router/route_names.dart';
+import '../../../core/utils/formatters.dart';
+import '../../../core/utils/responsive.dart';
+import '../../../shared/widgets/app_text.dart';
+import '../../home/presentation/widgets/home_icons.dart';
+import '../../inbox/data/inbox_preview.dart';
+import '../../jobs/data/job_preview.dart';
+import '../../jobs/data/job_workspace_preview.dart';
+import '../../marketplace/data/marketplace_preview.dart';
+import '../../marketplace/presentation/widgets/asset_thumb.dart';
+import 'widgets/explore_page.dart';
+
+class ExploreScreen extends StatelessWidget {
+  const ExploreScreen({super.key, required this.inbox});
+  final InboxPreview inbox;
+
+  @override
+  Widget build(BuildContext context) {
+    const jobs = JobWorkspacePreview.recommendations;
+    final assets = MarketplacePreview.assets.take(5).toList();
+    return ExplorePage(
+      inbox: inbox,
+      title: 'Khám phá',
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final large =
+                  constraints.maxWidth <
+                  MediaQuery.textScalerOf(context).scale(260);
+              final entries = [
+                _Portal(
+                  key: const Key('explore-work'),
+                  title: 'Công việc',
+                  subtitle: 'Tìm việc & tuyển dụng',
+                  icon: HomeIcons.briefcase,
+                  onTap: () => context.push(RouteNames.exploreWork),
+                ),
+                _Portal(
+                  key: const Key('explore-assets'),
+                  title: 'Tài sản số',
+                  subtitle: 'Mua & quản lý',
+                  icon: HomeIcons.box,
+                  onTap: () => context.push(RouteNames.exploreAssets),
+                ),
+              ];
+              return large
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        entries.first,
+                        const SizedBox(height: 12),
+                        entries.last,
+                      ],
+                    )
+                  : IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: entries.first),
+                          const SizedBox(width: 12),
+                          Expanded(child: entries.last),
+                        ],
+                      ),
+                    );
+            },
+          ),
+        ),
+        ExploreSectionHeading(
+          actionKey: const Key('explore-all-jobs'),
+          title: 'Công việc gợi ý',
+          onOpen: () => context.push(RouteNames.jobList),
+        ),
+        _Shelf(
+          key: const Key('explore-jobs-rail'),
+          width: context.responsive.pick(
+            small: 252.0,
+            phone: 288.0,
+            tablet: 320.0,
+          ),
+          children: [
+            for (final (index, entry) in jobs.indexed)
+              _JobCard(key: ValueKey('explore-job-$index'), job: entry.job),
+          ],
+        ),
+        const SizedBox(height: 12),
+        ExploreSectionHeading(
+          title: 'Tài sản đáng khám phá',
+          onOpen: () => context.push(RouteNames.marketplace),
+        ),
+        _Shelf(
+          key: const Key('explore-assets-rail'),
+          width: context.responsive.pick(
+            small: 224.0,
+            phone: 224.0,
+            tablet: 260.0,
+          ),
+          children: [
+            for (final asset in assets)
+              _AssetCard(
+                key: ValueKey('explore-asset-${asset.id}'),
+                asset: asset,
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _Portal extends StatelessWidget {
+  const _Portal({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.onTap,
+  });
+  final String title, subtitle;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ExploreSurface(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          Icon(icon, color: AppColors.primary, size: 26),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppText.bodyLG(
+                  title,
+                  weight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+                const SizedBox(height: 3),
+                AppText.bodySM(subtitle, color: AppColors.exploreMuted),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _Shelf extends StatelessWidget {
+  const _Shelf({super.key, required this.width, required this.children});
+  final double width;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
+    child: IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (index, child) in children.indexed) ...[
+            if (index > 0) const SizedBox(width: 12),
+            SizedBox(width: width, child: child),
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
+class _JobCard extends StatelessWidget {
+  const _JobCard({super.key, required this.job});
+  final JobPreview job;
+
+  @override
+  Widget build(BuildContext context) => ExploreSurface(
+    onTap: () => context.push(RouteNames.jobApply, extra: job),
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                HomeIcons.briefcase,
+                size: 16,
+                color: AppColors.primary,
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: AppText.bodySM(
+                  job.company,
+                  color: AppColors.exploreMuted,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          AppText.bodyLG(job.title, weight: FontWeight.w600, maxLines: 2),
+          const SizedBox(height: 18),
+          const Spacer(),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 14,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                AppText.price(job.budget, color: AppColors.textPrimary),
+                AppText.bodySM(job.duration, color: AppColors.exploreMuted),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          AppText.bodySM(
+            job.skills.take(3).join(', '),
+            color: AppColors.exploreMuted,
+            maxLines: 2,
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _AssetCard extends StatelessWidget {
+  const _AssetCard({super.key, required this.asset});
+  final MarketAsset asset;
+
+  @override
+  Widget build(BuildContext context) => ExploreSurface(
+    onTap: () => context.push(RouteNames.projectDetailPath(asset.id)),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: 102,
+          child: AssetThumb(
+            asset.kind,
+            scale: 1,
+            coverAsset: asset.coverAsset,
+            fit: BoxFit.cover,
+          ),
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppText.body(
+                  asset.title
+                      .split(' (')
+                      .first
+                      .replaceFirst(RegExp(r'^Bộ '), ''),
+                  weight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                  maxLines: 2,
+                ),
+                const SizedBox(height: 6),
+                AppText.bodySM(asset.seller, color: AppColors.exploreMuted),
+                const SizedBox(height: 10),
+                const Spacer(),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 5,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    AppText.price(
+                      formatVnd(asset.priceVnd),
+                      color: AppColors.textPrimary,
+                    ),
+                    AppText.bodySM(
+                      asset.license.label,
+                      color: AppColors.exploreMuted,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}

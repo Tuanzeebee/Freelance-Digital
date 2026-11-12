@@ -7,6 +7,7 @@ import '../../../../core/config/theme/app_radius.dart';
 import '../../../../core/config/theme/app_typography.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../shared/widgets/prova_logo.dart';
+import '../../../home/presentation/widgets/home_navigation_header.dart';
 import '../../../inbox/data/inbox_preview.dart';
 import '../../data/profile_preview.dart';
 
@@ -19,73 +20,80 @@ class ProfileFrame extends StatelessWidget {
     required this.child,
     this.editing = false,
     this.footer,
+    this.navigationHeader = false,
   });
 
   final InboxPreview inbox;
   final Widget child;
   final bool editing;
   final Widget? footer;
+  final bool navigationHeader;
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          title: const ProvaWordmark(
-              markSize: 27, textStyle: AppTypography.headingLG),
-          leading: editing || context.canPop()
-              ? IconButton(
-                  tooltip: 'Quay lại',
-                  onPressed: () => context.canPop()
-                      ? context.pop()
-                      : context.go(RouteNames.profile),
-                  icon: const Icon(Icons.chevron_left_rounded),
-                )
-              : null,
-          actions: [
-            ListenableBuilder(
-              listenable: inbox,
-              builder: (_, __) => NotificationBell(
-                hasUnread: inbox.unreadNotifications > 0,
-                onTap: () => context.push(RouteNames.notifications),
-              ),
+    appBar: navigationHeader
+        ? ProvaTabAppBar.plain(inbox: inbox)
+        : AppBar(
+            title: const ProvaWordmark(
+              markSize: 27,
+              textStyle: AppTypography.headingLG,
             ),
-            const SizedBox(width: 8),
-          ],
-        ),
-        body: SafeArea(
-          top: false,
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 450),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: child,
-                    ),
-                  ),
-                  if (footer != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                      child: footer!,
-                    ),
-                ],
+            leading: editing || context.canPop()
+                ? IconButton(
+                    tooltip: 'Quay lại',
+                    onPressed: () => context.canPop()
+                        ? context.pop()
+                        : context.go(RouteNames.profile),
+                    icon: const Icon(Icons.chevron_left_rounded),
+                  )
+                : null,
+            actions: [
+              ListenableBuilder(
+                listenable: inbox,
+                builder: (_, __) => NotificationBell(
+                  hasUnread: inbox.unreadNotifications > 0,
+                  onTap: () => context.push(RouteNames.notifications),
+                ),
               ),
-            ),
+              const SizedBox(width: 8),
+            ],
+          ),
+    body: SafeArea(
+      top: false,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 450),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: child,
+                ),
+              ),
+              if (footer != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: footer!,
+                ),
+            ],
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class ProfileAvatar extends StatelessWidget {
-  const ProfileAvatar(
-      {super.key,
-      required this.image,
-      required this.size,
-      this.available = false,
-      this.outline = false});
+  const ProfileAvatar({
+    super.key,
+    required this.image,
+    required this.size,
+    this.available = false,
+    this.outline = false,
+  });
 
   final String image;
   final double size;
@@ -93,36 +101,38 @@ class ProfileAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
-        dimension: size,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: const BoxDecoration(
-                    shape: BoxShape.circle, color: AppColors.surface),
-                child: Padding(
-                  padding: EdgeInsets.all(outline ? 2 : 0),
-                  child: ClipOval(child: ProfileImage(image)),
-                ),
+    dimension: size,
+    child: Stack(
+      children: [
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.surface,
+            ),
+            child: Padding(
+              padding: EdgeInsets.all(outline ? 2 : 0),
+              child: ClipOval(child: ProfileImage(image)),
+            ),
+          ),
+        ),
+        if (available)
+          Positioned(
+            bottom: size / 16,
+            right: size / 16,
+            child: Container(
+              width: size * .19,
+              height: size * .19,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.success,
+                border: Border.all(color: AppColors.surface, width: 3),
               ),
             ),
-            if (available)
-              Positioned(
-                bottom: size / 16,
-                right: size / 16,
-                child: Container(
-                  width: size * .19,
-                  height: size * .19,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppColors.success,
-                    border: Border.all(color: AppColors.surface, width: 3),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      );
+          ),
+      ],
+    ),
+  );
 }
 
 class ProfileImage extends StatelessWidget {
@@ -132,8 +142,11 @@ class ProfileImage extends StatelessWidget {
   final BoxFit fit;
 
   @override
-  Widget build(BuildContext context) => Image.asset('$profileMedia$image.png',
-      fit: fit, excludeFromSemantics: true);
+  Widget build(BuildContext context) => Image.asset(
+    '$profileMedia$image.png',
+    fit: fit,
+    excludeFromSemantics: true,
+  );
 }
 
 class ProfileIdentity extends StatelessWidget {
@@ -143,40 +156,52 @@ class ProfileIdentity extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                  child: Text(profile.username,
-                      style: AppTypography.headingLG, softWrap: true)),
-              const SizedBox(width: 5),
-              const Icon(Icons.verified_rounded,
-                  color: AppColors.primary,
-                  size: 18,
-                  semanticLabel: 'Đã xác minh'),
-            ],
+          Flexible(
+            child: Text(
+              profile.username,
+              style: AppTypography.headingLG,
+              softWrap: true,
+            ),
           ),
-          const SizedBox(height: 3),
-          Text(profile.role, style: AppTypography.bodySM),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              const Icon(Icons.location_on_outlined,
-                  size: 15, color: AppColors.textSecondary),
-              const SizedBox(width: 4),
-              Flexible(
-                  child: Text(profile.location, style: AppTypography.bodySM)),
-            ],
+          const SizedBox(width: 5),
+          const Icon(
+            Icons.verified_rounded,
+            color: AppColors.primary,
+            size: 18,
+            semanticLabel: 'Đã xác minh',
           ),
         ],
-      );
+      ),
+      const SizedBox(height: 3),
+      Text(profile.role, style: AppTypography.bodySM),
+      const SizedBox(height: 4),
+      Row(
+        children: [
+          const Icon(
+            Icons.location_on_outlined,
+            size: 15,
+            color: AppColors.textSecondary,
+          ),
+          const SizedBox(width: 4),
+          Flexible(child: Text(profile.location, style: AppTypography.bodySM)),
+        ],
+      ),
+    ],
+  );
 }
 
 class ProfileSkills extends StatelessWidget {
-  const ProfileSkills(
-      {super.key, required this.skills, this.extra, this.compact = false});
+  const ProfileSkills({
+    super.key,
+    required this.skills,
+    this.extra,
+    this.compact = false,
+  });
 
   final List<String> skills;
   final Widget? extra;
@@ -184,30 +209,41 @@ class ProfileSkills extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          for (final skill in skills)
-            Container(
-              padding: EdgeInsets.symmetric(
-                  horizontal: compact ? 9 : 12, vertical: 6),
-              decoration: BoxDecoration(
-                  color: AppColors.surfaceSecondary,
-                  borderRadius: AppRadius.chip),
-              child: Text(skill,
-                  style: AppTypography.bodySM.copyWith(
-                    fontSize: compact ? 11 : null,
-                    color: AppColors.textPrimary,
-                  )),
+    spacing: 6,
+    runSpacing: 6,
+    children: [
+      for (final skill in skills)
+        Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 9 : 12,
+            vertical: 6,
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceSecondary,
+            borderRadius: AppRadius.chip,
+          ),
+          child: Text(
+            skill,
+            style: AppTypography.bodySM.copyWith(
+              fontSize: compact ? 11 : null,
+              color: AppColors.textPrimary,
             ),
-          if (extra != null) extra!,
-        ],
-      );
+          ),
+        ),
+      if (extra != null) extra!,
+    ],
+  );
 }
 
 class ProfileAction extends StatelessWidget {
-  const ProfileAction(this.label, this.icon, this.onPressed,
-      {super.key, this.primary = false, this.neutral = false});
+  const ProfileAction(
+    this.label,
+    this.icon,
+    this.onPressed, {
+    super.key,
+    this.primary = false,
+    this.neutral = false,
+  });
 
   final String label;
   final IconData icon;
@@ -222,14 +258,15 @@ class ProfileAction extends StatelessWidget {
       foregroundColor: primary
           ? AppColors.textOnDark
           : neutral
-              ? AppColors.textPrimary
-              : AppColors.primary,
+          ? AppColors.textPrimary
+          : AppColors.primary,
       side: BorderSide(
-          color: primary
-              ? Colors.transparent
-              : neutral
-                  ? AppColors.border
-                  : AppColors.brandCobaltLight.withValues(alpha: 0.45)),
+        color: primary
+            ? Colors.transparent
+            : neutral
+            ? AppColors.border
+            : AppColors.brandCobaltLight.withValues(alpha: 0.45),
+      ),
       shape: RoundedRectangleBorder(borderRadius: AppRadius.input),
       textStyle: AppTypography.labelMD,
     );
@@ -242,18 +279,21 @@ class ProfileAction extends StatelessWidget {
     if (!primary) return button;
     return DecoratedBox(
       decoration: BoxDecoration(
-          gradient: AppGradients.cobalt, borderRadius: AppRadius.input),
+        gradient: AppGradients.cobalt,
+        borderRadius: AppRadius.input,
+      ),
       child: button,
     );
   }
 }
 
 class ProfileTabs extends StatelessWidget {
-  const ProfileTabs(
-      {super.key,
-      required this.labels,
-      required this.selected,
-      required this.onSelected});
+  const ProfileTabs({
+    super.key,
+    required this.labels,
+    required this.selected,
+    required this.onSelected,
+  });
 
   final List<String> labels;
   final int selected;
@@ -261,56 +301,63 @@ class ProfileTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-        decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: AppColors.divider))),
-        child: Row(
-          children: [
-            for (var i = 0; i < labels.length; i++)
-              Expanded(
-                child: Semantics(
-                  selected: i == selected,
-                  child: InkWell(
-                    onTap: () => onSelected(i),
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 46),
-                      padding: const EdgeInsets.symmetric(
-                          vertical: 8, horizontal: 2),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        border: Border(
-                            bottom: BorderSide(
-                                width: 2,
-                                color: i == selected
-                                    ? AppColors.primary
-                                    : Colors.transparent)),
+    decoration: const BoxDecoration(
+      border: Border(bottom: BorderSide(color: AppColors.divider)),
+    ),
+    child: Row(
+      children: [
+        for (var i = 0; i < labels.length; i++)
+          Expanded(
+            child: Semantics(
+              selected: i == selected,
+              child: InkWell(
+                onTap: () => onSelected(i),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 46),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 8,
+                    horizontal: 2,
+                  ),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                        width: 2,
+                        color: i == selected
+                            ? AppColors.primary
+                            : Colors.transparent,
                       ),
-                      child: Text(
-                        labels[i],
-                        textAlign: TextAlign.center,
-                        style: AppTypography.labelSM.copyWith(
-                            fontWeight: i == selected
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                            color: i == selected
-                                ? AppColors.primary
-                                : AppColors.textSecondary),
-                      ),
+                    ),
+                  ),
+                  child: Text(
+                    labels[i],
+                    textAlign: TextAlign.center,
+                    style: AppTypography.labelSM.copyWith(
+                      fontWeight: i == selected
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      color: i == selected
+                          ? AppColors.primary
+                          : AppColors.textSecondary,
                     ),
                   ),
                 ),
               ),
-          ],
-        ),
-      );
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 class ProfileStats extends StatelessWidget {
-  const ProfileStats(
-      {super.key,
-      required this.profile,
-      this.compact = false,
-      this.mintedFirst = false,
-      this.onSelected});
+  const ProfileStats({
+    super.key,
+    required this.profile,
+    this.compact = false,
+    this.mintedFirst = false,
+    this.onSelected,
+  });
 
   final ProfileSample profile;
   final bool compact, mintedFirst;
@@ -322,84 +369,112 @@ class ProfileStats extends StatelessWidget {
     final minted = (
       Icons.token_outlined,
       profile.minted,
-      mintedFirst ? 'NFT đã sở hữu' : 'NFT đã mint'
+      mintedFirst ? 'NFT đã sở hữu' : 'NFT đã mint',
     );
-    final rating =
-        (Icons.star_rounded, profile.rating, 'Đánh giá (${profile.reviews})');
+    final rating = (
+      Icons.star_rounded,
+      profile.rating,
+      'Đánh giá (${profile.reviews})',
+    );
     final revenue = (Icons.storage_rounded, profile.revenue, 'Tổng doanh thu');
     final stats = mintedFirst
         ? [minted, sold, rating, revenue]
         : [sold, rating, minted, revenue];
-    return LayoutBuilder(builder: (context, constraints) {
-      final columns = compact &&
-              constraints.maxWidth /
-                      MediaQuery.textScalerOf(context).scale(1) >=
-                  300
-          ? 4
-          : 2;
-      final width = (constraints.maxWidth - (columns - 1) * 8) / columns;
-      final tiles = <Widget>[];
-      for (var i = 0; i < stats.length; i++) {
-        final (icon, value, label) = stats[i];
-        final tint = icon == Icons.star_rounded ||
-                (compact && icon == Icons.storage_rounded)
-            ? AppColors.warning
-            : AppColors.primary;
-        final iconWidget = Icon(icon, size: compact ? 22 : 27, color: tint);
-        final text = Column(
-          crossAxisAlignment:
-              compact ? CrossAxisAlignment.center : CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(value,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns =
+            compact &&
+                constraints.maxWidth /
+                        MediaQuery.textScalerOf(context).scale(1) >=
+                    300
+            ? 4
+            : 2;
+        final width = (constraints.maxWidth - (columns - 1) * 8) / columns;
+        final tiles = <Widget>[];
+        for (var i = 0; i < stats.length; i++) {
+          final (icon, value, label) = stats[i];
+          final tint =
+              icon == Icons.star_rounded ||
+                  (compact && icon == Icons.storage_rounded)
+              ? AppColors.warning
+              : AppColors.primary;
+          final iconWidget = Icon(icon, size: compact ? 22 : 27, color: tint);
+          final text = Column(
+            crossAxisAlignment: compact
+                ? CrossAxisAlignment.center
+                : CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                value,
                 textAlign: compact ? TextAlign.center : TextAlign.start,
                 style: compact || mintedFirst
                     ? AppTypography.headingMD
-                    : AppTypography.headingLG),
-            const SizedBox(height: 3),
-            Text(label,
+                    : AppTypography.headingLG,
+              ),
+              const SizedBox(height: 3),
+              Text(
+                label,
                 textAlign: compact ? TextAlign.center : TextAlign.start,
-                style: compact ? AppTypography.labelSM : AppTypography.bodySM),
-          ],
-        );
-        tiles.add(SizedBox(
-          width: width,
-          child: Material(
-            color: mintedFirst ? AppColors.surfaceSecondary : AppColors.surface,
-            shape: RoundedRectangleBorder(
-                borderRadius: AppRadius.cardSM,
-                side: const BorderSide(color: AppColors.borderSoft)),
-            child: InkWell(
-              borderRadius: AppRadius.cardSM,
-              onTap: onSelected == null ? null : () => onSelected!(i),
-              child: Container(
-                alignment: Alignment.center,
-                constraints: BoxConstraints(
-                    minHeight: compact
-                        ? 88
-                        : mintedFirst
-                            ? 61
-                            : 94),
-                padding: EdgeInsets.all(compact ? 6 : 10),
-                child: compact
-                    ? Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [iconWidget, const SizedBox(height: 5), text])
-                    : Row(children: [
-                        iconWidget,
-                        const SizedBox(width: 8),
-                        Expanded(child: text),
-                        if (onSelected != null)
-                          const Icon(Icons.chevron_right_rounded,
-                              size: 15, color: AppColors.textSecondary),
-                      ]),
+                style: compact ? AppTypography.labelSM : AppTypography.bodySM,
+              ),
+            ],
+          );
+          tiles.add(
+            SizedBox(
+              width: width,
+              child: Material(
+                color: mintedFirst
+                    ? AppColors.surfaceSecondary
+                    : AppColors.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: AppRadius.cardSM,
+                  side: const BorderSide(color: AppColors.borderSoft),
+                ),
+                child: InkWell(
+                  borderRadius: AppRadius.cardSM,
+                  onTap: onSelected == null ? null : () => onSelected!(i),
+                  child: Container(
+                    alignment: Alignment.center,
+                    constraints: BoxConstraints(
+                      minHeight: compact
+                          ? 88
+                          : mintedFirst
+                          ? 61
+                          : 94,
+                    ),
+                    padding: EdgeInsets.all(compact ? 6 : 10),
+                    child: compact
+                        ? Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              iconWidget,
+                              const SizedBox(height: 5),
+                              text,
+                            ],
+                          )
+                        : Row(
+                            children: [
+                              iconWidget,
+                              const SizedBox(width: 8),
+                              Expanded(child: text),
+                              if (onSelected != null)
+                                const Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 15,
+                                  color: AppColors.textSecondary,
+                                ),
+                            ],
+                          ),
+                  ),
+                ),
               ),
             ),
-          ),
-        ));
-      }
-      return Wrap(spacing: 8, runSpacing: 8, children: tiles);
-    });
+          );
+        }
+        return Wrap(spacing: 8, runSpacing: 8, children: tiles);
+      },
+    );
   }
 }
 
@@ -410,57 +485,59 @@ class ProfileAssetStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, constraints) {
-          final width = ((constraints.maxWidth - 20) / 3).clamp(104.0, 145.0);
-          return SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final (index, asset) in assets.indexed)
-                  Padding(
-                    padding: EdgeInsets.only(left: index == 0 ? 0 : 10),
-                    child: Container(
-                      width: width,
-                      decoration: BoxDecoration(
-                        borderRadius: AppRadius.cardSM,
-                        border: Border.all(color: AppColors.borderSoft),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          AspectRatio(
-                              aspectRatio: 1.45,
-                              child: ProfileImage(asset.image)),
-                          Padding(
-                            padding: const EdgeInsets.all(5),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(asset.title,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTypography.bodySM.copyWith(
-                                        color: AppColors.textPrimary)),
-                                const SizedBox(height: 4),
-                                Text(asset.price,
-                                    style: AppTypography.priceSmall),
-                                if (asset.caption.startsWith('♡'))
-                                  Text(asset.caption,
-                                      style: AppTypography.labelSM),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+    builder: (context, constraints) {
+      final width = ((constraints.maxWidth - 20) / 3).clamp(104.0, 145.0);
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final (index, asset) in assets.indexed)
+              Padding(
+                padding: EdgeInsets.only(left: index == 0 ? 0 : 10),
+                child: Container(
+                  width: width,
+                  decoration: BoxDecoration(
+                    borderRadius: AppRadius.cardSM,
+                    border: Border.all(color: AppColors.borderSoft),
                   ),
-              ],
-            ),
-          );
-        },
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AspectRatio(
+                        aspectRatio: 1.45,
+                        child: ProfileImage(asset.image),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(5),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              asset.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.bodySM.copyWith(
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(asset.price, style: AppTypography.priceSmall),
+                            if (asset.caption.startsWith('♡'))
+                              Text(asset.caption, style: AppTypography.labelSM),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
       );
+    },
+  );
 }
 
 class ProfileReview extends StatelessWidget {
@@ -470,11 +547,11 @@ class ProfileReview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: const Icon(Icons.star_rounded, color: AppColors.warning),
-        title: Text('${profile.rating} / 5', style: AppTypography.headingMD),
-        subtitle: Text('${profile.reviews} đánh giá trong dữ liệu mẫu'),
-      );
+    contentPadding: EdgeInsets.zero,
+    leading: const Icon(Icons.star_rounded, color: AppColors.warning),
+    title: Text('${profile.rating} / 5', style: AppTypography.headingMD),
+    subtitle: Text('${profile.reviews} đánh giá trong dữ liệu mẫu'),
+  );
 }
 
 class ProfileChainCard extends StatelessWidget {
@@ -484,75 +561,84 @@ class ProfileChainCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceSecondary,
-          border: Border.all(color: AppColors.borderSoft),
-          borderRadius: AppRadius.cardSM,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: AppColors.surfaceSecondary,
+      border: Border.all(color: AppColors.borderSoft),
+      borderRadius: AppRadius.cardSM,
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                const Icon(Icons.link_rounded,
-                    color: AppColors.primary, size: 22),
-                const SizedBox(width: 6),
-                const Expanded(
-                    flex: 3,
-                    child: Text('Bằng chứng on-chain',
-                        style: AppTypography.headingSM)),
-                Flexible(
-                  flex: 2,
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        textStyle: AppTypography.labelSM,
+            const Icon(Icons.link_rounded, color: AppColors.primary, size: 22),
+            const SizedBox(width: 6),
+            const Expanded(
+              flex: 3,
+              child: Text(
+                'Bằng chứng on-chain',
+                style: AppTypography.headingSM,
+              ),
+            ),
+            Flexible(
+              flex: 2,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    textStyle: AppTypography.labelSM,
+                  ),
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: const Text('Bằng chứng on-chain'),
+                      content: Text(
+                        'Dữ liệu mẫu trên Avalanche Fuji.\nVí ${profile.wallet} • ${profile.transactions} giao dịch.',
                       ),
-                      onPressed: () => showDialog<void>(
-                        context: context,
-                        builder: (context) => AlertDialog(
-                          title: const Text('Bằng chứng on-chain'),
-                          content: Text(
-                              'Dữ liệu mẫu trên Avalanche Fuji.\nVí ${profile.wallet} • ${profile.transactions} giao dịch.'),
-                          actions: [
-                            TextButton(
-                                onPressed: () => Navigator.pop(context),
-                                child: const Text('Đóng'))
-                          ],
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('Đóng'),
                         ),
-                      ),
-                      child: const Text('Xem bằng chứng',
-                          textAlign: TextAlign.center),
+                      ],
                     ),
                   ),
-                ),
-              ],
-            ),
-            Wrap(
-              spacing: 10,
-              runSpacing: 8,
-              children: [
-                for (final (value, label) in [
-                  (profile.wallet, 'Địa chỉ ví'),
-                  (profile.transactions, 'Giao dịch'),
-                  (profile.joined, 'Tham gia'),
-                  ('Avalanche Fuji', 'Mạng demo'),
-                ])
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(value,
-                          style: AppTypography.labelMD
-                              .copyWith(color: AppColors.textPrimary)),
-                      Text(label, style: AppTypography.labelSM),
-                    ],
+                  child: const Text(
+                    'Xem bằng chứng',
+                    textAlign: TextAlign.center,
                   ),
-              ],
+                ),
+              ),
             ),
           ],
         ),
-      );
+        Wrap(
+          spacing: 10,
+          runSpacing: 8,
+          children: [
+            for (final (value, label) in [
+              (profile.wallet, 'Địa chỉ ví'),
+              (profile.transactions, 'Giao dịch'),
+              (profile.joined, 'Tham gia'),
+              ('Avalanche Fuji', 'Mạng demo'),
+            ])
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    value,
+                    style: AppTypography.labelMD.copyWith(
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  Text(label, style: AppTypography.labelSM),
+                ],
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
 }

@@ -46,6 +46,14 @@ class RouteNames {
   static const String orderDetail = '$orders/:orderId';
   static const String nftOwnership = '/nft';
   static const String jobs = '/jobs';
+  static const String exploreWorkSegment = 'workspace';
+  static const String exploreAssetsSegment = 'assets';
+  static const String jobListSegment = 'list';
+  static const String jobContractsSegment = 'contracts';
+  static const String exploreWork = '$jobs/$exploreWorkSegment';
+  static const String exploreAssets = '$jobs/$exploreAssetsSegment';
+  static const String jobList = '$jobs/$jobListSegment';
+  static const String jobContracts = '$jobs/$jobContractsSegment';
   static const String jobCreate = '/jobs/new';
   static const String jobMatching = '/jobs/matching';
   static const String jobApply = '/jobs/apply';
@@ -61,12 +69,12 @@ class RouteNames {
 
   /// Marketplace opened on a search and/or asset type (`source_code`…).
   static String marketplacePath({String query = '', String? type}) => Uri(
-        path: marketplace,
-        queryParameters: {
-          if (query.trim().isNotEmpty) 'q': query.trim(),
-          if (type != null) 'type': type,
-        },
-      ).toString();
+    path: marketplace,
+    queryParameters: {
+      if (query.trim().isNotEmpty) 'q': query.trim(),
+      if (type != null) 'type': type,
+    },
+  ).toString();
 
   static String checkoutPath(String assetId) =>
       '$_checkout/${Uri.encodeComponent(assetId)}';
