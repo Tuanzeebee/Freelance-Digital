@@ -38,8 +38,6 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
       );
   bool get _isReference => _asset.id == _referenceAssetId;
 
-  bool _favourite = false;
-  bool _following = false;
   bool _expanded = false;
 
   void _openChat() {
@@ -101,14 +99,6 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                             : context.go(RouteNames.home),
                       ),
                       const Spacer(),
-                      _ProductIconButton(
-                        icon: HomeIcons.heart,
-                        label: _favourite ? 'Bỏ yêu thích' : 'Yêu thích',
-                        selected: _favourite,
-                        onPressed: () =>
-                            setState(() => _favourite = !_favourite),
-                      ),
-                      const SizedBox(width: 9),
                       _ProductIconButton(
                         icon: HomeIcons.share,
                         label: 'Chia sẻ',
@@ -177,12 +167,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                     ),
                   ],
                   const SizedBox(height: 12),
-                  _SellerCard(
-                    asset: asset,
-                    reference: reference,
-                    following: _following,
-                    onFollow: () => setState(() => _following = !_following),
-                  ),
+                  _SellerCard(asset: asset, reference: reference),
                   if (asset.onchain || reference) ...[
                     const SizedBox(height: 11),
                     _TrustPanel(onchain: asset.onchain, aiChecked: reference),
@@ -272,14 +257,12 @@ class _ProductIconButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.action = false,
-    this.selected = false,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
   final bool action;
-  final bool selected;
 
   @override
   Widget build(BuildContext context) => IconButton(
@@ -289,12 +272,12 @@ class _ProductIconButton extends StatelessWidget {
       fixedSize: action ? const Size(52, 50) : const Size.square(44),
       padding: EdgeInsets.zero,
       alignment: Alignment.center,
-      backgroundColor: action || selected
+      backgroundColor: action
           ? AppColors.primary.withValues(alpha: .07)
           : AppColors.borderSoft,
-      foregroundColor: action || selected ? AppColors.primary : _ink,
+      foregroundColor: action ? AppColors.primary : _ink,
       side: BorderSide(
-        color: action || selected
+        color: action
             ? AppColors.primary.withValues(alpha: .18)
             : AppColors.border,
       ),
@@ -326,17 +309,10 @@ class _ProductPill extends StatelessWidget {
 }
 
 class _SellerCard extends StatelessWidget {
-  const _SellerCard({
-    required this.asset,
-    required this.reference,
-    required this.following,
-    required this.onFollow,
-  });
+  const _SellerCard({required this.asset, required this.reference});
 
   final MarketAsset asset;
   final bool reference;
-  final bool following;
-  final VoidCallback onFollow;
 
   @override
   Widget build(BuildContext context) {
@@ -395,27 +371,6 @@ class _SellerCard extends StatelessWidget {
         ),
       ],
     );
-    final follow = OutlinedButton(
-      onPressed: onFollow,
-      style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.primary,
-        minimumSize: const Size(44, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 9),
-        side: BorderSide(color: AppColors.primary.withValues(alpha: .38)),
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.cardSM),
-        textStyle: AppTypography.labelSM,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (!following) ...[
-            const Icon(HomeIcons.plus, size: 12),
-            const SizedBox(width: 2),
-          ],
-          Flexible(child: Text(following ? 'Đang theo dõi' : 'Theo dõi')),
-        ],
-      ),
-    );
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 6, 10, 9),
       decoration: BoxDecoration(
@@ -424,54 +379,37 @@ class _SellerCard extends StatelessWidget {
         border: Border.all(color: AppColors.border),
         boxShadow: AppShadows.card,
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final stacked =
-              constraints.maxWidth <
-              235 * MediaQuery.textScalerOf(context).scale(1);
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (stacked) ...[
-                seller,
-                Align(alignment: AlignmentDirectional.centerEnd, child: follow),
-              ] else
-                Row(
-                  children: [
-                    Expanded(child: seller),
-                    const SizedBox(width: 7),
-                    follow,
-                  ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          seller,
+          const Divider(height: 12, color: AppColors.borderSoft),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 5,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                if (reference)
+                  const _SellerStat(
+                    icon: HomeIcons.star,
+                    iconColor: AppColors.warning,
+                    label: '4.8 (124 đánh giá)',
+                  ),
+                _SellerStat(
+                  icon: HomeIcons.box,
+                  label: 'Đã bán ${asset.sales}${reference ? '+' : ''}',
                 ),
-              const Divider(height: 12, color: AppColors.borderSoft),
-              SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 5,
-                  alignment: WrapAlignment.spaceBetween,
-                  children: [
-                    if (reference)
-                      const _SellerStat(
-                        icon: HomeIcons.star,
-                        iconColor: AppColors.warning,
-                        label: '4.8 (124 đánh giá)',
-                      ),
-                    _SellerStat(
-                      icon: HomeIcons.box,
-                      label: 'Đã bán ${asset.sales}${reference ? '+' : ''}',
-                    ),
-                    if (reference)
-                      const _SellerStat(
-                        icon: HomeIcons.clock,
-                        label: 'Phản hồi <1h',
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          );
-        },
+                if (reference)
+                  const _SellerStat(
+                    icon: HomeIcons.clock,
+                    label: 'Phản hồi <1h',
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

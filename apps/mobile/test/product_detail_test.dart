@@ -56,7 +56,6 @@ void main() {
         '2.000.000đ',
         '−26%',
         'DevStudio',
-        'Theo dõi',
         '1 / 6',
         'Laravel',
         'Vue.js',
@@ -78,9 +77,7 @@ void main() {
     },
   );
 
-  testWidgets('Product gallery, favourite, following and description respond', (
-    tester,
-  ) async {
+  testWidgets('Product gallery and description respond', (tester) async {
     await _pump(tester, _router());
     await tester.tap(find.bySemanticsLabel('Xem ảnh 3'));
     await tester.pumpAndSettle();
@@ -92,13 +89,6 @@ void main() {
       tester.widget<ProductMedia>(find.byType(ProductMedia).first).name,
       'dashboard',
     );
-    await tester.tap(find.byTooltip('Yêu thích'));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Bỏ yêu thích'), findsOneWidget);
-    await tester.ensureVisible(find.text('Theo dõi'));
-    await tester.tap(find.text('Theo dõi'));
-    await tester.pumpAndSettle();
-    expect(find.text('Đang theo dõi'), findsOneWidget);
     await tester.ensureVisible(find.text('Xem thêm'));
     await tester.tap(find.text('Xem thêm'));
     await tester.pumpAndSettle();

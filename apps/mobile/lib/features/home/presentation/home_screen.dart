@@ -37,8 +37,6 @@ class _HomeScreenState extends State<HomeScreen> {
   InboxPreview? _localInbox;
   InboxPreview get _inbox => widget.inbox ?? (_localInbox ??= InboxPreview());
 
-  final _favourites = <String>{};
-
   static const _heroRoutes = [
     RouteNames.marketplace,
     RouteNames.jobMatching,
@@ -190,17 +188,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ratingLabel: item.rating,
                                   thumbnail: item.cover,
                                   onChain: item.asset.onchain,
-                                  favourite: _favourites.contains(
-                                    item.asset.id,
-                                  ),
                                   onTap: () => _open(
                                     RouteNames.projectDetailPath(item.asset.id),
                                   ),
-                                  onFavouriteTap: () => setState(() {
-                                    if (!_favourites.add(item.asset.id)) {
-                                      _favourites.remove(item.asset.id);
-                                    }
-                                  }),
                                 ),
                               ],
                             ],

@@ -17,8 +17,6 @@ class JobListScreen extends StatefulWidget {
 class _JobListScreenState extends State<JobListScreen> {
   String _query = '';
   String _category = 'Web3';
-  bool _savedOnly = false;
-  final Set<JobPreview> _saved = {};
   static const _categories = ['Tất cả', 'Web3', 'Frontend', 'UI/UX', 'DeFi'];
 
   @override
@@ -33,9 +31,7 @@ class _JobListScreenState extends State<JobListScreen> {
         'DeFi' => search.contains('staking') || search.contains('defi'),
         _ => true,
       };
-      return search.contains(_query.toLowerCase().trim()) &&
-          category &&
-          (!_savedOnly || _saved.contains(job));
+      return search.contains(_query.toLowerCase().trim()) && category;
     }).toList();
     return JobsPage(
       appBar: ProvaTabAppBar(inbox: widget.inbox),
@@ -107,21 +103,6 @@ class _JobListScreenState extends State<JobListScreen> {
                   ),
                 ),
               ),
-              SizedBox(width: 8 * s),
-              IconButton(
-                tooltip: 'Lọc job',
-                onPressed: _showFilters,
-                style: IconButton.styleFrom(
-                  side: const BorderSide(color: JobsStyle.line),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                icon: Icon(
-                  Icons.filter_list_rounded,
-                  color: _savedOnly ? JobsStyle.ink : JobsStyle.blue,
-                ),
-              ),
             ],
           ),
         ),
@@ -191,29 +172,6 @@ class _JobListScreenState extends State<JobListScreen> {
                             _badge(
                               job.matched ? 'Phù hợp' : 'Mới',
                               job.matched,
-                            ),
-                            SizedBox(height: 2 * s),
-                            SizedBox(
-                              width: 28 * s,
-                              height: 30 * s,
-                              child: IconButton(
-                                tooltip: _saved.contains(job)
-                                    ? 'Bỏ lưu job'
-                                    : 'Lưu job',
-                                padding: EdgeInsets.zero,
-                                onPressed: () => setState(() {
-                                  if (!_saved.add(job)) {
-                                    _saved.remove(job);
-                                  }
-                                }),
-                                icon: Icon(
-                                  _saved.contains(job)
-                                      ? Icons.bookmark_rounded
-                                      : Icons.bookmark_border_rounded,
-                                  color: JobsStyle.muted,
-                                  size: 19 * s,
-                                ),
-                              ),
                             ),
                           ],
                         ),
@@ -307,41 +265,4 @@ class _JobListScreenState extends State<JobListScreen> {
           ),
         ),
       );
-
-  void _showFilters() => showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    builder: (sheetContext) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Lọc danh sách Job',
-              style: JobsStyle.text(18, weight: FontWeight.w700),
-            ),
-            SwitchListTile(
-              title: const Text('Chỉ xem job đã lưu'),
-              value: _savedOnly,
-              onChanged: (value) {
-                setState(() => _savedOnly = value);
-                Navigator.pop(sheetContext);
-              },
-            ),
-            TextButton(
-              onPressed: () {
-                setState(() {
-                  _category = 'Tất cả';
-                  _savedOnly = false;
-                });
-                Navigator.pop(sheetContext);
-              },
-              child: const Text('Đặt lại bộ lọc'),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }

@@ -66,14 +66,12 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Public profile follows and opens the matching portfolio', (
+  testWidgets('Public profile messages and opens the matching portfolio', (
     tester,
   ) async {
     await _pump(tester, path: '/profiles/linhdao');
     expect(find.text('Hồ sơ người dùng'), findsOneWidget);
     expect(find.text('linhdao'), findsOneWidget);
-    await _tapText(tester, 'Theo dõi');
-    expect(find.text('Đang theo dõi'), findsOneWidget);
     expect(find.byTooltip('Quay lại'), findsNothing);
     await _tapText(tester, 'Nhắn tin');
     expect(find.text('Linh Đào'), findsOneWidget);

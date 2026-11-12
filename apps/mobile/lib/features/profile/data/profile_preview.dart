@@ -149,18 +149,11 @@ class ProfileSample {
 
 class ProfilePreview extends ChangeNotifier {
   ProfileDetails _details = ProfileSample.minh.details;
-  bool _followingLinh = false;
 
   ProfileDetails get details => _details;
-  bool get followingLinh => _followingLinh;
 
   void save(ProfileDetails details) {
     _details = details;
-    notifyListeners();
-  }
-
-  void toggleFollowingLinh() {
-    _followingLinh = !_followingLinh;
     notifyListeners();
   }
 }

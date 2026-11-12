@@ -17,8 +17,6 @@ class ProjectCard extends StatelessWidget {
     required this.thumbnail,
     required this.onChain,
     required this.onTap,
-    required this.onFavouriteTap,
-    this.favourite = false,
   });
 
   final String title;
@@ -27,8 +25,6 @@ class ProjectCard extends StatelessWidget {
   final String thumbnail;
   final bool onChain;
   final VoidCallback onTap;
-  final VoidCallback onFavouriteTap;
-  final bool favourite;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -55,42 +51,7 @@ class ProjectCard extends StatelessWidget {
                   height: 72,
                   child: ClipRRect(
                     borderRadius: AppRadius.cardSM,
-                    child: Stack(
-                      children: [
-                        Positioned.fill(child: HomeArtwork(thumbnail)),
-                        Positioned(
-                          top: 0,
-                          right: 0,
-                          child: IconButton(
-                            onPressed: onFavouriteTap,
-                            tooltip: favourite ? 'Bỏ yêu thích' : 'Yêu thích',
-                            constraints: const BoxConstraints(
-                              minWidth: 44,
-                              minHeight: 44,
-                            ),
-                            padding: EdgeInsets.zero,
-                            icon: DecoratedBox(
-                              decoration: const BoxDecoration(
-                                color: AppColors.surface,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(AppSpacing.xs),
-                                child: Icon(
-                                  favourite
-                                      ? Icons.favorite_rounded
-                                      : HomeIcons.heart,
-                                  color: favourite
-                                      ? AppColors.error
-                                      : AppColors.textSecondary,
-                                  size: 18,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                    child: HomeArtwork(thumbnail),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.md),

@@ -103,13 +103,6 @@ void main() {
       greaterThanOrEqualTo(44),
     );
 
-    await tester.ensureVisible(cards.first);
-    await tester.pumpAndSettle();
-    final favourite = find.descendant(
-      of: cards.first,
-      matching: find.byTooltip('Yêu thích'),
-    );
-    expect(tester.getSize(favourite).shortestSide, greaterThanOrEqualTo(44));
     expect(tester.takeException(), isNull);
   });
 
@@ -394,14 +387,6 @@ void main() {
     router.pop();
     await tester.pumpAndSettle();
 
-    final card = find.byType(ProjectCard).first;
-    await tester.ensureVisible(card);
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(of: card, matching: find.byTooltip('Yêu thích')),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Bỏ yêu thích'), findsOneWidget);
     expect(router.state.uri.path, RouteNames.home);
     for (final (index, id, title, seller, price, onchain) in [
       (

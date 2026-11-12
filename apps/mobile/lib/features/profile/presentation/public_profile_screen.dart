@@ -70,43 +70,25 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                           14,
                           0,
                         ),
-                        child: ListenableBuilder(
-                          listenable: widget.profile,
-                          builder: (context, _) => Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            alignment: WrapAlignment.end,
                             children: [
                               ProfileAction(
-                                widget.profile.followingLinh
-                                    ? 'Đang theo dõi'
-                                    : 'Theo dõi',
-                                widget.profile.followingLinh
-                                    ? Icons.check_rounded
-                                    : Icons.person_add_alt_1_outlined,
-                                widget.profile.toggleFollowingLinh,
-                                primary: true,
+                                'Nhắn tin',
+                                Icons.chat_bubble_outline_rounded,
+                                () => context.push(
+                                  RouteNames.chatThreadPath(sample.username),
+                                ),
+                                neutral: true,
                               ),
-                              const SizedBox(height: 5),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
-                                alignment: WrapAlignment.end,
-                                children: [
-                                  ProfileAction(
-                                    'Nhắn tin',
-                                    Icons.chat_bubble_outline_rounded,
-                                    () => context.push(
-                                      RouteNames.chatThreadPath(
-                                        sample.username,
-                                      ),
-                                    ),
-                                    neutral: true,
-                                  ),
-                                  ProfileAction(
-                                    'Thuê ngay',
-                                    Icons.work_outline_rounded,
-                                    () => context.push(RouteNames.jobCreate),
-                                  ),
-                                ],
+                              ProfileAction(
+                                'Thuê ngay',
+                                Icons.work_outline_rounded,
+                                () => context.push(RouteNames.jobCreate),
                               ),
                             ],
                           ),

@@ -26,7 +26,6 @@ class AiMatchingScreen extends StatefulWidget {
 
 class _AiMatchingScreenState extends State<AiMatchingScreen> {
   int _tab = 0;
-  final Set<int> _saved = {};
   final Set<int> _invited = {};
   static const _people =
       <
@@ -75,10 +74,7 @@ class _AiMatchingScreenState extends State<AiMatchingScreen> {
     final s = JobsStyle.scale(context);
     final visible = [
       for (int i = 0; i < _people.length; i++)
-        if (_tab == 0 ||
-            (_tab == 1 && _saved.contains(i)) ||
-            (_tab == 2 && _invited.contains(i)))
-          i,
+        if (_tab == 0 || _invited.contains(i)) i,
     ];
     return JobsPage(
       title: 'AI Matching Engine',
@@ -135,8 +131,7 @@ class _AiMatchingScreenState extends State<AiMatchingScreen> {
           children: [
             for (final (index, label) in [
               (0, 'Đề xuất (${_people.length})'),
-              (1, 'Đã lưu (${_saved.length})'),
-              (2, 'Đã mời (${_invited.length})'),
+              (1, 'Đã mời (${_invited.length})'),
             ])
               Expanded(
                 child: DecoratedBox(
@@ -168,9 +163,7 @@ class _AiMatchingScreenState extends State<AiMatchingScreen> {
           Padding(
             padding: const EdgeInsets.all(24),
             child: Text(
-              _tab == 1
-                  ? 'Bạn chưa lưu freelancer nào.'
-                  : 'Bạn chưa mời freelancer nào.',
+              'Bạn chưa mời freelancer nào.',
               textAlign: TextAlign.center,
               style: JobsStyle.text(13, color: JobsStyle.muted),
             ),
@@ -307,28 +300,6 @@ class _AiMatchingScreenState extends State<AiMatchingScreen> {
                               ),
                             ),
                           ),
-                        SizedBox(
-                          width: 29 * s,
-                          height: 28 * s,
-                          child: IconButton(
-                            tooltip: _saved.contains(index)
-                                ? 'Bỏ lưu freelancer'
-                                : 'Lưu freelancer',
-                            padding: EdgeInsets.zero,
-                            onPressed: () => setState(() {
-                              if (!_saved.add(index)) {
-                                _saved.remove(index);
-                              }
-                            }),
-                            icon: Icon(
-                              _saved.contains(index)
-                                  ? Icons.bookmark_rounded
-                                  : Icons.bookmark_border_rounded,
-                              size: 17 * s,
-                              color: JobsStyle.muted,
-                            ),
-                          ),
-                        ),
                       ],
                     ),
                   ],

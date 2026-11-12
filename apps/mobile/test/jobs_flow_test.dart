@@ -117,9 +117,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('AI Matching Engine'), findsOneWidget);
       expect(find.text('Thiết kế ví Avalanche'), findsOneWidget);
-      await tester.tap(find.byTooltip('Lưu freelancer').first);
+      await tester.tap(find.text('Mời ứng tuyển').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Đã lưu (1)'));
+      await tester.tap(find.text('Đã mời (1)'));
       await tester.pumpAndSettle();
       expect(find.text('Nguyễn Minh Đức'), findsOneWidget);
       expect(find.text('Trần Mai Anh'), findsNothing);
