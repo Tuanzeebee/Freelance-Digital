@@ -8,12 +8,17 @@ import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_radius.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
+import '../data/auth_controller.dart';
 import 'widgets/auth_option_scaffold.dart' show authUnavailable;
+import 'widgets/complete_sign_in.dart';
 import 'widgets/login_reference_icon.dart';
 
 /// Native login selector measured inside the phone frame at 384 × 784.
 class LoginScreen extends StatelessWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.auth});
+
+  /// Null or without a backend: the demo, which keeps "Xem trước Prova".
+  final AuthController? auth;
 
   TextStyle _text(
     double size, {
@@ -254,11 +259,13 @@ class LoginScreen extends StatelessWidget {
                                   const Rect.fromLTWH(180, 1320, 49, 47),
                                 ),
                               ),
-                              SizedBox(height: 8 * scale),
-                              TextButton(
-                                onPressed: () => context.go(RouteNames.home),
-                                child: const Text('Xem trước Prova'),
-                              ),
+                              if (auth?.api.configured != true) ...[
+                                SizedBox(height: 8 * scale),
+                                TextButton(
+                                  onPressed: () => context.go(RouteNames.home),
+                                  child: const Text('Xem trước Prova'),
+                                ),
+                              ],
                               SizedBox(height: 8 * scale),
                               Padding(
                                 padding: EdgeInsets.symmetric(
@@ -449,8 +456,14 @@ class LoginScreen extends StatelessWidget {
     String label,
     Rect icon,
   ) => OutlinedButton(
-    onPressed: () =>
-        authUnavailable(context, 'Đăng nhập với $label sẽ sớm khả dụng.'),
+    onPressed: () {
+      final auth = this.auth;
+      if (auth != null && auth.privy.configured) {
+        runSignIn(context, auth, auth.signInWithGoogle);
+      } else {
+        authUnavailable(context, 'Đăng nhập với $label sẽ sớm khả dụng.');
+      }
+    },
     style: OutlinedButton.styleFrom(
       minimumSize: const Size(0, 48),
       padding: EdgeInsets.symmetric(

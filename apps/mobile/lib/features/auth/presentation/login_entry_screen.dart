@@ -44,6 +44,6 @@ class _LoginEntryScreenState extends State<LoginEntryScreen> {
     final account = widget.auth.remembered;
     return !widget.chooseMethod && account != null
         ? QuickLoginScreen(auth: widget.auth, account: account)
-        : const LoginScreen();
+        : LoginScreen(auth: widget.auth);
   }
 }

@@ -6,6 +6,7 @@ import '../../../../core/network/api_exception.dart';
 import '../../../../core/router/route_names.dart';
 import '../../data/auth_controller.dart';
 import '../../providers/me_provider.dart';
+import 'auth_option_scaffold.dart';
 
 Future<void> completeSignIn(
   BuildContext context,
@@ -79,4 +80,23 @@ Future<void> enterApp(BuildContext context, AuthController auth) async {
     }
   }
   if (context.mounted && auth.session != null) context.go(route);
+}
+
+/// Runs a one-tap sign-in (Google, wallet). A TOTP account continues on the
+/// code step of the email screen; a closed sheet shows nothing.
+Future<void> runSignIn(
+  BuildContext context,
+  AuthController auth,
+  Future<bool> Function() signIn,
+) async {
+  if (auth.busy) return;
+  final signedIn = await signIn();
+  if (!context.mounted) return;
+  if (signedIn) {
+    await completeSignIn(context, auth);
+  } else if (auth.needsMfa) {
+    context.push(RouteNames.loginMfa);
+  } else if (auth.error != null) {
+    authUnavailable(context, auth.error!);
+  }
 }

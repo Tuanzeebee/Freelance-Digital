@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../data/auth_controller.dart';
 import 'widgets/auth_option_scaffold.dart';
+import 'widgets/complete_sign_in.dart';
 import 'widgets/login_reference_icon.dart';
 
 class SocialLoginScreen extends StatefulWidget {
-  const SocialLoginScreen({super.key, this.initialProvider});
+  const SocialLoginScreen({super.key, this.initialProvider, this.auth});
   final String? initialProvider;
+  final AuthController? auth;
   @override
   State<SocialLoginScreen> createState() => _SocialLoginScreenState();
 }
@@ -50,10 +53,15 @@ class _SocialLoginScreenState extends State<SocialLoginScreen> {
               child: InkWell(
                 onTap: () {
                   setState(() => _selected = _providers[i].$1);
-                  authUnavailable(
-                    context,
-                    'Đăng nhập với ${_providers[i].$2} sẽ sớm khả dụng.',
-                  );
+                  final auth = widget.auth;
+                  if (auth != null && auth.privy.configured) {
+                    runSignIn(context, auth, auth.signInWithGoogle);
+                  } else {
+                    authUnavailable(
+                      context,
+                      'Đăng nhập với ${_providers[i].$2} sẽ sớm khả dụng.',
+                    );
+                  }
                 },
                 child: Padding(
                   padding: EdgeInsets.symmetric(

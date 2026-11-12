@@ -71,17 +71,55 @@ GoRouter createAppRouter({
   String initialLocation = RouteNames.onboarding,
   OrdersPreview? orders,
   AuthController? auth,
-}) => GoRouter(
-  initialLocation: initialLocation,
-  routes: _routes(
-    InboxPreview(),
-    ProfilePreview(),
-    AccountSettingsPreview(),
-    JobWorkspacePreview(),
-    orders ?? OrdersPreview(),
-    auth ?? mobileAuth,
-  ),
-);
+}) {
+  final session = auth ?? mobileAuth;
+  return GoRouter(
+    initialLocation: initialLocation,
+    refreshListenable: _SessionEnded(session),
+    redirect: (_, state) => authRedirect(session, state.uri.path),
+    routes: _routes(
+      InboxPreview(),
+      ProfilePreview(),
+      AccountSettingsPreview(),
+      JobWorkspacePreview(),
+      orders ?? OrdersPreview(),
+      session,
+    ),
+  );
+}
+
+/// With a backend, only onboarding and sign-in are open without a session,
+/// and a signed-in user skips the login screens. The demo (no backend) is
+/// never gated.
+String? authRedirect(AuthController auth, String path) {
+  if (!auth.api.configured) return null;
+  final open =
+      path == RouteNames.onboarding ||
+      path.startsWith('/onboarding/') ||
+      path == RouteNames.login ||
+      path.startsWith('${RouteNames.login}/');
+  final signedIn = auth.session != null;
+  if (!signedIn && !open) return RouteNames.login;
+  if (signedIn && path.startsWith(RouteNames.login)) return RouteNames.home;
+  return null;
+}
+
+/// Re-runs [authRedirect] when the session ends. Not on sign-in: the login
+/// screens finish their own flow (biometric offer, onboarding) first.
+class _SessionEnded extends ChangeNotifier {
+  _SessionEnded(this._auth) : _signedIn = _auth.session != null {
+    _auth.addListener(_check);
+  }
+
+  final AuthController _auth;
+  bool _signedIn;
+
+  void _check() {
+    final signedIn = _auth.session != null;
+    if (_signedIn && !signedIn) notifyListeners();
+    _signedIn = signedIn;
+  }
+}
 
 List<RouteBase> _routes(
   InboxPreview inbox,
@@ -386,19 +424,23 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.loginEmail,
-      builder: (_, __) =>
-          EmailLoginScreen(auth: auth.api.configured ? auth : null),
+      builder: (_, state) => EmailLoginScreen(
+        auth: auth.api.configured ? auth : null,
+        mfaOnly: state.uri.queryParameters['step'] == 'mfa' && auth.needsMfa,
+      ),
     ),
     GoRoute(
       path: RouteNames.loginWallet,
       builder: (_, state) => WalletLoginScreen(
         initialProvider: state.uri.queryParameters['provider'],
+        auth: auth,
       ),
     ),
     GoRoute(
       path: RouteNames.loginSocial,
       builder: (_, state) => SocialLoginScreen(
         initialProvider: state.uri.queryParameters['provider'],
+        auth: auth,
       ),
     ),
     GoRoute(

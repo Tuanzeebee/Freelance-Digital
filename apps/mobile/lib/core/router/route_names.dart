@@ -12,6 +12,7 @@ class RouteNames {
   static const String login = '/login';
   static const String loginMethods = '$login?method=choose';
   static const String loginEmail = '/login/email';
+  static const String loginMfa = '$loginEmail?step=mfa';
   static const String loginWallet = '/login/wallet';
   static const String loginSocial = '/login/social';
   static const String home = '/home';
