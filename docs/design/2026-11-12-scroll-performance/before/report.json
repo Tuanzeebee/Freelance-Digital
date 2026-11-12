@@ -1,0 +1,93 @@
+{
+  "version": {
+    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3050 Laptop GPU (0x000025A2) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "canvas": [
+      2160,
+      1167
+    ],
+    "previewFont": "11px",
+    "previewBorder": "0px"
+  },
+  "inputProbe": {
+    "draws": 3042,
+    "triggers": null
+  },
+  "phases": [
+    {
+      "name": "rotate",
+      "frames": 121,
+      "frameMedianMs": 6.9,
+      "frameP95Ms": 7.1,
+      "over33Ms": 0,
+      "drawCalls": 3042,
+      "drawsPerRenderedFrame": 78,
+      "framebufferBinds": 546,
+      "longTasks": 0,
+      "maxLongTaskMs": 0,
+      "metrics": {
+        "LayoutDuration": 0,
+        "RecalcStyleDuration": 0.0003,
+        "ScriptDuration": 0.1461,
+        "TaskDuration": 0.2288
+      },
+      "scrollY": 3
+    },
+    {
+      "name": "hero",
+      "frames": 555,
+      "frameMedianMs": 7,
+      "frameP95Ms": 7.1,
+      "over33Ms": 1,
+      "drawCalls": 0,
+      "drawsPerRenderedFrame": 0,
+      "framebufferBinds": 0,
+      "longTasks": 0,
+      "maxLongTaskMs": 0,
+      "metrics": {
+        "LayoutDuration": 0,
+        "RecalcStyleDuration": 0.088,
+        "ScriptDuration": 0.3314,
+        "TaskDuration": 1.48
+      },
+      "scrollY": 950
+    },
+    {
+      "name": "content",
+      "frames": 563,
+      "frameMedianMs": 6.9,
+      "frameP95Ms": 7.1,
+      "over33Ms": 1,
+      "drawCalls": 0,
+      "drawsPerRenderedFrame": 0,
+      "framebufferBinds": 0,
+      "longTasks": 0,
+      "maxLongTaskMs": 0,
+      "metrics": {
+        "LayoutDuration": 0.0005,
+        "RecalcStyleDuration": 0.0903,
+        "ScriptDuration": 0.3,
+        "TaskDuration": 1.4961
+      },
+      "scrollY": 2900
+    },
+    {
+      "name": "reverse",
+      "frames": 496,
+      "frameMedianMs": 7,
+      "frameP95Ms": 7.2,
+      "over33Ms": 0,
+      "drawCalls": 0,
+      "drawsPerRenderedFrame": 0,
+      "framebufferBinds": 0,
+      "longTasks": 0,
+      "maxLongTaskMs": 0,
+      "metrics": {
+        "LayoutDuration": 0,
+        "RecalcStyleDuration": 0.0813,
+        "ScriptDuration": 0.2459,
+        "TaskDuration": 1.2627
+      },
+      "scrollY": 100
+    }
+  ]
+}
