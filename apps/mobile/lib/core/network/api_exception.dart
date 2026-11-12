@@ -53,6 +53,20 @@ class ApiException implements Exception {
         'ACCOUNT_LOCKED' => 'Tài khoản tạm khóa. Vui lòng thử lại sau.',
         'TOKEN_INVALID' ||
         'TOKEN_REUSED' => 'Phiên đã hết hạn. Vui lòng đăng nhập lại.',
+        'USERNAME_TAKEN' => 'Username đã có người dùng.',
+        'USERNAME_INVALID' =>
+          'Username gồm 3–30 chữ thường, số hoặc dấu gạch ngang ở giữa.',
+        'USERNAME_RESERVED' => 'Username này không được dùng.',
+        'USERNAME_LOCKED' => 'Username chỉ được đổi một lần.',
+        'FIELD_NOT_ALLOWED' ||
+        'FREELANCER_ONLY' => 'Vai trò của bạn không sửa được mục này.',
+        'SKILL_LIMIT_EXCEEDED' => 'Tối đa 20 kỹ năng.',
+        'SKILL_UNKNOWN' => 'Kỹ năng không có trong danh mục.',
+        'PROFILE_NOT_FOUND' => 'Không tìm thấy hồ sơ.',
+        'IMAGE_TOO_LARGE' => 'Ảnh tối đa 5 MB.',
+        'REVIEW_ALREADY_SUBMITTED' => 'Bạn đã đánh giá đơn hàng này.',
+        'REVIEW_NOT_ELIGIBLE' => 'Đơn hàng này chưa thể đánh giá.',
+        'REVIEW_WINDOW_CLOSED' => 'Đã hết hạn đánh giá đơn hàng này.',
         _ => switch (status) {
           400 => server.isNotEmpty ? server : 'Dữ liệu chưa hợp lệ.',
           401 => 'Phiên đã hết hạn. Vui lòng đăng nhập lại.',

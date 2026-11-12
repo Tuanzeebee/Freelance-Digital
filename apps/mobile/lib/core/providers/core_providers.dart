@@ -18,3 +18,17 @@ ApiClient apiClient(Ref ref) => ApiClient(
   origin: ref.watch(appConfigProvider).apiOrigin,
   tokens: ref.watch(authControllerProvider),
 );
+
+/// The signed-in account id; the calling provider rebuilds when the account
+/// behind the session changes (sign-in, sign-out, switch).
+String? watchAccount(Ref ref) {
+  final auth = ref.watch(authControllerProvider);
+  final accountId = auth.session?.account.id;
+  void onAuth() {
+    if (auth.session?.account.id != accountId) ref.invalidateSelf();
+  }
+
+  auth.addListener(onAuth);
+  ref.onDispose(() => auth.removeListener(onAuth));
+  return accountId;
+}

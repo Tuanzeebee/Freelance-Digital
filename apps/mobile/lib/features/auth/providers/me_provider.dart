@@ -16,15 +16,7 @@ MeRepository meRepository(Ref ref) =>
 class CurrentMe extends _$CurrentMe {
   @override
   Future<Me?> build() async {
-    final auth = ref.watch(authControllerProvider);
-    final accountId = auth.session?.account.id;
-    void onAuth() {
-      if (auth.session?.account.id != accountId) ref.invalidateSelf();
-    }
-
-    auth.addListener(onAuth);
-    ref.onDispose(() => auth.removeListener(onAuth));
-    if (accountId == null) return null;
+    if (watchAccount(ref) == null) return null;
     return ref.watch(meRepositoryProvider).fetch();
   }
 
