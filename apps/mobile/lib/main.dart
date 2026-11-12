@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
 import 'features/home/presentation/widgets/home_tour.dart';
@@ -19,5 +20,5 @@ void main() {
     ], await rootBundle.loadString('assets/fonts/LICENSE-lucide.txt'));
   });
   HomeTour.autoStart = true;
-  runApp(const ProvaApp());
+  runApp(const ProviderScope(child: ProvaApp()));
 }
