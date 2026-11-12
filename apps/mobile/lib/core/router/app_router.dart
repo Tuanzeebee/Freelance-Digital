@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/account_settings/data/account_settings_preview.dart';
@@ -9,6 +10,8 @@ import '../../features/account_settings/presentation/skill_tags_screen.dart';
 import '../../features/account_settings/presentation/totp_settings_screen.dart';
 import '../../features/auth/data/auth_controller.dart';
 import '../../features/auth/presentation/login_entry_screen.dart';
+import '../../features/auth/presentation/widgets/complete_sign_in.dart';
+import '../../features/auth/providers/me_provider.dart';
 import '../../features/auth/presentation/email_login_screen.dart';
 import '../../features/auth/presentation/wallet_login_screen.dart';
 import '../../features/auth/presentation/social_login_screen.dart';
@@ -180,8 +183,19 @@ List<RouteBase> _routes(
               );
             }
           },
-          onConfirm: () =>
-              context.push(_onboardingUri(RouteNames.login, draft)),
+          onConfirm: () {
+            if (auth.api.configured) {
+              ProviderScope.containerOf(
+                context,
+                listen: false,
+              ).read(pendingOnboardingProvider.notifier).hold(draft.apiBody);
+              if (auth.session != null) {
+                enterApp(context, auth);
+                return;
+              }
+            }
+            context.push(_onboardingUri(RouteNames.login, draft));
+          },
           onEdit: (section) => context.push(
             Uri(
               path: switch (section) {

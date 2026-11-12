@@ -25,7 +25,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Bước 3/5'), findsOneWidget);
-    expect(find.byType(OnboardingGridCard), findsNWidgets(8));
+    expect(find.byType(OnboardingGridCard), findsNWidgets(12));
     expect(
       tester
           .widget<OnboardingGridCard>(find.byType(OnboardingGridCard).first)

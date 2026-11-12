@@ -1,90 +1,10 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:freelance_digital_mobile/core/network/api_client.dart';
 import 'package:freelance_digital_mobile/core/network/api_exception.dart';
-import 'package:freelance_digital_mobile/core/network/session_tokens.dart';
 
-typedef Reply = FutureOr<ResponseBody> Function(RequestOptions request);
-
-class FakeAdapter implements HttpClientAdapter {
-  FakeAdapter(this.reply);
-  final Reply reply;
-  final requests = <RequestOptions>[];
-
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async {
-    requests.add(options);
-    return reply(options);
-  }
-
-  @override
-  void close({bool force = false}) {}
-}
-
-class FakeTokens implements SessionTokens {
-  FakeTokens(this.accessToken, {this.next});
-  @override
-  String? accessToken;
-  final String? next;
-  Completer<void>? gate;
-  int refreshes = 0;
-
-  @override
-  Future<String?> refresh() async {
-    refreshes++;
-    await gate?.future;
-    accessToken = next;
-    return next;
-  }
-}
-
-ResponseBody json(int status, Object body) => ResponseBody.fromString(
-  jsonEncode(body),
-  status,
-  headers: {
-    Headers.contentTypeHeader: [Headers.jsonContentType],
-  },
-);
-
-Map<String, Object?> ok(Object? data) => {
-  'success': true,
-  'data': data,
-  'error': null,
-  'meta': {'timestamp': '2026-11-12T00:00:00Z', 'request_id': 'r'},
-};
-
-Map<String, Object?> fail(String code, [String message = '']) => {
-  'success': false,
-  'data': null,
-  'error': {'code': code, 'message': message},
-  'meta': {'timestamp': '2026-11-12T00:00:00Z', 'request_id': 'r'},
-};
-
-String? bearer(RequestOptions r) => r.headers['Authorization'] as String?;
-
-/// 401 for the stale token `t1`, success for anything else.
-ResponseBody staleThenOk(RequestOptions r) => bearer(r) == 'Bearer t1'
-    ? json(401, fail('TOKEN_EXPIRED'))
-    : json(200, ok({'id': 'a'}));
-
-(ApiClient, FakeAdapter) client(Reply reply, SessionTokens tokens) {
-  final adapter = FakeAdapter(reply);
-  final dio = Dio()..httpClientAdapter = adapter;
-  return (
-    ApiClient(origin: 'https://x.app', tokens: tokens, dio: dio),
-    adapter,
-  );
-}
-
-Object? id(Object? data) => data;
+import '../support/api_fakes.dart';
 
 void main() {
   test('unwraps_envelope_data', () async {
@@ -113,7 +33,7 @@ void main() {
 
   test('error_envelope_throws_api_exception', () async {
     final (api, _) = client(
-      (_) => json(409, fail('DUPLICATE_HASH', 'dup')),
+      (_) => json(409, failure('DUPLICATE_HASH', 'dup')),
       FakeTokens('t1'),
     );
     await expectLater(
@@ -150,7 +70,7 @@ void main() {
     final (api, adapter) = client((r) {
       if (bearer(r) == 'Bearer t1') {
         tokens.accessToken = 't2';
-        return json(401, fail('TOKEN_EXPIRED'));
+        return json(401, failure('TOKEN_EXPIRED'));
       }
       return json(200, ok({'id': 'a'}));
     }, tokens);
@@ -171,7 +91,7 @@ void main() {
 
   test('no_refresh_option_skips_refresh', () async {
     final tokens = FakeTokens('t1', next: 't2');
-    final (api, _) = client((_) => json(401, fail('TOKEN_INVALID')), tokens);
+    final (api, _) = client((_) => json(401, failure('TOKEN_INVALID')), tokens);
     await expectLater(
       api.post('/auth/refresh', body: {}, decode: id, noRefresh: true),
       throwsA(isA<ApiException>().having((e) => e.status, 'status', 401)),

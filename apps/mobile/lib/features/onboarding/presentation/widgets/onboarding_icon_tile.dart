@@ -27,7 +27,10 @@ enum OnboardingGlyph {
   user,
   video,
   share,
-  coins;
+  coins,
+  megaphone,
+  pen,
+  graduation;
 
   String get asset => 'assets/images/onboarding/icon-$name.png';
 

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/network/api_exception.dart';
 import '../../../../core/router/route_names.dart';
 import '../../data/auth_controller.dart';
+import '../../providers/me_provider.dart';
 
 Future<void> completeSignIn(
   BuildContext context,
@@ -42,5 +45,38 @@ Future<void> completeSignIn(
       }
     }
   }
-  if (context.mounted && auth.session != null) context.go(RouteNames.home);
+  if (context.mounted) await enterApp(context, auth);
+}
+
+/// Home once the account has finished onboarding. Answers chosen before
+/// sign-in are saved first; without them the onboarding steps open.
+Future<void> enterApp(BuildContext context, AuthController auth) async {
+  if (auth.session == null) return;
+  var route = RouteNames.home;
+  if (auth.api.configured) {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final account = container.read(currentMeProvider.notifier);
+    final pending = container.read(pendingOnboardingProvider.notifier);
+    final me = await account.reload();
+    final draft = pending.take();
+    if (me != null && me.onboardingCompletedAt == null) {
+      if (draft == null) {
+        route = RouteNames.onboardingRole;
+      } else {
+        try {
+          await container.read(meRepositoryProvider).completeOnboarding(draft);
+          await auth.refresh(); // the access token carries the new roles
+          await account.reload();
+        } on ApiException catch (e) {
+          pending.hold(draft); // retried at the next sign-in
+          if (context.mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(e.message)));
+          }
+        }
+      }
+    }
+  }
+  if (context.mounted && auth.session != null) context.go(route);
 }
