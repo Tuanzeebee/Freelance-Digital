@@ -1,7 +1,7 @@
 # Graph Report - Freelance-Digital  (2026-11-12)
 
 ## Corpus Check
-- 2316 files · ~3,293,732 words
+- 2316 files · ~3,293,944 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 277 file(s) not represented in the graph (top: .css 101, .csv 77, (none) 25)
 
@@ -3533,16 +3533,16 @@ Nodes (4): ADR-043: Public SEO pages next to the SPA, Consequences, Context, Dec
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `3. Bản đồ code` connect `3. Bản đồ code` to `github.com/google/uuid.UUID`, `testing.T`, `pending`, `fail`, `session.ts`, `jobs.ts`, `proxy_test.go`, `Viewer`, `06 — Bảo mật và lưu trữ`, `1. Nguyên tắc không được phá`, `ChainUsecase`, `Milestone`, `Case`, `SummarizeBoard`, `github.com/rabbitmq/amqp091-go.Channel`, `BoardUsecase`, `Job`, `dueReminders`, `2. Việc từng phần`, `BuildNotifications`, `matching/router.py`, `Attachment`, `auto`, `.fail`, `DeliveriesTab.tsx`, `clientViewer`, `templateInput`, `Notification`, `github.com/jackc/pgx/v5/pgxpool.Pool`, `notification-service/internal/repository/store_integration_test.go`, `PendingError`, `ValidatePublish`, `Contract`, `BoardCard`, `go_pkg_context`, `jobChanges`?**
-  _High betweenness centrality (0.108) - this node is a cross-community bridge._
+  _High betweenness centrality (0.106) - this node is a cross-community bridge._
 - **What connects `@upstash/context7-mcp`, `@playwright/mcp`, `build` to the rest of the system?**
   _2057 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `job_applications_screen.dart` be split into smaller, more focused modules?**
   _Cohesion score 0.011512297226582941 - nodes in this community are weakly interconnected._
 - **Why does `fetch()` connect `fetch` to `Phân tích plan: Đăng Job (mockup frontend chưa chốt)`, `kit.js`, `sys`, `Photographs`, `time`, `ui.tsx`?**
-  _High betweenness centrality (0.074) - this node is a cross-community bridge._
+  _High betweenness centrality (0.076) - this node is a cross-community bridge._
 - **Should `StatelessWidget` be split into smaller, more focused modules?**
   _Cohesion score 0.01051932968309275 - nodes in this community are weakly interconnected._
 - **Why does `6. Bẫy đã gặp` connect `BoardUsecase` to `3. Bản đồ code`, `inspect_test.go`, `jobs.ts`, `time`, `code`, `newStore`, `matching/router.py`, `1. Nguyên tắc không được phá`?**
-  _High betweenness centrality (0.050) - this node is a cross-community bridge._
+  _High betweenness centrality (0.051) - this node is a cross-community bridge._
 - **Should `github.com/google/uuid.UUID` be split into smaller, more focused modules?**
   _Cohesion score 0.010412562616086002 - nodes in this community are weakly interconnected._

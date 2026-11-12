@@ -22596,9 +22596,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/explore/presentation/explore_hub_screen.dart": {
-    "mtime": 1794460003.7277758,
-    "seen": 1794460236.2528036,
-    "ast_hash": "00131b7425f70a260abd6bf3bc9efb8a",
+    "mtime": 1794462307.1717165,
+    "seen": 1794462362.4565809,
+    "ast_hash": "888443c9ac7f690061aee9988c699bf5",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/explore/presentation/explore_screen.dart": {
@@ -22698,9 +22698,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/tool/render_navigation_headers.dart": {
-    "mtime": 1794461669.9865792,
-    "seen": 1794461952.323737,
-    "ast_hash": "e9a3d78038f9636f1279db1de0f9382f",
+    "mtime": 1794462252.0235305,
+    "seen": 1794462362.4815779,
+    "ast_hash": "09d908444f5ed3992abfb67a1d173008",
     "semantic_hash": ""
   },
   "output/mobile-explore-flutter/README.md": {
@@ -22830,123 +22830,123 @@
     "semantic_hash": ""
   },
   "output/mobile-more-header-search/narrow-account.png": {
-    "mtime": 1794461852.5026886,
-    "seen": 1794461952.9630656,
+    "mtime": 1794462317.7696059,
+    "seen": 1794462363.0642297,
     "ast_hash": "b4fa76453fbd93ff2ef6c383af1d7c71",
     "semantic_hash": ""
   },
   "output/mobile-more-header-search/narrow-assets.png": {
-    "mtime": 1794461852.3426752,
-    "seen": 1794461952.9630656,
+    "mtime": 1794462317.578648,
+    "seen": 1794462363.0642297,
     "ast_hash": "08fa45292e8b6729d83c493a42ee3cac",
     "semantic_hash": ""
   },
   "output/mobile-more-header-search/narrow-explore.png": {
-    "mtime": 1794461851.952559,
-    "seen": 1794461952.9630656,
+    "mtime": 1794462317.0165012,
+    "seen": 1794462363.0642297,
     "ast_hash": "891e1f2e1713892fdfc2be0e4ba56fdc",
     "semantic_hash": ""
   },
   "output/mobile-more-header-search/narrow-more-scroll-down.png": {
-    "mtime": 1794461852.741752,
-    "seen": 1794461952.9630656,
+    "mtime": 1794462318.0924935,
+    "seen": 1794462363.0642297,
     "ast_hash": "484d32993624a344d4aaef8444b90451",
     "semantic_hash": ""
   },
   "output/mobile-more-header-search/narrow-more-scroll-up.png": {
-    "mtime": 1794461852.838868,
-    "seen": 1794461952.9630656,
+    "mtime": 1794462318.220955,
+    "seen": 1794462363.0642297,
     "ast_hash": "2325533c3a405e08ee77562791a7fb18",
     "semantic_hash": ""
   },
   "output/mobile-more-header-search/narrow-more.png": {
-    "mtime": 1794461852.6382306,
-    "seen": 1794461952.9630656,
+    "mtime": 1794462317.9375372,
+    "seen": 1794462363.0642297,
     "ast_hash": "70506ae658747c7482f673a1daeaf624",
     "semantic_hash": ""
   },
   "output/mobile-more-header-search/narrow-work.png": {
-    "mtime": 1794461852.1086276,
-    "seen": 1794461952.9630656,
-    "ast_hash": "ecbf4446642d5b65e5c64407c07ad02d",
+    "mtime": 1794462317.338202,
+    "seen": 1794462363.0642297,
+    "ast_hash": "c114b1bc94fb80f85e7a77f4828ecda2",
     "semantic_hash": ""
   },
   "output/mobile-more-header-search/phone-account.png": {
-    "mtime": 1794461850.2942908,
-    "seen": 1794461952.9630656,
+    "mtime": 1794462315.3095467,
+    "seen": 1794462363.0642297,
     "ast_hash": "5de562926c682c1c7d207e82221c6efa",
     "semantic_hash": ""
   },
   "output/mobile-more-header-search/phone-assets.png": {
-    "mtime": 1794461849.9268181,
-    "seen": 1794461952.9630656,
+    "mtime": 1794462315.0970533,
+    "seen": 1794462363.0642297,
     "ast_hash": "730258ac8490ff80dc15f5be5ec86a2b",
     "semantic_hash": ""
   },
   "output/mobile-more-header-search/phone-explore.png": {
-    "mtime": 1794461849.3568966,
-    "seen": 1794461952.9630656,
+    "mtime": 1794462314.56914,
+    "seen": 1794462363.0642297,
     "ast_hash": "dba2d2ea2920bd0e9160c4e85827de83",
     "semantic_hash": ""
   },
   "output/mobile-more-header-search/phone-home-unchanged.png": {
-    "mtime": 1794461851.7826395,
-    "seen": 1794461952.9630656,
+    "mtime": 1794462316.7802584,
+    "seen": 1794462363.0642297,
     "ast_hash": "cd9c4d39999fd63a77d21538e2913e84",
     "semantic_hash": ""
   },
   "output/mobile-more-header-search/phone-more-scroll-down.png": {
-    "mtime": 1794461850.8719573,
-    "seen": 1794461952.9630656,
+    "mtime": 1794462315.828742,
+    "seen": 1794462363.0642297,
     "ast_hash": "3fd8415f83f047ebafb72d2b965ad872",
     "semantic_hash": ""
   },
   "output/mobile-more-header-search/phone-more-scroll-up.png": {
-    "mtime": 1794461851.100189,
-    "seen": 1794461952.9630656,
+    "mtime": 1794462316.090157,
+    "seen": 1794462363.0642297,
     "ast_hash": "bfec66f41e907d1b40e62e045bf0605d",
     "semantic_hash": ""
   },
   "output/mobile-more-header-search/phone-more.png": {
-    "mtime": 1794461850.5675776,
-    "seen": 1794461952.9630656,
+    "mtime": 1794462315.5227723,
+    "seen": 1794462363.0642297,
     "ast_hash": "a3cabdcd6203ee708c82a3804b5ebe76",
     "semantic_hash": ""
   },
   "output/mobile-more-header-search/phone-work.png": {
-    "mtime": 1794461849.645061,
-    "seen": 1794461952.9630656,
-    "ast_hash": "3edd149e871f00b38f812c2c9bc4f3ec",
+    "mtime": 1794462314.8587573,
+    "seen": 1794462363.0642297,
+    "ast_hash": "f0d5b2df197461b61200c7a750bed0d7",
     "semantic_hash": ""
   },
   "output/mobile-more-header-search/tablet-account.png": {
-    "mtime": 1794461853.7240808,
-    "seen": 1794461952.9630656,
+    "mtime": 1794462319.3174503,
+    "seen": 1794462363.0642297,
     "ast_hash": "f539799aa82af37aa946eede7bf4aa1a",
     "semantic_hash": ""
   },
   "output/mobile-more-header-search/tablet-assets.png": {
-    "mtime": 1794461853.551788,
-    "seen": 1794461952.9630656,
+    "mtime": 1794462319.1150796,
+    "seen": 1794462363.0642297,
     "ast_hash": "bc80b861b334928d7e3ee9e2f59f528c",
     "semantic_hash": ""
   },
   "output/mobile-more-header-search/tablet-explore.png": {
-    "mtime": 1794461853.0785446,
-    "seen": 1794461952.9630656,
+    "mtime": 1794462318.573402,
+    "seen": 1794462363.0642297,
     "ast_hash": "2f82361d832b9aac1c433a6bb37ddad3",
     "semantic_hash": ""
   },
   "output/mobile-more-header-search/tablet-more.png": {
-    "mtime": 1794461853.9000351,
-    "seen": 1794461952.9630656,
+    "mtime": 1794462319.557078,
+    "seen": 1794462363.0642297,
     "ast_hash": "1fe92e95c3c5c06e2283a91c630e25d2",
     "semantic_hash": ""
   },
   "output/mobile-more-header-search/tablet-work.png": {
-    "mtime": 1794461853.2793314,
-    "seen": 1794461952.9630656,
-    "ast_hash": "a45bf85b4ea972d1ca01a0c390642dee",
+    "mtime": 1794462318.8554847,
+    "seen": 1794462363.0642297,
+    "ast_hash": "354027a08eebd8a2291b822d29a8f1e2",
     "semantic_hash": ""
   },
   "package-lock.json": {
