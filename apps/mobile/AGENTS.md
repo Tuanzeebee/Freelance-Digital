@@ -7,13 +7,16 @@ Viết hoặc sửa widget: đọc `DESIGN.md` trong thư mục này trước.
 
 Các màn nghiệp vụ vẫn dùng dữ liệu mẫu tại máy; đăng job, mời, xác minh, upload và ví vẫn là UI preview. Riêng đăng nhập email OTP/MFA và đăng nhập nhanh sinh trắc học nối API Gateway khi cấu hình `PROVA_API_BASE_URL` (HTTPS origin). Không có cấu hình thì giữ selector/form preview, không tạo phiên giả. Sửa auth, lưu phiên hoặc đăng xuất: đọc `docs/decisions/044-mobile-biometric-quick-login.md` ở gốc repo và mục Quick login trong `README.md`.
 
+Đang nối API theo `docs/superpowers/plans/2026-11-12-mobile-backend-integration.md` (ADR-045, từng phase chờ owner duyệt); quyết định UI xóa/thêm trước khi nối nằm ở `docs/planning/2026-11-12-mobile-ui-gap-review.md`.
+
 ## Stack đang chạy
 
-`pubspec.yaml` là nguồn: Flutter ≥ 3.38, Dart ≥ 3.10, `go_router`, `http`, `local_auth`, `flutter_secure_storage`; font đóng gói sẵn trong `assets/fonts/` (không dùng `google_fonts`). Riverpod (ghi trong `CLAUDE.md` gốc) và các package skill `flutter` liệt kê (dio, web3dart, freezed, hive…) là stack đích, chưa cài; cần package nào thì hỏi trước khi thêm.
+`pubspec.yaml` là nguồn: Flutter ≥ 3.38, Dart ≥ 3.10, `go_router`, `http` (chỉ `AuthApi` cũ), `local_auth`, `flutter_secure_storage`, Riverpod 3 + `riverpod_generator`, `freezed` + `json_serializable`, `dio` (ADR-045); font đóng gói sẵn trong `assets/fonts/` (không dùng `google_fonts`). Gói dự kiến cho các phase sau ghi trong ADR-045; gói ngoài danh sách đó thì hỏi trước khi thêm.
 
 ## Cấu trúc
 
 - `lib/main.dart`, `lib/app.dart`: khởi động app, `MaterialApp.router` với `AppTheme.light()`.
+- `lib/core/config/app_config.dart`: giá trị `--dart-define` (`PROVA_API_BASE_URL`, `PRIVY_APP_ID`, `PRIVY_CLIENT_ID`, `REOWN_PROJECT_ID`). `lib/core/network/`: `ApiClient` (Dio, envelope, Bearer, refresh một lần khi 401), `ApiException`, `SessionTokens`. `lib/core/providers/core_providers.dart`: `appConfigProvider`, `authControllerProvider`, `apiClientProvider`. Màn hình không gọi mạng trực tiếp: `data/` (repository) → `providers/` → `presentation/`.
 - `lib/core/config/theme/`: token giao diện (xem `DESIGN.md`). `lib/core/router/`: `app_router.dart` và `RouteNames`. `lib/core/utils/design_scale.dart`: scale theo khung 393 × 852.
 - `lib/features/<feature>/presentation/` (screen + `widgets/` riêng của feature), `data/` khi có dữ liệu. Feature hiện có: onboarding, auth, home, jobs, project, nft.
 - `lib/shared/widgets/`: widget dùng chung.
@@ -23,6 +26,7 @@ Các màn nghiệp vụ vẫn dùng dữ liệu mẫu tại máy; đăng job, m�
 
 ```bash
 flutter pub get
+dart run build_runner build -d   # sinh *.g.dart / *.freezed.dart, commit cùng code
 flutter analyze        # flutter_lints + prefer_single_quotes
 flutter test
 flutter run            # hoặc `make mobile` từ gốc repo
