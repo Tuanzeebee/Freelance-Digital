@@ -19,8 +19,9 @@ void main() {
   testWidgets('Render reference screens for visual inspection', (tester) async {
     await loadAppFonts(tester);
     debugPrint('Preview font loaded');
-    final iconBytes = await tester
-        .runAsync(() => rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+    final iconBytes = await tester.runAsync(
+      () => rootBundle.load('fonts/MaterialIcons-Regular.otf'),
+    );
     await tester.runAsync(() async {
       // Material glyphs are not automatically loaded by Flutter widget tests.
       final icons = FontLoader('MaterialIcons');
@@ -45,22 +46,31 @@ void main() {
     ];
     for (final (name, screen) in screens) {
       final key = GlobalKey();
-      await tester.pumpWidget(RepaintBoundary(
+      await tester.pumpWidget(
+        RepaintBoundary(
           key: key,
           child: MaterialApp(
-              key: ValueKey(name),
-              debugShowCheckedModeBanner: false,
-              theme: ThemeData(
-                  colorScheme: ColorScheme.fromSeed(
-                      seedColor: const Color(0xFF005BFF),
-                      primary: const Color(0xFF005BFF)),
-                  useMaterial3: true,
-                  fontFamily: AppTypography.sans),
-              home: screen)));
+            key: ValueKey(name),
+            debugShowCheckedModeBanner: false,
+            theme: ThemeData(
+              colorScheme: ColorScheme.fromSeed(
+                seedColor: const Color(0xFF005BFF),
+                primary: const Color(0xFF005BFF),
+              ),
+              useMaterial3: true,
+              fontFamily: AppTypography.sans,
+            ),
+            home: screen,
+          ),
+        ),
+      );
       debugPrint('Preview mounted: $name');
-      await tester.runAsync(() => precacheImage(
+      await tester.runAsync(
+        () => precacheImage(
           const AssetImage('assets/images/jobs_reference.png'),
-          key.currentContext!));
+          key.currentContext!,
+        ),
+      );
       await tester.pumpAndSettle();
       debugPrint('Preview settled: $name');
       expect(tester.takeException(), isNull);

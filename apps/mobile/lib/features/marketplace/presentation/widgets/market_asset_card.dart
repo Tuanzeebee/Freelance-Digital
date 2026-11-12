@@ -48,35 +48,43 @@ class MarketAssetCard extends StatelessWidget {
             children: [
               AspectRatio(
                 aspectRatio: 2.14,
-                child: Stack(children: [
-                  Positioned.fill(
-                    child: AssetThumb(asset.kind,
-                        scale: s, coverAsset: asset.coverAsset),
-                  ),
-                  Positioned(
-                    top: 0,
-                    right: 1 * s,
-                    child: IconButton(
-                      onPressed: onFavouriteTap,
-                      tooltip: favourite ? 'Bỏ yêu thích' : 'Yêu thích',
-                      constraints:
-                          const BoxConstraints.tightFor(width: 44, height: 44),
-                      padding: EdgeInsets.zero,
-                      icon: CircleAvatar(
-                        radius: 16,
-                        backgroundColor: Colors.white,
-                        foregroundColor:
-                            favourite ? RefTokens.blue : RefTokens.ink,
-                        child: Icon(
-                          favourite
-                              ? Icons.favorite_rounded
-                              : Icons.favorite_border_rounded,
-                          size: 18,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: AssetThumb(
+                        asset.kind,
+                        scale: s,
+                        coverAsset: asset.coverAsset,
+                      ),
+                    ),
+                    Positioned(
+                      top: 0,
+                      right: 1 * s,
+                      child: IconButton(
+                        onPressed: onFavouriteTap,
+                        tooltip: favourite ? 'Bỏ yêu thích' : 'Yêu thích',
+                        constraints: const BoxConstraints.tightFor(
+                          width: 44,
+                          height: 44,
+                        ),
+                        padding: EdgeInsets.zero,
+                        icon: CircleAvatar(
+                          radius: 16,
+                          backgroundColor: Colors.white,
+                          foregroundColor: favourite
+                              ? RefTokens.blue
+                              : RefTokens.ink,
+                          child: Icon(
+                            favourite
+                                ? Icons.favorite_rounded
+                                : Icons.favorite_border_rounded,
+                            size: 18,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ]),
+                  ],
+                ),
               ),
               Padding(
                 padding: EdgeInsets.fromLTRB(11 * s, 8 * s, 11 * s, 8 * s),
@@ -85,31 +93,47 @@ class MarketAssetCard extends StatelessWidget {
                   children: [
                     ConstrainedBox(
                       constraints: BoxConstraints(minHeight: titleHeight),
-                      child: Row(children: [
-                        Expanded(
-                          child: AppText(asset.title,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: AppText(
+                              asset.title,
                               maxLines: 2,
-                              style:
-                                  AppTypography.labelLG.copyWith(height: 1.25),
+                              style: AppTypography.labelLG.copyWith(
+                                height: 1.25,
+                              ),
                               weight: FontWeight.w700,
-                              color: RefTokens.ink),
-                        ),
-                        if (asset.onchain) ...[
-                          const SizedBox(width: 4),
-                          const Icon(Icons.verified_rounded,
-                              size: 15, color: RefTokens.blue),
+                              color: RefTokens.ink,
+                            ),
+                          ),
+                          if (asset.onchain) ...[
+                            const SizedBox(width: 4),
+                            const Icon(
+                              Icons.verified_rounded,
+                              size: 15,
+                              color: RefTokens.blue,
+                            ),
+                          ],
                         ],
-                      ]),
+                      ),
                     ),
                     SizedBox(height: 3 * s),
-                    AppText.price(formatVnd(asset.priceVnd),
-                        color: RefTokens.blue),
+                    AppText.price(
+                      formatVnd(asset.priceVnd),
+                      color: RefTokens.blue,
+                    ),
                     SizedBox(height: 4 * s),
-                    Wrap(spacing: 10 * s, runSpacing: 2, children: [
-                      _AssetMeta(asset.kind.icon, asset.kind.shortLabel),
-                      _AssetMeta(
-                          Icons.description_outlined, asset.license.label),
-                    ]),
+                    Wrap(
+                      spacing: 10 * s,
+                      runSpacing: 2,
+                      children: [
+                        _AssetMeta(asset.kind.icon, asset.kind.shortLabel),
+                        _AssetMeta(
+                          Icons.description_outlined,
+                          asset.license.label,
+                        ),
+                      ],
+                    ),
                     if (asset.onchain) ...[
                       SizedBox(height: 6 * s),
                       DecoratedBox(
@@ -119,16 +143,25 @@ class MarketAssetCard extends StatelessWidget {
                         ),
                         child: Padding(
                           padding: EdgeInsets.symmetric(
-                              horizontal: 8 * s, vertical: 4 * s),
-                          child: const Row(children: [
-                            Icon(Icons.link_rounded,
-                                size: 14, color: RefTokens.successInk),
-                            SizedBox(width: 5),
-                            Flexible(
-                              child: AppText.labelSM('Đã đăng ký on-chain',
-                                  color: RefTokens.successInk),
-                            ),
-                          ]),
+                            horizontal: 8 * s,
+                            vertical: 4 * s,
+                          ),
+                          child: const Row(
+                            children: [
+                              Icon(
+                                Icons.link_rounded,
+                                size: 14,
+                                color: RefTokens.successInk,
+                              ),
+                              SizedBox(width: 5),
+                              Flexible(
+                                child: AppText.labelSM(
+                                  'Đã đăng ký on-chain',
+                                  color: RefTokens.successInk,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -151,16 +184,18 @@ class _AssetMeta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: RefTokens.cardMeta),
-          const SizedBox(width: 4),
-          Flexible(
-            child: AppText(label,
-                style: AppTypography.labelSM,
-                weight: FontWeight.w400,
-                color: RefTokens.cardMeta),
-          ),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 13, color: RefTokens.cardMeta),
+      const SizedBox(width: 4),
+      Flexible(
+        child: AppText(
+          label,
+          style: AppTypography.labelSM,
+          weight: FontWeight.w400,
+          color: RefTokens.cardMeta,
+        ),
+      ),
+    ],
+  );
 }

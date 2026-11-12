@@ -22,26 +22,10 @@ class NftBanner extends StatelessWidget {
       child: const Stack(
         children: <Widget>[
           // Decorative cubes.
-          Positioned(
-            left: 16,
-            top: 24,
-            child: _Cube(size: 26),
-          ),
-          Positioned(
-            right: 24,
-            top: 30,
-            child: _Cube(size: 22),
-          ),
-          Positioned(
-            left: 32,
-            bottom: 24,
-            child: _Cube(size: 18),
-          ),
-          Positioned(
-            right: 28,
-            bottom: 26,
-            child: _Cube(size: 24),
-          ),
+          Positioned(left: 16, top: 24, child: _Cube(size: 26)),
+          Positioned(right: 24, top: 30, child: _Cube(size: 22)),
+          Positioned(left: 32, bottom: 24, child: _Cube(size: 18)),
+          Positioned(right: 28, bottom: 26, child: _Cube(size: 24)),
           // Central glowing hexagon.
           Center(child: NftHexagon(size: 130)),
         ],

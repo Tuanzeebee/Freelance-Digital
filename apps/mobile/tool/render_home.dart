@@ -18,12 +18,12 @@ void main() {
   testWidgets('Capture Home and its readable asset list', (tester) async {
     await loadAppFonts(tester);
     await tester.runAsync(() async {
-      await (FontLoader('MaterialIcons')
-            ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf')))
-          .load();
-      await (FontLoader('LucideHome')
-            ..addFont(rootBundle.load('assets/fonts/LucideHome.ttf')))
-          .load();
+      await (FontLoader(
+        'MaterialIcons',
+      )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+      await (FontLoader(
+        'LucideHome',
+      )..addFont(rootBundle.load('assets/fonts/LucideHome.ttf'))).load();
     });
     tester.view.devicePixelRatio = 1;
     tester.view.padding = const FakeViewPadding(top: 47, bottom: 34);
@@ -39,15 +39,17 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
       final router = createAppRouter(initialLocation: RouteNames.home);
       final boundaryKey = GlobalKey();
-      await tester.pumpWidget(RepaintBoundary(
-        key: boundaryKey,
-        child: MaterialApp.router(
-          key: ValueKey(name),
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.light(),
-          routerConfig: router,
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: boundaryKey,
+          child: MaterialApp.router(
+            key: ValueKey(name),
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.light(),
+            routerConfig: router,
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
       final images = tester.widgetList<Image>(find.byType(Image)).toList();
       await tester.runAsync(() async {
@@ -61,8 +63,9 @@ void main() {
         await tester.pumpAndSettle();
       }
       expect(tester.takeException(), isNull);
-      final boundary = boundaryKey.currentContext!.findRenderObject()!
-          as RenderRepaintBoundary;
+      final boundary =
+          boundaryKey.currentContext!.findRenderObject()!
+              as RenderRepaintBoundary;
       await tester.runAsync(() async {
         final image = await boundary.toImage(pixelRatio: 3);
         final bytes = await image.toByteData(format: ui.ImageByteFormat.png);

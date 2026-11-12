@@ -127,18 +127,20 @@ class OrdersPreview extends ChangeNotifier {
   static const paymentWindow = Duration(minutes: 15);
 
   List<Order> mine(OrderRole role) => [
-        for (final o in _orders)
-          if (o.role == role) o
-      ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    for (final o in _orders)
+      if (o.role == role) o,
+  ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
   Order? find(String? id) => _orders.where((o) => o.id == id).firstOrNull;
 
   /// Open order the buyer still has on [asset], so Buy resumes it.
   Order? openFor(MarketAsset asset) => _orders
-      .where((o) =>
-          o.role == OrderRole.buyer &&
-          o.asset.id == asset.id &&
-          o.status == OrderStatus.awaitingPayment)
+      .where(
+        (o) =>
+            o.role == OrderRole.buyer &&
+            o.asset.id == asset.id &&
+            o.status == OrderStatus.awaitingPayment,
+      )
       .firstOrNull;
 
   Order create(MarketAsset asset) {
@@ -222,11 +224,18 @@ class OrdersPreview extends ChangeNotifier {
         status: OrderStatus.claimWindow,
         fundedAt: paid,
         events: [
-          OrderEvent(OrderStatus.awaitingPayment, 'Bạn',
-              paid.subtract(const Duration(minutes: 4)),
-              anchorTx: '0x9f3c41d27ab08e55c1'),
-          OrderEvent(OrderStatus.claimWindow, 'Ngân hàng', paid,
-              anchorTx: '0x51e8a0b6c94d2f7a03'),
+          OrderEvent(
+            OrderStatus.awaitingPayment,
+            'Bạn',
+            paid.subtract(const Duration(minutes: 4)),
+            anchorTx: '0x9f3c41d27ab08e55c1',
+          ),
+          OrderEvent(
+            OrderStatus.claimWindow,
+            'Ngân hàng',
+            paid,
+            anchorTx: '0x51e8a0b6c94d2f7a03',
+          ),
         ],
       ),
       Order(
@@ -240,15 +249,24 @@ class OrdersPreview extends ChangeNotifier {
         fundedAt: now.subtract(const Duration(days: 11)),
         completedAt: now.subtract(const Duration(days: 9, hours: 2)),
         events: [
-          OrderEvent(OrderStatus.awaitingPayment, 'Bạn',
-              now.subtract(const Duration(days: 11, minutes: 6)),
-              anchorTx: '0x2b7d90ce1f4a6683ed'),
-          OrderEvent(OrderStatus.claimWindow, 'Ngân hàng',
-              now.subtract(const Duration(days: 11)),
-              anchorTx: '0x2b7d90ce1f4a6683ed'),
-          OrderEvent(OrderStatus.completed, 'Bạn',
-              now.subtract(const Duration(days: 9, hours: 2)),
-              anchorTx: '0xc06a3e17b85d94f212'),
+          OrderEvent(
+            OrderStatus.awaitingPayment,
+            'Bạn',
+            now.subtract(const Duration(days: 11, minutes: 6)),
+            anchorTx: '0x2b7d90ce1f4a6683ed',
+          ),
+          OrderEvent(
+            OrderStatus.claimWindow,
+            'Ngân hàng',
+            now.subtract(const Duration(days: 11)),
+            anchorTx: '0x2b7d90ce1f4a6683ed',
+          ),
+          OrderEvent(
+            OrderStatus.completed,
+            'Bạn',
+            now.subtract(const Duration(days: 9, hours: 2)),
+            anchorTx: '0xc06a3e17b85d94f212',
+          ),
         ],
       ),
       Order(
@@ -263,11 +281,17 @@ class OrdersPreview extends ChangeNotifier {
         caseNo: 'DSP-E5PL7',
         chatId: 'linhdao',
         events: [
-          OrderEvent(OrderStatus.claimWindow, 'Ngân hàng',
-              now.subtract(const Duration(days: 4)),
-              anchorTx: '0x7a14fd2093be6c58a1'),
-          OrderEvent(OrderStatus.disputed, 'Bạn',
-              now.subtract(const Duration(days: 1, hours: 9))),
+          OrderEvent(
+            OrderStatus.claimWindow,
+            'Ngân hàng',
+            now.subtract(const Duration(days: 4)),
+            anchorTx: '0x7a14fd2093be6c58a1',
+          ),
+          OrderEvent(
+            OrderStatus.disputed,
+            'Bạn',
+            now.subtract(const Duration(days: 1, hours: 9)),
+          ),
         ],
       ),
       Order(
@@ -279,10 +303,16 @@ class OrdersPreview extends ChangeNotifier {
         createdAt: now.subtract(const Duration(days: 17)),
         status: OrderStatus.expired,
         events: [
-          OrderEvent(OrderStatus.awaitingPayment, 'Bạn',
-              now.subtract(const Duration(days: 17))),
-          OrderEvent(OrderStatus.expired, 'Hệ thống',
-              now.subtract(const Duration(days: 17)).add(paymentWindow)),
+          OrderEvent(
+            OrderStatus.awaitingPayment,
+            'Bạn',
+            now.subtract(const Duration(days: 17)),
+          ),
+          OrderEvent(
+            OrderStatus.expired,
+            'Hệ thống',
+            now.subtract(const Duration(days: 17)).add(paymentWindow),
+          ),
         ],
       ),
       Order(
@@ -295,8 +325,12 @@ class OrdersPreview extends ChangeNotifier {
         status: OrderStatus.claimWindow,
         fundedAt: sold,
         events: [
-          OrderEvent(OrderStatus.claimWindow, 'Ngân hàng', sold,
-              anchorTx: '0xe43b9a71d06c25f8b4'),
+          OrderEvent(
+            OrderStatus.claimWindow,
+            'Ngân hàng',
+            sold,
+            anchorTx: '0xe43b9a71d06c25f8b4',
+          ),
         ],
       ),
       Order(
@@ -310,12 +344,18 @@ class OrdersPreview extends ChangeNotifier {
         fundedAt: now.subtract(const Duration(days: 23)),
         completedAt: now.subtract(const Duration(days: 16)),
         events: [
-          OrderEvent(OrderStatus.claimWindow, 'Ngân hàng',
-              now.subtract(const Duration(days: 23)),
-              anchorTx: '0x18cd5e2fa97b30d641'),
-          OrderEvent(OrderStatus.completed, 'Hệ thống',
-              now.subtract(const Duration(days: 16)),
-              anchorTx: '0x6f02b8d34e1ca97520'),
+          OrderEvent(
+            OrderStatus.claimWindow,
+            'Ngân hàng',
+            now.subtract(const Duration(days: 23)),
+            anchorTx: '0x18cd5e2fa97b30d641',
+          ),
+          OrderEvent(
+            OrderStatus.completed,
+            'Hệ thống',
+            now.subtract(const Duration(days: 16)),
+            anchorTx: '0x6f02b8d34e1ca97520',
+          ),
         ],
       ),
     ];

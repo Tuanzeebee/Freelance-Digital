@@ -11,33 +11,31 @@ import '../../data/job_preview.dart';
 
 extension ApplicationAppearance on JobApplicationStatus {
   IconData get icon => switch (this) {
-        JobApplicationStatus.review => HomeIcons.clock,
-        JobApplicationStatus.interview => HomeIcons.video,
-        JobApplicationStatus.offer => HomeIcons.circleCheck,
-        JobApplicationStatus.rejected => HomeIcons.circleX,
-      };
+    JobApplicationStatus.review => HomeIcons.clock,
+    JobApplicationStatus.interview => HomeIcons.video,
+    JobApplicationStatus.offer => HomeIcons.circleCheck,
+    JobApplicationStatus.rejected => HomeIcons.circleX,
+  };
 
   Color get ink => switch (this) {
-        JobApplicationStatus.review => AppColors.primary,
-        JobApplicationStatus.interview ||
-        JobApplicationStatus.offer =>
-          Color.alphaBlend(
-            AppColors.gradientDarkStart.withValues(alpha: .40),
-            AppColors.success,
-          ),
-        JobApplicationStatus.rejected => Color.alphaBlend(
-            AppColors.gradientDarkStart.withValues(alpha: .28),
-            AppColors.error,
-          ),
-      };
+    JobApplicationStatus.review => AppColors.primary,
+    JobApplicationStatus.interview ||
+    JobApplicationStatus.offer => Color.alphaBlend(
+      AppColors.gradientDarkStart.withValues(alpha: .40),
+      AppColors.success,
+    ),
+    JobApplicationStatus.rejected => Color.alphaBlend(
+      AppColors.gradientDarkStart.withValues(alpha: .28),
+      AppColors.error,
+    ),
+  };
 
   Color get tint => switch (this) {
-        JobApplicationStatus.review => AppColors.primary.withValues(alpha: .08),
-        JobApplicationStatus.interview ||
-        JobApplicationStatus.offer =>
-          AppColors.verifiedBg,
-        JobApplicationStatus.rejected => AppColors.error.withValues(alpha: .10),
-      };
+    JobApplicationStatus.review => AppColors.primary.withValues(alpha: .08),
+    JobApplicationStatus.interview ||
+    JobApplicationStatus.offer => AppColors.verifiedBg,
+    JobApplicationStatus.rejected => AppColors.error.withValues(alpha: .10),
+  };
 }
 
 class JobApplicationCard extends StatelessWidget {
@@ -85,8 +83,10 @@ class JobApplicationCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         DecoratedBox(
-          decoration:
-              BoxDecoration(color: status.tint, borderRadius: AppRadius.chip),
+          decoration: BoxDecoration(
+            color: status.tint,
+            borderRadius: AppRadius.chip,
+          ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
             child: _IconLabel(status.icon, status.label, color: status.ink),
@@ -122,65 +122,71 @@ class JobApplicationCard extends StatelessWidget {
         border: Border.all(color: AppColors.primary.withValues(alpha: .09)),
         boxShadow: AppShadows.card,
       ),
-      child: LayoutBuilder(builder: (context, constraints) {
-        final scale = MediaQuery.textScalerOf(context).scale(1);
-        final compact = constraints.maxWidth < 305 || scale > 1.25;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (compact) ...[
-              identity,
-              const SizedBox(height: 5),
-              Align(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final scale = MediaQuery.textScalerOf(context).scale(1);
+          final compact = constraints.maxWidth < 305 || scale > 1.25;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (compact) ...[
+                identity,
+                const SizedBox(height: 5),
+                Align(
                   alignment: AlignmentDirectional.centerEnd,
-                  child: statusBlock),
-            ] else
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: identity),
-                  const SizedBox(width: 5),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 116),
-                    child: statusBlock,
-                  ),
-                ],
-              ),
-            const SizedBox(height: 5),
-            JobApplicationMetadata(job: job),
-            const SizedBox(height: 5),
-            JobApplicationTags(skills: job.skills),
-            const SizedBox(height: 2),
-            if (withdraw == null)
-              detail
-            else
-              Row(
-                children: [
-                  Expanded(child: detail),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: TextButton.icon(
-                      onPressed: withdraw,
-                      icon: const Icon(HomeIcons.x, size: 16),
-                      label: const Text('Hủy ứng tuyển'),
-                      style: TextButton.styleFrom(
-                        backgroundColor: JobApplicationStatus.rejected.tint,
-                        foregroundColor: JobApplicationStatus.rejected.ink,
-                        minimumSize: const Size(44, 31),
-                        visualDensity: const VisualDensity(vertical: -1),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 7, vertical: 6),
-                        textStyle: AppTypography.labelMD,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: AppRadius.cardSM),
+                  child: statusBlock,
+                ),
+              ] else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: identity),
+                    const SizedBox(width: 5),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 116),
+                      child: statusBlock,
+                    ),
+                  ],
+                ),
+              const SizedBox(height: 5),
+              JobApplicationMetadata(job: job),
+              const SizedBox(height: 5),
+              JobApplicationTags(skills: job.skills),
+              const SizedBox(height: 2),
+              if (withdraw == null)
+                detail
+              else
+                Row(
+                  children: [
+                    Expanded(child: detail),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: TextButton.icon(
+                        onPressed: withdraw,
+                        icon: const Icon(HomeIcons.x, size: 16),
+                        label: const Text('Hủy ứng tuyển'),
+                        style: TextButton.styleFrom(
+                          backgroundColor: JobApplicationStatus.rejected.tint,
+                          foregroundColor: JobApplicationStatus.rejected.ink,
+                          minimumSize: const Size(44, 31),
+                          visualDensity: const VisualDensity(vertical: -1),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 6,
+                          ),
+                          textStyle: AppTypography.labelMD,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: AppRadius.cardSM,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-          ],
-        );
-      }),
+                  ],
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -219,9 +225,7 @@ class _EmployerMark extends StatelessWidget {
       ),
       child: SizedBox.square(
         dimension: 38,
-        child: Center(
-          child: Icon(icon, size: 23, color: AppColors.textOnDark),
-        ),
+        child: Center(child: Icon(icon, size: 23, color: AppColors.textOnDark)),
       ),
     );
   }
@@ -279,22 +283,22 @@ class JobApplicationTags extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Wrap(
-        spacing: 5,
-        runSpacing: 4,
-        children: [
-          for (final skill in skills)
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: .075),
-                borderRadius: AppRadius.chip,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                child: AppText.labelSM(skill, color: AppColors.primary),
-              ),
-            ),
-        ],
-      );
+    spacing: 5,
+    runSpacing: 4,
+    children: [
+      for (final skill in skills)
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: AppColors.primary.withValues(alpha: .075),
+            borderRadius: AppRadius.chip,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+            child: AppText.labelSM(skill, color: AppColors.primary),
+          ),
+        ),
+    ],
+  );
 }
 
 class _IconLabel extends StatelessWidget {
@@ -306,11 +310,11 @@ class _IconLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: color, size: 13),
-          const SizedBox(width: 4),
-          Flexible(child: AppText.labelSM(label, color: color)),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, color: color, size: 13),
+      const SizedBox(width: 4),
+      Flexible(child: AppText.labelSM(label, color: color)),
+    ],
+  );
 }

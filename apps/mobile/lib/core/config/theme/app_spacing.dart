@@ -18,8 +18,10 @@ class AppSpacing {
   static const double screenH = 20;
 
   /// Default card internal padding.
-  static const EdgeInsets cardPadding =
-      EdgeInsets.symmetric(horizontal: 16, vertical: 14);
+  static const EdgeInsets cardPadding = EdgeInsets.symmetric(
+    horizontal: 16,
+    vertical: 14,
+  );
 
   /// Gap between top-level sections on a screen.
   static const double sectionGap = 24;

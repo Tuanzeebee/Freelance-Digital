@@ -23,10 +23,11 @@ void main() {
   for (final size in [
     const Size(320, 568),
     const Size(360, 780),
-    const Size(430, 932)
+    const Size(430, 932),
   ]) {
-    testWidgets('Welcome has balanced copy, dots and CTA at $size',
-        (tester) async {
+    testWidgets('Welcome has balanced copy, dots and CTA at $size', (
+      tester,
+    ) async {
       await _pump(tester, size, const OnboardingScreen());
       final heading = find.text('Nơi tài sản số\ncủa bạn có giá trị\nthật sự');
       final padding = tester.widget<Padding>(
@@ -34,16 +35,21 @@ void main() {
       );
       final copy = tester.getRect(find.byWidget(padding.child!));
       expect(copy.center.dx, closeTo(size.width / 2, 0.01));
-      expect(tester.getRect(find.byType(PaginationDots)).center.dx,
-          closeTo(size.width / 2, 0.01));
-      expect(tester.getRect(find.byType(FilledButton)).center.dx,
-          closeTo(size.width / 2, 0.01));
+      expect(
+        tester.getRect(find.byType(PaginationDots)).center.dx,
+        closeTo(size.width / 2, 0.01),
+      );
+      expect(
+        tester.getRect(find.byType(FilledButton)).center.dx,
+        closeTo(size.width / 2, 0.01),
+      );
       expect(find.byType(Scrollable), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Home balances panels and aligns logo with content at $size',
-        (tester) async {
+    testWidgets('Home balances panels and aligns logo with content at $size', (
+      tester,
+    ) async {
       await _pump(tester, size, const HomeScreen());
       final hero = tester.getRect(find.byType(HeroCard));
       final shortcuts = tester.getRect(find.byType(FeatureShortcuts));
@@ -56,22 +62,28 @@ void main() {
     });
 
     testWidgets(
-        'Product aligns gallery, content, header and purchase bar at $size',
-        (tester) async {
-      await _pump(tester, size, const ProjectDetailScreen());
-      final media = tester.getRect(find.byType(ProductMedia).first);
-      final title = tester.getRect(find
-          .text('Bộ mã nguồn website bán hàng\nhiện đại (Laravel + Vue.js)'));
-      expect(media.center.dx, closeTo(size.width / 2, 0.01));
-      expect(title.center.dx, closeTo(size.width / 2, 0.01));
-      expect(media.left, closeTo(title.left, 0.01));
-      final back = tester.getRect(find.byTooltip('Quay lại'));
-      final share = tester.getRect(find.byTooltip('Chia sẻ'));
-      expect(back.left, closeTo(size.width - share.right, 0.01));
-      final message = tester.getRect(find.byTooltip('Nhắn tin'));
-      final buy = tester.getRect(find.widgetWithText(FilledButton, 'Mua ngay'));
-      expect(message.left, closeTo(size.width - buy.right, 0.01));
-      expect(tester.takeException(), isNull);
-    });
+      'Product aligns gallery, content, header and purchase bar at $size',
+      (tester) async {
+        await _pump(tester, size, const ProjectDetailScreen());
+        final media = tester.getRect(find.byType(ProductMedia).first);
+        final title = tester.getRect(
+          find.text(
+            'Bộ mã nguồn website bán hàng\nhiện đại (Laravel + Vue.js)',
+          ),
+        );
+        expect(media.center.dx, closeTo(size.width / 2, 0.01));
+        expect(title.center.dx, closeTo(size.width / 2, 0.01));
+        expect(media.left, closeTo(title.left, 0.01));
+        final back = tester.getRect(find.byTooltip('Quay lại'));
+        final share = tester.getRect(find.byTooltip('Chia sẻ'));
+        expect(back.left, closeTo(size.width - share.right, 0.01));
+        final message = tester.getRect(find.byTooltip('Nhắn tin'));
+        final buy = tester.getRect(
+          find.widgetWithText(FilledButton, 'Mua ngay'),
+        );
+        expect(message.left, closeTo(size.width - buy.right, 0.01));
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 }

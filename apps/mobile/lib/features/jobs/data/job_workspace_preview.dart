@@ -7,13 +7,13 @@ typedef SuggestedJob = ({
   JobPreview job,
   int score,
   int daysAgo,
-  int applicants
+  int applicants,
 });
 
 String budgetInput(int value) => value.toString().replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (_) => ',',
-    );
+  RegExp(r'\B(?=(\d{3})+(?!\d))'),
+  (_) => ',',
+);
 
 enum ManagedJobStatus {
   open('Đang nhận proposal'),
@@ -27,8 +27,16 @@ enum ManagedJobStatus {
 enum ProposalStatus { pending, accepted, declined }
 
 class PreviewProposal {
-  const PreviewProposal(this.name, this.avatar, this.price, this.days,
-      this.rating, this.reviews, this.skills, this.intro);
+  const PreviewProposal(
+    this.name,
+    this.avatar,
+    this.price,
+    this.days,
+    this.rating,
+    this.reviews,
+    this.skills,
+    this.intro,
+  );
 
   final String name, avatar, price, rating, intro;
   final int days, reviews;
@@ -108,7 +116,10 @@ class JobWorkspacePreview extends ChangeNotifier {
     _jobs.insert(
       0,
       ManagedJob(
-          id: 'draft-${++_nextDraftId}', job: job, postedAt: DateTime.now()),
+        id: 'draft-${++_nextDraftId}',
+        job: job,
+        postedAt: DateTime.now(),
+      ),
     );
     notifyListeners();
   }
@@ -125,8 +136,9 @@ class JobWorkspacePreview extends ChangeNotifier {
   void decide(ManagedJob job, PreviewProposal proposal, ProposalStatus status) {
     if (job.status != ManagedJobStatus.open) return;
     if (status == ProposalStatus.accepted) {
-      job._decisions
-          .removeWhere((_, value) => value == ProposalStatus.accepted);
+      job._decisions.removeWhere(
+        (_, value) => value == ProposalStatus.accepted,
+      );
       job.selected = proposal;
     } else if (status == ProposalStatus.declined && job.selected == proposal) {
       job.selected = null;
@@ -156,7 +168,8 @@ class JobWorkspacePreview extends ChangeNotifier {
         minimumVnd: 30000000,
         duration: '6–10 tuần',
         skills: ['Solidity', 'React', 'Node.js', 'Web3', 'Smart Contract'],
-        description: 'Xây dựng marketplace NFT hoàn chỉnh với smart contract, '
+        description:
+            'Xây dựng marketplace NFT hoàn chỉnh với smart contract, '
             'ví tích hợp và giao diện hiện đại. Ưu tiên team có kinh nghiệm về Web3.',
         icon: Icons.token_outlined,
         matched: true,
@@ -193,7 +206,8 @@ class JobWorkspacePreview extends ChangeNotifier {
         minimumVnd: 25000000,
         duration: '2–4 tuần',
         skills: ['Solidity', 'Security', 'Blockchain', 'DeFi'],
-        description: 'Kiểm tra, audit và tối ưu smart contract cho dự án DeFi. '
+        description:
+            'Kiểm tra, audit và tối ưu smart contract cho dự án DeFi. '
             'Ưu tiên ứng viên có kinh nghiệm bảo mật.',
         category: 'Blockchain',
         icon: Icons.verified_user_outlined,
@@ -208,31 +222,34 @@ class JobWorkspacePreview extends ChangeNotifier {
 
   static const _proposals = [
     PreviewProposal(
-        'Nguyễn Minh Khoa',
-        'khoa',
-        '37,5 triệu ₫',
-        20,
-        '4.9',
-        42,
-        ['Solidity', 'React', 'Node.js', 'Web3'],
-        'Chào anh/chị, tôi có kinh nghiệm xây dựng NFT marketplace và tích hợp ví.'),
+      'Nguyễn Minh Khoa',
+      'khoa',
+      '37,5 triệu ₫',
+      20,
+      '4.9',
+      42,
+      ['Solidity', 'React', 'Node.js', 'Web3'],
+      'Chào anh/chị, tôi có kinh nghiệm xây dựng NFT marketplace và tích hợp ví.',
+    ),
     PreviewProposal(
-        'Trần Thị Mai',
-        'mai',
-        '30 triệu ₫',
-        18,
-        '4.8',
-        28,
-        ['Web3', 'Next.js', 'Smart Contract', 'UI/UX'],
-        'Tôi từng triển khai ba dự án NFT marketplace và có thể bàn giao theo giai đoạn.'),
+      'Trần Thị Mai',
+      'mai',
+      '30 triệu ₫',
+      18,
+      '4.8',
+      28,
+      ['Web3', 'Next.js', 'Smart Contract', 'UI/UX'],
+      'Tôi từng triển khai ba dự án NFT marketplace và có thể bàn giao theo giai đoạn.',
+    ),
     PreviewProposal(
-        'Lê Hoàng Nam',
-        'nam',
-        '45 triệu ₫',
-        25,
-        '4.7',
-        36,
-        ['Solidity', 'Blockchain', 'React', 'AWS'],
-        'Đề xuất giải pháp full-stack với bảo mật và khả năng mở rộng.'),
+      'Lê Hoàng Nam',
+      'nam',
+      '45 triệu ₫',
+      25,
+      '4.7',
+      36,
+      ['Solidity', 'Blockchain', 'React', 'AWS'],
+      'Đề xuất giải pháp full-stack với bảo mật và khả năng mở rộng.',
+    ),
   ];
 }

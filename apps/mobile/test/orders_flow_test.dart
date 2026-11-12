@@ -13,21 +13,26 @@ import 'package:freelance_digital_mobile/shared/widgets/prova_logo.dart';
 
 final _start = DateTime(2026, 11, 8, 20, 30);
 
-Future<GoRouter> _pump(WidgetTester tester, String location,
-    {OrdersPreview? orders,
-    Size size = const Size(393, 852),
-    double text = 1}) async {
+Future<GoRouter> _pump(
+  WidgetTester tester,
+  String location, {
+  OrdersPreview? orders,
+  Size size = const Size(393, 852),
+  double text = 1,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   tester.platformDispatcher.textScaleFactorTestValue = text;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   final router = createAppRouter(
-      initialLocation: location,
-      orders: orders ?? OrdersPreview(clock: () => _start));
+    initialLocation: location,
+    orders: orders ?? OrdersPreview(clock: () => _start),
+  );
   addTearDown(router.dispose);
   await tester.pumpWidget(
-      MaterialApp.router(theme: AppTheme.light(), routerConfig: router));
+    MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+  );
   await tester.pumpAndSettle();
   return router;
 }
@@ -43,13 +48,19 @@ class _EmptyOrders extends OrdersPreview {
 void main() {
   test('time formatters', () {
     expect(formatCountdown(const Duration(minutes: 14, seconds: 52)), '14:52');
-    expect(formatCountdown(const Duration(hours: 1, minutes: 4, seconds: 9)),
-        '1:04:09');
+    expect(
+      formatCountdown(const Duration(hours: 1, minutes: 4, seconds: 9)),
+      '1:04:09',
+    );
     expect(formatCountdown(const Duration(seconds: -3)), '0:00');
-    expect(formatRemaining(const Duration(days: 4, hours: 20, minutes: 5)),
-        '4 ngày 20 giờ');
-    expect(formatRemaining(const Duration(hours: 3, minutes: 12)),
-        '3 giờ 12 phút');
+    expect(
+      formatRemaining(const Duration(days: 4, hours: 20, minutes: 5)),
+      '4 ngày 20 giờ',
+    );
+    expect(
+      formatRemaining(const Duration(hours: 3, minutes: 12)),
+      '3 giờ 12 phút',
+    );
     expect(formatRemaining(const Duration(minutes: 8)), '8 phút');
     expect(formatRemaining(const Duration(seconds: 20)), 'dưới 1 phút');
     expect(formatDate(DateTime(2026, 3, 5)), '05/03/2026');
@@ -86,20 +97,24 @@ void main() {
       OrderStatus.disputed,
     ]);
     expect(
-        orders.mine(OrderRole.seller).every((o) => o.role == OrderRole.seller),
-        isTrue);
+      orders.mine(OrderRole.seller).every((o) => o.role == OrderRole.seller),
+      isTrue,
+    );
   });
 
-  testWidgets('Buy now creates a VietQR order, pays and opens the order',
-      (tester) async {
+  testWidgets('Buy now creates a VietQR order, pays and opens the order', (
+    tester,
+  ) async {
     String? copied;
-    tester.binding.defaultBinaryMessenger
-        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-      if (call.method == 'Clipboard.setData') {
-        copied = (call.arguments as Map)['text'] as String;
-      }
-      return null;
-    });
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
     final router = await _pump(tester, RouteNames.projectDetail);
     await tester.tap(find.text('Mua ngay'));
     await tester.pumpAndSettle();
@@ -119,14 +134,20 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     final details = find.text('Thông tin chuyển khoản mẫu');
-    await tester.scrollUntilVisible(details.hitTestable(), 180,
-        scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(
+      details.hitTestable(),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(details);
     await tester.pumpAndSettle();
     expect(find.text('MB Bank'), findsOneWidget);
     final copyAccount = find.byTooltip('Sao chép số tài khoản').hitTestable();
-    await tester.scrollUntilVisible(copyAccount, 200,
-        scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(
+      copyAccount,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(copyAccount);
     await tester.pumpAndSettle();
     expect(find.text('Đã sao chép số tài khoản'), findsOneWidget);
@@ -154,8 +175,11 @@ void main() {
 
   testWidgets('An unpaid order expires and can be recreated', (tester) async {
     var now = _start;
-    await _pump(tester, RouteNames.checkoutPath('a2'),
-        orders: OrdersPreview(clock: () => now));
+    await _pump(
+      tester,
+      RouteNames.checkoutPath('a2'),
+      orders: OrdersPreview(clock: () => now),
+    );
     await tester.tap(find.text('Tạo mã thanh toán'));
     await tester.pumpAndSettle();
     now = now.add(const Duration(minutes: 3, seconds: 8));
@@ -169,30 +193,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SampleQr), findsOneWidget);
 
-    await tester.scrollUntilVisible(find.text('Huỷ đơn'), 200,
-        scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(
+      find.text('Huỷ đơn'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Huỷ đơn'));
     await tester.pumpAndSettle();
     expect(find.text('Bạn đã huỷ đơn này'), findsOneWidget);
   });
 
-  testWidgets('Reopening checkout resumes the same payment and reference code',
-      (tester) async {
-    final orders = OrdersPreview(clock: () => _start);
-    final order = orders.create(_asset('a1'));
-    await _pump(tester, RouteNames.checkoutPath('a1'), orders: orders);
-    expect(tester.widget<SampleQr>(find.byType(SampleQr)).seed, order.code);
-    expect(find.text(order.code), findsWidgets);
-    expect(find.text('Tạo mã thanh toán'), findsNothing);
-    expect(find.text('Tôi đã chuyển khoản'), findsOneWidget);
-    expect(orders.openFor(_asset('a1')), same(order));
-  });
+  testWidgets(
+    'Reopening checkout resumes the same payment and reference code',
+    (tester) async {
+      final orders = OrdersPreview(clock: () => _start);
+      final order = orders.create(_asset('a1'));
+      await _pump(tester, RouteNames.checkoutPath('a1'), orders: orders);
+      expect(tester.widget<SampleQr>(find.byType(SampleQr)).seed, order.code);
+      expect(find.text(order.code), findsWidgets);
+      expect(find.text('Tạo mã thanh toán'), findsNothing);
+      expect(find.text('Tôi đã chuyển khoản'), findsOneWidget);
+      expect(orders.openFor(_asset('a1')), same(order));
+    },
+  );
 
-  testWidgets('Buyer disputes with a reason of at least 10 characters',
-      (tester) async {
+  testWidgets('Buyer disputes with a reason of at least 10 characters', (
+    tester,
+  ) async {
     await _pump(tester, RouteNames.orderDetailPath('o1'));
-    expect(find.text('Dashboard Admin Template (React + Tailwind)'),
-        findsOneWidget);
+    expect(
+      find.text('Dashboard Admin Template (React + Tailwind)'),
+      findsOneWidget,
+    );
     expect(find.textContaining('xác nhận đã nhận trước'), findsOneWidget);
     await tester.tap(find.text('Khiếu nại'));
     await tester.pumpAndSettle();
@@ -201,8 +233,10 @@ void main() {
     FilledButton send() =>
         tester.widget(find.widgetWithText(FilledButton, 'Gửi khiếu nại'));
     expect(send().onPressed, isNull);
-    await tester.enterText(find.byKey(const Key('dispute-reason')),
-        'Thiếu thư mục backend trong gói');
+    await tester.enterText(
+      find.byKey(const Key('dispute-reason')),
+      'Thiếu thư mục backend trong gói',
+    );
     await tester.pump();
     expect(send().onPressed, isNotNull);
     await tester.tap(find.text('Gửi khiếu nại'));
@@ -211,44 +245,55 @@ void main() {
     expect(find.textContaining('DSP-7K2Q9'), findsWidgets);
   });
 
-  testWidgets('Order detail shows the timeline and copies the order reference',
-      (tester) async {
-    String? copied;
-    final messenger = tester.binding.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-      if (call.method == 'Clipboard.setData') {
-        copied = (call.arguments as Map)['text'] as String;
-      }
-      return null;
-    });
-    addTearDown(() =>
-        messenger.setMockMethodCallHandler(SystemChannels.platform, null));
-    final orders = OrdersPreview(clock: () => _start);
-    final order = orders.find('o1')!;
-    await _pump(tester, RouteNames.orderDetailPath(order.id), orders: orders);
-    expect(find.byType(ProvaWordmark), findsOneWidget);
-    expect(find.text('Kết thúc'), findsOneWidget);
-    expect(find.textContaining(formatDate(order.claimWindowEndsAt!)),
-        findsOneWidget);
-    final copy = find.byTooltip('Sao chép mã đơn');
-    expect(copy, findsNWidgets(2));
-    await tester.tap(copy.first);
-    await tester.pumpAndSettle();
-    expect(copied, order.code);
-    final paid = find.text('Đã thanh toán').hitTestable();
-    await tester.scrollUntilVisible(paid, 180,
-        scrollable: find.byType(Scrollable).first);
-    expect(paid, findsOneWidget);
-  });
+  testWidgets(
+    'Order detail shows the timeline and copies the order reference',
+    (tester) async {
+      String? copied;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      final orders = OrdersPreview(clock: () => _start);
+      final order = orders.find('o1')!;
+      await _pump(tester, RouteNames.orderDetailPath(order.id), orders: orders);
+      expect(find.byType(ProvaWordmark), findsOneWidget);
+      expect(find.text('Kết thúc'), findsOneWidget);
+      expect(
+        find.textContaining(formatDate(order.claimWindowEndsAt!)),
+        findsOneWidget,
+      );
+      final copy = find.byTooltip('Sao chép mã đơn');
+      expect(copy, findsNWidgets(2));
+      await tester.tap(copy.first);
+      await tester.pumpAndSettle();
+      expect(copied, order.code);
+      final paid = find.text('Đã thanh toán').hitTestable();
+      await tester.scrollUntilVisible(
+        paid,
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(paid, findsOneWidget);
+    },
+  );
 
-  testWidgets('Order chat opens the actual seller and keeps the local thread',
-      (tester) async {
+  testWidgets('Order chat opens the actual seller and keeps the local thread', (
+    tester,
+  ) async {
     await _pump(tester, RouteNames.orderDetailPath('o1'));
     await tester.tap(find.byTooltip('Nhắn người bán'));
     await tester.pumpAndSettle();
     expect(find.text('Pixel Hub'), findsOneWidget);
-    expect(find.text('Dashboard Admin Template (React + Tailwind)'),
-        findsOneWidget);
+    expect(
+      find.text('Dashboard Admin Template (React + Tailwind)'),
+      findsOneWidget,
+    );
 
     const message = 'Bạn gửi giúp mình hướng dẫn cài đặt nhé';
     await tester.enterText(find.byType(TextField), message);
@@ -265,8 +310,11 @@ void main() {
 
   testWidgets('Profile lists orders by role and opens a sale', (tester) async {
     final router = await _pump(tester, RouteNames.profile);
-    await tester.scrollUntilVisible(find.text('Đơn hàng'), 200,
-        scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(
+      find.text('Đơn hàng'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Đơn hàng'));
     await tester.pumpAndSettle();
     expect(find.text('Đơn hàng của tôi'), findsOneWidget);
@@ -300,45 +348,58 @@ void main() {
     expect(router.state.uri.path, RouteNames.profile);
   });
 
-  testWidgets('Order list updates its badge and keeps the order detail link',
-      (tester) async {
+  testWidgets('Order list updates its badge and keeps the order detail link', (
+    tester,
+  ) async {
     final orders = OrdersPreview(clock: () => _start);
     final router = await _pump(tester, RouteNames.orders, orders: orders);
     orders.confirm(orders.find('o1')!);
     await tester.pumpAndSettle();
     expect(find.text('Chờ xác nhận'), findsNothing);
     final first = find.byKey(const ValueKey('o1'));
-    expect(find.descendant(of: first, matching: find.text('Hoàn thành')),
-        findsOneWidget);
-    expect(find.descendant(of: first, matching: find.text('890.000đ')),
-        findsOneWidget);
+    expect(
+      find.descendant(of: first, matching: find.text('Hoàn thành')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: first, matching: find.text('890.000đ')),
+      findsOneWidget,
+    );
     await tester.tap(first);
     await tester.pumpAndSettle();
     expect(router.state.uri.path, RouteNames.orderDetailPath('o1'));
   });
 
-  testWidgets('Empty orders show the relevant message and link to Marketplace',
-      (tester) async {
-    final router =
-        await _pump(tester, RouteNames.orders, orders: _EmptyOrders());
-    expect(find.text('Chưa có đơn mua nào'), findsOneWidget);
-    await tester.tap(find.text('Đã bán'));
-    await tester.pumpAndSettle();
-    expect(find.text('Chưa có đơn bán nào'), findsOneWidget);
-    expect(find.text('Mở Marketplace'), findsNothing);
-    await tester.tap(find.text('Đã mua'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Mở Marketplace'));
-    await tester.pumpAndSettle();
-    expect(router.state.uri.path, RouteNames.marketplace);
-  });
+  testWidgets(
+    'Empty orders show the relevant message and link to Marketplace',
+    (tester) async {
+      final router = await _pump(
+        tester,
+        RouteNames.orders,
+        orders: _EmptyOrders(),
+      );
+      expect(find.text('Chưa có đơn mua nào'), findsOneWidget);
+      await tester.tap(find.text('Đã bán'));
+      await tester.pumpAndSettle();
+      expect(find.text('Chưa có đơn bán nào'), findsOneWidget);
+      expect(find.text('Mở Marketplace'), findsNothing);
+      await tester.tap(find.text('Đã mua'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mở Marketplace'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, RouteNames.marketplace);
+    },
+  );
 
-  testWidgets('A paid on-chain asset links to its NFT ownership',
-      (tester) async {
+  testWidgets('A paid on-chain asset links to its NFT ownership', (
+    tester,
+  ) async {
     final router = await _pump(tester, RouteNames.orderDetailPath('o1'));
     await tester.scrollUntilVisible(
-        find.text('Xem quyền sở hữu NFT').hitTestable(), 200,
-        scrollable: find.byType(Scrollable).first);
+      find.text('Xem quyền sở hữu NFT').hitTestable(),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Xem quyền sở hữu NFT'));
     await tester.pumpAndSettle();
     expect(router.state.uri.path, RouteNames.nftOwnership);
@@ -358,8 +419,9 @@ void main() {
     RouteNames.orderDetailPath('o3'),
     RouteNames.orders,
   ]) {
-    testWidgets('No overflow on $location at 320×568 with 1.5× text',
-        (tester) async {
+    testWidgets('No overflow on $location at 320×568 with 1.5× text', (
+      tester,
+    ) async {
       await _pump(tester, location, size: const Size(320, 568), text: 1.5);
       tester.view.padding = const FakeViewPadding(top: 47, bottom: 34);
       await tester.pump();
@@ -367,8 +429,10 @@ void main() {
         await tester.tap(find.text('Tạo mã thanh toán'));
         await tester.pumpAndSettle();
         final qr = find.byType(SampleQr);
-        expect(tester.getBottomLeft(qr).dy,
-            lessThan(tester.getTopLeft(find.text('Số tiền')).dy));
+        expect(
+          tester.getBottomLeft(qr).dy,
+          lessThan(tester.getTopLeft(find.text('Số tiền')).dy),
+        );
         await tester.scrollUntilVisible(
           find.byTooltip('Sao chép nội dung chuyển khoản').hitTestable(),
           150,

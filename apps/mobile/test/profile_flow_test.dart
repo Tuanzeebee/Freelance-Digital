@@ -12,17 +12,19 @@ Future<void> _pump(WidgetTester tester, {String path = RouteNames.home}) async {
   addTearDown(tester.view.reset);
   final router = createAppRouter(initialLocation: path);
   addTearDown(router.dispose);
-  await tester.pumpWidget(MaterialApp.router(
-    routerConfig: router,
-    theme: AppTheme.light(),
-    builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(
-        textScaler: const TextScaler.linear(1.5),
-        padding: const EdgeInsets.only(top: 24, bottom: 24),
+  await tester.pumpWidget(
+    MaterialApp.router(
+      routerConfig: router,
+      theme: AppTheme.light(),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: const TextScaler.linear(1.5),
+          padding: const EdgeInsets.only(top: 24, bottom: 24),
+        ),
+        child: child!,
       ),
-      child: child!,
     ),
-  ));
+  );
   await tester.pumpAndSettle();
 }
 
@@ -35,8 +37,9 @@ Future<void> _tapText(WidgetTester tester, String text) async {
 }
 
 void main() {
-  testWidgets('Account opens own profile and shows saved edits',
-      (tester) async {
+  testWidgets('Account opens own profile and shows saved edits', (
+    tester,
+  ) async {
     await _pump(tester);
     await _tapText(tester, 'Tài khoản');
     expect(find.text('Hồ sơ cá nhân'), findsOneWidget);
@@ -63,8 +66,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Public profile follows and opens the matching portfolio',
-      (tester) async {
+  testWidgets('Public profile follows and opens the matching portfolio', (
+    tester,
+  ) async {
     await _pump(tester, path: '/profiles/linhdao');
     expect(find.text('Hồ sơ người dùng'), findsOneWidget);
     expect(find.text('linhdao'), findsOneWidget);
@@ -83,8 +87,9 @@ void main() {
     expect(find.text('Avalanche Fuji'), findsOneWidget);
   });
 
-  testWidgets('Account tab lists settings and pushed pages return to it',
-      (tester) async {
+  testWidgets('Account tab lists settings and pushed pages return to it', (
+    tester,
+  ) async {
     await _pump(tester, path: RouteNames.profile);
     expect(find.byTooltip('Quay lại'), findsNothing);
     await _tapText(tester, 'Hồ sơ công khai mẫu (Linh Đào)');

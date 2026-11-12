@@ -57,10 +57,11 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
       final sent = await auth.sendCode(_email.text.trim());
       if (mounted) {
         authUnavailable(
-            context,
-            sent
-                ? 'Đã gửi mã xác thực đến email của bạn.'
-                : auth.error ?? 'Chưa gửi được mã xác thực.');
+          context,
+          sent
+              ? 'Đã gửi mã xác thực đến email của bạn.'
+              : auth.error ?? 'Chưa gửi được mã xác thực.',
+        );
       }
       return;
     }
@@ -82,7 +83,9 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
     if (auth != null) {
       final wasMfa = auth.needsMfa;
       final verified = await auth.verifyCode(
-          _email.text.trim(), _digits.map((c) => c.text).join());
+        _email.text.trim(),
+        _digits.map((c) => c.text).join(),
+      );
       if (!mounted) return;
       if (verified) {
         await completeSignIn(context, auth);
@@ -91,7 +94,8 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
           digit.clear();
         }
         setState(
-            () => _otpError = 'Nhập mã 6 số từ ứng dụng xác thực của bạn.');
+          () => _otpError = 'Nhập mã 6 số từ ứng dụng xác thực của bạn.',
+        );
       } else {
         setState(() => _otpError = auth.error);
       }
@@ -108,9 +112,11 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
       }
       return;
     }
-    for (int offset = 0;
-        offset < value.length && index + offset < 6;
-        offset++) {
+    for (
+      int offset = 0;
+      offset < value.length && index + offset < 6;
+      offset++
+    ) {
       final controller = _digits[index + offset];
       controller.text = value[offset];
       controller.selection = const TextSelection.collapsed(offset: 1);
@@ -124,103 +130,123 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
 
   @override
   Widget build(BuildContext context) => AuthOptionScaffold(
-        page: AuthOptionPage.email,
-        body: (context, scale) => Form(
-            key: _form,
-            child: Column(children: [
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: 10 * scale),
+    page: AuthOptionPage.email,
+    body: (context, scale) => Form(
+      key: _form,
+      child: Column(
+        children: [
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 10 * scale),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Đăng nhập bằng Email',
+                  style: authText(24, weight: FontWeight.w700, height: 1.2),
+                ),
+                SizedBox(height: 8 * scale),
+                Text(
+                  'Nhập email để nhận mã xác thực',
+                  style: authText(14, color: const Color(0xFF7B8AA8)),
+                ),
+                SizedBox(height: 24 * scale),
+                Text(
+                  'Email của bạn',
+                  style: authText(14, weight: FontWeight.w500),
+                ),
+                SizedBox(height: 7 * scale),
+                TextFormField(
+                  key: const Key('auth-email'),
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.done,
+                  autofillHints: const [AutofillHints.email],
+                  autocorrect: false,
+                  style: authText(15),
+                  onFieldSubmitted: (_) => _send(),
+                  validator: (value) =>
+                      RegExp(
+                        r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                      ).hasMatch((value ?? '').trim())
+                      ? null
+                      : 'Vui lòng nhập email hợp lệ.',
+                  decoration: InputDecoration(
+                    hintText: 'nguyenvanan@example.com',
+                    hintStyle: authText(15),
+                    filled: true,
+                    fillColor: Colors.white,
+                    prefixIcon: Icon(
+                      Icons.mail_outline_rounded,
+                      size: 21 * scale,
+                      color: const Color(0xFF536987),
+                    ),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 14 * scale,
+                      vertical: 13 * scale,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(11 * scale),
+                      borderSide: const BorderSide(color: Color(0xFFDAE3F1)),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(11 * scale),
+                      borderSide: const BorderSide(color: Color(0xFF005BFF)),
+                    ),
+                    errorBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(11 * scale),
+                      borderSide: const BorderSide(color: Colors.red),
+                    ),
+                  ),
+                ),
+                SizedBox(height: 19 * scale),
+                authAction(scale, 'Gửi mã OTP', _send),
+              ],
+            ),
+          ),
+          SizedBox(height: 32 * scale),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                padding: EdgeInsets.fromLTRB(
+                  16 * scale,
+                  28 * scale,
+                  16 * scale,
+                  16 * scale,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(21 * scale),
+                  border: Border.all(color: const Color(0xFFEBF0F7)),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x080C2850),
+                      blurRadius: 16,
+                      offset: Offset(0, 3),
+                    ),
+                  ],
+                ),
                 child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Đăng nhập bằng Email',
-                          style: authText(24,
-                              weight: FontWeight.w700, height: 1.2)),
-                      SizedBox(height: 8 * scale),
-                      Text('Nhập email để nhận mã xác thực',
-                          style: authText(14, color: const Color(0xFF7B8AA8))),
-                      SizedBox(height: 24 * scale),
-                      Text('Email của bạn',
-                          style: authText(14, weight: FontWeight.w500)),
-                      SizedBox(height: 7 * scale),
-                      TextFormField(
-                        key: const Key('auth-email'),
-                        controller: _email,
-                        keyboardType: TextInputType.emailAddress,
-                        textInputAction: TextInputAction.done,
-                        autofillHints: const [AutofillHints.email],
-                        autocorrect: false,
-                        style: authText(
-                          15,
-                        ),
-                        onFieldSubmitted: (_) => _send(),
-                        validator: (value) =>
-                            RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
-                                    .hasMatch((value ?? '').trim())
-                                ? null
-                                : 'Vui lòng nhập email hợp lệ.',
-                        decoration: InputDecoration(
-                          hintText: 'nguyenvanan@example.com',
-                          hintStyle: authText(
-                            15,
-                          ),
-                          filled: true,
-                          fillColor: Colors.white,
-                          prefixIcon: Icon(Icons.mail_outline_rounded,
-                              size: 21 * scale, color: const Color(0xFF536987)),
-                          contentPadding: EdgeInsets.symmetric(
-                              horizontal: 14 * scale, vertical: 13 * scale),
-                          enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(11 * scale),
-                              borderSide:
-                                  const BorderSide(color: Color(0xFFDAE3F1))),
-                          focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(11 * scale),
-                              borderSide:
-                                  const BorderSide(color: Color(0xFF005BFF))),
-                          errorBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(11 * scale),
-                              borderSide: const BorderSide(color: Colors.red)),
-                        ),
-                      ),
-                      SizedBox(height: 19 * scale),
-                      authAction(scale, 'Gửi mã OTP', _send),
-                    ]),
-              ),
-              SizedBox(height: 32 * scale),
-              Stack(clipBehavior: Clip.none, children: [
-                Container(
-                  padding: EdgeInsets.fromLTRB(
-                      16 * scale, 28 * scale, 16 * scale, 16 * scale),
-                  decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(21 * scale),
-                      border: Border.all(color: const Color(0xFFEBF0F7)),
-                      boxShadow: const [
-                        BoxShadow(
-                            color: Color(0x080C2850),
-                            blurRadius: 16,
-                            offset: Offset(0, 3))
-                      ]),
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.auth?.needsMfa == true
+                          ? 'Xác thực hai bước'
+                          : 'Nhập mã OTP',
+                      style: authText(21, weight: FontWeight.w700, height: 1.2),
+                    ),
+                    SizedBox(height: 7 * scale),
+                    Text(
+                      'Nhập mã 6 số từ email của bạn',
+                      style: authText(13, color: const Color(0xFF7B8AA8)),
+                    ),
+                    SizedBox(height: 24 * scale),
+                    Row(
                       children: [
-                        Text(
-                            widget.auth?.needsMfa == true
-                                ? 'Xác thực hai bước'
-                                : 'Nhập mã OTP',
-                            style: authText(21,
-                                weight: FontWeight.w700, height: 1.2)),
-                        SizedBox(height: 7 * scale),
-                        Text('Nhập mã 6 số từ email của bạn',
-                            style:
-                                authText(13, color: const Color(0xFF7B8AA8))),
-                        SizedBox(height: 24 * scale),
-                        Row(children: [
-                          for (int i = 0; i < 6; i++) ...[
-                            if (i != 0) SizedBox(width: 10 * scale),
-                            Expanded(
-                                child: SizedBox(
+                        for (int i = 0; i < 6; i++) ...[
+                          if (i != 0) SizedBox(width: 10 * scale),
+                          Expanded(
+                            child: SizedBox(
                               height: math.max(48, 53 * scale),
                               child: TextField(
                                 key: Key('auth-otp-$i'),
@@ -236,7 +262,7 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                                     : null,
                                 inputFormatters: [
                                   FilteringTextInputFormatter.digitsOnly,
-                                  LengthLimitingTextInputFormatter(6)
+                                  LengthLimitingTextInputFormatter(6),
                                 ],
                                 style: authText(18, weight: FontWeight.w500),
                                 onChanged: (value) => _changeDigit(i, value),
@@ -245,77 +271,105 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                                     : _focus[i + 1].requestFocus(),
                                 decoration: InputDecoration(
                                   hintText: '${i + 1}',
-                                  hintStyle: authText(
-                                    18,
-                                  ),
+                                  hintStyle: authText(18),
                                   contentPadding: EdgeInsets.zero,
                                   filled: true,
                                   fillColor: Colors.white,
                                   enabledBorder: OutlineInputBorder(
-                                      borderRadius:
-                                          BorderRadius.circular(12 * scale),
-                                      borderSide: BorderSide(
-                                          color: i == 0
-                                              ? const Color(0xFF005BFF)
-                                              : const Color(0xFFDEE5F1))),
+                                    borderRadius: BorderRadius.circular(
+                                      12 * scale,
+                                    ),
+                                    borderSide: BorderSide(
+                                      color: i == 0
+                                          ? const Color(0xFF005BFF)
+                                          : const Color(0xFFDEE5F1),
+                                    ),
+                                  ),
                                   focusedBorder: OutlineInputBorder(
-                                      borderRadius:
-                                          BorderRadius.circular(12 * scale),
-                                      borderSide: const BorderSide(
-                                          color: Color(0xFF005BFF),
-                                          width: 1.5)),
+                                    borderRadius: BorderRadius.circular(
+                                      12 * scale,
+                                    ),
+                                    borderSide: const BorderSide(
+                                      color: Color(0xFF005BFF),
+                                      width: 1.5,
+                                    ),
+                                  ),
                                 ),
                               ),
-                            )),
-                          ]
-                        ]),
-                        if (_otpError != null)
-                          Padding(
-                              padding: EdgeInsets.only(top: 8 * scale),
-                              child: Text(_otpError!,
-                                  style: authText(12, color: Colors.red))),
-                        SizedBox(height: 8 * scale),
-                        Center(
-                            child: Wrap(
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                alignment: WrapAlignment.center,
-                                children: [
-                              Text('Không nhận được mã?',
-                                  style: authText(12,
-                                      color: const Color(0xFF7B8AA8))),
-                              TextButton(
-                                  onPressed: _send,
-                                  style: TextButton.styleFrom(
-                                      minimumSize: Size.zero,
-                                      padding: EdgeInsets.symmetric(
-                                          horizontal: 4 * scale,
-                                          vertical: 5 * scale),
-                                      tapTargetSize:
-                                          MaterialTapTargetSize.shrinkWrap),
-                                  child: Text('Gửi lại mã',
-                                      style: authText(12,
-                                          color: const Color(0xFF005BFF),
-                                          weight: FontWeight.w600))),
-                            ])),
-                        SizedBox(height: 8 * scale),
-                        authAction(scale, 'Xác nhận', _confirm),
-                      ]),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (_otpError != null)
+                      Padding(
+                        padding: EdgeInsets.only(top: 8 * scale),
+                        child: Text(
+                          _otpError!,
+                          style: authText(12, color: Colors.red),
+                        ),
+                      ),
+                    SizedBox(height: 8 * scale),
+                    Center(
+                      child: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          Text(
+                            'Không nhận được mã?',
+                            style: authText(12, color: const Color(0xFF7B8AA8)),
+                          ),
+                          TextButton(
+                            onPressed: _send,
+                            style: TextButton.styleFrom(
+                              minimumSize: Size.zero,
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 4 * scale,
+                                vertical: 5 * scale,
+                              ),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: Text(
+                              'Gửi lại mã',
+                              style: authText(
+                                12,
+                                color: const Color(0xFF005BFF),
+                                weight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(height: 8 * scale),
+                    authAction(scale, 'Xác nhận', _confirm),
+                  ],
                 ),
-                Positioned(
-                  top: -14 * scale,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                      child: Container(
+              ),
+              Positioned(
+                top: -14 * scale,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: Container(
                     width: 28 * scale,
                     height: 28 * scale,
                     decoration: const BoxDecoration(
-                        color: Color(0xFFFAFCFF), shape: BoxShape.circle),
-                    child: Icon(Icons.arrow_downward_rounded,
-                        color: const Color(0xFFBFCCE1), size: 19 * scale),
-                  )),
+                      color: Color(0xFFFAFCFF),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.arrow_downward_rounded,
+                      color: const Color(0xFFBFCCE1),
+                      size: 19 * scale,
+                    ),
+                  ),
                 ),
-              ]),
-            ])),
-      );
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
 }

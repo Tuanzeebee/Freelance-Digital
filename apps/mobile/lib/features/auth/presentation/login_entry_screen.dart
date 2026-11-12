@@ -7,8 +7,11 @@ import 'quick_login_screen.dart';
 
 /// Cold start reads display metadata only; no native biometric prompt on launch.
 class LoginEntryScreen extends StatefulWidget {
-  const LoginEntryScreen(
-      {super.key, required this.auth, this.chooseMethod = false});
+  const LoginEntryScreen({
+    super.key,
+    required this.auth,
+    this.chooseMethod = false,
+  });
   final AuthController auth;
   final bool chooseMethod;
   @override
@@ -25,13 +28,17 @@ class _LoginEntryScreenState extends State<LoginEntryScreen> {
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
               return const Scaffold(
-                  backgroundColor: AppColors.darkBgStart,
-                  body: Center(
-                      child: CircularProgressIndicator(
-                          semanticsLabel: 'Đang tải tài khoản đã lưu')));
+                backgroundColor: AppColors.darkBgStart,
+                body: Center(
+                  child: CircularProgressIndicator(
+                    semanticsLabel: 'Đang tải tài khoản đã lưu',
+                  ),
+                ),
+              );
             }
             return _content();
-          });
+          },
+        );
 
   Widget _content() {
     final account = widget.auth.remembered;

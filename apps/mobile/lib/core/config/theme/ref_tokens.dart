@@ -53,10 +53,12 @@ abstract final class RefTokens {
       math.max(1, MediaQuery.textScalerOf(context).scale(1) / 1.5);
 
   /// Product detail's text helper: `sized(size)` with weight, colour, height.
-  static TextStyle text(double size,
-          {FontWeight weight = FontWeight.w400,
-          Color color = ink,
-          double height = 1.3}) =>
-      AppTypography.sized(size)
-          .copyWith(fontWeight: weight, color: color, height: height);
+  static TextStyle text(
+    double size, {
+    FontWeight weight = FontWeight.w400,
+    Color color = ink,
+    double height = 1.3,
+  }) => AppTypography.sized(
+    size,
+  ).copyWith(fontWeight: weight, color: color, height: height);
 }

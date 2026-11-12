@@ -19,8 +19,9 @@ Widget _harness(Widget screen) {
 }
 
 void main() {
-  testWidgets('Welcome matches reference content and opens role selection',
-      (WidgetTester tester) async {
+  testWidgets('Welcome matches reference content and opens role selection', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(359, 817);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -38,20 +39,23 @@ void main() {
       ],
     );
     addTearDown(router.dispose);
-    await tester.pumpWidget(MaterialApp.router(
-      theme: AppTheme.light(),
-      routerConfig: router,
-    ));
+    await tester.pumpWidget(
+      MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Prova'), findsOneWidget);
-    expect(find.text('Nơi tài sản số\ncủa bạn có giá trị\nthật sự'),
-        findsOneWidget);
+    expect(
+      find.text('Nơi tài sản số\ncủa bạn có giá trị\nthật sự'),
+      findsOneWidget,
+    );
     expect(find.text('Bắt đầu'), findsOneWidget);
     expect(find.text('Đăng nhập'), findsNothing);
     final Image background = tester.widget<Image>(find.byType(Image));
-    expect((background.image as AssetImage).assetName,
-        'assets/images/backgroundwelcome.png');
+    expect(
+      (background.image as AssetImage).assetName,
+      'assets/images/backgroundwelcome.png',
+    );
     expect(tester.widget<PaginationDots>(find.byType(PaginationDots)).count, 4);
     expect(tester.getTopLeft(find.byType(FilledButton)).dx, 20);
     expect(tester.getSize(find.byType(FilledButton)), const Size(319, 52));
@@ -72,43 +76,48 @@ void main() {
     const Size(852, 393),
     const Size(768, 1024),
   ]) {
-    testWidgets('Welcome stays usable at $size with large text and safe inset',
-        (WidgetTester tester) async {
-      tester.view.physicalSize = size;
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
-        theme: AppTheme.light(),
-        home: MediaQuery(
-          data: MediaQueryData(
-            size: size,
-            textScaler: const TextScaler.linear(1.5),
-            padding: const EdgeInsets.only(top: 44, bottom: 34),
-            viewPadding: const EdgeInsets.only(top: 44, bottom: 34),
+    testWidgets(
+      'Welcome stays usable at $size with large text and safe inset',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: MediaQuery(
+              data: MediaQueryData(
+                size: size,
+                textScaler: const TextScaler.linear(1.5),
+                padding: const EdgeInsets.only(top: 44, bottom: 34),
+                viewPadding: const EdgeInsets.only(top: 44, bottom: 34),
+              ),
+              child: const OnboardingScreen(),
+            ),
           ),
-          child: const OnboardingScreen(),
-        ),
-      ));
-      await tester.pumpAndSettle();
-      expect(find.byType(Scrollable), findsNothing);
-      final Rect button = tester.getRect(find.byType(FilledButton));
-      expect(button.top, greaterThanOrEqualTo(44));
-      expect(button.bottom, lessThanOrEqualTo(size.height - 34));
-      expect(button.height, greaterThanOrEqualTo(48));
-      expect(find.text('Bắt đầu').hitTestable(), findsOneWidget);
-      for (final Element text in find.byType(RichText).evaluate()) {
-        final Rect bounds = tester.getRect(find.byWidget(text.widget));
-        expect(bounds.top, greaterThanOrEqualTo(44));
-        expect(bounds.bottom, lessThanOrEqualTo(size.height - 34));
-        expect(bounds.left, greaterThanOrEqualTo(0));
-        expect(bounds.right, lessThanOrEqualTo(size.width));
-      }
-      expect(tester.takeException(), isNull);
-    });
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(Scrollable), findsNothing);
+        final Rect button = tester.getRect(find.byType(FilledButton));
+        expect(button.top, greaterThanOrEqualTo(44));
+        expect(button.bottom, lessThanOrEqualTo(size.height - 34));
+        expect(button.height, greaterThanOrEqualTo(48));
+        expect(find.text('Bắt đầu').hitTestable(), findsOneWidget);
+        for (final Element text in find.byType(RichText).evaluate()) {
+          final Rect bounds = tester.getRect(find.byWidget(text.widget));
+          expect(bounds.top, greaterThanOrEqualTo(44));
+          expect(bounds.bottom, lessThanOrEqualTo(size.height - 34));
+          expect(bounds.left, greaterThanOrEqualTo(0));
+          expect(bounds.right, lessThanOrEqualTo(size.width));
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 
-  testWidgets('NFT Ownership renders banner, info, timeline, explorer button',
-      (WidgetTester tester) async {
+  testWidgets('NFT Ownership renders banner, info, timeline, explorer button', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(412 * 2, 1100 * 2);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);

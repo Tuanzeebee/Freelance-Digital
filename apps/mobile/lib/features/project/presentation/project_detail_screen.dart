@@ -59,9 +59,9 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   Future<void> _share() async {
     await Clipboard.setData(ClipboardData(text: _asset.title));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Đã sao chép tên sản phẩm.')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Đã sao chép tên sản phẩm.')));
   }
 
   @override
@@ -144,8 +144,10 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                     children: [
                       AppText(
                         formatVnd(asset.priceVnd),
-                        style:
-                            AppTypography.sized(20, base: AppTypography.price),
+                        style: AppTypography.sized(
+                          20,
+                          base: AppTypography.price,
+                        ),
                       ),
                       if (reference) ...[
                         Text(
@@ -213,8 +215,9 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                       icon: HomeIcons.messageCircle,
                       label: 'Nhắn tin',
                       action: true,
-                      onPressed:
-                          reference || widget.inbox != null ? _openChat : null,
+                      onPressed: reference || widget.inbox != null
+                          ? _openChat
+                          : null,
                     ),
                     const SizedBox(width: 9),
                     Expanded(
@@ -252,15 +255,15 @@ class _ProductColumn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        heightFactor: 1,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 620),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
-            child: child,
-          ),
-        ),
-      );
+    heightFactor: 1,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 620),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
+        child: child,
+      ),
+    ),
+  );
 }
 
 class _ProductIconButton extends StatelessWidget {
@@ -280,25 +283,25 @@ class _ProductIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
-        tooltip: label,
-        onPressed: onPressed,
-        style: IconButton.styleFrom(
-          fixedSize: action ? const Size(52, 50) : const Size.square(44),
-          padding: EdgeInsets.zero,
-          alignment: Alignment.center,
-          backgroundColor: action || selected
-              ? AppColors.primary.withValues(alpha: .07)
-              : AppColors.borderSoft,
-          foregroundColor: action || selected ? AppColors.primary : _ink,
-          side: BorderSide(
-            color: action || selected
-                ? AppColors.primary.withValues(alpha: .18)
-                : AppColors.border,
-          ),
-          shape: RoundedRectangleBorder(borderRadius: AppRadius.cardSM),
-        ),
-        icon: Icon(icon, size: 21),
-      );
+    tooltip: label,
+    onPressed: onPressed,
+    style: IconButton.styleFrom(
+      fixedSize: action ? const Size(52, 50) : const Size.square(44),
+      padding: EdgeInsets.zero,
+      alignment: Alignment.center,
+      backgroundColor: action || selected
+          ? AppColors.primary.withValues(alpha: .07)
+          : AppColors.borderSoft,
+      foregroundColor: action || selected ? AppColors.primary : _ink,
+      side: BorderSide(
+        color: action || selected
+            ? AppColors.primary.withValues(alpha: .18)
+            : AppColors.border,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.cardSM),
+    ),
+    icon: Icon(icon, size: 21),
+  );
 }
 
 class _ProductPill extends StatelessWidget {
@@ -314,12 +317,12 @@ class _ProductPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(color: color, borderRadius: AppRadius.chip),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          child: AppText.labelSM(label, color: ink),
-        ),
-      );
+    decoration: BoxDecoration(color: color, borderRadius: AppRadius.chip),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: AppText.labelSM(label, color: ink),
+    ),
+  );
 }
 
 class _SellerCard extends StatelessWidget {
@@ -353,8 +356,11 @@ class _SellerCard extends StatelessWidget {
           ),
           child: reference
               ? const AppText.label('DS', color: AppColors.textOnDark)
-              : const Icon(HomeIcons.store,
-                  size: 19, color: AppColors.textOnDark),
+              : const Icon(
+                  HomeIcons.store,
+                  size: 19,
+                  color: AppColors.textOnDark,
+                ),
         ),
         const SizedBox(width: 8),
         Expanded(
@@ -372,8 +378,11 @@ class _SellerCard extends StatelessWidget {
                   ),
                   if (reference) ...[
                     const SizedBox(width: 4),
-                    const Icon(HomeIcons.circleCheck,
-                        size: 13, color: AppColors.primary),
+                    const Icon(
+                      HomeIcons.circleCheck,
+                      size: 13,
+                      color: AppColors.primary,
+                    ),
                   ],
                 ],
               ),
@@ -417,7 +426,8 @@ class _SellerCard extends StatelessWidget {
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final stacked = constraints.maxWidth <
+          final stacked =
+              constraints.maxWidth <
               235 * MediaQuery.textScalerOf(context).scale(1);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -480,14 +490,13 @@ class _SellerStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 11, color: iconColor),
-          const SizedBox(width: 3),
-          Flexible(
-              child: AppText.bodySM(label, color: AppColors.textSecondary)),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 11, color: iconColor),
+      const SizedBox(width: 3),
+      Flexible(child: AppText.bodySM(label, color: AppColors.textSecondary)),
+    ],
+  );
 }
 
 class _TrustPanel extends StatelessWidget {
@@ -557,8 +566,11 @@ class _TrustPanel extends StatelessWidget {
                         child: SizedBox.square(
                           dimension: 31,
                           child: Center(
-                            child:
-                                Icon(icon, size: 17, color: AppColors.primary),
+                            child: Icon(
+                              icon,
+                              size: 17,
+                              color: AppColors.primary,
+                            ),
                           ),
                         ),
                       ),
@@ -575,15 +587,20 @@ class _TrustPanel extends StatelessWidget {
                             const SizedBox(height: 2),
                             AppText(
                               subtitle,
-                              style: AppTypography.sized(11,
-                                  base: AppTypography.bodySM),
+                              style: AppTypography.sized(
+                                11,
+                                base: AppTypography.bodySM,
+                              ),
                             ),
                           ],
                         ),
                       ),
                       const SizedBox(width: 5),
-                      const Icon(HomeIcons.chevronRight,
-                          color: AppColors.textSecondary, size: 17),
+                      const Icon(
+                        HomeIcons.chevronRight,
+                        color: AppColors.textSecondary,
+                        size: 17,
+                      ),
                     ],
                   ),
                 ),

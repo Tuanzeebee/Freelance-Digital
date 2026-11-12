@@ -30,17 +30,23 @@ const _goals = {
   'smart_escrow',
   'ai_matching',
   'nft_copyright',
-  'instant_payout'
+  'instant_payout',
 };
 
 void main() {
   test('every choice maps to a value user-service accepts', () {
-    expect(_personas,
-        containsAll(OnboardingRole.values.map((v) => v.apiValue).toSet()));
-    expect(_sources,
-        containsAll(DiscoverySource.values.map((v) => v.apiValue).toSet()));
-    expect(_domains,
-        containsAll(OnboardingInterest.values.map((v) => v.apiValue).toSet()));
+    expect(
+      _personas,
+      containsAll(OnboardingRole.values.map((v) => v.apiValue).toSet()),
+    );
+    expect(
+      _sources,
+      containsAll(DiscoverySource.values.map((v) => v.apiValue).toSet()),
+    );
+    expect(
+      _domains,
+      containsAll(OnboardingInterest.values.map((v) => v.apiValue).toSet()),
+    );
     expect(OnboardingGoal.values.map((v) => v.apiValue).toSet(), _goals);
   });
 

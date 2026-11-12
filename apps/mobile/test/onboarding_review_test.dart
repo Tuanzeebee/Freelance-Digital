@@ -25,139 +25,146 @@ void main() {
   });
 
   testWidgets(
-      'Review displays real choices, edits them and preserves draft on back',
-      (tester) async {
-    tester.view.physicalSize = const Size(393, 852);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    appRouter.go(
-        '/onboarding/goal?role=client&source=tiktok&interest=uiUx&goal=nftCopyright');
-    await tester.pumpWidget(const ProvaApp());
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Hoàn tất'));
-    await tester.pumpAndSettle();
-    expect(find.byType(OnboardingReviewScreen), findsOneWidget);
-    expect(find.text('Bước 5/5'), findsOneWidget);
-    for (final label in [
-      'Khách hàng',
-      'TikTok',
-      'UI/UX',
-      'Bảo vệ quyền sở hữu on-chain'
-    ]) {
-      expect(find.text(label), findsOneWidget);
-    }
-    await tester.tap(find.byKey(const Key('review-role')));
-    await tester.pumpAndSettle();
-    expect(
+    'Review displays real choices, edits them and preserves draft on back',
+    (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      appRouter.go(
+        '/onboarding/goal?role=client&source=tiktok&interest=uiUx&goal=nftCopyright',
+      );
+      await tester.pumpWidget(const ProvaApp());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hoàn tất'));
+      await tester.pumpAndSettle();
+      expect(find.byType(OnboardingReviewScreen), findsOneWidget);
+      expect(find.text('Bước 5/5'), findsOneWidget);
+      for (final label in [
+        'Khách hàng',
+        'TikTok',
+        'UI/UX',
+        'Bảo vệ quyền sở hữu on-chain',
+      ]) {
+        expect(find.text(label), findsOneWidget);
+      }
+      await tester.tap(find.byKey(const Key('review-role')));
+      await tester.pumpAndSettle();
+      expect(
         tester
             .widgetList<OnboardingRoleCard>(find.byType(OnboardingRoleCard))
             .where((card) => card.selected)
             .single
             .role,
-        OnboardingRole.client);
-    await tester.ensureVisible(find.text('Studio'));
-    await tester.tap(find.text('Studio'));
-    await tester.tap(find.text('Tiếp tục'));
-    await tester.pumpAndSettle();
-    expect(find.text('Studio'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('review-source')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('YouTube'));
-    appRouter.pop(); // Cancel without saving.
-    await tester.pumpAndSettle();
-    expect(find.text('TikTok'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('review-source')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('YouTube'));
-    await tester.tap(find.text('Tiếp tục'));
-    await tester.pumpAndSettle();
-    expect(find.text('YouTube'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('review-interest')));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Mobile App'));
-    await tester.tap(find.text('Mobile App'));
-    await tester.tap(find.text('Tiếp tục'));
-    await tester.pumpAndSettle();
-    expect(find.text('UI/UX\nMobile App'), findsOneWidget);
-    await tester.ensureVisible(find.byKey(const Key('review-goal')));
-    await tester.tap(find.byKey(const Key('review-goal')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('AI Matching\nghép cặp nhanh'));
-    await tester.tap(find.text('Hoàn tất'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Quay lại'));
-    await tester.pumpAndSettle();
-    expect(
+        OnboardingRole.client,
+      );
+      await tester.ensureVisible(find.text('Studio'));
+      await tester.tap(find.text('Studio'));
+      await tester.tap(find.text('Tiếp tục'));
+      await tester.pumpAndSettle();
+      expect(find.text('Studio'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('review-source')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('YouTube'));
+      appRouter.pop(); // Cancel without saving.
+      await tester.pumpAndSettle();
+      expect(find.text('TikTok'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('review-source')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('YouTube'));
+      await tester.tap(find.text('Tiếp tục'));
+      await tester.pumpAndSettle();
+      expect(find.text('YouTube'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('review-interest')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Mobile App'));
+      await tester.tap(find.text('Mobile App'));
+      await tester.tap(find.text('Tiếp tục'));
+      await tester.pumpAndSettle();
+      expect(find.text('UI/UX\nMobile App'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('review-goal')));
+      await tester.tap(find.byKey(const Key('review-goal')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('AI Matching\nghép cặp nhanh'));
+      await tester.tap(find.text('Hoàn tất'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Quay lại'));
+      await tester.pumpAndSettle();
+      expect(
         tester
             .widgetList<OnboardingGridCard>(find.byType(OnboardingGridCard))
             .where((card) => card.selected)
             .single
             .label,
-        'AI Matching\nghép cặp nhanh');
-    await tester.tap(find.text('Hoàn tất'));
-    await tester.pumpAndSettle();
-    expect(find.text('Studio'), findsOneWidget);
-    expect(find.text('UI/UX\nMobile App'), findsOneWidget);
-    await tester.tap(find.text('Xác nhận & hoàn tất'));
-    await tester.pumpAndSettle();
-    expect(
-        GoRouterState.of(tester.element(find.byType(LoginScreen)))
-            .uri
-            .queryParameters,
+        'AI Matching\nghép cặp nhanh',
+      );
+      await tester.tap(find.text('Hoàn tất'));
+      await tester.pumpAndSettle();
+      expect(find.text('Studio'), findsOneWidget);
+      expect(find.text('UI/UX\nMobile App'), findsOneWidget);
+      await tester.tap(find.text('Xác nhận & hoàn tất'));
+      await tester.pumpAndSettle();
+      expect(
+        GoRouterState.of(
+          tester.element(find.byType(LoginScreen)),
+        ).uri.queryParameters,
         {
           'role': 'studio',
           'source': 'youtube',
           'interest': 'uiUx,mobileApp',
-          'goal': 'aiMatching'
-        });
-    expect(tester.takeException(), isNull);
-  });
+          'goal': 'aiMatching',
+        },
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
-      'Review edits remain selected when backing through every earlier step',
-      (tester) async {
-    tester.view.physicalSize = const Size(393, 852);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    appRouter.go(RouteNames.onboardingRole);
-    await tester.pumpWidget(const ProvaApp());
-    await tester.pumpAndSettle();
-    for (int i = 0; i < 3; i++) {
+    'Review edits remain selected when backing through every earlier step',
+    (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      appRouter.go(RouteNames.onboardingRole);
+      await tester.pumpWidget(const ProvaApp());
+      await tester.pumpAndSettle();
+      for (int i = 0; i < 3; i++) {
+        await tester.tap(find.text('Tiếp tục'));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Hoàn tất'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('review-role')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Khách hàng'));
       await tester.tap(find.text('Tiếp tục'));
       await tester.pumpAndSettle();
-    }
-    await tester.tap(find.text('Hoàn tất'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('review-role')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Khách hàng'));
-    await tester.tap(find.text('Tiếp tục'));
-    await tester.pumpAndSettle();
-    for (int i = 0; i < 4; i++) {
-      appRouter.pop();
-      await tester.pumpAndSettle();
-    }
-    expect(
+      for (int i = 0; i < 4; i++) {
+        appRouter.pop();
+        await tester.pumpAndSettle();
+      }
+      expect(
         tester
             .widgetList<OnboardingRoleCard>(find.byType(OnboardingRoleCard))
             .where((card) => card.selected)
             .single
             .role,
-        OnboardingRole.client);
-    for (int i = 0; i < 3; i++) {
-      await tester.tap(find.text('Tiếp tục'));
+        OnboardingRole.client,
+      );
+      for (int i = 0; i < 3; i++) {
+        await tester.tap(find.text('Tiếp tục'));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Hoàn tất'));
       await tester.pumpAndSettle();
-    }
-    await tester.tap(find.text('Hoàn tất'));
-    await tester.pumpAndSettle();
-    expect(find.text('Khách hàng'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      expect(find.text('Khách hàng'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   for (final size in [
     const Size(320, 568),
     const Size(393, 780),
-    const Size(852, 393)
+    const Size(852, 393),
   ]) {
     testWidgets('Review stays usable at $size with large text', (tester) async {
       tester.view.physicalSize = size;
@@ -175,8 +182,9 @@ void main() {
     });
   }
 
-  testWidgets('Review without complete valid choices returns to role selection',
-      (tester) async {
+  testWidgets('Review without complete valid choices returns to role selection', (
+    tester,
+  ) async {
     for (final url in [
       '/onboarding/review',
       '/onboarding/review?role=invalid&source=tiktok&interest=uiUx&goal=smartEscrow',

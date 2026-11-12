@@ -15,25 +15,30 @@ abstract interface class DeviceCredentials {
 class SecureDeviceCredentials implements DeviceCredentials {
   final _auth = LocalAuthentication();
   static const _metadata = FlutterSecureStorage(
-      aOptions: AndroidOptions(storageNamespace: 'prova_login_metadata'),
-      iOptions: IOSOptions(
-          accountName: 'prova_login_metadata',
-          accessibility: KeychainAccessibility.unlocked_this_device));
+    aOptions: AndroidOptions(storageNamespace: 'prova_login_metadata'),
+    iOptions: IOSOptions(
+      accountName: 'prova_login_metadata',
+      accessibility: KeychainAccessibility.unlocked_this_device,
+    ),
+  );
   static const _protected = FlutterSecureStorage(
-      aOptions: AndroidOptions.biometric(
-          storageNamespace: 'prova_login_biometric',
-          enforceBiometrics: true,
-          requireBiometricsPerOperation: true,
-          biometricType: AndroidBiometricType.strongBiometricOnly,
-          resetOnError: false,
-          biometricPromptTitle: 'Đăng nhập nhanh Prova',
-          biometricPromptSubtitle:
-              'Xác thực để mở hoặc lưu phiên đăng nhập của bạn',
-          biometricPromptNegativeButton: 'Dùng OTP'),
-      iOptions: IOSOptions(
-          accountName: 'prova_login_biometric',
-          accessibility: KeychainAccessibility.passcode,
-          accessControlFlags: [AccessControlFlag.biometryCurrentSet]));
+    aOptions: AndroidOptions.biometric(
+      storageNamespace: 'prova_login_biometric',
+      enforceBiometrics: true,
+      requireBiometricsPerOperation: true,
+      biometricType: AndroidBiometricType.strongBiometricOnly,
+      resetOnError: false,
+      biometricPromptTitle: 'Đăng nhập nhanh Prova',
+      biometricPromptSubtitle:
+          'Xác thực để mở hoặc lưu phiên đăng nhập của bạn',
+      biometricPromptNegativeButton: 'Dùng OTP',
+    ),
+    iOptions: IOSOptions(
+      accountName: 'prova_login_biometric',
+      accessibility: KeychainAccessibility.passcode,
+      accessControlFlags: [AccessControlFlag.biometryCurrentSet],
+    ),
+  );
 
   @override
   Future<bool> canUseBiometrics() async {
@@ -46,7 +51,7 @@ class SecureDeviceCredentials implements DeviceCredentials {
     return defaultTargetPlatform == TargetPlatform.android
         ? types.contains(BiometricType.strong)
         : types.contains(BiometricType.face) ||
-            types.contains(BiometricType.fingerprint);
+              types.contains(BiometricType.fingerprint);
   }
 
   @override

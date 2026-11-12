@@ -10,9 +10,9 @@ import '../../data/inbox_preview.dart';
 
 abstract final class InboxUi {
   static Color tint(double opacity) => Color.alphaBlend(
-        AppColors.primary.withValues(alpha: opacity),
-        AppColors.surfaceSecondary,
-      );
+    AppColors.primary.withValues(alpha: opacity),
+    AppColors.surfaceSecondary,
+  );
 
   static const actionGradient = LinearGradient(
     colors: [AppColors.brandCobalt, AppColors.brandCobaltDeep],
@@ -27,9 +27,9 @@ abstract final class InboxUi {
   );
 
   static InputBorder get fieldBorder => OutlineInputBorder(
-        borderRadius: AppRadius.button,
-        borderSide: BorderSide.none,
-      );
+    borderRadius: AppRadius.button,
+    borderSide: BorderSide.none,
+  );
 }
 
 class InboxFilters extends StatelessWidget {
@@ -44,34 +44,34 @@ class InboxFilters extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Wrap(
-        spacing: AppSpacing.md,
-        runSpacing: AppSpacing.xs,
-        children: [
-          for (final (label, value) in [('Tất cả', false), ('Chưa đọc', true)])
-            Semantics(
-              selected: value == unreadOnly,
-              child: TextButton(
-                onPressed: () => onChanged(value),
-                style: TextButton.styleFrom(
-                  backgroundColor: value == unreadOnly
-                      ? AppColors.primary
-                      : InboxUi.tint(0.045),
-                  foregroundColor: value == unreadOnly
-                      ? AppColors.textOnDark
-                      : AppColors.textPrimary,
-                  minimumSize: const Size(0, 44),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.xl,
-                    vertical: AppSpacing.sm,
-                  ),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  textStyle: AppTypography.labelLG,
-                ),
-                child: Text(label),
+    spacing: AppSpacing.md,
+    runSpacing: AppSpacing.xs,
+    children: [
+      for (final (label, value) in [('Tất cả', false), ('Chưa đọc', true)])
+        Semantics(
+          selected: value == unreadOnly,
+          child: TextButton(
+            onPressed: () => onChanged(value),
+            style: TextButton.styleFrom(
+              backgroundColor: value == unreadOnly
+                  ? AppColors.primary
+                  : InboxUi.tint(0.045),
+              foregroundColor: value == unreadOnly
+                  ? AppColors.textOnDark
+                  : AppColors.textPrimary,
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xl,
+                vertical: AppSpacing.sm,
               ),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              textStyle: AppTypography.labelLG,
             ),
-        ],
-      );
+            child: Text(label),
+          ),
+        ),
+    ],
+  );
 }
 
 class InboxBackButton extends StatelessWidget {
@@ -79,11 +79,11 @@ class InboxBackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
-        tooltip: 'Quay lại',
-        onPressed: () =>
-            context.canPop() ? context.pop() : context.go(RouteNames.home),
-        icon: const Icon(Icons.arrow_back_rounded),
-      );
+    tooltip: 'Quay lại',
+    onPressed: () =>
+        context.canPop() ? context.pop() : context.go(RouteNames.home),
+    icon: const Icon(Icons.arrow_back_rounded),
+  );
 }
 
 class InboxAvatar extends StatelessWidget {
@@ -104,9 +104,9 @@ class InboxAvatar extends StatelessWidget {
       'minh-tran' => (AppColors.brandCobaltCyan, AppColors.sky),
       'linhdao' => (AppColors.brandCobaltVibrant, AppColors.aiAccent),
       'linh-nguyen' => (
-          AppColors.brandCobaltVibrant,
-          AppColors.brandCobaltDeep
-        ),
+        AppColors.brandCobaltVibrant,
+        AppColors.brandCobaltDeep,
+      ),
       _ => (AppColors.info, AppColors.brandCobalt),
     };
     return ExcludeSemantics(
@@ -119,10 +119,7 @@ class InboxAvatar extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: LinearGradient(
-                    colors: [
-                      Color.lerp(light, AppColors.surface, 0.36)!,
-                      dark,
-                    ],
+                    colors: [Color.lerp(light, AppColors.surface, 0.36)!, dark],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
