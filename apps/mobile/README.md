@@ -38,6 +38,8 @@ Every value comes from `--dart-define`; none is committed. Without `PROVA_API_BA
 flutter run   --dart-define=PROVA_API_BASE_URL=https://your-gateway.example   --dart-define=PRIVY_APP_ID=...   --dart-define=PRIVY_CLIENT_ID=...
 ```
 
+Or copy `dart_defines.example.json` to `dart_defines.local.json` (git-ignored), fill it in, and run `flutter run --dart-define-from-file=dart_defines.local.json` (same flag for `flutter build apk`).
+
 After sign-in the app loads `/me`: onboarding answers picked before sign-in are saved then, and an account without onboarding opens the onboarding steps. Linked wallets: **Cài đặt → Ví đã liên kết**. Decisions: [ADR-045](../../docs/decisions/045-mobile-data-layer-and-auth.md).
 
 ## Quick login
