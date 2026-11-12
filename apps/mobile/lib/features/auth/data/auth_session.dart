@@ -2,6 +2,10 @@ class AuthFailure implements Exception {
   const AuthFailure(this.message, {this.code = '', this.status});
   final String message, code;
   final int? status;
+
+  /// The user closed a sign-in sheet: not an error to show.
+  static const cancelled = AuthFailure('', code: 'CANCELLED');
+  bool get isCancelled => code == cancelled.code;
 }
 
 /// Display metadata only. No access token, refresh token, OTP or biometric data.
