@@ -64,6 +64,30 @@ void main() {
     expect(p.createdAt, DateTime.utc(2026, 10));
   });
 
+  test('own_avatar_key_resolves_through_public_view', () async {
+    // GET /profiles/me stores the avatar as a storage key, not a URL.
+    final (r, adapter) = repo(
+      (req) => req.path == '/profiles/me'
+          ? json(200, ok({...ownBody(), 'avatar_url': 'avatars/p-1/v2'}))
+          : json(
+              200,
+              ok({
+                'username': 'vy',
+                'avatar_urls': {'md': 'https://cdn.example/avatars/p-1/v2/md.jpg'},
+                'rating_avg': '0',
+                'rating_count': 0,
+                'skills': [],
+              }),
+            ),
+    );
+    final p = await r.me();
+    expect(p.avatarUrl, 'https://cdn.example/avatars/p-1/v2/md.jpg');
+    expect([for (final q in adapter.requests) q.path], [
+      '/profiles/me',
+      '/profiles/vy',
+    ]);
+  });
+
   test('public_profile_parses_avatar_urls_and_member_since', () async {
     final (r, adapter) = repo(
       (_) => json(

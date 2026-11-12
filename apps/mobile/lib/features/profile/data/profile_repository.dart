@@ -40,8 +40,20 @@ class ApiProfileRepository implements ProfileRepository {
       data! as Map<String, Object?>;
 
   @override
-  Future<Profile> me() =>
-      _api.get('/profiles/me', decode: (d) => Profile.fromApi(_map(d)));
+  Future<Profile> me() async {
+    var hasAvatar = false;
+    final own = await _api.get(
+      '/profiles/me',
+      decode: (d) {
+        final m = _map(d);
+        hasAvatar = (m['avatar_url'] as String? ?? '').isNotEmpty;
+        return Profile.fromApi(m);
+      },
+    );
+    if (!hasAvatar || own.avatarUrl != null) return own;
+    // The owner's view has only the storage key; the public view has URLs.
+    return own.copyWith(avatarUrl: (await public(own.username)).avatarUrl);
+  }
 
   @override
   Future<Profile> public(String username) => _api.get(

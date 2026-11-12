@@ -49,8 +49,11 @@ abstract class Profile with _$Profile {
       twitter: _text(j['twitter']),
       telegram: _text(j['telegram']),
       portfolioUrl: _text(j['portfolio_url']),
+      // GET /profiles/me holds a storage key there, not a URL.
       avatarUrl:
-          _text(j['avatar_url']) ??
+          (_text(j['avatar_url'])?.startsWith('http') == true
+              ? _text(j['avatar_url'])
+              : null) ??
           (urls is Map ? _text(urls['md']) ?? _text(urls['sm']) : null),
       kycStatus: _text(j['kyc_status']),
       kycVerified: j['kyc_verified'] == true || j['kyc_status'] == 'approved',
