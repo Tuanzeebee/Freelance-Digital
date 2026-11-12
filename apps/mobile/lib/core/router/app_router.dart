@@ -400,7 +400,7 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.profileReviews,
-      builder: (_, __) => RatingReviewScreen(preview: settings, inbox: inbox),
+      builder: (_, __) => RatingReviewScreen(inbox: inbox),
     ),
     GoRoute(
       path: RouteNames.portfolio,

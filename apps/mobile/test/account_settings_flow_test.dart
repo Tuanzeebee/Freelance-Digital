@@ -98,13 +98,10 @@ void main() {
     },
   );
 
-  testWidgets('Client and Freelancer can each leave one preview review', (
-    tester,
-  ) async {
+  testWidgets('Demo order can be reviewed once (X20)', (tester) async {
     await _open(tester, '/profile/reviews');
     expect(find.text('Đánh giá & nhận xét'), findsOneWidget);
-    await _tap(tester, find.byKey(const Key('account-review-role-freelancer')));
-    await _tap(tester, find.byKey(const Key('account-review-role-client')));
+    expect(find.text('Đơn #demo-ord'), findsOneWidget);
     await _tap(tester, find.byTooltip('5 sao'));
     expect(find.text('5 / 5 sao'), findsOneWidget);
     await tester.enterText(
@@ -112,13 +109,7 @@ void main() {
       'Giao tiếp rõ ràng.',
     );
     await _tap(tester, find.text('Gửi đánh giá'));
-    expect(find.text('Đã gửi đánh giá mẫu'), findsOneWidget);
-    expect(find.text('Giao tiếp rõ ràng.'), findsOneWidget);
-    await _tap(tester, find.byKey(const Key('account-review-role-freelancer')));
-    await _tap(tester, find.text('Gửi đánh giá'));
-    expect(find.text('4 / 5 sao cho Trần Quốc Bảo'), findsOneWidget);
-    await _tap(tester, find.byKey(const Key('account-review-role-client')));
-    expect(find.text('Giao tiếp rõ ràng.'), findsOneWidget);
-    expect(find.text('Gửi đánh giá'), findsNothing);
+    expect(find.text('Đã gửi đánh giá.'), findsOneWidget);
+    expect(find.text('Chưa có đơn nào chờ đánh giá.'), findsOneWidget);
   });
 }
