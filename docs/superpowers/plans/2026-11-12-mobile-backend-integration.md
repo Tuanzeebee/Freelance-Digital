@@ -224,3 +224,92 @@ Scope: X1–X6, X10, X14, X17–X19, X22–X26 from `docs/planning/2026-11-12-mo
 - [ ] **Step 1:** `flutter analyze` clean; `flutter test` all pass; record count.
 - [ ] **Step 2:** `graphify update .`; commit `chore(graphify): refresh graph after mobile UI cleanup`.
 - [ ] **Step 3:** **STOP** — report PU to owner.
+
+---
+
+## Phase P1 — Sign-in (Privy email + Google, external wallets, embedded wallet, MFA, onboarding, linked wallets)
+
+Owner decisions (12/11/2026): full Privy + wallets + email; "Xem trước Prova" is **hidden when `PROVA_API_BASE_URL` is set** and stays for the backend-less demo. Without `PRIVY_APP_ID` the email path falls back to the existing backend OTP (`/auth/email/*`, ADR-044), so the app still signs in before the owner supplies Privy IDs.
+
+Design rulings: `AuthController` (ChangeNotifier, ADR-044, well tested) stays the session owner and is exposed through `authControllerProvider`; no rewrite to a Notifier. `/auth/*` calls stay on `AuthApi` (http, no refresh); everything else uses `ApiClient`. SDKs sit behind two ports so all logic is unit-tested with fakes; the thin SDK adapters are compile-checked and verified on a device by the owner (UAT).
+
+Web reference: `apps/web/lib/session.ts` (`privyExchange`, `siweLogin`, `linkWallet`, `unlinkWallet`, `completeOnboarding`, `loadMe`), `apps/web/lib/useEmbeddedWallet.ts` + `privyLinkSync.ts` (create the embedded wallet after a Prova session, then `/auth/privy/sync` with a fresh identity token, then refresh). Backend: `privy_handler.go`, `wallet_handler.go`; `deliverAuth` returns the refresh token in the body for non-web clients.
+
+### Task 1.1: Packages and Android wiring
+
+**Files:** `apps/mobile/pubspec.yaml`, `android/app/src/main/AndroidManifest.xml`, `lib/core/config/app_config.dart` (+ test).
+
+- [ ] **Step 1:** Tests in `app_config_test.dart`: `oauth_scheme_is_fixed` (`AppConfig.oauthScheme == 'provaspace'`), `privy_configured_needs_both_ids`, `wallets_configured_needs_reown_id`.
+- [ ] **Step 2:** Run → FAIL.
+- [ ] **Step 3:** `flutter pub add privy_flutter reown_appkit` (latest resolvable; record versions). Add `static const oauthScheme = 'provaspace'`, `privyConfigured`, `walletsConfigured` to `AppConfig`. Manifest: `io.privy.sdk.oAuth.PrivyRedirectActivity` (exported, singleTask) with `<data android:scheme="provaspace" />`; a `provaspace` intent filter on `MainActivity` for the Reown redirect; `<queries>` for the MetaMask / OKX / Core app packages so wallet launch works on API 30+.
+- [ ] **Step 4:** `flutter test` pass; `flutter build apk --debug` succeeds (native compile of both SDKs).
+- [ ] **Step 5:** Commit `chore(mobile): add Privy and Reown AppKit with Android wiring`.
+
+### Task 1.2: AuthApi endpoints for Privy and SIWE
+
+**Files:** `lib/features/auth/data/auth_api.dart`; test `test/auth_api_test.dart`.
+
+**Interfaces (produces):** `Future<Map<String, dynamic>> privyExchange(String accessToken, String identityToken)` → POST `/auth/privy/exchange` `{access_token, identity_token}`; `Future<String> walletNonce(String address, int chainId)` → POST `/auth/wallet/nonce` `{address, chainId}`, returns `data.message`; `Future<Map<String, dynamic>> walletVerify(String message, String signature, String walletType)` → POST `/auth/wallet/verify` `{message, signature, wallet_type}`; `Future<void> privySync(String identityToken, String accessToken)` → POST `/auth/privy/sync` `{identity_token}` with Bearer. `_post` body widens to `Map<String, Object>`. New copy: `PRIVY_IDENTITY_MISMATCH` → 'Tài khoản Privy này thuộc người dùng khác.'; `SIWE_INVALID_SIGNATURE` / `SIWE_NONCE_INVALID` → 'Chữ ký ví không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.'; `SIWE_CHAIN_UNSUPPORTED` → 'Ví đang ở mạng không được hỗ trợ.' (exact codes checked against `wallet_handler.go` / `wallet_auth.go`).
+
+- [ ] **Step 1:** Tests with `MockClient`: `privy_exchange_posts_both_tokens`, `wallet_nonce_returns_message`, `wallet_verify_sends_wallet_type`, `privy_sync_sends_bearer`, `siwe_errors_have_vietnamese_copy`.
+- [ ] **Step 2–4:** RED → implement → `flutter test` pass.
+- [ ] **Step 5:** Commit `feat(mobile): add Privy exchange and SIWE calls to AuthApi`.
+
+### Task 1.3: Sign-in ports, SDK adapters and fakes
+
+**Files:** create `lib/features/auth/data/privy_gateway.dart` (port + `PrivySdkGateway`), `lib/features/auth/data/wallet_connector.dart` (port + `WalletBrand` + `ReownWalletConnector`); extend `test/support/auth_fakes.dart` (`FakePrivy`, `FakeWallet`).
+
+**Interfaces (produces):**
+- `typedef PrivyTokens = ({String accessToken, String identityToken});`
+- `abstract interface class PrivyGateway { bool get configured; Future<void> sendEmailCode(String email); Future<void> loginWithEmailCode(String email, String code); Future<void> loginWithGoogle(); Future<PrivyTokens> tokens(); Future<({String address, bool created})> ensureEmbeddedWallet(); Future<void> logout(); }` — failures throw `AuthFailure` with Vietnamese copy; a cancelled OAuth throws `AuthFailure.cancelled` (`code: 'CANCELLED'`).
+- `enum WalletBrand { metamask('MetaMask'), okx('OKX Wallet'), core('Core'); String get api => name; }`
+- `abstract interface class WalletConnector { bool get configured; Future<String> connect(WalletBrand brand); Future<String> personalSign(String message, String address); Future<void> disconnect(); }` — `connect` returns the address; cancel → `AuthFailure.cancelled`.
+- `PrivySdkGateway` wraps `privy_flutter`; `ReownWalletConnector({required String projectId, required BuildContext Function() context})` opens the AppKit modal limited (`includedWalletIds`) to the chosen brand on Fuji `eip155:43113`. `ponytail:` note — adapters are not unit-tested; owner UAT on a device covers them.
+
+- [ ] **Step 1:** Test `test/auth_ports_test.dart`: `wallet_brand_api_values` (`metamask`, `okx`, `core`, matching web `SUPPORTED_WALLETS`), `cancelled_failure_is_recognisable`.
+- [ ] **Step 2–4:** RED → implement ports, adapters, fakes → `flutter analyze` + `flutter test` pass.
+- [ ] **Step 5:** Commit `feat(mobile): add Privy and wallet sign-in ports with SDK adapters`.
+
+### Task 1.4: AuthController sign-in methods
+
+**Files:** `lib/features/auth/data/auth_controller.dart`; tests `test/auth_privy_test.dart`, `test/auth_wallet_test.dart`.
+
+**Interfaces:** constructor gains `PrivyGateway? privy, WalletConnector? wallets` (default: not configured). `sendCode` / `verifyCode` use Privy when configured (verify = `loginWithEmailCode` → `tokens()` → `api.privyExchange`), else the backend OTP path unchanged; with `_mfaToken` set `verifyCode` still calls `api.verifyMfa`. New `Future<bool> signInWithGoogle()` and `Future<bool> signInWithWallet(WalletBrand brand)` (connect → `walletNonce(address, 43113)` → `personalSign` → `walletVerify(message, signature, brand.api)`), both through `_run` and the same "session or MFA" handling. After a Privy-based session: `ensureEmbeddedWallet()`; when it is new or not linked → `privySync(fresh identity token, access token)` then `refresh()`; failures there are swallowed (login stands, like web). `signOut` also calls `privy.logout()` and `wallets.disconnect()` (errors ignored). `AuthFailure.cancelled` sets no error text.
+
+- [ ] **Step 1:** Tests: `privy_email_exchanges_tokens_for_session`, `privy_email_mfa_then_totp_code_completes`, `google_login_exchanges_tokens`, `google_cancel_leaves_no_error`, `wallet_login_signs_backend_nonce`, `wallet_cancel_leaves_no_error`, `embedded_wallet_is_synced_once_after_privy_login`, `embedded_sync_failure_keeps_session`, `backend_otp_used_when_privy_not_configured`, `sign_out_ends_privy_and_wallet_sessions`.
+- [ ] **Step 2–4:** RED → implement → `flutter test` pass (quick-login tests unchanged).
+- [ ] **Step 5:** Commit `feat(mobile): sign in with Privy email, Google and external wallets`.
+
+### Task 1.5: Account (/me), onboarding submit, four new domains (T16)
+
+**Files:** create `lib/features/auth/data/me.dart` (freezed `Me`, `LinkedWallet`), `lib/features/auth/data/me_repository.dart`, `lib/features/auth/providers/me_provider.dart`; modify the onboarding interest enum + grid (T16), `onboarding_review_screen.dart`, `widgets/complete_sign_in.dart`; tests `test/me_repository_test.dart`, `test/onboarding_submit_test.dart`.
+
+**Interfaces:** `Me {accountId, email, displayName, username?, avatarUrl?, roles, wallets, createdAt?, onboardingCompletedAt?}` parsed from GET `/me` like web `loadMe` (display name = display_name ‖ username ‖ email local part). `LinkedWallet {id, address (lowercase), type?, primary, linkedAt?}`. `MeRepository(ApiClient)`: `fetch()`, `completeOnboarding(Map<String, Object> body)` (PUT `/me/onboarding`; 409 counts as done), `walletLinkNonce(address, chainId)`, `linkWallet(message, signature, walletType)`, `unlinkWallet(id)`. `meProvider`: keep-alive async notifier with `reload()`, null when signed out. `OnboardingInterest` gains `digital_marketing` "Marketing số", `writing_translation` "Viết & dịch thuật", `education_coaching` "Giáo dục & coaching", `other` "Khác". `completeSignIn`: after biometrics fetch `Me`; `onboardingCompletedAt == null` → with a pending draft (stored by review confirm) submit, `auth.refresh()`, Home; without a draft → `RouteNames.onboardingRole`. Review confirm while signed in submits directly.
+
+- [ ] **Step 1:** Tests: `me_parses_web_shape`, `onboarding_409_counts_as_done`, `sign_in_submits_pending_draft_then_refreshes`, `sign_in_without_draft_opens_onboarding`, `completed_account_goes_home`, `interest_grid_offers_twelve_domains`.
+- [ ] **Step 2–4:** RED → implement + `build_runner` → `flutter test` pass.
+- [ ] **Step 5:** Commit `feat(mobile): load the account and save onboarding after sign-in`.
+
+### Task 1.6: Auth-gated router and wired login screens
+
+**Files:** `lib/core/router/app_router.dart` (`refreshListenable: auth`, `redirect`), `login_screen.dart` (hide "Xem trước Prova" when configured; wallet buttons and Google call the controller), `wallet_login_screen.dart`, `social_login_screen.dart`; test `test/auth_gate_test.dart`.
+
+Rule: API configured, no session, route outside `/`, `/onboarding/*`, `/login*` → `RouteNames.login`; session + `/login*` → `RouteNames.home`. Not configured → nothing gated (demo). Wallet/Google buttons: configured → controller sign-in then `completeSignIn`; not configured → the existing "sẽ sớm khả dụng" message.
+
+- [ ] **Step 1:** Tests: `configured_signed_out_redirects_to_login`, `signed_in_login_redirects_home`, `demo_mode_is_not_gated_and_shows_preview_button`, `configured_hides_preview_button`, `wallet_button_signs_in_and_goes_home`, `google_button_signs_in_and_goes_home`, `wallet_buttons_explain_when_not_configured`.
+- [ ] **Step 2–4:** RED → implement → `flutter test` pass.
+- [ ] **Step 5:** Commit `feat(mobile): gate the app on a real session and wire login buttons`.
+
+### Task 1.7: Linked wallets screen (T14)
+
+**Files:** `route_names.dart` (`settingsWallets = '/settings/wallets'`), create `lib/features/account_settings/presentation/linked_wallets_screen.dart`, entry row "Ví đã liên kết" in `prova_settings.dart`; test `test/linked_wallets_test.dart`.
+
+Behaviour (web `linkWallet` / `unlinkWallet`): list `Me.wallets` (short address, brand icon or generic, "Chính" badge, linked date); empty state "Chưa liên kết ví nào."; "Liên kết ví" → brand → `connect` → `walletLinkNonce(address, 43113)` → `personalSign` → `linkWallet` → `reload()`; "Gỡ" → confirm → `unlinkWallet(id)`; when it was the token's wallet → `auth.refresh()`; `reload()`. Errors in a SnackBar.
+
+- [ ] **Step 1:** Tests: `lists_wallets_with_primary_badge`, `empty_state_when_no_wallets`, `link_signs_nonce_and_reloads`, `unlink_confirms_then_reloads`, `unlink_cancel_keeps_wallet`, `settings_opens_linked_wallets`.
+- [ ] **Step 2–4:** RED → implement → `flutter test` pass.
+- [ ] **Step 5:** Commit `feat(mobile): manage linked wallets`.
+
+### Task 1.8: Docs and graph
+
+- [ ] ADR-045 addendum (P1 rulings, versions, `provaspace` scheme, Reown wallet IDs); `apps/mobile/README.md` run section with every `--dart-define`; `apps/mobile/AGENTS.md` state line; `graphify update .`; full `flutter analyze` + `flutter test`; commits; **STOP** for owner approval and device UAT with real IDs.
