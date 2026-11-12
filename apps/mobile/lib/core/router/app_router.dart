@@ -388,7 +388,7 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.profileTotp,
-      builder: (_, __) => TotpSettingsScreen(preview: settings, inbox: inbox),
+      builder: (_, __) => TotpSettingsScreen(inbox: inbox),
     ),
     GoRoute(
       path: RouteNames.profileSkills,

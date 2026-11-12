@@ -58,7 +58,9 @@ void main() {
     expect(find.text('Mã dùng thử không đúng.'), findsOneWidget);
     await tester.enterText(input, '123456');
     await _tap(tester, find.text('Xác nhận và kích hoạt'));
-    expect(find.text('Đã hoàn tất 2FA mẫu'), findsOneWidget);
+    expect(find.text('demo-1111'), findsOneWidget);
+    await _tap(tester, find.text('Tôi đã lưu mã'));
+    expect(find.text('2FA đang bật'), findsOneWidget);
   });
 
   testWidgets('Skill tags search and update the Freelancer profile', (
