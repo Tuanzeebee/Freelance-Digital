@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: help up up-assets up-full up-dev ai-artifacts down logs ps build clean clean-volumes web mobile contracts \
+.PHONY: help up up-assets up-full up-dev ai-artifacts down logs ps build clean clean-volumes web mobile emu emu-run emu-kill contracts \
 	gateway user asset escrow job matching-backfill seed-demo seed-deliveries seed-admin blockchain ai notification \
 	lint test fmt health e2e-reset mem migrate-up migrate-down \
 	jenkins-up jenkins-down jenkins-logs
@@ -53,6 +53,18 @@ web: ## Run the Next.js web app
 
 mobile: ## Run the Flutter mobile app
 	cd apps/mobile && flutter run
+
+EMULATOR ?= Medium_Phone
+DEVICE ?= emulator-5554
+
+emu: ## Launch the Android emulator (EMULATOR=Medium_Phone)
+	flutter emulators --launch $(EMULATOR)
+
+emu-run: ## Run the mobile app on the emulator (DEVICE=emulator-5554)
+	cd apps/mobile && flutter run -d $(DEVICE)
+
+emu-kill: ## Shut down the Android emulator
+	adb emu kill
 
 contracts: ## Compile + test Solidity contracts
 	cd contracts && npx hardhat test

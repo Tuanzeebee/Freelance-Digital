@@ -16,14 +16,10 @@ class JobsStyle {
   static const tint = Color(0xFFE7F2FF);
   static double scale(BuildContext context) =>
       MediaQuery.sizeOf(context).width.clamp(320, 480) / 384;
-  static TextStyle text(BuildContext context, double size,
+  static TextStyle text(double size,
           {Color color = ink, FontWeight weight = FontWeight.w400}) =>
-      AppTypography.bodyMD.copyWith(
-          fontSize: size * scale(context),
-          color: color,
-          fontWeight: weight,
-          height: 1.35,
-          letterSpacing: -0.25);
+      AppTypography.sized(size)
+          .copyWith(color: color, fontWeight: weight, height: 1.35);
   static InputDecoration input(BuildContext context,
           {String? hint, Widget? prefix, Widget? suffix}) =>
       InputDecoration(
@@ -31,7 +27,7 @@ class JobsStyle {
         filled: true,
         fillColor: Colors.white.withValues(alpha: 0.7),
         hintText: hint,
-        hintStyle: text(context, 12.5, color: muted.withValues(alpha: 0.7)),
+        hintStyle: text(12.5, color: muted.withValues(alpha: 0.7)),
         contentPadding: EdgeInsets.symmetric(
             horizontal: 12 * scale(context), vertical: 10 * scale(context)),
         prefixIcon: prefix,
@@ -59,12 +55,16 @@ class JobsPage extends StatelessWidget {
       required this.subtitle,
       required this.children,
       this.action,
-      this.headingArt});
+      this.headingArt,
+      this.appBar,
+      this.showBack = true});
   final String title;
   final String subtitle;
   final List<Widget> children;
   final Widget? action;
   final Widget? headingArt;
+  final bool showBack;
+  final PreferredSizeWidget? appBar;
 
   @override
   Widget build(BuildContext context) {
@@ -74,6 +74,7 @@ class JobsPage extends StatelessWidget {
           statusBarColor: Colors.transparent,
           systemNavigationBarColor: Colors.white),
       child: Scaffold(
+        appBar: appBar,
         backgroundColor: Colors.white,
         body: Container(
           decoration: const BoxDecoration(
@@ -87,42 +88,47 @@ class JobsPage extends StatelessWidget {
             child: SingleChildScrollView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: EdgeInsets.only(
-                  top: math.max(48 * s, MediaQuery.paddingOf(context).top),
+                  top: appBar == null
+                      ? math.max(48 * s, MediaQuery.paddingOf(context).top)
+                      : 0,
                   bottom: action == null
                       ? MediaQuery.paddingOf(context).bottom + 18 * s
                       : 16 * s),
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SizedBox(
-                        height: 48 * s,
-                        child: Stack(
-                            clipBehavior: Clip.none,
-                            alignment: Alignment.center,
-                            children: [
-                              if (headingArt != null)
-                                Positioned(
-                                    right: 0, top: 6 * s, child: headingArt!),
-                              Positioned(
-                                  left: 10 * s,
-                                  child: IconButton(
-                                      tooltip: 'Quay lại',
-                                      icon: Icon(Icons.arrow_back_rounded,
-                                          size: 20 * s, color: JobsStyle.ink),
-                                      onPressed: () {
-                                        if (context.canPop()) {
-                                          context.pop();
-                                        } else {
-                                          context.go(RouteNames.home);
-                                        }
-                                      })),
-                              ProvaWordmark(
-                                markSize: 32 * s,
-                                textStyle: JobsStyle.text(context, 24),
-                                proColor: JobsStyle.ink,
-                                vaColor: JobsStyle.blue,
-                              ),
-                            ])),
+                    if (appBar == null)
+                      SizedBox(
+                          height: 48 * s,
+                          child: Stack(
+                              clipBehavior: Clip.none,
+                              alignment: Alignment.center,
+                              children: [
+                                if (headingArt != null)
+                                  Positioned(
+                                      right: 0, top: 6 * s, child: headingArt!),
+                                if (showBack)
+                                  Positioned(
+                                      left: 10 * s,
+                                      child: IconButton(
+                                          tooltip: 'Quay lại',
+                                          icon: Icon(Icons.arrow_back_rounded,
+                                              size: 20 * s,
+                                              color: JobsStyle.ink),
+                                          onPressed: () {
+                                            if (context.canPop()) {
+                                              context.pop();
+                                            } else {
+                                              context.go(RouteNames.home);
+                                            }
+                                          })),
+                                ProvaWordmark(
+                                  markSize: 32 * s,
+                                  textStyle: JobsStyle.text(24),
+                                  proColor: JobsStyle.ink,
+                                  vaColor: JobsStyle.blue,
+                                ),
+                              ])),
                     Stack(children: [
                       Padding(
                           padding: EdgeInsets.fromLTRB(24 * s, 7 * s,
@@ -131,11 +137,11 @@ class JobsPage extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(title,
-                                    style: JobsStyle.text(context, 22,
+                                    style: JobsStyle.text(22,
                                         weight: FontWeight.w800)),
                                 SizedBox(height: 3 * s),
                                 Text(subtitle,
-                                    style: JobsStyle.text(context,
+                                    style: JobsStyle.text(
                                         headingArt == null ? 13.5 : 12.5,
                                         color: JobsStyle.muted)),
                               ])),
@@ -192,9 +198,11 @@ class JobPanel extends StatelessWidget {
       {super.key,
       required this.child,
       this.highlighted = false,
+      this.color,
       this.padding = 12});
   final Widget child;
   final bool highlighted;
+  final Color? color;
   final double padding;
   @override
   Widget build(BuildContext context) {
@@ -202,7 +210,7 @@ class JobPanel extends StatelessWidget {
     return Container(
         padding: EdgeInsets.all(padding * s),
         decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.88),
+            color: color ?? Colors.white.withValues(alpha: 0.88),
             borderRadius: BorderRadius.circular(15 * s),
             border: Border.all(
                 color: highlighted ? JobsStyle.blue : const Color(0xFFEDF2FA),
@@ -242,8 +250,7 @@ class JobAction extends StatelessWidget {
       side: outlined ? const BorderSide(color: JobsStyle.blue) : null,
       shape:
           RoundedRectangleBorder(borderRadius: BorderRadius.circular(12 * s)),
-      textStyle: JobsStyle.text(context, compact ? 11.5 : 13.5,
-          weight: FontWeight.w600),
+      textStyle: JobsStyle.text(compact ? 11.5 : 13.5, weight: FontWeight.w600),
     );
     return TextButton(
         onPressed: onPressed,
@@ -262,27 +269,34 @@ class JobAction extends StatelessWidget {
 }
 
 class JobTags extends StatelessWidget {
-  const JobTags({super.key, required this.labels, this.onRemove});
+  const JobTags(
+      {super.key, required this.labels, this.onRemove, this.dense = false});
   final List<String> labels;
   final ValueChanged<String>? onRemove;
+  final bool dense;
   @override
   Widget build(BuildContext context) {
     final s = JobsStyle.scale(context);
     return Wrap(
-        spacing: 6 * s,
-        runSpacing: 6 * s,
+        spacing: (dense ? 4 : 6) * s,
+        runSpacing: (dense ? 4 : 6) * s,
         children: labels
             .map((label) => Container(
                   decoration: BoxDecoration(
                       color: JobsStyle.tint,
                       borderRadius: BorderRadius.circular(30)),
                   padding: EdgeInsets.symmetric(
-                      horizontal: (onRemove == null ? 12 : 10) * s,
-                      vertical: 5 * s),
+                      horizontal: (dense
+                              ? 8
+                              : onRemove == null
+                                  ? 12
+                                  : 10) *
+                          s,
+                      vertical: (dense ? 3 : 5) * s),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Flexible(
                         child: Text(label,
-                            style: JobsStyle.text(context, 11.5,
+                            style: JobsStyle.text(dense ? 10.5 : 11.5,
                                 color: JobsStyle.blue))),
                     if (onRemove != null) ...[
                       SizedBox(width: 5 * s),
@@ -330,14 +344,11 @@ class JobSummary extends StatelessWidget {
         Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(job.title,
-              style: JobsStyle.text(context, 13.5, weight: FontWeight.w700)),
+          Text(job.title, style: JobsStyle.text(13.5, weight: FontWeight.w700)),
           if (company) ...[
             SizedBox(height: 4 * s),
             Row(children: [
-              Flexible(
-                  child:
-                      Text(job.company, style: JobsStyle.text(context, 12.5))),
+              Flexible(child: Text(job.company, style: JobsStyle.text(12.5))),
               SizedBox(width: 5 * s),
               Icon(Icons.verified_rounded, color: JobsStyle.blue, size: 15 * s),
             ])
@@ -358,8 +369,9 @@ class JobSummary extends StatelessWidget {
       Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(icon, color: JobsStyle.muted, size: 14 * JobsStyle.scale(context)),
         const SizedBox(width: 5),
-        Text(label,
-            style: JobsStyle.text(context, 11.5, color: JobsStyle.muted)),
+        Flexible(
+            child: Text(label,
+                style: JobsStyle.text(11.5, color: JobsStyle.muted))),
       ]);
 }
 
@@ -380,9 +392,8 @@ class JobFieldLabel extends StatelessWidget {
                     const TextSpan(
                         text: ' *', style: TextStyle(color: Color(0xFFEF4444))),
                 ]),
-                style: JobsStyle.text(context, 12.5, weight: FontWeight.w600))),
+                style: JobsStyle.text(12.5, weight: FontWeight.w600))),
         if (counter != null)
-          Text(counter!,
-              style: JobsStyle.text(context, 11, color: JobsStyle.muted)),
+          Text(counter!, style: JobsStyle.text(11, color: JobsStyle.muted)),
       ]));
 }

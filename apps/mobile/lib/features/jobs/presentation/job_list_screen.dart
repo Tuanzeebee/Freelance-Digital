@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/router/route_names.dart';
+import '../../home/presentation/widgets/home_icons.dart';
+import '../../home/presentation/widgets/home_navigation_header.dart';
+import '../../inbox/data/inbox_preview.dart';
 import '../data/job_preview.dart';
 import 'widgets/jobs_ui.dart';
 
 class JobListScreen extends StatefulWidget {
-  const JobListScreen({super.key});
+  const JobListScreen({super.key, required this.inbox});
+  final InboxPreview inbox;
   @override
   State<JobListScreen> createState() => _JobListScreenState();
 }
@@ -34,9 +38,49 @@ class _JobListScreenState extends State<JobListScreen> {
           (!_savedOnly || _saved.contains(job));
     }).toList();
     return JobsPage(
+        appBar: ProvaTabAppBar(inbox: widget.inbox),
         title: 'Danh sách Job',
         subtitle: 'Khám phá các cơ hội freelance phù hợp với kỹ năng của bạn',
+        showBack: false,
         children: [
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 18 * s),
+            child: Wrap(
+              spacing: 4,
+              children: [
+                TextButton.icon(
+                  onPressed: () => _showPostingSheet(context),
+                  icon: const Icon(Icons.add_box_outlined, size: 18),
+                  label: const Text('Đăng và quản lý job'),
+                ),
+                TextButton.icon(
+                  onPressed: () => context.push(RouteNames.jobApplications),
+                  icon: const Icon(HomeIcons.briefcase, size: 17),
+                  label: const Text('Job đang ứng tuyển'),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+              padding: EdgeInsets.fromLTRB(18 * s, 0, 18 * s, 12 * s),
+              child: Row(children: [
+                Expanded(
+                    child: JobAction(
+                        label: 'Job gợi ý',
+                        icon: Icons.stars_outlined,
+                        outlined: true,
+                        compact: true,
+                        onPressed: () =>
+                            context.push(RouteNames.jobRecommendations))),
+                SizedBox(width: 8 * s),
+                Expanded(
+                    child: JobAction(
+                        label: 'AI Matching',
+                        icon: Icons.auto_awesome_rounded,
+                        outlined: true,
+                        compact: true,
+                        onPressed: () => context.push(RouteNames.jobMatching))),
+              ])),
           Padding(
               padding: EdgeInsets.symmetric(horizontal: 18 * s),
               child: Row(children: [
@@ -44,7 +88,7 @@ class _JobListScreenState extends State<JobListScreen> {
                     child: TextField(
                         key: const Key('job-search'),
                         onChanged: (value) => setState(() => _query = value),
-                        style: JobsStyle.text(context, 12.5),
+                        style: JobsStyle.text(12.5),
                         decoration: JobsStyle.input(context,
                             hint: 'Tìm kiếm job (ví dụ: React, Web3, UI/UX...)',
                             prefix: const Icon(Icons.search_rounded,
@@ -85,7 +129,7 @@ class _JobListScreenState extends State<JobListScreen> {
                                   padding:
                                       EdgeInsets.symmetric(horizontal: 15 * s),
                                   minimumSize: Size(0, 33 * s),
-                                  textStyle: JobsStyle.text(context, 12),
+                                  textStyle: JobsStyle.text(12),
                                   shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(20))),
                               child: Text(category))))
@@ -96,8 +140,7 @@ class _JobListScreenState extends State<JobListScreen> {
                 padding: const EdgeInsets.all(28),
                 child: Text('Không tìm thấy job phù hợp.',
                     textAlign: TextAlign.center,
-                    style:
-                        JobsStyle.text(context, 14, color: JobsStyle.muted))),
+                    style: JobsStyle.text(14, color: JobsStyle.muted))),
           for (final job in jobs)
             Padding(
                 padding: EdgeInsets.fromLTRB(10 * s, 0, 10 * s, 8 * s),
@@ -142,8 +185,8 @@ class _JobListScreenState extends State<JobListScreen> {
                             Text(job.description,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: JobsStyle.text(context, 12,
-                                    color: JobsStyle.muted)),
+                                style:
+                                    JobsStyle.text(12, color: JobsStyle.muted)),
                             SizedBox(height: 8 * s),
                             JobTags(labels: job.skills),
                           ])),
@@ -164,8 +207,52 @@ class _JobListScreenState extends State<JobListScreen> {
           color: matched ? const Color(0xFFCBF7E4) : const Color(0xFFDDF2FF),
           borderRadius: BorderRadius.circular(8)),
       child: Text(label,
-          style: JobsStyle.text(context, 10.5,
+          style: JobsStyle.text(10.5,
               color: matched ? const Color(0xFF087E48) : JobsStyle.blue)));
+
+  Future<void> _showPostingSheet(BuildContext context) =>
+      showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (sheet) => SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              for (final (icon, title, detail, route) in const [
+                (
+                  Icons.add_box_outlined,
+                  'Đăng job mới',
+                  'Tuyển freelancer cho dự án của bạn',
+                  RouteNames.jobCreate
+                ),
+                (
+                  Icons.auto_awesome_rounded,
+                  'AI gợi ý giá',
+                  'Ước tính ngân sách trước khi đăng',
+                  RouteNames.jobPricing
+                ),
+                (
+                  Icons.assignment_outlined,
+                  'Job đã đăng',
+                  'Xem đề xuất và trạng thái job',
+                  RouteNames.jobManage
+                ),
+              ])
+                ListTile(
+                  leading: Icon(icon, color: JobsStyle.blue),
+                  title: Text(title),
+                  subtitle: Text(detail),
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    context.push(route);
+                  },
+                ),
+            ]),
+          ),
+        ),
+      );
 
   void _showFilters() => showModalBottomSheet<void>(
       context: context,
@@ -175,8 +262,7 @@ class _JobListScreenState extends State<JobListScreen> {
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Text('Lọc danh sách Job',
-                    style:
-                        JobsStyle.text(context, 18, weight: FontWeight.w700)),
+                    style: JobsStyle.text(18, weight: FontWeight.w700)),
                 SwitchListTile(
                     title: const Text('Chỉ xem job đã lưu'),
                     value: _savedOnly,

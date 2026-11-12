@@ -8,7 +8,7 @@ Brand chung với web: `DESIGN.md` ở gốc repo. Phân tích ảnh mẫu màn 
 | File | Nội dung |
 | --- | --- |
 | `app_colors.dart` | `AppColors`: brand cobalt, nền, chữ, viền, semantic, điểm matching |
-| `app_gradients.dart` | `AppGradients`: `primary`, `heroDark`, `onboarding`, `nftBanner`, `cardAccent` |
+| `app_gradients.dart` | `AppGradients`: `primary`, `cobalt`, `heroDark`, `onboarding`, `nftBanner`, `cardAccent` |
 | `app_typography.dart` | `AppTypography`: display, heading, body, label, price, mono |
 | `app_spacing.dart` | `AppSpacing`: thang 4px, `screenH` 20, `cardPadding`, `sectionGap` 24, `itemGap` 12 |
 | `app_radius.dart` | `AppRadius`: 6 · 8 · 12 · 16 · 20 · 24 · pill; preset `cardMD`, `button`, `chip`, `input` (10) |
@@ -21,36 +21,49 @@ Widget mới lấy màu, chữ, khoảng cách, bo góc từ các class này. To
 
 - Brand: `brandCobalt` `#0052FF` (= `primary`, trùng cobalt của web), `brandCobaltLight` `#3B82F6` (= `secondary`), `brandCobaltCyan` `#38BDF8`.
 - Nền tối (onboarding, hero, banner NFT): navy `#020617` → `#07113A` → `#030712`; dải `gradientDark` `#0A2540` → `#0F172A` → `#1E293B`.
+- Thẻ số dư Ví dùng `AppGradients.wallet` từ `walletNavy` `#062B65` đến `darkBgMid`.
 - Nền sáng: `backgroundLight` / `surface` `#FFFFFF`, `surfaceSecondary` `#F6F7FB`.
 - Chữ: `textPrimary` `#101426`, `textSecondary` `#6B7280`, `textHint` `#B0B7C3`; trên nền tối dùng `textOnDark`, `textOnDarkSub`.
 - Semantic: `success` `#19C37D`, `warning` `#FFB020`, `error` `#EF4444`. Badge xác minh: `verified` trên `verifiedBg`.
+- Gợi ý AI ở màn cập nhật hồ sơ dùng `aiAccent` trên `aiSurface`. Nút lưu của màn này dùng `AppGradients.cobalt` để khớp ảnh tham chiếu.
+- Icon nhóm chức năng của màn Thêm dùng cobalt, `aiAccent`, `utilityGreen` `#12917A`, `utilityAmber` `#A65620` và `utilityRose` `#C94467`; nền icon là cùng màu với alpha thấp, chữ vẫn dùng `textPrimary` / `textSecondary`.
 - Điểm matching: `AppColors.matchScoreColor(percent)`: ≥ 95 xanh lá, 80–94 cobalt, dưới 80 cam.
 - Nút chính dùng `AppGradients.primary` (cobalt → cyan, trái sang phải).
+- CTA của năm bước onboarding dùng `AppGradients.onboardingAction` (cobalt → tím).
+- Nền Xanh tối giản của Trang chủ dùng `AppGradients.homeBackgroundSimple`.
+- Đăng nhập nhanh dùng artwork `backgroundlogin.png`, `AppGradients.quickLoginBackground` từ navy xuống nền sáng và panel trắng. Tài khoản lấy từ metadata của lần xác thực thật; tên trong công cụ render là dữ liệu minh họa. Nút sinh trắc học luôn có nhãn; OTP là một input autofill/paste có sáu ô hiển thị.
 
 ## Chữ
 
-- Heading, display: **Plus Jakarta Sans**. Body, label, price: **Inter**. Hash, địa chỉ ví, token ID: **JetBrains Mono** (`mono`, `monoSM`). Font tải qua `google_fonts`.
-- Giá luôn `AppTypography.price` / `priceSmall`: màu primary, đậm 700.
-- `AppTheme` map `textTheme` sang `AppTypography`; widget dùng `Theme.of(context).textTheme` hoặc gọi thẳng `AppTypography`.
+- Heading, display: **Plus Jakarta Sans**. Body, label, price: **Inter**. Hash, địa chỉ ví, token ID: **JetBrains Mono** (`mono`, `monoSM`). Font đóng gói trong `assets/fonts/` và khai báo ở `pubspec.yaml` → `fonts:` (không tải lúc chạy); giấy phép OFL đăng ký trong `main.dart`.
+- Thang cỡ chữ cố định: 11 · 12 · 13 · 14 · 15 · 16 · 17 · 20 · 24 · 32 (`AppTypography.ramp`). Từ 17 trở lên dùng Plus Jakarta Sans, dưới 17 dùng Inter. Cỡ chữ **không** nhân theo bề ngang màn hình; chữ theo cài đặt cỡ chữ của hệ thống (`textScaler`).
+- Widget mới dùng `AppText` (`lib/shared/widgets/app_text.dart`): `AppText.headingLG(...)`, `AppText.body(...)`, `AppText.price(...)`…, chỉ chỉnh `color`, `weight`. Cần `TextStyle` (vd. `hintStyle`) thì lấy `AppTypography.<role>`.
+- Màn dựng theo ảnh mẫu truyền cỡ đo được vào `AppTypography.sized(n, base: …)`: nó chọn cỡ gần nhất trên thang, font và letter spacing tương ứng. Không tự đặt `fontSize` hay `letterSpacing` âm.
+- Logo chữ (`ProvaWordmark`, chữ "Prova" ở màn chào) và chữ nằm trong hình minh hoạ được scale theo hình, không theo thang.
+- Giá luôn `AppTypography.price` / `priceSmall`: màu primary, đậm 700, số đều nhau (tabular).
+- `AppTheme` điền đủ mọi slot `textTheme` từ `AppTypography`, nên chữ mặc định của Material (button, TextField, ListTile, SnackBar, dialog) cũng là Inter.
 
 ## Bố cục
 
 - Khung thiết kế 393 × 852 (`lib/core/utils/design_scale.dart`). Màn dựng theo ảnh mẫu scale bằng `context.sx` (ngang), `context.sy` (dọc), `context.ss` (cạnh nhỏ hơn).
+- Responsive dùng chung: `lib/core/utils/responsive.dart`. `context.responsive` cho hạng màn `small` (< 360), `phone` (360–599), `tablet` (≥ 600, gồm điện thoại xoay ngang); `scale` / `s(n)` / `scaleFor(frame)` scale hình học, kẹp trong khoảng 0.85–1.15 (không scale chữ); `pick(phone:, small:, tablet:)` chọn giá trị theo hạng. `ResponsiveCenter` giữ cột nội dung (lề `gutter`, tablet rộng tối đa 840). `AdaptiveRow` chia hàng thành các ô rộng bằng nhau, chuyển sang cuộn ngang khi ô hẹp hơn `minItemWidth`. Màn mới dùng các helper này, không tự viết `MediaQuery.sizeOf(context).width / n`. Trang chủ và thanh điều hướng đã chuyển sang; các màn khác chuyển dần.
 - Lề ngang mỗi màn `AppSpacing.screenH` (20), tôn trọng safe area; vùng chạm tối thiểu 44 × 44.
 - Card: `AppRadius.cardMD` (16) + `AppShadows.card`, nền `surface`. Button và chip bo pill.
 - Điều hướng bằng `go_router`, đường dẫn lấy từ `RouteNames` (`lib/core/router/route_names.dart`).
+- Thanh dưới: Trang chủ, Khám phá, Tin nhắn, Tài khoản, Thêm. Màn Thêm là danh mục chức năng với ô tìm kiếm, nhóm Truy cập nhanh có thể tùy chỉnh trong phiên và nhóm Quản lý & tiện ích. Ví nằm trong nhánh Thêm; lưới chức năng giảm số cột khi chữ lớn, không thu nhỏ chữ để ép bố cục.
 
 ## Widget dùng chung (`lib/shared/widgets/`)
 
-`PrimaryButton`, `SecondaryButton`, `ProvaLogoMark` / `ProvaWordmark`, `SectionHeader`, `StatusAvatar`, `SkillChip`, `CategoryBadge`, `MatchScoreChip`, `VerifiedBadge`. Dùng lại trước khi viết widget mới; widget chỉ một feature dùng thì đặt trong `lib/features/<feature>/presentation/widgets/`.
+`AppText`, `PrimaryButton`, `SecondaryButton`, `ProvaLogoMark` / `ProvaWordmark`, `SectionHeader`, `StatusAvatar`, `SkillChip`, `CategoryBadge`, `MatchScoreChip`, `VerifiedBadge`. Dùng lại trước khi viết widget mới; widget chỉ một feature dùng thì đặt trong `lib/features/<feature>/presentation/widgets/`.
 
 ## Nội dung
 
 - Chữ hiển thị tiếng Việt, giữ thuật ngữ Web3 tiếng Anh khi cần (AI Matching, Smart Contract, NFT Ownership).
-- Tiền thật là VND (ADR-011). Ví crypto chỉ là demo trên Fuji, phải gắn nhãn demo.
+- Tiền thật là VND (ADR-011). Ví crypto chỉ là demo trên Fuji, phải gắn nhãn demo. Giá hiển thị qua `formatVnd` (`lib/core/utils/formatters.dart`): `1.490.000đ`.
+- Tài sản chưa có ảnh xem trước dùng `AssetThumb` (`features/marketplace/presentation/widgets/`): nền `RefTokens.thumbBg`, icon loại tài sản ở giữa màu `RefTokens.hint`, không phóng to ảnh nhỏ. Màn chuyển từ web lấy giá trị từ `RefTokens` / `ref_widgets.dart` (bảng ở `docs/ui/MOBILE_PORT_REFERENCE.md`).
 
 ## Lệch giữa code và quy tắc (sửa khi chạm tới)
 
 - Còn sót tím-xanh cũ `#3B5BFF` ở `info`, `borderFocus`, `matchMid` và bóng `cardElevated`, `button`; đích là `brandCobalt`.
-- Nhiều màn trong `lib/features` còn viết `Color(0x…)` và `TextStyle` trực tiếp để khớp ảnh mẫu; khi sửa màn nào thì đưa màu, chữ của màn đó về token.
+- Nhiều màn trong `lib/features` còn viết `Color(0x…)` trực tiếp để khớp ảnh mẫu; khi sửa màn nào thì đưa màu của màn đó về token. Chữ đã theo thang (`AppTypography.sized`); 5 helper chữ riêng của feature (`_text`, `authText`, `JobsStyle.text`, `workspaceText`) chỉ còn là lớp mỏng trên `sized`, khi viết lại màn thì thay bằng `AppText`.
 - Màn Job dùng dữ liệu mẫu tại máy (`lib/features/jobs/data/job_preview.dart`), giá bằng USDT/AVAX; khi nối backend đổi sang VND theo ADR-011.

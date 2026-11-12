@@ -5,11 +5,11 @@ Viết hoặc sửa widget: đọc `DESIGN.md` trong thư mục này trước.
 
 ## Trạng thái
 
-App đang ở mức UI preview: các màn chạy bằng dữ liệu mẫu tại máy, chưa nối API Gateway, chưa có đăng nhập hay ví thật. Đăng job, mời, xác minh, upload chỉ là giao diện (`README.md`).
+Các màn nghiệp vụ vẫn dùng dữ liệu mẫu tại máy; đăng job, mời, xác minh, upload và ví vẫn là UI preview. Riêng đăng nhập email OTP/MFA và đăng nhập nhanh sinh trắc học nối API Gateway khi cấu hình `PROVA_API_BASE_URL` (HTTPS origin). Không có cấu hình thì giữ selector/form preview, không tạo phiên giả. Sửa auth, lưu phiên hoặc đăng xuất: đọc `docs/decisions/044-mobile-biometric-quick-login.md` ở gốc repo và mục Quick login trong `README.md`.
 
 ## Stack đang chạy
 
-`pubspec.yaml` là nguồn: Flutter ≥ 3.27, Dart ≥ 3.6, `go_router`, `http`, `google_fonts`. Riverpod (ghi trong `CLAUDE.md` gốc) và các package skill `flutter` liệt kê (dio, web3dart, freezed, hive…) là stack đích, chưa cài; cần package nào thì hỏi trước khi thêm.
+`pubspec.yaml` là nguồn: Flutter ≥ 3.38, Dart ≥ 3.10, `go_router`, `http`, `local_auth`, `flutter_secure_storage`; font đóng gói sẵn trong `assets/fonts/` (không dùng `google_fonts`). Riverpod (ghi trong `CLAUDE.md` gốc) và các package skill `flutter` liệt kê (dio, web3dart, freezed, hive…) là stack đích, chưa cài; cần package nào thì hỏi trước khi thêm.
 
 ## Cấu trúc
 
@@ -33,6 +33,7 @@ Build APK cho máy thật và lỗi `libflutter.so`: xem `README.md`.
 ## Quy tắc
 
 - Điều hướng qua `go_router` với hằng trong `RouteNames`.
+- 5 tab gốc theo thứ tự `home`, `jobs`, `inbox`, `profile`, `more` nằm trong `StatefulShellRoute` (`main_shell.dart`, bottom nav). Mở tab bằng `context.go` và màn chi tiết bằng `context.push`. Ví `/wallet` và các màn con thuộc nhánh Thêm, giữ thanh điều hướng. Nhấn Thêm luôn về `/more`.
 - Mọi ảnh khai báo trong `flutter.assets` của `pubspec.yaml` phải có file thật, thiếu file thì đóng gói APK thất bại.
 - Android tối thiểu API 31 (`android/app/build.gradle`).
 - Màn hoặc widget mới đi kèm widget test trong `test/`.

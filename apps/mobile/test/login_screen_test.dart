@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
+import 'package:freelance_digital_mobile/core/router/app_router.dart';
+import 'package:freelance_digital_mobile/features/onboarding/presentation/onboarding_review_screen.dart';
 
 import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
 import 'package:freelance_digital_mobile/features/auth/presentation/login_screen.dart';
-import 'package:freelance_digital_mobile/features/onboarding/presentation/onboarding_screen.dart';
+import 'package:freelance_digital_mobile/features/onboarding/presentation/role_selection_screen.dart';
+import 'package:freelance_digital_mobile/features/onboarding/presentation/discovery_source_screen.dart';
+import 'package:freelance_digital_mobile/features/onboarding/presentation/interest_selection_screen.dart';
+import 'package:freelance_digital_mobile/features/onboarding/presentation/goal_selection_screen.dart';
 import 'package:freelance_digital_mobile/features/auth/presentation/email_login_screen.dart';
 
 void main() {
-  testWidgets(
-      'Login renders all reference methods using the requested background',
+  testWidgets('Login renders Email, Wallet and two standalone social buttons',
       (tester) async {
     tester.view.physicalSize = const Size(384, 784);
     tester.view.devicePixelRatio = 1;
@@ -25,8 +28,6 @@ void main() {
       'Nhận mã OTP qua email',
       'Đăng nhập bằng Ví',
       'Core.app, MetaMask, OKX Wallet',
-      'Đăng nhập nhanh',
-      'Google hoặc GitHub',
       'Core.app',
       'MetaMask',
       'OKX',
@@ -48,25 +49,41 @@ void main() {
     expect(panel.top, closeTo(277, 0.1));
     final email = tester.getRect(find.byKey(const Key('login-email-card')));
     expect(email.left, closeTo(384 - email.right, 0.01));
+    expect(find.text('Đăng nhập nhanh'), findsNothing);
+    final google =
+        tester.getRect(find.widgetWithText(OutlinedButton, 'Google'));
+    final github =
+        tester.getRect(find.widgetWithText(OutlinedButton, 'GitHub'));
+    expect(google.top, closeTo(github.top, 0.01));
+    expect(google.right, lessThan(github.left));
+    expect(google.height, greaterThanOrEqualTo(44));
+    expect(github.height, greaterThanOrEqualTo(44));
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Welcome opens login and Email opens its own form',
+  testWidgets('Welcome opens five onboarding steps then login and Email form',
       (tester) async {
-    final router = GoRouter(routes: [
-      GoRoute(path: '/', builder: (_, __) => const OnboardingScreen()),
-      GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
-      GoRoute(
-          path: '/login/email', builder: (_, __) => const EmailLoginScreen()),
-      GoRoute(
-          path: '/home',
-          builder: (_, __) => const Scaffold(body: Text('Home destination'))),
-    ]);
-    addTearDown(router.dispose);
+    final router = appRouter;
+    router.go('/');
     await tester.pumpWidget(
         MaterialApp.router(theme: AppTheme.light(), routerConfig: router));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bắt đầu'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RoleSelectionScreen), findsOneWidget);
+    await tester.tap(find.text('Tiếp tục'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DiscoverySourceScreen), findsOneWidget);
+    await tester.tap(find.text('Tiếp tục'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InterestSelectionScreen), findsOneWidget);
+    await tester.tap(find.text('Tiếp tục'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GoalSelectionScreen), findsOneWidget);
+    await tester.tap(find.text('Hoàn tất'));
+    await tester.pumpAndSettle();
+    expect(find.byType(OnboardingReviewScreen), findsOneWidget);
+    await tester.tap(find.text('Xác nhận & hoàn tất'));
     await tester.pumpAndSettle();
     expect(find.byType(LoginScreen), findsOneWidget);
     await tester.ensureVisible(find.text('Đăng nhập bằng Email'));
@@ -102,6 +119,7 @@ void main() {
       await tester.pumpAndSettle();
       for (final label in [
         'Đăng nhập bằng Email',
+        'Đăng nhập bằng Ví',
         'Core.app',
         'Google',
         'GitHub'

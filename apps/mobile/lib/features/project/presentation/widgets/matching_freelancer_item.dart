@@ -48,9 +48,9 @@ class MatchingFreelancerItem extends StatelessWidget {
               child: Text(
                 '$rank',
                 textAlign: TextAlign.center,
-                style: AppTypography.headingSM.copyWith(
+                style: AppTypography.sized(14, base: AppTypography.headingSM)
+                    .copyWith(
                   color: AppColors.textSecondary,
-                  fontSize: context.ss(14),
                 ),
               ),
             ),
@@ -70,8 +70,8 @@ class MatchingFreelancerItem extends StatelessWidget {
                     name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTypography.headingSM
-                        .copyWith(fontSize: context.ss(12.5)),
+                    style: AppTypography.sized(12.5,
+                        base: AppTypography.headingSM),
                   ),
                   SizedBox(height: context.sy(2)),
                   Wrap(
@@ -115,9 +115,9 @@ class MatchingFreelancerItem extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Text(priceLabel,
-                    style: AppTypography.labelMD.copyWith(
+                    style: AppTypography.sized(12, base: AppTypography.labelMD)
+                        .copyWith(
                       color: AppColors.textSecondary,
-                      fontSize: context.ss(12),
                       fontWeight: FontWeight.w500,
                     )),
               ],

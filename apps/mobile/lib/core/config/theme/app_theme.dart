@@ -23,24 +23,24 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
-      fontFamily: 'Inter',
+      fontFamily: AppTypography.sans,
       colorScheme: scheme,
       scaffoldBackgroundColor: AppColors.backgroundLight,
       cardColor: AppColors.surface,
       dividerColor: AppColors.divider,
       splashFactory: InkRipple.splashFactory,
-      appBarTheme: AppBarTheme(
+      appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.surface,
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
         centerTitle: true,
         titleTextStyle: AppTypography.headingLG,
-        systemOverlayStyle: const SystemUiOverlayStyle(
+        systemOverlayStyle: SystemUiOverlayStyle(
           statusBarColor: Colors.transparent,
           statusBarIconBrightness: Brightness.dark,
           statusBarBrightness: Brightness.light,
         ),
-        iconTheme: const IconThemeData(color: AppColors.textPrimary, size: 22),
+        iconTheme: IconThemeData(color: AppColors.textPrimary, size: 22),
       ),
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
         backgroundColor: AppColors.surface,
@@ -50,13 +50,18 @@ class AppTheme {
         type: BottomNavigationBarType.fixed,
         showUnselectedLabels: true,
       ),
-      textTheme: TextTheme(
+      // Every slot is filled so Material widgets (tabs, dialogs, chips,
+      // inputs) never fall back to Material's own sizes.
+      textTheme: const TextTheme(
         displayLarge: AppTypography.displayLarge,
+        displayMedium: AppTypography.headingXL,
+        displaySmall: AppTypography.headingLG,
         headlineLarge: AppTypography.headingXL,
         headlineMedium: AppTypography.headingLG,
         headlineSmall: AppTypography.headingMD,
         titleLarge: AppTypography.headingMD,
         titleMedium: AppTypography.headingSM,
+        titleSmall: AppTypography.labelLG,
         bodyLarge: AppTypography.bodyLG,
         bodyMedium: AppTypography.bodyMD,
         bodySmall: AppTypography.bodySM,

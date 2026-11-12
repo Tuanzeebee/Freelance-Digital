@@ -20,6 +20,51 @@ class AppGradients {
     end: Alignment.centerRight,
   );
 
+  static const LinearGradient cobalt = LinearGradient(
+    colors: <Color>[AppColors.brandCobaltDeep, AppColors.brandCobalt],
+  );
+
+  static const LinearGradient onboardingAction = LinearGradient(
+    colors: [AppColors.primary, AppColors.aiAccent],
+  );
+
+  static const LinearGradient quickLoginBackground = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [
+      AppColors.darkBgStart,
+      AppColors.walletNavy,
+      AppColors.surfaceSecondary
+    ],
+    stops: [0, 0.26, 0.62],
+  );
+
+  static const LinearGradient homeHero = LinearGradient(
+    colors: [Color(0xFF061C57), Color(0xFF0344BF), Color(0xFF08235F)],
+    begin: Alignment.bottomLeft,
+    end: Alignment.topRight,
+  );
+
+  static const LinearGradient homeBackground = LinearGradient(
+    colors: [Color(0x59FFFFFF), Color(0x35FFFFFF), Color(0x1FFFFFFF)],
+    stops: [0, 0.29, 1],
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+  );
+
+  static const LinearGradient homeBackgroundSimple = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [AppColors.secondary, AppColors.surfaceSecondary],
+    stops: [0, 0.46],
+  );
+
+  static const LinearGradient wallet = LinearGradient(
+    colors: [AppColors.walletNavy, AppColors.darkBgMid],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
   /// Hero card on home screen (dark navy → deep blue, top-left → bottom-right).
   static const LinearGradient heroDark = LinearGradient(
     colors: <Color>[

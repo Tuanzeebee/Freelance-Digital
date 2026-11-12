@@ -4,39 +4,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/theme/app_colors.dart';
+import '../../../core/config/theme/app_radius.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
+import 'widgets/auth_option_scaffold.dart' show authUnavailable;
 import 'widgets/login_reference_icon.dart';
 
 /// Native login selector measured inside the phone frame at 384 × 784.
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
 
-  TextStyle _text(double size, double scale,
+  TextStyle _text(double size,
           {Color color = const Color(0xFF07172F),
           FontWeight weight = FontWeight.w400,
           double height = 1.3}) =>
-      AppTypography.bodyLG.copyWith(
-        fontSize: size * scale,
-        color: color,
-        fontWeight: weight,
-        height: height,
-        letterSpacing: -0.3 * scale,
-      );
+      AppTypography.sized(size)
+          .copyWith(color: color, fontWeight: weight, height: height);
 
-  void _select(BuildContext context, String method) {
-    final (path, provider) = switch (method) {
-      'Email' => (RouteNames.loginEmail, null),
-      'Ví' => (RouteNames.loginWallet, null),
-      'Core.app' => (RouteNames.loginWallet, 'core'),
-      'MetaMask' => (RouteNames.loginWallet, 'metamask'),
-      'OKX' => (RouteNames.loginWallet, 'okx'),
-      'Google' => (RouteNames.loginSocial, 'google'),
-      'GitHub' => (RouteNames.loginSocial, 'github'),
-      _ => (RouteNames.loginSocial, null),
-    };
+  void _openWallet(BuildContext context, [String? provider]) {
     context.push(Uri(
-            path: path,
+            path: RouteNames.loginWallet,
             queryParameters: provider == null ? null : {'provider': provider})
         .toString());
   }
@@ -100,14 +88,14 @@ class LoginScreen extends StatelessWidget {
                                               CrossAxisAlignment.start,
                                           children: [
                                         Text('Prova',
-                                            style: _text(29, scale,
+                                            style: _text(29,
                                                 color: Colors.white,
                                                 weight: FontWeight.w700,
                                                 height: 1.2)),
                                         SizedBox(height: 6 * scale),
                                         Text(
                                             'Freelance Digital Assets\non Blockchain',
-                                            style: _text(13, scale,
+                                            style: _text(13,
                                                 color: const Color(0xFFC4CEE0),
                                                 height: 1.22)),
                                       ])),
@@ -121,14 +109,14 @@ class LoginScreen extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text('Chọn cách đăng nhập',
-                                      style: _text(23, scale,
+                                      style: _text(23,
                                           color: Colors.white,
                                           weight: FontWeight.w700,
                                           height: 1.25)),
                                   SizedBox(height: 5 * scale),
                                   Text(
                                       'Tiếp tục với phương thức phù hợp cho bạn',
-                                      style: _text(13.5, scale,
+                                      style: _text(13.5,
                                           color: const Color(0xFFC4CEE0),
                                           height: 1.35)),
                                 ]),
@@ -159,7 +147,7 @@ class LoginScreen extends StatelessWidget {
                                 region: const Rect.fromLTWH(151, 688, 106, 106),
                                 width: 53 * scale,
                                 height: 53 * scale),
-                            onTap: () => _select(context, 'Email'),
+                            onTap: () => context.push(RouteNames.loginEmail),
                           ),
                           SizedBox(height: 14 * scale),
                           _card(
@@ -171,36 +159,44 @@ class LoginScreen extends StatelessWidget {
                                 region: const Rect.fromLTWH(151, 885, 106, 106),
                                 width: 53 * scale,
                                 height: 53 * scale),
-                            onTap: () => _select(context, 'Ví'),
+                            onTap: () => _openWallet(context),
                             providers: [
-                              _provider(context, scale, 'Core.app',
+                              _walletProvider(
+                                  context,
+                                  scale,
+                                  'Core.app',
+                                  'core',
                                   const Rect.fromLTWH(180, 1025, 49, 48)),
-                              _provider(context, scale, 'MetaMask',
+                              _walletProvider(
+                                  context,
+                                  scale,
+                                  'MetaMask',
+                                  'metamask',
                                   const Rect.fromLTWH(404, 1027, 47, 45)),
-                              _provider(context, scale, 'OKX',
+                              _walletProvider(context, scale, 'OKX', 'okx',
                                   const Rect.fromLTWH(633, 1025, 51, 48)),
                             ],
                           ),
                           SizedBox(height: 14 * scale),
-                          _card(
-                            context,
-                            scale,
-                            title: 'Đăng nhập nhanh',
-                            subtitle: 'Google hoặc GitHub',
-                            leading: LoginReferenceIcon(
-                                region:
-                                    const Rect.fromLTWH(151, 1176, 134, 105),
-                                width: 67 * scale,
-                                height: 53 * scale),
-                            onTap: () => _select(context, 'Google hoặc GitHub'),
-                            providers: [
-                              _provider(context, scale, 'Google',
-                                  const Rect.fromLTWH(180, 1320, 49, 47)),
-                              _provider(context, scale, 'GitHub',
-                                  const Rect.fromLTWH(387, 1318, 48, 49)),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _socialButton(context, scale, 'Google',
+                                    const Rect.fromLTWH(180, 1320, 49, 47)),
+                              ),
+                              SizedBox(width: 10 * scale),
+                              Expanded(
+                                child: _socialButton(context, scale, 'GitHub',
+                                    const Rect.fromLTWH(387, 1318, 48, 49)),
+                              ),
                             ],
                           ),
-                          SizedBox(height: 15 * scale),
+                          SizedBox(height: 8 * scale),
+                          TextButton(
+                            onPressed: () => context.go(RouteNames.home),
+                            child: const Text('Xem trước Prova'),
+                          ),
+                          SizedBox(height: 8 * scale),
                           Padding(
                             padding:
                                 EdgeInsets.symmetric(horizontal: 35 * scale),
@@ -243,7 +239,7 @@ class LoginScreen extends StatelessWidget {
                               TextSpan(text: ' của Prova.'),
                             ]),
                             textAlign: TextAlign.center,
-                            style: _text(11, scale,
+                            style: _text(11,
                                 color: const Color(0xFF7889A9), height: 1.35),
                           ),
                         ]),
@@ -286,11 +282,11 @@ class LoginScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                       Text(title,
-                          style: _text(17.5, scale,
+                          style: _text(17.5,
                               weight: FontWeight.w700, height: 1.22)),
                       SizedBox(height: 5 * scale),
                       Text(subtitle,
-                          style: _text(13, scale,
+                          style: _text(13,
                               color: const Color(0xFF7B8AA8), height: 1.3)),
                     ])),
                 SizedBox(width: 7 * scale),
@@ -312,10 +308,10 @@ class LoginScreen extends StatelessWidget {
         ),
       );
 
-  Widget _provider(
-          BuildContext context, double scale, String label, Rect icon) =>
+  Widget _walletProvider(BuildContext context, double scale, String label,
+          String provider, Rect icon) =>
       OutlinedButton(
-        onPressed: () => _select(context, label),
+        onPressed: () => _openWallet(context, provider),
         style: OutlinedButton.styleFrom(
           minimumSize: Size(0, 35 * scale),
           padding:
@@ -329,8 +325,30 @@ class LoginScreen extends StatelessWidget {
           LoginReferenceIcon(
               region: icon, width: 24 * scale, height: 24 * scale),
           SizedBox(width: 8 * scale),
-          Text(label,
-              style: _text(11.5, scale, color: const Color(0xFF1B365F))),
+          Text(label, style: _text(11.5, color: const Color(0xFF1B365F))),
+        ]),
+      );
+
+  Widget _socialButton(
+          BuildContext context, double scale, String label, Rect icon) =>
+      OutlinedButton(
+        onPressed: () =>
+            authUnavailable(context, 'Đăng nhập với $label sẽ sớm khả dụng.'),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, 48),
+          padding: EdgeInsets.symmetric(
+              horizontal: 10 * scale, vertical: 10 * scale),
+          backgroundColor: AppColors.surface,
+          foregroundColor: AppColors.textPrimary,
+          side: const BorderSide(color: AppColors.border),
+          shape: RoundedRectangleBorder(borderRadius: AppRadius.cardSM),
+          textStyle: AppTypography.labelLG,
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          LoginReferenceIcon(
+              region: icon, width: 23 * scale, height: 23 * scale),
+          SizedBox(width: 8 * scale),
+          Flexible(child: Text(label)),
         ]),
       );
 }

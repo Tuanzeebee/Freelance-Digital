@@ -16,6 +16,9 @@ class PrimaryButton extends StatelessWidget {
     this.trailingIcon,
     this.fullWidth = true,
     this.fontSize = 16,
+    this.borderRadius,
+    this.wrapLabel = false,
+    this.gradient = AppGradients.primary,
   });
 
   final String label;
@@ -24,6 +27,9 @@ class PrimaryButton extends StatelessWidget {
   final IconData? trailingIcon;
   final bool fullWidth;
   final double fontSize;
+  final BorderRadius? borderRadius;
+  final bool wrapLabel;
+  final Gradient gradient;
 
   @override
   Widget build(BuildContext context) {
@@ -31,13 +37,13 @@ class PrimaryButton extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onPressed,
-        borderRadius: AppRadius.button,
+        borderRadius: borderRadius ?? AppRadius.button,
         child: Ink(
           height: height,
           width: fullWidth ? double.infinity : null,
           decoration: BoxDecoration(
-            gradient: AppGradients.primary,
-            borderRadius: AppRadius.button,
+            gradient: gradient,
+            borderRadius: borderRadius ?? AppRadius.button,
             boxShadow: AppShadows.button,
           ),
           child: Padding(
@@ -49,12 +55,14 @@ class PrimaryButton extends StatelessWidget {
                 Flexible(
                   child: Text(
                     label,
-                    style: AppTypography.labelLG.copyWith(
+                    style: AppTypography.sized(fontSize,
+                            base: AppTypography.labelLG)
+                        .copyWith(
                       color: Colors.white,
-                      fontSize: fontSize,
                       fontWeight: FontWeight.w700,
                     ),
-                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    overflow: wrapLabel ? null : TextOverflow.ellipsis,
                   ),
                 ),
                 if (trailingIcon != null) ...<Widget>[

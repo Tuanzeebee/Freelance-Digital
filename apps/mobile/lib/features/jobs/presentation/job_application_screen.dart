@@ -1,10 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/router/route_names.dart';
+import '../data/job_applications_preview.dart';
 import '../data/job_preview.dart';
+import '../data/job_workspace_preview.dart';
 import 'widgets/jobs_ui.dart';
 
 class JobApplicationScreen extends StatefulWidget {
-  const JobApplicationScreen({super.key, required this.job});
+  const JobApplicationScreen({
+    super.key,
+    required this.job,
+    this.applications,
+  });
+
   final JobPreview job;
+  final JobApplicationsPreview? applications;
   @override
   State<JobApplicationScreen> createState() => _JobApplicationScreenState();
 }
@@ -14,11 +25,16 @@ class _JobApplicationScreenState extends State<JobApplicationScreen> {
   final _intro = TextEditingController(
       text:
           'Xin chào,\n\nTôi rất quan tâm đến dự án này. Với 3 năm kinh nghiệm phát triển dApp và smart contract trên Ethereum, tôi tin rằng mình có thể mang lại giải pháp chất lượng và đúng tiến độ cho dự án của bạn...');
-  final _amount = TextEditingController(text: '3,000');
+  late final _amount = TextEditingController(
+    text: switch (widget.job.minimumVnd) {
+      final int value => budgetInput(value),
+      null => '3,000',
+    },
+  );
   final _portfolioInput = TextEditingController();
   final _links = ['my-defi-portfolio.vercel.app', 'staking-protocol-case.pdf'];
   final _skills = ['React', 'Smart Contract', 'Next.js', 'Web3'];
-  String _currency = 'USDT (US\$)';
+  late String _currency = widget.job.minimumVnd == null ? 'USDT (US\$)' : 'VND';
   String _duration = '6 tuần';
   String? _linkError;
 
@@ -77,8 +93,7 @@ class _JobApplicationScreenState extends State<JobApplicationScreen> {
                             maxLines: 6,
                             maxLength: 2000,
                             keyboardType: TextInputType.multiline,
-                            style: JobsStyle.text(context, 12.5,
-                                color: JobsStyle.muted),
+                            style: JobsStyle.text(12.5, color: JobsStyle.muted),
                             decoration: JobsStyle.input(context)
                                 .copyWith(counterText: ''),
                             onChanged: (_) => setState(() {}),
@@ -106,7 +121,13 @@ class _JobApplicationScreenState extends State<JobApplicationScreen> {
                                                   flex: 5,
                                                   child: _select(
                                                       _currency,
-                                                      ['USDT (US\$)', 'AVAX'],
+                                                      widget.job.minimumVnd ==
+                                                              null
+                                                          ? [
+                                                              'USDT (US\$)',
+                                                              'AVAX'
+                                                            ]
+                                                          : ['VND'],
                                                       (value) => setState(() =>
                                                           _currency = value))),
                                               SizedBox(width: 7 * s),
@@ -121,7 +142,7 @@ class _JobApplicationScreenState extends State<JobApplicationScreen> {
                                                               .numberWithOptions(
                                                               decimal: true),
                                                       style: JobsStyle.text(
-                                                          context, 12.5,
+                                                          12.5,
                                                           color:
                                                               JobsStyle.muted),
                                                       decoration:
@@ -173,7 +194,7 @@ class _JobApplicationScreenState extends State<JobApplicationScreen> {
                         TextField(
                             controller: _portfolioInput,
                             keyboardType: TextInputType.url,
-                            style: JobsStyle.text(context, 12.5),
+                            style: JobsStyle.text(12.5),
                             onSubmitted: (_) => _addLink(),
                             decoration: JobsStyle.input(context,
                                     hint: 'https://',
@@ -212,8 +233,7 @@ class _JobApplicationScreenState extends State<JobApplicationScreen> {
                                               child: Text(link,
                                                   overflow:
                                                       TextOverflow.ellipsis,
-                                                  style: JobsStyle.text(
-                                                      context, 11.5))),
+                                                  style: JobsStyle.text(11.5))),
                                           SizedBox(
                                               width: 27 * s,
                                               height: 25 * s,
@@ -239,7 +259,7 @@ class _JobApplicationScreenState extends State<JobApplicationScreen> {
                                     const BorderSide(color: Color(0xFFBDCEEA)),
                                 shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(6)),
-                                textStyle: JobsStyle.text(context, 11)),
+                                textStyle: JobsStyle.text(11)),
                             icon: Icon(Icons.add_rounded, size: 15 * s),
                             label: const Text('Thêm link hoặc file khác')),
                         SizedBox(height: 10 * s),
@@ -266,33 +286,36 @@ class _JobApplicationScreenState extends State<JobApplicationScreen> {
                                           CrossAxisAlignment.start,
                                       children: [
                                     Text('Hồ sơ của bạn đã được xác minh',
-                                        style: JobsStyle.text(context, 10.5,
+                                        style: JobsStyle.text(10.5,
                                             color: const Color(0xFF067641),
                                             weight: FontWeight.w600)),
                                     SizedBox(height: 2 * s),
                                     Text('Tăng độ tin cậy và cơ hội được chọn',
-                                        style: JobsStyle.text(context, 9,
+                                        style: JobsStyle.text(9,
                                             color: JobsStyle.muted)),
                                   ])),
                               SizedBox(width: 6 * s),
-                              Container(
-                                  padding: EdgeInsets.symmetric(
-                                      horizontal: 6 * s, vertical: 5 * s),
-                                  decoration: BoxDecoration(
-                                      color: const Color(0xFFCBF5E3),
-                                      borderRadius: BorderRadius.circular(7)),
-                                  child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(Icons.link_rounded,
-                                            size: 12 * s,
-                                            color: const Color(0xFF07844A)),
-                                        SizedBox(width: 3 * s),
-                                        Text('On-chain Verified',
-                                            style: JobsStyle.text(context, 9,
-                                                color:
-                                                    const Color(0xFF07844A))),
-                                      ])),
+                              Flexible(
+                                  child: Container(
+                                      padding: EdgeInsets.symmetric(
+                                          horizontal: 6 * s, vertical: 5 * s),
+                                      decoration: BoxDecoration(
+                                          color: const Color(0xFFCBF5E3),
+                                          borderRadius:
+                                              BorderRadius.circular(7)),
+                                      child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(Icons.link_rounded,
+                                                size: 12 * s,
+                                                color: const Color(0xFF07844A)),
+                                            SizedBox(width: 3 * s),
+                                            Flexible(
+                                                child: Text('On-chain Verified',
+                                                    style: JobsStyle.text(9,
+                                                        color: const Color(
+                                                            0xFF07844A)))),
+                                          ]))),
                             ])),
                       ]))),
         ]);
@@ -303,7 +326,7 @@ class _JobApplicationScreenState extends State<JobApplicationScreen> {
       DropdownButtonFormField<String>(
           initialValue: value,
           isExpanded: true,
-          style: JobsStyle.text(context, value == _currency ? 11 : 12,
+          style: JobsStyle.text(value == _currency ? 11 : 12,
               color: JobsStyle.muted),
           decoration: JobsStyle.input(context,
                   prefix: icon == null
@@ -315,8 +338,9 @@ class _JobApplicationScreenState extends State<JobApplicationScreen> {
                       vertical: 8 * JobsStyle.scale(context))),
           icon: const Icon(Icons.keyboard_arrow_down_rounded,
               size: 14, color: JobsStyle.muted),
-          selectedItemBuilder: (_) =>
-              options.map((option) => Align(alignment: Alignment.centerLeft, child: FittedBox(fit: BoxFit.scaleDown, child: Text(option)))).toList(),
+          selectedItemBuilder: (_) => options
+              .map((option) => Align(alignment: Alignment.centerLeft, child: FittedBox(fit: BoxFit.scaleDown, child: Text(option))))
+              .toList(),
           items: options.map((option) => DropdownMenuItem(value: option, child: Text(option, overflow: TextOverflow.ellipsis))).toList(),
           onChanged: (value) {
             if (value != null) changed(value);
@@ -325,8 +349,21 @@ class _JobApplicationScreenState extends State<JobApplicationScreen> {
   void _submit() {
     FocusScope.of(context).unfocus();
     if (!_form.currentState!.validate()) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Đã tạo bản xem trước hồ sơ ứng tuyển.')));
+    final applications = widget.applications;
+    final added = applications?.submit(widget.job) ?? true;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(added
+            ? 'Đã tạo bản xem trước hồ sơ ứng tuyển.'
+            : 'Bạn đã ứng tuyển job này.'),
+        action: applications == null
+            ? null
+            : SnackBarAction(
+                label: 'Xem danh sách',
+                onPressed: () => context.push(RouteNames.jobApplications),
+              ),
+      ));
   }
 
   void _addLink() {
@@ -357,8 +394,7 @@ class _JobApplicationScreenState extends State<JobApplicationScreen> {
                   children: [
                     JobSummary(job: widget.job),
                     const SizedBox(height: 14),
-                    Text(widget.job.description,
-                        style: JobsStyle.text(context, 14)),
+                    Text(widget.job.description, style: JobsStyle.text(14)),
                     const SizedBox(height: 14),
                     JobTags(labels: widget.job.skills),
                   ]))));

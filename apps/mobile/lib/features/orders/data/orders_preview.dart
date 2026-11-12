@@ -1,0 +1,323 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/config/theme/app_colors.dart';
+import '../../marketplace/data/marketplace_preview.dart';
+
+/// `Order.status` of escrow-service.
+enum OrderStatus {
+  awaitingPayment('Chờ thanh toán', OrderTone.progress, 0),
+  claimWindow('Đã thanh toán, đang bảo chứng', OrderTone.info, 1),
+  disputed('Đang khiếu nại', OrderTone.warn, 1),
+  completed('Hoàn tất', OrderTone.success, 2),
+  refundPending('Đang hoàn tiền', OrderTone.warn, 2),
+  refunded('Đã hoàn tiền', OrderTone.neutral, 2),
+  expired('Hết hạn thanh toán', OrderTone.neutral, 0),
+  cancelled('Đã huỷ', OrderTone.neutral, 0);
+
+  const OrderStatus(this.label, this.tone, this.step);
+  final String label;
+  final OrderTone tone;
+
+  /// 0 payment · 1 in escrow (download open) · 2 settled.
+  final int step;
+
+  bool get ended => this == expired || this == cancelled;
+}
+
+enum OrderTone {
+  progress(AppColors.primary, Color(0xFFEAF1FF)),
+  info(AppColors.sky, Color(0xFFE6F4FB)),
+  warn(Color(0xFF8A5300), Color(0xFFFFF4DC)),
+  success(Color(0xFF08734B), AppColors.verifiedBg),
+  neutral(AppColors.textSecondary, AppColors.surfaceSecondary);
+
+  const OrderTone(this.foreground, this.background);
+  final Color foreground;
+  final Color background;
+}
+
+enum OrderRole { buyer, seller }
+
+/// VietQR transfer the buyer makes (`QRPayment`).
+class QrPayment {
+  const QrPayment({
+    required this.bank,
+    required this.accountNo,
+    required this.accountName,
+    required this.amountVnd,
+    required this.content,
+    required this.expiresAt,
+  });
+  final String bank;
+  final String accountNo;
+  final String accountName;
+  final int amountVnd;
+
+  /// Transfer note; the order code, matched automatically.
+  final String content;
+  final DateTime expiresAt;
+}
+
+/// One hash-chained status change (`OrderTimeline.events`).
+class OrderEvent {
+  const OrderEvent(this.to, this.actor, this.at, {this.anchorTx});
+  final OrderStatus to;
+  final String actor;
+  final DateTime at;
+
+  /// Avalanche tx that anchors the chain; null until the next anchor batch.
+  final String? anchorTx;
+}
+
+class Order {
+  Order({
+    required this.id,
+    required this.code,
+    required this.asset,
+    required this.role,
+    required this.counterpart,
+    required this.createdAt,
+    required this.status,
+    this.payment,
+    this.fundedAt,
+    this.completedAt,
+    this.caseNo,
+    this.chatId,
+    List<OrderEvent>? events,
+  }) : events = events ?? [];
+
+  final String id;
+  final String code;
+  final MarketAsset asset;
+  final OrderRole role;
+
+  /// Seller for a purchase, buyer for a sale.
+  final String counterpart;
+  final DateTime createdAt;
+  OrderStatus status;
+  QrPayment? payment;
+  DateTime? fundedAt;
+  DateTime? completedAt;
+  String? caseNo;
+
+  /// Existing conversation with [counterpart], when one is seeded.
+  final String? chatId;
+  final List<OrderEvent> events;
+
+  static const claimWindowDays = 7;
+  int get amountVnd => asset.priceVnd;
+  DateTime? get claimWindowEndsAt =>
+      fundedAt?.add(const Duration(days: claimWindowDays));
+}
+
+/// Orders on this device until the screens call escrow-service
+/// (`POST /orders`, `GET /me/orders`, `/orders/:id/confirm|dispute|cancel`).
+class OrdersPreview extends ChangeNotifier {
+  OrdersPreview({DateTime Function()? clock}) : _clock = clock ?? DateTime.now {
+    _orders.addAll(_samples(now));
+  }
+
+  final DateTime Function() _clock;
+  final _orders = <Order>[];
+  int _next = 0;
+
+  DateTime get now => _clock();
+
+  /// Payment window of a new VietQR order.
+  static const paymentWindow = Duration(minutes: 15);
+
+  List<Order> mine(OrderRole role) => [
+        for (final o in _orders)
+          if (o.role == role) o
+      ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+  Order? find(String? id) => _orders.where((o) => o.id == id).firstOrNull;
+
+  /// Open order the buyer still has on [asset], so Buy resumes it.
+  Order? openFor(MarketAsset asset) => _orders
+      .where((o) =>
+          o.role == OrderRole.buyer &&
+          o.asset.id == asset.id &&
+          o.status == OrderStatus.awaitingPayment)
+      .firstOrNull;
+
+  Order create(MarketAsset asset) {
+    final code = _codes[_next % _codes.length];
+    final order = Order(
+      id: 'new-${_next++}',
+      code: code,
+      asset: asset,
+      role: OrderRole.buyer,
+      counterpart: asset.seller,
+      createdAt: now,
+      status: OrderStatus.awaitingPayment,
+      chatId: asset.id == 'a1' ? 'devstudio' : null,
+      payment: QrPayment(
+        bank: 'MB Bank',
+        accountNo: '0801 2846 1937',
+        accountName: 'CONG TY TNHH PROVA',
+        amountVnd: asset.priceVnd,
+        content: code,
+        expiresAt: now.add(paymentWindow),
+      ),
+      events: [OrderEvent(OrderStatus.awaitingPayment, 'Bạn', now)],
+    );
+    _orders.add(order);
+    notifyListeners();
+    return order;
+  }
+
+  /// Expires an unpaid order whose window has passed; true when it changed.
+  bool expireIfDue(Order order) {
+    final due = order.payment?.expiresAt;
+    if (order.status != OrderStatus.awaitingPayment ||
+        due == null ||
+        now.isBefore(due)) {
+      return false;
+    }
+    _move(order, OrderStatus.expired, 'Hệ thống');
+    return true;
+  }
+
+  void cancel(Order order) => _move(order, OrderStatus.cancelled, 'Bạn');
+
+  /// Sandbox only: what the bank webhook does when the transfer lands.
+  void simulatePaid(Order order) {
+    order.fundedAt = now;
+    _move(order, OrderStatus.claimWindow, 'Ngân hàng (giả lập)');
+  }
+
+  void confirm(Order order) {
+    order.completedAt = now;
+    _move(order, OrderStatus.completed, 'Bạn');
+  }
+
+  void dispute(Order order, String reason) {
+    assert(reason.trim().length >= 10);
+    order.caseNo = 'DSP-${order.code.substring(3, 8)}';
+    _move(order, OrderStatus.disputed, 'Bạn');
+  }
+
+  void _move(Order order, OrderStatus to, String actor) {
+    order.status = to;
+    order.events.add(OrderEvent(to, actor, now));
+    notifyListeners();
+  }
+
+  static const _codes = ['FDA4HQ7XNV', 'FDAM3T8KPW', 'FDA9RZC2LE'];
+
+  static List<Order> _samples(DateTime now) {
+    MarketAsset asset(String id) =>
+        MarketplacePreview.assets.firstWhere((a) => a.id == id);
+    final paid = now.subtract(const Duration(days: 2, hours: 3, minutes: 41));
+    final sold = now.subtract(const Duration(days: 1, hours: 6, minutes: 12));
+    return [
+      Order(
+        id: 'o1',
+        code: 'FDA7K2Q9MX',
+        asset: asset('a2'),
+        role: OrderRole.buyer,
+        counterpart: 'Pixel Hub',
+        createdAt: paid.subtract(const Duration(minutes: 4)),
+        status: OrderStatus.claimWindow,
+        fundedAt: paid,
+        events: [
+          OrderEvent(OrderStatus.awaitingPayment, 'Bạn',
+              paid.subtract(const Duration(minutes: 4)),
+              anchorTx: '0x9f3c41d27ab08e55c1'),
+          OrderEvent(OrderStatus.claimWindow, 'Ngân hàng', paid,
+              anchorTx: '0x51e8a0b6c94d2f7a03'),
+        ],
+      ),
+      Order(
+        id: 'o2',
+        code: 'FDAW8N3CJT',
+        asset: asset('a5'),
+        role: OrderRole.buyer,
+        counterpart: 'AutoFlow',
+        createdAt: now.subtract(const Duration(days: 11)),
+        status: OrderStatus.completed,
+        fundedAt: now.subtract(const Duration(days: 11)),
+        completedAt: now.subtract(const Duration(days: 9, hours: 2)),
+        events: [
+          OrderEvent(OrderStatus.awaitingPayment, 'Bạn',
+              now.subtract(const Duration(days: 11, minutes: 6)),
+              anchorTx: '0x2b7d90ce1f4a6683ed'),
+          OrderEvent(OrderStatus.claimWindow, 'Ngân hàng',
+              now.subtract(const Duration(days: 11)),
+              anchorTx: '0x2b7d90ce1f4a6683ed'),
+          OrderEvent(OrderStatus.completed, 'Bạn',
+              now.subtract(const Duration(days: 9, hours: 2)),
+              anchorTx: '0xc06a3e17b85d94f212'),
+        ],
+      ),
+      Order(
+        id: 'o3',
+        code: 'FDAE5PL7RB',
+        asset: asset('a4'),
+        role: OrderRole.buyer,
+        counterpart: 'Linh Đào',
+        createdAt: now.subtract(const Duration(days: 4)),
+        status: OrderStatus.disputed,
+        fundedAt: now.subtract(const Duration(days: 4)),
+        caseNo: 'DSP-E5PL7',
+        chatId: 'linhdao',
+        events: [
+          OrderEvent(OrderStatus.claimWindow, 'Ngân hàng',
+              now.subtract(const Duration(days: 4)),
+              anchorTx: '0x7a14fd2093be6c58a1'),
+          OrderEvent(OrderStatus.disputed, 'Bạn',
+              now.subtract(const Duration(days: 1, hours: 9))),
+        ],
+      ),
+      Order(
+        id: 'o4',
+        code: 'FDAJ6V2YQD',
+        asset: asset('a9'),
+        role: OrderRole.buyer,
+        counterpart: 'AutoFlow',
+        createdAt: now.subtract(const Duration(days: 17)),
+        status: OrderStatus.expired,
+        events: [
+          OrderEvent(OrderStatus.awaitingPayment, 'Bạn',
+              now.subtract(const Duration(days: 17))),
+          OrderEvent(OrderStatus.expired, 'Hệ thống',
+              now.subtract(const Duration(days: 17)).add(paymentWindow)),
+        ],
+      ),
+      Order(
+        id: 'o5',
+        code: 'FDAU4G8MZS',
+        asset: asset('a3'),
+        role: OrderRole.seller,
+        counterpart: 'Lê Hoàng Yến',
+        createdAt: sold,
+        status: OrderStatus.claimWindow,
+        fundedAt: sold,
+        events: [
+          OrderEvent(OrderStatus.claimWindow, 'Ngân hàng', sold,
+              anchorTx: '0xe43b9a71d06c25f8b4'),
+        ],
+      ),
+      Order(
+        id: 'o6',
+        code: 'FDAH2X9TKC',
+        asset: asset('a3'),
+        role: OrderRole.seller,
+        counterpart: 'Phạm Gia Huy',
+        createdAt: now.subtract(const Duration(days: 23)),
+        status: OrderStatus.completed,
+        fundedAt: now.subtract(const Duration(days: 23)),
+        completedAt: now.subtract(const Duration(days: 16)),
+        events: [
+          OrderEvent(OrderStatus.claimWindow, 'Ngân hàng',
+              now.subtract(const Duration(days: 23)),
+              anchorTx: '0x18cd5e2fa97b30d641'),
+          OrderEvent(OrderStatus.completed, 'Hệ thống',
+              now.subtract(const Duration(days: 16)),
+              anchorTx: '0x6f02b8d34e1ca97520'),
+        ],
+      ),
+    ];
+  }
+}

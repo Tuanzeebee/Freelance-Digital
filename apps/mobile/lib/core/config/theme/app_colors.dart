@@ -11,6 +11,7 @@ class AppColors {
   static const Color darkBgStart = Color(0xFF020617);
   static const Color darkBgMid = Color(0xFF07113A);
   static const Color darkBgEnd = Color(0xFF030712);
+  static const Color walletNavy = Color(0xFF062B65);
 
   static const Color brandCobalt = Color(0xFF0052FF);
   static const Color brandCobaltLight = Color(0xFF3B82F6);
@@ -20,6 +21,16 @@ class AppColors {
 
   static const Color primary = brandCobalt;
   static const Color secondary = brandCobaltLight;
+  static const Color aiAccent = Color(0xFF6842F5);
+
+  /// Template web accent (marketplace covers); sky between cobalt and cyan.
+  static const Color sky = Color(0xFF0284C7);
+  static const Color aiSurface = Color(0xFFF1EEFE);
+
+  // Function groups in the More menu, paired with a tint of the same ink.
+  static const Color utilityGreen = Color(0xFF12917A);
+  static const Color utilityAmber = Color(0xFFA65620);
+  static const Color utilityRose = Color(0xFFC94467);
 
   // ── Gradient stops ─────────────────────────────────
   static const Color gradientStart = brandCobalt;

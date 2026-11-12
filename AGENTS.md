@@ -9,6 +9,7 @@ File này là bản sao của `CLAUDE.md` cho Codex: sửa `CLAUDE.md` trước 
 
 - **Web:** Next.js 14 (App Router), TypeScript, TailwindCSS, shadcn/ui. Web3: wagmi v2 + viem, KHÔNG dùng ethers.js trực tiếp trong app. OCR giấy tờ KYC: tesseract.js chạy trên trình duyệt người duyệt; đọc QR: zxing-wasm trên trình duyệt (ADR-033)
 - **Mobile:** Flutter 3.x, Dart, Riverpod
+  - Đăng nhập email OTP/MFA và sinh trắc học: Gateway + `local_auth`/`flutter_secure_storage`, bật bằng `PROVA_API_BASE_URL` (ADR-044). Các màn nghiệp vụ mobile vẫn dùng dữ liệu preview.
 - **Go services:** Go 1.26 toolchain (`golang:1.26-alpine`) + Fiber v2. Build/CI/test luôn dùng bản vá 1.26.x mới nhất; `go.mod` ≥ 1.22, chỉ nâng `go` directive khi dependency cần (ADR-003 phụ lục)
 - **AI service:** Python 3.11 + FastAPI
   - Matching: BM25 cho query tiếng Anh; SBERT đa ngôn ngữ cho query tiếng Việt có/không dấu, dịch vi→en → BM25 chỉ là fallback (ADR-042)
@@ -160,6 +161,7 @@ Mỗi HANDOVER có: nguyên tắc không được phá, bản đồ "sửa gì m
 3. Viết test cùng lúc với code
 4. Không thêm dependency mới khi chưa hỏi
 5. Ghi quyết định kiến trúc quan trọng vào `docs/decisions/`
+6. Đối với những chức năng chưa quen thuộc, đừng viết từ con số 0, hãy tìm kiếm các dự án mã nguồn mở trên GitHub để so sánh ý tưởng trước rồi bắt tay vào làm
 
 ## graphify
 

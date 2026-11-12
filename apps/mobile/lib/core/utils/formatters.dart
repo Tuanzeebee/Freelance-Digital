@@ -1,0 +1,39 @@
+String _two(int n) => n.toString().padLeft(2, '0');
+
+/// `1490000` → `1.490.000đ`. Money is VND only (ADR-011).
+String formatVnd(int amount) => '${amount.toString().replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+      (_) => '.',
+    )}đ';
+
+/// `13/11/2026`.
+String formatDate(DateTime d) => '${_two(d.day)}/${_two(d.month)}/${d.year}';
+
+/// `13/11 14:05`.
+String formatDayTime(DateTime d) =>
+    '${_two(d.day)}/${_two(d.month)} ${_two(d.hour)}:${_two(d.minute)}';
+
+/// `13/11/2026 14:05`.
+String formatDateTime(DateTime d) =>
+    '${formatDate(d)} ${_two(d.hour)}:${_two(d.minute)}';
+
+/// Payment countdown: `14:52`, or `1:04:09` past an hour; never negative.
+String formatCountdown(Duration left) {
+  final s = left.isNegative ? 0 : left.inSeconds;
+  final h = s ~/ 3600, m = (s % 3600) ~/ 60, sec = _two(s % 60);
+  return h > 0 ? '$h:${_two(m)}:$sec' : '$m:$sec';
+}
+
+/// Coarse time left in words: `4 ngày 20 giờ`, `3 giờ 12 phút`, `8 phút`.
+String formatRemaining(Duration left) {
+  if (left.inMinutes < 1) return 'dưới 1 phút';
+  final d = left.inDays, h = left.inHours % 24, m = left.inMinutes % 60;
+  if (d > 0) return h > 0 ? '$d ngày $h giờ' : '$d ngày';
+  if (left.inHours == 0) return '$m phút';
+  return m > 0 ? '${left.inHours} giờ $m phút' : '${left.inHours} giờ';
+}
+
+/// `0x9f3c41d27ab08e55c1` → `0x9f3c…55c1`.
+String shortHash(String hash) => hash.length <= 12
+    ? hash
+    : '${hash.substring(0, 6)}…${hash.substring(hash.length - 4)}';

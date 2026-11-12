@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
 import 'package:freelance_digital_mobile/features/home/presentation/home_screen.dart';
 import 'package:freelance_digital_mobile/features/home/presentation/widgets/hero_card.dart';
+import 'package:freelance_digital_mobile/features/home/presentation/widgets/feature_shortcuts.dart';
 import 'package:freelance_digital_mobile/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:freelance_digital_mobile/features/onboarding/presentation/widgets/pagination_dots.dart';
 import 'package:freelance_digital_mobile/features/project/presentation/project_detail_screen.dart';
@@ -44,12 +45,13 @@ void main() {
     testWidgets('Home balances panels and aligns logo with content at $size',
         (tester) async {
       await _pump(tester, size, const HomeScreen());
-      final search = tester.getRect(find.byType(TextField));
-      expect(search.center.dx, closeTo(size.width / 2, 0.01));
-      expect(tester.getRect(find.byType(HeroCard)).center.dx,
-          closeTo(size.width / 2, 0.01));
-      expect(tester.getRect(find.byType(ProvaLogoMark)).left,
-          closeTo(search.left, 0.01));
+      final hero = tester.getRect(find.byType(HeroCard));
+      final shortcuts = tester.getRect(find.byType(FeatureShortcuts));
+      final logo = tester.getRect(find.byType(ProvaLogoMark));
+      expect(hero.center.dx, closeTo(size.width / 2, 0.01));
+      expect(shortcuts.left, closeTo(hero.left, 0.01));
+      expect(logo.left, closeTo(hero.left + 9, 0.01));
+      expect(logo.bottom, lessThan(hero.top));
       expect(tester.takeException(), isNull);
     });
 

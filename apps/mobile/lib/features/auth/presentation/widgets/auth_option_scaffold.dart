@@ -10,16 +10,12 @@ import 'login_reference_icon.dart';
 
 enum AuthOptionPage { email, wallet, social }
 
-TextStyle authText(double size, double scale,
+TextStyle authText(double size,
         {Color color = const Color(0xFF07172F),
         FontWeight weight = FontWeight.w400,
         double height = 1.3}) =>
-    AppTypography.bodyLG.copyWith(
-        fontSize: size * scale,
-        color: color,
-        fontWeight: weight,
-        height: height,
-        letterSpacing: -0.3 * scale);
+    AppTypography.sized(size)
+        .copyWith(color: color, fontWeight: weight, height: height);
 
 void authUnavailable(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
@@ -46,7 +42,7 @@ Widget authAction(double scale, String label, VoidCallback onPressed) =>
             Expanded(
                 child: Text(label,
                     textAlign: TextAlign.center,
-                    style: authText(15, scale,
+                    style: authText(15,
                         color: Colors.white, weight: FontWeight.w600))),
             Icon(Icons.arrow_forward_rounded, size: 20 * scale),
           ]),
@@ -191,14 +187,14 @@ class AuthOptionScaffold extends StatelessWidget {
                                                 CrossAxisAlignment.start,
                                             children: [
                                           Text('Prova',
-                                              style: authText(29, scale,
+                                              style: authText(29,
                                                   color: Colors.white,
                                                   weight: FontWeight.w700,
                                                   height: 1.2)),
                                           SizedBox(height: 6 * scale),
                                           Text(
                                               'Freelance Digital Assets\non Blockchain',
-                                              style: authText(12, scale,
+                                              style: authText(12,
                                                   color:
                                                       const Color(0xFFC4CEE0),
                                                   height: 1.3)),
@@ -215,14 +211,14 @@ class AuthOptionScaffold extends StatelessWidget {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text('Đăng nhập bằng Ví',
-                                          style: authText(24, scale,
+                                          style: authText(24,
                                               color: Colors.white,
                                               weight: FontWeight.w700,
                                               height: 1.25)),
                                       SizedBox(height: 7 * scale),
                                       Text(
                                           'Kết nối ví để truy cập tài khoản của bạn',
-                                          style: authText(14, scale,
+                                          style: authText(14,
                                               color: const Color(0xFFC4CEE0))),
                                     ]),
                               ),

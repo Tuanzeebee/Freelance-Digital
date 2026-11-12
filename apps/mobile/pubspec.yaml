@@ -4,8 +4,8 @@ publish_to: "none"
 version: 0.1.0+1
 
 environment:
-  sdk: ">=3.6.0 <4.0.0"
-  flutter: ">=3.27.0"
+  sdk: ">=3.10.0 <4.0.0"
+  flutter: ">=3.38.0"
 
 dependencies:
   flutter:
@@ -13,7 +13,8 @@ dependencies:
   cupertino_icons: ^1.0.6
   go_router: ^14.2.0
   http: ^1.2.1
-  google_fonts: ^6.2.1
+  local_auth: ^3.0.2
+  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
   flutter_test:
@@ -25,8 +26,54 @@ flutter:
   assets:
     - assets/images/backgroundwelcome.png
     - assets/images/home_reference.png
-    - assets/images/product_reference.png
+    - assets/images/home/
+    - assets/images/product/
     - assets/images/jobs_reference.png
     - assets/images/backgroundlogin.png
     - assets/images/login_reference.png
     - assets/images/auth_options_reference.png
+    - assets/images/profiles/
+    - assets/images/account/
+    - assets/images/jobs-workspace/
+    - assets/images/marketplace/
+    - assets/images/inbox/
+    - assets/images/onboarding/
+    - assets/fonts/OFL-inter.txt
+    - assets/fonts/OFL-plusjakartasans.txt
+    - assets/fonts/OFL-jetbrainsmono.txt
+    - assets/fonts/LICENSE-lucide.txt
+
+  # Bundled so text renders in the right font from the first frame, offline
+  # too. Same static files google_fonts used to download; licences are the
+  # OFL-*.txt assets above, registered in main.dart.
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Inter-ExtraBold.ttf
+          weight: 800
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans-Regular.ttf
+        - asset: assets/fonts/PlusJakartaSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/PlusJakartaSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/PlusJakartaSans-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/PlusJakartaSans-ExtraBold.ttf
+          weight: 800
+    - family: JetBrainsMono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-Regular.ttf
+        - asset: assets/fonts/JetBrainsMono-Medium.ttf
+          weight: 500
+    - family: LucideHome
+      fonts:
+        - asset: assets/fonts/LucideHome.ttf

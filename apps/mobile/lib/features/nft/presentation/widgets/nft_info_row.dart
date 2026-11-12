@@ -30,7 +30,7 @@ class NftInfoRow extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         textAlign: TextAlign.right,
-        style: AppTypography.labelLG.copyWith(fontSize: 13),
+        style: AppTypography.sized(13, base: AppTypography.labelLG),
       ),
     );
   }
@@ -50,7 +50,7 @@ class NftInfoRow extends StatelessWidget {
               value,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppTypography.mono.copyWith(fontSize: 13),
+              style: AppTypography.sized(13, base: AppTypography.mono),
             ),
           ),
           const SizedBox(width: 6),
@@ -91,9 +91,9 @@ class NftInfoRow extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             chain,
-            style: AppTypography.labelLG.copyWith(
+            style:
+                AppTypography.sized(13, base: AppTypography.labelLG).copyWith(
               color: AppColors.primary,
-              fontSize: 13,
             ),
           ),
         ],
@@ -110,7 +110,7 @@ class NftInfoRow extends StatelessWidget {
           width: 120,
           child: Text(
             label,
-            style: AppTypography.bodyMD.copyWith(fontSize: 13),
+            style: AppTypography.sized(13),
           ),
         ),
         const SizedBox(width: 8),

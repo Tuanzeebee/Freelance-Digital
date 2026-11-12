@@ -67,14 +67,14 @@ class NftOwnershipScreen extends StatelessWidget {
                   ),
                   Center(
                     child: Text('NFT Ownership',
-                        style: AppTypography.headingLG.copyWith(
-                          fontSize: context.ss(18),
-                        )),
+                        style: AppTypography.sized(18,
+                            base: AppTypography.headingLG)),
                   ),
                   Positioned(
                     right: context.sx(20),
                     top: context.sy(12),
-                    child: Icon(Icons.help_outline_rounded, size: context.ss(24)),
+                    child:
+                        Icon(Icons.help_outline_rounded, size: context.ss(24)),
                   ),
                 ],
               ),
@@ -167,59 +167,60 @@ class _OwnerRow extends StatelessWidget {
       children: <Widget>[
         Text(
           'Chủ sở hữu hiện tại',
-          style: AppTypography.bodyMD.copyWith(fontSize: 13),
+          style: AppTypography.sized(13),
         ),
         const SizedBox(height: 8),
         Row(
-        children: <Widget>[
-          const StatusAvatar(
-            initials: 'TH',
-            size: 32,
-            statusColor: AppColors.success,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        Flexible(
-                          child: Text(
-                            'Tran Hoang',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.labelLG.copyWith(fontSize: 13),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        const VerifiedBadge(),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: <Widget>[
-                        Text(
-                          '0x8f2...3ab9',
-                          style: AppTypography.mono.copyWith(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        const Icon(
-                          Icons.copy_outlined,
-                          size: 12,
-                          color: AppColors.textHint,
-                        ),
-                      ],
-                    ),
-                  ],
+          children: <Widget>[
+            const StatusAvatar(
+              initials: 'TH',
+              size: 32,
+              statusColor: AppColors.success,
             ),
-          ),
-        ],
-      ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Flexible(
+                        child: Text(
+                          'Tran Hoang',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.sized(13,
+                              base: AppTypography.labelLG),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      const VerifiedBadge(),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: <Widget>[
+                      Text(
+                        '0x8f2...3ab9',
+                        style: AppTypography.sized(12, base: AppTypography.mono)
+                            .copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      const Icon(
+                        Icons.copy_outlined,
+                        size: 12,
+                        color: AppColors.textHint,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -249,7 +250,7 @@ class _TimelineCard extends StatelessWidget {
           children: <Widget>[
             Text(
               'Lịch sử chuyển nhượng',
-              style: AppTypography.headingMD.copyWith(fontSize: context.ss(14)),
+              style: AppTypography.sized(14, base: AppTypography.headingMD),
             ),
             const SizedBox(height: 12),
             OwnershipTimeline(events: events),

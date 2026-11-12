@@ -2,85 +2,75 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/config/theme/app_colors.dart';
 import '../../../../core/config/theme/app_radius.dart';
-import '../../../../core/config/theme/app_typography.dart';
-import '../../../../core/utils/design_scale.dart';
+import '../../../../core/config/theme/app_spacing.dart';
+import '../../../../core/router/route_names.dart';
+import '../../../../core/utils/responsive.dart';
+import '../../../../shared/widgets/app_text.dart';
+import 'home_icons.dart';
 
-/// 5-item horizontal feature shortcut row used right under the hero card on
-/// the home screen.
 class FeatureShortcuts extends StatelessWidget {
-  const FeatureShortcuts({super.key});
+  const FeatureShortcuts({super.key, required this.onTap});
 
-  static const List<_Feature> _items = <_Feature>[
-    _Feature(icon: Icons.psychology_outlined, label: 'AI Matching'),
-    _Feature(
-      icon: Icons.lock_outline,
-      label: 'Escrow\nSmart Contract',
-    ),
-    _Feature(icon: Icons.token_outlined, label: 'NFT\nOwnership'),
-    _Feature(icon: Icons.balance_outlined, label: 'Dispute\nResolution'),
-    _Feature(
-      icon: Icons.bar_chart_rounded,
-      label: 'Portfolio\non-chain',
-    ),
+  final ValueChanged<String> onTap;
+
+  static const _items = [
+    (HomeIcons.brainCircuit, 'AI\nMatching', RouteNames.jobMatching),
+    (HomeIcons.filePenLine, 'Smart Contract', RouteNames.orders),
+    (HomeIcons.layers, 'NFT Ownership', RouteNames.nftOwnership),
+    (HomeIcons.scale, 'Dispute Resolution', RouteNames.orders),
   ];
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: _items
-          .map(
-            (_Feature f) => Expanded(child: _FeatureTile(feature: f)),
-          )
-          .toList(growable: false),
-    );
-  }
-}
-
-class _Feature {
-  const _Feature({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-}
-
-class _FeatureTile extends StatelessWidget {
-  const _FeatureTile({required this.feature});
-
-  final _Feature feature;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: <Widget>[
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: AppColors.surfaceSecondary,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(
-              color: AppColors.borderSoft,
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.xs,
+        0,
+        AppSpacing.xs,
+        AppSpacing.xs,
+      ),
+      child: AdaptiveRow(
+        gap: AppSpacing.sm,
+        minItemWidth: 76.0 * textScale.clamp(1.0, 3.0),
+        children: [
+          for (final (icon, label, route) in _items)
+            Material(
+              color: AppColors.surface.withValues(alpha: 0.88),
+              shape: RoundedRectangleBorder(
+                borderRadius: AppRadius.cardSM,
+                side: BorderSide(
+                  color: AppColors.primary.withValues(alpha: 0.2),
+                ),
+              ),
+              child: InkWell(
+                borderRadius: AppRadius.cardSM,
+                onTap: () => onTap(route),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 80),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xs,
+                      vertical: AppSpacing.sm,
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(icon, size: 22, color: AppColors.primary),
+                        const SizedBox(height: AppSpacing.xs),
+                        AppText.bodySM(
+                          label,
+                          align: TextAlign.center,
+                          color: AppColors.textPrimary,
+                          weight: FontWeight.w600,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
-          child: Icon(feature.icon, size: 22, color: AppColors.primary),
-        ),
-        SizedBox(height: context.sy(7)),
-        SizedBox(
-          height: 32,
-          child: Text(
-            feature.label,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            style: AppTypography.bodySM.copyWith(
-              color: AppColors.textPrimary,
-              height: 1.25,
-              fontSize: context.ss(10),
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
