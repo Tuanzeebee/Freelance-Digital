@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/network/session_tokens.dart';
 import 'auth_api.dart';
 import 'auth_session.dart';
 import 'device_credentials.dart';
@@ -13,7 +14,7 @@ final mobileAuth = AuthController(
   device: SecureDeviceCredentials(),
 );
 
-class AuthController extends ChangeNotifier {
+class AuthController extends ChangeNotifier implements SessionTokens {
   AuthController({
     required this.api,
     required this.device,
@@ -161,6 +162,46 @@ class AuthController extends ChangeNotifier {
       rethrow;
     }
   });
+
+  @override
+  String? get accessToken => session?.accessToken;
+
+  /// Rotates the session for [ApiClient] after a 401. With quick login on,
+  /// the biometric copy of the refresh token is rotated too, or the next
+  /// quick login would reuse a spent token. Returns null when it is over.
+  @override
+  Future<String?> refresh() async {
+    await _idle?.future; // never race a login or a quick sign-in
+    final current = session;
+    if (current == null || _signingOut) return null;
+    try {
+      final renewed = _parseSession(await api.refresh(current.refreshToken));
+      if (renewed.account.id != current.account.id) {
+        throw const FormatException('Account mismatch');
+      }
+      // Signed out (or in again) meanwhile: do not resurrect this session.
+      if (_signingOut || !identical(session, current)) return null;
+      if (quickLoginEnabled) {
+        await device.saveRefreshToken(renewed.refreshToken);
+        await device.writeAccount(jsonEncode(renewed.account.toJson()));
+        remembered = renewed.account;
+      }
+      session = renewed;
+      return renewed.accessToken;
+    } on AuthFailure catch (failure) {
+      if (identical(session, current)) session = null;
+      // Only a rejected token makes the saved quick-login copy useless.
+      if (failure.code == 'TOKEN_INVALID' || failure.code == 'TOKEN_REUSED') {
+        await _invalidateQuickLogin();
+      }
+      return null;
+    } on Object {
+      if (identical(session, current)) session = null;
+      return null;
+    } finally {
+      notifyListeners();
+    }
+  }
 
   Future<void> _invalidateQuickLogin() async {
     session = null;
