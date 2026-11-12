@@ -25,9 +25,6 @@ class EditProfileScreen extends StatefulWidget {
 }
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
-  static const _bioSuggestion =
-      'Lập trình viên chuyên phát triển sản phẩm số hiện đại với thế mạnh Web3, AI và ứng dụng web hiệu suất cao. Luôn hướng tới giải pháp sáng tạo và giá trị bền vững cho doanh nghiệp.';
-  static const _skillSuggestions = ['Python', 'AWS', 'Docker', 'Figma'];
   final _form = GlobalKey<FormState>();
   final _skill = TextEditingController();
   late final _bio = TextEditingController(text: widget.profile.details.bio);
@@ -140,36 +137,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'AI cập nhật thông tin',
-                        style: AppTypography.headingLG,
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        'Trợ lý AI giúp bạn tối ưu hồ sơ chuyên nghiệp hơn',
-                        style: AppTypography.sized(
-                          11,
-                          base: AppTypography.bodySM,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const SizedBox(
-                  width: 62,
-                  height: 62,
-                  child: ProfileImage('assistant'),
-                ),
-              ],
-            ),
+            const Text('Chỉnh sửa hồ sơ', style: AppTypography.headingLG),
+            const SizedBox(height: 12),
             const Text('Ảnh đại diện', style: AppTypography.headingSM),
             const SizedBox(height: 7),
             Row(
@@ -208,50 +177,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 13,
               ).copyWith(color: AppColors.textPrimary),
               decoration: _field(),
-            ),
-            Container(
-              padding: const EdgeInsets.fromLTRB(11, 5, 11, 10),
-              decoration: BoxDecoration(
-                color: AppColors.aiSurface,
-                borderRadius: AppRadius.cardSM,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.auto_awesome_rounded,
-                        color: AppColors.aiAccent,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'Gợi ý từ AI',
-                          style: AppTypography.labelLG.copyWith(
-                            color: AppColors.aiAccent,
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => _bio.text = _bioSuggestion,
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          textStyle: AppTypography.labelSM,
-                        ),
-                        child: const Text('Sử dụng'),
-                      ),
-                    ],
-                  ),
-                  Text(
-                    _bioSuggestion,
-                    style: AppTypography.bodySM.copyWith(
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
             ),
             const SizedBox(height: 14),
             const Text('Kỹ năng', style: AppTypography.headingSM),
@@ -293,58 +218,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     color: AppColors.primary,
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 7),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: .07),
-                borderRadius: AppRadius.cardSM,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.auto_awesome_rounded,
-                        color: AppColors.primary,
-                        size: 17,
-                      ),
-                      const SizedBox(width: 5),
-                      Flexible(
-                        child: Text(
-                          'Đề xuất kỹ năng từ AI',
-                          style: AppTypography.labelLG.copyWith(
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Wrap(
-                    spacing: 5,
-                    children: [
-                      for (final skill in _skillSuggestions)
-                        if (!_skills.any(
-                          (added) => added.toLowerCase() == skill.toLowerCase(),
-                        ))
-                          ActionChip(
-                            label: Text('$skill +'),
-                            labelStyle: AppTypography.labelSM,
-                            labelPadding: const EdgeInsets.symmetric(
-                              horizontal: 2,
-                            ),
-                            backgroundColor: AppColors.surface,
-                            shape: const StadiumBorder(),
-                            side: BorderSide.none,
-                            onPressed: () => _addSkill(skill),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                    ],
-                  ),
-                ],
               ),
             ),
             const SizedBox(height: 10),

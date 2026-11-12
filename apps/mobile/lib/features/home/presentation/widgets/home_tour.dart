@@ -77,9 +77,7 @@ abstract final class HomeTour {
     TourStep(
       target: featured,
       title: 'Tài sản số nổi bật',
-      body:
-          'Các tài sản được đánh giá cao. Nhấn vào tài sản để xem chi tiết, '
-          'nhấn tim để lưu, "Xem tất cả" để mở Marketplace.',
+      body: 'Nhấn vào tài sản để xem chi tiết, "Xem tất cả" để mở Marketplace.',
     ),
     TourStep(
       target: nav,

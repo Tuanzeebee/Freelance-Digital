@@ -15,7 +15,6 @@ import '../../../shared/widgets/app_text.dart';
 import '../../inbox/data/inbox_preview.dart';
 import '../../marketplace/data/marketplace_preview.dart';
 import 'widgets/feature_shortcuts.dart';
-import 'widgets/featured_freelancers.dart';
 import 'widgets/hero_card.dart';
 import 'widgets/home_navigation_header.dart';
 import 'widgets/home_artwork.dart';
@@ -66,12 +65,6 @@ class _HomeScreenState extends State<HomeScreen> {
           })
           .toList(growable: false);
 
-  static const _freelancers = [
-    FreelancerPill(name: 'Minh Khoa', rating: '4.9', avatar: 'minh-khoa'),
-    FreelancerPill(name: 'Ngọc Anh', rating: '4.8', avatar: 'ngoc-anh'),
-    FreelancerPill(name: 'Tuấn Duy', rating: '4.9', avatar: 'tuan-duy'),
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -85,28 +78,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _open(String route) => context.push(route);
-
-  void _openFreelancers() => showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    useSafeArea: true,
-    builder: (_) => SafeArea(
-      top: false,
-      child: ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-        children: [
-          const Text('Freelancer nổi bật', style: AppTypography.headingMD),
-          const SizedBox(height: 12),
-          for (final freelancer in _freelancers)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: freelancer,
-            ),
-        ],
-      ),
-    ),
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -182,20 +153,6 @@ class _HomeScreenState extends State<HomeScreen> {
                               ],
                             ],
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      _HomeSection(
-                        title: 'Freelancer nổi bật',
-                        icon: HomeIcons.users,
-                        onSeeAll: _openFreelancers,
-                        child: AdaptiveRow(
-                          minItemWidth:
-                              110 *
-                              MediaQuery.textScalerOf(
-                                context,
-                              ).scale(1).clamp(1.0, 2.0),
-                          children: _freelancers,
                         ),
                       ),
                     ],

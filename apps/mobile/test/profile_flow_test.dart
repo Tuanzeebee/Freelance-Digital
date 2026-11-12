@@ -45,7 +45,7 @@ void main() {
     expect(find.text('Hồ sơ cá nhân'), findsOneWidget);
     expect(find.byType(ProvaWordmark), findsOneWidget);
     await _tapText(tester, 'Chỉnh sửa');
-    expect(find.text('AI cập nhật thông tin'), findsOneWidget);
+    expect(find.text('Chỉnh sửa hồ sơ'), findsOneWidget);
 
     final bio = find.byKey(const Key('profile-bio'));
     await tester.ensureVisible(bio);
@@ -56,7 +56,14 @@ void main() {
     FocusManager.instance.primaryFocus?.unfocus();
     tester.view.resetViewInsets();
     await tester.pumpAndSettle();
-    await _tapText(tester, 'AWS +');
+    final skill = find.ancestor(
+      of: find.text('Thêm kỹ năng (ví dụ: Python)'),
+      matching: find.byType(TextField),
+    );
+    await tester.ensureVisible(skill);
+    await tester.enterText(skill, 'AWS');
+    await tester.tap(find.byTooltip('Thêm kỹ năng'));
+    await tester.pumpAndSettle();
     expect(find.text('AWS'), findsOneWidget);
     await _tapText(tester, 'Lưu cập nhật');
     expect(find.text('Hồ sơ cá nhân'), findsOneWidget);

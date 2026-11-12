@@ -12,7 +12,7 @@ import 'package:freelance_digital_mobile/features/onboarding/presentation/goal_s
 import 'package:freelance_digital_mobile/features/auth/presentation/email_login_screen.dart';
 
 void main() {
-  testWidgets('Login renders Email, Wallet and two standalone social buttons', (
+  testWidgets('Login renders Email, Wallet and the Google button', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(384, 784);
@@ -34,7 +34,6 @@ void main() {
       'MetaMask',
       'OKX',
       'Google',
-      'GitHub',
     ]) {
       expect(find.text(label), findsOneWidget);
     }
@@ -60,13 +59,9 @@ void main() {
     final google = tester.getRect(
       find.widgetWithText(OutlinedButton, 'Google'),
     );
-    final github = tester.getRect(
-      find.widgetWithText(OutlinedButton, 'GitHub'),
-    );
-    expect(google.top, closeTo(github.top, 0.01));
-    expect(google.right, lessThan(github.left));
     expect(google.height, greaterThanOrEqualTo(44));
-    expect(github.height, greaterThanOrEqualTo(44));
+    // Google alone spans the panel like the email card (GitHub is web-only).
+    expect(google.width, closeTo(email.width, 1));
     expect(tester.takeException(), isNull);
   });
 
@@ -136,7 +131,6 @@ void main() {
           'Đăng nhập bằng Ví',
           'Core.app',
           'Google',
-          'GitHub',
         ]) {
           await tester.ensureVisible(find.text(label));
           await tester.pumpAndSettle();

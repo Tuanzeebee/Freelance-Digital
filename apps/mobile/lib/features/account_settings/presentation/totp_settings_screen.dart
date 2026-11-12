@@ -71,38 +71,6 @@ class _TotpSettingsScreenState extends State<TotpSettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: 6,
-            runSpacing: 5,
-            children: [
-              for (final role in [
-                'Freelancer',
-                'Client',
-                'Moderator',
-                'Admin',
-                'Super Admin',
-              ])
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: .08),
-                    borderRadius: AppRadius.chip,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 4,
-                    ),
-                    child: Text(
-                      role,
-                      style: AppTypography.sized(
-                        10,
-                        base: AppTypography.labelSM,
-                      ).copyWith(color: AppColors.primary),
-                    ),
-                  ),
-                ),
-            ],
-          ),
           const SizedBox(height: 23),
           AccountSteps(
             active: complete

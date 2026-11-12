@@ -169,8 +169,6 @@ void main() {
     expect(find.byType(ProjectCard), findsNWidgets(3));
     expect(find.text('890.000đ'), findsOneWidget);
     expect(find.text('On-chain'), findsNWidgets(2));
-    expect(find.text('Freelancer nổi bật'), findsOneWidget);
-    expect(find.text('Ngọc Anh'), findsOneWidget);
     final nav = tester.widget<HomeBottomNav>(find.byType(HomeBottomNav));
     expect(nav.unreadMessages, 3);
     for (final label in [

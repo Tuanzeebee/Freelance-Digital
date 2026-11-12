@@ -14,7 +14,6 @@ class _SocialLoginScreenState extends State<SocialLoginScreen> {
   late String? _selected = widget.initialProvider;
   static const _providers = <(String, String, Rect)>[
     ('google', 'Google', Rect.fromLTWH(180, 1320, 49, 47)),
-    ('github', 'GitHub', Rect.fromLTWH(387, 1318, 48, 49)),
   ];
 
   @override

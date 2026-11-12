@@ -119,4 +119,44 @@ void main() {
       expect(find.text('Remote'), findsNothing);
     });
   });
+
+  group('X17 X18 X19 X22 X23 account, login and home', () {
+    testWidgets('kyc_offers_backend_document_types', (tester) async {
+      await open(tester, RouteNames.profileKyc);
+      for (final type in ['CCCD', 'CMND', 'Hộ chiếu']) {
+        expect(find.text(type), findsWidgets, reason: type);
+      }
+      expect(find.text('Giấy phép lái xe'), findsNothing);
+      expect(find.text('CMND/CCCD'), findsNothing);
+    });
+
+    testWidgets('totp_has_no_role_chips', (tester) async {
+      await open(tester, RouteNames.profileTotp);
+      expect(find.text('Xác thực 2 lớp (2FA / TOTP)'), findsWidgets);
+      expect(find.text('Super Admin'), findsNothing);
+      expect(find.text('Moderator'), findsNothing);
+    });
+
+    testWidgets('edit_profile_has_no_ai_assist', (tester) async {
+      await open(tester, RouteNames.profileEdit);
+      expect(find.text('Chỉnh sửa hồ sơ'), findsOneWidget);
+      expect(find.text('AI cập nhật thông tin'), findsNothing);
+      expect(find.text('Gợi ý từ AI'), findsNothing);
+      expect(find.text('Đề xuất kỹ năng từ AI'), findsNothing);
+    });
+
+    testWidgets('home_has_no_featured_freelancers', (tester) async {
+      await open(tester, RouteNames.home);
+      expect(find.text('Tài sản số nổi bật'), findsOneWidget);
+      expect(find.text('Freelancer nổi bật'), findsNothing);
+    });
+
+    for (final path in [RouteNames.login, RouteNames.loginSocial]) {
+      testWidgets('login_offers_google_not_github $path', (tester) async {
+        await open(tester, path);
+        expect(find.textContaining('Google'), findsWidgets);
+        expect(find.textContaining('GitHub'), findsNothing);
+      });
+    }
+  });
 }

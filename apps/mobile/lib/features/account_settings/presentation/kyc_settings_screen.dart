@@ -7,10 +7,11 @@ import '../../inbox/data/inbox_preview.dart';
 import '../data/account_settings_preview.dart';
 import 'widgets/account_settings_ui.dart';
 
+/// The `doc_type` values user-service accepts: `cccd`, `cmnd`, `passport`.
 enum _DocumentType {
-  nationalId('CMND/CCCD'),
-  passport('Hộ chiếu'),
-  license('Giấy phép lái xe');
+  cccd('CCCD'),
+  cmnd('CMND'),
+  passport('Hộ chiếu');
 
   const _DocumentType(this.label);
   final String label;
@@ -33,7 +34,7 @@ class KycSettingsScreen extends StatefulWidget {
 }
 
 class _KycSettingsScreenState extends State<KycSettingsScreen> {
-  _DocumentType _document = _DocumentType.nationalId;
+  _DocumentType _document = _DocumentType.cccd;
   final _picked = <_ImageSlot>{};
   bool _showError = false;
 

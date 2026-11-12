@@ -51,7 +51,7 @@ void main() {
     );
   }
 
-  for (final provider in ['Google', 'GitHub']) {
+  for (final provider in ['Google']) {
     testWidgets('$provider responds directly on the login selector', (
       tester,
     ) async {
@@ -125,10 +125,10 @@ void main() {
       expect(find.text('Kết nối MetaMask sẽ sớm khả dụng.'), findsOneWidget);
       appRouter.go('/login/social');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Đăng nhập với GitHub'));
+      await tester.tap(find.text('Đăng nhập với Google'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Đăng nhập với GitHub sẽ sớm khả dụng.'),
+        find.text('Đăng nhập với Google sẽ sớm khả dụng.'),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
@@ -166,7 +166,7 @@ void main() {
               ? find.text('Xác nhận')
               : screen is WalletLoginScreen
               ? find.text('OKX Wallet')
-              : find.text('Đăng nhập với GitHub');
+              : find.text('Đăng nhập với Google');
           await tester.ensureVisible(action);
           await tester.pumpAndSettle();
           expect(action.hitTestable(), findsOneWidget);
