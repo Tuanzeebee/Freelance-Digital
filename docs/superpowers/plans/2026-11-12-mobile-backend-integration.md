@@ -172,3 +172,55 @@ ADR content: context (preview-only app, web parity goal), decision (Riverpod 3 c
 - [ ] **Step 3:** `flutter analyze` + `flutter test` final run; record pass count.
 - [ ] **Step 4:** Commit `docs(mobile): ADR-045 mobile data layer and auth` and `chore(graphify): refresh graph after mobile foundation`.
 - [ ] **Step 5:** **STOP** — report P0 to owner with test evidence; wait for approval and the Privy/Reown IDs before P1.
+
+---
+
+## Phase PU — UI cleanup (owner-approved X items, preview data)
+
+Scope: X1–X6, X10, X14, X17–X19, X22–X26 from `docs/planning/2026-11-12-mobile-ui-gap-review.md`. N1 (strike-through price + "−26%") is **kept**. Nothing is added; P3/P5 rebuild these screens on real models later, so changes stay minimal. Each task: first add the absence assertions (they fail while the UI still shows the item), then remove, then fix existing tests that tapped removed UI.
+
+### Task U.1: Social features out (X1 follow, X2 favourite, X3 saved)
+
+**Files:** `lib/features/profile/presentation/public_profile_screen.dart`, `lib/features/profile/data/profile_preview.dart` (drop `followingLinh`/`toggleFollowingLinh`), `lib/features/project/presentation/project_detail_screen.dart` (`_following`, follow button in `_SellerCard`, `_favourite` heart button), `lib/features/home/presentation/widgets/project_card.dart` + `home_screen.dart` (`favourite`, `onFavouriteTap`, `_favourites`), `lib/features/jobs/presentation/job_list_screen.dart` (`_saved`, `_savedOnly`, bookmark button, "Chỉ xem job đã lưu" switch), `lib/features/jobs/presentation/ai_matching_screen.dart` (`_saved`, "Đã lưu (n)" tab, save button). Tests: `test/pu_cleanup_test.dart` (new), fix `product_detail_test.dart`, `profile_flow_test.dart`, others that reference removed text.
+
+- [ ] **Step 1:** In `test/pu_cleanup_test.dart`, tests `public_profile_has_no_follow`, `product_detail_has_no_follow_or_favourite`, `home_asset_cards_have_no_favourite`, `job_list_has_no_saved_jobs`, `ai_matching_has_no_saved_freelancers`: pump the route via `createAppRouter(initialLocation: …)` and expect `find.text('Theo dõi')`, `find.text('Đang theo dõi')`, `find.byTooltip('Yêu thích')`, `find.byTooltip('Lưu job')`, `find.text('Chỉ xem job đã lưu')`, `find.byTooltip('Lưu freelancer')`, `find.textContaining('Đã lưu (')` → `findsNothing`.
+- [ ] **Step 2:** `flutter test test/pu_cleanup_test.dart` → FAIL (items found).
+- [ ] **Step 3:** Remove the widgets and their state; keep layout (seller card row without the button, header row without the heart; Share stays).
+- [ ] **Step 4:** `flutter test` → all pass after updating tests that tapped follow/favourite/save.
+- [ ] **Step 5:** Commit `refactor(mobile): drop follow, favourite and saved lists without backend`.
+
+### Task U.2: Marketplace and product data (X4, X14, X24, X25)
+
+**Files:** `project_detail_screen.dart` (`_SellerCard`: keep the star rating line as the seller rating, delete "Phản hồi <1h" stat and "Đã bán …" stat, subtitle "Freelancer · 312 sản phẩm" → "Freelancer"), `home_screen.dart` + `project_card.dart` (drop `ratingLabel` and the rating row), `marketplace_preview.dart` (`MarketFilter.licenses`, `onchainOnly` and their filtering), `marketplace_screen.dart` (licence chips and on-chain switch in the filter sheet, their active-filter chips). `MarketAsset.sales` stays (preview sort only). Explore hub's informational "Giấy phép sử dụng" sheet stays.
+
+- [ ] **Step 1:** Tests in `pu_cleanup_test.dart`: `product_seller_card_shows_only_backend_stats` (finds `'4.8 (124 đánh giá)'`; `findsNothing` for `'Phản hồi <1h'`, `textContaining('Đã bán')`, `textContaining('312 sản phẩm')`), `home_asset_cards_have_no_rating` (`find.text('4.8 (156)')` → nothing), `marketplace_filter_has_no_licence_or_onchain` (open filter sheet; `'Giấy phép sử dụng'` and `'Chỉ tài sản đã đăng ký on-chain'` → nothing).
+- [ ] **Step 2:** Run → FAIL.
+- [ ] **Step 3:** Remove; `MarketFilter.activeCount` counts only band.
+- [ ] **Step 4:** `flutter test` → pass (update `marketplace_screen_test.dart`, `product_detail_test.dart`, `home_screen_test.dart` where they used removed items).
+- [ ] **Step 5:** Commit `refactor(mobile): show only marketplace data the API returns`.
+
+### Task U.3: Jobs money and fields (X5, X6, X10, X26)
+
+**Files:** `create_job_screen.dart` (`_currency` select → fixed "VND" label; budget text `'<min>–<max> ₫'`, `minimumVnd` always set; delete `_location` and the "Hình thức làm việc" select, duration select takes the full row), `job_application_screen.dart` (currency fixed VND; delete `_portfolioInput`, `_links`, `_addLink`, `_linkError`, the "Portfolio / Link sản phẩm" field and "Thêm link hoặc file khác"), `widgets/jobs_ui.dart:474` ('Remote' metadata), `data/job_preview.dart` sample budgets → VND (`'50–120 triệu ₫'`, `'35–70 triệu ₫'`, `'70–140 triệu ₫'`, `'20–35 triệu ₫'` with matching `minimumVnd`).
+
+- [ ] **Step 1:** Tests: `create_job_is_vnd_only` (`find.text('AVAX')`, `find.textContaining('USDT')`, `find.text('Hình thức làm việc')`, `find.text('Remote')` → nothing; `find.text('VND')` → one), `application_is_vnd_only_without_links` (`'AVAX'`, `textContaining('USDT')`, `'Portfolio / Link sản phẩm (tùy chọn)'`, `'Thêm link hoặc file khác'` → nothing), `job_cards_show_vnd_budgets` (job list: `textContaining('US\$')` → nothing).
+- [ ] **Step 2:** Run → FAIL.
+- [ ] **Step 3:** Implement.
+- [ ] **Step 4:** `flutter test` → pass (update `jobs_flow_test.dart`, `job_workspace_flow_test.dart`).
+- [ ] **Step 5:** Commit `refactor(mobile): jobs use VND only and drop fields the API lacks`.
+
+### Task U.4: Account, auth and home (X17, X18, X19, X22, X23)
+
+**Files:** `kyc_settings_screen.dart` (`_DocumentType`: `cccd('CCCD')`, `cmnd('CMND')`, `passport('Hộ chiếu')`; back side required for CCCD/CMND), `totp_settings_screen.dart` (delete the role chip `Wrap`), `edit_profile_screen.dart` (header "AI cập nhật thông tin" + assistant image → title `'Chỉnh sửa hồ sơ'`; delete "Gợi ý từ AI" box, `_bioSuggestion`, "Đề xuất kỹ năng từ AI" box, `_skillSuggestions`), `home_screen.dart` (remove the "Freelancer nổi bật" section; keep `widgets/featured_freelancers.dart` for when an API exists), `login_screen.dart` (Google button alone in the social row) and `social_login_screen.dart` (`_providers` = Google only).
+
+- [ ] **Step 1:** Tests: `kyc_offers_backend_document_types` (finds `'CCCD'`, `'CMND'`, `'Hộ chiếu'`; `'Giấy phép lái xe'` → nothing), `totp_has_no_role_chips` (`'Super Admin'`, `'Moderator'` → nothing), `edit_profile_has_no_ai_assist` (`'AI cập nhật thông tin'`, `'Gợi ý từ AI'`, `'Đề xuất kỹ năng từ AI'` → nothing; `'Chỉnh sửa hồ sơ'` → one), `home_has_no_featured_freelancers`, `login_offers_google_not_github` (login + social screens: `'GitHub'` → nothing, `'Google'` → found).
+- [ ] **Step 2:** Run → FAIL.
+- [ ] **Step 3:** Implement.
+- [ ] **Step 4:** `flutter test` → pass (update `account_settings_flow_test.dart`, `profile_flow_test.dart`, `home_screen_test.dart`, `login_screen_test.dart`, `auth_options_test.dart`).
+- [ ] **Step 5:** Commit `refactor(mobile): align account, login and home with the backend`.
+
+### Task U.5: Docs and graph
+
+- [ ] **Step 1:** `flutter analyze` clean; `flutter test` all pass; record count.
+- [ ] **Step 2:** `graphify update .`; commit `chore(graphify): refresh graph after mobile UI cleanup`.
+- [ ] **Step 3:** **STOP** — report PU to owner.

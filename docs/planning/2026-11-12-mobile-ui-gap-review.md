@@ -73,3 +73,12 @@ Phân bổ vào kế hoạch (`docs/superpowers/plans/2026-11-12-mobile-backend-
 - **Phase U (dọn UI, sau P0, trước P1):** X1, X2, X3, X4, X5, X6, X10, X14, X17, X18, X19, X22, X23 — chỉ xóa hoặc đổi nhãn, làm được ngay trên dữ liệu mẫu.
 - **Đổi cùng lúc với nối API** (vì hình dạng phụ thuộc model thật): X7, X8, X9, X11, X12, X13 → P3 · X20, X21 → P2 · X15, X16 → P7.
 - **Thêm:** T16, T14 → P1 · T12, T13, T15 → P2 · T1–T6 → P3 · T7 → P4 · T8, T9, T10, T11 → P5 · T17, T18 → P6.
+
+**Bổ sung khi làm Phase U (12/11/2026, owner chọn):**
+
+| # | Ở đâu | Mobile đang có | Quyết định |
+|---|---|---|---|
+| X24 | Chi tiết sản phẩm | "Đã bán N" | Xóa (API tài sản công khai không có số lượt bán) |
+| X25 | Thẻ tài sản ở Trang chủ | Sao "4.8 (156)" | Xóa (không có đánh giá sản phẩm) |
+| X26 | Đăng job, Ứng tuyển | Tiền USDT (US$) | Xóa, chỉ VND |
+| N1 | Chi tiết sản phẩm | Giá gốc gạch ngang + "−26%" | **Giữ** (owner không chọn xóa) |
