@@ -59,7 +59,8 @@ Future<void> enterApp(BuildContext context, AuthController auth) async {
     final account = container.read(currentMeProvider.notifier);
     final pending = container.read(pendingOnboardingProvider.notifier);
     final me = await account.reload();
-    final draft = pending.take();
+    // An account that did not load keeps the answers for the next sign-in.
+    final draft = me == null ? null : pending.take();
     if (me != null && me.onboardingCompletedAt == null) {
       if (draft == null) {
         route = RouteNames.onboardingRole;

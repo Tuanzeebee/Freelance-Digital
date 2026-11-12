@@ -120,6 +120,15 @@ void main() {
     expect(h.location, RouteNames.home);
   });
 
+  testWidgets('account_load_failure_keeps_pending_draft', (tester) async {
+    final h = await signedIn(tester);
+    h.container.read(pendingOnboardingProvider.notifier).hold(draft);
+    h.me.fetchError = Exception('offline');
+    await go(tester);
+    expect(h.me.submitted, isEmpty);
+    expect(h.container.read(pendingOnboardingProvider), draft);
+  });
+
   testWidgets('review_confirm_while_signed_in_submits_directly', (
     tester,
   ) async {
