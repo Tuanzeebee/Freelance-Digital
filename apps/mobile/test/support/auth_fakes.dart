@@ -70,10 +70,14 @@ http.Response apiResponse(
 
 AuthController controllerFor(
   MemoryCredentials device,
-  Future<http.Response> Function(http.Request) handler,
-) => AuthController(
+  Future<http.Response> Function(http.Request) handler, {
+  PrivyGateway? privy,
+  WalletConnector? wallets,
+}) => AuthController(
   api: AuthApi(baseUrl: 'https://gateway.example', client: MockClient(handler)),
   device: device,
+  privy: privy,
+  wallets: wallets,
   now: () => DateTime.utc(2026, 11, 11),
 );
 

@@ -4,24 +4,39 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/network/session_tokens.dart';
 import 'auth_api.dart';
 import 'auth_session.dart';
 import 'device_credentials.dart';
+import 'privy_gateway.dart';
+import 'wallet_connector.dart';
 
-final mobileAuth = AuthController(
-  api: AuthApi(baseUrl: const String.fromEnvironment('PROVA_API_BASE_URL')),
+final mobileAuth = _mobileAuth(AppConfig.fromEnvironment());
+
+AuthController _mobileAuth(AppConfig config) => AuthController(
+  api: AuthApi(baseUrl: config.apiOrigin),
   device: SecureDeviceCredentials(),
+  privy: config.privyConfigured ? PrivySdkGateway(config) : null,
 );
 
 class AuthController extends ChangeNotifier implements SessionTokens {
   AuthController({
     required this.api,
     required this.device,
+    PrivyGateway? privy,
+    WalletConnector? wallets,
     DateTime Function()? now,
-  }) : _now = now ?? DateTime.now;
+  }) : privy = privy ?? const UnconfiguredPrivy(),
+       wallets = wallets ?? const UnconfiguredWallets(),
+       _now = now ?? DateTime.now;
   final AuthApi api;
   final DeviceCredentials device;
+
+  /// Email OTP and Google go through Privy when configured (ADR-045);
+  /// without it email falls back to the backend OTP (ADR-044).
+  final PrivyGateway privy;
+  final WalletConnector wallets;
   final DateTime Function() _now;
   Future<void>? _initialization;
   Completer<void>? _idle;
@@ -30,6 +45,9 @@ class AuthController extends ChangeNotifier implements SessionTokens {
   AuthSession? session;
   String? error;
   String? _mfaToken;
+
+  /// The pending login came from Privy (its embedded wallet follows).
+  bool _viaPrivy = false;
   bool busy = false;
   bool ready = false;
   bool biometricAvailable = false;
@@ -69,16 +87,57 @@ class AuthController extends ChangeNotifier implements SessionTokens {
   }
 
   Future<bool> sendCode(String email) => _run(() async {
-    await api.requestCode(email);
+    if (privy.configured) {
+      await privy.sendEmailCode(email);
+    } else {
+      await api.requestCode(email);
+    }
     _mfaToken = null;
     return true;
   });
 
+  /// Verifies an email OTP, or the TOTP code once a login asked for MFA.
   Future<bool> verifyCode(String email, String code) => _run(() async {
     session = null;
-    final output = _mfaToken == null
-        ? await api.verifyEmail(email, code)
-        : await api.verifyMfa(_mfaToken!, code);
+    if (_mfaToken != null) {
+      return _accept(await api.verifyMfa(_mfaToken!, code));
+    }
+    if (privy.configured) {
+      await privy.loginWithEmailCode(email, code);
+      return _exchangePrivy();
+    }
+    _viaPrivy = false;
+    return _accept(await api.verifyEmail(email, code));
+  });
+
+  Future<bool> signInWithGoogle() => _run(() async {
+    session = null;
+    _mfaToken = null;
+    await privy.loginWithGoogle();
+    return _exchangePrivy();
+  });
+
+  /// SIWE: the backend writes the message, the external wallet signs it.
+  Future<bool> signInWithWallet(WalletBrand brand) => _run(() async {
+    session = null;
+    _mfaToken = null;
+    _viaPrivy = false;
+    final address = await wallets.connect(brand);
+    final message = await api.walletNonce(address, fujiChainId);
+    final signature = await wallets.personalSign(message, address);
+    return _accept(await api.walletVerify(message, signature, brand.api));
+  });
+
+  Future<bool> _exchangePrivy() async {
+    final tokens = await privy.tokens();
+    _viaPrivy = true;
+    return _accept(
+      await api.privyExchange(tokens.accessToken, tokens.identityToken),
+    );
+  }
+
+  /// A login answer: a session, or an MFA challenge (returns false).
+  Future<bool> _accept(Map<String, dynamic> output) async {
     if (output['mfa_required'] == true) {
       final challenge = output['mfa_token'];
       if (challenge is! String || challenge.isEmpty) {
@@ -94,8 +153,24 @@ class AuthController extends ChangeNotifier implements SessionTokens {
     quickLoginEnabled = false;
     session = verified;
     _mfaToken = null;
+    if (_viaPrivy) await _linkEmbeddedWallet(verified);
     return true;
-  });
+  }
+
+  /// Web parity (useEmbeddedWallet): a wallet created now is missing from the
+  /// identity token the exchange used, so sync a fresh one and re-issue the
+  /// access token to carry it. Never fails the login.
+  Future<void> _linkEmbeddedWallet(AuthSession current) async {
+    try {
+      final wallet = await privy.ensureEmbeddedWallet();
+      if (!wallet.created) return;
+      final tokens = await privy.tokens();
+      await api.privySync(tokens.identityToken, current.accessToken);
+      await _renew(current);
+    } on Object {
+      // The session stands without the wallet; the next login links it.
+    }
+  }
 
   Future<bool> enableBiometrics() => _run(() async {
     final verified = session;
@@ -174,6 +249,10 @@ class AuthController extends ChangeNotifier implements SessionTokens {
     await _idle?.future; // never race a login or a quick sign-in
     final current = session;
     if (current == null || _signingOut) return null;
+    return _renew(current);
+  }
+
+  Future<String?> _renew(AuthSession current) async {
     try {
       final renewed = _parseSession(await api.refresh(current.refreshToken));
       if (renewed.account.id != current.account.id) {
@@ -241,6 +320,14 @@ class AuthController extends ChangeNotifier implements SessionTokens {
       } on AuthFailure {
         // Local logout is final even if the server is unreachable.
       }
+      // Third-party sessions end too, or the next login reuses them.
+      for (final end in [privy.logout, wallets.disconnect]) {
+        try {
+          await end();
+        } on Object {
+          // Best effort: the Prova session is already gone.
+        }
+      }
     } finally {
       _signingOut = false;
       notifyListeners();
@@ -256,7 +343,7 @@ class AuthController extends ChangeNotifier implements SessionTokens {
     try {
       return await action();
     } on AuthFailure catch (failure) {
-      error = failure.message;
+      error = failure.isCancelled ? null : failure.message;
     } on PlatformException {
       error =
           'Chưa thể xác thực sinh trắc học. Bạn có thể thử lại hoặc dùng OTP.';

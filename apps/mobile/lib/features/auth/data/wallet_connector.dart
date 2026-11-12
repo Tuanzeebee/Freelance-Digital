@@ -1,5 +1,8 @@
 import 'auth_session.dart';
 
+/// Avalanche Fuji: the only chain wallet sign-in supports (ADR-011, demo).
+const fujiChainId = 43113;
+
 /// External wallets offered for SIWE, as web `SUPPORTED_WALLETS`.
 enum WalletBrand {
   metamask('MetaMask'),
