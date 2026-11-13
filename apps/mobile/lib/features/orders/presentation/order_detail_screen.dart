@@ -145,7 +145,7 @@ class _OrderDetailView extends StatelessWidget {
                   SizedBox(height: 11 * scale),
                   _OrderProgress(status),
                   SizedBox(height: 14 * scale),
-                  if (_notice(buyer, ends) case final notice?) ...[
+                  if (_notice(context, buyer, ends) case final notice?) ...[
                     notice,
                     SizedBox(height: 8 * scale),
                   ],
@@ -266,7 +266,11 @@ class _OrderDetailView extends StatelessWidget {
     ),
   );
 
-  Widget? _notice(bool buyer, DateTime? ends) => switch (order.status) {
+  Widget? _notice(
+    BuildContext context,
+    bool buyer,
+    DateTime? ends,
+  ) => switch (order.status) {
     OrderStatus.claimWindow when ends != null => _OrderNotice(
       buyer
           ? 'Tiền đang được giữ trung gian. Hãy kiểm tra sản phẩm và xác nhận đã nhận trước '
@@ -279,10 +283,20 @@ class _OrderDetailView extends StatelessWidget {
       'Đơn chưa nhận được tiền chuyển khoản.',
       icon: Icons.hourglass_empty_rounded,
     ),
-    OrderStatus.disputed => _OrderNotice(
-      'Khiếu nại ${order.caseNo ?? ''} đang được quản trị viên xem xét. Tiền vẫn được giữ trung gian.',
-      icon: Icons.gavel_rounded,
-      tone: OrderTone.warn,
+    OrderStatus.disputed => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _OrderNotice(
+          'Khiếu nại ${order.caseNo ?? ''} đang được xem xét. Tiền vẫn được giữ trung gian.',
+          icon: Icons.gavel_rounded,
+          tone: OrderTone.warn,
+        ),
+        if (order.caseNo case final no? when no.isNotEmpty)
+          TextButton(
+            onPressed: () => context.push(RouteNames.casePath(no)),
+            child: const Text('Xem khiếu nại'),
+          ),
+      ],
     ),
     OrderStatus.completed => _OrderNotice(
       buyer

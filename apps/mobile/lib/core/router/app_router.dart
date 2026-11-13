@@ -17,6 +17,7 @@ import '../../features/auth/presentation/email_login_screen.dart';
 import '../../features/auth/presentation/wallet_login_screen.dart';
 import '../../features/auth/presentation/social_login_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
+import '../../features/cases/presentation/cases_screens.dart';
 import '../../features/contracts/presentation/contract_board_screen.dart';
 import '../../features/contracts/presentation/contract_detail_screen.dart';
 import '../../features/contracts/presentation/contract_terms_screen.dart';
@@ -496,6 +497,12 @@ List<RouteBase> _routes(
     GoRoute(
       path: RouteNames.orders,
       builder: (_, __) => const MyOrdersScreen(),
+    ),
+    GoRoute(path: RouteNames.cases, builder: (_, __) => const CasesScreen()),
+    GoRoute(
+      path: RouteNames.caseDetail,
+      builder: (_, state) =>
+          CaseDetailScreen(caseNo: state.pathParameters['caseNo']!),
     ),
     GoRoute(
       path: RouteNames.orderDetail,

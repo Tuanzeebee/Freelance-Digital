@@ -99,6 +99,7 @@ const quickMenu = [
     'Theo dõi đơn khiếu nại',
     HomeIcons.scale,
     AppColors.utilityRose,
+    route: RouteNames.cases,
   ),
 ];
 

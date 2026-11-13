@@ -224,14 +224,9 @@ void main() {
   testWidgets('More shows shared disputes, language and support actions', (
     tester,
   ) async {
-    final orders = OrdersPreview();
-    final router = await _open(tester, orders: orders);
-    final disputed = orders
-        .mine(OrderRole.buyer)
-        .firstWhere((order) => order.status == OrderStatus.disputed);
+    final router = await _open(tester);
     await _tap(tester, _entry('disputes'));
-    await _tap(tester, find.text(disputed.code));
-    expect(router.state.uri.path, RouteNames.orderDetailPath(disputed.id));
+    expect(router.state.uri.path, RouteNames.cases);
     router.pop();
     await tester.pumpAndSettle();
     await _tap(tester, _entry('language'));

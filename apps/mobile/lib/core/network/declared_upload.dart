@@ -14,13 +14,16 @@ const scanRetry = [
 
 /// job-service's file upload (web `uploadFile`): declare size + sha256 at
 /// [base], PUT the bytes to the presigned URL, then complete, retrying while
-/// the scanner is busy. [decode] reads the completed file.
+/// the scanner is busy. [entity] names the declared row in the answer
+/// (`attachment`, or `evidence` for a dispute). [decode] reads the
+/// completed file.
 Future<T> declaredUpload<T>(
   ApiClient api,
   String base,
   String filename,
   Uint8List bytes, {
   Map<String, Object?> extra = const {},
+  String entity = 'attachment',
   required Decode<T> decode,
   Future<void> Function(Duration) sleep = Future.delayed,
 }) async {
@@ -35,7 +38,7 @@ Future<T> declaredUpload<T>(
     decode: (d) {
       final m = (d! as Map).cast<String, Object?>();
       return (
-        id: ((m['attachment']! as Map)['id'])! as String,
+        id: ((m[entity]! as Map)['id'])! as String,
         url: m['upload_url']! as String,
       );
     },

@@ -16,8 +16,6 @@ import '../../account_settings/presentation/widgets/prova_settings_widgets.dart'
 import '../../home/presentation/widgets/home_icons.dart';
 import '../../home/presentation/widgets/home_navigation_header.dart';
 import '../../inbox/data/inbox_preview.dart';
-import '../../orders/data/orders_preview.dart';
-import '../../orders/providers/orders_providers.dart';
 import 'widgets/more_menu.dart';
 
 /// Function directory. Custom shortcuts stay on this device for this session.
@@ -137,8 +135,6 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
         showProvaLanguage(context);
       case 'support':
         _showHelp();
-      case 'disputes':
-        _showDisputes();
     }
   }
 
@@ -175,45 +171,6 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
             },
           ),
       ],
-    ),
-  );
-
-  void _showDisputes() => showProvaSettingsSheet<void>(
-    context,
-    title: 'Tranh chấp',
-    content: (sheetContext) => ListenableBuilder(
-      listenable: ref.read(ordersStoreProvider),
-      builder: (_, __) {
-        final disputes = [
-          for (final role in OrderRole.values)
-            ...ref
-                .read(ordersStoreProvider)
-                .mine(role)
-                .where((order) => order.status == OrderStatus.disputed),
-        ];
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (disputes.isEmpty)
-              const AppText.body('Bạn chưa có đơn hàng đang khiếu nại.'),
-            for (final order in disputes)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: AppText.body(
-                  order.code,
-                  color: AppColors.textPrimary,
-                  weight: FontWeight.w600,
-                ),
-                subtitle: AppText.bodySM(order.asset.title),
-                trailing: const Icon(HomeIcons.chevronRight, size: 18),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  context.push(RouteNames.orderDetailPath(order.id));
-                },
-              ),
-          ],
-        );
-      },
     ),
   );
 

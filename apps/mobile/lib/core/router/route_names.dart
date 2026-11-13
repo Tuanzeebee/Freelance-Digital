@@ -114,6 +114,12 @@ class RouteNames {
       '$_jobDetail/${Uri.encodeComponent(id)}';
   static String jobStatusPath(String id) =>
       '$_jobStatus/${Uri.encodeComponent(id)}';
+
+  /// Order disputes (T11).
+  static const String cases = '/cases';
+  static const String caseDetail = '/cases/:caseNo';
+  static String casePath(String no) => '$cases/${Uri.encodeComponent(no)}';
+
   static String contractPath(String id) =>
       '$jobContracts/${Uri.encodeComponent(id)}';
   static String contractTermsPath(String id) =>
