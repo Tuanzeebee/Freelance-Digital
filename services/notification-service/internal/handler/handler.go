@@ -33,6 +33,7 @@ type Handler struct {
 	uc       *usecase.NotificationUsecase
 	hub      *websocket.Hub
 	presence *usecase.PresenceUsecase
+	devices  *usecase.DeviceUsecase
 }
 
 // New returns a Handler.
@@ -40,6 +41,7 @@ func New(uc *usecase.NotificationUsecase, hub *websocket.Hub) *Handler {
 	return &Handler{uc: uc, hub: hub}
 }
 func (h *Handler) WithPresence(p *usecase.PresenceUsecase) *Handler { h.presence = p; return h }
+func (h *Handler) WithDevices(d *usecase.DeviceUsecase) *Handler     { h.devices = d; return h }
 
 // Register attaches the routes. requireIdentity is goauth.InternalAuth; on /ws it runs before the
 // upgrade, so an unsigned request gets 401 and is never upgraded.
@@ -48,6 +50,11 @@ func (h *Handler) Register(app *fiber.App, requireIdentity fiber.Handler) {
 	api.Get("/me/notifications", requireIdentity, identified, h.list)
 	api.Post("/me/notifications/read-all", requireIdentity, identified, h.readAll) // before :id
 	api.Post("/me/notifications/:id/read", requireIdentity, identified, h.markRead)
+	if h.devices != nil {
+		// phones' push tokens (ADR-046)
+		api.Put("/me/notifications/devices", requireIdentity, identified, h.saveDevice)
+		api.Delete("/me/notifications/devices", requireIdentity, identified, h.deleteDevice)
+	}
 	// Exactly /ws: /ws/<anything> is 404. websocket.New answers a non-upgrade request with 426.
 	app.Get("/ws", requireIdentity, identified, fiberws.New(h.ws))
 }
@@ -101,6 +108,41 @@ func (h *Handler) markRead(c *fiber.Ctx) error {
 		return fail(c, "handler.markRead", err)
 	}
 	return OK(c, n)
+}
+
+type deviceBody struct {
+	Token    string `json:"token"`
+	Platform string `json:"platform"`
+}
+
+func (h *Handler) saveDevice(c *fiber.Ctx) error {
+	var b deviceBody
+	if err := c.BodyParser(&b); err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid device")
+	}
+	if err := h.devices.Register(c.UserContext(), account(c), b.Token, b.Platform); err != nil {
+		return deviceFail(c, "handler.saveDevice", err)
+	}
+	return OK(c, fiber.Map{"registered": true})
+}
+
+func (h *Handler) deleteDevice(c *fiber.Ctx) error {
+	var b deviceBody
+	if err := c.BodyParser(&b); err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid device")
+	}
+	if err := h.devices.Unregister(c.UserContext(), account(c), b.Token); err != nil {
+		return deviceFail(c, "handler.deleteDevice", err)
+	}
+	return OK(c, fiber.Map{"registered": false})
+}
+
+func deviceFail(c *fiber.Ctx, op string, err error) error {
+	if errors.Is(err, usecase.ErrValidation) {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid device token or platform")
+	}
+	log.Printf("%s: %v", op, err)
+	return Fail(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "internal error")
 }
 
 // fail maps usecase errors onto the envelope; anything unexpected is logged and answered 500.
