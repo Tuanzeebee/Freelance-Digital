@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freelance_digital_mobile/core/network/api_exception.dart';
 import 'package:freelance_digital_mobile/core/router/route_names.dart';
+import 'package:freelance_digital_mobile/features/jobs/data/job_draft.dart';
 import 'package:freelance_digital_mobile/features/jobs/data/job_models.dart';
 import 'package:freelance_digital_mobile/shared/media/open_file.dart';
 
@@ -22,32 +23,99 @@ Future<void> _pick(WidgetTester tester, String key, String option) async {
   await tester.pumpAndSettle();
 }
 
-/// A complete public job, deadline far enough ahead to stay valid.
+String _dmy(DateTime d) =>
+    '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+/// Types [text] and adds it as typed, not from the suggestions.
+Future<void> _addTyped(
+  WidgetTester tester,
+  String key,
+  String text,
+  String tooltip,
+) async {
+  await _type(tester, key, text);
+  await tapOn(tester, find.byTooltip(tooltip));
+}
+
+/// Opens the deadline picker and keeps the date it opens on (tomorrow).
+Future<void> _pickDeadline(WidgetTester tester) async {
+  await tapOn(tester, find.byKey(const Key('job-deadline')));
+  await tester.tap(find.text('OK'));
+  await tester.pumpAndSettle();
+}
+
+/// A complete public job.
 Future<void> _fill(WidgetTester tester) async {
-  final due = DateTime.now().add(const Duration(days: 30));
   await _type(tester, 'job-title', 'Thiết kế logo quán cà phê');
   await _pick(tester, 'job-category', 'Thiết kế');
-  await _type(tester, 'job-skill', 'Figma');
-  await tapOn(tester, find.byTooltip('Thêm kỹ năng'));
+  await _addTyped(tester, 'job-skill', 'Figma', 'Thêm kỹ năng');
   await _type(
     tester,
     'job-description',
     'Logo, bộ màu và hướng dẫn dùng logo cho một quán cà phê nhỏ ở Đà Nẵng.',
   );
-  await _type(tester, 'job-deliverables', 'File logo\nHướng dẫn sử dụng');
+  await _addTyped(
+    tester,
+    'job-deliverables',
+    'File logo',
+    'Thêm sản phẩm bàn giao',
+  );
   await _type(tester, 'budget-min', '2000000');
   await _type(tester, 'budget-max', '5000000');
+  await _pickDeadline(tester);
   await _type(tester, 'job-days', '14');
-  await _type(
-    tester,
-    'job-deadline',
-    '${due.day.toString().padLeft(2, '0')}/${due.month.toString().padLeft(2, '0')}/${due.year}',
-  );
 }
 
 Finder _button(String label) => find.widgetWithText(TextButton, label);
 
 void main() {
+  testWidgets('skills_and_deliverables_from_list_or_typed', (tester) async {
+    final jobs = RecordingJobs();
+    await openJobsApp(tester, RouteNames.jobCreate, jobs: jobs);
+    await _type(tester, 'job-title', 'Thiết kế logo quán cà phê');
+    // A suggestion from the same list as web.
+    await _type(tester, 'job-skill', 'fig');
+    await tapOn(tester, find.text('Figma').last);
+    // Or anything typed.
+    await _addTyped(tester, 'job-skill', 'Webflow', 'Thêm kỹ năng');
+    expect(find.text('2/15'), findsOneWidget);
+    await _type(tester, 'job-deliverables', 'handoff');
+    await tapOn(
+      tester,
+      find.text('Tài liệu hướng dẫn bàn giao (Handoff Documentation)').last,
+    );
+    await _addTyped(
+      tester,
+      'job-deliverables',
+      'File logo',
+      'Thêm sản phẩm bàn giao',
+    );
+    expect(find.text('2/10'), findsOneWidget);
+    // A chosen item is not suggested twice.
+    await _type(tester, 'job-skill', 'fig');
+    expect(find.text('Figma'), findsOneWidget);
+    await tapOn(tester, find.byKey(const Key('job-save-draft')));
+    expect(jobs.input!['skills'], ['Figma', 'Webflow']);
+    expect(jobs.input!['deliverables'], [
+      'Tài liệu hướng dẫn bàn giao (Handoff Documentation)',
+      'File logo',
+    ]);
+  });
+
+  testWidgets('deadline_picker_fills_days', (tester) async {
+    await openJobsApp(tester, RouteNames.jobCreate, jobs: RecordingJobs());
+    await tapOn(tester, find.byKey(const Key('job-deadline')));
+    expect(find.byType(DatePickerDialog), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    final tomorrow = vnToday(DateTime.now()).add(const Duration(days: 1));
+    expect(find.widgetWithText(TextField, _dmy(tomorrow)), findsOneWidget);
+    // Days from today to the deadline, which the client can still change.
+    expect(find.widgetWithText(TextField, '1'), findsOneWidget);
+    await _type(tester, 'job-days', '3');
+    expect(find.widgetWithText(TextField, '3'), findsOneWidget);
+  });
+
   testWidgets('validates_like_web_before_publish', (tester) async {
     final jobs = RecordingJobs();
     await openJobsApp(tester, RouteNames.jobCreate, jobs: jobs);

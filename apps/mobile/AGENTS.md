@@ -11,7 +11,7 @@ Hợp đồng, marketplace, đơn hàng, chat, thông báo và ví vẫn dùng d
 
 ## Stack đang chạy
 
-`pubspec.yaml` là nguồn: Flutter ≥ 3.38, Dart ≥ 3.10, `go_router`, `http` (chỉ `AuthApi` cũ), `local_auth`, `flutter_secure_storage`, Riverpod 3 + `riverpod_generator`, `freezed` + `json_serializable`, `dio`, `cached_network_image`, `image_picker`, `file_picker`, `open_filex`, `path_provider`, `crypto` (ADR-045); font đóng gói sẵn trong `assets/fonts/` (không dùng `google_fonts`). Gói dự kiến cho các phase sau ghi trong ADR-045; gói ngoài danh sách đó thì hỏi trước khi thêm.
+`pubspec.yaml` là nguồn: Flutter ≥ 3.38, Dart ≥ 3.10, `go_router`, `http` (chỉ `AuthApi` cũ), `local_auth`, `flutter_secure_storage`, Riverpod 3 + `riverpod_generator`, `freezed` + `json_serializable`, `dio`, `cached_network_image`, `image_picker`, `file_picker`, `open_filex`, `path_provider`, `crypto`, `flutter_localizations` (giao diện widget sẵn có tiếng Việt, locale `vi`) (ADR-045); font đóng gói sẵn trong `assets/fonts/` (không dùng `google_fonts`). Gói dự kiến cho các phase sau ghi trong ADR-045; gói ngoài danh sách đó thì hỏi trước khi thêm.
 
 ## Cấu trúc
 

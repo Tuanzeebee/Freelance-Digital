@@ -96,6 +96,12 @@ void main() {
     );
   });
 
+  test('days_until_counts_from_vietnam_today', () {
+    // 23:30 on the 13th in Vietnam: the 14th is one day away.
+    expect(daysUntil(DateTime.utc(2026, 11, 14), _now), 1);
+    expect(daysUntil(DateTime.utc(2026, 12, 13), _now), 30);
+  });
+
   test('draft_save_needs_only_title', () {
     expect(
       const JobDraft(title: 'Thiết kế logo quán').validateDraft(),

@@ -22,6 +22,17 @@ Future<void> open(
 }
 
 void main() {
+  testWidgets('deadline picker speaks Vietnamese', (tester) async {
+    await open(tester, '/jobs/new');
+    final field = find.byKey(const Key('job-deadline'));
+    await tester.ensureVisible(field);
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    expect(find.byType(DatePickerDialog), findsOneWidget);
+    // The SDK's Vietnamese spelling.
+    expect(find.text('Huỷ'), findsOneWidget);
+  });
+
   for (final route in ['/jobs/new', '/jobs/matching', '/jobs/view/staking']) {
     testWidgets(
       '$route displays the shared Prova logo centered in its header',

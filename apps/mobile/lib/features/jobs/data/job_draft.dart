@@ -308,6 +308,10 @@ DateTime? parseDay(String text) {
   return date.year == y && date.month == mo && date.day == d ? date : null;
 }
 
+/// Days from Vietnam's today to [due] (a UTC-midnight date).
+int daysUntil(DateTime due, DateTime now) =>
+    due.difference(vnToday(now)).inDays;
+
 /// Today's calendar date in Vietnam (UTC+7), as UTC midnight.
 DateTime vnToday(DateTime now) {
   final vn = now.toUtc().add(const Duration(hours: 7));

@@ -5,13 +5,16 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/router/route_names.dart';
+import '../../../core/utils/formatters.dart';
 import '../../../shared/media/open_file.dart';
 import '../../../shared/widgets/async_view.dart';
+import '../data/job_catalog.dart';
 import '../data/job_draft.dart';
 import '../data/job_models.dart';
 import '../providers/jobs_providers.dart';
 import 'job_pricing_screen.dart';
 import 'widgets/job_attachments.dart';
+import 'widgets/job_tag_picker.dart';
 import 'widgets/jobs_ui.dart';
 
 /// Brief files job-service accepts (web `ATTACH_ACCEPT`).
@@ -88,7 +91,7 @@ class _JobFormState extends ConsumerState<_JobForm> {
       : JobDraft.fromJob(widget.view!.job);
   late final _title = TextEditingController(text: _start.title);
   late final _description = TextEditingController(text: _start.description);
-  late final _deliverables = TextEditingController(text: _start.deliverables);
+  late List<String> _deliverables = _start.deliverableList;
   late final _audience = TextEditingController(text: _start.audience);
   late final _figma = TextEditingController(text: _start.figma);
   late final _minimum = TextEditingController(text: _start.budgetMin);
@@ -97,11 +100,10 @@ class _JobFormState extends ConsumerState<_JobForm> {
   late final _deadline = TextEditingController(text: _start.deadline);
   late final _summary = TextEditingController(text: _start.summary);
   late final _penalty = TextEditingController(text: _start.ndaPenalty);
-  final _skillSearch = TextEditingController();
   late JobCategory? _category = _start.category;
   late ProjectType _projectType = _start.projectType;
   late JobLevel _level = _start.level;
-  late final List<String> _skills = [..._start.skills];
+  late List<String> _skills = [..._start.skills];
   late bool _fixed = _start.fixed;
   late JobVisibility _visibility = _start.visibility;
   late String _ndaTemplate = _start.ndaTemplate;
@@ -128,7 +130,6 @@ class _JobFormState extends ConsumerState<_JobForm> {
     for (final c in [
       _title,
       _description,
-      _deliverables,
       _audience,
       _figma,
       _minimum,
@@ -137,7 +138,6 @@ class _JobFormState extends ConsumerState<_JobForm> {
       _deadline,
       _summary,
       _penalty,
-      _skillSearch,
     ]) {
       c.dispose();
     }
@@ -151,7 +151,7 @@ class _JobFormState extends ConsumerState<_JobForm> {
     level: _level,
     skills: _skills,
     description: _description.text,
-    deliverables: _deliverables.text,
+    deliverables: _deliverables.join('\n'),
     audience: _audience.text,
     figma: _figma.text,
     fixed: _fixed,
@@ -364,15 +364,30 @@ class _JobFormState extends ConsumerState<_JobForm> {
     setState(() => _setBudget(budget));
   }
 
-  void _addSkill() {
-    final skill = _skillSearch.text.trim();
-    if (skill.isNotEmpty &&
-        skill.runes.length <= 50 &&
-        _skills.length < 15 &&
-        !_skills.any((s) => s.toLowerCase() == skill.toLowerCase())) {
-      setState(() => _skills.add(skill));
-      _skillSearch.clear();
-    }
+  /// The calendar offers only what publishing accepts (after today, within
+  /// a year, Vietnam time); a picked date also sets the days from today,
+  /// which the client can still change.
+  Future<void> _pickDeadline() async {
+    final now = DateTime.now();
+    DateTime local(DateTime d) => DateTime(d.year, d.month, d.day);
+    final first = vnToday(now).add(const Duration(days: 1));
+    final last = vnToday(now).add(const Duration(days: JobLimits.maxDays));
+    final current = parseDay(_deadline.text);
+    final picked = await showDatePicker(
+      context: context,
+      firstDate: local(first),
+      lastDate: local(last),
+      initialDate:
+          current == null || current.isBefore(first) || current.isAfter(last)
+          ? local(first)
+          : local(current),
+    );
+    if (picked == null || !mounted) return;
+    final due = DateTime.utc(picked.year, picked.month, picked.day);
+    setState(() {
+      _deadline.text = formatDate(due);
+      _days.text = '${daysUntil(due, now)}';
+    });
   }
 
   @override
@@ -458,30 +473,16 @@ class _JobFormState extends ConsumerState<_JobForm> {
                   required: true,
                   counter: '${_skills.length}/15',
                 ),
-                TextField(
-                  key: const Key('job-skill'),
-                  controller: _skillSearch,
-                  style: JobsStyle.text(12.5),
-                  decoration: JobsStyle.input(
-                    context,
-                    hint: 'Tìm hoặc chọn kỹ năng...',
-                    prefix: const Icon(
-                      Icons.search_rounded,
-                      size: 18,
-                      color: JobsStyle.muted,
-                    ),
-                    suffix: IconButton(
-                      tooltip: 'Thêm kỹ năng',
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                      onPressed: _addSkill,
-                    ),
-                  ).copyWith(errorText: _errors['skills']),
-                  onSubmitted: (_) => _addSkill(),
-                ),
-                SizedBox(height: 7 * s),
-                JobTags(
-                  labels: _skills,
-                  onRemove: (skill) => setState(() => _skills.remove(skill)),
+                JobTagPicker(
+                  fieldKey: const Key('job-skill'),
+                  values: _skills,
+                  catalog: jobSkillCatalog,
+                  onChanged: (v) => setState(() => _skills = v),
+                  hint: 'Tìm hoặc chọn kỹ năng...',
+                  addTooltip: 'Thêm kỹ năng',
+                  max: 15,
+                  maxLength: 50,
+                  errorText: _errors['skills'],
                 ),
                 gap,
                 JobFieldLabel(
@@ -497,13 +498,21 @@ class _JobFormState extends ConsumerState<_JobForm> {
                   max: 5000,
                 ),
                 gap,
-                const JobFieldLabel('Sản phẩm bàn giao', required: true),
-                _input(
-                  _deliverables,
-                  'deliverables',
-                  key: const Key('job-deliverables'),
-                  lines: 3,
-                  hint: 'Mỗi dòng một sản phẩm (tối đa 10)',
+                JobFieldLabel(
+                  'Sản phẩm bàn giao',
+                  required: true,
+                  counter: '${_deliverables.length}/10',
+                ),
+                JobTagPicker(
+                  fieldKey: const Key('job-deliverables'),
+                  values: _deliverables,
+                  catalog: jobDeliverableCatalog,
+                  onChanged: (v) => setState(() => _deliverables = v),
+                  hint: 'Tìm hoặc chọn sản phẩm bàn giao...',
+                  addTooltip: 'Thêm sản phẩm bàn giao',
+                  max: 10,
+                  maxLength: 200,
+                  errorText: _errors['deliverables'],
                 ),
                 gap,
                 const JobFieldLabel('Đối tượng người dùng'),
@@ -603,12 +612,25 @@ class _JobFormState extends ConsumerState<_JobForm> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           const JobFieldLabel('Hạn chót', required: true),
-                          _input(
-                            _deadline,
-                            'deadline',
+                          TextField(
                             key: const Key('job-deadline'),
-                            hint: 'dd/mm/yyyy',
-                            date: true,
+                            controller: _deadline,
+                            readOnly: true,
+                            onTap: _pickDeadline,
+                            style: JobsStyle.text(12.5, color: JobsStyle.muted),
+                            decoration:
+                                JobsStyle.input(
+                                  context,
+                                  hint: 'Chọn ngày',
+                                  suffix: const Icon(
+                                    Icons.calendar_month_outlined,
+                                    size: 18,
+                                    color: JobsStyle.muted,
+                                  ),
+                                ).copyWith(
+                                  errorText: _errors['deadline'],
+                                  errorMaxLines: 3,
+                                ),
                           ),
                         ],
                       ),
@@ -771,7 +793,6 @@ class _JobFormState extends ConsumerState<_JobForm> {
     int? max,
     bool money = false,
     bool digits = false,
-    bool date = false,
     bool enabled = true,
     String? hint,
   }) => TextField(
@@ -782,15 +803,12 @@ class _JobFormState extends ConsumerState<_JobForm> {
     maxLength: max,
     keyboardType: money || digits
         ? TextInputType.number
-        : date
-        ? TextInputType.datetime
         : lines > 1
         ? TextInputType.multiline
         : TextInputType.text,
     inputFormatters: [
       if (money) FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
       if (digits) FilteringTextInputFormatter.digitsOnly,
-      if (date) FilteringTextInputFormatter.allow(RegExp(r'[0-9/]')),
     ],
     style: JobsStyle.text(12.5, color: JobsStyle.muted),
     decoration: JobsStyle.input(
