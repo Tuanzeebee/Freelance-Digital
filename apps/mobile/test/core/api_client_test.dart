@@ -206,7 +206,9 @@ void main() {
     );
     expect(
       api.bytes('/jobs/j/attachments/a/content'),
-      throwsA(isA<ApiException>().having((e) => e.code, 'code', 'NDA_REQUIRED')),
+      throwsA(
+        isA<ApiException>().having((e) => e.code, 'code', 'NDA_REQUIRED'),
+      ),
     );
   });
 

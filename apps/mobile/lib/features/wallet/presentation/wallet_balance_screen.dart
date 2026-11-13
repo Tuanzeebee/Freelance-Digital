@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/theme/app_colors.dart';
@@ -8,113 +9,41 @@ import '../../../core/config/theme/app_radius.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/config/theme/ref_tokens.dart';
 import '../../../core/router/route_names.dart';
+import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/async_view.dart';
 import '../../inbox/data/inbox_preview.dart';
 import '../data/wallet_preview.dart';
+import '../data/wallet_repository.dart';
+import '../providers/wallet_providers.dart';
 import 'widgets/wallet_ui.dart';
 
-class WalletBalanceScreen extends StatelessWidget {
+/// P7 (X15): no deposit / withdraw / transfer / stake. VND sits in escrow
+/// per order; AVAX is only the linked wallet's Fuji balance (demo).
+class WalletBalanceScreen extends ConsumerWidget {
   const WalletBalanceScreen({super.key, required this.inbox});
+
   final InboxPreview inbox;
 
+  void _history(BuildContext context, WalletFlow flow) => context.push(
+    Uri(
+      path: RouteNames.walletHistory,
+      queryParameters: {'type': flow.name},
+    ).toString(),
+  );
+
   @override
-  Widget build(BuildContext context) => WalletFrame(
+  Widget build(BuildContext context, WidgetRef ref) => WalletFrame(
     inbox: inbox,
     title: 'Ví của bạn',
-    subtitle: 'Quản lý tài sản blockchain của bạn trên Prova',
+    subtitle: 'Tiền bảo chứng theo đơn hàng và ví blockchain của bạn',
     children: [
-      _BalanceCard(
-        onQr: () => _showDemo(
-          context,
-          'Địa chỉ ví mẫu',
-          'Địa chỉ minh họa: ${WalletPreview.shortAddress}',
-        ),
-      ),
+      _BalanceCard(address: ref.watch(walletAddressProvider).value),
       const SizedBox(height: 12),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final (index, (icon, title, caption)) in const [
-            (Icons.arrow_downward_rounded, 'Nạp tiền', 'Deposit'),
-            (Icons.arrow_upward_rounded, 'Rút tiền', 'Withdraw'),
-            (Icons.near_me_outlined, 'Chuyển tiền', 'Transfer'),
-          ].indexed) ...[
-            if (index > 0) const SizedBox(width: 5),
-            Expanded(
-              child: WalletPanel(
-                padding: EdgeInsets.zero,
-                child: InkWell(
-                  onTap: () => _showDemo(
-                    context,
-                    title,
-                    'Đây là thao tác mô phỏng trên ví Fuji của Prova.',
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 3,
-                      vertical: 14,
-                    ),
-                    child: Column(
-                      children: [
-                        CircleAvatar(
-                          radius: 21,
-                          backgroundColor: RefTokens.blue,
-                          foregroundColor: Colors.white,
-                          child: Icon(icon, size: 22),
-                        ),
-                        const SizedBox(height: 5),
-                        AppText.label(
-                          title,
-                          color: RefTokens.ink,
-                          align: TextAlign.center,
-                        ),
-                        AppText.bodySM(
-                          caption,
-                          color: RefTokens.cardMeta,
-                          align: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-      const SizedBox(height: 12),
-      WalletPanel(
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        child: Column(
-          children: [
-            _BalanceRow(
-              'Khả dụng',
-              'Available',
-              WalletPreview.available,
-              Icons.account_balance_wallet_outlined,
-              RefTokens.successText,
-              onTap: () => context.push(RouteNames.walletHistory),
-            ),
-            const Divider(height: 1, color: RefTokens.statDivider),
-            _BalanceRow(
-              'Đang ký quỹ',
-              'In Escrow',
-              WalletPreview.escrow,
-              Icons.lock_outline_rounded,
-              RefTokens.warnText,
-              onTap: () => _openHistory(context, WalletActivityType.escrow),
-            ),
-            const Divider(height: 1, color: RefTokens.statDivider),
-            _BalanceRow(
-              'Đã stake',
-              'Staked',
-              WalletPreview.staked,
-              Icons.layers_rounded,
-              AppColors.aiAccent,
-              onTap: () => _openHistory(context, WalletActivityType.staking),
-            ),
-          ],
-        ),
+      AsyncView(
+        value: ref.watch(escrowSummaryProvider),
+        onRetry: () => ref.invalidate(escrowSummaryProvider),
+        data: (s) => _summary(context, s),
       ),
       const SizedBox(height: 12),
       const WalletPanel(
@@ -122,7 +51,7 @@ class WalletBalanceScreen extends StatelessWidget {
         child: Column(
           children: [
             _WalletLink(
-              'Lịch sử giao dịch ví',
+              'Lịch sử giao dịch',
               Icons.receipt_long_outlined,
               RouteNames.walletHistory,
             ),
@@ -136,164 +65,204 @@ class WalletBalanceScreen extends StatelessWidget {
               Icons.bar_chart_rounded,
               RouteNames.walletSpending,
             ),
+            _WalletLink(
+              'Tài khoản nhận tiền',
+              Icons.account_balance_outlined,
+              RouteNames.profilePayout,
+            ),
           ],
         ),
       ),
     ],
   );
 
-  void _openHistory(BuildContext context, WalletActivityType filter) =>
-      context.push(
-        Uri(
-          path: RouteNames.walletHistory,
-          queryParameters: {'type': filter.name},
-        ).toString(),
-      );
-
-  Future<void> _showDemo(BuildContext context, String title, String body) =>
-      showDialog<void>(
-        context: context,
-        builder: (dialog) => AlertDialog(
-          title: Text('$title · Demo Fuji'),
-          content: Text(body),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialog),
-              child: const Text('Đã hiểu'),
-            ),
-          ],
-        ),
-      );
-}
-
-class _BalanceCard extends StatelessWidget {
-  const _BalanceCard({required this.onQr});
-  final VoidCallback onQr;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(
-      gradient: AppGradients.wallet,
-      borderRadius: AppRadius.cardMD,
-    ),
-    padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
-    child: Stack(
+  Widget _summary(BuildContext context, EscrowSummary s) => WalletPanel(
+    padding: const EdgeInsets.symmetric(horizontal: 10),
+    child: Column(
       children: [
-        const Positioned(
-          right: 4,
-          top: 17,
-          child: ExcludeSemantics(
-            child: Icon(
-              Icons.change_history_rounded,
-              size: 72,
-              color: AppColors.brandCobaltDeep,
-            ),
+        for (final (i, (title, caption, amount, icon, color, flow))
+            in <(String, String, int, IconData, Color, WalletFlow)>[
+              (
+                'Đang bảo chứng',
+                'đơn bán trong thời hạn khiếu nại',
+                s.sellerInEscrow + s.sellerHoldback,
+                Icons.lock_outline_rounded,
+                RefTokens.warnText,
+                WalletFlow.income,
+              ),
+              (
+                'Chờ chi trả',
+                'sẽ chuyển vào tài khoản nhận tiền',
+                s.sellerScheduled,
+                Icons.schedule_rounded,
+                RefTokens.blue,
+                WalletFlow.income,
+              ),
+              (
+                'Đã nhận',
+                'đã chuyển cho bạn',
+                s.sellerPaidOut,
+                Icons.account_balance_wallet_outlined,
+                RefTokens.successText,
+                WalletFlow.income,
+              ),
+              (
+                'Đơn mua đang giữ',
+                'tiền bạn trả, chưa chuyển cho người bán',
+                s.buyerInEscrow,
+                Icons.shopping_bag_outlined,
+                AppColors.aiAccent,
+                WalletFlow.spending,
+              ),
+              if (s.buyerRefunded > 0)
+                (
+                  'Đã hoàn',
+                  'về tài khoản đã thanh toán',
+                  s.buyerRefunded,
+                  Icons.undo_rounded,
+                  RefTokens.cardMeta,
+                  WalletFlow.spending,
+                ),
+            ].indexed) ...[
+          if (i > 0) const Divider(height: 1, color: RefTokens.statDivider),
+          _BalanceRow(
+            title,
+            caption,
+            amount,
+            icon,
+            color,
+            onTap: () => _history(context, flow),
           ),
-        ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Wrap(
-              spacing: 7,
-              runSpacing: 3,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                CircleAvatar(
-                  radius: 15,
-                  backgroundColor: AppColors.brandCobaltDeep,
-                  child: Icon(
-                    Icons.link_rounded,
-                    color: Colors.white,
-                    size: 18,
-                  ),
-                ),
-                AppText.label('Avalanche Fuji', color: Colors.white),
-              ],
-            ),
-            const SizedBox(height: 7),
-            AppText.display(
-              formatDemoAvax(WalletPreview.balance),
-              color: Colors.white,
-            ),
-            const AppText.bodySM(
-              'Tổng số dư mô phỏng',
-              color: AppColors.textOnDarkSub,
-            ),
-            const SizedBox(height: 7),
-            const WalletTag('Testnet · Demo', color: AppColors.brandCobaltCyan),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: AppColors.brandCobalt.withValues(alpha: .18),
-                      borderRadius: AppRadius.input,
-                    ),
-                    child: Row(
-                      children: [
-                        const SizedBox(width: 8),
-                        const Icon(
-                          Icons.shield_outlined,
-                          size: 16,
-                          color: AppColors.textOnDarkSub,
-                        ),
-                        const SizedBox(width: 6),
-                        const Expanded(
-                          child: AppText(
-                            WalletPreview.shortAddress,
-                            style: AppTypography.monoSM,
-                            color: Colors.white,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Sao chép địa chỉ mẫu',
-                          icon: const Icon(
-                            Icons.copy_rounded,
-                            size: 16,
-                            color: Colors.white,
-                          ),
-                          onPressed: () async {
-                            await Clipboard.setData(
-                              const ClipboardData(
-                                text: WalletPreview.shortAddress,
-                              ),
-                            );
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Đã sao chép địa chỉ mẫu.'),
-                                ),
-                              );
-                            }
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                IconButton(
-                  tooltip: 'Xem thông tin QR mẫu',
-                  onPressed: onQr,
-                  style: IconButton.styleFrom(
-                    backgroundColor: AppColors.brandCobalt.withValues(
-                      alpha: .18,
-                    ),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: AppRadius.input,
-                    ),
-                  ),
-                  icon: const Icon(Icons.qr_code_rounded, size: 20),
-                ),
-              ],
-            ),
-          ],
-        ),
+        ],
       ],
     ),
   );
+}
+
+class _BalanceCard extends ConsumerWidget {
+  const _BalanceCard({required this.address});
+
+  final String? address;
+
+  Future<void> _copy(BuildContext context, String a) async {
+    await Clipboard.setData(ClipboardData(text: a));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Đã sao chép địa chỉ ví.')),
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = address;
+    final balance = a == null ? null : ref.watch(fujiBalanceProvider(a));
+    return Container(
+      decoration: BoxDecoration(
+        gradient: AppGradients.wallet,
+        borderRadius: AppRadius.cardMD,
+      ),
+      padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
+      child: Stack(
+        children: [
+          const Positioned(
+            right: 4,
+            top: 17,
+            child: ExcludeSemantics(
+              child: Icon(
+                Icons.change_history_rounded,
+                size: 72,
+                color: AppColors.brandCobaltDeep,
+              ),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Wrap(
+                spacing: 7,
+                runSpacing: 3,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  CircleAvatar(
+                    radius: 15,
+                    backgroundColor: AppColors.brandCobaltDeep,
+                    child: Icon(
+                      Icons.link_rounded,
+                      color: Colors.white,
+                      size: 18,
+                    ),
+                  ),
+                  AppText.label('Avalanche Fuji', color: Colors.white),
+                ],
+              ),
+              const SizedBox(height: 7),
+              AppText.display(switch (balance) {
+                null => 'Chưa liên kết ví',
+                AsyncValue(:final value?) => '$value AVAX',
+                AsyncValue(hasError: true) => '— AVAX',
+                _ => '… AVAX',
+              }, color: Colors.white),
+              const AppText.bodySM(
+                'Số dư ví trên mạng thử nghiệm, không quy đổi ra VND',
+                color: AppColors.textOnDarkSub,
+              ),
+              const SizedBox(height: 7),
+              const WalletTag(
+                'Testnet · Demo',
+                color: AppColors.brandCobaltCyan,
+              ),
+              if (a != null) ...[
+                const SizedBox(height: 10),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.brandCobalt.withValues(alpha: .18),
+                    borderRadius: AppRadius.input,
+                  ),
+                  child: Row(
+                    children: [
+                      const SizedBox(width: 8),
+                      const Icon(
+                        Icons.shield_outlined,
+                        size: 16,
+                        color: AppColors.textOnDarkSub,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: AppText(
+                          shortHash(a),
+                          style: AppTypography.monoSM,
+                          color: Colors.white,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Sao chép địa chỉ ví',
+                        icon: const Icon(
+                          Icons.copy_rounded,
+                          size: 16,
+                          color: Colors.white,
+                        ),
+                        onPressed: () => _copy(context, a),
+                      ),
+                    ],
+                  ),
+                ),
+              ] else ...[
+                const SizedBox(height: 6),
+                TextButton(
+                  onPressed: () => context.push(RouteNames.settingsWallets),
+                  style: TextButton.styleFrom(foregroundColor: Colors.white),
+                  child: const Text('Liên kết ví'),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _BalanceRow extends StatelessWidget {
@@ -315,24 +284,24 @@ class _BalanceRow extends StatelessWidget {
   Widget build(BuildContext context) => InkWell(
     onTap: onTap,
     child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 16),
+      padding: const EdgeInsets.symmetric(vertical: 14),
       child: Row(
         children: [
           WalletGlyph(icon, color, size: 43),
           const SizedBox(width: 8),
           Expanded(
-            child: Wrap(
-              spacing: 4,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 AppText.label(title, color: RefTokens.ink),
-                AppText.bodySM('($caption)', color: RefTokens.cardMeta),
+                AppText.bodySM(caption, color: RefTokens.cardMeta),
               ],
             ),
           ),
           const SizedBox(width: 5),
           Flexible(
             child: AppText(
-              formatDemoAvax(amount),
+              formatVnd(amount),
               style: AppTypography.priceSmall,
               color: RefTokens.ink,
               align: TextAlign.end,

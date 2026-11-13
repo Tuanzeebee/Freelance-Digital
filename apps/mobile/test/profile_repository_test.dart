@@ -73,7 +73,9 @@ void main() {
               200,
               ok({
                 'username': 'vy',
-                'avatar_urls': {'md': 'https://cdn.example/avatars/p-1/v2/md.jpg'},
+                'avatar_urls': {
+                  'md': 'https://cdn.example/avatars/p-1/v2/md.jpg',
+                },
                 'rating_avg': '0',
                 'rating_count': 0,
                 'skills': [],
@@ -82,10 +84,10 @@ void main() {
     );
     final p = await r.me();
     expect(p.avatarUrl, 'https://cdn.example/avatars/p-1/v2/md.jpg');
-    expect([for (final q in adapter.requests) q.path], [
-      '/profiles/me',
-      '/profiles/vy',
-    ]);
+    expect(
+      [for (final q in adapter.requests) q.path],
+      ['/profiles/me', '/profiles/vy'],
+    );
   });
 
   test('public_profile_parses_avatar_urls_and_member_since', () async {

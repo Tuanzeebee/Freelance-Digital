@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_radius.dart';
@@ -7,11 +8,15 @@ import '../../../core/config/theme/ref_tokens.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../inbox/data/inbox_preview.dart';
+import '../../orders/data/orders_preview.dart';
+import '../../orders/providers/orders_providers.dart';
 import '../data/wallet_preview.dart';
 import 'widgets/wallet_chart.dart';
 import 'widgets/wallet_ui.dart';
 
-class WalletDashboardScreen extends StatefulWidget {
+/// Income (my sales) or spending (my purchases) computed from my orders
+/// (X16): digital products only, contract work is not paid through Prova.
+class WalletDashboardScreen extends ConsumerStatefulWidget {
   const WalletDashboardScreen.earnings({super.key, required this.inbox})
     : earnings = true;
   const WalletDashboardScreen.spending({super.key, required this.inbox})
@@ -21,25 +26,46 @@ class WalletDashboardScreen extends StatefulWidget {
   final bool earnings;
 
   @override
-  State<WalletDashboardScreen> createState() => _WalletDashboardScreenState();
+  ConsumerState<WalletDashboardScreen> createState() =>
+      _WalletDashboardScreenState();
 }
 
-class _WalletDashboardScreenState extends State<WalletDashboardScreen> {
+class _WalletDashboardScreenState extends ConsumerState<WalletDashboardScreen> {
   int _days = 30;
 
   @override
-  Widget build(BuildContext context) {
+  void initState() {
+    super.initState();
+    ref
+        .read(ordersStoreProvider)
+        .refresh(widget.earnings ? OrderRole.seller : OrderRole.buyer)
+        .ignore();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: ref.watch(ordersStoreProvider),
+    builder: (context, _) => _build(context),
+  );
+
+  Widget _build(BuildContext context) {
     final earnings = widget.earnings;
-    final entries = WalletFinancePreview.inPeriod(
-      earnings ? WalletFinancePreview.income : WalletFinancePreview.spending,
+    final now = DateTime.now();
+    final entries = FinanceMath.inPeriod(
+      financeFromOrders(
+        ref.read(ordersStoreProvider),
+        earnings ? WalletFlow.income : WalletFlow.spending,
+      ),
       _days,
+      now: now,
     );
     final settled = entries.where((entry) => !entry.held).toList();
-    final held = WalletFinancePreview.sum(entries.where((entry) => entry.held));
-    final settledTotal = WalletFinancePreview.sum(settled);
-    final series = WalletFinancePreview.series(
+    final held = FinanceMath.sum(entries.where((entry) => entry.held));
+    final settledTotal = FinanceMath.sum(settled);
+    final series = FinanceMath.series(
       earnings ? entries : settled,
       _days,
+      now: now,
       bucketSize: _days == 90
           ? 7
           : earnings && _days == 30
@@ -55,14 +81,14 @@ class _WalletDashboardScreenState extends State<WalletDashboardScreen> {
         valueKey: const Key('wallet-dashboard-total'),
       ),
       _Metric(
-        earnings ? 'Đang ký quỹ' : 'Ký quỹ đang hoạt động',
+        earnings ? 'Đang bảo chứng' : 'Đơn đang bảo chứng',
         formatVnd(held),
         earnings ? Icons.schedule_rounded : Icons.lock_outline_rounded,
         RefTokens.warnText,
       ),
       if (earnings)
         _Metric(
-          'Có thể rút',
+          'Đã hoàn tất',
           formatVnd(settledTotal),
           Icons.account_balance_wallet_outlined,
           RefTokens.blue,
@@ -87,8 +113,8 @@ class _WalletDashboardScreenState extends State<WalletDashboardScreen> {
       inbox: widget.inbox,
       title: earnings ? 'Thu nhập' : 'Chi tiêu',
       subtitle: earnings
-          ? 'Tổng quan thu nhập từ dự án trên Prova · Dữ liệu mẫu'
-          : 'Tổng quan chi tiêu sản phẩm và dịch vụ · Dữ liệu mẫu',
+          ? 'Thu nhập từ sản phẩm số bạn bán trên Prova'
+          : 'Chi tiêu cho sản phẩm số bạn mua trên Prova',
       trailing: PopupMenuButton<int>(
         tooltip: 'Kỳ báo cáo',
         initialValue: _days,
@@ -227,7 +253,7 @@ class _WalletDashboardScreenState extends State<WalletDashboardScreen> {
         for (final category in FinanceCategory.values)
           _CategoryRow(
             category: category,
-            amount: WalletFinancePreview.sum(
+            amount: FinanceMath.sum(
               settled.where((entry) => entry.category == category),
             ),
             total: total,

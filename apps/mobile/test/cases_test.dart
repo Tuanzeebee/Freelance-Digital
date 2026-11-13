@@ -105,10 +105,7 @@ void main() {
     ).evidenceFile('DSP-1', 'shot.PNG', Uint8List.fromList([1, 2, 3]));
     expect(id, 'e1');
     expect((adapter.requests.first.data as Map)['kind'], 'screenshot');
-    expect(
-      adapter.requests.last.path,
-      '/cases/DSP-1/evidence/e1/complete',
-    );
+    expect(adapter.requests.last.path, '/cases/DSP-1/evidence/e1/complete');
   });
 
   test('a buyer can withdraw only while the seller has not answered', () {

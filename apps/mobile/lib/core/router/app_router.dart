@@ -349,7 +349,7 @@ List<RouteBase> _routes(
                   path: RouteNames.walletHistorySegment,
                   builder: (_, state) {
                     final type = state.uri.queryParameters['type'];
-                    final filter = WalletActivityType.values
+                    final filter = WalletFlow.values
                         .where((value) => value.name == type)
                         .firstOrNull;
                     return WalletHistoryScreen(

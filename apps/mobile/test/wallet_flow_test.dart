@@ -44,7 +44,7 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
 }
 
 void main() {
-  testWidgets('More opens wallet balance and its escrow history filter', (
+  testWidgets('More opens wallet balance and its sales history', (
     tester,
   ) async {
     await _open(tester, '/home');
@@ -52,26 +52,30 @@ void main() {
     await _tap(tester, find.byKey(const ValueKey('more-wallet')));
     expect(find.text('Ví của bạn'), findsOneWidget);
     expect(find.textContaining('Fuji'), findsWidgets);
-    expect(find.text('245.80 AVAX'), findsOneWidget);
-    await _tap(tester, find.text('Đang ký quỹ'));
-    expect(find.text('Lịch sử giao dịch ví'), findsOneWidget);
-    expect(find.text('Escrow In'), findsOneWidget);
-    expect(find.text('Stake'), findsNothing);
+    expect(find.text('245.8000 AVAX'), findsOneWidget);
+    await _tap(tester, find.text('Đang bảo chứng'));
+    expect(find.text('Lịch sử giao dịch'), findsWidgets);
+    expect(find.text('Bán sản phẩm số'), findsWidgets);
+    expect(find.text('Mua sản phẩm số'), findsNothing);
     final nav = tester.widget<HomeBottomNav>(find.byType(HomeBottomNav));
     expect(nav.currentIndex, 4);
-    await _tap(tester, find.text('Staking'));
-    expect(find.text('Stake'), findsOneWidget);
-    expect(find.text('Escrow In'), findsNothing);
+    await _tap(tester, find.widgetWithText(ChoiceChip, 'Chi tiêu'));
+    expect(find.text('Mua sản phẩm số'), findsWidgets);
+    expect(find.text('Bán sản phẩm số'), findsNothing);
     await _tap(tester, find.byTooltip('Quay lại ví'));
     expect(find.text('Ví của bạn'), findsOneWidget);
   });
 
-  testWidgets('Wallet transfer actions show demo information', (tester) async {
+  testWidgets('Wallet shows escrow in VND, no deposit or stake (X15)', (
+    tester,
+  ) async {
     await _open(tester, '/wallet');
-    await _tap(tester, find.text('Chuyển tiền'));
-    expect(find.text('Chuyển tiền · Demo Fuji'), findsOneWidget);
-    await _tap(tester, find.text('Đã hiểu'));
-    expect(find.text('245.80 AVAX'), findsOneWidget);
+    for (final gone in ['Nạp tiền', 'Rút tiền', 'Chuyển tiền', 'Đã stake']) {
+      expect(find.text(gone), findsNothing);
+    }
+    expect(find.text('2.850.000đ'), findsOneWidget);
+    expect(find.text('12.650.000đ'), findsOneWidget);
+    expect(find.text('Testnet · Demo'), findsOneWidget);
   });
 
   testWidgets(
@@ -101,9 +105,12 @@ void main() {
       final initial = tester.widget<Text>(total).data!;
       expect(initial, endsWith('đ'));
       await _tap(tester, find.text('30 ngày'));
-      await _tap(tester, find.text('90 ngày'));
+      await _tap(tester, find.text('7 ngày'));
       expect(tester.widget<Text>(total).data, isNot(initial));
       expect(find.text('Mua sản phẩm số'), findsOneWidget);
+      expect(find.text('Dịch vụ freelance'), findsNothing);
+      await _tap(tester, find.text('7 ngày'));
+      await _tap(tester, find.text('30 ngày'));
       await _tap(tester, find.byKey(const Key('wallet-chart-plot')));
       final plot = tester.getSemantics(
         find.bySemanticsLabel('Biểu đồ cột chi tiêu'),

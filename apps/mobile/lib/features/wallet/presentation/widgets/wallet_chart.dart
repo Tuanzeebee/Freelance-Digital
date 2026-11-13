@@ -131,9 +131,14 @@ class _WalletChartState extends State<WalletChart> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 for (var tick = 0; tick <= (compact ? 2 : 4); tick++)
-                  AppText.labelSM(
-                    _axisDate(tick / (compact ? 2 : 4)),
-                    color: RefTokens.cardMeta,
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: AppText.labelSM(
+                        _axisDate(tick / (compact ? 2 : 4)),
+                        color: RefTokens.cardMeta,
+                      ),
+                    ),
                   ),
               ],
             ),
