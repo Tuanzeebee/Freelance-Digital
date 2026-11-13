@@ -261,8 +261,11 @@ class _ManageJobsScreenState extends ConsumerState<ManageJobsScreen> {
           proposal: p,
           card: cards[p.freelancerId],
           selected: _selected == p.id,
-          onSelect: () =>
-              setState(() => _selected = _selected == p.id ? null : p.id),
+          onSelect: () {
+            final picking = _selected != p.id;
+            setState(() => _selected = picking ? p.id : null);
+            if (picking) _markViewed(entry.job.id, p);
+          },
           onShortlist: _busy || p.clientStatus == ClientStatus.shortlisted
               ? null
               : () => _setStatus(entry.job.id, p, ClientStatus.shortlisted),
@@ -270,6 +273,22 @@ class _ManageJobsScreenState extends ConsumerState<ManageJobsScreen> {
         ),
       ),
   ];
+
+  /// Opening a new proposal counts as reading it, as on web (D4). Best
+  /// effort: a failure only leaves it counted as new.
+  Future<void> _markViewed(String jobId, Proposal p) async {
+    if (p.clientStatus != ClientStatus.newly || p.status != 'submitted') {
+      return;
+    }
+    try {
+      await ref
+          .read(jobsRepositoryProvider)
+          .setClientStatus(jobId, p.id, ClientStatus.viewed);
+      ref
+        ..invalidate(jobProposalsProvider(jobId))
+        ..invalidate(jobStatsProvider);
+    } catch (_) {}
+  }
 
   Future<void> _setStatus(String jobId, Proposal p, ClientStatus s) async {
     setState(() => _busy = true);

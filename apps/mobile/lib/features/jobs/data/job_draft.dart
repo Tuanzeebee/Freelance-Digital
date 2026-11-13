@@ -26,6 +26,7 @@ class JobDraft {
     this.ndaMode = 'template',
     this.ndaFileId,
     this.ndaArticles = const [],
+    this.effortDays = 0,
   });
 
   final String title, description, audience, figma;
@@ -52,6 +53,9 @@ class JobDraft {
   /// The saved articles, sent back unchanged unless a template is chosen.
   final List<NdaArticle> ndaArticles;
 
+  /// Set on web (ADR-013); mobile has no field for it, so it goes back as is.
+  final int effortDays;
+
   factory JobDraft.fromJob(Job j) => JobDraft(
     title: j.title,
     category: j.category,
@@ -76,6 +80,7 @@ class JobDraft {
     ndaMode: j.ndaMode == 'file' ? 'file' : 'template',
     ndaFileId: j.ndaFileId,
     ndaArticles: j.ndaArticles,
+    effortDays: j.effortDays,
   );
 
   JobDraft copy({
@@ -119,6 +124,7 @@ class JobDraft {
     ndaMode: ndaMode,
     ndaFileId: ndaFileId,
     ndaArticles: ndaArticles,
+    effortDays: effortDays,
   );
 
   bool get isNda => visibility == JobVisibility.nda;
@@ -232,6 +238,7 @@ class JobDraft {
       'budget_min_vnd': lo,
       'budget_max_vnd': fixed ? lo : (parseMoney(budgetMax) ?? 0),
       'duration_days': int.tryParse(days.trim()) ?? 0,
+      'effort_days': effortDays,
       'deadline': switch (parseDay(deadline)) {
         final d? =>
           '${d.year.toString().padLeft(4, '0')}-${_two(d.month)}-${_two(d.day)}',

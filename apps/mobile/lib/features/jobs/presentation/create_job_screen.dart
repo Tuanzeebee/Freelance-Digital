@@ -166,6 +166,7 @@ class _JobFormState extends ConsumerState<_JobForm> {
     ndaMode: _start.ndaMode,
     ndaFileId: _start.ndaFileId,
     ndaArticles: _start.ndaArticles,
+    effortDays: _start.effortDays,
   );
 
   void _setBudget(JobBudget b) {

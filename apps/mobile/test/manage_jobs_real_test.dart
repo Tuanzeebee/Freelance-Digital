@@ -43,6 +43,18 @@ void main() {
     expect(find.text('Hoàn tác'), findsNothing);
   });
 
+  testWidgets('opening_a_new_proposal_marks_it_viewed', (tester) async {
+    final jobs = RecordingJobs();
+    await openJobsApp(tester, RouteNames.jobManage, jobs: jobs);
+    expect(jobs.calls.where((c) => c.endsWith('viewed')), isEmpty);
+    await tapOn(tester, find.bySemanticsLabel('Chọn Nguyễn Minh Khoa'));
+    expect(jobs.calls, contains('status mine-nft p-khoa viewed'));
+    // Already viewed: unselecting and selecting again sends nothing more.
+    await tapOn(tester, find.bySemanticsLabel('Chọn Nguyễn Minh Khoa'));
+    await tapOn(tester, find.bySemanticsLabel('Chọn Nguyễn Minh Khoa'));
+    expect(jobs.calls.where((c) => c.endsWith('viewed')), hasLength(1));
+  });
+
   testWidgets('create_contract_posts_proposal', (tester) async {
     final jobs = RecordingJobs();
     await openJobsApp(tester, RouteNames.jobManage, jobs: jobs);

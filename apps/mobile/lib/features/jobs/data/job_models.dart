@@ -111,6 +111,9 @@ abstract class Job with _$Job {
     @Default(0) int budgetMaxVnd,
     @Default(0) int durationDays,
 
+    /// The client's work-day estimate (ADR-013), set on web; 0 = not set.
+    @Default(0) int effortDays,
+
     /// `YYYY-MM-DD` (a calendar date, not an instant) or ''.
     @Default('') String deadline,
     @Default(JobVisibility.public) JobVisibility visibility,
@@ -147,6 +150,7 @@ abstract class Job with _$Job {
     budgetMinVnd: _int(j['budget_min_vnd']),
     budgetMaxVnd: _int(j['budget_max_vnd']),
     durationDays: _int(j['duration_days']),
+    effortDays: _int(j['effort_days']),
     deadline: j['deadline'] as String? ?? '',
     visibility: JobVisibility.of(j['visibility']),
     summary: j['summary'] as String? ?? '',

@@ -160,6 +160,7 @@ void main() {
           budgetMinVnd: 6000000,
           budgetMaxVnd: 6000000,
           durationDays: 10,
+          effortDays: 8,
           deadline: '${due.year}-${two(due.month)}-${two(due.day)}',
         ),
       );
@@ -183,6 +184,8 @@ void main() {
     await tapOn(tester, find.byKey(const Key('job-primary-action')));
     expect(jobs.calls, contains('update open-1'));
     expect(jobs.calls.where((c) => c.startsWith('publish')), isEmpty);
+    // Work days set on web (ADR-013) are not reset by a mobile edit.
+    expect(jobs.input!['effort_days'], 8);
     expect(find.text('Đã lưu thay đổi.'), findsOneWidget);
   });
 

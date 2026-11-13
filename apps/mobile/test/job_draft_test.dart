@@ -154,6 +154,7 @@ void main() {
       budgetMinVnd: 2000000,
       budgetMaxVnd: 5000000,
       durationDays: 14,
+      effortDays: 12,
       deadline: '2026-11-30',
       visibility: JobVisibility.anonymous,
     );
@@ -164,5 +165,7 @@ void main() {
     expect(d.days, '14');
     expect(d.toInput()['visibility'], 'anonymous');
     expect(d.toInput()['level'], 'expert');
+    // The web's work-day estimate (ADR-013) survives a mobile edit.
+    expect(d.toInput()['effort_days'], 12);
   });
 }
