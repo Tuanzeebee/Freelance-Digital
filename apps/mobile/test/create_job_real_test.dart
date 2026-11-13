@@ -186,6 +186,58 @@ void main() {
     expect(find.text('Đã lưu thay đổi.'), findsOneWidget);
   });
 
+  testWidgets('editing_an_nda_job_keeps_its_nda', (tester) async {
+    final due = DateTime.now().add(const Duration(days: 40));
+    String two(int n) => n.toString().padLeft(2, '0');
+    Job nda(String id, String mode) => Job(
+      id: id,
+      status: JobStatus.open,
+      title: 'Ứng dụng ví nội bộ ngân hàng',
+      category: JobCategory.programming,
+      skills: const ['Flutter'],
+      description: 'Ứng dụng ví nội bộ cho một ngân hàng, cần bảo mật cao.',
+      deliverables: const ['Mã nguồn'],
+      budgetType: 'fixed',
+      budgetMinVnd: 60000000,
+      budgetMaxVnd: 60000000,
+      durationDays: 60,
+      deadline: '${due.year}-${two(due.month)}-${two(due.day)}',
+      visibility: JobVisibility.nda,
+      summary: 'Ví cho một ngân hàng.',
+      ndaPenaltyVnd: mode == 'file' ? 0 : 50000000,
+      ndaTemplate: mode == 'file' ? '' : 'nda-v1',
+      ndaMode: mode,
+      ndaFileId: mode == 'file' ? 'pdf-1' : null,
+      ndaArticles: mode == 'file'
+          ? const []
+          : const [
+              (title: 'Điều 9', body: 'Sửa riêng trên web', locked: false),
+            ],
+    );
+    final jobs = RecordingJobs()
+      ..views['tpl'] = viewOf(nda('tpl', 'template'))
+      ..views['pdf'] = viewOf(nda('pdf', 'file'));
+    for (final id in ['tpl', 'pdf']) {
+      await openJobsApp(tester, RouteNames.jobEditPath(id), jobs: jobs);
+      await tapOn(tester, find.byKey(const Key('job-primary-action')));
+      expect(jobs.calls, contains('update $id'));
+      final input = jobs.input!;
+      if (id == 'tpl') {
+        // The articles the client edited on web go back unchanged.
+        expect(input['nda_mode'], 'template');
+        expect(input['nda_articles'], [
+          {'title': 'Điều 9', 'body': 'Sửa riêng trên web', 'locked': false},
+        ]);
+      } else {
+        // A PDF NDA stays a PDF NDA.
+        expect(input['nda_mode'], 'file');
+        expect(input['nda_file_id'], 'pdf-1');
+        expect(input['nda_template'], '');
+        expect(input['nda_articles'], isNull);
+      }
+    }
+  });
+
   testWidgets('budget_suggestion_fills_form', (tester) async {
     final jobs = RecordingJobs();
     await openJobsApp(tester, RouteNames.jobCreate, jobs: jobs);

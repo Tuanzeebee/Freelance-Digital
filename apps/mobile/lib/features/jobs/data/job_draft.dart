@@ -23,6 +23,9 @@ class JobDraft {
     this.summary = '',
     this.ndaTemplate = '',
     this.ndaPenalty = '',
+    this.ndaMode = 'template',
+    this.ndaFileId,
+    this.ndaArticles = const [],
   });
 
   final String title, description, audience, figma;
@@ -40,6 +43,14 @@ class JobDraft {
   final String deadline;
   final JobVisibility visibility;
   final String summary, ndaTemplate, ndaPenalty;
+
+  /// `template`, or `file` for a PDF NDA uploaded on web (kept as it is:
+  /// mobile only offers templates, T3).
+  final String ndaMode;
+  final String? ndaFileId;
+
+  /// The saved articles, sent back unchanged unless a template is chosen.
+  final List<NdaArticle> ndaArticles;
 
   factory JobDraft.fromJob(Job j) => JobDraft(
     title: j.title,
@@ -62,6 +73,9 @@ class JobDraft {
     summary: j.summary,
     ndaTemplate: j.ndaTemplate,
     ndaPenalty: j.ndaPenaltyVnd > 0 ? _group(j.ndaPenaltyVnd) : '',
+    ndaMode: j.ndaMode == 'file' ? 'file' : 'template',
+    ndaFileId: j.ndaFileId,
+    ndaArticles: j.ndaArticles,
   );
 
   JobDraft copy({
@@ -102,9 +116,13 @@ class JobDraft {
     summary: summary ?? this.summary,
     ndaTemplate: ndaTemplate ?? this.ndaTemplate,
     ndaPenalty: ndaPenalty ?? this.ndaPenalty,
+    ndaMode: ndaMode,
+    ndaFileId: ndaFileId,
+    ndaArticles: ndaArticles,
   );
 
   bool get isNda => visibility == JobVisibility.nda;
+  bool get ndaFile => isNda && ndaMode == 'file';
 
   List<String> get deliverableList => [
     for (final line in deliverables.split('\n'))
@@ -177,17 +195,25 @@ class JobDraft {
       } else {
         _text(e, 'summary', summary, 0, JobLimits.maxSummary);
       }
-      if (ndaTemplate.isEmpty) fail('ndaTemplate', 'Chọn mẫu NDA');
-      _money(e, 'ndaPenalty', ndaPenalty);
+      if (ndaFile) {
+        if (ndaFileId == null) {
+          fail('ndaTemplate', 'Tải file NDA (PDF) trên web');
+        }
+      } else {
+        if (ndaTemplate.isEmpty) fail('ndaTemplate', 'Chọn mẫu NDA');
+        _money(e, 'ndaPenalty', ndaPenalty);
+      }
     }
     return e;
   }
 
   /// The POST/PUT /jobs body (web `toJobInput`). Unset numbers are 0, which
-  /// the server reads as "not set" in a draft. [articles] are the chosen NDA
-  /// template's, sent as they are.
-  Map<String, Object?> toInput({List<NdaArticle> articles = const []}) {
+  /// the server reads as "not set" in a draft. [articles] are a newly chosen
+  /// template's; null keeps [ndaArticles].
+  Map<String, Object?> toInput({List<NdaArticle>? articles}) {
     final lo = parseMoney(budgetMin) ?? 0;
+    final kept = articles ?? ndaArticles;
+    final template = isNda && !ndaFile;
     final figmaUrl = figma.trim();
     return {
       'title': title.trim(),
@@ -213,17 +239,17 @@ class JobDraft {
       },
       'visibility': visibility.name,
       'summary': isNda ? summary.trim() : '',
-      'nda_penalty_vnd': isNda ? (parseMoney(ndaPenalty) ?? 0) : 0,
+      'nda_penalty_vnd': template ? (parseMoney(ndaPenalty) ?? 0) : 0,
       'nda_extra_terms': '',
-      'nda_mode': isNda ? 'template' : '',
-      'nda_template': isNda ? ndaTemplate : '',
-      'nda_articles': isNda
+      'nda_mode': isNda ? (ndaFile ? 'file' : 'template') : '',
+      'nda_template': template ? ndaTemplate : '',
+      'nda_articles': template
           ? [
-              for (final a in articles)
+              for (final a in kept)
                 {'title': a.title, 'body': a.body, 'locked': a.locked},
             ]
           : null,
-      'nda_file_id': null,
+      'nda_file_id': ndaFile ? ndaFileId : null,
     };
   }
 

@@ -163,6 +163,9 @@ class _JobFormState extends ConsumerState<_JobForm> {
     summary: _summary.text,
     ndaTemplate: _ndaTemplate,
     ndaPenalty: _penalty.text,
+    ndaMode: _start.ndaMode,
+    ndaFileId: _start.ndaFileId,
+    ndaArticles: _start.ndaArticles,
   );
 
   void _setBudget(JobBudget b) {
@@ -193,7 +196,13 @@ class _JobFormState extends ConsumerState<_JobForm> {
   /// showing the server's complaint.
   Future<String?> _save() async {
     final repo = ref.read(jobsRepositoryProvider);
-    final input = _draft.toInput(articles: _articles);
+    // The saved articles go back unchanged unless another template is chosen.
+    final input = _draft.toInput(
+      articles:
+          _ndaTemplate == _start.ndaTemplate && _start.ndaArticles.isNotEmpty
+          ? null
+          : _articles,
+    );
     try {
       final id = _jobId;
       final job = id == null
@@ -700,7 +709,7 @@ class _JobFormState extends ConsumerState<_JobForm> {
 
   List<Widget> _ndaFields(Widget gap) {
     final templates = ref.watch(ndaTemplatesProvider);
-    return [
+    final summary = [
       gap,
       JobFieldLabel(
         'Tóm tắt công khai',
@@ -715,6 +724,19 @@ class _JobFormState extends ConsumerState<_JobForm> {
         max: JobLimits.maxSummary,
         hint: 'Người chưa ký NDA chỉ thấy phần này',
       ),
+    ];
+    if (_start.ndaFile) {
+      return [
+        ...summary,
+        gap,
+        Text(
+          'NDA của job là file PDF tải lên trên web. Sửa NDA trên web.',
+          style: JobsStyle.text(11.5, color: JobsStyle.muted),
+        ),
+      ];
+    }
+    return [
+      ...summary,
       gap,
       const JobFieldLabel('Mẫu NDA', required: true),
       AsyncView(

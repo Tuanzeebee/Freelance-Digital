@@ -204,7 +204,8 @@ class ApiJobsRepository implements JobsRepository {
 
   /// Proposals plus whether a contract was made from each (X9 "Có hợp
   /// đồng"): drafts are never shown to the freelancer, and a declined or
-  /// cancelled contract leaves the proposal as it was.
+  /// cancelled contract leaves the proposal as it was. The contracts call is
+  /// best effort: when it fails the proposals still show, without the badge.
   @override
   Future<List<MyProposal>> myProposals() async {
     final (mine, withContract) = await (
@@ -212,20 +213,22 @@ class ApiJobsRepository implements JobsRepository {
         '/me/proposals',
         decode: (d) => [for (final m in _items(d)) MyProposal.fromApi(m)],
       ),
-      _api.get(
-        '/me/contracts',
-        query: {'role': 'freelancer'},
-        decode: (d) => {
-          for (final c in _items(d))
-            if (c['contract'] case final Map k
-                when const {
-                  'sent',
-                  'signed',
-                  'completed',
-                }.contains(k['status']))
-              k['proposal_id'],
-        },
-      ),
+      _api
+          .get(
+            '/me/contracts',
+            query: {'role': 'freelancer'},
+            decode: (d) => {
+              for (final c in _items(d))
+                if (c['contract'] case final Map k
+                    when const {
+                      'sent',
+                      'signed',
+                      'completed',
+                    }.contains(k['status']))
+                  k['proposal_id'],
+            },
+          )
+          .catchError((Object _) => <Object?>{}),
     ).wait;
     return [
       for (final m in mine)

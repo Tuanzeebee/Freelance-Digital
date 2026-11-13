@@ -16,7 +16,9 @@ mixin _$Job {
 
  String get id; JobStatus get status; String get title; String? get clientId; JobCategory? get category; ProjectType? get projectType; JobLevel? get level; List<String> get skills; String get description; List<String> get deliverables; String get targetAudience; String get figmaUrl;/// `fixed`, `range` or '' (a draft without a budget yet).
  String get budgetType; int get budgetMinVnd; int get budgetMaxVnd; int get durationDays;/// `YYYY-MM-DD` (a calendar date, not an instant) or ''.
- String get deadline; JobVisibility get visibility; String get summary; int get ndaPenaltyVnd; String get ndaTemplate; String get closeReason; DateTime? get publishedAt; DateTime? get closedAt; DateTime? get createdAt;
+ String get deadline; JobVisibility get visibility; String get summary; int get ndaPenaltyVnd; String get ndaTemplate;/// `template` or `file` (a PDF uploaded on web); '' when not an NDA job.
+ String get ndaMode; String? get ndaFileId;/// The articles as the client saved them (template mode).
+ List<NdaArticle> get ndaArticles; String get closeReason; DateTime? get publishedAt; DateTime? get closedAt; DateTime? get createdAt;
 /// Create a copy of Job
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,16 +29,16 @@ $JobCopyWith<Job> get copyWith => _$JobCopyWithImpl<Job>(this as Job, _$identity
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Job&&(identical(other.id, id) || other.id == id)&&(identical(other.status, status) || other.status == status)&&(identical(other.title, title) || other.title == title)&&(identical(other.clientId, clientId) || other.clientId == clientId)&&(identical(other.category, category) || other.category == category)&&(identical(other.projectType, projectType) || other.projectType == projectType)&&(identical(other.level, level) || other.level == level)&&const DeepCollectionEquality().equals(other.skills, skills)&&(identical(other.description, description) || other.description == description)&&const DeepCollectionEquality().equals(other.deliverables, deliverables)&&(identical(other.targetAudience, targetAudience) || other.targetAudience == targetAudience)&&(identical(other.figmaUrl, figmaUrl) || other.figmaUrl == figmaUrl)&&(identical(other.budgetType, budgetType) || other.budgetType == budgetType)&&(identical(other.budgetMinVnd, budgetMinVnd) || other.budgetMinVnd == budgetMinVnd)&&(identical(other.budgetMaxVnd, budgetMaxVnd) || other.budgetMaxVnd == budgetMaxVnd)&&(identical(other.durationDays, durationDays) || other.durationDays == durationDays)&&(identical(other.deadline, deadline) || other.deadline == deadline)&&(identical(other.visibility, visibility) || other.visibility == visibility)&&(identical(other.summary, summary) || other.summary == summary)&&(identical(other.ndaPenaltyVnd, ndaPenaltyVnd) || other.ndaPenaltyVnd == ndaPenaltyVnd)&&(identical(other.ndaTemplate, ndaTemplate) || other.ndaTemplate == ndaTemplate)&&(identical(other.closeReason, closeReason) || other.closeReason == closeReason)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt)&&(identical(other.closedAt, closedAt) || other.closedAt == closedAt)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Job&&(identical(other.id, id) || other.id == id)&&(identical(other.status, status) || other.status == status)&&(identical(other.title, title) || other.title == title)&&(identical(other.clientId, clientId) || other.clientId == clientId)&&(identical(other.category, category) || other.category == category)&&(identical(other.projectType, projectType) || other.projectType == projectType)&&(identical(other.level, level) || other.level == level)&&const DeepCollectionEquality().equals(other.skills, skills)&&(identical(other.description, description) || other.description == description)&&const DeepCollectionEquality().equals(other.deliverables, deliverables)&&(identical(other.targetAudience, targetAudience) || other.targetAudience == targetAudience)&&(identical(other.figmaUrl, figmaUrl) || other.figmaUrl == figmaUrl)&&(identical(other.budgetType, budgetType) || other.budgetType == budgetType)&&(identical(other.budgetMinVnd, budgetMinVnd) || other.budgetMinVnd == budgetMinVnd)&&(identical(other.budgetMaxVnd, budgetMaxVnd) || other.budgetMaxVnd == budgetMaxVnd)&&(identical(other.durationDays, durationDays) || other.durationDays == durationDays)&&(identical(other.deadline, deadline) || other.deadline == deadline)&&(identical(other.visibility, visibility) || other.visibility == visibility)&&(identical(other.summary, summary) || other.summary == summary)&&(identical(other.ndaPenaltyVnd, ndaPenaltyVnd) || other.ndaPenaltyVnd == ndaPenaltyVnd)&&(identical(other.ndaTemplate, ndaTemplate) || other.ndaTemplate == ndaTemplate)&&(identical(other.ndaMode, ndaMode) || other.ndaMode == ndaMode)&&(identical(other.ndaFileId, ndaFileId) || other.ndaFileId == ndaFileId)&&const DeepCollectionEquality().equals(other.ndaArticles, ndaArticles)&&(identical(other.closeReason, closeReason) || other.closeReason == closeReason)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt)&&(identical(other.closedAt, closedAt) || other.closedAt == closedAt)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
 }
 
 
 @override
-int get hashCode => Object.hashAll([runtimeType,id,status,title,clientId,category,projectType,level,const DeepCollectionEquality().hash(skills),description,const DeepCollectionEquality().hash(deliverables),targetAudience,figmaUrl,budgetType,budgetMinVnd,budgetMaxVnd,durationDays,deadline,visibility,summary,ndaPenaltyVnd,ndaTemplate,closeReason,publishedAt,closedAt,createdAt]);
+int get hashCode => Object.hashAll([runtimeType,id,status,title,clientId,category,projectType,level,const DeepCollectionEquality().hash(skills),description,const DeepCollectionEquality().hash(deliverables),targetAudience,figmaUrl,budgetType,budgetMinVnd,budgetMaxVnd,durationDays,deadline,visibility,summary,ndaPenaltyVnd,ndaTemplate,ndaMode,ndaFileId,const DeepCollectionEquality().hash(ndaArticles),closeReason,publishedAt,closedAt,createdAt]);
 
 @override
 String toString() {
-  return 'Job(id: $id, status: $status, title: $title, clientId: $clientId, category: $category, projectType: $projectType, level: $level, skills: $skills, description: $description, deliverables: $deliverables, targetAudience: $targetAudience, figmaUrl: $figmaUrl, budgetType: $budgetType, budgetMinVnd: $budgetMinVnd, budgetMaxVnd: $budgetMaxVnd, durationDays: $durationDays, deadline: $deadline, visibility: $visibility, summary: $summary, ndaPenaltyVnd: $ndaPenaltyVnd, ndaTemplate: $ndaTemplate, closeReason: $closeReason, publishedAt: $publishedAt, closedAt: $closedAt, createdAt: $createdAt)';
+  return 'Job(id: $id, status: $status, title: $title, clientId: $clientId, category: $category, projectType: $projectType, level: $level, skills: $skills, description: $description, deliverables: $deliverables, targetAudience: $targetAudience, figmaUrl: $figmaUrl, budgetType: $budgetType, budgetMinVnd: $budgetMinVnd, budgetMaxVnd: $budgetMaxVnd, durationDays: $durationDays, deadline: $deadline, visibility: $visibility, summary: $summary, ndaPenaltyVnd: $ndaPenaltyVnd, ndaTemplate: $ndaTemplate, ndaMode: $ndaMode, ndaFileId: $ndaFileId, ndaArticles: $ndaArticles, closeReason: $closeReason, publishedAt: $publishedAt, closedAt: $closedAt, createdAt: $createdAt)';
 }
 
 
@@ -47,7 +49,7 @@ abstract mixin class $JobCopyWith<$Res>  {
   factory $JobCopyWith(Job value, $Res Function(Job) _then) = _$JobCopyWithImpl;
 @useResult
 $Res call({
- String id, JobStatus status, String title, String? clientId, JobCategory? category, ProjectType? projectType, JobLevel? level, List<String> skills, String description, List<String> deliverables, String targetAudience, String figmaUrl, String budgetType, int budgetMinVnd, int budgetMaxVnd, int durationDays, String deadline, JobVisibility visibility, String summary, int ndaPenaltyVnd, String ndaTemplate, String closeReason, DateTime? publishedAt, DateTime? closedAt, DateTime? createdAt
+ String id, JobStatus status, String title, String? clientId, JobCategory? category, ProjectType? projectType, JobLevel? level, List<String> skills, String description, List<String> deliverables, String targetAudience, String figmaUrl, String budgetType, int budgetMinVnd, int budgetMaxVnd, int durationDays, String deadline, JobVisibility visibility, String summary, int ndaPenaltyVnd, String ndaTemplate, String ndaMode, String? ndaFileId, List<NdaArticle> ndaArticles, String closeReason, DateTime? publishedAt, DateTime? closedAt, DateTime? createdAt
 });
 
 
@@ -64,7 +66,7 @@ class _$JobCopyWithImpl<$Res>
 
 /// Create a copy of Job
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? status = null,Object? title = null,Object? clientId = freezed,Object? category = freezed,Object? projectType = freezed,Object? level = freezed,Object? skills = null,Object? description = null,Object? deliverables = null,Object? targetAudience = null,Object? figmaUrl = null,Object? budgetType = null,Object? budgetMinVnd = null,Object? budgetMaxVnd = null,Object? durationDays = null,Object? deadline = null,Object? visibility = null,Object? summary = null,Object? ndaPenaltyVnd = null,Object? ndaTemplate = null,Object? closeReason = null,Object? publishedAt = freezed,Object? closedAt = freezed,Object? createdAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? status = null,Object? title = null,Object? clientId = freezed,Object? category = freezed,Object? projectType = freezed,Object? level = freezed,Object? skills = null,Object? description = null,Object? deliverables = null,Object? targetAudience = null,Object? figmaUrl = null,Object? budgetType = null,Object? budgetMinVnd = null,Object? budgetMaxVnd = null,Object? durationDays = null,Object? deadline = null,Object? visibility = null,Object? summary = null,Object? ndaPenaltyVnd = null,Object? ndaTemplate = null,Object? ndaMode = null,Object? ndaFileId = freezed,Object? ndaArticles = null,Object? closeReason = null,Object? publishedAt = freezed,Object? closedAt = freezed,Object? createdAt = freezed,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
@@ -87,7 +89,10 @@ as String,visibility: null == visibility ? _self.visibility : visibility // igno
 as JobVisibility,summary: null == summary ? _self.summary : summary // ignore: cast_nullable_to_non_nullable
 as String,ndaPenaltyVnd: null == ndaPenaltyVnd ? _self.ndaPenaltyVnd : ndaPenaltyVnd // ignore: cast_nullable_to_non_nullable
 as int,ndaTemplate: null == ndaTemplate ? _self.ndaTemplate : ndaTemplate // ignore: cast_nullable_to_non_nullable
-as String,closeReason: null == closeReason ? _self.closeReason : closeReason // ignore: cast_nullable_to_non_nullable
+as String,ndaMode: null == ndaMode ? _self.ndaMode : ndaMode // ignore: cast_nullable_to_non_nullable
+as String,ndaFileId: freezed == ndaFileId ? _self.ndaFileId : ndaFileId // ignore: cast_nullable_to_non_nullable
+as String?,ndaArticles: null == ndaArticles ? _self.ndaArticles : ndaArticles // ignore: cast_nullable_to_non_nullable
+as List<NdaArticle>,closeReason: null == closeReason ? _self.closeReason : closeReason // ignore: cast_nullable_to_non_nullable
 as String,publishedAt: freezed == publishedAt ? _self.publishedAt : publishedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,closedAt: freezed == closedAt ? _self.closedAt : closedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
@@ -176,10 +181,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  JobStatus status,  String title,  String? clientId,  JobCategory? category,  ProjectType? projectType,  JobLevel? level,  List<String> skills,  String description,  List<String> deliverables,  String targetAudience,  String figmaUrl,  String budgetType,  int budgetMinVnd,  int budgetMaxVnd,  int durationDays,  String deadline,  JobVisibility visibility,  String summary,  int ndaPenaltyVnd,  String ndaTemplate,  String closeReason,  DateTime? publishedAt,  DateTime? closedAt,  DateTime? createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  JobStatus status,  String title,  String? clientId,  JobCategory? category,  ProjectType? projectType,  JobLevel? level,  List<String> skills,  String description,  List<String> deliverables,  String targetAudience,  String figmaUrl,  String budgetType,  int budgetMinVnd,  int budgetMaxVnd,  int durationDays,  String deadline,  JobVisibility visibility,  String summary,  int ndaPenaltyVnd,  String ndaTemplate,  String ndaMode,  String? ndaFileId,  List<NdaArticle> ndaArticles,  String closeReason,  DateTime? publishedAt,  DateTime? closedAt,  DateTime? createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Job() when $default != null:
-return $default(_that.id,_that.status,_that.title,_that.clientId,_that.category,_that.projectType,_that.level,_that.skills,_that.description,_that.deliverables,_that.targetAudience,_that.figmaUrl,_that.budgetType,_that.budgetMinVnd,_that.budgetMaxVnd,_that.durationDays,_that.deadline,_that.visibility,_that.summary,_that.ndaPenaltyVnd,_that.ndaTemplate,_that.closeReason,_that.publishedAt,_that.closedAt,_that.createdAt);case _:
+return $default(_that.id,_that.status,_that.title,_that.clientId,_that.category,_that.projectType,_that.level,_that.skills,_that.description,_that.deliverables,_that.targetAudience,_that.figmaUrl,_that.budgetType,_that.budgetMinVnd,_that.budgetMaxVnd,_that.durationDays,_that.deadline,_that.visibility,_that.summary,_that.ndaPenaltyVnd,_that.ndaTemplate,_that.ndaMode,_that.ndaFileId,_that.ndaArticles,_that.closeReason,_that.publishedAt,_that.closedAt,_that.createdAt);case _:
   return orElse();
 
 }
@@ -197,10 +202,10 @@ return $default(_that.id,_that.status,_that.title,_that.clientId,_that.category,
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  JobStatus status,  String title,  String? clientId,  JobCategory? category,  ProjectType? projectType,  JobLevel? level,  List<String> skills,  String description,  List<String> deliverables,  String targetAudience,  String figmaUrl,  String budgetType,  int budgetMinVnd,  int budgetMaxVnd,  int durationDays,  String deadline,  JobVisibility visibility,  String summary,  int ndaPenaltyVnd,  String ndaTemplate,  String closeReason,  DateTime? publishedAt,  DateTime? closedAt,  DateTime? createdAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  JobStatus status,  String title,  String? clientId,  JobCategory? category,  ProjectType? projectType,  JobLevel? level,  List<String> skills,  String description,  List<String> deliverables,  String targetAudience,  String figmaUrl,  String budgetType,  int budgetMinVnd,  int budgetMaxVnd,  int durationDays,  String deadline,  JobVisibility visibility,  String summary,  int ndaPenaltyVnd,  String ndaTemplate,  String ndaMode,  String? ndaFileId,  List<NdaArticle> ndaArticles,  String closeReason,  DateTime? publishedAt,  DateTime? closedAt,  DateTime? createdAt)  $default,) {final _that = this;
 switch (_that) {
 case _Job():
-return $default(_that.id,_that.status,_that.title,_that.clientId,_that.category,_that.projectType,_that.level,_that.skills,_that.description,_that.deliverables,_that.targetAudience,_that.figmaUrl,_that.budgetType,_that.budgetMinVnd,_that.budgetMaxVnd,_that.durationDays,_that.deadline,_that.visibility,_that.summary,_that.ndaPenaltyVnd,_that.ndaTemplate,_that.closeReason,_that.publishedAt,_that.closedAt,_that.createdAt);case _:
+return $default(_that.id,_that.status,_that.title,_that.clientId,_that.category,_that.projectType,_that.level,_that.skills,_that.description,_that.deliverables,_that.targetAudience,_that.figmaUrl,_that.budgetType,_that.budgetMinVnd,_that.budgetMaxVnd,_that.durationDays,_that.deadline,_that.visibility,_that.summary,_that.ndaPenaltyVnd,_that.ndaTemplate,_that.ndaMode,_that.ndaFileId,_that.ndaArticles,_that.closeReason,_that.publishedAt,_that.closedAt,_that.createdAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -217,10 +222,10 @@ return $default(_that.id,_that.status,_that.title,_that.clientId,_that.category,
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  JobStatus status,  String title,  String? clientId,  JobCategory? category,  ProjectType? projectType,  JobLevel? level,  List<String> skills,  String description,  List<String> deliverables,  String targetAudience,  String figmaUrl,  String budgetType,  int budgetMinVnd,  int budgetMaxVnd,  int durationDays,  String deadline,  JobVisibility visibility,  String summary,  int ndaPenaltyVnd,  String ndaTemplate,  String closeReason,  DateTime? publishedAt,  DateTime? closedAt,  DateTime? createdAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  JobStatus status,  String title,  String? clientId,  JobCategory? category,  ProjectType? projectType,  JobLevel? level,  List<String> skills,  String description,  List<String> deliverables,  String targetAudience,  String figmaUrl,  String budgetType,  int budgetMinVnd,  int budgetMaxVnd,  int durationDays,  String deadline,  JobVisibility visibility,  String summary,  int ndaPenaltyVnd,  String ndaTemplate,  String ndaMode,  String? ndaFileId,  List<NdaArticle> ndaArticles,  String closeReason,  DateTime? publishedAt,  DateTime? closedAt,  DateTime? createdAt)?  $default,) {final _that = this;
 switch (_that) {
 case _Job() when $default != null:
-return $default(_that.id,_that.status,_that.title,_that.clientId,_that.category,_that.projectType,_that.level,_that.skills,_that.description,_that.deliverables,_that.targetAudience,_that.figmaUrl,_that.budgetType,_that.budgetMinVnd,_that.budgetMaxVnd,_that.durationDays,_that.deadline,_that.visibility,_that.summary,_that.ndaPenaltyVnd,_that.ndaTemplate,_that.closeReason,_that.publishedAt,_that.closedAt,_that.createdAt);case _:
+return $default(_that.id,_that.status,_that.title,_that.clientId,_that.category,_that.projectType,_that.level,_that.skills,_that.description,_that.deliverables,_that.targetAudience,_that.figmaUrl,_that.budgetType,_that.budgetMinVnd,_that.budgetMaxVnd,_that.durationDays,_that.deadline,_that.visibility,_that.summary,_that.ndaPenaltyVnd,_that.ndaTemplate,_that.ndaMode,_that.ndaFileId,_that.ndaArticles,_that.closeReason,_that.publishedAt,_that.closedAt,_that.createdAt);case _:
   return null;
 
 }
@@ -232,7 +237,7 @@ return $default(_that.id,_that.status,_that.title,_that.clientId,_that.category,
 
 
 class _Job extends Job {
-  const _Job({required this.id, required this.status, required this.title, this.clientId, this.category, this.projectType, this.level, final  List<String> skills = const <String>[], this.description = '', final  List<String> deliverables = const <String>[], this.targetAudience = '', this.figmaUrl = '', this.budgetType = '', this.budgetMinVnd = 0, this.budgetMaxVnd = 0, this.durationDays = 0, this.deadline = '', this.visibility = JobVisibility.public, this.summary = '', this.ndaPenaltyVnd = 0, this.ndaTemplate = '', this.closeReason = '', this.publishedAt, this.closedAt, this.createdAt}): _skills = skills,_deliverables = deliverables,super._();
+  const _Job({required this.id, required this.status, required this.title, this.clientId, this.category, this.projectType, this.level, final  List<String> skills = const <String>[], this.description = '', final  List<String> deliverables = const <String>[], this.targetAudience = '', this.figmaUrl = '', this.budgetType = '', this.budgetMinVnd = 0, this.budgetMaxVnd = 0, this.durationDays = 0, this.deadline = '', this.visibility = JobVisibility.public, this.summary = '', this.ndaPenaltyVnd = 0, this.ndaTemplate = '', this.ndaMode = '', this.ndaFileId, final  List<NdaArticle> ndaArticles = const <NdaArticle>[], this.closeReason = '', this.publishedAt, this.closedAt, this.createdAt}): _skills = skills,_deliverables = deliverables,_ndaArticles = ndaArticles,super._();
   
 
 @override final  String id;
@@ -270,6 +275,18 @@ class _Job extends Job {
 @override@JsonKey() final  String summary;
 @override@JsonKey() final  int ndaPenaltyVnd;
 @override@JsonKey() final  String ndaTemplate;
+/// `template` or `file` (a PDF uploaded on web); '' when not an NDA job.
+@override@JsonKey() final  String ndaMode;
+@override final  String? ndaFileId;
+/// The articles as the client saved them (template mode).
+ final  List<NdaArticle> _ndaArticles;
+/// The articles as the client saved them (template mode).
+@override@JsonKey() List<NdaArticle> get ndaArticles {
+  if (_ndaArticles is EqualUnmodifiableListView) return _ndaArticles;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_ndaArticles);
+}
+
 @override@JsonKey() final  String closeReason;
 @override final  DateTime? publishedAt;
 @override final  DateTime? closedAt;
@@ -285,16 +302,16 @@ _$JobCopyWith<_Job> get copyWith => __$JobCopyWithImpl<_Job>(this, _$identity);
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Job&&(identical(other.id, id) || other.id == id)&&(identical(other.status, status) || other.status == status)&&(identical(other.title, title) || other.title == title)&&(identical(other.clientId, clientId) || other.clientId == clientId)&&(identical(other.category, category) || other.category == category)&&(identical(other.projectType, projectType) || other.projectType == projectType)&&(identical(other.level, level) || other.level == level)&&const DeepCollectionEquality().equals(other._skills, _skills)&&(identical(other.description, description) || other.description == description)&&const DeepCollectionEquality().equals(other._deliverables, _deliverables)&&(identical(other.targetAudience, targetAudience) || other.targetAudience == targetAudience)&&(identical(other.figmaUrl, figmaUrl) || other.figmaUrl == figmaUrl)&&(identical(other.budgetType, budgetType) || other.budgetType == budgetType)&&(identical(other.budgetMinVnd, budgetMinVnd) || other.budgetMinVnd == budgetMinVnd)&&(identical(other.budgetMaxVnd, budgetMaxVnd) || other.budgetMaxVnd == budgetMaxVnd)&&(identical(other.durationDays, durationDays) || other.durationDays == durationDays)&&(identical(other.deadline, deadline) || other.deadline == deadline)&&(identical(other.visibility, visibility) || other.visibility == visibility)&&(identical(other.summary, summary) || other.summary == summary)&&(identical(other.ndaPenaltyVnd, ndaPenaltyVnd) || other.ndaPenaltyVnd == ndaPenaltyVnd)&&(identical(other.ndaTemplate, ndaTemplate) || other.ndaTemplate == ndaTemplate)&&(identical(other.closeReason, closeReason) || other.closeReason == closeReason)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt)&&(identical(other.closedAt, closedAt) || other.closedAt == closedAt)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Job&&(identical(other.id, id) || other.id == id)&&(identical(other.status, status) || other.status == status)&&(identical(other.title, title) || other.title == title)&&(identical(other.clientId, clientId) || other.clientId == clientId)&&(identical(other.category, category) || other.category == category)&&(identical(other.projectType, projectType) || other.projectType == projectType)&&(identical(other.level, level) || other.level == level)&&const DeepCollectionEquality().equals(other._skills, _skills)&&(identical(other.description, description) || other.description == description)&&const DeepCollectionEquality().equals(other._deliverables, _deliverables)&&(identical(other.targetAudience, targetAudience) || other.targetAudience == targetAudience)&&(identical(other.figmaUrl, figmaUrl) || other.figmaUrl == figmaUrl)&&(identical(other.budgetType, budgetType) || other.budgetType == budgetType)&&(identical(other.budgetMinVnd, budgetMinVnd) || other.budgetMinVnd == budgetMinVnd)&&(identical(other.budgetMaxVnd, budgetMaxVnd) || other.budgetMaxVnd == budgetMaxVnd)&&(identical(other.durationDays, durationDays) || other.durationDays == durationDays)&&(identical(other.deadline, deadline) || other.deadline == deadline)&&(identical(other.visibility, visibility) || other.visibility == visibility)&&(identical(other.summary, summary) || other.summary == summary)&&(identical(other.ndaPenaltyVnd, ndaPenaltyVnd) || other.ndaPenaltyVnd == ndaPenaltyVnd)&&(identical(other.ndaTemplate, ndaTemplate) || other.ndaTemplate == ndaTemplate)&&(identical(other.ndaMode, ndaMode) || other.ndaMode == ndaMode)&&(identical(other.ndaFileId, ndaFileId) || other.ndaFileId == ndaFileId)&&const DeepCollectionEquality().equals(other._ndaArticles, _ndaArticles)&&(identical(other.closeReason, closeReason) || other.closeReason == closeReason)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt)&&(identical(other.closedAt, closedAt) || other.closedAt == closedAt)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
 }
 
 
 @override
-int get hashCode => Object.hashAll([runtimeType,id,status,title,clientId,category,projectType,level,const DeepCollectionEquality().hash(_skills),description,const DeepCollectionEquality().hash(_deliverables),targetAudience,figmaUrl,budgetType,budgetMinVnd,budgetMaxVnd,durationDays,deadline,visibility,summary,ndaPenaltyVnd,ndaTemplate,closeReason,publishedAt,closedAt,createdAt]);
+int get hashCode => Object.hashAll([runtimeType,id,status,title,clientId,category,projectType,level,const DeepCollectionEquality().hash(_skills),description,const DeepCollectionEquality().hash(_deliverables),targetAudience,figmaUrl,budgetType,budgetMinVnd,budgetMaxVnd,durationDays,deadline,visibility,summary,ndaPenaltyVnd,ndaTemplate,ndaMode,ndaFileId,const DeepCollectionEquality().hash(_ndaArticles),closeReason,publishedAt,closedAt,createdAt]);
 
 @override
 String toString() {
-  return 'Job(id: $id, status: $status, title: $title, clientId: $clientId, category: $category, projectType: $projectType, level: $level, skills: $skills, description: $description, deliverables: $deliverables, targetAudience: $targetAudience, figmaUrl: $figmaUrl, budgetType: $budgetType, budgetMinVnd: $budgetMinVnd, budgetMaxVnd: $budgetMaxVnd, durationDays: $durationDays, deadline: $deadline, visibility: $visibility, summary: $summary, ndaPenaltyVnd: $ndaPenaltyVnd, ndaTemplate: $ndaTemplate, closeReason: $closeReason, publishedAt: $publishedAt, closedAt: $closedAt, createdAt: $createdAt)';
+  return 'Job(id: $id, status: $status, title: $title, clientId: $clientId, category: $category, projectType: $projectType, level: $level, skills: $skills, description: $description, deliverables: $deliverables, targetAudience: $targetAudience, figmaUrl: $figmaUrl, budgetType: $budgetType, budgetMinVnd: $budgetMinVnd, budgetMaxVnd: $budgetMaxVnd, durationDays: $durationDays, deadline: $deadline, visibility: $visibility, summary: $summary, ndaPenaltyVnd: $ndaPenaltyVnd, ndaTemplate: $ndaTemplate, ndaMode: $ndaMode, ndaFileId: $ndaFileId, ndaArticles: $ndaArticles, closeReason: $closeReason, publishedAt: $publishedAt, closedAt: $closedAt, createdAt: $createdAt)';
 }
 
 
@@ -305,7 +322,7 @@ abstract mixin class _$JobCopyWith<$Res> implements $JobCopyWith<$Res> {
   factory _$JobCopyWith(_Job value, $Res Function(_Job) _then) = __$JobCopyWithImpl;
 @override @useResult
 $Res call({
- String id, JobStatus status, String title, String? clientId, JobCategory? category, ProjectType? projectType, JobLevel? level, List<String> skills, String description, List<String> deliverables, String targetAudience, String figmaUrl, String budgetType, int budgetMinVnd, int budgetMaxVnd, int durationDays, String deadline, JobVisibility visibility, String summary, int ndaPenaltyVnd, String ndaTemplate, String closeReason, DateTime? publishedAt, DateTime? closedAt, DateTime? createdAt
+ String id, JobStatus status, String title, String? clientId, JobCategory? category, ProjectType? projectType, JobLevel? level, List<String> skills, String description, List<String> deliverables, String targetAudience, String figmaUrl, String budgetType, int budgetMinVnd, int budgetMaxVnd, int durationDays, String deadline, JobVisibility visibility, String summary, int ndaPenaltyVnd, String ndaTemplate, String ndaMode, String? ndaFileId, List<NdaArticle> ndaArticles, String closeReason, DateTime? publishedAt, DateTime? closedAt, DateTime? createdAt
 });
 
 
@@ -322,7 +339,7 @@ class __$JobCopyWithImpl<$Res>
 
 /// Create a copy of Job
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? status = null,Object? title = null,Object? clientId = freezed,Object? category = freezed,Object? projectType = freezed,Object? level = freezed,Object? skills = null,Object? description = null,Object? deliverables = null,Object? targetAudience = null,Object? figmaUrl = null,Object? budgetType = null,Object? budgetMinVnd = null,Object? budgetMaxVnd = null,Object? durationDays = null,Object? deadline = null,Object? visibility = null,Object? summary = null,Object? ndaPenaltyVnd = null,Object? ndaTemplate = null,Object? closeReason = null,Object? publishedAt = freezed,Object? closedAt = freezed,Object? createdAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? status = null,Object? title = null,Object? clientId = freezed,Object? category = freezed,Object? projectType = freezed,Object? level = freezed,Object? skills = null,Object? description = null,Object? deliverables = null,Object? targetAudience = null,Object? figmaUrl = null,Object? budgetType = null,Object? budgetMinVnd = null,Object? budgetMaxVnd = null,Object? durationDays = null,Object? deadline = null,Object? visibility = null,Object? summary = null,Object? ndaPenaltyVnd = null,Object? ndaTemplate = null,Object? ndaMode = null,Object? ndaFileId = freezed,Object? ndaArticles = null,Object? closeReason = null,Object? publishedAt = freezed,Object? closedAt = freezed,Object? createdAt = freezed,}) {
   return _then(_Job(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
@@ -345,7 +362,10 @@ as String,visibility: null == visibility ? _self.visibility : visibility // igno
 as JobVisibility,summary: null == summary ? _self.summary : summary // ignore: cast_nullable_to_non_nullable
 as String,ndaPenaltyVnd: null == ndaPenaltyVnd ? _self.ndaPenaltyVnd : ndaPenaltyVnd // ignore: cast_nullable_to_non_nullable
 as int,ndaTemplate: null == ndaTemplate ? _self.ndaTemplate : ndaTemplate // ignore: cast_nullable_to_non_nullable
-as String,closeReason: null == closeReason ? _self.closeReason : closeReason // ignore: cast_nullable_to_non_nullable
+as String,ndaMode: null == ndaMode ? _self.ndaMode : ndaMode // ignore: cast_nullable_to_non_nullable
+as String,ndaFileId: freezed == ndaFileId ? _self.ndaFileId : ndaFileId // ignore: cast_nullable_to_non_nullable
+as String?,ndaArticles: null == ndaArticles ? _self._ndaArticles : ndaArticles // ignore: cast_nullable_to_non_nullable
+as List<NdaArticle>,closeReason: null == closeReason ? _self.closeReason : closeReason // ignore: cast_nullable_to_non_nullable
 as String,publishedAt: freezed == publishedAt ? _self.publishedAt : publishedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,closedAt: freezed == closedAt ? _self.closedAt : closedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable

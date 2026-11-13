@@ -125,6 +125,36 @@ void main() {
     ]);
   });
 
+  test('proposals_load_when_contracts_fail', () async {
+    final (api, _) = client(
+      (r) => r.path == '/me/contracts'
+          ? json(500, failure('INTERNAL'))
+          : json(
+              200,
+              ok({
+                'items': [myProposalJson('p1')],
+              }),
+            ),
+      FakeTokens('t'),
+    );
+    final mine = await ApiJobsRepository(api).myProposals();
+    expect(mine.single.state, ProposalState.sent);
+  });
+
+  test('job_keeps_its_nda_terms', () {
+    final j = Job.fromApi({
+      ...jobJson(visibility: 'nda'),
+      'nda_mode': 'file',
+      'nda_file_id': 'f-1',
+      'nda_articles': [
+        {'title': 'Điều 1', 'body': 'Riêng', 'locked': false},
+      ],
+    });
+    expect(j.ndaMode, 'file');
+    expect(j.ndaFileId, 'f-1');
+    expect(j.ndaArticles.single.body, 'Riêng');
+  });
+
   test('apply_posts_terms', () async {
     final (api, adapter) = client(
       (_) => json(201, ok(proposalJson('p1'))),

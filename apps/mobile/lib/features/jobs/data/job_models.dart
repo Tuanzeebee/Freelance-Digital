@@ -117,6 +117,13 @@ abstract class Job with _$Job {
     @Default('') String summary,
     @Default(0) int ndaPenaltyVnd,
     @Default('') String ndaTemplate,
+
+    /// `template` or `file` (a PDF uploaded on web); '' when not an NDA job.
+    @Default('') String ndaMode,
+    String? ndaFileId,
+
+    /// The articles as the client saved them (template mode).
+    @Default(<NdaArticle>[]) List<NdaArticle> ndaArticles,
     @Default('') String closeReason,
     DateTime? publishedAt,
     DateTime? closedAt,
@@ -145,6 +152,9 @@ abstract class Job with _$Job {
     summary: j['summary'] as String? ?? '',
     ndaPenaltyVnd: _int(j['nda_penalty_vnd']),
     ndaTemplate: j['nda_template'] as String? ?? '',
+    ndaMode: j['nda_mode'] as String? ?? '',
+    ndaFileId: _text(j['nda_file_id']),
+    ndaArticles: _articles(j['nda_articles']),
     closeReason: j['close_reason'] as String? ?? '',
     publishedAt: _time(j['published_at']),
     closedAt: _time(j['closed_at']),
