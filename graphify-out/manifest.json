@@ -30,8 +30,8 @@
     "semantic_hash": ""
   },
   "apps/mobile/android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java": {
-    "mtime": 1794547566.3614757,
-    "seen": 1794547694.8630526,
+    "mtime": 1794548889.9178946,
+    "seen": 1794548998.2892563,
     "ast_hash": "e706e5d0c9ac9a0d8af75cd70e5772a7",
     "semantic_hash": ""
   },
@@ -4710,9 +4710,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/presentation/create_job_screen.dart": {
-    "mtime": 1794547050.1237707,
-    "seen": 1794547694.8729875,
-    "ast_hash": "5a4bb194eda084cd5751f9a7a399ed3b",
+    "mtime": 1794548388.6805046,
+    "seen": 1794548998.301442,
+    "ast_hash": "afd39975dd719c6a673a52af5a340615",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/presentation/job_application_screen.dart": {
@@ -4734,9 +4734,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/test/jobs_flow_test.dart": {
-    "mtime": 1794547220.4210215,
-    "seen": 1794547694.8809836,
-    "ast_hash": "841059e79ec2f4d6bb161917af17f035",
+    "mtime": 1794548669.7334569,
+    "seen": 1794548998.3108659,
+    "ast_hash": "dec0011ee8dc14986d35be0199b8929f",
     "semantic_hash": ""
   },
   "apps/mobile/tool/render_jobs.dart": {
@@ -22230,9 +22230,9 @@
     "semantic_hash": ""
   },
   "docs/decisions/045-mobile-data-layer-and-auth.md": {
-    "mtime": 1794547394.021523,
-    "seen": 1794547695.0473716,
-    "ast_hash": "bd7f154a944347c1ee5dc80e15fe5001",
+    "mtime": 1794548756.9528325,
+    "seen": 1794548998.6019552,
+    "ast_hash": "f16401e43ff7e7fb62e78393effa6abc",
     "semantic_hash": ""
   },
   "docs/planning/2026-11-12-mobile-ui-gap-review.md": {
@@ -22596,9 +22596,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/test/create_job_real_test.dart": {
-    "mtime": 1794546847.0360272,
-    "seen": 1794547694.8809836,
-    "ast_hash": "d96cf57cd5cd6a2cf57de601a47e738c",
+    "mtime": 1794548670.751809,
+    "seen": 1794548998.3098662,
+    "ast_hash": "f30a79b1bda400b41dab28f0478a3f19",
     "semantic_hash": ""
   },
   "apps/mobile/test/job_apply_real_test.dart": {
@@ -22662,9 +22662,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/presentation/widgets/job_tag_picker.dart": {
-    "mtime": 1794546980.633002,
-    "seen": 1794547694.8729875,
-    "ast_hash": "3571ebac1bf64fea35392b1b5dc773e6",
+    "mtime": 1794548544.38676,
+    "seen": 1794548998.301442,
+    "ast_hash": "38f48ba24cea8431ca964d4ae465a452",
     "semantic_hash": ""
   },
   "package-lock.json": {
