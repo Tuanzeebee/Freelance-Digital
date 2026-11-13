@@ -216,4 +216,19 @@ void main() {
     expect(find.text('Mình gửi file'), findsOneWidget);
     expect(find.text('Dashboard Admin'), findsOneWidget);
   });
+
+  testWidgets('the call button offers voice or video', (tester) async {
+    final (inbox, _) = _inbox();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ConversationLoader(inbox: inbox, id: 'c1'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Gọi điện'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gọi thoại'), findsOneWidget);
+    expect(find.text('Gọi video'), findsOneWidget);
+    inbox.calls.dispose();
+  });
 }

@@ -86,3 +86,10 @@ Owner approved P3 on 13/11/2026 and asked for P4–P7 in one run, reviewed at th
 
 - **X15:** no deposit, withdraw, transfer or stake. The wallet card is the linked (primary, else first) wallet's **Fuji** AVAX balance (`eth_getBalance` on the public Fuji RPC, wei → AVAX with integer maths), labelled Testnet · Demo and never converted to VND (ADR-011); no wallet → "Liên kết ví". Below it, VND from `/me/escrow-summary` (VND rows): selling in escrow (+ holdback), payout scheduled, paid out, purchases held, refunded; plus links to history, income, spending and the payout account.
 - **X16:** history, income and spending come from my orders (`OrdersStore`, the same data as Đơn hàng): paid orders only (claim window, disputed, completed), held until completed; digital products only, the "Dịch vụ freelance" category is gone because contract work is not paid through Prova. Amounts are the order total (the seller's net after fees is not in the order list).
+
+## Addendum — voice/video calls on mobile (13/11/2026)
+
+- Owner approved `flutter_webrtc` (13/11). `CallController` mirrors web `lib/call.ts`: the same REST signalling (`/chat/calls/ice-servers`, `POST .../calls`, `.../answer`, `.../end`), non-trickle ICE (2.5 s), 45 s ring, busy → the new invite is ended, one call at a time. `chat.call.*` frames from the `ApiInbox` socket feed it. `WebRtcLink` is the only file that touches WebRTC, so the state machine is tested with a fake.
+- The call screen sits in `MaterialApp.builder` (`CallLayer`), so an incoming call shows on any screen. Controls: mute, camera (video), speaker, hang up. Android asks for mic/camera when the call starts (manifest: CAMERA, RECORD_AUDIO, MODIFY_AUDIO_SETTINGS, ACCESS_NETWORK_STATE, BLUETOOTH_CONNECT).
+- Limit: a call only rings while the app is open (socket alive). Ringing a closed app needs push (FCM) + a native call UI: not built.
+- Sending chat files: still web only (owner: later).

@@ -8,7 +8,9 @@ import 'package:flutter/foundation.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/session_tokens.dart';
 import '../../../core/utils/formatters.dart';
+import 'call_controller.dart';
 import 'notification_text.dart';
+import 'webrtc_link.dart';
 
 part 'inbox_api.dart';
 
@@ -184,6 +186,9 @@ class InboxPreview extends ChangeNotifier {
 
   /// True when the data comes from the Gateway.
   bool get remote => false;
+
+  /// Voice/video calls; only a real backend has them.
+  CallController? get calls => null;
 
   List<PreviewConversation> get conversations => List.unmodifiable(
     _conversations.where((c) => c._messages.isNotEmpty && !c._archived),

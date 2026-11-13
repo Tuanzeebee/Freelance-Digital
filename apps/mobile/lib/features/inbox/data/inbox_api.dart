@@ -41,11 +41,13 @@ typedef Dial = Future<WebSocket> Function(String url, List<String> protocols);
 /// notification-service through the Gateway (P6): chat REST, notifications
 /// REST and the `/api/v1/ws` socket. Every push, and every reconnect, just
 /// reloads over REST, as web does; a 30 s poll covers a socket that is down.
-/// Voice/video calls are not on mobile yet (needs WebRTC).
+/// Calls ride the same socket (`chat.call.*`) into [calls].
 class ApiInbox extends InboxPreview {
-  ApiInbox(this._api, {bool? live, Dial? dial})
+  ApiInbox(this._api, {bool? live, Dial? dial, CallLinkFactory? link})
     : live = live ?? realtime,
-      _dial = dial ?? ((url, p) => WebSocket.connect(url, protocols: p));
+      _dial = dial ?? ((url, p) => WebSocket.connect(url, protocols: p)) {
+    calls = CallController(_api, link ?? WebRtcLink.new);
+  }
 
   /// `main()` turns the socket and poll on; widget tests leave them off.
   static bool realtime = false;
@@ -53,6 +55,9 @@ class ApiInbox extends InboxPreview {
   final ApiClient _api;
   final bool live;
   final Dial _dial;
+
+  @override
+  late final CallController calls;
 
   var _inbox = <PreviewConversation>[];
   var _archive = <PreviewConversation>[];
@@ -89,6 +94,7 @@ class ApiInbox extends InboxPreview {
     _retry?.cancel();
     _poll?.cancel();
     _ws?.close(1000);
+    calls.dispose();
     super.dispose();
   }
 
@@ -148,7 +154,8 @@ class ApiInbox extends InboxPreview {
       }
       return;
     }
-    if (type.startsWith('chat.')) return; // typing, call signalling
+    if (type.startsWith('chat.call.')) return calls.handle(msg);
+    if (type.startsWith('chat.')) return; // typing
     unawaited(refresh());
   }
 
@@ -198,6 +205,7 @@ class ApiInbox extends InboxPreview {
       // Signed out: forget the last account's data.
       if (_token != null) {
         _token = null;
+        unawaited(calls.hangUp());
         _inbox = [];
         _archive = [];
         _items = [];

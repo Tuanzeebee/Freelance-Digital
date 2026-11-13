@@ -7,6 +7,7 @@ import '../../../core/config/theme/app_shadows.dart';
 import '../../../core/config/theme/app_spacing.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../shared/widgets/async_view.dart';
+import '../data/call_controller.dart';
 import '../data/inbox_preview.dart';
 import 'widgets/inbox_ui.dart';
 
@@ -125,6 +126,38 @@ class _ConversationScreenState extends State<ConversationScreen> {
     );
   }
 
+  Future<void> _call() async {
+    final calls = widget.inbox.calls;
+    if (calls == null) {
+      return _showFeedback(
+        'Gọi thoại và video có khi đăng nhập tài khoản Prova.',
+      );
+    }
+    final media = await showModalBottomSheet<CallMedia>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.call_outlined),
+              title: const Text('Gọi thoại'),
+              onTap: () => Navigator.pop(context, CallMedia.audio),
+            ),
+            ListTile(
+              leading: const Icon(Icons.videocam_outlined),
+              title: const Text('Gọi video'),
+              onTap: () => Navigator.pop(context, CallMedia.video),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (media == null) return;
+    await calls.start(widget.conversation.id, widget.conversation.name, media);
+  }
+
   void _showFeedback(String text) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -194,9 +227,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
           children: [
             _ConversationHeader(
               conversation: widget.conversation,
-              onCall: () => _showFeedback(
-                'Gọi thoại và video chưa có trên ứng dụng. Hãy gọi từ web Prova.',
-              ),
+              onCall: _call,
               onCopySubject: _copySubject,
               onArchive: _toggleArchive,
             ),

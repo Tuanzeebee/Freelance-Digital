@@ -503,7 +503,8 @@ Owner 13/11/2026: P3 approved; run P4–P7 in one go and review at the end (no s
 ## Phase P6 — Chat & notifications (T17, T18)
 
 - [x] 6.1 `ApiInbox` + notification wording/targets + socket and poll (`bf705128`, fix `9a1db864`).
-- [ ] 6.2 Calls and sending chat files: deferred (needs `flutter_webrtc`; upload not built).
+- [x] 6.2a Voice/video calls (`flutter_webrtc`, owner-approved 13/11).
+- [ ] 6.2b Sending chat files: deferred (owner: later).
 
 ## Phase P7 — Wallet (X15, X16)
 
