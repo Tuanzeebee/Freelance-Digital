@@ -396,3 +396,89 @@ Fields: display name, headline, bio, username (one change; live check via `/user
 ### Task 2.9: Docs and graph
 
 - [ ] ADR-045 P2 addendum (preview repositories, packages, owner decisions), `apps/mobile/AGENTS.md` state line, `graphify update .`, full analyze + test, **STOP** for owner approval and device UAT.
+
+---
+
+## Phase P3 — Jobs
+
+Owner decisions 13/11/2026: attachments with `file_picker` (upload) + `open_filex` and `path_provider` (download into app storage, open with the default app); apply form follows the backend (days field instead of the week dropdown, skill chips removed, the "verified" box only when KYC is approved, cover letter 50–1000); the job status "Thanh toán" tab becomes "Lời mời" (`GET /jobs/:id/invitations`); recommendations show "x/y kỹ năng khớp" computed locally from open jobs filtered by my skills (as web `FreelancerRecommendations`). Approved earlier: X7–X13, X26, T1–T6.
+
+Sources read: job-service `HANDOVER.md` §1, §4, §4a; `apps/web/lib/jobs.ts` (types, `validateStep`, `toJobInput`, `proposalDefaults`, `proposalTermsError`, `uploadFile`, `matchFreelancers`, `useJobBudgetSuggestion`); `apps/web/lib/profile.ts` (`/profile-cards`); ai-service `pricing/schemas.py` (`JobBudgetRequest/Response`); gateway `proxy.go` (`/matching/match`, `/matching/score`, `/pricing/job-budget` are raw JSON, auth, 30/min).
+
+**Packages:** `file_picker`, `open_filex`, `path_provider`, `crypto` (sha256 of an upload; already resolved transitively). Pinned to what Flutter 3.41.6 resolves; listed in ADR-045.
+
+### Task 3.1: ApiClient for jobs
+
+**Files:** `lib/core/network/api_client.dart`; test `test/core/api_client_test.dart` (new cases).
+
+`204`/empty success body decodes `null` (`DELETE /jobs/:id`); `raw: true` returns the JSON body as is for 2xx (ai-service routes, no envelope); `bytes(path)` GET with `ResponseType.bytes` (attachment content) with the same Bearer/401 refresh; `putExternal(url, bytes)` (presigned storage PUT: no auth header, no base URL).
+
+- [ ] Tests: `no_content_decodes_null`, `raw_returns_body_without_envelope`, `bytes_downloads_with_bearer`, `external_put_has_no_authorization`.
+- [ ] Commit `feat(mobile): let ApiClient read raw, empty and binary bodies`.
+
+### Task 3.2: Jobs data layer
+
+**Files:** `lib/features/jobs/data/{job_models.dart, jobs_repository.dart, preview_jobs_repository.dart}`, `lib/features/jobs/providers/jobs_providers.dart`, `ApiException` copy for job codes; test `test/jobs_repository_test.dart`.
+
+Models (freezed, hand `fromApi`): `Job` (the web `Job` fields mobile uses), `JobView {job, attachments, applicantsCount, access, logo?}`, `Attachment`, `Proposal`, `MyProposal {proposal, jobTitle, jobStatus, rejected, endedByTermination}` + `ProposalState` (Đã gửi · Cần xác nhận lại · Đã từ chối · Đã rút · Có hợp đồng, X9), `Invitation`, `MyInvitation`, `JobStats`, `JobRevision`, `NdaTerms`, `NdaTemplate`, `ProfileCard`, `MatchedFreelancer`, `BudgetSuggestion`, `JobPage {items, nextCursor}`. Enums `JobCategory` (6, X7), `JobLevel`, `ProjectType`, `JobVisibility`.
+`JobsRepository`: `openJobs({category,q,skills,cursor})`, `job(id)`, `myJobs({status,cursor})`, `stats()`, `create(input)`, `update(id,input)`, `publish(id,{ndaHash})`, `close(id,reason)`, `reopen(id,deadline)`, `delete(id)`, `revisions(id)`, `nda(id)`, `ndaTemplates()`, `acceptNda(id,hash)`, `apply(id,price,days,letter)`, `myProposals()`, `withdraw(pid)`, `reconfirm(pid,revision,price,days)`, `proposals(jobId)`, `setClientStatus(jobId,pid,status)`, `invite(jobId,ids,message)`, `invitations(jobId)`, `myInvitations()`, `declineInvitation(iid)`, `createContract(jobId,proposalId)`, `profileCards(ids)`, `match(job,topK)`, `budget(...)`, `uploadAttachment(jobId, name, bytes, {purpose})` (sha256 → declare → PUT → complete, SCAN_UNAVAILABLE retried after 2/4/8 s), `deleteAttachment`, `attachmentBytes(jobId, aid)`.
+Error copy: OWN_JOB, ALREADY_APPLIED, NDA_REQUIRED, NDA_CHANGED, INVALID_STATE, JOB_CHANGED, POSTING_BLOCKED, ATTACHMENTS_PENDING, ATTACHMENT_LIMIT, INVITATION_LIMIT, CONTRACT_EXISTS, TERMINATED_ON_JOB, SCAN_UNAVAILABLE.
+
+- [ ] Tests: `job_view_parses_summary_access`, `open_jobs_query_and_cursor`, `my_proposal_state_maps_x9`, `apply_posts_terms`, `create_contract_posts_proposal`, `upload_declares_puts_completes_with_retry`, `match_and_budget_read_raw_json`, `profile_cards_batch_50`, `job_error_codes_have_vietnamese_copy`, `preview_repository_serves_sample_jobs`.
+- [ ] Commit `feat(mobile): add the jobs data layer`.
+
+### Task 3.3: Job list, explore and recommendations
+
+**Files:** `job_list_screen.dart`, `explore_screen.dart` (job cards), `job_recommendations_screen.dart`, `widgets/jobs_ui.dart`; route `jobDetail = '/jobs/view/:jobId'` + `jobDetailPath(id)` replacing `jobApply` + `extra`. Test `test/jobs_real_test.dart`.
+
+Search box → `q` (debounced), category chips = Tất cả + 6 backend categories (X7), "Xem thêm" via cursor; card: title, category, budget, duration days, skills, applicants, NDA badge. Recommendations: open jobs `?skills=<my skills>`, badge "x/y kỹ năng khớp"; no skills → prompt to add skills.
+
+- [ ] Tests: `list_shows_open_jobs`, `search_and_category_query_server`, `load_more_uses_cursor`, `recommendations_count_matching_skills`, `recommendations_without_skills_prompt`.
+- [ ] Commit `feat(mobile): browse open jobs from the backend`.
+
+### Task 3.4: Job detail, NDA gate and apply (T4)
+
+**Files:** `job_application_screen.dart`, `widgets/job_attachments.dart`; test `test/job_apply_real_test.dart`.
+
+Loads `JobView` by id. Details sheet: description, deliverables, audience, Figma, attachments (clean ones download → open with `open_filex`), applicants count. NDA job with `access: summary`: summary + penalty + "Đọc và ký NDA" → NDA text sheet → `acceptNda(nda_hash)` → reload full. Form per owner decision: cover letter 50–1000, price VND (prefilled like `proposalDefaults`), days; `OWN_JOB`/`ALREADY_APPLIED`/`NDA_REQUIRED` copy; success → "Job đang ứng tuyển".
+
+- [ ] Tests: `detail_loads_by_id`, `nda_summary_hides_form_until_signed`, `sign_nda_reloads_full_view`, `apply_validates_terms`, `apply_posts_and_opens_my_proposals`, `already_applied_is_reported`, `attachment_opens_downloaded_file`.
+- [ ] Commit `feat(mobile): read job details, sign NDAs and apply`.
+
+### Task 3.5: My proposals and invitations (X9, T5)
+
+**Files:** `job_applications_screen.dart`, `widgets/job_application_card.dart`; test `test/my_proposals_test.dart`.
+
+Filters: Tất cả · Đã gửi · Cần xác nhận lại · Đã từ chối · Đã rút · Có hợp đồng (X9) + "Lời mời (n)". Withdraw (submitted only). Reconfirm: the job's changes since my proposal (`revisions`), price + days → `reconfirm`. Invitations: open the job / "Từ chối lời mời".
+
+- [ ] Tests: `filters_follow_proposal_states`, `withdraw_calls_api_and_updates`, `reconfirm_sends_revision_price_days`, `invitations_open_and_decline`.
+- [ ] Commit `feat(mobile): track proposals and invitations`.
+
+### Task 3.6: Post and edit a job (T1–T3, X7, X8) with AI budget
+
+**Files:** `create_job_screen.dart`, `job_pricing_screen.dart`; test `test/create_job_real_test.dart`.
+
+One page, current sections kept: title (10–120), category (6), project type, level, skills (1–15), description (50–5000), deliverables (1–10 lines), audience, Figma, budget fixed/range (VND 100.000–2.000.000.000), duration days (1–365), deadline (dd/mm/yyyy, after today, ≤ 365 days, VN time), visibility Công khai / Ẩn danh / NDA (+ summary ≤ 300, template from `/jobs/nda-templates`, penalty), attachments (file_picker, ≤ 10, uploaded once the draft exists). "Lưu nháp" (create/PUT) and "Đăng job" (save → publish with `nda_confirmed_hash` from `GET /jobs/:id/nda`). Edit = same screen loaded from a draft/open job. AI budget screen: category, level, title, skills, work days → `/pricing/job-budget` p25/p50/p75, day rate, confidence; "Áp dụng ngân sách" fills the form; ai-service down → message, no invented numbers.
+
+- [ ] Tests: `validates_like_web_before_publish`, `save_draft_creates_then_updates`, `publish_nda_sends_confirmed_hash`, `attachments_upload_after_draft`, `edit_prefills_existing_job`, `budget_suggestion_fills_form`, `budget_unavailable_shows_message`.
+- [ ] Commit `feat(mobile): post and edit jobs on the backend`.
+
+### Task 3.7: Manage jobs and proposals (X11–X13, T6)
+
+**Files:** `manage_jobs_screen.dart`, `job_status_screen.dart`; route `jobStatus` loads by id; test `test/manage_jobs_real_test.dart`.
+
+Tabs Nháp · Đang mở · Đã đóng (X12) from `/me/jobs?status=`, counts from `/me/jobs/stats`. Proposals with profile cards (name, avatar, rating, skills): "Đưa vào danh sách chọn" · "Từ chối" (client-status) · "Tạo hợp đồng" (X11/X13; `CONTRACT_EXISTS` copy). Status screen tabs Tổng quan · Proposal · Lời mời · Lịch sử (revisions); actions: edit, publish (draft), close with reason, reopen with deadline, delete.
+
+- [ ] Tests: `tabs_follow_job_status`, `shortlist_and_reject_set_client_status`, `create_contract_posts_proposal`, `close_reopen_delete`, `invitations_tab_lists_sent`, `history_lists_revisions`.
+- [ ] Commit `feat(mobile): manage posted jobs and proposals`.
+
+### Task 3.8: AI matching and invitations (T6)
+
+**Files:** `ai_matching_screen.dart`; test `test/ai_matching_real_test.dart`. `match(job)` raw JSON → cards (name, avatar, headline, rating, skills, % khớp); "Mời ứng tuyển" (optional message ≤ 500) → `invite`; "Đã mời" tab from `invitations(jobId)`; skipped reasons and `INVITATION_LIMIT` shown; empty index → empty state.
+
+- [ ] Tests: `matches_render_real_cards`, `invite_sends_ids_and_message`, `skipped_reason_is_shown`, `empty_matches_state`.
+- [ ] Commit `feat(mobile): invite freelancers from AI matching`.
+
+### Task 3.9: Docs and graph
+
+- [ ] ADR-045 P3 addendum, `apps/mobile/AGENTS.md` state line, delete `JobPreview`/`JobWorkspacePreview`/`JobApplicationsPreview` once unused, `graphify update .`, full analyze + test, **STOP** for owner approval and device UAT.
