@@ -9,7 +9,6 @@ import '../../../shared/media/open_file.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../data/job_draft.dart';
 import '../data/job_models.dart';
-import '../data/job_workspace_preview.dart';
 import '../providers/jobs_providers.dart';
 import 'job_pricing_screen.dart';
 import 'widgets/job_attachments.dart';

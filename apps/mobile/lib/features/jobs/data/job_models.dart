@@ -543,3 +543,6 @@ BudgetSuggestion budgetFromApi(Object? d) {
 /// "2030-01-31" → "31/01/2030"; '' → '—'.
 String formatDeadline(String ymd) =>
     ymd.isEmpty ? '—' : ymd.split('-').reversed.join('/');
+
+/// A budget the AI pricing screen hands back to the post form (VND).
+typedef JobBudget = ({int minimum, int maximum});

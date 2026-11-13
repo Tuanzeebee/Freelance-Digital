@@ -10,7 +10,6 @@ import '../../../core/router/route_names.dart';
 import '../../../core/utils/formatters.dart';
 import '../../inbox/data/inbox_preview.dart';
 import '../data/job_models.dart';
-import '../data/job_workspace_preview.dart';
 import '../providers/jobs_providers.dart';
 import 'widgets/job_workspace_ui.dart';
 import 'widgets/jobs_ui.dart';

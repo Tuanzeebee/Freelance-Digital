@@ -24,7 +24,7 @@ import '../../features/inbox/data/inbox_preview.dart';
 import '../../features/inbox/presentation/conversation_screen.dart';
 import '../../features/inbox/presentation/inbox_screen.dart';
 import '../../features/inbox/presentation/notifications_screen.dart';
-import '../../features/jobs/data/job_workspace_preview.dart' show JobBudget;
+import '../../features/jobs/data/job_models.dart' show JobBudget;
 import '../../features/jobs/presentation/ai_matching_screen.dart';
 import '../../features/jobs/presentation/create_job_screen.dart';
 import '../../features/jobs/presentation/job_application_screen.dart';
