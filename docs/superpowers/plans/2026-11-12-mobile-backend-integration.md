@@ -499,3 +499,13 @@ Owner 13/11/2026: P3 approved; run P4–P7 in one go and review at the end (no s
 - [x] 5.3 Payout bank account T10 (`5f750918`).
 - [x] 5.4 Seller assets + NFT proof T9 (`aa4da60c`); upload deferred to web.
 - [x] 5.5 ADR-045 P5 addendum, AGENTS.md, graph.
+
+## Phase P6 — Chat & notifications (T17, T18)
+
+- [x] 6.1 `ApiInbox` + notification wording/targets + socket and poll (`bf705128`, fix `9a1db864`).
+- [ ] 6.2 Calls and sending chat files: deferred (needs `flutter_webrtc`; upload not built).
+
+## Phase P7 — Wallet (X15, X16)
+
+- [x] 7.1 Escrow summary, Fuji balance (demo), history and charts from orders (`9d2265aa`).
+- [x] 7.2 ADR-045 P6/P7 addenda, AGENTS.md, graph; **STOP** for owner review and device UAT of P4–P7.
