@@ -115,6 +115,17 @@ class ApiException implements Exception {
     'TERMINATED_ON_JOB' =>
       'Bạn từng có hợp đồng bị chấm dứt ở job này nên không ứng tuyển lại được.',
     'INVALID_STATE' => 'Trạng thái đã thay đổi. Hãy tải lại rồi thử lại.',
+    'CONTRACT_CHANGED' =>
+      'Hợp đồng vừa có phiên bản mới. Hãy đọc lại rồi ký.',
+    'PARTY_INFO_REQUIRED' =>
+      'Hãy lưu thông tin pháp lý (họ tên, địa chỉ) trước khi ký.',
+    'NDA_LOCKED_BY_CONTRACT' =>
+      'NDA đang khoá vì hợp đồng đã gửi. Sửa hợp đồng về nháp trước.',
+    'ALREADY_RESPONDED' => 'Bạn đã gửi giải trình cho lần chấm dứt này.',
+    'CONTRACT_COMPLETED' =>
+      'Hợp đồng vừa hoàn tất nên không chấm dứt được nữa.',
+    'REVISIONS_EXHAUSTED' => 'Milestone này đã dùng hết số lần yêu cầu sửa.',
+    'FILE_EXPIRED' => 'Tệp đã hết thời gian lưu trữ.',
     _ => switch (status) {
       400 => server.isNotEmpty ? server : 'Dữ liệu chưa hợp lệ.',
       401 => 'Phiên đã hết hạn. Vui lòng đăng nhập lại.',

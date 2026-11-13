@@ -1,9 +1,7 @@
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
-
 import '../../../core/network/api_client.dart';
-import '../../../core/network/api_exception.dart';
+import '../../../core/network/declared_upload.dart';
 import 'job_models.dart';
 
 /// Jobs, proposals, invitations and AI help (job-service + ai-service),
@@ -67,13 +65,6 @@ abstract interface class JobsRepository {
 
 /// user-service caps one /profile-cards call at this many ids.
 const _maxCards = 50;
-
-/// The scan slot can be busy: `complete` is retried after these waits.
-const scanRetry = [
-  Duration(seconds: 2),
-  Duration(seconds: 4),
-  Duration(seconds: 8),
-];
 
 String _id(String v) => Uri.encodeComponent(v);
 List<Map<String, Object?>> _items(Object? d) => [
@@ -383,39 +374,15 @@ class ApiJobsRepository implements JobsRepository {
     String filename,
     Uint8List bytes, {
     String purpose = 'brief',
-  }) async {
-    final base = '/jobs/${_id(jobId)}/attachments';
-    final plan = await _api.post(
-      base,
-      body: {
-        'filename': filename,
-        'size': bytes.length,
-        'sha256': sha256.convert(bytes).toString(),
-        if (purpose != 'brief') 'purpose': purpose,
-      },
-      decode: (d) {
-        final m = (d! as Map).cast<String, Object?>();
-        return (
-          id: Attachment.fromApi((m['attachment']! as Map).cast()).id,
-          url: m['upload_url']! as String,
-        );
-      },
-    );
-    await _api.putExternal(plan.url, bytes);
-    for (var attempt = 0; ; attempt++) {
-      try {
-        return await _api.post(
-          '$base/${_id(plan.id)}/complete',
-          decode: (d) => Attachment.fromApi((d! as Map).cast()),
-        );
-      } on ApiException catch (e) {
-        if (e.code != 'SCAN_UNAVAILABLE' || attempt >= scanRetry.length) {
-          rethrow;
-        }
-        await sleep(scanRetry[attempt]);
-      }
-    }
-  }
+  }) => declaredUpload(
+    _api,
+    '/jobs/${_id(jobId)}/attachments',
+    filename,
+    bytes,
+    extra: {if (purpose != 'brief') 'purpose': purpose},
+    decode: (d) => Attachment.fromApi((d! as Map).cast()),
+    sleep: sleep,
+  );
 
   @override
   Future<void> deleteAttachment(String jobId, String attachmentId) =>
