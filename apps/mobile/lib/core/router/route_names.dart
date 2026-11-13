@@ -55,6 +55,12 @@ class RouteNames {
   static const String orders = '/orders';
   static const String orderDetail = '$orders/:orderId';
   static const String nftOwnership = '/nft';
+  static const String nftProof = '/nft/:assetId';
+  static String nftProofPath(String assetId) =>
+      '$nftOwnership/${Uri.encodeComponent(assetId)}';
+
+  /// Seller's assets (T9).
+  static const String myAssets = '/my-assets';
   static const String jobs = '/jobs';
   static const String exploreWorkSegment = 'workspace';
   static const String exploreAssetsSegment = 'assets';

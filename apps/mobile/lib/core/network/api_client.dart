@@ -60,8 +60,13 @@ class ApiClient {
   Future<T> put<T>(String path, {Object? body, required Decode<T> decode}) =>
       _send('PUT', path, body: body, decode: decode);
 
-  Future<T> patch<T>(String path, {Object? body, required Decode<T> decode}) =>
-      _send('PATCH', path, body: body, decode: decode);
+  /// [headers] carries e.g. `If-Match` for optimistic concurrency.
+  Future<T> patch<T>(
+    String path, {
+    Object? body,
+    Map<String, String>? headers,
+    required Decode<T> decode,
+  }) => _send('PATCH', path, body: body, headers: headers, decode: decode);
 
   Future<T> delete<T>(String path, {Object? body, required Decode<T> decode}) =>
       _send('DELETE', path, body: body, decode: decode);
@@ -132,6 +137,7 @@ class ApiClient {
     ProgressCallback? onProgress,
     bool raw = false,
     bool bytes = false,
+    Map<String, String>? headers,
   }) async {
     Future<Response<Object?>> fetch(String? token) => _fetch(
       method,
@@ -142,6 +148,7 @@ class ApiClient {
       cancel,
       onProgress,
       bytes,
+      headers,
     );
 
     final sent = tokens.accessToken;
@@ -186,8 +193,9 @@ class ApiClient {
     String? token,
     CancelToken? cancel,
     ProgressCallback? onProgress,
-    bool bytes,
-  ) async {
+    bool bytes, [
+    Map<String, String>? headers,
+  ]) async {
     try {
       return await _dio.request<Object?>(
         path,
@@ -202,7 +210,10 @@ class ApiClient {
         onSendProgress: onProgress,
         options: Options(
           method: method,
-          headers: {if (token != null) 'Authorization': 'Bearer $token'},
+          headers: {
+            ...?headers,
+            if (token != null) 'Authorization': 'Bearer $token',
+          },
           responseType: bytes ? ResponseType.bytes : null,
         ),
       );

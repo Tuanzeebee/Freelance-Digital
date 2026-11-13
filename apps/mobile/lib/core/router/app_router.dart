@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../providers/core_providers.dart';
 import '../../features/account_settings/data/account_settings_preview.dart';
 import '../../features/account_settings/presentation/kyc_settings_screen.dart';
 import '../../features/account_settings/presentation/payout_account_screen.dart';
@@ -44,6 +45,7 @@ import '../../features/marketplace/data/marketplace_preview.dart';
 import '../../features/marketplace/presentation/asset_loader.dart';
 import '../../features/marketplace/presentation/marketplace_screen.dart';
 import '../../features/more/presentation/more_screen.dart';
+import '../../features/marketplace/presentation/my_assets_screen.dart';
 import '../../features/nft/presentation/nft_ownership_screen.dart';
 import '../../features/orders/presentation/checkout_screen.dart';
 import '../../features/orders/presentation/my_orders_screen.dart';
@@ -518,7 +520,21 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.nftOwnership,
-      builder: (_, __) => const NftOwnershipScreen(),
+      // The static page is the demo; signed in, NFTs live per asset.
+      builder: (_, __) => Consumer(
+        builder: (_, ref, __) => ref.watch(appConfigProvider).apiConfigured
+            ? const MyAssetsScreen()
+            : const NftOwnershipScreen(),
+      ),
+    ),
+    GoRoute(
+      path: RouteNames.nftProof,
+      builder: (_, state) =>
+          NftProofScreen(assetId: state.pathParameters['assetId']!),
+    ),
+    GoRoute(
+      path: RouteNames.myAssets,
+      builder: (_, __) => const MyAssetsScreen(),
     ),
     GoRoute(
       path: RouteNames.jobCreate,

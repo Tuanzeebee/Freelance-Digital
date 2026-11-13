@@ -1,0 +1,186 @@
+import '../../../core/network/api_client.dart';
+import '../../../core/network/api_exception.dart';
+
+/// One of my assets (T9), as `/me/assets` returns it.
+class SellerAsset {
+  const SellerAsset({
+    required this.id,
+    required this.title,
+    required this.status,
+    required this.saleStatus,
+    required this.updatedAt,
+    this.priceVnd,
+    this.statusReason = '',
+  });
+
+  factory SellerAsset.fromApi(Map<String, Object?> j) => SellerAsset(
+    id: '${j['id']}',
+    title: '${j['title'] ?? ''}',
+    status: '${j['status'] ?? ''}',
+    saleStatus: '${j['sale_status'] ?? ''}',
+    priceVnd: (j['price_vnd'] as num?)?.toInt(),
+    statusReason: '${j['status_reason'] ?? ''}',
+    updatedAt: DateTime.parse('${j['updated_at']}'),
+  );
+
+  final String id, title, status, saleStatus, statusReason;
+  final int? priceVnd;
+  final DateTime updatedAt;
+
+  bool get registered => status == 'REGISTERED';
+  bool get listed => saleStatus == 'LISTED';
+
+  /// asset-service's ETag is `updated_at` in Unix microseconds.
+  String get etag => '"${updatedAt.microsecondsSinceEpoch}"';
+
+  String get statusLabel => switch (status) {
+    'REGISTERED' => listed ? 'Đang bán' : 'Tạm ngừng bán',
+    'DRAFT' || 'PENDING' => 'Đang tải lên',
+    'DETECTING' => 'Đang kiểm tra trùng lặp',
+    'PASSED' || 'REGISTERING' => 'Chờ đăng ký on-chain',
+    'HOLD' => 'Chờ duyệt',
+    'REJECTED' => 'Bị từ chối',
+    'FAILED' || 'UPLOAD_FAILED' => 'Lỗi xử lý',
+    'ABANDONED' => 'Đã huỷ',
+    _ => status,
+  };
+}
+
+/// What the chain says about an asset (`/assets/:id/ownership`).
+typedef Ownership = ({
+  bool registered,
+  int chainId,
+  String contract,
+  String onchainAssetId,
+  String contentHash,
+  String ownerWallet,
+  String txHash,
+  DateTime? registeredAt,
+  String explorerTxUrl,
+});
+
+/// Seller tools: my assets, VND price, on/off sale, and the NFT proof.
+/// Upload stays on web: it needs a SIWE wallet and the on-chain register tx.
+abstract interface class SellerRepository {
+  Future<List<SellerAsset>> mine();
+  Future<SellerAsset> setPrice(SellerAsset asset, int vnd);
+  Future<SellerAsset> setListed(String id, bool listed);
+  Future<Ownership> ownership(String assetId);
+}
+
+String _s(Object? v) => v is String ? v : '';
+
+class ApiSellerRepository implements SellerRepository {
+  const ApiSellerRepository(this._api);
+  final ApiClient _api;
+
+  static SellerAsset _one(Object? d) => SellerAsset.fromApi((d! as Map).cast());
+
+  @override
+  Future<List<SellerAsset>> mine() => _api.get(
+    '/me/assets',
+    query: {'limit': 50},
+    decode: (d) => [
+      for (final a in ((d! as Map)['items'] as List? ?? const []))
+        SellerAsset.fromApi((a as Map).cast()),
+    ],
+  );
+
+  @override
+  Future<SellerAsset> setPrice(SellerAsset asset, int vnd) => _api.patch(
+    '/assets/${Uri.encodeComponent(asset.id)}',
+    body: {'price_vnd': vnd},
+    headers: {'If-Match': asset.etag},
+    decode: _one,
+  );
+
+  @override
+  Future<SellerAsset> setListed(String id, bool listed) => _api.post(
+    '/assets/${Uri.encodeComponent(id)}/${listed ? 'list' : 'unlist'}',
+    decode: _one,
+  );
+
+  @override
+  Future<Ownership> ownership(String assetId) => _api.get(
+    '/assets/${Uri.encodeComponent(assetId)}/ownership',
+    decode: (d) {
+      final m = (d! as Map).cast<String, Object?>();
+      return (
+        registered: m['registered'] == true,
+        chainId: (m['chain_id'] as num?)?.toInt() ?? 0,
+        contract: _s(m['contract']),
+        onchainAssetId: _s(m['onchain_asset_id']),
+        contentHash: _s(m['content_hash']),
+        ownerWallet: _s(m['owner_wallet']),
+        txHash: _s(m['tx_hash']),
+        registeredAt: DateTime.tryParse(_s(m['registered_at'])),
+        explorerTxUrl: _s(m['explorer_tx_url']),
+      );
+    },
+  );
+}
+
+class PreviewSellerRepository implements SellerRepository {
+  final _assets = <String, SellerAsset>{
+    for (final a in [
+      SellerAsset(
+        id: 'a1',
+        title: 'Dashboard Admin React',
+        status: 'REGISTERED',
+        saleStatus: 'LISTED',
+        priceVnd: 890000,
+        updatedAt: DateTime(2026, 11, 1),
+      ),
+      SellerAsset(
+        id: 'a2',
+        title: 'Bộ icon Fintech',
+        status: 'DETECTING',
+        saleStatus: 'DRAFT',
+        updatedAt: DateTime(2026, 11, 10),
+      ),
+    ])
+      a.id: a,
+  };
+
+  SellerAsset _get(String id) =>
+      _assets[id] ?? (throw ApiException.of(404, 'NOT_FOUND'));
+
+  SellerAsset _with(SellerAsset a, {int? price, String? sale}) =>
+      _assets[a.id] = SellerAsset(
+        id: a.id,
+        title: a.title,
+        status: a.status,
+        saleStatus: sale ?? a.saleStatus,
+        priceVnd: price ?? a.priceVnd,
+        updatedAt: DateTime.now(),
+      );
+
+  @override
+  Future<List<SellerAsset>> mine() async => _assets.values.toList();
+
+  @override
+  Future<SellerAsset> setPrice(SellerAsset asset, int vnd) async =>
+      _with(_get(asset.id), price: vnd);
+
+  @override
+  Future<SellerAsset> setListed(String id, bool listed) async {
+    final a = _get(id);
+    if (listed && !a.registered) {
+      throw ApiException.of(409, 'ASSET_NOT_REGISTERED');
+    }
+    return _with(a, sale: listed ? 'LISTED' : 'PAUSED');
+  }
+
+  @override
+  Future<Ownership> ownership(String assetId) async => (
+    registered: true,
+    chainId: 43113,
+    contract: '0x73a3000000000000000000000000000000f8b5',
+    onchainAssetId: '0xabc',
+    contentHash: '0x9f2c4e7a1b3d5f6e8a0c2e4f6a8b0d2f',
+    ownerWallet: '0x51e0000000000000000000000000000000a1c9',
+    txHash: '0x7d1e000000000000000000000000000000004b2a',
+    registeredAt: DateTime(2026, 11, 1, 9, 30),
+    explorerTxUrl: '',
+  );
+}

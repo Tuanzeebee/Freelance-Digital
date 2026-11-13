@@ -408,7 +408,8 @@ void main() {
     );
     await tester.tap(find.text('Xem quyền sở hữu NFT'));
     await tester.pumpAndSettle();
-    expect(router.state.uri.path, RouteNames.nftOwnership);
+    expect(router.state.uri.path, startsWith('${RouteNames.nftOwnership}/'));
+    expect(find.text('Chứng nhận NFT'), findsOneWidget);
   });
 
   testWidgets('Unknown asset or order says so', (tester) async {

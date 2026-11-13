@@ -704,7 +704,8 @@ class _DownloadButton extends ConsumerWidget {
       _download(context, ref),
       if (order.asset.onchain)
         TextButton.icon(
-          onPressed: () => context.push(RouteNames.nftOwnership),
+          onPressed: () =>
+              context.push(RouteNames.nftProofPath(order.asset.id)),
           icon: const Icon(Icons.verified_outlined),
           label: const Text('Xem quyền sở hữu NFT'),
           style: TextButton.styleFrom(

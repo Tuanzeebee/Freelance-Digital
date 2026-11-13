@@ -86,6 +86,14 @@ const quickMenu = [
     route: RouteNames.nftOwnership,
   ),
   MoreMenuEntry(
+    'my-assets',
+    'Tài sản của tôi',
+    'Giá bán & đăng bán',
+    HomeIcons.box,
+    AppColors.utilityGreen,
+    route: RouteNames.myAssets,
+  ),
+  MoreMenuEntry(
     'portfolio',
     'Portfolio on-chain',
     'Dự án & tài sản on-chain',
