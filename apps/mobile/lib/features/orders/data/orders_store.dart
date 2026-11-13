@@ -41,7 +41,7 @@ abstract class OrdersStore extends ChangeNotifier {
 }
 
 /// VietQR bank BINs → the name a buyer looks for in their banking app.
-const _banks = {
+const vietQrBanks = {
   '970422': 'MB Bank',
   '970436': 'Vietcombank',
   '970415': 'VietinBank',
@@ -199,7 +199,8 @@ class ApiOrdersStore extends OrdersStore {
       payment: p['qr_url'] is String
           ? QrPayment(
               bank:
-                  _banks[_s(p['bank_bin'])] ?? 'Ngân hàng ${_s(p['bank_bin'])}',
+                  vietQrBanks[_s(p['bank_bin'])] ??
+                  'Ngân hàng ${_s(p['bank_bin'])}',
               accountNo: _s(p['account_no']),
               accountName: _s(p['account_name']),
               amountVnd: _i(p['amount_vnd']),

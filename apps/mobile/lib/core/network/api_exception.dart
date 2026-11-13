@@ -65,6 +65,8 @@ class ApiException implements Exception {
     String server,
   ) => switch (code) {
     'OTP_INVALID' => 'Mã xác thực không đúng hoặc đã hết hạn.',
+    'STEP_UP_REQUIRED' =>
+      'Đăng nhập lại bằng mã email hoặc mã 2FA rồi đổi tài khoản nhận tiền trong 15 phút.',
     'MFA_INVALID_CODE' => 'Mã xác thực hai bước không đúng.',
     'ACCOUNT_BANNED' ||
     'ACCOUNT_SUSPENDED' => 'Tài khoản đang bị khóa. Vui lòng liên hệ hỗ trợ.',

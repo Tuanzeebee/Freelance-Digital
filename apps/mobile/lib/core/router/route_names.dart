@@ -35,6 +35,7 @@ class RouteNames {
   static const String profileTotp = '/profile/security/totp';
   static const String profileSkills = '/profile/skills';
   static const String profileKyc = '/profile/kyc';
+  static const String profilePayout = '/profile/payout';
   static const String profileReviews = '/profile/reviews';
   static const String portfolio = '/profile/portfolio';
   static const String publicProfile = '/profiles/:username';

@@ -10,6 +10,7 @@ import '../../../core/config/theme/app_shadows.dart';
 import '../../../core/config/theme/app_spacing.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
+import '../../../core/utils/formatters.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../account_settings/presentation/widgets/prova_settings_widgets.dart';
@@ -176,9 +177,9 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final query = _searchable(_query.trim());
+    final query = foldVietnamese(_query.trim());
     bool matches(MoreMenuEntry entry) =>
-        _searchable('${entry.title} ${entry.subtitle}').contains(query);
+        foldVietnamese('${entry.title} ${entry.subtitle}').contains(query);
     final quick = quickMenu
         .where(
           (entry) =>
@@ -508,22 +509,4 @@ class _MenuTile extends StatelessWidget {
       ),
     ),
   );
-}
-
-String _searchable(String text) {
-  var value = text.toLowerCase();
-  const accents = [
-    'àáảãạăằắẳẵặâầấẩẫậ',
-    'èéẻẽẹêềếểễệ',
-    'ìíỉĩị',
-    'òóỏõọôồốổỗộơờớởỡợ',
-    'ùúủũụưừứửữự',
-    'ỳýỷỹỵ',
-    'đ',
-  ];
-  const letters = ['a', 'e', 'i', 'o', 'u', 'y', 'd'];
-  for (var i = 0; i < accents.length; i++) {
-    value = value.replaceAll(RegExp('[${accents[i]}]'), letters[i]);
-  }
-  return value;
 }

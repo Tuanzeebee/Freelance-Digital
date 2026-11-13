@@ -293,6 +293,11 @@ class _SettingsList extends StatelessWidget {
     (Icons.sell_outlined, 'Thiết lập skill tags', RouteNames.profileSkills),
     (Icons.badge_outlined, 'Xác minh danh tính', RouteNames.profileKyc),
     (
+      Icons.account_balance_outlined,
+      'Tài khoản nhận tiền',
+      RouteNames.profilePayout,
+    ),
+    (
       Icons.star_outline_rounded,
       'Đánh giá & nhận xét',
       RouteNames.profileReviews,
