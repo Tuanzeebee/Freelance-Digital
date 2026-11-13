@@ -30,8 +30,8 @@
     "semantic_hash": ""
   },
   "apps/mobile/android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java": {
-    "mtime": 1794548889.9178946,
-    "seen": 1794548998.2892563,
+    "mtime": 1794570589.0263152,
+    "seen": 1794570721.6426563,
     "ast_hash": "e706e5d0c9ac9a0d8af75cd70e5772a7",
     "semantic_hash": ""
   },
@@ -108,15 +108,15 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/router/app_router.dart": {
-    "mtime": 1794545966.0406954,
-    "seen": 1794546512.722393,
-    "ast_hash": "b2c9f516057e7e6bc590805e2a9267e0",
+    "mtime": 1794570450.18859,
+    "seen": 1794570721.6436498,
+    "ast_hash": "70f885a51978cf8349c9fc149d0d1f1e",
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/router/route_names.dart": {
-    "mtime": 1794542750.1000676,
-    "seen": 1794544332.55865,
-    "ast_hash": "5a94d211d688857bcd3e14bb36bef14c",
+    "mtime": 1794570450.1876042,
+    "seen": 1794570721.6436498,
+    "ast_hash": "516c9660565580df99e1098f9d48be41",
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/utils/design_scale.dart": {
@@ -8826,9 +8826,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/AGENTS.md": {
-    "mtime": 1794547394.0274813,
-    "seen": 1794547695.0403614,
-    "ast_hash": "facee96a267528bc03b0573a848f8dfb",
+    "mtime": 1794570518.4810357,
+    "seen": 1794570721.780226,
+    "ast_hash": "79f810763ac7f2cae20b63d31b7e0ad1",
     "semantic_hash": ""
   },
   "apps/mobile/CLAUDE.md": {
@@ -11640,9 +11640,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/presentation/manage_jobs_screen.dart": {
-    "mtime": 1794546137.7485008,
-    "seen": 1794546512.7283921,
-    "ast_hash": "33e0e00fc34c235311ceca9e88933865",
+    "mtime": 1794569961.8825216,
+    "seen": 1794570721.6486347,
+    "ast_hash": "3b59e1d3160ab3b90b5b4041faf19915",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/presentation/widgets/job_workspace_ui.dart": {
@@ -21996,15 +21996,15 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/more/presentation/widgets/more_menu.dart": {
-    "mtime": 1794463739.8794627,
-    "seen": 1794506998.663128,
-    "ast_hash": "867b9a140f00edcbe7c8dacfe5b813c1",
+    "mtime": 1794570199.795186,
+    "seen": 1794570721.6496491,
+    "ast_hash": "7426e3c7c2c15c04656d8c05d72d2d0d",
     "semantic_hash": ""
   },
   "apps/mobile/test/more_screen_test.dart": {
-    "mtime": 1794504074.0964372,
-    "seen": 1794506998.663128,
-    "ast_hash": "828d4b0b6c76b754fd34a87921fe144f",
+    "mtime": 1794570233.9918978,
+    "seen": 1794570721.6567602,
+    "ast_hash": "ece9abb27177b52acc643f23cb1f7dbb",
     "semantic_hash": ""
   },
   "apps/mobile/tool/render_more.dart": {
@@ -22128,9 +22128,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/explore/presentation/explore_hub_screen.dart": {
-    "mtime": 1794462307.1717165,
-    "seen": 1794506998.663128,
-    "ast_hash": "888443c9ac7f690061aee9988c699bf5",
+    "mtime": 1794569975.8032174,
+    "seen": 1794570721.646653,
+    "ast_hash": "dc5cc22c0deaa8c97dec7dd4c2f9b764",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/explore/presentation/explore_screen.dart": {
@@ -22146,9 +22146,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/test/explore_screen_test.dart": {
-    "mtime": 1794541371.908765,
-    "seen": 1794544332.5706496,
-    "ast_hash": "22838e672b99095003c6328d9440b732",
+    "mtime": 1794569975.7624316,
+    "seen": 1794570721.6556356,
+    "ast_hash": "1b0f0816a1a1c23db6269dd7f7cc34f4",
     "semantic_hash": ""
   },
   "apps/mobile/tool/render_explore.dart": {
@@ -22182,9 +22182,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/network/api_exception.dart": {
-    "mtime": 1794540512.541301,
-    "seen": 1794544332.55865,
-    "ast_hash": "59b5f0964ce2ee46c62f44a58733d5d2",
+    "mtime": 1794569976.5455487,
+    "seen": 1794570721.6436498,
+    "ast_hash": "b040a387890709fcaf564f2165d94d48",
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/network/session_tokens.dart": {
@@ -22212,8 +22212,8 @@
     "semantic_hash": ""
   },
   "apps/mobile/test/core/api_client_test.dart": {
-    "mtime": 1794547376.1322346,
-    "seen": 1794547694.8809836,
+    "mtime": 1794570253.6284575,
+    "seen": 1794570721.6556356,
     "ast_hash": "d50728372559959d3213a38ac5829d02",
     "semantic_hash": ""
   },
@@ -22230,9 +22230,9 @@
     "semantic_hash": ""
   },
   "docs/decisions/045-mobile-data-layer-and-auth.md": {
-    "mtime": 1794548756.9528325,
-    "seen": 1794548998.6019552,
-    "ast_hash": "f16401e43ff7e7fb62e78393effa6abc",
+    "mtime": 1794570518.4801698,
+    "seen": 1794570721.7852347,
+    "ast_hash": "4092990ea29f7704451bc8382c6de373",
     "semantic_hash": ""
   },
   "docs/planning/2026-11-12-mobile-ui-gap-review.md": {
@@ -22242,9 +22242,9 @@
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-11-12-mobile-backend-integration.md": {
-    "mtime": 1794540038.6922922,
-    "seen": 1794544332.7279115,
-    "ast_hash": "df7a4838ef5a9adfc86121cbf47b6e45",
+    "mtime": 1794570518.4810357,
+    "seen": 1794570721.7902215,
+    "ast_hash": "c9309f7142c36704536c9da6358ca14d",
     "semantic_hash": ""
   },
   "apps/mobile/test/pu_cleanup_test.dart": {
@@ -22488,8 +22488,8 @@
     "semantic_hash": ""
   },
   "apps/mobile/test/profile_repository_test.dart": {
-    "mtime": 1794547376.1332388,
-    "seen": 1794547694.8830254,
+    "mtime": 1794570253.6294546,
+    "seen": 1794570721.657752,
     "ast_hash": "8a82263840552beecab72df72dbbd155",
     "semantic_hash": ""
   },
@@ -22542,15 +22542,15 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/data/jobs_repository.dart": {
-    "mtime": 1794544616.3686926,
-    "seen": 1794546512.7273908,
-    "ast_hash": "c6496ff5bb945560b4af4c9ced3d2941",
+    "mtime": 1794569976.9737003,
+    "seen": 1794570721.6486347,
+    "ast_hash": "685adf3a8e906d9b02dc61f53937e41b",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/data/preview_jobs_repository.dart": {
-    "mtime": 1794540600.2926116,
-    "seen": 1794544332.5637586,
-    "ast_hash": "7e41dddd33621b7af0df23d779b8c468",
+    "mtime": 1794569961.8158545,
+    "seen": 1794570721.6486347,
+    "ast_hash": "ebba740f9dc1c0257677932a37d57424",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/presentation/widgets/job_attachments.dart": {
@@ -22620,15 +22620,15 @@
     "semantic_hash": ""
   },
   "apps/mobile/test/jobs_repository_test.dart": {
-    "mtime": 1794544455.542368,
-    "seen": 1794546512.7364974,
-    "ast_hash": "938fa6aafb5f0ca4371bf6fadd87fa3d",
+    "mtime": 1794570035.046545,
+    "seen": 1794570721.6567602,
+    "ast_hash": "182a2efe2970f4b2b2b3bd6b7ad512ac",
     "semantic_hash": ""
   },
   "apps/mobile/test/manage_jobs_real_test.dart": {
-    "mtime": 1794545819.9710286,
-    "seen": 1794546512.7364974,
-    "ast_hash": "ad14ce00deb395fc184a20d7d3e9962f",
+    "mtime": 1794569977.610352,
+    "seen": 1794570721.6567602,
+    "ast_hash": "38a19a90a51a3cc30dfadc32a0a4b978",
     "semantic_hash": ""
   },
   "apps/mobile/test/my_proposals_test.dart": {
@@ -22644,9 +22644,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/test/support/jobs_scope.dart": {
-    "mtime": 1794543644.5380404,
-    "seen": 1794544332.5737479,
-    "ast_hash": "0f00862fe2747eb73cfe4cde828afb75",
+    "mtime": 1794569961.8815212,
+    "seen": 1794570721.6587443,
+    "ast_hash": "64aa2f5ce8579080f28bbc3902f8eeae",
     "semantic_hash": ""
   },
   "apps/mobile/test/job_headers_test.dart": {
@@ -22665,6 +22665,102 @@
     "mtime": 1794548544.38676,
     "seen": 1794548998.301442,
     "ast_hash": "38f48ba24cea8431ca964d4ae465a452",
+    "semantic_hash": ""
+  },
+  "apps/mobile/lib/core/network/declared_upload.dart": {
+    "mtime": 1794569287.0712314,
+    "seen": 1794570721.6436498,
+    "ast_hash": "e47d31c382af8b1872f512ee0af87163",
+    "semantic_hash": ""
+  },
+  "apps/mobile/lib/features/contracts/data/board_models.dart": {
+    "mtime": 1794570408.034701,
+    "seen": 1794570721.646653,
+    "ast_hash": "c48ad62f49939f3e244a3bb41021fcd2",
+    "semantic_hash": ""
+  },
+  "apps/mobile/lib/features/contracts/data/contract_models.dart": {
+    "mtime": 1794569553.674818,
+    "seen": 1794570721.646653,
+    "ast_hash": "4c6849abdc08f662e522459f0de89f3c",
+    "semantic_hash": ""
+  },
+  "apps/mobile/lib/features/contracts/data/contract_rules.dart": {
+    "mtime": 1794569568.103444,
+    "seen": 1794570721.646653,
+    "ast_hash": "5a0d4259960de91c05fa7364f51131eb",
+    "semantic_hash": ""
+  },
+  "apps/mobile/lib/features/contracts/data/contracts_repository.dart": {
+    "mtime": 1794570397.585202,
+    "seen": 1794570721.646653,
+    "ast_hash": "783953a6823b656417857b04d2156571",
+    "semantic_hash": ""
+  },
+  "apps/mobile/lib/features/contracts/data/preview_contracts_repository.dart": {
+    "mtime": 1794570397.5941956,
+    "seen": 1794570721.646653,
+    "ast_hash": "f5080f1a4346c55452e0d27f1cdb6d07",
+    "semantic_hash": ""
+  },
+  "apps/mobile/lib/features/contracts/presentation/contract_board_screen.dart": {
+    "mtime": 1794570451.1875112,
+    "seen": 1794570721.646653,
+    "ast_hash": "d9155f79521b3a1e1775a7f351bce644",
+    "semantic_hash": ""
+  },
+  "apps/mobile/lib/features/contracts/presentation/contract_detail_screen.dart": {
+    "mtime": 1794570450.18859,
+    "seen": 1794570721.646653,
+    "ast_hash": "f92a5897e69f1931dfbd2bc3ca407251",
+    "semantic_hash": ""
+  },
+  "apps/mobile/lib/features/contracts/presentation/contract_terms_screen.dart": {
+    "mtime": 1794569899.2986486,
+    "seen": 1794570721.646653,
+    "ast_hash": "602d9f24da5f36e6127e303fba05653d",
+    "semantic_hash": ""
+  },
+  "apps/mobile/lib/features/contracts/presentation/contracts_screen.dart": {
+    "mtime": 1794569899.3006487,
+    "seen": 1794570721.646653,
+    "ast_hash": "3651f35a48e94fb9db64e943ba78ad63",
+    "semantic_hash": ""
+  },
+  "apps/mobile/lib/features/contracts/presentation/widgets/contract_sheets.dart": {
+    "mtime": 1794570156.3109999,
+    "seen": 1794570721.646653,
+    "ast_hash": "6c50eda13fb916cf056feeb9a558519d",
+    "semantic_hash": ""
+  },
+  "apps/mobile/lib/features/contracts/providers/contracts_providers.dart": {
+    "mtime": 1794570397.6354022,
+    "seen": 1794570721.646653,
+    "ast_hash": "cd1495fa4146e6447d8fcfd03dabd307",
+    "semantic_hash": ""
+  },
+  "apps/mobile/lib/features/contracts/providers/contracts_providers.g.dart": {
+    "mtime": 1794570396.7021909,
+    "seen": 1794570721.646653,
+    "ast_hash": "55f987bdc18ec09b3ca212b60ac8bcfd",
+    "semantic_hash": ""
+  },
+  "apps/mobile/test/contracts_repository_test.dart": {
+    "mtime": 1794570490.8035822,
+    "seen": 1794570721.6556356,
+    "ast_hash": "a8dfb2252a01715171199c17f483a55c",
+    "semantic_hash": ""
+  },
+  "apps/mobile/test/contracts_screens_test.dart": {
+    "mtime": 1794570472.773131,
+    "seen": 1794570721.6556356,
+    "ast_hash": "ca1178d901372705b62c93e7ee74e6d7",
+    "semantic_hash": ""
+  },
+  "apps/mobile/test/support/contract_fakes.dart": {
+    "mtime": 1794569615.6197338,
+    "seen": 1794570721.6587443,
+    "ast_hash": "9e01ce435be6d4b4cd7bec84ebb6910d",
     "semantic_hash": ""
   },
   "package-lock.json": {
