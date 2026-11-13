@@ -1,0 +1,52 @@
+[
+  {
+    "antipattern": "gradient-text",
+    "name": "Gradient text",
+    "description": "Gradient text is decorative rather than meaningful — a common AI tell, especially on headings and metrics. Use solid colors for text.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "D:\\Cap2BlockChain\\Freelance-Digital\\apps\\web\\app\\components\\landing\\DocsView.tsx",
+    "line": 778,
+    "snippet": "bg-clip-text + bg-gradient"
+  },
+  {
+    "antipattern": "side-tab",
+    "name": "Side-tab accent border",
+    "description": "Thick colored border on one side of a card — the most recognizable tell of AI-generated UIs. Use a subtler accent or remove it entirely.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "D:\\Cap2BlockChain\\Freelance-Digital\\apps\\web\\app\\components\\landing\\ProductPage.tsx",
+    "line": 717,
+    "snippet": "w-1.5 + bg-purple-600 stripe child"
+  },
+  {
+    "antipattern": "gradient-text",
+    "name": "Gradient text",
+    "description": "Gradient text is decorative rather than meaningful — a common AI tell, especially on headings and metrics. Use solid colors for text.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "D:\\Cap2BlockChain\\Freelance-Digital\\apps\\web\\app\\components\\landing\\ProductPage.tsx",
+    "line": 595,
+    "snippet": "bg-clip-text + bg-gradient"
+  },
+  {
+    "antipattern": "gradient-text",
+    "name": "Gradient text",
+    "description": "Gradient text is decorative rather than meaningful — a common AI tell, especially on headings and metrics. Use solid colors for text.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "D:\\Cap2BlockChain\\Freelance-Digital\\apps\\web\\app\\components\\shared\\Header.tsx",
+    "line": 242,
+    "snippet": "bg-clip-text + bg-gradient"
+  },
+  {
+    "antipattern": "gradient-text",
+    "name": "Gradient text",
+    "description": "Gradient text is decorative rather than meaningful — a common AI tell, especially on headings and metrics. Use solid colors for text.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "D:\\Cap2BlockChain\\Freelance-Digital\\apps\\web\\app\\components\\shared\\Header.tsx",
+    "line": 479,
+    "snippet": "bg-clip-text + bg-gradient"
+  }
+]

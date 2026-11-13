@@ -372,15 +372,15 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/landing/Footer.tsx": {
-    "mtime": 1794396943.8247075,
-    "seen": 1794397095.333648,
-    "ast_hash": "c47cfa9a3ec2fa799f84b5d5506440ae",
+    "mtime": 1794491109.19209,
+    "seen": 1794491703.8851366,
+    "ast_hash": "c264726bdd5612460a390faf7ce34e3c",
     "semantic_hash": ""
   },
   "apps/web/app/components/landing/HeroSection.tsx": {
-    "mtime": 1794229551.0647013,
-    "seen": 1794231902.4538832,
-    "ast_hash": "e08804cf53607d4e9d09203d8916bc21",
+    "mtime": 1794490084.927369,
+    "seen": 1794491703.8851366,
+    "ast_hash": "dd4b23a92623b56c7b67520348631b6d",
     "semantic_hash": ""
   },
   "apps/web/app/components/landing/HowItWorksSection.tsx": {
@@ -390,9 +390,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/landing/PartnersSection.tsx": {
-    "mtime": 1794229551.0656998,
-    "seen": 1794231902.4538832,
-    "ast_hash": "6c6ae0cbb13780771de24f1f42665dea",
+    "mtime": 1794490638.884942,
+    "seen": 1794491703.8871543,
+    "ast_hash": "99ce75ff8e64c7059eb45b6115087e2b",
     "semantic_hash": ""
   },
   "apps/web/app/components/landing/PricingPage.tsx": {
@@ -510,9 +510,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/ClientLayout.tsx": {
-    "mtime": 1794229551.0696,
-    "seen": 1794231902.4712486,
-    "ast_hash": "11dddead61c6ccce43528459648e91af",
+    "mtime": 1794496555.0548825,
+    "seen": 1794497387.2632804,
+    "ast_hash": "38e8718c9238810d4cdf3c8b141e9215",
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/FloatingScrollButton.tsx": {
@@ -522,9 +522,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/Header.tsx": {
-    "mtime": 1794229551.0701075,
-    "seen": 1794231902.4712486,
-    "ast_hash": "2aa20a42716897ff2530b695ec218e22",
+    "mtime": 1794497468.6834047,
+    "seen": 1794497652.0975955,
+    "ast_hash": "f8ada535e442fdfdbc3b1857e3b82a24",
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/LogoSVG.tsx": {
@@ -672,9 +672,9 @@
     "semantic_hash": ""
   },
   "apps/web/package.json": {
-    "mtime": 1794456137.105108,
-    "seen": 1794458022.712785,
-    "ast_hash": "b7fa6169c0365358b1cae39640bcabbd",
+    "mtime": 1794489578.6095538,
+    "seen": 1794491704.512775,
+    "ast_hash": "7fbdd5be021a51e6db57c075a9b0f60d",
     "semantic_hash": ""
   },
   "apps/web/postcss.config.mjs": {
@@ -7074,9 +7074,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/ClientLayout.test.tsx": {
-    "mtime": 1794229551.0682175,
-    "seen": 1794231902.4712486,
-    "ast_hash": "188e9a6d6899ef14985e41fe0943cf83",
+    "mtime": 1794500987.183883,
+    "seen": 1794501201.2202585,
+    "ast_hash": "40bdb44f9397dd53f019d34be5abc372",
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/Header.test.tsx": {
@@ -8850,9 +8850,9 @@
     "semantic_hash": ""
   },
   "apps/web/DESIGN.md": {
-    "mtime": 1793814449.7408502,
-    "seen": 1793816072.6939902,
-    "ast_hash": "c8cf00a4969eb62515e1fcbefa62f204",
+    "mtime": 1794500987.4118142,
+    "seen": 1794501202.0392835,
+    "ast_hash": "0a7fc153cfba4d798181dfa54995242a",
     "semantic_hash": ""
   },
   "docs/backlog/2026-11-02-sepay-test-mode-evidence.md": {
@@ -22205,10 +22205,2146 @@
     "ast_hash": "09d908444f5ed3992abfb67a1d173008",
     "semantic_hash": ""
   },
+  "apps/web/app/components/landing/HeroGallery.test.tsx": {
+    "mtime": 1794499852.0437505,
+    "seen": 1794500172.6744387,
+    "ast_hash": "df593b09c101306bdfd2a67d675f7849",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/landing/HeroGallery.tsx": {
+    "mtime": 1794499851.8100252,
+    "seen": 1794500172.6744387,
+    "ast_hash": "a666371bf579b618f8bdcabffa9c7aa5",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/landing/LandingContent.test.tsx": {
+    "mtime": 1794500986.9525485,
+    "seen": 1794501201.1863382,
+    "ast_hash": "cc2142fe478baf3df4ecd40cc927a06d",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/landing/LandingContent.tsx": {
+    "mtime": 1794500986.5085855,
+    "seen": 1794501201.1863382,
+    "ast_hash": "3eb93dc7f0e2e936563fce30a3f63f64",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/landing/hero-gallery-assets.ts": {
+    "mtime": 1794489720.0479536,
+    "seen": 1794491703.8974109,
+    "ast_hash": "a0784b77e4907d46b2a0df5fd44650f0",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/landing/hero-gallery-model.test.tsx": {
+    "mtime": 1794492900.0755367,
+    "seen": 1794494998.8746977,
+    "ast_hash": "1c2b0fdf64f0c123f844861d07d1db71",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/landing/hero-gallery-model.ts": {
+    "mtime": 1794494014.246397,
+    "seen": 1794494998.8746977,
+    "ast_hash": "de21dbfc1bdf6b7f6dfb0302288e3c16",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/landing/hero-gallery-renderer.ts": {
+    "mtime": 1794499851.571778,
+    "seen": 1794500172.6774433,
+    "ast_hash": "b1f52957779d6c4ded0e65624c92e626",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/landing/landing-types.ts": {
+    "mtime": 1794489654.2600374,
+    "seen": 1794491703.8974109,
+    "ast_hash": "d20b42010ace211ecf0d4e0417756c75",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/landing/landing-workspace.ts": {
+    "mtime": 1794491027.0638359,
+    "seen": 1794491703.8974109,
+    "ast_hash": "158280630abce83f055108ede98c9c3c",
+    "semantic_hash": ""
+  },
+  "apps/web/scripts/check-landing.mjs": {
+    "mtime": 1794498215.305273,
+    "seen": 1794499554.7483692,
+    "ast_hash": "d60225a1044c6c40bad275b39619f0b9",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/plans/2026-11-12-prova-landing-3d.md": {
+    "mtime": 1794492090.4835582,
+    "seen": 1794494999.997251,
+    "ast_hash": "303fe51b773ff0db73176d9c1fe8e4db",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/specs/2026-11-12-prova-landing-3d-design.md": {
+    "mtime": 1794489529.1479876,
+    "seen": 1794491706.7070017,
+    "ast_hash": "76ed91b1b6aac016643c724672d97be7",
+    "semantic_hash": ""
+  },
+  ".taste-skill/build.json": {
+    "mtime": 1794492579.7476707,
+    "seen": 1794494998.604733,
+    "ast_hash": "5f847cada4f385e3b21b010217667962",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/OptGuidePredictionModels/GeolocationPermissions/2026.11.4.1604/_metadata/verified_contents.json": {
+    "mtime": 315532800.0,
+    "seen": 1794494998.604733,
+    "ast_hash": "74c468c9183122c4477271ac94849fe6",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/OptGuidePredictionModels/GeolocationPermissions/2026.11.4.1604/manifest.json": {
+    "mtime": 315532800.0,
+    "seen": 1794494998.604733,
+    "ast_hash": "fb1a599e08b9191ece70e2567ede5dfc",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/OptimizationGuideModelsManifest/1.20261018.2/_metadata/verified_contents.json": {
+    "mtime": 315532800.0,
+    "seen": 1794494998.604733,
+    "ast_hash": "5b44fa27bb01e29943da3fd7452fb153",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/OptimizationGuideModelsManifest/1.20261018.2/manifest.json": {
+    "mtime": 315532800.0,
+    "seen": 1794494998.604733,
+    "ast_hash": "caefca98267b2c829d40e3c9d350b7d9",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Subresource Filter/Unindexed Rules/9.73.1/_metadata/verified_contents.json": {
+    "mtime": 1792129848.0,
+    "seen": 1794494998.604733,
+    "ast_hash": "64fa35b7b028f8e33419eefb07f5bab5",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Subresource Filter/Unindexed Rules/9.73.1/manifest.json": {
+    "mtime": 1792129848.0,
+    "seen": 1794494998.604733,
+    "ast_hash": "31d993f559fcc4fc6f50c0dcc57a26ae",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/component_crx_cache/metadata.json": {
+    "mtime": 1794492692.0915549,
+    "seen": 1794494998.604733,
+    "ast_hash": "27e92c70a5c1699ee1e048109e292d83",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/extensions_crx_cache/metadata.json": {
+    "mtime": 1794492695.2194645,
+    "seen": 1794494998.604733,
+    "ast_hash": "2aa9e263ee3796d9ce358460a2451b4c",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate.json": {
+    "mtime": 1794494698.8593364,
+    "seen": 1794494998.604733,
+    "ast_hash": "dcb4996d5f4cf3c58d78fdb0682de2c5",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/report.json": {
+    "mtime": 1794494653.3942876,
+    "seen": 1794494998.604733,
+    "ast_hash": "ccc2e2f0c807a3a8c40c3e2e4df0770b",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/landing/gallery-card-texture.ts": {
+    "mtime": 1794493047.2903395,
+    "seen": 1794494998.8731904,
+    "ast_hash": "3921289359c4d2ce29c6ec0d296ab708",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/landing/hero-gallery-renderer.test.tsx": {
+    "mtime": 1794493459.7245133,
+    "seen": 1794494998.8746977,
+    "ast_hash": "b3599c06c840d5ef459fb714dd726e8c",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/final-desktop/sections.json": {
+    "mtime": 1794494074.284495,
+    "seen": 1794494999.0779002,
+    "ast_hash": "f6a7655772e176fef0434101e695359c",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/final-mobile/sections.json": {
+    "mtime": 1794494201.369277,
+    "seen": 1794494999.0779002,
+    "ast_hash": "9c809432ca09ff3584937d88c75057bc",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-1-desktop/sections.json": {
+    "mtime": 1794493551.498967,
+    "seen": 1794494999.0779002,
+    "ast_hash": "b6c30f874af0aac084caf26ee2721efd",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-1-mobile/sections.json": {
+    "mtime": 1794493708.702897,
+    "seen": 1794494999.0779002,
+    "ast_hash": "cb1bb4e206198e64e1e029f8658d9259",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-2-desktop/sections.json": {
+    "mtime": 1794493876.4322314,
+    "seen": 1794494999.0779002,
+    "ast_hash": "f2ada9c291421e57e04415e631503662",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/OptGuidePredictionModels/GeolocationPermissions/2026.11.4.1604/model_info.pb.txt": {
+    "mtime": 315532800.0,
+    "seen": 1794494999.9197917,
+    "ast_hash": "997a1427d6c4d06c93bb5e8c45dbf3b5",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Subresource Filter/Unindexed Rules/9.73.1/LICENSE.txt": {
+    "mtime": 1792129838.0,
+    "seen": 1794494999.9197917,
+    "ast_hash": "d33aaa5246e1ce0a94fa15ba0c407ae2",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/optimization_guide_model_store/24/E6DC4029A1E4B4C1/88C4C419C511AD59/enus_denylist_encoded_241007.txt": {
+    "mtime": 315532800.0,
+    "seen": 1794494999.9197917,
+    "ast_hash": "63824569761add10947939fea850309b",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/optimization_guide_model_store/24/E6DC4029A1E4B4C1/88C4C419C511AD59/vocab_en-us.txt": {
+    "mtime": 315532800.0,
+    "seen": 1794494999.9197917,
+    "ast_hash": "a5f6db880e69c38f63a0f96b74ed1aa1",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/rendered.html": {
+    "mtime": 1794494381.4113963,
+    "seen": 1794494999.9197917,
+    "ast_hash": "d39f419e19c7cc2bc0c499825ebb05ac",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/assessment-b.md": {
+    "mtime": 1794492770.1427436,
+    "seen": 1794494999.9661736,
+    "ast_hash": "d476de2a1864842dc9e40ff7da9f5cf0",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/brand-spec.md": {
+    "mtime": 1794492899.289508,
+    "seen": 1794494999.9661736,
+    "ast_hash": "d0da25a040eca16ea652633f619f210e",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/direction-approved.md": {
+    "mtime": 1794492899.0312414,
+    "seen": 1794494999.9661736,
+    "ast_hash": "9fe76133ed20cf809a64d559496aa011",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/plan.md": {
+    "mtime": 1794495904.4710815,
+    "seen": 1794495924.4516208,
+    "ast_hash": "0f8e25b08b3c6566fa402b10e3ef5662",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/polish-log.md": {
+    "mtime": 1794495567.1566184,
+    "seen": 1794495924.4516208,
+    "ast_hash": "a5c272ca565b081c47f19f8d6001550d",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/aghbiahbpaijignceidepookljebhfak/Icons/128.png": {
+    "mtime": 1794492685.56272,
+    "seen": 1794495000.697099,
+    "ast_hash": "4d6718d1d2454b28eb57e77a0b453f03",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/aghbiahbpaijignceidepookljebhfak/Icons/192.png": {
+    "mtime": 1794492685.5677419,
+    "seen": 1794495000.697099,
+    "ast_hash": "b9a97c31f96686dadf876b063fcb9371",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/aghbiahbpaijignceidepookljebhfak/Icons/256.png": {
+    "mtime": 1794492685.5806684,
+    "seen": 1794495000.697099,
+    "ast_hash": "d2695f49e72d99213761bf869e97e895",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/aghbiahbpaijignceidepookljebhfak/Icons/32.png": {
+    "mtime": 1794492685.5535886,
+    "seen": 1794495000.697099,
+    "ast_hash": "c50a16207e11eac0a53a115fcf3b051f",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/aghbiahbpaijignceidepookljebhfak/Icons/48.png": {
+    "mtime": 1794492685.554587,
+    "seen": 1794495000.697099,
+    "ast_hash": "db7d1fef456b4f5602fd843e804ea04a",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/aghbiahbpaijignceidepookljebhfak/Icons/64.png": {
+    "mtime": 1794492685.5558894,
+    "seen": 1794495000.697099,
+    "ast_hash": "2d4e8b7ba69ba8a6801b7139cb7facd3",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/aghbiahbpaijignceidepookljebhfak/Icons/96.png": {
+    "mtime": 1794492685.5582032,
+    "seen": 1794495000.697099,
+    "ast_hash": "c7a07ac785598ddf0873b82f02fa0391",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/aghbiahbpaijignceidepookljebhfak/Trusted Icons/Icons/128.png": {
+    "mtime": 1794492685.5917492,
+    "seen": 1794495000.697099,
+    "ast_hash": "4d6718d1d2454b28eb57e77a0b453f03",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/aghbiahbpaijignceidepookljebhfak/Trusted Icons/Icons/192.png": {
+    "mtime": 1794492685.5972815,
+    "seen": 1794495000.697099,
+    "ast_hash": "b9a97c31f96686dadf876b063fcb9371",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/aghbiahbpaijignceidepookljebhfak/Trusted Icons/Icons/256.png": {
+    "mtime": 1794492685.6104834,
+    "seen": 1794495000.697099,
+    "ast_hash": "d2695f49e72d99213761bf869e97e895",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/aghbiahbpaijignceidepookljebhfak/Trusted Icons/Icons/32.png": {
+    "mtime": 1794492685.582671,
+    "seen": 1794495000.697099,
+    "ast_hash": "c50a16207e11eac0a53a115fcf3b051f",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/aghbiahbpaijignceidepookljebhfak/Trusted Icons/Icons/48.png": {
+    "mtime": 1794492685.5840921,
+    "seen": 1794495000.697099,
+    "ast_hash": "db7d1fef456b4f5602fd843e804ea04a",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/aghbiahbpaijignceidepookljebhfak/Trusted Icons/Icons/64.png": {
+    "mtime": 1794492685.585104,
+    "seen": 1794495000.697099,
+    "ast_hash": "2d4e8b7ba69ba8a6801b7139cb7facd3",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/aghbiahbpaijignceidepookljebhfak/Trusted Icons/Icons/96.png": {
+    "mtime": 1794492685.5881069,
+    "seen": 1794495000.697099,
+    "ast_hash": "c7a07ac785598ddf0873b82f02fa0391",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/agimnkijcaahngcdmfeangaknmldooml/Icons/128.png": {
+    "mtime": 1794492685.809868,
+    "seen": 1794495000.697099,
+    "ast_hash": "8a5c8fbf7b03f3247dde95c8834abe99",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/agimnkijcaahngcdmfeangaknmldooml/Icons/192.png": {
+    "mtime": 1794492685.8128672,
+    "seen": 1794495000.697099,
+    "ast_hash": "48db912e1656fdbc289c704fbdf1f37a",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/agimnkijcaahngcdmfeangaknmldooml/Icons/256.png": {
+    "mtime": 1794492685.824027,
+    "seen": 1794495000.697099,
+    "ast_hash": "42e1c8f772479e7e6d46a8420a0b5476",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/agimnkijcaahngcdmfeangaknmldooml/Icons/32.png": {
+    "mtime": 1794492685.7973337,
+    "seen": 1794495000.697099,
+    "ast_hash": "e4847d3a4975d5ebf607098e345de0b6",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/agimnkijcaahngcdmfeangaknmldooml/Icons/48.png": {
+    "mtime": 1794492685.7993321,
+    "seen": 1794495000.697099,
+    "ast_hash": "f43720c23db7a78076bd96cbd8695fb5",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/agimnkijcaahngcdmfeangaknmldooml/Icons/64.png": {
+    "mtime": 1794492685.8003314,
+    "seen": 1794495000.697099,
+    "ast_hash": "11bd4fb05e4d3ac9d62a62e9482d3208",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/agimnkijcaahngcdmfeangaknmldooml/Icons/96.png": {
+    "mtime": 1794492685.8038583,
+    "seen": 1794495000.697099,
+    "ast_hash": "a582e127fc4ec2578f4b3720aa7ee6f0",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/agimnkijcaahngcdmfeangaknmldooml/Trusted Icons/Icons/128.png": {
+    "mtime": 1794492685.838565,
+    "seen": 1794495000.697099,
+    "ast_hash": "8a5c8fbf7b03f3247dde95c8834abe99",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/agimnkijcaahngcdmfeangaknmldooml/Trusted Icons/Icons/192.png": {
+    "mtime": 1794492685.8415637,
+    "seen": 1794495000.697099,
+    "ast_hash": "48db912e1656fdbc289c704fbdf1f37a",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/agimnkijcaahngcdmfeangaknmldooml/Trusted Icons/Icons/256.png": {
+    "mtime": 1794492685.8526747,
+    "seen": 1794495000.697099,
+    "ast_hash": "42e1c8f772479e7e6d46a8420a0b5476",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/agimnkijcaahngcdmfeangaknmldooml/Trusted Icons/Icons/32.png": {
+    "mtime": 1794492685.8270352,
+    "seen": 1794495000.697099,
+    "ast_hash": "e4847d3a4975d5ebf607098e345de0b6",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/agimnkijcaahngcdmfeangaknmldooml/Trusted Icons/Icons/48.png": {
+    "mtime": 1794492685.8280342,
+    "seen": 1794495000.697099,
+    "ast_hash": "f43720c23db7a78076bd96cbd8695fb5",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/agimnkijcaahngcdmfeangaknmldooml/Trusted Icons/Icons/64.png": {
+    "mtime": 1794492685.8300366,
+    "seen": 1794495000.697099,
+    "ast_hash": "11bd4fb05e4d3ac9d62a62e9482d3208",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/agimnkijcaahngcdmfeangaknmldooml/Trusted Icons/Icons/96.png": {
+    "mtime": 1794492685.8335552,
+    "seen": 1794495000.697099,
+    "ast_hash": "a582e127fc4ec2578f4b3720aa7ee6f0",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fhihpiojkbmbpdjeoajapmgkhlnakfjf/Icons/128.png": {
+    "mtime": 1794492685.6436787,
+    "seen": 1794495000.697099,
+    "ast_hash": "b4d3e1915751a4baace955649591e9e9",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fhihpiojkbmbpdjeoajapmgkhlnakfjf/Icons/192.png": {
+    "mtime": 1794492685.6476789,
+    "seen": 1794495000.697099,
+    "ast_hash": "c020e6448fb4e4a5fb27cf1b6253ef82",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fhihpiojkbmbpdjeoajapmgkhlnakfjf/Icons/256.png": {
+    "mtime": 1794492685.6567223,
+    "seen": 1794495000.697099,
+    "ast_hash": "4bb4e1440bd21c3fb2b524e24cfa91d5",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fhihpiojkbmbpdjeoajapmgkhlnakfjf/Icons/32.png": {
+    "mtime": 1794492685.633948,
+    "seen": 1794495000.697099,
+    "ast_hash": "14e11a6083d7dc28e62941e4d357296a",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fhihpiojkbmbpdjeoajapmgkhlnakfjf/Icons/48.png": {
+    "mtime": 1794492685.635959,
+    "seen": 1794495000.697099,
+    "ast_hash": "0b08a30e8d8177c9eb4d29e0a7b8b2c5",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fhihpiojkbmbpdjeoajapmgkhlnakfjf/Icons/64.png": {
+    "mtime": 1794492685.6369581,
+    "seen": 1794495000.697099,
+    "ast_hash": "eec53528b1feede3c1c5fdd61576bb71",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fhihpiojkbmbpdjeoajapmgkhlnakfjf/Icons/96.png": {
+    "mtime": 1794492685.6399572,
+    "seen": 1794495000.697099,
+    "ast_hash": "55ff94ecef85bcda19d583cbee44e063",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fhihpiojkbmbpdjeoajapmgkhlnakfjf/Trusted Icons/Icons/128.png": {
+    "mtime": 1794492685.667223,
+    "seen": 1794495000.697099,
+    "ast_hash": "b4d3e1915751a4baace955649591e9e9",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fhihpiojkbmbpdjeoajapmgkhlnakfjf/Trusted Icons/Icons/192.png": {
+    "mtime": 1794492685.6717463,
+    "seen": 1794495000.697099,
+    "ast_hash": "c020e6448fb4e4a5fb27cf1b6253ef82",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fhihpiojkbmbpdjeoajapmgkhlnakfjf/Trusted Icons/Icons/256.png": {
+    "mtime": 1794492685.6815965,
+    "seen": 1794495000.697099,
+    "ast_hash": "4bb4e1440bd21c3fb2b524e24cfa91d5",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fhihpiojkbmbpdjeoajapmgkhlnakfjf/Trusted Icons/Icons/32.png": {
+    "mtime": 1794492685.6596987,
+    "seen": 1794495000.697099,
+    "ast_hash": "14e11a6083d7dc28e62941e4d357296a",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fhihpiojkbmbpdjeoajapmgkhlnakfjf/Trusted Icons/Icons/48.png": {
+    "mtime": 1794492685.6606991,
+    "seen": 1794495000.697099,
+    "ast_hash": "0b08a30e8d8177c9eb4d29e0a7b8b2c5",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fhihpiojkbmbpdjeoajapmgkhlnakfjf/Trusted Icons/Icons/64.png": {
+    "mtime": 1794492685.661698,
+    "seen": 1794495000.697099,
+    "ast_hash": "eec53528b1feede3c1c5fdd61576bb71",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fhihpiojkbmbpdjeoajapmgkhlnakfjf/Trusted Icons/Icons/96.png": {
+    "mtime": 1794492685.66321,
+    "seen": 1794495000.697099,
+    "ast_hash": "55ff94ecef85bcda19d583cbee44e063",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fmgjjmmmlfnkbppncabfkddbjimcfncm/Icons/128.png": {
+    "mtime": 1794492685.385625,
+    "seen": 1794495000.697099,
+    "ast_hash": "0b21559ca3747caea5341359e605fbfa",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fmgjjmmmlfnkbppncabfkddbjimcfncm/Icons/192.png": {
+    "mtime": 1794492685.3890452,
+    "seen": 1794495000.697099,
+    "ast_hash": "9daabb9829c620d1ced3823c9b07eefd",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fmgjjmmmlfnkbppncabfkddbjimcfncm/Icons/256.png": {
+    "mtime": 1794492685.396126,
+    "seen": 1794495000.697099,
+    "ast_hash": "10c383e1344517c2894e2510e579f588",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fmgjjmmmlfnkbppncabfkddbjimcfncm/Icons/32.png": {
+    "mtime": 1794492685.3776011,
+    "seen": 1794495000.697099,
+    "ast_hash": "5b31d7ccd2804182dc992921f773b426",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fmgjjmmmlfnkbppncabfkddbjimcfncm/Icons/48.png": {
+    "mtime": 1794492685.3790116,
+    "seen": 1794495000.697099,
+    "ast_hash": "e76bdb13919d0feb56b3d39175123285",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fmgjjmmmlfnkbppncabfkddbjimcfncm/Icons/64.png": {
+    "mtime": 1794492685.380029,
+    "seen": 1794495000.697099,
+    "ast_hash": "fbefdebb9ca26f364f6e6ddf21ab5ff8",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fmgjjmmmlfnkbppncabfkddbjimcfncm/Icons/96.png": {
+    "mtime": 1794492685.382901,
+    "seen": 1794495000.697099,
+    "ast_hash": "2f03f586a232e6b7be57f550da5a9ee7",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fmgjjmmmlfnkbppncabfkddbjimcfncm/Trusted Icons/Icons/128.png": {
+    "mtime": 1794492685.407775,
+    "seen": 1794495000.697099,
+    "ast_hash": "0b21559ca3747caea5341359e605fbfa",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fmgjjmmmlfnkbppncabfkddbjimcfncm/Trusted Icons/Icons/192.png": {
+    "mtime": 1794492685.4112945,
+    "seen": 1794495000.697099,
+    "ast_hash": "9daabb9829c620d1ced3823c9b07eefd",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fmgjjmmmlfnkbppncabfkddbjimcfncm/Trusted Icons/Icons/256.png": {
+    "mtime": 1794492685.4200814,
+    "seen": 1794495000.697099,
+    "ast_hash": "10c383e1344517c2894e2510e579f588",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fmgjjmmmlfnkbppncabfkddbjimcfncm/Trusted Icons/Icons/32.png": {
+    "mtime": 1794492685.3993242,
+    "seen": 1794495000.697099,
+    "ast_hash": "5b31d7ccd2804182dc992921f773b426",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fmgjjmmmlfnkbppncabfkddbjimcfncm/Trusted Icons/Icons/48.png": {
+    "mtime": 1794492685.4003375,
+    "seen": 1794495000.697099,
+    "ast_hash": "e76bdb13919d0feb56b3d39175123285",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fmgjjmmmlfnkbppncabfkddbjimcfncm/Trusted Icons/Icons/64.png": {
+    "mtime": 1794492685.4013383,
+    "seen": 1794495000.697099,
+    "ast_hash": "fbefdebb9ca26f364f6e6ddf21ab5ff8",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/fmgjjmmmlfnkbppncabfkddbjimcfncm/Trusted Icons/Icons/96.png": {
+    "mtime": 1794492685.4037488,
+    "seen": 1794495000.697099,
+    "ast_hash": "2f03f586a232e6b7be57f550da5a9ee7",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/kefjledonklijopmnomlcbpllchaibag/Icons/128.png": {
+    "mtime": 1794492685.7136824,
+    "seen": 1794495000.697099,
+    "ast_hash": "f2c27ef66940b4d73cc837bafe3f67b6",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/kefjledonklijopmnomlcbpllchaibag/Icons/192.png": {
+    "mtime": 1794492685.7186854,
+    "seen": 1794495000.697099,
+    "ast_hash": "81bcef6b5161393cb5507ab50c8b1c4b",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/kefjledonklijopmnomlcbpllchaibag/Icons/256.png": {
+    "mtime": 1794492685.7330227,
+    "seen": 1794495000.697099,
+    "ast_hash": "c295411d013831918e5d19fda4d3e952",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/kefjledonklijopmnomlcbpllchaibag/Icons/32.png": {
+    "mtime": 1794492685.7026584,
+    "seen": 1794495000.697099,
+    "ast_hash": "c3c0e9226bbafa8b88331e2cdc6db002",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/kefjledonklijopmnomlcbpllchaibag/Icons/48.png": {
+    "mtime": 1794492685.7037039,
+    "seen": 1794495000.697099,
+    "ast_hash": "ce64def504a75b4539bcc58bed7b6809",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/kefjledonklijopmnomlcbpllchaibag/Icons/64.png": {
+    "mtime": 1794492685.70571,
+    "seen": 1794495000.697099,
+    "ast_hash": "45ab13054ed283fd4889a126a8b6d4d8",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/kefjledonklijopmnomlcbpllchaibag/Icons/96.png": {
+    "mtime": 1794492685.7081695,
+    "seen": 1794495000.697099,
+    "ast_hash": "dda841f0e1fcb4ab18aabc62c5bd1a20",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/kefjledonklijopmnomlcbpllchaibag/Trusted Icons/Icons/128.png": {
+    "mtime": 1794492685.7467618,
+    "seen": 1794495000.697099,
+    "ast_hash": "f2c27ef66940b4d73cc837bafe3f67b6",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/kefjledonklijopmnomlcbpllchaibag/Trusted Icons/Icons/192.png": {
+    "mtime": 1794492685.752799,
+    "seen": 1794495000.697099,
+    "ast_hash": "81bcef6b5161393cb5507ab50c8b1c4b",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/kefjledonklijopmnomlcbpllchaibag/Trusted Icons/Icons/256.png": {
+    "mtime": 1794492685.7689846,
+    "seen": 1794495000.697099,
+    "ast_hash": "c295411d013831918e5d19fda4d3e952",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/kefjledonklijopmnomlcbpllchaibag/Trusted Icons/Icons/32.png": {
+    "mtime": 1794492685.7360413,
+    "seen": 1794495000.697099,
+    "ast_hash": "c3c0e9226bbafa8b88331e2cdc6db002",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/kefjledonklijopmnomlcbpllchaibag/Trusted Icons/Icons/48.png": {
+    "mtime": 1794492685.7380412,
+    "seen": 1794495000.697099,
+    "ast_hash": "ce64def504a75b4539bcc58bed7b6809",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/kefjledonklijopmnomlcbpllchaibag/Trusted Icons/Icons/64.png": {
+    "mtime": 1794492685.739084,
+    "seen": 1794495000.697099,
+    "ast_hash": "45ab13054ed283fd4889a126a8b6d4d8",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/kefjledonklijopmnomlcbpllchaibag/Trusted Icons/Icons/96.png": {
+    "mtime": 1794492685.7427447,
+    "seen": 1794495000.697099,
+    "ast_hash": "dda841f0e1fcb4ab18aabc62c5bd1a20",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/mpnpojknpmmopombnjdcgaaiekajbnjb/Icons/128.png": {
+    "mtime": 1794492685.454385,
+    "seen": 1794495000.697099,
+    "ast_hash": "45ab3b1c9bbf2721e1069ac8ba4f37a9",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/mpnpojknpmmopombnjdcgaaiekajbnjb/Icons/192.png": {
+    "mtime": 1794492685.4593925,
+    "seen": 1794495000.697099,
+    "ast_hash": "ee998f313ad58825e9768d077bc802ba",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/mpnpojknpmmopombnjdcgaaiekajbnjb/Icons/256.png": {
+    "mtime": 1794492685.4704864,
+    "seen": 1794495000.697099,
+    "ast_hash": "98a1ab521b60f0039a818f186855fadd",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/mpnpojknpmmopombnjdcgaaiekajbnjb/Icons/32.png": {
+    "mtime": 1794492685.445225,
+    "seen": 1794495000.697099,
+    "ast_hash": "b1f7b1594a50ffdf2af90b916818c3c0",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/mpnpojknpmmopombnjdcgaaiekajbnjb/Icons/48.png": {
+    "mtime": 1794492685.4462237,
+    "seen": 1794495000.697099,
+    "ast_hash": "db566e2b44a2c1422ddf8cd7e1ac09b5",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/mpnpojknpmmopombnjdcgaaiekajbnjb/Icons/64.png": {
+    "mtime": 1794492685.4482226,
+    "seen": 1794495000.697099,
+    "ast_hash": "418ed11baaff1f12b0316c5c6b9c92af",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/mpnpojknpmmopombnjdcgaaiekajbnjb/Icons/96.png": {
+    "mtime": 1794492685.450862,
+    "seen": 1794495000.697099,
+    "ast_hash": "a35361ac5f677ed4d47efbbee2ce6d60",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/mpnpojknpmmopombnjdcgaaiekajbnjb/Trusted Icons/Icons/128.png": {
+    "mtime": 1794492685.4824483,
+    "seen": 1794495000.697099,
+    "ast_hash": "45ab3b1c9bbf2721e1069ac8ba4f37a9",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/mpnpojknpmmopombnjdcgaaiekajbnjb/Trusted Icons/Icons/192.png": {
+    "mtime": 1794492685.4878418,
+    "seen": 1794495000.697099,
+    "ast_hash": "ee998f313ad58825e9768d077bc802ba",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/mpnpojknpmmopombnjdcgaaiekajbnjb/Trusted Icons/Icons/256.png": {
+    "mtime": 1794492685.5027559,
+    "seen": 1794495000.697099,
+    "ast_hash": "98a1ab521b60f0039a818f186855fadd",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/mpnpojknpmmopombnjdcgaaiekajbnjb/Trusted Icons/Icons/32.png": {
+    "mtime": 1794492685.47271,
+    "seen": 1794495000.697099,
+    "ast_hash": "b1f7b1594a50ffdf2af90b916818c3c0",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/mpnpojknpmmopombnjdcgaaiekajbnjb/Trusted Icons/Icons/48.png": {
+    "mtime": 1794492685.474722,
+    "seen": 1794495000.697099,
+    "ast_hash": "db566e2b44a2c1422ddf8cd7e1ac09b5",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/mpnpojknpmmopombnjdcgaaiekajbnjb/Trusted Icons/Icons/64.png": {
+    "mtime": 1794492685.4757297,
+    "seen": 1794495000.697099,
+    "ast_hash": "418ed11baaff1f12b0316c5c6b9c92af",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/mpnpojknpmmopombnjdcgaaiekajbnjb/Trusted Icons/Icons/96.png": {
+    "mtime": 1794492685.479037,
+    "seen": 1794495000.697099,
+    "ast_hash": "a35361ac5f677ed4d47efbbee2ce6d60",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/pommaclcbfghclhalboakcipcmmndhcj/Icons/128.png": {
+    "mtime": 1794492685.8855665,
+    "seen": 1794495000.697099,
+    "ast_hash": "442e70a4876f0efb53ca6a8a38fdf617",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/pommaclcbfghclhalboakcipcmmndhcj/Icons/192.png": {
+    "mtime": 1794492685.88857,
+    "seen": 1794495000.697099,
+    "ast_hash": "3b9fd7fa846b9d9a5cdee0a5b975ca20",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/pommaclcbfghclhalboakcipcmmndhcj/Icons/256.png": {
+    "mtime": 1794492685.8957367,
+    "seen": 1794495000.697099,
+    "ast_hash": "c1e5541bb448e13f31774db3cd8bace9",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/pommaclcbfghclhalboakcipcmmndhcj/Icons/32.png": {
+    "mtime": 1794492685.8773644,
+    "seen": 1794495000.697099,
+    "ast_hash": "1b7822ea3fade00be4ebb7fa00229685",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/pommaclcbfghclhalboakcipcmmndhcj/Icons/48.png": {
+    "mtime": 1794492685.8783698,
+    "seen": 1794495000.697099,
+    "ast_hash": "1aa8c008ec6fbf48b81eae8ac95bc127",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/pommaclcbfghclhalboakcipcmmndhcj/Icons/64.png": {
+    "mtime": 1794492685.8793716,
+    "seen": 1794495000.697099,
+    "ast_hash": "77c1d493fe1e7d70cd12e5cf38c13ab6",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/pommaclcbfghclhalboakcipcmmndhcj/Icons/96.png": {
+    "mtime": 1794492685.8815289,
+    "seen": 1794495000.697099,
+    "ast_hash": "75760ee744059b7640d25f2344902257",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/pommaclcbfghclhalboakcipcmmndhcj/Trusted Icons/Icons/128.png": {
+    "mtime": 1794492685.904505,
+    "seen": 1794495000.697099,
+    "ast_hash": "442e70a4876f0efb53ca6a8a38fdf617",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/pommaclcbfghclhalboakcipcmmndhcj/Trusted Icons/Icons/192.png": {
+    "mtime": 1794492685.9075148,
+    "seen": 1794495000.697099,
+    "ast_hash": "3b9fd7fa846b9d9a5cdee0a5b975ca20",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/pommaclcbfghclhalboakcipcmmndhcj/Trusted Icons/Icons/256.png": {
+    "mtime": 1794492685.914968,
+    "seen": 1794495000.697099,
+    "ast_hash": "c1e5541bb448e13f31774db3cd8bace9",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/pommaclcbfghclhalboakcipcmmndhcj/Trusted Icons/Icons/32.png": {
+    "mtime": 1794492685.8977363,
+    "seen": 1794495000.697099,
+    "ast_hash": "1b7822ea3fade00be4ebb7fa00229685",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/pommaclcbfghclhalboakcipcmmndhcj/Trusted Icons/Icons/48.png": {
+    "mtime": 1794492685.898928,
+    "seen": 1794495000.697099,
+    "ast_hash": "1aa8c008ec6fbf48b81eae8ac95bc127",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/pommaclcbfghclhalboakcipcmmndhcj/Trusted Icons/Icons/64.png": {
+    "mtime": 1794492685.8999414,
+    "seen": 1794495000.697099,
+    "ast_hash": "77c1d493fe1e7d70cd12e5cf38c13ab6",
+    "semantic_hash": ""
+  },
+  ".taste-skill/chrome-gallery/Default/Web Applications/Manifest Resources/pommaclcbfghclhalboakcipcmmndhcj/Trusted Icons/Icons/96.png": {
+    "mtime": 1794492685.901484,
+    "seen": 1794495000.697099,
+    "ast_hash": "75760ee744059b7640d25f2344902257",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-01-button-styles.jpg": {
+    "mtime": 1794494535.4755588,
+    "seen": 1794495000.697099,
+    "ast_hash": "362ea22e7ea11133f5f5e8a95d088342",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-02-button-styles.jpg": {
+    "mtime": 1794494535.5050051,
+    "seen": 1794495000.697099,
+    "ast_hash": "43823e44482a791237e0d2e789b5d345",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-03-button-styles.jpg": {
+    "mtime": 1794494535.530622,
+    "seen": 1794495000.697099,
+    "ast_hash": "5d4ab22ba3151525e70aae6256937856",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-04-centre-axis.jpg": {
+    "mtime": 1794494535.5486999,
+    "seen": 1794495000.697099,
+    "ast_hash": "bd9b31832a0b48199a2ad9ee22e1dfbe",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-05-centre-axis.jpg": {
+    "mtime": 1794494535.6189907,
+    "seen": 1794495000.697099,
+    "ast_hash": "a66596a726a97ba84a39e07d2fa6f636",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-06-links.jpg": {
+    "mtime": 1794494535.6305146,
+    "seen": 1794495000.697099,
+    "ast_hash": "105bf7b81fe635c504aca10d5b666c76",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-07-links.jpg": {
+    "mtime": 1794494535.6549277,
+    "seen": 1794495000.697099,
+    "ast_hash": "5304132651c7580cd2de444bd6ce16f8",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-08-overlap-text.jpg": {
+    "mtime": 1794494535.6784813,
+    "seen": 1794495000.697099,
+    "ast_hash": "f44051c2938e5a1cf20db27f16265e83",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-09-same-action.jpg": {
+    "mtime": 1794494535.7025168,
+    "seen": 1794495000.697099,
+    "ast_hash": "07fbcad67f1da4009422eb557d85f67f",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-10-same-action.jpg": {
+    "mtime": 1794494535.7253692,
+    "seen": 1794495000.697099,
+    "ast_hash": "726d8c66af23a729f03853f0b2a491f1",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-11-copy-buttons.jpg": {
+    "mtime": 1794494535.736917,
+    "seen": 1794495000.697099,
+    "ast_hash": "69291b76d6d398a0069f8eae92d020b9",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-12-off-grid.jpg": {
+    "mtime": 1794494535.7592084,
+    "seen": 1794495000.697099,
+    "ast_hash": "970b0102ba0454a4b05f9f0a5ebb63df",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-13-centre-axis.jpg": {
+    "mtime": 1794494535.786324,
+    "seen": 1794495000.697099,
+    "ast_hash": "1c4ec6c8d2da3545e294546eb6abde54",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-14-centre-axis.jpg": {
+    "mtime": 1794494535.8228395,
+    "seen": 1794495000.697099,
+    "ast_hash": "9d539ada1ffb24ff11873c655ec07795",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-15-centre-axis.jpg": {
+    "mtime": 1794494535.8543847,
+    "seen": 1794495000.697099,
+    "ast_hash": "2fe5116c64ff58f956f3e84d470937e4",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-16-links.jpg": {
+    "mtime": 1794494535.878012,
+    "seen": 1794495000.697099,
+    "ast_hash": "272814ac241130e5bc160452d6793fd5",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-17-nav-labels.jpg": {
+    "mtime": 1794494535.8885593,
+    "seen": 1794495000.697099,
+    "ast_hash": "cc16c937aa645372f8ed82d1a3720097",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-18-nav-labels.jpg": {
+    "mtime": 1794494535.9075615,
+    "seen": 1794495000.697099,
+    "ast_hash": "37105d59a0bee50be01a547ce8863553",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-19-nav-labels.jpg": {
+    "mtime": 1794494535.9164927,
+    "seen": 1794495000.697099,
+    "ast_hash": "1f6331b0d41696bd4cbb9843359aaeb4",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-20-empty-area.jpg": {
+    "mtime": 1794494535.9481332,
+    "seen": 1794495000.697099,
+    "ast_hash": "e65441f5a2a94a6c172d15fcb2f0b899",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-21-section-gaps.jpg": {
+    "mtime": 1794494535.9644287,
+    "seen": 1794495000.697099,
+    "ast_hash": "2706383c9e1500aadae053f6374930ad",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-22-grounds.jpg": {
+    "mtime": 1794494535.9844587,
+    "seen": 1794495000.697099,
+    "ast_hash": "8a02039483325a3c73ec62167f964ba8",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-23-visual-caption.jpg": {
+    "mtime": 1794494536.0132847,
+    "seen": 1794495000.697099,
+    "ast_hash": "35610b380dd2599fd95227d78dc228af",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-24-visual-caption.jpg": {
+    "mtime": 1794494536.0422752,
+    "seen": 1794495000.697099,
+    "ast_hash": "f42e464216b4e28edbe7183edc8e383b",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-25-no-visual.jpg": {
+    "mtime": 1794494536.0629778,
+    "seen": 1794495000.697099,
+    "ast_hash": "1e24f1a3542a8de9ef1e25e12d41c43f",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-26-copy-headings.jpg": {
+    "mtime": 1794494536.0720737,
+    "seen": 1794495000.697099,
+    "ast_hash": "543f3643c2e68677ef0402091d4bd9ae",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-27-heading-scale.jpg": {
+    "mtime": 1794494536.0915415,
+    "seen": 1794495000.697099,
+    "ast_hash": "5a6dc3baf3c541a568528156df2e11f4",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-28-heading-scale.jpg": {
+    "mtime": 1794494536.0999343,
+    "seen": 1794495000.697099,
+    "ast_hash": "523c52af905b6557e781ca45d8038b41",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-29-heading-scale.jpg": {
+    "mtime": 1794494536.1094508,
+    "seen": 1794495000.697099,
+    "ast_hash": "7acacdc75f803a678201dff667f3ec00",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-30-text-contrast.jpg": {
+    "mtime": 1794494536.1196623,
+    "seen": 1794495000.697099,
+    "ast_hash": "2f7c946d186bb1d3f1d2f612565a14ed",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-31-section-gaps.jpg": {
+    "mtime": 1794494536.1296906,
+    "seen": 1794495000.697099,
+    "ast_hash": "2b04bb77a63d1ffd4cdd1328e1dfefce",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-32-no-visual.jpg": {
+    "mtime": 1794494536.1687403,
+    "seen": 1794495000.697099,
+    "ast_hash": "cca1652f1c36cf5b0f634c7b767d627e",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-33-tilt.jpg": {
+    "mtime": 1794494536.1757827,
+    "seen": 1794495000.697099,
+    "ast_hash": "fb242b3220c2809c8fe5a4b1f3ec66f4",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-34-text-contrast.jpg": {
+    "mtime": 1794494536.1902947,
+    "seen": 1794495000.697099,
+    "ast_hash": "bbf8bb1c3e5a88c6644d787b62113cfe",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-35-same-action.jpg": {
+    "mtime": 1794494536.2044044,
+    "seen": 1794495000.697099,
+    "ast_hash": "e9192ac8f6eb6f30cca240d47a8aee36",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-36-copy-headings.jpg": {
+    "mtime": 1794494536.22875,
+    "seen": 1794495000.697099,
+    "ast_hash": "857e60bc8a831b40347b405ca7339ad0",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-37-orphan.jpg": {
+    "mtime": 1794494536.2392828,
+    "seen": 1794495000.697099,
+    "ast_hash": "709024d264fedd576b4cc2d1a3edf6c3",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-38-copy-length.jpg": {
+    "mtime": 1794494536.2608337,
+    "seen": 1794495000.697099,
+    "ast_hash": "cca1652f1c36cf5b0f634c7b767d627e",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-39-no-visual.jpg": {
+    "mtime": 1794494536.2803473,
+    "seen": 1794495000.697099,
+    "ast_hash": "1638f83e0a466c6be1b33c4a7bfe4346",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-40-one-screen.jpg": {
+    "mtime": 1794494536.2997532,
+    "seen": 1794495000.697099,
+    "ast_hash": "e4c346330f43259052c40ccc47b5f84f",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-41-no-visual.jpg": {
+    "mtime": 1794494536.3243616,
+    "seen": 1794495000.697099,
+    "ast_hash": "3805350c7c64c380891b6cb7544d160c",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-42-top-stagger.jpg": {
+    "mtime": 1794494536.3323667,
+    "seen": 1794495000.697099,
+    "ast_hash": "c6a861ed7b3e3c96f90705859a21c564",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-43-text-contrast.jpg": {
+    "mtime": 1794494536.342147,
+    "seen": 1794495000.697099,
+    "ast_hash": "4c6bc70374cb130e7ccbd50d480b2563",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-44-same-action.jpg": {
+    "mtime": 1794494536.3586805,
+    "seen": 1794495000.697099,
+    "ast_hash": "47d3b3a35e450882fc7771078c6706e7",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-45-link-styles.jpg": {
+    "mtime": 1794494536.3660665,
+    "seen": 1794495000.697099,
+    "ast_hash": "66e9e9f08fe6f2a93ee6ba04aa99ad97",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-46-pinned.jpg": {
+    "mtime": 1794494536.3917596,
+    "seen": 1794495000.697099,
+    "ast_hash": "104b1239817e0571a83d1e4aee3deca2",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-47-focus-visible.jpg": {
+    "mtime": 1794494536.4145947,
+    "seen": 1794495000.697099,
+    "ast_hash": "17cdc06d7c641993e8b7b4799a2037bd",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-48-focus-visible.jpg": {
+    "mtime": 1794494536.4421222,
+    "seen": 1794495000.697099,
+    "ast_hash": "0384c173ea2083ede6b6d884ba95f80c",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-49-focus-visible.jpg": {
+    "mtime": 1794494536.4655795,
+    "seen": 1794495000.697099,
+    "ast_hash": "278f9f7ea59ca3548514aedf24a80c41",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-50-focus-visible.jpg": {
+    "mtime": 1794494536.4860504,
+    "seen": 1794495000.697099,
+    "ast_hash": "fb4fda5fddd11024a3cdc23bcf5dfb25",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-nojs-01-hidden-content.jpg": {
+    "mtime": 1794494558.8833725,
+    "seen": 1794495000.697099,
+    "ast_hash": "9cfb39571aa6486e1f19389e5a320628",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-rhythm-01-hero-screen.jpg": {
+    "mtime": 1794494572.651288,
+    "seen": 1794495000.697099,
+    "ast_hash": "d95ebb4a103e0f94a8f9f57599298ad4",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-rhythm-02-section-height.jpg": {
+    "mtime": 1794494573.0993614,
+    "seen": 1794495000.697099,
+    "ast_hash": "686c640e7d05b4769e038c7ae9fe1e87",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-rhythm-03-one-section.jpg": {
+    "mtime": 1794494573.5422375,
+    "seen": 1794495000.697099,
+    "ast_hash": "cbd70b415300a3894985d9ee9d73b658",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-rhythm-04-one-heading.jpg": {
+    "mtime": 1794494573.9773092,
+    "seen": 1794495000.697099,
+    "ast_hash": "5e270ba631060ada8887b1846edf93e9",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-rhythm-05-container-edges.jpg": {
+    "mtime": 1794494574.6298833,
+    "seen": 1794495000.697099,
+    "ast_hash": "361887a3f8f1a05d3281e652730ab0b1",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-rhythm-06-split-pair.jpg": {
+    "mtime": 1794494574.674677,
+    "seen": 1794495000.697099,
+    "ast_hash": "ff13638ff47c1b3c64263d1afb6faf5f",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-rhythm-07-section-air.jpg": {
+    "mtime": 1794494574.7079687,
+    "seen": 1794495000.697099,
+    "ast_hash": "3170c507ac2b111bc07ceb468d53a126",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/1440-rhythm-08-row-lines.jpg": {
+    "mtime": 1794494574.7407851,
+    "seen": 1794495000.697099,
+    "ast_hash": "4ee9210fec9d19e85ea999816e692452",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-01-overlap-text.jpg": {
+    "mtime": 1794494607.476925,
+    "seen": 1794495000.697099,
+    "ast_hash": "22e504f68669eab32d94da791942316b",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-02-button-styles.jpg": {
+    "mtime": 1794494607.4884505,
+    "seen": 1794495000.697099,
+    "ast_hash": "02f328a75b056dee448a230c89295ad5",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-03-same-action.jpg": {
+    "mtime": 1794494607.4989629,
+    "seen": 1794495000.697099,
+    "ast_hash": "02f328a75b056dee448a230c89295ad5",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-04-centre-axis.jpg": {
+    "mtime": 1794494607.5136876,
+    "seen": 1794495000.697099,
+    "ast_hash": "b2753377d1a456bb1e4e57a0f88e55a1",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-05-centre-axis.jpg": {
+    "mtime": 1794494607.5338163,
+    "seen": 1794495000.697099,
+    "ast_hash": "754b37a5290108479b75d824bc1a3c92",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-06-nav.jpg": {
+    "mtime": 1794494607.5423367,
+    "seen": 1794495000.697099,
+    "ast_hash": "e74f701ae92bc3f36ad0488a5519773e",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-07-tap-size.jpg": {
+    "mtime": 1794494607.5543678,
+    "seen": 1794495000.697099,
+    "ast_hash": "5fd09afb3fbea79294c9ccd753a47c0c",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-08-same-action.jpg": {
+    "mtime": 1794494607.564875,
+    "seen": 1794495000.697099,
+    "ast_hash": "8f0c705cce34f13d444bf3d105513ea0",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-09-off-grid.jpg": {
+    "mtime": 1794494607.5788395,
+    "seen": 1794495000.697099,
+    "ast_hash": "1d4d784749537c4aeb8293f2125a1a1f",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-10-link-styles.jpg": {
+    "mtime": 1794494607.5931304,
+    "seen": 1794495000.697099,
+    "ast_hash": "8f0c705cce34f13d444bf3d105513ea0",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-11-grounds.jpg": {
+    "mtime": 1794494607.6120017,
+    "seen": 1794495000.697099,
+    "ast_hash": "a6527665bca26f3fec8a240f7f39dc33",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-12-visual-caption.jpg": {
+    "mtime": 1794494607.6251175,
+    "seen": 1794495000.697099,
+    "ast_hash": "4605fbc2a162e58be6ef3c19985fb371",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-13-visual-caption.jpg": {
+    "mtime": 1794494607.6378765,
+    "seen": 1794495000.697099,
+    "ast_hash": "596180b21a1a7a015eb2646e7e38b306",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-14-heading-scale.jpg": {
+    "mtime": 1794494607.648457,
+    "seen": 1794495000.697099,
+    "ast_hash": "f017acad32bee7194b532ba104c97c22",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-15-heading-scale.jpg": {
+    "mtime": 1794494607.654695,
+    "seen": 1794495000.697099,
+    "ast_hash": "b7d228e930ee9db7cf1e3078fb89a010",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-16-text-contrast.jpg": {
+    "mtime": 1794494607.6617115,
+    "seen": 1794495000.697099,
+    "ast_hash": "4401a43fdd1ea845a97af110b2a208a4",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-17-button-styles.jpg": {
+    "mtime": 1794494607.6698158,
+    "seen": 1794495000.697099,
+    "ast_hash": "9d1d4cd77f8a09e8707b61be65a7281e",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-18-heading-scale.jpg": {
+    "mtime": 1794494607.676836,
+    "seen": 1794495000.697099,
+    "ast_hash": "f017acad32bee7194b532ba104c97c22",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-19-section-gaps.jpg": {
+    "mtime": 1794494607.6868114,
+    "seen": 1794495000.697099,
+    "ast_hash": "5725a6b73ab2a8abd8f2a1a5bf33ffc6",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-20-no-visual.jpg": {
+    "mtime": 1794494607.7054405,
+    "seen": 1794495000.697099,
+    "ast_hash": "bc6eb9591b05454fec8c0fe1137b006f",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-21-heading-scale.jpg": {
+    "mtime": 1794494607.7184298,
+    "seen": 1794495000.697099,
+    "ast_hash": "65c2a54467e59c84fdd12ddc38b9a5b0",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-22-text-contrast.jpg": {
+    "mtime": 1794494607.726453,
+    "seen": 1794495000.697099,
+    "ast_hash": "77b849120c7bd9c456e1277465074bbc",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-23-row-gap.jpg": {
+    "mtime": 1794494607.7400033,
+    "seen": 1794495000.697099,
+    "ast_hash": "a559248f0d01e4f6a9e082159af224d7",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-24-no-visual.jpg": {
+    "mtime": 1794494607.7645557,
+    "seen": 1794495000.697099,
+    "ast_hash": "9055cbe2c543a793c8d57849c361c58c",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-25-tilt.jpg": {
+    "mtime": 1794494607.7744231,
+    "seen": 1794495000.697099,
+    "ast_hash": "3cd4ac1ffac35915405786ea65a37a91",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-26-same-action.jpg": {
+    "mtime": 1794494607.7819526,
+    "seen": 1794495000.697099,
+    "ast_hash": "7ef49f185b454c0b7749183891963a16",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-27-orphan.jpg": {
+    "mtime": 1794494607.7910728,
+    "seen": 1794495000.697099,
+    "ast_hash": "2b940e98f7b2dac119e2fc85d0951326",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-28-visual-caption.jpg": {
+    "mtime": 1794494607.8012228,
+    "seen": 1794495000.697099,
+    "ast_hash": "e970f15cae15330bce1ae5ee982d3ee2",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-29-visual-caption.jpg": {
+    "mtime": 1794494607.8132849,
+    "seen": 1794495000.697099,
+    "ast_hash": "3d3acf9ff3f172577e04a96bba0fcdee",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-30-no-visual.jpg": {
+    "mtime": 1794494607.831027,
+    "seen": 1794495000.697099,
+    "ast_hash": "f10d72a629599d65bdffa38b6520a8bc",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-31-top-stagger.jpg": {
+    "mtime": 1794494607.8432815,
+    "seen": 1794495000.697099,
+    "ast_hash": "95877d9487085aa4be71bce1d7ed3803",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-32-text-contrast.jpg": {
+    "mtime": 1794494607.8507993,
+    "seen": 1794495000.697099,
+    "ast_hash": "5dc3459640c8fbd59b49787f0c66d4a0",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-33-same-action.jpg": {
+    "mtime": 1794494607.8608744,
+    "seen": 1794495000.697099,
+    "ast_hash": "74b7154c9ec3cbce9d619e3d19855fcc",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/390-34-no-visual.jpg": {
+    "mtime": 1794494607.8759594,
+    "seen": 1794495000.697099,
+    "ast_hash": "4691a8ac6f5b64999cf3a2e0bd94e67f",
+    "semantic_hash": ""
+  },
+  ".taste-skill/gate/consistency/narrow-320-01-tap-size.jpg": {
+    "mtime": 1794494645.5577931,
+    "seen": 1794495000.697099,
+    "ast_hash": "7d06832d43f41668b45977ae8a6189a2",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/before.png": {
+    "mtime": 1794492710.575743,
+    "seen": 1794495000.7945387,
+    "ast_hash": "c558018365902001ead71a6383ffe573",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/final-desktop.png": {
+    "mtime": 1794494103.8804286,
+    "seen": 1794495000.7945387,
+    "ast_hash": "7498af98f5002652eb4444034195df3f",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/final-desktop/desktop-sec-01-a.jpg": {
+    "mtime": 1794494057.352286,
+    "seen": 1794495000.7945387,
+    "ast_hash": "a9d31857900891324cab41fc03bafdee",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/final-desktop/desktop-sec-01-b.jpg": {
+    "mtime": 1794494060.0431285,
+    "seen": 1794495000.7945387,
+    "ast_hash": "495e5d821f74734b26849380dd23c2c6",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/final-desktop/desktop-sec-01-c.jpg": {
+    "mtime": 1794494062.8444781,
+    "seen": 1794495000.7945387,
+    "ast_hash": "b8053a44d0ee321d9e776afb0bd3fb0f",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/final-desktop/desktop-sec-01-d.jpg": {
+    "mtime": 1794494065.627659,
+    "seen": 1794495000.7945387,
+    "ast_hash": "0079c632c55c0772b0bdf6d2f258be48",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/final-desktop/desktop-sec-01-e.jpg": {
+    "mtime": 1794494068.7276382,
+    "seen": 1794495000.7945387,
+    "ast_hash": "6aa9372a288c2ac57296de65be42d547",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/final-desktop/desktop-sec-01-f.jpg": {
+    "mtime": 1794494071.5610545,
+    "seen": 1794495000.7945387,
+    "ast_hash": "a7bdfa69b1038e6b6786cf6d3b42ed00",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/final-desktop/desktop-sec-01-g.jpg": {
+    "mtime": 1794494073.756878,
+    "seen": 1794495000.7945387,
+    "ast_hash": "d1c1ba308ca5274ccdaf03f47544f88b",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/final-mobile.png": {
+    "mtime": 1794494229.2191794,
+    "seen": 1794495000.7945387,
+    "ast_hash": "aa228b08c155885799feb46cf61f55dc",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/final-mobile/mobile-sec-01-a.jpg": {
+    "mtime": 1794494184.5600915,
+    "seen": 1794495000.7945387,
+    "ast_hash": "4e064101bb362b6143dc0fc42f36e5b2",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/final-mobile/mobile-sec-01-b.jpg": {
+    "mtime": 1794494186.8173354,
+    "seen": 1794495000.7945387,
+    "ast_hash": "b4ced4a2f6b97dc729b31ffbc46c5d20",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/final-mobile/mobile-sec-01-c.jpg": {
+    "mtime": 1794494189.3908398,
+    "seen": 1794495000.7945387,
+    "ast_hash": "efa1e46e3474e0dc8967ab79109279ac",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/final-mobile/mobile-sec-01-d.jpg": {
+    "mtime": 1794494191.5727024,
+    "seen": 1794495000.7945387,
+    "ast_hash": "1e63ab6c924faba3e616625881e0382c",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/final-mobile/mobile-sec-01-e.jpg": {
+    "mtime": 1794494194.3248,
+    "seen": 1794495000.7945387,
+    "ast_hash": "74e9b2b839b958c39b59489e5d9a5ffd",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/final-mobile/mobile-sec-01-f.jpg": {
+    "mtime": 1794494196.5128753,
+    "seen": 1794495000.7945387,
+    "ast_hash": "7e572665076d3dce7a96d8e08cb1e6d0",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/final-mobile/mobile-sec-01-g.jpg": {
+    "mtime": 1794494198.690939,
+    "seen": 1794495000.7945387,
+    "ast_hash": "8c0034a3e9fdfb4c2b7a7cece8241648",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/final-mobile/mobile-sec-01-h.jpg": {
+    "mtime": 1794494201.184767,
+    "seen": 1794495000.7945387,
+    "ast_hash": "d27eeb41a5c97b3f7eaf9ba40f39424d",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-1-desktop.png": {
+    "mtime": 1794493595.7143097,
+    "seen": 1794495000.7945387,
+    "ast_hash": "455633321cfabada1705dcb38125f442",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-1-desktop/desktop-sec-01-a.jpg": {
+    "mtime": 1794493534.8268645,
+    "seen": 1794495000.7945387,
+    "ast_hash": "c8e2aaf200dede38d4198ec0b318e575",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-1-desktop/desktop-sec-01-b.jpg": {
+    "mtime": 1794493537.4018722,
+    "seen": 1794495000.7945387,
+    "ast_hash": "56e8ff1a985933d897695aa68bd66a90",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-1-desktop/desktop-sec-01-c.jpg": {
+    "mtime": 1794493540.1987495,
+    "seen": 1794495000.7945387,
+    "ast_hash": "b8053a44d0ee321d9e776afb0bd3fb0f",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-1-desktop/desktop-sec-01-d.jpg": {
+    "mtime": 1794493543.0221045,
+    "seen": 1794495000.7945387,
+    "ast_hash": "0079c632c55c0772b0bdf6d2f258be48",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-1-desktop/desktop-sec-01-e.jpg": {
+    "mtime": 1794493546.115631,
+    "seen": 1794495000.7945387,
+    "ast_hash": "6aa9372a288c2ac57296de65be42d547",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-1-desktop/desktop-sec-01-f.jpg": {
+    "mtime": 1794493548.9234595,
+    "seen": 1794495000.7945387,
+    "ast_hash": "a7bdfa69b1038e6b6786cf6d3b42ed00",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-1-desktop/desktop-sec-01-g.jpg": {
+    "mtime": 1794493551.0797403,
+    "seen": 1794495000.7945387,
+    "ast_hash": "d1c1ba308ca5274ccdaf03f47544f88b",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-1-mobile.png": {
+    "mtime": 1794493736.925754,
+    "seen": 1794495000.7945387,
+    "ast_hash": "263145a3d3f3bf72694a014e6b44cefb",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-1-mobile/mobile-sec-01-a.jpg": {
+    "mtime": 1794493692.1030145,
+    "seen": 1794495000.7945387,
+    "ast_hash": "c11c5afb9ee3ef9ba74d22be45041733",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-1-mobile/mobile-sec-01-b.jpg": {
+    "mtime": 1794493694.3562138,
+    "seen": 1794495000.7945387,
+    "ast_hash": "f5374c647cb4af21711063161a947851",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-1-mobile/mobile-sec-01-c.jpg": {
+    "mtime": 1794493696.9097943,
+    "seen": 1794495000.7945387,
+    "ast_hash": "5c6b60899dc9f18baa58e57eecd34867",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-1-mobile/mobile-sec-01-d.jpg": {
+    "mtime": 1794493699.041844,
+    "seen": 1794495000.7945387,
+    "ast_hash": "84ef6fc1d4539ca86fbbed7c7ed00d1c",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-1-mobile/mobile-sec-01-e.jpg": {
+    "mtime": 1794493701.8078468,
+    "seen": 1794495000.7945387,
+    "ast_hash": "6e1417efc8d515b2debc2a749cb934e7",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-1-mobile/mobile-sec-01-f.jpg": {
+    "mtime": 1794493703.9553716,
+    "seen": 1794495000.7945387,
+    "ast_hash": "d5aed7c1ef660d66e2fda36e78d34d63",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-1-mobile/mobile-sec-01-g.jpg": {
+    "mtime": 1794493706.090958,
+    "seen": 1794495000.7945387,
+    "ast_hash": "721d742ff45e23e2ea5af7fde2bd43eb",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-1-mobile/mobile-sec-01-h.jpg": {
+    "mtime": 1794493708.5455792,
+    "seen": 1794495000.7945387,
+    "ast_hash": "913e3876713e8fdb6d6c7da2b5d46d5d",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-2-desktop.png": {
+    "mtime": 1794493904.9397461,
+    "seen": 1794495000.7945387,
+    "ast_hash": "236be1ae5ede565a1b7a040a15f5a04d",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-2-desktop/desktop-sec-01-a.jpg": {
+    "mtime": 1794493859.9587774,
+    "seen": 1794495000.7945387,
+    "ast_hash": "e4c94e67761649ab818bd1a4c9f3e038",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-2-desktop/desktop-sec-01-b.jpg": {
+    "mtime": 1794493862.5173807,
+    "seen": 1794495000.7945387,
+    "ast_hash": "92d9c3571d6ef1f0dc7e3f34526c836a",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-2-desktop/desktop-sec-01-c.jpg": {
+    "mtime": 1794493865.2471244,
+    "seen": 1794495000.7945387,
+    "ast_hash": "b8053a44d0ee321d9e776afb0bd3fb0f",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-2-desktop/desktop-sec-01-d.jpg": {
+    "mtime": 1794493868.0027456,
+    "seen": 1794495000.7945387,
+    "ast_hash": "0079c632c55c0772b0bdf6d2f258be48",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-2-desktop/desktop-sec-01-e.jpg": {
+    "mtime": 1794493871.047186,
+    "seen": 1794495000.7945387,
+    "ast_hash": "6aa9372a288c2ac57296de65be42d547",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-2-desktop/desktop-sec-01-f.jpg": {
+    "mtime": 1794493873.8491902,
+    "seen": 1794495000.7945387,
+    "ast_hash": "a7bdfa69b1038e6b6786cf6d3b42ed00",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/round-2-desktop/desktop-sec-01-g.jpg": {
+    "mtime": 1794493875.9732287,
+    "seen": 1794495000.7945387,
+    "ast_hash": "d1c1ba308ca5274ccdaf03f47544f88b",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/production/report.json": {
+    "mtime": 1794495829.7898998,
+    "seen": 1794495924.090364,
+    "ast_hash": "d07aedc92476abcde58b40bc2f5c8dc5",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/taste-report.json": {
+    "mtime": 1794494653.3942876,
+    "seen": 1794495924.091362,
+    "ast_hash": "ccc2e2f0c807a3a8c40c3e2e4df0770b",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/audit.md": {
+    "mtime": 1794495904.2662716,
+    "seen": 1794495924.4506214,
+    "ast_hash": "34884e08b9e291e27f8915326434a36c",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/production/desktop-1440.png": {
+    "mtime": 1794495755.6848788,
+    "seen": 1794495924.7903697,
+    "ast_hash": "ec7dd8a80f08f4bacdbb1ce1dd7f7321",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/production/desktop-scrolled.png": {
+    "mtime": 1794495776.2546406,
+    "seen": 1794495924.7903697,
+    "ast_hash": "e800eb7556a4ec2c272f829b5900aafb",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/production/diagnostic-1024.png": {
+    "mtime": 1794495288.5226293,
+    "seen": 1794495924.7903697,
+    "ast_hash": "0b20fef0e3be93fb7238a45d1e561ffd",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/production/diagnostic-1440.png": {
+    "mtime": 1794495282.9431622,
+    "seen": 1794495924.7903697,
+    "ast_hash": "1ddd00a5e88a2cb94b8f8096d7232dbd",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/production/diagnostic-390.png": {
+    "mtime": 1794495295.6646194,
+    "seen": 1794495924.7903697,
+    "ast_hash": "c9132fbf51322e5684f43a5ca442f6ed",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/production/diagnostic-768.png": {
+    "mtime": 1794495293.433775,
+    "seen": 1794495924.7903697,
+    "ast_hash": "0398033b232b896aae1d157e3f9687be",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/production/english-dark.png": {
+    "mtime": 1794495817.9403448,
+    "seen": 1794495924.7903697,
+    "ast_hash": "55c809fd47d3f24fbc2ee2212d39d670",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/production/mobile-320.png": {
+    "mtime": 1794495801.137313,
+    "seen": 1794495924.7903697,
+    "ast_hash": "11902ed52a6c720a045cf6a6ba77cd4a",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/production/mobile-390.png": {
+    "mtime": 1794495799.3796034,
+    "seen": 1794495924.7903697,
+    "ast_hash": "ab90232db6913d014277b726f2d68644",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/production/reduced-motion.png": {
+    "mtime": 1794495828.6524143,
+    "seen": 1794495924.7903697,
+    "ast_hash": "bea4120cb6b7a0895d572b27e8ac5b5c",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/production/viewport-1024.png": {
+    "mtime": 1794495793.3024735,
+    "seen": 1794495924.7903697,
+    "ast_hash": "a9f9b60f2ff7245cc5bf6171ed449735",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/production/viewport-1440.png": {
+    "mtime": 1794495787.2150302,
+    "seen": 1794495924.7903697,
+    "ast_hash": "c3abb86b6057515d2ad76cd3962134c5",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/production/viewport-320.png": {
+    "mtime": 1794495801.6911848,
+    "seen": 1794495924.7903697,
+    "ast_hash": "955248761548d3d7026f79b5d679d2ac",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/production/viewport-390.png": {
+    "mtime": 1794495800.1535647,
+    "seen": 1794495924.7903697,
+    "ast_hash": "99a19768021b077e7df697f00263611c",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/production/viewport-768.png": {
+    "mtime": 1794495798.340693,
+    "seen": 1794495924.7903697,
+    "ast_hash": "0a90f1c0c8c3f03187e5a47626b2450f",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-gallery-refinement/production/webgl-fallback.png": {
+    "mtime": 1794495829.7758825,
+    "seen": 1794495924.7903697,
+    "ast_hash": "72a19d27841f3bba22860a28598556a5",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/desktop.json": {
+    "mtime": 1794496980.2642677,
+    "seen": 1794497387.4440453,
+    "ast_hash": "1e1a6b92e159355e9b1313fd84c5439a",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/mobile.json": {
+    "mtime": 1794497001.0732217,
+    "seen": 1794497387.4440453,
+    "ast_hash": "ef19fdc5302415f4677c5bc70b387e7b",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/source.json": {
+    "mtime": 1794496560.759912,
+    "seen": 1794497387.4440453,
+    "ast_hash": "f0be152263f061c097b370ccfcb6892e",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/browser-before-contrast.json": {
+    "mtime": 1794497405.6208556,
+    "seen": 1794497652.1971743,
+    "ast_hash": "8080ef5ae9c148444bb7e2b53d47b5f0",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/browser/report.json": {
+    "mtime": 1794498321.5386946,
+    "seen": 1794499554.761111,
+    "ast_hash": "a816af49d17aad23c058c17aa2ce83e5",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/desktop-after-layout.json": {
+    "mtime": 1794497251.2086859,
+    "seen": 1794497652.1971743,
+    "ast_hash": "7aebb64b12d92e250c9d708b80e55a6b",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/desktop-final.json": {
+    "mtime": 1794497784.6378636,
+    "seen": 1794499554.762109,
+    "ast_hash": "58e0494c51d30eb3494f7c9198986bb9",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/mobile-final.json": {
+    "mtime": 1794497793.5809934,
+    "seen": 1794499554.762109,
+    "ast_hash": "58e0494c51d30eb3494f7c9198986bb9",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/source-final.json": {
+    "mtime": 1794498291.0266674,
+    "seen": 1794499554.7631128,
+    "ast_hash": "58e0494c51d30eb3494f7c9198986bb9",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/browser/desktop-1440.png": {
+    "mtime": 1794498230.3967235,
+    "seen": 1794499556.7217307,
+    "ast_hash": "253e47824d54dfb750dd6d503c73f4f8",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/browser/desktop-scrolled.png": {
+    "mtime": 1794498248.2379887,
+    "seen": 1794499556.7217307,
+    "ast_hash": "23375026fa0898a1f34278105ecdff55",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/browser/english-dark.png": {
+    "mtime": 1794498297.9861772,
+    "seen": 1794499556.7217307,
+    "ast_hash": "9a820a52fe07c3c529b88f8c246ee032",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/browser/mobile-320.png": {
+    "mtime": 1794498277.4575903,
+    "seen": 1794499556.7217307,
+    "ast_hash": "8fb362b92a124ba87d4796c172e77227",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/browser/mobile-390.png": {
+    "mtime": 1794498275.269187,
+    "seen": 1794499556.7217307,
+    "ast_hash": "5eac48f709e0a74d2245f25493759cf3",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/browser/reduced-motion.png": {
+    "mtime": 1794498319.329585,
+    "seen": 1794499556.7217307,
+    "ast_hash": "9cff55e4795d9e91d1165c1d7bc9076c",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/browser/viewport-1024.png": {
+    "mtime": 1794498266.130434,
+    "seen": 1794499556.7217307,
+    "ast_hash": "7801056748123d987483657f171654be",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/browser/viewport-1440.png": {
+    "mtime": 1794498258.4749162,
+    "seen": 1794499556.7217307,
+    "ast_hash": "0d9d7750a4fcba0450836c70b27a87c3",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/browser/viewport-320.png": {
+    "mtime": 1794498278.1458163,
+    "seen": 1794499556.7217307,
+    "ast_hash": "2d816821738036ce5538c25c39925332",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/browser/viewport-390.png": {
+    "mtime": 1794498276.2995503,
+    "seen": 1794499556.7217307,
+    "ast_hash": "b22a98b6969d932efbc07b8c4222bfb9",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/browser/viewport-768.png": {
+    "mtime": 1794498274.0789688,
+    "seen": 1794499556.7217307,
+    "ast_hash": "469e98decab3f989a50d13b7a763c0f3",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/browser/webgl-fallback.png": {
+    "mtime": 1794498321.505027,
+    "seen": 1794499556.7217307,
+    "ast_hash": "219bea167566de51b4f2e0f7066ce804",
+    "semantic_hash": ""
+  },
+  "apps/web/scripts/profile-landing-scroll.mjs": {
+    "mtime": 1794499700.508083,
+    "seen": 1794500172.7892137,
+    "ast_hash": "10d1b90eda8f0c422a358d4714973f28",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/diagnose-touch.mjs": {
+    "mtime": 1794497958.1370022,
+    "seen": 1794499554.762109,
+    "ast_hash": "7d4aefa2885a49ed0493fc6533b951be",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/touch-diagnostic.json": {
+    "mtime": 1794497967.7080047,
+    "seen": 1794499554.7641916,
+    "ast_hash": "3d1bd0f4ce6d921313d52622b12fb2f0",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/before/report.json": {
+    "mtime": 1794499225.9611583,
+    "seen": 1794499554.7641916,
+    "ast_hash": "d004b2c0a517ee98344e053f71b8465c",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/audit.md": {
+    "mtime": 1794498346.7549138,
+    "seen": 1794499555.6519105,
+    "ast_hash": "d514061d9d8b0ec3f046eb5e0ad88e1c",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/content-inspection.png": {
+    "mtime": 1794497837.9543035,
+    "seen": 1794499556.7217307,
+    "ast_hash": "6ef2782516f9a6b7fb4fb2be8af4b48e",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/touch-after.png": {
+    "mtime": 1794497967.689005,
+    "seen": 1794499556.7217307,
+    "ast_hash": "c8f4451297ea7faa837d742a1dc6cb13",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-impeccable-full-page/touch-before.png": {
+    "mtime": 1794497964.744085,
+    "seen": 1794499556.7217307,
+    "ast_hash": "fabe352f0d8415eeeb62477ae55c1efa",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/before/hero.png": {
+    "mtime": 1794499225.9591587,
+    "seen": 1794499556.7217307,
+    "ast_hash": "8406af56cf2f52ebd19d8b79dc648de7",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/after-binding.json": {
+    "mtime": 1794499538.03177,
+    "seen": 1794500172.8098023,
+    "ast_hash": "3ab17ab6ab5d8ef17b57d1337b35c85a",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/after/report.json": {
+    "mtime": 1794500139.5538454,
+    "seen": 1794500172.8098023,
+    "ast_hash": "f247a56709101c2488a809656990313c",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/shader-diagnostic/report.json": {
+    "mtime": 1794499729.2351866,
+    "seen": 1794500172.8108087,
+    "ast_hash": "463681bc184468e7ea5f8800934123f7",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/source.json": {
+    "mtime": 1794500089.492682,
+    "seen": 1794500172.8108087,
+    "ast_hash": "58e0494c51d30eb3494f7c9198986bb9",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/after/hero.png": {
+    "mtime": 1794500139.5528436,
+    "seen": 1794500174.1417613,
+    "ast_hash": "575ae983f3eab0419c666be2258a4b88",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/after/scroll-600.png": {
+    "mtime": 1794500138.2365477,
+    "seen": 1794500174.1417613,
+    "ast_hash": "9fc6ce208d7cf48d4b3ea96eb44839ca",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/before-copy-shift.png": {
+    "mtime": 1794499536.6612842,
+    "seen": 1794500174.1417613,
+    "ast_hash": "d08d1491b81d436609d756cb633400d1",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/shader-diagnostic/hero.png": {
+    "mtime": 1794499729.2326324,
+    "seen": 1794500174.1417613,
+    "ast_hash": "fe7c9bd6f2bfa18c760d12af185d741a",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/shader-diagnostic/scroll-600.png": {
+    "mtime": 1794499727.93212,
+    "seen": 1794500174.1417613,
+    "ast_hash": "1ca0bfc0c0664362aec137aa3629112d",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/browser/report.json": {
+    "mtime": 1794500372.9950662,
+    "seen": 1794500847.0001843,
+    "ast_hash": "a816af49d17aad23c058c17aa2ce83e5",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/desktop.json": {
+    "mtime": 1794500229.6354318,
+    "seen": 1794500847.0001843,
+    "ast_hash": "58e0494c51d30eb3494f7c9198986bb9",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/mobile.json": {
+    "mtime": 1794500239.0763073,
+    "seen": 1794500847.0001843,
+    "ast_hash": "58e0494c51d30eb3494f7c9198986bb9",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/review.md": {
+    "mtime": 1794500437.4671628,
+    "seen": 1794500847.2965653,
+    "ast_hash": "f6f6b599b974a04c7cac1b397b8e2bf8",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/browser/desktop-1440.png": {
+    "mtime": 1794500312.8364377,
+    "seen": 1794500847.6886325,
+    "ast_hash": "b58b5aeed276d4ed811bca2c467e747e",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/browser/desktop-scrolled.png": {
+    "mtime": 1794500327.83278,
+    "seen": 1794500847.6886325,
+    "ast_hash": "19d0994d495f79cf4b32b8dbcce96da8",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/browser/english-dark.png": {
+    "mtime": 1794500358.9287333,
+    "seen": 1794500847.6886325,
+    "ast_hash": "513dab49bd33cfda2eae5af22a2edc9e",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/browser/mobile-320.png": {
+    "mtime": 1794500346.9084978,
+    "seen": 1794500847.6886325,
+    "ast_hash": "a49e4f6d07a32a9074a0803c557178bd",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/browser/mobile-390.png": {
+    "mtime": 1794500345.251973,
+    "seen": 1794500847.6886325,
+    "ast_hash": "bbba03ad5c0a3031f72518c5b6f73e93",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/browser/reduced-motion.png": {
+    "mtime": 1794500371.9721465,
+    "seen": 1794500847.6886325,
+    "ast_hash": "4acd6681cdc317c3c502f2bd6470fe72",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/browser/viewport-1024.png": {
+    "mtime": 1794500340.10932,
+    "seen": 1794500847.6886325,
+    "ast_hash": "738bd74a77ae37d05912d85ea992c322",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/browser/viewport-1440.png": {
+    "mtime": 1794500336.333696,
+    "seen": 1794500847.6886325,
+    "ast_hash": "0cbb73a670eff293401baa574ef7ba14",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/browser/viewport-320.png": {
+    "mtime": 1794500347.3472228,
+    "seen": 1794500847.6886325,
+    "ast_hash": "b76942611b3f07ed93c940f8a9d13e18",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/browser/viewport-390.png": {
+    "mtime": 1794500345.9242454,
+    "seen": 1794500847.6886325,
+    "ast_hash": "c1c5174457d56d21cbeed9ead5522d03",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/browser/viewport-768.png": {
+    "mtime": 1794500344.2120042,
+    "seen": 1794500847.6886325,
+    "ast_hash": "8862f119f46171a1479643263936741f",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/browser/webgl-fallback.png": {
+    "mtime": 1794500372.9461224,
+    "seen": 1794500847.6886325,
+    "ast_hash": "5fa33b4506c13e61fad9e4c2b4a72c7b",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-scroll-performance/content-review.png": {
+    "mtime": 1794500399.2907782,
+    "seen": 1794500847.6886325,
+    "ast_hash": "3c918b93ab22ee9e025e133be938b829",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-process-alignment/geometry.json": {
+    "mtime": 1794500807.656555,
+    "seen": 1794501201.3492637,
+    "ast_hash": "19af31328221894c77ebc4463e1bed2c",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-process-alignment/steps-1440.png": {
+    "mtime": 1794500807.2551692,
+    "seen": 1794501202.981532,
+    "ast_hash": "b7f20a3efec10864dfed6922696df17a",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-process-alignment/steps-320.png": {
+    "mtime": 1794500807.6426868,
+    "seen": 1794501202.981532,
+    "ast_hash": "212a1d5ace339405e3ca96149f9dea67",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-process-alignment/steps-390.png": {
+    "mtime": 1794500807.5499978,
+    "seen": 1794501202.981532,
+    "ast_hash": "6c91d991da1f4dd36bd26c33600ce2f6",
+    "semantic_hash": ""
+  },
+  "docs/design/2026-11-12-process-alignment/steps-768.png": {
+    "mtime": 1794500807.4145033,
+    "seen": 1794501202.981532,
+    "ast_hash": "06f72cb5e721e9bc94a5c9bc39b79c0b",
+    "semantic_hash": ""
+  },
   "package-lock.json": {
-    "mtime": 1794456139.42422,
-    "seen": 1794458023.276575,
-    "ast_hash": "3c84404f0a06d9c90890f385aa06fd09",
+    "mtime": 1794489580.1673317,
+    "seen": 1794491709.627314,
+    "ast_hash": "734b01ce5b1bc2fb36350529555f6f45",
     "semantic_hash": ""
   }
 }
