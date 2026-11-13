@@ -25,7 +25,6 @@ import '../../features/inbox/presentation/conversation_screen.dart';
 import '../../features/inbox/presentation/inbox_screen.dart';
 import '../../features/inbox/presentation/notifications_screen.dart';
 import '../../features/jobs/data/job_preview.dart';
-import '../../features/jobs/data/job_applications_preview.dart';
 import '../../features/jobs/data/job_workspace_preview.dart';
 import '../../features/jobs/presentation/ai_matching_screen.dart';
 import '../../features/jobs/presentation/create_job_screen.dart';
@@ -127,7 +126,6 @@ List<RouteBase> _routes(
   OrdersPreview orders,
   AuthController auth,
 ) {
-  final applications = JobApplicationsPreview();
   return <RouteBase>[
     GoRoute(
       path: RouteNames.onboarding,
@@ -548,8 +546,7 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.jobApplications,
-      builder: (_, __) =>
-          JobApplicationsScreen(applications: applications, inbox: inbox),
+      builder: (_, __) => JobApplicationsScreen(inbox: inbox),
     ),
     GoRoute(
       path: RouteNames.jobDetail,

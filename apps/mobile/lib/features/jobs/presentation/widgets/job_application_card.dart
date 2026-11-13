@@ -4,74 +4,116 @@ import '../../../../core/config/theme/app_colors.dart';
 import '../../../../core/config/theme/app_radius.dart';
 import '../../../../core/config/theme/app_shadows.dart';
 import '../../../../core/config/theme/app_typography.dart';
+import '../../../../core/utils/formatters.dart';
 import '../../../../shared/widgets/app_text.dart';
 import '../../../home/presentation/widgets/home_icons.dart';
-import '../../data/job_applications_preview.dart';
-import '../../data/job_preview.dart';
+import '../../data/job_models.dart';
 
-extension ApplicationAppearance on JobApplicationStatus {
+extension ProposalAppearance on ProposalState {
   IconData get icon => switch (this) {
-    JobApplicationStatus.review => HomeIcons.clock,
-    JobApplicationStatus.interview => HomeIcons.video,
-    JobApplicationStatus.offer => HomeIcons.circleCheck,
-    JobApplicationStatus.rejected => HomeIcons.circleX,
+    ProposalState.sent => HomeIcons.clock,
+    ProposalState.reconfirm => Icons.update_rounded,
+    ProposalState.rejected => HomeIcons.circleX,
+    ProposalState.withdrawn => HomeIcons.x,
+    ProposalState.contract => HomeIcons.circleCheck,
   };
 
   Color get ink => switch (this) {
-    JobApplicationStatus.review => AppColors.primary,
-    JobApplicationStatus.interview ||
-    JobApplicationStatus.offer => Color.alphaBlend(
-      AppColors.gradientDarkStart.withValues(alpha: .40),
-      AppColors.success,
+    ProposalState.sent => AppColors.primary,
+    ProposalState.reconfirm => Color.alphaBlend(
+      AppColors.gradientDarkStart.withValues(alpha: .35),
+      AppColors.warning,
     ),
-    JobApplicationStatus.rejected => Color.alphaBlend(
+    ProposalState.rejected => Color.alphaBlend(
       AppColors.gradientDarkStart.withValues(alpha: .28),
       AppColors.error,
+    ),
+    ProposalState.withdrawn => AppColors.textSecondary,
+    ProposalState.contract => Color.alphaBlend(
+      AppColors.gradientDarkStart.withValues(alpha: .40),
+      AppColors.success,
     ),
   };
 
   Color get tint => switch (this) {
-    JobApplicationStatus.review => AppColors.primary.withValues(alpha: .08),
-    JobApplicationStatus.interview ||
-    JobApplicationStatus.offer => AppColors.verifiedBg,
-    JobApplicationStatus.rejected => AppColors.error.withValues(alpha: .10),
+    ProposalState.sent => AppColors.primary.withValues(alpha: .08),
+    ProposalState.reconfirm => AppColors.warning.withValues(alpha: .12),
+    ProposalState.rejected => AppColors.error.withValues(alpha: .10),
+    ProposalState.withdrawn => AppColors.textSecondary.withValues(alpha: .08),
+    ProposalState.contract => AppColors.verifiedBg,
   };
+
+  /// Only a live proposal can be withdrawn.
+  bool get canWithdraw =>
+      this == ProposalState.sent || this == ProposalState.reconfirm;
 }
 
-class JobApplicationCard extends StatelessWidget {
-  const JobApplicationCard({
-    super.key,
-    required this.application,
-    required this.onView,
-    this.onWithdraw,
+/// The badge text: a terminated contract is named as such (ADR-019).
+String proposalBadge(MyProposal m) =>
+    m.endedByTermination ? 'Hợp đồng đã chấm dứt' : m.state.label;
+
+String elapsed(DateTime? date) {
+  if (date == null) return '—';
+  final days = DateTime.now().difference(date).inDays;
+  if (days >= 7) return '${days ~/ 7} tuần trước';
+  if (days > 0) return '$days ngày trước';
+  return 'Hôm nay';
+}
+
+ButtonStyle _outlined() => OutlinedButton.styleFrom(
+  foregroundColor: AppColors.primary,
+  minimumSize: const Size(44, 31),
+  visualDensity: const VisualDensity(vertical: -1),
+  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+  textStyle: AppTypography.labelMD,
+  side: const BorderSide(color: AppColors.primary),
+  shape: RoundedRectangleBorder(borderRadius: AppRadius.cardSM),
+);
+
+ButtonStyle _danger() => TextButton.styleFrom(
+  backgroundColor: ProposalState.rejected.tint,
+  foregroundColor: ProposalState.rejected.ink,
+  minimumSize: const Size(44, 31),
+  visualDensity: const VisualDensity(vertical: -1),
+  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+  textStyle: AppTypography.labelMD,
+  shape: RoundedRectangleBorder(borderRadius: AppRadius.cardSM),
+);
+
+/// The card frame shared by proposals and invitations.
+class _CardFrame extends StatelessWidget {
+  const _CardFrame({
+    required this.title,
+    required this.subtitle,
+    required this.badge,
+    required this.since,
+    required this.body,
+    required this.actions,
   });
 
-  final PreviewJobApplication application;
-  final VoidCallback onView;
-  final VoidCallback? onWithdraw;
+  final String title, subtitle, since;
+  final Widget badge;
+  final List<Widget> body, actions;
 
   @override
   Widget build(BuildContext context) {
-    final job = application.job;
-    final status = application.status;
-    final withdraw = onWithdraw;
     final identity = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _EmployerMark(job),
+        const _JobMark(),
         const SizedBox(width: 8),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AppText(
-                job.title.replaceAll('\n', ' '),
+                title,
                 style: AppTypography.sized(12, base: AppTypography.headingMD),
                 weight: FontWeight.w800,
               ),
               const SizedBox(height: 2),
               AppText(
-                job.company,
+                subtitle,
                 style: AppTypography.sized(11, base: AppTypography.bodySM),
               ),
             ],
@@ -82,37 +124,14 @@ class JobApplicationCard extends StatelessWidget {
     final statusBlock = Column(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: status.tint,
-            borderRadius: AppRadius.chip,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-            child: _IconLabel(status.icon, status.label, color: status.ink),
-          ),
-        ),
+        badge,
         const SizedBox(height: 3),
         AppText(
-          'Ứng tuyển: ${_elapsed(application.appliedAt)}',
+          since,
           style: AppTypography.sized(11, base: AppTypography.bodySM),
           align: TextAlign.end,
         ),
       ],
-    );
-    final detail = OutlinedButton.icon(
-      onPressed: onView,
-      icon: const Icon(HomeIcons.eye, size: 16),
-      label: const Text('Xem chi tiết'),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.primary,
-        minimumSize: const Size(44, 31),
-        visualDensity: const VisualDensity(vertical: -1),
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
-        textStyle: AppTypography.labelMD,
-        side: const BorderSide(color: AppColors.primary),
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.cardSM),
-      ),
     );
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 10, 10, 2),
@@ -143,161 +162,194 @@ class JobApplicationCard extends StatelessWidget {
                     Expanded(child: identity),
                     const SizedBox(width: 5),
                     ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 116),
+                      constraints: const BoxConstraints(maxWidth: 126),
                       child: statusBlock,
                     ),
                   ],
                 ),
               const SizedBox(height: 5),
-              JobApplicationMetadata(job: job),
-              const SizedBox(height: 5),
-              JobApplicationTags(skills: job.skills),
+              ...body,
               const SizedBox(height: 2),
-              if (withdraw == null)
-                detail
-              else
-                Row(
-                  children: [
-                    Expanded(child: detail),
-                    const SizedBox(width: 7),
-                    Expanded(
-                      child: TextButton.icon(
-                        onPressed: withdraw,
-                        icon: const Icon(HomeIcons.x, size: 16),
-                        label: const Text('Hủy ứng tuyển'),
-                        style: TextButton.styleFrom(
-                          backgroundColor: JobApplicationStatus.rejected.tint,
-                          foregroundColor: JobApplicationStatus.rejected.ink,
-                          minimumSize: const Size(44, 31),
-                          visualDensity: const VisualDensity(vertical: -1),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 6,
-                          ),
-                          textStyle: AppTypography.labelMD,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: AppRadius.cardSM,
-                          ),
-                        ),
-                      ),
-                    ),
+              Row(
+                children: [
+                  for (final (i, action) in actions.indexed) ...[
+                    if (i > 0) const SizedBox(width: 7),
+                    Expanded(child: action),
                   ],
-                ),
+                ],
+              ),
             ],
           );
         },
       ),
     );
   }
-
-  String _elapsed(DateTime date) {
-    final days = DateTime.now().difference(date).inDays;
-    if (days >= 7) return '${days ~/ 7} tuần trước';
-    if (days > 0) return '$days ngày trước';
-    return 'Hôm nay';
-  }
 }
 
-class _EmployerMark extends StatelessWidget {
-  const _EmployerMark(this.job);
-
-  final JobPreview job;
-
-  @override
-  Widget build(BuildContext context) {
-    final (icon, color) = switch (job.company) {
-      'BlockWave Labs' => (HomeIcons.waves, AppColors.walletNavy),
-      'MetaPlay' => (HomeIcons.gamepad, AppColors.aiAccent),
-      'DeFiHub' => (HomeIcons.layers, AppColors.warning),
-      _ => (HomeIcons.briefcase, AppColors.brandCobaltDeep),
-    };
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: AppRadius.cardSM,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color.alphaBlend(AppColors.surface.withValues(alpha: .20), color),
-            color,
-          ],
-        ),
-      ),
-      child: SizedBox.square(
-        dimension: 38,
-        child: Center(child: Icon(icon, size: 23, color: AppColors.textOnDark)),
+Widget statusBadge(String label, IconData icon, Color ink, Color tint) =>
+    DecoratedBox(
+      decoration: BoxDecoration(color: tint, borderRadius: AppRadius.chip),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        child: _IconLabel(icon, label, color: ink),
       ),
     );
-  }
-}
 
-class JobApplicationMetadata extends StatelessWidget {
-  const JobApplicationMetadata({super.key, required this.job});
+/// One of my proposals (X9).
+class JobApplicationCard extends StatelessWidget {
+  const JobApplicationCard({
+    super.key,
+    required this.application,
+    required this.onView,
+    this.onWithdraw,
+    this.onReconfirm,
+  });
 
-  final JobPreview job;
+  final MyProposal application;
+  final VoidCallback onView;
+  final VoidCallback? onWithdraw, onReconfirm;
 
   @override
   Widget build(BuildContext context) {
-    final fields = [
-      _IconLabel(HomeIcons.tag, job.budget),
-      _IconLabel(HomeIcons.calendar, job.duration),
-      _IconLabel(
-        job.category == 'UI/UX' ? HomeIcons.palette : HomeIcons.layers,
-        job.category,
+    final p = application.proposal;
+    final state = application.state;
+    return _CardFrame(
+      title: application.jobTitle,
+      subtitle: application.jobStatus == JobStatus.open
+          ? 'Job đang mở'
+          : 'Job đã đóng',
+      badge: statusBadge(
+        proposalBadge(application),
+        state.icon,
+        state.ink,
+        state.tint,
       ),
-    ];
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth < 305 ||
-            MediaQuery.textScalerOf(context).scale(1) > 1.25) {
-          return Wrap(spacing: 12, runSpacing: 6, children: fields);
-        }
-        return Row(
+      since: 'Ứng tuyển: ${elapsed(p.createdAt)}',
+      body: [
+        Wrap(
+          spacing: 14,
+          runSpacing: 6,
           children: [
-            Expanded(flex: 4, child: fields[0]),
-            for (final field in fields.skip(1))
-              Expanded(
-                flex: 3,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: BorderDirectional(
-                      start: BorderSide(
-                        color: AppColors.primary.withValues(alpha: .18),
-                      ),
-                    ),
-                  ),
-                  child: Center(child: field),
-                ),
-              ),
+            _IconLabel(HomeIcons.tag, formatVnd(p.priceVnd)),
+            _IconLabel(HomeIcons.calendar, '${p.days} ngày'),
           ],
-        );
-      },
+        ),
+        const SizedBox(height: 5),
+      ],
+      actions: [
+        if (onReconfirm != null)
+          FilledButton.icon(
+            onPressed: onReconfirm,
+            icon: const Icon(Icons.update_rounded, size: 16),
+            label: const Text('Xác nhận lại'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(44, 31),
+              visualDensity: const VisualDensity(vertical: -1),
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+              textStyle: AppTypography.labelMD,
+              shape: RoundedRectangleBorder(borderRadius: AppRadius.cardSM),
+            ),
+          )
+        else
+          OutlinedButton.icon(
+            onPressed: onView,
+            icon: const Icon(HomeIcons.eye, size: 16),
+            label: const Text('Xem chi tiết'),
+            style: _outlined(),
+          ),
+        if (onWithdraw != null)
+          TextButton.icon(
+            onPressed: onWithdraw,
+            icon: const Icon(HomeIcons.x, size: 16),
+            label: const Text('Hủy ứng tuyển'),
+            style: _danger(),
+          ),
+      ],
     );
   }
 }
 
-class JobApplicationTags extends StatelessWidget {
-  const JobApplicationTags({super.key, required this.skills});
+/// An invitation to apply (T5).
+class JobInvitationCard extends StatelessWidget {
+  const JobInvitationCard({
+    super.key,
+    required this.invitation,
+    required this.onView,
+    this.onDecline,
+  });
 
-  final List<String> skills;
+  final MyInvitation invitation;
+  final VoidCallback onView;
+  final VoidCallback? onDecline;
 
   @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 5,
-    runSpacing: 4,
-    children: [
-      for (final skill in skills)
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: AppColors.primary.withValues(alpha: .075),
-            borderRadius: AppRadius.chip,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-            child: AppText.labelSM(skill, color: AppColors.primary),
-          ),
+  Widget build(BuildContext context) {
+    final i = invitation.invitation;
+    final declined = i.status == 'declined';
+    return _CardFrame(
+      title: invitation.jobTitle,
+      subtitle: invitation.jobStatus == JobStatus.open
+          ? 'Job đang mở'
+          : 'Job đã đóng',
+      badge: statusBadge(
+        invitationLabels[i.status] ?? i.status,
+        declined ? HomeIcons.circleX : HomeIcons.bell,
+        declined ? ProposalState.rejected.ink : AppColors.primary,
+        declined
+            ? ProposalState.rejected.tint
+            : AppColors.primary.withValues(alpha: .08),
+      ),
+      since: 'Mời: ${elapsed(i.createdAt)}',
+      body: [
+        if (i.message.isNotEmpty) ...[
+          AppText.bodySM(i.message, color: AppColors.textPrimary),
+          const SizedBox(height: 5),
+        ],
+      ],
+      actions: [
+        OutlinedButton.icon(
+          onPressed: onView,
+          icon: const Icon(HomeIcons.eye, size: 16),
+          label: const Text('Xem job'),
+          style: _outlined(),
         ),
-    ],
+        if (onDecline != null)
+          TextButton.icon(
+            onPressed: onDecline,
+            icon: const Icon(HomeIcons.x, size: 16),
+            label: const Text('Từ chối lời mời'),
+            style: _danger(),
+          ),
+      ],
+    );
+  }
+}
+
+class _JobMark extends StatelessWidget {
+  const _JobMark();
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      borderRadius: AppRadius.cardSM,
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          Color.alphaBlend(
+            AppColors.surface.withValues(alpha: .20),
+            AppColors.brandCobaltDeep,
+          ),
+          AppColors.brandCobaltDeep,
+        ],
+      ),
+    ),
+    child: const SizedBox.square(
+      dimension: 38,
+      child: Center(
+        child: Icon(HomeIcons.briefcase, size: 23, color: AppColors.textOnDark),
+      ),
+    ),
   );
 }
 

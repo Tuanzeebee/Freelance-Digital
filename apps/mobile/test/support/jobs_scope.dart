@@ -86,6 +86,77 @@ class RecordingJobs extends PreviewJobsRepository {
     );
   }
 
+  /// Served by [myProposals] / [myInvitations] / [revisions] when set.
+  List<MyProposal>? mine;
+  List<MyInvitation>? invites;
+  final revisionsOf = <String, List<JobRevision>>{};
+
+  @override
+  Future<List<MyProposal>> myProposals() async {
+    calls.add('my proposals');
+    return mine ?? super.myProposals();
+  }
+
+  @override
+  Future<List<MyInvitation>> myInvitations() async {
+    calls.add('my invitations');
+    return invites ?? super.myInvitations();
+  }
+
+  @override
+  Future<List<JobRevision>> revisions(String id) async {
+    calls.add('revisions $id');
+    return revisionsOf[id] ?? const [];
+  }
+
+  @override
+  Future<void> withdraw(String proposalId) async {
+    calls.add('withdraw $proposalId');
+    mine = [
+      for (final m in mine ?? const <MyProposal>[])
+        m.proposal.id == proposalId
+            ? m.copyWith(proposal: m.proposal.copyWith(status: 'withdrawn'))
+            : m,
+    ];
+  }
+
+  @override
+  Future<void> reconfirm(
+    String proposalId,
+    int revision,
+    int price,
+    int days,
+  ) async {
+    calls.add('reconfirm $proposalId $revision $price $days');
+    mine = [
+      for (final m in mine ?? const <MyProposal>[])
+        m.proposal.id == proposalId
+            ? m.copyWith(
+                proposal: m.proposal.copyWith(
+                  reconfirmRevision: null,
+                  priceVnd: price,
+                  days: days,
+                ),
+              )
+            : m,
+    ];
+  }
+
+  @override
+  Future<void> declineInvitation(String invitationId) async {
+    calls.add('decline $invitationId');
+    invites = [
+      for (final i in invites ?? const <MyInvitation>[])
+        i.invitation.id == invitationId
+            ? (
+                invitation: i.invitation.copyWith(status: 'declined'),
+                jobTitle: i.jobTitle,
+                jobStatus: i.jobStatus,
+              )
+            : i,
+    ];
+  }
+
   @override
   Future<Uint8List> attachmentBytes(String jobId, String attachmentId) async {
     calls.add('download $jobId $attachmentId');
@@ -133,3 +204,28 @@ Future<void> tapOn(WidgetTester tester, Finder target) async {
   await tester.tap(target);
   await tester.pumpAndSettle();
 }
+
+MyProposal mineOf(
+  String id, {
+  String title = '',
+  String status = 'submitted',
+  bool rejected = false,
+  int? reconfirm,
+  bool contract = false,
+  JobStatus jobStatus = JobStatus.open,
+}) => MyProposal(
+  proposal: Proposal(
+    id: id,
+    jobId: 'job-$id',
+    freelancerId: 'me',
+    priceVnd: 2500000,
+    days: 10,
+    status: status,
+    reconfirmRevision: reconfirm,
+    createdAt: DateTime.utc(2026, 11, 1),
+  ),
+  jobTitle: title.isEmpty ? 'Job $id' : title,
+  jobStatus: jobStatus,
+  rejected: rejected,
+  hasContract: contract,
+);
