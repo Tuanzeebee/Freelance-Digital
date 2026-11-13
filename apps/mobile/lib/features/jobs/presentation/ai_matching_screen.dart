@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/router/route_names.dart';
+import '../data/job_models.dart';
 import '../data/job_preview.dart';
 import 'widgets/jobs_ui.dart';
 
@@ -25,6 +26,14 @@ class AiMatchingScreen extends StatefulWidget {
 }
 
 class _AiMatchingScreenState extends State<AiMatchingScreen> {
+  // ponytail: preview job until Task 3.8 wires matching to a real job.
+  Job get _job => Job(
+    id: 'preview',
+    status: JobStatus.open,
+    title: widget.job.title,
+    skills: widget.job.skills,
+    description: widget.job.description,
+  );
   int _tab = 0;
   final Set<int> _invited = {};
   static const _people =
@@ -95,7 +104,7 @@ class _AiMatchingScreenState extends State<AiMatchingScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 JobSummary(
-                  job: widget.job,
+                  job: _job,
                   company: false,
                   trailing: SizedBox(
                     width: 71 * s,
@@ -465,7 +474,7 @@ class _AiMatchingScreenState extends State<AiMatchingScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            JobSummary(job: widget.job),
+            JobSummary(job: _job),
             const SizedBox(height: 14),
             Text(
               widget.job.description.isEmpty

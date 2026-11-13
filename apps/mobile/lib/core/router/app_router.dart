@@ -552,12 +552,10 @@ List<RouteBase> _routes(
           JobApplicationsScreen(applications: applications, inbox: inbox),
     ),
     GoRoute(
-      path: RouteNames.jobApply,
+      path: RouteNames.jobDetail,
       builder: (_, state) => JobApplicationScreen(
-        applications: applications,
-        job: state.extra is JobPreview
-            ? state.extra! as JobPreview
-            : JobPreview.samples.first,
+        key: ValueKey(state.pathParameters['jobId']),
+        jobId: state.pathParameters['jobId']!,
       ),
     ),
   ];

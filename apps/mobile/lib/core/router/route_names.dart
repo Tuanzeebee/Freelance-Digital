@@ -65,7 +65,10 @@ class RouteNames {
   static const String jobContracts = '$jobs/$jobContractsSegment';
   static const String jobCreate = '/jobs/new';
   static const String jobMatching = '/jobs/matching';
-  static const String jobApply = '/jobs/apply';
+  static const String _jobDetail = '/jobs/view';
+
+  /// A job's detail and proposal form (T4 NDA gate).
+  static const String jobDetail = '$_jobDetail/:jobId';
   static const String jobApplications = '/jobs/applications';
   static const String jobManage = '/jobs/manage';
   static const String jobPricing = '/jobs/price-suggestion';
@@ -94,6 +97,8 @@ class RouteNames {
   static String orderDetailPath(String id) =>
       '$orders/${Uri.encodeComponent(id)}';
 
+  static String jobDetailPath(String id) =>
+      '$_jobDetail/${Uri.encodeComponent(id)}';
   static String jobStatusPath(String id) =>
       '$_jobStatus/${Uri.encodeComponent(id)}';
 }

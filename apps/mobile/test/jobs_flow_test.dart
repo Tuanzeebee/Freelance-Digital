@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freelance_digital_mobile/app.dart';
 import 'package:freelance_digital_mobile/core/router/app_router.dart';
@@ -16,12 +17,12 @@ Future<void> open(
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   appRouter.go(route);
-  await tester.pumpWidget(const ProvaApp());
+  await tester.pumpWidget(const ProviderScope(child: ProvaApp()));
   await tester.pumpAndSettle();
 }
 
 void main() {
-  for (final route in ['/jobs/new', '/jobs/matching', '/jobs/apply']) {
+  for (final route in ['/jobs/new', '/jobs/matching', '/jobs/view/staking']) {
     testWidgets(
       '$route displays the shared Prova logo centered in its header',
       (tester) async {
@@ -72,24 +73,25 @@ void main() {
     tester,
   ) async {
     await open(tester, '/jobs/list');
+    Future<void> search(String text) async {
+      await tester.enterText(find.byKey(const Key('job-search')), text);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+    }
+
     expect(find.text('Danh sách Job'), findsOneWidget);
-    expect(find.text('Xây dựng dApp staking\ntrên Ethereum'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('job-search')), 'NFT');
-    await tester.pumpAndSettle();
+    expect(find.text('Xây dựng dApp staking trên Ethereum'), findsOneWidget);
+    await search('NFT');
     expect(
-      find.text('NFT Marketplace\n(Frontend + Smart Contract)'),
+      find.text('NFT Marketplace (Frontend + Smart Contract)'),
       findsOneWidget,
     );
-    expect(find.text('Xây dựng dApp staking\ntrên Ethereum'), findsNothing);
-    await tester.enterText(
-      find.byKey(const Key('job-search')),
-      'không tồn tại',
-    );
-    await tester.pumpAndSettle();
+    expect(find.text('Xây dựng dApp staking trên Ethereum'), findsNothing);
+    await search('không tồn tại');
     expect(find.text('Không tìm thấy job phù hợp.'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('job-search')), '');
-    await tester.ensureVisible(find.text('UI/UX').first);
-    await tester.tap(find.text('UI/UX').first);
+    await search('');
+    await tester.ensureVisible(find.text('Thiết kế').first);
+    await tester.tap(find.text('Thiết kế').first);
     await tester.pumpAndSettle();
     expect(find.text('Thiết kế UI/UX cho DeFi Dashboard'), findsOneWidget);
     expect(find.text('Web3 Mobile App'), findsNothing);
@@ -135,24 +137,28 @@ void main() {
     await tester.tap(find.text('Web3 Mobile App'));
     await tester.pumpAndSettle();
     expect(find.text('Ứng tuyển'), findsOneWidget);
-    expect(find.text('ChainTech'), findsOneWidget);
-    await tester.ensureVisible(find.byKey(const Key('proposal-amount')));
-    await tester.enterText(find.byKey(const Key('proposal-amount')), '-1');
-    await tester.tap(find.text('Gửi ứng tuyển'));
-    await tester.pumpAndSettle();
-    expect(find.text('Nhập mức phí lớn hơn 0.'), findsOneWidget);
+    expect(find.text('Lập trình'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('proposal-amount')));
     await tester.enterText(find.byKey(const Key('proposal-amount')), '2500');
     await tester.tap(find.text('Gửi ứng tuyển'));
     await tester.pumpAndSettle();
-    expect(find.text('Đã tạo bản xem trước hồ sơ ứng tuyển.'), findsOneWidget);
+    expect(
+      find.text('Giá đề xuất từ 100.000đ đến 2.000.000.000đ.'),
+      findsOneWidget,
+    );
+    expect(find.text('Thư giới thiệu tối thiểu 50 ký tự.'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('proposal-letter')),
+      'Tôi đã làm ba ứng dụng ví Web3 trên Android và iOS, bàn giao đúng hạn.',
+    );
+    await tester.enterText(
+      find.byKey(const Key('proposal-amount')),
+      '80000000',
+    );
     await tester.tap(find.text('Gửi ứng tuyển'));
     await tester.pumpAndSettle();
-    expect(find.text('Bạn đã ứng tuyển job này.'), findsOneWidget);
-    await tester.tap(find.text('Xem danh sách'));
-    await tester.pumpAndSettle();
-    expect(find.text('Tất cả (4)'), findsOneWidget);
-    expect(find.text('ChainTech'), findsOneWidget);
+    expect(find.text('Đã gửi ứng tuyển.'), findsOneWidget);
+    expect(find.text('Job đang ứng tuyển'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -161,7 +167,7 @@ void main() {
       '/jobs/new',
       '/jobs/matching',
       '/jobs',
-      '/jobs/apply',
+      '/jobs/view/staking',
     ]) {
       testWidgets(
         '$route has no overflow at $size with safe insets and large text',
@@ -174,7 +180,7 @@ void main() {
           await tester.drag(scroll, const Offset(0, -900));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
-          if (route == '/jobs/new' || route == '/jobs/apply') {
+          if (route == '/jobs/new' || route == '/jobs/view/staking') {
             final button = tester.getRect(
               find.byKey(const Key('job-primary-action')),
             );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
 import 'package:freelance_digital_mobile/core/router/app_router.dart';
@@ -16,7 +17,12 @@ void main() {
       final router = createAppRouter(initialLocation: route);
       addTearDown(router.dispose);
       await tester.pumpWidget(
-        MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+        ProviderScope(
+          child: MaterialApp.router(
+            theme: AppTheme.light(),
+            routerConfig: router,
+          ),
+        ),
       );
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Menu Trang chủ'));
@@ -44,7 +50,12 @@ void main() {
     addTearDown(router.dispose);
     HomeTour.autoStart = true;
     await tester.pumpWidget(
-      MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+      ProviderScope(
+        child: MaterialApp.router(
+          theme: AppTheme.light(),
+          routerConfig: router,
+        ),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -83,7 +94,12 @@ void main() {
     addTearDown(router.dispose);
     addTearDown(() => HomeTour.autoStart = false);
     await tester.pumpWidget(
-      MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+      ProviderScope(
+        child: MaterialApp.router(
+          theme: AppTheme.light(),
+          routerConfig: router,
+        ),
+      ),
     );
     await tester.pumpAndSettle();
 

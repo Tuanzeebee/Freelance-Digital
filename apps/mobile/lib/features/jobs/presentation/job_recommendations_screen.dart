@@ -1,151 +1,183 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/router/route_names.dart';
+import '../../../shared/widgets/async_view.dart';
 import '../../inbox/data/inbox_preview.dart';
-import '../data/job_preview.dart';
-import '../data/job_workspace_preview.dart';
+import '../../profile/data/profile_models.dart';
+import '../../profile/providers/profile_providers.dart';
+import '../data/job_models.dart';
+import '../providers/jobs_providers.dart';
 import 'widgets/job_workspace_ui.dart';
 import 'widgets/jobs_ui.dart';
 
-class JobRecommendationsScreen extends StatefulWidget {
+/// Open jobs that share a skill with my profile (as web
+/// `FreelancerRecommendations`), ranked by how many skills match.
+class JobRecommendationsScreen extends ConsumerStatefulWidget {
   const JobRecommendationsScreen({super.key, required this.inbox});
   final InboxPreview inbox;
 
   @override
-  State<JobRecommendationsScreen> createState() =>
+  ConsumerState<JobRecommendationsScreen> createState() =>
       _JobRecommendationsScreenState();
 }
 
-class _JobRecommendationsScreenState extends State<JobRecommendationsScreen> {
-  static const _filters = [
-    'Phù hợp nhất',
-    'Mới',
-    'Web3',
-    'Frontend',
-    'Blockchain',
-  ];
-  String _filter = _filters.first;
+/// How many of [job]'s skills are among [mine] (case-insensitive).
+int matchingSkills(Job job, Set<String> mine) =>
+    job.skills.where((s) => mine.contains(s.toLowerCase())).length;
+
+class _JobRecommendationsScreenState
+    extends ConsumerState<JobRecommendationsScreen> {
+  bool _newest = false;
+  JobCategory? _category;
 
   @override
   Widget build(BuildContext context) {
-    final jobs = JobWorkspacePreview.recommendations.where((entry) {
-      final job = entry.job;
-      return switch (_filter) {
-        'Frontend' => job.category == 'Frontend',
-        'Blockchain' =>
-          job.category == 'Blockchain' || job.skills.contains('Solidity'),
-        'Web3' => job.category == 'Web3' || job.skills.contains('Web3'),
-        _ => true,
-      };
-    }).toList();
-    jobs.sort(
-      _filter == 'Mới'
-          ? (a, b) => a.daysAgo.compareTo(b.daysAgo)
-          : (a, b) => b.score.compareTo(a.score),
-    );
-
+    final profile = ref.watch(myProfileProvider);
     return JobWorkspaceFrame(
       inbox: widget.inbox,
       freelancer: true,
       title: 'Job gợi ý dành cho bạn',
-      subtitle: 'Gợi ý mẫu dựa trên hồ sơ, kỹ năng và kinh nghiệm',
+      subtitle: 'Job đang mở có kỹ năng trùng với hồ sơ của bạn',
       children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final filter in _filters)
-                Padding(
-                  padding: const EdgeInsets.only(right: 5),
-                  child: ChoiceChip(
-                    label: Text(filter),
-                    selected: filter == _filter,
-                    showCheckmark: false,
-                    selectedColor: JobsStyle.blue,
-                    backgroundColor: AppColors.surfaceSecondary,
-                    side: BorderSide(
-                      color: filter == _filter
-                          ? JobsStyle.blue
-                          : JobsStyle.line,
-                    ),
-                    shape: const StadiumBorder(),
-                    labelStyle: JobsStyle.text(
-                      11.5,
-                      color: filter == _filter ? Colors.white : JobsStyle.muted,
-                      weight: FontWeight.w600,
-                    ),
-                    onSelected: (_) => setState(() => _filter = filter),
-                  ),
-                ),
-            ],
-          ),
+        AsyncView(
+          value: profile,
+          onRetry: () => ref.read(myProfileProvider.notifier).reload(),
+          data: (p) => p.skills.isEmpty ? _noSkills() : _list(p.skills),
         ),
-        const SizedBox(height: 6),
-        for (final entry in jobs)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 9),
-            child: _RecommendationCard(
-              entry: entry,
-              applyDirectly: entry.job.category == 'Frontend',
-              onApply: () => _apply(entry.job),
-              onView: () => _view(entry.job),
-            ),
-          ),
       ],
     );
   }
 
-  void _apply(JobPreview job) => context.push(RouteNames.jobApply, extra: job);
-
-  Future<void> _view(JobPreview job) async {
-    final apply = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        scrollable: true,
-        title: Text(job.title),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${job.company} · ${job.budget} · ${job.duration}'),
-            const SizedBox(height: 9),
-            Text(job.description),
-            const SizedBox(height: 9),
-            JobTags(labels: job.skills),
-          ],
+  Widget _noSkills() => JobPanel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Thêm kỹ năng vào hồ sơ để nhận gợi ý job phù hợp.',
+          style: workspaceText(13),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Đóng'),
+        const SizedBox(height: 10),
+        JobAction(
+          label: 'Thiết lập kỹ năng',
+          compact: true,
+          onPressed: () => context.push(RouteNames.profileSkills),
+        ),
+      ],
+    ),
+  );
+
+  Widget _list(List<ProfileSkill> skills) {
+    final names = [for (final s in skills) s.name];
+    final mine = {for (final n in names) n.toLowerCase()};
+    final query = (category: _category, q: '', skills: names.join(','));
+    return AsyncView(
+      value: ref.watch(openJobsProvider(query)),
+      onRetry: () => ref.invalidate(openJobsProvider(query)),
+      data: (page) {
+        final jobs = [...page.items]
+          ..sort(
+            _newest
+                ? (a, b) => (b.job.publishedAt ?? DateTime(0)).compareTo(
+                    a.job.publishedAt ?? DateTime(0),
+                  )
+                : (a, b) => matchingSkills(
+                    b.job,
+                    mine,
+                  ).compareTo(matchingSkills(a.job, mine)),
+          );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _filters(),
+            const SizedBox(height: 6),
+            if (jobs.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: Text(
+                  'Chưa có job đang mở khớp kỹ năng của bạn.',
+                  textAlign: TextAlign.center,
+                  style: workspaceText(13),
+                ),
+              ),
+            for (final view in jobs)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 9),
+                child: _RecommendationCard(
+                  view: view,
+                  matched: matchingSkills(view.job, mine),
+                ),
+              ),
+            if (page.nextCursor != null)
+              TextButton(
+                onPressed: () =>
+                    ref.read(openJobsProvider(query).notifier).loadMore(),
+                child: const Text('Xem thêm'),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _filters() {
+    Widget chip(String label, bool selected, VoidCallback onTap) => Padding(
+      padding: const EdgeInsets.only(right: 5),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        showCheckmark: false,
+        selectedColor: JobsStyle.blue,
+        backgroundColor: AppColors.surfaceSecondary,
+        side: BorderSide(color: selected ? JobsStyle.blue : JobsStyle.line),
+        shape: const StadiumBorder(),
+        labelStyle: JobsStyle.text(
+          11.5,
+          color: selected ? Colors.white : JobsStyle.muted,
+          weight: FontWeight.w600,
+        ),
+        onSelected: (_) => onTap(),
+      ),
+    );
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          chip(
+            'Phù hợp nhất',
+            !_newest && _category == null,
+            () => setState(() {
+              _newest = false;
+              _category = null;
+            }),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Ứng tuyển'),
-          ),
+          chip('Mới', _newest, () => setState(() => _newest = true)),
+          for (final c in JobCategory.values)
+            chip(
+              c.label,
+              _category == c,
+              () => setState(() => _category = _category == c ? null : c),
+            ),
         ],
       ),
     );
-    if (mounted && apply == true) _apply(job);
   }
 }
 
 class _RecommendationCard extends StatelessWidget {
-  const _RecommendationCard({
-    required this.entry,
-    required this.applyDirectly,
-    required this.onApply,
-    required this.onView,
-  });
-  final SuggestedJob entry;
-  final bool applyDirectly;
-  final VoidCallback onApply, onView;
+  const _RecommendationCard({required this.view, required this.matched});
+  final JobView view;
+  final int matched;
 
   @override
   Widget build(BuildContext context) {
-    final job = entry.job;
+    final job = view.job;
+    final (icon, color) = jobVisual(job.category);
+    final days = job.publishedAt == null
+        ? null
+        : DateTime.now().difference(job.publishedAt!).inDays;
     return JobPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -157,10 +189,10 @@ class _RecommendationCard extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: job.color,
+                  color: color,
                   borderRadius: BorderRadius.circular(15),
                 ),
-                child: Icon(job.icon, color: Colors.white, size: 23),
+                child: Icon(icon, color: Colors.white, size: 23),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -171,19 +203,7 @@ class _RecommendationCard extends StatelessWidget {
                     children: [
                       Text(job.title, style: workspaceText(14, strong: true)),
                       const SizedBox(height: 3),
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(job.company, style: workspaceText(12)),
-                          ),
-                          const SizedBox(width: 5),
-                          const Icon(
-                            Icons.verified_rounded,
-                            color: JobsStyle.blue,
-                            size: 14,
-                          ),
-                        ],
-                      ),
+                      Text(jobKind(job), style: workspaceText(12)),
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 12,
@@ -191,11 +211,15 @@ class _RecommendationCard extends StatelessWidget {
                         children: [
                           WorkspaceMeta(
                             Icons.shield_outlined,
-                            job.budget,
+                            jobBudget(job),
                             strong: true,
                             size: 12,
                           ),
-                          WorkspaceMeta(Icons.schedule, job.duration, size: 11),
+                          WorkspaceMeta(
+                            Icons.schedule,
+                            jobDuration(job),
+                            size: 11,
+                          ),
                         ],
                       ),
                     ],
@@ -203,11 +227,16 @@ class _RecommendationCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              _Score(entry.score),
+              _Score(matched: matched, total: job.skills.length),
             ],
           ),
           const SizedBox(height: 7),
-          Text(job.description, style: workspaceText(12)),
+          Text(
+            jobBlurb(view),
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: workspaceText(12),
+          ),
           const SizedBox(height: 7),
           JobTags(labels: job.skills, dense: true),
           const SizedBox(height: 3),
@@ -218,12 +247,13 @@ class _RecommendationCard extends StatelessWidget {
                   spacing: 10,
                   runSpacing: 2,
                   children: [
+                    if (days != null)
+                      Text(
+                        days == 0 ? 'Đăng hôm nay' : 'Đăng $days ngày trước',
+                        style: workspaceText(10),
+                      ),
                     Text(
-                      'Đăng ${entry.daysAgo} ngày trước',
-                      style: workspaceText(10),
-                    ),
-                    Text(
-                      '${entry.applicants} người đã ứng tuyển',
+                      '${view.applicantsCount} người đã ứng tuyển',
                       style: workspaceText(10),
                     ),
                   ],
@@ -233,9 +263,10 @@ class _RecommendationCard extends StatelessWidget {
               SizedBox(
                 width: 90,
                 child: JobAction(
-                  label: applyDirectly ? 'Ứng tuyển' : 'Xem job',
+                  label: 'Xem job',
                   compact: true,
-                  onPressed: applyDirectly ? onApply : onView,
+                  onPressed: () =>
+                      context.push(RouteNames.jobDetailPath(job.id)),
                 ),
               ),
             ],
@@ -246,9 +277,10 @@ class _RecommendationCard extends StatelessWidget {
   }
 }
 
+/// "x/y kỹ năng khớp" (owner decision 13/11: no invented score).
 class _Score extends StatelessWidget {
-  const _Score(this.score);
-  final int score;
+  const _Score({required this.matched, required this.total});
+  final int matched, total;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -260,8 +292,8 @@ class _Score extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             CircularProgressIndicator(
-              value: score / 100,
-              semanticsLabel: 'Điểm phù hợp mẫu',
+              value: total == 0 ? 0 : matched / total,
+              semanticsLabel: '$matched trên $total kỹ năng khớp',
               strokeWidth: 4,
               color: const Color(0xFF00965C),
               backgroundColor: AppColors.border,
@@ -271,7 +303,7 @@ class _Score extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    '$score%',
+                    '$matched/$total',
                     style: workspaceText(14, strong: true),
                   ),
                 ),
@@ -281,7 +313,14 @@ class _Score extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 4),
-      const WorkspaceBadge('Phù hợp'),
+      SizedBox(
+        width: 56,
+        child: Text(
+          'kỹ năng khớp',
+          textAlign: TextAlign.center,
+          style: workspaceText(9.5, strong: true),
+        ),
+      ),
     ],
   );
 }

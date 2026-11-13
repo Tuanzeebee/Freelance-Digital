@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
 import 'package:freelance_digital_mobile/core/router/app_router.dart';
@@ -18,14 +19,16 @@ Future<void> _open(
   final router = createAppRouter(initialLocation: path);
   addTearDown(router.dispose);
   await tester.pumpWidget(
-    MaterialApp.router(
-      routerConfig: router,
-      theme: AppTheme.light(),
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(textScaler: TextScaler.linear(narrow ? 1.5 : 1)),
-        child: child!,
+    ProviderScope(
+      child: MaterialApp.router(
+        routerConfig: router,
+        theme: AppTheme.light(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(narrow ? 1.5 : 1)),
+          child: child!,
+        ),
       ),
     ),
   );
@@ -131,12 +134,14 @@ void main() {
     tester,
   ) async {
     await _open(tester, '/jobs/recommendations');
-    await _tap(tester, find.text('Frontend'));
-    expect(find.text('Smart Contract Audit & Optimize'), findsNothing);
-    await _tap(tester, find.text('Ứng tuyển'));
-    expect(find.text('Website DeFi Dashboard'), findsOneWidget);
+    // The demo profile has React, Next.js, Solidity…: the staking job
+    // matches React and Next.js.
+    expect(find.text('2/4'), findsOneWidget);
+    await _tap(tester, find.widgetWithText(ChoiceChip, 'Thiết kế'));
+    expect(find.text('Xây dựng dApp staking trên Ethereum'), findsNothing);
+    await _tap(tester, find.text('Phù hợp nhất'));
+    await _tap(tester, find.text('Xem job').first);
     expect(find.text('Gửi ứng tuyển'), findsOneWidget);
-    expect(find.text('VND'), findsOneWidget);
   });
 
   for (final route in [

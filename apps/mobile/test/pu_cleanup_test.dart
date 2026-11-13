@@ -106,13 +106,16 @@ void main() {
     });
 
     testWidgets('application_is_vnd_only_without_links', (tester) async {
-      await open(tester, RouteNames.jobApply);
+      await open(tester, RouteNames.jobDetailPath('staking'));
       expect(find.text('Gửi ứng tuyển'), findsWidgets);
       expect(find.text('AVAX'), findsNothing);
       expect(find.textContaining('USDT'), findsNothing);
       expect(find.text('Portfolio / Link sản phẩm (tùy chọn)'), findsNothing);
       expect(find.text('Thêm link hoặc file khác'), findsNothing);
-      expect(find.text('VND'), findsOneWidget);
+      expect(
+        find.textContaining('Mức phí đề xuất (VND)', findRichText: true),
+        findsOneWidget,
+      );
     });
 
     testWidgets('job_cards_show_vnd_budgets', (tester) async {

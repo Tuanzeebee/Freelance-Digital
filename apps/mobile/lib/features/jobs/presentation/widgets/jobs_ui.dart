@@ -6,7 +6,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/config/theme/app_typography.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../shared/widgets/prova_logo.dart';
-import '../../data/job_preview.dart';
+import '../../../../core/utils/formatters.dart';
+import '../../data/job_models.dart';
 
 class JobsStyle {
   static const ink = Color(0xFF0C1047);
@@ -291,7 +292,9 @@ class JobAction extends StatelessWidget {
     this.icon,
   });
   final String label;
-  final VoidCallback onPressed;
+
+  /// Null disables the button (a request in flight, a closed job).
+  final VoidCallback? onPressed;
   final bool outlined;
   final bool compact;
   final IconData? icon;
@@ -306,6 +309,12 @@ class JobAction extends StatelessWidget {
       ),
       backgroundColor: outlined ? Colors.white : JobsStyle.blue,
       foregroundColor: outlined ? JobsStyle.blue : Colors.white,
+      disabledBackgroundColor: outlined
+          ? Colors.white
+          : JobsStyle.blue.withValues(alpha: 0.45),
+      disabledForegroundColor: outlined
+          ? JobsStyle.muted
+          : Colors.white.withValues(alpha: 0.9),
       side: outlined ? const BorderSide(color: JobsStyle.blue) : null,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12 * s),
@@ -406,12 +415,13 @@ class JobSummary extends StatelessWidget {
     this.company = true,
     this.trailing,
   });
-  final JobPreview job;
+  final Job job;
   final bool company;
   final Widget? trailing;
   @override
   Widget build(BuildContext context) {
     final s = JobsStyle.scale(context);
+    final (icon, color) = jobVisual(job.category);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -422,13 +432,13 @@ class JobSummary extends StatelessWidget {
               width: 48 * s,
               height: 48 * s,
               decoration: BoxDecoration(
-                color: job.color.withValues(alpha: 0.12),
+                color: color.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(15 * s),
               ),
               alignment: Alignment.center,
-              child: job.icon == Icons.view_in_ar_outlined
+              child: job.category == JobCategory.blockchain
                   ? ProvaLogoMark(size: 30 * s)
-                  : Icon(job.icon, size: 30 * s, color: job.color),
+                  : Icon(icon, size: 30 * s, color: color),
             ),
             SizedBox(width: 13 * s),
             Expanded(
@@ -441,19 +451,7 @@ class JobSummary extends StatelessWidget {
                   ),
                   if (company) ...[
                     SizedBox(height: 4 * s),
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(job.company, style: JobsStyle.text(12.5)),
-                        ),
-                        SizedBox(width: 5 * s),
-                        Icon(
-                          Icons.verified_rounded,
-                          color: JobsStyle.blue,
-                          size: 15 * s,
-                        ),
-                      ],
-                    ),
+                    Text(jobKind(job), style: JobsStyle.text(12.5)),
                   ],
                 ],
               ),
@@ -466,8 +464,8 @@ class JobSummary extends StatelessWidget {
           spacing: 19 * s,
           runSpacing: 6 * s,
           children: [
-            _metadata(context, Icons.token_outlined, job.budget),
-            _metadata(context, Icons.calendar_month_outlined, job.duration),
+            _metadata(context, Icons.token_outlined, jobBudget(job)),
+            _metadata(context, Icons.calendar_month_outlined, jobDuration(job)),
           ],
         ),
       ],
@@ -522,3 +520,49 @@ class JobFieldLabel extends StatelessWidget {
     ),
   );
 }
+
+/// Icon and tint per backend category (X7).
+(IconData, Color) jobVisual(JobCategory? category) => switch (category) {
+  JobCategory.design => (Icons.palette_rounded, const Color(0xFFFF850A)),
+  JobCategory.programming => (Icons.code_rounded, const Color(0xFF08A957)),
+  JobCategory.blockchain => (
+    Icons.view_in_ar_outlined,
+    const Color(0xFF0065FF),
+  ),
+  JobCategory.writing => (Icons.edit_note_rounded, const Color(0xFF742EFF)),
+  JobCategory.marketing => (Icons.campaign_rounded, const Color(0xFFE5486B)),
+  JobCategory.music => (Icons.music_note_rounded, const Color(0xFF0E9BB5)),
+  null => (Icons.work_outline_rounded, JobsStyle.muted),
+};
+
+/// Category and visibility in place of a client name (job-service has no
+/// client projection for readers).
+String jobKind(Job job) => [
+  job.category?.label ?? 'Chưa chọn danh mục',
+  if (job.visibility != JobVisibility.public) job.visibility.label,
+].join(' · ');
+
+String _millions(int vnd) => '${vnd ~/ 1000000}';
+
+/// `50–120 triệu ₫` when whole millions, otherwise exact VND.
+String jobBudget(Job job) {
+  final lo = job.budgetMinVnd, hi = job.budgetMaxVnd;
+  if (lo == 0 && hi == 0) return 'Chưa có ngân sách';
+  final fixed = job.budgetType == 'fixed' || lo == hi;
+  final whole = lo % 1000000 == 0 && hi % 1000000 == 0;
+  if (whole) {
+    return fixed
+        ? '${_millions(lo)} triệu ₫'
+        : '${_millions(lo)}–${_millions(hi)} triệu ₫';
+  }
+  return fixed ? formatVnd(lo) : '${formatVnd(lo)} – ${formatVnd(hi)}';
+}
+
+String jobDuration(Job job) =>
+    job.durationDays > 0 ? '${job.durationDays} ngày' : 'Chưa có thời gian';
+
+/// What a reader may see: the public summary of an unsigned NDA job.
+String jobBlurb(JobView view) =>
+    view.summaryOnly || view.job.description.isEmpty
+    ? view.job.summary
+    : view.job.description;

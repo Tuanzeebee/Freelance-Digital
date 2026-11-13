@@ -1,38 +1,49 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/router/route_names.dart';
+import '../../../shared/widgets/async_view.dart';
 import '../../home/presentation/widgets/home_icons.dart';
 import '../../home/presentation/widgets/home_navigation_header.dart';
 import '../../inbox/data/inbox_preview.dart';
-import '../data/job_preview.dart';
+import '../data/job_models.dart';
+import '../providers/jobs_providers.dart';
 import 'widgets/jobs_ui.dart';
 
-class JobListScreen extends StatefulWidget {
+class JobListScreen extends ConsumerStatefulWidget {
   const JobListScreen({super.key, required this.inbox});
   final InboxPreview inbox;
   @override
-  State<JobListScreen> createState() => _JobListScreenState();
+  ConsumerState<JobListScreen> createState() => _JobListScreenState();
 }
 
-class _JobListScreenState extends State<JobListScreen> {
+class _JobListScreenState extends ConsumerState<JobListScreen> {
   String _query = '';
-  String _category = 'Web3';
-  static const _categories = ['Tất cả', 'Web3', 'Frontend', 'UI/UX', 'DeFi'];
+  JobCategory? _category;
+  Timer? _debounce;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  /// The server searches; wait until typing pauses.
+  void _search(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(
+      const Duration(milliseconds: 400),
+      () => setState(() => _query = value.trim()),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = JobsStyle.scale(context);
-    final jobs = JobPreview.samples.where((job) {
-      final search = '${job.title} ${job.company} ${job.skills.join(' ')}'
-          .toLowerCase();
-      final category = switch (_category) {
-        'Frontend' => job.skills.contains('React'),
-        'UI/UX' => job.category == 'UI/UX',
-        'DeFi' => search.contains('staking') || search.contains('defi'),
-        _ => true,
-      };
-      return search.contains(_query.toLowerCase().trim()) && category;
-    }).toList();
+    final query = (category: _category, q: _query, skills: '');
+    final page = ref.watch(openJobsProvider(query));
     return JobsPage(
       appBar: ProvaTabAppBar(inbox: widget.inbox),
       title: 'Danh sách Job',
@@ -85,25 +96,19 @@ class _JobListScreenState extends State<JobListScreen> {
         ),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 18 * s),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  key: const Key('job-search'),
-                  onChanged: (value) => setState(() => _query = value),
-                  style: JobsStyle.text(12.5),
-                  decoration: JobsStyle.input(
-                    context,
-                    hint: 'Tìm kiếm job (ví dụ: React, Web3, UI/UX...)',
-                    prefix: const Icon(
-                      Icons.search_rounded,
-                      size: 20,
-                      color: JobsStyle.muted,
-                    ),
-                  ),
-                ),
+          child: TextField(
+            key: const Key('job-search'),
+            onChanged: _search,
+            style: JobsStyle.text(12.5),
+            decoration: JobsStyle.input(
+              context,
+              hint: 'Tìm kiếm job (ví dụ: React, Web3, UI/UX...)',
+              prefix: const Icon(
+                Icons.search_rounded,
+                size: 20,
+                color: JobsStyle.muted,
               ),
-            ],
+            ),
           ),
         ),
         SizedBox(height: 12 * s),
@@ -111,86 +116,66 @@ class _JobListScreenState extends State<JobListScreen> {
           scrollDirection: Axis.horizontal,
           padding: EdgeInsets.symmetric(horizontal: 18 * s),
           child: Row(
-            children: _categories
-                .map(
-                  (category) => Padding(
-                    padding: EdgeInsets.only(right: 7 * s),
-                    child: TextButton(
-                      onPressed: () => setState(() => _category = category),
-                      style: TextButton.styleFrom(
-                        backgroundColor: _category == category
+            children: [
+              for (final category in <JobCategory?>[
+                null,
+                ...JobCategory.values,
+              ])
+                Padding(
+                  padding: EdgeInsets.only(right: 7 * s),
+                  child: TextButton(
+                    onPressed: () => setState(() => _category = category),
+                    style: TextButton.styleFrom(
+                      backgroundColor: _category == category
+                          ? JobsStyle.blue
+                          : Colors.white,
+                      foregroundColor: _category == category
+                          ? Colors.white
+                          : JobsStyle.muted,
+                      side: BorderSide(
+                        color: _category == category
                             ? JobsStyle.blue
-                            : Colors.white,
-                        foregroundColor: _category == category
-                            ? Colors.white
-                            : JobsStyle.muted,
-                        side: BorderSide(
-                          color: _category == category
-                              ? JobsStyle.blue
-                              : JobsStyle.line,
-                        ),
-                        padding: EdgeInsets.symmetric(horizontal: 15 * s),
-                        minimumSize: Size(0, 33 * s),
-                        textStyle: JobsStyle.text(12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
-                        ),
+                            : JobsStyle.line,
                       ),
-                      child: Text(category),
+                      padding: EdgeInsets.symmetric(horizontal: 15 * s),
+                      minimumSize: Size(0, 33 * s),
+                      textStyle: JobsStyle.text(12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
                     ),
+                    child: Text(category?.label ?? 'Tất cả'),
                   ),
-                )
-                .toList(),
+                ),
+            ],
           ),
         ),
         SizedBox(height: 12 * s),
-        if (jobs.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(28),
-            child: Text(
-              'Không tìm thấy job phù hợp.',
-              textAlign: TextAlign.center,
-              style: JobsStyle.text(14, color: JobsStyle.muted),
-            ),
-          ),
-        for (final job in jobs)
-          Padding(
-            padding: EdgeInsets.fromLTRB(10 * s, 0, 10 * s, 8 * s),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(15 * s),
-                onTap: () => context.push(RouteNames.jobApply, extra: job),
-                child: JobPanel(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      JobSummary(
-                        job: job,
-                        trailing: Column(
-                          children: [
-                            _badge(
-                              job.matched ? 'Phù hợp' : 'Mới',
-                              job.matched,
-                            ),
-                          ],
-                        ),
-                      ),
-                      SizedBox(height: 7 * s),
-                      Text(
-                        job.description,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: JobsStyle.text(12, color: JobsStyle.muted),
-                      ),
-                      SizedBox(height: 8 * s),
-                      JobTags(labels: job.skills),
-                    ],
+        AsyncView(
+          value: page,
+          onRetry: () => ref.invalidate(openJobsProvider(query)),
+          data: (page) => Column(
+            children: [
+              if (page.items.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(28),
+                  child: Text(
+                    'Không tìm thấy job phù hợp.',
+                    textAlign: TextAlign.center,
+                    style: JobsStyle.text(14, color: JobsStyle.muted),
                   ),
                 ),
-              ),
-            ),
+              for (final view in page.items) JobCard(view: view),
+              if (page.nextCursor != null)
+                TextButton(
+                  key: const Key('job-list-more'),
+                  onPressed: () =>
+                      ref.read(openJobsProvider(query).notifier).loadMore(),
+                  child: const Text('Xem thêm'),
+                ),
+            ],
           ),
+        ),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 18 * s),
           child: JobAction(
@@ -203,21 +188,6 @@ class _JobListScreenState extends State<JobListScreen> {
       ],
     );
   }
-
-  Widget _badge(String label, bool matched) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-    decoration: BoxDecoration(
-      color: matched ? const Color(0xFFCBF7E4) : const Color(0xFFDDF2FF),
-      borderRadius: BorderRadius.circular(8),
-    ),
-    child: Text(
-      label,
-      style: JobsStyle.text(
-        10.5,
-        color: matched ? const Color(0xFF087E48) : JobsStyle.blue,
-      ),
-    ),
-  );
 
   Future<void> _showPostingSheet(BuildContext context) =>
       showModalBottomSheet<void>(
@@ -265,4 +235,89 @@ class _JobListScreenState extends State<JobListScreen> {
           ),
         ),
       );
+}
+
+/// One open job in a list: opens its detail.
+class JobCard extends StatelessWidget {
+  const JobCard({super.key, required this.view, this.badge});
+  final JobView view;
+
+  /// Replaces the NDA/"Mới" badge (recommendations show skill matches).
+  final Widget? badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = JobsStyle.scale(context);
+    final job = view.job;
+    final published = job.publishedAt;
+    final fresh =
+        published != null &&
+        DateTime.now().difference(published) < const Duration(days: 3);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(10 * s, 0, 10 * s, 8 * s),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: Key('job-card-${job.id}'),
+          borderRadius: BorderRadius.circular(15 * s),
+          onTap: () => context.push(RouteNames.jobDetailPath(job.id)),
+          child: JobPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                JobSummary(
+                  job: job,
+                  trailing:
+                      badge ??
+                      (job.isNda
+                          ? const JobBadge('NDA')
+                          : fresh
+                          ? const JobBadge('Mới', positive: true)
+                          : null),
+                ),
+                SizedBox(height: 7 * s),
+                Text(
+                  jobBlurb(view),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: JobsStyle.text(12, color: JobsStyle.muted),
+                ),
+                SizedBox(height: 8 * s),
+                JobTags(labels: job.skills),
+                if (view.applicantsCount > 0) ...[
+                  SizedBox(height: 6 * s),
+                  Text(
+                    '${view.applicantsCount} người đã ứng tuyển',
+                    style: JobsStyle.text(10.5, color: JobsStyle.muted),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class JobBadge extends StatelessWidget {
+  const JobBadge(this.label, {super.key, this.positive = false});
+  final String label;
+  final bool positive;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(
+      color: positive ? const Color(0xFFCBF7E4) : const Color(0xFFDDF2FF),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(
+      label,
+      style: JobsStyle.text(
+        10.5,
+        color: positive ? const Color(0xFF087E48) : JobsStyle.blue,
+      ),
+    ),
+  );
 }
