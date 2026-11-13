@@ -170,6 +170,61 @@ void main() {
     expect(adapter.requests.single.data, {'proposal_id': 'p1'});
   });
 
+  test('board_reads_summary_and_moves_to_column_end', () async {
+    final (api, adapter) = client(
+      (_) => json(
+        200,
+        ok({
+          'board': {'template': 'code'},
+          'columns': [
+            {
+              'id': 'col1',
+              'name': 'Cần làm',
+              'is_done': false,
+              'cards': [
+                {
+                  'id': 'k1',
+                  'column_id': 'col1',
+                  'title': 'API',
+                  'due_date': '2026-11-20',
+                  'labels': ['red'],
+                  'checklist': [
+                    {'done': true},
+                    {'done': false},
+                  ],
+                },
+              ],
+            },
+          ],
+          'archived': [],
+          'summary': {
+            'percent': 25,
+            'overdue': [
+              {'card_id': 'k1'},
+            ],
+          },
+          'locked': false,
+          'my_role': 'freelancer',
+          'suggested_template': 'code',
+        }),
+      ),
+      FakeTokens('t'),
+    );
+    final repo = ApiContractsRepository(api);
+    final b = await repo.board('c1');
+    expect(b.exists, isTrue);
+    expect(b.canWrite, isTrue);
+    expect(b.percent, 25);
+    expect(b.overdue, 1);
+    expect(b.columns.single.cards.single.checklistDone, 1);
+    await repo.moveCard('c1', 'k1', 'col2');
+    expect(adapter.requests.last.path, '/contracts/c1/board/cards/k1/move');
+    expect(adapter.requests.last.data, {
+      'column_id': 'col2',
+      'position': 1 << 20,
+    });
+  });
+
   test('terms_validate_like_web', () {
     final now = DateTime.utc(2026, 11, 13, 3);
     ContractTermsInput t({

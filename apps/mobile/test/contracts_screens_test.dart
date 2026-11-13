@@ -222,6 +222,30 @@ void main() {
     expect(find.text('Đã chấm dứt'), findsOneWidget);
   });
 
+  testWidgets('freelancer_builds_the_task_board', (tester) async {
+    await _open(tester, RouteNames.contractPath('c-signed'));
+    await tapOn(tester, _action('Bảng task'));
+    await tapOn(tester, find.text('Thiết kế UI/UX'));
+    await tapOn(tester, _action('Tạo bảng'));
+    expect(find.text('Cần làm (0)'), findsOneWidget);
+    await tapOn(tester, find.byTooltip('Thêm thẻ vào Cần làm'));
+    await tester.enterText(find.byKey(const Key('reason-text')), 'Viết test');
+    await tapOn(tester, _action('Thêm thẻ'));
+    expect(find.text('Cần làm (1)'), findsOneWidget);
+    await tapOn(tester, find.byTooltip('Thao tác với Viết test'));
+    await tapOn(tester, find.text('Chuyển sang Xong'));
+    expect(find.text('Xong (1)'), findsOneWidget);
+    expect(find.text('Hoàn thành 100%'), findsOneWidget);
+  });
+
+  testWidgets('client_reads_the_board_only', (tester) async {
+    final repo = RecordingContracts();
+    await repo.createBoard('c-draft', 'code');
+    await _open(tester, RouteNames.contractBoardPath('c-draft'), repo: repo);
+    expect(find.text('Chỉ freelancer cập nhật bảng.'), findsOneWidget);
+    expect(find.byTooltip('Thêm thẻ vào Cần làm'), findsNothing);
+  });
+
   testWidgets('client_edits_terms_checked_like_web', (tester) async {
     final repo = await _open(tester, RouteNames.contractPath('c-draft'));
     await tapOn(tester, _action('Sửa điều khoản'));

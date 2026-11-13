@@ -244,3 +244,103 @@ abstract class _$ContractDetail extends $AsyncNotifier<ContractView> {
     element.handleValue(ref, created);
   }
 }
+
+/// A contract's task board; writes put the returned board in place.
+
+@ProviderFor(ContractBoard)
+const contractBoardProvider = ContractBoardFamily._();
+
+/// A contract's task board; writes put the returned board in place.
+final class ContractBoardProvider
+    extends $AsyncNotifierProvider<ContractBoard, BoardView> {
+  /// A contract's task board; writes put the returned board in place.
+  const ContractBoardProvider._({
+    required ContractBoardFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'contractBoardProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$contractBoardHash();
+
+  @override
+  String toString() {
+    return r'contractBoardProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  ContractBoard create() => ContractBoard();
+
+  @override
+  bool operator ==(Object other) {
+    return other is ContractBoardProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$contractBoardHash() => r'f9083a6aa10cbc5e92cd0089bd4160a4cb17b370';
+
+/// A contract's task board; writes put the returned board in place.
+
+final class ContractBoardFamily extends $Family
+    with
+        $ClassFamilyOverride<
+          ContractBoard,
+          AsyncValue<BoardView>,
+          BoardView,
+          FutureOr<BoardView>,
+          String
+        > {
+  const ContractBoardFamily._()
+    : super(
+        retry: null,
+        name: r'contractBoardProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// A contract's task board; writes put the returned board in place.
+
+  ContractBoardProvider call(String id) =>
+      ContractBoardProvider._(argument: id, from: this);
+
+  @override
+  String toString() => r'contractBoardProvider';
+}
+
+/// A contract's task board; writes put the returned board in place.
+
+abstract class _$ContractBoard extends $AsyncNotifier<BoardView> {
+  late final _$args = ref.$arg as String;
+  String get id => _$args;
+
+  FutureOr<BoardView> build(String id);
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final created = build(_$args);
+    final ref = this.ref as $Ref<AsyncValue<BoardView>, BoardView>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<AsyncValue<BoardView>, BoardView>,
+              AsyncValue<BoardView>,
+              Object?,
+              Object?
+            >;
+    element.handleValue(ref, created);
+  }
+}

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/network/declared_upload.dart';
+import 'board_models.dart';
 import 'contract_models.dart';
 
 /// Contracts, progress, deliveries and termination (job-service), as web
@@ -58,7 +59,18 @@ abstract interface class ContractsRepository {
     String deliveryId,
     String reason,
   );
+
+  Future<BoardView> board(String id);
+  Future<BoardView> createBoard(String id, String template);
+  Future<BoardView> addCard(String id, String columnId, String title);
+
+  /// Moves a card to the end of [columnId].
+  Future<BoardView> moveCard(String id, String cardId, String columnId);
+  Future<BoardView> archiveCard(String id, String cardId);
 }
+
+BoardView _board(Object? d) =>
+    BoardView.fromApi((d! as Map).cast<String, Object?>());
 
 String _id(String v) => Uri.encodeComponent(v);
 ContractView _view(Object? d) =>
@@ -236,4 +248,36 @@ class ApiContractsRepository implements ContractsRepository {
     body: {'reason': reason.trim()},
     decode: _view,
   );
+
+  @override
+  Future<BoardView> board(String id) =>
+      _api.get('${_c(id)}/board', decode: _board);
+
+  @override
+  Future<BoardView> createBoard(String id, String template) => _api.post(
+    '${_c(id)}/board',
+    body: {'template': template, 'lang': 'VN'},
+    decode: _board,
+  );
+
+  @override
+  Future<BoardView> addCard(String id, String columnId, String title) =>
+      _api.post(
+        '${_c(id)}/board/cards',
+        body: {'column_id': columnId, 'title': title.trim()},
+        decode: _board,
+      );
+
+  @override
+  Future<BoardView> moveCard(String id, String cardId, String columnId) =>
+      _api.post(
+        '${_c(id)}/board/cards/${_id(cardId)}/move',
+        // The server clamps the position to the column's end.
+        body: {'column_id': columnId, 'position': 1 << 20},
+        decode: _board,
+      );
+
+  @override
+  Future<BoardView> archiveCard(String id, String cardId) =>
+      _api.post('${_c(id)}/board/cards/${_id(cardId)}/archive', decode: _board);
 }

@@ -482,3 +482,12 @@ Tabs Nháp · Đang mở · Đã đóng (X12) from `/me/jobs?status=`, counts fr
 ### Task 3.9: Docs and graph
 
 - [ ] ADR-045 P3 addendum, `apps/mobile/AGENTS.md` state line, delete `JobPreview`/`JobWorkspacePreview`/`JobApplicationsPreview` once unused, `graphify update .`, full analyze + test, **STOP** for owner approval and device UAT.
+
+## Phase P4 — Contracts (T7)
+
+Owner 13/11/2026: P3 approved; run P4–P7 in one go and review at the end (no stop between phases this time).
+
+- [x] 4.1 Data layer: models, rules, `ContractsRepository` + preview, providers (`f3ad510a`).
+- [x] 4.2 Screens: list, detail with every action, terms editor; create-contract opens the draft; More entry (`f62b4768`).
+- [x] 4.3 Task board (read for the client; create, add, move, archive for the freelancer).
+- [x] 4.4 ADR-045 P4 addendum, AGENTS.md, graph.

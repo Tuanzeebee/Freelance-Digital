@@ -104,6 +104,15 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
       if (v.progress case final p?) ...[_progress(v, p), gap],
       _milestones(v),
       gap,
+      if (v.deliveries != null) ...[
+        JobAction(
+          label: 'Bảng task',
+          outlined: true,
+          icon: Icons.view_kanban_outlined,
+          onPressed: () => context.push(RouteNames.contractBoardPath(_id)),
+        ),
+        gap,
+      ],
       _terms(v),
       gap,
       _parties(v),

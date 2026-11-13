@@ -2,6 +2,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/providers/core_providers.dart';
 import '../../jobs/providers/jobs_providers.dart';
+import '../data/board_models.dart';
 import '../data/contract_models.dart';
 import '../data/contracts_repository.dart';
 import '../data/preview_contracts_repository.dart';
@@ -47,5 +48,22 @@ class ContractDetail extends _$ContractDetail {
   /// After a write that returns no view (file upload or removal).
   Future<void> reload() async {
     state = AsyncData(await ref.read(contractsRepositoryProvider).get(id));
+  }
+}
+
+/// A contract's task board; writes put the returned board in place.
+@riverpod
+class ContractBoard extends _$ContractBoard {
+  @override
+  Future<BoardView> build(String id) {
+    watchAccount(ref);
+    return ref.watch(contractsRepositoryProvider).board(id);
+  }
+
+  Future<void> run(
+    Future<BoardView> Function(ContractsRepository r) write,
+  ) async {
+    state = AsyncData(await write(ref.read(contractsRepositoryProvider)));
+    ref.invalidate(myContractsProvider);
   }
 }

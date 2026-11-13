@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../../../core/network/api_exception.dart';
 import '../../jobs/data/job_models.dart';
+import 'board_models.dart';
 import 'contract_models.dart';
 import 'contract_rules.dart';
 import 'contracts_repository.dart';
@@ -103,6 +104,7 @@ class PreviewContractsRepository implements ContractsRepository {
   }
 
   final _views = <String, ContractView>{};
+  final _boards = <String, List<BoardColumn>>{};
   var _n = 0;
 
   static const _doc =
@@ -598,6 +600,104 @@ class PreviewContractsRepository implements ContractsRepository {
     String deliveryId,
     String reason,
   ) async => _review(id, deliveryId, 'revision_requested', reason);
+
+  BoardView _boardOf(String id) {
+    final v = _get(id);
+    final columns = _boards[id] ?? const <BoardColumn>[];
+    final cards = [for (final c in columns) ...c.cards];
+    final done = [
+      for (final c in columns)
+        if (c.isDone) ...c.cards,
+    ];
+    return BoardView(
+      exists: _boards.containsKey(id),
+      columns: columns,
+      percent: cards.isEmpty ? 0 : done.length * 100 ~/ cards.length,
+      locked:
+          v.contract.status == ContractStatus.cancelled ||
+          v.contract.status == ContractStatus.terminated,
+      writer: v.myRole == PartyRole.freelancer,
+    );
+  }
+
+  @override
+  Future<BoardView> board(String id) async => _boardOf(id);
+
+  @override
+  Future<BoardView> createBoard(String id, String template) async {
+    _boards[id] = [
+      for (final (i, name) in [
+        'Cần làm',
+        'Đang làm',
+        'Chờ review',
+        'Xong',
+      ].indexed)
+        BoardColumn(id: '$id-col$i', name: name, isDone: i == 3),
+    ];
+    return _boardOf(id);
+  }
+
+  void _edit(String id, List<BoardColumn> Function(List<BoardColumn>) f) =>
+      _boards[id] = f(_boards[id]!);
+
+  BoardColumn _cards(BoardColumn c, List<BoardCard> cards) =>
+      BoardColumn(id: c.id, name: c.name, isDone: c.isDone, cards: cards);
+
+  @override
+  Future<BoardView> addCard(String id, String columnId, String title) async {
+    _edit(
+      id,
+      (cols) => [
+        for (final c in cols)
+          c.id != columnId
+              ? c
+              : _cards(c, [
+                  ...c.cards,
+                  BoardCard(
+                    id: 'card-${++_n}',
+                    columnId: columnId,
+                    title: title,
+                  ),
+                ]),
+      ],
+    );
+    return _boardOf(id);
+  }
+
+  @override
+  Future<BoardView> moveCard(String id, String cardId, String columnId) async {
+    final card = [
+      for (final c in _boards[id]!) ...c.cards,
+    ].firstWhere((x) => x.id == cardId);
+    _edit(
+      id,
+      (cols) => [
+        for (final c in cols)
+          _cards(c, [
+            for (final x in c.cards)
+              if (x.id != cardId) x,
+            if (c.id == columnId)
+              BoardCard(id: card.id, columnId: columnId, title: card.title),
+          ]),
+      ],
+    );
+    return _boardOf(id);
+  }
+
+  @override
+  Future<BoardView> archiveCard(String id, String cardId) async {
+    _edit(
+      id,
+      (cols) => [
+        for (final c in cols)
+          _cards(c, [
+            for (final x in c.cards)
+              if (x.id != cardId) x,
+          ]),
+      ],
+    );
+    return _boardOf(id);
+  }
 }
 
 Contract _contract(Contract c, {ContractStatus? status, int? version}) =>
