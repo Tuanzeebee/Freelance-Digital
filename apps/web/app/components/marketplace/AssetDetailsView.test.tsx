@@ -3,7 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 vi.mock('@/lib/wagmi', () => ({ CHAIN: { id: 43113, name: 'Avalanche Fuji' } }));
-vi.mock('./AddToCartButton', () => ({ default: () => null })); // has its own tests
+vi.mock('./AddToCartButton', () => ({ default: () => <div data-testid="add-to-cart" /> })); // has its own tests
+vi.mock('@/lib/orders', async (original) => ({
+  ...(await original<typeof import('@/lib/orders')>()),
+  useMyOrders: () => ({ data: fixture.orders }),
+}));
 vi.mock('./CheckoutPanel', () => ({ CheckoutPanel: () => null, DownloadButton: () => null }));
 vi.mock('./VerifyNFTOwnershipView', () => ({ OwnershipCard: () => null }));
 
@@ -19,6 +23,7 @@ const fixture = vi.hoisted(() => ({
   list: vi.fn(), unlist: vi.fn(),
   session: { accountId: 'buyer-ui' } as { accountId: string } | null,
   openConversation: vi.fn(), openConversationAbout: vi.fn(), requestOpen: vi.fn(),
+  orders: [] as { order: { order_id: string; status: string }; asset_title: string }[],
 }));
 vi.mock('@/lib/session', async (original) => ({
   ...await original<typeof import('@/lib/session')>(),
@@ -44,7 +49,23 @@ vi.mock('@/lib/assets', async (original) => ({
 import AssetDetailsView, { Description } from './AssetDetailsView';
 
 describe('AssetDetailsView', () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    fixture.orders = [];
+  });
+
+  it('offers add-to-cart until the buyer has paid for the asset', () => {
+    render(<AssetDetailsView lang="EN" assetId="asset-ui" onBack={() => undefined} />);
+    expect(screen.getByTestId('add-to-cart')).toBeTruthy();
+    cleanup();
+    fixture.orders = [{ order: { order_id: 'o1', status: 'AWAITING_PAYMENT' }, asset_title: '' }];
+    render(<AssetDetailsView lang="EN" assetId="asset-ui" onBack={() => undefined} />);
+    expect(screen.getByTestId('add-to-cart')).toBeTruthy(); // unpaid: still offered
+    cleanup();
+    fixture.orders = [{ order: { order_id: 'o1', status: 'CLAIM_WINDOW' }, asset_title: '' }];
+    render(<AssetDetailsView lang="EN" assetId="asset-ui" onBack={() => undefined} />);
+    expect(screen.queryByTestId('add-to-cart')).toBeNull();
+  });
 
   it('keeps the buyer preview, real download policy and back navigation', () => {
     const back = vi.fn();
