@@ -3,7 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'dart:async';
+
 import 'app.dart';
+import 'core/push/phone_push.dart';
+import 'core/router/app_router.dart';
+import 'features/auth/data/auth_controller.dart';
 import 'features/inbox/data/inbox_preview.dart';
 import 'features/home/presentation/widgets/home_tour.dart';
 
@@ -23,4 +28,5 @@ void main() {
   HomeTour.autoStart = true;
   ApiInbox.realtime = true;
   runApp(const ProviderScope(child: ProvaApp()));
+  unawaited(PhonePush.start(mobileAuth, appRouter));
 }
