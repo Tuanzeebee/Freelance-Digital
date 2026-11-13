@@ -5,6 +5,7 @@ class ApiException implements Exception {
     required this.code,
     required this.message,
     this.requestId,
+    this.fields = const {},
   });
 
   /// Reads the Gateway envelope `{success, data, error, meta}`; any other body
@@ -26,6 +27,10 @@ class ApiException implements Exception {
       requestId: meta['request_id'] is String
           ? meta['request_id'] as String
           : null,
+      fields: {
+        if (error['details'] case {'fields': final Map f})
+          for (final e in f.entries) '${e.key}': '${e.value}',
+      },
     );
   }
 
@@ -39,6 +44,9 @@ class ApiException implements Exception {
   final int status;
   final String code, message;
   final String? requestId;
+
+  /// `error.details.fields` of a VALIDATION_ERROR: field → server message.
+  final Map<String, String> fields;
 
   bool get isUnauthorized => status == 401;
 
@@ -91,6 +99,22 @@ class ApiException implements Exception {
     'KYC_IMAGE_REQUIRED' => 'Vui lòng chụp đủ ảnh giấy tờ và chân dung.',
     'IMAGE_INVALID' =>
       'Có ảnh không đọc được. Hãy dùng ảnh JPG, PNG hoặc WebP.',
+    'OWN_JOB' => 'Bạn không thể ứng tuyển job của chính mình.',
+    'ALREADY_APPLIED' => 'Bạn đã ứng tuyển job này.',
+    'NDA_REQUIRED' => 'Hãy ký NDA của job trước.',
+    'NDA_CHANGED' => 'NDA vừa được cập nhật. Hãy đọc và ký lại bản mới.',
+    'JOB_CHANGED' => 'Job vừa được sửa thêm. Hãy xem lại thay đổi mới nhất.',
+    'POSTING_BLOCKED' =>
+      'Tài khoản tạm thời không đăng được job vì tệp bị từ chối nhiều lần.',
+    'ATTACHMENTS_PENDING' => 'Còn tệp đang được quét. Hãy chờ quét xong.',
+    'ATTACHMENT_LIMIT' => 'Mỗi job tối đa 10 tệp đính kèm.',
+    'SCAN_UNAVAILABLE' => 'Hệ thống quét tệp đang bận. Hãy thử lại sau.',
+    'INVITATION_LIMIT' =>
+      'Bạn đã mời quá số lượng cho phép (20 người mỗi ngày, 50 người mỗi job).',
+    'CONTRACT_EXISTS' => 'Đề xuất này đã có hợp đồng.',
+    'TERMINATED_ON_JOB' =>
+      'Bạn từng có hợp đồng bị chấm dứt ở job này nên không ứng tuyển lại được.',
+    'INVALID_STATE' => 'Trạng thái đã thay đổi. Hãy tải lại rồi thử lại.',
     _ => switch (status) {
       400 => server.isNotEmpty ? server : 'Dữ liệu chưa hợp lệ.',
       401 => 'Phiên đã hết hạn. Vui lòng đăng nhập lại.',
