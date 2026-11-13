@@ -1,6 +1,6 @@
 # ADR-046: Mobile push notifications through FCM
 
-- **Status:** Proposed (13/11/2026; owner approved approach A and the packages the same day)
+- **Status:** Accepted (13/11/2026; owner approved approach A, the packages, and the staging deploy of notification-service at `dfd73b4e`)
 - **Context:** ADR-015 (notifications, outbox, WebSocket), ADR-034 (chat, calls), ADR-045 (mobile data layer)
 
 ## Context
