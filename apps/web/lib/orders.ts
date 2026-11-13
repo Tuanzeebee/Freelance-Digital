@@ -8,7 +8,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from './api';
 import { assetKeys } from './assets';
-import { cartKeys } from './cart';
 
 export type OrderStatus =
   | 'AWAITING_PAYMENT' | 'CLAIM_WINDOW' | 'DISPUTED' | 'COMPLETED'
@@ -196,7 +195,8 @@ export function useOrder(id: string | undefined) {
     queryFn: async () => {
       const o = await api<Order>(`/orders/${id}`);
       // A paid asset has left the cart on the server (ADR-047).
-      if (orderStep(o.status) >= 1) void qc.invalidateQueries({ queryKey: cartKeys.all });
+      // ['cart'] = cartKeys.all, spelled out: importing ./cart pulls ./session into every orders user.
+      if (orderStep(o.status) >= 1) void qc.invalidateQueries({ queryKey: ['cart'] });
       return o;
     },
     refetchInterval: (q) => pollInterval(q.state.data),
