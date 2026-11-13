@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
+import 'features/inbox/data/inbox_preview.dart';
 import 'features/home/presentation/widgets/home_tour.dart';
 
 void main() {
@@ -20,5 +21,6 @@ void main() {
     ], await rootBundle.loadString('assets/fonts/LICENSE-lucide.txt'));
   });
   HomeTour.autoStart = true;
+  ApiInbox.realtime = true;
   runApp(const ProviderScope(child: ProvaApp()));
 }

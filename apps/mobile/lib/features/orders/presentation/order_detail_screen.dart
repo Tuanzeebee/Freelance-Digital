@@ -174,7 +174,23 @@ class _OrderDetailView extends StatelessWidget {
     },
   );
 
-  void _openChat(BuildContext context) {
+  Future<void> _openChat(BuildContext context) async {
+    if (inbox.remote) {
+      // The server opens (or reuses) the chat with the other side about this order.
+      try {
+        final id = await inbox.openWith(kind: 'order', id: order.id);
+        if (id != null && context.mounted) {
+          await context.push(RouteNames.chatThreadPath(id));
+        }
+      } on Object catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(errorText(e))));
+        }
+      }
+      return;
+    }
     final thread =
         inbox.conversation(order.chatId) ??
         inbox.openConversation(

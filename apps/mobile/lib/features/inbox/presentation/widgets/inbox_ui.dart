@@ -37,26 +37,36 @@ class InboxFilters extends StatelessWidget {
     super.key,
     required this.unreadOnly,
     required this.onChanged,
+    this.archived = false,
+    this.onArchived,
   });
 
   final bool unreadOnly;
   final ValueChanged<bool> onChanged;
+
+  /// T18: a third chip for archived chats, shown when [onArchived] is set.
+  final bool archived;
+  final VoidCallback? onArchived;
 
   @override
   Widget build(BuildContext context) => Wrap(
     spacing: AppSpacing.md,
     runSpacing: AppSpacing.xs,
     children: [
-      for (final (label, value) in [('Tất cả', false), ('Chưa đọc', true)])
+      for (final (label, value, selected) in [
+        ('Tất cả', false, !archived && !unreadOnly),
+        ('Chưa đọc', true, !archived && unreadOnly),
+        if (onArchived != null) ('Lưu trữ', null, archived),
+      ])
         Semantics(
-          selected: value == unreadOnly,
+          selected: selected,
           child: TextButton(
-            onPressed: () => onChanged(value),
+            onPressed: () => value == null ? onArchived!() : onChanged(value),
             style: TextButton.styleFrom(
-              backgroundColor: value == unreadOnly
+              backgroundColor: selected
                   ? AppColors.primary
                   : InboxUi.tint(0.045),
-              foregroundColor: value == unreadOnly
+              foregroundColor: selected
                   ? AppColors.textOnDark
                   : AppColors.textPrimary,
               minimumSize: const Size(0, 44),

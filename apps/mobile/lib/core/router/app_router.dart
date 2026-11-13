@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../network/api_client.dart';
 import '../providers/core_providers.dart';
 import '../../features/account_settings/data/account_settings_preview.dart';
 import '../../features/account_settings/presentation/kyc_settings_screen.dart';
@@ -82,7 +83,13 @@ GoRouter createAppRouter({
     initialLocation: initialLocation,
     refreshListenable: _SessionEnded(session),
     redirect: (_, state) => authRedirect(session, state.uri.path),
-    routes: _routes(InboxPreview(), AccountSettingsPreview(), session),
+    routes: _routes(
+      session.api.configured
+          ? ApiInbox(ApiClient(origin: session.api.baseUrl, tokens: session))
+          : InboxPreview(),
+      AccountSettingsPreview(),
+      session,
+    ),
   );
 }
 
@@ -370,20 +377,17 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.chatThread,
+      // A server thread may not be loaded yet (opened from a notification).
       redirect: (_, state) =>
-          inbox.conversation(state.pathParameters['conversationId']) == null
+          !inbox.remote &&
+              inbox.conversation(state.pathParameters['conversationId']) == null
           ? RouteNames.home
           : null,
-      builder: (_, state) {
-        final conversation = inbox.conversation(
-          state.pathParameters['conversationId'],
-        )!;
-        return ConversationScreen(
-          key: ValueKey(conversation.id),
-          inbox: inbox,
-          conversation: conversation,
-        );
-      },
+      builder: (_, state) => ConversationLoader(
+        key: ValueKey(state.pathParameters['conversationId']),
+        inbox: inbox,
+        id: state.pathParameters['conversationId']!,
+      ),
     ),
     GoRoute(
       path: RouteNames.notifications,

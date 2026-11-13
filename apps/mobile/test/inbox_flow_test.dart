@@ -131,7 +131,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'không có kết quả');
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('Không tìm thấy hội thoại'),
+      find.text('Không tìm thấy hội thoại').hitTestable(),
       100,
       scrollable: _inboxScroll,
     );
