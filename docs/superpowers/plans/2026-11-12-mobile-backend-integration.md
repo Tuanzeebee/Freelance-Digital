@@ -491,3 +491,11 @@ Owner 13/11/2026: P3 approved; run P4–P7 in one go and review at the end (no s
 - [x] 4.2 Screens: list, detail with every action, terms editor; create-contract opens the draft; More entry (`f62b4768`).
 - [x] 4.3 Task board (read for the client; create, add, move, archive for the freelancer).
 - [x] 4.4 ADR-045 P4 addendum, AGENTS.md, graph.
+
+## Phase P5 — Marketplace, orders, cases (T8–T11)
+
+- [x] 5.1 Marketplace search/detail/images, orders on the API (`da27f70c`), package preview T8 (`4eb012cb`).
+- [x] 5.2 Disputes T11 (`608f9f07`).
+- [x] 5.3 Payout bank account T10 (`5f750918`).
+- [x] 5.4 Seller assets + NFT proof T9 (`aa4da60c`); upload deferred to web.
+- [x] 5.5 ADR-045 P5 addendum, AGENTS.md, graph.
