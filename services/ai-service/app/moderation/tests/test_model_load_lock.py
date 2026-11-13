@@ -1,5 +1,6 @@
 """Model loads share one lock: transformers' lazy imports raced across the startup
 threads on staging and disabled moderation ("cannot import name AutoModelFor...")."""
+import contextlib
 import threading
 
 from app.matching.services.translator import Translator
@@ -11,10 +12,8 @@ def _blocked_while_lock_held(fn) -> bool:
     done = threading.Event()
 
     def run():
-        try:
+        with contextlib.suppress(Exception):  # missing weights is fine, only the ordering matters
             fn()
-        except Exception:  # noqa: BLE001 — missing weights is fine, only the ordering matters
-            pass
         done.set()
 
     with MODEL_LOAD_LOCK:
