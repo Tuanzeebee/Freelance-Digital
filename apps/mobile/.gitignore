@@ -24,3 +24,6 @@ ios/Flutter/flutter_export_environment.sh
 
 # Real Privy/Gateway IDs for --dart-define-from-file (ADR-045); never commit
 dart_defines.local.json
+
+# Firebase client config (ADR-046): values go through dart_defines.local.json
+android/app/google-services.json
