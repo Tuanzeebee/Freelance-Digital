@@ -159,6 +159,37 @@ class RecordingJobs extends PreviewJobsRepository {
 
   final invitationsOf = <String, List<Invitation>>{};
 
+  /// Served by [match] when set; [skip] ids come back skipped by [invite].
+  List<MatchedFreelancer>? matches;
+  Object? matchError;
+  final skip = <String, String>{};
+
+  @override
+  Future<List<MatchedFreelancer>> match(Job job, {int topK = 10}) async {
+    calls.add('match ${job.id}');
+    if (matchError case final e?) throw e;
+    return matches ?? super.match(job, topK: topK);
+  }
+
+  @override
+  Future<InviteResult> invite(
+    String jobId,
+    List<String> ids,
+    String message,
+  ) async {
+    calls.add('invite $jobId ${ids.join(',')} $message');
+    final skipped = [
+      for (final id in ids)
+        if (skip[id] case final reason?) (freelancerId: id, reason: reason),
+    ];
+    final rest = [
+      for (final id in ids)
+        if (!skip.containsKey(id)) id,
+    ];
+    final r = await super.invite(jobId, rest, message);
+    return (invited: r.invited, skipped: [...skipped, ...r.skipped]);
+  }
+
   @override
   Future<List<Invitation>> invitations(String jobId) async {
     calls.add('invitations $jobId');

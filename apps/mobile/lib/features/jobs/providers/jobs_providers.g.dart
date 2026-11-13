@@ -858,3 +858,94 @@ final class ProfileCardsFamily extends $Family
   @override
   String toString() => r'profileCardsProvider';
 }
+
+/// AI matches for one of my jobs (raw ai-service JSON). No retry: ai-service
+/// allows 30 calls a minute, so a failure waits for "Thử lại".
+
+@ProviderFor(jobMatches)
+const jobMatchesProvider = JobMatchesFamily._();
+
+/// AI matches for one of my jobs (raw ai-service JSON). No retry: ai-service
+/// allows 30 calls a minute, so a failure waits for "Thử lại".
+
+final class JobMatchesProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<MatchedFreelancer>>,
+          List<MatchedFreelancer>,
+          FutureOr<List<MatchedFreelancer>>
+        >
+    with
+        $FutureModifier<List<MatchedFreelancer>>,
+        $FutureProvider<List<MatchedFreelancer>> {
+  /// AI matches for one of my jobs (raw ai-service JSON). No retry: ai-service
+  /// allows 30 calls a minute, so a failure waits for "Thử lại".
+  const JobMatchesProvider._({
+    required JobMatchesFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: _noRetry,
+         name: r'jobMatchesProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$jobMatchesHash();
+
+  @override
+  String toString() {
+    return r'jobMatchesProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<List<MatchedFreelancer>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<MatchedFreelancer>> create(Ref ref) {
+    final argument = this.argument as String;
+    return jobMatches(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is JobMatchesProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$jobMatchesHash() => r'd8bd77ae4f26ea8d714d9fa98ddd489e820161d0';
+
+/// AI matches for one of my jobs (raw ai-service JSON). No retry: ai-service
+/// allows 30 calls a minute, so a failure waits for "Thử lại".
+
+final class JobMatchesFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<List<MatchedFreelancer>>, String> {
+  const JobMatchesFamily._()
+    : super(
+        retry: _noRetry,
+        name: r'jobMatchesProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// AI matches for one of my jobs (raw ai-service JSON). No retry: ai-service
+  /// allows 30 calls a minute, so a failure waits for "Thử lại".
+
+  JobMatchesProvider call(String jobId) =>
+      JobMatchesProvider._(argument: jobId, from: this);
+
+  @override
+  String toString() => r'jobMatchesProvider';
+}

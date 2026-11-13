@@ -117,3 +117,13 @@ Future<Map<String, ProfileCard>> profileCards(Ref ref, String ids) =>
     ids.isEmpty
     ? Future.value(const {})
     : ref.watch(jobsRepositoryProvider).profileCards(ids.split(','));
+
+Duration? _noRetry(int _, Object _) => null;
+
+/// AI matches for one of my jobs (raw ai-service JSON). No retry: ai-service
+/// allows 30 calls a minute, so a failure waits for "Thử lại".
+@Riverpod(retry: _noRetry)
+Future<List<MatchedFreelancer>> jobMatches(Ref ref, String jobId) async {
+  final view = await ref.watch(jobViewProvider(jobId).future);
+  return ref.read(jobsRepositoryProvider).match(view.job);
+}

@@ -78,7 +78,12 @@ void main() {
     await _fill(tester);
     await tapOn(tester, find.byKey(const Key('job-primary-action')));
     expect(jobs.calls.where((c) => c.startsWith('create')), hasLength(1));
-    expect(jobs.calls.last, matches(RegExp(r'^publish draft-\d+ -$')));
+    final id = jobs.calls
+        .firstWhere((c) => c.startsWith('create'))
+        .split(' ')[1];
+    expect(jobs.calls, contains('publish $id -'));
+    // Then AI matching runs for the new job (T6).
+    expect(jobs.calls.last, 'match $id');
     expect(jobs.input!['budget_min_vnd'], 2000000);
     expect(jobs.input!['skills'], ['Figma']);
     expect(find.text('Đã đăng job.'), findsOneWidget);
@@ -104,7 +109,7 @@ void main() {
     final id = jobs.calls
         .firstWhere((c) => c.startsWith('create'))
         .split(' ')[1];
-    expect(jobs.calls.last, 'publish $id hash-$id');
+    expect(jobs.calls, contains('publish $id hash-$id'));
     expect(jobs.input!['nda_mode'], 'template');
     expect(jobs.input!['nda_penalty_vnd'], 10000000);
   });

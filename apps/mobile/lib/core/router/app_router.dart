@@ -24,7 +24,6 @@ import '../../features/inbox/data/inbox_preview.dart';
 import '../../features/inbox/presentation/conversation_screen.dart';
 import '../../features/inbox/presentation/inbox_screen.dart';
 import '../../features/inbox/presentation/notifications_screen.dart';
-import '../../features/jobs/data/job_preview.dart';
 import '../../features/jobs/data/job_workspace_preview.dart' show JobBudget;
 import '../../features/jobs/presentation/ai_matching_screen.dart';
 import '../../features/jobs/presentation/create_job_screen.dart';
@@ -542,12 +541,10 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.jobMatching,
-      builder: (_, state) => state.extra is JobPreview
-          ? AiMatchingScreen(
-              job: state.extra! as JobPreview,
-              showManagement: true,
-            )
-          : const AiMatchingScreen(),
+      builder: (_, state) => AiMatchingScreen(
+        key: ValueKey(state.uri.queryParameters['job']),
+        jobId: state.uri.queryParameters['job'],
+      ),
     ),
     GoRoute(
       path: RouteNames.jobApplications,
