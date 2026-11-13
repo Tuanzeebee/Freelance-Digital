@@ -35,6 +35,7 @@ import UploadAssetView from '../marketplace/UploadAssetView';
 import AssetMarketplaceView from '../marketplace/AssetMarketplaceView';
 import { canSell, isModerator, useSession } from '@/lib/session';
 import AssetDetailsView from '../marketplace/AssetDetailsView';
+import CartView from '../marketplace/CartView';
 import MyOrdersView from '../marketplace/MyOrdersView';
 import AssetSearchView from '../marketplace/AssetSearchView';
 
@@ -112,6 +113,8 @@ export default function DashboardView({
   const [chatContext, setChatContext] = useState<string | undefined>(() => initialActiveSidebar === 'messages' ? readNav().cctx : undefined);
   // Asset Hub selection; declared before the open-request handler, which can set it.
   const [selectedAssetId, setSelectedAssetId] = useState<string>('');
+  /** Cart item to preselect when the cart tab opens from one item's Buy button. */
+  const [cartPreselect, setCartPreselect] = useState<string | undefined>();
   // true only after "Edit job" on the matching screen: the wizard re-opens createdJob instead of an empty form.
   const [editingJob, setEditingJob] = useState(false);
   // Any navigation (sidebar, mobile tabs, "post a new job" buttons) leaves edit mode, so the wizard can't
@@ -202,6 +205,7 @@ export default function DashboardView({
     else {
       if (r.tab === 'messages') { setConversationId(r.conversationId); setChatContext(r.chatContext); }
       if (r.tab === 'asset-details' && r.assetId) setSelectedAssetId(r.assetId);
+      if (r.tab === 'cart') setCartPreselect(r.assetId);
       setActiveSidebar(r.tab);
     }
   });
@@ -814,6 +818,20 @@ export default function DashboardView({
               </motion.div>
             )}
 
+            {/* MARKETPLACE CART (ADR-047) */}
+            {activeSidebar === 'cart' && (
+              <motion.div
+                key="cart-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35 }}
+              >
+                {/* Keyed so a new preselect starts a fresh selection. */}
+                <CartView key={cartPreselect ?? 'all'} lang={lang} preselect={cartPreselect} />
+              </motion.div>
+            )}
+
             {/* ESCROW SECURITY VIEW */}
             {activeSidebar === 'escrow' && (
               <motion.div
@@ -1223,7 +1241,7 @@ export default function DashboardView({
             )}
 
             {/* FALLBACK GENERAL SUBVIEWS FOR PLACEHOLDER TABS */}
-            {(!['wallet', 'messages', 'profile', 'portfolio', 'settings', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'job-applicants', 'edit-job', 'my-proposals', 'invitations', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-orders', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'forgot-password', 'transactions', 'disputes', 'kyc-review', 'escrow', 'spending', 'stake-overview', 'financial-report'].includes(activeSidebar)) && (
+            {(!['wallet', 'messages', 'profile', 'portfolio', 'settings', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'job-applicants', 'edit-job', 'my-proposals', 'invitations', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-orders', 'cart', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'forgot-password', 'transactions', 'disputes', 'kyc-review', 'escrow', 'spending', 'stake-overview', 'financial-report'].includes(activeSidebar)) && (
               <motion.div
                 key="fallback-placeholder"
                 initial={{ opacity: 0, scale: 0.98 }}
