@@ -405,6 +405,58 @@ paths:
                   - properties:
                       data: { type: array, items: { $ref: "#/components/schemas/DailyStats" } }
 
+  /me/cart:
+    get:
+      summary: The caller's marketplace cart, newest first (ADR-047)
+      description: Prices are the assets' current ones. Items that can no longer be bought stay, with a reason.
+      responses:
+        "200":
+          description: Cart
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          items: { type: array, items: { $ref: "#/components/schemas/CartItem" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Add a LISTED asset to the cart (at most 50 items)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [asset_id]
+              properties:
+                asset_id: { type: string, format: uuid }
+      responses:
+        "201": { $ref: "#/components/responses/CartCount" }
+        "200": { $ref: "#/components/responses/CartCount" }
+        "400":
+          description: VALIDATION_ERROR, ASSET_NOT_FOR_SALE, OWN_ASSET, ALREADY_OWNED or CART_FULL
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Empty the cart
+      responses:
+        "200": { description: "Emptied; data is {}" }
+
+  /me/cart/{id}:
+    delete:
+      summary: Remove one asset from the cart (absent is not an error)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: "Removed; data is {}" }
+        "400": { $ref: "#/components/responses/Error" }
+
   /moderation/assets:
     get:
       x-phase: 6
@@ -474,6 +526,18 @@ components:
                         description: PublicAsset for /assets, full Asset for /me/assets
                         items: { $ref: "#/components/schemas/Asset" }
                       next_cursor: { type: string, description: opaque keyset cursor; absent on the last page }
+    CartCount:
+      description: Added (201) or already in the cart (200)
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Envelope"
+              - properties:
+                  data:
+                    type: object
+                    properties:
+                      item_count: { type: integer }
     Error:
       description: Error envelope
       content:
@@ -497,7 +561,7 @@ components:
                      ASSET_ALREADY_EXISTS, INVALID_STATE, ASSET_NOT_REGISTERED, PRICE_REQUIRED,
                      PRECONDITION_FAILED, PRECONDITION_REQUIRED, UPLOAD_INCOMPLETE, RATE_LIMITED,
                      SEARCH_UNAVAILABLE, DOWNLOAD_EXPIRED, MISSING_FILE, UNREADABLE_FILE, INVALID_BUNDLE, INVALID_ID,
-                     IMAGE_LIMIT, IMAGE_BUSY, INTERNAL]
+                     IMAGE_LIMIT, IMAGE_BUSY, ASSET_NOT_FOR_SALE, OWN_ASSET, ALREADY_OWNED, CART_FULL, INTERNAL]
             message: { type: string }
             details: {}
         meta:
@@ -694,6 +758,19 @@ components:
         name_en: { type: string }
         parent_slug: { type: string, nullable: true }
 
+    CartItem:
+      type: object
+      properties:
+        asset_id: { type: string, format: uuid }
+        title: { type: string }
+        category: { type: string }
+        asset_type: { type: string }
+        cover_image_id: { type: string, format: uuid, nullable: true, description: first approved image }
+        seller_id: { type: string, format: uuid }
+        price_vnd: { type: integer, nullable: true }
+        available: { type: boolean }
+        unavailable_reason: { type: string, nullable: true, enum: [DELETED, OWNED, FROZEN, UNLISTED] }
+        added_at: { type: string, format: date-time }
     DailyStats:
       type: object
       properties:
