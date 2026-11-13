@@ -39,10 +39,10 @@ import '../../features/jobs/presentation/job_recommendations_screen.dart';
 import '../../features/jobs/presentation/job_status_screen.dart';
 import '../../features/jobs/presentation/manage_jobs_screen.dart';
 import '../../features/marketplace/data/marketplace_preview.dart';
+import '../../features/marketplace/presentation/asset_loader.dart';
 import '../../features/marketplace/presentation/marketplace_screen.dart';
 import '../../features/more/presentation/more_screen.dart';
 import '../../features/nft/presentation/nft_ownership_screen.dart';
-import '../../features/orders/data/orders_preview.dart';
 import '../../features/orders/presentation/checkout_screen.dart';
 import '../../features/orders/presentation/my_orders_screen.dart';
 import '../../features/orders/presentation/order_detail_screen.dart';
@@ -71,7 +71,6 @@ final GoRouter appRouter = createAppRouter();
 
 GoRouter createAppRouter({
   String initialLocation = RouteNames.onboarding,
-  OrdersPreview? orders,
   AuthController? auth,
 }) {
   final session = auth ?? mobileAuth;
@@ -79,12 +78,7 @@ GoRouter createAppRouter({
     initialLocation: initialLocation,
     refreshListenable: _SessionEnded(session),
     redirect: (_, state) => authRedirect(session, state.uri.path),
-    routes: _routes(
-      InboxPreview(),
-      AccountSettingsPreview(),
-      orders ?? OrdersPreview(),
-      session,
-    ),
+    routes: _routes(InboxPreview(), AccountSettingsPreview(), session),
   );
 }
 
@@ -124,7 +118,6 @@ class _SessionEnded extends ChangeNotifier {
 List<RouteBase> _routes(
   InboxPreview inbox,
   AccountSettingsPreview settings,
-  OrdersPreview orders,
   AuthController auth,
 ) {
   return <RouteBase>[
@@ -335,7 +328,7 @@ List<RouteBase> _routes(
           routes: [
             GoRoute(
               path: RouteNames.more,
-              builder: (_, __) => MoreScreen(inbox: inbox, orders: orders),
+              builder: (_, __) => MoreScreen(inbox: inbox),
             ),
             GoRoute(
               path: RouteNames.wallet,
@@ -476,16 +469,14 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.projectAssetDetail,
-      redirect: (_, state) =>
-          _asset(state) == null ? RouteNames.marketplace : null,
-      builder: (_, state) {
-        final asset = _asset(state)!;
-        return ProjectDetailScreen(
+      builder: (_, state) => AssetLoader(
+        assetId: state.pathParameters['assetId']!,
+        builder: (asset) => ProjectDetailScreen(
           key: ValueKey(asset.id),
           asset: asset,
           inbox: inbox,
-        );
-      },
+        ),
+      ),
     ),
     GoRoute(
       path: RouteNames.marketplace,
@@ -497,24 +488,19 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.checkout,
-      redirect: (_, state) =>
-          _asset(state) == null ? RouteNames.marketplace : null,
-      builder: (_, state) =>
-          CheckoutScreen(orders: orders, asset: _asset(state)!),
+      builder: (_, state) => AssetLoader(
+        assetId: state.pathParameters['assetId']!,
+        builder: (asset) => CheckoutScreen(asset: asset),
+      ),
     ),
     GoRoute(
       path: RouteNames.orders,
-      builder: (_, __) => MyOrdersScreen(orders: orders),
+      builder: (_, __) => const MyOrdersScreen(),
     ),
     GoRoute(
       path: RouteNames.orderDetail,
-      redirect: (_, state) =>
-          orders.find(state.pathParameters['orderId']) == null
-          ? RouteNames.orders
-          : null,
       builder: (_, state) => OrderDetailScreen(
-        orders: orders,
-        order: orders.find(state.pathParameters['orderId'])!,
+        orderId: state.pathParameters['orderId']!,
         inbox: inbox,
       ),
     ),
@@ -640,6 +626,3 @@ void _nextOnboarding(
 }
 
 /// Listed asset named by `:assetId`, null when unknown.
-MarketAsset? _asset(GoRouterState state) => MarketplacePreview.assets
-    .where((a) => a.id == state.pathParameters['assetId'])
-    .firstOrNull;

@@ -68,6 +68,32 @@ abstract interface class JobsRepository {
 /// user-service caps one /profile-cards call at this many ids.
 const _maxCards = 50;
 
+/// Public cards (name, avatar, rating) keyed by account id, in batches; a
+/// private or unknown id is absent. Shared by every feature that names
+/// another account.
+Future<Map<String, ProfileCard>> fetchProfileCards(
+  ApiClient api,
+  List<String> ids,
+) async {
+  final sorted = {...ids}.where((id) => id.isNotEmpty).toList()..sort();
+  final out = <String, ProfileCard>{};
+  for (var i = 0; i < sorted.length; i += _maxCards) {
+    final batch = sorted.skip(i).take(_maxCards).join(',');
+    final cards = await api.get(
+      '/profile-cards',
+      query: {'ids': batch},
+      decode: (d) => [
+        for (final c in ((d! as Map)['cards'] as List?) ?? const [])
+          profileCardFromApi((c as Map).cast()),
+      ],
+    );
+    for (final c in cards) {
+      out[c.accountId] = c;
+    }
+  }
+  return out;
+}
+
 String _id(String v) => Uri.encodeComponent(v);
 List<Map<String, Object?>> _items(Object? d) => [
   for (final m in ((d! as Map)['items'] as List?) ?? const [])
@@ -305,25 +331,8 @@ class ApiJobsRepository implements JobsRepository {
       _api.post('/me/invitations/${_id(invitationId)}/decline', decode: (_) {});
 
   @override
-  Future<Map<String, ProfileCard>> profileCards(List<String> ids) async {
-    final sorted = {...ids}.toList()..sort();
-    final out = <String, ProfileCard>{};
-    for (var i = 0; i < sorted.length; i += _maxCards) {
-      final batch = sorted.skip(i).take(_maxCards).join(',');
-      final cards = await _api.get(
-        '/profile-cards',
-        query: {'ids': batch},
-        decode: (d) => [
-          for (final c in ((d! as Map)['cards'] as List?) ?? const [])
-            profileCardFromApi((c as Map).cast()),
-        ],
-      );
-      for (final c in cards) {
-        out[c.accountId] = c;
-      }
-    }
-    return out;
-  }
+  Future<Map<String, ProfileCard>> profileCards(List<String> ids) =>
+      fetchProfileCards(_api, ids);
 
   @override
   Future<List<MatchedFreelancer>> match(Job job, {int topK = 10}) => _api.post(

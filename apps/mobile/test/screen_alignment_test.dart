@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -15,7 +16,11 @@ Future<void> _pump(WidgetTester tester, Size size, Widget screen) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: screen));
+  await tester.pumpWidget(
+    ProviderScope(
+      child: MaterialApp(theme: AppTheme.light(), home: screen),
+    ),
+  );
   await tester.pumpAndSettle();
 }
 

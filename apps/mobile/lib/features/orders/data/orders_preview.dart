@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../core/config/theme/app_colors.dart';
 import '../../marketplace/data/marketplace_preview.dart';
+import '../../../core/network/api_exception.dart';
+import 'orders_store.dart';
 
 /// `Order.status` of escrow-service.
 enum OrderStatus {
@@ -47,6 +49,7 @@ class QrPayment {
     required this.amountVnd,
     required this.content,
     required this.expiresAt,
+    this.qrUrl,
   });
   final String bank;
   final String accountNo;
@@ -56,6 +59,9 @@ class QrPayment {
   /// Transfer note; the order code, matched automatically.
   final String content;
   final DateTime expiresAt;
+
+  /// The provider's VietQR image; the demo draws a sample code.
+  final String? qrUrl;
 }
 
 /// One hash-chained status change (`OrderTimeline.events`).
@@ -83,6 +89,7 @@ class Order {
     this.completedAt,
     this.caseNo,
     this.chatId,
+    this.claimWindowEnds,
     List<OrderEvent>? events,
   }) : events = events ?? [];
 
@@ -104,15 +111,17 @@ class Order {
   final String? chatId;
   final List<OrderEvent> events;
 
+  /// The server's end of the claim window; the demo counts 7 days.
+  final DateTime? claimWindowEnds;
+
   static const claimWindowDays = 7;
   int get amountVnd => asset.priceVnd;
   DateTime? get claimWindowEndsAt =>
-      fundedAt?.add(const Duration(days: claimWindowDays));
+      claimWindowEnds ?? fundedAt?.add(const Duration(days: claimWindowDays));
 }
 
-/// Orders on this device until the screens call escrow-service
-/// (`POST /orders`, `GET /me/orders`, `/orders/:id/confirm|dispute|cancel`).
-class OrdersPreview extends ChangeNotifier {
+/// The demo's orders, kept on this device (no backend configured).
+class OrdersPreview extends OrdersStore {
   OrdersPreview({DateTime Function()? clock}) : _clock = clock ?? DateTime.now {
     _orders.addAll(_samples(now));
   }
@@ -121,19 +130,37 @@ class OrdersPreview extends ChangeNotifier {
   final _orders = <Order>[];
   int _next = 0;
 
+  @override
   DateTime get now => _clock();
+
+  /// The demo always offers the simulated transfer.
+  @override
+  bool get sandbox => true;
+
+  @override
+  Future<void> refresh(OrderRole role) async {}
+
+  @override
+  Future<Order> load(String id) async =>
+      find(id) ?? (throw ApiException.of(404, 'NOT_FOUND'));
+
+  @override
+  Future<Uri?> downloadLink(Order order) async => null;
 
   /// Payment window of a new VietQR order.
   static const paymentWindow = Duration(minutes: 15);
 
+  @override
   List<Order> mine(OrderRole role) => [
     for (final o in _orders)
       if (o.role == role) o,
   ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
+  @override
   Order? find(String? id) => _orders.where((o) => o.id == id).firstOrNull;
 
   /// Open order the buyer still has on [asset], so Buy resumes it.
+  @override
   Order? openFor(MarketAsset asset) => _orders
       .where(
         (o) =>
@@ -143,7 +170,8 @@ class OrdersPreview extends ChangeNotifier {
       )
       .firstOrNull;
 
-  Order create(MarketAsset asset) {
+  @override
+  Future<Order> create(MarketAsset asset) async {
     final code = _codes[_next % _codes.length];
     final order = Order(
       id: 'new-${_next++}',
@@ -170,6 +198,7 @@ class OrdersPreview extends ChangeNotifier {
   }
 
   /// Expires an unpaid order whose window has passed; true when it changed.
+  @override
   bool expireIfDue(Order order) {
     final due = order.payment?.expiresAt;
     if (order.status != OrderStatus.awaitingPayment ||
@@ -181,20 +210,25 @@ class OrdersPreview extends ChangeNotifier {
     return true;
   }
 
-  void cancel(Order order) => _move(order, OrderStatus.cancelled, 'Bạn');
+  @override
+  Future<void> cancel(Order order) async =>
+      _move(order, OrderStatus.cancelled, 'Bạn');
 
   /// Sandbox only: what the bank webhook does when the transfer lands.
-  void simulatePaid(Order order) {
+  @override
+  Future<void> simulatePaid(Order order) async {
     order.fundedAt = now;
     _move(order, OrderStatus.claimWindow, 'Ngân hàng (giả lập)');
   }
 
-  void confirm(Order order) {
+  @override
+  Future<void> confirm(Order order) async {
     order.completedAt = now;
     _move(order, OrderStatus.completed, 'Bạn');
   }
 
-  void dispute(Order order, String reason) {
+  @override
+  Future<void> dispute(Order order, String reason) async {
     assert(reason.trim().length >= 10);
     order.caseNo = 'DSP-${order.code.substring(3, 8)}';
     _move(order, OrderStatus.disputed, 'Bạn');

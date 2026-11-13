@@ -114,8 +114,7 @@ class PreviewContractsRepository implements ContractsRepository {
       'Điều 3. Nghiệm thu từng milestone trong thời hạn đã thoả thuận.';
 
   ContractView _get(String id) =>
-      _views[id] ??
-      (throw const ApiException(status: 404, code: 'NOT_FOUND', message: ''));
+      _views[id] ?? (throw ApiException.of(404, 'NOT_FOUND'));
 
   ContractView _put(ContractView v) => _views[v.contract.id] = v;
 
@@ -264,18 +263,10 @@ class PreviewContractsRepository implements ContractsRepository {
   Future<ContractView> sign(String id, int version, String hash) async {
     final v = _get(id);
     if (v.contract.version != version || v.hash != hash) {
-      throw const ApiException(
-        status: 409,
-        code: 'CONTRACT_CHANGED',
-        message: '',
-      );
+      throw ApiException.of(409, 'CONTRACT_CHANGED');
     }
     if (v.mine?.complete != true) {
-      throw const ApiException(
-        status: 400,
-        code: 'PARTY_INFO_REQUIRED',
-        message: '',
-      );
+      throw ApiException.of(400, 'PARTY_INFO_REQUIRED');
     }
     final signed = {...v.signedBy, v.myRole!};
     if (signed.length < 2) {

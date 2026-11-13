@@ -34,6 +34,13 @@ class ApiException implements Exception {
     );
   }
 
+  /// An error the app raises itself (demo repositories) with the same
+  /// copy as the server's [code].
+  factory ApiException.of(int status, String code) =>
+      ApiException.fromResponse(status, {
+        'error': {'code': code},
+      });
+
   static const network = ApiException(
     status: 0,
     code: 'NETWORK',

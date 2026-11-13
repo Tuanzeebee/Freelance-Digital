@@ -48,6 +48,7 @@ class MarketAssetCard extends StatelessWidget {
                   asset.kind,
                   scale: s,
                   coverAsset: asset.coverAsset,
+                  imageUrl: asset.imageUrls.firstOrNull,
                 ),
               ),
               Padding(

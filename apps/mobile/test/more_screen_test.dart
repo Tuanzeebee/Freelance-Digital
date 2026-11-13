@@ -7,6 +7,7 @@ import 'package:freelance_digital_mobile/core/router/app_router.dart';
 import 'package:freelance_digital_mobile/core/router/route_names.dart';
 import 'package:freelance_digital_mobile/features/home/presentation/widgets/bottom_nav_bar.dart';
 import 'package:freelance_digital_mobile/features/orders/data/orders_preview.dart';
+import 'package:freelance_digital_mobile/features/orders/providers/orders_providers.dart';
 
 Future<GoRouter> _open(
   WidgetTester tester, {
@@ -21,10 +22,13 @@ Future<GoRouter> _open(
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-  final router = createAppRouter(initialLocation: path, orders: orders);
+  final router = createAppRouter(initialLocation: path);
   addTearDown(router.dispose);
   await tester.pumpWidget(
     ProviderScope(
+      overrides: [
+        if (orders != null) ordersStoreProvider.overrideWithValue(orders),
+      ],
       child: MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
     ),
   );

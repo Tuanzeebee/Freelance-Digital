@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/theme/app_colors.dart';
@@ -11,31 +13,44 @@ import '../../../core/config/theme/ref_tokens.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/async_view.dart';
 import '../../marketplace/data/marketplace_preview.dart';
 import '../data/orders_preview.dart';
+import '../data/orders_store.dart';
+import '../providers/orders_providers.dart';
 import 'widgets/order_ref_ui.dart';
 import 'widgets/sample_qr.dart';
 
-/// Preview an asset purchase by VietQR.
-class CheckoutScreen extends StatefulWidget {
-  const CheckoutScreen({super.key, required this.orders, required this.asset});
-  final OrdersPreview orders;
+/// Buy an asset by VietQR (the only real-money rail, ADR-011): the server
+/// makes the order and the QR; the screen waits for the bank's webhook.
+class CheckoutScreen extends ConsumerStatefulWidget {
+  const CheckoutScreen({super.key, required this.asset});
   final MarketAsset asset;
 
   @override
-  State<CheckoutScreen> createState() => _CheckoutScreenState();
+  ConsumerState<CheckoutScreen> createState() => _CheckoutScreenState();
 }
 
-class _CheckoutScreenState extends State<CheckoutScreen> {
-  late Order? _order = widget.orders.openFor(widget.asset);
+class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
+  Order? _order;
   Timer? _tick;
+  bool _busy = false;
+  int _seconds = 0;
 
-  OrdersPreview get _orders => widget.orders;
+  OrdersStore get _orders => ref.read(ordersStoreProvider);
 
   @override
   void initState() {
     super.initState();
+    _order = _orders.openFor(widget.asset);
     _watch();
+    // An unpaid order made earlier (or on web) is resumed.
+    _orders.refresh(OrderRole.buyer).then((_) {
+      if (mounted && _order == null) {
+        setState(() => _order = _orders.openFor(widget.asset));
+        _watch();
+      }
+    }, onError: (Object _) {});
   }
 
   @override
@@ -44,33 +59,79 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     super.dispose();
   }
 
-  /// Ticks the countdown while the order waits for the transfer.
+  void _say(String m) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(m)));
+
+  /// Ticks the countdown while the order waits for the transfer, and asks
+  /// the server every 5 s whether the money came in.
   void _watch() {
     _tick?.cancel();
     if (_order?.status != OrderStatus.awaitingPayment) return;
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) async {
       if (!mounted) return;
-      if (_orders.expireIfDue(_order!)) _tick?.cancel();
+      final order = _order!;
+      if (_orders.expireIfDue(order)) _tick?.cancel();
       setState(() {});
+      if (++_seconds % 5 == 0) await _check(quiet: true);
     });
   }
 
-  void _create() {
-    setState(() => _order = _orders.create(widget.asset));
+  /// Reads the order again; a paid one opens its detail.
+  Future<void> _check({bool quiet = false}) async {
+    final id = _order?.id;
+    if (id == null) return;
+    try {
+      final order = await _orders.load(id);
+      if (!mounted) return;
+      setState(() => _order = order);
+      if (order.status == OrderStatus.claimWindow) {
+        _tick?.cancel();
+        context.pushReplacement(RouteNames.orderDetailPath(order.id));
+      } else if (!quiet && order.status == OrderStatus.awaitingPayment) {
+        _say('Chưa nhận được tiền. Ngân hàng có thể mất vài phút để báo.');
+      }
+    } catch (e) {
+      if (mounted && !quiet) _say(errorText(e));
+    }
+  }
+
+  Future<void> _busyDo(Future<void> Function() f) async {
+    setState(() => _busy = true);
+    try {
+      await f();
+    } catch (e) {
+      if (mounted) _say(errorText(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _create() => _busyDo(() async {
+    final order = await _orders.create(widget.asset);
+    if (!mounted) return;
+    setState(() => _order = order);
     _watch();
-  }
+  });
 
-  void _cancel() {
-    _orders.cancel(_order!);
+  void _cancel() => _busyDo(() async {
+    await _orders.cancel(_order!);
     _tick?.cancel();
-    setState(() {});
-  }
+    if (mounted) setState(() => _order = _orders.find(_order!.id) ?? _order);
+  });
 
-  void _paid() {
-    _orders.simulatePaid(_order!);
-    _tick?.cancel();
-    context.pushReplacement(RouteNames.orderDetailPath(_order!.id));
-  }
+  /// Test mode: simulate the bank's webhook. Otherwise: check now.
+  void _paid() => _busyDo(() async {
+    if (_orders.sandbox) {
+      await _orders.simulatePaid(_order!);
+      _tick?.cancel();
+      if (mounted) {
+        context.pushReplacement(RouteNames.orderDetailPath(_order!.id));
+      }
+    } else {
+      await _check();
+    }
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -153,19 +214,24 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     _checkoutButton(
                       label: 'Tạo mã thanh toán',
                       icon: Icons.qr_code_2_rounded,
-                      onPressed: _create,
+                      onPressed: _busy ? null : _create,
                     ),
                   ],
                 ),
                 OrderStatus.awaitingPayment => Semantics(
-                  hint: 'Xác nhận chuyển khoản mô phỏng',
+                  hint: _orders.sandbox
+                      ? 'Xác nhận chuyển khoản mô phỏng'
+                      : 'Kiểm tra trạng thái thanh toán',
                   child: _checkoutButton(
                     label: 'Tôi đã chuyển khoản',
                     icon: Icons.check_circle_outline_rounded,
-                    onPressed: _paid,
+                    onPressed: _busy ? null : _paid,
                   ),
                 ),
-                _ => _checkoutButton(label: 'Tạo đơn mới', onPressed: _create),
+                _ => _checkoutButton(
+                  label: 'Tạo đơn mới',
+                  onPressed: _busy ? null : _create,
+                ),
               },
             ),
           ),
@@ -176,7 +242,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Widget _checkoutButton({
     required String label,
-    required VoidCallback onPressed,
+    required VoidCallback? onPressed,
     IconData? icon,
   }) {
     return SizedBox(
@@ -412,7 +478,7 @@ class _TransferSummary extends StatelessWidget {
         if (available / textScale >= 325) {
           return Row(
             children: [
-              SampleQr(order.code, scale: (available - gap) * .52 / 220),
+              _qr(order, (available - gap) * .52),
               SizedBox(width: gap),
               Expanded(child: fields),
             ],
@@ -421,9 +487,7 @@ class _TransferSummary extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: SampleQr(order.code, scale: available.clamp(0, 220) / 220),
-            ),
+            Center(child: _qr(order, available.clamp(0, 220).toDouble())),
             SizedBox(height: gap),
             fields,
           ],
@@ -576,3 +640,17 @@ class _Ended extends StatelessWidget {
     );
   }
 }
+
+/// The provider's VietQR image, or the demo's sample code.
+Widget _qr(Order order, double size) => switch (order.payment?.qrUrl) {
+  final url? => SizedBox.square(
+    dimension: size,
+    child: CachedNetworkImage(
+      imageUrl: url,
+      fit: BoxFit.contain,
+      placeholder: (_, __) => const Center(child: CircularProgressIndicator()),
+      errorWidget: (_, __, ___) => SampleQr(order.code, scale: size / 220),
+    ),
+  ),
+  null => SampleQr(order.code, scale: size / 220),
+};

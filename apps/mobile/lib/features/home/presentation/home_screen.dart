@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/theme/app_colors.dart';
@@ -8,12 +9,15 @@ import '../../../core/config/theme/app_gradients.dart';
 import '../../../core/config/theme/app_radius.dart';
 import '../../../core/config/theme/app_spacing.dart';
 import '../../../core/config/theme/app_typography.dart';
+import '../../../core/providers/core_providers.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../inbox/data/inbox_preview.dart';
 import '../../marketplace/data/marketplace_preview.dart';
+import '../../marketplace/presentation/widgets/asset_thumb.dart';
+import '../../marketplace/providers/market_providers.dart';
 import 'widgets/feature_shortcuts.dart';
 import 'widgets/hero_card.dart';
 import 'widgets/home_navigation_header.dart';
@@ -43,7 +47,8 @@ class _HomeScreenState extends State<HomeScreen> {
     RouteNames.portfolio,
   ];
 
-  static final _featuredAssets =
+  static final List<({MarketAsset asset, String title, String? cover})>
+  _featuredAssets =
       [
             (id: 'a2', title: 'Dashboard Admin Template', cover: 'dashboard'),
             (
@@ -64,6 +69,24 @@ class _HomeScreenState extends State<HomeScreen> {
             return (asset: asset, title: item.title, cover: item.cover);
           })
           .toList(growable: false);
+
+  /// The template's featured trio in the demo; the newest real listings
+  /// when the Gateway is configured.
+  List<({MarketAsset asset, String title, String? cover})> _featured(
+    WidgetRef ref,
+  ) {
+    if (!ref.watch(appConfigProvider).apiConfigured) return _featuredAssets;
+    final listed =
+        ref
+            .watch(
+              marketSearchProvider(const MarketFilter(sort: MarketSort.newest)),
+            )
+            .value ??
+        const <MarketAsset>[];
+    return [
+      for (final a in listed.take(3)) (asset: a, title: a.title, cover: null),
+    ];
+  }
 
   @override
   void initState() {
@@ -130,28 +153,56 @@ class _HomeScreenState extends State<HomeScreen> {
                           color: AppColors.surface.withValues(alpha: 0.96),
                           borderRadius: AppRadius.cardMD,
                           clipBehavior: Clip.antiAlias,
-                          child: Column(
-                            children: [
-                              for (final (index, item)
-                                  in _featuredAssets.indexed) ...[
-                                if (index > 0)
-                                  const Divider(
-                                    height: 1,
-                                    indent: AppSpacing.md,
-                                    endIndent: AppSpacing.md,
-                                    color: AppColors.borderSoft,
+                          child: Consumer(
+                            builder: (context, ref, _) {
+                              final featured = _featured(ref);
+                              if (featured.isEmpty) {
+                                return const Padding(
+                                  padding: EdgeInsets.all(AppSpacing.md),
+                                  child: AppText.bodySM(
+                                    'Chưa có tài sản đang bán.',
                                   ),
-                                ProjectCard(
-                                  title: item.title,
-                                  priceLabel: formatVnd(item.asset.priceVnd),
-                                  thumbnail: item.cover,
-                                  onChain: item.asset.onchain,
-                                  onTap: () => _open(
-                                    RouteNames.projectDetailPath(item.asset.id),
-                                  ),
-                                ),
-                              ],
-                            ],
+                                );
+                              }
+                              return Column(
+                                children: [
+                                  for (final (index, item)
+                                      in featured.indexed) ...[
+                                    if (index > 0)
+                                      const Divider(
+                                        height: 1,
+                                        indent: AppSpacing.md,
+                                        endIndent: AppSpacing.md,
+                                        color: AppColors.borderSoft,
+                                      ),
+                                    ProjectCard(
+                                      title: item.title,
+                                      priceLabel: formatVnd(
+                                        item.asset.priceVnd,
+                                      ),
+                                      thumbnail: item.cover ?? '',
+                                      artwork: item.cover == null
+                                          ? AssetThumb(
+                                              item.asset.kind,
+                                              imageUrl: item
+                                                  .asset
+                                                  .imageUrls
+                                                  .firstOrNull,
+                                              scale: 1,
+                                              fit: BoxFit.cover,
+                                            )
+                                          : null,
+                                      onChain: item.asset.onchain,
+                                      onTap: () => _open(
+                                        RouteNames.projectDetailPath(
+                                          item.asset.id,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              );
+                            },
                           ),
                         ),
                       ),

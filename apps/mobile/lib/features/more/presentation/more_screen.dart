@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/theme/app_colors.dart';
@@ -16,20 +17,20 @@ import '../../home/presentation/widgets/home_icons.dart';
 import '../../home/presentation/widgets/home_navigation_header.dart';
 import '../../inbox/data/inbox_preview.dart';
 import '../../orders/data/orders_preview.dart';
+import '../../orders/providers/orders_providers.dart';
 import 'widgets/more_menu.dart';
 
 /// Function directory. Custom shortcuts stay on this device for this session.
-class MoreScreen extends StatefulWidget {
-  const MoreScreen({super.key, required this.inbox, required this.orders});
+class MoreScreen extends ConsumerStatefulWidget {
+  const MoreScreen({super.key, required this.inbox});
 
   final InboxPreview inbox;
-  final OrdersPreview orders;
 
   @override
-  State<MoreScreen> createState() => _MoreScreenState();
+  ConsumerState<MoreScreen> createState() => _MoreScreenState();
 }
 
-class _MoreScreenState extends State<MoreScreen> {
+class _MoreScreenState extends ConsumerState<MoreScreen> {
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
   final _quickIds = quickMenu.map((entry) => entry.id).toSet();
@@ -181,11 +182,12 @@ class _MoreScreenState extends State<MoreScreen> {
     context,
     title: 'Tranh chấp',
     content: (sheetContext) => ListenableBuilder(
-      listenable: widget.orders,
+      listenable: ref.read(ordersStoreProvider),
       builder: (_, __) {
         final disputes = [
           for (final role in OrderRole.values)
-            ...widget.orders
+            ...ref
+                .read(ordersStoreProvider)
                 .mine(role)
                 .where((order) => order.status == OrderStatus.disputed),
         ];

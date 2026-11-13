@@ -16,11 +16,15 @@ class ProjectCard extends StatelessWidget {
     required this.thumbnail,
     required this.onChain,
     required this.onTap,
+    this.artwork,
   });
 
   final String title;
   final String priceLabel;
   final String thumbnail;
+
+  /// A real listing's image; [thumbnail] names the sample artwork otherwise.
+  final Widget? artwork;
   final bool onChain;
   final VoidCallback onTap;
 
@@ -49,7 +53,7 @@ class ProjectCard extends StatelessWidget {
                   height: 72,
                   child: ClipRRect(
                     borderRadius: AppRadius.cardSM,
-                    child: HomeArtwork(thumbnail),
+                    child: artwork ?? HomeArtwork(thumbnail),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.md),

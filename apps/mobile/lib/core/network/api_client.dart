@@ -14,7 +14,7 @@ typedef Decode<T> = T Function(Object? data);
 /// sends the Bearer access token and, on 401, refreshes once (shared by all
 /// requests in flight) and retries once.
 class ApiClient {
-  ApiClient({required String origin, required this.tokens, Dio? dio})
+  ApiClient({required this.origin, required this.tokens, Dio? dio})
     : _dio = dio ?? Dio() {
     _dio.options
       ..baseUrl = '$origin/api/v1'
@@ -29,6 +29,8 @@ class ApiClient {
       });
   }
 
+  /// The Gateway origin, e.g. `https://provaspace.app`.
+  final String origin;
   final SessionTokens tokens;
   final Dio _dio;
   Future<String?>? _refreshing;
@@ -94,6 +96,21 @@ class ApiClient {
           contentType: 'application/octet-stream',
         ),
       );
+    } on DioException {
+      throw ApiException.network;
+    }
+    final status = res.statusCode ?? 0;
+    if (status < 200 || status >= 300) {
+      throw ApiException.fromResponse(status, null);
+    }
+  }
+
+  /// GET from a presigned storage URL straight into [path] (a bought
+  /// package can be large): no Bearer, no Gateway base.
+  Future<void> downloadExternal(String url, String path) async {
+    final Response<Object?> res;
+    try {
+      res = await _dio.download(url, path);
     } on DioException {
       throw ApiException.network;
     }

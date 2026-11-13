@@ -15,6 +15,7 @@ import '../../jobs/presentation/widgets/jobs_ui.dart';
 import '../../jobs/providers/jobs_providers.dart';
 import '../../marketplace/data/marketplace_preview.dart';
 import '../../marketplace/presentation/widgets/asset_thumb.dart';
+import '../../marketplace/providers/market_providers.dart';
 import 'widgets/explore_page.dart';
 
 class ExploreScreen extends ConsumerWidget {
@@ -32,7 +33,16 @@ class ExploreScreen extends ConsumerWidget {
             .take(6)
             .toList() ??
         const <JobView>[];
-    final assets = MarketplacePreview.assets.take(5).toList();
+    // The newest listings, empty while loading or offline.
+    final assets =
+        ref
+            .watch(
+              marketSearchProvider(const MarketFilter(sort: MarketSort.newest)),
+            )
+            .value
+            ?.take(5)
+            .toList() ??
+        const <MarketAsset>[];
     return ExplorePage(
       inbox: inbox,
       title: 'Khám phá',
@@ -265,6 +275,7 @@ class _AssetCard extends StatelessWidget {
             asset.kind,
             scale: 1,
             coverAsset: asset.coverAsset,
+            imageUrl: asset.imageUrls.firstOrNull,
             fit: BoxFit.cover,
           ),
         ),

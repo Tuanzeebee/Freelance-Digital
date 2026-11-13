@@ -50,6 +50,47 @@ final class OpenBytesProvider
 
 String _$openBytesHash() => r'c6666f7c505043b2eefda3f7d2997f1e31081188';
 
+@ProviderFor(openDownload)
+const openDownloadProvider = OpenDownloadProvider._();
+
+final class OpenDownloadProvider
+    extends $FunctionalProvider<OpenDownload, OpenDownload, OpenDownload>
+    with $Provider<OpenDownload> {
+  const OpenDownloadProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'openDownloadProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$openDownloadHash();
+
+  @$internal
+  @override
+  $ProviderElement<OpenDownload> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  OpenDownload create(Ref ref) {
+    return openDownload(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(OpenDownload value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<OpenDownload>(value),
+    );
+  }
+}
+
+String _$openDownloadHash() => r'be29d0d04e57449d0bbc7cafe3d63d1b98fc52d4';
+
 @ProviderFor(pickFiles)
 const pickFilesProvider = PickFilesProvider._();
 

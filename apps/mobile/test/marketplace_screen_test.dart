@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -27,7 +28,9 @@ Future<GoRouter> _pump(
   final router = createAppRouter(initialLocation: location);
   addTearDown(router.dispose);
   await tester.pumpWidget(
-    MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    ProviderScope(
+      child: MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    ),
   );
   await tester.pumpAndSettle();
   return router;
@@ -80,6 +83,8 @@ void main() {
     expect(find.text('2 sản phẩm'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'zalo');
+    // The search reaches the server after a 400 ms pause.
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(find.text('1 sản phẩm'), findsOneWidget);
     expect(
@@ -88,6 +93,8 @@ void main() {
     );
 
     await tester.enterText(find.byType(TextField), 'không tồn tại');
+    // The search reaches the server after a 400 ms pause.
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(find.text('Không có tài sản khớp'), findsOneWidget);
     await tester.tap(find.text('Xoá tìm kiếm và bộ lọc'));
@@ -233,6 +240,9 @@ void main() {
 
   testWidgets('Unknown product id returns to Marketplace', (tester) async {
     final router = await _pump(tester, RouteNames.projectDetailPath('unknown'));
+    expect(find.text('Không tìm thấy dữ liệu.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Quay lại'));
+    await tester.pumpAndSettle();
     expect(router.state.uri.path, RouteNames.marketplace);
   });
 

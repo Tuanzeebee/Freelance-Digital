@@ -105,6 +105,15 @@ class MarketAsset {
     this.description,
     this.onchain = false,
     this.sales = 0,
+    this.sellerId = '',
+    this.imageUrls = const [],
+    this.fileCount = 0,
+    this.sizeBytes = 0,
+    this.version = 1,
+    this.detectionLevel = '',
+    this.files = const [],
+    this.readme,
+    this.languages = const {},
   });
 
   final String id;
@@ -123,6 +132,20 @@ class MarketAsset {
 
   /// Only ranks `MarketSort.popular`; the API does not expose a count.
   final int sales;
+
+  final String sellerId;
+
+  /// Approved preview images (ADR-035), large size, cover first.
+  final List<String> imageUrls;
+  final int fileCount, sizeBytes, version;
+
+  /// How far the duplicate check went (`detection_level`).
+  final String detectionLevel;
+
+  /// The package's file tree (T8), README text and languages by bytes.
+  final List<({String path, int size})> files;
+  final String? readme;
+  final Map<String, int> languages;
 }
 
 class MarketFilter {
@@ -152,6 +175,18 @@ class MarketFilter {
     band: band == null ? this.band : band(),
     sort: sort ?? this.sort,
   );
+
+  /// A provider key: two filters asking the same are equal.
+  @override
+  bool operator ==(Object other) =>
+      other is MarketFilter &&
+      other.query == query &&
+      other.kind == kind &&
+      other.band == band &&
+      other.sort == sort;
+
+  @override
+  int get hashCode => Object.hash(query, kind, band, sort);
 
   /// Same filter without the sheet's choices.
   MarketFilter clearSheet() =>
