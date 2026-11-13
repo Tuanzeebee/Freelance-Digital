@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from './api';
 import { assetKeys } from './assets';
+import { cartKeys } from './cart';
 
 export type OrderStatus =
   | 'AWAITING_PAYMENT' | 'CLAIM_WINDOW' | 'DISPUTED' | 'COMPLETED'
@@ -188,10 +189,16 @@ export function useMyOrders(role: 'buyer' | 'seller', assetId?: string, enabled 
 
 /** Order detail; polls while payment is in flight (no faster than every 2 s). */
 export function useOrder(id: string | undefined) {
+  const qc = useQueryClient();
   return useQuery({
     queryKey: orderKeys.detail(id ?? ''),
     enabled: !!id,
-    queryFn: () => api<Order>(`/orders/${id}`),
+    queryFn: async () => {
+      const o = await api<Order>(`/orders/${id}`);
+      // A paid asset has left the cart on the server (ADR-047).
+      if (orderStep(o.status) >= 1) void qc.invalidateQueries({ queryKey: cartKeys.all });
+      return o;
+    },
     refetchInterval: (q) => pollInterval(q.state.data),
   });
 }
