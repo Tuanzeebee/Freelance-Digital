@@ -46,6 +46,14 @@ const quickMenu = [
     route: RouteNames.jobApplications,
   ),
   MoreMenuEntry(
+    'contracts',
+    'Hợp đồng',
+    'Ký, tiến độ & bàn giao',
+    HomeIcons.filePenLine,
+    AppColors.primary,
+    route: RouteNames.jobContracts,
+  ),
+  MoreMenuEntry(
     'orders',
     'Đơn hàng của tôi',
     'Quản lý mua & bán',

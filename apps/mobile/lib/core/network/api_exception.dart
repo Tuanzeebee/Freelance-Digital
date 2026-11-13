@@ -115,8 +115,7 @@ class ApiException implements Exception {
     'TERMINATED_ON_JOB' =>
       'Bạn từng có hợp đồng bị chấm dứt ở job này nên không ứng tuyển lại được.',
     'INVALID_STATE' => 'Trạng thái đã thay đổi. Hãy tải lại rồi thử lại.',
-    'CONTRACT_CHANGED' =>
-      'Hợp đồng vừa có phiên bản mới. Hãy đọc lại rồi ký.',
+    'CONTRACT_CHANGED' => 'Hợp đồng vừa có phiên bản mới. Hãy đọc lại rồi ký.',
     'PARTY_INFO_REQUIRED' =>
       'Hãy lưu thông tin pháp lý (họ tên, địa chỉ) trước khi ký.',
     'NDA_LOCKED_BY_CONTRACT' =>

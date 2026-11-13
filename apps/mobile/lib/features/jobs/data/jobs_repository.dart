@@ -35,7 +35,9 @@ abstract interface class JobsRepository {
   Future<void> reconfirm(String proposalId, int revision, int price, int days);
   Future<List<Proposal>> proposals(String jobId);
   Future<void> setClientStatus(String jobId, String pid, ClientStatus status);
-  Future<void> createContract(String jobId, String proposalId);
+
+  /// Returns the new draft contract's id.
+  Future<String> createContract(String jobId, String proposalId);
 
   Future<InviteResult> invite(String jobId, List<String> ids, String message);
   Future<List<Invitation>> invitations(String jobId);
@@ -260,10 +262,10 @@ class ApiJobsRepository implements JobsRepository {
       );
 
   @override
-  Future<void> createContract(String jobId, String proposalId) => _api.post(
+  Future<String> createContract(String jobId, String proposalId) => _api.post(
     '/jobs/${_id(jobId)}/contracts',
     body: {'proposal_id': proposalId},
-    decode: (_) {},
+    decode: (d) => ((d! as Map)['contract']! as Map)['id']! as String,
   );
 
   @override

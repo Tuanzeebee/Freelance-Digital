@@ -17,6 +17,9 @@ import '../../features/auth/presentation/email_login_screen.dart';
 import '../../features/auth/presentation/wallet_login_screen.dart';
 import '../../features/auth/presentation/social_login_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
+import '../../features/contracts/presentation/contract_detail_screen.dart';
+import '../../features/contracts/presentation/contract_terms_screen.dart';
+import '../../features/contracts/presentation/contracts_screen.dart';
 import '../../features/explore/presentation/explore_screen.dart';
 import '../../features/explore/presentation/explore_hub_screen.dart';
 import '../../features/home/presentation/main_shell.dart';
@@ -282,7 +285,23 @@ List<RouteBase> _routes(
                 ),
                 GoRoute(
                   path: RouteNames.jobContractsSegment,
-                  builder: (_, __) => ExploreContractsScreen(inbox: inbox),
+                  builder: (_, __) => const ContractsScreen(),
+                  routes: [
+                    GoRoute(
+                      path: RouteNames.contractSegment,
+                      builder: (_, state) => ContractDetailScreen(
+                        contractId: state.pathParameters['contractId']!,
+                      ),
+                      routes: [
+                        GoRoute(
+                          path: RouteNames.contractTermsSegment,
+                          builder: (_, state) => ContractTermsScreen(
+                            contractId: state.pathParameters['contractId']!,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ],
             ),

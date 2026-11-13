@@ -79,6 +79,21 @@ void main() {
         await tester.pumpAndSettle();
         expect(router.state.uri.path, RouteNames.more);
       }
+      // T7: contracts are one tap away.
+      await tester.enterText(
+        find.byKey(const Key('more-header-search')),
+        'Hợp đồng',
+      );
+      await tester.pumpAndSettle();
+      await _tap(tester, _entry('contracts'));
+      expect(router.state.uri.path, RouteNames.jobContracts);
+      router.go(RouteNames.more);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('more-header-search')),
+        'AI Matching',
+      );
+      await tester.pumpAndSettle();
       await _tap(tester, find.byTooltip('Menu Trang chủ'));
       expect(find.byType(Drawer), findsOneWidget);
       await _tap(tester, find.byTooltip('Đóng menu'));

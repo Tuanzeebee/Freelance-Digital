@@ -482,7 +482,9 @@ class PreviewJobsRepository implements JobsRepository {
   }
 
   @override
-  Future<void> createContract(String jobId, String proposalId) async {}
+  /// The demo contracts' draft for this job.
+  Future<String> createContract(String jobId, String proposalId) async =>
+      'c-draft';
 
   @override
   Future<InviteResult> invite(

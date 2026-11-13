@@ -207,8 +207,9 @@ class RecordingJobs extends PreviewJobsRepository {
   }
 
   @override
-  Future<void> createContract(String jobId, String proposalId) async {
+  Future<String> createContract(String jobId, String proposalId) async {
     calls.add('contract $jobId $proposalId');
+    return super.createContract(jobId, proposalId);
   }
 
   @override

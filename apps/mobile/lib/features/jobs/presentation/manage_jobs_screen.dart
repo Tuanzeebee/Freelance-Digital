@@ -359,8 +359,12 @@ class _ManageJobsScreenState extends ConsumerState<ManageJobsScreen> {
     if (ok != true || !mounted) return;
     setState(() => _busy = true);
     try {
-      await ref.read(jobsRepositoryProvider).createContract(job.id, p.id);
-      if (mounted) _say('Đã tạo hợp đồng nháp với $name.');
+      final id = await ref
+          .read(jobsRepositoryProvider)
+          .createContract(job.id, p.id);
+      if (!mounted) return;
+      _say('Đã tạo hợp đồng nháp với $name.');
+      context.push(RouteNames.contractPath(id));
     } catch (e) {
       if (mounted) _say(errorText(e));
     } finally {

@@ -150,7 +150,8 @@ void main() {
       await tester.pumpAndSettle();
     }
     await _tap(tester, find.byKey(const Key('explore-contracts')));
-    expect(find.text('Chưa có hợp đồng'), findsOneWidget);
+    // The real contract list (demo data here), not a placeholder.
+    expect(find.text('Tôi là client'), findsOneWidget);
     await _tap(tester, find.byTooltip('Quay lại'));
     expect(router.state.uri.path, '/jobs/workspace');
     await _tap(tester, find.byTooltip('Về Khám phá'));

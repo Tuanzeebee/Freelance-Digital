@@ -57,7 +57,7 @@ void main() {
 
   testWidgets('create_contract_posts_proposal', (tester) async {
     final jobs = RecordingJobs();
-    await openJobsApp(tester, RouteNames.jobManage, jobs: jobs);
+    final router = await openJobsApp(tester, RouteNames.jobManage, jobs: jobs);
     expect(find.text('Tạo escrow'), findsNothing);
     await tapOn(tester, find.bySemanticsLabel('Chọn Nguyễn Minh Khoa'));
     await tapOn(tester, find.text('Tạo hợp đồng'));
@@ -67,6 +67,9 @@ void main() {
       find.text('Đã tạo hợp đồng nháp với Nguyễn Minh Khoa.'),
       findsOneWidget,
     );
+    // The new draft opens, for the client to finish and send (T7).
+    expect(router.state.uri.path, RouteNames.contractPath('c-draft'));
+    expect(find.text('Chi tiết hợp đồng'), findsOneWidget);
   });
 
   testWidgets('close_reopen_delete', (tester) async {

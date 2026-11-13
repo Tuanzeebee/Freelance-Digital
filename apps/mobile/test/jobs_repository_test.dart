@@ -174,10 +174,15 @@ void main() {
 
   test('create_contract_posts_proposal', () async {
     final (api, adapter) = client(
-      (_) => json(201, ok({'contract': {}})),
+      (_) => json(
+        201,
+        ok({
+          'contract': {'id': 'c1'},
+        }),
+      ),
       FakeTokens('t'),
     );
-    await ApiJobsRepository(api).createContract('j1', 'p1');
+    expect(await ApiJobsRepository(api).createContract('j1', 'p1'), 'c1');
     expect(adapter.requests.single.path, '/jobs/j1/contracts');
     expect(adapter.requests.single.data, {'proposal_id': 'p1'});
   });

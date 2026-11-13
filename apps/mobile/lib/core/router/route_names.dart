@@ -63,6 +63,10 @@ class RouteNames {
   static const String exploreAssets = '$jobs/$exploreAssetsSegment';
   static const String jobList = '$jobs/$jobListSegment';
   static const String jobContracts = '$jobs/$jobContractsSegment';
+
+  /// One contract (T7), under the jobs tab; its terms editor (client).
+  static const String contractSegment = ':contractId';
+  static const String contractTermsSegment = 'terms';
   static const String jobCreate = '/jobs/new';
   static const String _jobEdit = '/jobs/edit';
   static const String jobEdit = '$_jobEdit/:jobId';
@@ -109,4 +113,8 @@ class RouteNames {
       '$_jobDetail/${Uri.encodeComponent(id)}';
   static String jobStatusPath(String id) =>
       '$_jobStatus/${Uri.encodeComponent(id)}';
+  static String contractPath(String id) =>
+      '$jobContracts/${Uri.encodeComponent(id)}';
+  static String contractTermsPath(String id) =>
+      '${contractPath(id)}/$contractTermsSegment';
 }
