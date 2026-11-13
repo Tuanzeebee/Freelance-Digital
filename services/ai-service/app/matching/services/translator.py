@@ -20,6 +20,8 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeoutError
 
+from app.model_load import MODEL_LOAD_LOCK
+
 _MODEL_NAME = "Helsinki-NLP/opus-mt-vi-en"
 _MAX_LENGTH = 512
 
@@ -55,7 +57,8 @@ class Translator:
     def _ensure_loaded(self) -> None:
         with self._load_lock:
             if self._pipeline is None:
-                self._load()
+                with MODEL_LOAD_LOCK:
+                    self._load()
 
     def warm(self) -> None:
         """Load the model ahead of the first Vietnamese query (called at startup in
