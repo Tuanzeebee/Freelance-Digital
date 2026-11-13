@@ -39,6 +39,10 @@ func (r *pgAssetRepository) GrantEntitlement(ctx context.Context, g Grant) (bool
 			return err
 		}
 		granted = true
+		// A paid asset leaves the buyer's cart (ADR-047).
+		if err := q.RemoveCartItemByGrant(ctx, sqlcdb.RemoveCartItemByGrantParams{AccountID: g.AccountID, AssetID: g.AssetID}); err != nil {
+			return err
+		}
 		return q.AddSale(ctx, sqlcdb.AddSaleParams{AssetID: g.AssetID, Day: g.PaidAt.UTC(),
 			RevenueVnd: g.RevenueVND, RevenueWei: g.RevenueWei})
 	})

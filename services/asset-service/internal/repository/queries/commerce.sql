@@ -51,3 +51,7 @@ FROM asset_stats_daily s JOIN assets a ON a.id = s.asset_id
 WHERE a.owner_id = @owner_id AND s.day BETWEEN @from_day AND @to_day
   AND (sqlc.narg('asset_id')::uuid IS NULL OR s.asset_id = sqlc.narg('asset_id'))
 ORDER BY s.day, s.asset_id;
+
+-- name: RemoveCartItemByGrant :exec
+-- A paid asset leaves the buyer's cart (ADR-047).
+DELETE FROM cart_items WHERE buyer_id = @account_id AND asset_id = @asset_id;
