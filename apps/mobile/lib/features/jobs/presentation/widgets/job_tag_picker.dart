@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 import 'jobs_ui.dart';
 
-/// A list typed in or picked from [catalog] (web's skills / deliverables
-/// combobox): typing filters the suggestions, + adds the text as typed.
+/// A list the client types into (Enter adds the text) or ticks from
+/// [catalog]: + drops the list down to scroll through, without the
+/// keyboard (owner 13/11, web's skills / deliverables combobox).
 class JobTagPicker extends StatefulWidget {
   const JobTagPicker({
     super.key,
@@ -12,7 +13,7 @@ class JobTagPicker extends StatefulWidget {
     required this.catalog,
     required this.onChanged,
     required this.hint,
-    required this.addTooltip,
+    required this.pickTooltip,
     required this.max,
     required this.maxLength,
     this.errorText,
@@ -21,7 +22,7 @@ class JobTagPicker extends StatefulWidget {
   final Key fieldKey;
   final List<String> values, catalog;
   final ValueChanged<List<String>> onChanged;
-  final String hint, addTooltip;
+  final String hint, pickTooltip;
 
   /// Most items, and most characters in one.
   final int max, maxLength;
@@ -33,96 +34,92 @@ class JobTagPicker extends StatefulWidget {
 
 class _JobTagPickerState extends State<JobTagPicker> {
   final _field = TextEditingController();
-  final _focus = FocusNode();
 
   @override
   void dispose() {
     _field.dispose();
-    _focus.dispose();
     super.dispose();
   }
 
   List<String> get values => widget.values;
+  bool get _full => values.length >= widget.max;
 
   bool _has(String v) => values.any((x) => x.toLowerCase() == v.toLowerCase());
 
   void _add(String raw) {
     final v = raw.trim();
-    if (v.isEmpty ||
-        v.runes.length > widget.maxLength ||
-        values.length >= widget.max ||
-        _has(v)) {
-      return;
+    if (v.isNotEmpty && v.runes.length <= widget.maxLength && !_full) {
+      if (!_has(v)) widget.onChanged([...values, v]);
+      _field.clear();
     }
-    widget.onChanged([...values, v]);
-    _field.clear();
   }
+
+  void _toggle(String v) => widget.onChanged(
+    _has(v)
+        ? values.where((x) => x.toLowerCase() != v.toLowerCase()).toList()
+        : [...values, v],
+  );
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Autocomplete<String>(
-        textEditingController: _field,
-        focusNode: _focus,
-        optionsBuilder: (value) {
-          if (values.length >= widget.max) return const [];
-          final q = value.text.trim().toLowerCase();
-          return widget.catalog.where(
-            (c) => !_has(c) && c.toLowerCase().contains(q),
-          );
-        },
-        onSelected: _add,
-        fieldViewBuilder: (context, field, focus, _) => TextField(
-          key: widget.fieldKey,
-          controller: field,
-          focusNode: focus,
-          maxLength: widget.maxLength,
-          style: JobsStyle.text(12.5),
-          decoration:
-              JobsStyle.input(
-                context,
-                hint: widget.hint,
-                prefix: const Icon(
-                  Icons.search_rounded,
-                  size: 18,
-                  color: JobsStyle.muted,
-                ),
-                suffix: IconButton(
-                  tooltip: widget.addTooltip,
-                  icon: const Icon(Icons.add_rounded, size: 18),
-                  onPressed: () => _add(field.text),
-                ),
-              ).copyWith(
-                counterText: '',
-                errorText: widget.errorText,
-                errorMaxLines: 3,
-              ),
-          onSubmitted: _add,
-        ),
-        optionsViewBuilder: (context, select, options) => Align(
-          alignment: Alignment.topLeft,
-          child: Material(
-            elevation: 4,
-            borderRadius: BorderRadius.circular(10),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: 220,
-                maxWidth: MediaQuery.sizeOf(context).width - 40,
-              ),
-              child: ListView(
-                padding: EdgeInsets.zero,
-                shrinkWrap: true,
-                children: [
-                  for (final o in options)
-                    ListTile(
-                      dense: true,
-                      title: Text(o, style: JobsStyle.text(12.5)),
-                      onTap: () => select(o),
-                    ),
-                ],
+      LayoutBuilder(
+        builder: (context, box) => MenuAnchor(
+          style: MenuStyle(
+            minimumSize: WidgetStatePropertyAll(Size(box.maxWidth, 0)),
+            maximumSize: WidgetStatePropertyAll(Size(box.maxWidth, 300)),
+            backgroundColor: const WidgetStatePropertyAll(Colors.white),
+            elevation: const WidgetStatePropertyAll(4),
+            shape: WidgetStatePropertyAll(
+              RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: const BorderSide(color: JobsStyle.line),
               ),
             ),
+          ),
+          menuChildren: [
+            for (final c in widget.catalog)
+              CheckboxMenuButton(
+                value: _has(c),
+                closeOnActivate: false,
+                onChanged: _full && !_has(c) ? null : (_) => _toggle(c),
+                child: SizedBox(
+                  width: box.maxWidth - 72,
+                  child: Text(c, style: JobsStyle.text(12.5)),
+                ),
+              ),
+          ],
+          builder: (context, menu, _) => TextField(
+            key: widget.fieldKey,
+            controller: _field,
+            maxLength: widget.maxLength,
+            style: JobsStyle.text(12.5),
+            textInputAction: TextInputAction.done,
+            decoration:
+                JobsStyle.input(
+                  context,
+                  hint: widget.hint,
+                  suffix: IconButton(
+                    tooltip: widget.pickTooltip,
+                    icon: Icon(
+                      menu.isOpen
+                          ? Icons.expand_less_rounded
+                          : Icons.add_rounded,
+                      size: 18,
+                    ),
+                    onPressed: () {
+                      FocusManager.instance.primaryFocus?.unfocus();
+                      menu.isOpen ? menu.close() : menu.open();
+                    },
+                  ),
+                ).copyWith(
+                  counterText: '',
+                  errorText: widget.errorText,
+                  errorMaxLines: 3,
+                ),
+            // Enter adds and keeps the keyboard up for the next one.
+            onEditingComplete: () => _add(_field.text),
           ),
         ),
       ),

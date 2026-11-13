@@ -1,6 +1,5 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freelance_digital_mobile/core/network/api_exception.dart';
 import 'package:freelance_digital_mobile/core/router/route_names.dart';
@@ -26,15 +25,25 @@ Future<void> _pick(WidgetTester tester, String key, String option) async {
 String _dmy(DateTime d) =>
     '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 
-/// Types [text] and adds it as typed, not from the suggestions.
-Future<void> _addTyped(
-  WidgetTester tester,
-  String key,
-  String text,
-  String tooltip,
-) async {
+/// Types [text] and adds it with the keyboard's Enter.
+Future<void> _addTyped(WidgetTester tester, String key, String text) async {
   await _type(tester, key, text);
+  await tester.testTextInput.receiveAction(TextInputAction.done);
+  await tester.pumpAndSettle();
+}
+
+/// Opens the list behind + and ticks [items], then closes it.
+Future<void> _pickFromList(
+  WidgetTester tester,
+  String tooltip,
+  List<String> items,
+) async {
   await tapOn(tester, find.byTooltip(tooltip));
+  for (final item in items) {
+    await tapOn(tester, find.text(item).last);
+  }
+  await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+  await tester.pumpAndSettle();
 }
 
 /// Opens the deadline picker and keeps the date it opens on (tomorrow).
@@ -48,18 +57,13 @@ Future<void> _pickDeadline(WidgetTester tester) async {
 Future<void> _fill(WidgetTester tester) async {
   await _type(tester, 'job-title', 'Thiết kế logo quán cà phê');
   await _pick(tester, 'job-category', 'Thiết kế');
-  await _addTyped(tester, 'job-skill', 'Figma', 'Thêm kỹ năng');
+  await _addTyped(tester, 'job-skill', 'Figma');
   await _type(
     tester,
     'job-description',
     'Logo, bộ màu và hướng dẫn dùng logo cho một quán cà phê nhỏ ở Đà Nẵng.',
   );
-  await _addTyped(
-    tester,
-    'job-deliverables',
-    'File logo',
-    'Thêm sản phẩm bàn giao',
-  );
+  await _addTyped(tester, 'job-deliverables', 'File logo');
   await _type(tester, 'budget-min', '2000000');
   await _type(tester, 'budget-max', '5000000');
   await _pickDeadline(tester);
@@ -69,35 +73,32 @@ Future<void> _fill(WidgetTester tester) async {
 Finder _button(String label) => find.widgetWithText(TextButton, label);
 
 void main() {
-  testWidgets('skills_and_deliverables_from_list_or_typed', (tester) async {
+  testWidgets('skills_and_deliverables_picked_or_typed', (tester) async {
     final jobs = RecordingJobs();
     await openJobsApp(tester, RouteNames.jobCreate, jobs: jobs);
     await _type(tester, 'job-title', 'Thiết kế logo quán cà phê');
-    // A suggestion from the same list as web.
-    await _type(tester, 'job-skill', 'fig');
+    // + opens web's list to scroll and tick, without the keyboard.
+    await tapOn(tester, find.byTooltip('Chọn kỹ năng'));
+    expect(tester.testTextInput.isVisible, isFalse);
     await tapOn(tester, find.text('Figma').last);
-    // Or anything typed.
-    await _addTyped(tester, 'job-skill', 'Webflow', 'Thêm kỹ năng');
+    await tapOn(tester, find.text('React').last);
+    // Ticking again takes it out; the list stays open meanwhile.
+    await tapOn(tester, find.text('React').last);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    // Typing and Enter adds anything else.
+    await _addTyped(tester, 'job-skill', 'Webflow');
+    await _addTyped(tester, 'job-skill', 'webflow');
     expect(find.text('2/15'), findsOneWidget);
-    await _type(tester, 'job-deliverables', 'handoff');
-    await tapOn(
-      tester,
-      find.text('Tài liệu hướng dẫn bàn giao (Handoff Documentation)').last,
-    );
-    await _addTyped(
-      tester,
-      'job-deliverables',
-      'File logo',
-      'Thêm sản phẩm bàn giao',
-    );
+    await _pickFromList(tester, 'Chọn sản phẩm bàn giao', [
+      'Figma Prototype hoàn chỉnh (Desktop & Mobile)',
+    ]);
+    await _addTyped(tester, 'job-deliverables', 'File logo');
     expect(find.text('2/10'), findsOneWidget);
-    // A chosen item is not suggested twice.
-    await _type(tester, 'job-skill', 'fig');
-    expect(find.text('Figma'), findsOneWidget);
     await tapOn(tester, find.byKey(const Key('job-save-draft')));
     expect(jobs.input!['skills'], ['Figma', 'Webflow']);
     expect(jobs.input!['deliverables'], [
-      'Tài liệu hướng dẫn bàn giao (Handoff Documentation)',
+      'Figma Prototype hoàn chỉnh (Desktop & Mobile)',
       'File logo',
     ]);
   });

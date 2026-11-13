@@ -58,7 +58,7 @@ void main() {
         size: const Size(320, 568),
         textScale: 1.5,
       );
-      final input = find.widgetWithText(TextField, 'Tìm hoặc chọn kỹ năng...');
+      final input = find.byKey(const Key('job-skill'));
       await tester.ensureVisible(input);
       await tester.enterText(input, 'AvalancheSmartContractSecurityEngineer');
       await tester.testTextInput.receiveAction(TextInputAction.done);
