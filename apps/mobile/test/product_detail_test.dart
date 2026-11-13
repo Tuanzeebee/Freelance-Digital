@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
 import 'package:freelance_digital_mobile/core/router/route_names.dart';
+import 'package:freelance_digital_mobile/features/marketplace/data/marketplace_preview.dart';
 import 'package:freelance_digital_mobile/features/project/presentation/project_detail_screen.dart';
 import 'package:freelance_digital_mobile/features/project/presentation/widgets/product_media.dart';
 
@@ -150,4 +151,41 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('package_preview_shows_files_languages_and_readme', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: ProjectDetailScreen(
+          asset: MarketAsset(
+            id: 'x1',
+            title: 'Template React',
+            kind: AssetKind.templateWeb,
+            license: AssetLicense.commercial,
+            priceVnd: 890000,
+            tags: const ['React'],
+            seller: 'DevStudio',
+            listedAt: DateTime(2026, 11, 1),
+            fileCount: 12,
+            sizeBytes: 3 << 20,
+            version: 2,
+            files: const [(path: 'src/App.tsx', size: 120)],
+            readme: '# Template React',
+            languages: const {'TypeScript': 900, 'CSS': 100},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Xem trước gói'), findsOneWidget);
+    expect(find.text('12 tệp · 3.0 MB · phiên bản 2'), findsOneWidget);
+    expect(find.text('TypeScript 90%'), findsOneWidget);
+    expect(find.text('src/App.tsx'), findsOneWidget);
+    expect(find.text('# Template React'), findsOneWidget);
+  });
 }

@@ -113,6 +113,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                         : AssetThumb(
                             asset.kind,
                             coverAsset: asset.coverAsset,
+                            imageUrl: asset.imageUrls.firstOrNull,
                             scale: 1.5,
                             fit: BoxFit.cover,
                           ),
@@ -178,6 +179,12 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                     expanded: _expanded,
                     onToggle: () => setState(() => _expanded = !_expanded),
                   ),
+                  if (asset.fileCount > 0 ||
+                      asset.files.isNotEmpty ||
+                      asset.readme != null) ...[
+                    const SizedBox(height: 14),
+                    PackagePreview(asset),
+                  ],
                 ],
               ),
             ),
@@ -595,6 +602,98 @@ class _ProductDescription extends StatelessWidget {
           AppText.bodySM('Loại tài sản · ${asset.kind.label}'),
           const SizedBox(height: 3),
           AppText.bodySM('Giấy phép · ${asset.license.label}'),
+        ],
+      ],
+    );
+  }
+}
+
+String _size(int bytes) => bytes >= 1 << 20
+    ? '${(bytes / (1 << 20)).toStringAsFixed(1)} MB'
+    : '${(bytes / 1024).ceil()} KB';
+
+/// What the package holds before buying (T8): file count, size, version,
+/// how far the duplicate check went, languages, the file tree and README.
+class PackagePreview extends StatelessWidget {
+  const PackagePreview(this.asset, {super.key});
+  final MarketAsset asset;
+
+  static const _shownFiles = 8;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = asset.languages.values.fold(0, (a, b) => a + b);
+    final languages = asset.languages.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final readme = asset.readme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const AppText.label(
+          'Xem trước gói',
+          color: _ink,
+          weight: FontWeight.w800,
+        ),
+        const SizedBox(height: 4),
+        AppText.bodySM(
+          [
+            if (asset.fileCount > 0) '${asset.fileCount} tệp',
+            if (asset.sizeBytes > 0) _size(asset.sizeBytes),
+            'phiên bản ${asset.version}',
+            if (asset.detectionLevel.isNotEmpty)
+              'kiểm tra trùng: ${asset.detectionLevel}',
+          ].join(' · '),
+        ),
+        if (languages.isNotEmpty && total > 0) ...[
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final l in languages.take(4))
+                Chip(
+                  visualDensity: VisualDensity.compact,
+                  label: Text('${l.key} ${(l.value * 100 / total).round()}%'),
+                ),
+            ],
+          ),
+        ],
+        if (asset.files.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          for (final f in asset.files.take(_shownFiles))
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.insert_drive_file_outlined,
+                    size: 14,
+                    color: AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: 5),
+                  Expanded(child: AppText.bodySM(f.path, maxLines: 1)),
+                ],
+              ),
+            ),
+          if (asset.files.length > _shownFiles)
+            AppText.bodySM('và ${asset.files.length - _shownFiles} tệp khác'),
+        ],
+        if (readme != null) ...[
+          const SizedBox(height: 8),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppColors.surfaceSecondary,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: AppText(
+                readme,
+                style: AppTypography.sized(10.5, base: AppTypography.bodySM),
+                maxLines: 12,
+              ),
+            ),
+          ),
         ],
       ],
     );
