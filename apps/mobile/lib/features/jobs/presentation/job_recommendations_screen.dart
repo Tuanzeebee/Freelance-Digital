@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/router/route_names.dart';
 import '../../../shared/widgets/async_view.dart';
-import '../../inbox/data/inbox_preview.dart';
 import '../../profile/data/profile_models.dart';
 import '../../profile/providers/profile_providers.dart';
 import '../data/job_models.dart';
@@ -16,8 +15,7 @@ import 'widgets/jobs_ui.dart';
 /// Open jobs that share a skill with my profile (as web
 /// `FreelancerRecommendations`), ranked by how many skills match.
 class JobRecommendationsScreen extends ConsumerStatefulWidget {
-  const JobRecommendationsScreen({super.key, required this.inbox});
-  final InboxPreview inbox;
+  const JobRecommendationsScreen({super.key});
 
   @override
   ConsumerState<JobRecommendationsScreen> createState() =>
@@ -37,8 +35,6 @@ class _JobRecommendationsScreenState
   Widget build(BuildContext context) {
     final profile = ref.watch(myProfileProvider);
     return JobWorkspaceFrame(
-      inbox: widget.inbox,
-      freelancer: true,
       title: 'Job gợi ý dành cho bạn',
       subtitle: 'Job đang mở có kỹ năng trùng với hồ sơ của bạn',
       children: [

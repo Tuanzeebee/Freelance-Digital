@@ -50,7 +50,6 @@ flutter:
     - assets/images/auth_options_reference.png
     - assets/images/profiles/
     - assets/images/account/
-    - assets/images/jobs-workspace/
     - assets/images/marketplace/
     - assets/images/inbox/
     - assets/images/onboarding/

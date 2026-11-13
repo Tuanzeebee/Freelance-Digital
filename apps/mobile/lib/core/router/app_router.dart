@@ -514,7 +514,7 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.jobManage,
-      builder: (_, __) => ManageJobsScreen(inbox: inbox),
+      builder: (_, __) => const ManageJobsScreen(),
     ),
     GoRoute(
       path: RouteNames.jobPricing,
@@ -529,7 +529,7 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.jobRecommendations,
-      builder: (_, __) => JobRecommendationsScreen(inbox: inbox),
+      builder: (_, __) => const JobRecommendationsScreen(),
     ),
     GoRoute(
       path: RouteNames.jobStatus,
@@ -548,7 +548,7 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.jobApplications,
-      builder: (_, __) => JobApplicationsScreen(inbox: inbox),
+      builder: (_, __) => const JobApplicationsScreen(),
     ),
     GoRoute(
       path: RouteNames.jobDetail,

@@ -13,7 +13,6 @@ import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/prova_logo.dart';
 import '../../home/presentation/widgets/home_icons.dart';
-import '../../inbox/data/inbox_preview.dart';
 import '../data/job_models.dart';
 import '../providers/jobs_providers.dart';
 import 'widgets/job_application_card.dart';
@@ -21,9 +20,7 @@ import 'widgets/reconfirm_sheet.dart';
 
 /// My proposals by state (X9) and the invitations I received (T5).
 class JobApplicationsScreen extends ConsumerStatefulWidget {
-  const JobApplicationsScreen({super.key, required this.inbox});
-
-  final InboxPreview inbox;
+  const JobApplicationsScreen({super.key});
 
   @override
   ConsumerState<JobApplicationsScreen> createState() =>
@@ -130,9 +127,16 @@ class _JobApplicationsScreenState extends ConsumerState<JobApplicationsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
-                    child: _Header(inbox: widget.inbox),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 5),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: ProvaWordmark(
+                        markSize: 27,
+                        textStyle: AppTypography.headingLG,
+                        vaColor: AppColors.textPrimary,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 7),
                   Padding(
@@ -282,74 +286,6 @@ class _JobApplicationsScreenState extends ConsumerState<JobApplicationsScreen> {
       align: TextAlign.center,
       color: AppColors.textSecondary,
     ),
-  );
-}
-
-class _Header extends StatelessWidget {
-  const _Header({required this.inbox});
-
-  final InboxPreview inbox;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      const Expanded(
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: ProvaWordmark(
-            markSize: 27,
-            textStyle: AppTypography.headingLG,
-            vaColor: AppColors.textPrimary,
-          ),
-        ),
-      ),
-      ListenableBuilder(
-        listenable: inbox,
-        builder: (_, __) => Badge(
-          isLabelVisible: inbox.unreadNotifications > 0,
-          alignment: const Alignment(.75, -.8),
-          backgroundColor: AppColors.error,
-          child: _HeaderButton(
-            tooltip: 'Thông báo',
-            icon: HomeIcons.bell,
-            onPressed: () => context.push(RouteNames.notifications),
-          ),
-        ),
-      ),
-      const SizedBox(width: 8),
-      _HeaderButton(
-        tooltip: 'Hồ sơ cá nhân',
-        icon: HomeIcons.user,
-        onPressed: () => context.go(RouteNames.profile),
-      ),
-    ],
-  );
-}
-
-class _HeaderButton extends StatelessWidget {
-  const _HeaderButton({
-    required this.tooltip,
-    required this.icon,
-    required this.onPressed,
-  });
-
-  final String tooltip;
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: tooltip,
-    onPressed: onPressed,
-    style: IconButton.styleFrom(
-      fixedSize: const Size.square(44),
-      alignment: Alignment.center,
-      padding: EdgeInsets.zero,
-      backgroundColor: AppColors.primary.withValues(alpha: .035),
-      side: BorderSide(color: AppColors.primary.withValues(alpha: .08)),
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.cardSM),
-    ),
-    icon: Icon(icon, color: AppColors.textPrimary, size: 21),
   );
 }
 

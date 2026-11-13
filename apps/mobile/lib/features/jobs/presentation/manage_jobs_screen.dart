@@ -6,7 +6,6 @@ import '../../../core/config/theme/app_colors.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/async_view.dart';
-import '../../inbox/data/inbox_preview.dart';
 import '../../profile/presentation/widgets/profile_ui.dart';
 import '../data/job_models.dart';
 import '../providers/jobs_providers.dart';
@@ -33,8 +32,7 @@ int? daysLeft(String deadline) {
 
 /// My posted jobs by status (X12) and the open job's proposals (X11, X13).
 class ManageJobsScreen extends ConsumerStatefulWidget {
-  const ManageJobsScreen({super.key, required this.inbox});
-  final InboxPreview inbox;
+  const ManageJobsScreen({super.key});
 
   @override
   ConsumerState<ManageJobsScreen> createState() => _ManageJobsScreenState();
@@ -95,7 +93,6 @@ class _ManageJobsScreenState extends ConsumerState<ManageJobsScreen> {
         (s == _status ? jobs.length : 0);
 
     return JobWorkspaceFrame(
-      inbox: widget.inbox,
       title: 'Quản lý Job đã đăng',
       subtitle: 'Theo dõi và chọn freelancer phù hợp cho job của bạn',
       footer: open && selected != null && entry != null
