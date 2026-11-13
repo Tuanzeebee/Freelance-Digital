@@ -150,4 +150,86 @@ void main() {
     expect(built, 2);
     expect(adapter.requests.last.data, isA<FormData>());
   });
+
+  test('no_content_decodes_null', () async {
+    final (api, _) = client(
+      (_) => ResponseBody.fromString('', 204),
+      FakeTokens('t'),
+    );
+    expect(await api.delete('/jobs/j', decode: id), isNull);
+  });
+
+  test('raw_returns_body_without_envelope', () async {
+    final (api, adapter) = client(
+      (_) => json(200, {'retrieval_method': 'bm25', 'matches': []}),
+      FakeTokens('t'),
+    );
+    final out = await api.post(
+      '/matching/match',
+      body: {'title': 'x'},
+      raw: true,
+      decode: id,
+    );
+    expect(out, {'retrieval_method': 'bm25', 'matches': []});
+    expect(bearer(adapter.requests.single), 'Bearer t');
+  });
+
+  test('raw_error_still_throws', () async {
+    final (api, _) = client(
+      (_) => json(503, {'detail': 'down'}),
+      FakeTokens('t'),
+    );
+    expect(
+      api.post('/matching/match', raw: true, decode: id),
+      throwsA(isA<ApiException>()),
+    );
+  });
+
+  test('bytes_downloads_with_bearer', () async {
+    final tokens = FakeTokens('t1', next: 't2');
+    final (api, adapter) = client(
+      (r) => bearer(r) == 'Bearer t1'
+          ? json(401, failure('TOKEN_EXPIRED'))
+          : ResponseBody.fromBytes([1, 2, 3], 200),
+      tokens,
+    );
+    final out = await api.bytes('/jobs/j/attachments/a/content');
+    expect(out, [1, 2, 3]);
+    expect(bearer(adapter.requests.last), 'Bearer t2');
+    expect(adapter.requests.last.responseType, ResponseType.bytes);
+  });
+
+  test('bytes_error_reads_the_envelope', () async {
+    final (api, _) = client(
+      (_) => json(403, failure('NDA_REQUIRED')),
+      FakeTokens('t'),
+    );
+    expect(
+      api.bytes('/jobs/j/attachments/a/content'),
+      throwsA(isA<ApiException>().having((e) => e.code, 'code', 'NDA_REQUIRED')),
+    );
+  });
+
+  test('external_put_has_no_authorization', () async {
+    final (api, adapter) = client(
+      (_) => ResponseBody.fromString('', 200),
+      FakeTokens('t'),
+    );
+    await api.putExternal('https://storage.example/b/k?sig=1', [7, 8]);
+    final r = adapter.requests.single;
+    expect(r.method, 'PUT');
+    expect(r.uri.toString(), 'https://storage.example/b/k?sig=1');
+    expect(r.headers.containsKey('Authorization'), isFalse);
+  });
+
+  test('external_put_failure_throws', () async {
+    final (api, _) = client(
+      (_) => ResponseBody.fromString('denied', 403),
+      FakeTokens('t'),
+    );
+    expect(
+      api.putExternal('https://storage.example/b/k', [1]),
+      throwsA(isA<ApiException>()),
+    );
+  });
 }

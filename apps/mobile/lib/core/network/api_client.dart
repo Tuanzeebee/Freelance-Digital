@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 import 'api_exception.dart';
@@ -42,7 +45,15 @@ class ApiClient {
     Object? body,
     required Decode<T> decode,
     bool noRefresh = false,
-  }) => _send('POST', path, body: body, decode: decode, noRefresh: noRefresh);
+    bool raw = false,
+  }) => _send(
+    'POST',
+    path,
+    body: body,
+    decode: decode,
+    noRefresh: noRefresh,
+    raw: raw,
+  );
 
   Future<T> put<T>(String path, {Object? body, required Decode<T> decode}) =>
       _send('PUT', path, body: body, decode: decode);
@@ -62,6 +73,36 @@ class ApiClient {
     void Function(int sent, int total)? onProgress,
   }) => _send('POST', path, form: form, decode: decode, onProgress: onProgress);
 
+  /// GET of a file body (attachment content). Errors still carry the envelope.
+  Future<Uint8List> bytes(String path) => _send(
+    'GET',
+    path,
+    bytes: true,
+    decode: (d) => Uint8List.fromList(d! as List<int>),
+  );
+
+  /// PUT straight to a presigned storage URL: no Bearer, no Gateway base.
+  Future<void> putExternal(String url, List<int> data) async {
+    final Response<Object?> res;
+    try {
+      res = await _dio.request<Object?>(
+        url,
+        data: Stream.fromIterable([data]),
+        options: Options(
+          method: 'PUT',
+          headers: {Headers.contentLengthHeader: data.length},
+          contentType: 'application/octet-stream',
+        ),
+      );
+    } on DioException {
+      throw ApiException.network;
+    }
+    final status = res.statusCode ?? 0;
+    if (status < 200 || status >= 300) {
+      throw ApiException.fromResponse(status, null);
+    }
+  }
+
   Future<T> _send<T>(
     String method,
     String path, {
@@ -72,6 +113,8 @@ class ApiClient {
     bool noRefresh = false,
     CancelToken? cancel,
     ProgressCallback? onProgress,
+    bool raw = false,
+    bool bytes = false,
   }) async {
     Future<Response<Object?>> fetch(String? token) => _fetch(
       method,
@@ -81,6 +124,7 @@ class ApiClient {
       token,
       cancel,
       onProgress,
+      bytes,
     );
 
     final sent = tokens.accessToken;
@@ -96,14 +140,25 @@ class ApiClient {
       if (token != null) res = await fetch(token);
     }
     final status = res.statusCode ?? 0;
-    final data = res.data;
-    if (status >= 200 &&
-        status < 300 &&
-        data is Map &&
-        data['success'] == true) {
+    var data = res.data;
+    final success = status >= 200 && status < 300;
+    if (success && (bytes || raw)) return decode(data);
+    if (success && (status == 204 || data == null || data == '')) {
+      return decode(null);
+    }
+    if (data is List<int>) data = _json(data);
+    if (success && data is Map && data['success'] == true) {
       return decode(data['data']);
     }
     throw ApiException.fromResponse(status, data);
+  }
+
+  static Object? _json(List<int> body) {
+    try {
+      return jsonDecode(utf8.decode(body));
+    } on FormatException {
+      return null;
+    }
   }
 
   Future<Response<Object?>> _fetch(
@@ -114,6 +169,7 @@ class ApiClient {
     String? token,
     CancelToken? cancel,
     ProgressCallback? onProgress,
+    bool bytes,
   ) async {
     try {
       return await _dio.request<Object?>(
@@ -130,6 +186,7 @@ class ApiClient {
         options: Options(
           method: method,
           headers: {if (token != null) 'Authorization': 'Bearer $token'},
+          responseType: bytes ? ResponseType.bytes : null,
         ),
       );
     } on DioException catch (e) {
