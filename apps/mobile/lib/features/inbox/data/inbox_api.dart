@@ -111,7 +111,9 @@ class ApiInbox extends InboxPreview {
         _onPush,
         onDone: () async {
           _ws = null;
-          if (ws.closeCode == 4001 && await _tokens.refresh() == null) return;
+          // 4001: token expired. A failed refresh ends the session; the
+          // retry then waits for the next sign-in (no token, no dial).
+          if (ws.closeCode == 4001) await _tokens.refresh();
           _later();
         },
         onError: (Object _) {},

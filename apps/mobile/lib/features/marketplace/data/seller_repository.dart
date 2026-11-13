@@ -76,15 +76,21 @@ class ApiSellerRepository implements SellerRepository {
 
   static SellerAsset _one(Object? d) => SellerAsset.fromApi((d! as Map).cast());
 
+  /// A buyer-only account may not sell (403): it simply has no assets.
   @override
-  Future<List<SellerAsset>> mine() => _api.get(
-    '/me/assets',
-    query: {'limit': 50},
-    decode: (d) => [
-      for (final a in ((d! as Map)['items'] as List? ?? const []))
-        SellerAsset.fromApi((a as Map).cast()),
-    ],
-  );
+  Future<List<SellerAsset>> mine() => _api
+      .get(
+        '/me/assets',
+        query: {'limit': 50},
+        decode: (d) => [
+          for (final a in ((d! as Map)['items'] as List? ?? const []))
+            SellerAsset.fromApi((a as Map).cast()),
+        ],
+      )
+      .catchError(
+        (Object _) => <SellerAsset>[],
+        test: (e) => e is ApiException && e.status == 403,
+      );
 
   @override
   Future<SellerAsset> setPrice(SellerAsset asset, int vnd) => _api.patch(

@@ -55,6 +55,14 @@ void main() {
     expect(listed.listed, isTrue);
   });
 
+  test('a buyer-only account (403) has no assets, not an error', () async {
+    final (api, _) = client(
+      (_) => json(403, failure('FORBIDDEN')),
+      FakeTokens('t'),
+    );
+    expect(await ApiSellerRepository(api).mine(), isEmpty);
+  });
+
   testWidgets('my assets: edit price, pause sale, open the NFT proof', (
     tester,
   ) async {

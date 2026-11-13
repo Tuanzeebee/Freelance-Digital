@@ -95,7 +95,8 @@ class _MyAssetsScreenState extends ConsumerState<MyAssetsScreen> {
             if (assets.isEmpty)
               JobPanel(
                 child: Text(
-                  'Bạn chưa có tài sản nào. Đăng tài sản mới trên web Prova.',
+                  'Bạn chưa có tài sản nào. Đăng tài sản mới trên web Prova. '
+                  'Chứng nhận NFT của sản phẩm đã mua nằm trong Chi tiết đơn.',
                   style: workspaceText(12),
                 ),
               ),
