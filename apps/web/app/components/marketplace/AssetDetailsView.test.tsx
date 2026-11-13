@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 vi.mock('@/lib/wagmi', () => ({ CHAIN: { id: 43113, name: 'Avalanche Fuji' } }));
+vi.mock('./AddToCartButton', () => ({ default: () => null })); // has its own tests
 vi.mock('./CheckoutPanel', () => ({ CheckoutPanel: () => null, DownloadButton: () => null }));
 vi.mock('./VerifyNFTOwnershipView', () => ({ OwnershipCard: () => null }));
 

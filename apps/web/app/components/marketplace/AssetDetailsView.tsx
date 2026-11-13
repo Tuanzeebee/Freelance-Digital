@@ -13,6 +13,7 @@ import { useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
 
 import { AssetImageGrid } from './AssetImages';
+import AddToCartButton from './AddToCartButton';
 import { CheckoutPanel, DownloadButton } from './CheckoutPanel';
 import { OwnershipCard } from './VerifyNFTOwnershipView';
 import styles from './AssetDetailsView.module.css';
@@ -198,7 +199,10 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
             {owner ? (
               owner.status === 'REGISTERED' && <DownloadButton lang={lang} assetId={a.id} />
             ) : (
-              <CheckoutPanel lang={lang} assetId={a.id} priceVnd={a.price_vnd} priceWei={a.price_avax_wei} />
+              <>
+                <CheckoutPanel lang={lang} assetId={a.id} priceVnd={a.price_vnd} priceWei={a.price_avax_wei} />
+                <AddToCartButton lang={lang} assetId={a.id} />
+              </>
             )}
             {a.preview && (
               <Button variant="secondary" className="w-full" onClick={() => document.getElementById('asset-preview')?.scrollIntoView({ behavior: 'smooth' })}>
