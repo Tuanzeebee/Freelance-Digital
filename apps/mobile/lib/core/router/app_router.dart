@@ -25,7 +25,7 @@ import '../../features/inbox/presentation/conversation_screen.dart';
 import '../../features/inbox/presentation/inbox_screen.dart';
 import '../../features/inbox/presentation/notifications_screen.dart';
 import '../../features/jobs/data/job_preview.dart';
-import '../../features/jobs/data/job_workspace_preview.dart';
+import '../../features/jobs/data/job_workspace_preview.dart' show JobBudget;
 import '../../features/jobs/presentation/ai_matching_screen.dart';
 import '../../features/jobs/presentation/create_job_screen.dart';
 import '../../features/jobs/presentation/job_application_screen.dart';
@@ -79,7 +79,6 @@ GoRouter createAppRouter({
     routes: _routes(
       InboxPreview(),
       AccountSettingsPreview(),
-      JobWorkspacePreview(),
       orders ?? OrdersPreview(),
       session,
     ),
@@ -122,7 +121,6 @@ class _SessionEnded extends ChangeNotifier {
 List<RouteBase> _routes(
   InboxPreview inbox,
   AccountSettingsPreview settings,
-  JobWorkspacePreview jobs,
   OrdersPreview orders,
   AuthController auth,
 ) {
@@ -517,7 +515,7 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.jobManage,
-      builder: (_, __) => ManageJobsScreen(workspace: jobs, inbox: inbox),
+      builder: (_, __) => ManageJobsScreen(inbox: inbox),
     ),
     GoRoute(
       path: RouteNames.jobPricing,
@@ -536,12 +534,9 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.jobStatus,
-      redirect: (_, state) => jobs.find(state.pathParameters['jobId']) == null
-          ? RouteNames.jobManage
-          : null,
       builder: (_, state) => JobStatusScreen(
-        workspace: jobs,
-        entry: jobs.find(state.pathParameters['jobId'])!,
+        key: ValueKey(state.pathParameters['jobId']),
+        jobId: state.pathParameters['jobId']!,
         inbox: inbox,
       ),
     ),

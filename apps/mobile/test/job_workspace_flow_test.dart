@@ -43,48 +43,6 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
-  testWidgets('Client accepts a proposal and previews the selected escrow', (
-    tester,
-  ) async {
-    await _open(tester, '/jobs/manage');
-    expect(find.text('Quản lý Job đã đăng'), findsOneWidget);
-    await _tap(tester, find.text('Chấp nhận').first);
-    expect(find.text('Đã chấp nhận'), findsOneWidget);
-    await _tap(tester, find.text('Tạo escrow'));
-    expect(find.text('Xem trước Smart Escrow'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('Client closes and archives a job, then confirms deletion', (
-    tester,
-  ) async {
-    await _open(tester, '/jobs/manage');
-    await _tap(tester, find.byTooltip('Quản lý trạng thái'));
-    await _tap(tester, find.text('Đóng job'));
-    await _tap(tester, find.text('Xác nhận đóng'));
-    expect(find.text('Nhập lý do đóng job.'), findsOneWidget);
-    await tester.enterText(
-      find.byKey(const Key('close-job-reason')),
-      'Đã tuyển',
-    );
-    await _tap(tester, find.text('Xác nhận đóng'));
-    expect(find.text('Job đã được đóng'), findsOneWidget);
-    await _tap(tester, find.byTooltip('Quay lại'));
-    expect(find.text('Đã đóng (2)'), findsOneWidget);
-    expect(find.text('Xây dựng marketplace NFT').hitTestable(), findsWidgets);
-    await _tap(tester, find.byTooltip('Quản lý trạng thái'));
-    await _tap(tester, find.text('Proposal (3)'));
-    expect(find.text('Nguyễn Minh Khoa'), findsOneWidget);
-    await _tap(tester, find.text('Xóa job'));
-    await _tap(tester, find.text('Hủy'));
-    expect(find.text('Quản lý trạng thái Job'), findsOneWidget);
-    await _tap(tester, find.text('Xóa job'));
-    await _tap(tester, find.text('Xác nhận xóa'));
-    expect(find.text('Quản lý Job đã đăng'), findsOneWidget);
-    expect(find.text('Xây dựng marketplace NFT'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('Job screens show Back and return to where they came from', (
     tester,
   ) async {
@@ -123,7 +81,7 @@ void main() {
     '/jobs/manage',
     '/jobs/price-suggestion',
     '/jobs/recommendations',
-    '/jobs/status/nft-marketplace',
+    '/jobs/status/mine-nft',
   ]) {
     testWidgets('$route fits a narrow screen with large text', (tester) async {
       await _open(tester, route, narrow: true);

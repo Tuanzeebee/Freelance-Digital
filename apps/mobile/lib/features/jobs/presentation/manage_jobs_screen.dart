@@ -1,234 +1,375 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/router/route_names.dart';
+import '../../../core/utils/formatters.dart';
+import '../../../shared/widgets/async_view.dart';
 import '../../inbox/data/inbox_preview.dart';
-import '../data/job_workspace_preview.dart';
+import '../../profile/presentation/widgets/profile_ui.dart';
+import '../data/job_models.dart';
+import '../providers/jobs_providers.dart';
 import 'widgets/job_workspace_ui.dart';
 import 'widgets/jobs_ui.dart';
 
-class ManageJobsScreen extends StatefulWidget {
-  const ManageJobsScreen({
-    super.key,
-    required this.workspace,
-    required this.inbox,
-  });
-  final JobWorkspacePreview workspace;
+/// A freelancer's name from their card, else a short id.
+String cardName(ProfileCard? card, String accountId) =>
+    card?.displayName ??
+    card?.username ??
+    'Freelancer ${accountId.length > 6 ? accountId.substring(0, 6) : accountId}';
+
+/// Days left until a `YYYY-MM-DD` deadline (Vietnam calendar), or null.
+int? daysLeft(String deadline) {
+  final d = DateTime.tryParse(deadline);
+  if (d == null) return null;
+  final now = DateTime.now().toUtc().add(const Duration(hours: 7));
+  return DateTime.utc(
+    d.year,
+    d.month,
+    d.day,
+  ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
+}
+
+/// My posted jobs by status (X12) and the open job's proposals (X11, X13).
+class ManageJobsScreen extends ConsumerStatefulWidget {
+  const ManageJobsScreen({super.key, required this.inbox});
   final InboxPreview inbox;
 
   @override
-  State<ManageJobsScreen> createState() => _ManageJobsScreenState();
+  ConsumerState<ManageJobsScreen> createState() => _ManageJobsScreenState();
 }
 
-class _ManageJobsScreenState extends State<ManageJobsScreen> {
-  ManagedJobStatus _status = ManagedJobStatus.open;
+class _ManageJobsScreenState extends ConsumerState<ManageJobsScreen> {
+  JobStatus _status = JobStatus.open;
   String? _focusedJob;
+  String? _selected;
   bool _shortestFirst = false;
+  bool _busy = false;
 
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.workspace,
-    builder: (context, _) {
-      final jobs = widget.workspace.withStatus(_status).toList();
-      final entry =
-          jobs.where((job) => job.id == _focusedJob).firstOrNull ??
-          jobs.firstOrNull;
-      final selected = entry?.selected;
-      final open = _status == ManagedJobStatus.open;
-      final proposals = entry?.proposals.toList() ?? [];
-      if (_shortestFirst) {
-        proposals.sort((a, b) => a.days.compareTo(b.days));
-      }
-
-      return JobWorkspaceFrame(
-        inbox: widget.inbox,
-        title: 'Quản lý Job đã đăng',
-        subtitle: 'Theo dõi và chọn freelancer phù hợp cho job của bạn',
-        footer: open && selected != null
-            ? Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Đã chọn 1 freelancer', style: workspaceText(10)),
-                        Text(
-                          selected.name,
-                          style: workspaceText(12, strong: true),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: JobAction(
-                      label: 'Tạo escrow',
-                      icon: Icons.lock_outline_rounded,
-                      onPressed: () => _showEscrow(selected),
-                    ),
-                  ),
-                ],
-              )
-            : null,
-        children: [
-          WorkspaceTabs(
-            labels: [
-              for (final status in ManagedJobStatus.values)
-                '${status.label} (${widget.workspace.withStatus(status).length})',
-            ],
-            selected: _status.index,
-            onSelected: (index) => setState(() {
-              _status = ManagedJobStatus.values[index];
-              _focusedJob = null;
-            }),
-          ),
-          const SizedBox(height: 10),
-          if (entry == null)
-            const JobPanel(child: Text('Chưa có job ở trạng thái này.'))
-          else ...[
-            if (jobs.length > 1) ...[
-              DropdownButtonFormField<String>(
-                key: ValueKey(entry.id),
-                initialValue: entry.id,
-                isExpanded: true,
-                decoration: JobsStyle.input(context),
-                items: [
-                  for (final job in jobs)
-                    DropdownMenuItem(
-                      value: job.id,
-                      child: Text(
-                        job.job.title,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                onChanged: (id) => setState(() => _focusedJob = id),
-              ),
-              const SizedBox(height: 8),
-            ],
-            ManagedJobSummary(
-              entry,
-              action: IconButton(
-                tooltip: 'Quản lý trạng thái',
-                onPressed: () => _openStatus(entry),
-                icon: const Icon(
-                  Icons.more_horiz_rounded,
-                  color: JobsStyle.ink,
-                  size: 20,
-                ),
-              ),
-              metrics: open ? _ProposalMetrics(entry) : null,
-            ),
-            const SizedBox(height: 6),
-            if (open) ...[
-              Padding(
-                padding: const EdgeInsets.only(left: 8, right: 4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Danh sách proposal (${proposals.length})',
-                        style: workspaceText(14, strong: true),
-                      ),
-                    ),
-                    PopupMenuButton<bool>(
-                      tooltip: 'Sắp xếp proposal',
-                      onSelected: (value) =>
-                          setState(() => _shortestFirst = value),
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(value: false, child: Text('Mới nhất')),
-                        PopupMenuItem(
-                          value: true,
-                          child: Text('Thời gian ngắn nhất'),
-                        ),
-                      ],
-                      child: Container(
-                        constraints: const BoxConstraints(
-                          minHeight: 44,
-                          maxWidth: 116,
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                _shortestFirst ? 'Thời gian' : 'Mới nhất',
-                                style: workspaceText(11, strong: true),
-                              ),
-                            ),
-                            const Icon(Icons.expand_more, size: 17),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (proposals.isEmpty)
-                const JobPanel(child: Text('Job chưa có proposal.')),
-              for (final proposal in proposals)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 7),
-                  child: _ProposalCard(
-                    proposal: proposal,
-                    selected: selected == proposal,
-                    decision: entry.decision(proposal),
-                    onSelect: () => widget.workspace.select(entry, proposal),
-                    onDecision: (status) =>
-                        widget.workspace.decide(entry, proposal, status),
-                  ),
-                ),
-            ],
-          ],
-        ],
-      );
-    },
-  );
-
-  Future<void> _openStatus(ManagedJob entry) async {
-    await context.push(RouteNames.jobStatusPath(entry.id));
-    if (!mounted) return;
-    if (widget.workspace.find(entry.id) != null && _status != entry.status) {
-      setState(() {
-        _status = entry.status;
-        _focusedJob = entry.id;
-      });
-    }
-  }
-
-  Future<void> _showEscrow(PreviewProposal proposal) => showDialog<void>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: const Text('Xem trước Smart Escrow'),
-      content: Text(
-        '${proposal.name} · ${proposal.price}\n'
-        'Đây là thông tin mẫu để xem trước bước chuẩn bị escrow.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('Đã hiểu'),
-        ),
-      ],
-    ),
-  );
-}
-
-class _ProposalMetrics extends StatelessWidget {
-  const _ProposalMetrics(this.entry);
-  final ManagedJob entry;
+  void _say(String text) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
 
   @override
   Widget build(BuildContext context) {
-    final days = entry.daysRemaining;
+    final stats = ref.watch(jobStatsProvider).value;
+    final page = ref.watch(myJobsProvider(_status));
+    final jobs = page.value?.items ?? const <JobView>[];
+    final entry =
+        jobs.where((v) => v.job.id == _focusedJob).firstOrNull ??
+        jobs.firstOrNull;
+    final open = _status == JobStatus.open;
+    final proposals = entry == null || !open
+        ? const <Proposal>[]
+        : ref.watch(jobProposalsProvider(entry.job.id)).value ??
+              const <Proposal>[];
+    final cards =
+        ref
+            .watch(
+              profileCardsProvider(
+                ([for (final p in proposals) p.freelancerId]..sort()).join(','),
+              ),
+            )
+            .value ??
+        const <String, ProfileCard>{};
+    final selected = proposals
+        .where(
+          (p) => p.id == _selected && p.clientStatus != ClientStatus.rejected,
+        )
+        .firstOrNull;
+    final sorted = [...proposals]
+      ..sort(
+        _shortestFirst
+            ? (a, b) => a.days.compareTo(b.days)
+            : (a, b) => (b.createdAt ?? DateTime(0)).compareTo(
+                a.createdAt ?? DateTime(0),
+              ),
+      );
+    int count(JobStatus s) =>
+        switch (s) {
+          JobStatus.draft => stats?.draft,
+          JobStatus.open => stats?.open,
+          JobStatus.closed => stats?.closed,
+        } ??
+        (s == _status ? jobs.length : 0);
+
+    return JobWorkspaceFrame(
+      inbox: widget.inbox,
+      title: 'Quản lý Job đã đăng',
+      subtitle: 'Theo dõi và chọn freelancer phù hợp cho job của bạn',
+      footer: open && selected != null && entry != null
+          ? Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Đã chọn 1 freelancer', style: workspaceText(10)),
+                      Text(
+                        cardName(
+                          cards[selected.freelancerId],
+                          selected.freelancerId,
+                        ),
+                        style: workspaceText(12, strong: true),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: JobAction(
+                    label: 'Tạo hợp đồng',
+                    icon: Icons.description_outlined,
+                    onPressed: _busy
+                        ? null
+                        : () => _createContract(
+                            entry.job,
+                            selected,
+                            cards[selected.freelancerId],
+                          ),
+                  ),
+                ),
+              ],
+            )
+          : null,
+      children: [
+        WorkspaceTabs(
+          labels: [
+            for (final s in JobStatus.values) '${s.label} (${count(s)})',
+          ],
+          selected: _status.index,
+          onSelected: (index) => setState(() {
+            _status = JobStatus.values[index];
+            _focusedJob = null;
+            _selected = null;
+          }),
+        ),
+        const SizedBox(height: 10),
+        AsyncView(
+          value: page,
+          onRetry: () => ref.invalidate(myJobsProvider(_status)),
+          data: (_) => entry == null
+              ? const JobPanel(child: Text('Chưa có job ở trạng thái này.'))
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (jobs.length > 1) ...[
+                      DropdownButtonFormField<String>(
+                        key: ValueKey(entry.job.id),
+                        initialValue: entry.job.id,
+                        isExpanded: true,
+                        decoration: JobsStyle.input(context),
+                        items: [
+                          for (final v in jobs)
+                            DropdownMenuItem(
+                              value: v.job.id,
+                              child: Text(
+                                v.job.title,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (id) => setState(() {
+                          _focusedJob = id;
+                          _selected = null;
+                        }),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    ManagedJobSummary(
+                      entry,
+                      action: IconButton(
+                        tooltip: 'Quản lý trạng thái',
+                        onPressed: () => context.push(
+                          RouteNames.jobStatusPath(entry.job.id),
+                        ),
+                        icon: const Icon(
+                          Icons.more_horiz_rounded,
+                          color: JobsStyle.ink,
+                          size: 20,
+                        ),
+                      ),
+                      metrics: open
+                          ? _ProposalMetrics(entry: entry, proposals: proposals)
+                          : null,
+                    ),
+                    const SizedBox(height: 6),
+                    if (open) ..._proposalList(entry, sorted, cards),
+                    if (page.value?.nextCursor != null)
+                      TextButton(
+                        onPressed: () => ref
+                            .read(myJobsProvider(_status).notifier)
+                            .loadMore(),
+                        child: const Text('Xem thêm job'),
+                      ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _proposalList(
+    JobView entry,
+    List<Proposal> proposals,
+    Map<String, ProfileCard> cards,
+  ) => [
+    Padding(
+      padding: const EdgeInsets.only(left: 8, right: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Danh sách proposal (${proposals.length})',
+              style: workspaceText(14, strong: true),
+            ),
+          ),
+          PopupMenuButton<bool>(
+            tooltip: 'Sắp xếp proposal',
+            onSelected: (value) => setState(() => _shortestFirst = value),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: false, child: Text('Mới nhất')),
+              PopupMenuItem(value: true, child: Text('Thời gian ngắn nhất')),
+            ],
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 44, maxWidth: 116),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      _shortestFirst ? 'Thời gian' : 'Mới nhất',
+                      style: workspaceText(11, strong: true),
+                    ),
+                  ),
+                  const Icon(Icons.expand_more, size: 17),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+    if (proposals.isEmpty) const JobPanel(child: Text('Job chưa có proposal.')),
+    for (final p in proposals)
+      Padding(
+        padding: const EdgeInsets.only(bottom: 7),
+        child: ProposalCard(
+          proposal: p,
+          card: cards[p.freelancerId],
+          selected: _selected == p.id,
+          onSelect: () =>
+              setState(() => _selected = _selected == p.id ? null : p.id),
+          onShortlist: _busy || p.clientStatus == ClientStatus.shortlisted
+              ? null
+              : () => _setStatus(entry.job.id, p, ClientStatus.shortlisted),
+          onReject: _busy ? null : () => _reject(entry.job.id, p, cards),
+        ),
+      ),
+  ];
+
+  Future<void> _setStatus(String jobId, Proposal p, ClientStatus s) async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(jobsRepositoryProvider).setClientStatus(jobId, p.id, s);
+      ref
+        ..invalidate(jobProposalsProvider(jobId))
+        ..invalidate(jobStatsProvider);
+      if (s == ClientStatus.rejected && _selected == p.id) _selected = null;
+    } catch (e) {
+      if (mounted) _say(errorText(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _reject(
+    String jobId,
+    Proposal p,
+    Map<String, ProfileCard> cards,
+  ) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Từ chối đề xuất?'),
+        content: Text(
+          '${cardName(cards[p.freelancerId], p.freelancerId)} sẽ được báo là không được chọn. Không hoàn tác được.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Từ chối'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && mounted) {
+      await _setStatus(jobId, p, ClientStatus.rejected);
+    }
+  }
+
+  /// X11: choosing a freelancer creates a contract draft (no money moves).
+  Future<void> _createContract(Job job, Proposal p, ProfileCard? card) async {
+    final name = cardName(card, p.freelancerId);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        scrollable: true,
+        title: const Text('Tạo hợp đồng'),
+        content: Text(
+          'Tạo hợp đồng nháp với $name: ${formatVnd(p.priceVnd)} trong ${p.days} ngày. '
+          'Bạn hoàn tất điều khoản và gửi cho freelancer ký ở mục Hợp đồng.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Tạo hợp đồng'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(jobsRepositoryProvider).createContract(job.id, p.id);
+      if (mounted) _say('Đã tạo hợp đồng nháp với $name.');
+    } catch (e) {
+      if (mounted) _say(errorText(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+}
+
+class _ProposalMetrics extends StatelessWidget {
+  const _ProposalMetrics({required this.entry, required this.proposals});
+  final JobView entry;
+  final List<Proposal> proposals;
+
+  @override
+  Widget build(BuildContext context) {
+    final days = daysLeft(entry.job.deadline);
+    int count(bool Function(Proposal) test) => proposals.where(test).length;
     final stats = [
-      ('${entry.proposals.length}', 'Proposal'),
-      ('${entry.viewedProposals}', 'Đã xem'),
-      ('${entry.acceptedCount}', 'Đã chọn'),
-      (days == null ? '—' : '$days ngày', 'Còn lại'),
+      ('${proposals.length}', 'Proposal'),
+      ('${count((p) => p.clientStatus != ClientStatus.newly)}', 'Đã xem'),
+      (
+        '${count((p) => p.clientStatus == ClientStatus.shortlisted)}',
+        'Đã chọn',
+      ),
+      (days == null || days < 0 ? '—' : '$days ngày', 'Còn lại'),
     ];
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -263,132 +404,140 @@ class _ProposalMetrics extends StatelessWidget {
   }
 }
 
-class _ProposalCard extends StatelessWidget {
-  const _ProposalCard({
+/// One proposal on my job, with the freelancer's card (X13).
+class ProposalCard extends StatelessWidget {
+  const ProposalCard({
+    super.key,
     required this.proposal,
-    required this.selected,
-    required this.decision,
-    required this.onSelect,
-    required this.onDecision,
+    required this.card,
+    this.selected = false,
+    this.onSelect,
+    this.onShortlist,
+    this.onReject,
   });
-  final PreviewProposal proposal;
+  final Proposal proposal;
+  final ProfileCard? card;
   final bool selected;
-  final ProposalStatus decision;
-  final VoidCallback onSelect;
-  final ValueChanged<ProposalStatus> onDecision;
+  final VoidCallback? onSelect, onShortlist, onReject;
 
   @override
-  Widget build(BuildContext context) => JobPanel(
-    padding: 8,
-    highlighted: selected,
-    color: selected ? JobsStyle.tint : null,
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          label: 'Chọn ${proposal.name}',
-          child: Checkbox(
-            value: selected,
-            onChanged: decision == ProposalStatus.declined
-                ? null
-                : (_) => onSelect(),
-          ),
-        ),
-        JobAvatar(proposal.avatar, size: 43),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          proposal.name,
-                          style: workspaceText(12, strong: true),
-                        ),
-                        WorkspaceMeta(
-                          Icons.star_rounded,
-                          '${proposal.rating} (${proposal.reviews} đánh giá)',
-                          size: 10,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 5),
-                  Flexible(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          proposal.price,
-                          textAlign: TextAlign.end,
-                          style: workspaceText(12, strong: true),
-                        ),
-                        WorkspaceMeta(
-                          Icons.schedule,
-                          '${proposal.days} ngày',
-                          size: 10,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+  Widget build(BuildContext context) {
+    final name = cardName(card, proposal.freelancerId);
+    final rejected = proposal.clientStatus == ClientStatus.rejected;
+    final shortlisted = proposal.clientStatus == ClientStatus.shortlisted;
+    return JobPanel(
+      padding: 8,
+      highlighted: selected,
+      color: selected ? JobsStyle.tint : null,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (onSelect != null)
+            Semantics(
+              label: 'Chọn $name',
+              child: Checkbox(
+                value: selected,
+                onChanged: rejected ? null : (_) => onSelect!(),
               ),
-              const SizedBox(height: 4),
-              JobTags(labels: proposal.skills, dense: true),
-              const SizedBox(height: 4),
-              Text(
-                proposal.intro,
-                style: workspaceText(10),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              if (decision == ProposalStatus.pending)
+            ),
+          ProfileAvatar(image: card?.avatarUrl, name: name, size: 43),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: JobAction(
-                        label: 'Từ chối',
-                        outlined: true,
-                        compact: true,
-                        onPressed: () => onDecision(ProposalStatus.declined),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(name, style: workspaceText(12, strong: true)),
+                          if (card != null && card!.ratingCount > 0)
+                            WorkspaceMeta(
+                              Icons.star_rounded,
+                              '${card!.ratingAvg.toStringAsFixed(1)} (${card!.ratingCount} đánh giá)',
+                              size: 10,
+                            )
+                          else if (card?.headline case final h?)
+                            Text(h, style: workspaceText(10)),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: JobAction(
-                        label: 'Chấp nhận',
-                        compact: true,
-                        onPressed: () => onDecision(ProposalStatus.accepted),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            formatVnd(proposal.priceVnd),
+                            textAlign: TextAlign.end,
+                            style: workspaceText(12, strong: true),
+                          ),
+                          WorkspaceMeta(
+                            Icons.schedule,
+                            '${proposal.days} ngày',
+                            size: 10,
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
-                )
-              else
-                Wrap(
-                  spacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    WorkspaceBadge(
-                      decision == ProposalStatus.accepted
-                          ? 'Đã chấp nhận'
-                          : 'Đã từ chối',
-                    ),
-                    TextButton(
-                      onPressed: () => onDecision(ProposalStatus.pending),
-                      child: const Text('Hoàn tác'),
                     ),
                   ],
                 ),
-            ],
+                if (card != null && card!.skills.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  JobTags(labels: card!.skills.take(4).toList(), dense: true),
+                ],
+                const SizedBox(height: 4),
+                Text(
+                  proposal.coverLetter,
+                  style: workspaceText(10),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (rejected || shortlisted)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: WorkspaceBadge(
+                        rejected ? 'Đã từ chối' : 'Trong danh sách chọn',
+                        neutral: rejected,
+                      ),
+                    ),
+                  ),
+                if (!rejected && (onReject != null || onShortlist != null))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: JobAction(
+                            label: 'Từ chối',
+                            outlined: true,
+                            compact: true,
+                            onPressed: onReject,
+                          ),
+                        ),
+                        if (!shortlisted) ...[
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: JobAction(
+                              label: 'Đưa vào danh sách chọn',
+                              compact: true,
+                              onPressed: onShortlist,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }

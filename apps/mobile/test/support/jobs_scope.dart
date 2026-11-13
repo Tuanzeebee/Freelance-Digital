@@ -157,6 +157,64 @@ class RecordingJobs extends PreviewJobsRepository {
     ];
   }
 
+  final invitationsOf = <String, List<Invitation>>{};
+
+  @override
+  Future<List<Invitation>> invitations(String jobId) async {
+    calls.add('invitations $jobId');
+    return invitationsOf[jobId] ?? super.invitations(jobId);
+  }
+
+  @override
+  Future<void> setClientStatus(
+    String jobId,
+    String pid,
+    ClientStatus status,
+  ) async {
+    calls.add('status $jobId $pid ${status.api}');
+    await super.setClientStatus(jobId, pid, status);
+  }
+
+  @override
+  Future<void> createContract(String jobId, String proposalId) async {
+    calls.add('contract $jobId $proposalId');
+  }
+
+  @override
+  Future<Job> close(String id, String reason) async {
+    calls.add('close $id $reason');
+    if (views[id] case final v?) {
+      views[id] = v.copyWith(
+        job: v.job.copyWith(
+          status: JobStatus.closed,
+          closeReason: reason,
+          closedAt: DateTime.now(),
+        ),
+      );
+      return views[id]!.job;
+    }
+    return super.close(id, reason);
+  }
+
+  @override
+  Future<Job> reopen(String id, String deadline) async {
+    calls.add('reopen $id $deadline');
+    if (views[id] case final v?) {
+      views[id] = v.copyWith(
+        job: v.job.copyWith(status: JobStatus.open, closeReason: ''),
+      );
+      return views[id]!.job;
+    }
+    return super.reopen(id, deadline);
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    calls.add('delete $id');
+    views.remove(id);
+    await super.delete(id);
+  }
+
   /// The last POST/PUT /jobs body.
   Map<String, Object?>? input;
   Object? budgetError;
